@@ -247,6 +247,7 @@ export const ROLE_STATS = {
   coolant: { class: 'structure', big: true, hull: 180, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // A raid's finisher (see finisher.js): a ring's coupling, and the Bastion's forge.
   coupling: { class: 'structure', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  root: { class: 'creature', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // a Hive-ark sac's, bared (see hiveark.js)
   forge: { class: 'structure', big: true, hull: 360, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   bay: { class: 'armoured', big: true, hull: 140, shield: 30, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   engine: { class: 'armoured', big: true, hull: 260, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -3126,7 +3127,7 @@ function roleState(role, rng) {
 
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought, turret, hangar, vent: () => HOLD, broadside,
-  pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD,
+  pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
   ovarch, plate: () => HOLD, gland: () => HOLD,

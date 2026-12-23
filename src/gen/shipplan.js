@@ -53,6 +53,7 @@ export const ROLE_RADIUS = {
   // The ground targets stand well over the raiders' sizes (about 1.6 times what they were), so they read as
   // installations rather than ships parked on the ground.
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
+  root: [8, 9], // the Hive-ark's (see hiveparts.js)
   spitter: [7, 8.5], eggsac: [13, 16], // an alien world's flak gun and hive, the size of what they stand for
   battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
   // A convoy's vehicles (see gen/convoys.js): an armoured truck, a train's rail car, an alien brood's crawling sac.
@@ -1340,7 +1341,7 @@ function coilDesign(r) {
  * A leviathan's weak spot: a glowing bulb in a ring of flesh, petals of flesh round it and glowing veins up it, on a
  * root; or a cluster of lights (five, and four small between them) on stalks, on a mound.
  */
-function nodeDesign(r) {
+export function nodeDesign(r) {
   const bulb = r.chance(0.5);
   const parts = bulb
     ? [spot(1.0, [0, 0, 0]), part('lip', 'ring', [1.15, 1.15, 0.2], [0, -0.3, 0], { rot: [Math.PI / 2, 0, 0], material: 'accent' })]
@@ -1360,6 +1361,20 @@ function nodeDesign(r) {
   return { design: bulb ? 'bulb' : 'cluster', parts, engines: [], guns: [] };
 }
 
+/** A Hive-ark sac's root, laid bare, standing out toward -Z: a knotted stalk in the torn socket, its tip glowing. */
+export function rootDesign(r) {
+  const parts = [
+    part('lip', 'ring', [2.8, 2.8, 0.5], [0, 0, 0.8], { material: 'dark' }),
+    part('stalk', 'cylinder', [0.9, 0.9, 2.2], [0, 0, -0.1], { taper: [0.6, 0.6], material: 'accent' }),
+    spot(0.85, [0, 0, -1.3]),
+  ];
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + r.range(-0.2, 0.2);
+    parts.push(tube('cord', [[0, 0, -0.9], [Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0], [Math.cos(a) * 1.35, Math.sin(a) * 1.35, 0.8]], 0.18, 0.5, { material: 'chitin' }));
+  }
+  return { design: 'root', parts, engines: [], guns: [] };
+}
+
 // ---------- ground targets: they stand on a planet's surface, up (+Y) along the ground's normal ----------
 
 /** Lowers a ground target's parts and guns by `foot` so its base sits that far under its centre; returns `foot`. */
@@ -1370,7 +1385,7 @@ function sink(parts, guns, foot) {
 }
 
 /** How far `parts` reach from their centre: what a design is sized by (see finishPlan). */
-const reachOf = (parts) => Math.max(...parts.map((p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2));
+export const reachOf = (parts) => Math.max(...parts.map((p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2));
 
 /**
  * A vehicle `built` of `parts` with `trims` on it, which draw its shape and size nothing: its size is its parts' reach
@@ -1475,7 +1490,7 @@ function hiveDesign(r) {
  * lit gullet is its one gun. The head turns on its gun mount (FLAK_MOUNT, as a flak gun's turret does), the gullet
  * craning up with it; the stalk and roots stay rooted.
  */
-function spitterDesign(r) {
+export function spitterDesign(r) {
   const tall = r.range(1.8, 2.6), y = 1.1 + tall + 0.7, up = [Math.PI / 2, 0, 0];
   const head = { pivot: 0 }, gullet = { pivot: 0, elevates: true };
   const parts = [
@@ -2240,7 +2255,7 @@ function scrapDesign(r) {
  * An ovarch's gland, its top facing out: an organ in a collar of flesh, its light under a see-through cap, held down by
  * four cords: one swollen bulb with three small lights round it, or a cluster of four lobes round a smaller one.
  */
-function glandDesign(r) {
+export function glandDesign(r) {
   const bulb = r.chance(0.5);
   const parts = [
     part('lip', 'ring', [1.7, 1.7, 0.36], [0, -0.28, 0], { rot: UPRIGHT, material: 'accent' }),
@@ -2751,7 +2766,7 @@ const DESIGNS = {
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).
   buzzblade: [sawDesign], aegisring: [aegisRingDesign], tetherarm: [tetherArmDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
-  pdturret: [capitalGunDesign], terracegun: [capitalGunDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], // a capital ship's parts, in its bosses' parts' designs
+  pdturret: [capitalGunDesign], terracegun: [capitalGunDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], root: [rootDesign], // a capital ship's parts, in its bosses' parts' designs
   dreadnought: [dreadnoughtDesign], vent: [ventDesign], broadside: [broadsideDesign],
   leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],

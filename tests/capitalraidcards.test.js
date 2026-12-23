@@ -62,8 +62,8 @@ test(`a raid card is a rival's solo space held by a side with a capital, from se
     }
     assert.ok(raided / all > 0.005,`${side}: ${(raided / all).toFixed(3)} of cards from sector ${CAPITAL_RAID_FROM}`);
   }
-  assert.deepEqual([...met.compact], ['bastion'], 'a Compact pilot meets the Bastion');
-  assert.deepEqual([...met.hegemony], ['meridian'], 'a Hegemony pilot the Meridian');
+  assert.deepEqual([...met.compact].sort(), ['bastion', 'hiveark'], 'a Compact pilot meets the Bastion and the Hive-ark');
+  assert.deepEqual([...met.hegemony].sort(), ['hiveark', 'meridian'], 'a Hegemony pilot the Meridian and the Hive-ark');
   assert.deepEqual([...met.null], ['meridian'], 'an unaligned pilot only the Meridian');
 });
 
@@ -97,16 +97,17 @@ test(`a run meets at most ${CAPITAL_RAIDS_MOST}`, () => {
 });
 
 test('the raid changes nothing else on the cards: drawn on a stream of its own', () => {
-  const strip = (draw) => draw.map(({ capital, twist, ...rest }) => rest);
+  // (A Hive-ark's card is the Bloom's space, which the map's own draw leaves open: its territory is the raid's.)
+  const strip = (draw) => draw.map(({ capital, twist, territory, ...rest }) => rest);
   const none = cardsAt('hegemony', 8, { raids: CAPITAL_RAIDS_MOST }), some = cardsAt('hegemony', 8);
   assert.deepEqual(some.map(strip), none.map(strip));
   for (let i = 0; i < some.length; i++) {
-    some[i].forEach((c, j) => { if (!c.capital) assert.equal(c.twist, none[i][j].twist); });
+    some[i].forEach((c, j) => { if (!c.capital) assert.deepEqual([c.twist, c.territory], [none[i][j].twist, none[i][j].territory]); });
   }
 });
 
 test('a warp carries the raid into the run and the sector; the count of them goes up', () => {
-  const draw = cardsAt('hegemony', 8).find((d) => d.some((c) => c.capital));
+  const draw = cardsAt('hegemony', 8).find((d) => d.some((c) => c.capital === 'meridian'));
   const card = draw.find((c) => c.capital);
   const run = { ...createRun(1, [], 'wayfarer', 'hegemony'), sector: 7 };
   const next = advanceRun(run, left(), card);

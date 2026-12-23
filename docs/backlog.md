@@ -1929,3 +1929,11 @@ it), and add new deferred findings here in the PR that defers them.
   in "Sides, PR 1" (do the floors hold on every primary?) now decides it.
 - **The model takes every pellet as landing**, and in the sim almost none lands on a fighter past 100: the model rates
   the scatter gun far above what it does. A landed share a gun would be its own change.
+
+## Hive-ark, PR 1
+
+- Its arrival, roots and maw reuse existing sounds (spec §5 asks for its own groan, tearing pop and hiss).
+- Look pass: the Meridian's ring sleeve is not fogged, so in a thick nebula it shows from 700 off when its hull does
+  not. Fog it as the ark's membrane is (`render/shield.js`), or not: an owner's call.
+- `tests/tools/finisher.mjs` has a scripted pilot that never waits out the maw's breath, so its damage figure for the
+  ark is the worst case.

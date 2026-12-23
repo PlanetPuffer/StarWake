@@ -27,7 +27,7 @@ import { SPRAY_BURN_KIND, createPrimary, falloffAt, primaryShot } from '../src/s
 import { kindOf, multiplier, sporeKind } from '../src/sim/matchups.js';
 import { ITEMS, statsFor } from '../src/sim/arsenal.js';
 import { FIGHTERS } from '../src/sim/abilities.js';
-import { BLOOM_EDGE, classFor, fireKind, leanRole, ownSide } from '../src/sim/sides.js';
+import { BLOOM_EDGE, classFor, fireKind, leanRole, ownSide, SIDE_IDS } from '../src/sim/sides.js';
 import { fusionStats } from '../src/sim/fusion.js';
 import { shieldFor } from '../src/sim/modules.js';
 import { secondaryStats } from '../src/sim/weapons.js';
@@ -35,7 +35,8 @@ import { SHIPS, SHIP_IDS, shipStats } from '../src/sim/progress.js';
 import { DRONE } from '../src/sim/pack.js';
 import { FINALE_PAY, SECTOR_CREDITS, bossPool, difficulty, planWaves } from '../src/sim/run.js';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
-import { BATTERY, BAY, CAPITALS, COOLANT, EMITTER, NODE, SCRAMBLE, TURRET, scrambleOf } from '../src/sim/capitalraid.js';
+import { BATTERY, BAY, COOLANT, EMITTER, NODE, RAIDED, SCRAMBLE, TURRET, scrambleOf } from '../src/sim/capitalraid.js';
+import { REGROW_TOUGH, ROOT } from '../src/sim/hiveark.js';
 import { WING_GUN, eliteCount, eliteOdds, wingGrowth } from '../src/sim/wing.js';
 import { bloomIn, raiderSide } from '../src/sim/territory.js';
 import { HUSK_SHARE, WAKE_CAP, WAKE_HULL } from '../src/sim/wake.js';
@@ -1121,6 +1122,8 @@ export function interceptWaves(s, { kind = STOCK.kind, held, lift = 0, mates = [
 export const RETURN_WORK = 1.1;
 /** Of a capital's turrets standing, the share that has you in its cone and range at once: one face of its four. */
 export const TURRETS_ON_YOU = 0.25;
+/** Of the Hive-ark's bared roots, the share you let withdraw: their sacs grow back, to be burst and burned again. */
+export const ROOTS_MISSED = 0.25;
 
 /**
  * A capital raid's fighters, as sectorWaves has a sector's waves (the scramble, see capitalraid.js SCRAMBLE): one wave an
@@ -1129,14 +1132,15 @@ export const TURRETS_ON_YOU = 0.25;
  * wing: a raid is solo), its soak RETURN_WORK times. The same in every sector. The follower comes after the win, so it is
  * outside the model, as the finisher is.
  */
-export function raidWaves(holder, { kind = STOCK.kind } = {}) {
+export function raidWaves(holder, { kind = STOCK.kind, side: you = null } = {}) {
+  const host = SIDE_IDS.find((id) => id !== you); // whose wrecks the Bloom's fusions are (see world.js openRaid)
   const field = MAX_ENEMIES + fieldRoom({ kind: 'rival', sides: [holder] }, SOLO);
   const waves = [], by = {};
   let threat = 0, bolts = 0, ordnance = 0, quarry = 0, slots = 0;
   for (let k = 0; k < SCRAMBLE.length; k++) {
     let work = 0, room = 0;
     for (const g of scrambleOf(k, holder)) {
-      const c = groupCost(g, kind, { raiders: holder });
+      const c = groupCost(g.fusion ? { ...g, host } : g, kind, { raiders: holder });
       work += c.soak * RETURN_WORK;
       threat += c.threat;
       bolts += c.bolts;
@@ -1173,7 +1177,9 @@ export function capitalParts(design, { kind = STOCK.kind, looks = 6 } = {}) {
       const sum = (list) => list.reduce((a, p) => a + soak(p.role, 1, kind), 0);
       const bays = of(BAY).filter((p) => !twins.has(p.mount.twin) && twins.add(p.mount.twin));
       return {
-        open: sum(of(EMITTER, BATTERY, COOLANT)), control: sum(of(NODE)), gut: sum(bays),
+        open: sum(of(EMITTER, BATTERY, COOLANT)), control: sum(of(NODE)),
+        // A living one's sacs bare a root a pair to burn, and a pair whose root you miss grows back to burst again.
+        gut: sum(bays) + (plan.maw ? bays.length * soak(ROOT, 1, kind) * (1 + ROOTS_MISSED) + ROOTS_MISSED * REGROW_TOUGH * sum(bays) : 0),
         guns: { [TURRET]: of(TURRET).length, [BATTERY]: of(BATTERY).length },
       };
     });
@@ -1198,9 +1204,9 @@ export function capitalParts(design, { kind = STOCK.kind, looks = 6 } = {}) {
  * the parts (the time that work takes, alongside the fighters' own), TURRETS_ON_YOU of those standing on average, each
  * role a bolt each fire interval, typed by its side, at the sector's damage multiplier. `fireEvery` tries other intervals than its plan's (see tests/tools/raidband.mjs).
  */
-export function raidCost(s, player, holder, { fireEvery = CAPITAL_PLANS[CAPITALS[holder]].fireEvery } = {}) {
-  const parts = capitalParts(CAPITALS[holder], { kind: player.kind });
-  const c = cost(s, player, { waves: raidWaves(holder, { kind: player.kind }), boss: parts.work });
+export function raidCost(s, player, holder, { side = null, fireEvery = CAPITAL_PLANS[RAIDED[holder]].fireEvery } = {}) {
+  const parts = capitalParts(RAIDED[holder], { kind: player.kind });
+  const c = cost(s, player, { waves: raidWaves(holder, { kind: player.kind, side }), boss: parts.work });
   let fire = 0, felt = 0;
   for (const [role, n] of Object.entries(parts.standing)) {
     const dps = TURRETS_ON_YOU * n * at(BOLT, fireEvery[role], 'bolt') * difficulty(s).damage;

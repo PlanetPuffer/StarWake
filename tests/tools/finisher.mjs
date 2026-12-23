@@ -3,7 +3,7 @@
 // damage taken (the rings or columns, and in all, with the raid's fighters still about), how near a solid the ring
 // run's lane comes and the pilot flew, and whether the pilot flew on ahead of the blasts at cruise.
 //
-//   node tests/tools/finisher.mjs [--ships a,b] [--design meridian,bastion] [--loadout stock,maxed,stock15] [--boost] [--seeds n]
+//   node tests/tools/finisher.mjs [--ships a,b] [--design meridian,bastion,hiveark] [--loadout stock,maxed,stock15] [--boost] [--seeds n]
 //
 // `stock` is the ship and its starting gun unupgraded at sector 8, `stock15` the same at sector 15, `maxed` every track
 // at 5 at sector 8. `--boost` flies the run boosting. The pilot starts off the flank where the last section fell. On
@@ -31,7 +31,7 @@ import { LIGHTER, LOADOUTS } from '../bosstimekit.js';
 
 const DT = 1 / 60, LIMIT = 100, DEEP = 1e7;
 const WANDER = 1.2, CALM = 0.35;
-const HOLDER = { meridian: 'compact', bastion: 'hegemony' };
+const HOLDER = { meridian: 'compact', bastion: 'hegemony', hiveark: 'bloom' };
 const RACKLESS = (l) => ({ ...l.loadout, secondarySlots: 0, secondaries: [] });
 const LOADS = {
   stock: { level: 1, loadout: LIGHTER.stock.loadout, sector: 8 },
@@ -131,7 +131,8 @@ function fly(design, ship, load, seed, boosting) {
       const clear = shipHit(cap, f.position, _b.copy(forge.flight.position).lerp(f.position, forge.radius / Math.max(forge.radius, range)), 0.7, 1) === null;
       const sideX = local.x >= 0 ? 1 : -1;
       if (phase === 'out') {
-        world(sideX * 210, 120, -20, spot);
+        if (fin.kind === 'maw') world(0, 30, -640, spot); // out ahead of the maw
+        else world(sideX * 210, 120, -20, spot);
         toward(spot, goal);
         boost = f.position.distanceTo(spot) > 250;
         if (f.position.distanceTo(spot) < 60) { phase = 'dive'; out.passes++; }
@@ -152,7 +153,7 @@ function fly(design, ship, load, seed, boosting) {
     const events = step(goal, { fire, throttle, boost });
     const lost = Math.max(0, before - hurtAt());
     out.taken += lost;
-    if (events.some((e) => e.type === 'ringFlash') || (fin.kind === 'forge' && lost)) out.hazard += lost;
+    if (events.some((e) => e.type === 'ringFlash') || (fin.kind !== 'rings' && lost)) out.hazard += lost;
     if (lane === 'run') out.gap = Math.min(out.gap, hullGap(cap, f.position));
     if (events.some((e) => e.type === 'capitalFinished')) { out.time = t; break; }
     if (events.some((e) => e.type === 'capitalJumpOut')) return out;
@@ -162,6 +163,7 @@ function fly(design, ship, load, seed, boosting) {
   const { blasts } = cap.breakup, first = blasts[0].local.z, last = blasts.at(-1).local.z, from = Math.sign(first - last) || 1, end = spot;
   out.ahead = true;
   if (fin.kind === 'rings') world(0, -115, -from * 2000, end);
+  else if (fin.kind === 'maw') world(local.x >= 0 ? 600 : -600, 300, -2000, end); // on out past the bow
   else world(local.x >= 0 ? 1500 : -1500, 500, -from * 300, end);
   for (let s = 0; s < BREAKUP_TIME - 0.05 && cap.alive; s += DT) {
     step(toward(end, goal));

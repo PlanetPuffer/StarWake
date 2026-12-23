@@ -262,8 +262,9 @@ export function createBreaches(cap, uniforms) {
     step(time, dt, crews) {
       if (!parts.length) return;
       for (let i = 0; i < parts.length; i++) {
+        if (parts[i].regrownAs) parts[i] = parts[i].regrownAs; // a Hive-ark's sac grown back in its place
         const part = parts[i], dead = part.alive ? 0 : 1;
-        if (dead === down[i]) continue;
+        if (dead === down[i] || part.growing) continue; // a Hive-ark's sac that may grow back leaves its root to be seen, no fire
         down[i] = dead;
         if (!part.mount) continue;
         if (dead) open(i, time);

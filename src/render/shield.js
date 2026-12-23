@@ -7,6 +7,8 @@ import * as THREE from 'three';
 /** The sleeve's radius, clear of the rings and their batteries, and how far along the ship each section's reaches. */
 export const SLEEVE_RADIUS = 218;
 export const SLEEVE_SPANS = Object.freeze([[-395, -141], [-138, 138], [141, 395]].map(Object.freeze));
+/** A ringed capital's sleeve; a living one's is its plan's `veil`. */
+const RINGS_SLEEVE = Object.freeze({ radius: SLEEVE_RADIUS, spans: SLEEVE_SPANS });
 /** Ripples at once, how long one lasts, and how long a shield takes to go. */
 export const MAX_RIPPLES = 4;
 export const RIPPLE_TIME = 0.7;
@@ -17,6 +19,7 @@ const SEGMENTS = 64;
 export const OWN_SHARE = 0.45;
 
 const vertex = `
+#include <fog_pars_vertex>
 attribute float aSection, aEnd;
 varying vec3 vShip, vNormalV, vView;
 varying float vEnd, vSection;
@@ -25,13 +28,17 @@ void main() {
   vEnd = aEnd;
   vSection = aSection;
   vNormalV = normalize( normalMatrix * normal );
-  vec4 mv = modelViewMatrix * vec4( position, 1.0 );
+  vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
+  vec4 mv = mvPosition;
   vView = -mv.xyz;
   gl_Position = projectionMatrix * mv;
+  #include <fog_vertex>
 }`;
 const fragment = `
+#include <fog_pars_fragment>
 uniform float uUp[ 3 ];
-uniform float uTime, uShare;
+uniform float uTime, uShare, uSkin;
+uniform vec3 uTone;
 uniform vec4 uHit[ ${MAX_RIPPLES} ];
 varying vec3 vShip, vNormalV, vView;
 varying float vEnd, vSection;
@@ -53,6 +60,8 @@ void main() {
   // Never below 0: on a grazed triangle a varying is carried past its corners, and exp() of that overflows into a white bloom.
   float hoop = exp( -max( vEnd, 0.0 ) / 3.5 );
   float a = 0.028 + 0.012 * scan + 0.075 * grid + 0.2 * rim + 0.42 * hoop;
+  // A living one's membrane has no grid nor hoops: a thin skin seen at its edges, wavering, the ship clear through it.
+  if ( uSkin > 0.5 ) a = 0.002 + 0.03 * rim * rim + 0.007 * pow( max( 0.5 + 0.5 * sin( vShip.z * 0.045 + 5.0 * atan( vShip.y, vShip.x ) + uTime * 0.5 ), 0.0 ), 6.0 );
   a *= 0.25 + 0.75 * smoothstep( 15.0, 140.0, length( vView ) ); // near it, faint: you fly through it
   float ripple = 0.0;
   for ( int i = 0; i < ${MAX_RIPPLES}; i++ ) {
@@ -63,16 +72,22 @@ void main() {
     ripple += ( 0.5 * exp( -ring * ring / 24.0 ) + 0.25 * exp( -d * d / 90.0 ) ) * max( 0.0, 1.0 - age / ${RIPPLE_TIME.toFixed(2)} );
   }
   float flash = 1.0 + 0.8 * sin( 3.14159 * ( 1.0 - up ) );
-  vec3 colour = vec3( 0.34, 0.6, 0.95 ) * a * flash + vec3( 0.75, 0.9, 1.15 ) * ripple;
+  vec3 colour = uTone * a * flash + vec3( 0.75, 0.9, 1.15 ) * ripple;
   gl_FragColor = vec4( colour * up * uShare, 1.0 );
   #include <colorspace_fragment>
+  // A membrane is lost in a nebula's gas as the body in it is: never the clearer of the two. (Additive: it fades out.)
+  #ifdef FOG_EXP2
+    if ( uSkin > 0.5 ) gl_FragColor.rgb *= exp( -fogDensity * fogDensity * vFogDepth * vFogDepth );
+  #endif
 }`;
 
 /** The sleeve's material; every one is the same program, so a swatch compiles them all. */
 export function shieldMaterial() {
   return new THREE.ShaderMaterial({
+    fog: true,
     uniforms: {
-      uUp: { value: [0, 0, 0] }, uTime: { value: 0 }, uShare: { value: 1 },
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+      uUp: { value: [0, 0, 0] }, uTime: { value: 0 }, uShare: { value: 1 }, uTone: { value: new THREE.Vector3(0.34, 0.6, 0.95) }, uSkin: { value: 0 },
       uHit: { value: Array.from({ length: MAX_RIPPLES }, () => new THREE.Vector4(0, 0, 0, -1)) },
     },
     vertexShader: vertex, fragmentShader: fragment,
@@ -80,9 +95,9 @@ export function shieldMaterial() {
   });
 }
 
-function sleeveGeometry() {
-  const parts = SLEEVE_SPANS.map(([from, to], k) => {
-    const g = new THREE.CylinderGeometry(SLEEVE_RADIUS, SLEEVE_RADIUS, to - from, SEGMENTS, 16, true).rotateX(Math.PI / 2).translate(0, 0, (from + to) / 2);
+function sleeveGeometry(radius, spans) {
+  const parts = spans.map(([from, to], k) => {
+    const g = new THREE.CylinderGeometry(radius, radius, to - from, SEGMENTS, 16, true).rotateX(Math.PI / 2).translate(0, 0, (from + to) / 2);
     const n = g.attributes.position.count, section = new Float32Array(n).fill(k), end = new Float32Array(n);
     for (let i = 0; i < n; i++) end[i] = Math.min(g.attributes.position.getZ(i) - from, to - g.attributes.position.getZ(i));
     g.setAttribute('aSection', new THREE.BufferAttribute(section, 1));
@@ -112,17 +127,17 @@ function sleeveGeometry() {
  * frame), into `out`: where the line from the hit to the shooter leaves the sleeve; from inside it, or with no such
  * point, straight out from the ship's length at the hit.
  */
-export function ripplePoint(hit, eye, s, out) {
-  const [from, to] = SLEEVE_SPANS[s];
+export function ripplePoint(hit, eye, s, out, { radius, spans } = RINGS_SLEEVE) {
+  const [from, to] = spans[s];
   const dx = eye.x - hit.x, dy = eye.y - hit.y, dz = eye.z - hit.z;
-  const a = dx * dx + dy * dy, b = 2 * (hit.x * dx + hit.y * dy), c = hit.x * hit.x + hit.y * hit.y - SLEEVE_RADIUS ** 2;
+  const a = dx * dx + dy * dy, b = 2 * (hit.x * dx + hit.y * dy), c = hit.x * hit.x + hit.y * hit.y - radius ** 2;
   const under = b * b - 4 * a * c;
   const t = a > 1e-9 && under >= 0 ? (-b + Math.sqrt(under)) / (2 * a) : -1;
   if (t >= 0 && t <= 1) out.set(hit.x + dx * t, hit.y + dy * t, hit.z + dz * t);
   else {
     const r = Math.hypot(hit.x, hit.y);
-    if (r < 1e-6) out.set(0, SLEEVE_RADIUS, hit.z);
-    else out.set((hit.x / r) * SLEEVE_RADIUS, (hit.y / r) * SLEEVE_RADIUS, hit.z);
+    if (r < 1e-6) out.set(0, radius, hit.z);
+    else out.set((hit.x / r) * radius, (hit.y / r) * radius, hit.z);
   }
   out.z = Math.min(to, Math.max(from, out.z));
   return out;
@@ -133,7 +148,11 @@ export function ripplePoint(hit, eye, s, out) {
  * `hit(point)` ripples from a point in the ship's frame.
  */
 export function createShield(cap) {
-  const material = shieldMaterial(), mesh = new THREE.Mesh(sleeveGeometry(), material);
+  const { radius, spans } = cap.plan.veil ?? RINGS_SLEEVE, material = shieldMaterial(), mesh = new THREE.Mesh(sleeveGeometry(radius, spans), material);
+  if (cap.plan.veil) { // a membrane's murk, not a field's blue
+    material.uniforms.uTone.value.set(0.35, 0.8, 0.6);
+    material.uniforms.uSkin.value = 1;
+  }
   mesh.name = 'sleeve';
   mesh.renderOrder = 1; // after the hull, the windows and the smoke
   const { uUp, uHit, uTime, uShare } = material.uniforms;
