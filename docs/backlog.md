@@ -1888,3 +1888,14 @@ it), and add new deferred findings here in the PR that defers them.
 - No ceiling on the strafer's hull a minute against this boss (the leviathan has 900); a muted player facing away gets
   no warning of a burst.
 - The sac's vein arcs (top, underside, sides) do not match the wall's quarters (before, behind, sides).
+
+## Boss offence PR 5 (the ringfort, damage past sector 6)
+
+- No ceiling on the strafer's hull a minute but the leviathan's; see the spec's "Built: PR 5" for what each would need.
+- `bossfights.mjs --share` scales every hit, the fighters' too: a rough stand-in for dodging, not a dodging pilot.
+- The radar does not show mines, so a creeping one behind you is told by sound and sparks alone.
+- **Turn the Ironmaw's damage growth back on with its rework** (`grows: false` in its `ROLE_STATS`; the reason is there
+  and in the spec).
+- The maelstrom wins 0 to 2 of 24 at sectors 8 to 20 against a scripted pilot taking half of every hit, with or without
+  the growth.
+- The ringfort's far mines are drawn up to 1.7 times their size; their reach is not. An ordinary mine is still dark.

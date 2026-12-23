@@ -11,7 +11,7 @@ import { GLOB_FAN } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { lunging } from '../src/sim/lunge.js';
 import { controls } from './simkit.js';
-import { FIGHT_SECTORS, LEVIATHAN_SOURCES, averaged } from './fightkit.js';
+import { FIGHT_SECTORS, LEVIATHAN_SOURCES, averaged, hullBySector } from './fightkit.js';
 
 const UP = new Vector3(0, 1, 0);
 const clamp1 = (v) => Math.max(-1, Math.min(1, v));
@@ -187,4 +187,10 @@ test('the leviathan harness: a drifter loses its ship, following it costs, the a
   assert.ok(followed >= 30, `a follower loses ${followed.toFixed(1)} hull a minute to the cloud (at least 30)`);
   for (const run of [runs.ace, runs.frenzied]) run.forEach((r, k) => assert.ok(r.hull <= 10, `the ace loses ${r.hull.toFixed(1)} hull a minute in phase ${PHASES[k]} (at most 10)`));
   assert.ok(coiled(during) >= coiled(before), `in phase 3 the body and cloud take ${coiled(during).toFixed(1)} hull a minute (at least phase 2's ${coiled(before).toFixed(1)})`);
+});
+
+test('past sector 6 it hits harder: the strafer loses more at sector 10 than at 6, and more at 14; the ace at most 15', () => {
+  const [six, ten, fourteen] = hullBySector('leviathan', [6, 10, 14], { loadout: {}, fly: strafer });
+  assert.ok(ten > six && fourteen > ten, `${six.toFixed(0)}, ${ten.toFixed(0)}, ${fourteen.toFixed(0)} a minute`);
+  for (const [k, hull] of hullBySector('leviathan', [6, 10, 14], { loadout: {}, fly: ace }).entries()) assert.ok(hull <= 15, `sector ${6 + 4 * k}: the ace loses ${hull.toFixed(1)} a minute`);
 });

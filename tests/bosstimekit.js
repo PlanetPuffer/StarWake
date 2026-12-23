@@ -140,12 +140,15 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
   /**
    * Seconds from the first shot to `role`'s fall, flown with loadout `name` at `sector`: `{ time, taken, guarded }`, with
    * the damage the pilot took and whether the boss came with guards; `time` is Infinity at `limit`. `guards`: its guards before its hull.
-   * `mortal`: the ship keeps its own hull, and `died` says it fell first (`time` Infinity). `watch(sim, boss, t)` each step.
+   * `mortal`: the ship keeps its own hull, and `died` says it fell first (`time` Infinity). `share`: what part of every
+   * hit lands, for a pilot who dodges the rest (the scripted one never does). `watch(sim, boss, t)` each step.
    */
-  function fight(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, watch = null }) {
+  function fight(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, watch = null }) {
     const { level, side, loadout } = LOADOUTS[name] ?? LIGHTER[name];
     const sim = world.createSim({ seed, environment: 'belt', bare: {}, ship: shipAt(level, side), loadout: L.mergeLoadout(loadout), raiders: 'rogue' });
-    sim.difficulty = run.difficulty(sector);
+    const scale = run.difficulty(sector);
+    sim.difficulty = { ...scale, damage: scale.damage * share };
+    sim.curve = sector; // a boss's own attacks grow with it
     sim.invincible = false;
     const boss = sim.spawnBoss(new Vector3(0, 0, -AHEAD).applyQuaternion(sim.player.flight.quaternion).add(sim.player.flight.position), role);
     boss.arrival = 0;

@@ -14,7 +14,7 @@ import { BOSS_PHASES } from './boss.js';
 import { bossParts, hostsParts } from './bossparts.js';
 import { ENCOUNTER_SECTIONS, isEncounter } from './encounters.js';
 import { layerHits } from './matchups.js';
-import { ACE_ROLES, DART_PACK, ELITE_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix } from './run.js';
+import { ACE_ROLES, CURVE_TOP, DART_PACK, ELITE_FROM, PLANET_FROM, REAVER_FROM, REAVER_ODDS, REAVER_OPEN_ODDS, RIDER_FROM, SKIMMER_SHOAL, bloomMix, bossPool, roleMix, surfaceMix } from './run.js';
 import { ITEMS } from './arsenal.js';
 import { ACE_KIT, ACE_SHIELDS, KITS, KIT_GUN_FROM, KIT_MODULES, KIT_NEW_GUNS, aceSecondaries } from './kits.js';
 import { ACE_DODGE } from './pilots.js';
@@ -237,8 +237,8 @@ const ENTRIES = {
     tip: `Its head is armoured while a node stands. Shoot the nodes; a hit on the body passes ${COIL_PASS} to the head. When it stops and its jaws light, turn square across its line and boost: it cannot turn with you. Save boost for that. Turn off the path of its globs, or shoot them far off, and stay out of its wake. Each node broken quickens it. When it starts to coil, break away early.`,
   },
   ringfort: {
-    name: 'Ringfort', description: 'A station that holds its ground, two rings turning counter to each other round its core, turrets riding them, and shield pylons standing between. A flak cannon in each cap of its core lobs shells that burst where you are heading. Each ring has a dark quarter with no guns, and now and then the dark quarters line up into a lane to the core. Come inside its rings and its core pulses you back out. Hurt, its rings turn faster and its guns fire faster; nearly broken, the rings lock and its core sows mines.',
-    tip: 'A cannon muzzle glows before each shell: change course once the shell leaves and it bursts behind you. Its core is armoured, and its shield refills, while a pylon stands. Take the pylons first, then wait for the lane and fly down it.',
+    name: 'Ringfort', description: 'A station that holds its ground, two rings turning counter to each other round its core, turrets riding them, and shield pylons standing between. A flak cannon in each cap of its core lobs shells that burst where you are heading. Each ring has a dark quarter with no guns, and now and then the dark quarters line up into a lane to the core. Come inside its rings and its core pulses you back out. Hurt, its rings turn faster and its guns fire faster; nearly broken, the rings lock and its core sows big mines, shell after shell, that creep toward a ship that comes near.',
+    tip: 'A cannon muzzle glows before each shell: change course once the shell leaves and it bursts behind you. Its core is armoured, and its shield refills, while a pylon stands. Take the pylons first, then wait for the lane and fly down it. Do not linger among its mines: shoot them, or keep well clear.',
   },
   ovarch: {
     name: 'Ovarch', description: 'A swollen, plated creature that hangs off you, turning slowly to keep its maw to you. Every few seconds it lobs a glob of acid at where you are heading, which bursts into a lingering acid cloud. Its egg sac swells and bursts into a needlefin shoal of its own that runs straight at you as it is born. Now and then the sac swells far bigger, turning acid green, and bursts a ring of acid out in every direction. Hurt, it lobs clutches of eggs that soon hatch into spores and streams acid from its maw, sweeping the stream across your path; nearly broken, it sheds its plates. Its acid clings, and holds your shield from refilling.',
@@ -500,7 +500,8 @@ function stayingOf(id) {
   const phases = BOSS_PHASES[id].slice(1), shows = statsOf(id).class === 'creature' ? 'its hide pales' : 'its seams glow';
   const at = phases.filter((p) => !p.shatters).map((p) => `${p.at * 100}%`).join(' and again at ');
   return `Under heavy fire its hull hardens: ${shows}, and the harder you hit it the less of each hit gets through. `
-    + `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. The parts of it that break never harden: spend that fire on them.`;
+    + `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. The parts of it that break never harden: spend that fire on them.`
+    + (ROLE_STATS[id].grows === false ? '' : ` Past sector ${CURVE_TOP} its own attacks hit harder the further you go.`);
 }
 
 /**
