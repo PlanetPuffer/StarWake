@@ -78,7 +78,7 @@ import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
 import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, funnelLean, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
-import { DART_PACK, FINALE_PAY, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
+import { DART_PACK, FINALE_PAY, bossGrowth, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
 import { gunsAtRank, gunsAtSector, kitLoadout, kitSecondaryStats, kitShot, planKit } from './kits.js';
 import { DUEL, duelists, halfWave } from './duel.js';
@@ -384,6 +384,12 @@ const PD_GAP = 0.35;           // …one this often…
 export const PD_TURN = 0.25;   // …once it has been turned to it this long (its tell)
 const DOME_SKIN = 0.5;         // what of the player's stops at a dome stops this far out of its surface, so its burst stays outside
 export const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
+/**
+ * A ringfort's own mine (its last phase's: see sowMines): an enemy's, half as large again in body, trigger and blast,
+ * at its place in half the time (`drag`: see ordnance.js) and, at rest, creeping at `creep` (see fuseMine).
+ */
+export const FORT_MINE = Object.freeze({ ...ENEMY_MINE, blast: ENEMY_MINE.blast * 1.5, fuse: ENEMY_MINE.fuse * 1.5, size: 1.5, drag: MINE_DRAG ** 2, creep: 12 });
+const CREEP_REACH = 3; // a creeping mine makes for a ship within this many times its trigger reach
 const ENEMY_MINES = 6;         // live minelayers' mines at most: the oldest goes
 const MORTAR_HANG = [30, 120]; // a mortar's mine comes to rest this high over the ground…
 const MORTAR_SPREAD = 50;      // …within this of the mortar,
@@ -391,8 +397,8 @@ const MORTAR_ARM = 1.5;        // arming once it has risen this long
 /** A mine tender's mine comes to rest this far from it, in any direction… */
 export const TENDER_SHELL = Object.freeze([90, 150]);
 const TENDER_MINE_LIFE = 60;   // …and lives this long, so its shell fills to TENDER_MINES before the first goes
-/** A ringfort's core sows this many of the tender's mines at a time (while fewer than FORT_MINES of its own are live)… */
-export const FORT_SOW = 6;
+/** A ringfort's core sows this many of its mines (see FORT_MINE) at a time (while fewer than FORT_MINES of its own are live)… */
+export const FORT_SOW = 9;
 /** …each coming to rest this far from it, outside its rings. */
 export const FORT_SHELL = Object.freeze([100, 170]);
 /** An ovarch's shoal bursts out this far past its radius, along the line from its centre through its sac. */
@@ -1034,7 +1040,7 @@ export function createSim({
     decoy: null, // a thrown decoy while it is out (see throwDecoy): shaped like a ship for the missiles' homing, never a foe
     loadout: armed,
     enemies: [],
-    rings: [],          // the shockwaves' shells: { center, r, hits, side, source, ...its wave } (see emitWave)
+    rings: [],          // the shockwaves' shells: { center, r, hits, side, source, scale, ...its wave } (see emitWave)
     player: makeShip('player', yourLook.plan, yourLook.palette, playerParams, null, youStart, startHeading, YOURS),
     sector: sector ? sector.number : null, // the route's number: shown, and what the sector pays by
     curve: sector ? curve : null, // its place on the difficulty curve: what the sector is built and scaled by
@@ -4658,14 +4664,14 @@ export function createSim({
 
   /**
    * The boss is down, its parts with it (see destroy): so are the eggs an ovarch has in flight, unhatched, a
-   * leviathan's globs and its acid, on you as well, and its parts' blades; its hull breaks up. (The director clears the sector.)
+   * leviathan's globs and its acid, on you as well, a ringfort's mines, and its parts' blades; its hull breaks up. (The director clears the sector.)
    */
   function bossDown(boss) {
     sim.cloud.clear();
     player.acid = 0;
     const parts = new Set(boss.parts.map((p) => p.id));
     sim.ordnance.forEachActive((o) => {
-      const own = (o.kind === 'egg' || o.kind === 'glob') ? o.source === boss.id : o.kind === 'blade' && parts.has(o.source);
+      const own = (o.kind === 'egg' || o.kind === 'glob' || o.kind === 'mine') ? o.source === boss.id : o.kind === 'blade' && parts.has(o.source);
       if (!own) return;
       emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
       sim.ordnance.kill(o);
@@ -5175,11 +5181,22 @@ export function createSim({
   const fireInterval = (e) => (e.mount?.host.capital ? e.mount.host.plan.fireEvery[e.role] : ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1));
 
   /**
+   * The damage scale of `ship`'s own attacks: the sector's, and for a boss or a part of one that grown past sector
+   * CURVE_TOP (see run.js bossGrowth), unless the boss's role says it does not (`grows: false`). Every attack a boss or a part makes reads it; its fighters and every other ship
+   * read the sector's alone. (A declaration, as kitDamage is.)
+   */
+  function damageScale(ship) {
+    const role = (ship?.mount?.host ?? ship)?.role ?? '';
+    const grows = Object.hasOwn(BOSS_PHASES, role) && ROLE_STATS[role].grows !== false;
+    return grows ? sim.difficulty.damage * bossGrowth(sim.curve ?? 1) : sim.difficulty.damage;
+  }
+
+  /**
    * How hard kitted `e`'s kit hits, over its items' own: the enemies' difficulty, or for a wingman the wing's growth.
    * (A declaration, as kitGun and overdriving are: a wing carried into a leg is armed while the sim is still built.)
    */
   function kitDamage(e) {
-    return e.wing ? wingGrowth(sim.difficulty.damage) : sim.difficulty.damage;
+    return e.wing ? wingGrowth(sim.difficulty.damage) : damageScale(e);
   }
 
   /**
@@ -6717,7 +6734,7 @@ export function createSim({
     else {
       _w.copy(_n).multiplyScalar(stats.boltSpeed ?? tuning.enemyBoltSpeed).add(f.velocity);
       fired = sim.projectiles.spawn({
-        pos: _v, vel: _w, damage: tuning.enemyBoltDamage * sim.difficulty.damage, owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS,
+        pos: _v, vel: _w, damage: tuning.enemyBoltDamage * damageScale(ship), owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS,
         damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), burst: stats.burst ?? 0, clearOf: flownClear(ship, _v, _w, ENEMY_BOLT_LIFE),
       });
       if (fired) emit({ type: 'shot', owner: 'enemy', id: ship.id, pos: _v.clone(), dir: _n.clone() });
@@ -6837,7 +6854,7 @@ export function createSim({
       const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + spec.width);
       if (t === null) continue;
       beam.burned[i] = true;
-      hurt(player, spec.damage * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(beam.aims[i]).negate(), null, null, ship.id);
+      hurt(player, spec.damage * damageScale(ship), _v.copy(_from).lerp(_to, t), _w.copy(beam.aims[i]).negate(), null, null, ship.id);
     }
   }
 
@@ -6854,7 +6871,7 @@ export function createSim({
       const t = segmentSphereHit(from, _to, player.flight.position, player.radius * HIT_SCALE + spec.width);
       if (t !== null) {
         player.flight.velocity.addScaledVector(dir, RAIL_SHOVE); // before the hurt (see the mimic's bite)
-        hurt(player, spec.damage * sim.difficulty.damage, _w.copy(from).lerp(_to, t), dir.clone().negate(), null, null, ship.id);
+        hurt(player, spec.damage * damageScale(ship), _w.copy(from).lerp(_to, t), dir.clone().negate(), null, null, ship.id);
       }
     }
     emit({ type: 'beam', from: from.clone(), to: _to.clone(), owner: 'enemy', heavy: true });
@@ -6873,7 +6890,7 @@ export function createSim({
       _dir.copy(dir).addScaledVector(_right, Math.tan(p.x)).addScaledVector(_up, Math.tan(p.y)).normalize();
       _w.copy(_dir).multiplyScalar(spec.speed).add(ship.flight.velocity);
       sim.projectiles.spawn({
-        pos: from, vel: _w, damage: spec.damage * sim.difficulty.damage, owner: 'enemy', life: spec.life, radius: BOLT_RADIUS,
+        pos: from, vel: _w, damage: spec.damage * damageScale(ship), owner: 'enemy', life: spec.life, radius: BOLT_RADIUS,
         damageKind: fireOf(ship), source: ship.id, side: firesFor(ship),
       });
     }
@@ -6905,7 +6922,7 @@ export function createSim({
     side.normalize();
     const vel = _dir.copy(line).multiplyScalar(Math.cos(spec.bend)).addScaledVector(side, Math.sin(spec.bend)).multiplyScalar(spec.speed);
     const thrown = sim.ordnance.spawn({
-      kind: 'blade', pos: from, vel, speed: spec.speed, damage: spec.damage * sim.difficulty.damage, fuse: spec.radius, life: (spec.reach / spec.speed) * BLADE_LIVES,
+      kind: 'blade', pos: from, vel, speed: spec.speed, damage: spec.damage * damageScale(ship), fuse: spec.radius, life: (spec.reach / spec.speed) * BLADE_LIVES,
       turnRate: spec.turn, target: ship, targetId: ship.id, owner: 'enemy', source: ship.id, out, curve: (2 * spec.bend) / out, axis: side.cross(line),
     });
     if (thrown) emit({ type: 'bladeThrow', id: ship.id, pos: from.clone(), dir: vel.clone().normalize() });
@@ -6952,7 +6969,7 @@ export function createSim({
     if (out.lengthSq() < 1e-6) rightOf(ship.flight.quaternion, out);
     out.normalize();
     player.flight.velocity.addScaledVector(out, spec.shove); // before the hurt (see the mimic's bite)
-    hurt(player, spec.damage * sim.difficulty.damage, player.flight.position.clone(), out.clone().negate(), null, null, ship.id);
+    hurt(player, spec.damage * damageScale(ship), player.flight.position.clone(), out.clone().negate(), null, null, ship.id);
   }
 
   /** A minelayer's mine, dropped behind it; past ENEMY_MINES of the enemies' dropped mines live, the oldest goes. */
@@ -6997,7 +7014,7 @@ export function createSim({
       spreadDirection(barrel(ship, k, _dir), RAIL_SPREAD, rng, _dir);
       ship.pivots[k].fired = sim.time;
       sim.ordnance.spawn({
-        kind: 'missile', pos: _from, vel: _dir.multiplyScalar(m.speed), damage: m.damage * sim.difficulty.damage, life: m.life,
+        kind: 'missile', pos: _from, vel: _dir.multiplyScalar(m.speed), damage: m.damage * damageScale(ship), life: m.life,
         turnRate: m.turnRate, speed: m.speed, target: prey, targetId: prey.id, owner: 'enemy', source: ship.id,
         damageKind: fireOf(ship), side: firesFor(ship),
       });
@@ -7025,14 +7042,14 @@ export function createSim({
 
   /**
    * A mine of `ship`'s sent out to rest at a point `shell` ([near, far]) from it in a direction from `stream`: launched
-   * at the speed the mines' drag brings to rest there, armed as a mortar's is, living TENDER_MINE_LIFE. Whether it went.
+   * at the speed its drag brings to rest there, armed as a mortar's is, living TENDER_MINE_LIFE, with mine `m`'s
+   * numbers (a tender's, else a ringfort's own: see FORT_MINE). Whether it went.
    */
-  function sendMine(ship, stream, shell) {
+  function sendMine(ship, stream, shell, m = ENEMY_MINE) {
     const from = ship.flight.position.clone();
     const rest = randomUnit(stream, new Vector3()).multiplyScalar(stream.range(...shell)).add(from);
-    const vel = rest.sub(from).multiplyScalar(-Math.log(MINE_DRAG));
-    const m = ENEMY_MINE;
-    return sim.ordnance.spawn({ kind: 'mine', pos: from, vel, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: TENDER_MINE_LIFE, owner: 'enemy', source: ship.id });
+    const vel = rest.sub(from).multiplyScalar(-Math.log(m.drag ?? MINE_DRAG));
+    return sim.ordnance.spawn({ kind: 'mine', pos: from, vel, damage: m.damage * damageScale(ship), blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: TENDER_MINE_LIFE, owner: 'enemy', source: ship.id, drag: m.drag, creep: m.creep, size: m.size });
   }
 
   /** A mine tender's mine, TENDER_SHELL out in a direction from the hostile satellites' stream. */
@@ -7129,7 +7146,7 @@ export function createSim({
     if (!player.alive) return;
     const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + S.width);
     if (t === null) return;
-    const bite = streamBite(ai, dt, S) * sim.difficulty.damage;
+    const bite = streamBite(ai, dt, S) * damageScale(ship);
     if (bite <= 0) return;
     player.acid = CLING.time;
     if (ai.burned) drain(player, bite, ship.id);
@@ -7141,7 +7158,7 @@ export function createSim({
   function stepSac(ship, dt) {
     stepBurst(ship, player, dt, (from, to) => hitsTerrain(from, to, _v) !== null, (from) => {
       player.acid = CLING.time;
-      hurt(player, BURST.damage * sim.difficulty.damage, player.flight.position.clone(), from.clone().sub(player.flight.position).normalize(), null, null, ship.id);
+      hurt(player, BURST.damage * damageScale(ship), player.flight.position.clone(), from.clone().sub(player.flight.position).normalize(), null, null, ship.id);
     });
   }
 
@@ -7171,7 +7188,7 @@ export function createSim({
     emit({ type: 'spit', id: ship.id, pos: from.clone(), dir, at: p.position.clone(), vel: p.velocity.clone() });
     for (let k = 0; k < count; k++) {
       const vel = aim.clone().addScaledVector(across, k - (GLOB_FAN - 1) / 2).sub(from).divideScalar(life);
-      sim.ordnance.spawn({ kind: 'glob', pos: from, vel, life, fuse: ACID_LOB.fuse, blast: GLOB_BLAST, puff: GLOB_PUFF, damage: GLOB_DAMAGE * sim.difficulty.damage, owner: 'enemy', source: ship.id });
+      sim.ordnance.spawn({ kind: 'glob', pos: from, vel, life, fuse: ACID_LOB.fuse, blast: GLOB_BLAST, puff: GLOB_PUFF, damage: GLOB_DAMAGE * damageScale(ship), owner: 'enemy', source: ship.id });
     }
   }
 
@@ -7193,7 +7210,7 @@ export function createSim({
     emit({ type: 'spit', id: ship.id, pos: from.clone(), dir: aim.clone(), at: p.position.clone(), vel: p.velocity.clone() });
     sim.ordnance.spawn({
       kind: 'glob', pos: from, vel: aim.multiplyScalar(L.speed), life: Math.min(d, L.reach) / L.speed,
-      fuse: L.fuse, blast: L.blast, damage: L.splash * sim.difficulty.damage, owner: 'enemy', source: ship.id,
+      fuse: L.fuse, blast: L.blast, damage: L.splash * damageScale(ship), owner: 'enemy', source: ship.id,
     });
   }
 
@@ -7219,11 +7236,11 @@ export function createSim({
     for (const way of [f, r, u]) for (const sign of [1, -1]) sim.cloud.lay(way.clone().multiplyScalar(sign * LOB_PUFF).add(center), LOB_PUFF);
   }
 
-  /** A ringfort's core sows a shell of FORT_SOW mines, FORT_SHELL out, while fewer than FORT_MINES of its own are live. */
+  /** A ringfort's core sows a shell of FORT_SOW of its mines, FORT_SHELL out, while fewer than FORT_MINES of its own are live. */
   function sowMines(ship) {
     let live = 0, sown = 0;
     sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === ship.id) live++; });
-    while (sown < FORT_SOW && live + sown < FORT_MINES && sendMine(ship, fortRng, FORT_SHELL)) sown++;
+    while (sown < FORT_SOW && live + sown < FORT_MINES && sendMine(ship, fortRng, FORT_SHELL, FORT_MINE)) sown++;
     if (sown > 0) emit({ type: 'mineDrop', pos: ship.flight.position.clone(), owner: 'enemy' });
   }
 
@@ -7424,7 +7441,7 @@ export function createSim({
         const away = _w.copy(p.position).sub(e.flight.position).normalize();
         p.velocity.addScaledVector(away, LUNGE.shove); // before the hurt (see the mimic's bite)
         emit({ type: 'leviathanBite', id: e.id, pos: e.flight.position.clone() });
-        hurt(player, LUNGE.damage * sim.difficulty.damage, e.flight.position, away.clone().negate(), null, null, e.id);
+        hurt(player, LUNGE.damage * damageScale(e), e.flight.position, away.clone().negate(), null, null, e.id);
       }
     }
   }
@@ -7443,7 +7460,7 @@ export function createSim({
     if (!player.alive || drainProof(player.ability)) player.acid = 0;
     if (player.acid <= 0) return;
     if (!inside) player.acid = Math.max(0, player.acid - dt);
-    drain(player, CLOUD_DPS * (inside ? 1 : CLING.share) * sim.difficulty.damage * dt);
+    drain(player, CLOUD_DPS * (inside ? 1 : CLING.share) * damageScale(sim.boss) * dt); // only a boss lays it
   }
 
   /**
@@ -7652,7 +7669,7 @@ export function createSim({
    * that it passes; any other's (a boss's, a pulse drone's) only you (`side` null). `hits`: whom it has hit.
    */
   function emitWave(ship, wave) {
-    sim.rings.push({ ...wave, center: ship.flight.position.clone(), r: 0, hits: [], kind: fireOf(ship), side: hunts(ship) ? ship.side : null, source: ship.id });
+    sim.rings.push({ ...wave, center: ship.flight.position.clone(), r: 0, hits: [], kind: fireOf(ship), side: hunts(ship) ? ship.side : null, source: ship.id, scale: damageScale(ship) });
     emit({ type: 'shockRing', id: ship.id, pos: ship.flight.position.clone(), max: wave.max, speed: wave.speed });
   }
 
@@ -7682,7 +7699,7 @@ export function createSim({
         ring.hits.push(s);
         const out = _w.copy(f.position).sub(ring.center).normalize();
         if (!s.mount && !s.grounded) f.velocity.addScaledVector(out, ring.shove); // before the hurt: a nova it sets off reuses the scratch vectors
-        hurt(s, ring.damage * sim.difficulty.damage, null, out.clone().negate(), null, ring.kind, ring.source);
+        hurt(s, ring.damage * ring.scale, null, out.clone().negate(), null, ring.kind, ring.source);
       }
     }
     sim.rings = sim.rings.filter((ring) => ring.r < ring.max);
@@ -7868,8 +7885,8 @@ export function createSim({
   /** A player inside a danger zone is drained its damage a second (the highest zone's, times the damage scale), once a step. */
   function stepZones(dt) {
     if (!player.alive || !sim.zones.length) return;
-    const dps = zonesDps(sim.zones, player.flight.position);
-    if (dps > 0) drain(player, dps * sim.difficulty.damage * dt, -1, false); // a place's harm: a shed's skin is no proof against it
+    const dps = zonesDps(sim.zones, player.flight.position, damageScale);
+    if (dps > 0) drain(player, dps * dt, -1, false); // a place's harm: a shed's skin is no proof against it
   }
 
   /**
@@ -7927,7 +7944,7 @@ export function createSim({
     const t = player.alive ? shipHit(player, p.prev, p.pos, p.radius, HIT_SCALE) : null;
     if (t !== null) {
       const at = p.prev.clone().lerp(p.pos, t);
-      hurt(player, spec.damage * sim.difficulty.damage, at, p.prev.clone().sub(player.flight.position).normalize(), null, null, host.id);
+      hurt(player, spec.damage * damageScale(host), at, p.prev.clone().sub(player.flight.position).normalize(), null, null, host.id);
       emit({ type: 'debrisStrike', id: host.id, pos: at });
       return breakPiece(p);
     }
@@ -8112,7 +8129,7 @@ export function createSim({
       p.velocity.addScaledVector(away, c.shove); // before the hurt (see the mimic's bite)
       const at = p.position.clone().addScaledVector(away, -player.radius);
       emit({ type: 'contact', id: e.id, role: e.role, pos: at.clone() });
-      hurt(player, c.damage * sim.difficulty.damage, at, away.negate(), null, null, e.id);
+      hurt(player, c.damage * damageScale(e), at, away.negate(), null, null, e.id);
     }
   }
 
@@ -8672,7 +8689,7 @@ export function createSim({
       if (b.owner === 'player') {
         for (const o of _hostile) {
           if (!o.active) continue;
-          const t = segmentSphereHit(b.prev, b.pos, o.pos, SHOOT_REACH[o.kind] + b.radius);
+          const t = segmentSphereHit(b.prev, b.pos, o.pos, SHOOT_REACH[o.kind] * o.size + b.radius);
           if (t !== null && t < stopT) { stopT = t; rock = null; shot = o; }
         }
         for (const p of _flung) {
@@ -9683,7 +9700,7 @@ export function createSim({
   /** A ringfort's core fires a flak shell from its aimed cannon's muzzle (see the ringfort in ai.js). */
   function fireCoreFlak(ship) {
     const ai = ship.ai;
-    const st = { damage: CORE_FLAK.damage * sim.difficulty.damage, blast: CORE_FLAK.blast, fuse: CORE_FLAK.fuse, speed: CORE_FLAK.speed };
+    const st = { damage: CORE_FLAK.damage * damageScale(ship), blast: CORE_FLAK.blast, fuse: CORE_FLAK.fuse, speed: CORE_FLAK.speed };
     if (sendFlak(ship, gunPoint(ship, ai.cap, new Vector3()), barrel(ship, ai.cap, new Vector3()), st, ai.burst, fireOf(ship))) ship.pivots[ai.cap].fired = sim.time;
   }
 
@@ -9694,7 +9711,7 @@ export function createSim({
   function fireHullFlak(ship) {
     const { gun, mark } = ship.ai, from = gunPoint(ship, gun, new Vector3());
     const way = mark.clone().sub(from).divideScalar(HULL_FLAK.tell).sub(ship.flight.velocity), speed = way.length();
-    const st = { damage: HULL_FLAK.damage * sim.difficulty.damage, blast: HULL_FLAK.blast, fuse: 0, speed };
+    const st = { damage: HULL_FLAK.damage * damageScale(ship), blast: HULL_FLAK.blast, fuse: 0, speed };
     if (!sendFlak(ship, from, way.divideScalar(speed), st, HULL_FLAK.tell, fireOf(ship))) return;
     ship.pivots[gun].fired = sim.time;
     emit({ type: 'flakMark', id: ship.id, pos: mark.clone(), radius: HULL_FLAK.blast, life: HULL_FLAK.tell });
@@ -9983,15 +10000,28 @@ export function createSim({
     if (applyBreach(t.breach, factor, time, big)) emit({ type: 'breach', targetId: structure ? null : t.id, pos: at, big });
   }
 
+  /**
+   * An armed mine blows for a foe within its fuse. One that creeps (a ringfort's), once its launch is down to its
+   * `creep`, makes for the nearest foe it can see within CREEP_REACH fuses at that speed, saying so (`mineArm`) the
+   * first time; with none, its drag brings it to rest again.
+   */
   function fuseMine(o) {
     if (o.justArmed) emit({ type: 'mineArm', pos: o.pos.clone() });
     if (o.arm > 0) return;
+    let near = null, gap = o.fuse * CREEP_REACH;
     for (const e of foesOf(o.owner, o.side)) {
-      if (e.alive && shipGap(e, o.pos, HIT_SCALE) < o.fuse) {
+      if (!e.alive) continue;
+      const d = shipGap(e, o.pos, HIT_SCALE);
+      if (d < o.fuse) {
         burst(o, o.pos, 'mine');
         return;
       }
+      if (d < gap && !e.unseen) { near = e; gap = d; }
     }
+    if (!near || o.creep === 0 || o.vel.length() > o.creep + 1e-6) return;
+    o.vel.copy(near.flight.position).sub(o.pos).setLength(o.creep);
+    if (!o.woke) emit({ type: 'mineArm', pos: o.pos.clone() });
+    o.woke = true;
   }
 
   // The ordnance being collided, where a dome stops it (or null), and whether it has met its end (see metOrdnance).

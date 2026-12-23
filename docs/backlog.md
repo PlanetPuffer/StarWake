@@ -1899,3 +1899,14 @@ it), and add new deferred findings here in the PR that defers them.
 - **The drones fly through rocks and structures** (the design's ruling); not looked at in a city or the ring fort.
 - **The model's pack term is not what the sim lands** (the model's gun lands every shot); the sim share is measured by
   `node tests/tools/sideships.mjs sim` and no test holds it.
+
+## Boss offence PR 5 (the ringfort, damage past sector 6)
+
+- No ceiling on the strafer's hull a minute but the leviathan's; see the spec's "Built: PR 5" for what each would need.
+- `bossfights.mjs --share` scales every hit, the fighters' too: a rough stand-in for dodging, not a dodging pilot.
+- The radar does not show mines, so a creeping one behind you is told by sound and sparks alone.
+- **Turn the Ironmaw's damage growth back on with its rework** (`grows: false` in its `ROLE_STATS`; the reason is there
+  and in the spec).
+- The maelstrom wins 0 to 2 of 24 at sectors 8 to 20 against a scripted pilot taking half of every hit, with or without
+  the growth.
+- The ringfort's far mines are drawn up to 1.7 times their size; their reach is not. An ordinary mine is still dark.

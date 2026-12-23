@@ -3,7 +3,7 @@
 // floors are a minute's worth; the last test puts them to how long the fight now is (the boss presence design, §4).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIGHT_SECTORS, averaged } from './fightkit.js';
+import { FIGHT_SECTORS, averaged, hullBySector } from './fightkit.js';
 
 const PHASES = [1, 2, 3];
 const LENGTH = 65 / 60; // a stock ship's fight with it, minutes (tests/tools/bossfights.mjs, sector 1)
@@ -53,4 +53,10 @@ test('over a whole fight, as long as a stock ship takes, the ace keeps over half
   t.diagnostic(`hull lost in ${(60 * LENGTH).toFixed(0)} s, of 100: the strafer ${whole('strafer').toFixed(0)}, the ace ${whole('ace').toFixed(0)}`);
   assert.ok(whole('ace') < 50);
   assert.ok(whole('strafer') > 100);
+});
+
+test('past sector 6 it hits harder: the strafer loses more at sector 10 than at 6, and more at 14; the ace at most 15', () => {
+  const [six, ten, fourteen] = hullBySector('carrier', [6, 10, 14], 'strafer');
+  assert.ok(ten > six && fourteen > ten, `${six.toFixed(0)}, ${ten.toFixed(0)}, ${fourteen.toFixed(0)} a minute`);
+  for (const [k, hull] of hullBySector('carrier', [6, 10, 14], 'ace').entries()) assert.ok(hull <= 15, `sector ${6 + 4 * k}: the ace loses ${hull.toFixed(1)} a minute`);
 });

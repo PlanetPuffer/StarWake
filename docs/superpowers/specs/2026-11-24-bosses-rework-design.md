@@ -113,7 +113,8 @@ six seeds):
   added them the same day.)*
 - **The ringfort's turret curve.** It already quickens as the fort is hurt (see What the code does today), so it
   stays as it is; the bands below hold the fight to getting harder. *(My call)*
-- **The ringfort's mines.** Phase 3's shell of mines stays as it is. *(Owner)*
+- **The ringfort's mines.** Phase 3's shell of mines stays as it is. *(Owner; replaced by
+  `2026-12-08-boss-offence-design.md` §4.)*
 - **Health and phase thresholds.** The phases still begin at 60% and 30% of the hull. *(Owner)*
 - **New player counters.** Flares, the missile warning and the guns are as they are today.
 - **New sounds.** New attacks reuse existing cues (a shot, a missile launch, the acid spray's) unless the builder
@@ -148,7 +149,8 @@ six seeds):
   the beam, the bites and the acid already do, and each new source multiplies by it too. With the difficulty curve
   (`2026-11-24-difficulty-curve-design.md`), that scale holds at sector 6's 1.3× from there on, so later sectors
   are at most 30% (the dreadnought), 16% (the leviathan) and 10% (the ringfort) harder through damage than the sector
-  each is banded at; the ovarch's sector 6 is already at the top.
+  each is banded at; the ovarch's sector 6 is already at the top. *(Replaced by `2026-12-08-boss-offence-design.md` §5: a
+  boss's own attacks keep growing past sector 6.)*
 - **Draw cost** (`2026-11-23-space-content-design.md`, Draw cost): nothing may exceed the leviathan's 17 ships.
   - The dreadnought becomes 11 ships: the hull, 4 turrets, 2 vents and 4 batteries. The batteries are one design
     (one look), as its turrets are.
@@ -362,7 +364,7 @@ the globs, stay out of its wake, and leave the coil early.
 
 - The turret curve stays (0.9, 0.63, 0.45 s): it already quickens as the fort is hurt. Its numbers move only if the
   bands need them to.
-- Phase 3's mines stay as they are. *(Owner)*
+- Phase 3's mines stay as they are. *(Owner; replaced by `2026-12-08-boss-offence-design.md` §4.)*
 
 **Its entry:** the description names the core's flak cannon. The tip says its shells burst where you were heading, so
 change course once one leaves, and that its cannon and turrets quicken as it is hurt.
@@ -745,7 +747,7 @@ The designer's calls, approved with the document on 2026-11-24:
   1.5 s as each shell leaves, spotted by the cannon's clock jumping back up) also take it off its run at the turrets,
   so it now takes fewer turret bolts than before. The kit gained a per-fight `mind` for its pilots, the ace's
   ringfort branch, and the `shells` and `landed` tallies (a landed shell is not counted among the bolts).
-- **The cannon:** `CORE_FLAK` in `ai.js`: a shell every **3 s** times the phase's `fire` (3, 2.1, 1.5 s), a **0.8 s**
+- **The cannon** (its damage raised to 11 by `2026-12-08-boss-offence-design.md`, "Built: PR 5"): `CORE_FLAK` in `ai.js`: a shell every **3 s** times the phase's `fire` (3, 2.1, 1.5 s), a **0.8 s**
   tell, speed **200**, reach **650**, `blast` **28**, `fuse` **10**. The fort's act `flak` (`fortCannon`,
   `aimFortCannon`, `cannonAim`, `cannonMuzzle` in `ai.js`) fires through `sendFlak` in `world.js`, which the player's
   `launchFlak` now uses too, so the two shells are one code path.

@@ -342,6 +342,7 @@ test("a boss's page says its hull hardens, how that shows, and where it seals; n
     const { staying, section, class: cls } = encounterFacts(id);
     if (section !== 'Bosses') { assert.equal(staying, null, id); continue; }
     assert.match(staying, /hull hardens/, id);
+    assert.equal(/Past sector 6 its own attacks hit harder/.test(staying), id !== 'ironmaw', id); // said only of a boss that grows
     assert.match(staying, cls === 'creature' ? /hide pales/ : /seams glow/, id);
     assert.match(staying, id === 'prism' ? /At 60% of its hull it seals/ : /At 60% and again at 30% of its hull it seals/, id);
     assert.ok(staying.includes(`${SEAL_TIME} s`), id);

@@ -40,6 +40,8 @@ const HULL_STEP = 0.12;    // the enemies' hull grows this much a sector to CURV
 const HULL_LATE = 0.06;    // …and this much after it…
 const HULL_CAP = 2.5;      // …up to this
 const DAMAGE_STEP = 0.06;  // their damage grows this much a sector to CURVE_TOP
+const BOSS_DAMAGE_STEP = 0.04; // past it a boss's own attacks alone grow on, this much a sector on that scale…
+const BOSS_DAMAGE_CAP = 1.8;   // …up to this
 /** A cleared sector pays this many credits on top of its score. */
 export const SECTOR_CREDITS = 100;
 const NONE = Object.freeze([]);
@@ -295,6 +297,13 @@ export const difficulty = (s) => ({
   hull: Math.min(HULL_CAP, 1 + HULL_STEP * (Math.min(s, CURVE_TOP) - 1) + HULL_LATE * Math.max(0, s - CURVE_TOP)),
   damage: 1 + DAMAGE_STEP * (Math.min(s, CURVE_TOP) - 1),
 });
+
+/**
+ * What a boss's own attacks (its hull's and its parts') hit for on top of `difficulty(s).damage`, as a factor: 1 to
+ * CURVE_TOP, and past it that scale grows BOSS_DAMAGE_STEP a sector to BOSS_DAMAGE_CAP (see world.js damageScale).
+ */
+export const bossGrowth = (s) => Math.min(BOSS_DAMAGE_CAP, TOP_DAMAGE + BOSS_DAMAGE_STEP * Math.max(0, s - CURVE_TOP)) / TOP_DAMAGE;
+const TOP_DAMAGE = difficulty(CURVE_TOP).damage; // read every step, so worked out once
 
 /**
  * Each group's role odds. Sector 1 has darts and strafers; rammers and minelayers join in sector 2, snipers and

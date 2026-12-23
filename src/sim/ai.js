@@ -166,6 +166,10 @@ export const ROLE_STATS = {
   // phases give its clock), more for what it has chewed; and its crusher `jaws` (see jawsClock and the world's slam).
   ironmaw: {
     class: 'armoured', big: true, hull: 2000, shield: 200, fireInterval: Infinity, knee: 0.026,
+    // Its attacks do not grow past sector 6 (see run.js bossGrowth), alone among the bosses: at half of every hit landing
+    // (`bossfights.mjs --mortal --share 0.5`) it won 4, 6 and 4 of 24 at sectors 12, 16 and 20 without the growth and 1, 0
+    // and 0 with it, and no lower cap helped. Its rework is to turn this back on.
+    grows: false,
     well: Object.freeze({ strength: 16, core: 60, reach: 350, swirl: 0, bend: 0, at: 'maw', pulse: null, cone: (50 * Math.PI) / 180, drift: 25, bite: 40 }),
     spew: Object.freeze({ reach: 300, cone: Math.PI / 3, count: 12, chew: 2, most: 8, fan: (4 * Math.PI) / 180, speed: 320, damage: 10, life: 1.2 }),
     jaws: Object.freeze({ reach: 200, cone: (40 * Math.PI) / 180, tell: 1.2, damage: 60, shove: 80 }),
@@ -474,7 +478,7 @@ export const TENDER_TELL = 1;    // …its rack light lit over the last this man
 export const FORT_TURN = (3 * Math.PI) / 180; // a ringfort holding station turns this fast (radians a second)…
 const FORT_FIRST_SOW = 2;        // …and in the phase that sows, its core sows its first shell this long into it…
 export const FORT_TELL = 1;      // …glowing over the last this many seconds before each…
-export const FORT_MINES = 12;    // …while fewer than this many of its own are live
+export const FORT_MINES = 18;    // …while fewer than this many of its own are live
 export const FORT_PULSE = 3;     // with the player inside its radius, its core sends a jelly's shock ring this often (glowing over the last FORT_TELL first)
 /**
  * A ringfort core's flak cannon: a shell every `every` seconds (times its phase's `fire`), its muzzle glowing over
@@ -482,7 +486,7 @@ export const FORT_PULSE = 3;     // with the player inside its radius, its core 
  * `reach` out, hurting all in its `blast` (`damage` times the damage scale) or bursting beside the player within its
  * `fuse` first.
  */
-export const CORE_FLAK = Object.freeze({ every: 3, tell: 0.8, speed: 200, reach: 650, blast: 28, fuse: 10, damage: 6 });
+export const CORE_FLAK = Object.freeze({ every: 3, tell: 0.8, speed: 200, reach: 650, blast: 28, fuse: 10, damage: 11 });
 const FLAK_FIRST = 3; // a carrier's hull flak first speaks this long after it arrives
 /**
  * A carrier's hull flak: a shell from one of the four guns on its hull (every its phase's `flak`) at a player at most

@@ -1650,7 +1650,64 @@ const DOOR_SHOTS = [['open', 'sim.killAllEnemies();'], ['shut', INTRUDER(80)]].f
   { call: CAPITAL_LOOK_AT(MINE, 90, 'lit', 205, hold) }, { shot: `${name}-bay` },
 ]);
 
+/**
+ * `seconds` on, the ringfort held in its last phase with its guns quiet and you held still `off` out on its `from`
+ * side, looking at it. The same core sows: `timer` 0 sows now. With `by`, you are held that far beyond one of its
+ * resting mines instead, looking at it (the same spot from shot to shot of one `by`, so what moves is the mine).
+ */
+const FIELD = ({ seconds, off, from = [0.25, 0.3, 1], timer = null, by = null }) => `(() => {
+  const sw = starwake, sim = sw.sim, boss = sim.boss, f = sim.player.flight;
+  const V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const at = (window.__pose ??= boss.flight.position.clone());
+  const eye = new V(...${JSON.stringify(from)}).normalize().multiplyScalar(${off}).add(at);
+  if (${timer} !== null) boss.ai.timer = ${timer};
+  let look = at;
+  if (${by} !== null) {
+    if (!window.__mine) {
+      const rest = [];
+      sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === boss.id && o.vel.length() < 2) rest.push(o.pos.clone()); });
+      const side = eye.clone().sub(at).normalize(), out = (m) => m.clone().sub(at).normalize().dot(side);
+      window.__mine = rest.sort((a, b) => out(b) - out(a))[0];
+    }
+    if (window.__by !== ${by}) {
+      window.__by = ${by};
+      const across = window.__mine.clone().sub(at).cross(new V(0, 1, 0)).normalize(); // beside it, so it stands against the sky, not the fort
+      window.__stand = window.__mine.clone().addScaledVector(across, ${by});
+    }
+    eye.copy(window.__stand);
+    look = window.__mine.clone().add(new V(0, -7, 0)); // your own ship would hide it dead ahead
+  }
+  for (let left = ${seconds}; left > 1e-6; left -= 1) {
+    for (const e of sim.enemies) if (e !== boss && !e.mount) e.alive = false;
+    boss.phase = 3; boss.dmg.hull = 0.25 * boss.dmg.hullMax; boss.ai.cannon = boss.ai.pulse = 99;
+    for (const p of boss.parts) p.stun = 1;
+    boss.flight.position.copy(at); boss.flight.velocity.set(0, 0, 0);
+    f.position.copy(eye); f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, look, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(Math.min(1, left)); // one frame drawn a second at most: drawing every step is far too slow in a software browser
+  }
+  for (let k = 0; k < 90; k++) sw.advance(0); // the view's flashes and rings age a frame at a time: let the last second's go out
+  let mines = 0, woken = 0;
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === boss.id) { mines++; if (o.woke) woken++; } });
+  return mines + ' mines, ' + woken + ' woken';
+})()`;
+
 export const SCENARIOS = {
+  minefield: {
+    describe: "the ringfort's mines over a red, a dark and a bright sky: the field at rest from your range, one at rest 100 off, and one woken and creeping in",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible,
+      ...[['red', seedFor('belt', 4242)], ['dark', seedFor('belt', 4248)], ['bright', seedFor('nebula', 4285)]].flatMap(([sky, seed]) => [
+        { call: `(() => { delete window.__pose; delete window.__mine; delete window.__stand; delete window.__by; return '${sky}'; })()` },
+        { call: JUMP(Math.max(8, sector), JSON.stringify({ boss: 'ringfort', planet: false, twist: null, capital: null, battle: null, sectorSeed: seed }), `starwake.run.boss === 'ringfort'`) },
+        { call: BOSS_IN }, { settle: 3 },
+        { call: FIELD({ seconds: 3, off: 330, timer: 0 }) }, { call: FIELD({ seconds: 8, off: 330, timer: 0 }) }, { shot: `${sky}-field` },
+        { call: FIELD({ seconds: 0.2, off: 330, by: 100 }) }, { shot: `${sky}-at-100` },
+        { call: FIELD({ seconds: 0.2, off: 330, by: 46 }) }, { call: FIELD({ seconds: 0.5, off: 330, by: 46 }) }, { shot: `${sky}-woken` },
+      ]),
+    ],
+  },
   bay: {
     describe: "the bay panel aboard your capital: a squadron sector with the wing in every state, the crews hurried, every hurt ship called, and a fleet battle's (--sector 8, or later)",
     steps: BAY,

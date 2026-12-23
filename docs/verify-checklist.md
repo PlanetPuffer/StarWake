@@ -1103,3 +1103,11 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
       and lit with no enemy near, two shuttles flying in and out without popping, the doors shutting about 4 s after an
       enemy comes within 200 and opening again after it leaves (does that flap in a busy fight, against the shutters?).
       Land, launch and call a wingman home with the doors shut.
+
+## The ringfort's last phase and boss damage (boss offence PR 5)
+
+- [ ] The minefield in a real fight: do the pale, red-lamped mines read from station distance in every sector, and are the
+  faster blink and the arming sound enough to tell that one has woken behind you?
+- [ ] Whether the creeping mines ever reach a pilot who circles at gun range (they cannot from beyond about 225).
+- [ ] The ringfort at a first meeting with its harder flak.
+- [ ] A deep sector (14 up): the bosses' harder hits (every boss but the Ironmaw, which does not grow).
