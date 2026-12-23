@@ -1815,8 +1815,13 @@ it), and add new deferred findings here in the PR that defers them.
 - Two ships of a group flying together have their job marks' words one over the other (`BREAKER` on `BREAKER`).
 - `fleetjobs.js` `fair()` does not look at sides. Nothing reaches it today (no fleet ship changes side with a quarry of its
   new side's held); look again if one ever can.
-- A repaired ship waits for its own bay's turn (up to eight groups, near two minutes), so few fly twice.
 - A battle pays more than it did (see the design's Built: build 2): build 4 sets the win rates and should set the pay with them.
+
+## The commander (fleet war build 3)
+
+- About one or two unaided battles in a hundred end past 0.15 (0.18 at most; 3 of 192): the swing is in the capitals' guns, not in what is sent.
+- A strong pilot has all the rival's bays down in two and a half minutes, and its fleet is gone for the rest: build 4.
+- A repaired escort, Aegis or Tether left aboard with no other group to go along with never leaves.
 
 ## Capital damage (living capitals PR 3)
 

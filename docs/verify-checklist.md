@@ -321,6 +321,11 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       finishing it, the break-up, the beaten fleet warping out, BATTLE WON (and, letting your bar fall, BATTLE LOST);
       landing aboard mid-battle (the strip shows both bars); frame rate with both fleets out (the sim's step: about
       1.6 to 1.8 times the prism's fight with 18 a side out).
+- [ ] The commanders (Tab+X, flying for a side): the message list saying what the rival sends as it leaves (`ENEMY BOMBERS
+      AWAY`, `BREAKERS INBOUND`, `RAIDERS AT OUR BAYS`): enough, or too many? Do the waves feel chosen, with something
+      always at your capital to stop? The `RESERVES OUT` card once, saying Ours or Theirs, the other side's in the list.
+- [ ] Break three parts of the rival's capital within thirty seconds: `INTERCEPTORS AFTER YOU`, then three strafers that stay on
+      you. Fair, and can you shake them or shoot them down?
 - [ ] A fleet battle on the route (flying for a side, from sector 7; Tab+X for one at once): the card's FLEET BATTLE ·
       AGAINST line and two-hull icon, YOUR CAPITAL AND FLEET WITH YOU, RIVAL CAPITAL · its design · credits TO WIN;
       on the front map, the destination on the line in the middle, tagged FLEET BATTLE, in the boost colour with its

@@ -440,6 +440,24 @@ function coreCard(ev, sim) {
   };
 }
 
+/** A fleet's last twelve let go (see commander.js): the centre's once a battle, saying whose, the other fleet's after it as news. */
+function reserveCard(ev, sim) {
+  const mine = ours(sim.capitals.find((c) => c.id === ev.id), sim);
+  return {
+    centre: turning('RESERVES OUT', {
+      once: 'reserves', under: mine ? 'Ours · our reserve is launching' : 'Theirs · their reserve is launching',
+      lost: news(mine ? 'good' : 'bad', mine ? 'OUR RESERVE IS OUT' : 'THEIR RESERVE IS OUT', { ends: true }),
+    }),
+  };
+}
+
+/** What a group the rival's capital sends says: only those that go for yours, or for you. */
+const LAUNCH_WORDS = Object.freeze({ bombing: 'ENEMY BOMBERS AWAY', breakers: 'BREAKERS INBOUND', raiders: 'RAIDERS AT OUR BAYS' });
+function launchNews(ev, sim) {
+  const text = ev.hunts ? 'INTERCEPTORS AFTER YOU' : LAUNCH_WORDS[ev.job];
+  return text && !ours(sim.capitals.find((c) => c.id === ev.capital), sim) ? { news: news('bad', text) } : null;
+}
+
 /**
  * Where event `ev` says its words in `sim`: `{ centre?, news?, kit?, reticle?, boss?, voice? }`, or null when it has none
  * (the screen says it some other way).
@@ -494,7 +512,8 @@ export function messageFor(ev, sim) {
       return { news: news('good', `BAY DOWN · ${ev.count} FIGHTER${ev.count === 1 ? '' : 'S'} LOST ABOARD`) };
     }
     case 'coreExposed': return coreCard(ev, sim);
-    case 'reservesOut': return { centre: turning('RESERVES OUT', { once: 'reserves', lost: news('plain', 'RESERVES OUT', { ends: true }) }) }; // both fleets' last twelve (see fleetjobs.js)
+    case 'reservesOut': return reserveCard(ev, sim);
+    case 'groupAway': return launchNews(ev, sim);
     case 'battleOpen': return { centre: chapter('THE FLEETS CLOSE', { over: whereText(sim), under: `${shortName(sim.ship.side)} against ${shortName(ev.rival)}` }) };
     case 'battleOver':
       return ev.won ? null : { centre: turning('BATTLE LOST', { style: 'danger', under: 'Your capital is down' }), news: news('bad', 'NO CLEAR BONUS', { ends: true }) };

@@ -88,8 +88,9 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/readfight.mjs [--seeds n] [--side s] [--pilot still,follows,circles]`: whole fleet battles flown,
   how long `NEXT` stays on a part and why it leaves, news lines a minute and the centre's cards (see that file).
 - `node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side s] [--seeds n] [--from n] [--sector n]
-  [--rank n] [--set '<json>'] [--jobs n] [--short]`: whole fleet battles flown by nobody or by the fleet war's three scripted
-  pilots: won, margin, length, score, ships out by half minute and wrecks by minute, for tuning a battle (see that file);
+  [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches]`: whole fleet battles flown by nobody or by the fleet war's three
+  scripted pilots: won, margin, length, score, ships out by half minute, wrecks by minute and what each side's commander sent
+  when, for tuning a battle (see that file);
   `tests/battlemodel.test.js` stays the authority.
 - `node tests/tools/siteclear.mjs [<src folder>] [biome,...]`: planet surfaces' sites, how far a tour of their targets is, the
   guards round them and the seconds on the trigger to clear them, by biome (see that file); pass another checkout's

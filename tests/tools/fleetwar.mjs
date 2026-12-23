@@ -2,13 +2,15 @@
 // it lasts and by how much it is won, with nobody flying and with three scripted pilots (tests/battlepilots.js).
 //
 //   node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side compact,hegemony] [--seeds n] [--from n]
-//                                 [--sector n] [--rank n] [--set '{"battle.js":{"DEFENCE_GAIN":0.8}}'] [--jobs n] [--short]
+//                                 [--sector n] [--rank n] [--set '{"battle.js":{"DEFENCE_GAIN":0.8}}'] [--jobs n] [--short] [--launches]
 //
 // Each pilot and side: battles won, the mean margin (your bar less the rival's as the first falls, a share of a full
 // one), the largest either way, the length, and the score (yours and your fleet's). Then, mean over the seeds, the ships
-// out a side through each half minute and the fleet ships lost in each minute, yours / theirs (`--short` leaves them
-// out). `--set` tries numbers: exported constants of `src/sim` by file, in a copy. `tests/battlemodel.test.js` holds the
-// bands. Battles are flown `--jobs` at once (default 4); one takes 5 to 15 seconds.
+// out a side through each half minute, the fleet ships lost in each minute and the seconds with no bomber out, yours /
+// theirs (`--short` leaves them out). `--launches` lists what each side sent and when, seed by seed (`*` one of its last
+// twelve, `+` with its side's own warship, `>you` sent after you). `--set` tries numbers: exported constants of `src/sim`
+// by file, in a copy. `tests/battlemodel.test.js` holds the bands. Battles are flown `--jobs` at once (default 4); one
+// takes 5 to 15 seconds.
 import { spawn } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -65,17 +67,20 @@ function report({ hands, side }, all) {
   const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length), margins = all.map((r) => r.margin), minutes = all.map((r) => r.length / 60);
   const signed = (x) => `${x < 0 ? '' : '+'}${x.toFixed(3)}`;
   console.log(`${hands.padEnd(8)} for the ${side.padEnd(8)} won ${all.filter((r) => r.margin > 0).length} of ${all.length}  margin ${signed(mean(margins))} (${signed(Math.min(...margins))} to ${signed(Math.max(...margins))})  ${Math.min(...minutes).toFixed(2)} to ${Math.max(...minutes).toFixed(2)} min  score ${Math.round(mean(all.map((r) => r.score)))}  most out ${Math.max(...all.map((r) => r.most))}${all.every((r) => r.over) ? '' : '  NOT ALL OVER'}`);
+  if (opts.launches) for (const r of all) for (const who of ['ours', 'theirs']) console.log(`    seed ${r.seed} ${who.padEnd(6)} ${r.sent[who].map((g) => `${Math.round(g.t)} ${g.job}${g.last ? '*' : ''}${g.navy ? '+' : ''}${g.hunts ? '>you' : ''}`).join(', ')}  (${signed(r.margin)}, ${(r.length / 60).toFixed(1)} min)`);
   if (opts.short) return;
   const by = (key, who, i) => mean(all.filter((r) => r[key][who][i] !== undefined).map((r) => r[key][who][i]));
   const stretch = (key, digits) => Array.from({ length: Math.max(...all.flatMap((r) => [r[key].ours.length, r[key].theirs.length])) }, (_, i) => `${by(key, 'ours', i).toFixed(digits)}/${by(key, 'theirs', i).toFixed(digits)}`).join('  ');
   const lost = (who) => mean(all.map((r) => r.wrecks[who].reduce((a, b) => a + b, 0))).toFixed(0);
   console.log(`    out, each half minute:  ${stretch('out', 0)}`);
   console.log(`    wrecks, each minute:    ${stretch('wrecks', 1)}   in all ${lost('ours')}/${lost('theirs')}`);
+  console.log(`    no bomber out, seconds: ${['ours', 'theirs'].map((who) => `${mean(all.map((r) => r.bare[who])).toFixed(0)} (most ${Math.max(...all.map((r) => r.bare[who])).toFixed(0)})`).join(' / ')}`);
 }
 
 if (opts.one) { // one battle, in a process of its own
   const { flyBattle } = await import(pathToFileURL(join(opts.root, 'tests/battlepilots.js')));
-  const { sim, ...result } = flyBattle(JSON.parse(opts.one));
+  const spec = JSON.parse(opts.one), { sim, ...result } = flyBattle(spec);
+  result.seed = spec.seed;
   const mean = (list) => Array.from(list, (xs) => (xs?.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0));
   for (const who of ['ours', 'theirs']) {
     result.most = Math.max(result.most ?? 0, ...result.out[who].flat());

@@ -54,7 +54,7 @@ test(`a battle's ships are marked by their jobs, both sides', nearest first, at 
   const sim = battleSector(), KIND = { BOMBER: 'bomb', BREAKER: 'break', RAIDER: 'raid' };
   const sides = new Set(), words = new Set();
   let most = 0;
-  fly(sim, 200, () => {
+  fly(sim, 330, () => {
     const marked = jobMarks(sim);
     most = Math.max(most, marked.length);
     for (const { ship, ours, word, arrow } of marked) {
@@ -67,6 +67,7 @@ test(`a battle's ships are marked by their jobs, both sides', nearest first, at 
     }
     const d = marked.map((m) => m.ship.flight.position.distanceTo(sim.player.flight.position));
     assert.deepEqual(d, [...d].sort((a, b) => a - b));
+    for (const e of sim.enemies) if (e.alive && !e.dock && (e.role === 'tether' || e.role === 'aegis')) words.add(jobMarks({ player: e, enemies: sim.enemies })[0].word); // flown beside
   });
   assert.equal(most, JOB_MARKS);
   assert.deepEqual([...sides].sort(), [false, true], "yours and the rival's");
@@ -205,7 +206,7 @@ test('a part falling is news, joined: a section opened, its guns silenced, dark,
   };
   assert.deepEqual(said(theirs, 'emitter'), ['AFT SECTION OPEN'], 'once, at the second of the pair');
   assert.deepEqual(said(theirs, 'firenode'), ['AFT GUNS SILENCED']);
-  assert.match(said(theirs, 'bay').join(' / '), /THEIR BAY IS GONE( · \d+ LOST)? \/ AFT SECTION DARK/);
+  assert.match(said(theirs, 'bay').join(' / '), /^AFT SECTION DARK \/ THEIR BAY IS GONE · [1-9]\d* LOST$/);
   const board = createBoard(), engines = theirs.parts.filter((p) => p.role === 'engine');
   for (const p of engines.slice(0, 1)) for (const ev of breakPart(sim, p)) board.show(messageFor(ev, sim));
   assert.equal(board.news.at(-1).text, 'THEIR ENGINE IS GONE');
@@ -237,24 +238,39 @@ test('reading the fight changes nothing: the same seed, the same battle, step fo
   assert.deepEqual(looked, plain);
 });
 
-test('the reserves going out are said once, as the first of the last twelve leave and not before, and not lost to a pilot the centre is busy with', () => {
-  const sim = launched(battleSector()), { theirs } = capitalsOf(sim), said = () => sim.drainEvents().filter((ev) => ev.type === 'reservesOut');
+test('each side\'s last twelve are said once, as the first of them leave and not before: the first side\'s in the centre, the other\'s as news, both saying whose; neither is lost to a pilot the centre is busy with', () => {
+  const sim = launched(battleSector()), { ours, theirs } = capitalsOf(sim), said = () => sim.drainEvents().filter((ev) => ev.type === 'reservesOut');
   assert.equal(said().length, 0);
-  theirs.hullBar.hp = theirs.hullBar.max * 0.5;
-  const told = [], before = sim.time;
-  while (told.length === 0 && sim.time < before + 60) {
+  theirs.hullBar.hp = theirs.hullBar.max * 0.5; // past the turning point, and the Compact behind: both spend theirs
+  ours.hullBar.hp = ours.hullBar.max * 0.4;
+  const told = [];
+  for (let i = 0; i < 90 / DT; i++) {
     sim.step(DT, controls(sim));
     told.push(...said());
   }
-  assert.equal(told.length, 1);
-  for (let i = 0; i < 40 / DT; i++) sim.step(DT, controls(sim));
-  assert.equal(said().length, 0, 'once');
-  const { centre } = messageFor(told[0], sim), board = createBoard();
-  assert.equal(centre.head, 'RESERVES OUT');
-  board.show({ centre: { head: 'SHIP DESTROYED', weight: 9, seconds: 30 } });
-  board.show({ centre });
-  for (let t = 0; t < 4.5; t += 0.1) board.step(0.1); // past the longest a card waits, a frame at a time
-  assert.ok(board.news.some((l) => l.text === 'RESERVES OUT'), 'not lost');
+  assert.deepEqual(told.map((ev) => ev.id).sort(), [theirs.id, ours.id].sort());
+  const [first, second] = [theirs, ours].map((cap) => messageFor(told.find((ev) => ev.id === cap.id), sim)), board = createBoard();
+  assert.equal(`${first.centre.head} / ${first.centre.under}`, 'RESERVES OUT / Theirs · their reserve is launching');
+  board.show(first);
+  board.step(0.1);
+  board.show(second);
+  board.step(0.1);
+  assert.equal(board.centre.under, first.centre.under, 'one card a battle');
+  assert.deepEqual(board.news.map((l) => l.text), ['OUR RESERVE IS OUT']);
+  const busy = createBoard();
+  busy.show({ centre: { head: 'SHIP DESTROYED', weight: 9, seconds: 30 } });
+  busy.show(first);
+  for (let t = 0; t < 4.5; t += 0.1) busy.step(0.1); // past the longest a card waits, a frame at a time
+  assert.ok(busy.news.some((l) => l.text === 'THEIR RESERVE IS OUT'), 'not lost');
+});
+
+test('what the rival sends at your capital, or at you, is news as it leaves; its other groups, and all of yours, are not', () => {
+  const sim = launched(battleSector()), { ours, theirs } = capitalsOf(sim);
+  const text = (cap, job, hunts = false) => messageFor({ type: 'groupAway', capital: cap.id, job, count: 3, last: false, hunts }, sim)?.news.text ?? null;
+  assert.deepEqual(['bombing', 'breakers', 'raiders', 'swarm', 'interceptors', 'guards'].map((job) => text(theirs, job)),
+    ['ENEMY BOMBERS AWAY', 'BREAKERS INBOUND', 'RAIDERS AT OUR BAYS', null, null, null]);
+  assert.equal(text(theirs, 'interceptors', true), 'INTERCEPTORS AFTER YOU');
+  for (const job of ['bombing', 'breakers', 'raiders']) assert.equal(text(ours, job), null);
 });
 
 test('the warp hole after a lost battle is read aloud', () => {

@@ -1,14 +1,14 @@
-// A battle fleet's jobs (the fleet war design, §4 and §5; src/sim/fleetjobs.js): the sixty, their order and the last
+// A battle fleet's jobs (the fleet war design, §4 and §5; src/sim/fleetjobs.js): the sixty, the reserve and the last
 // twelve; and a goal held, dropped when shot at within range, taken up again, deaf for a while, given up. Pure.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import {
-  DEAF_TIME, FLEET_LAST, FLEET_ORDER, GROUP_EVERY, GUARD_REACH, HEAVY, JOBS, MIDDLE_REACH, SCREEN_REACH, TURN_REACH, TURN_TIME,
-  createTask, createWar, fleetGroups, groupGap, nextGroup, partFor, postOf, stepTasks, wasHit,
+  ATTACKS, DEAF_TIME, FLEET_LAST, GROUP_EVERY, GUARD_REACH, HEAVY, JOBS, MIDDLE_REACH, SCREEN_REACH, TURN_REACH, TURN_TIME,
+  createTask, createWar, fleetGroups, groupFor, groupGap, loseShare, partFor, postOf, rejoin, stepTasks, wasHit,
 } from '../src/sim/fleetjobs.js';
 
-const count = (groups) => groups.reduce((n, g) => n + g.count, 0);
+const count = (groups) => groups.reduce((n, g) => n + g.ships.length, 0);
 const of = (groups, job) => count(groups.filter((g) => g.job === job));
 
 test('a capital carries sixty, by job: 12 interceptors, 16 in swarms, 12 on bombing runs, 6 breakers, 6 raiders, 6 guards and two of its side\'s own', () => {
@@ -17,30 +17,56 @@ test('a capital carries sixty, by job: 12 interceptors, 16 in swarms, 12 on bomb
     assert.equal(count(groups), 60);
     assert.deepEqual(['interceptors', 'swarm', 'bombing', 'breakers', 'raiders', 'guards', 'navy'].map((job) => of(groups, job)), [12, 16, 12, 6, 6, 6, 2]);
     assert.deepEqual(groups.filter((g) => g.job === 'navy').flatMap((g) => g.ships.map((s) => s.role)), Array(2).fill(side === 'compact' ? 'aegis' : 'tether'));
-    for (const g of groups) assert.equal(g.count, g.ships.length);
+    for (const g of groups) assert.ok(g.ships.every((s) => s.job === g.job));
   }
-  for (const side of ['compact', 'hegemony']) assert.deepEqual(fleetGroups(side).filter((g) => !g.last).map((g) => g.job), [...FLEET_ORDER[side]]);
   assert.equal(of(fleetGroups('compact', 1), 'swarm'), 20, "a General's extra swarm");
 });
 
-test('the last twelve hold a bombing run, breakers and raiders, each group led by an elite; nobody before them is one', () => {
-  const groups = fleetGroups('compact'), last = groups.filter((g) => g.last), first = groups.filter((g) => !g.last);
+test('the last twelve hold a bombing run, breakers and raiders, each group led by an elite; no other is one', () => {
+  const groups = fleetGroups('compact'), last = groups.filter((g) => g.last);
   assert.equal(count(last), 12);
   assert.deepEqual(last.map((g) => g.job), [...FLEET_LAST]);
-  for (const job of ['bombing', 'breakers', 'raiders']) assert.ok(FLEET_LAST.includes(job));
+  for (const job of ATTACKS) assert.ok(FLEET_LAST.includes(job));
   for (const g of last) assert.deepEqual(g.ships.map((s) => s.elite), g.ships.map((_, i) => i === 0));
-  assert.ok(first.every((g) => g.ships.every((s) => !s.elite)));
+  assert.ok(groups.every((g) => g.last || g.ships.every((s) => !s.elite)));
 });
 
-test('the groups leave in order, the last twelve only from the turning point, and then first', () => {
-  const groups = fleetGroups('compact');
-  assert.equal(nextGroup(groups, false), 0);
-  assert.equal(nextGroup(groups, true), FLEET_ORDER.compact.length);
-  assert.equal(nextGroup(groups.filter((g) => g.last), false), -1, 'held');
-  assert.equal(nextGroup([], true), -1);
+test('a job sends its fullest group, one of the last twelve only once they are spent, and then first; an attack never its darts alone', () => {
+  const groups = fleetGroups('compact'), whole = groups.find((g) => g.job === 'bombing'), last = groups.find((g) => g.job === 'bombing' && g.last);
+  assert.equal(groupFor(groups, 'bombing', false), whole);
+  whole.ships.pop();
+  assert.equal(groupFor(groups, 'bombing', false), groups.filter((g) => g.job === 'bombing')[1], 'the whole one');
+  assert.equal(groupFor(groups, 'bombing', true), last);
+  assert.equal(groupFor([last], 'bombing', false), null, 'held');
+  const darts = { job: 'raiders', last: false, ships: JOBS.raiders.slice(1) };
+  assert.equal(groupFor([darts], 'raiders', false), null);
   assert.equal(groupGap(4, 4), GROUP_EVERY);
   assert.equal(groupGap(1, 4), GROUP_EVERY * 2, 'a quarter of its bays: twice as long');
   assert.equal(groupGap(0, 4), Infinity);
+});
+
+test('a repaired ship is back under its job, in a group short of one of its kind; one that hunted you is an interceptor again', () => {
+  const ship = (job, kind) => ({ job, kind }), groups = [];
+  for (const kind of ['screen', 'bomb', 'screen', 'screen', 'bomb']) rejoin(groups, ship('bombing', kind));
+  assert.deepEqual(groups.map((g) => g.ships.map((s) => s.kind)), [['screen', 'bomb', 'screen', 'bomb'], ['screen']]);
+  rejoin(groups, ship('interceptors', 'chase'));
+  assert.equal(groups[2].ships[0].kind, 'hunt');
+  for (let i = 0; i < 2; i++) rejoin(groups, ship('escort', 'escort'));
+  assert.equal(groups.at(-1).ships.length, 2, "the escort's together");
+  const whole = fleetGroups('compact');
+  whole.find((g) => g.job === 'bombing').ships.pop();
+  rejoin(whole, ship('bombing', 'screen'));
+  assert.ok(whole.at(-1).mended && whole.at(-1).ships.length === 1, 'a group of repaired ships, not a fresh one');
+});
+
+test('a bay lost takes half its share of the reserve, a bay and its twin about eight of a full sixty, the last twelve never', () => {
+  const groups = fleetGroups('compact'), lost = loseShare(groups, 8) + loseShare(groups, 7);
+  assert.equal(lost, 8);
+  assert.equal(count(groups), 60 - lost);
+  assert.equal(count(groups.filter((g) => g.last)), 12);
+  const last = fleetGroups('compact').filter((g) => g.last);
+  assert.equal(loseShare(last, 1), 0);
+  assert.equal(count(last), 12);
 });
 
 // ---- Goals ----
@@ -147,6 +173,26 @@ test('interceptors hold the nearest bomber, breaker or raider, and fight whoever
   assert.equal(hunter.ai.quarry, raider);
 });
 
+test('one sent after you holds you while you can be fought: hit, it turns; with you aboard, gone or cloaked it hunts as any', () => {
+  const s = war(), hunter = s.add('hegemony', 'chase', 0), foe = s.add('compact', 'swarm', 50), bomber = s.add('compact', 'bomb', 400);
+  s.step(0);
+  assert.equal(hunter.ai.quarry, s.you, 'however far');
+  wasHit(hunter.task, foe);
+  s.step(1);
+  assert.equal(hunter.ai.quarry, foe);
+  s.step(1 + TURN_TIME);
+  assert.equal(hunter.ai.quarry, s.you);
+  for (const [k, v] of [['landing', {}], ['alive', false], ['unseen', true]]) {
+    const was = s.you[k];
+    s.you[k] = v;
+    s.step(20);
+    assert.equal(hunter.ai.quarry, bomber, k);
+    s.you[k] = was;
+    s.step(21);
+    assert.equal(hunter.ai.quarry, s.you);
+  }
+});
+
 test('a bombing run\'s darts take whoever comes near its frigate; with it down they join the nearest', () => {
   const s = war(), frigate = s.add('compact', 'bomb', 0), dart = s.add('compact', 'screen', 20), far = s.add('hegemony', 'swarm', SCREEN_REACH + 1);
   s.step(0);
@@ -240,4 +286,5 @@ test('a goal is given up with nothing of it left: a heavy ship with no part to h
 test('every kind a group holds is one the tasks know', () => {
   const kinds = new Set(Object.values(JOBS).flatMap((g) => g.map((s) => s.kind)));
   for (const k of HEAVY) assert.ok(kinds.has(k));
+  for (const job of ATTACKS) assert.ok(JOBS[job].some((s) => HEAVY.has(s.kind)));
 });
