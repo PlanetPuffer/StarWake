@@ -92,10 +92,11 @@ import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
 import { sectionDrift } from './capitalbreak.js';
 import {
-  APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf,
+  APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, HIVE_FOLLOWER, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf,
   shielded,
 } from './capitalraid.js';
 import { FORGE, openFinisher } from './finisher.js';
+import { createHive, mendPlace } from './hiveark.js';
 import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight, strikeCore } from './capitalfight.js';
 import {
@@ -145,8 +146,8 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
-  'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
+  'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
@@ -207,6 +208,7 @@ export const POINTS = Object.freeze({
   reaver: 400, scrap: 50, // the rogues' frigate, above a gunboat; a plate it bolted on
   pdturret: 60, terracegun: 150, bay: 300, engine: 300, emitter: 250, firenode: 400, coolant: 200, // a capital ship's parts, paid as a boss's are (see capitalPay)
   coupling: 0, forge: 0, // its finisher's: the finishing bonus pays for them (see finisher.js)
+  root: 0, // a Hive-ark sac's, bared: its sac paid
   wingman: 150, // a wingman the Bloom has fused (see fuseHost), paid as the fighter it now is: a strafer's; yours pays nothing
   rival: 165, // a named rival (see addRival), kitted, so at ELITE_POINTS: what a named pilot paid as a lone elite, on average over the roles they flew
 });
@@ -3414,7 +3416,7 @@ export function createSim({
   function addRival(pilot, at, quaternion, wave, flight = [pilot], sworn = null) {
     const shipId = mateShip(pilot), look = createRng(pilot.seed).fork('look').int(0, 0xffffffff);
     const { plan, palette } = pilotShip(look, shipId, pilot.kit, pilot.side, false);
-    const t = rivalToughness(shipId, pilot.kit, pilot.tier, tuning), tough = duel ? DUEL.tough : 1;
+    const t = rivalToughness(shipId, pilot.kit, pilot.tier, tuning), tough = duel ? DUEL.tough[pilot.tier] : 1;
     const dmg = createDamageable({ hull: t.hull * tough, shield: t.shield * tough, regenDelay: t.regenDelay, regenRate: t.regenRate * (twist === 'ion' ? ION_REGEN : 1) });
     const params = scaledParams(tuning, wingShip(shipId));
     const e = makeShip('rival', plan, palette, params, dmg, at, quaternion, { side: pilot.side, class: classFor(pilot.side) });
@@ -3862,7 +3864,7 @@ export function createSim({
    * ships, and the other side's bombers can break them (see hurt); no ship takes one as its quarry but a bomber.
    */
   function armParts(cap, battle = false) {
-    cap.palette = { ...cap.plan.partColors, ...RAIDER_FINISH };
+    cap.palette = { ...cap.plan.partColors, ...(cap.plan.living ? { finish: 'flesh', glare: 0.4 } : RAIDER_FINISH) };
     cap.fenced = !battle;
     cap.battle = battle;
     cap.look = capitalLookRng.int(0, 0xffffffff);
@@ -3876,6 +3878,7 @@ export function createSim({
     const pay = (battle ? battlePay : capitalPay)(sim.sector ?? 1); // a battle's capital its share of the battle's pay
     cap.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / paidParts(cap).reduce((n, p) => n + POINTS[p.role], 0);
     cap.partsPaid = 0; // what its parts have paid, to you or your side's fleet (see payPlace)
+    if (cap.plan.living) cap.hive = createHive(cap, { emit, addPart: pinGrown, withdraw: withdrawPart, regrown: regrownPart });
     settle(cap);
   }
 
@@ -4365,6 +4368,7 @@ export function createSim({
   function capitalPartDown(cap, part, by) {
     if (!cap.alive) return; // broken up: its parts went down with it
     cap.drive = driveOf(cap);
+    cap.hive?.down(part);
     for (const door of part.mount.doors ?? []) jamDoor(cap, door);
     const fleet = fleetOf(cap);
     if (part.role === BAY && fleet) bayLost(fleet, part);
@@ -4710,6 +4714,7 @@ export function createSim({
     }
     if (ship === player && unhit()) return;
     if (ship.wing && ship.side === player.side && pilotShips.has(source)) amount *= RIVAL_ON_MATE;
+    if (duel && ship.side === player.side && pilotShips.has(source)) amount *= DUEL.fire;
     if (by === 'wing' && ship.fenced && sim.home?.allies.has(source)) return; // your capital's allies never hurt the boss or its adds, even with a shot still flying once they have gone
     if (covered(ship)) {
       hurt(ship.mount.under, amount, hitPos, fromDir, by, kind, source);
@@ -5187,13 +5192,12 @@ export function createSim({
 
   /**
    * The damage scale of `ship`'s own attacks: the sector's, and for a boss or a part of one that grown past sector
-   * CURVE_TOP (see run.js bossGrowth), unless the boss's role says it does not (`grows: false`). Every attack a boss or a part makes reads it; its fighters and every other ship
+   * CURVE_TOP (see run.js bossGrowth). Every attack a boss or a part makes reads it; its fighters and every other ship
    * read the sector's alone. (A declaration, as kitDamage is.)
    */
   function damageScale(ship) {
     const role = (ship?.mount?.host ?? ship)?.role ?? '';
-    const grows = Object.hasOwn(BOSS_PHASES, role) && ROLE_STATS[role].grows !== false;
-    return grows ? sim.difficulty.damage * bossGrowth(sim.curve ?? 1) : sim.difficulty.damage;
+    return Object.hasOwn(BOSS_PHASES, role) ? sim.difficulty.damage * bossGrowth(sim.curve ?? 1) : sim.difficulty.damage;
   }
 
   /**
@@ -5631,7 +5635,8 @@ export function createSim({
     const [{ position, quaternion }] = clearBroadside(player.flight, [{ distance: RAID_AHEAD, hull: capitalHull(CAPITAL_PLANS[design]) }], bodies);
     const cap = sim.warpCapital(position, quaternion, design, { side, parts: true });
     if (!cap) return null;
-    const looked = (g) => ({ ...g, look: raidFighterRng.int(0, 0xffffffff) });
+    const rival = SIDE_IDS.find((id) => id !== sim.ship.side); // whose wrecks the Bloom's fusions are
+    const looked = (g) => ({ ...g, look: raidFighterRng.int(0, 0xffffffff), ...(g.fusion && { host: rival }) });
     const [patrol, ...alarms] = SCRAMBLE.map((_, k) => scrambleOf(k, cap.side).map(looked));
     raid = createFleet(cap, [], { most: MAX_ENEMIES });
     Object.assign(raid, {
@@ -5640,7 +5645,8 @@ export function createSim({
       struck: new Set(), // the sections you have attacked
       gap: 0, // seconds till the next may leave
       follow: null, // the follower's look, from the cripple until it is by you
-      follower: looked(FOLLOWER),
+      follower: looked(cap.plan.living ? HIVE_FOLLOWER : FOLLOWER),
+      mend: mendPlace(cap.plan), // where its hurt go instead of a bay (see hiveark.js)
       finisher: null, // its finisher, once it is crippled and the win paid (see finisher.js)
     });
     const toward = player.flight.position.clone().sub(position).normalize(), along = forwardOf(quaternion, new Vector3());
@@ -5665,11 +5671,11 @@ export function createSim({
   }
 
   /** `groups` as the ships they hold, one `{ role, elite, look }` each. */
-  const shipsOfGroups = (groups) => groups.flatMap(({ role, count, elite, look }) => Array.from({ length: count }, () => ({ role, elite, look })));
+  const shipsOfGroups = (groups) => groups.flatMap(({ role, count, elite, look, host }) => Array.from({ length: count }, () => ({ role, elite, look, host })));
 
   /** `ship` of a raid's scramble jumps in at `at` (the patrol and the follower), one of `fleet`'s. */
   function raider(fleet, ship, at, facing) {
-    const e = sim.spawnEnemy(ship.role, at, facing, ship.look, { side: fleet.cap.side });
+    const e = sim.spawnEnemy(ship.role, at, facing, ship.look, { side: fleet.cap.side, host: ship.host });
     if (!e) return null;
     e.carrier = fleet.cap.id;
     e.elite = false;
@@ -5803,7 +5809,7 @@ export function createSim({
     if (ship.elite) makeElite(e);
     e.scrambled = sim.time;
     fleet.out++;
-    fleet.gap = LAUNCH_GAP;
+    fleet.gap = ship.role === 'skimmer' && call.ships[1]?.role === 'skimmer' ? LAUNCH_RIPPLE : LAUNCH_GAP; // a sac bursts its clump
     emit({ type: 'scramble', id: part.id, pos: part.flight.position.clone() });
     call.ships.shift();
     if (!call.ships.length) fleet.calls.shift();
@@ -6265,8 +6271,27 @@ export function createSim({
 
   /** Debug: capital `cap` crippled, unscored: every part but its engines down. */
   function crippleNow(cap) {
+    cap.hive?.regrowAll();
     for (const p of cap.parts) if (p.alive && p.role !== ENGINE) destroy(p, null);
     compactEnemies();
+  }
+
+  /** A part a living capital grows mid-fight (a root, a sac back), idle as one it arrived with would be. */
+  function pinGrown(host, plan, mount, place) {
+    const part = addPart(host, plan, mount, place);
+    part.idle = IDLE_PARTS.has(part.role);
+    return part;
+  }
+
+  /** A capital's part `part` is gone without being broken (a Hive-ark's root drawn back). */
+  function withdrawPart(part) {
+    part.alive = false;
+    emit({ type: 'despawn', id: part.id });
+  }
+
+  /** Sac `part` has grown back in `old`'s place: its fleet's bay again. */
+  function regrownPart(old, part) {
+    for (const fleet of fleets) for (const b of fleet.bays) if (b.part === old) b.part = part;
   }
 
   /** Who is out this step for the battle's tasks (see fleetjobs.js createWar): each fleet's ships on duty, and whom they may fight. */
@@ -6334,6 +6359,7 @@ export function createSim({
         continue;
       }
       if (arriving(cap)) continue;
+      cap.hive?.step(dt);
       for (const s of fleet.stowed) s.repair = Math.max(0, s.repair - dt);
       fleet.out = 0;
       for (const e of sim.enemies) {
@@ -6359,18 +6385,22 @@ export function createSim({
     const cap = fleet.cap;
     if (!e.dock) {
       if (e.dmg.hull > RETREAT_AT * e.dmg.hullMax) return;
-      const bay = nearestBay(fleet, e.flight.position);
+      const bay = (!cap.crippled && fleet.mend) || nearestBay(fleet, e.flight.position);
       if (!bay) return;
       e.dock = { cap, bay, phase: 'approach', point: new Vector3() };
       interrupt(e); // a charge or a lunge broken off
       emit({ type: 'fighterRetreat', id: e.id, capital: cap.id, pos: e.flight.position.clone() });
     }
-    const d = e.dock, slot = cap.plan.bays[d.bay.part.mount.bay];
+    if (cap.crippled && e.dock.bay.slot) { // the maw takes no more in
+      e.dock = null;
+      return;
+    }
+    const d = e.dock, slot = d.bay.slot ?? cap.plan.bays[d.bay.part.mount.bay];
     if (inBay(cap, slot, e.flight.position, 0)) {
       stow(fleet, e);
       return;
     }
-    openDoor(cap, d.bay.part.mount.bay); // its door open to take it in
+    if (d.bay.part) openDoor(cap, d.bay.part.mount.bay); // its door open to take it in
     if (d.phase === 'approach' && mouthPoint(cap, slot, APPROACH, d.point).distanceTo(e.flight.position) < LINED_UP) d.phase = 'in';
     if (d.phase === 'in') mouthPoint(cap, slot, -depthOf(slot), d.point); // the slot's middle
   }
@@ -6399,7 +6429,8 @@ export function createSim({
   /** Fighter `e` of `fleet`'s is aboard its bay, gone from the field: it is repaired and rearmed there over REPAIR_TIME, and leaves again as what it was. */
   function stow(fleet, e) {
     const cap = fleet.cap;
-    fleet.stowed.push({ ...(e.berth ?? { role: e.role, look: e.look, elite: e.elite === true }), bay: e.dock.bay, repair: fleet === sim.home?.fleet ? repairTime() : REPAIR_TIME });
+    fleet.stowed.push({ ...(e.berth ?? { role: e.role, look: e.look, elite: e.elite === true, host: e.fusion ?? null }), bay: e.dock.bay.slot ? null : e.dock.bay, // mended in the maw, it leaves by a sac
+      repair: fleet === sim.home?.fleet ? repairTime() : REPAIR_TIME });
     fleet.docked++;
     e.alive = false;
     emit({ type: 'fighterDocked', id: e.id, capital: cap.id, first: fleet.docked === 1, pos: e.flight.position.clone() });
@@ -6469,7 +6500,7 @@ export function createSim({
     const cap = fleet.cap, slot = cap.plan.bays[part.mount.bay];
     const out = _slotOpen.fromArray(slot.open).applyQuaternion(cap.flight.quaternion).clone();
     const pos = mouthPoint(cap, slot, LAUNCH_OUT, new Vector3());
-    const e = sim.spawnEnemy(ship.role, pos, lookRotation(pos, pos.clone().add(out), new Quaternion()), ship.look, { side: cap.side });
+    const e = sim.spawnEnemy(ship.role, pos, lookRotation(pos, pos.clone().add(out), new Quaternion()), ship.look, { side: cap.side, host: ship.host });
     if (!e) return null;
     e.flight.position.addScaledVector(out, e.radius);
     e.flight.velocity.copy(out).multiplyScalar(LAUNCH_SPEED).add(cap.flight.velocity);
@@ -6986,7 +7017,7 @@ export function createSim({
     const m = ENEMY_MINE;
     if (sim.ordnance.spawn({
       kind: 'mine', pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: m.arm, life: m.life, owner: 'enemy',
-      damageKind: fireOf(ship), side: firesFor(ship), // no source: a dropped mine (see roomForMine)
+      damageKind: fireOf(ship), side: firesFor(ship), dropped: true,
     })) {
       emit({ type: 'mineDrop', pos: _from.clone(), owner: 'enemy' });
     }
@@ -7349,6 +7380,8 @@ export function createSim({
       ship.ai.chewed = 0;
     },
     jaws: (ship) => emit({ type: 'jawsOpen', id: ship.id, pos: mawOf(ship, new Vector3()) }), // its jaws' tell starts
+    haul: (ship) => emit({ type: 'haul', id: ship.id, pos: ship.flight.position.clone() }), // an Ironmaw's engines roar
+    spewGather: (ship) => emit({ type: 'spewGather', id: ship.id, pos: mawOf(ship, new Vector3()) }), // its spit's tell starts
     slam: (ship) => slam(ship, mawOf(ship, new Vector3()), forwardOf(ship.flight.quaternion, new Vector3()), ROLE_STATS[ship.role].jaws),
     railCharge: (ship) => emit({ type: 'railCharge', id: ship.id, pos: ship.flight.position.clone() }),
     railLock: (ship) => emit({ type: 'railLock', id: ship.id, pos: ship.flight.position.clone() }),
@@ -9729,7 +9762,7 @@ export function createSim({
   function roomForMine(owner, max) {
     let laid = 0, oldest = null;
     sim.ordnance.forEachActive((o) => {
-      if (o.kind !== 'mine' || o.owner !== owner || o.source !== -1) return;
+      if (o.kind !== 'mine' || o.owner !== owner || !o.dropped) return;
       laid++;
       if (!oldest || o.life < oldest.life) oldest = o;
     });
@@ -9746,7 +9779,7 @@ export function createSim({
     _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
     const mine = sim.ordnance.spawn({
       kind: 'mine', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, arm: st.armTime, life: st.mineLife, owner, damageKind: kind,
-      side: firesFor(shooter),
+      side: firesFor(shooter), dropped: true, source: duel && shooter.role === 'rival' ? shooter.id : -1, // in a duel a rival's is theirs: DUEL.fire
     });
     if (!mine) return false;
     emit({ type: 'mineDrop', pos: _from.clone(), owner });

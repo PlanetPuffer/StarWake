@@ -16,7 +16,7 @@ import { BORDER_FROM, bloomHeld, bloomIn, drawSlot, drawTerritory, fillTerritory
 import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBattle } from './battleroute.js';
 import { SOLO, drawMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
-import { CAPITALS, raidCard } from './capitalraid.js';
+import { RAIDED, raidCard } from './capitalraid.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
@@ -152,8 +152,10 @@ export function routeCards(run, perks = NO_PERKS, log = {}) {
     battle ||= fight;
     const drawnMix = isBattle(mixed) && !fight ? SOLO : mixed;
     const mix = withCapital(drawnMix, yourCapital(yours, { side: run.side, mix: drawnMix, planet }));
-    const draw = drawSlot(territories, run.side), territory = territoryFor(draw, run.side, k, mix);
-    const capital = raidCard(raids, { k: level, mix, side: run.side, territory, planet, raids: run.capitalRaids, drawn });
+    const draw = drawSlot(territories, run.side);
+    let territory = territoryFor(draw, run.side, k, mix);
+    const capital = raidCard(raids, { k: level, mix, side: run.side, territory, planet, raids: run.capitalRaids, drawn, slot: draw.drawn });
+    if (capital === RAIDED.bloom) territory = { kind: 'rival', sides: ['bloom'] }; // the Hive-ark's card flies the Bloom's own space
     if (capital) drawn++;
     const solo = territoryFor(draw, run.side, k, SOLO); // where it falls back to, an objective the card rules turn away (see keepObjectives)
     return {
@@ -999,7 +1001,7 @@ export const runCredits = (run, sim) => net(earnings(run, sim));
  */
 export function masteryGained(run, sim) {
   const defeated = addCounts(run.defeated, sim.defeated);
-  const bosses = [...Object.keys(BOSS_FROM), ...Object.values(CAPITALS)].reduce((n, id) => n + (Object.hasOwn(defeated, id) ? defeated[id] : 0), 0); // a capital crippled counts as a boss downed
+  const bosses = [...Object.keys(BOSS_FROM), ...Object.values(RAIDED)].reduce((n, id) => n + (Object.hasOwn(defeated, id) ? defeated[id] : 0), 0); // a capital crippled counts as a boss downed
   return run.sectorsCleared + (sim.cleared ? 1 : 0) + bosses;
 }
 

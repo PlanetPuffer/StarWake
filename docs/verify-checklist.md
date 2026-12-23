@@ -406,6 +406,11 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] A capital falling (a battle, wear its bar down; a raid's finisher): the power going section by section, the
       pods streaming off both flanks and flying on after the split. Are pods ever taken for missiles or enemy fire? Fly
       through them: they slide aside. The same at Low.
+- [ ] The Hive-ark in motion (`npm run shot` shows stills only): raid it and watch 200 off. Do its flesh, sacs,
+  bladders and tendrils breathe slowly without swimming or flickering, and do the veins stay on the skin?
+- [ ] The Hive-ark (a raid card from sector 8 flying for the Compact or Hegemony; `npm run shot -- hive-ark`): does it
+      look alive and readable, the membrane thin enough; do the sacs' roots read and is 8 s fair; do they grow back
+      noticeably; the maw's breath (is it dodgeable); its sounds (all reused); how long the raid takes a person.
 
 ## The Shepherd (side ships PR 1)
 
@@ -1107,6 +1112,15 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] Is the burst enough warned when you face away from it (sound only)?
 - [ ] On your MacBook: any more heat during a burst?
 
+## A duel that lasts (branch `duel-length`)
+
+- Fly a squadron duel (a `SQUADRON DUEL` card, sector 4 up): does a pilot who falls back read as that (`KITE FALLS BACK`,
+  the italic, dotted name on the bar), and can you chase them down without it becoming tedious?
+- Does the last ship or two of a side make a fight or a hunt?
+- Are rivals spongy at 2.2 to 2.5 times their usual hull and shield, and does their fire still feel like a threat?
+- Four and a half minutes: too long for a duel you are not winning?
+- Does a mate who falls back say so without sounding as if they have left?
+
 ## The Bastion's doors (living capitals §5.4)
 - [ ] A Hegemony squadron sector with your capital: from a few hundred off its flank, the eight bay doors standing open
       and lit with no enemy near, two shuttles flying in and out without popping, the doors shutting about 4 s after an
@@ -1119,4 +1133,12 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
   faster blink and the arming sound enough to tell that one has woken behind you?
 - [ ] Whether the creeping mines ever reach a pilot who circles at gun range (they cannot from beyond about 225).
 - [ ] The ringfort at a first meeting with its harder flak.
-- [ ] A deep sector (14 up): the bosses' harder hits (every boss but the Ironmaw, which does not grow).
+- [ ] A deep sector (14 up): the bosses' harder hits, the Ironmaw's among them.
+
+## The prism and the Ironmaw move
+
+- [ ] The Ironmaw's haul: the roar is heard, and being hauled at feels like a threat you can fly out of.
+- [ ] The ring closing on its maw: seen in time to turn off the spit and the jaws, with the sound.
+- [ ] The prism's glide reads as stately, not as a dart; its lance still leaves time to get out.
+- [ ] Firing on the prism's face while moving across it: the returned shots are something you can dodge.
+- [ ] Both at a first meeting with a half-fitted ship.

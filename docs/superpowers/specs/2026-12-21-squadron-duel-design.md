@@ -97,25 +97,33 @@ One mind for a side, `src/sim/squad.js`, pure (a view in, orders out), used by a
   fewer. With the spacing it is a third of the squadron sectors flown: **a duel every two or three runs** for an average
   pilot (0.38 a run), most runs for a strong one (0.82).
 - **How it goes**: one half-size wave, then 20 s to form up once it is down, then six hundred away, facing you, their
-  squadron. No more waves: when one side breaks, it is over. Two to four minutes in all.
+  squadron. No more waves: when one side breaks, it is over. Two to four and a half minutes, after the half wave. *(Was two to four.)*
 - **How many**: rookies and regulars meet **one more than your wing has places**, at most five; veterans as many as they
   are. They fly at your named mates' average tier, rounded down, whoever they are (as your rank already lifts yours,
   `flownTier`); from sector 10 the leader one tier up.
 
 ### 4.1 It ends when a side breaks, not when it is dead
-- **Nerve**, one number a side, starts at its count of ships (you are not in yours) and never rises past it. A pilot
-  shot down costs 1.5 (the leader 2), one who pulls out hurt 1 (shot down on the way, the rest of the 1.5), and downing
-  one of theirs gives back 0.5. **At half, the rest break off together** and jump 4 s later; a side of two breaks under
-  half, so not for one hurt pilot.
-- **Hurt pilots pull out first**: under a quarter of their hull a pilot turns away and is gone in 4 s, back for the next
-  sector. Chasing one down is your choice; it costs time, and the others are on your mates. A stubborn pilot and a sworn
-  rival stay until their side breaks, and then go too.
+*(Changed 2026-12-22 after the owner: "a squadron duel gets finished way too quick … it's so easy to reach the point of
+them breaking away". The first rules broke a side at half, a hurt pilot costing as much as two thirds of one shot down.)*
+
+- **Nerve**, one number a side, starts at its count of ships (you are not in yours). A pilot shot down costs 1, the
+  leader too; one who leaves hurt costs 0.75 (shot down on the way, the rest); downing one of theirs gives nothing back.
+  **A side breaks with nobody left to fight, a side of five also once four of them are shot down** (nerve 1; one who ran
+  costs less, so with one run and three shot down its last ship fights on). No one loss breaks it.
+- **A hurt pilot falls back first**: under a quarter of their hull a pilot turns away, holding fire, to behind those of
+  theirs still fighting, for 6 s, getting their shield back, then comes in again. They leave for good only once their
+  hull is down to three quarters of what it was when they fell back. A stubborn pilot and a sworn rival do neither.
 - **At most two of a side are out afterwards** *(Ruling)*: the first two shot down settle as today. Any after them in
   the same rush counts as pulled out, with no roll for their life.
-- **After 3 minutes** the side with the smaller share of its nerve left breaks. Level, or within a tenth, it is
-  **drawn**: they leave, the gate opens, no clear bonus and the front stays put, so hiding wins nothing. (A weak pilot's
-  duels stalled in 5 of 8.)
-- **On screen**: the goal line `BREAK THEIR SQUADRON · 3 LEFT`, and each side's nerve as a short bar that jumps.
+- **A rival holds by their tier** in a duel: hull and shield 2.2 times their usual (rookie), 2.55 (regular) or 2.4
+  (veteran), `DUEL.tough`. Your mates hold as they do anywhere.
+- **Their fire on your side does 0.72 of its usual harm** (`DUEL.fire`), on you and on your mates: a duel is longer, so
+  the same fire killed more.
+- **After 4 and a half minutes** the side with the smaller share of its nerve left breaks. Level, or within a tenth, it
+  is **drawn**: they leave, the gate opens, no clear bonus and the front stays put, so hiding wins nothing.
+- **On screen**: the goal line `BREAK THEIR SQUADRON · 3 LEFT`, each side's nerve as a short bar that jumps, the point a
+  side of five breaks marked on it; the news `KITE FALLS BACK` or `KITE PULLS OUT`, and on the bar a pilot fallen back
+  is in italics over a dotted line.
 
 Measured, four seeds each, §2's wing and §3's focus:
 
@@ -139,15 +147,18 @@ ship. Not in the prototype: breaking off, the draw, the stubborn, the opening wa
 | The front, in place of what the sector's space moves | +6 | −6 | −3 |
 | Pay | what a squadron sector there pays | your kills, no clear bonus | your kills |
 | Counts as cleared (mastery, standing) | yes | no | no |
-| Pilots shot down, theirs and yours | out 1 to 3 runs | the same | the same: leaving undoes nothing |
+| Pilots shot down, theirs and yours | a survivor misses the next run | the same | the same: leaving undoes nothing |
 | Experience | +1 for each of yours | +1 for each of theirs, one swears an oath | none |
 | Then | the gate, in place of the hole | they jump: they have what they came for | through the hole |
 
 - **No run ends unless you die.** Then it is today's death, and the front takes the −6.
 - **Breaking off** *(new: today a warp hole opens only on a lost battle)*: when they arrive, one opens 1,500 astern of
   you, or the nearest clear spot (`findGateSpot`), marked `BREAK OFF`. Fly through and your squadron comes with you.
-- **The war counts the duel once** *(Ruling, as fleet war §7)*: a rival shot down in one moves no line and recovers as
-  your own do, whoever shot them. Your history with them keeps it: oaths and the nemesis read it.
+- **The war counts the duel once** *(Ruling, as fleet war §7)*: a rival shot down in one moves no line, whoever shot
+  them. Anyone shot down in a duel who lives, yours or theirs, **misses the next run** (`DUEL_RECOVERY`). This replaced
+  1 to 3 runs out, the ordinary recovery, which both sides' duel casualties had before: a longer duel puts more of both
+  rosters down, and at 1 to 3 a strong pilot's rivals fell under §5's floor of 5.5 of 8 fit. Your history with them
+  keeps it: oaths and the nemesis read it.
 - **Life and death are as today** (a burned ship's pilot lives 60% of the time or better, one that broke up 25%), with
   rival flights PR 3's 0.2 more for rivals once it lands.
 - **Reserves**: with too few fit named pilots, a side fills its places with unnamed ones at the same tier, their ships
@@ -402,3 +413,61 @@ squadron picked; with three mates picked a weak pilot loses almost none, duels o
 - A beacon wing may be called and counts for none of your nerve; a rival that shoots one down still gets its half back.
 - A third pilot of a side shot down reads `GOT OUT` and is on no book.
 
+
+## Built: a duel that lasts (branch `duel-length`)
+
+§4.1 as changed above. A side carries its rules (`squad.js`): a flight keeps `SQUAD`, unchanged to the last bit
+(`simtrace.mjs`, 77 of 77 the same); a duel's sides take `DUEL_NERVE` (`duel.js`).
+
+**Measured** on main and on this build, 96 duels a row (`duelfight.mjs`'s hands); main on seeds 1 to 24 and 101 to
+124, this build on 501 to 548. Seconds since they arrive as least / middle / most.
+
+| Pilot | Roster | Won | Seconds | Theirs down / ran | You died | To the limit |
+|---|---|---|---|---|---|---|
+| Good | Rookies 3 v 4, s5 | 93 → 95% | 2/39/180 → 32/157/270 | 1.0/0.2 → 2.8/0.6 | 0 → 0% | 5 → 24% |
+| Good | Regulars 2 v 3, s5 | 86 → 80% | 2/47/180 → 31/149/270 | 0.8/0.2 → 1.8/0.4 | 1 → 1% | 7 → 30% |
+| Good | Regulars 4 v 5, s8 | 66 → 72% | 11/73/180 → 51/186/270 | 1.0/0.3 → 2.4/0.5 | 6 → 5% | 16 → 41% |
+| Good | Veterans 4 v 4, s12 | 57 → 58% | 2/28/180 → 9/78/270 | 0.7/0.2 → 1.7/0.3 | 23 → 29% | 10 → 25% |
+| Average | Rookies | 47 → 60% | 4/144/180 → 0/270/270 | 0.4/0.3 → 1.2/0.5 | 5 → 5% | 40 → 67% |
+| Average | Regulars 2 v 3 | 47 → 49% | 4/91/180 → 10/270/270 | 0.3/0.2 → 0.9/0.2 | 5 → 5% | 35 → 58% |
+| Average | Regulars 4 v 5 | 40 → 48% | 0/135/180 → 31/270/270 | 0.4/0.2 → 1.3/0.6 | 17 → 10% | 36 → 65% |
+| Average | Veterans | 47 → 41% | 4/37/180 → 0/115/270 | 0.5/0.2 → 1.2/0.3 | 38 → 40% | 8 → 19% |
+| Weak | Rookies | 19 → 28% | 0/165/180 → 0/270/270 | 0.1/0.1 → 0.2/0.4 | 10 → 8% | 47 → 81% |
+| Weak | Regulars 2 v 3 | 32 → 28% | 0/168/180 → 0/270/270 | 0.1/0.2 → 0.3/0.2 | 11 → 6% | 44 → 75% |
+| Weak | Regulars 4 v 5 | 30 → 29% | 0/141/180 → 15/270/270 | 0.2/0.4 → 0.4/0.4 | 22 → 24% | 34 → 71% |
+| Weak | Veterans | 32 → 28% | 0/46/180 → 4/118/270 | 0.3/0.2 → 0.8/0.3 | 48 → 51% | 8 → 22% |
+
+Over the four rosters: good 76 → 76%, average 45 → 50%, weak 28 → 28% (on the seeds of `tests/duelrates.test.js`: 78,
+54 and 34%).
+
+**Where it falls short of what was asked:**
+- **A good pilot's rookie duel is won 95%** of the time, over the 80 that "within ten of 70" allows (93% on main), and so
+  the good pilot's mean is 76, one over the 75 asked. Rookie toughness from 2.0 to 2.4 did not move it without sinking
+  the weak pilot's below 20%.
+- A good pilot's veteran duel is **78 s** in the middle, not 2 minutes, with 29% ending in your death; their regulars 4
+  v 5 is 186 s, just over 3 minutes.
+- A good pilot's duel ends under 60 s with you alive about 1 time in 9 (20% with veterans), not 1 in 20.
+- **Average and weak reach the limit far more often**: 58 to 81% of rookie and regular duels, against 34 to 47% on main.
+  Fewer of your side fall, so fewer duels end by nerve before the time does.
+
+**The two closest alternatives** (rival hull and shield as rookie / regular / veteran, and their fire; fresh seeds;
+good / average / weak mean wins):
+- 2.0 / 2.5 / 2.5, fire 0.70, before mines took the dial: 76 / 50 / 31%. Rookie duels still 98% won, veterans 55%.
+- 1.6 / 1.8 / 2.5, fire 0.70 (seeds 201 to 224, before mines took the dial): 80 / 51 / 32%. Average duels reach the
+  limit a little less often (56 to 62% with rookies and regulars, 8% with veterans), but a good pilot's veteran duel
+  falls to 59 s and rookie duels are won 100%.
+
+**Rulings**
+- **One toughness, by tier**, read where a rival is made (`world.js`). The earlier second multiplier on both sides
+  (`DUEL.holds`) is gone.
+- **The cause of the deaths was their fire.** Of the damage you take in a duel, rivals' fire was about 290 to 520 a
+  duel, the world about 20 and the half wave under 30, and nobody died before the rivals arrived. So one duel-only dial
+  on it (`DUEL.fire`), on your side; an ordinary flight is unchanged.
+- **A mate falling back says no line of leaving** (the fact `fallsBack`): the `break` lines that say they are going are
+  not offered to them. Their `back` lines answer as before. No new lines; no rival line for falling back.
+- The shield comes back over the 6 s a pilot is back, under fire too: a rival falling back died within a second without
+  it.
+- A mate you answer for falls back only under an eighth of their hull.
+- §5 (`warkit.js`): both sides at least 5.5 of 8 fit after 10 and 30 runs, under four fit in 0% of yours and at most
+  10.9% of theirs, deaths a run at most 0.17 and 0.26. **The closest is a strong pilot's rivals, 5.52 fit after 30
+  against a floor of 5.5.** A rival's dropped mine carries its owner in a duel, so the dial holds for it. The war's pace is unchanged.

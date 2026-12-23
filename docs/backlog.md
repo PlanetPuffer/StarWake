@@ -344,8 +344,6 @@ it), and add new deferred findings here in the PR that defers them.
   Fortress and Momentum on a leech's drain; the once-a-sector perks resetting at a new sector (it holds because
   `advanceRun` clears `carry`); ~~perks never reaching a wingman~~ (tested 2026-12-07, `tests/wingperks.test.js`);
   Marksman and Knife fighter on ordnance and drone hits (only a bolt is tested).
-- The Ironmaw's station-keeping (src/sim/ai.js `ironmaw`) repeats `hangOff` line for line (the ovarch and the prism share
-  it); it keeps its own `d` for its rail's reach, so `hangOff` would want to hand that back. Found rebasing the Prism.
 
 ## Lance rework
 
@@ -1899,6 +1897,14 @@ it), and add new deferred findings here in the PR that defers them.
 - In shadow the graphite hull is hard to see against a dark sky.
 - `npm run shot` without `--gpu` timed out on its screenshots on a loaded Mac, the `shepherd` scenario too.
 
+## A duel that lasts (branch `duel-length`)
+
+- A strong pilot wins 95% of rookie duels and an average or weak one reaches the time limit in most rookie and regular
+  duels: toughness and fire cannot part them further. It would take a change to how rookies fly, or to how the limit is
+  judged.
+- A good pilot's veteran duel is 78 s in the middle, not 2 minutes, and 29% of them end with you dead.
+- A strong pilot's rivals are 5.52 of 8 fit after 30 runs, a whisker over §5's floor of 5.5.
+
 ## The Shepherd (side ships PR 1)
 
 - The Shepherd gains mastery with no perks to choose until PR 2, and the dock says nothing of it.
@@ -1915,8 +1921,22 @@ it), and add new deferred findings here in the PR that defers them.
 - No ceiling on the strafer's hull a minute but the leviathan's; see the spec's "Built: PR 5" for what each would need.
 - `bossfights.mjs --share` scales every hit, the fighters' too: a rough stand-in for dodging, not a dodging pilot.
 - The radar does not show mines, so a creeping one behind you is told by sound and sparks alone.
-- **Turn the Ironmaw's damage growth back on with its rework** (`grows: false` in its `ROLE_STATS`; the reason is there
-  and in the spec).
 - The maelstrom wins 0 to 2 of 24 at sectors 8 to 20 against a scripted pilot taking half of every hit, with or without
   the growth.
 - The ringfort's far mines are drawn up to 1.7 times their size; their reach is not. An ordinary mine is still dark.
+
+## The prism and the Ironmaw move (`prism-ironmaw`)
+
+- The ovarch's swimming (boss presence spec §2) was never built; it is the last boss that hangs still.
+- The haul's roar is the atmosphere-entry sound, with no falloff by distance; with sound off only its movement tells it.
+- The reflected bolts are small and easy to miss against a bright star.
+- The Ironmaw's machines' pulse glow is hard to see head on against its maw.
+- The maelstrom's cause is its body, turrets and flung debris; its own change.
+
+## Hive-ark, PR 1
+
+- Its arrival, roots and maw reuse existing sounds (spec §5 asks for its own groan, tearing pop and hiss).
+- Look pass: the Meridian's ring sleeve is not fogged, so in a thick nebula it shows from 700 off when its hull does
+  not. Fog it as the ark's membrane is (`render/shield.js`), or not: an owner's call.
+- `tests/tools/finisher.mjs` has a scripted pilot that never waits out the maw's breath, so its damage figure for the
+  ark is the worst case.

@@ -9,14 +9,15 @@ import { hullPoint, toLocal } from './boss.js';
 import { mountOn, bossParts } from './bossparts.js';
 import { chaseBlasts, cutSection } from './capitalbreak.js';
 import { MERIDIAN } from '../gen/capitalplan.js';
+import { HEART } from '../gen/hiveplan.js';
 import { ENGINE, TURRET } from './capitalraid.js';
 import { FINISH_SHARE, capitalPay } from './bosspay.js';
 import { fireKind } from './sides.js';
 
 /** Each design's finisher: the ring run or the forge. */
-export const FINISHER_KINDS = Object.freeze({ meridian: 'rings', bastion: 'forge' });
+export const FINISHER_KINDS = Object.freeze({ meridian: 'rings', bastion: 'forge', hiveark: 'maw' });
 /** Seconds from the cripple to its jump… */
-export const JUMP_TIME = Object.freeze({ meridian: 75, bastion: 60 });
+export const JUMP_TIME = Object.freeze({ meridian: 75, bastion: 60, hiveark: 60 });
 /** …and more for each engine of its broken, before or during. */
 export const JUMP_PER_ENGINE = 10;
 /** The roles of a finisher's parts. */
@@ -50,6 +51,13 @@ export function columnAt(local, radius) {
   return COLUMNS.findIndex(([x, z]) => Math.hypot(local.x - x, local.z - z) < COLUMN.radius + radius);
 }
 
+/** The Hive-ark's: its heart down its gaping maw, breathing out on the forge's beat this far ahead of its lips. */
+export const BREATH = Object.freeze({ long: 150, radius: 34, lips: -435 });
+/** Whether a ship of `radius` at `local` (the capital's frame) is in the way of the maw's breath. */
+export function inBreath(local, radius) {
+  return local.z < BREATH.lips && local.z > BREATH.lips - BREATH.long && Math.hypot(local.x, local.y - HEART[1]) < BREATH.radius + radius;
+}
+
 /** The Meridian's rings, fore to aft, and the way (radians about its axis) each one's coupling faces out: top, starboard, belly. */
 const RINGS = MERIDIAN.rings;
 export const COUPLING_ANGLES = Object.freeze([Math.PI / 2, 0, -Math.PI / 2]);
@@ -74,6 +82,7 @@ export function lanePoint(z, out) {
 /** The mounts of a finisher's parts on a capital of `design`, in its frame: a coupling in each ring, or the forge's head. */
 export function finisherMounts(design) {
   if (FINISHER_KINDS[design] === 'forge') return [{ kind: FORGE, pos: [0, 44, 0], normal: [0, 1, 0] }];
+  if (FINISHER_KINDS[design] === 'maw') return [{ kind: FORGE, pos: [...HEART], normal: [0, 0, -1], variant: 'hiveark' }];
   return RINGS.map((r, i) => {
     const c = Math.round(Math.cos(COUPLING_ANGLES[i])), s = Math.round(Math.sin(COUPLING_ANGLES[i]));
     return { kind: COUPLING, ring: i, pos: [c * r.inner, s * r.inner, r.z], normal: [-c, -s, 0] };
@@ -211,7 +220,7 @@ export function openFinisher(cap, world) {
       return;
     }
     f.time += dt;
-    const c = columnAt(local, player.radius);
+    const c = kind === 'maw' ? (inBreath(local, player.radius) ? 0 : -1) : columnAt(local, player.radius);
     if (c < 0 || columnState(c, f.time) !== 'fire') {
       bite = 0;
       return;
@@ -219,7 +228,7 @@ export function openFinisher(cap, world) {
     bite += dt;
     if (bite < COLUMN.bite - 1e-9) return;
     bite -= COLUMN.bite;
-    _way.set(0, -1, 0).applyQuaternion(cap.flight.quaternion);
+    _way.set(...(kind === 'maw' ? [0, 0, 1] : [0, -1, 0])).applyQuaternion(cap.flight.quaternion);
     world.hurt(COLUMN.damage * COLUMN.bite * sim.difficulty.damage, _way.clone(), fireKind(cap.side, TURRET));
   }
 

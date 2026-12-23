@@ -1731,7 +1731,215 @@ const FIELD = ({ seconds, off, from = [0.25, 0.3, 1], timer = null, by = null })
   return mines + ' mines, ' + woken + ' woken';
 })()`;
 
+/**
+ * A great ship that keeps its face to you, watched from `off` in front of it (and `aside` of that line), your nose kept
+ * on it, unhurt, until page expression `until` (over `sim`, `boss` and its `ai`) holds, then for `more` seconds. `first`
+ * runs before, once; with `fire`, your guns play on it all the while; with `off` 0, you stay where you were.
+ */
+const FACING = ({ until = 'true', more = 0, off = 330, aside = 0.25, first = '', fire = false }) => `(() => {
+  const sw = starwake, sim = sw.sim, boss = sim.boss, ai = boss.ai, f = sim.player.flight;
+  const V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, up = new V(0, 1, 0);
+  const look = () => { f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, boss.flight.position, up)); sw.aim.reset(f.quaternion); };
+  sim.invincible = true;
+  ${first};
+  if (${off} > 0) {
+    const nose = new V(0, 0, -1).applyQuaternion(boss.flight.quaternion).setY(0).normalize();
+    f.position.copy(nose.addScaledVector(new V(nose.z, 0, -nose.x), ${aside}).normalize().multiplyScalar(${off}).add(boss.flight.position)).add(new V(0, ${off} * 0.14, 0));
+  }
+  look();
+  let left = null;
+  for (let t = 0; t < 40; ) {
+    for (const e of sim.enemies) if (e !== boss && !e.mount) e.alive = false;
+    f.velocity.set(0, 0, 0);
+    look();
+    sw.input.fire = ${fire};
+    if (left === null && (${until})) left = ${more};
+    if (left !== null && left < 0.004) {
+      sw.input.fire = false;
+      return boss.role + ' at ' + boss.flight.velocity.length().toFixed(0) + ', ' + boss.flight.position.distanceTo(f.position).toFixed(0) + ' off, phase ' + boss.phase;
+    }
+    const dt = left === null ? 1 / 30 : Math.min(left, 1 / 60);
+    sw.advance(dt);
+    t += dt;
+    if (left !== null) left -= dt;
+  }
+  return 'FAIL: not in 40 s: ${until.replace(/'/g, '"')}';
+})()`;
+
+/** A red, a dark and a bright sky, for what must be seen against any. */
+const SKIES = { red: seedFor('belt', 4242), dark: seedFor('belt', 4248), bright: seedFor('nebula', 4285) };
+/** Into `boss`'s sector (8 up) under sky `seed`, the boss arrived. */
+const UNDER = (ctx, boss, seed) => [
+  ...launchRun(ctx.side, ctx.sector), ...invincible,
+  { call: JUMP(Math.max(8, ctx.sector), JSON.stringify({ boss, planet: false, twist: null, capital: null, battle: null, sectorSeed: seed }), `starwake.run.boss === '${boss}'`) },
+  { call: BOSS_IN }, { settle: 3 },
+];
+/** Every other clock of an Ironmaw's put off, so one attack is seen alone: its rail, spit, jaws, blades and haul. */
+const IRONMAW_QUIET = `ai.haul = 99; ai.hauling = 0; ai.spew = 99; ai.slam = 99; ai.jaws = 0; ai.launch = 99; ai.charge.mode = 'idle'; ai.charge.timer = 99; for (const p of boss.parts) { if (p.role === 'saw') p.ai.blade = 99; }`;
+const ORDNANCE = (kind) => `(() => { let n = 0; sim.ordnance.forEachActive((o) => { if (o.kind === '${kind}') n++; }); return n; })()`;
+
+const IRONMAW_SHOTS = (seed) => (ctx) => [
+  ...UNDER(ctx, 'ironmaw', seed),
+  { call: FACING({ first: IRONMAW_QUIET, more: 2, off: 450 }) }, { shot: 'whole' },
+  { call: FACING({ first: IRONMAW_QUIET + '; ai.charge.timer = 0', until: `ai.charge.mode === 'charge'`, more: 4, off: 450 }) }, { shot: 'rail-charge' },
+  { call: FACING({ off: 0, until: `ai.charge.mode === 'lock'`, more: 0.5 }) }, { shot: 'rail-lock' },
+  { call: FACING({ off: 0, until: `ai.charge.mode !== 'lock'`, more: 0.06 }) }, { shot: 'rail-hit' },
+  { call: FACING({ first: IRONMAW_QUIET + '; ai.spew = 1.05', more: 0.8, off: 240 }) }, { shot: 'spit-warning' },
+  { call: FACING({ off: 0, until: 'ai.spew > 2', more: 0.3 }) }, { shot: 'spit' },
+  { call: FACING({ first: IRONMAW_QUIET + '; boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3; ai.slam = 0', until: 'ai.jaws > 0', more: 1, off: 170, aside: 0 }) }, { shot: 'jaws-warning' },
+  { call: FACING({ off: 0, until: 'ai.jaws === 0', more: 0.08 }) }, { shot: 'jaws-slam' },
+  { call: FACING({ first: IRONMAW_QUIET + `; boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3; for (const p of boss.parts) if (p.role === 'saw') p.ai.blade = 0.3`, until: ORDNANCE('blade'), more: 0.7, off: 300 }) }, { shot: 'blades' },
+  { call: FACING({ first: IRONMAW_QUIET + `; for (const p of boss.parts) if (p.role === 'pulser') p.ai.pulse = 0.8`, more: 0.6, off: 200 }) }, { shot: 'pulse-warning' },
+  { call: FACING({ off: 0, more: 0.55 }) }, { shot: 'pulse' },
+  { call: FACING({ first: IRONMAW_QUIET + '; ai.haul = 0', until: 'ai.hauling > 0', more: 2, off: 600 }) }, { shot: 'haul' },
+];
+
+const PRISM_SHOTS = (seed) => (ctx) => [
+  ...UNDER(ctx, 'prism', seed),
+  { call: FACING({ first: 'ai.beam.timer = 99; ai.glide = 0', more: 2 }) }, { shot: 'whole' },
+  { call: FACING({ first: 'ai.beam.timer = 0', until: `ai.beam.mode === 'charge'`, more: 1.5 }) }, { shot: 'lance-warning' },
+  { call: FACING({ off: 0, until: `ai.beam.mode === 'sweep'`, more: 1.9 }) }, { shot: 'lance' },
+  { call: FACING({ off: 0, until: `ai.glide > 0 && boss.flight.velocity.length() > 30`, more: 1.2 }) }, { shot: 'glide' },
+  { call: FACING({ first: 'ai.beam.timer = 99; ai.glide = 0', fire: true, more: 1.1, off: 260, aside: 0.45 }) }, { shot: 'mirrors' },
+];
+
+/** A capital raid on the Hive-ark as sector 8, in a `environment` sector, arrived and alone (see sim/hiveark.js). */
+const HIVE_RAID = (environment) => [
+  { call: JUMP(8, JSON.stringify({ planet: false, twist: null, battle: null, boss: null, capital: 'hiveark', territory: { kind: 'rival', sides: ['bloom'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor(environment, 4242) }), `starwake.sim.phase !== 'free'`) },
+  { call: `(() => { const sim = starwake.sim; sim.invincible = true; starwake.advance(7); return sim.capitals[0]?.design === 'hiveark' ? 'arrived' : 'FAIL: no Hive-ark'; })()` },
+];
+
+/** Your ship held at `eye` looking at `at` (each [x, y, z] in the ark's own frame: its bow is -z) for half a second, the field's fighters cleared. */
+const HIVE_VIEW = (name, eye, at, keep = false) => [{ call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const cap = sim.capitals[0] ?? window.__ark; // broken up, where it was
+  window.__ark = cap;
+  if (!cap) return 'FAIL: no capital';
+  const local = (p) => new V(...p).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+  for (let k = 0; k < 30; k++) {
+    ${keep ? '' : 'for (const e of sim.enemies) if (!e.mount) e.alive = false;'}
+    const from = local(${JSON.stringify(eye)}), to = local(${JSON.stringify(at)});
+    f.position.copy(from);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(from, to, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
+  return 'viewed';
+})()` }, { shot: name }];
+
+/** Break every part of the ark that `pick` (page code over `p`) takes, one bolt each, and let `seconds` pass. */
+const HIVE_BREAK = (pick, seconds = 1, roots = true) => ({ call: `(() => {
+  const sim = starwake.sim, cap = sim.capitals[0], V = sim.player.flight.position.constructor;
+  const strike = (p) => {
+    const up = p.mount.up, from = p.flight.position.clone().addScaledVector(up, p.radius + 4);
+    sim.projectiles.spawn({ pos: from, vel: up.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+    starwake.advance(1 / 30);
+  };
+  for (const p of [...cap.parts]) if (p.alive && (${pick})) strike(p);
+  if (${roots}) for (const p of [...cap.parts]) if (p.alive && p.role === 'root') strike(p);
+  starwake.advance(${seconds});
+  return cap.parts.filter((p) => p.alive).length + ' parts standing';
+})()` });
+
+const HIVE_AROUND = (tag) => [
+  ...HIVE_VIEW(`${tag}-starboard-far`, [900, 180, -120], [0, 0, 0]),
+  ...HIVE_VIEW(`${tag}-port-far`, [-900, 180, -120], [0, 0, 0]),
+  ...HIVE_VIEW(`${tag}-near-flank`, [330, 60, -150], [140, -10, 0]),
+  ...HIVE_VIEW(`${tag}-bow`, [150, 40, -700], [0, -20, -380]),
+  ...HIVE_VIEW(`${tag}-below`, [220, -600, 120], [0, -40, 0]),
+  ...HIVE_VIEW(`${tag}-stern`, [200, 140, 760], [0, -10, 380]),
+  ...HIVE_VIEW(`${tag}-top-near`, [120, 300, -80], [0, 70, 120]),
+  // Its parts, known by their shapes: the sacs from 300 off, then each kind closer.
+  ...HIVE_VIEW(`${tag}-sacs-300`, [470, -10, -100], [167, -30, -40]),
+  ...HIVE_VIEW(`${tag}-sac`, [245, -5, -120], [170, -30, -70]),
+  ...HIVE_VIEW(`${tag}-gland`, [180, 130, -55], [88, 48, 0]),
+  ...HIVE_VIEW(`${tag}-knot`, [45, 170, -300], [0, 90, -230]),
+  ...HIVE_VIEW(`${tag}-spitter`, [130, 110, -380], [52, 50, -300]),
+];
+
+const HIVE_SHOTS = [
+  ...HIVE_RAID('belt'),
+  ...HIVE_AROUND('rest'),
+  HIVE_BREAK(`p.role === 'emitter' && p.mount.shields === 1`, 0.3, false), // the alarm: battle stations, a membrane gone
+  ...HIVE_VIEW('stations-veil', [700, 200, -350], [0, 0, 0], true),
+  HIVE_BREAK(`p.role === 'firenode' && p.mount.section === 1`, 0.5, false),
+  HIVE_BREAK(`p.role === 'bay' && p.mount.section === 1 && p.mount.offset.z < 0`, 3, false),
+  ...HIVE_VIEW('root-bare', [300, 20, -160], [167, -30, -70]),
+  HIVE_BREAK(`p.role === 'root' || (p.role === 'bay' && p.mount.section === 1)`, 9),
+  ...HIVE_VIEW('dead-mid-starboard', [800, 160, -200], [0, 0, 0]),
+  ...HIVE_VIEW('dead-mid-below', [200, -560, 60], [0, -40, 0]),
+  HIVE_BREAK(`(p.role === 'emitter' && p.mount.shields === 0) || (p.role === 'firenode' && p.mount.section === 0)`, 0.3, false),
+  HIVE_BREAK(`p.role === 'bay' && p.mount.section === 0`, 9),
+  ...HIVE_VIEW('dead-fore', [800, 160, -200], [0, 0, 0]),
+  HIVE_BREAK(`(p.role === 'emitter' && p.mount.shields === 2) || (p.role === 'firenode' && p.mount.section === 2)`, 0.3, false),
+  HIVE_BREAK(`p.role === 'bay' && p.mount.section === 2`, 1.5),
+  ...HIVE_VIEW('finisher-maw', [90, 30, -700], [0, -30, -420]),
+  ...HIVE_VIEW('finisher-throat', [0, -20, -520], [0, -30, -366]),
+  ...HIVE_VIEW('finisher-far', [900, 180, -500], [0, -20, -200]),
+  QUALITY('low'),
+  ...HIVE_VIEW('low-crippled', [800, 160, -200], [0, 0, 0]),
+  QUALITY('high'),
+  ...HIVE_RAID('nebula'),
+  ...HIVE_VIEW('nebula-starboard', [700, 150, -250], [0, 0, 0]),
+  ...HIVE_VIEW('nebula-near', [330, 60, -150], [140, -10, 0]),
+  ...HIVE_RAID('ringed'),
+  ...HIVE_VIEW('ringed-starboard', [700, 150, -250], [0, 0, 0]),
+  QUALITY('low'),
+  ...HIVE_VIEW('low-ringed', [700, 150, -250], [0, 0, 0]),
+  ...HIVE_VIEW('low-near', [330, 60, -150], [140, -10, 0]),
+  QUALITY('high'),
+  ...HIVE_RAID('belt'),
+  { call: `(() => { // finished: the heart struck down its throat, and two seconds of its break-up
+    const sim = starwake.sim;
+    sim.skipWave(); starwake.advance(2);
+    const cap = sim.capitals[0], to = sim.finisher.parts[0].flight.position, V = to.constructor;
+    const from = new V(0, -30, -460).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+    sim.player.flight.position.copy(from);
+    sim.projectiles.spawn({ pos: from.clone(), vel: to.clone().sub(from).setLength(400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+    starwake.advance(0.6);
+    window.__ark = cap;
+    return cap.breakup ? 'breaking up' : 'FAIL: not breaking up';
+  })()` },
+  ...HIVE_VIEW('breakup', [800, 200, -300], [0, 0, 0]),
+  { call: 'starwake.advance(6) ?? "on"' },
+  ...HIVE_VIEW('breakup-later', [800, 200, -300], [0, 0, 0]),
+];
+
+/** The three capitals side by side: each brought whole into an open sector, seen from the same places. */
+const COMPARE = (environment) => ['hiveark', 'meridian', 'bastion'].flatMap((design) => [
+  { call: JUMP(8, JSON.stringify({ planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor(environment, 4242) }), '!starwake.sim.home') },
+  { call: `(() => {
+    const sim = starwake.sim, V = sim.player.flight.position.constructor, Q = sim.player.flight.quaternion.constructor;
+    sim.invincible = true; sim.killAllEnemies(); delete window.__ark;
+    if (!sim.warpCapital(new V(0, 0, 0), new Q(), '${design}', { side: '${design === 'meridian' ? 'compact' : design === 'bastion' ? 'hegemony' : 'bloom'}', parts: true, arrived: true })) return 'FAIL: no capital';
+    starwake.advance(3);
+    return '${design}';
+  })()` },
+  ...[['900', [900, 180, -120], [0, 0, 0]], ['700', [700, 150, -250], [0, 0, 0]], ['near', [330, 60, -150], [140, -10, 0]], ['bow', [150, 40, -700], [0, -20, -380]]]
+    .flatMap(([from, eye, at]) => HIVE_VIEW(`${environment}-${from}-${design}`, eye, at)),
+]);
+
 export const SCENARIOS = {
+  ...Object.fromEntries(Object.entries(SKIES).flatMap(([sky, seed]) => [
+    [`ironmaw-${sky}`, {
+      describe: `the Ironmaw under a ${sky} sky: whole, its rail charging, locked and fired, its spit's flare and spit, its jaws wide and shut, its blades, its machines' pulses and a haul`,
+      steps: IRONMAW_SHOTS(seed),
+    }],
+    [`prism-${sky}`, {
+      describe: `the prism under a ${sky} sky: whole, its lance warning and sweeping, gliding round to a new side, and your own shots coming back off its mirrors`,
+      steps: PRISM_SHOTS(seed),
+    }],
+  ])),
+  'capital-compare': {
+    describe: 'the Hive-ark, the Meridian and the Bastion whole, each from the same four places, in the open and in a nebula',
+    steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...COMPARE('belt'), ...COMPARE('nebula')],
+  },
+  'hive-ark': {
+    describe: "a raid on the Bloom's Hive-ark (--side compact): all round it at rest, at battle stations, a root bared, each section dead, its maw in the finisher, at High and Low, in three sectors",
+    steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...HIVE_SHOTS],
+  },
   minefield: {
     describe: "the ringfort's mines over a red, a dark and a bright sky: the field at rest from your range, one at rest 100 off, and one woken and creeping in",
     steps: ({ side, sector }) => [
@@ -1987,7 +2195,7 @@ export const SCENARIOS = {
     },
   },
   duel: {
-    describe: 'a squadron duel: its card on the route, the arrival card, forming up, their squadron arriving with the two nerve bars and the way out, the fight, one of theirs pulling out, THEY BREAK OFF, then another lost (WE BREAK OFF)',
+    describe: 'a squadron duel: its card on the route, the arrival card, forming up, their squadron arriving with the two nerve bars and the way out, the fight, one of theirs and one of yours falling back, THEY BREAK OFF, then another lost (WE BREAK OFF)',
     steps: ({ side }) => {
       const theirs = side === 'compact' ? 'hegemony' : 'compact';
       const jump = { call: JUMP(8, JSON.stringify({ territory: fillTerritory('rival1', side, theirs), mix: { kind: 'squadron', role: 'attack', wing: 3, duel: { theirs: 4 } }, planet: false, twist: null, boss: null, capital: null, battle: null }), `starwake.sim.wing.some((w) => w.mate)`) };
@@ -2018,7 +2226,7 @@ export const SCENARIOS = {
         ...arrive, { wait: 500 }, { shot: 'their-squadron' },
         QUIET(6), { wait: 300 }, { shot: 'joined' },
         hurt(`starwake.sim.enemies.filter((e) => e.alive && e.role === 'rival').at(-1)`), hurt('starwake.sim.wing.find((w) => w.alive && w.mate)'),
-        QUIET(1), { wait: 300 }, { shot: 'pulling-out' },
+        QUIET(1), { wait: 300 }, { shot: 'falling-back' },
         QUIET(5), { wait: 300 }, { shot: 'down-one' },
         { call: `(starwake.sim.duel.theirs.broken = true, starwake.advance(0.5), 'ok')` }, { wait: 300 }, { shot: 'they-break' },
         { call: FLY_UNTIL(`sim.phase === 'gate'`) }, { wait: 400 }, { shot: 'won' },

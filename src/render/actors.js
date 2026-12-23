@@ -16,7 +16,7 @@ import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
 import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
-import { phaseOf } from '../sim/boss.js';
+import { mawOf, phaseOf } from '../sim/boss.js';
 import { hardness } from '../sim/staying.js';
 import { forwardOf } from '../sim/flight.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
@@ -93,6 +93,20 @@ const CHEW_HEAT = 0.12;   // …and its maw burns this much hotter for each thin
 const CHEW_TOP = 4;       // …this many
 const SPIT_FLARE = 0.9;   // in its spit's tell its maw flares up to this much hotter again (see spitTell)
 
+const _maw = new THREE.Vector3();
+const SPIT_RING = 45;   // the Ironmaw's maw draws a ring this wide in on itself through its spit's tell…
+const JAWS_RING = 70;   // …and one this wide through its jaws', which shows from where its teeth do not
+
+/**
+ * The rings closing on an Ironmaw's maw as its spit and its jaws come, each given to `draw` as its `radius` when whole
+ * and how far out it stands now (`share`, 1 as the tell starts, 0 as the attack lands). Told at once, both show.
+ */
+export function mawRings(ship, draw) {
+  const spit = spitTell(ship);
+  if (spit > 0) draw(SPIT_RING, 1 - spit);
+  if (ship.ai.jaws > 0 && !(ship.stun > 0)) draw(JAWS_RING, ship.ai.jaws / ROLE_STATS.ironmaw.jaws.tell);
+}
+
 /** How big a scavenger is drawn: it fattens with its hoard, up to HOARD_SWELL more at its intake's `hold`. */
 export const hoardSwell = (ship) => 1 + (HOARD_SWELL * ship.ai.hoard.length) / ROLE_STATS[ship.role].well.hold;
 
@@ -116,6 +130,13 @@ export function sawGlow(ship, t) {
 function dimmed(mesh, ship, level) {
   const lit = Math.max(0, 1 - 1.6 * lungeTell(ship.mount.host.ai));
   mesh.userData.setGlow(level * lit, 0.6 * lit);
+}
+
+/** A living part heaving: slow swells and slack breaths, never past the size it is hit at. */
+function heave(ship, mesh, t) {
+  const { design } = ship.plan;
+  if (design === 'sac') mesh.scale.setScalar(0.93 + 0.07 * Math.sin(t * 1.3) ** 2);
+  else if (design === 'bladder') mesh.scale.setScalar(0.9 + 0.1 * Math.sin(t * 0.9) ** 2);
 }
 
 /**
@@ -194,10 +215,10 @@ const LOOKS = {
       k++;
     }
   },
-  ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt, and its maw blazes as its jaws open; its rail's muzzle gathers through the charge and blazes through the lock
+  ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt, its maw blazes as its jaws open and flares through its spit's tell; its rail's muzzle gathers through the charge and blazes through the lock
     const { dmg, ai } = ship, lock = ai.charge.mode === 'lock', open = jawsOpen(ai, ROLE_STATS.ironmaw.jaws);
     mesh.userData.setLid(open * JAW_OPEN);
-    mesh.userData.setHeat(Math.max(open * (0.9 + 0.1 * Math.sin(t * 26)), 0.35 + 0.65 * (1 - dmg.hull / dmg.hullMax) + 0.08 * Math.sin(t * 3)));
+    mesh.userData.setHeat(Math.max(open * (0.9 + 0.1 * Math.sin(t * 26)), 0.35 + 0.65 * (1 - dmg.hull / dmg.hullMax) + 0.08 * Math.sin(t * 3)) + SPIT_FLARE * spitTell(ship));
     mesh.userData.setGlow(lock ? 0.8 + 0.2 * Math.sin(t * 30) : 0.25);
     mesh.userData.setPivotGlow(0, lock ? 1 : ai.charge.mode === 'charge' ? 0.5 * ai.charge.charge : 0);
   },
@@ -241,6 +262,8 @@ const LOOKS = {
     mesh.userData.setGlow(0.08 + 0.06 * Math.sin(t * 1.4) + 0.5 * Math.max(0, 1 - ship.ai.timer / HIVE_TELL)); // breathing, swelling before a spore
   },
   eggsac(ship, mesh, t) { LOOKS.hive(ship, mesh, t); }, // a hatching sac breathes and swells as a hive does
+  bay: heave, // a Hive-ark's sacs and bladders (a navy's bays and engines are still)
+  engine: heave,
   spitter(ship, mesh, t) {
     mesh.userData.setGlow(0.25 + 0.15 * Math.sin(t * 1.9)); // its gullet and eyes throb (its mount's kick jerks the gullet as it spits)
   },
@@ -341,6 +364,8 @@ export function createActors(sim, root) {
     entry.hot = hot;
     if (mod?.id === 'repair' && mod.active > 0 && Math.random() < REPAIR_SPARKS * dt) effects.repairSparks(mesh.position);
   }
+
+  const ringOnMaw = (radius, share) => ordnance.windRing(_maw, radius, share);
 
   /**
    * Boss `entry`'s hull bracing (see sim/staying.js): its seams heating as heavy fire hardens it and cooling as it
@@ -622,6 +647,10 @@ export function createActors(sim, root) {
         if (ship.kit) eliteLook(entry, time + ship.id * 0.618, dt); // out of step with one another
         if (ship.required || ship.caller) mesh.userData.setBeacon(time + ship.id * 0.618);
         if (ship.dmg.staying) braceLook(entry, dt);
+        if (ship.role === 'ironmaw') {
+          mawOf(ship, _maw);
+          mawRings(ship, ringOnMaw);
+        }
         damage.update(entry, dt); // its smoke, fire and loose panels, by its hull
       }
       thrusters.end();

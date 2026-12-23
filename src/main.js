@@ -14,6 +14,7 @@ import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
+import { ROLE_STATS } from './sim/ai.js';
 import { BURST } from './sim/ovarch.js';
 import { LUNGE } from './sim/lunge.js';
 import { createSim } from './sim/world.js';
@@ -271,6 +272,9 @@ function route(ev) {
     case 'capitalCrippled': audio.explosion(3, falloff(ev.pos)); break;
     case 'finisherOpen': audio.bossAlarm(); break;
     case 'ringTorn': audio.explosion(2, falloff(ev.pos)); break;
+    case 'capitalRaid': if (ev.design === 'hiveark') audio.lungeTell(CAPITAL_ARRIVAL); break; // the Hive-ark groans as it comes
+    case 'rootExposed': audio.sacBurst(falloff(ev.pos)); break;
+    case 'rootBurned': case 'sacRegrown': audio.spray(); break;
     case 'capitalFinished': audio.explosion(3); break;
     case 'capitalJumpOut': audio.warp(); break;
     case 'bossWarning': audio.bossAlarm(); break;
@@ -284,6 +288,8 @@ function route(ev) {
     case 'debrisFling': audio.droneLaunch(); break; // a piece of its debris leaves its orbit
     case 'debrisBreak': case 'hulkCrush': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
     case 'spew': audio.flak(); break; // an Ironmaw's shrapnel
+    case 'spewGather': audio.lungeTell(ROLE_STATS.ironmaw.spew.tell, falloff(ev.pos)); break; // its spit's tell
+    case 'haul': audio.heatRoar(); break; // an Ironmaw's engines roar
     case 'bladeThrow': audio.droneLaunch(); break;
     case 'bladeHit': audio.hit(false); break;
     case 'gearJam': audio.hit(false, 0.6 * falloff(ev.pos)); break;
@@ -813,7 +819,7 @@ function spawnBossAhead(role) {
 function warpCapitalAhead() {
   const p = sim.player;
   if (!p.alive) return;
-  if (sim.ship.side && !CAPITALS[sim.ship.side]) { // the Bloom has no capital ship yet (the Hive-ark is capital ships PR 5)
+  if (sim.ship.side && !CAPITALS[sim.ship.side]) { // a Bloom pilot has no capital of their own yet (capital ships PR 5's second PR)
     hud.debug(`THE ${SIDES[sim.ship.side].short.toUpperCase()} HAS NO CAPITAL SHIP`);
     return;
   }

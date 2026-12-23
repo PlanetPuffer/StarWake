@@ -360,6 +360,7 @@ the shell and wall, `ui/ovarchmarks.js` the marks. `tests/ovarchburst.test.js` h
   (sector 19), for every attack of a boss's hull or parts (but the Ironmaw's, below); a shell's ring carries its sender's scale and a zone reads
   its carrier's. `difficulty()` is unchanged. **Ruling:** fighters and brood (the carrier's darts and reserve ace,
   needlefins, spores) do not grow.
+- *(Since `prism-ironmaw` it grows like the rest: see the boss presence spec's "Built: step 7".)*
 - **The Ironmaw does not grow, for now** (`grows: false` in its `ROLE_STATS`; the coordinator's call on this PR). Its
   pulsers, launched or not, are its parts and do not either.
 - **The ringfort's flak went from 6 to 11** (before the damage scale). §6's floors (150 a minute averaged, 60 in every
