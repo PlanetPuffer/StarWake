@@ -190,7 +190,7 @@ changes the queue.
 
 **Standing instructions from the owner, for this stretch**: merge each PR once the coordinating session has verified it
 (a difficulty band that cannot hold, or a design choice, still goes to the owner), and keep building until weekly usage
-reaches 80% (74% at 19:17 on 2026-12-22; it resets on the evening of the 24th). The 5-hour limit is the brake: start nothing new past about 80% of it. Five or six builds at
+reaches 80% (75% late on 2026-12-22; it resets on the evening of the 24th). The 5-hour limit is the brake: start nothing new past about 80% of it. Five or six builds at
 once at most. Agents must not wait for a "quiet moment" to run the full suite: with several builds it never comes.
 
 **Merged tonight**: #243 to #248, #257 (a landing lasts a minute), #258 (capital and boss parts), #260 (High quality:
@@ -208,14 +208,14 @@ warmed before they time), #286 (rival flights PR 2), #295 (honest targeting), #2
 fight), #298 (the dreadnought's course), #299 (the squadron duel), #300 (perf tests steady under load), #302
 (fleet war build 2, the fleet), #303 (the raid's look), #304 (the leviathan's lunge and clinging acid), #306
 (living capitals PR 3, damage and death), #308 (the radio's PR 4, grudges and the nemesis), #309 (rival flights PR 3, rivals
-live more often), #310 (the radio's PR 5, help, trust and the warning), and the specs #245, #249
+live more often), #310 (the radio's PR 5, help, trust and the warning), #311 (fleet war build 3, the commander), and the specs #245, #249
 to #254, #256, #259, #261, #263.
 
 **Building now** (each in its own worktree beside this checkout):
 
 | Branch | What | Note |
 |---|---|---|
-| `war-commander` | Fleet war build 3, the commander: what each capital sends and when | built in PR #311, open; the three pilots' win rates are in it, tuned only in build 4 |
+| `radio-duel` | The radio's PR 6, the duel and quarter: its last | small edits in `world.js` |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital
@@ -240,12 +240,17 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (1 to 3 are built, #297, #302 and #311; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
-8. Hangar command PR 1 next, alone in `world.js` as its spec rules, once `war-commander` is in: fleet war build 4, the tougher
-   enemy the owner wants, waits on it; then its PRs 2 and 3; the radio's PR 6 (1 to 5 and 7 are built); the rest of the boss
+8. Hangar command PR 1 next, alone in `world.js` as its spec rules, once `radio-duel` is in: fleet war build 4, the tougher
+   enemy the owner wants, waits on it; then its PRs 2 and 3; the radio's PR 6 (building; 1 to 5 and 7 are built); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships.
+
+**Left after `radio-duel`, about 30 PRs, all of approved specs** (counted 2026-12-22): hangar command 3; fleet war 3 (builds 4 to
+6); capital raid 1 (PR 4); living capitals 2 (PRs 2 and 4); the main batteries 1; weapons and Nightjar 3; new primaries 3 (Arc
+caster, Ricochet gun, Beam carbine); side ships 3; bosses 4 (the ovarch's body, its attacks, the ringfort with damage past
+sector 6, the prism with the Ironmaw); the Bloom 7 (the Brood 3, incursions 1, the Hive-ark 2, the descent 1).
 
 Most of these edit `world.js`: at most two of them at a time, the rest render or UI builds.
 
@@ -280,7 +285,7 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 - *The fleet war (#302)*: three scripted pilots, untuned, still win 24 of 24 each (build 4's to end); unaided, one battle
   of 96 ends past 0.15 (0.18; build 4 rebalances); the two sphere counts were set again for 36 ships, as §11 asks (1,700 and
   2,000); the step is 1.6 to 1.8 of the 2.0 allowed, so builds 3 to 6 have little room; do six job marks help or clutter.
-- *The commander (#311)*: the three pilots still win 24 of 24 each (build 4's); unaided, three battles of 192 end past
+- *The commander (#311)*, merged by the owner's word on 2026-12-22 with the miss below left to build 4: the three pilots still win 24 of 24 each (build 4's); unaided, three battles of 192 end past
   0.15 (0.18 at most); the step is about 1.5 of the 2.0 allowed. Is the news of what is coming enough, or too much?
 - *The dreadnought (#298)*: a pilot who stays by it and never dodges loses 510, 1,112 and 1,634 hull a minute by phase (86, 282
   and 809 before): right? Its path is still near a circle.
