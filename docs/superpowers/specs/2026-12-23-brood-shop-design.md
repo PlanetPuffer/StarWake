@@ -125,7 +125,7 @@ in six lone creatures falls, 0.2 to 0.4 of a creature a sector with more. In the
 The damage you take a second is within 8% either way. Against the average sector with nothing bought, a sector with a refill keeps the brood
 out 1.01 to 1.09 times as long: the 10% more fire the bands are held with covers it.
 
-**The navies' bays play as before**: `simtrace` against main `ffa862a`, to the last bit: its 81 fights, and six new ones where
+**The navies' bays play as before**: `simtrace` against main `24576a7`, 94 of 94 fights the same to the last bit, six of them new, where
 ships are sent out from the bay (both navies, squadron defences and fleet battles, every order).
 
 **Fixed on the way, for both sides**: a run ended with an order still inside (End run, or the page closed, within seconds of the

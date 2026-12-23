@@ -214,7 +214,7 @@ live more often), #310 (the radio's PR 5, help, trust and the warning), #311 (fl
 buttons, piled up since #276), #316 (the radio's PR 6, one on one and quarter), and the specs #245, #249
 to #254, #256, #259, #261, #263.
 
-**Building now**: `ark-regrow` (Regrow in the Hive-ark's maw, built in PR #PRNUM). What is left waited for the owner's word (asked on 2026-12-23):
+**Building now**: `ark-regrow` (Regrow in the Hive-ark's maw, built in PR #359). What is left waited for the owner's word (asked on 2026-12-23):
 
 | Waiting | What | The coordinating session's pick |
 |---|---|---|
@@ -262,7 +262,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships (the Shepherd is built, #330).
 
-**Left: 3 PRs** (counted 2026-12-23, after #350): Regrow in the Hive-ark's maw (#PRNUM, built) and fleet war builds 5 and 6.
+**Left: 3 PRs** (counted 2026-12-23, after #350): Regrow in the Hive-ark's maw (#359, built) and fleet war builds 5 and 6.
 After those the approved
 backlog is empty: new work needs a spec first. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
 four rosters together: 75 to 76%); the maelstrom, near unwinnable for a pilot who dodges half its fire.
@@ -291,7 +291,7 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   unchanged. Maxed, in sector 12, it takes less than that floor lets it: 0.847 of the floor for the Compact, 0.902 for the
   Hegemony (the cloak module it replaces: 0.797 and 0.849, which the model had never counted). The dark alone could not
   mend it: the Compact's is at 0.984 with no dark at all. Fire rate 1.15 to 0.97 would have held every band for both.
-- *The brood shop (`2026-12-23-brood-shop-design.md`)*: decided, "Sure sell only regrow", and built in PR #PRNUM, not merged: the maw sells
+- *The brood shop (`2026-12-23-brood-shop-design.md`)*: decided, "Sure sell only regrow", and built in PR #359, not merged: the maw sells
   Regrow, 300 base; the skimmers and the elder are dropped. Found while measuring it: with the Hegemony attacking your home, one
   creature of a small brood lost early and not bought back already takes attrition to 110% of its ceiling in the model (a refill
   lowers it). Accept it, as a fall is meant to hurt (the pick), or size those waves for a brood that loses one.
