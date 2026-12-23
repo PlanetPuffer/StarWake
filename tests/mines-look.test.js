@@ -168,3 +168,16 @@ test("a ringfort's mine is drawn in a mesh of its own at its size, with no halo;
   assert.ok(near(c, MINE_LOOKS.enemy.armed.clone().multiplyScalar(0.4 * fortBlink(0.2, 0, true))), 'the quicker blink');
   view.dispose();
 });
+
+test("a ringfort mine's shader takes the casing's own colour, the instance's only on the lamps, and grows far off", () => {
+  const scene = new THREE.Group();
+  const view = createOrdnanceView(scene, {}, 4);
+  const [fort] = scene.children.filter((c) => c.name === 'fortMine');
+  const shader = { vertexShader: THREE.ShaderLib.basic.vertexShader };
+  fort.material.onBeforeCompile(shader);
+  // three renaming a chunk would drop a patch in silence, and the casing would be tinted dark red again
+  assert.match(shader.vertexShader, /#include <color_vertex>\nvColor\.rgb = mix\(color\.rgb, instanceColor\.rgb, lamp\);/);
+  assert.match(shader.vertexShader, /#include <begin_vertex>\ntransformed \*= clamp\(/);
+  assert.match(shader.vertexShader, /^attribute float lamp;/);
+  view.dispose();
+});

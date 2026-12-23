@@ -1,5 +1,5 @@
 // What the secondaries look like: missiles (a built shape with a glowing tail, trailing smoke over a hot
-// flame), flak shells (hot tracers), mines (dark horned balls with lit tips), an ovarch's eggs, a leviathan's
+// flame), flak shells (hot tracers), mines (dark horned balls with lit tips; a ringfort's pale with red lamps), an ovarch's eggs, a leviathan's
 // acid globs and returning blades (spinning steel stars) (instanced, synced from the sim's ordnance pool each frame), lance beams that flicker and fade with a
 // flare at each end, and rings that grow out of bursts, EMP pulses and blown-up ships. Trails are laid by distance flown, so they look and cost the same at any frame rate.
 import * as THREE from 'three';

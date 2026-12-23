@@ -1101,4 +1101,4 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
   faster blink and the arming sound enough to tell that one has woken behind you?
 - [ ] Whether the creeping mines ever reach a pilot who circles at gun range (they cannot from beyond about 225).
 - [ ] The ringfort at a first meeting with its harder flak.
-- [ ] A deep sector (14 up): the bosses' harder hits, the Ironmaw above all.
+- [ ] A deep sector (14 up): the bosses' harder hits (every boss but the Ironmaw, which does not grow).
