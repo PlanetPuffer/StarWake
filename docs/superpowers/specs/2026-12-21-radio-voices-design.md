@@ -561,14 +561,14 @@ Trust row. No centre card and no key.
 
 | A fight, wing of three, full trust, 16 seeds | Calls | Answered by a pilot who goes / does not | Rescues | Warnings |
 |---|---|---|---|---|
-| Squadron sector, Compact (sectors 4, 8, 12) | 0.13, 0.13, 0.06 | all / a third | 0, 0.19, 0.19 | 1.4, 2.1, 2.1 |
-| Squadron sector, Hegemony | 0.38, 0.75, 0.44 | nine in ten / a third | 0, 0.25, 0.06 | 1.4, 2.2, 2.3 |
-| Duel (sectors 6, 10) | 1.5 to 1.7 | three in four / one in eight | 0.1 to 0.6 | 0.3 to 0.4 |
+| Squadron sector, Compact (sectors 4, 8, 12) | 0.13, 0.13, 0.13 | five in six / a third | 0, 0.19, 0.19 | 1.3, 2.1, 1.9 |
+| Squadron sector, Hegemony | 0.38, 0.81, 0.38 | nine in ten / a third | 0, 0.25, 0.06 | 1.4, 2.2, 2.3 |
+| Duel (sectors 6, 10) | 1.5 to 1.7 | two in three / one in eight | 0.1 to 0.6 | 0.2 to 0.4 |
 | Rival flight (sectors 6, 10) | 0.9 to 1.6 | three in four / one in four | 0 to 0.2 | under 0.1 |
 
 Whole runs (`radiorun.mjs`, whose pilot goes for nobody in particular): to sector 4 to 10, 20 runs, 1.2 calls and 2.4 warnings a run,
 no rescue; to 10 to 16, 10 runs, 2.6 calls, 5 warnings and 0.6 rescues. **From the warning to that enemy's first shot**: quarters 1.5,
-2.0 and 2.7 s, 5 of 77 under a second; as many again never fired within 15 s.
+2.0 and 2.7 s, 4 of 78 under a second; as many again never fired within 15 s.
 
 **Repeats.** No line was said twice in a run in any of those 30, nor one of your squad's in the ten of a career. In the model
 (`radiorepeat.mjs`): 1.4 again over ten ordinary runs (at most 5) and 30.7 over ten deep ones (at most 32); 79% and 77% plain.
