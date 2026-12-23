@@ -26,7 +26,7 @@ for (const [side, holder] of [['hegemony', 'compact'], [null, 'compact'], ['bloo
   let step = 0, raidStep = 0, most = 0, prev = null;
   for (let s = 8; s <= k.LAST; s++) {
     const m = k.raidCost(s, maxed, holder, opts);
-    // the Bloom's space is off the route: the Hive-ark's card is flown into from its rival's space or open space
+    // the step into an incursion is not held (see the incursion design, §2): the Hive-ark's step is taken from these
     const from = holder === 'bloom' ? ['rival1', 'open'].map((slot) => ({ territory: fillTerritory(slot, side, side === 'compact' ? 'hegemony' : 'compact'), mix: SOLO })) : [held];
     const before = Math.min(...from.map((h) => k.cost(s - 1, maxed, { waves: k.sectorWaves(s - 1, { held: h, you: side }), boss: 0 }).attrition));
     step = Math.max(step, m.attrition / before);

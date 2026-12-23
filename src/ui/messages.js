@@ -292,7 +292,7 @@ function clearedBy(ev) {
   if (Object.hasOwn(CAPITAL_NAMES, ev.role)) return `${CAPITAL_NAMES[ev.role]} CRIPPLED`;
   if (ev.role) return `${BOSS_NAMES[ev.role]} DOWN`;
   if (ev.duel) return 'DUEL WON';
-  if (ev.nests !== undefined) return ev.nests > 0 ? 'LANDING FORCE DOWN' : 'NESTS BURNED';
+  if (ev.groundHeld !== undefined) return ev.groundHeld ? 'LANDING FORCE DOWN' : 'NESTS LOST';
   return ev.surface === undefined ? 'FINAL WAVE DOWN' : ev.surface > 0 ? 'GROUND TARGETS DOWN' : 'SURFACE CLEAR'; // no role: a boss-less sector's final wave or surface
 }
 
@@ -576,8 +576,8 @@ export function messageFor(ev, sim) {
     case 'dropship': return { news: news('bad', 'DROPSHIP COMING DOWN', { key: 'dropship' }) };
     case 'beachhead': return { news: news('bad', 'BEACHHEAD SET DOWN · KILL ITS BURNER', { key: 'beachhead' }) };
     case 'nestBurning': return { news: news('bad', 'A NEST IS BURNING', { key: 'nest' }) };
-    case 'nestLost': return { news: news('bad', `NEST BURNED · ${ev.left} LEFT`, { key: 'nest' }) };
-    case 'groundLost': return { centre: turning('NESTS BURNED', { under: sim.endsOnSurface ? 'Objective lost' : 'Objective lost · climb to orbit' }) };
+    case 'nestLost': return { news: news('bad', `NEST LOST · ${ev.left} LEFT`, { key: 'nest' }) };
+    case 'groundLost': return { centre: turning('NESTS LOST', { under: sim.endsOnSurface ? 'Objective lost' : 'Objective lost · climb to orbit' }) };
     case 'vehicleEscaped': // the last one's cost is said in the objective's line
       return ev.left > 0 ? { news: news('bad', `${!ev.first ? 'ANOTHER' : ev.kind === 'brood' ? 'BROOD' : 'CONVOY'} ESCAPED · −${scoreText(ev.cost)} BONUS`, { key: 'escaped' }) } : null;
     case 'domeHit': // main.js says this once a run, with its own count of relays and generator

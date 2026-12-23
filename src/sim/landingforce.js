@@ -35,10 +35,8 @@ const LIFT = 4;
 const OVER = 45;                   // its glide keeps this over the ground it crosses
 const PATROL = 130;                // free, it circles its beachhead at this height (see ai.js dropship)
 
-/** A burner's fire spreads this fast from it (units a second)… */
+/** A burner's fire spreads this fast from it (units a second), as long as it stands, so no nest is out of its reach… */
 export const FIRE_SPEED = 6;
-/** …as far as this… */
-export const FIRE_REACH = 900;
 /** …and burns a nest it has reached down in this long (s). */
 export const BURN_TIME = 15;
 
@@ -75,7 +73,7 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /**
  * The spots `count` beachheads land on, `{ x, z }`: each NEAR its nest (`nests`, `[{ x, z }]`, taken in turn from site to
  * site) and CLEAR_OF the rest, on ground `level(x, z, room)` says takes it, apart from each other; where nothing near
- * its nest will do, FURTHER out from it, and only then round the next: a site no fire comes to could not be lost.
+ * its nest will do, FURTHER out from it, and only then round the next, so each site has its own where it can.
  */
 export function planSpots(rng, count, nests, level) {
   const spots = [];
@@ -204,13 +202,13 @@ export function createLandingForce(world, { seed, plan, spots, nests, spitters }
         k.fire.heat = Math.max(EMBERS, k.fire.heat - dt / COOL_TIME);
         continue;
       }
-      if (!(k.burner.stun > 0)) k.fire.r = Math.min(FIRE_REACH, k.fire.r + FIRE_SPEED * dt);
+      if (!(k.burner.stun > 0)) k.fire.r += FIRE_SPEED * dt;
       for (const nest of nests) {
         if (!nest.alive || flat(nest.flight.position, k.fire) - nest.plan.radius > k.fire.r) continue;
         nest.reached = true;
         if (!nest.burning) {
           nest.burning = true;
-          emit({ type: 'nestBurning', id: nest.id, pos: nest.flight.position.clone() });
+          if (!sim.objective.done) emit({ type: 'nestBurning', id: nest.id, pos: nest.flight.position.clone() });
         }
         world.burn(nest, (nest.dmg.hullMax * dt) / BURN_TIME);
       }
@@ -258,7 +256,7 @@ export function createLandingForce(world, { seed, plan, spots, nests, spitters }
     step(dt) {
       time += dt;
       const o = sim.objective;
-      for (const k of landings) if (k.ship && !['waiting', 'landed', 'down'].includes(k.phase)) {
+      for (const k of landings) if (k.ship && k.phase !== 'landed' && k.phase !== 'down') {
         if (k.ship.alive) land(k, dt);
         else k.phase = k.burner ? 'landed' : 'down';
       }
@@ -267,8 +265,8 @@ export function createLandingForce(world, { seed, plan, spots, nests, spitters }
       aim(dt);
       const stood = o.nests.left;
       o.nests.left = nests.reduce((n, e) => n + (e.alive ? 1 : 0), 0);
-      if (o.nests.left < stood && o.nests.left > 0) emit({ type: 'nestLost', left: o.nests.left });
       if (o.done) return;
+      if (o.nests.left < stood && o.nests.left > 0) emit({ type: 'nestLost', left: o.nests.left });
       if (o.nests.left === 0) {
         world.lost();
         return;

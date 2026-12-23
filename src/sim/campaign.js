@@ -271,7 +271,7 @@ export function lineFor(campaign, side) {
 /**
  * Tally `tally` after a sector held by `territory` (see territory.js; null for none) was left, `cleared` or not: a
  * rival's space (solo, or a squadron's attack) or a border cleared, or your space (a squadron's defence) not. The war
- * is the navies': the Bloom's own space (the Hive-ark's card) moves nothing. An objective sector cleared counts as its kind says, won or lost (its
+ * is the navies': the Bloom's own space (an incursion) moves nothing. An objective sector cleared counts as its kind says, won or lost (its
  * `outcome`, `{ kind, won }`; null for none: see objectives.js objectiveMove), wherever it was; a fleet battle over
  * (`{ kind: 'battle', won }`) as fleetWon or fleetLost, cleared or not.
  */

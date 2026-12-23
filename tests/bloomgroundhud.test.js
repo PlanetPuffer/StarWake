@@ -49,6 +49,8 @@ test('each nest has a marker, and each dropship and beachhead one of its own', (
   assert.equal(groundText(nest, 'nest', 50), 'NEST 40%');
   burner.alive = false;
   assert.ok(groundMark(sim, gun, 'target'), 'then its gun does');
+  Object.assign(sim.objective, { done: true, lost: true });
+  assert.equal(marked(sim, 'target').length + marked(sim, 'nest').length, 0, 'none once it is settled');
   assert.ok(NESTS + 2 * landings(30) <= TARGET_MARKERS && MARK_ORDER[0] === 'target');
 });
 
@@ -75,10 +77,10 @@ test('the board says what lands, what burns and how it ended', () => {
   const sim = groundSim({ seed: 1, sector: 4 });
   const say = (ev) => messageFor(ev, sim);
   assert.equal(say({ type: 'beachhead' }).news.text, 'BEACHHEAD SET DOWN · KILL ITS BURNER');
-  assert.equal(say({ type: 'nestLost', left: 2 }).news.text, 'NEST BURNED · 2 LEFT');
+  assert.equal(say({ type: 'nestLost', left: 2 }).news.text, 'NEST LOST · 2 LEFT');
   assert.equal(say({ type: 'targetDown', role: 'dropship', left: 3 }).news.text, 'DROPSHIP DOWN · 3 LEFT');
   assert.equal(say({ type: 'objectiveDone', bonus: 1600, deduction: 0 }).centre.head, 'GROUND HELD');
-  assert.equal(say({ type: 'groundLost' }).centre.head, 'NESTS BURNED');
+  assert.equal(say({ type: 'groundLost' }).centre.head, 'NESTS LOST');
 });
 
 test('the route card names your ground', () => {

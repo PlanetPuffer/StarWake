@@ -131,9 +131,9 @@ A Bloom pilot's own ground. The rules are `src/sim/landingforce.js`; the world s
 
 | The spec said (§2) | Now | Built |
 |---|---|---|
-| A planet in a Bloom pilot's home sector is the alien world, as `bloomIn` already makes it | `bloomIn` is false of a home sector (its attackers are a navy), and home cards were never a planet's | `territory.js` `homeGround` and `alienWorld`. Two in five of a Bloom pilot's planet cards from sector 3 are their home (`sectormix.js` `HOME_GROUND`), on the home cards' own stream. Never with a capital |
+| A planet in a Bloom pilot's home sector is the alien world, as `bloomIn` already makes it | `bloomIn` is false of a home sector (its attackers are a navy), and home cards were never a planet's | `territory.js` `homeGround` and `alienWorld`. Two in five of the planet cards a Bloom pilot's route draws from sector 3 are their home, never a rank's extra card (`sectormix.js` `HOME_GROUND`), on the home cards' own stream. Never with a capital |
 | Dropships in waves through the surface time | A surface has no clock | Two to sector 5, then three. One alone first, then up to two together, 50 s after the last wave or 5 s after it is gone. 20 s of glide, 5 s down, 5 s unloading, 4 s up; then it fights over its beachhead |
-| A burner burns the nearest nest after a while | — | Its fire spreads over the ground at 6 units a second, to 900. A nest it reaches burns down in 15 s. It is the clock, and it is drawn on the ground. A downed burner's fire stops and cools |
+| A burner burns the nearest nest after a while | — | Its fire spreads over the ground at 6 units a second for as long as it stands. A nest it reaches burns down in 15 s. It is the clock, and it is drawn on the ground. A downed burner's fire stops and cools |
 | The navy's usual surface fliers | They come every 6 to 10 s | Every 16 to 24 s, since the landing force is most of the fight, and more often with a brood by what it adds to space's waves (`broodWave`) |
 | Friendly spitters and nests | A ground target fought only you | Four nests on two sites, two spitters at each. The spitters take the nearest flier or dropship within 520. Each nest has one young out at a time, 20 to 30 s apart |
 | Destroy every dropship and beachhead | — | Each counts one. A dropship downed before it unloads takes its beachhead with it, and counts two |
@@ -164,7 +164,8 @@ world alone takes 6.8 and 1.6.
 - The beachheads fight only you and only you can hurt them, as every ground site's guns; a dropship fights, and is
   fought by, everyone. So the ground cannot be held without you.
 - What the defenders down pays no credits or score, as your capital's guns pay none, but counts toward the objective.
-- A beachhead lands near the nest it is after, further out where the ground is rough, and only then near another site's:
-  a site no fire could reach could not be lost.
+- A beachhead lands near the nest it is after, further out where the ground is rough, and only then near another site's.
+  About one ground in forty has every landing at one site; its other nests burn later, not never.
+- A Rider cannot take a dropship: it would never be downed, and the ground never held.
+- Once the ground is held or lost, its nests and what is left of the landing force are marked no more.
 - No convoy and no mimics on your own ground.
-- A rank's extra planet card in Bloom space did not say it led to the alien world. It does now, for every pilot.

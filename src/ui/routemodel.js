@@ -12,6 +12,7 @@ import { CONVOY_SIZE } from '../sim/escort.js';
 import { capitalOf } from '../sim/yourcapital.js';
 import { battleDesign } from '../sim/battle.js';
 import { battlePay, bossPay } from '../sim/bosspay.js';
+import { INCURSION_PAY, bloomHeld } from '../sim/territory.js';
 
 /** Seconds from the warp until the cards have faded in and can be chosen. */
 export const ROUTE_DELAY = 1.5;
@@ -77,6 +78,17 @@ const battleLines = (territory, { rival }) => [
   { kind: 'yourcapital', text: 'HANGAR BAY' },
 ];
 
+/**
+ * A Bloom incursion's lines (the incursion design, §1; see territory.js): what it is and that it is dangerous, then what
+ * clearing it pays over an ordinary sector. Standing is a side's alone (`aligned`), and a capital raid there pays its
+ * ship's pay over too.
+ */
+function incursionLines(card, aligned) {
+  const over = [`+${Math.round(100 * (INCURSION_PAY - 1))}% CLEAR BONUS`, ...(card.capital ? ['SHIP PAY'] : []), ...(aligned ? ['STANDING'] : [])];
+  const list = over.length > 1 ? `${over.slice(0, -1).join(', ')} AND ${over.at(-1)}` : over[0];
+  return [{ kind: 'incursion', text: 'BLOOM INCURSION · DANGEROUS' }, { kind: 'reward', text: `REWARD · ${list}` }];
+}
+
 /** What each objective puts at stake (and an escort's or a defend's wing guards), as a card says it. */
 const CHARGE = { escort: 'CONVOY', defend: 'STATION', intercept: 'COURIER' };
 
@@ -109,12 +121,13 @@ function openingText(n) {
  * environment, its planet (a planet sector only), its boss and its pay or its final wave (or, on a capital raid's card, its capital ship, which comes
  * in the boss's place; on a fleet battle's, the rival's capital and what winning pays; on an objective's, what is at
  * stake, its objective bonus: see objectives.js), and its twist and what the twist pays (a
- * twisted card only; a salvage field pays nothing more).
+ * twisted card only; a salvage field pays nothing more). A Bloom incursion's opens with its own two lines in place of who
+ * holds it (see incursionLines), for a pilot with a side (`aligned`) or none.
  */
-export function cardLines(card, sector) {
+export function cardLines(card, sector, aligned = true) {
   const reward = card.twist ? rewardLine(card.twist, sector) : null;
   return [
-    ...(card.battle ? battleLines(card.territory, card.battle) : holderLines(card.territory, card.mix)),
+    ...(card.battle ? battleLines(card.territory, card.battle) : bloomHeld(card.territory) ? incursionLines(card, aligned) : holderLines(card.territory, card.mix)),
     { kind: 'environment', text: ENVIRONMENT_NAMES[card.environment].toUpperCase() },
     ...(card.planet ? [{ kind: 'planet', text: `${card.biome === 'alien' && isSquadron(card.mix) && card.mix.wing === 0 ? 'YOUR GROUND · DEFEND THE NESTS' : `PLANET · ${card.biome.toUpperCase()}`}${openingText(card.spaceWaves)}` }] : []),
     bossLine(card, sector),

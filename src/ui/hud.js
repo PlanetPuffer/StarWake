@@ -1331,6 +1331,8 @@ export function relayGuarding(sim, e) {
   }
   return false;
 }
+/** Whether a Bloom pilot's own ground is held or lost already: its nests and what is left of its landing force are marked no more. */
+const groundSettled = (sim) => sim.landing != null && sim.objective.done;
 /**
  * Whether enemy `e` has a ground marker of `kind` (one of MARK_ORDER): 'target' a surface's objective, 'relay' one
  * powering a dome over a target still standing (see relayGuarding, asked only for a relay), 'radar' a guard that calls
@@ -1338,6 +1340,7 @@ export function relayGuarding(sim, e) {
  * burner while that stands.
  */
 export function groundMark(sim, e, kind) {
+  if (groundSettled(sim) && (e.nest || e.objective)) return false;
   const of = !e.alive || e.beside?.alive ? null : e.nest ? 'nest' : e.objective ? 'target' : e.relay ? 'relay' : e.caller ? 'radar' : null;
   return of === kind && (kind !== 'relay' || relayGuarding(sim, e));
 }
@@ -2157,7 +2160,7 @@ export function createHud(root) {
       let shown = 0, scanned = 0;
       for (const e of sim.enemies) {
         const scan = scanning ? scanMark(e) : null;
-        if (e === sim.courier || (!scan && (riding(e) || e.grounded || e.hidden || e.objective)) || shown >= arrows.length) continue; // the courier and a dropship have their own marks
+        if (e === sim.courier || (!scan && (riding(e) || e.grounded || e.hidden || (e.objective && !groundSettled(sim)))) || shown >= arrows.length) continue; // the courier and a dropship have their own marks
         const arrow = arrows[shown++];
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);
@@ -2225,7 +2228,9 @@ export function createHud(root) {
         if (!p.alive || marked >= targetMarks.length || !groundMark(sim, e, kind)) continue;
         const { mark, label, arrow } = targetMarks[marked++];
         const blink = (blinkIds.includes(e.id) && sim.time < blinkUntil) || e.burning === true;
-        for (const n of [mark, arrow]) { n.classList.toggle('ours', kind === 'nest'); n.classList.toggle('foe', kind === 'target' && sim.landing !== null); }
+        const ours = kind === 'nest', foe = kind === 'target' && sim.landing !== null;
+        mark.classList.toggle('ours', ours); arrow.classList.toggle('ours', ours);
+        mark.classList.toggle('foe', foe); arrow.classList.toggle('foe', foe);
         if (mark.classList.contains('blink') !== blink) { mark.classList.toggle('blink', blink); arrow.classList.toggle('blink', blink); }
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);

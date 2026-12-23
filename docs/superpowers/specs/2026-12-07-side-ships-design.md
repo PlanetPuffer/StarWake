@@ -364,6 +364,87 @@ Wayfarer (slower at bosses), though the model rates them even.
 **Bands**: every band of `tests/curve.test.js` and `tests/squadbands.js` holds for the Shepherd at rank 3's lift with
 no perks, unchanged. Parity: ×0.995 of the Compact's Wayfarer, as the design's table.
 
+### PR 2: the Shepherd's perks (2026-12-23)
+
+Built as §11 lists for PR 2: the six perks on the ship's `pack` record, chosen, saved and shown as every ship's are; the
+pack's rules in `src/sim/pack.js` (`choose`), on the wing's own functions (`hunt`, `guardOf`, `shooterOf`); each perk in
+the model, every choice held to the bands and to parity; `sideships.mjs sim --perks`. A Shepherd without perks flies as
+before to the last bit (`simtrace`, below).
+
+**The costs are far larger than §2's: the owner's to approve.** §2 cuts the drones' damage by 3 to 7% a perk. In the sim
+a pack that keeps fighting while you do not fire lands 1.6 to 3.8 times as much beside your gun for the same
+damage, so with §2's cuts a taught pack did 1.3 to 2.1 times what the plain one does. By §10's rule (the builder sets the
+damage or the perk's cost so the landed figure stays the model's, and records it), and since the drones' damage without
+perks is not to change, the costs were raised until a perk with its cost comes to about what §2 gave it. A taught pack is
+out far more and hits far softer: at three perks a drone does 26 to 41% of its damage.
+
+| Perk | §2 | Built | What it lands in the model, before the cost |
+|---|---|---|---|
+| Finish the job | rebuild 6 s | **−38%**, rebuild 6 s | ×1.74 |
+| Picket | −3% | **−52%** | ×2.12 |
+| Guard | −3% | **−28%** | ×1.35 |
+| Hunt | −5% | **−26%** | ×1.39 |
+| Wingman's mind | −7% | **−25%** | ×1.36 |
+| Pack tactics | −5% | **−10%** | ×1.12 |
+
+**Rulings**
+
+- **Picket** fires for any drone with nothing of its own in reach: circling, on its way out or home, or broken off.
+  Circling only would do nothing under Hunt or Wingman's mind. The enemy must be within 300 of you, as written.
+- **The order without Wingman's mind**: your fire, then who shot you (Guard), then the last ship you fired at (Finish the
+  job), then the nearest (Hunt). The pack picks as one, from its middle, each second, and at once when you open fire or
+  let go. All go for the same ship.
+- **Finish the job** ends when the ship dies or passes the leash, or when you cloak, land aboard or are one on one: the
+  pack does not go back to it later.
+- **Under Wingman's mind** the second tier still matters: Guard makes it a guardian's mind (who shot you first, or an
+  enemy closing on you), Hunt a hunter's (your target nearer still), as those habits do for a mate. With Finish the job
+  the last ship you fired at stays the hint. With nothing else about, your fire is an order again, as it always is on a
+  ground target, which no wingman takes.
+- **Pack tactics**: each drone picks round the ship the pack would go for, and every drone on an enemy counts it farther
+  (`CROWD`, once a drone; the wing counts it once), or the six never part. Roam 500 to 1,000, though the leash still
+  holds them to 700, and re-pick 0.4 to 1 s, as a wing's. A drone hit once (of the two it takes) breaks off for 4 s.
+- **What it takes with no word from you** is what your own fire could hurt: not a shut, sealed, jammed or domed thing,
+  nothing hidden in a storm, no ship that is yours to answer. An ace or a courier is left to you unless it shot you, or
+  it comes within Picket's 300. A ship latched on your hull is shot at, as the wing does.
+- **Raids**: a drone's hit is yours, so Picket can wake a capital's section, as the Ironclad's batteries can.
+- `rate` and `hull` are not on the record: no perk changes them.
+
+**Bands**: every band holds for all eight choices, none changed. The nearest: attrition 0.868 to 0.872 of its ceiling,
+kill time 0.916 to 0.946, the step between sectors 0.997 (as with no perks). Parity with the Wayfarer (±3.5%): ×0.995 with
+no perks, ×1.030 to ×1.034 with them. **There is almost no room above that.**
+
+**Measured** (`node tests/tools/sideships.mjs sim --perks`, eight seeds, scripted hands, the ship maxed, beside the same
+ship without perks; waves and squadron sectors 4, 8 and 12 together). "Lands" is the pack's damage beside your gun's
+against the plain pack's; "model" what §2 comes to; "share" the pack's part of the damage (29% and 38% without perks);
+"time" the fights' length together; good / average hands.
+
+| Perks | Model | Lands | Share | Time |
+|---|---|---|---|---|
+| Finish | 1.06 | 0.89 / 1.08 | 27 / 40% | ×0.77 / 0.71 |
+| Picket | 1.02 | 1.18 / 1.22 | 33 / 43% | ×0.49 / 0.52 |
+| Finish, Guard, Mind | 1.05 | 1.02 / 1.05 | 30 / 39% | ×0.57 / 0.72 |
+| Finish, Guard, Tactics | 1.07 | 0.95 / 1.03 | 28 / 39% | ×0.59 / 0.63 |
+| Finish, Hunt, Mind | 1.11 | 1.16 / 1.15 | 32 / 41% | ×0.56 / 0.67 |
+| Finish, Hunt, Tactics | 1.13 | 1.22 / 1.25 | 34 / 43% | ×0.49 / 0.55 |
+| Picket, Guard, Mind | 1.01 | 0.94 / 0.95 | 28 / 37% | ×0.62 / 0.78 |
+| Picket, Guard, Tactics | 1.04 | 0.95 / 1.00 | 28 / 38% | ×0.54 / 0.65 |
+| Picket, Hunt, Mind | 1.07 | 0.97 / 1.05 | 29 / 39% | ×0.60 / 0.77 |
+| Picket, Hunt, Tactics | 1.09 | 1.01 / 1.07 | 30 / 40% | ×0.50 / 0.58 |
+
+- **Picket on its own is the one that stays over** (a fifth, until rank 2), with Finish, Hunt and Tactics (a tenth).
+- **Fights end sooner than the model says**, in half to four fifths of the time: the pack kills the stragglers the scripted
+  pilot chases. How much of that a real pilot sees is to be judged by playing.
+- **Bosses** (carrier and Dreadnought, 8): a taught pack lands 1.2 to 1.8 times as much, its share 21 to 32% (18 and 21%
+  without), in half to four fifths of the time. **Squadron duel**: 0.6 to 1.8 times, one fight, too few to say more.
+- About as many drones are out with the perks as without, Pack tactics too: its breaking off shows, but saves few.
+
+**Unchanged without perks**: `simtrace` against main, every scenario the same to the last bit, four of them a Shepherd's.
+
+**Cost**: the pack's step 0.003 ms, taught 0.005 (limit 0.05).
+
+**Seen** (`npm run shot -- shepherd-perks --gpu`): the mastery panel's toggles, the sheet's list, and each perk firing and
+let go. The drones are small in stills; how they read in motion is for the owner's flight.
+
 ### PR 3: the Ironclad (2026-12-23)
 
 Built as §11 lists for PR 3: the ship, its Mounts track and its price; the flank batteries in a module of their own

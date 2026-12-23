@@ -4,6 +4,11 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
+## A breach on a wingman the Bloom has taken
+
+- **No ring shows on it** (src/render/actors.js marks `sim.enemies` only, and a turned mate stays in `sim.wing`): the
+  breach works, but the player cannot see it. It threw until Bloom incursions' PR, so it was never seen.
+
 ## Aimed guns, part 1 (the pivots and the bosses)
 
 - `render/actors.js` poses each ship's mounts with `ship.pivots.forEach((p, k) => …)` in the frame loop: a closure
@@ -971,31 +976,21 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Creature expansion, PR 1 (the skimmer, fusions, Bloom space and its borders)
 
-- **Owner's decision: how Bloom space's limits are measured.** Bloom space is built but off the route
-  (`territory.js BLOOM_SPACE = false`): no tuning inside the spec's shapes held its bands. At this PR's numbers the
-  Compact reads 2.00–2.10× at sector 12 (1.33–1.40 of its attrition ceiling), and the Hegemony mass driver's stock
-  and gunned ratios to the Compact beam carbine are 1.60 and 0.50 (the bands need 2.0 and 0.6). The best shape found
-  (all fusions, flesh 0.1, half the creatures, bodies 1.1, field room 1) clears the ratios but sits at 1.50 of the
-  ceiling. Options: give Bloom space bands of its own, or cut its sizes to a human sector's. See the spec's
-  "Built: PR 1".
 - **The harness counts a fusion's fire in full**; in the sim the erratic flight lands 82% of a dart's, 80% of a
-  buzzsaw's and 93–100% of the rest (`erratic.js`). Model it as a per-role share if Bloom space comes back on.
+  buzzsaw's and 93–100% of the rest (`erratic.js`). Model it as a per-role share: incursions fly this fire.
 - **The harness does not model the flesh healing** (`FLESH_HEAL`): a fusion counts its flesh once, as soak. It heals
   only while unhit, so focused fire takes it as counted; spread fire leaves it more than counted.
 - **The skimmer fires one pass and leaves in the arena tests** (as a dart does there: three shots in 20 s); the
   harness's `THREAT` takes a dart's and a skimmer's attack cycle as repeating. Worth a sim measurement of both.
 - **Wrecks waking and the rider** are the borders' other half (§1, §2). Until they land a border with the Bloom is its
   waves alone; rerun the border bands when they do, since both put more on you.
-- **Flying unaligned there is no alien world:** the alien world is where the Bloom is (`bloomIn`), and an unaligned
-  pilot meets no Bloom territory. A Bloom presence for unaligned pilots (or Bloom space back on the route for them)
-  would bring it back.
 - **For the owner, on the bench build (not seen in a browser by the builder):** the skimmer's look and its shoal's
   dive, a fusion's overgrowth on each of the three hosts' hulls, the flesh colour against each side's paint, and
   Bloom space by the debug territory key (`Y`).
 - An acid hit has no fling or splash of its own; it reads as a generic hit.
 - `routemodel.js NPC_NAMES` repeats `sidemarks.js`'s side names for the Bloom and the rogues; share one table.
-- In Bloom space a relay's extra group (`world.js`, `extraGroup`) is drawn from the field's `roleMix`, not `bloomMix`,
-  so a relay there calls a rogue group. Decide when Bloom space comes back on the route.
+- In a Bloom incursion a relay's extra group (`world.js`, `extraGroup`) is drawn from the field's `roleMix`, not
+  `bloomMix`, so a relay there calls a rogue group.
 
 ## The sector mix (solo and squadron sectors)
 
@@ -1018,10 +1013,6 @@ it), and add new deferred findings here in the PR that defers them.
 - **Capital raids are their own draw, not yet a special kind** (`capitalraid.js raidCard`, now solo cards only). Fold
   them into `SPECIAL_KINDS` as `['raid', share]` (their rarity as the share, the caps and the planet rule kept on the
   card) and re-tune the raid's bands; until then they come out of solo's share uncounted by `tests/sectormix.test.js`.
-- **Bloom space** (built by the creature expansion's PR 1, off the route: `BLOOM_SPACE`) is rival 2's slot on the
-  solo map (3/14 of solo sectors once on). A squadron never flies there (its attack is into rival 1's space, a
-  playable side's), so turning it on changes solo's share only; re-run `tests/sectormix.test.js`'s and the war's pace
-  models then. Whether the war should send squadrons against the Bloom is the creature expansion's call.
 - `tests/sectormix.test.js`'s model takes about 8 s.
 
 ## The war, PR 2 (named pilots)
@@ -1911,7 +1902,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The Shepherd (side ships PR 1)
 
-- The Shepherd gains mastery with no perks to choose until PR 2, and the dock says nothing of it.
 - The drones' trails keep a point a frame, so they are half as long at 120 Hz.
 - **A drone aims with no hand's error** (it leads as `stepDrone` does), so its damage was cut under the design's 5.5 to
   keep the pack's share down. A spread on its aim would let the bolt hit harder and look less exact.
@@ -1919,6 +1909,14 @@ it), and add new deferred findings here in the PR that defers them.
 - **The drones fly through rocks and structures** (the design's ruling); not looked at in a city or the ring fort.
 - **The model's pack term is not what the sim lands** (the model's gun lands every shot); the sim share is measured by
   `node tests/tools/sideships.mjs sim` and no test holds it.
+
+## The Shepherd's perks (side ships PR 2)
+
+- **No test holds the sim's lift of a perk**: `node tests/tools/sideships.mjs sim --perks` measures it, and the model's
+  `PACK_PERKS` (curvekit.js) is set from it by hand. A change to how the pack picks should be measured again.
+- **At a boss a taught pack lands 1.2 to 1.8 times the plain one** in the sim: the costs were set in waves and squadron
+  sectors. Picket on its own, before rank 2, stays a fifth over the model there too.
+- **Pack tactics' breaking off saves few drones**: as many are out without it.
 
 ## Boss offence PR 5 (the ringfort, damage past sector 6)
 

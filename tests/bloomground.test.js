@@ -2,6 +2,7 @@
 // that comes down on them, its burners' fire, and how the objective is won and lost.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { riderRefusal } from '../src/sim/abilities.js';
 import { broodWave, sectorBrood, starterBrood } from '../src/sim/brood.js';
 import { BURN_TIME, FLIER_GAP, NESTS, landings, landingWaves, planLanding } from '../src/sim/landingforce.js';
 import { groundSim, kill } from './groundkit.js';
@@ -87,6 +88,18 @@ test('every nest burned: the objective is lost, its bonus gone, and the sector g
   assert.ok(alive(sim, 'dropship').length <= before, 'no more land');
 });
 
+test('no site is out of the fires’ reach: undefended, a ground whose landings are all at one site is lost too', () => {
+  const sim = groundSim({ seed: 138 * 7919, sector: 4 });
+  fly(sim, 600, () => sim.objective.done);
+  assert.ok(sim.objective.lost, `${sim.objective.nests.left} nests left`);
+});
+
+test('a dropship is not a Rider’s to take: the ground could not be held with it flying for you', () => {
+  const sim = groundSim({ seed: 1, sector: 4 });
+  fly(sim, 60, () => alive(sim, 'dropship').length > 0);
+  assert.equal(riderRefusal({ stats: { reach: 400 } }, alive(sim, 'dropship')[0], 10), 'held');
+});
+
 test('a boss-less sector lost ends as it does when won, with no bonus', () => {
   const sim = groundSim({ seed: 2, sector: 4, boss: null });
   const events = [];
@@ -130,7 +143,7 @@ test('a spitter shoots at what flies against you, and your shots pass it by', ()
   assert.notEqual(sim.player.target, s);
 });
 
-test('a nest hatches a spore or a skimmer now and then, on your side and out of the field’s count', () => {
+test('a nest hatches a spore or a skimmer now and then, on your side', () => {
   const sim = groundSim({ seed: 1, sector: 4 });
   fly(sim, 40, () => sim.enemies.some((e) => e.alive && e.friendly && !e.grounded));
   const young = sim.enemies.filter((e) => e.alive && e.friendly && !e.grounded);
