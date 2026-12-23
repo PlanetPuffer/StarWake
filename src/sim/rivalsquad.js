@@ -37,6 +37,7 @@ export function stepRivalSquad(squad, sim, dt) {
   for (const [id, o] of out.orders) {
     const e = ship(id);
     if (o.leave !== undefined) { // turned away, holding fire, till they jump
+      if (!(e.pilot.breakT > 0)) e.pilot.shaken = true; // pulling out as of now: they may ask for quarter (parley.js)
       Object.assign(e.pilot, { broke: true, breakT: o.leave });
       continue;
     }

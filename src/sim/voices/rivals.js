@@ -306,6 +306,8 @@ export const RIVAL_LINES = Object.freeze({
       'One against one. Fire on me if you agree.',
       'I want you and nobody else. Well?',
     ],
+    facts: { swornYou: ['You shot me down. Settle it with me, one against one.', 'I came for you. Only you. Fire on me if you agree.',
+      'No flight and no wing. You and me, until one of us goes down.'] },
   },
   accepted: { any: ["That's a yes.", wry('Good. I hoped you were that sort.'), 'There you are.',
       'Agreed, then. Just us.',
@@ -313,17 +315,20 @@ export const RIVAL_LINES = Object.freeze({
   passed: { any: [wry("No? I'll tell them you were busy."), wry('Thought not.'),
       'Another day, then.',
       'As you like. We fight the usual way.',
-    ] },
+    ],
+    facts: { swornYou: ['Turn me down if you like. I am still coming for you.'] } },
   broken: { any: ["That's not what we said.", 'Then it is off. So be it.'],
     facts: {
       downed: [wry(needs('downed', 'Them as well? I should have known.')), needs('downed', 'You could not leave the others alone.')],
       away: [needs('away', 'You left. I will take that as your answer.')],
+      swornYou: ['That changes nothing. I still mean to have you.'],
     },
   },
   bested: { any: [wry("Clean. That was clean. Tell them it was clean."), wry("Properly done. I've no complaints."),
       'You won it fairly.',
       'That was a fair fight. It is yours.',
-    ] },
+    ],
+    facts: { swornYou: ['Then it is settled. You beat me fairly.'] } },
 });
 
 /** Seconds a hail's card holds the centre (ui/messages.js); the first answer to it waits for it to leave (onair.js). */

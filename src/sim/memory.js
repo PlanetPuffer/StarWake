@@ -2,7 +2,8 @@
 // keeps their deeds (`p.deeds`, newest first): `{ what, who, name, by, at, front, sector, kind, n }`, `what` 'got' (they
 // shot `who` down), 'fell' (were shot down by `who`), 'let' (`who`, you, let them go) or 'lost' (their friend `who` was killed by `by`); `who` and `by` are
 // 'you' or a pilot's id, `name` the callsign of `who`, for when that pilot is gone, `at` the war's clock as that run
-// banked, `kind` the damage kind of the last blow, `n` how often (two or more). What does not apply is left out. The war
+// banked, `kind` the damage kind of the last blow, `n` how often (two or more), `square` on a fall a one on one has settled
+// (parley.js). What does not apply is left out. The war
 // keeps its clock (`flown`, the runs banked at war) and the side last flown for (`lastSide`). All of it is absent from a
 // save from before it, and reads as nothing. Pure.
 import { nameOf } from './radio.js';
@@ -75,7 +76,11 @@ export function recordDeeds(rosters, { met, was, side, squadron, at, front }) {
   }
   const after = (p) => {
     const { deeds = [], ...rest } = p;
-    const kept = (fresh.get(p.id) ?? []).reduce(addDeed, deeds).filter((d) => at - d.at < DEED_FADE);
+    let kept = (fresh.get(p.id) ?? []).reduce(addDeed, deeds).filter((d) => at - d.at < DEED_FADE);
+    if (met[p.id]?.square) { // a one on one, decided: their last fall to you is nothing they swear over (story.js owes)
+      const fell = kept.find((d) => d.what === 'fell' && d.who === 'you');
+      kept = kept.map((d) => (d === fell ? { ...d, square: true } : d));
+    }
     return kept.length > 0 ? { ...rest, deeds: kept } : rest;
   };
   return Object.fromEntries(Object.entries(rosters).map(([s, roster]) => [s, roster.map(after)]));
@@ -100,7 +105,7 @@ export function mergeDeeds(saved) {
     .slice(0, DEEDS_MAX)
     .map((d) => ({
       what: d.what, who: d.who, ...(d.who === 'you' ? {} : { name: d.name }), ...(d.what === 'lost' ? { by: d.by } : {}), at: d.at,
-      ...(text(d.front, FRONT_MAX) ? { front: d.front } : {}), ...blowAt(count(d.sector) ? d.sector : 0, d.kind), ...(count(d.n) && d.n > 1 ? { n: d.n } : {}),
+      ...(text(d.front, FRONT_MAX) ? { front: d.front } : {}), ...blowAt(count(d.sector) ? d.sector : 0, d.kind), ...(count(d.n) && d.n > 1 ? { n: d.n } : {}), ...(d.square === true ? { square: true } : {}),
     }));
   return out.length > 0 ? out : undefined;
 }

@@ -9,7 +9,14 @@ import { forwardOf } from '../src/sim/flight.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { yoursToAnswer } from '../src/sim/parley.js';
 import { fair } from '../src/sim/wing.js';
-import { remembered } from '../src/sim/memory.js';
+import { addDeed, remembered } from '../src/sim/memory.js';
+import { pickQuarry } from '../src/sim/ai.js';
+import { RIVAL_BANK } from '../src/sim/radio.js';
+import { createSim } from '../src/sim/world.js';
+import { createRun, sectorOptions } from '../src/sim/run.js';
+import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { duelSim } from './duelkit.js';
+import { hullPoint } from '../src/sim/boss.js';
 import { rivalPast } from '../src/sim/warpast.js';
 import { messageFor } from '../src/ui/messages.js';
 import { pilotMarks } from '../src/ui/hud.js';
@@ -57,7 +64,7 @@ function shot(sim, ship, damage = 1, owner = 'player') {
 function breakOff(sim, e) {
   e.flying.fly = { ...e.flying.fly, breakAt: 0.9 };
   e.dmg.shield = 0;
-  e.dmg.hull = e.dmg.hullMax * 0.5;
+  e.dmg.hull = e.dmg.hullMax * 0.4;
   return step(sim, DT * 2);
 }
 
@@ -100,15 +107,15 @@ test('one sworn to you or your nemesis never asks, nor one whose draw says no', 
   assert.equal(of(breakOff(sim, e), 'quarterAsked').length, 0);
 });
 
-test('about half ask and one in three call, drawn alike whatever the sector does', () => {
+test('every rival would ask and one in two calls, drawn alike whatever the sector does', () => {
   const nature = [];
   for (let seed = 1; seed <= 60; seed++) {
     const { ships: [e] } = meet({ seed, seconds: 0 });
     nature.push(e.nature);
   }
   const share = (k) => nature.filter((n) => n[k]).length / nature.length;
-  assert.ok(share('asks') > 0.35 && share('asks') < 0.65, `asks ${share('asks')}`);
-  assert.ok(share('calls') > 0.18 && share('calls') < 0.5, `calls ${share('calls')}`);
+  assert.equal(share('asks'), QUARTER.odds);
+  assert.ok(share('calls') > 0.3 && share('calls') < 0.7, `calls ${share('calls')}`);
 });
 
 test('a lone rival with a history and a steady nerve calls you out; hit them and it is taken; your wing gives room', () => {
@@ -131,10 +138,11 @@ test('a lone rival with a history and a steady nerve calls you out; hit them and
   assert.equal(e.pilot.breakT, 0, 'and never break off');
 });
 
-test('no call from one who is not the only rival, is sworn, unsteady or unknown to you', () => {
+test('no call from one who is not the only rival, is sworn to a squadmate, unsteady or unknown to you', () => {
   const none = (opts) => assert.equal(of(meet({ calls: true, seconds: CHALLENGE.after + 6, ...opts }).events, 'calledOut').length, 0, String(opts.set ?? opts.size));
   none({ size: 2 });
-  none({ set: ([p]) => Object.assign(p, { owes: 'you' }) });
+  const mated = meet({ wing: 3, calls: false });
+  none({ wing: 3, set: ([p]) => Object.assign(p, { owes: mated.sim.wing.find((w) => w.mate).mate.id }) });
   none({ set: ([p]) => Object.assign(p, { traits: { ...p.traits, nerve: 0.4 } }) });
   none({ set: ([p]) => Object.assign(p, { rival: false }) });
 });
@@ -300,4 +308,199 @@ test('one of a flight asks as one alone does, and their flight gives them no ord
   const e = ships[1];
   assert.equal(of(breakOff(sim, e), 'quarterAsked').length, 1);
   step(sim, 1, () => assert.ok(!e.order));
+});
+
+/** `e` with `hull` of theirs and no shield, so that their flight's mind pulls them out: the step. */
+function hurt(sim, e, hull = 0.2) {
+  e.dmg.shield = 0;
+  e.dmg.hull = e.dmg.hullMax * hull;
+  return step(sim, DT * 2);
+}
+
+test('one their flight pulls out hurt asks too, and jumps as quarter if left be', () => {
+  const { sim, ships } = meet({ size: 3, asks: true, calls: false, set: (ps) => ps.forEach((p) => { p.traits.nerve = 0.9; }) });
+  const e = ships[1], asked = hurt(sim, e);
+  assert.equal(of(asked, 'quarterAsked').length, 1);
+  assert.equal(e.terms, 'quarter');
+  const after = step(sim, 6);
+  assert.equal(of(after, 'quarterGiven').length, 1);
+  assert.ok(sim.pilotLog[e.pilot.id].let && !e.alive);
+});
+
+test('of a flight that breaks, only the hurt ask; refused, one does not ask again', () => {
+  const { sim, ships: [leader, e] } = meet({ size: 2, asks: true, calls: false });
+  leader.dmg.shield = 0;
+  const events = [];
+  for (let i = 0; i < 40 && leader.alive; i++) events.push(...shot(sim, leader, 1e6));
+  events.push(...step(sim, 0.2));
+  assert.equal(of(events, 'flightBreaks').length, 1);
+  assert.ok(e.pilot.breakT > 0);
+  assert.equal(of(events, 'quarterAsked').length, 0, 'unhurt, they just go');
+
+  const m = meet({ asks: true, calls: false }), r = m.ships[0];
+  breakOff(m.sim, r);
+  step(m.sim, TUNING_DEFAULTS.boltLife);
+  assert.equal(of(shot(m.sim, r, 1), 'quarterRefused').length, 1);
+  r.pilot.shaken = true;
+  assert.equal(of(step(m.sim, 0.2), 'quarterAsked').length, 0);
+});
+
+test('one with more than half their hull asks nothing as they pull out', () => {
+  const { sim, ships: [e] } = meet({ asks: true, calls: false });
+  e.dmg.hull = e.dmg.hullMax * (QUARTER.hurt + 0.05);
+  e.pilot.shaken = true;
+  assert.equal(of(step(sim, 0.2), 'quarterAsked').length, 0);
+});
+
+const sworn = ([p]) => Object.assign(p, { owes: 'you' });
+/** A lone rival sworn to you who has called, and the one on one taken. */
+function swornSingle(more = {}) {
+  const m = meet({ set: sworn, calls: true, seconds: CHALLENGE.after + 4, ...more });
+  assert.equal(of(m.events, 'calledOut').length, 1, 'one sworn to you may call');
+  assert.equal(pilotMarks(m.sim)[0].under, 'SWORN · YOU · ONE ON ONE?');
+  return m;
+}
+/** The roster's pilot `id` and war after banking `log` for one of theirs who last fell to you. */
+function banked(log) {
+  const war = newWar(4), p = war.campaign.rosters.hegemony[0];
+  p.deeds = [{ what: 'fell', who: 'you', at: 0 }];
+  const run = { side: 'compact', sector: 5, seed: 9, war: { line: 0, squadron: [] } };
+  const out = bankWar(war, run, {}, { [p.id]: { downed: null, killedYou: false, kills: 0, ...log } }).war;
+  return { war: out, p: out.campaign.rosters.hegemony.find((x) => x.id === p.id) };
+}
+
+test('a one on one with one sworn to you, won by either of you, settles the oath; let pass or called off, it stands', () => {
+  const won = swornSingle();
+  const e = won.ships[0];
+  shot(won.sim, e, 1);
+  for (let i = 0; i < 40 && e.alive; i++) {
+    e.dmg.shield = 0;
+    shot(won.sim, e, 1e6);
+  }
+  assert.equal(won.sim.pilotLog[e.pilot.id].square, true, 'you downed them');
+
+  const lost = swornSingle(), r = lost.ships[0];
+  shot(lost.sim, r, 1);
+  lost.sim.invincible = false;
+  lost.sim.player.dmg.shield = 0;
+  lost.sim.player.dmg.hull = 1;
+  lost.sim.projectiles.spawn({ pos: lost.sim.player.flight.position.clone().add(new Vector3(0, 6, 0)), vel: new Vector3(0, -420, 0), damage: 1e6, owner: 'enemy', life: 0.2, radius: 0.6, source: r.id });
+  step(lost.sim, 0.2);
+  assert.ok(!lost.sim.player.alive);
+  assert.equal(lost.sim.pilotLog[r.pilot.id].square, true, 'they downed you');
+
+  const passed = swornSingle();
+  step(passed.sim, CHALLENGE.take + 1);
+  assert.ok(!passed.sim.pilotLog[passed.ships[0].pilot.id].square);
+  assert.equal(passed.ships[0].pilot.sworn.to, 'you', 'still sworn');
+
+  const off = swornSingle(), o = off.ships[0];
+  shot(off.sim, o, 1);
+  step(off.sim, CHALLENGE.awayFor + 1, () => o.flight.position.copy(off.sim.player.flight.position).add(new Vector3(0, CHALLENGE.away + 50, 0)));
+  assert.ok(!off.sim.pilotLog[o.pilot.id].square);
+});
+
+test('a settled fall is nothing to swear over, is kept through a save, and a later fall is a new score', () => {
+  const still = banked({});
+  assert.equal(owes(still.p), 'you');
+  const settled = banked({ square: true });
+  assert.equal(owes(settled.p), undefined);
+  assert.equal(owes(mergeWar(structuredClone(settled.war)).campaign.rosters.hegemony.find((x) => x.id === settled.p.id)), undefined);
+  assert.equal(owes({ deeds: addDeed(settled.p.deeds, { what: 'fell', who: 'you', at: 3 }) }), 'you');
+  const inOne = banked({ square: true, downed: { how: 'burned', by: 'you', who: 'you' } });
+  if (inOne.p) assert.equal(owes(inOne.p), undefined, 'the fall in the one on one is the settled one');
+});
+
+test('a sworn rival who calls you out sounds it', () => {
+  const lines = new Set(RIVAL_BANK.callsOut.filter((l) => l.needs.includes('swornYou')).map((l) => l.text));
+  assert.equal(lines.size, 3);
+  let heard = false;
+  for (let seed = 1; seed <= 12 && !heard; seed++) heard = swornSingle({ seed }).events.some((ev) => ev.type === 'callout' && lines.has(ev.text));
+  assert.ok(heard);
+});
+
+test('your capital\'s turrets leave a rival on terms alone', () => {
+  const run = { ...createRun(3, [], 'wayfarer', 'compact'), sector: 8, planet: false, twist: null, mix: { kind: 'squadron', role: 'defence', wing: 2, capital: 'meridian' } };
+  const fired = (terms) => {
+    const sim = createSim({ ...sectorOptions(run), ship: shipStats(startingProgress(3)) });
+    sim.invincible = true;
+    sim.phaseTimer = Infinity;
+    const cap = sim.home.cap, t = sim.home.cover[0];
+    const over = hullPoint(cap, t.pos, new Vector3()).addScaledVector(t.up.clone().applyQuaternion(cap.flight.quaternion), 220);
+    const [e] = sim.spawnFlight(flightOf('compact', 1, 3), over);
+    let shots = 0;
+    step(sim, 6, () => {
+      for (const w of sim.wing) w.stun = 1;
+      for (const x of sim.enemies) if (x !== e) x.alive = false;
+      e.terms = terms;
+      e.stun = 1;
+      e.flight.position.copy(over);
+    }).forEach((ev) => { if (ev.type === 'shot' && ev.owner === 'cover') shots++; });
+    return shots;
+  };
+  assert.ok(fired(null) > 0);
+  assert.equal(fired('single'), 0);
+});
+
+test('your flares and a Bloom ally leave a rival on terms alone', () => {
+  const struck = (terms, owner = 'player') => {
+    const { sim, ships: [e] } = meet({ calls: false, asks: false });
+    e.terms = terms;
+    sim.flares.spawn({ pos: e.flight.position.clone().add(new Vector3(0, 30, 0)), vel: new Vector3(), life: 6, owner, from: sim.player, seek: 400, speed: 160, accel: 600, turnRate: 8, damage: 10 });
+    const full = e.dmg.shield + e.dmg.hull;
+    step(sim, 2, () => { e.stun = 1; });
+    return e.dmg.shield + e.dmg.hull < full;
+  };
+  assert.ok(struck(null) && struck(null, 'wing'));
+  assert.ok(!struck('quarter'), 'yours leave one asking');
+  assert.ok(!struck('quarter', 'wing') && !struck('single', 'wing'), "your wing's leave either");
+  assert.ok(struck('single'), 'one on one, yours are your own');
+
+  const { sim, ships: [e] } = meet({ calls: false, asks: false });
+  const ally = sim.spawnEnemy('dart', e.flight.position.clone().add(new Vector3(0, 100, 0)));
+  Object.assign(ally, { friendly: true, side: sim.ship.side, fenced: false });
+  assert.equal(pickQuarry(ally, sim, sim.player), e);
+  e.terms = 'single';
+  assert.notEqual(pickQuarry(ally, sim, sim.player), e);
+});
+
+test('no squadmate calls for help against a rival on terms', () => {
+  const called = (terms) => {
+    const { sim, ships: [e] } = meet({ wing: 3, calls: false, asks: false });
+    const w = sim.wing.find((m) => m.mate);
+    w.flying.traits = { ...w.flying.traits, nerve: 1 };
+    const events = [];
+    for (let i = 0; i < 2; i++) {
+      e.terms = terms;
+      w.dmg.shield = 0;
+      w.dmg.hull = w.dmg.hullMax - 5;
+      e.flight.position.copy(w.flight.position).add(new Vector3(0, 150, 0));
+      sim.projectiles.spawn({ pos: w.flight.position.clone().add(new Vector3(0, w.radius + 3, 0)), vel: new Vector3(0, -420, 0).add(w.flight.velocity), damage: 1, owner: 'enemy', life: 0.2, radius: 0.6, source: e.id });
+      events.push(...step(sim, 3 * DT, () => { e.stun = 1; w.dmg.shield = 0; }));
+    }
+    return of(events, 'helpCall').length;
+  };
+  assert.equal(called(null), 1);
+  assert.equal(called('single'), 0);
+});
+
+test('in a squadron duel nobody asks, calls or holds fire', () => {
+  const sim = duelSim({ seed: 2 });
+  sim.invincible = true;
+  const until = (phase) => { for (let i = 0; i < 60 && sim.phase !== phase; i++) step(sim, 1); assert.equal(sim.phase, phase); };
+  until('wave');
+  sim.skipWave();
+  until('formup');
+  sim.skipWave();
+  until('duel');
+  const events = step(sim, 2);
+  const theirs = sim.enemies.filter((e) => e.role === 'rival');
+  assert.ok(theirs.length > 0);
+  for (const e of theirs) e.nature = { asks: true, calls: true };
+  for (const e of theirs.slice(1)) e.alive = false;
+  const e = theirs[0];
+  Object.assign(e.pilot, { debt: true, shaken: true });
+  e.dmg.hull = e.dmg.hullMax * 0.2;
+  events.push(...step(sim, CHALLENGE.after + 3));
+  for (const type of ['quarterAsked', 'calledOut', 'rivalHolds']) assert.equal(of(events, type).length, 0, type);
 });

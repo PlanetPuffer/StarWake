@@ -1219,3 +1219,12 @@ Added by the build beside the approved lines above (all of which are in, the owe
 - **broken**: Then it is off. So be it. · (you downed another) You could not leave the others alone. · (you stayed away) You left. I will take that as your answer.
 - **won by you**: You won it fairly. · That was a fair fight. It is yours.
 
+
+# Sworn, and calling you out
+
+Said by one who came sworn to you and calls you out, beside the lines above. Not yet read by the owner.
+
+- **calls you out**: You shot me down. Settle it with me, one against one. · I came for you. Only you. Fire on me if you agree. · No flight and no wing. You and me, until one of us goes down.
+- **let pass**: Turn me down if you like. I am still coming for you.
+- **broken**: That changes nothing. I still mean to have you.
+- **won by you**: Then it is settled. You beat me fairly.

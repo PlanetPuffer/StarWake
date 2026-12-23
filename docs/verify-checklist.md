@@ -1057,6 +1057,9 @@ Fly rival territory for a few runs; `npm run shot -- parley --sheet` shows the m
 - [ ] Often your wing has them dead or breaking off before you answer. Does the call come early enough?
 - [ ] 50 credits a sector for winning: worth trying?
 - [ ] The new lines, listed in the PR: any you would cut or reword?
+- [ ] (parley-often) Over a few runs to sector 4 to 10, does one of the two come up about every four or five runs? Flights are commoner later; `N` skips sectors.
+- [ ] (parley-often) A flight that breaks: do two or three asks at once read, or is it a clutter of nameplates and lines?
+- [ ] (parley-often) One sworn to you calls you out: does `SWORN · YOU · ONE ON ONE?` fit under the nameplate, and do the six new lines sound like it?
 
 ## Hangar command: the panel and calling home
 

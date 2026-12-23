@@ -15,6 +15,12 @@
 // `duels` odds, else lost, and puts out about as many pilots a side as the sim measured for that play
 // (tests/tools/duelfight.mjs): `theirs` of theirs and `yours` of yours on the mean, two a side at most.
 //
+// Of those met, `spared` asked for quarter and were let go: every one who asks, at tests/tools/parleyrates.mjs's rate. They
+// may be any of them, shot down or not had they never asked (six in ten who ask would have been, measured in the sim), so
+// a let go replaces whatever came of them (story.js QUARTER). And a lone steady one sworn to you that you do
+// shoot down went down in a one on one CHALLENGE.odds of the time, ONE_ON_ONE_WON of which were taken and won, which settles
+// their oath (parley.js).
+//
 // Each downing has its name behind it, as the world logs it, so the pilots keep their deeds (memory.js): the rivals with
 // a score to settle and the nemesis (story.js) are in every run the model flies.
 import { createRng } from '../src/core/rng.js';
@@ -25,17 +31,19 @@ import { rankPerks } from '../src/sim/ranks.js';
 import { createSide, lose, stepSide } from '../src/sim/squad.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { castFor, lineFor } from '../src/sim/campaign.js';
-import { oaths } from '../src/sim/story.js';
+import { CHALLENGE, oaths } from '../src/sim/story.js';
 import { tierOf } from '../src/sim/pilots.js';
 import { flightIn } from './flightkit.js';
 
 // A fleet battle (from sector 7, see battleroute.js) is won at `battles` odds: ordinary play wins more than it loses
 // (unaided the battle is even, and your play tips it: tests/battlemodel.test.js), weak play loses more. Lost, the
 // sector is not cleared but the run goes on (fleet battles PR 4); a battle brings no flight (it has no waves).
-export const ORDINARY = Object.freeze({ reach: [4, 10], downs: 0.6, killedBy: 0.3, battles: 0.65, duels: 0.55, theirs: 0.6, yours: 0.12 });
-export const WEAK = Object.freeze({ reach: [1, 4], downs: 0.25, killedBy: 0.5, battles: 0.35, duels: 0.3, theirs: 0.3, yours: 0.13 });
-export const STRONG = Object.freeze({ reach: [6, 14], downs: 0.8, killedBy: 0.2, battles: 0.8, duels: 0.7, theirs: 1.2, yours: 0.05 });
+export const ORDINARY = Object.freeze({ reach: [4, 10], downs: 0.6, killedBy: 0.3, battles: 0.65, duels: 0.55, theirs: 0.6, yours: 0.12, spared: 0.12 });
+export const WEAK = Object.freeze({ reach: [1, 4], downs: 0.25, killedBy: 0.5, battles: 0.35, duels: 0.3, theirs: 0.3, yours: 0.13, spared: 0.05 });
+export const STRONG = Object.freeze({ reach: [6, 14], downs: 0.8, killedBy: 0.2, battles: 0.8, duels: 0.7, theirs: 1.2, yours: 0.05, spared: 0.25 });
 const PICKED = 3; // your mates picked
+/** The share of one on ones called that you take and win (tests/tools/parleyrates.mjs: most called are hit in time). */
+const ONE_ON_ONE_WON = 0.7;
 
 /** Your PICKED first fit pilots, as they fly (squadron.js squadronFor). */
 export function mates(campaign) {
@@ -72,17 +80,21 @@ function logOf(met, play, rng, died, sector) {
   let killer = died;
   const side = met.length > 1 ? createSide(met.map((_, i) => i)) : null; // a flight's nerve (squad.js)
   for (const [i, p] of met.entries()) {
+    const talk = rng.fork(`parley ${sector} ${p.id}`); // its own draws: a play with no parley flies as before
+    const spared = !p.nemesis && p.owes !== 'you' && talk.chance(play.spared);
     let downed = null;
-    if (!side?.broken && rng.chance(play.downs)) {
+    if (!side?.broken && rng.chance(play.downs) && !spared) {
       downed = { how: rng.chance(1 / 3) ? 'brokeUp' : 'burned', by: 'you', who: 'you', sector };
       if (side) {
         lose(side, i);
         stepSide(side, { members: [], yours: [], you: { id: -1 } }, 0); // breaks at half
       }
     }
-    const killedYou = !downed && killer && rng.chance(play.killedBy);
+    const alone = downed && p.owes === 'you' && p.traits.nerve >= CHALLENGE.nerve && met.every((q) => q === p || log[q.id]?.downed);
+    const square = alone && talk.chance(CHALLENGE.odds * ONE_ON_ONE_WON);
+    const killedYou = !downed && !spared && killer && rng.chance(play.killedBy);
     if (killedYou) killer = false;
-    log[p.id] = { downed, killedYou, kills: 0, ...(killedYou ? { felled: { sector } } : {}), ...(side ? { flight: met.filter((q) => q !== p).map((q) => q.id) } : {}) };
+    log[p.id] = { downed, killedYou, kills: 0, ...(killedYou ? { felled: { sector } } : {}), ...(square ? { square } : {}), ...(spared ? { let: { sector } } : {}), ...(side ? { flight: met.filter((q) => q !== p).map((q) => q.id) } : {}) };
   }
   return log;
 }

@@ -277,6 +277,9 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     }
   }
 
+  /** The facts of a parley's lines: that `s` came here sworn to you, or none. */
+  const sworeAtYou = (s) => new Set(s.sworn?.to === 'you' ? ['swornYou'] : []);
+
   function rivalDown(s, ev) {
     if (s.kind !== 'rival') return;
     if (ev.falls >= NEMESIS.lives) { // the end of your nemesis: their own last words (none the Bloom has), a while of nothing, and one of yours
@@ -288,7 +291,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     if (!theirOwn(s)) return;
     const falls = (past.foes?.[s.pilot.id]?.falls ?? 0) + 1;
     const facts = new Set([s.yours && 'shot', ev.how === 'burned' && 'burned', falls >= 3 && 'thirdFall'].filter(Boolean));
-    if (ev.single) due('bested', () => Boolean(say(s, 'bested')));
+    if (ev.single) due('bested', () => Boolean(say(s, 'bested', sworeAtYou(s))));
     else due('lastWords', () => Boolean(say(s, 'lastWords', facts, { counts: { falls: inWords(falls) } })));
     if (!s.yours) return; // a mate of theirs answers for it to you only when it was you or your wing
     for (const other of speakers.values()) {
@@ -367,7 +370,8 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
 
   /** Rival `s` says their part of a parley: an ask or a challenge only while it stands, and a mate may answer it. */
   function parleys(s, ev) {
-    const what = PARLEY[ev.type], facts = new Set(ev.why ? [ev.why] : []);
+    const what = PARLEY[ev.type], facts = sworeAtYou(s);
+    if (ev.why) facts.add(ev.why);
     const standing = { asksQuarter: () => s.ship.terms === 'quarter', callsOut: () => sim.parley.call?.e === s.ship }[what];
     if (what === 'asksQuarter') s.said.add('break'); // it says they are breaking off
     due(what, () => {

@@ -519,7 +519,7 @@ function breaking(w, dt) {
   if (nerveGone(w)) {
     p.broke = true;
     p.breakT = PILOT_BREAK;
-    p.shaken = true; // on their nerve, not their flight's order: a rival may ask for quarter (parley.js)
+    p.shaken = true; // a rival pulling out may ask for quarter (parley.js); rivalsquad.js says so for their flight's order
   }
   if (p.breakT <= 0) return false;
   p.breakT = Math.max(0, p.breakT - dt);
