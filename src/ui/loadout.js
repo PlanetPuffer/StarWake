@@ -25,6 +25,7 @@ const SHOWN = {
   scatter: [['rate', 'Fire rate', perSecond], ['damage', 'Damage per pellet', round2], ['pellets', 'Pellets', round2], ['range', 'Range', round2]],
   rail: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2], ['pierce', 'Pierces', round2]],
   needlegun: [['rate', 'Fire rate', perSecond], ['damage', 'Damage per dart', round2], ['turn', 'Homing', degreesPerSecond], ['range', 'Range', round2]],
+  arccaster: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2], ['leaps', 'Leaps', round2], ['leap', 'Leap reach', round2], ['falloff', 'Each leap', percent], ['range', 'Range', round2]],
   beamcarbine: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2], ['fullDamage', 'Focused', round2], ['focusTime', 'Focus time', seconds], ['range', 'Range', round2]],
   massdriver: [['rate', 'Fire rate', perSecond], ['openRate', 'Opening rate', perSecond], ['damage', 'Damage', round2], ['spinUp', 'Spin-up', seconds], ['range', 'Range', round2]],
   acidsprayer: [

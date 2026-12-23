@@ -19,6 +19,7 @@ const MUSIC_LOOKAHEAD = 0.12;   // s of notes queued ahead of the clock
 const MUSIC_TICK = 25;          // ms between scheduler ticks
 const LAYER_FADE = STEPS * STEP_DUR / 3; // layers fade over about a bar
 const ENEMY_SHOT_GAP = 0.045; // s; many enemies firing at once would otherwise drown everything
+const LEAP_GAP = 0.016; // s; an arc's leaps crackle once a step at most, however many there were
 const LOCK_TICK_GAP = [0.12, 0.05]; // s between lock ticks as a lock starts and as it lands
 const LOCK_WARN_GAP = [0.3, 0.08];  // s between an enemy lock's warning beeps as it starts and as it lands
 const MISSILE_WARN_GAP = [0.22, 0.09]; // s between a homing missile's warning chirps, and in its last second
@@ -27,7 +28,7 @@ const SOUNDS = [
   'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine',
   'hail', 'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam',
   'flak', 'shellWarn', 'lungeTell', 'sacTell', 'sacBurst', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'siren', 'turretShot',
-  'flares', 'breach', 'spray', 'spores', 'needle', 'waveHorn', 'bossAlarm', 'bossSeal', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
+  'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'waveHorn', 'bossAlarm', 'bossSeal', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
 ];
 
 /** Where the sound setting is saved: `true` muted, `false` on. */
@@ -265,6 +266,7 @@ function buildSound(ctx, every) {
   chargeOsc.start();
 
   let lastEnemyShot = -1;
+  let lastLeap = -1;
   let lastLockTick = -1;
   let lastLockWarn = -1;
   let lastMissileWarn = -1;
@@ -585,6 +587,20 @@ function buildSound(ctx, every) {
       const t = ctx.currentTime, f = 3200 * (1 + (Math.random() - 0.5) * 0.06);
       tone('triangle', f, f * 0.6, t, 0.035, 0.018);
       burst(t, 0.015, 0.02, 'highpass', 7500, 4000);
+    },
+    /** An Arc caster's bolt: a dry, crackling zap, a short burst of noise that flutters. */
+    arc() {
+      const t = ctx.currentTime, f = 2600 * (1 + (Math.random() - 0.5) * 0.2);
+      for (let k = 0; k < 4; k++) burst(t + k * 0.011, 0.009, 0.05 * (1 - k * 0.18), 'bandpass', k % 2 ? f * 1.7 : f, f * 0.6);
+      tone('sawtooth', 190, 90, t, 0.05, 0.018);
+    },
+    /** An arc leaping on: a quieter crackle; `gain` its falloff. */
+    arcLeap(gain = 1) {
+      const t = ctx.currentTime;
+      if (gain < 0.02 || t - lastLeap < LEAP_GAP) return;
+      lastLeap = t;
+      burst(t + 0.02, 0.012, 0.025 * gain, 'bandpass', 3800, 1800);
+      burst(t + 0.036, 0.012, 0.018 * gain, 'bandpass', 2400, 1200);
     },
     /** A spore pod's cloud breaking open: a soft, breathy puff under a low wobble; `gain` its falloff. */
     spores(gain = 1) {

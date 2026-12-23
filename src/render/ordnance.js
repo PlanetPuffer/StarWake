@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ACID, CHARGE, emitAlong } from './effects.js';
+import { createJagArcs, hashNoise } from './jagarcs.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 import { MAX_FIELD } from '../sim/world.js';
 import { TURRET_SOURCE } from '../sim/batteries.js';
@@ -12,6 +13,11 @@ import { TURRET_SOURCE } from '../sim/batteries.js';
 const MAX_BEAMS = 4;
 const MAX_RINGS = 12;
 const BEAM_LIFE = 0.35;
+// The Arc caster's leaps: a hard three-kink bolt, three strands close by each other, there for a blink. Violet for yours,
+// red for an enemy's, the ally colour for a wingman's.
+const MAX_LEAPS = 32; // your four and your wing's and the enemies' at once; past it the oldest is taken
+export const LEAP_HOLD = 0.08;
+const LEAP_SPREAD = 0.25; // world units between its strands
 const HEAVY_BEAM = 3; // a heavy beam (an Ironmaw's rail shot) is drawn this many times as wide
 // An overcharged lance's beam, each a share added at full overcharge (between, linearly):
 const OVER_WIDTH = 1;    // its glow's width (twice as wide at full)…
@@ -24,6 +30,13 @@ const TRACER_SPACING = 2.5; // a flak shell's
 const MISSILE_GLOW = new THREE.Color(1.0, 0.7, 0.4).multiplyScalar(3);
 const FLAK = new THREE.Color(1.0, 0.9, 0.4).multiplyScalar(3);
 const ALLY = new THREE.Color(ALLY_COLOR);
+const LEAP_RIMS = { player: new THREE.Color(0x6000d8), enemy: new THREE.Color(0xd00014), wing: new THREE.Color(0x0050d0) };
+const MAX_STRIKES = 24, STRIKE_HOLD = 0.14, STRIKE_SPREAD = 0.1, STRIKE_DIM = 0.6, MISS_DIM = 0.4, ARC_RIM = 0.0028;
+export const LEAP_COLORS = {
+  player: new THREE.Color(0xb070ff).multiplyScalar(3.5),
+  enemy: new THREE.Color(0xff3a4a).multiplyScalar(3),
+  wing: ALLY.clone().multiplyScalar(3),
+};
 // Mines by owner: an enemy's in danger red, the player's in teal, the wing's in the ally colour, dim and steady while
 // arming and flashing like a beacon once armed. The colour lights the horn tips; the body takes a dark share of it.
 export const MINE_LOOKS = {
@@ -221,6 +234,12 @@ export function createOrdnanceView(scene, effects, max) {
   const carry = new Float32Array(max);
   const serials = new Uint32Array(max);
   let clock = 0;
+  const leaps = createJagArcs(scene, { name: 'leapArcs', max: MAX_LEAPS, strands: 3, pieces: 4, sway: 0.11, spread: LEAP_SPREAD, hold: LEAP_HOLD, fade: 3, edge: ARC_RIM, noise: hashNoise });
+  // Each arc bolt's first strike, from the muzzle to where it ended: thinner and dimmer than a leap, straying less (it
+  // is far longer), and held past the next shot so a held trigger reads as one stream and not a strobe.
+  const strikes = createJagArcs(scene, { name: 'strikeArcs', max: MAX_STRIKES, strands: 2, pieces: 16, bunch: 1.8, sway: 0.022, spread: STRIKE_SPREAD, hold: STRIKE_HOLD, fade: 2, edge: ARC_RIM, noise: hashNoise });
+  const scaled = (color, k) => color.clone().multiplyScalar(k);
+  const STRIKE_COLORS = Object.fromEntries(Object.entries(LEAP_COLORS).map(([o, c]) => [o, { hit: scaled(c, STRIKE_DIM), miss: scaled(c, MISS_DIM) }]));
 
   // Beams: a bright core inside a wide glow, both open cylinders along +z, scaled to the beam.
   const tube = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true).rotateX(Math.PI / 2);
@@ -276,6 +295,19 @@ export function createOrdnanceView(scene, effects, max) {
   const chargeTracer = (p) => effects.flame(p, CHARGE, 0.7, 0.22); // an Ironclad's broadside's
 
   return {
+    /** An arc leaping from `from` to `to`, `owner`'s, its shape `seed`'s, with a spark where it lands. */
+    leap(from, to, owner, seed) {
+      leaps.add(from, to, LEAP_COLORS[owner] ?? LEAP_COLORS.player, { seed, rim: LEAP_RIMS[owner] ?? LEAP_RIMS.player });
+      effects.arcSpark(to, LEAP_COLORS[owner] ?? LEAP_COLORS.player);
+    },
+    /**
+     * A bolt's strike from `from` to `to` (`strike`, a record of projectiles.js), its near end following the gun
+     * `anchor` names to `update`'s `muzzle` (-1: none). One that hit nothing runs out: dimmer, fading to nothing at the end of its reach.
+     */
+    strike({ owner, serial, hit }, from, to, anchor) {
+      const look = STRIKE_COLORS[owner] ?? STRIKE_COLORS.player;
+      strikes.add(from, to, hit ? look.hit : look.miss, { seed: serial * 8 + 7, fromId: anchor, tail: hit ? 1 : 0, mirror: owner === 'enemy', rim: LEAP_RIMS[owner] ?? LEAP_RIMS.player }); // an enemy's is seen from the end it hits
+    },
     /**
      * A beam from `from` to `to` in `owner`'s colours (the player's lance, a sniper's, or a wingman's): `heavy` (an
      * Ironmaw's rail shot) drawn HEAVY_BEAM times as wide, and thicker and brighter with its overcharge `over` (0–1;
@@ -421,7 +453,7 @@ export function createOrdnanceView(scene, effects, max) {
       }
     },
     /** Flicker and fade beams, grow rings (rings turn to face the camera). */
-    update(dt, camera) {
+    update(dt, camera, muzzle = null) {
       clock += dt;
       for (const b of beams) {
         if (b.life <= 0) continue;
@@ -449,8 +481,12 @@ export function createOrdnanceView(scene, effects, max) {
         if (mesh.visible) mesh.quaternion.copy(camera.quaternion);
       });
       winding = 0;
+      leaps.update(dt, null, null, camera.position);
+      strikes.update(dt, muzzle, null, camera.position);
     },
     dispose() {
+      leaps.dispose();
+      strikes.dispose();
       for (const mesh of [missiles, tails, shells, mines, fortMines, eggs, globs, blades, pods]) {
         scene.remove(mesh);
         mesh.geometry.dispose();

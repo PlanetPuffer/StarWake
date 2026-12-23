@@ -115,6 +115,29 @@ export const SCENES = {
     for (const flank of s.batteries.flanks) flank.load = 1;
     sw.advance(0.5);
   }`),
+  arc: SPACE('belt', 6, `{ // every arc of the Arc caster's pools drawn at once, through a pack of up to 10 darts 170 ahead
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor, fwd = new V(0, 0, -1).applyQuaternion(f.quaternion);
+    for (const e of s.enemies) e.alive = false;
+    sw.advance(1 / 60);
+    const darts = [];
+    for (let i = 0; i < 10; i++) {
+      const e = s.spawnEnemy('dart', f.position.clone().addScaledVector(fwd, 170).add(new V((i % 5) * 35 - 70, Math.floor(i / 5) * 40 - 20, 0).applyQuaternion(f.quaternion)));
+      if (!e) continue; // the field is full
+      e.stun = 100; e.arrivedAt = -100; e.dmg.hull = e.dmg.hullMax = 1e6;
+      darts.push(e);
+    }
+    if (darts.length < 5) throw new Error('no pack: ' + darts.length);
+    for (let i = 0; i < 8; i++) {
+      const at = darts[i % darts.length].flight.position, dir = at.clone().sub(f.position).normalize();
+      s.projectiles.spawn({ pos: at.clone().addScaledVector(dir, -20), vel: dir.multiplyScalar(4000), damage: 13.5, owner: 'player', life: 0.1, radius: 0.6, kind: 'arc', damageKind: 'energy', leaps: 4, leap: 160, falloff: 0.75 });
+    }
+    for (let i = 0; i < 24; i++) { // and the strikes' pool: bolts that run out on nothing
+      const dir = fwd.clone().add(new V((i % 6) * 0.08 - 0.2, Math.floor(i / 6) * 0.08 - 0.16, 0).applyQuaternion(f.quaternion)).normalize();
+      s.projectiles.spawn({ pos: f.position.clone().addScaledVector(dir, 8), vel: dir.multiplyScalar(4000), damage: 8, owner: 'player', life: 0.01, radius: 0.6, kind: 'arc' });
+    }
+    sw.advance(1 / 60);
+    for (const name of ['leapArcs', 'strikeArcs']) if (!sw.gfx.scene.getObjectByName(name)?.visible) throw new Error('no ' + name);
+  }`),
   blasts: SPACE('belt', 4, `{ // a dozen ships blown up in your face
     const f = sw.sim.player.flight, V = f.position.constructor;
     for (let i = 0; i < 12; i++) sw.view.effects.explosion(new V((i % 4) * 12 - 18, Math.floor(i / 4) * 10 - 10, -40 - i * 4).applyQuaternion(f.quaternion).add(f.position), 2.5);

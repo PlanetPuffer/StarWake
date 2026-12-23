@@ -50,6 +50,13 @@ export const ITEMS = {
     l1: { rate: 12, damage: 6.9, turn: 0.6 },        // turn: radians a second a dart may curve
     l5: { rate: 16, damage: 12.4, turn: 0.9 },
   },
+  arccaster: {
+    kind: 'primary', damageKind: 'energy', rank: 3, name: 'Arc caster',
+    blurb: 'A short arc of lightning that strikes the instant it fires, then leaps on to the enemies nearest the one it hit, weaker with each leap. Little against one ship; made for swarms.',
+    base: { speed: 4000, range: 350, falloff: 0.75 }, // falloff: each leap deals this share of the one before
+    l1: { rate: 6, damage: 8, leaps: 2, leap: 120 },  // leaps: ships past the first; leap: reach from one to the next
+    l5: { rate: 8, damage: 13.5, leaps: 4, leap: 160 },
+  },
   beamcarbine: {
     kind: 'primary', damageKind: 'energy', side: 'compact', rank: 2, name: 'Beam carbine',
     blurb: 'A short beam that strikes the instant it fires, with no lead to give, and burns hotter the longer you hold it on one target.',
@@ -387,7 +394,7 @@ export const commonIds = (ids) => ids.filter((id) => ITEMS[id].side === undefine
 /** Every item owned at a level (all but the consumables), in catalogue order. */
 export const LEVELLED_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].kind !== 'consumable');
 
-const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets', 'count', 'shells']);
+const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets', 'count', 'shells', 'leaps']);
 
 /**
  * An item's numbers at `level` (clamped to 1–5 and rounded down to a whole level); a consumable's are its `base` at

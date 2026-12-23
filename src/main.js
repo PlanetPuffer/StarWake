@@ -247,8 +247,10 @@ function route(ev) {
       else if (ev.weapon === 'beamcarbine') audio.blaster(0.5);
       else if (ev.weapon === 'acidsprayer') audio.spray();
       else if (ev.weapon === 'needlegun') audio.needle();
+      else if (ev.weapon === 'arccaster') audio.arc();
       else audio.blaster();
       break;
+    case 'arc': audio.arcLeap(falloff(ev.from)); break;
     case 'hit': audio.hit(ev.shield, falloff(ev.pos), ev.effect); break;
     case 'explode':
       audio.explosion(ev.size, falloff(ev.pos));
