@@ -7,6 +7,10 @@ import * as THREE from 'three';
 import { BREATH, columnState } from '../sim/finisher.js';
 import { HEART } from '../gen/hiveplan.js';
 import { ROLE_RADIUS } from '../gen/shipplan.js';
+import { planHivePart } from '../gen/hiveparts.js';
+import { createRng } from '../core/rng.js';
+import { SEAT, createMount } from '../sim/boss.js';
+import { partGeometries } from './ships.js';
 import { SKIN_NORMAL, SKIN_PARS, cells, noise } from './flesh.js';
 import { WINDOW_DROP, WINDOW_RUNS, bridgePieces, deckPieces, hash, painted } from './hivewreck.js';
 
@@ -289,7 +293,45 @@ function veins(plan, high) {
   return out;
 }
 
+/** Its grown parts' seeds, so the ark beside you looks alike every time (a raid's takes its own draws: see the sim). */
+const GROWN_SEED = 0x61726b;
+const GROWN_GLOW = 0.6; // its grown parts' lights, of their colour
+
+/**
+ * The ark without its parts (your capital: nothing on it breaks, see sim/hivehome.js) still wears them: its sacs,
+ * spitters, bladders, glands and knots where the raid's stand, at rest in its hull's own geometry, so they cost no draw.
+ * `{ hull, lights }`, painted geometries in the ship's frame; spitter `i`'s head and gullet are coded `code(i)` for the
+ * hull's shader to turn (see pointguns.js).
+ */
+function grown(plan, code) {
+  const rng = createRng(GROWN_SEED), hull = [], lights = [];
+  const paint = plan.partColors, matrix = new THREE.Matrix4(), at = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+  let spitter = 0;
+  for (const spec of plan.partMounts) {
+    const part = planHivePart(rng.fork(`${spec.kind} ${hull.length}`), spec.kind);
+    const mount = createMount(null, spec);
+    at.copy(mount.offset).addScaledVector(mount.normal, part.radius * SEAT[spec.kind]);
+    matrix.compose(at, mount.rest, one);
+    const turns = spec.kind === 'pdturret' ? code(spitter++) : 0;
+    for (const p of part.parts) {
+      const color = p.material === 'chitin' ? paint.horn : paint[p.material] ?? paint.body;
+      const lit = p.material === 'glow' && p.pivot === undefined;
+      for (const g of partGeometries(p)) {
+        g.applyMatrix4(matrix);
+        const piece = painted(g, lit ? new THREE.Color(color).multiplyScalar(GROWN_GLOW) : color);
+        if (lit) lights.push(piece);
+        else {
+          if (turns && p.pivot !== undefined) piece.setAttribute('aGun', new THREE.BufferAttribute(new Float32Array(piece.attributes.position.count).fill(turns), 1));
+          hull.push(piece);
+        }
+      }
+    }
+  }
+  return { hull, lights };
+}
+
 export const HIVE_DETAIL = {
+  grown,
   markings: () => [], // its old paint is its plates' own (see hivewreck.js)
 
   /** The old warship's back and bridge. */

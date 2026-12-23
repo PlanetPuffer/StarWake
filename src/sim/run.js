@@ -16,7 +16,7 @@ import { KITS, aceKitAt, gunsAtSector, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
 import { BORDER_FROM, bloomHeld, bloomIn, drawSlot, drawTerritory, fillTerritory, territoryFor } from './territory.js';
 import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBattle } from './battleroute.js';
-import { SOLO, drawMix, isSquadron, waveScale } from './sectormix.js';
+import { SOLO, drawMix, homeMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
 import { RAIDED, raidCard } from './capitalraid.js';
 import { withCapital, yourCapital } from './yourcapital.js';
@@ -152,7 +152,9 @@ export function routeCards(run, perks = NO_PERKS, log = {}) {
     const mixed = drawMix(mixes, run.side, k, run.war.line ?? 0);
     const fight = battleCard(mixed, { k, planet, after: run.battle, held: battle }); // a battle turned away is solo, as its slice was before it landed
     battle ||= fight;
-    const drawnMix = isBattle(mixed) && !fight ? SOLO : mixed;
+    // A Bloom pilot's home sector, on a stream of the card's own, so no other draw shifts.
+    const home = run.side === 'bloom' && !planet ? homeMix(createRng(hashSeed(run.seed, 'home sector', k, route, index)), k, run.war.line ?? 0) : null;
+    const drawnMix = home ?? (isBattle(mixed) && !fight ? SOLO : mixed);
     const mix = withCapital(drawnMix, yourCapital(yours, { side: run.side, mix: drawnMix, planet }));
     const draw = drawSlot(territories, run.side);
     let territory = territoryFor(draw, run.side, k, mix);
@@ -651,7 +653,7 @@ export function planWaves(rng, s, environment = null, {
   const total = waveCount(s, { spaceWaves });
   const waves = [];
   const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
-  const scale = weight * waveScale(mix, veterans) * (refill ? BLOOM_BORDER_WEIGHT : 1);
+  const scale = weight * waveScale(mix, veterans, territory?.sides?.[0]) * (refill ? BLOOM_BORDER_WEIGHT : 1);
   // Bloom space's own draws (its sizes, its shoals, its clumps) are each on a fork of their own.
   const grow = (w) => (finale && w === total - 1 ? FINALE_SCALE : 1); // the final wave's (see `finale`)
   const sizes = bloom

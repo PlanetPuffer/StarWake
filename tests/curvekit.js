@@ -91,8 +91,13 @@ export const ELITE_WING_FIRE = 1.75;
  * out), and the wing it launches lands HOME_WING of what the same wing does warped in, by design (its allies breaking
  * off to be repaired aboard, and flying out from it to the fight).
  */
-export const COVER_LANDED = Object.freeze({ meridian: 1.26, bastion: 0.78 });
-export const HOME_WING = Object.freeze({ meridian: 0.76, bastion: 0.98 });
+export const COVER_LANDED = Object.freeze({ meridian: 1.26, bastion: 0.78, hiveark: 0.56 });
+export const HOME_WING = Object.freeze({ meridian: 0.76, bastion: 0.98, hiveark: 1 }); // your brood flies with you, not from the ark
+/**
+ * The damage a second the Hive-ark's skimmers land on the waves, before the wing's growth (see hivehome.js), measured
+ * with its cover (tests/tools/coverlanded.mjs: a brood of two, sectors 4, 8 and 12, attacked by each navy).
+ */
+export const HIVE_SKIMMERS = 0.12;
 
 /**
  * Your squadron's mates (the war design, §3) land this many times a plain wingman's share, by the tier they fly at:
@@ -146,6 +151,9 @@ export const PAIRS_FIRE = Object.freeze({
   veteran: Object.freeze([0, 0.82, 0.82, 0.43, 0.51]),
 });
 
+/** The places filled by ships bought aboard your capital (`{ plain, elite }`, see the world's bay orders; null: none). */
+const boughtCount = (bought) => (bought?.plain ?? 0) + (bought?.elite ?? 0);
+
 /**
  * A Bloom pilot's creature as the model takes its fire, in plain wingmen's, by stage (tests/tools/wingshare.mjs: two
  * grown do the share of the killing a navy's wing of two does), and it waits and takes turns as a squadron does.
@@ -167,17 +175,22 @@ const broodWing = (stages) => ({
  * keeps the count (see wing.js planWing); `regulars` (a Colonel's, launched from your capital) are all elites, the
  * count kept. `pairs` whether they wait for you, as in a squadron sector (PAIRS_FIRE).
  */
-export function squadronWing(s, count, lift = 0, regulars = false, mates = [], pairs = false) {
-  const named = mates.slice(0, count), rest = count - named.length;
-  const share = (who, flying) => (pairs ? PAIRS_FIRE[tierIn(who)][flying] : 1);
+export function squadronWing(s, count, lift = 0, regulars = false, mates = [], pairs = false, bought = null) {
+  const named = mates.slice(0, count), rest = count - named.length, extra = boughtCount(bought);
+  const share = (who, flying) => (pairs ? PAIRS_FIRE[tierIn(who)][flying + extra] : 1); // bought ships take turns too
   const wing = (odds, n, each) => ({ // an arrival of `n` anonymous wingmen beside the mates, at `odds`
     wingmen: odds * (named.length * MATE_PRESENCE + n * WING_PRESENCE),
     fire: odds * (named.reduce((sum, t) => sum + mateFire(t) * share(t, named.length + n), 0) + n * each * share('wing', named.length + n)),
   });
-  if (rest === 0 || regulars) return wing(1, rest, ELITE_WING_FIRE);
   const halved = eliteOdds(s), kept = eliteOdds(s, lift) - halved;
-  const arrivals = [wing(1 - halved - kept, rest, 1), wing(halved, eliteCount(rest), ELITE_WING_FIRE), wing(kept, rest, ELITE_WING_FIRE)];
-  return { wingmen: arrivals.reduce((n, a) => n + a.wingmen, 0), fire: arrivals.reduce((n, a) => n + a.fire, 0) };
+  const arrivals = rest === 0 || regulars ? [wing(1, rest, ELITE_WING_FIRE)]
+    : [wing(1 - halved - kept, rest, 1), wing(halved, eliteCount(rest), ELITE_WING_FIRE), wing(kept, rest, ELITE_WING_FIRE)];
+  // What was bought beside them, whatever the card brought: each arrival's odds sum to 1.
+  const flying = named.length + rest, plain = bought?.plain ?? 0, elite = bought?.elite ?? 0;
+  return {
+    wingmen: arrivals.reduce((n, a) => n + a.wingmen, extra * WING_PRESENCE),
+    fire: arrivals.reduce((n, a) => n + a.fire, extra ? (plain + elite * ELITE_WING_FIRE) * share('wing', flying) : 0),
+  };
 }
 /**
  * The bands (see the spec, "The bands"), as multiples of the reference. The kill times (from 1.8× and 2.1×) and the
@@ -949,7 +962,7 @@ function rivalsOf(groups, raiders, wing, field) {
  */
 export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, regulars = false, mates = [], brood = [], woken = true, you = null, edge = edgeOf(you), finale = held?.finale === true, keep = true } = {}) {
   const territory = held?.territory ?? null, mix = held?.mix ?? null;
-  const flying = mates.slice(0, wingOf(mix)), veterans = worthOf(flying);
+  const bought = held?.bought ?? null, flying = mates.slice(0, wingOf(mix) - boughtCount(bought)), veterans = worthOf(flying);
   // The plans are kept once for every pilot but a Bloom one, whose own waves differ (see run.js planWaves `you`): the
   // memo holds many, and a heap holds only so many.
   const plan = () => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
@@ -959,7 +972,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
   // `keep` false plans afresh and keeps nothing (a check over many one-off shapes, as the planet space check's: kept,
   // they ran the heap out).
   const planned = keep ? remember(`plans ${s} ${JSON.stringify(held)} ${veterans} ${JSON.stringify(shift)} ${you === 'bloom'} ${finale} ${brood.length}`, plan) : plan();
-  return measureWaves(s, planned, { kind, territory, mix, wingmen: isSquadron(mix) ? mix.wing : 0, lift, regulars, mates: flying, brood, woken, you, edge });
+  return measureWaves(s, planned, { kind, territory, mix, wingmen: isSquadron(mix) ? mix.wing : 0, bought, lift, regulars, mates: flying, brood, woken, you, edge });
 }
 
 /**
@@ -972,9 +985,9 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
  * whose defend's station stands, its turrets' as the cover (STATION_LANDED bolts a second of TURRET_DAMAGE, in that
  * side's kind by the work it has).
  */
-function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars = false, mates = [], brood = [], charge = 0, station = null, woken = false, you = null, edge = edgeOf(you) }) {
+function measureWaves(s, plans, { kind, territory, mix, wingmen, bought = null, lift, regulars = false, mates = [], brood = [], charge = 0, station = null, woken = false, you = null, edge = edgeOf(you) }) {
   const home = capitalOf(mix), coverSide = home ? CAPITAL_PLANS[home].side : station, coverKind = coverSide ? fireKind(coverSide, 'pdturret') : null;
-  const raiders = raiderSide(territory), squad = brood.length ? broodWing(brood) : squadronWing(s, wingmen, lift, regulars && home !== null, mates, isSquadron(mix)), wing = squad.wingmen;
+  const raiders = raiderSide(territory), squad = brood.length ? broodWing(brood) : squadronWing(s, wingmen - boughtCount(bought), lift, regulars && home !== null, mates, isSquadron(mix), bought), wing = squad.wingmen;
   const beside = charge > 0 ? wing / QUARRY_GUARD + charge : wing;
   const field = MAX_ENEMIES + fieldRoom(territory, mix, mates.length), wakes = woken && bloomIn(territory);
   const { waves, total: soaked } = soaksOf(plans, kind, raiders, wakes, you, edge), { by, threat, bolts, ordnance, quarry, slots, ridden } = threatsOf(plans, raiders, wakes, beside, field, you);
@@ -992,9 +1005,9 @@ function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars 
   }
   const perSlotBy = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v / slots]));
   const wingDps = squad.fire > 0 ? squad.fire * WING_FIRE * WING_GUN.damage * WING_GUN.rate * (soaked / energy) * (home ? HOME_WING[home] : 1) : 0;
-  const coverDps = home ? COVER_LANDED[home] * COVER_DAMAGE * (soaked / covered) : station ? STATION_LANDED[station] * TURRET_DAMAGE * (soaked / covered) : 0;
+  const coverDps = home ? (COVER_LANDED[home] * COVER_DAMAGE + (home === 'hiveark' ? HIVE_SKIMMERS : 0)) * (soaked / covered) : station ? STATION_LANDED[station] * TURRET_DAMAGE * (soaked / covered) : 0;
   return {
-    waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, quarryPerSlot: quarry / slots, wingDps, coverDps, sparesBoss: home !== null, field,
+    waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, quarryPerSlot: quarry / slots, wingDps, coverDps, sparesBoss: home !== null && home !== 'hiveark', field,
     plans: plans.length, gunLoss: lost / soaked, claims: claims / plans.length, risen: risen / plans.length, versus,
   };
 }

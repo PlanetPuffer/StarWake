@@ -25,11 +25,11 @@ import { CONSUMABLE_IDS } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { buyBrood, buySeed } from './sim/broodshop.js';
 import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
-import { buyOffer, warpShop } from './sim/warpshop.js';
+import { buyOffer, pay, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
-import { CAPITALS, raidCapital } from './sim/capitalraid.js';
-import { bayModel, hurryAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
+import { CAPITALS, RAIDED, raidCapital } from './sim/capitalraid.js';
+import { bayModel, hurryAboard, orderAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
@@ -274,6 +274,7 @@ function route(ev) {
     case 'capitalIn': audio.arrival(1, CAPITAL_ARRIVAL); break; // at full, whatever the distance: it is that big
     case 'landed': enterBay(); break;
     case 'launch': if (ev.forced) leaveBay(); break; // thrown out by the capital breaking up (see world.js flingOut)
+    case 'orderRefunded': run = pay(run, -ev.amount); break; // ships that never left the bay (see bayorders.js)
     case 'bayClear': leaveBay(); break; // its clock ran out (see landing.js BAY_TIME): launched as Launch does, a refit kept
     case 'warpIn': audio.arrival(ev.id === sim.boss?.id ? 1 : Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // a boss, an elite or an ally jumping in
     case 'capitalCrippled': audio.explosion(3, falloff(ev.pos)); break;
@@ -592,6 +593,15 @@ function rearmInBay() {
 /** The bay panel redrawn as the fight stands. */
 const redrawBay = () => bay.update(bayModel(run, sim, progress));
 
+/** Send order `id` out flying `way`: the run pays (when it banks) and the ships lift off (see landing.js orderAboard). */
+function sendInBay(id, way) {
+  const r = orderAboard(run, sim, progress, id, way);
+  if (!r.ok) return;
+  run = r.run;
+  audio.pickup('consumable');
+  redrawBay();
+}
+
 /** Call wingman `id` home, take it back, or call every hurt one (see world.js callHome): free. */
 function callInBay(id) {
   sim.callHome(id);
@@ -617,7 +627,7 @@ function hurryInBay() {
 
 /** Aboard, the bay panel's Loadout: the dock's Loadout tab for the run's ship, over the view out of the bay, the fight going on. */
 function openBayLoadout() {
-  dock.open({ progress, loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: true, tab: 'loadout', carrying: sim.player.consumables, run: runSoFar(run, sim) });
+  dock.open({ progress, loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: true, maw: Boolean(sim.player.landing?.cap.plan.maw), tab: 'loadout', carrying: sim.player.consumables, run: runSoFar(run, sim) });
   bay.close(); // after the dock opens, so a failed open leaves the bay panel up, not the ship stranded
 }
 
@@ -822,18 +832,14 @@ function spawnBossAhead(role) {
 }
 
 /**
- * Debug: your side's capital ship (an unaligned pilot's, a Meridian carrier) warps in CAPITAL_AHEAD_DEBUG ahead of the
+ * Debug: your side's capital ship (a Bloom pilot's, the Hive-ark; an unaligned pilot's, a Meridian carrier) warps in CAPITAL_AHEAD_DEBUG ahead of the
  * player, broadside (its nose along their right), or as near that as keeps it clear of the bodies (see the sim's
  * capitalSpot), unless one already flies or the player is on a surface.
  */
 function warpCapitalAhead() {
   const p = sim.player;
   if (!p.alive) return;
-  if (sim.ship.side && !CAPITALS[sim.ship.side]) { // a Bloom pilot has no capital of their own yet (capital ships PR 5's second PR)
-    hud.debug(`THE ${SIDES[sim.ship.side].short.toUpperCase()} HAS NO CAPITAL SHIP`);
-    return;
-  }
-  const design = CAPITALS[sim.ship.side] ?? 'meridian', { position, quaternion } = sim.capitalSpot(CAPITAL_AHEAD_DEBUG, design);
+  const design = RAIDED[sim.ship.side] ?? 'meridian', { position, quaternion } = sim.capitalSpot(CAPITAL_AHEAD_DEBUG, design);
   if (!sim.terrain && !sim.capitals.length && sim.warpCapital(position, quaternion, design, { side: sim.ship.side })) { // your side's, so you can land on it
     hud.debug(`${CAPITAL_NAMES[design]} INBOUND`);
     return;
@@ -974,8 +980,10 @@ const DEBUG_SECTORS = Object.freeze([
 function debugTerritory() {
   if (!sim.player.alive) return;
   const held = (slot) => fillTerritory(slot, run.side, SIDE_IDS.find((id) => id !== run.side), { bloomSpace: true });
-  const kinds = DEBUG_SECTORS.filter(([, , mix]) => SIDE_IDS.includes(run.side) || mix === SOLO)
-    .map(([label, slot, mix, yours]) => [label, slot, withCapital(mix, yours ? CAPITALS[run.side] : null)]);
+  // A Bloom pilot's one squadron sector is its home sector (see sectormix.js homeMix).
+  const list = run.side === 'bloom' ? [['HOME DEFENCE · HIVE-ARK', 'yours', { kind: 'squadron', role: 'defence', wing: 0 }, true], ...DEBUG_SECTORS.filter(([, , mix]) => mix === SOLO)]
+    : DEBUG_SECTORS.filter(([, , mix]) => SIDE_IDS.includes(run.side) || mix === SOLO);
+  const kinds = list.map(([label, slot, mix, yours]) => [label, slot, withCapital(mix, yours ? RAIDED[run.side] : null)]);
   const same = ([, slot, mix]) => JSON.stringify([held(slot), mix]) === JSON.stringify([run.territory, run.mix]);
   const [label, slot, mix] = kinds[(kinds.findIndex(same) + 1) % kinds.length];
   run = restartSector(run, { territory: held(slot), mix, capital: isSquadron(mix) ? null : run.capital }); // a raid is solo
@@ -1063,7 +1071,7 @@ const DEBUG_COMMANDS = {
 
 const bay = createBay(document.getElementById('landing-bay'), {
   onRepair: repairInBay, onRearm: rearmInBay, onLoadout: openBayLoadout, onSwap: swapInBay,
-  onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onLaunch: launchFromBay,
+  onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onLaunch: launchFromBay,
 });
 
 const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp });

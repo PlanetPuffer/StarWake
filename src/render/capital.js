@@ -616,6 +616,8 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   const grown = (s) => plan.living && (s.part === 'flesh' || s.part === 'lips');
   // Which main battery a solid is of, and what a piece of it is to the shader that poses them (see batteries.js).
   const mains = plan.mounts.filter((m) => m.kind === 'main').map((m) => m.name);
+  // A living one without its parts wears them all the same, its spitters' heads posed as a navy's mounts are.
+  const bare = pd && plan.living ? detail.grown(plan, (i) => barrelCode(mains.length + i)) : null;
   const hullPieces = [
     ...plan.solids.filter((s) => !grown(s) && !(plan.living && s.part === 'bridge')).flatMap((s) => {
       const pieces = solidPieces(s, sides, colors);
@@ -625,7 +627,7 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
       const [barbette, rangefinder] = turretFittings(s, sides, colors); // the ring stays with the hull; the rest turns
       return [barbette, aGun(rangefinder, houseCode(mains.indexOf(s.mount)))];
     }),
-    ...(pd ? plan.mounts.filter((m) => m.kind !== 'main').flatMap((m, i) => mountPieces(m, plan.partColors, barrelCode(mains.length + i))) : []),
+    ...(bare ? bare.hull : pd ? plan.mounts.filter((m) => m.kind !== 'main').flatMap((m, i) => mountPieces(m, plan.partColors, barrelCode(mains.length + i))) : []),
     ...detail.markings(plan, sides, skin, colors),
     ...detail.structure(plan, quality, sides, colors),
     skin.geometry(),
@@ -636,7 +638,7 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   const hull = new THREE.Mesh(mergeGeometries(hullPieces), hullMaterial(plan.fill, plan.design, uniforms));
   hull.name = 'hull';
   const glow = lightsMaterial();
-  const glows = detail.lights(plan, sides, colors);
+  const glows = [...detail.lights(plan, sides, colors), ...(bare?.lights ?? [])];
   for (const g of glows) g.setAttribute('aKeep', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(g.userData.keep ? 1 : 0), 1));
   const breath = { value: 0 }; // a living one's time (see createCapitals)
   const lights = new THREE.Mesh(mergeGeometries(glows), plan.living ? breathing(sectionLit(glow, uniforms), breath) : sectionLit(glow, uniforms));
@@ -805,7 +807,7 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
     drawn.set(cap.id, {
       shield, breath, sway: cap.plan.living ? mesh.userData.breath : null,
       cap, mesh, life: createLife(cap, mesh.userData.uniforms, { atRest }), guns: atRest ? null : createBatteries(cap, mesh.userData.uniforms),
-      small: atRest || cap.parts || cap.plan.living ? null : createPointGuns(cap, mesh.userData.uniforms, mainGuns(cap.plan).length),
+      small: atRest || cap.parts ? null : createPointGuns(cap, mesh.userData.uniforms, mainGuns(cap.plan).length),
       beacons: atRest || !cap.parts || cap.plan.living ? null : createBeacons(cap, mesh.getObjectByName('lamps'), LAMP.beacon), flame: flameLength(cap.flight.velocity.length(), 0, CRUISE), seen: null, engines: null, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
       streaks: null, carry: [0, 0, 0], left: null, // the view's time it jumped away (see sim/finisher.js)
     });
