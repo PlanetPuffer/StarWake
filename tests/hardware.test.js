@@ -59,7 +59,7 @@ test('with no loadout, a player ship plans exactly as it did before hardpoints',
 });
 
 test('a player design gives its guns as hardpoints and no gun parts', () => {
-  const count = { wayfarer: 1, interceptor: 1, gunship: 2, tendership: 1, nightjar: 1, mattock: 1, shepherd: 1 };
+  const count = { wayfarer: 1, interceptor: 1, gunship: 2, tendership: 1, nightjar: 1, mattock: 1, shepherd: 1, ironclad: 1 };
   for (const ship of SHIPS) for (let seed = 0; seed < 10; seed++) {
     for (const design of designsOf(ship)) {
       const d = design(createRng(seed));

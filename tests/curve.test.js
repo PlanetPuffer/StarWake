@@ -13,7 +13,9 @@ import { PLANET_FROM, RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, 
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, FLIGHT_CEILING, FLIGHT_CEILING_FROM, flightCost, abilityOf, armedCost, onYou, bossSeconds, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf, flying, inShip, ranksFor, flownBy } from './curvekit.js';
+import { BANDS, BREACH_GAIN, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, FLIGHT_CEILING, FLIGHT_CEILING_FROM, flightCost, abilityOf, armedCost, onYou, bossSeconds, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf, flying, inShip, ranksFor, flownBy } from './curvekit.js';
+import { PERK_CHOICES } from './sidebands.js';
+import { SHIPS } from '../src/sim/progress.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
@@ -822,6 +824,46 @@ for (const [side, fits] of Object.entries(GEAR_FITS)) {
   }
 }
 
+// The penetration missile (the weapons and Nightjar design, §4): every pilot with it fitted in place of the seeker, in
+// every territory it meets and both shapes of sector, its breaches multiplying the gun by what was measured in the sim
+// (curvekit.js BREACH_GAIN). The floors, no wall and the boss-less shape's bands HOLD. The attrition and kill-time
+// ceilings hold for the Hegemony's pilot; for the others they are NOT HELD, up to about 7% over (in Hegemony space at
+// sector 12), for the owner to rule: the seeker pilot the ceilings are tuned on stands there at 99.8% of one (the
+// Bloom's, attrition), and the Compact's in Hegemony space at 0.916 on the gunned floor, so no chain strength holds both
+// (the spec's Built section). PEN_OVER only stops the shortfall growing unseen; it is not a band.
+const PEN_OVER = 1.075;
+for (const side of PILOTS) {
+  const who = side ? `for the ${SIDES[side].short}` : 'unaligned';
+  const held = side === 'hegemony';
+  test(`the ${held ? 'bands' : 'floors'} hold ${who} with the penetration missile, in every territory and both shapes of sector${held ? '' : '; the ceilings are NOT HELD'}`, (t) => {
+    const armed = (level, guns) => pilot(level, guns, side, 'pulse', { secondary: 'penetrator' });
+    const stock = armed(1, 1), maxed = armed(5, 1), gunned = armed(5, 5);
+    let worst = 0;
+    for (const territory of side ? territoriesOf(side) : [null, ...territoriesOf(side)]) {
+      const lift = liftFor([]), regulars = regularsAt(rankFor([]));
+      const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, regulars), maxed: armedCost(s, maxed, h, lift, regulars) }));
+      const of = shaped(territory), fin = shaped(finaleOf(territory));
+      const g = armedCost(12, gunned, territory, lift, regulars), gf = armedCost(12, gunned, finaleOf(territory), lift, regulars);
+      t.diagnostic(`${territory ? named(territory) : 'the curve'}: ${shapesNote(of, g, fin, gf, ref)}`);
+      holdsShapes(of, g, fin, gf, ref, territory ? firstOf(territory) : undefined, { ceilings: held });
+      for (const { s, maxed: m } of of) {
+        const band = s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
+        worst = Math.max(worst, m.attrition / ref.attrition / band.attrition, m.killTime / ref.killTime / band.killTime);
+      }
+    }
+    t.diagnostic(`the worst figure over its ceiling: ${worst.toFixed(3)}`);
+    assert.ok(worst <= (held ? 1 : PEN_OVER), `${worst.toFixed(3)} of a ceiling`);
+  });
+}
+
+test('the breach raises your gun by what was measured; its own damage is under the seeker\'s', () => {
+  const pen = (gain) => pilot(5, 1, null, 'pulse', { secondary: 'penetrator', gain });
+  const dps = [1, BREACH_GAIN.l5, 1.3].map((n) => armedCost(12, pen(n)).dps);
+  assert.ok(dps[0] < dps[1] && dps[1] < dps[2], dps.join(' < '));
+  assert.ok(dps[0] < armedCost(12, pilot(5)).dps);
+  assert.ok(pen(BREACH_GAIN.l5).breach && !pilot(5).breach);
+});
+
 // The new common primaries (the new primaries design, §7), each flown at the rank that sells it (rankFor, as side gear
 // is: the lift to the wing's elite odds of liftFor, and regularsAt), only by the playable sides (an unaligned pilot
 // cannot buy them). Those in PRIMARY_FITS hold every band in every territory the side meets, both shapes of sector.
@@ -868,15 +910,16 @@ function bandFigures({ held, of, fin, g, gf }) {
 // driver's for that pilot (no ceiling above the higher of the two, no floor below the lower).
 for (const [side, ids] of Object.entries(PRIMARY_ENVELOPE)) for (const primary of ids) {
   test(`the ${ITEMS[primary].name} for the ${SIDES[side].short} at rank ${rankFor([primary])} is never further outside a band than the scatter gun or the rail driver, in every territory`, (t) => {
-    const rank = rankFor([primary]), rowsOf = (gun) => {
+    const rank = rankFor([primary]), rowsOf = (gun, fit) => {
       const lift = rankPerks(rank).allyElites, regulars = regularsAt(rank);
-      const stock = pilot(1, 1, side, gun), maxed = pilot(5, 1, side, gun), gunned = pilot(5, 5, side, gun);
+      const stock = pilot(1, 1, side, gun, fit), maxed = pilot(5, 1, side, gun, fit), gunned = pilot(5, 5, side, gun, fit);
       return territoriesOf(side).map((held) => {
         const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, regulars), maxed: armedCost(s, maxed, h, lift, regulars) }));
         return bandFigures({ held, of: shaped(held), fin: shaped(finaleOf(held)), g: armedCost(12, gunned, held, lift, regulars), gf: armedCost(12, gunned, finaleOf(held), lift, regulars) });
       });
     };
-    const mine = rowsOf(primary), scatter = rowsOf('scatter'), rail = rowsOf('rail');
+    // The envelope stays at the scatter gun's flat figures: a stronger one loosens nothing.
+    const mine = rowsOf(primary), scatter = rowsOf('scatter', { flat: true }), rail = rowsOf('rail');
     territoriesOf(side).forEach((held, i) => {
       const m = mine[i], a = scatter[i], b = rail[i];
       t.diagnostic(`${named(held)}: ${Object.entries({ ...m.ceilings, ...m.floors }).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(', ')}`);
@@ -957,14 +1000,14 @@ test("the model takes the Arc caster at its strike times what its leaps reach (g
 
 test("the model takes the Ricochet gun at its hit times what its bounces reach (guns.js followOn)", () => {
   const raw = (id) => statsFor(id, 5).rate * statsFor(id, 5).damage;
-  const rico = pilot(5, 1, 'hegemony', 'ricochet'), scatter = pilot(5, 1, 'hegemony', 'scatter');
+  const rico = pilot(5, 1, 'hegemony', 'ricochet'), scatter = pilot(5, 1, 'hegemony', 'scatter', { flat: true }); // no falloff to rate
   assert.equal(rico.kind, 'kinetic');
   assert.ok(Math.abs(rico.dps / scatter.dps - (raw('ricochet') * followOn(statsFor('ricochet', 5))) / (raw('scatter') * statsFor('scatter', 5).pellets)) < 1e-9);
 });
 
 test("the model takes the Needle gun at its damage a second, as every gun: its homing earns nothing there", () => {
   const raw = (id) => statsFor(id, 5).rate * statsFor(id, 5).damage;
-  const needle = pilot(5, 1, 'hegemony', 'needlegun'), scatter = pilot(5, 1, 'hegemony', 'scatter');
+  const needle = pilot(5, 1, 'hegemony', 'needlegun'), scatter = pilot(5, 1, 'hegemony', 'scatter', { flat: true }); // no falloff to rate
   assert.equal(needle.kind, 'kinetic');
   assert.ok(Math.abs(needle.dps / raw('needlegun') - scatter.dps / (raw('scatter') * statsFor('scatter', 5).pellets)) < 1e-9);
   assert.equal(needle.ramp, null);
@@ -1151,13 +1194,16 @@ test(`a sector with a rival flight is at most ${FLIGHT_CEILING}× the kill time 
 
 // The side ships design, §10, Parity: a side ship is held against its side's best ship that holds every band, which
 // `node tests/tools/sideships.mjs ships` re-finds; its gain within SIDE_PARITY of that ship's, sector 12 maxed.
-const BEST_SHIP = { compact: 'wayfarer' };
+const BEST_SHIP = { compact: 'wayfarer', hegemony: 'nightjar' };
 const SIDE_PARITY = 0.035;
 
 for (const [side, best] of Object.entries(BEST_SHIP)) test(`the ${SIDES[side].name}'s side ship is worth within ${SIDE_PARITY * 100}% of its ${best}`, (t) => {
   for (const ship of flownBy(side).filter((id) => id !== 'wayfarer')) {
-    const gain = armedCost(12, flying(best, 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side)).attrition;
-    t.diagnostic(`${ship} ×${gain.toFixed(3)}`);
-    assert.ok(Math.abs(gain - 1) <= SIDE_PARITY, `${ship} ×${gain.toFixed(3)} the ${best}`);
+    for (const perks of [[], ...(SHIPS[ship].perks.length ? PERK_CHOICES : [])]) {
+      const gain = armedCost(12, flying(best, 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side, perks)).attrition;
+      const label = `${ship} ${perks.join('') || 'no perks'} ×${gain.toFixed(3)}`;
+      t.diagnostic(label);
+      assert.ok(Math.abs(gain - 1) <= SIDE_PARITY, `${label} the ${best}`);
+    }
   }
 });

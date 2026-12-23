@@ -178,7 +178,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 |---|---|
 | PR 1 the side-only ship rule, the Shepherd (Compact drone carrier) | merged #330 |
 | PR 2 the Shepherd's perks (Finish the job or Picket; Guard or Hunt; Wingman's mind or Pack tactics) | next (after PR 1) |
-| PR 3 the Ironclad (Hegemony turret ship, its automatic broadside) | building (`ironclad`) |
+| PR 3 the Ironclad (Hegemony turret ship, its automatic broadside, its six perks) | built, draft PR waiting on the owner (energy batteries are theirs to approve) |
 | The Bloom's side ship | later; not designed |
 
 ## Next
@@ -226,6 +226,11 @@ to #254, #256, #259, #261, #263.
 #334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil), #340 (living capitals PR 2, guns that turn: all
 its PRs are built), #341 (the Ricochet gun), #342 (the Beam carbine; the step with mates is now 1.079 of its 1.08: a change to the
 Compact's guns measures it first).
+| `duel-length` | #323, squadron duels that last (the owner's request), second round | then hangar command PR 2, alone in `world.js` |
+| `arc-caster` | New primaries PR 2, built, PR open (not merged) | to share its arc drawing with `pen-missile` (#329) |
+| `hive-ark` | The Hive-ark PR 1 | |
+| `prism-ironmaw` | Boss presence: the prism and the Ironmaw | built in PR #334, waiting on the owner; turns the Ironmaw's damage growth back on |
+| `ironclad` | Side ships PR 3 | draft PR; the owner to approve energy batteries |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital
@@ -327,6 +332,9 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 - *The fleet war (#302)*: three scripted pilots, untuned, still win 24 of 24 each (build 4's to end); unaided, one battle
   of 96 ends past 0.15 (0.18; build 4 rebalances); the two sphere counts were set again for 36 ships, as §11 asks (1,700 and
   2,000); the step is 1.6 to 1.8 of the 2.0 allowed, so builds 3 to 6 have little room; do six job marks help or clutter.
+- *The squadron (fleet war build 4, `war-rivals`)*: the strong scripted pilot still wins every battle (60 to 80% was
+  asked; average and weak are in band): which way, of the options in the fleet war spec's "Built"? Every one of their
+  pilots is a striker (the spec said half): is being hunted missed?
 - *The commander (#311)*, merged by the owner's word on 2026-12-22 with the miss below left to build 4: the three pilots still win 24 of 24 each (build 4's); unaided, three battles of 192 end past
   0.15 (0.18 at most); the step is about 1.5 of the 2.0 allowed. Is the news of what is coming enough, or too much?
 - *The dreadnought (#298)*: a pilot who stays by it and never dodges loses 510, 1,112 and 1,634 hull a minute by phase (86, 282
@@ -418,7 +426,8 @@ focus (the owner may reorder them):
 - **The penetration missile, the scatter gun and the Nightjar** (`2026-12-10-weapons-nightjar-design.md`; the owner
   approved the spec on 2026-12-11): the missile's breach chains through a pack; the scatter gun hits harder up close,
   reaches a little further and a close kill refills the boost; the Nightjar goes dark by itself after two seconds
-  without firing and its cloak module comes off. Three full PRs, one at a time.
+  without firing and its cloak module comes off. Three full PRs, one at a time. **The scatter gun (its PR 2) is built
+  but held** (`scatter-gun`): it does not meet the spec's §4 (see its "Built: PR 2"); the owner's call.
 - **Boss offence** (`2026-12-08-boss-offence-design.md`; the owner approved the spec on 2026-12-08): the carrier gets
   a weapon of its own, side flares and a last stand; the leviathan and the ovarch each get a heavy telegraphed hit and
   acid that stops a shield refilling; the ringfort's last phase sows more, bigger, faster mines; boss damage keeps

@@ -102,7 +102,7 @@ void main() {`);
 // A ground target's light (see `lightGround`): its own paint given off as light on every face. Each floor is the linear
 // luminance that light has where a face looks at you (GROUND_SHAPE: under half that edge on, more toward the sky), the
 // same for every paint, so a navy and a plum are lifted as far as an ivory.
-export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.05, patch: 0.095, scrap: 0.095, mark: 0.095, flesh: 0.095 });
+export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.05, patch: 0.095, scrap: 0.095, mark: 0.095, flesh: 0.095, bar: 0.14, droneHull: 0.095 });
 export const GROUND_SURFACE = Object.freeze({ metalness: 0.08, roughness: 0.7 }); // painted, not metal: there is nothing to reflect
 const GROUND_SHAPE = `0.45 + 0.55 * ${FILL_FACING} + 0.35 * ${FILL_SKYWARD}`;
 
@@ -113,7 +113,7 @@ function groundPatch(shader) {
 }
 
 /**
- * A ground target's `materials` lit to be seen: each painted part given the floor (GROUND_FLOOR, less what a flesh
+ * A ground target's `materials` (and a `lifted` plan's) lit to be seen: each painted part given the floor (GROUND_FLOOR, less what a flesh
  * skin already gives off) and a painted finish, but a flesh skin keeps its smooth, wet one.
  */
 function lightGround(materials, finish) {
@@ -547,7 +547,7 @@ const animal = (plan, own) => (own ? BROOD_CREATURES : CREATURES).includes(plan.
  */
 export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false } = {}) {
   const group = new THREE.Group();
-  const materials = ground ? lightGround(materialsFor(palette), palette.finish) : materialsFor(palette);
+  const materials = ground || plan.lifted ? lightGround(materialsFor(palette), palette.finish) : materialsFor(palette);
   const lamps = GLOW_BOOST * (palette.lamps ?? 1);
   for (const [key, mat] of Object.entries(materials)) mat.name = key;
   const meshes = {};

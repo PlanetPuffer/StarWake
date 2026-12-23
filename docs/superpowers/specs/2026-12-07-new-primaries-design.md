@@ -867,8 +867,8 @@ figures, with and without squadron mates.
 
 - `src/sim/arc.js` (the leaps), `broadphase.js nearestFoe`, `guns.js CHAIN_FINDS` and `followOn`; `world.js` only
   passes `leaps`, `leap` and `falloff` to the bolt and calls `leap` when the struck ship's layers go down.
-- `src/render/jagarcs.js`: a pool of jagged lines, one draw. It is written so the penetration missile's chain
-  (`chainarc.js`, PR #329) can be drawn by it: whichever merges second should make that file a call to it.
+- `src/render/jagarcs.js`: a pool of jagged lines, one draw. The penetration missile's chain
+  (`chainarc.js`, PR #329) is drawn by it too.
 - `tests/arcsim.test.js` (the leaps; `tests/primariessim.test.js` stays the darts').
 
 ### What the game had changed since 7 December, and how it was read

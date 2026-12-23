@@ -29,10 +29,14 @@ export const ITEMS = {
   },
   scatter: {
     kind: 'primary', damageKind: 'kinetic', name: 'Scatter gun',
-    blurb: 'Eight pellets in a tight cone. Short reach, hits hard up close and into packs.',
-    base: { pellets: 8, cone: 5, speed: 420, range: 300 },
-    l1: { rate: 2.2, damage: 6 },
-    l5: { rate: 3, damage: 9 },
+    blurb: 'Eight pellets in a tight cone, hardest up close and fading with distance. A close kill refills your boost.',
+    // `range` and `damage` are a kit's flat gun and reach, and what a pellet of yours does at that reach. Yours only
+    // (see guns.js createPrimary): `close` damage a pellet until it has flown `closeTo`, then a straight line to
+    // `damage` at `range`, then to `longShare` of it at `longRange`; a kill inside `range` refills `refill` of your boost;
+    // and yours are laid out in `rings` (pellets, share of the cone), two nearly down the middle (see guns.js).
+    base: { pellets: 8, cone: 5, speed: 420, range: 300, closeTo: 150, longRange: 400, longShare: 0.5, refill: 1, rings: Object.freeze([[2, 0.05], [3, 0.5], [3, 0.96]]) },
+    l1: { rate: 2.2, damage: 6, close: 6.8 },
+    l5: { rate: 3, damage: 9, close: 12 },
   },
   rail: {
     kind: 'primary', damageKind: 'kinetic', name: 'Rail driver',
@@ -94,10 +98,10 @@ export const ITEMS = {
   },
   penetrator: {
     kind: 'secondary', damageKind: 'kinetic', use: 'lock', name: 'Penetration missile',
-    blurb: 'Hold on a target until the lock lands, then release: a light missile that breaches its target, so everything you hit it with hurts more.',
+    blurb: 'Hold on a target until the lock lands, then release: a light missile that strips its target\'s shield and breaches it, so everything you hit it with hurts more. The breach chains to the enemies near it, a little weaker on each.',
     base: { speed: 150, life: 6, turnRate: 3 },
-    l1: { lockTime: 0.9, damage: 20, charges: 1, recharge: 8, breachFactor: 1.4, breachTime: 10 },
-    l5: { lockTime: 0.5, damage: 35, charges: 2, recharge: 5, breachFactor: 1.6, breachTime: 14 },
+    l1: { lockTime: 0.9, damage: 20, charges: 1, recharge: 8, breachFactor: 1.4, breachTime: 8, chain: 3, chainReach: 150, linkFactor: 1.2 },
+    l5: { lockTime: 0.5, damage: 35, charges: 2, recharge: 5, breachFactor: 1.6, breachTime: 14, chain: 6, chainReach: 250, linkFactor: 1.2 },
   },
   swarm: {
     kind: 'secondary', damageKind: 'explosive', use: 'paint', name: 'Swarm pod',
@@ -409,7 +413,7 @@ export const commonIds = (ids) => ids.filter((id) => ITEMS[id].side === undefine
 /** Every item owned at a level (all but the consumables), in catalogue order. */
 export const LEVELLED_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].kind !== 'consumable');
 
-const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets', 'count', 'shells', 'leaps', 'bounces']);
+const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets', 'count', 'shells', 'leaps', 'bounces', 'chain']);
 
 /**
  * An item's numbers at `level` (clamped to 1–5 and rounded down to a whole level); a consumable's are its `base` at

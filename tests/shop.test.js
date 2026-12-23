@@ -22,8 +22,8 @@ test("your side's category lists your side's gear and abilities and nothing of a
     const [mine] = shopCategories(flying(side));
     const all = hangarSections(flying(side));
     const own = all.filter((s) => s.title.startsWith(`${SIDES[side].name} `));
-    // The side's own ship follows its gear and abilities (the side ships design, §6): the Compact's Shepherd so far.
-    const ships = side === 'compact' ? [['ship:shepherd']] : [];
+    // The side's own ship follows its gear and abilities (the side ships design, §6): the Compact's Shepherd, the Hegemony's Ironclad.
+    const ships = { compact: [['ship:shepherd']], hegemony: [['ship:ironclad']] }[side] ?? [];
     assert.deepEqual(mine.sections.map((s) => s.cards.map((c) => c.key)), [...own.map((s) => s.cards.map((c) => c.key)), ...ships]);
     const seeds = side === 'bloom' ? ['Seeds'] : [];
     assert.deepEqual(mine.sections.map((s) => s.title), ['Gear', 'Abilities', ...seeds, ...ships.map(() => 'Ship')]);
