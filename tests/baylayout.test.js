@@ -52,10 +52,12 @@ test('aboard, and in the dock, every button has its own place and takes a click,
     const page = await browser.newPage();
     await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
     // The owner's screens and the usual ones, and the smallest the design fits without scrolling.
-    for (const [width, height] of [[1024, 600], [1280, 720], [1512, 982], [1728, 1117], [2560, 1440]]) {
-      const at = `${width}x${height}`;
+    // Then the smallest again in a wide font, for a computer without the game's own.
+    for (const [width, height, font] of [[1024, 600], [1280, 720], [1512, 982], [1728, 1117], [2560, 1440], [1024, 600, 'Verdana, "DejaVu Sans"']]) {
+      const at = `${width}x${height}${font ? ' in a wide font' : ''}`;
       await page.setViewportSize({ width, height });
       await page.setContent(template);
+      if (font) await page.addStyleTag({ content: `:root { --font-display: ${font}, sans-serif !important; }` });
       await page.addScriptTag({ content: text });
       const { parts, cut, panel, scrolls, dock } = await page.evaluate((model) => {
         const box = (e) => {

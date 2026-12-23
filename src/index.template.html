@@ -559,7 +559,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
   /* Clear of the sound button in the corner: the ships four across, and no heading over your own. */
   .bay-body > .bay-h:first-child { display: none; }
   .bay-ships { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-  .bay-ships .bay-job { padding: 3px 6px; font-size: 11px; }
+  .bay-ships .bay-job { padding: 3px 4px; font-size: 11px; letter-spacing: 0; } /* room for a wider font than ours: the name is one word */
   .bay-ships .bay-job em { flex-basis: 100%; font-size: 11px; }
 }
 #dock { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(4, 6, 12, 0.72); } /* the column never grows past the window for what is in it */
