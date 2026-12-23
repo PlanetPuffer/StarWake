@@ -11,7 +11,10 @@ import { hullGap, nearHull } from '../sim/boss.js';
 import { solidGap } from '../sim/solids.js';
 import { STATION_RANGE, threatens } from '../sim/yourcapital.js';
 import { BROADSIDE_EVERY, CORE_WINDOW } from '../sim/capitalfight.js';
+import { mountUniforms } from './batteries.js';
+import { BEACON_OVER, pointMounts } from './pointguns.js';
 import { FILL_FACING, addFill } from './fill.js';
+import { HIVE_DETAIL } from './hiveark.js';
 import { BREACH, CREW_FROM, CREW_VERTEX, FIRE, FIRE_LIGHT, FIRE_VERTEX, breachUniforms, createBreaches, layCrews } from './breach.js';
 import { CRAFT_LAMP_DECLARE, CRAFT_LAMP_MAIN, CRAFT_VERTEX, craftUniforms, createTraffic } from './capitaltraffic.js';
 
@@ -57,6 +60,7 @@ const FLICKER_RATE = 11; // a damaged section's flicker, steps a second
 export const LOOKS = Object.freeze({
   meridian: Object.freeze({ rows: 4.8, pitch: 2.3, rooms: 0.74, glass: 0.22, shutter: 0.6, tint: 0xcfe2ff, share: 0.3, glow: 1.05, shutting: 2 }),
   bastion: Object.freeze({ rows: 5.4, pitch: 2.4, rooms: 0.8, glass: 0.4, shutter: 0.9, tint: 0xff9a62, share: 0.09, glow: 1.5, shutting: 3 }),
+  hiveark: Object.freeze({ rows: 6, pitch: 3, rooms: 0.12, glass: 0.18, shutter: 0.6, tint: 0x9fe8c8, share: 0.4, glow: 0.7, shutting: 3 }), // a few, on the old hull
 });
 
 /** A fixed scatter in [0, 1) for `i`: no stream, the same every build. */
@@ -88,6 +92,7 @@ export function lifeUniforms(plan, hull) {
     uLamp: { value: 1 },
     ...breachUniforms(),
     ...craftUniforms(),
+    ...mountUniforms(plan),
   };
 }
 
@@ -278,6 +283,8 @@ const WINDOWS = Object.freeze({
       for (const [angle, length] of [[0.55, 76], [3.5, 46]]) arc(r.z + end * r.half, end, r.inner + 18, angle + k * 1.9, length, 3);
     }
   },
+
+  hiveark: HIVE_DETAIL.windows,
 
   bastion(plan, flat) {
     const bridge = plan.solids.find((s) => s.part === 'bridge'), [, by, bz] = bridge.center, [bx, bh, bd] = bridge.half;
@@ -558,8 +565,10 @@ export function sectionLit(material, uniforms) {
 
 // --- Lamps -----------------------------------------------------------------------------------------------------------
 
-/** A lamp's kinds: a marker (blinks, see capital.js lampPulse), a steady one, one of a lead-in run, a strobe. */
-export const LAMP = Object.freeze({ marker: 0, steady: 1, lead: 2, strobe: 3 });
+/** A lamp's kinds: a marker (blinks, see capital.js lampPulse), a steady one, one of a lead-in run, a strobe, a turret's beacon. */
+export const LAMP = Object.freeze({ marker: 0, steady: 1, lead: 2, strobe: 3, beacon: -1 });
+/** A turret's beacon: a small dim red, over its dome, swelling slowly. Only at battle stations. */
+const BEACON = Object.freeze({ color: 0xc02818, size: 2.4, swell: 1.4 });
 /**
  * Every lamp of `plan` at `quality`: its `markers` (each [x, y, z]), a strobe over its bow and stern, and by each bay's
  * mouth a sill of small lights and two runs of lead-in lights out from it, running inward. `{ pos, kind, color, size,
@@ -569,6 +578,7 @@ export function lampList(plan, hull, markers, quality) {
   const high = quality === 'high', c = plan.colors, out = [];
   const add = (pos, kind, color, size, phase = 0, bay = -1) => out.push({ pos, kind, color, size, phase, bay });
   for (const m of markers) add(m, LAMP.marker, c.marker, 2.4);
+  pointMounts(plan).forEach((m, i) => add(m.pos.clone().addScaledVector(m.up, 1.22 * m.height + BEACON_OVER).toArray(), LAMP.beacon, BEACON.color, BEACON.size, scatter(i + 7)));
   const prow = plan.solids.find((s) => s.part === 'prow');
   const engine = plan.solids.find((s) => s.part === 'engine');
   const bow = prow ? [[0, 0, hull.min.z - 1.5]] : plan.solids.filter((s) => s.part === 'prong').map((s) => [s.center[0], s.center[1] + s.half[1] + 1.5, s.center[2] - s.half[2] + 2]);
@@ -576,7 +586,7 @@ export function lampList(plan, hull, markers, quality) {
   add([0, engine.center[1] + engine.half[1] + 2, engine.center[2] + engine.half[2] - 2], LAMP.strobe, 0xffffff, 4.5, 0.5);
   plan.bays.forEach((bay, k) => {
     const [cx, cy, cz] = bay.center, [hx, hy, hz] = bay.half, s = bay.open[0], mouth = cx + s * hx;
-    if (high) for (let i = -2; i <= 2; i++) add([mouth + s * 0.9, cy - hy - 0.4, cz + (i * hz) / 2.4], LAMP.steady, c.marker, 1.1, 0, k);
+    if (high) for (let i = -1.5; i <= 1.5; i++) add([mouth + s * 0.9, cy - hy - 0.4, cz + (i * hz) / 1.8], LAMP.steady, c.marker, 1.1, 0, k);
     const run = high ? 6 : 3;
     for (let i = 0; i < run; i++) for (const side of [1, -1]) {
       add([mouth + s * (5 + (i * 30) / (run - 1)), cy - hy - 1 - i * (high ? 0.5 : 1), cz + side * (hz - 3)], LAMP.lead, c.engine, 2, i / run, k);
@@ -587,7 +597,7 @@ export function lampList(plan, hull, markers, quality) {
 
 const lampVertex = `
 attribute float aSize, aKind, aPhase, aBay;
-uniform float uTime, uLamp, uScale;
+uniform float uTime, uLamp, uScale, uRed;
 uniform float uBayOn[ ${MAX_BAYS} ], uBayOpen[ ${MAX_BAYS} ];
 varying vec3 vLamp;
 varying float vCover, vSoft;
@@ -619,7 +629,8 @@ void main() {
   }
   mvPosition = modelViewMatrix * vec4( position, 1.0 );
   float on = 1.0;
-  if ( aKind < 0.5 ) on = uLamp; // a marker: the flash the hull's clock is in
+  if ( aKind < -0.5 ) on = uRed * ( 0.8 + 0.2 * sin( uTime * ${BEACON.swell.toFixed(2)} + aPhase * 6.28 ) ); // a turret's beacon, at stations
+  else if ( aKind < 0.5 ) on = uLamp; // a marker: the flash the hull's clock is in
   else if ( aKind < 1.5 ) on = 0.8;
   else if ( aKind < 2.5 ) on = 0.18 + 0.9 * pow( max( fract( uTime * 0.9 + aPhase ), 0.0 ), 6.0 ); // running inward
   else {
@@ -759,7 +770,7 @@ export function createLife(cap, uniforms, { atRest = false } = {}) {
   const fallRank = order((i) => Math.abs(mid(i) - cap.plan.core[2]) + i * 1e-3);
   const hurt = new Uint8Array(SECTIONS); // the sections with a part down
   const breaches = createBreaches(cap, uniforms);
-  const traffic = cap.parts ? null : createTraffic(cap, uniforms); // one carrying its parts shows no craft (§5.1)
+  const traffic = cap.parts || cap.plan.living ? null : createTraffic(cap, uniforms); // one carrying its parts shows no craft (§5.1)
   let last = null, crippledAt = null, fallenAt = null;
   const deadAt = [null, null, null]; // when each of its sections fell
   const life = {
@@ -789,7 +800,7 @@ export function createLife(cap, uniforms, { atRest = false } = {}) {
       uniforms.uRed.value = state === 'stations' ? Math.min(1, uniforms.uRed.value + 2 * dt) : Math.min(uniforms.uRed.value, uniforms.uShut.value);
 
       // Crews are out at its breaches while it fights on; crippled or falling, nobody is.
-      if (!atRest) breaches.step(time, dt, state !== 'crippled' && state !== 'falling');
+      if (!atRest) breaches.step(time, dt, state !== 'crippled' && state !== 'falling' && !cap.plan.living); // a living one has no crew
 
       hurt.fill(0);
       let any = false;

@@ -21,7 +21,7 @@ export const OVARCH_GROWN = 30 * (OVARCH_SIZE - 1);
 const dialled = (range, share = 1) => range.map((v) => v * OVARCH_SIZE * share);
 
 export const ROLE_RADIUS = {
-  wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
+  wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
   sniper: [2.5, 3.2], minelayer: [3, 3.8], courier: [3.8, 4.4], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
   pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], // the small machines: an escort smaller than a strafer, bigger than a shield drone; a squat hauler…
   buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], // …and a rammer's size with a saw across its nose (planned at its share: BUZZ_SAW)
@@ -53,6 +53,7 @@ export const ROLE_RADIUS = {
   // The ground targets stand well over the raiders' sizes (about 1.6 times what they were), so they read as
   // installations rather than ships parked on the ground.
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
+  root: [8, 9], // the Hive-ark's (see hiveparts.js)
   spitter: [7, 8.5], eggsac: [13, 16], // an alien world's flak gun and hive, the size of what they stand for
   battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
   // A convoy's vehicles (see gen/convoys.js): an armoured truck, a train's rail car, an alien brood's crawling sac.
@@ -528,6 +529,163 @@ export function hitBoxes(parts) {
     }
   }
   return boxes;
+}
+
+/**
+ * The Shepherd: a broad, flat drone carrier. A raised spine runs down its back with the drones' cradles either side of
+ * it, and two open bay mouths face aft, one each side, where the drones leave and land; a small canopy at the spine's
+ * head, and an engine under the back of each flank.
+ */
+function shepherdDesign(r) {
+  const len = r.range(5.0, 5.7), w = r.range(2.5, 2.9), h = r.range(0.72, 0.9);
+  const spineH = h * 0.55, spineW = w * 0.24, bayW = w * 0.25, bayH = h * 0.5, bayL = len * 0.3;
+  const hull = part('hull', 'chamfer', [w, h, len], [0, 0, 0], { taper: [0.5, 0.55] });
+  const spine = part('deck', 'chamfer', [spineW, spineH, len * 0.66], [0, h * 0.5 + spineH * 0.5 - SINK, len * 0.08], { taper: [0.7, 0.7] });
+  const sponson = plate('wing', [[w * 0.36, -len * 0.14], [w * 0.68, len * 0.12], [w * 0.68, len * 0.4], [w * 0.36, len * 0.44]], 0.26, -h * 0.08, { mirror: true });
+  const glassZ = -len * 0.24;
+  const parts = [
+    hull,
+    spine,
+    sponson,
+    part('cockpit', 'chamfer', [spineW * 0.8, h * 0.3, len * 0.16], [0, topAt(hull, 0, glassZ) + h * 0.1, glassZ], { material: 'glass', taper: [0.75, 0.55] }),
+    part('cockpit', 'chamfer', [spineW * 0.88, 0.05, 0.05], [0, topAt(hull, 0, glassZ) + h * 0.25, glassZ], { material: 'dark' }),
+    strip('wing', [w * 0.4, -len * 0.1], [w * 0.66, len * 0.13], -h * 0.08 + 0.14, 0.14, { mirror: true, material: 'accent' }),
+    strip('hull', [w * 0.12, -len * 0.45], [w * 0.2, -len * 0.14], topAt(hull, w * 0.16, -len * 0.3), 0.12, { mirror: true, material: 'accent' }),
+    part('keel', 'chamfer', [w * 0.5, h * 0.3, len * 0.6], [0, -h * 0.52, len * 0.08], { material: 'dark', taper: [0.5, 0.5] }),
+  ];
+  // The bays: a housing each side of the spine at the back, its mouth open aft (a dark throat inside an azure lip).
+  const bayX = w * 0.3, bayZ = len * 0.5 - bayL * 0.5, bayY = topAt(hull, bayX, bayZ - bayL * 0.2) + bayH * 0.5 - SINK;
+  const housing = part('bay', 'chamfer', [bayW, bayH, bayL], [bayX, bayY, bayZ], { mirror: true, taper: [0.8, 0.7] });
+  const aft = bayZ + bayL * 0.5;
+  parts.push(
+    housing,
+    part('bay', 'box', [bayW * 0.74, bayH * 0.62, 0.05], [bayX, bayY, aft + 0.01], { mirror: true, material: 'dark' }),
+    part('bay', 'box', [bayW * 0.9, 0.07, 0.22], [bayX, bayY + bayH * 0.4, aft + 0.06], { mirror: true, material: 'accent' }),
+    part('bay', 'box', [bayW * 0.9, 0.07, 0.34], [bayX, bayY - bayH * 0.4, aft + 0.12], { mirror: true, material: 'dark' }),
+  );
+  // The drones' cradles along the spine.
+  for (const k of [-0.12, 0.04, 0.2]) {
+    const z = len * k, x = halfAt(spine, z)[0] + 0.11, y = topAt(hull, x, z) - SINK;
+    parts.push(part('cradle', 'chamfer', [0.24, 0.07, 0.3], [x, y + 0.035, z], { mirror: true, material: 'dark' }));
+    parts.push(part('cradle', 'chamfer', [0.05, 0.14, 0.3], [x + 0.11, y + 0.07, z], { mirror: true, material: 'accent' }));
+  }
+  const engine = nacelle(parts, [w * 0.45, -h * 0.22, len * 0.42], 0.4, 1.6, { ring: 'accent' }), can = parts[parts.length - 4];
+  const s = r.chance(0.5) ? 1 : -1;
+  lopsided(r, parts, hull, s, {
+    finAt: [w * 0.43, len * 0.14],
+    antennaAt: [w * 0.34, -len * 0.04],
+    patches: [
+      sidePanel('patch', hull, -s, 0, r.range(-len * 0.15, len * 0.18), h * 0.5, r.range(0.8, 1.2), { material: 'patch' }),
+      topPanel('patch', hull, -s * w * 0.27, r.range(-len * 0.14, len * 0.02), r.range(0.4, 0.65), r.range(0.55, 0.85), { material: 'patch' }),
+    ],
+  });
+  greebles(r, parts, r.int(7, 11), hull, (q) => [q.range(-w * 0.34, w * 0.34), q.range(-len * 0.34, -len * 0.02)]);
+  const chin = { at: [w * 0.26, -h * 0.34, -len * 0.45], len: 1.4, r: 0.07, rings: 3 };
+  return {
+    design: 'shepherd', parts,
+    engines: pair(...engine),
+    hardpoints: {
+      guns: [chin], unit: 1.25,
+      secondary: [
+        { at: [w * 0.6, -h * 0.08 - 0.13 + SINK, len * 0.2], mirror: true, dir: -1 }, // under the sponsons, clear of the shield's collar
+        { at: [0, topAt(spine, 0, -len * 0.06) - SINK, -len * 0.06], dir: 1 },
+        { at: [0, -halfAt(hull, -len * 0.12)[1] + SINK, -len * 0.16], dir: -1 },
+      ],
+      shield: {
+        tip: [w * 0.6, -h * 0.08 + 0.13 - SINK, len * 0.14],
+        edge: [[w * 0.46, -h * 0.08 + 0.13 - SINK, len * 0.02], [w * 0.62, -h * 0.08 + 0.13 - SINK, len * 0.16]],
+        flank: flankAt(hull, -len * 0.14, h * 0.08, h * 0.45, len * 0.2),
+        collar: collarAt(hull, len * 0.28),
+      },
+      module: [-1, 1].map((side) => ({ at: [side * bayX, topAt(housing, bayX, bayZ) - SINK, bayZ], dir: 1 })),
+    },
+  };
+}
+
+/**
+ * The Ironclad: a long slab-sided battleship, bronze trim along its flanks and a squat bridge aft, with a sponson on
+ * each flank carrying a dome turret with twin short barrels (two sponsons a flank with Twin mounts). Each turret is a
+ * gun mount of its own that carries none of your guns: its yaw and pitch limits are its arc and its rate its traverse
+ * (sim/batteries.js fires from it), facing straight out from its flank at rest, fore mounts first, left before right.
+ * `turrets` (shipStats's record, in the loadout) sets how many, their arc and how fast they turn.
+ */
+function ironcladDesign(r, loadout) {
+  const { count = 2, arc = 20, traverse = 120 } = loadout?.turrets ?? {};
+  const len = r.range(6.4, 7.0), w = r.range(1.6, 1.85), h = r.range(0.95, 1.1);
+  const hull = part('hull', 'chamfer', [w, h, len], [0, 0, 0], { taper: [0.55, 0.62] });
+  const citadel = part('deck', 'chamfer', [w * 0.66, h * 0.32, len * 0.56], [0, h * 0.5 + h * 0.16 - SINK, len * 0.07], { taper: [0.8, 0.8] });
+  const bridgeZ = len * 0.2;
+  const bridge = part('cockpit', 'chamfer', [w * 0.42, h * 0.34, len * 0.14], [0, topAt(citadel, 0, bridgeZ) + h * 0.16, bridgeZ], { taper: [0.8, 0.85] });
+  const parts = [
+    hull,
+    citadel,
+    bridge,
+    part('cockpit', 'chamfer', [w * 0.34, h * 0.14, 0.05], [0, bridge.pos[1] + h * 0.04, bridgeZ - len * 0.07 + 0.02], { material: 'glass' }),
+    part('keel', 'chamfer', [w * 0.56, h * 0.26, len * 0.66], [0, -h * 0.55, len * 0.06], { material: 'dark', taper: [0.55, 0.55] }),
+    part('prow', 'chamfer', [w * 0.34, h * 0.5, len * 0.1], [0, -h * 0.06, -len * 0.5], { material: 'accent', taper: [0.4, 0.5] }),
+    strip('hull', [w * 0.2, -len * 0.42], [w * 0.3, -len * 0.1], topAt(hull, w * 0.24, -len * 0.26), 0.12, { mirror: true, material: 'accent' }),
+    sidePanel('armour', hull, 1, h * 0.2, len * 0.02, 0.09, len * 0.84, { mirror: true, material: 'accent' }),
+    sidePanel('armour', hull, 1, -h * 0.22, len * 0.02, 0.09, len * 0.84, { mirror: true, material: 'accent' }),
+    part('plate', 'chamfer', [w * 0.5, 0.06, len * 0.16], [0, topAt(hull, 0, -len * 0.3) - 0.01, -len * 0.3], { material: 'dark' }),
+  ];
+  // The sponsons and their turrets: a shelf out of each flank, a ring on it, and the head that turns.
+  const stations = count > 2 ? [-len * 0.17, len * 0.19] : [len * 0.01];
+  const DEG = Math.PI / 180, yaw = (90 - arc) * DEG, rate = traverse * DEG;
+  const pivots = [];
+  for (const z of stations) {
+    for (const side of [-1, 1]) {
+      const k = pivots.length, hw = halfAt(hull, z)[0];
+      const x = side * (hw + 0.3), y = h * 0.08;
+      parts.push(
+        part('sponson', 'chamfer', [0.62, h * 0.4, 1.15], [side * (hw + 0.24), -h * 0.18, z], { taper: [0.85, 0.7] }),
+        part('sponson', 'ring', [0.82, 0.82, 0.12], [x, y - 0.01, z], { rot: [Math.PI / 2, 0, 0], material: 'accent' }),
+        part('turret', 'sphere', [0.76, 0.56, 0.76], [x, y + 0.08, z], { pivot: k }),
+        part('turret', 'chamfer', [0.22, 0.24, 0.42], [x + side * 0.26, y + 0.14, z], { pivot: k, elevates: true, material: 'accent' }),
+      );
+      for (const dz of [-0.11, 0.11]) {
+        const barrel = { pivot: k, elevates: true, rot: [0, side * Math.PI / 2, 0] };
+        parts.push(
+          part('turret', 'cylinder', [0.11, 0.11, 0.66], [x + side * 0.62, y + 0.14, z + dz], { ...barrel, material: 'dark' }),
+          part('turret', 'cylinder', [0.15, 0.15, 0.12], [x + side * 0.9, y + 0.14, z + dz], { ...barrel, material: 'accent' }),
+          part('turret', 'cylinder', [0.08, 0.08, 0.04], [x + side * 0.97, y + 0.14, z + dz], { ...barrel, material: 'glow' }),
+        );
+      }
+      pivots.push({ at: [x, y + 0.14, z], face: [side, 0, 0], guns: [], yaw: [-yaw, yaw], pitch: [-60 * DEG, 60 * DEG], rate: [rate, rate], kick: 0.12, lit: true });
+    }
+  }
+  const engine = nacelle(parts, [w * 0.36, -h * 0.08, len * 0.45], 0.42, 1.5, { ring: 'accent' }), can = parts[parts.length - 4];
+  const s = r.chance(0.5) ? 1 : -1;
+  lopsided(r, parts, hull, s, {
+    finAt: [w * 0.36, len * 0.33],
+    antennaAt: [w * 0.2, len * 0.28],
+    patches: [
+      sidePanel('patch', hull, -s, 0, r.range(-len * 0.34, -len * 0.3), h * 0.3, r.range(0.6, 0.9), { material: 'patch' }),
+      topPanel('patch', hull, -s * w * 0.22, r.range(-len * 0.4, -len * 0.36), r.range(0.3, 0.45), r.range(0.4, 0.6), { material: 'patch' }),
+    ],
+  });
+  greebles(r, parts, r.int(8, 12), citadel, (q) => [q.range(-w * 0.26, w * 0.26), q.range(-len * 0.2, len * 0.08)]);
+  const chin = { at: [w * 0.24, -h * 0.4, -len * 0.45], len: 1.5, r: 0.08, rings: 3 };
+  return {
+    design: 'ironclad', parts,
+    lifted: true, // its graphite is lit to be seen in shade, as a ground target's paint is (render/ships.js lightGround)
+    engines: pair(...engine),
+    pivots,
+    hardpoints: {
+      guns: [chin], unit: 1.35,
+      secondary: [
+        { at: [w * 0.25, -halfAt(hull, -len * 0.3)[1] + SINK, -len * 0.3], mirror: true, dir: -1 }, // under the fore hull, clear of the turrets
+        { at: [0, topAt(citadel, 0, -len * 0.14) - SINK, -len * 0.14], dir: 1 },
+        { at: [0, -halfAt(hull, len * 0.12)[1] - h * 0.13 + SINK, len * 0.12], dir: -1 }, // under the keel
+      ],
+      shield: {
+        tip: [w * 0.34, topAt(hull, w * 0.34, len * 0.36), len * 0.36],
+        edge: [[w * 0.36, topAt(hull, w * 0.34, len * 0.3), len * 0.28], [w * 0.34, topAt(hull, w * 0.34, len * 0.42), len * 0.42]],
+        flank: flankAt(hull, -len * 0.3, 0, h * 0.36, len * 0.14),
+        collar: collarAt(hull, len * 0.34),
+      },
+      module: [-1, 1].map((side) => ({ at: [side * w * 0.22, topAt(citadel, w * 0.22, len * 0.07) - SINK, len * 0.07], dir: 1 })),
+    },
+  };
 }
 
 /**
@@ -1269,7 +1427,7 @@ function coilDesign(r) {
  * A leviathan's weak spot: a glowing bulb in a ring of flesh, petals of flesh round it and glowing veins up it, on a
  * root; or a cluster of lights (five, and four small between them) on stalks, on a mound.
  */
-function nodeDesign(r) {
+export function nodeDesign(r) {
   const bulb = r.chance(0.5);
   const parts = bulb
     ? [spot(1.0, [0, 0, 0]), part('lip', 'ring', [1.15, 1.15, 0.2], [0, -0.3, 0], { rot: [Math.PI / 2, 0, 0], material: 'accent' })]
@@ -1289,6 +1447,20 @@ function nodeDesign(r) {
   return { design: bulb ? 'bulb' : 'cluster', parts, engines: [], guns: [] };
 }
 
+/** A Hive-ark sac's root, laid bare, standing out toward -Z: a knotted stalk in the torn socket, its tip glowing. */
+export function rootDesign(r) {
+  const parts = [
+    part('lip', 'ring', [2.8, 2.8, 0.5], [0, 0, 0.8], { material: 'dark' }),
+    part('stalk', 'cylinder', [0.9, 0.9, 2.2], [0, 0, -0.1], { taper: [0.6, 0.6], material: 'accent' }),
+    spot(0.85, [0, 0, -1.3]),
+  ];
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + r.range(-0.2, 0.2);
+    parts.push(tube('cord', [[0, 0, -0.9], [Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0], [Math.cos(a) * 1.35, Math.sin(a) * 1.35, 0.8]], 0.18, 0.5, { material: 'chitin' }));
+  }
+  return { design: 'root', parts, engines: [], guns: [] };
+}
+
 // ---------- ground targets: they stand on a planet's surface, up (+Y) along the ground's normal ----------
 
 /** Lowers a ground target's parts and guns by `foot` so its base sits that far under its centre; returns `foot`. */
@@ -1299,7 +1471,7 @@ function sink(parts, guns, foot) {
 }
 
 /** How far `parts` reach from their centre: what a design is sized by (see finishPlan). */
-const reachOf = (parts) => Math.max(...parts.map((p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2));
+export const reachOf = (parts) => Math.max(...parts.map((p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2));
 
 /**
  * A vehicle `built` of `parts` with `trims` on it, which draw its shape and size nothing: its size is its parts' reach
@@ -1404,7 +1576,7 @@ function hiveDesign(r) {
  * lit gullet is its one gun. The head turns on its gun mount (FLAK_MOUNT, as a flak gun's turret does), the gullet
  * craning up with it; the stalk and roots stay rooted.
  */
-function spitterDesign(r) {
+export function spitterDesign(r) {
   const tall = r.range(1.8, 2.6), y = 1.1 + tall + 0.7, up = [Math.PI / 2, 0, 0];
   const head = { pivot: 0 }, gullet = { pivot: 0, elevates: true };
   const parts = [
@@ -2169,7 +2341,7 @@ function scrapDesign(r) {
  * An ovarch's gland, its top facing out: an organ in a collar of flesh, its light under a see-through cap, held down by
  * four cords: one swollen bulb with three small lights round it, or a cluster of four lobes round a smaller one.
  */
-function glandDesign(r) {
+export function glandDesign(r) {
   const bulb = r.chance(0.5);
   const parts = [
     part('lip', 'ring', [1.7, 1.7, 0.36], [0, -0.28, 0], { rot: UPRIGHT, material: 'accent' }),
@@ -2676,11 +2848,11 @@ function gearDesign(r) {
 
 const DESIGNS = {
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
-  tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign],
+  tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign], ironclad: [ironcladDesign],
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).
   buzzblade: [sawDesign], aegisring: [aegisRingDesign], tetherarm: [tetherArmDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
-  pdturret: [capitalGunDesign], terracegun: [capitalGunDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], // a capital ship's parts, in its bosses' parts' designs
+  pdturret: [capitalGunDesign], terracegun: [capitalGunDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [pylonDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], root: [rootDesign], // a capital ship's parts, in its bosses' parts' designs
   dreadnought: [dreadnoughtDesign], vent: [ventDesign], broadside: [broadsideDesign],
   leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
   leviathan: [leviathanDesign], coil: [coilDesign], node: [nodeDesign],
@@ -2718,7 +2890,7 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  */
 export function planShip(rng, role, radius = null, loadout = null, grow = 1) {
   if (!DESIGNS[role]) throw new Error(`a ${role} has no design of its own`);
-  return finishPlan(rng, role, rng.pick(DESIGNS[role])(rng), radius, loadout, grow);
+  return finishPlan(rng, role, rng.pick(DESIGNS[role])(rng, loadout), radius, loadout, grow);
 }
 
 /**
@@ -2726,7 +2898,7 @@ export function planShip(rng, role, radius = null, loadout = null, grow = 1) {
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
-  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, hardpoints, hinge, reach, sac, maw, pivots, launchers, hatches, tendrils } = built;
+  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, hardpoints, hinge, reach, sac, maw, pivots, launchers, hatches, tendrils, lifted } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -2757,6 +2929,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     design,
     radius,
     parts: parts.map(scale),
+    ...(lifted && { lifted }),
     engines: engines.map(([x, y, z, nozzle]) => [x * s, y * s, z * s, nozzle * s]),
     // An engined ship's manoeuvring jets, placed on what it is sized by, so nothing fitted moves them.
     thrusters: engines.length > 0 ? planThrusters(sized.map(scale), radius) : [],

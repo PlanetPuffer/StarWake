@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FRONT_ENVIRONMENTS, HISTORY_MAX, LINE_END, LOSS_PAY, MOVES, PATH_MAX, WIN_PAY,
-  bankWar, lineFor, mergeWar, newWar, nextCampaign, runWeight, shiftOf, tallySector,
+  NO_TALLY, bankWar, lineFor, mergeWar, newWar, nextCampaign, runWeight, shiftOf, tallySector,
 } from '../src/sim/campaign.js';
 import { SIDE_IDS } from '../src/sim/sides.js';
 import { ENVIRONMENTS } from '../src/gen/scene.js';
@@ -230,3 +230,8 @@ test('a saved war is repaired field by field; a save from before the war starts 
 function nextFront(seed) {
   return mergeWar({ campaign: { seed } }, 0).campaign.front;
 }
+
+test("a sector in the Bloom's own space (the Hive-ark's raid) moves nothing in the navies' war", () => {
+  const t = tallySector(NO_TALLY, { kind: 'rival', sides: ['bloom'] }, true);
+  assert.deepEqual(t, NO_TALLY);
+});

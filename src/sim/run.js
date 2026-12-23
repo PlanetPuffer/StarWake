@@ -3,6 +3,8 @@
 // carries what crosses a warp (score, kills, defeats, hull, the selected secondary, what twists have paid, the
 // consumables carried and the one selected, what the warp shop was paid, the ship it was launched in) and banks the
 // run into saved progress once, when it ends.
+import { broodRoom } from './broodshop.js';
+import { BOUGHT, SEEDS, broodOf, hatch, mergeBrood, sectorBrood, settleBrood } from './brood.js';
 import { createRng, hashSeed } from '../core/rng.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
@@ -16,7 +18,7 @@ import { BORDER_FROM, bloomHeld, bloomIn, drawSlot, drawTerritory, fillTerritory
 import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBattle } from './battleroute.js';
 import { SOLO, drawMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
-import { CAPITALS, raidCard } from './capitalraid.js';
+import { RAIDED, raidCard } from './capitalraid.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
@@ -40,6 +42,8 @@ const HULL_STEP = 0.12;    // the enemies' hull grows this much a sector to CURV
 const HULL_LATE = 0.06;    // …and this much after it…
 const HULL_CAP = 2.5;      // …up to this
 const DAMAGE_STEP = 0.06;  // their damage grows this much a sector to CURVE_TOP
+const BOSS_DAMAGE_STEP = 0.04; // past it a boss's own attacks alone grow on, this much a sector on that scale…
+const BOSS_DAMAGE_CAP = 1.8;   // …up to this
 /** A cleared sector pays this many credits on top of its score. */
 export const SECTOR_CREDITS = 100;
 const NONE = Object.freeze([]);
@@ -150,8 +154,10 @@ export function routeCards(run, perks = NO_PERKS, log = {}) {
     battle ||= fight;
     const drawnMix = isBattle(mixed) && !fight ? SOLO : mixed;
     const mix = withCapital(drawnMix, yourCapital(yours, { side: run.side, mix: drawnMix, planet }));
-    const draw = drawSlot(territories, run.side), territory = territoryFor(draw, run.side, k, mix);
-    const capital = raidCard(raids, { k: level, mix, side: run.side, territory, planet, raids: run.capitalRaids, drawn });
+    const draw = drawSlot(territories, run.side);
+    let territory = territoryFor(draw, run.side, k, mix);
+    const capital = raidCard(raids, { k: level, mix, side: run.side, territory, planet, raids: run.capitalRaids, drawn, slot: draw.drawn });
+    if (capital === RAIDED.bloom) territory = { kind: 'rival', sides: ['bloom'] }; // the Hive-ark's card flies the Bloom's own space
     if (capital) drawn++;
     const solo = territoryFor(draw, run.side, k, SOLO); // where it falls back to, an objective the card rules turn away (see keepObjectives)
     return {
@@ -295,6 +301,13 @@ export const difficulty = (s) => ({
   hull: Math.min(HULL_CAP, 1 + HULL_STEP * (Math.min(s, CURVE_TOP) - 1) + HULL_LATE * Math.max(0, s - CURVE_TOP)),
   damage: 1 + DAMAGE_STEP * (Math.min(s, CURVE_TOP) - 1),
 });
+
+/**
+ * What a boss's own attacks (its hull's and its parts') hit for on top of `difficulty(s).damage`, as a factor: 1 to
+ * CURVE_TOP, and past it that scale grows BOSS_DAMAGE_STEP a sector to BOSS_DAMAGE_CAP (see world.js damageScale).
+ */
+export const bossGrowth = (s) => Math.min(BOSS_DAMAGE_CAP, TOP_DAMAGE + BOSS_DAMAGE_STEP * Math.max(0, s - CURVE_TOP)) / TOP_DAMAGE;
+const TOP_DAMAGE = difficulty(CURVE_TOP).damage; // read every step, so worked out once
 
 /**
  * Each group's role odds. Sector 1 has darts and strafers; rammers and minelayers join in sector 2, snipers and
@@ -713,12 +726,14 @@ export function planWaves(rng, s, environment = null, {
  * `heard` is what you have heard on the radio in the runs before (progress.js `heard`): what is said in this one is added as
  * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return entering({
     seed, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     over: false,
+    brood, // a Bloom pilot's creatures and their places, `{ members, slots }` (see brood.js), or null
+    seeds: NONE, // the kinds of the seed pods collected, hatched as the run banks
     squadronsCleared: 0, // squadron sectors cleared (see sectormix.js), each a point of standing more
     objectivesWon: 0, // objective sectors won and cleared (see objectives.js), each a point of standing more
     defeated: {}, // what the player has destroyed in the sectors behind (see encounters.js)
@@ -773,7 +788,7 @@ export const curveOf = (run) => run.sector - (run.curveLag ?? 0);
 export const curveAfter = (run) => curveOf(run) + (run.battle ? 0 : 1);
 
 /** What a run banks across a sector's legs besides its score (that is `sectorScore`): see foldLeg. */
-const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war'];
+const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war', 'brood', 'seeds'];
 
 /** `run` as it enters its sector, with `entry`: what it had banked then (BANKED), for restartSector. */
 const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) => [k, run[k]])) });
@@ -800,6 +815,8 @@ export function advanceRun(run, sim, card) {
   const { hull, hullMax } = sim.player.dmg;
   return entering({
     ...run,
+    brood: settled(run.brood, sim, true),
+    seeds: [...run.seeds, ...(sim.seeds ?? [])],
     mastery: creditMastery(run, sim),
     planet: card.planet,
     spaceWaves: card.spaceWaves ?? null,
@@ -881,6 +898,8 @@ export function foldLeg(run, sim, leg) {
     rescueCredits: run.rescueCredits + sim.rescue, // …and so is a saved freighter's pay
     war: { ...run.war, met: metWith(run, sim), forced: forcedWith(run, sim) }, // …and what it met of the named pilots, and whether its forced flight has flown
     radio: { ...run.radio, ...sim.radio?.carried },
+    brood: settled(run.brood, sim, false),
+    seeds: [...run.seeds, ...(sim.seeds ?? [])],
     hull: dmg.hull,
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
     consumables: copyCarry(sim.player.consumables),
@@ -891,7 +910,7 @@ export function foldLeg(run, sim, leg) {
       secondaries: secondaries.map(({ slot, charges, rechargeT }) => ({ slot, charges, rechargeT })),
       modules: modules.map(({ slot, active, cooldown }) => ({ slot, active, cooldown })),
       ability: ability ? { id: ability.id, active: ability.active, cooldown: ability.cooldown } : null,
-      wing: sim.wing.filter((w) => w.alive && !w.fusion).map((w) => ({ // one the Bloom fused is lost; one taken, its rider left behind, comes freed
+      wing: sim.wing.filter((w) => w.alive && !w.fusion && !w.brood && !w.spore).map((w) => ({ // one the Bloom fused is lost; one taken, its rider left behind, comes freed
         ship: w.shipId, look: w.look, callsign: w.callsign, temper: { ...w.temper }, hull: w.dmg.hull, shield: w.dmg.shield, flesh: w.dmg.flesh, beacon: w.beacon, // flesh: a Bloom pilot's fused wing's
         kit: w.kit?.plan ?? null, // an elite's kit as planned (see planKit)
         kitState: w.kit ? {
@@ -902,7 +921,8 @@ export function foldLeg(run, sim, leg) {
         job: w.job, called: w.called, built: w.built, gun: w.gun, // a called side fighter's (see abilities.js CALLS)
         pilot: w.mate ? trusting(w.mate, sim.pilotLog) : null, // a squadron mate's who they are (see squadron.js)
       })),
-      beacon: sim.beacon ? { ...sim.beacon } : null,
+      // A spore call whose creatures were all shot down is over.
+      beacon: sim.beacon && !(sim.beacon.spore && !sim.wing.some((w) => w.spore && w.alive)) ? { ...sim.beacon } : null,
     },
   };
 }
@@ -932,10 +952,48 @@ export function sectorOptions(run, { biome = null } = {}) {
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war),
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed).map((m) => trusting(m, run.war.met)),
       radio: airOf(run),
+      // A capital raid is flown solo: the brood stays out of it, as a squadron does.
+      brood: run.brood && !run.capital ? sectorBrood(run.brood.members, run.brood.slots) : null,
+      seeded: run.seeds.length > 0, // a run with a pod in hand finds no more
     },
     surface,
   };
 }
+
+/**
+ * The seed pods of the run hatched into `brood` (null: none flown, so the saved or starting one) as it banks: each a
+ * hatchling while there is room at your rank, else its seed's price in credits. `{ brood, paid, lines }`, the lines
+ * the run-over screen's.
+ */
+function hatchPods(run, sim, progress, brood) {
+  const kinds = [...run.seeds, ...(sim.seeds ?? [])];
+  if (!kinds.length) return { brood, paid: 0, lines: [] };
+  const room = broodRoom(progress);
+  let held = brood ?? broodOf(progress), paid = 0;
+  const lines = kinds.map((kind, i) => {
+    const next = hatch(held, kind, progress.shipSeed + run.seed + i, room);
+    if (!next) {
+      paid += SEEDS[kind].price;
+      return `Your brood is full: a ${kind} seed sold for ${SEEDS[kind].price}`;
+    }
+    held = next;
+    return `A seed pod hatched: ${next.at(-1).name}, a ${kind}`;
+  });
+  return { brood: held, paid, lines };
+}
+
+/** The run's brood as it banks, each creature picked as the Brood page has it now (it may have changed since the launch). */
+function bankBrood(run, sim, progress) {
+  if (!run.brood) return progress.brood;
+  const banked = mergeBrood(settled(run.brood, sim, sim.cleared).members, progress.shipSeed);
+  return banked.map((m) => { // what you chose and bought since the launch is the saved one's
+    const now = progress.brood?.find((x) => x.id === m.id);
+    return now ? { ...m, picked: now.picked, ...Object.fromEntries(Object.keys(BOUGHT).filter((k) => now[k]).map((k) => [k, now[k]])) } : m;
+  }).concat((progress.brood ?? []).filter((m) => !banked.some((b) => b.id === m.id)));
+}
+
+/** The run's brood after what `sim` did with it, and at a sector's end (`ends`) its feeding and regrowing. */
+const settled = (brood, sim, ends) => (brood ? { ...brood, members: settleBrood(brood.members, sim.brood ?? null, ends) } : null);
 
 /**
  * What the run brings a sector's radio (radio.js createRadio) and the facts its lines need (voices/facts.js): what was
@@ -990,7 +1048,7 @@ export const runCredits = (run, sim) => net(earnings(run, sim));
  */
 export function masteryGained(run, sim) {
   const defeated = addCounts(run.defeated, sim.defeated);
-  const bosses = [...Object.keys(BOSS_FROM), ...Object.values(CAPITALS)].reduce((n, id) => n + (Object.hasOwn(defeated, id) ? defeated[id] : 0), 0); // a capital crippled counts as a boss downed
+  const bosses = [...Object.keys(BOSS_FROM), ...Object.values(RAIDED)].reduce((n, id) => n + (Object.hasOwn(defeated, id) ? defeated[id] : 0), 0); // a capital crippled counts as a boss downed
   return run.sectorsCleared + (sim.cleared ? 1 : 0) + bosses;
 }
 
@@ -1151,10 +1209,13 @@ export function endRun(run, sim, progress) {
   const mastery = gains.reduce((m, [ship, gain]) => addMastery(m, ship, gain), progress.mastery);
   const stood = standingGained(run, sim) + war.pay.standing;
   const standing = addStanding(progress.standing, run.side, stood);
+  const pods = hatchPods(run, sim, { ...progress, standing }, bankBrood(run, sim, progress));
   return {
     run: { ...run, over: true },
     progress: {
-      ...progress, credits: progress.credits + credits, best, war: war.war,
+      ...progress, credits: progress.credits + credits + pods.paid, best, war: war.war,
+      // The brood as the run leaves it: only a cleared sector feeds it and counts toward a regrowth.
+      brood: pods.brood,
       stock: bankStock(progress.stock, run.took, sim.player.consumables, addCounts(run.stowed, sim.stowed)),
       defeated: addCounts(progress.defeated, addCounts(run.defeated, sim.defeated)),
       elites: addCounts(progress.elites, addCounts(run.elites, sim.elites)),
@@ -1171,6 +1232,7 @@ export function endRun(run, sim, progress) {
       standing: standing === progress.standing ? null : standingLine(standing, run.side, stood),
       war: war.line,
       word: wordOf(run, sim),
+      pods: pods.lines,
     },
   };
 }
@@ -1239,6 +1301,7 @@ export function mergeSummary(saved) {
     standing: mergeStandingLine(saved.standing),
     war: mergeWarLine(saved.war),
     word: mergeWord(saved.word),
+    pods: Array.isArray(saved.pods) ? saved.pods.filter((l) => typeof l === 'string').slice(0, 5) : [],
     ...(typeof saved.was === 'number' ? { was: n('was') } : {}),
   };
 }

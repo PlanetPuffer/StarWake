@@ -406,6 +406,49 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] A capital falling (a battle, wear its bar down; a raid's finisher): the power going section by section, the
       pods streaming off both flanks and flying on after the split. Are pods ever taken for missiles or enemy fire? Fly
       through them: they slide aside. The same at Low.
+- [ ] The Hive-ark in motion (`npm run shot` shows stills only): raid it and watch 200 off. Do its flesh, sacs,
+  bladders and tendrils breathe slowly without swimming or flickering, and do the veins stay on the skin?
+- [ ] The Hive-ark (a raid card from sector 8 flying for the Compact or Hegemony; `npm run shot -- hive-ark`): does it
+      look alive and readable, the membrane thin enough; do the sacs' roots read and is 8 s fair; do they grow back
+      noticeably; the maw's breath (is it dodgeable); its sounds (all reused); how long the raid takes a person.
+
+## Main batteries (main-batteries)
+
+- [ ] In a fleet battle, watch a capital's big guns as it jumps in: they finish turning to the rival over a few
+      seconds. Does the turn feel heavy enough (10° a second)?
+- [ ] Stand off a flank through a few broadsides: the flashes roll bow to stern, barrels run back and come home, shells
+      leave the barrels. Epic, or cluttered?
+- [ ] Break a section: its battery sags, darker, and stays silent. When the rival falls the rest swing to the nearest enemy, else home.
+- [ ] Fly close along a swung battery: the old barrel line still stops you (see the backlog). Noticeable?
+
+## Guns that turn (living capitals PR 2)
+
+- [ ] A squadron sector with your capital, each side, close to a small gun as fighters attack: does it snap to its shot
+      and then follow smoothly, or twitch? Is it noticeable from your usual distance?
+- [ ] Clear the sector and watch the big guns: do they swing slowly to a lone enemy and back fore and aft, never to you?
+- [ ] The red beacons on the turrets: calm enough, visible enough? They go out with the turret (a raid, Tab+Z).
+- [ ] A fleet battle (Tab+X) watched from a kilometre off, over dark and over the star, High and Low: does a broadside
+      read, without glare? Are the larger shells right close by too?
+- [ ] Break a capital: do its guns stay as they lay as the hull splits?
+
+## The Shepherd (side ships PR 1)
+
+- Buy and fly it for the Compact: does the pack read as your drones and not as a second squadron, with wingmen and
+  without?
+- The drones are small: can you see them go out and come home against a bright planet, a star and a nebula?
+- Firing on and off: does the pack's turning out and coming home feel right?
+- One drone's shot sounds for the pack: enough, or too little?
+- A rival calling you out one on one: the pack holds off. Is that what you expect?
+
+## The Ironclad (side ships PR 3)
+
+- Fly it for the Hegemony: do the turrets read as yours, firing from the flanks and never ahead? Do the charges' spray
+  and the broadside feel like a battleship's, or like noise?
+- Can you turn a flank to a target on purpose, and do the two HUD pips tell you when that side's broadside is ready?
+- The sound: a low thud a charge and a shell. Heavy enough, and too much with four turrets?
+- Hull and turrets against a dark sky, a bright nebula and a star; the muzzles' faint glow when a flank is loaded.
+- It turns as the Wayfarer does: does it still feel heavy, and is a fast dart that circles you a chore to kill?
+- From the chase view, do the engines' flames hide the stern?
 
 ## Sector environments
 
@@ -1089,11 +1132,103 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] Is the burst enough warned when you face away from it (sound only)?
 - [ ] On your MacBook: any more heat during a burst?
 
+## A duel that lasts (branch `duel-length`)
+
+- Fly a squadron duel (a `SQUADRON DUEL` card, sector 4 up): does a pilot who falls back read as that (`KITE FALLS BACK`,
+  the italic, dotted name on the bar), and can you chase them down without it becoming tedious?
+- Does the last ship or two of a side make a fight or a hunt?
+- Are rivals spongy at 2.2 to 2.5 times their usual hull and shield, and does their fire still feel like a threat?
+- Four and a half minutes: too long for a duel you are not winning?
+- Does a mate who falls back say so without sounding as if they have left?
+
 ## The Bastion's doors (living capitals §5.4)
 - [ ] A Hegemony squadron sector with your capital: from a few hundred off its flank, the eight bay doors standing open
       and lit with no enemy near, two shuttles flying in and out without popping, the doors shutting about 4 s after an
       enemy comes within 200 and opening again after it leaves (does that flap in a busy fight, against the shutters?).
       Land, launch and call a wingman home with the doors shut.
+
+## The ringfort's last phase and boss damage (boss offence PR 5)
+
+- [ ] The minefield in a real fight: do the pale, red-lamped mines read from station distance in every sector, and are the
+  faster blink and the arming sound enough to tell that one has woken behind you?
+- [ ] Whether the creeping mines ever reach a pilot who circles at gun range (they cannot from beyond about 225).
+- [ ] The ringfort at a first meeting with its harder flak.
+- [ ] A deep sector (14 up): the bosses' harder hits, the Ironmaw's among them.
+
+## The prism and the Ironmaw move
+
+- [ ] The Ironmaw's haul: the roar is heard, and being hauled at feels like a threat you can fly out of.
+- [ ] The ring closing on its maw: seen in time to turn off the spit and the jaws, with the sound.
+- [ ] The prism's glide reads as stately, not as a dart; its lance still leaves time to get out.
+- [ ] Firing on the prism's face while moving across it: the returned shots are something you can dodge.
+- [ ] Both at a first meeting with a half-fitted ship.
+
+## The scatter gun (scatter-gun)
+
+Buy the scatter gun in the Shop's Weapons and fit it in the Loadout, then start a run; `npm run shot -- scatter` shows
+its states.
+
+- [ ] The pellets read heavy up close and thin far off, against a gunboat at about 100, 250 and 400.
+- [ ] A close kill: the boost bar's flash is seen without looking for it, and reads as "boost back".
+- [ ] The feel of closing in: does a fighter die soon enough at the range you can hold, and does the refill carry you to
+  the next.
+
+## New primaries PR 2 (the Arc caster)
+
+`npm run shot -- arc --sheet` shows the stills; these need eyes and ears on a real run.
+
+- [ ] Shop, flying for a side below rank 3: the Arc caster sits in Primaries after the Needle gun, locked ("Rank 3
+      first · 800"). The Ranks page lists it at rank 3 on every side's ladder. Its Loadout rows read plainly.
+- [ ] Against one ship, trigger held: a violet strike from the firing muzzle to the hit, a spark there and a dry zap.
+      No strobing at 8 a second, the target still clear? On nothing it runs out dimmer toward the end of its reach.
+- [ ] Into a pack of darts or a needlefin shoal: the violet lightning jumping ship to ship, and one soft crackle after
+      the zap. Readable at speed, and not too much at level 5?
+- [ ] Over bright ground (ice): each arc has a darker edge in its side's colour. Yours is the palest, and your strike
+      on nothing is faint there. Good enough to tell yours, allies' and enemies' apart?
+- [ ] From sector 9, an elite strafer with `ARC`: its red arcs leaping from you to your wingmen.
+- [ ] From your rank 3, a wingman or mate carrying it: blue arcs, never onto a rival you have terms with.
+
+## The Brood (PR 2 and 3)
+
+- [ ] The mimic in flight: does it read as a rock shut, and is its opening seen? From the chase camera you see its back.
+- [ ] The jelly's beat and the mimic's shell in motion (the stills cannot show them).
+- [ ] A seed pod in a busy fight: is it noticed and worth flying for?
+- [ ] Falls now come about one every two or three sectors: does a loss feel fair, and the brood still worth having?
+- [ ] The spore call's two creatures: told apart from your own?
+
+## The Brood (PR 1)
+
+- [ ] A Bloom run: do the pale creatures read as yours at a glance in a busy fight, against enemy creatures?
+- [ ] Do they feel like help, not the fight done for you? Is a veilwing elder (wider than your ship) in the way?
+- [ ] Whether one ever falls in real play (scripted flights almost never lose one).
+- [ ] The comms lines ("Vael shrieks: hurt", "Sisk feeds"): often enough, and not too often?
+- The Brood's look in motion (`npm run shot -- brood --side bloom` shows stills): wingbeats and tail at chase view, the
+  swallow when one feeds, the flinch, whether a hatchling and a grown one are told apart in a fight.
+
+## New primaries PR 3 (the Ricochet gun)
+
+`npm run shot -- ricochet --sheet` shows the stills; these need eyes and ears on a real run.
+
+- [ ] Shop, flying for a side below rank 5: the Ricochet gun sits in Primaries after the Arc caster, locked ("Rank 5
+      first · 1,000"). The Ranks page lists it at rank 5. Its Loadout rows read plainly.
+- [ ] Trigger held on a pack: heavy shots with a short crack, a copper streak that turns off one ship into the next, a
+      star of spikes and a falling whine at the turn. Readable at speed, and not too much at 3 a second with level 5?
+- [ ] In an asteroid field and low over ice: slugs glancing off rock and ground. Is the leg after the bounce seen?
+- [ ] Over bright ice: yours, an enemy's red and your wing's colour told apart.
+- [ ] The two sounds against the rail driver's and the pulse blasters': told apart, and the whine not tiring.
+- [ ] From sector 11, an elite gunboat with `RICO` banking slugs between you and your wingmen.
+- [ ] From your rank 5, a wingman or mate carrying it.
+
+## New primaries PR 4 (the Beam carbine redesigned)
+
+`npm run shot -- beam --side compact --sheet` shows the stills; these need eyes and ears on a real run.
+
+- [ ] Trigger held: does the beam read at once from behind the ship? It goes straight ahead, so it is short on screen.
+- [ ] The warm-up: is it seen (wider, a white core) and heard (the hum climbing) at level 1? And at level 5?
+- [ ] Over bright ice on High and on Low: seen without glare, and no flicker while you hold it.
+- [ ] Sweep from one ship to the next: it stays warm. Tap the trigger off and on: little is lost.
+- [ ] The hum over a long fight: not tiring, and it stops when you let go, pause or die.
+- [ ] The BEAM bar above your secondaries: noticed, not in the way.
 
 ## The penetration missile chains
 

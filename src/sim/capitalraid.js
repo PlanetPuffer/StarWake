@@ -9,9 +9,12 @@ import { hullPoint } from './boss.js';
 
 import { SOLO } from './sectormix.js';
 import { SIDE_IDS } from './sides.js';
+import { ROOT } from './hiveark.js';
 
-/** The capital ship each side flies, by its design (see gen/capitalplan.js); a side without one has no raid sectors. */
+/** The capital ship each side flies, by its design (see gen/capitalplan.js): yours, and a fleet battle's. */
 export const CAPITALS = Object.freeze({ compact: 'meridian', hegemony: 'bastion' });
+/** The capital a raid meets in each holder's space: a side's own, and the Bloom's Hive-ark, which is only ever raided. */
+export const RAIDED = Object.freeze({ ...CAPITALS, bloom: 'hiveark' });
 /**
  * The capitals an unaligned pilot meets in a raid: only the Meridian (the coordinating session's ruling on capital
  * ships PR 3, see its "Built"). Every player picks a side on first launch, so an unaligned pilot flies only in tests,
@@ -34,14 +37,15 @@ export const TURRET = 'pdturret', BATTERY = 'terracegun', BAY = 'bay', ENGINE = 
 /** …its sections' fire-control nodes, and the Bastion's coolant lines. */
 export const NODE = 'firenode', COOLANT = 'coolant';
 /** The parts that neither think, fly nor fire: what a gun does each step they need not (see the world's step). */
-export const IDLE_PARTS = Object.freeze(new Set([BAY, ENGINE, EMITTER, NODE, COOLANT]));
+export const IDLE_PARTS = Object.freeze(new Set([BAY, ENGINE, EMITTER, NODE, COOLANT, ROOT]));
 /** Its guns. */
 export const TURRETS = Object.freeze(new Set([TURRET, BATTERY]));
 /**
- * A section's steps in order, each the parts of one role in it: open it (its ring's emitters, its batteries or its
- * coolant lines, whichever it has), silence it (its fire control), gut it (its bay). A step done early stays done.
+ * A section's steps in order, each the parts of one role in it: open it (its ring's emitters or veil glands, its
+ * batteries or its coolant lines, whichever it has), silence it (its fire control), gut it (its bay, and on the
+ * Hive-ark the root a burst sac bares, before the next: see hiveark.js). A step done early stays done.
  */
-export const STEPS = Object.freeze([['shield', EMITTER], ['batteries', BATTERY], ['coolant', COOLANT], ['control', NODE], ['bay', BAY]]
+export const STEPS = Object.freeze([['shield', EMITTER], ['batteries', BATTERY], ['coolant', COOLANT], ['control', NODE], ['root', ROOT], ['bay', BAY]]
   .map(([id, role]) => Object.freeze({ id, role })));
 
 /** A section fallen slows the ship by this share of its full speed… */
@@ -77,8 +81,20 @@ export const NAVY = Object.freeze({ compact: 'aegis', hegemony: 'tether' });
  * fighter. It comes after the win, so the difficulty model does not count it (see tests/curvekit.js raidWaves).
  */
 export const FOLLOWER = group('strafer', 1, true);
+/**
+ * The Hive-ark's: clumps of skimmers bursting from its sacs, with a thin escort of fusions (`fusion`: a wreck of your
+ * rival's the Bloom has taken) and its creatures. The same four calls as SCRAMBLE's.
+ */
+const fusion = (role, count, elite = false) => Object.freeze({ role, count, elite, fusion: true });
+export const HIVE_SCRAMBLE = Object.freeze([
+  Object.freeze([group('skimmer', 3), fusion('strafer', 2)]),
+  Object.freeze([group('skimmer', 3), fusion('strafer', 3, true)]),
+  Object.freeze([group('skimmer', 3), fusion('dart', 4), group('needlefin', 3)]),
+  Object.freeze([group('skimmer', 3), fusion('strafer', 4, true), group('veilwing', 1)]),
+]);
+export const HIVE_FOLLOWER = fusion('strafer', 1, true);
 /** Alarm `k`'s groups (0 the patrol) for a capital flown by `side`. */
-export const scrambleOf = (k, side) => SCRAMBLE[k].map((g) => (g.role === 'navy' ? { ...g, role: NAVY[side] } : g));
+export const scrambleOf = (k, side) => (side === 'bloom' ? HIVE_SCRAMBLE[k] : SCRAMBLE[k].map((g) => (g.role === 'navy' ? { ...g, role: NAVY[side] } : g)));
 
 /** An alarm's group leaves its bay one ship at a time, this long apart… */
 export const LAUNCH_GAP = 0.9;
@@ -127,9 +143,13 @@ export function stepsOf(cap, s) {
     for (const p of cap.parts) {
       if (p.role !== role || sectionOf(p) !== s) continue;
       const key = p.mount.twin ?? p;
-      things.set(key, (things.get(key) ?? true) && !p.alive);
+      things.set(key, (things.get(key) ?? true) && !p.alive && !p.growing); // a sac that can yet grow back is not down
     }
-    if (things.size) out.push({ id, role, down: [...things.values()].filter(Boolean).length, total: things.size });
+    if (!things.size) continue;
+    const down = [...things.values()].filter(Boolean).length;
+    // With none of them standing and not all down, they are a living capital's growing back: nothing to shoot yet.
+    const waiting = down < things.size && !cap.parts.some((p) => p.alive && p.role === role && sectionOf(p) === s);
+    out.push({ id, role, down, total: things.size, ...(waiting && { waiting }) });
   }
   return out;
 }
@@ -205,8 +225,8 @@ export function raidJob(cap, from) {
     if (d < near) [best, near] = [s, d];
   });
   if (best === null) return null;
-  const { id, down, total } = jobOf(cap, best);
-  return { section: best, name: cap.plan.sections[best].name, id, down, total };
+  const { role, ...job } = jobOf(cap, best);
+  return { section: best, name: cap.plan.sections[best].name, ...job };
 }
 
 /**
@@ -229,7 +249,8 @@ export function raidMarks(cap, from, out = []) {
     for (const p of cap.parts) if (p.alive && (p.role === 'coupling' || p.role === 'forge')) out.push(p);
     return out;
   }
-  const engaged = cap.engaged !== null && !cap.fallen.has(cap.engaged) ? cap.engaged : null;
+  // A section with nothing to break until its sacs grow back holds no marks to itself: the others show theirs.
+  const engaged = cap.engaged !== null && !cap.fallen.has(cap.engaged) && !jobOf(cap, cap.engaged)?.waiting ? cap.engaged : null;
   for (let s = 0; s < cap.plan.sections.length; s++) {
     if (cap.fallen.has(s) || (engaged !== null && s !== engaged)) continue;
     const job = jobOf(cap, s);
@@ -248,22 +269,24 @@ export function raidMarks(cap, from, out = []) {
 /**
  * Whether a route card for sector `k` of `mix` (see sectormix.js) held by `territory`, drawn for a pilot of `side` (a
  * side's id, null unaligned), holds a capital raid, and whose: the design of the capital of the side whose space it is
- * (see CAPITALS), or null. Only a solo sector in a rival's space from CAPITAL_RAID_FROM (never a squadron's attack
+ * (see RAIDED), or null. The Bloom's own space being off the route (see territory.js BLOOM_SPACE), its Hive-ark is
+ * met where the map drew the Bloom's slot (`slot`, see drawSlot). Only a solo sector in a rival's space from CAPITAL_RAID_FROM (never a squadron's attack
  * there nor an objective drawn there: a raid is a solo sector), never a planet sector, while the run has met (and the
  * cards beside it hold, `drawn`) fewer than CAPITAL_RAIDS_MOST (`raids` counts both) and none of the cards beside it
  * holds one, with CAPITAL_RAID_ODDS from `rng` (drawn for every card, so one card's draw never shifts another's). Only a side in
- * CAPITALS has one, and an unaligned pilot meets only those in UNALIGNED_MEETS: a Compact pilot meets the Bastion, a
- * Hegemony or an unaligned pilot the Meridian.
+ * RAIDED has one, never your own, and an unaligned pilot meets only those in UNALIGNED_MEETS: a Compact pilot meets the
+ * Bastion or the Hive-ark, a Hegemony pilot the Meridian or the Hive-ark, an unaligned pilot the Meridian.
  */
-export function raidCard(rng, { k, mix, side, territory, planet, raids, drawn = 0 }) {
+export function raidCard(rng, { k, mix, side, territory, planet, raids, drawn = 0, slot = null }) {
   const roll = rng.next();
-  if (k < CAPITAL_RAID_FROM || planet || drawn > 0 || raids >= CAPITAL_RAIDS_MOST || mix.kind !== SOLO.kind || territory.kind !== 'rival') return null;
-  const design = raidCapital(side, territory.sides[0]);
+  const holder = territory.kind === 'rival' ? territory.sides[0] : slot === 'rival2' && territory.kind === 'open' && SIDE_IDS.includes(side) ? 'bloom' : null;
+  if (k < CAPITAL_RAID_FROM || planet || drawn > 0 || raids >= CAPITAL_RAIDS_MOST || mix.kind !== SOLO.kind || holder === null) return null;
+  const design = raidCapital(side, holder);
   return design && roll < CAPITAL_RAID_ODDS ? design : null;
 }
 
 /** The capital a pilot of `side` (null unaligned) meets in a raid in `holder`'s space (see raidCard), or null: none. */
 export function raidCapital(side, holder) {
-  const design = CAPITALS[holder] ?? null;
-  return design && (SIDE_IDS.includes(side) || UNALIGNED_MEETS.has(design)) ? design : null;
+  const design = RAIDED[holder] ?? null;
+  return design && side !== holder && (SIDE_IDS.includes(side) || UNALIGNED_MEETS.has(design)) ? design : null;
 }

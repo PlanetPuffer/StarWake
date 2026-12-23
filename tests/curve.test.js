@@ -1,5 +1,6 @@
 // The difficulty curve's bands (see the spec, docs/superpowers/specs/2026-11-24-difficulty-curve-design.md, "The
 // bands"): every sector to 15 against a stock and a maxed Wayfarer, each a multiple of a stock Wayfarer in sector 3.
+import { followOn } from '../src/sim/guns.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
@@ -12,7 +13,9 @@ import { PLANET_FROM, RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, 
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { BANDS, BREACH_GAIN, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, FLIGHT_CEILING, FLIGHT_CEILING_FROM, flightCost, abilityOf, armedCost, onYou, bossSeconds, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf } from './curvekit.js';
+import { BANDS, BREACH_GAIN, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, FLIGHT_CEILING, FLIGHT_CEILING_FROM, flightCost, abilityOf, armedCost, onYou, bossSeconds, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf, flying, inShip, ranksFor, flownBy } from './curvekit.js';
+import { PERK_CHOICES } from './sidebands.js';
+import { SHIPS } from '../src/sim/progress.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
@@ -360,11 +363,11 @@ const regularsAt = (rank) => rankPerks(rank).squadTier === 'regular';
 const ranked = (lift, rank) => (lift === undefined ? '' : ` as a ${RANK_TITLES[rank]}${rank > 0 && rank < RANK_TITLES.length - 1 ? ' or above' : ''}`);
 for (const side of PILOTS) {
   for (const held of territoriesOf(side)) {
-    const ranks = isSquad(held) ? (held.mix.capital ? CAPITAL_STEPS : RANK_STEPS) : [null];
-    for (const rank of ranks) {
+    const steps = isSquad(held) ? (held.mix.capital ? CAPITAL_STEPS : RANK_STEPS) : [null];
+    for (const [ship, rank] of flownBy(side).flatMap((id) => ranksFor(id, steps).map((r) => [id, r]))) {
       const lift = rank === null ? undefined : rankPerks(rank).allyElites, regulars = rank !== null && regularsAt(rank);
-      test(`the bands hold flying ${side ? `for the ${SIDES[side].short}` : 'unaligned'} in ${named(held)}${ranked(lift, rank)}, its boss sectors and its boss-less ones`, (t) => {
-        const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
+      test(`the bands hold flying ${side ? `for the ${SIDES[side].short}` : 'unaligned'} ${inShip(ship)} in ${named(held)}${ranked(lift, rank)}, its boss sectors and its boss-less ones`, (t) => {
+        const stock = flying(ship, 1, 1, side), maxed = flying(ship, 5, 1, side), gunned = flying(ship, 5, 5, side);
         const shaped = (h, boss) => sectors.map((s) => {
           const waves = sectorWaves(s, { held: h, lift, regulars, you: side });
           return { s, waves, stock: cost(s, stock, { waves, boss: boss(s) }), maxed: cost(s, maxed, { waves, boss: boss(s) }) };
@@ -418,32 +421,40 @@ test('a planet sector\'s space waves are less work than an ordinary sector\'s of
 // Meridian, an unaligned pilot only the Meridian (the coordinating session's ruling, "Built: PR 3"). For each, every
 // band holds over the raid sectors as over any (its parts as the boss's work, its turrets' fire beside its fighters'),
 // and the step into one from that rival's space the sector before is no wall.
-const raidersOf = (side) => territoriesOf(side).filter((h) => !isSquad(h) && h.territory.kind === 'rival' && raidCapital(side, h.territory.sides[0]));
+// The Hive-ark is met where the map drew the Bloom's slot, its card holding the Bloom's space (see capitalraid.js raidCard).
+const BLOOM_CARD = Object.freeze({ territory: Object.freeze({ kind: 'rival', sides: Object.freeze(['bloom']) }), mix: SOLO });
+/** What a pilot can fly into a Hive-ark's card from: its rival's space, or the open space its slot otherwise is. */
+const BLOOM_FROM_HELD = (side) => [heldBy(side, 'rival1', SOLO), heldBy(side, 'open', SOLO)];
+const raidersOf = (side) => [...territoriesOf(side), ...(SIDE_IDS.includes(side) ? [BLOOM_CARD] : [])]
+  .filter((h) => !isSquad(h) && h.territory.kind === 'rival' && raidCapital(side, h.territory.sides[0]));
 
 test("a capital raid is met by a pilot whose rival holds a capital it meets: each playable side the other's, an unaligned pilot only the Meridian", () => {
   const met = Object.fromEntries(PILOTS.map((side) => [side ?? 'unaligned', raidersOf(side).map((h) => h.territory.sides[0])]));
-  assert.deepEqual(met, { unaligned: ['compact'], compact: ['hegemony'], hegemony: ['compact'], bloom: ['compact'] });
+  assert.deepEqual(met, { unaligned: ['compact'], compact: ['hegemony', 'bloom'], hegemony: ['compact', 'bloom'], bloom: ['compact'] });
 });
 
 for (const side of PILOTS) {
   for (const held of raidersOf(side)) {
     const holder = held.territory.sides[0];
-    test(`the bands hold over a capital raid flying ${side ? `for the ${SIDES[side].short}` : 'unaligned'} in ${named(held)}`, (t) => {
-      const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
-      const raids = sectors.filter((s) => s >= CAPITAL_RAID_FROM).map((s) => ({ s, stock: raidCost(s, stock, holder), maxed: raidCost(s, maxed, holder) }));
-      const g = raidCost(12, gunned, holder);
-      t.diagnostic(`sector 12: attrition ${x(raids.find((r) => r.s === 12).maxed.attrition, ref.attrition).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
-      for (const { s, stock: st, maxed: m } of raids) {
-        const band = s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
-        assert.ok(x(m.attrition, ref.attrition) <= band.attrition, `sector ${s}: attrition ${x(m.attrition, ref.attrition).toFixed(2)}×`);
-        assert.ok(x(m.killTime, ref.killTime) <= band.killTime, `sector ${s}: kill time ${x(m.killTime, ref.killTime).toFixed(2)}×`);
-        const before = cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held, you: side }), boss: 0 }).attrition;
-        assert.ok(m.attrition / before <= BANDS.step, `sector ${s}: a wall from ${named(held)} (${((m.attrition / before - 1) * 100).toFixed(1)}%)`);
-        if (s > CAPITAL_RAID_FROM) assert.ok(m.attrition / raidCost(s - 1, maxed, holder).attrition <= stepBand(true), `sector ${s}: a wall from the raid before`);
-        if (s === 8) assert.ok(x(st.attrition, ref.attrition) >= BANDS.upgrades, `upgrades matter: stock sector 8 at ${x(st.attrition, ref.attrition).toFixed(2)}×`);
-      }
-      assert.ok(x(g.attrition, ref.attrition) >= BANDS.gunned, `the gun tracks leave the raid standing: ${x(g.attrition, ref.attrition).toFixed(2)}×`);
-    });
+    for (const ship of flownBy(side)) {
+      test(`the bands hold over a capital raid flying ${side ? `for the ${SIDES[side].short}` : 'unaligned'} ${inShip(ship)} in ${named(held)}`, (t) => {
+        const stock = flying(ship, 1, 1, side), maxed = flying(ship, 5, 1, side), gunned = flying(ship, 5, 5, side);
+        const raids = sectors.filter((s) => s >= CAPITAL_RAID_FROM).map((s) => ({ s, stock: raidCost(s, stock, holder, { side }), maxed: raidCost(s, maxed, holder, { side }) }));
+        const g = raidCost(12, gunned, holder, { side });
+        t.diagnostic(`sector 12: attrition ${x(raids.find((r) => r.s === 12).maxed.attrition, ref.attrition).toFixed(3)}×, gunned ${x(g.attrition, ref.attrition).toFixed(3)}×`);
+        for (const { s, stock: st, maxed: m } of raids) {
+          const band = s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
+          assert.ok(x(m.attrition, ref.attrition) <= band.attrition, `sector ${s}: attrition ${x(m.attrition, ref.attrition).toFixed(2)}×`);
+          assert.ok(x(m.killTime, ref.killTime) <= band.killTime, `sector ${s}: kill time ${x(m.killTime, ref.killTime).toFixed(2)}×`);
+          const from = held === BLOOM_CARD ? BLOOM_FROM_HELD(side) : [held]; // the Bloom's space is off the route
+          const before = Math.min(...from.map((h) => cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: h, you: side }), boss: 0 }).attrition));
+          assert.ok(m.attrition / before <= BANDS.step, `sector ${s}: a wall from ${named(held)} (${((m.attrition / before - 1) * 100).toFixed(1)}%)`);
+          if (s > CAPITAL_RAID_FROM) assert.ok(m.attrition / raidCost(s - 1, maxed, holder, { side }).attrition <= stepBand(true), `sector ${s}: a wall from the raid before`);
+          if (s === 8) assert.ok(x(st.attrition, ref.attrition) >= BANDS.upgrades, `upgrades matter: stock sector 8 at ${x(st.attrition, ref.attrition).toFixed(2)}×`);
+        }
+        assert.ok(x(g.attrition, ref.attrition) >= BANDS.gunned, `the gun tracks leave the raid standing: ${x(g.attrition, ref.attrition).toFixed(2)}×`);
+      });
+    }
   }
 }
 
@@ -470,11 +481,11 @@ test('an escort is met by a side pilot only, in its rival\'s space or open space
 
 for (const side of SIDE_IDS) {
   for (const held of escortsOf(side)) {
-    const ranks = held.mix.wing ? RANK_STEPS : [null];
-    for (const rank of ranks) {
+    const steps = held.mix.wing ? RANK_STEPS : [null];
+    for (const [ship, rank] of flownBy(side).flatMap((id) => ranksFor(id, steps).map((r) => [id, r]))) {
       const lift = rank === null ? 0 : rankPerks(rank).allyElites;
-      test(`the bands hold over an escort flying for the ${SIDES[side].short} in ${escortName(held)}${ranked(rank === null ? undefined : lift, rank)}`, (t) => {
-        const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
+      test(`the bands hold over an escort flying for the ${SIDES[side].short} ${inShip(ship)} in ${escortName(held)}${ranked(rank === null ? undefined : lift, rank)}`, (t) => {
+        const stock = flying(ship, 1, 1, side), maxed = flying(ship, 5, 1, side), gunned = flying(ship, 5, 5, side);
         const of = sectors.map((s) => {
           const waves = escortWaves(s, { held, lift });
           return { s, waves, stock: cost(s, stock, { waves, boss: 0 }), maxed: cost(s, maxed, { waves, boss: 0 }) };
@@ -512,10 +523,10 @@ test('a defend is met by a side pilot only, in its own space (see objectives.js)
 
 for (const side of SIDE_IDS) {
   for (const held of defendsOf(side)) {
-    for (const rank of RANK_STEPS) {
+    for (const [ship, rank] of flownBy(side).flatMap((id) => ranksFor(id, RANK_STEPS).map((r) => [id, r]))) {
       const lift = rankPerks(rank).allyElites;
-      test(`the bands hold over a defend flying for the ${SIDES[side].short} in ${defendName(held)}${ranked(lift, rank)}`, (t) => {
-        const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
+      test(`the bands hold over a defend flying for the ${SIDES[side].short} ${inShip(ship)} in ${defendName(held)}${ranked(lift, rank)}`, (t) => {
+        const stock = flying(ship, 1, 1, side), maxed = flying(ship, 5, 1, side), gunned = flying(ship, 5, 5, side);
         const of = sectors.map((s) => {
           const waves = defendWaves(s, { held, side, lift });
           return { s, waves, stock: cost(s, stock, { waves, boss: 0 }), maxed: cost(s, maxed, { waves, boss: 0 }) };
@@ -557,11 +568,11 @@ test("an intercept is met by a side pilot only, in its rival's space, a border o
 
 for (const side of SIDE_IDS) {
   for (const held of interceptsOf(side)) {
-    const ranks = held.mix.wing ? RANK_STEPS : [null];
-    for (const rank of ranks) {
+    const steps = held.mix.wing ? RANK_STEPS : [null];
+    for (const [ship, rank] of flownBy(side).flatMap((id) => ranksFor(id, steps).map((r) => [id, r]))) {
       const lift = rank === null ? 0 : rankPerks(rank).allyElites;
-      test(`the bands hold over an intercept flying for the ${SIDES[side].short} in ${interceptName(held)}${ranked(rank === null ? undefined : lift, rank)}`, (t) => {
-        const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
+      test(`the bands hold over an intercept flying for the ${SIDES[side].short} ${inShip(ship)} in ${interceptName(held)}${ranked(rank === null ? undefined : lift, rank)}`, (t) => {
+        const stock = flying(ship, 1, 1, side), maxed = flying(ship, 5, 1, side), gunned = flying(ship, 5, 5, side);
         const of = sectors.map((s) => {
           const waves = interceptWaves(s, { held, lift });
           return { s, waves, stock: cost(s, stock, { waves, boss: 0 }), maxed: cost(s, maxed, { waves, boss: 0 }) };
@@ -592,15 +603,15 @@ function firstOf({ territory }) {
 // Each shape into the same shape at most a step; a boss sector into a boss-less border a change of kind (see holdsShapes).
 test('no wall into the first border: from any kind of sector before it, at most 8% up (a boss sector into a boss-less border, the kinds band)', (t) => {
   let most = 0, across = 0;
-  for (const side of PILOTS) {
+  for (const [side, ship] of PILOTS.flatMap((p) => flownBy(p).map((id) => [p, id]))) {
     const kinds = [...territoriesOf(side), ...(SIDE_IDS.includes(side) ? [heldBy(side, 'yours', squad('defence', 3))] : [])];
-    const border = kinds.find((h) => h.territory.kind === 'border'), maxed = pilot(5, 1, side);
+    const border = kinds.find((h) => h.territory.kind === 'border'), maxed = flying(ship, 5, 1, side);
     const attrition = (s, held) => cost(s, maxed, { waves: sectorWaves(s, { held, you: side }), boss: held.finale ? 0 : at(s).boss }).attrition;
     const into = attrition(BORDER_FROM, border), intoFinale = attrition(BORDER_FROM, finaleOf(border));
     for (const before of kinds.filter((h) => h.territory.kind !== 'border')) {
       const was = attrition(BORDER_FROM - 1, before), wasFinale = attrition(BORDER_FROM - 1, finaleOf(before));
       for (const [step, band, what] of [[into / was, BANDS.step, 'boss into boss'], [intoFinale / wasFinale, BANDS.step, 'boss-less into boss-less'], [into / wasFinale, BANDS.step, 'boss-less into boss'], [intoFinale / was, BANDS.kinds, 'boss into boss-less']]) {
-        assert.ok(step <= band, `${side} from ${named(before)}, ${what}: ${((step - 1) * 100).toFixed(1)}%`);
+        assert.ok(step <= band, `${side}${inShip(ship)} from ${named(before)}, ${what}: ${((step - 1) * 100).toFixed(1)}%`);
         if (band === BANDS.step) most = Math.max(most, step);
         else across = Math.max(across, step);
       }
@@ -619,8 +630,8 @@ test('no wall into the first border: from any kind of sector before it, at most 
 // running, so each later one stands a sector further up the curve than the one before it.
 test('over a fleet battle, the sector after it is at most a step above the one before it: a step of one kind, or between kinds', (t) => {
   let most = 0, across = 0, worst = '', wavesOnly = 0, wavesWorst = '';
-  for (const side of SIDE_IDS) { // a battle is a side pilot's (see battleroute.js and run.js offerBattle)
-    const maxed = pilot(5, 1, side), kinds = territoriesOf(side), memo = new Map();
+  for (const [side, ship] of SIDE_IDS.flatMap((p) => flownBy(p).map((id) => [p, id]))) { // a battle is a side pilot's (see battleroute.js and run.js offerBattle)
+    const maxed = flying(ship, 5, 1, side), kinds = territoriesOf(side), memo = new Map();
     const attrition = (s, held, waves = sectorWaves(s, { held }), boss = held.finale ? 0 : at(s).boss) => {
       const key = `${s} ${JSON.stringify(held.mix)} ${JSON.stringify(held.territory)} ${held.finale === true}`;
       if (!memo.has(key)) memo.set(key, cost(s, maxed, { waves, boss }).attrition);
@@ -899,15 +910,16 @@ function bandFigures({ held, of, fin, g, gf }) {
 // driver's for that pilot (no ceiling above the higher of the two, no floor below the lower).
 for (const [side, ids] of Object.entries(PRIMARY_ENVELOPE)) for (const primary of ids) {
   test(`the ${ITEMS[primary].name} for the ${SIDES[side].short} at rank ${rankFor([primary])} is never further outside a band than the scatter gun or the rail driver, in every territory`, (t) => {
-    const rank = rankFor([primary]), rowsOf = (gun) => {
+    const rank = rankFor([primary]), rowsOf = (gun, fit) => {
       const lift = rankPerks(rank).allyElites, regulars = regularsAt(rank);
-      const stock = pilot(1, 1, side, gun), maxed = pilot(5, 1, side, gun), gunned = pilot(5, 5, side, gun);
+      const stock = pilot(1, 1, side, gun, fit), maxed = pilot(5, 1, side, gun, fit), gunned = pilot(5, 5, side, gun, fit);
       return territoriesOf(side).map((held) => {
         const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, regulars), maxed: armedCost(s, maxed, h, lift, regulars) }));
         return bandFigures({ held, of: shaped(held), fin: shaped(finaleOf(held)), g: armedCost(12, gunned, held, lift, regulars), gf: armedCost(12, gunned, finaleOf(held), lift, regulars) });
       });
     };
-    const mine = rowsOf(primary), scatter = rowsOf('scatter'), rail = rowsOf('rail');
+    // The envelope stays at the scatter gun's flat figures: a stronger one loosens nothing.
+    const mine = rowsOf(primary), scatter = rowsOf('scatter', { flat: true }), rail = rowsOf('rail');
     territoriesOf(side).forEach((held, i) => {
       const m = mine[i], a = scatter[i], b = rail[i];
       t.diagnostic(`${named(held)}: ${Object.entries({ ...m.ceilings, ...m.floors }).map(([k, v]) => `${k} ${v.toFixed(3)}`).join(', ')}`);
@@ -967,9 +979,35 @@ for (const [finale, shape] of SHAPE_NAMES) test(`each new primary held to the ba
   }
 });
 
+// The sides' gear parity on the new primaries, as for common gear (the new primaries design, §7): each side on the new
+// primary its refit leans to, as a gain over the pulse blasters in sector 12, within 5% of the other side's; the Bloom,
+// which leans to no kind, on the Arc caster within 5% of the Compact's.
+for (const [finale, shape] of SHAPE_NAMES) test(`neither side's new primary is worth more than the other's, ${shape}: within 5%`, (t) => {
+  const compact = gearGain('compact', 'arccaster', {}, finale);
+  for (const [side, id] of [['hegemony', 'needlegun'], ['hegemony', 'ricochet'], ['bloom', 'arccaster']]) {
+    const gain = gearGain(side, id, {}, finale);
+    t.diagnostic(`${SIDES[side].short} on the ${ITEMS[id].name}: ×${gain.toFixed(4)} (the Compact on the Arc caster ×${compact.toFixed(4)})`);
+    assert.ok(Math.abs(gain / compact - 1) <= 0.05, `${side} ${id} ×${gain.toFixed(3)} against ×${compact.toFixed(3)}`);
+  }
+});
+
+test("the model takes the Arc caster at its strike times what its leaps reach (guns.js followOn), and every other gun as before", () => {
+  const raw = (id) => statsFor(id, 5).rate * statsFor(id, 5).damage;
+  const arc = pilot(5, 1, 'compact', 'arccaster'), pulse = pilot(5, 1, 'compact');
+  assert.equal(arc.kind, 'energy');
+  assert.ok(Math.abs(arc.dps / pulse.dps - (raw('arccaster') * followOn(statsFor('arccaster', 5))) / raw('pulse')) < 1e-9);
+});
+
+test("the model takes the Ricochet gun at its hit times what its bounces reach (guns.js followOn)", () => {
+  const raw = (id) => statsFor(id, 5).rate * statsFor(id, 5).damage;
+  const rico = pilot(5, 1, 'hegemony', 'ricochet'), scatter = pilot(5, 1, 'hegemony', 'scatter');
+  assert.equal(rico.kind, 'kinetic');
+  assert.ok(Math.abs(rico.dps / scatter.dps - (raw('ricochet') * followOn(statsFor('ricochet', 5))) / (raw('scatter') * statsFor('scatter', 5).pellets)) < 1e-9);
+});
+
 test("the model takes the Needle gun at its damage a second, as every gun: its homing earns nothing there", () => {
   const raw = (id) => statsFor(id, 5).rate * statsFor(id, 5).damage;
-  const needle = pilot(5, 1, 'hegemony', 'needlegun'), scatter = pilot(5, 1, 'hegemony', 'scatter');
+  const needle = pilot(5, 1, 'hegemony', 'needlegun'), scatter = pilot(5, 1, 'hegemony', 'scatter', { flat: true }); // no falloff to rate
   assert.equal(needle.kind, 'kinetic');
   assert.ok(Math.abs(needle.dps / raw('needlegun') - scatter.dps / (raw('scatter') * statsFor('scatter', 5).pellets)) < 1e-9);
   assert.equal(needle.ramp, null);
@@ -993,8 +1031,8 @@ test('the model takes a ramped gun at its average over the fire it is held for, 
   assert.equal(rampAverage(1.5, 3), 0.75);
   assert.equal(rampAverage(6, 3), 0.25);
   const driver = pilot(5, 1, 'hegemony', 'massdriver'), carbine = pilot(5, 1, 'compact', 'beamcarbine');
-  assert.equal(driver.ramp.held, 'wave');
-  assert.equal(carbine.ramp.held, 'ship');
+  assert.deepEqual([driver.ramp.fill, carbine.ramp.fill], [statsFor('massdriver', 5).spinUp, statsFor('beamcarbine', 5).warmUp]);
+  assert.ok(Math.abs(carbine.ramp.open / carbine.dps - statsFor('beamcarbine', 5).warmFloor) < 1e-9, 'it opens at its floor');
   const flat = (p, dps = p.dps) => ({ ...p, dps, ramp: null });
   for (const p of [driver, carbine]) {
     const ramped = armedCost(12, p).killTime;
@@ -1150,6 +1188,22 @@ test(`a sector with a rival flight is at most ${FLIGHT_CEILING}× the kill time 
         return `${n}: ${kill.toFixed(2)}/${attrition.toFixed(2)}${held ? '' : ' (not held)'}`;
       });
       t.diagnostic(`sector ${s} ${name} (${c.killTime.toFixed(0)} s without): ${row.join('  ')}`);
+    }
+  }
+});
+
+// The side ships design, §10, Parity: a side ship is held against its side's best ship that holds every band, which
+// `node tests/tools/sideships.mjs ships` re-finds; its gain within SIDE_PARITY of that ship's, sector 12 maxed.
+const BEST_SHIP = { compact: 'wayfarer', hegemony: 'nightjar' };
+const SIDE_PARITY = 0.035;
+
+for (const [side, best] of Object.entries(BEST_SHIP)) test(`the ${SIDES[side].name}'s side ship is worth within ${SIDE_PARITY * 100}% of its ${best}`, (t) => {
+  for (const ship of flownBy(side).filter((id) => id !== 'wayfarer')) {
+    for (const perks of [[], ...(SHIPS[ship].perks.length ? PERK_CHOICES : [])]) {
+      const gain = armedCost(12, flying(best, 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side, perks)).attrition;
+      const label = `${ship} ${perks.join('') || 'no perks'} ×${gain.toFixed(3)}`;
+      t.diagnostic(label);
+      assert.ok(Math.abs(gain - 1) <= SIDE_PARITY, `${label} the ${best}`);
     }
   }
 });

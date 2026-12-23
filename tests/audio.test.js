@@ -6,9 +6,9 @@ import { createStorage } from '../src/platform/storage.js';
 
 const METHODS = [
   'resume', 'suspend', 'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setMuted',
-  'lockTick', 'lockTone', 'lockWarn', 'paint', 'missile', 'setCharge', 'beam', 'flak', 'mineDrop', 'mineArm', 'emp',
+  'lockTick', 'lockTone', 'lockWarn', 'paint', 'missile', 'setCharge', 'beam', 'setCarbine', 'flak', 'mineDrop', 'mineArm', 'emp',
   'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'waveHorn', 'bossAlarm', 'gateChime', 'warp', 'heatRoar', 'pickup',
-  'setMusic', 'setIntensity', 'flares', 'breach', 'spray', 'spores', 'needle', 'hail',
+  'setMusic', 'setIntensity', 'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'hail',
 ];
 
 function exercise(audio) {
@@ -36,6 +36,8 @@ function exercise(audio) {
     audio.missile(6);
     audio.setCharge(0.8);
     audio.setCharge(0);
+    audio.setCarbine(0.4);
+    audio.setCarbine(null);
     audio.beam();
     audio.flak();
     audio.mineDrop();
@@ -226,7 +228,7 @@ test('every weapon, hit, blast and passage has a sound of its own', () => {
     sealedHullHit: () => audio.hit(false, 1, 'sealed'), bossSeal: () => audio.bossSeal(),
     warp: () => audio.warp(), heatRoar: () => audio.heatRoar(),
     flares: () => audio.flares(), breach: () => audio.breach(1), lockWarn: () => audio.lockWarn(0),
-    spray: () => audio.spray(), spores: () => audio.spores(1), needle: () => audio.needle(),
+    spray: () => audio.spray(), spores: () => audio.spores(1), needle: () => audio.needle(), arc: () => audio.arc(), arcLeap: () => audio.arcLeap(1), ricochetFire: () => audio.ricochetFire(), ricochet: () => audio.ricochet(1),
   };
   const prints = {};
   for (const [name, play] of Object.entries(sounds)) {

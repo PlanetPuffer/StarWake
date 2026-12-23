@@ -96,7 +96,7 @@ test('loadoutRows lists primary, secondaries, shield and modules in panel order'
   ]);
   const shown = (loadout, group, slot = 0) => loadoutRows(mergeLoadout(loadout), TUNING_DEFAULTS, BASE_SHIP).find((r) => r.group === group && r.slot === slot);
   assert.deepEqual(shown({ primary: { id: 'scatter', level: 1 } }, 'primary').stats,
-    [['Fire rate', '2.2 /s'], ['Damage per pellet', '6'], ['Pellets', '8'], ['Range', '300']]);
+    [['Fire rate', '2.2 /s'], ['Pellet damage up close', '6.8'], ['Pellet damage at full reach', '3'], ['Pellets', '8'], ['Range', '400']]);
   assert.deepEqual(shown({ primary: { id: 'rail', level: 5 } }, 'primary').stats, [['Fire rate', '2 /s'], ['Damage', '90'], ['Pierces', '4']]);
   assert.deepEqual(shown({ shield: { id: 'nova', level: 1 } }, 'shield').stats,
     [['Capacity', '90'], ['Recharge delay', '3 s'], ['Recharge rate', '25 /s'], ['Shockwave damage', '40'], ['Shockwave radius', '40']]);
@@ -221,8 +221,8 @@ test('the flares and the penetration missile show their numbers', async () => {
 test("the loadout panel's primary numbers are the ship's gun", async () => {
   const { loadoutRows } = await import('../src/ui/loadout.js');
   const primary = (ship) => loadoutRows(mergeLoadout({ primary: { id: 'scatter', level: 1 } }), TUNING_DEFAULTS, ship).find((r) => r.group === 'primary').stats;
-  assert.deepEqual(primary(BASE_SHIP), [['Fire rate', '2.2 /s'], ['Damage per pellet', '6'], ['Pellets', '8'], ['Range', '300']]);
-  assert.deepEqual(primary({ ...BASE_SHIP, fireRate: 1.5, damage: 2, range: 1.2 }), [['Fire rate', '3.3 /s'], ['Damage per pellet', '12'], ['Pellets', '8'], ['Range', '360']]);
+  assert.deepEqual(primary(BASE_SHIP), [['Fire rate', '2.2 /s'], ['Pellet damage up close', '6.8'], ['Pellet damage at full reach', '3'], ['Pellets', '8'], ['Range', '400']]);
+  assert.deepEqual(primary({ ...BASE_SHIP, fireRate: 1.5, damage: 2, range: 1.2 }), [['Fire rate', '3.3 /s'], ['Pellet damage up close', '13.6'], ['Pellet damage at full reach', '6'], ['Pellets', '8'], ['Range', '480']]);
 });
 
 test("the loadout panel's secondary and module numbers are the ship's, as the sim arms them", async () => {
@@ -254,10 +254,11 @@ test("the loadout rows show each side gear item's numbers", async () => {
   };
   const rows = loadoutRows(l, TUNING_DEFAULTS, BASE_SHIP);
   const labels = (id) => rows.find((r) => r.id === id).stats.map(([label]) => label);
-  assert.deepEqual(labels('beamcarbine'), ['Fire rate', 'Damage', 'Focused', 'Focus time', 'Range']);
+  assert.deepEqual(labels('beamcarbine'), ['Fire rate', 'Damage', 'Start damage', 'Warm-up', 'Range']);
   assert.deepEqual(labels('siegemortar'), ['Damage', 'Burst radius', 'Range', 'Charges', 'Recharge']);
   assert.deepEqual(labels('refractor'), ['Capacity', 'Recharge delay', 'Recharge rate', 'Turned back']);
   assert.equal(rows.find((r) => r.id === 'refractor').stats[3][1], '50%');
+  assert.deepEqual(rows.find((r) => r.id === 'beamcarbine').stats.map(([, v]) => v), ['10 /s', '8.2', '4.1', '0.6 s', '450']);
   const driver = loadoutRows({ ...l, primary: { id: 'massdriver', level: 1 } }, TUNING_DEFAULTS, BASE_SHIP).find((r) => r.id === 'massdriver');
   assert.deepEqual(driver.stats.map(([label]) => label), ['Fire rate', 'Opening rate', 'Damage', 'Spin-up', 'Range']);
   const bloom = loadoutRows({ ...l, primary: { id: 'acidsprayer', level: 1 }, secondaries: [{ id: 'sporepod', level: 1 }, null, null, null] }, TUNING_DEFAULTS, BASE_SHIP);

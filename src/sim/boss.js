@@ -79,9 +79,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, cooldown: 5, passes: 2, arc: (300 * Math.PI) / 180, split: 5, fire: 1, range: 380, shatters: true }),
   ]),
   ironmaw: Object.freeze([
-    Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, spew: 5, blade: 7, slam: Infinity, fire: 1, range: 380 }),
-    Object.freeze({ at: 0.6, rail: 6, launch: 9, machines: 2, spew: 4, blade: 6, slam: Infinity, fire: 0.7, range: 380 }),
-    Object.freeze({ at: 0.3, rail: 4.5, launch: 7, machines: 2, spew: 3.5, blade: 5, slam: 6, fire: 0.5, range: 300 }),
+    Object.freeze({ at: 1, rail: 8, launch: 12, machines: 1, spew: 7, blade: 7, slam: Infinity, fire: 1, range: 380 }),
+    Object.freeze({ at: 0.6, rail: 6, launch: 9, machines: 2, spew: 6, blade: 6, slam: Infinity, fire: 0.7, range: 380 }),
+    Object.freeze({ at: 0.3, rail: 4.5, launch: 7, machines: 2, spew: 5, blade: 5, slam: 6, fire: 0.5, range: 300 }),
   ]),
   ovarch: Object.freeze([
     Object.freeze({ at: 1, brood: 12, clutch: Infinity, spray: Infinity, lob: 4, burst: 14, fire: 1, range: 260 + OVARCH_GROWN }),
@@ -94,7 +94,7 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, period: 7, fling: 3.5, collapse: Object.freeze({ drift: 25, reach: 1500, grow: 3, most: 2.4 }), fire: 0.5, range: 600 }),
   ]),
 });
-export const SEAT = { pdturret: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
+export const SEAT = { pdturret: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 

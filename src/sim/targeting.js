@@ -62,8 +62,12 @@ const fixed = (e) => riding(e) || Boolean(e.grounded);
 
 const NOTHING = Object.freeze([]);
 
+/** Whether `e` is a boss's hull that nothing gets through for now (see staying.js). */
+export const sealed = (sim, e) => e === sim.boss && e.dmg.shield <= 0 && e.dmg.staying?.seal > 0;
+
 /**
- * The player's targeting in `sim`: `pick` chooses `player.target`, `paintable` what the swarm may paint next. The world hands in its own tests of what stops a bolt: `capitalEntry` (hulls), `groundHit` (null in
+ * The player's targeting in `sim`: `pick` chooses `player.target`, `paintable` what the swarm may paint next, `reaches`
+ * answers for what else fires by itself. The world hands in its own tests of what stops a bolt: `capitalEntry` (hulls), `groundHit` (null in
  * space) and `obstaclesAt(middle, radius, out)`.
  */
 export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, boltRadius, hitScale }) {
@@ -249,14 +253,14 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
     if (!current) return;
     const tooFar = (past(current) && current.flight.position.distanceTo(pos) - current.radius > longest) // your weapon chosen may still reach
       || (current.role === FORGE && current.flight.position.distanceTo(pos) > FORGE_REACH); // its heat turns away the rest
-    player.why = sealed(current) ? 'sealed' : tooFar ? 'far' : null;
+    player.why = sealed(sim, current) ? 'sealed' : tooFar ? 'far' : null;
   }
 
-  /** A boss's hull that nothing gets through for now (see staying.js). */
-  const sealed = (e) => e === sim.boss && e.dmg.shield <= 0 && e.dmg.staying?.seal > 0;
+  /** Whether a shot from `from` could reach `e`: nothing that stops one is in the way. */
+  const reaches = (from, e) => look(from, e);
 
   /** How far a secondary of numbers `st` reaches: its range, or its speed over its life; 0 with none. */
   const reachOf = (st) => st?.range ?? (st?.speed && st.life ? st.speed * st.life : 0);
 
-  return { pick, paintable };
+  return { pick, paintable, reaches };
 }

@@ -2,33 +2,87 @@
 // shield, each in a quiet arena.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { statsFor } from '../src/sim/arsenal.js';
-import { DT, arena, controls, dartAhead, run } from './simkit.js';
+import { DT, arena, controls, dartAhead, landed, run } from './simkit.js';
 
 const shotsOf = (events) => events.filter((e) => e.type === 'shot' && e.owner === 'player').length;
 
-test('a beam carbine shot strikes at once, within its short reach, and burns harder held on its target', () => {
+test('a beam carbine tick strikes at once within its reach, from the middle of the guns, and hits harder once warm', () => {
   const sim = arena({ primary: { id: 'beamcarbine', level: 1 } });
   const dart = dartAhead(sim, 300);
-  sim.step(DT, controls(sim, { fire: true }));
-  let kinds = [];
-  sim.projectiles.forEachActive((b) => kinds.push(b.kind));
-  assert.deepEqual(kinds, ['beamlet']);
-  run(sim, 0.1, () => controls(sim, { fire: true }));
-  assert.ok(dart.dmg.hull < 1000, 'hit within a tenth of a second at 300');
+  const muzzles = [];
+  for (let i = 0; i < 30; i++) {
+    sim.step(DT, controls(sim, { fire: true }));
+    for (const e of sim.drainEvents()) if (e.type === 'shot' && e.owner === 'player') muzzles.push(e.pos.clone().sub(sim.player.flight.position));
+    if (i === 0) {
+      const kinds = [];
+      sim.projectiles.forEachActive((b) => kinds.push(b.kind));
+      assert.deepEqual(kinds, ['beamlet']);
+    }
+  }
+  assert.ok(dart.dmg.hull < 1000, 'hit at once at 300');
+  assert.ok(muzzles.length >= 3 && muzzles.every((m) => Math.abs(m.x) < 1e-6), `one muzzle on the centre line: ${muzzles.map((m) => m.x.toFixed(2))}`);
   const st = statsFor('beamcarbine', 1);
-  run(sim, st.focusTime, () => controls(sim, { fire: true }));
-  assert.equal(sim.player.primary.ramp, 1, 'focused');
+  run(sim, st.warmUp, () => controls(sim, { fire: true }));
+  assert.equal(sim.player.primary.ramp, 1, 'warm');
   const before = dart.dmg.hull;
-  run(sim, 0.5, () => controls(sim, { fire: true }));
-  const focusedLoss = before - dart.dmg.hull;
+  run(sim, 1, () => controls(sim, { fire: true }));
+  const warmLoss = before - dart.dmg.hull;
   const fresh = arena({ primary: { id: 'beamcarbine', level: 1 } }), other = dartAhead(fresh, 300);
-  run(fresh, 0.5, () => controls(fresh, { fire: true }));
-  assert.ok(focusedLoss > 1.4 * (1000 - other.dmg.hull), `focused ${focusedLoss} against fresh ${1000 - other.dmg.hull}`);
+  run(fresh, 0.2, () => controls(fresh, { fire: true }));
+  assert.ok(warmLoss / 1 > 1.2 * (1000 - other.dmg.hull) / 0.2, `warm ${warmLoss} a second against cold ${(1000 - other.dmg.hull) / 0.2}`);
   const far = arena({ primary: { id: 'beamcarbine', level: 1 } }), out = dartAhead(far, st.range + 100);
   run(far, 1, () => controls(far, { fire: true }));
   assert.equal(out.dmg.hull, 1000, 'out of reach');
+});
+
+test('the beam carbine stays warm sweeping from one ship to another and over empty sky, and two runs of one seed are the same', () => {
+  const play = () => {
+    const sim = arena({ primary: { id: 'beamcarbine', level: 1 } });
+    const a = dartAhead(sim, 250), b = dartAhead(sim, 250, 1);
+    const log = [];
+    for (let i = 0; i < 120; i++) {
+      const at = i < 60 ? a : i < 90 ? b : null;
+      sim.step(DT, controls(sim, { fire: true, ...(at ? { aimDir: at.flight.position.clone().sub(sim.player.flight.position).normalize() } : {}) }));
+      for (const e of sim.drainEvents()) log.push(`${e.type} ${e.pos?.toArray() ?? ''}`);
+      if (i >= 40) assert.equal(sim.player.primary.ramp, 1, `step ${i}`);
+    }
+    return { log, hull: [a.dmg.hull, b.dmg.hull] };
+  };
+  assert.deepEqual(play(), play());
+});
+
+test("each beam carbine tick's end is recorded for the view, and a mirror plate's turned tick is marked so", () => {
+  const sim = arena({ primary: { id: 'beamcarbine', level: 1 } });
+  const dart = dartAhead(sim, 200);
+  run(sim, 0.3, () => controls(sim, { fire: true }));
+  const { ring, count } = sim.projectiles.strikes;
+  assert.ok(count > 0);
+  const k = ring[(count - 1) % ring.length];
+  assert.equal(k.kind, 'beamlet');
+  assert.ok(k.hit && k.to.distanceTo(dart.flight.position) < 12 && !k.turned, `ends on the ship: ${k.to.distanceTo(dart.flight.position).toFixed(1)}`);
+
+  const plated = arena({ primary: { id: 'beamcarbine', level: 1 } });
+  const at = plated.player.flight.position.clone().add(new Vector3(0, 0, -100));
+  const face = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(0, 0, 1));
+  const plate = landed(plated.spawnEnemy('reflector', at.clone(), face));
+  run(plated, 0.5, () => {
+    plate.flight.position.copy(at);
+    plate.flight.quaternion.copy(face);
+    return controls(plated, { fire: true });
+  });
+  const { strikes } = plated.projectiles;
+  assert.ok(strikes.ring.slice(0, strikes.count).some((s) => s.kind === 'beamlet' && s.turned), 'a tick the plate turned back');
+});
+
+test('a beam carbine hurts to the end of the range its card gives', () => {
+  for (const level of [1, 5]) {
+    const sim = arena({ primary: { id: 'beamcarbine', level } });
+    const dart = dartAhead(sim, statsFor('beamcarbine', level).range - 5);
+    run(sim, 1, () => controls(sim, { fire: true }));
+    assert.ok(dart.dmg.hull < 1000, `level ${level}`);
+  }
 });
 
 test('the mass driver fires faster the longer the trigger is held', () => {
@@ -95,15 +149,6 @@ test('a standard shield turns nothing back, and a refractor with its shield down
     assert.ok(!events.some((e) => e.type === 'refract'), shield);
     assert.equal(shooter.dmg.hull, 1000, shield);
   }
-});
-
-test('the beam carbine does not focus on a target beyond its reach, however long it is held there', () => {
-  const sim = arena({ primary: { id: 'beamcarbine', level: 1 } });
-  const { range } = statsFor('beamcarbine', 1);
-  const far = dartAhead(sim, range * 2);
-  run(sim, 2, () => controls(sim, { fire: true }));
-  assert.equal(sim.player.target, far, 'it is the target');
-  assert.equal(sim.player.primary.ramp, 0);
 });
 
 test('a refractor leads its return onto a moving shooter', () => {

@@ -93,7 +93,7 @@ export const FIRE_LIGHT = 'vec3( 1.0, 0.42, 0.12 )', EMBER = 'vec3( 1.35, 0.37, 
 /** The points' kinds, after the lamps' (see capitallife.js LAMP). */
 export const FIRE = Object.freeze({ smoke: 4, flame: 5, weld: 6, worklight: 7 });
 /** Points a breach at each quality. */
-const POINTS = Object.freeze({ high: { smoke: 13, flame: 14 }, low: { smoke: 7, flame: 5 } });
+const POINTS = Object.freeze({ high: { smoke: 13, flame: 14 }, low: { smoke: 6, flame: 4 } });
 /** A puff of smoke lasts so long, rises so far off the hull and drifts so far astern; a flame lasts so long and stands so tall. */
 const SMOKE_LIFE = 6.5, SMOKE_RISE = 52, SMOKE_ASTERN = 70, FLAME_LIFE = 0.9, FLAME_TALL = 16;
 
@@ -262,8 +262,9 @@ export function createBreaches(cap, uniforms) {
     step(time, dt, crews) {
       if (!parts.length) return;
       for (let i = 0; i < parts.length; i++) {
+        if (parts[i].regrownAs) parts[i] = parts[i].regrownAs; // a Hive-ark's sac grown back in its place
         const part = parts[i], dead = part.alive ? 0 : 1;
-        if (dead === down[i]) continue;
+        if (dead === down[i] || part.growing) continue; // a Hive-ark's sac that may grow back leaves its root to be seen, no fire
         down[i] = dead;
         if (!part.mount) continue;
         if (dead) open(i, time);

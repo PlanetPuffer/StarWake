@@ -3,13 +3,14 @@
 // quicker of straight at the hull and guards first (marked g), the median of the seeds.
 //
 //   node tests/tools/bossfights.mjs [<boss> …] [--src <folder>] [--sector N[,N]] [--seeds N] [--loadout a,b] [--taken] [--mortal]
-//                                   [--set '{"knee":{"carrier":0.03},"hull":{"carrier":1300}}']
+//                                   [--share 0.5] [--set '{"knee":{"carrier":0.03},"hull":{"carrier":1300}}']
 //
 // With no boss named, all eight, at the first of sectors 1, 4, 8 and 12 each can come at, then 12 (the table of the
 // spec's §1), 3 seeds. `--src` is another checkout's `src`, to compare; `--set` tries a boss's knee or hull before the
 // source is changed; `--taken` adds the damage the pilot, who never dodges, took; `--mortal` flies the ship with its own
 // hull and gives, after the time, how many of the seeds it won (the rest it died in). One boss takes about a minute.
-// The last columns are the poorest loadout over the best of the eight. tests/bosstime.test.js holds the limits.
+// `--share 0.5` lands only that part of every hit, a stand-in for a pilot who dodges the rest. The last columns are the
+// poorest loadout over the best of the eight. tests/bosstime.test.js holds the limits.
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { LIGHTER, LOADOUTS, SURVEY_FROM, loadFights, spreadOf } from '../bosstimekit.js';
@@ -37,7 +38,7 @@ for (const role of bosses.length ? bosses : Object.keys(SURVEY_FROM)) {
   const sectors = opts.sector ? opts.sector.split(',').map(Number) : [SURVEY_FROM[role], 12];
   for (const sector of sectors) {
     const row = names.map((name) => {
-      const runs = Array.from({ length: seeds }, (_, k) => quickest(role, name, { sector, seed: k + 1, mortal: opts.mortal }));
+      const runs = Array.from({ length: seeds }, (_, k) => quickest(role, name, { sector, seed: k + 1, mortal: opts.mortal, share: Number(opts.share ?? 1) }));
       return { ...middle(runs), wins: runs.filter((r) => r.time < Infinity).length };
     });
     const spread = spreadOf(row.filter((_, k) => LOADOUTS[names[k]]).map((r) => r.time));

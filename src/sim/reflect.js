@@ -10,7 +10,7 @@
  * Turn pool slot `bolt` at `at` onto unit direction `dir` at its own speed, as `owner`'s shot (an enemy's unless
  * named) from ship `source` under `rule`: its damage `rule.damage` of what it was and of kind `kind` (untyped unless
  * named: every enemy hit on your side is), one ship left to hit and none hit yet, `rule.life` seconds to fly. Its look
- * (`kind` in the pool) stays, and a Needle dart drops its target. A refractor shield turns enemy bolts back as the player's (see world.js collideBolts).
+ * (`kind` in the pool) stays, a Needle dart drops its target, an arc its leaps and a Ricochet slug its bounces. A refractor shield turns enemy bolts back as the player's (see world.js collideBolts).
  */
 export function reflectBolt(bolt, at, dir, rule, source, owner = 'enemy', kind = null) {
   const speed = bolt.vel.length();
@@ -19,6 +19,7 @@ export function reflectBolt(bolt, at, dir, rule, source, owner = 'enemy', kind =
   bolt.vel.copy(dir).multiplyScalar(speed);
   bolt.owner = owner;
   bolt.damage *= rule.damage;
+  bolt.taper = null; // turned back, it keeps what it struck with
   bolt.damageKind = kind;
   bolt.pierce = 1;
   bolt.burst = 0; // a shell turned back must strike, as any shot of yours
@@ -27,4 +28,6 @@ export function reflectBolt(bolt, at, dir, rule, source, owner = 'enemy', kind =
   bolt.source = source;
   bolt.life = rule.life;
   bolt.target = null; // a turned dart homes no more
+  bolt.leaps = 0;     // and a turned arc leaps no more
+  bolt.bounces = 0;   // nor a turned slug bounce
 }

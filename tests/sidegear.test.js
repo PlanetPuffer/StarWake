@@ -7,7 +7,7 @@ import { ALLY_KIT, aceKitAt, planKit } from '../src/sim/kits.js';
 import { createRng } from '../src/core/rng.js';
 import { PRICES, armedLoadout, buy, chooseSide, mergeProgress, ownedIds, priceOf, startingProgress } from '../src/sim/progress.js';
 import { PLAYABLE_SIDES, STANDING_RANKS } from '../src/sim/sides.js';
-import { DEFAULT_LOADOUT } from '../src/sim/loadout.js';
+import { DEFAULT_LOADOUT, mergeLoadout } from '../src/sim/loadout.js';
 
 /** A rich pilot flying for `side` at standing `rank`, owning `items` at level 1. */
 function pilot(side, rank, items = []) {
@@ -129,4 +129,10 @@ test('no kit, an enemy\'s or a wingman\'s, ever carries side gear', () => {
       }
     }
   }
+});
+
+test('a save from before the held beam loads its carbine as it was', () => {
+  const save = { side: 'compact', items: { beamcarbine: 3 } };
+  assert.equal(mergeProgress(save, 1).items.beamcarbine, 3);
+  assert.deepEqual(mergeLoadout({ primary: { id: 'beamcarbine', level: 3 } }).primary, { id: 'beamcarbine', level: 3 });
 });

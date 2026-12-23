@@ -136,3 +136,102 @@ Semver: minor each.
 - A regrown member restarts as a hatchling but keeps bought upgrades.
 - The brood flies in every Bloom sector (the waves grow to answer it).
 - The abilities, not the brood, come down if the two together break a band.
+
+## Built: PR 1, the Brood
+
+### What had gone stale, and what was built instead
+
+- **Who flies them (§1 against §4).** §1 flew each on its own AI "as 4b's called ships are"; §4 as squadron mates.
+  Built as §4: wing ships (`src/sim/broodwing.js`), so they have `wing.js`'s habits, the squadron's wait for your
+  first shot and hunting by turns (`pairs.js`, added since this spec), and its downing.
+- **Their attacks.** A veilwing does not rake and a needlefin does not nip: all three spit acid with the wing's
+  flying, each in its own rhythm (needlefin quick, veilwing slow and heavy) and the same damage a second.
+- **How you get three (§2).** Only the first skimmer was free and the rest came with seeds, which are PR 3. Until
+  then a brood starts with one of each kind, two picked. The 4th and 5th members wait for seeds.
+- **Food (§3).** `TIER_XP`'s thresholds (4, 12), fed once a sector flown alive and twice if it ate there (a kill of
+  its own, or an enemy's wreck within 300 while it has prey). Food per kill would have made an elder in one
+  sector. In scripted flights every creature ate every sector, so it is in effect 2 a sector: grown after 2, elder
+  after 6.
+- **Capital raids.** The brood stays out, as a squadron does: a raid's gun-track floor has 0.006 to spare, and
+  any brood broke it.
+- **The third creature.** Three hunt one at a time (`pairs.js`, the navies' rule too) against larger waves than two
+  meet, so the third slot makes a sector a little slower, not faster (scripted: good hands, sectors 8 and 12, about
+  137 to 160 s). Left for the owner.
+- **Relentless** is the one temperament that never breaks off hurt; the others do, as pilots do.
+- **Falling (§5).** Three sectors, as decided (pilots shot down now sit out runs; creatures do not). The sector it
+  falls in is not one of the three. Sectors you do not clear do not count.
+- **Between legs.** A creature is not carried: it comes to each sector and planet leg whole.
+- **Calling home, grudges, trust, memory (radio PRs, hangar command PR 1).** None apply: creatures do not speak, and
+  a Bloom pilot has no capital to call them to (the Hive-ark, built since, is only ever raided). Their lines
+  are comms news.
+- **The war tab.** The Squadron page built since (and its upgrades) is the Brood page for a Bloom pilot, with no
+  upgrades yet.
+- **Beacon.** A brood takes none of the wing's four places, so the beacon works as before.
+
+### Balance
+
+- A creature's gun does about 36 damage a second at grown (0.75 of it hatchling, 1.25 elder).
+- Waves are larger with a brood: 1 creature 9.6%, 2 20%, 3 27.5% (`BROOD_WAVE`).
+- Enemies weigh their distance to a creature six times over (`BROOD_SHY`), so one is their quarry only at a tenth of
+  your distance: with the wing's usual
+  draw, the Bloom's gun tracks fell under their floor. The result: in scripted flights creatures almost never fall.
+- A brood's kills pay in full, as a squadron's.
+- **Regrow came down** (the owner's ruling: the abilities, not the brood): 17% to 20% of the hull, from 20% to 25%.
+  It broke the gun tracks' floor in a border with a brood. It applies with or without one flying.
+- The model: `BROOD_FIRE` in `tests/curvekit.js`; every size and mix of stages against every band, plain, with
+  each ability, each gear fit and the Arc caster (not gear and an ability together), in `tests/broodbands.test.js` (kinds are alike to the model).
+
+### The look pass
+
+- The three kinds are drawn by `src/render/creature.js` in place of their plan's parts (the plan still sets size, guns
+  and hit shape): one mesh and draw call each, within the plan's radius, moved on the GPU. The flesh's noise, cells and
+  skin grain are the Hive-ark's (`src/render/flesh.js`).
+- Wild ones wear the same bodies in their own dark palettes, lit a little more than before. Wild needlefin shoals are
+  still the instanced fins: unchanged.
+- Stages (your own only; wild ones are drawn grown): hatchling swollen, short-winged, big-eyed and plain; grown striped,
+  tipped and lit; elder horned or spined, scarred, its wing notched, trailing tendrils.
+- A creature swallows on its own kill, or on an enemy's wreck within 300 while it has prey (read from the sim, which is
+  untouched).
+
+
+## Built: PR 2 and 3, the spore call, seeds, the mimic and the jelly, upgrades
+
+One PR. Where this differs from PR 1's section above, this is what the game does.
+
+### Rulings
+
+- **A save from PR 1** keeps its three creatures and their records, whatever your rank. A brood holds 3, a 4th from
+  rank 3, a 5th from rank 9, so such a pilot buys a seed only once there is room, of any kind, a second of one included.
+- **A new Bloom pilot** starts with one skimmer. Seeds need rank with the Bloom, the skimmer's rank 1.
+- **Seeds** cost 500, 700, 900, 1300 and 1700 (skimmer to jelly), at ranks 1, 2, 3, 5 and 7.
+- **Seed pods.** 1 in 400 of the kills that can drop something, one a sector at most, none more while the run holds
+  one, of a kind open at your rank. They hatch as the run banks, a death included; with the brood full one is sold for
+  its seed's price.
+- **The mimic** flies at your side as the others do, shut: nothing hunts it until an enemy is within 250, when it
+  opens and fires. It does not wait on a planet's ground as a boulder.
+- **The jelly** flies at three quarters of your pace, its sting energy.
+- **Only your own mimic and jelly are drawn as animals.** Wild ones are unchanged.
+- **Upgrades**, at the squadron's prices: feeding (training: 1250 to grown, 4650 to elder), hide (armour: 15% hull a
+  level, to 5) and regrowth (field medic: a sector less a level, to 3). A wing kit and an ejection seat have nothing to
+  act on in a creature.
+- **Spore call:** two creatures on their own draw, each as tough as a beacon's wingman. Across a planet's legs, two
+  fresh ones come for the time left, unless all were shot down.
+- **Reset progress** keeps your creatures and their food; bought hide and regrowth go.
+
+### The two faults of PR 1
+
+- **Falls.** Enemies weigh their distance to a creature 5 times over (was 6), and more than two creatures draw less
+  than one each (`BROOD_HEED`); their hull is about halved. Scripted average hands: 0.35, 0.50, 0.46 and 0.44 falls a
+  sector with 1 to 4 flying (PR 1: 0.07 or less). Skimmers fall most.
+- **The third creature.** Three now hunt two at a time (`pairs.js`, the brood only). Mean sector for average hands with
+  0 to 4 flying: 357, 247, 197, 189, 183 s. Good hands: 225, 159, 139, 143, 141 s: the third is still 4 s slower than
+  two for them.
+
+### What it cost
+
+- Waves with a brood: 12%, 23%, 27%, 27% larger (`BROOD_WAVE`).
+- A creature's gun by stage is now 0.86, 0.9, 0.94 (was 0.75, 1, 1.25): the bands left no room for an elder that hits
+  much harder. An elder's edge is mostly its hull. Three spit at 0.94 and four at 0.85 (`BROOD_VOLLEY`).
+- Share of the kills, 1 to 4 flying: average 22, 36, 38, 38%; good 13, 27, 26, 27%. The most is no higher than PR 1's
+  (38.5% and 28.8%); three flying take more than PR 1's three did (33% and 22%), as the third now hunts.
+- With one creature a sector is slower than in PR 1 (247 s against 214), as it now falls.

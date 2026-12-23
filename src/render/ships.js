@@ -9,6 +9,7 @@ import { glowTexture, hullTexture } from './textures.js';
 import { FLAME, FLAME_WIDTH, flameBase, flameStretch, glowBright, glowSize, nozzleBright } from './flames.js';
 import { addFill, FILL_FACING, FILL_SKYWARD } from './fill.js';
 import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
+import { BROOD_CREATURES, CREATURES, creatureGeometry, creatureMaterial, gaitOf } from './creature.js';
 import { DRONE_GLOW, DRONE_PALETTE } from '../gen/droneplan.js';
 import { ALLY_COLOR, BAR_PAINT, RIMMED_FINISHES } from '../gen/palettes.js';
 import { ACID_LOB, ACID_TELL, SAC_TELL, SHELL_TELL } from '../sim/ai.js';
@@ -101,7 +102,7 @@ void main() {`);
 // A ground target's light (see `lightGround`): its own paint given off as light on every face. Each floor is the linear
 // luminance that light has where a face looks at you (GROUND_SHAPE: under half that edge on, more toward the sky), the
 // same for every paint, so a navy and a plum are lifted as far as an ivory.
-export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.05, patch: 0.095, scrap: 0.095, mark: 0.095, flesh: 0.095 });
+export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.05, patch: 0.095, scrap: 0.095, mark: 0.095, flesh: 0.095, bar: 0.14, droneHull: 0.095 });
 export const GROUND_SURFACE = Object.freeze({ metalness: 0.08, roughness: 0.7 }); // painted, not metal: there is nothing to reflect
 const GROUND_SHAPE = `0.45 + 0.55 * ${FILL_FACING} + 0.35 * ${FILL_SKYWARD}`;
 
@@ -112,7 +113,7 @@ function groundPatch(shader) {
 }
 
 /**
- * A ground target's `materials` lit to be seen: each painted part given the floor (GROUND_FLOOR, less what a flesh
+ * A ground target's `materials` (and a `lifted` plan's) lit to be seen: each painted part given the floor (GROUND_FLOOR, less what a flesh
  * skin already gives off) and a painted finish, but a flesh skin keeps its smooth, wet one.
  */
 function lightGround(materials, finish) {
@@ -191,6 +192,13 @@ export function rimSwatches() {
   const geometry = new THREE.BoxGeometry(1, 1, 1);
   for (const finish of RIMMED_FINISHES) object.add(new THREE.Mesh(geometry, paintedMaterial(finish, 0xffffff, 0xffffff)));
   object.add(new THREE.Mesh(geometry, membraneMaterial(0xffffff, 0xffffff))); // see-through: a program of its own
+  const black = new THREE.Color(0);
+  for (const veiled of [false, true]) { // and a veilwing's while it is veiled, see-through
+    const hide = creatureMaterial({ color: 0xffffff, eye: 0, vein: 0, self: 0, rim: black });
+    hide.transparent = veiled;
+    hide.depthWrite = !veiled;
+    object.add(new THREE.Mesh(geometry, hide));
+  }
   const unused = []; // a ground palette's other materials, freed with the rest
   for (const finish of GROUND_FINISHES) {
     const materials = lightGround(materialsFor({ finish, body: 0xffffff, accent: 0xffffff, dark: 0xffffff, glow: 0xffffff }), finish);
@@ -520,14 +528,26 @@ export function materialsFor(palette) {
  */
 export const strobeColor = (ship) => (ship.wing && !ship.fusion ? ALLY_COLOR : 0xffffff);
 
+const CREATURE_SELF = 0.65; // a wild creature's hide gives off this much of its own colour, more than plain flesh, so its markings cost it nothing…
+const OWN_SELF = 0.16;      // …a brood's, pale enough to read by the sector's light, this much
+const OWN_RIM = 0.5;        // …its rim in your colour fainter, or a wing seen edge on is all rim…
+const CREATURE_EYE = 2.2;   // its eyes, as a share of a lamp's light…
+const CREATURE_VEIN = 0.95; // …and its veins, of their colour
+
+/**
+ * Whether `plan` is drawn as an animal (see creature.js): a creature's own (`own`: your brood's, of which more kinds
+ * are), not one the Bloom has fused a hull into.
+ */
+const animal = (plan, own) => (own ? BROOD_CREATURES : CREATURES).includes(plan.role) && !plan.parts.some((p) => p.material === 'flesh');
+
 /**
  * A ship's mesh; an `elite` (or ace) also carries its wingtip strobes in `strobe` (see strobeColor), driven by
  * `userData.setElite`, and a `beacon` colour (see beaconColor) its beacon over its top, driven by
  * `userData.setBeacon`. A `ground` target is lit to be seen on a surface (see `lightGround`).
  */
-export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false } = {}) {
+export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false } = {}) {
   const group = new THREE.Group();
-  const materials = ground ? lightGround(materialsFor(palette), palette.finish) : materialsFor(palette);
+  const materials = ground || plan.lifted ? lightGround(materialsFor(palette), palette.finish) : materialsFor(palette);
   const lamps = GLOW_BOOST * (palette.lamps ?? 1);
   for (const [key, mat] of Object.entries(materials)) mat.name = key;
   const meshes = {};
@@ -559,7 +579,21 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     group.add(yaw);
     return { yaw, elev, slide, rest };
   });
-  const geometries = Object.entries(shipGeometries(plan)).map(([key, geometry]) => {
+  let beast = null;
+  if (animal(plan, own)) { // one mesh in place of the plan's parts, built at radius 1
+    beast = materials.creature = creatureMaterial({
+      color: palette.body, kind: plan.role, self: own ? OWN_SELF : CREATURE_SELF,
+      eye: new THREE.Color(palette.glow).multiplyScalar(lamps * CREATURE_EYE / GLOW_BOOST),
+      // A skimmer's and a mimic's veins are the Bloom's aqua; the others' markings their own light (a tell).
+      vein: new THREE.Color(plan.role === 'skimmer' || plan.role === 'mimic' ? VEIN_COLOR : palette.glow).multiplyScalar(CREATURE_VEIN),
+      rim: new THREE.Color(palette.rim ?? 0).multiplyScalar(RIM_STRENGTH * (own ? OWN_RIM : 1)),
+    });
+    beast.name = 'creature';
+    const mesh = meshes.creature = new THREE.Mesh(creatureGeometry(plan, palette, { stage, own }), beast);
+    mesh.scale.setScalar(plan.radius);
+    group.add(mesh);
+  }
+  const geometries = beast ? [] : Object.entries(shipGeometries(plan)).map(([key, geometry]) => {
     const [material, on] = key.split('@');
     const mount = on?.match(/^(pivot|elev)(\d+)$/), k = mount ? Number(mount[2]) : -1;
     // A group whose glow is its own, apart from the ship's: the sac's apart from the maw and eyes, a lit mount's
@@ -650,7 +684,20 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     /** The glow parts at `level` over a `base` brightness (0.6 as built; 0 and 0 is dark). */
     setGlow(level, base = 0.6) {
       materials.glow.color.setHex(palette.glow).multiplyScalar(lamps * (base + level * 2.4));
+      if (beast) beast.userData.creature.uShine.value.y = base + level * 2.4;
     },
+    /**
+     * A creature's movement (see creature.js): its beat's `phase` (radians), its wings' and tail's swing as a share of
+     * its gait's (`drive`), the `turn` it is in (-1 to 1), how hard it `flinch`es (0 to 1), how far down it a
+     * swallow has run (`gulp`, 0 to 1; below 0, none) and how far a shell is `open` (0 shut to 1).
+     */
+    setLife: beast && ((phase, drive, turn, flinch, gulp, open = 1) => {
+      const { uGait, uLife, uShape, uShine } = beast.userData.creature, gait = gaitOf(plan.role);
+      uGait.value.set(phase, gait.flap * drive, gait.wave * drive, gait.ripple);
+      uLife.value.set(turn, flinch, gulp, gait.root);
+      uShape.value.set(gait.pulse ?? 0, open, gait.shrink ?? 0, 0);
+      if (plan.role === 'mimic') uShine.value.y = 0.1 + 0.9 * open; // shut, its seams are dark
+    }),
     /** Turn the ship's turning head (a radar's dish) to `angle` about its upright axis. */
     setTurn(angle) {
       head.rotation.y = angle;

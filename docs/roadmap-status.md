@@ -59,7 +59,8 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | The Bloom playable, part 4b: its first three abilities (Rider, Wake, Shoal) | merged #204 |
 | The Bloom playable, part 4c: its last three abilities (Regrow, Acid spit, Shed) | merged #205 |
 | The Bloom's gear (its acid sprayer and spore pod) | built in PR #214 |
-| The Brood and the spore call | next |
+| The Brood (PR 1) | built, open for review (branch `brood-1`) |
+| The spore call; seeds, mimic, jelly and brood upgrades | built, open for review (branch `brood-2`) |
 | The Bloom pilot's planet descent (home ground, a human landing force) | next |
 | Hand-made fusion types | later; not designed |
 
@@ -72,7 +73,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 3 the Bastion (Hegemony), its armoured bay doors | merged #181 (an unaligned pilot meets only the Meridian, see "Open with the owner") |
 | PR 4 your side's capital in squadron sectors | merged #188 (a Colonel's regulars and a General's extra squad switched on there) |
 | Their hulls no longer flicker as you fly past | merged #201 |
-| PR 5 the Hive-ark (Bloom) | next |
+| PR 5 the Hive-ark (Bloom): its PR 1, the ship and the raid | built on `hive-ark`; PR 2 (a Bloom pilot's own capital) after the Brood |
 
 ### Landing (`2026-11-26-landing-design.md`)
 
@@ -167,17 +168,17 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | Piece | State |
 |---|---|
 | PR 1 the Flak cannon retuned, the Needle gun, the harness frame | merged #229 |
-| PR 2 the Arc caster | next |
-| PR 3 the Ricochet gun | next (after PR 2) |
-| PR 4 the Beam carbine redesigned (one held beam with a short warm-up) | next (any time, one primaries PR at a time) |
+| PR 2 the Arc caster | merged #333 |
+| PR 3 the Ricochet gun | merged #341 |
+| PR 4 the Beam carbine redesigned (one held beam with a short warm-up) | built, PR open (not merged) |
 
 ### Side ships (`2026-12-07-side-ships-design.md`)
 
 | Piece | State |
 |---|---|
-| PR 1 the side-only ship rule, the Shepherd (Compact drone carrier) | next |
+| PR 1 the side-only ship rule, the Shepherd (Compact drone carrier) | merged #330 |
 | PR 2 the Shepherd's perks (Finish the job or Picket; Guard or Hunt; Wingman's mind or Pack tactics) | next (after PR 1) |
-| PR 3 the Ironclad (Hegemony turret ship, its automatic broadside) | next (after PR 1) |
+| PR 3 the Ironclad (Hegemony turret ship, its automatic broadside, its six perks) | built, draft PR waiting on the owner (energy batteries are theirs to approve) |
 | The Bloom's side ship | later; not designed |
 
 ## Next
@@ -216,7 +217,20 @@ to #254, #256, #259, #261, #263.
 
 | Branch | What | Note |
 |---|---|---|
-| `hangar-home` | Hangar command PR 1: the panel and calling home | alone in `world.js` until it is in; then fleet war build 4 |
+| `hangar-send` | Hangar command PR 2, sending ships | the one build with a real change in `world.js` |
+| `incursions-1` | Bloom incursions PR 1 | |
+| `brood-2` | The Brood PRs 2 and 3: the spore call, seeds, mimic and jelly, upgrades | also: creatures almost never fall |
+| `hive-ark-2` | Hive-ark PR 2, the Bloom pilot's own capital and landing in its maw | leaves buying ships there to a follow-up |
+
+**Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
+#334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil), #340 (living capitals PR 2, guns that turn: all
+its PRs are built), #341 (the Ricochet gun), #342 (the Beam carbine; the step with mates is now 1.079 of its 1.08: a change to the
+Compact's guns measures it first).
+| `duel-length` | #323, squadron duels that last (the owner's request), second round | then hangar command PR 2, alone in `world.js` |
+| `arc-caster` | New primaries PR 2, built, PR open (not merged) | to share its arc drawing with `pen-missile` (#329) |
+| `hive-ark` | The Hive-ark PR 1 | |
+| `prism-ironmaw` | Boss presence: the prism and the Ironmaw | built in PR #334, waiting on the owner; turns the Ironmaw's damage growth back on |
+| `ironclad` | Side ships PR 3 | draft PR; the owner to approve energy batteries |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital
@@ -237,25 +251,22 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    section whose emitters stand stays shut, its sleeve whole, while the core is exposed and the ship breaks up; the shields
    should fail then, in the rules and the picture alike.
 5. *(Rival flights are built, PRs 1 to 3; the squadron duel, #299.)*
-6. Living capitals: PRs 1, 3 and 4 are built (#282, #283, #306, #322; the Bastion's doors, design §5.4, built in PR #326). PR 2 waits
-   on the main batteries. *(Engine flames are built, #274.)*
+6. Living capitals: PRs 1, 3 and 4 are built (#282, #283, #306, #322; the Bastion's doors, design §5.4, built in PR #326). PR 2, guns that turn,
+   is built in PR #340. *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (1 to 3 are built, #297, #302 and #311; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
 8. Hangar command (PR 1 is built, #318), PRs 2 and 3, each alone in `world.js` as its spec rules; the radio's PR 6 (built, #316: the radio is complete); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
-   side ships.
+   side ships (the Shepherd is built, #330).
 
-**Left, about 26 PRs, all of approved specs** (counted 2026-12-23, after #326). Building: `pen-missile`,
-`ringfort-offence` (boss offence PR 5) and `side-ships-1` (the Shepherd). Built, waiting on the owner's word: `war-rivals`
-(#324) and `ci-suite` (#320), both below. In a second round: `duel-length` (#323), a fix the owner asked for on
-2026-12-22, "a squadron duel gets finished way too quick": duels last two to three times longer, but average and weak
-pilots won too rarely and veterans had 3.3 times the hull and shield; the second round eases the rivals' fire instead.
-hangar command 2 (PRs 2 and 3); fleet war 3 (builds 4 to
-6); capital raid 1 (PR 4); living capitals 1 (PR 2); the main batteries 1; weapons and Nightjar 3; new primaries 3 (Arc
-caster, Ricochet gun, Beam carbine); side ships 3; bosses 2 (the ringfort with damage past
-sector 6, the prism with the Ironmaw); the Bloom 7 (the Brood 3, incursions 1, the Hive-ark 2, the descent 1).
+**Left, about 15 PRs, all of approved specs** (counted 2026-12-23, after #342). Building: the table above. Built, waiting
+on the owner's word, all below: `ironclad` (#337), `scatter-gun` (#335), `pen-missile` (#329), `war-rivals` (#324) and
+`ci-suite` (#320). Not started: hangar command PR 3 (named pilots and the shuttle); fleet war builds 5 and 6; capital raid
+PR 4 (after #324, they share files); the Nightjar (after #335); the Shepherd's perks (after #337, they share files); the Bloom's
+descent PR 1 (after the Hive-ark PR 2). So nothing new can start until a build lands or the owner answers on #337, #335, #324. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
+four rosters together: 75 to 76%); the maelstrom, near unwinnable for a pilot who dodges half its fire.
 
 Most of these edit `world.js`: at most two of them at a time, the rest render or UI builds.
 
@@ -272,6 +283,16 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 
 **Open with the owner** (the coordinating session's pick first):
 
+- *The Ironclad (#337, not merged)*: built to the letter (kinetic slugs, explosive shells) it broke five bands (raids,
+  intercepts, defences), and no number of the ship mended it. With energy batteries every band holds. Merge with energy (the
+  pick), or keep the shells and accept the five.
+- *The scatter gun (#335, not merged)*: its eight pellets flew in a ring with none in the middle, so a dead-on aim at a dart
+  200 off missed with all. Two now fly down the middle (the design said the cone would not change). A good pilot's kill
+  takes 12 s, from 54 (the pulse blasters: 6). By the share it really lands it is 20 to 62% over the ceilings, from three to
+  nearly six times over today. Merge with the new spread (the pick), or tune on.
+- *The Brood (#336, merged)*: creatures almost never fall (enemies count their distance six times over; less broke the
+  Bloom's gun-track floor), so a regrowth is rarely seen; a third creature makes a sector a little slower than two; the
+  Bloom's Regrow heals 17 to 20% of the hull, from 20 to 25; the brood sits out capital raids.
 - *The enemy squadron (#324, not merged)*: 96 battles a pilot: strong 100% won, average 54, weak 28 (asked: about 70, 50 to 55,
   30). Over 30 mixes of its dials, none held all three. Merge as it is and play it (the pick: the strong script fires almost
   all the time, always picks the best target and is never shot down), or tune on. Nearly every rival goes for your
@@ -279,6 +300,15 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 - *Tests on GitHub (#320, not merged)*: the repository is **private**, so a run costs 50 to 60 of the plan's monthly minutes; it
   is worth merging only if the owner makes the repository public. A search of the whole history and every PR found no
   key, email, work detail or folder path; their name is on 318 commits.
+- *The penetration missile (#329, not merged)*: fitted in place of the seeker, an unaligned, Compact or Bloom pilot is up to
+  7% over the attrition and kill-time ceilings (Hegemony space, sector 12); Hegemony pilots, every floor and the stock
+  pilot hold. The ceilings were set on the seeker, which stands at 99.8% of one, and no missile had been measured beside
+  them: with no breach at all this one would stand up to 19% over, so the breach helps. Accept it over them (the pick),
+  or rule how the bands judge a pilot who swaps the seeker.
+- *The Shepherd (#330)*: with average hands its drones out-damage your own gun in a squadron duel (58%), and it clears most
+  waves, squadron sectors and duels sooner than the Wayfarer, though the model rates them even: judge by playing. Should
+  a drone's hits count towards helping a mate.
+- *The ringfort (#328)*: its flak does nearly twice the damage at every sector, the first meeting too.
 - *The ovarch's attacks (#321)*: a fully upgraded pilot who never dodges wins 21 of 24 at sector 8 and 15 of 24 at 12, for all
   before: right for a boss (the pick); should it have the leviathan's ceiling of 900 hull a minute; is the sound
   warning enough when you face away.
@@ -308,9 +338,11 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   and 809 before): right? Its path is still near a circle.
 - *The leviathan (#304)*: a pilot who circles and never dodges loses 168, 502 and 800 hull a minute by phase (22, 55
   and 131 before), one who sits still about 1,050: right? One who dodges loses none.
-- *The squadron duel (#299)*: scripted wins 75 / 45 / 25% (strong, average, weak; targets 70 / 50 to 55 / 30), but a strong
-  pilot wins 94% of rookie duels and 55% of veteran ones; are rivals at 2.2 times the hull and shield spongy; the nine
-  break-off lines, shown to the owner on 2026-12-22 and merged unless they cut any.
+- *The squadron duel (#299, lengthened in PR #323 after the owner, 2026-12-22: "a squadron duel gets finished way too
+  quick")*: scripted wins 76 / 50 / 28% (strong, average, weak; targets 70 / 50 to 55 / 30); a strong pilot's middle
+  duel is two and a half to three minutes, 78 s with veterans; a strong pilot still wins rookie duels 95% of the time;
+  average and weak reach the time limit more often; anyone shot down in a duel misses one run only; the nine break-off
+  lines, shown to the owner on 2026-12-22 and merged unless they cut any.
 - *Grudges and the nemesis (#308)*: the owner to read its 74 lines (given in chat, 2026-12-22); an oath makes a duel deadlier: shot
   down in 12, 21 and 37% (good, average, weak) for 8, 16 and 22%; the hull bars hardly show in flight.
 - *Rivals living more often (#309)*: strong play meets a rival roster of under five fit in 22% of runs (15%), since a survivor
@@ -340,7 +372,8 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   4. The main batteries firing the broadsides (below; full).
   5. *(Honest targeting on big enemies is built.)*
   6. Boss offence PRs 2 to 5 (its spec; full), in the order the boss presence spec (below) sets. PR 1, the carrier, is
-     built (`carrier-course`).
+     built (`carrier-course`); PRs 2 (the leviathan), 3 and 4 (the ovarch) are built, and PR 5,
+     the ringfort and boss damage past sector 6, is built (#328).
   7. *(Rival flights PR 3 is built, the rival-survival PR.)* The weapons and Nightjar PRs (spec approved); then the rest below.
   The other backlog bugs of 2026-12-10 are fixed: the Reaver's size (the reaver-size PR), and the Bloom pilot's empty
   Encounters pilots, the capital previews and the carrier and dreadnought called capital ships (encounters-fixes).
@@ -390,8 +423,8 @@ focus (the owner may reorder them):
 - **The penetration missile, the scatter gun and the Nightjar** (`2026-12-10-weapons-nightjar-design.md`; the owner
   approved the spec on 2026-12-11): the missile's breach chains through a pack; the scatter gun hits harder up close,
   reaches a little further and a close kill refills the boost; the Nightjar goes dark by itself after two seconds
-  without firing and its cloak module comes off. Three full PRs, one at a time. **PR 1, the chain, is built**
-  (`pen-missile`; the ceilings are not held with it, see the spec's Built section).
+  without firing and its cloak module comes off. Three full PRs, one at a time. **The scatter gun (its PR 2) is built
+  but held** (`scatter-gun`): it does not meet the spec's §4 (see its "Built: PR 2"); the owner's call.
 - **Boss offence** (`2026-12-08-boss-offence-design.md`; the owner approved the spec on 2026-12-08): the carrier gets
   a weapon of its own, side flares and a last stand; the leviathan and the ovarch each get a heavy telegraphed hit and
   acid that stops a shield refilling; the ringfort's last phase sows more, bigger, faster mines; boss damage keeps
@@ -400,7 +433,8 @@ focus (the owner may reorder them):
   boss presence spec's course, below). **Its PR 3, the ovarch's body, is built** (`ovarch-body`): redrawn and about
   as large as the carrier, sized by one dial, no attack changed; **the size is the owner's pick** (built at 2.1; 1.6 and
   2.5 measured too). **Its PR 4, its attacks, is built** (`ovarch-attacks`): the burst with its gaps and marks, and the
-  stream from phase 2; a pilot who never dodges now sometimes dies. PR 5 is next.
+  stream from phase 2; a pilot who never dodges now sometimes dies. **Its PR 5 is built** (#328): the
+  ringfort's mines and boss damage past sector 6. The Ironmaw's growth is on since `prism-ironmaw`.
 - **Boss presence: bosses that fly with weight and last like bosses** (`2026-12-21-boss-presence-design.md`): **approved
   by the owner on 2026-12-21**, with about 15% more hull for the carrier. From the owner's play of 2026-12-21. A fully fitted ship downs a carrier in
   3 to 9 s and most others in under 20; the owner wants **30 to 60 s, by loadout** (2026-12-21). The hull hardens under
@@ -424,9 +458,10 @@ focus (the owner may reorder them):
     Give them a palette of their own, the bosses' rim light and a glowing tip. The owner (2026-12-08) also wants
     capital and boss parts scaled up where it helps: a full build, since bigger parts are easier to hit and that
     moves kill times; it measures the boss and capital bands before and after and stops if one cannot hold.
-  - *The main batteries fire the broadsides* (full): broadsides leave four bare spots on the flank while the six main
-    battery models are static and unused. The owner chose the better level: the batteries become moving mounts that
-    swing to the rival capital and recoil as they fire, the shells leaving their barrels.
+  - *The main batteries fire the broadsides* (full; **built**, branch `main-batteries`,
+    `2026-12-23-main-batteries-design.md`): broadsides left four bare spots on the flank while the main battery models
+    sat static. The owner chose the better level: the batteries become moving mounts that swing to the rival capital
+    and recoil as they fire, the shells leaving their barrels.
 - **Squadron sectors down to 30%** (the owner: "We need to tune it down a bit. Like 30%"). **Built in PR #247**: 30%
   of the sectors from sector 3 on the mean over the war line, 27% at the middle and 33% at either end (it was 42% and
   52%); what they gave up is solo's. No band moved. See the objective sectors design, "Built: squadron sectors down to
@@ -496,14 +531,14 @@ focus (the owner may reorder them):
    wingmen and enemies where they suit the ship (darts and strafers the Needle, strafers the Arc, gunboats the
    Ricochet, elite wingmen and mates all three): enemies from sectors 7, 9 and 11, allies from your rank, named pilots by
    tier. And the Flak cannon retuned to 2-3 bigger, wider shells, 3-4 s each, the same damage over a fight. One PR each,
-   built one at a time: PR 1 the flak, the Needle gun, the rank gate and the carriers' frame (merged #229); PR 2 the Arc caster; PR 3
+   built one at a time: PR 1 the flak, the Needle gun, the rank gate and the carriers' frame (merged #229); PR 2 the Arc caster (built, PR open); PR 3
    the Ricochet gun; PR 4 the Beam carbine redesigned (the owner's ruling, 2026-12-07: one held beam, opening at half
    damage and warm in 0.6 s at level 1 to 0.25 s at level 5, kept warm from target to target until you let go; no
    shield gain). Rejected: a rocket repeater, an ion repeater, a burst or flak-like explosive primary.
 4. The Brood and the spore call (`2026-12-07-brood-design.md`): a fallen Brood creature regrows after a few
    sectors, not runs; tune against all six Bloom abilities.
 5. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`).
-6. The Hive-ark, capital ships PR 5, its PRs 1 and 2 (`2026-12-07-hive-ark-design.md`).
+6. The Hive-ark, capital ships PR 5 (`2026-12-07-hive-ark-design.md`): PR 1 built (the ship and its raid, without incursions); PR 2, a Bloom pilot's own capital, to build.
 7. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
    is merged as #210).
 8. **Side ships** (`2026-12-07-side-ships-design.md`; the owner's decisions of 2026-12-07, amended on review): two
@@ -525,6 +560,9 @@ New from the session of 2026-12-08 to 2026-12-11 (none blocks the queue):
   within 250 of its hull; the ringfort's "faster" mines arrive sooner and then creep toward a ship that lingers;
   working the ovarch's glands also kills it sooner. And the new per-boss fight bands (150 a minute averaged, 60 in
   every phase, the ace at most 15) are the owner's to set.
+- **Boss damage past sector 6** (boss offence "Built: PR 5"): the Ironmaw's is on (`prism-ironmaw`); the
+  maelstrom is near unwinnable for a pilot who dodges half, growth or not; to decide, whether the other bosses get the
+  leviathan's 900-a-minute ceiling.
 - **Weapons and the Nightjar, to confirm with the spec** (its "For the owner"): wingmen's fire does not profit from
   a breach and a wingman's missile does not chain; the Nightjar's cloak module comes off it; the automatic cloak makes
   it harder to hit as well as harder-hitting; the scatter gun may not get its whole buff if the three checks it is

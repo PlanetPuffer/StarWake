@@ -8,7 +8,7 @@
 // line on the radio is a `callout` event through `messageFor` like any other: `{ what, id, name, text }`, and optionally
 // `side`, `foe`, `rival`, `talk: { id, last }`, `hail` (the centre first, then the voices) and `echo` (the Bloom's, under
 // the lost pilot's name).
-import { ITEMS } from '../sim/arsenal.js';
+import { ITEMS, itemFor } from '../sim/arsenal.js';
 import { SHIPS } from '../sim/progress.js';
 import { SIDES } from '../sim/sides.js';
 import { TWISTS } from '../sim/twists.js';
@@ -25,9 +25,9 @@ import { SIDE_MARKS, markKey } from './sidemarks.js';
 
 export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', leviathan: 'LEVIATHAN', ringfort: 'RINGFORT', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
 /** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
-export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION' };
+export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION', hiveark: 'HIVE-ARK' };
 /** The counts a capital raid's cards say in words. */
-const COUNT_WORDS = Object.freeze({ 2: 'two', 3: 'three', 6: 'six', 7: 'seven', 8: 'eight' });
+export const COUNT_WORDS = Object.freeze({ 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten' });
 /** What a boss's next phase changes, said on its bar. */
 export const BOSS_PHASE_NOTES = {
   carrier: { 2: 'LAUNCH BAYS SURGING', 3: 'ALL GUNS' },
@@ -144,17 +144,18 @@ export function wakeText(ev) {
 }
 
 /** The message for one consumable of `id` dropped or delivered to you, and whether it was `stowed` for the stock. */
-export const supplyText = (id, stowed) => `+1 ${ITEMS[id].name.toUpperCase()}${stowed ? ' · TO STOCK' : ''}`;
+export const supplyText = (id, stowed, side = null) => `+1 ${itemFor(id, side).name.toUpperCase()}${stowed ? ' · TO STOCK' : ''}`;
 
 /** A consumable as a kit note: two of a kind while it is up say so. */
-function supplyNote(id, stowed) {
-  const text = supplyText(id, stowed);
+function supplyNote(id, stowed, side) {
+  const text = supplyText(id, stowed, side);
   return kit(text, { value: 1, join: (n) => text.replace('+1', `+${n}`) });
 }
 
 /** What a `pickup` event's note says: a consumable's, a patch's, or a chip's, with the credits it paid (summed while up). */
-export function pickupNote(ev) {
-  if (ev.kind === 'consumable') return supplyNote(ev.item, ev.stowed);
+export function pickupNote(ev, side = null) {
+  if (ev.kind === 'consumable') return supplyNote(ev.item, ev.stowed, side);
+  if (ev.kind === 'seed') return kit(`${ev.item.toUpperCase()} SEED TAKEN`);
   if (ev.kind === 'hull') return kit('HULL PATCHED');
   return kit(`+${ev.credits} CREDITS`, { key: 'credits', value: ev.credits, join: (n) => `+${n} CREDITS` });
 }
@@ -164,13 +165,15 @@ const REFUSALS = { none: 'NO CONSUMABLES CARRIED', hull: 'HULL FULL', shield: 'S
   wing: 'WING ALREADY OUT', full: 'WING FULL · NO ROOM', phase: 'NO WING NOW', decoy: 'DECOY OUT',
 };
 
+const SPORE_REFUSALS = { wing: 'SPORES ALREADY OUT', phase: 'NO SPORES NOW' };
+
 /** The message a consumable's use or refusal shows: what it gave (hull, shield, or the seconds it runs), or why not. */
-export function consumableText(ev) {
-  const name = ev.id ? ITEMS[ev.id].name.toUpperCase() : '';
-  if (ev.type === 'consumableRefused') return ev.reason === 'out' ? `${name} · NONE LEFT` : REFUSALS[ev.reason];
+export function consumableText(ev, side = null) {
+  const name = ev.id ? itemFor(ev.id, side).name.toUpperCase() : '';
+  if (ev.type === 'consumableRefused') return ev.reason === 'out' ? `${name} · NONE LEFT` : (side === 'bloom' && SPORE_REFUSALS[ev.reason]) || REFUSALS[ev.reason];
   if (ev.id === 'repairkit') return `${name} · +${Math.round(ev.amount)} HULL`;
   if (ev.id === 'shieldcell') return `${name} · +${Math.round(ev.amount)} SHIELD`;
-  if (ev.id === 'beacon') return `WING ON STATION · ${Math.round(ev.amount)} S`;
+  if (ev.id === 'beacon') return `${side === 'bloom' ? 'SPORES OUT' : 'WING ON STATION'} · ${Math.round(ev.amount)} S`;
   return `${name} · ${Math.round(ev.amount)} S`;
 }
 
@@ -495,7 +498,10 @@ export function messageFor(ev, sim) {
     case 'allyRetreat': return ev.called ? null : { news: headingHome(ev.callsign) }; // one you called, its row says
     case 'allyDocked': return { news: atHome(ev.callsign) };
     case 'allyLaunched': return ev.back ? { news: backOut(ev.callsign) } : null;
-    case 'pilotPulls': return { news: news(ev.mine ? 'bad' : 'good', `${ev.callsign} PULLS OUT`, { key: `pulls ${ev.callsign}` }) };
+    case 'pilotPulls': { // for good, or in a duel back for a few seconds first (`rally`, see duelfight.js)
+      const back = (ev.mine ? sim.wing : sim.enemies)?.find((s) => s.id === ev.id)?.rally;
+      return { news: news(ev.mine ? 'bad' : 'good', `${ev.callsign} ${back ? 'FALLS BACK' : 'PULLS OUT'}`, { key: `pulls ${ev.callsign}` }) };
+    }
     case 'flightBreaks': return sim.duel ? null : { centre: turning('THEY BREAK OFF') };
     case 'formUp': return { news: news('plain', 'WAVE DOWN · FORM UP, THEIR SQUADRON NEXT') };
     case 'duelOver': return duelOver(ev.result);
@@ -513,15 +519,20 @@ export function messageFor(ev, sim) {
     case 'launch': return ev.forced ? { news: news('bad', 'YOUR CAPITAL IS DOWN · LAUNCHED') } : null;
     case 'sectorClear': return clearMessage(ev);
     case 'capitalRaid': return { centre: chapter('CAPITAL RAID', { over: whereText(sim), under: CAPITAL_NAMES[ev.design] }) };
-    case 'alarm': return { centre: turning('SCRAMBLE', { style: 'danger', under: `${COUNT_WORDS[ev.count]} fighters from its bays` }) };
-    case 'sectionShield': return { centre: turning('SHIELD DOWN', { under: 'its guns answer to one node, under the ring' }) };
+    case 'alarm': return { centre: turning('SCRAMBLE', { style: 'danger', under: `${COUNT_WORDS[ev.count]} fighters from its ${sim.raidStatus?.()?.design === 'hiveark' ? 'sacs' : 'bays'}` }) };
+    case 'sectionShield':
+      return { centre: turning('SHIELD DOWN', { under: sim.raidStatus?.()?.design === 'hiveark' ? 'its spitters answer to one nerve knot' : 'its guns answer to one node, under the ring' }) };
+    case 'rootExposed': return { news: news('good', 'SAC BURST · BURN ITS ROOT') };
+    case 'rootBurned': return { news: news('good', 'ROOT BURNED · GONE FOR GOOD') };
+    case 'sacRegrown': return { news: news('bad', 'THE SACS GREW BACK', { key: 'sacRegrown' }) };
     case 'finisherOpen':
       // Heavier than a turning point: it is what to do now, and the ship is counting down to its jump.
-      return { centre: ev.kind === 'rings' ? turning('RINGS OVERLOAD', { under: 'break the coupling in each ring as you pass', weight: DANGER })
+      if (ev.kind === 'rings') return { centre: turning('RINGS OVERLOAD', { under: 'break the coupling in each ring as you pass', weight: DANGER }) };
+      return { centre: ev.kind === 'maw' ? turning('THE MAW GAPES', { style: 'danger', under: 'hit its heart between its breaths', weight: DANGER })
         : turning('FORGE OPEN', { style: 'danger', under: 'fly between the fires', weight: DANGER }) };
     case 'relight': return { news: news('bad', 'THE COUPLINGS RELIGHT · GO AGAIN', { key: 'relight' }) };
     case 'capitalFinished': return { news: news('money', `${CAPITAL_NAMES[ev.design]} DESTROYED · +${scoreText(ev.pay)}`, { ends: true }) };
-    case 'capitalJumpOut': return { news: news('plain', `${CAPITAL_NAMES[ev.design]} JUMPED AWAY`, { ends: true }) };
+    case 'capitalJumpOut': return { news: news('plain', `${CAPITAL_NAMES[ev.design]} ${ev.design === 'hiveark' ? 'SLIPPED' : 'JUMPED'} AWAY`, { ends: true }) };
     case 'sectionDark':
       return { centre: turning(`${sectionWord(ev.name)} DARK`, { under: `${ev.count === 1 ? 'one section' : `${COUNT_WORDS[ev.count]} sections`} of three` }) };
     case 'fighterDocked': return ev.first ? { news: news('plain', 'FIGHTER DOCKING · IT RETURNS REPAIRED') } : null;
@@ -571,8 +582,8 @@ export function messageFor(ev, sim) {
       if (ev.breakOff) return { news: news('plain', 'BREAK OFF HOLE ASTERN · LEAVE IF YOU MUST') };
       if (ev.hole && sim.duel) return null; // lost with no room astern all duel long: its card has said the way out is open
       return ev.hole ? { news: news('plain', 'WARP HOLE OPEN · OR STAY AND FIGHT', { ends: true }) } : { centre: chapter('WARP GATE OPEN') };
-    case 'pickup': return { kit: pickupNote(ev) };
-    case 'supply': return { kit: supplyNote(ev.id, ev.stowed) };
+    case 'pickup': return { kit: pickupNote(ev, sim.ship?.side) };
+    case 'supply': return { kit: supplyNote(ev.id, ev.stowed, sim.ship?.side) };
     case 'distress': return { centre: chapter('DISTRESS CALL', { under: 'Protect the freighter' }), news: news('bad', distressText(ev)) };
     case 'freighterSafe': return { news: news('good', distressText(ev), { ends: true }) };
     case 'freighterLost': return { news: news('bad', ev.left === null ? distressText(ev) : escortText(ev), { ends: true }) }; // a convoy's says how many are left
@@ -585,13 +596,14 @@ export function messageFor(ev, sim) {
     case 'courierCharge': return { centre: danger('COURIER CHARGING', { under: 'Its jump' }) };
     case 'courierDown': return { news: news('good', interceptText(ev), { ends: true }) };
     case 'courierJump': return { news: news('bad', interceptText(ev), { ends: true }) };
-    case 'consumable': case 'consumableRefused': return { kit: kit(consumableText(ev)) };
+    case 'consumable': case 'consumableRefused': return { kit: kit(consumableText(ev, sim.ship?.side)) };
     case 'abilityRefused': return { reticle: { key: 'refused', text: abilityText(ev), seconds: 1.2, calm: true } };
-    case 'wingLeaving': return { news: news('plain', 'WING BREAKING OFF') };
+    case 'wingLeaving': return { news: news('plain', ev.spore ? 'SPORES SCATTERING' : 'WING BREAKING OFF') };
     case 'wingDown': // a squadron mate by name and how, the anonymous counted
       return { news: ev.name ? news('bad', downText(ev))
         : news('bad', wingmenDown([ev.callsign]), { key: 'wingmen', value: ev.callsign, join: wingmenDown }) };
     case 'callout': return callout(ev);
+    case 'brood': return { news: news(ev.what === 'down' ? 'bad' : 'plain', ev.text) }; // your creatures do not speak: what they do is news
     default: return null;
   }
 }

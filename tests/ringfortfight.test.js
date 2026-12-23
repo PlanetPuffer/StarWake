@@ -2,7 +2,7 @@
 // sector 4's damage scale (where a run first meets it), in a stock Wayfarer, and each band says what must get through to them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIGHT_SECTORS, averaged } from './fightkit.js';
+import { FIGHT_SECTORS, averaged, hullBySector } from './fightkit.js';
 
 const PHASES = [1, 2, 3];
 const runs = {};
@@ -20,9 +20,19 @@ test('the table', () => {
   console.log(`ringfort, sector ${FIGHT_SECTORS.ringfort}, a minute a phase (pilot, phase: damage taken, hull lost, shells landed/fired, bolt hits, mine and missile hits)\n${rows.join('\n')}`);
 });
 
-test('the strafer loses at least 40 hull a minute, over the three phases', () => {
-  const hull = mean(PHASES.map((phase) => of('strafer', phase).hull));
-  assert.ok(hull >= 40, `${hull.toFixed(1)} a minute`);
+test('the strafer loses at least 150 hull a minute over the three phases, and at least 60 in every one', () => {
+  const hull = PHASES.map((phase) => of('strafer', phase).hull);
+  assert.ok(mean(hull) >= 150, `${mean(hull).toFixed(1)} a minute`);
+  hull.forEach((h, k) => assert.ok(h >= 60, `phase ${k + 1}: ${h.toFixed(1)} a minute`));
+});
+
+test('past sector 6 it hits harder: the strafer loses more at sector 10 than at 6, and more at 14', () => {
+  const [six, ten, fourteen] = hullBySector('ringfort', [6, 10, 14]);
+  assert.ok(ten > six && fourteen > ten, `${six.toFixed(0)}, ${ten.toFixed(0)}, ${fourteen.toFixed(0)} a minute`);
+});
+
+test('the ace loses at most 15 hull a minute past sector 6', () => {
+  for (const [k, hull] of hullBySector('ringfort', [6, 10, 14], 'ace').entries()) assert.ok(hull <= 15, `sector ${6 + 4 * k}: ${hull.toFixed(1)}`);
 });
 
 test('at least 50% of the shells fired at the strafer hurt it, in every phase', () => {

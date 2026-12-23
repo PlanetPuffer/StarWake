@@ -3,6 +3,9 @@
 import { Vector3 } from 'three';
 import { targetable } from './ai.js';
 import { offHeading, turnToward } from './steer.js';
+import { taperAt } from './guns.js';
+
+const STRIKES = 64; // more than end between two frames
 
 export function createProjectiles(max = 400) {
   const slots = Array.from({ length: max }, (_, index) => ({
@@ -11,17 +14,44 @@ export function createProjectiles(max = 400) {
     damage: 0, owner: 'player', life: 0, radius: 0,
     clearOf: null, // the capital hull its whole flight is known to miss (its own, fired clear of it): not tested again
     burst: 0,     // a shell bursts this far short of a ship it would pass (0: it must strike); walls still stop its `radius`
-    kind: 'bolt', // how it is drawn: bolt, pellet (scatter gun), slug (rail driver), needle (Needle gun) or barb (a barbshell's)
+    kind: 'bolt', // how it is drawn: bolt, pellet (scatter gun), slug (rail driver), needle (Needle gun), arc (Arc caster), ricochet (Ricochet gun) or barb (a barbshell's)
     pierce: 1,    // ships it may still hit before it stops
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
     source: -1,   // the id of the ship that fired it (an enemy's, so a wingman knows its attacker); -1: none
     side: null,   // the side it was fired for (see world.js firesFor): an enemy's hurts its rivals (foesOf); null: a fenced one's, your side only
     hits: [],     // ids of the ships it has hit, so a piercing slug hurts each one once
+    // Your scatter pellet's (see guns.js taperAt): `damage` follows how far it has `flown`, from `full` at `muzzle`
+    // speed. null: flat damage.
+    taper: null, full: 0, muzzle: 0, flown: 0,
     // A Needle dart's homing (see steer): the ship it curves toward (by `targetId`, so a recycled ship is never
     // chased), `turn` radians a second at most, while it lies within `seek` radians of its heading. null: none.
     target: null, targetId: -1, turn: 0, seek: 0,
+    leaps: 0, leap: 0, falloff: 0, // an arc's leaps from the first ship it hurts (see arc.js); 0: none
+    bounces: 0, bounce: null, // the bounces a Ricochet slug has left, and its gun's rule for one (see ricochet.js); 0: none
+    origin: new Vector3(), turned: false, bounced: false, // where its leg began: fired from, turned back or bounced at (see `strikes`)
   }));
   const free = slots.slice().reverse();
+  // Where each arc bolt went, each leg of a Ricochet slug's flight and where each beam carbine tick stopped, for the view
+  // to draw (nothing in the sim reads it): the last STRIKES of them in a ring, `count` all there have been. `hit`: something ended it at `to`, else it ran
+  // out or was swept away; `bounced`: a slug's leg after a bounce.
+  const strikes = {
+    count: 0,
+    ring: Array.from({ length: STRIKES }, () => ({ from: new Vector3(), to: new Vector3(), kind: 'arc', owner: 'player', source: -1, serial: 0, hit: false, turned: false, bounced: false })),
+  };
+  function strike(s, to, hit) {
+    const k = strikes.ring[strikes.count++ % STRIKES];
+    k.from.copy(s.origin);
+    k.to.copy(to);
+    k.kind = s.kind;
+    k.owner = s.owner;
+    k.source = s.source;
+    k.serial = s.serial;
+    k.hit = hit;
+    k.turned = s.turned;
+    k.bounced = s.bounced;
+  }
+  /** The kinds whose way is drawn behind them. */
+  const traced = (s) => s.kind === 'arc' || s.kind === 'ricochet' || s.kind === 'beamlet';
 
   /**
    * A dart curves toward its target's position by at most turn·dt, at its own speed, while that is the same live,
@@ -40,7 +70,8 @@ export function createProjectiles(max = 400) {
   const api = {
     max,
     activeCount: 0,
-    spawn({ pos, vel, damage, owner, life, radius, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, burst = 0, clearOf = null }) {
+    strikes,
+    spawn({ pos, vel, damage, owner, life, radius, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, leaps = 0, leap = 0, falloff = 0, bounces = 0, bounce = null, burst = 0, clearOf = null, taper = null, muzzle = 0 }) {
       const s = free.pop();
       if (!s) return false;
       s.serial++;
@@ -48,7 +79,11 @@ export function createProjectiles(max = 400) {
       s.pos.copy(pos);
       s.prev.copy(pos);
       s.vel.copy(vel);
-      s.damage = damage;
+      s.taper = taper;
+      s.full = damage;
+      s.muzzle = muzzle;
+      s.flown = 0;
+      s.damage = taper ? damage * taperAt(taper, 0) : damage;
       s.owner = owner;
       s.life = life;
       s.radius = radius;
@@ -64,11 +99,34 @@ export function createProjectiles(max = 400) {
       s.targetId = s.target ? s.target.id : -1;
       s.turn = turn;
       s.seek = seek;
+      s.leaps = leaps;
+      s.leap = leap;
+      s.falloff = falloff;
+      s.bounces = bounces;
+      s.bounce = bounce;
+      s.origin.copy(pos);
+      s.turned = false;
+      s.bounced = false;
       api.activeCount++;
       return true;
     },
-    kill(s) {
+    /** Pool slot `s` turned back at `at`: the strike ends there, and its way back starts there. */
+    mark(s, at) {
+      if (!traced(s)) return;
+      strike(s, at, true);
+      s.origin.copy(at);
+      s.turned = true;
+    },
+    /** Pool slot `s` glancing off something at `at`: its leg ends there, and the next starts there. */
+    bounce(s, at) {
+      strike(s, at, true);
+      s.origin.copy(at);
+      s.bounced = true;
+    },
+    /** End pool slot `s`: `at` what stopped it, where (null: nothing did). */
+    kill(s, at = null) {
       if (!s.active) return;
+      if (traced(s)) strike(s, at ?? s.pos, at !== null);
       s.active = false;
       s.target = null;
       free.push(s);
@@ -79,10 +137,15 @@ export function createProjectiles(max = 400) {
         if (!s.active) continue;
         s.life -= dt;
         if (s.life <= 0) {
+          if (traced(s)) s.pos.addScaledVector(s.vel, Math.max(0, s.life + dt)); // drawn out to the end of its reach, not its last step
           api.kill(s);
           continue;
         }
         if (s.target) steer(s, dt);
+        if (s.taper) {
+          s.flown += s.muzzle * dt;
+          s.damage = s.full * taperAt(s.taper, s.flown);
+        }
         s.prev.copy(s.pos);
         s.pos.addScaledVector(s.vel, dt);
       }

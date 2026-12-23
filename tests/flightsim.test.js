@@ -85,6 +85,7 @@ test('two pick on your worst-hurt mate, and are marked with them', () => {
   const { sim } = fight({ size: 4, wing: 3, seed: 4 });
   const mate = sim.wing[1];
   mate.dmg.shield = 0;
+  mate.dmg.hullMax = 1e6; // deep enough that nothing downs them before the flight chooses (an arc's leaps reach them)
   mate.dmg.hull = mate.dmg.hullMax * 0.1;
   mate.dmg.regenTimer = 1e9;
   for (const w of sim.wing) w.dmg.hull = Math.max(w.dmg.hull, w === mate ? 0 : w.dmg.hullMax);

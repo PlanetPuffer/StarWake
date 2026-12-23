@@ -9,7 +9,7 @@ goal, its tier, its branch and its browser port; everything else is here. See `C
 The brief names one. When unsure, the coordinating session picks *full*.
 
 - **Small**: a bug fix, a tuning change, a UI tweak, a doc or a spec. No plan file (a few lines in the PR body
-  instead). Test-first still. Targeted tests while working, the full suite (`npm run test:queue`) once before opening the PR (and again only
+  instead). Test-first still. Targeted tests while working, the full suite (`npm run test:queue -- --remote`) once before opening the PR (and again only
   if a fix touches `src/sim/`). The review is a fresh `general-purpose` subagent on model **sonnet**, or none for a
   doc-only or spec-only PR. No spec "Built" section unless the PR builds part of a spec.
 - **Full**: a new system, a spec's PR, or anything that moves the difficulty harness. Everything below, with the
@@ -29,12 +29,14 @@ You are working alone; nobody can answer questions. Make rulings, state them in 
 - gh: always its own Bash command, `GH_TOKEN=$(gh auth token --user PlanetPuffer) gh ...`. Never combine gh with a heredoc or a push in one command. Never switch or touch the global gh account. PR bodies via `--body-file <scratchpad file>` (on Windows, `"$(cygpath -w <file>)"`).
 - Never commit `.claude/launch.json`.
 - Browser: do not open, reload or touch any browser tab on ports 5173, 5182 or 5183, never use the preview tool's start-by-name, and never change saved tuning, quality or loadout storage there. To check a look, first use `npm run shot -- <scenario>` (headless, its own port, PNGs in `shots/`; see `CLAUDE.md`), and add a scenario to `scripts/shot-scenarios.mjs` when yours is missing; read the PNGs. The shared browser is for what a still cannot show (feel, motion). A browser check is optional; if you do one, build and serve your own build on the port your brief names.
-- The full suite runs only as `npm run test:queue`, in the background: it takes turns with the other worktrees itself.
-  Never wait or poll for a quiet machine, and never run `npm test` beside another build's.
+- The full suite before hand-off is `npm run test:queue -- --remote`, in the background: commit, push, and GitHub runs
+  it, with only the timing tests here. Without GitHub, `npm run test:queue` runs it all here; it takes turns with the
+  other worktrees itself. Long measurements (many seeds or fights) run on GitHub with `npm run remote` (see
+  `CLAUDE.md`); this machine is for focused tests. Never wait or poll for a quiet machine, and never run `npm test` beside another build's.
 - Determinism: the sim is seeded via `createRng(seed).fork(label)`; keep it deterministic. Seeds from before the sides project may replay differently; that is accepted.
 - Squad numbers: after changing a mate's numbers (Training, the Wing kit, `MATE_LEVEL`, squadron perks), run
   `node tests/tools/squadmix.mjs <side> [0|1]` for each side, with and without a capital, before the full suite.
-- Process (full tier): write a short implementation plan to `docs/superpowers/plans/` first, then build test-first (each test seen failing before the code that passes it), continuously. Targeted tests while building; the full suite (`npm run test:queue`) before review and after fixes. The harness bands (tests/curve*.js) must hold; if one cannot hold within the spec's shapes, prefer tuning a number the spec leaves to the builder over loosening a band, and record it. Never loosen a band the owner set without saying so prominently in your report.
+- Process (full tier): write a short implementation plan to `docs/superpowers/plans/` first, then build test-first (each test seen failing before the code that passes it), continuously. Targeted tests while building; the full suite (`npm run test:queue -- --remote`) before review and after fixes. The harness bands (tests/curve*.js) must hold; if one cannot hold within the spec's shapes, prefer tuning a number the spec leaves to the builder over loosening a band, and record it. Never loosen a band the owner set without saying so prominently in your report.
 - Tools: if you write a script or check and use it more than once, commit it (`scripts/` or `tests/tools/`, with a
   header comment) and add it to `CLAUDE.md`'s Commands. If you hit a rule that is missing or wrong in `CLAUDE.md` or
   here, fix it in your PR and say so in your report.

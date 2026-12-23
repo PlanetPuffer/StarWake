@@ -102,3 +102,51 @@ Semver: minor each.
 - The roots' 8 s window and the sacs' 20 s regrow.
 - The raid under the incursion's 1.8× ceiling.
 - A Bloom pilot's new home sector (a navy invading the Bloom's space).
+
+## Built: PR 1 (2026-12-23)
+
+The ship and its raid. Capitals changed a great deal after this spec was written (the raid rework's sections, scramble,
+finishers and look; the living capitals), so the ark plays by those rules.
+
+### What had gone stale, and what was built instead
+
+| The spec said | Now | Built |
+|---|---|---|
+| The raid comes in an incursion in Bloom space (§3) | Incursions were never built, and the Bloom's space is off the route (`BLOOM_SPACE`) | A raid card where the map drew the Bloom's slot, for a Compact or Hegemony pilot, from sector 8, at the other raids' odds (`capitalraid.js` `RAIDED`, `raidCard`); the card holds the Bloom's space, which moves nothing in the navies' war (`campaign.js`) |
+| Unaligned pilots meet it too (§3) | An unaligned pilot meets only the Meridian | Unaligned and Bloom pilots never meet it |
+| Ceiling 1.8x, pay x1.5 (§3) | There is no incursion | The other raids' bands, nothing loosened, and their pay |
+| Crippled: every sac gone and most spitters down (§2) | A capital opens section by section, and a section falls when its steps are done | Three sections. Each: its **veil glands** (two; the membrane over it is its shield, as the Meridian's rings are), its **nerve knot** (fire control: its spitters stop), then its sacs and their roots. Spitters are its defence and do not count |
+| Glands and knots: not in the spec | The other two have a defence before the bays | Added for that: without them the ark would open all at once |
+| A sac bursts a clump of skimmers (§2) | A capital sends alarms out of its bays, a ship at a time (the scramble) | Its own alarms (`HIVE_SCRAMBLE`): skimmers, fusions of your rival's wrecks, then needlefins and a veilwing. A follower fusion after the win |
+| Never destroyed (§2) | A crippled capital can be finished, and breaks up | Its finisher, **the maw**: the forge's part and column code. The heart sits deep in the maw; the maw breathes out on the columns' clock; get in close between breaths and hit it. It slips away after 60 s |
+| Roots (§2) | — | As said: 8 s bare, regrows at 20 s at half toughness. One root per sac pair, the pair bursting together as bays burn in pairs |
+| An entry on the Bloom's Encounters page (§3) | All capitals are on the Capital ships page | There, with the root |
+| Sound: groan, tearing pop, hiss (§5) | — | Existing sounds reused (the arrival tell, the sac burst, the spray). New sounds are not made |
+
+### Numbers
+
+900 long. 12 spitters (firing every 1.15 s), 8 sacs, 3 bladders, 6 glands, 3 knots. The harness (`curvekit.js`
+`raidCost`) takes a quarter of roots as missed (`ROOTS_MISSED`). The step into a raid is measured from your rival's
+space and from open space, the Bloom's own being off the route (7.2% at most, the Compact pilot's). Sector 12, gunned attrition over the reference
+(at least 0.9): Hive-ark 0.91 (Compact pilot) and 0.92 (Hegemony); Meridian 1.03 and 0.91, Bastion 0.91.
+
+### The look
+
+Its own modules (`gen/hiveplan.js`, `gen/hiveparts.js`, `render/hiveark.js`): lumpy ribbed flesh in violet and deep
+green over the old hull, its bridge, broken plating and snapped mast, the maw and its teeth, tendrils that sway, dim
+pulsing veins and a few spots. No crews, traffic or escape pods. Once it is crippled its maw takes no fighter in. The membrane is a thin skin with no grid, so the ship
+reads through it. A dead section goes dark; crippled, it lies still.
+
+**The look pass** (same PR, view only): the flesh is folded in cells and muscle segments, muted violet with dark creases,
+with a fine skin grain at High; the old warship is frames and torn plating with its bow broken open on its decks, dead
+turret rings and a listing bridge, the flesh's raw seam and cords creeping over it; the maw is uneven lips, pleats and a
+gullet, with crooked teeth. Parts are known by shape and pale against the body: a ribbed pear on eggs (sac), a crown of
+horns (veil gland), a tangle of cords (nerve knot), a fanged, thorned head (spitter), a ribbed balloon (bladder). Rulings:
+
+- A part's size, muzzle and mount are what they were: each design draws from its stream as often as before.
+- The flesh stays between 6% inside and 3% outside its cylinders' radius, and breathes 1.7 units either way of that.
+  Thorns, cords, teeth and tendrils stand a little further off, thin things on it.
+- Sacs and bladders swell only inward from their size, so they are never drawn past what you hit.
+- Crippled or dead, it keeps more of its colour than a navy hull, and its mouth most of it, being still at work.
+- The membrane is fogged in a nebula as the body is. All three capitals' hulls are all but gone at 700 off in the
+  thickest nebula, so the ark's body has no exception made for it. (The Meridian's ring sleeve is not fogged.)

@@ -153,7 +153,7 @@ function sniperReady(sim, d = 300) {
 }
 
 test('every role scores', () => {
-  const finisher = ['coupling', 'forge']; // a raid's finisher pays for the whole of it, not a part (see finisher.js)
+  const finisher = ['coupling', 'forge', 'root']; // a raid's finisher pays for the whole of it, not a part (see finisher.js); a root's sacs paid for it
   for (const role of Object.keys(ROLE_STATS)) if (!finisher.includes(role) && ROLE_STATS[role].relay === undefined && ROLE_STATS[role].jam === undefined && !ROLE_STATS[role].growth) assert.ok(POINTS[role] > 0, role); // the Bloom's growth on a wreck (a husk) pays nothing (see wake.js); a leviathan's segment, a ringfort's ring, a saw and a gear never die
 });
 
