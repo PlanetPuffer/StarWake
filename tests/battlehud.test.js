@@ -225,8 +225,7 @@ test('the centre says three things in a whole battle, each once, and then only h
     const { cards, lines, ours, theirs } = readWhole(sim, { breaks });
     const minutes = sim.time / 60, told = ['THE FLEETS CLOSE', 'RESERVES OUT', 'CORE EXPOSED'];
     assert.ok(ours.hullBar.hp <= 0 || theirs.hullBar.hp <= 0, 'fought to the end');
-    // with their part broken every few seconds one side has no bay left to send its reserve from, and yours may see no need
-    assert.deepEqual(cards.filter((c) => !['SECTOR CLEAR', 'BATTLE LOST'].includes(c)), breaks ? told.filter((c) => c !== 'RESERVES OUT' || cards.includes(c)) : told);
+    assert.deepEqual(cards.filter((c) => !['SECTOR CLEAR', 'BATTLE LOST'].includes(c)), told);
     t.diagnostic(`${side}: ${cards.join(', ')}; ${lines.length} news lines in ${minutes.toFixed(1)} min`);
     assert.ok(lines.length / minutes <= 6, `${(lines.length / minutes).toFixed(1)} a minute`);
   }
