@@ -115,7 +115,7 @@ them breaking away". The first rules broke a side at half, a hurt pilot costing 
   hull is down to three quarters of what it was when they fell back. A stubborn pilot and a sworn rival do neither.
 - **At most two of a side are out afterwards** *(Ruling)*: the first two shot down settle as today. Any after them in
   the same rush counts as pulled out, with no roll for their life.
-- **A pilot holds by their tier** in a duel, yours and theirs: a rookie's hull and shield 0.8 times, a veteran's 1.5.
+- **A pilot holds by their tier** in a duel, yours and theirs: a rookie's hull and shield 0.8 times, a regular's 1.05, a veteran's 1.5.
 - **After 4 and a half minutes** the side with the smaller share of its nerve left breaks. Level, or within a tenth, it
   is **drawn**: they leave, the gate opens, no clear bonus and the front stays put, so hiding wins nothing.
 - **On screen**: the goal line `BREAK THEIR SQUADRON · 3 LEFT`, each side's nerve as a short bar that jumps, the point a
@@ -151,8 +151,10 @@ ship. Not in the prototype: breaking off, the draw, the stubborn, the opening wa
 - **No run ends unless you die.** Then it is today's death, and the front takes the −6.
 - **Breaking off** *(new: today a warp hole opens only on a lost battle)*: when they arrive, one opens 1,500 astern of
   you, or the nearest clear spot (`findGateSpot`), marked `BREAK OFF`. Fly through and your squadron comes with you.
-- **The war counts the duel once** *(Ruling, as fleet war §7)*: a rival shot down in one moves no line and recovers as
-  your own do, whoever shot them. Your history with them keeps it: oaths and the nemesis read it.
+- **The war counts the duel once** *(Ruling, as fleet war §7)*: a rival shot down in one moves no line, whoever shot
+  them. Anyone shot down in a duel, yours or theirs, who lives misses the next run (`DUEL_RECOVERY`, not the 1 to 3 or
+  5 to 7 of elsewhere): a duel now puts more of both rosters down, and §5's limits would break otherwise. Your history
+  with them keeps it: oaths and the nemesis read it.
 - **Life and death are as today** (a burned ship's pilot lives 60% of the time or better, one that broke up 25%), with
   rival flights PR 3's 0.2 more for rivals once it lands.
 - **Reserves**: with too few fit named pilots, a side fills its places with unnamed ones at the same tier, their ships
@@ -411,38 +413,41 @@ squadron picked; with three mates picked a weak pilot loses almost none, duels o
 ## Built: a duel that lasts (branch `duel-length`)
 
 §4.1 as changed above. A side carries its rules (`squad.js`): a flight keeps `SQUAD`, unchanged to the last bit
-(`simtrace.mjs`, 71 of 71 the same); a duel's sides take `DUEL_NERVE` (`duel.js`).
+(`simtrace.mjs`, 77 of 77 the same); a duel's sides take `DUEL_NERVE` (`duel.js`).
 
 **Measured** on main and on this build, 96 duels a row over two seed sets (`duelfight.mjs`'s hands). Seconds since they
 arrive as least / middle / most; theirs down, and ran before the end; how often you died.
 
 | Pilot | Roster | Won | Seconds | Theirs down / ran | Yours down | You died |
 |---|---|---|---|---|---|---|
-| Good | Rookies 3 v 4, s5 | 93 → 90% | 2/39/180 → 26/114/270 | 1.0/0.2 → 3.1/0.4 | 0.0 → 0.2 | 0 → 3% |
-| Good | Regulars 2 v 3, s5 | 86 → 85% | 2/47/180 → 8/139/270 | 0.8/0.2 → 1.9/0.4 | 0.1 → 0.1 | 1 → 2% |
-| Good | Regulars 4 v 5, s8 | 66 → 69% | 11/73/180 → 22/152/270 | 1.0/0.3 → 2.2/0.6 | 0.1 → 0.3 | 6 → 16% |
-| Good | Veterans 4 v 4, s12 | 57 → 50% | 2/28/180 → 6/86/270 | 0.7/0.2 → 1.6/0.3 | 0.1 → 0.1 | 23 → 40% |
+| Good | Rookies 3 v 4, s5 | 93 → 90% | 2/39/180 → 26/119/270 | 1.0/0.2 → 3.1/0.4 | 0.0 → 0.2 | 0 → 3% |
+| Good | Regulars 2 v 3, s5 | 86 → 82% | 2/47/180 → 8/137/270 | 0.8/0.2 → 1.9/0.4 | 0.1 → 0.2 | 1 → 5% |
+| Good | Regulars 4 v 5, s8 | 66 → 66% | 11/73/180 → 22/196/270 | 1.0/0.3 → 2.3/0.4 | 0.1 → 0.3 | 6 → 14% |
+| Good | Veterans 4 v 4, s12 | 57 → 51% | 2/28/180 → 6/90/270 | 0.7/0.2 → 1.6/0.4 | 0.1 → 0.1 | 23 → 39% |
 | Average | Rookies | 47 → 48% | 4/144/180 → 45/270/270 | 0.4/0.3 → 1.3/0.4 | 0.1 → 0.5 | 5 → 8% |
-| Average | Regulars 2 v 3 | 47 → 47% | 4/91/180 → 9/233/270 | 0.3/0.2 → 0.8/0.3 | 0.1 → 0.2 | 5 → 8% |
-| Average | Regulars 4 v 5 | 40 → 38% | 0/135/180 → 0/234/270 | 0.4/0.2 → 0.9/0.5 | 0.1 → 0.3 | 17 → 34% |
-| Average | Veterans | 47 → 40% | 4/37/180 → 4/119/270 | 0.5/0.2 → 1.0/0.4 | 0.1 → 0.1 | 38 → 49% |
-| Weak | Rookies | 19 → 25% | 0/165/180 → 0/270/270 | 0.1/0.1 → 0.5/0.3 | 0.2 → 0.6 | 10 → 23% |
-| Weak | Regulars 2 v 3 | 32 → 29% | 0/168/180 → 0/270/270 | 0.1/0.2 → 0.5/0.2 | 0.1 → 0.3 | 11 → 15% |
-| Weak | Regulars 4 v 5 | 30 → 19% | 0/141/180 → 0/230/270 | 0.2/0.4 → 0.4/0.3 | 0.1 → 0.3 | 22 → 49% |
-| Weak | Veterans | 32 → 21% | 0/46/180 → 0/64/270 | 0.3/0.2 → 0.4/0.2 | 0.1 → 0.1 | 48 → 73% |
+| Average | Regulars 2 v 3 | 47 → 42% | 4/91/180 → 9/239/270 | 0.3/0.2 → 0.8/0.2 | 0.1 → 0.2 | 5 → 15% |
+| Average | Regulars 4 v 5 | 40 → 40% | 0/135/180 → 0/243/270 | 0.4/0.2 → 1.1/0.4 | 0.1 → 0.3 | 17 → 29% |
+| Average | Veterans | 47 → 41% | 4/37/180 → 4/114/270 | 0.5/0.2 → 1.1/0.4 | 0.1 → 0.1 | 38 → 48% |
+| Weak | Rookies | 19 → 24% | 0/165/180 → 0/270/270 | 0.1/0.1 → 0.5/0.2 | 0.2 → 0.5 | 10 → 23% |
+| Weak | Regulars 2 v 3 | 32 → 26% | 0/168/180 → 0/270/270 | 0.1/0.2 → 0.3/0.2 | 0.1 → 0.2 | 11 → 17% |
+| Weak | Regulars 4 v 5 | 30 → 20% | 0/141/180 → 0/265/270 | 0.2/0.4 → 0.4/0.4 | 0.1 → 0.2 | 22 → 45% |
+| Weak | Veterans | 32 → 20% | 0/46/180 → 0/67/270 | 0.3/0.2 → 0.4/0.3 | 0.1 → 0.1 | 48 → 73% |
 
-Over the four rosters: good 76 → 73%, average 45 → 43%, weak 28 → 23%.
+Over the four rosters: good 76 → 72%, average 45 → 42%, weak 28 → 22% (384 duels a pilot; on the 96 of
+`tests/duelrates.test.js` the build reads 76, 47 and 28%).
 
 **Where it falls short of what was asked:**
-- A good pilot's middle duel is 114 to 152 s by roster but **86 s with veterans**: their sector kills you in 40% of them.
-- Under 60 s with you alive: 10, 16, 1 and 8% by roster (about 1 in 11 overall, not 1 in 20); under 30 s 0 to 4%.
-- Average and weak reach the limit in **41 and 39%** of duels (30 and 33% before, at 180 s).
-- **Longer duels kill you more often**: good 8 → 15%, average 16 → 25%, weak 23 → 40%.
-- A good pilot's rosters run from 50 to 90% (57 to 93% before): no better, and by a little worse.
+- A good pilot's middle duel is 119 to 196 s by roster but **90 s with veterans**: their sector kills you in 39% of them.
+- Under 60 s with you alive: 10, 14, 1 and 7% by roster (about 1 in 12 overall, not 1 in 20); under 30 s 0 to 2%. Both
+  leave out duels that ended because you died.
+- A good pilot's duel reaches the limit in 21% (10% before), average and weak in **41 and 41%** (30 and 33%, at 180 s).
+- **Longer duels kill you more often**: good 8 → 15%, average 16 → 25%, weak 23 → 39%.
+- Average and weak win less often than they did, and less than their 50 to 55 and 30% targets.
+- A good pilot's rosters run from 51 to 90% (57 to 93% before): no better, and by a little worse.
 
 **Rulings**
 - **Toughness by tier** (`DUEL.holds`) was needed: rules alone left a good pilot's veteran duel at 55 to 75 s in the
-  middle. Rookies' rivals are now 1.76 times their usual hull and shield (2.2 before), regulars' 2.2, veterans' 3.3. It
+  middle. Rookies' rivals are now 1.76 times their usual hull and shield (2.2 before), regulars' 2.31, veterans' 3.3. It
   is applied by `duelfight.js` as they arrive, on top of the world's `DUEL.tough`, as `world.js` was another build's;
   **the two belong in one place** (the world's `addRival` reading the tier) once that lands.
 - Your side plays by the same rules, the tier's toughness included.
@@ -450,5 +455,7 @@ Over the four rosters: good 76 → 73%, average 45 → 43%, weak 28 → 23%.
 - No rival radio line for falling back (theirs all say they are leaving); your mates reuse their breaking-off and
   coming-back lines. No new lines.
 - A mate you answer for falls back only under an eighth of their hull.
-- §5 with the duel's new pilots out (`warkit.js`): both sides at least 5.7 of 8 fit after 10 and 30 runs, under four fit
-  in 0% of yours and at most 10.7% of theirs, deaths a run at most 0.18 and 0.27. The war's pace is unchanged.
+- §5 with the duel's new pilots out (`warkit.js`), and a duel's fallen out one run: both sides at least 5.5 of 8 fit
+  after 10 and 30 runs, under four fit in 0% of yours and at most 11.7% of theirs, deaths a run at most 0.17 and 0.26.
+  **The closest is a strong pilot's rivals, 5.52 fit after 10 against a floor of 5.5** (5.73 before). The war's pace is
+  unchanged.

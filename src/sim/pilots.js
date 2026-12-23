@@ -291,6 +291,11 @@ export const RECOVERY = Object.freeze([1, 3]);
  * counts for more in the war, with campaign.js MOVES.rivalDowned). Measured in tests/warpace.test.js.
  */
 export const RIVAL_RECOVERY = Object.freeze([5, 7]);
+/**
+ * One downed in a squadron duel, yours or theirs, this many, so they miss the next run: a duel puts more of both rosters
+ * down than a sector does, and they stay manned over a war so (the squadron duel design, §5; tests/warpace.test.js).
+ */
+export const DUEL_RECOVERY = Object.freeze([1, 1]);
 /** The most runs a downed pilot is out recovering (see campaign.js). */
 export const RECOVERY_MAX = Math.max(RECOVERY[1], RIVAL_RECOVERY[1]);
 
@@ -450,7 +455,7 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
       const nemesis = s === rival ? p.nemesis : undefined, ended = nemesis && yours && lastStand(nemesis);
       if (nemesis && yours) p.nemesis = { ...nemesis, falls: nemesis.falls + 1 };
       if (nemesis ? !ended : lives(rng, how, traitsOf(p), { rival: s === rival, seat: u.seat })) {
-        p.out = Math.max(1, rng.int(...(s === rival && yours && !duel ? RIVAL_RECOVERY : RECOVERY)) - (s === side ? perks.recovery + MEDIC_STEP * (u.medic - MIN_LEVEL) : 0));
+        p.out = Math.max(1, rng.int(...(duel ? DUEL_RECOVERY : s === rival && yours ? RIVAL_RECOVERY : RECOVERY)) - (s === side ? perks.recovery + MEDIC_STEP * (u.medic - MIN_LEVEL) : 0));
         say(p, 'downed', { out: p.out });
         return;
       }

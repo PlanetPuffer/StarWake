@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MOVES, bankWar, castFor, newWar, tallySector } from '../src/sim/campaign.js';
 import { createRun, endRun, advanceRun, isOrdinary, routeCards, sectorOptions } from '../src/sim/run.js';
-import { RECOVERY, foldMet } from '../src/sim/pilots.js';
+import { DUEL_RECOVERY, foldMet } from '../src/sim/pilots.js';
 import { DUEL } from '../src/sim/duel.js';
 import { isSquadron } from '../src/sim/sectormix.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
@@ -78,7 +78,7 @@ test('the front moves by how the duel ends, in place of what its space moves', (
   assert.equal(MOVES.duelLeft, -3);
 });
 
-test('a rival shot down in a duel moves no line and recovers as your own do; your history with them keeps it', () => {
+test('a rival shot down in a duel moves no line and misses the next run, as your own would; your history with them keeps it', () => {
   const war = startingProgress(8).war, c = war.campaign;
   const foe = c.rosters.hegemony[0];
   const run = { side: 'compact', sector: 8, seed: 1, war: { line: 0, squadron: [] } };
@@ -89,7 +89,7 @@ test('a rival shot down in a duel moves no line and recovers as your own do; you
     assert.ok(!r.line.reasons.some((x) => x.key === 'rivalDowned'));
     const after = r.war.campaign.rosters.hegemony.find((p) => p.id === foe.id);
     if (after) {
-      assert.ok(after.out <= RECOVERY[1], `out ${after.out}`);
+      assert.equal(after.out, DUEL_RECOVERY[0]);
       assert.equal(after.record.you.downed, foe.record.you.downed + 1);
     }
   }
