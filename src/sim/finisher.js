@@ -8,7 +8,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { hullPoint, toLocal } from './boss.js';
 import { mountOn, bossParts } from './bossparts.js';
-import { TEAR_SPEED, chaseBlasts, cutSection } from './capitalbreak.js';
+import { chaseBlasts, cutSection } from './capitalbreak.js';
 import { BROADSIDE_GUNS, VOLLEY_STAGGER, coreOf, finishingShots } from './capitalfight.js';
 import { MERIDIAN } from '../gen/capitalplan.js';
 import { HEART } from '../gen/hiveplan.js';
@@ -100,8 +100,8 @@ export function ringSolids(plan, i) {
   return plan.solids.flatMap((s, k) => (((s.part === 'ring' || s.part === 'spoke') && s.center[2] === z) || s.mount?.startsWith(`main-ring${i + 1}-`) ? [k] : []));
 }
 
-/** A torn ring turns this fast about the hull as it slides back along it. */
-const TEAR_SPIN = 0.05;
+/** A torn ring slides back along the hull at this, turning this fast about it. */
+const TEAR_SPEED = 14, TEAR_SPIN = 0.05;
 /** The roles of a finisher's parts: only the player's fire breaks them, and in a battle all of it (see world.js hurt). */
 export const isFinisherPart = (p) => p.role === COUPLING || p.role === FORGE;
 /** A part this far off the axis stands on a ring, not the spine. */

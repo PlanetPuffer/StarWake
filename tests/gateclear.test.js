@@ -8,10 +8,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, GATE_AHEAD, GATE_CLEAR, GATE_RADIUS, createSim } from '../src/sim/world.js';
-import { coreOf } from '../src/sim/capitalfight.js';
+import { CORE_WINDOW, coreOf } from '../src/sim/capitalfight.js';
 import { BREAKUP_TIME } from '../src/sim/capitalbreak.js';
 import { HULK_LIFE } from '../src/sim/wreck.js';
-import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
+import { CAPITAL_ARRIVAL, capitalDrift } from '../src/sim/capital.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { hullGap, hullPoint } from '../src/sim/boss.js';
 import { DT, controls } from './simkit.js';
@@ -76,6 +76,41 @@ test("a rival capital downed as you face its core: the gate opens clear of its h
     const gap = nearestHull(sim, BREAKUP_TIME + HULK_LIFE.capital + 1);
     assert.ok(sim.capitalWrecks.length === 0, `${label}: the sections are gone`);
     assert.ok(gap >= 0, `${label}: a section came ${(-gap).toFixed(0)} inside the gate's ring`);
+  }
+});
+
+test("as your capital goes down, a warp hole with the room the world asks of it is never reached by its rings or sections; with none for their drift, it is", () => {
+  const ways = [];
+  for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) ways.push(new Vector3(x, y, z).normalize());
+  for (const [side, rival] of [['compact', 'hegemony'], ['hegemony', 'compact']]) {
+    const sim = battleSector({ side, rival });
+    launched(sim);
+    fly(sim, 12);
+    const { ours, theirs } = capitalsOf(sim);
+    ours.hullBar.hp = 1;
+    assert.ok(fly(sim, 60, () => Boolean(ours.core)), `${ours.design}: down`);
+    theirs.alive = false; // only the wreck is asked about here
+    /** The spots `gap` off its hull, each way out from its middle. */
+    const spots = (gap) => ways.map((w) => {
+      let near = 0, far = 3000;
+      const at = (d) => ours.flight.position.clone().addScaledVector(w, d);
+      while (far - near > 0.5) hullGap(ours, at((near + far) / 2)) < gap ? near = (near + far) / 2 : far = (near + far) / 2;
+      return at(far);
+    });
+    const drift = capitalDrift(ours), allowed = spots(drift + GATE_RADIUS + GATE_CLEAR), close = spots(GATE_RADIUS + GATE_CLEAR); // as world.js gateRoom asks, with the drift and without
+    let nearest = Infinity, met = false;
+    for (let i = 0; i < Math.round((CORE_WINDOW + 3 + BREAKUP_TIME + HULK_LIFE.capital) / DT); i++) {
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+      if (i % 15) continue;
+      for (const x of sim.capitalWrecks) {
+        if (!x.solid) continue;
+        for (const p of allowed) nearest = Math.min(nearest, hullGap(x, p)); // the middle: a long section's turning can still clip the ring (docs/backlog.md)
+        met ||= close.some((p) => hullGap(x, p) < 0);
+      }
+    }
+    assert.ok(nearest >= 0, `${ours.design}: it came ${(-nearest).toFixed(0)} past the hole's middle, ${drift.toFixed(0)} allowed`);
+    assert.ok(met, `${ours.design}: with no room for the drift it would be reached`);
   }
 });
 

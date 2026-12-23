@@ -232,7 +232,7 @@ export function createFinisherView(sim, root) {
       const f = sim.finisher;
       const on = Boolean(f) && (!f.over || f.over === 'guns'), open = on && f.flown && !f.over; // yours to take
       ship.visible = on;
-      halos.visible = on;
+      halos.visible = open;
       if (!on) return;
       time += dt;
       const { cap } = f, rings = f.kind === 'rings';

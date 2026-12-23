@@ -17,7 +17,6 @@ export const BREAKUP_BLASTS = 10;   // the blasts, the first at its core
 export const SECTION_KICK = 6;      // u/s a section flies off at, away from the ship's middle (plus its momentum)…
 export const SECTION_DRAG = 0.03;   // …slowing by this (per second): a few hundred apart by the time they go
 export const SECTION_SPIN = [0.01, 0.04]; // rad/s a section tumbles at
-export const TEAR_SPEED = 14;       // u/s a ring torn loose slides along the hull at (see finisher.js)
 
 const _p = new Vector3();
 const _turn = new Quaternion();
@@ -48,8 +47,8 @@ export function planBlasts(cap, rng) {
 }
 
 /**
- * A finished raid's blasts (the capital raid design, §4), from `rng`: from end `from` (-1 the bow, 1 the stern) one
- * after another toward the other as far as `to` along the ship, where you were, chasing you out; shaped as
+ * A capital's blasts after its finisher (the capital raid design, §4), from `rng`: from end `from` (-1 the bow, 1 the stern) one
+ * after another toward the other as far as `to` along the ship: where you were, chasing you out, or the whole way behind its foe's guns; shaped as
  * planBlasts's.
  */
 export function chaseBlasts(cap, rng, from, to) {
@@ -101,15 +100,13 @@ export function splitCapital(cap, rng, newId) {
 
 /**
  * How far past its reach capital `cap`, breaking up, may yet spread: its own way over the rest of its break-up, then
- * a section's at most (SECTION_KICK plus HULK_MOMENTUM of that way) spent against SECTION_DRAG over its life.
+ * a section's at most (SECTION_KICK plus HULK_MOMENTUM of that way) spent against SECTION_DRAG over its life. A ring
+ * torn loose first (see finisher.js) slides along the hull, and ends no farther past it than a few units more.
  */
 export function breakupDrift(cap) {
   const speed = cap.flight.velocity.length();
   return speed * Math.max(0, BREAKUP_TIME - (cap.breakup?.t ?? 0)) + driftLeft(SECTION_KICK + HULK_MOMENTUM * speed, SECTION_DRAG, HULK_LIFE.capital);
 }
-
-/** How far past its reach capital `cap`, its core exposed, may yet spread: its break-up, and before it any rings torn loose. */
-export const fallDrift = (cap) => Math.max(breakupDrift(cap), cap.plan.rings.length ? driftLeft(TEAR_SPEED, SECTION_DRAG, HULK_LIFE.capital) : 0);
 
 /** How far section `s` may yet drift past its reach, its way spent against SECTION_DRAG over the life it has left. */
 export const sectionDrift = (s) => driftLeft(s.flight.velocity.length(), SECTION_DRAG, s.life);

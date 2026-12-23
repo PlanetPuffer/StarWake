@@ -337,7 +337,8 @@ Where it leaves §6, and what it settles:
 - The rival's card is the finisher's (`RINGS OVERLOAD`, `FORGE OPEN`); `CORE EXPOSED` is now your own capital's. Under the
   goal line: `YOUR GUNS FINISH IT IN 0:22`; the run's own clock is not shown there, as the window always ends first. Once the
   shells land the goal is `YOUR GUNS FINISH IT` and its marks go. A part lost to the fall is no news.
-- The gate, and the warp hole of a lost battle, allow for the torn rings' drift as well as the sections'.
+- The warp hole of a lost battle opens while your capital is still whole, so it now allows for how far the wreck will
+  spread, as a won battle's gate does.
 
 ### PR 5: the look
 

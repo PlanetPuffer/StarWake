@@ -642,6 +642,11 @@ it), and add new deferred findings here in the PR that defers them.
 - A capital's shells still in flight vanish if it breaks up (in practice its guns fall silent at its core's exposure,
   five seconds or more before it splits).
 - An exposed or breaking capital holds still where it is; it never drifts or lists.
+- The room a gate asks beside a capital breaking up (`breakupDrift`) counts its sections' drift and not how a long one
+  turns: over every way out from a Bastion, one can come 27 inside the ring of a gate opened as near as is allowed (none
+  did over 16 lost battles). Count each section's own reach past the hull too.
+- After a lost battle the rival's capital flies on, and can pass through the warp hole (seen 71 s after it opened):
+  `capitalDrift` counts nothing for a ship under way.
 - A third copy of `randomUnit` (in `src/sim/capitalbreak.js`, beside `world.js`'s and `ai.js`'s): move one shared
   copy into `src/core/rng.js`.
 - A section's detail is the quality setting's as it breaks off, as a capital's hull is as it first appears.

@@ -216,12 +216,12 @@ test("the view shows the lane and halos only on one yours to take, the arcs on a
   const seen = (sim) => {
     const root = new Group(), view = createFinisherView(sim, root), ship = root.getObjectByName('finisher'), named = (n) => ship.getObjectByName(n);
     view.sync(DT, new Vector3());
-    return { ship: ship.visible, lane: named('finisherlane').visible, arcs: named('finisherarcs').visible, columns: named('finishercolumns').visible, halos: root.getObjectByName('finisherhalos').count };
+    return { ship: ship.visible, lane: named('finisherlane').visible, arcs: named('finisherarcs').visible, columns: named('finishercolumns').visible, halos: root.getObjectByName('finisherhalos').visible ? root.getObjectByName('finisherhalos').count : 0 };
   };
   const rival = fallen('meridian');
   assert.deepEqual(seen(rival.sim), { ship: true, lane: true, arcs: true, columns: false, halos: 3 });
   hold(rival.sim, rival.cap, [700, 300, 0], rival.cap.core.left + 0.5);
-  assert.deepEqual(seen(rival.sim), { ship: true, lane: false, arcs: true, columns: false, halos: 2 });
+  assert.deepEqual(seen(rival.sim), { ship: true, lane: false, arcs: true, columns: false, halos: 0 });
   assert.deepEqual(seen(fallen('meridian', { mine: true }).sim), { ship: true, lane: false, arcs: true, columns: false, halos: 0 });
   assert.deepEqual(seen(fallen('bastion').sim), { ship: true, lane: false, arcs: false, columns: true, halos: 1 });
   assert.equal(seen(fallen('bastion', { mine: true }).sim).columns, false);

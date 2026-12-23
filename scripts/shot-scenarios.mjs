@@ -342,7 +342,7 @@ const BURNING_SHOTS = [
   { call: AT_BREACH('firenode', 50) }, { shot: '8-node-50' },
   { call: AT_BREACH('firenode', 24) }, { shot: '8-node-crew' },
   { call: AT_BREACH('bay', 110) }, { shot: '9-bay-110' },
-  { call: SETTLE_STATE(THEIRS, 10, `${NO_FIGHTERS} cap.core ??= { hp: 400, left: 30, foe: -1 };`) },
+  { call: SETTLE_STATE(THEIRS, 10, `${NO_FIGHTERS} cap.core ??= { left: 30, foe: -1 };`) },
   ...[['10-falling-600', 600, 'lit'], ['11-falling-shaded', 500, 'shaded'], ['12-falling-220', 220, 'lit']].flatMap(([name, off, flank]) => [
     { call: CAPITAL_LOOK_AT(THEIRS, off, flank, 0, NO_FIGHTERS) }, { shot: name },
   ]),

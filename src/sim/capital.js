@@ -15,7 +15,7 @@ import { doorsHull } from './capitaldoors.js';
 import { CRIPPLED_ROLL, DRIFT_DRAG, SECTION_ROLL_RATE, SECTION_SLOW } from './capitalraid.js';
 import { CAPITAL_KEEP, bodiesNear, bodyClearance, bodyGap, holdClear } from './bodyclear.js';
 import { work } from './work.js';
-import { breakupDrift, fallDrift } from './capitalbreak.js';
+import { breakupDrift } from './capitalbreak.js';
 import { driftLeft } from './wreck.js';
 
 export const CAPITAL_SPEED = FLIGHT_DEFAULTS.maxSpeed / 10; // a tenth of the player's cruise
@@ -145,12 +145,12 @@ export function clearBroadside(flight, places, bodies) {
 }
 
 /**
- * How far past its reach capital `cap` may yet drift with no say in it: breaking up, its sections' spread (see
- * capitalbreak.js breakupDrift); its core exposed, that to come (fallDrift); crippled, its way spent against DRIFT_DRAG; under way, none (it steers).
+ * How far past its reach capital `cap` may yet drift with no say in it: breaking up, or its core exposed and that to
+ * come, its sections' spread (see capitalbreak.js breakupDrift); crippled, its way spent against DRIFT_DRAG; under way,
+ * none (it steers).
  */
 export function capitalDrift(cap) {
-  if (cap.finishedBy) return breakupDrift(cap);
-  if (cap.core) return fallDrift(cap);
+  if (cap.finishedBy || cap.core) return breakupDrift(cap);
   return cap.crippled ? driftLeft(cap.flight.velocity.length(), DRIFT_DRAG) : 0;
 }
 
