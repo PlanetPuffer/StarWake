@@ -4,6 +4,8 @@ import * as THREE from 'three';
 
 const FACE = 1024; // a face, in pixels: about 0.0015 of a radian each, so what is kept should be no finer than some 0.02
 
+const kept = new Map(); // by its shader, the first material baked with it, never let go: its program stays compiled for the next sector's bake, which would wait for it
+
 /**
  * The cube map of `material` (a ShaderMaterial's options) on the inside of `geometry` (a sphere round the origin, whose
  * `position` gives the direction). `texture` is what a shader reads, by direction; `bake(renderer)` draws it, before the
@@ -19,7 +21,8 @@ export function createCubeBake(geometry, material) {
       const inside = new THREE.Mesh(geometry, drawn);
       inside.frustumCulled = false;
       new THREE.CubeCamera(1, 1e5, map).update(renderer, inside);
-      drawn.dispose();
+      if (kept.has(material.fragmentShader)) drawn.dispose();
+      else kept.set(material.fragmentShader, drawn);
     },
     dispose() { map.dispose(); },
   };

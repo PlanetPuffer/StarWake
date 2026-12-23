@@ -669,7 +669,13 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true) {
   group.add(hull, lights, windows, plan.living ? tendrils(plan, quality, breath) : bayInsides(plan, pd, high, uniforms, ship.hull.reach), lamps);
   yield;
   if (plan.living) {
-    const pieces = [...plan.solids.filter(grown).flatMap((s) => solidPieces(s, sides, colors)), ...detail.growth(plan, quality, colors)];
+    const pieces = [];
+    for (const s of plan.solids.filter(grown)) {
+      pieces.push(...solidPieces(s, sides, colors));
+      yield;
+    }
+    pieces.push(...detail.growth(plan, quality, colors));
+    yield;
     const flesh = new THREE.Mesh(mergeGeometries(pieces), fleshMaterial(hullMaterial(plan.fill, plan.design, uniforms), breath, quality));
     flesh.name = 'flesh';
     group.add(flesh);

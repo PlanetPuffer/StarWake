@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createBackdrop } from '../src/render/backdrop.js';
-import { createBakes } from '../src/render/cubebake.js';
+import { createBakes, createCubeBake } from '../src/render/cubebake.js';
 import { createView } from '../src/render/view.js';
 import { seedFor } from '../src/gen/scene.js';
 import { createSim } from '../src/sim/world.js';
@@ -54,6 +54,17 @@ test('the nebula is drawn into the six faces of a map, and the sky reads it and 
   map.addEventListener('dispose', () => freed++);
   sky.dispose();
   assert.equal(freed, 1, 'the map outlives its sector');
+});
+
+test("a bake's shader stays compiled when its sector is gone, one of each, so the next sector's bake waits for nothing", () => {
+  const gone = [];
+  for (let sector = 0; sector < 3; sector++) {
+    const renderer = recorder(), bake = createCubeBake(new THREE.SphereGeometry(1), { vertexShader: 'v', fragmentShader: 'only here', uniforms: {} });
+    renderer.render = ({ material }) => material.addEventListener('dispose', () => { if (!gone.includes(sector)) gone.push(sector); });
+    bake.bake(renderer);
+    bake.dispose();
+  }
+  assert.deepEqual(gone, [1, 2]);
 });
 
 test('the sky is drawn after everything solid, at the far plane, so only where nothing covers it', () => {
