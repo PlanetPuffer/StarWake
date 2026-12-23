@@ -1199,7 +1199,7 @@ const SIDE_PARITY = 0.035;
 
 for (const [side, best] of Object.entries(BEST_SHIP)) test(`the ${SIDES[side].name}'s side ship is worth within ${SIDE_PARITY * 100}% of its ${best}`, (t) => {
   for (const ship of flownBy(side).filter((id) => id !== 'wayfarer')) {
-    for (const perks of [[], ...(SHIPS[ship].perks.length ? PERK_CHOICES : [])]) {
+    for (const perks of [[], ...PERK_CHOICES]) {
       const gain = armedCost(12, flying(best, 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side, perks)).attrition;
       const label = `${ship} ${perks.join('') || 'no perks'} ×${gain.toFixed(3)}`;
       t.diagnostic(label);

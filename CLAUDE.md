@@ -31,7 +31,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/sideships.mjs ['<overrides>'] [parity|bands|perks|ships|rank6|sim]`: the side ships against the difficulty
   model in seconds, and (`sim [--ship shepherd|ironclad] [--hands good|average|weak] [--perks aab]`) a side ship beside its
   side's Wayfarer flown by scripted hands in waves, squadron sectors, bosses and duels, with the share of the damage that
-  fires by itself (see that file); `tests/curve.test.js` stays the authority.
+  fires by itself; with `--perks` the Shepherd flies beside itself without them, for what they add (see that file); `tests/curve.test.js` stays the authority.
 - `node tests/tools/scatter.mjs [<src folder>] [--gun scatter,pulse] [--hands average,good] [--sectors 4,8,12] [--seeds n]
   [--greedy] [--knife] [--set '<json>']`: the scatter gun flown by scripted hands in ordinary sectors: seconds a kill, the
   share of kills under 150 and 300, the distance your damage lands at and the boost refill's use (see that file).
@@ -89,7 +89,8 @@ when the way of working changes (edit it in a PR like any other file).
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion,
   bastion-hull, ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, battle-finisher, readfight,
   fleetwar, warrivals, targeting, ground-lit, citylook, citylife, ovarch, ovarchburst, ovarchline, minefield, messages,
-  radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, ironclad, scatter,
+  radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, shepherd-perks,
+  ironclad, scatter,
   capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic,
   capital-doors, batteries, capital-guns, capital-compare, hive-ark, ark-home, flights, duel, brood, hangar)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`

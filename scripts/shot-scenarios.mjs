@@ -1690,6 +1690,27 @@ const shepherdViews = (name) => [
   { call: FROM(1.4, 2, -2.8) }, { shot: `${name}-behind` },
 ];
 
+/** A fourth dart held off to your right, the one that shoots you. */
+const DART_ASIDE = `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  const at = f.position.clone().addScaledVector(new V(1, 0, 0).applyQuaternion(f.quaternion), 60).addScaledVector(new V(0, 0, -1).applyQuaternion(f.quaternion), 15);
+  const e = window.__aside = sim.spawnEnemy('dart', at.clone());
+  e.stun = 100;
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  window.__held.push({ e, at });
+  return 'a dart aside';
+})()`;
+/** What the pack is taught in the `shepherd-perks` shots, and the pack so taught, with no memory of the last. */
+const PACK_LESSONS = [[], ['finish'], ['picket'], ['guard'], ['hunt'], ['mind'], ['tactics'], ['finish', 'guard', 'mind'], ['picket', 'hunt', 'tactics']];
+const TAUGHT = (taught) => `(() => {
+  const sim = starwake.sim, pack = sim.ship.pack, lessons = ${JSON.stringify(taught)};
+  for (const k of ['finish', 'picket', 'guard', 'hunt', 'mind', 'tactics']) pack[k] = lessons.includes(k);
+  sim.hurtYou.at = -Infinity;
+  for (const e of sim.enemies) if (!window.__held.some((h) => h.e === e)) e.alive = false; // whoever came meanwhile
+  for (const d of sim.pack.drones) d.mind.foe = null;
+  return lessons.join(', ') || 'nothing';
+})()`;
+
 const PLAYER_SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 /** A copy of each of your six ships as drawn at its `at` speed, kept (with its radius) for FLAME_ROW. */
 const SHIP_COPIES = (at) => `(() => {
@@ -3232,6 +3253,24 @@ export const SCENARIOS = {
         { call: HOLD_FOR(2, { fire: true }) }, { call: HUD_BACK }, { call: `(() => { starwake.input.fire = true; starwake.advance(1 / 60); return 'firing'; })()` }, { shot: `${quality}-out-chase` },
         { call: FROM(9, 4, -6) }, { shot: `${quality}-out-behind` },
         { call: HOLD_FOR(0.6) }, { call: HUD_BACK }, { call: HOLD_FOR(0.05) }, { shot: `${quality}-coming-home` },
+      ]),
+    ],
+  },
+  'shepherd-perks': {
+    describe: "what the Shepherd's perks teach its pack: the dock's sheet and mastery, then the pack with none, each perk alone and three together, firing at the middle of three darts and 3 s after letting go, one that shot you off to the right",
+    steps: ({ sector }) => [
+      { click: '#screen' }, { call: FLY_SHEPHERD }, { call: `(() => { starwake.progress.mastery.shepherd = { points: 100, perks: ['a', 'b', 'a'] }; return 'mastered'; })()` },
+      { click: SIDE_CHOICE('compact') }, { wait: 600 }, { click: '#dock-tab-loadout' }, { wait: 600 }, { shot: 'dock' }, { click: '#dock-tab-shop' }, { wait: 600 }, { click: '.shop-cat[data-cat="ships"]' }, { wait: 600 },
+      { call: `(() => { [...document.querySelectorAll('.mastery')].find((m) => m.offsetParent).scrollIntoView({ block: 'center' }); return 'mastery'; })()` }, { shot: 'dock-mastery' },
+      ...launchFromDock(sector), ...invincible,
+      // A sky with few rocks, and nobody but the darts.
+      { call: JUMP(sector, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, sectorSeed: seedFor('nebula', 4285) }), 'true') },
+      { call: STARLIT }, { call: DARTS_AHEAD(90) }, { call: DART_ASIDE },
+      ...PACK_LESSONS.flatMap((taught) => [
+        { call: TAUGHT(taught) }, { call: HOLD_FOR(5) },
+        { call: HOLD_FOR(3, { fire: true }) }, { call: FROM(0, 14, -12) }, { shot: `${taught.join('-') || 'none'}-firing` },
+        { call: `(() => { const sim = starwake.sim; Object.assign(sim.hurtYou, { by: window.__aside.id, at: sim.time }); return 'shot at'; })()` },
+        { call: HOLD_FOR(3) }, { call: FROM(0, 14, -12) }, { shot: `${taught.join('-') || 'none'}-let-go` },
       ]),
     ],
   },
