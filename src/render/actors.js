@@ -670,7 +670,7 @@ export function createActors(sim, root) {
       case 'screenShot': ordnance.beam(ev.from, ev.to, 'wing'); break; // a Needle shoots one down, in the ally colour
       case 'siegeLock': ordnance.shockwave(ev.pos, 20); break; // locked down
       case 'riderLaunch': ordnance.beam(ev.from, ev.to, 'wing'); effects.debris(ev.to, 3); break; // your rider leaps onto its ship, in the ally colour
-      case 'wreckRaised': effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // your Wake: a wreck tears free, risen for you
+      case 'wreckRaised': wreckage.raise(ev.of); effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // your Wake: a wreck tears free, risen for you
       case 'shoalCall': effects.debris(ev.pos, 5); break; // your Shoal bursts from your hull
       case 'calledGone': effects.debris(ev.pos, 2); break; // a skimmer of yours scatters, a rider lets go
       case 'regrow': ordnance.acidBurst(ev.pos, 14); break; // your Regrow: a ring of the Bloom's green, flesh knitting over you
@@ -807,7 +807,7 @@ export function createActors(sim, root) {
       lines.end();
       effects.syncBolts(sim.projectiles);
       drawStrikes();
-      wreckage.update(dt, sim.terrain?.surfaceAt ?? null); // on a surface the chunks fall to the ground
+      wreckage.update(dt, sim.terrain?.surfaceAt ?? null, sim.capitals); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
       cloud.sync(sim.cloud, time);
       spores.sync(sim.spores, time);

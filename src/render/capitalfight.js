@@ -12,7 +12,7 @@ import { HULK_FADE } from '../sim/wreck.js';
 import { lanePoint, shellAt } from '../sim/broadside.js';
 import { coreOf } from '../sim/capitalfight.js';
 import { buildSectionMesh, capitalSwatches } from './capital.js';
-import { addFill, FILL_FACING } from './fill.js';
+import { burntMaterial } from './burnt.js';
 import { scatter } from './capitallife.js';
 import { MAX_LANES, createLanes } from './lanes.js';
 import { createPods } from './pods.js';
@@ -45,7 +45,7 @@ const SMOKE_SIZE = 9;
 /** Each section's fires: places on its solids, flames a second, seconds between something going up, and how big. */
 const FIRE_SPOTS = 24, FLAMES = 9, FLARE_EVERY = 1.6, FLARE_SIZE = [1.2, 2.6];
 const FIRE = new THREE.Color(2.2, 0.75, 0.16);
-const WRECK_FILL = 0.2; // what a section gives off of its own, so its shape reads away from the star
+const RENT = 14; // its plate's glowing rents, one to a few cells this wide
 
 const _z = new THREE.Vector3(0, 0, 1);
 const _dir = new THREE.Vector3();
@@ -69,37 +69,6 @@ function shellGeometry() {
   const head = paint(new THREE.CylinderGeometry(0.5, 0.5, 1, 6).rotateX(Math.PI / 2), () => SHELL_HEAD);
   const tail = paint(new THREE.ConeGeometry(0.5, TAIL, 6, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5 - TAIL / 2), (z) => (z > -1 ? SHELL_ROOT : SHELL_TIP));
   return mergeGeometries([head, tail]);
-}
-
-/** A section's paint, filled so it reads in the dark, with torn rents in its plate still glowing. */
-function wreckMaterial() {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.3 });
-  material.userData.fill = { value: WRECK_FILL };
-  material.userData.time = { value: 0 };
-  material.onBeforeCompile = wreckPatch;
-  return material;
-}
-function wreckPatch(shader) {
-  addFill(shader, this.userData.fill, `0.4 + 0.6 * ${FILL_FACING}`);
-  shader.uniforms.uTime = this.userData.time;
-  shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
-  shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vAt;\nuniform float uTime;')
-    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-  {
-    // A few jagged rents still glowing: in each of a few cells, where a wavering plane cuts the plate.
-    vec3 q = vAt / 14.0, cell = floor( q ), f = fract( q ) - 0.5;
-    float h = fract( sin( dot( cell, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 );
-    if ( h > 0.82 ) {
-      vec3 cut = normalize( fract( h * vec3( 13.0, 57.0, 91.0 ) ) - 0.5 );
-      float d = abs( dot( f, cut ) + 0.05 * sin( f.x * 23.0 + h * 50.0 ) * sin( f.y * 19.0 + f.z * 29.0 ) );
-      float glow = ( 1.0 - smoothstep( 0.012, 0.05, d ) ) * ( 1.0 - smoothstep( 0.25, 0.48, length( f ) ) );
-      float beat = 0.7 + 0.3 * sin( uTime * ( 2.0 + 5.0 * h ) + h * 40.0 );
-      totalEmissiveRadiance += vec3( 1.6, 0.46, 0.07 ) * glow * beat;
-    }
-  }`);
 }
 
 /** Places on the faces of `solids` (in their section's frame) its fires burn at, the same every time. */
@@ -140,7 +109,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
   root.add(shells);
   const coreMaterial = new THREE.MeshBasicMaterial({ color: CORE_COLOR, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   const coreGeometry = new THREE.SphereGeometry(CORE_GLOW, 16, 12);
-  const sectionMaterial = wreckMaterial();
+  const sectionMaterial = burntMaterial(RENT);
   // Shown to the view's compile from the start (hidden), so the first capital's hull, core or section compiles nothing mid-fight.
   const swatch = new THREE.Group();
   swatch.visible = false;
