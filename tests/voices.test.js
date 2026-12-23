@@ -363,6 +363,7 @@ test('a rival one of the wing remembers is spoken of as they arrive and as they 
   const heard = (deeds, { exchanged = true } = {}) => {
     const f = flown({ mates: [{ ...a, deeds }, { ...b, deeds: [] }] });
     f.sim.enemies.length = 0;
+    f.sim.phaseTimer = Infinity; // no wave: a word of its ships would take the mate's turn to speak
     // The sector's one exchange had, unless it is that asked about: a hail alone leaves the mate their word.
     if (exchanged) f.sim.radio.notes.exchangedIn = f.sim.sector;
     const lines = [];

@@ -632,6 +632,33 @@ export const LINES = Object.freeze({
       'That meant a lot. Thank you.',
     ],
   },
+  // What aid.js brings: a mate calling for help, you answering it or not, a mate coming for you, and one on your tail.
+  help: {
+    any: ['Somebody get this one off me!', 'Lead, I could use you. Now would do.', "I can't shake this one. It's good!"],
+    guardian: ["For once it's my back that needs watching."],
+    wingmate: ["Lead, look over. I'm losing this one."],
+    jinker: ["Can't shake it. I've tried being clever."],
+    stubborn: ["I don't ask. I'm asking."],
+    shaky: ["Help. Help. That's the whole message."],
+  },
+  answered: {
+    any: ['You came. Noted.', "I called and you came. I won't make a speech."],
+  },
+  alone: {
+    any: ['Got clear on my own. I know you were busy.', "I called, lead. It's fine. I called, though."],
+  },
+  rescue: {
+    any: ['You came for me. My turn.', "Hold on, lead. I haven't forgotten."],
+  },
+  warn: {
+    any: ['Behind you, closing. Break!', "Lead, you've got a shadow.", 'Forget that one. Look at the one behind you.'],
+    shaky: ['Behind you behind you behind you!'],
+    guardian: ["On your tail. I'm too far. Move!"],
+    facts: {
+      above: ['Above you. Above you!'],
+      below: ['Coming up under you!'],
+    },
+  },
   rivalIn: {
     any: [needs('remembers', '{foe}. I know that paint.'), wry(needs('remembers', "That's {foe}. Everyone act natural.")),
       wry(needs('remembers', '{foe}. Oh, good. Them.')),

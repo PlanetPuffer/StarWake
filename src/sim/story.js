@@ -86,3 +86,35 @@ export function mergeNemesis(saved) {
 }
 /** Whether a saved finished nemesis's title is one there is. */
 export const isTitle = (title) => KNOWN.includes(title);
+
+// A call for help, trust and the warning (§4.4, §4.5): their numbers and rules. aid.js flies them.
+
+/**
+ * A squadmate calls for help under this share of their hull, the one who last hit them having done so within `fresh`
+ * seconds and flying within `near`. You have `time` seconds to hit it; shot down sooner than `grace` after they called,
+ * nobody could have come, and it costs you nothing.
+ */
+export const HELP = Object.freeze({ hull: 0.5, fresh: 3, near: 600, time: 12, grace: 4 });
+/** Trust is from 0 to `most`; from `comes` a mate comes for you, once a sector, and guards you for `guard` seconds. */
+export const TRUST = Object.freeze({ most: 3, comes: 2, guard: 8 });
+/**
+ * A mate within `mate` of you warns you of an enemy after you that closes within `near`, more than `off` radians off your
+ * nose: after up to `react` seconds by their reflexes, one warning in `every` seconds, looked for every `look`, its mark
+ * up for `shown`.
+ */
+export const WARN = Object.freeze({ near: 400, off: (110 * Math.PI) / 180, mate: 600, react: 1.5, every: 25, look: 0.25, shown: 3 });
+
+/** How far pilot `p` trusts you: 0 for one you have never answered. */
+export const trustOf = (p) => p.trust ?? 0;
+/** Trust `n` a call later: `step` 1 answered, -1 nobody came. */
+export const trustAfter = (n, step) => Math.max(0, Math.min(TRUST.most, n + step));
+/** Pilot `p`'s `trust` written as `n`, on the pilot; none is kept as nothing. */
+export function setTrust(p, n) {
+  if (n > 0) p.trust = n;
+  else delete p.trust;
+}
+/** A saved pilot's trust, repaired: a whole number from 1 to the most; undefined for anything else. */
+export const mergeTrust = (saved) => (Number.isInteger(saved) && saved > 0 ? Math.min(TRUST.most, saved) : undefined);
+
+/** Who of the mates `able` (`{ trust, off }`, `off` how far from you) comes for you: whoever trusts you most, from TRUST.comes, the nearest of equals; undefined for none. */
+export const rescuer = (able) => able.filter((m) => m.trust >= TRUST.comes).sort((a, b) => b.trust - a.trust || a.off - b.off)[0];

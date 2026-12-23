@@ -9,7 +9,7 @@ import { createRng, hashSeed } from '../core/rng.js';
 import { KITS, gunsAtTier, planKit } from './kits.js';
 import { MAX_LEVEL, MIN_LEVEL } from './arsenal.js';
 import { mergeDeeds } from './memory.js';
-import { lastStand, mergeNemesis } from './story.js';
+import { lastStand, mergeNemesis, mergeTrust, setTrust } from './story.js';
 
 export const ROSTER_SIZE = 8;
 
@@ -305,7 +305,7 @@ function mergeLast(saved) {
  * (else one from its id), each trait clamped to 0 to 1 (0.4 where it is not a number), its habit one its role flies
  * (else the role's first; a save's opener, the habit the guardian replaced, a guardian), its experience whole, its
  * runs out recovering whole and at most RECOVERY_MAX, its record whole numbers (the runs on your wing 0 for a save
- * from before they were kept), its upgrades as mergeUpgrades repairs them (none for a save from before them), its last run with you (`last`, none for a save from before it), its deeds (memory.js; none likewise) and its title as your nemesis (story.js; none likewise).
+ * from before they were kept), its upgrades as mergeUpgrades repairs them (none for a save from before them), its last run with you (`last`, none for a save from before it), its deeds (memory.js; none likewise) its title as your nemesis and its trust in you (story.js; none likewise).
  */
 export function mergePilot(saved, side) {
   if (!isRecord(saved) || !named(saved.id) || !named(saved.given) || !named(saved.family) || !named(saved.callsign) || !Object.hasOwn(KITS, saved.role)) return null;
@@ -313,7 +313,7 @@ export function mergePilot(saved, side) {
   const r = isRecord(saved.record) ? saved.record : {};
   const you = isRecord(r.you) ? r.you : {};
   const habit = saved.habit === 'opener' ? 'guardian' : saved.habit;
-  const upgrades = mergeUpgrades(saved.upgrades), last = mergeLast(saved.last), deeds = mergeDeeds(saved.deeds), nemesis = mergeNemesis(saved.nemesis);
+  const upgrades = mergeUpgrades(saved.upgrades), last = mergeLast(saved.last), deeds = mergeDeeds(saved.deeds), nemesis = mergeNemesis(saved.nemesis), trust = mergeTrust(saved.trust);
   return {
     id: saved.id, seed: isU32(saved.seed) ? saved.seed : hashSeed(saved.id), side,
     given: saved.given, family: saved.family, callsign: saved.callsign, role: saved.role,
@@ -325,6 +325,7 @@ export function mergePilot(saved, side) {
     ...(last ? { last } : {}),
     ...(deeds ? { deeds } : {}),
     ...(nemesis ? { nemesis } : {}),
+    ...(trust ? { trust } : {}),
   };
 }
 
@@ -372,7 +373,7 @@ export const RECKONING = 0.11;
 /**
  * What a run has met (`{ [id]: { downed, killedYou, kills } }`, see settlePilots) with a sector's or leg's log `log`
  * (world.js `pilotLog`) folded in: kills add up, and a kill of you or a downing, once logged, stands, as do what the
- * log says of them for their deeds (memory.js: `felled`, `flight`).
+ * log says of them for their deeds (memory.js: `felled`, `flight`) and a mate's trust in you, the latest (story.js).
  */
 export function foldMet(met, log) {
   const out = { ...met };
@@ -449,6 +450,7 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
         p.record.you.wing++;
         p.last = { fate: m?.downed ? 'downed' : 'home', up: false, saw: fell && !m?.downed };
         launchedAt.set(p.id, tierOf(p.xp));
+        if (m?.trust !== undefined) setTrust(p, m.trust);
       }
       if (m) {
         flew.add(p.id);

@@ -115,6 +115,7 @@ import {
 import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from './pairs.js';
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { createOnAir } from './voices/onair.js';
+import { NO_AID, createAid } from './aid.js';
 import { blowAt, remembers } from './memory.js';
 import { NEMESIS, oaths } from './story.js';
 import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
@@ -145,6 +146,7 @@ export const EVENT_TYPES = [
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'vehicleEscaped', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
+  'helpCall', 'helped', 'rescue', 'tailWarned',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout',
   'distress', 'freighterSafe', 'freighterLost',
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
@@ -1085,6 +1087,7 @@ export function createSim({
     hurtYou: { by: -1, at: -Infinity }, // the ship that last shot you and when (a guardian mate's charge, see wing.js), shield or not
     hurtSide: {},       // { [side]: { by, of, at } }: the ship that last hurt one of a side's (`of`), and when (a guardian rival's, see ai.js)
     radio: createRadio(createRng(seed).fork('radio'), air), // your squadron's voices (see callout): its own stream, read by nothing in the fight
+    aid: NO_AID(),      // a mate's call for help, the one who has come for you and the one on your tail (see aid.js)
     rescue: 0,          // credits paid for a freighter saved in this leg (see distress.js)
     /** A bounty's ace is yet to come in this leg: its group still queued, or in a wave yet to start. */
     get aceDue() {
@@ -1521,6 +1524,7 @@ export function createSim({
   };
   onAir = createOnAir({ sim, air, rng: createRng(seed).fork('radio rivals'), emit, voices });
   const player = sim.player;
+  const aid = createAid(sim, { emit, callout, voices });
   /**
    * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies
    * but your side's own (see makeShip `friendly`); the wing's those but the ground targets, which stay yours; both also
@@ -4246,9 +4250,11 @@ export function createSim({
     }
     if (ship.wing) {
       if (!ship.fusion) {
-        emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign, ...mateDown(ship) }); // a taken one too: lost, and it pays nothing
+        const shot = by !== 'player' && ship.attackedAt === sim.time, gone = mateDown(ship);
+        const unanswered = Boolean(gone) && aid.down(ship, shot && gone.how !== 'gotOut'); // they had called, and nobody came
+        emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign, ...gone, ...(unanswered ? { unanswered } : {}) }); // a taken one too: lost, and it pays nothing
         sim.wingLost++;
-        if (ship.mate) callout('down', voices(), { who: ship.callsign, lost: ship, shot: by !== 'player' && ship.attackedAt === sim.time }); // said by another
+        if (ship.mate) callout('down', voices(), { who: ship.callsign, lost: ship, shot, unanswered }); // said by another
       } else if (by === 'player') { // one the Bloom fused is lost already (see fuseHost): it pays as a fusion
         sim.kills++;
         scoreKill(ship);
@@ -4718,7 +4724,8 @@ export function createSim({
     } else if (r.shieldBroken && ship.kit?.novaArmed) kitNova(ship);
     if (ship.mate && ship.pilot && !r.destroyed) mateHit(ship, hullWas, source); // a fused mate is their pilot no more (see fuseHost)
     onAir?.struck(ship, by, source);
-    if (duel && by === 'player' && ship.role === 'rival') duel.answer(ship); // you answered a mate's call
+    if (by === 'player') aid.hitByYou(ship);
+    if (duel && by === 'player' && ship.role === 'rival') duel.answer(ship); // whoever that rival was on holds on longer
     if (ship.role === 'wingman' && source >= 0) {
       ship.attacker = source;
       ship.attackedAt = sim.time;
@@ -4849,12 +4856,12 @@ export function createSim({
    * What any damage to the player sets off: the flawless run ends with hull damage; a broken shield may fire the nova;
    * the hull falling to the ship's second wind, the first time in the sector, refills the shield (Second wind), and a
    * shield refilled so is not announced down, though the hit broke it. Your squadron says so as the hull falls under
-   * LAST_HULL (radio.js), whatever took it there.
+   * LAST_HULL (radio.js), whatever took it there, or one of them comes for you (aid.js).
    */
   function afterPlayerDamage(r) {
     if (r.hullDamage > 0 || r.fleshDamage > 0) sim.flawless = false; // flesh is hull (a Bloom pilot's, see sides.js)
     const d = player.dmg, thin = LAST_HULL * d.hullMax;
-    if (d.hull < thin && d.hull + r.hullDamage >= thin && !d.dead) callout('lastHull', voices());
+    if (d.hull < thin && d.hull + r.hullDamage >= thin && !d.dead && !aid.lastHull()) callout('lastHull', voices());
     const secondWind = r.hullDamage > 0 && !d.dead && d.hull <= sim.ship.secondWind * d.hullMax && !player.perkUses.secondWind;
     if (secondWind) {
       player.perkUses.secondWind = true;
@@ -5451,14 +5458,14 @@ export function createSim({
   }
 
   /**
-   * Squadron mate `w` took a hit from `source` that left their hull at what it is from `hullWas`: under HURT_SHARE of it
-   * they say they are hit hard, unless it broke their nerve (breaking off says it: see mateMoves; never on a convoy or a
+   * Squadron mate `w` took a hit from `source` that left their hull at what it is from `hullWas`: they call for help
+   * (aid.js), or under HURT_SHARE of it say they are hit hard, unless it broke their nerve (breaking off says it: see mateMoves; never on a convoy or a
    * station, which they guard to the end: see wing.js think); a grudge-holder hit by an enemy that is not their grudge
    * already says they have a new one.
    */
   function mateHit(w, hullWas, source) {
     const d = w.dmg, under = HURT_SHARE * d.hullMax, breaks = nerveGone(w) && homeOf(sim) === player;
-    if (hullWas >= under && d.hull < under && !breaks) callout('hurt', [w], { shot: source >= 0 });
+    if (!aid.hit(w, source) && hullWas >= under && d.hull < under && !breaks) callout('hurt', [w], { shot: source >= 0 });
     if (w.flying.habit === 'grudge' && source >= 0 && source !== w.attacker && sim.enemies.some((e) => e.id === source)) callout('grudge', [w]);
   }
 
@@ -5477,7 +5484,7 @@ export function createSim({
   function yourKill(e) {
     if (e.mount) return;
     const third = sim.radio.third('you', sim.time);
-    const saved = sim.wing.filter((w) => w.mate && w.attacker === e.id && sim.time - w.attackedAt <= GUARD_TIME);
+    const saved = sim.wing.filter((w) => w.mate && w.attacker === e.id && sim.time - w.attackedAt <= GUARD_TIME && !aid.thanks(w));
     if (e.pilot) e.pilot.finished || callout('rival', voices(), aboutRival(e.pilot)); // your nemesis's end is not talked over (voices/onair.js)
     else if (saved.length > 0) callout('saved', saved, { enemy: e });
     else if (third) callout('spree', voices());
@@ -5491,7 +5498,7 @@ export function createSim({
     const p = w.pilot;
     if (breakT === 0 && p.breakT > 0) callout('break', [w]);
     else if (breakT > 0 && p.breakT === 0) callout('back', [w]);
-    else if (w.mind.doing === 'guard' && w.mind.foe !== foe && w.mind.foe?.id === sim.hurtYou.by) callout('guard', [w]); // the one shooting at you, not one only closing
+    else if (w.mind.doing === 'guard' && w !== sim.aid.guard?.w && w.mind.foe !== foe && w.mind.foe?.id === sim.hurtYou.by) callout('guard', [w]); // the one shooting at you, not one only closing
   }
 
   /** Enemy `e` is an elite: ELITE_HULL times its hull and shield. */
@@ -10090,6 +10097,7 @@ export function createSim({
       return;
     }
     direct(dt);
+    aid.step();
     onAir.step(); // the other side answers what this step brought
   }
 

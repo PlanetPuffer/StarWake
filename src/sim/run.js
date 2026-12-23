@@ -900,7 +900,7 @@ export function foldLeg(run, sim, leg) {
           novaArmed: w.kit.novaArmed,
         } : null,
         job: w.job, called: w.called, built: w.built, gun: w.gun, // a called side fighter's (see abilities.js CALLS)
-        pilot: w.mate ?? null, // a squadron mate's who they are (see squadron.js)
+        pilot: w.mate ? trusting(w.mate, sim.pilotLog) : null, // a squadron mate's who they are (see squadron.js)
       })),
       beacon: sim.beacon ? { ...sim.beacon } : null,
     },
@@ -930,7 +930,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war),
-      squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed),
+      squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed).map((m) => trusting(m, run.war.met)),
       radio: airOf(run),
     },
     surface,
@@ -1015,6 +1015,9 @@ function pilotsFor({ pilots = NONE, met = {}, forced = false }) {
 
 /** Whether the run's forced flight (seating.js) has flown if it ends now in `sim`'s sector: before it, or in it. */
 const forcedWith = (run, sim) => (run.war.forced ?? false) || sim.flight?.forced === true;
+
+/** Squadron mate `m` with the trust in you that `met` (a run's, or a sector's log) has for them, if it has any (story.js). */
+const trusting = (m, met) => (met?.[m.id]?.trust === undefined ? m : { ...m, trust: met[m.id].trust });
 
 /** What the run has met of the named pilots if it ends now in `sim`'s sector: the sectors and legs behind, and this one. */
 const metWith = (run, sim) => foldMet(run.war.met ?? {}, sim.pilotLog ?? {});
