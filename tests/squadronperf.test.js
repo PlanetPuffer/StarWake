@@ -70,7 +70,7 @@ test(`four turrets cost under ${PACK_MS} ms a step in a squadron wave`, (t) => {
     sim.drainEvents();
   }
   const batteries = createBatteries(sim, {
-    rng: createRng(1), spread: spreadDirection, hidden: () => false, reaches: () => true, bolt: { life: 1.6, radius: 0.6 }, emit: () => {},
+    rng: createRng(1), spread: spreadDirection, hidden: () => false, reaches: () => true, boltRadius: 0.6, emit: () => {},
   });
   let best = Infinity;
   for (let k = 0; k < 5; k++) {

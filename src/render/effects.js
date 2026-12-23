@@ -60,7 +60,7 @@ const LOOKS = {
   bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT), wing: look(SHAPES.bolt, WING_BOLT), cover: look(SHAPES.bolt, WING_BOLT) },
   pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT), wing: look(SHAPES.pellet, WING_BOLT) },
   slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG), wing: look(SHAPES.slug, SLUG) },
-  turret: { player: look(SHAPES.turret, CHARGE) },
+  turret: { player: look(SHAPES.turret, CHARGE), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) }, // a mirror plate turns one back
   barb: { player: look(SHAPES.barb, BARB), enemy: look(SHAPES.barb, BARB), wing: look(SHAPES.barb, BARB) },
   beamlet: { player: look(SHAPES.beamlet, BEAMLET), enemy: look(SHAPES.beamlet, BEAMLET), wing: look(SHAPES.beamlet, BEAMLET) },
   driver: { player: look(SHAPES.driver, DRIVER), enemy: look(SHAPES.driver, DRIVER), wing: look(SHAPES.driver, DRIVER) },
@@ -80,11 +80,11 @@ export function boltShape(kind, owner) {
 const MUZZLE = {
   pulse: new THREE.Color(0x9ff0ff), scatter: new THREE.Color(0xffe2a0), rail: new THREE.Color(0xe0d0ff),
   beamcarbine: new THREE.Color(0xc0ecff), massdriver: new THREE.Color(0xffc070), acidsprayer: new THREE.Color(0xb8ff80),
-  needlegun: new THREE.Color(0xf4fff8),
+  needlegun: new THREE.Color(0xf4fff8), turret: new THREE.Color(0xffc070),
   enemy: new THREE.Color(0xff8a5a), wing: new THREE.Color(ALLY_COLOR).lerp(new THREE.Color(0xffffff), 0.35),
 };
 MUZZLE.cover = MUZZLE.wing; // your capital's turrets'
-/** The colour of a muzzle flash for a shot by `owner` from `weapon` (a primary's id; the player's). */
+/** The colour of a muzzle flash for a shot by `owner` from `weapon` (a primary's id, or `turret`: the player's). */
 export function muzzleColor(owner, weapon) {
   if (owner !== 'player') return MUZZLE[owner];
   return MUZZLE[weapon] ?? MUZZLE.pulse;

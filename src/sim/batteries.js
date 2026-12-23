@@ -59,9 +59,9 @@ function inArc(spec, quaternion, to) {
 /**
  * The batteries of `sim`'s player, drawing their spread from `rng`. `spread(dir, degrees, rng, out)` is the world's
  * cone, `hidden(point)` whether nothing is seen there (a storm), `reaches(from, e)` whether a shot from there can reach
- * it, `bolt` a slug's `{ life, radius }`, `emit` takes events.
+ * it, `boltRadius` a charge's, `emit` takes events.
  */
-export function createBatteries(sim, { rng, spread, hidden, reaches, bolt, emit }) {
+export function createBatteries(sim, { rng, spread, hidden, reaches, boltRadius, emit }) {
   const state = sim.batteries, p = sim.player;
   let fitted = null; // the ship they are worked for: another, and they start afresh
 
@@ -108,9 +108,9 @@ export function createBatteries(sim, { rng, spread, hidden, reaches, bolt, emit 
 
   function slug(k, damage) {
     aim(k, barrel(p, k, _want), FLANK.spread, FLANK.speed);
-    if (!sim.projectiles.spawn({ pos: _muzzle, vel: _vel, damage, owner: 'player', life: bolt.life, radius: bolt.radius, kind: 'turret', damageKind: 'energy', source: TURRET_SOURCE })) return;
+    if (!sim.projectiles.spawn({ pos: _muzzle, vel: _vel, damage, owner: 'player', life: (FLANK.reach * 1.3) / FLANK.speed, radius: boltRadius, kind: 'turret', damageKind: 'energy', source: TURRET_SOURCE })) return;
     p.pivots[k].fired = sim.time;
-    emit({ type: 'shot', owner: 'player', id: p.id, turret: true, pos: _muzzle.clone(), dir: _dir.clone() });
+    emit({ type: 'shot', owner: 'player', id: p.id, turret: true, weapon: 'turret', pos: _muzzle.clone(), dir: _dir.clone() });
   }
 
   function shell(k, e, damage) {

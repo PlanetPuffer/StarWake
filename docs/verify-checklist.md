@@ -428,7 +428,8 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - Can you turn a flank to a target on purpose, and do the two HUD pips tell you when that side's broadside is ready?
 - The sound: a low thud a charge and a shell. Heavy enough, and too much with four turrets?
 - Hull and turrets against a dark sky, a bright nebula and a star; the muzzles' faint glow when a flank is loaded.
-- It turns slowly: is a minelayer or a fast dart that circles you a chore to kill?
+- It turns as the Wayfarer does: does it still feel heavy, and is a fast dart that circles you a chore to kill?
+- From the chase view, do the engines' flames hide the stern?
 
 ## Sector environments
 

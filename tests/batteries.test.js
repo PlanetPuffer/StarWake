@@ -259,3 +259,11 @@ test("a boss's hull is left alone while it is sealed", () => {
   assert.ok(shots(0) > 0, 'open');
   assert.equal(shots(9), 0, 'sealed');
 });
+
+test('a charge flies past the turrets\' reach, and has a look whoever a mirror plate hands it to', async () => {
+  const sim = ironclad(), out = fired(sim);
+  run(sim, 3, held(sim, 90, 200).hold());
+  assert.ok(out.slugs[0].life * FLANK.speed > FLANK.reach * 1.2, `${out.slugs[0].life}`);
+  const { boltShape } = await import('../src/render/effects.js');
+  for (const owner of ['player', 'enemy', 'wing']) assert.ok(boltShape(out.slugs[0].kind, owner), owner);
+});
