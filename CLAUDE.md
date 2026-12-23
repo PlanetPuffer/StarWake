@@ -55,7 +55,7 @@ when the way of working changes (edit it in a PR like any other file).
   a rival flight fights, a transcript of one, and how often runs meet one (see that file).
 - `node tests/tools/duelfight.mjs [--n 24] [--side s] [--hands good|average|weak] [--roster 0-3] [--from 1] [--sworn]`, `--log
   --seed n`: squadron duels fought in the sim, the win rates, pilots out and how long they last by roster and pilot, or
-  one duel's transcript (see that file); `tests/duelrates.test.js` holds the targets.
+  one duel's transcript (see that file); `tests/duelrates*.test.js` hold the targets.
 - `node tests/tools/radiorun.mjs [--runs N] [--seed N] [--side s] [--reach 4-10] [--return] [--switch N] [--fall] [--quiet]`: flies
   whole runs in the sim and prints everything your squadron and the other side said, to read as a player would hear it, what the pilots came
   to remember, and what was said again; `--return`, `--switch` and `--fall` (your death ends each run) bring out the lines about the past (see that file).
