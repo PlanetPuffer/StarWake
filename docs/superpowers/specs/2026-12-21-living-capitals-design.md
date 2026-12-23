@@ -269,5 +269,8 @@ Built before PR 2. View only. `render/breach.js` (which breaches burn, their sha
   (tested). One draw for the sector, and only while any is out. A pod lives 8 s, so those launched last fly on 8 s after
   the split, not 4. A pod's body is under 5 long, as §5.1 has it, but its flame
   makes it about 12, and past 200 off it is drawn larger, up to four times: smaller, the stream did not read.
+- **Measured** (`gpuframe`, best of 5, 1728x1000 at 2x, against main before it): a burning Bastion 130 off 5.0 to 5.3 ms at
+  High and 1.1 to 1.4 at Low; a battle with one falling 5.3 to 5.3 and 1.2 to 1.3; a full battle 5.5 to 5.5 and 1.6 to
+  1.6. No draw more for a burning ship, one while pods are out.
 - **Your own capital in a squadron sector** carries no parts and cannot be hurt, so nothing burns there.
 - **A torn ring takes its breaches with it**, even its section's last; the sections of a broken ship have the wreck's own fires.
