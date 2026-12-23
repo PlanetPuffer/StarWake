@@ -5,21 +5,17 @@ import { basename } from 'node:path';
 import { isPerf } from './test-queue-lib.mjs';
 
 /** The suite's jobs on GitHub, and the test files each runs at once (a public runner has 4 cores and 16 GB). */
-export const SHARDS = 15;
+export const SHARDS = 10;
 export const SLOTS = 4;
-/** Test files besides the timing ones that only run here. */
-export const LOCAL_ONLY = [];
 /** Tools in tests/tools that time this machine or need its GPU (or are not a tool to run), so never run remotely. */
 export const MACHINE_TOOLS = ['gamepage', 'gpuframe', 'groundlit', 'heat'];
 export const MAX_SETS = 100;
 export const SUITE_WORKFLOW = '.github/workflows/tests.yml';
 
-export const isLocalOnly = (file) => isPerf(file) || LOCAL_ONLY.includes(file);
-
-/** The test files among `names` (files in tests/) as `{ remote, local }`, each sorted. */
+/** The test files among `names` (files in tests/) as `{ remote, local }`, each sorted: the timing tests time the machine, so stay local. */
 export function where(names) {
   const tests = names.filter((n) => n.endsWith('.test.js')).map((n) => `tests/${basename(n)}`).sort();
-  return { remote: tests.filter((f) => !isLocalOnly(f)), local: tests.filter(isLocalOnly) };
+  return { remote: tests.filter((f) => !isPerf(f)), local: tests.filter(isPerf) };
 }
 
 /**

@@ -18,7 +18,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        # 10, not more: a free account runs 20 jobs at once, so two runs go side by side (SHARDS in scripts/ci-lib.mjs)
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     env:
       SHARD: ${{ matrix.shard }}
       SHARDS: ${{ strategy.job-total }}

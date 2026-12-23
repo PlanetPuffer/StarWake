@@ -11,10 +11,24 @@ when the way of working changes (edit it in a PR like any other file).
 - `node serve.mjs`: serves the build (`PORT=<n>` to pick the port).
 - `node --test tests/<file>.test.js`: one test file. Use targeted files while working.
 - `npm run test:queue`: the full suite (what `npm test` runs), about 10 minutes and over 4,000 tests, one at a time
-  across every worktree on this machine, first come first served: **the way to run it** (in the background; never wait
-  for a quiet machine yourself). Ten lines of result, the whole output in a log it names; a failed timing test is rerun
+  across every worktree on this machine, first come first served: **the way to run it here**, when GitHub will not do
+  (in the background; never wait for a quiet machine yourself). Ten lines of result, the whole output in a log it names; a failed timing test is rerun
   once alone and reported as flaky. A test process gets an 8 GB heap, and a file that runs out of it or past 30 minutes
   fails by name instead of hanging the run. `-- --files a b` runs just those at once. See `scripts/test-queue.mjs`.
+- `npm run test:queue -- --remote`: **the full suite before hand-off.** GitHub runs all but the timing tests
+  (`.github/workflows/tests.yml`, about 10 minutes, on every push to a PR) for your pushed head, then the timing tests run
+  here in the queue; the same ten lines. Commit and push first. `--fresh` starts a new run instead of reading the one
+  there is. A branch with no open PR needs `tests.yml` on it (rebase an old branch).
+- `npm run remote -- <tool> --branch <b> -- <args set 1> -- <args set 2>`: **long measurements go here**, not on this
+  machine: one of `tests/tools` on a pushed branch, a GitHub job for each argument set, printed back here
+  (`scripts/remote.mjs`). The figures are the same as here. Not for `heat`, `gpuframe`, `groundlit` or anything timed.
+- `npm run test:queue -- --remote`: **the full suite before hand-off.** GitHub runs all but the timing tests
+  (`.github/workflows/tests.yml`, about 10 minutes, on every push to a PR) for your pushed head, then the timing tests run
+  here in the queue; the same ten lines. Commit and push first. `--fresh` starts a new run instead of reading the one
+  there is. A branch cut before the workflow existed needs rebasing.
+- `npm run remote -- <tool> --branch <b> -- <args set 1> -- <args set 2>`: **long measurements go here**, not on this
+  machine: one of `tests/tools` on a pushed branch, a GitHub job for each argument set, printed back here
+  (`scripts/remote.mjs`). The figures are the same as here. Not for `heat`, `gpuframe` or `groundlit`.
 - `node tests/tools/squadmix.mjs`: checks every reachable squad mix against the wave-sizing rule (see that file).
 - `node tests/tools/bloomgear.mjs ['<overrides>']`: the Bloom's gear against its bands and parity in seconds, for tuning
   its numbers (see that file); `tests/curve.test.js` stays the authority.
@@ -160,7 +174,7 @@ when the way of working changes (edit it in a PR like any other file).
 - **Use the tools in the repo** instead of rebuilding them in a scratchpad: `scripts/new-build.sh` (worktree,
   branch, `npm ci`), `tests/tools/squadmix.mjs`, `scripts/fold-changes.mjs`, `npm run test:queue`,
   `scripts/check-pr.mjs` (instead of reading a PR's whole diff first), `scripts/merge-pr.sh`, `npm run shot --
-  <scenario> --sheet`.
+  <scenario> --sheet`, `npm run remote`.
 - **Pictures:** the coordinating session copies them out of a worktree (to its scratchpad) before opening them: opening
   a file inside a worktree loads that worktree's `CLAUDE.md` again each time.
 - **Short reports:** a build reports in at most 25 lines (see `docs/build-brief.md`); the rest is in the PR body.
@@ -200,7 +214,7 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
   report. Reuse geometry and materials, pool short-lived objects, and avoid allocations in the frame loop.
 - **Verify, do not trust:** check a build's diff and test results before telling the owner it is done; say plainly
   what was not checked (a look in the browser, a feel).
-- **Cut waste, not rigour:** narrow briefs, targeted tests while working, one full suite per round, no repeated
+- **Cut waste, not rigour:** narrow briefs, targeted tests while working, one full suite per round (remote), no repeated
   re-reading of large files, no polling, tools reused from the repo, and the smallest tier that fits the work.
 
 ## Rules that never bend
