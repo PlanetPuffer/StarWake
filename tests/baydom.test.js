@@ -120,7 +120,7 @@ test('aboard, the card, the log and the kit notes still show (a boss inbound, th
   const rule = css.split('\n').find((l) => l.includes('.hud-svg') && l.includes('visibility: hidden'));
   const hides = (cls) => rule.split('{')[0].split(',').map((s) => s.trim()).filter((s) => s.endsWith(cls));
   assert.ok(hides('.hud-svg').length > 0, 'the aim overlay hidden out of flight');
-  for (const cls of ['.card', '.log', '.kit-notes']) assert.deepEqual(hides(cls), [`body:not([data-mode="playing"]):not([data-mode="aboard"]) ${cls}`]);
+  for (const cls of ['.flight-card', '.log', '.kit-notes']) assert.deepEqual(hides(cls), [`body:not([data-mode="playing"]):not([data-mode="aboard"]) ${cls}`]);
 });
 
 test('the panel shows the bay clock, in whole seconds rounded up, kept current by update', () => {

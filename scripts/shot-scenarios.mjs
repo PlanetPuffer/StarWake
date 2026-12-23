@@ -1378,7 +1378,7 @@ const FLEET_WAR = ({ side, sector }) => {
     PASS(60, `(${runner(true, ['bomb', 'break'])})`), behind(runner(true, ['bomb', 'break']), 90), { shot: '4-run' },
     PASS(90, `(${runner(false, ['bomb', 'break'])})`), behind(runner(false, ['bomb', 'break']), 90), { shot: '5-ours-under' },
     STAND(between(0.45, 60), 'theirs'), { shot: '6-away' },
-    BAR_AT('theirs', 0.49), PASS(60, `document.querySelector('.card')?.textContent.includes('RESERVES OUT')`), { wait: 300 }, { shot: '7-reserves' },
+    BAR_AT('theirs', 0.49), PASS(60, `document.querySelector('.flight-card')?.textContent.includes('RESERVES OUT')`), { wait: 300 }, { shot: '7-reserves' },
     PASS(40), STAND(between(0.25, 140), 'theirs'), { shot: '8-fullest' },
     STAND('ours.clone().add(new V(500, 250, 500))', 'ours'), { shot: '9-ours' },
   ];
