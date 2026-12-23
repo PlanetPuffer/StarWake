@@ -205,7 +205,7 @@ test("a kit's pattern is the sunflower it was", () => {
   assert.equal(kitShot(createPrimary('scatter', 5), TUNING_DEFAULTS, 10).pattern, scatterPattern);
 });
 
-test('dead on a still dart or strafer, some of every shot lands, out to the full reach', () => {
+test('dead on a still dart or strafer, you hurt it out to the full reach', () => {
   for (const role of ['dart', 'strafer']) for (const d of [30, 100, 200, 300, 390]) {
     const sim = scatter();
     sim.bodies.length = 0;

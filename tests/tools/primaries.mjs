@@ -101,9 +101,10 @@ for (const primary of guns) {
   const rank = rankFor([primary]);
   for (const side of PLAYABLE_SIDES.filter((s) => !oneSide || s === oneSide)) {
     const places = territoriesOf(side).map((held) => [name(held), held, []]);
-    const own = figures(side, primary, rank, places, fit);
+    const its = primary === 'scatter' ? fit : { flat }; // --landed is the scatter gun's
+    const own = figures(side, primary, rank, places, its);
     const held = PRIMARY_FITS[side].includes(primary) ? 'held to every band' : PRIMARY_ENVELOPE[side].includes(primary) ? 'held to the envelope' : 'not held';
-    console.log(`${primary} for the ${side} at rank ${rank} (${held}): gain ×${gainOf(side, primary, fit).toFixed(4)}, ${own.holds ? 'every band holds' : 'a band BREAKS'}\n    ${line(own)}`);
+    console.log(`${primary} for the ${side} at rank ${rank} (${held}): gain ×${gainOf(side, primary, its).toFixed(4)}, ${own.holds ? 'every band holds' : 'a band BREAKS'}\n    ${line(own)}`);
     if (PRIMARY_ENVELOPE[side].includes(primary)) {
       const a = figures(side, 'scatter', rank, places, { flat: true }), b = figures(side, 'rail', rank, places); // the envelope's scatter: flat, as before its falloff
       const outside = [
@@ -119,7 +120,7 @@ for (const primary of guns) {
         const h = { territory: fillTerritory('yours', side, rival), mix: { kind: 'squadron', role: 'defence', wing, ...(capital ? { capital: CAPITALS[side] } : {}) } };
         places.push([`${capital ? '+capital ' : ''}${wing} places, ${mates.join(',')}`, h, mates]);
       }
-      const sq = figures(side, primary, rank, places, fit);
+      const sq = figures(side, primary, rank, places, its);
       console.log(`  with mates: ${sq.holds ? 'every band holds' : 'a band BREAKS'}\n    ${line(sq)}`);
     }
   }

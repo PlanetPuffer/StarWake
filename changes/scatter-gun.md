@@ -1,6 +1,6 @@
 ### Changed
 
-- **The scatter gun pays for closing in.** Its pellets hit much harder within 150, ease to the old damage at 300 and now reach 400 at half. Enemies' and wingmen's scatter guns are unchanged.
+- **The scatter gun pays for closing in.** Its pellets hit much harder within 150, ease to the old damage at 300 and now reach 400 at half. Your pellets now fly in two rings with two down the middle, so aiming dead on lands some at any distance. Enemies' and wingmen's scatter guns are unchanged.
 
 ### Added
 

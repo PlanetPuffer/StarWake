@@ -131,8 +131,8 @@ export function scatterPattern(n, coneDeg, turn, out) {
 
 /**
  * A pattern of `rings` ([pellets, share of the cone] each), every ring evenly round and set half a step off the one
- * inside it, the whole turned by `turn` as scatterPattern's is: your own scatter gun's, whose inner ring of two keeps
- * pellets on what you are dead on, at any distance. Returns a function with scatterPattern's arguments (`n` is the
+ * inside it, the whole turned by `turn` as scatterPattern's is: your own scatter gun's, whose inner ring of two puts
+ * pellets on what you are dead on, out to its reach. Returns a function with scatterPattern's arguments (`n` is the
  * rings' count).
  */
 export function ringPattern(rings) {

@@ -1927,8 +1927,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 - **Owner: the scatter gun fails §4** (the spec's "Built: PR 2" gives the figures and three ways out). The open question
   in "Sides, PR 1" (do the floors hold on every primary?) now decides it.
-- **The model takes every pellet as landing**, and in the sim almost none lands on a fighter past 100: the model rates
-  the scatter gun far above what it does. A landed share a gun would be its own change.
+- **The model rates only your scatter gun by what it lands** (0.5, the spec's "a proposal on top"): every other gun is
+  still rated as landing all of it, and enemies' and allies' scatter keeps the hole in the middle.
 
 ## Hive-ark, PR 1
 

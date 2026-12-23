@@ -3,11 +3,13 @@
 // land is for its distance, and what the close kill's boost refill gives. The difficulty curve sees none of this.
 //
 //   node tests/tools/scatter.mjs [<src folder>] [--gun scatter,pulse] [--hands average,good] [--sectors 4,8,12]
-//     [--seeds 6] [--greedy] [--knife] [--set '{"base.refill":0.5}']
+//     [--seeds 6] [--greedy] [--knife] [--aimed] [--set '{"base.refill":0.5}']
 //
 // `<src folder>`: another checkout's `src`, to compare (the hands stay this checkout's). Your gear is at the hands'
 // level, the hull is refilled each step, and the hands hold their trigger inside that `src`'s gun's reach (at most their 600).
 // They fire the gun alone, never the missile, and what is counted is what your hits took.
+// `--aimed`: they hold the trigger only while the aim has the ship (the sim's `onTarget`), for what lands of a spread:
+// without it, a pilot circling a minelayer with its nose off it pours bolts into space, and that sets the figure.
 // `--greedy`: they also boost whenever the gauge lets them and the foe is past 150, to see whether the refill makes boost
 // free. `--knife`: the Interceptor with its Knife fighter perk instead of the Wayfarer. `--set` overrides the scatter's
 // numbers (`<part>.<stat>`, in memory only). Columns: seconds a kill (first hit to death), kills under 150 and under 300,
@@ -23,7 +25,7 @@ import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
 
 const argv = process.argv.slice(2), opts = {}, rest = [];
 for (let i = 0; i < argv.length; i++) {
-  if (argv[i] === '--greedy' || argv[i] === '--knife') opts[argv[i].slice(2)] = true;
+  if (argv[i] === '--greedy' || argv[i] === '--knife' || argv[i] === '--aimed') opts[argv[i].slice(2)] = true;
   else if (argv[i].startsWith('--')) opts[argv[i].slice(2)] = argv[++i];
   else rest.push(argv[i]);
 }
@@ -67,6 +69,7 @@ function fly(hands, gun, n, seed, out) {
   for (let i = 0; i < Math.round(LIMIT / DT); i++) {
     const c = pilot(sim);
     c.secondary = false;
+    if (opts.aimed) c.fire = c.fire && p.onTarget; // only the shots the aim had on the ship, of either gun
     if (opts.greedy) {
       const near = p.target && p.target.flight.position.distanceTo(p.flight.position) < 150;
       boosted = !near && (p.flight.boosting || p.flight.boost >= sim.playerParams.boostMinStart);

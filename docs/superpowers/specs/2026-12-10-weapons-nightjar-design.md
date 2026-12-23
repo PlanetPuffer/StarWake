@@ -243,3 +243,60 @@ again for those two: the Ironmaw 37 → 36 s at 8 and at 12, the prism unchanged
 **Ways out, for the owner.** (1) State the two floors for the pulse blasters only (the backlog's open question) and
 take the gun as built: it meets every ceiling, the Bloom's newly. (2) Tighten the cone or add a middle pellet, so the
 distances §2 shapes are felt; the floors question stays. (3) Keep the near damage and take the boost refill alone.
+
+### PR 2, a proposal on top: the pattern, and the gun rated by what it lands
+
+Own commits, so it can be dropped. **The owner's to take or not: §2 says the cone and the count do not change (they do
+not); where the pellets sit does.** The figures above this heading are the gun without it, rated with every pellet
+landing.
+
+**The pattern.** Your gun only: two pellets 0.25° off the middle, three at 2.5°, three at 4.8° (`arsenal.js rings`), the
+whole turned every shot as before. Eight pellets, the same damage each, the same 5°. A still dart dead ahead at level 3,
+damage a second at 30 / 60 / 100 / 200 / 300: 196 / 120 / 49 / 44 / 37 (without the pattern 196 / 55 / 24 / 0 / 0; pulse
+about 160). Enemies' and allies' scatter keeps the sunflower, so it keeps the hole (their level 3 figures: 156 / 44 / 20
+/ 0 / 0); an enemy's 4° of random spread blurs it, an elite wingman's exact aim does not.
+
+**The rating** (`curvekit.js SPREAD_LANDED = 0.5`): the share of a spread's pellets that land, over the share of the
+pulse blasters' bolts, the same scripted hands holding the trigger while the aim has the ship
+(`node tests/tools/scatter.mjs --aimed --seeds 48`): the new pattern 0.47 (average) and 0.52 (good); the old pattern
+0.21 (today) and 0.20 (with the falloff). By seed the new one runs from 0.27 to 1.71. A count with the trigger held
+whenever the hands would (no `--aimed`) reads 0.85 to 1.03, set by hands circling a minelayer and firing the pulse
+blasters into space, and is not used. Pulse stays at 1, the envelope at the flat gun; the parity check holds.
+
+**The bands**, each column rated by its own measured share. Floors (gunned, upgrades) pass at 1 or more; ceilings
+(attrition, kill time) at 1 or less.
+
+| | today's main | the PR without the pattern | with the pattern |
+|---|---|---|---|
+| Compact gunned / upgrades | 3.68 / 3.00 | 2.95 / 2.87 | 1.24 / 1.50 |
+| Compact attrition / kill time | 3.94 / 4.21 | 3.10 / 3.31 | **1.24 / 1.33** |
+| Hegemony gunned / upgrades | 4.39 / 3.49 | 3.52 / 3.34 | 1.41 / 1.80 |
+| Hegemony attrition / kill time | 4.27 / 4.13 | 3.37 / 3.25 | **1.35 / 1.33** |
+| Bloom gunned / upgrades | 4.92 / 5.66 | 3.88 / 5.24 | 1.55 / 2.10 |
+| Bloom attrition / kill time | 5.13 / 4.58 | 4.04 / 3.60 | **1.62 / 1.44** |
+
+With squadron mates (`--squad`; the Bloom flies none), worst gunned / upgrades / attrition / kill time: Compact 3.61 /
+2.92 / 3.05 / 3.50 today, 2.92 / 2.79 / 2.46 / 2.82 without, 1.23 / 1.46 / 1.07 / 1.20 with; Hegemony 4.14 / 3.23 / 3.88
+/ 3.82, 3.43 / 3.10 / 3.14 / 3.10, 1.54 / 1.69 / 1.35 / 1.34.
+
+So honestly rated, today's scatter gun is three to five times over the ceilings; the pattern brings it to 1.2 to 1.6
+over, with every floor met. It is still the weaker gun: its gain over the pulse blasters is 0.61 to 0.75. No single
+damage number passes everything: the ceilings want about 1.6 times the damage, the Compact's gunned floor allows about
+1.2. The damage is left as §2 has it.
+
+**Play** (scripted hands, the gun alone, 12 seeds, sectors 4, 8, 12; average / good):
+
+| | today's main | without the pattern | with | pulse |
+|---|---|---|---|---|
+| seconds a kill | 77.6 / 54.1 | 77.0 / 36.0 | 24.8 / 11.9 | 12.4 / 6.2 |
+| kills made | 185 / 398 | 281 / 579 | 696 / 1100 | 741 / 1154 |
+| under 150 | 84% / 89% | 83% / 89% | 67% / 79% | 75% / 69% |
+| under 300 | 100% / 100% | 100% / 99% | 99% / 98% | 96% / 92% |
+
+With the Knife fighter: 74.3 / 31.5 s today, 17.0 / 8.4 with the pattern. Greedy-boost hands now get 1.0 to 1.1 refills
+a minute (boost 22% to 29% of the time): still far from free.
+
+**Bosses** (seconds, today's main / without / with): carrier 1 38/39/38, 12 45/45/44; dreadnought 1 39/38/37, 12
+48/47/44; leviathan 4 42/40/38, 12 45/48/47; ringfort 4 51/46/43, 12 50/49/50; maelstrom 8 43/40/40, 12 45/42/42;
+ovarch 8 38/35/35, 12 39/35/35; prism 8 36/36/36, 12 38/38/38; Ironmaw 8 37/36/36, 12 37/36/36. All inside 30 to 60.
+

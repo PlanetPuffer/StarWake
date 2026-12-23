@@ -548,17 +548,20 @@ export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (
 
 /**
  * How far off the model takes your damage to land with a gun that falls off with distance (the scatter gun: the weapons
- * design, §4): the sim's damage-weighted mean distance for scripted hands (`node tests/tools/scatter.mjs`: 121 to 145
- * over sectors 4, 8 and 12, average and good hands), where almost none of its pellets can hit a ship from farther.
+ * design, §4): the sim's damage-weighted mean distance for scripted hands (`node tests/tools/scatter.mjs`: 121 to 159
+ * over sectors 4, 8 and 12, average and good hands), inside the 150 it is at its hardest to. The mean of the falloff at
+ * each hit is a few hundredths under that, so the gun is rated a little high.
  */
 export const ENGAGE = 140;
 /**
  * The share of your scatter spread the model takes to land, against the pulse blasters' rated at all of theirs (the
- * weapons design, §4): measured, not tuned. `node tests/tools/scatter.mjs --seeds 12` (sectors 4, 8 and 12): scripted
- * hands landed 9.4% of their pellets and 11.1% of their bolts (average: 0.85), 11.3% and 13.7% (good: 0.83). By seed it
- * runs from 0.16 to 1.97 (sd 0.45), so read it as 0.84 give or take 0.13. Measure it again if the pattern changes.
+ * weapons design, §4): measured, not tuned. `node tests/tools/scatter.mjs --aimed --seeds 48` (sectors 4, 8 and 12):
+ * scripted hands, holding the trigger while their aim has the ship, landed 21.6% of their pellets and 45.4% of their
+ * bolts (average: 0.47), 19.5% and 37.6% (good: 0.52). By seed it runs from 0.27 to 1.71 (sd 0.21 and 0.09). Without
+ * `--aimed` the figure is 0.85 to 1.03, set by hands circling a minelayer and pouring the pulse blasters' bolts into
+ * space. Measure it again if the pattern or the hands change.
  */
-export const SPREAD_LANDED = 0.84;
+export const SPREAD_LANDED = 0.5;
 /**
  * A Wayfarer with every level at `level` (the hull, engine and boost tracks, its Tractor, its primary and its shield)
  * and its gun tracks (fire rate, range, damage) at `guns`, flying for `side` (null: none, the curve's own pilots) with
