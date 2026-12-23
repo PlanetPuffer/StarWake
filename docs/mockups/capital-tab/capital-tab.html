@@ -258,9 +258,9 @@ function hiveark(m, lv, broken) {
   m.tag = T.bays; const b = lit(broken.bays);
   for (const s of [-1, 1]) for (const z of [-230, -70, 70, 230]) {
     if (broken.bays) m.ball([s * 160, -34, z], [14, 20, 34], DE, 0, 16);
-    else { m.ball([s * 167, -30, z], [32, 36, 44], 0xc99aa6, 0.18); m.ball([s * 190, -30, z], [14, 16, 20], E, 0.7, 16); }
-    if (lv.bays > 0) for (const k of [-1, 1]) m.ball([s * 160, 8, z + k * 26], [13, 13, 15], 0xc99aa6, 0.3 * b, 14);
-    if (lv.bays > 1) m.ball([s * 178, -72, z], [22, 18, 30], E, 0.35 * b, 16);
+    else { m.ball([s * 160, -30, z], [32, 34, 50], 0xa87f8e); m.ball([s * 184, -30, z - 8], [11, 9, 26], E, 0.6, 16); }
+    if (lv.bays > 0) for (let k = 0; k < 4; k++) m.ball([s * (150 + (k % 2) * 7), -64 - (k % 3) * 7, z - 36 + k * 23], [10, 12, 14], 0xa87f8e, 0, 12); // small ones, in a row below
+    if (lv.bays > 1) for (const y of [-2, -14]) m.ball([s * 168, y, z + 4], [20, 4, 50], V, 0.45 * b, 14) // veins of light along each;
   }
   m.tag = T.engines; const e = lit(broken.engines);
   for (const [x, y] of [[-52, -24], [52, -24], [0, 34]]) { m.ball([x, y, 418], [34, 34, 44], broken.engines ? DE : V, 0.15 * e); m.ball([x, y, 456], [22, 22, 14], broken.engines ? 0x1a0f14 : E, 0.95 * e, 18); }
