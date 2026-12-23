@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BASE_SHIP, RANKS, SHIPS, SHIP_IDS, choosePerk, mergeProgress, perksOf, rankOf, resetProgress, shipStats, startingProgress,, SHARED_SHIPS } from '../src/sim/progress.js';
+  BASE_SHIP, RANKS, SHIPS, SHIP_IDS, choosePerk, mergeProgress, perksOf, rankOf, resetProgress, shipStats, startingProgress, SHARED_SHIPS } from '../src/sim/progress.js';
 
 const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} vs ${b}`);
 
