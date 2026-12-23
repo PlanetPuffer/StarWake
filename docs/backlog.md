@@ -1878,7 +1878,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 - The sim holds the doors with no memory of its own: an enemy that leaves 200 before the 4 s hold runs out never shuts
   them, and they reopen at once when one leaves, while the view keeps its shutters closed 4 s more.
-- The Encounters preview's Bastion keeps its doors shut, so it shows no shuttles (they were on its sponson roofs).
+- At a sector's start the doors take 0.6 s to open, so the roof shuttles begin to fade in and out again.
 - Frame rate with eight doors open in your sector was not measured (`capitalperf` and `fleetperf` pass).
 
 ## The ovarch's attacks (boss offence PR 4)

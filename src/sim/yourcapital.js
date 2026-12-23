@@ -50,13 +50,17 @@ export const STATION_RANGE = 200;
 /** Whether ship `e` is an enemy of `cap`'s to count: alive, here, no part or mount, of a hostile side. */
 export const threatens = (cap, e) => e.alive && !arriving(e) && !e.mount && hostile(cap.side, e.side);
 
+/** Whether `e` is an enemy of `cap`'s within STATION_RANGE of its hull. */
+const atStations = (cap, e) => threatens(cap, e) && nearHull(cap, e.flight.position, STATION_RANGE) && hullGap(cap, e.flight.position) <= STATION_RANGE;
+
 /**
  * Whether no enemy is within STATION_RANGE of `cap`'s hull: what holds your Bastion's bay doors open in a squadron
  * sector (the living capitals design, §5.4), by the test that calls the ship to battle stations.
  */
 export function clearOfEnemies(cap, sim) {
-  const near = (e) => threatens(cap, e) && nearHull(cap, e.flight.position, STATION_RANGE) && hullGap(cap, e.flight.position) <= STATION_RANGE;
-  return !(sim.enemies.some(near) || sim.wing.some(near) || near(sim.player));
+  for (const e of sim.enemies) if (atStations(cap, e)) return false;
+  for (const w of sim.wing) if (atStations(cap, w)) return false;
+  return !atStations(cap, sim.player);
 }
 
 /** A General's extra squad (ranks.js `extraSquads`): this many allies held aboard, each launched in place of one lost. */

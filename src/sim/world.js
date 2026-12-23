@@ -5940,7 +5940,7 @@ export function createSim({
       return;
     }
     if (!h.cap.alive || arriving(h.cap)) return;
-    if (!h.fleet && h.cap.doors.length && clearOfEnemies(h.cap, sim)) h.cap.doors.forEach((_, i) => openDoor(h.cap, i)); // see yourcapital.js
+    if (!h.fleet && h.cap.doors.length && clearOfEnemies(h.cap, sim)) for (let i = 0; i < h.cap.doors.length; i++) openDoor(h.cap, i); // see yourcapital.js
     for (const s of h.stowed) s.repair = Math.max(0, s.repair - dt);
     for (let i = h.stowed.length - 1; i >= 0; i--) {
       if (h.stowed[i].repair > 0) continue;
