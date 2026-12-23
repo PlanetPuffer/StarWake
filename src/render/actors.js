@@ -563,8 +563,11 @@ export function createActors(sim, root) {
         break;
       }
       case 'explode': {
-        for (const e of ships.values()) { // a brood's creature hunting near it swallows
-          if (e.ship.brood && e.life && e.ship.mind.foe && e.mesh.position.distanceTo(ev.pos) < FEED_REACH) e.life.gulp = 0;
+        const dead = ships.get(ev.id)?.ship; // as the sim counts a meal: an enemy's wreck, not your side's
+        if (dead && dead !== sim.player && !dead.wing && !dead.friendly) {
+          for (const e of ships.values()) { // a brood's creature hunting near it swallows
+            if (e.ship.brood && e.life && e.ship.mind.foe && e.mesh.position.distanceTo(ev.pos) < FEED_REACH) e.life.gulp = 0;
+          }
         }
         const entry = ev.wreck ? ships.get(ev.id) : null;
         if (entry) wreckage.break(entry, ev); // cut from its mesh before its despawn takes it away

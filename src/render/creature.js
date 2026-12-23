@@ -1,4 +1,5 @@
-// The Brood's kinds drawn as animals (skimmer, veilwing, needlefin; yours and the wild ones): a body of muscle, membrane
+// The Brood's kinds drawn as animals (skimmer, veilwing, needlefin; yours, and wild skimmers and veilwings: wild needlefins shoal as fins, see
+// needlefins.js): a body of muscle, membrane
 // wings or fins on bone ribs, lit veins and eyes, one mesh and one draw call a creature, in the flesh the Hive-ark is
 // grown of (see flesh.js). It moves on the GPU: wingbeats rippling back along the membrane, a tail that follows the turn,
 // a flinch, a swallow. A brood's creature shows its stage: a hatchling slight and plain, a grown one marked, an elder
@@ -354,8 +355,8 @@ const MOVE_VERTEX = `#include <begin_vertex>
     if ( uLife.z >= 0.0 ) { // a swallow running down from its mouth
       float d = ( position.z - mix( -0.6, 0.45, uLife.z ) ) / 0.16, lump = exp( -d * d ) * ( 1.0 - smoothstep( uLife.w, uLife.w + 0.12, abs( position.x ) ) );
       transformed.xy *= 1.0 + 0.7 * lump;
-      vGlow += lump * ( aGlow == 0.0 ? 0.02 : 0.0 );
     }
+    transformed /= max( 1.0, length( transformed ) ); // never past its radius: its hit shape's
   }`;
 const FRAGMENT_PARS = `
 uniform vec3 uRim;
@@ -401,6 +402,7 @@ function creaturePatch(shader) {
 /** A creature's hide in `color` (its palette's body), lit `self` of its own, its eyes `eye` and veins `vein`. */
 export function creatureMaterial({ color, design = 'skimmer', eye, vein, self, rim }) {
   const material = new THREE.MeshStandardMaterial({ color, emissive: 0xffffff, vertexColors: true, roughness: 0.55, metalness: 0, side: THREE.DoubleSide });
+  material.forceSinglePass = true; // veiled (see-through), drawn once as when solid, not back then front
   const gait = GAITS[design];
   material.userData.rimBase = rim.clone();
   material.userData.rim = { value: rim.clone() };

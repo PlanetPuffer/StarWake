@@ -78,6 +78,7 @@ test('a creature moves by the sim clock: it beats, flinches when hurt, swallows 
 });
 
 test("the swatches hold the creatures' program, so no first creature compiles mid-fight", () => {
-  const keys = meshesOf(rimSwatches().object).map((m) => m.material.customProgramCacheKey());
-  assert.ok(keys.includes('creature'));
+  const hides = meshesOf(rimSwatches().object).map((m) => m.material).filter((m) => m.customProgramCacheKey() === 'creature');
+  assert.deepEqual(hides.map((m) => m.transparent), [false, true], 'solid, and veiled');
+  for (const m of hides) assert.ok(m.forceSinglePass, 'a veiled creature is drawn twice');
 });

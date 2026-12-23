@@ -193,7 +193,12 @@ export function rimSwatches() {
   for (const finish of RIMMED_FINISHES) object.add(new THREE.Mesh(geometry, paintedMaterial(finish, 0xffffff, 0xffffff)));
   object.add(new THREE.Mesh(geometry, membraneMaterial(0xffffff, 0xffffff))); // see-through: a program of its own
   const black = new THREE.Color(0);
-  object.add(new THREE.Mesh(geometry, creatureMaterial({ color: 0xffffff, eye: 0, vein: 0, self: 0, rim: black })));
+  for (const veiled of [false, true]) { // and a veilwing's while it is veiled, see-through
+    const hide = creatureMaterial({ color: 0xffffff, eye: 0, vein: 0, self: 0, rim: black });
+    hide.transparent = veiled;
+    hide.depthWrite = !veiled;
+    object.add(new THREE.Mesh(geometry, hide));
+  }
   const unused = []; // a ground palette's other materials, freed with the rest
   for (const finish of GROUND_FINISHES) {
     const materials = lightGround(materialsFor({ finish, body: 0xffffff, accent: 0xffffff, dark: 0xffffff, glow: 0xffffff }), finish);
