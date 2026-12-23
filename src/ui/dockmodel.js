@@ -87,6 +87,7 @@ const SIGNATURE_MEASURES = {
   workshop: { label: 'Module cooldowns', of: (s) => s.modules.cooldown, text: percent },
   baffles: { label: 'Cloak time', of: (s) => s.cloak.time, text: (v) => `+${Number(v.toFixed(2))} s` },
   hangar: { label: 'Drone damage', of: (s) => s.pack.damage, text: percent },
+  mounts: { label: 'Turret damage', of: (s) => s.turrets.damage, text: percent },
   loaders: { label: 'Secondary recharge', of: (s) => s.secondaries.recharge, text: percent },
 };
 

@@ -57,8 +57,8 @@ export const MOVES = Object.freeze({
   rivalDowned: 6, rivalLet: 3, // letting one go is half a downing (the radio voices design, §4.3)
 });
 /** The rivals of `met` (a run's, see pilots.js settlePilots) you shot down: the `rivalDowned` a run banks. */
-// (A rival downed in a squadron duel moves no line: the duel is counted once, see tallySector.)
-const downedByYou = (met) => Object.values(met).filter((m) => m.downed?.by === 'you' && !m.downed.duel).length;
+// (A rival downed in a squadron duel or a fleet battle moves no line: it is counted once, see tallySector.)
+export const downedByYou = (met) => Object.values(met).filter((m) => m.downed?.by === 'you' && !m.downed.duel && !m.downed.battle).length;
 
 /** A run is worth its whole push from this many sectors entered; a shorter one its share of it (see runWeight). */
 export const FULL_RUN = 4;

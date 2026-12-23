@@ -1839,8 +1839,6 @@ it), and add new deferred findings here in the PR that defers them.
   is in fleet battles that it does.
 - **No radio lines for being called or for being home** (the design leaves voices to the radio's builds).
 - **A mate lost aboard as its bay is destroyed reads as burned** in the news.
-- **A fleet fighter can still jam beside a bay's mouth** (`dockFighter`): your wing now lines up again (`besideBay`);
-  giving fighters the same moves the battle figures, so it wants its own change.
 - **Rarely, a ship coming home circles its bay's approach** and takes over a minute (1 of 255 calls in a probe);
   `Stay out` takes it back.
 
@@ -1873,6 +1871,16 @@ it), and add new deferred findings here in the PR that defers them.
 - No ceiling on the strafer's hull a minute against this boss (the leviathan has 900); a muted player facing away gets
   no warning of a burst.
 - The sac's vein arcs (top, underside, sides) do not match the wall's quarters (before, behind, sides).
+
+## The Ironclad (side ships PR 3)
+
+- The turrets' and shells' aim error (`FLANK.spread`, 7° and 12°) is what keeps their share down: the slugs land at most
+  four per cent of their full fire in the sim, so they read as suppressing fire more than as hits.
+- With weak hands the batteries land up to 48 per cent of the damage (no wingmen, sector 12).
+- It clears the waves in the sim about two and a half times as fast as the Wayfarer: the batteries finish what the hands
+  cannot line up.
+- From the chase view its engines' flames wash the stern pale: flames are sized by the ship's radius.
+- `npm run shot` without `--gpu` timed out on its screenshots on a loaded Mac, the `shepherd` scenario too.
 
 ## A duel that lasts (branch `duel-length`)
 
@@ -1910,6 +1918,13 @@ it), and add new deferred findings here in the PR that defers them.
 - The Ironmaw's machines' pulse glow is hard to see head on against its maw.
 - The maelstrom's cause is its body, turrets and flung debris; its own change.
 
+## The scatter gun (weapons design PR 2)
+
+- **Owner: the scatter gun fails §4** (the spec's "Built: PR 2" gives the figures and three ways out). The open question
+  in "Sides, PR 1" (do the floors hold on every primary?) now decides it.
+- **The model rates only your scatter gun by what it lands** (0.5, the spec's "a proposal on top"): every other gun is
+  still rated as landing all of it, and enemies' and allies' scatter keeps the hole in the middle.
+
 ## Hive-ark, PR 1
 
 - Its arrival, roots and maw reuse existing sounds (spec §5 asks for its own groan, tearing pop and hiss).
@@ -1932,9 +1947,6 @@ it), and add new deferred findings here in the PR that defers them.
 - **A good pilot's duel rate sits near its limit.** 76.4% on main and 75.0% with this gun over 768 duels each (limit
   80): the rookie duels, at 96 to 97%, hold it up. `tests/duelratesgood.test.js` now judges it on 288 duels, not 96, the
   limits unchanged. Tougher rookies are the real mend, their own change.
-- **Merging with the penetration missile (PR #329):** its `src/render/chainarc.js` draws the same kind of jagged line
-  as `src/render/jagarcs.js`. Whichever lands second should make chainarc a call to `createJagArcs` (its 16 arcs, 3
-  strands, 12 pieces, grow 0.08, hold 0.45, step 0.08, amber, and a `Math.random` noise) and delete the copy.
 
 ## The Brood, PR 1
 
@@ -1997,3 +2009,20 @@ it), and add new deferred findings here in the PR that defers them.
   it moves every gun, so `simtrace` and the bands want re-running: its own change.
 - Rarely, as a ship first enters the beam, an older tick's miss arrives after the hit and the beam shows its full length
   for a tenth of a second (strikes carry no fire time).
+
+## The penetration missile chains (pen-missile)
+
+- **The attrition and kill-time ceilings are not held** with it fitted (up to about 7% over); `curve.test.js`
+  stops it growing, the question in the spec's Built section.
+- **A wave rarely offers six fresh ships**: a level-5 hit breaches about 1.3 to 1.6, so levels 3 and 5's counts add
+  little outside dense fights.
+- **A fleet battle at level-3 hands measured a slightly smaller margin** (0.42 to 0.36, three seeds): not looked into.
+
+## Fleet war build 4: the rival's squadron
+
+- **Your shots carry no source** (`spawnPlayerBolt`, drone bolts, the nova blast): `flying.hurtBy` never names you, so a
+  flight's "hit by you" (`rivalsquad.js`) misses your main gun. Strikers record their attacker in `hurt` instead, as
+  fleet ships do; giving the shots a source changes how flights fight, so it wants its own change.
+- **"Attack" sending your mates at your `NEXT`** waits on hangar command PR 2, which builds it.
+- **The Meridian is favoured in the unaided battle** by about 0.03 of a bar: flying for the Compact you end ahead in
+  about 80 of 96, for the Hegemony in about 30, always within the band.

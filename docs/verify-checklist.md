@@ -440,6 +440,16 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - One drone's shot sounds for the pack: enough, or too little?
 - A rival calling you out one on one: the pack holds off. Is that what you expect?
 
+## The Ironclad (side ships PR 3)
+
+- Fly it for the Hegemony: do the turrets read as yours, firing from the flanks and never ahead? Do the charges' spray
+  and the broadside feel like a battleship's, or like noise?
+- Can you turn a flank to a target on purpose, and do the two HUD pips tell you when that side's broadside is ready?
+- The sound: a low thud a charge and a shell. Heavy enough, and too much with four turrets?
+- Hull and turrets against a dark sky, a bright nebula and a star; the muzzles' faint glow when a flank is loaded.
+- It turns as the Wayfarer does: does it still feel heavy, and is a fast dart that circles you a chore to kill?
+- From the chase view, do the engines' flames hide the stern?
+
 ## Sector environments
 
 - [ ] Pilots and a star's heat (Tab+N to a corona; fly along the edge of the star's heat with enemies on you, then
@@ -1131,6 +1141,16 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - Four and a half minutes: too long for a duel you are not winning?
 - Does a mate who falls back say so without sounding as if they have left?
 
+## Fleet war build 4: an enemy that competes
+
+`npm run shot -- warrivals --sector 8 --gpu --sheet` shows it staged. Seen as stills, not flown by hand.
+
+- [ ] Play a few battles for each side: do they feel contested, and can you lose one without it feeling unfair?
+- [ ] At 1:00, is their squadron's arrival noticeable enough (news for a pilot with no history, a hail for a rival)?
+- [ ] Their pilots all go for your capital unless you hit them or one is sworn: do you miss being hunted?
+- [ ] A rival goes home hurt and returns: does `<callsign> PULLS OUT` read right?
+- [ ] Lose a battle: is the card and the way out clear?
+
 ## The Bastion's doors (living capitals §5.4)
 - [ ] A Hegemony squadron sector with your capital: from a few hundred off its flank, the eight bay doors standing open
       and lit with no enemy near, two shuttles flying in and out without popping, the doors shutting about 4 s after an
@@ -1152,6 +1172,16 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] The prism's glide reads as stately, not as a dart; its lance still leaves time to get out.
 - [ ] Firing on the prism's face while moving across it: the returned shots are something you can dodge.
 - [ ] Both at a first meeting with a half-fitted ship.
+
+## The scatter gun (scatter-gun)
+
+Buy the scatter gun in the Shop's Weapons and fit it in the Loadout, then start a run; `npm run shot -- scatter` shows
+its states.
+
+- [ ] The pellets read heavy up close and thin far off, against a gunboat at about 100, 250 and 400.
+- [ ] A close kill: the boost bar's flash is seen without looking for it, and reads as "boost back".
+- [ ] The feel of closing in: does a fighter die soon enough at the range you can hold, and does the refill carry you to
+  the next.
 
 ## New primaries PR 2 (the Arc caster)
 
@@ -1216,3 +1246,11 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] Do incursions feel like chaos (clumps, numbers) and worth the half again? Too hard, or easy on kinetic guns in
       sectors 6 to 9?
 - [ ] A Hegemony incursion has fewer bodies and more fusions than the others': does it still feel like a swarm?
+
+## The penetration missile chains
+
+`npm run shot -- chain --sheet` shows it staged. Seen as stills, not flown or heard.
+
+- [ ] Fire one into a tight wave: does the arc read as jumping ship to ship, and can you tell the breached ones apart?
+- [ ] Do the little rising pings after the hit sound like a chain, or like noise in a busy fight?
+- [ ] Is it worth taking over the seeker? It measured a little behind on waves, even on bosses and raids.
