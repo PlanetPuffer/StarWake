@@ -22,8 +22,10 @@ test("your side's category lists your side's gear and abilities and nothing of a
     const [mine] = shopCategories(flying(side));
     const all = hangarSections(flying(side));
     const own = all.filter((s) => s.title.startsWith(`${SIDES[side].name} `));
-    assert.deepEqual(mine.sections.map((s) => s.cards.map((c) => c.key)), own.map((s) => s.cards.map((c) => c.key)));
-    assert.deepEqual(mine.sections.map((s) => s.title), ['Gear', 'Abilities']);
+    // The side's own ship follows its gear and abilities (the side ships design, §6): the Compact's Shepherd so far.
+    const ships = side === 'compact' ? [['ship:shepherd']] : [];
+    assert.deepEqual(mine.sections.map((s) => s.cards.map((c) => c.key)), [...own.map((s) => s.cards.map((c) => c.key)), ...ships]);
+    assert.deepEqual(mine.sections.map((s) => s.title), ['Gear', 'Abilities', ...ships.map(() => 'Ship')]);
     const keys = shopCategories(flying(side)).flatMap((c) => c.sections.flatMap((s) => s.cards.map((x) => x.key)));
     const theirs = all.filter((s) => / (gear|abilities)$/.test(s.title) && !own.includes(s)).flatMap((s) => s.cards.map((c) => c.key));
     assert.ok(theirs.length > 0 && theirs.every((k) => !keys.includes(k)), `${side}: another side's item listed`);
