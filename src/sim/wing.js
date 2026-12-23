@@ -16,6 +16,7 @@ import { forwardOf } from './flight.js';
 import { bodily } from './boss.js';
 import { planKit } from './kits.js';
 import { inSquad, leading } from './pairs.js';
+import { AMBUSH_REACH } from './brood.js';
 
 export const MAX_WING = 4;            // wingmen out at once, whatever called them
 export const WING_HULL = 80;          // a wingman's hull, whatever its ship…
@@ -360,7 +361,7 @@ export function think(w, sim, rng, dt) {
     m.foe = null;
     return;
   }
-  if (w.pilot && breaking(w, dt)) {
+  if (nerveOf(w) && breaking(w, dt)) {
     if (m.doing !== 'escort' || m.spot === null) pickSpot(w, rng);
     m.doing = 'escort';
     m.foe = null;
@@ -508,7 +509,8 @@ function guardThink(w, sim) {
 }
 
 /** Named pilot `w` (a squadron mate or a rival) is hurt past their nerve and breaks off as they next think (see breaking): not yet this sector, nor ever a stubborn one, a rival with a score to settle (story.js) or one you are one on one with (parley.js). */
-export const nerveGone = (w) => !w.pilot.broke && w.flying.habit !== 'stubborn' && w.terms !== 'single' && !(w.role === 'rival' && w.pilot.sworn) && w.dmg.hull < w.flying.fly.breakAt * w.dmg.hullMax;
+const nerveOf = (w) => w.pilot ?? w.brood; // whose nerve a named ship flies on: a pilot's, or a creature's own
+export const nerveGone = (w) => !nerveOf(w).broke && w.flying.habit !== 'stubborn' && w.terms !== 'single' && !(w.role === 'rival' && w.pilot?.sworn) && w.dmg.hull < w.flying.fly.breakAt * w.dmg.hullMax;
 
 /**
  * Named pilot `w` (a squadron mate, see squadron.js, or a rival) is breaking off hurt: below their nerve's `breakAt` of
@@ -516,7 +518,7 @@ export const nerveGone = (w) => !w.pilot.broke && w.flying.habit !== 'stubborn' 
  * rival away from their quarry (see rivalThink). Runs their time down by `dt`.
  */
 function breaking(w, dt) {
-  const p = w.pilot;
+  const p = nerveOf(w);
   if (nerveGone(w)) {
     p.broke = true;
     p.breakT = PILOT_BREAK;
@@ -656,14 +658,18 @@ export function wingControls(w, sim, dt) {
     };
     goal = { position: at, reach: SPOT_REACH, floor: LOW_CLEARANCE };
   }
-  if (w.pilot && (w.side === sim.player.side || w.role === 'rival')) c = mateControls(w, sim, c);
+  if (w.brood || (w.pilot && (w.side === sim.player.side || w.role === 'rival'))) c = mateControls(w, sim, c);
   if (w.flying?.dodge) dodgeControls(w, sim, c, dt); // a rival's, or a mate's in a squadron sector (see the world's seatMate)
   return sim.terrain ? pullUp(w, sim, c, { params: p, goal }) : c;
 }
 
-/** Named pilot `w`'s controls `c` as they fly them (a squadron mate's, a rival's): no fire while breaking off (see breaking); a jinker weaves while chased. */
+/** Whether a mimic of your brood lies shut: nothing to spring on within AMBUSH_REACH of it. */
+const shut = (w, sim) => !sim.enemies.some((e) => fairFor(w, e) && e.flight.position.distanceTo(w.flight.position) - e.radius < AMBUSH_REACH);
+
+/** Named pilot `w`'s controls `c` as they fly them (a squadron mate's, a rival's): no fire while breaking off (see breaking); a jinker weaves while chased. A mimic of your brood holds its fire shut. */
 function mateControls(w, sim, c) {
-  if (w.pilot.breakT > 0) return { ...c, fire: false, aim: null };
+  if (w.brood?.kind === 'mimic' && (w.brood.shut = shut(w, sim))) return { ...c, fire: false, aim: null };
+  if (nerveOf(w).breakT > 0) return { ...c, fire: false, aim: null };
   if (w.flying.habit !== 'jinker' || !chased(w, sim)) return c;
   return { ...c, yaw: Math.max(-1, Math.min(1, c.yaw + JINK * Math.sin(JINK_RATE * sim.time + w.id))) };
 }

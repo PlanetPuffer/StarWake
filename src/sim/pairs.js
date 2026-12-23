@@ -83,7 +83,8 @@ const fit = (w) => !(w.arrival > 0) && !(w.stun > 0) && !w.dock && !(w.pilot?.br
 export function stepTurns(sim, dt, hasPrey) {
   const { lead } = sim;
   lead.gap = Math.max(0, lead.gap - dt);
-  const size = squadSize(sim), most = !leading(sim) ? 0 : size <= PAIR ? size : Math.floor(size / 2);
+  // A brood of three hunts two: at one, as a squadron's three do, a third creature left the sector slower than two.
+  const size = squadSize(sim), most = !leading(sim) ? 0 : size <= PAIR ? size : Math.max(sim.brood ? PAIR : 1, Math.floor(size / 2));
   let out = 0;
   for (const w of sim.wing) {
     if (!inSquad(w, sim)) continue;

@@ -20,15 +20,16 @@ const MUSIC_TICK = 25;          // ms between scheduler ticks
 const LAYER_FADE = STEPS * STEP_DUR / 3; // layers fade over about a bar
 const ENEMY_SHOT_GAP = 0.045; // s; many enemies firing at once would otherwise drown everything
 const LEAP_GAP = 0.016; // s; an arc's leaps crackle once a step at most, however many there were
+const BOUNCE_GAP = 0.016; // s; and a slug's bounces whine once a step at most
 const LOCK_TICK_GAP = [0.12, 0.05]; // s between lock ticks as a lock starts and as it lands
 const LOCK_WARN_GAP = [0.3, 0.08];  // s between an enemy lock's warning beeps as it starts and as it lands
 const MISSILE_WARN_GAP = [0.22, 0.09]; // s between a homing missile's warning chirps, and in its last second
 const NOOP = () => {};
 const SOUNDS = [
   'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine',
-  'hail', 'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam',
+  'hail', 'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam', 'setCarbine',
   'flak', 'shellWarn', 'lungeTell', 'sacTell', 'sacBurst', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'siren', 'turretShot',
-  'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'waveHorn', 'bossAlarm', 'bossSeal', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
+  'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'waveHorn', 'bossAlarm', 'bossSeal', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
 ];
 
 /** Where the sound setting is saved: `true` muted, `false` on. */
@@ -265,8 +266,25 @@ function buildSound(ctx, every) {
   chargeOsc.connect(chargeFilter).connect(chargeGain).connect(master);
   chargeOsc.start();
 
+  // The beam carbine: a soft two-note hum while its beam is up, rising as it warms (see setCarbine).
+  const beamGain = ctx.createGain();
+  beamGain.gain.value = 0;
+  const beamFilter = ctx.createBiquadFilter();
+  beamFilter.type = 'lowpass';
+  beamFilter.frequency.value = 600;
+  beamFilter.connect(beamGain).connect(master);
+  const beamTones = [['triangle', 1], ['sine', 1.5]].map(([type, ratio]) => {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.value = 130 * ratio;
+    osc.connect(beamFilter);
+    osc.start();
+    return { osc, ratio };
+  });
+
   let lastEnemyShot = -1;
   let lastLeap = -1;
+  let lastBounce = -1;
   let lastLockTick = -1;
   let lastLockWarn = -1;
   let lastMissileWarn = -1;
@@ -446,6 +464,14 @@ function buildSound(ctx, every) {
       chargeOsc.frequency.setTargetAtTime(180 + 620 * level, t, 0.04);
       chargeFilter.frequency.setTargetAtTime(700 + 1800 * level, t, 0.04);
     },
+    /** The beam carbine's hum: `warmth` 0 (just opened) to 1 (warm) while its beam is up; null lets it fall away. */
+    setCarbine(warmth) {
+      const t = ctx.currentTime, on = warmth !== null;
+      beamGain.gain.setTargetAtTime(on ? 0.03 + 0.035 * warmth : 0, t, on ? 0.03 : 0.1); // gone by the time the gun is cold
+      if (!on) return;
+      for (const { osc, ratio } of beamTones) osc.frequency.setTargetAtTime((130 + 90 * warmth) * ratio, t, 0.05);
+      beamFilter.frequency.setTargetAtTime(600 + 900 * warmth, t, 0.05);
+    },
     /** The lance reached full overcharge: two bright ticks. */
     overcharged() {
       const t = ctx.currentTime;
@@ -601,6 +627,23 @@ function buildSound(ctx, every) {
       lastLeap = t;
       burst(t + 0.02, 0.012, 0.025 * gain, 'bandpass', 3800, 1800);
       burst(t + 0.036, 0.012, 0.018 * gain, 'bandpass', 2400, 1200);
+    },
+    /** A Ricochet gun's slug leaving: a heavy, short crack, lighter than the rail driver's. */
+    ricochetFire() {
+      const t = ctx.currentTime;
+      burst(t, 0.035, 0.13, 'highpass', 4200, 1600);
+      tone('square', 330, 120, t, 0.06, 0.045);
+      tone('sine', 150, 60, t, 0.14, 0.15);
+    },
+    /** A slug glancing off: the old falling whine; `gain` its falloff. */
+    ricochet(gain = 1) {
+      const t = ctx.currentTime;
+      if (gain < 0.02 || t - lastBounce < BOUNCE_GAP) return;
+      lastBounce = t;
+      burst(t, 0.012, 0.06 * gain, 'highpass', 6000, 3000);
+      const f = 2900 * (1 + (Math.random() - 0.5) * 0.2);
+      tone('sine', f, 800, t + 0.008, 0.22, 0.04 * gain);
+      tone('triangle', f * 1.5, 1200, t + 0.008, 0.14, 0.012 * gain);
     },
     /** A spore pod's cloud breaking open: a soft, breathy puff under a low wobble; `gain` its falloff. */
     spores(gain = 1) {

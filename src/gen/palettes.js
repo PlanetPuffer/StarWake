@@ -193,8 +193,13 @@ const ROLE_PAINTS = Object.freeze({
  * A palette of `faction`'s, picked by `rng` (a role with a paint of its own wears that, the draw made all the same). With a `role` that has a type colour, its glow is that colour and it
  * carries a `rim` of it; the paint is the one the rng picked either way.
  */
-export function pickPalette(rng, faction, role) {
-  const palette = { ...rng.pick(PALETTES[faction]), ...ROLE_PAINTS[role], ...FINISH[faction] };
+export const pickPalette = (rng, faction, role) => worn(rng.pick(PALETTES[faction]), faction, role);
+
+/** Every palette `pickPalette` can give a `role` of `faction`'s. */
+export const palettesOf = (faction, role) => PALETTES[faction].map((palette) => worn(palette, faction, role));
+
+function worn(paint, faction, role) {
+  const palette = { ...paint, ...ROLE_PAINTS[role], ...FINISH[faction] };
   const type = typeColor(role);
   return type ? { ...palette, glow: type.hex, rim: type.hex } : palette;
 }

@@ -316,7 +316,7 @@ test('the news says who is heading home, home and back out, and counts several',
 test('calling every ship under 70% once a wave, crews hurried, keeps the wing out as much as the harness takes it to be (§8)', () => {
   let out = 0, places = 0, calls = 0;
   for (const [side, number, seed] of [['hegemony', 12, 29], ['compact', 4, 3]]) { // each seed has a wingman hurt enough to call
-    const sim = squadronSim({ side, number, wing: 3, seed, level: HANDS.good.level, capital: side === 'compact' ? 'meridian' : 'bastion' });
+    const sim = squadronSim({ side, number, wing: 3, seed, gunRank: 4, level: HANDS.good.level, capital: side === 'compact' ? 'meridian' : 'bastion' });
     const pilot = PILOTS.good(seed), p = sim.player;
     let wave = -1;
     for (let i = 0; i < Math.round(300 / DT) && !sim.cleared; i++) {

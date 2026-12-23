@@ -84,6 +84,7 @@ export function offerRefusal(run, sim, progress, id) {
 export function warpShop(run, sim, progress) {
   return {
     wallet: walletOf(run, sim, progress),
+    side: sim.ship.side, // whose names its offers go by (see arsenal.js itemFor)
     offers: warpOffers(run).map((o) => ({
       ...o, held: sim.player.consumables.find((c) => c.id === o.id)?.count ?? 0, reason: offerRefusal(run, sim, progress, o.id),
     })),

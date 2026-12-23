@@ -4,7 +4,10 @@
 // with a sector's world (see view.js); the encounters show with a tiny scene of its own (see show.js).
 // Every ship comes and goes by the sim's own events: `spawn` draws it, `despawn` takes it away.
 import * as THREE from 'three';
+import { createSlugTrails } from './slugtrails.js';
+import { createCarbineBeam } from './carbinebeam.js';
 import { createFins } from './needlefins.js';
+import { gaitOf } from './creature.js';
 import { shielded } from '../sim/capitalraid.js';
 import { TURRET_ROLE, createTurrets, turretPose } from './turrets.js';
 import { capitalSlide } from './capital.js';
@@ -138,6 +141,9 @@ function heave(ship, mesh, t) {
   if (design === 'sac') mesh.scale.setScalar(0.93 + 0.07 * Math.sin(t * 1.3) ** 2);
   else if (design === 'bladder') mesh.scale.setScalar(0.9 + 0.1 * Math.sin(t * 0.9) ** 2);
 }
+
+/** How a brood's creature is drawn: at its stage, in your own light (see ships.js buildShipMesh). */
+const broodLook = (ship) => (ship.brood ? { stage: ship.brood.stage, own: true } : undefined);
 
 /**
  * How each creature, lit ground target, lit boss part and glowing raider moves and glows, per frame: `t` is the time,
@@ -295,6 +301,39 @@ const LOOKS = {
 };
 // setPivotGlow's levels for a flank's muzzles: faintly lit when it is loaded, all but dark when not (0 is a lit mount's idle glow).
 const LOADED_GLOW = 0.35, UNLOADED_GLOW = -0.1;
+const FEED_REACH = 300;    // as the sim's: a wreck this near a brood's creature that has prey is one it eats (see broodwing.js)
+const CRUISE = 70;         // a creature beats at its gait's own pace hanging still, twice as fast at this speed…
+const TURN_FULL = 1.4;     // …its tail swung all the way over turning this fast (radians a second)
+const TURN_EASE = 6, FLINCH_FADE = 3.5, GULP_TIME = 0.9, OPEN_EASE = 7;
+const _turn = new THREE.Quaternion();
+
+/**
+ * A creature's movement at sim time `now`: beating faster the faster it flies, its tail following its turn over the
+ * sim's last step (`stepDt` long), a flinch when its hull is hurt, a swallow running down it after it feeds. By the
+ * sim's clock, so it holds still while the game does, at any frame rate. `seed` sets creatures out of step.
+ */
+export function liveCreature(entry, now, stepDt, seed, kills = 0) {
+  const { ship, mesh, prevQuat } = entry;
+  const life = entry.life ??= { at: now, phase: (seed * 2.4) % (Math.PI * 2), turn: 0, flinch: 0, gulp: -1, hull: ship.dmg.hull, kills };
+  const dt = Math.max(0, now - life.at);
+  life.at = now;
+  const pace = Math.min(2, ship.flight.velocity.length() / CRUISE);
+  life.phase = (life.phase + dt * gaitOf(ship.plan.role).beat * (1 + pace)) % (Math.PI * 2);
+  if (dt > 0 && stepDt > 0) {
+    _turn.copy(prevQuat).invert().multiply(ship.flight.quaternion);
+    const yaw = (2 * _turn.y * Math.sign(_turn.w || 1)) / stepDt;
+    life.turn += (Math.max(-1, Math.min(1, yaw / TURN_FULL)) - life.turn) * Math.min(1, TURN_EASE * dt);
+  }
+  life.flinch = ship.dmg.hull < life.hull ? 1 : Math.max(0, life.flinch - FLINCH_FADE * dt);
+  life.hull = ship.dmg.hull;
+  if (kills > life.kills) life.gulp = 0; // a kill of its own
+  life.kills = kills;
+  if (life.gulp >= 0) life.gulp = life.gulp >= 1 ? -1 : Math.min(1, life.gulp + dt / GULP_TIME);
+  const open = ship.brood?.shut ? 0 : 1; // a mimic lying still
+  life.open = life.open === undefined ? open : life.open + (open - life.open) * Math.min(1, OPEN_EASE * dt);
+  mesh.userData.setLife(life.phase, 1 + 0.35 * pace, life.turn, life.flinch, life.gulp, life.open);
+}
+
 const SHOCK_REACH = 3; // a blown-up ship's shockwave ring, in ship radii
 const MAX_LINES = 80;  // aim lines and tethers (more than eight enemies can draw), and your ability's rings: a barrier's, or a bubble on you and four wingmen
 
@@ -435,9 +474,9 @@ export function createActors(sim, root) {
   };
 
   const ships = new Map();
-  // The Arc caster's strikes (see projectiles.js `strikes`): where each ship last fired one from, in its own frame,
-  // taken for each strike as it is drawn (`anchors`, one a record of the pool's ring), so its near end stays on the gun
-  // that fired it as the ship flies on, whichever gun fires next.
+  // The Arc caster's strikes and the Ricochet gun's legs (see projectiles.js `strikes`). An arc's near end follows the
+  // gun it left: where each ship last fired one from, in its own frame, taken for each strike as it is drawn (`anchors`,
+  // one a record of the pool's ring), so it stays on that gun as the ship flies on, whichever gun fires next.
   const muzzles = new Map(), muzzleAt = new THREE.Vector3();
   const anchors = sim.projectiles.strikes.ring.map(() => ({ id: -1, local: new THREE.Vector3() }));
   let struck = sim.projectiles.strikes.count;
@@ -450,6 +489,16 @@ export function createActors(sim, root) {
     const { ring, count } = sim.projectiles.strikes;
     for (struck = Math.max(struck, count - ring.length); struck < count; struck++) {
       const i = struck % ring.length, k = ring[i], anchor = anchors[i];
+      if (k.kind === 'beamlet') { // a carbine tick's end: your beam lands there (a turned one is drawn as a bolt)
+        anchor.id = -1;
+        if (k.owner === 'player' && !k.turned) carbine.strike(k, sim.player.flight);
+        continue;
+      }
+      if (k.kind === 'ricochet') { // a slug's leg stays in the world where it flew
+        anchor.id = -1;
+        trails.leg(k);
+        continue;
+      }
       const id = k.turned ? -1 : k.source < 0 && k.owner === 'player' ? sim.player.id : k.source;
       const local = muzzles.get(id);
       anchor.id = local ? id : -1;
@@ -457,6 +506,8 @@ export function createActors(sim, root) {
       ordnance.strike(k, muzzle(i) ?? k.from, k.to, local ? i : -1);
     }
   }
+  const trails = createSlugTrails(group);
+  const carbine = createCarbineBeam(group);
   const fins = createFins(); // a needlefin's entry holds only its pose; the fins draw together
   group.add(fins.object);
   const turrets = createTurrets(); // a capital's turret's entry holds only its pose and aim; the turrets draw together
@@ -475,7 +526,7 @@ export function createActors(sim, root) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0 });
       return;
     }
-    const mesh = buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded }); // a kitted elite, ace or wingman; a required ground target or a radar
+    const mesh = buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded, ...broodLook(ship) }); // a kitted elite, ace or wingman; a required ground target or a radar
     group.add(mesh);
     ships.set(ship.id, {
       ship, mesh,
@@ -493,7 +544,7 @@ export function createActors(sim, root) {
     if (!entry) return;
     group.remove(entry.mesh);
     entry.mesh.userData.dispose();
-    entry.mesh = buildShipMesh(entry.ship.plan, domes?.palette(entry.ship) ?? entry.ship.palette, { elite: Boolean(entry.ship.kit), strobe: strobeColor(entry.ship), beacon: beaconColor(entry.ship), ground: entry.ship.grounded });
+    entry.mesh = buildShipMesh(entry.ship.plan, domes?.palette(entry.ship) ?? entry.ship.palette, { elite: Boolean(entry.ship.kit), strobe: strobeColor(entry.ship), beacon: beaconColor(entry.ship), ground: entry.ship.grounded, ...broodLook(entry.ship) });
     entry.mesh.position.copy(entry.ship.flight.position);
     entry.mesh.quaternion.copy(entry.ship.flight.quaternion);
     group.add(entry.mesh);
@@ -522,8 +573,14 @@ export function createActors(sim, root) {
         break;
       case 'structureDown': sites.remove(ev.id); break;
       case 'droneDown': effects.explosion(ev.pos, 0.7); break;
+      case 'sporeBurst': effects.sporeCall(ev.pos); break;
       case 'shot': {
         const entry = ev.drone ? null : ships.get(ev.id);
+        if (ev.weapon === 'beamcarbine' && ev.owner === 'player') { // no flash a tick: the beam has its own glow at the nose
+          const gun = sim.player.primary.shot;
+          carbine.shot(ev.pos, ev.dir, gun.speed * gun.life, sim.player.flight);
+          break;
+        }
         const color = muzzleColor(ev.owner, ev.weapon), local = entry ? toLocal(entry.ship.flight, ev.pos) : null;
         if (ev.turret && quality !== 'high') break; // a turret's flash is High's
         if (entry) effects.muzzle(entry.mesh, local, color);
@@ -532,6 +589,12 @@ export function createActors(sim, root) {
         break;
       }
       case 'explode': {
+        const dead = ships.get(ev.id)?.ship; // as the sim counts a meal: an enemy's wreck, not your side's
+        if (dead && dead !== sim.player && !dead.wing && !dead.friendly) {
+          for (const e of ships.values()) { // a brood's creature hunting near it swallows
+            if (e.ship.brood && e.life && e.ship.mind.foe && e.mesh.position.distanceTo(ev.pos) < FEED_REACH) e.life.gulp = 0;
+          }
+        }
         const entry = ev.wreck ? ships.get(ev.id) : null;
         if (entry) wreckage.break(entry, ev); // cut from its mesh before its despawn takes it away
         effects.explosion(ev.pos, Math.max(1, ev.size * 0.6));
@@ -567,6 +630,10 @@ export function createActors(sim, root) {
       case 'spores': ordnance.sporeBurst(ev.pos, ev.radius); break; // your spore pod breaks open (its cloud is drawn as the acid cloud is)
       case 'refract': effects.sparks(ev.pos, true); break; // a bolt turned back off a refractor shield
       case 'arc': ordnance.leap(ev.from, ev.to, ev.owner, ev.seed); break;
+      case 'ricochet':
+        trails.turned(ev.pos, ev.owner);
+        effects.bounceSpark(ev.pos, muzzleColor(ev.owner, 'ricochet'));
+        break;
       case 'beam': ordnance.beam(ev.from, ev.to, ev.owner, { heavy: ev.heavy, over: ev.over }); break;
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
       case 'burst':
@@ -666,6 +733,7 @@ export function createActors(sim, root) {
         if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
         burn(entry, stepDt, dt);
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id);
+        if (mesh.userData.setLife) liveCreature(entry, sim.time, stepDt, ship.id, ship.brood ? sim.brood?.kills[ship.brood.id] : 0);
         ship.pivots.forEach((p, k) => mesh.userData.setPivot(k, p.yaw, p.pitch, ship.plan.pivots[k].kick * recoil(sim.time - p.fired))); // its guns on their mounts, kicked back as each shot leaves
         if (ship.stun > 0 && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
         if (ship.kit) eliteLook(entry, time + ship.id * 0.618, dt); // out of step with one another
@@ -740,6 +808,9 @@ export function createActors(sim, root) {
     draw(dt, camera, heightPx) {
       marks.sync(marked, markTime, camera);
       ordnance.update(dt, camera, muzzle);
+      trails.draw(dt, camera.position, sim.projectiles);
+      const p = sim.player, you = ships.get(p.id);
+      carbine.update(dt, you && p.alive && p.primary.id === 'beamcarbine' ? p.primary : null, you?.mesh, p.radius);
       effects.update(dt, heightPx, camera);
       bursts.draw(camera, heightPx);
     },
@@ -755,6 +826,8 @@ export function createActors(sim, root) {
       convoy?.dispose();
       domes?.dispose();
       ordnance.dispose();
+      trails.dispose();
+      carbine.dispose();
       cloud.dispose();
       spores.dispose();
       zones.dispose();

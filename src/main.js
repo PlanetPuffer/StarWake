@@ -22,6 +22,8 @@ import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor 
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
+import { broodOf, togglePick } from './sim/brood.js';
+import { buyBrood, buySeed } from './sim/broodshop.js';
 import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
@@ -244,13 +246,15 @@ function route(ev) {
       else if (ev.weapon === 'scatter') audio.scatter();
       else if (ev.weapon === 'rail') audio.rail();
       else if (ev.weapon === 'massdriver') audio.scatter();
-      else if (ev.weapon === 'beamcarbine') audio.blaster(0.5);
+      else if (ev.weapon === 'beamcarbine') break; // its hum says it (see setCarbine)
       else if (ev.weapon === 'acidsprayer') audio.spray();
       else if (ev.weapon === 'needlegun') audio.needle();
       else if (ev.weapon === 'arccaster') audio.arc();
+      else if (ev.weapon === 'ricochet') audio.ricochetFire();
       else audio.blaster();
       break;
     case 'arc': audio.arcLeap(falloff(ev.from)); break;
+    case 'ricochet': audio.ricochet(falloff(ev.pos)); break;
     case 'hit': audio.hit(ev.shield, falloff(ev.pos), ev.effect); break;
     case 'explode':
       audio.explosion(ev.size, falloff(ev.pos));
@@ -366,7 +370,7 @@ function route(ev) {
     case 'mortarFire': if (ev.turret) audio.turretShot(); else audio.flak(); break;
     case 'flakFire': case 'podFire': case 'intercept': case 'screenShot': audio.flak(); break;
     case 'flakMark': audio.shellWarn(falloff(ev.pos)); break; // its ring is drawn as it is heard
-    case 'spores': audio.spores(falloff(ev.pos)); break;
+    case 'spores': case 'sporeBurst': audio.spores(falloff(ev.pos)); break;
     case 'ram': audio.explosion(0.5); break; // your ram prow strikes
     case 'barrierStop': audio.hit(true, 0.6); break;
     case 'refract': audio.hit(true, 1, 'strong'); break;
@@ -438,6 +442,7 @@ function frame(dt, alpha, interval = null) {
   const sec = p.alive ? p.secondaries[p.selected] : null;
   const charge = chargeState(sec);
   audio.setCharge(charge ? charge.charge + charge.over : 0);
+  audio.setCarbine(mode === 'playing' && p.alive && p.primary.id === 'beamcarbine' && p.primary.held ? p.primary.ramp : null);
   if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
   const lock = p.alive ? enemyLock(sim) : null;
   if (lock) audio.lockWarn(lock.progress);
@@ -674,7 +679,8 @@ function takeSide(id) {
 function launch() {
   dock.close();
   const { campaign } = progress.war;
-  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, shipStats(progress).perks), progress.heard, pastFor(progress.war, progress.side, shipStats(progress).perks.squadSlots));
+  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, shipStats(progress).perks), progress.heard, pastFor(progress.war, progress.side, shipStats(progress).perks.squadSlots),
+    progress.side === 'bloom' ? { members: broodOf(progress), slots: shipStats(progress).perks.squadSlots } : null);
   sightings = {};
   domeTaught = false;
   buildSector();
@@ -1102,7 +1108,7 @@ const dock = createDock(document.getElementById('dock'), {
   saves,
   rate,
   onBuy(purchase) {
-    const r = buy(progress, purchase);
+    const r = purchase.kind === 'seed' ? buySeed(progress, purchase.id) : buy(progress, purchase);
     if (!r.ok) return;
     progress = r.progress;
     saveProgress();
@@ -1126,13 +1132,15 @@ const dock = createDock(document.getElementById('dock'), {
     dock.refresh(progress, loadouts);
   },
   onPickMate(id) { // a pilot of your side into or out of your squadron, within your rank's slots
-    progress = { ...progress, war: { ...progress.war, campaign: toggleMate(progress.war.campaign, progress.side, id, shipStats(progress).perks.squadSlots) } };
+    const slots = shipStats(progress).perks.squadSlots;
+    if (progress.side === 'bloom') progress = { ...progress, brood: togglePick(broodOf(progress), id, slots) };
+    else progress = { ...progress, war: { ...progress.war, campaign: toggleMate(progress.war.campaign, progress.side, id, slots) } };
     saveProgress();
     dock.refresh(progress, loadouts);
   },
   onBuyMate(id, track) { // a squadron upgrade for a pilot of your side: between runs only, as the Shop
     if (liveRun()) return;
-    const r = buyMate(progress, id, track);
+    const r = progress.side === 'bloom' ? buyBrood(progress, id, track) : buyMate(progress, id, track);
     if (!r.ok) return;
     progress = r.progress;
     saveProgress();

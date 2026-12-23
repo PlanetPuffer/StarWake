@@ -61,6 +61,15 @@ export function gunLocal(ship, g, out) {
 /** Gun `g`'s muzzle in the world (into `out`): gunLocal placed by its ship's flight. */
 export const gunPoint = (ship, g, out) => gunLocal(ship, g, out).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
 
+const _gun = new Vector3();
+/** The middle of `ship`'s guns, in world space, written to `out`: where a gun on its centre line fires from. */
+export function gunCentre(ship, out) {
+  out.set(0, 0, 0);
+  const n = ship.plan.guns.length;
+  for (let g = 0; g < n; g++) out.add(gunPoint(ship, g, _gun));
+  return out.divideScalar(n);
+}
+
 /** Pivot `k`'s centre (its `at`) in the world (into `out`): where it aims from. */
 export const pivotPoint = (ship, k, out) => out.fromArray(ship.plan.pivots[k].at).applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
 

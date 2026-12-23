@@ -184,45 +184,46 @@ test('the mass driver spins up over its spin-up while held, from its floor to it
   const st = statsFor('massdriver', 1);
   const g = createPrimary('massdriver', 1);
   assert.ok(Math.abs(primaryShot(g, TUNING_DEFAULTS).period - 1 / (st.rate * st.spinFloor)) < 1e-9, 'it opens slow');
-  stepPrimary(g, { held: true, onTarget: false, target: null }, st.spinUp / 2);
+  stepPrimary(g, true, st.spinUp / 2);
   assert.ok(Math.abs(g.ramp - 0.5) < 1e-6, `halfway: ${g.ramp}`);
-  for (let i = 0; i < 40; i++) stepPrimary(g, { held: true, onTarget: false, target: null }, 0.1);
+  for (let i = 0; i < 40; i++) stepPrimary(g, true, 0.1);
   assert.equal(g.ramp, 1);
   assert.ok(Math.abs(primaryShot(g, TUNING_DEFAULTS).period - 1 / st.rate) < 1e-9, 'spun up: its full rate');
-  stepPrimary(g, { held: false, onTarget: false, target: null }, st.spinDown / 2);
+  stepPrimary(g, false, st.spinDown / 2);
   assert.ok(Math.abs(g.ramp - 0.5) < 1e-6, 'it winds down over its spin-down');
-  stepPrimary(g, { held: false, onTarget: false, target: null }, st.spinDown);
+  stepPrimary(g, false, st.spinDown);
   assert.equal(g.ramp, 0);
 });
 
-test('the beam carbine focuses over its focus time held on one target, and starts over off it, on another, or let go', async () => {
+test('the beam carbine warms over its warm-up while the trigger is held, on a target or not, and drains over its warm-down once let go', async () => {
   const { stepPrimary } = await import('../src/sim/guns.js');
   const { statsFor } = await import('../src/sim/arsenal.js');
   const st = statsFor('beamcarbine', 1);
-  const g = createPrimary('beamcarbine', 1), a = { id: 7 }, b = { id: 8 };
-  const base = primaryShot(g, TUNING_DEFAULTS).damage;
-  assert.equal(base, st.damage);
-  const on = (target, onTarget = true, held = true) => stepPrimary(g, { held, onTarget, target }, st.focusTime / 4);
-  on(a); on(a);
+  assert.deepEqual([st.warmUp, st.warmFloor, st.warmDown], [0.6, 0.5, 0.3]);
+  assert.equal(statsFor('beamcarbine', 5).warmUp, 0.25, 'upgrading reduces the time');
+  const g = createPrimary('beamcarbine', 1);
+  assert.equal(primaryShot(g, TUNING_DEFAULTS).damage, st.damage * st.warmFloor, 'a cold tick deals the floor');
+  stepPrimary(g, true, st.warmUp / 2);
   assert.ok(Math.abs(g.ramp - 0.5) < 1e-9);
-  on(a); on(a); on(a);
+  assert.equal(g.held, true);
+  assert.ok(Math.abs(primaryShot(g, TUNING_DEFAULTS).damage - st.damage * 0.75) < 1e-9, 'halfway');
+  stepPrimary(g, true, st.warmUp);
   assert.equal(g.ramp, 1);
-  assert.ok(Math.abs(primaryShot(g, TUNING_DEFAULTS).damage - st.damage * st.focus) < 1e-9, 'focused: focus times its damage');
-  on(b);
-  assert.ok(Math.abs(g.ramp - 0.25) < 1e-9, 'a new target starts over');
-  on(b, false);
-  assert.equal(g.ramp, 0, 'off target');
-  on(b); on(b, true, false);
-  assert.equal(g.ramp, 0, 'let go');
-  on(null);
-  assert.equal(g.ramp, 0, 'no target');
+  assert.equal(primaryShot(g, TUNING_DEFAULTS).damage, st.damage, 'and then steady');
+  stepPrimary(g, false, st.warmDown / 3);
+  assert.ok(Math.abs(g.ramp - 2 / 3) < 1e-9, 'a twitch of the trigger costs a third');
+  assert.equal(g.held, false);
+  stepPrimary(g, true, st.warmUp / 6);
+  assert.ok(Math.abs(g.ramp - 5 / 6) < 1e-9, 'held again, it climbs from where it is');
+  stepPrimary(g, false, st.warmDown);
+  assert.equal(g.ramp, 0, 'cold');
 });
 
 test('the other primaries have no ramp', async () => {
   const { stepPrimary } = await import('../src/sim/guns.js');
   for (const id of ['pulse', 'scatter', 'rail']) {
     const g = createPrimary(id, 3), before = { ...primaryShot(g, TUNING_DEFAULTS) };
-    stepPrimary(g, { held: true, onTarget: true, target: { id: 1 } }, 5);
+    stepPrimary(g, true, 5);
     assert.equal(g.ramp, 0, id);
     assert.deepEqual({ ...primaryShot(g, TUNING_DEFAULTS) }, before, id);
   }

@@ -55,7 +55,7 @@ test('each main battery can fire abeam on a side, its barrels swinging there fro
 test('the hull mesh says which battery and piece each of its vertices is, and is drawn at rest as built', () => {
   for (const plan of PLANS) {
     const mesh = buildCapitalMesh(plan, 'high'), hull = mesh.children.find((o) => o.name === 'hull');
-    const code = hull.geometry.attributes.aMain.array, at = hull.geometry.attributes.position, p = new Vector3();
+    const code = hull.geometry.attributes.aGun.array, at = hull.geometry.attributes.position, p = new Vector3();
     const found = new Set(code);
     mainGuns(plan).forEach((g, i) => {
       assert.ok(found.has(houseCode(i)) && found.has(barrelCode(i)), `${g.name}: its gunhouse and barrels`);
@@ -64,7 +64,7 @@ test('the hull mesh says which battery and piece each of its vertices is, and is
         assert.ok(p.fromBufferAttribute(at, v).distanceTo(g.pivot) < g.length + 16, `${g.name}: a barrel vertex far from its pivot`);
       }
     });
-    for (const pose of mesh.userData.uniforms.uMainPose.value) assert.equal(pose.length(), 0);
+    for (const pose of mesh.userData.uniforms.uGunPose.value) assert.equal(pose.length(), 0);
   }
 });
 
@@ -73,7 +73,7 @@ test('with no rival capital they lie fore and aft', () => {
   const cap = sim.warpCapital(new Vector3(0, 0, -900), new Quaternion(), 'meridian', { side: 'compact', arrived: true });
   const uniforms = mountUniforms(MERIDIAN), guns = createBatteries(cap, uniforms);
   lay(guns, sim, 20);
-  for (const pose of uniforms.uMainPose.value) assert.equal(pose.length(), 0);
+  for (const pose of uniforms.uGunPose.value) assert.equal(pose.length(), 0);
   assert.equal(guns.bearing().length, 0);
 });
 
@@ -114,7 +114,7 @@ test('a battery in a fallen section droops and never fires; a beaten rival sends
     if (m.pivot.z > -135) return;
     assert.ok(Math.abs(guns.guns[i].elev - DROOP) < 1e-9, `${m.name} droops`);
     assert.ok(!guns.bearing().includes(i), `${m.name} never fires`);
-    assert.deepEqual(uniforms.uMainPose.value[i].toArray().slice(2), [SLACK, 1], `${m.name} slack and dark`);
+    assert.deepEqual(uniforms.uGunPose.value[i].toArray().slice(2), [SLACK, 1], `${m.name} slack and dark`);
   });
   assert.equal(guns.bearing().length, 3);
   b.hullBar.hp = 0;
@@ -215,7 +215,7 @@ test('barrels never jump: fired again, dying or repaired, they move from where t
   const frames = (n) => {
     for (let k = 0; k < n; k++) {
       guns.step(sim, DT);
-      const back = uniforms.uMainPose.value[0].z;
+      const back = uniforms.uGunPose.value[0].z;
       assert.ok(Math.abs(back - last) < 2.5, `${last.toFixed(1)} to ${back.toFixed(1)}`);
       last = back;
     }
@@ -223,10 +223,10 @@ test('barrels never jump: fired again, dying or repaired, they move from where t
   for (let n = 0; n < 4; n++) { guns.fire(0); frames(9); }
   a.fallen.add(0);
   frames(120);
-  assert.equal(uniforms.uMainPose.value[0].z, SLACK);
+  assert.equal(uniforms.uGunPose.value[0].z, SLACK);
   a.fallen.clear();
   frames(120);
-  assert.equal(uniforms.uMainPose.value[0].z, 0);
+  assert.equal(uniforms.uGunPose.value[0].z, 0);
 });
 
 test('a section that falls during the roll fires no more: its real shot comes from the flank, its extra one not at all', () => {

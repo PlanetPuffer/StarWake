@@ -17,7 +17,8 @@
 // Squadron (your side's pilots as rows to pick, and the chosen one's detail with the upgrades you can buy them).
 // The foot holds your credits and best score, Reset progress (between runs) and Launch, or Resume mid-run. Buying
 // and saving go through main.js, which hands the new progress back with `refresh`.
-import { CONSUMABLE_IDS, ITEMS } from '../sim/arsenal.js';
+import { BROOD_STAKES, broodFile, broodUpgrades } from './broodmodel.js';
+import { CONSUMABLE_IDS, ITEMS, itemFor } from '../sim/arsenal.js';
 import { keyText } from '../input/bindings.js';
 import { armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
 import { SIDES } from '../sim/sides.js';
@@ -704,7 +705,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   function drawSquadron(parent) {
     const v = squadPicker(progress);
     const sectionEl = el('section', 'dock-section war-squadron', parent);
-    el('h3', null, sectionEl, v.slots > 0 ? `Squadron · ${v.slots} slots` : 'Squadron');
+    el('h3', null, sectionEl, v.slots > 0 ? `${v.title ?? 'Squadron'} · ${v.slots} slots` : 'Squadron');
     el('p', 'dock-note', sectionEl, v.note);
     if (v.rows.length === 0) return;
     if (!v.rows.some((r) => r.id === squadPick)) squadPick = (v.rows.find((r) => r.picked) ?? v.rows[0]).id;
@@ -722,7 +723,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       const b = button(row, `hcard-buy war-mate${r.flies ? ' flies' : ''}`, 'Fly with you', { act: 'mate', id: r.id }, { pressed: r.picked, disabled: r.disabled });
       b.setAttribute('aria-label', `${r.label} flies with you`);
     }
-    drawMateDetail(grid, squadPick);
+    if (v.brood) drawBroodDetail(grid, squadPick);
+    else drawMateDetail(grid, squadPick);
   }
 
   /**
@@ -737,8 +739,13 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     box.id = 'squad-detail';
     el('h3', 'shop-detail-name', box, file.name);
     drawDossierLines(box, file);
+    drawUpgrades(box, id, mateUpgrades(progress, id, midRun), 'mate-buy', MATE_STAKES);
+  }
+
+  /** The upgrade rows `list` of pilot or creature `id` into `box`, each buying as `act`, and what becomes of them (`stakes`). */
+  function drawUpgrades(box, id, list, act, stakes) {
     el('h4', 'squad-upgrades', box, 'Upgrades');
-    for (const u of mateUpgrades(progress, id, midRun)) {
+    for (const u of list) {
       const row = el('div', 'squad-upgrade', box);
       el('span', 'card-name', row, u.name);
       const lv = el('span', 'shop-row-level squad-upgrade-level', row);
@@ -746,11 +753,22 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       for (let i = 1; i <= u.max; i++) el('i', i <= u.level ? 'pip on' : 'pip', lv);
       el('p', 'card-blurb', row, u.why ?? u.blurb);
       // aria-disabled, not disabled: a disabled button drops the focus, as the last level bought or the credits run out
-      const b = button(row, 'hcard-buy', u.label, { act: 'mate-buy', id, track: u.track });
+      const b = button(row, 'hcard-buy', u.label, { act, id, track: u.track });
       b.setAttribute('aria-label', u.spoken);
       if (u.action === null || !u.affordable) b.setAttribute('aria-disabled', 'true');
     }
-    el('p', 'dock-note squad-stakes', box, MATE_STAKES);
+    el('p', 'dock-note squad-stakes', box, stakes);
+  }
+
+  /** The Brood page's detail for creature `id` (see broodmodel.js broodFile), in `parent`. */
+  function drawBroodDetail(parent, id) {
+    const file = broodFile(progress, id);
+    if (!file) return;
+    const box = el('section', 'squad-detail', parent);
+    box.id = 'squad-detail';
+    el('h3', 'shop-detail-name', box, file.name);
+    drawDossierLines(box, file);
+    drawUpgrades(box, id, broodUpgrades(progress, id, midRun), 'brood-buy', BROOD_STAKES);
   }
 
   /** A dossier's lines (see pilotsmodel.js dossier) into `parent`, a list's values one under another. */
@@ -1016,9 +1034,9 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       const elsewhere = draft.consumables.findIndex((c, i) => i !== kind.slot && c === id);
       const card = button(listEl, 'choice', '', { act: 'pick', group: 'consumable', slot: String(kind.slot), id }, { pressed: kind.id === id, disabled: elsewhere >= 0 });
       const top = el('span', 'choice-top', card);
-      el('span', 'card-name', top, ITEMS[id].name);
+      el('span', 'card-name', top, itemFor(id, progress.side).name);
       el('span', 'card-level', top, `Held: ${progress.stock[id] ?? 0}`);
-      el('span', 'card-blurb', card, elsewhere >= 0 ? `In consumable ${elsewhere + 1}` : ITEMS[id].blurb);
+      el('span', 'card-blurb', card, elsewhere >= 0 ? `In consumable ${elsewhere + 1}` : itemFor(id, progress.side).blurb);
     }
     const empty = button(listEl, 'choice choice-empty', '', { act: 'pick', group: 'consumable', slot: String(kind.slot), id: '' }, { pressed: kind.id === null });
     el('span', 'card-name', empty, 'Empty');
@@ -1284,6 +1302,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         break;
       case 'mate': onPickMate(d.id); break;
       case 'mate-buy': onBuyMate(d.id, d.track); break;
+      case 'brood-buy': onBuyMate(d.id, d.track); break;
       case 'war-page':
         warPage = d.page;
         render();

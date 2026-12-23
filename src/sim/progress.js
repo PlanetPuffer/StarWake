@@ -5,6 +5,7 @@
 // carries. The sim is armed from the flown ship's record and its loadout combined, so a stale or sandbox loadout can
 // never arm more than you own. A saved record may come from an older build or be garbage, so mergeProgress and
 // mergeLoadouts repair it field by field, as mergeLoadout does.
+import { mergeBrood, unboughtBrood } from './brood.js';
 import { ABILITY_IDS, CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites, mergeSideDefeats } from './encounters.js';
@@ -188,7 +189,7 @@ export const PRICES = {
   unlock: {
     scatter: 500, rail: 700,
     // The new primaries (anyone's, each from its rank with the side you fly for): priced by rank as the side gear is.
-    needlegun: 500, arccaster: 800,
+    needlegun: 500, arccaster: 800, ricochet: 1000,
     swarm: 400, flak: 400, mines: 400, emp: 500, lance: 600,
     rapid: 400, bulwark: 500, nova: 700,
     repair: 400, overdrive: 500, drone: 600, flares: 450,
@@ -250,7 +251,8 @@ export function startingProgress(shipSeed) {
  * Progress reset to a fresh start in a new ship (`shipSeed`), keeping the encounters (and elites) you have defeated,
  * the mastery your ships earned, the side you fly for with every side's standing, and the war as it stands, and what you have
  * heard on the radio, none of which was bought; the consumables in stock go with the rest, and so does what you bought your squadron's pilots
- * (their `upgrades`; experience trained stays, as their experience).
+ * (their `upgrades`; experience trained stays, as their experience), and your creatures' hide and regrowth; the creatures
+ * stay.
  */
 export function resetProgress(progress, shipSeed) {
   return {
@@ -258,6 +260,7 @@ export function resetProgress(progress, shipSeed) {
     side: progress.side, standing: structuredClone(progress.standing), war: unboughtWar(structuredClone(progress.war)),
     defeated: { ...progress.defeated }, elites: { ...progress.elites }, sideDefeats: structuredClone(progress.sideDefeats),
     battlesWon: { ...progress.battlesWon }, heard: progress.heard,
+    ...(progress.brood && { brood: unboughtBrood(progress.brood) }), // a Bloom pilot's creatures (see brood.js)
   };
 }
 
@@ -424,6 +427,8 @@ export function mergeProgress(saved, shipSeed) {
     battlesWon: mergeBattlesWon(src.battlesWon),
     heard: mergeHeard(src.heard),
   };
+  const brood = mergeBrood(src.brood, seed); // none until a Bloom pilot has flown or picked one
+  if (brood) merged.brood = brood;
   if (!flyable(merged, merged.ship)) merged.ship = 'wayfarer';
   return merged;
 }

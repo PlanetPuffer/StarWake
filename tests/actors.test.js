@@ -537,3 +537,43 @@ test('a ring closes on the Ironmaw\'s maw through its spit\'s tell and its jaws\
   assert.equal(rings(0.2, 0.2).length, 2, 'neither hides the other');
   assert.equal(rings(0.2, 0.2, 1).length, 0, 'nothing comes of a stunned one');
 });
+
+test('your carbine is drawn as its beam, on the ship it hits, and not as bolts; it goes when you die', async () => {
+  const { dartAhead } = await import('./simkit.js');
+  const sim = arena({ primary: { id: 'beamcarbine', level: 1 } });
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  const dart = dartAhead(sim, 200);
+  const at = dart.flight.position.clone();
+  for (let i = 0; i < 40; i++) {
+    dart.flight.position.copy(at);
+    dart.flight.velocity.set(0, 0, 0);
+    actors.beforeStep();
+    sim.step(DT, controls(sim, { fire: true }));
+    frame(actors, i * DT);
+  }
+  const ribbon = root.getObjectByName('carbineBeam'), u = ribbon.material.uniforms;
+  assert.ok(ribbon.visible);
+  const end = u.start.value.clone().addScaledVector(u.along.value, u.span.value);
+  assert.ok(end.distanceTo(at) < 15, `ends on the ship: ${end.distanceTo(at).toFixed(1)}`);
+  assert.equal(u.hit.value, 1);
+  sim.player.alive = false;
+  actors.draw(DT, camera, 800);
+  assert.ok(!ribbon.visible);
+});
+
+test("your carbine's ticks are not drawn as bolts, and one a mirror turns back is", async () => {
+  const { createEffects } = await import('../src/render/effects.js');
+  const root = new THREE.Group();
+  const effects = createEffects(root);
+  const tick = (turned) => ({ kind: 'beamlet', owner: 'player', turned, vel: new THREE.Vector3(0, 0, -1), pos: new THREE.Vector3(), index: 0 });
+  const drawn = (bolts) => {
+    effects.syncBolts({ max: 4, forEachActive: (fn) => bolts.forEach(fn) });
+    const counts = [];
+    root.traverse((o) => { if (o.isInstancedMesh) counts.push(o.count); });
+    return counts;
+  };
+  const none = drawn([]);
+  assert.deepEqual(drawn([tick(false)]), none);
+  assert.notDeepEqual(drawn([tick(true)]), none);
+});

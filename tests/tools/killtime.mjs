@@ -13,11 +13,21 @@
 // `git archive origin/main src package.json | tar -x -C <dir>`, with a node_modules link beside it):
 //
 //   node tests/tools/killtime.mjs <role>[:plates],... [<path to a src folder>]      e.g. reaver,reaver:2,gunboat
+//   node tests/tools/killtime.mjs --hits [<path to a src folder>]
+//
+// With --hits, what each gun lands on a dart held still 100, 200 and 400 off, you held still, your nose wandering as
+// `steady`'s: the share of its shots that hit, and the damage a second that lands (a warming gun's warm-up in it), over
+// HIT_TIME seconds a look. `--guns a,b` names the guns of GUNS to measure.
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Vector3 } from 'three';
 
-const root = resolve(process.argv[3] ?? fileURLToPath(new URL('../../src', import.meta.url)));
+const args = process.argv.slice(2);
+const flag = (name) => { const i = args.indexOf(name); return i < 0 ? false : (args.splice(i, 1), true); };
+const hits = flag('--hits');
+const only = args.indexOf('--guns') < 0 ? null : args.splice(args.indexOf('--guns'), 2)[1].split(',');
+const [roles, srcPath] = hits ? [null, args[0]] : [args[0], args[1]];
+const root = resolve(srcPath ?? fileURLToPath(new URL('../../src', import.meta.url)));
 const load = (file) => import(pathToFileURL(`${root}/${file}`).href);
 const { createSim } = await load('sim/world.js');
 const { mergeLoadout } = await load('sim/loadout.js');
@@ -28,7 +38,8 @@ const { createRng } = await load('core/rng.js');
 const DT = 1 / 60, LOOKS = 48, SECTOR = 8, CAP = 60, FROM = 240, AWAY = 900;
 const CHASE = 150, CHASE_WANDER = 3, FIRE_CONE = 6, OVERSTEER = 3;
 const WANDER = [1.5, 3, 6], WANDER_TIME = 0.4; // the nose's wander, and how long it holds a way
-const GUNS = { 'pulse L3': { id: 'pulse', level: 3 }, 'pulse L5': { id: 'pulse', level: 5 }, 'scatter L5': { id: 'scatter', level: 5 }, 'rail L5': { id: 'rail', level: 5 } };
+const GUNS = { 'pulse L3': { id: 'pulse', level: 3 }, 'pulse L5': { id: 'pulse', level: 5 }, 'scatter L5': { id: 'scatter', level: 5 }, 'rail L5': { id: 'rail', level: 5 }, 'beam L3': { id: 'beamcarbine', level: 3 }, 'beam L5': { id: 'beamcarbine', level: 5 } };
+const RANGES = [100, 200, 400], HIT_TIME = 6;
 const NOSE = new Vector3(0, 0, -1), UP = new Vector3(0, 1, 0), DEG = Math.PI / 180;
 
 /** An empty belt with you at its middle and `role` FROM ahead, bearing `plates` plates. */
@@ -129,12 +140,45 @@ function measure(role, plates, primary, pilot) {
   return `${(sum / LOOKS).toFixed(1)}${late ? `+${late}` : ''}`;
 }
 
-console.log(`seconds to kill, at sector ${SECTOR}'s toughness, mean of ${LOOKS} looks (${root})`);
-console.log(`${'role'.padEnd(12)}${'gun'.padEnd(12)}${WANDER.map((w) => `steady ${w}°`.padStart(12)).join('')}${'chase'.padStart(12)}`);
-for (const spec of (process.argv[2] ?? 'reaver').split(',')) {
-  const [role, plates = '0'] = spec.split(':');
-  for (const [name, primary] of Object.entries(GUNS)) {
-    const cells = [...WANDER.map((w) => (s, rng) => steady(s, w, rng)), (s, rng) => chase(s, CHASE_WANDER, rng)].map((pilot) => measure(role, Number(plates), primary, pilot));
-    console.log(`${spec.padEnd(12)}${name.padEnd(12)}${cells.map((c) => c.padStart(12)).join('')}`);
+const gunsAsked = Object.entries(GUNS).filter(([name]) => !only || only.includes(name));
+
+/** The share of its shots `primary` lands on a dart held `range` off, `wander` degrees loose, and the damage a second. */
+function landing(primary, range, wander) {
+  let shots = 0, struck = 0, damage = 0;
+  for (let look = 0; look < LOOKS; look++) {
+    const s = stage('dart', 0, look, primary), { sim, e } = s, f = sim.player.flight;
+    e.stun = 1e6;
+    e.dmg.hull = e.dmg.hullMax = 1e6;
+    e.dmg.shield = e.dmg.shieldMax = 0;
+    const at = e.flight.position.clone(), from = at.clone().add(new Vector3(0, 0, range));
+    f.position.copy(from);
+    const press = steady(s, wander, createRng(look).fork('killtime'));
+    for (let i = 0; i < Math.round(HIT_TIME / DT); i++) {
+      e.flight.position.copy(at);
+      e.flight.velocity.set(0, 0, 0);
+      sim.step(DT, press(i));
+      for (const ev of sim.drainEvents()) {
+        if (ev.type === 'shot' && ev.owner === 'player') shots++;
+        if (ev.type === 'hit' && ev.targetId === e.id) struck++;
+      }
+    }
+    damage += 1e6 - e.dmg.hull;
+  }
+  return `${Math.round((100 * struck) / shots)}% ${(damage / LOOKS / HIT_TIME).toFixed(0)}/s`;
+}
+
+if (hits) {
+  console.log(`hits and damage a second landed on a still dart, nose wandering, mean of ${LOOKS} looks of ${HIT_TIME} s (${root})`);
+  console.log(`${'gun'.padEnd(12)}${'wander'.padEnd(8)}${RANGES.map((r) => `${r} off`.padStart(14)).join('')}`);
+  for (const [name, primary] of gunsAsked) for (const w of WANDER) console.log(`${name.padEnd(12)}${`${w}°`.padEnd(8)}${RANGES.map((r) => landing(primary, r, w).padStart(14)).join('')}`);
+} else {
+  console.log(`seconds to kill, at sector ${SECTOR}'s toughness, mean of ${LOOKS} looks (${root})`);
+  console.log(`${'role'.padEnd(12)}${'gun'.padEnd(12)}${WANDER.map((w) => `steady ${w}°`.padStart(12)).join('')}${'chase'.padStart(12)}`);
+  for (const spec of (roles ?? 'reaver').split(',')) {
+    const [role, plates = '0'] = spec.split(':');
+    for (const [name, primary] of gunsAsked) {
+      const cells = [...WANDER.map((w) => (s, rng) => steady(s, w, rng)), (s, rng) => chase(s, CHASE_WANDER, rng)].map((pilot) => measure(role, Number(plates), primary, pilot));
+      console.log(`${spec.padEnd(12)}${name.padEnd(12)}${cells.map((c) => c.padStart(12)).join('')}`);
+    }
   }
 }

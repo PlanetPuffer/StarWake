@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { fallingBack } from '../sim/squad.js';
 import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs, spitTell } from '../sim/ai.js';
-import { ITEMS } from '../sim/arsenal.js';
+import { ITEMS, itemFor } from '../sim/arsenal.js';
 import { overcharge } from '../sim/weapons.js';
 import { SHIPS } from '../sim/progress.js';
 import { MAX_FLIGHT } from '../sim/sectormix.js';
@@ -43,6 +43,7 @@ import { BOSS_NAMES, CAPITAL_NAMES, arrivalGoal, clock, createBoard, fitLog, lat
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
+import { BROOD_SIZE } from '../sim/brood.js';
 import { MAX_WING } from '../sim/wing.js';
 import { createBlips, createLinks, radarBlips, radarLinks } from './radarmodel.js';
 import { createRadar } from './radar.js';
@@ -171,6 +172,9 @@ export function chargeState(s) {
   return { charge: Math.min(1, s.chargeT / s.stats.chargeTime), over, charged: s.chargeT >= s.stats.chargeTime, full: over >= 1 };
 }
 
+/** How warm your Beam carbine is, 0 to 1, for its bar; null when your primary is another gun. */
+export const warmthOf = (player) => (player.primary.id === 'beamcarbine' ? player.primary.ramp : null);
+
 /** One row per equipped secondary for the HUD panel: its key, name, charges and recharge progress (1 when full). */
 export function secondaryRows(player) {
   return player.secondaries.map((s, i) => ({
@@ -278,7 +282,7 @@ export const MODULE_ICONS = {
  * shows its icon, MODULE_ICONS, instead). Its full name is the chip's title.
  */
 export const KIT_ABBR = Object.freeze({
-  pulse: 'PLS', scatter: 'SCAT', rail: 'RAIL', needlegun: 'NDL', arccaster: 'ARC', beamcarbine: 'BEAM', massdriver: 'MASS', acidsprayer: 'ACID', sporepod: 'SPOR',
+  pulse: 'PLS', scatter: 'SCAT', rail: 'RAIL', needlegun: 'NDL', arccaster: 'ARC', ricochet: 'RICO', beamcarbine: 'BEAM', massdriver: 'MASS', acidsprayer: 'ACID', sporepod: 'SPOR',
   seeker: 'SEEK', penetrator: 'PEN', swarm: 'SWRM', lance: 'LNCE', flak: 'FLAK', mines: 'MINE', emp: 'EMP', siegemortar: 'MORT',
   standard: 'STD', rapid: 'RPD', bulwark: 'BULW', nova: 'NOVA', refractor: 'REFR',
 });
@@ -301,9 +305,9 @@ export function kitChips(ship) {
 }
 
 /** One row per consumable kind carried, in carry order: its id, name, count, whether it is out and whether F uses it. */
-export function consumableRows(player) {
+export function consumableRows(player, side = null) {
   return player.consumables.map((c, i) => ({
-    id: c.id, name: ITEMS[c.id].name.toUpperCase(), count: c.count, out: c.count === 0, selected: i === player.pick,
+    id: c.id, name: itemFor(c.id, side).name.toUpperCase(), count: c.count, out: c.count === 0, selected: i === player.pick,
   }));
 }
 
@@ -1534,7 +1538,7 @@ export function createHud(root) {
   }));
   // Each wingman: an open azure chevron over it with its callsign in view (an elite's doubled), an azure edge arrow
   // out of it. Its kit is the roster's, never over the ship.
-  const wingMarks = Array.from({ length: MAX_WING }, () => {
+  const wingMarks = Array.from({ length: MAX_WING + BROOD_SIZE }, () => { // a brood flies beside a beacon's wing
     const mark = svg('g', { class: 'wing-mark' }, overlay);
     svg('polyline', { points: '-8,-4 0,4 8,-4' }, mark);
     const second = svg('polyline', { points: '-8,-9 0,-1 8,-9' }, mark);
@@ -1769,6 +1773,14 @@ export function createHud(root) {
       packUi[i].style.setProperty('--built', i === building ? rows.next.toFixed(2) : '0');
     });
   }
+  const warmRow = el('div', 'warm-row', bay); // the beam carbine's warmth, over the secondaries
+  el('span', 'sec-name', warmRow, 'BEAM');
+  const warmFill = el('span', 'sec-fill', el('span', 'sec-bar', warmRow));
+  function updateWarmth(player) {
+    const warm = warmthOf(player);
+    setHidden(warmRow, warm === null);
+    if (warm !== null) warmFill.style.transform = `scaleX(${warm.toFixed(3)})`;
+  }
   const panel = el('div', 'secondaries', bay);
   let shownLayout = '';
   let panelRows = [];
@@ -1826,8 +1838,8 @@ export function createHud(root) {
   let shownSupplies = '';
   let supplyUi = [];
   let supplyNext = null;
-  function updateSupplies(player) {
-    const rows = consumableRows(player);
+  function updateSupplies(player, side) {
+    const rows = consumableRows(player, side);
     const layout = consumableLayout(rows);
     if (layout !== shownSupplies) {
       shownSupplies = layout;
@@ -2406,10 +2418,11 @@ export function createHud(root) {
       }
 
       updatePanel(p);
+      updateWarmth(p);
       updateModules(p);
       updatePack(sim);
       updateVolley(sim);
-      updateSupplies(p);
+      updateSupplies(p, sim.ship?.side);
       updateRoster(sim);
       cloakTint.classList.toggle('on', p.cloaked);
       ionStatic.classList.toggle('on', sim.twist === 'ion' && p.alive);

@@ -11,15 +11,22 @@ when the way of working changes (edit it in a PR like any other file).
 - `node serve.mjs`: serves the build (`PORT=<n>` to pick the port).
 - `node --test tests/<file>.test.js`: one test file. Use targeted files while working.
 - `npm run test:queue`: the full suite (what `npm test` runs), about 10 minutes and over 4,000 tests, one at a time
-  across every worktree on this machine, first come first served: **the way to run it** (in the background; never wait
-  for a quiet machine yourself). Ten lines of result, the whole output in a log it names; a failed timing test is rerun
-  once alone and reported as flaky. A test process gets an 8 GB heap, and a file that runs out of it or past 30 minutes
+  across every worktree on this machine, first come first served: **the way to run it on this
+  machine** (in the background; never wait for a quiet machine yourself). Ten lines of result, the whole output in a
+  log it names; a failed timing test is rerun once alone and reported as flaky. A test process gets an 8 GB heap, and a file that runs out of it or past 30 minutes
   fails by name instead of hanging the run. `-- --files a b` runs just those at once. See `scripts/test-queue.mjs`.
+- `npm run test:queue -- --remote`: **the full suite before hand-off.** GitHub runs all but the timing tests
+  (`.github/workflows/tests.yml`, about 10 minutes, on every push to a PR) for your pushed head, then the timing tests run
+  here in the queue; the same ten lines. Commit and push first. `--fresh` starts a new run instead of reading the one
+  there is. A branch cut before the workflow existed needs rebasing.
+- `npm run remote -- <tool> --branch <b> -- <args set 1> -- <args set 2>`: **long measurements go here**, not on this
+  machine: one of `tests/tools` on a pushed branch, a GitHub job for each argument set, printed back here
+  (`scripts/remote.mjs`). The figures are the same as here. Not for `heat`, `gpuframe`, `groundlit` or `simtrace`.
 - `node tests/tools/squadmix.mjs`: checks every reachable squad mix against the wave-sizing rule (see that file).
 - `node tests/tools/bloomgear.mjs ['<overrides>']`: the Bloom's gear against its bands and parity in seconds, for tuning
   its numbers (see that file); `tests/curve.test.js` stays the authority.
 - `node tests/tools/primaries.mjs ['<overrides>'] ['<ids>'] [--squad]`: the new common primaries for each playable side
-  at their rank, the worst of each band figure and where, their gain and the envelope check, in a minute or two, for
+  (or a side gear primary, named, for its own side) at their rank, the worst of each band figure and where, their gain and the envelope check, in a minute or two, for
   tuning their numbers (see that file); `tests/curve.test.js` stays the authority.
 - `node tests/tools/sideships.mjs ['<overrides>'] [parity|bands|perks|ships|rank6|sim]`: the side ships against the difficulty
   model in seconds, and (`sim [--ship shepherd|ironclad] [--hands good|average|weak] [--perks aab]`) a side ship beside its
@@ -71,9 +78,9 @@ when the way of working changes (edit it in a PR like any other file).
   war's model, and what they do to a war's length, for tuning `src/sim/story.js` (see that file); `tests/warpace.test.js`
   holds them.
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
-  screenshots of a game state (title, dock, flight, reaver, needle, arc, boss, braced, carrier, dreadnought, leviathan, ironmaw-dark, ironmaw-red, ironmaw-bright, prism-dark, prism-red, prism-bright, route, planet, planet-down,
+  screenshots of a game state (title, dock, flight, reaver, needle, arc, ricochet, beam, boss, braced, carrier, dreadnought, leviathan, ironmaw-dark, ironmaw-red, ironmaw-bright, prism-dark, prism-red, prism-bright, route, planet, planet-down,
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull,
-  ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, readfight, fleetwar, targeting, ground-lit, citylook, citylife, ovarch, ovarchburst, ovarchline, minefield, messages, radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, ironclad, capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic, capital-doors, batteries, capital-compare, hive-ark, flights, duel) into the gitignored `shots/`, from the installed Chrome (`CHROME`
+  ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, readfight, fleetwar, targeting, ground-lit, citylook, citylife, ovarch, ovarchburst, ovarchline, minefield, messages, radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, ironclad, capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic, capital-doors, batteries, capital-guns, capital-compare, hive-ark, flights, duel, brood) into the gitignored `shots/`, duel) into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
@@ -114,13 +121,17 @@ when the way of working changes (edit it in a PR like any other file).
   `src` to compare.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
   and by how steady the pilot's aim is, for a change to its size or flight, which the curve cannot see (see that file);
-  pass another checkout's `src` to compare.
+  pass another checkout's `src` to compare. `--hits`: each gun's hit rate and damage a second landed at 100, 200 and 400.
 - `node tests/tools/wingfire.mjs [--guns a,b] [--tier elite|rookie|regular|veteran] [--seeds n]`: what a wing lands by
   the gun it carries, paired fight by fight against the roster guns, for a gun that joins the wingmen's kits (see that
   file).
+- `node tests/tools/ricochet.mjs ['{"base.bounceReach":450}'] [packs|fights|range]`: how often the Ricochet
+  gun's bounce finds another ship (still packs, scripted hands in fights) and what a dead-on aim hits by range, for
+  tuning it (see that file).
 - `node tests/tools/wingshare.mjs [<hands>] [--seeds n] [--sectors ...] [--sides ...] [--tier ...]`: how much of a
   squadron sector's killing your wing does and how long the sector takes, flown by scripted pilots (idle, firing at
   nothing, average, good), for tuning the wing (see that file); `tests/winghelps.test.js` stays the authority.
+  `--sides bloom --brood 0,1,2,3 [--kinds ...]` does the same for a Bloom pilot's brood, with its falls a sector.
 - `node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s]`: the same fights flown here
   and in a checkout of the base, compared step for step to the last bit, for a change meant to leave the sim's behaviour
   alone (a cheaper step, a refactor); see that file.
@@ -173,7 +184,7 @@ when the way of working changes (edit it in a PR like any other file).
 - **Use the tools in the repo** instead of rebuilding them in a scratchpad: `scripts/new-build.sh` (worktree,
   branch, `npm ci`), `tests/tools/squadmix.mjs`, `scripts/fold-changes.mjs`, `npm run test:queue`,
   `scripts/check-pr.mjs` (instead of reading a PR's whole diff first), `scripts/merge-pr.sh`, `npm run shot --
-  <scenario> --sheet`.
+  <scenario> --sheet`, `npm run remote`.
 - **Pictures:** the coordinating session copies them out of a worktree (to its scratchpad) before opening them: opening
   a file inside a worktree loads that worktree's `CLAUDE.md` again each time.
 - **Short reports:** a build reports in at most 25 lines (see `docs/build-brief.md`); the rest is in the PR body.
@@ -213,7 +224,7 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
   report. Reuse geometry and materials, pool short-lived objects, and avoid allocations in the frame loop.
 - **Verify, do not trust:** check a build's diff and test results before telling the owner it is done; say plainly
   what was not checked (a look in the browser, a feel).
-- **Cut waste, not rigour:** narrow briefs, targeted tests while working, one full suite per round, no repeated
+- **Cut waste, not rigour:** narrow briefs, targeted tests while working, one full suite per round (remote), no repeated
   re-reading of large files, no polling, tools reused from the repo, and the smallest tier that fits the work.
 
 ## Rules that never bend

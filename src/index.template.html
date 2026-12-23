@@ -300,6 +300,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .mod[data-state="active"] .mod-time { color: var(--ink); }
 
 /* Secondaries: key, name, charge pips and a recharge bar per slot; the selected one is lit. */
+.warm-row { display: grid; grid-template-columns: auto minmax(60px, 1fr); align-items: center; gap: 10px; }
 .secondaries { display: grid; gap: 10px; }
 .sec-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; opacity: 0.5; }
 .sec-row.selected { opacity: 1; }
@@ -642,7 +643,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .war-mate { padding: 6px 10px; font-size: 11px; }
 .war-mate[aria-pressed="true"] { color: var(--void); background: var(--accent); border-color: var(--accent); }
 .squad-detail { align-self: start; display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--accent-dim); background: var(--accent-wash); }
-.squad-detail .dossier { margin: 0; }
+.squad-detail .dossier { margin: 0; grid-template-columns: max-content minmax(0, 1fr); } /* TEMPERAMENT is wider than a pilot's labels */
 .squad-upgrades { margin: 6px 0 0; font: 600 10px var(--font-mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); }
 .squad-upgrade { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding-top: 8px; border-top: 1px solid var(--accent-dim); }
 .squad-upgrade .card-blurb { grid-column: 1 / -1; margin: 0; font-size: 12px; }

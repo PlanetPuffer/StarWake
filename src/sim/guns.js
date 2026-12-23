@@ -3,7 +3,7 @@
 import { ITEMS, statsFor } from './arsenal.js';
 import { kindOf } from './matchups.js';
 
-const KIND = { pulse: 'bolt', scatter: 'pellet', rail: 'slug', needlegun: 'needle', arccaster: 'arc', beamcarbine: 'beamlet', massdriver: 'driver', acidsprayer: 'spray' };
+const KIND = { pulse: 'bolt', scatter: 'pellet', rail: 'slug', needlegun: 'needle', arccaster: 'arc', ricochet: 'ricochet', beamcarbine: 'beamlet', massdriver: 'driver', acidsprayer: 'spray' };
 /**
  * The kind of the burn an acid sprayer's droplet leaves on what it hurts (its `burn` a second for its `burnTime`, see
  * the world's sprayBurn): untyped, the acid eating in whatever the hull is, where the droplets themselves are acid.
@@ -11,16 +11,28 @@ const KIND = { pulse: 'bolt', scatter: 'pellet', rail: 'slug', needlegun: 'needl
 export const SPRAY_BURN_KIND = null;
 /** The share of its leaps an arc finds a ship for, a leap needing the one before it: the harness's assumption (followOn). */
 export const CHAIN_FINDS = 0.6;
+/**
+ * The share of its bounces a Ricochet slug finds a second ship for (followOn): measured with scripted hands in squadron
+ * waves (tests/tools/ricochet.mjs: a second ship after 0.18–0.26 of the slugs that hit; still packs of 2, 4 and 6 give
+ * 0.49, 0.85 and 0.96, a lone ship none).
+ */
+export const BOUNCE_FINDS = 0.25;
 
 /**
  * What a gun with stats `stats` deals across all it reaches for each point of its strike: the Arc caster's strike and
- * its leaps as often as they find a ship (CHAIN_FINDS); 1 for any other gun. The harness costs your gun by it and a
+ * its leaps as often as they find a ship (CHAIN_FINDS), the Ricochet gun's and its bounces (BOUNCE_FINDS); 1 for any
+ * other gun. The harness costs your gun by it and a
  * kit's damage is divided by it (kits.js kitShot): one number for both.
  */
 export function followOn(stats) {
   let sum = 1, share = 1;
   for (let k = 0; k < (stats.leaps ?? 0); k++) {
     share *= CHAIN_FINDS * stats.falloff;
+    sum += share;
+  }
+  share = 1;
+  for (let k = 0; k < (stats.bounces ?? 0); k++) {
+    share *= BOUNCE_FINDS * stats.bounceShare;
     sum += share;
   }
   return sum;
@@ -33,18 +45,20 @@ const NO_GUN = Object.freeze({ fireRate: 1, range: 1, damage: 1, reach: Object.f
 
 /**
  * The primary `id` at `level`, armed: its catalogue numbers and the shot primaryShot refills every step. Projectiles
- * per pull, cone half-angle (degrees) and its look; a Needle dart's homing and an arc's leaps never change with these, so they are set here; the ships each one may hit
+ * per pull, cone half-angle (degrees) and its look; a Needle dart's homing, an arc's leaps and a slug's bounces never change with these, so they are set here; the ships each one may hit
  * start at the catalogue's, which primaryShot adds a ship's Needle to. `ramp` (0–1) is how far the beam carbine has
- * focused or the mass driver spun up (see stepPrimary), on `rampTarget` (the carbine's: a ship id, or null).
+ * warmed or the mass driver spun up, and `held` whether the trigger was down at the last step (see stepPrimary).
  */
 export function createPrimary(id, level) {
   const st = statsFor(id, level);
   return {
-    id, level, stats: st, ramp: 0, rampTarget: null,
+    id, level, stats: st, ramp: 0, held: false,
     shot: {
       period: 0, damage: 0, burn: 0, speed: 0, life: 0, pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[id], damageKind: kindOf(id),
       turn: st.turn ?? 0, seek: (st.seekCone ?? 0) * DEG, // a Needle dart's homing (see projectiles.js); 0 for any other gun
       leaps: st.leaps ?? 0, leap: st.leap ?? 0, falloff: st.falloff ?? 0, // an arc's (see arc.js); 0 for any other gun
+      bounces: st.bounces ?? 0, // a slug's (see ricochet.js); 0 for any other gun
+      bounce: st.bounces ? Object.freeze({ reach: st.bounceReach, cos: Math.cos(st.bounceCone * DEG), share: st.bounceShare, life: st.bounceLife }) : null,
     },
   };
 }
@@ -64,7 +78,7 @@ export function primaryShot(primary, tuning, boost = null, gun = NO_GUN) {
   const st = primary.stats, shot = primary.shot;
   const rail = primary.id === 'rail';
   const rateMul = (boost?.rateMul ?? 1) * gun.fireRate * (rail ? gun.rail.rate : 1) * spun(primary);
-  const damageMul = (boost?.damageMul ?? 1) * gun.damage * focused(primary);
+  const damageMul = (boost?.damageMul ?? 1) * gun.damage * warmed(primary);
   const reach = gun.range * (rail ? gun.reach.rail : 1);
   shot.pierce = (st.pierce ?? 1) + (rail ? gun.rail.pierce : 0);
   shot.burn = (st.burn ?? 0) * damageMul;
@@ -86,25 +100,21 @@ export function primaryShot(primary, tuning, boost = null, gun = NO_GUN) {
 /** The mass driver's fire rate for its spin: from `spinFloor` of its rate unspun to all of it spun up; 1 for any other gun. */
 const spun = (p) => (p.id === 'massdriver' ? p.stats.spinFloor + (1 - p.stats.spinFloor) * p.ramp : 1);
 
-/** The beam carbine's damage for its focus: its own at none, `focus` times it at full; 1 for any other gun. */
-const focused = (p) => (p.id === 'beamcarbine' ? 1 + (p.stats.focus - 1) * p.ramp : 1);
+/** The beam carbine's damage for its warmth: `warmFloor` of its own cold, all of it warm; 1 for any other gun. */
+const warmed = (p) => (p.id === 'beamcarbine' ? p.stats.warmFloor + (1 - p.stats.warmFloor) * p.ramp : 1);
+
+/** The seconds a ramped gun takes up to full and down to nothing; other guns have no ramp. */
+const RAMPS = { massdriver: ['spinUp', 'spinDown'], beamcarbine: ['warmUp', 'warmDown'] };
 
 /**
- * One step of the primary's ramp, given the trigger (`held`), whether a shot now would be on the player's target
- * (`onTarget`) and that target (a ship, or null). The mass driver spins up over `spinUp` seconds while held and down
- * over `spinDown` once let go. The beam carbine focuses over `focusTime` while held on target, on that one target: let
- * go, off target or on a new one, it starts over. Other guns have no ramp.
+ * One step of the primary's ramp, given whether the trigger is `held`: it rises while held and falls once let go, the
+ * mass driver's spin over `spinUp` and `spinDown`, the beam carbine's warmth over `warmUp` and `warmDown`. Nothing else
+ * moves it: not what the gun is aimed at, nor whether it hits.
  */
-export function stepPrimary(primary, { held, onTarget, target }, dt) {
-  const st = primary.stats;
-  if (primary.id === 'massdriver') {
-    primary.ramp = Math.min(1, Math.max(0, primary.ramp + (held ? dt / st.spinUp : -dt / st.spinDown)));
-  } else if (primary.id === 'beamcarbine') {
-    const on = held && onTarget && target ? target.id : null;
-    if (on === null || on !== primary.rampTarget) primary.ramp = 0;
-    primary.rampTarget = on;
-    if (on !== null) primary.ramp = Math.min(1, primary.ramp + dt / st.focusTime);
-  }
+export function stepPrimary(primary, held, dt) {
+  primary.held = held;
+  const times = RAMPS[primary.id];
+  if (times) primary.ramp = Math.min(1, Math.max(0, primary.ramp + (held ? dt / primary.stats[times[0]] : -dt / primary.stats[times[1]])));
 }
 
 /**

@@ -1,5 +1,5 @@
 // The new primaries (docs/superpowers/specs/2026-12-07-new-primaries-design.md): the rank gate (§0), the Shop card and
-// the ladders (§0), the Loadout rows (§1, §2). The darts in the sim: tests/primariessim.test.js; the arcs: tests/arcsim.test.js; the kits: tests/kits.test.js.
+// the ladders (§0), the Loadout rows (§1, §2). The darts in the sim: tests/primariessim.test.js; the arcs: tests/arcsim.test.js; the slugs: tests/ricochetsim.test.js; the kits: tests/kits.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS, PRIMARY_IDS, statsFor } from '../src/sim/arsenal.js';
@@ -24,8 +24,11 @@ function pilot(side, rank, items = []) {
   return p;
 }
 
-test('the new primaries in this build: the Needle gun at rank 1 for 500 credits, the Arc caster at rank 3 for 800, after the rail driver', () => {
-  assert.deepEqual(RANKED, ['needlegun', 'arccaster']);
+test('the new primaries in this build: the Needle gun at rank 1 for 500 credits, the Arc caster at rank 3 for 800, the Ricochet gun at rank 5 for 1,000, after the rail driver', () => {
+  assert.deepEqual(RANKED, ['needlegun', 'arccaster', 'ricochet']);
+  assert.equal(PRIMARY_IDS.indexOf('ricochet'), PRIMARY_IDS.indexOf('arccaster') + 1);
+  assert.equal(ITEMS.ricochet.rank, 5);
+  assert.equal(PRICES.unlock.ricochet, 1000);
   assert.equal(PRIMARY_IDS.indexOf('arccaster'), PRIMARY_IDS.indexOf('needlegun') + 1);
   assert.equal(PRICES.unlock.arccaster, 800);
   assert.equal(PRICES.unlock.arccaster, PRICES.unlock.beamcarbine, "the side primaries' price");
@@ -87,7 +90,7 @@ test("the Shop shows a new primary in Primaries, locked until its rank with the 
     assert.equal(owned.label, `Level up ${PRICES.level[0]}`, 'its levels on sale on any side, at any rank');
   }
   const primaries = hangarSections(pilot('compact', 0)).find((s) => s.title === 'Primaries').cards.map((c) => c.key);
-  assert.deepEqual(primaries, ['item:pulse', 'item:scatter', 'item:rail', 'item:needlegun', 'item:arccaster'], 'in catalogue order, no side gear');
+  assert.deepEqual(primaries, ['item:pulse', 'item:scatter', 'item:rail', 'item:needlegun', 'item:arccaster', 'item:ricochet'], 'in catalogue order, no side gear');
 });
 
 test("each side's ladder lists the common gun of each rank beside its own items", () => {
@@ -118,12 +121,20 @@ test("the Arc caster's Loadout rows: fire rate, damage, leaps, leap reach, what 
   assert.deepEqual(shown, { 'Fire rate': '8 /s', Damage: '13.5', Leaps: '4', 'Leap reach': '160', 'Each leap': '75%', Range: '350' });
 });
 
+test("the Ricochet gun's Loadout rows: fire rate, damage, bounces, what a bounce deals, its reach, range", () => {
+  const rows = loadoutRows({ ...DEFAULT_LOADOUT, primary: { id: 'ricochet', level: 5 } }, TUNING_DEFAULTS, BASE_SHIP);
+  const shown = Object.fromEntries(rows.find((r) => r.id === 'ricochet').stats);
+  assert.deepEqual(shown, { 'Fire rate': '3 /s', Damage: '55', Bounces: '2', 'Bounce damage': '70%', 'Bounce reach': '260', Range: '820' });
+});
+
 test("the Encounters' elite entry names the new guns its elites may carry and from which sector; the roster chip NDL", async () => {
   const { encounterFacts } = await import('../src/sim/encounterfacts.js');
   const { KIT_ABBR } = await import('../src/ui/hud.js');
   assert.match(encounterFacts('dart').elite.carries, /from sector 7 a needle gun in place of its guns$/);
   assert.match(encounterFacts('strafer').elite.carries, /from sector 7 a needle gun, from sector 9 an arc caster in place of its guns$/);
   assert.equal(KIT_ABBR.arccaster, 'ARC');
+  assert.equal(KIT_ABBR.ricochet, 'RICO');
+  assert.match(encounterFacts('gunboat').elite.carries, /from sector 11 a ricochet gun in place of its guns$/);
   for (const role of ['gunboat', 'sniper', 'frigate']) assert.doesNotMatch(encounterFacts(role).elite.carries, /needle gun/i, role);
   assert.equal(KIT_ABBR.needlegun, 'NDL');
 });

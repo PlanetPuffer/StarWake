@@ -943,7 +943,7 @@ for (const [finale, shape] of SHAPE_NAMES) test(`each new primary held to the ba
 // which leans to no kind, on the Arc caster within 5% of the Compact's.
 for (const [finale, shape] of SHAPE_NAMES) test(`neither side's new primary is worth more than the other's, ${shape}: within 5%`, (t) => {
   const compact = gearGain('compact', 'arccaster', {}, finale);
-  for (const [side, id] of [['hegemony', 'needlegun'], ['bloom', 'arccaster']]) {
+  for (const [side, id] of [['hegemony', 'needlegun'], ['hegemony', 'ricochet'], ['bloom', 'arccaster']]) {
     const gain = gearGain(side, id, {}, finale);
     t.diagnostic(`${SIDES[side].short} on the ${ITEMS[id].name}: ×${gain.toFixed(4)} (the Compact on the Arc caster ×${compact.toFixed(4)})`);
     assert.ok(Math.abs(gain / compact - 1) <= 0.05, `${side} ${id} ×${gain.toFixed(3)} against ×${compact.toFixed(3)}`);
@@ -955,6 +955,13 @@ test("the model takes the Arc caster at its strike times what its leaps reach (g
   const arc = pilot(5, 1, 'compact', 'arccaster'), pulse = pilot(5, 1, 'compact');
   assert.equal(arc.kind, 'energy');
   assert.ok(Math.abs(arc.dps / pulse.dps - (raw('arccaster') * followOn(statsFor('arccaster', 5))) / raw('pulse')) < 1e-9);
+});
+
+test("the model takes the Ricochet gun at its hit times what its bounces reach (guns.js followOn)", () => {
+  const raw = (id) => statsFor(id, 5).rate * statsFor(id, 5).damage;
+  const rico = pilot(5, 1, 'hegemony', 'ricochet'), scatter = pilot(5, 1, 'hegemony', 'scatter');
+  assert.equal(rico.kind, 'kinetic');
+  assert.ok(Math.abs(rico.dps / scatter.dps - (raw('ricochet') * followOn(statsFor('ricochet', 5))) / (raw('scatter') * statsFor('scatter', 5).pellets)) < 1e-9);
 });
 
 test("the model takes the Needle gun at its damage a second, as every gun: its homing earns nothing there", () => {
@@ -983,8 +990,8 @@ test('the model takes a ramped gun at its average over the fire it is held for, 
   assert.equal(rampAverage(1.5, 3), 0.75);
   assert.equal(rampAverage(6, 3), 0.25);
   const driver = pilot(5, 1, 'hegemony', 'massdriver'), carbine = pilot(5, 1, 'compact', 'beamcarbine');
-  assert.equal(driver.ramp.held, 'wave');
-  assert.equal(carbine.ramp.held, 'ship');
+  assert.deepEqual([driver.ramp.fill, carbine.ramp.fill], [statsFor('massdriver', 5).spinUp, statsFor('beamcarbine', 5).warmUp]);
+  assert.ok(Math.abs(carbine.ramp.open / carbine.dps - statsFor('beamcarbine', 5).warmFloor) < 1e-9, 'it opens at its floor');
   const flat = (p, dps = p.dps) => ({ ...p, dps, ramp: null });
   for (const p of [driver, carbine]) {
     const ramped = armedCost(12, p).killTime;

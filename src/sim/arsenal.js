@@ -57,12 +57,19 @@ export const ITEMS = {
     l1: { rate: 6, damage: 8, leaps: 2, leap: 120 },  // leaps: ships past the first; leap: reach from one to the next
     l5: { rate: 8, damage: 13.5, leaps: 4, leap: 160 },
   },
+  ricochet: {
+    kind: 'primary', damageKind: 'kinetic', rank: 5, name: 'Ricochet gun',
+    blurb: 'Heavy slugs that glance off what they hit (a ship, a rock or the ground) and fly on into another enemy nearby, at less of their weight.',
+    base: { speed: 900, range: 820, bounceReach: 260, bounceCone: 120, bounceShare: 0.7, bounceLife: 0.4 }, // bounceCone: degrees each way of the mirrored flight
+    l1: { rate: 2.4, damage: 29.5, bounces: 1 },
+    l5: { rate: 3, damage: 55, bounces: 2 },
+  },
   beamcarbine: {
     kind: 'primary', damageKind: 'energy', side: 'compact', rank: 2, name: 'Beam carbine',
-    blurb: 'A short beam that strikes the instant it fires, with no lead to give, and burns hotter the longer you hold it on one target.',
-    base: { speed: 4000, range: 450, focus: 1.8, focusTime: 0.8 },
-    l1: { rate: 10, damage: 7 },
-    l5: { rate: 12, damage: 13.5 },
+    blurb: 'A steady beam that strikes the instant it fires, with no lead to give. It opens at half strength, warms to full in a moment, and stays hot from target to target until you let go.',
+    base: { speed: 3850, range: 450, warmFloor: 0.5, warmDown: 0.3 }, // warmFloor: the share of its damage a cold tick deals
+    l1: { rate: 10, damage: 8.2, warmUp: 0.6 },  // damage: warm; warmUp: seconds of held trigger from cold to warm
+    l5: { rate: 12, damage: 16.3, warmUp: 0.25 },
   },
   massdriver: {
     kind: 'primary', damageKind: 'kinetic', side: 'hegemony', rank: 2, name: 'Mass driver',
@@ -326,8 +333,8 @@ export const ITEMS = {
     kind: 'ability', side: 'bloom', rank: 3, name: 'Regrow',
     blurb: 'Your flesh knits over your wounds at once: a share of your hull grows back, the hull beneath first, then the flesh over it. Not the shield.',
     base: { duration: 0 },
-    l1: { heal: 0.2, cooldown: 70 },
-    l5: { heal: 0.25, cooldown: 60 },
+    l1: { heal: 0.17, cooldown: 70 },
+    l5: { heal: 0.2, cooldown: 60 },
   },
   acidspit: {
     kind: 'ability', damageKind: 'acid', side: 'bloom', rank: 4, name: 'Acid spit',
@@ -375,6 +382,14 @@ export const ITEMS = {
   },
 };
 
+/** A Bloom pilot's wing beacon is the spore call: the same kit, price and slot, calling creatures (see broodwing.js). */
+const SPORE_CALL = Object.freeze({
+  ...ITEMS.beacon, name: 'Spore call',
+  blurb: 'Bursts behind you and calls two wild creatures for 40 seconds. They fight on their own until then, or until shot down.',
+});
+/** Item `id` as a pilot flying for `side` has it: its name and blurb. */
+export const itemFor = (id, side) => (side === 'bloom' && id === 'beacon' ? SPORE_CALL : ITEMS[id]);
+
 const idsOf = (kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind);
 export const PRIMARY_IDS = idsOf('primary');
 export const SECONDARY_IDS = idsOf('secondary');
@@ -394,7 +409,7 @@ export const commonIds = (ids) => ids.filter((id) => ITEMS[id].side === undefine
 /** Every item owned at a level (all but the consumables), in catalogue order. */
 export const LEVELLED_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].kind !== 'consumable');
 
-const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets', 'count', 'shells', 'leaps']);
+const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets', 'count', 'shells', 'leaps', 'bounces']);
 
 /**
  * An item's numbers at `level` (clamped to 1–5 and rounded down to a whole level); a consumable's are its `base` at
