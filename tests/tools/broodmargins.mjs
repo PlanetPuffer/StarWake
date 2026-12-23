@@ -4,16 +4,19 @@
 // sector 6, and a boss-less sector over its boss one), its limit, and the brood, sector and fit it
 // came on.
 //
-//   node tests/tools/broodmargins.mjs [--held rival1,rival2,border,open,home-compact,home-hegemony] [--mixes all|uniform] [--each]
+//   node tests/tools/broodmargins.mjs [--held rival1,rival2,border,open,home-compact,home-hegemony] [--mixes all|uniform] [--each] [--regrow same|late|never]
 //
 // --each adds a line a brood: its worst share of each ceiling, its lowest gunned figure and its wave size.
+// --regrow, at home with the Hive-ark alone: one of them falls, any of them at each wave, and is bought back in the maw in
+// that wave (`same`, as tests/broodregrow-*.test.js hold it), in a later one (`late`) or not at all (`never`, the game
+// without the order). The figure's place then ends in who fell, when, when it was back and how much the brood landed.
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { abilitiesOf } from '../../src/sim/arsenal.js';
 import { broodWave } from '../../src/sim/brood.js';
 import { rankPerks } from '../../src/sim/ranks.js';
-import { KINDS_HELD, MIXES, heldAt } from '../broodbands.js';
-import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, overBoss, pilot, rankFor, sectorWaves } from '../curvekit.js';
+import { KINDS_HELD, MIXES, REGROWN_AT, REGROWN_PRESENCE, heldAt } from '../broodbands.js';
+import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, overBoss, pilot, rankFor, regrownIn, sectorWaves } from '../curvekit.js';
 
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
@@ -28,6 +31,24 @@ if (slots.length > 1) {
 }
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
 const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
+const WAVES = [0, 1, 2, 3];
+/** The times one falls and is back, in waves (see curvekit.js regrownIn), by what --regrow asks; null without it. */
+const TIMES = { same: REGROWN_AT, late: WAVES.flatMap((w) => WAVES.filter((b) => b > w).map((b) => [w, b + 1])), never: WAVES.map((w) => [w, Infinity]) }[option('--regrow', null)] ?? null;
+/**
+ * The ways a sector goes with `brood`, each `{ tag, of(s, player) }`, its cost held as `h` with `lift`: with nobody
+ * lost, or with --regrow each creature that may fall, when, and the brood landing what was measured or the most a refill gives it.
+ */
+function casesOf(brood, h, lift) {
+  if (!TIMES) return [{ tag: '', of: (s, player) => armedCost(s, player, h, lift, false, [], brood) }];
+  return [...new Set(brood)].flatMap((lost) => [1, REGROWN_PRESENCE[brood.length]].flatMap((presence) => {
+    const known = new Map();
+    const of = (s, player) => {
+      if (!known.has(player)) known.set(player, []);
+      return (known.get(player)[s] ??= regrownIn(s, player, h, { brood, lost, presence }, lift));
+    };
+    return TIMES.map((at) => ({ tag: ` ${lost[0]} ${at.join('-')} ×${presence}`, of: (s, player) => of(s, player)(...at) }));
+  }));
+}
 const mixes = MIXES.filter((m) => option('--mixes', 'all') === 'all' || new Set(m).size === 1);
 
 /** Each figure: its limit, whether the worst is the most ('max') or the least, and the worst met `{ v, at }`. */
@@ -64,7 +85,7 @@ function measure(of, gunned, ref_, at) {
   note('gun tracks: sector 12, all maxed', gunned.attrition / ref_.attrition, at.name);
 }
 
-for (const [slot, held] of slots.flatMap((k) => heldAt(k).map((h) => [h.mix.capital ? `${k}+ark` : k, h]))) {
+for (const [slot, held] of slots.flatMap((k) => heldAt(k).filter((h) => !TIMES || h.mix.capital).map((h) => [h.mix.capital ? `${k}+ark` : k, h]))) {
   const flights = [
     ...flownBy('bloom').map((ship) => ({ fit: ship, stock: flying(ship, 1, 1, 'bloom'), maxed: flying(ship, 5, 1, 'bloom'), gunned: flying(ship, 5, 5, 'bloom'), lift: 0, ref: ref.stock ?? ref })),
     ...abilitiesOf('bloom').map((ability) => ['pulse', { ability }, [ability]]).concat([...GEAR_FITS.bloom, ...PRIMARY_FITS.bloom.map((id) => [id, {}])]
@@ -75,15 +96,18 @@ for (const [slot, held] of slots.flatMap((k) => heldAt(k).map((h) => [h.mix.capi
   ];
   for (const fl of flights) {
     for (const brood of mixes) {
-      const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, fl.stock, h, fl.lift, false, [], brood), maxed: armedCost(s, fl.maxed, h, fl.lift, false, [], brood) }));
-      const of = shaped(held), fin = shaped(finaleOf(held)), name = `${slot} ${fl.fit} [${brood.map((b) => b[0]).join('')}]`;
-      measure(of, armedCost(12, fl.gunned, held, fl.lift, false, [], brood), fl.ref, { boss: true, name });
-      measure(fin, armedCost(12, fl.gunned, finaleOf(held), fl.lift, false, [], brood), fl.ref, { boss: false, name: `${name} boss-less` });
-      for (let s = BOSSLESS_FROM; s <= LAST; s++) note('boss-less clear over its boss sector', overBoss(of[s - 1], fin[s - 1]).killTime, `${name} s${s}`);
-      for (let s = 7; s <= LAST; s++) {
-        note('step into a boss-less sector', fin[s - 1].maxed.attrition / of[s - 2].maxed.attrition, `${name} s${s}`);
-        note('step between like sectors', of[s - 1].maxed.attrition / fin[s - 2].maxed.attrition, `${name} from boss-less, s${s}`);
-      }
+      const shaped = (go) => sectors.map((s) => ({ s, stock: go.of(s, fl.stock), maxed: go.of(s, fl.maxed) }));
+      const finales = casesOf(brood, finaleOf(held), fl.lift);
+      casesOf(brood, held, fl.lift).forEach((go, i) => {
+        const of = shaped(go), fin = shaped(finales[i]), name = `${slot} ${fl.fit} [${brood.map((b) => b[0]).join('')}]${go.tag}`;
+        measure(of, go.of(12, fl.gunned), fl.ref, { boss: true, name });
+        measure(fin, finales[i].of(12, fl.gunned), fl.ref, { boss: false, name: `${name} boss-less` });
+        for (let s = BOSSLESS_FROM; s <= LAST; s++) note('boss-less clear over its boss sector', overBoss(of[s - 1], fin[s - 1]).killTime, `${name} s${s}`);
+        for (let s = 7; s <= LAST; s++) {
+          note('step into a boss-less sector', fin[s - 1].maxed.attrition / of[s - 2].maxed.attrition, `${name} s${s}`);
+          note('step between like sectors', of[s - 1].maxed.attrition / fin[s - 2].maxed.attrition, `${name} from boss-less, s${s}`);
+        }
+      });
     }
   }
 }
