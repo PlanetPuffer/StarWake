@@ -4,6 +4,9 @@
 //   npm run test:queue                                 wait for the turn, then run everything
 //   npm run test:queue -- --files tests/a.test.js ...  only those files, at once, no waiting
 //   npm run test:queue -- --wait --files ...           only those files, but in the queue
+//   npm run test:queue -- --remote [--fresh]           the suite on GitHub for the pushed head (the run its push started,
+//                                                      or one started now; --fresh: a new one), then only the files that
+//                                                      stay local (timing tests) here, in the queue
 //
 // Stdout is at most ten lines: commit, counts, each failing test, the log's path (the whole output of the run) and the
 // exit code. A failing timing test (*perf.test.js) is rerun once alone and said to be flaky if it then passes. What it
@@ -13,10 +16,12 @@
 // The queue and the logs are in git's common directory (STARWAKE_QUEUE_DIR overrides it); STARWAKE_TEST_CONCURRENCY
 // sets how many test files run at once (default: four fewer than the cores).
 import { execFileSync, spawn } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeSync } from 'node:fs';
-import { availableParallelism, uptime } from 'node:os';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeSync } from 'node:fs';
+import { availableParallelism, tmpdir, uptime } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { gather, where } from './ci-lib.mjs';
+import { github } from './github.mjs';
 import { HEAP, enqueue, fileMinutes, finish, isPerf, parseEvents, partition, setChild, summaryLines, ticketsAhead } from './test-queue-lib.mjs';
 
 const scripts = dirname(fileURLToPath(import.meta.url));
@@ -36,12 +41,15 @@ const pidAlive = (pid) => {
 };
 
 const args = process.argv.slice(2);
+const remote = args[0] === '--remote';
+const fresh = remote && args[1] === '--fresh';
+if (remote) args.splice(0, fresh ? 2 : 1);
 const wait = args[0] === '--wait';
 if (wait) args.shift();
 let named = null;
 if (args[0] === '--files') named = args.slice(1).map((f) => resolve(process.cwd(), f));
-if ((args.length && !named) || named?.length === 0 || named?.some((f) => !existsSync(f))) {
-  console.error('usage: npm run test:queue [-- [--wait] --files <test file> ...]   (the files must exist)');
+if ((args.length && !named) || named?.length === 0 || named?.some((f) => !existsSync(f)) || (remote && (wait || named))) {
+  console.error('usage: npm run test:queue [-- [--wait] --files <test file> ... | --remote [--fresh]]   (the files must exist)');
   process.exit(2);
 }
 
@@ -67,6 +75,39 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   });
 }
 
+/** The suite on GitHub for the pushed head, waited for: `{ at, counts, failures, note, text }`, `at` what it tested. */
+async function onGitHub() {
+  const say = (line) => console.error(`test:queue ${line}`);
+  if (git('status', '--porcelain')) throw new Error('uncommitted changes: GitHub tests what is pushed');
+  const hub = github(root);
+  const sha = hub.pushed(branch);
+  if (git('rev-parse', 'HEAD') !== sha) throw new Error(`origin/${branch} is at ${sha.slice(0, 7)}, not your HEAD: push first`);
+  const at = commit();
+  let run = await hub.startSuite(branch, sha, { fresh, say });
+  if (!run) throw new Error('the GitHub run did not appear: see the Actions tab');
+  run = await hub.wait(run, say);
+  const dir = mkdtempSync(join(tmpdir(), 'starwake-remote-'));
+  try {
+    const found = hub.download(run, dir) ? readdirSync(dir, { recursive: true }) : [];
+    const read = (ext) => found.filter((f) => new RegExp(`shard-\\d+\\.${ext}$`).test(f)).map((f) => readFileSync(join(dir, f), 'utf8'));
+    const got = gather(where(readdirSync(join(root, 'tests'))).remote, read('json').map((t) => JSON.parse(t)));
+    if (run.conclusion !== 'success' && !got.failures.length) got.failures.push({ name: `the GitHub run ended ${run.conclusion}` });
+    return { ...got, at, note: `GitHub run ${run.id} ${run.conclusion}${run.event === 'pull_request' ? ' (merged with main)' : ''}`, text: `${run.html_url}\n${read('log').join('')}` };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+let there = null;
+if (remote) {
+  try {
+    there = await onGitHub();
+  } catch (e) {
+    console.error(`test:queue ${e.message}`);
+    process.exit(1);
+  }
+}
+
 if (!named || wait) {
   ticket = enqueue(queue, { pid: process.pid, branch, worktree: root });
   const env = { pidAlive, bootedAt: Date.now() - uptime() * 1000 - 60000 };
@@ -85,7 +126,7 @@ for (const old of readdirSync(logs).filter((f) => f.endsWith('.log')).sort().sli
 const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
 const log = join(logs, `${stamp}-${branch.replace(/[^\w.-]/g, '_')}-${process.pid}.log`);
 const fd = openSync(log, 'a');
-const at = commit();
+const at = there?.at ?? commit();
 const concurrency = Number(process.env.STARWAKE_TEST_CONCURRENCY) || Math.max(2, availableParallelism() - 4);
 console.error(`test:queue running ${at}; log ${log}`);
 
@@ -135,7 +176,15 @@ async function part(title, files, n) {
 }
 
 let note;
-if (named) {
+if (there) {
+  writeSync(fd, `\n=== on GitHub ===\n${there.text}`);
+  for (const k of Object.keys(counts)) counts[k] += there.counts[k];
+  failures.push(...there.failures);
+  const { main, perf } = partition(where(readdirSync(join(root, 'tests'))).local); // perf.test.js goes with the rest
+  note = commit() === at ? there.note : `${there.note}; the checkout changed while waiting, so the local files ran on ${commit()}`;
+  if (await part('local only', main, concurrency)) await part('timing', perf, 1);
+  else note += '; timing part not run';
+} else if (named) {
   await part('named files', named, concurrency);
 } else {
   const { main, perf } = partition(readdirSync(join(root, 'tests')).map((f) => `tests/${f}`));
