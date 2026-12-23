@@ -1,0 +1,79 @@
+// The local side of the GitHub runs, for scripts/remote.mjs, test-queue.mjs `--remote` and check-pr.mjs: `gh` as
+// PlanetPuffer, the pushed head of a branch, and finding, starting, waiting for and fetching workflow runs.
+import { execFileSync } from 'node:child_process';
+import { suiteRun } from './ci-lib.mjs';
+
+const POLL_MS = 15000;
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+/** GitHub for the checkout at `root`. */
+export function github(root) {
+  const exec = (cmd, args, env) => execFileSync(cmd, args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env });
+  let token = null;
+  const gh = (...args) => {
+    token ??= exec('gh', ['auth', 'token', '--user', 'PlanetPuffer']).trim();
+    return exec('gh', args, { ...process.env, GH_TOKEN: token });
+  };
+  const api = (path) => JSON.parse(gh('api', `repos/{owner}/{repo}/${path}`));
+  const runs = (query) => api(`actions/runs?per_page=50&${query}`).workflow_runs;
+
+  /** `read()` until it gives something, at most `tries` times; a failed request counts as nothing. */
+  async function until(read, tries = Infinity) {
+    let failed = 0;
+    for (let i = 0; i < tries; i++) {
+      try {
+        const got = read();
+        failed = 0;
+        if (got) return got;
+      } catch (e) {
+        if (++failed >= 8) throw e;
+      }
+      await sleep(POLL_MS);
+    }
+    return null;
+  }
+
+  return {
+    gh,
+    /** The commit `branch` is at on origin; throws if it is not pushed. */
+    pushed(branch) {
+      const line = exec('git', ['ls-remote', 'origin', `refs/heads/${branch}`]).trim();
+      if (!line) throw new Error(`branch ${branch} is not on origin: push it first`);
+      return line.split('\t')[0];
+    },
+    /** The suite run for `sha`, or null. */
+    suite: (sha) => suiteRun(runs(`head_sha=${sha}`), sha),
+    /** The suite run for the pushed head: the one there is (none for `fresh`), an open PR's, or one started now. */
+    async startSuite(branch, sha, { fresh = false, say }) {
+      const found = () => suiteRun(runs(`head_sha=${sha}`), sha);
+      if (!fresh) {
+        let run = found();
+        if (!run && JSON.parse(gh('pr', 'list', '--head', branch, '--state', 'open', '--json', 'number')).length) {
+          say('waiting for the pull request\'s run to appear');
+          run = await until(found, 6);
+        }
+        if (run) return run;
+      }
+      const before = new Set(runs(`head_sha=${sha}`).map((r) => r.id));
+      say(`starting the suite on ${branch}`);
+      gh('workflow', 'run', 'tests.yml', '--ref', branch);
+      return until(() => runs(`head_sha=${sha}&event=workflow_dispatch`).find((r) => !before.has(r.id)), 12);
+    },
+    /** The dispatched run whose title carries `id`. */
+    dispatched: (id) => until(() => runs('event=workflow_dispatch').find((r) => r.display_title.includes(id)), 12),
+    /** Waits for `run` to complete; returns it as completed. */
+    async wait(run, say) {
+      say(`waiting for ${run.html_url}`);
+      return until(() => {
+        const now = api(`actions/runs/${run.id}`);
+        return now.status === 'completed' ? now : null;
+      });
+    },
+    /** The run's artifacts into `dir`; false if it has none. */
+    download(run, dir) {
+      if (!api(`actions/runs/${run.id}/artifacts?per_page=1`).total_count) return false;
+      gh('run', 'download', String(run.id), '-D', dir);
+      return true;
+    },
+  };
+}
