@@ -31,12 +31,13 @@ const armed = (primary, secondaries, level) => ({
 const RACK = ['penetrator', 'seeker', 'swarm'], LANCED = ['penetrator', 'lance', 'seeker'];
 const full = (primary, secondaries, side = null) => ({ level: FLAT_OUT, side, loadout: armed(primary, secondaries, FLAT_OUT) });
 
-/** The eight fully upgraded loadouts a boss is held to: 30 to 60 s against each (see tests/bosstime.test.js). */
+/** The fully upgraded loadouts a boss is held to: 30 to 60 s against each (see tests/bosstime.test.js). */
 export const LOADOUTS = Object.freeze({
   pulse: full('pulse', RACK),
   rail: full('rail', RACK),
   needle: full('needlegun', RACK),
   arc: full('arccaster', RACK),
+  ricochet: full('ricochet', RACK),
   scatter: full('scatter', RACK),
   beam: full('beamcarbine', RACK, 'compact'),
   acid: full('acidsprayer', RACK, 'bloom'),

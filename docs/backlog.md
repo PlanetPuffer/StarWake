@@ -1949,6 +1949,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 - A veilwing's rake and a needlefin's nip are not built: every creature spits acid (see the spec's Built).
 - Creatures almost never fall: `BROOD_SHY` 6 keeps enemies off them, forced by the Bloom's gun-track floor.
+
 ## Main batteries (branch `main-batteries`)
 
 - **The barrels' solid does not turn.** In a fleet battle a swung battery's collision box still lies fore and aft (a
@@ -1958,3 +1959,17 @@ it), and add new deferred findings here in the PR that defers them.
 - The extra shells (batteries past the sim's four shots) make no sound of their own and their landing is not the sim's.
 - A beaten ship's sections are drawn from its solids at rest, so guns frozen on the rival lie fore and aft again as the
   hull splits (partly hidden by the blasts).
+
+## New primaries PR 3 (the Ricochet gun), from its build
+
+- **A bounce finds less in a real fight than in a pack:** 0.26 second ships (average hands), 0.18 (good hands), as
+  foes fly further apart than the 260 reach. Reach 450 gave 0.28 to 0.35; the owner's call.
+- A slug that misses straight ahead is hidden behind your own ship in the chase view, as any primary's bolt is.
+- Over ice the legs are thin lines; the ground bounce is the faintest.
+- `tests/tools/primaries.mjs --squad` runs out of memory on the Hegemony's mates; `tests/curvesquad-*` and
+  `squadmix.mjs` cover them.
+- `npm run gpuframe` has no scene that fires it.
+- About 1 bounce in 100 on ice and in the city meets the ground or a prop again at once, spending the next one.
+- Something in the sim keeps a reference to `world.js`'s scratch `_at` (`barrierStop` emits it uncloned, for one): when
+  a bolt's stop point was left out of it, `simtrace.mjs` differed in 17 of 77 scenarios flown with no Ricochet gun in
+  the game. It is written as before; the aliasing wants its own fix.
