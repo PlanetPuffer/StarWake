@@ -6,6 +6,7 @@ import { advanceRun, createRun, endRun, foldLeg, routeCards, sectorOptions } fro
 import { mergeProgress, resetProgress, shipStats, startingProgress } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
+import { flySquadron } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
 /** A brood of three as the first build started one: two picked, one waiting. */
@@ -93,6 +94,13 @@ test('a grown brood meets larger waves than as many hatchlings, and an elder one
   };
   const [hatched, grown, elder] = [0, STAGE_FOOD.grown, STAGE_FOOD.elder].map(at);
   assert.ok(grown > hatched && elder > grown, `${hatched}, ${grown}, ${elder}`);
+});
+
+test('two elders clear sectors no slower than two hatchlings, flown by average hands', () => {
+  const time = (tier) => [1, 2, 3, 4, 5, 6, 7, 8].flatMap((seed) => [8, 12].map((number) => flySquadron({ side: 'bloom', number, wing: 0, brood: 2, tier, hands: 'average', seed }).clear ?? 300))
+    .reduce((a, b) => a + b, 0);
+  const hatched = time('rookie'), elder = time('veteran');
+  assert.ok(elder <= hatched, `${elder.toFixed(0)}s against ${hatched.toFixed(0)}s`);
 });
 
 test('an enemy takes a creature for its quarry only from far nearer than you', () => {

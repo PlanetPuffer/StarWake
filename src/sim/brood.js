@@ -69,10 +69,10 @@ export const AMBUSH_REACH = 250;
 export const BROOD_WAVE = Object.freeze([0, 0.12, 0.23, 0.27, 0.27]);
 /**
  * …and how much larger again when they are all elders, by their number (as a squadron's veterans weigh: see
- * sectormix.js VETERAN_WAVE); each counts its stage's share of that. The most the difficulty bands leave: one creature
- * alone sits at a ceiling, and three or four have less left than two.
+ * sectormix.js VETERAN_WAVE); each counts its stage's share of that. As large as the difficulty bands leave room for:
+ * with one creature any more ships pass a ceiling (sector 12's attrition), so one brings the same waves at any stage.
  */
-export const ELDER_WAVE = Object.freeze([0, 0.004, 0.02, 0.022, 0.026]);
+export const ELDER_WAVE = Object.freeze([0, 0, 0.02, 0.022, 0.026]);
 export const STAGE_SHARE = Object.freeze({ hatchling: 0, grown: 0.5, elder: 1 });
 /** How much larger a sector's waves are with a brood of these `stages` flying: what it is worth, by its number and its stages. */
 export function broodWave(stages) {

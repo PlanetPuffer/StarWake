@@ -146,8 +146,9 @@ export const PAIRS_FIRE = Object.freeze({
 });
 
 /**
- * A Bloom pilot's creature as the model takes its fire, in plain wingmen's, by stage (tests/tools/wingshare.mjs: two
- * grown do the share of the killing a navy's wing of two does), and it waits and takes turns as a squadron does.
+ * A Bloom pilot's creature as the model takes its fire, in plain wingmen's, by stage: STAGE_FIRE times 1.05, the ratio
+ * first measured (tests/tools/wingshare.mjs: two grown, then at 0.9, did the share of the killing a navy's wing of two
+ * did) and kept as the stages spread. It waits and takes turns as a squadron does.
  */
 export const BROOD_FIRE = Object.freeze(Object.fromEntries(Object.entries(STAGE_FIRE).map(([stage, fire]) => [stage, fire * 1.05])));
 /** PAIRS_FIRE for a brood, which never hunts fewer than two: three land more each than a squadron's three. */

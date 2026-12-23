@@ -1,7 +1,7 @@
 // The bands with a brood (docs/superpowers/specs/2026-12-07-brood-design.md §7): every size and mix of stages, in one
 // kind of sector a Bloom pilot meets, boss and boss-less, plain, with each of the Bloom's abilities and each gear fit,
-// holds what the pilot alone holds. Kinds are alike to the model (each deals the same a second), so the stages are the
-// whole mix. Shared by tests/broodbands-*.test.js, one a kind of sector, so they run side by side and no one process
+// holds what the pilot alone holds. The model takes the kinds alike, so the stages are the whole
+// mix. Shared by tests/broodbands-*.test.js, one a kind of sector, so they run side by side and no one process
 // keeps every brood's waves (a brood's waves go by its worth, so each mix plans its own).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,7 +30,7 @@ export function broodBands(slot) {
     test(`the bands hold flying the ${ship} for the Bloom with any brood in ${name(held)}`, () => {
       const stock = flying(ship, 1, 1, 'bloom'), maxed = flying(ship, 5, 1, 'bloom'), gunned = flying(ship, 5, 5, 'bloom');
       for (const brood of MIXES) {
-        const shaped = (h, b) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, 0, false, [], brood), maxed: armedCost(s, maxed, h, 0, false, [], brood) }));
+        const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, 0, false, [], brood), maxed: armedCost(s, maxed, h, 0, false, [], brood) }));
         const of = shaped(held), fin = shaped(finaleOf(held));
         try {
           holdsShapes(of, armedCost(12, gunned, held, 0, false, [], brood), fin, armedCost(12, gunned, finaleOf(held), 0, false, [], brood), ref.stock ?? ref);
