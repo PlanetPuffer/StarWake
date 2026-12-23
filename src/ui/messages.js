@@ -235,7 +235,7 @@ const whereText = (sim) => `SECTOR ${sim.sector} · ${placeLabel(sim)}`;
 export function arrivalMessage(sim, opens = false) {
   const where = whereText(sim);
   const role = isSquadron(sim.mix) && !sim.duel ? (sim.mix.role === 'defence' ? 'DEFENCE' : 'ATTACK') : null;
-  const kind = sim.stage === 'space' ? 'PLANET SECTOR' : role ? `SQUADRON ${role}` : ['escort', 'defend', 'intercept'].includes(sim.mission?.kind) ? sim.mission.kind.toUpperCase() : null;
+  const kind = sim.stage === 'space' ? 'PLANET SECTOR' : role ? (sim.mix.wing === 0 ? 'HOME DEFENCE' : `SQUADRON ${role}`) : ['escort', 'defend', 'intercept'].includes(sim.mission?.kind) ? sim.mission.kind.toUpperCase() : null;
   // `opens`: a fleet battle or a capital raid, whose own opening card says where it is (one card, not two).
   const centre = opens ? undefined : sim.duel ? chapter('SQUADRON DUEL', { over: where, under: 'Break them before they break you' }) : kind ? chapter(kind, { over: where }) : chapter(`SECTOR ${sim.sector}`, { under: placeLabel(sim) });
   const lines = [];
@@ -498,6 +498,9 @@ export function messageFor(ev, sim) {
     case 'allyRetreat': return ev.called ? null : { news: headingHome(ev.callsign) }; // one you called, its row says
     case 'allyDocked': return { news: atHome(ev.callsign) };
     case 'allyLaunched': return ev.back ? { news: backOut(ev.callsign) } : null;
+    case 'orderAway': return { news: news('good', `${ev.order.toUpperCase()} AWAY`) };
+    case 'orderRefunded': return { news: news('bad', `NOT SENT · ${ev.amount} CREDITS BACK`) };
+    case 'enemyAnswers': return { news: news('bad', 'THE ENEMY ANSWERS') };
     case 'pilotPulls': { // for good, or in a duel back for a few seconds first (`rally`, see duelfight.js)
       const back = (ev.mine ? sim.wing : sim.enemies)?.find((s) => s.id === ev.id)?.rally;
       return { news: news(ev.mine ? 'bad' : 'good', `${ev.callsign} ${back ? 'FALLS BACK' : 'PULLS OUT'}`, { key: `pulls ${ev.callsign}` }) };
@@ -515,7 +518,7 @@ export function messageFor(ev, sim) {
     case 'challengeWon': return { news: news('money', `ONE ON ONE WON · +${ev.credits} CREDITS`) };
     case 'rivalHolds': return { news: news('good', `${ev.callsign} OWES YOU · HOLDING FIRE`) };
     case 'pilotDown': return { news: news('good', downText(ev)) };
-    case 'bayClear': return { news: news('plain', 'THE BAY CLEARED YOU OUT · LAUNCHED') };
+    case 'bayClear': return { news: news('plain', `THE ${sim.home?.cap.plan.maw ? 'MAW' : 'BAY'} CLEARED YOU OUT · LAUNCHED`) };
     case 'launch': return ev.forced ? { news: news('bad', 'YOUR CAPITAL IS DOWN · LAUNCHED') } : null;
     case 'sectorClear': return clearMessage(ev);
     case 'capitalRaid': return { centre: chapter('CAPITAL RAID', { over: whereText(sim), under: CAPITAL_NAMES[ev.design] }) };

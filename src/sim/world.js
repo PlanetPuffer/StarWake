@@ -101,6 +101,7 @@ import {
 } from './capitalraid.js';
 import { FORGE, openFinisher } from './finisher.js';
 import { createHive, mendPlace } from './hiveark.js';
+import { createHiveHome } from './hivehome.js';
 import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight, strikeCore } from './capitalfight.js';
 import {
@@ -126,6 +127,7 @@ import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from '
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { createOnAir } from './voices/onair.js';
 import { NO_AID, createAid } from './aid.js';
+import { createOrders, extraShips, liftControls } from './bayorders.js';
 import { NO_PARLEY, createParley, yoursToAnswer } from './parley.js';
 import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
 import { TURRET_SOURCE, createBatteries, createBatteriesState } from './batteries.js';
@@ -140,7 +142,7 @@ import {
   toLocal,
 } from './boss.js';
 import {
-  BAY_TIME, FLING_SPEED, GLIDE_TIME, LAND_SPEED, LAUNCH_GUARD, approachOf, bayOpen, besideBay, deckLocal, deckPose, glideAlong, glideEase, glideShare, holdsAboard, inBay, localTurn, mouthCrossing, straightIn, takesIn,
+  BAY_TIME, FLING_SPEED, GLIDE_TIME, LAND_SPEED, LAUNCH_GUARD, approachOf, bayOpen, besideBay, deckLocal, deckPose, depthOf, docksOf, glideAlong, glideEase, glideShare, holdsAboard, inBay, localTurn, mouthCrossing, straightIn, takesIn,
 } from './landing.js';
 
 export const EVENT_TYPES = [
@@ -150,6 +152,7 @@ export const EVENT_TYPES = [
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
+  'orderAway', 'orderRefunded', 'enemyAnswers',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
@@ -335,6 +338,9 @@ const BOLT_RADIUS = 0.6;
 const DRONE_STATION = [7, 3, 6]; // the wingman drone keeps 7 right, 3 up and 6 back of the player (the nose is -z)
 const DRONE_FOLLOW = 6;          // per second: how fast it eases back onto that station
 const BEACON_WING = 2;            // a beacon brings this many wingmen…
+const LIFT_UP = 6;                // a ship lifting off starts this far above the middle of its bay…
+const WING_LIFT_RADIUS = 3;       // …and this far off its back wall beyond its own size, about: a wingman's,
+const BOMBER_LIFT_RADIUS = 6;     // a gunboat's or a frigate's
 const WING_BEHIND = 60;           // …warping in this far behind you…
 const WING_SPREAD = 30;           // …this far apart across your wake…
 const WING_DROP = 40;             // …and on a surface dropping in from this far above that
@@ -607,6 +613,7 @@ const _dir = new Vector3();
 const _nose = new Vector3(); // a wingman's nose, as its swarm paints along it
 const _pattern = [];
 const _prevPos = new Vector3();
+const _was = new Vector3();
 const SOFT_RIM = 2; // a bay of your side's capital turns you away unhurt within this many collide radii of its box (see softBay)
 const _dock = new Vector3(), _dockTurn = new Quaternion(), _glide = new Quaternion(); // the deck pose and a glide's turn, in a capital's frame
 const _flungFrom = new Vector3(); // the deck a launch flings you from (see flingOut)
@@ -922,21 +929,21 @@ export function createSim({
   // given, as before the flow was drawn): with none it opens in orbit, the descent open at once (see openStraightDown).
   const spaceWaves = sector?.planet === true ? sector.spaceWaves ?? 1 : null;
   const straightDown = (stage ?? 'space') === 'space' && !terrain && spaceWaves === 0;
-  const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !interception
-    ? planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
-      finale,
-      spaceWaves, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
-      territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
-      reaverRng: createRng(seed).fork('reaver'), veterans, you: ship.side,
-      weight: 1 + BROOD_WAVE[sector.brood?.length ?? 0], // larger with a brood beside you
-    })
-    : [];
+  // The sector's waves as mix `of` has them: its own, and a wing grown by your orders (see bayorders.js).
+  const planFor = (of) => planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
+    finale,
+    spaceWaves, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
+    territory, mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
+    reaverRng: createRng(seed).fork('reaver'), veterans, you: ship.side,
+    weight: 1 + BROOD_WAVE[sector.brood?.length ?? 0], // larger with a brood beside you
+  });
+  const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !interception ? planFor(mix) : [];
   // A flight of the rival roster, drawn in space on its own stream (see seating.js); none on a surface. `sim.flight`.
   const flown = sector?.pilots && !terrain && !dueling ? drawFlight(createRng(seed).fork('flight'), sector.number, planned, sector.pilots) : null;
   const waves = dueling ? [halfWave(planned[0])] : flown?.waves ?? planned;
   // The enemies that fly at once: more in a squadron sector (more again with your squadron's mates flying) or a border,
   // and a place for each rival of a flight (the rival flights design, §6); in a fleet battle both fleets' (see fleetjobs.js FLEET_OUT_MOST).
-  const fieldMax = battleRival ? 2 * FLEET_OUT_MOST + (sector.pilots ? SQUADRON_MOST : 0) : MAX_ENEMIES + fieldRoom(territory, mix, flying.length) + (flown?.flight?.pilots.length ?? 0) + (dueling?.theirs.length ?? 0);
+  let fieldMax = battleRival ? 2 * FLEET_OUT_MOST + (sector.pilots ? SQUADRON_MOST : 0) : MAX_ENEMIES + fieldRoom(territory, mix, flying.length) + (flown?.flight?.pilots.length ?? 0) + (dueling?.theirs.length ?? 0);
   const reserveRng = createRng(seed).fork('carrier reserve'); // a carrier's reserve's kits, so they shift no other draw
   const dropRng = createRng(seed).fork('drops'); // its own stream, so drops never shift the fight's
   const salvageRng = createRng(seed).fork('salvage');
@@ -972,6 +979,7 @@ export function createSim({
   // for the rules on who hurts what and who is paid), `over` ('won' or 'lost', once it is), `scatter` (the beaten
   // fleet's ships still to warp out, each `{ ship, at }`), or null.
   let battle = null;
+  let orders = null; // what you send out from your capital's bay (see bayorders.js)
   const battleRng = createRng(seed).fork('battle fleets'); // the fleets' looks, so a battle shifts no other draw
   const squadronRng = createRng(seed).fork('battle squadron'); // who flies the rival's named squadron in a battle
   const raidFighterRng = createRng(seed).fork('capital fighters'); // a capital raid's fighters' looks, so they shift no other draw
@@ -1273,6 +1281,18 @@ export function createSim({
     /** Call every wingman under CALL_HOME of its hull home: how many are coming for it. */
     callHurt() {
       return sim.wing.filter((w) => w.alive && hurtPast(w) && canCall(w) && callHome(w.id)).length;
+    },
+    /** What may be sent out from the bay (see bayorders.js): null with no capital of yours to take ships in. */
+    orderStatus() {
+      return orders?.status() ?? null;
+    },
+    /** Send order `id` flying `way`, `price` paid (see bayorders.js): whether it was. */
+    send(id, way, price) {
+      return orders?.send(id, way, price) ?? false;
+    },
+    /** What your fleet's commander counts out (see outFor), or null with no fleet of yours. */
+    commanderOut() {
+      return sim.home?.fleet ? outFor(sim.home.fleet) : null;
     },
     /** The crews hurry for the rest of this landing (see hurryCrews): false unless aboard, or once they are. */
     hurryCrews() {
@@ -1576,6 +1596,13 @@ export function createSim({
   onAir = createOnAir({ sim, air, rng: createRng(seed).fork('radio rivals'), emit, voices });
   const player = sim.player;
   const aid = createAid(sim, { emit, callout, voices });
+  orders = createOrders(sim, {
+    mix, rng: createRng(seed).fork('orders'),
+    hooks: {
+      emit, wingHeld, taken: takenByWing, launchWing, launchBomber, answer: answerWing,
+      takesIn: () => berthOpen() && !sim.home.cap.plan.maw, bayStanding: (bay) => bayOpen(sim.home.cap, bay), holdDoor,
+    },
+  });
   const parley = createParley(sim, { rng: createRng(seed).fork('story'), emit, gone: jumpOut, air: tuning.boltLife, duel: Boolean(dueling) || Boolean(battleRival) }); // no quarter or one on one in a duel or a battle
   const pack = createPack(sim, {
     params: () => playerParams, floor: terrain ? (x, z) => terrain.surfaceAt(x, z) : null,
@@ -1722,6 +1749,7 @@ export function createSim({
   }
   const homeDesign = stage === null && !terrain ? capitalOf(mix) : null; // your side's capital: never a planet's leg
   if (homeDesign) sim.home = standYourCapital(homeDesign);
+  if (sim.home?.cap.plan.maw) sim.home.hive = standHive(sim.home); // the Hive-ark's skimmers, and your brood in its maw
   if (defend) sim.station = standStation(); // a defend's station, there before its wing arrives to guard it
   if (dueling) duel = createDuelFight(sim, duelWorld(), dueling); // before the wing arrives: it flies the duel's mates
   if (winged && (stage ?? 'space') === 'space') { // the sector's first leg: your side's wing (your squadron first) is here as you arrive, or launches from your capital
@@ -2737,7 +2765,8 @@ export function createSim({
 
   /** The wing's places taken: its live wingmen, and your capital's allies aboard it (see stowAlly), who keep theirs. */
   function wingHeld() {
-    return sim.wing.filter((w) => w.alive && !w.brood).length + (sim.home?.stowed.length ?? 0); // a brood takes no place a beacon's wing needs
+    // Your live wingmen (a brood takes no place a beacon's wing needs), your capital's allies aboard, and ships still to lift off.
+    return sim.wing.filter((w) => w.alive && !w.brood).length + (sim.home?.stowed.filter((s) => !s.ship.brood).length ?? 0) + (orders?.waiting().length ?? 0);
   }
 
   /**
@@ -3337,7 +3366,7 @@ export function createSim({
 
   /** The callsigns and favourite spots the live wing holds, so an arrival takes others (see planArrival). */
   function takenByWing() {
-    const held = [...sim.wing.filter((w) => w.alive), ...(sim.home?.stowed.map((s) => s.spec) ?? [])];
+    const held = [...sim.wing.filter((w) => w.alive), ...(sim.home?.stowed.map((s) => s.spec) ?? []), ...(orders?.waiting() ?? [])];
     return { callsigns: held.map((w) => w.callsign), spots: held.map((w) => w.temper.spot) };
   }
 
@@ -3405,6 +3434,7 @@ export function createSim({
       // A called side fighter's (see abilities.js CALLS): its job (see wing.js), the ability that called it, how its
       // side built it, and its guns (`{ rate, damage, kind }`; null: a wingman's).
       job: spec.job ?? null, called: spec.called ?? null, built: spec.built ?? null, gun: spec.gun ?? null, aegis: 0,
+      bought: spec.bought === true, lift: null, // bought aboard (see bayorders.js), and its way out of the bay as it lifts off
     });
     const place = sim.roll.findIndex((o) => o.spec === spec); // out of a bay again, it keeps its place
     if (place < 0) sim.roll.push(w);
@@ -4197,7 +4227,7 @@ export function createSim({
     let n = sim.boss?.alive && sim.boss.split ? 1 : 0;
     let fins = 0;
     for (const e of sim.enemies) {
-      if (e.mount || e.grounded || ROLE_STATS[e.role].moored === true || e.called) continue; // what a Bloom ability brought is yours, not the field's
+      if (e.mount || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought || e.keeps) continue; // what a Bloom ability brought, you bought aboard, or your Hive-ark sent, is yours, not the field's
       if (e.role === 'needlefin') fins++;
       else n++;
     }
@@ -5950,12 +5980,24 @@ export function createSim({
     if (!cap) return null;
     const guns = [
       ...cap.plan.mounts.filter((m) => m.kind === 'pd' || m.kind === 'terrace').map((m) => ({ pos: new Vector3(...m.pos), up: new Vector3(...m.up) })),
-      ...cap.plan.bays.map((slot) => ({ pos: new Vector3(...slot.center).addScaledVector(new Vector3(...slot.open), depthOf(slot)), up: new Vector3(...slot.open) })),
+      ...docksOf(cap.plan).map((slot) => ({ pos: new Vector3(...slot.center).addScaledVector(new Vector3(...slot.open), depthOf(slot)), up: new Vector3(...slot.open) })),
     ];
     return {
       ...berthAt(cap), reserve: SQUAD * sim.ship.perks.extraSquads,
       cover: guns.map((g, i) => ({ ...g, wait: (i / guns.length) * COVER_EVERY })),
     };
+  }
+
+  /** What the Hive-ark, your capital `home`, does beyond the others (see hivehome.js). */
+  function standHive(home) {
+    const hive = createHiveHome(home.cap, {
+      sim, emit, mouth: (slot, out, at) => mouthPoint(home.cap, slot, out, at), repairTime, launchSpeed: LAUNCH_SPEED, launchOut: LAUNCH_OUT,
+      add: (at, facing, look) => addEnemy('skimmer', at, facing, look, { draws: createRng(look).fork('skimmer') }),
+      join: (e) => home.allies.add(e.id),
+    }, { seed, reserve: home.reserve });
+    home.reserve = 0; // a General's extra squad are its skimmers: you have no navy wing to replace
+    hive.take(sim.wing);
+    return hive;
   }
 
   /**
@@ -5973,13 +6015,13 @@ export function createSim({
 
   /** The plan bays of your capital that stand: all of them in a squadron sector, in a battle those whose part is alive. */
   function standingBays() {
-    return sim.home.cap.plan.bays.map((_, i) => i).filter((i) => bayOpen(sim.home.cap, i));
+    return docksOf(sim.home.cap.plan).map((_, i) => i).filter((i) => bayOpen(sim.home.cap, i));
   }
 
   /** Your capital's standing bays, by index, nearest `pos` first. */
   function baysNearest(pos) {
     const cap = sim.home.cap;
-    const d = cap.plan.bays.map((slot) => mouthPoint(cap, slot, 0, _bayAt).distanceTo(pos));
+    const d = docksOf(cap.plan).map((slot) => mouthPoint(cap, slot, 0, _bayAt).distanceTo(pos));
     return standingBays().sort((a, b) => d[a] - d[b]);
   }
 
@@ -5988,7 +6030,7 @@ export function createSim({
    * `back`: one that had docked, coming out again.
    */
   function launchAlly(spec, bay, back = false) {
-    const cap = sim.home.cap, slot = cap.plan.bays[bay];
+    const cap = sim.home.cap, slot = docksOf(cap.plan)[bay];
     const out = _slotOpen.fromArray(slot.open).applyQuaternion(cap.flight.quaternion).clone();
     openDoor(cap, bay);
     const w = addWingman(spec, mouthPoint(cap, slot, LAUNCH_OUT, new Vector3()), { cap, out });
@@ -6000,7 +6042,7 @@ export function createSim({
 
   /** Whether `w` is one of your wing that docks at your capital: none on a timer, and in a squadron sector one it launched. */
   function boards(w) {
-    return !w.beacon && !w.called && (sim.home.fleet !== null || w.carrier === sim.home.cap.id);
+    return !w.beacon && !w.called && (sim.home.fleet !== null || Boolean(w.brood) || w.carrier === sim.home.cap.id);
   }
 
   /**
@@ -6023,12 +6065,16 @@ export function createSim({
     for (let i = h.stowed.length - 1; i >= 0; i--) {
       if (h.stowed[i].repair > 0) continue;
       const [s] = h.stowed.splice(i, 1);
-      launchAlly(s.spec, s.bay, true);
+      if (s.ship.brood) h.hive.rise(s);
+      else launchAlly(s.spec, s.bay, true);
     }
-    let held = h.stowed.length;
+    h.hive?.step(dt);
+    let held = 0; // a General's reserve replaces the card's wing, never a bought ship
+    for (const s of h.stowed) if (!s.spec.bought) held++;
     for (const w of sim.wing) {
       if (!w.alive || !boards(w)) continue;
-      held++;
+      if (!w.bought) held++;
+      if (w.lift) continue;
       if (w.side === player.side) dockAlly(w);
       else w.dock = null; // turned by a rider (see turn): the Bloom's while it is, and no ally of your capital's
     }
@@ -6084,7 +6130,7 @@ export function createSim({
   function dockAlly(w) {
     const cap = sim.home.cap;
     if (!w.dock && (arriving(w) || w.stayOut || w.dmg.hull > RETREAT_AT * w.dmg.hullMax || !makeForBay(w, false))) return;
-    if (flyIn(w, cap, cap.plan.bays[w.dock.bay], w.dock.bay)) stowAlly(w, cap);
+    if (flyIn(w, cap, docksOf(cap.plan)[w.dock.bay], w.dock.bay)) stowAlly(w, cap);
   }
 
   /**
@@ -6109,7 +6155,7 @@ export function createSim({
   function makeForBay(w, called) {
     const [bay] = baysNearest(w.flight.position), cap = sim.home.cap;
     if (bay === undefined) return false;
-    w.dock = { cap, bay, phase: 'approach', point: mouthPoint(cap, cap.plan.bays[bay], APPROACH, new Vector3()) };
+    w.dock = { cap, bay, phase: 'approach', point: mouthPoint(cap, docksOf(cap.plan)[bay], APPROACH, new Vector3()) };
     Object.assign(w.mind, { foe: null, doing: 'escort', think: 0 }); // so, turned back, it takes a station or a fight at once
     emit({ type: 'allyRetreat', id: w.id, callsign: w.callsign, capital: cap.id, pos: w.flight.position.clone(), ...(called ? { called } : {}) });
     return true;
@@ -6508,16 +6554,29 @@ export function createSim({
       fleet.out = 0;
       for (const e of sim.enemies) {
         if (!e.alive || e.carrier !== cap.id) continue;
-        dockFighter(fleet, e);
-        if (e.alive) fleet.out++;
+        if (!e.lift) dockFighter(fleet, e);
+        if (e.alive && !e.bought) fleet.out++;
         if (fleet === raid && e.role === 'minelayer') haunt(fleet, e);
       }
       if (fleet === raid) stepScramble(fleet, dt);
       else {
-        for (let i = fleet.stowed.length - 1; i >= 0; i--) if (fleet.stowed[i].repair === 0) rejoin(fleet.hangar, fleet.stowed.splice(i, 1)[0]);
+        for (let i = fleet.stowed.length - 1; i >= 0; i--) if (fleet.stowed[i].repair === 0) mended(fleet, i);
         stepLaunches(fleet, dt);
       }
     }
+  }
+
+  /** `fleet`'s `i`th ship aboard is repaired: back in its reserve, or, bought, out again from a bay standing (none: it waits). */
+  function mended(fleet, i) {
+    const s = fleet.stowed[i];
+    if (!s.bought) {
+      rejoin(fleet.hangar, fleet.stowed.splice(i, 1)[0]);
+      return;
+    }
+    const bay = s.bay?.part?.alive ? s.bay.part.mount.bay : standingBays()[0];
+    if (bay === undefined || !holdDoor(bay)) return;
+    const { bay: _bay, repair: _repair, bought: _bought, ...spec } = fleet.stowed.splice(i, 1)[0];
+    launchBomber(spec, bay);
   }
 
   /**
@@ -6553,11 +6612,6 @@ export function createSim({
     return best;
   }
 
-  /** How deep hangar slot `slot` goes in from its mouth to its middle: its half-size along the way it opens. */
-  function depthOf(slot) {
-    return Math.abs(slot.open[0] * slot.half[0] + slot.open[1] * slot.half[1] + slot.open[2] * slot.half[2]);
-  }
-
   /** The world point `out` off hangar slot `slot`'s mouth (in, for less than 0) of capital `cap`, into `at`. */
   function mouthPoint(cap, slot, out, at) {
     _slotAt.fromArray(slot.center).addScaledVector(_slotOpen.fromArray(slot.open), depthOf(slot) + out);
@@ -6568,7 +6622,7 @@ export function createSim({
   function stow(fleet, e) {
     const cap = fleet.cap;
     fleet.stowed.push({ ...(e.berth ?? { role: e.role, look: e.look, elite: e.elite === true, host: e.fusion ?? null }), bay: e.dock.bay.slot ? null : e.dock.bay, // mended in the maw, it leaves by a sac
-      repair: fleet === sim.home?.fleet ? repairTime() : REPAIR_TIME });
+      repair: fleet === sim.home?.fleet ? repairTime() : REPAIR_TIME, bought: e.bought === true });
     fleet.docked++;
     e.alive = false;
     emit({ type: 'fighterDocked', id: e.id, capital: cap.id, first: fleet.docked === 1, pos: e.flight.position.clone() });
@@ -6600,12 +6654,7 @@ export function createSim({
     fleet.gap = 0;
     const standing = fleet.bays.filter((b) => b.part.alive), room = Math.min(fleet.most - fleet.out, fieldMax - freeEnemies() - fleets.reduce((n, f) => n + leaving(f), 0));
     if (standing.length === 0) return;
-    const out = { all: fleet.out, heavy: 0 }, { commander, cap } = fleet;
-    for (const e of sim.enemies) {
-      if (!e.alive || e.carrier !== cap.id) continue;
-      out[e.berth.job] = (out[e.berth.job] ?? 0) + 1;
-      if (e.bomber) out.heavy++;
-    }
+    const out = outFor(fleet), { commander, cap } = fleet;
     const sent = order(commander, sim.time, fleet.hangar, out, room, standing.length);
     if (commander.spent) fleet.most = FLEET_OUT_MOST;
     if (!sent) {
@@ -6627,6 +6676,22 @@ export function createSim({
     emit({ type: 'scramble', id: bay.part.id, pos: bay.part.flight.position.clone() });
   }
 
+  /**
+   * What `fleet` has out as its commander counts it: `all` and `heavy`, its own, and how many on each job; your fleet's
+   * commander plans round your bay orders too, the fighters covering your capital among its guards and your bombers on
+   * its bombing run (never in `all`: they fly over its cap).
+   */
+  function outFor(fleet) {
+    const out = { all: fleet.out, heavy: 0 };
+    for (const e of sim.enemies) {
+      if (!e.alive || e.carrier !== fleet.cap.id) continue;
+      out[e.berth.job] = (out[e.berth.job] ?? 0) + 1;
+      if (e.bomber && !e.bought) out.heavy++;
+    }
+    if (fleet === sim.home?.fleet) for (const w of sim.wing) if (w.alive && w.bought && w.job === 'cover') out.guards = (out.guards ?? 0) + 1;
+    return out;
+  }
+
   /** The ships of `fleet`'s group leaving now that are still in its bay: the field keeps room for them. */
   const leaving = (fleet) => fleet.leaving?.ships.length ?? 0;
 
@@ -6646,6 +6711,53 @@ export function createSim({
     e.carrier = cap.id;
     e.elite = false;
     fleet.fit?.(e, ship);
+    return e;
+  }
+
+  /**
+   * A squadron sector's answer to a wing grown from `from` places to `to` (the hangar command design, §4.2): the field
+   * grows as a card of that many places has it, and each wave not yet begun gains the ships it has over the first plan.
+   * A dead place filled again is not answered.
+   */
+  function answerWing(from, to) {
+    fieldMax += fieldRoom(territory, { ...mix, wing: to }, flying.length) - fieldRoom(territory, { ...mix, wing: from }, flying.length);
+    sim.fieldMax = fieldMax;
+    if (sim.waves.length === 0) return;
+    const extra = extraShips(planFor({ ...mix, wing: from }), planFor({ ...mix, wing: to }));
+    for (let i = (sim.phase === 'arrive' ? -1 : sim.waveIndex) + 1; i < waves.length; i++) if (extra[i]?.length) waves[i] = [...waves[i], ...extra[i]];
+  }
+
+  /** Your capital's bay `bay`'s door (a Bastion's) opened and held: whether a ship can leave through it now. */
+  function holdDoor(bay) {
+    openDoor(sim.home.cap, bay);
+    return !doorShut(sim.home.cap, bay);
+  }
+
+  /** Where a ship lifting off from your capital's bay `bay` starts (at its back, above the deck), and its way out. */
+  function liftStart(bay, radius) {
+    const cap = sim.home.cap, slot = cap.plan.bays[bay];
+    const out = new Vector3().fromArray(slot.open).applyQuaternion(cap.flight.quaternion);
+    const pos = mouthPoint(cap, slot, radius + 2 - 2 * depthOf(slot), new Vector3()).addScaledVector(upOf(cap.flight.quaternion, _w), LIFT_UP);
+    return { pos, out, lift: { out, mouth: mouthPoint(cap, slot, 0, new Vector3()) } };
+  }
+
+  /** A wingman from `spec` lifts off inside your capital's bay `bay`. */
+  function launchWing(spec, bay) {
+    const { pos, out, lift } = liftStart(bay, WING_LIFT_RADIUS);
+    const w = addWingman(spec, pos, { cap: sim.home.cap, out });
+    w.lift = lift;
+    sim.home.allies.add(w.id);
+    return w;
+  }
+
+  /** A bought bomber (`spec`, a fleet ship's) lifts off inside your capital's bay `bay`, over the field's room. */
+  function launchBomber(spec, bay) {
+    const cap = sim.home.cap, { pos, out, lift } = liftStart(bay, BOMBER_LIFT_RADIUS);
+    const e = addEnemy(spec.role, pos, lookRotation(pos, pos.clone().add(out), new Quaternion()), spec.look, { side: cap.side });
+    e.flight.velocity.copy(out).multiplyScalar(LAUNCH_SPEED).add(cap.flight.velocity);
+    e.flight.throttle = 1;
+    Object.assign(e, { carrier: cap.id, elite: false, bought: true, lift });
+    sim.home.fleet.fit(e, spec);
     return e;
   }
 
@@ -8323,18 +8435,20 @@ export function createSim({
   }
 
   /**
-   * Landing (see landing.js), after the player has flown: a mouth of a capital of your side's crossed inward this step,
+   * Landing (see landing.js), after the player has flown: a mouth of a capital of your side's crossed inward this step (by
+   * you and the capital's own way, both: one under way toward you would else step its mouth past you),
    * anywhere in its opening and within its capture cone (straightIn), starts the glide, under LAND_SPEED against the
    * capital; over it the bay refuses you, said once (the deck then turns you away unhurt, see softBay). The stick is the
    * game's from here, a lock or charge is let go unfired, a latched leech or rider is scraped off, and the sector counts the
    * landing. The glide eases out from the speed you came in at (see glideEase).
    */
-  function boardBay() {
+  function boardBay(dt) {
     const f = player.flight;
     for (const cap of sim.capitals) {
       if (!takesIn(cap, sim.ship.side)) continue;
       const rel = _rel.copy(f.velocity).sub(cap.flight.velocity);
-      const bay = cap.plan.bays.find((b, i) => mouthCrossing(cap, b, _prevPos, f.position, player.radius * COLLIDE_SCALE) !== null && straightIn(cap, b, rel) && bayOpen(cap, i)); // its parts looked through last
+      _was.copy(_prevPos).addScaledVector(cap.flight.velocity, dt); // where you were, beside where the capital has got to
+      const bay = docksOf(cap.plan).find((b, i) => mouthCrossing(cap, b, _was, f.position, player.radius * COLLIDE_SCALE) !== null && straightIn(cap, b, rel) && bayOpen(cap, i)); // its parts looked through last
       if (!bay) continue;
       if (rel.length() > LAND_SPEED) {
         emit({ type: 'bayRefused', capital: cap.id });
@@ -8358,7 +8472,7 @@ export function createSim({
    */
   function openForYou() {
     const l = player.landing;
-    if (l) openDoor(l.cap, l.cap.plan.bays.indexOf(l.bay));
+    if (l) openDoor(l.cap, docksOf(l.cap.plan).indexOf(l.bay));
     else if (player.alive) {
       const a = approachOf(sim);
       if (a) openDoor(a.cap, a.bay);
@@ -8520,7 +8634,7 @@ export function createSim({
    * a margin, not by rounding. Everywhere else a hull crash hurts.
    */
   const softBay = (ship, host, pad) => ship === player && sim.capitals.includes(host) && takesIn(host, sim.ship.side)
-    && host.plan.bays.some((b) => inBay(host, b, ship.flight.position, pad * SOFT_RIM));
+    && docksOf(host.plan).some((b) => inBay(host, b, ship.flight.position, pad * SOFT_RIM));
 
   /**
    * Move a ship `depth` along the surface normal `_n`; returns the closing speed it hit at (0 if it wasn't closing).
@@ -10414,6 +10528,7 @@ export function createSim({
     stepFleets(dt); // before the enemies' controls, so a fighter breaking off for its bay flies for it this step
     stepBattle(dt); // so does a bomber on its run
     stepHome(dt); // and an ally of your capital's for its bay
+    orders.step(); // what you sent out lifts off
     stepStation(dt);
     openForYou(); // before you fly, so the door of the bay you are heading for is open as you reach it
     stepWells(dt);
@@ -10426,11 +10541,12 @@ export function createSim({
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
     stepSquads(dt);
     const crew = sim.capitals.length > 0 ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step
-    const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt, e.flying?.dodge ? dodgeControls : null))));
+    const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : e.lift ? liftControls(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt, e.flying?.dodge ? dodgeControls : null))));
     if (sim.lead) stepTurns(sim, dt, hasPrey);
     const wingmenControls = sim.wing.map((w) => {
       if (arriving(w)) return holdCourse(w);
       if (w.stun > 0) return STUNNED; // limp, a rider on it (see take)
+      if (w.lift) return liftControls(w);
       if (w.dock) return dockControls(w, sim);
       const breakT = w.pilot?.breakT ?? 0, foe = w.mind.foe;
       think(w, sim, wingRng, dt);
@@ -10455,7 +10571,7 @@ export function createSim({
       pull(player, dt);
       keepInside(player, dt);
       if (held) pinAnchor();
-      boardBay();
+      boardBay(dt);
     }
     crew.forEach((e, i) => {
       if (anchored(e)) return;
