@@ -96,7 +96,7 @@ export function createView(sim, gfx) {
   const actors = createActors(sim, root);
   const { effects, poseOf } = actors;
   const capitals = createCapitals(sim, root, effects);
-  const capitalFight = createCapitalFight(sim, root, effects);
+  const capitalFight = createCapitalFight(sim, root, effects, capitals);
   const scramble = createScramble(sim, root, poseOf);
   const finisher = createFinisherView(sim, root);
   const gate = createGate();
