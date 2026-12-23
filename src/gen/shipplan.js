@@ -667,6 +667,7 @@ function ironcladDesign(r, loadout) {
   const chin = { at: [w * 0.24, -h * 0.4, -len * 0.45], len: 1.5, r: 0.08, rings: 3 };
   return {
     design: 'ironclad', parts,
+    lifted: true, // its graphite is lit to be seen in shade, as a ground target's paint is (render/ships.js lightGround)
     engines: pair(...engine),
     pivots,
     hardpoints: {
@@ -2897,7 +2898,7 @@ export function planShip(rng, role, radius = null, loadout = null, grow = 1) {
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
-  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, hardpoints, hinge, reach, sac, maw, pivots, launchers, hatches, tendrils } = built;
+  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, hardpoints, hinge, reach, sac, maw, pivots, launchers, hatches, tendrils, lifted } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -2928,6 +2929,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     design,
     radius,
     parts: parts.map(scale),
+    ...(lifted && { lifted }),
     engines: engines.map(([x, y, z, nozzle]) => [x * s, y * s, z * s, nozzle * s]),
     // An engined ship's manoeuvring jets, placed on what it is sized by, so nothing fitted moves them.
     thrusters: engines.length > 0 ? planThrusters(sized.map(scale), radius) : [],

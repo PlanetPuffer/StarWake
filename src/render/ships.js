@@ -112,7 +112,7 @@ function groundPatch(shader) {
 }
 
 /**
- * A ground target's `materials` lit to be seen: each painted part given the floor (GROUND_FLOOR, less what a flesh
+ * A ground target's `materials` (and a `lifted` plan's) lit to be seen: each painted part given the floor (GROUND_FLOOR, less what a flesh
  * skin already gives off) and a painted finish, but a flesh skin keeps its smooth, wet one.
  */
 function lightGround(materials, finish) {
@@ -527,7 +527,7 @@ export const strobeColor = (ship) => (ship.wing && !ship.fusion ? ALLY_COLOR : 0
  */
 export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false } = {}) {
   const group = new THREE.Group();
-  const materials = ground ? lightGround(materialsFor(palette), palette.finish) : materialsFor(palette);
+  const materials = ground || plan.lifted ? lightGround(materialsFor(palette), palette.finish) : materialsFor(palette);
   const lamps = GLOW_BOOST * (palette.lamps ?? 1);
   for (const [key, mat] of Object.entries(materials)) mat.name = key;
   const meshes = {};
