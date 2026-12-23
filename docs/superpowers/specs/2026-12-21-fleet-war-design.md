@@ -541,6 +541,7 @@ weak), are where build 4 left them:
 
 **One limit does not hold, and is left failing for the owner**: no unaided battle past 0.15. One of those 576 is, at
 0.160 (the most on `main` is 0.137), and it is one of the twelve the suite flies: the Hegemony's seed 3, so
-`tests/battlemodel.test.js` fails. With the solid wrecks put back, one in 576 passes it too, another seed at 0.155: with
+`tests/battlemodel.test.js` fails. In it the Meridian is crippled at 5.5 minutes, where on `main` it was at 6.3, and a
+crippled capital's guns fall to half at a stroke. With the solid wrecks put back, one in 576 passes it too, another seed at 0.155: with
 this spread, a battle in some hundreds does, and any change to a battle deals the seeds again. Neither the limit nor the
 seeds were touched.
