@@ -257,7 +257,7 @@ function homeModel(run, sim, progress) {
  * the fleet's order; your wing and fleet to call home (`home`, see homeModel); the fight's `strip`: the `enemies` left
  * (a host's parts counted with it), your `allies` out (the wing, a distress call's freighter and your side's fleet
  * ships), and in a fleet battle both hull bars (`battle`: `ours` and `theirs`, each its capital's `side` and its `hull`
- * share; null with no battle); and the `timeLeft` on the bay's clock, in seconds (see BAY_TIME).
+ * share; null with no battle); the `timeLeft` on the bay's clock, in seconds (see BAY_TIME); and whether this is a `maw`.
  */
 export function bayModel(run, sim, progress) {
   const q = repairQuote(run, sim, progress), price = rearmCharge(run, sim, progress);
@@ -267,6 +267,7 @@ export function bayModel(run, sim, progress) {
     repair: repairJob(q),
     rearm: rearmJob(rearmPrice(sim), price, fullyArmed),
     timeLeft: bayLeft(sim),
+    maw: Boolean(sim.player.landing?.cap.plan.maw), // the Hive-ark's maw, which the panel names as it is
     ships: SHIP_IDS.filter((id) => id !== sim.ship.id && flyable(progress, id)).map((id) => swapCard(id, swapQuote(run, sim, progress, id))),
     home: homeModel(run, sim, progress),
     strip: {

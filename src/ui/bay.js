@@ -70,9 +70,8 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onCall, 
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', 'Hangar bay');
   const head = el('div', 'dock-head', box);
-  el('h2', null, head, 'Hangar bay');
+  const title = el('h2', null, head, 'Hangar bay');
   const time = el('div', 'bay-clock', head); // the bay's clock: the time before it launches you (not read out each second)
-  time.setAttribute('title', 'The bay launches you at 0:00');
   const close = button(head, 'bay-close', '×', 'close');
   close.setAttribute('aria-label', 'Close the dock and launch');
   const strip = el('div', 'bay-strip', box);
@@ -171,7 +170,7 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onCall, 
 
   let drawn = [], keys = '';
   /** Your wing and fleet, or nothing with no capital to take them. */
-  function showHome(model) {
+  function showHome(model, maw) {
     home.hidden = !model;
     if (!model) return;
     const now = model.rows.map((r) => r.key).join();
@@ -186,7 +185,7 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onCall, 
     fleet.hidden = !f;
     if (f) say(fleet, `Fleet: ${f.out} out, ${f.repair} in repair, ${f.aboard} aboard`);
     const { done, price, disabled } = model.crews;
-    say(crewLine, done ? `Fast crews: repairs take ${HURRIED_REPAIR} s, not ${REPAIR_TIME}` : `Repairs aboard take ${REPAIR_TIME} s`);
+    say(crewLine, done ? `${maw ? 'Quick mending' : 'Fast crews'}: repairs take ${HURRIED_REPAIR} s, not ${REPAIR_TIME}` : `Repairs aboard take ${REPAIR_TIME} s`);
     hurry.hidden = done;
     hurry.disabled = disabled;
     say(hurry, disabled ? price : `Hurry ${price}`); // disabled and not done: short of it, and the price says so
@@ -199,6 +198,10 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onCall, 
    */
   function update(model) {
     const held = box.contains(document.activeElement) ? document.activeElement : null;
+    const name = model.maw ? 'The maw' : 'Hangar bay';
+    say(title, name);
+    time.title = `The ${model.maw ? 'maw' : 'bay'} launches you at 0:00`;
+    if (box.getAttribute('aria-label') !== name) box.setAttribute('aria-label', name);
     say(time, clock(model.timeLeft));
     time.classList.toggle('low', model.timeLeft <= LATE);
     showStrip(model.strip);
@@ -221,7 +224,7 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onCall, 
       say(price, s.price);
       cards[i].disabled = s.disabled;
     });
-    showHome(model.home);
+    showHome(model.home, model.maw);
     if (held && (!box.contains(held) || held.disabled || held.hidden)) launch.focus();
     say(wallet, `${scoreText(model.wallet)} credits`);
   }

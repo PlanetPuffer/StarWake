@@ -145,11 +145,18 @@ export const isSquadron = (mix) => mix?.kind === 'squadron';
 export const wingOf = (mix) => mix?.wing ?? 0;
 
 /**
+ * A Bloom pilot's home sector with the Hive-ark beside them sizes its waves this much over its own brood's: without it,
+ * the ark's cover takes a brood of three elders under the gun tracks' floor.
+ */
+export const HIVE_WAVE = 0.02;
+
+/**
  * What a sector of `mix` sizes its waves by: 1 + SQUADRON_BASE (PAIR_BASE for a wing of two, OBJECTIVE_BASE in an
  * objective's) + SQUADRON_STEP a wingman where a wing flies, with VETERAN_WAVE more for each of `veterans` of your
- * squadron flying there (see MATE_ROOM); else 1.
+ * squadron flying there (see MATE_ROOM); beside the Hive-ark 1 + HIVE_WAVE; else 1.
  */
 export const waveScale = (mix, veterans = 0) => {
+  if (mix?.capital === 'hiveark') return 1 + HIVE_WAVE;
   const wing = wingOf(mix), base = !isSquadron(mix) ? OBJECTIVE_BASE : wing <= PAIR ? PAIR_BASE : SQUADRON_BASE;
   return wing > 0 ? 1 + base + SQUADRON_STEP * wing + VETERAN_WAVE * Math.min(veterans, wing) : 1;
 };

@@ -624,7 +624,8 @@ export const callsText = (sim) => (sim.calls && sim.phase !== 'gate' && sim.phas
 export function bayLine(sim) {
   const a = approachOf(sim);
   if (!a) return { text: '', fast: false };
-  return { text: `BAY ${a.bay + 1} · ${a.fast ? 'TOO FAST TO LAND' : 'SPEED OK'} · ${Math.round(a.speed)} / ${a.limit}`, fast: a.fast };
+  const mouth = a.cap.plan.maw ? 'MAW' : `BAY ${a.bay + 1}`;
+  return { text: `${mouth} · ${a.fast ? 'TOO FAST TO LAND' : 'SPEED OK'} · ${Math.round(a.speed)} / ${a.limit}`, fast: a.fast };
 }
 
 /**
