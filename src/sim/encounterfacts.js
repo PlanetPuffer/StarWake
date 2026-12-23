@@ -500,8 +500,8 @@ function stayingOf(id) {
   const phases = BOSS_PHASES[id].slice(1), shows = statsOf(id).class === 'creature' ? 'its hide pales' : 'its seams glow';
   const at = phases.filter((p) => !p.shatters).map((p) => `${p.at * 100}%`).join(' and again at ');
   return `Under heavy fire its hull hardens: ${shows}, and the harder you hit it the less of each hit gets through. `
-    + `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. The parts of it that break never harden: spend that fire on them. `
-    + `Past sector ${CURVE_TOP} its own attacks hit harder the further you go.`;
+    + `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. The parts of it that break never harden: spend that fire on them.`
+    + (ROLE_STATS[id].grows === false ? '' : ` Past sector ${CURVE_TOP} its own attacks hit harder the further you go.`);
 }
 
 /**

@@ -349,19 +349,25 @@ the shell and wall, `ui/ovarchmarks.js` the marks. `tests/ovarchburst.test.js` h
 - **Mines** (`FORT_MINE` in `world.js`): shells of 9, at most 18 live, size, trigger (18) and blast (27) half as large
   again, damage unchanged, half way to their place in 0.5 s for another's 1 s. An armed one that has slowed to 12 makes
   for the nearest ship it can see within 54 (three trigger reaches) of it, says so once (the arming sound and sparks) and
-  flashes twice as often from then on (one that comes to rest again keeps the quick flash and creeps off again without
-  a second sound). A bolt meets it from half as far again. **Ruling:** the fort's mines die with it. A tender's,
+  blinks faster from then on (one that comes to rest again keeps the quick blink and creeps off again without
+  a second sound). A bolt meets it from half as far again. **Their look** (`fortMineGeometry` in `render/ordnance.js`; after the first build's dark red marks could not be seen):
+  a pale bone casing shaded in itself, whatever the sector's light, with eight small red lamps and red horn tips, always
+  lit, blinking every 1.6 s at rest and every 0.35 s once woken. Past 200 from the camera it is drawn larger, up to 1.7
+  times, so it stays a few pixels at station distance (its reach is unchanged). One more instanced draw, only while such
+  mines are out. **The ordinary mine is left as it was.** **Ruling:** the fort's mines die with it. A tender's,
   a minelayer's and a mortar's are unchanged. With 18 live a sim step took 0.0233 ms for 0.0229 with none.
 - **The growth** (`bossGrowth` in `run.js`, `damageScale` in `world.js`): 1.3 + 0.04 a sector past 6, at most 1.8
-  (sector 19), for every attack of a boss's hull or parts; a shell's ring carries its sender's scale and a zone reads
+  (sector 19), for every attack of a boss's hull or parts (but the Ironmaw's, below); a shell's ring carries its sender's scale and a zone reads
   its carrier's. `difficulty()` is unchanged. **Ruling:** fighters and brood (the carrier's darts and reserve ace,
-  needlefins, spores) do not grow; an Ironmaw's launched pulsers are its parts and do.
+  needlefins, spores) do not grow.
+- **The Ironmaw does not grow, for now** (`grows: false` in its `ROLE_STATS`; the coordinator's call on this PR). Its
+  pulsers, launched or not, are its parts and do not either.
 - **The ringfort's flak went from 6 to 11** (before the damage scale). §6's floors (150 a minute averaged, 60 in every
   phase) did not hold at 6: the strafer lost 1, 33 and 118 at sector 4; it now loses 74, 152 and 279 (mean 169), and the
   ace none. This undoes PR 3 of the boss rework's choice of a gentle first meeting.
 - **§6's bands** are now held for all four of the carrier, leviathan, ovarch and ringfort: the strafer's loss rises at
   sectors 6, 10 and 14 and the ace loses at most 15 there. The ace's older bands (10) stand. The fight harnesses now set
-  `sim.curve`, so the prism's and Ironmaw's fights include the growth; their bands hold.
+  `sim.curve`, so the prism's fights include the growth; its bands, and the Ironmaw's, hold.
 - **Stale in this spec:** phase 3 is announced (SOWING MINES) and hulls harden and seal (the boss presence spec), so a
   ringfort fight is longer than §4 assumed.
 - **Measured, the strafer's hull lost a minute**, mean of the three phases (worst phase), stock Wayfarer. "Before" is
@@ -376,7 +382,7 @@ the shell and wall, `ui/ovarchmarks.js` the marks. `tests/ovarchburst.test.js` h
   | maelstrom | 60 (173) | 70 (201) | 93 (255) | 121 (310) | 140 (344) |
   | ovarch | 978 (1167) | 1040 (1241) | 1164 (1388) | 1288 (1536) | 1366 (1629) |
   | prism | 126 (238) | 158 (271) | 224 (336) | 292 (407) | 334 (452) |
-  | ironmaw | 503 (636) | 552 (695) | 651 (811) | 750 (928) | 812 (1001) |
+  | ironmaw | 503 (636) | 503 (636) | 503 (636) | 503 (636) | 503 (636) |
 
   The ringfort's "before" includes neither the flak's rise nor the growth. `fightsectors.mjs`'s ace loses at most 8 a
   minute (the prism at sector 20; 0 to most); it has no dodge of its own for the leviathan, whose ace is held in
@@ -393,14 +399,14 @@ the shell and wall, `ui/ovarchmarks.js` the marks. `tests/ovarchburst.test.js` h
   | maelstrom | 0 0 0 0 | 0 0 0 0 | 0 2 0 0 | 0 1 0 0 |
   | ovarch | 21 15 12 11 | 16 11 9 4 | 24 24 24 24 | 24 23 23 21 |
   | prism | 1 1 1 1 | 1 0 0 0 | 5 3 3 3 | 5 3 3 3 |
-  | ironmaw | 0 0 0 0 | 0 0 0 0 | 10 4 6 4 | 7 1 0 0 |
+  | ironmaw | 0 0 0 0 | 0 0 0 0 | 10 4 6 4 | 10 4 6 4 |
 
   The half-upgraded loadout, which won 2 of 3 against the ringfort at sector 8, now wins none.
-- **The Ironmaw, for the owner.** It was already the hardest of these to half-dodge (4 to 6 of 24 past sector 8) and the
-  growth takes that to none from sector 16. A pilot who takes three hits in ten still wins: 23, 22, 23, 22 before, and
-  22, 20, 12, 8 after (at a cap of 1.5 for every boss, 16 and 13 at sectors 16 and 20). A cap of 1.5 or 1.6 does not
-  restore the half-dodger (0 to 2 wins at 16 and 20). **The cap is left at the spec's 1.8.**
+- **Why the Ironmaw is held.** With the growth it went from 10, 4, 6, 4 of 24 at half damage to 7, 1, 0, 0, near
+  unwinnable from sector 12, and a cap of 1.5 or 1.6 did not restore it (0 to 2 wins at 16 and 20). Its own rework, a
+  later PR, is to turn the growth back on. **The maelstrom is not held:** its 0 to 2 of 24 at half damage is the same
+  without the growth (0, 2, 0, 0), so the growth is not the cause; it needs its own look.
 - **The same ceiling as the leviathan's 900 a minute** for the strafer's worst phase (not built): the ringfort,
-  carrier, maelstrom and prism are under it at every sector. The leviathan passes it from sector 12 (it would need about
-  15% less at 20), the dreadnought past sector 12 (13% less at 20), the Ironmaw past sector 14 (8% less at 20), and the
+  carrier, maelstrom, prism and Ironmaw are under it at every sector. The leviathan passes it from sector 12 (it would need about
+  15% less at 20), the dreadnought past sector 12 (13% less at 20), and the
   ovarch is past it already at sector 6 (about 20% less there, 40% less at 20).

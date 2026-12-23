@@ -1097,8 +1097,8 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 
 ## The ringfort's last phase and boss damage (boss offence PR 5)
 
-- [ ] The minefield in a real fight: do the bigger mines read at 100 to 170 from the fort, and is the quicker flash and the
-  arming sound enough to tell that one has woken behind you?
+- [ ] The minefield in a real fight: do the pale, red-lamped mines read from station distance in every sector, and are the
+  faster blink and the arming sound enough to tell that one has woken behind you?
 - [ ] Whether the creeping mines ever reach a pilot who circles at gun range (they cannot from beyond about 225).
 - [ ] The ringfort at a first meeting with its harder flak.
 - [ ] A deep sector (14 up): the bosses' harder hits, the Ironmaw above all.

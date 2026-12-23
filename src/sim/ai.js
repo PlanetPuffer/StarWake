@@ -166,6 +166,10 @@ export const ROLE_STATS = {
   // phases give its clock), more for what it has chewed; and its crusher `jaws` (see jawsClock and the world's slam).
   ironmaw: {
     class: 'armoured', big: true, hull: 2000, shield: 200, fireInterval: Infinity, knee: 0.026,
+    // Its attacks do not grow past sector 6 (see run.js bossGrowth), alone among the bosses: at half of every hit landing
+    // (`bossfights.mjs --mortal --share 0.5`) it won 4, 6 and 4 of 24 at sectors 12, 16 and 20 without the growth and 1, 0
+    // and 0 with it, and no lower cap helped. Its rework is to turn this back on.
+    grows: false,
     well: Object.freeze({ strength: 16, core: 60, reach: 350, swirl: 0, bend: 0, at: 'maw', pulse: null, cone: (50 * Math.PI) / 180, drift: 25, bite: 40 }),
     spew: Object.freeze({ reach: 300, cone: Math.PI / 3, count: 12, chew: 2, most: 8, fan: (4 * Math.PI) / 180, speed: 320, damage: 10, life: 1.2 }),
     jaws: Object.freeze({ reach: 200, cone: (40 * Math.PI) / 180, tell: 1.2, damage: 60, shove: 80 }),

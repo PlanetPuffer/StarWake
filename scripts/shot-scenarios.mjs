@@ -1617,7 +1617,7 @@ const DOOR_SHOTS = [['open', 'sim.killAllEnemies();'], ['shut', INTRUDER(80)]].f
 /**
  * `seconds` on, the ringfort held in its last phase with its guns quiet and you held still `off` out on its `from`
  * side, looking at it. The same core sows: `timer` 0 sows now. With `by`, you are held that far beyond one of its
- * resting mines instead, looking at it (the same spot from shot to shot, so what moves is the mine).
+ * resting mines instead, looking at it (the same spot from shot to shot of one `by`, so what moves is the mine).
  */
 const FIELD = ({ seconds, off, from = [0.25, 0.3, 1], timer = null, by = null }) => `(() => {
   const sw = starwake, sim = sw.sim, boss = sim.boss, f = sim.player.flight;
@@ -1627,11 +1627,14 @@ const FIELD = ({ seconds, off, from = [0.25, 0.3, 1], timer = null, by = null })
   if (${timer} !== null) boss.ai.timer = ${timer};
   let look = at;
   if (${by} !== null) {
-    if (!window.__stand) {
+    if (!window.__mine) {
       const rest = [];
       sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === boss.id && o.vel.length() < 2) rest.push(o.pos.clone()); });
       const side = eye.clone().sub(at).normalize(), out = (m) => m.clone().sub(at).normalize().dot(side);
       window.__mine = rest.sort((a, b) => out(b) - out(a))[0];
+    }
+    if (window.__by !== ${by}) {
+      window.__by = ${by};
       const across = window.__mine.clone().sub(at).cross(new V(0, 1, 0)).normalize(); // beside it, so it stands against the sky, not the fort
       window.__stand = window.__mine.clone().addScaledVector(across, ${by});
     }
@@ -1656,16 +1659,17 @@ const FIELD = ({ seconds, off, from = [0.25, 0.3, 1], timer = null, by = null })
 
 export const SCENARIOS = {
   minefield: {
-    describe: "the ringfort's last phase: a shell of its mines going out, the field at rest from your range, and closing in on you where you linger",
+    describe: "the ringfort's mines over a red, a dark and a bright sky: the field at rest from your range, one at rest 100 off, and one woken and creeping in",
     steps: ({ side, sector }) => [
       ...launchRun(side, sector), ...invincible,
-      { call: JUMP(Math.max(8, sector), JSON.stringify({ boss: 'ringfort', planet: false, twist: null, capital: null, battle: null, sectorSeed: seedFor('belt', 4242) }), `starwake.run.boss === 'ringfort'`) },
-      { call: BOSS_IN }, { settle: 3 },
-      { call: FIELD({ seconds: 0.4, off: 330, timer: 0 }) }, { shot: 'going-out' },
-      { call: FIELD({ seconds: 3, off: 330 }) }, { call: FIELD({ seconds: 8, off: 330, timer: 0 }) }, { shot: 'field' },
-      { call: FIELD({ seconds: 0.2, off: 330, by: 46 }) }, { shot: 'lingering' },
-      { call: FIELD({ seconds: 0.5, off: 330, by: 46 }) }, { shot: 'closing' },
-      { call: FIELD({ seconds: 0.5, off: 330, by: 46 }) }, { shot: 'closer' },
+      ...[['red', seedFor('belt', 4242)], ['dark', seedFor('belt', 4248)], ['bright', seedFor('nebula', 4285)]].flatMap(([sky, seed]) => [
+        { call: `(() => { delete window.__pose; delete window.__mine; delete window.__stand; delete window.__by; return '${sky}'; })()` },
+        { call: JUMP(Math.max(8, sector), JSON.stringify({ boss: 'ringfort', planet: false, twist: null, capital: null, battle: null, sectorSeed: seed }), `starwake.run.boss === 'ringfort'`) },
+        { call: BOSS_IN }, { settle: 3 },
+        { call: FIELD({ seconds: 3, off: 330, timer: 0 }) }, { call: FIELD({ seconds: 8, off: 330, timer: 0 }) }, { shot: `${sky}-field` },
+        { call: FIELD({ seconds: 0.2, off: 330, by: 100 }) }, { shot: `${sky}-at-100` },
+        { call: FIELD({ seconds: 0.2, off: 330, by: 46 }) }, { call: FIELD({ seconds: 0.5, off: 330, by: 46 }) }, { shot: `${sky}-woken` },
+      ]),
     ],
   },
   bay: {

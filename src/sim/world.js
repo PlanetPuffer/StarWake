@@ -5175,12 +5175,13 @@ export function createSim({
 
   /**
    * The damage scale of `ship`'s own attacks: the sector's, and for a boss or a part of one that grown past sector
-   * CURVE_TOP (see run.js bossGrowth). Every attack a boss or a part makes reads it; its fighters and every other ship
+   * CURVE_TOP (see run.js bossGrowth), unless the boss's role says it does not (`grows: false`). Every attack a boss or a part makes reads it; its fighters and every other ship
    * read the sector's alone. (A declaration, as kitDamage is.)
    */
   function damageScale(ship) {
-    const boss = Object.hasOwn(BOSS_PHASES, (ship?.mount?.host ?? ship)?.role ?? '');
-    return boss ? sim.difficulty.damage * bossGrowth(sim.curve ?? 1) : sim.difficulty.damage;
+    const role = (ship?.mount?.host ?? ship)?.role ?? '';
+    const grows = Object.hasOwn(BOSS_PHASES, role) && ROLE_STATS[role].grows !== false;
+    return grows ? sim.difficulty.damage * bossGrowth(sim.curve ?? 1) : sim.difficulty.damage;
   }
 
   /**

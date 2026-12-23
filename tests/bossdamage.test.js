@@ -13,6 +13,12 @@ import { DT, controls, landed } from './simkit.js';
 
 const BOSSES = Object.keys(BOSS_PHASES);
 const GROWN = 1.8 / 1.3; // the cap over sector 6's scale
+/** What `role`'s own attacks grow by at the cap: nothing where its own data says it does not grow. */
+const growthOf = (role) => (ROLE_STATS[role].grows === false ? 1 : GROWN);
+
+test('whether a boss grows is its own data: every boss but the Ironmaw does', () => {
+  assert.deepEqual(BOSSES.filter((role) => ROLE_STATS[role].grows === false), ['ironmaw']);
+});
 
 test('the growth is 0.04 a sector on the 1.3 of sector 6, to 1.8 at sector 19, and nothing up to sector 6', () => {
   const at = (s) => difficulty(s).damage * bossGrowth(s);
@@ -56,19 +62,19 @@ function fight(role, phase, curve, ring, seconds = 40) {
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
 for (const role of BOSSES) {
-  test(`a ${role}'s own attacks grow past sector 6, in every phase, close and far`, () => {
+  test(`a ${role}'s own attacks ${ROLE_STATS[role].grows === false ? 'do not grow' : 'grow'} past sector 6, in every phase, close and far`, () => {
     let lost = 0;
     for (const phase of [1, 2, 3]) {
       for (const ring of [220, 320]) {
         const a = fight(role, phase, 6, ring), b = fight(role, phase, 19, ring);
         assert.equal(b.losses.length, a.losses.length, `phase ${phase} at ${ring}: the same hits`);
         a.losses.forEach((x, k) => {
-          assert.ok(Math.abs(b.losses[k] / x - GROWN) < 1e-6, `phase ${phase} at ${ring}: ${x} then ${b.losses[k]}`);
+          assert.ok(Math.abs(b.losses[k] / x - growthOf(role)) < 1e-6, `phase ${phase} at ${ring}: ${x} then ${b.losses[k]}`);
         });
         lost += sum(a.losses);
         assert.equal(b.shots.length, a.shots.length, `phase ${phase} at ${ring}: the same shots`);
         a.shots.forEach(([own, x], k) => {
-          const want = own ? x * GROWN : x;
+          const want = own ? x * growthOf(role) : x;
           assert.ok(Math.abs(b.shots[k][1] - want) < 1e-6, `phase ${phase} at ${ring}: ${own ? 'its own' : "another's"} shot ${x} then ${b.shots[k][1]}`);
         });
       }
@@ -79,7 +85,7 @@ for (const role of BOSSES) {
 
 // The coil and the saws hurt by touch, which a pilot circling at range never meets.
 for (const role of ['leviathan', 'ironmaw']) {
-  test(`a ${role}'s touch grows too`, () => {
+  test(`a ${role}'s touch ${growthOf(role) === 1 ? 'does not grow either' : 'grows too'}`, () => {
     const touch = (curve) => {
       const sim = createSim({ seed: 3, environment: 'belt', bare: {} });
       sim.difficulty = difficulty(8);
@@ -102,7 +108,7 @@ for (const role of ['leviathan', 'ironmaw']) {
       return { lost: before - d.hull, want: ROLE_STATS[part.role].contact.damage };
     };
     const a = touch(6), b = touch(19);
-    assert.ok(b.lost - a.lost > a.want * difficulty(8).damage * (GROWN - 1) - 1e-6, `${a.lost} then ${b.lost}`);
+    assert.ok(Math.abs(b.lost - a.lost - a.want * difficulty(8).damage * (growthOf(role) - 1)) < 1e-6, `${a.lost} then ${b.lost}`);
   });
 }
 
