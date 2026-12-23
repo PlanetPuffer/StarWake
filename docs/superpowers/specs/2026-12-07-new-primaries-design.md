@@ -856,3 +856,38 @@ No seeded kit or plan moved: no pinned elite, pilot, mate or wing kit in the sui
 - The enemy gate's "sector 7" is `planWaves`' sector, which is the curve's place (`sector.curve`, behind the sector
   number after a fleet battle), as every other gate there; it never opens a gun early. The Encounters line and the
   changelog say "sector 7" as the other gates' lines do.
+
+## Built: PR 2 (`arc-caster`; the Arc caster)
+
+§1 as written, for the player, the wing and the enemies §6 names (strafers from sector 9, allies from your rank 3,
+named regulars and veterans). No number of the gun was tuned: every band held for all three sides at the specced
+figures, with and without squadron mates.
+
+### Where it lives
+
+- `src/sim/arc.js` (the leaps), `broadphase.js nearestFoe`, `guns.js CHAIN_FINDS` and `followOn`; `world.js` only
+  passes `leaps`, `leap` and `falloff` to the bolt and calls `leap` when the struck ship's layers go down.
+- `src/render/jagarcs.js`: a pool of jagged lines, one draw. It is written so the penetration missile's chain
+  (`chainarc.js`, PR #329) can be drawn by it: whichever merges second should make that file a call to it.
+- `tests/arcsim.test.js` (the leaps; `tests/primariessim.test.js` stays the darts').
+
+### What the game had changed since 7 December, and how it was read
+
+- **A leap takes only what your gun could hurt:** it passes over closed and shielded parts, a jammed gear, a ring, a
+  sealed boss hull and ships still jumping in (bigger parts and honest targeting, capital sections in turn).
+- **Rivals asking for quarter or a one on one:** your leaps and your wing's pass over a rival you have terms with or
+  one holding fire (only your own aim can hurt them); your wing's also pass over a bounty's ace.
+- **Fleet battles:** your leaps reach capital parts at your halved fire; your wing's do not (only you and the bombers
+  break them).
+- **"The first ship it hurts"** is read as the hit taking something off the ship struck: a hit an aegis bubble soaks
+  whole leaps nowhere.
+- `KIT_HOMING` is now `KIT_LANDS` (what a kit gun lands over its budget), as the arc's is not homing: **0.67** for an
+  enemy (at a weaving player beside two wingmen it lands x0.67 the pulse blasters' uncut; x1.006 with it).
+- **Allies take a cut of their own, `KIT_ALLY_LANDS.arccaster` 1.5.** The arena test (`tests/allyelites.test.js`)
+  reads the arc x0.89 to x1.08 the pulse blasters, but in a real squadron sector
+  (`tests/tools/wingfire.mjs`, paired fight by fight) an uncut wing shot down x1.28 (elite) and x1.24 (regular mates)
+  what it does on the roster three. With the cut: x1.03 (elite), x1.06 (rookie and regular mates), x1.08 (veteran).
+  The roster guns span x0.62 (scatter) to x1.25 (rail). `ELITE_WING_FIRE` and `MATE_FIRE` stand.
+- The look: each leap holds 0.08 s and fades. The bolt is as specced, a short spark: end on, it is hardly seen.
+- Boss fights have the arc among their loadouts (`tests/bosstimekit.js`); every boss stays in its band.
+- The Beam carbine redesign (PR 4) is not built, so nothing here assumes it.

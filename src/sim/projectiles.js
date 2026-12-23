@@ -11,7 +11,7 @@ export function createProjectiles(max = 400) {
     damage: 0, owner: 'player', life: 0, radius: 0,
     clearOf: null, // the capital hull its whole flight is known to miss (its own, fired clear of it): not tested again
     burst: 0,     // a shell bursts this far short of a ship it would pass (0: it must strike); walls still stop its `radius`
-    kind: 'bolt', // how it is drawn: bolt, pellet (scatter gun), slug (rail driver), needle (Needle gun) or barb (a barbshell's)
+    kind: 'bolt', // how it is drawn: bolt, pellet (scatter gun), slug (rail driver), needle (Needle gun), arc (Arc caster) or barb (a barbshell's)
     pierce: 1,    // ships it may still hit before it stops
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
     source: -1,   // the id of the ship that fired it (an enemy's, so a wingman knows its attacker); -1: none
@@ -20,6 +20,7 @@ export function createProjectiles(max = 400) {
     // A Needle dart's homing (see steer): the ship it curves toward (by `targetId`, so a recycled ship is never
     // chased), `turn` radians a second at most, while it lies within `seek` radians of its heading. null: none.
     target: null, targetId: -1, turn: 0, seek: 0,
+    leaps: 0, leap: 0, falloff: 0, // an arc's leaps from the first ship it hurts (see arc.js); 0: none
   }));
   const free = slots.slice().reverse();
 
@@ -40,7 +41,7 @@ export function createProjectiles(max = 400) {
   const api = {
     max,
     activeCount: 0,
-    spawn({ pos, vel, damage, owner, life, radius, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, burst = 0, clearOf = null }) {
+    spawn({ pos, vel, damage, owner, life, radius, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, leaps = 0, leap = 0, falloff = 0, burst = 0, clearOf = null }) {
       const s = free.pop();
       if (!s) return false;
       s.serial++;
@@ -64,6 +65,9 @@ export function createProjectiles(max = 400) {
       s.targetId = s.target ? s.target.id : -1;
       s.turn = turn;
       s.seek = seek;
+      s.leaps = leaps;
+      s.leap = leap;
+      s.falloff = falloff;
       api.activeCount++;
       return true;
     },

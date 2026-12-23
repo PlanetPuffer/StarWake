@@ -167,7 +167,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | Piece | State |
 |---|---|
 | PR 1 the Flak cannon retuned, the Needle gun, the harness frame | merged #229 |
-| PR 2 the Arc caster | building (`arc-caster`) |
+| PR 2 the Arc caster | built, PR open (not merged) |
 | PR 3 the Ricochet gun | next (after PR 2) |
 | PR 4 the Beam carbine redesigned (one held beam with a short warm-up) | next (any time, one primaries PR at a time) |
 
@@ -217,7 +217,7 @@ to #254, #256, #259, #261, #263.
 | Branch | What | Note |
 |---|---|---|
 | `duel-length` | #323, squadron duels that last (the owner's request), second round | then hangar command PR 2, alone in `world.js` |
-| `arc-caster` | New primaries PR 2 | to share its arc drawing with `pen-missile` (#329) |
+| `arc-caster` | New primaries PR 2, built, PR open (not merged) | to share its arc drawing with `pen-missile` (#329) |
 | `hive-ark` | The Hive-ark PR 1 | |
 | `prism-ironmaw` | Boss presence: the prism and the Ironmaw | turns the Ironmaw's damage growth back on |
 | `ironclad` | Side ships PR 3 | |
@@ -509,7 +509,7 @@ focus (the owner may reorder them):
    wingmen and enemies where they suit the ship (darts and strafers the Needle, strafers the Arc, gunboats the
    Ricochet, elite wingmen and mates all three): enemies from sectors 7, 9 and 11, allies from your rank, named pilots by
    tier. And the Flak cannon retuned to 2-3 bigger, wider shells, 3-4 s each, the same damage over a fight. One PR each,
-   built one at a time: PR 1 the flak, the Needle gun, the rank gate and the carriers' frame (merged #229); PR 2 the Arc caster; PR 3
+   built one at a time: PR 1 the flak, the Needle gun, the rank gate and the carriers' frame (merged #229); PR 2 the Arc caster (built, PR open); PR 3
    the Ricochet gun; PR 4 the Beam carbine redesigned (the owner's ruling, 2026-12-07: one held beam, opening at half
    damage and warm in 0.6 s at level 1 to 0.25 s at level 5, kept warm from target to target until you let go; no
    shield gain). Rejected: a rocket repeater, an ion repeater, a burst or flak-like explosive primary.

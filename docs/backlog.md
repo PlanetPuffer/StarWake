@@ -1910,3 +1910,15 @@ it), and add new deferred findings here in the PR that defers them.
 - The maelstrom wins 0 to 2 of 24 at sectors 8 to 20 against a scripted pilot taking half of every hit, with or without
   the growth.
 - The ringfort's far mines are drawn up to 1.7 times their size; their reach is not. An ordinary mine is still dark.
+
+## New primaries PR 2 (the Arc caster), from its build
+
+- **How often a leap lands.** The model takes `CHAIN_FINDS` 0.6. Seeded packs in `tests/arcsim.test.js` (a level-1
+  bolt, two leaps): 0.26 for 2 darts within 200, 0.56 for 4 within 250, 0.66 for 6 within 300. A lone ship: none.
+- **A leap chain starts only from a hit that takes something off the ship struck.** One an aegis bubble soaks whole
+  leaps nowhere.
+- **The arcs wash toward white over bright ground** (ice), so the side colours are hard to tell apart there; lowering
+  their brightness made them faint in space and did not help on ice.
+- **Merging with the penetration missile (PR #329):** its `src/render/chainarc.js` draws the same kind of jagged line
+  as `src/render/jagarcs.js`. Whichever lands second should make chainarc a call to `createJagArcs` (its 16 arcs, 3
+  strands, 12 pieces, grow 0.08, hold 0.45, step 0.08, amber, and a `Math.random` noise) and delete the copy.

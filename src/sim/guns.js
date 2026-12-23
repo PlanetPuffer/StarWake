@@ -3,12 +3,28 @@
 import { ITEMS, statsFor } from './arsenal.js';
 import { kindOf } from './matchups.js';
 
-const KIND = { pulse: 'bolt', scatter: 'pellet', rail: 'slug', needlegun: 'needle', beamcarbine: 'beamlet', massdriver: 'driver', acidsprayer: 'spray' };
+const KIND = { pulse: 'bolt', scatter: 'pellet', rail: 'slug', needlegun: 'needle', arccaster: 'arc', beamcarbine: 'beamlet', massdriver: 'driver', acidsprayer: 'spray' };
 /**
  * The kind of the burn an acid sprayer's droplet leaves on what it hurts (its `burn` a second for its `burnTime`, see
  * the world's sprayBurn): untyped, the acid eating in whatever the hull is, where the droplets themselves are acid.
  */
 export const SPRAY_BURN_KIND = null;
+/** The share of its leaps an arc finds a ship for, a leap needing the one before it: the harness's assumption (followOn). */
+export const CHAIN_FINDS = 0.6;
+
+/**
+ * What a gun with stats `stats` deals across all it reaches for each point of its strike: the Arc caster's strike and
+ * its leaps as often as they find a ship (CHAIN_FINDS); 1 for any other gun. The harness costs your gun by it and a
+ * kit's damage is divided by it (kits.js kitShot): one number for both.
+ */
+export function followOn(stats) {
+  let sum = 1, share = 1;
+  for (let k = 0; k < (stats.leaps ?? 0); k++) {
+    share *= CHAIN_FINDS * stats.falloff;
+    sum += share;
+  }
+  return sum;
+}
 const GOLDEN = Math.PI * (3 - Math.sqrt(5)); // the golden angle: sunflower spacing
 const DEG = Math.PI / 180;
 
@@ -17,7 +33,7 @@ const NO_GUN = Object.freeze({ fireRate: 1, range: 1, damage: 1, reach: Object.f
 
 /**
  * The primary `id` at `level`, armed: its catalogue numbers and the shot primaryShot refills every step. Projectiles
- * per pull, cone half-angle (degrees), its look and a Needle dart's homing never change, so they are set here; the ships each one may hit
+ * per pull, cone half-angle (degrees), its look a Needle dart's homing and an arc's leaps never change, so they are set here; the ships each one may hit
  * start at the catalogue's, which primaryShot adds a ship's Needle to. `ramp` (0–1) is how far the beam carbine has
  * focused or the mass driver spun up (see stepPrimary), on `rampTarget` (the carbine's: a ship id, or null).
  */
@@ -28,6 +44,7 @@ export function createPrimary(id, level) {
     shot: {
       period: 0, damage: 0, burn: 0, speed: 0, life: 0, pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[id], damageKind: kindOf(id),
       turn: st.turn ?? 0, seek: (st.seekCone ?? 0) * DEG, // a Needle dart's homing (see projectiles.js); 0 for any other gun
+      leaps: st.leaps ?? 0, leap: st.leap ?? 0, falloff: st.falloff ?? 0, // an arc's (see arc.js); 0 for any other gun
     },
   };
 }
