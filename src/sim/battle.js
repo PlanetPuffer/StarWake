@@ -76,11 +76,11 @@ export function defencesDown(cap) {
 
 /**
  * What capital `cap`'s guns do to its foe `foe`, as times their base (its `guns.scale`): raised by the foe's defences
- * down, lowered by its own engines down (its `drive`, the share standing), never below GUN_FLOOR. The main guns are
- * never broken, so a crippled capital fights on by the same rule (it once fell to the floor, which made crippling it
- * decide the battle).
+ * down, lowered by its own engines down (its `drive`, the share standing), never below GUN_FLOOR; a crippled capital's
+ * at GUN_FLOOR. The main guns are never broken.
  */
 export function gunScale(cap, foe) {
+  if (cap.crippled) return GUN_FLOOR;
   return Math.max(GUN_FLOOR, (1 + DEFENCE_GAIN * defencesDown(foe)) * (1 - ENGINE_LOSS * (1 - cap.drive)));
 }
 

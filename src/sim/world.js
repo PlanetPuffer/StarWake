@@ -102,7 +102,7 @@ import {
   BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BATTLE_ESCORT_OUT, BATTLE_ESCORT_SPREAD, FLEET_FIRE,
   OPENING_BAY, PART_REGEN_DELAY, SCATTER_GAP, YOUR_FIRE, battleDesign, gunScale, perkHull,
 } from './battle.js';
-import { ARRIVE_OUT, HOME_TIME, SQUADRON_AT, SQUADRON_MOST, STRIKER_FIRE, createStrike, enemySquadron, strikeQuarry, strikes } from './enemysquad.js';
+import { ARRIVE_OUT, HOME_TIME, SQUADRON_AT, SQUADRON_MOST, STRIKER_FIRE, createStrike, enemySquadron, strikeQuarry } from './enemysquad.js';
 import {
   FLEET_OUT, FLEET_OUT_MOST, HEAVY, createTask, createWar, fleetGroups, groupGap, loseShare, onDuty, postOf, rejoin, stepTasks, wasHit,
 } from './fleetjobs.js';
@@ -4717,6 +4717,7 @@ export function createSim({
       if (shooter?.task) amount *= FLEET_FIRE;
       if (shooter) wasHit(task, shooter);
     }
+    if (ship.strike) ship.strike.hitBy = (by === 'player' ? player : shipOf(source)) ?? ship.strike.hitBy;
     const fleetShot = by === null && battle?.ships.get(source)?.friendly === true;
     if (fleetShot) by = 'wing'; // your fleet's damage is your side's, its kills paid in full (see scoreWingKill)
     else if (by === null && source >= 0 && allies.has(source)) by = 'wing'; // what a Bloom ability brought fights for you: its kills are the wing's, as a call's are
@@ -6034,7 +6035,7 @@ export function createSim({
     const [bay] = baysNearest(w.flight.position), cap = sim.home.cap;
     if (bay === undefined) return false;
     w.dock = { cap, bay, phase: 'approach', point: mouthPoint(cap, cap.plan.bays[bay], APPROACH, new Vector3()) };
-    Object.assign(w.mind, { foe: null, doing: 'escort' });
+    Object.assign(w.mind, { foe: null, doing: 'escort', think: 0 }); // so, turned back, it takes a station or a fight at once
     emit({ type: 'allyRetreat', id: w.id, callsign: w.callsign, capital: cap.id, pos: w.flight.position.clone(), ...(called ? { called } : {}) });
     return true;
   }
@@ -6266,10 +6267,9 @@ export function createSim({
         e.dock = null;
         emit({ type: 'despawn', id: e.id });
       } else if (e.strike) {
-        const s = e.strike, hit = e.flying.hitAt > s.seen ? shipOf(e.flying.hurtBy) ?? (e.flying.hurtBy === player.id ? player : null) : null;
-        s.seen = e.flying.hitAt;
-        const quarry = strikeQuarry(e, battle.ours.cap, hit, sim.time, openPart);
-        e.order = quarry ? { quarry, spare: false } : null;
+        const s = e.strike, quarry = strikeQuarry(e, battle.ours.cap, sim.time, openPart);
+        s.order.quarry = quarry;
+        e.order = quarry ? s.order : null;
       }
     }
   }
@@ -6279,9 +6279,9 @@ export function createSim({
     const pilots = enemySquadron(squadronRng, { cast: sector.pilots.cast, mates: sector.squadron ?? [], sector: sim.sector ?? 1, side: cap.side });
     const at = home.clone().sub(cap.flight.position).setLength(ARRIVE_OUT).add(cap.flight.position);
     const { ships } = spawnFlight(pilots, at, lookRotation(at, home, new Quaternion()), null);
-    ships.forEach((e, i) => {
+    ships.forEach((e) => {
       e.pilot.broke = true; // hurt, they go home: they never break off on their own
-      if (strikes(i, ships.length)) e.strike = createStrike();
+      if (!e.pilot.sworn) e.strike = createStrike(); // one sworn goes for whom they swore at
     });
     battle.squad = { ships, stowed: [], strikers: new Set(ships.filter((e) => e.strike).map((e) => e.id)) };
   }

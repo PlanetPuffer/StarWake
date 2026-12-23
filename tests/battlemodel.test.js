@@ -1,6 +1,6 @@
 // The fleet battle's balance in the sim (the fleet battles design, §4 and "Built: PR 3"): the unaided battle, the
 // Compact's Meridian against the Hegemony's Bastion, is even whichever side you fly for and lasts about seven minutes;
-// a player's best play wins it, by more than average play; your rank tilts it by no more than about a sixth. Whole
+// players' win rates by how they fly, against the rival's squadron; your rank tilts it by no more than about a sixth. Whole
 // battles flown: the slowest tests of the suite, each battle a few seconds.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,19 +46,24 @@ test('unaided it lasts about seven minutes: six to nine', () => {
   for (const { length } of [...plain, ...hegemony]) assert.ok(length > 6 * 60 && length < 9 * 60, `${(length / 60).toFixed(1)} min`);
 });
 
-// That best play won by over 0.4 is retired (the fleet war design, "Decided by the owner"), and what replaces it, win
-// rates by pilot, is build 4's. Until then: best play still wins, does better than average play, and not at once. The
-// pilots really fly and shoot (see battlepilots.js; tests/tools/fleetwar.mjs flies as many battles as you ask).
-test("a player's best play wins, by more than average play does, but not instantly", (t) => {
-  const run = (hands) => ['compact', 'hegemony'].map((side) => flyBattle({ hands, side }));
-  const strong = run('strong'), average = run('average');
-  t.diagnostic(`strong: ${strong.map(said).join('; ')}`);
-  t.diagnostic(`average: ${average.map(said).join('; ')}`);
-  strong.forEach((r, i) => {
-    assert.ok(r.margin > 0, `won: ${said(r)}`);
-    assert.ok(r.margin > average[i].margin, `${said(r)}, average ${said(average[i])}`);
-    assert.ok(r.length > 3 * 60, `in ${(r.length / 60).toFixed(1)} min`);
-  });
+// Win rates by pilot (the fleet war design, §8): strong about 70%, average 50 to 55, weak 30, against the rival's named
+// squadron, over 24 battles a side each (tests/tools/fleetwar.mjs; the figures are in the spec's "Built"). The suite
+// flies a sample, the first SAMPLE seeds a side, and holds what a sample can: no walkover and none over at once, strong
+// play ahead of average and average of weak. Strong play still wins every battle, over the band: the owner's to decide.
+const SAMPLE = [1, 2, 3, 4];
+
+test('win rates by pilot, a sample: strong wins, average about half of them, weak fewer, none in under three minutes', (t) => {
+  const run = (hands) => ['compact', 'hegemony'].flatMap((side) => SAMPLE.map((seed) => flyBattle({ hands, side, seed })));
+  const [strong, average, weak] = ['strong', 'average', 'weak'].map(run);
+  const won = (rs) => rs.filter((r) => r.margin > 0).length;
+  for (const [name, rs] of [['strong', strong], ['average', average], ['weak', weak]]) {
+    t.diagnostic(`${name} won ${won(rs)} of ${rs.length}: ${rs.map(said).join('; ')}`);
+    for (const r of rs) assert.ok(r.over && r.length > 3 * 60, `${name} in ${(r.length / 60).toFixed(1)} min`);
+  }
+  assert.ok(won(strong) >= 5, `strong won ${won(strong)} of 8`);
+  assert.ok(won(average) >= 2 && won(average) <= 6, `average won ${won(average)} of 8`);
+  assert.ok(won(weak) >= 1 && won(weak) <= 4, `weak won ${won(weak)} of 8`);
+  assert.ok(mean(strong.map((r) => r.margin)) > mean(average.map((r) => r.margin)) && mean(average.map((r) => r.margin)) > mean(weak.map((r) => r.margin)));
 });
 
 // That the perks toughen your side's fleet is battlesim.test.js's; here only their bound. A Grand Marshal's tilt

@@ -171,7 +171,7 @@ export function stepCapital(cap, dt, boundary, toward = null, pace = 1, bodies =
   _was.copy(f.position);
   _wasTurn.copy(f.quaternion);
   if (cap.holding) return;
-  if (cap.crippled && !cap.battle) { // dead in space: its way slows away, and it rolls over about its length
+  if (cap.crippled) { // dead in space: its way slows away, and it rolls over about its length
     f.velocity.multiplyScalar(Math.exp(-DRIFT_DRAG * dt));
     f.quaternion.multiply(_home.setFromAxisAngle(NOSE, CRIPPLED_ROLL * dt));
     f.position.addScaledVector(f.velocity, dt);

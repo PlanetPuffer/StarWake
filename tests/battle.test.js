@@ -19,13 +19,13 @@ test('the defences are every part but bays and engines, counted down by their hu
   assert.equal(defencesDown(cap), 50 / 200);
 });
 
-test("a capital's guns scale up with its foe's defences down and down with its own engines lost, never below the floor, crippled or not", () => {
+test("a capital's guns scale up with its foe's defences down and down with its own engines lost, never below the floor; crippled at the floor", () => {
   const foe = { parts: [part('pdturret', 50, false), part('pdturret', 50)] };
   const cap = { crippled: false, drive: 1, parts: [] };
   assert.equal(gunScale(cap, { parts: [part('pdturret', 50)] }), 1);
   assert.equal(gunScale(cap, foe), 1 + DEFENCE_GAIN * 0.5);
   assert.equal(gunScale({ ...cap, drive: 0 }, { parts: [part('pdturret', 50)] }), Math.max(GUN_FLOOR, 1 - ENGINE_LOSS));
-  assert.equal(gunScale({ ...cap, crippled: true }, foe), gunScale(cap, foe), 'its engines and its foe count, crippled or not');
+  assert.equal(gunScale({ ...cap, crippled: true }, foe), GUN_FLOOR);
 });
 
 test("the rank perks make your side's fleet ships tougher: a tier, the bombers, an elite leader; a rival's none", () => {

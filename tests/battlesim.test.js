@@ -13,6 +13,7 @@ import { doorShut } from '../src/sim/capitaldoors.js';
 import { hullPoint } from '../src/sim/boss.js';
 import { DT, controls } from './simkit.js';
 import { battleSector, capitalsOf, fleetOf, fly, launched } from './battlekit.js';
+import { matesAt } from './handskit.js';
 import { breakPart } from './capitalkit.js';
 import { approach, flyIn } from './landingkit.js';
 import { LAUNCH_GUARD, bayModel, holdsAboard, takesIn } from '../src/sim/landing.js';
@@ -639,4 +640,17 @@ test('a fighter making for a bay that has missed its mouth lines up again, as yo
   e.dock.phase = 'in';
   fly(sim, DT);
   assert.equal(e.dock.phase, 'approach');
+});
+
+test('a mate turned back from a bay before ever keeping station flies on', () => {
+  const sim = opened({ squadron: matesAt('compact', 'regular', 2, 3) });
+  fly(sim, 5);
+  const w = sim.wing.find((x) => x.mate && !x.arrival);
+  Object.assign(w.mind, { spot: null, think: 5 }); // it has only ever fought
+  w.dmg.hull = 0.1 * w.dmg.hullMax;
+  fly(sim, DT);
+  assert.ok(w.dock, 'making for a bay');
+  w.dock = null; // no bay left to take it (see world.js stepHome)
+  w.dmg.hull = w.dmg.hullMax;
+  assert.doesNotThrow(() => fly(sim, 1));
 });

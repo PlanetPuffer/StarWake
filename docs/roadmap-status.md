@@ -288,6 +288,9 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 - *The fleet war (#302)*: three scripted pilots, untuned, still win 24 of 24 each (build 4's to end); unaided, one battle
   of 96 ends past 0.15 (0.18; build 4 rebalances); the two sphere counts were set again for 36 ships, as §11 asks (1,700 and
   2,000); the step is 1.6 to 1.8 of the 2.0 allowed, so builds 3 to 6 have little room; do six job marks help or clutter.
+- *The squadron (fleet war build 4, `war-rivals`)*: the strong scripted pilot still wins every battle (60 to 80% was
+  asked; average and weak are in band): which way, of the options in the fleet war spec's "Built"? Every one of their
+  pilots is a striker (the spec said half): is being hunted missed?
 - *The commander (#311)*, merged by the owner's word on 2026-12-22 with the miss below left to build 4: the three pilots still win 24 of 24 each (build 4's); unaided, three battles of 192 end past
   0.15 (0.18 at most); the step is about 1.5 of the 2.0 allowed. Is the news of what is coming enough, or too much?
 - *The dreadnought (#298)*: a pilot who stays by it and never dodges loses 510, 1,112 and 1,634 hull a minute by phase (86, 282

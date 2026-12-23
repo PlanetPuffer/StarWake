@@ -1,15 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { castFor, newWar } from '../src/sim/campaign.js';
+import { castFor, downedByYou, newWar } from '../src/sim/campaign.js';
 import { DUEL } from '../src/sim/duel.js';
-import { HOME_TIME, SQUADRON_AT, enemySquadron, strikes } from '../src/sim/enemysquad.js';
+import { HOME_TIME, SQUADRON_AT, enemySquadron } from '../src/sim/enemysquad.js';
 import { TIER_XP, settlePilots } from '../src/sim/pilots.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { createSim } from '../src/sim/world.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { capitalsOf, flying, fly } from './battlekit.js';
+import { DT } from './simkit.js';
+import { Vector3 } from 'three';
 import { matesAt } from './handskit.js';
 
 const war = () => newWar(3).campaign;
@@ -40,10 +42,6 @@ test('an elite fills a place the cast cannot, on no roster', () => {
   const made = squadron({ cast: castOfWar().slice(0, 1), mates: matesAt('compact', 'regular', 3, 3) });
   assert.deepEqual(made.map((p) => Boolean(p.reserve)), [false, true, true]);
   assert.deepEqual(made.slice(1).map((p) => p.callsign), ['ELITE', 'ELITE 2']);
-});
-
-test('every one of them is a striker', () => {
-  for (const n of [2, 3, 4]) assert.ok(Array.from({ length: n }, (_, i) => strikes(i, n)).every(Boolean), `${n}`);
 });
 
 /** A battle of a war: you for the Compact with two regular mates, the war's rivals to meet. */
@@ -152,4 +150,25 @@ test('their squadron leaves with their beaten fleet, and none arrives once the b
   assert.equal(lost.battleOver, 'lost');
   fly(lost, SQUADRON_AT);
   assert.equal(rivals(lost).length, 0);
+});
+
+test('a striker you shoot turns on you; one sworn goes for no part', () => {
+  const cast = castOfWar().map((p, i) => ({ ...p, owes: i === 0 ? 'you' : undefined }));
+  const sim = battle({ pilots: { cast, due: [], forced: false } });
+  arrivedAt(sim);
+  fly(sim, 3);
+  const [sworn, striker] = rivals(sim);
+  assert.equal(sworn.strike, undefined);
+  assert.equal(striker.order.quarry.mount.host, capitalsOf(sim).ours);
+  const at = striker.flight.position.clone(), from = at.clone().add(new Vector3(0, 0, 60));
+  sim.player.flight.position.copy(from);
+  sim.projectiles.spawn({ pos: from, vel: at.sub(from).setLength(900), damage: 1, owner: 'player', life: 1, radius: 2 });
+  assert.ok(fly(sim, 1, () => true) !== null);
+  fly(sim, DT);
+  assert.equal(striker.order?.quarry, sim.player);
+});
+
+test("a rival downed in a battle counts for no line in the war's tally", () => {
+  const log = (battle) => ({ downed: { how: 'brokeUp', by: 'you', ...(battle ? { battle: true } : {}) } });
+  assert.equal(downedByYou({ a: log(true), b: log(false) }), 1);
 });

@@ -1088,3 +1088,13 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] Is it too hard? A pilot who never dodges now sometimes dies with a fully fitted ship.
 - [ ] Is the burst enough warned when you face away from it (sound only)?
 - [ ] On your MacBook: any more heat during a burst?
+
+## Fleet war build 4: an enemy that competes
+
+`npm run shot -- warrivals --sector 8 --gpu --sheet` shows it staged. Seen as stills, not flown by hand.
+
+- [ ] Play a few battles for each side: do they feel contested, and can you lose one without it feeling unfair?
+- [ ] At 1:00, is their squadron's arrival noticeable enough (news for a pilot with no history, a hail for a rival)?
+- [ ] Their pilots all go for your capital unless you hit them or one is sworn: do you miss being hunted?
+- [ ] A rival goes home hurt and returns: does `<callsign> PULLS OUT` read right?
+- [ ] Lose a battle: is the card and the way out clear?

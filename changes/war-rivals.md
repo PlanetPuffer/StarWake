@@ -6,11 +6,12 @@
 
 ### Changed
 
-- **Fleet battles are much closer, and can be lost.** A capital that is crippled keeps turning and firing, engines
-  matter less to its guns, and the other side's squadron works against you.
+- **Fleet battles are much closer, and can be lost.** A capital with no engines still turns to bring its guns to
+  bear, turrets and engines shot off change the gun duel less, and the other side's squadron works against you.
 - A rival shot down in a fleet battle is in their history but misses no run: the battle counts once in the war.
 - No quarter and no one on one in a fleet battle.
 
 ### Fixed
 
 - **A fleet fighter no longer jams on its capital's hull beside a bay's mouth**: it lines up again, as your wing does.
+- **No crash when a wingman heading for a bay is turned back** before it had ever kept station.

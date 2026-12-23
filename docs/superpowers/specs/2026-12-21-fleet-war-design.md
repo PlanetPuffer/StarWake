@@ -430,3 +430,55 @@ Rulings, and where it leaves the design:
   added to §6's: `INTERCEPTORS AFTER YOU`.
 - **Left for hangar command**: §6's "your own commander sees what you order from the bay and plans round it". There is nothing to
   order yet.
+
+### Build 4: an enemy that competes (branch `war-rivals`)
+
+§7 and §8's dials. `src/sim/enemysquad.js` (pure) holds the squadron's numbers and rules; the world flies it
+(`stepRivals`). Checks: `tests/enemysquad.test.js`, `battlesim.test.js`, a sample of the win rates in
+`battlemodel.test.js`, `node tests/tools/fleetwar.mjs`, `npm run shot -- warrivals`.
+
+**Final numbers**: `STRIKER_FIRE` 7 (the prototype tried ×2), `DEFENCE_GAIN` 0.5 (from 0.7; §8 listed 0.8),
+`ENGINE_LOSS` 0.25 (from 0.5), your guns ×0.5, tier your mates' average, `HOME_TIME` 20.
+
+**Win rates** (sector 8, two regular mates, 24 battles a side; won, mean margin for the Compact / the Hegemony):
+
+| Pilot | Tuned seeds 1 to 24 | Fresh seeds 101 to 124 | Before (build 3) |
+|---|---|---|---|
+| strong | 24, 24 of 24; +0.56 / +0.78 | 24, 24; +0.61 / +0.75 | all; +0.89 / +0.98 |
+| average | 11, 14 (52%); +0.02 / +0.07 | 15, 12 (56%); +0.12 / +0.08 | all; +0.35 / +0.43 |
+| weak | 7, 4 (23%); -0.19 / -0.15 | 10, 6 (33%); -0.08 / -0.11 | all; +0.24 / +0.25 |
+
+No battle ends in under five and a half minutes. Your mates are shot down 0 to 0.6 times a battle, their rivals about
+twice against a strong pilot and once against a weak one (the harness never loses you).
+
+**The strong pilot wins every battle, over the 60 to 80% asked; the owner decides what next.** Over thirty mixes of
+these dials were tried and none held all three bands: the strong pilot's mean margin sits far above the average one's at
+every setting, and lowering both gains toward 0 brings every pilot to a coin flip together. A strong pilot cripples the
+rival's capital early and its guns fall to the floor. Options: let a crippled battle capital fight on by the tug of war
+(tried: the strong pilot's margins about halve and it still wins all, so the other dials would be tuned again); a handicap
+that sets in only on a lead; or accept it.
+
+**Unaided** (no squadrons), 96 battles a side: none past 0.15 (0.14 at most), mean +0.035 / -0.020, 6.4 to 7.4 min.
+The Meridian ends ahead in about 80 of 96 flown for the Compact and 30 of 96 for the Hegemony, by little.
+
+**The step** (§10), 18 a side out with four mates and four rivals against none of either, seven rounds in turn: 1.96
+against 1.98 times the prism's, on a loaded machine. The squadrons cost nothing that can be measured; the machine's load
+moves the ratio more than anything here. The limit stays 2.0.
+
+Rulings, and where it leaves the design:
+
+- **Every one of their squadron is a striker**, not half: with half, an average pilot won two thirds and a weak one half.
+  A sworn pilot is none, and goes for whom they swore at. A striker hit from near turns on the shooter a while, as a
+  fleet ship does (your own shots included).
+- **The squadron comes only in a war** (a sector with the war's pilots): the unaided battle has none. With nobody of the
+  cast fit, elites fill it.
+- **In a battle a flight has no nerve**: no rival pulls out or breaks off, none asks quarter or calls you out. Hurt to
+  the retreat mark it goes home to a standing bay and is out 20 s later, repaired; a sworn one never does. One whose bay
+  is destroyed with it aboard is lost. When their fleet is beaten they warp out; when yours is, they stay with their fleet.
+- **A rival shot down in a battle** goes in their history (and yours) and misses no run: no roll, no nemesis fall, no
+  line moved. They are out for the rest of the run, and what they remember of it stands.
+- **A striker on a part** comes at it from in front of its face and breaks away short of the hull.
+- **A battle capital with no engines still turns**, at half rate, on its thrusters: it otherwise could not bring its guns
+  to bear for the rest of the fight.
+- **Fleet fighters line up again** when they miss a bay's mouth, by the routine your wing and the rivals use.
+- **"Attack" sending your mates at your `NEXT`** is not built: hangar command PR 2 brings it.

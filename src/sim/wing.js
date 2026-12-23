@@ -624,7 +624,7 @@ export function wingControls(w, sim, dt) {
   let c;
   let goal = null;
   forwardOf(f.quaternion, _fwd);
-  if (m.foe?.mount?.host.capital) {
+  if (w.strike && m.foe?.mount?.host.capital) {
     c = partRun(w, sim, dt, speed, reach);
     goal = { position: m.foe.flight.position, reach: m.foe.radius, floor: LOW_CLEARANCE };
   } else if (m.foe) {
