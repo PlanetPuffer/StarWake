@@ -99,6 +99,17 @@ export const SCENES = {
     for (let k = 0; k < 30; k++) { for (const [ship, p] of pose) { ship.flight.position.copy(p); ship.flight.velocity.set(0, 0, 0); } sw.advance(1 / 60); }
   }`),
   wrecks: SPACE('wrecks', 8),
+  incursion: `if (!sw.jumpToSector(12, { planet: false, twist: null, battle: null, capital: null, territory: { kind: 'rival', sides: ['bloom'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
+    { // a Bloom incursion's whole last wave, as many as it brings, close ahead of you
+      const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+      s.invincible = true;
+      for (let i = 0; i < 40 && s.waveIndex < s.waveTotal - 1; i++) { s.killAllEnemies(); s.skipWave(); sw.advance(1); }
+      sw.advance(12); // the wave all in
+      const all = s.enemies.filter((e) => e.alive && !e.friendly);
+      if (all.length < 8) throw new Error('only ' + all.length + ' creatures');
+      const pose = all.map((e, i) => [e, f.position.clone().add(new V((i % 6) * 14 - 35, Math.floor(i / 6) * 9 - 12, -(45 + (i % 4) * 14)).applyQuaternion(f.quaternion))]);
+      for (let k = 0; k < 30; k++) { for (const [e, p] of pose) { e.arrival = 0; e.flight.position.copy(p); e.flight.velocity.set(0, 0, 0); } sw.advance(1 / 60); }
+    }`,
   pack: SPACE('belt', 4, `{ // the Shepherd with its drone pack out after a ship ahead, their bolts in the air
     sw.progress.fleet.shepherd = { tracks: { hull: 5, engines: 5, boost: 5, tractor: 1, rate: 5, range: 5, damage: 5, hangar: 5 }, secondarySlots: 1, moduleSlots: 1 };
     sw.run.ship = 'shepherd';
