@@ -10,17 +10,20 @@ import { hostile } from './sides.js';
 
 /** The nests you guard. */
 export const NESTS = 4;
+/** The most spitters at each of its sites, where that site's guards would stand. */
+export const SPITTERS = 2;
 const WAVE_MOST = 2;               // after the first, at most this many dropships come down together…
 const FIRST_WAVE = 6;              // …the first this long after you arrive (s)…
-export const FLIER_GAP = [13, 19]; // the attackers' fliers come this often (s): the landing force is most of the fight
+export const FLIER_GAP = [16, 24]; // the attackers' fliers come this often (s): the landing force is most of the fight
 export const WAVE_GAP = 50;        // …each next one this long after the last, or REST after the last one's force is gone
 const REST = 5;
 
 const NEAR = [150, 230];           // a beachhead stands this far from the nest it is after…
-const TRIES = 40, FURTHER = 70;     // (this many places tried round each, then as many this much further out)
+const TRIES = 40, FURTHER = 70;    // (this many places tried round each, then as many this much further out, RINGS times in all)
+const RINGS = 6;
 const CLEAR_OF = 120;              // …and at least this from every other
-export const SPOT_ROOM = 48;       // the ground a beachhead takes up, round its middle
-const APART = 21;                  // its gun and its burner stand this far either side of that middle
+export const SPOT_ROOM = 52;       // the ground a beachhead takes up, round its middle
+export const APART = 26;           // its gun and its burner stand this far either side of that middle
 
 const GLIDE = 900;                 // a dropship starts its glide this far off its spot…
 const GLIDE_TIME = 20;             // …and takes this long over it (s)…
@@ -42,13 +45,13 @@ export const BURN_TIME = 15;
 const COOL_TIME = 25;              // a fire whose burner is down cools over this long (s), to a last glow of its embers
 const EMBERS = 0.15;
 
-const HATCH = [14, 22];            // a nest hatches this often (s), while its last young is gone…
+const HATCH = [20, 30];            // a nest hatches this often (s), while its last young is gone…
 const SPORES = 0.4;                // …a spore this often, else a skimmer
 const KEEP = 90;                   // the young circle their nest this far out and up, at KEEP_SPEED radians a second…
 const KEEP_SPEED = 0.5;
 const KEEP_REACH = 520;            // …and take no one further than this from it
 const LOOK = 0.5;                  // a spitter looks for what to shoot this often (s)…
-const SPIT_REACH = 600;            // …within this…
+const SPIT_REACH = 520;            // …within this…
 const SPIT_CONE = Math.cos((68 * Math.PI) / 180); // …and this of straight up from it
 
 /** The dropships that come down over sector `s` (its place on the curve): all of them by sector 6, so the steps past it are the sectors' own. */
@@ -72,16 +75,16 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /**
  * The spots `count` beachheads land on, `{ x, z }`: each NEAR its nest (`nests`, `[{ x, z }]`, taken in turn from site to
  * site) and CLEAR_OF the rest, on ground `level(x, z, room)` says takes it, apart from each other; where nothing near
- * its nest will do, near the next, then FURTHER out from each.
+ * its nest will do, FURTHER out from it, and only then round the next: a site no fire comes to could not be lost.
  */
 export function planSpots(rng, count, nests, level) {
   const spots = [];
   const free = (p) => nests.every((n) => flat(n, p) >= CLEAR_OF) && spots.every((s) => flat(s, p) >= 2 * SPOT_ROOM) && level(p.x, p.z, SPOT_ROOM);
   for (let i = 0; i < count; i++) {
     let found = null;
-    for (let out = 0; out < 4 && !found; out++) {
-      for (let k = 0; k < nests.length && !found; k++) {
-        const nest = nests[(i + k) % nests.length];
+    for (let k = 0; k < nests.length && !found; k++) {
+      const nest = nests[(i + k) % nests.length];
+      for (let out = 0; out < RINGS && !found; out++) {
         for (let t = 0; t < TRIES && !found; t++) {
           const a = rng.range(0, Math.PI * 2), d = rng.range(...NEAR) + out * FURTHER, p = { x: nest.x + Math.cos(a) * d, z: nest.z + Math.sin(a) * d };
           if (free(p)) found = p;

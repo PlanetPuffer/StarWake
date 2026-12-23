@@ -1182,11 +1182,11 @@ export function defendWaves(s, { kind = STOCK.kind, held, side, lift = 0, mates 
 /**
  * The spitters and the nests' young, as the model takes them, measured in the sim (tests/tools/groundlanded.mjs:
  * sectors 4, 8 and 12): the hull and shield they take off the attackers a second, by attacker, over the wing's growth.
- * The least of the three sectors, a sector's spitters growing from two to six.
+ * The mean of the three, as the station's is: 9.3 to 13.0 against the Compact, 8.4 to 11 against the Hegemony.
  */
-export const GROUND_LANDED = Object.freeze({ compact: 8, hegemony: 6.5 });
-/** …and they draw the quarry roles off you as this many ships beside you would (see onYou), the least measured. */
-export const GROUND_BESIDE = 0.6;
+export const GROUND_LANDED = Object.freeze({ compact: 11.3, hegemony: 10 });
+/** …and they draw the quarry roles off you as this many ships beside you would (see onYou), measured the same way (0.5 to 1.0). */
+export const GROUND_BESIDE = 0.8;
 
 /** The hull and shield of every ship in `plans`, untyped: what GROUND_LANDED is measured against. */
 const toughnessOf = (plans, raiders) => sumOf(plans, `toughness ${raiders}`, () => plans.reduce((n, { waves }) => n + waves.reduce((m, groups) => m + groups.reduce((k, g) => k + shipsOf(g).reduce((j, [role, count, rank]) => {
@@ -1197,13 +1197,14 @@ const toughnessOf = (plans, raiders) => sumOf(plans, `toughness ${raiders}`, () 
 /** The surface leg of a home sector `s` held as `{ territory, mix, ground: true }` for a Bloom pilot with `brood`, as sectorWaves gives a sector's waves. */
 export function groundWaves(s, { kind = STOCK.kind, held, brood = [], edge = edgeOf('bloom') }) {
   const { territory, mix } = held;
-  const plans = remember(`ground plans ${s} ${JSON.stringify(territory)}`, () => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
+  const often = (WAVE_GAP / mid(FLIER_GAP)) * (1 + broodWave(brood)); // more with a brood beside you, as the world has it
+  const plans = remember(`ground plans ${s} ${often} ${JSON.stringify(territory)}`, () => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
     const rng = createRng(seed).fork('ground fliers');
     const air = surfaceMix(s, env, 'alien', territory, 'bloom').filter(([role]) => role !== 'mimic' && role !== 'barbshell'), sum = air.reduce((n, [, p]) => n + p, 0);
     const fliers = () => { const role = pickRole(rng, air.map(([r, p]) => [r, p / sum])); return { role, count: packOf(role) }; };
     return { env, waves: planLanding(s).waves.map((n) => [
       { role: 'dropship', count: n }, { role: 'flak', count: n, fenced: true }, { role: 'burner', count: n, fenced: true },
-      ...Array.from({ length: Math.round(WAVE_GAP / mid(FLIER_GAP)) }, fliers),
+      ...Array.from({ length: Math.floor(often + rng.next()) }, fliers),
     ]) };
   })));
   return measureWaves(s, plans, { kind, territory, mix, wingmen: 0, lift: 0, brood, charge: GROUND_BESIDE, defended: territory.sides[0], you: 'bloom', edge });

@@ -26,11 +26,12 @@ const hover = (sim) => {
 
 for (const side of ['compact', 'hegemony']) {
   for (const sector of [4, 8, 12]) {
-    const landed = [], beside = [];
+    const landed = [];
+    let mine = 0, picks = 0;
     for (let seed = 1; seed <= seeds; seed++) {
       const sim = groundSim({ seed, sector, territory: { kind: 'yours', sides: [side] }, invincible: true });
       const kept = sim.enemies.filter((e) => e.friendly && e.grounded), was = new Map();
-      let dealt = 0, seconds = 0, mine = 0, picks = 0;
+      let dealt = 0, seconds = 0;
       while (seconds < SECONDS) {
         hover(sim);
         for (const e of kept) e.dmg.hull = e.dmg.hullMax;
@@ -49,7 +50,6 @@ for (const side of ['compact', 'hegemony']) {
         }
       }
       landed.push(dealt / seconds / wingGrowth(sim.difficulty.damage));
-      if (picks) beside.push((picks / Math.max(mine, 1) - 1) / QUARRY_YOU);
     }
     const lost = [], first = [];
     for (let seed = 1; seed <= seeds; seed++) {
@@ -63,6 +63,6 @@ for (const side of ['compact', 'hegemony']) {
         }
       }
     }
-    console.log(`${side.padEnd(9)} sector ${String(sector).padStart(2)}: lands ${mean(landed).toFixed(2)}/s (${landed.map((x) => x.toFixed(1)).join(' ')}), beside ${mean(beside).toFixed(2)}; undefended: first nest at ${mean(first).toFixed(0)} s, lost at ${lost.length ? mean(lost).toFixed(0) : '-'} s (${lost.length}/${seeds}); fires ${fireKind(side, 'dropship') ?? 'untyped'}`);
+    console.log(`${side.padEnd(9)} sector ${String(sector).padStart(2)}: lands ${mean(landed).toFixed(2)}/s (${landed.map((x) => x.toFixed(1)).join(' ')}), beside ${((picks / mine - 1) / QUARRY_YOU).toFixed(2)}; undefended: first nest at ${mean(first).toFixed(0)} s, lost at ${lost.length ? mean(lost).toFixed(0) : '-'} s (${lost.length}/${seeds}); fires ${fireKind(side, 'dropship') ?? 'untyped'}`);
   }
 }

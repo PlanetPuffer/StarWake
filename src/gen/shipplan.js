@@ -61,7 +61,7 @@ export const ROLE_RADIUS = {
   // The hostile satellites, anchored in space (twice the size they first came at).
   relay: [16, 19], tender: [14, 17],
   freighter: [9.5, 10.5], // the distress call's allied freighter
-  dropship: [15.5, 17], burner: [8, 9.5], // the landing force on a Bloom pilot's own ground: the freighter's hull grown and armoured; the rig it sets down
+  dropship: [21, 23], burner: [8, 9.5], // the landing force on a Bloom pilot's own ground: the freighter's hull grown and armoured; the rig it sets down
   station: [44, 48], // your side's station in a defend sector (see sim/defend.js): about four freighters across
 };
 

@@ -38,7 +38,7 @@ import { createStaying, seal, stepStaying } from './staying.js';
 import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
-import { FLIER_GAP, NESTS, createLandingForce, planLanding, planSpots } from './landingforce.js';
+import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
 import { alienWorld, homeGround, raiderSide } from './territory.js';
 import { MAX_FIELD_ROOM, fieldRoom, isSquadron, wingOf } from './sectormix.js';
 import { isObjective, settleObjective } from './objectives.js';
@@ -933,13 +933,14 @@ export function createSim({
   // given, as before the flow was drawn): with none it opens in orbit, the descent open at once (see openStraightDown).
   const spaceWaves = sector?.planet === true ? sector.spaceWaves ?? 1 : null;
   const straightDown = (stage ?? 'space') === 'space' && !terrain && spaceWaves === 0;
+  const broodShare = 1 + broodWave(sector?.brood?.map((m) => m.stage) ?? []); // the waves, and your own ground's fliers, larger with a brood beside you
   // The sector's waves as mix `of` has them: its own, and a wing grown by your orders (see bayorders.js).
   const planFor = (of) => planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
     finale,
     spaceWaves, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
     territory, mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
     reaverRng: createRng(seed).fork('reaver'), veterans, you: ship.side,
-    weight: 1 + broodWave(sector.brood?.map((m) => m.stage) ?? []), // larger with a brood beside you
+    weight: broodShare,
   });
   const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !interception ? planFor(mix) : [];
   // A flight of the rival roster, drawn in space on its own stream (see seating.js); none on a surface. `sim.flight`.
@@ -1935,11 +1936,16 @@ export function createSim({
     const stand = (role, p, as) => sim.spawnGround(role, p.x, p.z, r.int(0, 0xffffffff), { objective: false, friendly: true, ...as });
     const nests = sites.map((s) => s.targets.map((t) => Object.assign(stand(t.role, t, { required: true }), { nest: true })));
     const inTurn = nests.flatMap((_, k) => nests.flatMap((site) => site.slice(k, k + 1))); // a nest of each site in turn
-    const spitters = sites.flatMap((s) => s.guards.map((g) => stand('spitter', g, { guard: true })));
+    const spitters = sites.flatMap((s) => s.guards.slice(0, SPITTERS).map((g) => stand('spitter', g, { guard: true })));
     placeStructures();
     const plan = planLanding(curve), up = new Vector3();
+    const level = (x, z) => terrain.normalAt(x, z, up).y >= TARGET_LEVEL;
+    const round = (x, z) => { // where its gun and its burner may stand, whichever way it faces
+      for (let a = 0; a < 8; a++) if (!level(x + APART * Math.cos((a * Math.PI) / 4), z + APART * Math.sin((a * Math.PI) / 4))) return false;
+      return true;
+    };
     const spots = planSpots(createRng(seed).fork('landing spots'), plan.total / 2, inTurn.map((e) => e.flight.position), (x, z, room) => Math.hypot(x, z) <= TARGET_FIELD
-      && terrain.normalAt(x, z, up).y >= TARGET_LEVEL && levelFootprint(x, z) && sim.clearings.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + room));
+      && level(x, z) && round(x, z) && levelFootprint(x, z) && sim.clearings.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + room));
     for (const s of spots) sim.clearings.push({ x: s.x, z: s.z, r: SPOT_CLEAR });
     sim.objective = { total: 2 * spots.length, left: 2 * spots.length, done: false, escaped: 0, bonus: 0, deduction: 0, nests: { total: inTurn.length, left: inTurn.length }, lost: false };
     const looks = createRng(seed).fork('landing looks'), paint = convoyPaint(looks, raiders, surface.biome);
@@ -9702,7 +9708,7 @@ export function createSim({
     if (fieldMax - freeEnemies() < roomFor(nextFlier, packOf(nextFlier))) return;
     if (sim.spawnGroup(nextFlier).length === 0) return; // no clear spot this step
     nextFlier = null;
-    sim.spawnTimer = rng.range(...(sim.landing ? FLIER_GAP : SURFACE_GAP)) * (sim.calls ? RADAR_GAP : 1);
+    sim.spawnTimer = (rng.range(...(sim.landing ? FLIER_GAP : SURFACE_GAP)) * (sim.calls ? RADAR_GAP : 1)) / (sim.landing ? broodShare : 1);
   }
 
   /**

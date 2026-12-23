@@ -6,7 +6,7 @@ const NOZZLES = 6;              // a burner's (see gen/shipplan.js)
 export const TONGUES = 2;       // from each nozzle, one inside the other
 const LENGTH = 15, WIDTH = 3.4; // a tongue's, at its fullest
 const DROOP = 0.12;             // it leans down to the ground by this much of its length
-const HOT = new THREE.Color(3.2, 1.7, 0.5), EDGE = new THREE.Color(1.5, 0.28, 0.03);
+const HOT = new THREE.Color(1.5, 0.62, 0.13), EDGE = new THREE.Color(0.9, 0.13, 0.01);
 
 const ROAR_REACH = 420; // a burner's fire is heard from this near it
 

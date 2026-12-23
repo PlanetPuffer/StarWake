@@ -2,7 +2,8 @@
 // that comes down on them, its burners' fire, and how the objective is won and lost.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BURN_TIME, NESTS, landings, landingWaves, planLanding } from '../src/sim/landingforce.js';
+import { broodWave, sectorBrood, starterBrood } from '../src/sim/brood.js';
+import { BURN_TIME, FLIER_GAP, NESTS, landings, landingWaves, planLanding } from '../src/sim/landingforce.js';
 import { groundSim, kill } from './groundkit.js';
 import { DT, controls } from './simkit.js';
 
@@ -135,6 +136,22 @@ test('a nest hatches a spore or a skimmer now and then, on your side and out of 
   const young = sim.enemies.filter((e) => e.alive && e.friendly && !e.grounded);
   assert.ok(young.length > 0);
   assert.ok(young.every((e) => e.keeps && ['spore', 'skimmer'].includes(e.role)));
+});
+
+test('a brood beside you brings the fliers more often, by what the waves of space grow with it', () => {
+  const stages = ['grown', 'grown', 'elder'];
+  const gaps = (brood) => {
+    const sim = groundSim({ brood });
+    return Array.from({ length: 12 }, () => {
+      for (const e of sim.enemies) if (!e.grounded && !e.nest && !e.friendly) e.alive = false; // so each group fits
+      sim.spawnTimer = 0;
+      sim.step(DT, controls(sim));
+      return sim.spawnTimer;
+    });
+  };
+  const alone = gaps(null), flown = gaps(stages.map((stage, i) => ({ ...sectorBrood(starterBrood(1).map((m) => ({ ...m, picked: true })), 1)[0], id: i + 1, stage })));
+  assert.ok(alone.every((g) => g > FLIER_GAP[0] - DT && g <= FLIER_GAP[1]), alone.join(' '));
+  assert.ok(flown.every((g) => g <= FLIER_GAP[1] / (1 + broodWave(stages))), flown.join(' '));
 });
 
 test('a navy pilot on the alien world meets the Bloom as before: no nest theirs, no landing force', () => {

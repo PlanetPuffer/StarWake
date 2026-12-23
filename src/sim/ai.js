@@ -361,14 +361,14 @@ export const ROLE_STATS = {
   // The landing force's dropship over a Bloom pilot's own ground (see landingforce.js, which flies it down and up again):
   // a freighter's hull and slow flight in armour, two domes firing whichever way it faces.
   dropship: {
-    class: 'armoured', hull: 240, shield: 60, fireInterval: 0.7,
+    class: 'armoured', hull: 240, shield: 90, fireInterval: 0.7,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 42, minSpeed: 8, accel: 16, pitchRate: 0.5, yawRate: 0.9, rollRate: 0.8, alignRate: 1.4 },
   },
   // Ground targets never fly (the world sets them on the ground).
   generator: { class: 'structure', big: true, hull: 320, shield: 120, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   flak: FLAK_STATS,
   spitter: { ...FLAK_STATS, class: 'creature', creature: true },
-  burner: { class: 'structure', big: true, hull: 160, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // its fire is landingforce.js's
+  burner: { class: 'structure', big: true, hull: 200, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // its fire is landingforce.js's
   // The ground defenses: each acts through `act` (see the world), so none fires bolts.
   battery: { class: 'structure', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   beamtower: { class: 'structure', big: true, hull: 150, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
