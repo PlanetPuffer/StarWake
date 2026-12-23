@@ -19,6 +19,7 @@ const { TUNING_DEFAULTS } = await import('../src/sim/tuning.js');
 const { DEFAULT_LOADOUT } = await import('../src/sim/loadout.js');
 const { STRUCTURES } = await import('../src/gen/sites.js');
 const { buildersOf } = await import('../src/gen/sidekits.js');
+const { castOf, newWar } = await import('../src/sim/campaign.js');
 
 const DT = 1 / 60;
 const W = 640, H = 400; // the canvas, in device pixels
@@ -270,5 +271,15 @@ test('a capital ship show, settled, holds the whole ship in the middle of the pr
       }
       view.dispose();
     }
+  }
+});
+
+test("a named pilot's show draws their ship, where it flies", () => {
+  for (const pilot of newWar(1).campaign.rosters.hegemony.map(castOf)) {
+    const view = createShowView({ pilot, ship: BASE_SHIP, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
+    play(view, 6);
+    const [e] = view.show.staged.ships;
+    assert.ok(inView(onScreen(view.camera, e.flight.position)), `${pilot.callsign}: out of view`);
+    view.dispose();
   }
 });

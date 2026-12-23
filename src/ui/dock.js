@@ -37,7 +37,7 @@ import {
   masteryPanel, pinLayout, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
 } from './dockmodel.js';
 import { scoreText } from './hud.js';
-import { dossier, pilotTiles, rosterTiles } from './pilotsmodel.js';
+import { dossier, pilotShown, pilotTiles, rosterTiles, shownPilot } from './pilotsmodel.js';
 import { MATE_STAKES, mateUpgrades, squadPicker, warPages } from './squadmodel.js';
 import { warTabView } from './frontmapmodel.js';
 import { drawFrontMap, mapTitle } from './frontmap.js';
@@ -196,7 +196,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   let variant = 0;      // which of its variants (encounterVariants) the preview shows
   let phase = 1;         // which of a boss's phases its show is staged in
   let cardEntry = null;  // the entry whose card the pane last drew, so a new one's card starts at its top
-  let pilotPick = null;  // the Pilots pages' chosen pilot (`pilot:<id>`), whose dossier the pane draws in the entry's place while their page is shown, or null
+  let pilotPick = null;  // the Pilots pages' chosen pilot (`pilot:<id>`), or null: the first of the page shown (see pilotOnShow)
   let warPick = null;    // the War tab's chosen pilot (`pilot:<id>`), whose dossier it draws under the rosters, or null
   let warSlid = false;   // whether the War tab's line has slid from where it stood since the dock opened
   let warPage = 'front'; // the War tab's page shown (see squadmodel.js warPages)
@@ -320,17 +320,25 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   /** The chosen entry's variants, as its page's side builds it (none with no entry). */
   const variantsOf = () => (entry ? encounterVariants(entry, seen.elites, entrySideOf()) : []);
 
+  /** The pilot a Pilots page shows in the pane, in the entry's place (`pilot:<id>`): null on any other page, or with none. */
+  function pilotOnShow() {
+    const shown = pageOf(page);
+    return shown.kind === 'pilots' ? shownPilot(pilotTiles(progress, shown.side).tiles, pilotPick) : null;
+  }
+
   /**
    * The chosen entry's show at its current variant and phase (or nothing), against your ship as it would launch:
    * staged afresh only when one of those, the ship or the loadout changed.
    */
   function updateShow() {
-    const id = entry, shown = variantsOf()[variant], ship = shipStats(progress, flown);
-    const key = JSON.stringify(['show', id, shown?.key ?? null, phase, ship, draft]);
+    const tile = pilotOnShow(), ship = shipStats(progress, flown);
+    const pilot = tile && pilotShown(progress, tile).pilot;
+    const id = pilot ? null : entry, shown = pilot ? null : variantsOf()[variant];
+    const key = JSON.stringify(['show', id, shown?.key ?? null, phase, pilot, ship, draft]);
     if (key === shownKey) return;
     shownKey = key;
-    const staging = { id, variant: shown, phase, ship, loadout: draft, tuning };
-    if (shown) preview.play((compile) => createShowView({ ...staging, compile }));
+    const staging = { id, variant: shown, phase, pilot, ship, loadout: draft, tuning };
+    if (pilot || shown) preview.play((compile) => createShowView({ ...staging, compile }));
     else preview.clear();
   }
 
@@ -365,16 +373,16 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
 
   /** The variant bar: the chosen entry and the variant shown, with arrows either side when it has several. */
   function drawBar() {
-    const variants = variantsOf();
+    const tile = pilotOnShow(), variants = tile ? [] : variantsOf();
     prevArrow.hidden = nextArrow.hidden = variants.length < 2;
-    const text = entry ? variantBar(encounterFacts(entry).name, variants, variant) : 'Nothing destroyed yet';
+    const text = tile ? pilotShown(progress, tile).label : entry ? variantBar(encounterFacts(entry).name, variants, variant) : 'Nothing destroyed yet';
     if (barLabel.textContent !== text) barLabel.textContent = text; // written, so read out, only when it changes
   }
 
   /** Under the bar, for a boss: a button per phase its show can be staged in, the one shown pressed. */
   function drawPhases() {
     phases.replaceChildren();
-    const list = entry ? bossPhases(entry) : [];
+    const list = entry && !pilotOnShow() ? bossPhases(entry) : [];
     if (!list.length) return;
     el('span', 'enc-phases-label', phases, 'Phase');
     for (const n of list) {
@@ -672,6 +680,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     el('p', 'war-standing', campaign, v.standing);
     el('p', 'dock-note', campaign, v.blurb);
     el('p', 'dock-note', campaign, v.history.length > 0 ? `Last: ${v.history.join(' · ')}` : 'No campaign finished yet');
+    if (v.beaten.length > 0) el('p', 'dock-note', campaign, `Nemeses finished, a bar each on your hull: ${v.beaten.join(' · ')}`);
     for (const r of rosterTiles(progress)) {
       const sectionEl = el('section', 'dock-section war-roster', parent);
       el('h3', null, sectionEl, r.title);
@@ -935,9 +944,9 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     drawPhases();
     const cardScroll = cardBox.scrollTop;
     cardBox.replaceChildren();
-    // A pilot's dossier only while their tile is shown: another page, or a side switched, shows the entry.
-    const file = pilots?.tiles.some((t) => t.id === pilotPick) ? dossier(progress, pilotPick) : null;
-    const shown = file ? pilotPick : entry;
+    // A pilot's dossier only while their page is shown: another page, or a side switched, shows the entry.
+    const tile = pilotOnShow(), file = tile && dossier(progress, tile);
+    const shown = tile ?? entry;
     if (file) drawDossier(file);
     else if (entry) drawEntry(encounterFacts(entry));
     cardBox.scrollTop = shown === cardEntry ? cardScroll : 0;
@@ -952,7 +961,11 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     if (pilots.note) el('p', 'dock-note', parent, pilots.note);
     if (!pilots.tiles.length) return;
     const grid = el('div', 'enc-tiles', parent);
-    for (const t of pilots.tiles) drawPilotTile(grid, t, 'pilot', '', pilotPick, cardBox.id);
+    const picked = pilotOnShow();
+    for (const t of pilots.tiles) {
+      const b = drawPilotTile(grid, t, 'pilot', '', picked, cardBox.id);
+      el('span', 'enc-tile-ship', b, t.ship);
+    }
   }
 
   /**
@@ -965,6 +978,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     b.setAttribute('aria-controls', controls);
     el('span', 'enc-tile-name', b, t.label);
     if (t.note) el('span', 'enc-tile-count', b, t.note);
+    if (t.line) el('span', 'enc-tile-side', b, t.line);
+    return b;
   }
 
   /** A named pilot's dossier (see pilotsmodel.js dossier): their callsign and name, then a line each of the rest. */
@@ -1255,28 +1270,17 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         selected = { group: d.group, index: Number(d.index) };
         render();
         break;
-      case 'pilot': {
+      case 'pilot':
         pilotPick = d.id;
-        const [side, pilot] = Object.entries(progress.war.campaign.rosters)
-          .flatMap(([s, list]) => list.map((p) => [s, p])).find(([, p]) => `pilot:${p.id}` === d.id) ?? [];
-        const role = pilot?.role;
-        // The preview shows the ship they fly, once you know it, in their side's look: as their side's page stages it.
-        if (role && defeatedCount(role) > 0 && (role !== entry || side !== entryPage)) {
-          entry = role;
-          entryPage = side;
-          variant = 0;
-          phase = 1;
-        }
         render();
         break;
-      }
       case 'war-pilot':
         warPick = d.id;
         render();
         break;
       case 'page':
         page = d.page;
-        render(); // the entry chosen stays in the pane
+        render(); // the entry chosen stays in the pane, but on a Pilots page, which shows a pilot (see pilotOnShow)
         break;
       case 'mate': onPickMate(d.id); break;
       case 'mate-buy': onBuyMate(d.id, d.track); break;
@@ -1289,7 +1293,6 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         render();
         break;
       case 'entry':
-        pilotPick = null;
         entry = d.id;
         entryPage = d.page;
         variant = 0;

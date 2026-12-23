@@ -5,7 +5,7 @@
 //
 // A line never states what is not so: one with a detail of the fight in it `needs` that fact (facts.js), and is offered
 // only while it holds ('!' before a fact: while it does not). `{who}` is the mate down, `{foe}` a rival, `{n}` a count
-// in words. Rivals' lines are in rivals.js; the spec's for a nemesis, help, trust and the warning come with their builds.
+// in words. Rivals' lines are in rivals.js; the spec's for help, trust and the warning come with their builds.
 
 const asLine = (line) => (typeof line === 'string' ? { text: line } : line);
 /** `line`, offered only while each of `facts` (names of facts.js FACTS, spaced) holds. */
@@ -656,7 +656,39 @@ export const LINES = Object.freeze({
       putMeDown: [wry("{foe} put me in the ward. I've had time to think.")],
       iPutThemDown: [wry("{foe}'s back? I was thorough.")],
       killedFriend: ["{foe}. That's the one who got {who}."],
+      nemesis: ["Lead, it's {foe} again.",
+        "It's {foe}. It had to be.",
+        "There's {foe}. That one is yours, lead.",
+        'They call {foe} {title} now.',
+        wry('{foe} again. You two should just talk.'),
+      ],
+      afterYou: ["It's you {foe} wants, lead.",
+        '{foe} is after you, lead. Watch yourself.',
+      ],
+      afterMe: ["It's me {foe} wants. Keep an eye out, lead.",
+        "{foe} is here for me. I'd be flattered.",
+      ],
     },
+  },
+  swear: {
+    any: ['{foe} is mine, lead.', 'Leave {foe} to me.', "That's {foe}. This one's personal.",
+      wry('I had a speech ready for {foe}. Never mind.'),
+      "I've been waiting for {foe}.",
+    ],
+    shaky: ["It's {foe}. I'm scared. I want them anyway."],
+    bold: ['{foe}! You and me!'],
+    facts: {
+      putMeDown: ["{foe} shot me down. I haven't forgotten.", 'Not again, {foe}.', '{foe} got me before. I owe them for it.', wry('{foe} and I have unfinished paperwork.')],
+      killedFriend: ["{foe} killed {who}. I'm not letting that go.", "I haven't forgotten {who}. {foe} is mine."],
+    },
+  },
+  finished: {
+    any: ["They'll have to give that name to someone else.", "That's the last of {foe}, lead.",
+      "That was their last chance, lead. It's over.",
+      "{foe} won't be back.",
+      'Quiet out here without {foe}.',
+      wry("I'll miss {foe}. No, I won't."),
+    ],
   },
   rival: {
     any: ['{foe} is down!', "That's {foe} done.", 'So much for {foe}.',
@@ -687,6 +719,7 @@ export const LINES = Object.freeze({
     ],
     facts: {
       avenged: ['{who}, that one was yours.'],
+      putMeDown: ["That's {foe}. We're even now.", '{foe} is down. That one mattered to me.'],
     },
   },
   guard: {

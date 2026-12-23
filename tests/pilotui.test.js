@@ -38,6 +38,11 @@ test('the markers follow the live pilots flying, at most a whole flight, each by
   assert.deepEqual(pilotMarks(sim).map((m) => [m.ship.id, m.label]), [[1, 'ANVIL ★'], [4, 'VISE']]);
   sim.enemies[3].order = { on: 'WREN' };
   assert.deepEqual(pilotMarks(sim).map((m) => m.label), ['ANVIL ★', 'VISE · ON WREN'], 'one picking on your mate says so');
+  assert.deepEqual(pilotMarks(sim).map((m) => m.under), ['', '']);
+  // Under the name: a nemesis's title, and whom they are sworn to (said once: not that they are on them too).
+  Object.assign(sim.enemies[0].pilot, { nemesis: { title: 'the Closer', falls: 1 }, sworn: { to: 'you', name: 'YOU' } });
+  sim.enemies[3].pilot.sworn = { to: 'w', name: 'WREN' };
+  assert.deepEqual(pilotMarks(sim).map((m) => [m.label, m.under]), [['ANVIL ★', 'THE CLOSER · SWORN · YOU'], ['VISE', 'SWORN · WREN']]);
 });
 
 test("the summary says what the war's pilots did, and why the line moved for them", () => {
@@ -105,6 +110,34 @@ test("the War tab's rosters: both sides', yours first, a tile a pilot with its d
   assert.equal(rosterTiles(known)[1].tiles[0].note, '★');
   const unaligned = rosterTiles({ ...progress, side: null });
   assert.deepEqual(unaligned.map((s) => s.title), ['Meridian Compact', 'Corvane Hegemony'], 'unaligned: neither is yours');
+});
+
+test("the War tab and the dossier say who is your nemesis, and who is sworn to you or a mate of your squadron", () => {
+  const fell = (who, name) => [{ what: 'fell', who, name, at: 1 }];
+  const war = { ...progress.war, campaign: { ...progress.war.campaign, squadron: { compact: [mine[1].id] }, rosters: { ...progress.war.campaign.rosters, hegemony: theirs.map((x, i) => ({ ...x,
+    ...(i === 3 ? { nemesis: { title: 'the Closer', falls: 1 }, deeds: fell('you', ''), record: { ...x.record, you: { kills: 2, downed: 1, wing: 0 } } } : {}),
+    ...(i === 1 ? { deeds: fell(mine[1].id, mine[1].callsign) } : {}), ...(i === 2 ? { deeds: fell(mine[0].id, mine[0].callsign) } : {}),
+  })) } } };
+  const with3 = { ...progress, war }, [ours, rivals] = rosterTiles(with3);
+  assert.deepEqual(rivals.tiles.slice(0, 4).map((t) => [t.id.slice(6), t.line]), [
+    [theirs[3].id, 'The Closer · 1/3'], [theirs[0].id, null], [theirs[1].id, `Sworn · ${mine[1].callsign}`], [theirs[2].id, null],
+  ], 'the nemesis first; one after a pilot who does not fly with you is no threat');
+  assert.match(rivals.tiles[0].spoken, /, your nemesis, the Closer, beaten 1 of 3, sworn to you/);
+  assert.ok(ours.tiles.every((t) => t.line === null));
+  const lines = (i) => Object.fromEntries(dossier(with3, `pilot:${theirs[i].id}`).lines);
+  assert.equal(lines(3).Nemesis, 'The Closer · beaten 1 of 3 times since named · comes for you');
+  assert.equal(lines(1).Sworn, `Comes for ${mine[1].callsign}`);
+  assert.ok(!('Nemesis' in lines(0)) && !('Sworn' in lines(0)) && !('Sworn' in lines(3)));
+});
+
+test("a run's news puts the nemesis first, named or finished", () => {
+  const war = { name: 'Ostrel Narrows', side: 'compact', from: 0, to: 4, runs: 2, weight: 1, resolved: null, reasons: [], pilots: [
+    { id: 'n', side: 'hegemony', name: 'Aldrek Ashgrave', callsign: 'ANVIL', what: 'named', title: 'the Closer' },
+    { id: 'd', side: 'compact', name: 'Neve Novaline', callsign: 'HALO', what: 'joined', tier: 'rookie' },
+  ] };
+  const said = (pilots) => summaryModel({ ...mergeSummary({}), war: { ...war, pilots } }).details.find((d) => d.title === 'Pilots').rows.map((r) => r.join(' '));
+  assert.deepEqual(said(war.pilots), ['ANVIL (Aldrek Ashgrave) of the Hegemony is your nemesis now: the Closer', 'HALO (Neve Novaline) joined your side, a rookie']);
+  assert.equal(said([{ ...war.pilots[0], what: 'beaten' }])[0], 'ANVIL (Aldrek Ashgrave) of the Hegemony was beaten for the last time: the end of the Closer');
 });
 
 test("a Bloom pilot fights both navies, so both Pilots pages show their rosters", () => {

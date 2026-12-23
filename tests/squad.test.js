@@ -202,3 +202,16 @@ test('the leader lost, the rest fight on by the same orders; the same view gives
   assert.equal(onYou(out).length, 2);
   assert.deepEqual([...out.orders], [...play().orders]);
 });
+
+test('two you drew off a mate and one covering a friend from you are still two on you', () => {
+  const side = createSide(ids(5)), hurt = { id: 20, pos: at(20), health: 0.4 };
+  const seen = (over) => view(ids(5).map((i) => member(i, over(i))), [hurt]);
+  run(side, seen(() => ({})), 1);
+  const picked = [...side.pickers];
+  stepSide(side, seen((i) => ({ hitByYou: picked.includes(i) })), DT);
+  assert.equal(side.drawn.size, 2);
+  const free = ids(5).filter((i) => !picked.includes(i)), leaving = free[2];
+  const out = stepSide(side, seen((i) => (i === leaving ? { hull: 0.1, chaser: 1000 } : { pos: at(picked.includes(i) ? 900 : i) })), DT);
+  assert.ok(side.cover && !picked.includes(side.cover.by), 'the set-up: a third covers');
+  assert.ok(on(out, 1000).length + onYou(out).length <= 2, `${on(out, 1000)} and ${onYou(out)} on you`);
+});

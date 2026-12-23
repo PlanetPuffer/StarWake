@@ -389,6 +389,6 @@ test('nor does what is remembered: a remembered rival flown against, the radio o
     };
   };
   const heard = fly(), silent = fly((sim) => { sim.radio = { say: () => null, third: () => false }; });
-  assert.ok(heard.said.includes('rivalIn'), `the set-up: the rival is spoken of (${heard.said})`);
+  assert.ok(heard.said.includes('swear'), `the set-up: the rival is spoken of (${heard.said})`);
   assert.deepEqual({ ...silent, said: 0 }, { ...heard, said: 0 });
 });

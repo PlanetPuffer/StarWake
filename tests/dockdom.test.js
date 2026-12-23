@@ -13,6 +13,8 @@ const { encounterVariants } = await import('../src/sim/encountervariants.js');
 const { createRun, runSoFar } = await import('../src/sim/run.js');
 const { aboard: flownAboard, quiet } = await import('./landingkit.js');
 const { KITS } = await import('../src/sim/kits.js');
+const { mateShip } = await import('../src/sim/squadron.js');
+const { SHIPS } = await import('../src/sim/progress.js');
 const { focusKey } = await import('../src/ui/dockmodel.js');
 
 const noop = () => {};
@@ -167,9 +169,10 @@ test("a side's page opens with the side once met, and a shared type there is sta
   assert.equal(intro(), null, "a kind's page has no side");
 });
 
-test("a side's Pilots page: the rival's pilots on theirs, none on yours; choosing one whose ship you know stages it in their side's look", () => {
-  const { root, tile, page, card, pageTab, progress } = openDock({ side: 'compact', defeated: Object.fromEntries(Object.keys(KITS).map((r) => [r, 2])) });
+test("a side's Pilots page: the rival's pilots on theirs, none on yours; each tile names their ship, and the chosen one is shown in it", () => {
+  const { root, tile, page, card, bar, phases, pageTab, progress } = openDock({ side: 'compact', defeated: Object.fromEntries(Object.keys(KITS).map((r) => [r, 2])) });
   const pilotTiles = () => root.querySelectorAll('.enc-tile').filter((t) => t.dataset.act === 'pilot');
+  const said = () => root.querySelector('[aria-live="polite"]').textContent;
   assert.equal(pilotTiles().length, 0, "the pilots show on a roster's page");
   assert.equal(pageTab('hegemony-pilots').getAttribute('aria-label'), 'Hegemony pilots');
   assert.equal(pageTab('hegemony-pilots').querySelector('.enc-page-met'), null, 'the pilots are counted as a catalogue');
@@ -183,29 +186,48 @@ test("a side's Pilots page: the rival's pilots on theirs, none on yours; choosin
   const grid = root.querySelector('.enc-tiles'); // straight under the count line, with no section heading to space it
   assert.equal(grid.parentElement, root.querySelector('.enc-page'));
   assert.match(readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8'), /^\.enc-page > \.enc-tiles \{ margin-top: 16px; \}$/m);
-  const p = theirs[0];
+  const shipOf = (p) => SHIPS[mateShip(p)].name;
+  assert.deepEqual(pilotTiles().map((t) => t.querySelector('.enc-tile-ship').textContent), theirs.map(shipOf));
+  // Their page opens on the first of them: the pane is never left on some other enemy.
+  assert.equal(tile(`pilot:${theirs[0].id}`).getAttribute('aria-pressed'), 'true');
+  assert.equal(said(), `${theirs[0].callsign} · ${shipOf(theirs[0])}`);
+  const p = theirs[3];
   tile(`pilot:${p.id}`).click();
   assert.equal(tile(`pilot:${p.id}`).getAttribute('aria-pressed'), 'true');
+  assert.equal(tile(`pilot:${theirs[0].id}`).getAttribute('aria-pressed'), 'false');
   assert.match(card.textContent, new RegExp(p.callsign));
-  assert.match(root.querySelector('[aria-live="polite"]').textContent, /· Hegemony/, "their ship in their side's look");
+  assert.equal(said(), `${p.callsign} · ${shipOf(p)}`);
+  assert.ok(bar.querySelectorAll('.enc-step').every((b) => b.hidden), 'a pilot has one ship: no variants to step through');
+  assert.equal(phases.children.length, 0);
   page('compact');
-  assert.equal(tile(p.role).getAttribute('aria-pressed'), 'false', "the Compact's own is not the ship shown");
-  page('hegemony');
-  assert.equal(tile(p.role).getAttribute('aria-pressed'), 'true');
   assert.doesNotMatch(card.textContent, new RegExp(p.callsign), "a roster page's chosen entry, not the dossier, in the pane");
+  assert.doesNotMatch(said(), new RegExp(p.callsign));
   page('hegemony-pilots');
   assert.match(card.textContent, new RegExp(p.callsign), 'back on their page, the dossier again');
+  assert.equal(said(), `${p.callsign} · ${shipOf(p)}`);
+  page('compact');
+  root.querySelectorAll('.enc-tile').find((t) => t.dataset.act === 'entry').click();
+  page('hegemony-pilots');
+  assert.equal(said(), `${p.callsign} · ${shipOf(p)}`, 'an entry chosen elsewhere leaves the pilot chosen');
 });
 
-test("choosing a pilot whose ship you have not met shows their dossier and leaves the entry shown", () => {
-  const { root, tile, page, card, progress } = openDock({ side: 'compact', defeated: { carrier: 1 } });
+test("a rival's ship is shown whether or not you have met its type, or anything at all", () => {
+  const { root, page, card, progress } = openDock({ side: 'compact', defeated: {} });
   const p = progress.war.campaign.rosters.hegemony[0];
+  page('hegemony-pilots');
+  assert.match(card.textContent, new RegExp(p.callsign));
+  assert.equal(root.querySelector('[aria-live="polite"]').textContent, `${p.callsign} · ${SHIPS[mateShip(p)].name}`);
+});
+
+test('flying for no side, a Pilots page says why it is empty and leaves the entry shown', () => {
+  const { root, page, card } = openDock({ defeated: { carrier: 1 } });
   const bar = () => root.querySelector('[aria-live="polite"]').textContent;
   const before = bar();
   page('hegemony-pilots');
-  tile(`pilot:${p.id}`).click();
-  assert.match(card.textContent, new RegExp(p.callsign));
-  assert.equal(bar(), before, 'the preview changed to a ship you have not met');
+  assert.match(root.querySelector('.enc-page').textContent, /Fly for a side at war/);
+  assert.equal(root.querySelectorAll('.enc-tile').length, 0);
+  assert.equal(bar(), before);
+  assert.ok(card.querySelector('.enc-destroyed'), 'the entry\'s card');
 });
 
 test('the page shown is a region named by its title', () => {

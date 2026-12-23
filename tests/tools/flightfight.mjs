@@ -1,9 +1,10 @@
 // How a rival flight fights (the rival flights design, §8; the squadron duel design, §3), flown by itself with no waves
 // (tests/flightkit.js) by tests/handskit.js's scripted pilots, alone and with mates; a transcript of one fight; and how
 // often ordinary runs meet one. The pilots are guesses at human hands who fly at the nearest foe, never break away and
-// use no consumable: read the comparisons, not the seconds. tests/flightsim.test.js holds the behaviour.
+// use no consumable: read the comparisons, not the seconds. tests/flightsim.test.js holds the behaviour. `--sworn`: the leader has a score to
+// settle with you, and your first mate with them (src/sim/story.js).
 //
-//   node tests/tools/flightfight.mjs [--sizes 1,2,3,4,5] [--sectors 5,8,12] [--hands average,good] [--wings 0,3] [--seeds 12] [--tier veteran]
+//   node tests/tools/flightfight.mjs [--sizes 1,2,3,4,5] [--sectors 5,8,12] [--hands average,good] [--wings 0,3] [--seeds 12] [--tier veteran] [--sworn]
 //   node tests/tools/flightfight.mjs --log [--size 4] [--sector 8] [--wing 3] [--hands good] [--seed 1]
 //   node tests/tools/flightfight.mjs --meet [--runs 10] [--seed 1]
 //
@@ -26,7 +27,7 @@ function table() {
   const sizes = list('--sizes', '1,2,3,4,5').map(Number), sectors = list('--sectors', '5,8,12').map(Number);
   const seeds = Array.from({ length: Number(option('--seeds', 12)) }, (_, i) => i + 1), tier = option('--tier', null);
   for (const hands of list('--hands', 'average,good')) for (const wing of list('--wings', '0,3').map(Number)) for (const number of sectors) for (const size of sizes) {
-    const all = seeds.map((seed) => fightFlight({ number, size, wing, hands, seed, tier }));
+    const all = seeds.map((seed) => fightFlight({ number, size, wing, hands, seed, tier, sworn: args.includes('--sworn') }));
     const n = (result) => all.filter((r) => r.result === result).length;
     const decided = all.filter((r) => r.result !== 'undecided').map((r) => r.seconds).sort((a, b) => a - b);
     const mean = (k, rows = all) => (rows.reduce((s, r) => s + Number(r[k]), 0) / Math.max(1, rows.length)).toFixed(1);

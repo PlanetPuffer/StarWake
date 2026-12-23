@@ -16,6 +16,7 @@ import { NO_TALLY, bankWar, castFor, newWar, toggleMate } from '../src/sim/campa
 import { squadronFor } from '../src/sim/squadron.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { advanceRun, createRun, endRun, foldLeg, routeCards, sectorOptions } from '../src/sim/run.js';
+import { TITLES } from '../src/sim/story.js';
 import { mergeProgress, resetProgress, shipStats, startingProgress } from '../src/sim/progress.js';
 
 const ALL = Object.entries(BANK).flatMap(([what, lines]) => lines.map((l) => ({ what, ...l })));
@@ -25,7 +26,7 @@ const LONGEST = CALLSIGNS.reduce((a, b) => (b.length > a.length ? b : a));
 test('every line: 60 characters at most with the longest names in it, no "he" or "she", nothing left unfilled, no two alike', () => {
   const COUNT = Object.values(KILL_COUNTS).reduce((a, b) => (b.length > a.length ? b : a));
   for (const { what, text } of ALL) {
-    const said = text.replace(/\{who\}|\{foe\}/g, LONGEST).replace('{n}', COUNT);
+    const said = text.replace(/\{who\}|\{foe\}/g, LONGEST).replace('{n}', COUNT).replace('{title}', TITLES.buried);
     assert.ok(said.length > 0 && said.length <= 60, `${what}: ${said.length} "${said}"`);
     assert.doesNotMatch(text, /\b(he|she|him|his|her|hers|he's|she's)\b/i, text);
     assert.doesNotMatch(said, /[{}]/, text);
@@ -33,7 +34,7 @@ test('every line: 60 characters at most with the longest names in it, no "he" or
   }
   assert.equal(new Set(ALL.map((l) => l.text)).size, ALL.length, 'no two alike');
   assert.equal(new Set(ALL.map((l) => l.key)).size, ALL.length, 'no two of one hash (voices/heard.js)');
-  const named = { arrive: ['who'], down: ['who'], rivalIn: ['foe', 'who'], rival: ['foe', 'who'], count: ['n'], echoed: ['who'] };
+  const named = { arrive: ['who'], down: ['who'], rivalIn: ['foe', 'who', 'title'], swear: ['foe', 'who'], finished: ['foe'], rival: ['foe', 'who'], count: ['n'], echoed: ['who'] };
   for (const { what, text } of ALL) for (const [, k] of text.matchAll(/\{(\w+)\}/g)) assert.ok(named[what]?.includes(k), `${what} knows no {${k}}: ${text}`);
 });
 
@@ -375,13 +376,18 @@ test('a rival one of the wing remembers is spoken of as they arrive and as they 
     lines.length = 0;
     f.sim.spawnRival(pilot, new Vector3(0, 0, -1500));
     step(300);
-    return lines.filter((l) => l.what === 'rivalIn' || l.talk);
+    return lines.filter((l) => l.what === 'rivalIn' || l.what === 'swear' || l.talk);
   };
   const foe = pilot.callsign[0] + pilot.callsign.slice(1).toLowerCase();
-  const [line, ...more] = heard([{ what: 'lost', who: 'pdead', by: pilot.id, name: 'LARK', at: 1 }]);
-  assert.equal(more.length, 0);
-  assert.equal(line.id, a.id, 'the one who remembers');
-  assert.ok([`${foe}. I know that paint.`, `That's ${foe}. Everyone act natural.`, `${foe}. That's the one who got Lark.`].includes(line.text), line.text);
+  const said = (deed) => {
+    const [line, ...more] = heard([{ name: 'LARK', at: 1, ...deed }]);
+    assert.equal(more.length, 0);
+    assert.equal(line.id, a.id, 'the one who remembers');
+    assert.ok(BANK[line.what].some((l) => l.text.replaceAll('{foe}', foe).replaceAll('{who}', 'Lark') === line.text), line.text);
+    return line.what;
+  };
+  assert.equal(said({ what: 'got', who: pilot.id }), 'rivalIn');
+  assert.equal(said({ what: 'lost', who: 'pdead', by: pilot.id }), 'swear', 'a friend killed is a score to settle (story.js)');
   assert.deepEqual(heard([]), []);
   // Not had yet: the mate speaks first in an exchange with them instead, and says it once.
   const [first, ...rest] = heard([{ what: 'lost', who: 'pdead', by: pilot.id, name: 'LARK', at: 1 }], { exchanged: false });

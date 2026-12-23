@@ -1,7 +1,8 @@
 // One mind for a side of named pilots (docs/superpowers/specs/2026-12-21-squadron-duel-design.md, §3 and §4.1's nerve):
 // a rival flight of two or more, and a duel's squadrons (yours takes its nerve and pulling out alone, stepNerve). Pure: a view of the fight in, orders out, its own clocks
 // kept in the side's state. They arrive in formation behind their leader; two at a time pick on one of yours, by turns;
-// never more than two come for you; when one pulls out hurt the nearest turns on whoever is chasing; and nerve, one
+// never more than two come for you; one with a score to settle keeps to whoever they are sworn to, within both counts;
+// when one pulls out hurt the nearest turns on whoever is chasing; and nerve, one
 // number a side, breaks them off together. It draws nothing. rivalsquad.js builds its view and carries out its orders.
 import { TIERS } from './pilots.js';
 
@@ -19,9 +20,9 @@ export const SQUAD = Object.freeze({
   back: 0.5,      // downing one of theirs gives this back
 });
 
-/** The leader of `pilots` (`{ tier, rival }`): one with a score to settle, else the best; the first of equals. */
+/** The leader of `pilots` (campaign.js castOf's): one sworn to you, else your nemesis, else one with a score to settle, else the best; the first of equals. */
 export const leaderOf = (pilots) => pilots.reduce((best, p) => (rankOf(p) > rankOf(best) ? p : best));
-const rankOf = (p) => (p.rival ? TIERS.length : 0) + TIERS.indexOf(p.tier);
+const rankOf = (p) => TIERS.length * ((p.rival ? 1 : 0) + (p.nemesis ? 2 : 0) + (p.owes === 'you' ? 4 : 0)) + TIERS.indexOf(p.tier);
 
 /** The `i`th of a formation's place off the leader, `[right, up, back]`: a vee, a wing each side in turn. */
 export const offsetOf = (i) => {
@@ -106,7 +107,8 @@ export function rout(side) {
 
 /**
  * `side` a step on. `view`: `members`, those of it flying and still its own, each `{ id, pos, hull (share), stubborn,
- * pullAt?, hunter, hitByYou, chaser (the id of who last hit them, -1 none) }`; `yours`, the ships that fly with you, each
+ * pullAt?, hunter, sworn? (the id of the ship they are sworn to, see story.js: they go for no other), hitByYou, chaser
+ * (the id of who last hit them, -1 none) }`; `yours`, the ships that fly with you, each
  * `{ id, pos, health (share) }`; and `you`, `{ id, pos, seen }`. Returns `{ orders, focus, pulled, broke, gone }`:
  * `orders` by member id, each `{ leave }` (pull out, that long left), `{ quarry }` (go for that ship), `{ spare: true }`
  * (anything but you) or `{}` (fly by their habit); `focus`, the one of yours they pick on; `pulled`, `broke` and `gone`
@@ -123,30 +125,35 @@ export function stepSide(side, view, dt) {
   const ship = (id) => (id === view.you.id ? (view.you.seen ? view.you : null) : view.yours.find((y) => y.id === id) ?? null);
   cover(side, fit, here, pulled, ship);
   const covering = side.cover?.by ?? null;
-  out.focus = focus(side, fit, view.yours, covering);
-  const onYou = places(side, fit, view.you, covering);
+  const bound = fit.filter((m) => m.sworn !== undefined && view.yours.some((y) => y.id === m.sworn)); // to a mate of yours
+  out.focus = focus(side, fit, view.yours, covering, view.you, bound);
+  const onYou = places(side, fit.filter((m) => !bound.includes(m)), view.you, covering);
   for (const m of fit) {
-    if (m.id === covering) out.orders.set(m.id, { quarry: side.cover.chaser });
-    else if (side.drawn.has(m.id) && view.you.seen) out.orders.set(m.id, { quarry: view.you.id });
+    if (bound.includes(m)) out.orders.set(m.id, { quarry: m.sworn });
+    else if (m.id === covering) out.orders.set(m.id, { quarry: side.cover.chaser });
+    else if (side.drawn.has(m.id) && onYou.has(m.id) && view.you.seen) out.orders.set(m.id, { quarry: view.you.id });
     else if (side.pickers.includes(m.id)) out.orders.set(m.id, { quarry: side.focus });
     else out.orders.set(m.id, onYou.has(m.id) ? {} : { spare: true });
   }
   return out;
 }
 
-/** The nearest of the fit turns on whoever is chasing one who has just pulled out, for SQUAD.cover. */
+/** The nearest of the fit, none sworn to someone, turns on whoever is chasing one who has just pulled out, for SQUAD.cover. */
 function cover(side, fit, here, pulled, ship) {
   const c = side.cover;
   if (c && (side.t >= c.until || !ship(c.chaser) || !fit.some((m) => m.id === c.by))) side.cover = null;
   for (const id of pulled) {
     const hurt = here.find((m) => m.id === id), chaser = ship(hurt.chaser);
-    const by = chaser && nearest(fit, chaser);
+    const by = chaser && nearest(fit.filter((m) => m.sworn === undefined), chaser);
     if (by) side.cover = { by: by.id, chaser: hurt.chaser, until: side.t + SQUAD.cover };
   }
 }
 
-/** Whom of `yours` the side picks on, and who of the `fit` go for them (`side.pickers`): the worst hurt, by turns. */
-function focus(side, fit, yours, covering) {
+/**
+ * Whom of `yours` the side picks on, and who of the `fit` go for them (`side.pickers`): the worst hurt, by turns. Never
+ * one sworn to you; one `bound` to a mate of yours is one of the pickers on yours, whoever that mate is.
+ */
+function focus(side, fit, yours, covering, you, bound) {
   if (yours.length === 0) {
     side.focus = null;
     side.pickers = [];
@@ -163,8 +170,8 @@ function focus(side, fit, yours, covering) {
     side.picked.set(cur.id, side.t);
   }
   for (const m of fit) if (m.hitByYou && side.pickers.includes(m.id)) side.drawn.add(m.id);
-  const free = fit.filter((m) => m.id !== covering && !side.drawn.has(m.id));
-  const want = Math.min(SQUAD.pickers, fit.length - 1) - fit.filter((m) => side.drawn.has(m.id)).length;
+  const free = fit.filter((m) => m.id !== covering && !side.drawn.has(m.id) && m.sworn !== you.id && !bound.includes(m));
+  const want = Math.min(SQUAD.pickers, fit.length - 1) - fit.filter((m) => side.drawn.has(m.id)).length - bound.length;
   side.pickers = side.pickers.filter((id) => free.some((m) => m.id === id)).slice(0, Math.max(0, want));
   while (side.pickers.length < want) {
     const rest = free.filter((m) => !side.pickers.includes(m.id));
@@ -177,7 +184,8 @@ function focus(side, fit, yours, covering) {
 }
 
 /**
- * Who of the `fit` may come for you (SQUAD.onYou at most, never one picking on a mate): a cover whose chaser you are,
+ * Who of the `fit` may come for you (SQUAD.onYou at most, never one picking on a mate): one sworn to you, who never
+ * gives up their place, a cover whose chaser you are,
  * those you have hit off a mate, then those who had a place, then the hunters and the nearest you. One held off that you hit takes the place of the
  * one longest on you, every SQUAD.swap at most.
  */
@@ -185,16 +193,14 @@ function places(side, fit, you, covering) {
   const free = fit.filter((m) => !side.pickers.includes(m.id) && (m.id !== covering || side.cover.chaser === you.id));
   for (const id of side.onYou.keys()) if (!free.some((m) => m.id === id)) side.onYou.delete(id);
   const take = (m) => side.onYou.set(m.id, side.t);
-  const oldest = (not) => [...side.onYou].filter(([id]) => id !== not).sort((a, b) => a[1] - b[1])[0]?.[0];
+  const sworn = free.filter((m) => m.sworn === you.id), keeps = (id) => id === covering || sworn.some((m) => m.id === id);
+  /** Room for one more on you, the longest there but those who keep their place giving way; false with none. */
   const make = () => {
-    if (side.onYou.size >= SQUAD.onYou) side.onYou.delete(oldest(covering));
+    if (side.onYou.size < SQUAD.onYou) return true;
+    const [first] = [...side.onYou].filter(([id]) => !keeps(id)).sort((a, b) => a[1] - b[1]);
+    return first !== undefined && side.onYou.delete(first[0]);
   };
-  for (const m of free) {
-    if ((m.id === covering || side.drawn.has(m.id)) && !side.onYou.has(m.id)) {
-      make();
-      take(m);
-    }
-  }
+  for (const m of [...sworn, ...free.filter((x) => x.id === covering || side.drawn.has(x.id))]) if (!side.onYou.has(m.id) && make()) take(m);
   while (side.onYou.size < SQUAD.onYou) {
     const rest = free.filter((m) => !side.onYou.has(m.id));
     const hunters = rest.filter((m) => m.hunter);
@@ -203,8 +209,7 @@ function places(side, fit, you, covering) {
     take(next);
   }
   const hit = free.find((m) => m.hitByYou && !side.onYou.has(m.id));
-  if (hit && side.t >= side.swapAt) {
-    make();
+  if (hit && side.t >= side.swapAt && make()) {
     take(hit);
     side.swapAt = side.t + SQUAD.swap;
   }

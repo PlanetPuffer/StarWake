@@ -1,0 +1,88 @@
+// What the war's memory makes happen (docs/superpowers/specs/2026-12-21-radio-voices-design.md §4): the score to settle
+// (oaths) and the nemesis. This decides, from what the pilots remember (memory.js) and their record with you; the bank
+// (pilots.js, campaign.js), the flights (seating.js, squad.js) and the world act on it, and the radio (voices/onair.js)
+// only says so: nothing in the fight reads the radio.
+//
+// The nemesis is one rival of the side you fight, kept on the pilot (`p.nemesis`, `{ title, falls }`: your victories over
+// them since they were named); the finished ones are the war's (`war.beaten`, `{ name, callsign, side, title, front, at
+// }`, newest first), and as many bars on your hull. Both are absent from a save with none. Pure.
+import { deedWith } from './memory.js';
+
+/** A nemesis: named from this many dealings with you, and the last of this many victories over them is the end of them. */
+export const NEMESIS = Object.freeze({ from: 2, lives: 3 });
+/** The finished nemeses the war keeps, and the bars your hull has room for. */
+export const BEATEN_MAX = 6;
+/** This many runs between two dealings make them patient, and this many dealings a regular. */
+const PATIENT = 6, REGULAR = 5;
+
+/** The titles, by what earns them (see titlesFor); `other` when none of the rest is free. */
+export const TITLES = Object.freeze({
+  buried: 'the Twice-Buried', patient: 'the Patient', wings: 'Wingtaker', friend: 'the Old Friend', closer: 'the Closer', level: 'One-Each',
+  memory: 'the Long Memory', regular: 'the Regular', other: 'the Other One',
+});
+const KNOWN = Object.values(TITLES);
+
+/** Whom `pilot`'s latest fall was to, `'you'` or a pilot's id: whom they come for. Undefined for none they remember. */
+export const owes = (pilot) => pilot.deeds?.find((d) => d.what === 'fell')?.who;
+
+/**
+ * The oaths sworn as `flight` (campaign.js castOf's, the leader first) meets you and the squadmates flying here,
+ * `mates` (`{ id, deeds }`): `{ theirs, yours }`, each `{ by, to }` (pilots' ids, `to` 'you' for you) or null, one a side
+ * a sector. A rival swears at whoever they last fell to, if that is you or one of the mates; a mate at the rival who shot
+ * them down or killed a friend of theirs.
+ */
+export function oaths(flight, mates) {
+  const rival = flight.find((p) => p.owes === 'you' || mates.some((m) => m.id === p.owes));
+  const wronged = (m) => flight.find((p) => deedWith(m, 'fell', p.id) || deedWith(m, 'lost', p.id));
+  const mate = mates.find(wronged);
+  return { theirs: rival ? { by: rival.id, to: rival.owes } : null, yours: mate ? { by: mate.id, to: wronged(mate).id } : null };
+}
+
+/** How many dealings pilot `p` has had with you: a downing, either way. */
+export const dealings = (p) => p.record.you.kills + p.record.you.downed;
+/** The war's clock at each dealing with you `p` still remembers. */
+const datesOf = (p) => (p?.deeds ?? []).filter((d) => d.who === 'you').map((d) => d.at);
+
+/** The titles that are true of rival `p`, met on `front`; `was`, them as the run launched, or null. */
+export function titlesFor(p, { was, front }) {
+  const { kills, downed, wing } = p.record.you, deeds = p.deeds ?? [];
+  const dates = [...datesOf(p), ...datesOf(was)].sort((a, b) => a - b);
+  const fits = {
+    buried: downed >= 2,
+    patient: dates.some((at, i) => i > 0 && at - dates[i - 1] >= PATIENT),
+    wings: deeds.filter((d) => d.what === 'got' && d.who !== 'you').length >= 2,
+    friend: wing > 0,
+    closer: kills >= 2,
+    level: kills === downed,
+    memory: deeds.some((d) => d.who === 'you' && d.front && d.front !== front),
+    regular: dealings(p) >= REGULAR,
+  };
+  return Object.keys(fits).filter((k) => fits[k]).map((k) => TITLES[k]);
+}
+
+/**
+ * The nemesis the rivals `roster` (as it was settled) earns at a bank, `{ id, title }`, or null with one already or
+ * nobody of NEMESIS.from dealings: whoever has had the most with you, of equals the one last met. `was` is the roster as
+ * the run launched, `front` the front it was flown on; the title is one that is true, drawn from `rng`, none that a
+ * nemesis in `beaten` or `others` (the titles in use) has had.
+ */
+export function nameNemesis(roster, { was, front, beaten = [], others = [], rng }) {
+  if (roster.some((p) => p.nemesis)) return null;
+  const last = (p) => Math.max(-1, ...datesOf(p));
+  const [p] = roster.filter((q) => dealings(q) >= NEMESIS.from).sort((a, b) => dealings(b) - dealings(a) || last(b) - last(a));
+  if (!p) return null;
+  const used = [...beaten.map((b) => b.title), ...others];
+  const free = titlesFor(p, { was: was.find((q) => q.id === p.id) ?? null, front }).filter((t) => !used.includes(t));
+  return { id: p.id, title: free.length > 0 ? rng.pick(free) : TITLES.other };
+}
+
+/** Whether one more victory of yours is the end of nemesis `n`. */
+export const lastStand = (n) => n.falls >= NEMESIS.lives - 1;
+
+/** A saved pilot's `nemesis`, repaired: a known title and the victories short of the last; undefined for anything else. */
+export function mergeNemesis(saved) {
+  if (saved === null || typeof saved !== 'object' || !KNOWN.includes(saved.title) || !Number.isInteger(saved.falls) || saved.falls < 0) return undefined;
+  return { title: saved.title, falls: Math.min(NEMESIS.lives - 1, saved.falls) };
+}
+/** Whether a saved finished nemesis's title is one there is. */
+export const isTitle = (title) => KNOWN.includes(title);

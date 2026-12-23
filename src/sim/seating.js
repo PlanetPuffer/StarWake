@@ -3,7 +3,7 @@
 // objective, a capital raid or a fleet battle: those plan no waves here) may bring a flight of the rival roster, at
 // flightChance of the sector, and the first such sector from ELITE_FROM brings one whatever the chance while a rival
 // with a score to settle has not been met this run, once a run. It is 1 to MAX_FLIGHT strong by the sector
-// (FLIGHT_SIZES), led by a pilot with a score to settle, else the best (squad.js). It comes with an ordinary group of
+// (FLIGHT_SIZES), led by one sworn to you, else your nemesis, else a pilot with a score to settle, else the best (squad.js). It comes with an ordinary group of
 // their side in the middle wave (or the nearest wave that has one): one alone at that group's head, two or more as a
 // squad beside it (see the world's spawnFlight). The group keeps every ship it had, so the wave around a flight never
 // shrinks (the owner's "it should be a hard round"). Every draw is on the sector's own `flight` fork, the same count
@@ -42,8 +42,8 @@ const joinable = (side) => (g) => g.side === side && !g.elite && !g.ace && !g.ra
  * holds a group of the cast's side (the sector is not one a flight may come to: nothing is drawn). Else `{ waves,
  * flight }`: `flight` null or `{ pilots, forced }` (`pilots` the leader first; `forced`: it came of a score to settle,
  * not the chance), and `waves` a new plan with the flight's pilots on the group they come with (its `flight`); the plan
- * passed is unchanged. Those with a score to settle are picked first; among them, and then among the rest, evenly. A
- * flight is as large as its draw, or the cast.
+ * passed is unchanged. Those with a score to settle are picked first, your nemesis (story.js) before them all; among
+ * them, and then among the rest, evenly. A flight is as large as its draw, or the cast.
  */
 export function drawFlight(rng, s, waves, { cast, due, forced: flown }) {
   if (cast.length === 0) return null;
@@ -57,11 +57,12 @@ export function drawFlight(rng, s, waves, { cast, due, forced: flown }) {
   if (!forced && roll >= flightChance(s)) return { waves, flight: null };
   const rest = cast.filter((p) => !scored.includes(p));
   const flight = picks.slice(0, Math.min(size, cast.length)).map((x) => {
-    const pool = scored.length > 0 ? scored : rest;
-    return pool.splice(Math.floor(x * pool.length), 1)[0];
+    const pool = scored.length > 0 ? scored : rest, nemesis = scored.findIndex((p) => p.nemesis);
+    return pool.splice(nemesis >= 0 ? nemesis : Math.floor(x * pool.length), 1)[0];
   });
   const owed = flight.filter((p) => due.includes(p.id));
-  const leader = leaderOf(owed.length > 0 ? owed : flight); // one still owed a meeting leads (§2)
+  // One sworn to you or your nemesis leads, else one still owed a meeting (§2).
+  const leader = leaderOf(owed.length > 0 && !flight.some((p) => p.nemesis || p.owes === 'you') ? owed : flight);
   flight.splice(flight.indexOf(leader), 1);
   flight.unshift(leader);
   const out = waves.map((groups) => groups.map((g) => ({ ...g })));

@@ -7,7 +7,7 @@ import {
   CARRY_VETERANS, MOVES, PILOT_PUSH, TIER_PUSH,
   bankWar, castFor, mergeWar, newWar, nextCampaign, pilotReasons,
 } from '../src/sim/campaign.js';
-import { RECKONING, RECOVERY, RIVAL_RECOVERY, ROSTER_SIZE, TIER_XP, fullName, tierOf } from '../src/sim/pilots.js';
+import { RECKONING, RECOVERY, RIVAL_RECOVERY, ROSTER_SIZE, TIER_XP, fullName, settlePilots, tierOf } from '../src/sim/pilots.js';
 import { SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
 
@@ -124,6 +124,34 @@ test('nerve and how they died weigh the roll: a ship that burns spares its pilot
   };
   assert.ok(lives('burned', 0.2) > lives('brokeUp', 0.2), 'burning is kinder than breaking up');
   assert.ok(lives('brokeUp', 1) > lives('brokeUp', 0), 'nerve helps');
+});
+
+/** The odds settlePilots rolls for the one pilot `side` loses, met by a run flown for the Compact. */
+function oddsOf(side, how, nerve, { by = 'you', duel = false, seat = 1, xp = 0 } = {}) {
+  const w = war();
+  const p = w.campaign.rosters[side][3];
+  p.traits.nerve = nerve;
+  p.xp = xp;
+  if (seat > 1) p.upgrades = { seat };
+  const odds = [];
+  // Every roll but your side's reckoning comes up: nobody else is lost, so the odds left are the pilot's own.
+  settlePilots(w.campaign.rosters, {
+    side: 'compact', rival: 'hegemony', met: { [p.id]: { downed: { how, by, duel }, killedYou: false, kills: 0 } }, squadron: side === 'compact' ? [p.id] : [],
+    rng: { chance: (x) => (odds.push(x), x !== RECKONING), int: (lo) => lo }, seed: w.campaign.seed, made: w.campaign.made, taken: [], perks: rankPerks(0),
+  });
+  return odds.filter((x) => x !== RECKONING);
+}
+
+test("a downed rival lives on your pilots' odds for the same loss and nerve plus 0.2, at most 0.9 (the rival flights design, §5)", () => {
+  for (const [how, nerve] of [['brokeUp', 0], ['brokeUp', 0.6], ['burned', 0]]) {
+    const [yours] = oddsOf('compact', how, nerve);
+    for (const by of [{ by: 'you' }, { by: 'other' }, { by: 'you', duel: true }]) {
+      const [theirs] = oddsOf('hegemony', how, nerve, by);
+      assert.ok(Math.abs(theirs - (yours + 0.2)) < 1e-9, `${how} at ${nerve} ${JSON.stringify(by)}: ${theirs} against ${yours}`);
+    }
+  }
+  assert.deepEqual(oddsOf('hegemony', 'burned', 1, { xp: TIER_XP.veteran }), [0.9], 'the steadiest veteran still dies one time in ten');
+  assert.deepEqual(oddsOf('compact', 'burned', 1, { seat: 5 }), [1], 'the cap is a rival\'s: your ejection seat still goes past it');
 });
 
 test('a run settles the record: kills, kills of you, runs flown; experience from flying, meeting you and living, and kills', () => {

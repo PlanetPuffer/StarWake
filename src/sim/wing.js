@@ -250,6 +250,12 @@ function guardOf(w, sim) {
   return best;
 }
 
+/** The rival squadron mate `w` is sworn to (story.js; `pilot.sworn`), while they may hunt them (see weighed); else null. */
+function swornOf(w, sim) {
+  const to = w.pilot?.sworn?.to, e = to && sim.enemies.find((x) => x.alive && x.pilot?.id === to);
+  return e && weighed(w, e, sim) < Infinity ? e : null;
+}
+
 /** The enemy a hunting `w` goes for: the one weighed nearest, keeping its current one unless another is SWITCH × nearer. */
 function hunt(w, sim) {
   let best = null, bestD = Infinity;
@@ -326,7 +332,7 @@ function pickSpot(w, rng) {
 
 /**
  * `w` reconsiders, every its temperament's re-pick (at once if its enemy is gone): its attacker first (a guardian
- * mate whoever is shooting at you before it, see guardOf), then hunting, then your wing. Past its roam plus LEASH
+ * mate whoever is shooting at you before it, see guardOf; then the rival they are sworn to, see swornOf), then hunting, then your wing. Past its roam plus LEASH
  * from you it comes back whatever it was doing. In an escort or a defend it guards the convoy or the station instead
  * (see guardThink). In a squadron sector, only a hunter in their turn does all that; one covering you or holding
  * keeps to your shoulder but for coverFoe's enemy (see dutyOf). Draws from `rng` (the wing's stream) only for spots.
@@ -377,8 +383,9 @@ export function think(w, sim, rng, dt) {
   }
   const leashed = strayed(w, sim);
   const guard = leashed || w.flying?.habit !== 'guardian' ? null : guardOf(w, sim);
-  const attacker = leashed || guard ? null : attackerOf(w, sim);
-  const foe = guard ?? attacker ?? (leashed ? null : hunt(w, sim));
+  const sworn = leashed || guard ? null : swornOf(w, sim);
+  const attacker = leashed || guard || sworn ? null : attackerOf(w, sim);
+  const foe = guard ?? sworn ?? attacker ?? (leashed ? null : hunt(w, sim));
   if (foe) {
     if (foe !== m.foe) m.pass = 0;
     m.doing = guard ? 'guard' : attacker ? 'attacker' : 'hunt';
@@ -491,12 +498,12 @@ function guardThink(w, sim) {
   m.linger = Infinity;
 }
 
-/** Named pilot `w` (a squadron mate or a rival) is hurt past their nerve and breaks off as they next think (see breaking): not yet this sector, nor ever a stubborn one. */
-export const nerveGone = (w) => !w.pilot.broke && w.flying.habit !== 'stubborn' && w.dmg.hull < w.flying.fly.breakAt * w.dmg.hullMax;
+/** Named pilot `w` (a squadron mate or a rival) is hurt past their nerve and breaks off as they next think (see breaking): not yet this sector, nor ever a stubborn one or a rival with a score to settle (story.js). */
+export const nerveGone = (w) => !w.pilot.broke && w.flying.habit !== 'stubborn' && !(w.role === 'rival' && w.pilot.sworn) && w.dmg.hull < w.flying.fly.breakAt * w.dmg.hullMax;
 
 /**
  * Named pilot `w` (a squadron mate, see squadron.js, or a rival) is breaking off hurt: below their nerve's `breakAt` of
- * their hull, once a sector (never a stubborn one), for PILOT_BREAK holding fire, a mate flying back to your wing and a
+ * their hull, once a sector (never one of nerveGone's exceptions), for PILOT_BREAK holding fire, a mate flying back to your wing and a
  * rival away from their quarry (see rivalThink). Runs their time down by `dt`.
  */
 function breaking(w, dt) {

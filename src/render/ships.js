@@ -10,7 +10,7 @@ import { FLAME, FLAME_WIDTH, flameBase, flameStretch, glowBright, glowSize, nozz
 import { addFill, FILL_FACING, FILL_SKYWARD } from './fill.js';
 import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
 import { DRONE_GLOW, DRONE_PALETTE } from '../gen/droneplan.js';
-import { ALLY_COLOR, RIMMED_FINISHES } from '../gen/palettes.js';
+import { ALLY_COLOR, BAR_PAINT, RIMMED_FINISHES } from '../gen/palettes.js';
 import { ACID_LOB, ACID_TELL, SAC_TELL, SHELL_TELL } from '../sim/ai.js';
 import { phaseOf } from '../sim/boss.js';
 import { litCount } from '../sim/charge.js';
@@ -416,6 +416,7 @@ export function materialsFor(palette) {
     patch: painted(palette.patch ?? palette.body),
     scrap: painted(palette.scrap ?? palette.body), // a rogue's bolted-on plates
     mark: painted(palette.mark ?? palette.accent), // a rogue's bounty rings
+    bar: painted(BAR_PAINT), // yours: a bar a nemesis finished
     dark: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.55, metalness: 0.7 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: 0.08, metalness: 0.4 }),
     glow: nozzleMaterial(new THREE.Color(palette.glow).multiplyScalar(lamps)),

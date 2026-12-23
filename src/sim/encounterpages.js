@@ -8,7 +8,7 @@
 //
 // Every page is a `kind` of page: a `roster` of encounters, drawn as tiles, or a side at war's `pilots`, right after
 // its roster page: its named pilots, who are the campaign's (pilotsmodel.js), not the catalogue's, so the page holds
-// no sections. A pilot's ship is staged on their side's roster page.
+// no sections. The pilot chosen there is staged in their own ship (show.js stageShow).
 import { ENCOUNTER_SECTIONS } from './encounters.js';
 import { SIDE_IDS, SIM_SIDES, sideCopy } from './sides.js';
 import { buildersOf } from '../gen/sidekits.js';

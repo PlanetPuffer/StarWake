@@ -209,6 +209,15 @@ test('the floor: the reference pilot at full upgrades on a maxed rail driver tak
   }
 });
 
+test('one sworn to you (story.js) is met as the reference rival is: the floor and the threat are theirs too', () => {
+  for (const seed of SEEDS.slice(0, 4)) {
+    const { sim: a, foe: x, ...plain } = duel(seeded('veteran', seed), { seed, seconds: 60 });
+    const { sim: b, foe, ...sworn } = duel({ ...seeded('veteran', seed), owes: 'you' }, { seed, seconds: 60 });
+    assert.equal(foe.pilot.sworn.to, 'you');
+    assert.deepEqual(sworn, plain);
+  }
+});
+
 test('RIVAL_THREAT: what one rival lands a second on the reference pilot, by tier, within 25% of the term', (t) => {
   for (const tier of TIERS) {
     const dealt = mean(SEEDS.slice(0, 24).map((s) => duel(seeded(tier, s), { seed: s, seconds: 60, deep: true }).dealt));

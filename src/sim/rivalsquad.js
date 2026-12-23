@@ -5,6 +5,7 @@
 import { DODGE } from './wing.js';
 import { createSide, gain, lose, stepSide } from './squad.js';
 import { arriving } from './hyperspace.js';
+import { swornFoe } from './ai.js';
 
 /** The flight of rival ships `ships`, the leader first. */
 export const createRivalSquad = (ships) => ({ ships, side: createSide(ships.map((e) => e.id)) });
@@ -21,9 +22,9 @@ export function stepRivalSquad(squad, sim, dt) {
   for (const e of squad.ships) {
     if (e.order) e.order = null;
     if (!own(e)) continue;
-    const { hitAt, hurtBy, habit } = e.flying;
+    const { hitAt, hurtBy, habit } = e.flying, foe = swornFoe(e, sim);
     members.push({
-      id: e.id, pos: e.flight.position, hull: e.dmg.hull / e.dmg.hullMax, stubborn: habit === 'stubborn', hunter: habit === 'hunter',
+      id: e.id, pos: e.flight.position, hull: e.dmg.hull / e.dmg.hullMax, stubborn: habit === 'stubborn' || Boolean(e.pilot.sworn), hunter: habit === 'hunter', ...(foe ? { sworn: foe.id } : {}),
       hitByYou: hurtBy === p.id && sim.time - hitAt <= DODGE.hit, chaser: hurtBy,
     });
   }
