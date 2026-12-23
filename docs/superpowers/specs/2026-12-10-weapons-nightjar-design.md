@@ -236,8 +236,9 @@ not.
 has it does 1.33 times what they did before (1.6 times today's gun without the perk). Seconds a kill, before → after:
 average 74.3 → 49.5, good 31.5 → 21.7.
 
-**Bosses** (`bossfights.mjs --loadout scatter`, sectors first met and 12): all sixteen within 30 to 60 s; most quicker or
-level, the leviathan at 12 45 → 48 and the carrier at 1 38 → 39. The Ironmaw 36 → 34 at 8 and 42 → 36 at 12.
+**Bosses** (`bossfights.mjs --loadout scatter`, sectors first met and 12): all sixteen within 30 to 60 s, most quicker or
+level, the leviathan at 12 45 → 48 and the carrier at 1 38 → 39. After the prism and Ironmaw rework landed (#334), run
+again for those two: the Ironmaw 37 → 36 s at 8 and at 12, the prism unchanged at 36 and 38.
 
 **Ways out, for the owner.** (1) State the two floors for the pulse blasters only (the backlog's open question) and
 take the gun as built: it meets every ceiling, the Bloom's newly. (2) Tighten the cone or add a middle pellet, so the
