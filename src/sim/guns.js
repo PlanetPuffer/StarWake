@@ -23,12 +23,12 @@ const NO_GUN = Object.freeze({ fireRate: 1, range: 1, damage: 1, reach: Object.f
  */
 export function createPrimary(id, level, { player = false } = {}) {
   const st = statsFor(id, level);
+  const own = player && st.closeTo !== undefined; // your own scatter gun's (see arsenal.js): a kit's stays as it was
   return {
     id, level, stats: st, ramp: 0, rampTarget: null,
-    // Your own scatter gun's (see arsenal.js): a kit's stays flat, at its own reach.
-    falloff: player && st.closeTo !== undefined ? { near: 0, nearTo: 0, full: 0, end: 0, share: st.longShare, refillShare: st.refill } : null,
+    falloff: own ? { near: 0, nearTo: 0, full: 0, end: 0, share: st.longShare, refillShare: st.refill } : null,
     shot: {
-      falloff: null,
+      falloff: null, pattern: own ? ringPattern(st.rings) : scatterPattern,
       period: 0, damage: 0, burn: 0, speed: 0, life: 0, pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[id], damageKind: kindOf(id),
       turn: st.turn ?? 0, seek: (st.seekCone ?? 0) * DEG, // a Needle dart's homing (see projectiles.js); 0 for any other gun
     },
@@ -127,6 +127,29 @@ export function scatterPattern(n, coneDeg, turn, out) {
     p.y = r * Math.sin(a);
   }
   return out;
+}
+
+/**
+ * A pattern of `rings` ([pellets, share of the cone] each), every ring evenly round and set half a step off the one
+ * inside it, the whole turned by `turn` as scatterPattern's is: your own scatter gun's, whose inner ring of two keeps
+ * pellets on what you are dead on, at any distance. Returns a function with scatterPattern's arguments (`n` is the
+ * rings' count).
+ */
+export function ringPattern(rings) {
+  return (n, coneDeg, turn, out) => {
+    out.length = n;
+    let i = 0;
+    for (let ring = 0; ring < rings.length; ring++) {
+      const [count, share] = rings[ring], r = coneDeg * DEG * share;
+      for (let k = 0; k < count; k++, i++) {
+        const a = turn + (2 * Math.PI * (k + ring / 2)) / count;
+        const p = out[i] ?? (out[i] = { x: 0, y: 0 });
+        p.x = r * Math.cos(a);
+        p.y = r * Math.sin(a);
+      }
+    }
+    return out;
+  };
 }
 
 export { GOLDEN };

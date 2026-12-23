@@ -7782,7 +7782,7 @@ export function createSim({
     else {
       rightOf(f.quaternion, _right);
       upOf(f.quaternion, _up);
-      scatterPattern(shot.pellets, shot.cone, player.scatterTurn, _pattern);
+      shot.pattern(shot.pellets, shot.cone, player.scatterTurn, _pattern);
       player.scatterTurn = (player.scatterTurn + GOLDEN) % (Math.PI * 2);
       for (const p of _pattern) {
         _dir.copy(_n).addScaledVector(_right, Math.tan(p.x)).addScaledVector(_up, Math.tan(p.y)).normalize();

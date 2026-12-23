@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { statsFor } from '../src/sim/arsenal.js';
-import { createPrimary, falloffAt, primaryShot } from '../src/sim/guns.js';
+import { createPrimary, falloffAt, primaryShot, scatterPattern } from '../src/sim/guns.js';
 import { kitShot } from '../src/sim/kits.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { forwardOf } from '../src/sim/flight.js';
@@ -187,4 +187,32 @@ test("the refill's cue is on the gauge's fill, which covers the track once full"
   const { readFileSync } = await import('node:fs');
   const page = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8');
   assert.match(page, /\.g-boost\.gauge-refill \.gauge-fill \{[^}]*animation: boost-refill/);
+});
+
+test('your pattern: eight pellets inside the same 5 degrees, two down the middle, whatever its turn', () => {
+  const s = gun(5, SHIP), out = [];
+  assert.equal(s.pellets, 8);
+  for (const turn of [0, 1, 2.4, 5]) {
+    s.pattern(s.pellets, s.cone, turn, out);
+    const off = out.map((p) => Math.hypot(p.x, p.y) * (180 / Math.PI));
+    assert.equal(off.length, 8);
+    assert.ok(off.every((d) => d < 5), 'inside the cone');
+    assert.equal(off.filter((d) => d <= 0.3).length, 2, 'two in the middle');
+  }
+});
+
+test("a kit's pattern is the sunflower it was", () => {
+  assert.equal(kitShot(createPrimary('scatter', 5), TUNING_DEFAULTS, 10).pattern, scatterPattern);
+});
+
+test('dead on a still dart or strafer, some of every shot lands, out to the full reach', () => {
+  for (const role of ['dart', 'strafer']) for (const d of [30, 100, 200, 300, 390]) {
+    const sim = scatter();
+    sim.bodies.length = 0;
+    const e = sim.spawnEnemy(role, new Vector3(0, 0, -d));
+    e.dmg.hull = e.dmg.hullMax = 1e5;
+    e.dmg.shield = e.dmg.shieldMax = 0;
+    run(sim, 3, () => (placeAhead(sim, e, d), controls(sim, { fire: true })));
+    assert.ok(e.dmg.hull < 1e5, `${role} at ${d}: untouched`);
+  }
 });
