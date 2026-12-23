@@ -1,7 +1,7 @@
 // The side ships (docs/superpowers/specs/2026-12-07-side-ships-design.md, §10): the difficulty model in seconds, and
 // the same ships flown in the sim by scripted hands.
 //
-//   node tests/tools/sideships.mjs ['<overrides>'] [parity|bands|perks|ships|rank6]
+//   node tests/tools/sideships.mjs ['<overrides>'] [parity|bands|perks|ships|rank6|nightjar]
 //   node tests/tools/sideships.mjs ['<overrides>'] sim [ordinary|squadron|boss|duel] [--ship shepherd|ironclad]
 //     [--perks aab] [--hands good|average|weak] [--seeds 5]
 //
@@ -11,6 +11,8 @@
 // `ships`: the six and the side ships of each side with whether each holds every band, so the best one that does (the
 // parity test's) is found again. `rank6`: `bands` at a Colonel's rank, your capital's wing as regulars: recorded, not
 // held.
+// `nightjar`: the Nightjar for each side beside the Wayfarer at sector 1 (stock, as it is first flown) and 12 (maxed,
+// and its guns too), and its bands: as if it never went dark, with the cloak module it used to carry, and as it is.
 // `sim`: a side ship (`--ship`, the Shepherd unless named) beside its side's Wayfarer, paired seed by seed: the seconds
 // to clear (a boss: from its arrival; a duel: its length; the median of the seeds, each given 25 minutes), the damage its gun and what fires by itself land, and the
 // hull and shield it loses a minute. A share is of the damage the ship's bolts and broadside shells land, as fired
@@ -33,7 +35,8 @@ import { SOLO } from '../../src/sim/sectormix.js';
 import { DT } from '../simkit.js';
 import { matesAt, shooter } from '../handskit.js';
 import { DUEL_HANDS } from '../duelkit.js';
-import { BATTERIES, PACK, armedCost, flownBy, flying } from '../curvekit.js';
+import { BATTERIES, PACK, REFERENCE_SECTOR, STOCK, armedCost, flownBy, flying } from '../curvekit.js';
+import { atLevel } from '../../src/sim/arsenal.js';
 import { PERK_CHOICES, figures } from '../sidebands.js';
 import { FLANK, TURRET_SOURCE } from '../../src/sim/batteries.js';
 
@@ -74,6 +77,17 @@ if (mode === 'parity') {
       const f = figures(side, ship, SHIPS[ship].rank ?? 0);
       console.log(`${side} ${ship.padEnd(12)} x${gain(side, ship).toFixed(3)}  ${f.holds ? 'holds' : 'breaks'}`);
     }
+  }
+} else if (mode === 'nightjar') {
+  const MODULE = { l1: 0.105, l5: 0.19 }; // what the module kept off it: tests/tools/nightjar.mjs over the sim before its own cloak, as DARK_HELD was measured, 24 seeds
+  const rated = [['never dark', () => 0], ['the module', (level) => atLevel(MODULE.l1, MODULE.l5, level)], ['its own', () => null]];
+  const ref = armedCost(REFERENCE_SECTOR, STOCK);
+  for (const side of SIDE_IDS) {
+    for (const [s, level, guns, what] of [[1, 1, 1, 'stock'], [12, 5, 1, 'maxed'], [12, 5, 5, 'guns too']]) {
+      const at = (ship, held = null) => { const c = armedCost(s, flying(ship, level, guns, side, [], { held })); return `${(c.attrition / ref.attrition).toFixed(3)} / ${(c.killTime / ref.killTime).toFixed(3)}`; };
+      console.log(`${side} sector ${s}, ${what} (attrition / kill time, times the reference): the Wayfarer ${at('wayfarer')}; ${rated.map(([name, held]) => `${name} ${at('nightjar', held(level))}`).join('; ')}`);
+    }
+    for (const [name, held] of rated) console.log(`${side}, ${name}\n${show(figures(side, 'nightjar', 0, [], held))}`);
   }
 } else if (mode === 'sim') {
   simulate(only);

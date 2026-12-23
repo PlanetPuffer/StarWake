@@ -428,7 +428,8 @@ focus (the owner may reorder them):
   approved the spec on 2026-12-11): the missile's breach chains through a pack; the scatter gun hits harder up close,
   reaches a little further and a close kill refills the boost; the Nightjar goes dark by itself after two seconds
   without firing and its cloak module comes off. Three full PRs, one at a time. **The scatter gun (its PR 2) is built
-  but held** (`scatter-gun`): it does not meet the spec's §4 (see its "Built: PR 2"); the owner's call.
+  but held** (`scatter-gun`): it does not meet the spec's §4 (see its "Built: PR 2"); the owner's call. **The Nightjar
+  (its PR 3) is built** (`nightjar`), waiting on the owner's word on the gunned floor (see its "Built", PR 3).
 - **Boss offence** (`2026-12-08-boss-offence-design.md`; the owner approved the spec on 2026-12-08): the carrier gets
   a weapon of its own, side flares and a last stand; the leviathan and the ovarch each get a heavy telegraphed hit and
   acid that stops a shield refilling; the ringfort's last phase sows more, bigger, faster mines; boss damage keeps
@@ -604,7 +605,8 @@ Older:
 - **The six ships against the bands** (`2026-12-07-side-ships-design.md` §10, Parity). The owner accepted parity for
   the side ships against each side's best band-holding ship. Still open: the model sees hull, shield and gun but not
   speed, turn or traits, so it rates the Gunship ×1.81 and by it four of the six existing ships break a band (never
-  measured before). Measure them, or teach the model speed and turn? Later, no build waits on it.
+  measured before). Measure them, or teach the model speed and turn? Later, no build waits on it. The Nightjar is measured,
+  with its cloak (`nightjar`); the other four stay open.
 - **Bloom space.** With every Bloom ship firing acid, a Bloom-held sector is about twice as hard for a Compact pilot
   as for a Hegemony one, and no tuning inside the design held both sides' bands. The owner chose: fusions keep their
   host ship's guns (only true creatures and skimmers spit acid), and the Bloom borders land either way. If Bloom-held

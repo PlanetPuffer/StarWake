@@ -336,3 +336,78 @@ presses the same floor. `curve.test.js` holds the overage at no more than 7.5% s
 
 **Question for the owner.** (a) Accept the missile over those two ceilings, as built; or (b) rule how the bands judge a
 pilot who has swapped the seeker: they were tuned on the seeker alone.
+
+### PR 3: the Nightjar (`nightjar`): built to §3; one band of §4 not held
+
+**Built.** `src/sim/dark.js` is the ship's own cloak: dark after 2 s without a shot, for 4 s at Baffles 1 to 9 s at 5,
+recharging for 10 s to 6 s. A shot from the dark opens the strike, +50% on every weapon for 3 s. The module does not fit
+it (`progress.js` `barred`): not offered in the dock, taken out of a saved loadout on load, still owned and unchanged for
+every other ship. A thin bar under the boost says the state: `HOLD FIRE`, `DARK`, `STRIKE`, `RECHARGE`, or what holds it
+lit (`LANDED`, `IN TRANSIT`, `CLAMPING`), with the seconds left. The shimmer, the tone and the blue screen edge are the
+module's.
+
+**Rulings.**
+
+- **The strike first, then the cooldown**, one after the other, as §3 words it. A dark that runs out goes straight to the
+  cooldown, with no strike.
+- **The 2 s run during the cooldown.** A pilot who has held fire goes dark the moment it ends.
+- **What holds it lit:** a bay, a leg's end, and its own tractor clamp while it grips. Any of them ends a dark with no
+  strike and starts the 2 s over. No consumable does. Ships an ability calls do not, nor does a siege lock.
+- **Baffles' half second a level** is in the ship's 4 to 9 s, and the cooldown is the module's halved, as §3 has it.
+- **It goes dark in calm flight too**, so a sector often opens in the dark. The drone holds its fire there, as today.
+- **A refit aboard and a planet sector's next leg keep the state; a rearm readies it.**
+
+**In the sim** (`node tests/tools/nightjar.mjs`, sectors 4, 8 and 12, everything at level 5; the module's rows are 24 seeds a
+sector, the rest 48). "Rhythm" hands hold their fire for the dark and strike from it; "plain" hands never do.
+
+| | dealt a second, average / good | taken a minute, average / good | fire kept off, average / good |
+|---|---|---|---|
+| the Wayfarer | 9.1 / 11.5 | 152 / 152 | |
+| the Nightjar with no cloak | 10.2 / 11.7 | 130 / 141 | |
+| with the module (before), plain | 12.4 / 15.2 | 105 / 112 | 14% / 17% |
+| with the module (before), rhythm | 18.8 / 21.5 | 109 / 101 | 22% / 23% |
+| its own cloak, plain | 12.2 / 15.8 | 115 / 116 | 11% / 10% |
+| its own cloak, rhythm | 17.2 / 19.7 | 112 / 116 | 19% / 16% |
+
+So beside the Wayfarer it deals 1.3 to 1.9 times the damage and takes about a quarter less. **It is no safer than today's
+Nightjar with its module pressed whenever it is ready**, a little less safe. What it gains is a free slot and no key. These hands
+gain from any pause (they break out of circles they cannot win), so "dealt" overstates the strike: with no cloak at all
+they would gain part of it.
+
+**A longer wait does not make it less safe** for a pilot who plays for it: at 2, 4 and 6 s the rhythm hands keep 19 / 17 / 20%
+(average) and 16 / 16 / 17% (good) of the fire off, and lose damage instead (17.2 / 14.8 / 11.8 and 19.7 / 16.6 / 12.8). The
+wait stays at 2.
+
+**The model** (`curvekit.js` DARK_HELD): what lands on the Nightjar falls by the share kept off, the mean of the four hands:
+9.1% at level 1, 13.9% at 5. For the module, measured the same way, 10.5% and 19%. The strike is not in it, nor the fire
+held to get it. Perks are not either: three `b` choices keep off a little more (12 to 21%), three `a` a little less.
+(`node tests/tools/sideships.mjs nightjar`; attrition / kill time, times the reference.)
+
+| | the Wayfarer | the Nightjar, never dark | with the module | its own cloak |
+|---|---|---|---|---|
+| sector 1, stock, Compact | 0.177 / 0.246 | 0.171 / 0.214 | 0.153 / 0.214 | 0.155 / 0.214 |
+| sector 12, maxed, Compact | 1.178 / 1.695 | 1.138 / 1.474 | 0.922 / 1.474 | 0.980 / 1.474 |
+| sector 1, stock, Hegemony | 0.204 / 0.258 | 0.197 / 0.225 | 0.177 / 0.225 | 0.179 / 0.225 |
+| sector 12, maxed, Hegemony | 1.259 / 1.780 | 1.216 / 1.548 | 0.985 / 1.548 | 1.047 / 1.548 |
+
+Sector 1 is where it is first flown: the dreadnought that unlocks it can be met from sector 1, and it is bought in the dock.
+
+**NOT HELD: the gunned floor** (maxed with its guns maxed, sector 12 at least 0.9 of the reference). Shares of the floor,
+where under 1 breaks:
+
+| | never dark (all the model saw before) | with the module | its own cloak |
+|---|---|---|---|
+| Hegemony | 1.048 | 0.849 | **0.902** |
+| Compact | 0.984 (broken) | 0.797 | **0.847** |
+
+Every other band holds for both sides, the upgrades floor included (1.105 at its least). The Hegemony's Nightjar held this
+floor only because the model did not know it had a cloak; this change moves it toward the floor, not away. No limit is loosened, and
+no test held it before; `curve.test.js` now holds the shortfall where it is, which is not a band. The Bloom's was not rated.
+
+The Hegemony's parity check measures the Ironclad against the Nightjar. It keeps the Nightjar **as if it never went dark**,
+the figure the owner accepted, so the Ironclad is held to what it was.
+
+**Question for the owner: the gunned floor.** (1) Take it as built, that floor being the Wayfarer's and the side ships' to
+hold: the builder's pick, since the cloak in play today is further under it. (2) Lower its damage from 1.15 to about 1.04, which
+puts the Hegemony's on the floor and not the Compact's; §3 says its other stats do not change. (3) Shorten the dark: to hold,
+it may keep off under 5% of the fire, about a third of what it does now. A longer wait does not do it.

@@ -120,7 +120,7 @@ for (const hands of list('hands', 'average,good')) {
   for (const [which, r] of Object.entries(flown)) {
     if (which === 'none') continue;
     const against = (k) => {
-      const ratios = r.map((x, i) => (x[k] / x.time) / (flown.none[i][k] / flown.none[i].time)).filter(Number.isFinite).map(Math.log);
+      const ratios = r.map((x, i) => (x[k] / x.time) / (flown.none[i][k] / flown.none[i].time)).map(Math.log).filter(Number.isFinite);
       const mean = ratios.reduce((a, b) => a + b, 0) / ratios.length;
       const sd = Math.sqrt(ratios.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, ratios.length - 1));
       return `x${(rate(r, k) / rate(flown.none, k)).toFixed(3)} (by seed x${Math.exp(mean).toFixed(3)}, +-${(100 * sd / Math.sqrt(ratios.length)).toFixed(0)}%)`;

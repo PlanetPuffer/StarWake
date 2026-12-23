@@ -13,9 +13,9 @@ import { PLANET_FROM, RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, 
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { BANDS, BREACH_GAIN, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, FLIGHT_CEILING, FLIGHT_CEILING_FROM, flightCost, abilityOf, armedCost, onYou, bossSeconds, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf, flying, inShip, ranksFor, flownBy } from './curvekit.js';
-import { PERK_CHOICES } from './sidebands.js';
-import { SHIPS } from '../src/sim/progress.js';
+import { BANDS, BREACH_GAIN, DARK_HELD, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, FLIGHT_CEILING, FLIGHT_CEILING_FROM, flightCost, abilityOf, armedCost, onYou, bossSeconds, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf, flying, inShip, ranksFor, flownBy } from './curvekit.js';
+import { PERK_CHOICES, figures } from './sidebands.js';
+import { SHIPS, SHIP_IDS } from '../src/sim/progress.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
@@ -1193,17 +1193,42 @@ test(`a sector with a rival flight is at most ${FLIGHT_CEILING}× the kill time 
 });
 
 // The side ships design, §10, Parity: a side ship is held against its side's best ship that holds every band, which
-// `node tests/tools/sideships.mjs ships` re-finds; its gain within SIDE_PARITY of that ship's, sector 12 maxed.
+// `node tests/tools/sideships.mjs ships` re-finds; its gain within SIDE_PARITY of that ship's, sector 12 maxed. The
+// Hegemony's is the Nightjar as the owner accepted it, before the model knew a cloak: rated as if it never went dark.
 const BEST_SHIP = { compact: 'wayfarer', hegemony: 'nightjar' };
 const SIDE_PARITY = 0.035;
 
 for (const [side, best] of Object.entries(BEST_SHIP)) test(`the ${SIDES[side].name}'s side ship is worth within ${SIDE_PARITY * 100}% of its ${best}`, (t) => {
   for (const ship of flownBy(side).filter((id) => id !== 'wayfarer')) {
     for (const perks of [[], ...(SHIPS[ship].perks.length ? PERK_CHOICES : [])]) {
-      const gain = armedCost(12, flying(best, 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side, perks)).attrition;
+      const gain = armedCost(12, flying(best, 5, 1, side, [], { held: 0 })).attrition / armedCost(12, flying(ship, 5, 1, side, perks)).attrition;
       const label = `${ship} ${perks.join('') || 'no perks'} ×${gain.toFixed(3)}`;
       t.diagnostic(label);
       assert.ok(Math.abs(gain - 1) <= SIDE_PARITY, `${label} the ${best}`);
     }
   }
+});
+
+// The Nightjar's own cloak (the weapons and Nightjar design, §4): the fire its dark keeps off it, a term of the model
+// (curvekit.js DARK_HELD).
+test('the dark takes its share off what lands on the Nightjar, and changes nothing else, nor any other ship', () => {
+  for (const [level, share] of [[1, DARK_HELD.l1], [5, DARK_HELD.l5]]) {
+    const dark = armedCost(12, flying('nightjar', level, 1, 'compact')), lit = armedCost(12, flying('nightjar', level, 1, 'compact', [], { held: 0 }));
+    assert.ok(Math.abs(dark.attrition / lit.attrition - (1 - share)) < 1e-9);
+    assert.deepEqual([dark.killTime, dark.dps], [lit.killTime, lit.dps]);
+  }
+  for (const id of SHIP_IDS.filter((x) => x !== 'nightjar')) assert.equal(flying(id, 5, 1, null).held, 0, id);
+});
+
+// NOT HELD: the gunned floor (a ship maxed with its guns maxed keeps sector 12 at 0.9 of the reference), for the owner
+// to rule. The Hegemony's Nightjar held every band while the model knew no cloak; with the dark in it that floor is at
+// 0.902 of itself, and with the cloak module it used to carry it was at 0.849. The Compact's was under it as it was
+// (0.984, now 0.847). Every other band holds for both; the last lines keep the shortfall from growing unseen, and are
+// not a band.
+for (const [side, least] of [['compact', 0.84], ['hegemony', 0.9]]) test(`the Nightjar for the ${SIDES[side].name} holds every band but the gunned floor`, (t) => {
+  const { worst, least: floors } = figures(side, 'nightjar', 0);
+  for (const [k, [v, where]] of Object.entries(worst)) assert.ok(v <= 1, `${k} ${v.toFixed(3)} of its band, ${where}`);
+  assert.ok(floors.upgrades[0] >= 1, `upgrades matter: ${floors.upgrades[0].toFixed(3)} of the floor, ${floors.upgrades[1]}`);
+  t.diagnostic(`gunned ${floors.gunned[0].toFixed(3)} of the floor, ${floors.gunned[1]}`);
+  assert.ok(floors.gunned[0] >= least, `gunned ${floors.gunned[0].toFixed(3)}`);
 });
