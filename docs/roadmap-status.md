@@ -177,7 +177,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 |---|---|
 | PR 1 the side-only ship rule, the Shepherd (Compact drone carrier) | merged #330 |
 | PR 2 the Shepherd's perks (Finish the job or Picket; Guard or Hunt; Wingman's mind or Pack tactics) | next (after PR 1) |
-| PR 3 the Ironclad (Hegemony turret ship, its automatic broadside, its six perks) | built, open for the owner's say (not merged) |
+| PR 3 the Ironclad (Hegemony turret ship, its automatic broadside, its six perks) | built on branch `ironclad`; no PR: five band figures fail (the design's "Built: PR 3") |
 | The Bloom's side ship | later; not designed |
 
 ## Next
@@ -220,7 +220,7 @@ to #254, #256, #259, #261, #263.
 | `arc-caster` | New primaries PR 2 | to share its arc drawing with `pen-missile` (#329) |
 | `hive-ark` | The Hive-ark PR 1 | |
 | `prism-ironmaw` | Boss presence: the prism and the Ironmaw | turns the Ironmaw's damage growth back on |
-| `ironclad` | Side ships PR 3 | PR open, not merged |
+| `ironclad` | Side ships PR 3 | stopped: bands fail, no PR |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital

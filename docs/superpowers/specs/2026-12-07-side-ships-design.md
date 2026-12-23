@@ -447,7 +447,23 @@ figure of it is the batteries'.
 **Seen** (`npm run shot -- ironclad --gpu`): the muzzles are dark until their flank is loaded. The graphite hull reads as
 little more than its engines where its own side is in shadow.
 
-**Bands**: every band of `tests/curve.test.js` and `tests/squadbands.js` holds for the Ironclad at rank 3's lift with no
-perks, unchanged; with each of its eight perk choices the wave bands are held (`tests/sidebands.js`: solo and squadron
-kinds, not escort, defence, intercept or raid). Parity: ×1.029 of the Hegemony's Wayfarer (×0.994 of the
-Nightjar, the side's best ship that holds every band); with perks ×1.029 to ×1.057 of the Wayfarer.
+**Bands: they do not all hold, so the PR is not open** (no perks, rank 3, maxed; the full suite has 16 failing tests).
+The waves' bands of `tests/sidebands.js` and the parity test pass (×1.029 of the Hegemony's Wayfarer, ×0.994 of the
+Nightjar; with perks ×1.029 to ×1.057 of the Wayfarer). These fail:
+
+| Figure (limit) | Ironclad | Wayfarer | Nightjar | Wayfarer on the Mass driver |
+|---|---|---|---|---|
+| Step from the Compact's space into its capital raid, sector 8 (8%) | 12.6% | 7.4% | 7.4% | 27.3% |
+| Step from a border into an intercept, worst (23%) | 25.5% | 21.9% | 21.9% | 42.9% |
+| Intercept in open space, kill time, sector 15 (2.2; 2 to sector 12) | 2.30 | 2.18 | 1.90 | 2.32 |
+| Step from your space into a defence, sector 7 (8%) | just over 8.0% | just under 8.0% | just under 8.0% | 8.1% |
+| Step over a fleet battle into a defence, 3 wingmen (23%) | 24.7% | 22.0% | 22.4% | 40.9% |
+
+The Mass driver is not held to these five; it shows what the Hegemony's kinetic fire does in them already.
+
+The cause is the damage kind, which this design gives the batteries (§3, approved): kinetic slugs and explosive shells
+are worth 0.64 and 0.63 of energy against a raid's fighters and 0.84 and 0.77 in the space before it, so the step in
+is taller. The figures in §10's table did not count this, and no number of the ship's mends it: the raid step is within
+8% only with the batteries at a tenth of their damage or less (7.2% with none at all). With the same batteries counted
+as energy, two figures are left, both a hair over (a kill time of 2.01 against 2, and one perk choice at 3.7% against
+3.5%). The owner's call: the batteries' damage kind, or these bands for a kinetic ship.
