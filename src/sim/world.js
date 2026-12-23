@@ -56,7 +56,7 @@ import { createPasses } from './passes.js';
 import { createRicochet } from './ricochet.js';
 import { cancelBeam } from './beam.js';
 import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
-import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
+import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { eachMet, shotChunks } from './broadphase.js';
 import { ACID_LOB, ACID_STREAM, CORE_FLAK, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, FORT_MINES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, lastStand, rideable, STUNNED } from './ai.js';
@@ -7824,7 +7824,8 @@ export function createSim({
   /** One pull of the primary's trigger: a bolt or slug, or the scatter gun's pellets around the aimed line. */
   function firePrimary(shot) {
     const f = player.flight;
-    nextMuzzle(player, _v);
+    if (player.primary.id === 'beamcarbine') gunCentre(player, _v); // one beam, from the middle
+    else nextMuzzle(player, _v);
     aimPlayerBolt(_v, _n, shot);
     let fired = false;
     if (shot.pellets === 1) fired = spawnPlayerBolt(_v, _n, shot);
@@ -10319,10 +10320,7 @@ export function createSim({
 
     stepVeils(dt);
     stepConsumables(controls, dt); // before the guns, so an overcharge used now drives this step's shot
-    // The ramp (see guns.js stepPrimary) steps on last step's aim: on its target only while that is within the shot's reach.
-    const reach = player.primary.shot.speed * player.primary.shot.life, t = player.target;
-    const inReach = t !== null && t.flight.position.distanceTo(player.flight.position) <= reach;
-    stepPrimary(player.primary, { held: player.alive && controls.fire, onTarget: player.onTarget && inReach, target: t }, dt);
+    stepPrimary(player.primary, player.alive && controls.fire, dt); // a ramped gun's spin or warmth, before its shot
     const shot = primaryShot(player.primary, tuning, primaryBoost(), ship);
     shot.pierce += surgePierce(player.ability, shot.damageKind); // a beam surge's energy shots go on through
     aimAtTarget(controls.aimDir, shot);

@@ -296,6 +296,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .mod[data-state="active"] .mod-time { color: var(--ink); }
 
 /* Secondaries: key, name, charge pips and a recharge bar per slot; the selected one is lit. */
+.warm-row { display: grid; grid-template-columns: auto minmax(60px, 1fr); align-items: center; gap: 10px; }
 .secondaries { display: grid; gap: 10px; }
 .sec-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; opacity: 0.5; }
 .sec-row.selected { opacity: 1; }

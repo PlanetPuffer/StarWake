@@ -135,6 +135,24 @@ export const SCENES = {
     sw.advance(1 / 60);
     for (const name of ['leapArcs', 'strikeArcs']) if (!sw.gfx.scene.getObjectByName(name)?.visible) throw new Error('no ' + name);
   }`),
+  carbine: SPACE('belt', 4, `{ // the Beam carbine warm, its beam on a ship 120 ahead
+    sw.progress.items.beamcarbine = 5;
+    sw.progress.standing = { ...sw.progress.standing, compact: { points: 100 } };
+    sw.run.loadouts[sw.run.ship].primary = { id: 'beamcarbine', level: 5 };
+    if (!sw.jumpToSector(sw.run.sector)) throw new Error('jumpToSector refused');
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    s.invincible = true;
+    if (s.player.primary.id !== 'beamcarbine') throw new Error('primary ' + s.player.primary.id);
+    for (const e of s.enemies) e.alive = false;
+    sw.advance(1 / 60);
+    const e = s.spawnEnemy('dart', f.position.clone().add(new V(0, -3, -120).applyQuaternion(f.quaternion)));
+    e.stun = 100;
+    e.arrivedAt = -100;
+    e.dmg.hull = e.dmg.hullMax = 1e6;
+    sw.input.fire = true;
+    for (let i = 0; i < 60; i++) sw.advance(1 / 60);
+    sw.input.fire = false;
+  }`),
   blasts: SPACE('belt', 4, `{ // a dozen ships blown up in your face
     const f = sw.sim.player.flight, V = f.position.constructor;
     for (let i = 0; i < 12; i++) sw.view.effects.explosion(new V((i % 4) * 12 - 18, Math.floor(i / 4) * 10 - 10, -40 - i * 4).applyQuaternion(f.quaternion).add(f.position), 2.5);

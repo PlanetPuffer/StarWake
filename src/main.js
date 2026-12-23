@@ -244,7 +244,7 @@ function route(ev) {
       else if (ev.weapon === 'scatter') audio.scatter();
       else if (ev.weapon === 'rail') audio.rail();
       else if (ev.weapon === 'massdriver') audio.scatter();
-      else if (ev.weapon === 'beamcarbine') audio.blaster(0.5);
+      else if (ev.weapon === 'beamcarbine') break; // its hum says it (see setCarbine)
       else if (ev.weapon === 'acidsprayer') audio.spray();
       else if (ev.weapon === 'needlegun') audio.needle();
       else if (ev.weapon === 'arccaster') audio.arc();
@@ -439,6 +439,7 @@ function frame(dt, alpha, interval = null) {
   const sec = p.alive ? p.secondaries[p.selected] : null;
   const charge = chargeState(sec);
   audio.setCharge(charge ? charge.charge + charge.over : 0);
+  audio.setCarbine(mode === 'playing' && p.alive && p.primary.id === 'beamcarbine' && p.primary.held ? p.primary.ramp : null);
   if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
   const lock = p.alive ? enemyLock(sim) : null;
   if (lock) audio.lockWarn(lock.progress);

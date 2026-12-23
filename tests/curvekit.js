@@ -459,8 +459,8 @@ const threatKinds = (role, side) => STOLEN[role] ?? [[threatKind(role, side) ?? 
 
 /**
  * The side gear's model (the sides design, §6). A ramped primary (see guns.js stepPrimary) is taken at its average
- * over the fire it is held for, from cold: the mass driver's spin over a wave (it keeps spinning from ship to ship),
- * the beam carbine's focus over one ship (a new target resets it). How long that is depends on the gun's own damage,
+ * over the fire it is held for, from cold: the mass driver's spin and the beam carbine's warmth over a wave (both kept
+ * from ship to ship). How long that is depends on the gun's own damage,
  * so armedCost settles it in each sector. A secondary's worth is its sustained damage, a shot a recharge on the ships
  * it CATCHES (a lock's one, a mortar's blast more), in place of the stock seeker's: the curve's pilots carry the seeker
  * and the model never counted it. A refractor's return is the field's bolts landing on it while the shield holds (its
@@ -563,7 +563,7 @@ export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (
  * and its gun tracks (fire rate, range, damage) at `guns`, flying for `side` (null: none, the curve's own pilots) with
  * `primary` (the curve's own: the pulse blasters), `shield` (the standard) and `secondary` (the seeker): its primary's
  * damage kind and damage per second through its gun and its side's lean (a ramped one's full, with `ramp`: its `fill`
- * time, its damage per second `open` from cold, and whether it is `held` a ship or a wave; see armedCost), its
+ * time and its damage per second `open` from cold; see armedCost), its
  * effective hull (hull plus shield; a Bloom pilot's flesh too) and `bare`, its hull alone, `against(kind)`, its effective hull against damage of `kind` (each layer over that
  * kind's multiplier on it, the shield's and its side's class's; untyped for an unaligned pilot, as in the sim), its
  * `side`, and what the gear adds that cost leaves out: `burn`, its primary's burn (`{ kind, dps }`, the acid
@@ -581,7 +581,7 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
     const shot = primaryShot(gun, TUNING_DEFAULTS, null, ship);
     return (shot.damage * shot.pellets * followOn(gun.stats) * ship.kinds[kind]) / shot.period; // an arc's leaps as often as they find a ship (guns.js)
   };
-  const fill = gun.stats.focusTime ?? gun.stats.spinUp;
+  const fill = gun.stats.warmUp ?? gun.stats.spinUp;
   const sh = shieldFor({ id: shield, level }, TUNING_DEFAULTS), capacity = sh.capacity * ship.shield;
   const bare = TUNING_DEFAULTS.playerHull * ship.hull, flesh = bare * ship.flesh, hull = bare + flesh + capacity, cls = classFor(side); // flesh: the Bloom's, counted once as the shield is
   const against = (k) => (k && cls ? capacity / multiplier(k, 'shield') + flesh / multiplier(k, 'creature') + bare / multiplier(k, cls) : hull);
@@ -592,7 +592,7 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
   const burn = primaryShot(gun, TUNING_DEFAULTS, null, ship).burn;
   return {
     side, kind, kinds: ship.kinds, dps: dpsAt(fill === undefined ? 0 : 1), hull, bare, against,
-    ramp: fill === undefined ? null : { fill, open: dpsAt(0), held: gun.stats.focusTime !== undefined ? 'ship' : 'wave' },
+    ramp: fill === undefined ? null : { fill, open: dpsAt(0) },
     burn: { kind: SPRAY_BURN_KIND, dps: burn * (SPRAY_BURN_KIND ? ship.kinds[SPRAY_BURN_KIND] : 1) },
     extra: { kind: SECOND_KINDS[secondary] ?? kindOf(secondary), own: sustained(secondary), seeker: sustained('seeker') },
     refract: sh.returnShare * ship.kinds.energy, shieldShare: capacity / hull,
@@ -703,8 +703,8 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
   const inKind = (kind, dps, edge = undefined) => (dps === 0 ? 0 : dps * (work(player.kind) / work(kind, edge))); // `edge` 1: fire not yours, which your refit's edge never reaches
   let gun = player.dps;
   if (player.ramp) {
-    const { fill, open, held } = player.ramp;
-    const hold = (hull * soak) / (held === 'ship' ? slots : waves.waves.length); // the work one hold of fire meets
+    const { fill, open } = player.ramp;
+    const hold = (hull * soak) / waves.waves.length; // the work one hold of fire meets
     for (let i = 0; i < 50; i++) gun = open + (player.dps - open) * rampAverage(fill, hold / gun);
   }
   const returned = player.refract > 0
