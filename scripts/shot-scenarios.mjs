@@ -2002,6 +2002,75 @@ const COMPARE = (environment) => ['hiveark', 'meridian', 'bastion'].flatMap((des
     .flatMap(([from, eye, at]) => HIVE_VIEW(`${environment}-${from}-${design}`, eye, at)),
 ]);
 
+/**
+ * The main batteries (see docs/superpowers/specs/2026-12-23-main-batteries-design.md): the two capitals, armed, broadside
+ * 900 apart in an empty field (the Meridian to port, the Bastion to starboard), each from near its fore battery and from
+ * far off: at rest, swinging out, laid, a broadside frame by frame through its recoil, and a fore section fallen.
+ */
+const PAIR = (design, { foe = true } = {}) => ({ call: `(() => {
+  const sim = starwake.sim, V = sim.player.flight.position.constructor, Q = sim.player.flight.quaternion.constructor;
+  sim.invincible = true;
+  sim.killAllEnemies();
+  for (const c of sim.capitals) c.alive = false;
+  sim.capitals.length = 0;
+  starwake.advance(1 / 60);
+  const warp = (d) => sim.warpCapital(new V(d === 'meridian' ? -450 : 450, 0, -900), new Q(), d, { side: d === 'meridian' ? 'compact' : 'hegemony', hull: 1, arrived: true });
+  if (!warp('${design}')) return 'FAIL: no capital';
+  if (${foe} && !warp('${design}' === 'meridian' ? 'bastion' : 'meridian')) return 'FAIL: no foe';
+  for (const c of sim.capitals) c.guns.reload = 60;
+  return 'ok';
+})()` });
+/** Where each design is looked at from (its own frame, its foe on +x for the Meridian, −x for the Bastion). */
+const BATTERY_VIEWS = {
+  meridian: { near: [[62, 130, -385], [8, 56, -325]], far: [[330, 270, -560], [0, 30, -150]], across: [[-340, 300, -620], [300, 0, -100]] },
+  bastion: { near: [[-75, 195, -285], [-8, 112, -205]], far: [[-390, 330, -560], [0, 40, -130]], across: [[340, 340, -620], [-300, 0, -100]] },
+};
+/** `frames` frames of a sixtieth, your ship pinned at `view` of the first capital and looking along it. */
+const WATCH = (design, view, frames = 1) => ({ call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const cap = sim.capitals[0], [eye, at] = ${JSON.stringify(BATTERY_VIEWS[design][view])};
+  for (let k = 0; k < ${frames}; k++) {
+    for (const e of sim.enemies) e.alive = false; // no fighters, and no aim lines, across the picture
+    const local = (p) => new V(...p).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+    f.position.copy(local(eye));
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, local(at), new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+    // Your own ship out of the picture: it flies between the camera and what is looked at.
+    sw.gfx.scene.traverse((o) => { if (o.isObject3D && !o.__hid && o.position.distanceToSquared(f.position) < 1e-6 && o !== sw.gfx.camera) { o.__hid = true; Object.defineProperty(o, 'visible', { get: () => false, set() {} }); } });
+  }
+  sw.advance(1 / 60);
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
+  return 'ok';
+})()` });
+/** Its guns loaded `lead` seconds from now, and the fight watched until they fire. */
+const VOLLEY = (design, view, lead = 2.5) => [
+  { call: `(() => { starwake.sim.capitals[0].guns.reload = ${lead}; starwake.__volleys = starwake.sim.capitals[0].guns.volleys; return 'ok'; })()` },
+  WATCH(design, view, Math.round(lead * 60) - 6),
+  { call: `(() => { const c = starwake.sim.capitals[0]; for (let i = 0; i < 30 && c.guns.volleys === starwake.__volleys; i++) starwake.advance(1 / 60); return c.guns.volleys > starwake.__volleys ? 'ok' : 'FAIL: did not fire'; })()` },
+];
+const BATTERY_SHOTS = (design, sky, quality = 'high') => {
+  const tag = `${design}-${sky}${quality === 'low' ? '-low' : ''}`, full = quality === 'high';
+  const shot = (name) => ({ shot: `${tag}-${name}` });
+  return [
+    { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: SKIES[sky] }), `!starwake.sim.home`) },
+    { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` },
+    PAIR(design, { foe: false }),
+    WATCH(design, 'near', 30), shot('1-rest-near'),
+    ...(full ? [WATCH(design, 'far', 2), shot('2-rest-far')] : []),
+    PAIR(design),
+    WATCH(design, 'near', 270), ...(full ? [shot('3-swinging-near'), WATCH(design, 'far', 2), shot('4-swinging-far')] : []),
+    WATCH(design, 'near', 600), shot('5-laid-near'),
+    ...VOLLEY(design, 'near'),
+    ...(full
+      ? [['a', 2], ['b', 5], ['c', 12], ['d', 24], ['e', 45]].flatMap(([k, frames]) => [WATCH(design, 'near', frames), shot(`6${k}-firing`)])
+      : [WATCH(design, 'near', 7), shot('6b-firing')]),
+    ...(full ? [...VOLLEY(design, 'far'), WATCH(design, 'far', 12), shot('7-firing-far'), ...VOLLEY(design, 'across'), WATCH(design, 'across', 45), shot('7b-shells-across')] : []),
+    ...(full ? [{ call: `(() => { starwake.sim.capitals[0].fallen.add(0); starwake.sim.capitals[0].guns.reload = 60; return 'ok'; })()` }, WATCH(design, 'near', 240), shot('8-dead-near')] : []),
+  ];
+};
+
 export const SCENARIOS = {
   ...Object.fromEntries(Object.entries(SKIES).flatMap(([sky, seed]) => [
     [`ironmaw-${sky}`, {
@@ -2013,6 +2082,12 @@ export const SCENARIOS = {
       steps: PRISM_SHOTS(seed),
     }],
   ])),
+  batteries: {
+    describe: 'the main batteries of the Meridian and the Bastion, near and far: at rest, swinging, firing frame by frame, a fallen section, High and Low, under a dark and a bright sky',
+    steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...['meridian', 'bastion'].flatMap((design) => [
+      ...BATTERY_SHOTS(design, 'dark'), ...BATTERY_SHOTS(design, 'bright'), ...BATTERY_SHOTS(design, 'dark', 'low'),
+    ])],
+  },
   'capital-compare': {
     describe: 'the Hive-ark, the Meridian and the Bastion whole, each from the same four places, in the open and in a nebula',
     steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...COMPARE('belt'), ...COMPARE('nebula')],
