@@ -1914,6 +1914,7 @@ it), and add new deferred findings here in the PR that defers them.
 ## Hive-ark, PR 1
 
 - Its arrival, roots and maw reuse existing sounds (spec §5 asks for its own groan, tearing pop and hiss).
-- Its bladders do not swell and squeeze, and its sacs do not pulse (spec §1): only the veins and tendrils move.
+- Look pass: the Meridian's ring sleeve is not fogged, so in a thick nebula it shows from 700 off when its hull does
+  not. Fog it as the ark's membrane is (`render/shield.js`), or not: an owner's call.
 - `tests/tools/finisher.mjs` has a scripted pilot that never waits out the maw's breath, so its damage figure for the
   ark is the worst case.
