@@ -19,7 +19,7 @@
 // sector is bound by the boss shape's (a boss-less sector is never less work).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BANDS, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, finaleOf, holdsBands, holdsShapes, interceptWaves, pilot, flying, inShip, ranksFor, flownBy, rankFor, sectorWaves, shapesNote, wavesOf } from './curvekit.js';
+import { BANDS, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, finaleOf, forget, holdsBands, holdsShapes, interceptWaves, midwayCost, pilot, flying, inShip, ranksFor, flownBy, rankFor, sectorWaves, shapesNote, wavesOf } from './curvekit.js';
 import { abilitiesOf } from '../src/sim/arsenal.js';
 import { RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
@@ -132,6 +132,58 @@ export function boughtBands(side) {
           holdsShapes(of, g, fin, gf, ref);
         }
       });
+    }
+  }
+}
+
+/** When a squadron sector is bought into as a wave flies (curvekit.js midwayCost): each `[when, wave]`, all of them, and the nearest to a limit. */
+const MIDWAY = [0, 1, 2].flatMap((wave) => [['opens', wave], ['out', wave]]);
+const NEAREST_MIDWAY = [['opens', 2], ['out', 2]];
+/**
+ * Known to break its band: an elite bought by a Corporal into a card of two flying for the Hegemony, nobody of your
+ * squadron there. Sector 12's attrition comes to 1.51 against a ceiling of 1.5 (hangar command PR 3's Built section). The ceiling is
+ * not loosened: that case is held to it as a `todo`, failing in plain sight until the owner rules (docs/backlog.md),
+ * and to every other band as the rest are.
+ */
+const overCeiling = (side, wing, rank, mates, { plain, elite, pilot: hired }) => side === 'hegemony' && rank === RANK_TITLES.indexOf('Corporal') && wing === 2 && mates.length === 0 && elite === 1 && plain === 0 && !hired;
+
+/**
+ * Registers, for a pilot flying for `side`, the bands on a squadron sector bought into while a wave is in the field:
+ * bought ships lift off at once and the enemy's answer comes with the next wave, so for the rest of that one your wing
+ * is larger than the wave was sized for. `every` case of boughtBands so, else those nearest a limit: an unnamed card,
+ * an elite, everything, and a named pilot alone and with fighters.
+ */
+export function midwayBands(side, { every = false } = {}) {
+  const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
+  const rival = SIDE_IDS.find((r) => r !== side), home = CAPITALS[side], sergeant = RANK_TITLES.indexOf('Sergeant'), colonel = RANK_TITLES.indexOf('Colonel');
+  const territory = fillTerritory('yours', side, rival);
+  const near = ({ plain, elite, pilot: hired }, wing, rank) => (hired ? (hired === 'rookie' && plain === 0 && rank === sergeant) || (hired === 'veteran+' && plain === 3 - wing) : elite === 1 && (rank === colonel || plain === 0));
+  for (const wing of WINGS) for (const rank of [0, RANK_TITLES.indexOf('Corporal'), sergeant, colonel]) for (const buy of boughtInto(wing, rank)) {
+    const { pilot: hired, ...bought } = buy;
+    if ((rank === sergeant && !hired) || !(every || near(buy, wing, rank))) continue;
+    const places = wing + bought.plain + bought.elite + (hired ? 1 : 0);
+    for (const mates of every ? [[], Array(wing).fill('rookie'), Array(wing).fill('veteran+'), ['regular', 'rookie+'].slice(0, wing)] : [[]]) {
+      const card = { mix: squad('defence', wing, home), mates }, grown = { mix: squad('defence', places, home), mates: hired ? [...mates, hired] : mates, bought };
+      const name = `flying for the ${SIDES[side].short}: a card of ${wing} places, ${bought.plain} plain and ${bought.elite} elite bought${hired ? ` and a ${hired} hired` : ''} as a wave flies, as a ${RANK_TITLES[rank]}, mates ${squadName(mates)} flying`;
+      const check = (ceilings) => () => {
+        for (const [when, wave] of every ? MIDWAY : NEAREST_MIDWAY) for (const { primary, fit, rank: at, regulars } of flightsOf(side, true)) {
+          if (at > rank) continue;
+          const lift = rankPerks(rank).allyElites, colonels = regulars || rankPerks(rank).squadTier === 'regular';
+          const costOf = (s, player, finale) => midwayCost(s, player, { territory, card, grown, wave, finale, when, room: hired ? 'wave' : 'now' }, lift, colonels);
+          const stock = pilot(1, 1, side, primary, fit), maxed = pilot(5, 1, side, primary, fit), gunned = pilot(5, 5, side, primary, fit);
+          const [boss, fin] = [false, true].map((finale) => ({ of: sectors.map((s) => ({ s, stock: costOf(s, stock, finale), maxed: costOf(s, maxed, finale) })), gunned: costOf(12, gunned, finale) }));
+          try {
+            holdsShapes(boss.of, boss.gunned, fin.of, fin.gunned, ref, 6, { ceilings });
+          } catch (e) {
+            e.message = `bought in wave ${wave + 1} (${when}), ${fitName(primary, fit)}: ${e.message}`;
+            throw e;
+          }
+        }
+        forget();
+      };
+      const known = overCeiling(side, wing, rank, mates, buy);
+      test(`the bands hold ${name}${known ? ' (its ceilings apart)' : ''}`, check(known ? false : BANDS));
+      if (known) test(`the ceilings hold ${name}`, { todo: 'over its attrition ceiling: waits on the owner' }, check(BANDS));
     }
   }
 }

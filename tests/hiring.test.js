@@ -122,8 +122,12 @@ test('a squadron sector answers a pilot as a card of that many with that mate in
       const [mate] = toHire(side, [tier]), sizes = (sim) => sim.waves.map((w) => w.reduce((n, g) => n + g.count, 0));
       const sim = squadron({ side, rank: 2, wing: 2, hires: [mate] }), card = squadron({ side, rank: 2, wing: 3, squad: [mate] });
       land(sim);
-      const was = sizes(sim);
+      const was = sizes(sim), room = sim.fieldMax;
       assert.ok(send(sim, 'pilot', 'with', mate.id));
+      assert.equal(sim.fieldMax, room, 'the room comes with the next wave');
+      sim.phaseTimer = 0;
+      calm(sim, DT);
+      assert.equal(sim.phase, 'wave');
       assert.equal(sim.fieldMax, card.fieldMax, `${side} ${tier}`);
       // A card's third place can round to a ship fewer than its second: none planned is taken away.
       assert.deepEqual(sizes(sim).slice(1), sizes(card).map((n, i) => Math.max(n, was[i])).slice(1), `${side} ${tier}`);

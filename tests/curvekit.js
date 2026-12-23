@@ -41,6 +41,7 @@ import { BATTERY, BAY, COOLANT, EMITTER, NODE, RAIDED, SCRAMBLE, TURRET, scrambl
 import { REGROW_TOUGH, ROOT } from '../src/sim/hiveark.js';
 import { WING_GUN, eliteCount, eliteOdds, wingGrowth } from '../src/sim/wing.js';
 import { bloomHeld, bloomIn, raiderSide } from '../src/sim/territory.js';
+import { extraShips } from '../src/sim/bayorders.js';
 import { HUSK_SHARE, WAKE_CAP, WAKE_HULL } from '../src/sim/wake.js';
 import { SIDE_ROLES } from '../src/gen/sidekits.js';
 import { SOLO, fieldRoom, isSquadron, wingOf } from '../src/sim/sectormix.js';
@@ -813,6 +814,39 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
   return taken === 1 ? c : { ...c, attrition: c.attrition * taken };
 }
 
+/**
+ * A sector `s` bought into while a wave is in the field (the hangar command design, §4.2), as armedCost has a sector:
+ * `card` is it as it opened and `grown` the card of as many places as the ships bought fill (each `{ mix, mates }`,
+ * `grown` with its `bought` too). The waves to `wave` are the card's; each one after gains what the grown card's has
+ * over it, as the world adds it (bayorders.js extraShips). The wing and the field's room are the card's until the ships
+ * come, `when`: 'opens', as the wave does, its own ships then coming into the larger field; 'out', once the last of it
+ * is on the field, so nothing answers them until the next; or 'next', with the wave after. Never the last wave: nothing
+ * is sold into it. With `room` 'wave' the field's room waits for the next wave too (a named pilot's: see the world's
+ * answerWing), where 'now' it grows as they are bought. Each stretch is its share of the work and the fire of the sector fought with that wing throughout.
+ */
+export function midwayCost(s, player, { territory, card, grown, wave, finale = false, when = 'opens', room = 'now' }, lift = 0, regulars = false) {
+  const midway = { card: { mix: card.mix, mates: card.mates }, grown: { mix: grown.mix, mates: grown.mates }, wave };
+  const flown = [card, grown].map((of) => {
+    const held = { territory, mix: of.mix, ...(of.bought ? { bought: of.bought } : {}), midway, finale };
+    return { c: armedCost(s, player, held, lift, regulars, of.mates), ...wavesOf(s, player.kind, held, lift, regulars, of.mates, player.side ?? null) };
+  });
+  const before = flown[0].field;
+  const parts = flown.map(({ c, waves, field }, after) => {
+    let work = 0, exposed = 0, ofWork = 0, ofExposed = 0;
+    for (const w of waves) {
+      const at = Math.min(wave, w.at + w.left - 1), all = Math.min(w.slots, field);
+      const out = w.at === at && when === 'out', last = Math.min(1, before / w.slots); // the part of the wave still flying once all of it is out
+      const later = out ? last : w.at > at || (w.at === at && when === 'opens') ? 1 : 0, share = after ? later : 1 - later;
+      work += w.soak;
+      exposed += w.soak * all;
+      ofWork += w.soak * share;
+      ofExposed += w.soak * share * (out || (after && w.at === at && room === 'wave') ? Math.min(w.slots, before) : all);
+    }
+    return { killTime: (c.killTime * ofWork) / work, attrition: (c.attrition * ofExposed) / exposed };
+  });
+  return { ...flown[1].c, killTime: parts[0].killTime + parts[1].killTime, attrition: parts[0].attrition + parts[1].attrition };
+}
+
 /** What a breaching missile (see pilot's `breach`) multiplies your gun by, on the waves and on a boss (see BREACH_GAIN). */
 export function breachGain(breach) {
   if (!breach) return { waves: 1, boss: 1 };
@@ -826,6 +860,8 @@ const memo = new Map();
  * flight and wing.
  */
 const remember = (key, make) => (memo.has(key) ? memo.get(key) : memo.set(key, make()).get(key));
+/** Everything remembered dropped, between checks that share none of it (their plans fill a heap). */
+export const forget = () => memo.clear();
 export const wavesOf = (s, kind, held = null, lift = 0, regulars = false, mates = [], you = null, edge = edgeOf(you), brood = []) => remember(`waves ${s} ${kind} ${JSON.stringify(held)} ${lift} ${regulars} ${mates} ${you} ${edge} ${brood}`, () => sectorWaves(s, { kind, held, lift, regulars, mates, brood, you, edge }));
 export const bossOf = (s, kind) => remember(`boss ${s} ${kind}`, () => bossSoak(s, { kind }));
 export const STOCK = pilot(1);
@@ -974,10 +1010,19 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
   // The plans are kept once for every pilot but a Bloom one, whose own waves differ (see run.js planWaves `you`), and
   // but where the Bloom is, sized by who flies there (INCURSION_WAVES, UNALIGNED_BLOOM_BORDER): the memo holds many,
   // and a heap holds only so many.
-  const plan = () => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
-    const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), veterans } : {};
+  const plansOf = (of, worth) => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
+    const forks = territory ? { territory, mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), veterans: worth } : {};
     return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you, finale, spaceWaves: held?.spaceWaves ?? null, weight: 1 + broodWave(brood) }) };
   }));
+  const mid = held?.midway ?? null; // bought into as a wave flies (see midwayCost): the card's waves to it, and the grown card's from the next
+  const plan = () => {
+    if (!mid) return plansOf(mix, veterans);
+    const grown = plansOf(mid.grown.mix, worthOf(mid.grown.mates));
+    return plansOf(mid.card.mix, worthOf(mid.card.mates)).map((p, k) => {
+      const extra = extraShips(p.waves, grown[k].waves);
+      return { ...p, waves: p.waves.map((w, i) => (i > Math.min(mid.wave, p.waves.length - 2) ? [...w, ...extra[i]] : w)) };
+    });
+  };
   // `keep` false plans afresh and keeps nothing (a check over many one-off shapes, as the planet space check's: kept,
   // they ran the heap out).
   const planned = keep ? remember(`plans ${s} ${JSON.stringify(held)} ${veterans} ${JSON.stringify(shift)} ${bloomIn(territory) ? you : you === 'bloom'} ${finale} ${broodWave(brood)}`, plan) : plan();
@@ -1087,6 +1132,7 @@ const wokenOf = (plans, raiders, wakes) => sumOf(plans, `woken ${raiders} ${wake
 
 /**
  * Over `plans` (their wrecks waking where `wakes`), against `kind`, its raiders `raiders`: each wave's `{ soak, slots }`
+ * (and its place in its sector, `at`, with `left` to come)
  * (every claim's growth shot at), their `total` soak, and `worked`, the groups' alone summed group by group (as the
  * wing's and the cover's work always was).
  */
@@ -1094,7 +1140,7 @@ const soaksOf = (plans, kind, raiders, wakes, you = null, edge = 1) => sumOf(pla
   const waves = [];
   let worked = 0;
   for (const { env, waves: plan } of wokenOf(plans, raiders, wakes)) {
-    for (const { groups, claimed } of plan) {
+    for (const [at, { groups, claimed }] of plan.entries()) {
       let soak = 0, slots = 0;
       for (const c of claimed) soak += c.count * huskSoak(c, kind); // every claim's growth is shot at; WAKE_STOPPED of them die of it
       for (const g of groups) {
@@ -1103,7 +1149,7 @@ const soaksOf = (plans, kind, raiders, wakes, you = null, edge = 1) => sumOf(pla
         worked += c.soak;
         slots += c.slots;
       }
-      waves.push({ soak, slots });
+      waves.push({ soak, slots, left: plan.length - 1 - at, at });
     }
   }
   return { waves, total: waves.reduce((n, w) => n + w.soak, 0), worked };

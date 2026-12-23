@@ -1295,7 +1295,7 @@ its states.
 - [ ] A hired pilot in a battle: do you notice them, and care when they go down?
 - [ ] A mate shot down near your capital: do you see `POD ADRIFT`, the ring and its distance, and think of the bay?
 - [ ] Is flying home to press `Fetch` worth the time, or should the shuttle be sent from the cockpit?
-- [ ] The shuttle came home in every probe flown (62 of 62): does it feel at risk at all?
+- [ ] The shuttle came home in every probe flown (89 of 89): does it feel at risk at all?
 
 ## Hive-ark, PR 2: your capital at home
 

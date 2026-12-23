@@ -258,7 +258,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    is built in PR #340. *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (all built, #297, #302, #311 and #324; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results"; build 4 is built, #324, its win rates below); **then the owner plays** before 5 and 6.
-8. Hangar command (PRs 1 and 2 are built, #318 and #345), PR 3, alone in `world.js` as its spec rules; the radio's PR 6 (built, #316: the radio is complete); the rest of the boss
+8. Hangar command *(complete: PRs 1 to 3, #318, #345 and PR #NNN)*; the radio's PR 6 (built, #316: the radio is complete); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
@@ -507,7 +507,7 @@ focus (the owner may reorder them):
   for repair, send ships out for credits "and even turn the tide"): call your wing home early, fetch a downed mate's
   pod, and send fighters, an elite, a named pilot or a bomber flight, with a mockup. **Spec approved by the
   owner on 2026-12-21**, bombers cheaper and named pilots dearer. Three full PRs on Opus, one at a time; none beside another build in `world.js`.
-  PR 1, the panel and calling home (branch `hangar-home`), and PR 2, sending ships (branch `hangar-send`), are built; PR 3 (pilots and the shuttle) is left.
+  PR 1, the panel and calling home (branch `hangar-home`), PR 2, sending ships (branch `hangar-send`), and PR 3, named pilots and the shuttle (branch `hangar-pilots`), are built.
 - **Capital ships that feel alive** (`2026-12-21-living-capitals-design.md`, mockups in `docs/mockups/living-capitals/`;
   the owner, 2026-12-21: the capital ships look dead, their defences do not move). Living windows and lit bays, guns
   that turn, small traffic and hull crews, a ship that goes to battle stations, burns and dies in sections. **Approved
