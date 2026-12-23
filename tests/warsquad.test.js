@@ -96,7 +96,7 @@ test("a Grand Marshal's mates arrive as veterans: their flown tier and kit lifte
   const flown = (rank) => squadronFor(withPick(c, [p.id]), 'compact', rankPerks(rank))[0];
   assert.equal(flown(9).tier, 'rookie');
   assert.equal(flown(10).tier, 'veteran');
-  assert.deepEqual(flown(10).kit, mateKit(p.seed, 'veteran'));
+  assert.deepEqual(flown(10).kit, mateKit(p.seed, 'veteran', 1, 10)); // their rank's guns open to them
   assert.deepEqual(flown(10).traits, traitsOf(p), 'their traits are their own');
 });
 
