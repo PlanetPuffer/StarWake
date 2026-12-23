@@ -6025,7 +6025,7 @@ export function createSim({
     const [bay] = baysNearest(w.flight.position), cap = sim.home.cap;
     if (bay === undefined) return false;
     w.dock = { cap, bay, phase: 'approach', point: mouthPoint(cap, cap.plan.bays[bay], APPROACH, new Vector3()) };
-    Object.assign(w.mind, { foe: null, doing: 'escort' });
+    Object.assign(w.mind, { foe: null, doing: 'escort', think: 0 }); // so, turned back, it takes a station or a fight at once
     emit({ type: 'allyRetreat', id: w.id, callsign: w.callsign, capital: cap.id, pos: w.flight.position.clone(), ...(called ? { called } : {}) });
     return true;
   }
