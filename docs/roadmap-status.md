@@ -221,7 +221,7 @@ to #254, #256, #259, #261, #263.
 | `incursions-1` | Bloom incursions PR 1 (#346) | sent back: why its scripted fights stall, and the war's pace just under its limit |
 | `nightjar` | The Nightjar goes dark by itself (#350) | |
 | `bloom-ground` | A Bloom pilot's descent onto their own ground | |
-| `hangar-pilots` | Hangar command PR 3, named pilots and the shuttle | |
+| `hangar-pilots` | Hangar command PR 3, named pilots and the shuttle (#355) | built, waits to merge; one ceiling to rule on: the backlog, "Hangar command PR 3" |
 | `ark-shop` | The spec of the Hive-ark's brood shop | its build goes after `hangar-pilots` (the same files), once the owner approves it |
 
 **Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
@@ -258,7 +258,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    is built in PR #340. *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (all built, #297, #302, #311 and #324; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results"; build 4 is built, #324, its win rates below); **then the owner plays** before 5 and 6.
-8. Hangar command *(complete: PRs 1 to 3, #318, #345 and PR #NNN)*; the radio's PR 6 (built, #316: the radio is complete); the rest of the boss
+8. Hangar command *(complete: PRs 1 to 3, #318, #345 and PR #355)*; the radio's PR 6 (built, #316: the radio is complete); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
