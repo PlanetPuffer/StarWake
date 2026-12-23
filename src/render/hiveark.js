@@ -293,7 +293,6 @@ function veins(plan, high) {
   return out;
 }
 
-
 /** Its grown parts' seeds, so the ark beside you looks alike every time (a raid's takes its own draws: see the sim). */
 const GROWN_SEED = 0x61726b;
 const GROWN_GLOW = 0.6; // its grown parts' lights, of their colour
@@ -330,6 +329,7 @@ function grown(plan, code) {
   }
   return { hull, lights };
 }
+
 export const HIVE_DETAIL = {
   grown,
   markings: () => [], // its old paint is its plates' own (see hivewreck.js)

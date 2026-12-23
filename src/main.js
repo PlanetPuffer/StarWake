@@ -613,7 +613,7 @@ function hurryInBay() {
 
 /** Aboard, the bay panel's Loadout: the dock's Loadout tab for the run's ship, over the view out of the bay, the fight going on. */
 function openBayLoadout() {
-  dock.open({ progress, loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: true, tab: 'loadout', carrying: sim.player.consumables, run: runSoFar(run, sim) });
+  dock.open({ progress, loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: true, maw: Boolean(sim.player.landing?.cap.plan.maw), tab: 'loadout', carrying: sim.player.consumables, run: runSoFar(run, sim) });
   bay.close(); // after the dock opens, so a failed open leaves the bay panel up, not the ship stranded
 }
 

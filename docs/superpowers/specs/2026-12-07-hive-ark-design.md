@@ -172,18 +172,24 @@ Hive-ark's brood shop**.
 
 ### The harness
 
-The ark's cover lands 0.51 bolts a second (the Meridian 1.31, the Bastion 0.78) and its skimmers about 0.2 damage a
+The ark's cover lands 0.56 bolts a second (the Meridian 1.31, the Bastion 0.78) and its skimmers about 0.12 damage a
 second (`tests/tools/coverlanded.mjs`). Its brood hits the boss as anywhere, unlike a launched navy wing. With that
-help alone, three elders with the acid sprayer and spore pods came to 0.899 gunned attrition at sector 12, under the
-0.9 floor, so a home sector with the ark sizes its waves 1.02 (`HIVE_WAVE`). Closest, any brood, ship, ability and
-gear: gunned 0.917 (floor 0.9; 0.909 in rival space and in a home sector without the ark), stock sector 8 3.12 (floor
-3; 3.15 without), kill time 71% of its ceiling, attrition 88%. `tests/broodbands.test.js` holds the home sector with
-and without the ark.
+help alone, three elders with the acid sprayer and spore pods came to 0.899 gunned attrition at sector 12 (Compact
+attacking), under the 0.9 floor, so a home sector with the ark sizes its waves 1.015 (`HIVE_WAVE`; at 1.02 the
+Hegemony's attack passed its ceiling). Closest, any brood, ship, ability and gear, with the ark (without it):
+
+| Attacker | Gunned, sector 12 (floor 0.9) | Stock, sector 8 (floor 3) | Attrition ceiling (1.5x deep) | Kill time ceiling |
+|---|---|---|---|---|
+| Compact | 0.913 (0.909) | 3.11 (3.15) | 87% (87%) | 70% (70%) |
+| Hegemony | 1.065 (1.061) | 3.71 (3.76) | **1.496 of 1.5** (1.497) | 86% (86%) |
+
+`tests/broodbands.test.js` holds the home sector under both navies, with and without the ark.
 
 ### Rulings
 
 - A mouth under way along the way it opens could step past you between two frames. `boardBay` now judges your way and
-  the capital's together. The navies' side bays move across their openings, so they were not hit by it.
-- The skimmers fly as the Bloom's skimmers do. Against fast or distant enemies they fire seldom; they are not tuned to
-  carry.
-
+  the capital's together, for every side. The navies' side bays move across their openings, so only a crossing right at
+  an opening's rim could resolve differently.
+- The skimmers fly as the Bloom's skimmers do, and take no one further than 650 from the ark's middle. Against fast or
+  distant enemies they fire seldom; they are not tuned to carry.
+- The ark's fire, the cover's and the skimmers', pays no credits or score, as a capital's turrets pay none.

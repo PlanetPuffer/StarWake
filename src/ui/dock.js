@@ -167,6 +167,7 @@ function drawMastery(parent, panel, ship, where) {
 export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onReset, onLaunch, onResume, onLoadout, rate, saves = null }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
   let aboard = false;    // mid-run, landed on your capital: a pick is a refit at once, and the consumable kinds are open
+  let inMaw = false;     // …and that capital the Hive-ark, whose maw the way back is named for
   let flown = null;      // the ship flown: the hangar's selected one between runs, the run's own mid-run
   let loadouts = null;   // every owned ship's loadout (the saved ones between runs, the run's mid-run); `draft` is the flown one's, armed
   let viewed = null;     // the ship the Shop shows and sells upgrades for: the flown one until another is picked
@@ -297,7 +298,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       }
       button(actions, null, 'Reset progress', { act: 'reset' });
     }
-    button(foot, 'dock-launch', aboard ? 'Back to the bay' : midRun ? 'Resume' : 'Launch', { act: midRun ? 'resume' : 'launch' });
+    button(foot, 'dock-launch', aboard ? `Back to the ${inMaw ? 'maw' : 'bay'}` : midRun ? 'Resume' : 'Launch', { act: midRun ? 'resume' : 'launch' });
   }
 
   /**
@@ -1398,7 +1399,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
      * the run's own loadouts and ship, what the run carries now (`carrying`) and what it has destroyed so far (`run`:
      * `{ defeated, elites, sideDefeats }`, which the Encounters tab counts with the banked record). The Shop opens on the flown ship.
      */
-    open({ progress: p, loadouts: l, ship = p.ship, midRun: m, aboard: a = false, tab: t, carrying: c = null, run: r = null }) {
+    open({ progress: p, loadouts: l, ship = p.ship, midRun: m, aboard: a = false, maw = false, tab: t, carrying: c = null, run: r = null }) {
       run = r;
       progress = p;
       seen = recordSeen();
@@ -1408,6 +1409,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       draft = armedLoadout(p, l[ship] ?? null, ship);
       midRun = m;
       aboard = a;
+      inMaw = maw;
       carrying = c;
       tab = t;
       confirming = false;
