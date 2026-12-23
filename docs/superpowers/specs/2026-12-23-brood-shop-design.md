@@ -11,9 +11,7 @@ A navy pilot in a bay can buy fighters, an elite and, in a battle, bombers. A Bl
 at all (`world.js` refuses it for a capital with a maw). They should have three buys on the same three keys, made of
 creatures the game has, and no more power than a full brood of four has today.
 
-## What it is today
-
-Read on main at `40484fc`.
+## What it is today (main at `40484fc`)
 
 - **The ark is only ever at home.** It stands in `HOME DEFENCE` sectors, from sector 3. A Bloom pilot gets no fleet
   battle (`sectormix.js` `drawMix`, for the two navies alone), so nothing here is for one. Over 300 seeds, 6.5% of a
@@ -30,14 +28,14 @@ Read on main at `40484fc`.
 | `5` | Elite | **Elder** | 250 | 310 / 390 / 470 | Corporal | one wild veilwing, an elder in strength |
 | `7` | Bombers (battles only) | **Regrow** | 300 | 370 / 470 / 560 | any | the first of your own brood to fall in this sector |
 
-- **The bombers have no counterpart.** They exist to break an enemy capital, and no home sector has one. The key sells
-  the Bloom's own trick instead: regrowing.
+- **Bombers** exist to break an enemy capital, and no home sector has one. The key sells the Bloom's own trick instead.
 - **Regrow** brings your creature back now, the same name, kind and temperament, hide and regrowth kept. It comes back a
   hatchling with its food gone, so an elder lost still costs you, but it **sits out no sectors**. If it falls again it
   regrows as always. One that fell in an earlier sector cannot be bought back: this sector was not sized for it.
 - **Wild ones are not yours.** No name, no food, no regrowing; they fly this sector only.
 - **Limits**: each order once a sector, over all your landings; each further order half its price more (×1, ×1.5, ×2);
-  your rank's discount applies. All as in a bay. Everything at sector 8 is 1,920 at most, against about 2,950 for clearing it.
+  your rank's discount applies. All as in a bay. All three at sector 8 cost 1,920 at most; clearing it earns
+  about 2,950.
 - **Never more than four creatures beside you**, brood and bought together, those mending in the maw included. A brood
   of four, all alive, buys nothing; one that has lost two can refill both. With one place left, `4` sells one skimmer
   at half price. A spore call keeps its own places, as it does beside a brood today.
@@ -47,8 +45,8 @@ Read on main at `40484fc`.
 - **A fallen one's place is filled at once**: out of the maw 2 s after the press, then one each 5 s, past you and out
   between the teeth. So is a fourth beside a brood that arrived as three, which the enemy does not answer (§3).
 - **Any other new place is filled as the next wave begins** *(Ruling, §3)*: the creature waits in the maw, launched or
-  not, and holds up nobody bought after it. Of two skimmers, one may go now and one wait.
-- **A new place is sold only while a wave is still to come**; a fallen one's to the end.
+  not, and holds up nobody bought after it. Of two skimmers, one may go now and one wait. New
+  places are sold only while a wave is still to come; a fallen one's to the end.
 - **Places are counted, not owned** *(Ruling)*: fallen ones' are filled first, by whatever is bought first. Regrow after a
   wild one took the place is a new place like any other, and `Brood full` if there is none.
 - **They fly as the brood does**: the same turns, hunting when you do, breaking off for the maw at 40% hull, callable
@@ -90,15 +88,15 @@ So, all *(Ruling)*:
   (`extraShips`). It is then a brood the suite already holds. The field does not grow: a brood adds none.
 - **A fourth beside three is not answered**: `broodWave` is all but the same for both, and four share their fire out
   thinner. Bought at once and unanswered it holds (0.912 and 3.11; 97.0%).
-- **An answered creature comes with the wave that answers it**, not into one that was not sized for it.
-- **The skimmers are hatchlings in strength.** Two grown ones fall under the floor for a pilot with none flying.
-- **A refill is not answered**, as in a bay. Regrow puts back what the sector was sized for.
+- **An answered creature comes with the wave that answers it**, and **the skimmers are hatchlings in strength**: either
+  one otherwise breaks a limit (the table).
+- **A refill is not answered**, as in a bay: the sector was sized for it.
 - **The whole brood spits and draws fire by its new number** (`BROOD_VOLLEY`, `broodShy`), which today are fixed as the
   sector opens; else four spit as hard as two.
 - **What gives if the full check finds a breach** (0.0006 to spare, with no creature of your own flying): the elder
   becomes a grown one, then a pilot with none flying may buy one place only. Never a limit.
-- A sector you buy in is at worst 9.4% harder than the home sector before it without: over the 8% held between sectors
-  alike, but that rule compares like with like, as the navies' bought sectors are held; between kinds it is 23%.
+- **A step to know of**: a sector you buy in is at worst 9.4% harder than the home sector before it without. The limit is
+  8% between sectors alike (both bought in, or neither: that holds) and 23% between kinds.
 
 **What the money buys, plainly.** A new place makes a sector no easier: 4% less damage taken to 4% more in the model,
 and up to 18% longer (with none of your own flying, where sectors are shortest; the worst kill time stays at 69.7% and
@@ -110,9 +108,8 @@ fire 10% higher and nothing bought, the floor is 0.911 and upgrades 3.08. The bu
 
 ## 4. With the brood you fly, calling home and feeding
 
-- **Rows**: a bought creature has a row in `Call home` like the rest (`Skimmer`, `Elder`).
-- **Feeding**: only your own eat. A wreck within a creature's reach feeds it whoever made it, as now. A regrown one eats
-  nothing for the sector it fell in, and starts from none in the next.
+- **Call home** lists a bought creature like the rest (`Skimmer`, `Elder`). Only your own eat. A regrown one eats nothing
+  for the sector it fell in.
 - **Settling** (`brood.js` `settleBrood`): a regrown one's food goes and its fall is counted, but it is not set to
   regrow. Dying or leaving after buying it keeps that.
 
@@ -124,8 +121,6 @@ fire 10% higher and nothing bought, the floor is 0.911 and upgrades 3.08. The bu
 | Under the price, when it will wait | `Next wave` |
 | Refused, in the price's place | `390, short` · `Brood full` · `At Corporal` · `Already sent` · `Too late` · `None fallen` |
 | News | `SKIMMERS AWAY` · `ELDER AWAY` · `THRESH REGROWN` · `THE ENEMY ANSWERS` · `NOT SENT · 390 CREDITS BACK` |
-
-Nothing else is explained on the panel. No new sounds.
 
 ## 6. Tests
 
@@ -159,5 +154,4 @@ bands. Minor version bump.
    chose for the navies. Else sell only replacements for the fallen: simpler, and nothing to balance.
 3. **Four beside you at the most, bought ones counted?** A brood of four then buys only when one falls; a new pilot, with
    two of their own, can reach four here. *Recommended: yes*: you have said squadrons can feel overpowered.
-4. **Answered ones wait for the next wave?** *Recommended: yes*; coming at once breaks a limit.
-5. **The prices**: 250, 250 and 300. *Recommended: yes*, the first two as in a bay.
+4. **The prices**: 250, 250 and 300. *Recommended: yes*, the first two as in a bay.
