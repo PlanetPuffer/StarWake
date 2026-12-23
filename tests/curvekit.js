@@ -20,7 +20,7 @@ import { CONVOY_SIZE, planEscort } from '../src/sim/escort.js';
 import { TURRET_DAMAGE, planDefend } from '../src/sim/defend.js';
 import { planIntercept } from '../src/sim/intercept.js';
 import { bossParts } from '../src/sim/bossparts.js';
-import { SQUAD, breaks } from '../src/sim/squad.js';
+import { SQUAD } from '../src/sim/squad.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { FREE, SEAL_TIME } from '../src/sim/staying.js';
 import { SPRAY_BURN_KIND, createPrimary, primaryShot } from '../src/sim/guns.js';
@@ -328,7 +328,7 @@ export const FLIGHT_CEILING = 7, FLIGHT_CEILING_FROM = 4;
 export function flightCost(s, player, tiers) {
   const n = tiers.length, against = player.against(null);
   let nerve = n, seconds = 0, exposure = 0;
-  for (let k = 0; k < n && (k === 0 || !breaks(nerve, n)); k++) {
+  for (let k = 0; k < n && (k === 0 || !SQUAD.breaks(nerve, n)); k++) {
     const t = RIVAL_SECONDS[tiers[k]];
     seconds += t;
     exposure += (t * tiers.slice(k, k + SQUAD.onYou).reduce((a, tier) => a + RIVAL_THREAT[tier], 0) * difficulty(s).damage) / against;

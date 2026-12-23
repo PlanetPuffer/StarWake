@@ -1887,6 +1887,14 @@ it), and add new deferred findings here in the PR that defers them.
   no warning of a burst.
 - The sac's vein arcs (top, underside, sides) do not match the wall's quarters (before, behind, sides).
 
+## A duel that lasts (branch `duel-length`)
+
+- A strong pilot wins 95% of rookie duels and an average or weak one reaches the time limit in most rookie and regular
+  duels: toughness and fire cannot part them further. It would take a change to how rookies fly, or to how the limit is
+  judged.
+- A good pilot's veteran duel is 78 s in the middle, not 2 minutes, and 29% of them end with you dead.
+- A strong pilot's rivals are 5.52 of 8 fit after 30 runs, a whisker over §5's floor of 5.5.
+
 ## The Shepherd (side ships PR 1)
 
 - The Shepherd gains mastery with no perks to choose until PR 2, and the dock says nothing of it.

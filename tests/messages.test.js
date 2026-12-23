@@ -522,6 +522,12 @@ test('a flight says its arrival once, by its leader with its count; pulling out 
   assert.equal(card(b), 'THEY BREAK OFF');
 });
 
+test("a duel's pilot falling back is not said to pull out", () => {
+  const sim = simOf({ enemies: [{ id: 1, rally: {} }], wing: [{ id: 2, rally: null }] });
+  assert.equal(messageFor({ type: 'pilotPulls', id: 1, callsign: 'SABLE' }, sim).news.text, 'SABLE FALLS BACK');
+  assert.equal(messageFor({ type: 'pilotPulls', id: 2, callsign: 'KITE', mine: true }, sim).news.text, 'KITE PULLS OUT');
+});
+
 test('a squadron duel says itself at its opening and its end, and little between', () => {
   const sim = simOf({ duel: { over: null }, mix: { kind: 'squadron', role: 'attack', wing: 4, duel: { theirs: 5 } }, waveTotal: 1 });
   const at = (ev) => messageFor(ev, sim);

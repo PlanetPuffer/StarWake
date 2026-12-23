@@ -3,9 +3,13 @@
 import { test } from 'node:test';
 import { Vector3 } from 'three';
 import assert from 'node:assert/strict';
-import { DUEL } from '../src/sim/duel.js';
+import { DUEL, DUEL_NERVE } from '../src/sim/duel.js';
+import { rivalToughness } from '../src/sim/squadron.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { SQUAD } from '../src/sim/squad.js';
 import { duelSim, fightDuel } from './duelkit.js';
+import { RIVAL_ON_MATE } from '../src/sim/world.js';
+import { BANK } from '../src/sim/radio.js';
 import { DT, controls } from './simkit.js';
 
 /** `sim` stepped for `seconds`, or till `until`, its events collected, you untouched unless it says. */
@@ -32,7 +36,6 @@ function arrived(opts) {
 }
 const mates = (sim) => sim.wing.filter((w) => w.alive && w.mate);
 const rivals = (sim) => sim.enemies.filter((e) => e.alive && e.role === 'rival');
-const wreck = (ship) => Object.assign(ship.dmg, { shield: 0, hull: ship.dmg.hullMax * 0.1 });
 
 test('half a wave, then twenty seconds, then their squadron ahead of you and the way out astern', () => {
   const sim = duelSim();
@@ -91,7 +94,7 @@ test('through the hole with it undecided is breaking off', () => {
   assert.equal(sim.duel.over, 'left');
 });
 
-test('after 3 minutes level is drawn: they leave, the gate opens and nothing is paid', () => {
+test('after the limit level is drawn: they leave, the gate opens and nothing is paid', () => {
   const { sim } = arrived();
   sim.duel.t = DUEL.limit;
   const events = run(sim, SQUAD.leave + 3, () => sim.phase === 'gate');
@@ -101,27 +104,46 @@ test('after 3 minutes level is drawn: they leave, the gate opens and nothing is 
   assert.equal(sim.gate.hole, false);
 });
 
-test('a mate under a quarter hull pulls out and is gone unhurt; one you answer for holds on to an eighth', () => {
+/** `ship` down to `share` of its hull, its shield gone. */
+const hurt = (ship, share) => Object.assign(ship.dmg, { shield: 0, hull: ship.dmg.hullMax * share });
+
+for (const whose of ['yours', 'theirs']) {
+  test(`one of ${whose} hurt falls back, gets their shield back and comes in again; badly hurt again, they are gone`, () => {
+    const { sim } = arrived();
+    const [a] = (whose === 'yours' ? mates(sim) : rivals(sim)).filter((w) => w.flying.habit !== 'stubborn' && !w.pilot.sworn);
+    const side = whose === 'yours' ? sim.duel.ours : sim.duel.theirs, nerve = side.nerve;
+    sim.spawnTimer = Infinity;
+    hurt(a, 0.2);
+    const first = run(sim, 0.1);
+    assert.ok(of(first, 'pilotPulls').some((e) => e.id === a.id), 'it is told');
+    assert.ok(a.rally, 'behind their own');
+    assert.ok(a.pilot.breakT > 0, 'holding fire');
+    assert.equal(side.nerve, nerve);
+    const events = run(sim, DUEL_NERVE.rest + 1);
+    assert.ok(a.alive, 'still here');
+    assert.equal(a.rally ?? null, null, 'in again');
+    assert.equal(of(events, whose === 'yours' ? 'wingOut' : 'pilotOut').some((e) => e.id === a.id), false);
+    hurt(a, 0.05);
+    run(sim, 0.1);
+    assert.ok(side.leaving.has(whose === 'yours' ? a.mate.id : a.id));
+    const gone = run(sim, SQUAD.leave + 1);
+    assert.ok(of(gone, whose === 'yours' ? 'wingOut' : 'pilotOut').some((e) => e.id === a.id));
+    assert.equal(sim.pilotLog[(a.mate ?? a.pilot).id].downed, null);
+  });
+}
+
+test('a mate you answer for falls back only under an eighth of their hull', () => {
   const { sim } = arrived();
-  const [a, b] = mates(sim).filter((w) => w.flying.habit !== 'stubborn');
+  const [b] = mates(sim).filter((w) => w.flying.habit !== 'stubborn');
   const [foe] = rivals(sim);
   sim.spawnTimer = Infinity;
-  Object.assign(a.dmg, { shield: 0, hull: a.dmg.hullMax * 0.2 });
-  const flight = run(sim, 0.1);
-  assert.ok(of(flight, 'pilotPulls').some((e) => e.id === a.id));
-  const events = run(sim, SQUAD.leave + 1);
-  assert.ok(of(events, 'wingOut').some((e) => e.id === a.id));
-  assert.equal(sim.pilotLog[a.mate.id].downed, null);
-
   foe.ai.quarry = b;
   const from = foe.flight.position.clone().add(new Vector3(0, foe.radius + 3, 0)); // you hit the one after b
   sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -420, 0), damage: 1, owner: 'player', life: 1, radius: 0.6, source: sim.player.id });
   run(sim, 0.1);
-  b.dmg.shield = 0;
-  b.dmg.hull = b.dmg.hullMax * 0.2;
+  hurt(b, 0.2);
   assert.equal(of(run(sim, 0.1), 'pilotPulls').some((e) => e.id === b.id), false, 'holds on');
-  b.dmg.shield = 0;
-  b.dmg.hull = b.dmg.hullMax * 0.1;
+  hurt(b, 0.1);
   assert.ok(of(run(sim, 0.1), 'pilotPulls').some((e) => e.id === b.id), 'under an eighth');
 });
 
@@ -184,4 +206,108 @@ test('a whole duel fought is deterministic, and ends', () => {
   const a = fightDuel({ seed: 4 }), b = fightDuel({ seed: 4 });
   assert.notEqual(a.result, 'undecided');
   assert.deepEqual([a.result, a.sector, a.yours, a.theirs], [b.result, b.sector, b.yours, b.theirs]);
+});
+
+test("a rival's hull and shield in a duel are their tier's, once, and your mates' are their own", () => {
+  for (const tier of ['rookie', 'veteran']) {
+    const usual = duelSim({ tier }), { sim } = arrived({ tier });
+    usual.invincible = true;
+    run(usual, 4, () => usual.phase === 'wave');
+    const before = new Map(mates(usual).map((w) => [w.mate.id, w.dmg.hullMax]));
+    for (const w of mates(sim)) assert.equal(w.dmg.hullMax, before.get(w.mate.id), `${tier} mate`);
+    for (const e of rivals(sim)) {
+      const t = rivalToughness(e.shipId, e.pilot.kit, e.pilot.tier, TUNING_DEFAULTS);
+      assert.ok(Math.abs(e.dmg.hullMax - t.hull * DUEL.tough[e.pilot.tier]) < 1e-6, `${tier} rival`);
+    }
+  }
+});
+
+test("a rival's fire does DUEL.fire of its harm on your side in a duel, on you and on your mates", () => {
+  const { sim } = arrived();
+  const [e] = rivals(sim), [w] = mates(sim);
+  const harm = (ship, fire) => {
+    Object.assign(ship.dmg, { shield: 0, hull: ship.dmg.hullMax });
+    sim.projectiles.spawn({ pos: ship.flight.position.clone(), vel: new Vector3(0, 0, -1), damage: fire, owner: 'enemy', life: 1, radius: 50, source: e.id, side: e.side });
+    sim.step(DT, controls(sim));
+    return ship.dmg.hullMax - ship.dmg.hull;
+  };
+  sim.invincible = false;
+  assert.ok(Math.abs(harm(sim.player, 10) - 10 * DUEL.fire) < 0.5, 'on you');
+  assert.ok(Math.abs(harm(w, 10) - 10 * DUEL.fire * RIVAL_ON_MATE) < 0.5, 'on a mate');
+});
+
+test('one falling back is told so, and a rival who only falls back says no word of leaving', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const { sim } = arrived({ seed });
+    run(sim, 6); // the hails said and the air clear
+    const [e] = rivals(sim).filter((w) => w.flying.habit !== 'stubborn' && !w.pilot.sworn);
+    sim.spawnTimer = Infinity;
+    hurt(e, 0.2);
+    const events = run(sim, 4);
+    assert.ok(of(events, 'pilotPulls').some((ev) => ev.id === e.id));
+    assert.equal(of(events, 'callout').some((ev) => ev.what === 'breakOff'), false, `seed ${seed}`);
+  }
+});
+
+test('a mate still fallen back as the duel is won is back in the flight by the gate', () => {
+  const { sim } = arrived();
+  const [a] = mates(sim).filter((w) => w.flying.habit !== 'stubborn');
+  sim.spawnTimer = Infinity;
+  sim.duel.theirs.broken = true;
+  run(sim, 3.5);
+  hurt(a, 0.2);
+  run(sim, SQUAD.leave + 2, () => sim.phase === 'gate');
+  assert.equal(sim.phase, 'gate');
+  assert.ok(a.alive);
+  assert.equal(a.rally ?? null, null);
+  assert.equal(a.pilot.breakT, 0);
+});
+
+test('a stun does not part a falling back from its holding fire: both end together, and no word of leaving', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const { sim } = arrived({ seed });
+    run(sim, 6);
+    const [e] = rivals(sim).filter((w) => w.flying.habit !== 'stubborn' && !w.pilot.sworn);
+    const [a] = mates(sim).filter((w) => w.flying.habit !== 'stubborn');
+    sim.spawnTimer = Infinity;
+    hurt(e, 0.2);
+    hurt(a, 0.2);
+    run(sim, 0.1);
+    e.stun = a.stun = 3;
+    const events = run(sim, DUEL_NERVE.rest + 0.5);
+    for (const s of [e, a]) assert.equal(s.pilot.breakT, 0, `seed ${seed}: holds no fire once in again`);
+    assert.equal(of(events, 'callout').some((ev) => ev.what === 'breakOff'), false, `seed ${seed}`);
+  }
+});
+
+test('a mate falling back says no line of leaving for good', () => {
+  const lines = BANK.break.filter((l) => !l.needs.includes('!fallsBack'));
+  assert.ok(lines.filter((l) => l.voice === 'any').length >= 4, 'anyone has a few to say');
+  for (const l of lines) assert.doesNotMatch(l.text, /leaving|going\.|i'm going|pulling out|breaking (off|away)|all the way out|can't stay|hull's gone/i, l.text);
+  let heard = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const { sim } = arrived({ seed });
+    run(sim, 6);
+    const w = mates(sim).find((m) => m.flying.habit !== 'stubborn');
+    sim.spawnTimer = Infinity;
+    hurt(w, 0.2);
+    for (const ev of of(run(sim, 3), 'callout').filter((c) => c.what === 'break' && c.id === w.mate.id)) {
+      heard++;
+      assert.ok(lines.some((l) => ev.text.includes(l.text.split('.')[0])), `seed ${seed}: ${ev.text}`);
+    }
+  }
+  assert.ok(heard >= 4, `${heard} heard`);
+});
+
+test("a rival's dropped mine is theirs in a duel, so DUEL.fire holds for it", () => {
+  const { sim } = arrived();
+  const [e] = rivals(sim);
+  sim.armKit(e, { ...e.kit.plan, secondaries: ['mines'] });
+  let mine = null;
+  for (let i = 0; i < Math.round(60 / DT) && !mine; i++) {
+    sim.step(DT, controls(sim));
+    sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.dropped && o.source >= 0) mine = o; });
+  }
+  assert.ok(mine, 'a mine of theirs, with its owner');
+  assert.ok(rivals(sim).some((r) => r.id === mine.source));
 });
