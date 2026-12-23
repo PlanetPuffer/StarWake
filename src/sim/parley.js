@@ -7,12 +7,15 @@
 import { HYPERSPACE_TIME, arriving } from './hyperspace.js';
 import { CHALLENGE, QUARTER, mayAsk, mayCall } from './story.js';
 
+/** Whether what fires for you by itself (your drone, your flares) leaves `e` to your own hand: it asks you for quarter, calls you out or holds its fire. */
+export const yoursToAnswer = (sim, e) => e.terms === 'quarter' || sim.parley.call?.e === e || sim.time < e.holdUntil;
+
 /** `sim.parley` with nothing going on: `call`, the challenge open (`{ e, until }`), `single`, the one on one (`{ e, far }`: the seconds you have stayed away), and `called`, whether one has been made here. */
 export const NO_PARLEY = () => ({ call: null, single: null, called: false });
 
 /**
  * The parleys of `sim`, drawing from `rng`. `emit` takes its events, `gone(e)` takes a rival who jumps out of the fight,
- * `air` is how long a shot of yours can be on its way, and `duel` says this is a squadron duel's sector, where nobody
+ * `air` is a bolt's life (no hit that soon after an ask is meant), and `duel` says this is a squadron duel's sector, where nobody
  * asks, calls or holds fire.
  */
 export function createParley(sim, { rng, emit, gone, air, duel }) {
@@ -21,11 +24,19 @@ export function createParley(sim, { rng, emit, gone, air, duel }) {
   const theirs = (e) => e.alive && e.side === e.pilot.side && !e.fusion && !e.taken && !e.friendly;
   const say = (type, e, more = {}) => emit({ type, id: e.id, callsign: e.pilot.callsign, ...more });
 
+  /** The seconds what you have in the air may still take to land: your shots, and your missiles after `e`. */
+  function flying(e) {
+    let longest = air;
+    sim.projectiles.forEachActive((s) => { if (s.owner === 'player') longest = Math.max(longest, s.life); });
+    sim.ordnance.forEachActive((o) => { if (o.owner === 'player' && o.target === e) longest = Math.max(longest, o.life); });
+    return longest;
+  }
+
   /** Rival `e` breaks off hurt: they may ask to be let go. */
   function ask(e) {
     if (duel || e.terms || !e.nature.asks || !mayAsk(e.pilot) || !theirs(e) || !p.alive) return;
     e.terms = 'quarter';
-    e.askedAt = sim.time;
+    e.counts = sim.time + flying(e); // a hit of yours from then on is meant
     say('quarterAsked', e);
   }
 
@@ -85,7 +96,7 @@ export function createParley(sim, { rng, emit, gone, air, duel }) {
         state.single = { e: ship, far: 0 };
         ship.terms = 'single';
         say('challengeTaken', ship);
-      } else if (ship.terms === 'quarter' && sim.time - ship.askedAt > air) {
+      } else if (ship.terms === 'quarter' && sim.time > ship.counts) {
         ship.terms = null;
         say('quarterRefused', ship);
       }
@@ -108,7 +119,7 @@ export function createParley(sim, { rng, emit, gone, air, duel }) {
     },
     /** After the sim's step: who asks, who jumps, and the call. */
     step(dt) {
-      let only = null, flying = 0;
+      let only = null, left = 0;
       for (const e of sim.enemies) {
         if (!e.alive || e.role !== 'rival') continue;
         if (e.pilot.shaken) {
@@ -116,17 +127,17 @@ export function createParley(sim, { rng, emit, gone, air, duel }) {
           ask(e);
         }
         if (e.terms === 'quarter') {
-          if (!theirs(e)) e.terms = null;
+          if (!theirs(e) || !p.alive) e.terms = null; // nobody left to spare them
           else if (e.pilot.breakT <= 0) letGo(e);
         }
         if (e.alive) {
           only = e;
-          flying++;
+          left++;
         }
       }
       stepCall();
       stepSingle(dt);
-      if (duel || state.called || flying !== 1 || arriving(only) || !p.alive) return;
+      if (duel || state.called || left !== 1 || arriving(only) || !p.alive) return;
       if (sim.time < only.arrivedAt + CHALLENGE.after || !calls(only)) return;
       state.called = true;
       state.call = { e: only, until: sim.time + CHALLENGE.take };

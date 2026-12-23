@@ -18,7 +18,7 @@ export function rivalPast(war, side) {
   return {
     foes: Object.fromEntries(known.map((p) => [p.id, { ...p.record.you, falls: p.record.downed, deeds: p.deeds ?? [] }])),
     mine: mine.map((p) => p.id),
-    ward: known.filter((p) => p.out > 0 && hasHistory(p) && p.deeds?.[0]?.what !== 'let') // one let go is not lying hurt
+    ward: known.filter((p) => p.out > 0 && hasHistory(p) && !p.debt) // one you let go is out, not lying hurt
       .map((p) => ({ id: p.id, seed: p.seed, side: p.side, callsign: p.callsign, habit: p.habit, tier: tierOf(p.xp), traits: traitsOf(p), out: p.out })),
     fronts: [c.front.name, ...war.history.map((h) => h.name)],
     at: flownOf(war),

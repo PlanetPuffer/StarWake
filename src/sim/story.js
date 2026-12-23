@@ -23,7 +23,10 @@ export const TITLES = Object.freeze({
 const KNOWN = Object.values(TITLES);
 
 /** Whom `pilot`'s latest fall was to, `'you'` or a pilot's id: whom they come for. Undefined for none they remember. */
-export const owes = (pilot) => pilot.deeds?.find((d) => d.what === 'fell')?.who;
+export function owes(pilot) {
+  const who = pilot.deeds?.find((d) => d.what === 'fell')?.who;
+  return who === 'you' && pilot.debt ? undefined : who;
+}
 
 /**
  * The oaths sworn as `flight` (campaign.js castOf's, the leader first) meets you and the squadmates flying here,
@@ -32,7 +35,7 @@ export const owes = (pilot) => pilot.deeds?.find((d) => d.what === 'fell')?.who;
  * them down or killed a friend of theirs. Nobody swears at you while they owe you for quarter.
  */
 export function oaths(flight, mates) {
-  const rival = flight.find((p) => (p.owes === 'you' && !p.debt) || mates.some((m) => m.id === p.owes));
+  const rival = flight.find((p) => p.owes === 'you' || mates.some((m) => m.id === p.owes));
   const wronged = (m) => flight.find((p) => deedWith(m, 'fell', p.id) || deedWith(m, 'lost', p.id));
   const mate = mates.find(wronged);
   return { theirs: rival ? { by: rival.id, to: rival.owes } : null, yours: mate ? { by: mate.id, to: wronged(mate).id } : null };

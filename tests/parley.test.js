@@ -3,10 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { CHALLENGE, QUARTER, TITLES, dealings, oaths, titlesFor } from '../src/sim/story.js';
+import { CHALLENGE, QUARTER, TITLES, dealings, owes, titlesFor } from '../src/sim/story.js';
 import { bankWar, castOf, mergeWar, newWar, MOVES } from '../src/sim/campaign.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { yoursToAnswer } from '../src/sim/parley.js';
 import { fair } from '../src/sim/wing.js';
 import { remembered } from '../src/sim/memory.js';
 import { rivalPast } from '../src/sim/warpast.js';
@@ -203,7 +204,9 @@ test('one who owes you holds fire on you for thirty seconds, or until you hit th
 });
 
 test('one who owes you swears nothing at you', () => {
-  assert.equal(oaths([{ id: 'r', owes: 'you', debt: true }], []).theirs, null);
+  const fell = { deeds: [{ what: 'fell', who: 'you' }] };
+  assert.equal(owes(fell), 'you');
+  assert.equal(owes({ ...fell, debt: true }), undefined);
 });
 
 test('at the bank a rival let go is out three runs, remembers it, owes you, and counts half a downing', () => {
@@ -255,4 +258,46 @@ test('talk changes nothing: a parley silenced ends the same', () => {
     return [m.sim.player.flight.position.toArray(), m.sim.wing.map((w) => w.flight.position.toArray()), m.ships[0].alive];
   };
   assert.deepEqual(fly(false), fly(true));
+});
+
+test('your shots and missiles already on their way when they ask do not count, however long they take', () => {
+  const { sim, ships: [e] } = meet({ asks: true, calls: false });
+  const far = sim.player.flight.position.clone().add(new Vector3(0, 4000, 0));
+  sim.projectiles.spawn({ pos: far, vel: new Vector3(0, 1, 0), damage: 1, owner: 'player', life: 3, radius: 0.6 });
+  breakOff(sim, e);
+  step(sim, 2);
+  assert.equal(of(shot(sim, e, 1), 'quarterRefused').length, 0);
+});
+
+test('one killed by the shot that refuses them says nothing more but their last words, at once', () => {
+  const { sim, ships: [e] } = meet({ asks: true, calls: false });
+  breakOff(sim, e);
+  step(sim, TUNING_DEFAULTS.boltLife + 0.5);
+  e.dmg.shield = 0;
+  const events = [...shot(sim, e, 1e6), ...step(sim, 3)];
+  assert.ok(!e.alive);
+  assert.equal(said(events, 'refused').length, 0);
+  assert.equal(said(events, 'lastWords').length, 1);
+});
+
+test('die before their four seconds are up and nobody was let go', () => {
+  const { sim, ships: [e] } = meet({ asks: true, calls: false });
+  breakOff(sim, e);
+  sim.player.alive = false;
+  assert.equal(of(step(sim, 6), 'quarterGiven').length, 0);
+  assert.ok(!sim.pilotLog[e.pilot.id].let);
+});
+
+test('your drone leaves one asking, calling or owing to your own hand', () => {
+  const { sim, ships: [e] } = meet({ calls: true, seconds: CHALLENGE.after + 4 });
+  assert.ok(yoursToAnswer(sim, e));
+  shot(sim, e, 1);
+  assert.ok(!yoursToAnswer(sim, e), 'taken: the fight is on');
+});
+
+test('one of a flight asks as one alone does, and their flight gives them no orders meanwhile', () => {
+  const { sim, ships } = meet({ size: 3, asks: true, calls: false });
+  const e = ships[1];
+  assert.equal(of(breakOff(sim, e), 'quarterAsked').length, 1);
+  step(sim, 1, () => assert.ok(!e.order));
 });

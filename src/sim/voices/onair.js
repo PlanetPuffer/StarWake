@@ -371,7 +371,8 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     const standing = { asksQuarter: () => s.ship.terms === 'quarter', callsOut: () => sim.parley.call?.e === s.ship }[what];
     if (what === 'asksQuarter') s.said.add('break'); // it says they are breaking off
     due(what, () => {
-      if (!theirOwn(s) || (standing && !standing())) return true;
+      // Only one let go speaks after they have left.
+      if (!(what === 'spared' ? theirOwn(s) : here(s)) || (standing && !standing())) return true;
       if (standing) return Boolean(open(s, what, facts, [{ facts, names: {} }], {}, {}, false));
       return Boolean(say(s, what, facts));
     });

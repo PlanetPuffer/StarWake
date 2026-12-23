@@ -117,7 +117,7 @@ import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from '
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { createOnAir } from './voices/onair.js';
 import { NO_AID, createAid } from './aid.js';
-import { NO_PARLEY, createParley } from './parley.js';
+import { NO_PARLEY, createParley, yoursToAnswer } from './parley.js';
 import { blowAt, remembers } from './memory.js';
 import { NEMESIS, oaths } from './story.js';
 import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
@@ -2299,7 +2299,7 @@ export function createSim({
    * and out of a storm; for an enemy's, one of yours (see fairMark), within its leash of its thrower's hull if it has one.
    */
   const strikeable = (fl, t) => (fl.owner !== 'enemy'
-    ? yourTarget(t) && !t.grounded && !stormy(t.flight.position) && !(t.terms && (fl.owner === 'wing' || t.terms === 'quarter'))
+    ? yourTarget(t) && !t.grounded && !stormy(t.flight.position) && !(fl.owner === 'wing' ? t.terms : yoursToAnswer(sim, t))
     : fairMark(t) && (fl.leash === 0 || shipGap(fl.from, t.flight.position, 1) <= fl.leash));
   /** Does `fl` still hold its target: a missile threat still live and on its thrower, a creature still a threat, a strike target still fair game. */
   function holds(fl) {
@@ -3208,7 +3208,7 @@ export function createSim({
     }
     d.vel.copy(d.pos).sub(d.prev).divideScalar(dt);
     const st = m.stats, t = player.target;
-    const canFire = t?.alive === true && t.terms !== 'quarter' && !player.cloaked && d.pos.distanceTo(t.flight.position) <= st.range;
+    const canFire = t?.alive === true && !yoursToAnswer(sim, t) && !player.cloaked && d.pos.distanceTo(t.flight.position) <= st.range;
     d.target = canFire ? t : null;
     if (!trigger(d, canFire, 1 / st.fireRate, dt)) return;
     _rel.copy(t.flight.velocity).sub(d.vel);

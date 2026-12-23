@@ -1585,6 +1585,7 @@ export const SCENARIOS = {
         if (!e) return 'FAIL: nobody arrived';
         e.nature = ${JSON.stringify(nature)};
         window.__rival = e;
+        window.__hurt = false; // your wing is kept from felling them until a picture hurts them
         return pilot.callsign;
       })()` });
       // Fly until `until`, the rival held 260 ahead of you and, but for a `hit` that fells them, their hull up (your wing
@@ -1595,8 +1596,9 @@ export const SCENARIOS = {
           if (e.alive && !(e.arrival > 0)) {
             e.flight.position.copy(f.position).addScaledVector(new V(0, 0, -1).applyQuaternion(f.quaternion), 260).addScaledVector(new V(0, 1, 0).applyQuaternion(f.quaternion), 30);
             e.flight.velocity.copy(f.velocity);
-            if (${hit} < 1e3 && !e.terms) e.dmg.hull = e.dmg.hullMax;
+            if (${hit} < 1e3 && !e.terms && !window.__hurt) e.dmg.hull = e.dmg.hullMax;
           }
+          if (${hit} >= 1e3) Object.assign(e.dmg, { shield: 0, hull: 1 });
           if (${hit} && (i === 0 || (${hit} >= 1e3 && i % 10 === 0))) sim.projectiles.spawn({ pos: e.flight.position.clone().add(new V(0, e.radius + 3, 0)), vel: new V(0, -420, 0).add(e.flight.velocity), damage: ${hit}, owner: 'player', life: 1, radius: 0.6, source: p.id });
           if (${until}) return 'ok';
           starwake.advance(1 / 60);
@@ -1613,7 +1615,7 @@ export const SCENARIOS = {
         QUIET(6), fly(3, { hit: 1e6, until: '!e.alive' }), fly(1), { wait: 400 }, { shot: 'won' },
         QUIET(10),
         arrive(1, {}, { asks: true, calls: false }), fly(4),
-        { call: `(() => { const e = window.__rival; e.flying.fly = { ...e.flying.fly, breakAt: 0.9 }; e.dmg.shield = 0; e.dmg.hull = e.dmg.hullMax * 0.4; return 'ok'; })()` },
+        { call: `(() => { const e = window.__rival; e.flying.fly = { ...e.flying.fly, breakAt: 0.9 }; window.__hurt = true; e.dmg.shield = 0; e.dmg.hull = e.dmg.hullMax * 0.4; return 'ok'; })()` },
         fly(1.2, { until: 'false' }), { wait: 400 }, { shot: 'asks' },
         fly(8, { until: '!e.alive' }), fly(1), { wait: 400 }, { shot: 'let-go' },
         QUIET(10),

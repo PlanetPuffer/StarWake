@@ -241,7 +241,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 7. Fleet war builds 1 to 4 (1 to 3 are built, #297, #302 and #311; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
 8. Hangar command PR 1 next, alone in `world.js` as its spec rules, once `radio-duel` is in: fleet war build 4, the tougher
-   enemy the owner wants, waits on it; then its PRs 2 and 3; the radio's PR 6 (building; 1 to 5 and 7 are built); the rest of the boss
+   enemy the owner wants, waits on it; then its PRs 2 and 3; the radio's PR 6 (open for the owner, branch `radio-duel`; 1 to 5 and 7 are built); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
@@ -423,7 +423,8 @@ focus (the owner may reorder them):
   PR 2); help, trust and a warning; the duel and quarter; more lines. PR 1, the squad's voices (#278), PR 2, memory (#281), PR 3, rivals on the air
   (#284), PR 4, a score to settle and the nemesis (branch `radio-nemesis`), and PR 7, more lines (#285), with a plainer batch after it (#288), are **built**. The owner, 2026-12-22: a
   guardian's "on the one shooting at you" half as often (now 0.3; see the design's "Built: plain lines"). PR 5, the call for
-  help, trust and the warning (branch `radio-trust`), is built. Left: PR 6, the duel and quarter.
+  help, trust and the warning (branch `radio-trust`), is built. PR 6, quarter and the one on one (branch `radio-duel`), awaits the
+  owner: built as specified, both happen very rarely (see its Built section); the triggers are the owner's call.
 - **The hangar bay as a command post** (`2026-12-21-hangar-command-design.md`; the owner, 2026-12-21: call other ships in
   for repair, send ships out for credits "and even turn the tide"): call your wing home early, fetch a downed mate's
   pod, and send fighters, an elite, a named pilot or a bomber flight, with a mockup. **Spec approved by the

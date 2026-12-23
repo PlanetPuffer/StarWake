@@ -31,7 +31,7 @@ export const RIVAL_CALLS = Object.freeze({
   mateLost: call(2, 1, 8),
   gloat: call(2, 1, 8),
   downsYou: call(3, 1, 0), // your death: heard as a mate's is
-  lastWords: call(2.5, 1, 8), // a downing: it cuts in on small talk, their own hail of a moment ago included
+  lastWords: call(3, 1, 8), // a downing: always heard, whatever they or anyone had just said
   nemesisEnd: call(3, 1, 8), // the third victory over a nemesis (story.js): always heard
   aceArrive: call(2, 1, 4),
   aceHit: call(2, 1, 3),
