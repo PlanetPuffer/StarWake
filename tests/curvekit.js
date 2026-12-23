@@ -113,9 +113,9 @@ export const MATE_FIRE = Object.freeze({ rookie: 0.92, regular: 1.05, veteran: 1
 /**
  * A mate who trusts you fully (story.js TRUST), modelled as `'<tier>!'` or `'<tier>+!'`, lands this many times as much:
  * they come for you once a sector as your hull goes. Measured by tests/tools/aid.mjs fire, seed by seed against the same
- * flight at no trust, in 1152 pairs (both playable sides, wings of 2, 3 and 4, sectors 4, 8 and 12, the first 90 s of the
- * waves, your hull taken under a third in every one, so somebody came): x1.00 to x1.05 by the wing's size, each +-0.02;
- * the highest and a little over.
+ * flight at no trust, in 720 pairs (both playable sides, wings of 2, 3 and 4, sectors 4, 8 and 12, the first 90 s of the
+ * waves, your hull taken under a third in every one, so somebody came): x1.006 +-0.010 over all, x0.98 to x1.05 by side and
+ * wing, each +-0.03; held at the highest of those and a little over.
  */
 export const TRUST_FIRE = 1.06;
 /** The tier of the model's mate `t`: `'+'` is everything bought, `'!'` full trust. */

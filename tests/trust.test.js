@@ -18,6 +18,7 @@ import { createSim } from '../src/sim/world.js';
 import { dossier } from '../src/ui/pilotsmodel.js';
 import { battleSector, launched } from './battlekit.js';
 import { duelSim } from './duelkit.js';
+import { flightOf } from './flightkit.js';
 import { matesAt, squadronSim } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
@@ -106,6 +107,17 @@ function hit(sim, ship, source, damage = 1, each = () => {}) {
   return step(sim, 3 * DT, each);
 }
 
+/** `sim`'s hull taken under a third by a dart 300 ahead: `{ shooter, events }`. */
+function thinned(sim) {
+  sim.invincible = false;
+  const d = sim.player.dmg, f = sim.player.flight;
+  d.shield = 0;
+  d.hull = d.hullMax / 3 + 0.5;
+  const shooter = sim.spawnEnemy('dart', f.position.clone().addScaledVector(forwardOf(f.quaternion, new Vector3()), 300));
+  shooter.arrival = 0;
+  return { shooter, events: hit(sim, sim.player, shooter.id, 2, () => { shooter.stun = 1; }) };
+}
+
 test('a duel: a call and its answer work as anywhere; one shot down for want of an answer costs, one who gets out does not', () => {
   const sim = duelSim({ wing: 4, seed: 3 });
   sim.phaseTimer = Infinity;
@@ -141,16 +153,53 @@ test('a fleet battle: your squadron calls and comes for you there too', () => {
   assert.deepEqual(of(hit(sim, foe, sim.player.id, 1, hold), 'helped').map((ev) => ev.trust), [1]);
   foe.alive = false;
   other.mate.trust = 3;
-  sim.invincible = false;
-  const d = sim.player.dmg;
-  d.shield = 0;
-  d.hull = d.hullMax / 3 + 0.5;
-  const f = sim.player.flight, shooter = sim.spawnEnemy('dart', f.position.clone().addScaledVector(forwardOf(f.quaternion, new Vector3()), 300));
-  shooter.arrival = 0;
-  assert.deepEqual(of(hit(sim, sim.player, shooter.id, 2, () => { shooter.stun = 1; }), 'rescue').map((ev) => ev.id), [other.id]);
+  const d = sim.player.dmg, { shooter, events: hurt } = thinned(sim);
+  assert.deepEqual(of(hurt, 'rescue').map((ev) => ev.id), [other.id]);
   let on = 0, alive = 0;
   step(sim, 1.5, () => { shooter.dmg.hull = shooter.dmg.hullMax; shooter.stun = 1; d.hull = d.hullMax; Object.assign(sim.hurtYou, { by: shooter.id, at: sim.time }); if (other.mind.foe === shooter) on++; if (shooter.alive) alive++; });
   assert.ok(alive > 20 && on >= alive, `${on} steps of ${alive} on whoever is shooting at you, whatever else is about`);
+});
+
+test('an escort: they call, but nobody leaves the convoy for you, and it is not used up', () => {
+  const { campaign } = newWar(8), mates = squadronFor(campaign, 'compact', NO_PERKS).map((m) => ({ ...m, trust: 3 }));
+  const run = { ...createRun(7, [], 'wayfarer', 'compact', {}, 0, [], mates), sector: 5, planet: false, twist: null, mix: { kind: 'escort', wing: 2 } };
+  const sim = createSim(sectorOptions(run));
+  sim.phaseTimer = Infinity;
+  sim.invincible = true;
+  step(sim, 6);
+  assert.ok(sim.freighters.some((s) => s.alive && s.convoy !== undefined), 'the set-up');
+  assert.equal(of(call(sim, sim.wing.find((w) => w.mate)).events, 'helpCall').length, 1);
+  assert.equal(of(thinned(sim).events, 'rescue').length, 0);
+  assert.ok(!sim.player.perkUses.rescue);
+});
+
+test('one with a score to settle leaves it to come for you, and goes back to it', () => {
+  const sim = squadronSim({ wing: 1, seed: 1 });
+  sim.phaseTimer = Infinity;
+  sim.invincible = true;
+  step(sim, 3);
+  const [w] = sim.wing.filter((s) => s.mate), f = sim.player.flight;
+  w.mate.trust = 2;
+  w.temper.roam = 5000;
+  sim.lead.shotAt = 1e9; // you lead, so they hunt
+  const [rival] = sim.spawnFlight(flightOf('compact', 1, 1).map((p) => ({ ...p })), f.position.clone().addScaledVector(forwardOf(f.quaternion, new Vector3()), 500));
+  w.pilot.sworn = { to: rival.pilot.id, name: rival.pilot.callsign };
+  step(sim, 3, () => { sim.player.dmg.hull = sim.player.dmg.hullMax; });
+  assert.equal(w.mind.foe, rival, 'the set-up');
+  const { shooter, events } = thinned(sim);
+  assert.equal(of(events, 'rescue').length, 1);
+  const on = [];
+  const keep = () => {
+    for (const s of [shooter, rival, w]) s.dmg.hull = s.dmg.hullMax;
+    sim.player.dmg.hull = sim.player.dmg.hullMax;
+    shooter.stun = 1;
+    Object.assign(sim.hurtYou, { by: shooter.id, at: sim.time });
+    on.push(w.mind.foe);
+  };
+  step(sim, 2, keep);
+  assert.ok(on.slice(5).every((e) => e === shooter));
+  step(sim, 6, keep);
+  assert.equal(w.mind.foe, rival);
 });
 
 test('with no squadmate flying, nobody calls, comes or warns, and the only mark that moves a ship is never up', () => {

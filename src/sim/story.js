@@ -96,8 +96,11 @@ export const isTitle = (title) => KNOWN.includes(title);
  * called, nobody could have come, and it costs you nothing.
  */
 export const HELP = Object.freeze({ fresh: 3, near: 600, time: 12, grace: 4 });
-/** Trust is from 0 to `most`; from `comes` a mate comes for you, once a sector, and guards you for `guard` seconds. */
-export const TRUST = Object.freeze({ most: 3, comes: 2, guard: 8 });
+/**
+ * Trust is from 0 to `most`; from `comes` a mate comes for you, once a sector, and guards you for `guard` seconds (the
+ * design's 8 lifted the wing's fire past the error, x1.020 +-0.009; at 5 it is x1.006 +-0.010: tests/tools/aid.mjs fire).
+ */
+export const TRUST = Object.freeze({ most: 3, comes: 2, guard: 5 });
 /**
  * A mate within `mate` of you warns you of an enemy after you as it comes within `near`, more than `off` radians off your
  * nose: after up to `react` seconds by their reflexes, looked for every `look`, its mark up for `shown`. One in `every`

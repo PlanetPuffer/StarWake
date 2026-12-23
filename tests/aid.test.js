@@ -328,8 +328,8 @@ test('a named rival on your tail is warned of only while it is you they are afte
 const picture = (sim) => [sim.time, sim.score, ...[sim.player, ...sim.wing, ...sim.enemies].flatMap((s) => [s.id, s.flight.position.x, s.flight.position.y, s.flight.position.z, s.dmg.hull, s.dmg.shield])].join(' ');
 
 test('it is the same with the radio silent, the rescue too', () => {
-  const flown = (silent) => {
-    const { sim } = flightSim({ wing: 3, size: 3, seed: 6, side: 'compact' }), d = sim.player.dmg;
+  const flown = (silent, seed) => {
+    const { sim } = flightSim({ wing: 3, size: 3, seed, side: 'compact' }), d = sim.player.dmg;
     if (silent) sim.radio.say = () => null;
     for (const w of sim.wing) if (w.mate) w.mate.trust = 3;
     const seen = [], marks = {};
@@ -342,10 +342,14 @@ test('it is the same with the radio silent, the rescue too', () => {
     }
     return { seen, marks };
   };
-  const loud = flown(false), quiet = flown(true);
-  assert.deepEqual(Object.keys(loud.marks).sort(), ['helpCall', 'rescue', 'tailWarned'], 'something of each to compare');
-  assert.deepEqual(loud.marks, quiet.marks);
-  assert.deepEqual(loud.seen, quiet.seen);
+  const met = new Set();
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const loud = flown(false, seed), quiet = flown(true, seed);
+    for (const k of Object.keys(loud.marks)) met.add(k);
+    assert.deepEqual(loud.marks, quiet.marks);
+    assert.deepEqual(loud.seen, quiet.seen);
+  }
+  assert.deepEqual([...met].sort(), ['helpCall', 'rescue', 'tailWarned'], 'something of each to compare');
 });
 
 test('the marks: ON KITE over whoever is on the mate who called, rival, ace or plain; GUARDING beside the one who came', () => {

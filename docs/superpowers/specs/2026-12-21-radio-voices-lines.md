@@ -914,6 +914,193 @@ among them. In brackets, what must be so for it to be said (`src/sim/voices/fact
 - [nemesis, oldFriend] them: People ask about us, you know. / mate: What do you tell them? / them: That lead still drifts left when it matters.
 - [swornMate] them: You shot me down, {who}. / mate: You would have done the same. / them: I am about to.
 
+# A call for help, trust and the warning (PR 5): every one here is new to the game
+
+The appendix's own (under "help", "warn", "answered" and "alone") are among them. In brackets, who says it or what must be so
+for it to be said (`src/sim/voices/facts.js`).
+
+## help
+
+- Somebody get this one off me!
+- Lead, I could use you. Now would do.
+- I can't shake this one. It's good!
+- I need some help over here.
+- I'm in trouble, lead.
+- It's staying with me. Help me out.
+- Lead, can you get to me?
+- My shield's gone and it's still on me.
+- This one keeps hitting me.
+- It's got my range. Help me.
+- Over here, lead. I need you.
+- I can't fight this one alone.
+- I'd like to swap this one for a nicer one. *(wry)*
+- If anyone is free, I have a problem to share. *(wry)*
+- [behindThem] It's right behind me. Get it off.
+- [hurtBad] My hull won't last. I need you, lead.
+- [justUs] Lead, I've only got you. Help.
+- [youHurt] I know you're hurt too. I still need you.
+- [guardian] For once it's my back that needs watching.
+- [guardian] I can't cover you like this. Help me.
+- [wingmate] Lead, look over. I'm losing this one.
+- [wingmate] I need you next to me, lead.
+- [jinker] Can't shake it. I've tried being clever.
+- [jinker] I'm out of tricks. Do you have any? *(wry)*
+- [stubborn] I don't ask. I'm asking.
+- [stubborn] Fine. I need a hand with this one.
+- [hunter] I've got the wrong end of this one. Help.
+- [grudge] It got to me first. Help me with it.
+- [bold] I'm not stuck. I'm slightly stuck. Come over. *(wry)*
+- [bold] This one is too much for me.
+- [shaky] Help. Help. That's the whole message.
+- [shaky] Please, lead. Please come.
+- [pilot] {foe}'s on me and I can't get loose!
+- [pilot] Lead, get {foe} off me.
+- [pilot] {foe} is better than me. Hurry.
+- [gunboatKill] I'm stuck in front of a gunboat. Help.
+- [creature] This thing won't let go of me. Help.
+
+## answered
+
+- You came. Noted.
+- I called and you came. I won't make a speech.
+- Thank you for coming.
+- You heard me. Thank you.
+- I wasn't sure you'd heard. Thank you.
+- That's better. Thanks, lead.
+- I'll remember this one, lead.
+- You came over for me. Thank you.
+- Good to see you, lead.
+- You got here. That's all I needed.
+- Thank you. I was running out of room.
+- You do listen. I had wondered. *(wry)*
+- I'll stop shouting now. *(wry)*
+- [gone] It's gone. Thank you, lead.
+- [gone] It's down. I can fly straight again.
+- [!gone] Keep hitting it. It's working.
+- [!gone] It's felt that. Thank you.
+- [hurtBad] You came just in time. I'm in a bad way.
+- [justUs] Just us, and you still came.
+- [guardian] I'll do the same for you.
+- [wingmate] Knew you would come.
+- [stubborn] All right. I'm glad I asked.
+- [hunter, !gone] Now it's two against one. Good.
+- [grudge] I remember who comes. That's you.
+- [jinker, !gone] You hold it. I can slip away now.
+- [bold, !gone] Good. Now we both have it.
+- [shaky] You came. You came. Thank you.
+
+## alone
+
+- Got clear on my own. I know you were busy.
+- I called, lead. It's fine. I called, though.
+- I'm out of it. No thanks needed.
+- It's left me alone. I'm all right.
+- Never mind, lead. I'm clear.
+- I got away. It was close.
+- I'm loose. You can stop worrying.
+- Cancel that. I dealt with it by surviving. *(wry)*
+- Did anyone hear me? No? All right. *(wry)*
+- [hurtBad] I'm clear. I'm badly hurt, but I'm clear.
+- [youHurt] I got clear. You had your own trouble.
+- [stubborn] Told you I had it. I nearly had it.
+- [shaky] I'm alive. I'm alive. I was so sure.
+- [jinker] Lost it. That took everything I know.
+
+## rescue
+
+- You came for me. My turn.
+- Hold on, lead. I haven't forgotten.
+- I'm coming to you. Hold on.
+- I'm on my way to you now.
+- You've got me. Stay close.
+- I'm staying with you till you're clear.
+- I owe you this one. Coming over.
+- Keep moving, lead. I'll watch you.
+- You didn't leave me. I'm not leaving you.
+- You collect holes, I collect favours. Coming. *(wry)*
+- Right. This is me paying you back. *(wry)*
+- [beside] I'm right next to you. Keep flying.
+- [justUs] It's just us. I'm not losing you.
+- [guardian] I've been waiting to pay you back.
+- [wingmate] I'm on your wing. I'm not moving.
+- [stubborn] Nobody gets past me. Fly.
+- [hunter] The rest can wait. I'm coming to you.
+- [grudge] You came for me. Now they've got me too.
+- [jinker] Keep turning. I can keep up with you.
+- [bold] Let them try me instead. Go.
+- [shaky] I'm scared too. I'm still coming.
+
+## warn
+
+- Behind you, closing. Break!
+- Lead, you've got a shadow.
+- [onOther] Forget that one. Look at the one behind you.
+- One coming in behind you.
+- Lead, check behind you.
+- Something's coming up behind you.
+- You're being followed, lead.
+- Turn, lead. There's one behind you.
+- One on your tail. You've still time to turn.
+- Watch your back. One coming in.
+- It's lining up behind you.
+- Don't fly straight. One behind you.
+- You have company behind you, lead.
+- One closing on you from behind.
+- Lead, behind you. Move.
+- Lead, one's slipped in behind you.
+- Check your tail.
+- Your tail's not clear.
+- There's one in your blind spot.
+- You've picked one up behind you.
+- Turn hard, lead. One behind you.
+- One's sneaking up on you.
+- Don't let that one sit behind you.
+- One behind you. Throw it off.
+- Eyes back, lead. One closing.
+- Something wants your tail, lead.
+- One closing from behind. Weave.
+- I see one behind you. I don't think you do.
+- Lead, someone wants a word. Behind you. *(wry)*
+- Don't look now. Actually, do look now. *(wry)*
+- You have an admirer. A close one. *(wry)*
+- [onOther] Leave that one. You have one behind you.
+- [youHurt] One behind you, and you can't take much.
+- [beside] I'm right here. One's coming up behind you.
+- [!beside] Behind you, lead. I'm too far off to help.
+- [justUs] One behind you, and only me to say so.
+- [theirFoe] One behind you. I'm after it.
+- [shaky] Behind you behind you behind you!
+- [shaky] Lead! Behind! Behind you!
+- [guardian, !beside] On your tail. I'm too far. Move!
+- [guardian] One's got behind you. Turn into it.
+- [hunter] One behind you. Bring it round to me.
+- [jinker] One behind you. Time to wriggle.
+- [wingmate] Behind you. Stay with me and turn.
+- [stubborn] One behind you. Don't run. Turn on it.
+- [grudge] One behind you. I know what that's like.
+- [bold] One behind you, lead. Your turn to be chased.
+- [pilot] Lead, {foe}'s behind you!
+- [pilot] {foe} is coming in on your tail.
+- [above] Above you. Above you!
+- [above] One behind you, up high. Coming down.
+- [below] Coming up under you!
+- [below] One behind you, down low.
+- [left] One behind you, off to the left.
+- [right] One behind you, off to the right.
+- [eliteKill] That's an elite coming up behind you.
+- [rammerKill] Rammer behind you. Get out of its way.
+- [gunboatKill] Gunboat behind you. Get out of its line.
+- [leechKind] Leech behind you. Don't let it catch up.
+- [creature] One of the Bloom's behind you.
+
+## down
+
+- [calledFor] {who} called for us. We weren't there.
+- [calledFor] {who} asked for help. I heard it too.
+- [calledFor] We didn't get to {who} in time.
+- [calledFor] {who} called, and nobody came. {who}'s down.
+- [calledFor] Next time somebody calls, we go.
+
 # Nemesis titles
 
 Drawn once, from what the two of you have done: *the Twice-Buried* (shot down twice by you) · *the Unfinished* (let go)

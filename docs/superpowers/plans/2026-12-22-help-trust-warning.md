@@ -11,7 +11,7 @@ the world tells it what happened and the radio only reports.
 2. **Trust.** `trust` 1 to 3 on the pilot (absent: 0); the sector's `pilotLog[id].trust` is what it is now, `foldMet`
    carries it over the run (so an answer counts two sectors on), `settlePilots` writes it, `mergePilot` repairs it.
 3. **The rescue.** Your hull crossing a third, once a sector: whoever trusts you most, from 2, takes the duty `guard` for
-   8 s (`wing.js dutyOf`): the guardian's own rule, before an oath, then as before.
+   5 s (8 measured past the error) (`wing.js dutyOf`): the guardian's own rule, before an oath, then as before.
 4. **The warning.** Four looks a second for a flier whose quarry is you, coming inside 400 over 110 degrees off your
    nose, with a mate within 600; said after 0 to 1.5 s by their reflexes if it still holds, one in 90 s.
 5. **Words** in `voices/lines.js` (`help`, `answered`, `alone`, `rescue`, `warn`, and facts under `down`), how many by how
