@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BROOD_KINDS, REGROW_SECTORS, SEEDS, broodCapacity, broodFlies, createSeedDrops, hatch, mergeBrood, settleBrood, sectorBrood, stageOf, starterBrood, togglePick } from '../src/sim/brood.js';
+import { BROOD_GUNS, BROOD_KINDS, BROOD_SIZE, BROOD_WAVE, REGROW_SECTORS, SEEDS, STAGES, STAGE_FIRE, broodWave, broodCapacity, broodFlies, createSeedDrops, hatch, mergeBrood, settleBrood, sectorBrood, stageOf, starterBrood, togglePick } from '../src/sim/brood.js';
+import { waveCount, waveSize } from '../src/sim/run.js';
 
 /** A brood of three as the first build started one: two picked, one waiting. */
 const three = (seed) => ['veilwing', 'needlefin'].reduce((b, kind) => hatch(b, kind, seed, { capacity: 3, slots: 2 }), starterBrood(seed));
@@ -105,4 +106,30 @@ test('regrowth bought brings a fallen one back sooner, and a fall keeps it and t
   b = settleBrood(b, { flew: [id], fed: [], fell: [id], kills: {} }, true);
   assert.deepEqual([b[0].regrow, b[0].xp, b[0].hide, b[0].regrowth], [REGROW_SECTORS - 1, 0, 3, 2]);
   assert.deepEqual(mergeBrood(JSON.parse(JSON.stringify(b)), 7), b);
+});
+
+test('an elder clearly outfights a hatchling, and a hatchling spits what it did', () => {
+  assert.equal(STAGE_FIRE.hatchling, 0.86);
+  assert.ok(STAGE_FIRE.grown > STAGE_FIRE.hatchling && STAGE_FIRE.elder > STAGE_FIRE.grown);
+  for (const gun of Object.values(BROOD_GUNS)) { // damage a second, kind for kind
+    const dps = (stage) => gun.rate * gun.damage * STAGE_FIRE[stage];
+    assert.ok(dps('elder') >= 1.4 * dps('hatchling'));
+  }
+});
+
+test("a brood's waves go by what it is worth: its number and, past one creature, its stages", () => {
+  assert.equal(broodWave([]), 0);
+  for (let n = 1; n <= BROOD_SIZE; n++) {
+    assert.equal(broodWave(Array(n).fill('hatchling')), BROOD_WAVE[n]);
+    const [hatched, grown, elder] = STAGES.map((stage) => broodWave(Array(n).fill(stage)));
+    assert.ok(n === 1 ? grown === hatched && elder === hatched : grown > hatched && elder > grown, `${n}: ${hatched}, ${grown}, ${elder}`);
+  }
+  assert.equal(broodWave(['elder', 'hatchling']), broodWave(['hatchling', 'elder']));
+});
+
+test('two or more elders bring more ships than as many hatchlings; one brings the same, the bands having no room', () => {
+  const ships = (stages) => Array.from({ length: 15 }, (_, i) => Array.from({ length: waveCount(i + 1) }, (_, w) => Math.round((1 + broodWave(stages)) * waveSize(i + 1, w))))
+    .flat().reduce((a, b) => a + b, 0);
+  assert.equal(ships(['elder']), ships(['hatchling']));
+  for (let n = 2; n <= BROOD_SIZE; n++) assert.ok(ships(Array(n).fill('elder')) > ships(Array(n).fill('hatchling')), `${n}`);
 });

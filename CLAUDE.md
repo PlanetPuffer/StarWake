@@ -151,6 +151,11 @@ when the way of working changes (edit it in a PR like any other file).
   squadron sector's killing your wing does and how long the sector takes, flown by scripted pilots (idle, firing at
   nothing, average, good), for tuning the wing (see that file); `tests/winghelps.test.js` stays the authority.
   `--sides bloom --brood 0,1,2,3 [--kinds ...]` does the same for a Bloom pilot's brood, with its falls a sector.
+- `node tests/tools/broodfeed.mjs [--broods h,g,e,hh,...] [--hands average,good] [--seeds n] [--from n]`, `--report <files>`:
+  what feeding a creature does to a Bloom pilot's sector, by stage and number, paired flight by flight (clear time,
+  falls, share of kills, hull lost), for a change to the brood's numbers (see that file).
+- `node tests/tools/broodmargins.mjs [--held a,b] [--each]`: how near each difficulty band every brood comes, in seconds,
+  for tuning its numbers (see that file); `tests/broodbands-*.test.js` stay the authority.
 - `node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s]`: the same fights flown here
   and in a checkout of the base, compared step for step to the last bit, for a change meant to leave the sim's behaviour
   alone (a cheaper step, a refactor); see that file.

@@ -121,7 +121,7 @@ import {
   ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createFlying, createMind, dockControls, dodgeControls, foeOf, hasPrey, homeOf, huntable, nerveGone, planWing, rivalThink, think,
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
-import { BROOD_WAVE, createSeedDrops } from './brood.js';
+import { broodWave, createSeedDrops } from './brood.js';
 import { createBroodWing, sporeWing } from './broodwing.js';
 import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from './pairs.js';
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
@@ -935,7 +935,7 @@ export function createSim({
     spaceWaves, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
     territory, mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
     reaverRng: createRng(seed).fork('reaver'), veterans, you: ship.side,
-    weight: 1 + BROOD_WAVE[sector.brood?.length ?? 0], // larger with a brood beside you
+    weight: 1 + broodWave(sector.brood?.map((m) => m.stage) ?? []), // larger with a brood beside you
   });
   const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !interception ? planFor(mix) : [];
   // A flight of the rival roster, drawn in space on its own stream (see seating.js); none on a surface. `sim.flight`.
