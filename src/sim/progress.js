@@ -132,12 +132,12 @@ export const SHIPS = {
     slots: { secondary: [1, 2], module: [1, 2] }, signature: 'hangar', milestone: null,
     traits: [{ id: 'dronebay', name: 'Drone bay', rule: 'A pack of six drones flies with you; a lost drone is rebuilt in 5 s, one at a time.', count: 6, rebuild: 5 }],
     perks: [
-      [perk('finishjob', 'Finish the job', 'When you stop firing, the pack stays on the last ship you fired at until it dies or gets away; −30% drone damage, and a lost drone takes 6 s to rebuild.', [['pack.finish', 'set', true]], [['pack.damage', 'mul', 0.7], ['pack.rebuild', 'set', 6]]),
-        perk('picket', 'Picket', 'Drones with nothing of their own in reach fire at any enemy within 300 of you; −45% drone damage.', [['pack.picket', 'set', true]], [['pack.damage', 'mul', 0.55]])],
-      [perk('packguard', 'Guard', 'While you are not firing, the pack goes for whoever shot you in the last 4 s; −15% drone damage.', [['pack.guard', 'set', true]], [['pack.damage', 'mul', 0.85]]),
-        perk('packhunt', 'Hunt', 'With nothing else to do, the pack hunts the nearest enemy within 600 of you, your target counted nearer; −20% drone damage.', [['pack.hunt', 'set', true]], [['pack.damage', 'mul', 0.8]])],
-      [perk('wingmansmind', "Wingman's mind", 'The pack picks its own fights, firing or not: whoever last shot you or a drone, then the nearest enemy. Your target is a hint; −10% drone damage.', [['pack.mind', 'set', true]], [['pack.damage', 'mul', 0.9]]),
-        perk('packtactics', 'Pack tactics', 'Drones spread over the enemies, each its own way, and a drone that is hit breaks off to your side; −5% drone damage.', [['pack.tactics', 'set', true]], [['pack.damage', 'mul', 0.95]])],
+      [perk('finishjob', 'Finish the job', 'When you stop firing, the pack stays on the last ship you fired at until it dies or gets away; −38% drone damage, and a lost drone takes 6 s to rebuild.', [['pack.finish', 'set', true]], [['pack.damage', 'mul', 0.62], ['pack.rebuild', 'set', 6]]),
+        perk('picket', 'Picket', 'Drones with nothing of their own in reach fire at any enemy within 300 of you; −52% drone damage.', [['pack.picket', 'set', true]], [['pack.damage', 'mul', 0.48]])],
+      [perk('packguard', 'Guard', 'While you are not firing, the pack goes for whoever shot you in the last 4 s; −28% drone damage.', [['pack.guard', 'set', true]], [['pack.damage', 'mul', 0.72]]),
+        perk('packhunt', 'Hunt', 'With nothing else to do, the pack hunts the nearest enemy within 600 of you, your target counted nearer; −26% drone damage.', [['pack.hunt', 'set', true]], [['pack.damage', 'mul', 0.74]])],
+      [perk('wingmansmind', "Wingman's mind", 'The pack picks its own fights, firing or not: whoever last shot you or a drone, then the nearest enemy. Your target is a hint; −25% drone damage.', [['pack.mind', 'set', true]], [['pack.damage', 'mul', 0.75]]),
+        perk('packtactics', 'Pack tactics', 'Drones spread over the enemies, each its own way, and a drone that is hit breaks off to your side; −10% drone damage.', [['pack.tactics', 'set', true]], [['pack.damage', 'mul', 0.9]])],
     ],
   },
   ironclad: { // the Hegemony's: its turrets and broadsides are sim/batteries.js

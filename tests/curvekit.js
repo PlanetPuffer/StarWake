@@ -672,8 +672,8 @@ export function packDps(ship) {
  * out with the perks as without, and less lands on you than this says.
  */
 export const PACK_PERKS = {
-  finish: { lands: 1.54, up: 0.83 / 0.85 }, picket: { lands: 1.85, taken: 0.99 }, guard: { lands: 1.14, taken: 0.985 }, hunt: { lands: 1.28 },
-  mind: { lands: 1.135, taken: 0.99 }, tactics: { lands: 1.06, up: 1.04 },
+  finish: { lands: 1.74, up: 0.83 / 0.85 }, picket: { lands: 2.12, taken: 0.99 }, guard: { lands: 1.35, taken: 0.985 }, hunt: { lands: 1.39 },
+  mind: { lands: 1.36, taken: 0.99 }, tactics: { lands: 1.12, up: 1.04 },
 };
 const learned = (pack) => Object.entries(PACK_PERKS).filter(([k]) => pack[k]).map(([, l]) => l);
 const packTaken = (pack) => learned(pack).reduce((n, l) => n * (l.taken ?? 1), 1);
