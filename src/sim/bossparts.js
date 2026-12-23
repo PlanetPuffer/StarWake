@@ -2,6 +2,7 @@
 // its plan and look alone. The sim pins these on as a host spawns (see the world's mountParts).
 import { createRng } from '../core/rng.js';
 import { planShip } from '../gen/shipplan.js';
+import { planHivePart } from '../gen/hiveparts.js';
 import { SPACING, TRAIL_STEP } from './boss.js';
 
 /** Whether a ship planned as `plan` hosts parts (see bossParts): it has part mounts, or a body. */
@@ -27,7 +28,10 @@ export function bossParts(hostPlan, look) {
   const looks = createRng(look).fork('parts');
   const kindLook = {};
   const lookOf = (kind) => (kindLook[kind] ??= looks.int(0, 0xffffffff)); // drawn as each kind first comes
-  const partOf = (m) => ({ role: m.kind, plan: planShip(createRng(lookOf(m.kind)), m.kind, m.size ? m.size * hostPlan.radius : null), mount: m });
+  const partOf = (m) => {
+    const rng = createRng(lookOf(m.kind)); // a mount of a `variant` is planned as the Hive-ark's own (see gen/hiveparts.js)
+    return { role: m.kind, plan: m.variant === 'hiveark' ? planHivePart(rng, m.kind) : planShip(rng, m.kind, m.size ? m.size * hostPlan.radius : null), mount: m };
+  };
   const parts = (partMounts(hostPlan) ?? []).map(partOf);
   for (let i = 0, n = parts.length; i < n; i++) for (const m of parts[i].plan.mounts ?? []) parts.push(partOf({ ...m, on: i }));
   if (!hostPlan.body) return parts;

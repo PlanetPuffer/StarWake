@@ -240,7 +240,7 @@ export function createFinisherView(sim, root) {
       back.copy(ship.quaternion).invert();
       local.copy(eye ?? ship.position).sub(ship.position).applyQuaternion(back);
       lane.visible = arcs.visible = rings;
-      columns.visible = !rings;
+      columns.visible = f.kind === 'forge';
       flashLeft = Math.max(0, flashLeft - dt);
       flash.visible = rings && flashLeft > 0;
       if (rings) {
@@ -255,7 +255,7 @@ export function createFinisherView(sim, root) {
           flash.scale.setScalar(RINGS[flashRing].inner);
           flash.material.opacity = 0.22 * (flashLeft / FLASH_TIME);
         }
-      } else {
+      } else if (f.kind === 'forge') {
         columns.material.uniforms.uTime.value = time;
         COLUMNS.forEach(([x, z], i) => {
           const state = columnState(i, f.time), wide = state === 'fire' ? COLUMN.radius : state === 'glow' ? COLUMN.radius * 0.3 : 0;

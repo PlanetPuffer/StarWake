@@ -2,7 +2,7 @@
 // simple solids (see sim/solids.js) in the ship's own frame (its nose along -Z, its top +Y), the same solids it is
 // drawn from and collides as, so what you see is what you hit, and every gap you see you can fly through. Each side
 // that flies one has its own (see sim/capitalraid.js CAPITALS): the Compact the Meridian, the Hegemony the Bastion (its
-// plan below the Meridian's).
+// plan below the Meridian's), and the Bloom the Hive-ark (see hiveplan.js).
 //
 // The Meridian carrier (the Compact's): a long, bulky box spine through three rings, a round prow, hangar slots cut
 // into both flanks of the spine between the rings, an engine block of three nozzles at the stern, a bridge on its
@@ -11,6 +11,7 @@
 // look, and a gun's solids name their `mount`.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { ROLE_RADIUS } from './shipplan.js';
+import { HIVE } from './hiveplan.js';
 
 const Z = new Vector3(0, 0, 1);
 
@@ -377,4 +378,4 @@ export const BASTION = freeze({
 });
 
 /** Every capital ship's plan by its design. */
-export const CAPITAL_PLANS = Object.freeze({ meridian: MERIDIAN, bastion: BASTION });
+export const CAPITAL_PLANS = Object.freeze({ meridian: MERIDIAN, bastion: BASTION, hiveark: HIVE });

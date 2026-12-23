@@ -1,7 +1,7 @@
 // How long a capital raid takes, flown in the sim by a scripted pilot (the capital raid design, §1): seconds to cripple
-// the Meridian and the Bastion at sector 8, and what hurt the pilot on the way.
+// the Meridian, the Bastion and the Hive-ark at sector 8, and what hurt the pilot on the way.
 //
-//   node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion] [--sector n] [--taken]
+//   node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion,hiveark] [--sector n] [--taken]
 //                            [--fighters]
 //
 // The pilot flies to the nearest thing that counts (the open parts of each section's current step; on a checkout with
@@ -46,7 +46,7 @@ const SHIPS = {
   missiles: LOADOUTS.pulse,
   scatter: { ...RACKLESS(LOADOUTS.scatter), hold: CLOSE },
 };
-const HOLDER = { meridian: 'compact', bastion: 'hegemony' };
+const HOLDER = { meridian: 'compact', bastion: 'hegemony', hiveark: 'bloom' };
 
 const shipAt = (level, side) => {
   const tracks = Object.fromEntries(['hull', 'engines', 'boost', 'tractor', 'rate', 'range', 'damage'].map((t) => [t, level]));

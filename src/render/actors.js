@@ -131,6 +131,13 @@ function dimmed(mesh, ship, level) {
   mesh.userData.setGlow(level * lit, 0.6 * lit);
 }
 
+/** A living part heaving: slow swells and slack breaths, never past the size it is hit at. */
+function heave(ship, mesh, t) {
+  const { design } = ship.plan;
+  if (design === 'sac') mesh.scale.setScalar(0.93 + 0.07 * Math.sin(t * 1.3) ** 2);
+  else if (design === 'bladder') mesh.scale.setScalar(0.9 + 0.1 * Math.sin(t * 0.9) ** 2);
+}
+
 /**
  * How each creature, lit ground target, lit boss part and glowing raider moves and glows, per frame: `t` is the time,
  * offset per ship so they do not beat together.
@@ -254,6 +261,8 @@ const LOOKS = {
     mesh.userData.setGlow(0.08 + 0.06 * Math.sin(t * 1.4) + 0.5 * Math.max(0, 1 - ship.ai.timer / HIVE_TELL)); // breathing, swelling before a spore
   },
   eggsac(ship, mesh, t) { LOOKS.hive(ship, mesh, t); }, // a hatching sac breathes and swells as a hive does
+  bay: heave, // a Hive-ark's sacs and bladders (a navy's bays and engines are still)
+  engine: heave,
   spitter(ship, mesh, t) {
     mesh.userData.setGlow(0.25 + 0.15 * Math.sin(t * 1.9)); // its gullet and eyes throb (its mount's kick jerks the gullet as it spits)
   },

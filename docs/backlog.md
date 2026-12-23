@@ -1922,3 +1922,11 @@ it), and add new deferred findings here in the PR that defers them.
 - The reflected bolts are small and easy to miss against a bright star.
 - The Ironmaw's machines' pulse glow is hard to see head on against its maw.
 - The maelstrom's cause is its body, turrets and flung debris; its own change.
+
+## Hive-ark, PR 1
+
+- Its arrival, roots and maw reuse existing sounds (spec §5 asks for its own groan, tearing pop and hiss).
+- Look pass: the Meridian's ring sleeve is not fogged, so in a thick nebula it shows from 700 off when its hull does
+  not. Fog it as the ark's membrane is (`render/shield.js`), or not: an owner's call.
+- `tests/tools/finisher.mjs` has a scripted pilot that never waits out the maw's breath, so its damage figure for the
+  ark is the worst case.

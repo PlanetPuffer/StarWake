@@ -406,6 +406,11 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] A capital falling (a battle, wear its bar down; a raid's finisher): the power going section by section, the
       pods streaming off both flanks and flying on after the split. Are pods ever taken for missiles or enemy fire? Fly
       through them: they slide aside. The same at Low.
+- [ ] The Hive-ark in motion (`npm run shot` shows stills only): raid it and watch 200 off. Do its flesh, sacs,
+  bladders and tendrils breathe slowly without swimming or flickering, and do the veins stay on the skin?
+- [ ] The Hive-ark (a raid card from sector 8 flying for the Compact or Hegemony; `npm run shot -- hive-ark`): does it
+      look alive and readable, the membrane thin enough; do the sacs' roots read and is 8 s fair; do they grow back
+      noticeably; the maw's breath (is it dodgeable); its sounds (all reused); how long the raid takes a person.
 
 ## The Shepherd (side ships PR 1)
 
