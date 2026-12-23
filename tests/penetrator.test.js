@@ -23,20 +23,20 @@ const keep = (sim, e, ahead) => { placeAhead(sim, e, ahead); e.stun = 1e3; };
 const aimAt = (sim, e) => e.flight.position.clone().sub(sim.player.flight.position).normalize();
 const breaches = (ev) => ev.filter((e) => e.type === 'breach');
 
-/** Lock onto parked `e` and fire: the events of the lock and release, then of the flight. */
-function fireAt(sim, e, ahead = 250) {
-  const lock = run(sim, 0.95, () => (keep(sim, e, ahead), controls(sim, { secondary: true, aimDir: aimAt(sim, e) })));
-  const release = run(sim, DT, () => (keep(sim, e, ahead), controls(sim, { aimDir: aimAt(sim, e) })));
-  const flight = run(sim, 4, () => (keep(sim, e, ahead), controls(sim, { aimDir: aimAt(sim, e) })));
+/** Lock onto parked `e` and fire: the events of the lock and release, then of the flight. `also` runs each step. */
+function fireAt(sim, e, ahead = 250, also = () => {}) {
+  const lock = run(sim, 0.95, () => (keep(sim, e, ahead), also(), controls(sim, { secondary: true, aimDir: aimAt(sim, e) })));
+  const release = run(sim, DT, () => (keep(sim, e, ahead), also(), controls(sim, { aimDir: aimAt(sim, e) })));
+  const flight = run(sim, 4, () => (keep(sim, e, ahead), also(), controls(sim, { aimDir: aimAt(sim, e) })));
   return { lock, release, flight };
 }
 
 /** A player penetration missile of `level` dropped onto `at` from 30 above. */
-function dropOn(sim, at, level = 1) {
+function dropOn(sim, at, level = 1, chain = null) {
   const st = { 1: [20, 1.4, 8], 5: [35, 1.6, 14] }[level];
   sim.ordnance.spawn({
     kind: 'missile', pos: at.clone().add(new Vector3(0, 30, 0)), vel: new Vector3(0, -200, 0), damage: st[0], life: 1, owner: 'player',
-    damageKind: 'kinetic', breachFactor: st[1], breachTime: st[2],
+    damageKind: 'kinetic', breachFactor: st[1], breachTime: st[2], chain,
   });
 }
 
@@ -156,8 +156,8 @@ test('cover, rocks and a fallen structure are not breached', () => {
 test('its levels: ships breached, reach, the links\' factor and the time on a big target', () => {
   const at = (l) => { const s = statsFor('penetrator', l); return [s.chain, s.chainReach, Number(s.breachFactor.toFixed(3)), Number(s.linkFactor.toFixed(3)), s.breachTime]; };
   assert.deepEqual(at(1), [3, 150, 1.4, 1.2, 8]);
-  assert.deepEqual(at(3), [5, 200, 1.5, 1.25, 11]);
-  assert.deepEqual(at(5), [6, 250, 1.6, 1.3, 14]);
+  assert.deepEqual(at(3), [5, 200, 1.5, 1.2, 11]);
+  assert.deepEqual(at(5), [6, 250, 1.6, 1.2, 14]);
   assert.deepEqual([2, 4].map((l) => statsFor('penetrator', l).chain), [4, 5]);
 });
 
@@ -200,7 +200,7 @@ test('the ship it hits takes the full breach and each link the lesser, to the le
   const big = arena();
   const eight = row(big, 8);
   strike(big, eight[0], 5);
-  assert.deepEqual(eight.map((e) => breachFactor(e.breach)).map((f) => Number(f.toFixed(2))), [1.6, 1.3, 1.3, 1.3, 1.3, 1.3, 1, 1]);
+  assert.deepEqual(eight.map((e) => breachFactor(e.breach)).map((f) => Number(f.toFixed(2))), [1.6, 1.2, 1.2, 1.2, 1.2, 1.2, 1, 1]);
 });
 
 test('a ship already breached or shrugging one off is passed over, and a lone ship loses nothing', () => {
@@ -283,8 +283,38 @@ test("a boss's body and parts with hull of their own are links; a part that pass
   near.arrival = 0;
   near.stun = 1e3;
   strike(sim, near, 5);
-  assert.equal(breachFactor(boss.breach), 1.3, 'the head is a link');
+  assert.equal(breachFactor(boss.breach), 1.2, 'the head is a link');
   for (const p of boss.parts.filter((x) => x.role === 'coil')) assert.equal(breachFactor(p.breach), 1, 'a segment is no link');
+});
+
+test('the missile you lock and release chains', () => {
+  const sim = armed();
+  const e = parked(sim, 'gunboat');
+  const beside = [40, 80].map((x) => {
+    const o = sim.spawnEnemy('gunboat', e.flight.position.clone().add(new Vector3(x, 0, 0)));
+    o.arrival = 0;
+    o.stun = 1e3;
+    return o;
+  });
+  fireAt(sim, e, 250, () => beside.forEach((o, i) => { o.flight.position.copy(e.flight.position).x += 40 * (i + 1); o.stun = 1e3; }));
+  assert.deepEqual([e, ...beside].map((s) => breachFactor(s.breach)), [1.4, 1.2, 1.2]);
+});
+
+test('a ship your fire cannot take (jammed, say) is never a link', () => {
+  const sim = arena();
+  const ships = row(sim, 4, 40);
+  ships[2].jam = 30;
+  strike(sim, ships[0]);
+  assert.deepEqual(ships.map((e) => breachFactor(e.breach)), [1.4, 1.2, 1, 1.2]);
+});
+
+test('it strips no shield from a target your fire cannot take', () => {
+  const sim = arena();
+  const [e] = row(sim, 1);
+  e.jam = 30;
+  e.dmg.shield = e.dmg.shieldMax = 500;
+  strike(sim, e);
+  assert.ok(e.dmg.shield > 400, `shield ${e.dmg.shield}`);
 });
 
 test('a missile on a structure breaches it and chains nowhere', () => {
@@ -294,7 +324,7 @@ test('a missile on a structure breaches it and chains nowhere', () => {
   const near = sim.spawnEnemy('dart', topOf(silo).add(new Vector3(60, 30, 0)));
   near.arrival = 0;
   near.stun = 1e3;
-  dropOn(sim, topOf(silo));
+  dropOn(sim, topOf(silo), 1, statsFor('penetrator', 1));
   settle(sim, 20, high(sim));
   assert.ok(breachFactor(silo.breach) > 1);
   assert.equal(breachFactor(near.breach), 1);

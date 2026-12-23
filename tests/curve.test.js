@@ -12,7 +12,7 @@ import { PLANET_FROM, RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, 
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { BANDS, BREACHED, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, FLIGHT_CEILING, FLIGHT_CEILING_FROM, flightCost, abilityOf, armedCost, onYou, bossSeconds, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf } from './curvekit.js';
+import { BANDS, BREACH_GAIN, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, FLIGHT_CEILING, FLIGHT_CEILING_FROM, flightCost, abilityOf, armedCost, onYou, bossSeconds, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf } from './curvekit.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
@@ -814,13 +814,13 @@ for (const [side, fits] of Object.entries(GEAR_FITS)) {
 }
 
 // The penetration missile (the weapons and Nightjar design, §4): every pilot with it fitted in place of the seeker, in
-// every territory it meets and both shapes of sector, its breaches on the share of its kills measured in the sim
-// (curvekit.js BREACHED). The floors, no wall and the boss-less shape's bands HOLD. The attrition and kill-time ceilings
-// hold for the Hegemony's pilot; for the others they DO NOT (up to about 6% over in Hegemony space at sector 12) and are
-// `todo` until the owner rules: the seeker
-// pilot the ceilings are tuned on stands at 99.8% of one there and 0.916 on the gunned floor in Compact space, and the
-// penetrator's gain does not fall alike in the two, so no chain strength holds both (the spec's Built section).
-const PEN_SHORT = 'not held: up to about 6% over the ceiling; the owner is to rule (the weapons and Nightjar spec, Built)';
+// every territory it meets and both shapes of sector, its breaches multiplying the gun by what was measured in the sim
+// (curvekit.js BREACH_GAIN). The floors, no wall and the boss-less shape's bands HOLD. The attrition and kill-time
+// ceilings hold for the Hegemony's pilot; for the others they DO NOT (up to about 7% over in Hegemony space at sector
+// 12) and are `todo` until the owner rules. The seeker pilot the ceilings are tuned on stands there at 99.8% of one
+// (the Bloom's, attrition), and the Compact's in Hegemony space at 0.916 on the gunned floor, so no chain strength
+// holds both (the spec's Built section).
+const PEN_SHORT = 'not held: up to about 7% over the ceiling; the owner is to rule (the weapons and Nightjar spec, Built)';
 function penetratorPilot(t, side, ceilings) {
   const armed = (level, guns) => pilot(level, guns, side, 'pulse', { secondary: 'penetrator' });
   const stock = armed(1, 1), maxed = armed(5, 1), gunned = armed(5, 5);
@@ -839,12 +839,12 @@ for (const side of PILOTS) {
   test(`the ceilings hold ${who} with the penetration missile`, { todo: side !== 'hegemony' && PEN_SHORT }, (t) => penetratorPilot(t, side, true));
 }
 
-test('the breach raises your gun, more the more of your kills it is on; its own damage is under the seeker\'s', () => {
-  const pen = (breached) => pilot(5, 1, null, 'pulse', { secondary: 'penetrator', breached });
-  const dps = [0, BREACHED.l5, 0.9].map((n) => armedCost(12, pen(n)).dps);
+test('the breach raises your gun by what was measured; its own damage is under the seeker\'s', () => {
+  const pen = (gain) => pilot(5, 1, null, 'pulse', { secondary: 'penetrator', gain });
+  const dps = [1, BREACH_GAIN.l5, 1.3].map((n) => armedCost(12, pen(n)).dps);
   assert.ok(dps[0] < dps[1] && dps[1] < dps[2], dps.join(' < '));
   assert.ok(dps[0] < armedCost(12, pilot(5)).dps);
-  assert.ok(pen(0.4).breach && !pilot(5).breach);
+  assert.ok(pen(BREACH_GAIN.l5).breach && !pilot(5).breach);
 });
 
 // The new common primaries (the new primaries design, §7), each flown at the rank that sells it (rankFor, as side gear

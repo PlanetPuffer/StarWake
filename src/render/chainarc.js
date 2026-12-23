@@ -28,7 +28,7 @@ export function createChainArcs(scene) {
   const a = new THREE.Vector3(), b = new THREE.Vector3(), head = new THREE.Vector3();
   let next = 0;
 
-  /** Strand `n` of arc `i`: corners from `from` toward `head`, each piece a segment, lit by `light`. */
+  /** One strand, written from vertex `at`: jittered corners from `from` to `to`, each piece a segment, lit by `light`. */
   function strand(at, from, to, light) {
     const sway = from.distanceTo(to) * JITTER;
     a.copy(from);

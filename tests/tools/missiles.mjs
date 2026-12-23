@@ -2,7 +2,8 @@
 // against ordinary waves, squadron sectors, bosses and fleet battles (a raid: tests/tools/raid.mjs --missile). For
 // tuning a secondary; the difficulty curve (tests/curve.test.js) stays the authority on the bands.
 //
-// Waves and squadron run 180 s: the kills that are yours in them, and the seconds of any that cleared.
+// Waves and squadron run 180 s: the kills that are yours in them, and the seconds of any that cleared. The breach gain is
+// the hull, shield and flesh taken off enemies over what would have been with no breach (curvekit.js BREACH_GAIN).
 //
 //   node tests/tools/missiles.mjs <waves|squadron|boss|fleet> [--missiles seeker,swarm,penetrator] [--levels 1,5]
 //        [--sectors 4,8,12] [--bosses carrier,dreadnought] [--seeds n]
@@ -31,7 +32,8 @@ const fix = (v, d = 0) => (Number.isFinite(v) ? v.toFixed(d) : '-');
 function waves(id, level, number, wing, seed) {
   const sim = squadronSim({ side: 'compact', number, wing, level, seed, secondary: id });
   const fly = PILOTS.good(seed), p = sim.player, d = p.dmg;
-  let taken = 0, fired = 0, breached = 0, held = 0, kills = 0, hits = 0, marked = 0;
+  let taken = 0, fired = 0, breached = 0, held = 0, kills = 0, hits = 0, marked = 0, off = 0, bare = 0;
+  const hp = (e) => e.dmg.hull + e.dmg.shield + (e.dmg.flesh ?? 0);
   const breachedNow = new Set(); // the ships breached as the step began, or in it
   for (let i = 0; i < Math.round(LIMIT / DT) && !sim.cleared; i++) {
     const c = fly(sim), s = p.secondaries[p.selected];
@@ -42,7 +44,13 @@ function waves(id, level, number, wing, seed) {
     }
     for (const e of sim.enemies) if (e.alive && e.breach.left > 0) breachedNow.add(e.id);
     const before = d.hull + d.shield;
+    const stood = sim.enemies.filter((e) => e.alive).map((e) => [e, hp(e), e.breach.left > 0 ? e.breach.factor : 1]);
     sim.step(DT, c);
+    for (const [e, was, factor] of stood) { // what came off it, and what would have with no breach
+      const lost = Math.max(0, was - Math.max(0, hp(e)));
+      off += lost;
+      bare += lost / factor;
+    }
     taken += Math.max(0, before - d.hull - d.shield);
     d.hull = d.hullMax;
     for (const ev of sim.drainEvents()) {
@@ -53,7 +61,7 @@ function waves(id, level, number, wing, seed) {
       else if (ev.type === 'kill' && ev.by !== 'wing') kills++;
     }
   }
-  return { time: sim.cleared ? sim.time : NaN, taken, fired, breached, kills, hits, marked };
+  return { time: sim.cleared ? sim.time : NaN, taken, fired, breached, kills, hits, marked, off, bare };
 }
 
 const { fight } = await loadFights((path) => import(`../../src/${path}`));
@@ -67,11 +75,14 @@ for (const id of missiles) {
   if (ITEMS[id]?.kind !== 'secondary') throw new Error(`not a secondary: ${id}`);
   for (const level of levels) {
     if (part === 'waves' || part === 'squadron') {
+      const total = { off: 0, bare: 0 };
       for (const number of sectors) {
         const flown = seeds.map((seed) => waves(id, level, number, part === 'waves' ? 0 : 3, seed));
         const fired = flown.reduce((n, r) => n + r.fired, 0);
-        console.log(`${part} ${id} L${level} s${number}: kills ${fix(mean(flown.map((r) => r.kills)), 1)}  clear (${flown.map((r) => fix(r.time)).join(' ')})  taken ${fix(mean(flown.map((r) => r.taken)))}  fired ${fix(fired / seeds.length, 1)}  breaches a missile ${fix(flown.reduce((n, r) => n + r.breached, 0) / fired, 2)}, a hit ${fix(flown.reduce((n, r) => n + r.breached, 0) / flown.reduce((n, r) => n + r.hits, 0), 2)}  of kills breached ${fix(flown.reduce((n, r) => n + r.marked, 0) / flown.reduce((n, r) => n + r.kills, 0), 2)}`);
+        console.log(`${part} ${id} L${level} s${number}: kills ${fix(mean(flown.map((r) => r.kills)), 1)}  clear (${flown.map((r) => fix(r.time)).join(' ')})  taken ${fix(mean(flown.map((r) => r.taken)))}  fired ${fix(fired / seeds.length, 1)}  breaches a missile ${fix(flown.reduce((n, r) => n + r.breached, 0) / fired, 2)}, a hit ${fix(flown.reduce((n, r) => n + r.breached, 0) / flown.reduce((n, r) => n + r.hits, 0), 2)}  of kills breached ${fix(flown.reduce((n, r) => n + r.marked, 0) / flown.reduce((n, r) => n + r.kills, 0), 2)}  breach gain ${fix(flown.reduce((n, r) => n + r.off, 0) / flown.reduce((n, r) => n + r.bare, 0), 3)}`);
+        for (const r of flown) { total.off += r.off; total.bare += r.bare; }
       }
+      console.log(`${part} ${id} L${level} all sectors: breach gain ${fix(total.off / total.bare, 3)}`);
     } else if (part === 'boss') {
       for (const role of bosses) for (const sector of sectors) {
         const flown = seeds.map((seed) => boss(id, level, role, sector, seed));

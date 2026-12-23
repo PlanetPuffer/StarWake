@@ -303,7 +303,7 @@ function ordnanceOf(sim, owner) {
     look: () => sim.ordnance.forEachActive((o) => {
       if (o.owner !== owner || last.get(o) === o.serial) return;
       last.set(o, o.serial);
-      all.push({ kind: o.kind, target: o.target, source: o.source, breach: o.breachFactor });
+      all.push({ kind: o.kind, target: o.target, source: o.source, breach: o.breachFactor, chain: o.chain });
     }),
     all: () => all,
   };
@@ -325,6 +325,7 @@ test("an elite's penetrator locks and breaches as yours does", () => {
   fly(a, 3, ord.look);
   const missiles = ord.all().filter((o) => o.kind === 'missile');
   assert.ok(missiles.length > 0 && missiles.every((m) => m.target === a.es[0] && m.breach > 0));
+  assert.ok(missiles.every((m) => !m.chain), 'a wingman\'s never chains');
 });
 
 test("an elite's swarm paints the enemies in its nose and sends its micro-missiles at each", () => {

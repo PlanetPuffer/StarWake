@@ -189,19 +189,22 @@ Each: tests first, `npm run shot` scenarios, the verify checklist, a changelog f
 - In a fleet battle the breach multiplies your halved fire on a capital's parts.
 - Elite wingmen carry the missile's new breach time (8 s at level 1) and neither chain nor strip.
 
-**Changed from the spec's number:** the link factor is 1.2 / 1.25 / 1.3 (levels 1 / 3 / 5), not 1.25 / 1.32 / 1.4. At
-the spec's figures the gunned floor (0.9) broke.
+**Changed from the spec's number:** the link factor is 1.2 at every level, not 1.25 / 1.32 / 1.4. Above about that the
+gunned floor (0.9) breaks.
 
-**The model** (§4). The breach term raises your gun by the share of your kills that were breached, measured in the sim
-(0.54 at level 1, 0.40 at level 5; `curvekit.js` BREACHED), at the link factor. The first estimate, ships breached per
-missile against the model's own kill rate, gave only about 4% and was replaced once it was seen to fail: it set a sim
-pilot's supply of breaches against the model's perfect one. A surer pilot's share would be lower than measured.
+**The model** (§4). The breach term multiplies your gun by the gain measured in the sim (1.104 at level 1, 1.095 at
+level 5, `curvekit.js` BREACH_GAIN): hull and shield taken off enemies on waves over what would have been with no
+breach. Two earlier estimates were replaced: ships breached per missile against the model's own kill rate (about 4%,
+it set a sim pilot's supply of breaches against the model's perfect one), and the share of kills breached (the review
+found it could not be reproduced and counted a whole ship as breached for a breach late in its life).
+
+Encounters needed no new text; the Loadout's words and rows are the dock text.
 
 **NOT HELD: the attrition and kill-time ceilings** for an unaligned, Compact or Bloom pilot carrying this missile, by
-up to about 6% (Hegemony space, sector 12). Floors, the gunned floor, no wall and the boss-less bands hold; every band
-on the stock pilot is untouched. The seeker pilot sits at 99.8% of the ceiling in Hegemony space and 0.916 on the gunned
-floor in Compact space, so there is no chain strength that holds both. The tests are in `curve.test.js` as `todo`.
+up to about 7% (Hegemony space, sector 12). The floors, the gunned floor (0.907 at its least), no wall and the
+boss-less bands hold; every band on the stock pilot is untouched. There the seeker pilot sits at 99.8% of the ceiling
+(the Bloom's) and at 0.916 on the gunned floor (the Compact's), so no chain strength holds both, and more missile damage
+presses the same floor. The tests are in `curve.test.js` as `todo`.
 
-**Question for the owner.** Which gives: (a) accept the missile a little behind the seeker on the two ceilings, as built;
-(b) let the penetrator's own damage rise (the spec's 20 / 28 / 35 are not marked to measure); or (c) teach the model
-that the missile's kinetic hit and the pulse gain fall differently by territory.
+**Question for the owner.** (a) Accept the missile over those two ceilings, as built; or (b) rule how the bands judge a
+pilot who has swapped the seeker: they were tuned on the seeker alone.

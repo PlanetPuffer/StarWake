@@ -463,13 +463,12 @@ const threatKinds = (role, side) => STOLEN[role] ?? [[threatKind(role, side) ?? 
 export const CATCHES = Object.freeze({ seeker: 1, siegemortar: 1.6, sporepod: 0.5, penetrator: 1 });
 /**
  * The penetration missile's breach (the weapons and Nightjar design, §1 and §4), which raises your damage on the ships it
- * breaches: BREACHED the share of the ships you kill that are breached, at level 1 and at level 5, measured in the sim by
- * tests/tools/missiles.mjs (waves of sectors 4, 8 and 12, four seeds each, scripted hands: 0.50 to 0.57 at level 1,
- * 0.35 to 0.50 at level 5). armedCost takes a breached ship's work as that much less, at the chain's link factor (the
- * lesser: the ships it hits take a little more); on a boss, the hit's factor for BOSS_BREACHED of the fight (as long
- * breached as it then shrugs one off; its parts' links are not counted).
+ * breaches: BREACH_GAIN what that multiplies your whole fire by on the waves, at level 1 and at level 5, measured in the
+ * sim by tests/tools/missiles.mjs (`waves --seeds 8`, scripted hands: hull and shield taken off enemies over what would
+ * have been with no breach, sectors 4, 8 and 12 together; a sector alone 1.07 to 1.13). On a boss, the hit's factor for
+ * BOSS_BREACHED of the fight (as long breached as it then shrugs one off; its parts' links are not counted).
  */
-export const BREACHED = Object.freeze({ l1: 0.54, l5: 0.4 });
+export const BREACH_GAIN = Object.freeze({ l1: 1.104, l5: 1.095 });
 export const BOSS_BREACHED = 0.5;
 /**
  * The model's name for the spore pod cloud's kind, which is no one kind (see matchups.js sporeKind): acid on a shield,
@@ -568,7 +567,7 @@ export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (
  * `ability`, the side ability fitted at `level` (none unless given: see the abilities' model above), as `{ id, st, duty,
  * cycle }` (its numbers, the share of its cycle it runs, and its cycle).
  */
-export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, breached = atLevel(BREACHED.l1, BREACHED.l5, level) } = {}) {
+export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, gain = atLevel(BREACH_GAIN.l1, BREACH_GAIN.l5, level) } = {}) {
   const tracks = { hull: level, engines: level, boost: level, tractor: level, rate: guns, range: guns, damage: guns };
   const ship = shipStats({ ship: 'wayfarer', shipSeed: 0, fleet: { wayfarer: { tracks, secondarySlots: 1, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
   const gun = createPrimary(primary, level), kind = kindOf(primary);
@@ -593,7 +592,7 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
     burn: { kind: SPRAY_BURN_KIND, dps: burn * (SPRAY_BURN_KIND ? ship.kinds[SPRAY_BURN_KIND] : 1) },
     extra: { kind: SECOND_KINDS[secondary] ?? kindOf(secondary), own: sustained(secondary), seeker: sustained('seeker') },
     refract: sh.returnShare * ship.kinds.energy, shieldShare: capacity / hull,
-    breach: missile.breachFactor ? { share: breached, factor: missile.breachFactor, link: missile.linkFactor } : null,
+    breach: missile.breachFactor ? { gain, factor: missile.breachFactor } : null,
     ability: ability && abilityOf(ability, level),
   };
 }
@@ -692,11 +691,10 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
   return ab.taken === 1 ? c : { ...c, attrition: c.attrition * ab.taken };
 }
 
-/** What a breaching missile (see pilot's `breach`) multiplies your gun by, on the waves and on a boss (see BREACHED). */
+/** What a breaching missile (see pilot's `breach`) multiplies your gun by, on the waves and on a boss (see BREACH_GAIN). */
 export function breachGain(breach) {
   if (!breach) return { waves: 1, boss: 1 };
-  const { share, factor, link } = breach;
-  return { waves: 1 / (1 - share * (1 - 1 / link)), boss: 1 + BOSS_BREACHED * (factor - 1) };
+  return { waves: breach.gain, boss: 1 + BOSS_BREACHED * (breach.factor - 1) };
 }
 
 const memo = new Map();

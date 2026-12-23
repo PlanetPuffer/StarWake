@@ -83,7 +83,7 @@ export const ITEMS = {
     blurb: 'Hold on a target until the lock lands, then release: a light missile that strips its target\'s shield and breaches it, so everything you hit it with hurts more. The breach chains to the enemies near it, a little weaker on each.',
     base: { speed: 150, life: 6, turnRate: 3 },
     l1: { lockTime: 0.9, damage: 20, charges: 1, recharge: 8, breachFactor: 1.4, breachTime: 8, chain: 3, chainReach: 150, linkFactor: 1.2 },
-    l5: { lockTime: 0.5, damage: 35, charges: 2, recharge: 5, breachFactor: 1.6, breachTime: 14, chain: 6, chainReach: 250, linkFactor: 1.3 },
+    l5: { lockTime: 0.5, damage: 35, charges: 2, recharge: 5, breachFactor: 1.6, breachTime: 14, chain: 6, chainReach: 250, linkFactor: 1.2 },
   },
   swarm: {
     kind: 'secondary', damageKind: 'explosive', use: 'paint', name: 'Swarm pod',

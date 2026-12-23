@@ -9972,9 +9972,9 @@ export function createSim({
     if (applyBreach(t.breach, factor, time, big)) emit({ type: 'breach', targetId: structure ? null : t.id, pos: at, big });
   }
 
-  /** The player's penetration missile strips the shield of the ship it hits, before its own hit lands. */
+  /** The player's penetration missile strips the shield of the ship it hits, before its own hit lands: not a closed one's. */
   function stripShield(t) {
-    if (!t.alive || arriving(t) || t.dmg.shield <= 0) return;
+    if (!t.alive || arriving(t) || t.dmg.shield <= 0 || !hurtable(sim, t)) return;
     t.dmg.shield = 0;
     t.dmg.regenTimer = Math.max(t.dmg.regenTimer, t.dmg.regenDelay);
     if (t.kit?.novaArmed) kitNova(t);
