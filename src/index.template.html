@@ -459,19 +459,68 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 /* The dock: one framed screen with a tab bar, a body, the preview pane and a foot. Each tab has its own accent on
    its tab, headings and card borders: Shop amber, Loadout cyan, Encounters violet. */
 /* The bay panel aboard your capital: the dock's look, to one side, so the view out of the bay shows. */
-#landing-bay { position: fixed; right: 24px; top: 50%; transform: translateY(-50%); width: min(380px, calc(100vw - 32px)); }
-#landing-bay .dock-box { --accent: var(--hud); --accent-dim: var(--hud-dim); --accent-wash: rgba(159, 226, 255, 0.06); display: block; height: auto; }
-.bay-box .dock-head { justify-content: space-between; align-items: center; }
+#landing-bay { position: fixed; right: 24px; top: 50%; transform: translateY(-50%); width: min(440px, calc(100vw - 32px)); }
+/* The head and the fight's line hold their place, and Launch at the foot; on a window too short for it all the middle scrolls. */
+#landing-bay .dock-box { --accent: var(--hud); --accent-dim: var(--hud-dim); --accent-wash: rgba(159, 226, 255, 0.06); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; height: auto; max-height: calc(100vh - 24px); }
+.bay-box .dock-head { flex-wrap: nowrap; align-items: center; gap: 16px; }
+.bay-box .dock-head h2 { margin-right: auto; white-space: nowrap; }
 .bay-close { margin: 0 0 10px; padding: 2px 10px; font-size: 18px; }
 .bay-clock { padding: 12px 20px 0; font: 500 12px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud); }
-.dock-head .bay-clock { padding: 0 12px 10px 0; }
+.dock-head .bay-clock { padding: 0 0 10px; }
+.bay-box .bay-clock { font-size: 17px; font-weight: 600; letter-spacing: 0; }
+.bay-box .bay-clock.low { color: var(--hull); }
 .bay-clock[hidden] { display: none; }
-.bay-strip { padding: 12px 20px 0; font: 500 12px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud); }
-.bay-jobs { display: grid; gap: 8px; padding: 12px 20px 4px; }
-.bay-job { text-align: left; padding: 12px 14px; }
-.bay-ships { padding-top: 4px; }
-.bay-ships:empty { display: none; } /* no other ship owned */
-.bay-box .dock-note { padding: 0 20px 12px; }
+.bay-strip { display: flex; gap: 16px; padding: 10px 20px 0; font: 500 12px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--hud); }
+.bay-hull { flex: 1; display: flex; align-items: center; gap: 8px; letter-spacing: 0; }
+.bay-track { flex: 1; height: 5px; position: relative; background: rgba(255, 255, 255, 0.12); }
+.bay-track i, .bay-bar i { position: absolute; top: 0; bottom: 0; left: 0; background: var(--ally); }
+.bay-hull.theirs .bay-track i { background: var(--danger); }
+.bay-body { min-height: 0; overflow-y: auto; padding: 2px 20px 12px; }
+.bay-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 12px 0 7px; }
+.bay-h { margin: 12px 0 7px; font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--hud); }
+.bay-head .bay-h { margin: 0; }
+.bay-two, .bay-ships { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bay-job { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; padding: 9px 10px; text-align: left; letter-spacing: 0.06em; }
+.bay-job .bay-name { margin-right: auto; }
+.bay-job em { font: 600 13px var(--font-mono); font-style: normal; letter-spacing: 0; color: var(--hud); }
+.bay-job:disabled em { font-size: 11px; font-weight: 400; }
+.bay-note { flex-basis: 100%; font: 11px var(--font-mono); letter-spacing: 0; text-transform: none; color: var(--hud-dim); }
+.bay-note[hidden] { display: none; }
+.bay-box kbd { width: 16px; flex: none; text-align: center; font: 600 11px var(--font-mono); line-height: 15px; color: var(--void); background: var(--hud); }
+.bay-box button:disabled kbd { background: var(--hud-dim); }
+.bay-plain { display: flex; gap: 8px; margin-top: 8px; }
+.bay-plain > button { flex: 1; }
+.bay-plain > button[hidden] { display: none; }
+.bay-small { padding: 7px 8px; font-size: 11px; white-space: nowrap; }
+.bay-small[hidden] { display: none; }
+.bay-ships { margin-top: 8px; }
+.bay-ships[hidden], .bay-ships:empty, .bay-home[hidden] { display: none; }
+.bay-all { display: flex; align-items: center; gap: 7px; padding: 5px 9px; font-size: 11px; }
+.bay-row { display: grid; grid-template-columns: minmax(0, 1fr) 48px 90px 84px; gap: 8px; align-items: center; min-height: 34px; border-top: 1px solid rgba(159, 226, 255, 0.12); font-size: 13px; }
+.bay-row b { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 600; letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; }
+.bay-row small { font: 11px var(--font-mono); letter-spacing: 0; color: var(--hud-dim); }
+.bay-bar { height: 6px; position: relative; background: rgba(255, 255, 255, 0.12); }
+.bay-bar i { background: var(--hud); }
+.bay-bar i.low { background: var(--hull); }
+.bay-state, .bay-fleet, .bay-crew-line { font: 11px var(--font-mono); color: var(--hud); }
+.bay-row button.none { visibility: hidden; }
+.bay-fleet { padding: 9px 0 0; border-top: 1px solid rgba(159, 226, 255, 0.12); }
+.bay-fleet[hidden] { display: none; }
+.bay-crews { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 34px; margin-top: 4px; }
+.bay-box .dock-foot { justify-content: space-between; flex-wrap: nowrap; padding: 12px 20px; }
+.bay-box .dock-launch { padding: 12px 34px; }
+@media (max-height: 680px) {
+  .bay-note { display: none; }
+  .bay-job { padding: 6px 10px; }
+  .bay-h, .bay-head { margin-top: 8px; margin-bottom: 5px; }
+  .bay-head .bay-h { margin: 0; }
+  .bay-plain, .bay-ships { margin-top: 6px; }
+  .bay-small { padding: 5px 8px; }
+  .bay-row, .bay-crews { min-height: 28px; }
+  .bay-box .dock-head { padding-top: 8px; }
+  .bay-box .dock-foot { padding: 7px 20px; }
+  .bay-box .dock-launch { padding: 9px 30px; }
+}
 #dock { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(4, 6, 12, 0.72); } /* the column never grows past the window for what is in it */
 .dock-box {
   --accent: var(--hull); --accent-dim: rgba(255, 178, 74, 0.34); --accent-wash: rgba(255, 178, 74, 0.06);

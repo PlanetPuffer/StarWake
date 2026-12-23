@@ -233,3 +233,34 @@ what bombers are worth and whether the rival buys too; where it does, it amends 
 5. **Your capital in more squadron sectors** (85% of defences, 60% of attacks, from 60 and 30). *Recommended: yes*;
    today three runs in ten to sector 10 never see a bay.
 6. **Should the rival's capital buy too?** *Recommended: no*; it would only cancel what you paid for.
+
+## Built
+
+### PR 1: the panel and calling home (`hangar-home`)
+
+Built as §9 item 1. What differs, and what the later code asked for:
+
+- **Calling home and the radio.** A mate coming to help you: your call wins and the rescue ends. A mate who has called
+  for help: calling it home closes the call with no penalty, and earns its trust once it is aboard (once a sector, as
+  before); `Stay out` takes that back. A rival offering a one on one: your wing already leaves it alone, so calling a
+  ship home leaves the offer standing.
+- **The fleet commander.** The fleet war design's "your commander plans round your bay orders" has nothing to do here:
+  the commander's view never counted your wing, so calling it home changes nothing it reads. That sentence is PR 2's,
+  with the ships you send.
+- **Your capital's bar at nothing** (a battle): whoever is aboard is thrown out with the hull they went in with, as you
+  are, and ships on their way turn back.
+- **The bay's clock** (one minute, added after this design) sits in the panel's head; calls made stand after launch.
+- **Presence (§8).** With the fixed habit of calling, the wing is out 99.9% of the waves or better
+  (`tests/tools/callhome.mjs`; the harness takes 97%), because wingmen are seldom hurt past 70% in a squadron sector.
+  Were every wingman hurt at every wave's start and called, it would be 91.5%. A squadron sector with nothing pressed
+  plays as before, seed for seed (`tests/tools/simtrace.mjs`).
+- **The odds.** Over 4,000 runs of random routes, a bay is seen by sector 4, 7 and 10 in 26%, 58% and 83% (before: 16,
+  44, 71), 1.50 bays a run (before: 1.08).
+- **Battles with mates docking (§8).** The battle bands pass but fly no squadron mates. Six battles a side with four
+  mates and nobody at the controls, this PR against main: won the same (6 and 5), margins within 0.004, lengths within
+  3 s, three dockings in the twelve.
+- **From the review.** A ship that misses a bay's mouth lines up again (before, it could push at the hull for good);
+  only a hit, not a star's heat or a scrape, ends `Stay out`; a mate thrown out of a falling capital does not say it was
+  repaired; Enter and Space launch after a click on nothing; a turned wingman's row says `turned`.
+- **Not built here:** sending ships, hiring pilots and the shuttle (PRs 2 and 3); no radio lines for calls (a named
+  mate's line on coming back out is the one it already had).

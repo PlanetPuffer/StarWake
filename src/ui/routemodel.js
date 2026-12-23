@@ -61,17 +61,18 @@ function holderLines(territory, mix) {
   const capital = capitalOf(mix);
   return [
     { kind: 'squadron', text: `${holderText(territory)} · SQUADRON · ${defence ? 'DEFENCE' : 'ATTACK'}` }, wing,
-    ...(capital ? [{ kind: 'yourcapital', text: `YOUR CAPITAL · ${CAPITAL_NAMES[capital]}` }] : []),
+    ...(capital ? [{ kind: 'yourcapital', text: `YOUR CAPITAL · ${CAPITAL_NAMES[capital]} · HANGAR BAY` }] : []),
   ];
 }
 
 /**
  * A fleet battle's card's lines (see battleroute.js): marked as one, naming the rival, then whose space it is fought in
- * with your side's capital and fleet.
+ * with your side's capital and fleet, and its hangar bay.
  */
 const battleLines = (territory, { rival }) => [
   { kind: 'battle', text: `FLEET BATTLE · AGAINST ${sideName(rival)}` },
   { kind: 'territory', text: `${holderText(territory)} · YOUR CAPITAL AND FLEET WITH YOU` },
+  { kind: 'yourcapital', text: 'HANGAR BAY' },
 ];
 
 /** What each objective puts at stake (and an escort's or a defend's wing guards), as a card says it. */

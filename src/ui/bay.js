@@ -1,12 +1,16 @@
-// The bay panel: the dock aboard your side's capital (see the landing design), in the dock's look, set to one side so
-// the view out of the bay shows behind it while the fight goes on. Repair and Rearm with their prices, Loadout (the
-// dock's Loadout tab, for a refit), a card per other ship you own to change to, the fight's strip (the enemies left,
-// your allies out, and in a fleet battle both capitals' hull bars), the credits, and Launch; closing it launches too, and so does its clock running out (landing.js BAY_TIME). It is built once and
-// updated in place every frame from landing.js bayModel, so a button keeps its focus. Esc is main.js's: it pauses, as
-// it does in flight.
-import { scoreText } from './hud.js';
+// The bay panel: the dock aboard your side's capital (see the landing and hangar command designs), in the dock's look,
+// set to one side so the view out of the bay shows behind it while the fight goes on. Top to bottom: the bay's clock and
+// the fight (the enemies left and your allies out, or in a fleet battle both capitals' hull bars); your ship (Repair,
+// Rearm, Loadout for the dock's Loadout tab, and Change ship, which opens a card per other ship you own); Call home (a
+// row per wingman, the call for every hurt one, a battle's fleet in a line, and hurrying the crews); the credits and
+// Launch. Closing it launches too, and so does its clock running out (landing.js BAY_TIME). It is built once and updated
+// in place every frame from landing.js bayModel, so a button keeps its focus. Its number keys are read only while it is
+// up (see `key`); Launch keeps the focus, so Enter or Space goes at any moment. Esc is main.js's: it pauses, as it does
+// in flight.
+import { clock, scoreText } from './messages.js';
 import { SIDES } from '../sim/sides.js';
-import { clockText } from './dockmodel.js';
+import { REPAIR_TIME, RETREAT_AT } from '../sim/capitalraid.js';
+import { HURRIED_REPAIR } from '../sim/yourcapital.js';
 
 const el = (tag, cls, parent, text) => {
   const e = document.createElement(tag);
@@ -23,90 +27,229 @@ function button(parent, cls, text, act) {
   return b;
 }
 
+/** Write `text` to `node` only when it says something else (a live region is read out on every write). */
+const say = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+
+/** A job's button: its key, its name, what goes in its price's place and a note under it. */
+function jobButton(parent, key, act, name) {
+  const b = button(parent, 'bay-job', undefined, act);
+  el('kbd', null, b, key);
+  el('span', 'bay-name', b, name);
+  const price = el('em', null, b), note = el('span', 'bay-note', b);
+  return { b, show(job) {
+    say(price, job.price);
+    say(note, job.note);
+    note.hidden = !job.note;
+    b.disabled = job.disabled;
+  } };
+}
+
 /** `n` of a thing, in words: "5 enemies", "1 enemy", "no enemies". */
 const count = (n, one, many) => (n === 0 ? `no ${many}` : `${n} ${n === 1 ? one : many}`);
 
-/** A capital's hull bar on the strip: its side's name and its hull's percent (never 0% while the bar stands). */
-const barText = ({ side, hull }) => `${SIDES[side]?.short ?? side} capital ${Math.max(hull > 0 ? 1 : 0, Math.round(100 * hull))}%`;
+/** A hull bar's share as a percent, never 0 while the bar stands. */
+const percent = (hull) => Math.max(hull > 0 ? 1 : 0, Math.round(100 * hull));
 
-/** The strip's line: the enemies left and your allies out, and in a fleet battle both hull bars, yours first. */
-const stripText = ({ enemies, allies, battle = null }) => `${count(enemies, 'enemy', 'enemies')} left · ${count(allies, 'ally', 'allies')} out${
-  battle ? ` · ${barText(battle.ours)} · ${barText(battle.theirs)}` : ''}`;
+/** The keys, by what they press: read only while the panel is up, when the flight's number keys are asleep. */
+const KEYS = Object.freeze({ Digit1: 'repair', Digit2: 'rearm', Digit3: 'all', Numpad1: 'repair', Numpad2: 'rearm', Numpad3: 'all' });
+const LAUNCH_KEYS = new Set(['Enter', 'NumpadEnter', 'Space']);
+/** The clock is marked over its last seconds. */
+const LATE = 8;
+
+const capitalised = (word) => (word ? word[0].toUpperCase() + word.slice(1) : '');
+const stateText = ({ state, seconds }) => (state === 'aboard' ? `aboard ${seconds} s` : state);
 
 /**
- * `onRepair()`, `onRearm()`, `onSwap(id)` (change to ship `id`) and `onLaunch()` ask main.js to act; it then hands the
- * panel the new model with `update`. `onLoadout()` asks for the dock's Loadout tab, where a refit is made.
+ * `onRepair()`, `onRearm()`, `onSwap(id)` (change to ship `id`), `onCall(id)` and `onStay(id)` (call wingman `id` home,
+ * or take it back), `onCallHurt()`, `onHurry()` and `onLaunch()` ask main.js to act; it then hands the panel the new
+ * model with `update`. `onLoadout()` asks for the dock's Loadout tab, where a refit is made.
  */
-export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onLaunch }) {
+export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onCall, onStay, onCallHurt, onHurry, onLaunch }) {
   const box = el('div', 'dock-box bay-box', root);
   box.dataset.tab = 'bay';
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', 'Hangar bay');
   const head = el('div', 'dock-head', box);
   el('h2', null, head, 'Hangar bay');
+  const time = el('div', 'bay-clock', head); // the bay's clock: the time before it launches you (not read out each second)
+  time.setAttribute('title', 'The bay launches you at 0:00');
   const close = button(head, 'bay-close', '×', 'close');
   close.setAttribute('aria-label', 'Close the dock and launch');
-  const clock = el('div', 'bay-clock', box); // the bay's clock: the time before it launches you (not read out each second)
   const strip = el('div', 'bay-strip', box);
   strip.setAttribute('aria-live', 'polite');
-  const jobs = el('div', 'bay-jobs', box);
-  const repair = button(jobs, 'card bay-job', '', 'repair');
-  const rearm = button(jobs, 'card bay-job', '', 'rearm');
-  button(jobs, 'card bay-job', 'Loadout · refit for free', 'loadout');
-  const ships = el('div', 'bay-jobs bay-ships', box); // a card per other ship you own, made as the model first names them
-  el('p', 'dock-note', box, 'The fight goes on while you are aboard. Rearm restocks your consumables from your stock for free. What you refit comes aboard empty: Rearm fills it. A change of ship launches it fully armed.');
+  const body = el('div', 'bay-body', box);
+
+  el('h3', 'bay-h', body, 'Your ship');
+  const two = el('div', 'bay-two', body);
+  const repair = jobButton(two, '1', 'repair', 'Repair'), rearm = jobButton(two, '2', 'rearm', 'Rearm');
+  const plain = el('div', 'bay-plain', body);
+  button(plain, 'bay-small', 'Loadout', 'loadout').setAttribute('title', 'Refit for free: what you fit comes aboard empty, and Rearm fills it');
+  const change = button(plain, 'bay-small', 'Change ship', 'ships');
+  const ships = el('div', 'bay-ships', body); // a card per other ship you own, made as the model first names them
+
+  const home = el('div', 'bay-home', body);
+  const homeHead = el('div', 'bay-head', home);
+  el('h3', 'bay-h', homeHead, 'Call home');
+  const all = button(homeHead, 'bay-all', undefined, 'all');
+  el('kbd', null, all, '3');
+  el('span', null, all, 'All hurt');
+  const rows = el('div', 'bay-rows', home);
+  const fleet = el('div', 'bay-fleet', home);
+  const crews = el('div', 'bay-crews', home);
+  const crewLine = el('span', 'bay-crew-line', crews);
+  const hurry = button(crews, 'bay-small', undefined, 'hurry');
+
   const foot = el('div', 'dock-foot', box);
   const wallet = el('div', 'dock-wallet bay-wallet', foot);
   const launch = button(foot, 'dock-launch', 'Launch', 'launch');
 
+  /** Show or hide the other ships' cards. */
+  function openShips(open) {
+    ships.hidden = !open;
+    change.setAttribute('aria-expanded', String(open));
+  }
+
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
     if (!b || !root.contains(b) || b.disabled) return;
+    if (e.detail > 0) launch.focus(); // a mouse's click: Launch keeps the focus (a key's stays where it was)
     const act = b.dataset.act;
     if (act === 'repair') onRepair();
     else if (act === 'rearm') onRearm();
     else if (act === 'loadout') onLoadout();
+    else if (act === 'ships') openShips(ships.hidden);
     else if (act === 'swap') onSwap(b.dataset.ship);
+    else if (act === 'call') onCall(Number(b.dataset.id));
+    else if (act === 'stay') onStay(Number(b.dataset.id));
+    else if (act === 'all') onCallHurt();
+    else if (act === 'hurry') onHurry();
     else onLaunch(); // Launch, or closing the dock
   });
 
+  /** The fight's line: a battle's two bars, else the counts. Written only when it changes. */
+  let said = null;
+  function showStrip({ enemies, allies, battle }) {
+    const bars = battle ? [['Ours', battle.ours], ['Theirs', battle.theirs]] : null;
+    const line = bars ? bars.map(([name, c]) => `${name} ${c.side} ${percent(c.hull)}`).join() : `${count(enemies, 'enemy', 'enemies')} left · ${count(allies, 'ally', 'allies')} out`;
+    if (line === said) return;
+    said = line;
+    if (!bars) {
+      strip.textContent = line;
+      return;
+    }
+    strip.replaceChildren();
+    for (const [name, c] of bars) {
+      const bar = el('div', name === 'Ours' ? 'bay-hull' : 'bay-hull theirs', strip);
+      bar.setAttribute('title', `${SIDES[c.side]?.short ?? c.side} capital`);
+      el('span', null, bar, name);
+      el('i', null, el('span', 'bay-track', bar)).style.width = `${percent(c.hull)}%`;
+      el('span', null, bar, `${percent(c.hull)}%`);
+    }
+  }
+
+  /** One wingman's row, built once. */
+  function newRow(key) {
+    const r = el('div', 'bay-row', rows);
+    r.dataset.key = String(key);
+    const who = el('b', null, r), name = el('span', null, who), tier = el('small', null, who);
+    const bar = el('i', null, el('div', 'bay-bar', r));
+    const state = el('span', 'bay-state', r);
+    const b = button(r, 'bay-small', undefined, 'call');
+    return (row) => {
+      say(name, row.callsign);
+      say(tier, capitalised(row.tier));
+      bar.style.width = `${Math.round(100 * row.hull)}%`;
+      bar.classList.toggle('low', row.hull <= RETREAT_AT);
+      say(state, stateText(row));
+      b.dataset.id = String(row.id);
+      if (row.act) b.dataset.act = row.act;
+      say(b, row.act === 'stay' ? 'Stay out' : row.act ? 'Call' : '');
+      b.disabled = !row.act;
+      b.classList.toggle('none', !row.act);
+    };
+  }
+
+  let drawn = [], keys = '';
+  /** Your wing and fleet, or nothing with no capital to take them. */
+  function showHome(model) {
+    home.hidden = !model;
+    if (!model) return;
+    const now = model.rows.map((r) => r.key).join();
+    if (now !== keys) {
+      keys = now;
+      rows.replaceChildren();
+      drawn = model.rows.map((r) => newRow(r.key));
+    }
+    model.rows.forEach((r, i) => drawn[i](r));
+    all.disabled = model.hurt === 0;
+    const f = model.fleet;
+    fleet.hidden = !f;
+    if (f) say(fleet, `Fleet: ${f.out} out, ${f.repair} in repair, ${f.aboard} aboard`);
+    const { done, price, disabled } = model.crews;
+    say(crewLine, done ? `Fast crews: repairs take ${HURRIED_REPAIR} s, not ${REPAIR_TIME}` : `Repairs aboard take ${REPAIR_TIME} s`);
+    hurry.hidden = done;
+    hurry.disabled = disabled;
+    say(hurry, disabled ? price : `Hurry ${price}`); // disabled and not done: short of it, and the price says so
+  }
+
   /**
-   * Put `model` (landing.js bayModel) on the panel, in place; the strip, read out as it changes, only when it does. The
-   * ship cards are made again only when the ships named change, so a card keeps its focus; a focus on a card made
-   * again or disabled (a change of ship) goes to Launch.
+   * Put `model` (landing.js bayModel) on the panel, in place. The ship cards and the wing's rows are made again only when
+   * the ships or places named change, so a button keeps its focus; a focus on one made again, hidden or disabled goes to
+   * Launch.
    */
   function update(model) {
-    const onCard = ships.contains(document.activeElement);
-    const time = clockText(model.timeLeft);
-    if (clock.textContent !== time) clock.textContent = time;
-    const line = stripText(model.strip);
-    if (strip.textContent !== line) strip.textContent = line;
-    repair.textContent = model.repair.label;
-    repair.disabled = model.repair.disabled;
-    rearm.textContent = model.rearm.label;
-    rearm.disabled = model.rearm.disabled;
+    const held = box.contains(document.activeElement) ? document.activeElement : null;
+    say(time, clock(model.timeLeft));
+    time.classList.toggle('low', model.timeLeft <= LATE);
+    showStrip(model.strip);
+    repair.show(model.repair);
+    rearm.show(model.rearm);
+    change.hidden = model.ships.length === 0;
     if ([...ships.children].map((c) => c.dataset.ship).join() !== model.ships.map((s) => s.id).join()) {
       ships.replaceChildren();
-      for (const s of model.ships) button(ships, 'card bay-job', '', 'swap').dataset.ship = s.id;
+      for (const s of model.ships) {
+        const b = button(ships, 'bay-job bay-ship', undefined, 'swap');
+        b.dataset.ship = s.id;
+        el('span', 'bay-name', b);
+        el('em', null, b);
+      }
     }
     const cards = [...ships.children];
     model.ships.forEach((s, i) => {
-      cards[i].textContent = s.label;
+      const [name, price] = cards[i].children;
+      say(name, s.name);
+      say(price, s.price);
       cards[i].disabled = s.disabled;
     });
-    if (onCard && (!ships.contains(document.activeElement) || document.activeElement.disabled)) launch.focus();
-    wallet.textContent = `Credits ${scoreText(model.wallet)}`;
+    showHome(model.home);
+    if (held && (!box.contains(held) || held.disabled || held.hidden)) launch.focus();
+    say(wallet, `${scoreText(model.wallet)} credits`);
   }
 
   return {
     get isOpen() { return !root.hidden; },
-    /** Show the panel with `model`, Launch focused. */
+    /** Show the panel with `model`, Launch focused, the other ships' cards closed. */
     open(model) {
+      openShips(false);
       update(model);
       root.hidden = false;
       launch.focus();
     },
     update,
+    /** Key press `e`: whether it was one of the panel's, pressing its button if that takes a press. */
+    key(e) {
+      if (root.hidden || e.ctrlKey || e.metaKey || e.altKey) return false;
+      // Launch keeps Enter and Space: a click on the view or on nothing leaves no button the focus, and they launch still.
+      if (LAUNCH_KEYS.has(e.code) && !e.repeat && (!document.activeElement || document.activeElement === document.body)) {
+        onLaunch();
+        return true;
+      }
+      const act = KEYS[e.code];
+      if (!act) return false;
+      const b = box.querySelector(`[data-act="${act}"]`);
+      if (b && !(act === 'all' && home.hidden)) b.click();
+      return true;
+    },
     close() {
       root.hidden = true;
     },

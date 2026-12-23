@@ -94,11 +94,11 @@ test("the bay panel's model offers each other ship you own, with its price, unti
   const run = runOf(), progress = bank(5000);
   const m = bayModel(run, sim, progress);
   const { price } = swapQuote(run, sim, progress, 'gunship');
-  assert.deepEqual(m.ships, [{ id: 'gunship', label: `Change to the Gunship · ${price} cr`, disabled: false }]);
-  assert.equal(bayModel(run, sim, bank(price - 1)).ships[0].disabled, true);
-  assert.equal(bayModel(run, sim, bank(price - 1)).ships[0].label, `Change to the Gunship · ${price} cr · not enough credits`);
+  const card = (over) => ({ id: 'gunship', name: 'Gunship', price: `${price}`, disabled: false, ...over });
+  assert.deepEqual(m.ships, [card()]);
+  assert.deepEqual(bayModel(run, sim, bank(price - 1)).ships, [card({ price: `${price}, short`, disabled: true })]);
   sim.player.landing.swapped = true;
-  assert.deepEqual(bayModel(run, sim, progress).ships, [{ id: 'gunship', label: 'Change to the Gunship · changed on this landing', disabled: true }]);
+  assert.deepEqual(bayModel(run, sim, progress).ships, [card({ price: 'Changed', disabled: true })]);
 });
 
 test('a loadout picked on the pause screen in flight waits for the next sector, or for a landing: aboard, it is what is fitted', () => {

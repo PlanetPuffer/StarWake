@@ -1849,3 +1849,14 @@ it), and add new deferred findings here in the PR that defers them.
   quick wing can end the call before it is answered.
 - **Quarter and the one on one are very rare** (`parleyrates.mjs`: about 1 in 100 runs and 1 in 70 or less often). Widening would be:
   quarter also from a rival its flight pulls out hurt; a call from the sworn too, or from any lone steady rival.
+
+## Hangar command PR 1
+
+- **Calling home rarely matters in a squadron sector**: wingmen are seldom under 70% hull there (`callhome.mjs`); it
+  is in fleet battles that it does.
+- **No radio lines for being called or for being home** (the design leaves voices to the radio's builds).
+- **A mate lost aboard as its bay is destroyed reads as burned** in the news.
+- **A fleet fighter can still jam beside a bay's mouth** (`dockFighter`): your wing now lines up again (`besideBay`);
+  giving fighters the same moves the battle figures, so it wants its own change.
+- **Rarely, a ship coming home circles its bay's approach** and takes over a minute (1 of 255 calls in a probe);
+  `Stay out` takes it back.

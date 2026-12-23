@@ -9,7 +9,7 @@ import { startingProgress } from '../src/sim/progress.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { walletOf, warpPrice } from '../src/sim/warpshop.js';
 import {
-  REARM_PRICE, bayModel, hullPointPrice, landingFactor, rearmAboard, rearmPrice, repairAboard, repairQuote,
+  REARM_PRICE, bayModel, hullPointPrice, hurryPrice, landingFactor, rearmAboard, rearmPrice, repairAboard, repairQuote,
 } from '../src/sim/landing.js';
 import { aboard } from './landingkit.js';
 import { controls, run } from './simkit.js';
@@ -174,8 +174,7 @@ test('Rearm is refused with nothing to refill or restock, and its button says so
   const run = runOf(), progress = bank(1000, { scanner: 30 });
   assert.deepEqual(rearmAboard(run, sim, progress), { ok: false, reason: 'full' });
   const m = bayModel(run, sim, progress);
-  assert.equal(m.rearm.disabled, true);
-  assert.equal(m.rearm.label, 'Rearm · fully armed');
+  assert.deepEqual(m.rearm, { price: 'Fully armed', note: '', disabled: true });
   p.consumables = [{ id: 'scanner', count: 0 }];
   assert.equal(rearmAboard(run, sim, progress).ok, true, 'a restock to take');
   assert.equal(bayModel(run, sim, progress).rearm.disabled, false);
@@ -184,7 +183,7 @@ test('Rearm is refused with nothing to refill or restock, and its button says so
   assert.equal(rearmAboard(run, sim, bank(1000, { scanner: 0 })).ok, true, 'the boost to refill');
 });
 
-test('the bay panel\'s model: Repair with its price to full, Rearm with its price, the fight\'s strip', () => {
+test('the bay panel\'s model: Repair and Rearm with what goes in the price\'s place, the fight\'s strip', () => {
   const { sim } = aboard();
   sim.player.flight.boost = 0; // something to refill
   const d = sim.player.dmg;
@@ -192,12 +191,9 @@ test('the bay panel\'s model: Repair with its price to full, Rearm with its pric
   const run = runOf(), progress = bank(5000);
   const m = bayModel(run, sim, progress);
   const toFull = repairQuote(run, sim, progress).toFull;
-  assert.equal(m.repair.price, toFull);
-  assert.equal(m.repair.disabled, false);
-  assert.equal(m.repair.label, `Repair · ${toFull} cr to full`);
-  assert.equal(m.rearm.price, rearmPrice(sim));
-  assert.equal(m.rearm.label, `Rearm · ${rearmPrice(sim)} cr`);
-  assert.equal(m.rearm.disabled, false);
+  assert.deepEqual(m.repair, { price: `${toFull}`, note: '', disabled: false });
+  assert.deepEqual(m.rearm, { price: `${rearmPrice(sim)}`, note: '', disabled: false });
+  assert.equal(m.home, null, 'no capital of yours in this arena with a berth');
   assert.equal(m.wallet, walletOf(run, sim, progress).total, 'all of it, while it is not below nothing');
   const over = { ...run, spent: run.spent + 6000 };
   assert.ok(walletOf(over, sim, progress).total < 0);
@@ -206,16 +202,19 @@ test('the bay panel\'s model: Repair with its price to full, Rearm with its pric
   sim.spawnEnemy('dart');
   assert.equal(bayModel(run, sim, progress).strip.enemies, 1);
   d.hull = d.hullMax;
-  assert.equal(bayModel(run, sim, progress).repair.label, 'Repair · hull full');
-  assert.equal(bayModel(run, sim, progress).repair.disabled, true, 'nothing to mend');
+  assert.deepEqual(bayModel(run, sim, progress).repair, { price: 'Hull full', note: '', disabled: true }, 'nothing to mend');
   d.hull = d.hullMax - 10;
   const broke = bayModel(run, sim, bank(0));
-  assert.equal(broke.repair.disabled, true, 'not a point affordable');
-  assert.equal(broke.repair.label, `Repair · ${toFull} cr to full · no credits`);
-  assert.equal(broke.rearm.price, 0, 'what the rearm takes: all the wallet holds');
-  assert.equal(broke.rearm.label, `Rearm · 0 cr (of ${rearmPrice(sim)})`);
+  assert.deepEqual(broke.repair, { price: `${toFull}, short`, note: '', disabled: true }, 'not a point affordable');
+  assert.deepEqual(broke.rearm, { price: '0', note: `of ${rearmPrice(sim)}`, disabled: false }, 'what the rearm takes: all the wallet holds');
   const short = bank(Math.ceil(4.5 * hullPointPrice(sim)));
   const q = repairQuote(run, sim, short);
   assert.equal(q.points, 4);
-  assert.equal(bayModel(run, sim, short).repair.label, `Repair · ${toFull} cr to full · ${q.price} cr mends 4`);
+  assert.deepEqual(bayModel(run, sim, short).repair, { price: `${q.price}`, note: 'Mends 4 of 10', disabled: false });
+});
+
+test('hurrying the crews is 100 on the sector\'s curve less your rank\'s share, to the ten, whatever the landing', () => {
+  const at = (sector, aboard = 0) => hurryPrice({ sector, landings: 3, ship: { perks: { aboard } } });
+  assert.deepEqual([at(1), at(4), at(8), at(12)], [100, 120, 160, 190]);
+  assert.equal(at(8, 0.25), 120);
 });

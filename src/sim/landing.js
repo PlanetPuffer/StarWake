@@ -46,6 +46,8 @@ export const bayLeft = (sim) => {
 export const REARM_PRICE = 60;
 /** A change of ship's flat fee, before the scaling, on top of the full repair of the ship you leave (see swapQuote). */
 export const SWAP_FEE = 150;
+/** Hurrying your capital's crews, before the scaling (see hurryPrice). */
+export const HURRY_PRICE = 100;
 const SECTOR_STEP = 0.08; // landing's prices grow this share of themselves a sector past the first…
 const VISIT_STEP = 0.5;   // …and this share each landing in the sector past the first
 const ROUNDING = 1e-9;    // a price is rounded up, past this float error
@@ -94,6 +96,23 @@ export function repairAboard(run, sim, progress) {
 
 /** Rearm's price in `sim` now: REARM_PRICE times rearm's factor (see serviceFactor), rounded. */
 export const rearmPrice = (sim) => Math.round(REARM_PRICE * serviceFactor(sim));
+
+/**
+ * Hurrying the crews' price in `sim` now, to the ten: HURRY_PRICE on the sector's curve less your rank's share off what
+ * is bought aboard, and no dearer for a second landing (the hangar command design, §3).
+ */
+export const hurryPrice = (sim) => Math.round((HURRY_PRICE * landingFactor(sim.sector ?? 1, 1) * (1 - sim.ship.perks.aboard)) / 10) * 10;
+
+/**
+ * Hurry the crews, the run's part (the sim's is sim.hurryCrews): `{ ok: true, run }`, the run with its price paid, or
+ * `{ ok: false, reason }`: 'hurried' once they are, 'credits' short of the whole price.
+ */
+export function hurryAboard(run, sim, progress) {
+  if (sim.homeStatus()?.hurried !== false) return { ok: false, reason: 'hurried' };
+  const price = hurryPrice(sim);
+  if (!affords(run, sim, progress, price)) return { ok: false, reason: 'credits' };
+  return { ok: true, run: pay(run, price) };
+}
 
 /** What a rearm takes from the wallet now: its price (see rearmPrice), or what can be spent (see spendable) when that is less. */
 const rearmCharge = (run, sim, progress) => Math.min(rearmPrice(sim), spendable(run, sim, progress));
@@ -200,48 +219,56 @@ export function swapAboard(run, sim, progress, id) {
   return { ok: true, run: { ...pay(run, price), ship: id, took }, ship, loadout, consumables };
 }
 
-/** A ship's card in the bay: changing to it with its price, or why it can't be had. */
-function swapLabel(id, { price, reason }) {
-  const name = `Change to the ${SHIPS[id].name}`;
-  if (reason === 'swapped') return `${name} · changed on this landing`;
-  return `${name} · ${price} cr${reason === 'credits' ? ' · not enough credits' : ''}`;
+/** A price as its place in the bay shows it. */
+const priceText = (n) => n.toLocaleString('en-US');
+
+/** A ship's card in the bay: its name, and in the price's place its price or why it can't be had. */
+function swapCard(id, { price, reason }) {
+  const said = reason === 'swapped' ? 'Changed' : reason === 'credits' ? `${priceText(price)}, short` : priceText(price);
+  return { id, name: SHIPS[id].name, price: said, disabled: reason !== null };
 }
 
-/** Rearm's label: what it takes, naming its full price when that is less; or that there is nothing to rearm. */
-function rearmLabel(full, price, disabled) {
-  if (disabled) return 'Rearm · fully armed';
-  return `Rearm · ${price} cr${price < full ? ` (of ${full})` : ''}`;
+/** Repair's: its price to full; what the wallet holds mends, when it falls short of that; or why it mends nothing. */
+function repairJob(q) {
+  if (q.missing === 0) return { price: 'Hull full', note: '', disabled: true };
+  if (q.points === 0) return { price: `${priceText(q.toFull)}, short`, note: '', disabled: true };
+  const part = q.points < q.missing;
+  return { price: priceText(q.price), note: part ? `Mends ${Math.floor(q.points)} of ${Math.ceil(q.missing)}` : '', disabled: false };
 }
 
-/** Repair's label: its price to full, and when the wallet falls short what it holds mends, or that it mends nothing. */
-function repairLabel(q) {
-  if (q.missing === 0) return 'Repair · hull full';
-  const short = q.points === 0 ? ' · no credits' : q.points < q.missing ? ` · ${q.price} cr mends ${q.points}` : '';
-  return `Repair · ${q.toFull} cr to full${short}`;
+/** Rearm's: what it takes, with its full price when that is more; or that there is nothing to rearm. */
+function rearmJob(full, price, disabled) {
+  if (disabled) return { price: 'Fully armed', note: '', disabled };
+  return { price: priceText(price), note: price < full ? `of ${priceText(full)}` : '', disabled };
+}
+
+/** Your wing and fleet (see the sim's homeStatus) with hurrying the crews, or null with no capital of yours to take them. */
+function homeModel(run, sim, progress) {
+  const home = sim.homeStatus();
+  if (!home) return null;
+  const { hurried, ...rest } = home, price = hurryPrice(sim), short = !affords(run, sim, progress, price);
+  return { ...rest, crews: { price: short && !hurried ? `${priceText(price)}, short` : priceText(price), done: hurried, disabled: hurried || short } };
 }
 
 /**
- * The bay panel as it stands (see ui/bay.js): what the `wallet` can spend (see spendable); Repair with its `price` to full, its `label` (see
- * repairLabel) and whether it is `disabled` (nothing to mend, no point affordable); Rearm with the `price` it takes
- * (see rearmCharge), whether it is `disabled` (nothing to refill or restock) and its label (see rearmLabel); a card
- * for each other ship you own (`ships`: its `id`, its `label` with its price, see swapQuote, and whether it is
- * `disabled`), in the fleet's order; and the fight's `strip`: the `enemies` left (a host's parts counted with it), your
- * `allies` out (the wing, a distress call's freighter and your side's fleet ships), and in a fleet battle both hull
- * bars (`battle`: `ours` and `theirs`, each its capital's `side` and its `hull` share; null with no battle); and the
- * `timeLeft` on the bay's clock, in seconds (see BAY_TIME).
+ * The bay panel as it stands (see ui/bay.js): what the `wallet` can spend (see spendable); `repair` and `rearm`, each
+ * with what goes in its `price`'s place (a price, or the few words that refuse it), a `note` and whether it is
+ * `disabled`; a card for each other ship you own (`ships`: its `id`, `name`, `price` and `disabled`, see swapQuote), in
+ * the fleet's order; your wing and fleet to call home (`home`, see homeModel); the fight's `strip`: the `enemies` left
+ * (a host's parts counted with it), your `allies` out (the wing, a distress call's freighter and your side's fleet
+ * ships), and in a fleet battle both hull bars (`battle`: `ours` and `theirs`, each its capital's `side` and its `hull`
+ * share; null with no battle); and the `timeLeft` on the bay's clock, in seconds (see BAY_TIME).
  */
 export function bayModel(run, sim, progress) {
   const q = repairQuote(run, sim, progress), price = rearmCharge(run, sim, progress);
   const fullyArmed = !rearmAboard(run, sim, progress).ok;
   return {
     wallet: spendable(run, sim, progress),
-    repair: { price: q.toFull, disabled: q.missing === 0 || q.points === 0, label: repairLabel(q) },
-    rearm: { price, disabled: fullyArmed, label: rearmLabel(rearmPrice(sim), price, fullyArmed) },
+    repair: repairJob(q),
+    rearm: rearmJob(rearmPrice(sim), price, fullyArmed),
     timeLeft: bayLeft(sim),
-    ships: SHIP_IDS.filter((id) => id !== sim.ship.id && ownsShip(progress, id)).map((id) => {
-      const quote = swapQuote(run, sim, progress, id);
-      return { id, label: swapLabel(id, quote), disabled: quote.reason !== null };
-    }),
+    ships: SHIP_IDS.filter((id) => id !== sim.ship.id && ownsShip(progress, id)).map((id) => swapCard(id, swapQuote(run, sim, progress, id))),
+    home: homeModel(run, sim, progress),
     strip: {
       enemies: sim.enemies.filter((e) => e.alive && !riding(e) && !e.friendly).length,
       allies: sim.wing.filter((w) => w.alive).length + sim.freighters.filter((f) => f.alive).length + sim.enemies.filter((e) => e.alive && e.friendly).length,
@@ -298,6 +325,16 @@ export const bayOpen = (cap, i) => !cap.parts || cap.parts.some((p) => p.alive &
 export function inBay(cap, bay, p, pad) {
   const local = toLocal(cap, p, _a);
   return [local.x, local.y, local.z].every((v, i) => Math.abs(v - bay.center[i]) <= bay.half[i] + pad);
+}
+
+/**
+ * Whether `p` has come to capital `cap`'s side at bay `bay` and missed the mouth: behind the mouth's plane, and more
+ * than `pad` outside the bay's cross-section.
+ */
+export function besideBay(cap, bay, p, pad) {
+  const local = toLocal(cap, p, _a).toArray(), from = local.map((v, i) => v - bay.center[i]);
+  const way = bay.open.findIndex((v) => v !== 0);
+  return from[way] * bay.open[way] < bay.half[way] && from.some((v, i) => i !== way && Math.abs(v) > bay.half[i] + pad);
 }
 
 /** Whether `rel` (a velocity against capital `cap`) goes into bay `bay`'s mouth within CAPTURE_CONE of straight in. */

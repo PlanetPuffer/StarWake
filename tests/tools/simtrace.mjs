@@ -71,6 +71,7 @@ for (const side of ['compact', 'hegemony']) {
   for (const wing of [2, 3, 4]) add(`squadron ${side} wing ${wing}`, (k, seed) => sector(k, seed, { side, number: 12, mix: { kind: 'squadron', role: 'attack', wing } }));
   add(`squadron ${side} mates`, (k, seed) => sector(k, seed, { side, number: 12, mix: { kind: 'squadron', role: 'attack', wing: 4 }, mates: 4 }));
   add(`squadron ${side} veterans`, (k, seed) => sector(k, seed, { side, number: 18, mix: { kind: 'squadron', role: 'attack', wing: 4 }, mates: 4, tier: 'veteran' }));
+  add(`squadron ${side} beside your capital`, (k, seed) => sector(k, seed, { side, number: 12, mix: { kind: 'squadron', role: 'attack', wing: 3, capital: side === 'compact' ? 'meridian' : 'bastion' }, mates: 3 }));
   add(`squadron ${side} defence`, (k, seed) => sector(k, seed, { side, number: 8, mix: { kind: 'squadron', role: 'defend', wing: 3 }, slot: 'yours' }));
   for (const [kind, slot] of [['escort', 'rival1'], ['defend', 'yours'], ['intercept', 'rival1']]) {
     for (const wing of [0, 3]) add(`${kind} ${side} wing ${wing}`, (k, seed) => sector(k, seed, { side, number: 10, mix: { kind, wing }, slot, mates: wing }));

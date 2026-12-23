@@ -35,6 +35,7 @@ export function createAid(sim, { emit, callout, voices }) {
   let warnAt = -Infinity;        // the last warning
   let seen = null;               // `{ foe, w, at }`: who a mate has seen behind you, and when they will say so
   let thanked = null;            // `{ w, until }`: a mate you have just answered, whose thanks are said
+  const coming = new Set();      // mates (by id) you called home while their call was open
 
   const gap = (a, b) => a.flight.position.distanceTo(b.flight.position);
   /** A mate of yours in the fight: not leaving it, nor on their way into a bay. */
@@ -126,10 +127,30 @@ export function createAid(sim, { emit, callout, voices }) {
       emit({ type: 'helped', id: w.id, callsign: w.callsign, trust: move(w, 1) });
       say(WAIT, () => !flies(w) || speak('answered', w, foe));
     },
+    /**
+     * You call mate `w` home (see the world's callHome): their guard over you ends, and an open call of theirs is met by
+     * your order, which earns their trust once they are aboard (the hangar command design, §7).
+     */
+    calledHome(w) {
+      if (aid.guard?.w === w) aid.guard = null;
+      if (aid.call?.w !== w) return;
+      aid.call = null;
+      coming.add(w.mate.id);
+    },
+    /** Mate `w` is told to stay out: the call they made is met no longer. */
+    stays(w) {
+      if (w.mate) coming.delete(w.mate.id);
+    },
+    /** Mate `w` is aboard your capital. */
+    home(w) {
+      if (!w.mate || !coming.delete(w.mate.id)) return;
+      emit({ type: 'helped', id: w.id, callsign: w.callsign, trust: move(w, 1), home: true });
+    },
     /** Whether `w` is thanking you for an answered call, so need not do it again. */
     thanks: (w) => thanked?.w === w && sim.time <= thanked.until,
     /** Mate `w` is down, `shot` or not: whether it was for want of an answer to their call, which costs their trust. */
     down(w, shot) {
+      this.stays(w); // shot down on the way home: you did send for them
       const { call } = aid;
       if (call?.w !== w) return false;
       aid.call = null;
