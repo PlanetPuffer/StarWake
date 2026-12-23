@@ -6191,9 +6191,9 @@ export function createSim({
   /**
    * A battle's `fleet` sends its groups out, one at a time from one bay, its ships LAUNCH_RIPPLE apart: once the `gap`
    * since the last is up (longer the fewer of its bays stand: see groupGap) its commander says which goes, if any fits
-   * the room there is (see commander.js order; `most` and fieldMax), its bay the next standing in turn. A bay
-   * behind a door (a Bastion's, see capitaldoors.js) opens it to launch, its first ship out once it has swung open all
-   * the way, and holds it open while the group goes. Emits `groupAway { capital, job, count, last, navy, hunts }` (one of
+   * the room there is (see commander.js order; `most`, more once it spends its last twelve, and fieldMax), its bay the
+   * next standing in turn. A bay behind a door (a Bastion's, see capitaldoors.js) opens it to launch, its first ship out
+   * once it has swung open all the way, and holds it open while the group goes. Emits `groupAway { capital, job, count, last, navy, hunts }` (one of
    * its last twelve; its side's own warship with it; sent after you) as a group is sent, and before the first of its last
    * twelve, once it spends them, `reservesOut { id }` (its capital's).
    */
@@ -6220,6 +6220,7 @@ export function createSim({
       if (e.bomber) out.heavy++;
     }
     const sent = order(commander, sim.time, fleet.hangar, out, room, standing.length);
+    if (commander.spent) fleet.most = FLEET_OUT_MOST;
     if (!sent) {
       fleet.gap = THINK_EVERY;
       return;

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, LEADER_HULL, OPENING_BAY, PART_REGEN_DELAY, TIER_HULL, YOUR_FIRE, FLEET_FIRE, gunScale, isDefence } from '../src/sim/battle.js';
 import { DEAF_TIME, FLEET_OUT, FLEET_OUT_MOST, GROUP_EVERY, TURN_TIME } from '../src/sim/fleetjobs.js';
-import { HUNT_PARTS, LOOK_EVERY, SEE_LATE } from '../src/sim/commander.js';
+import { HUNT_PARTS, LAST_BAYS, LOOK_EVERY, SEE_LATE } from '../src/sim/commander.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { CORE_HP } from '../src/sim/capitalfight.js';
 import { behindDoor } from '../src/sim/capitalraid.js';
@@ -295,6 +295,24 @@ test('a hull bar down to half is the turning point: more may be out, the Hegemon
   assert.ok(first[ours.id], 'behind, the Compact spends its own');
   assert.ok(elites[ours.id].size >= 2 && elites[theirs.id].size >= 2, 'both sides spend theirs');
   assert.ok(most > FLEET_OUT && most <= FLEET_OUT_MOST, `${most} out`);
+});
+
+test(`with ${LAST_BAYS} of its bays left a side spends its last twelve before the turning point, and may have ${FLEET_OUT_MOST} out for it; the other keeps to ${FLEET_OUT}`, () => {
+  const sim = opened({ side: 'hegemony', rival: 'compact' }), { ours, theirs } = capitalsOf(sim), told = [], most = { [ours.id]: 0, [theirs.id]: 0 };
+  for (const p of theirs.parts.filter((x) => x.role === 'emitter')) breakPart(sim, p); // its rings' shields first
+  const bays = theirs.parts.filter((p) => p.role === 'bay');
+  for (const p of bays) if (bays.filter((b) => b.alive).length > LAST_BAYS) breakPart(sim, p);
+  assert.equal(bays.filter((b) => b.alive).length, LAST_BAYS);
+  fly(sim, 100, (ev) => {
+    for (const cap of [ours, theirs]) {
+      cap.hullBar.hp = Math.max(cap.hullBar.hp, cap.hullBar.max * 0.9);
+      most[cap.id] = Math.max(most[cap.id], fleetOf(sim, cap).length);
+    }
+    if (ev.type === 'reservesOut') told.push(ev.id);
+  });
+  assert.deepEqual(told, [theirs.id]);
+  assert.ok(most[theirs.id] > FLEET_OUT && most[theirs.id] <= FLEET_OUT_MOST, `${most[theirs.id]} out`);
+  assert.ok(most[ours.id] <= FLEET_OUT, `${most[ours.id]} out`);
 });
 
 /** One shot of `source`'s (a fleet ship, or null for yours) of `damage` that meets `ship` this step; what it took of its hull and shield. */
