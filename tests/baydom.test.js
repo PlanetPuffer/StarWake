@@ -30,7 +30,7 @@ function openBay(first = model()) {
     onRepair: () => calls.push('repair'), onRearm: () => calls.push('rearm'), onLaunch: () => calls.push('launch'),
     onLoadout: () => calls.push('loadout'), onSwap: (id) => calls.push(`swap:${id}`), onCall: (id) => calls.push(`call:${id}`),
     onStay: (id) => calls.push(`stay:${id}`), onCallHurt: () => calls.push('all'), onHurry: () => calls.push('hurry'),
-    onSend: (id, way) => calls.push(`send:${id}:${way}`),
+    onSend: (id, way, who) => calls.push(`send:${id}:${way}${who ? `:${who}` : ''}`), onFetch: (id) => calls.push(`fetch:${id}`),
   });
   bay.open(first);
   const act = (a) => root.querySelector(`[data-act="${a}"]`);
@@ -126,7 +126,7 @@ test('keys 1 to 3 press repair, rearm and all hurt while the panel is up, never 
   for (const code of ['Digit1', 'Digit2', 'Numpad3']) assert.equal(bay.key(key(code)), true);
   assert.deepEqual(calls, ['repair', 'all']);
   assert.equal(bay.key(key('Digit1', { metaKey: true })), false);
-  assert.equal(bay.key(key('Digit6')), false, 'the named pilot is not built');
+  assert.equal(bay.key(key('Digit0')), false);
   assert.equal(bay.key(key('KeyW')), false);
   bay.update(model({ home: null }));
   bay.key(key('Digit3'));
@@ -220,7 +220,8 @@ test('the dock aboard shows the same clock, set from outside and not lost to a r
 
 const order = (id, name, price, disabled = false) => ({ id, name, price, disabled });
 const sending = (cover, over = {}) => ({
-  cover, orders: [order('fighters', 'Fighters', '390'), order('elite', 'Elite', 'At Corporal', true), order('bombers', 'Bombers', '700')], ...over,
+  cover, orders: [order('fighters', 'Fighters', '390'), order('elite', 'Elite', 'At Corporal', true), order('bombers', 'Bombers', '700')],
+  pilots: [{ who: null, name: 'Named pilot', tier: '', price: 'At Sergeant', disabled: true }], ...over,
 });
 
 test('Send out: a button per order under its key, sent the way chosen; 9 and a click choose it; Cover only in a capital fight', () => {
@@ -248,4 +249,43 @@ test('Send out: a button per order under its key, sent the way chosen; 9 and a c
   assert.equal(root.querySelector('.bay-send').hidden, true);
   bay.key(key('Digit4'));
   assert.equal(calls.length, 3, 'nothing to send from');
+});
+
+test('a named pilot: one on the card under key 6, the arrow or 8 the next, their risk said, sent by name the way chosen', () => {
+  const pilot = (who, tier, price, disabled = false) => ({ who, name: who.toUpperCase(), tier, price, disabled });
+  const pilots = [pilot('lark', 'rookie', '780'), pilot('kite', 'veteran', '1,560, short', true), pilot('wren', 'regular', '1,090')];
+  const { root, bay, calls, act } = openBay(model({ send: sending(true, { pilots }) }));
+  assert.match(act('pilot').textContent, /^6LARKRookie780Shot down, they may die or miss 1 to 3 runs$/);
+  bay.key(key('Digit6'));
+  act('next').click();
+  assert.match(act('pilot').textContent, /^6KITEVeteran1,560, short/);
+  bay.key(key('Digit6'));
+  bay.key(key('Digit8'));
+  bay.key(key('Digit9'));
+  bay.update(model({ send: sending(true, { pilots }) }));
+  assert.match(act('pilot').textContent, /^6WREN/, 'the same one, the panel redrawn');
+  act('pilot').click();
+  assert.deepEqual(calls, ['send:pilot:with:lark', 'send:pilot:attack:wren']);
+  bay.key(key('Digit8'));
+  assert.match(act('pilot').textContent, /^6LARK/, 'round again');
+  bay.update(model({ send: sending(true) }));
+  assert.equal(act('pilot').textContent, '6Named pilotAt Sergeant');
+  assert.equal(act('pilot').disabled, true);
+  assert.equal(act('next').hidden, true);
+  bay.key(key('Digit8'));
+  assert.equal(act('pilot').textContent, '6Named pilotAt Sergeant');
+  assert.equal(root.querySelector('.bay-hire').querySelector('.bay-note').hidden, true);
+});
+
+test('a downed pilot\'s pod: their row has the shuttle and its price; short of it, the price says so', () => {
+  const { root, bay, calls } = openBay(model({ home: home({ rows: [row(0, { state: 'pod adrift', hull: 0, act: 'fetch', price: '420', disabled: false })] }) }));
+  const button = () => root.querySelector('.bay-row').querySelector('button');
+  assert.equal(root.querySelector('.bay-row').textContent, 'LARK0Regularpod adriftFetch 420');
+  button().click();
+  assert.deepEqual(calls, ['fetch:10']);
+  bay.update(model({ home: home({ rows: [row(0, { state: 'pod adrift', hull: 0, act: 'fetch', price: '420, short', disabled: true })] }) }));
+  assert.equal(button().textContent, '420, short');
+  assert.equal(button().disabled, true);
+  bay.update(model({ home: home({ rows: [row(0, { state: 'fetching', hull: 0, act: null })] }) }));
+  assert.ok(button().classList.contains('none'));
 });

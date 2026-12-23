@@ -399,6 +399,9 @@ export function foldMet(met, log) {
   return out;
 }
 
+/** Who flew with `war`'s run (its `squadron`, `hires`: see run.js createRun) by what it `met`: the squadron it launched with, and the pilots hired since. */
+export const flewWith = ({ squadron = [], hires = [] }, met) => [...squadron, ...hires.filter((m) => met[m.id]?.hired)];
+
 /**
  * A pilot with traits now `traits` and ejection seat `seat`, a `rival` or one of yours, lives through losing a ship
  * `how`, on `rng` (see SURVIVE, RIVAL_EDGE, SEAT_STEP).
@@ -414,8 +417,8 @@ const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record
 /**
  * Settle a banked run into `rosters` (`{ [side]: [pilot] }`) for a run flown for `side` against `rival`, with `met`
  * (`{ [id]: { downed: null | { how, by }, killedYou, kills } }`, the rival pilots it met and the mates who flew a
- * sector with you, see world.js), `squadron` the ids of your side's pilots who launched with the run (your squadron,
- * see squadron.js), drawing from `rng`; new pilots are the campaign's `made`th on from `seed`, none taking a name in
+ * sector with you, see world.js), `squadron` the ids of your side's pilots who flew with the run (your squadron, and any hired
+ * on the way: see flewWith), drawing from `rng`; new pilots are the campaign's `made`th on from `seed`, none taking a name in
  * `taken`. `perks` are the flown side's rank perks (ranks.js): `recovery` comes off its pilots' recovery (never under a
  * run) and `rookies` is the tier its rookies arrive at. A pilot of the flown side lives more often by their ejection
  * seat and recovers sooner by their field medic (see upgradesOf). In order, for each side:
@@ -425,7 +428,8 @@ const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record
  *   flying as you were shot down, the run ending so (`fell`)), which they speak of the next time out (voices/facts.js), unless they were fit and left behind since;
  * - each rival met, and each mate of yours with a sector's log: their kills (a rival's of your wing and you, a mate's
  *   of the enemy) and kills of you, and if downed (by you or not) the survival roll (see lives: a rival's is kinder), a survivor out
- *   RECOVERY runs (see SURVIVE for the others), the dead replaced at once by a rookie with a fresh name; one who lived gains MET_XP;
+ *   RECOVERY runs (see SURVIVE for the others), one whose pod the shuttle brought home (`downed.fetched`, see rescue.js) with
+ *   no roll and out one run, the dead replaced at once by a rookie with a fresh name; one who lived gains MET_XP;
  * - a rival you let go (story.js QUARTER: their log's `let`) is out QUARTER.out runs and owes you (`debt`) until the next
  *   time they meet you (`paid`);
  * - a rival shot down in a fleet battle (their log's `downed.battle`) makes no roll and misses no run: the battle counts
@@ -450,12 +454,17 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
       if (p.out > 0) p.out--;
       else flew.add(p.id);
     }
-    /** `p`'s ship is lost `how`; `yours`: to you, `duel`: in one, whose fallen are out as your own are. */
-    const lose = (p, how, { yours = false, duel = false } = {}) => {
+    /** `p`'s ship is lost `how`; `yours`: to you, `duel`: in one, whose fallen are out as your own are; `fetched`: their pod came home. */
+    const lose = (p, how, { yours = false, duel = false, fetched = false } = {}) => {
       p.record.downed++;
       const u = s === side ? upgradesOf(p) : NO_UPGRADES; // what you put into them is theirs with you, never against you
       const nemesis = s === rival ? p.nemesis : undefined, ended = nemesis && yours && lastStand(nemesis);
       if (nemesis && yours) p.nemesis = { ...nemesis, falls: nemesis.falls + 1 };
+      if (fetched) {
+        p.out = 1;
+        say(p, 'downed', { out: p.out });
+        return;
+      }
       if (nemesis ? !ended : lives(rng, how, traitsOf(p), { rival: s === rival, seat: u.seat })) {
         p.out = Math.max(1, rng.int(...(duel ? DUEL_RECOVERY : s === rival && yours ? RIVAL_RECOVERY : RECOVERY)) - (s === side ? perks.recovery + MEDIC_STEP * (u.medic - MIN_LEVEL) : 0));
         say(p, 'downed', { out: p.out });
@@ -482,7 +491,7 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
         p.xp += KILL_XP * m.kills + (m.killedYou ? YOU_XP : 0) + (m.duelXp ?? 0); // and the duel their side won
         if (m.downed?.by === 'you') p.record.you.downed++;
         if (m.paid) delete p.debt;
-        if (m.downed && !m.downed.battle) lose(p, m.downed.how, { yours: m.downed.by === 'you', duel: m.downed.duel });
+        if (m.downed && !m.downed.battle) lose(p, m.downed.how, { yours: m.downed.by === 'you', duel: m.downed.duel, fetched: m.downed.fetched });
         else p.xp += MET_XP;
         if (m.downed?.battle) p.record.downed++; // shot down in a fleet battle: in their history, but no run missed
         if (m.let) {

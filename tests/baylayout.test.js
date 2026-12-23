@@ -1,6 +1,6 @@
 // The bay panel's buttons, and the dock's cards, each stand in a place of their own and take a click: laid out in Chrome
 // from the game's own panel and styles (a style of the HUD's once shared the name `card` with them, and piled every one
-// up in one spot that no click reached). The bay panel as full as it gets (a battle, four wingmen, the other ships
+// up in one spot that no click reached). The bay panel as full as it gets (a battle, four wingmen and a downed pilot's pod, the other ships
 // open): nothing on it meets another or is cut off, and every button can be reached. Skipped where there is no Chrome.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,19 +26,20 @@ const MODEL = {
     { id: 'fighters', name: 'Fighters', price: '1,220, short', disabled: false },
     { id: 'elite', name: 'Elite', price: 'Already sent', disabled: false },
     { id: 'bombers', name: 'Bombers', price: 'At Lieutenant', disabled: false },
-  ] },
+  ], pilots: ['NIGHTHERON', 'LARK'].map((name) => ({ who: name, name, tier: 'veteran', price: '2,340, short', disabled: false })) },
   home: {
     rows: [
       row(0, 'SPARROW', 'veteran', 'coming home', 'stay'),
       row(1, 'KINGFISHER', 'regular', 'fighting', 'call'),
       row(2, 'LARK', 'rookie', 'aboard', null, { seconds: 9 }),
-      row(3, 'NIGHTHERON', 'elite', 'down', null, { hull: 0 }),
+      row(3, 'NIGHTHERON', 'elite', 'fighting', 'call'),
+      row(4, 'KINGFISHER', 'veteran', 'pod adrift', 'fetch', { hull: 0, price: '1,190', disabled: false }),
     ],
     hurt: 2, fleet: { out: 18, repair: 12, aboard: 30 }, hurried: false, crews: { price: '1,190, short', done: false, disabled: false },
   },
 };
-/** Buttons on it with the other ships open: close, Repair, Rearm, Loadout, Change ship, four ships, three ways, three orders, All hurt, two rows' (two rows have none to show), Hurry and Launch. */
-const BUTTONS = 20;
+/** Buttons on it with the other ships open: close, Repair, Rearm, Loadout, Change ship, four ships, three ways, three orders, a named pilot and the next, All hurt, four rows' (one has none to show), Hurry and Launch. */
+const BUTTONS = 24;
 
 const meets = (a, b) => a.x < b.x + b.width - 0.5 && a.x + a.width > b.x + 0.5 && a.y < b.y + b.height - 0.5 && a.y + a.height > b.y + 0.5;
 const apart = (boxes, at) => boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => assert.ok(!meets(a, b), `${a.name} is clear of ${b.name}: ${at}`)));

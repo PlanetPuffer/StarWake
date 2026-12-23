@@ -725,10 +725,11 @@ export function planWaves(rng, s, environment = null, {
  * `cast` is the rival pilots it may meet (campaign.js castFor; none when not at war), and what it meets of them is
  * kept (`war.met`, see foldMet) for the bank to settle. `squadron` is your side's pilots who fly with it (squadron.js
  * squadronFor; none when not at war), fixed at launch; what becomes of them in its sectors is kept in `war.met` too.
+ * `hires` is who else of your side's roster may be hired for a sector from your capital's bay (squadron.js hiresFor).
  * `heard` is what you have heard on the radio in the runs before (progress.js `heard`): what is said in this one is added as
  * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return entering({
@@ -772,7 +773,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
     loadouts: structuredClone(loadouts), // the run's own loadout of each ship, as saved at launch
     mastery: {},   // `{ [ship]: points }`: what the sectors behind have credited, each to the ship flying as it ended
-    war: { line, ...NO_TALLY, pilots: cast, squadron, met: {}, forced: false, ...(past ? { past } : {}) }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js), and what the radio takes of the war's memory (warpast.js pastFor)
+    war: { line, ...NO_TALLY, pilots: cast, squadron, hires, met: {}, forced: false, ...(past ? { past } : {}) }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js), and what the radio takes of the war's memory (warpast.js pastFor)
     radio: { heard, said: '', turns: {} }, // what you had heard on the radio at launch, what you have heard since, and how often each mate has spoken (see radio.js createRadio)
   });
 }
@@ -934,7 +935,8 @@ export function foldLeg(run, sim, leg) {
  * the sector with what the run carries into it, and on the surface leg the descent planet's biome and palette (or
  * `biome` in its place, debug). Its `pilots` (see pilotsFor): the cast but those downed this run, the rivals
  * among them not met yet (`due`) and whether its forced flight has flown; null when the run meets none. Its `squadron`: the run's mates but those downed this
- * run (see squadron.js; the world flies them in a squadron sector). Its `radio`: see airOf.
+ * run (see squadron.js; the world flies them in a squadron sector), its `hires` those who may still be hired (see
+ * createRun). Its `radio`: see airOf.
  */
 export function sectorOptions(run, { biome = null } = {}) {
   const seed = run.sectorSeed;
@@ -953,6 +955,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war) ?? (run.battle ? { cast: [], due: [], forced: false } : null), // a battle's rival squadron comes even with nobody left to fill it (see enemysquad.js)
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed).map((m) => trusting(m, run.war.met)),
+      hires: (run.war.hires ?? NONE).filter((m) => !run.war.met?.[m.id]?.hired).map((m) => trusting(m, run.war.met)), // none twice a run
       radio: airOf(run),
       // A capital raid is flown solo: the brood stays out of it, as a squadron does.
       brood: run.brood && !run.capital ? sectorBrood(run.brood.members, run.brood.slots) : null,

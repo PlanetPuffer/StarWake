@@ -15,7 +15,7 @@ import { createRng, hashSeed } from '../core/rng.js';
 import { ENVIRONMENTS } from '../gen/scene.js';
 import { SIDE_IDS } from './sides.js';
 import { NO_PERKS } from './ranks.js';
-import { NAME_MAX, ROSTER_SIZE, TIERS, TIER_XP, fullName, hasHistory, kitOf, mergeRoster, newRoster, settlePilots, tierOf, traitsOf } from './pilots.js';
+import { NAME_MAX, ROSTER_SIZE, TIERS, TIER_XP, flewWith, fullName, hasHistory, kitOf, mergeRoster, newRoster, settlePilots, tierOf, traitsOf } from './pilots.js';
 import { flownOf, recordDeeds } from './memory.js';
 import { objectiveMove } from './objectives.js';
 import { BEATEN_MAX, isTitle, nameNemesis, owes } from './story.js';
@@ -352,7 +352,7 @@ function squadronLines(mates, met, news) {
 
 /**
  * Bank `run` (its `side`, `sector`, `seed`, its `war.line`, the line as it stood at launch, null when it
- * was not flown for a side at war, and its `war.squadron`, the mates who launched with it) into `war`, with the run's
+ * was not flown for a side at war, and its `war.squadron` and `war.hires`, whose `met` says who flew: pilots.js flewWith) into `war`, with the run's
  * whole `tally` and `met`, the named pilots it met and its mates' logs (see pilots.js settlePilots), the flown side's
  * rank `perks` (ranks.js) and whether the run ended with you shot down (`fell`): `{ war, line, pay }`. A run for a side at war settles both rosters
  * (settlePilots, on a stream of the campaign's seed, its run and the run's seed), drops the dead from each side's
@@ -370,7 +370,7 @@ export function bankWar(war, run, tally, met = {}, perks = NO_PERKS, fell = fals
   const from = lineFor(was, run.side);
   if (from === null || run.war?.line === null || run.war?.line === undefined) return { war, line: null, pay: NO_PAY };
   const runs = was.runs + 1;
-  const mates = run.war.squadron ?? [];
+  const mates = flewWith(run.war, met);
   const settled = settlePilots(was.rosters, {
     side: run.side, rival: was.sides.find((s) => s !== run.side), met, perks, fell, squadron: mates.map((m) => m.id),
     rng: createRng(hashSeed(was.seed, 'reckoning', runs, run.seed ?? 0)), seed: was.seed, made: was.made, taken: namesTaken(was, war.history),

@@ -146,6 +146,10 @@ export function createAid(sim, { emit, callout, voices }) {
       if (!w.mate || !coming.delete(w.mate.id)) return;
       emit({ type: 'helped', id: w.id, callsign: w.callsign, trust: move(w, 1), home: true });
     },
+    /** The shuttle has brought mate `m` home from their pod: it earns their trust, unless they gave it once here already. */
+    fetched(m) {
+      if (trust({ mate: m }) <= trustOf(m)) move({ mate: m }, 1);
+    },
     /** Whether `w` is thanking you for an answered call, so need not do it again. */
     thanks: (w) => thanked?.w === w && sim.time <= thanked.until,
     /** Mate `w` is down, `shot` or not: whether it was for want of an answer to their call, which costs their trust. */

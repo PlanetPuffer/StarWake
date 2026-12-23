@@ -357,12 +357,12 @@ function callout(ev) {
 }
 
 /**
- * A named pilot shot down, and how: 'GOT OUT' one a duel spared (see duelfight.js downed). A nemesis by their title, and
+ * A named pilot shot down, and how: 'POD ADRIFT' one the shuttle may fetch (see rescue.js), 'GOT OUT' one a duel spared (see duelfight.js downed). A nemesis by their title, and
  * by which of your victories over them it is (`falls`), the last the end of them (story.js).
  */
 function downText(ev) {
   if (ev.falls >= NEMESIS.lives) return `${ev.callsign}, ${ev.title.toUpperCase()}, IS FINISHED`;
-  const how = ev.falls ? `${ev.falls} OF ${NEMESIS.lives}` : { brokeUp: 'BROKE UP', gotOut: 'GOT OUT' }[ev.how] ?? 'BURNING';
+  const how = ev.pod ? 'POD ADRIFT' : ev.falls ? `${ev.falls} OF ${NEMESIS.lives}` : { brokeUp: 'BROKE UP', gotOut: 'GOT OUT' }[ev.how] ?? 'BURNING';
   return `${ev.callsign} DOWN · ${(ev.title ?? ev.name).toUpperCase()} · ${how}${ev.unanswered ? ' · NOBODY CAME' : ''}`;
 }
 
@@ -494,7 +494,10 @@ export function messageFor(ev, sim) {
     case 'allyRetreat': return ev.called ? null : { news: headingHome(ev.callsign) }; // one you called, its row says
     case 'allyDocked': return { news: atHome(ev.callsign) };
     case 'allyLaunched': return ev.back ? { news: backOut(ev.callsign) } : null;
-    case 'orderAway': return { news: news('good', `${ev.order.toUpperCase()} AWAY`) };
+    case 'orderAway': return { news: news('good', `${ev.callsign ?? ev.order.toUpperCase()} AWAY`) };
+    case 'podAboard': return { news: news('good', `${ev.callsign} ABOARD THE SHUTTLE`) };
+    case 'podFetched': return { news: news('good', `POD FETCHED · ${ev.callsign} LIVES`) };
+    case 'shuttleLost': return { news: news('bad', `SHUTTLE LOST${ev.had ? ` · ${ev.callsign} WITH IT` : ''}`) };
     case 'orderRefunded': return { news: news('bad', `NOT SENT · ${ev.amount} CREDITS BACK`) };
     case 'enemyAnswers': return { news: news('bad', 'THE ENEMY ANSWERS') };
     case 'pilotPulls': { // for good, or in a duel back for a few seconds first (`rally`, see duelfight.js)

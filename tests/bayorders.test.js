@@ -2,87 +2,16 @@
 // flight, the three ways to fly, lift-off, limits and prices, the squadron sector's answer, refunds and every refusal.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, sectorOptions } from '../src/sim/run.js';
-import { createSim } from '../src/sim/world.js';
-import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { bayModel, orderAboard, orderPrice } from '../src/sim/landing.js';
 import { LIFT_AFTER, LIFT_EVERY, extraShips } from '../src/sim/bayorders.js';
 import { REPAIR_TIME } from '../src/sim/capitalraid.js';
 import { MAX_WING } from '../src/sim/wing.js';
 import { FLEET_OUT } from '../src/sim/fleetjobs.js';
 import { inSquad } from '../src/sim/pairs.js';
-import { RANKS } from '../src/sim/ranks.js';
 import { createBoard, messageFor } from '../src/ui/messages.js';
 import { DT, controls, run } from './simkit.js';
-import { approach, flyIn } from './landingkit.js';
-import { matesAt } from './handskit.js';
-import { battleSector, capitalsOf, fly, launched } from './battlekit.js';
-
-const HELD = Object.freeze({ compact: 'hegemony', hegemony: 'compact' });
-const DESIGN = Object.freeze({ compact: 'meridian', hegemony: 'bastion' });
-
-/** Your ship flying for `side` at rank `rank`. */
-function shipAt(side, rank, seed = 7) {
-  const start = startingProgress(seed), points = rank > 0 ? RANKS[rank - 1].at : 0;
-  return shipStats({ ...start, side, standing: points ? { ...start.standing, [side]: { points } } : start.standing });
-}
-
-/** A squadron defence with your capital, `wing` places and `mates` of your squadron, invincible; its waves held off while `calm`. */
-function squadron({ side = 'compact', wing = 2, mates = 0, rank = 3, seed = 2, sector = 8, calm = true } = {}) {
-  const mix = { kind: 'squadron', role: 'defence', wing, capital: DESIGN[side] };
-  const run0 = {
-    ...createRun(seed, [], 'wayfarer', side, {}, 0, [], matesAt(side, 'regular', mates, seed)),
-    sector, planet: false, twist: null, territory: { kind: 'yours', sides: [HELD[side]] }, mix,
-  };
-  const sim = createSim({ ...sectorOptions(run0), ship: shipAt(side, rank, seed) }); // seed 2's card brings its wing plain
-  sim.invincible = true;
-  if (calm) sim.phaseTimer = Infinity;
-  run(sim, 3, () => controls(sim));
-  sim.drainEvents();
-  return sim;
-}
-
-/** A fleet battle flown past its opening, `mates` of your squadron with you, you invincible. */
-function battle({ side = 'compact', mates = 0, rank = 3, number = 8, seed = 3 } = {}) {
-  const sim = launched(battleSector({ side, rival: HELD[side], rank, number, seed, squadron: matesAt(side, 'regular', mates, 8) }));
-  sim.drainEvents();
-  return sim;
-}
-
-/** You aboard your capital. */
-function land(sim) {
-  approach(sim, sim.home.cap, 20);
-  flyIn(sim);
-  assert.equal(sim.player.landing?.phase, 'aboard');
-  sim.drainEvents();
-}
-
-/** Fly on for `seconds`, enemy ships stunned (a capital's guns fire on); every event. */
-function calm(sim, seconds, events = []) {
-  for (let i = 0; i < Math.round(seconds / DT); i++) {
-    for (const e of sim.enemies) if (!e.mount && !e.bought) e.stun = 1;
-    sim.step(DT, controls(sim));
-    events.push(...sim.drainEvents());
-  }
-  return events;
-}
-
-/** Your capital's shields bombed down: its bays stand open to a bomb. */
-const unshield = (sim, cap) => cap.parts.filter((p) => p.role === 'emitter').forEach((p) => bombed(sim, p));
-/** An enemy bomber's overwhelming shot inside `part` of your capital, and the step it lands in: its events. */
-function bombed(sim, part) {
-  const source = sim.enemies.find((e) => e.alive && e.bomber && e.side !== sim.ship.side);
-  sim.projectiles.spawn({ pos: part.flight.position.clone(), vel: sim.home.cap.flight.velocity.clone(), damage: 1e6, owner: 'enemy', life: 1, radius: 0.6, source: source.id, side: source.side });
-  return calm(sim, DT);
-}
-const bought = (sim) => sim.wing.filter((w) => w.bought);
-const boughtShips = (sim) => sim.enemies.filter((e) => e.bought && e.alive);
-const typed = (events, type) => events.filter((e) => e.type === type);
-const status = (sim, id) => sim.orderStatus().orders[id];
-/** Run state and saved progress with `credits` in the bank. */
-const bank = (sim, credits = 100000) => [createRun(1, [], 'wayfarer', sim.ship.side), { ...startingProgress(1), side: sim.ship.side, credits }];
-/** Place an order the free way (the sim's part). */
-const send = (sim, id, way = 'with') => sim.send(id, way, orderPrice(sim, id));
+import { capitalsOf, fly } from './battlekit.js';
+import { bank, battle, bombed, bought, boughtShips, calm, land, send, squadron, status, typed, unshield } from './baykit.js';
 
 test('two fighters lift off from the bay you stand in: 2 s after the press, then 5 s later, out of its mouth, unhurt', () => {
   const sim = squadron({ wing: 1 });

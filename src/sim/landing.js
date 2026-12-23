@@ -102,33 +102,55 @@ export const rearmPrice = (sim) => Math.round(REARM_PRICE * serviceFactor(sim));
  * Hurrying the crews' price in `sim` now, to the ten: HURRY_PRICE on the sector's curve less your rank's share off what
  * is bought aboard, and no dearer for a second landing (the hangar command design, §3).
  */
-export const hurryPrice = (sim) => Math.round((HURRY_PRICE * landingFactor(sim.sector ?? 1, 1) * (1 - sim.ship.perks.aboard)) / 10) * 10;
+export const hurryPrice = (sim) => flatPrice(sim, HURRY_PRICE);
+/** The rescue shuttle's price in `sim` now (see flatPrice). */
+export const fetchPrice = (sim) => flatPrice(sim, SHUTTLE_PRICE);
 
+/** What a job that never climbs costs from `base` in `sim` now, to the ten: on the sector's curve less your rank's share off, no dearer for a second landing. */
+const flatPrice = (sim, base) => Math.round((base * landingFactor(sim.sector ?? 1, 1) * (1 - sim.ship.perks.aboard)) / 10) * 10;
 /** What each order costs before the scaling (see bayorders.js). */
 export const ORDER_PRICES = Object.freeze({ fighters: 250, elite: 250, bombers: 400 });
+/**
+ * A named pilot's, by the tier they fly at (the owner's: clearly more than bombers, as they are the stronger): a
+ * player's ship and guns, their own mind, and they may be asked for by name again.
+ */
+export const PILOT_PRICES = Object.freeze({ rookie: 500, regular: 700, veteran: 1000 });
+/** The rescue shuttle's, for one pod (see rescue.js). */
+export const SHUTTLE_PRICE = 300;
 const ORDER_STEP = 0.5; // each further order in a sector costs this share of its own price more
 
 /**
  * Order `id`'s price in `sim` now, to the ten: its own on the sector's curve less your rank's share off what is bought
  * aboard, half as much again each order placed here, no dearer for a second landing; Fighters with one place left sells
- * one at half price (the hangar command design, §3). Null where nothing is sent out.
+ * one at half price (the hangar command design, §3). `who` is the named pilot asked for, by id. Null where nothing is
+ * sent out, and for a pilot who may not be asked.
  */
-export function orderPrice(sim, id) {
-  const status = sim.orderStatus();
-  if (!status) return null;
-  const full = Math.round((ORDER_PRICES[id] * landingFactor(sim.sector ?? 1, 1) * (1 - sim.ship.perks.aboard) * (1 + ORDER_STEP * status.placed)) / 10) * 10;
+export function orderPrice(sim, id, who = null) {
+  const status = sim.orderStatus(), base = id === 'pilot' ? PILOT_PRICES[status?.hires.find((m) => m.id === who)?.tier] : ORDER_PRICES[id];
+  if (!status || !base) return null;
+  const full = Math.round((base * landingFactor(sim.sector ?? 1, 1) * (1 - sim.ship.perks.aboard) * (1 + ORDER_STEP * status.placed)) / 10) * 10;
   return id === 'fighters' && status.orders.fighters.count === 1 ? Math.round(full / 20) * 10 : full;
 }
 
 /**
- * Send order `id` out flying `way`, the run's part (the sim's is sim.send): `{ ok: true, run }`, the run with its price
- * paid, or `{ ok: false, reason }`: bayorders.js's ('battle', 'rank', 'sent', 'full', 'late') or 'credits'.
+ * Send order `id` out flying `way` (`who` the named pilot asked for), the run's part (the sim's is sim.send): `{ ok:
+ * true, run }`, the run with its price paid, or `{ ok: false, reason }`: bayorders.js's (its `status`) or 'credits'.
  */
-export function orderAboard(run, sim, progress, id, way) {
-  const reason = sim.orderStatus()?.orders[id].reason ?? null, price = orderPrice(sim, id);
+export function orderAboard(run, sim, progress, id, way, who = null) {
+  const reason = sim.orderStatus()?.orders[id].reason ?? null, price = orderPrice(sim, id, who);
   if (reason) return { ok: false, reason };
   if (price === null || !affords(run, sim, progress, price)) return { ok: false, reason: price === null ? 'late' : 'credits' };
-  return sim.send(id, way, price) ? { ok: true, run: pay(run, price) } : { ok: false, reason: 'late' };
+  return sim.send(id, way, price, who) ? { ok: true, run: pay(run, price) } : { ok: false, reason: 'late' };
+}
+
+/**
+ * Send the shuttle for the pod of ship `id`, the run's part (the sim's is sim.fetchPod): `{ ok: true, run }`, the run
+ * with its price paid, or `{ ok: false, reason }`: 'credits', or 'late' with no pod of theirs to fetch now.
+ */
+export function fetchAboard(run, sim, progress, id) {
+  const price = fetchPrice(sim);
+  if (!affords(run, sim, progress, price)) return { ok: false, reason: 'credits' };
+  return sim.fetchPod(id, price) ? { ok: true, run: pay(run, price) } : { ok: false, reason: 'late' };
 }
 
 /**
@@ -274,31 +296,44 @@ function rearmJob(full, price, disabled) {
 function homeModel(run, sim, progress) {
   const home = sim.homeStatus();
   if (!home) return null;
-  const { hurried, ...rest } = home, price = hurryPrice(sim), short = !affords(run, sim, progress, price);
-  return { ...rest, crews: { price: short && !hurried ? `${priceText(price)}, short` : priceText(price), done: hurried, disabled: hurried || short } };
+  const { hurried, rows, ...rest } = home, price = hurryPrice(sim), short = !affords(run, sim, progress, price);
+  const fetch = fetchPrice(sim), poor = !affords(run, sim, progress, fetch);
+  return { ...rest, rows: rows.map((r) => (r.act === 'fetch' ? { ...r, price: priceText(fetch), disabled: poor } : r)), crews: { price: short && !hurried ? `${priceText(price)}, short` : priceText(price), done: hurried, disabled: hurried || short } };
 }
 
 const ORDER_NAMES = Object.freeze({ fighters: 'Fighters', elite: 'Elite', bombers: 'Bombers' });
 /** The ranks the orders open at, by name (bayorders.js RANK_NEEDED). */
-const AT_RANK = Object.freeze({ elite: 'At Corporal', bombers: 'At Lieutenant' });
+const AT_RANK = Object.freeze({ elite: 'At Corporal', pilot: 'At Sergeant', bombers: 'At Lieutenant' });
 /** The few words that stand in a refused order's price's place. */
-const REFUSED = Object.freeze({ battle: 'Battles only', sent: 'Already sent', full: 'Wing full', late: 'Too late' });
+const REFUSED = Object.freeze({ battle: 'Battles only', sent: 'Already sent', full: 'Wing full', late: 'Too late', limit: 'Three sent', none: 'No one free' });
+/** Where an elite and a pilot may not both go (a squadron sector), what went in place of each. */
+const INSTEAD = Object.freeze({ elite: 'Pilot sent', pilot: 'Elite sent' });
 
 /**
  * What can be sent out (see the sim's orderStatus), or null with no capital of yours to send from: `cover`, whether
- * there is a capital fight to cover yours in, and a button per order, its `name` and what goes in its `price`'s place.
+ * there is a capital fight to cover yours in, a button per order, its `name` and what goes in its `price`'s place, and a
+ * card per named pilot who may be asked for (`pilots`: `who`, their id, their `tier` as they fly and the rest as an
+ * order's), or one that says why there is none.
  */
 function sendModel(run, sim, progress) {
   const status = sim.orderStatus();
   if (!status) return null;
+  const refused = (id) => {
+    const { reason } = status.orders[id];
+    return reason && { price: { rank: AT_RANK[id], other: INSTEAD[id] }[reason] ?? REFUSED[reason], disabled: true };
+  };
+  const priced = (id, who) => {
+    const price = orderPrice(sim, id, who), short = !affords(run, sim, progress, price);
+    return { price: short ? `${priceText(price)}, short` : priceText(price), disabled: short };
+  };
+  const nobody = refused('pilot');
   return {
     cover: status.cover,
     orders: ORDERS.map((id) => {
-      const { reason, count } = status.orders[id], name = id === 'fighters' && count === 1 && !reason ? 'Fighter' : ORDER_NAMES[id];
-      if (reason) return { id, name, price: reason === 'rank' ? AT_RANK[id] : REFUSED[reason], disabled: true };
-      const price = orderPrice(sim, id), short = !affords(run, sim, progress, price);
-      return { id, name, price: short ? `${priceText(price)}, short` : priceText(price), disabled: short };
+      const no = refused(id);
+      return { id, name: id === 'fighters' && status.orders.fighters.count === 1 && !no ? 'Fighter' : ORDER_NAMES[id], ...(no ?? priced(id)) };
     }),
+    pilots: nobody ? [{ who: null, name: 'Named pilot', tier: '', ...nobody }] : status.hires.map((m) => ({ who: m.id, name: m.callsign, tier: m.tier, ...priced('pilot', m.id) })),
   };
 }
 
