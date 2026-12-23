@@ -911,7 +911,7 @@ export function foldLeg(run, sim, leg) {
       secondaries: secondaries.map(({ slot, charges, rechargeT }) => ({ slot, charges, rechargeT })),
       modules: modules.map(({ slot, active, cooldown }) => ({ slot, active, cooldown })),
       ability: ability ? { id: ability.id, active: ability.active, cooldown: ability.cooldown } : null,
-      dark: dark && darkState(dark),
+      dark: dark ? darkState(dark) : null,
       wing: sim.wing.filter((w) => w.alive && !w.fusion && !w.brood && !w.spore).map((w) => ({ // one the Bloom fused is lost; one taken, its rider left behind, comes freed
         ship: w.shipId, look: w.look, callsign: w.callsign, temper: { ...w.temper }, hull: w.dmg.hull, shield: w.dmg.shield, flesh: w.dmg.flesh, beacon: w.beacon, // flesh: a Bloom pilot's fused wing's
         kit: w.kit?.plan ?? null, // an elite's kit as planned (see planKit)

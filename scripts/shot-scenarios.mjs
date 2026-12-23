@@ -3196,7 +3196,7 @@ export const SCENARIOS = {
   nightjar: {
     describe: "the Nightjar's own cloak: its Shop sheet and its module slot in the Loadout (no cloak offered), then its mark under the boost bar while firing, holding fire, dark, striking and recharging",
     steps: ({ side, sector }) => [
-      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
+      { click: '#screen' },
       { call: `(() => {
         const p = starwake.progress;
         p.fleet.nightjar = { tracks: { hull: 3, engines: 3, boost: 3, rate: 3, range: 3, damage: 3, baffles: 3 }, secondarySlots: 1, moduleSlots: 2 };
@@ -3204,7 +3204,8 @@ export const SCENARIOS = {
         p.ship = 'nightjar';
         return 'the Nightjar';
       })()` },
-      { click: '.dock-tab[data-tab="shop"]' }, { wait: 1500 }, { shot: 'shop' },
+      { click: SIDE_CHOICE(side) }, { wait: 600 },
+      { click: '.dock-tab[data-tab="shop"]' }, { click: '.shop-cat[data-cat="ships"]' }, { wait: 1500 }, { shot: 'shop' },
       { click: '.dock-tab[data-tab="loadout"]' }, { click: '[data-group="module"]' }, { wait: 1500 }, { shot: 'loadout' },
       ...launchFromDock(sector), ...invincible, { settle: 1 },
       { call: `(() => { const sim = starwake.sim; sim.killAllEnemies(); ${CLEAR_FIELD} sim.phaseTimer = Infinity; return sim.player.dark && !sim.player.modules.some((m) => m.id === 'cloak') ? 'ok' : 'FAIL: not on its own cloak'; })()` },
