@@ -179,4 +179,4 @@ Semver: minor each.
 - **Regrow came down** (the owner's ruling: the abilities, not the brood): 17% to 20% of the hull, from 20% to 25%.
   It broke the gun tracks' floor in a border with a brood. It applies with or without one flying.
 - The model: `BROOD_FIRE` in `tests/curvekit.js`; every size and mix of stages against every band, plain, with
-  each ability and with each gear fit (not gear and an ability together), in `tests/broodbands.test.js` (kinds are alike to the model).
+  each ability, each gear fit and the Arc caster (not gear and an ability together), in `tests/broodbands.test.js` (kinds are alike to the model).

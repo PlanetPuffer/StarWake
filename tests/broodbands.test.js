@@ -8,7 +8,7 @@ import { BROOD_SIZE, STAGES } from '../src/sim/brood.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { fillTerritory } from '../src/sim/territory.js';
-import { GEAR_FITS, LAST, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, holdsShapes, pilot, rankFor, sectorCredits, sectorWaves } from './curvekit.js';
+import { GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, holdsShapes, pilot, rankFor, sectorCredits, sectorWaves } from './curvekit.js';
 
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
 const boss = sectors.map((s) => bossSoak(s));
@@ -56,7 +56,7 @@ for (const held of HELD) {
 }
 
 for (const held of HELD) {
-  for (const [primary, fit] of GEAR_FITS.bloom) {
+  for (const [primary, fit] of [...GEAR_FITS.bloom, ...PRIMARY_FITS.bloom.map((id) => [id, {}])]) {
     test(`the bands hold with ${[primary, fit.shield, fit.secondary].filter(Boolean).join(' + ')} and any brood in ${name(held)}`, () => {
       const lift = rankPerks(rankFor([primary, fit.shield, fit.secondary].filter(Boolean))).allyElites;
       const stock = pilot(1, 1, 'bloom', primary, fit), maxed = pilot(5, 1, 'bloom', primary, fit), gunned = pilot(5, 5, 'bloom', primary, fit);
