@@ -1024,7 +1024,7 @@ const NEXT_NAMES = Object.freeze({ emitter: 'EMITTER', terracegun: 'BATTERY', co
 
 /** The NEXT mark's two lines: how far off it is (and, `hidden`, where on its ship), over what it is and what it gives. */
 export function nextLabel(part, distance, hidden = false) {
-  return { text: `NEXT ${Math.round(distance)}${hidden ? ` · ${markSide(part)}` : ''}`, sub: `${(part.mount?.host.design === 'hiveark' && HIVE_WORDS.next[part.role]) || NEXT_NAMES[part.role]} · ${GIVES[part.role]}` };
+  return { text: `NEXT ${Math.round(distance)}${hidden ? ` · ${markSide(part)}` : ''}`, sub: `${(part.mount?.host?.design === 'hiveark' && HIVE_WORDS.next[part.role]) || NEXT_NAMES[part.role]} · ${GIVES[part.role]}` };
 }
 
 /** A raid mark's label: its line's height in a window's keeping clear (its type as wide as a name's, LABEL_CHAR), how far it steps to get clear, and how many times. */

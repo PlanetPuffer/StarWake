@@ -57,7 +57,7 @@ void main() {
   float hoop = exp( -max( vEnd, 0.0 ) / 3.5 );
   float a = 0.028 + 0.012 * scan + 0.075 * grid + 0.2 * rim + 0.42 * hoop;
   // A living one's membrane has no grid nor hoops: a thin skin seen at its edges, wavering, the ship clear through it.
-  if ( uSkin > 0.5 ) a = 0.003 + 0.04 * rim * rim + 0.01 * pow( 0.5 + 0.5 * sin( vShip.z * 0.045 + 5.0 * atan( vShip.y, vShip.x ) + uTime * 0.5 ), 6.0 );
+  if ( uSkin > 0.5 ) a = 0.003 + 0.04 * rim * rim + 0.01 * pow( max( 0.5 + 0.5 * sin( vShip.z * 0.045 + 5.0 * atan( vShip.y, vShip.x ) + uTime * 0.5 ), 0.0 ), 6.0 );
   a *= 0.25 + 0.75 * smoothstep( 15.0, 140.0, length( vView ) ); // near it, faint: you fly through it
   float ripple = 0.0;
   for ( int i = 0; i < ${MAX_RIPPLES}; i++ ) {

@@ -112,7 +112,7 @@ finishers and look; the living capitals), so the ark plays by those rules.
 
 | The spec said | Now | Built |
 |---|---|---|
-| The raid comes in an incursion in Bloom space (§3) | Incursions were never built, and the Bloom's space is off the route (`BLOOM_SPACE`) | A raid card where the map drew the Bloom's slot, for a Compact or Hegemony pilot, from sector 8, at the other raids' odds (`capitalraid.js` `RAIDED`, `raidCard`); the card holds the Bloom's space |
+| The raid comes in an incursion in Bloom space (§3) | Incursions were never built, and the Bloom's space is off the route (`BLOOM_SPACE`) | A raid card where the map drew the Bloom's slot, for a Compact or Hegemony pilot, from sector 8, at the other raids' odds (`capitalraid.js` `RAIDED`, `raidCard`); the card holds the Bloom's space, which moves nothing in the navies' war (`campaign.js`) |
 | Unaligned pilots meet it too (§3) | An unaligned pilot meets only the Meridian | Unaligned and Bloom pilots never meet it |
 | Ceiling 1.8x, pay x1.5 (§3) | There is no incursion | The other raids' bands, nothing loosened, and their pay |
 | Crippled: every sac gone and most spitters down (§2) | A capital opens section by section, and a section falls when its steps are done | Three sections. Each: its **veil glands** (two; the membrane over it is its shield, as the Meridian's rings are), its **nerve knot** (fire control: its spitters stop), then its sacs and their roots. Spitters are its defence and do not count |
