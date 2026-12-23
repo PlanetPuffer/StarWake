@@ -238,7 +238,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 5. *(Rival flights PR 2 is built, #286, and the squadron duel, #299.)* Rival flights PR 3.
 6. Living capitals PR 4 (PRs 1 and 3 are built, #282, #283 and #306; PR 2 waits on the main batteries).
    *(Engine flames are built, #274.)*
-7. Fleet war builds 1 to 4 (1 and 2 are built, #297 and #302; 3 is building; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
+7. Fleet war builds 1 to 4 (1 to 3 are built, #297, #302 and the commander's PR; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
 8. Hangar command PRs 1 to 3 (PR 1 before fleet war build 4); the radio's PRs 5 and 6 (PRs 1, 2, 3 and 7 are built, 4 is building); the rest of the boss
    presence order.
@@ -279,6 +279,8 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 - *The fleet war (#302)*: three scripted pilots, untuned, still win 24 of 24 each (build 4's to end); unaided, one battle
   of 96 ends past 0.15 (0.18; build 4 rebalances); the two sphere counts were set again for 36 ships, as §11 asks (1,700 and
   2,000); the step is 1.6 to 1.8 of the 2.0 allowed, so builds 3 to 6 have little room; do six job marks help or clutter.
+- *The commander (fleet war build 3)*: the three pilots still win 24 of 24 each (build 4's); unaided, four battles of 192 end past
+  0.15 (0.19 at most); the step is about 1.5 of the 2.0 allowed. Is the news of what is coming enough, or too much?
 - *The dreadnought (#298)*: a pilot who stays by it and never dodges loses 510, 1,112 and 1,634 hull a minute by phase (86, 282
   and 809 before): right? Its path is still near a circle.
 - *The leviathan (#304)*: a pilot who circles and never dodges loses 168, 502 and 800 hull a minute by phase (22, 55

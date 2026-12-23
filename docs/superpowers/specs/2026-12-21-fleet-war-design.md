@@ -364,3 +364,64 @@ holds) and 1.6 to 2.0 by CPU time, 1.7 the median of nine runs (all on a loaded 
 
 **Pay**: your fleet's kills pay you in full, as they did, and there are more of them: a battle scores 10,000 to 14,000 with a
 pilot (7,000 to 12,000 before), 3,200 to 4,800 with nobody at the stick (1,600 to 2,200).
+
+### Build 3: the commander (branch `war-commander`)
+
+§6, with §4's table and §8's unaided band. `src/sim/commander.js` (pure) looks across once a second (`viewOf`), acts on the
+look 10 s old (`watch`) and picks the next group (`order`); `fleetjobs.js` keeps the reserve (`groupFor`, `rejoin`,
+`loseShare`), and build 2's fixed orders are gone. The world asks it as a group is due (`stepLaunches`) and says what left
+(`groupAway`) and whose last twelve (`reservesOut`). Checks: `tests/commander.test.js` (a table of views),
+`fleetjobs.test.js`, `battlesim.test.js`, `battlehud.test.js`, `node tests/tools/fleetwar.mjs --launches`.
+
+**What each side sent, and when** (unaided, flying for the Compact; seconds; `*` one of its last twelve, `+` with its Aegis
+or Tether):
+
+| Seed | Compact | Hegemony |
+|---|---|---|
+| 1 (+0.03, 7.0 min) | 0 bombing, 15 swarm, 30 raiders, 66 interceptors+, 84 interceptors, 108 guards, 201 bombing, 235 bombing, 250 swarm, 265 interceptors, 317 interceptors, 331 interceptors\*, 347 raiders\*, 380 interceptors, 396 breakers\*, 417 interceptors | 0 breakers, 15 bombing, 30 breakers, 45 interceptors, 61 bombing+, 78 swarm, 95 breakers, 112 breakers, 131 interceptors, 149 breakers, 167 breakers, 187 breakers+, 215 interceptors, 240 breakers, 260 bombing\*, 282 breakers\*, 304 raiders\*, 339 guards+, 361 breakers, 382 guards, 403 interceptors\* |
+| 2 (-0.06, 6.6 min) | 0 bombing, 15 swarm, 30 raiders, 45 interceptors, 99 interceptors+, 133 interceptors, 231 guards, 265 bombing, 295 bombing, 320 breakers\*, 359 interceptors\*, 379 interceptors | 0 breakers, 15 bombing, 31 breakers, 46 interceptors, 79 guards+, 101 raiders, 159 guards+, 175 breakers, 202 breakers, 217 interceptors, 232 bombing+, 249 bombing\*, 265 breakers\*, 280 guards+, 296 raiders\*, 311 interceptors\*, 327 interceptors, 342 guards, 357 breakers+, 376 interceptors, 391 interceptors |
+| 3 (-0.02, 6.5 min) | 0 bombing, 15 swarm, 30 raiders, 45 interceptors, 135 guards+, 188 interceptors, 217 interceptors, 232 bombing, 290 interceptors, 331 breakers\* | 0 breakers, 15 bombing, 31 breakers, 46 interceptors, 61 guards+, 77 breakers, 92 bombing, 132 breakers, 147 breakers, 161 breakers, 176 bombing, 205 bombing, 224 bombing, 239 swarm, 257 breakers\*, 273 interceptors\*, 292 raiders\*, 309 bombing\*, 328 breakers, 345 breakers, 372 interceptors |
+
+The Compact sends about 12 groups a battle and the Hegemony 22: its ships are hit more, go home, and go out again. A side has 11
+to 13 out from 0:30 and 14 to 17 from 4:00; 18 at most. No bomber out: 1 s of a battle on average, 11 at the worst. The last
+twelve begin at 3:15 to 4:40 for the Hegemony (4:20 is the middle), at 4:10 to 6:35 for the Compact (5:30), and in 4 of 96
+battles the Compact's never went.
+
+**Unaided** (seeds 1 to 48, both sides, 96 battles): +0.03 on average flying for the Compact, -0.03 for the Hegemony, 6.1 to
+7.3 min. **Four of the 96 are past 0.15** (0.154, 0.161, 0.178, 0.188), where build 2 had one (0.18). On seeds 49 to 96 this
+build has none past it (-0.12 to +0.14) and build 2 at least one (0.162). So it is about as even as build 2, not
+evener: a single battle still swings by about 0.06 either way (one standard deviation), and about one in fifty passes 0.15. The commander could not end that: some twenty
+settings of its tempers, its reserve and its room, and a rule by which the side behind presses, moved the mean and not the
+swing. What is left is the capitals' own (guns lost early silence more), which is `DEFENCE_GAIN`'s: build 4's. The test flies
+six seeds a side and holds.
+
+**The three pilots** (12 battles a side; not tuned): strong won 24 of 24, +0.89 for the Compact and
++0.98 for the Hegemony; average 24 of 24, +0.35 and +0.43; weak 24 of 24, +0.25 and +0.20. **The commander alone does not make
+it harder** (build 2: +0.89 and +0.98, +0.35 and +0.43, +0.21 and +0.26). A strong pilot has every bay of the rival's down in
+about two and a half minutes, and nothing launches after that: build 4 has that to answer.
+
+**The step** (§10): four runs each in turn on one loaded machine, 18 a side out: **1.46 to 1.53 times the prism's**, build 2
+1.66 to 1.70. Little of that is a saving: the test's battle now fills its field at 1:07, not 2:11, with other ships about. Over
+eight battles a step costs 0.29 ms against 0.30, so the commander costs nothing that can be measured. The limit stays 2.0. A profile
+is flat (flying the ships 22%, the shots' hits 15%, keeping clear 11%); nothing was cut.
+
+Rulings, and where it leaves the design:
+
+- **The tempers' breakers**: §6's numbers alone gave the Compact +0.12 whichever side you flew for (up to 0.19). A gunboat at a part
+  does the most damage, a Bastion's guns stand open to it and a Meridian's are under its rings. So the Hegemony scores breakers +1.5
+  and the Compact -1.5: it sends them mostly to keep its bombers out. The rest of §6's tempers stand.
+- **When the last twelve go**: past the turning point (a hull bar at half), at once for the Hegemony; for the Compact once it is a
+  twentieth of a bar behind, or either bar is under 0.3. Either sends them before that if it has nothing else to keep bombers out, or
+  no more than two of its eight bays stand: with none they would never leave.
+- **Two bombers least** counts the ships that break parts, not a run's or a raid's darts. With only two out, the last four
+  places are kept for the next run, so it need not wait for room.
+- **The Aegis or Tether** goes with a bombing run after 1:00, or with the next group while a run is out, which waits for room for
+  it. With §4's words alone (a run only) there was seldom room, and the Compact's left at about 4:00; now at about 1:30.
+- **You, owed a hunt, count as three breakers** in the interceptors' score, so the group comes soon, and not before all else. It
+  holds you until it is shot at, like any goal, and turns back to hunting their bombers while you are docked.
+- **It sends nothing** when no job scores above zero, and thinks again half a second later. A gun gone dark counts neither shut nor open.
+- **Repaired ships** make groups of their own under their job, and go along with the next group from any bay; a run's darts never
+  go without a ship to make the run.
+- **A bay lost** takes half its share of the reserve from the jobs with most aboard, never from the last twelve.
+- **The news**: the first side's reserve has the centre's one card, which now says whose; the other's is in the list. One line is
+  added to §6's: `INTERCEPTORS AFTER YOU`.
