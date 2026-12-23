@@ -1,13 +1,16 @@
 // `node scripts/check-pr.mjs <n>`: what a coordinating session checks in a build's PR, in at most 40 lines: its state,
 // files by area, commit authors, attribution lines, any difficulty band or performance limit changed (as the changed
-// lines), the changelog fragment and checklist line, tests added and changed, the related test files run, and what the
-// PR says it did not check. It changes nothing on GitHub. The tests run in the PR's own worktree when that is at its
-// head and clean, else in a temporary one (`npm ci`, removed afterwards). `gh` runs as PlanetPuffer.
+// lines), the changelog fragment and checklist line, tests added and changed, the related test files run, what the
+// PR says it did not check, and the GitHub suite's result for the head. It changes nothing on GitHub. The tests run in
+// the PR's own worktree when that is at its head and clean, else in a temporary one (`npm ci`, removed afterwards).
+// `gh` runs as PlanetPuffer.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { ownCheckFiles, suiteLine } from './ci-lib.mjs';
+import { github } from './github.mjs';
 import { areas, attribution, bandsRange, limitChanges, notChecked, parseDiff, relatedTests, report } from './check-pr-lib.mjs';
 import { HEAP, parseEvents } from './test-queue-lib.mjs';
 
@@ -54,7 +57,7 @@ if (!/^\d+$/.test(n ?? '')) {
   process.exit(2);
 }
 const token = exec('gh', ['auth', 'token', '--user', 'PlanetPuffer']).trim();
-const pr = JSON.parse(exec('gh', ['pr', 'view', n, '--json', 'state,mergeable,isDraft,title,headRefOid,headRefName,baseRefName,body'],
+const pr = JSON.parse(exec('gh', ['pr', 'view', n, '--json', 'state,mergeable,isDraft,title,headRefOid,headRefName,baseRefName,body,isCrossRepository'],
   { cwd: root, env: { ...process.env, GH_TOKEN: token } }));
 const head = pr.headRefOid;
 git('fetch', '-q', 'origin', pr.baseRefName, `refs/pull/${n}/head`);
@@ -104,6 +107,17 @@ try {
   done();
 }
 
+let suite;
+try {
+  suite = [suiteLine(github(root).suite(head))];
+  const own = ownCheckFiles([...status.keys()]);
+  if (pr.isCrossRepository || own.length) {
+    suite.unshift(`DO NOT TAKE ON TRUST: ${pr.isCrossRepository ? 'from a fork' : `the PR changes ${own.join(', ')}`}`);
+  }
+} catch (e) {
+  suite = [`not read: ${e.message.split('\n')[0]}`];
+}
+
 console.log(report({
   head: [
     `PR #${n}: ${pr.title}`,
@@ -111,6 +125,7 @@ console.log(report({
   ],
   sections: [
     ['files', areas(files)],
+    ['GitHub suite on this head', suite],
     ['authors', [[...authors].map(([who, k]) => `${who} (${k})`).join(', ')]],
     ['attribution lines', attribution([...commits.map(([h, , body]) => [`commit ${h}`, body]), ['PR body', pr.body]])],
     ['bands and perf limits changed', limits, true],

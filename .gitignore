@@ -5,3 +5,4 @@ dist/
 !.claude/launch.json
 saves/
 shots/
+ci-results/
