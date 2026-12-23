@@ -43,3 +43,21 @@ test("a chain's later link waits its step, grows to its end, follows its ship, a
   assert.equal(pos.getX(3), 200);
   assert.deepEqual(landed, [200]);
 });
+
+test('a bunched arc gathers its pieces at the end it is seen from, and a rim is drawn beside it', () => {
+  const scene = new Scene();
+  const pool = createJagArcs(scene, { name: 'bunched', max: 2, strands: 1, pieces: 8, sway: 0, hold: 1, bunch: 2, edge: 0.003, noise: () => 0 });
+  const from = new Vector3(), to = new Vector3(0, 0, -64), eye = new Vector3(0, 5, 5);
+  pool.add(from, to, new Color(1, 1, 1), { tail: 0 });
+  pool.add(from, to, new Color(1, 1, 1), { mirror: true });
+  pool.update(0.01, null, null, eye);
+  const at = scene.getObjectByName('bunched').geometry.attributes, z = (v) => at.position.getZ(v);
+  assert.equal(z(1), -1, 'the first piece is the shortest');
+  assert.equal(z(15), -64);
+  assert.equal(z(17), -15, 'mirrored, the last piece is');
+  assert.equal(at.color.getX(15), 0, 'and a tail of 0 runs out to nothing');
+  const rim = scene.getObjectByName('bunchedRim');
+  assert.ok(rim.visible && rim.geometry.attributes.color.getW(0) > 0.9 && rim.geometry.attributes.position.getX(0) !== 0);
+  pool.dispose();
+  assert.equal(scene.children.length, 0);
+});

@@ -2484,7 +2484,7 @@ export function createSim({
     sim.projectiles.forEachActive((b) => {
       const fl = flareOn(b.prev, b.pos, FLARE_TOUCH + b.radius, b.owner, b.owner !== 'enemy');
       if (!fl) return;
-      sim.projectiles.kill(b);
+      sim.projectiles.kill(b, b.pos);
       flareOut(fl, true);
     });
   }
@@ -8719,6 +8719,7 @@ export function createSim({
           _at.copy(_v);
           spreadDirection(_bounce.copy(b.vel).normalize().negate(), mirror.spread, reflectRng, _bounce);
           hurt(ship, b.damage * mirror.takes, _at, _w, credit(b.owner), b.damageKind, b.source);
+          sim.projectiles.mark(b, _at);
           reflectBolt(b, _at, _bounce, mirror, ship.id);
           _hitShips.fill(null, 0, n);
           return;
@@ -8729,6 +8730,7 @@ export function createSim({
           const from = sim.enemies.find((e) => e.id === b.source && e.alive), speed = b.vel.length();
           if (from && leadTarget(_at, from.flight.position, from.flight.velocity, speed, _bounce)) _bounce.sub(_at).normalize(); // where it is going
           else _bounce.copy(b.vel).normalize().negate();
+          sim.projectiles.mark(b, _at);
           reflectBolt(b, _at, _bounce, { damage: player.shield.returnShare, life: REFRACT_LIFE }, -1, 'player', kindOf('refractor'));
           emit({ type: 'refract', pos: _at.clone() });
           _hitShips.fill(null, 0, n);
@@ -8742,7 +8744,7 @@ export function createSim({
         if (yours && ship.alive && layersOf(ship) < was) sprayBurn(ship); // what a droplet hurt burns
         if (b.leaps && layersOf(oneBody(ship)) < body) { arcLeap(b, ship); b.leaps = 0; } // an arc leaps on from the first ship it hurts
         if (wall(ship) || --b.pierce <= 0) { // a ringfort's ring stops even a slug that would pierce on
-          sim.projectiles.kill(b);
+          sim.projectiles.kill(b, _at.copy(b.prev).lerp(b.pos, _hitTs[i]));
           _hitShips.fill(null, 0, n);
           return;
         }
@@ -8750,7 +8752,7 @@ export function createSim({
       _hitShips.fill(null, 0, n);
       if (stopT === Infinity) return;
 
-      sim.projectiles.kill(b);
+      sim.projectiles.kill(b, _at.copy(b.prev).lerp(b.pos, stopT));
       if (dome) {
         stopAtDome(dome, b.prev, b.pos, stopT, _v, b.damage, b.owner);
         return;

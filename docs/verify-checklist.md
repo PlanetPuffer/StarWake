@@ -1118,11 +1118,11 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 
 - [ ] Shop, flying for a side below rank 3: the Arc caster sits in Primaries after the Needle gun, locked ("Rank 3
       first · 800"). The Ranks page lists it at rank 3 on every side's ladder. Its Loadout rows read plainly.
-- [ ] Against one ship: a muzzle flash, a spark at the target and a dry zap. The bolt itself is hardly seen from behind
-      (it is gone in a tenth of a second, end on): is that enough, or should the first strike draw lightning too?
+- [ ] Against one ship, trigger held: a violet strike from the firing muzzle to the hit, a spark there and a dry zap.
+      No strobing at 8 a second, the target still clear? On nothing it runs out dimmer toward the end of its reach.
 - [ ] Into a pack of darts or a needlefin shoal: the violet lightning jumping ship to ship, and one soft crackle after
       the zap. Readable at speed, and not too much at level 5?
-- [ ] Over bright ground (ice): the arcs wash toward white and the three colours (yours, allies', enemies') are hard
-      to tell apart. Bearable?
+- [ ] Over bright ground (ice): each arc has a darker edge in its side's colour. Yours is the palest, and your strike
+      on nothing is faint there. Good enough to tell yours, allies' and enemies' apart?
 - [ ] From sector 9, an elite strafer with `ARC`: its red arcs leaping from you to your wingmen.
 - [ ] From your rank 3, a wingman or mate carrying it: blue arcs, never onto a rival you have terms with.

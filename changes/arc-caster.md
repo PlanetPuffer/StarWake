@@ -1,7 +1,7 @@
 ### Added
 
 - **The Arc caster.** A new primary for every side's pilot, sold from rank 3 with the side you fly for, for 800
-  credits: a short arc of violet lightning that strikes the instant it fires, then leaps on to the enemies nearest the
+  credits: a short arc of violet lightning from your muzzle that strikes the instant it fires, then leaps on to the enemies nearest the
   one it hit (two leaps, four at level 5), each leap three quarters as strong as the one before. Energy (strong on
   shields, plain on armour). Little against one ship (48 damage a second at level 1, 108 at level 5, against the pulse
   blasters' 80 and 192) and made for swarms. A leap never crosses a shield dome, and passes over anything it could not

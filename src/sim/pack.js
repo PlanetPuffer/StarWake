@@ -192,7 +192,7 @@ export function createPack(sim, { params, floor, bolt, emit }) {
         if (_mid.copy(b.prev).add(b.pos).multiplyScalar(0.5).distanceTo(bound) > spread + step + DRONE.radius + b.radius) return;
         for (const d of drones) {
           if (!d.alive || d.index === MODULE_DRONE || segmentSphereHit(b.prev, b.pos, d.pos, DRONE.radius + b.radius) === null) continue;
-          sim.projectiles.kill(b);
+          sim.projectiles.kill(b, b.pos);
           if (++d.hits >= DRONE.bolts) down(d);
           return;
         }

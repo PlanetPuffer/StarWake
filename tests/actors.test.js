@@ -483,3 +483,23 @@ test('through a leviathan\'s tell its head lights up as its nodes and body go da
   assert.ok(told[1] < 0.1 * before[1], `a node ${before[1].toFixed(1)} to ${told[1].toFixed(1)}`);
   actors.dispose();
 });
+
+test("an arc bolt's strike is drawn from the gun to where it ran out, once", () => {
+  const sim = arena();
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  frame(actors, DT);
+  const strikes = root.getObjectByName('strikeArcs');
+  assert.ok(!strikes.visible);
+  const at = sim.player.flight.position;
+  sim.projectiles.spawn({ pos: at.clone(), vel: new THREE.Vector3(0, 0, -4000), damage: 8, owner: 'player', life: 0.08, radius: 0.6, kind: 'arc' });
+  for (let i = 0; i < 6; i++) step(sim, actors);
+  frame(actors, 7 * DT);
+  assert.ok(strikes.visible, 'not drawn');
+  const p = strikes.geometry.attributes.position;
+  let far = 0;
+  for (let i = 0; i < p.count; i++) far = Math.max(far, at.z - p.getZ(i));
+  assert.ok(far > 250, `it reaches ${far}`);
+  for (let i = 0; i < 30; i++) frame(actors, (8 + i) * DT);
+  assert.ok(!strikes.visible, 'drawn again from the same record');
+});

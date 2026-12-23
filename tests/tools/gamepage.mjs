@@ -98,7 +98,7 @@ export const SCENES = {
     sw.advance(1.2);
     sw.input.fire = false;
   }`),
-  arc: SPACE('belt', 6, `{ // every arc of the Arc caster's pool drawn at once, through a pack of up to 10 darts 170 ahead
+  arc: SPACE('belt', 6, `{ // every arc of the Arc caster's pools drawn at once, through a pack of up to 10 darts 170 ahead
     const s = sw.sim, f = s.player.flight, V = f.position.constructor, fwd = new V(0, 0, -1).applyQuaternion(f.quaternion);
     for (const e of s.enemies) e.alive = false;
     sw.advance(1 / 60);
@@ -114,8 +114,12 @@ export const SCENES = {
       const at = darts[i % darts.length].flight.position, dir = at.clone().sub(f.position).normalize();
       s.projectiles.spawn({ pos: at.clone().addScaledVector(dir, -20), vel: dir.multiplyScalar(4000), damage: 13.5, owner: 'player', life: 0.1, radius: 0.6, kind: 'arc', damageKind: 'energy', leaps: 4, leap: 160, falloff: 0.75 });
     }
+    for (let i = 0; i < 24; i++) { // and the strikes' pool: bolts that run out on nothing
+      const dir = fwd.clone().add(new V((i % 6) * 0.08 - 0.2, Math.floor(i / 6) * 0.08 - 0.16, 0).applyQuaternion(f.quaternion)).normalize();
+      s.projectiles.spawn({ pos: f.position.clone().addScaledVector(dir, 8), vel: dir.multiplyScalar(4000), damage: 8, owner: 'player', life: 0.01, radius: 0.6, kind: 'arc' });
+    }
     sw.advance(1 / 60);
-    if (!sw.gfx.scene.getObjectByName('leapArcs')?.visible) throw new Error('no arcs');
+    for (const name of ['leapArcs', 'strikeArcs']) if (!sw.gfx.scene.getObjectByName(name)?.visible) throw new Error('no ' + name);
   }`),
   blasts: SPACE('belt', 4, `{ // a dozen ships blown up in your face
     const f = sw.sim.player.flight, V = f.position.constructor;

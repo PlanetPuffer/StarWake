@@ -1920,8 +1920,8 @@ it), and add new deferred findings here in the PR that defers them.
 - **Leaps ignore capital hulls and the ground,** as they ignore rocks: one can strike an open part no shot could reach
   from that side.
 - **The hit that jams a gear restores its hull, so it starts no chain** (nor does any hit answered by a refill).
-- **The arcs wash toward white over bright ground** (ice), so the side colours are hard to tell apart there; lowering
-  their brightness made them faint in space and did not help on ice.
+- **Over bright ground (ice) your arcs stay pale.** Each arc has a rim in its side's colour, which keeps allies' blue
+  and enemies' red clear; your own leaps' glow still washes toward lilac white, and your strike on nothing is faint.
 - **Merging with the penetration missile (PR #329):** its `src/render/chainarc.js` draws the same kind of jagged line
   as `src/render/jagarcs.js`. Whichever lands second should make chainarc a call to `createJagArcs` (its 16 arcs, 3
   strands, 12 pieces, grow 0.08, hold 0.45, step 0.08, amber, and a `Math.random` noise) and delete the copy.

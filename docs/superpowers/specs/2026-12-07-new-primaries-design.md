@@ -890,6 +890,10 @@ figures, with and without squadron mates.
   (`tests/tools/wingfire.mjs`, paired fight by fight) an uncut wing shot down x1.28 (elite) and x1.24 (regular mates)
   what it does on the roster three. With the cut: x1.03 (elite), x1.06 (rookie and regular mates), x1.08 (veteran).
   The roster guns span x0.62 (scatter) to x1.25 (rail). `ELITE_WING_FIRE` and `MATE_FIRE` stand.
-- The look: each leap holds 0.08 s and fades. The bolt is as specced, a short spark: end on, it is hardly seen.
+- The look: each leap holds 0.08 s and fades. The specced spark alone is hardly seen end on, so the first strike is
+  drawn as lightning too: from the muzzle that fired to where the bolt ended, thinner and dimmer than a leap, held 0.14 s
+  (past the next shot, so a held trigger does not strobe); a bolt that hits nothing runs out dimmer to the end of its
+  reach. The pool keeps where each arc bolt went for this (`projectiles.js` `strikes`, read by the view only). Every
+  arc has a rim in its side's colour laid over the picture, so the three still tell apart over ice.
 - Boss fights have the arc among their loadouts (`tests/bosstimekit.js`); every boss stays in its band.
 - The Beam carbine redesign (PR 4) is not built, so nothing here assumes it.

@@ -4,6 +4,8 @@ import { Vector3 } from 'three';
 import { targetable } from './ai.js';
 import { offHeading, turnToward } from './steer.js';
 
+const STRIKES = 64; // more than end between two frames
+
 export function createProjectiles(max = 400) {
   const slots = Array.from({ length: max }, (_, index) => ({
     // serial counts the spawns into this slot, so a view can tell a new occupant from the one before it.
@@ -21,8 +23,25 @@ export function createProjectiles(max = 400) {
     // chased), `turn` radians a second at most, while it lies within `seek` radians of its heading. null: none.
     target: null, targetId: -1, turn: 0, seek: 0,
     leaps: 0, leap: 0, falloff: 0, // an arc's leaps from the first ship it hurts (see arc.js); 0: none
+    origin: new Vector3(), turned: false, // where it was fired from, or turned back at (see `strikes`)
   }));
   const free = slots.slice().reverse();
+  // Where each arc bolt went, for the view to draw as lightning (nothing in the sim reads it): the last STRIKES of them
+  // in a ring, `count` all there have been. `hit`: something ended it at `to`, else it ran out or was swept away.
+  const strikes = {
+    count: 0,
+    ring: Array.from({ length: STRIKES }, () => ({ from: new Vector3(), to: new Vector3(), owner: 'player', source: -1, serial: 0, hit: false, turned: false })),
+  };
+  function strike(s, to, hit) {
+    const k = strikes.ring[strikes.count++ % STRIKES];
+    k.from.copy(s.origin);
+    k.to.copy(to);
+    k.owner = s.owner;
+    k.source = s.source;
+    k.serial = s.serial;
+    k.hit = hit;
+    k.turned = s.turned;
+  }
 
   /**
    * A dart curves toward its target's position by at most turn·dt, at its own speed, while that is the same live,
@@ -41,6 +60,7 @@ export function createProjectiles(max = 400) {
   const api = {
     max,
     activeCount: 0,
+    strikes,
     spawn({ pos, vel, damage, owner, life, radius, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, leaps = 0, leap = 0, falloff = 0, burst = 0, clearOf = null }) {
       const s = free.pop();
       if (!s) return false;
@@ -68,11 +88,22 @@ export function createProjectiles(max = 400) {
       s.leaps = leaps;
       s.leap = leap;
       s.falloff = falloff;
+      s.origin.copy(pos);
+      s.turned = false;
       api.activeCount++;
       return true;
     },
-    kill(s) {
+    /** Pool slot `s` turned back at `at`: the strike ends there, and its way back starts there. */
+    mark(s, at) {
+      if (s.kind !== 'arc') return;
+      strike(s, at, true);
+      s.origin.copy(at);
+      s.turned = true;
+    },
+    /** End pool slot `s`: `at` what stopped it, where (null: nothing did). */
+    kill(s, at = null) {
       if (!s.active) return;
+      if (s.kind === 'arc') strike(s, at ?? s.pos, at !== null);
       s.active = false;
       s.target = null;
       free.push(s);
@@ -83,6 +114,7 @@ export function createProjectiles(max = 400) {
         if (!s.active) continue;
         s.life -= dt;
         if (s.life <= 0) {
+          if (s.kind === 'arc') s.pos.addScaledVector(s.vel, Math.max(0, s.life + dt)); // drawn out to the end of its reach, not its last step
           api.kill(s);
           continue;
         }

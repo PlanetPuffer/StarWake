@@ -711,6 +711,23 @@ const ARC_UNTIL = ({ fire = false, owner = 'player', from = null, to = 0, bolt =
   return 'FAIL: no arc';
 })()`;
 
+/** `frames` frames of your own trigger held, your ship and the held ships where they were. */
+const ARC_FIRE = (frames) => `(() => {
+  const f = starwake.sim.player.flight;
+  for (let i = 0; i < ${frames}; i++) {
+    starwake.input.fire = true;
+    for (const { e, at } of window.__held) { e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.stun = 100; }
+    f.position.copy(window.__you.at); f.quaternion.copy(window.__you.facing); f.velocity.set(0, 0, 0);
+    starwake.advance(1 / 60);
+  }
+  return 'fired';
+})()`;
+/** A held trigger on `darts`, four frames 1/60 s apart: what strobes or hides the target only shows in sequence. */
+const ARC_FRAMES = (label, darts) => [
+  { call: ARC_HELD(darts) }, { call: ARC_FIRE(40) },
+  ...['a', 'b', 'c', 'd'].flatMap((k) => [{ shot: `${label}-${k}` }, { call: ARC_FIRE(1) }]),
+];
+
 /** The pictures over one backdrop: your bolt at one dart, your leaps through five, a wingman's and an enemy's. */
 const ARC_SHOTS = (label, over = []) => {
   const one = [[170, 0, -4]], pack = [[170, 0, -4], [185, 55, 8], [215, -70, 14], [240, 25, -30], [280, 90, 28]];
@@ -721,6 +738,7 @@ const ARC_SHOTS = (label, over = []) => {
     { call: ARC_HELD(pack) }, { call: ARC_UNTIL({ fire: true }) }, { shot: `${label}-2-jumping` },
     { call: ARC_HELD(pack, [[60, -45, -6]]) }, { call: ARC_UNTIL({ owner: 'wing', from: 5 }) }, { shot: `${label}-3-wingman` },
     { call: ARC_HELD([[200, 0, 20]], [[75, -55, 0], [110, 45, 10]]) }, { call: ARC_UNTIL({ owner: 'enemy', from: 0, to: null }) }, { shot: `${label}-4-enemy` },
+    ...ARC_FRAMES(`${label}-5-held`, one), ...ARC_FRAMES(`${label}-6-nothing`, []).slice(0, 4),
   ];
 };
 
