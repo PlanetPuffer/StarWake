@@ -10,7 +10,7 @@ import {
 import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEARS, hullGap } from '../src/sim/boss.js';
 import { SEAL_TIME } from '../src/sim/staying.js';
 import { ACID_FIRST, ACID_LOB, ACID_STREAM, ACID_TELL, BROOD_FIRST, CLUTCH_FIRST, ROLE_STATS, SAC_TELL, SHOAL_RUN, SHOAL_SIZE, targetable } from '../src/sim/ai.js';
-import { CLOUD_LIFE, LOB_PUFF } from '../src/sim/cloud.js';
+import { CLING, CLOUD_LIFE, LOB_PUFF } from '../src/sim/cloud.js';
 import { bossPool } from '../src/sim/run.js';
 import { bossBar } from '../src/ui/hud.js';
 import { DT, arena, controls, landed } from './simkit.js';
@@ -945,7 +945,9 @@ test('the stream hurts a drifter it crosses once a stream, 25 × the damage scal
     const hull = sim.player.dmg.hull, fly = cruising(sim);
     fly();
     steps(sim, ACID_STREAM.time + 0.2, fly);
-    assert.ok(Math.abs(hull - sim.player.dmg.hull - ACID_STREAM.damage * sim.difficulty.damage) < 1e-6, `hurt ${hull - sim.player.dmg.hull}`);
+    const clung = CLOUD_DPS * CLING.share * (CLING.time - sim.player.acid); // and its acid clings from then on
+    assert.ok(sim.player.acid > 0 && clung > 0);
+    assert.ok(Math.abs(hull - sim.player.dmg.hull - (ACID_STREAM.damage + clung) * sim.difficulty.damage) < 1e-6, `hurt ${hull - sim.player.dmg.hull}`);
     assert.equal(sim.hurtYou.by, boss.id, 'it is who shot you last (a guardian mate\'s charge)');
   }
   {
@@ -1039,7 +1041,7 @@ test('killed mid-stream, its stream ends, and its lobs in flight go with it unbu
 
 // ---------- its lobs and stream drawn ----------
 
-test("its lob draws among the leviathan's globs, ACID_LOB.size times as big", async () => {
+test("its lob draws among the leviathan's globs, each about 7 across", async () => {
   const { Group, Matrix4, Vector3: V } = await import('three');
   const { createEffects } = await import('../src/render/effects.js');
   const { createOrdnanceView } = await import('../src/render/ordnance.js');
@@ -1055,10 +1057,11 @@ test("its lob draws among the leviathan's globs, ACID_LOB.size times as big", as
     const m = new Matrix4();
     globs.getMatrixAt(0, m);
     ord.kill(o);
-    return new V().setFromMatrixScale(m).x;
+    globs.geometry.computeBoundingSphere();
+    return globs.geometry.boundingSphere.radius * new V().setFromMatrixScale(m).x;
   };
-  const glob = drawn({ fuse: 4 }), lob = drawn({ fuse: ACID_LOB.fuse, blast: ACID_LOB.blast });
-  assert.ok(Math.abs(lob / glob - ACID_LOB.size) < 1e-6, `${lob / glob} times`);
+  const across = 2 * drawn({ fuse: ACID_LOB.fuse, blast: ACID_LOB.blast });
+  assert.ok(across > 5.5 && across < 8.7, `${across.toFixed(1)} across`); // it wobbles
   view.dispose();
 });
 

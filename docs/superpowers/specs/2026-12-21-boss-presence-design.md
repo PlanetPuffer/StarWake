@@ -407,3 +407,7 @@ the dreadnought's build takes `src/sim/course.js` as it is, with a `course` of i
   | 1 | 33 to 44 → 31 to 43 | 42 → 39 | 65 → 69 |
   | 12 | 37 to 57 → 38 to 50 | 51 → 45 | 98 → 80 |
 
+## Built: step 4, the leviathan's attacks (`leviathan-offence`)
+
+The offence spec's PR 2: its Built section there has the attacks, the numbers and where it left the spec. The
+leviathan's staying power is as PR 1 left it, its hull 1,480 for 1,600 so its fight is no longer than it was.

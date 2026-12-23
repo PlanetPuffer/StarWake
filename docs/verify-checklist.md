@@ -390,6 +390,12 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       and from 200, does each read as a warship with some lights on, not an apartment block and not dead; is the
       Hegemony's shape clear on its shaded side; at battle stations, is the dim red at the bays and bridge enough warning; crippled and falling, does the power dying read; the Meridian's sunlit side, too glary?
 - [ ] A raid's frame rate and the Mac's heat alongside a capital on High, against before.
+- [ ] Capital damage in motion (a raid, Tab+Z, each design; then a battle, Tab+X): break parts and fly off to 500 and
+      more, on the lit and the shaded side. Do the fires and smoke move like fire; is a finished section plain; is
+      anything too orange? Close by: the torn edge, the crew that comes out after a few seconds, its welding.
+- [ ] A capital falling (a battle, wear its bar down; a raid's finisher): the power going section by section, the
+      pods streaming off both flanks and flying on after the split. Are pods ever taken for missiles or enemy fire? Fly
+      through them: they slide aside. The same at Low.
 
 ## Sector environments
 
@@ -969,6 +975,18 @@ In a capital raid (Tab+Z), against a boss (its Tab key) and over a city (L to a 
 - [ ] `SHIELDED`, `DOOR SHUT`, `DOMED`, `FAR SIDE`: read at a glance, and is the dashed bracket clear enough?
 - [ ] A fighter passing in front of a shielded turret: does your lock stay on the fighter?
 - [ ] A ship flying behind a hull or a hill: is losing it after most of a second right, or annoying?
+
+## The leviathan and clinging acid (leviathan-offence)
+
+Tab+- brings a leviathan.
+
+- [ ] The lunge: when it stops and goes dark but for its jaws, do you see it in time, and know which way to turn?
+- [ ] The rising growl: heard over the fight, and not annoying by the tenth time?
+- [ ] Does the strike feel like a proper boss's heavy hit?
+- [ ] ACID on the shield gauge and the green fumes on your ship: is it plain why your shield is not coming back?
+- [ ] The globs: is it worth shooting them far off, and are the clouds they leave fair?
+- [ ] In its frenzy (all four nodes gone) it lunges twice: exciting, or too much?
+- [ ] Do not dodge for a while: a stock ship lasts about 15 to 25 seconds. Right for this boss?
 
 ## The capital raid's look (raid-look)
 

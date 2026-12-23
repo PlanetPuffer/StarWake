@@ -1804,6 +1804,12 @@ it), and add new deferred findings here in the PR that defers them.
 - A hidden part is placed by the way it faces (`markSide`), so the coolant line at the fore end of the Bastion's canyon,
   which faces aft, reads `AT THE STERN`.
 
+## The leviathan's offence (its PR's review, deferred)
+
+- Wingmen inside a leviathan glob's burst now take its blast, where a glob used to strike one ship. By reading, not
+  measured: `wingshare.mjs` flies squadron sectors, which have no boss.
+- The aegis bubble soaks clinging acid, so a shield refills under it while the gauge says ACID (as under any drain).
+
 ## The fleet (fleet war build 2)
 
 - Two ships of a group flying together have their job marks' words one over the other (`BREAKER` on `BREAKER`).
@@ -1812,7 +1818,8 @@ it), and add new deferred findings here in the PR that defers them.
 - A repaired ship waits for its own bay's turn (up to eight groups, near two minutes), so few fly twice.
 - A battle pays more than it did (see the design's Built: build 2): build 4 sets the win rates and should set the pay with them.
 
-## Capital raid look (PR 5, deferred)
+## Capital damage (living capitals PR 3)
 
-- From far off, a Bastion's dead section is told by less light and colour alone; it has no mark as strong as the
-  Meridian's sleeve.
+- An ordinary hull hit leaves no mark on a capital, only a broken part does; a broadside's blast leaves none either.
+- Bays and the Bastion's engines are never crewed at their breach: there is nothing there to stand on.
+- A breach that opens within 2 s of another burning out can take its place, so that one goes out at once.

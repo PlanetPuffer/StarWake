@@ -2,7 +2,8 @@
 // small windows in a few groups on a mostly plain hull (one draw: each row a strip, its panes, shutters and the alarm
 // cut in the shader),
 // the insides of its bays (one merged mesh), its lamps (one draw of points), and the state it is in (§4: at rest, on
-// watch, battle stations, damaged, crippled, falling), worked out each frame from the sim. Show only: it reads the sim
+// watch, battle stations, damaged, crippled, falling), worked out each frame from the sim; what burns where its parts
+// broke is breach.js's, drawn in the same draws. Show only: it reads the sim
 // and never writes to it, and its variety is a hash of its own, never a stream of the run. Nothing is allocated a frame.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -12,6 +13,7 @@ import { arriving } from '../sim/hyperspace.js';
 import { hostile } from '../sim/sides.js';
 import { BROADSIDE_EVERY, CORE_WINDOW } from '../sim/capitalfight.js';
 import { FILL_FACING, addFill } from './fill.js';
+import { BREACH, CREW_FROM, CREW_VERTEX, FIRE, FIRE_LIGHT, FIRE_VERTEX, breachUniforms, createBreaches, layCrews } from './breach.js';
 
 /**
  * What is laid flat on the hull stands in layers, each this far over the one under it: more than a 24-bit depth buffer
@@ -85,6 +87,7 @@ export function lifeUniforms(plan, hull) {
     uBayOn: { value: new Float32Array(MAX_BAYS).fill(1) },
     uBayOpen: { value: new Float32Array(MAX_BAYS).fill(plan.doors.length ? 0 : 1) },
     uLamp: { value: 1 },
+    ...breachUniforms(),
   };
 }
 
@@ -117,15 +120,15 @@ function windowPatch(shader) {
   shader.uniforms.uPitch = { value: look.pitch };
   shader.uniforms.uLook = { value: new THREE.Vector3(look.glass, look.shutter, look.glow) };
   shader.uniforms.uShare = { value: new THREE.Vector2(look.share, look.rooms) };
-  shader.vertexShader = patch(shader.vertexShader, '#include <common>', '#include <common>\nattribute vec4 aStrip;\nvarying vec4 vStrip;\nvarying float vShipZ;');
-  shader.vertexShader = patch(shader.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvStrip = aStrip;\nvShipZ = position.z;');
+  shader.vertexShader = patch(shader.vertexShader, '#include <common>', '#include <common>\nattribute vec4 aStrip;\nvarying vec4 vStrip;\nvarying vec3 vShipAt;');
+  shader.vertexShader = patch(shader.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvStrip = aStrip;\nvShipAt = position;');
   shader.fragmentShader = patch(shader.fragmentShader, '#include <common>', `#include <common>
 varying vec4 vStrip;
-varying float vShipZ;
+varying vec3 vShipAt;
 uniform float uTime, uShut, uRed, uPeople, uPitch;
 uniform vec3 uWindow, uTint;
 uniform vec3 uLook;
-uniform vec2 uShare;${POWER}${HASH}`);
+uniform vec2 uShare;${POWER}${HASH}${BREACH}`);
   // A strip: aStrip is (units along its row, 0 at its foot to 1 at its head, its row's number — 100 more where the
   // alarm shows under it — and its shutter's delay). Only the window panes and that alarm are drawn, so the hull's own
   // plating shows between them; smaller than a few pixels, a pane fades to its share of the pitch.
@@ -156,7 +159,8 @@ uniform vec2 uShare;${POWER}${HASH}`);
       lit *= 1.0 - 0.85 * max( body, head );
     }
     float shut = step( vStrip.w + 1e-4, uShut ); // the wave of shutters
-    float power = sectionPower( vShipZ );
+    vec4 breach = breachAt( vShipAt, uTime );
+    float power = sectionPower( vShipAt.z ) * ( 1.0 - breach.x ); // none where the hull is burnt
     vec3 wall = diffuseColor.rgb;
     float slit = 1.0 - smoothstep( 0.52 - av, 0.52 + av, v ); // the sill a shutter leaves lit
     diffuseColor.rgb = wall * mix( uLook.x, uLook.y, shut );
@@ -165,7 +169,7 @@ uniform vec2 uShare;${POWER}${HASH}`);
     float bar = alarm * shut * uRed * power * smoothstep( 0.06 - av, 0.06 + av, v ) * ( 1.0 - smoothstep( 0.26 - av, 0.26 + av, v ) );
     diffuseColor.rgb *= 1.0 - bar;
     windowGlow = mix( windowGlow, vec3( 0.5, 0.07, 0.04 ), bar );
-    diffuseColor.a = max( pane, bar );
+    diffuseColor.a = max( pane, bar ) * ( 1.0 - smoothstep( 0.3, 0.8, breach.x ) );
   }`);
   shader.fragmentShader = patch(shader.fragmentShader, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += windowGlow;');
 }
@@ -421,10 +425,11 @@ function parked(batch, k, x, y, z, s, len, c) {
 /**
  * The insides of `plan`'s bays, one geometry: a back wall with a deck office over its hatch, ceiling lamps, strip lights
  * down the sides, a floor with a marked lane, crates, crew, and with `craft` two parked fighters and a shuttle (without:
- * one carrying its parts, whose bays are targets, so nothing there looks like a ship). Without `high` no crates or crew. The middle of the floor, 8 either
+ * one carrying its parts, whose bays are targets, so nothing there looks like a ship). Without `high` no crates or crew. With
+ * `crews` the figures that work at its breaches are in it too (see breach.js). The middle of the floor, 8 either
  * side, is left free: you land there.
  */
-export function buildBays(plan, craft = true, high = true) {
+export function buildBays(plan, craft = true, high = true, crews = false) {
   const c = BAY_COLORS[plan.design], batch = boxBatch();
   plan.bays.forEach((bay, k) => {
     const [cx, cy, cz] = bay.center, [hx, hy, hz] = bay.half, s = bay.open[0];
@@ -481,6 +486,7 @@ export function buildBays(plan, craft = true, high = true) {
       flat(d + 0.32, floor + 2.6, z, 0.07, 0.12, 0.12, c.lamp, 1.8, walk);
     }
   });
+  if (crews && high) layCrews(batch, c);
   return mergeGeometries(batch.out);
 }
 
@@ -490,25 +496,29 @@ function bayPatch(shader) {
 attribute vec2 aBay;
 attribute vec3 aMove;
 varying vec2 vBay;
-varying float vShipZ;
-uniform float uTime;`);
+varying vec3 vShipAt;
+uniform float uTime;${CREW_VERTEX}`);
   shader.vertexShader = patch(shader.vertexShader, '#include <begin_vertex>', `#include <begin_vertex>
 vBay = aBay;
-vShipZ = position.z;
-transformed.xz += aMove.xy * sin( uTime * 0.45 + aMove.z );`);
+vShipAt = position;
+transformed.xz += aMove.xy * sin( uTime * 0.45 + aMove.z );
+if ( aBay.y > ${CREW_FROM - 0.5} ) transformed = crewAt( position, int( aBay.y + 0.5 ) - ${CREW_FROM}, uTime );`);
   shader.fragmentShader = patch(shader.fragmentShader, '#include <common>', `#include <common>
 varying vec2 vBay;
-varying float vShipZ;
-uniform float uRed;
-uniform float uBayOn[ ${MAX_BAYS} ];${POWER}`);
-  // Lit by its own lamps: brighter for a light source; red and dim at battle stations, dark with no power or destroyed.
+varying vec3 vShipAt;
+uniform float uRed, uTime;
+uniform float uBayOn[ ${MAX_BAYS} ];${POWER}${BREACH}`);
+  // Lit by its own lamps: brighter for a light source; red and dim at battle stations, dark with no power or destroyed (then lit by its fire).
   shader.fragmentShader = patch(shader.fragmentShader, '#include <color_fragment>', `#include <color_fragment>
-  {
+  if ( vBay.y > ${CREW_FROM - 0.5} ) diffuseColor.rgb *= 0.75; // a breach's crew, lit by their own lamps
+  else {
     diffuseColor.rgb *= 1.0 + vBay.x;
+    vec3 paint = diffuseColor.rgb;
     float lum = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) );
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.85, 0.17, 0.11 ) * lum, 0.7 * uRed );
     float on = uBayOn[ int( vBay.y + 0.5 ) ];
-    diffuseColor.rgb *= mix( 0.07, 1.0, sectionPower( vShipZ ) * on );
+    diffuseColor.rgb *= mix( 0.07, 1.0, sectionPower( vShipAt.z ) * on );
+    if ( on < 0.5 ) diffuseColor.rgb += paint * ${FIRE_LIGHT} * 1.3 * breachAt( vShipAt, uTime ).w; // gutted, and burning
   }`);
 }
 
@@ -575,11 +585,34 @@ attribute float aSize, aKind, aPhase, aBay;
 uniform float uTime, uLamp, uScale;
 uniform float uBayOn[ ${MAX_BAYS} ], uBayOpen[ ${MAX_BAYS} ];
 varying vec3 vLamp;
-${POWER}
+varying float vCover, vSoft;
+${POWER}${FIRE_VERTEX}
 #include <common>
 #include <fog_pars_vertex>
 void main() {
-  vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
+  vec4 mvPosition;
+  vCover = 0.0;
+  vSoft = 0.35;
+  if ( aKind > ${FIRE.smoke - 0.5} ) { // a breach's fire: placed, sized and lit by its age
+    vec4 p = firePoint( position, aKind, aPhase, int( aBay + 0.5 ), uTime, vLamp, vCover );
+    mvPosition = modelViewMatrix * vec4( p.xyz, 1.0 );
+    float dist = max( -mvPosition.z, 0.1 ), px = p.w * aSize * uScale / dist;
+    float most = 0.45 * uScale, near = smoothstep( 12.0, 45.0, dist ); // never a screenful: it thins as you fly into it
+    float shown = aKind > ${FIRE.weld - 0.5} ? clamp( px / 2.5, 0.0, 1.0 ) : near;
+    if ( aKind < ${FIRE.flame + 0.5} ) vSoft = 0.0;
+    if ( aKind < ${FIRE.flame + 0.5} ) { // from far off a fire is drawn bigger and brighter than it is, so it still reads
+      float off = smoothstep( 180.0, 900.0, dist );
+      px *= 1.0 + 0.7 * off;
+      if ( aKind > ${FIRE.smoke + 0.5} ) vLamp *= 1.0 + 1.6 * off;
+    }
+    vLamp *= shown;
+    vCover *= shown;
+    gl_PointSize = p.w > 0.0 && -mvPosition.z > 1.0 ? clamp( px, 2.5, most ) : 0.0;
+    gl_Position = p.w > 0.0 ? projectionMatrix * mvPosition : vec4( 2.0, 2.0, 2.0, 1.0 );
+    #include <fog_vertex>
+    return;
+  }
+  mvPosition = modelViewMatrix * vec4( position, 1.0 );
   float on = 1.0;
   if ( aKind < 0.5 ) on = uLamp; // a marker: the flash the hull's clock is in
   else if ( aKind < 1.5 ) on = 0.8;
@@ -599,13 +632,16 @@ void main() {
 }`;
 const lampFragment = `
 varying vec3 vLamp;
+varying float vCover; // how much of what is behind it it hides: a lamp or a flame none, smoke most
+varying float vSoft;  // how far out it is whole
 #include <common>
 #include <fog_pars_fragment>
 void main() {
   float r = length( gl_PointCoord - 0.5 ) * 2.0;
-  float a = 1.0 - smoothstep( 0.35, 1.0, r );
+  if ( r >= 1.0 ) discard;
+  float a = vCover > 0.0 ? ( 1.0 - r * r ) * ( 1.0 - r * r ) : 1.0 - smoothstep( vSoft, 1.0, r );
   if ( a <= 0.0 ) discard;
-  gl_FragColor = vec4( vLamp, a );
+  gl_FragColor = vec4( vLamp, 1.0 );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #ifdef USE_FOG
@@ -614,8 +650,9 @@ void main() {
     #else
       float thin = smoothstep( fogNear, fogFar, vFogDepth );
     #endif
-    gl_FragColor.a *= 1.0 - thin;
+    a *= 1.0 - thin;
   #endif
+  gl_FragColor = vec4( gl_FragColor.rgb * a, a * vCover );
 }`;
 
 const _view = new THREE.Vector4();
@@ -624,8 +661,11 @@ function lampScale(renderer, scene, camera) {
   this.material.uniforms.uScale.value = _view.w * 0.5 * camera.projectionMatrix.elements[5];
 }
 
-/** Every lamp of `list` in one draw of points, lit by `uniforms`. */
-export function buildLamps(list, uniforms) {
+/**
+ * Every lamp of `list` in one draw of points, lit by `uniforms`: a ship's lamps, and the fires its breaches may need
+ * (see breach.js firePoints), `reach` its hull's.
+ */
+export function buildLamps(list, uniforms, reach) {
   const n = list.length, pos = new Float32Array(3 * n), col = new Float32Array(3 * n), size = new Float32Array(n), kind = new Float32Array(n), phase = new Float32Array(n), bay = new Float32Array(n), c = new THREE.Color();
   list.forEach((l, i) => {
     pos.set(l.pos, 3 * i);
@@ -640,9 +680,11 @@ export function buildLamps(list, uniforms) {
   const material = new THREE.ShaderMaterial({
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uScale: { value: 500 } },
     vertexShader: lampVertex, fragmentShader: lampFragment, vertexColors: true, fog: true,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    transparent: true, depthWrite: false, toneMapped: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, // light adds, smoke covers
   });
   Object.assign(material.uniforms, uniforms); // shared, not copies: the ship's own
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), reach + 100); // its lead-in lights and its fires' smoke stand off it
   const points = new THREE.Points(g, material);
   points.name = 'lamps';
   points.onBeforeRender = lampScale;
@@ -711,10 +753,13 @@ export function createLife(cap, uniforms, { atRest = false } = {}) {
   const crippleRank = order((i) => scatter(i + 5));
   const fallRank = order((i) => Math.abs(mid(i) - cap.plan.core[2]) + i * 1e-3);
   const hurt = new Uint8Array(SECTIONS); // the sections with a part down
+  const breaches = createBreaches(cap, uniforms);
   let last = null, crippledAt = null, fallenAt = null;
   const deadAt = [null, null, null]; // when each of its sections fell
   const life = {
     state: 'rest',
+    /** A ring has torn loose (see capital.js stripRing): the breaches on it go with it. */
+    tear: breaches.tear,
     hear(ev, time) {
       if (ev.type === 'broadside' && (ev.id === cap.id || ev.target === cap.id)) {
         let longest = 0;
@@ -735,6 +780,9 @@ export function createLife(cap, uniforms, { atRest = false } = {}) {
       uniforms.uShut.value = state === 'stations' ? Math.min(1, shut + rate) : state === 'rest' || state === 'watch' ? Math.max(0, shut - rate) : 0;
       // Red comes on at once with stations and leaves as the shutters open.
       uniforms.uRed.value = state === 'stations' ? Math.min(1, uniforms.uRed.value + 2 * dt) : Math.min(uniforms.uRed.value, uniforms.uShut.value);
+
+      // Crews are out at its breaches while it fights on; crippled or falling, nobody is.
+      if (!atRest) breaches.step(time, dt, state !== 'crippled' && state !== 'falling');
 
       hurt.fill(0);
       let any = false;
@@ -763,6 +811,7 @@ export function createLife(cap, uniforms, { atRest = false } = {}) {
         if (crippledAt !== null) {
           const left = ((crippleRank[i] + 1) * POWER_DOWN) / SECTIONS - (time - crippledAt);
           if (left <= 0) p = 0;
+          else if (left < 0.85 && left > 0.6) p *= 1.8; // it surges, stutters and dies
           else if (left < 0.6 && scatter(Math.floor(clock * FLICKER_RATE) * 3 + i) < 0.5) p *= 0.2;
         }
         if (fallenAt !== null) {

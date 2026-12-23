@@ -186,11 +186,11 @@ The owner's approved queue, in order (2026-12-07; updated at the handovers of 20
 start from the top as slots free up (never two on the same files); record a new decision here in the same PR that
 changes the queue.
 
-### Handover, 2026-12-21 (night), brought up to date 2026-12-22 (afternoon)
+### Handover, 2026-12-21 (night), brought up to date 2026-12-22 (evening)
 
 **Standing instructions from the owner, for this stretch**: merge each PR once the coordinating session has verified it
 (a difficulty band that cannot hold, or a design choice, still goes to the owner), and keep building until weekly usage
-reaches 80% (68% at 15:43 on 2026-12-22; it resets on the evening of the 24th). The 5-hour limit is the brake: start nothing new past about 80% of it. Five or six builds at
+reaches 80% (70% at 17:09 on 2026-12-22; it resets on the evening of the 24th). The 5-hour limit is the brake: start nothing new past about 80% of it. Five or six builds at
 once at most. Agents must not wait for a "quiet moment" to run the full suite: with several builds it never comes.
 
 **Merged tonight**: #243 to #248, #257 (a landing lasts a minute), #258 (capital and boss parts), #260 (High quality:
@@ -205,16 +205,17 @@ the plainer batch they asked for, "less jokey … so the texts never feel repeti
 and lamps), #290, #293 and #296 (the capital raid's PRs 1 to 3: sections and
 steps, marks and the scramble, the two finishers), #291 (perf tests
 warmed before they time), #286 (rival flights PR 2), #295 (honest targeting), #297 (fleet war build 1, read the
-fight), #298 (the dreadnought's course), #299 (the squadron duel), #300 (perf tests steady under load), and the specs #245, #249
+fight), #298 (the dreadnought's course), #299 (the squadron duel), #300 (perf tests steady under load), #302
+(fleet war build 2, the fleet), #303 (the raid's look), #304 (the leviathan's lunge and clinging acid), #306
+(living capitals PR 3, damage and death), and the specs #245, #249
 to #254, #256, #259, #261, #263.
 
 **Building now** (each in its own worktree beside this checkout):
 
 | Branch | What | Note |
 |---|---|---|
-| `war-fleet` | Fleet war build 2, the fleet: 60 a side in groups with jobs, `RESERVES OUT`, your guns at half on a battle's capital parts | in `world.js`, `battle.js`, `ai.js`; the win-rate bands are build 4's |
-| `leviathan-offence` | Boss offence PR 2 (boss presence step 4): the leviathan's attacks and clinging acid | in `boss.js`, `ai.js` |
-| `raid-look` | Capital raid PR 5, the look: shut, open and dead sections told apart; the ring run's glare | render only |
+| `war-commander` | Fleet war build 3, the commander: what each capital sends and when | in `world.js`; reports the three pilots' win rates, tuned only in build 4 |
+| `radio-nemesis` | The radio's PR 4: the score to settle, the nemesis, the hull bar | in `world.js`; its new lines go to the owner to read |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital
@@ -230,14 +231,16 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 1. *(Built: why a capital's part takes no damage, by the raid's PRs 1 and 2.)*
 2. *(Built: messages in flight, #276, and the radio's PR 1, #278.)*
 3. *(Built: boss presence PR 3, the dreadnought's course (`dreadnought-course`); PR 2, the carrier, too.)*
-4. The capital raid's PR 3, the finishers, is built (#296); PR 5 (the look) is built on `raid-look`, in review; then PR 4 (the fleet battle's
-   finishers, after fleet war build 2, which is in the same files).
+4. The capital raid's PR 3, the finishers, is built (#296); PR 5 (the look) is built (#303); then PR 4 (the fleet battle's
+   finishers), not beside a fleet war build: they share files. It also settles a dying Meridian's shields: in a battle a
+   section whose emitters stand stays shut, its sleeve whole, while the core is exposed and the ship breaks up; the shields
+   should fail then, in the rules and the picture alike.
 5. *(Rival flights PR 2 is built, #286, and the squadron duel, #299.)* Rival flights PR 3.
-6. Living capitals PR 2 and on (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283).
+6. Living capitals PR 4 (PRs 1 and 3 are built, #282, #283 and #306; PR 2 waits on the main batteries).
    *(Engine flames are built, #274.)*
-7. Fleet war builds 1 to 4 (1 is built, #297; 2 is building; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
+7. Fleet war builds 1 to 4 (1 and 2 are built, #297 and #302; 3 is building; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
-8. Hangar command PRs 1 to 3; the radio's PRs 4 to 6 (PRs 1, 2, 3 and 7 are built); the rest of the boss
+8. Hangar command PRs 1 to 3 (PR 1 before fleet war build 4); the radio's PRs 5 and 6 (PRs 1, 2, 3 and 7 are built, 4 is building); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
@@ -268,9 +271,18 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   (leave it, as the reward for a smart plan). A scripted pilot that never dodges takes less than before: 350 against 410 on a
   Meridian and 384 against 515 on a Bastion with a starting ship (three seeds, sector 8).
 - *The finishers (#296)*: is the forge too easy (a scripted pilot takes 5 to 22 s and hardly a scratch; the coordinating
-  session thinks so); is the ring run too bright to follow close to (`raid-look` is on it). Broken rings stay broken on a miss.
+  session thinks so); broken rings stay broken on a miss. The ring run's glare is
+  answered in #303.
+- *The raid's look (#303)*: is a dead Meridian section too dark close by; a dead Bastion section, subtle from far then, burns since #306.
+- *Damage and death (#306)*: are the escape pods (short amber streaks) ever taken for enemy fire; is a breach's torn edge,
+  a little drawn within 50, good enough.
+- *The fleet war (#302)*: three scripted pilots, untuned, still win 24 of 24 each (build 4's to end); unaided, one battle
+  of 96 ends past 0.15 (0.18; build 4 rebalances); the two sphere counts were set again for 36 ships, as §11 asks (1,700 and
+  2,000); the step is 1.6 to 1.8 of the 2.0 allowed, so builds 3 to 6 have little room; do six job marks help or clutter.
 - *The dreadnought (#298)*: a pilot who stays by it and never dodges loses 510, 1,112 and 1,634 hull a minute by phase (86, 282
   and 809 before): right? Its path is still near a circle.
+- *The leviathan (#304)*: a pilot who circles and never dodges loses 168, 502 and 800 hull a minute by phase (22, 55
+  and 131 before), one who sits still about 1,050: right? One who dodges loses none.
 - *The squadron duel (#299)*: scripted wins 75 / 45 / 25% (strong, average, weak; targets 70 / 50 to 55 / 30), but a strong
   pilot wins 94% of rookie duels and 55% of veteran ones; are rivals at 2.2 times the hull and shield spongy; the nine
   break-off lines, shown to the owner on 2026-12-22 and merged unless they cut any.
