@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starwake: listen</title>
+<!-- For docs/superpowers/specs/2026-12-23-sound-design.md, not game code: open sound.html in a browser. Written by build.mjs from src/. -->
+<style>
+:root { color-scheme:dark; --void:#04060c; --ink:#e6edf7; --hud:#9fe2ff; --hud-dim:rgba(159,226,255,.32); --hud-soft:rgba(159,226,255,.62); --hull:#ffb24a; --panel:rgba(6,12,22,.94); --wash:rgba(159,226,255,.07);
+  --disp:"Chakra Petch","Segoe UI",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace; }
+* { box-sizing:border-box; }
+html { scroll-padding-top:104px; }
+body { margin:0; background:var(--void); color:var(--ink); font:15px/1.45 var(--disp); }
+header { position:sticky; top:0; z-index:1; background:var(--panel); border-bottom:1px solid var(--hud-dim); padding:12px 24px 0; }
+.top { display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+h1 { margin:0; font-size:15px; font-weight:600; letter-spacing:.24em; text-transform:uppercase; }
+#status { flex:1; min-width:180px; color:var(--hud); font:13px var(--mono); }
+label { display:flex; align-items:center; gap:10px; color:var(--hud-soft); font-size:13px; }
+input[type=range] { width:150px; accent-color:var(--hud); }
+button { font:500 13px/1.2 var(--disp); color:var(--hud); background:var(--wash); border:1px solid var(--hud-dim); padding:8px 14px; cursor:pointer; }
+button:hover:not(:disabled, .play[aria-pressed=true]) { background:rgba(159,226,255,.16); border-color:var(--hud); }
+button:focus-visible, a:focus-visible, input:focus-visible { outline:2px solid var(--hud); outline-offset:2px; }
+button:disabled { opacity:.45; cursor:default; }
+nav { display:flex; gap:18px; overflow-x:auto; padding:9px 0 10px; }
+nav a { color:var(--hud-soft); font-size:13px; text-decoration:none; white-space:nowrap; } nav a:hover { color:var(--ink); }
+main { max-width:1080px; margin:0 auto; padding:8px 24px 80px; }
+h2 { margin:34px 0 10px; font-size:17px; font-weight:600; }
+.note { margin:-4px 0 12px; color:var(--hud-soft); font-size:14px; }
+.shared { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:12px; }
+.rows { border:1px solid var(--hud-dim); }
+.row { display:grid; grid-template-columns:220px 1fr; gap:8px 16px; align-items:center; padding:9px 14px; }
+.row + .row { border-top:1px solid rgba(159,226,255,.12); }
+.name small { color:var(--hud-soft); margin-left:8px; font:12px var(--mono); }
+.plays { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.play { min-width:92px; } .play.now { color:var(--ink); border-style:dashed; }
+.play[aria-pressed=true] { background:var(--hud); color:var(--void); border-style:solid; }
+.silent { min-width:92px; color:var(--hud-soft); font-size:13px; }
+.more { grid-column:2; display:flex; flex-wrap:wrap; gap:8px; }
+.seg { display:flex; flex-wrap:wrap; } .seg button { background:none; color:var(--hud-soft); padding:6px 11px; font-size:12.5px; } .seg button + button { margin-left:-1px; }
+.seg button[aria-pressed=true] { background:rgba(159,226,255,.18); color:var(--ink); }
+#stop:not(:disabled) { border-color:var(--hull); color:var(--hull); }
+@media (max-width:640px) { .row { grid-template-columns:1fr; } .more { grid-column:1; } header, main { padding-left:14px; padding-right:14px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Listen</h1>
+    <span id="status" role="status">Nothing playing</span>
+    <label>Volume <input type="range" id="volume" min="0" max="100" aria-label="Volume"></label>
+    <button type="button" id="stop" disabled>Stop · Esc</button>
+  </div>
+  <nav aria-label="Parts"></nav>
+</header>
+<main></main>
+<script>
+/*BUNDLE*/
+</script>
+</body>
+</html>
