@@ -14,7 +14,7 @@ const { createRun, runSoFar } = await import('../src/sim/run.js');
 const { aboard: flownAboard, quiet } = await import('./landingkit.js');
 const { KITS } = await import('../src/sim/kits.js');
 const { mateShip } = await import('../src/sim/squadron.js');
-const { SHIPS } = await import('../src/sim/progress.js');
+const { SHIPS, chooseShip, mergeProgress } = await import('../src/sim/progress.js');
 const { focusKey } = await import('../src/ui/dockmodel.js');
 
 const noop = () => {};
@@ -546,7 +546,7 @@ test('flying for a side, the Encounters tab opens on the first side you fight, y
 
 // ---- The redesign's review fixes ----
 
-test("the Ships row pressed is always the ship viewed: after a reopen, a purchase or Fly this, the pane and the sheet agree", () => {
+test("the Ships row pressed is always the ship viewed: after a reopen, a purchase or a change of ship, the pane and the sheet agree", () => {
   const { root, dock, cat } = openShop({ credits: 99999 });
   cat('ships').click();
   const pressedShip = () => root.querySelectorAll('.shop-pick').find((p) => p.getAttribute('aria-pressed') === 'true').dataset.pick;
@@ -561,7 +561,7 @@ test("the Ships row pressed is always the ship viewed: after a reopen, a purchas
 test('focus stays on the button pressed: a row\'s buy, the pane\'s buy, and a row\'s chooser are told apart', () => {
   assert.notEqual(focusKey({ act: 'card', pick: 'item:pulse' }), focusKey({ act: 'buy', key: 'item:pulse' }));
   assert.notEqual(focusKey({ act: 'buy', key: 'item:pulse', at: 'detail' }), focusKey({ act: 'buy', key: 'item:pulse' }));
-  assert.equal(focusKey({ act: 'buy', key: 'ship:gunship', at: 'detail' }), focusKey({ act: 'choose', key: 'ship:gunship', at: 'detail' }), 'Buy turning into Fly this in the pane keeps it');
+  assert.equal(focusKey({ act: 'buy', key: 'ship:gunship', at: 'detail' }), focusKey({ act: 'loadout-ships', key: 'ship:gunship', at: 'detail' }), 'Buy turning into Choose in Loadout in the pane keeps it');
 });
 
 test('the Encounters tab opens on the first side you fight that you have met, not your own side\'s page', () => {
@@ -707,4 +707,111 @@ test('the dock opens mid-run on the run so far the run builds, with and without 
   const won = { ...run, battlesWon: { hegemony: 2 } };
   assert.ok(openMidRun(won, sim).querySelector('.dock-band'), 'with battles won');
   assert.deepEqual(runSoFar(won, sim).battlesWon, { hegemony: 2 }, 'the battles won so far match the run own');
+});
+
+// ---- Choosing your ship in the Loadout (the owner, 2026-12-23) ----
+
+/**
+ * A dock between runs on `tab`, owning the Wayfarer, the Gunship (with its own loadout) and the Shepherd, a change of
+ * ship answered as main.js answers it: the progress changed and handed back.
+ */
+function openShips({ side = 'compact', tab = 'loadout', midRun = false, aboard = false } = {}) {
+  const root = new FakeElement('aside');
+  const chosen = [];
+  const base = { ...startingProgress(1), side };
+  const { fleet } = mergeProgress({ side, fleet: { wayfarer: {}, gunship: { secondarySlots: 2 }, shepherd: {} } }, 1);
+  let progress = { ...base, items: { ...base.items, scatter: 1 }, fleet };
+  const loadouts = mergeLoadouts({ gunship: { primary: { id: 'scatter', level: 1 }, secondarySlots: 2 } }, null, progress);
+  const dock = createDock(root, {
+    tuning: TUNING_DEFAULTS, onBuy: noop, onChooseSide: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop,
+    onChooseShip: (id) => { chosen.push(id); progress = chooseShip(progress, id); dock.refresh(progress, loadouts); },
+  });
+  dock.open({ progress, loadouts, midRun, aboard, tab, run: midRun ? runSoFar(createRun(1, [], 'wayfarer', side), quiet()) : null, carrying: midRun ? [] : null });
+  const head = () => root.querySelector('.dock-band').querySelector('.sheet-head');
+  const side_ = () => root.querySelector('.loadout-side');
+  const ship = (id) => side_().querySelectorAll('.choice').find((c) => c.dataset.id === id);
+  return { root, dock, chosen, head, side: side_, ship };
+}
+
+test("the Loadout sheet's heading is a button, as a pin is: pressed when chosen, naming what it does", () => {
+  const { head, side } = openShips();
+  assert.equal(head().tagName, 'BUTTON');
+  assert.equal(head().textContent, 'WayfarerAll-rounder');
+  assert.equal(head().getAttribute('aria-pressed'), 'false');
+  assert.equal(head().getAttribute('aria-label'), 'Wayfarer, All-rounder: choose your ship');
+  head().focus();
+  head().click();
+  assert.equal(head().getAttribute('aria-pressed'), 'true');
+  assert.equal(side().querySelector('.dock-section').children[0].textContent, 'Your ship');
+  assert.equal(document.activeElement, head(), 'the focus stays on it');
+});
+
+test('the ship chosen lists the ships you own in the side column; one picked is flown at once, with its own slots and loadout', () => {
+  const { root, chosen, head, side, ship } = openShips();
+  head().click();
+  assert.deepEqual(side().querySelectorAll('.choice').map((c) => c.dataset.id), ['wayfarer', 'gunship', 'shepherd']);
+  assert.equal(ship('wayfarer').getAttribute('aria-pressed'), 'true');
+  assert.equal(ship('wayfarer').querySelector('.choice-fitted').textContent, 'Flying');
+  assert.equal(ship('wayfarer').getAttribute('aria-label'), 'Wayfarer, All-rounder, flying');
+  assert.equal(ship('gunship').querySelector('.choice-fitted'), null);
+  assert.ok(ship('gunship').querySelectorAll('.choice-stat').length > 0, 'the numbers that differ');
+  ship('gunship').focus();
+  ship('gunship').click();
+  assert.deepEqual(chosen, ['gunship']);
+  assert.equal(head().querySelector('.sheet-name').textContent, 'Gunship');
+  assert.equal(head().getAttribute('aria-pressed'), 'true', 'the list stays');
+  assert.equal(ship('gunship').querySelector('.choice-fitted').textContent, 'Flying');
+  assert.equal(document.activeElement, ship('gunship'), 'the focus stays on the ship picked');
+  const pins = root.querySelectorAll('.dock-pin');
+  assert.equal(pins.filter((p) => p.dataset.group === 'secondary').length, 2, "the gunship's slots");
+  assert.equal(pins.find((p) => p.dataset.group === 'primary').querySelector('.pin-name').textContent, 'Scatter gun', "the gunship's own loadout");
+  ship('gunship').click();
+  assert.deepEqual(chosen, ['gunship'], 'the one flown is not chosen again');
+});
+
+test('a side ship you may not fly now is listed, not to be picked, with why', () => {
+  const { head, ship } = openShips({ side: 'hegemony' });
+  head().click();
+  assert.equal(ship('shepherd').disabled, true);
+  assert.equal(ship('shepherd').querySelector('.choice-refused').textContent, 'Fly for the Compact to fly it');
+  assert.equal(ship('shepherd').getAttribute('aria-label'), 'Shepherd, Drone carrier, Fly for the Compact to fly it');
+});
+
+test("the list of ships ends in the Shop's Ships page", () => {
+  const { root, head, side } = openShips();
+  head().click();
+  const link = side().querySelector('.loadout-shop');
+  assert.equal(link.textContent, 'Get more in the Shop');
+  link.click();
+  assert.equal(root.querySelector('.shop-cat[aria-pressed="true"]').dataset.cat, 'ships');
+});
+
+test('during a run, paused or aboard, the heading is no button', () => {
+  for (const aboard of [false, true]) {
+    const { head } = openShips({ midRun: true, aboard });
+    assert.notEqual(head().tagName, 'BUTTON');
+    assert.equal(head().dataset.act, undefined);
+  }
+});
+
+test("the Shop sells only: an owned ship's button opens the Loadout with the ships listed, that ship under the focus", () => {
+  const { root, chosen, side } = openShips({ tab: 'shop' });
+  root.querySelectorAll('.shop-cat').find((c) => c.dataset.cat === 'ships').click();
+  const link = root.querySelectorAll('.shop-row').map((r) => r.querySelector('.hcard-buy')).find((b) => b.dataset.key === 'ship:gunship');
+  assert.equal(link.textContent, 'Choose in Loadout');
+  link.click();
+  assert.deepEqual(chosen, [], 'the Shop chooses nothing');
+  assert.equal(root.querySelector('.dock-tab[aria-selected="true"]').dataset.tab, 'loadout');
+  assert.equal(side().querySelector('.dock-section').children[0].textContent, 'Your ship');
+  assert.equal(document.activeElement, side().querySelectorAll('.choice').find((c) => c.dataset.id === 'gunship'));
+});
+
+test("the side column keeps its scroll while what it lists is the same, and starts at its top for another", () => {
+  const { root, head, side, ship } = openShips();
+  head().click();
+  side().scrollTop = 120;
+  ship('shepherd').click(); // a redraw of the same list
+  assert.equal(side().scrollTop, 120, 'the list jumped to its top');
+  root.querySelectorAll('.dock-pin').find((p) => p.dataset.group === 'primary').click();
+  assert.equal(side().scrollTop, 0, "a slot's choices kept the ships' scroll");
 });

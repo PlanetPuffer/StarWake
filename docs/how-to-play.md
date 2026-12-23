@@ -200,9 +200,10 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   summary shows your score, your best, and the credits earned: a tenth of the
   score, 100 per sector cleared, and the chips you picked up.
 
-Between runs you are in the dock, with the ship you are viewing beside it as
-it will launch (the one you fly, unless you pick another).
-On its **Shop** tab, credits buy ships: the **Interceptor** (fast, thin hull,
+Between runs you are in the dock. Its **Shop** tab sells, with the ship you are
+viewing beside it as it will launch (the one you fly, unless you pick another);
+which of your ships you fly is chosen on its **Loadout** tab. In the Shop,
+credits buy ships: the **Interceptor** (fast, thin hull,
 its rail and Lance reaching a third further) and the **Gunship** (slow, tough,
 no hit taking more than 20% of its hull), and once you have downed their boss
 the **Tender** (the carrier: support, its modules running longer and cutting
@@ -216,7 +217,8 @@ primary's Fire rate, Range and Damage, and its own signature track; and its
 own secondary and module slots to open. The tracks and slots belong to each
 ship, as does its loadout, while item levels are shared: pick a ship's name to
 view it and buy its upgrades, flown or not; a ship you buy starts at level 1
-with only its first slots open. Beside the cards, the ship sheet shows the
+with only its first slots open, and is not flown until you choose it (an owned
+ship's **Choose in Loadout** takes you there). Beside the cards, the ship sheet shows the
 viewed ship's role, traits and eight numbers against the fleet (with its
 chosen perks), and each track card says what its next level does. Under the
 sheet is the ship's **mastery**. A ship earns 1 for each sector it clears and
@@ -239,7 +241,12 @@ and the **scanner pulse**
 (120: every enemy marked for 10 s, at any range, a dormant mimic or veiled
 veilwing with a dashed marker, though you still have to shoot it out). Its
 **Loadout** tab (also on the pause screen) shows your ship's sheet over its blueprint, with a
-label on each slot: pick one to choose what it carries from what you own. What
+label on each slot: pick one to choose what it carries from what you own.
+Between runs the sheet's heading, your ship's name, is picked the same way: it
+lists every ship you own, each with the numbers that differ from the one you
+fly, and the one picked is flown at once, with its own slots and loadout (a
+side's ship only while you fly for that side). During a run you change ship
+only aboard your capital, from the bay panel's **Change ship**. What
 you equip shows on the ship, in flight too. Changes apply at launch, or at the
 next sector once you are flying. Under the blueprint, **Consumables** picks the
 three kinds a run carries (the Tender four): each launch takes up to 3 of each (the Tender 4) from your stock,

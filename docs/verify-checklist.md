@@ -1323,3 +1323,9 @@ its states.
 - [ ] The tone each time it goes dark and lights up: does it wear over a long run, in calm flight above all?
 - [ ] Is 2 seconds the right wait? And does the strike's 3 seconds feel long enough to be worth the hold?
 - [ ] An old save with the cloak in its Nightjar's slot: the slot is empty, and the cloak is still there for your other ships.
+
+## Choosing your ship in the Loadout (loadout-ships)
+
+- [ ] Dock, Loadout, pick your ship's name at the top: does it read as pickable, and is picking a ship (and the Shop's
+      Choose in Loadout) where you would look for it? On a narrow window the list is under the ship, as a slot's is.
+
