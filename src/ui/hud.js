@@ -211,6 +211,17 @@ export function moduleRows(player) {
   return rows;
 }
 
+/**
+ * The Shepherd's drone pips, or null on any other ship: one per drone of its bay, `true` while it is out, and `next` the
+ * share rebuilt of the one the bay is building (0 with none lost).
+ */
+export function packPips(sim) {
+  const stats = sim.ship.pack;
+  if (!stats) return null;
+  const { drones, rebuild } = sim.pack;
+  return { out: drones.slice(0, stats.count).map((d) => d.alive), next: rebuild > 0 ? 1 - rebuild / stats.rebuild : 0 };
+}
+
 /** What the module row is built from; it is rebuilt only when this changes (states and timers are drawn every frame). */
 export function moduleLayout(rows) {
   return rows.map((r) => `${r.key}:${r.id}`).join('|');
@@ -1709,6 +1720,23 @@ export function createHud(root) {
   const kitRow = el('div', 'kit-row', bay);
   const supplyBar = el('div', 'supplies', kitRow);
   const moduleBar = el('div', 'modules', kitRow);
+  const packBar = el('div', 'pack', kitRow);
+  packBar.title = 'DRONES';
+  let packUi = [];
+  function updatePack(sim) {
+    const rows = packPips(sim);
+    setHidden(packBar, !rows);
+    if (!rows) return;
+    if (packUi.length !== rows.out.length) {
+      packBar.replaceChildren();
+      packUi = rows.out.map(() => el('i', 'pack-pip', packBar));
+    }
+    const building = rows.out.indexOf(false); // the bay builds the first lost
+    rows.out.forEach((out, i) => {
+      packUi[i].classList.toggle('on', out);
+      packUi[i].style.setProperty('--built', i === building ? rows.next.toFixed(2) : '0');
+    });
+  }
   const panel = el('div', 'secondaries', bay);
   let shownLayout = '';
   let panelRows = [];
@@ -2344,6 +2372,7 @@ export function createHud(root) {
 
       updatePanel(p);
       updateModules(p);
+      updatePack(sim);
       updateSupplies(p);
       updateRoster(sim);
       cloakTint.classList.toggle('on', p.cloaked);

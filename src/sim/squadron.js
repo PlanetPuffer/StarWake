@@ -3,7 +3,7 @@
 // launches with a run and how each flies: their own player ship and look from their seed, a wingman's kit of their
 // tier, their tier's hull, and their traits and habit on the wing (wing.js). Pure; the world flies them.
 import { createRng } from '../core/rng.js';
-import { PRICES, SHIPS, SHIP_IDS, TRACKS, shipStats, trackIds } from './progress.js';
+import { PRICES, SHIPS, SHARED_SHIPS, TRACKS, shipStats, trackIds } from './progress.js';
 import { shieldFor } from './modules.js';
 import { gunsAtRank, planKit } from './kits.js';
 import { MAX_LEVEL, MIN_LEVEL } from './arsenal.js';
@@ -38,7 +38,7 @@ export const MATE_HULL = Object.freeze(Object.fromEntries(TIERS.map((t) => [t, E
 export const flownTier = (tier, floor) => TIERS[Math.max(TIERS.indexOf(tier), TIERS.indexOf(floor))];
 
 /** The player ship pilot `p` flies, from their own seed: one of the six, a mate's with you and a rival's against you. */
-export const mateShip = (p) => SHIP_IDS[createRng(p.seed).fork('ship').int(0, SHIP_IDS.length - 1)];
+export const mateShip = (p) => SHARED_SHIPS[createRng(p.seed).fork('ship').int(0, SHARED_SHIPS.length - 1)];
 
 /**
  * A rival's hull and shield over a player's in the same ship at the same level, by tier (the rival flights design, §4,

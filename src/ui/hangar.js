@@ -2,7 +2,7 @@
 // slot, each with what it costs or what it is, in the sections the dock's Shop tab draws (see ui/dock.js). The tracks
 // and slots are the viewed ship's own: the one flown, or another picked in the Ships section.
 import { CONSUMABLE_IDS, ITEMS, MAX_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, abilitiesOf, commonIds, gearOf } from '../sim/arsenal.js';
-import { PRICES, SHIPS, SHIP_IDS, TRACKS, milestoneMet, ownsShip, priceOf, refusalOf, shipRecord, standingOf, trackIds } from '../sim/progress.js';
+import { PRICES, SHIPS, TRACKS, flyable, listedShips, milestoneMet, ownsShip, priceOf, refusalOf, shipRecord, standingOf, trackIds } from '../sim/progress.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { trackEffect } from './dockmodel.js';
@@ -79,7 +79,15 @@ function shipCard(progress, id, viewed) {
   const chosen = progress.ship === id;
   const base = { key: `ship:${id}`, name: SHIPS[id].name, blurb: SHIPS[id].blurb, level: null, maxLevel: null, owned, chosen, viewed: id === viewed };
   if (chosen) return { ...base, purchase: null, price: null, affordable: false, action: null, label: 'Flying' };
+  const { side, rank } = SHIPS[id];
+  if (owned && !flyable(progress, id)) { // a side ship of a side you have left
+    return { ...base, effect: `Fly for the ${SIDES[side].short} to fly it`, purchase: null, price: null, affordable: false, action: null, label: `${SIDES[side].short} only` };
+  }
   if (owned) return { ...base, purchase: null, price: null, affordable: false, action: 'choose', label: 'Fly this' };
+  if (refusalOf(progress, { kind: 'ship', id }) === 'rank') { // its price and rank shown before it is sold
+    const price = PRICES.ship[id];
+    return { ...base, effect: `${RANK_TITLES[rank]} with the ${SIDES[side].short}`, purchase: null, price, affordable: false, action: null, label: `Buy ${price}` };
+  }
   if (!milestoneMet(progress, id)) { // its price shown, but not on sale until its boss is down
     const price = PRICES.ship[id];
     return { ...base, blurb: `Down the ${SHIPS[id].milestone} first.`, purchase: null, price, affordable: false, action: null, label: `Buy ${price}` };
@@ -178,7 +186,7 @@ export function hangarSections(progress, viewed = progress.ship) {
       { title: `${SIDES[id].name} gear`, cards: gearOf(id).map((g) => gearCard(progress, g)) },
       { title: `${SIDES[id].name} abilities`, cards: abilitiesOf(id).map((a) => gearCard(progress, a)) },
     ].filter((section) => section.cards.length > 0)),
-    { title: 'Ships', cards: SHIP_IDS.map((id) => shipCard(progress, id, viewed)) },
+    { title: 'Ships', cards: listedShips(progress).map((id) => shipCard(progress, id, viewed)) },
     { title: `Upgrades · ${whose}`, cards: trackIds(viewed).map((id) => trackCard(progress, viewed, id)) },
     { title: 'Primaries', cards: items(PRIMARY_IDS) },
     { title: 'Secondaries', cards: items(SECONDARY_IDS) },
@@ -205,6 +213,8 @@ export function shopCategories(progress, viewed = progress.ship) {
   const whose = SHIPS[viewed].name, side = progress.side;
   const titled = (title, s) => ({ ...s, title });
   const own = side ? [titled('Gear', by[`${SIDES[side].name} gear`]), titled('Abilities', by[`${SIDES[side].name} abilities`])].filter((s) => s.cards) : [];
+  const sideShips = by.Ships.cards.filter((c) => side && SHIPS[c.key.slice('ship:'.length)].side === side);
+  if (sideShips.length) own.push({ title: 'Ship', cards: sideShips });
   const cats = [
     { id: 'side', title: side ? `${SIDES[side].short} gear` : '', group: 'Your side', sections: own }, // named for its gear, as every playable side has
     { id: 'ships', title: 'Ships', group: 'Your ship', sections: [by.Ships] },

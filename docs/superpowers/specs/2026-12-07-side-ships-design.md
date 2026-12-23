@@ -304,3 +304,56 @@ the worst sector of each, every perk choice, and the six ships' bands; `tests/cu
   bands allow because it cannot see their slowness. Whether to measure them, or teach the model speed and turn, is
   still open.
 - **Nobody else flies them for now** (§5), and **no Bloom ship** until it is specced.
+
+## Built
+
+### PR 1: the side-only rule and the Shepherd (2026-12-23)
+
+Built as §11 lists for PR 1: the rule (§1) and saves (§7); `SHARED_SHIPS` (§5); the dock, sheet and HUD (§6); the
+Shepherd with its trait, Hangar track, simple pack (`src/sim/pack.js`, drawn by `src/render/pack.js`), the module's
+drone folded in, and its look (§4); the harness's `ship` option, pack term, band and parity tests, and
+`tests/tools/sideships.mjs` (§10). No perks (PR 2), no Ironclad (PR 3). No key; prices as written.
+
+**What had moved since 7 December, and how it was read**
+
+- **Quality** (§8 names Low, Medium and High): the game has Low and High. Low draws the drones' bodies; High their
+  glows and short trails. At most three draw calls; the number of drones never changes.
+- **The dock** (§6) is now a Shop, a Loadout page with the ship in its bay, Encounters and War. The Shepherd's card is
+  in the Shop under your side and under Ships; the Loadout page shows its sheet. The six ships' stat bars and fleet
+  averages are unchanged.
+- **Wingmen, calls for help, trust, calling home, squadron duels**: the drones are not in the wing, so none of these
+  counts them, and they have no voices.
+- **A rival who calls you out one on one, or asks for quarter** (rival flights): the pack attacks nothing while you
+  are one on one, nor a ship that is yours to answer, and a drone bolt already flying does not hurt it. It comes home
+  to circle. Your own guns settle it either way, by your choice.
+- **Fleet battles**: a drone's bolt is your shot, so it does half to a capital's parts as yours does.
+- **Cloak**: firing ends your cloak, so "hold fire cloaked" seldom arises.
+- **Flames, speed, colours**: the engines take flames by their size; the drones fly at 1.4 times your top speed, or
+  your own speed when you go faster; the hull is ivory with azure stripes, the Compact's medium colours.
+
+**Where the build departs from the design**
+
+- **A drone's damage is 1.1, not 5.5** (times the Hangar track). A drone leads its target with no hand's error and
+  fires whichever way it faces, so in the sim at 5.5 the pack did 57 to 82 per cent of the damage that landed: a second
+  squadron. At 1.1 it does about a quarter of it at good hands, the model's share (below). The model keeps 5.5, the
+  share that lands (0.3) and the share of a sector the pack is out (0.85), because its gun lands every shot and the
+  pack's term is its worth beside that gun. Sim figures for the pack: out 0.81 to 1.00 of the time in the waves; lands
+  0.06 to 0.19 of its full fire in waves and squadron sectors, up to 0.31 in a duel.
+- The drone's radius (0.55) is a constant of its own, not a role's entry in `ROLE_RADIUS`: it is not a ship.
+
+**Measured** (`node tests/tools/sideships.mjs sim`, five seeds, scripted hands, both ships maxed, the Compact's
+Wayfarer beside the Shepherd; seconds to clear, good hands; "pack" is its share of the bolt damage landed)
+
+| Fight | Wayfarer | Shepherd | Pack | Taken a minute (W / S) |
+|---|---|---|---|---|
+| Waves, sector 4 / 8 / 12 | 324 / 377 / 448 | 301 / 311 / 340 | 28 / 29 / 26% | 164, 179, 141 / 217, 186, 163 |
+| Squadron, three wingmen, 4 / 8 / 12 | 169 / 206 / 249 | 119 / 178 / 188 | 27 / 27 / 25% | 109, 101, 147 / 133, 84, 126 |
+| Squadron, no wingmen, 4 / 8 / 12 | 204 / 493 / 403 | 242 / 336 / 287 | 30 / 26 / 26% | 96, 122, 161 / 120, 138, 182 |
+| Boss, carrier / Dreadnought, 8 | 282 / 107 | 305 / 125 | 15 / 22% | 347, 312 / 449, 345 |
+| Squadron duel, 8 | 92 | 62 | 41% | 268 / 199 |
+
+At average hands the pack's share is 33 to 38% in waves and squadron sectors, 23 to 28% against a boss and 58% in a
+duel. The unfinished runs (of five) count at the 600 s cap or, for a boss, at the time fought.
+
+**Bands**: every band of `tests/curve.test.js` and `tests/squadbands.js` holds for the Shepherd at rank 3's lift with
+no perks, unchanged. Parity: ×0.995 of the Compact's Wayfarer, as the design's table.

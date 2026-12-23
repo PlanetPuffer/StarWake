@@ -1888,3 +1888,12 @@ it), and add new deferred findings here in the PR that defers them.
 - No ceiling on the strafer's hull a minute against this boss (the leviathan has 900); a muted player facing away gets
   no warning of a burst.
 - The sac's vein arcs (top, underside, sides) do not match the wall's quarters (before, behind, sides).
+
+## The Shepherd (side ships PR 1)
+
+- **A drone aims with no hand's error** (it leads as `stepDrone` does), so its damage was cut under the design's 5.5 to
+  keep the pack's share down. A spread on its aim would let the bolt hit harder and look less exact.
+- **The pack's share still rises against small, quick ships** (squadron duels), where your own aim lands least.
+- **The drones fly through rocks and structures** (the design's ruling); not looked at in a city or the ring fort.
+- **The model's pack term is not what the sim lands** (the model's gun lands every shot); the sim share is measured by
+  `node tests/tools/sideships.mjs sim` and no test holds it.

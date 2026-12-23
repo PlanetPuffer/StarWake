@@ -407,6 +407,15 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       pods streaming off both flanks and flying on after the split. Are pods ever taken for missiles or enemy fire? Fly
       through them: they slide aside. The same at Low.
 
+## The Shepherd (side ships PR 1)
+
+- Buy and fly it for the Compact: does the pack read as your drones and not as a second squadron, with wingmen and
+  without?
+- The drones are small: can you see them go out and come home against a bright planet, a star and a nebula?
+- Firing on and off: does the pack's turning out and coming home feel right?
+- One drone's shot sounds for the pack: enough, or too little?
+- A rival calling you out one on one: the pack holds off. Is that what you expect?
+
 ## Sector environments
 
 - [ ] Pilots and a star's heat (Tab+N to a corona; fly along the edge of the star's heat with enemies on you, then

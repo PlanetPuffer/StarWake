@@ -119,6 +119,7 @@ import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './ra
 import { createOnAir } from './voices/onair.js';
 import { NO_AID, createAid } from './aid.js';
 import { NO_PARLEY, createParley, yoursToAnswer } from './parley.js';
+import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
 import { blowAt, remembers } from './memory.js';
 import { NEMESIS, oaths } from './story.js';
 import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
@@ -995,6 +996,7 @@ export function createSim({
     hazards: null, // see sim/hazards.js; planned with the ground (placeHazards)
     // the wingman, while its module runs; `target` the ship it can fire on this step (null when it can't), for the view
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0, target: null },
+    pack: createPackState(), // the Shepherd's drones (see pack.js); never wingmen
     wing: [],     // the wingmen out, on your side (see wing.js); never in `enemies`
     wingLost: 0,  // the wingmen lost in this leg, named or not (the radio's: see voices/facts.js)
     beacon: null, // while a beacon wing is out: { left (seconds), warned }
@@ -1553,6 +1555,10 @@ export function createSim({
   const player = sim.player;
   const aid = createAid(sim, { emit, callout, voices });
   const parley = createParley(sim, { rng: createRng(seed).fork('story'), emit, gone: jumpOut, air: tuning.boltLife, duel: Boolean(dueling) });
+  const pack = createPack(sim, {
+    params: () => playerParams, floor: terrain ? (x, z) => terrain.surfaceAt(x, z) : null,
+    bolt: { speed: tuning.boltSpeed, life: tuning.boltLife, radius: BOLT_RADIUS }, emit,
+  });
   /**
    * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies
    * but your side's own (see makeShip `friendly`); the wing's those but the ground targets, which stay yours; both also
@@ -3212,7 +3218,7 @@ export function createSim({
    */
   function stepDrone(dt) {
     const d = sim.drone;
-    const m = player.alive ? player.modules.find((x) => x.id === 'drone' && x.active > 0) : null;
+    const m = player.alive && !sim.ship.pack ? player.modules.find((x) => x.id === 'drone' && x.active > 0) : null; // on a ship with a pack it joins the pack
     if (!m) {
       d.active = false;
       d.target = null;
@@ -4686,6 +4692,7 @@ export function createSim({
    */
   function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1) {
     if (!ship.alive || arriving(ship)) return; // nothing hurts a ship still jumping in
+    if (source === PACK_SOURCE && !pack.mayHit(ship)) return; // a drone's bolt takes no challenge, quarter or one on one from you
     if (ship === player && source >= 0 && by === null) { // who is shooting at you, whatever it takes (a guardian's charge)
       sim.hurtYou.by = source;
       sim.hurtYou.at = sim.time;
@@ -7667,6 +7674,7 @@ export function createSim({
           sim.ordnance.kill(o);
         });
       }
+      if (!ring.side || hostile(ring.side, player.side)) pack.blast(ring.center, ring.r + ring.band, inner);
       for (const s of ring.side ? foesOf('enemy', ring.side) : player.alive ? [player] : []) {
         if (ring.hits.includes(s)) continue;
         const f = s.flight, d = f.position.distanceTo(ring.center);
@@ -8763,6 +8771,7 @@ export function createSim({
         if (d < RAMMER_BLAST_RADIUS) hits.push({ ship, amount: RAMMER_BLAST_DAMAGE * rammed(ship), at: null, from: center.clone().sub(ship.flight.position).normalize() });
       }
       strike(hits, null, fireOf(r), r.id);
+      if (foes.includes(player)) pack.blast(center, RAMMER_BLAST_RADIUS);
     }
   }
 
@@ -9772,7 +9781,9 @@ export function createSim({
    * half at the edge. The player's blasts burst the acid globs in them too.
    */
   function blast(center, radius, damage, owner, kind = null, source = -1, side = null) {
-    blastShips(foesOf(owner, side), center, radius, damage, credit(owner), kind, source);
+    const foes = foesOf(owner, side);
+    blastShips(foes, center, radius, damage, credit(owner), kind, source);
+    if (owner !== 'player' && foes.includes(player)) pack.blast(center, radius);
     if (owner !== 'player') return;
     sim.ordnance.forEachActive((o) => {
       if (o.kind === 'glob' && o.pos.distanceTo(center) < radius + GLOB_RADIUS) splashAcid(o, o.pos);
@@ -9996,6 +10007,7 @@ export function createSim({
     sim.ordnance.kill(o);
     const at = _v.clone(), factor = o.breachFactor, time = o.breachTime; // its own hit lands first, unboosted by its breach
     hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), credit(o.owner), o.damageKind, o.source);
+    if (o.owner !== 'player' && (!o.side || hostile(o.side, player.side))) pack.blast(at, DRONE.splash); // its own blast, small
     breachTarget(bodyOf(e), factor, time, at); // a segment's hit breaches its head
     return true;
   };
@@ -10253,6 +10265,7 @@ export function createSim({
     stepAbility(controls, dt); // after the modules, so an attack pressed with the cloak breaks it
     stepBurns(dt);
     stepDrone(dt);
+    pack.step(dt, controls.fire);
     stepFlares(dt);
 
     stepDebrisField(dt); // these move rocks, hulks and debris before the shots move, so they meet them where they are now
@@ -10271,6 +10284,7 @@ export function createSim({
     bendShots(dt);
     sim.projectiles.step(dt);
     stepBarrier(sim.projectiles); // a barrier stops what met it, before it can land
+    pack.soakBolts();
     soakBolts();
     collideBolts();
     pullMissiles(); // before the pool homes, so a missile turns the step it comes in range

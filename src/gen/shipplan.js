@@ -21,7 +21,7 @@ export const OVARCH_GROWN = 30 * (OVARCH_SIZE - 1);
 const dialled = (range, share = 1) => range.map((v) => v * OVARCH_SIZE * share);
 
 export const ROLE_RADIUS = {
-  wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
+  wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
   sniper: [2.5, 3.2], minelayer: [3, 3.8], courier: [3.8, 4.4], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
   pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], // the small machines: an escort smaller than a strafer, bigger than a shield drone; a squat hauler…
   buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], // …and a rammer's size with a saw across its nose (planned at its share: BUZZ_SAW)
@@ -528,6 +528,77 @@ export function hitBoxes(parts) {
     }
   }
   return boxes;
+}
+
+/**
+ * The Shepherd: a broad, flat drone carrier. A raised spine runs down its back with the drones' cradles either side of
+ * it, and two open bay mouths face aft, one each side, where the drones leave and land; a small canopy at the spine's
+ * head, and an engine under the back of each flank.
+ */
+function shepherdDesign(r) {
+  const len = r.range(5.0, 5.7), w = r.range(2.5, 2.9), h = r.range(0.72, 0.9);
+  const spineH = h * 0.55, spineW = w * 0.24, bayW = w * 0.25, bayH = h * 0.5, bayL = len * 0.3;
+  const hull = part('hull', 'chamfer', [w, h, len], [0, 0, 0], { taper: [0.5, 0.55] });
+  const spine = part('deck', 'chamfer', [spineW, spineH, len * 0.66], [0, h * 0.5 + spineH * 0.5 - SINK, len * 0.08], { taper: [0.7, 0.7] });
+  const sponson = plate('wing', [[w * 0.36, -len * 0.14], [w * 0.68, len * 0.12], [w * 0.68, len * 0.4], [w * 0.36, len * 0.44]], 0.26, -h * 0.08, { mirror: true });
+  const glassZ = -len * 0.24;
+  const parts = [
+    hull,
+    spine,
+    sponson,
+    part('cockpit', 'chamfer', [spineW * 0.8, h * 0.3, len * 0.16], [0, topAt(hull, 0, glassZ) + h * 0.1, glassZ], { material: 'glass', taper: [0.75, 0.55] }),
+    part('cockpit', 'chamfer', [spineW * 0.88, 0.05, 0.05], [0, topAt(hull, 0, glassZ) + h * 0.25, glassZ], { material: 'dark' }),
+    strip('wing', [w * 0.4, -len * 0.1], [w * 0.66, len * 0.13], -h * 0.08 + 0.14, 0.14, { mirror: true, material: 'accent' }),
+    strip('hull', [w * 0.12, -len * 0.45], [w * 0.2, -len * 0.14], topAt(hull, w * 0.16, -len * 0.3), 0.12, { mirror: true, material: 'accent' }),
+    part('keel', 'chamfer', [w * 0.5, h * 0.3, len * 0.6], [0, -h * 0.52, len * 0.08], { material: 'dark', taper: [0.5, 0.5] }),
+  ];
+  // The bays: a housing each side of the spine at the back, its mouth open aft (a dark throat inside an azure lip).
+  const bayX = w * 0.3, bayZ = len * 0.5 - bayL * 0.5, bayY = topAt(hull, bayX, bayZ - bayL * 0.2) + bayH * 0.5 - SINK;
+  const housing = part('bay', 'chamfer', [bayW, bayH, bayL], [bayX, bayY, bayZ], { mirror: true, taper: [0.8, 0.7] });
+  const aft = bayZ + bayL * 0.5;
+  parts.push(
+    housing,
+    part('bay', 'box', [bayW * 0.74, bayH * 0.62, 0.05], [bayX, bayY, aft + 0.01], { mirror: true, material: 'dark' }),
+    part('bay', 'box', [bayW * 0.9, 0.07, 0.22], [bayX, bayY + bayH * 0.4, aft + 0.06], { mirror: true, material: 'accent' }),
+    part('bay', 'box', [bayW * 0.9, 0.07, 0.34], [bayX, bayY - bayH * 0.4, aft + 0.12], { mirror: true, material: 'dark' }),
+  );
+  // The drones' cradles along the spine.
+  for (const k of [-0.12, 0.04, 0.2]) {
+    const z = len * k, x = halfAt(spine, z)[0] + 0.11, y = topAt(hull, x, z) - SINK;
+    parts.push(part('cradle', 'chamfer', [0.24, 0.07, 0.3], [x, y + 0.035, z], { mirror: true, material: 'dark' }));
+    parts.push(part('cradle', 'chamfer', [0.05, 0.14, 0.3], [x + 0.11, y + 0.07, z], { mirror: true, material: 'accent' }));
+  }
+  const engine = nacelle(parts, [w * 0.45, -h * 0.22, len * 0.42], 0.4, 1.6, { ring: 'accent' }), can = parts[parts.length - 4];
+  const s = r.chance(0.5) ? 1 : -1;
+  lopsided(r, parts, hull, s, {
+    finAt: [w * 0.43, len * 0.14],
+    antennaAt: [w * 0.34, -len * 0.04],
+    patches: [
+      sidePanel('patch', hull, -s, 0, r.range(-len * 0.15, len * 0.18), h * 0.5, r.range(0.8, 1.2), { material: 'patch' }),
+      topPanel('patch', hull, -s * w * 0.27, r.range(-len * 0.14, len * 0.02), r.range(0.4, 0.65), r.range(0.55, 0.85), { material: 'patch' }),
+    ],
+  });
+  greebles(r, parts, r.int(7, 11), hull, (q) => [q.range(-w * 0.34, w * 0.34), q.range(-len * 0.34, -len * 0.02)]);
+  const chin = { at: [w * 0.26, -h * 0.34, -len * 0.45], len: 1.4, r: 0.07, rings: 3 };
+  return {
+    design: 'shepherd', parts,
+    engines: pair(...engine),
+    hardpoints: {
+      guns: [chin], unit: 1.25,
+      secondary: [
+        { at: [w * 0.55, -h * 0.08 - 0.13 + SINK, len * 0.2], mirror: true, dir: -1 }, // under the sponsons
+        { at: [0, topAt(spine, 0, -len * 0.06) - SINK, -len * 0.06], dir: 1 },
+        { at: [0, -halfAt(hull, -len * 0.12)[1] + SINK, -len * 0.16], dir: -1 },
+      ],
+      shield: {
+        tip: [w * 0.6, -h * 0.08 + 0.13 - SINK, len * 0.14],
+        edge: [[w * 0.46, -h * 0.08 + 0.13 - SINK, len * 0.02], [w * 0.62, -h * 0.08 + 0.13 - SINK, len * 0.16]],
+        flank: flankAt(hull, -len * 0.14, h * 0.08, h * 0.45, len * 0.2),
+        collar: collarAt(hull, len * 0.28),
+      },
+      module: [-1, 1].map((side) => ({ at: [side * bayX, topAt(housing, bayX, bayZ) - SINK, bayZ], dir: 1 })),
+    },
+  };
 }
 
 /**
@@ -2676,7 +2747,7 @@ function gearDesign(r) {
 
 const DESIGNS = {
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
-  tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign],
+  tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign],
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).
   buzzblade: [sawDesign], aegisring: [aegisRingDesign], tetherarm: [tetherArmDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
