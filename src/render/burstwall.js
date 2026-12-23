@@ -34,7 +34,7 @@ varying float vRim;
 void main() {
   vDir = normalize(position);
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  vRim = 1.0 - abs(dot(normalize(normalMatrix * vDir), normalize(-mv.xyz)));
+  vRim = 1.0 - clamp(abs(dot(normalize(normalMatrix * vDir), normalize(-mv.xyz))), 0.0, 1.0);
   gl_Position = projectionMatrix * mv;
 }`;
 const skinFragment = `

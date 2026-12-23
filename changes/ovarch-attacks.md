@@ -6,6 +6,6 @@
 
 ### Changed
 
-- **The ovarch's stream** starts in its second phase now, not only its last, hurts for as long as it is on you. Its
+- **The ovarch's stream** starts in its second phase now, not only its last, and hurts for as long as it is on you. Its
   acid clings.
 - **The ovarch's jaws and sac** close instead of snapping shut.
