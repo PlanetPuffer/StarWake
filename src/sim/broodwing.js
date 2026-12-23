@@ -94,7 +94,8 @@ export function sporeWing(env, { rng, room, arrive }) {
 /** The brood of `members` (a sector's, see brood.js sectorBrood) in `sim`; `make` builds a ship (world.js makeShip), `arrive` sends it in. */
 export function createBroodWing({ sim, members, seed, tuning, emit, make, arrive, yours }) {
   const rng = createRng(seed).fork('brood');
-  const log = { flew: [], fed: [], fell: [], kills: {} };
+  const log = { flew: [], fed: [], fell: [], regrown: [], kills: {} }; // `fell` holds a creature again for a fall after it was regrown
+  const fallen = []; // the ships of those that fell, first first
   const said = {}; // a line's kind: how many of it have been said, so none repeats at once
   let last = -Infinity;
   const own = new Map(); // a member's id: when it was last spoken of
@@ -113,17 +114,15 @@ export function createBroodWing({ sim, members, seed, tuning, emit, make, arrive
     if (!log.fed.includes(id)) log.fed.push(id);
   }
 
-  function add(member, at) {
+  /** Creature `member` at `at`, of the numeric `temper` it has flown with, if it has. */
+  function add(member, at, temper = mateTemper(rng)) {
     const gun = BROOD_GUNS[member.kind];
     const w = creatureShip({ sim, tuning, make, yours }, {
       kind: member.kind, look: member.look, radius: BROOD_RADIUS[member.kind][member.stage], palette: BROOD_PALETTE, at,
       hull: WING_HULL * wingGrowth(sim.difficulty.hull) * KIND_HULL[member.kind] * STAGE_HULL[member.stage] * (1 + ARMOUR_STEP * ((member.hide ?? 1) - 1)),
-      callsign: member.name, temper: mateTemper(rng), habit: TEMPERAMENTS[member.temperament], gun: { ...gun, damage: gun.damage * STAGE_FIRE[member.stage] * BROOD_VOLLEY[members.length] },
+      callsign: member.name, temper, habit: TEMPERAMENTS[member.temperament], gun: { ...gun, damage: gun.damage * STAGE_FIRE[member.stage] * BROOD_VOLLEY[members.length] },
     });
     w.brood = { ...member, broke: false, breakT: 0, shy: broodShy(members.length), shut: member.kind === 'mimic' }; // a mimic arrives shut: see wing.js
-    log.flew.push(member.id);
-    log.kills[member.id] = 0;
-    arrive(w);
     return w;
   }
 
@@ -131,7 +130,21 @@ export function createBroodWing({ sim, members, seed, tuning, emit, make, arrive
     log,
     /** They arrive behind you, abreast. */
     arrive() {
-      members.forEach((m, i) => add(m, abreast(sim, i, members.length)));
+      members.forEach((m, i) => {
+        log.flew.push(m.id);
+        log.kills[m.id] = 0;
+        arrive(add(m, abreast(sim, i, members.length)));
+      });
+    },
+    /** The first of them to fall in this sector, as it arrived, or null. */
+    fallen: () => members.find((m) => m.id === log.fell[0]) ?? null,
+    /**
+     * Creature `id`, fallen here, again at `at`: the same one, a hatchling. Its number was the sector's from the start, so
+     * its volley and the fire it draws are what they were.
+     */
+    regrow(id, at) {
+      log.regrown.push(id);
+      return add({ ...members.find((m) => m.id === id), stage: 'hatchling' }, at, fallen.find((w) => w.brood.id === id).temper);
     },
     hurt(w) {
       if (shrieked.has(w.id) || w.dmg.hull >= w.dmg.hullMax * HURT_AT) return;
@@ -140,6 +153,7 @@ export function createBroodWing({ sim, members, seed, tuning, emit, make, arrive
     },
     fell(w) {
       log.fell.push(w.brood.id);
+      fallen.push(w);
       say(w, 'down');
     },
     /** An enemy went down at `pos`, by the wing ship `source`'s shot (or nobody's in the wing). */

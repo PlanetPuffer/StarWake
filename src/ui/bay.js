@@ -2,7 +2,8 @@
 // set to one side so the view out of the bay shows behind it while the fight goes on. Top to bottom: the bay's clock and
 // the fight (the enemies left and your allies out, or in a fleet battle both capitals' hull bars); your ship (Repair,
 // Rearm, Loadout for the dock's Loadout tab, and Change ship, which opens a card per other ship you own); Send out (the
-// way the next ships fly, a button per order, and a named pilot to hire with the next of them: see sim/bayorders.js); Call home (a
+// way the next ships fly, a button per order, and a named pilot to hire with the next of them; from the Hive-ark's maw, a fallen
+// creature regrown and no more: see sim/bayorders.js); Call home (a
 // row per wingman, with the shuttle for a downed one's pod, the call for every hurt one, a battle's fleet in a line, and hurrying the crews); the credits and
 // Launch. Closing it launches too, and so does its clock running out (landing.js BAY_TIME). It is built once and updated
 // in place every frame from landing.js bayModel, so a button keeps its focus. Its number keys are read only while it is
@@ -53,12 +54,15 @@ const count = (n, one, many) => (n === 0 ? `no ${many}` : `${n} ${n === 1 ? one 
 /** A hull bar's share as a percent, never 0 while the bar stands. */
 const percent = (hull) => Math.max(hull > 0 ? 1 : 0, Math.round(100 * hull));
 
-/** The keys, by what they press: read only while the panel is up, when the flight's number keys are asleep. */
-const KEYS = Object.freeze(Object.fromEntries(Object.entries({ 1: 'repair', 2: 'rearm', 3: 'all', 4: 'fighters', 5: 'elite', 6: 'pilot', 7: 'bombers', 8: 'next', 9: 'way' })
-  .flatMap(([n, act]) => [[`Digit${n}`, act], [`Numpad${n}`, act]])));
+const ORDER_KEYS = Object.freeze({ fighters: '4', elite: '5', bombers: '7', regrow: '7' });
+/** The keys, by what they press (of two on one key, the one the panel shows): read only while the panel is up, when the flight's number keys are asleep. */
+const KEYS = Object.freeze(Object.entries({ repair: '1', rearm: '2', all: '3', ...ORDER_KEYS, pilot: '6', next: '8', way: '9' })
+  .reduce((keys, [act, n]) => {
+    for (const code of [`Digit${n}`, `Numpad${n}`]) keys[code] = [...(keys[code] ?? []), act];
+    return keys;
+  }, {}));
 /** The ways the next ships sent out may fly (the last only in a capital fight). */
 const WAYS = Object.freeze([['with', 'With me'], ['attack', 'Attack'], ['cover', 'Cover the capital']]);
-const ORDER_KEYS = Object.freeze({ fighters: '4', elite: '5', bombers: '7' });
 /** What a pilot's hiring risks (sim/pilots.js RECOVERY). */
 const RISK = `Shot down, they may die or miss ${RECOVERY[0]} to ${RECOVERY[1]} runs`;
 const LAUNCH_KEYS = new Set(['Enter', 'NumpadEnter', 'Space']);
@@ -117,13 +121,15 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, 
   el('span', null, next, '›');
   next.setAttribute('aria-label', 'Next pilot');
   let shown = null, pilots = []; // the pilot on the card, by id, and all who may be asked
-  /** The pilot on the card: the one shown last while they may be asked, else the first. */
+  /** The pilot on the card: the one shown last while they may be asked, else the first; no card where none are for hire. */
   function showPilot() {
+    hireRow.hidden = hire.b.hidden = pilots.length === 0;
+    next.hidden = pilots.length < 2;
+    if (hireRow.hidden) return;
     const p = pilots.find((x) => x.who === shown) ?? pilots[0];
     shown = p.who;
     hire.show({ ...p, note: p.who ? RISK : '' });
     hire.b.title = p.who ? RISK : '';
-    next.hidden = pilots.length < 2;
   }
   function nextPilot() {
     shown = pilots[(pilots.findIndex((p) => p.who === shown) + 1) % pilots.length].who;
@@ -141,9 +147,14 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, 
   function showSend(model) {
     send.hidden = !model;
     if (!model) return;
+    ways.hidden = !model.ways;
     wayButtons[2].hidden = !model.cover;
     if (!model.cover && way === 'cover') choose('with');
-    for (const o of model.orders) orders[o.id].show(o);
+    for (const [id, o] of Object.entries(orders)) {
+      const sold = model.orders.find((x) => x.id === id);
+      o.b.hidden = !sold;
+      if (sold) o.show(sold);
+    }
     pilots = model.pilots;
     showPilot();
   }
@@ -316,15 +327,15 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, 
         onLaunch();
         return true;
       }
-      const act = KEYS[e.code];
-      if (!act) return false;
-      if (act === 'way') {
+      const acts = KEYS[e.code];
+      if (!acts) return false;
+      if (acts[0] === 'way') {
         const open = wayButtons.filter((x) => !x.hidden);
-        if (!send.hidden) open[(open.findIndex((x) => x.dataset.way === way) + 1) % open.length].click();
+        if (!send.hidden && !ways.hidden) open[(open.findIndex((x) => x.dataset.way === way) + 1) % open.length].click();
         return true;
       }
-      const b = box.querySelector(`[data-act="${act}"]`);
-      if (b && !b.hidden && !(act === 'all' && home.hidden) && !(send.contains(b) && send.hidden)) b.click();
+      const b = acts.map((act) => box.querySelector(`[data-act="${act}"]`)).find((x) => x && !x.hidden);
+      if (b && !(b === all && home.hidden) && !(send.contains(b) && send.hidden)) b.click();
       return true;
     },
     close() {

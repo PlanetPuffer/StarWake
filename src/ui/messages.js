@@ -503,7 +503,7 @@ export function messageFor(ev, sim) {
     case 'allyRetreat': return ev.called ? null : { news: headingHome(ev.callsign) }; // one you called, its row says
     case 'allyDocked': return { news: atHome(ev.callsign) };
     case 'allyLaunched': return ev.back ? { news: backOut(ev.callsign) } : null;
-    case 'orderAway': return { news: news('good', `${ev.callsign ?? ev.order.toUpperCase()} AWAY`) };
+    case 'orderAway': return { news: news('good', ev.order === 'regrow' ? `${ev.callsign.toUpperCase()} REGROWN` : `${ev.callsign ?? ev.order.toUpperCase()} AWAY`) };
     case 'podAboard': return { news: news('good', `${ev.callsign} ABOARD THE SHUTTLE`) };
     case 'podFetched': return { news: news('good', `POD FETCHED · ${ev.callsign} LIVES`) };
     case 'shuttleLost': return { news: news('bad', `SHUTTLE LOST${ev.had ? ` · ${ev.callsign} WITH IT` : ''}`) };

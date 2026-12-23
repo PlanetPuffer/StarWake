@@ -1620,8 +1620,8 @@ export function createSim({
   orders = createOrders(sim, {
     mix, rng: createRng(seed).fork('orders'), hires: sector?.hires,
     hooks: {
-      emit, wingHeld, taken: takenByWing, launchWing, launchBomber, launchShuttle, answer: answerWing, shuttleBack: (pod) => rescue.back(pod),
-      takesIn: fetches, bayStanding: (bay) => bayOpen(sim.home.cap, bay), holdDoor,
+      emit, wingHeld, taken: takenByWing, launchWing, launchBomber, launchShuttle, launchBrood, answer: answerWing, shuttleBack: (pod) => rescue.back(pod),
+      sells, fallen: () => brood?.fallen() ?? null, dock: () => docksOf(sim.home.cap.plan).indexOf(player.landing.bay), bayStanding: (bay) => bayOpen(sim.home.cap, bay), holdDoor,
     },
   });
   const rescue = createRescue(sim, {
@@ -6116,9 +6116,14 @@ export function createSim({
     return Boolean(sim.home) && takesIn(sim.home.cap, player.side);
   }
 
-  /** Whether your capital sends ships out and fetches pods now: one that takes ships in, and not the Hive-ark. */
+  /** Whether your capital fetches pods now: one that takes ships in, and not the Hive-ark. */
   function fetches() {
     return berthOpen() && !sim.home.cap.plan.maw;
+  }
+
+  /** Whether your capital sells anything now (see bayorders.js SOLD): the Hive-ark only to one who came with a brood. */
+  function sells() {
+    return berthOpen() && (!sim.home.cap.plan.maw || Boolean(brood));
   }
 
   /** The plan bays of your capital that stand: all of them in a squadron sector, in a battle those whose part is alive. */
@@ -6848,7 +6853,7 @@ export function createSim({
 
   /** Where a ship lifting off from your capital's bay `bay` starts (at its back, above the deck), and its way out. */
   function liftStart(bay, radius) {
-    const cap = sim.home.cap, slot = cap.plan.bays[bay];
+    const cap = sim.home.cap, slot = docksOf(cap.plan)[bay];
     const out = new Vector3().fromArray(slot.open).applyQuaternion(cap.flight.quaternion);
     const pos = mouthPoint(cap, slot, radius + 2 - 2 * depthOf(slot), new Vector3()).addScaledVector(upOf(cap.flight.quaternion, _w), LIFT_UP);
     return { pos, out, lift: { out, mouth: mouthPoint(cap, slot, 0, new Vector3()) } };
@@ -6861,6 +6866,17 @@ export function createSim({
     w.lift = lift;
     sim.home.allies.add(w.id);
     return w;
+  }
+
+  /** Creature `spec.id` of your brood, fallen here, lifts off regrown inside your Hive-ark's maw (see broodwing.js), in its old place in the bay's list. */
+  function launchBrood(spec, bay) {
+    const { pos, out, lift } = liftStart(bay, WING_LIFT_RADIUS), w = brood.regrow(spec.id, pos);
+    lookRotation(pos, pos.clone().add(out), w.flight.quaternion);
+    w.flight.velocity.copy(out).multiplyScalar(LAUNCH_SPEED).add(sim.home.cap.flight.velocity);
+    w.flight.throttle = 1;
+    w.lift = lift;
+    sim.roll[sim.roll.findIndex((o) => o.brood?.id === spec.id)] = w;
+    emit({ type: 'spawn', ship: w });
   }
 
   /** The rescue shuttle for `pod` lifts off inside your capital's bay `bay` (see rescue.js): a plain wingman's hull and speed, and no gun. */
