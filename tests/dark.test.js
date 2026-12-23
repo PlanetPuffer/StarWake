@@ -3,27 +3,33 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
+import { pickQuarry } from '../src/sim/ai.js';
 import { statsFor } from '../src/sim/arsenal.js';
+import { hullPoint } from '../src/sim/boss.js';
 import { breakDark, createDark, heldLit, stepDark } from '../src/sim/dark.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { moduleStats } from '../src/sim/modules.js';
 import { BASE_SHIP, SHIPS, SHIP_IDS, armedLoadout, fitsShip, mergeLoadouts, mergeProgress, ownedIds, shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
 import { createRun, foldLeg, sectorOptions } from '../src/sim/run.js';
+import { RANKS } from '../src/sim/ranks.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { rearmAboard } from '../src/sim/landing.js';
 import { darkMark } from '../src/ui/hud.js';
+import { calm, land, squadron, toHire } from './baykit.js';
+import { groundSim } from './groundkit.js';
 import { approach, flyIn, quiet, withCarrier } from './landingkit.js';
 import { DT, controls, run } from './simkit.js';
 
 const close = (a, b, msg, by = 1e-9) => assert.ok(Math.abs(a - b) < by, `${msg}: ${a} vs ${b}`);
 
-/** The Nightjar's stats, Baffles at `baffles`, with `perks`, flying for `side`. */
-function nightjar({ baffles = 1, perks = [], side = null } = {}) {
+/** The Nightjar's stats, Baffles at `baffles`, with `perks`, flying for `side` at rank `rank`. */
+function nightjar({ baffles = 1, perks = [], side = null, rank = 0 } = {}) {
   const tracks = { ...Object.fromEntries(trackIds('nightjar').map((t) => [t, 1])), baffles };
   const mastery = perks.length ? { nightjar: { points: [0, 10, 30, 60][perks.length], perks } } : {};
-  return shipStats({ ...startingProgress(0), side, ship: 'nightjar', mastery, fleet: { nightjar: { tracks, secondarySlots: 2, moduleSlots: 2 } } });
+  const start = startingProgress(0), standing = rank ? { ...start.standing, [side]: { points: RANKS[rank - 1].at } } : start.standing;
+  return shipStats({ ...start, side, standing, ship: 'nightjar', mastery, fleet: { nightjar: { tracks, secondarySlots: 2, moduleSlots: 2 } } });
 }
 
 /** A quiet sim flying `ship`, invincible, the rocks pushed out of the way. */
@@ -243,6 +249,81 @@ test('its dark is carried to the next leg of a planet sector', () => {
   const next = make(foldLeg(run0, sim, 'space'));
   const { active, strike, cooldown, quiet } = next.player.dark;
   assert.deepEqual({ active, strike, cooldown, quiet }, { active: 0, strike: 1.5, cooldown: 0, quiet: 0.4 });
+});
+
+// ---- beside what flies with it: a hired pilot, the rescue shuttle, a Bloom pilot's own ground ----
+
+/** Hold the Nightjar of `sim` dark, or lit, and step it `seconds` with every enemy's guns and flight as they are. */
+function hold(sim, dark, seconds) {
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    Object.assign(sim.player.dark, dark ? { active: 5, strike: 0, cooldown: 0 } : { active: 0, strike: 0, cooldown: 5 });
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+  }
+}
+
+test('dark, it still lands with a hired pilot and a shuttle out: the shuttle flies its round, and the bay takes it in', () => {
+  const sim = squadron({ wing: 2, mates: 1, hires: toHire('compact', ['regular']), ship: nightjar({ side: 'compact', baffles: 5, rank: 3 }) });
+  land(sim);
+  const [hire] = sim.orderStatus().hires;
+  assert.ok(sim.send('pilot', 'with', 1, hire.id), 'hired');
+  const w = sim.wing.find((x) => x.mate && !x.bought);
+  hullPoint(sim.home.cap, new Vector3(500, 40, 0), w.flight.position);
+  Object.assign(w.dmg, { shield: 0, hull: 1 });
+  const source = sim.spawnEnemy('dart', sim.player.flight.position.clone().addScalar(900));
+  sim.projectiles.spawn({ pos: w.flight.position.clone(), vel: w.flight.velocity.clone(), damage: 3, owner: 'enemy', life: 1, radius: 0.6, source: source.id, side: source.side });
+  calm(sim, DT);
+  assert.ok(sim.fetchPod(w.id, 1), 'the shuttle is called');
+  calm(sim, 6);
+  assert.ok(sim.launch());
+  calm(sim, 6);
+  assert.equal(sim.player.landing, null);
+  for (let i = 0; i < 90 && sim.pods[0].state !== 'home'; i++) {
+    sim.player.dark.active = 5;
+    calm(sim, 1);
+    assert.equal(sim.player.cloaked, true);
+  }
+  assert.equal(sim.pods[0].state, 'home');
+  assert.ok(sim.wing.some((x) => x.alive && x.bought && x.mate), 'the hired pilot flies with it still');
+  sim.player.dark.active = 5;
+  land(sim); // asserts it is aboard
+  assert.equal(heldLit(sim), 'landed');
+});
+
+test('dark, an enemy leaves it for the next ship of its side, the shuttle as any other, and comes back to it lit', () => {
+  const sim = squadron({ wing: 1, mates: 1, ship: nightjar({ side: 'compact', baffles: 5 }) }), w = sim.wing[0];
+  const dart = sim.spawnEnemy('dart', sim.player.flight.position.clone().add(new Vector3(0, 0, -300)));
+  assert.equal(dart.side, 'hegemony');
+  const at = (ship, away) => { ship.flight.position.copy(dart.flight.position).add(new Vector3(away, 0, 0)); };
+  const shuttle = { ...w, id: 99999, freighter: true, shuttle: {}, flight: { ...w.flight, position: new Vector3() } };
+  sim.freighters.push(shuttle);
+  at(sim.player, 200); at(w, 500); at(shuttle, 400);
+  sim.player.cloaked = false;
+  assert.equal(pickQuarry(dart, sim), sim.player);
+  sim.player.cloaked = true;
+  assert.equal(pickQuarry(dart, sim), shuttle, 'the nearer of the two');
+  at(w, 350);
+  assert.equal(pickQuarry(dart, sim), w, 'no draw of its own');
+  sim.player.cloaked = false;
+  assert.equal(pickQuarry(dart, sim), sim.player);
+});
+
+test("on a Bloom pilot's own ground it goes dark as anywhere: the landing force goes for the nests and fliers meanwhile, and for it again once lit", () => {
+  const sim = groundSim({ seed: 1, sector: 8, ship: nightjar({ side: 'bloom', baffles: 5 }) }), over = () => {
+    sim.player.flight.position.set(0, sim.terrain.surfaceAt(0, 0) + 200, 0);
+    sim.player.flight.velocity.set(0, 0, -60);
+  };
+  const raiders = () => sim.enemies.filter((e) => e.alive && !e.friendly && !e.fenced && !e.grounded && e.arrival <= 0);
+  assert.equal(heldLit(sim), null);
+  for (let i = 0; i < 80 && raiders().length === 0; i++) { over(); hold(sim, false, 1); }
+  assert.ok(raiders().length > 0);
+  for (const lit of [true, false, true]) {
+    for (let i = 0; i < 4; i++) { over(); hold(sim, !lit, 1); }
+    assert.equal(sim.player.cloaked, !lit);
+    const on = raiders().filter((e) => pickQuarry(e, sim) === sim.player).length;
+    assert.ok(lit ? on > 0 : on === 0, `${on} on it, ${lit ? 'lit' : 'dark'}`);
+    if (!lit) assert.ok(raiders().some((e) => pickQuarry(e, sim)?.friendly), 'for what else is there');
+  }
 });
 
 // ---- the module comes off ----

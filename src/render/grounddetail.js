@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { AVENUE, CITY_BLOCK } from '../gen/city.js';
 import { MAX_CITY_RELAYS, MAX_DISTRICTS } from '../gen/districts.js';
 import { GROWTH } from '../gen/overlays.js';
+import { landings } from '../sim/landingforce.js';
 
 /**
  * Per biome: grain (± brightness), colour patches (scale in units, the shade they turn toward as a multiplier of
@@ -112,6 +113,28 @@ export function detailUniforms(terrain, landmark) {
     uTime: { value: 0 },
   };
 }
+
+const SCORCHES = landings(Infinity); // the most burners' fires a Bloom pilot's own ground can hold (see sim/landingforce.js)
+// Burnt ground: black inside each fire's ragged edge, which glows and flickers while its burner stands. Compiled into
+// a ground that can burn alone, so every other surface keeps its program.
+const SCORCH_FRAGMENT_PARS = /* glsl */ `
+uniform vec4 uScorch[${SCORCHES}]; // each fire's middle, how far it has burnt, and how hot its edge is
+vec3 scorched(vec3 col, vec3 p) {
+  float burnt = 0.0, ember = 0.0, ragged = 16.0 * (dnoise(p * 0.11) - 0.5) + 5.0 * (dnoise(p * 0.45) - 0.5);
+  for (int k = 0; k < ${SCORCHES}; k++) {
+    if (uScorch[k].z <= 0.0) continue;
+    float inside = uScorch[k].z - length(p.xz - uScorch[k].xy) + ragged * min(1.0, uScorch[k].z / 40.0);
+    burnt = max(burnt, smoothstep(-2.0, 5.0, inside));
+    ember = max(ember, uScorch[k].w * smoothstep(-3.0, 0.0, inside) * (1.0 - smoothstep(0.0, 16.0, inside)));
+  }
+  if (burnt <= 0.0) return col;
+  float coals = smoothstep(0.62, 0.8, dnoise(p * 0.35 + vec3(0.0, uTime * 0.25, 0.0)));
+  float flicker = 0.7 + 0.3 * sin(uTime * 7.0 + dnoise(p * 0.2) * 12.566);
+  crackGlow *= 1.0 - burnt;
+  crackGlow += vec3(1.7, 0.42, 0.05) * ember * flicker * (0.35 + 0.65 * coals);
+  return mix(col, vec3(0.028, 0.022, 0.024) * (0.6 + 0.8 * dnoise(p * 0.3)), 0.92 * burnt);
+}
+`;
 
 const DETAIL_VERTEX_PARS = /* glsl */ `
 varying vec3 vDetailPos;
@@ -278,24 +301,27 @@ function patch(source, anchor, text) {
  * `material` (a MeshLambertMaterial) with the ground's detail for `terrain` (and its `landmark`, see detailUniforms),
  * after any patch it already has (the radial fog's); `setQuality` turns the fine parts (the fine grain, the ripples)
  * off at 'low' by uniform, with no recompile, `setTime` moves the foam and the veins' pulse, and `setDusk` lights a
- * city's street lamps.
+ * city's street lamps. `fires`, on a Bloom pilot's own ground alone, are the burners' (see sim/landingforce.js):
+ * `burn()` draws them as they stand.
  */
-export function groundDetail(material, terrain, landmark) {
+export function groundDetail(material, terrain, landmark, fires = null) {
   const uniforms = detailUniforms(terrain, landmark);
+  if (fires) uniforms.uScorch = { value: Array.from({ length: SCORCHES }, () => new THREE.Vector4()) };
   const before = material.onBeforeCompile;
   // three keys a program on onBeforeCompile's source, and this wrapper's source is the same whatever it wraps: key on
   // the wrapped patch's own key too, so two materials wrapping different patches never share a program.
   const beforeKey = material.customProgramCacheKey();
   material.customProgramCacheKey = () => `${beforeKey}
-groundDetail`;
+groundDetail${fires ? ' that burns' : ''}`;
   material.onBeforeCompile = (shader, renderer) => {
     before?.call(material, shader, renderer);
     Object.assign(shader.uniforms, uniforms);
     let v = patch(shader.vertexShader, 'void main() {', `${DETAIL_VERTEX_PARS}\nvoid main() {`);
     v = patch(v, '#include <project_vertex>', `#include <project_vertex>\n${DETAIL_VERTEX}`);
     shader.vertexShader = v;
-    let f = patch(shader.fragmentShader, 'void main() {', `${DETAIL_FRAGMENT_PARS}\nvoid main() {`);
-    f = patch(f, '#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = groundDetail(diffuseColor.rgb, vDetailPos, normalize(vDetailNormal));');
+    let f = patch(shader.fragmentShader, 'void main() {', `${DETAIL_FRAGMENT_PARS}${fires ? SCORCH_FRAGMENT_PARS : ''}\nvoid main() {`);
+    f = patch(f, '#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = groundDetail(diffuseColor.rgb, vDetailPos, normalize(vDetailNormal));'
+      + (fires ? '\n\tdiffuseColor.rgb = scorched(diffuseColor.rgb, vDetailPos);' : ''));
     f = patch(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += crackGlow;');
     shader.fragmentShader = f;
   };
@@ -307,5 +333,8 @@ groundDetail`;
     },
     setTime(seconds) { uniforms.uTime.value = seconds; },
     setDusk(dusk) { uniforms.uDusk.value = dusk; },
+    burn() {
+      if (fires) for (let k = 0; k < fires.length; k++) uniforms.uScorch.value[k].set(fires[k].x, fires[k].z, fires[k].r, fires[k].heat);
+    },
   };
 }

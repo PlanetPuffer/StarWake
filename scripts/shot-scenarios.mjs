@@ -2083,10 +2083,10 @@ const BAY = ({ side, sector }) => {
   ];
 };
 
-/** Page code: your ship held `off` behind and above the first ship bought aboard your capital (`bombers`: a bomber), facing it. */
-const BOUGHT_LOOK = (off, bombers = false) => `(() => {
+/** Page code: your ship held `off` behind and above the first ship bought aboard your capital (`bombers`: a bomber; or the ship `pick`, a page expression, picks), facing it. */
+const BOUGHT_LOOK = (off, bombers = false, pick = null) => `(() => {
   const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
-  const w = ${bombers ? 'sim.enemies' : 'sim.wing'}.find((s) => s.alive && s.bought);
+  const w = ${pick ?? `${bombers ? 'sim.enemies' : 'sim.wing'}.find((s) => s.alive && s.bought)`};
   if (!w) return 'FAIL: nothing bought is out: ' + JSON.stringify([sim.wing.map((s) => [s.callsign, s.alive, s.bought, s.job]), sim.home?.stowed.length, sim.phase, sim.time, sim.player.landing?.phase ?? null]);
   for (let k = 0; k < 6; k++) {
     const fwd = new V(0, 0, -1).applyQuaternion(w.flight.quaternion), side = new V(1, 0, 0).applyQuaternion(w.flight.quaternion);
@@ -2105,7 +2105,35 @@ const BOUGHT_LOOK = (off, bombers = false) => `(() => {
 const PURSE = (side, points, credits) => ({ call: `(() => { starwake.progress.standing = { ...starwake.progress.standing, ${side}: { points: ${points} } }; starwake.progress.credits = ${credits}; return 'ok'; })()` });
 const PRESS = (act) => ({ call: `(() => { const b = document.querySelector('#landing-bay [data-act="${act}"]'); if (!b) return 'FAIL: no ${act}'; b.click(); return b.textContent; })()` });
 
-/** Sending ships out from the bay (the hangar command design): the panel with nothing bought, bought and refused, then the ships. */
+/** Page code: the named pilot out with you shot down off your capital's side, their ship burned: a pod for the shuttle. */
+const POD_LEFT = `(() => {
+  const sim = starwake.sim, w = sim.wing.find((s) => s.alive && s.mate), cap = sim.home.cap;
+  if (!w) return 'FAIL: no named pilot out';
+  const V = w.flight.position.constructor, bay = cap.plan.bays.find((b) => Math.abs(b.open[0]) === 1);
+  w.flight.position.set(bay.open[0] * 330, 50, 120).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+  w.flight.velocity.set(0, 0, -20);
+  w.dmg.shield = 0;
+  w.dmg.hull = 1;
+  const by = sim.enemies.find((e) => e.alive && !e.friendly) ?? sim.spawnEnemy('dart', w.flight.position.clone().add(new V(900, 0, 0)));
+  sim.projectiles.spawn({ pos: w.flight.position.clone(), vel: w.flight.velocity.clone(), damage: 3, owner: 'enemy', life: 1, radius: 0.6, source: by.id, side: by.side });
+  starwake.advance(0.1);
+  return sim.pods.length === 1 ? sim.pods[0].callsign : 'FAIL: no pod';
+})()`;
+/** Page code: your ship held off the pod, its capital behind it. */
+const POD_VIEW = `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, p = sim.pods[0].pos;
+  const eye = p.clone().add(p.clone().sub(sim.home.cap.flight.position).normalize().multiplyScalar(26)).add(new V(0, 8, 0));
+  for (let k = 0; k < 30; k++) {
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, p, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  return 'looking at the pod';
+})()`;
+
+/** Sending ships out from the bay (the hangar command design): the panel with nothing bought, bought and refused, then the ships; a named pilot, their pod and the shuttle. */
 const HANGAR = ({ side, sector }) => {
   const n = Math.max(sector, 8), rival = side === 'compact' ? 'hegemony' : 'compact', capital = side === 'compact' ? 'meridian' : 'bastion';
   const home = (sky) => JSON.stringify({ territory: fillTerritory('yours', side, rival), mix: { kind: 'squadron', role: 'defence', wing: 2, capital }, planet: false, twist: null, capital: null, battle: null, sectorSeed: SKIES[sky] });
@@ -2129,6 +2157,16 @@ const HANGAR = ({ side, sector }) => {
     PURSE(side, 60, 6000), ...aboard('bright'), { call: `(() => { starwake.sim.waveIndex = starwake.sim.waveTotal - 1; return 'last wave'; })()` }, QUIET(0.2), { shot: 'panel-4-too-late' },
     PURSE(side, 0, 6000), ...aboard('dark'), { shot: 'panel-5-rank' },
     PURSE(side, 60, 6000), ...aboard('bright'), ...lift('bright'),
+    ...['dark', 'bright'].flatMap((sky) => [
+      ...aboard(sky), PRESS('next'), PRESS('pilot'), ...(sky === 'dark' ? [{ shot: 'panel-8-pilot-sent' }] : []), QUIET(3), { shot: `${sky}-7-pilot-lifting` },
+      QUIET(5), PRESS('launch'), QUIET(3), { call: BOUGHT_LOOK(14) }, { shot: `${sky}-8-pilot` },
+      { call: POD_LEFT }, { call: POD_VIEW }, { shot: `${sky}-9-pod` },
+      { call: LAND }, { wait: 400 }, ...(sky === 'dark' ? [{ shot: 'panel-9-pod-adrift' }] : []),
+      PRESS('fetch'), QUIET(0.5), ...(sky === 'dark' ? [{ shot: 'panel-10-fetching' }] : []), QUIET(3), PRESS('launch'), QUIET(1),
+      { call: BOUGHT_LOOK(16, false, 'sim.freighters.find((f) => f.alive && f.shuttle)') }, { shot: `${sky}-10-shuttle` },
+      PASS(60, `sim.pods[0].state === 'home'`), QUIET(0.3), { shot: `${sky}-11-fetched` },
+    ]),
+    PURSE(side, 60, 20000), // what the run has spent is still owed from it
     ...['dark', 'bright'].flatMap((sky) => [
       leave, { call: JUMP(n, battle(sky), `true`) }, PASS(40, '!sim.opening'), PASS(3),
       { call: LAND }, { wait: 400 }, ...(sky === 'dark' ? [{ shot: 'panel-6-battle' }] : []),
@@ -2853,6 +2891,48 @@ const ARK_HOME_SHOTS = [['dark', seedFor('belt', 4248)], ['bright', seedFor('bel
   { shot: `${sky}-${quality}-6-launch` },
   { call: ARK_FIRES }, { shot: `${sky}-${quality}-7-fire` },
 ]));
+/**
+ * A Bloom pilot's own ground: down from their home sector to its surface leg, a landing force of `attacker`'s on it.
+ * Then looks at it: `at` and `eye` page expressions over its `sim` and first landing's ships, the pilot held high and
+ * out of the picture and nothing cleared away (LOOK clears the fliers), stepped a frame at a time.
+ */
+const HOME_GROUND = (n, attacker) => [
+  { call: JUMP(n, JSON.stringify({ territory: fillTerritory('yours', 'bloom', attacker), mix: { kind: 'squadron', role: 'defence', wing: 0 }, planet: true, twist: null, capital: null, battle: null, sectorSeed: seedFor('belt', 4242) }), 'true') },
+  { key: 'KeyL', until: 'Boolean(starwake.sim.landing)', max: 2 },
+];
+const FIND = "const of = (role) => sim.enemies.find((e) => e.alive && e.role === role), ship = of('dropship'), burner = of('burner'), gun = of('flak'), p = (e, x, y, z) => ({ x: e.flight.position.x + x, y: e.flight.position.y + y, z: e.flight.position.z + z }), clear = (a, b) => { for (let t = 0.02; t < 0.95; t += 0.02) if (a.y + (b.y - a.y) * t < sim.terrain.surfaceAt(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t) + 2) return false; return true; }, round = (e, out, up) => { const at = p(e, 0, 6, 0); for (let k = 0; k < 16; k++) { const a = Math.PI / 4 + k * Math.PI / 8, eye = p(e, Math.sin(a) * out, up, Math.cos(a) * out); if (clear(eye, at)) return eye; } return p(e, 0, out + up, 1); };"; // round: from that far out and up, the first bearing the ground does not hide it from
+const HOLD_OFF = "sim.player.flight.position.set(0, sim.terrain.surfaceAt(0, 0) + 560, 1100); sim.player.flight.velocity.set(0, 0, 0);";
+/** Step until `until` holds over the landing force (`seconds` at most). */
+const GROUND_UNTIL = (until, seconds = 90) => ({ call: `(() => {
+  const sim = starwake.sim;
+  for (let k = 0; k < ${seconds} * 60; k++) { ${FIND} if (${until}) return 'at ' + sim.time.toFixed(1); ${HOLD_OFF} starwake.advance(1 / 60); }
+  return 'FAIL: not in ${seconds} s';
+})()` });
+const GROUND_LOOK = (eye, at) => ({ call: `(() => {
+  const sim = starwake.sim, cam = starwake.gfx.camera; ${FIND}
+  const e = ${eye}, c = ${at};
+  cam.position.set(e.x, Math.max(e.y, sim.terrain.surfaceAt(e.x, e.z) + 6), e.z); cam.up.set(0, 1, 0); cam.lookAt(c.x, c.y, c.z); cam.updateMatrixWorld();
+  starwake.view.redraw();
+  document.getElementById('hud').style.visibility = 'hidden';
+  return 'ok';
+})()` });
+const GROUND_SHOTS = (q) => [
+  { call: `(() => { starwake.sim.invincible = true; document.getElementById('hud').style.visibility = ''; starwake.advance(1 / 60); return 'ok'; })()` }, { shot: `${q}-1-hud` },
+  GROUND_UNTIL('ship && sim.time > 20'), GROUND_LOOK('p(ship, 46, 16, 52)', 'p(ship, 0, 0, 0)'), { shot: `${q}-2-dropship` },
+  GROUND_UNTIL('burner && ship.landing'), GROUND_LOOK('round(ship, 86, 30)', 'p(ship, 0, 4, 0)'), { shot: `${q}-3-landing` },
+  GROUND_UNTIL('sim.landing.fires.some((f) => f.r > 55)'), GROUND_LOOK('round(burner, 46, 20)', 'p(burner, 0, 2, 0)'), { shot: `${q}-4-burner` },
+  GROUND_LOOK('round(burner, 150, 80)', 'p(burner, 0, 0, 0)'), { shot: `${q}-5-beachhead` },
+  GROUND_UNTIL('sim.enemies.some((e) => e.burning)'), GROUND_LOOK('round(sim.enemies.find((e) => e.burning), 130, 60)', 'p(sim.enemies.find((e) => e.burning), 0, 6, 0)'), { shot: `${q}-6-nest` },
+  GROUND_LOOK('round(sim.enemies.find((e) => e.burning), 450, 260)', 'p(sim.enemies.find((e) => e.burning), 0, 0, 0)'), { shot: `${q}-7-ground` },
+  { call: `(() => {
+    const sim = starwake.sim, f = sim.player.flight, cam = starwake.gfx.camera; ${FIND}
+    const from = round(burner, 260, 110), at = burner.flight.position;
+    f.position.set(from.x, from.y, from.z); cam.position.copy(f.position); cam.lookAt(at); f.quaternion.copy(cam.quaternion); f.velocity.set(0, 0, 0);
+    document.getElementById('hud').style.visibility = '';
+    for (let k = 0; k < 20; k++) starwake.advance(1 / 60);
+    return 'ok';
+  })()` }, { shot: `${q}-8-marks` },
+];
 export const SCENARIOS = {
   ...Object.fromEntries(Object.entries(SKIES).flatMap(([sky, seed]) => [
     [`ironmaw-${sky}`, {
@@ -2883,6 +2963,14 @@ export const SCENARIOS = {
   'hive-ark': {
     describe: "a raid on the Bloom's Hive-ark (--side compact): all round it at rest, at battle stations, a root bared, each section dead, its maw in the finisher, at High and Low, in three sectors",
     steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...HIVE_SHOTS],
+  },
+  'home-ground': {
+    describe: "a Bloom pilot's own ground under a landing force: the HUD on arrival, a dropship coming down, landed, its burner at work, the beachhead, a nest burning, the ground from over it, and its markers; the Hegemony's on High, then the Compact's on Low (Bloom side, sector 8 up; add --gpu)",
+    steps: ({ sector }) => [
+      ...launchRun('bloom', Math.max(sector, 8)),
+      ...HOME_GROUND(Math.max(sector, 8), 'hegemony'), { settle: 1 }, ...GROUND_SHOTS('high'),
+      ...HOME_GROUND(Math.max(sector, 8), 'compact'), QUALITY('low'), { settle: 1 }, ...GROUND_SHOTS('low'),
+    ],
   },
   'ark-home': {
     describe: "a Bloom pilot's home sector: the Hive-ark as it arrives, its flank, the approach to its maw, close to its sacs and spitters, aboard and the launch, over a dark and a bright sky at High and Low",

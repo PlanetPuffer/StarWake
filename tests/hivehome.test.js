@@ -19,15 +19,14 @@ const isHome = (c) => c.mix.kind === 'squadron';
 test("a Bloom pilot's route offers a home sector: its own space attacked by a navy, the Hive-ark mostly there", () => {
   let cards = 0, home = 0, ark = 0;
   for (let seed = 1; seed <= SEEDS; seed++) {
-    for (const c of cardsAt(seed, 'bloom', 5)) {
-      cards += c.planet ? 0 : 1; // never a planet's card
+    for (const c of cardsAt(seed, 'bloom', 5).filter((x) => !x.planet)) { // a planet's home ground: bloomgroundcards.test.js
+      cards++;
       if (!isHome(c)) continue;
       home++;
       assert.equal(c.mix.role, 'defence');
       assert.equal(c.mix.wing, 0);
       assert.equal(c.territory.kind, 'yours');
       assert.ok(['compact', 'hegemony'].includes(c.territory.sides[0]));
-      assert.ok(!c.planet);
       if (c.mix.capital) assert.equal(c.mix.capital, 'hiveark');
       ark += c.mix.capital ? 1 : 0;
     }

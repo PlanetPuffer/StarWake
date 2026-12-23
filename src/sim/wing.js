@@ -622,11 +622,11 @@ function keepApart(w, sim, out) {
  * The big ships' bulk, for a wingman to fly round as it does a rock: each freighter (a distress call's, a convoy's)
  * by its radius; a defend's station by its hull's reach; the boss's hull out to its reach (its radius, with no hull) while it has a body (see boss.js bodily),
  * and each part a ship is pushed out of too (a ringfort's ring or a prism's shard by its hull, a leviathan's coil by
- * its radius). Empty with none.
+ * its radius). Never `w`, the ship that asks (the rescue shuttle flies as a freighter: see rescue.js). Empty with none.
  */
-export function bulk(sim) {
+export function bulk(sim, w = null) {
   _bulk.length = 0;
-  for (const fr of sim.freighters) if (fr.alive) _bulk.push({ pos: fr.flight.position, radius: fr.radius });
+  for (const fr of sim.freighters) if (fr.alive && fr !== w) _bulk.push({ pos: fr.flight.position, radius: fr.radius });
   if (sim.station?.alive) _bulk.push({ pos: sim.station.flight.position, radius: sim.station.hull.reach });
   const b = sim.boss;
   if (!b?.alive) return _bulk;
@@ -641,7 +641,7 @@ export function bulk(sim) {
 
 /** Steer `w` along `seek` (a unit direction), around what is ahead (the big ships' bulk too) and apart from the wing; a wingmate rival pulled toward their side (see matePull). */
 function steerFor(w, sim, seek) {
-  _desired.copy(seek).addScaledVector(avoidance(w, sim, _avoid, bulk(sim)), AVOID_WEIGHT);
+  _desired.copy(seek).addScaledVector(avoidance(w, sim, _avoid, bulk(sim, w)), AVOID_WEIGHT);
   keepApart(w, sim, _desired);
   if (w.role === 'rival' && w.flying?.habit === 'wingmate') matePull(w, sim, _desired);
   if (_desired.lengthSq() < 1e-12) _desired.copy(seek);
@@ -888,13 +888,19 @@ function matePull(w, sim, out) {
  * ahead on the way out front but not once it turns in, where the slot's walls would turn it off its line.
  */
 export function dockControls(w, sim) {
-  const f = w.flight, d = w.dock;
+  const d = w.dock;
+  return makeFor(w, sim, d.point, d.cap.flight.velocity.length(), d.phase === 'approach');
+}
+
+/** `w`'s controls making for `point`, closing on it at `pace` and a little more, its fire held; `round` what is ahead, or straight at it. */
+export function makeFor(w, sim, point, pace, round) {
+  const f = w.flight;
   forwardOf(f.quaternion, _fwd);
-  const to = _a.copy(d.point).sub(f.position), dist = to.length();
+  const to = _a.copy(point).sub(f.position), dist = to.length();
   if (dist > 1e-6) to.divideScalar(dist);
   else to.copy(_fwd);
-  const steer = d.phase === 'approach' ? steerFor(w, sim, to) : steerToward(f, to);
-  const want = d.cap.flight.velocity.length() + Math.min(dist * 0.8, w.params.maxSpeed);
+  const steer = round ? steerFor(w, sim, to) : steerToward(f, to);
+  const want = pace + Math.min(dist * 0.8, w.params.maxSpeed);
   return { ...steer, throttle: throttleFor(f, w.params, want), boost: false, fire: false, aim: null };
 }
 

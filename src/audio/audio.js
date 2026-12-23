@@ -29,7 +29,7 @@ const SOUNDS = [
   'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine',
   'hail', 'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam', 'setCarbine',
   'flak', 'shellWarn', 'lungeTell', 'sacTell', 'sacBurst', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'siren', 'turretShot',
-  'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'waveHorn', 'bossAlarm', 'bossSeal', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
+  'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'waveHorn', 'bossAlarm', 'bossSeal', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind', 'setBurner',
 ];
 
 /** Where the sound setting is saved: `true` muted, `false` on. */
@@ -253,6 +253,27 @@ function buildSound(ctx, every) {
   windNoise.connect(windFilter);
   windNoise.start();
 
+  // A burner's fire near you on a Bloom pilot's own ground (see sim/landingforce.js): a low roar that gutters.
+  const fireFilter = ctx.createBiquadFilter();
+  fireFilter.type = 'bandpass';
+  fireFilter.frequency.value = 340;
+  fireFilter.Q.value = 0.6;
+  const gutter = ctx.createGain();
+  const flutter = ctx.createOscillator();
+  flutter.frequency.value = 7.5;
+  const flutterDepth = ctx.createGain();
+  flutterDepth.gain.value = 0.35;
+  flutter.connect(flutterDepth).connect(gutter.gain);
+  flutter.start();
+  const fireGain = ctx.createGain();
+  fireGain.gain.value = 0;
+  fireFilter.connect(gutter).connect(fireGain).connect(master);
+  const fireNoise = ctx.createBufferSource();
+  fireNoise.buffer = white;
+  fireNoise.loop = true;
+  fireNoise.connect(fireFilter);
+  fireNoise.start();
+
   // The lance's charge: a rising whine that only sounds while the trigger charges it, and climbs on as it overcharges.
   const chargeOsc = ctx.createOscillator();
   chargeOsc.type = 'sawtooth';
@@ -411,6 +432,8 @@ function buildSound(ctx, every) {
       windGain.gain.setTargetAtTime(level * 0.14, t, 0.25);
       windFilter.frequency.setTargetAtTime(300 + level * 1400, t, 0.3);
     },
+    /** How loud a burner's fire is near you, 0 (none) to 1 (on top of it). */
+    setBurner(level) { fireGain.gain.setTargetAtTime(level * 0.5, ctx.currentTime, 0.2); },
     /** Called every frame a seeker lock builds; ticks faster and higher as `progress` (0–1) rises. */
     lockTick(progress) {
       const t = ctx.currentTime;

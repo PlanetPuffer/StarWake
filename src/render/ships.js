@@ -50,6 +50,7 @@ const FLICKER_LOW = 0.2;           // …to this share of its own
 // but not one of the targets you must.
 export const BEACON_COLOR = 0xff5547;
 export const CALLER_BEACON = 0xffb24a;
+// …and a nest of a Bloom pilot's own ground (landingforce.js) one in the ally colour.
 const BEACON_EVERY = 1.8;          // one slow pulse this often (s)…
 const BEACON_LOW = 0.35;           // …from this share of its brightness to all of it
 const BEACON_SIZE = 1.15;          // its glow across, as a share of the target's radius…
@@ -58,9 +59,9 @@ const BEACON_GLOW = 1.3;           // its colour's HDR lift: enough to catch the
 
 /**
  * The colour of `ship`'s beacon, or null for none: a surface's required ground target's, and its radar's, as its plan
- * stands them (see sim/world.js spawnGround).
+ * stands them (see sim/world.js spawnGround), and a nest's of your own.
  */
-export const beaconColor = (ship) => (ship.required === true ? BEACON_COLOR : ship.caller === true ? CALLER_BEACON : null);
+export const beaconColor = (ship) => (ship.nest === true ? ALLY_COLOR : ship.required === true ? BEACON_COLOR : ship.caller === true ? CALLER_BEACON : null);
 
 /** A beacon's brightness at `time` (s): a slow, smooth pulse from BEACON_LOW to 1 every BEACON_EVERY. */
 export function beaconPulse(time) {

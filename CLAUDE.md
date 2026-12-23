@@ -101,7 +101,7 @@ when the way of working changes (edit it in a PR like any other file).
   radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, shepherd-perks,
   ironclad, nightjar, scatter,
   capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic,
-  capital-doors, batteries, capital-guns, capital-compare, hive-ark, ark-home, flights, duel, brood, hangar, incursion)
+  capital-doors, batteries, capital-guns, capital-compare, hive-ark, ark-home, home-ground, flights, duel, brood, hangar, incursion)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
@@ -129,12 +129,14 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/callhome.mjs [--hands average,good] [--sectors 4,8,12] [--sides compact,hegemony] [--wing 3] [--seeds n]`:
   what calling your hurt wingmen home does to a squadron sector with your capital, paired seed by seed: how much of the
   waves they are out, fighting and aboard, mates lost, what you take and how long it lasts (see that file).
+- `node tests/tools/groundlanded.mjs [--seeds n]`: what the spitters and nests of a Bloom pilot's own ground land on the
+  landing force, and when an undefended one is lost: `curvekit.js` `GROUND_LANDED` and `GROUND_BESIDE`.
 - `node tests/tools/coverlanded.mjs [--src <folder>] [--seeds n]`: what your capital's turrets land in a squadron
   sector, the model's `COVER_LANDED`, for tuning `COVER_EVERY` (see that file).
 - `node tests/tools/readfight.mjs [--seeds n] [--side s] [--pilot still,follows,circles]`: whole fleet battles flown,
   how long `NEXT` stays on a part and why it leaves, news lines a minute and the centre's cards (see that file).
 - `node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side s] [--seeds n] [--from n] [--sector n]
-  [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--buy none,fighters,elite,bombers,all] [--way with,attack,cover]`: whole fleet battles flown by nobody or by the fleet war's three
+  [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers] [--way with,attack,cover]`: whole fleet battles flown by nobody or by the fleet war's three
   scripted pilots: won, margin, length, score, ships out by half minute, wrecks by minute and what each side's commander sent
   when, with ships bought aboard your capital (`--buy`), for tuning a battle or an order's price (see that file);
   `tests/battlemodel.test.js` stays the authority.

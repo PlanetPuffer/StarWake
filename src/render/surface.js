@@ -196,7 +196,7 @@ export function createSurfaceWorld(sim, root, scene) {
   root.add(new THREE.HemisphereLight(new THREE.Color(plan.sky.zenith).lerp(new THREE.Color(0xffffff), 0.4), colors.low.clone().multiplyScalar(0.5), 0.75));
   root.add(new THREE.AmbientLight(0xffffff, 0.1));
 
-  const detail = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain, sim.landmark);
+  const detail = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain, sim.landmark, sim.landing?.fires);
   const ground = detail.material;
   const buildingMaterial = withWindows(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })), look ?? undefined);
   const props = createProps(terrain, sim.seed, sim.clearings, sim.rails ?? undefined);
@@ -312,6 +312,7 @@ export function createSurfaceWorld(sim, root, scene) {
     update(time, camera, quality, dust = 0) {
       detail.setQuality(quality);
       detail.setTime(time);
+      detail.burn();
       water?.setQuality(quality);
       water?.setTime(time);
       buildingMaterial.userData.windows.uTime.value = time;

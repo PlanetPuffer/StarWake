@@ -159,7 +159,7 @@ export const movingOf = (controls) => ({ throttle: controls.throttle > 0, boost:
  */
 export function riderRefusal(a, target, distance, ridden = false) {
   if (!target) return 'none';
-  if (target.fenced || target.mount || target.grounded || target.freighter || target.station || target.taken || ridden) return 'held';
+  if (target.fenced || target.mount || target.grounded || target.freighter || target.station || target.taken || target.objective || ridden) return 'held';
   return distance > a.stats.reach ? 'far' : null;
 }
 

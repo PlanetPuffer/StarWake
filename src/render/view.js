@@ -18,10 +18,12 @@ import { createScramble } from './scramble.js';
 import { createFinisherView } from './finisher.js';
 import { createGate } from './gate.js';
 import { createPickups } from './pickups.js';
+import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
 import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, openingShot, shakeCamera } from './camera.js';
 import { createSurfaceWorld } from './surface.js';
 import { createLandmark } from './landmarks.js';
+import { createBurnerFlames } from './burners.js';
 import { createHazards } from './hazards.js';
 import { createWarpTunnel } from './warptunnel.js';
 import { createWeather } from './weather.js';
@@ -92,6 +94,7 @@ export function createView(sim, gfx) {
   const world = sim.terrain ? createSurfaceWorld(sim, root, scene) : createSpaceWorld(sim, root, gfx);
   const landmark = sim.landmark ? createLandmark(sim, root, world.look) : null;
   const hazards = sim.hazards ? createHazards(sim, root, scene) : null;
+  const burners = sim.landing ? createBurnerFlames(sim, root, sim.landing.most) : null;
   const weather = sim.terrain ? createWeather(sim.terrain, sim.seed) : null; // a surface's air; space has its dust
   if (weather) root.add(weather.object);
   const actors = createActors(sim, root);
@@ -104,6 +107,7 @@ export function createView(sim, gfx) {
   root.add(gate.object);
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
+  const lostPods = createLostPods(root);
   const decoy = createDecoy();
   root.add(decoy.object);
   const streaks = createSpeedStreaks();
@@ -204,10 +208,12 @@ export function createView(sim, gfx) {
       scramble.sync(dt, camera);
       finisher.sync(dt, camera.position);
       hazards?.update(dt, time, camera, gfx.quality);
+      burners?.update(time);
       world.update(time, camera, gfx.quality, hazards?.dust);
       gate.update(time);
       weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
       pickups.sync(sim.pickups, time);
+      lostPods.sync(sim.pods, time);
       decoy.sync(sim.decoy, time);
       actors.draw(dt, camera, gfx.renderer.domElement.height);
       streaks.update(dt, boostT, player.flight.velocity.length());
@@ -221,6 +227,7 @@ export function createView(sim, gfx) {
     redraw() {
       if (!warping) {
         hazards?.update(0, time, camera, gfx.quality);
+        burners?.update(time);
         world.update(time, camera, gfx.quality, hazards?.dust);
         weather?.update(0, camera, gfx.renderer.domElement.height, gfx.quality);
       }
@@ -228,11 +235,13 @@ export function createView(sim, gfx) {
     },
     dispose() {
       actors.dispose();
+      lostPods.dispose();
       capitals.dispose();
       capitalFight.dispose();
       world.dispose();
       landmark?.dispose();
       hazards?.dispose();
+      burners?.dispose();
       weather?.dispose();
       swatches.dispose();
       camera.remove(streaks.object);

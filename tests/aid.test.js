@@ -422,7 +422,7 @@ test('it is the same with the radio silent, the rescue too', () => {
 
 test('the marks: ON KITE over whoever is on the mate who called, rival, ace or plain; GUARDING beside the one who came', () => {
   const kite = { callsign: 'KITE' }, dart = { id: 7, alive: true, role: 'dart' }, vise = { id: 8, alive: true, pilot: { callsign: 'VISE' }, order: { on: 'WREN' } };
-  const on = (foe, guard = null) => ({ enemies: [dart, vise], wing: [], freighters: [], aid: { call: foe && { w: kite, foe }, guard, warned: null } });
+  const on = (foe, guard = null) => ({ enemies: [dart, vise], wing: [], freighters: [], pods: [], aid: { call: foe && { w: kite, foe }, guard, warned: null } });
   assert.equal(helpFoe(on(null)), null);
   assert.deepEqual([helpFoe(on(dart)).ship, helpFoe(on(dart)).label], [dart, 'ON KITE']);
   assert.equal(helpFoe(on(vise)), null, 'a named pilot’s own marker says it');

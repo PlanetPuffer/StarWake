@@ -271,6 +271,9 @@ const LOOKS = {
   eggsac(ship, mesh, t) { LOOKS.hive(ship, mesh, t); }, // a hatching sac breathes and swells as a hive does
   bay: heave, // a Hive-ark's sacs and bladders (a navy's bays and engines are still)
   engine: heave,
+  burner(ship, mesh, t) {
+    mesh.userData.setGlow(0.7 + 0.3 * Math.sin(t * 17 + ship.id)); // its pilot lights gutter
+  },
   spitter(ship, mesh, t) {
     mesh.userData.setGlow(0.25 + 0.15 * Math.sin(t * 1.9)); // its gullet and eyes throb (its mount's kick jerks the gullet as it spits)
   },

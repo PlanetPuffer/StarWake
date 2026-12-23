@@ -294,6 +294,12 @@ so no frame-rate reading means anything. The items below stay unticked for the o
   - [ ] The three skies (the seed picks one: violet, deep green, green over violet): dusky, not garish? The thinner
         haze: do the stalk groves read at distance, and does the fog's far edge stay soft (it now starts at 800)?
   - [ ] The frame rate on the alien world at High and Low against lava's (one more noise per ground pixel there only).
+- **A Bloom pilot's own ground (Bloom descent spec PR 2).** Seen by Claude only as stills (`npm run shot -- home-ground`),
+  High and Low, both navies. As a Bloom pilot, the sector debug key until `HOME DEFENCE`, then L:
+  - [ ] A dropship's way down: does it read as a landing, and is there time to catch it before it sets its guns down?
+  - [ ] The burner's sound near and far (never listened to), and its flames and spreading fire in motion.
+  - [ ] The clock by hand: is the ground lost too soon, or never in danger, with no brood and with four?
+  - [ ] The markers with two landings and four nests in view: is it clear which nest to go to?
 - [ ] Creatures going for rival ships (rare by design until Bloom space lands: they prefer you strongly).
 - [ ] The rider (Tab+E, a gunboat beyond it): its look (claws, veins, lime light) and its slow throb while it holds
       a ship; the gunboat going limp, turning on you, and overgrown after 15 s (the refit); shooting the rider off.
@@ -1285,6 +1291,17 @@ its states.
 - [ ] `THE ENEMY ANSWERS` in a squadron sector: does it read as fair?
 - [ ] The prices, after a few runs: ever bought, always bought, or about right?
 - [ ] On the 2K monitor the panel is small (as it was): bigger?
+
+## Hangar command: named pilots and the shuttle
+
+`npm run shot -- hangar --gpu --sheet` shows it staged (`7` to `11` of each sky). Seen as stills, not flown by hand or heard.
+
+- [ ] Land as a Sergeant: is it clear that the row under the three orders is a person, and that `8` shows the next?
+- [ ] The prices (a rookie 700, a regular 980, a veteran 1,400 or so at sector 8): ever worth it, and dear enough?
+- [ ] A hired pilot in a battle: do you notice them, and care when they go down?
+- [ ] A mate shot down near your capital: do you see `POD ADRIFT`, the ring and its distance, and think of the bay?
+- [ ] Is flying home to press `Fetch` worth the time, or should the shuttle be sent from the cockpit?
+- [ ] The shuttle came home in every probe flown (89 of 89): does it feel at risk at all?
 
 ## Hive-ark, PR 2: your capital at home
 

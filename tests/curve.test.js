@@ -1228,12 +1228,12 @@ test('the dark takes its share off what lands on the Nightjar, and changes nothi
   for (const id of SHIP_IDS.filter((x) => x !== 'nightjar')) assert.equal(flying(id, 5, 1, null).held, 0, id);
 });
 
-// NOT HELD: the gunned floor (a ship maxed with its guns maxed keeps sector 12 at 0.9 of the reference), for the owner
-// to rule. The Hegemony's Nightjar held every band while the model knew no cloak; with the dark in it that floor is at
-// 0.902 of itself, and with the cloak module it used to carry it was at 0.849. The Compact's was under it as it was
-// (0.984, now 0.847). Every other band holds for both; the last lines keep the shortfall from growing unseen, and are
-// not a band.
-for (const [side, least] of [['compact', 0.84], ['hegemony', 0.9]]) test(`the Nightjar for the ${SIDES[side].name} holds every band but the gunned floor`, (t) => {
+// The gunned floor (a ship maxed with its guns maxed keeps sector 12 at 0.9 of the reference) is not held, by the
+// owner's decision of 2026-12-23: the Nightjar as built, its guns and its dark unchanged, under that floor for both
+// navies. The shares accepted are 0.847 of the floor for the Compact and 0.902 for the Hegemony (0.984 and 1.048 with
+// no dark counted; 0.797 and 0.849 with the cloak module it used to carry), pinned at 0.84 and 0.90 so they cannot grow
+// unseen. Every other band holds for both, at its own limit.
+for (const [side, least] of [['compact', 0.84], ['hegemony', 0.9]]) test(`the Nightjar for the ${SIDES[side].name} holds every band but the gunned floor, accepted at ${least} of it`, (t) => {
   const { worst, least: floors } = figures(side, 'nightjar', 0);
   for (const [k, [v, where]] of Object.entries(worst)) assert.ok(v <= 1, `${k} ${v.toFixed(3)} of its band, ${where}`);
   assert.ok(floors.upgrades[0] >= 1, `upgrades matter: ${floors.upgrades[0].toFixed(3)} of the floor, ${floors.upgrades[1]}`);

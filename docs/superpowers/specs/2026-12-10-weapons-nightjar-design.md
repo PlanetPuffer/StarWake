@@ -337,7 +337,7 @@ presses the same floor. `curve.test.js` holds the overage at no more than 7.5% s
 **Question for the owner.** (a) Accept the missile over those two ceilings, as built; or (b) rule how the bands judge a
 pilot who has swapped the seeker: they were tuned on the seeker alone.
 
-### PR 3: the Nightjar (`nightjar`): built to §3; one band of §4 not held
+### PR 3: the Nightjar (`nightjar`): built to §3; one band of §4 not held, by the owner's decision
 
 **Built.** `src/sim/dark.js` is the ship's own cloak: dark after 2 s without a shot, for 4 s at Baffles 1 to 9 s at 5,
 recharging for 10 s to 6 s. A shot from the dark opens the strike, +50% on every weapon for 3 s. The module does not fit
@@ -395,7 +395,7 @@ held to get it. Perks are not either: three `b` choices keep off a little more (
 
 Sector 1 is where it is first flown: the dreadnought that unlocks it can be met from sector 1, and it is bought in the dock.
 
-**NOT HELD: the gunned floor** (maxed with its guns maxed, sector 12 at least 0.9 of the reference). Shares of the floor,
+**NOT HELD, accepted by the owner on 2026-12-23: the gunned floor** (maxed with its guns maxed, sector 12 at least 0.9 of the reference). Shares of the floor,
 where under 1 breaks:
 
 | | never dark (all the model saw before) | with the module | its own cloak |
@@ -413,8 +413,9 @@ no test held it before; `curve.test.js` now holds the shortfall where it is, whi
 The Hegemony's parity check measures the Ironclad against the Nightjar. It keeps the Nightjar **as if it never went dark**,
 the figure the owner accepted, so the Ironclad is held to what it was.
 
-**Question for the owner: the gunned floor.** (1) Take it as built, that floor being the Wayfarer's and the side ships' to
-hold: the builder's pick, since the cloak in play today is further under it. (2) Lower its fire rate from 1.15 to 0.97, the dark as
+**The owner, 2026-12-23: as built, under the gunned floor for both navies.** Its guns and its dark stay as they are, and
+no other limit moves. The three choices put to them: (1) Take it as built, that floor being the Wayfarer's and the side
+ships' to hold: the builder's pick, since the cloak in play until now is further under it. (2) Lower its fire rate from 1.15 to 0.97, the dark as
 built: both sides hold every band (the floor at 1.004 and 1.070). At 1.03 only the Hegemony's does. §3 says its other stats do not change.
 (3) Change the dark alone: **that cannot hold the Compact's**, which is under the floor (0.984) with no dark at all. For the
 Hegemony's the dark may keep off at most 4.6% of the fire, and the smallest change measured that does is 1.5 s of dark at Baffles 5, not
@@ -425,3 +426,10 @@ Hegemony's the dark may keep off at most 4.6% of the fire, and the smallest chan
 | as built: 9 s dark, 6 s recharge | 13.9% | 0.902 |
 | 3 / 2 / 1.5 / 1 s dark | 10.3 / 6.6 / 4.3 / 3.5% | 0.940 / 0.979 / 1.003 / 1.011 |
 | 20 / 30 / 35 / 40 / 45 s recharge | 7.1 / 5.3 / 4.7 / 4.2 / 3.7% | 0.974 / 0.992 / 0.999 / 1.004 / 1.010 |
+
+**Beside what landed after it was built** (a Bloom pilot's own ground, hired pilots and the rescue shuttle), 2026-12-23:
+nothing to change. Dark, an enemy goes for the next ship near it, as with the module, and the shuttle is one ship among
+them with no draw of its own. The shuttle came home in all 30 flights flown each way (sectors 6 and 10, both navies):
+hunted 35 s in all beside the Nightjar as flown, 62 s with no cloak. Held dark from end to end, which its cloak cannot
+do, it was hunted seven times as long and still came home in all 30. It lands dark, and the bay puts it out. On a Bloom pilot's own ground
+the landing force turns to the nests while it is dark: a good pilot kept the ground in 24 of 24, with every nest standing.

@@ -19,7 +19,7 @@
 // sector is bound by the boss shape's (a boss-less sector is never less work).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BANDS, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, finaleOf, holdsBands, holdsShapes, interceptWaves, pilot, flying, inShip, ranksFor, flownBy, rankFor, sectorWaves, shapesNote, wavesOf } from './curvekit.js';
+import { BANDS, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, boughtCost, cost, defendWaves, escortWaves, finaleOf, forget, holdsBands, holdsShapes, interceptWaves, pilot, flying, inShip, ranksFor, flownBy, rankFor, sectorWaves, shapesNote, wavesOf } from './curvekit.js';
 import { abilitiesOf } from '../src/sim/arsenal.js';
 import { RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
@@ -91,41 +91,103 @@ const flightsOf = (side, capital) => {
 
 /**
  * What your capital may sell into a squadron sector of a card of `wing` places (the hangar command design, §3): never
- * past four; two plain wingmen (one with one place left), an elite from Corporal, or both.
+ * past four; two plain wingmen (one with one place left), an elite from Corporal, or both; and from Sergeant a named
+ * pilot of each tier in the elite's place (one of the two a sector), alone or with the fighters. A pilot answers the
+ * waves as a mate of the card does, so they are modelled as one more.
  */
 const boughtInto = (wing, rank) => {
   const places = SQUADRON_WING[1] - wing, elite = rank >= 1;
-  const all = [{ plain: Math.min(2, places), elite: 0 }, ...(elite ? [{ plain: 0, elite: 1 }, { plain: Math.min(2, places - 1), elite: 1 }] : [])];
-  return all.filter((b, i) => b.plain + b.elite > 0 && b.plain >= 0 && b.plain + b.elite <= places
-    && all.findIndex((o) => o.plain === b.plain && o.elite === b.elite) === i);
+  const all = [{ plain: Math.min(2, places), elite: 0 }, { plain: 1, elite: 0 }, // one, with a called ship in the other place
+    ...(elite ? [{ plain: 0, elite: 1 }, { plain: Math.min(2, places - 1), elite: 1 }] : [])];
+  const pilots = rank >= RANK_TITLES.indexOf('Sergeant') && places > 0
+    ? ['rookie', 'regular', 'veteran+'].flatMap((pilot) => [...new Set([0, Math.min(2, places - 1)])].map((plain) => ({ plain, elite: 0, pilot }))) : [];
+  return [...pilots, ...all.filter((b, i) => b.plain + b.elite > 0 && b.plain >= 0 && b.plain + b.elite <= places
+    && all.findIndex((o) => o.plain === b.plain && o.elite === b.elite) === i)];
 };
 
 /**
- * Registers, for a pilot flying for `side`, every squadron band again with ships bought aboard your capital (the hangar
- * command design, §4.2 and §8): a card of `wing` places with `bought` more filled is held as the sector the world makes
- * of it, the field and the waves of a card of that many places, the bought ships taking turns as the card's do
- * (pairs.js). Every fit at rookie, Corporal (the elite's first rank) and Colonel, with no mate, rookies or upgraded
+ * The ranks ships are bought at that are told apart: none (no elite), Major (the last whose perks are Corporal's, so
+ * with every fit sold from the elite's first rank and a named pilot's), and Colonel (whose card launches regulars).
+ */
+const BUYERS = [0, RANK_TITLES.indexOf('Major'), RANK_TITLES.indexOf('Colonel')];
+
+/**
+ * When a capital in a squadron sector sells you ships (curvekit.js boughtCost), `[when, wave]`: before the first wave,
+ * and as each that sells has its last ship out, or is beaten (as the next one opens).
+ */
+const FIRST = ['spent', -1];
+const MIDWAY = [0, 1, 2].flatMap((wave) => ['out', 'spent'].map((when) => [when, wave]));
+/** Every order placed before the first wave, as holdsBought takes it. */
+const ARRIVING = [[FIRST, FIRST]];
+/** The orders of `buy` (one of boughtInto's), in turn, as boughtCost takes them. */
+const ordersOf = ({ plain, elite, pilot: hired }) => [...(hired ? [{ hired }] : elite ? [{ elite }] : []), ...(plain ? [{ plain }] : [])];
+/** Who a card of `wing` places is held with: no mate, rookies, upgraded veterans, or a mix. */
+const cardsOf = (wing) => [[], Array(wing).fill('rookie'), Array(wing).fill('veteran+'), ['regular', 'rookie+'].slice(0, wing)];
+/** Everything sold into a card of `wing` places to someone of `ranks`: its `orders`, and which of `ranks` they are sold to. */
+const soldInto = (wing, ranks) => {
+  const sold = new Map();
+  for (const rank of ranks) for (const buy of boughtInto(wing, rank)) {
+    const key = JSON.stringify(buy);
+    sold.set(key, { orders: ordersOf(buy), ranks: [...(sold.get(key)?.ranks ?? []), rank] });
+  }
+  return [...sold.values()];
+};
+const saidOf = ({ plain, elite, hired }) => (hired ? `a ${hired} hired` : elite ? 'an elite' : plain === 1 ? 'a fighter' : `${plain} fighters`);
+
+let planned = null; // the sector the plans remembered are of (see holdsBought)
+/**
+ * One test: the bands on a squadron sector of `wing` places, `mates` of them your squadron's, its capital selling a
+ * `rank` flying for `side` the `orders`, at each of `times` (a `[when, wave]` for each order), in every fit. The sector
+ * answers as the world does (bayorders.js answeredRoom and extraShips), a pilot as a mate of the card.
+ */
+function holdsBought(side, { wing, rank, mates, orders, times }) {
+  const territory = fillTerritory('yours', side, SIDE_IDS.find((r) => r !== side)), card = { mix: squad('defence', wing, CAPITALS[side]), mates };
+  test(`the bands hold flying for the ${SIDES[side].short}: a card of ${wing} places, ${orders.map(saidOf).join(', then ')} bought ${times === ARRIVING ? 'before the first wave' : 'in or after a wave'}, as a ${RANK_TITLES[rank]}, mates ${squadName(mates)} flying`, () => {
+    const sector = JSON.stringify([side, card, orders]);
+    if (planned !== sector) forget(); // its plans serve every rank, and a heap holds only so many
+    planned = sector;
+    const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
+    for (const at of times) for (const { primary, fit, rank: sold, regulars } of flightsOf(side, true)) {
+      if (sold > rank) continue;
+      const buys = orders.map((o, i) => ({ ...o, when: at[i][0], wave: at[i][1] }));
+      const lift = rankPerks(rank).allyElites, colonels = regulars || rankPerks(rank).squadTier === 'regular';
+      const costOf = (s, player, finale) => boughtCost(s, player, { territory, card, buys, finale }, lift, colonels);
+      const stock = pilot(1, 1, side, primary, fit), maxed = pilot(5, 1, side, primary, fit), gunned = pilot(5, 5, side, primary, fit);
+      const [boss, fin] = [false, true].map((finale) => ({ of: sectors.map((s) => ({ s, stock: costOf(s, stock, finale), maxed: costOf(s, maxed, finale) })), gunned: costOf(12, gunned, finale) }));
+      try {
+        holdsShapes(boss.of, boss.gunned, fin.of, fin.gunned, ref);
+      } catch (e) {
+        e.message = `bought ${at.map(([w, wave]) => `${w} ${wave + 1}`).join(', then ')}, ${fitName(primary, fit)}: ${e.message}`;
+        throw e;
+      }
+    }
+  });
+}
+
+/**
+ * Registers, for a pilot flying for `side`, every squadron band again with ships bought aboard your capital before the
+ * first wave (the hangar command design, §4.2 and §8): every fit at each of BUYERS, with no mate, rookies or upgraded
  * veterans in the card's places, and a mix.
  */
 export function boughtBands(side) {
-  const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
-  const rival = SIDE_IDS.find((r) => r !== side), home = CAPITALS[side], corporal = RANK_TITLES.indexOf('Corporal'), colonel = RANK_TITLES.indexOf('Colonel');
-  for (const wing of WINGS) for (const rank of [0, corporal, colonel]) for (const bought of boughtInto(wing, rank)) {
-    const places = wing + bought.plain + bought.elite;
-    const held = { territory: fillTerritory('yours', side, rival), mix: squad('defence', places, home), bought };
-    for (const mates of [[], Array(wing).fill('rookie'), Array(wing).fill('veteran+'), ['regular', 'rookie+'].slice(0, wing)]) {
-      test(`the bands hold flying for the ${SIDES[side].short}: a card of ${wing} places, ${bought.plain} plain and ${bought.elite} elite bought as a ${RANK_TITLES[rank]}, mates ${squadName(mates)} flying`, (t) => {
-        for (const { primary, fit, rank: at, regulars } of flightsOf(side, true)) {
-          if (at > rank) continue;
-          const lift = rankPerks(rank).allyElites, colonels = regulars || rankPerks(rank).squadTier === 'regular';
-          const stock = pilot(1, 1, side, primary, fit), maxed = pilot(5, 1, side, primary, fit), gunned = pilot(5, 5, side, primary, fit);
-          const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, colonels, mates), maxed: armedCost(s, maxed, h, lift, colonels, mates) }));
-          const of = shaped(held), fin = shaped(finaleOf(held));
-          const g = armedCost(12, gunned, held, lift, colonels, mates), gf = armedCost(12, gunned, finaleOf(held), lift, colonels, mates);
-          t.diagnostic(`${fitName(primary, fit)}: ${shapesNote(of, g, fin, gf, ref)}`);
-          holdsShapes(of, g, fin, gf, ref);
-        }
-      });
+  for (const wing of WINGS) for (const mates of cardsOf(wing)) for (const { orders, ranks } of soldInto(wing, BUYERS)) {
+    for (const rank of ranks) holdsBought(side, { wing, rank, mates, orders, times: ARRIVING });
+  }
+}
+
+/**
+ * Registers, for a pilot flying for `side`, the bands on a squadron sector bought into once its waves have begun: an
+ * order alone, and two in either order, in one wave or two. In the suite, no mate in the card (with them all sit
+ * further inside), as a Major at the times nearest the ceilings and as a Colonel at those nearest the floors; `every`:
+ * each of BUYERS, with mates too, and an order alone at every time of MIDWAY.
+ */
+export function midwayBands(side, { every = false } = {}) {
+  const [, major, colonel] = BUYERS, nearest = { [major]: [['spent', 1], ['spent', 2]], [colonel]: [['out', 0], ['out', 2]] };
+  for (const wing of WINGS) for (const mates of every ? cardsOf(wing) : [[]]) for (const { orders, ranks } of soldInto(wing, every ? BUYERS : [major, colonel])) {
+    if (!every && orders.some((o) => o.hired === 'regular')) continue; // between the other two tiers
+    for (const order of orders.length > 1 ? [orders, [...orders].reverse()] : [orders]) for (const rank of ranks) {
+      const near = nearest[rank] ?? MIDWAY, pairs = rank === colonel ? [near, [['out', 1], ['out', 2]]] : near.map((t) => [t, t]);
+      holdsBought(side, { wing, rank, mates, orders: order, times: order.length > 1 ? pairs : (every ? MIDWAY : near).map((t) => [t]) });
     }
   }
 }
