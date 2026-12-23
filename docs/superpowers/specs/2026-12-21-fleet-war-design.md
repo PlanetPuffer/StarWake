@@ -442,11 +442,11 @@ Rulings, and where it leaves the design:
 
 **Win rates** (sector 8, two regular mates, 24 battles a side; won, mean margin for the Compact / the Hegemony):
 
-| Pilot | Tuned seeds 1 to 24 | Fresh seeds 101 to 124 | Before (build 3) |
+| Pilot | Tuned seeds 1 to 24 | Fresh seeds 101 to 124 | Before, on `main` (tuned; fresh) |
 |---|---|---|---|
-| strong | 24, 24 of 24; +0.56 / +0.78 | 24, 24; +0.61 / +0.75 | all; +0.89 / +0.98 |
-| average | 11, 14 (52%); +0.02 / +0.07 | 15, 12 (56%); +0.12 / +0.08 | all; +0.35 / +0.43 |
-| weak | 7, 4 (23%); -0.19 / -0.15 | 10, 6 (33%); -0.08 / -0.11 | all; +0.24 / +0.25 |
+| strong | 24, 24 of 24; +0.56 / +0.78 | 24, 24; +0.61 / +0.75 | 48 of 48, +0.90 / +0.99; 48 of 48, +0.90 / +0.98 |
+| average | 11, 14 (52%); +0.02 / +0.07 | 15, 12 (56%); +0.12 / +0.08 | 48 of 48, +0.37 / +0.41; 48 of 48, +0.40 / +0.42 |
+| weak | 7, 4 (23%); -0.19 / -0.15 | 10, 6 (33%); -0.08 / -0.11 | 47 of 48, +0.25 / +0.22; 46 of 48, +0.21 / +0.23 |
 
 No battle ends in under five and a half minutes. Your mates are shot down 0 to 0.6 times a battle, their rivals about
 twice against a strong pilot and once against a weak one (the harness never loses you).
