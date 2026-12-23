@@ -23,7 +23,7 @@ import { bossParts } from '../src/sim/bossparts.js';
 import { SQUAD } from '../src/sim/squad.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { FREE, SEAL_TIME } from '../src/sim/staying.js';
-import { SPRAY_BURN_KIND, createPrimary, primaryShot } from '../src/sim/guns.js';
+import { SPRAY_BURN_KIND, createPrimary, primaryShot, followOn } from '../src/sim/guns.js';
 import { kindOf, multiplier, sporeKind } from '../src/sim/matchups.js';
 import { ITEMS, statsFor } from '../src/sim/arsenal.js';
 import { FIGHTERS } from '../src/sim/abilities.js';
@@ -190,12 +190,12 @@ export const GEAR_FITS = Object.freeze({
 });
 /**
  * The new common primaries (the new primaries design, §7), each measured at the rank that sells it (rankFor): those held
- * to every band flying for a side, by side (the Hegemony on the kinetic Needle gun, the side its refit leans to;
- * the Arc caster joins the Compact's and the Bloom's in its PR), and those held instead between the scatter gun and the
+ * to every band flying for a side, by side (every side on the Arc caster, energy as the pulse blasters are; the
+ * Hegemony also on the kinetic Needle gun, the side its refit leans to), and those held instead between the scatter gun and the
  * rail driver, the common kinetic guns already sold (no band figure past the worse of the two: the design's ruling,
  * "No kinetic primary holds every band for every pilot, with any numbers").
  */
-export const PRIMARY_FITS = Object.freeze({ compact: [], hegemony: ['needlegun'], bloom: [] });
+export const PRIMARY_FITS = Object.freeze({ compact: ['arccaster'], hegemony: ['needlegun', 'arccaster'], bloom: ['arccaster'] });
 export const PRIMARY_ENVELOPE = Object.freeze({ compact: ['needlegun'], hegemony: [], bloom: ['needlegun'] });
 /** The lowest rank that sells every item among `ids` (the stock ones have no rank): side gear and the new primaries are bought by rank. */
 export const rankFor = (ids) => Math.max(0, ...ids.map((id) => ITEMS[id]?.rank ?? 0));
@@ -567,7 +567,7 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
   const dpsAt = (r) => {
     gun.ramp = r;
     const shot = primaryShot(gun, TUNING_DEFAULTS, null, ship);
-    return (shot.damage * shot.pellets * ship.kinds[kind]) / shot.period;
+    return (shot.damage * shot.pellets * followOn(gun.stats) * ship.kinds[kind]) / shot.period; // an arc's leaps as often as they find a ship (guns.js)
   };
   const fill = gun.stats.focusTime ?? gun.stats.spinUp;
   const sh = shieldFor({ id: shield, level }, TUNING_DEFAULTS), capacity = sh.capacity * ship.shield;

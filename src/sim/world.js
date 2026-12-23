@@ -51,6 +51,7 @@ import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, s
 import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, MAX_WRECK_HULKS, WRECK_CHUNKS, WRECK_HULKS, createHulk, cutPlan, hulkRadius, wreckClass } from './wreck.js';
 import { createProjectiles } from './projectiles.js';
 import { reflectBolt } from './reflect.js';
+import { createArc } from './arc.js';
 import { cancelBeam } from './beam.js';
 import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
@@ -137,7 +138,7 @@ import {
 
 export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
-  'playerHit', 'shieldDown', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
+  'playerHit', 'shieldDown', 'arc', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
@@ -2485,7 +2486,7 @@ export function createSim({
     sim.projectiles.forEachActive((b) => {
       const fl = flareOn(b.prev, b.pos, FLARE_TOUCH + b.radius, b.owner, b.owner !== 'enemy');
       if (!fl) return;
-      sim.projectiles.kill(b);
+      sim.projectiles.kill(b, fl.flight.position);
       flareOut(fl, true);
     });
   }
@@ -3041,8 +3042,9 @@ export function createSim({
       _to.copy(o.pos).sub(_w);
       const t = wallCrossing(_from, _to, _fwd, width);
       if (t === null) return;
-      emit({ type: 'barrierStop', pos: _from.lerp(_to, t).add(_w).clone() });
-      pool.kill(o);
+      const at = _from.lerp(_to, t).add(_w).clone();
+      emit({ type: 'barrierStop', pos: at });
+      pool.kill(o, at);
     });
   }
 
@@ -6830,7 +6832,7 @@ export function createSim({
     const target = shot.turn > 0 ? (ship.wing ? foeOf(ship) : preyShip(ship, sim)) : null;
     return sim.projectiles.spawn({
       pos, vel: _w, damage: shot.damage, owner, life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
-      damageKind: shot.damageKind, source: ship.id, side: firesFor(ship), target, turn: shot.turn, seek: shot.seek,
+      damageKind: shot.damageKind, source: ship.id, side: firesFor(ship), target, turn: shot.turn, seek: shot.seek, leaps: shot.leaps, leap: shot.leap, falloff: shot.falloff,
     });
   }
 
@@ -7799,7 +7801,7 @@ export function createSim({
     _w.copy(dir).multiplyScalar(shot.speed).add(player.flight.velocity);
     return sim.projectiles.spawn({
       pos, vel: _w, damage: shot.damage, owner: 'player', life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
-      damageKind: shot.damageKind, target: player.target, turn: shot.turn, seek: shot.seek,
+      damageKind: shot.damageKind, target: player.target, turn: shot.turn, seek: shot.seek, leaps: shot.leaps, leap: shot.leap, falloff: shot.falloff,
     });
   }
 
@@ -8751,6 +8753,7 @@ export function createSim({
           _at.copy(_v);
           spreadDirection(_bounce.copy(b.vel).normalize().negate(), mirror.spread, reflectRng, _bounce);
           hurt(ship, b.damage * mirror.takes, _at, _w, credit(b.owner), b.damageKind, b.source);
+          sim.projectiles.mark(b, _at);
           reflectBolt(b, _at, _bounce, mirror, ship.id);
           _hitShips.fill(null, 0, n);
           return;
@@ -8761,6 +8764,7 @@ export function createSim({
           const from = sim.enemies.find((e) => e.id === b.source && e.alive), speed = b.vel.length();
           if (from && leadTarget(_at, from.flight.position, from.flight.velocity, speed, _bounce)) _bounce.sub(_at).normalize(); // where it is going
           else _bounce.copy(b.vel).normalize().negate();
+          sim.projectiles.mark(b, _at);
           reflectBolt(b, _at, _bounce, { damage: player.shield.returnShare, life: REFRACT_LIFE }, -1, 'player', kindOf('refractor'));
           emit({ type: 'refract', pos: _at.clone() });
           _hitShips.fill(null, 0, n);
@@ -8769,11 +8773,12 @@ export function createSim({
         b.hits.push(oneBody(ship).id);
         if (b.burst > 0) emit({ type: 'burst', kind: 'flak', pos: _v.clone(), radius: b.burst, by: b.source });
         const yours = b.kind === 'spray' && b.owner === 'player'; // your droplets, not one a mirror plate turned back
-        const was = yours ? layersOf(ship) : 0;
+        const was = yours ? layersOf(ship) : 0, body = b.leaps ? layersOf(oneBody(ship)) : 0;
         hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source);
         if (yours && ship.alive && layersOf(ship) < was) sprayBurn(ship); // what a droplet hurt burns
+        if (b.leaps && layersOf(oneBody(ship)) < body) { arcLeap(b, ship); b.leaps = 0; } // an arc leaps on from the first ship it hurts
         if (wall(ship) || --b.pierce <= 0) { // a ringfort's ring stops even a slug that would pierce on
-          sim.projectiles.kill(b);
+          sim.projectiles.kill(b, _at.copy(b.prev).lerp(b.pos, _hitTs[i]));
           _hitShips.fill(null, 0, n);
           return;
         }
@@ -8781,7 +8786,7 @@ export function createSim({
       _hitShips.fill(null, 0, n);
       if (stopT === Infinity) return;
 
-      sim.projectiles.kill(b);
+      sim.projectiles.kill(b, _at.copy(b.prev).lerp(b.pos, stopT));
       if (dome) {
         stopAtDome(dome, b.prev, b.pos, stopT, _v, b.damage, b.owner);
         return;
@@ -9866,6 +9871,7 @@ export function createSim({
   const oneBody = (e) => (ROLE_STATS[e.role]?.relay ? e.mount.host : e.mount?.under ?? e);
   /** A part that stops what meets it, passing nothing on: a ringfort's ring (`relay` 0). */
   const wall = (e) => ROLE_STATS[e.role]?.relay === 0;
+  const arcLeap = createArc(sim, { foesFor, hurt, domeStop, oneBody, wall, unhit, credit, emit });
 
   /**
    * Hurt the ships one sweep reached (a blast, a beam: `{ ship, amount, at, from }` each), each body once: a

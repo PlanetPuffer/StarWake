@@ -623,6 +623,125 @@ const HOLD_FOR = (seconds, { fire = false, secondary = false } = {}) => `(() => 
 })()`;
 
 
+/** The Arc caster (the new primaries design, PR 2): a sector of `environment` with the run's gun refitted to it at level 5. */
+const ARC_SECTOR = (environment) => `(() => {
+  const p = starwake.progress, side = p.side;
+  p.standing = { ...p.standing, [side]: { points: Math.max(60, p.standing?.[side]?.points ?? 0) } };
+  p.items.arccaster = 5;
+  starwake.run.loadouts[starwake.run.ship].primary = { id: 'arccaster', level: 5 };
+  if (!starwake.jumpToSector(starwake.run.sector, { planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seedFor(environment, 4242)} })) return 'FAIL: jumpToSector refused';
+  const sim = starwake.sim;
+  sim.invincible = true;
+  for (const e of sim.enemies) e.alive = false;
+  if (sim.player.primary.id !== 'arccaster') return 'FAIL: primary ' + sim.player.primary.id;
+  return '${environment}, fitted ' + sim.player.primary.id;
+})()`;
+
+/**
+ * Ships held ahead of you for the arc, each `[ahead, right, up]`: darts, or with `wing` your wingmen; `window.__held`
+ * (see ARC_UNTIL) holds them and you.
+ */
+const ARC_HELD = (darts, wing = []) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  const fwd = new V(0, 0, -1).applyQuaternion(f.quaternion), right = new V(1, 0, 0).applyQuaternion(f.quaternion), up = new V(0, 1, 0).applyQuaternion(f.quaternion);
+  const where = ([ahead, r, u]) => f.position.clone().addScaledVector(fwd, ahead).addScaledVector(right, r).addScaledVector(up, u);
+  for (const e of sim.enemies) e.alive = false;
+  for (const w of sim.wing) w.alive = false;
+  starwake.advance(1 / 60); // gone before more are called, so there is room for them
+  window.__you = { at: f.position.clone(), facing: f.quaternion.clone() };
+  const hold = (e, spot) => {
+    e.stun = 100;
+    e.arrivedAt = -100;
+    e.dmg.hull = e.dmg.hullMax = 1e6;
+    e.flight.position.copy(where(spot));
+    return { e, at: where(spot) };
+  };
+  const spawned = ${JSON.stringify(darts)}.map((spot) => [sim.spawnEnemy('dart', where(spot)), spot]);
+  if (spawned.some(([e]) => !e)) return 'FAIL: no room for darts';
+  window.__held = spawned.map(([e, spot]) => hold(e, spot));
+  const spots = ${JSON.stringify(wing)};
+  if (spots.length) {
+    const came = sim.callWing({ elite: false });
+    for (const w of came.slice(spots.length)) w.alive = false;
+    window.__held.push(...spots.map((spot, i) => hold(came[i], spot)));
+  }
+  for (let i = 0; i < (spots.length ? 180 : 40); i++) { // a called wingman warps in first
+    for (const { e, at } of window.__held) { e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); }
+    f.position.copy(window.__you.at); f.velocity.set(0, 0, 0);
+    starwake.advance(1 / 60);
+  }
+  return window.__held.length + ' ships held';
+})()`;
+
+/**
+ * A frame at a time until the arc shows: with `fire`, your own trigger; else one bolt of `owner`'s (a level-5 gun's)
+ * from held ship `from` (null: from behind you) at held ship `to` (null: at you). `bolt`: stop with the bolt in flight.
+ */
+const ARC_UNTIL = ({ fire = false, owner = 'player', from = null, to = 0, bolt = false } = {}) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight;
+  const hold = () => {
+    for (const { e, at } of window.__held) { e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.stun = 100; }
+    f.position.copy(window.__you.at); f.quaternion.copy(window.__you.facing); f.velocity.set(0, 0, 0);
+  };
+  sim.invincible = ${owner !== 'enemy'}; // an enemy's arc leaps only from a hit that hurts
+  sim.player.guard = 0;
+  if (!${fire}) {
+    const target = ${to === null ? 'sim.player' : `window.__held[${to}].e`}, shooter = ${from === null ? 'null' : `window.__held[${from}].e`};
+    const at = target.flight.position, start = shooter ? shooter.flight.position.clone() : at.clone().addScaledVector(new at.constructor(0, 0, -1).applyQuaternion(f.quaternion), 60);
+    const dir = at.clone().sub(start).normalize();
+    start.addScaledVector(dir, 8);
+    sim.projectiles.spawn({
+      pos: start, vel: dir.multiplyScalar(4000), damage: 13.5, owner: '${owner}', life: 0.1, radius: 0.6, kind: 'arc', damageKind: 'energy',
+      side: ${owner === 'enemy' ? 'shooter?.side ?? null' : 'null'}, leaps: 4, leap: 160, falloff: 0.75,
+    });
+  }
+  const arcs = starwake.gfx.scene.getObjectByName('leapArcs');
+  for (let i = 0; i < 90; i++) {
+    starwake.input.fire = ${fire};
+    hold();
+    starwake.advance(1 / 60);
+    let flying = false;
+    sim.projectiles.forEachActive((s) => { if (s.kind === 'arc') flying = true; });
+    if (${bolt} ? flying : arcs.visible) {
+      starwake.input.fire = false;
+      return 'shown after ' + (i + 1) + ' frames';
+    }
+  }
+  starwake.input.fire = false;
+  return 'FAIL: no arc';
+})()`;
+
+/** `frames` frames of your own trigger held, your ship and the held ships where they were. */
+const ARC_FIRE = (frames) => `(() => {
+  const f = starwake.sim.player.flight;
+  for (let i = 0; i < ${frames}; i++) {
+    starwake.input.fire = true;
+    for (const { e, at } of window.__held) { e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.stun = 100; }
+    f.position.copy(window.__you.at); f.quaternion.copy(window.__you.facing); f.velocity.set(0, 0, 0);
+    starwake.advance(1 / 60);
+  }
+  return 'fired';
+})()`;
+/** A held trigger on `darts`, four frames 1/60 s apart: what strobes or hides the target only shows in sequence. */
+const ARC_FRAMES = (label, darts) => [
+  { call: ARC_HELD(darts) }, { call: ARC_FIRE(40) },
+  ...['a', 'b', 'c', 'd'].flatMap((k) => [{ shot: `${label}-${k}` }, { call: ARC_FIRE(1) }]),
+];
+
+/** The pictures over one backdrop: your bolt at one dart, your leaps through five, a wingman's and an enemy's. */
+const ARC_SHOTS = (label, over = []) => {
+  const one = [[170, 0, -4]], pack = [[170, 0, -4], [185, 55, 8], [215, -70, 14], [240, 25, -30], [280, 90, 28]];
+  return [
+    { call: ARC_SECTOR('belt') }, { settle: 3 },
+    ...over,
+    { call: ARC_HELD(one) }, { call: ARC_UNTIL({ fire: true, bolt: true }) }, { shot: `${label}-1-one` },
+    { call: ARC_HELD(pack) }, { call: ARC_UNTIL({ fire: true }) }, { shot: `${label}-2-jumping` },
+    { call: ARC_HELD(pack, [[60, -45, -6]]) }, { call: ARC_UNTIL({ owner: 'wing', from: 5 }) }, { shot: `${label}-3-wingman` },
+    { call: ARC_HELD([[200, 0, 20]], [[75, -55, 0], [110, 45, 10]]) }, { call: ARC_UNTIL({ owner: 'enemy', from: 0, to: null }) }, { shot: `${label}-4-enemy` },
+    ...ARC_FRAMES(`${label}-5-held`, one), ...ARC_FRAMES(`${label}-6-nothing`, []).slice(0, 4),
+  ];
+};
+
 /**
  * Look down at a spot from `eye` (page expressions giving { x, y, z }): the ship held out of the picture behind the
  * camera for half a second of game time (the fliers cleared away), then the camera put at `eye`, looking at `at`, and
@@ -2347,6 +2466,10 @@ export const SCENARIOS = {
       { call: SIZE_ROW(150) }, { shot: 'row' },
       { call: SIZE_ROW(150, 4) }, { shot: 'row-plated' },
     ],
+  },
+  arc: {
+    describe: "the Arc caster: your bolt on one dart, leaping through five, a wingman's and an enemy's arcs, in dark space and over bright ice",
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...ARC_SHOTS('dark'), ...ARC_SHOTS('bright', [...SURFACE('ice'), CALM, { settle: 3 }])],
   },
   needle: {
     describe: 'the Needle gun firing at three darts ahead, then a flak shell bursting among them (level 5 each)',

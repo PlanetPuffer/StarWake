@@ -36,6 +36,7 @@ export const LOADOUTS = Object.freeze({
   pulse: full('pulse', RACK),
   rail: full('rail', RACK),
   needle: full('needlegun', RACK),
+  arc: full('arccaster', RACK),
   scatter: full('scatter', RACK),
   beam: full('beamcarbine', RACK, 'compact'),
   acid: full('acidsprayer', RACK, 'bloom'),

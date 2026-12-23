@@ -44,6 +44,7 @@ const SPEC_II = {
   scatter: [{ pellets: 8, cone: 5, rate: 2.2, damage: 6, range: 300 }, { rate: 3, damage: 9 }],
   rail: [{ rate: 1.4, damage: 55, pierce: 2 }, { rate: 2, damage: 90, pierce: 4 }],
   // docs/superpowers/specs/2026-12-07-new-primaries-design.md §2
+  arccaster: [{ rate: 6, damage: 8, leaps: 2, leap: 120, speed: 4000, range: 350, falloff: 0.75 }, { rate: 8, damage: 13.5, leaps: 4, leap: 160 }],
   needlegun: [{ rate: 12, damage: 6.9, turn: 0.6, speed: 480, range: 420, seekCone: 25 }, { rate: 16, damage: 12.4, turn: 0.9 }],
   standard: [{ capacity: 50, regenDelay: 3, regenRate: 15 }, { capacity: 80, regenRate: 22 }],
   rapid: [{ capacity: 35, regenDelay: 1.2, regenRate: 25 }, { capacity: 55, regenRate: 35 }],
@@ -65,7 +66,7 @@ test("every primary, shield and module's level 1 and level 5 stats match the spe
 });
 
 test('the id lists hold every item of their kind once, in catalogue order', () => {
-  assert.deepEqual(PRIMARY_IDS, ['pulse', 'scatter', 'rail', 'needlegun', 'beamcarbine', 'massdriver', 'acidsprayer']);
+  assert.deepEqual(PRIMARY_IDS, ['pulse', 'scatter', 'rail', 'needlegun', 'arccaster', 'beamcarbine', 'massdriver', 'acidsprayer']);
   assert.deepEqual(SHIELD_IDS, ['standard', 'rapid', 'bulwark', 'nova', 'refractor']);
   assert.deepEqual(MODULE_IDS, ['cloak', 'repair', 'overdrive', 'drone', 'flares']);
   assert.deepEqual(SECONDARY_IDS, ['seeker', 'penetrator', 'swarm', 'lance', 'flak', 'mines', 'emp', 'siegemortar', 'sporepod']);

@@ -1133,3 +1133,18 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] The prism's glide reads as stately, not as a dart; its lance still leaves time to get out.
 - [ ] Firing on the prism's face while moving across it: the returned shots are something you can dodge.
 - [ ] Both at a first meeting with a half-fitted ship.
+
+## New primaries PR 2 (the Arc caster)
+
+`npm run shot -- arc --sheet` shows the stills; these need eyes and ears on a real run.
+
+- [ ] Shop, flying for a side below rank 3: the Arc caster sits in Primaries after the Needle gun, locked ("Rank 3
+      first · 800"). The Ranks page lists it at rank 3 on every side's ladder. Its Loadout rows read plainly.
+- [ ] Against one ship, trigger held: a violet strike from the firing muzzle to the hit, a spark there and a dry zap.
+      No strobing at 8 a second, the target still clear? On nothing it runs out dimmer toward the end of its reach.
+- [ ] Into a pack of darts or a needlefin shoal: the violet lightning jumping ship to ship, and one soft crackle after
+      the zap. Readable at speed, and not too much at level 5?
+- [ ] Over bright ground (ice): each arc has a darker edge in its side's colour. Yours is the palest, and your strike
+      on nothing is faint there. Good enough to tell yours, allies' and enemies' apart?
+- [ ] From sector 9, an elite strafer with `ARC`: its red arcs leaping from you to your wingmen.
+- [ ] From your rank 3, a wingman or mate carrying it: blue arcs, never onto a rival you have terms with.

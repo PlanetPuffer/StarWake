@@ -85,3 +85,42 @@ function eachListed(list, p0, p1, pad, scale, met) {
   }
   return false;
 }
+
+// The search nearestFoe runs, kept here so it allocates nothing.
+let _at = null, _skip = null, _nearest = null, _most = 0;
+function nearer(ship) {
+  if (!ship.alive) return;
+  work.ships++;
+  const d = _at.distanceTo(ship.flight.position);
+  if ((d < _most || (_nearest === null && d <= _most)) && !_skip(ship)) { // the cheaper test first
+    _nearest = ship;
+    _most = d;
+  }
+}
+
+/**
+ * The live foe of `foes` (see eachMet) whose middle is nearest `at`, within `reach`, that `skip` does not pass over,
+ * or null: a tie goes to the earlier in foesOf's order. A chunk whose ships are all further off is passed over whole.
+ */
+export function nearestFoe(foes, at, reach, skip) {
+  _at = at;
+  _skip = skip;
+  _nearest = null;
+  _most = reach;
+  const { ships, chunks, takes } = foes;
+  for (const ship of foes.before) nearer(ship);
+  let c = 0;
+  for (let i = 0; i < ships.length; i++) {
+    if (c < chunks.length && chunks[c].start === i) {
+      const chunk = chunks[c++];
+      work.ships++;
+      if (at.distanceTo(chunk.at) - chunk.far > _most + SLACK) {
+        i = chunk.end - 1;
+        continue;
+      }
+    }
+    if (takes[i]) nearer(ships[i]);
+  }
+  for (const ship of foes.after) nearer(ship);
+  return _nearest;
+}

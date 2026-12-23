@@ -1667,12 +1667,12 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## New primaries PR 1 (the Needle gun, the flak retuned, the carriers' frame), from its build
 
-- **The homing cuts are fitted, not derived.** `KIT_HOMING` (4.2) is measured on an elite dart and strafer at a player
+- **The homing cuts are fitted, not derived.** `KIT_HOMING` (now `KIT_LANDS`, 4.2) is measured on an elite dart and strafer at a player
   weaving one way (±0.3 rad, half throttle); `KIT_HOMING_ALLY` (6.8 × stray²) on an elite wingman against a pack of
   raiders 500 ahead. A pilot who weaves harder, or a fight at other ranges, lands the darts' homing differently. A
   named rival pilot takes the enemies' figure though their aim strays up to 1.8 times as far (the pilot budgets hold).
   Re-measure both if the AI's aim, the dart's `turn`/`seekCone` or `KIT_RATE` change.
-- **A Needle-gun elite is deadlier against a slow or still target.** `KIT_HOMING` is set at a weaving player; the
+- **A Needle-gun elite is deadlier against a slow or still target.** `KIT_HOMING` (now `KIT_LANDS`) is set at a weaving player; the
   review measured (30 seeds, gun only) an elite's darts landing ×2.5 (dart) and ×4.2 (strafer) the pulse blasters' on a
   still player, ×1.5 and ×3.2 with the wing beside you. The elite budgets (`tests/elitewaves.test.js`,
   `tests/pilotbudget.test.js`, measured on a still player) hold inside their 1.75× slack, but a freighter or a station
@@ -1930,3 +1930,21 @@ it), and add new deferred findings here in the PR that defers them.
   not. Fog it as the ark's membrane is (`render/shield.js`), or not: an owner's call.
 - `tests/tools/finisher.mjs` has a scripted pilot that never waits out the maw's breath, so its damage figure for the
   ark is the worst case.
+
+## New primaries PR 2 (the Arc caster), from its build
+
+- **How often a leap lands.** The model takes `CHAIN_FINDS` 0.6. Seeded packs in `tests/arcsim.test.js` (a level-1
+  bolt, two leaps): 0.26 for 2 darts within 200, 0.56 for 4 within 250, 0.66 for 6 within 300. A lone ship: none.
+- **A leap chain starts only from a hit that takes something off the ship struck.** One an aegis bubble soaks whole
+  leaps nowhere.
+- **Leaps ignore capital hulls and the ground,** as they ignore rocks: one can strike an open part no shot could reach
+  from that side.
+- **The hit that jams a gear restores its hull, so it starts no chain** (nor does any hit answered by a refill).
+- **Over bright ground (ice) your arcs stay pale.** Each arc has a rim in its side's colour, which keeps allies' blue
+  and enemies' red clear; your own leaps' glow still washes toward lilac white, and your strike on nothing is faint.
+- **A good pilot's duel rate sits near its limit.** 76.4% on main and 75.0% with this gun over 768 duels each (limit
+  80): the rookie duels, at 96 to 97%, hold it up. `tests/duelratesgood.test.js` now judges it on 288 duels, not 96, the
+  limits unchanged. Tougher rookies are the real mend, their own change.
+- **Merging with the penetration missile (PR #329):** its `src/render/chainarc.js` draws the same kind of jagged line
+  as `src/render/jagarcs.js`. Whichever lands second should make chainarc a call to `createJagArcs` (its 16 arcs, 3
+  strands, 12 pieces, grow 0.08, hold 0.45, step 0.08, amber, and a `Math.random` noise) and delete the copy.
