@@ -163,7 +163,7 @@ test('a striker you shoot turns on you; one sworn goes for no part', () => {
   const at = striker.flight.position.clone(), from = at.clone().add(new Vector3(0, 0, 60));
   sim.player.flight.position.copy(from);
   sim.projectiles.spawn({ pos: from, vel: at.sub(from).setLength(900), damage: 1, owner: 'player', life: 1, radius: 2 });
-  assert.ok(fly(sim, 1, () => true) !== null);
+  assert.ok(fly(sim, 1, (e) => e.type === 'hit' && e.targetId === striker.id), 'the shot missed');
   fly(sim, DT);
   assert.equal(striker.order?.quarry, sim.player);
 });
