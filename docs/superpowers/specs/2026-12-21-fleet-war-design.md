@@ -530,11 +530,11 @@ of all they take. The dodge moves nothing past noise: they seldom fly between th
 **Win rates**, the same seeds on `main` and here (24 battles a side for the strong pilot, 96 for the average, 144 for the
 weak), are where build 4 left them:
 
-| Pilot | `main` | Here | Here, dodging (24 a side) |
+| Pilot | `main` | Here | Seeds 1 to 24 a side: not dodging, dodging |
 |---|---|---|---|
-| strong | 48 of 48 | 48 of 48 | 48 of 48 |
-| average | 113 of 192 (59%) | 111 of 192 (58%) | 29 of 48 (60%) |
-| weak | 94 of 288 (33%) | 98 of 288 (34%) | 20 of 48 (42%) |
+| strong | 48 of 48 | 48 of 48 | 48, 48 of 48 |
+| average | 113 of 192 (59%) | 111 of 192 (58%) | 27, 29 of 48 |
+| weak | 94 of 288 (33%) | 98 of 288 (34%) | 22, 20 of 48 |
 
 **Unaided**, 288 battles a side, mean margin and spread (sd) for the Compact and the Hegemony: +0.034, 0.041 and -0.024,
 0.042 here; +0.032, 0.040 and -0.021, 0.042 on `main`. The same fight.
