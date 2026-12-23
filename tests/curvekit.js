@@ -611,13 +611,13 @@ export const packDps = (ship) => ship.pack.count * DRONE.rate * PACK.worth * DRO
  * (`node tests/tools/sideships.mjs sim --ship ironclad`) to keep their share of the ship's damage near the model's.
  */
 export const BATTERIES = { worth: 1.6, lands: 0.3, catches: 0.5, waits: 4, wideLands: 1.2, wideWaits: 0.75, fastLands: 1.2 }; // an object so tests/tools/sideships.mjs can try others
-/** The turrets' kinetic damage a second and the broadsides' explosive (`ship` a shipStats record with them), with the ship's lean. */
+/** The turrets' damage a second and the broadsides', both energy (`ship` a shipStats record with them), with the ship's lean. */
 export function batteryDps(ship) {
   const t = ship.turrets, wide = t.arc < 20, fast = t.traverse > 120;
   const lands = BATTERIES.lands * (wide ? BATTERIES.wideLands : 1) * (fast ? BATTERIES.fastLands : 1);
   const turrets = t.count * FLANK.rate * t.rate * BATTERIES.worth * FLANK.damage * t.damage * t.bore * lands;
   const volley = (t.count * t.volley.shells * BATTERIES.worth * FLANK.volley.damage * t.damage * BATTERIES.catches) / (t.volley.reload + BATTERIES.waits * (wide ? BATTERIES.wideWaits : 1));
-  return [{ kind: 'kinetic', dps: turrets * ship.kinds.kinetic }, { kind: 'explosive', dps: volley * ship.kinds.explosive }];
+  return [{ kind: 'energy', dps: (turrets + volley) * ship.kinds.energy }];
 }
 /** Your damage a second with what fires by itself. */
 const withAuto = (p) => p.dps + (p.auto ?? []).reduce((n, a) => n + a.dps, 0);

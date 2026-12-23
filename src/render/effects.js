@@ -32,6 +32,7 @@ const BEAMLET = new THREE.Color(0xa8e4ff).multiplyScalar(3.5); // the beam carbi
 const DRIVER = new THREE.Color(0xffb060).multiplyScalar(3);     // the mass driver's: the Hegemony's amber
 const SPRAY = new THREE.Color(0x9cff5a).multiplyScalar(2.6);    // the acid sprayer's: the Bloom's acid green
 const NEEDLE = new THREE.Color(0xf0f0f8).lerp(new THREE.Color(0xb8ffe0), 0.15).multiplyScalar(2.6); // the Needle gun's: silver, a faint mint
+export const CHARGE = new THREE.Color(0xffa640).multiplyScalar(2); // the Ironclad's turrets': the Hegemony's amber, calm
 const SHAPES = {
   bolt: [1, 1, 7],
   pellet: [0.8, 0.8, 4], // the scatter gun's: short, so a spray reads as many small shots
@@ -41,6 +42,7 @@ const SHAPES = {
   driver: [2.2, 2.2, 8],     // the mass driver's: heavy, short slugs
   spray: [1.2, 1.2, 3],      // the acid sprayer's: fat little droplets, a stream of them
   needle: [0.5, 0.5, 8],     // the Needle gun's: thin bright darts
+  turret: [2, 2, 6],         // the Ironclad's turrets': one fat charge at a time
 };
 const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);
 const WHITE = new THREE.Color(1, 1, 1);
@@ -58,6 +60,7 @@ const LOOKS = {
   bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT), wing: look(SHAPES.bolt, WING_BOLT), cover: look(SHAPES.bolt, WING_BOLT) },
   pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT), wing: look(SHAPES.pellet, WING_BOLT) },
   slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG), wing: look(SHAPES.slug, SLUG) },
+  turret: { player: look(SHAPES.turret, CHARGE) },
   barb: { player: look(SHAPES.barb, BARB), enemy: look(SHAPES.barb, BARB), wing: look(SHAPES.barb, BARB) },
   beamlet: { player: look(SHAPES.beamlet, BEAMLET), enemy: look(SHAPES.beamlet, BEAMLET), wing: look(SHAPES.beamlet, BEAMLET) },
   driver: { player: look(SHAPES.driver, DRIVER), enemy: look(SHAPES.driver, DRIVER), wing: look(SHAPES.driver, DRIVER) },
@@ -66,7 +69,7 @@ const LOOKS = {
 };
 
 /**
- * How a projectile of `kind` (bolt, pellet, slug, barb, beamlet, driver, spray or needle) fired by `owner` (the player, the enemies, the wing, or
+ * How a projectile of `kind` (bolt, pellet, slug, barb, beamlet, driver, spray, needle or turret) fired by `owner` (the player, the enemies, the wing, or
  * your capital's turrets, `cover`, whose bolts only are, in the ally colour as the wing's) is
  * drawn: its scale and colour, shared, never built per bolt.
  */

@@ -1,5 +1,5 @@
 // The Ironclad's flank batteries (docs/superpowers/specs/2026-12-07-side-ships-design.md §3): turrets on its two flanks
-// that fire kinetic slugs on their own at what lies off the nose, and a broadside of explosive shells that each flank
+// that fire heavy energy charges on their own at what lies off the nose, and a broadside of energy shells that each flank
 // looses by itself once loaded. `sim.batteries` is their state, which the view and the HUD read; createBatteries works
 // them for the world. They work only on a ship with a `turrets` record (see progress.js shipStats), and their mounts are
 // the ship's own pivots (see pivots.js): a mount's yaw and pitch limits are its arc, its rate its traverse, so what the
@@ -13,15 +13,15 @@ import { closedBy, facing, hurtable, sealed } from './targeting.js';
 const DEG = Math.PI / 180;
 
 /**
- * The turrets' numbers (the design's damage was 16 a slug and 45 a shell, with no spread: see the design's "Built"):
- * slugs a second (`rate`), a slug's `damage` (the Mounts track and the ship's perks on it) and `speed`, their `reach`
+ * The turrets' numbers (the design's were kinetic, 1.5 slugs a second of 16 and shells of 45, with no spread: see the
+ * design's "Built"): slugs a second (`rate`), a slug's `damage` (the Mounts track and the ship's perks on it) and `speed`, their `reach`
  * (to a target's hull), the cone in degrees a slug leaves the barrel in (`spread`), how often each picks again
  * (`think`) and where a muzzle sits out along the barrel (`muzzle`, times the ship's radius). The broadside: a shell's
  * `damage`, `blast` and `speed`, the seconds between a turret's shells (`gap`), how near an enemy must come to set it
  * off (`reach`), its own `spread` and how near a shell must pass an enemy to burst (`fuse`).
  */
 export const FLANK = { // not frozen: tests/tools/sideships.mjs tries other numbers
-  rate: 1.5, damage: 10, speed: 700, reach: 600, spread: 7, think: 0.25, muzzle: 0.16,
+  rate: 1, damage: 15, speed: 600, reach: 600, spread: 7, think: 0.25, muzzle: 0.16,
   volley: { damage: 28, blast: 25, speed: 500, gap: 0.15, reach: 450, spread: 12, fuse: 3 },
 };
 /** A turret's slug and shell's `source` (see projectiles.js): no ship's id, so the world can tell them from your own gun's. */
@@ -108,7 +108,7 @@ export function createBatteries(sim, { rng, spread, hidden, reaches, bolt, emit 
 
   function slug(k, damage) {
     aim(k, barrel(p, k, _want), FLANK.spread, FLANK.speed);
-    if (!sim.projectiles.spawn({ pos: _muzzle, vel: _vel, damage, owner: 'player', life: bolt.life, radius: bolt.radius, kind: 'pellet', damageKind: 'kinetic', source: TURRET_SOURCE })) return;
+    if (!sim.projectiles.spawn({ pos: _muzzle, vel: _vel, damage, owner: 'player', life: bolt.life, radius: bolt.radius, kind: 'turret', damageKind: 'energy', source: TURRET_SOURCE })) return;
     p.pivots[k].fired = sim.time;
     emit({ type: 'shot', owner: 'player', id: p.id, turret: true, pos: _muzzle.clone(), dir: _dir.clone() });
   }
@@ -119,7 +119,7 @@ export function createBatteries(sim, { rng, spread, hidden, reaches, bolt, emit 
     const led = e && inArc(spec, p.flight.quaternion, leadFrom(_from, e, FLANK.volley.speed, _want));
     aim(k, led ? _want : barrel(p, k, _want), FLANK.volley.spread, FLANK.volley.speed);
     const v = FLANK.volley;
-    const shot = sim.ordnance.spawn({ kind: 'flak', pos: _muzzle, vel: _vel, damage, blast: v.blast, fuse: v.fuse, life: (v.reach * 1.3) / v.speed, owner: 'player', damageKind: 'explosive', source: TURRET_SOURCE });
+    const shot = sim.ordnance.spawn({ kind: 'flak', pos: _muzzle, vel: _vel, damage, blast: v.blast, fuse: v.fuse, life: (v.reach * 1.3) / v.speed, owner: 'player', damageKind: 'energy', source: TURRET_SOURCE });
     if (!shot) return;
     p.pivots[k].fired = sim.time;
     emit({ type: 'mortarFire', pos: _muzzle.clone(), owner: 'player', turret: true });

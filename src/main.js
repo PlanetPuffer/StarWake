@@ -240,7 +240,7 @@ function route(ev) {
       if (ev.owner === 'enemy') audio.enemyBlaster(falloff(ev.pos));
       else if (ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(WING_SHOT * falloff(ev.pos)); // an ally's, or your capital's turrets'
       else if (ev.drone) { if (!ev.quiet) audio.blaster(0.4); } // of a pack, one drone is heard
-      else if (ev.turret) audio.blaster(0.45);
+      else if (ev.turret) audio.turretShot();
       else if (ev.weapon === 'scatter') audio.scatter();
       else if (ev.weapon === 'rail') audio.rail();
       else if (ev.weapon === 'massdriver') audio.scatter();
@@ -361,7 +361,8 @@ function route(ev) {
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, falloff(ev.pos)); break;
     case 'beam': audio.beam(); break;
     case 'overcharged': audio.overcharged(); break;
-    case 'flakFire': case 'mortarFire': case 'podFire': case 'intercept': case 'screenShot': audio.flak(); break;
+    case 'mortarFire': if (ev.turret) audio.turretShot(); else audio.flak(); break;
+    case 'flakFire': case 'podFire': case 'intercept': case 'screenShot': audio.flak(); break;
     case 'flakMark': audio.shellWarn(falloff(ev.pos)); break; // its ring is drawn as it is heard
     case 'spores': audio.spores(falloff(ev.pos)); break;
     case 'ram': audio.explosion(0.5); break; // your ram prow strikes

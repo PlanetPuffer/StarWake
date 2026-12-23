@@ -423,10 +423,10 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 ## The Ironclad (side ships PR 3)
 
-- Fly it for the Hegemony: do the turrets read as yours, firing from the flanks and never ahead? Do the slugs' spray
+- Fly it for the Hegemony: do the turrets read as yours, firing from the flanks and never ahead? Do the charges' spray
   and the broadside feel like a battleship's, or like noise?
 - Can you turn a flank to a target on purpose, and do the two HUD pips tell you when that side's broadside is ready?
-- The sound: one quiet blaster a slug and the flak's for a shell. Too much with four turrets?
+- The sound: a low thud a charge and a shell. Heavy enough, and too much with four turrets?
 - Hull and turrets against a dark sky, a bright nebula and a star; the muzzles' faint glow when a flank is loaded.
 - It turns slowly: is a minelayer or a fast dart that circles you a chore to kill?
 

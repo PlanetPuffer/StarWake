@@ -64,7 +64,7 @@ test('an Ironclad plans a mount on each flank, two a flank with Twin mounts; its
   assert.ok(planShip(createRng(3), 'ironclad').pivots.length === 2, 'with no loadout, one a flank');
 });
 
-test('a turret fires kinetic slugs off its own flank only: never ahead, astern or past 60° up', () => {
+test('a turret fires energy charges off its own flank only: never ahead, astern or past 60° up', () => {
   for (const [az, el, side] of [[90, 0, 1], [-90, 0, -1], [30, 0, 1], [-150, 0, -1], [90, 50, 1], [0, 0, 0], [12, 0, 0], [180, 0, 0], [-168, 0, 0], [90, 75, 0]]) {
     const sim = ironclad(), out = fired(sim);
     run(sim, 3, held(sim, az, 550, el).hold()); // past the broadside's reach
@@ -72,16 +72,16 @@ test('a turret fires kinetic slugs off its own flank only: never ahead, astern o
     else {
       assert.ok(out.slugs.length >= 3, `az ${az} el ${el}: ${out.slugs.length}`);
       assert.ok(out.slugs.every((s) => Math.sign(rightward(sim, s.pos)) === side), `az ${az}: from that flank`);
-      assert.ok(out.slugs.every((s) => s.damageKind === 'kinetic' && s.damage === FLANK.damage));
+      assert.ok(out.slugs.every((s) => s.damageKind === 'energy' && s.damage === FLANK.damage));
     }
   }
 });
 
-test('1.5 slugs a second a turret, nothing past 600, and they hit what they are aimed at', () => {
+test('one charge a second a turret, nothing past 600, and they hit what they are aimed at', () => {
   const sim = ironclad(), out = fired(sim);
   const { dart, hold } = held(sim, 90, 25); // near: they spray a few degrees
   run(sim, 10, hold());
-  assert.ok(out.slugs.length >= 13 && out.slugs.length <= 15, `${out.slugs.length}`);
+  assert.ok(out.slugs.length >= 9 && out.slugs.length <= 10, `${out.slugs.length}`);
   assert.ok(dart.dmg.hull <= 1e5 - 3 * FLANK.damage, `${1e5 - dart.dmg.hull}`);
   const far = ironclad(), none = fired(far);
   run(far, 3, held(far, 90, FLANK.reach + 20).hold());
@@ -110,7 +110,7 @@ test('a flank loads in 15 s and fires three shells a turret, 0.15 s apart, at th
   run(sim, 1, close.hold());
   assert.equal(out.shells.length, 3);
   assert.ok(Math.abs(out.shells[1].t - out.shells[0].t - FLANK.volley.gap) < 0.02);
-  assert.ok(out.shells.every((s) => s.kind === 'flak' && s.damageKind === 'explosive' && s.damage === FLANK.volley.damage && s.blast === 25));
+  assert.ok(out.shells.every((s) => s.kind === 'flak' && s.damageKind === 'energy' && s.damage === FLANK.volley.damage && s.blast === 25));
   assert.ok(out.shells.every((s) => rightward(sim, s.pos) > 0));
   const [left, right] = volleyPips(sim);
   assert.equal(left, 1, 'the other flank waits');

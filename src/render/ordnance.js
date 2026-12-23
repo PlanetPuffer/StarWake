@@ -4,9 +4,10 @@
 // flare at each end, and rings that grow out of bursts, EMP pulses and blown-up ships. Trails are laid by distance flown, so they look and cost the same at any frame rate.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ACID, emitAlong } from './effects.js';
+import { ACID, CHARGE, emitAlong } from './effects.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 import { MAX_FIELD } from '../sim/world.js';
+import { TURRET_SOURCE } from '../sim/batteries.js';
 
 const MAX_BEAMS = 4;
 const MAX_RINGS = 12;
@@ -196,7 +197,8 @@ export function fortBlink(time, index, woken) {
 export function createOrdnanceView(scene, effects, max) {
   const missiles = instanced(missileGeometry(), new THREE.MeshStandardMaterial({ color: 0x8d949b, roughness: 0.45, metalness: 0.65 }), scene, max, 'missile');
   const tails = instanced(new THREE.SphereGeometry(0.32, 8, 6), additive(MISSILE_GLOW, 1), scene, max, 'missileTail');
-  const shells = instanced(new THREE.IcosahedronGeometry(0.7, 0), new THREE.MeshBasicMaterial({ color: FLAK, toneMapped: false }), scene, max, 'shell');
+  const shells = instanced(new THREE.IcosahedronGeometry(0.7, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), scene, max, 'shell');
+  shells.setColorAt(0, FLAK); // as the mines': the colour buffer from the start
   const mines = instanced(mineGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), scene, max, 'mine');
   mines.setColorAt(0, MINE_LOOKS.player.arming); // the colour buffer exists from the start, so the first mine changes no shader
   const fortMines = instanced(fortMineGeometry(), fortMineMaterial(), scene, max, 'fortMine'); // no draw while there are none
@@ -271,6 +273,7 @@ export function createOrdnanceView(scene, effects, max) {
     effects.flame(p, MISSILE_FLAME, 0.9);
   };
   const tracer = (p) => effects.flame(p, FLAK, 0.5, 0.22);
+  const chargeTracer = (p) => effects.flame(p, CHARGE, 0.7, 0.22); // an Ironclad's broadside's
 
   return {
     /**
@@ -404,8 +407,10 @@ export function createOrdnanceView(scene, effects, max) {
           tails.setMatrixAt(nm++, m);
           carry[i] = emitAlong(last[i], o.pos, SMOKE_SPACING, carry[i], puff);
         } else {
+          const charge = o.source === TURRET_SOURCE;
+          shells.setColorAt(ns, charge ? CHARGE : FLAK);
           shells.setMatrixAt(ns++, m);
-          carry[i] = emitAlong(last[i], o.pos, TRACER_SPACING, carry[i], tracer);
+          carry[i] = emitAlong(last[i], o.pos, TRACER_SPACING, carry[i], charge ? chargeTracer : tracer);
         }
         last[i].copy(o.pos);
       });
