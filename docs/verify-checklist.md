@@ -412,6 +412,15 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       look alive and readable, the membrane thin enough; do the sacs' roots read and is 8 s fair; do they grow back
       noticeably; the maw's breath (is it dodgeable); its sounds (all reused); how long the raid takes a person.
 
+## Main batteries (main-batteries)
+
+- [ ] In a fleet battle, watch a capital's big guns as it jumps in: they finish turning to the rival over a few
+      seconds. Does the turn feel heavy enough (10° a second)?
+- [ ] Stand off a flank through a few broadsides: the flashes roll bow to stern, barrels run back and come home, shells
+      leave the barrels. Epic, or cluttered?
+- [ ] Break a section: its battery sags, darker, and stays silent. When the rival falls the rest swing home.
+- [ ] Fly close along a swung battery: the old barrel line still stops you (see the backlog). Noticeable?
+
 ## The Shepherd (side ships PR 1)
 
 - Buy and fly it for the Compact: does the pack read as your drones and not as a second squadron, with wingmen and
@@ -1143,3 +1152,18 @@ its states.
 - [ ] A close kill: the boost bar's flash is seen without looking for it, and reads as "boost back".
 - [ ] The feel of closing in: does a fighter die soon enough at the range you can hold, and does the refill carry you to
   the next.
+
+## New primaries PR 2 (the Arc caster)
+
+`npm run shot -- arc --sheet` shows the stills; these need eyes and ears on a real run.
+
+- [ ] Shop, flying for a side below rank 3: the Arc caster sits in Primaries after the Needle gun, locked ("Rank 3
+      first · 800"). The Ranks page lists it at rank 3 on every side's ladder. Its Loadout rows read plainly.
+- [ ] Against one ship, trigger held: a violet strike from the firing muzzle to the hit, a spark there and a dry zap.
+      No strobing at 8 a second, the target still clear? On nothing it runs out dimmer toward the end of its reach.
+- [ ] Into a pack of darts or a needlefin shoal: the violet lightning jumping ship to ship, and one soft crackle after
+      the zap. Readable at speed, and not too much at level 5?
+- [ ] Over bright ground (ice): each arc has a darker edge in its side's colour. Yours is the palest, and your strike
+      on nothing is faint there. Good enough to tell yours, allies' and enemies' apart?
+- [ ] From sector 9, an elite strafer with `ARC`: its red arcs leaping from you to your wingmen.
+- [ ] From your rank 3, a wingman or mate carrying it: blue arcs, never onto a rival you have terms with.

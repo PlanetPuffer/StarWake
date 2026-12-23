@@ -14,7 +14,7 @@ const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ $
 
 test('every weapon names its kind, and nothing else does', () => {
   const want = {
-    pulse: 'energy', lance: 'energy', drone: 'energy', nova: 'energy', beamcarbine: 'energy', refractor: 'energy', arcburst: 'energy', needles: 'energy',
+    pulse: 'energy', lance: 'energy', drone: 'energy', nova: 'energy', beamcarbine: 'energy', refractor: 'energy', arcburst: 'energy', needles: 'energy', arccaster: 'energy',
     scatter: 'kinetic', rail: 'kinetic', needlegun: 'kinetic', penetrator: 'kinetic', massdriver: 'kinetic', ramprow: 'kinetic', talons: 'kinetic',
     seeker: 'explosive', swarm: 'explosive', flak: 'explosive', mines: 'explosive', siegemortar: 'explosive', mortarstrike: 'explosive',
     acidsprayer: 'acid', acidspit: 'acid', // the Bloom's (the creature expansion, PR 5); its spore pod's cloud has no one kind (see sporeKind)
@@ -153,7 +153,7 @@ test("each primary's bolts deal its kind's entry against the class they hit, and
     const ev = run(sim, 1.5, () => (keep(sim, e, ahead), controls(sim, { fire: true })));
     const hits = hitsOn(ev, e);
     assert.ok(hits.length > 0, `${id}: no hits on the ${role}`);
-    const shot = sim.player.primary.shot, near = shot.falloff?.near ?? 1; // the scatter gun's, this close
+    const shot = sim.player.primary.shot, near = shot.taper?.near ?? 1; // the scatter gun's, this close
     close(lost(e), hits.length * shot.damage * near * m, 1e-6);
     for (const h of hits) assert.equal(h.effect, effect, `${id} on a ${role}`);
   }

@@ -484,6 +484,47 @@ test('through a leviathan\'s tell its head lights up as its nodes and body go da
   actors.dispose();
 });
 
+test("an arc bolt's strike is drawn from the gun to where it ran out, once", () => {
+  const sim = arena();
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  frame(actors, DT);
+  const strikes = root.getObjectByName('strikeArcs');
+  assert.ok(!strikes.visible);
+  const at = sim.player.flight.position;
+  sim.projectiles.spawn({ pos: at.clone(), vel: new THREE.Vector3(0, 0, -4000), damage: 8, owner: 'player', life: 0.08, radius: 0.6, kind: 'arc' });
+  for (let i = 0; i < 6; i++) step(sim, actors);
+  frame(actors, 7 * DT);
+  assert.ok(strikes.visible, 'not drawn');
+  const p = strikes.geometry.attributes.position;
+  let far = 0;
+  for (let i = 0; i < p.count; i++) far = Math.max(far, at.z - p.getZ(i));
+  assert.ok(far > 250, `it reaches ${far}`);
+  for (let i = 0; i < 30; i++) frame(actors, (8 + i) * DT);
+  assert.ok(!strikes.visible, 'drawn again from the same record');
+});
+
+test("a held strike stays on the muzzle that fired it when the next shot leaves the other", () => {
+  const sim = arena();
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  frame(actors, DT);
+  const at = sim.player.flight.position, drain = sim.drainEvents;
+  const side = (x) => at.clone().add(new THREE.Vector3(x, 0, 0));
+  const shot = (pos) => ({ type: 'shot', owner: 'player', id: sim.player.id, weapon: 'arccaster', pos, dir: new THREE.Vector3(0, 0, -1) });
+  const events = (list) => { sim.drainEvents = () => { sim.drainEvents = drain; return [...drain.call(sim), ...list]; }; };
+  events([shot(side(-2))]);
+  sim.projectiles.spawn({ pos: side(-2), vel: new THREE.Vector3(0, 0, -4000), damage: 8, owner: 'player', life: 0.05, radius: 0.6, kind: 'arc' });
+  for (let i = 0; i < 5; i++) step(sim, actors);
+  frame(actors, 6 * DT);
+  const p = root.getObjectByName('strikeArcs').geometry.attributes.position;
+  const near = p.getX(0);
+  events([shot(side(2))]);
+  frame(actors, 7 * DT);
+  assert.ok(Math.abs(p.getX(0) - near) < 0.5, `its near end moved from ${near} to ${p.getX(0)}`);
+  actors.dispose();
+});
+
 test('a ring closes on the Ironmaw\'s maw through its spit\'s tell and its jaws\', both when both are due', () => {
   const rings = (spew, jaws = 0, stun = 0) => {
     const out = [];

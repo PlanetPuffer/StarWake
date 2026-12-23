@@ -2,7 +2,7 @@
 // what an elite wingman carries on your side. Pure planning data and numbers; the world arms a ship with its kit and
 // runs each item through the player's own weapon code.
 import { ITEMS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, atLevel, commonIds, statsFor } from './arsenal.js';
-import { primaryShot } from './guns.js';
+import { followOn, primaryShot } from './guns.js';
 
 /**
  * Each kit role's roster primary (a bolt-firing role's guns become one of these; the rest have none, their act being
@@ -58,12 +58,13 @@ export const KIT_DPS = 1.25; // a kit primary deals this many times its role's o
 /** A kit fires these guns at this share of their rate (its damage a second the same: see kitShot): few darts in flight. */
 export const KIT_RATE = Object.freeze({ needlegun: 0.5 });
 /**
- * A Needle dart curves onto its target, so the spread a shooter's aim strays by no longer makes it miss: its homing
- * lands more of a kit's damage the more its shooter strays. An enemy's kit gun's damage a second is divided by this:
- * the darts' landed share over the pulse blasters' from an elite at a weaving player beside two wingmen, measured in
- * the sim (tests/elitewaves.test.js), so its homing lands no more than the budget.
+ * What an enemy's kit gun lands on a weaving you and your wing over what its pulse blasters do, where that is not 1
+ * (its damage a second is divided by this, so it lands no more and no less than the budget). Measured from an elite at
+ * a weaving player beside two wingmen, in the sim (tests/elitewaves.test.js). The Needle gun's darts curve onto their
+ * target, so the spread a shooter's aim strays by no longer makes them miss: 4.2. The Arc caster's leaps find far less
+ * on your side than followOn counts (you and your wing fly too far apart to be chained): 0.67 of it.
  */
-export const KIT_HOMING = Object.freeze({ needlegun: 4.2 });
+export const KIT_LANDS = Object.freeze({ needlegun: 4.2, arccaster: 0.67 });
 /**
  * An ally's (an elite wingman's, a mate's) is divided by 1 + this × the share of an enemy's spread its aim strays by,
  * squared (see kitShot): an elite wingman, which never strays, lands what its pulse blasters do with no cut, and a mate
@@ -72,6 +73,14 @@ export const KIT_HOMING = Object.freeze({ needlegun: 4.2 });
  * ×2.34 at 0.44, ×3.10 at 0.56, ×3.98 at 0.68; tests/allyelites.test.js).
  */
 export const KIT_HOMING_ALLY = Object.freeze({ needlegun: 6.8 });
+/**
+ * And an ally's is divided by this, whatever its aim, so a wing on the gun shoots down in a squadron sector about what
+ * it does on the roster three, on the same kit and fights (tests/tools/wingfire.mjs; the difficulty model's
+ * ELITE_WING_FIRE and MATE_FIRE rest on that). Uncut, the arc caster's bolt is there at once and its leaps find the
+ * packs a wing flies into: x1.28 the roster's average an elite wingman, x1.24 a regular mate. The cut is a weak lever
+ * there (waves come only as fast as they are cleared), hence its size.
+ */
+export const KIT_ALLY_LANDS = Object.freeze({ arccaster: 1.5 });
 /**
  * A kit secondary's damage, as a share of the item's at its level (before the difficulty's, or for a wingman the
  * wing's growth). Only an elite wingman carries the penetrator. The flak cannon's is lower since its retune (the new
@@ -170,14 +179,15 @@ export const aceSecondaries = (role) => [...new Set([...KITS[role].secondaries, 
 /**
  * A kit primary's shot this step: the roster gun's (primaryShot) at KIT_RATE of its rate, each projectile dealing
  * KIT_DPS times `roleDps` (the role's own bolt damage per second, the difficulty's in it) shared out over the gun's rate
- * and pellets, over its homing's cut: an enemy's KIT_HOMING (`stray` null), an ally's by `stray`, the share of an
+ * and pellets and over all it reaches (followOn: an arc's leaps), over its cut: an enemy's KIT_LANDS (`stray` null), an ally's by KIT_ALLY_LANDS and by `stray`, the share of an
  * enemy's aim spread its own strays by (0 an elite wingman's; kept to 0–1; see KIT_HOMING_ALLY). `rateMul` (an ace's
  * overdrive) fires it that much faster, each shot hitting as hard.
  */
 export function kitShot(primary, tuning, roleDps, rateMul = 1, stray = null) {
   const shot = primaryShot(primary, tuning, { rateMul: rateMul * (KIT_RATE[primary.id] ?? 1) });
-  const cut = stray === null ? (KIT_HOMING[primary.id] ?? 1) : 1 + (KIT_HOMING_ALLY[primary.id] ?? 0) * Math.min(1, Math.max(0, stray)) ** 2;
-  shot.damage = (KIT_DPS * roleDps * shot.period * rateMul) / shot.pellets / cut;
+  const cut = stray === null ? (KIT_LANDS[primary.id] ?? 1)
+    : (KIT_ALLY_LANDS[primary.id] ?? 1) * (1 + (KIT_HOMING_ALLY[primary.id] ?? 0) * Math.min(1, Math.max(0, stray)) ** 2);
+  shot.damage = (KIT_DPS * roleDps * shot.period * rateMul) / shot.pellets / followOn(primary.stats) / cut;
   return shot;
 }
 

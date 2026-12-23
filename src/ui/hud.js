@@ -273,7 +273,7 @@ export const MODULE_ICONS = {
  * shows its icon, MODULE_ICONS, instead). Its full name is the chip's title.
  */
 export const KIT_ABBR = Object.freeze({
-  pulse: 'PLS', scatter: 'SCAT', rail: 'RAIL', needlegun: 'NDL', beamcarbine: 'BEAM', massdriver: 'MASS', acidsprayer: 'ACID', sporepod: 'SPOR',
+  pulse: 'PLS', scatter: 'SCAT', rail: 'RAIL', needlegun: 'NDL', arccaster: 'ARC', beamcarbine: 'BEAM', massdriver: 'MASS', acidsprayer: 'ACID', sporepod: 'SPOR',
   seeker: 'SEEK', penetrator: 'PEN', swarm: 'SWRM', lance: 'LNCE', flak: 'FLAK', mines: 'MINE', emp: 'EMP', siegemortar: 'MORT',
   standard: 'STD', rapid: 'RPD', bulwark: 'BULW', nova: 'NOVA', refractor: 'REFR',
 });

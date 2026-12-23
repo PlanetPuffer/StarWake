@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { statsFor } from '../src/sim/arsenal.js';
-import { createPrimary, falloffAt, primaryShot, scatterPattern } from '../src/sim/guns.js';
+import { createPrimary, taperAt, primaryShot, scatterPattern } from '../src/sim/guns.js';
 import { kitShot } from '../src/sim/kits.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { forwardOf } from '../src/sim/flight.js';
@@ -24,34 +24,34 @@ test("the player's scatter gun reaches 400 and keeps today's damage a pellet at 
     const s = gun(level, SHIP), st = statsFor('scatter', level);
     close(s.life * s.speed, 400, 'reach');
     close(s.damage, st.damage, 'damage at 300');
-    close(falloffAt(s.falloff, 0) * s.damage, st.close, 'up close');
-    close(falloffAt(s.falloff, 150), falloffAt(s.falloff, 0), 'flat to 150');
-    close(falloffAt(s.falloff, 225), (falloffAt(s.falloff, 0) + 1) / 2, 'a straight line');
-    close(falloffAt(s.falloff, 300), 1, 'at 300');
-    close(falloffAt(s.falloff, 350), 0.75, 'past 300');
-    close(falloffAt(s.falloff, 400), 0.5, 'at 400');
+    close(taperAt(s.taper, 0) * s.damage, st.close, 'up close');
+    close(taperAt(s.taper, 150), taperAt(s.taper, 0), 'flat to 150');
+    close(taperAt(s.taper, 225), (taperAt(s.taper, 0) + 1) / 2, 'a straight line');
+    close(taperAt(s.taper, 300), 1, 'at 300');
+    close(taperAt(s.taper, 350), 0.75, 'past 300');
+    close(taperAt(s.taper, 400), 0.5, 'at 400');
   }
   // about 1.5 times the pulse blasters' damage a second with every pellet landing (80 at level 1, 192 at level 5)
   for (const [level, pulse] of [[1, 80], [5, 192]]) {
     const s = gun(level, SHIP);
-    assert.ok(Math.abs((falloffAt(s.falloff, 0) * s.damage * s.pellets) / s.period / pulse - 1.5) < 0.05);
+    assert.ok(Math.abs((taperAt(s.taper, 0) * s.damage * s.pellets) / s.period / pulse - 1.5) < 0.05);
   }
 });
 
 test("every distance scales with the ship's range", () => {
   const s = gun(5, { ...SHIP, range: 1.2 });
   close(s.life * s.speed, 480, 'reach');
-  close(falloffAt(s.falloff, 180), falloffAt(s.falloff, 0), 'flat to 180');
-  close(falloffAt(s.falloff, 360), 1, 'at 360');
-  close(falloffAt(s.falloff, 480), 0.5, 'at 480');
-  close(s.falloff.full, 360, "the refill's reach");
+  close(taperAt(s.taper, 180), taperAt(s.taper, 0), 'flat to 180');
+  close(taperAt(s.taper, 360), 1, 'at 360');
+  close(taperAt(s.taper, 480), 0.5, 'at 480');
+  close(s.taper.full, 360, "the refill's reach");
 });
 
 test("a kit's scatter gun is the flat one: reach 300, no falloff, no refill", () => {
   const primary = createPrimary('scatter', 3);
   const s = kitShot(primary, TUNING_DEFAULTS, 100);
   close(s.life * s.speed, 300, 'reach');
-  assert.equal(s.falloff, null);
+  assert.equal(s.taper, null);
 });
 
 /** A still target of `hull` `ahead` units in front of the player, held there through `seconds` of fire. */
@@ -153,7 +153,7 @@ test('a pellet a mirror plate turns back loses its falloff', async () => {
   const { createProjectiles } = await import('../src/sim/projectiles.js');
   const { reflectBolt } = await import('../src/sim/reflect.js');
   const pool = createProjectiles(1), s = gun(5, SHIP);
-  pool.spawn({ pos: new Vector3(), vel: new Vector3(0, 0, -s.speed), damage: s.damage, owner: 'player', life: s.life, radius: 1, falloff: s.falloff });
+  pool.spawn({ pos: new Vector3(), vel: new Vector3(0, 0, -s.speed), damage: s.damage, owner: 'player', life: s.life, radius: 1, taper: s.taper });
   pool.step(DT);
   let bolt;
   pool.forEachActive((b) => { bolt = b; });
@@ -173,14 +173,14 @@ test("the dock shows your pellet up close and far off, and the 400 reach", () =>
 });
 
 test('a pellet is drawn as heavy as it hits', () => {
-  assert.equal(boltWeight({ falloff: null, damage: 3, full: 9 }), 1);
-  assert.equal(boltWeight({ falloff: {}, damage: 4.5, full: 9 }), 0.5);
+  assert.equal(boltWeight({ taper: null, damage: 3, full: 9 }), 1);
+  assert.equal(boltWeight({ taper: {}, damage: 4.5, full: 9 }), 0.5);
 });
 
 test("the model rates your scatter gun where you land it from, and the envelope's at its flat figures", () => {
   const flat = pilot(5, 1, 'hegemony', 'scatter', { flat: true }), yours = pilot(5, 1, 'hegemony', 'scatter');
-  const fall = gun(5, SHIP).falloff;
-  assert.ok(Math.abs(yours.dps / flat.dps - falloffAt(fall, ENGAGE) * SPREAD_LANDED) < 1e-9, `×${(yours.dps / flat.dps).toFixed(3)}`);
+  const fall = gun(5, SHIP).taper;
+  assert.ok(Math.abs(yours.dps / flat.dps - taperAt(fall, ENGAGE) * SPREAD_LANDED) < 1e-9, `×${(yours.dps / flat.dps).toFixed(3)}`);
 });
 
 test("the refill's cue is on the gauge's fill, which covers the track once full", async () => {

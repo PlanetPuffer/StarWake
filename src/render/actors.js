@@ -432,6 +432,28 @@ export function createActors(sim, root) {
   };
 
   const ships = new Map();
+  // The Arc caster's strikes (see projectiles.js `strikes`): where each ship last fired one from, in its own frame,
+  // taken for each strike as it is drawn (`anchors`, one a record of the pool's ring), so its near end stays on the gun
+  // that fired it as the ship flies on, whichever gun fires next.
+  const muzzles = new Map(), muzzleAt = new THREE.Vector3();
+  const anchors = sim.projectiles.strikes.ring.map(() => ({ id: -1, local: new THREE.Vector3() }));
+  let struck = sim.projectiles.strikes.count;
+  /** Where anchor `i`'s gun is now; null: none held, or its ship gone. */
+  const muzzle = (i) => {
+    const anchor = anchors[i], entry = anchor && ships.get(anchor.id);
+    return entry ? muzzleAt.copy(anchor.local).applyQuaternion(entry.mesh.quaternion).add(entry.mesh.position) : null;
+  };
+  function drawStrikes() {
+    const { ring, count } = sim.projectiles.strikes;
+    for (struck = Math.max(struck, count - ring.length); struck < count; struck++) {
+      const i = struck % ring.length, k = ring[i], anchor = anchors[i];
+      const id = k.turned ? -1 : k.source < 0 && k.owner === 'player' ? sim.player.id : k.source;
+      const local = muzzles.get(id);
+      anchor.id = local ? id : -1;
+      if (local) anchor.local.copy(local);
+      ordnance.strike(k, muzzle(i) ?? k.from, k.to, local ? i : -1);
+    }
+  }
   const fins = createFins(); // a needlefin's entry holds only its pose; the fins draw together
   group.add(fins.object);
   const turrets = createTurrets(); // a capital's turret's entry holds only its pose and aim; the turrets draw together
@@ -499,9 +521,10 @@ export function createActors(sim, root) {
       case 'droneDown': effects.explosion(ev.pos, 0.7); break;
       case 'shot': {
         const entry = ev.drone ? null : ships.get(ev.id);
-        const color = muzzleColor(ev.owner, ev.weapon);
-        if (entry) effects.muzzle(entry.mesh, toLocal(entry.ship.flight, ev.pos), color);
+        const color = muzzleColor(ev.owner, ev.weapon), local = entry ? toLocal(entry.ship.flight, ev.pos) : null;
+        if (entry) effects.muzzle(entry.mesh, local, color);
         else effects.muzzle(null, ev.pos, color);
+        if (entry && ev.weapon === 'arccaster') (muzzles.get(ev.id) ?? muzzles.set(ev.id, local.clone()).get(ev.id)).copy(local);
         break;
       }
       case 'explode': {
@@ -539,6 +562,7 @@ export function createActors(sim, root) {
       case 'flakMark': ordnance.flakMark(ev.pos, ev.radius, ev.life); break;
       case 'spores': ordnance.sporeBurst(ev.pos, ev.radius); break; // your spore pod breaks open (its cloud is drawn as the acid cloud is)
       case 'refract': effects.sparks(ev.pos, true); break; // a bolt turned back off a refractor shield
+      case 'arc': ordnance.leap(ev.from, ev.to, ev.owner, ev.seed); break;
       case 'beam': ordnance.beam(ev.from, ev.to, ev.owner, { heavy: ev.heavy, over: ev.over }); break;
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
       case 'burst':
@@ -696,6 +720,7 @@ export function createActors(sim, root) {
       abilityLines(lines, sim, poseOf);
       lines.end();
       effects.syncBolts(sim.projectiles);
+      drawStrikes();
       wreckage.update(dt, sim.terrain?.surfaceAt ?? null); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
       cloud.sync(sim.cloud, time);
@@ -708,7 +733,7 @@ export function createActors(sim, root) {
     },
     draw(dt, camera, heightPx) {
       marks.sync(marked, markTime, camera);
-      ordnance.update(dt, camera);
+      ordnance.update(dt, camera, muzzle);
       effects.update(dt, heightPx, camera);
       bursts.draw(camera, heightPx);
     },

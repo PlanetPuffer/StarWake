@@ -20,7 +20,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { HANDS, shooter } from '../handskit.js';
 import { DT } from '../simkit.js';
-import { createPrimary, falloffAt, primaryShot } from '../../src/sim/guns.js';
+import { createPrimary, taperAt, primaryShot } from '../../src/sim/guns.js';
 import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
 
 const argv = process.argv.slice(2), opts = {}, rest = [];
@@ -99,7 +99,7 @@ function fly(hands, gun, n, seed, out) {
         k.first ??= t;
         out.landed += lost;
         out.distance += lost * d;
-        if (here.falloff) out.factor += lost * falloffAt(here.falloff, d);
+        if (here.taper) out.factor += lost * taperAt(here.taper, d);
       }
       if (!e.alive) {
         if (sim.kills > kills && k.first !== null) {

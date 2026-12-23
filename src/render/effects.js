@@ -31,6 +31,7 @@ const SLUG = new THREE.Color(0xd8c8ff).multiplyScalar(3);
 const BEAMLET = new THREE.Color(0xa8e4ff).multiplyScalar(3.5); // the beam carbine's: the Compact's azure, hot
 const DRIVER = new THREE.Color(0xffb060).multiplyScalar(3);     // the mass driver's: the Hegemony's amber
 const SPRAY = new THREE.Color(0x9cff5a).multiplyScalar(2.6);    // the acid sprayer's: the Bloom's acid green
+const ARC = new THREE.Color(0xc8a0ff).multiplyScalar(3.2);        // the Arc caster's: an electric violet spark
 const NEEDLE = new THREE.Color(0xf0f0f8).lerp(new THREE.Color(0xb8ffe0), 0.15).multiplyScalar(2.6); // the Needle gun's: silver, a faint mint
 const SHAPES = {
   bolt: [1, 1, 7],
@@ -41,6 +42,7 @@ const SHAPES = {
   driver: [2.2, 2.2, 8],     // the mass driver's: heavy, short slugs
   spray: [1.2, 1.2, 3],      // the acid sprayer's: fat little droplets, a stream of them
   needle: [0.5, 0.5, 8],     // the Needle gun's: thin bright darts
+  arc: [1.5, 1.5, 34],       // the Arc caster's: a short, fat spark, gone in a few frames
 };
 const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);
 const WHITE = new THREE.Color(1, 1, 1);
@@ -63,10 +65,11 @@ const LOOKS = {
   driver: { player: look(SHAPES.driver, DRIVER), enemy: look(SHAPES.driver, DRIVER), wing: look(SHAPES.driver, DRIVER) },
   spray: { player: look(SHAPES.spray, SPRAY), enemy: look(SHAPES.spray, SPRAY), wing: look(SHAPES.spray, SPRAY) },
   needle: { player: look(SHAPES.needle, NEEDLE), enemy: look(SHAPES.needle, ENEMY_BOLT), wing: look(SHAPES.needle, WING_BOLT) }, // a kit's in its side's colour
+  arc: { player: look(SHAPES.arc, ARC), enemy: look(SHAPES.arc, ENEMY_BOLT), wing: look(SHAPES.arc, WING_BOLT) },
 };
 
 /**
- * How a projectile of `kind` (bolt, pellet, slug, barb, beamlet, driver, spray or needle) fired by `owner` (the player, the enemies, the wing, or
+ * How a projectile of `kind` (bolt, pellet, slug, barb, beamlet, driver, spray, needle or arc) fired by `owner` (the player, the enemies, the wing, or
  * your capital's turrets, `cover`, whose bolts only are, in the ally colour as the wing's) is
  * drawn: its scale and colour, shared, never built per bolt.
  */
@@ -75,12 +78,13 @@ export function boltShape(kind, owner) {
 }
 
 /** How heavy projectile `b` is drawn: what its damage has come to of what it left with, 1 for one that never falls off. */
-export const boltWeight = (b) => (b.falloff ? b.damage / b.full : 1);
+export const boltWeight = (b) => (b.taper ? b.damage / b.full : 1);
 
 const MUZZLE = {
   pulse: new THREE.Color(0x9ff0ff), scatter: new THREE.Color(0xffe2a0), rail: new THREE.Color(0xe0d0ff),
   beamcarbine: new THREE.Color(0xc0ecff), massdriver: new THREE.Color(0xffc070), acidsprayer: new THREE.Color(0xb8ff80),
   needlegun: new THREE.Color(0xf4fff8),
+  arccaster: new THREE.Color(0xc8a0ff),
   enemy: new THREE.Color(0xff8a5a), wing: new THREE.Color(ALLY_COLOR).lerp(new THREE.Color(0xffffff), 0.35),
 };
 MUZZLE.cover = MUZZLE.wing; // your capital's turrets'
@@ -119,6 +123,7 @@ const EMBERS = FIRE.slice(1);
 const SMOKES = [SMOKE];
 const SHARDS = [SHARD];
 const DUSTS = [DUST];
+const arcColors = [null]; // arcSpark's: a burst picks from a list
 const STRONG = [new THREE.Color(2.2, 2.1, 1.6), new THREE.Color(1.8, 1.3, 0.5)]; // a strong hit's white-hot sparks
 const DULL = [new THREE.Color(0.45, 0.45, 0.47)];                             // a weak hit's grey ones…
 const GREYS = [new THREE.Color(0.3, 0.3, 0.32)];                              // …and its wisp of smoke
@@ -533,6 +538,12 @@ export function createEffects(scene) {
       if (effect === 'weak') return dud(p);
       if (effect === 'strong') return burst(light, p, 20, 42, shield ? SHIELD_SPARKS : STRONG, 1.1, 0.4, 2.5);
       burst(light, p, 10, 30, shield ? SHIELD_SPARKS : HOT, 0.8, 0.35, 2.5);
+    },
+    /** An arc's leap landing: a small flash and a few quick sparks in its colour. */
+    arcSpark(p, color) {
+      light.spawn(p, 0, 0, 0, color, 3.5, 0.09, 0);
+      arcColors[0] = color;
+      burst(light, p, 6, 26, arcColors, 0.6, 0.18, 3);
     },
     /** A wingman warping in or out: a hard white flash and a quick shell of azure sparks. */
     warpFlash(p) {

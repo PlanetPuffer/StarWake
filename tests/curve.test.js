@@ -1,5 +1,6 @@
 // The difficulty curve's bands (see the spec, docs/superpowers/specs/2026-11-24-difficulty-curve-design.md, "The
 // bands"): every sector to 15 against a stock and a maxed Wayfarer, each a multiple of a stock Wayfarer in sector 3.
+import { followOn } from '../src/sim/guns.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
@@ -934,6 +935,25 @@ for (const [finale, shape] of SHAPE_NAMES) test(`each new primary held to the ba
     t.diagnostic(`${SIDES[side].short} on the ${ITEMS[primary].name}: ×${gain.toFixed(3)}`);
     assert.ok(gain >= 0.95 && gain <= 1.05, `${side} ${primary} ×${gain.toFixed(3)}`);
   }
+});
+
+// The sides' gear parity on the new primaries, as for common gear (the new primaries design, §7): each side on the new
+// primary its refit leans to, as a gain over the pulse blasters in sector 12, within 5% of the other side's; the Bloom,
+// which leans to no kind, on the Arc caster within 5% of the Compact's.
+for (const [finale, shape] of SHAPE_NAMES) test(`neither side's new primary is worth more than the other's, ${shape}: within 5%`, (t) => {
+  const compact = gearGain('compact', 'arccaster', {}, finale);
+  for (const [side, id] of [['hegemony', 'needlegun'], ['bloom', 'arccaster']]) {
+    const gain = gearGain(side, id, {}, finale);
+    t.diagnostic(`${SIDES[side].short} on the ${ITEMS[id].name}: ×${gain.toFixed(4)} (the Compact on the Arc caster ×${compact.toFixed(4)})`);
+    assert.ok(Math.abs(gain / compact - 1) <= 0.05, `${side} ${id} ×${gain.toFixed(3)} against ×${compact.toFixed(3)}`);
+  }
+});
+
+test("the model takes the Arc caster at its strike times what its leaps reach (guns.js followOn), and every other gun as before", () => {
+  const raw = (id) => statsFor(id, 5).rate * statsFor(id, 5).damage;
+  const arc = pilot(5, 1, 'compact', 'arccaster'), pulse = pilot(5, 1, 'compact');
+  assert.equal(arc.kind, 'energy');
+  assert.ok(Math.abs(arc.dps / pulse.dps - (raw('arccaster') * followOn(statsFor('arccaster', 5))) / raw('pulse')) < 1e-9);
 });
 
 test("the model takes the Needle gun at its damage a second, as every gun: its homing earns nothing there", () => {
