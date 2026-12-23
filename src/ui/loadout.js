@@ -27,7 +27,7 @@ const SHOWN = {
   needlegun: [['rate', 'Fire rate', perSecond], ['damage', 'Damage per dart', round2], ['turn', 'Homing', degreesPerSecond], ['range', 'Range', round2]],
   arccaster: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2], ['leaps', 'Leaps', round2], ['leap', 'Leap reach', round2], ['falloff', 'Each leap', percent], ['range', 'Range', round2]],
   ricochet: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2], ['bounces', 'Bounces', round2], ['bounceShare', 'Bounce damage', percent], ['bounceReach', 'Bounce reach', round2], ['range', 'Range', round2]],
-  beamcarbine: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2], ['fullDamage', 'Focused', round2], ['focusTime', 'Focus time', seconds], ['range', 'Range', round2]],
+  beamcarbine: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2], ['startDamage', 'Start damage', round2], ['warmUp', 'Warm-up', seconds], ['range', 'Range', round2]],
   massdriver: [['rate', 'Fire rate', perSecond], ['openRate', 'Opening rate', perSecond], ['damage', 'Damage', round2], ['spinUp', 'Spin-up', seconds], ['range', 'Range', round2]],
   acidsprayer: [
     ['rate', 'Fire rate', perSecond], ['damage', 'Damage per droplet', round2], ['pellets', 'Droplets', round2],
@@ -80,7 +80,7 @@ const SHOWN = {
 
 /**
  * An item's numbers as `ship` gets them, as the sim arms them: a primary's shot at `tuning` through the ship's gun (the
- * mass driver's rate spun up, `openRate` unspun; the beam carbine's damage unfocused, `fullDamage` focused), a
+ * mass driver's rate spun up, `openRate` unspun; the beam carbine's damage warm, `startDamage` cold), a
  * shield at `tuning` scaled by the ship's shield multiplier, a secondary's and a module's the ship's (see
  * weapons.js secondaryStats, modules.js moduleStats), and the Lance's fully overcharged shot.
  */
@@ -90,7 +90,7 @@ function numbersOf(group, item, tuning, ship) {
     const shot = { ...primaryShot(gun, tuning, null, ship) };
     gun.ramp = 1;
     const full = primaryShot(gun, tuning, null, ship);
-    return { ...gun.stats, ...shot, rate: 1 / full.period, openRate: 1 / shot.period, fullDamage: full.damage, range: shot.speed * shot.life };
+    return { ...gun.stats, ...shot, rate: 1 / full.period, openRate: 1 / shot.period, damage: full.damage, startDamage: shot.damage, range: shot.speed * shot.life };
   }
   if (group === 'shield') {
     const s = shieldFor(item, tuning);

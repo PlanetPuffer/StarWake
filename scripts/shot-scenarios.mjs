@@ -742,6 +742,117 @@ const ARC_SHOTS = (label, over = []) => {
   ];
 };
 
+/**
+ * The Beam carbine (the new primaries design, §5): a sector of `environment` at `quality` with the run's gun refitted to
+ * it at level 1 (its warm-up long enough to catch).
+ */
+const BEAM_SECTOR = (environment, quality) => `(() => {
+  const p = starwake.progress, side = p.side;
+  p.standing = { ...p.standing, [side]: { points: Math.max(30, p.standing?.[side]?.points ?? 0) } };
+  p.items.beamcarbine = 1;
+  starwake.run.loadouts[starwake.run.ship].primary = { id: 'beamcarbine', level: 1 };
+  starwake.gfx.setQuality('${quality}');
+  if (!starwake.jumpToSector(starwake.run.sector, { planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seedFor(environment, 4242)} })) return 'FAIL: jumpToSector refused';
+  const sim = starwake.sim;
+  sim.invincible = true;
+  for (const e of sim.enemies) e.alive = false;
+  if (sim.player.primary.id !== 'beamcarbine') return 'FAIL: primary ' + sim.player.primary.id;
+  return '${environment} ${quality}';
+})()`;
+
+/**
+ * `frames` frames from cold with the trigger held (`release`: then that many let go), you and the held ships where they
+ * are, your nose turning over the last of them to `window.__turn` (a point) when one is set.
+ */
+const BEAM_FIRE = (frames, { release = 0, turn = 0 } = {}) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, M = starwake.gfx.camera.matrix.constructor;
+  const from = window.__you.facing.clone();
+  const to = window.__turn ? from.clone().setFromRotationMatrix(new M().lookAt(window.__you.at, window.__turn, new V(0, 1, 0).applyQuaternion(from))) : from;
+  const step = (fire, q) => {
+    for (const e of sim.enemies) if (!window.__held.some((h) => h.e === e)) e.alive = false; // no wave's strays in the picture
+    for (const { e, at } of window.__held) { e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.stun = 100; if (e.__q) e.flight.quaternion.copy(e.__q); }
+    f.position.copy(window.__you.at); f.velocity.set(0, 0, 0); f.quaternion.copy(q);
+    starwake.aim.reset(q);
+    starwake.input.fire = fire;
+    starwake.advance(1 / 60);
+  };
+  for (let i = 0; i < 40; i++) step(false, from); // cold, and what the last shot left is gone
+  for (let i = 0; i < ${frames}; i++) step(true, i > ${frames} - ${turn} ? from.clone().slerp(to, Math.min(1, (i - (${frames} - ${turn})) / (${turn} || 1))) : from);
+  for (let i = 0; i < ${release}; i++) step(false, from);
+  starwake.input.fire = false;
+  return 'ramp ' + sim.player.primary.ramp.toFixed(2);
+})()`;
+
+/** One ship of `role` held `ahead` of you (`shield`: how much it has), `right` and `up`; a mirror faces you. */
+const BEAM_TARGET = (role, ahead, { shield = 0, right = 0, up = -3, keep = false, face = false } = {}) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor;
+  if (!${keep}) { for (const e of sim.enemies) e.alive = false; for (const w of sim.wing) w.alive = false; starwake.advance(1 / 60); window.__held = []; window.__turn = null; }
+  window.__you ??= { at: f.position.clone(), facing: f.quaternion.clone() };
+  const at = new V(${right}, ${up}, -${ahead}).applyQuaternion(window.__you.facing).add(window.__you.at);
+  const e = sim.spawnEnemy('${role}', at.clone());
+  if (!e) return 'FAIL: no ${role}';
+  e.arrivedAt = -100; e.arrival = 0; e.stun = 100;
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  e.dmg.shield = e.dmg.shieldMax = ${shield};
+  if (${face}) e.__q = new Q().setFromUnitVectors(new V(0, 1, 0), window.__you.at.clone().sub(at).normalize());
+  window.__held.push({ e, at });
+  return '${role} held';
+})()`;
+
+/** Where you are now, with your nose level and then `pitch` radians down, is where the next shots are fired from. */
+const BEAM_POSE = (pitch = 0) => `(() => {
+  const f = starwake.sim.player.flight, V = f.position.constructor;
+  const q = f.quaternion.clone().multiply(f.quaternion.clone().setFromAxisAngle(new V(1, 0, 0), -${pitch}));
+  window.__you = { at: f.position.clone(), facing: q };
+  window.__held = []; window.__turn = null;
+  for (const e of starwake.sim.enemies) e.alive = false;
+  return 'posed';
+})()`;
+
+/** Where you face the nearest big rock from 190 off it. */
+const BEAM_ROCK = `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, M = starwake.gfx.camera.matrix.constructor;
+  for (const e of sim.enemies) e.alive = false;
+  const rock = sim.asteroids.filter((a) => a.alive && !a.satellite && a.radius > 14).sort((a, b) => a.pos.distanceTo(f.position) - b.pos.distanceTo(f.position))[0];
+  if (!rock) return 'FAIL: no rock';
+  rock.hp = rock.hpMax = 1e6;
+  const dir = rock.pos.clone().sub(f.position).normalize(), at = rock.pos.clone().addScaledVector(dir, -(rock.radius + 190));
+  window.__you = { at, facing: f.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, rock.pos, new V(0, 1, 0))) };
+  window.__held = []; window.__turn = null;
+  return 'facing a rock';
+})()`;
+
+/** The second ship your nose turns to: the last held. */
+const BEAM_TURN = `(() => { window.__turn = window.__held[window.__held.length - 1].at; return 'turning'; })()`;
+
+/** The pictures over one backdrop at one quality: `over` what to do after the sector is built. */
+const BEAM_SHOTS = (label, quality, over = [], { rock = true, pitch = 0 } = {}) => {
+  const shot = (name) => ({ shot: `${label}-${quality}-${name}` });
+  const full = quality === 'high';
+  return [
+    { call: BEAM_SECTOR('belt', quality) }, { settle: 3 },
+    ...over,
+    { call: BEAM_POSE(pitch) },
+    { call: BEAM_TARGET('dart', 170) },
+    { call: BEAM_FIRE(8) }, shot('1-cold'),
+    ...(full ? [{ call: BEAM_FIRE(22) }, shot('2-warming')] : []),
+    { call: BEAM_FIRE(75) }, shot('3-full-hull'),
+    ...(full ? [{ call: BEAM_FIRE(75, { release: 9 }) }, shot('4-draining')] : []),
+    ...(full ? [
+      { call: BEAM_SECTOR('belt', quality) }, { settle: 3 }, ...over, { call: BEAM_POSE(pitch) },
+      { call: BEAM_TARGET('dart', 170, { right: -10 }) }, { call: BEAM_TARGET('dart', 210, { right: 50, keep: true }) }, { call: BEAM_TURN },
+      { call: BEAM_FIRE(75, { turn: 14 }) }, shot('5-sweeping'),
+      { call: BEAM_FIRE(95, { turn: 30 }) }, shot('6-second-ship'),
+    ] : []),
+    { call: BEAM_SECTOR('belt', quality) }, { settle: 3 }, ...over, { call: BEAM_POSE(pitch) },
+    { call: BEAM_TARGET('dart', 170, { shield: 1e6 }) }, { call: BEAM_FIRE(75) }, shot('7-shield'),
+    { call: BEAM_TARGET('reflector', 170, { face: true }) }, { call: BEAM_FIRE(75) }, shot('8-mirror'),
+    { call: BEAM_SECTOR('belt', quality) }, { settle: 3 }, ...over, { call: BEAM_POSE(pitch) },
+    { call: BEAM_TARGET('dart', 170, { right: 900 }) }, { call: BEAM_FIRE(75) }, shot('9-nothing'),
+    ...(rock ? [{ call: BEAM_SECTOR('belt', quality) }, { settle: 3 }, { call: BEAM_ROCK }, { call: BEAM_FIRE(75) }, shot('10-rock')] : []),
+  ];
+};
+
 /** The Ricochet gun (the new primaries design, PR 3): a sector of `environment` with the run's gun refitted to it at level 5. */
 const RICO_SECTOR = (environment) => `(() => {
   const p = starwake.progress, side = p.side;
@@ -2947,6 +3058,14 @@ export const SCENARIOS = {
   arc: {
     describe: "the Arc caster: your bolt on one dart, leaping through five, a wingman's and an enemy's arcs, in dark space and over bright ice",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...ARC_SHOTS('dark'), ...ARC_SHOTS('bright', [...SURFACE('ice'), CALM, { settle: 3 }])],
+  },
+  beam: {
+    describe: 'the Beam carbine: cold, warming, warm, draining, sweeping to a second ship, on a hull, a shield, a mirror plate, a rock and nothing, in dark space and over bright ice, at High and Low',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible,
+      ...['high', 'low'].flatMap((quality) => BEAM_SHOTS('dark', quality)),
+      ...['high', 'low'].flatMap((quality) => BEAM_SHOTS('bright', quality, [...SURFACE('ice'), CALM, { settle: 3 }], { rock: false, pitch: 0.12 })),
+    ],
   },
   ricochet: {
     describe: "the Ricochet gun: your slug, its glance off a ship into another, off a rock and off the ground, a wingman's and an enemy's, held fire, in dark space and over bright ice",

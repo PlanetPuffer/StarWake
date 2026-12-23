@@ -1198,3 +1198,14 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] The two sounds against the rail driver's and the pulse blasters': told apart, and the whine not tiring.
 - [ ] From sector 11, an elite gunboat with `RICO` banking slugs between you and your wingmen.
 - [ ] From your rank 5, a wingman or mate carrying it.
+
+## New primaries PR 4 (the Beam carbine redesigned)
+
+`npm run shot -- beam --side compact --sheet` shows the stills; these need eyes and ears on a real run.
+
+- [ ] Trigger held: does the beam read at once from behind the ship? It goes straight ahead, so it is short on screen.
+- [ ] The warm-up: is it seen (wider, a white core) and heard (the hum climbing) at level 1? And at level 5?
+- [ ] Over bright ice on High and on Low: seen without glare, and no flicker while you hold it.
+- [ ] Sweep from one ship to the next: it stays warm. Tap the trigger off and on: little is lost.
+- [ ] The hum over a long fight: not tiring, and it stops when you let go, pause or die.
+- [ ] The BEAM bar above your secondaries: noticed, not in the way.

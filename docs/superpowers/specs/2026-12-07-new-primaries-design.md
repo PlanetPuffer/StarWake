@@ -935,3 +935,66 @@ figures, with and without squadron mates.
 
 `src/sim/ricochet.js` (the bounce), `src/sim/passes.js`, `guns.js BOUNCE_FINDS` and `followOn`, `world.js
 collideBolts` (ship, rock and ground), `tests/ricochetsim.test.js`.
+
+## Built: PR 4 (`beam-carbine`; the Beam carbine redesigned)
+
+§5 for the player (side gear has no carrier). Every Compact band holds, none loosened, and §5's damage, rate, warm-up and
+range stand. **One number is tuned: `speed` 4000 to 3850** (see Rulings).
+
+### The bands, re-measured (`tests/tools/primaries.mjs beamcarbine --squad`, the worst of each as a share of its limit)
+
+A ceiling breaks above 1, a floor below 1. "main" is the focusing carbine before this change (`edcc2b0`).
+
+| Band (limit) | main | built | built with the refractor |
+|---|---|---|---|
+| Attrition (ceiling), solo and mates | 0.894 | 0.887 | 0.885 |
+| Kill time (ceiling), solo | 0.984 | 0.977 | 0.974 |
+| Kill time (ceiling), with mates | 0.997 | 0.989 | 0.987 |
+| Step (ceiling 1.08), solo | 0.991 | 0.996 | 0.996 |
+| Step (ceiling 1.08), with mates | 0.993 | **0.999** (1.079 of 1.08) | 0.999 |
+| Gunned (floor 0.9), solo | 1.054 | 1.014 | 1.012 |
+| Gunned (floor 0.9), with mates | 1.052 | 1.013 (0.912 of 0.9) | 1.011 |
+| Upgrades (floor 3), solo | 1.077 | 1.225 | 1.220 |
+| Upgrades (floor 3), with mates | 1.054 | 1.200 | 1.195 |
+| Gain over the pulse blasters | x0.987 | x1.005 | x1.0085 |
+
+- The closest is the step with mates: a tenth of a percent left.
+- This replaces "For the owner"'s closest margins (kill time 0.992, gunned 0.910): the game has moved since 7 December.
+
+### What it lands (scripted hands, beside the pulse blasters)
+
+`tests/tools/killtime.mjs --hits`, a still dart, nose wandering 3 degrees; the hit rate at 100 / 200 / 400:
+
+| Gun | Level 3 | Level 5 |
+|---|---|---|
+| Pulse blasters | 63 / 61 / 56% | 64 / 61 / 55% |
+| Beam carbine | 65 / 65 / 64% | 65 / 65 / 65% |
+
+Seconds to kill at sector 8's toughness, 3 degrees (`killtime.mjs dart,gunboat,reaver`):
+
+| Raider | Pulse L3 / L5 | Beam L3 / L5 | Focusing carbine L3 / L5 |
+|---|---|---|---|
+| dart | 0.8 / 0.7 | 0.5 / 0.4 | 0.4 / 0.3 |
+| gunboat | 3.9 / 2.9 | 3.7 / 2.6 | 3.2 / 2.4 |
+| reaver | 3.2 / 2.4 | 3.1 / 2.2 | 2.6 / 1.8 |
+
+The new carbine kills a lone raider a little slower than the focusing one did (no x1.8), and still faster than the pulse
+blasters. In the model it gains on the old one over a wave, as the warmth is kept from ship to ship.
+
+### Rulings
+
+- **`speed` 3850, so that the beam hurts as far as it is drawn.** A pool shot's last part step is not hit-tested
+  (`projectiles.js step`), so at 4000 the carbine hurt nothing past 400 of its 450; at 3850 its seventh step ends at 449.
+  The fault is in the pool, for every gun, and is left (see the backlog).
+- **One muzzle, the middle of the guns** (`sim/pivots.js gunCentre`); the view draws the beam from your nose.
+- **The beam lies along the aim of the last tick fired; the sim's strikes give only its length.** The ticks are not drawn; a tick a mirror plate or a
+  refractor turns back is drawn as before.
+- **The HUD had no weapon chip,** so the warmth bar is its own `BEAM` row above the secondaries.
+- **Only the warm core is bright enough to bloom.** A brighter beam washed to white over ice and glared over space.
+- **No muzzle flash or per-shot zap:** the beam and its hum say it.
+
+### Where it lives
+
+`src/sim/guns.js` (`warmed`, `stepPrimary`), `src/render/carbinebeam.js`, `src/render/actors.js`, `src/audio/audio.js`
+(`setCarbine`), `src/ui/hud.js` (`warmthOf`), `tests/carbinebeam.test.js`, the `beam` shot and the `carbine` gpuframe
+scene. GPU: 5.2 ms on High in that scene (5.3 before), 2 more draws.

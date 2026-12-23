@@ -1993,3 +1993,16 @@ it), and add new deferred findings here in the PR that defers them.
 - **On a ship carrying its parts a turret's beacon sits against the turret's own glow** and reads faintly.
 - **`npm run gpuframe` fails on the `raid` scene when it follows `yours` in one run** (`Cannot read properties of
   undefined (reading 'find')`, on main too): run `raid` alone.
+
+## New primaries PR 4 (the Beam carbine), from its build
+
+- **The beam is short on screen:** it runs straight ahead, so from the chase view it is a shaft from the nose to the
+  centre. Seen from the side (a wingman's view) it is long, but only your own carbine is drawn.
+- **Over ice on High the warm beam is pale:** the bloom lightens its core against the snow. The deep-blue edge carries it.
+- The warmth bar writes its width every frame while the carbine is flown, as the other bars do.
+- A tick takes about a tenth of a second: a target crossing in that time can leave the beam's end a little behind it.
+- **A pool shot's last part step is not hit-tested** (`projectiles.js step`), so every gun's true reach falls up to one step
+  short of its range (the Ricochet gun and the carbine set their numbers round it). The fix is to sweep that part step;
+  it moves every gun, so `simtrace` and the bands want re-running: its own change.
+- Rarely, as a ship first enters the beam, an older tick's miss arrives after the hit and the beam shows its full length
+  for a tenth of a second (strikes carry no fire time).

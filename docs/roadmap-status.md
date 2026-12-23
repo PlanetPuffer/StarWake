@@ -168,9 +168,9 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | Piece | State |
 |---|---|
 | PR 1 the Flak cannon retuned, the Needle gun, the harness frame | merged #229 |
-| PR 2 the Arc caster | built, PR open (not merged) |
-| PR 3 the Ricochet gun | built, PR open (not merged) |
-| PR 4 the Beam carbine redesigned (one held beam with a short warm-up) | next (any time, one primaries PR at a time) |
+| PR 2 the Arc caster | merged #333 |
+| PR 3 the Ricochet gun | merged #341 |
+| PR 4 the Beam carbine redesigned (one held beam with a short warm-up) | built, PR open (not merged) |
 
 ### Side ships (`2026-12-07-side-ships-design.md`)
 
@@ -217,14 +217,15 @@ to #254, #256, #259, #261, #263.
 
 | Branch | What | Note |
 |---|---|---|
-| `ricochet` | New primaries PR 3, the Ricochet gun | |
 | `hangar-send` | Hangar command PR 2, sending ships | the one build with a real change in `world.js` |
-| `living-capitals-2` | Living capitals PR 2, your capital's mounts turn | view only |
 | `incursions-1` | Bloom incursions PR 1 | |
 | `brood-2` | The Brood PRs 2 and 3: the spore call, seeds, mimic and jelly, upgrades | also: creatures almost never fall |
+| `hive-ark-2` | Hive-ark PR 2, the Bloom pilot's own capital and landing in its maw | leaves buying ships there to a follow-up |
 
 **Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
-#334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil).
+#334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil), #340 (living capitals PR 2, guns that turn: all
+its PRs are built), #341 (the Ricochet gun), #342 (the Beam carbine; the step with mates is now 1.079 of its 1.08: a change to the
+Compact's guns measures it first).
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital
@@ -255,11 +256,11 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships (the Shepherd is built, #330).
 
-**Left, about 18 PRs, all of approved specs** (counted 2026-12-23, after #336). Building: the table above. Built, waiting
+**Left, about 15 PRs, all of approved specs** (counted 2026-12-23, after #342). Building: the table above. Built, waiting
 on the owner's word, all below: `ironclad` (#337), `scatter-gun` (#335), `pen-missile` (#329), `war-rivals` (#324) and
 `ci-suite` (#320). Not started: hangar command PR 3 (named pilots and the shuttle); fleet war builds 5 and 6; capital raid
-PR 4; the Nightjar; the Beam carbine; the Shepherd's perks (after #337, they share files); the Hive-ark PR 2; the Bloom's
-descent PR 1. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
+PR 4 (after #324, they share files); the Nightjar (after #335); the Shepherd's perks (after #337, they share files); the Bloom's
+descent PR 1 (after the Hive-ark PR 2). So nothing new can start until a build lands or the owner answers on #337, #335, #324. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
 four rosters together: 75 to 76%); the maelstrom, near unwinnable for a pilot who dodges half its fire.
 
 Most of these edit `world.js`: at most two of them at a time, the rest render or UI builds.

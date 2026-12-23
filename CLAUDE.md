@@ -19,7 +19,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/bloomgear.mjs ['<overrides>']`: the Bloom's gear against its bands and parity in seconds, for tuning
   its numbers (see that file); `tests/curve.test.js` stays the authority.
 - `node tests/tools/primaries.mjs ['<overrides>'] ['<ids>'] [--squad]`: the new common primaries for each playable side
-  at their rank, the worst of each band figure and where, their gain and the envelope check, in a minute or two, for
+  (or a side gear primary, named, for its own side) at their rank, the worst of each band figure and where, their gain and the envelope check, in a minute or two, for
   tuning their numbers (see that file); `tests/curve.test.js` stays the authority.
 - `node tests/tools/sideships.mjs ['<overrides>'] [parity|bands|ships|rank6|sim]`: the side ships against the difficulty
   model in seconds, and (`sim`) the Shepherd beside the Wayfarer flown by scripted hands in waves, squadron sectors, bosses
@@ -70,7 +70,7 @@ when the way of working changes (edit it in a PR like any other file).
   war's model, and what they do to a war's length, for tuning `src/sim/story.js` (see that file); `tests/warpace.test.js`
   holds them.
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
-  screenshots of a game state (title, dock, flight, reaver, needle, arc, ricochet, boss, braced, carrier, dreadnought, leviathan, ironmaw-dark, ironmaw-red, ironmaw-bright, prism-dark, prism-red, prism-bright, route, planet, planet-down,
+  screenshots of a game state (title, dock, flight, reaver, needle, arc, ricochet, beam, boss, braced, carrier, dreadnought, leviathan, ironmaw-dark, ironmaw-red, ironmaw-bright, prism-dark, prism-red, prism-bright, route, planet, planet-down,
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull,
   ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, readfight, fleetwar, targeting, ground-lit, citylook, citylife, ovarch, ovarchburst, ovarchline, minefield, messages, radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic, capital-doors, batteries, capital-guns, capital-compare, hive-ark, flights, duel, brood) into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
@@ -113,7 +113,7 @@ when the way of working changes (edit it in a PR like any other file).
   `src` to compare.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
   and by how steady the pilot's aim is, for a change to its size or flight, which the curve cannot see (see that file);
-  pass another checkout's `src` to compare.
+  pass another checkout's `src` to compare. `--hits`: each gun's hit rate and damage a second landed at 100, 200 and 400.
 - `node tests/tools/wingfire.mjs [--guns a,b] [--tier elite|rookie|regular|veteran] [--seeds n]`: what a wing lands by
   the gun it carries, paired fight by fight against the roster guns, for a gun that joins the wingmen's kits (see that
   file).
