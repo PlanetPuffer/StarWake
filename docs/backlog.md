@@ -1856,3 +1856,7 @@ it), and add new deferred findings here in the PR that defers them.
   is in fleet battles that it does.
 - **No radio lines for being called or for being home** (the design leaves voices to the radio's builds).
 - **A mate lost aboard as its bay is destroyed reads as burned** in the news.
+- **A fleet fighter can still jam beside a bay's mouth** (`dockFighter`): your wing now lines up again (`besideBay`);
+  giving fighters the same moves the battle figures, so it wants its own change.
+- **Rarely, a ship coming home circles its bay's approach** and takes over a minute (1 of 255 calls in a probe);
+  `Stay out` takes it back.

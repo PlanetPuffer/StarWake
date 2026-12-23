@@ -134,6 +134,18 @@ test('keys 1 to 3 press repair, rearm and all hurt while the panel is up, never 
   assert.deepEqual(calls, ['repair', 'all']);
 });
 
+test('Enter and Space launch wherever a click left the focus, unless a button holds it', () => {
+  const { bay, calls, act } = openBay();
+  for (const code of ['Enter', 'NumpadEnter', 'Space']) {
+    document.activeElement = document.body;
+    assert.equal(bay.key(key(code)), true);
+  }
+  assert.equal(bay.key(key('Space', { repeat: true })), false, 'held since the landing');
+  act('repair').focus();
+  assert.equal(bay.key(key('Enter')), false, 'the button\'s own');
+  assert.deepEqual(calls, ['launch', 'launch', 'launch']);
+});
+
 test('a click hands the focus back to Launch, so Enter goes at any moment; a key press keeps it where it was', () => {
   const { bay, act } = openBay(model({ home: home() }));
   act('repair').focus();

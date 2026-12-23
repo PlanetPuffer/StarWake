@@ -302,7 +302,7 @@ test('the bay\'s model: your wing\'s rows, and hurrying the crews bought once fr
   assert.equal(bayModel(r.run, sim, progress).home.crews.done, true);
 });
 
-test('the news says who is heading home, home, back out and lost aboard, and counts several', () => {
+test('the news says who is heading home, home and back out, and counts several', () => {
   const sim = squadron(), board = createBoard(), at = (type, callsign, more = {}) => messageFor({ type, id: 1, callsign, ...more }, sim);
   assert.equal(at('allyRetreat', 'LARK').news.text, 'LARK HEADING HOME');
   assert.equal(at('allyRetreat', 'LARK', { called: true }), null, 'you called them: the row says it');
@@ -338,4 +338,68 @@ test('calling every ship under 70% once a wave, crews hurried, keeps the wing ou
   }
   assert.ok(calls >= 2, `somebody was called: ${calls}`);
   assert.ok(out / places >= WING_PRESENCE, `out ${((100 * out) / places).toFixed(1)}% of the waves`);
+});
+
+test('a ship that misses the mouth on its way in lines up again, and can be told to stay out again', () => {
+  const sim = squadron(), w = mate(sim), cap = sim.home.cap;
+  sim.callHome(w.id);
+  calm(sim, 90, () => w.dock?.phase === 'in');
+  const bay = cap.plan.bays[w.dock.bay], along = bay.open[2] === 0 ? 2 : 0; // along the hull, beside the slot
+  const beside = new Vector3(...bay.center);
+  beside.setComponent(along, beside.getComponent(along) + bay.half[along] + 30);
+  beside.addScaledVector(new Vector3(...bay.open), Math.abs(new Vector3(...bay.open).dot(new Vector3(...bay.half))) - 2);
+  w.flight.position.copy(beside.applyQuaternion(cap.flight.quaternion).add(cap.flight.position));
+  calm(sim, DT);
+  assert.equal(w.dock.phase, 'approach');
+  assert.equal(rowOf(sim, w.callsign).act, 'stay');
+  calm(sim, 90, () => aboard(sim) === 1);
+  assert.equal(aboard(sim), 1, 'and docks');
+});
+
+test('told to stay out, only a hit sends it home: not a star\'s heat or a scrape', () => {
+  const sim = squadron(), w = sim.wing.find((x) => !x.mate); // no pilot to lose its nerve
+  sim.callHome(w.id);
+  sim.stayOut(w.id);
+  w.dmg.shield = 0;
+  const rock = sim.asteroids.find((a) => a.alive);
+  rock.pos.copy(w.flight.position).add(new Vector3(rock.radius, 0, 0));
+  sim.obstacleGrid.clear();
+  sim.obstacleGrid.insert(rock, rock.pos, rock.radius);
+  w.flight.velocity.set(80, 0, 0);
+  const hull = w.dmg.hull;
+  calm(sim, DT);
+  assert.ok(w.alive && w.dmg.hull < hull, 'it scraped');
+  assert.equal(w.stayOut, true);
+  rock.pos.multiplyScalar(50);
+  sim.obstacleGrid.clear();
+  w.flight.velocity.set(0, 0, 0); // its knock over
+  w.dmg.hull = 0.2 * w.dmg.hullMax;
+  struck(sim, w);
+  calm(sim, 0.2);
+  assert.equal(w.stayOut, false);
+});
+
+test('a ship turned against you, aboard already, or gone cannot be called', () => {
+  const sim = squadron(), [a, b] = [mate(sim, 0), mate(sim, 1)];
+  a.taken = { from: a.side, turned: true, rider: { alive: true } };
+  assert.equal(rowOf(sim, a.callsign).state, 'turned');
+  assert.equal(sim.callHome(a.id), false);
+  a.taken = null;
+  sim.callHome(b.id);
+  calm(sim, 90, () => aboard(sim) === 1);
+  assert.equal(sim.callHome(b.id), false, 'aboard');
+  b.alive = false;
+  assert.equal(sim.callHome(999), false);
+});
+
+test('a mate thrown out of your falling capital does not say it has been repaired', () => {
+  const sim = battle(), cap = sim.home.cap, b = mate(sim);
+  sim.callHome(b.id);
+  calm(sim, 90, () => aboard(sim) === 1);
+  sim.home.stowed[0].repair = 1000;
+  sim.loseBattle();
+  const events = calm(sim, 120, () => Boolean(cap.core));
+  calm(sim, DT, () => false, events);
+  assert.equal(aboard(sim), 0);
+  assert.deepEqual(typed(events, 'callout').filter((e) => e.what === 'relaunch'), []);
 });

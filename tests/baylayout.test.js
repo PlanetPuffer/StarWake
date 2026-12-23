@@ -89,9 +89,8 @@ test('aboard, and in the dock, every button has its own place and takes a click,
       assert.deepEqual(cut, [], `cut off: ${at}`);
       assert.ok(panel.x >= 0 && panel.y >= 0 && panel.x + panel.width <= width && panel.y + panel.height <= height, `the panel is in the window: ${at}`);
       assert.ok(parts.foot.hit, `Launch is always in view: ${at}`);
-      if (height >= 720) assert.ok(scrolls <= 0 || height === 720, `nothing to scroll: ${at}`);
-      else assert.ok(scrolls >= 0, at);
-      if (scrolls <= 0) apart(parts.all, at);
+      assert.ok(scrolls <= 0, `nothing to scroll: ${at}`);
+      apart(parts.all, at);
       apart(dock, at);
       for (const b of dock) assert.ok(b.hit, `${b.name} takes a click: ${at}`);
     }

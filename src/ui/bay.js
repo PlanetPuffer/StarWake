@@ -9,6 +9,8 @@
 // in flight.
 import { clock, scoreText } from './messages.js';
 import { SIDES } from '../sim/sides.js';
+import { REPAIR_TIME, RETREAT_AT } from '../sim/capitalraid.js';
+import { HURRIED_REPAIR } from '../sim/yourcapital.js';
 
 const el = (tag, cls, parent, text) => {
   const e = document.createElement(tag);
@@ -50,8 +52,7 @@ const percent = (hull) => Math.max(hull > 0 ? 1 : 0, Math.round(100 * hull));
 
 /** The keys, by what they press: read only while the panel is up, when the flight's number keys are asleep. */
 const KEYS = Object.freeze({ Digit1: 'repair', Digit2: 'rearm', Digit3: 'all', Numpad1: 'repair', Numpad2: 'rearm', Numpad3: 'all' });
-/** A hull share at or under this is shown as hurt (the share a wingman breaks off at, capitalraid.js RETREAT_AT). */
-const LOW = 0.4;
+const LAUNCH_KEYS = new Set(['Enter', 'NumpadEnter', 'Space']);
 /** The clock is marked over its last seconds. */
 const LATE = 8;
 
@@ -158,7 +159,7 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onCall, 
       say(name, row.callsign);
       say(tier, capitalised(row.tier));
       bar.style.width = `${Math.round(100 * row.hull)}%`;
-      bar.classList.toggle('low', row.hull <= LOW);
+      bar.classList.toggle('low', row.hull <= RETREAT_AT);
       say(state, stateText(row));
       b.dataset.id = String(row.id);
       if (row.act) b.dataset.act = row.act;
@@ -185,10 +186,10 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onCall, 
     fleet.hidden = !f;
     if (f) say(fleet, `Fleet: ${f.out} out, ${f.repair} in repair, ${f.aboard} aboard`);
     const { done, price, disabled } = model.crews;
-    say(crewLine, done ? 'Fast crews: repairs take 4 s, not 9' : 'Repairs aboard take 9 s');
+    say(crewLine, done ? `Fast crews: repairs take ${HURRIED_REPAIR} s, not ${REPAIR_TIME}` : `Repairs aboard take ${REPAIR_TIME} s`);
     hurry.hidden = done;
     hurry.disabled = disabled;
-    say(hurry, price.endsWith('short') ? price : `Hurry ${price}`);
+    say(hurry, disabled ? price : `Hurry ${price}`); // disabled and not done: short of it, and the price says so
   }
 
   /**
@@ -237,7 +238,13 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onCall, 
     update,
     /** Key press `e`: whether it was one of the panel's, pressing its button if that takes a press. */
     key(e) {
-      const act = !root.hidden && !e.ctrlKey && !e.metaKey && !e.altKey ? KEYS[e.code] : undefined;
+      if (root.hidden || e.ctrlKey || e.metaKey || e.altKey) return false;
+      // Launch keeps Enter and Space: a click on the view or on nothing leaves no button the focus, and they launch still.
+      if (LAUNCH_KEYS.has(e.code) && !e.repeat && (!document.activeElement || document.activeElement === document.body)) {
+        onLaunch();
+        return true;
+      }
+      const act = KEYS[e.code];
       if (!act) return false;
       const b = box.querySelector(`[data-act="${act}"]`);
       if (b && !(act === 'all' && home.hidden)) b.click();

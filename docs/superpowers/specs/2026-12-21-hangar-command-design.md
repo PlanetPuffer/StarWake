@@ -256,5 +256,11 @@ Built as §9 item 1. What differs, and what the later code asked for:
   plays as before, seed for seed (`tests/tools/simtrace.mjs`).
 - **The odds.** Over 4,000 runs of random routes, a bay is seen by sector 4, 7 and 10 in 26%, 58% and 83% (before: 16,
   44, 71), 1.50 bays a run (before: 1.08).
+- **Battles with mates docking (§8).** The battle bands pass but fly no squadron mates. Six battles a side with four
+  mates and nobody at the controls, this PR against main: won the same (6 and 5), margins within 0.004, lengths within
+  3 s, three dockings in the twelve.
+- **From the review.** A ship that misses a bay's mouth lines up again (before, it could push at the hull for good);
+  only a hit, not a star's heat or a scrape, ends `Stay out`; a mate thrown out of a falling capital does not say it was
+  repaired; Enter and Space launch after a click on nothing; a turned wingman's row says `turned`.
 - **Not built here:** sending ships, hiring pilots and the shuttle (PRs 2 and 3); no radio lines for calls (a named
   mate's line on coming back out is the one it already had).

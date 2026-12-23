@@ -327,6 +327,16 @@ export function inBay(cap, bay, p, pad) {
   return [local.x, local.y, local.z].every((v, i) => Math.abs(v - bay.center[i]) <= bay.half[i] + pad);
 }
 
+/**
+ * Whether `p` has come to capital `cap`'s side at bay `bay` and missed the mouth: behind the mouth's plane, and more
+ * than `pad` outside the bay's cross-section.
+ */
+export function besideBay(cap, bay, p, pad) {
+  const local = toLocal(cap, p, _a).toArray(), from = local.map((v, i) => v - bay.center[i]);
+  const way = bay.open.findIndex((v) => v !== 0);
+  return from[way] * bay.open[way] < bay.half[way] && from.some((v, i) => i !== way && Math.abs(v) > bay.half[i] + pad);
+}
+
 /** Whether `rel` (a velocity against capital `cap`) goes into bay `bay`'s mouth within CAPTURE_CONE of straight in. */
 export function straightIn(cap, bay, rel) {
   const inward = -_n.fromArray(bay.open).applyQuaternion(cap.flight.quaternion).dot(rel);

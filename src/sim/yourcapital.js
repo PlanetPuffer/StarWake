@@ -62,7 +62,7 @@ export const HURRIED_REPAIR = 4;
  * `key` (its place), `id`, `callsign`, `tier` (a mate's record, or 'elite'; '' for a plain wingman), `hull` (a share),
  * `state` ('fighting', 'coming home', 'aboard' with the `seconds` left, 'no bay' for one hurt with nowhere to go, 'away'
  * pulling out, 'down') and `act` ('call', 'stay' or null). A ship on a timer (a beacon's, an ability's) has no act, and
- * no row once gone. At most MAX_WING rows: the longest down give way.
+ * no row once gone. At most MAX_WING rows: past that, those down give way, the first flown first.
  */
 export function homeRows(roll, wing, stowed, bays, callable) {
   const rows = [];
@@ -77,7 +77,8 @@ export function homeRows(roll, wing, stowed, bays, callable) {
     else if (flies && w.dock) {
       state = 'coming home';
       if (w.dock.phase === 'approach') act = 'stay';
-    } else if (flies) {
+    } else if (flies && w.taken?.turned) state = 'turned';
+    else if (flies) {
       state = w.leaving ? 'away' : !bays && !timed && share < CALL_HOME ? 'no bay' : 'fighting';
       if (callable(w)) act = 'call';
     }

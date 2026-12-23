@@ -129,7 +129,7 @@ import {
   toLocal,
 } from './boss.js';
 import {
-  BAY_TIME, FLING_SPEED, GLIDE_TIME, LAND_SPEED, LAUNCH_GUARD, approachOf, bayOpen, deckLocal, deckPose, glideAlong, glideEase, glideShare, holdsAboard, inBay, localTurn, mouthCrossing, straightIn, takesIn,
+  BAY_TIME, FLING_SPEED, GLIDE_TIME, LAND_SPEED, LAUNCH_GUARD, approachOf, bayOpen, besideBay, deckLocal, deckPose, glideAlong, glideEase, glideShare, holdsAboard, inBay, localTurn, mouthCrossing, straightIn, takesIn,
 } from './landing.js';
 
 export const EVENT_TYPES = [
@@ -1065,9 +1065,10 @@ export function createSim({
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
     boss: null,         // the live boss, while one flies
-    // Your side's capital in a squadron sector (see yourcapital.js and standYourCapital): `{ cap, cover (its turrets,
-    // each `{ pos, up, wait }` in its frame), stowed (its allies aboard: `{ spec, bay, repair }`), reserve (a General's
-    // extra squad still aboard), count (the allies it keeps out) }`, or null.
+    // Your side's capital as your wing's berth, in a squadron sector (see standYourCapital) and in a fleet battle (see
+    // berthAt): `{ cap, fleet (a battle's, else null), cover (its turrets, each `{ pos, up, wait }` in its frame), stowed
+    // (your wing aboard: `{ spec, ship, bay, repair }`), reserve (a General's extra squad still aboard), count (the allies
+    // it keeps out), allies, hurried }`, or null.
     home: null,
     capitals: [],       // the capital ships in the sector (see capital.js): not enemies; only a fleet battle's fight hurts one (see capitalfight.js)
     capitalWrecks: [],  // the sections of a capital broken up (see capitalbreak.js), solid as its hull while they last
@@ -4757,7 +4758,7 @@ export function createSim({
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
       afterPlayerDamage(r);
     } else if (r.shieldBroken && ship.kit?.novaArmed) kitNova(ship);
-    if (ship.wing) ship.stayOut = false; // told to stay out, it holds that until it is hit
+    if (ship.wing && hitPos) ship.stayOut = false; // told to stay out, it holds that until it is hit (no star's heat or scrape)
     if (ship.mate && ship.pilot && !r.destroyed) mateHit(ship, hullWas, source); // a fused mate is their pilot no more (see fuseHost)
     onAir?.struck(ship, by, source);
     if (by === 'player' && hitPos) { // not your acid burning on (stepBurns)
@@ -5468,7 +5469,7 @@ export function createSim({
     mateFlying.set(mate.id, { pilot: w.pilot, flying: w.flying });
     sim.pilotLog[mate.id] ??= { downed: null, killedYou: false, kills: 0, ...(mate.reserve ? { reserve: true } : {}) };
     mateShips.set(w.id, w);
-    if (was) callout('relaunch', [w]); // the wing's arrival is one call (see squadronArrival)
+    if (was && !(sim.home && !holdsAboard(sim.home.cap, player.side))) callout('relaunch', [w]); // back from the bay, repaired, not thrown out of it; the wing's arrival is one call (see squadronArrival)
   }
 
   /**
@@ -5888,14 +5889,12 @@ export function createSim({
 
   /** Whether your capital takes ships in now: here, and in a battle its bar not down. */
   function berthOpen() {
-    return Boolean(sim.home) && holdsAboard(sim.home.cap, player.side) && !arriving(sim.home.cap);
+    return Boolean(sim.home) && takesIn(sim.home.cap, player.side);
   }
 
   /** The plan bays of your capital that stand: all of them in a squadron sector, in a battle those whose part is alive. */
   function standingBays() {
-    return sim.home.fleet
-      ? sim.home.fleet.bays.filter((b) => b.part.alive).map((b) => b.part.mount.bay)
-      : sim.home.cap.plan.bays.map((_, i) => i);
+    return sim.home.cap.plan.bays.map((_, i) => i).filter((i) => bayOpen(sim.home.cap, i));
   }
 
   /** Your capital's standing bays, by index, nearest `pos` first. */
@@ -6011,6 +6010,7 @@ export function createSim({
       return;
     }
     openDoor(cap, d.bay);
+    if (d.phase === 'in' && besideBay(cap, slot, w.flight.position, w.radius)) d.phase = 'approach'; // missed the mouth: round again
     if (d.phase === 'approach' && mouthPoint(cap, slot, APPROACH, d.point).distanceTo(w.flight.position) < LINED_UP) d.phase = 'in';
     if (d.phase === 'in') mouthPoint(cap, slot, -depthOf(slot), d.point); // the slot's middle
     else mouthPoint(cap, slot, APPROACH, d.point);
