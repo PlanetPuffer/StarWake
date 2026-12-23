@@ -1952,3 +1952,5 @@ it), and add new deferred findings here in the PR that defers them.
   Fix, if the owner notices: take the `barrels` boxes out of the collision hull (the barrels then fly-through, like the
   point-defence guns' barrels), and re-run `simtrace` and the fleet numbers.
 - The extra shells (batteries past the sim's four shots) make no sound of their own and their landing is not the sim's.
+- A beaten ship's sections are drawn from its solids at rest, so guns frozen on the rival lie fore and aft again as the
+  hull splits (partly hidden by the blasts).

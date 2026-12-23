@@ -155,7 +155,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
   /**
    * A broadside's shells: every main battery of the firing ship that bears fires, bow to stern, the sim's shots shared
    * among them, landing where and when the sim lands them; a battery past the sim's shots fires one that only shows.
-   * With none that bears (they are still swinging out of a fallen section, say), the shots leave from the sim's spots.
+   * With none that bears (all still swinging across, say), the shots leave from the sim's spots.
    */
   function broadside(ev) {
     const battery = capitals?.batteriesOf(ev.id) ?? null, guns = battery?.guns.bearing() ?? [];
@@ -180,6 +180,13 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
   /** `s`'s shell is away: from its battery's muzzles, along its barrels (or from the sim's spot, straight). */
   function launch(s) {
     s.fired = true;
+    if (s.battery && !s.battery.guns.stands(s.gun)) { // its section fell during the roll: a real shot goes from the flank
+      s.battery = null;
+      if (s.extra) {
+        s.live = false;
+        return;
+      }
+    }
     if (!s.battery) {
       s.mid.lerpVectors(s.from, s.to, 0.5);
       effects.pop(s.from, MUZZLE_SIZE);
@@ -242,9 +249,11 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
         if (!s.live) continue;
         s.t += dt;
         if (!s.fired && s.t >= s.delay) launch(s);
+        if (!s.live) continue;
         const k = (s.t - s.delay) / s.travel;
         if (k >= 1) {
           s.live = false;
+          s.battery = null; // a capital gone is not held on to
           if (s.extra) effects.explosion(s.to, EXTRA_IMPACT);
           continue;
         }

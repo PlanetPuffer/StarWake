@@ -21,8 +21,11 @@ colours, details readable, calm red, battles epic but not cluttered, nothing new
 - **View only.** The sim still works a broadside out from the plan's `guns` (flank spots): those stay its aim points
   and its timing. The view draws each shot from a battery's muzzles to the same landing point at the same time.
 - **Every battery that bears fires.** The sim sends four shots; with more batteries bearing, each one past the fourth
-  draws a shell of its own that deals nothing, landing 22 along the hull from the one it shadows. With fewer, one
-  battery fires twice. With none, the shots are drawn from the flank spots as before.
+  draws a shell of its own that deals nothing, landing 22 along the hull from the one it shadows. With fewer than
+  four, the four shots are shared among them. With none, the shots are drawn from the flank spots as before. A section
+  that falls during the roll sends its real shot from the flank spot instead.
+- **A battery fires only once within 30° of its mark**, so none fires while still lying along the hull: the shell
+  bends the rest of the way.
 - **A ship jumping into a fight has its batteries turning already**, 25° short of the rival, because its first broadside
   comes the moment it arrives. They finish the swing in view.
 - **Arcs are read off the hull**, not set by hand: a battery turns from rest until its barrels would foul the ship, and
@@ -44,7 +47,7 @@ colours, details readable, calm red, battles epic but not cluttered, nothing new
 | Lays before the guns are loaded / holds after firing | 1.8 s / 0.7 s |
 | Rolling fire | 0.15 s apart (the sim's own stagger), bow to stern |
 | Recoil | 7 back in 0.07 s, home in 1.4 s |
-| Fallen section | 4° down, 8 back, paint 55% darker again |
+| Fallen section | 4° down, 8 back, paint 55% darker again, over 1.5 s |
 
 ## For living capitals PR 2
 `createBatteries` picks its own rival in `step`. PR 2's idle swing (8°/s to the nearest enemy within 1,500, never you)

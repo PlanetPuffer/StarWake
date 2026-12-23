@@ -17,7 +17,10 @@ export const LOFT = 9 * DEG;       // laid to fire: this over the line to the ri
 export const MOST_UP = 14 * DEG;   // …and no higher than this
 export const DROOP = -4 * DEG;     // in a fallen section, its barrels sagged to the deck…
 export const SLACK = 8;            // …slid back, never run home…
-export const DEAD_GUN = 0.55;      // …and its paint darker than the dead hull's by this share
+export const DEAD_GUN = 0.55;      // …and its paint darker than the dead hull's by this share…
+const DIES_IN = 1.5;               // …all of which comes and goes over this long (s)
+/** It fires only once within this of its mark: a shell bends the rest of the way. */
+export const TRAINED = 30 * DEG;
 /** A ship jumping into a fight has its batteries turning already: this far short of the rival, to swing on as it lands. */
 export const LEAD = 25 * DEG;
 export const LAY_AHEAD = 1.8;      // it lays its barrels this long before its guns are loaded (s)…
@@ -43,8 +46,12 @@ const _v = new THREE.Vector3();
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _at = new THREE.Vector3();
+const _side = new THREE.Vector3();
 const _axis = new THREE.Vector3();
 const _back = new THREE.Quaternion();
+
+/** The barrels lie this far either side of a battery's middle line. */
+const SPREAD = [0, -7, 7];
 
 /** The barrel's way at `yaw` (positive toward its right) and `elev` (up off its deck), in the ship's frame, into `out`. */
 export function barrelWay(gun, yaw, elev, out) {
@@ -73,10 +80,14 @@ export function mainGuns(plan) {
     };
     // Its own housing is no obstacle: the barrels turn in it. Nor are any barrels, which turn too.
     const others = { flight: frame, hull: hullOf({ solids: plan.solids.filter((s) => s.part !== 'barrels' && !(s.part === 'turret' && s.mount === m.name)) }) };
-    const meets = (yaw, elev, from, to, pad) => {
+    // Whether any of its barrels' lines, `from` to `to` along them, comes within `pad` of the ship.
+    const meets = (yaw, elev, from, to, pad) => SPREAD.some((aside) => {
       barrelWay(gun, yaw, elev, _v);
-      return shipHit(others, _a.copy(gun.pivot).addScaledVector(_v, from), _b.copy(gun.pivot).addScaledVector(_v, to), pad, 1) !== null;
-    };
+      barrelWay(gun, yaw + Math.PI / 2, 0, _side);
+      _a.copy(gun.pivot).addScaledVector(_side, aside).addScaledVector(_v, from);
+      _b.copy(gun.pivot).addScaledVector(_side, aside).addScaledVector(_v, to);
+      return shipHit(others, _a, _b, pad, 1) !== null;
+    });
     for (let i = 0; i < STEPS; i++) gun.clear[i] = !meets(-Math.PI + i * STEP, LOFT, gun.length, LANE, 0);
     for (const way of [1, -1]) {
       let to = 0;
@@ -150,10 +161,16 @@ function rival(cap, capitals) {
   for (const c of capitals) {
     if (c === cap || !c.hullBar || c.hullBar.hp <= 0 || !c.alive || !hostile(cap.side, c.side)) continue;
     const d = c.flight.position.distanceToSquared(cap.flight.position);
-    if (d < near) [best, near] = [c, d];
+    if (d < near) {
+      best = c;
+      near = d;
+    }
   }
   return best;
 }
+
+/** The barrels' run back now, `gun` fired `since` seconds ago and `dead` (0 to 1) of the way to slack. */
+const run = (gun) => Math.max(recoil(gun.since), SLACK * gun.dead);
 
 /**
  * The batteries of `cap`, posed into `uniforms` (see mountUniforms): `step(sim, dt)` each frame; `bearing()`, the ones
@@ -162,7 +179,7 @@ function rival(cap, capitals) {
  */
 export function createBatteries(cap, uniforms) {
   const mains = mainGuns(cap.plan);
-  const guns = mains.map(() => ({ yaw: 0, elev: 0, back: 0, since: Infinity, bears: false }));
+  const guns = mains.map(() => ({ yaw: 0, elev: 0, back: 0, since: Infinity, dead: 0, bears: false }));
   const section = mains.map((g) => {
     const [fore, mid, aft] = (cap.plan.sections ?? []).map((s) => s.z);
     return g.pivot.z < (fore + mid) / 2 ? 0 : g.pivot.z > (mid + aft) / 2 ? 2 : 1;
@@ -170,11 +187,14 @@ export function createBatteries(cap, uniforms) {
   const order = mains.map((_, i) => i).sort((a, b) => mains[a].pivot.z - mains[b].pivot.z);
   const out = [];
   let posed = false; // whether it has been laid at all, for one jumping into a fight
+  const down = (i) => cap.fallen?.has(section[i]) === true;
   return {
     guns,
+    /** Whether battery `i`'s section still stands. */
+    stands: (i) => !down(i),
     step(sim, dt) {
       if (!guns.length) return;
-      const fallen = cap.hullBar !== null && cap.hullBar.hp <= 0; // beaten: its guns stay as they lie
+      const fallen = cap.hullBar ? cap.hullBar.hp <= 0 : false; // beaten: its guns stay as they lie
       const foe = fallen ? null : cap.hullBar ? rival(cap, sim.capitals) : null;
       if (foe) { // the rival's middle and the way it lies, in this ship's frame
         toLocal(cap, foe.flight.position, _at);
@@ -183,11 +203,11 @@ export function createBatteries(cap, uniforms) {
       const loading = cap.guns ? cap.guns.reload < LAY_AHEAD : false;
       for (let i = 0; i < guns.length; i++) {
         const g = guns[i], m = mains[i];
+        const dead = down(i);
         g.since += dt;
-        const dead = cap.fallen.has(section[i]);
-        g.back = dead ? SLACK : recoil(g.since);
-        let yaw = 0, elev = 0;
-        g.bears = false;
+        g.dead = toward(g.dead, dead ? 1 : 0, dt / DIES_IN);
+        g.back = run(g);
+        let yaw = 0, elev = 0, clear = false;
         if (fallen || dead) {
           yaw = g.yaw;
           elev = dead ? DROOP : g.elev;
@@ -196,10 +216,10 @@ export function createBatteries(cap, uniforms) {
           _v.copy(_at).addScaledVector(_axis, along).sub(m.pivot);
           const aim = Math.atan2(_v.dot(m.right), _v.dot(m.fwd));
           const held = Math.min(m.max, Math.max(m.min, aim));
-          g.bears = Math.abs(aim - held) <= FIRE_PAST && bears(m, held);
+          clear = Math.abs(aim - held) <= FIRE_PAST && bears(m, held);
           if (Math.abs(aim - held) <= HOLD_PAST && trains(m, held)) {
             yaw = held;
-            elev = g.bears && (loading || g.since < LAID_FOR)
+            elev = clear && (loading || g.since < LAID_FOR)
               ? Math.min(MOST_UP, Math.max(READY, Math.asin(_v.normalize().dot(m.up)) + LOFT))
               : READY;
           }
@@ -207,17 +227,18 @@ export function createBatteries(cap, uniforms) {
         }
         g.yaw = toward(g.yaw, yaw, TRAVERSE * dt);
         g.elev = toward(g.elev, elev, ELEVATE * dt);
-        uniforms.uMainPose.value[i].set(g.yaw, g.elev, g.back, dead ? 1 : 0);
+        g.bears = clear && Math.abs(g.yaw - yaw) <= TRAINED && bears(m, g.yaw);
+        uniforms.uMainPose.value[i].set(g.yaw, g.elev, g.back, g.dead);
       }
       posed ||= foe !== null;
     },
     bearing() {
       out.length = 0;
-      for (const i of order) if (guns[i].bears && !cap.fallen.has(section[i])) out.push(i);
+      for (const i of order) if (guns[i].bears && !down(i)) out.push(i);
       return out;
     },
     fire(i) {
-      guns[i].since = 0;
+      guns[i].since = RECOIL_OUT * Math.min(1, guns[i].back / RECOIL); // run back from where they are
     },
     muzzle(i, pos, way) {
       const m = mains[i], g = guns[i];

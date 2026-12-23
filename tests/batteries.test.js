@@ -11,6 +11,7 @@ import {
   DROOP, LEAD, RECOIL, SLACK, TRAVERSE, barrelCode, bears, createBatteries, houseCode, mainGuns, mountUniforms, recoil,
 } from '../src/render/batteries.js';
 import { VOLLEY_STAGGER } from '../src/sim/capitalfight.js';
+import { hullGap } from '../src/sim/boss.js';
 import { DT, arena, controls, run } from './simkit.js';
 
 const DEG = Math.PI / 180;
@@ -142,9 +143,9 @@ test('a broadside leaves the barrels that bear, in turn, landing when and where 
     fight.sync(DT, 'low');
     return events;
   };
-  a.guns.reload = 9;
+  a.guns.reload = 7;
   sim.capitals[1].guns.reload = 60;
-  for (let t = 0; t < 9 - DT; t += DT) frame();
+  for (let t = 0; t < 7 - DT; t += DT) frame();
   let ev = null;
   for (let k = 0; k < 120 && !ev; k++) ev = frame().find((e) => e.type === 'broadside' && e.id === a.id) ?? null;
   assert.ok(ev, 'it fires');
@@ -154,12 +155,16 @@ test('a broadside leaves the barrels that bear, in turn, landing when and where 
   const sims = JSON.stringify(ev.shots);
   fight.handle(ev);
   const shells = root.children.find((o) => o.name === 'shells');
-  let most = 0, t = 0;
-  const landed = [];
-  for (; t < 4; t += DT) {
+  let most = 0;
+  const nearest = new Map(ev.shots.map((s) => [s, { off: Infinity, t: 0 }])), m = new THREE.Matrix4(), p = new Vector3();
+  for (let t = 0; t < 4; t += DT) {
     frame();
     most = Math.max(most, shells.count);
-    landed.push(shells.count);
+    for (let i = 0; i < shells.count; i++) {
+      shells.getMatrixAt(i, m);
+      p.setFromMatrixPosition(m);
+      for (const [s, at] of nearest) if (p.distanceTo(s.to) < at.off) Object.assign(at, { off: p.distanceTo(s.to), t: t + DT });
+    }
   }
   assert.ok(most > ev.shots.length, `every bearing battery's shell (${most} at once)`);
   assert.equal(effects.calls.pop.length, bearing, 'a flash for each battery');
@@ -172,5 +177,75 @@ test('a broadside leaves the barrels that bear, in turn, landing when and where 
   });
   const last = Math.max(...ev.shots.map((s) => s.delay + s.travel)) + bearing * VOLLEY_STAGGER;
   assert.equal(shells.count, 0, `all landed by ${last.toFixed(1)} s`);
+  // Each of the sim's shots is drawn onto its own mark, when the sim lands it…
+  for (const s of ev.shots) {
+    const at = nearest.get(s);
+    assert.ok(at.off < 25 && Math.abs(at.t - (s.delay + s.travel)) < 0.06, `a shell on the sim's mark: ${at.off.toFixed(0)} off at ${at.t.toFixed(2)} of ${(s.delay + s.travel).toFixed(2)} s`);
+  }
+  // …and each shell past them bursts on its foe's plate.
+  const extras = effects.calls.explosion.filter(([, size]) => size < 3);
+  assert.equal(extras.length, bearing - ev.shots.length);
+  for (const [at] of extras) assert.ok(hullGap(sim.capitals[1], at) < 2, `on the hull, ${hullGap(sim.capitals[1], at).toFixed(0)} off`);
   assert.equal(JSON.stringify(ev.shots), sims, "the sim's shots are its own still");
+});
+
+test('a battery fires only once it has swung on: not the step its rival appears, nor the step its section is repaired', () => {
+  const { sim, a, b } = battle();
+  const guns = createBatteries(a, mountUniforms(MERIDIAN));
+  guns.step(sim, DT);
+  assert.equal(guns.bearing().length, 0, 'still lying along the hull');
+  lay(guns, sim, 20);
+  a.fallen.add(0);
+  lay(guns, sim, 3);
+  b.flight.position.set(-1350, 0, -900); // the rival crosses to the other side while the fore guns are dead
+  lay(guns, sim, 30);
+  a.fallen.clear();
+  guns.step(sim, DT);
+  const mains = mainGuns(MERIDIAN);
+  for (const i of guns.bearing()) assert.ok(mains[i].pivot.z > -135, `${mains[i].name} has yet to swing across`);
+  lay(guns, sim, 30);
+  assert.equal(guns.bearing().length, 6);
+});
+
+test('barrels never jump: fired again, dying or repaired, they move from where they are', () => {
+  const { sim, a } = battle();
+  const uniforms = mountUniforms(MERIDIAN), guns = createBatteries(a, uniforms);
+  lay(guns, sim, 20);
+  let last = 0;
+  const frames = (n) => {
+    for (let k = 0; k < n; k++) {
+      guns.step(sim, DT);
+      const back = uniforms.uMainPose.value[0].z;
+      assert.ok(Math.abs(back - last) < 2.5, `${last.toFixed(1)} to ${back.toFixed(1)}`);
+      last = back;
+    }
+  };
+  for (let n = 0; n < 4; n++) { guns.fire(0); frames(9); }
+  a.fallen.add(0);
+  frames(120);
+  assert.equal(uniforms.uMainPose.value[0].z, SLACK);
+  a.fallen.clear();
+  frames(120);
+  assert.equal(uniforms.uMainPose.value[0].z, 0);
+});
+
+test('a section that falls during the roll fires no more: its real shot comes from the flank, its extra one not at all', () => {
+  const sim = arena();
+  const a = sim.warpCapital(new Vector3(-450, 0, -900), new Quaternion(), 'meridian', { side: 'compact', hull: 1, arrived: true });
+  sim.warpCapital(new Vector3(450, 0, -900), new Quaternion(), 'bastion', { side: 'hegemony', hull: 1, arrived: true });
+  const root = new THREE.Group(), effects = stubEffects();
+  const capitals = createCapitals(sim, root, effects), fight = createCapitalFight(sim, root, effects, capitals);
+  capitals.sync(1, 'low', 0);
+  capitals.sync(1, 'low', 20);
+  const shots = [0, 1, 2, 3].map((k) => ({ from: new Vector3(-369, 0, -900 + k), to: new Vector3(300, 0, -900), delay: k * VOLLEY_STAGGER, travel: 1 }));
+  effects.calls.pop = [];
+  fight.handle({ type: 'broadside', id: a.id, target: sim.capitals[1].id, shots });
+  for (let i = 0; i < 3; i++) a.fallen.add(i);
+  fight.sync(2 * VOLLEY_STAGGER * 6, 'low');
+  assert.equal(effects.calls.pop.length, shots.length, "the sim's shots, and no extra");
+  for (const [at] of effects.calls.pop) assert.ok(at.distanceTo(shots[0].from) < 5, 'from the flank spot');
+});
+
+test('every main battery rests aimed at the nose, as the shader that poses it takes it to', () => {
+  for (const plan of PLANS) for (const g of mainGuns(plan)) assert.deepEqual(g.fwd.toArray(), [0, 0, -1], g.name);
 });
