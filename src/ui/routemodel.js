@@ -55,14 +55,16 @@ function holderLines(territory, mix) {
       { kind: 'wing', text: `${mix.wing} OF YOURS AGAINST ${mix.duel.theirs} OF THEIRS` },
     ];
   }
-  const defence = mix.role === 'defence';
+  const defence = mix.role === 'defence', home = mix.wing === 0; // a Bloom pilot's home sector flies no navy wing
+  const attacker = `${sideName(territory.sides[0])} ATTACKS`;
   const wing = defence
-    ? { kind: 'attacker', text: `${sideName(territory.sides[0])} ATTACKS · ${mix.wing} WINGMEN` }
+    ? { kind: 'attacker', text: home ? attacker : `${attacker} · ${mix.wing} WINGMEN` }
     : { kind: 'wing', text: `${mix.wing} WINGMEN FLY WITH YOU` };
   const capital = capitalOf(mix);
+  const sector = home ? 'HOME DEFENCE' : `SQUADRON · ${defence ? 'DEFENCE' : 'ATTACK'}`;
   return [
-    { kind: 'squadron', text: `${holderText(territory)} · SQUADRON · ${defence ? 'DEFENCE' : 'ATTACK'}` }, wing,
-    ...(capital ? [{ kind: 'yourcapital', text: `YOUR CAPITAL · ${CAPITAL_NAMES[capital]} · HANGAR BAY` }] : []),
+    { kind: 'squadron', text: `${holderText(territory)} · ${sector}` }, wing,
+    ...(capital ? [{ kind: 'yourcapital', text: `YOUR CAPITAL · ${CAPITAL_NAMES[capital]} · ${capital === 'hiveark' ? 'MAW' : 'HANGAR BAY'}` }] : []),
   ];
 }
 

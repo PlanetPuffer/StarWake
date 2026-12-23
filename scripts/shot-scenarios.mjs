@@ -2047,6 +2047,63 @@ const BAY = ({ side, sector }) => {
   ];
 };
 
+/** Page code: your ship held `off` behind and above the first ship bought aboard your capital (`bombers`: a bomber), facing it. */
+const BOUGHT_LOOK = (off, bombers = false) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const w = ${bombers ? 'sim.enemies' : 'sim.wing'}.find((s) => s.alive && s.bought);
+  if (!w) return 'FAIL: nothing bought is out: ' + JSON.stringify([sim.wing.map((s) => [s.callsign, s.alive, s.bought, s.job]), sim.home?.stowed.length, sim.phase, sim.time, sim.player.landing?.phase ?? null]);
+  for (let k = 0; k < 6; k++) {
+    const fwd = new V(0, 0, -1).applyQuaternion(w.flight.quaternion), side = new V(1, 0, 0).applyQuaternion(w.flight.quaternion);
+    const eye = w.flight.position.clone().addScaledVector(fwd, -${off}).addScaledVector(side, ${off} * 0.45).add(new V(0, ${off} * 0.3, 0));
+    f.position.copy(eye);
+    f.velocity.copy(w.flight.velocity);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, w.flight.position, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  for (const id of ['screen']) document.getElementById(id)?.style.setProperty('display', 'none');
+  return 'looking at a bought ship';
+})()`;
+
+/** Page code: your standing with `side` at `points` (its rank from the next sector jumped to) and `credits` in the bank. */
+const PURSE = (side, points, credits) => ({ call: `(() => { starwake.progress.standing = { ...starwake.progress.standing, ${side}: { points: ${points} } }; starwake.progress.credits = ${credits}; return 'ok'; })()` });
+const PRESS = (act) => ({ call: `(() => { const b = document.querySelector('#landing-bay [data-act="${act}"]'); if (!b) return 'FAIL: no ${act}'; b.click(); return b.textContent; })()` });
+
+/** Sending ships out from the bay (the hangar command design): the panel with nothing bought, bought and refused, then the ships. */
+const HANGAR = ({ side, sector }) => {
+  const n = Math.max(sector, 8), rival = side === 'compact' ? 'hegemony' : 'compact', capital = side === 'compact' ? 'meridian' : 'bastion';
+  const home = (sky) => JSON.stringify({ territory: fillTerritory('yours', side, rival), mix: { kind: 'squadron', role: 'defence', wing: 2, capital }, planet: false, twist: null, capital: null, battle: null, sectorSeed: SKIES[sky] });
+  const battle = (sky) => JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival }, sectorSeed: SKIES[sky] });
+  const leave = { call: `(() => { if (starwake.mode === 'aboard') document.querySelector('#landing-bay [data-act="launch"]').click(); starwake.advance(0.1); return starwake.mode; })()` };
+  const aboard = (sky) => [
+    leave, { call: JUMP(n, home(sky), `Boolean(starwake.sim.home)`) },
+    { call: FLY_UNTIL(`sim.phase === 'wave' && sim.home.cap && !sim.home.cap.arriving`) },
+    { call: LAND }, { wait: 400 },
+  ];
+  const lift = (sky) => [
+    PRESS('fighters'), QUIET(2.6), { shot: `${sky}-1-lifting` }, QUIET(1.4), { shot: `${sky}-2-out-the-mouth` }, QUIET(5),
+    PRESS('launch'), QUIET(3), { call: BOUGHT_LOOK(13) }, { shot: `${sky}-3-wing` },
+  ];
+  return [
+    ...launchRun(side, n), ...invincible,
+    PURSE(side, 60, 6000), ...aboard('dark'), { shot: 'panel-1-nothing-bought' },
+    ...lift('dark'),
+    ...aboard('bright'), PRESS('fighters'), QUIET(9), { shot: 'panel-2-fighters-bought-wing-full' },
+    PURSE(side, 60, 40), ...aboard('bright'), { shot: 'panel-3-short' },
+    PURSE(side, 60, 6000), ...aboard('bright'), { call: `(() => { starwake.sim.waveIndex = starwake.sim.waveTotal - 1; return 'last wave'; })()` }, QUIET(0.2), { shot: 'panel-4-too-late' },
+    PURSE(side, 0, 6000), ...aboard('dark'), { shot: 'panel-5-rank' },
+    PURSE(side, 60, 6000), ...aboard('bright'), ...lift('bright'),
+    ...['dark', 'bright'].flatMap((sky) => [
+      leave, { call: JUMP(n, battle(sky), `true`) }, PASS(40, '!sim.opening'), PASS(3),
+      { call: LAND }, { wait: 400 }, ...(sky === 'dark' ? [{ shot: 'panel-6-battle' }] : []),
+      PRESS('way'), PRESS('bombers'), PRESS('elite'), QUIET(0.5), ...(sky === 'dark' ? [{ shot: 'panel-7-battle-bought' }] : []),
+      QUIET(3), { shot: `${sky}-4-bomber-lifting` }, QUIET(9), PRESS('launch'), QUIET(12),
+      { call: BOUGHT_LOOK(32, true) }, { shot: `${sky}-5-bombers` },
+      { call: BOUGHT_LOOK(14) }, { shot: `${sky}-6-elite` },
+    ]),
+  ];
+};
+
 /**
  * Your ship held \`off\` from item \`i\` of your capital's traffic (see capitaltraffic.js craftItems), outward of it, so it
  * stands just over your ship, once it is out.
@@ -2689,6 +2746,77 @@ const INCURSION_LOOK = (off, yaw = 0) => `(() => {
   return held.map(([e]) => e.role).join(' ');
 })()`;
 
+
+/** A Bloom pilot's home sector (sim/hivehome.js), the Compact attacking, in the sky of `seed`. */
+const HOME_ARK = (seed) => ({ call: JUMP(9, JSON.stringify({
+  territory: fillTerritory('yours', 'bloom', 'compact'), mix: { kind: 'squadron', role: 'defence', wing: 0, capital: 'hiveark' },
+  planet: false, twist: null, battle: null, capital: null, sectorSeed: seed,
+}), `starwake.sim.home?.cap.design === 'hiveark'`) });
+/**
+ * Your ship put at `eye` looking at `look` (both in the ark's frame) at `speed` toward it, held `frames` frames (each of
+ * them), the field cleared when `quiet`; the HUD and screen kept unless `bare`.
+ */
+const AT_ARK = (eye, look, { speed = 0, frames = 20, quiet = true, bare = true } = {}) => ({ call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, cap = sim.home.cap;
+  const world = (p) => new V(...p).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+  for (let k = 0; k < ${frames}; k++) {
+    ${quiet ? 'for (const e of sim.enemies) if (!e.friendly) e.alive = false;' : ''}
+    const eye = world(${JSON.stringify(eye)}), look = world(${JSON.stringify(look)});
+    f.position.copy(eye);
+    f.velocity.copy(look).sub(eye).normalize().multiplyScalar(${speed});
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, look, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', ${bare} && id === 'hud' || id === 'screen' ? 'none' : '');
+  return 'at the ark';
+})()` });
+/** Flown straight into the maw until aboard. */
+const INTO_MAW = { call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, cap = sim.home.cap, maw = cap.plan.maw;
+  const way = new V(...maw.open), eye = new V(...maw.center).addScaledVector(way, maw.half[2] + 60).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+  const inward = way.negate().applyQuaternion(cap.flight.quaternion);
+  f.position.copy(eye);
+  f.quaternion.setFromUnitVectors(new V(0, 0, -1), inward);
+  f.velocity.copy(inward).multiplyScalar(30);
+  f.throttle = 0.2;
+  sw.aim.reset(f.quaternion);
+  for (let k = 0; k < 600 && sim.player.landing?.phase !== 'aboard'; k++) { for (const e of sim.enemies) if (!e.friendly) e.alive = false; sw.advance(1 / 60); }
+  document.getElementById('hud')?.style.setProperty('display', '');
+  document.getElementById('screen')?.style.setProperty('display', '');
+  const local = f.position.clone().sub(cap.flight.position).applyQuaternion(cap.flight.quaternion.clone().invert());
+  return sim.player.landing?.phase === 'aboard' ? 'aboard' : 'FAIL: ' + sim.player.landing?.phase + ' at ' + local.toArray().map(Math.round) + ', speed ' + Math.round(f.velocity.length()) + ', alive ' + sim.player.alive + ', phase ' + sim.phase;
+})()` };
+/** Its cover at work: a dart held off its flank among the spitters, seen from a little way out. */
+const ARK_FIRES = `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, cap = sim.home.cap;
+  const world = (x, y, z) => new V(x, y, z).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+  for (const e of sim.enemies) if (!e.friendly) e.alive = false;
+  const dart = sim.spawnEnemy('dart', world(230, 110, -160), undefined, 5, { side: 'compact' });
+  for (let k = 0; k < 140; k++) {
+    if (dart) { dart.arrival = 0; dart.dmg.hull = dart.dmg.hullMax; dart.dmg.shield = dart.dmg.shieldMax; dart.flight.velocity.set(0, 0, 0); dart.flight.position.copy(world(230, 110, -160)); }
+    const eye = world(330, 120, -300), look = world(90, 40, -140);
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, look, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
+  return dart ? 'firing' : 'FAIL: no dart';
+})()`;
+const ARK_HOME_SHOTS = [['dark', seedFor('belt', 4248)], ['bright', seedFor('belt', 4242)]].flatMap(([sky, seed]) => ['high', 'low'].flatMap((quality) => [
+  { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` },
+  HOME_ARK(seed), { call: `(() => { starwake.sim.invincible = true; starwake.advance(1.5); return starwake.sim.enemies.filter((e) => e.keeps).length + ' skimmers'; })()` },
+  { shot: `${sky}-${quality}-1-arrival` }, // as the sector opens, at the distance it lies
+  AT_ARK([620, 200, -520], [0, -20, -60]), { shot: `${sky}-${quality}-2-flank` },
+  AT_ARK([60, 0, -640], [0, -30, -395], { speed: 30, frames: 4, bare: false }), { shot: `${sky}-${quality}-3-approach` },
+  AT_ARK([250, 60, -260], [100, 40, -160], { frames: 40 }), { shot: `${sky}-${quality}-4-near` },
+  INTO_MAW, { wait: 500 }, { shot: `${sky}-${quality}-5-aboard` },
+  { call: `(() => { document.querySelector('#landing-bay .dock-launch').click(); for (let k = 0; k < 75; k++) starwake.advance(1 / 60); return starwake.sim.player.landing?.phase ?? 'out'; })()` },
+  { shot: `${sky}-${quality}-6-launch` },
+  { call: ARK_FIRES }, { shot: `${sky}-${quality}-7-fire` },
+]));
 export const SCENARIOS = {
   ...Object.fromEntries(Object.entries(SKIES).flatMap(([sky, seed]) => [
     [`ironmaw-${sky}`, {
@@ -2720,6 +2848,10 @@ export const SCENARIOS = {
     describe: "a raid on the Bloom's Hive-ark (--side compact): all round it at rest, at battle stations, a root bared, each section dead, its maw in the finisher, at High and Low, in three sectors",
     steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...HIVE_SHOTS],
   },
+  'ark-home': {
+    describe: "a Bloom pilot's home sector: the Hive-ark as it arrives, its flank, the approach to its maw, close to its sacs and spitters, aboard and the launch, over a dark and a bright sky at High and Low",
+    steps: (o) => [...launchRun('bloom', o.sector), ...invincible, ...ARK_HOME_SHOTS],
+  },
   minefield: {
     describe: "the ringfort's mines over a red, a dark and a bright sky: the field at rest from your range, one at rest 100 off, and one woken and creeping in",
     steps: ({ side, sector }) => [
@@ -2737,6 +2869,10 @@ export const SCENARIOS = {
   bay: {
     describe: "the bay panel aboard your capital: a squadron sector with the wing in every state, the crews hurried, every hurt ship called, and a fleet battle's (--sector 8, or later)",
     steps: BAY,
+  },
+  hangar: {
+    describe: 'sending ships out from your capital (--side compact|hegemony): the bay panel with nothing bought, bought and each refusal, then the ships leaving the bay and fighting, over a dark and a bright sky',
+    steps: HANGAR,
   },
   'capital-traffic': {
     describe: "your own capital's traffic (--side compact: the Meridian, hegemony: the Bastion): at rest a second and a half apart from 220 and 600, from 1,200 and in shade, each thing that moves close by, on watch, clearing off, at battle stations and at Low",

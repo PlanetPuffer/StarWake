@@ -2,7 +2,7 @@
 // the sector's mix (sectormix.js), drawn apart, and decides part of it: a squadron's defence is fought in your space,
 // its attack in your rival's. A solo sector's is drawn from the map, the same for every pilot, as "rival 1 / rival 2 /
 // border / open", then filled in from your side:
-// - yours: a squadron's defence, against one rival, the attacker, drawn per card;
+// - yours: a squadron's defence, against one rival, the attacker, drawn per card (a Bloom pilot's, its home sector);
 // - a rival's: that side's waves (alone, or a squadron's attack);
 // - a border: waves from both rivals, who fight each other as well as you;
 // - a Bloom incursion: the Bloom's own space, a card you may take and never one you must (see run.js keepAWayOn);
@@ -78,7 +78,7 @@ export function fillTerritory(slot, side, attacker, { bloom = true } = {}) {
   const aligned = SIDE_IDS.includes(side);
   const rivals = SIDE_IDS.filter((id) => id !== side);
   const rival1 = rivals[0], rival2 = aligned ? (bloom ? 'bloom' : 'rogue') : rivals[1];
-  if (slot === 'yours' && aligned) return { kind: 'yours', sides: [attacker] };
+  if (slot === 'yours' && (aligned || side === 'bloom')) return { kind: 'yours', sides: [attacker] };
   const held = slot === 'rival1' ? rival1 : slot === 'rival2' && rival2 !== 'rogue' ? rival2 : slot === 'incursion' && bloom ? 'bloom' : null;
   if (held) return { kind: 'rival', sides: [held] };
   if (slot === 'border') return { kind: 'border', sides: [rival1, rival2] };

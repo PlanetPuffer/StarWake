@@ -1254,3 +1254,26 @@ its states.
 - [ ] Fire one into a tight wave: does the arc read as jumping ship to ship, and can you tell the breached ones apart?
 - [ ] Do the little rising pings after the hit sound like a chain, or like noise in a busy fight?
 - [ ] Is it worth taking over the seeker? It measured a little behind on waves, even on bosses and raids.
+
+## Hangar command: sending ships
+
+`npm run shot -- hangar --gpu --sheet` shows it staged. Seen as stills, not flown by hand or heard.
+
+- [ ] Land and send two fighters: do they read as lifting off past you, and is 2 s then 5 s the right pace?
+- [ ] `9` to choose `With me`, `Attack` or `Cover the capital`: found without being told?
+- [ ] Fly each way once in a fleet battle: is the difference visible?
+- [ ] The bombers: can you pick yours out from the fleet's, and do you feel what they did?
+- [ ] `THE ENEMY ANSWERS` in a squadron sector: does it read as fair?
+- [ ] The prices, after a few runs: ever bought, always bought, or about right?
+- [ ] On the 2K monitor the panel is small (as it was): bigger?
+
+## Hive-ark, PR 2: your capital at home
+
+`npm run shot -- ark-home` shows it; or fly for the Bloom and press Tab+Y for `HOME DEFENCE · HIVE-ARK`.
+
+- [ ] The route's home card: does it read as your space and your capital?
+- [ ] The ark beside you: alive, stately, its spitters turning to what they shoot, its skimmers about it.
+- [ ] Fly into the maw: the HUD's `MAW` line, the glide, the view out past its teeth, the launch.
+- [ ] The maw panel: repair, rearm, change ship, call your brood home, hurry the mending.
+- [ ] A hurt brood creature breaks off to the maw and comes out again.
+- [ ] In a thick nebula from far off: is the ark still found?
