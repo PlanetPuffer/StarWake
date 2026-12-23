@@ -1,6 +1,7 @@
 # The Starwake: the story
 
-Every word a player reads, from the first recording to the end. A draft: any line can still change. The design around it is in
+Every word a player reads, from the first recording to the end. **Approved** *(Owner, 2026-12-23: "I like the story")*; a line can
+still change while it is built. The design around it is in
 `2026-12-23-starwake-story-design.md`.
 
 You are a pilot in a long war. Two navies, the Compact and the Hegemony, fight over the worlds between them, and a living

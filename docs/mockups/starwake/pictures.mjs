@@ -35,15 +35,15 @@ try {
     await sheet.waitForTimeout(200);
     await sheet.screenshot({ path: file(name) });
   };
-  for (const [shape, name] of [['A', 'The crown'], ['B', 'The ribs'], ['C', 'The leaf']]) {
+  for (const [shape, name] of [['D', 'The lance'], ['E', 'The heavy'], ['F', 'The twin']]) {
     const set = { shape, side: 'none' };
-    const large = await shoot({ set, w: 1080, h: 780, eye: [-10, 11.5, 19], aim: [0.4, -0.6, 2.6], fov: 40, wake: true });
-    const fly = await shoot({ set, w: 1080, h: 420, eye: [0, 3.84, 13.2], aim: [0, 0, -40], fov: 56, wake: true }); // the flying camera, cropped
-    const row = await shoot({ set, w: 1080, h: 380, eye: [-7.4, 34, 20], aim: [-7.4, 0, 3], fov: 23.5, row: [-14, -23], wake: false });
+    const large = await shoot({ set, w: 1080, h: 780, eye: [-11, 12, 18], aim: [0.3, -0.6, 1.4], fov: 36, wake: true });
+    const fly = await shoot({ set, w: 1080, h: 420, eye: [0, 3.84, 13.2], aim: [0, -5.5, -40], fov: 50, wake: true }); // the flying camera, the lower part of its picture
+    const row = await shoot({ set, w: 1080, h: 380, eye: [-7.4, 38, 20], aim: [-7.4, 0, 1.2], fov: 25, row: [-14, -23], wake: false });
     await save(`shape-${shape.toLowerCase()}.png`, `<figure><img src="${large}"><b>${shape}</b><u>${name}</u></figure><figure><img src="${fly}"><s>As you fly it</s></figure><figure><img src="${row}"><i style="left:15%">Wayfarer</i><i style="left:39%">Ironclad</i><i style="left:74%">Starwake</i></figure>`, 1580);
   }
   const looks = [];
-  for (const [side, name] of [['compact', 'Compact'], ['hegemony', 'Hegemony'], ['bloom', 'Bloom'], ['none', 'No side']]) looks.push(`<figure><img src="${await shoot({ set: { shape: 'C', side }, w: 537, h: 700, eye: [-12, 13, 24], aim: [0.2, -1, 2.4], fov: 46, wake: true })}"><i>${name}</i></figure>`);
+  for (const [side, name] of [['compact', 'Compact'], ['hegemony', 'Hegemony'], ['bloom', 'Bloom'], ['none', 'No side']]) looks.push(`<figure><img src="${await shoot({ set: { shape: 'F', side }, w: 537, h: 700, eye: [-11, 12, 20], aim: [0.2, -1.2, 2.2], fov: 44, wake: true })}"><i>${name}</i></figure>`);
   await save('looks.png', `<div class="two">${looks.join('')}</div>`, 1406);
 } finally {
   clearTimeout(stop);

@@ -2,107 +2,30 @@
 // ship beside the Ironclad and the Wayfarer at one scale, from the game's own ship parts, paints and materials, with its
 // wake running. `node docs/mockups/starwake/build.mjs` bundles it into starwake.html, one file that asks for nothing.
 import * as THREE from 'three';
-import { part, tube } from '../../../src/gen/parts.js';
 import { planShip } from '../../../src/gen/shipplan.js';
-import { overgrow } from '../../../src/gen/fusion.js';
 import { wornPalette } from '../../../src/gen/palettes.js';
 import { createRng } from '../../../src/core/rng.js';
 import { buildShipMesh } from '../../../src/render/ships.js';
 import { previewLights } from '../../../src/render/preview.js';
+import { SHAPES, shapeGroup } from './shapes.js';
 
-const rad = (d) => (d * Math.PI) / 180;
-const RADIUS = 6.1;        // the Ironclad's middle size, 4.07, times one and a half
 const CRUISE = 83, BOOST = 207; // 60 and 150 times its speed, 1.38
 const WAKE = { life: 6, every: 0.05, near: [2.4, 6], width: 3.4, spread: 1.7 };
 
-/** A leaf's outline, its root at z = 0, running aft. */
-function leaf(length, wide, full = 0.5) {
-  const n = 14, half = (t) => wide * Math.sin(Math.PI * t ** full) ** 0.8 + (1 - t) * 0.12;
-  const edge = Array.from({ length: n + 1 }, (_, i) => [half(i / n), (i / n) * length]);
-  return [...edge, ...edge.slice().reverse().map(([x, z]) => [-x, z])];
-}
-const plate = (outline, thick, pos, more = {}) => part('petal', 'plate', [1, thick, 1], pos, { outline, ...more });
-const blade = (length, wide, full) => [
-  plate(leaf(length, wide, full), 0.2, [0, 0, 0]),
-  plate(leaf(length * 0.82, wide * 0.56, full), 0.14, [0, 0.13, 0.5], { material: 'accent' }),
-  tube('vein', [[0, -0.13, 0.3], [0, -0.17, length * 0.45], [0, -0.1, length * 0.94]], 0.16, 0.4, { material: 'glow' }),
-  tube('vein', [[0, 0.24, 0.8], [0, 0.26, length * 0.4], [0, 0.18, length * 0.8]], 0.1, 0.4, { material: 'glow' }),
-];
-
-/** Each shape: its `hull`, its `arms` (each `{ parts, place(outer, inner) }`), its nozzles and where its wake starts. */
-const SHAPES = {
-  A: {
-    hull: [
-      part('hull', 'sphere', [2.5, 2.3, 10.4], [0, 0, 0]),
-      part('prow', 'cone', [1.0, 0.95, 2.4], [0, 0, -5.2], { material: 'accent' }),
-      part('band', 'ring', [2.15, 2.0, 0.34], [0, 0, -2.6], { material: 'accent' }),
-      part('band', 'ring', [2.6, 2.4, 0.3], [0, 0, -0.9], { material: 'dark' }),
-      part('band', 'ring', [2.0, 1.9, 0.4], [0, 0, 3.7], { material: 'dark' }),
-      part('core', 'sphere', [1.5, 1.4, 2.4], [0, 0, 4.2], { material: 'glow' }),
-      ...[0.5, 0, -0.5].map((x) => tube('vein', [[x, 1.02, -3.4], [x * 1.3, 1.2, -1], [x, 1.1, 2.2]], 0.1, 0.4, { material: 'glow' })),
-    ],
-    // Five petals, the widest gap at the top: you look out, and aim, over the upper two.
-    arms: [-90, -28, 34, 146, 208].map((turn) => ({
-      parts: blade(6.6, 1.05), place(outer, inner) { outer.rotation.z = rad(turn - 90); outer.position.z = -2.4; inner.position.y = 1; inner.rotation.x = -rad(40); },
-    })),
-    engines: [[0, 0, 5.2, 0.5]], tip: [4.6, -1.4, 2.6],
-  },
-  B: {
-    hull: [
-      part('keel', 'chamfer', [1.1, 0.9, 11], [0, -0.7, 0], { taper: [0.5, 0.6] }),
-      part('hull', 'sphere', [1.9, 1.6, 4.2], [0, -0.1, -3.6]),
-      part('core', 'sphere', [1.4, 1.3, 4.6], [0, 0.1, 1.6], { material: 'glow' }),
-      part('band', 'ring', [2.3, 2.0, 0.4], [0, 0, -1.1], { material: 'accent' }),
-      part('band', 'ring', [2.1, 1.9, 0.4], [0, 0, 4.4], { material: 'accent' }),
-    ],
-    arms: [-1, 0.2, 1.4, 2.6, 3.8].flatMap((z, k) => [-1, 1].map((s) => {
-      const g = [1.25, 1.5, 1.6, 1.4, 1.1][k];
-      return {
-        parts: [
-          tube('rib', [[0, 0, 0], [s * 1.7 * g, 0.5, 0.35], [s * 1.75 * g, 1.6 * g, 0.9], [s * 0.7 * g, 2 * g, 1.5]], 0.42, 0.35),
-          tube('rib', [[s * 0.4, 0.05, 0.05], [s * 1.95 * g, 0.55, 0.4], [s * 1.95 * g, 1.5 * g, 0.95]], 0.18, 0.5, { material: 'accent' }),
-        ],
-        place(outer) { outer.position.set(0, -0.6, z); outer.rotation.z = -s * rad(14); },
-      };
-    })),
-    engines: [[0.6, -0.4, 5.6, 0.42], [-0.6, -0.4, 5.6, 0.42]], tip: [3.0, 0.4, 3.6],
-  },
-  C: {
-    hull: [
-      part('hull', 'sphere', [2.0, 1.5, 11], [0, 0, 0]),
-      part('band', 'ring', [2.05, 1.6, 0.34], [0, 0, 1.4], { material: 'accent' }),
-      part('core', 'sphere', [1.0, 0.8, 2.0], [0, 0.35, -2.4], { material: 'glow' }),
-      tube('vein', [[0, 0.72, -1.2], [0, 0.85, 1.5], [0, 0.5, 4.8]], 0.16, 0.5, { material: 'glow' }),
-    ],
-    arms: [-1, 1].flatMap((s) => [0, 1, 2].map((k) => ({
-      parts: blade(7, 1.15, 0.7),
-      place(outer, inner) { outer.position.set(s * 0.55, 0.1 - k * 0.12, -2.4 + k * 1.5); outer.rotation.y = s * rad(60 - k * 14); inner.rotation.z = s * rad(8 + k * 5); },
-    }))),
-    engines: [[0.45, 0, 5.4, 0.42], [-0.45, 0, 5.4, 0.42]], tip: [5.6, -0.3, 1.6],
-  },
-};
-
+/** Each side's paint: its hull, its trim, its grown skin, and the light in its seams. */
 const PAINTS = {
-  compact: wornPalette(createRng(3), 'compact', false, true),
-  hegemony: { ...wornPalette(createRng(3), 'hegemony', false, true), body: 0x4a4d52 },
-  bloom: { ...wornPalette(createRng(3), 'bloom', false, true), body: 0x56405e },
-  none: { ...wornPalette(createRng(3), null), body: 0xc9c1ab, accent: 0x8b8168, glow: 0xffd9a0 },
+  compact: { body: 0xe9e6dc, accent: 0x8f98a6, grown: 0x2a66b4, light: 0xbfe6ff },
+  hegemony: { body: 0x5b6069, accent: 0x34383f, grown: 0xb07f3e, light: 0xffc46a },
+  bloom: { body: 0x74638c, accent: 0x43375a, grown: 0x2f7d52, light: 0x9dffb0 },
+  none: { body: 0xd3d2cb, accent: 0x747b86, grown: 0x3d5a66, light: 0xffe0a8 },
 };
-/** The wake's light: warm for all, leaning to the side's own. */
+/** The wake's light: the side's own. */
 const WAKES = { compact: 0xcfe6ff, hegemony: 0xffc878, bloom: 0x8ff0a8, none: 0xffdca0 };
 
-const planOf = (parts, engines) => ({ role: 'ironclad', design: 'starwake', radius: RADIUS, parts, engines, guns: [], pivots: [], lifted: true });
-
 function starwake(shape, side) {
-  const s = SHAPES[shape], paint = PAINTS[side], ship = new THREE.Group();
-  const hull = planOf(s.hull, s.engines);
-  ship.add(buildShipMesh(side === 'bloom' ? overgrow(hull, createRng(5)) : hull, paint));
-  for (const arm of s.arms) {
-    const outer = new THREE.Group(), inner = new THREE.Group();
-    arm.place(outer, inner);
-    inner.add(buildShipMesh(planOf(arm.parts, []), paint));
-    ship.add(outer.add(inner));
-  }
+  const s = SHAPES[shape], paint = PAINTS[side], ship = shapeGroup(shape, paint);
+  const metal = { ...wornPalette(createRng(3), 'compact', false, true), body: paint.body, accent: paint.accent, dark: 0x8a93a0, glow: paint.light, engine: new THREE.Color(paint.light).multiplyScalar(0.42).getHex(), glare: 0.16 };
+  ship.add(buildShipMesh({ role: 'ironclad', design: 'starwake', radius: 6, parts: s.fittings, engines: s.engines, guns: [], pivots: [] }, metal));
   return ship;
 }
 const other = (role, side) => buildShipMesh(planShip(createRng(4), role, null, { primary: { id: 'pulse' }, turrets: { count: 2, arc: 20, traverse: 120 } }), wornPalette(createRng(3), side, false, true));
@@ -124,7 +47,7 @@ function createWake() {
     vertexShader: 'varying vec2 at; varying float far; attribute vec3 out_; void main() { at = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); far = -p.z; p = modelViewMatrix * vec4(position + out_ * max(0.0, far * 0.0045 - 0.9), 1.0); gl_Position = projectionMatrix * p; }',
     fragmentShader: `varying vec2 at; varying float far; uniform vec3 tone; uniform float low, time;
       void main() {
-        float fade = pow(1.0 - at.x, 1.2) * smoothstep(0.0, 0.03, at.x + 0.004) * smoothstep(${WAKE.near[0].toFixed(1)}, ${WAKE.near[1].toFixed(1)}, far);
+        float fade = pow(1.0 - at.x, 1.2) * smoothstep(${WAKE.near[0].toFixed(1)}, ${WAKE.near[1].toFixed(1)}, far);
         if (low > 0.5) { gl_FragColor = vec4(tone * 0.9, 0.85) * fade; return; }
         // Two strands that cross as they run, in a haze: light, not a surface. A thin dark lip holds it on a bright sky.
         float run = at.x * 34.0 - time * 0.5, mid = 0.55 + 0.2 * sin(run), low2 = 0.55 - 0.2 * sin(run + 0.7);
@@ -147,9 +70,9 @@ function createWake() {
       const list = [{ p, q, t: time }, ...path], n = Math.min(points, list.length);
       for (let i = 0; i < n; i++) {
         const { p: o, q: turn, t } = list[i], age = (time - t) / WAKE.life;
-        const wide = (uniforms.low.value ? 0.3 : WAKE.width) * (1 + WAKE.spread * age);
+        const wide = (uniforms.low.value ? 0.3 : WAKE.width) * (1 + WAKE.spread * age) * (1 - 0.8 * Math.exp(-age * 26)); // it leaves its slot narrow and opens within half a second
         [-1, 1].forEach((s, b) => [0, 1].forEach((k) => {
-          v.set(s * (tip[0] + k * wide), tip[1] - k * 0.12 * wide, tip[2]).applyQuaternion(turn).add(o);
+          v.set(s * (tip[0] + (k - 0.45) * wide), tip[1] - (k - 0.45) * 0.12 * wide, tip[2]).applyQuaternion(turn).add(o);
           v.toArray(at, (i * 4 + b * 2 + k) * 3);
           v.set(s * (k ? 1 : 0), 0, 0).applyQuaternion(turn).toArray(outward, (i * 4 + b * 2 + k) * 3);
           u.set([age, k], (i * 4 + b * 2 + k) * 2);
@@ -176,13 +99,13 @@ function skyTexture(kind) {
 }
 
 // ---------- the page ----------
-const state = { shape: 'C', side: 'none', sky: 'dark', quality: 'high', view: 'beside', speed: 'cruise', run: true };
+const state = { shape: 'F', side: 'none', sky: 'dark', quality: 'high', view: 'beside', speed: 'cruise', run: true };
 const canvas = document.querySelector('canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(70, 1, 0.1, 6000);
 const skies = { dark: skyTexture('dark'), bright: skyTexture('bright') };
-scene.add(...previewLights(), new THREE.HemisphereLight(0xc4cee6, 0x5a4c40, 1.1));
+scene.add(...previewLights(), new THREE.HemisphereLight(0xc4cee6, 0x5a4c40, 0.7));
 const rocks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x6b6259, roughness: 1, flatShading: true }), 140);
 const spots = (() => { const r = createRng(4); return Array.from({ length: 140 }, () => ({ at: [r.range(-1, 1), r.range(-0.6, 0.6), r.range(-1, 1)].map((k) => k * 900), size: r.range(3, 16) })); })();
 scene.add(rocks);
@@ -282,4 +205,9 @@ window.addEventListener('resize', draw);
 show();
 restart();
 requestAnimationFrame(loop);
-window.starwakePage = { state, orbit, restart, show, draw, renderer, wake, scene, camera, ships, rocks, flight, sizeOf: (shape) => { const g = new THREE.Box3(), s = SHAPES[shape], ship = starwake(shape, 'none'); ship.updateMatrixWorld(true); ship.traverse((o) => { if (o.isMesh && o.name !== 'flame' && o.material.name) g.expandByObject(o); }); return [g.min.toArray(), g.max.toArray(), s.tip]; } };
+window.starwakePage = { state, orbit, restart, show, draw, renderer, wake, scene, camera, ships, rocks, flight, sizeOf: (shape) => {
+  const g = new THREE.Box3(), ship = shapeGroup(shape, PAINTS.none);
+  ship.updateMatrixWorld(true);
+  g.setFromObject(ship);
+  return g.getSize(new THREE.Vector3()).toArray();
+} };

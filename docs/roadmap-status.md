@@ -219,7 +219,7 @@ to #254, #256, #259, #261, #263.
 | Waiting | What | The coordinating session's pick |
 |---|---|---|
 | The brood shop's build | The Hive-ark's shop, spec `2026-12-23-brood-shop-design.md`: one PR, alone in `world.js` | sell only Regrow; the spec's three orders otherwise |
-| The Starwake's story and its ship | Specs `2026-12-23-starwake-story-design.md` and `-words.md`, seven PRs; six questions, the ship's shape (A, B or C) first | shape C; the spec's order |
+| The Starwake's story and its ship | Specs `2026-12-23-starwake-story-design.md` and `-words.md`, nine PRs. The story is approved (2026-12-23); the ship's first shapes (A to C) were turned down as too organic. Five questions, the new shapes (D, E or F) first | shape F; the spec's order |
 | Fleet war builds 5 and 6 | Paying for repairs; broadside lanes and burning wrecks | build now, before the owner has played build 4 |
 
 **Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
