@@ -304,6 +304,6 @@ holds the body and `OVARCH_SIZE`, `tests/ovarch.test.js` the rules.
   A covered one is not drawn, or its cap showed through its plate.
 - *(Ruling)* **Legs, mandibles and tendrils have no hit shape**: shots and ships pass through them. Thorax, sac and head
   do.
-- **Cost**: GPU 4.9 ms a frame on High and 1.0 on Low, as before (`npm run gpuframe -- --scenes ovarch,ovarchnear`); the
-  sim's step unchanged. The boss draws 143 calls a frame in that scene on High for 110 before. Low draws the same
+- **Cost**: GPU about 5 ms a frame on High and 1 on Low, as before (`npm run gpuframe -- --scenes ovarch,ovarchnear`); the
+  sim's step unchanged. The scene draws 127 calls a frame on High for 110 before. Low draws the same
   geometry: the frame cost did not call for a second model.
