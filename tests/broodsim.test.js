@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AMBUSH_REACH, BROOD_GUNS, BROOD_KINDS, BROOD_SHY, BROOD_WAVE, SEEDS, STAGE_FIRE, starterBrood, hatch, REGROW_SECTORS } from '../src/sim/brood.js';
+import { AMBUSH_REACH, BROOD_GUNS, BROOD_KINDS, BROOD_SHY, BROOD_WAVE, SEEDS, STAGE_FIRE, STAGE_FOOD, starterBrood, hatch, REGROW_SECTORS } from '../src/sim/brood.js';
 import { QUARRY_YOU, pickQuarry } from '../src/sim/ai.js';
 import { advanceRun, createRun, endRun, foldLeg, routeCards, sectorOptions } from '../src/sim/run.js';
 import { mergeProgress, resetProgress, shipStats, startingProgress } from '../src/sim/progress.js';
@@ -83,6 +83,16 @@ test('a brood makes the waves larger, and its gun is its stage\'s', () => {
   assert.ok(BROOD_WAVE[2] > 0 && with_ > without * 1.1, `${with_} against ${without}`);
   const [w] = creatures(fly(r));
   assert.equal(w.gun.damage, BROOD_GUNS[w.brood.kind].damage * STAGE_FIRE.hatchling);
+});
+
+test('a grown brood meets larger waves than as many hatchlings, and an elder one larger still', () => {
+  const r = run(), size = (sim) => sim.waves.flat().reduce((n, g) => n + g.count, 0);
+  const at = (xp) => {
+    const brood = { ...r.brood, members: r.brood.members.map((m) => ({ ...m, xp })) };
+    return Array.from({ length: 24 }, (_, i) => size(fly({ ...r, brood, sector: 12, sectorSeed: i + 1 }))).reduce((a, b) => a + b, 0);
+  };
+  const [hatched, grown, elder] = [0, STAGE_FOOD.grown, STAGE_FOOD.elder].map(at);
+  assert.ok(grown > hatched && elder > grown, `${hatched}, ${grown}, ${elder}`);
 });
 
 test('an enemy takes a creature for its quarry only from far nearer than you', () => {
