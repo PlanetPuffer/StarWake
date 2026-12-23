@@ -450,3 +450,40 @@ consumable; 12 fights a cell, sector 8, fights won of 12 by size 1 to 5):
 sector's wave, to 0.8 of the busiest boss fight's step; `tests/flightperf.test.js` holds it. It failed (0.90 to 1.06)
 while the perf tests timed code the JIT had not compiled yet; timing a warmed game (#291) it reads 0.56 to 0.71 over
 five runs. The limit was not moved.
+
+## Built: PR 3 (rivals live more often; the Encounters tab shows their ships)
+
+**The odds (§5).** A downed rival lives on your pilots' odds for the same loss and nerve plus `RIVAL_EDGE` 0.2, at most
+`RIVAL_MOST` 0.9: broke up 0.45 to 0.8 by nerve (was 0.25 to 0.6), burned 0.8 to 0.9 (was 0.6 to 0.95). So the steadiest
+rival whose ship burns now dies one time in ten, up from one in twenty. Every downing of a rival rolls so, a duel's
+too; the nemesis still makes no roll, and a duel still puts out at most two a side. Your pilots' odds are unchanged
+(an ejection seat still takes them past 0.9).
+
+**The war's pace** (`tests/warpace.test.js`, every band as it stood; `PILOT_PUSH` and `RECKONING` not retuned):
+
+| | Before | After |
+|---|---|---|
+| Ordinary play, runs a war takes (mean / median) | 8.99 / 9 | 8.90 / 9 |
+| Weak wars lost, of 30 | 17 | 17 |
+| Bought roster, mean / least | 6.24 / 4 | 6.21 / 4 |
+| Fit rivals after 30 runs, weak / ordinary / strong | 7.73 / 6.82 / 6.50 | 7.68 / 6.55 / 6.15 |
+| Fit of yours after 30, the same | 7.32 / 7.62 / 7.73 | 7.33 / 7.63 / 7.77 |
+| Rivals' rosters under four fit (band: at most 20%) | 0 / 1.6 / 5.5% | 0 / 2.1 / 10.2% |
+| Veterans after 30, yours and theirs, ordinary | 3.47 and 3.52 | 3.45 and 3.62 |
+| The same, strong | 3.23 and 2.63 | 3.07 and 2.70 |
+
+**Fewer rivals are fit, not more.** A rival who dies is replaced by a fit rookie at once; one who lives is out 1 to 3
+runs, or 5 to 7 when you shot them down. Living more often so means more of the roster recovering. At strong play the
+rivals have fewer than five fit after 22% of runs (15% before), fewer than two after 0.9% (0.3%) and none after 0.1%.
+At ordinary play: 8.1% (6.2%), 0.1% and none. A flight is as large as the pilots fit, as §2 has it. Shortening
+`RIVAL_RECOVERY` would give them back; it was the owner's push of 2026-12-08, so it was left.
+
+**The Encounters tab (§7).** A side's Pilots page names each pilot's ship on their tile and stages the chosen one in
+the pane (`show.js stageShow({ pilot })`): a show like any entry's, the rival brought in by `sim.spawnRival`, so it is
+their plan, paint and kit as a sector flies them, firing its own weapons. The page opens on the first pilot, so the
+pane never shows some other enemy. The ship is shown whether or not you have met its type (before, the pane showed the
+pilot's stored raider role once you had, a ship no rival has flown since PR 1). With no side chosen the page says why
+it is empty, as before. Nothing new is saved (§9).
+
+**Left out:** §10's callouts and radio were built by the radio voices design.
+

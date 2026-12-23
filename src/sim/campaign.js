@@ -38,6 +38,8 @@ export const LINE_END = 100;
  *   play resolves a campaign in a mean of 9.55 runs (median 9), weak play loses 17 of 30, and a roster with everything
  *   bought takes 6.44 on the mean, 4 at least (tests/warpace.test.js, with squadron sectors at 30%: fewer front lines
  *   to lose, so weak play loses fewer wars than its 19 of 30 before; 12.16 runs on the mean with flights and neither).
+ *   With flights of up to five, duels, the nemesis and rivals living more often (pilots.js RIVAL_EDGE): 8.90 runs,
+ *   17 of 30, 6.21.
  * The rest are not on the route yet, so they are 0 until their sectors land (the war design, §1), when the campaign's
  * length is tuned again: a raid on the rival's capital (the capital ships project) and a sector left through a warp
  * hole. With the battles at ±12 a campaign keeps its length: ordinary play resolves one in a mean of 9.72 runs, median

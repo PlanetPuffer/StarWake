@@ -103,23 +103,24 @@ function stageBoss(sim, id, variant, phase) {
 }
 
 /**
- * Stage encounter `id`'s `variant` (see encountervariants.js) in `phase` (a boss's, 1–3) against the stand-in:
+ * Stage encounter `id`'s `variant` (see encountervariants.js) in `phase` (a boss's, 1–3), or the named rival `pilot`
+ * (campaign.js castOf) in their own player ship, paint and kit as a sector's flight brings them, against the stand-in:
  * `ship` (progress.js shipStats), `loadout` (the dock's draft) and `tuning`, all taken by value. Returns
  * `{ sim, staged, step(dt), ended }`: `staged` the ships (a boss's parts among them), structures and rocks it put in
  * at the start; `step` moves the show one step with the pilot's controls; `ended` once SHOW_LOOP is up, or SHOW_GAP
  * after every staged thing is gone. The sim's events are left for whoever draws the show to drain.
  */
-export function stageShow({ id, variant, phase = 1, ship, loadout, tuning }) {
-  const section = SECTION.get(id);
+export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout, tuning }) {
+  const section = pilot ? 'Pilots' : SECTION.get(id);
   if (!section) throw new Error(`unknown encounter '${id}'`);
   const onGround = section === 'Ground';
   const rocks = id === 'derelict' ? [{ pos: [0, 0, -DERELICT_AT], radius: SATELLITE_MIDDLE, satellite: variant.design }]
     : id === 'barbshell' ? [{ pos: [0, 0, -PERCH[0]], radius: PERCH[1] }] : [];
   // A type a side builds flies for the side it is staged for (its variant's), with what it guards, as that side's
   // waves would hold them; and the stand-in, if it flies for that side, flies unaligned, so the two still fight.
-  const { side } = variant;
+  const side = pilot ? pilot.side : variant.side;
   const sim = createSim({
-    seed: hashSeed('encounter show', id, variant.key, phase), tuning, loadout: lend(id, loadout), ship: side && ship.side === side ? { ...ship, side: null } : ship,
+    seed: pilot ? hashSeed('encounter show', 'pilot', pilot.id) : hashSeed('encounter show', id, variant.key, phase), tuning, loadout: lend(id, loadout), ship: side && ship.side === side ? { ...ship, side: null } : ship,
     ...(onGround ? { surface: { biome: GROUND } } : { environment: SPACE }), bare: { rocks }, ...(side ? { raiders: side } : {}),
   });
   let bossFloor = null;
@@ -133,7 +134,8 @@ export function stageShow({ id, variant, phase = 1, ship, loadout, tuning }) {
       const along = Array.from({ length: n }, (_, k) => (k - (n - 1) / 2) * ROW_GAP).sort((a, b) => Math.abs(a) - Math.abs(b));
       for (const x of along) sim.placeStructure(id, x, 0, 0);
     } else sim.spawnGround(id, 0, 0, variant.look, { objective: false });
-  } else if (section === 'Bosses') bossFloor = stageBoss(sim, id, variant, phase);
+  } else if (pilot) sim.spawnRival(pilot, new Vector3(0, 0, -AHEAD));
+  else if (section === 'Bosses') bossFloor = stageBoss(sim, id, variant, phase);
   else if (section === 'Capital ships') sim.openCapitalRaid(id); // as its raid sector opens: ahead, its escort beside it
   else if (id !== 'derelict') stageGroup(sim, id, variant);
 

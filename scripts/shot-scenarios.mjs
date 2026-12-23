@@ -1627,7 +1627,7 @@ export const SCENARIOS = {
     steps: ({ side }) => [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { shot: 'dock' }],
   },
   encounters: {
-    describe: "the dock's Encounters tab on the Meridian's and the Bastion's previews, and each navy's pilots page (its roster, or for your own navy a note; --side bloom shows both rosters)",
+    describe: "the dock's Encounters tab on the Meridian's and the Bastion's previews, and each navy's pilots page (its roster in the ships they fly, the first shown and then another, or for your own navy a note; --side bloom shows both rosters)",
     steps: ({ side }) => {
       const open = (id, page) => [
         { call: `(() => { const b = document.querySelector('.enc-page-tab[data-page="${page}"]'); if (!b) return 'FAIL: no page ${page}'; b.click(); const t = document.querySelector('.enc-tile[data-id="${id}"]'); if (!t) return 'FAIL: no tile ${id}'; t.click(); return 'ok'; })()` },
@@ -1641,7 +1641,9 @@ export const SCENARIOS = {
         ...open('bastion', 'capital-ships'), { wait: SETTLE_CAPITAL }, { shot: 'bastion' },
         ...['compact', 'hegemony'].flatMap((navy) => [
           { call: `(() => { const b = document.querySelector('.enc-page-tab[data-page="${navy}-pilots"]'); if (!b) return 'FAIL: no pilots page'; b.click(); return document.querySelector('.enc-page :is(.enc-tile, .dock-note)') ? 'ok' : 'FAIL: an empty pilots page'; })()` },
-          { wait: 400 }, { shot: `${navy}-pilots` },
+          { settle: 6 }, { wait: 4000 }, { shot: `${navy}-pilots` },
+          { call: `(() => { const t = document.querySelectorAll('.enc-page .enc-tile')[3]; if (t) t.click(); return 'ok'; })()` },
+          { settle: 6 }, { wait: 4000 }, { shot: `${navy}-pilot` },
         ]),
       ];
     },
