@@ -217,11 +217,14 @@ to #254, #256, #259, #261, #263.
 
 | Branch | What | Note |
 |---|---|---|
-| `duel-length` | #323, squadron duels that last (the owner's request), second round | then hangar command PR 2, alone in `world.js` |
-| `arc-caster` | New primaries PR 2, built, PR open (not merged) | to share its arc drawing with `pen-missile` (#329) |
-| `hive-ark` | The Hive-ark PR 1 | |
-| `prism-ironmaw` | Boss presence: the prism and the Ironmaw | built in PR #334, waiting on the owner; turns the Ironmaw's damage growth back on |
-| `ironclad` | Side ships PR 3 | |
+| `ricochet` | New primaries PR 3, the Ricochet gun | |
+| `hangar-send` | Hangar command PR 2, sending ships | the one build with a real change in `world.js` |
+| `living-capitals-2` | Living capitals PR 2, your capital's mounts turn | view only |
+| `incursions-1` | Bloom incursions PR 1 | |
+| `brood-2` | The Brood PRs 2 and 3: the spore call, seeds, mimic and jelly, upgrades | also: creatures almost never fall |
+
+**Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
+#334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil).
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital
@@ -252,14 +255,12 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships (the Shepherd is built, #330).
 
-**Left, about 24 PRs, all of approved specs** (counted 2026-12-23, after #330). Building: the table above. Built, waiting
-on the owner's word: `war-rivals` (#324), `ci-suite` (#320) and `pen-missile` (#329), all below. `duel-length` (#323) is a fix
-the owner asked for on 2026-12-22, "a squadron duel gets finished way too quick": duels last two to three times longer, but
-average and weak pilots won too rarely and veterans had 3.3 times the hull and shield; the second round eases the rivals'
-fire instead. Hangar command 2 (PRs 2 and 3); fleet war 3 (builds 4 to 6); capital raid 1 (PR 4); living capitals 1 (PR 2);
-the main batteries 1; weapons and Nightjar 3; new primaries 3 (Arc caster, Ricochet gun, Beam carbine); side ships 2 (the
-Shepherd's perks, the Ironclad); the prism with the Ironmaw 1; the Bloom 7 (the Brood 3, incursions 1, the Hive-ark 2,
-the descent 1).
+**Left, about 18 PRs, all of approved specs** (counted 2026-12-23, after #336). Building: the table above. Built, waiting
+on the owner's word, all below: `ironclad` (#337), `scatter-gun` (#335), `pen-missile` (#329), `war-rivals` (#324) and
+`ci-suite` (#320). Not started: hangar command PR 3 (named pilots and the shuttle); fleet war builds 5 and 6; capital raid
+PR 4; the Nightjar; the Beam carbine; the Shepherd's perks (after #337, they share files); the Hive-ark PR 2; the Bloom's
+descent PR 1. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
+four rosters together: 75 to 76%); the maelstrom, near unwinnable for a pilot who dodges half its fire.
 
 Most of these edit `world.js`: at most two of them at a time, the rest render or UI builds.
 
@@ -276,6 +277,16 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 
 **Open with the owner** (the coordinating session's pick first):
 
+- *The Ironclad (#337, not merged)*: built to the letter (kinetic slugs, explosive shells) it broke five bands (raids,
+  intercepts, defences), and no number of the ship mended it. With energy batteries every band holds. Merge with energy (the
+  pick), or keep the shells and accept the five.
+- *The scatter gun (#335, not merged)*: its eight pellets flew in a ring with none in the middle, so a dead-on aim at a dart
+  200 off missed with all. Two now fly down the middle (the design said the cone would not change). A good pilot's kill
+  takes 12 s, from 54 (the pulse blasters: 6). By the share it really lands it is 20 to 62% over the ceilings, from three to
+  nearly six times over today. Merge with the new spread (the pick), or tune on.
+- *The Brood (#336, merged)*: creatures almost never fall (enemies count their distance six times over; less broke the
+  Bloom's gun-track floor), so a regrowth is rarely seen; a third creature makes a sector a little slower than two; the
+  Bloom's Regrow heals 17 to 20% of the hull, from 20 to 25; the brood sits out capital raids.
 - *The enemy squadron (#324, not merged)*: 96 battles a pilot: strong 100% won, average 54, weak 28 (asked: about 70, 50 to 55,
   30). Over 30 mixes of its dials, none held all three. Merge as it is and play it (the pick: the strong script fires almost
   all the time, always picks the best target and is never shot down), or tune on. Nearly every rival goes for your
