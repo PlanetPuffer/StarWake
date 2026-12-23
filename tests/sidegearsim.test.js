@@ -2,9 +2,9 @@
 // shield, each in a quiet arena.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { statsFor } from '../src/sim/arsenal.js';
-import { DT, arena, controls, dartAhead, run } from './simkit.js';
+import { DT, arena, controls, dartAhead, landed, run } from './simkit.js';
 
 const shotsOf = (events) => events.filter((e) => e.type === 'shot' && e.owner === 'player').length;
 
@@ -61,7 +61,28 @@ test("each beam carbine tick's end is recorded for the view, and a mirror plate'
   assert.ok(count > 0);
   const k = ring[(count - 1) % ring.length];
   assert.equal(k.kind, 'beamlet');
-  assert.ok(k.hit && k.to.distanceTo(dart.flight.position) < 12, `ends on the ship: ${k.to.distanceTo(dart.flight.position).toFixed(1)}`);
+  assert.ok(k.hit && k.to.distanceTo(dart.flight.position) < 12 && !k.turned, `ends on the ship: ${k.to.distanceTo(dart.flight.position).toFixed(1)}`);
+
+  const plated = arena({ primary: { id: 'beamcarbine', level: 1 } });
+  const at = plated.player.flight.position.clone().add(new Vector3(0, 0, -100));
+  const face = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(0, 0, 1));
+  const plate = landed(plated.spawnEnemy('reflector', at.clone(), face));
+  run(plated, 0.5, () => {
+    plate.flight.position.copy(at);
+    plate.flight.quaternion.copy(face);
+    return controls(plated, { fire: true });
+  });
+  const { strikes } = plated.projectiles;
+  assert.ok(strikes.ring.slice(0, strikes.count).some((s) => s.kind === 'beamlet' && s.turned), 'a tick the plate turned back');
+});
+
+test('a beam carbine hurts to the end of the range its card gives', () => {
+  for (const level of [1, 5]) {
+    const sim = arena({ primary: { id: 'beamcarbine', level } });
+    const dart = dartAhead(sim, statsFor('beamcarbine', level).range - 5);
+    run(sim, 1, () => controls(sim, { fire: true }));
+    assert.ok(dart.dmg.hull < 1000, `level ${level}`);
+  }
 });
 
 test('the mass driver fires faster the longer the trigger is held', () => {

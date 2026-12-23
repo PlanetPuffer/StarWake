@@ -67,7 +67,7 @@ export const ITEMS = {
   beamcarbine: {
     kind: 'primary', damageKind: 'energy', side: 'compact', rank: 2, name: 'Beam carbine',
     blurb: 'A steady beam that strikes the instant it fires, with no lead to give. It opens at half strength, warms to full in a moment, and stays hot from target to target until you let go.',
-    base: { speed: 4000, range: 450, warmFloor: 0.5, warmDown: 0.3 }, // warmFloor: the share of its damage a cold tick deals
+    base: { speed: 3850, range: 450, warmFloor: 0.5, warmDown: 0.3 }, // warmFloor: the share of its damage a cold tick deals
     l1: { rate: 10, damage: 8.2, warmUp: 0.6 },  // damage: warm; warmUp: seconds of held trigger from cold to warm
     l5: { rate: 12, damage: 16.3, warmUp: 0.25 },
   },

@@ -14,7 +14,7 @@ const made = () => {
   const ribbon = scene.getObjectByName('carbineBeam'), glow = scene.getObjectByName('carbineBeamGlow');
   const u = ribbon.material.uniforms;
   const end = () => u.start.value.clone().addScaledVector(u.along.value, u.span.value);
-  const fire = () => beam.shot(ship.position.clone(), new Vector3(0, 0, -1), RANGE, ship);
+  const fire = () => beam.shot(ship.position.clone(), new Vector3(0, 0, -1).applyQuaternion(ship.quaternion), RANGE, ship);
   /** `seconds` of frames with the trigger `held`, a tick fired a tenth of a second. */
   const run = (seconds, held) => {
     for (let t = 0; t < seconds - 1e-9; t += DT) {
@@ -40,18 +40,20 @@ test('nothing shows until the trigger is held; then one beam from the nose to it
   assert.ok(end().distanceTo(new Vector3(10, 0, -RANGE)) < 1e-6, 'to its full reach');
 });
 
-test("it ends where the last tick stopped, follows the ship's turn between ticks, and drains away once let go", () => {
+test("it is as long as the last tick got, along the nose however you turn, and drains away once let go", () => {
   const { beam, gun, ship, ribbon, u, end, run } = made();
   run(1, true);
-  beam.strike({ to: new Vector3(40, 0, -200), hit: true }, ship);
+  beam.strike({ to: new Vector3(10, 0, -200), hit: true }, ship);
   beam.update(DT, gun, ship, NOSE);
-  assert.ok(end().distanceTo(new Vector3(40, 0, -200)) < 0.5, `ends on the hit: ${end().toArray()}`);
+  assert.ok(end().distanceTo(new Vector3(10, 0, -200)) < 1e-6, `ends on the hit: ${end().toArray()}`);
   assert.equal(u.hit.value, 1);
-  const long = end().distanceTo(ship.position);
   ship.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), 0.3);
+  const nose = new Vector3(0, 0, -1).applyQuaternion(ship.quaternion);
   beam.update(DT, gun, ship, NOSE);
-  assert.ok(Math.abs(end().distanceTo(ship.position) - long) < 1, 'the same length');
-  assert.ok(end().distanceTo(new Vector3(40, 0, -200)) > 40, 'turned with the ship');
+  assert.ok(u.along.value.angleTo(nose) < 1e-6, 'turned with the ship between ticks');
+  beam.strike({ to: new Vector3(10, 0, -450), hit: false }, ship); // a tick fired before the turn
+  beam.update(DT, gun, ship, NOSE);
+  assert.ok(u.along.value.angleTo(nose) < 1e-6, 'an old tick does not drag it back');
   run(gun.stats.warmDown / 2, false);
   assert.ok(ribbon.visible && u.fade.value > 0.3 && u.fade.value < 0.7, `fading: ${u.fade.value}`);
   run(gun.stats.warmDown, false);

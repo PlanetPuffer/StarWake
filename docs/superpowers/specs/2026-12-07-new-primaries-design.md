@@ -938,27 +938,28 @@ collideBolts` (ship, rock and ground), `tests/ricochetsim.test.js`.
 
 ## Built: PR 4 (`beam-carbine`; the Beam carbine redesigned)
 
-§5 as written, for the player (side gear has no carrier). **§5's numbers held against today's game and were not tuned:**
-every Compact band holds at them, none loosened.
+§5 for the player (side gear has no carrier). Every Compact band holds, none loosened, and §5's damage, rate, warm-up and
+range stand. **One number is tuned: `speed` 4000 to 3850** (see Rulings).
 
 ### The bands, re-measured (`tests/tools/primaries.mjs beamcarbine --squad`, the worst of each as a share of its limit)
 
 A ceiling breaks above 1, a floor below 1. "main" is the focusing carbine before this change (`edcc2b0`).
 
-| Band (limit) | Standard, main to built | Refractor fit, built |
-|---|---|---|
-| Attrition (1) | 0.894 to 0.887 | 0.887 |
-| Kill time (1), solo | 0.984 to 0.977 | |
-| Kill time (1), with mates | 0.997 to 0.989 | 0.987 |
-| Step (1.08), solo | 0.991 to 0.996 | |
-| Step (1.08), with mates | 1.072 to **1.079** | 1.079 |
-| Gunned floor (0.9) | 0.947 to 0.912 | 0.910 |
-| Upgrades (3) | 3.16 to 3.60 | |
-| Gain over the pulse blasters | x0.987 to x1.005 | x1.0085 |
+| Band (limit) | main | built | built with the refractor |
+|---|---|---|---|
+| Attrition (ceiling), solo and mates | 0.894 | 0.887 | 0.885 |
+| Kill time (ceiling), solo | 0.984 | 0.977 | 0.974 |
+| Kill time (ceiling), with mates | 0.997 | 0.989 | 0.987 |
+| Step (ceiling 1.08), solo | 0.991 | 0.996 | 0.996 |
+| Step (ceiling 1.08), with mates | 0.993 | **0.999** (1.079 of 1.08) | 0.999 |
+| Gunned (floor 0.9), solo | 1.054 | 1.014 | 1.012 |
+| Gunned (floor 0.9), with mates | 1.052 | 1.013 (0.912 of 0.9) | 1.011 |
+| Upgrades (floor 3), solo | 1.077 | 1.225 | 1.220 |
+| Upgrades (floor 3), with mates | 1.054 | 1.200 | 1.195 |
+| Gain over the pulse blasters | x0.987 | x1.005 | x1.0085 |
 
-- The closest is the step with mates: 1.079 of 1.08.
-- The figures §5 gave (kill time 0.992, gunned 0.910, attrition 0.903, step 1.074) have moved with the game since
-  7 December; none crossed.
+- The closest is the step with mates: a tenth of a percent left.
+- This replaces "For the owner"'s closest margins (kill time 0.992, gunned 0.910): the game has moved since 7 December.
 
 ### What it lands (scripted hands, beside the pulse blasters)
 
@@ -967,7 +968,7 @@ A ceiling breaks above 1, a floor below 1. "main" is the focusing carbine before
 | Gun | Level 3 | Level 5 |
 |---|---|---|
 | Pulse blasters | 63 / 61 / 56% | 64 / 61 / 55% |
-| Beam carbine | 65 / 65 / 65% | 65 / 65 / 65% |
+| Beam carbine | 65 / 65 / 64% | 65 / 65 / 65% |
 
 Seconds to kill at sector 8's toughness, 3 degrees (`killtime.mjs dart,gunboat,reaver`):
 
@@ -982,8 +983,11 @@ blasters. In the model it gains on the old one over a wave, as the warmth is kep
 
 ### Rulings
 
+- **`speed` 3850, so that the beam hurts as far as it is drawn.** A pool shot's last part step is not hit-tested
+  (`projectiles.js step`), so at 4000 the carbine hurt nothing past 400 of its 450; at 3850 its seventh step ends at 449.
+  The fault is in the pool, for every gun, and is left (see the backlog).
 - **One muzzle, the middle of the guns** (`sim/pivots.js gunCentre`); the view draws the beam from your nose.
-- **The view reads the sim's strikes** for where the beam ends. The ticks are not drawn; a tick a mirror plate or a
+- **The beam lies along the aim of the last tick fired; the sim's strikes give only its length.** The ticks are not drawn; a tick a mirror plate or a
   refractor turns back is drawn as before.
 - **The HUD had no weapon chip,** so the warmth bar is its own `BEAM` row above the secondaries.
 - **Only the warm core is bright enough to bloom.** A brighter beam washed to white over ice and glared over space.

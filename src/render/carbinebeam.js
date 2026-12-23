@@ -116,7 +116,7 @@ export function createCarbineBeam(scene) {
   const ribbon = layer('carbineBeam', ribbonShape, uniforms, ribbonVertex, ribbonFragment);
   const glow = layer('carbineBeamGlow', glowShape, glows, glowVertex, glowFragment);
 
-  // The last tick, in your ship's own frame: the gun it left, the way to where it stopped, and how far.
+  // The last tick, in your ship's own frame: the gun it left and the way it was fired; and how far it got.
   const muzzle = new THREE.Vector3(), way = new THREE.Vector3(0, 0, -1), inverse = new THREE.Quaternion(), world = new THREE.Vector3();
   let reach = 0, shown = 0, open = 0, live = false, met = false;
 
@@ -125,21 +125,18 @@ export function createCarbineBeam(scene) {
     shot(pos, dir, range, flight) {
       inverse.copy(flight.quaternion).invert();
       muzzle.copy(pos).sub(flight.position).applyQuaternion(inverse);
-      if (live) return; // a beam already open takes its way from where its ticks stop
+      way.copy(dir).applyQuaternion(inverse); // along the aim it was fired on, held in the ship's frame between ticks
+      if (live) return;
       live = true;
       met = false;
-      way.copy(dir).applyQuaternion(inverse);
       reach = range;
       shown = 0;
     },
     /** A tick's end (a record of projectiles.js `strikes`, yours and not turned back): the beam lands there. */
     strike({ to, hit }, flight) {
       if (!live) return;
-      world.copy(muzzle).applyQuaternion(flight.quaternion).add(flight.position);
-      way.copy(to).sub(world);
-      reach = way.length();
-      if (reach < 1e-3) return;
-      way.divideScalar(reach).applyQuaternion(inverse.copy(flight.quaternion).invert());
+      // only how far: a tick's end lies where the nose was when it was fired, not where it is now
+      reach = world.copy(muzzle).applyQuaternion(flight.quaternion).add(flight.position).distanceTo(to);
       met = hit;
     },
     /**

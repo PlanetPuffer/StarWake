@@ -168,8 +168,8 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | Piece | State |
 |---|---|
 | PR 1 the Flak cannon retuned, the Needle gun, the harness frame | merged #229 |
-| PR 2 the Arc caster | built, PR open (not merged) |
-| PR 3 the Ricochet gun | built, PR open (not merged) |
+| PR 2 the Arc caster | merged #333 |
+| PR 3 the Ricochet gun | merged #341 |
 | PR 4 the Beam carbine redesigned (one held beam with a short warm-up) | built, PR open (not merged) |
 
 ### Side ships (`2026-12-07-side-ships-design.md`)
