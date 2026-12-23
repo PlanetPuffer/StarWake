@@ -300,3 +300,20 @@ test('stepping it writes into the same vectors, frame after frame', () => {
   pass(5, 'watch');
   assert.ok([...uniforms.uCraftAt.value, ...uniforms.uCraftAhead.value, ...uniforms.uCraftUp.value].every((v, i) => v === held[i]));
 });
+
+test("a Bastion's shuttles use its roof pads while its doors are shut, and its bays only while they are open", () => {
+  const { cap, pass, read } = scene(PLANS[1]);
+  const out = () => read().filter((r) => r.item.kind === 'shuttle' && r.size > 0).map((r) => (r.item.bay === undefined ? 'roof' : 'bay'));
+  const seen = (seconds) => {
+    const at = new Set();
+    for (let t = 0; t < seconds; t++) { pass(1); for (const where of out()) at.add(where); }
+    return [...at];
+  };
+  assert.deepEqual(seen(120), ['roof']);
+  for (const d of cap.doors) d.swing = 1;
+  pass(2 * CLEAR_OFF);
+  assert.deepEqual(seen(120), ['bay']);
+  for (const d of cap.doors) d.swing = 0.9; // swinging shut: solid
+  pass(2 * CLEAR_OFF);
+  assert.ok(!out().includes('bay'));
+});

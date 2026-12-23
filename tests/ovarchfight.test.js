@@ -3,7 +3,7 @@
 // Wayfarer, and each band says what must get through to them. The table it prints is the PR's before and after.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIGHT_SECTORS, averaged } from './fightkit.js';
+import { FIGHT_SECTORS, averaged, hullBySector } from './fightkit.js';
 
 const PHASES = [1, 2, 3];
 const runs = {};
@@ -59,4 +59,10 @@ test('the wall strikes the strafer and never the ace, who boosts out at its tell
     assert.ok(strafer.walls >= 3 && strafer.walled >= strafer.walls * 0.8, `phase ${phase}: ${strafer.walled.toFixed(1)} of ${strafer.walls.toFixed(1)}`);
     assert.ok(ace.walls >= 3 && ace.walled === 0, `phase ${phase}: the ace struck ${ace.walled.toFixed(1)} of ${ace.walls.toFixed(1)}`);
   }
+});
+
+test('past sector 6 it hits harder: the strafer loses more at sector 10 than at 6, and more at 14; the ace at most 15', () => {
+  const [six, ten, fourteen] = hullBySector('ovarch', [6, 10, 14], 'strafer');
+  assert.ok(ten > six && fourteen > ten, `${six.toFixed(0)}, ${ten.toFixed(0)}, ${fourteen.toFixed(0)} a minute`);
+  for (const [k, hull] of hullBySector('ovarch', [6, 10, 14], 'ace').entries()) assert.ok(hull <= 15, `sector ${6 + 4 * k}: the ace loses ${hull.toFixed(1)} a minute`);
 });

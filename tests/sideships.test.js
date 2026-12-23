@@ -1,0 +1,142 @@
+// Side ships (docs/superpowers/specs/2026-12-07-side-ships-design.md): a ship only its side flies, and the Shepherd.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  startingProgress, mergeProgress, buy, chooseShip, chooseSide, choosePerk, flyable, refusalOf, priceOf, shipStats,
+  SHIP_IDS, SHARED_SHIPS, SHIPS, TRACKS, trackIds,
+} from '../src/sim/progress.js';
+import { mateShip } from '../src/sim/squadron.js';
+import { planArrival } from '../src/sim/wing.js';
+import { createRng } from '../src/core/rng.js';
+import { createRun } from '../src/sim/run.js';
+import { bayModel } from '../src/sim/landing.js';
+import { aboard } from './landingkit.js';
+import { hangarSections, shopCategories } from '../src/ui/hangar.js';
+import { packPips } from '../src/ui/hud.js';
+import { shipSheet, trackEffect, viewAfter } from '../src/ui/dockmodel.js';
+
+const LIEUTENANT = 60;
+const BUY = { kind: 'ship', id: 'shepherd' };
+/** A rich pilot flying for `side` with `points` of standing with it. */
+const pilot = (side = 'compact', points = LIEUTENANT, more = {}) => ({
+  ...startingProgress(7), credits: 100000, side, standing: side ? { [side]: { points } } : {}, ...more,
+});
+/** Progress owning the Shepherd and flying it for the Compact. */
+const flying = () => chooseShip(buy(pilot(), BUY).progress, 'shepherd');
+
+test('the Shepherd is a seventh ship, the Compact rank 3, 3,000 credits; the shared ships are the six', () => {
+  assert.deepEqual(SHIP_IDS, ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd']);
+  assert.deepEqual(SHARED_SHIPS, SHIP_IDS.slice(0, 6));
+  for (const id of SHARED_SHIPS) assert.equal(SHIPS[id].side, undefined, id);
+  const s = SHIPS.shepherd;
+  assert.deepEqual([s.side, s.rank, s.signature, s.milestone, s.speed, s.turn, s.boost, s.hull, s.shield, s.fireRate, s.range, s.damage],
+    ['compact', 3, 'hangar', null, 1, 1.05, 1, 0.9, 1, 1, 1, 0.75]);
+  assert.deepEqual(s.slots, { secondary: [1, 2], module: [1, 2] });
+  assert.equal(priceOf(pilot(), BUY), 3000);
+});
+
+test('a side ship is sold only while you fly for its side, from its rank', () => {
+  assert.equal(refusalOf(pilot(null), BUY), 'side');
+  assert.equal(refusalOf(pilot('hegemony'), BUY), 'side');
+  assert.equal(refusalOf(pilot('compact', LIEUTENANT - 1), BUY), 'rank');
+  assert.equal(refusalOf(pilot(), BUY), null);
+});
+
+test('it is flyable only while you fly for its side; its tracks and slots are sold while it is not', () => {
+  const p = flying();
+  assert.equal(p.ship, 'shepherd');
+  assert.ok(flyable(p, 'shepherd'));
+  assert.ok(flyable(p, 'wayfarer'));
+  assert.ok(!flyable(p, 'gunship'), 'not owned');
+  const away = chooseSide(p, 'hegemony');
+  assert.equal(away.ship, 'wayfarer', 'switching sides while flying it puts you in the Wayfarer');
+  assert.ok(!flyable(away, 'shepherd'));
+  assert.equal(chooseShip(away, 'shepherd'), away, 'refused');
+  assert.equal(refusalOf(away, { kind: 'track', ship: 'shepherd', id: 'hangar' }), null);
+  assert.equal(refusalOf(away, { kind: 'slot', ship: 'shepherd', group: 'module' }), null);
+  const back = chooseSide(away, 'compact');
+  assert.equal(back.ship, 'wayfarer', 'switching back does not choose it again');
+  assert.ok(flyable(back, 'shepherd'), 'still owned');
+});
+
+test('a save flying a side ship it may not fly loads in the Wayfarer, the ship still owned', () => {
+  const saved = JSON.parse(JSON.stringify(flying()));
+  assert.equal(mergeProgress(saved, 1).ship, 'shepherd');
+  for (const side of ['hegemony', null, 'bloom']) {
+    const p = mergeProgress({ ...saved, side }, 1);
+    assert.equal(p.ship, 'wayfarer', String(side));
+    assert.deepEqual(p.fleet.shepherd, saved.fleet.shepherd);
+  }
+});
+
+test('the Hangar track raises the drones +30% a level and nothing else; only the Shepherd has a pack', () => {
+  assert.equal(TRACKS.hangar.step, 0.3);
+  assert.deepEqual(trackIds('shepherd').at(-1), 'hangar');
+  const stock = shipStats(flying(), 'shepherd');
+  assert.deepEqual(stock.pack, { count: 6, rebuild: 5, damage: 1 });
+  const p = flying();
+  p.fleet.shepherd.tracks.hangar = 5;
+  assert.ok(Math.abs(shipStats(p, 'shepherd').pack.damage - 2.2) < 1e-9);
+  assert.equal(shipStats(p, 'shepherd').damage, stock.damage, 'not the gun');
+  for (const id of SHARED_SHIPS) assert.equal(shipStats(p, id).pack, null, id);
+});
+
+test('with no perks yet, a mastered Shepherd reads and picks nothing', () => {
+  const p = { ...flying(), mastery: { shepherd: { points: 100, perks: ['a', 'a', 'a'] } } };
+  assert.deepEqual(shipStats(p, 'shepherd').pack, shipStats(flying(), 'shepherd').pack);
+  assert.equal(choosePerk(p, 'shepherd', 1, 'b'), p);
+});
+
+
+test('no wingman, squadron mate or rival flies a side ship', () => {
+  for (let seed = 0; seed < 400; seed++) {
+    assert.ok(SHARED_SHIPS.includes(mateShip({ seed })), `mate ${seed}`);
+    const rng = createRng(seed);
+    for (const w of planArrival(rng, 4)) assert.ok(SHARED_SHIPS.includes(w.ship), `arrival ${seed}`);
+  }
+});
+
+test("the landing's change of ship offers only ships you can fly", () => {
+  const { sim } = aboard();
+  const listed = (side) => bayModel(createRun(7, [], 'wayfarer', side), sim, { ...flying(), side, ship: 'wayfarer' }).ships.map((c) => c.id);
+  assert.deepEqual(listed('compact'), ['shepherd']);
+  assert.deepEqual(listed('hegemony'), []);
+});
+
+const ships = (p) => hangarSections(p).find((s) => s.title === 'Ships').cards;
+const card = (p) => ships(p).find((c) => c.key === 'ship:shepherd');
+
+test('the dock lists the Shepherd only for the side that flies it, or once owned', () => {
+  for (const side of [null, 'hegemony']) assert.equal(card(pilot(side)), undefined, String(side));
+  assert.equal(ships(pilot(null)).length, 6);
+  assert.equal(ships(pilot()).length, 7);
+  const before = card(pilot('compact', 0));
+  assert.deepEqual([before.effect, before.label, before.action], ['Lieutenant with the Compact', 'Buy 3000', null]);
+  assert.deepEqual([card(pilot()).label, card(pilot()).action], ['Buy 3000', 'buy']);
+  const away = card(chooseSide(flying(), 'hegemony'));
+  assert.deepEqual([away.label, away.action, away.owned], ['Compact only', null, true]);
+  assert.match(away.effect, /Fly for the Compact to fly it/);
+});
+
+test("the Shop's Your side category offers the side's ship beside its gear", () => {
+  const side = (p) => shopCategories(p).find((c) => c.id === 'side');
+  assert.deepEqual(side(pilot()).sections.map((s) => s.title), ['Gear', 'Abilities', 'Ship']);
+  assert.deepEqual(side(pilot()).sections.at(-1).cards.map((c) => c.key), ['ship:shepherd']);
+  assert.deepEqual(side(pilot('hegemony')).sections.map((s) => s.title), ['Gear', 'Abilities']);
+});
+
+test('its sheet shows the trait and the Hangar track; a view of an unlisted ship falls back to the flown one', () => {
+  const sheet = shipSheet(flying(), 'shepherd');
+  assert.equal(sheet.traits[0].name, 'Drone bay');
+  assert.equal(sheet.signature, 'Signature track: Hangar, +30% drone damage');
+  assert.equal(trackEffect(flying(), 'shepherd', 'hangar'), 'Hangar 1 → 2 · Drone damage 100% → 130%');
+  assert.equal(viewAfter('shepherd', pilot(), pilot('hegemony')), 'wayfarer');
+  assert.equal(viewAfter('shepherd', pilot('compact', 0), pilot()), 'shepherd');
+});
+
+test("the HUD's drone pips: one a drone, unlit while lost, only on the Shepherd", () => {
+  const drones = Array.from({ length: 7 }, (_, i) => ({ alive: i !== 2 && i < 6 }));
+  const sim = { ship: shipStats(flying(), 'shepherd'), pack: { drones, rebuild: 2 } };
+  assert.deepEqual(packPips(sim), { out: [true, true, false, true, true, true], next: 0.6 });
+  assert.equal(packPips({ ship: shipStats(pilot(), 'wayfarer'), pack: sim.pack }), null);
+});

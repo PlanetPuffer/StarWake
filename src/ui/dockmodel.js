@@ -10,8 +10,8 @@ import { ENCOUNTER_PAGES, entrySide, pageOf } from '../sim/encounterpages.js';
 import { ITEMS, MAX_LEVEL } from '../sim/arsenal.js';
 import { WEAPON_KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
-import { BASE_SHIP, RANKS, SHIPS, SHIP_IDS, TRACKS, ownsShip, perksOf, rankOf, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
-import { PLAYABLE_SIDES, sideCopy } from '../sim/sides.js';
+import { BASE_SHIP, RANKS, SHARED_SHIPS, SHIPS, SHIP_IDS, TRACKS, flyable, listedShips, ownsShip, perksOf, rankOf, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
+import { PLAYABLE_SIDES, SIDES, sideCopy } from '../sim/sides.js';
 
 /** The bay clock as the panels read it (see landing.js BAY_TIME): whole seconds, rounded up, so it never reads 0 s while aboard. */
 export const clockText = (seconds) => `Bay clears you out in ${Math.max(1, Math.ceil(seconds))} s`;
@@ -59,7 +59,7 @@ export function tabStep(tabs, id, key) {
 export function viewAfter(viewed, before, after) {
   const bought = SHIP_IDS.find((id) => ownsShip(after, id) && !ownsShip(before, id));
   if (bought) return bought;
-  return ownsShip(before, viewed) && !ownsShip(after, viewed) ? after.ship : viewed;
+  return (ownsShip(before, viewed) && !ownsShip(after, viewed)) || !listedShips(after).includes(viewed) ? after.ship : viewed;
 }
 
 /** A ship number as a percentage of the stock Wayfarer's (whose every number is 1). */
@@ -86,6 +86,7 @@ const SIGNATURE_MEASURES = {
   afterburner: { label: 'Boost speed', of: (s) => s.speed * s.boostSpeed, text: percent },
   workshop: { label: 'Module cooldowns', of: (s) => s.modules.cooldown, text: percent },
   baffles: { label: 'Cloak time', of: (s) => s.cloak.time, text: (v) => `+${Number(v.toFixed(2))} s` },
+  hangar: { label: 'Drone damage', of: (s) => s.pack.damage, text: percent },
   loaders: { label: 'Secondary recharge', of: (s) => s.secondaries.recharge, text: percent },
 };
 
@@ -129,7 +130,7 @@ const FLEET = Object.fromEntries(SHEET_STATS.map(({ stat }) => {
   })));
   return [stat, {
     scale: Math.max(...SHIP_IDS.map(best)),
-    mean: SHIP_IDS.reduce((sum, id) => sum + SHIPS[id][stat], 0) / SHIP_IDS.length,
+    mean: SHARED_SHIPS.reduce((sum, id) => sum + SHIPS[id][stat], 0) / SHARED_SHIPS.length, // the six's, a side ship moving no one's sheet
   }];
 }));
 
@@ -199,7 +200,8 @@ export function masteryPanel(progress, id) {
 
 /** The Shop pane's caption: the viewed ship's name, and whether you fly it, would fly it, or do not own it. */
 export function paneCaption(progress, viewed) {
-  const state = viewed === progress.ship ? 'as it launches' : ownsShip(progress, viewed) ? 'as it would launch' : 'not owned';
+  const state = viewed === progress.ship ? 'as it launches' : !ownsShip(progress, viewed) ? 'not owned'
+    : flyable(progress, viewed) ? 'as it would launch' : `${SIDES[SHIPS[viewed].side].short} only`;
   return `${SHIPS[viewed].name} · ${state}`;
 }
 

@@ -85,6 +85,19 @@ export const SCENES = {
     { const p = sw.sim.plan.planets[sw.sim.plan.descent], at = sw.sim.player.flight.position.clone(); ${FACE('at', '{ x: p.pos[0], y: p.pos[1], z: p.pos[2] }')} }`,
   nebula: SPACE('nebula', 8),
   wrecks: SPACE('wrecks', 8),
+  pack: SPACE('belt', 4, `{ // the Shepherd with its drone pack out after a ship ahead, their bolts in the air
+    sw.progress.fleet.shepherd = { tracks: { hull: 5, engines: 5, boost: 5, tractor: 1, rate: 5, range: 5, damage: 5, hangar: 5 }, secondarySlots: 1, moduleSlots: 1 };
+    sw.run.ship = 'shepherd';
+    if (!sw.jumpToSector(sw.run.sector)) throw new Error('jumpToSector refused');
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    s.invincible = true;
+    const e = s.spawnEnemy('dart', f.position.clone().add(new V(0, 0, -150).applyQuaternion(f.quaternion)));
+    e.stun = 100;
+    e.dmg.hull = e.dmg.hullMax = 1e6;
+    sw.input.fire = true;
+    sw.advance(1.2);
+    sw.input.fire = false;
+  }`),
   blasts: SPACE('belt', 4, `{ // a dozen ships blown up in your face
     const f = sw.sim.player.flight, V = f.position.constructor;
     for (let i = 0; i < 12; i++) sw.view.effects.explosion(new V((i % 4) * 12 - 18, Math.floor(i / 4) * 10 - 10, -40 - i * 4).applyQuaternion(f.quaternion).add(f.position), 2.5);
@@ -118,6 +131,24 @@ export const SCENES = {
     boss.ai.wave = { r: 225, center: boss.flight.position.clone(), frame: boss.flight.quaternion.clone(), done: true, struck: false };
     sw.advance(0.15);
   }`,
+  mines: SPACE('belt', 8, `{ // the ringfort's last phase, its minefield laid round it and at rest, from 330 off
+    if (!sw.jumpToSector(sw.run.sector, { boss: 'ringfort', planet: false, twist: null, capital: null, battle: null, sectorSeed: ${seedFor('belt', 4248)} })) throw new Error('jumpToSector refused');
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    s.invincible = true;
+    const boss = s.spawnBoss(f.position.clone().add(new V(0, 0, -400).applyQuaternion(f.quaternion)), 'ringfort'), at = boss.flight.position.clone();
+    boss.ai.timer = 0;
+    for (let t = 0; t < 12; t++) {
+      boss.phase = 3; boss.dmg.hull = 0.25 * boss.dmg.hullMax; boss.ai.cannon = boss.ai.pulse = 99;
+      for (const p of boss.parts) p.stun = 2;
+      boss.flight.position.copy(at); boss.flight.velocity.set(0, 0, 0);
+      f.position.copy(at).add(new V(0.25, 0.3, 1).normalize().multiplyScalar(330)); f.velocity.set(0, 0, 0);
+      sw.advance(1);
+    }
+    let out = 0;
+    s.ordnance.forEachActive((o) => { if (o.kind === 'mine') out++; });
+    if (out < 8) throw new Error('only ' + out + ' mines out');
+    ${FACE('f.position.clone()', 'at')}
+  }`),
   battle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(14);`,
   fullbattle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // past its turning point, both fleets at their fullest, from between the capitals
     for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);

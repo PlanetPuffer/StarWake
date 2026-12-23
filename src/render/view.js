@@ -180,7 +180,7 @@ export function createView(sim, gfx) {
     frame(dt, alpha, aimQuaternion, shake = 0) {
       time += dt;
       if (warping) return warpFrame(dt, aimQuaternion);
-      const events = actors.sync(dt, alpha, time);
+      const events = actors.sync(dt, alpha, time, gfx.quality);
       capitals.sync(alpha, gfx.quality, time); // before its arrival's flash is handled below
       for (const ev of events) handle(ev);
       capitalFight.sync(dt, gfx.quality);

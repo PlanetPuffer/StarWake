@@ -10,6 +10,7 @@ import { TURRET_ROLE, createTurrets, turretPose } from './turrets.js';
 import { capitalSlide } from './capital.js';
 import { bankLit, beaconColor, buildShipMesh, burstSwell, cloakOpacity, easeShut, mawGape, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
+import { createPackView } from './pack.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
@@ -284,7 +285,7 @@ function toLocal(flight, p) {
 
 /**
  * The actors of `sim` under `root`, in a group of their own. Each frame, after the sim's steps: `sync(dt, alpha,
- * time)` drains the sim's events and draws them, poses every ship between its last two steps (`alpha` of the way)
+ * time, quality)` drains the sim's events and draws them, poses every ship between its last two steps (`alpha` of the way)
  * and returns the events, for whoever composes the actors to handle the rest; once the camera is placed, `draw(dt,
  * camera, heightPx)` turns what faces the camera to it (`heightPx` is the canvas's height in device pixels). Call
  * `beforeStep()` before every sim step. `poseOf(ship)` is where a ship is drawn, `meshOf(ship)` its mesh (or null),
@@ -309,6 +310,7 @@ export function createActors(sim, root) {
   const zones = createZoneView(group);
   const debris = createDebrisView(group, sim.debris.pieces.length, ROCK_LOOKS[sim.plan.material] ?? ROCK_LOOKS.rock);
   const drone = createDroneView(group);
+  const pack = createPackView(group, sim.pack.drones.length);
   const flares = createFlaresView(group, effects, sim.flares.max);
   const marks = createBreachMarks(group);
   const bursts = createBurstWalls(group);
@@ -469,6 +471,7 @@ export function createActors(sim, root) {
         ordnance.ripple(ev.pos, ev.radius * RIPPLE_RADII);
         break;
       case 'structureDown': sites.remove(ev.id); break;
+      case 'droneDown': effects.explosion(ev.pos, 0.7); break;
       case 'shot': {
         const entry = ev.drone ? null : ships.get(ev.id);
         const color = muzzleColor(ev.owner, ev.weapon);
@@ -593,7 +596,7 @@ export function createActors(sim, root) {
       drone.beforeStep(sim.drone);
       stepFrom = sim.time;
     },
-    sync(dt, alpha, time) {
+    sync(dt, alpha, time, quality = 'high') {
       const events = sim.drainEvents();
       for (const ev of events) handle(ev);
       sites?.sync();
@@ -625,7 +628,7 @@ export function createActors(sim, root) {
       const p = ships.get(player.id);
       if (p) {
         p.mesh.userData.setCloak(player.cloaked ? cloakOpacity(time) : 1);
-        p.mesh.userData.setDocked(!sim.drone.active); // the drone leaves its cradle while it flies
+        p.mesh.userData.setDocked(!sim.drone.active && !sim.pack.drones.at(-1).alive); // the drone leaves its cradle while it flies, alone or with the pack
         p.mesh.userData.setHeat(player.modules.some((m) => m.id === 'overdrive' && m.active > 0) ? 1 : 0);
         // An overcharge cell: the guns and lights glow and pulse while it runs, then go back as built.
         const charged = player.overcharge > 0;
@@ -639,6 +642,7 @@ export function createActors(sim, root) {
         }
       }
       drone.update(sim.drone, sim.player, alpha, time, dt, stepDt);
+      pack.update(sim.pack, player, alpha, time, quality);
       flares.sync(sim.flares, dt, time);
       let n = 0;
       for (const e of sim.enemies) {
@@ -697,6 +701,7 @@ export function createActors(sim, root) {
       debris.dispose();
       lines.dispose();
       drone.dispose();
+      pack.dispose();
       flares.dispose();
       marks.dispose();
       bursts.dispose();

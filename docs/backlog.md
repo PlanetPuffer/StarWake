@@ -1873,7 +1873,13 @@ it), and add new deferred findings here in the PR that defers them.
 - The camera cut-off and the glass going dark are held only by a test of the shader's text.
 - A ship carrying its parts has no trams, cranes or hull crews either, so a fleet battle's capitals never show them.
 - Traffic is small against a 900-long ship: from 600 it reads by its lights alone. Check by eye whether that is enough.
-- The Bastion's doors (§5.4) and shuttles into its bays wait for their own PR.
+
+## The Bastion's doors (living capitals §5.4)
+
+- The sim holds the doors with no memory of its own: an enemy that leaves 200 before the 4 s hold runs out never shuts
+  them, and they reopen at once when one leaves, while the view keeps its shutters closed 4 s more.
+- At a sector's start the doors take 0.6 s to open, so the roof shuttles begin to fade in and out again.
+- Frame rate with eight doors open in your sector was not measured (`capitalperf` and `fleetperf` pass).
 
 ## The ovarch's attacks (boss offence PR 4)
 
@@ -1893,3 +1899,25 @@ it), and add new deferred findings here in the PR that defers them.
   judged.
 - A good pilot's veteran duel is 84 s in the middle, not 2 minutes, and 29% of them end with you dead.
 - A strong pilot's rivals are 5.52 of 8 fit after 30 runs, a whisker over §5's floor of 5.5.
+
+## The Shepherd (side ships PR 1)
+
+- The Shepherd gains mastery with no perks to choose until PR 2, and the dock says nothing of it.
+- The drones' trails keep a point a frame, so they are half as long at 120 Hz.
+- **A drone aims with no hand's error** (it leads as `stepDrone` does), so its damage was cut under the design's 5.5 to
+  keep the pack's share down. A spread on its aim would let the bolt hit harder and look less exact.
+- **The pack's share still rises against small, quick ships** (squadron duels), where your own aim lands least.
+- **The drones fly through rocks and structures** (the design's ruling); not looked at in a city or the ring fort.
+- **The model's pack term is not what the sim lands** (the model's gun lands every shot); the sim share is measured by
+  `node tests/tools/sideships.mjs sim` and no test holds it.
+
+## Boss offence PR 5 (the ringfort, damage past sector 6)
+
+- No ceiling on the strafer's hull a minute but the leviathan's; see the spec's "Built: PR 5" for what each would need.
+- `bossfights.mjs --share` scales every hit, the fighters' too: a rough stand-in for dodging, not a dodging pilot.
+- The radar does not show mines, so a creeping one behind you is told by sound and sparks alone.
+- **Turn the Ironmaw's damage growth back on with its rework** (`grows: false` in its `ROLE_STATS`; the reason is there
+  and in the spec).
+- The maelstrom wins 0 to 2 of 24 at sectors 8 to 20 against a scripted pilot taking half of every hit, with or without
+  the growth.
+- The ringfort's far mines are drawn up to 1.7 times their size; their reach is not. An ordinary mine is still dark.

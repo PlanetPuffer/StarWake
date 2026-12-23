@@ -407,6 +407,15 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       pods streaming off both flanks and flying on after the split. Are pods ever taken for missiles or enemy fire? Fly
       through them: they slide aside. The same at Low.
 
+## The Shepherd (side ships PR 1)
+
+- Buy and fly it for the Compact: does the pack read as your drones and not as a second squadron, with wingmen and
+  without?
+- The drones are small: can you see them go out and come home against a bright planet, a star and a nebula?
+- Firing on and off: does the pack's turning out and coming home feel right?
+- One drone's shot sounds for the pack: enough, or too little?
+- A rival calling you out one on one: the pack holds off. Is that what you expect?
+
 ## Sector environments
 
 - [ ] Pilots and a star's heat (Tab+N to a corona; fly along the edge of the star's heat with enemies on you, then
@@ -1097,3 +1106,17 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - Are rivals spongy at 2.2 to 2.5 times their usual hull and shield, and does their fire still feel like a threat?
 - Four and a half minutes: too long for a duel you are not winning?
 - Does a mate who falls back say so without sounding as if they have left?
+
+## The Bastion's doors (living capitals §5.4)
+- [ ] A Hegemony squadron sector with your capital: from a few hundred off its flank, the eight bay doors standing open
+      and lit with no enemy near, two shuttles flying in and out without popping, the doors shutting about 4 s after an
+      enemy comes within 200 and opening again after it leaves (does that flap in a busy fight, against the shutters?).
+      Land, launch and call a wingman home with the doors shut.
+
+## The ringfort's last phase and boss damage (boss offence PR 5)
+
+- [ ] The minefield in a real fight: do the pale, red-lamped mines read from station distance in every sector, and are the
+  faster blink and the arming sound enough to tell that one has woken behind you?
+- [ ] Whether the creeping mines ever reach a pilot who circles at gun range (they cannot from beyond about 225).
+- [ ] The ringfort at a first meeting with its harder flak.
+- [ ] A deep sector (14 up): the bosses' harder hits (every boss but the Ironmaw, which does not grow).

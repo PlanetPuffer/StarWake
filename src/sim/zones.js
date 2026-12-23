@@ -28,9 +28,9 @@ export function zoneDps(zone, pos) {
   return dps * (1 + (core - 1) * (1 - d / zone.radius));
 }
 
-/** The highest damage a second of `zones` at `pos` (overlapping zones never add up). */
-export function zonesDps(zones, pos) {
+/** The highest damage a second of `zones` at `pos` (overlapping zones never add up), each times its carrier's `scale`. */
+export function zonesDps(zones, pos, scale = null) {
   let most = 0;
-  for (const z of zones) most = Math.max(most, zoneDps(z, pos));
+  for (const z of zones) most = Math.max(most, zoneDps(z, pos) * (scale ? scale(z.carrier) : 1));
   return most;
 }

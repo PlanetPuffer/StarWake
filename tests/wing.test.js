@@ -13,7 +13,7 @@ import { ALLY_ARROW_RANGE, rosterLayout, rosterRows } from '../src/ui/hud.js';
 import { DT, arena, controls, dartAhead, inRun, landed, placeAhead, run, topOf, openRun, openStructures } from './simkit.js';
 import { solidContact } from '../src/sim/boss.js';
 import { createRng } from '../src/core/rng.js';
-import { SHIPS, SHIP_IDS } from '../src/sim/progress.js';
+import { SHIPS, SHARED_SHIPS } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { advanceRun, createRun, difficulty, foldLeg, routeCards, sectorOptions } from '../src/sim/run.js';
 import { ATTACKER_TIME, CROWD, LEASH, NUDGE, SWITCH, TEMPER, WING_GUN, WING_HULL, WING_SHIELD, planArrival } from '../src/sim/wing.js';
@@ -387,8 +387,8 @@ test('a wingman shot down is gone; with the whole beacon wing down, the beacon m
 
 // ---- Who they are ----
 
-test('a wingman\'s ship is drawn evenly from every player ship, and a callsign and a favourite spot never repeat in a wing', () => {
-  const counts = Object.fromEntries(SHIP_IDS.map((id) => [id, 0]));
+test('a wingman\'s ship is drawn evenly from every shared ship, and a callsign and a favourite spot never repeat in a wing', () => {
+  const counts = Object.fromEntries(SHARED_SHIPS.map((id) => [id, 0]));
   const rng = createRng(42);
   for (let i = 0; i < 900; i++) {
     const arrival = planArrival(rng, 4);
@@ -396,8 +396,8 @@ test('a wingman\'s ship is drawn evenly from every player ship, and a callsign a
     assert.equal(new Set(arrival.map((w) => w.callsign)).size, 4);
     assert.equal(new Set(arrival.map((w) => w.temper.spot)).size, 4);
   }
-  const even = 3600 / SHIP_IDS.length;
-  for (const id of SHIP_IDS) assert.ok(Math.abs(counts[id] - even) < 100, `${id}: ${counts[id]} of 3600`);
+  const even = 3600 / SHARED_SHIPS.length;
+  for (const id of SHARED_SHIPS) assert.ok(Math.abs(counts[id] - even) < 100, `${id}: ${counts[id]} of 3600`);
 });
 
 test('two wingmen\'s temperaments differ, each inside its ranges, and a second arrival takes the spots and callsigns left', () => {

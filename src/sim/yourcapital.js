@@ -1,8 +1,11 @@
 // Your side's capital in squadron sectors (see docs/superpowers/specs/2026-11-26-capital-ships-design.md §3 and
 // "Built: PR 4"): when a route card holds it, the numbers of its cover (its point-defence turrets firing for you near
-// its hull), and how its allies come and go. The world flies it (see world.js); the run draws the cards (see run.js).
+// its hull), how its allies come and go, and when your Bastion's bay doors stand open. The world flies it (see world.js); the run draws the cards (see run.js).
 // Pure: every draw is from the stream it is handed.
 import { CAPITALS } from './capitalraid.js';
+import { hullGap, nearHull } from './boss.js';
+import { arriving } from './hyperspace.js';
+import { hostile } from './sides.js';
 import { MAX_WING } from './wing.js';
 import { isSquadron } from './sectormix.js';
 
@@ -41,6 +44,24 @@ export const COVER_EVERY = 0.9;
 export const COVER_DAMAGE = 6;
 export const COVER_CONE = (80 * Math.PI) / 180;
 export const COVER_IDLE = 0.25;
+
+/** An enemy this near a capital's hull puts it at battle stations (see render/capitallife.js). */
+export const STATION_RANGE = 200;
+/** Whether ship `e` is an enemy of `cap`'s to count: alive, here, no part or mount, of a hostile side. */
+export const threatens = (cap, e) => e.alive && !arriving(e) && !e.mount && hostile(cap.side, e.side);
+
+/** Whether `e` is an enemy of `cap`'s within STATION_RANGE of its hull. */
+const atStations = (cap, e) => threatens(cap, e) && nearHull(cap, e.flight.position, STATION_RANGE) && hullGap(cap, e.flight.position) <= STATION_RANGE;
+
+/**
+ * Whether no enemy is within STATION_RANGE of `cap`'s hull: what holds your Bastion's bay doors open in a squadron
+ * sector (the living capitals design, §5.4), by the test that calls the ship to battle stations.
+ */
+export function clearOfEnemies(cap, sim) {
+  for (const e of sim.enemies) if (atStations(cap, e)) return false;
+  for (const w of sim.wing) if (atStations(cap, w)) return false;
+  return !atStations(cap, sim.player);
+}
 
 /** A General's extra squad (ranks.js `extraSquads`): this many allies held aboard, each launched in place of one lost. */
 export const SQUAD = 2;

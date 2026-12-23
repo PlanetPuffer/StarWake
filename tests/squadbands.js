@@ -19,7 +19,7 @@
 // sector is bound by the boss shape's (a boss-less sector is never less work).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BANDS, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, finaleOf, holdsBands, holdsShapes, interceptWaves, pilot, rankFor, sectorWaves, shapesNote, wavesOf } from './curvekit.js';
+import { BANDS, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, defendWaves, escortWaves, finaleOf, holdsBands, holdsShapes, interceptWaves, pilot, flying, inShip, ranksFor, flownBy, rankFor, sectorWaves, shapesNote, wavesOf } from './curvekit.js';
 import { abilitiesOf } from '../src/sim/arsenal.js';
 import { RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
@@ -61,7 +61,7 @@ const squadName = (mates) => (mates.length === 0 ? 'none' : new Set(mates).size 
 /** Every count of places a squadron sector draws (sectormix.js SQUADRON_WING, the fewest and the most). */
 const WINGS = Array.from({ length: SQUADRON_WING[1] - SQUADRON_WING[0] + 1 }, (_, i) => SQUADRON_WING[0] + i);
 
-const fitName = (primary, fit) => [primary, fit.shield, fit.secondary, fit.ability].filter(Boolean).join(' + ');
+const fitName = (primary, fit) => [primary, fit.shield, fit.secondary, fit.ability, fit.ship].filter(Boolean).join(' + ');
 /** The ranks told apart: the lowest of each by the lift to the wing's elite odds and, with your capital, by its regulars. */
 const ranksBy = (capital) => Array.from({ length: RANK_TITLES.length }, (_, r) => r).filter((r) => r === 0
   || rankPerks(r).allyElites !== rankPerks(r - 1).allyElites || (capital && rankPerks(r).squadTier !== rankPerks(r - 1).squadTier));
@@ -85,6 +85,7 @@ const flightsOf = (side, capital) => {
       return { primary, fit: {}, rank, regulars: regularsAt(rank) };
     }),
     ...abilitiesOf(side).map((ability) => ({ primary: 'pulse', fit: { ability }, rank: rankFor([ability]), regulars: false })),
+    ...flownBy(side).slice(1).flatMap((ship) => ranksFor(ship, ranksBy(capital)).map((rank) => ({ primary: 'pulse', fit: { ship }, rank, regulars: regularsAt(rank) }))), // the side's own ship
   ];
 };
 
@@ -119,11 +120,12 @@ export function squadronBands(side, { capital = false } = {}) {
 
   if (capital) return; // an escort, a defend and an intercept have no capital of yours
   const wing = OBJECTIVES.escort.wing;
-  for (const slot of ['rival1', 'open']) for (const rank of ranksBy(false)) for (const mates of squadsOf(wing)) {
+  const flown = flownBy(side).flatMap((ship) => ranksFor(ship, ranksBy(false)).map((rank) => [ship, rank]));
+  for (const slot of ['rival1', 'open']) for (const [ship, rank] of flown) for (const mates of squadsOf(wing)) {
     const held = { territory: fillTerritory(slot, side, rival), mix: Object.freeze({ kind: 'escort', wing }) };
     const lift = rankPerks(rank).allyElites;
-    test(`the bands hold over an escort flying for the ${SIDES[side].short} in ${slot === 'open' ? 'open space' : `${SIDES[rival].short} space`}, mates ${squadName(mates)} flying, as a ${RANK_TITLES[rank]}`, (t) => {
-      const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
+    test(`the bands hold over an escort flying for the ${SIDES[side].short}${inShip(ship)} in ${slot === 'open' ? 'open space' : `${SIDES[rival].short} space`}, mates ${squadName(mates)} flying, as a ${RANK_TITLES[rank]}`, (t) => {
+      const stock = flying(ship, 1, 1, side), maxed = flying(ship, 5, 1, side), gunned = flying(ship, 5, 5, side);
       const of = sectors.map((s) => {
         const waves = escortWaves(s, { held, lift, mates });
         return { s, waves, stock: cost(s, stock, { waves, boss: 0 }), maxed: cost(s, maxed, { waves, boss: 0 }) };
@@ -140,11 +142,11 @@ export function squadronBands(side, { capital = false } = {}) {
   }
 
   const spaceName = (slot) => (slot === 'open' ? 'open space' : slot === 'border' ? 'a border' : `${SIDES[rival].short} space`);
-  for (const slot of ['rival1', 'border', 'open']) for (const rank of ranksBy(false)) for (const mates of squadsOf(OBJECTIVES.intercept.wing)) {
+  for (const slot of ['rival1', 'border', 'open']) for (const [ship, rank] of flown) for (const mates of squadsOf(OBJECTIVES.intercept.wing)) {
     const held = { territory: fillTerritory(slot, side, rival), mix: Object.freeze({ kind: 'intercept', wing: OBJECTIVES.intercept.wing }) };
     const lift = rankPerks(rank).allyElites, from = slot === 'border' ? BORDER_FROM : 6;
-    test(`the bands hold over an intercept flying for the ${SIDES[side].short} in ${spaceName(slot)}, mates ${squadName(mates)} flying, as a ${RANK_TITLES[rank]}`, (t) => {
-      const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
+    test(`the bands hold over an intercept flying for the ${SIDES[side].short}${inShip(ship)} in ${spaceName(slot)}, mates ${squadName(mates)} flying, as a ${RANK_TITLES[rank]}`, (t) => {
+      const stock = flying(ship, 1, 1, side), maxed = flying(ship, 5, 1, side), gunned = flying(ship, 5, 5, side);
       const of = sectors.map((s) => {
         const waves = interceptWaves(s, { held, lift, mates });
         return { s, waves, stock: cost(s, stock, { waves, boss: 0 }), maxed: cost(s, maxed, { waves, boss: 0 }) };
@@ -161,10 +163,10 @@ export function squadronBands(side, { capital = false } = {}) {
   }
 
   const defend = { territory: fillTerritory('yours', side, rival), mix: Object.freeze({ kind: 'defend', wing: OBJECTIVES.defend.wing }) };
-  for (const rank of ranksBy(false)) for (const mates of squadsOf(OBJECTIVES.defend.wing)) {
+  for (const [ship, rank] of flown) for (const mates of squadsOf(OBJECTIVES.defend.wing)) {
     const lift = rankPerks(rank).allyElites;
-    test(`the bands hold over a defend flying for the ${SIDES[side].short} in your space, mates ${squadName(mates)} flying, as a ${RANK_TITLES[rank]}`, (t) => {
-      const stock = pilot(1, 1, side), maxed = pilot(5, 1, side), gunned = pilot(5, 5, side);
+    test(`the bands hold over a defend flying for the ${SIDES[side].short}${inShip(ship)} in your space, mates ${squadName(mates)} flying, as a ${RANK_TITLES[rank]}`, (t) => {
+      const stock = flying(ship, 1, 1, side), maxed = flying(ship, 5, 1, side), gunned = flying(ship, 5, 5, side);
       const of = sectors.map((s) => {
         const waves = defendWaves(s, { held: defend, side, lift, mates });
         return { s, waves, stock: cost(s, stock, { waves, boss: 0 }), maxed: cost(s, maxed, { waves, boss: 0 }) };
