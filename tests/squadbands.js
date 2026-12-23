@@ -91,30 +91,36 @@ const flightsOf = (side, capital) => {
 
 /**
  * What your capital may sell into a squadron sector of a card of `wing` places (the hangar command design, §3): never
- * past four; two plain wingmen (one with one place left), an elite from Corporal, or both.
+ * past four; two plain wingmen (one with one place left), an elite from Corporal, or both; and from Sergeant a named
+ * pilot of each tier in the elite's place (one of the two a sector), alone or with the fighters. A pilot answers the
+ * waves as a mate of the card does, so they are modelled as one more.
  */
 const boughtInto = (wing, rank) => {
   const places = SQUADRON_WING[1] - wing, elite = rank >= 1;
   const all = [{ plain: Math.min(2, places), elite: 0 }, ...(elite ? [{ plain: 0, elite: 1 }, { plain: Math.min(2, places - 1), elite: 1 }] : [])];
-  return all.filter((b, i) => b.plain + b.elite > 0 && b.plain >= 0 && b.plain + b.elite <= places
-    && all.findIndex((o) => o.plain === b.plain && o.elite === b.elite) === i);
+  const pilots = rank >= RANK_TITLES.indexOf('Sergeant') && places > 0
+    ? ['rookie', 'regular', 'veteran+'].flatMap((pilot) => [...new Set([0, Math.min(2, places - 1)])].map((plain) => ({ plain, elite: 0, pilot }))) : [];
+  return [...pilots, ...all.filter((b, i) => b.plain + b.elite > 0 && b.plain >= 0 && b.plain + b.elite <= places
+    && all.findIndex((o) => o.plain === b.plain && o.elite === b.elite) === i)];
 };
 
 /**
  * Registers, for a pilot flying for `side`, every squadron band again with ships bought aboard your capital (the hangar
  * command design, §4.2 and §8): a card of `wing` places with `bought` more filled is held as the sector the world makes
  * of it, the field and the waves of a card of that many places, the bought ships taking turns as the card's do
- * (pairs.js). Every fit at rookie, Corporal (the elite's first rank) and Colonel, with no mate, rookies or upgraded
+ * (pairs.js). Every fit at rookie, Corporal (the elite's first rank), Sergeant (a named pilot's) and Colonel, with no mate, rookies or upgraded
  * veterans in the card's places, and a mix.
  */
 export function boughtBands(side) {
   const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
-  const rival = SIDE_IDS.find((r) => r !== side), home = CAPITALS[side], corporal = RANK_TITLES.indexOf('Corporal'), colonel = RANK_TITLES.indexOf('Colonel');
-  for (const wing of WINGS) for (const rank of [0, corporal, colonel]) for (const bought of boughtInto(wing, rank)) {
-    const places = wing + bought.plain + bought.elite;
+  const rival = SIDE_IDS.find((r) => r !== side), home = CAPITALS[side], corporal = RANK_TITLES.indexOf('Corporal'), sergeant = RANK_TITLES.indexOf('Sergeant'), colonel = RANK_TITLES.indexOf('Colonel');
+  for (const wing of WINGS) for (const rank of [0, corporal, sergeant, colonel]) for (const { pilot: hired, ...bought } of boughtInto(wing, rank)) {
+    if (rank === sergeant && !hired) continue; // as at Corporal
+    const places = wing + bought.plain + bought.elite + (hired ? 1 : 0);
     const held = { territory: fillTerritory('yours', side, rival), mix: squad('defence', places, home), bought };
-    for (const mates of [[], Array(wing).fill('rookie'), Array(wing).fill('veteran+'), ['regular', 'rookie+'].slice(0, wing)]) {
-      test(`the bands hold flying for the ${SIDES[side].short}: a card of ${wing} places, ${bought.plain} plain and ${bought.elite} elite bought as a ${RANK_TITLES[rank]}, mates ${squadName(mates)} flying`, (t) => {
+    for (const card of [[], Array(wing).fill('rookie'), Array(wing).fill('veteran+'), ['regular', 'rookie+'].slice(0, wing)]) {
+      const mates = hired ? [...card, hired] : card;
+      test(`the bands hold flying for the ${SIDES[side].short}: a card of ${wing} places, ${bought.plain} plain and ${bought.elite} elite bought${hired ? ` and a ${hired} hired` : ''} as a ${RANK_TITLES[rank]}, mates ${squadName(card)} flying`, (t) => {
         for (const { primary, fit, rank: at, regulars } of flightsOf(side, true)) {
           if (at > rank) continue;
           const lift = rankPerks(rank).allyElites, colonels = regulars || rankPerks(rank).squadTier === 'regular';

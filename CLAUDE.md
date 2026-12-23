@@ -124,7 +124,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/readfight.mjs [--seeds n] [--side s] [--pilot still,follows,circles]`: whole fleet battles flown,
   how long `NEXT` stays on a part and why it leaves, news lines a minute and the centre's cards (see that file).
 - `node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side s] [--seeds n] [--from n] [--sector n]
-  [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--buy none,fighters,elite,bombers,all] [--way with,attack,cover]`: whole fleet battles flown by nobody or by the fleet war's three
+  [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers] [--way with,attack,cover]`: whole fleet battles flown by nobody or by the fleet war's three
   scripted pilots: won, margin, length, score, ships out by half minute, wrecks by minute and what each side's commander sent
   when, with ships bought aboard your capital (`--buy`), for tuning a battle or an order's price (see that file);
   `tests/battlemodel.test.js` stays the authority.
