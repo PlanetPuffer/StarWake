@@ -38,6 +38,6 @@ export const breached = (b) => b.left > 0;
 /** What the player's hits on the target are multiplied by. */
 export const breachFactor = (b) => (b.left > 0 ? b.factor : 1);
 
-/** Whether a breach on a ship of `role`, or on a structure of `kind`, runs out. */
-export const isBig = (role) => ROLE_STATS[role].big === true;
+/** Whether a breach on a ship of `role` (none for a wingman, who is small), or on a structure of `kind`, runs out. */
+export const isBig = (role) => ROLE_STATS[role]?.big === true;
 export const structureBig = (kind) => STRUCTURES[kind].big === true;

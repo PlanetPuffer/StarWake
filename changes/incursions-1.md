@@ -6,3 +6,7 @@
   only way on, and a Bloom pilot is never offered one.
 - **The Bloom for unaligned pilots.** Flying for neither side, you now meet incursions and both navies' borders with
   the Bloom, and with them the alien world.
+
+### Fixed
+
+- A penetration missile hitting a wingman the Bloom has taken no longer stops the game.

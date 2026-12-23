@@ -376,6 +376,21 @@ test('a wingman held for good becomes a fusion of your side, lost to the Bloom, 
   assert.equal(sim.kills, 1);
 });
 
+test('a penetration missile on a wingman the Bloom has taken breaches it as any small ship', () => {
+  const sim = field({ side: 'hegemony', raiders: 'compact' });
+  across(sim, []);
+  const [w] = landed(sim.callWing({}));
+  across(sim, [[w, FAR, 0]]);
+  rideOut(sim, w, FUSE_TIME + 0.5);
+  assert.equal(w.side, 'bloom');
+  w.dmg.hull = w.dmg.hullMax = 2000;
+  const from = w.flight.position.clone().add(new Vector3(0, w.radius + 3, 0));
+  sim.ordnance.spawn({ kind: 'missile', pos: from, vel: new Vector3(0, -600, 0), damage: 5, life: 0.1, owner: 'player', breachFactor: 1.5, breachTime: 4 });
+  const events = run(sim, DT * 3, () => across(sim, [[w, FAR, 0]]));
+  const [breach] = ofType(events, 'breach');
+  assert.equal(breach?.big, false);
+});
+
 /**
  * A Hegemony named rival (the war's cast, as a flight brings them, see pilotsim.test.js) landed, held still with you
  * far off, and a rider spawned beside them, flown in until it latches and on for `seconds`.
