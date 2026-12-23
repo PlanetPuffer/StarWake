@@ -33,7 +33,7 @@ test('both hull bars through the battle, yours and the rival\'s, each with its n
   assert.equal(battleBars(sim).ours.state, 'CRIPPLED · 1%');
   theirs.core = { left: 12.2 };
   assert.equal(battleBars(sim).theirs.state, 'CORE EXPOSED · 13s');
-  theirs.finishedBy = 'player';
+  theirs.fall = { over: 'finished' };
   assert.equal(battleBars(sim).theirs.state, 'BREAKING UP');
 });
 
@@ -87,7 +87,7 @@ test('the end is said plainly: won as the sector clears, with the pay and whethe
 test('your capital fallen: the phase line points to the warp hole; its marker says WARP HOLE; the crippled clear says half', () => {
   assert.equal(phaseLabel({ phase: 'battle', battleOver: 'lost' }), 'LEAVE BY THE WARP HOLE');
   assert.equal(phaseLabel({ phase: 'battle', battleOver: null }), 'BREAK ITS DEFENCES');
-  assert.equal(phaseLabel({ phase: 'battle', battleOver: null, battleStatus: () => ({ theirs: { core: 0 } }) }), 'YOUR GUNS FINISH IT', 'its core exposed, no longer yours to take (what is: battlefinisher.test.js)');
+  assert.equal(phaseLabel({ phase: 'battle', battleOver: null, battleStatus: () => ({ theirs: { breaking: true } }) }), 'YOUR GUNS FINISH IT', 'its core exposed, no longer yours to take (what is: battlefinisher.test.js)');
   assert.equal(phaseLabel({ phase: 'gate', gate: { hole: true } }), 'WARP HOLE OPEN');
   assert.equal(phaseLabel({ phase: 'gate', gate: { hole: false } }), 'GATE OPEN');
   assert.equal(gateText(399.6, true), 'WARP HOLE 400');

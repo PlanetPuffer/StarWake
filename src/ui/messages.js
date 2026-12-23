@@ -411,13 +411,14 @@ const bayNews = (mine, count) => {
 /**
  * What a part falling in a fleet battle is worth saying (the fleet war design §2): an engine or a bay gone, a section
  * opened, its guns silenced, or the whole of it dark; your capital's in red, the rival's in green. Null for a gun, a
- * part that finishes no step, or a part of no fleet battle's capital.
+ * part that finishes no step, a part of a capital already going down, or one of no fleet battle's.
  */
 function fightNews(ev, sim) {
   for (const cap of sim.capitals ?? []) {
     if (!cap.battle) continue;
     const part = cap.parts.find((p) => p.id === ev.id);
     if (!part) continue;
+    if (cap.core) return null;
     const mine = ours(cap, sim), tone = mine ? 'bad' : 'good';
     if (part.role === ENGINE) {
       const join = (n) => (n.length > 1 ? `${mine ? 'WE' : 'THEY'} LOST ${n.length} ENGINES` : mine ? 'WE LOST AN ENGINE' : 'THEIR ENGINE IS GONE');

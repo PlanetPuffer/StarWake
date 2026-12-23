@@ -1255,7 +1255,7 @@ export function createSim({
     },
     /**
      * The fleet battle for the HUD, or null with none: each side's (`ours`, `theirs`) capital (its `design`, `side`,
-     * hull bar `hp` and `max`, `core` (its exposed core's seconds left, or null), `breaking` up, `crippled`), its
+     * hull bar `hp` and `max`, `core` (its exposed core's seconds left, or null), `breaking` up (from its foe's last shells landing), `crippled`), its
      * fleet (`aboard`, `out`, `bombers` out), and the battle's end, `over` ('won', 'lost' or null).
      */
     battleStatus() {
@@ -6489,8 +6489,8 @@ export function createSim({
         if (e.bomber) bombers++;
       }
       return {
-        design: c.design, side: c.side, hp: c.hullBar.hp, max: c.hullBar.max, core: c.core && !c.finishedBy ? Math.max(0, c.core.left) : null,
-        breaking: c.finishedBy !== null, crippled: c.crippled, out, bombers, broadside: c.guns.scale, standing: c.parts.reduce((n, q) => n + q.alive, 0),
+        design: c.design, side: c.side, hp: c.hullBar.hp, max: c.hullBar.max, core: c.core && !c.fall?.over ? c.core.left : null,
+        breaking: Boolean(c.fall?.over), crippled: c.crippled, out, bombers, broadside: c.guns.scale, standing: c.parts.reduce((n, q) => n + q.alive, 0),
         aboard: fleet.hangar.reduce((n, g) => n + g.ships.length, 0) + fleet.stowed.length + leaving(fleet),
       };
     };

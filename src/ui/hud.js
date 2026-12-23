@@ -894,8 +894,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       if (sim.battleOver === 'lost') return 'LEAVE BY THE WARP HOLE';
       const theirs = (status === undefined ? sim.battleStatus?.() : status)?.theirs;
       if (sim.finisher?.flown && !sim.finisher.over) return finisherGoal(sim.finisher);
-      if (theirs?.breaking) return `${CAPITAL_NAMES[theirs.design]} BREAKING UP`;
-      if ((theirs?.core ?? null) !== null) return 'YOUR GUNS FINISH IT';
+      if (theirs?.breaking) return 'YOUR GUNS FINISH IT';
       if (theirs?.crippled) return `${CAPITAL_NAMES[theirs.design]} CRIPPLED`;
       return next ? nextGoal(next, job) : 'BREAK ITS DEFENCES';
     }
@@ -987,12 +986,12 @@ export function nextGoal(part, job = nextJob(part)) {
   return `BREAK ITS ENGINES · ${engines.filter((p) => !p.alive).length} OF ${engines.length}`;
 }
 
-/** A finisher's goal line (see finisher.js): the rings broken and the run's clock, or how the forge is hurt. */
-function finisherGoal({ kind, broken, run }) {
+/** A finisher's goal line (see finisher.js): the rings broken and the run's clock (not in a battle, whose window always ends first), or where to hit the forge. */
+function finisherGoal({ kind, broken, run, jump }) {
   if (kind === 'forge') return 'THE FORGE · HIT IT FROM INSIDE';
   if (kind === 'maw') return 'THE MAW · HIT ITS HEART FROM CLOSE';
   const done = `${broken.filter(Boolean).length} OF ${broken.length}`;
-  return run === null ? `THE RING RUN · FOLLOW THE LIGHT · ${done}` : `THE RING RUN · ${done} · ${clock(run)}`;
+  return run === null ? `THE RING RUN · FOLLOW THE LIGHT · ${done}` : `THE RING RUN · ${done}${jump === null ? '' : ` · ${clock(run)}`}`;
 }
 
 /**
@@ -1441,7 +1440,7 @@ export function createHud(root) {
 
   /** The raid's marks (a fleet battle's one, `next`, then its finisher's) and the brackets on a raid's fighters just launched, this frame. */
   function drawRaid(sim, raid, next, view, camera, width, height) {
-    const p = sim.player, marked = raid ? (!raid.crippled || raid.finisher ? raid.cap : null) : !next && sim.finisher?.flown ? sim.finisher.cap : null;
+    const p = sim.player, marked = raid ? (!raid.crippled || raid.finisher ? raid.cap : null) : !next && sim.finisher?.flown && !sim.finisher.over ? sim.finisher.cap : null;
     if (marked && p.alive && !(marked.arrival > 0)) raidMarks(marked, p.flight.position, raidMarked);
     else {
       raidMarked.length = 0;

@@ -188,6 +188,7 @@ test('a ring torn off takes what stood on it, its emitters too', () => {
   shootFinisher(sim, cap);
   hold(sim, cap, [700, 300, 0], 0.2);
   assert.ok(on.every((p) => !p.alive));
+  assert.ok(on.every((p) => !messageFor({ type: 'explode', id: p.id, role: p.role }, sim)?.news), 'and says nothing of a section opened or lost');
 });
 
 test('the goal line, the line under it, the bars and the cards say it, one card at its opening', () => {
@@ -195,11 +196,15 @@ test('the goal line, the line under it, the bars and the cards say it, one card 
   const goal = () => phaseLabel(sim, sim.battleStatus(), null);
   assert.equal(goal(), 'THE RING RUN · FOLLOW THE LIGHT · 0 OF 3');
   assert.match(raidSteps(null, sim.finisher)[0].text, /^YOUR GUNS FINISH IT IN 0:(29|30)$/);
+  sim.finisher.run = 30; // a run begun: its clock is as long as the whole window, so the one below is the only one that counts
+  assert.equal(goal(), 'THE RING RUN · 0 OF 3');
+  sim.finisher.run = null;
   assert.match(battleBars(sim).theirs.state, /^CORE EXPOSED · (29|30)s$/);
   const heads = events.map((e) => messageFor(e, sim)?.centre?.head).filter(Boolean);
   assert.deepEqual(heads.filter((h) => ['CORE EXPOSED', 'RINGS OVERLOAD'].includes(h)), ['RINGS OVERLOAD']);
   hold(sim, cap, [700, 300, 0], cap.core.left + 0.5);
   assert.equal(goal(), 'YOUR GUNS FINISH IT');
+  assert.equal(battleBars(sim).theirs.state, 'BREAKING UP');
   assert.deepEqual(raidSteps(null, sim.finisher), []);
   const own = fallen('bastion', { mine: true });
   assert.equal(phaseLabel(own.sim, own.sim.battleStatus(), null), 'LEAVE BY THE WARP HOLE');

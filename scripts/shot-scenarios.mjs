@@ -209,7 +209,7 @@ const SETTLE_STATE = (pick, seconds, hold) => `(() => {
 
 const DAMAGE = `for (let i = 0; i < cap.parts.length; i += 3) cap.parts[i].alive = false;`;
 const CRIPPLE = `for (const p of cap.parts) if (p.role !== 'engine') p.alive = false; cap.crippled = true; ${CLEAR_FIELD}`;
-const EXPOSE = `cap.core ??= { hp: 400, left: 20, foe: -1 }; ${CLEAR_FIELD}`;
+const EXPOSE = `cap.core ??= { left: 30, foe: -1 }; ${CLEAR_FIELD}`;
 
 /** Fails unless the right roster holds `cards` cards, all on screen, none over another part of the HUD that is showing. */
 const ROSTER_CLEAR = (cards) => `(() => {
@@ -1974,6 +1974,9 @@ const READ_FIGHT = ({ side, sector }) => {
   ];
 };
 
+/** The rival's capital's core exposed by yours, its bar down, without waiting for the shell. */
+const CORE_OPEN = { call: `(() => { const cap = starwake.sim.capitals.find((c) => c.side !== starwake.sim.ship.side); cap.core ??= { left: 30, foe: starwake.sim.capitals.find((c) => c !== cap).id }; return 'core exposed'; })()` };
+
 /** A fleet battle's capitals hurt, yours with a fifth of its parts down, then the rival's beaten: burning, its core exposed, its shields gone and its pods streaming, your capital's last shells crossing and landing on it, breaking up, split, and its pods flying on. */
 const CAPITAL_FALL = ({ side, sector }) => {
   const rival = side === 'compact' ? 'hegemony' : 'compact';
@@ -1986,7 +1989,7 @@ const CAPITAL_FALL = ({ side, sector }) => {
     { call: `(() => { const cap = starwake.sim.capitals.find((c) => c.side === starwake.sim.ship.side); for (const [i, p] of cap.parts.entries()) if (i % 5 === 0) p.alive = false; return 'ours hit'; })()` },
     PASS(10), STAND('ours.clone().add(ours.clone().sub(theirs).normalize().multiplyScalar(-430)).add(new V(0, 200, -140))', 'ours'), { shot: '0-ours-burning' },
     BREAK_IN(rival === 'compact' ? 'emitter' : 'terracegun', 0), BREAK_IN('firenode', 0), PASS(9), beside, { shot: '1-burning' },
-    BAR_AT('theirs', 0), { call: `(() => { const cap = starwake.sim.capitals.find((c) => c.side !== starwake.sim.ship.side); cap.core ??= { left: 30, foe: starwake.sim.capitals.find((c) => c !== cap).id }; return 'core exposed'; })()` },
+    BAR_AT('theirs', 0), CORE_OPEN,
     PASS(4), beside, { shot: '2-falling' }, PASS(8), beside, { shot: '3-dark' },
     { call: `(() => { starwake.sim.capitals.find((c) => c.core).core.left = 3.05; return 'the last shells'; })()` },
     PASS(2), { shot: '4-last-shells' }, PASS(2), beside, { shot: '5-landing' }, PASS(3), { shot: '6-breaking' }, PASS(4), { shot: '7-split' }, PASS(2.5), { shot: '8-pods-on' },
@@ -2000,7 +2003,7 @@ const BATTLE_FINISHER = ({ side, sector }) => {
   return [
     ...launchRun(side, sector), ...invincible,
     { call: JUMP(sector, changes, `true`) },
-    PASS(20, '!sim.opening'), PASS(12), BAR_AT('theirs', 0), PASS(40, 'sim.finisher?.flown'),
+    PASS(20, '!sim.opening'), PASS(12), BAR_AT('theirs', 0), CORE_OPEN, PASS(0.5),
     ...FINISHER_SHOTS(rival === 'compact' ? 'meridian' : 'bastion'),
   ];
 };
