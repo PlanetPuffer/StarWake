@@ -157,7 +157,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
   }
 
   function flown(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, watch = null }) {
-    const { level, side, loadout } = LOADOUTS[name] ?? LIGHTER[name];
+    const { level, side, loadout } = typeof name === 'object' ? name : LOADOUTS[name] ?? LIGHTER[name];
     const sim = world.createSim({ seed, environment: 'belt', bare: {}, ship: shipAt(level, side), loadout: L.mergeLoadout(loadout), raiders: 'rogue' });
     const scale = run.difficulty(sector);
     sim.difficulty = { ...scale, damage: scale.damage * share };

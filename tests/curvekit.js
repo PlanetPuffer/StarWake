@@ -26,7 +26,7 @@ import { BOSS_PHASES } from '../src/sim/boss.js';
 import { FREE, SEAL_TIME } from '../src/sim/staying.js';
 import { SPRAY_BURN_KIND, createPrimary, followOn, primaryShot, taperAt } from '../src/sim/guns.js';
 import { kindOf, multiplier, sporeKind } from '../src/sim/matchups.js';
-import { ITEMS, statsFor } from '../src/sim/arsenal.js';
+import { ITEMS, atLevel, statsFor } from '../src/sim/arsenal.js';
 import { FIGHTERS } from '../src/sim/abilities.js';
 import { BLOOM_EDGE, classFor, fireKind, leanRole, ownSide, SIDE_IDS } from '../src/sim/sides.js';
 import { fusionStats } from '../src/sim/fusion.js';
@@ -273,8 +273,8 @@ export const overBoss = (of, fin) => ({
  * work than its boss sector's, so a step from an ordinary sector into any other kind (an objective, a capital raid) is
  * bound by the boss shape's, which the other kinds' checks measure.
  */
-export function holdsShapes(of, gunned, fin, finGunned, ref, from = 6) {
-  holdsBands(of, gunned, ref, from);
+export function holdsShapes(of, gunned, fin, finGunned, ref, from = 6, { ceilings = true } = {}) {
+  holdsBands(of, gunned, ref, from, { ceilings });
   holdsBands(fin, finGunned, ref, from, { ceilings: false });
   for (let s = 1; s <= LAST; s++) assert.ok(fin[s - 1].maxed.attrition >= of[s - 1].maxed.attrition, `sector ${s}: a boss-less sector's waves less work than its boss sector's`);
   for (let s = BOSSLESS_FROM; s <= LAST; s++) {
@@ -477,7 +477,16 @@ const threatKinds = (role, side) => STOLEN[role] ?? [[threatKind(role, side) ?? 
  * for it is how many, on average over its linger (a fight's ships fly through it; a pack it bursts beside is in it at
  * first, then scatters, and the puffs shrink as they fade), the model's own assumption, not the sim's (see the backlog).
  */
-export const CATCHES = Object.freeze({ seeker: 1, siegemortar: 1.6, sporepod: 0.5 });
+export const CATCHES = Object.freeze({ seeker: 1, siegemortar: 1.6, sporepod: 0.5, penetrator: 1 });
+/**
+ * The penetration missile's breach (the weapons and Nightjar design, §1 and §4), which raises your damage on the ships it
+ * breaches: BREACH_GAIN what that multiplies your whole fire by on the waves, at level 1 and at level 5, measured in the
+ * sim by tests/tools/missiles.mjs (`waves --seeds 8`, scripted hands: hull and shield taken off enemies over what would
+ * have been with no breach, sectors 4, 8 and 12 together; a sector alone 1.07 to 1.13). On a boss, the hit's factor for
+ * BOSS_BREACHED of the fight (as long breached as it then shrugs one off; its parts' links are not counted).
+ */
+export const BREACH_GAIN = Object.freeze({ l1: 1.104, l5: 1.095 });
+export const BOSS_BREACHED = 0.5;
 /**
  * The model's name for the spore pod cloud's kind, which is no one kind (see matchups.js sporeKind): acid on a shield,
  * untyped on every other layer. layerMul reads it; the pilot's refit kinds never touch it (none is the Bloom's).
@@ -591,7 +600,7 @@ export const SPREAD_LANDED = 0.5;
  * `ability`, the side ability fitted at `level` (none unless given: see the abilities' model above), as `{ id, st, duty,
  * cycle }` (its numbers, the share of its cycle it runs, and its cycle).
  */
-export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, ship: flown = 'wayfarer', perks = [], flat = false, landed = null } = {}) {
+export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, ship: flown = 'wayfarer', perks = [], flat = false, landed = null, gain = atLevel(BREACH_GAIN.l1, BREACH_GAIN.l5, level) } = {}) {
   const tracks = { hull: level, engines: level, boost: level, [SHIPS[flown].signature]: level, rate: guns, range: guns, damage: guns };
   const ship = shipStats({ ship: flown, shipSeed: 0, fleet: { [flown]: { tracks, secondarySlots: 1, moduleSlots: 1 } }, mastery: perks.length ? { [flown]: { points: 100, perks } } : {}, side, standing: {} });
   const gun = createPrimary(primary, level, { player: !flat }), kind = kindOf(primary);
@@ -611,12 +620,14 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
     return ((st.damage * (st.linger ?? 1) * CATCHES[id]) / st.recharge) * (kindOf(id) ? ship.kinds[kindOf(id)] : 1); // a spore pod's cloud, its damage a second over its linger
   };
   const burn = primaryShot(gun, TUNING_DEFAULTS, null, ship).burn;
+  const missile = secondaryStats(secondary, level, ship);
   return {
     side, kind, kinds: ship.kinds, dps: dpsAt(fill === undefined ? 0 : 1), hull, bare, against,
     ramp: fill === undefined ? null : { fill, open: dpsAt(0) },
     burn: { kind: SPRAY_BURN_KIND, dps: burn * (SPRAY_BURN_KIND ? ship.kinds[SPRAY_BURN_KIND] : 1) },
     extra: { kind: SECOND_KINDS[secondary] ?? kindOf(secondary), own: sustained(secondary), seeker: sustained('seeker') },
     refract: sh.returnShare * ship.kinds.energy, shieldShare: capacity / hull,
+    breach: missile.breachFactor ? { gain, factor: missile.breachFactor } : null,
     ability: ability && abilityOf(ability, level),
     auto: [...(ship.pack ? [{ kind: 'energy', dps: packDps(ship) }] : []), ...(ship.turrets ? batteryDps(ship) : [])], // a side ship's guns that fire by themselves, beside yours
   };
@@ -756,8 +767,15 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
   });
   const extra = inKind(player.extra.kind, player.extra.own) - inKind(kindOf('seeker'), player.extra.seeker); // the second item's own kind, in place of the seeker's
   const dps = gun * ab.gun + inKind(player.burn.kind, player.burn.dps) + extra + inKind('energy', returned) + inKind(ab.strikeKind, ab.strike, ab.ships ? 1 : undefined);
-  const c = cost(s, { ...player, dps }, { waves, boss: held?.finale ? 0 : bossOf(s, player.kind) }); // a boss-less sector's (see sectorWaves) has none
+  const raised = breachGain(player.breach);
+  const c = cost(s, { ...player, dps: dps + gun * ab.gun * (raised.waves - 1), bossDps: dps * raised.boss }, { waves, boss: held?.finale ? 0 : bossOf(s, player.kind) }); // a boss-less sector's (see sectorWaves) has none
   return ab.taken === 1 ? c : { ...c, attrition: c.attrition * ab.taken };
+}
+
+/** What a breaching missile (see pilot's `breach`) multiplies your gun by, on the waves and on a boss (see BREACH_GAIN). */
+export function breachGain(breach) {
+  if (!breach) return { waves: 1, boss: 1 };
+  return { waves: breach.gain, boss: 1 + BOSS_BREACHED * (breach.factor - 1) };
 }
 
 const memo = new Map();
@@ -1308,7 +1326,7 @@ export function cost(s, player, { waves = sectorWaves(s, { kind: player.kind }),
   const wing = waves.wingDps * wingGrowth(damage), cover = waves.coverDps * wingGrowth(damage);
   // what fires by itself carries no rider; each as much of its worth as its damage kind has the waves' work
   const auto = (player.auto ?? []).reduce((n, a) => n + a.dps * waves.versus(a.kind), 0);
-  const dps = player.dps * (1 - waves.gunLoss) + auto + wing + cover, bossDps = player.dps + auto + (waves.sparesBoss ? 0 : wing);
+  const dps = player.dps * (1 - waves.gunLoss) + auto + wing + cover, bossDps = (player.bossDps ?? player.dps) + auto + (waves.sparesBoss ? 0 : wing);
   let work = 0, exposure = 0;
   for (const w of waves.waves) {
     work += w.soak;

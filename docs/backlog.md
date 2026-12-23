@@ -1958,9 +1958,6 @@ it), and add new deferred findings here in the PR that defers them.
 - **A good pilot's duel rate sits near its limit.** 76.4% on main and 75.0% with this gun over 768 duels each (limit
   80): the rookie duels, at 96 to 97%, hold it up. `tests/duelratesgood.test.js` now judges it on 288 duels, not 96, the
   limits unchanged. Tougher rookies are the real mend, their own change.
-- **Merging with the penetration missile (PR #329):** its `src/render/chainarc.js` draws the same kind of jagged line
-  as `src/render/jagarcs.js`. Whichever lands second should make chainarc a call to `createJagArcs` (its 16 arcs, 3
-  strands, 12 pieces, grow 0.08, hold 0.45, step 0.08, amber, and a `Math.random` noise) and delete the copy.
 
 ## The Brood, PR 1
 
@@ -2023,3 +2020,11 @@ it), and add new deferred findings here in the PR that defers them.
   it moves every gun, so `simtrace` and the bands want re-running: its own change.
 - Rarely, as a ship first enters the beam, an older tick's miss arrives after the hit and the beam shows its full length
   for a tenth of a second (strikes carry no fire time).
+
+## The penetration missile chains (pen-missile)
+
+- **The attrition and kill-time ceilings are not held** with it fitted (up to about 7% over); `curve.test.js`
+  stops it growing, the question in the spec's Built section.
+- **A wave rarely offers six fresh ships**: a level-5 hit breaches about 1.3 to 1.6, so levels 3 and 5's counts add
+  little outside dense fights.
+- **A fleet battle at level-3 hands measured a slightly smaller margin** (0.42 to 0.36, three seeds): not looked into.

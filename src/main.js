@@ -363,7 +363,7 @@ function route(ev) {
     case 'missile': audio.missile(ev.count); break; // one homing on you is warned of for its whole flight (hud.js)
     case 'snipe': audio.lockTone(); break;
     case 'ordnanceHit': audio.explosion(0.8, falloff(ev.pos)); break;
-    case 'breach': audio.breach(falloff(ev.pos)); break;
+    case 'breach': audio.breach(falloff(ev.pos), ev.link); break;
     case 'flares': audio.flares(ev.owner === 'player' ? 1 : falloff(ev.pos)); break; // another ship's, by how far off it is
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, falloff(ev.pos)); break;
     case 'beam': audio.beam(); break;

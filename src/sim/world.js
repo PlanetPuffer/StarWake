@@ -47,7 +47,7 @@ import {
   STATION_FLIGHT, planDefend, stationHealth, stationSaved,
 } from './defend.js';
 import { INTERCEPT_TIME, REAR_BEHIND, ROUTE_LENGTH as COURIER_ROUTE, START_OFF, WARP_HOLD, planIntercept } from './intercept.js';
-import { applyBreach, breachFactor, breached, createBreach, isBig, stepBreach, structureBig } from './breach.js';
+import { applyBreach, breachFactor, breached, chainLinks, createBreach, isBig, stepBreach, structureBig } from './breach.js';
 import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, MAX_WRECK_HULKS, WRECK_CHUNKS, WRECK_HULKS, createHulk, cutPlan, hulkRadius, wreckClass } from './wreck.js';
 import { createProjectiles } from './projectiles.js';
 import { reflectBolt } from './reflect.js';
@@ -9641,7 +9641,7 @@ export function createSim({
         sim.ordnance.spawn({
           kind: 'missile', pos: _from, vel: dir.multiplyScalar(st.speed), damage: st.damage, life: st.life,
           turnRate: st.turnRate, speed: st.speed, target: t, targetId: t ? t.id : -1, owner, damageKind: kind,
-          breachFactor: st.breachFactor ?? 0, breachTime: st.breachTime ?? 0, source: shooter.id, side: firesFor(shooter),
+          breachFactor: st.breachFactor ?? 0, breachTime: st.breachTime ?? 0, chain: owner === 'player' && st.chain ? st : null, source: shooter.id, side: firesFor(shooter),
         });
       }
     }
@@ -10105,6 +10105,31 @@ export function createSim({
     if (applyBreach(t.breach, factor, time, big)) emit({ type: 'breach', targetId: structure ? null : t.id, pos: at, big });
   }
 
+  /** The player's penetration missile strips the shield of the ship it hits, before its own hit lands: not a closed one's. */
+  function stripShield(t) {
+    if (!t.alive || arriving(t) || t.dmg.shield <= 0 || !hurtable(sim, t)) return;
+    t.dmg.shield = 0;
+    t.dmg.regenTimer = Math.max(t.dmg.regenTimer, t.dmg.regenDelay);
+    if (t.kit?.novaArmed) kitNova(t);
+  }
+
+  /**
+   * The player's breach on `first` chains on (see breach.js chainLinks), to the numbers of its missile `st`: a link is
+   * an enemy your weapons may take, with hull of its own (a part that passes its damage on is none), not left to your own
+   * hand (see parley.js), and neither breached nor shrugging a breach off.
+   */
+  function chainBreach(first, st) {
+    const open = sim.enemies.filter((e) => !passedBy(e) && hurtable(sim, e) && bodyOf(e) === e && ROLE_STATS[e.role].relay === undefined
+      && !yoursToAnswer(sim, e) && e.breach.left <= 0 && e.breach.shrug <= 0);
+    let from = first;
+    chainLinks(first, open, st.chain - 1, st.chainReach).forEach((e, i) => {
+      const big = isBig(e.role);
+      applyBreach(e.breach, st.linkFactor, st.breachTime, big, true);
+      emit({ type: 'breach', targetId: e.id, pos: e.flight.position.clone(), big, link: i + 1, fromId: from.id, from: from.flight.position.clone() });
+      from = e;
+    });
+  }
+
   /**
    * An armed mine blows for a foe within its fuse. One that creeps (a ringfort's), once its launch is down to its
    * `creep`, makes for the nearest foe it can see within CREEP_REACH fuses at that speed, saying so (`mineArm`) the
@@ -10140,10 +10165,12 @@ export function createSim({
     if (goesOff(o, _v)) return true;
     emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone() });
     sim.ordnance.kill(o);
-    const at = _v.clone(), factor = o.breachFactor, time = o.breachTime; // its own hit lands first, unboosted by its breach
+    const at = _v.clone(), factor = o.breachFactor, time = o.breachTime, chain = o.chain; // its own hit lands first, unboosted by its breach
+    if (chain) stripShield(bodyOf(e));
     hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), credit(o.owner), o.damageKind, o.source);
     if (o.owner !== 'player' && (!o.side || hostile(o.side, player.side))) pack.blast(at, DRONE.splash); // its own blast, small
     breachTarget(bodyOf(e), factor, time, at); // a segment's hit breaches its head
+    if (chain) chainBreach(bodyOf(e), chain);
     return true;
   };
 

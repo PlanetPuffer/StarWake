@@ -1229,3 +1229,11 @@ its states.
 - [ ] Sweep from one ship to the next: it stays warm. Tap the trigger off and on: little is lost.
 - [ ] The hum over a long fight: not tiring, and it stops when you let go, pause or die.
 - [ ] The BEAM bar above your secondaries: noticed, not in the way.
+
+## The penetration missile chains
+
+`npm run shot -- chain --sheet` shows it staged. Seen as stills, not flown or heard.
+
+- [ ] Fire one into a tight wave: does the arc read as jumping ship to ship, and can you tell the breached ones apart?
+- [ ] Do the little rising pings after the hit sound like a chain, or like noise in a busy fight?
+- [ ] Is it worth taking over the seeker? It measured a little behind on waves, even on bosses and raids.

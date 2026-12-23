@@ -17,6 +17,7 @@ import { createPackView } from './pack.js';
 import { flankOf } from '../sim/batteries.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
+import { createChainArcs } from './chainarc.js';
 import { breachFactor } from '../sim/breach.js';
 import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
 import { mawOf, phaseOf } from '../sim/boss.js';
@@ -379,6 +380,10 @@ export function createActors(sim, root) {
   const flares = createFlaresView(group, effects, sim.flares.max);
   const marks = createBreachMarks(group);
   const bursts = createBurstWalls(group);
+  const chains = createChainArcs(group);
+  // Where an arc's end is now (null once its ship is gone), and the flash as it lands: made once, not a frame.
+  const endOf = (id) => ships.get(id)?.mesh.position ?? null;
+  const landChain = (at) => effects.breachLink(at);
   // The breached targets this frame, for the marks (drawn facing the camera once it is placed): entries kept and
   // reused so a frame allocates nothing.
   const marked = [];
@@ -622,7 +627,10 @@ export function createActors(sim, root) {
       case 'stripped': effects.debris(ev.pos, ev.radius); effects.sparks(ev.pos, false); break; // a Reaver tears a wreck's plating off
       case 'wakeRise': effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // a woken wreck tears free of its growth
       case 'ordnanceHit': effects.explosion(ev.pos, 0.8); break;
-      case 'breach': effects.breachHit(ev.pos); break;
+      case 'breach':
+        if (ev.link) chains.add(ev.fromId, ev.from, ev.targetId, ev.pos, ev.link); // it flashes as the arc reaches it
+        else effects.breachHit(ev.pos);
+        break;
       case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;
       case 'missile': for (const at of ev.mouths) effects.sparks(at, false); break; // at each launcher's mouth
       case 'flakFire': case 'mortarFire': case 'podFire': if (!ev.turret || quality === 'high') effects.sparks(ev.pos, false); break;
@@ -788,6 +796,7 @@ export function createActors(sim, root) {
       }
       marked.length = n;
       markTime = time;
+      chains.update(dt, endOf, landChain);
 
       lines.begin();
       raiderLines(lines, sim, poseOf, time);
@@ -838,6 +847,7 @@ export function createActors(sim, root) {
       flares.dispose();
       marks.dispose();
       bursts.dispose();
+      chains.dispose();
       thrusters.dispose();
       wreckage.dispose();
       effects.dispose();
