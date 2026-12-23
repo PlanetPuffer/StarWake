@@ -1703,7 +1703,8 @@ const HIVE_RAID = (environment) => [
 /** Your ship held at `eye` looking at `at` (each [x, y, z] in the ark's own frame: its bow is -z) for half a second, the field's fighters cleared. */
 const HIVE_VIEW = (name, eye, at, keep = false) => [{ call: `(() => {
   const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
-  const cap = sim.capitals[0];
+  const cap = sim.capitals[0] ?? window.__ark; // broken up, where it was
+  window.__ark = cap;
   if (!cap) return 'FAIL: no capital';
   const local = (p) => new V(...p).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
   for (let k = 0; k < 30; k++) {
@@ -1774,6 +1775,21 @@ const HIVE_SHOTS = [
   ...HIVE_VIEW('low-ringed', [700, 150, -250], [0, 0, 0]),
   ...HIVE_VIEW('low-near', [330, 60, -150], [140, -10, 0]),
   QUALITY('high'),
+  ...HIVE_RAID('belt'),
+  { call: `(() => { // finished: the heart struck down its throat, and two seconds of its break-up
+    const sim = starwake.sim;
+    sim.skipWave(); starwake.advance(2);
+    const cap = sim.capitals[0], to = sim.finisher.parts[0].flight.position, V = to.constructor;
+    const from = new V(0, -30, -460).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+    sim.player.flight.position.copy(from);
+    sim.projectiles.spawn({ pos: from.clone(), vel: to.clone().sub(from).setLength(400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+    starwake.advance(0.6);
+    window.__ark = cap;
+    return cap.breakup ? 'breaking up' : 'FAIL: not breaking up';
+  })()` },
+  ...HIVE_VIEW('breakup', [800, 200, -300], [0, 0, 0]),
+  { call: 'starwake.advance(6) ?? "on"' },
+  ...HIVE_VIEW('breakup-later', [800, 200, -300], [0, 0, 0]),
 ];
 
 export const SCENARIOS = {

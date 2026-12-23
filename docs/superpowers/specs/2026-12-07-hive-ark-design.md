@@ -126,12 +126,13 @@ finishers and look; the living capitals), so the ark plays by those rules.
 ### Numbers
 
 900 long. 12 spitters (firing every 1.15 s), 8 sacs, 3 bladders, 6 glands, 3 knots. The harness (`curvekit.js`
-`raidCost`) takes a quarter of roots as missed (`ROOTS_MISSED`). Sector 12, gunned attrition over the reference
+`raidCost`) takes a quarter of roots as missed (`ROOTS_MISSED`). The step into a raid is measured from your rival's
+space and from open space, the Bloom's own being off the route (7.2% at most, the Compact pilot's). Sector 12, gunned attrition over the reference
 (at least 0.9): Hive-ark 0.91 (Compact pilot) and 0.92 (Hegemony); Meridian 1.03 and 0.91, Bastion 0.91.
 
 ### The look
 
 Its own modules (`gen/hiveplan.js`, `gen/hiveparts.js`, `render/hiveark.js`): lumpy ribbed flesh in violet and deep
 green over the old hull, its bridge, broken plating and snapped mast, the maw and its teeth, tendrils that sway, dim
-pulsing veins and a few spots. No crews, traffic or escape pods. The membrane is a thin skin with no grid, so the ship
+pulsing veins and a few spots. No crews, traffic or escape pods. Once it is crippled its maw takes no fighter in. The membrane is a thin skin with no grid, so the ship
 reads through it. A dead section goes dark; crippled, it lies still.

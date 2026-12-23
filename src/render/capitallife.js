@@ -796,7 +796,7 @@ export function createLife(cap, uniforms, { atRest = false } = {}) {
       uniforms.uRed.value = state === 'stations' ? Math.min(1, uniforms.uRed.value + 2 * dt) : Math.min(uniforms.uRed.value, uniforms.uShut.value);
 
       // Crews are out at its breaches while it fights on; crippled or falling, nobody is.
-      if (!atRest) breaches.step(time, dt, state !== 'crippled' && state !== 'falling');
+      if (!atRest) breaches.step(time, dt, state !== 'crippled' && state !== 'falling' && !cap.plan.living); // a living one has no crew
 
       hurt.fill(0);
       let any = false;

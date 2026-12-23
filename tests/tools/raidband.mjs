@@ -26,7 +26,9 @@ for (const [side, holder] of [['hegemony', 'compact'], [null, 'compact'], ['bloo
   let step = 0, raidStep = 0, most = 0, prev = null;
   for (let s = 8; s <= k.LAST; s++) {
     const m = k.raidCost(s, maxed, holder, opts);
-    const before = k.cost(s - 1, maxed, { waves: k.sectorWaves(s - 1, { held, you: side }), boss: 0 }).attrition;
+    // the Bloom's space is off the route: the Hive-ark's card is flown into from its rival's space or open space
+    const from = holder === 'bloom' ? ['rival1', 'open'].map((slot) => ({ territory: fillTerritory(slot, side, side === 'compact' ? 'hegemony' : 'compact'), mix: SOLO })) : [held];
+    const before = Math.min(...from.map((h) => k.cost(s - 1, maxed, { waves: k.sectorWaves(s - 1, { held: h, you: side }), boss: 0 }).attrition));
     step = Math.max(step, m.attrition / before);
     if (prev) raidStep = Math.max(raidStep, m.attrition / prev);
     prev = m.attrition;

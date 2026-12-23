@@ -2,14 +2,18 @@
 // are, with its sacs' roots, its maw where its hurt skimmers mend, and its own finisher.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { createCapital } from '../src/sim/capital.js';
+import { splitCapital } from '../src/sim/capitalbreak.js';
+import { buildSectionMesh } from '../src/render/capital.js';
+import { COUNT_WORDS } from '../src/ui/messages.js';
 import { breakPart, fightersOf, partsOf, raidSector, typed, watch } from './capitalkit.js';
 import { DT, controls } from './simkit.js';
 import { createRng } from '../src/core/rng.js';
 import { hullPoint } from '../src/sim/boss.js';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { MAW } from '../src/gen/hiveplan.js';
-import { CAPITAL_RAID_FROM, HIVE_SCRAMBLE, RAIDED, raidCard, raidCapital } from '../src/sim/capitalraid.js';
+import { CAPITAL_RAID_FROM, HIVE_SCRAMBLE, RAIDED, SCRAMBLE, raidCard, raidCapital } from '../src/sim/capitalraid.js';
 import { BREATH, FINISHER_KINDS, FORGE_REACH, inBreath } from '../src/sim/finisher.js';
 import { REGROW_TIME, REGROW_TOUGH, ROOT, ROOT_TIME } from '../src/sim/hiveark.js';
 import { SOLO } from '../src/sim/sectormix.js';
@@ -104,9 +108,9 @@ test(`a root left withdraws after ${ROOT_TIME} s, and the pair grows back ${REGR
   assert.equal(partsOf(cap, 'bay').length, 8, 'the dead pair is replaced, not added to');
   assert.equal(sim.raidStatus().job.id, 'bay');
   assert.ok(sim.score >= paid);
-  const score = sim.score;
-  breakPart(sim, back[0]);
-  assert.equal(sim.score, score, 'the regrown sac pays nothing again');
+  const score = sim.score, other = back.find((p) => !p.mount.offset.equals(sac.mount.offset));
+  breakPart(sim, other);
+  assert.equal(sim.score, score, 'the pair pays once, whichever of the two you break next');
 });
 
 test('it is crippled once every sac is gone for good, its spitters standing or not, and counts defeated', () => {
@@ -179,4 +183,47 @@ test('left alone, it slips away crippled', () => {
   const events = wait(sim, 62);
   assert.equal(typed(events, 'capitalJumpOut').length, 1);
   assert.equal(sim.capitals.length, 0);
+});
+
+test('its break-up draws every section of it, the maw\'s ring alone among them', () => {
+  const material = new MeshStandardMaterial();
+  for (const plan of Object.values(CAPITAL_PLANS)) {
+    for (let seed = 1; seed <= 40; seed++) {
+      const cap = createCapital(1, plan, new Vector3(), new Quaternion());
+      let id = 2;
+      for (const s of splitCapital(cap, createRng(seed), () => id++)) assert.ok(buildSectionMesh(s.solids, s.colors, material, 'low').geometry.attributes.position.count > 0);
+    }
+  }
+});
+
+test('crippled, its maw takes no fighter in: one making for it breaks off and fights on', () => {
+  const { sim, cap } = ark();
+  const e = fightersOf(sim, cap).find((f) => f.role === 'skimmer');
+  e.dmg.hull = e.dmg.hullMax * 0.2;
+  e.dmg.shield = 0;
+  wait(sim, 0.1);
+  assert.ok(e.dock);
+  sim.skipWave();
+  wait(sim, 0.1);
+  assert.equal(cap.crippled, true);
+  assert.equal(e.dock, null);
+});
+
+test('the debug skip cripples it even with a pair waiting to grow back', () => {
+  const { sim, cap } = ark();
+  open(sim, cap, 0);
+  breakPart(sim, alive(cap, 'bay', 0)[0]);
+  wait(sim, ROOT_TIME + 1);
+  assert.equal(sim.raidStatus().job.waiting, true);
+  sim.skipWave();
+  assert.equal(cap.crippled, true);
+});
+
+test('every alarm of every capital has its count in words', () => {
+  for (const scramble of [SCRAMBLE, HIVE_SCRAMBLE]) {
+    for (const groups of scramble) {
+      const count = groups.reduce((n, g) => n + g.count, 0);
+      assert.ok(COUNT_WORDS[count], `${count}`);
+    }
+  }
 });

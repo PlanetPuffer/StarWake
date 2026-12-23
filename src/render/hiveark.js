@@ -8,8 +8,8 @@ import { HEART } from '../gen/hiveplan.js';
 
 /** A lump's height as a share of the flesh's radius, and the ribs' spacing along the ship. */
 const LUMP = 0.07, RIB_EVERY = 46, RIB = 0.07;
-/** The flesh tapers over this at each of its ends, to this share of its radius. */
-const END = 55, END_SHARE = 0.55;
+/** The flesh tapers over this at each of its ends, to the share of its radius its solid gives that end (`ends`, fore and aft). */
+const END = 40;
 /** Its veins and glows are drawn at these shares of their colour: the lights' material burns them up again. */
 const VEIN = 0.2, THROAT = 0.3, SPOT = 0.45;
 
@@ -28,8 +28,10 @@ function noise(a, b, wrap) {
 /** The flesh's radius on cylinder `spec` at `angle` round it and `z` along the ship. */
 function fleshRadius(spec, angle, z) {
   const [cx, , mid] = spec.center, from = mid - spec.half, to = mid + spec.half;
-  const near = Math.min(1, Math.max(0, Math.min(z - from, to - z) / END));
-  const taper = END_SHARE + (1 - END_SHARE) * Math.sqrt(near * (2 - near));
+  const taper = Math.min(...[z - from, to - z].map((gap, end) => {
+    const near = Math.min(1, Math.max(0, gap / END)), share = spec.ends[end];
+    return share + (1 - share) * Math.sqrt(near * (2 - near));
+  }));
   const lump = (noise((angle / (Math.PI * 2)) * 14, z / 34 + cx, 14) - 0.5) * 2 * LUMP;
   const rib = RIB * Math.max(0, Math.sin((z / RIB_EVERY) * Math.PI * 2)) ** 3;
   return spec.radius * taper * (1 + lump + rib);
@@ -85,6 +87,11 @@ export function fleshPieces(spec, sides, colors) {
   return [g];
 }
 
+/** The maw's ring, drawn rounded: its teeth are its plan's own (see HIVE_DETAIL.structure). */
+export const lipsPieces = ({ center, inner, outer }, sides, colors) => [
+  painted(new THREE.TorusGeometry((inner + outer) / 2, (outer - inner) / 2, 10, Math.max(20, sides)).translate(...center), colors.flesh),
+];
+
 const flesh = (plan) => plan.solids.filter((s) => s.part === 'flesh');
 
 /** A tube through `points`, `girth` round, in `color`. */
@@ -129,7 +136,6 @@ export const HIVE_DETAIL = {
     out.push(cord([new THREE.Vector3(0, roof, bz), new THREE.Vector3(0, roof + 26, bz + 2)], 1.6, colors.trim));
     out.push(cord([new THREE.Vector3(0, roof + 26, bz + 2), new THREE.Vector3(19, roof + 15, bz + 7), new THREE.Vector3(33, roof - 2, bz + 9)], 1.1, colors.trim)); // and its top hanging
     const lips = plan.solids.find((s) => s.part === 'lips'), [mx, my, mz] = lips.center, front = mz - lips.half;
-    out.push(painted(new THREE.TorusGeometry((lips.inner + lips.outer) / 2, (lips.outer - lips.inner) / 2, 10, Math.max(20, sides)).translate(mx, my, mz), colors.flesh));
     for (let k = 0; k < 14; k++) {
       const a = (k / 14) * Math.PI * 2, r = lips.inner + 5, long = 16 + 8 * hash(k, 9);
       const g = new THREE.ConeGeometry(3.2, long, 6).rotateX(-Math.PI / 2).rotateY(-Math.cos(a) * 0.3).rotateX(Math.sin(a) * 0.3);

@@ -34,15 +34,17 @@ export function createHive(cap, world) {
   }
 
   function regrow(twin) {
-    for (const old of sacs(twin)) {
+    const pair = sacs(twin), { place } = pair.find((p) => !p.burnt); // the one you broke: the pair pays as one, once
+    for (const old of pair) {
       const { kind, offset, normal, section, bay } = old.mount;
       const mount = mountOn({ kind, pos: offset.toArray(), normal: normal.toArray(), section, bay, twin }, []);
-      const part = world.addPart(cap, old.plan, mount, old.place); // its pay, once paid, is not paid again
+      const part = world.addPart(cap, old.plan, mount, place);
       part.dmg.hullMax *= REGROW_TOUGH;
       part.dmg.hull = part.dmg.hullMax;
       part.dmg.shieldMax *= REGROW_TOUGH;
       part.dmg.shield = part.dmg.shieldMax;
       cap.parts.splice(cap.parts.indexOf(old), 1); // the new one is on them already
+      old.regrownAs = part; // what watches it goes on with the new one (see breach.js)
       world.regrown(old, part);
       world.emit({ type: 'sacRegrown', capital: cap.id, id: part.id, pos: part.flight.position.clone() });
     }
@@ -62,6 +64,14 @@ export function createHive(cap, world) {
         broods.delete(twin);
         world.emit({ type: 'rootBurned', capital: cap.id, pos: part.flight.position.clone() });
         return;
+      }
+    },
+    /** Every pair that could still grow back does so now (the debug skip, which then breaks them: see world.js). */
+    regrowAll() {
+      for (const [twin, b] of broods) {
+        if (b.root) continue; // bared: the skip burns it
+        regrow(twin);
+        broods.delete(twin);
       }
     },
     step(dt) {

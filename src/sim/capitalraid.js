@@ -145,7 +145,11 @@ export function stepsOf(cap, s) {
       const key = p.mount.twin ?? p;
       things.set(key, (things.get(key) ?? true) && !p.alive && !p.growing); // a sac that can yet grow back is not down
     }
-    if (things.size) out.push({ id, role, down: [...things.values()].filter(Boolean).length, total: things.size });
+    if (!things.size) continue;
+    const down = [...things.values()].filter(Boolean).length;
+    // With none of them standing and not all down, they are a living capital's growing back: nothing to shoot yet.
+    const waiting = down < things.size && !cap.parts.some((p) => p.alive && p.role === role && sectionOf(p) === s);
+    out.push({ id, role, down, total: things.size, ...(waiting && { waiting }) });
   }
   return out;
 }
@@ -221,8 +225,8 @@ export function raidJob(cap, from) {
     if (d < near) [best, near] = [s, d];
   });
   if (best === null) return null;
-  const { id, down, total } = jobOf(cap, best);
-  return { section: best, name: cap.plan.sections[best].name, id, down, total };
+  const { role, ...job } = jobOf(cap, best);
+  return { section: best, name: cap.plan.sections[best].name, ...job };
 }
 
 /**
@@ -245,7 +249,8 @@ export function raidMarks(cap, from, out = []) {
     for (const p of cap.parts) if (p.alive && (p.role === 'coupling' || p.role === 'forge')) out.push(p);
     return out;
   }
-  const engaged = cap.engaged !== null && !cap.fallen.has(cap.engaged) ? cap.engaged : null;
+  // A section with nothing to break until its sacs grow back holds no marks to itself: the others show theirs.
+  const engaged = cap.engaged !== null && !cap.fallen.has(cap.engaged) && !jobOf(cap, cap.engaged)?.waiting ? cap.engaged : null;
   for (let s = 0; s < cap.plan.sections.length; s++) {
     if (cap.fallen.has(s) || (engaged !== null && s !== engaged)) continue;
     const job = jobOf(cap, s);
@@ -269,8 +274,8 @@ export function raidMarks(cap, from, out = []) {
  * there nor an objective drawn there: a raid is a solo sector), never a planet sector, while the run has met (and the
  * cards beside it hold, `drawn`) fewer than CAPITAL_RAIDS_MOST (`raids` counts both) and none of the cards beside it
  * holds one, with CAPITAL_RAID_ODDS from `rng` (drawn for every card, so one card's draw never shifts another's). Only a side in
- * CAPITALS has one, and an unaligned pilot meets only those in UNALIGNED_MEETS: a Compact pilot meets the Bastion, a
- * Hegemony or an unaligned pilot the Meridian.
+ * RAIDED has one, never your own, and an unaligned pilot meets only those in UNALIGNED_MEETS: a Compact pilot meets the
+ * Bastion or the Hive-ark, a Hegemony pilot the Meridian or the Hive-ark, an unaligned pilot the Meridian.
  */
 export function raidCard(rng, { k, mix, side, territory, planet, raids, drawn = 0, slot = null }) {
   const roll = rng.next();

@@ -3873,7 +3873,7 @@ export function createSim({
     const pay = (battle ? battlePay : capitalPay)(sim.sector ?? 1); // a battle's capital its share of the battle's pay
     cap.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / paidParts(cap).reduce((n, p) => n + POINTS[p.role], 0);
     cap.partsPaid = 0; // what its parts have paid, to you or your side's fleet (see payPlace)
-    if (cap.plan.living) cap.hive = createHive(cap, { emit, addPart, withdraw: withdrawPart, regrown: regrownPart });
+    if (cap.plan.living) cap.hive = createHive(cap, { emit, addPart: pinGrown, withdraw: withdrawPart, regrown: regrownPart });
     settle(cap);
   }
 
@@ -6266,8 +6266,16 @@ export function createSim({
 
   /** Debug: capital `cap` crippled, unscored: every part but its engines down. */
   function crippleNow(cap) {
+    cap.hive?.regrowAll();
     for (const p of cap.parts) if (p.alive && p.role !== ENGINE) destroy(p, null);
     compactEnemies();
+  }
+
+  /** A part a living capital grows mid-fight (a root, a sac back), idle as one it arrived with would be. */
+  function pinGrown(host, plan, mount, place) {
+    const part = addPart(host, plan, mount, place);
+    part.idle = IDLE_PARTS.has(part.role);
+    return part;
   }
 
   /** A capital's part `part` is gone without being broken (a Hive-ark's root drawn back). */
@@ -6372,11 +6380,15 @@ export function createSim({
     const cap = fleet.cap;
     if (!e.dock) {
       if (e.dmg.hull > RETREAT_AT * e.dmg.hullMax) return;
-      const bay = fleet.mend ?? nearestBay(fleet, e.flight.position);
+      const bay = (!cap.crippled && fleet.mend) || nearestBay(fleet, e.flight.position);
       if (!bay) return;
       e.dock = { cap, bay, phase: 'approach', point: new Vector3() };
       interrupt(e); // a charge or a lunge broken off
       emit({ type: 'fighterRetreat', id: e.id, capital: cap.id, pos: e.flight.position.clone() });
+    }
+    if (cap.crippled && e.dock.bay.slot) { // the maw takes no more in
+      e.dock = null;
+      return;
     }
     const d = e.dock, slot = d.bay.slot ?? cap.plan.bays[d.bay.part.mount.bay];
     if (inBay(cap, slot, e.flight.position, 0)) {

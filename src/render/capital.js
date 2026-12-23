@@ -18,7 +18,7 @@
 // shields wears a sleeve (see shield.js), a draw of its own. Where its last parts broke it burns (see breach.js), in the
 // draws it has.
 import * as THREE from 'three';
-import { HIVE_DETAIL, buildTendrils, createBreath, fleshPieces, tendrilMaterial } from './hiveark.js';
+import { HIVE_DETAIL, buildTendrils, createBreath, fleshPieces, lipsPieces, tendrilMaterial } from './hiveark.js';
 import { addFill, FILL_FACING } from './fill.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../sim/capital.js';
@@ -144,7 +144,7 @@ function solidPieces(spec, sides, colors) {
   const color = { core: colors.bay, spoke: colors.trim, engine: colors.trim, nozzle: colors.trim, bridge: colors.trim, turret: colors.gun, keel: colors.trim, forge: colors.forge }[spec.part] ?? colors.hull;
   if (spec.part === 'barrels') return barrelPieces(spec, sides, colors);
   if (spec.part === 'flesh') return fleshPieces(spec, sides, colors);
-  if (spec.part === 'lips') return []; // drawn rounded, with its teeth (see hiveark.js)
+  if (spec.part === 'lips') return lipsPieces(spec, sides, colors);
   if (spec.part === 'spoke') return [seat(paint(block(spec.half[0], spec.half[1], spokeEnd(spec)), color), spec)];
   if (spec.part === 'core') return [seat(paint(block(spec.half[0], spec.half[1] - LAYER, spec.half[2] - LAYER), color), spec)];
   if (spec.type === 'box') return [seat(paint(block(...spec.half), color), spec)];
@@ -530,7 +530,8 @@ export function capitalSwatches() {
   const windows = new THREE.Mesh(box, windowMaterial('meridian', { window: 0xffffff }, 0, uniforms)), bays = new THREE.Mesh(box, bayMaterial(uniforms));
   const lamps = buildLamps([{ pos: [0, 0, 0], color: 0xffffff, size: 1, kind: 0, phase: 0, bay: -1 }], uniforms, 0);
   const flames = new THREE.InstancedMesh(flameGeometry(), flameMaterial(new THREE.Color(1, 1, 1)), 1);
-  object.add(hull, doors, lights, windows, bays, lamps, flames, sleeve);
+  const trailing = new THREE.BufferGeometry().copy(box).setAttribute('aAlong', new THREE.BufferAttribute(new Float32Array(box.attributes.position.count * 2), 2));
+  object.add(hull, doors, lights, windows, bays, lamps, flames, sleeve, new THREE.Mesh(trailing, tendrilMaterial()));
   return {
     object,
     dispose() {
@@ -757,7 +758,7 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
     if (breath) mesh.add(breath.mesh);
     if (shield) mesh.add(shield.mesh);
     drawn.set(cap.id, {
-      shield, breath,
+      shield, breath, sway: cap.plan.living ? mesh.getObjectByName('tendrils').material.userData.uSway : null,
       cap, mesh, life: createLife(cap, mesh.userData.uniforms, { atRest }), flame: flameLength(cap.flight.velocity.length(), 0, CRUISE), seen: null, engines: null, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
       streaks: null, carry: [0, 0, 0], left: null, // the view's time it jumped away (see sim/finisher.js)
     });
@@ -802,8 +803,7 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
         d.life.step(sim, time, quality, pulse);
         d.shield?.step(dt, time, cap.side === sim.ship?.side ? OWN_SHARE : 1);
         if (cap.plan.living) {
-          const sway = mesh.getObjectByName('tendrils').material.userData.uSway;
-          if (!cap.crippled) sway.value = time; // crippled, it drifts, limp
+          if (!cap.crippled) d.sway.value = time; // crippled, it drifts, limp
           mesh.userData.lights.color.setScalar(GLOW_BOOST * (cap.crippled ? 0.35 : 0.85 + 0.25 * Math.sin(time * 1.3))); // its veins pulse, slowly, and dim
           d.breath?.set(sim.finisher?.cap === cap && !sim.finisher.over ? sim.finisher.time : null);
         }

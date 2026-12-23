@@ -494,11 +494,22 @@ const planOf = (id) => CAPITAL_PLANS[id] ?? planRole(createRng(0), id, buildersO
  * A host's kinds of part (a boss's, a machine's), in the order the sim adds them (see bossparts.js), then the shards it
  * shatters into, if it does (see shatter.js); each with what it is and its weaknesses. None for a ship with no mounts.
  */
+/** What a design calls, and says of, a part it shares with others, where theirs is not true of it. */
+const PARTS_OF = Object.freeze({
+  hiveark: Object.freeze({
+    pdturret: { name: 'Spitter', description: "One of the Hive-ark's rooted acid guns. It goes dark with its section's nerve knot." },
+    emitter: { name: 'Veil gland', description: 'One of the pair that keeps the membrane over a section. While one stands, the sacs, nerve knot and spitters there take no damage.' },
+    firenode: { name: 'Nerve knot', description: "The knot that drives a section's spitters. Destroying it silences them at once." },
+    bay: { name: 'Sac', description: 'It sends out skimmers and fusions, a pair to a root. Burst, it grows back unless its root is burned.' },
+    engine: { name: 'Bladder', description: 'One of the bladders that move it. Each one burst slows it and its turn; with all of them burst it stops dead.' },
+  }),
+});
+
 function partsOf(id) {
   const shards = ROLE_STATS[id]?.shatter?.into, plating = ROLE_STATS[id]?.plating?.into;
   const plan = planOf(id);
   const roles = [...new Set(bossParts(plan, 0).map((p) => p.role)), ...(shards ? [shards] : []), ...(plating ? [plating] : [])];
-  return roles.map((role) => ({ role, ...ENTRIES[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
+  return roles.map((role) => ({ role, ...ENTRIES[role], ...PARTS_OF[id]?.[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
 }
 
 /** What a boss's page says of its hull (see staying.js): that it hardens, how that shows, and where it seals. */

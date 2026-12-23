@@ -22,13 +22,15 @@ export const MAW = Object.freeze({ center: Object.freeze([0, -30, -395]), half: 
 export const HEART = Object.freeze([0, -30, -366]);
 
 /** The flesh: cylinders along the ship, each its middle's height, radius and ends. */
+// `ends`: the share of its radius each end (fore, aft) is drawn in to: less where it shows, near whole where another
+// takes over, so that what you see stays what you hit.
 const FLESH = Object.freeze([
-  { x: 0, y: -30, from: -360, to: -140, radius: 105 },
-  { x: 0, y: -40, from: -150, to: 150, radius: 125 },
-  { x: 0, y: -28, from: 135, to: 345, radius: 108 },
-  { x: 0, y: -10, from: 330, to: 412, radius: 70 },
-  { x: 105, y: SAC_Y, from: -260, to: 260, radius: 62 },
-  { x: -105, y: SAC_Y, from: -260, to: 260, radius: 62 },
+  { x: 0, y: -30, from: -360, to: -140, radius: 105, ends: [0.7, 0.9] },
+  { x: 0, y: -40, from: -150, to: 150, radius: 125, ends: [0.9, 0.9] },
+  { x: 0, y: -28, from: 135, to: 345, radius: 108, ends: [0.9, 0.9] },
+  { x: 0, y: -10, from: 330, to: 412, radius: 70, ends: [0.9, 0.7] },
+  { x: 105, y: SAC_Y, from: -260, to: 260, radius: 62, ends: [0.7, 0.7] },
+  { x: -105, y: SAC_Y, from: -260, to: 260, radius: 62, ends: [0.7, 0.7] },
 ]);
 
 const sectionOf = (z) => (z < -135 ? 0 : z > 135 ? 2 : 1);
@@ -80,8 +82,8 @@ function solids() {
   return [
     box('oldhull', [0, 40, 20], [48, 48, 380]),
     box('bridge', [0, 118, 170], [18, 30, 28]),
-    ...FLESH.map((f) => tube('flesh', [f.x, f.y, (f.from + f.to) / 2], f.radius, (f.to - f.from) / 2)),
-    { type: 'ring', part: 'lips', center: [0, -30, -405], inner: 40, outer: 80, half: 30, turn: null },
+    ...FLESH.map((f) => ({ ...tube('flesh', [f.x, f.y, (f.from + f.to) / 2], f.radius, (f.to - f.from) / 2), ends: f.ends })),
+    { type: 'ring', part: 'lips', center: [0, -30, -405], inner: 40, outer: 80, half: 20, turn: null },
   ];
 }
 

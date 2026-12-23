@@ -815,7 +815,7 @@ function spawnBossAhead(role) {
 function warpCapitalAhead() {
   const p = sim.player;
   if (!p.alive) return;
-  if (sim.ship.side && !CAPITALS[sim.ship.side]) { // the Bloom has no capital ship yet (the Hive-ark is capital ships PR 5)
+  if (sim.ship.side && !CAPITALS[sim.ship.side]) { // a Bloom pilot has no capital of their own yet (capital ships PR 5's second PR)
     hud.debug(`THE ${SIDES[sim.ship.side].short.toUpperCase()} HAS NO CAPITAL SHIP`);
     return;
   }

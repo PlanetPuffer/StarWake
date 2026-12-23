@@ -420,6 +420,8 @@ test('a planet sector\'s space waves are less work than an ordinary sector\'s of
 // and the step into one from that rival's space the sector before is no wall.
 // The Hive-ark is met where the map drew the Bloom's slot, its card holding the Bloom's space (see capitalraid.js raidCard).
 const BLOOM_CARD = Object.freeze({ territory: Object.freeze({ kind: 'rival', sides: Object.freeze(['bloom']) }), mix: SOLO });
+/** What a pilot can fly into a Hive-ark's card from: its rival's space, or the open space its slot otherwise is. */
+const BLOOM_FROM_HELD = (side) => [heldBy(side, 'rival1', SOLO), heldBy(side, 'open', SOLO)];
 const raidersOf = (side) => [...territoriesOf(side), ...(SIDE_IDS.includes(side) ? [BLOOM_CARD] : [])]
   .filter((h) => !isSquad(h) && h.territory.kind === 'rival' && raidCapital(side, h.territory.sides[0]));
 
@@ -441,7 +443,8 @@ for (const side of PILOTS) {
           const band = s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
           assert.ok(x(m.attrition, ref.attrition) <= band.attrition, `sector ${s}: attrition ${x(m.attrition, ref.attrition).toFixed(2)}×`);
           assert.ok(x(m.killTime, ref.killTime) <= band.killTime, `sector ${s}: kill time ${x(m.killTime, ref.killTime).toFixed(2)}×`);
-          const before = cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held, you: side }), boss: 0 }).attrition;
+          const from = held === BLOOM_CARD ? BLOOM_FROM_HELD(side) : [held]; // the Bloom's space is off the route
+          const before = Math.min(...from.map((h) => cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: h, you: side }), boss: 0 }).attrition));
           assert.ok(m.attrition / before <= BANDS.step, `sector ${s}: a wall from ${named(held)} (${((m.attrition / before - 1) * 100).toFixed(1)}%)`);
           if (s > CAPITAL_RAID_FROM) assert.ok(m.attrition / raidCost(s - 1, maxed, holder, { side }).attrition <= stepBand(true), `sector ${s}: a wall from the raid before`);
           if (s === 8) assert.ok(x(st.attrition, ref.attrition) >= BANDS.upgrades, `upgrades matter: stock sector 8 at ${x(st.attrition, ref.attrition).toFixed(2)}×`);

@@ -952,7 +952,8 @@ export function raidGoal(raid) {
   if (raid.finisher && !raid.finisher.over) return finisherGoal(raid.finisher);
   if (raid.finisher?.over === 'finished') return `${CAPITAL_NAMES[raid.design]} BREAKING UP`;
   if (raid.crippled || !raid.job) return `${CAPITAL_NAMES[raid.design]} CRIPPLED`;
-  const { name, id, down, total } = raid.job;
+  const { name, id, down, total, waiting } = raid.job;
+  if (waiting) return `${name} · ITS SACS ARE GROWING BACK`;
   const asks = (raid.design === 'hiveark' && HIVE_WORDS.asks[id]) || STEP_ASKS[id](total);
   return `${name} · ${asks}${total > 1 ? ` · ${down} OF ${total}` : ''}`;
 }
