@@ -440,6 +440,15 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - One drone's shot sounds for the pack: enough, or too little?
 - A rival calling you out one on one: the pack holds off. Is that what you expect?
 
+## The Shepherd's perks (side ships PR 2)
+
+- Fly each pair in turn: can you tell from the chase view which one you chose? The drones are small, and the pictures
+  show them best against dark sky.
+- Finish the job and Picket: is a pack that fights on after you let go a help, or does it take the fight from you?
+- Wingman's mind: does "your target is a hint" feel like a wingman, or like a pack that will not listen?
+- Pack tactics: do the drones read as spread over the enemies, and does one breaking off to your side show?
+- The drones hit much softer once taught (−30% to −50% in all): does a perk still feel like a gain?
+
 ## The Ironclad (side ships PR 3)
 
 - Fly it for the Hegemony: do the turrets read as yours, firing from the flanks and never ahead? Do the charges' spray

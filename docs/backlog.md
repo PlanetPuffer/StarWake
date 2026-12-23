@@ -1918,6 +1918,13 @@ it), and add new deferred findings here in the PR that defers them.
 - **The model's pack term is not what the sim lands** (the model's gun lands every shot); the sim share is measured by
   `node tests/tools/sideships.mjs sim` and no test holds it.
 
+## The Shepherd's perks (side ships PR 2)
+
+- **No test holds the sim's lift of a perk**: `node tests/tools/sideships.mjs sim --perks` measures it, and the model's
+  `PACK_PERKS` (curvekit.js) is set from it by hand. A change to how the pack picks should be measured again.
+- **The model does not see what a taught pack takes off you**: its `taken` is the design's 1 to 2 per cent, the sim's more.
+- **A taught pack fights by itself far more in a squadron duel**, where your own aim lands least (its share was already high).
+
 ## Boss offence PR 5 (the ringfort, damage past sector 6)
 
 - No ceiling on the strafer's hull a minute but the leviathan's; see the spec's "Built: PR 5" for what each would need.

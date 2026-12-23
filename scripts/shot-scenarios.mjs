@@ -3245,7 +3245,8 @@ export const SCENARIOS = {
     describe: "what the Shepherd's perks teach its pack: the dock's sheet and mastery, then the pack with none, each perk alone and three together, firing at the middle of three darts and 3 s after letting go, one that shot you off to the right",
     steps: ({ sector }) => [
       { click: '#screen' }, { call: FLY_SHEPHERD }, { call: `(() => { starwake.progress.mastery.shepherd = { points: 100, perks: ['a', 'b', 'a'] }; return 'mastered'; })()` },
-      { click: SIDE_CHOICE('compact') }, { wait: 600 }, { click: '#dock-tab-loadout' }, { wait: 600 }, { shot: 'dock' }, { click: '#dock-tab-shop' }, { wait: 600 }, { shot: 'dock-shop' },
+      { click: SIDE_CHOICE('compact') }, { wait: 600 }, { click: '#dock-tab-loadout' }, { wait: 600 }, { shot: 'dock' }, { click: '#dock-tab-shop' }, { wait: 600 }, { click: '.shop-cat[data-cat="ships"]' }, { wait: 600 },
+      { call: `(() => { [...document.querySelectorAll('.mastery')].find((m) => m.offsetParent).scrollIntoView({ block: 'center' }); return 'mastery'; })()` }, { shot: 'dock-mastery' },
       ...launchFromDock(sector), ...invincible,
       // A sky with few rocks, and nobody but the darts.
       { call: JUMP(sector, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, sectorSeed: seedFor('nebula', 4285) }), 'true') },

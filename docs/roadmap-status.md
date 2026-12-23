@@ -177,7 +177,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | Piece | State |
 |---|---|
 | PR 1 the side-only ship rule, the Shepherd (Compact drone carrier) | merged #330 |
-| PR 2 the Shepherd's perks (Finish the job or Picket; Guard or Hunt; Wingman's mind or Pack tactics) | next |
+| PR 2 the Shepherd's perks (Finish the job or Picket; Guard or Hunt; Wingman's mind or Pack tactics) | built in PR #NNN |
 | PR 3 the Ironclad (Hegemony turret ship, its automatic broadside, its six perks) | merged #337, with energy batteries (the owner's word, 2026-12-23) |
 | The Bloom's side ship | later; not designed |
 
@@ -262,7 +262,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    side ships (the Shepherd is built, #330).
 
 **Left, about 10 PRs, all of approved specs** (counted 2026-12-23, after #347). Building: the table above. Not started, and
-free to: hangar command PR 3 (named pilots and the shuttle); the Shepherd's perks; the Nightjar; capital raid PR 4 (the
+free to: hangar command PR 3 (named pilots and the shuttle); the Nightjar; capital raid PR 4 (the
 finishers in the fleet battle); the Bloom's descent PR 1; buying ships from the Hive-ark's maw. Fleet war builds 5
 and 6 wait until the owner has played build 4. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
 four rosters together: 75 to 76%); the maelstrom, near unwinnable for a pilot who dodges half its fire.
