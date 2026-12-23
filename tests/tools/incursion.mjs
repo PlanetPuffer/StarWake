@@ -1,6 +1,6 @@
 // Bloom incursions against their bands, in a few minutes, for tuning their sizes (INCURSION_WAVES in src/sim/run.js):
-// for each pilot (unaligned, Compact, Hegemony), each ship it flies and, with --gear, each gear fit, new primary and
-// ability, sectors 1-15 as boss sectors and boss-less ones: the most attrition and boss-sector kill time against the
+// for each pilot (unaligned, Compact, Hegemony), each ship it flies and, with --gear, each gear fit, new primary,
+// the penetration missile and each ability, sectors 1-15 as boss sectors and boss-less ones: the most attrition and boss-sector kill time against the
 // incursion's ceilings and where, the stock sector 8, the gunned sector 12 (both shapes) and the boss-less clear over
 // the boss sector's. --brief: each pilot's worst of each over all its loadouts, and who. tests/curve.test.js stays the
 // authority.
@@ -37,6 +37,7 @@ function loadouts(side) {
     armed(rankFor([primary, fit.shield, fit.secondary, fit.ability].filter(Boolean)))]);
   for (const [primary, fit] of GEAR_FITS[side]) fitted([primary, ...Object.values(fit)].join(' + '), primary, fit);
   for (const primary of PRIMARY_FITS[side]) fitted(primary, primary, {});
+  fitted('penetrator', 'pulse', { secondary: 'penetrator' });
   for (const ability of abilitiesOf(side)) fitted(ITEMS[ability].name, 'pulse', { ability });
   return loads;
 }

@@ -438,7 +438,7 @@ function grownMix(raiders, found, growth) {
 // Bloom space (the creature expansion, §4): an infestation, not a navy. Its waves are the Bloom's own fighters, the
 // skimmers, and its fusions (fusion.js), which field the raider roles (see bloomRaiders); and the existing creatures
 // together whatever the field (BLOOM_CREATURES, each from its sector as in a field's mix), grown out of the skimmers',
-// darts' and strafers' shares by INCURSION_CREATURES. The fusions' share of the raider part is flat in an incursion
+// darts' and strafers' shares by the incursion's `creatures` (INCURSION_WAVES). The fusions' share of the raider part is flat in an incursion
 // (INCURSION_WAVES) and fusionShare in a border, where the Bloom's raider groups are skimmer shoals and fusions (see
 // planWaves).
 /**
@@ -459,14 +459,11 @@ export const FUSION_HOSTS = Object.freeze([...SIDE_IDS, 'rogue']);
 const bloomRaiders = (s, fusions) => [['skimmer', 1 - fusions], ...MIXES[Math.min(s, MIXES.length) - 1].map(([role, p]) => [role, p * fusions])];
 
 /**
- * What Bloom space's creatures' shares are multiplied by at every sector: the fields' mix shift at sector 12, from the
- * first incursion on. Growing with the sector as the fields' does (see mixShift), a mix this full of creatures stepped up
- * past the 8% a sector may (9–12% at sectors 8 and 12).
+ * Sector `s`'s role odds in Bloom space (see bloomRaiders), the fusions' share of its raider part `fusions`, the
+ * creatures' shares multiplied by `creatures` (see INCURSION_WAVES).
  */
-export const INCURSION_CREATURES = 1.3;
-
-/** Sector `s`'s role odds in Bloom space (see bloomRaiders), the fusions' share of its raider part `fusions`. */
-export const bloomMix = (s, fusions = fusionShare(s)) => grownMix(bloomRaiders(s, fusions), arrived(BLOOM_CREATURES, s), INCURSION_CREATURES);
+export const bloomMix = (s, fusions = fusionShare(s), creatures = INCURSION_WAVES.unaligned.creatures) =>
+  grownMix(bloomRaiders(s, fusions), arrived(BLOOM_CREATURES, s), creatures);
 
 /**
  * Bloom space is crowded with smaller, softer things: its waves weigh this many times a human side's (WAVE_WEIGHT)…
@@ -479,16 +476,19 @@ export const BLOOM_SWING = 0.4;
 export const CLUMP_ODDS = 0.5;
 /**
  * How a Bloom incursion is planned for the pilot flying (the incursion design, §4; by side id, else `unaligned`):
- * `bodies`, what BLOOM_BODIES is multiplied by, and `fusions`, the fusions' share of the raider part at every sector (a
- * share that grew with the sector stepped up past 8%). These are where every band holds under the incursion's ceiling
+ * `bodies`, what BLOOM_BODIES is multiplied by; `fusions`, the fusions' share of the raider part; and `creatures`, what
+ * the creatures' shares are multiplied by. The last two are the same at every sector: growing with it as the fields' mix
+ * shift does (see mixShift), a mix this full of creatures stepped up past the 8% a sector may (9–12% at sectors 8 and
+ * 12), so 1.3, the fields' shift at sector 12, holds from the first incursion on. These are where every band holds under the incursion's ceiling
  * (tests/curve.test.js; tune with tests/tools/incursion.mjs, hence not frozen). The Hegemony's kinetic guns cut the
- * Bloom's flesh fast enough to fall under the gunned floor and the upgrades floor, so their incursions are more fusions
- * and fewer bodies, for the pulse blasters' kill time.
+ * Bloom's flesh fast enough to fall under the gunned floor and the upgrades floor, so their incursions are more fusions,
+ * fewer creatures and fewer bodies: with the creatures at 1.3, no size held both the gunned floor (on the Ricochet gun)
+ * and the ceiling (with the penetration missile).
  */
 export const INCURSION_WAVES = {
-  unaligned: { bodies: 1, fusions: 0.4 },
-  compact: { bodies: 1, fusions: 0.4 },
-  hegemony: { bodies: 0.83, fusions: 0.575 },
+  unaligned: { bodies: 1, fusions: 0.4, creatures: 1.3 },
+  compact: { bodies: 1, fusions: 0.4, creatures: 1.3 },
+  hegemony: { bodies: 0.81, fusions: 0.655, creatures: 1.15 },
 };
 export const INCURSION_EARLY = 1.02; // bodies again before BORDER_FROM, or the Hegemony's step from sector 6 to 7 is 9%
 /**
@@ -692,8 +692,8 @@ export function planWaves(rng, s, environment = null, {
 } = {}) {
   const bloom = bloomHeld(territory);
   const refill = you === 'bloom' && territory?.kind === 'border'; // a Bloom pilot's border: the creatures' room the navies', and fuller (see below)
-  const sized = bloom ? INCURSION_WAVES[you ?? 'unaligned'] ?? { bodies: 1, fusions: fusionShare(s) } : null; // the fallback a Bloom pilot's: the route sends none there
-  const roles = bloom ? bloomMix(s, sized.fusions) : roleMix(s, refill ? null : environment, shift.creatures, waveSides(territory));
+  const sized = bloom ? INCURSION_WAVES[you ?? 'unaligned'] ?? { bodies: 1, fusions: fusionShare(s), creatures: INCURSION_WAVES.unaligned.creatures } : null; // the fallback a Bloom pilot's: the route sends none there
+  const roles = bloom ? bloomMix(s, sized.fusions, sized.creatures) : roleMix(s, refill ? null : environment, shift.creatures, waveSides(territory));
   const total = waveCount(s, { spaceWaves });
   const waves = [];
   const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites

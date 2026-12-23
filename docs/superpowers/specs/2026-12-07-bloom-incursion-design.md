@@ -135,11 +135,15 @@ in an incursion: the creatures' shares are the fields' sector-12 mix shift from 
 and the fusions' share is flat. An incursion's own mix shift is therefore nil past the second lone elite; the mix-shift
 band is the curve's and the route-wide figures', which leave incursions out.
 
-| Pilot | Bodies (of an ordinary sector's) | Fusions' share of the raiders | Why |
-|---|---|---|---|
-| Compact | ×1.30 | 0.40 | holds |
-| Unaligned | ×1.30 | 0.40 | holds |
-| Hegemony | ×1.079 | 0.575 | kinetic guns cut Bloom flesh: at the built shape the needle gun read 0.745× of the gunned floor's 0.9× and 2.85× of the upgrades floor's 3× |
+| Pilot | Bodies (of an ordinary sector's) | Fusions' share of the raiders | Creatures' shares | Why |
+|---|---|---|---|---|
+| Compact | ×1.30 | 0.40 | ×1.30 | holds |
+| Unaligned | ×1.30 | 0.40 | ×1.30 | holds |
+| Hegemony | ×1.053 | 0.655 | ×1.15 | kinetic guns cut Bloom flesh: at the built shape the needle gun read 0.745× of the gunned floor's 0.9× and 2.85× of the upgrades floor's 3× |
+
+The Hegemony's was ×1.079, 0.575 and ×1.30 until the penetration missile landed (#329): with it fitted their attrition
+read 1.815× of 1.8×, and no size or fusions' share at ×1.30 creatures held both that and the Ricochet gun's gunned
+floor (75 pairs measured), so their creatures are fewer too.
 
 Every pilot has 2% more before sector 7 (`INCURSION_EARLY`), for the Hegemony's step from 6 to 7. An unaligned pilot's
 border with the Bloom weighs 0.96 of another border's (`UNALIGNED_BLOOM_BORDER`): the Hegemony's read a kill time of
@@ -156,10 +160,10 @@ Closest (each the worst across flights, primaries, gear and abilities):
 | Pilot | Attrition, sector 12 | Kill time | Gunned (floor 0.9×) | Upgrades (floor 3×) |
 |---|---|---|---|---|
 | Unaligned | 1.669× of 1.8× | 1.965× of 2× | 1.240× | 5.55× |
-| Compact | 1.694× of 1.8× (Shepherd) | 1.871× of 2× | 1.238× (Phase blink) | 5.50× |
-| Hegemony | 1.788× of 1.8× | 1.921× of 2× | 0.904× (Ricochet gun) | 3.35× (mass driver + siege mortar) |
+| Compact | 1.694× of 1.8× (Shepherd) | 1.878× of 2× (penetration missile) | 1.227× (penetration missile) | 5.40× |
+| Hegemony | 1.794× of 1.8× (penetration missile) | 1.864× of 2× | 0.906× (Ricochet gun) | 3.36× (mass driver + siege mortar) |
 
-The step within incursions is at most 7.3% (of 8%). A boss-less incursion's waves reach 1.92× for the Hegemony; as for
+The step within incursions is at most 7.8% (of 8%). A boss-less incursion's waves reach 1.92× for the Hegemony; as for
 every sector, a boss-less one is held by its clear time against its boss version (×0.29 of at most ×1.1), not by the
 ceilings.
 
