@@ -3,13 +3,15 @@
 // rivalsquad.js), answering a mate's call, and the end. It reads the sim and writes `sim.duel` and its own orders on
 // your mates; the world (world.js) does what moves or pays, through `world`.
 import { Vector3 } from 'three';
-import { DUEL, judge } from './duel.js';
-import { SQUAD, createSide, gain, lose, rout, stepNerve } from './squad.js';
+import { DUEL, DUEL_NERVE, judge } from './duel.js';
+import { SQUAD, createSide, fallingBack, gain, lose, recall, recover, rout, stepNerve } from './squad.js';
+import { rallyPoint } from './rivalsquad.js';
 import { forwardOf } from './flight.js';
 import { arriving } from './hyperspace.js';
 
 /** Their squadron arrives no nearer the arena's edge than this. */
 const EDGE = 150;
+
 /** An end waits at most this long for those breaking off to jump. */
 const CLOSING = SQUAD.leave + 2;
 /**
@@ -34,6 +36,7 @@ export function createDuelFight(sim, world, { mates, theirs }) {
   const shipOf = (id) => sim.wing.find((w) => w.alive && w.mate?.id === id) ?? null;
   const flies = (w) => w.side === sim.player.side && !w.taken && !arriving(w);
   const theirShips = () => state.squad.ships.filter((e) => e.alive && e.side === e.pilot.side && !e.fusion);
+  const friends = []; // the ships one falling back makes for, gathered afresh each time
 
   /** The half wave is down: the seconds to form up start. */
   function formUp() {
@@ -48,8 +51,8 @@ export function createDuelFight(sim, world, { mates, theirs }) {
     const at = ahead.clone().multiplyScalar(DUEL.range).add(f.position);
     if (at.length() > world.arena - EDGE) at.setLength(world.arena - EDGE);
     state.squad = world.spawnFlight(theirs, at, world.facing(at, f.position));
-    state.theirs = state.squad.side;
-    state.ours = createSide(mates.map((m) => m.id).filter((id) => shipOf(id)));
+    state.theirs = state.squad.side = createSide(state.squad.ships.map((e) => e.id), DUEL_NERVE); // a duel holds by its own rules
+    state.ours = createSide(mates.map((m) => m.id).filter((id) => shipOf(id)), DUEL_NERVE);
     sim.phase = 'duel';
     openWayOut();
   }
@@ -74,6 +77,7 @@ export function createDuelFight(sim, world, { mates, theirs }) {
     for (const id of state.ours.leaving.keys()) if (!shipOf(id)) state.ours.leaving.delete(id);
     for (const id of state.mates.map((m) => m.id)) {
       const w = shipOf(id);
+      if (w) w.rally = null;
       if (!w || !flies(w)) continue;
       members.push({
         id, hull: w.dmg.hull / w.dmg.hullMax, stubborn: w.flying.habit === 'stubborn',
@@ -81,6 +85,23 @@ export function createDuelFight(sim, world, { mates, theirs }) {
       });
     }
     const r = stepNerve(state.ours, members, dt);
+    for (const [id, fell] of state.ours.fallen) { // behind their own, holding fire (see wing.js)
+      const w = shipOf(id);
+      if (!w || !flies(w) || !fallingBack(state.ours, id)) continue;
+      friends.length = 0;
+      if (sim.player.alive) friends.push(sim.player);
+      for (const m of state.mates) {
+        const o = shipOf(m.id);
+        if (o && flies(o) && !state.ours.leaving.has(m.id) && !fallingBack(state.ours, m.id)) friends.push(o);
+      }
+      w.rally = rallyPoint(w, friends, theirShips(), w.rallyAt ??= new Vector3());
+      w.pilot.breakT = fell.left; // one clock for both, stunned or not; they say they are back as it runs out (see the world's mateMoves)
+      recover(state.ours, w.dmg, dt);
+    }
+    for (const id of r.fell) {
+      const w = shipOf(id);
+      if (w) world.pulls(w);
+    }
     for (const [id, left] of state.ours.leaving) { // turned away, holding fire, till they jump
       const w = shipOf(id);
       if (!w) continue;
@@ -110,9 +131,15 @@ export function createDuelFight(sim, world, { mates, theirs }) {
 
   /** Those breaking off gone: the gate, and a win's pay. */
   function settle() {
+    recall(state.ours); // nothing steps the duel from here
     for (const m of state.mates) { // one still turning away as the wait ran out goes now
       const w = shipOf(m.id);
-      if (w?.leaving) world.warpOut(w);
+      if (!w) continue;
+      if (w.leaving) world.warpOut(w);
+      else if (state.ours.fallen.has(m.id)) {
+        w.rally = null;
+        w.pilot.breakT = 0;
+      }
     }
     if (state.over === 'won') world.pay();
     if (state.over !== 'lost') {

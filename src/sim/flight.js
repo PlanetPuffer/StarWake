@@ -213,6 +213,16 @@ function fly(s, c, p, dt, yawScale, authority, align, brakeTo) {
   const braking = c.brake === true;
   stepBoost(s, c.boost, braking, p, dt);
 
+  // Slid where its mind sets (`c.drift`, a velocity: a great ship that keeps its face on you), its velocity eases there
+  // at its acceleration, whatever way its nose points; its throttle then only lights its engines.
+  if (c.drift) {
+    const gap = _dir.copy(c.drift).sub(s.velocity).length(), most = p.accel * dt;
+    if (gap <= most) s.velocity.copy(c.drift);
+    else s.velocity.addScaledVector(_dir, most / gap);
+    s.position.addScaledVector(s.velocity, dt);
+    return;
+  }
+
   const cruise = lerp(p.minSpeed, p.maxSpeed, s.throttle);
   const target = s.boosting ? p.boostSpeed : braking ? Math.min(cruise, brakeTo) : cruise;
   const accel = s.boosting ? p.accel * BOOST_ACCEL_FACTOR : p.accel;

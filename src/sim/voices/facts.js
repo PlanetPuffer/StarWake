@@ -90,6 +90,8 @@ export const FACTS = Object.freeze({
   frontForward: ({ sim, air }) => atFront(air) >= FAR && space(sim, 'rival', 'border'),
   frontBack: ({ sim, air }) => atFront(air) <= -FAR && space(sim, 'yours', 'border'),
   ourCapital: ({ sim }) => sim.home !== null && sim.home.cap.alive,
+  /** In a duel, only falling back a few seconds to come in again (see duelfight.js): they are not leaving. */
+  fallsBack: ({ w }) => Boolean(w.rally),
   /** No fight yet: the sector's quiet arrival, nobody here but you. */
   quiet: ({ sim }) => sim.phase === 'arrive' && !sim.enemies.some((e) => e.alive && !e.friendly),
   longRun: ({ sim }) => sim.sector >= LONG_RUN,

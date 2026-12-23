@@ -495,7 +495,10 @@ export function messageFor(ev, sim) {
     case 'allyRetreat': return ev.called ? null : { news: headingHome(ev.callsign) }; // one you called, its row says
     case 'allyDocked': return { news: atHome(ev.callsign) };
     case 'allyLaunched': return ev.back ? { news: backOut(ev.callsign) } : null;
-    case 'pilotPulls': return { news: news(ev.mine ? 'bad' : 'good', `${ev.callsign} PULLS OUT`, { key: `pulls ${ev.callsign}` }) };
+    case 'pilotPulls': { // for good, or in a duel back for a few seconds first (`rally`, see duelfight.js)
+      const back = (ev.mine ? sim.wing : sim.enemies)?.find((s) => s.id === ev.id)?.rally;
+      return { news: news(ev.mine ? 'bad' : 'good', `${ev.callsign} ${back ? 'FALLS BACK' : 'PULLS OUT'}`, { key: `pulls ${ev.callsign}` }) };
+    }
     case 'flightBreaks': return sim.duel ? null : { centre: turning('THEY BREAK OFF') };
     case 'formUp': return { news: news('plain', 'WAVE DOWN · FORM UP, THEIR SQUADRON NEXT') };
     case 'duelOver': return duelOver(ev.result);
