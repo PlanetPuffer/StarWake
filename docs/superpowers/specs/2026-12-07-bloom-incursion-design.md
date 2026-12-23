@@ -131,7 +131,7 @@ space is on the route as the incursion.
 
 The bands moved since the spec was measured: at the built shapes every pilot's attrition was already under 1.8×. What
 did not hold was the 8% step between sectors (9–12% at sectors 8 and 12), so two things no longer grow with the sector
-in an incursion: the creatures' shares are the fields' sector-12 mix shift from the first (`INCURSION_CREATURES` 1.3),
+in an incursion: the creatures' shares are a fields' mix shift from the first (`creatures`, below),
 and the fusions' share is flat. An incursion's own mix shift is therefore nil past the second lone elite; the mix-shift
 band is the curve's and the route-wide figures', which leave incursions out.
 
