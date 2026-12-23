@@ -226,7 +226,7 @@ test('the centre says three things in a whole battle, each once, and then only h
     const minutes = sim.time / 60, told = ['THE FLEETS CLOSE', 'RESERVES OUT', 'CORE EXPOSED'];
     assert.ok(ours.hullBar.hp <= 0 || theirs.hullBar.hp <= 0, 'fought to the end');
     // with their part broken every few seconds one side has no bay left to send its reserve from, and yours may see no need
-    assert.deepEqual(cards.filter((c) => !['SECTOR CLEAR', 'BATTLE LOST'].includes(c)), breaks ? told.filter((c) => cards.includes(c)) : told);
+    assert.deepEqual(cards.filter((c) => !['SECTOR CLEAR', 'BATTLE LOST'].includes(c)), breaks ? told.filter((c) => c !== 'RESERVES OUT' || cards.includes(c)) : told);
     t.diagnostic(`${side}: ${cards.join(', ')}; ${lines.length} news lines in ${minutes.toFixed(1)} min`);
     assert.ok(lines.length / minutes <= 6, `${(lines.length / minutes).toFixed(1)} a minute`);
   }
@@ -251,7 +251,7 @@ test('each side\'s last twelve are said once, as the first of them leave and not
   }
   assert.deepEqual(told.map((ev) => ev.id).sort(), [theirs.id, ours.id].sort());
   const [first, second] = [theirs, ours].map((cap) => messageFor(told.find((ev) => ev.id === cap.id), sim)), board = createBoard();
-  assert.equal(`${first.centre.head} / ${first.centre.under}`, 'RESERVES OUT / Theirs · their last twelve are launching');
+  assert.equal(`${first.centre.head} / ${first.centre.under}`, 'RESERVES OUT / Theirs · their reserve is launching');
   board.show(first);
   board.step(0.1);
   board.show(second);

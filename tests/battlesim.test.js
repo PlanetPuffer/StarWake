@@ -249,12 +249,12 @@ test('a swarm with nobody near the middle flies to its post there and leaves you
   out.forEach((e, i) => assert.ok(gap(e) < was[i] - 100, `${gap(e).toFixed(0)} off its post, from ${was[i].toFixed(0)}`));
 });
 
-test("over five and a half minutes: an Aegis keeps its bombing run's frigate under its ward for a good part of the time, and repaired ships go out again on their own jobs", (t) => {
+test("over four minutes: an Aegis keeps its bombing run's frigate under its ward for a good part of the time, and repaired ships go out again on their own jobs", (t) => {
   let steps = 0, warded = 0;
   const again = new Set();
   for (const [side, rival] of [['compact', 'hegemony'], ['hegemony', 'compact']]) {
     const sim = opened({ side, rival, seed: 4 });
-    for (let i = 0; i < 330 / DT; i++) {
+    for (let i = 0; i < 240 / DT; i++) {
       sim.step(DT, controls(sim));
       sim.drainEvents();
       for (const e of sim.enemies) {

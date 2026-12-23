@@ -434,7 +434,7 @@ function reserveCard(ev, sim) {
   const mine = ours(sim.capitals.find((c) => c.id === ev.id), sim);
   return {
     centre: turning('RESERVES OUT', {
-      once: 'reserves', under: mine ? 'Ours · our last twelve are launching' : 'Theirs · their last twelve are launching',
+      once: 'reserves', under: mine ? 'Ours · our reserve is launching' : 'Theirs · their reserve is launching',
       lost: news(mine ? 'good' : 'bad', mine ? 'OUR RESERVE IS OUT' : 'THEIR RESERVE IS OUT', { ends: true }),
     }),
   };
