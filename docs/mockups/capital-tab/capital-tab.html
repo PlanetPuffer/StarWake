@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starwake: the capital ship tab, layouts A and B</title>
+<style>
+/* The dock's own look (src/index.template.html). The thin bar on top is the mockup's, not the game's. */
+:root {
+  --void: #04060c; --ink: #e6edf7; --hud: #9fe2ff; --hud-dim: rgba(159, 226, 255, 0.32); --hud-soft: rgba(159, 226, 255, 0.62);
+  --hull: #ffb24a; --danger: #ff5547; --panel: rgba(6, 12, 22, 0.82);
+  --accent: #e8d6a8; --accent-dim: rgba(232, 214, 168, 0.32); --accent-wash: rgba(232, 214, 168, 0.06);
+  --font: "Chakra Petch", "Segoe UI", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--void); color: var(--ink); font: 400 14px/1.45 var(--font); overflow: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.mock { height: 30px; display: flex; gap: 22px; align-items: center; justify-content: center; font: 12px var(--mono); color: #7e8b9d; }
+.mock span { display: flex; gap: 12px; }
+.mock em { font-style: normal; color: #566072; }
+.mock button { color: #7e8b9d; padding: 4px 2px; border-bottom: 1px solid transparent; }
+.mock button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
+.wrap { height: calc(100% - 30px); display: grid; place-items: center; padding: 4px 16px 16px; }
+.dock-box { width: min(1180px, 100%); height: min(860px, 100%); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; border: 1px solid var(--accent-dim); background: rgba(3, 6, 12, 0.9); }
+.dock-head { display: flex; align-items: flex-end; gap: 28px; padding: 14px 20px 0; border-bottom: 1px solid var(--accent-dim); }
+.dock-head h2 { margin: 0 0 13px; font-size: 15px; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; }
+.dock-tabs { display: flex; gap: 4px; }
+.dock-tab { margin-bottom: -1px; padding: 11px 22px 13px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--hud-dim); border: 1px solid transparent; border-bottom: 0; }
+.dock-tab[aria-selected="true"] { color: var(--accent); background: var(--panel); border-color: var(--accent-dim); box-shadow: inset 0 2px 0 var(--accent); }
+.dock-foot { display: flex; align-items: center; gap: 10px 28px; padding: 14px 20px; border-top: 1px solid var(--accent-dim); }
+.dock-foot small { display: block; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
+.dock-foot b { font: 500 17px var(--mono); }
+.side { margin-left: auto; font: 500 12px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--hud-soft); }
+.launch { padding: 14px 44px; font-size: 16px; font-weight: 600; letter-spacing: 0.3em; text-transform: uppercase; color: var(--void); background: var(--accent); }
+
+.main { position: relative; min-height: 0; display: grid; }
+.stage { position: relative; min-height: 0; min-width: 0; background: radial-gradient(ellipse at 50% 45%, var(--accent-wash), transparent 70%); overflow: hidden; }
+.stage canvas, .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage svg { pointer-events: none; }
+.title { position: absolute; z-index: 2; left: 20px; top: 14px; }
+.title h3 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+.title p { margin: 2px 0 0; color: var(--hud-soft); }
+.fixall { position: absolute; z-index: 2; right: 20px; top: 18px; }
+.act { padding: 10px 18px; font: 500 14px var(--mono); border: 1px solid var(--accent); color: var(--accent); white-space: pre; }
+.act:hover:not([disabled]) { background: var(--accent); color: var(--void); }
+.act[disabled] { border-color: var(--accent-dim); color: var(--hud-dim); cursor: default; }
+
+/* A place: its name, its two levels, what state it is in */
+.place { display: grid; grid-template-columns: auto auto; gap: 1px 12px; align-items: center; justify-content: start; padding: 8px 12px; border-left: 2px solid var(--hud-dim); background: rgba(6, 12, 22, 0.72); }
+.place strong { font-size: 16px; font-weight: 600; letter-spacing: 0.04em; }
+.place span { grid-column: 1 / -1; font-size: 13px; color: var(--hud-soft); }
+.place .lv { display: flex; gap: 4px; }
+.place .lv i { width: 14px; height: 4px; background: rgba(159, 226, 255, 0.2); }
+.place .lv i.on { background: var(--accent); }
+.place.broken { border-color: var(--danger); }
+.place.broken span { color: #ff9a8f; }
+.place.broken .lv i.on { opacity: 0.4; }
+.place[aria-pressed="true"] { border-color: var(--accent); background: rgba(30, 34, 40, 0.92); }
+
+/* A: the ship is the page; the places stand round it, one line of detail below */
+.A .main { grid-template-rows: minmax(0, 1fr) auto; }
+.A .stage .place { position: absolute; z-index: 2; min-width: 168px; }
+.A .detail { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 4px 24px; align-items: center; min-height: 92px; padding: 14px 20px; border-top: 1px solid var(--accent-dim); }
+.detail h4 { margin: 0; font-size: 18px; font-weight: 600; }
+.detail p { margin: 0; font-size: 15px; }
+.detail p + p { color: var(--hud-soft); font-size: 13px; }
+
+/* B: the ship on the left, the places a list on the right, the chosen one open */
+.B .main { grid-template-columns: minmax(0, 1fr) 372px; }
+.B .side-list { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-left: 1px solid var(--accent-dim); }
+.B .row { border-bottom: 1px solid rgba(159, 226, 255, 0.12); }
+.B .row .place { width: 100%; grid-template-columns: minmax(0, 1fr) auto; justify-content: stretch; padding: 13px 18px; background: none; }
+.B .row .place[aria-pressed="true"] { background: var(--accent-wash); }
+.B .detail { display: grid; gap: 10px; padding: 2px 20px 16px; background: var(--accent-wash); }
+.B .detail h4 { display: none; }
+.B .detail .act { justify-self: start; }
+
+@media (max-width: 820px) {
+  .mock { gap: 12px; font-size: 11px; } .mock span { gap: 7px; } .mock em { display: none; }
+  .wrap { padding: 0; } .dock-box { border: 0; }
+  .dock-head { padding: 10px 6px 0; } .dock-head h2 { display: none; } .dock-tabs { gap: 0; width: 100%; justify-content: space-between; }
+  .dock-tab { padding: 10px 7px 12px; font-size: 12px; letter-spacing: 0.02em; }
+  .dock-foot { padding: 10px 16px; gap: 8px 18px; } .best { display: none; } .launch { padding: 12px 24px; letter-spacing: 0.2em; font-size: 14px; }
+  .title { left: 14px; top: 10px; } .title h3 { font-size: 20px; } .title p { max-width: min(62vw, 100vw - 190px); font-size: 14px; }
+  .fixall { right: 14px; top: 12px; } .act { padding: 9px 12px; }
+  .A .main { grid-template-rows: minmax(150px, 1fr) auto auto; }
+  .A .places { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--accent-dim); }
+  .A .places .place { padding: 10px 14px; border-bottom: 1px solid rgba(159, 226, 255, 0.12); }
+  .A .detail { grid-template-columns: minmax(0, 1fr); min-height: 142px; align-content: center; gap: 10px; padding: 12px 16px; border-top: 0; } .A .detail h4 { display: none; } .A .detail .act { justify-self: start; }
+  .detail p + p { font-size: 14px; } .place span { font-size: 14px; }
+  .B .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(130px, 1fr) auto; }
+  .B .side-list { border-left: 0; border-top: 1px solid var(--accent-dim); max-height: 60vh; }
+  .B .row .place { padding: 9px 14px; } .B .detail { padding: 0 16px 12px; }
+}
+@media (max-width: 560px) { .mock { gap: 9px; font-size: 10px; } .mock span { gap: 5px; } .mock button { white-space: nowrap; } .side { display: none; } .launch { margin-left: auto; } }
+</style>
+</head>
+<body>
+<div class="mock" id="mock"></div>
+<div class="wrap"><section class="dock-box" id="box">
+  <header class="dock-head"><h2>Hangar</h2><div class="dock-tabs" id="tabs"></div></header>
+  <div class="main" id="main"></div>
+  <footer class="dock-foot">
+    <div><small>Credits</small><b id="credits"></b></div><div class="best"><small>Best</small><b>214,380</b></div>
+    <div class="side" id="side"></div><button class="launch">Launch</button>
+  </footer>
+</section></div>
+<script>
+'use strict';
+// ---------------------------------------------------------------- the words and prices (the spec's tables)
+const FIX = 800, LEVEL = [5000, 10000];
+const SHIPS = {
+  compact: { ship: 'Meridian', side: 'Compact', fix: 'Fix', better: 'Improve', late: 'Opens when you win a war for the Compact.' },
+  hegemony: { ship: 'Bastion', side: 'Hegemony', fix: 'Fix', better: 'Improve', late: 'Opens when you win a war for the Hegemony.' },
+  bloom: { ship: 'Hive-ark', side: 'Bloom', fix: 'Regrow', better: 'Grow', late: 'Opens when you are a Captain of the Bloom.' },
+};
+const NAVY = [
+  { id: 'bays', name: 'Bays', broken: 'You can send one order fewer each sector.', levels: ['Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a fourth.'] },
+  { id: 'defences', name: 'Defences', broken: 'Its shields and guns start your next battle damaged.', levels: ['Your first repair in each battle is free.', 'What you repair in a battle comes back whole, not half.'] },
+  { id: 'engines', name: 'Engines', broken: 'It joins you less often.', levels: ['It joins four attack sectors in five, not three.', 'It joins every squadron sector.'] },
+  { id: 'decks', name: 'Decks', broken: 'Repair and rearm aboard cost half as much again.', levels: ['Pilots shot down where it flies always live, and fly your next run.', 'Repair and rearm aboard cost half.'] },
+];
+const BLOOM = [
+  { id: 'bays', name: 'Sacs', broken: 'It cannot regrow a fallen creature for you.', levels: ['Creatures taken in are ready in 4 seconds, not 9.', 'Regrow is free.'] },
+  { id: 'engines', name: 'Bladders', broken: 'It joins you less often.', levels: ['It joins every home defence.'] },
+  { id: 'decks', name: 'Gut', broken: 'Repair and rearm in the maw cost half as much again.', levels: ['A fallen creature is back a sector sooner.', 'Repair and rearm in the maw cost half.'] },
+];
+const placesOf = (side) => (side === 'bloom' ? BLOOM : NAVY);
+const fmt = (n) => n.toLocaleString('en-US');
+
+// ---------------------------------------------------------------- the ships, from src/gen/capitalplan.js (nose along -z)
+const hex = (h) => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
+function mesh() {
+  const v = [];
+  const tri = (a, b, c, na, nb, nc, col, glow, tag) => { for (const [p, n] of [[a, na], [b, nb], [c, nc]]) v.push(...p, ...n, ...col, glow, tag); };
+  const quad = (a, b, c, d, n, col, glow, tag) => { tri(a, b, c, n, n, n, col, glow, tag); tri(a, c, d, n, n, n, col, glow, tag); };
+  const o = { tag: 0, v };
+  o.box = ([x, y, z], [hx, hy, hz], col, glow = 0) => {
+    const c = hex(col), P = (i, j, k) => [x + i * hx, y + j * hy, z + k * hz];
+    for (const s of [-1, 1]) {
+      quad(P(s, -1, -1), P(s, 1, -1), P(s, 1, 1), P(s, -1, 1), [s, 0, 0], c, glow, o.tag);
+      quad(P(-1, s, -1), P(1, s, -1), P(1, s, 1), P(-1, s, 1), [0, s, 0], c, glow, o.tag);
+      quad(P(-1, -1, s), P(1, -1, s), P(1, 1, s), P(-1, 1, s), [0, 0, s], c, glow, o.tag);
+    }
+  };
+  // a round solid along `axis`, from radius r0 to r1, its caps drawn; `inner` a hole
+  o.cyl = ([x, y, z], r0, half, col, { r1 = r0, inner = 0, axis = 'z', glow = 0, n = 28 } = {}) => {
+    const c = hex(col), at = (a, r, t) => { const u = Math.cos(a) * r, w = Math.sin(a) * r; return axis === 'z' ? [x + u, y + w, z + t] : axis === 'y' ? [x + u, y + t, z + w] : [x + t, y + u, z + w]; };
+    const dir = (a, s = 1) => { const u = Math.cos(a) * s, w = Math.sin(a) * s; return axis === 'z' ? [u, w, 0] : axis === 'y' ? [u, 0, w] : [0, u, w]; };
+    const cap = (s) => (axis === 'z' ? [0, 0, s] : axis === 'y' ? [0, s, 0] : [s, 0, 0]);
+    for (let i = 0; i < n; i++) {
+      const a = i / n * 2 * Math.PI, b = (i + 1) / n * 2 * Math.PI;
+      const A = at(a, r0, -half), B = at(b, r0, -half), C = at(b, r1, half), D = at(a, r1, half);
+      tri(A, B, C, dir(a), dir(b), dir(b), c, glow, o.tag); tri(A, C, D, dir(a), dir(b), dir(a), c, glow, o.tag);
+      if (inner) { const E = at(a, inner, -half), F = at(b, inner, -half), G = at(b, inner, half), H = at(a, inner, half); tri(E, F, G, dir(a, -1), dir(b, -1), dir(b, -1), c, glow, o.tag); tri(E, G, H, dir(a, -1), dir(b, -1), dir(a, -1), c, glow, o.tag); }
+      for (const [s, r] of [[-1, r0], [1, r1]]) quad(at(a, inner, s * half), at(b, inner, s * half), at(b, r, s * half), at(a, r, s * half), cap(s), c, glow, o.tag);
+    }
+  };
+  o.ball = ([x, y, z], [rx, ry, rz], col, glow = 0, n = 26) => {
+    const c = hex(col), P = (a, b) => { const s = [Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)]; const l = Math.hypot(s[0] / rx, s[1] / ry, s[2] / rz); return [[x + s[0] * rx, y + s[1] * ry, z + s[2] * rz], [s[0] / rx / l, s[1] / ry / l, s[2] / rz / l]]; };
+    for (let i = 0; i < n / 2; i++) for (let j = 0; j < n; j++) {
+      const a = i / (n / 2) * Math.PI, a2 = (i + 1) / (n / 2) * Math.PI, b = j / n * 2 * Math.PI, b2 = (j + 1) / n * 2 * Math.PI;
+      const [A, na] = P(a, b), [B, nb] = P(a2, b), [C, nc] = P(a2, b2), [D, nd] = P(a, b2);
+      tri(A, B, C, na, nb, nc, c, glow, o.tag); tri(A, C, D, na, nc, nd, c, glow, o.tag);
+    }
+  };
+  // a bar across the ring at `z`, from radius r0 to r1 along angle `a`
+  o.spoke = (z, a, r0, r1, half, col) => {
+    const c = hex(col), u = [Math.cos(a), Math.sin(a)], w = [-u[1], u[0]], P = (r, i, k) => [u[0] * r + w[0] * i * half, u[1] * r + w[1] * i * half, z + k * half];
+    for (const s of [-1, 1]) { quad(P(r0, s, -1), P(r1, s, -1), P(r1, s, 1), P(r0, s, 1), [w[0] * s, w[1] * s, 0], c, 0, o.tag); quad(P(r0, -1, s), P(r1, -1, s), P(r1, 1, s), P(r0, 1, s), [0, 0, s], c, 0, o.tag); }
+  };
+  // a gun: its base, its house and its barrels toward the nose
+  o.gun = ([x, y, z], up, r, body, glowCol, barrels) => {
+    o.cyl([x, y + up * 4, z], r, 4, body, { axis: 'y', n: 18 }); o.box([x, y + up * 12, z], [r * 0.7, 6, r * 0.8], body);
+    for (let i = 0; i < barrels; i++) { const bx = x + (i - (barrels - 1) / 2) * r * 0.5; o.cyl([bx, y + up * 13, z - r * 1.5], 2.6, r * 0.9, body, { n: 8 }); o.cyl([bx, y + up * 13, z - r * 2.4], 3, 2, glowCol, { n: 8, glow: 0.9 }); }
+  };
+  return o;
+}
+const T = { hull: 0, bays: 1, defences: 2, engines: 3, decks: 4 };
+const lit = (dead) => (dead ? 0 : 1);
+
+function meridian(m, lv, broken) {
+  const H = 0xebe5d3, S = 0x2d8ae6, E = 0xa9dcff, TR = 0xc9c2ad, B = 0x1f56a8, G = 0x28d2ff;
+  m.tag = 0;
+  m.cyl([0, 0, -400], 34, 40, H, { r1: 50 }); m.box([0, 0, -307], [80, 50, 53], H); m.box([0, 0, 320], [80, 50, 66], H);
+  m.box([0, 0, 0], [48, 48, 254], H); m.box([0, 51, -307], [14, 2, 53], S); m.box([0, 49, 0], [8, 2, 254], S);
+  for (const z of [-270, 0, 270]) {
+    m.cyl([0, 0, z], 200, 15, H, { inner: 170, n: 72 }); m.cyl([0, 0, z], 202, 3, S, { inner: 199, n: 72 });
+    for (const a of [1, 3, 5, 7]) m.spoke(z, a * Math.PI / 4, 50, 172, 7, TR);
+  }
+  m.tag = T.decks; const d = lit(broken.decks);
+  m.box([0, 80, 340], [24, 30, 35], H); m.box([0, 96, 304], [20, 6, 2], G, d); m.box([0, 108, 340], [30, 4, 40], TR);
+  for (const z of [-215, -45, 45, 215]) m.box([0, 56, z], [30, 9, 16], TR);
+  if (lv.decks > 0) for (const s of [-1, 1]) m.box([s * 48.5, 34, 0], [1.6, 4, 240], 0xfff0c8, d);
+  if (lv.decks > 1) for (const z of [-120, 120]) { m.box([0, 92, z], [64, 4, 7], TR); for (const s of [-1, 1]) m.box([s * 60, 70, z], [4, 24, 6], TR); m.box([0, 80, z], [7, 9, 7], S, 0.5 * d); }
+  m.tag = T.bays; const b = lit(broken.bays);
+  for (const z of [-179, -91, 91, 179]) for (const s of [-1, 1]) {
+    m.box([s * 58, 0, z], [14, 23, 25], H); m.box([s * 72.5, 0, z], [1, 18, 20], broken.bays ? 0x150b08 : G, broken.bays ? 0 : 0.85);
+    if (lv.bays > 0) { m.box([s * 98, -25, z], [28, 3, 22], TR); m.box([s * 98, -21, z - 20], [28, 1.6, 1.6], 0xfff0c8, b); m.box([s * 98, -21, z + 20], [28, 1.6, 1.6], 0xfff0c8, b); }
+    if (lv.bays > 1) { m.box([s * 118, -10, z], [3, 18, 22], TR); m.box([s * 121, 2, z], [1, 3, 20], S, b); }
+  }
+  m.tag = T.defences; const g = broken.defences ? 0x2a1712 : G, n = 2 + (lv.defences > 1 ? 1 : 0);
+  m.gun([0, 50, -310], 1, 18, B, g, n); m.gun([0, 200, -270], 1, 16, B, g, n); m.gun([0, 200, 270], 1, 16, B, g, n); m.gun([0, -200, 0], -1, 16, B, g, n);
+  for (const z of [-270, 0, 270]) for (const s of [-1, 1]) { m.cyl([s * 204, 0, z], 17, 8, B, { axis: 'x', n: 20 }); m.ball([s * 212, 0, z], [11, 13, 13], g, broken.defences ? 0 : 0.95, 16); }
+  for (const z of [-335, -280, 345]) for (const s of [-1, 1]) m.gun([s * 66, 50, z], 1, 8, B, g, 1);
+  if (lv.defences > 0) for (const s of [-1, 1]) for (let k = 0; k < 3; k++) m.box([s * 82.5, 14 - k * 16, -307], [3, 6, 40], B, 0.12);
+  m.tag = T.engines; const e = lit(broken.engines), dark = 0x1a1210;
+  m.box([0, 0, 403], [110, 70, 23], H); m.box([0, 0, 380], [112, 60, 3], S);
+  for (const x of [-60, 0, 60]) { m.cyl([x, 0, 434], 28, 12, TR, { r1: 32 }); m.cyl([x, 0, 447], 26, 2, broken.engines ? dark : E, { glow: e }); }
+  if (lv.engines > 0) for (const s of [-1, 1]) { m.cyl([s * 132, 0, 392], 22, 44, H); m.cyl([s * 132, 0, 440], 19, 5, broken.engines ? dark : E, { glow: e }); m.cyl([s * 132, 0, 372], 23, 4, S, { glow: 0.3 * e }); }
+  if (lv.engines > 1) for (const s of [-1, 1]) { m.box([s * 60, 92, 392], [6, 24, 34], H); m.cyl([s * 60, 122, 392], 15, 44, TR); m.cyl([s * 60, 122, 440], 12, 5, broken.engines ? dark : E, { glow: e }); }
+}
+function bastion(m, lv, broken) {
+  const H = 0x7a818a, D = 0x5d646e, S = 0xe8a94e, E = 0xffc860, F = 0xff7a26, DO = 0x8a6236, B = 0xd8a04c, G = 0xffa21e;
+  m.tag = 0;
+  m.box([0, -20, 15], [130, 40, 315], H); m.box([0, -85, 0], [80, 25, 250], D);
+  m.box([0, 42, -175], [100, 22, 120], H); m.box([0, 42, 185], [100, 22, 130], H); m.box([0, 86, -165], [60, 22, 95], H); m.box([0, 86, 175], [60, 22, 105], H);
+  for (const s of [-1, 1]) { m.box([s * 85, -20, -375], [45, 30, 75], H); m.box([s * 85, 12, -375], [8, 3, 75], S); m.box([s * 130, -10, 0], [3, 4, 300], S); }
+  m.cyl([0, 28, 0], 34, 10, D, { axis: 'y' }); m.cyl([0, 40, 0], 28, 3, F, { axis: 'y', glow: 0.9 });
+  m.tag = T.decks; const d = lit(broken.decks);
+  m.box([0, 133, 230], [36, 25, 40], H); m.box([0, 142, 189], [30, 5, 2], G, d); m.box([0, 161, 230], [42, 4, 46], D);
+  m.box([0, 114, -120], [34, 7, 24], D); m.box([0, 114, 120], [34, 7, 24], D);
+  if (lv.decks > 0) for (const s of [-1, 1]) for (const z of [-165, 175]) m.box([s * 61, 92, z], [1.6, 4, 90], 0xffe2b0, d);
+  if (lv.decks > 1) for (const z of [-210, -60]) { m.box([0, 146, z], [78, 5, 8], DO); for (const s of [-1, 1]) m.box([s * 74, 106, z], [5, 40, 7], DO); m.box([0, 132, z], [8, 10, 8], S, 0.5 * d); }
+  m.tag = T.bays; const b = lit(broken.bays);
+  for (const s of [-1, 1]) for (const c of [-170, 170]) {
+    m.box([s * 162, -24, c], [32, 36, 85], H);
+    for (const z of [c - 35, c + 35]) {
+      m.box([s * 195, -24, z], [1.5, 21, 24], broken.bays ? 0x170d06 : G, broken.bays ? 0 : 0.75); m.box([s * 196, 0, z], [2, 6, 28], DO);
+      if (lv.bays > 0) { m.box([s * 222, -50, z], [28, 3, 24], D); m.box([s * 222, -46, z - 22], [28, 1.6, 1.6], 0xffe2b0, b); m.box([s * 222, -46, z + 22], [28, 1.6, 1.6], 0xffe2b0, b); }
+      if (lv.bays > 1) { m.box([s * 244, -34, z], [3, 18, 24], DO); m.box([s * 248, -24, z], [1, 3, 22], S, b); }
+    }
+  }
+  m.tag = T.defences; const g = broken.defences ? 0x2a1509 : G, n = 2 + (lv.defences > 1 ? 1 : 0);
+  for (const z of [-220, -120, 140]) m.gun([0, 108, z], 1, 19, B, g, n);
+  for (const s of [-1, 1]) { m.gun([s * 80, 64, -250], 1, 15, B, g, n); m.gun([s * 85, 12, -370], 1, 15, B, g, n); for (const c of [-170, 170]) m.gun([s * 162, 12, c], 1, 20, B, g, n); m.cyl([s * 58, 46, s * 55], 8, 24, B, { axis: 'y' }); m.cyl([s * 58, 72, s * 55], 9, 3, g, { axis: 'y', glow: broken.defences ? 0 : 0.9 }); }
+  if (lv.defences > 0) for (const s of [-1, 1]) for (let k = 0; k < 3; k++) m.box([s * 132, -2 - k * 16, 0], [4, 6, 66], B, 0.12);
+  m.tag = T.engines; const e = lit(broken.engines), dark = 0x1a100a;
+  m.box([0, -20, 378], [115, 44, 48], H); m.box([0, 26, 378], [100, 3, 40], S);
+  for (const x of [-78, -26, 26, 78]) { m.cyl([x, -20, 434], 23, 12, D, { r1: 26 }); m.cyl([x, -20, 447], 21, 2, broken.engines ? dark : E, { glow: e }); }
+  if (lv.engines > 0) for (const s of [-1, 1]) { m.box([s * 142, -20, 384], [24, 30, 44], H); m.cyl([s * 142, -20, 436], 19, 10, D); m.cyl([s * 142, -20, 447], 17, 2, broken.engines ? dark : E, { glow: e }); }
+  if (lv.engines > 1) for (const s of [-1, 1]) { m.cyl([s * 52, 54, 392], 20, 50, D); m.cyl([s * 52, 54, 444], 17, 4, broken.engines ? dark : E, { glow: e }); }
+}
+function hiveark(m, lv, broken) {
+  const H = 0x928e82, FL = 0xa8899a, DE = 0x4a3044, MO = 0x748064, V = 0x2c9c86, L = 0xa85a66, E = 0x58c8a0;
+  m.tag = 0;
+  m.box([0, 40, 20], [48, 48, 380], H); m.box([0, 90, -120], [30, 6, 160], MO);
+  m.ball([0, -30, -250], [105, 105, 150], FL); m.ball([0, -40, 0], [125, 118, 200], FL); m.ball([0, -28, 240], [108, 104, 150], FL); m.ball([0, -10, 370], [76, 70, 70], FL);
+  for (const s of [-1, 1]) for (const z of [-170, 0, 170]) m.ball([s * 105, -30, z * 1.1], [62, 56, 110], z ? FL : DE);
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) m.ball([s * (50 + (i % 3) * 12), 30 - (i % 4) * 8, -300 + i * 78], [6, 6, 44], V, 0.35, 12);
+  m.tag = T.decks; const d = lit(broken.decks); // the gut: the maw's lips and the heart's knots
+  m.cyl([0, -30, -398], 80, 16, L, { inner: 42, n: 40 }); m.cyl([0, -30, -384], 42, 4, broken.decks ? 0x120a0e : 0xffb27a, { glow: 0.55 * d });
+  m.box([0, 118, 170], [18, 30, 28], H); m.box([0, 128, 141], [14, 5, 2], E, 0.8 * d);
+  for (const z of [-120, 20]) m.ball([0, 92, z], [22, 20, 34], broken.decks ? DE : L, 0.25 * d);
+  if (lv.decks > 0) for (const z of [-200, -50, 90]) m.ball([0, 100, z], [15, 15, 20], E, 0.6 * d, 16);
+  if (lv.decks > 1) for (let i = 0; i < 9; i++) { const a = i / 9 * 2 * Math.PI; m.ball([Math.cos(a) * 86, -30 + Math.sin(a) * 86, -410], [9, 9, 30], L, 0.3 * d, 12); }
+  m.tag = T.bays; const b = lit(broken.bays);
+  for (const s of [-1, 1]) for (const z of [-230, -70, 70, 230]) {
+    if (broken.bays) m.ball([s * 160, -34, z], [14, 20, 34], DE, 0, 16);
+    else { m.ball([s * 167, -30, z], [32, 36, 44], 0xc99aa6, 0.18); m.ball([s * 190, -30, z], [14, 16, 20], E, 0.7, 16); }
+    if (lv.bays > 0) for (const k of [-1, 1]) m.ball([s * 160, 8, z + k * 26], [13, 13, 15], 0xc99aa6, 0.3 * b, 14);
+    if (lv.bays > 1) m.ball([s * 178, -72, z], [22, 18, 30], E, 0.35 * b, 16);
+  }
+  m.tag = T.engines; const e = lit(broken.engines);
+  for (const [x, y] of [[-52, -24], [52, -24], [0, 34]]) { m.ball([x, y, 418], [34, 34, 44], broken.engines ? DE : V, 0.15 * e); m.ball([x, y, 456], [22, 22, 14], broken.engines ? 0x1a0f14 : E, 0.95 * e, 18); }
+  if (lv.engines > 0) for (const s of [-1, 1]) { m.ball([s * 118, -30, 392], [30, 30, 52], V, 0.2 * e); m.ball([s * 118, -30, 442], [18, 18, 12], E, 0.95 * e, 16); }
+}
+// where each place is marked on the ship (what its line runs to), and where it burns when it is broken: [x, y, z, radius]
+const SPOTS = {
+  compact: { at: { bays: [-74, 0, -135], defences: [0, 216, -270], engines: [-110, 30, 405], decks: [0, 114, 340] }, burn: { bays: [[-72, 0, -179, 46], [-72, 0, -91, 40], [-72, 0, 91, 44]], defences: [[0, 205, -270, 40], [-206, 0, 0, 44], [0, 60, -310, 40], [-150, 130, 270, 36]], engines: [[-90, 20, 410, 62], [20, 60, 400, 46]], decks: [[-20, 90, 330, 44], [-40, 45, 30, 50]] }, draw: meridian },
+  hegemony: { at: { bays: [-196, -20, -205], defences: [0, 124, -220], engines: [-115, 0, 385], decks: [0, 165, 230] }, burn: { bays: [[-194, -20, -205, 46], [-194, -20, -135, 40], [-194, -20, 205, 48]], defences: [[0, 116, -170, 48], [-162, 18, 170, 42], [-80, 70, -250, 40]], engines: [[-100, 10, 390, 60], [20, 25, 400, 44]], decks: [[-30, 140, 215, 46], [-50, 100, 120, 44]] }, draw: bastion },
+  bloom: { at: { bays: [-192, -28, -70], engines: [-52, 0, 440], decks: [0, 40, -400] }, burn: { bays: [[-165, -30, -230, 46], [-165, -30, -70, 46], [-165, -30, 70, 46]], engines: [[-52, -10, 430, 54], [10, 40, 420, 40]], decks: [[-40, 10, -390, 54], [0, 95, 20, 46]] }, draw: hiveark },
+};
+
+// ---------------------------------------------------------------- drawing: one small WebGL program, no library
+const VS = `attribute vec3 p, n, c; attribute float glow, tag; uniform vec4 view; uniform vec3 X, Y, Z; varying vec3 P, N, C; varying float gl, tg;
+void main() { P = p; N = n; C = c; gl = glow; tg = tag; gl_Position = vec4(dot(p, X) * view.x + view.z, dot(p, Y) * view.y + view.w, -dot(p, Z) / 1400., 1.); }`;
+const FS = `precision highp float; varying vec3 P, N, C; varying float gl, tg; uniform float sel, soft; uniform vec4 burn[14]; uniform vec3 Z;
+float h(vec3 q) { return fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float noise(vec3 q) { vec3 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f); return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+void main() {
+  vec3 n = normalize(N); if (dot(n, Z) < 0.) n = -n;
+  float key = max(dot(n, normalize(vec3(-.55, .75, -.35))), 0.), fill = max(dot(n, normalize(vec3(-.6, -.2, .7))), 0.), rim = pow(1. - max(dot(n, Z), 0.), 3.);
+  vec3 col = C;
+  if (gl < .1) {
+    if (soft > .5) col *= .72 + .5 * noise(P / 16.) * noise(P / 5. + 7.) + .12 * sin(P.z / 9.);
+    else { vec3 cell = vec3(38., 23., 61.), q = P / cell + .5 + vec3(0., 0., .37 * floor(P.y / 23. + .5)), f = abs(fract(q) - .5); vec3 a = 1. - abs(n); float line = max(max(a.x * smoothstep(.48, .5, f.x), a.y * smoothstep(.47, .5, f.y)), a.z * smoothstep(.488, .5, f.z)); col *= (.93 + .1 * h(floor(q) + floor(n * 1.5))) * (1. - .26 * line); }
+  }
+  vec3 lit = col * (vec3(.10, .12, .16) + vec3(1.05, 1.0, .92) * key + vec3(.16, .22, .34) * fill) + vec3(.3, .4, .55) * rim * .22;
+  vec3 w = floor(P / vec3(7., 6., 9.)); vec3 fw = fract(P / vec3(7., 6., 9.));
+  if (soft < .5 && gl < .1 && abs(n.x) > .9 && tg < 1.5 && h(w) > .93 && fw.y > .4 && fw.y < .75 && fw.z > .2 && fw.z < .8) lit += vec3(1., .9, .68) * .75;
+  lit = mix(lit, C * 1.25 + .1, gl);
+  for (int i = 0; i < 14; i++) if (burn[i].w > 0.) {
+    float t = distance(P, burn[i].xyz) / burn[i].w, rag = noise(P / 9.) * .55 + noise(P / 3.5) * .3, s = smoothstep(1.15, .35, t + rag * .6);
+    lit = mix(lit, vec3(.025, .02, .02) + col * .05, s * .93); float em = smoothstep(.75, .1, t + .15) * smoothstep(.52, .8, noise(P / 6. + 3.)); lit += vec3(1., .33, .08) * em * 1.3;
+  }
+  if (sel > 0. && abs(tg - sel) < .5) lit += vec3(.13, .12, .08) + vec3(.9, .8, .55) * rim * .5;
+  gl_FragColor = vec4(pow(lit, vec3(.88)), 1.);
+}`;
+const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl', { antialias: true, alpha: true, preserveDrawingBuffer: true });
+const prog = gl.createProgram();
+for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(prog, s); }
+gl.linkProgram(prog); gl.useProgram(prog); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.enable(gl.DEPTH_TEST);
+let off = 0; for (const [name, n] of [['p', 3], ['n', 3], ['c', 3], ['glow', 1], ['tag', 1]]) { const l = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 44, off); off += n * 4; }
+const U = (n) => gl.getUniformLocation(prog, n), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+// seen from above its left side, the nose to the left
+const yaw = 0.38, up = 0.46, back = [-Math.cos(yaw) * Math.cos(up), Math.sin(up), -Math.sin(yaw) * Math.cos(up)];
+const X = [-Math.sin(yaw), 0, Math.cos(yaw)], Y = [Math.cos(yaw) * Math.sin(up), Math.cos(up), Math.sin(yaw) * Math.sin(up)];
+/** Draws the ship to fill `room` (left, top, right, bottom margins); returns where a point of it lands on the stage. */
+function draw(state, w, h, room) {
+  const m = mesh(), spots = SPOTS[state.side]; spots.draw(m, state.lv, state.broken);
+  const dpr = Math.min(3, window.devicePixelRatio || 1); canvas.width = w * dpr; canvas.height = h * dpr; gl.viewport(0, 0, canvas.width, canvas.height);
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (let i = 0; i < m.v.length; i += 11) { const p = [m.v[i], m.v[i + 1], m.v[i + 2]], x = dot(p, X), y = dot(p, Y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const [l, t, r, b] = room, k = Math.min((w - l - r) / (x1 - x0), (h - t - b) / (y1 - y0)), cx = l + (w - l - r) / 2, cy = t + (h - t - b) / 2, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.v), gl.STATIC_DRAW);
+  gl.uniform3fv(U('X'), X); gl.uniform3fv(U('Y'), Y); gl.uniform3fv(U('Z'), back);
+  gl.uniform4f(U('view'), k * 2 / w, k * 2 / h, (cx - mx * k) * 2 / w - 1, 1 - (cy + my * k) * 2 / h);
+  gl.uniform1f(U('sel'), state.sel ? T[state.sel] : 0); gl.uniform1f(U('soft'), state.side === 'bloom' ? 1 : 0);
+  const burns = Object.keys(state.broken).filter((id) => state.broken[id]).flatMap((id) => spots.burn[id] ?? []); while (burns.length < 14) burns.push([0, 0, 0, 0]);
+  gl.uniform4fv(U('burn[0]'), burns.slice(0, 14).flat()); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, m.v.length / 11);
+  return (p) => [cx + (dot(p, X) - mx) * k, cy - (dot(p, Y) - my) * k];
+}
+
+// ---------------------------------------------------------------- the page
+const query = new URLSearchParams(location.search);
+const state = { layout: query.get('layout') ?? 'A', side: query.get('side') ?? 'compact', show: query.get('show') ?? 'broken', sel: null };
+const ALL = ['bays', 'defences', 'engines', 'decks'];
+function reset() { // what each of the mockup's three states is
+  const ids = placesOf(state.side).map((p) => p.id), full = state.show === 'improved', hurt = state.side === 'bloom' ? ['bays'] : ['bays', 'defences'];
+  state.lv = Object.fromEntries(ALL.map((id) => [id, full ? placesOf(state.side).find((p) => p.id === id)?.levels.length ?? 0 : 0]));
+  if (state.show === 'broken') state.lv.bays = 1;
+  state.broken = Object.fromEntries(ALL.map((id) => [id, state.show === 'broken' && hurt.includes(id)]));
+  state.warWon = full; state.credits = full ? 3150 : 18420; state.sel = query.get('sel') ?? ids[0];
+}
+const el = (tag, cls, parent, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; parent?.append(e); return e; };
+const press = (parent, text, on, act) => { const b = el('button', null, parent, text); b.setAttribute('aria-pressed', on); b.onclick = act; return b; };
+
+/** What a place says in a word or two. */
+const stateOf = (p) => (state.broken[p.id] ? 'Broken' : state.lv[p.id] === p.levels.length ? 'Finished' : state.lv[p.id] ? 'Improved once' : 'Whole');
+/** The one thing a place offers now: `{ now, then, label, price, off }`. */
+function offer(p) {
+  const s = SHIPS[state.side], lv = state.lv[p.id];
+  if (state.broken[p.id]) return { now: p.broken, then: lv ? 'What you improved here works again once it is whole.' : '', label: s.fix, price: FIX };
+  if (lv === p.levels.length) return { now: p.levels.at(-1), then: lv > 1 ? p.levels[0] : '' };
+  const locked = lv === 1 && !state.warWon;
+  return { now: p.levels[lv], then: locked ? s.late : '', label: s.better, price: LEVEL[lv], off: locked };
+}
+function buy(p) { const o = offer(p); if (!o.price || o.off || o.price > state.credits) return; state.credits -= o.price; if (state.broken[p.id]) state.broken[p.id] = false; else state.lv[p.id]++; render(); }
+function detail(p, parent) {
+  const o = offer(p), box = el('div', 'detail', parent); el('h4', null, box, p.name);
+  const words = el('div', null, box); el('p', null, words, o.now); if (o.then) el('p', null, words, o.then);
+  if (o.price) { const b = el('button', 'act', box, `${o.label}  ${fmt(o.price)}`); b.disabled = o.off || o.price > state.credits; b.onclick = () => buy(p); }
+}
+function placeButton(p, parent) {
+  const b = press(parent, '', state.sel === p.id, () => { state.sel = p.id; render(); }); b.className = `place${state.broken[p.id] ? ' broken' : ''}`;
+  el('strong', null, b, p.name); const lv = el('div', 'lv', b); p.levels.forEach((_, i) => el('i', i < state.lv[p.id] ? 'on' : '', lv)); el('span', null, b, stateOf(p)); return b;
+}
+function render() {
+  const s = SHIPS[state.side], places = placesOf(state.side), box = document.getElementById('box'), main = document.getElementById('main'), narrow = innerWidth <= 820;
+  const mock = document.getElementById('mock'); mock.replaceChildren(); el('em', null, mock, 'Mockup');
+  for (const [key, all] of [['layout', ['A', 'B']], ['show', ['broken', 'whole', 'improved']], ['side', ['compact', 'hegemony', 'bloom']]]) { const g = el('span', null, mock); for (const v of all) press(g, key === 'side' ? SHIPS[v].ship : v[0].toUpperCase() + v.slice(1), state[key] === v, () => { state[key] = v; if (key !== 'layout') reset(); render(); }); }
+  const tabs = document.getElementById('tabs'); tabs.replaceChildren(); for (const t of ['Shop', 'Loadout', 'Capital', 'Encounters', 'War']) el('button', 'dock-tab', tabs, t).setAttribute('aria-selected', t === 'Capital');
+  document.getElementById('credits').textContent = fmt(state.credits); document.getElementById('side').textContent = s.side;
+  box.className = `dock-box ${state.layout}`; main.className = 'main'; main.replaceChildren();
+  const stage = el('div', 'stage', main), broken = places.filter((p) => state.broken[p.id]);
+  stage.append(canvas);
+  const title = el('div', 'title', stage); el('h3', null, title, s.ship);
+  if (broken.length) el('p', null, title, state.side === 'bloom' ? `Its ${broken[0].name.toLowerCase()} regrow after your next run.` : `Crews mend the ${broken[0].name.toLowerCase()} after your next run.`);
+  if (broken.length > 1) { const b = el('button', 'act fixall', stage, `${s.fix} all  ${fmt(FIX * broken.length)}`); b.disabled = FIX * broken.length > state.credits; b.onclick = () => { state.credits -= FIX * broken.length; for (const p of broken) state.broken[p.id] = false; render(); }; }
+  let buttons = [];
+  if (state.layout === 'A') { const holder = narrow ? el('div', 'places', main) : stage; buttons = places.map((p) => placeButton(p, holder)); detail(places.find((p) => p.id === state.sel), main); }
+  else { const list = el('div', 'side-list', main); for (const p of places) { const row = el('div', 'row', list); placeButton(p, row); if (p.id === state.sel) detail(p, row); } }
+  const w = stage.clientWidth, h = stage.clientHeight, pinned = state.layout === 'A' && !narrow;
+  const at = draw(state, w, h, pinned ? state.side === 'hegemony' ? [90, 70, 90, 78] : [90, 44, 90, 50] : [24, narrow ? 62 : 84, 24, 20]);
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); stage.append(svg);
+  const line = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); svg.append(e); return e; };
+  const CORNER = { defences: [w * 0.31, 14], decks: [w * 0.69, 14], engines: [w - 188, h - 84] };
+  if (state.side === 'bloom') CORNER.decks = [20, h - 84]; // the gut is at the nose
+  places.forEach((p, i) => {
+    const [x, y] = at(SPOTS[state.side].at[p.id]), on = state.sel === p.id, stroke = state.broken[p.id] ? '#ff5547' : on ? '#e8d6a8' : 'rgba(159,226,255,.62)';
+    if (pinned) { const [px, py] = CORNER[p.id] ?? [x - 60, h - 72], b = buttons[i]; b.style.left = `${px}px`; b.style.top = `${py}px`; const top = py < h / 2, bx = p.id === 'engines' ? px + 90 : px + 60, e = top ? py + b.offsetHeight : py; line('polyline', { points: `${bx},${e} ${bx},${(e + y) / 2} ${x},${y}`, fill: 'none', stroke, 'stroke-width': 1 }); }
+    line('circle', { cx: x, cy: y, r: on ? 7 : 5, fill: '#04060c', stroke, 'stroke-width': 2 });
+    const hit = line('circle', { cx: x, cy: y, r: 22, fill: 'transparent' }); hit.style.cssText = 'pointer-events:all;cursor:pointer'; hit.onclick = () => { state.sel = p.id; render(); };
+  });
+}
+reset(); render(); addEventListener('resize', render);
+</script>
+</body>
+</html>

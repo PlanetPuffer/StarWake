@@ -220,6 +220,7 @@ to #254, #256, #259, #261, #263.
 |---|---|---|
 | The brood shop's build | The Hive-ark's shop, spec `2026-12-23-brood-shop-design.md`: one PR, alone in `world.js` | sell only Regrow; the spec's three orders otherwise |
 | Fleet war builds 5 and 6 | Paying for repairs; broadside lanes and burning wrecks | build now, before the owner has played build 4 |
+| The capital ship tab | Damage that stays, repairs and improvements in the hangar: spec `2026-12-23-capital-tab-design.md`, mockup `docs/mockups/capital-tab/`, four PRs | layout A, and its six questions |
 
 **Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
 #334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil), #340 (living capitals PR 2, guns that turn: all
