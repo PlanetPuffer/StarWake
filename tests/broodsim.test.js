@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BROOD_GUNS, BROOD_SHY, BROOD_WAVE, STAGE_FIRE, starterBrood, REGROW_SECTORS } from '../src/sim/brood.js';
+import { AMBUSH_REACH, BROOD_GUNS, BROOD_KINDS, BROOD_SHY, BROOD_WAVE, SEEDS, STAGE_FIRE, starterBrood, hatch, REGROW_SECTORS } from '../src/sim/brood.js';
 import { QUARRY_YOU, pickQuarry } from '../src/sim/ai.js';
 import { advanceRun, createRun, endRun, foldLeg, routeCards, sectorOptions } from '../src/sim/run.js';
 import { mergeProgress, resetProgress, shipStats, startingProgress } from '../src/sim/progress.js';
@@ -8,14 +8,16 @@ import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { DT, controls } from './simkit.js';
 
-const run = () => createRun(11, [], 'wayfarer', 'bloom', {}, null, [], [], '', null, { members: starterBrood(3), slots: 2 });
+/** A brood of three as the first build started one: two picked, one waiting. */
+const three = (seed) => ['veilwing', 'needlefin'].reduce((b, kind) => hatch(b, kind, seed, { capacity: 3, slots: 2 }), starterBrood(seed));
+const run = () => createRun(11, [], 'wayfarer', 'bloom', {}, null, [], [], '', null, { members: three(3), slots: 2 });
 function fly(r, seconds = 0) {
   const { seed, sector, surface } = sectorOptions(r);
   const progress = { ...startingProgress(3), side: 'bloom' };
   const sim = createSim({ seed, sector, surface, tuning: TUNING_DEFAULTS, ship: shipStats(progress) });
   for (let t = 0; t < seconds; t += DT) {
     sim.player.dmg.hull = sim.player.dmg.hullMax;
-    sim.lead.shotAt = sim.time; // as one leading them
+    if (sim.lead) sim.lead.shotAt = sim.time; // as one leading them
     sim.step(DT, controls(sim));
   }
   return sim;
@@ -155,4 +157,71 @@ test('the bank keeps the picks made since the launch, feeds nothing for a sector
   assert.deepEqual(banked.brood.map((m) => m.sectors), [0, 0, 0]);
   assert.deepEqual(resetProgress(banked, 9).brood, banked.brood);
   assert.ok('brood' in run().entry, 'a restarted sector takes its brood back');
+});
+
+test("a Bloom pilot's beacon is a spore call: wild creatures beside you, gone when it ends, leaving nothing", () => {
+  const sim = fly({ ...run(), brood: null }, 1);
+  sim.player.consumables = [{ id: 'beacon', count: 1 }];
+  sim.player.pick = 0;
+  sim.drainEvents();
+  sim.step(DT, { ...controls(sim), useConsumable: true });
+  const spores = sim.wing.filter((w) => w.spore);
+  assert.equal(spores.length, 2);
+  assert.ok(spores.every((w) => !w.brood && w.friendly && BROOD_KINDS.includes(w.plan.role)));
+  assert.ok(sim.drainEvents().some((e) => e.type === 'sporeBurst'));
+  assert.equal(foldLeg({ ...run(), brood: null }, sim, 'surface').carry.wing.length, 0);
+});
+
+test('a seed pod taken hatches when the run is banked, or sells when the brood is full', () => {
+  const r = run(), sim = fly(r, 1);
+  const progress = { ...startingProgress(3), side: 'bloom', standing: { bloom: { points: 10 } } };
+  sim.seeds.push('skimmer');
+  const sold = endRun(r, sim, { ...progress, brood: r.brood.members });
+  assert.equal(sold.progress.brood.length, 3);
+  assert.ok(sold.summary.pods[0].includes(String(SEEDS.skimmer.price)), sold.summary.pods[0]);
+  const lone = { ...r, brood: { members: starterBrood(3), slots: 2 } };
+  const kept = fly(lone, 1);
+  kept.seeds.push('mimic');
+  const hatched = endRun(lone, kept, progress);
+  assert.deepEqual(hatched.progress.brood.map((m) => m.kind), ['skimmer', 'mimic']);
+  assert.equal(hatched.summary.pods.length, 1);
+});
+
+test('a mimic lies shut, a rock nothing hunts, and springs when an enemy is near', () => {
+  const r = { ...run(), brood: { members: hatch(starterBrood(3), 'mimic', 3, { capacity: 3, slots: 2 }), slots: 2 } };
+  const sim = fly(r, 1);
+  const w = creatures(sim).find((c) => c.brood.kind === 'mimic');
+  for (const e of sim.enemies) e.alive = false;
+  sim.step(DT, controls(sim));
+  assert.ok(w.brood.shut);
+  const e = sim.spawnEnemy('dart', w.flight.position.clone());
+  Object.assign(e, { arrival: 0, side: 'compact' });
+  e.flight.position.x += AMBUSH_REACH / 2;
+  for (const other of creatures(sim)) if (other !== w) other.alive = false;
+  sim.player.flight.position.x += 5000; // so far that an open one is the nearer quarry
+  assert.equal(pickQuarry(e, sim), sim.player, 'it was hunted shut');
+  w.brood.shut = false;
+  assert.equal(pickQuarry(e, sim), w);
+  w.brood.shut = true;
+  sim.step(DT, controls(sim));
+  assert.ok(!w.brood.shut);
+});
+
+test('spores cross to the next leg with the time left, and none where all were shot down', () => {
+  const lone = { ...run(), brood: null };
+  const sim = fly(lone, 1);
+  sim.player.consumables = [{ id: 'beacon', count: 1 }];
+  sim.player.pick = 0;
+  sim.step(DT, { ...controls(sim), useConsumable: true });
+  const crossed = fly(foldLeg({ ...lone, planet: true }, sim, 'surface'));
+  assert.equal(crossed.wing.filter((w) => w.spore).length, 2);
+  assert.ok(crossed.beacon.spore && crossed.beacon.left > 39);
+  for (const w of sim.wing) w.alive = false;
+  assert.equal(foldLeg({ ...lone, planet: true }, sim, 'surface').carry.beacon, null);
+});
+
+test('a reset keeps the creatures and their food, not the hide or regrowth bought for them', () => {
+  const brood = [{ ...starterBrood(3)[0], xp: 4, hide: 3, regrowth: 2 }];
+  const [m] = resetProgress({ ...startingProgress(3), side: 'bloom', brood }, 9).brood;
+  assert.deepEqual([m.xp, m.hide, m.regrowth], [4, undefined, undefined]);
 });

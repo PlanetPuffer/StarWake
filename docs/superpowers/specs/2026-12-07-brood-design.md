@@ -193,3 +193,45 @@ Semver: minor each.
 - A creature swallows on its own kill, or on an enemy's wreck within 300 while it has prey (read from the sim, which is
   untouched).
 
+
+## Built: PR 2 and 3, the spore call, seeds, the mimic and the jelly, upgrades
+
+One PR. Where this differs from PR 1's section above, this is what the game does.
+
+### Rulings
+
+- **A save from PR 1** keeps its three creatures and their records, whatever your rank. A brood holds 3, a 4th from
+  rank 3, a 5th from rank 9, so such a pilot buys a seed only once there is room, of any kind, a second of one included.
+- **A new Bloom pilot** starts with one skimmer. Seeds need rank with the Bloom, the skimmer's rank 1.
+- **Seeds** cost 500, 700, 900, 1300 and 1700 (skimmer to jelly), at ranks 1, 2, 3, 5 and 7.
+- **Seed pods.** 1 in 400 of the kills that can drop something, one a sector at most, none more while the run holds
+  one, of a kind open at your rank. They hatch as the run banks, a death included; with the brood full one is sold for
+  its seed's price.
+- **The mimic** flies at your side as the others do, shut: nothing hunts it until an enemy is within 250, when it
+  opens and fires. It does not wait on a planet's ground as a boulder.
+- **The jelly** flies at three quarters of your pace, its sting energy.
+- **Only your own mimic and jelly are drawn as animals.** Wild ones are unchanged.
+- **Upgrades**, at the squadron's prices: feeding (training: 1250 to grown, 4650 to elder), hide (armour: 15% hull a
+  level, to 5) and regrowth (field medic: a sector less a level, to 3). A wing kit and an ejection seat have nothing to
+  act on in a creature.
+- **Spore call:** two creatures on their own draw, each as tough as a beacon's wingman. Across a planet's legs, two
+  fresh ones come for the time left, unless all were shot down.
+- **Reset progress** keeps your creatures and their food; bought hide and regrowth go.
+
+### The two faults of PR 1
+
+- **Falls.** Enemies weigh their distance to a creature 5 times over (was 6), and more than two creatures draw less
+  than one each (`BROOD_HEED`); their hull is about halved. Scripted average hands: 0.35, 0.50, 0.46 and 0.44 falls a
+  sector with 1 to 4 flying (PR 1: 0.07 or less). Skimmers fall most.
+- **The third creature.** Three now hunt two at a time (`pairs.js`, the brood only). Mean sector for average hands with
+  0 to 4 flying: 357, 247, 197, 189, 183 s. Good hands: 225, 159, 139, 143, 141 s: the third is still 4 s slower than
+  two for them.
+
+### What it cost
+
+- Waves with a brood: 12%, 23%, 27%, 27% larger (`BROOD_WAVE`).
+- A creature's gun by stage is now 0.86, 0.9, 0.94 (was 0.75, 1, 1.25): the bands left no room for an elder that hits
+  much harder. An elder's edge is mostly its hull. Three spit at 0.94 and four at 0.85 (`BROOD_VOLLEY`).
+- Share of the kills, 1 to 4 flying: average 22, 36, 38, 38%; good 13, 27, 26, 27%. The most is no higher than PR 1's
+  (38.5% and 28.8%); three flying take more than PR 1's three did (33% and 22%), as the third now hunts.
+- With one creature a sector is slower than in PR 1 (247 s against 214), as it now falls.

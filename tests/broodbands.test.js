@@ -25,7 +25,7 @@ const HELD = [
 ];
 const name = (held) => `${held.territory.kind} (${held.territory.sides.join(' and ')}${held.mix.capital ? ', with the Hive-ark' : ''})`;
 
-test('the mixes are every one', () => assert.equal(MIXES.length, 19));
+test('the mixes are every one', () => assert.equal(MIXES.length, 34));
 
 for (const held of HELD) {
   for (const ship of flownBy('bloom')) {

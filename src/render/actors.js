@@ -301,7 +301,7 @@ const LOOKS = {
 const FEED_REACH = 300;    // as the sim's: a wreck this near a brood's creature that has prey is one it eats (see broodwing.js)
 const CRUISE = 70;         // a creature beats at its gait's own pace hanging still, twice as fast at this speed…
 const TURN_FULL = 1.4;     // …its tail swung all the way over turning this fast (radians a second)
-const TURN_EASE = 6, FLINCH_FADE = 3.5, GULP_TIME = 0.9;
+const TURN_EASE = 6, FLINCH_FADE = 3.5, GULP_TIME = 0.9, OPEN_EASE = 7;
 const _turn = new THREE.Quaternion();
 
 /**
@@ -315,7 +315,7 @@ export function liveCreature(entry, now, stepDt, seed, kills = 0) {
   const dt = Math.max(0, now - life.at);
   life.at = now;
   const pace = Math.min(2, ship.flight.velocity.length() / CRUISE);
-  life.phase = (life.phase + dt * gaitOf(ship.plan.design).beat * (1 + pace)) % (Math.PI * 2);
+  life.phase = (life.phase + dt * gaitOf(ship.plan.role).beat * (1 + pace)) % (Math.PI * 2);
   if (dt > 0 && stepDt > 0) {
     _turn.copy(prevQuat).invert().multiply(ship.flight.quaternion);
     const yaw = (2 * _turn.y * Math.sign(_turn.w || 1)) / stepDt;
@@ -326,7 +326,9 @@ export function liveCreature(entry, now, stepDt, seed, kills = 0) {
   if (kills > life.kills) life.gulp = 0; // a kill of its own
   life.kills = kills;
   if (life.gulp >= 0) life.gulp = life.gulp >= 1 ? -1 : Math.min(1, life.gulp + dt / GULP_TIME);
-  mesh.userData.setLife(life.phase, 1 + 0.35 * pace, life.turn, life.flinch, life.gulp);
+  const open = ship.brood?.shut ? 0 : 1; // a mimic lying still
+  life.open = life.open === undefined ? open : life.open + (open - life.open) * Math.min(1, OPEN_EASE * dt);
+  mesh.userData.setLife(life.phase, 1 + 0.35 * pace, life.turn, life.flinch, life.gulp, life.open);
 }
 
 const SHOCK_REACH = 3; // a blown-up ship's shockwave ring, in ship radii
@@ -568,6 +570,7 @@ export function createActors(sim, root) {
         break;
       case 'structureDown': sites.remove(ev.id); break;
       case 'droneDown': effects.explosion(ev.pos, 0.7); break;
+      case 'sporeBurst': effects.sporeCall(ev.pos); break;
       case 'shot': {
         const entry = ev.drone ? null : ships.get(ev.id);
         if (ev.weapon === 'beamcarbine' && ev.owner === 'player') { // no flash a tick: the beam has its own glow at the nose

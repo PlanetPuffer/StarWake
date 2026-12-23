@@ -85,7 +85,7 @@ export const SCENES = {
     { const p = sw.sim.plan.planets[sw.sim.plan.descent], at = sw.sim.player.flight.position.clone(); ${FACE('at', '{ x: p.pos[0], y: p.pos[1], z: p.pos[2] }')} }`,
   nebula: SPACE('nebula', 8),
   brood: SPACE('belt', 6, `{ // an elder brood close round you and a dozen wild creatures ahead: their hides at their largest on screen
-    const brood = () => ({ slots: 3, members: ['skimmer', 'veilwing', 'needlefin'].map((kind, i) => ({ id: 'brood' + (i + 1), kind, name: 'Vael', temperament: 'clinging', look: 7 + i, xp: 12, kills: 0, sectors: 0, fallen: 0, regrow: 0, fell: false, picked: true })) });
+    const brood = () => ({ slots: 4, members: ['mimic', 'jelly', 'skimmer', 'veilwing'].map((kind, i) => ({ id: 'brood' + (i + 1), kind, name: 'Vael', temperament: 'clinging', look: 7 + i, xp: 12, kills: 0, sectors: 0, fallen: 0, regrow: 0, fell: false, picked: true })) });
     sw.run.brood = brood();
     if (sw.run.entry) sw.run.entry.brood = brood();
     if (!sw.jumpToSector(sw.run.sector, {})) throw new Error('jumpToSector refused');
@@ -94,7 +94,7 @@ export const SCENES = {
     sw.advance(3); // the brood arrived
     s.killAllEnemies();
     const at = (x, y, z) => f.position.clone().add(new V(x, y, -z).applyQuaternion(f.quaternion));
-    const pose = s.wing.filter((w) => w.brood).map((w, i) => [w, at(...[[-9, 1, 6], [9, 1, 6], [0, 5, 12]][i])]);
+    const pose = s.wing.filter((w) => w.brood).map((w, i) => [w, at(...[[-9, 1, 6], [9, 1, 6], [-4, 5, 12], [4, 5, 12]][i])]);
     for (let i = 0; i < 12; i++) { const p = at((i % 4) * 16 - 24, Math.floor(i / 4) * 10 - 6, 40 + (i % 3) * 12), e = s.spawnEnemy(i % 2 ? 'veilwing' : 'skimmer', p); if (e) { e.arrival = 0; pose.push([e, p]); } }
     for (let k = 0; k < 30; k++) { for (const [ship, p] of pose) { ship.flight.position.copy(p); ship.flight.velocity.set(0, 0, 0); } sw.advance(1 / 60); }
   }`),

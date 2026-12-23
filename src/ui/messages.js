@@ -8,7 +8,7 @@
 // line on the radio is a `callout` event through `messageFor` like any other: `{ what, id, name, text }`, and optionally
 // `side`, `foe`, `rival`, `talk: { id, last }`, `hail` (the centre first, then the voices) and `echo` (the Bloom's, under
 // the lost pilot's name).
-import { ITEMS } from '../sim/arsenal.js';
+import { ITEMS, itemFor } from '../sim/arsenal.js';
 import { SHIPS } from '../sim/progress.js';
 import { SIDES } from '../sim/sides.js';
 import { TWISTS } from '../sim/twists.js';
@@ -144,17 +144,18 @@ export function wakeText(ev) {
 }
 
 /** The message for one consumable of `id` dropped or delivered to you, and whether it was `stowed` for the stock. */
-export const supplyText = (id, stowed) => `+1 ${ITEMS[id].name.toUpperCase()}${stowed ? ' · TO STOCK' : ''}`;
+export const supplyText = (id, stowed, side = null) => `+1 ${itemFor(id, side).name.toUpperCase()}${stowed ? ' · TO STOCK' : ''}`;
 
 /** A consumable as a kit note: two of a kind while it is up say so. */
-function supplyNote(id, stowed) {
-  const text = supplyText(id, stowed);
+function supplyNote(id, stowed, side) {
+  const text = supplyText(id, stowed, side);
   return kit(text, { value: 1, join: (n) => text.replace('+1', `+${n}`) });
 }
 
 /** What a `pickup` event's note says: a consumable's, a patch's, or a chip's, with the credits it paid (summed while up). */
-export function pickupNote(ev) {
-  if (ev.kind === 'consumable') return supplyNote(ev.item, ev.stowed);
+export function pickupNote(ev, side = null) {
+  if (ev.kind === 'consumable') return supplyNote(ev.item, ev.stowed, side);
+  if (ev.kind === 'seed') return kit(`${ev.item.toUpperCase()} SEED TAKEN`);
   if (ev.kind === 'hull') return kit('HULL PATCHED');
   return kit(`+${ev.credits} CREDITS`, { key: 'credits', value: ev.credits, join: (n) => `+${n} CREDITS` });
 }
@@ -164,13 +165,15 @@ const REFUSALS = { none: 'NO CONSUMABLES CARRIED', hull: 'HULL FULL', shield: 'S
   wing: 'WING ALREADY OUT', full: 'WING FULL · NO ROOM', phase: 'NO WING NOW', decoy: 'DECOY OUT',
 };
 
+const SPORE_REFUSALS = { wing: 'SPORES ALREADY OUT', phase: 'NO SPORES NOW' };
+
 /** The message a consumable's use or refusal shows: what it gave (hull, shield, or the seconds it runs), or why not. */
-export function consumableText(ev) {
-  const name = ev.id ? ITEMS[ev.id].name.toUpperCase() : '';
-  if (ev.type === 'consumableRefused') return ev.reason === 'out' ? `${name} · NONE LEFT` : REFUSALS[ev.reason];
+export function consumableText(ev, side = null) {
+  const name = ev.id ? itemFor(ev.id, side).name.toUpperCase() : '';
+  if (ev.type === 'consumableRefused') return ev.reason === 'out' ? `${name} · NONE LEFT` : (side === 'bloom' && SPORE_REFUSALS[ev.reason]) || REFUSALS[ev.reason];
   if (ev.id === 'repairkit') return `${name} · +${Math.round(ev.amount)} HULL`;
   if (ev.id === 'shieldcell') return `${name} · +${Math.round(ev.amount)} SHIELD`;
-  if (ev.id === 'beacon') return `WING ON STATION · ${Math.round(ev.amount)} S`;
+  if (ev.id === 'beacon') return `${side === 'bloom' ? 'SPORES OUT' : 'WING ON STATION'} · ${Math.round(ev.amount)} S`;
   return `${name} · ${Math.round(ev.amount)} S`;
 }
 
@@ -579,8 +582,8 @@ export function messageFor(ev, sim) {
       if (ev.breakOff) return { news: news('plain', 'BREAK OFF HOLE ASTERN · LEAVE IF YOU MUST') };
       if (ev.hole && sim.duel) return null; // lost with no room astern all duel long: its card has said the way out is open
       return ev.hole ? { news: news('plain', 'WARP HOLE OPEN · OR STAY AND FIGHT', { ends: true }) } : { centre: chapter('WARP GATE OPEN') };
-    case 'pickup': return { kit: pickupNote(ev) };
-    case 'supply': return { kit: supplyNote(ev.id, ev.stowed) };
+    case 'pickup': return { kit: pickupNote(ev, sim.ship?.side) };
+    case 'supply': return { kit: supplyNote(ev.id, ev.stowed, sim.ship?.side) };
     case 'distress': return { centre: chapter('DISTRESS CALL', { under: 'Protect the freighter' }), news: news('bad', distressText(ev)) };
     case 'freighterSafe': return { news: news('good', distressText(ev), { ends: true }) };
     case 'freighterLost': return { news: news('bad', ev.left === null ? distressText(ev) : escortText(ev), { ends: true }) }; // a convoy's says how many are left
@@ -593,9 +596,9 @@ export function messageFor(ev, sim) {
     case 'courierCharge': return { centre: danger('COURIER CHARGING', { under: 'Its jump' }) };
     case 'courierDown': return { news: news('good', interceptText(ev), { ends: true }) };
     case 'courierJump': return { news: news('bad', interceptText(ev), { ends: true }) };
-    case 'consumable': case 'consumableRefused': return { kit: kit(consumableText(ev)) };
+    case 'consumable': case 'consumableRefused': return { kit: kit(consumableText(ev, sim.ship?.side)) };
     case 'abilityRefused': return { reticle: { key: 'refused', text: abilityText(ev), seconds: 1.2, calm: true } };
-    case 'wingLeaving': return { news: news('plain', 'WING BREAKING OFF') };
+    case 'wingLeaving': return { news: news('plain', ev.spore ? 'SPORES SCATTERING' : 'WING BREAKING OFF') };
     case 'wingDown': // a squadron mate by name and how, the anonymous counted
       return { news: ev.name ? news('bad', downText(ev))
         : news('bad', wingmenDown([ev.callsign]), { key: 'wingmen', value: ev.callsign, join: wingmenDown }) };

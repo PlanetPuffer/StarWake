@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { fallingBack } from '../sim/squad.js';
 import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs, spitTell } from '../sim/ai.js';
-import { ITEMS } from '../sim/arsenal.js';
+import { ITEMS, itemFor } from '../sim/arsenal.js';
 import { overcharge } from '../sim/weapons.js';
 import { SHIPS } from '../sim/progress.js';
 import { MAX_FLIGHT } from '../sim/sectormix.js';
@@ -300,9 +300,9 @@ export function kitChips(ship) {
 }
 
 /** One row per consumable kind carried, in carry order: its id, name, count, whether it is out and whether F uses it. */
-export function consumableRows(player) {
+export function consumableRows(player, side = null) {
   return player.consumables.map((c, i) => ({
-    id: c.id, name: ITEMS[c.id].name.toUpperCase(), count: c.count, out: c.count === 0, selected: i === player.pick,
+    id: c.id, name: itemFor(c.id, side).name.toUpperCase(), count: c.count, out: c.count === 0, selected: i === player.pick,
   }));
 }
 
@@ -1823,8 +1823,8 @@ export function createHud(root) {
   let shownSupplies = '';
   let supplyUi = [];
   let supplyNext = null;
-  function updateSupplies(player) {
-    const rows = consumableRows(player);
+  function updateSupplies(player, side) {
+    const rows = consumableRows(player, side);
     const layout = consumableLayout(rows);
     if (layout !== shownSupplies) {
       shownSupplies = layout;
@@ -2406,7 +2406,7 @@ export function createHud(root) {
       updateWarmth(p);
       updateModules(p);
       updatePack(sim);
-      updateSupplies(p);
+      updateSupplies(p, sim.ship?.side);
       updateRoster(sim);
       cloakTint.classList.toggle('on', p.cloaked);
       ionStatic.classList.toggle('on', sim.twist === 'ion' && p.alive);

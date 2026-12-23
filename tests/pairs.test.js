@@ -270,3 +270,10 @@ test("the roster says GOING IN by a wingman as their turn comes, in a wing that 
   stepTurns(pair, DT);
   assert.ok(rosterRows(pair).every((r) => r.left === null));
 });
+
+test('a brood of three hunts two, so a third creature is never the slower', () => {
+  const sim = squad(3);
+  sim.brood = {};
+  stepTurns(sim, DT);
+  assert.equal(hunters(sim).length, 2);
+});

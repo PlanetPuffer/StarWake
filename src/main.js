@@ -23,6 +23,7 @@ import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
+import { buyBrood, buySeed } from './sim/broodshop.js';
 import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
@@ -367,7 +368,7 @@ function route(ev) {
     case 'overcharged': audio.overcharged(); break;
     case 'flakFire': case 'mortarFire': case 'podFire': case 'intercept': case 'screenShot': audio.flak(); break;
     case 'flakMark': audio.shellWarn(falloff(ev.pos)); break; // its ring is drawn as it is heard
-    case 'spores': audio.spores(falloff(ev.pos)); break;
+    case 'spores': case 'sporeBurst': audio.spores(falloff(ev.pos)); break;
     case 'ram': audio.explosion(0.5); break; // your ram prow strikes
     case 'barrierStop': audio.hit(true, 0.6); break;
     case 'refract': audio.hit(true, 1, 'strong'); break;
@@ -1103,7 +1104,7 @@ const dock = createDock(document.getElementById('dock'), {
   saves,
   rate,
   onBuy(purchase) {
-    const r = buy(progress, purchase);
+    const r = purchase.kind === 'seed' ? buySeed(progress, purchase.id) : buy(progress, purchase);
     if (!r.ok) return;
     progress = r.progress;
     saveProgress();
@@ -1135,7 +1136,7 @@ const dock = createDock(document.getElementById('dock'), {
   },
   onBuyMate(id, track) { // a squadron upgrade for a pilot of your side: between runs only, as the Shop
     if (liveRun()) return;
-    const r = buyMate(progress, id, track);
+    const r = progress.side === 'bloom' ? buyBrood(progress, id, track) : buyMate(progress, id, track);
     if (!r.ok) return;
     progress = r.progress;
     saveProgress();

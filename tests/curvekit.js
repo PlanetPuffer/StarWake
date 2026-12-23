@@ -21,7 +21,7 @@ import { TURRET_DAMAGE, planDefend } from '../src/sim/defend.js';
 import { planIntercept } from '../src/sim/intercept.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { SQUAD } from '../src/sim/squad.js';
-import { BROOD_SHY, BROOD_WAVE } from '../src/sim/brood.js';
+import { BROOD_HEED, BROOD_SHY, BROOD_VOLLEY, BROOD_WAVE } from '../src/sim/brood.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { FREE, SEAL_TIME } from '../src/sim/staying.js';
 import { SPRAY_BURN_KIND, createPrimary, primaryShot, followOn } from '../src/sim/guns.js';
@@ -154,11 +154,13 @@ export const PAIRS_FIRE = Object.freeze({
  * A Bloom pilot's creature as the model takes its fire, in plain wingmen's, by stage (tests/tools/wingshare.mjs: two
  * grown do the share of the killing a navy's wing of two does), and it waits and takes turns as a squadron does.
  */
-export const BROOD_FIRE = Object.freeze({ hatchling: 0.8, grown: 1.05, elder: 1.3 });
+export const BROOD_FIRE = Object.freeze({ hatchling: 0.9, grown: 0.945, elder: 0.99 });
+/** PAIRS_FIRE for a brood, which never hunts fewer than two: three land more each than a squadron's three. */
+export const BROOD_PAIRS = Object.freeze([0, 0.86, 0.86, 0.68, 0.56]);
 /** A brood (the stages flying) as squadronWing gives a wing. */
 const broodWing = (stages) => ({
-  wingmen: stages.length / BROOD_SHY, // as the guard is counted (QUARRY_GUARD): enemies pay them little heed
-  fire: stages.reduce((n, stage) => n + BROOD_FIRE[stage] * PAIRS_FIRE.regular[stages.length], 0),
+  wingmen: BROOD_HEED[stages.length] / BROOD_SHY, // as the guard is counted (QUARRY_GUARD): enemies pay them little heed
+  fire: stages.reduce((n, stage) => n + BROOD_FIRE[stage] * BROOD_PAIRS[stages.length] * BROOD_VOLLEY[stages.length], 0),
 });
 
 /**

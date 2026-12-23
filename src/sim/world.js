@@ -119,8 +119,8 @@ import {
   ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createFlying, createMind, dockControls, dodgeControls, foeOf, hasPrey, homeOf, huntable, nerveGone, planWing, rivalThink, think,
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
-import { BROOD_WAVE } from './brood.js';
-import { createBroodWing } from './broodwing.js';
+import { BROOD_WAVE, createSeedDrops } from './brood.js';
+import { createBroodWing, sporeWing } from './broodwing.js';
 import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from './pairs.js';
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { createOnAir } from './voices/onair.js';
@@ -147,7 +147,7 @@ export const EVENT_TYPES = [
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
-  'consumable', 'consumableRefused', 'supply',
+  'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
@@ -943,6 +943,7 @@ export function createSim({
   const aceRng = createRng(seed).fork('ace');
   const reflectRng = createRng(seed).fork('reflect'); // a reflected shot's stray, so a mirror shifts no other draw
   const wingRng = createRng(seed).fork('wing'); // the wing's arrivals and its pilots' choices, so a wing shifts no other draw
+  const sporeRng = createRng(seed).fork('spores'); // and what a spore call brings
   const wingKitRng = createRng(seed).fork('wing kits'); // elite wingmen's kits, so a kit shifts no plain wingman's draw
   const mateAimRng = createRng(seed).fork('squadron aim'); // a squadron mate's shots' spread, so their aim shifts no other draw
   const misfireRng = createRng(seed).fork('misfire'); // a rider jamming your shots, so it shifts no other draw
@@ -1103,6 +1104,7 @@ export function createSim({
     battleOver: null,   // a fleet battle's end, 'won' or 'lost' (see endBattle): what the run books it by (see run.js)
     opening: null,      // a fleet battle's opening while it runs, `{ phase: 'warp' | 'bay', t, held }` (see stepOpening), else null
     flawless: true,     // the hull has taken no damage in this sector
+    seeds: [],          // the kinds of the seed pods collected in this sector
     chips: 0,           // credits from chips collected in this sector
     bounty: 0,          // credits paid for bounties in this leg: an ace's (see twists.js) and every rogue's (see sides.js)
     acePaid: 0,         // of those, the ace's
@@ -1701,6 +1703,8 @@ export function createSim({
   else if (straightDown) openStraightDown();
   else if (twist === 'ambush' && sim.phase === 'arrive') startWave(0); // no quiet arrival: they are already here
   if (sector?.carry) takeCarry(sector.carry);
+  // A Bloom pilot's wrecks can leave a seed pod (see brood.js createSeedDrops).
+  const seeds = ship.side === 'bloom' && !sector?.seeded ? createSeedDrops(seed, ship.perks.rank) : null;
   // A Bloom pilot's brood (see broodwing.js) flies in every sector and leg, here from the first step.
   const brood = sector?.brood?.length
     ? createBroodWing({ sim, members: sector.brood, seed, tuning, emit, make: makeShip, arrive: (w) => { emit({ type: 'spawn', ship: w }); warpIn(w); }, yours: YOURS })
@@ -1828,7 +1832,8 @@ export function createSim({
     for (const { slot, charges, rechargeT } of secondaries) Object.assign(player.secondaries.find((s) => s.slot === slot), { charges, rechargeT });
     for (const { slot, active, cooldown } of modules) Object.assign(player.modules.find((m) => m.slot === slot), { active, cooldown });
     if (ability && player.ability?.id === ability.id) Object.assign(player.ability, { active: ability.active, cooldown: ability.cooldown });
-    sim.beacon = beacon && { ...beacon };
+    if (beacon?.spore) sporeCall(beacon.left); // a creature is not carried: two come again, for the time left
+    else sim.beacon = beacon && { ...beacon };
     arrive(wing);
   }
 
@@ -2600,7 +2605,8 @@ export function createSim({
     beacon: {
       refused: () => (sim.wing.some((w) => w.alive && w.beacon) ? 'wing' : CALM.has(sim.phase) ? 'phase' : wingRoom() === 0 ? 'full' : null),
       use({ duration }) {
-        beaconWing(duration);
+        if (ship.side === 'bloom') sporeCall(duration); // a Bloom pilot's beacon is a spore call
+        else beaconWing(duration);
         return duration;
       },
     },
@@ -3276,6 +3282,13 @@ export function createSim({
     }
   }
 
+  /** The spore call (see broodwing.js sporeWing): wild creatures on the beacon's timer, bursting in behind you. */
+  function sporeCall(duration) {
+    sim.beacon = { left: duration, warned: false, spore: true };
+    const came = sporeWing({ sim, tuning, make: makeShip, yours: YOURS }, { rng: sporeRng, room: wingRoom(), arrive: (w) => { emit({ type: 'spawn', ship: w }); warpIn(w); } });
+    if (came.length) emit({ type: 'sporeBurst', pos: came[0].flight.position.clone() });
+  }
+
   /**
    * The beacon's wing: BEACON_WING wingmen, or sometimes one elite in their place (see wingArrival; `elite` and `kit`
    * stand in for its roll and its kit, `ship` for each one's ship draw), and its timer starts (see stepBeacon). Returns the wingmen that came.
@@ -3608,7 +3621,7 @@ export function createSim({
     b.left = Math.max(0, b.left - dt);
     if (!b.warned && b.left <= WING_WARN) {
       b.warned = true;
-      emit({ type: 'wingLeaving' });
+      emit({ type: 'wingLeaving', spore: b.spore });
     }
     if (b.left === 0) for (const w of sim.wing) if (w.alive && w.beacon) warpOut(w);
     if (!sim.wing.some((w) => w.alive && w.beacon)) sim.beacon = null;
@@ -4319,7 +4332,7 @@ export function createSim({
     }
     if (ship.wing) {
       if (ship.brood) brood.fell(ship); // it will regrow: no wingman lost
-      else if (!ship.fusion) {
+      else if (!ship.fusion && !ship.spore) { // a wild creature leaves nothing behind
         const shot = by !== 'player' && ship.attackedAt === sim.time, gone = mateDown(ship);
         const unanswered = Boolean(gone) && aid.down(ship, shot && gone.how !== 'gotOut'); // they had called, and nobody came
         emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign, ...gone, ...(unanswered ? { unanswered } : {}) }); // a taken one too: lost, and it pays nothing
@@ -5025,6 +5038,8 @@ export function createSim({
     const roll = dropRng.next() / salvaged();
     const kind = roll < DROP_HULL ? 'hull' : roll < DROP_HULL + DROP_CHIP ? 'credits' : null;
     if (kind) addPickup(kind, ship.flight.position, ship.flight.velocity.clone().multiplyScalar(DROP_CARRY), false);
+    const pod = seeds?.drop();
+    if (pod) addPickup('seed', ship.flight.position, ship.flight.velocity.clone().multiplyScalar(DROP_CARRY), false, pod);
   }
 
   /** A consumable kind, any of the list evenly. */
@@ -5161,6 +5176,11 @@ export function createSim({
     p.alive = false;
     if (p.kind === 'consumable') {
       emit({ type: 'pickup', kind: p.kind, item: p.item, stowed: supply(p.item) });
+      return;
+    }
+    if (p.kind === 'seed') { // it hatches as the run banks (see run.js endRun)
+      sim.seeds.push(p.item);
+      emit({ type: 'pickup', kind: p.kind, item: p.item });
       return;
     }
     const d = player.dmg;
