@@ -70,8 +70,9 @@ const _bolt = new Vector3();
 const _mid = new Vector3();
 
 /**
- * The pack of `sim`'s player, its drones' tempers drawn from `rng`. `hidden(point)` is whether nothing is seen there (a storm), `params()` the ship's flight numbers as it flies,
- * `floor(x, z)` the ground under a point on a surface (null in space), `bolt` its shots' `{ speed, life, radius }`, `emit` takes its events.
+ * The pack of `sim`'s player, its drones' tempers drawn from `rng`. `hidden(point)` is whether nothing is seen there (a
+ * storm), `params()` the ship's flight numbers as it flies, `floor(x, z)` the ground under a point on a surface (null in
+ * space), `bolt` its shots' `{ speed, life, radius }`, `emit` takes its events.
  */
 export function createPack(sim, { rng, hidden, params, floor, bolt, emit }) {
   const state = sim.pack, p = sim.player;

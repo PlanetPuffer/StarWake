@@ -67,7 +67,7 @@ if (mode === 'parity') {
     console.log(`${ship} for the ${side} at rank ${rank}\n${show(figures(side, ship, rank))}`);
   }
 } else if (mode === 'perks') {
-  for (const [side, ship] of SIDE_SHIPS.filter(([, id]) => SHIPS[id].perks.length)) {
+  for (const [side, ship] of SIDE_SHIPS) {
     for (const choice of PERK_CHOICES) console.log(`${ship} ${choice.join('')} x${(armedCost(12, flying(ship, 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side, choice)).attrition).toFixed(3)} on no perks\n${show(figures(side, ship, SHIPS[ship].rank, choice))}`);
   }
 } else if (mode === 'ships') {
