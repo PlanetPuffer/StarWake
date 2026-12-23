@@ -66,6 +66,11 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .arrow-hidden { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-dasharray: 3 2; }
 .hud-svg .target-mark polygon { fill: none; stroke: var(--hull); stroke-width: 1.5; }
 .hud-svg .target-mark text { fill: var(--hull); font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; }
+/* On a Bloom pilot's own ground: the nests in the ally's azure, the landing force in the enemy's red. */
+.hud-svg .target-mark.ours polygon { stroke: var(--ally); }
+.hud-svg .target-mark.ours text, .hud-svg .arrow-target.ours { fill: var(--ally); }
+.hud-svg .target-mark.foe polygon { stroke: var(--danger); }
+.hud-svg .target-mark.foe text, .hud-svg .arrow-target.foe { fill: var(--danger); }
 .hud-svg .target-mark.blink, .hud-svg .arrow-target.blink { animation: lock-blink 0.4s steps(2, jump-none) infinite; } /* a dome's generator, when its dome is first hit */
 /* The planet to descend to: an amber ring with the distance to its atmosphere in view, an amber edge arrow out of it;
    both at half strength, labelled shut, until the wave is down. */

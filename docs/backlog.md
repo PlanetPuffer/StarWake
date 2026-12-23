@@ -2059,3 +2059,8 @@ it), and add new deferred findings here in the PR that defers them.
 - The Hive-ark's brood shop: what the hangar command's buying of ships is for a Bloom pilot, in the maw.
 - The home ark's skimmers fire seldom: they fly as darts do, and break off before most shots at a slow mover.
 - The home ark's sacs do not show a skimmer budding before it leaves.
+
+## Bloom descent, PR 2 (a Bloom pilot's own ground)
+
+- **A planet sector's surface legs are banded nowhere but here**: every other surface's fight is outside the model, and
+  no planet sector's space and ground are summed.
