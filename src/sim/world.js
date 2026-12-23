@@ -120,6 +120,7 @@ import { createOnAir } from './voices/onair.js';
 import { NO_AID, createAid } from './aid.js';
 import { NO_PARLEY, createParley, yoursToAnswer } from './parley.js';
 import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
+import { TURRET_SOURCE, createBatteries, createBatteriesState } from './batteries.js';
 import { blowAt, remembers } from './memory.js';
 import { NEMESIS, oaths } from './story.js';
 import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
@@ -1003,6 +1004,7 @@ export function createSim({
     // the wingman, while its module runs; `target` the ship it can fire on this step (null when it can't), for the view
     drone: { active: false, pos: new Vector3(), prev: new Vector3(), vel: new Vector3(), fireCooldown: 0, target: null },
     pack: createPackState(), // the Shepherd's drones (see pack.js); never wingmen
+    batteries: createBatteriesState(), // the Ironclad's turrets and broadsides (see batteries.js)
     wing: [],     // the wingmen out, on your side (see wing.js); never in `enemies`
     wingLost: 0,  // the wingmen lost in this leg, named or not (the radio's: see voices/facts.js)
     beacon: null, // while a beacon wing is out: { left (seconds), warned }
@@ -1564,6 +1566,9 @@ export function createSim({
   const pack = createPack(sim, {
     params: () => playerParams, floor: terrain ? (x, z) => terrain.surfaceAt(x, z) : null,
     bolt: { speed: tuning.boltSpeed, life: tuning.boltLife, radius: BOLT_RADIUS }, emit,
+  });
+  const batteries = createBatteries(sim, {
+    rng: createRng(seed).fork('batteries'), spread: spreadDirection, hidden: (pos) => stormy(pos), bolt: { life: tuning.boltLife, radius: BOLT_RADIUS }, emit,
   });
   /**
    * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies
@@ -4698,7 +4703,7 @@ export function createSim({
    */
   function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1) {
     if (!ship.alive || arriving(ship)) return; // nothing hurts a ship still jumping in
-    if (source === PACK_SOURCE && !pack.mayHit(ship)) return; // a drone's bolt takes no challenge, quarter or one on one from you
+    if ((source === PACK_SOURCE || source === TURRET_SOURCE) && !pack.mayHit(ship)) return; // nothing that fires by itself takes a challenge, quarter or one on one from you
     if (ship === player && source >= 0 && by === null) { // who is shooting at you, whatever it takes (a guardian's charge)
       sim.hurtYou.by = source;
       sim.hurtYou.at = sim.time;
@@ -10296,6 +10301,7 @@ export function createSim({
     stepBurns(dt);
     stepDrone(dt);
     pack.step(dt, controls.fire);
+    batteries.step(dt);
     stepFlares(dt);
 
     stepDebrisField(dt); // these move rocks, hulks and debris before the shots move, so they meet them where they are now

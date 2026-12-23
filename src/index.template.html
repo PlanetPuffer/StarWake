@@ -292,6 +292,10 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .pack { display: flex; gap: 4px; }
 .pack-pip { width: 6px; height: 9px; border: 1px solid var(--hud-dim); border-radius: 3px 3px 1px 1px; background: linear-gradient(to top, var(--hud-dim) calc(var(--built, 0) * 100%), transparent 0); }
 .pack-pip.on { background: var(--hud); border-color: var(--hud); }
+/* The Ironclad's broadsides: a pip a flank, filling as it loads and lit once loaded. */
+.volley { display: flex; gap: 6px; }
+.volley-pip { width: 8px; height: 16px; border: 1px solid var(--hud-dim); border-radius: 2px; background: linear-gradient(to top, var(--hud-dim) calc(var(--built, 0) * 100%), transparent 0); }
+.volley-pip.on { background: var(--hud); border-color: var(--hud); }
 .mod-time { min-width: 26px; font-family: var(--font-mono); font-size: 11px; color: var(--hud-dim); }
 .mod[data-state="active"] .mod-time { color: var(--ink); }
 

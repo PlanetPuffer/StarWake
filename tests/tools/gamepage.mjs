@@ -98,6 +98,23 @@ export const SCENES = {
     sw.advance(1.2);
     sw.input.fire = false;
   }`),
+  turrets: SPACE('belt', 4, `{ // the Ironclad with four turrets firing and both broadsides in the air
+    sw.progress.fleet.ironclad = { tracks: { hull: 5, engines: 5, boost: 5, tractor: 1, rate: 5, range: 5, damage: 5, mounts: 5 }, secondarySlots: 1, moduleSlots: 1 };
+    sw.progress.mastery.ironclad = { points: 100, perks: ['a', 'a', 'a'] };
+    sw.progress.side = 'hegemony';
+    sw.run.side = 'hegemony';
+    sw.run.ship = 'ironclad';
+    if (!sw.jumpToSector(sw.run.sector)) throw new Error('jumpToSector refused');
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    s.invincible = true;
+    for (const x of [-200, 200]) {
+      const e = s.spawnEnemy('dart', f.position.clone().add(new V(x, 0, -90).applyQuaternion(f.quaternion)));
+      e.stun = 100;
+      e.dmg.hull = e.dmg.hullMax = 1e6;
+    }
+    for (const flank of s.batteries.flanks) flank.load = 1;
+    sw.advance(0.5);
+  }`),
   blasts: SPACE('belt', 4, `{ // a dozen ships blown up in your face
     const f = sw.sim.player.flight, V = f.position.constructor;
     for (let i = 0; i < 12; i++) sw.view.effects.explosion(new V((i % 4) * 12 - 18, Math.floor(i / 4) * 10 - 10, -40 - i * 4).applyQuaternion(f.quaternion).add(f.position), 2.5);

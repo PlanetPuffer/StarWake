@@ -1224,6 +1224,44 @@ const FROM = (right, up, ahead) => `(() => {
   document.getElementById('hud').style.visibility = 'hidden';
   return sw.sim.pack.drones.filter((d) => d.alive).length + ' drones out';
 })()`;
+
+/** The Hegemony's Ironclad bought and flown (from the dock, before the launch). */
+const FLY_IRONCLAD = `(() => {
+  const p = starwake.progress;
+  p.fleet.ironclad = { tracks: { hull: 3, engines: 3, boost: 3, tractor: 1, rate: 3, range: 3, damage: 3, mounts: 3 }, secondarySlots: 1, moduleSlots: 1 };
+  p.ship = 'ironclad';
+  return 'the Ironclad';
+})()`;
+/** Two tough darts held 220 off each flank, a little forward, for the turrets (see HOLD_FOR). */
+const DARTS_ABEAM = `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  const fwd = new V(0, 0, -1).applyQuaternion(f.quaternion), right = new V(1, 0, 0).applyQuaternion(f.quaternion);
+  const up = new V(0, 1, 0).applyQuaternion(f.quaternion);
+  sim.killAllEnemies();
+  starwake.advance(1 / 60);
+  window.__you = { at: f.position.clone(), facing: f.quaternion.clone() };
+  window.__held = [-1, 1].flatMap((side) => [0, 1].map((i) => {
+    const at = f.position.clone().addScaledVector(right, side * 220).addScaledVector(fwd, 40 + i * 70).addScaledVector(up, i * 30);
+    const e = sim.spawnEnemy('dart', at.clone());
+    e.stun = 100;
+    e.dmg.hull = e.dmg.hullMax = 1e6;
+    return { e, at };
+  }));
+  return 'darts abeam';
+})()`;
+/** Both broadsides loaded, or both just fired. */
+const FLANKS = (load) => `(() => { for (const f of starwake.sim.batteries.flanks) { f.load = ${load}; f.shells = 0; } return 'flanks at ${load}'; })()`;
+const ironcladViews = (name) => [
+  { call: HUD_BACK }, { call: HOLD_FOR(0.02) }, { shot: `${name}-chase` },
+  { call: FROM(2.6, 0.8, 0) }, { shot: `${name}-right` },
+  { call: FROM(-2.6, 0.8, 0) }, { shot: `${name}-left` },
+  { call: FROM(1.3, 1, 2.4) }, { shot: `${name}-front` },
+  { call: FROM(-1.3, 1.6, -2.4) }, { shot: `${name}-behind` },
+  { call: FROM(0, 3.4, -0.1) }, { shot: `${name}-top` },
+  { call: FROM(1.6, -2, 1) }, { shot: `${name}-below` },
+  { call: FROM(11, 4, 5) }, { shot: `${name}-far` },
+];
+
 const HUD_BACK = `(() => { document.getElementById('hud').style.visibility = ''; return 'hud'; })()`;
 const shepherdViews = (name) => [
   { call: HUD_BACK }, { call: HOLD_FOR(0.05) }, { shot: `${name}-chase` },
@@ -2016,6 +2054,26 @@ export const SCENARIOS = {
   title: {
     describe: 'the title screen',
     steps: () => [{ wait: 600 }, { shot: 'title' }],
+  },
+  ironclad: {
+    describe: "the Hegemony's Ironclad: its Shop card and Loadout, then from the chase camera, all sides and far off, turrets at rest, firing and loosing a broadside, at high and low, under a dark and a bright sky",
+    steps: ({ sector }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE('hegemony') }, { wait: 600 }, { click: '#dock-tab-shop' }, { wait: 600 },
+      { call: `(() => { document.querySelector('[data-key="ship:ironclad"]')?.scrollIntoView({ block: 'center' }); return 'card'; })()` }, { wait: 300 }, { shot: 'dock-shop' },
+      { call: FLY_IRONCLAD }, { click: '#dock-tab-loadout' }, { wait: 800 }, { shot: 'dock-loadout' },
+      ...launchFromDock(sector), ...invincible,
+      ...[['dark', seedFor('belt', 4248)], ['bright', seedFor('nebula', 4285)]].flatMap(([sky, seed]) => [
+        { call: JUMP(sector, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, sectorSeed: seed }), 'true') },
+        { call: DARTS_AHEAD(160) },
+        ...['low', 'high'].flatMap((quality) => [
+          { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` },
+          { call: DARTS_AHEAD(160) }, { call: FLANKS(0.4) }, { call: HOLD_FOR(1.5) }, ...ironcladViews(`${sky}-${quality}-rest`),
+          { call: DARTS_ABEAM }, { call: FLANKS(0) }, { call: HOLD_FOR(2) }, ...ironcladViews(`${sky}-${quality}-firing`),
+          { call: FLANKS(1) }, { call: HOLD_FOR(0.3) }, ...ironcladViews(`${sky}-${quality}-broadside`),
+        ]),
+        { call: `(() => { for (const { e } of window.__held) e.alive = false; window.__held = []; return 'clear'; })()` }, { call: FLANKS(1) }, { call: HOLD_FOR(1) }, { call: HUD_BACK }, { shot: `${sky}-loaded-chase` },
+      ]),
+    ],
   },
   shepherd: {
     describe: "the Compact's Shepherd: its dock page, then from the chase camera, the side, the front and behind, its pack at home, attacking and coming home, at low and high",

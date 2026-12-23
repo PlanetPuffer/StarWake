@@ -177,7 +177,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 |---|---|
 | PR 1 the side-only ship rule, the Shepherd (Compact drone carrier) | merged #330 |
 | PR 2 the Shepherd's perks (Finish the job or Picket; Guard or Hunt; Wingman's mind or Pack tactics) | next (after PR 1) |
-| PR 3 the Ironclad (Hegemony turret ship, its automatic broadside) | building (`ironclad`) |
+| PR 3 the Ironclad (Hegemony turret ship, its automatic broadside, its six perks) | built, open for the owner's say (not merged) |
 | The Bloom's side ship | later; not designed |
 
 ## Next

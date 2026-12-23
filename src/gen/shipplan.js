@@ -21,7 +21,7 @@ export const OVARCH_GROWN = 30 * (OVARCH_SIZE - 1);
 const dialled = (range, share = 1) => range.map((v) => v * OVARCH_SIZE * share);
 
 export const ROLE_RADIUS = {
-  wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
+  wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
   sniper: [2.5, 3.2], minelayer: [3, 3.8], courier: [3.8, 4.4], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
   pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], // the small machines: an escort smaller than a strafer, bigger than a shield drone; a squat hauler…
   buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], // …and a rammer's size with a saw across its nose (planned at its share: BUZZ_SAW)
@@ -597,6 +597,91 @@ function shepherdDesign(r) {
         collar: collarAt(hull, len * 0.28),
       },
       module: [-1, 1].map((side) => ({ at: [side * bayX, topAt(housing, bayX, bayZ) - SINK, bayZ], dir: 1 })),
+    },
+  };
+}
+
+/**
+ * The Ironclad: a long slab-sided battleship, bronze trim along its flanks and a squat bridge aft, with a sponson on
+ * each flank carrying a dome turret with twin short barrels (two sponsons a flank with Twin mounts). Each turret is a
+ * gun mount of its own that carries none of your guns: its yaw and pitch limits are its arc and its rate its traverse
+ * (sim/batteries.js fires from it), facing straight out from its flank at rest, fore mounts first, left before right.
+ * `turrets` (shipStats's record, in the loadout) sets how many, their arc and how fast they turn.
+ */
+function ironcladDesign(r, loadout) {
+  const { count = 2, arc = 20, traverse = 120 } = loadout?.turrets ?? {};
+  const len = r.range(6.4, 7.0), w = r.range(1.6, 1.85), h = r.range(0.95, 1.1);
+  const hull = part('hull', 'chamfer', [w, h, len], [0, 0, 0], { taper: [0.55, 0.62] });
+  const citadel = part('deck', 'chamfer', [w * 0.66, h * 0.32, len * 0.56], [0, h * 0.5 + h * 0.16 - SINK, len * 0.07], { taper: [0.8, 0.8] });
+  const bridgeZ = len * 0.2;
+  const bridge = part('cockpit', 'chamfer', [w * 0.42, h * 0.34, len * 0.14], [0, topAt(citadel, 0, bridgeZ) + h * 0.16, bridgeZ], { taper: [0.8, 0.85] });
+  const parts = [
+    hull,
+    citadel,
+    bridge,
+    part('cockpit', 'chamfer', [w * 0.34, h * 0.14, 0.05], [0, bridge.pos[1] + h * 0.04, bridgeZ - len * 0.07 + 0.02], { material: 'glass' }),
+    part('keel', 'chamfer', [w * 0.56, h * 0.26, len * 0.66], [0, -h * 0.55, len * 0.06], { material: 'dark', taper: [0.55, 0.55] }),
+    part('prow', 'chamfer', [w * 0.34, h * 0.5, len * 0.1], [0, -h * 0.06, -len * 0.5], { material: 'accent', taper: [0.4, 0.5] }),
+    strip('hull', [w * 0.2, -len * 0.42], [w * 0.3, -len * 0.1], topAt(hull, w * 0.24, -len * 0.26), 0.12, { mirror: true, material: 'accent' }),
+    sidePanel('armour', hull, 1, h * 0.2, len * 0.02, 0.09, len * 0.84, { mirror: true, material: 'accent' }),
+    sidePanel('armour', hull, 1, -h * 0.22, len * 0.02, 0.09, len * 0.84, { mirror: true, material: 'accent' }),
+    part('plate', 'chamfer', [w * 0.5, 0.06, len * 0.16], [0, topAt(hull, 0, -len * 0.3) - 0.01, -len * 0.3], { material: 'dark' }),
+  ];
+  // The sponsons and their turrets: a shelf out of each flank, a ring on it, and the head that turns.
+  const stations = count > 2 ? [-len * 0.17, len * 0.19] : [len * 0.01];
+  const DEG = Math.PI / 180, yaw = (90 - arc) * DEG, rate = traverse * DEG;
+  const pivots = [];
+  for (const z of stations) {
+    for (const side of [-1, 1]) {
+      const k = pivots.length, hw = halfAt(hull, z)[0];
+      const x = side * (hw + 0.3), y = h * 0.08;
+      parts.push(
+        part('sponson', 'chamfer', [0.62, h * 0.4, 1.15], [side * (hw + 0.24), -h * 0.18, z], { taper: [0.85, 0.7] }),
+        part('sponson', 'ring', [0.82, 0.82, 0.12], [x, y - 0.01, z], { rot: [Math.PI / 2, 0, 0], material: 'accent' }),
+        part('turret', 'sphere', [0.76, 0.56, 0.76], [x, y + 0.08, z], { pivot: k }),
+        part('turret', 'chamfer', [0.22, 0.24, 0.42], [x + side * 0.26, y + 0.14, z], { pivot: k, elevates: true, material: 'accent' }),
+      );
+      for (const dz of [-0.11, 0.11]) {
+        const barrel = { pivot: k, elevates: true, rot: [0, side * Math.PI / 2, 0] };
+        parts.push(
+          part('turret', 'cylinder', [0.11, 0.11, 0.66], [x + side * 0.62, y + 0.14, z + dz], { ...barrel, material: 'dark' }),
+          part('turret', 'cylinder', [0.15, 0.15, 0.12], [x + side * 0.9, y + 0.14, z + dz], { ...barrel, material: 'accent' }),
+          part('turret', 'cylinder', [0.08, 0.08, 0.04], [x + side * 0.97, y + 0.14, z + dz], { ...barrel, material: 'glow' }),
+        );
+      }
+      pivots.push({ at: [x, y + 0.14, z], face: [side, 0, 0], guns: [], yaw: [-yaw, yaw], pitch: [-60 * DEG, 60 * DEG], rate: [rate, rate], kick: 0.12, lit: true });
+    }
+  }
+  const engine = nacelle(parts, [w * 0.36, -h * 0.08, len * 0.45], 0.42, 1.5, { ring: 'accent' }), can = parts[parts.length - 4];
+  const s = r.chance(0.5) ? 1 : -1;
+  lopsided(r, parts, hull, s, {
+    finAt: [w * 0.36, len * 0.33],
+    antennaAt: [w * 0.2, len * 0.28],
+    patches: [
+      sidePanel('patch', hull, -s, 0, r.range(-len * 0.34, -len * 0.3), h * 0.3, r.range(0.6, 0.9), { material: 'patch' }),
+      topPanel('patch', hull, -s * w * 0.22, r.range(-len * 0.4, -len * 0.36), r.range(0.3, 0.45), r.range(0.4, 0.6), { material: 'patch' }),
+    ],
+  });
+  greebles(r, parts, r.int(8, 12), citadel, (q) => [q.range(-w * 0.26, w * 0.26), q.range(-len * 0.2, len * 0.08)]);
+  const chin = { at: [w * 0.24, -h * 0.4, -len * 0.45], len: 1.5, r: 0.08, rings: 3 };
+  return {
+    design: 'ironclad', parts,
+    engines: pair(...engine),
+    pivots,
+    hardpoints: {
+      guns: [chin], unit: 1.35,
+      secondary: [
+        { at: [w * 0.25, -halfAt(hull, -len * 0.3)[1] + SINK, -len * 0.3], mirror: true, dir: -1 }, // under the fore hull, clear of the turrets
+        { at: [0, topAt(citadel, 0, -len * 0.14) - SINK, -len * 0.14], dir: 1 },
+        { at: [0, -halfAt(hull, len * 0.12)[1] - h * 0.13 + SINK, len * 0.12], dir: -1 }, // under the keel
+      ],
+      shield: {
+        tip: [w * 0.34, topAt(hull, w * 0.34, len * 0.36), len * 0.36],
+        edge: [[w * 0.36, topAt(hull, w * 0.34, len * 0.3), len * 0.28], [w * 0.34, topAt(hull, w * 0.34, len * 0.42), len * 0.42]],
+        flank: flankAt(hull, -len * 0.3, 0, h * 0.36, len * 0.14),
+        collar: collarAt(hull, len * 0.34),
+      },
+      module: [-1, 1].map((side) => ({ at: [side * w * 0.22, topAt(citadel, w * 0.22, len * 0.07) - SINK, len * 0.07], dir: 1 })),
     },
   };
 }
@@ -2747,7 +2832,7 @@ function gearDesign(r) {
 
 const DESIGNS = {
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
-  tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign],
+  tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign], ironclad: [ironcladDesign],
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).
   buzzblade: [sawDesign], aegisring: [aegisRingDesign], tetherarm: [tetherArmDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
@@ -2789,7 +2874,7 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  */
 export function planShip(rng, role, radius = null, loadout = null, grow = 1) {
   if (!DESIGNS[role]) throw new Error(`a ${role} has no design of its own`);
-  return finishPlan(rng, role, rng.pick(DESIGNS[role])(rng), radius, loadout, grow);
+  return finishPlan(rng, role, rng.pick(DESIGNS[role])(rng, loadout), radius, loadout, grow);
 }
 
 /**

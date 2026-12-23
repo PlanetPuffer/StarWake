@@ -11,6 +11,7 @@ import { capitalSlide } from './capital.js';
 import { bankLit, beaconColor, buildShipMesh, burstSwell, cloakOpacity, easeShut, mawGape, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { createPackView } from './pack.js';
+import { flankOf } from '../sim/batteries.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
@@ -269,6 +270,7 @@ const LOOKS = {
     mesh.userData.setGlow(ship.ai.timer < TENDER_TELL ? 0.95 : 0.15); // its rack light, lit before each mine leaves
   },
 };
+const LOADED_GLOW = 0.35; // setPivotGlow's level for a loaded flank's muzzles
 const SHOCK_REACH = 3; // a blown-up ship's shockwave ring, in ship radii
 const MAX_LINES = 80;  // aim lines and tethers (more than eight enemies can draw), and your ability's rings: a barrier's, or a bubble on you and four wingmen
 
@@ -460,7 +462,7 @@ export function createActors(sim, root) {
   // Every enemy arrives through its `spawn` event, those placed as the sim is built (ground targets, a hostile
   // satellite, an orbit's boss) included: the first frame drains them.
 
-  function handle(ev) {
+  function handle(ev, quality) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
       case 'despawn': removeShip(ev.id); break;
@@ -475,6 +477,7 @@ export function createActors(sim, root) {
       case 'shot': {
         const entry = ev.drone ? null : ships.get(ev.id);
         const color = muzzleColor(ev.owner, ev.weapon);
+        if (ev.turret && quality !== 'high') break; // a turret's flash is High's
         if (entry) effects.muzzle(entry.mesh, toLocal(entry.ship.flight, ev.pos), color);
         else effects.muzzle(null, ev.pos, color);
         break;
@@ -510,7 +513,7 @@ export function createActors(sim, root) {
       case 'breach': effects.breachHit(ev.pos); break;
       case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;
       case 'missile': for (const at of ev.mouths) effects.sparks(at, false); break; // at each launcher's mouth
-      case 'flakFire': case 'mortarFire': case 'podFire': effects.sparks(ev.pos, false); break;
+      case 'flakFire': case 'mortarFire': case 'podFire': if (!ev.turret || quality === 'high') effects.sparks(ev.pos, false); break;
       case 'flakMark': ordnance.flakMark(ev.pos, ev.radius, ev.life); break;
       case 'spores': ordnance.sporeBurst(ev.pos, ev.radius); break; // your spore pod breaks open (its cloud is drawn as the acid cloud is)
       case 'refract': effects.sparks(ev.pos, true); break; // a bolt turned back off a refractor shield
@@ -598,7 +601,7 @@ export function createActors(sim, root) {
     },
     sync(dt, alpha, time, quality = 'high') {
       const events = sim.drainEvents();
-      for (const ev of events) handle(ev);
+      for (const ev of events) handle(ev, quality);
       sites?.sync();
 
       const stepDt = sim.time - stepFrom;
@@ -629,6 +632,8 @@ export function createActors(sim, root) {
       if (p) {
         p.mesh.userData.setCloak(player.cloaked ? cloakOpacity(time) : 1);
         p.mesh.userData.setDocked(!sim.drone.active && !sim.pack.drones.at(-1).alive); // the drone leaves its cradle while it flies, alone or with the pack
+        // A loaded flank's barrels glow faintly (the Ironclad's).
+        for (let k = 0; k < (sim.ship.turrets ? player.pivots.length : 0); k++) p.mesh.userData.setPivotGlow(k, sim.batteries.flanks[flankOf(player.plan.pivots[k])].load >= 1 ? LOADED_GLOW : 0);
         p.mesh.userData.setHeat(player.modules.some((m) => m.id === 'overdrive' && m.active > 0) ? 1 : 0);
         // An overcharge cell: the guns and lights glow and pulse while it runs, then go back as built.
         const charged = player.overcharge > 0;

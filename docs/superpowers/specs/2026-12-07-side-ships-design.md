@@ -363,3 +363,76 @@ Wayfarer (slower at bosses), though the model rates them even.
 
 **Bands**: every band of `tests/curve.test.js` and `tests/squadbands.js` holds for the Shepherd at rank 3's lift with
 no perks, unchanged. Parity: ×0.995 of the Compact's Wayfarer, as the design's table.
+
+### PR 3: the Ironclad (2026-12-23)
+
+Built as §11 lists for PR 3: the ship, its Mounts track and its price; the flank batteries in a module of their own
+(`src/sim/batteries.js`, the world's only hook), their mounts the ship's own pivots; the six perks; the look (§4); the
+two flank pips (§6); the turret and broadside terms, a band test for each perk choice and the parity test (§10). No new
+key. Stats, arcs, reach, traverse, rate, reloads, ranges and price as written.
+
+**What had moved since 7 December, and how it was read**
+
+- **Quality** (§8): Low and High. Low draws no turret muzzle flash.
+- **The dock** (§6): the card is in the Shop under your side and under Ships; the Loadout page shows its sheet.
+- **Honest targeting**: a turret or broadside takes only what can be hurt now and from where the ship is: not a shut,
+  shielded, jammed or domed part, not a part facing away, nothing hidden in a storm, nothing latched on your own hull.
+- **A rival who asks for quarter or calls you out one on one**: the batteries attack nothing while you are one on one,
+  nor a ship that is yours to answer, and a slug or shell already flying does not hurt it.
+- **Squadron duels**: a slug or shell is your hit.
+- **Fleet battles**: your fire does half to a capital's parts, the batteries' with it.
+- **Capital raids**: their hits are yours, so they can wake a section on their own.
+- **Cloak and hangar**: nothing fires while you are cloaked, landing or arriving (the flanks still load), and a change of
+  ship in a hangar starts the batteries afresh.
+- **The Shift brake** and a siege lock change nothing for the turrets.
+
+**Where the build departs from the design**
+
+- **A slug does 10 and a shell 28, not 16 and 45** (times Mounts and perks), and they leave the barrels in a cone of 7°
+  (slugs) and 12° (shells). The design gave turrets no aim error; a turret leads its target with no hand's error, and at
+  the design's figures with a 3° cone the batteries did 29 to 57 per cent of the damage that landed, more than your gun in
+  places. The model keeps the design's figures (`BATTERIES.worth` 1.6 on the game's) as the pack's term does.
+- **A shell is a flak shell** (it bursts beside the first enemy it passes): a plain lobbed shell flies over ships.
+- The model's armed cost no longer takes your gun's losses off the pack's figure (what fires by itself lands whatever
+  your hand does); no band or parity figure of the Shepherd's moved by it.
+
+**Measured** (`node tests/tools/sideships.mjs sim --ship ironclad` and `--ship shepherd`, five seeds, scripted hands, both
+ships of each pair geared to the hands, the side's Wayfarer beside its ship)
+
+Share of the damage that fires by itself, per cent, good / average / weak hands:
+
+| Fight | Ironclad | Shepherd |
+|---|---|---|
+| Waves, sector 4 | 17 / 23 / 37 | 28 / 37 / 58 |
+| Waves, sector 8 | 19 / 24 / 48 | 29 / 34 / 53 |
+| Waves, sector 12 | 21 / 25 / 52 | 26 / 37 / 60 |
+| Squadron, three wingmen, 4 | 11 / 21 / 32 | 27 / 33 / 49 |
+| Squadron, three wingmen, 8 | 16 / 23 / 38 | 27 / 36 / 47 |
+| Squadron, three wingmen, 12 | 22 / 28 / 36 | 25 / 36 / 47 |
+| Squadron, no wingmen, 4 | 19 / 26 / 48 | 30 / 38 / 54 |
+| Squadron, no wingmen, 8 | 25 / 23 / 49 | 26 / 38 / 67 |
+| Squadron, no wingmen, 12 | 27 / 34 / 59 | 26 / 36 / 56 |
+| Boss, carrier, 8 | 21 / 25 / 48 | 13 / 17 / 31 |
+| Boss, Dreadnought, 8 | 27 / 30 / 48 | 22 / 27 / 35 |
+| Squadron duel, 8 | 23 / 34 / 53 | 41 / 58 / 75 |
+
+Median seconds to clear (a boss: from its arrival) and seeds cleared of five, good hands; "-" where fewer than three
+clear in 25 minutes:
+
+| Fight | Hegemony Wayfarer / Ironclad | Compact Wayfarer / Shepherd |
+|---|---|---|
+| Waves, 4 / 8 / 12 | 278 / 320 / 249 (5, 5, 4) vs 197 / - / - (4, 2, 1) | 232 / 262 / 1092 vs 373 / 177 / 358 |
+| Squadron, three wingmen, 4 / 8 / 12 | 158 / 231 / 228 vs 168 / 236 / 218 (4, 4, 5) | 167 / 220 / 236 vs 112 / 176 / 178 |
+| Squadron, no wingmen, 4 / 8 / 12 | 213 / 650 / 581 vs 370 / 338 / 580 (4, 3, 3) | 189 / 613 / 444 vs 187 / 294 / 247 |
+| Boss, carrier / Dreadnought | 350 / 130 vs - (2 each) | 488 / 126 vs 407 / 133 |
+| Squadron duel | 50 vs 80 (4) | 116 vs 57 |
+
+**The Ironclad often fails to clear in the sim.** The scripted pilot circles a minelayer or barbshell it cannot bring
+its nose onto at turn 0.8 and never brakes; with the same hands and turn 1.0, sector 12 waves clear 4 of 5 instead of 1.
+The turrets seldom finish such a ship (their spread). Whether 0.8 is also a chore by hand is open with the owner.
+
+**Cost**: the batteries' step, four turrets, about 0.001 ms (limit 0.05).
+
+**Bands**: every band of `tests/curve.test.js` and `tests/squadbands.js` holds for the Ironclad at rank 3's lift, with no
+perks and with each of its eight perk choices, unchanged. Parity: ×1.029 of the Hegemony's Wayfarer (×0.994 of the
+Nightjar, the side's best ship that holds every band); with perks ×1.029 to ×1.057 of the Wayfarer.

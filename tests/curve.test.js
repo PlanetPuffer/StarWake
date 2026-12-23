@@ -13,6 +13,8 @@ import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
 import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, FLIGHT_CEILING, FLIGHT_CEILING_FROM, flightCost, abilityOf, armedCost, onYou, bossSeconds, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf, flying, inShip, ranksFor, flownBy } from './curvekit.js';
+import { PERK_CHOICES } from './sidebands.js';
+import { SHIPS } from '../src/sim/progress.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
@@ -1118,13 +1120,16 @@ test(`a sector with a rival flight is at most ${FLIGHT_CEILING}× the kill time 
 
 // The side ships design, §10, Parity: a side ship is held against its side's best ship that holds every band, which
 // `node tests/tools/sideships.mjs ships` re-finds; its gain within SIDE_PARITY of that ship's, sector 12 maxed.
-const BEST_SHIP = { compact: 'wayfarer' };
+const BEST_SHIP = { compact: 'wayfarer', hegemony: 'nightjar' };
 const SIDE_PARITY = 0.035;
 
 for (const [side, best] of Object.entries(BEST_SHIP)) test(`the ${SIDES[side].name}'s side ship is worth within ${SIDE_PARITY * 100}% of its ${best}`, (t) => {
   for (const ship of flownBy(side).filter((id) => id !== 'wayfarer')) {
-    const gain = armedCost(12, flying(best, 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side)).attrition;
-    t.diagnostic(`${ship} ×${gain.toFixed(3)}`);
-    assert.ok(Math.abs(gain - 1) <= SIDE_PARITY, `${ship} ×${gain.toFixed(3)} the ${best}`);
+    for (const perks of [[], ...(SHIPS[ship].perks.length ? PERK_CHOICES : [])]) {
+      const gain = armedCost(12, flying(best, 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side, perks)).attrition;
+      const label = `${ship} ${perks.join('') || 'no perks'} ×${gain.toFixed(3)}`;
+      t.diagnostic(label);
+      assert.ok(Math.abs(gain - 1) <= SIDE_PARITY, `${label} the ${best}`);
+    }
   }
 });
