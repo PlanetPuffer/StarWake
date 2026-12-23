@@ -482,3 +482,65 @@ Rulings, and where it leaves the design:
   to bear for the rest of the fight.
 - **Fleet fighters line up again** when they miss a bay's mouth, by the routine your wing and the rivals use.
 - **"Attack" sending your mates at your `NEXT`** is not built: hangar command PR 2 brings it.
+
+### Build 6: the spectacle (branch `war-spectacle`)
+
+§3's broadsides and wrecks, in fleet battles only. `src/sim/broadside.js` holds the lanes, the shells and what they do to
+you; `src/sim/mainguns.js` the main batteries' geometry, moved out of `src/render/batteries.js` so that the sim fires from
+the barrels you see; `src/render/lanes.js` and `src/render/fallen.js` draw the two. `world.js` gained the check on your
+ship and two events. Checks: `tests/broadsidelanes.test.js`, `tests/fallen.test.js`, `npm run shot -- broadsides`,
+`npm run shot -- battle-wrecks`, the `spectacle` scene of `npm run gpuframe`.
+
+**A lane never moves.** Two seconds before a broadside, each battery that will bear lays its shell: the arc from where
+its muzzle will be to where the mark will be as it fires, worked out from how both ships move and turn. The lane is drawn
+there, the shell flies there, and the hit test measures from that same arc, whatever the ship does meanwhile. So nothing
+strikes you where no lane glowed for two seconds, and a lane never sweeps over you. The price: the drawn barrel may stand a little
+off its lane's end when it fires (half a unit in the median, 33 at worst over a whole battle); past 25 the flash shows at
+the lane's end and the barrel does not recoil.
+
+Rulings, and where it leaves the design:
+
+- **Once a broadside at most** you are struck, however many of its shells pass: 60 and a throw, away from the shell's path.
+  Your own capital's shells do it too. No other ship is touched, a mate or a rival included.
+- **The drawn lane is the danger**: two amber edges at the 10 units, dark lines beside them so they hold against a pale
+  planet or the star, and between them a dark red haze faint enough to see a ship through. `BROADSIDE` shows from your
+  hull's edge in, a little before a shell could reach you.
+- **Every main battery that bears fires a shell of the sim's**, where four did and the view added others for show. The
+  broadside's damage is the same, shared among them. A battery whose section breaks before the first shell leaves goes
+  dark, and the rest carry its share; from then on all of them fly.
+- **With no main battery left** (all three sections broken, common late in a battle you fly in), the broadside is four
+  shells from the hull's flank, as before, with lanes of their own.
+- **The lanes go dark unfired** if either capital falls before the first shell leaves.
+- **The last shells at a beaten capital** glow for two seconds as well: laid 5 s before the window closes, not 3, and
+  landing when they did.
+- **The wrecks are scenery**: you, shots and ships pass through them. A solid one would drift where the bombers' runs and
+  the fighters' lines lead, and none of them steer round it. The sim keeps no hulks in a battle, which also gives it time
+  back. The one your Wake raises goes; the one a capital flies into shrinks away. Creatures' wrecks do not stay.
+- **Raids get neither**: a raided capital fires no broadsides, and its wrecks are the solid hulks they were.
+- **§10's cuts were not needed.**
+
+**Cost.** The step in the everything-bought battle against the prism's, same machine, two runs each: 1.98 and 1.91 on
+`main`, 1.74 and 1.68 here; the limit stays 2.0. The graphics card: with both broadsides lit and twelve wrecks burning (the `spectacle`
+scene), 6.9 ms High both with the two drawn and without, 1.7 ms Low against 1.6; 15 more draws.
+
+**What it does to you**, 24 battles a pilot and side, the tool's pilots, flying as before, and leaving a lane 0.35 s
+after it lights: the strong and average pilots are struck 0 to 0.3 times a battle, the weak 0 to 0.4, 0 to 2%
+of all they take. The dodge moves nothing past noise: they seldom fly between the capitals.
+
+**Win rates**, the same seeds on `main` and here (24 battles a side for the strong pilot, 96 for the average, 144 for the
+weak), are where build 4 left them:
+
+| Pilot | `main` | Here | Here, dodging (24 a side) |
+|---|---|---|---|
+| strong | 48 of 48 | 48 of 48 | 48 of 48 |
+| average | 113 of 192 (59%) | 111 of 192 (58%) | 29 of 48 (60%) |
+| weak | 94 of 288 (33%) | 98 of 288 (34%) | 20 of 48 (42%) |
+
+**Unaided**, 288 battles a side, mean margin and spread (sd) for the Compact and the Hegemony: +0.034, 0.041 and -0.024,
+0.042 here; +0.032, 0.040 and -0.021, 0.042 on `main`. The same fight.
+
+**One limit does not hold, and is left failing for the owner**: no unaided battle past 0.15. One of those 576 is, at
+0.160 (the most on `main` is 0.137), and it is one of the twelve the suite flies: the Hegemony's seed 3, so
+`tests/battlemodel.test.js` fails. With the solid wrecks put back, one in 576 passes it too, another seed at 0.155: with
+this spread, a battle in some hundreds does, and any change to a battle deals the seeds again. Neither the limit nor the
+seeds were touched.

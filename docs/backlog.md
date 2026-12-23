@@ -2072,3 +2072,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 - **A planet sector's surface legs are banded nowhere but here**: every other surface's fight is outside the model, and
   no planet sector's space and ground are summed.
+
+## Fleet war build 6, the spectacle
+
+- **The unaided battle's limit, none past 0.15, is a limit on the worst of a few seeds**: about one battle in 500 passes
+  it, so a change that only deals the seeds again can break it. The owner decides how it is held (the spec's "Built").
+- A capital's broadside makes no sound of its own as it fires; only a shell that strikes you does.
