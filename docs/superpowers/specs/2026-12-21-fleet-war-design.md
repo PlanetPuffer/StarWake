@@ -365,7 +365,7 @@ holds) and 1.6 to 2.0 by CPU time, 1.7 the median of nine runs (all on a loaded 
 **Pay**: your fleet's kills pay you in full, as they did, and there are more of them: a battle scores 10,000 to 14,000 with a
 pilot (7,000 to 12,000 before), 3,200 to 4,800 with nobody at the stick (1,600 to 2,200).
 
-### Build 3: the commander (branch `war-commander`)
+### Build 3: the commander (branch `war-commander`, PR #311)
 
 §6, with §4's table and §8's unaided band. `src/sim/commander.js` (pure) looks across once a second (`viewOf`), acts on the
 look 10 s old (`watch`) and picks the next group (`order`); `fleetjobs.js` keeps the reserve (`groupFor`, `rejoin`,
