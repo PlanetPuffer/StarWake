@@ -1842,6 +1842,15 @@ it), and add new deferred findings here in the PR that defers them.
 - **Quarter and the one on one are rare in early runs** (to sector 4: one in 29 to 38 runs): flights are few there and a call
   needs a history. Widening would be a call from a rival with no history, or an unsteady one (not agreed).
 
+## Hangar command PR 2
+
+- **Fighters and the elite are not felt in a fleet battle's margin** (within noise over 12 seeds); they are company
+  and fire round you. Stronger would mean tougher ships, not cheaper ones.
+- **A Hegemony pilot gets far less from the bombers** than a Compact one at the same price; cause not found (telling the
+  commander is not it).
+- **While you fire in a squadron sector**, an `Attack` ship off its turn covers you, so it behaves much as `With me`
+  (it has a target 47% of the time against 45%).
+
 ## Hangar command PR 1
 
 - **Calling home rarely matters in a squadron sector**: wingmen are seldom under 70% hull there (`callhome.mjs`); it

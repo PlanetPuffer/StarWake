@@ -10,6 +10,7 @@
 // the capital's frame), its floor along the frame's -Y.
 // What is bought aboard is the run's, paid on the warp shop's terms (see warpshop.js affords and pay): nothing aboard
 // touches saved progress, and the run banks it at its end as it banks the warp shop's purchases.
+import { ORDERS } from './bayorders.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { hullPoint, riding, toLocal } from './boss.js';
 import { arriving } from './hyperspace.js';
@@ -102,6 +103,33 @@ export const rearmPrice = (sim) => Math.round(REARM_PRICE * serviceFactor(sim));
  * is bought aboard, and no dearer for a second landing (the hangar command design, §3).
  */
 export const hurryPrice = (sim) => Math.round((HURRY_PRICE * landingFactor(sim.sector ?? 1, 1) * (1 - sim.ship.perks.aboard)) / 10) * 10;
+
+/** What each order costs before the scaling (see bayorders.js). */
+export const ORDER_PRICES = Object.freeze({ fighters: 250, elite: 250, bombers: 400 });
+const ORDER_STEP = 0.5; // each further order in a sector costs this share of its own price more
+
+/**
+ * Order `id`'s price in `sim` now, to the ten: its own on the sector's curve less your rank's share off what is bought
+ * aboard, half as much again each order placed here, no dearer for a second landing; Fighters with one place left sells
+ * one at half price (the hangar command design, §3). Null where nothing is sent out.
+ */
+export function orderPrice(sim, id) {
+  const status = sim.orderStatus();
+  if (!status) return null;
+  const full = Math.round((ORDER_PRICES[id] * landingFactor(sim.sector ?? 1, 1) * (1 - sim.ship.perks.aboard) * (1 + ORDER_STEP * status.placed)) / 10) * 10;
+  return id === 'fighters' && status.orders.fighters.count === 1 ? Math.round(full / 20) * 10 : full;
+}
+
+/**
+ * Send order `id` out flying `way`, the run's part (the sim's is sim.send): `{ ok: true, run }`, the run with its price
+ * paid, or `{ ok: false, reason }`: bayorders.js's ('battle', 'rank', 'sent', 'full', 'late') or 'credits'.
+ */
+export function orderAboard(run, sim, progress, id, way) {
+  const reason = sim.orderStatus()?.orders[id].reason ?? null, price = orderPrice(sim, id);
+  if (reason) return { ok: false, reason };
+  if (price === null || !affords(run, sim, progress, price)) return { ok: false, reason: price === null ? 'late' : 'credits' };
+  return sim.send(id, way, price) ? { ok: true, run: pay(run, price) } : { ok: false, reason: 'late' };
+}
 
 /**
  * Hurry the crews, the run's part (the sim's is sim.hurryCrews): `{ ok: true, run }`, the run with its price paid, or
@@ -250,6 +278,30 @@ function homeModel(run, sim, progress) {
   return { ...rest, crews: { price: short && !hurried ? `${priceText(price)}, short` : priceText(price), done: hurried, disabled: hurried || short } };
 }
 
+const ORDER_NAMES = Object.freeze({ fighters: 'Fighters', elite: 'Elite', bombers: 'Bombers' });
+/** The ranks the orders open at, by name (bayorders.js RANK_NEEDED). */
+const AT_RANK = Object.freeze({ elite: 'At Corporal', bombers: 'At Lieutenant' });
+/** The few words that stand in a refused order's price's place. */
+const REFUSED = Object.freeze({ battle: 'Battles only', sent: 'Already sent', full: 'Wing full', late: 'Too late' });
+
+/**
+ * What can be sent out (see the sim's orderStatus), or null with no capital of yours to send from: `cover`, whether
+ * there is a capital fight to cover yours in, and a button per order, its `name` and what goes in its `price`'s place.
+ */
+function sendModel(run, sim, progress) {
+  const status = sim.orderStatus();
+  if (!status) return null;
+  return {
+    cover: status.cover,
+    orders: ORDERS.map((id) => {
+      const { reason, count } = status.orders[id], name = id === 'fighters' && count === 1 && !reason ? 'Fighter' : ORDER_NAMES[id];
+      if (reason) return { id, name, price: reason === 'rank' ? AT_RANK[id] : REFUSED[reason], disabled: true };
+      const price = orderPrice(sim, id), short = !affords(run, sim, progress, price);
+      return { id, name, price: short ? `${priceText(price)}, short` : priceText(price), disabled: short };
+    }),
+  };
+}
+
 /**
  * The bay panel as it stands (see ui/bay.js): what the `wallet` can spend (see spendable); `repair` and `rearm`, each
  * with what goes in its `price`'s place (a price, or the few words that refuse it), a `note` and whether it is
@@ -269,6 +321,7 @@ export function bayModel(run, sim, progress) {
     timeLeft: bayLeft(sim),
     ships: SHIP_IDS.filter((id) => id !== sim.ship.id && flyable(progress, id)).map((id) => swapCard(id, swapQuote(run, sim, progress, id))),
     home: homeModel(run, sim, progress),
+    send: sendModel(run, sim, progress),
     strip: {
       enemies: sim.enemies.filter((e) => e.alive && !riding(e) && !e.friendly).length,
       allies: sim.wing.filter((w) => w.alive).length + sim.freighters.filter((f) => f.alive).length + sim.enemies.filter((e) => e.alive && e.friendly).length,

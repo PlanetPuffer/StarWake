@@ -22,6 +22,11 @@ const MODEL = {
   rearm: job('94', { note: 'of 1,120' }),
   strip: { enemies: 12, allies: 50, battle: { ours: { side: 'compact', hull: 1 }, theirs: { side: 'hegemony', hull: 0.57 } } },
   ships: ['Mattock', 'Nightjar', 'Interceptor', 'Wayfarer'].map((name) => ({ id: name.toLowerCase(), name, price: '1,246, short', disabled: false })),
+  send: { cover: true, orders: [
+    { id: 'fighters', name: 'Fighters', price: '1,220, short', disabled: false },
+    { id: 'elite', name: 'Elite', price: 'Already sent', disabled: false },
+    { id: 'bombers', name: 'Bombers', price: 'At Lieutenant', disabled: false },
+  ] },
   home: {
     rows: [
       row(0, 'SPARROW', 'veteran', 'coming home', 'stay'),
@@ -32,8 +37,8 @@ const MODEL = {
     hurt: 2, fleet: { out: 18, repair: 12, aboard: 30 }, hurried: false, crews: { price: '1,190, short', done: false, disabled: false },
   },
 };
-/** Buttons on it with the other ships open: close, Repair, Rearm, Loadout, Change ship, four ships, All hurt, two rows' (two rows have none to show), Hurry and Launch. */
-const BUTTONS = 14;
+/** Buttons on it with the other ships open: close, Repair, Rearm, Loadout, Change ship, four ships, three ways, three orders, All hurt, two rows' (two rows have none to show), Hurry and Launch. */
+const BUTTONS = 20;
 
 const meets = (a, b) => a.x < b.x + b.width - 0.5 && a.x + a.width > b.x + 0.5 && a.y < b.y + b.height - 0.5 && a.y + a.height > b.y + 0.5;
 const apart = (boxes, at) => boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => assert.ok(!meets(a, b), `${a.name} is clear of ${b.name}: ${at}`)));

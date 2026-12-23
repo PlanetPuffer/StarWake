@@ -1948,6 +1948,63 @@ const BAY = ({ side, sector }) => {
   ];
 };
 
+/** Page code: your ship held `off` behind and above the first ship bought aboard your capital (`bombers`: a bomber), facing it. */
+const BOUGHT_LOOK = (off, bombers = false) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const w = ${bombers ? 'sim.enemies' : 'sim.wing'}.find((s) => s.alive && s.bought);
+  if (!w) return 'FAIL: nothing bought is out: ' + JSON.stringify([sim.wing.map((s) => [s.callsign, s.alive, s.bought, s.job]), sim.home?.stowed.length, sim.phase, sim.time, sim.player.landing?.phase ?? null]);
+  for (let k = 0; k < 6; k++) {
+    const fwd = new V(0, 0, -1).applyQuaternion(w.flight.quaternion), side = new V(1, 0, 0).applyQuaternion(w.flight.quaternion);
+    const eye = w.flight.position.clone().addScaledVector(fwd, -${off}).addScaledVector(side, ${off} * 0.45).add(new V(0, ${off} * 0.3, 0));
+    f.position.copy(eye);
+    f.velocity.copy(w.flight.velocity);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, w.flight.position, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  for (const id of ['screen']) document.getElementById(id)?.style.setProperty('display', 'none');
+  return 'looking at a bought ship';
+})()`;
+
+/** Page code: your standing with `side` at `points` (its rank from the next sector jumped to) and `credits` in the bank. */
+const PURSE = (side, points, credits) => ({ call: `(() => { starwake.progress.standing = { ...starwake.progress.standing, ${side}: { points: ${points} } }; starwake.progress.credits = ${credits}; return 'ok'; })()` });
+const PRESS = (act) => ({ call: `(() => { const b = document.querySelector('#landing-bay [data-act="${act}"]'); if (!b) return 'FAIL: no ${act}'; b.click(); return b.textContent; })()` });
+
+/** Sending ships out from the bay (the hangar command design): the panel with nothing bought, bought and refused, then the ships. */
+const HANGAR = ({ side, sector }) => {
+  const n = Math.max(sector, 8), rival = side === 'compact' ? 'hegemony' : 'compact', capital = side === 'compact' ? 'meridian' : 'bastion';
+  const home = (sky) => JSON.stringify({ territory: fillTerritory('yours', side, rival), mix: { kind: 'squadron', role: 'defence', wing: 2, capital }, planet: false, twist: null, capital: null, battle: null, sectorSeed: SKIES[sky] });
+  const battle = (sky) => JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival }, sectorSeed: SKIES[sky] });
+  const leave = { call: `(() => { if (starwake.mode === 'aboard') document.querySelector('#landing-bay [data-act="launch"]').click(); starwake.advance(0.1); return starwake.mode; })()` };
+  const aboard = (sky) => [
+    leave, { call: JUMP(n, home(sky), `Boolean(starwake.sim.home)`) },
+    { call: FLY_UNTIL(`sim.phase === 'wave' && sim.home.cap && !sim.home.cap.arriving`) },
+    { call: LAND }, { wait: 400 },
+  ];
+  const lift = (sky) => [
+    PRESS('fighters'), QUIET(2.6), { shot: `${sky}-1-lifting` }, QUIET(1.4), { shot: `${sky}-2-out-the-mouth` }, QUIET(5),
+    PRESS('launch'), QUIET(3), { call: BOUGHT_LOOK(13) }, { shot: `${sky}-3-wing` },
+  ];
+  return [
+    ...launchRun(side, n), ...invincible,
+    PURSE(side, 60, 6000), ...aboard('dark'), { shot: 'panel-1-nothing-bought' },
+    ...lift('dark'),
+    ...aboard('bright'), PRESS('fighters'), QUIET(9), { shot: 'panel-2-fighters-bought-wing-full' },
+    PURSE(side, 60, 40), ...aboard('bright'), { shot: 'panel-3-short' },
+    PURSE(side, 60, 6000), ...aboard('bright'), { call: `(() => { starwake.sim.waveIndex = starwake.sim.waveTotal - 1; return 'last wave'; })()` }, QUIET(0.2), { shot: 'panel-4-too-late' },
+    PURSE(side, 0, 6000), ...aboard('dark'), { shot: 'panel-5-rank' },
+    PURSE(side, 60, 6000), ...aboard('bright'), ...lift('bright'),
+    ...['dark', 'bright'].flatMap((sky) => [
+      leave, { call: JUMP(n, battle(sky), `true`) }, PASS(40, '!sim.opening'), PASS(3),
+      { call: LAND }, { wait: 400 }, ...(sky === 'dark' ? [{ shot: 'panel-6-battle' }] : []),
+      PRESS('way'), PRESS('bombers'), PRESS('elite'), QUIET(0.5), ...(sky === 'dark' ? [{ shot: 'panel-7-battle-bought' }] : []),
+      QUIET(3), { shot: `${sky}-4-bomber-lifting` }, QUIET(9), PRESS('launch'), QUIET(12),
+      { call: BOUGHT_LOOK(32, true) }, { shot: `${sky}-5-bombers` },
+      { call: BOUGHT_LOOK(14) }, { shot: `${sky}-6-elite` },
+    ]),
+  ];
+};
+
 /**
  * Your ship held \`off\` from item \`i\` of your capital's traffic (see capitaltraffic.js craftItems), outward of it, so it
  * stands just over your ship, once it is out.
@@ -2592,6 +2649,10 @@ export const SCENARIOS = {
   bay: {
     describe: "the bay panel aboard your capital: a squadron sector with the wing in every state, the crews hurried, every hurt ship called, and a fleet battle's (--sector 8, or later)",
     steps: BAY,
+  },
+  hangar: {
+    describe: 'sending ships out from your capital (--side compact|hegemony): the bay panel with nothing bought, bought and each refusal, then the ships leaving the bay and fighting, over a dark and a bright sky',
+    steps: HANGAR,
   },
   'capital-traffic': {
     describe: "your own capital's traffic (--side compact: the Meridian, hegemony: the Bastion): at rest a second and a half apart from 220 and 600, from 1,200 and in shade, each thing that moves close by, on watch, clearing off, at battle stations and at Low",

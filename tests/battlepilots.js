@@ -151,6 +151,23 @@ function pilotOf(hands, seed) {
   };
 }
 
+/** When in a battle a buying pilot's orders go out (s from the capitals' arrival). */
+export const BUY_AT = 90;
+
+/**
+ * The orders `buy` (bayorders.js ids, in turn) placed from a standing bay of your capital, flying `way`, as if you were
+ * aboard it: the flight home and back is not flown. One refused (the wing full) is passed over. How many went.
+ */
+export function sendOrders(sim, buy, way) {
+  const cap = sim.home.cap, was = sim.player.landing;
+  const part = cap.parts.find((p) => p.role === 'bay' && p.alive);
+  if (!part) return 0;
+  sim.player.landing = { cap, bay: cap.plan.bays[part.mount.bay], phase: 'aboard' };
+  const went = buy.filter((id) => sim.send(id, way, 1)).length; // at 1 credit, so a refund shows (see flyBattle)
+  sim.player.landing = was;
+  return went;
+}
+
 /** The fleet ships of `sim`'s battle flying for capital `cap`. */
 const shipsOf = (sim, cap) => sim.enemies.filter((e) => e.alive && !e.mount && e.carrier === cap.id);
 
@@ -159,12 +176,14 @@ const shipsOf = (sim, cap) => sim.enemies.filter((e) => e.alive && !e.mount && e
  * rival's, a share of a full one), over (whether a bar fell), score (yours and your fleet's), out, wrecks, sent, bare }`, the last four by side
  * (`ours`, `theirs`): the ships out in each half minute, the fleet ships lost in each minute, the groups sent (`{ t, job,
  * count, last, navy, hunts }`) and the seconds with none out that breaks parts; `each` is handed the sim every step.
+ * `buy` is sent out from your capital at BUY_AT, flying `way` (see sendOrders).
  */
-export function flyBattle({ hands = 'unaided', seed = 1, each = null, ...options } = {}) {
+export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy = [], way = 'with', ...options } = {}) {
   const sim = battleFor({ hands, seed, ...options });
   const fly = BATTLE_PILOTS[hands] ? pilotOf(hands, seed) : (s) => controls(s);
   const out = { ours: [], theirs: [] }, wrecks = { ours: [], theirs: [] }, launched = { ours: new Set(), theirs: new Set() }, sent = { ours: [], theirs: [] }, bare = { ours: 0, theirs: 0 };
-  let caps = null, from = 0;
+  let caps = null, from = 0, bought = buy.length === 0;
+  const away = new Set(); // the orders that got a ship out
   for (let i = 0; i < LONGEST / DT; i++) {
     sim.step(DT, fly(sim));
     if (!sim.invincible) sim.player.dmg.hull = sim.player.dmg.hullMax;
@@ -173,6 +192,13 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, ...options
     const t = caps ? sim.time - from : 0, home = caps ?? (sim.capitals.length === 2 ? capitalsOf(sim) : null);
     for (const { type, capital, ...g } of events) if (type === 'groupAway') sent[capital === home.ours.id ? 'ours' : 'theirs'].push({ t, ...g });
     if (!caps) continue;
+    if (!bought && t >= BUY_AT && !sim.opening && !sim.player.landing) {
+      sendOrders(sim, buy, way);
+      bought = true;
+    }
+    // The bay they were bought from was destroyed before they were out: bought again from one still standing.
+    if (events.some((e) => e.type === 'orderRefunded')) bought = false;
+    for (const e of events) if (e.type === 'orderAway') away.add(e.order);
     each?.(sim, t, events);
     if (i % 30 === 0) for (const who of ['ours', 'theirs']) {
       const flying = shipsOf(sim, caps[who]);
@@ -184,5 +210,5 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, ...options
     if (caps.ours.hullBar.hp <= 0 || caps.theirs.hullBar.hp <= 0) break;
   }
   const { ours, theirs } = caps;
-  return { sim, length: sim.time - from, margin: (ours.hullBar.hp - theirs.hullBar.hp) / ours.hullBar.max, over: Math.min(ours.hullBar.hp, theirs.hullBar.hp) <= 0, score: sim.score, out, wrecks, sent, bare };
+  return { sim, length: sim.time - from, margin: (ours.hullBar.hp - theirs.hullBar.hp) / ours.hullBar.max, over: Math.min(ours.hullBar.hp, theirs.hullBar.hp) <= 0, score: sim.score, away: away.size, out, wrecks, sent, bare };
 }

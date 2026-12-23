@@ -25,11 +25,11 @@ import { CONSUMABLE_IDS } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { buyBrood, buySeed } from './sim/broodshop.js';
 import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
-import { buyOffer, warpShop } from './sim/warpshop.js';
+import { buyOffer, pay, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, raidCapital } from './sim/capitalraid.js';
-import { bayModel, hurryAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
+import { bayModel, hurryAboard, orderAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
@@ -272,6 +272,7 @@ function route(ev) {
     case 'capitalIn': audio.arrival(1, CAPITAL_ARRIVAL); break; // at full, whatever the distance: it is that big
     case 'landed': enterBay(); break;
     case 'launch': if (ev.forced) leaveBay(); break; // thrown out by the capital breaking up (see world.js flingOut)
+    case 'orderRefunded': run = pay(run, -ev.amount); break; // ships that never left the bay (see bayorders.js)
     case 'bayClear': leaveBay(); break; // its clock ran out (see landing.js BAY_TIME): launched as Launch does, a refit kept
     case 'warpIn': audio.arrival(ev.id === sim.boss?.id ? 1 : Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // a boss, an elite or an ally jumping in
     case 'capitalCrippled': audio.explosion(3, falloff(ev.pos)); break;
@@ -588,6 +589,15 @@ function rearmInBay() {
 
 /** The bay panel redrawn as the fight stands. */
 const redrawBay = () => bay.update(bayModel(run, sim, progress));
+
+/** Send order `id` out flying `way`: the run pays (when it banks) and the ships lift off (see landing.js orderAboard). */
+function sendInBay(id, way) {
+  const r = orderAboard(run, sim, progress, id, way);
+  if (!r.ok) return;
+  run = r.run;
+  audio.pickup('consumable');
+  redrawBay();
+}
 
 /** Call wingman `id` home, take it back, or call every hurt one (see world.js callHome): free. */
 function callInBay(id) {
@@ -1060,7 +1070,7 @@ const DEBUG_COMMANDS = {
 
 const bay = createBay(document.getElementById('landing-bay'), {
   onRepair: repairInBay, onRearm: rearmInBay, onLoadout: openBayLoadout, onSwap: swapInBay,
-  onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onLaunch: launchFromBay,
+  onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onLaunch: launchFromBay,
 });
 
 const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp });

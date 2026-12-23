@@ -482,7 +482,7 @@ focus (the owner may reorder them):
   for repair, send ships out for credits "and even turn the tide"): call your wing home early, fetch a downed mate's
   pod, and send fighters, an elite, a named pilot or a bomber flight, with a mockup. **Spec approved by the
   owner on 2026-12-21**, bombers cheaper and named pilots dearer. Three full PRs on Opus, one at a time; none beside another build in `world.js`.
-  PR 1, the panel and calling home (branch `hangar-home`), is built; PRs 2 (sending ships) and 3 (pilots and the shuttle) are left.
+  PR 1, the panel and calling home (branch `hangar-home`), and PR 2, sending ships (branch `hangar-send`), are built; PR 3 (pilots and the shuttle) is left.
 - **Capital ships that feel alive** (`2026-12-21-living-capitals-design.md`, mockups in `docs/mockups/living-capitals/`;
   the owner, 2026-12-21: the capital ships look dead, their defences do not move). Living windows and lit bays, guns
   that turn, small traffic and hull crews, a ship that goes to battle stations, burns and dies in sections. **Approved
