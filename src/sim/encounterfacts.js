@@ -3,6 +3,7 @@
 // role's name): the record of defeats (encounters.js) stays free of the sim, so the save layer never loads it.
 import { createRng } from '../core/rng.js';
 import { ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
+import { MIX_FROM } from './sectormix.js';
 import { BLOOM_FROM, BORDER_FROM } from './territory.js';
 import { BIOMES } from '../gen/terrain.js';
 import { typeColor } from '../gen/palettes.js';
@@ -412,7 +413,7 @@ function foundOf(id, section) {
     const from = sectorsWhere((s) => bossPool(s).includes(id))[0];
     return { from, places: [`The boss of about half the sectors from ${from}; the route card says which`] }; // the boss odds design, §5 (see run.js BOSS_ODDS)
   }
-  if (LANDING_ROLES.includes(id)) return { from: Math.max(PLANET_FROM, BLOOM_MET_FROM), places: ["A Bloom pilot's own ground, in a home defence with a planet"] };
+  if (LANDING_ROLES.includes(id)) return { from: Math.max(PLANET_FROM, MIX_FROM), places: ["A Bloom pilot's own ground, in a home defence with a planet"] };
   if (section === 'Ground') return groundPlaces(id);
   if (id === 'courier') return { from: OBJECTIVE_FROM, places: ["An intercept, for a pilot flying for a side: in a rival's space or a border it holds, that side's", "In open space, a rogue's"] };
   if (id === 'reaver') {
