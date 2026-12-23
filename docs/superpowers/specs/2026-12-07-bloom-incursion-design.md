@@ -96,3 +96,80 @@ Semver: minor.
 - The step into an incursion is not counted as a wall.
 - ×1.5 pay and standing.
 - Unaligned pilots' Bloom territory taking its share from open space.
+
+## Built: PR 1
+
+Built 2026-12-23, after the Brood and the Hive-ark's PR 1. `BLOOM_SPACE` and `BLOOM_MET_FROM` are gone: the Bloom's own
+space is on the route as the incursion.
+
+### The route
+
+- A navy pilot's incursion is rival 2's slot from sector 3 (3 in 14 of the map). A warp offers one about three times in
+  ten; unaligned, about one in six. A Bloom pilot is never offered one.
+- **Never the only way on** (`run.js keepAWayOn`): where every card is one, the last is placed again from the rest of the
+  map on its own stream (`way on`). It keeps its seed, boss, twist and mix; a Hive-ark raid goes with the incursion.
+- **Unaligned** (`territory.js UNALIGNED_MAP`): open space's 3/14 is now incursion 1.5/14, a navy's border with the Bloom
+  0.75/14 (from sector 7) and open space 0.75/14. The borders are not opt-in: §5 gives them to everyone unaligned. A save
+  with no side is made to choose one at the dock, so in play a pilot is unaligned only in the model and the tests.
+- **The Hive-ark** now comes in an incursion (`raidCard`'s special slot is gone). Its raid keeps its own tighter bands,
+  not the incursion's 1.8×. Unaligned pilots still do not meet it (see "Open").
+- The debug key N skips to a card that is no incursion.
+
+### The card and the reward
+
+- "BLOOM INCURSION · DANGEROUS", then "REWARD · +50% CLEAR BONUS" (", SHIP PAY" with a capital; " AND STANDING" for a
+  pilot whose side is at war). Its pin reads INCURSION (RAID where the Hive-ark waits), edged in the Bloom's colour.
+- Pay ×1.5 (`INCURSION_PAY`): the clear bonus (500 × sector), and a capital's parts, clear share and finisher. Not the
+  flawless bonus, the sector's credits, kills or a boss's pay.
+- Standing ×1.5: the extra half is summed over the run's incursions and rounded up once (`run.incursionStanding`), so one
+  boss-less incursion alone gives 2 points for 1. Mastery and the war's tally are unchanged.
+
+### Sizes by who flies (`INCURSION_WAVES`)
+
+The bands moved since the spec was measured: at the built shapes every pilot's attrition was already under 1.8×. What
+did not hold was the 8% step between sectors (9–12% at sectors 8 and 12), so two things no longer grow with the sector
+in an incursion: the creatures' shares are the fields' sector-12 mix shift from the first (`INCURSION_CREATURES` 1.3),
+and the fusions' share is flat. An incursion's own mix shift is therefore nil past the second lone elite; the mix-shift
+band is the curve's and the route-wide figures', which leave incursions out.
+
+| Pilot | Bodies (of an ordinary sector's) | Fusions' share of the raiders | Why |
+|---|---|---|---|
+| Compact | ×1.30 | 0.40 | holds |
+| Unaligned | ×1.30 | 0.40 | holds |
+| Hegemony | ×1.079 | 0.575 | kinetic guns cut Bloom flesh: at the built shape the needle gun read 0.745× of the gunned floor's 0.9× and 2.85× of the upgrades floor's 3× |
+
+Every pilot has 2% more before sector 7 (`INCURSION_EARLY`), for the Hegemony's step from 6 to 7. An unaligned pilot's
+border with the Bloom weighs 0.96 of another border's (`UNALIGNED_BLOOM_BORDER`): the Hegemony's read a kill time of
+2.01× of 2× at sector 12. Field room (`BLOOM_FIELD` 3), clumps and swing are unchanged.
+
+### Bands
+
+`tests/curvekit.js INCURSION`: attrition 1.8× to sector 12 and 2.4× to 15; kill time as any sector. Every test that
+holds a kind of sector (ships, gear, primaries, abilities, planet space, raids, over a battle) now takes the incursion in.
+Route-wide figures leave it out.
+
+Closest (each the worst across flights, primaries, gear and abilities):
+
+| Pilot | Attrition, sector 12 | Kill time | Gunned (floor 0.9×) | Upgrades (floor 3×) |
+|---|---|---|---|---|
+| Unaligned | 1.669× of 1.8× | 1.965× of 2× | 1.240× | 5.55× |
+| Compact | 1.758× of 1.8× (beam carbine) | 1.950× of 2× (beam carbine) | 1.238× (Phase blink) | 5.09× |
+| Hegemony | 1.788× of 1.8× | 1.921× of 2× | 0.907× (needle gun) | 3.35× (mass driver + siege mortar) |
+
+The step within incursions is at most 7.3% (of 8%). A boss-less incursion's waves reach 1.92× for the Hegemony; as for
+every sector, a boss-less one is held by its clear time against its boss version (×0.29 of at most ×1.1), not by the
+ceilings.
+
+**The step out of an incursion.** Held: within incursions, into a run's first border, and over a fleet battle into any
+kind (1.23×). Sector to sector into another territory's sector, the harness has never held a step for any sector, and
+ordinary ones run to 1.57× (a boss-less border into a navy's space at sector 7, on the scatter gun). Out of an incursion
+it is at most 1.01× unaligned, 1.25× Compact (1.17× boss sector to boss sector) and 1.46× Hegemony (1.36×), the worst
+on the needle gun at sector 7, which finds an incursion light: below what ordinary sectors already do, above 1.23× for
+the navies' kinetic guns.
+
+### Open
+
+- The step out, above: accept it, or hold it (it would take heavier early incursions for the navies)?
+- The Hive-ark's spec says unaligned pilots meet it. They now have incursions; `UNALIGNED_MEETS` still leaves it out, as
+  its raid has not been measured for them.
+- A relay in an incursion still calls a rogue group (`docs/backlog.md`).

@@ -14,7 +14,7 @@ import { addCounts, addSideCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, aceKitAt, gunsAtSector, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
-import { BORDER_FROM, bloomHeld, bloomIn, drawSlot, drawTerritory, fillTerritory, territoryFor } from './territory.js';
+import { BORDER_FROM, INCURSION_PAY, bloomHeld, bloomIn, drawSlot, drawTerritory, fillTerritory, territoryFor } from './territory.js';
 import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBattle } from './battleroute.js';
 import { SOLO, drawMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
@@ -99,6 +99,7 @@ const descentBiome = (seed, sector, territory) => {
 
 /** A drawn card's territory as a solo sector from the same draw (see territoryFor), kept off the card the route returns. */
 const SOLO_AT = Symbol('solo territory');
+const TWIST_AT = Symbol('twist drawn'); // a card's twist as drawn, a raid's card holding none (see keepAWayOn)
 
 /**
  * The next sector's cards, one for each way the route can go: 2, or from THIRD_CARD_FROM 3 with THIRD_CARD_ODDS, each
@@ -155,19 +156,34 @@ export function routeCards(run, perks = NO_PERKS, log = {}) {
     const drawnMix = isBattle(mixed) && !fight ? SOLO : mixed;
     const mix = withCapital(drawnMix, yourCapital(yours, { side: run.side, mix: drawnMix, planet }));
     const draw = drawSlot(territories, run.side);
-    let territory = territoryFor(draw, run.side, k, mix);
-    const capital = raidCard(raids, { k: level, mix, side: run.side, territory, planet, raids: run.capitalRaids, drawn, slot: draw.drawn });
-    if (capital === RAIDED.bloom) territory = { kind: 'rival', sides: ['bloom'] }; // the Hive-ark's card flies the Bloom's own space
+    const territory = territoryFor(draw, run.side, k, mix);
+    const capital = raidCard(raids, { k: level, mix, side: run.side, territory, planet, raids: run.capitalRaids, drawn });
     if (capital) drawn++;
     const solo = territoryFor(draw, run.side, k, SOLO); // where it falls back to, an objective the card rules turn away (see keepObjectives)
     return {
       index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k, isObjective(mix) ? solo : territory) : null, // an objective is never a planet's: such a card falls back to solo
-      boss: rng.pick(bosses), twist: capital || fight ? null : twist, mix, territory, capital, battle: fight ? { rival: territory.sides[0] } : null, [SOLO_AT]: solo,
+      boss: rng.pick(bosses), twist: capital || fight ? null : twist, mix, territory, capital, battle: fight ? { rival: territory.sides[0] } : null, [SOLO_AT]: solo, [TWIST_AT]: twist,
     };
   });
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
   for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses));
-  return withBossOdds(run, k, route, level, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count), log));
+  return withBossOdds(run, k, route, level, keepAWayOn(run, k, route, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count), log)));
+}
+
+/**
+ * `cards` (sector `k`'s, drawn for `run` along `route`) with a way on that is no Bloom incursion (the incursion design,
+ * §1): where every card drawn is one, the last is placed again from the rest of the map (drawSlot without incursions),
+ * on a stream of its own, so no other draw on any card shifts. A Hive-ark raid on it goes with the incursion (its
+ * twist back), and a planet's world is its new space's.
+ */
+function keepAWayOn(run, k, route, drawn) {
+  const cards = drawn.map(({ [TWIST_AT]: _, ...card }) => card);
+  if (!cards.every((c) => bloomHeld(c.territory))) return cards;
+  const last = cards[cards.length - 1];
+  const draw = drawSlot(createRng(hashSeed(run.seed, 'way on', k, route)), run.side, { incursions: false });
+  const territory = territoryFor(draw, run.side, k, last.mix);
+  const biome = last.planet ? descentBiome(last.sectorSeed, k, territory) : null;
+  return [...cards.slice(0, -1), { ...last, territory, biome, capital: null, twist: last.capital ? drawn[drawn.length - 1][TWIST_AT] : last.twist }];
 }
 
 /**
@@ -438,10 +454,17 @@ const BLOOM_CREATURES = Object.freeze([['leech', 0.1], ['jelly', 0.07], ['mimic'
 export const FUSION_HOSTS = Object.freeze([...SIDE_IDS, 'rogue']);
 
 /** Bloom space's raider part in sector `s`: skimmers, and fusions of the sector's raider roles at fusionShare. */
-const bloomRaiders = (s) => [['skimmer', 1 - fusionShare(s)], ...MIXES[Math.min(s, MIXES.length) - 1].map(([role, p]) => [role, p * fusionShare(s)])];
+const bloomRaiders = (s, fusions) => [['skimmer', 1 - fusions], ...MIXES[Math.min(s, MIXES.length) - 1].map(([role, p]) => [role, p * fusions])];
 
-/** Sector `s`'s role odds in Bloom space (see bloomRaiders), its creatures' shares multiplied by `growth` (see roleMix). */
-export const bloomMix = (s, growth = mixShift(s).creatures) => grownMix(bloomRaiders(s), arrived(BLOOM_CREATURES, s), growth);
+/**
+ * What Bloom space's creatures' shares are multiplied by at every sector: the fields' mix shift at sector 12, from the
+ * first incursion on. Growing with the sector as the fields' does (see mixShift), a mix this full of creatures stepped up
+ * past the 8% a sector may (9–12% at sectors 8 and 12).
+ */
+export const INCURSION_CREATURES = 1.3;
+
+/** Sector `s`'s role odds in Bloom space (see bloomRaiders), the fusions' share of its raider part `fusions`. */
+export const bloomMix = (s, fusions = fusionShare(s)) => grownMix(bloomRaiders(s, fusions), arrived(BLOOM_CREATURES, s), INCURSION_CREATURES);
 
 /**
  * Bloom space is crowded with smaller, softer things: its waves weigh this many times a human side's (WAVE_WEIGHT)…
@@ -452,15 +475,34 @@ export const bloomMix = (s, growth = mixShift(s).creatures) => grownMix(bloomRai
 export const BLOOM_BODIES = 1.3;
 export const BLOOM_SWING = 0.4;
 export const CLUMP_ODDS = 0.5;
+/**
+ * How a Bloom incursion is planned for the pilot flying (the incursion design, §4; by side id, else `unaligned`):
+ * `bodies`, what BLOOM_BODIES is multiplied by, and `fusions`, the fusions' share of the raider part at every sector (a
+ * share that grew with the sector stepped up past 8%). These are where every band holds under the incursion's ceiling
+ * (tests/curve.test.js; tune with tests/tools/incursion.mjs, hence not frozen). The Hegemony's kinetic guns cut the
+ * Bloom's flesh fast enough to fall under the gunned floor and the upgrades floor, so their incursions are more fusions
+ * and fewer bodies, for the pulse blasters' kill time.
+ */
+export const INCURSION_WAVES = {
+  unaligned: { bodies: 1, fusions: 0.4 },
+  compact: { bodies: 1, fusions: 0.4 },
+  hegemony: { bodies: 0.83, fusions: 0.575 },
+};
+export const INCURSION_EARLY = 1.02; // bodies again before BORDER_FROM, or the Hegemony's step from sector 6 to 7 is 9%
+/**
+ * What an unaligned pilot's border with the Bloom weighs of another border's: at 1 the Hegemony's read a kill time of
+ * 2.01× of 2× at sector 12 (they fly it with no side's refit). Under 0.96 its waves' rounding leaves it whole.
+ */
+export const UNALIGNED_BLOOM_BORDER = 0.96;
 
 /**
  * Bloom space's `total` wave sizes in sector `s`, from `rng`: BLOOM_BODIES times a human side's sector's weight in all,
  * split over its waves unevenly, each its own wave's share swung by up to BLOOM_SWING either way (at least 1 each).
  */
-function bloomSizes(rng, s, total) {
+function bloomSizes(rng, s, total, scale) {
   const even = Array.from({ length: total }, (_, w) => waveSize(s, w));
   const swung = even.map((n) => n * rng.range(1 - BLOOM_SWING, 1 + BLOOM_SWING));
-  const all = BLOOM_BODIES * even.reduce((a, b) => a + b, 0), sum = swung.reduce((a, b) => a + b, 0);
+  const all = scale * BLOOM_BODIES * even.reduce((a, b) => a + b, 0), sum = swung.reduce((a, b) => a + b, 0);
   return swung.map((n) => Math.max(1, Math.round((all * n) / sum)));
 }
 
@@ -647,15 +689,17 @@ export function planWaves(rng, s, environment = null, {
 } = {}) {
   const bloom = bloomHeld(territory);
   const refill = you === 'bloom' && territory?.kind === 'border'; // a Bloom pilot's border: the creatures' room the navies', and fuller (see below)
-  const roles = bloom ? bloomMix(s, shift.creatures) : roleMix(s, refill ? null : environment, shift.creatures, waveSides(territory));
+  const sized = bloom ? INCURSION_WAVES[you ?? 'unaligned'] ?? { bodies: 1, fusions: fusionShare(s) } : null; // a Bloom pilot's (the debug key alone sends one there)
+  const roles = bloom ? bloomMix(s, sized.fusions) : roleMix(s, refill ? null : environment, shift.creatures, waveSides(territory));
   const total = waveCount(s, { spaceWaves });
   const waves = [];
   const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
-  const scale = weight * waveScale(mix, veterans) * (refill ? BLOOM_BORDER_WEIGHT : 1);
+  const lone = you === null && territory?.kind === 'border' && bloomIn(territory);
+  const scale = weight * waveScale(mix, veterans) * (refill ? BLOOM_BORDER_WEIGHT : 1) * (lone ? UNALIGNED_BLOOM_BORDER : 1);
   // Bloom space's own draws (its sizes, its shoals, its clumps) are each on a fork of their own.
   const grow = (w) => (finale && w === total - 1 ? FINALE_SCALE : 1); // the final wave's (see `finale`)
   const sizes = bloom
-    ? bloomSizes(rng.fork('bloom sizes'), s, total).map((n, w) => (grow(w) === 1 ? n : Math.max(1, Math.round(grow(w) * n))))
+    ? bloomSizes(rng.fork('bloom sizes'), s, total, sized.bodies * (s < BORDER_FROM ? INCURSION_EARLY : 1)).map((n, w) => (grow(w) === 1 ? n : Math.max(1, Math.round(grow(w) * n))))
     : Array.from({ length: total }, (_, w) => Math.round(grow(w) * scale * waveSize(s, w)));
   const shoals = rng.fork('shoals'), clumps = rng.fork('clumps');
   for (let w = 0; w < total; w++) {
@@ -735,6 +779,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     brood, // a Bloom pilot's creatures and their places, `{ members, slots }` (see brood.js), or null
     seeds: NONE, // the kinds of the seed pods collected, hatched as the run banks
     squadronsCleared: 0, // squadron sectors cleared (see sectormix.js), each a point of standing more
+    incursionStanding: 0, // the standing its cleared Bloom incursions have earned at ×1, which INCURSION_PAY adds to
     objectivesWon: 0, // objective sectors won and cleared (see objectives.js), each a point of standing more
     defeated: {}, // what the player has destroyed in the sectors behind (see encounters.js)
     elites: {},   // of those, the kitted ships, by role
@@ -849,6 +894,7 @@ export function advanceRun(run, sim, card) {
     sideDefeats: addSideCounts(run.sideDefeats, sim.sideDefeats),
     sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
     squadronsCleared: squadronsCleared(run, sim),
+    incursionStanding: incursionStanding(run, sim),
     objectivesWon: objectivesWon(run, sim),
     battlesWon: battlesWon(run, sim),
     war: { ...tallied(run, sim), met: metWith(run, sim), forced: forcedWith(run, sim) },
@@ -1056,6 +1102,13 @@ export function masteryGained(run, sim) {
 const squadronsCleared = (run, sim) => run.squadronsCleared + (sim.cleared && isSquadron(run.mix) ? 1 : 0);
 
 /**
+ * The standing the run's cleared Bloom incursions have earned at ×1 if it ends now in `sim`'s sector: each its clear, and
+ * its boss or capital (see masteryGained; an incursion is a solo sector). A run made before it was kept has none.
+ */
+const incursionStanding = (run, sim) => (run.incursionStanding ?? 0)
+  + (sim.cleared && bloomHeld(run.territory) ? 1 + (run.boss || run.capital ? 1 : 0) : 0);
+
+/**
  * Whether `sim`'s sector is an objective sector cleared with its objective won (see objectives.js): its `mission`
  * settled won (null in any other sector).
  */
@@ -1113,10 +1166,11 @@ const SECTOR_STANDING = 2;
 /**
  * The standing the run earns its side if it ends now in `sim`'s sector: its masteryGained, plus a point for each
  * squadron sector cleared (the sides design, §1, and the sector mix) and each objective sector won (the objective
- * sectors design), and for each fleet battle won what makes it BATTLE_STANDING times a cleared sector's (the fleet
+ * sectors design), its Bloom incursions' over again at INCURSION_PAY (the incursion design, §3), and for each fleet battle won what makes it BATTLE_STANDING times a cleared sector's (the fleet
  * battles design, §6: its clear and its rival capital are in masteryGained).
  */
 const standingGained = (run, sim) => masteryGained(run, sim) + squadronsCleared(run, sim) + objectivesWon(run, sim)
+  + Math.ceil((INCURSION_PAY - 1) * incursionStanding(run, sim)) // over the whole run, so two halves make one point
   + (BATTLE_STANDING - 1) * SECTOR_STANDING * Object.values(battlesWon(run, sim)).reduce((n, k) => n + k, 0);
 
 /**

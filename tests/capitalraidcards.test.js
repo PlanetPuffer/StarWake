@@ -97,8 +97,7 @@ test(`a run meets at most ${CAPITAL_RAIDS_MOST}`, () => {
 });
 
 test('the raid changes nothing else on the cards: drawn on a stream of its own', () => {
-  // (A Hive-ark's card is the Bloom's space, which the map's own draw leaves open: its territory is the raid's.)
-  const strip = (draw) => draw.map(({ capital, twist, territory, ...rest }) => rest);
+  const strip = (draw) => draw.map(({ capital, twist, ...rest }) => rest);
   const none = cardsAt('hegemony', 8, { raids: CAPITAL_RAIDS_MOST }), some = cardsAt('hegemony', 8);
   assert.deepEqual(some.map(strip), none.map(strip));
   for (let i = 0; i < some.length; i++) {

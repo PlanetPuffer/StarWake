@@ -1209,3 +1209,10 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] Sweep from one ship to the next: it stays warm. Tap the trigger off and on: little is lost.
 - [ ] The hum over a long fight: not tiring, and it stops when you let go, pause or die.
 - [ ] The BEAM bar above your secondaries: noticed, not in the way.
+
+## Bloom incursions (PR 1)
+
+- [ ] The route: does the incursion card read at a glance as the dangerous, better-paying choice?
+- [ ] Do incursions feel like chaos (clumps, numbers) and worth the half again? Too hard, or easy on kinetic guns in
+      sectors 6 to 9?
+- [ ] A Hegemony incursion has fewer bodies and more fusions than the others': does it still feel like a swarm?

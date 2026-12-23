@@ -39,7 +39,7 @@ import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { BATTERY, BAY, COOLANT, EMITTER, NODE, RAIDED, SCRAMBLE, TURRET, scrambleOf } from '../src/sim/capitalraid.js';
 import { REGROW_TOUGH, ROOT } from '../src/sim/hiveark.js';
 import { WING_GUN, eliteCount, eliteOdds, wingGrowth } from '../src/sim/wing.js';
-import { bloomIn, raiderSide } from '../src/sim/territory.js';
+import { bloomHeld, bloomIn, raiderSide } from '../src/sim/territory.js';
 import { HUSK_SHARE, WAKE_CAP, WAKE_HULL } from '../src/sim/wake.js';
 import { SIDE_ROLES } from '../src/gen/sidekits.js';
 import { SOLO, fieldRoom, isSquadron, wingOf } from '../src/sim/sectormix.js';
@@ -191,6 +191,13 @@ export const BANDS = Object.freeze({
   upgrades: 3,        // a stock Wayfarer's sector 8 at least this
   gunned: 0.9,         // a Wayfarer maxed with its guns maxed too: sector 12 at least this
 });
+/**
+ * A Bloom incursion's own ceilings (the incursion design, §2), attrition only above the main bands': a card you chose.
+ * Its kill time, and every other band, as any sector's.
+ */
+export const INCURSION = Object.freeze({ clear: { attrition: 1.8, killTime: BANDS.clear.killTime }, deep: { attrition: 2.4, killTime: BANDS.deep.killTime } });
+/** The attrition and kill-time ceilings a sector `held` (see sectorWaves; null: the curve's own) is held to. */
+export const ceilingsOf = (held) => (bloomHeld(held?.territory ?? null) ? INCURSION : BANDS);
 /** The last sector the bands are measured to. */
 export const LAST = 15;
 /**
@@ -220,9 +227,9 @@ export const rankFor = (ids) => Math.max(0, ...ids.map((id) => ITEMS[id]?.rank ?
  * there; see BORDER_FROM). Each a multiple of `ref`, the reference's cost (REFERENCE_SECTOR, a stock Wayfarer).
  * Without `ceilings`, all but the attrition and kill-time ceilings (a boss-less sector's: see holdsShapes).
  */
-export function holdsBands(of, gunned, ref, from = 6, { ceilings = true } = {}) {
+export function holdsBands(of, gunned, ref, from = 6, { ceilings = BANDS } = {}) {
   if (ceilings) for (const { s, maxed } of of) {
-    const band = s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
+    const band = s <= BANDS.clear.last ? ceilings.clear : ceilings.deep;
     assert.ok(times(maxed.attrition, ref.attrition) <= band.attrition, `sector ${s}: attrition ${times(maxed.attrition, ref.attrition).toFixed(2)}×`);
     assert.ok(times(maxed.killTime, ref.killTime) <= band.killTime, `sector ${s}: kill time ${times(maxed.killTime, ref.killTime).toFixed(2)}×`);
   }
@@ -272,8 +279,8 @@ export const overBoss = (of, fin) => ({
  * work than its boss sector's, so a step from an ordinary sector into any other kind (an objective, a capital raid) is
  * bound by the boss shape's, which the other kinds' checks measure.
  */
-export function holdsShapes(of, gunned, fin, finGunned, ref, from = 6) {
-  holdsBands(of, gunned, ref, from);
+export function holdsShapes(of, gunned, fin, finGunned, ref, from = 6, { ceilings = BANDS } = {}) {
+  holdsBands(of, gunned, ref, from, { ceilings });
   holdsBands(fin, finGunned, ref, from, { ceilings: false });
   for (let s = 1; s <= LAST; s++) assert.ok(fin[s - 1].maxed.attrition >= of[s - 1].maxed.attrition, `sector ${s}: a boss-less sector's waves less work than its boss sector's`);
   for (let s = BOSSLESS_FROM; s <= LAST; s++) {
@@ -876,15 +883,15 @@ function rivalsOf(groups, raiders, wing, field) {
 export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, regulars = false, mates = [], brood = [], woken = true, you = null, edge = edgeOf(you), finale = held?.finale === true, keep = true } = {}) {
   const territory = held?.territory ?? null, mix = held?.mix ?? null;
   const flying = mates.slice(0, wingOf(mix)), veterans = worthOf(flying);
-  // The plans are kept once for every pilot but a Bloom one, whose own waves differ (see run.js planWaves `you`): the
-  // memo holds many, and a heap holds only so many.
+  // The plans are kept once for every pilot but a Bloom one, whose own waves differ (see run.js planWaves `you`), and
+  // but in Bloom space, sized by who flies (INCURSION_WAVES): the memo holds many, and a heap holds only so many.
   const plan = () => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
     const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), veterans } : {};
     return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you, finale, spaceWaves: held?.spaceWaves ?? null, weight: 1 + BROOD_WAVE[brood.length] }) };
   }));
   // `keep` false plans afresh and keeps nothing (a check over many one-off shapes, as the planet space check's: kept,
   // they ran the heap out).
-  const planned = keep ? remember(`plans ${s} ${JSON.stringify(held)} ${veterans} ${JSON.stringify(shift)} ${you === 'bloom'} ${finale} ${brood.length}`, plan) : plan();
+  const planned = keep ? remember(`plans ${s} ${JSON.stringify(held)} ${veterans} ${JSON.stringify(shift)} ${bloomHeld(territory) ? you : you === 'bloom'} ${finale} ${brood.length}`, plan) : plan();
   return measureWaves(s, planned, { kind, territory, mix, wingmen: isSquadron(mix) ? mix.wing : 0, lift, regulars, mates: flying, brood, woken, you, edge });
 }
 

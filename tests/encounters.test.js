@@ -8,6 +8,7 @@ import { bossPay } from '../src/sim/bosspay.js';
 import { foundLine } from '../src/ui/dockmodel.js';
 import { ROLE_STATS, SHOAL_SIZE, WARD_FACTOR } from '../src/sim/ai.js';
 import { DART_PACK, PLANET_FROM, RIDER_FROM } from '../src/sim/run.js';
+import { BLOOM_FROM } from '../src/sim/territory.js';
 import { BORDER_FROM } from '../src/sim/territory.js';
 import { targetKinds } from '../src/sim/world.js';
 import { WEAPON_KINDS, effectOf, layerHits, multiplier } from '../src/sim/matchups.js';
@@ -238,14 +239,13 @@ test('where they are found', () => {
   assert.equal(found('rammer').from, 2);
   assert.equal(found('sniper').from, 3);
   assert.equal(found('gunboat').from, 4);
-  // Bloom space is off the route (territory.js BLOOM_SPACE), so no creature is found there; the skimmer is met in the
-  // Bloom's borders, from the first.
-  assert.deepEqual(found('jelly'), { from: 2, places: ['Star corona', 'Nebula'] });
-  assert.deepEqual(found('leech').places, ['Ringed giant', 'Nebula', 'Wreck field']);
-  assert.deepEqual(found('skimmer'), { from: BORDER_FROM, places: ['Borders with the Bloom'] }, "the Bloom's own fighter, met only where the Bloom is");
-  assert.deepEqual(found('rider'), { from: RIDER_FROM, places: ['Borders with the Bloom'] }, "with the Bloom's raiders, from RIDER_FROM");
+  // A creature of an incursion's mix is found there too; the skimmer, the Bloom's own, there and in its borders.
+  assert.deepEqual(found('jelly'), { from: 2, places: ['Star corona', 'Nebula', 'Bloom incursions from sector 3'] });
+  assert.deepEqual(found('leech').places, ['Ringed giant', 'Nebula', 'Wreck field', 'Bloom incursions from sector 3']);
+  assert.deepEqual(found('skimmer'), { from: BLOOM_FROM, places: ['Bloom incursions', 'Borders with the Bloom from sector 7'] });
+  assert.deepEqual(found('rider'), { from: RIDER_FROM, places: ['Bloom incursions, and borders with the Bloom'] }, "with the Bloom's raiders, from RIDER_FROM");
   assert.match(encounterFacts('rider').description, /takes/i);
-  assert.equal(foundLine(encounterFacts('mimic')), 'From sector 2: Asteroid belt · Wreck field · Lying dormant on planet surfaces from sector 3');
+  assert.equal(foundLine(encounterFacts('mimic')), 'From sector 2: Asteroid belt · Wreck field · Bloom incursions, and lying dormant on planet surfaces, from sector 3');
   assert.ok(found('mimic').places.includes('Asteroid belt'));
   assert.deepEqual(found('carrier'), { from: 1, places: ['The boss of about half the sectors from 1; the route card says which'] });
   assert.deepEqual(found('dreadnought'), { from: 1, places: ['The boss of about half the sectors from 1; the route card says which'] });

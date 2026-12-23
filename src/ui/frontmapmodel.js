@@ -150,7 +150,7 @@ function whereWords(card, zone, { near, aligned }) {
  * control user can say it), everything its card says (routemodel.js cardLines), and where it sits on the map.
  */
 export const destinationLabel = (card, sector, zone, i, view) =>
-  `${i + 1} ${destinationTag(card, zone, view)}: ${[...cardLines(card, sector).map((l) => l.text), whereWords(card, zone, view)].join(' · ')}`;
+  `${i + 1} ${destinationTag(card, zone, view)}: ${[...cardLines(card, sector, view.aligned).map((l) => l.text), whereWords(card, zone, view)].join(' · ')}`;
 
 /**
  * A destination's tag on the map, what it is in a word: and a kind of sector the map does not know, its own name; a
@@ -161,7 +161,7 @@ export function destinationTag(card, zone, view) {
   const holder = card.territory?.sides?.[0];
   const word = {
     behind: view.aligned ? (isSquadron(card.mix) ? 'DEFENCE' : 'YOUR SPACE') : short(holder).toUpperCase(),
-    attack: 'ATTACK', rival: short(holder).toUpperCase(), raid: 'RAID', border: 'BORDER', bloom: 'BLOOM', open: 'OPEN',
+    attack: 'ATTACK', rival: short(holder).toUpperCase(), raid: 'RAID', border: 'BORDER', bloom: 'INCURSION', open: 'OPEN',
   }[zone];
   const kind = card.mix?.kind;
   const tag = card.mix?.duel ? `${word} · DUEL` : kind && kind !== 'solo' && kind !== 'squadron' ? `${word} · ${kind.toUpperCase()}` : word;

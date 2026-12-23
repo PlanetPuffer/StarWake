@@ -155,7 +155,7 @@ export function openFinisher(cap, world) {
     const { z } = toLocal(cap, player.flight.position, _local);
     const end = z > 0 ? -1 : 1, reach = cap.plan.length * 0.45; // from the end farther from you to just short of you
     cap.breakup = { t: 0, blasts: chaseBlasts(cap, world.rng, end, Math.max(-reach, Math.min(reach, z + end * BLAST_TAIL))), next: 0 };
-    const pay = Math.round(10 * capitalPay(sim.sector ?? 1) * FINISH_SHARE);
+    const pay = Math.round(10 * capitalPay(sim.sector ?? 1) * sim.incursionPay * FINISH_SHARE);
     sim.score += pay;
     emit({ type: 'capitalFinished', id: cap.id, design: cap.design, pay, pos: cap.flight.position.clone() });
   }

@@ -145,7 +145,7 @@ test('a destination\'s accessible name is its key, its tag as shown, the whole o
   assert.match(destinationLabel(open(2), 5, 'open', 2, view), /at the open flank$/);
   assert.match(destinationLabel(border(2), 9, 'border', 2, view), /at the Bloom's flank, across the line$/);
   assert.deepEqual([defence(0), attack(0), rival(0), raid(0), border(0), bloom(0), open(0)].map((c) => destinationTag(c, zoneOf(c, view), view)),
-    ['DEFENCE · BOSS', 'ATTACK · BOSS', 'HEGEMONY · BOSS', 'RAID', 'BORDER · BOSS', 'BLOOM · BOSS', 'OPEN · BOSS']);
+    ['DEFENCE · BOSS', 'ATTACK · BOSS', 'HEGEMONY · BOSS', 'RAID', 'BORDER · BOSS', 'INCURSION · BOSS', 'OPEN · BOSS']);
   assert.equal(destinationTag(card(0, { kind: 'rival', sides: ['hegemony'] }, { mix: { kind: 'escort' } }), 'rival', view), 'HEGEMONY · ESCORT', 'a kind it has not seen still says itself');
 });
 
