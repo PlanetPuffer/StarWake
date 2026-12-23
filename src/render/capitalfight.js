@@ -182,7 +182,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
   /**
    * A broadside's shells: every main battery of the firing ship that bears fires, bow to stern, the sim's shots shared
    * among them, landing where and when the sim lands them; a battery past the sim's shots fires one that only shows.
-   * With none that bears (all still swinging across, say), the shots leave from the sim's spots.
+   * The `last` (see sim/finisher.js) are aimed and timed one by one: a battery each, nothing more. With none that bears (all still swinging across, say), the shots leave from the sim's spots.
    */
   function broadside(ev) {
     const battery = capitals?.batteriesOf(ev.id) ?? null, guns = battery?.guns.bearing() ?? [];
@@ -191,9 +191,9 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
       return;
     }
     const foe = sim.capitals.find((c) => c.id === ev.target);
-    for (let k = 0; k < Math.max(guns.length, ev.shots.length); k++) {
+    for (let k = 0; k < (ev.last ? ev.shots.length : Math.max(guns.length, ev.shots.length)); k++) {
       const shot = ev.shots[k % ev.shots.length], gun = guns[k % guns.length], extra = k >= ev.shots.length;
-      const delay = k * VOLLEY_STAGGER;
+      const delay = ev.last ? shot.delay : k * VOLLEY_STAGGER;
       _p.copy(shot.to);
       if (extra && foe) { // along its foe's hull from the shot it shadows, on its plate
         _p.addScaledVector(_dir.set(0, 0, k % 2 ? 1 : -1).applyQuaternion(foe.flight.quaternion), EXTRA_SPREAD);
@@ -252,7 +252,6 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
           effects.explosion(ev.pos, 8);
           break;
         }
-        case 'coreHit': effects.sparks(ev.pos, false, 'strong'); break;
         case 'capitalDown': effects.explosion(ev.pos, 14); break;
         case 'capitalBlast': effects.explosion(ev.pos, ev.size * BLAST_SCALE); break;
         case 'capitalBreak': case 'ringTorn':

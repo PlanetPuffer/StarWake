@@ -163,8 +163,9 @@ export const crippled = (cap) => cap.plan.sections.every((_, s) => jobOf(cap, s)
 /**
  * `cap`'s state read off its parts, again whenever one goes down (and as they are pinned on): `shields`, the sections
  * an emitter still shields; `silent`, those whose fire control is down; `fallen`, those whose steps are all done. In a
- * raid a fallen section stays fallen; in a battle it is read afresh, so a repaired part brings it back. Returns how many
- * sections have newly fallen.
+ * raid a fallen section stays fallen; in a battle it is read afresh, so a repaired part brings it back. With its core
+ * exposed (see capitalfight.js) its shields have failed, whatever emitters stand. Returns how many sections have newly
+ * fallen.
  */
 export function settle(cap) {
   const was = cap.fallen.size;
@@ -172,7 +173,7 @@ export function settle(cap) {
   cap.shields.clear();
   cap.silent.clear();
   cap.plan.sections.forEach((_, s) => {
-    if (cap.parts.some((p) => p.alive && p.role === EMITTER && p.mount.shields === s)) cap.shields.add(s);
+    if (!cap.core && cap.parts.some((p) => p.alive && p.role === EMITTER && p.mount.shields === s)) cap.shields.add(s);
     if (!cap.parts.some((p) => p.alive && p.role === NODE && p.mount.section === s)) cap.silent.add(s);
     if (jobOf(cap, s) === null) cap.fallen.add(s);
   });
@@ -245,7 +246,7 @@ export function paidParts(cap) {
  */
 export function raidMarks(cap, from, out = []) {
   out.length = 0;
-  if (cap.fallen.size === cap.plan.sections.length) { // the finisher's: all of its parts standing (see finisher.js)
+  if (cap.holding) { // the finisher's: all of its parts standing (see finisher.js)
     for (const p of cap.parts) if (p.alive && (p.role === 'coupling' || p.role === 'forge')) out.push(p);
     return out;
   }

@@ -1,5 +1,6 @@
 // Shared set-ups for the capital raid's tests (see capitalcripple.test.js and capitalfighters.test.js).
 import { Quaternion, Vector3 } from 'three';
+import { hullPoint } from '../src/sim/boss.js';
 import { createSim } from '../src/sim/world.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { RAIDED, sectionOf } from '../src/sim/capitalraid.js';
@@ -71,3 +72,19 @@ export const opener = (cap, s) => cap.parts.find((p) => p.alive && ['emitter', '
 
 /** Ring every alarm of `cap`'s: one light hit of yours on each section. */
 export const alarmed = (sim, cap) => { for (let s = 0; s < cap.plan.sections.length; s++) breakPart(sim, opener(cap, s), 1); };
+
+/** Put the player, still, at `at` in capital `cap`'s frame. */
+export function standAt(sim, cap, at) {
+  hullPoint(cap, new Vector3(...at), sim.player.flight.position);
+  sim.player.flight.velocity.set(0, 0, 0);
+}
+
+/** Shoot out every part of `cap`'s open finisher (its couplings, or its forge from over it): it is done for a few steps on. */
+export function shootFinisher(sim, cap) {
+  const parts = cap.fall.parts;
+  standAt(sim, cap, parts.length > 1 ? [230, 0, 300] : [0, 140, 0]);
+  for (const p of parts) {
+    const up = p.mount.up.clone(), pos = p.flight.position.clone().addScaledVector(up, p.radius + 4);
+    sim.projectiles.spawn({ pos, vel: up.multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+  }
+}
