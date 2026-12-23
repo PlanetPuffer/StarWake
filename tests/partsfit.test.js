@@ -96,8 +96,8 @@ test("a capital's bay fits its slot: inside its mouth all round, and behind its 
 
 test("a capital's engine fits its nozzle, its emitter its ring, and its guns' mounts are the size of its guns", () => {
   for (const plan of Object.values(CAPITAL_PLANS)) {
-    const nozzle = plan.solids.find((s) => s.part === 'nozzle').radius;
-    assert.ok(ROLE_RADIUS.engine[1] < nozzle);
+    const nozzle = plan.solids.find((s) => s.part === 'nozzle')?.radius; // the Hive-ark's bladders have none
+    if (nozzle) assert.ok(ROLE_RADIUS.engine[1] < nozzle);
     for (const r of plan.rings) assert.ok(ROLE_RADIUS.emitter[1] < r.half, 'an emitter wider than its ring');
     for (const [kind, role] of [['pd', 'pdturret'], ['terrace', 'terracegun']]) {
       for (const m of plan.mounts.filter((x) => x.kind === kind)) assert.equal(m.size, ROLE_RADIUS[role][1], `${kind} mount`);

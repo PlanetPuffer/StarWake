@@ -1884,6 +1884,124 @@ const PRISM_SHOTS = (seed) => (ctx) => [
   { call: FACING({ first: 'ai.beam.timer = 99; ai.glide = 0', fire: true, more: 1.1, off: 260, aside: 0.45 }) }, { shot: 'mirrors' },
 ];
 
+/** A capital raid on the Hive-ark as sector 8, in a `environment` sector, arrived and alone (see sim/hiveark.js). */
+const HIVE_RAID = (environment) => [
+  { call: JUMP(8, JSON.stringify({ planet: false, twist: null, battle: null, boss: null, capital: 'hiveark', territory: { kind: 'rival', sides: ['bloom'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor(environment, 4242) }), `starwake.sim.phase !== 'free'`) },
+  { call: `(() => { const sim = starwake.sim; sim.invincible = true; starwake.advance(7); return sim.capitals[0]?.design === 'hiveark' ? 'arrived' : 'FAIL: no Hive-ark'; })()` },
+];
+
+/** Your ship held at `eye` looking at `at` (each [x, y, z] in the ark's own frame: its bow is -z) for half a second, the field's fighters cleared. */
+const HIVE_VIEW = (name, eye, at, keep = false) => [{ call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const cap = sim.capitals[0] ?? window.__ark; // broken up, where it was
+  window.__ark = cap;
+  if (!cap) return 'FAIL: no capital';
+  const local = (p) => new V(...p).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+  for (let k = 0; k < 30; k++) {
+    ${keep ? '' : 'for (const e of sim.enemies) if (!e.mount) e.alive = false;'}
+    const from = local(${JSON.stringify(eye)}), to = local(${JSON.stringify(at)});
+    f.position.copy(from);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(from, to, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
+  return 'viewed';
+})()` }, { shot: name }];
+
+/** Break every part of the ark that `pick` (page code over `p`) takes, one bolt each, and let `seconds` pass. */
+const HIVE_BREAK = (pick, seconds = 1, roots = true) => ({ call: `(() => {
+  const sim = starwake.sim, cap = sim.capitals[0], V = sim.player.flight.position.constructor;
+  const strike = (p) => {
+    const up = p.mount.up, from = p.flight.position.clone().addScaledVector(up, p.radius + 4);
+    sim.projectiles.spawn({ pos: from, vel: up.clone().multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+    starwake.advance(1 / 30);
+  };
+  for (const p of [...cap.parts]) if (p.alive && (${pick})) strike(p);
+  if (${roots}) for (const p of [...cap.parts]) if (p.alive && p.role === 'root') strike(p);
+  starwake.advance(${seconds});
+  return cap.parts.filter((p) => p.alive).length + ' parts standing';
+})()` });
+
+const HIVE_AROUND = (tag) => [
+  ...HIVE_VIEW(`${tag}-starboard-far`, [900, 180, -120], [0, 0, 0]),
+  ...HIVE_VIEW(`${tag}-port-far`, [-900, 180, -120], [0, 0, 0]),
+  ...HIVE_VIEW(`${tag}-near-flank`, [330, 60, -150], [140, -10, 0]),
+  ...HIVE_VIEW(`${tag}-bow`, [150, 40, -700], [0, -20, -380]),
+  ...HIVE_VIEW(`${tag}-below`, [220, -600, 120], [0, -40, 0]),
+  ...HIVE_VIEW(`${tag}-stern`, [200, 140, 760], [0, -10, 380]),
+  ...HIVE_VIEW(`${tag}-top-near`, [120, 300, -80], [0, 70, 120]),
+  // Its parts, known by their shapes: the sacs from 300 off, then each kind closer.
+  ...HIVE_VIEW(`${tag}-sacs-300`, [470, -10, -100], [167, -30, -40]),
+  ...HIVE_VIEW(`${tag}-sac`, [245, -5, -120], [170, -30, -70]),
+  ...HIVE_VIEW(`${tag}-gland`, [180, 130, -55], [88, 48, 0]),
+  ...HIVE_VIEW(`${tag}-knot`, [45, 170, -300], [0, 90, -230]),
+  ...HIVE_VIEW(`${tag}-spitter`, [130, 110, -380], [52, 50, -300]),
+];
+
+const HIVE_SHOTS = [
+  ...HIVE_RAID('belt'),
+  ...HIVE_AROUND('rest'),
+  HIVE_BREAK(`p.role === 'emitter' && p.mount.shields === 1`, 0.3, false), // the alarm: battle stations, a membrane gone
+  ...HIVE_VIEW('stations-veil', [700, 200, -350], [0, 0, 0], true),
+  HIVE_BREAK(`p.role === 'firenode' && p.mount.section === 1`, 0.5, false),
+  HIVE_BREAK(`p.role === 'bay' && p.mount.section === 1 && p.mount.offset.z < 0`, 3, false),
+  ...HIVE_VIEW('root-bare', [300, 20, -160], [167, -30, -70]),
+  HIVE_BREAK(`p.role === 'root' || (p.role === 'bay' && p.mount.section === 1)`, 9),
+  ...HIVE_VIEW('dead-mid-starboard', [800, 160, -200], [0, 0, 0]),
+  ...HIVE_VIEW('dead-mid-below', [200, -560, 60], [0, -40, 0]),
+  HIVE_BREAK(`(p.role === 'emitter' && p.mount.shields === 0) || (p.role === 'firenode' && p.mount.section === 0)`, 0.3, false),
+  HIVE_BREAK(`p.role === 'bay' && p.mount.section === 0`, 9),
+  ...HIVE_VIEW('dead-fore', [800, 160, -200], [0, 0, 0]),
+  HIVE_BREAK(`(p.role === 'emitter' && p.mount.shields === 2) || (p.role === 'firenode' && p.mount.section === 2)`, 0.3, false),
+  HIVE_BREAK(`p.role === 'bay' && p.mount.section === 2`, 1.5),
+  ...HIVE_VIEW('finisher-maw', [90, 30, -700], [0, -30, -420]),
+  ...HIVE_VIEW('finisher-throat', [0, -20, -520], [0, -30, -366]),
+  ...HIVE_VIEW('finisher-far', [900, 180, -500], [0, -20, -200]),
+  QUALITY('low'),
+  ...HIVE_VIEW('low-crippled', [800, 160, -200], [0, 0, 0]),
+  QUALITY('high'),
+  ...HIVE_RAID('nebula'),
+  ...HIVE_VIEW('nebula-starboard', [700, 150, -250], [0, 0, 0]),
+  ...HIVE_VIEW('nebula-near', [330, 60, -150], [140, -10, 0]),
+  ...HIVE_RAID('ringed'),
+  ...HIVE_VIEW('ringed-starboard', [700, 150, -250], [0, 0, 0]),
+  QUALITY('low'),
+  ...HIVE_VIEW('low-ringed', [700, 150, -250], [0, 0, 0]),
+  ...HIVE_VIEW('low-near', [330, 60, -150], [140, -10, 0]),
+  QUALITY('high'),
+  ...HIVE_RAID('belt'),
+  { call: `(() => { // finished: the heart struck down its throat, and two seconds of its break-up
+    const sim = starwake.sim;
+    sim.skipWave(); starwake.advance(2);
+    const cap = sim.capitals[0], to = sim.finisher.parts[0].flight.position, V = to.constructor;
+    const from = new V(0, -30, -460).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+    sim.player.flight.position.copy(from);
+    sim.projectiles.spawn({ pos: from.clone(), vel: to.clone().sub(from).setLength(400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+    starwake.advance(0.6);
+    window.__ark = cap;
+    return cap.breakup ? 'breaking up' : 'FAIL: not breaking up';
+  })()` },
+  ...HIVE_VIEW('breakup', [800, 200, -300], [0, 0, 0]),
+  { call: 'starwake.advance(6) ?? "on"' },
+  ...HIVE_VIEW('breakup-later', [800, 200, -300], [0, 0, 0]),
+];
+
+/** The three capitals side by side: each brought whole into an open sector, seen from the same places. */
+const COMPARE = (environment) => ['hiveark', 'meridian', 'bastion'].flatMap((design) => [
+  { call: JUMP(8, JSON.stringify({ planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor(environment, 4242) }), '!starwake.sim.home') },
+  { call: `(() => {
+    const sim = starwake.sim, V = sim.player.flight.position.constructor, Q = sim.player.flight.quaternion.constructor;
+    sim.invincible = true; sim.killAllEnemies(); delete window.__ark;
+    if (!sim.warpCapital(new V(0, 0, 0), new Q(), '${design}', { side: '${design === 'meridian' ? 'compact' : design === 'bastion' ? 'hegemony' : 'bloom'}', parts: true, arrived: true })) return 'FAIL: no capital';
+    starwake.advance(3);
+    return '${design}';
+  })()` },
+  ...[['900', [900, 180, -120], [0, 0, 0]], ['700', [700, 150, -250], [0, 0, 0]], ['near', [330, 60, -150], [140, -10, 0]], ['bow', [150, 40, -700], [0, -20, -380]]]
+    .flatMap(([from, eye, at]) => HIVE_VIEW(`${environment}-${from}-${design}`, eye, at)),
+]);
+
 export const SCENARIOS = {
   ...Object.fromEntries(Object.entries(SKIES).flatMap(([sky, seed]) => [
     [`ironmaw-${sky}`, {
@@ -1895,6 +2013,14 @@ export const SCENARIOS = {
       steps: PRISM_SHOTS(seed),
     }],
   ])),
+  'capital-compare': {
+    describe: 'the Hive-ark, the Meridian and the Bastion whole, each from the same four places, in the open and in a nebula',
+    steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...COMPARE('belt'), ...COMPARE('nebula')],
+  },
+  'hive-ark': {
+    describe: "a raid on the Bloom's Hive-ark (--side compact): all round it at rest, at battle stations, a root bared, each section dead, its maw in the finisher, at High and Low, in three sectors",
+    steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...HIVE_SHOTS],
+  },
   minefield: {
     describe: "the ringfort's mines over a red, a dark and a bright sky: the field at rest from your range, one at rest 100 off, and one woken and creeping in",
     steps: ({ side, sector }) => [

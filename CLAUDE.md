@@ -72,11 +72,13 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
   screenshots of a game state (title, dock, flight, reaver, needle, arc, boss, braced, carrier, dreadnought, leviathan, ironmaw-dark, ironmaw-red, ironmaw-bright, prism-dark, prism-red, prism-bright, route, planet, planet-down,
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull,
-  ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, readfight, fleetwar, targeting, ground-lit, citylook, citylife, ovarch, ovarchburst, ovarchline, minefield, messages, radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic, capital-doors, flights, duel) into the gitignored `shots/`, from the installed Chrome (`CHROME`
+  ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, readfight, fleetwar, targeting, ground-lit, citylook, citylife, ovarch, ovarchburst, ovarchline, minefield, messages, radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic, capital-doors, capital-compare, hive-ark, flights, duel) into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
   (another run's `--out`) puts before beside after on it: look at the sheet, not the PNGs.
+- `node scripts/picture-sheet.mjs <out.jpg> [--cols n] [--width px] <label=file.png> ...`: any shots side by side, labelled,
+  when what to compare is not one scenario's before and after (another ship from the same distance; see that file).
 - `npm run heat` (`-- --scenes a,b --hz 120 --limit 60,display --html before=x.html,after=y.html`): what the running
   game costs a second, screen by screen: frames drawn, GPU time and watts, CPU time (see `tests/tools/heat.mjs`). For a
   change to how often something runs or is drawn, the HUD included.
@@ -84,11 +86,11 @@ when the way of working changes (edit it in a PR like any other file).
   milliseconds a frame, scene by scene at ratio 2 on the real GPU (budget: 12 on High in every scene), and how far two
   builds' pictures differ (see `tests/tools/gpuframe.mjs`). **Run it for any change to a shader, a full-screen or
   see-through layer, or the bloom.**
-- `node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion] [--sector n]
+- `node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion,hiveark] [--sector n]
   [--taken] [--fighters]`: seconds for a scripted pilot to cripple each capital in a raid, and what lands on it, for a
   change to a capital's parts, guns or steps (`--fighters`: its scramble, launches and how many are in view; see that
   file); pass another checkout's `src` to compare.
-- `node tests/tools/finisher.mjs [--ships a,b] [--design meridian,bastion] [--loadout stock,maxed,stock15] [--boost]
+- `node tests/tools/finisher.mjs [--ships a,b] [--design meridian,bastion,hiveark] [--loadout stock,maxed,stock15] [--boost]
   [--seeds n]`: a raid's two finishers flown by a scripted pilot with every player ship: seconds, passes or dives,
   damage taken, how near a solid, and whether it got out ahead of the blasts (see that file).
 - `node tests/tools/raidband.mjs ['<fire intervals>'] [--tests <folder>]`: the difficulty model's raid figures against

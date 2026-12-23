@@ -211,6 +211,13 @@ export const SCENES = {
     sw.sim.capitals[1].core = { hp: 400, left: 20, foe: sw.sim.capitals[0].id };
     for (let i = 0; i < 100; i++) sw.advance(0.1);
     ${BY_CAPITAL('(c) => c.core', 420)}`,
+  hivelook: `${RAIDED('hiveark', 'bloom')} sw.advance(4); // a raided Hive-ark from 500 off, its membrane up
+    ${BY_CAPITAL('(c) => !c.battle', 500)}`,
+  hivenear: `${RAIDED('hiveark', 'bloom')} sw.advance(4); // and close along its flank, the membrane filling the view
+    ${BY_CAPITAL('(c) => !c.battle', 240)}`,
+  hivemaw: `${RAIDED('hiveark', 'bloom')} sw.sim.skipWave(); sw.advance(3); // its finisher: out ahead of the maw
+    { const cap = sw.sim.finisher.cap, at = (x, y, z) => cap.flight.position.clone().add(cap.flight.position.clone().set(x, y, z).applyQuaternion(cap.flight.quaternion));
+      ${FACE('at(90, 30, -640)', 'at(0, -30, -400)')} }`,
   ringrun: `${RAIDED('meridian', 'compact')} sw.sim.skipWave(); sw.advance(2); // a raid's finisher: on the lane, its arcs and couplings ahead
     { const cap = sw.sim.finisher.cap, at = (x, y, z) => cap.flight.position.clone().add(cap.flight.position.clone().set(x, y, z).applyQuaternion(cap.flight.quaternion));
       ${FACE('at(-19, 111, -440)', 'at(20, 130, -270)')} }`,
