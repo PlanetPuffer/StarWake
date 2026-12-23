@@ -219,7 +219,7 @@ to #254, #256, #259, #261, #263.
 | `duel-length` | #323, squadron duels that last (the owner's request), second round | then hangar command PR 2, alone in `world.js` |
 | `arc-caster` | New primaries PR 2 | to share its arc drawing with `pen-missile` (#329) |
 | `hive-ark` | The Hive-ark PR 1 | |
-| `prism-ironmaw` | Boss presence: the prism and the Ironmaw | turns the Ironmaw's damage growth back on |
+| `prism-ironmaw` | Boss presence: the prism and the Ironmaw | built in PR #334, waiting on the owner; turns the Ironmaw's damage growth back on |
 | `ironclad` | Side ships PR 3 | |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
@@ -413,7 +413,7 @@ focus (the owner may reorder them):
   as large as the carrier, sized by one dial, no attack changed; **the size is the owner's pick** (built at 2.1; 1.6 and
   2.5 measured too). **Its PR 4, its attacks, is built** (`ovarch-attacks`): the burst with its gaps and marks, and the
   stream from phase 2; a pilot who never dodges now sometimes dies. **Its PR 5 is built** (#328): the
-  ringfort's mines and boss damage past sector 6. The Ironmaw takes no growth until its rework (see its "Built: PR 5").
+  ringfort's mines and boss damage past sector 6. The Ironmaw's growth is on since `prism-ironmaw`.
 - **Boss presence: bosses that fly with weight and last like bosses** (`2026-12-21-boss-presence-design.md`): **approved
   by the owner on 2026-12-21**, with about 15% more hull for the carrier. From the owner's play of 2026-12-21. A fully fitted ship downs a carrier in
   3 to 9 s and most others in under 20; the owner wants **30 to 60 s, by loadout** (2026-12-21). The hull hardens under
@@ -538,7 +538,7 @@ New from the session of 2026-12-08 to 2026-12-11 (none blocks the queue):
   within 250 of its hull; the ringfort's "faster" mines arrive sooner and then creep toward a ship that lingers;
   working the ovarch's glands also kills it sooner. And the new per-boss fight bands (150 a minute averaged, 60 in
   every phase, the ace at most 15) are the owner's to set.
-- **Boss damage past sector 6** (boss offence "Built: PR 5"): the Ironmaw's rework is to turn its growth back on; the
+- **Boss damage past sector 6** (boss offence "Built: PR 5"): the Ironmaw's is on (`prism-ironmaw`); the
   maelstrom is near unwinnable for a pilot who dodges half, growth or not; to decide, whether the other bosses get the
   leviathan's 900-a-minute ceiling.
 - **Weapons and the Nightjar, to confirm with the spec** (its "For the owner"): wingmen's fire does not profit from
