@@ -61,6 +61,7 @@ export const ROLE_RADIUS = {
   // The hostile satellites, anchored in space (twice the size they first came at).
   relay: [16, 19], tender: [14, 17],
   freighter: [9.5, 10.5], // the distress call's allied freighter
+  dropship: [15.5, 17], burner: [8, 9.5], // the landing force on a Bloom pilot's own ground: the freighter's hull grown and armoured; the rig it sets down
   station: [44, 48], // your side's station in a defend sector (see sim/defend.js): about four freighters across
 };
 
@@ -1893,6 +1894,87 @@ function freighterDesign(r) {
   return { design: stacked ? 'stacked' : 'flat', parts, engines, guns: [] };
 }
 
+// ---------- a navy's landing force (see sim/landingforce.js) ----------
+
+/**
+ * A dropship: the freighter's long spine, bridge and heavy engines in armour, its cargo rows a troop bay each side
+ * under sloped plates, with a belly hatch, a skid at each corner it lands on, and a gun dome on its back and one under
+ * its chin.
+ */
+function dropshipDesign(r) {
+  const L = r.range(14, 15.5), W = 2.6, H = 1.9, on = (k) => ({ pivot: k });
+  const spine = part('spine', 'chamfer', [W, H, L], [0, 0, 0], { taper: [0.8, 0.8] });
+  const bridgeZ = -L / 2 + 0.8, bayL = L * 0.6, bayZ = 0.7;
+  const parts = [
+    spine,
+    part('bridge', 'chamfer', [W * 1.15, H * 0.8, 2.6], [0, H * 0.35, bridgeZ], { taper: [0.6, 0.6] }),
+    part('cockpit', 'box', [W * 0.75, 0.24, 0.06], [0, H * 0.62, bridgeZ - 1.2], { material: 'glass' }),
+    part('bay', 'chamfer', [1.9, 1.9, bayL], [W / 2 + 0.75, -0.25, bayZ], { mirror: true, taper: [0.85, 0.85] }),
+    part('door', 'chamfer', [0.16, 1.2, bayL * 0.42], [W / 2 + 1.68, -0.25, bayZ - bayL * 0.2], { mirror: true, material: 'accent' }),
+    part('door', 'chamfer', [0.16, 1.2, bayL * 0.42], [W / 2 + 1.68, -0.25, bayZ + bayL * 0.25], { mirror: true, material: 'dark' }),
+    part('hatch', 'chamfer', [W * 0.7, 0.2, bayL * 0.6], [0, -H / 2 - 0.05, bayZ], { material: 'dark' }),
+    part('lamp', 'box', [W * 0.55, 0.06, 0.12], [0, -H / 2 - 0.12, bayZ - bayL * 0.33], { material: 'glow' }),
+  ];
+  // Its armour: sloped plates over each bay, in its paint and trim by turns.
+  const plates = 4, pl = bayL / plates;
+  for (let i = 0; i < plates; i++) {
+    const z = bayZ - bayL / 2 + pl * (i + 0.5);
+    parts.push(part('plate', 'chamfer', [2.3, 0.22, pl * 0.92], [W / 2 + 0.85, 0.82, z], { rot: [0, 0, -0.3], mirror: true, material: i % 2 ? 'accent' : 'body' }));
+  }
+  for (const z of [bayZ - bayL * 0.42, bayZ + bayL * 0.42]) {
+    parts.push(part('leg', 'box', [0.24, 1.3, 0.3], [W / 2 + 0.95, -1.6, z], { mirror: true, material: 'dark' }));
+    parts.push(part('skid', 'chamfer', [0.7, 0.2, 1.7], [W / 2 + 0.95, -2.25, z], { mirror: true, material: 'dark' }));
+  }
+  const blockZ = L / 2 + 0.5;
+  parts.push(part('engine', 'chamfer', [W * 1.7, H * 1.15, 1.6], [0, 0.1, blockZ], { material: 'dark' }));
+  const engines = [];
+  for (const y of [0.62, -0.42]) engines.push(...pair(...nacelle(parts, [1.25, y, blockZ + 1.4], 0.55, 1.6)));
+  const guns = [], pivots = [];
+  for (const [z, out, mount] of [[-L * 0.12, 1, GUNBOAT_MOUNT], [-L * 0.36, -1, BELLY_MOUNT]]) {
+    const k = pivots.length, y = out > 0 ? topAt(spine, 0, z) : spine.pos[1] - halfAt(spine, z)[1], axis = y + 0.4 * out;
+    parts.push(
+      part('turret', 'ring', [1.3, 1.3, 0.16], [0, y + 0.03 * out, z], { rot: [Math.PI / 2, 0, 0], material: 'dark' }),
+      part('turret', 'sphere', [1.15, 1.15, 1.15], [0, y + 0.12 * out, z], { material: 'accent', ...on(k) }),
+      part('eye', 'box', [0.42, 0.09, 0.05], [0, y + 0.25 * out, z - 0.55], { material: 'glow', ...on(k) }),
+    );
+    for (const dx of [-0.2, 0.2]) guns.push(cannon(parts, [dx, axis, z - 0.45], 0.9, 0.08, { mirror: false, rings: 1, pivot: k }));
+    pivots.push({ ...mount, at: [0, axis, z], guns: [guns.length - 2, guns.length - 1] });
+  }
+  greebles(r, parts, r.int(5, 8), spine, (q) => [q.range(-W * 0.3, W * 0.3), q.range(-L * 0.02, L * 0.42)]);
+  // It stands on its skids: `foot`, how far they are under its middle (it flies, so nothing is sunk).
+  return { design: 'dropship', parts, engines, guns, pivots, foot: 2.35 };
+}
+
+/**
+ * A burner: a tracked rig with two fuel drums on its back and a stubby stack, a ring of nozzles low round its hull
+ * that its fire leaves by (`sears`, each its place and the way it points), a pilot light glowing in each.
+ */
+function burnerDesign(r) {
+  const W = 2.7, L = 3.1, parts = [], sears = [];
+  parts.push(
+    part('track', 'chamfer', [0.75, 0.9, L * 1.12], [W / 2 + 0.1, 0.45, 0], { mirror: true, material: 'dark' }),
+    part('hull', 'chamfer', [W, 1.0, L], [0, 0.95, 0], { taper: [0.8, 0.8] }),
+    part('deck', 'chamfer', [W * 0.72, 0.5, L * 0.5], [0, 1.6, -L * 0.2], { taper: [0.8, 0.8], material: 'accent' }),
+    eye(0.32, [0, 1.65, -L * 0.46]),
+  );
+  const drum = r.range(0.5, 0.6);
+  parts.push(
+    part('drum', 'cylinder', [drum * 2, drum * 2, L * 0.62], [drum + 0.06, 1.75, L * 0.22], { mirror: true, material: 'accent' }),
+    part('band', 'ring', [drum * 2.12, drum * 2.12, 0.12], [drum + 0.06, 1.75, L * 0.08], { mirror: true, material: 'dark' }),
+    part('band', 'ring', [drum * 2.12, drum * 2.12, 0.12], [drum + 0.06, 1.75, L * 0.36], { mirror: true, material: 'dark' }),
+    part('stack', 'cylinder', [0.4, 0.4, 1.4], [0, 2.5, L * 0.02], { rot: UPRIGHT, material: 'dark' }),
+    part('cap', 'ring', [0.56, 0.56, 0.16], [0, 3.15, L * 0.02], { rot: UPRIGHT, material: 'accent' }),
+  );
+  for (let k = 0; k < 6; k++) {
+    const a = ((k + 0.5) / 6) * Math.PI * 2, d = [Math.sin(a), 0, -Math.cos(a)], reach = 1.95;
+    parts.push(part('nozzle', 'cone', [0.62, 0.62, 0.8], [d[0] * reach, 0.8, d[2] * reach], { rot: [0, Math.PI - a, 0], material: 'dark' }));
+    parts.push(part('pilot', 'sphere', [0.26, 0.26, 0.26], [d[0] * (reach + 0.42), 0.8, d[2] * (reach + 0.42)], { material: 'glow' }));
+    sears.push({ at: [d[0] * (reach + 0.45), 0.8, d[2] * (reach + 0.45)], out: d });
+  }
+  const foot = sink(parts, [], 1.1);
+  return { design: 'burner', parts, engines: [], guns: [], foot, sears: sears.map((s) => ({ ...s, at: [s.at[0], s.at[1] - foot, s.at[2]] })) };
+}
+
 // ---------- your side's station (see sim/defend.js) ----------
 
 /**
@@ -2860,7 +2942,7 @@ const DESIGNS = {
   spitter: [spitterDesign], eggsac: [eggsacDesign],
   battery: [batteryDesign], beamtower: [beamTowerDesign], mortar: [mortarDesign], pointdef: [pointDefenseDesign], radar: [radarDesign],
   truck: [truckDesign], railcar: [railcarDesign], crawler: [crawlerDesign],
-  relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign],
+  relay: [relayDesign], tender: [tenderDesign], freighter: [freighterDesign], dropship: [dropshipDesign], burner: [burnerDesign],
   station: [compactStationDesign, hegemonyStationDesign], // a side's own: planStation picks its side's
   ringfort: [ringfortDesign], ring: [ringDesign], pylon: [pylonDesign],
   ovarch: [ovarchDesign], plate: [plateDesign], gland: [glandDesign],
@@ -2879,7 +2961,7 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * plates, see the world's stepStrips); a dreadnought's or a prism's,
  * `emitter` (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign); a ground target's, `foot` (how
  * far its base sits under its centre); a convoy vehicle's, `deck` (how far over its centre what it carries rides); an ovarch's, `sac` (where its sac swells from) and `tendrils` (where each of its tendrils is rooted); an Ironmaw's, `maw` (the point between its
- * jaws, where its intake pulls, its shrapnel leaves and its jaws slam); a hinged one's, `hinge`; a plan with gun mounts, `pivots`
+ * jaws, where its intake pulls, its shrapnel leaves and its jaws slam); a burner's, `sears` (where its fire leaves, and which way); a hinged one's, `hinge`; a plan with gun mounts, `pivots`
  * (see sim/pivots.js). `radius`, if given, is the ship's radius in place of one from the role's range (a leviathan's segments
  * taper). `grow` scales the radius drawn from the role's range (a surface's required ground targets stand bigger than
  * its guards: see sim/world.js spawnGround), from the same draws, so a grown plan is its ungrown one scaled. `loadout` (armed; the player's ships only) adds the hardware for what is equipped, and null gives the
@@ -2898,7 +2980,7 @@ export function planShip(rng, role, radius = null, loadout = null, grow = 1) {
  * (sidekits.js) finish their designs here too.
  */
 export function finishPlan(rng, role, built, radius = null, loadout = null, grow = 1) {
-  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, hardpoints, hinge, reach, sac, maw, pivots, launchers, hatches, tendrils, lifted } = built;
+  const { design, engines, boxes, mounts, slots, emitter, body, nodes, foot, deck, sears, hardpoints, hinge, reach, sac, maw, pivots, launchers, hatches, tendrils, lifted } = built;
   let { parts, guns } = built;
   let sized = parts; // what the ship is measured over
   if (hardpoints) {
@@ -2941,6 +3023,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     ...(body && { body, nodes }),
     ...(foot !== undefined && { foot: foot * s }),
     ...(deck !== undefined && { deck: deck * s }),
+    ...(sears && { sears: sears.map(({ at, out }) => ({ at: scale3(at, s), out })) }),
     ...(hinge && { hinge: scale3(hinge, s) }),
     ...(sac && { sac: scale3(sac, s) }),
     ...(tendrils && { tendrils: tendrils.map((p) => scale3(p, s)) }),

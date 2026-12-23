@@ -45,6 +45,10 @@ export const BLOOM_FIELD = 3;
 export const bloomHeld = (territory) => territory?.kind === 'rival' && territory.sides[0] === 'bloom';
 /** Whether the Bloom holds `territory` (null: none) or a part of it: its own space or a border with it. */
 export const bloomIn = (territory) => territory?.sides.includes('bloom') ?? false;
+/** Whether a planet in `territory` is a Bloom pilot's (`you`) own ground: their home sector, a navy attacking it. */
+export const homeGround = (territory, you) => you === 'bloom' && territory?.kind === 'yours';
+/** Whether a planet in `territory` is the alien world for a pilot flying for `you`: where the Bloom is, or their own ground. */
+export const alienWorld = (territory, you) => bloomIn(territory) || homeGround(territory, you);
 
 /**
  * The side that builds the raider roles no wave plans for in a sector held by `territory` (a boss's fighters, a

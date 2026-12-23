@@ -358,10 +358,17 @@ export const ROLE_STATS = {
     class: 'creature', hull: 70, shield: 0, fireInterval: Infinity, disguised: true, creature: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 60, minSpeed: 0, accel: 40, boostSpeed: 130, boostMax: 1000, boostMinStart: 1, pitchRate: 1.8, yawRate: 1.7, rollRate: 2.0, alignRate: 2.5 },
   },
+  // The landing force's dropship over a Bloom pilot's own ground (see landingforce.js, which flies it down and up again):
+  // a freighter's hull and slow flight in armour, two domes firing whichever way it faces.
+  dropship: {
+    class: 'armoured', hull: 240, shield: 60, fireInterval: 0.7,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 42, minSpeed: 8, accel: 16, pitchRate: 0.5, yawRate: 0.9, rollRate: 0.8, alignRate: 1.4 },
+  },
   // Ground targets never fly (the world sets them on the ground).
   generator: { class: 'structure', big: true, hull: 320, shield: 120, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   flak: FLAK_STATS,
   spitter: { ...FLAK_STATS, class: 'creature', creature: true },
+  burner: { class: 'structure', big: true, hull: 170, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // its fire is landingforce.js's
   // The ground defenses: each acts through `act` (see the world), so none fires bolts.
   battery: { class: 'structure', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   beamtower: { class: 'structure', big: true, hull: 150, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -443,6 +450,8 @@ const TURRET_RANGE = 500;
 const BROADSIDE_RANGE = 650;   // a dreadnought's battery fires at a player this close on its flank…
 export const VOLLEY_SHOTS = 3; // …in volleys of this many bolts…
 export const VOLLEY_REST = 3;  // …resting this long between (both its fire interval and this times its host's phase `fire`)
+const DROPSHIP_CIRCLE = 170, DROPSHIP_LEAD = 0.6; // a dropship circles its beachhead this far off, flying for a point this much further round (radians)…
+const DROPSHIP_RANGE = 480;    // …and fires at what is this close
 const FLAK_RANGE = 650;        // a flak gun fires at a player this close…
 const FLAK_CONE = Math.cos((70 * Math.PI) / 180); // …and within 70° of straight up from it
 const BATTERY_RANGE = 600;     // a missile battery fires a salvo at a player this close…
@@ -857,6 +866,8 @@ export const RIDER_YOU = 1.5;
  * attackers came for the convoy, not its guard, so a wingman on station beside a freighter never draws them off it.
  */
 export const QUARRY_GUARD = 2;
+/** A nest or a spitter rooted on a Bloom pilot's own ground counts as this many times its distance: what flies draws the raiders first. */
+export const QUARRY_ROOTED = 1.8;
 /**
  * A defend's station (see defend.js), what its attackers came for, counts as you do (QUARRY_YOU), its distance to its
  * hull's reach, not its middle: so an attacker goes for whichever of you and it is nearer, and you beside it share
@@ -867,7 +878,7 @@ export const QUARRY_STATION = QUARRY_YOU;
  * The raider roles that take a quarry, the nearest ship of a side hostile to theirs (see pickQuarry), as the creatures
  * that hunt do (PREY_ROLES): the rest stay on you, their mechanics built around your ship.
  */
-export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate', 'reaver', 'tether', 'rival']);
+export const QUARRY_ROLES = Object.freeze(['dart', 'strafer', 'rammer', 'gunboat', 'frigate', 'reaver', 'tether', 'dropship', 'rival']);
 /**
  * The creatures that hunt (the creature expansion, §7): each takes a quarry, its prey, as the quarry roles do (see
  * pickQuarry), so it goes for the nearest ship of a side hostile to the Bloom, preferring you while you are one (at
@@ -953,7 +964,7 @@ export function pickQuarry(ship, sim, spare = null) {
   for (const f of sim.freighters) nearer(f);
   if (sim.station) nearer(sim.station, QUARRY_STATION, sim.station.hull.reach);
   // A ship of your side leaves a rival you have terms with (parley.js).
-  if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !leftToYou(e) && !e.hidden && !(e.mount && !e.mount.free) && !(e.terms && ship.friendly)) nearer(e);
+  if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !leftToYou(e) && !e.hidden && !(e.mount && !e.mount.free) && !(e.terms && ship.friendly)) nearer(e, e.grounded ? QUARRY_ROOTED : 1);
   return best;
 }
 
@@ -1486,10 +1497,19 @@ function gunboat(ship, sim) {
  * A gunboat's domes, two on its deck and one under its belly: while it sees its quarry they turn after its lead,
  * wherever its nose points, and inside its range it fires once a dome's barrel is on it (the next in turn that is).
  */
-function gunboatGuns(ship, sim, dt) {
+function gunboatGuns(ship, sim, dt, range = GUNBOAT_RANGE) {
   if (!visible(sim, ship)) return false;
   const t = quarry(ship, sim), left = track(ship, sim, dt, t);
-  return t.position.distanceTo(ship.flight.position) <= GUNBOAT_RANGE && left < ON_AIM;
+  return t.position.distanceTo(ship.flight.position) <= range && left < ON_AIM;
+}
+
+/** A dropship out of its landing circles its beachhead (`bound`), DROPSHIP_CIRCLE off; its domes are its guns pass's. */
+function dropship(ship, sim) {
+  const at = ship.bound ?? sim.startPoint;
+  _b.copy(ship.flight.position).sub(at).setY(0);
+  if (_b.lengthSq() < 1) _b.set(1, 0, 0);
+  _way.copy(_b.applyAxisAngle(SKY_UP, DROPSHIP_LEAD).setLength(DROPSHIP_CIRCLE)).add(at);
+  return closeOn(ship, sim, _way, sim.zero, ROLE_STATS.dropship.flight, 1.5);
 }
 
 /** The plates standing on `ship`, a ship whose role bolts them on (see the Reaver's `plating`); 0 for any other. */
@@ -1564,8 +1584,8 @@ function reaverGuns(ship, sim, dt) {
   return t.position.distanceTo(ship.flight.position) <= REAVER_RANGE && left < ON_AIM;
 }
 
-/** The roles whose guns turn and fire after their ship has flown its step (see aiGuns): a gunboat's domes, a Reaver's turret. */
-const GUNS = { gunboat: gunboatGuns, reaver: reaverGuns };
+/** The roles whose guns turn and fire after their ship has flown its step (see aiGuns): a gunboat's and a dropship's domes, a Reaver's turret. */
+const GUNS = { gunboat: gunboatGuns, dropship: (ship, sim, dt) => gunboatGuns(ship, sim, dt, DROPSHIP_RANGE), reaver: reaverGuns };
 
 /**
  * Whether `ship` fires its guns this step, for a role in GUNS, else null (its controls' `fire` stands). The world asks
@@ -2617,8 +2637,16 @@ function shard(ship, sim, dt) {
   return lance(ship, sim, dt, SHARD_LANCE) ? { ...c, act: 'charge' } : c;
 }
 
-/** A flak gun turns its mount after the player above it, and fires once its barrel is on them. */
-const flak = (ship, sim, dt) => (sights(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE) && track(ship, sim, dt) < ON_AIM ? FIRE : HOLD);
+/**
+ * A flak gun turns its mount after the player above it, and fires once its barrel is on them; a spitter on your side
+ * after the ship landingforce.js has it on, and holds with none.
+ */
+function flak(ship, sim, dt) {
+  const q = sideQuarry(ship, sim);
+  if (!q && ship.friendly) return HOLD;
+  const t = q?.flight ?? target(sim);
+  return sights(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE, t) && track(ship, sim, dt, t) < ON_AIM ? FIRE : HOLD;
+}
 
 /**
  * Whether a gun on `ship` sees the player (or `t`, what it flies at) within `range`, their direction from it more
@@ -2678,10 +2706,12 @@ function hangar(ship, sim, dt) {
 
 /**
  * A hive sends a spore every HIVE_GAP at a player within HIVE_REACH, while fewer than HIVE_SPORES of its own fly; its
- * timer runs only while it could send one, so it is never left about to (the view swells it as the timer ends).
+ * timer runs only while it could send one, so it is never left about to (the view swells it as the timer ends). A nest
+ * on your side hatches by landingforce.js.
  */
 function hive(ship, sim, dt) {
   const ai = ship.ai;
+  if (ship.friendly) return HOLD;
   if (!visible(sim, ship) || target(sim).position.distanceTo(ship.flight.position) > HIVE_REACH) return HOLD;
   let mine = 0;
   for (const e of sim.enemies) if (e.alive && e.parent === ship.id) mine++;
@@ -3135,7 +3165,7 @@ const BEHAVIOURS = {
   maelstrom, clamp: () => HOLD,
   prism, reflector: () => HOLD, shard,
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
-  generator: () => HOLD, flak, hive, spitter: flak, eggsac: hive,
+  generator: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD,
   battery, beamtower, mortar, pointdef, radar: () => HOLD,
   truck: () => HOLD, railcar: () => HOLD, crawler: () => HOLD, // the world drives them (see sim/convoys.js)
   relay: (ship, sim, dt) => { // it never moves or fires; its `flash` (set by the world as it calls) dies away
