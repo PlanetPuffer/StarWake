@@ -1,9 +1,10 @@
 // A battle fleet's ships and what each is for (see docs/superpowers/specs/2026-12-21-fleet-war-design.md §3 to §5, and
 // its "Built": build 2). A capital carries sixty, in groups that each have a job; its bays send them out one group at a
-// time as its commander chooses (see commander.js), the last twelve when it spends them. A ship with a goal holds it until something
-// near shoots it, turns on that for a while, then takes its goal up again. What each group is and when it may leave, what
-// each ship goes for (stepTasks) and where it waits; the world launches them, flies them and does the damage (see
-// world.js stepLaunches and hurt). Pure: it reads the ships it is handed and writes only their tasks, quarries and posts.
+// time as its commander chooses (see commander.js), the last twelve when it spends them. A ship with a goal holds it until
+// something near shoots it, turns on that for a while, then takes its goal up again. What each group is and how the
+// reserve keeps them, what each ship goes for (stepTasks) and where it waits; the world launches them, flies them and
+// does the damage (see world.js stepLaunches and hurt). Pure: it reads the ships it is handed and writes only their
+// tasks, quarries and posts, and the reserve.
 import { Vector3 } from 'three';
 import { QUARRY_EVERY, onDuty } from './ai.js';
 import { BATTERY, BAY, COOLANT, EMITTER, ENGINE, NAVY } from './capitalraid.js';
@@ -57,7 +58,10 @@ export const GUARD_POST = 350;
 /** The swarms hold the middle, between the two capitals: they take whoever is this near it. */
 export const MIDDLE_REACH = 650;
 
-/** The groups a capital of `side` carries: each `{ job, ships, last }`, a ship its `role`, `kind`, `job` and place in it; `extra` more swarms (a General's: see the rank perks' `extraSquads`). */
+/**
+ * The groups a capital of `side` carries: each `{ job, ships, last }`, a ship its `role`, `kind`, `job` and place in it;
+ * `extra` more swarms (a General's: see the rank perks' `extraSquads`).
+ */
 export function fleetGroups(side, extra = 0) {
   const group = (job, last = false) => ({
     job, last,
@@ -72,7 +76,10 @@ export function fleetGroups(side, extra = 0) {
 /** Whether group `g` can go: an attack only with a ship to make it (not its darts alone). */
 export const manned = (g) => !ATTACKS.includes(g.job) || g.ships.some((s) => HEAVY.has(s.kind));
 
-/** The group of `groups` that goes when job `job` is sent, or null with none: one of the last twelve first once they are `spent`, never before; else the fullest. */
+/**
+ * The group of `groups` that goes when job `job` is sent, or null with none: one of the last twelve first once they are
+ * `spent`, never before; else the fullest.
+ */
 export function groupFor(groups, job, spent) {
   let best = null;
   for (const g of groups) {
@@ -84,7 +91,11 @@ export function groupFor(groups, job, spent) {
   return best;
 }
 
-/** Repaired ship `ship` is back in the reserve `groups` under its job (one sent after you an interceptor again): in the first `mended` group, one of repaired ships, short of one of its kind, else the first of a new one; the escort's together. */
+/**
+ * Repaired ship `ship` is back in the reserve `groups` under its job (one sent after you an interceptor again): in the
+ * first `mended` group, one of repaired ships, short of one of its kind, else the first of a new one; the escort's
+ * together.
+ */
 export function rejoin(groups, ship) {
   if (ship.kind === 'chase') ship.kind = 'hunt';
   const seats = (list) => list.reduce((n, s) => n + (s.kind === ship.kind), 0), full = JOBS[ship.job] ? seats(JOBS[ship.job]) : Infinity;
@@ -203,10 +214,10 @@ function nearestOf(ship, list, match) {
 /**
  * Every fleet ship's task a step on, before it thinks: `now` the sim's time, `you` the player and `open` the world's word
  * on a part. A ship on a goal (a heavy one's part, a hunter's bomber, breaker or raider) holds it (its `ai.quarry`, which
- * ai.js leaves to its task) until it is gone; a hunter sent after you (`chase`) holds you while you can be fought; hit from within TURN_REACH it turns on who hit it for TURN_TIME, or until
- * they are down, docked or away; then it goes back, deaf for DEAF_TIME. The rest fight whoever is near what they keep: a
- * swarm the middle, the guards their capital, a run's darts the ship they fly with. With nobody there each waits at its
- * post (see postOf).
+ * ai.js leaves to its task) until it is gone; a hunter sent after you (`chase`) holds you while you can be fought. Hit
+ * from within TURN_REACH it turns on who hit it for TURN_TIME, or until they are down, docked or away; then it goes back,
+ * deaf for DEAF_TIME. The rest fight whoever is near what they keep: a swarm the middle, the guards their capital, a run's
+ * darts the ship they fly with. With nobody there each waits at its post (see postOf).
  */
 export function stepTasks(war, now, you, open) {
   const [a, b] = war.fleets, from = a.cap.flight.position, to = b.cap.flight.position;

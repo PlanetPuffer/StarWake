@@ -144,13 +144,14 @@ test(`${HUNT_PARTS} of its parts broken by you within ${HUNT_WITHIN} s and its n
   assert.equal(send(commander('compact', { heavy: 9 }), { out: flying }).hunts, false);
 });
 
-test(`its side's own warship goes with a bombing run after ${NAVY_AFTER} s, or with the next group while one is out, one at a time and while there is room`, () => {
+test(`its side's own warship goes with a bombing run after ${NAVY_AFTER} s, or with the next group while one is out, one at a time; they wait for room for it, unless the bombers have run out`, () => {
   const run = fleetGroups('compact').filter((g) => ['bombing', 'navy'].includes(g.job)), flying = { interceptors: 3, swarm: 4, breakers: 2 };
-  const along = (options, over = {}) => send(commander('compact', { open: 30, shut: 0, heavy: 9 }), { groups: run, out: out({ ...flying, ...over }), ...options }).along.map((g) => g.job);
+  const along = (options, over = {}) => send(commander('compact', { open: 30, shut: 0, heavy: 9 }), { groups: run, out: out({ ...flying, ...over }), ...options })?.along.map((g) => g.job) ?? null;
   assert.deepEqual(along({ now: NAVY_AFTER - 1 }), []);
   assert.deepEqual(along({ now: NAVY_AFTER }), ['navy']);
   assert.deepEqual(along({ now: NAVY_AFTER }, { navy: 1 }), []);
-  assert.deepEqual(along({ now: NAVY_AFTER, room: 4 }), []);
+  assert.equal(along({ now: NAVY_AFTER, room: 4 }), null);
+  assert.deepEqual(send(commander('compact', { open: 30, shut: 0 }), { groups: run, now: NAVY_AFTER, room: 4, out: out({ interceptors: 3, swarm: 4 }, 0) }).along, []);
   const hunters = fleetGroups('compact').filter((g) => ['interceptors', 'navy'].includes(g.job)), more = { interceptors: 0, swarm: 6 };
   assert.deepEqual(along({ now: NAVY_AFTER, groups: hunters }, more), []);
   assert.deepEqual(along({ now: NAVY_AFTER, groups: hunters }, { ...more, bombing: 2 }), ['navy']);

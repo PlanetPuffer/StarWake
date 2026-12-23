@@ -5493,8 +5493,9 @@ export function createSim({
    * see fieldMax), each fitted by `fit` as it comes out (a battle's, see fitFor). A capital raid has one, which calls
    * its own out (see stepScramble), a fleet battle one a side: `hangar`, its reserve, the groups aboard yet to leave,
    * `leaving`, the one leaving a bay now, `gap`, the seconds till the next may (see stepLaunches), its `commander`,
-   * who picks it, and whether its last twelve have begun to leave (`reserves`). Its fighters under repair are `stowed` (a raid's stay so till called), those lost with a bay `lost`,
-   * those docked so far `docked`, and those flying `out` (as of its step).
+   * who picks it, and whether its last twelve have begun to leave (`reserves`). Its fighters under repair are `stowed` (a
+   * raid's stay so till called), those lost with a bay `lost`, those docked so far `docked`, and those flying `out` (as of
+   * its step).
    */
   function createFleet(cap, groups, { most = Infinity, fit = null, commander = null } = {}) {
     const fleet = {
@@ -5954,8 +5955,8 @@ export function createSim({
   /**
    * The battle a step on, once its fleets have: each capital's guns follow the tug of war (see battle.js gunScale); a
    * capital broken up takes its parts with it, unscored; the first bar down to TURNING_POINT is the battle's turning
-   * point, when each side may have more out at once; every fleet ship's task is stepped (see
-   * fleetjobs.js stepTasks), and each side's commander looks across every LOOK_EVERY; the battle ends as the rival's capital breaks up (won) or your
+   * point, when each side may have more out at once; every fleet ship's task is stepped (see fleetjobs.js stepTasks), and
+   * each side's commander looks across every LOOK_EVERY; the battle ends as the rival's capital breaks up (won) or your
    * capital's bar is down (lost), and the beaten fleet's ships warp out in turn.
    */
   function stepBattle() {
@@ -6159,9 +6160,9 @@ export function createSim({
    * since the last is up (longer the fewer of its bays stand: see groupGap) its commander says which goes, if any fits
    * the room there is (see commander.js order; `most` and fieldMax), its bay the next standing in turn. A bay
    * behind a door (a Bastion's, see capitaldoors.js) opens it to launch, its first ship out once it has swung open all
-   * the way, and holds it open while the group goes. Emits `groupAway { capital, job, count, last, navy, hunts }` (one of its
-   * last twelve; its side's own warship with it; sent after you) as a group is sent, and before the first of its last twelve `reservesOut { id }` (its
-   * capital's).
+   * the way, and holds it open while the group goes. Emits `groupAway { capital, job, count, last, navy, hunts }` (one of
+   * its last twelve; its side's own warship with it; sent after you) as a group is sent, and before the first of its last
+   * twelve `reservesOut { id }` (its capital's).
    */
   function stepLaunches(fleet, dt) {
     const l = fleet.leaving;

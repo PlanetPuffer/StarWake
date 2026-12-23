@@ -130,12 +130,14 @@ export function order(c, now, groups, out, room) {
   /** Whether `g` can go now, with `more` ships of its launch before it, `same` of them of its job. */
   const fits = (g, more = 0, same = 0) => more + g.ships.length <= room
     && (out[g.job] ?? 0) + same + g.ships.length <= Math.max(JOB_LEAST, (out.all + more + g.ships.length) / 2);
+  /** Whether the side's own warship, aboard and due, goes with `g`: a bombing run, or the next group while one is out. */
+  const joins = (g) => navy !== undefined && (g.job === 'bombing' || out.bombing > 0);
   const send = (group) => {
     const hunts = c.hunt && group.job === 'interceptors', along = [];
     if (hunts) c.hunt = false;
     let more = group.ships.length;
     for (const g of groups) {
-      if (g === group || !(g === navy ? group.job === 'bombing' || out.bombing > 0 : g.mended && g.job !== 'navy' && manned(g))) continue;
+      if (g === group || !(g === navy ? joins(group) : g.mended && g.job !== 'navy' && manned(g))) continue;
       if (!fits(g, more, [group, ...along].reduce((n, x) => n + (x.job === g.job ? x.ships.length : 0), 0))) continue;
       along.push(g);
       more += g.ships.length;
@@ -161,6 +163,7 @@ export function order(c, now, groups, out, room) {
   for (const job of Object.keys(WORTH)) {
     const g = groupFor(groups, job, c.spent);
     if (!g || !fits(g) || (best?.last && !g.last) || (g.ships.length > spare && !ATTACKS.includes(job))) continue;
+    if (joins(g) && !fits(navy, g.ships.length)) continue; // it waits for room for the warship too
     const worth = scoreOf(c, job, out[job] ?? 0, now);
     if (g.last && !best?.last) [best, most] = [g, worth]; // the last twelve, let go, leave before any other
     else if (worth > most) [best, most] = [g, worth];

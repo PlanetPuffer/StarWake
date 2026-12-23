@@ -8,8 +8,9 @@
 // one), the largest either way, the length, and the score (yours and your fleet's). Then, mean over the seeds, the ships
 // out a side through each half minute, the fleet ships lost in each minute and the seconds with no bomber out, yours /
 // theirs (`--short` leaves them out). `--launches` lists what each side sent and when, seed by seed (`*` one of its last
-// twelve, `+` with its side's own warship, `>you` sent after you). `--set` tries numbers: exported constants of `src/sim` by file, in a copy. `tests/battlemodel.test.js` holds the
-// bands. Battles are flown `--jobs` at once (default 4); one takes 5 to 15 seconds.
+// twelve, `+` with its side's own warship, `>you` sent after you). `--set` tries numbers: exported constants of `src/sim`
+// by file, in a copy. `tests/battlemodel.test.js` holds the bands. Battles are flown `--jobs` at once (default 4); one
+// takes 5 to 15 seconds.
 import { spawn } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

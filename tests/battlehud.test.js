@@ -67,6 +67,7 @@ test(`a battle's ships are marked by their jobs, both sides', nearest first, at 
     }
     const d = marked.map((m) => m.ship.flight.position.distanceTo(sim.player.flight.position));
     assert.deepEqual(d, [...d].sort((a, b) => a - b));
+    for (const e of sim.enemies) if (e.alive && !e.dock && (e.role === 'tether' || e.role === 'aegis')) words.add(jobMarks({ player: e, enemies: sim.enemies })[0].word); // flown beside
   });
   assert.equal(most, JOB_MARKS);
   assert.deepEqual([...sides].sort(), [false, true], "yours and the rival's");
