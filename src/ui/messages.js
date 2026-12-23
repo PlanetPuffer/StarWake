@@ -465,6 +465,7 @@ export function messageFor(ev, sim) {
     case 'eliteArrive': return { news: news('bad', `ELITE ${encounterFacts(ev.role).name.toUpperCase()}`) };
     case 'pilotArrive': return pilotArrival(ev, sim);
     case 'oath': return { news: news(ev.foe ? 'bad' : 'good', `SWORN · ${ev.callsign} IS AFTER ${ev.to}`) };
+    case 'helpCall': return ev.heard ? null : { news: news('bad', `${ev.callsign} NEEDS HELP`) };
     case 'helped': return { news: news('good', `YOU CAME FOR ${ev.callsign} · TRUST ${ev.trust} OF ${TRUST.most}`) };
     case 'pilotPulls': return { news: news(ev.mine ? 'bad' : 'good', `${ev.callsign} PULLS OUT`, { key: `pulls ${ev.callsign}` }) };
     case 'flightBreaks': return sim.duel ? null : { centre: turning('THEY BREAK OFF') };

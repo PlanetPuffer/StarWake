@@ -131,7 +131,7 @@ test('your hit on their attacker answers it: their trust a step up, their thanks
     assert.deepEqual(of(events, 'helped').map(({ id, trust }) => [id, trust]), [[w.id, to]], `from ${from}`);
     assert.equal(sim.pilotLog[w.mate.id].trust, from === to ? undefined : to);
     assert.equal(sim.aid.call, null);
-    assert.ok(said(events, 'answered').length <= 1);
+    assert.equal(said(events, 'answered').length, 1);
     assert.equal(of(shot(sim, foe, { each: set.hold }), 'helped').length, 0, 'answered once');
   }
 });
@@ -305,6 +305,74 @@ test('no warning of one that is not a threat: ahead, abeam, far, drawing off, af
   assert.equal(of(step(gone.sim, 3), 'tailWarned').length, 0, 'gone by the time it would be said');
 });
 
+test('no warning of one flying at something else than you: its post, its bay, its gate; nor once it has turned away', () => {
+  const cases = {
+    'a fleet ship with nobody to fight': (foe) => { foe.task = { home: { side: foe.side } }; foe.post = { position: new Vector3(), velocity: new Vector3() }; foe.ai.quarry = null; },
+    'one making for its bay': (foe) => { foe.dock = { phase: 'approach', point: new Vector3() }; },
+    'the courier': (foe) => { foe.bound = new Vector3(); },
+  };
+  for (const [name, set] of Object.entries(cases)) {
+    const { sim, foe, hold } = tail({ reflexes: 0 });
+    // Its flight is held by the test; what it is set to is put back each step, and off again for the sim's own step of it.
+    const was = { task: foe.task, post: foe.post, dock: foe.dock, bound: foe.bound };
+    const events = [];
+    for (let i = 0; i < 4 / DT; i++) {
+      hold();
+      set(foe);
+      foe.ai.think = 9;
+      sim.step(DT, controls(sim, { throttle: 0.5 }));
+      events.push(...sim.drainEvents());
+    }
+    Object.assign(foe, was);
+    assert.equal(of(events, 'tailWarned').length, 0, name);
+  }
+  const turned = tail({ reflexes: 0 });
+  step(turned.sim, 0.5, turned.hold);
+  const away = () => {
+    turned.hold();
+    turned.foe.flight.velocity.copy(turned.sim.player.flight.velocity).addScaledVector(turned.sim.player.flight.position.clone().sub(turned.foe.flight.position).normalize(), -40);
+  };
+  assert.equal(of(step(turned.sim, 4, away), 'tailWarned').length, 0, 'drawing off by the time it would be said');
+});
+
+test('the words of a call are said only while that ship is on them, and the news says it at once if the radio cannot', () => {
+  const set = trouble(), { sim, w, foe } = set, other = sim.spawnEnemy('dart', w.flight.position.clone().add(new Vector3(0, 200, 0))), say = sim.radio.say;
+  sim.radio.say = () => null;
+  const [asked] = of(call(set), 'helpCall');
+  assert.equal(messageFor(asked, {}).news.text, `${w.callsign} NEEDS HELP`);
+  sim.radio.say = say;
+  const wrong = () => {
+    foe.flight.position.copy(w.flight.position).add(new Vector3(0, 1500, 0));
+    foe.stun = other.stun = 1;
+    w.dmg.shield = 0;
+  };
+  const events = [];
+  for (let i = 0; i < 4; i++) events.push(...shot(sim, w, { source: other.id, owner: 'enemy', each: wrong }), ...step(sim, 1, wrong));
+  assert.equal(sim.aid.call.foe, foe);
+  assert.equal(said(events, 'help').length, 0);
+  const heard = trouble();
+  assert.equal(messageFor(of(call(heard), 'helpCall')[0], {}), null, 'said, so the log has it');
+});
+
+test('acid already burning on it is no answer; hitting it again is', () => {
+  const set = trouble(), { sim, foe } = set;
+  foe.burn = { dps: 1, kind: 'acid', left: 5, puff: 1 };
+  const events = [...call(set), ...step(sim, 1, set.hold)];
+  assert.equal(of(events, 'helpCall').length, 1);
+  assert.ok(foe.burn, 'the set-up');
+  assert.equal(of(events, 'helped').length, 0);
+  assert.equal(of(shot(sim, foe, { each: set.hold }), 'helped').length, 1);
+});
+
+test('trust earned counts at once: answered twice over, they come for you in the same sector', () => {
+  const set = trouble({ wing: 1, trust: TRUST.comes - 1 }), { sim, w, foe } = set, d = sim.player.dmg;
+  call(set);
+  shot(sim, foe, { each: set.hold });
+  sim.invincible = false;
+  [d.shield, d.hull] = [0, d.hullMax / 3 + 0.5];
+  assert.deepEqual(of(shot(sim, sim.player, { source: foe.id, owner: 'enemy', damage: 2, each: set.hold }), 'rescue').map((ev) => ev.id), [w.id]);
+});
+
 test('a named rival on your tail is warned of only while it is you they are after', () => {
   for (const after of ['you', 'mate']) {
     const { sim, foe: dart, hold } = tail();
@@ -388,5 +456,5 @@ test('the news: an answered call by name with their trust, and a mate shot down 
   const down = (more) => messageFor({ type: 'wingDown', id: 1, callsign: 'KITE', name: 'Ada Vale', how: 'burned', ...more }, {}).news.text;
   assert.equal(down({}), 'KITE DOWN · ADA VALE · BURNING');
   assert.equal(down({ unanswered: true }), 'KITE DOWN · ADA VALE · BURNING · NOBODY CAME');
-  for (const type of ['helpCall', 'rescue', 'tailWarned']) assert.equal(messageFor({ type, id: 1, callsign: 'KITE' }, {}), null, `${type} is said on the radio and marked`);
+  for (const type of ['rescue', 'tailWarned']) assert.equal(messageFor({ type, id: 1, callsign: 'KITE' }, {}), null, `${type} is said on the radio and marked`);
 });

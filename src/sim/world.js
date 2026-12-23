@@ -4724,7 +4724,7 @@ export function createSim({
     } else if (r.shieldBroken && ship.kit?.novaArmed) kitNova(ship);
     if (ship.mate && ship.pilot && !r.destroyed) mateHit(ship, hullWas, source); // a fused mate is their pilot no more (see fuseHost)
     onAir?.struck(ship, by, source);
-    if (by === 'player') aid.hitByYou(ship);
+    if (by === 'player' && hitPos) aid.hitByYou(ship); // not your acid burning on (stepBurns)
     if (duel && by === 'player' && ship.role === 'rival') duel.answer(ship); // whoever that rival was on holds on longer
     if (ship.role === 'wingman' && source >= 0) {
       ship.attacker = source;

@@ -718,7 +718,7 @@ const calledFrom = (e, sim) => (sim.aid?.call?.foe === e ? sim.aid.call.w.callsi
  */
 export function helpFoe(sim) {
   const foe = sim.aid?.call?.foe;
-  return foe && !foe.pilot && !foe.ace ? { ship: foe, label: `ON ${calledFrom(foe, sim)}` } : null;
+  return foe && !foe.pilot && !foe.ace && !foe.hidden ? { ship: foe, label: `ON ${calledFrom(foe, sim)}` } : null;
 }
 
 /** An ace's name over its marker: its rank and name, 'ACE VEX', and the mate it is on who has called for help. */

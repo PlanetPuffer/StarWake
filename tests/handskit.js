@@ -33,8 +33,8 @@ export const HANDS = Object.freeze({
   good: Object.freeze({ level: 5, wander: 0.5, lag: 0.06, cone: 12, reach: 600 }),
 });
 const PASS_NEAR = 70, PASS_TIME = 1.4; // they fly on past a foe this close, for this long
-const HEARD = 1;
 const KEEP = 0.4;                      // and keep the foe they are on unless another is this much nearer
+const HEARD = 1;                       // and turn to a call this long after it
 
 /** The controls of a shooting hand, a step at a time: `(sim) => controls`. `seed` its wander; `helps`: they turn to whoever is on a mate who calls (aid.js), HEARD seconds after the call. */
 export function shooter({ wander, lag, cone, reach }, seed, { helps = false } = {}) {

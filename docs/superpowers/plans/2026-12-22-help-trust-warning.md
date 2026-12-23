@@ -9,7 +9,7 @@ the world tells it what happened and the radio only reports.
    was measured to come in one squadron sector of 40): one open at a time, one a mate a
    sector, 12 s. `sim.aid.call` is what the HUD marks. Your hit on that flier answers it.
 2. **Trust.** `trust` 1 to 3 on the pilot (absent: 0); the sector's `pilotLog[id].trust` is what it is now, `foldMet`
-   carries it over the run (so an answer counts two sectors on), `settlePilots` writes it, `mergePilot` repairs it.
+   carries it over the run, `settlePilots` writes it, `mergePilot` repairs it.
 3. **The rescue.** Your hull crossing a third, once a sector: whoever trusts you most, from 2, takes the duty `guard` for
    5 s (8 measured past the error) (`wing.js dutyOf`): the guardian's own rule, before an oath, then as before.
 4. **The warning.** Four looks a second for a flier whose quarry is you, coming inside 400 over 110 degrees off your

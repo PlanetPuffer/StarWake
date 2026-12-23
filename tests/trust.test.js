@@ -55,7 +55,7 @@ test('a saved trust comes back, junk does not, and a save from before it reads u
   assert.deepEqual(JSON.parse(JSON.stringify(mergeProgress(structuredClone(saved), 11))), saved);
 });
 
-test('it launches with them, counts from the sector after it was earned, and goes down to a planet and back with what was used up', () => {
+test('it launches with them, is kept for the next sector, and goes down to a planet and back with what was used up', () => {
   const { campaign } = newWar(8), [p] = campaign.rosters.compact.filter((q) => campaign.squadron.compact.includes(q.id));
   p.trust = 1;
   const mates = squadronFor(campaign, 'compact', NO_PERKS), run = { ...createRun(7, [], 'wayfarer', 'compact', {}, 0, [], mates), sector: 5, planet: true, mix: { kind: 'squadron', role: 'attack', wing: 2 } };

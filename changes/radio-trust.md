@@ -9,4 +9,4 @@
   Nobody ever shoots better or lasts longer for it.
 - **A warning.** A squadmate near you says so when an enemy comes in close behind you, and its edge arrow and its mark on
   the radar flash amber. It is never said of one that is not after you, nor of one already shooting at you.
-- **More to hear**: about 170 new lines for all of it, most of them plain.
+- **More to hear**: about 160 new lines for all of it, most of them plain.

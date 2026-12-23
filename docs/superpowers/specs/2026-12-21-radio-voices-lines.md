@@ -928,7 +928,7 @@ for it to be said (`src/sim/voices/facts.js`).
 - I'm in trouble, lead.
 - It's staying with me. Help me out.
 - Lead, can you get to me?
-- My shield's gone and it's still on me.
+- My shield didn't last. It's still on me.
 - This one keeps hitting me.
 - It's got my range. Help me.
 - Over here, lead. I need you.
@@ -975,7 +975,7 @@ for it to be said (`src/sim/voices/facts.js`).
 - You do listen. I had wondered. *(wry)*
 - I'll stop shouting now. *(wry)*
 - [gone] It's gone. Thank you, lead.
-- [gone] It's down. I can fly straight again.
+- [gone] It's gone. I can fly straight again.
 - [!gone] Keep hitting it. It's working.
 - [!gone] It's felt that. Thank you.
 - [hurtBad] You came just in time. I'm in a bad way.
@@ -1082,7 +1082,7 @@ for it to be said (`src/sim/voices/facts.js`).
 - [pilot] Lead, {foe}'s behind you!
 - [pilot] {foe} is coming in on your tail.
 - [above] Above you. Above you!
-- [above] One behind you, up high. Coming down.
+- [above] One behind you, up high.
 - [below] Coming up under you!
 - [below] One behind you, down low.
 - [left] One behind you, off to the left.

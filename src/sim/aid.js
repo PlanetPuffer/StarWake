@@ -4,7 +4,7 @@
 // on your tail. story.js has the numbers and the rules. This reads the sim and keeps `sim.aid`, which the HUD marks and
 // wing.js reads for the one who guards you; the world tells it what happened. It draws nothing, and the radio only says
 // it: a call, a rescue or a warning is the same with the radio silent.
-import { GUARD_TIME, preyShip, targetable } from './ai.js';
+import { GUARD_TIME, comingForYou, targetable } from './ai.js';
 import { forwardOf } from './flight.js';
 import { arriving } from './hyperspace.js';
 import { HELP, TRUST, WARN, rescuer, trustAfter, trustOf } from './story.js';
@@ -21,7 +21,7 @@ const OFF = Math.cos(WARN.off);
 const _nose = new Vector3();
 const _to = new Vector3();
 
-/** `sim.aid` with nothing going on: `call`, the call open (`{ w, foe, at, until }`: the mate, and the ship on them), `guard`, the mate who has come for you (`{ w, until }`), `warned`, who a mate has just warned you of (`{ ship, until }`). */
+/** `sim.aid` with nothing going on: `call`, the call open (`{ w, foe, at, until, told }`: the mate, the ship on them, and whether its news is out), `guard`, the mate who has come for you (`{ w, until }`), `warned`, who a mate has just warned you of (`{ ship, until }`). */
 export const NO_AID = () => ({ call: null, guard: null, warned: null });
 
 /**
@@ -58,17 +58,19 @@ export function createAid(sim, { emit, callout, voices }) {
   /** Mate `w` says `what` of enemy `foe`, by name if they have one; whether it was said. */
   const speak = (what, w, foe) => Boolean(callout(what, [w], { enemy: foe, ...(foe.pilot ? aboutRival(foe.pilot) : {}) }));
 
+  /** The ship mate `w` called about is still at them. */
+  const pressed = ({ w, foe }) => w.attacker === foe.id && sim.time - w.attackedAt <= HELP.fresh && gap(foe, w) <= HELP.near;
+
   /** Enemy `e` is after you and close behind you. */
   function tailing(e) {
-    if (!flier(e) || (e.pilot ? e.mind.foe : preyShip(e, sim)) !== p) return false;
+    if (!flier(e) || !comingForYou(e, sim)) return false;
     const f = p.flight, d = _to.copy(e.flight.position).sub(f.position).length();
     return d > 1e-6 && d <= WARN.near && forwardOf(f.quaternion, _nose).dot(_to) < OFF * d;
   }
+  /** How fast it draws nearer. */
+  const closing = (e) => _to.copy(p.flight.position).sub(e.flight.position).normalize().dot(_nose.copy(e.flight.velocity).sub(p.flight.velocity));
   /** …and has just come so near: a look ago it was not. One there already is no news, and has begun to fire: from here it is about two seconds till it does. */
-  function arrives(e) {
-    const d = _to.copy(p.flight.position).sub(e.flight.position).length();
-    return d + (WARN.look * _to.dot(_nose.copy(e.flight.velocity).sub(p.flight.velocity))) / d > WARN.near;
-  }
+  const arrives = (e) => gap(e, p) + WARN.look * closing(e) > WARN.near;
   /** The mate nearest you who could warn you, or null. */
   function lookout() {
     let best = null, near = WARN.mate;
@@ -85,11 +87,11 @@ export function createAid(sim, { emit, callout, voices }) {
     if (seen && sim.time >= seen.at) {
       const { foe, w } = seen;
       seen = null;
-      if (!reachable() || !tailing(foe) || !flies(w) || gap(w, p) > WARN.mate) return;
+      if (!reachable() || !tailing(foe) || closing(foe) <= 0 || !flies(w) || gap(w, p) > WARN.mate) return;
       warnAt = sim.time;
       aid.warned = { ship: foe, until: sim.time + WARN.shown };
       emit({ type: 'tailWarned', id: foe.id, by: w.id });
-      say(2, () => !tailing(foe) || !flies(w) || speak('warn', w, foe));
+      say(2, () => !tailing(foe) || !flies(w) || (closing(foe) > 0 && speak('warn', w, foe)));
     }
     if (seen || sim.time - warnAt < WARN.every || !reachable()) return;
     const w = lookout();
@@ -110,14 +112,11 @@ export function createAid(sim, { emit, callout, voices }) {
       if (source !== w.attacker || sim.time - w.attackedAt > HELP.fresh) return false; // one hit is not yet trouble
       const foe = sim.enemies.find((e) => e.id === source);
       if (!foe || !flier(foe) || gap(foe, w) > HELP.near) return false;
-      const call = { w, foe, at: sim.time, until: sim.time + HELP.time };
-      aid.call = call;
+      aid.call = { w, foe, at: sim.time, until: sim.time + HELP.time, told: false };
       p.perkUses.called = [...called, w.mate.id];
-      emit({ type: 'helpCall', id: w.id, callsign: w.callsign, foe: foe.id });
-      say(HELP.time, () => aid.call !== call || (sim.time - w.attackedAt <= HELP.fresh && speak('help', w, foe))); // while they are still at it
       return true;
     },
-    /** You hit `ship`: a call it was about is answered. */
+    /** A shot, a blow or a blast of yours hit `ship`: a call it was about is answered. */
     hitByYou(ship) {
       const { call } = aid;
       if (!call || (ship.mount?.host ?? ship) !== call.foe) return;
@@ -159,6 +158,11 @@ export function createAid(sim, { emit, callout, voices }) {
         aid.call = null;
         const { w } = call, clear = () => flies(w) && sim.time - w.attackedAt > HELP.fresh;
         if (clear()) say(WAIT, () => !clear() || Boolean(callout('alone', [w])));
+      } else if (call && !call.told) { // now, as what the step made of the hit is known
+        call.told = true;
+        const { w, foe } = call, heard = speak('help', w, foe);
+        emit({ type: 'helpCall', id: w.id, callsign: w.callsign, foe: foe.id, heard }); // the news has it when the radio does not
+        if (!heard) say(HELP.time, () => aid.call !== call || (pressed(call) && speak('help', w, foe)));
       }
       if (aid.guard && (sim.time >= aid.guard.until || !flies(aid.guard.w) || !p.alive)) aid.guard = null;
       if (aid.warned && (sim.time >= aid.warned.until || !aid.warned.ship.alive)) aid.warned = null;

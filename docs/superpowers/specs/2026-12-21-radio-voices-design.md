@@ -532,7 +532,7 @@ the radio only says it: silenced, a flight with a call, an answer, a rescue and 
 Nothing is drawn at random. The 164 new lines (151 plain) are in the appendix, "A call for help, trust and the warning (PR 5)".
 
 **What you see.** Whoever is on a mate who called is marked `ON KITE`, in view and on its edge arrow, as a rival's prey already was;
-the squad list says `NEEDS HELP`; the news says `YOU CAME FOR KITE · TRUST 2 OF 3`, or `· NOBODY CAME` on the loss. The one who comes
+the squad list says `NEEDS HELP`, and so does the news when the radio has no room for the line; the news says `YOU CAME FOR KITE · TRUST 2 OF 3`, or `· NOBODY CAME` on the loss. The one who comes
 for you is named `KITE · GUARDING YOU`. The warned enemy's edge arrow and radar mark blink amber for 3 s. The dossier has a
 Trust row. No centre card and no key.
 
@@ -543,7 +543,8 @@ Trust row. No centre card and no key.
 - **The warning** is given as an enemy *comes inside* 400, not of one already there, and one in 90 s, not 25. At 25 s it came 5 to 8
   times a sector, and a third of the first shots followed it in under a second.
 - Trust falls only for a mate *shot down* at least 4 s after they called: sooner, nobody could have come.
-- A warning is not given of the ship that has just shot you: you know.
+- A warning is not given of the ship that has just shot you: you know. Nor of one flying to its post, its bay or its gate.
+- Your hit on their attacker answers; acid of yours already burning on it does not.
 
 **How each fight takes it** *(Rulings)*
 - **A squadron duel.** Calls, answers, rescues and warnings as anywhere; a pilot who gets out alive costs no trust. The design's
@@ -553,7 +554,8 @@ Trust row. No centre card and no key.
 - **A fleet battle.** The same, for your picked mates and against ships that fly on their own: never a capital's guns or parts.
 - **An escort, a defend, a hold.** Calls and warnings, no rescue: they guard the charge.
 - A boss is never the subject of a call or a warning; anonymous wingmen neither call nor come; nor does a mate still in a bay.
-- A call, and the rescue, stay used on a planet sector's later legs. What you earned counts from the next sector.
+- A call, and the rescue, stay used on a planet sector's later legs. Trust
+  earned counts at once: you came for them, and they can come for you in the same sector.
 
 **How often**
 
