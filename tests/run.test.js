@@ -324,8 +324,8 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
     consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, ship: 'wayfarer', side: null, loadouts: {}, mastery: {},
     war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], met: {}, forced: false },
     radio: { heard: '', said: '', turns: {} },
-    brood: null,
-    entry: { brood: null, kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], met: {}, forced: false } },
+    brood: null, seeds: [],
+    entry: { brood: null, seeds: [], kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], met: {}, forced: false } },
   });
   const card = routeCards(run)[1];
   const next = advanceRun(run, sectorSim(), card);
@@ -440,7 +440,7 @@ test('endRun pays score ÷ 10 + 100 per cleared sector + chips, and sets the bes
   assert.deepEqual(r.summary, {
     score: 3456, best: 3456, was: 0, newBest: true, sector: 3, sectorsCleared: 2, kills: 12, credits: 620,
     fromScore: 345, fromSectors: 200, fromChips: 75, fromTwists: 0, fromRescues: 0, spent: 0, fromWar: 0,
-    mastery: [{ ship: 'wayfarer', gained: 2, points: 2, rank: 0, reached: false }], standing: null, war: null, word: null,
+    mastery: [{ ship: 'wayfarer', gained: 2, points: 2, rank: 0, reached: false }], standing: null, war: null, word: null, pods: [],
   });
   assert.equal(r.progress.credits, 720);
   assert.equal(r.progress.best, 3456);
@@ -603,7 +603,7 @@ test('a saved run summary is repaired field by field, or dropped when it is not 
   for (const junk of [null, undefined, 'run', 42, []]) assert.equal(mergeSummary(junk), null);
   assert.deepEqual(mergeSummary({ score: -5, best: 'lots', newBest: 'yes', sector: 0, kills: 3.7, credits: NaN, assisted: true }), {
     score: 0, best: 0, newBest: false, sector: 1, sectorsCleared: 0, kills: 3, credits: 0,
-    fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, spent: 0, fromWar: 0, mastery: [], standing: null, war: null, word: null,
+    fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, spent: 0, fromWar: 0, mastery: [], standing: null, war: null, word: null, pods: [],
   });
 });
 
@@ -699,7 +699,7 @@ test("sectorOptions builds a sector's legs from the run, on the sector's seed: a
     spaceWaves: 1, // a planet run made without its flow flies one wave
     consumables: [], pick: 0, pilots: null, squadron: [],
     radio: { heard: '', said: '', turns: {}, line: null, met: {}, squadron: [], lost: 0 },
-      brood: null,
+      brood: null, seeded: false,
   });
   assert.deepEqual(sectorOptions(run, { biome: 'lava' }).surface, { biome: 'lava', ground: null });
   assert.equal(sectorOptions({ ...run, leg: 'orbit' }).surface, null);

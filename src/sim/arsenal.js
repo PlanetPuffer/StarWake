@@ -382,6 +382,14 @@ export const ITEMS = {
   },
 };
 
+/** A Bloom pilot's wing beacon is the spore call: the same kit, price and slot, calling creatures (see broodwing.js). */
+const SPORE_CALL = Object.freeze({
+  ...ITEMS.beacon, name: 'Spore call',
+  blurb: 'Bursts behind you and calls two wild creatures for 40 seconds. They fight on their own until then, or until shot down.',
+});
+/** Item `id` as a pilot flying for `side` has it: its name and blurb. */
+export const itemFor = (id, side) => (side === 'bloom' && id === 'beacon' ? SPORE_CALL : ITEMS[id]);
+
 const idsOf = (kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind);
 export const PRIMARY_IDS = idsOf('primary');
 export const SECONDARY_IDS = idsOf('secondary');

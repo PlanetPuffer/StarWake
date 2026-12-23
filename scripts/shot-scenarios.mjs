@@ -2130,41 +2130,78 @@ const COMPARE = (environment) => ['hiveark', 'meridian', 'bastion'].flatMap((des
   ...[['900', [900, 180, -120], [0, 0, 0]], ['700', [700, 150, -250], [0, 0, 0]], ['near', [330, 60, -150], [140, -10, 0]], ['bow', [150, 40, -700], [0, -20, -380]]]
     .flatMap(([from, eye, at]) => HIVE_VIEW(`${environment}-${from}-${design}`, eye, at)),
 ]);
-/** A Bloom pilot ranked for three slots, with the whole brood picked. */
+/** The kinds shown flying: the two hinged and belled, and two of the first build's beside them. */
+const BROOD_SHOWN = ['mimic', 'jelly', 'skimmer', 'needlefin'];
+/** `members` made of `kinds`, each at `xp` food, named apart and picked, one look each. */
+const BROOD_OF = `(members, kinds, xp) => kinds.map((kind, i) => ({ ...members[0], id: 'brood' + (i + 1), kind, name: ['Thresh', 'Sisk', 'Vael', 'Mott', 'Quill'][i],
+  look: 1000 + i * 77, xp, picked: i < 4, regrow: i === 4 ? 2 : 0, fell: false, fallen: i === 4 ? 1 : 0 }))`;
+/** A Bloom pilot of the top rank with credits, a brood of five (one of each kind, one regrowing) to read and buy for. */
 const BROOD_PICKED = `(() => {
   const p = starwake.progress;
-  p.standing = { ...p.standing, bloom: { points: 40 } };
+  p.standing = { ...p.standing, bloom: { points: 400 } };
+  p.credits = 20000;
+  p.brood = (${BROOD_OF})([{ temperament: 'ravenous', kills: 12, sectors: 4 }], [...${JSON.stringify(BROOD_SHOWN)}, 'veilwing'], 4);
   return 'ranked';
 })()`;
-/** Every creature of the run at `xp` food (0 a hatchling, 4 grown, 12 elder), and picked. */
+/** The run's creatures (and those it entered the sector with) as the four shown, at `xp` food (0, 4 or 12). */
 const BROOD_FED = (xp) => `(() => {
-  const run = starwake.run; // and the run as it entered the sector, which a jump goes back to
+  const run = starwake.run;
   for (const brood of [run.brood, run.entry?.brood]) {
     if (!brood) continue;
-    for (const m of brood.members) { m.xp = ${xp}; m.picked = true; m.regrow = 0; }
-    brood.slots = 3;
+    brood.members = (${BROOD_OF})(brood.members, ${JSON.stringify(BROOD_SHOWN)}, ${xp});
+    brood.slots = 4;
   }
   return 'fed ${xp}';
 })()`;
+/** A seed pod hung ahead of your nose. */
+const BROOD_SEED = (ahead) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  for (const e of sim.enemies) e.alive = false;
+  const at = new V(3, 0, -${ahead}).applyQuaternion(f.quaternion).add(f.position);
+  f.velocity.set(0, 0, 0);
+  const pod = sim.addPickup('seed', at, new V(), false, 'mimic');
+  starwake.advance(1 / 30);
+  return pod ? 'seed' : 'FAIL: no room';
+})()`;
+/** The spore call, carried and used. */
+const BROOD_SPORES = `(() => {
+  const sim = starwake.sim;
+  for (const e of sim.enemies) e.alive = false;
+  sim.player.consumables = [{ id: 'beacon', count: 1 }];
+  sim.player.pick = 0;
+  starwake.advance(1 / 30);
+  return 'carried';
+})()`;
+/** Shop categories opened until the Seeds are on the page. */
+const SEEDS_SHOWN = `(() => {
+  for (const b of document.querySelectorAll('.shop-cat')) {
+    document.querySelector('.shop-cat[data-cat="' + b.dataset.cat + '"]').click();
+    const h = [...document.querySelectorAll('h3, h4')].find((x) => x.textContent === 'Seeds');
+    if (h) { h.scrollIntoView(); return 'seeds in ' + b.dataset.cat; }
+  }
+  return 'FAIL: no seeds';
+})()`;
 /**
  * The brood set beside your nose, everything still: `near` it close by (else at a wingman's distance), with `foes` an
- * enemy creature of each of their kinds, at 'far' beyond them or 'beside' each of yours.
+ * enemy creature of each of their kinds, at 'far' beyond them or 'beside' each of yours, and a navy's dart beyond them
+ * all (what a mimic opens for); `yaw` how far they are turned from your heading (radians; near π they face you).
  */
-const BROOD_POSE = (foes, near = false) => `(() => {
+const BROOD_POSE = (foes, near = false, yaw = 0.5) => `(() => {
   const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
   const fwd = new V(0, 0, -1).applyQuaternion(f.quaternion), right = new V(1, 0, 0).applyQuaternion(f.quaternion), up = new V(0, 1, 0).applyQuaternion(f.quaternion);
   const at = (x, y, z) => f.position.clone().addScaledVector(right, x).addScaledVector(up, y).addScaledVector(fwd, z);
   const spin = (x, y, z, a) => new f.quaternion.constructor().setFromAxisAngle(new V(x, y, z), a);
-  const turned = f.quaternion.clone().multiply(spin(0, 1, 0, 0.5)).multiply(spin(1, 0, 0, -0.5)); // yawed and nosed down, their backs shown
+  const turned = f.quaternion.clone().multiply(spin(0, 1, 0, ${yaw})).multiply(spin(1, 0, 0, -0.5)); // yawed and nosed down
   f.velocity.set(0, 0, 0);
   const near = ${near}, foes = '${foes || ''}';
-  const spots = near ? [[-9, 1, 6], [9, 1, 6], [0, 5, 12]] : [[-14, 1, 10], [14, 1, 10], [0, 4, 24]];
-  if (foes) for (const e of sim.enemies) e.alive = false;
+  const spots = near ? [[-11, 1, 7], [11, 1, 7], [-5, 6, 13], [5, 6, 13]] : [[-16, 1, 11], [16, 1, 11], [-6, 5, 25], [6, 5, 25]];
+  for (const e of sim.enemies) e.alive = false; // a mimic lies shut with none near
   const pose = sim.wing.filter((w) => w.brood).map((w, i) => [w, at(...spots[i])]);
   if (foes) ['skimmer', 'veilwing', 'needlefin'].forEach((role, i) => {
     const p = foes === 'beside' ? at(...(near ? [[-10, 5, 7], [10, 5, 7], [6, 7, 12]] : [[-13, 7, 8], [13, 7, 8], [6, 8, 20]])[i]) : at((i - 1) * 17, 12, 36);
     const e = sim.spawnEnemy(role, p); if (e) { e.arrival = 0; pose.push([e, p]); }
   });
+  if (foes) { const e = sim.spawnEnemy('dart', at(0, 14, 90)); if (e) { e.arrival = 0; e.side = 'compact'; pose.push([e, at(0, 14, 90)]); } }
   window.__brood = { pose, you: f.position.clone(), facing: f.quaternion.clone(), turned };
   return 'posed ' + sim.wing.filter((w) => w.brood).map((w) => w.brood.stage).join(' ');
 })()`;
@@ -2751,35 +2788,37 @@ export const SCENARIOS = {
     steps: () => [{ wait: 600 }, { shot: 'title' }],
   },
   brood: {
-    describe: "a Bloom pilot's brood: its dock page, each kind and stage beside your ship with enemy creatures beyond, over a dark and a bright sky at High and Low, then feeding, falling, regrowing on the page and regrown",
+    describe: "a Bloom pilot's brood: its dock page with upgrades and the Shop's seeds, each stage near (a mimic shut) and at a wingman's distance (open, with enemy creatures) over dark, bright and ice, a seed pod and its pick-up, the spore call, then feeding, falling and regrowing",
     steps: ({ sector }) => [
       { click: '#screen' }, { click: SIDE_CHOICE('bloom') }, { wait: 600 }, { call: BROOD_PICKED },
-      { click: '#dock-tab-war' }, { wait: 400 }, { click: '.war-page[data-page="squadron"]' }, { wait: 600 }, { shot: 'page' },
+      { click: '#dock-tab-war' }, { wait: 400 }, { click: '.war-page[data-page="squadron"]' }, { wait: 600 },
+      { click: '.squad-pick[data-id="brood1"]' }, { wait: 400 }, { shot: 'page' },
+      { click: '.squad-pick[data-id="brood5"]' }, { wait: 400 }, { shot: 'page-regrowing' },
+      { click: '#dock-tab-shop' }, { wait: 600 }, { call: SEEDS_SHOWN }, { wait: 400 }, { shot: 'shop' },
       ...launchFromDock(sector), ...invincible,
-      ...['high', 'low'].flatMap((quality) => BROOD_SKIES.flatMap(([sky, seed]) => [0, 4, 12].flatMap((xp) => [
-        { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` },
+      ...BROOD_SKIES.flatMap(([sky, seed]) => [0, 4, 12].flatMap((xp) => [
         { call: BROOD_FED(xp) },
         { call: JUMP(Math.max(sector, 3), JSON.stringify({ sectorSeed: seed, planet: false, twist: null, capital: null, battle: null }), 'true') },
-        { settle: 1 }, { call: BROOD_POSE('far') }, { call: BROOD_HOLD() }, { shot: `${quality}-${sky}-${STAGE_OF[xp]}` },
-        ...(quality === 'high' ? [{ call: BROOD_POSE(false, true) }, { call: BROOD_HOLD() }, { shot: `near-${sky}-${STAGE_OF[xp]}` }] : []),
-      ]))),
+        { settle: 1 }, { call: `starwake.advance(4) ?? 'the sector card gone'` }, { call: BROOD_POSE(false, true) }, { call: BROOD_HOLD() }, { shot: `near-${sky}-${STAGE_OF[xp]}` },
+        { call: BROOD_POSE(false, true, 2.6) }, { call: BROOD_HOLD() }, { shot: `face-shut-${sky}-${STAGE_OF[xp]}` },
+        { call: BROOD_POSE('far', true, 2.6) }, { call: BROOD_HOLD() }, { shot: `face-open-${sky}-${STAGE_OF[xp]}` },
+        { call: BROOD_POSE('beside', true) }, { call: BROOD_HOLD() }, { shot: `open-${sky}-${STAGE_OF[xp]}` },
+        { call: BROOD_POSE('far') }, { call: BROOD_HOLD() }, { shot: `far-${sky}-${STAGE_OF[xp]}` },
+      ])),
       // Over ice, the brightest ground.
-      ...[0, 4, 12].flatMap((xp) => [
-        { call: BROOD_FED(xp) }, { call: JUMP(Math.max(sector, 3), '{ planet: false }', 'true') }, ...SURFACE('ice'), CALM, { settle: 3 },
-        { call: BROOD_POSE(false, true) }, { call: BROOD_HOLD() }, { shot: `near-ice-${STAGE_OF[xp]}` },
-        { call: BROOD_POSE('beside') }, { call: BROOD_HOLD() }, { shot: `wild-ice-${STAGE_OF[xp]}` },
-      ]),
-      // A wild one beside yours over the dark, then wingbeat frames in sequence.
+      { call: BROOD_FED(4) }, { call: JUMP(Math.max(sector, 3), '{ planet: false }', 'true') }, ...SURFACE('ice'), CALM, { settle: 3 },
+      { call: BROOD_POSE(false, true) }, { call: BROOD_HOLD() }, { shot: 'near-ice' },
+      { call: BROOD_POSE('far') }, { call: BROOD_HOLD() }, { shot: 'far-ice' },
+      // A bell's beat and a shell opening, frame by frame.
       { call: BROOD_FED(4) }, { call: JUMP(3, JSON.stringify({ sectorSeed: BROOD_SKIES[0][1], planet: false, twist: null, capital: null, battle: null }), 'true') }, { settle: 1 },
-      { call: BROOD_POSE('beside') }, { call: BROOD_HOLD() }, { shot: 'wild-dark' },
-      { call: BROOD_POSE(false, true) }, ...[1, 2, 3, 4, 5, 6].flatMap((k) => [{ call: BROOD_HOLD(1, 0.11) }, { shot: `frame-${k}` }]),
+      { call: BROOD_POSE(false, true) }, { call: BROOD_HOLD() },
+      { call: BROOD_POSE('beside', true) }, ...[1, 2, 3, 4].flatMap((k) => [{ call: BROOD_HOLD(1, 0.09) }, { shot: `frame-${k}` }]),
+      { call: BROOD_SEED(30) }, { shot: 'seed' }, { call: BROOD_SEED(6) }, { call: `starwake.advance(0.3) ?? 'on'` }, { shot: 'seed-taken' },
+      { call: BROOD_SPORES }, { key: 'KeyF' }, { call: `starwake.advance(0.15) ?? 'on'` }, { shot: 'spore-burst' },
+      { call: `starwake.advance(1.2) ?? 'on'` }, { shot: 'spore-wing' },
       { call: BROOD_FED(4) }, { call: JUMP(3, '{}', 'true') }, { settle: 3 }, { call: BROOD_POSE(false) }, { call: BROOD_HOLD(1) },
       { call: BROOD_EATS }, { shot: 'feeding' },
       { call: BROOD_FELL }, { wait: 300 }, { shot: 'falling' },
-      { call: `(() => { const m = starwake.run.brood.members[0]; m.regrow = 2; m.xp = 0; m.fallen = 1; starwake.jumpToSector(4); starwake.advance(1); return starwake.sim.wing.some((w) => w.brood?.id === m.id) ? 'FAIL: it flew' : 'regrowing'; })()` },
-      { settle: 1 }, { shot: 'out' },
-      { call: `(() => { const m = starwake.run.brood.members[0]; m.regrow = 0; starwake.jumpToSector(5); return 'back'; })()` },
-      { settle: 1 }, { call: BROOD_POSE(false) }, { call: BROOD_HOLD() }, { shot: 'regrown' },
     ],
   },
   shepherd: {

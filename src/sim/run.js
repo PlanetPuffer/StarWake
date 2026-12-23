@@ -3,10 +3,10 @@
 // carries what crosses a warp (score, kills, defeats, hull, the selected secondary, what twists have paid, the
 // consumables carried and the one selected, what the warp shop was paid, the ship it was launched in) and banks the
 // run into saved progress once, when it ends.
-import { mergeBrood, sectorBrood, settleBrood } from './brood.js';
+import { BOUGHT, SEEDS, broodCapacity, broodOf, hatch, mergeBrood, sectorBrood, settleBrood } from './brood.js';
 import { createRng, hashSeed } from '../core/rng.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
-import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
+import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, shipStats, standingOf } from './progress.js';
 import { PLAYABLE_SIDES, SIDE_IDS, SIM_SIDES, ownSide, standingRank } from './sides.js';
 import { NO_PERKS, rankPerks } from './ranks.js';
 import { addCounts, addSideCounts } from './encounters.js';
@@ -732,6 +732,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     seed, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     over: false,
     brood, // a Bloom pilot's creatures and their places, `{ members, slots }` (see brood.js), or null
+    seeds: NONE, // the kinds of the seed pods collected, hatched as the run banks
     squadronsCleared: 0, // squadron sectors cleared (see sectormix.js), each a point of standing more
     objectivesWon: 0, // objective sectors won and cleared (see objectives.js), each a point of standing more
     defeated: {}, // what the player has destroyed in the sectors behind (see encounters.js)
@@ -786,7 +787,7 @@ export const curveOf = (run) => run.sector - (run.curveLag ?? 0);
 export const curveAfter = (run) => curveOf(run) + (run.battle ? 0 : 1);
 
 /** What a run banks across a sector's legs besides its score (that is `sectorScore`): see foldLeg. */
-const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war', 'brood'];
+const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war', 'brood', 'seeds'];
 
 /** `run` as it enters its sector, with `entry`: what it had banked then (BANKED), for restartSector. */
 const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) => [k, run[k]])) });
@@ -814,6 +815,7 @@ export function advanceRun(run, sim, card) {
   return entering({
     ...run,
     brood: settled(run.brood, sim, true),
+    seeds: [...run.seeds, ...(sim.seeds ?? [])],
     mastery: creditMastery(run, sim),
     planet: card.planet,
     spaceWaves: card.spaceWaves ?? null,
@@ -896,6 +898,7 @@ export function foldLeg(run, sim, leg) {
     war: { ...run.war, met: metWith(run, sim), forced: forcedWith(run, sim) }, // …and what it met of the named pilots, and whether its forced flight has flown
     radio: { ...run.radio, ...sim.radio?.carried },
     brood: settled(run.brood, sim, false),
+    seeds: [...run.seeds, ...(sim.seeds ?? [])],
     hull: dmg.hull,
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
     consumables: copyCarry(sim.player.consumables),
@@ -906,7 +909,7 @@ export function foldLeg(run, sim, leg) {
       secondaries: secondaries.map(({ slot, charges, rechargeT }) => ({ slot, charges, rechargeT })),
       modules: modules.map(({ slot, active, cooldown }) => ({ slot, active, cooldown })),
       ability: ability ? { id: ability.id, active: ability.active, cooldown: ability.cooldown } : null,
-      wing: sim.wing.filter((w) => w.alive && !w.fusion && !w.brood).map((w) => ({ // one the Bloom fused is lost; one taken, its rider left behind, comes freed
+      wing: sim.wing.filter((w) => w.alive && !w.fusion && !w.brood && !w.spore).map((w) => ({ // one the Bloom fused is lost; one taken, its rider left behind, comes freed
         ship: w.shipId, look: w.look, callsign: w.callsign, temper: { ...w.temper }, hull: w.dmg.hull, shield: w.dmg.shield, flesh: w.dmg.flesh, beacon: w.beacon, // flesh: a Bloom pilot's fused wing's
         kit: w.kit?.plan ?? null, // an elite's kit as planned (see planKit)
         kitState: w.kit ? {
@@ -949,16 +952,42 @@ export function sectorOptions(run, { biome = null } = {}) {
       radio: airOf(run),
       // A capital raid is flown solo: the brood stays out of it, as a squadron does.
       brood: run.brood && !run.capital ? sectorBrood(run.brood.members, run.brood.slots) : null,
+      seeded: run.seeds.length > 0, // a run with a pod in hand finds no more
     },
     surface,
   };
+}
+
+/**
+ * The seed pods of the run hatched into `brood` (null: none flown, so the saved or starting one) as it banks: each a
+ * hatchling while there is room at your rank, else its seed's price in credits. `{ brood, paid, lines }`, the lines
+ * the run-over screen's.
+ */
+function hatchPods(run, sim, progress, brood) {
+  const kinds = [...run.seeds, ...(sim.seeds ?? [])];
+  if (!kinds.length) return { brood, paid: 0, lines: [] };
+  const { perks } = shipStats(progress), room = { capacity: broodCapacity(standingRank(standingOf(progress, 'bloom'))), slots: perks.squadSlots };
+  let held = brood ?? broodOf(progress), paid = 0;
+  const lines = kinds.map((kind, i) => {
+    const next = hatch(held, kind, progress.shipSeed + run.seed + i, room);
+    if (!next) {
+      paid += SEEDS[kind].price;
+      return `Your brood is full: a ${kind} seed sold for ${SEEDS[kind].price}`;
+    }
+    held = next;
+    return `A seed pod hatched: ${next.at(-1).name}, a ${kind}`;
+  });
+  return { brood: held, paid, lines };
 }
 
 /** The run's brood as it banks, each creature picked as the Brood page has it now (it may have changed since the launch). */
 function bankBrood(run, sim, progress) {
   if (!run.brood) return progress.brood;
   const banked = mergeBrood(settled(run.brood, sim, sim.cleared).members, progress.shipSeed);
-  return banked.map((m) => ({ ...m, picked: progress.brood?.find((x) => x.id === m.id)?.picked ?? m.picked }));
+  return banked.map((m) => { // what you chose and bought since the launch is the saved one's
+    const now = progress.brood?.find((x) => x.id === m.id);
+    return now ? { ...m, picked: now.picked, ...Object.fromEntries(Object.keys(BOUGHT).filter((k) => now[k]).map((k) => [k, now[k]])) } : m;
+  }).concat((progress.brood ?? []).filter((m) => !banked.some((b) => b.id === m.id)));
 }
 
 /** The run's brood after what `sim` did with it, and at a sector's end (`ends`) its feeding and regrowing. */
@@ -1178,12 +1207,13 @@ export function endRun(run, sim, progress) {
   const mastery = gains.reduce((m, [ship, gain]) => addMastery(m, ship, gain), progress.mastery);
   const stood = standingGained(run, sim) + war.pay.standing;
   const standing = addStanding(progress.standing, run.side, stood);
+  const pods = hatchPods(run, sim, { ...progress, standing }, bankBrood(run, sim, progress));
   return {
     run: { ...run, over: true },
     progress: {
-      ...progress, credits: progress.credits + credits, best, war: war.war,
+      ...progress, credits: progress.credits + credits + pods.paid, best, war: war.war,
       // The brood as the run leaves it: only a cleared sector feeds it and counts toward a regrowth.
-      brood: bankBrood(run, sim, progress),
+      brood: pods.brood,
       stock: bankStock(progress.stock, run.took, sim.player.consumables, addCounts(run.stowed, sim.stowed)),
       defeated: addCounts(progress.defeated, addCounts(run.defeated, sim.defeated)),
       elites: addCounts(progress.elites, addCounts(run.elites, sim.elites)),
@@ -1200,6 +1230,7 @@ export function endRun(run, sim, progress) {
       standing: standing === progress.standing ? null : standingLine(standing, run.side, stood),
       war: war.line,
       word: wordOf(run, sim),
+      pods: pods.lines,
     },
   };
 }
@@ -1268,6 +1299,7 @@ export function mergeSummary(saved) {
     standing: mergeStandingLine(saved.standing),
     war: mergeWarLine(saved.war),
     word: mergeWord(saved.word),
+    pods: Array.isArray(saved.pods) ? saved.pods.filter((l) => typeof l === 'string').slice(0, 5) : [],
     ...(typeof saved.was === 'number' ? { was: n('was') } : {}),
   };
 }

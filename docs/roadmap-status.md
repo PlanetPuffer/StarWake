@@ -60,7 +60,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | The Bloom playable, part 4c: its last three abilities (Regrow, Acid spit, Shed) | merged #205 |
 | The Bloom's gear (its acid sprayer and spore pod) | built in PR #214 |
 | The Brood (PR 1) | built, open for review (branch `brood-1`) |
-| The spore call; seeds, mimic, jelly and brood upgrades | next |
+| The spore call; seeds, mimic, jelly and brood upgrades | built, open for review (branch `brood-2`) |
 | The Bloom pilot's planet descent (home ground, a human landing force) | next |
 | Hand-made fusion types | later; not designed |
 

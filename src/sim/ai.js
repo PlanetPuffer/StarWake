@@ -13,7 +13,6 @@
 // frigate's `launch`, a hangar bay's `scramble`, a dreadnought's, a prism's or a shard's `charge`, a leviathan's `strike`, `poise`, `lunge` and `spit`, a
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
-import { BROOD_SHY } from './brood.js';
 import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, createFlightState, forwardOf, rightOf, stepAtmosphere, stepFlight, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
@@ -950,7 +949,7 @@ export function pickQuarry(ship, sim, spare = null) {
   };
   if (seen) [best, bestD] = [p, p.flight.position.distanceTo(pos) * (rider ? RIDER_YOU : hunts(ship) ? PREY_YOU : QUARRY_YOU)];
   const guarding = sim.station?.alive || sim.freighters.some((f) => f.alive && f.convoy !== undefined);
-  for (const w of sim.wing) nearer(w, w.brood ? BROOD_SHY : guarding ? QUARRY_GUARD : 1); // a brood is small fry
+  for (const w of sim.wing) if (!w.brood?.shut) nearer(w, w.brood?.shy ?? (guarding ? QUARRY_GUARD : 1)); // a brood is small fry, a shut mimic a rock
   for (const f of sim.freighters) nearer(f);
   if (sim.station) nearer(sim.station, QUARRY_STATION, sim.station.hull.reach);
   // A ship of your side leaves a rival you have terms with (parley.js).

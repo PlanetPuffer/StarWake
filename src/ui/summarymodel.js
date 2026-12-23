@@ -199,6 +199,7 @@ function detailsOf(s, news) {
   if (st) earned.push([`Standing · ${SIDES[st.side].short}`, `+${st.gained} · ${st.points} in all`]);
   for (const m of s.mastery) earned.push([`Mastery · ${SHIPS[m.ship].name}`, `+${m.gained} · ${m.reached ? `rank ${m.rank} reached` : `${m.points} in all`}`]);
   if (earned.length > 0) sections.push({ title: 'Rank and mastery', rows: earned, note: null });
+  if (s.pods?.length) sections.push({ title: 'Seed pods', rows: [], note: s.pods.join('. ') });
   if (news.length > 0) sections.push({ title: 'Pilots', rows: news.map((n) => [`${n.callsign} (${n.name})`, n.text]), note: null });
   return sections;
 }
