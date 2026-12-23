@@ -2139,6 +2139,117 @@ const BATTERY_SHOTS = (design, sky, quality = 'high') => {
   ];
 };
 
+/**
+ * The small guns that turn (living capitals PR 2): your capital of `design` in a squadron sector, seen near its fore
+ * mounts and from the usual distance, at rest, as a dart is carried round in reach (tracking and firing, frame by
+ * frame), at stations (its beacons), with its fore section fallen, and its main batteries swinging to a dart far off.
+ * `sky` 'dark' is a belt's; 'bright' a star corona's, seen with the star behind the ship.
+ */
+const GUN_VIEWS = {
+  meridian: { near: [[108, 66, -360], [68, 38, -335]], usual: [[430, 130, -200], [0, 0, -100]], main: [[75, 135, -390], [0, 52, -312]], dart: [230, 110, -300] },
+  bastion: { near: [[-112, 86, -208], [-80, 67, -181]], usual: [[-470, 170, -150], [0, 20, -60]], main: [[-90, 210, -300], [-8, 118, -205]], dart: [-230, 110, -90] },
+};
+GUN_VIEWS.meridian.far = [[430, 330, 1000], [430, 0, 0]];
+const GUN_SKY = seedFor('belt', 4248); // its star is big and near: behind the ship, a truly bright sky; behind the camera, a dark one
+const GUN_SECTOR = (design, sky) => [
+  { call: JUMP(9, JSON.stringify({
+    territory: fillTerritory('yours', 'compact', 'hegemony'), mix: { kind: 'squadron', role: 'defence', wing: 1, capital: design },
+    planet: false, twist: null, battle: null, sectorSeed: GUN_SKY,
+  }), `Boolean(starwake.sim.home)`) },
+  { call: `(() => {
+    const sw = starwake, sim = sw.sim, f = sim.player.flight, home = f.position.clone().set(0, 500, 900);
+    sim.invincible = true;
+    for (let i = 0; i < 400 && !(i > 40 && sim.phase !== 'wave'); i++) { sim.killAllEnemies(); f.position.copy(home); f.velocity.set(0, 0, 0); sw.advance(0.5); } // its waves cleared, your ship held off it, so it never lands
+    sim.killAllEnemies();
+    sw.__dart = null;
+    return sim.phase !== 'wave' ? 'ok' : 'FAIL: waves still coming';
+  })()` },
+];
+/**
+ * `frames` frames with the camera at `view` of your capital (or of the first capital, `pick`): with a `dart` (a point in
+ * the ship's frame, held still unless it swings `sweep` rad/s about the point under it) kept alive there, else none. The
+ * ship is turned for the picture so that the star is behind what the camera looks at (`bright`) or behind the camera.
+ */
+const GUN_WATCH = (design, sky, view, { frames = 1, dart = null, sweep = 0, pick = 'sim.home.cap', low = false } = {}) => ({ call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const cap = ${pick}, [eye, at] = ${JSON.stringify(GUN_VIEWS[design][view])}, dart = ${JSON.stringify(dart)};
+  const local = (p) => new V(...p).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+  const toStar = new V(...sim.plan.star.pos).sub(cap.flight.position).normalize();
+  const turn = cap.flight.quaternion.clone().setFromUnitVectors(new V(...at).sub(new V(...eye)).normalize(), '${sky}' === 'bright' ? toStar : toStar.multiplyScalar(-1));
+  for (let k = 0; k < ${frames}; k++) {
+    if (sim.home) cap.flight.quaternion.copy(turn);
+    for (const e of sim.enemies) if (e !== sw.__dart) e.alive = false;
+    for (const w of sim.wing) w.alive = false;
+    if (dart) {
+      if (!sw.__dart?.alive) { sw.__dart = sim.spawnEnemy('dart', local(dart), undefined, 5, { side: 'hegemony' }); sw.__swing = 0; }
+      const d = sw.__dart;
+      sw.__swing += ${sweep} / 60;
+      d.arrival = 0; d.dmg.hull = d.dmg.hullMax; d.flight.velocity.set(0, 0, 0);
+      d.flight.position.copy(local([dart[0] * Math.cos(sw.__swing), dart[1], dart[2] + Math.abs(dart[0]) * Math.sin(sw.__swing)]));
+    } else if (sw.__dart) { sw.__dart.alive = false; sw.__dart = null; }
+    const lookAt = local(at), from = local(eye);
+    f.position.copy(from);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(from, lookAt, new V(0, 1, 0).applyQuaternion(cap.flight.quaternion)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+    sw.gfx.scene.traverse((o) => { if (o.isObject3D && !o.__hid && o.position.distanceToSquared(f.position) < 1e-6 && o !== sw.gfx.camera) { o.__hid = true; Object.defineProperty(o, 'visible', { get: () => false, set() {} }); } });
+  }
+  sw.advance(1 / 60);
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
+  return 'ok';
+})()` });
+const GUN_SHOTS = (design, sky, quality = 'high') => {
+  const full = quality === 'high', tag = `${design}-${sky}${full ? '' : '-low'}`, dart = GUN_VIEWS[design].dart;
+  const shot = (name) => ({ shot: `${tag}-${name}` });
+  const W = (view, o) => GUN_WATCH(design, sky, view, o);
+  return [
+    ...GUN_SECTOR(design, sky),
+    { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` },
+    W('near', { frames: 400 }), shot('1-rest-near'),
+    ...(full ? [W('usual', { frames: 2 }), shot('2-rest-usual')] : []),
+    W('near', { frames: 8, dart, sweep: 0.5 }), shot('3a-turning'),
+    W('near', { frames: 60, dart, sweep: 0.5 }), shot('3b-firing'),
+    ...(full ? [W('near', { frames: 4, dart, sweep: 0.5 }), shot('3c-firing'), W('near', { frames: 90, dart, sweep: 0.5 }), shot('3d-tracking'), W('near', { frames: 240, dart, sweep: 0.5 }), shot('3e-tracking')] : []),
+    W('usual', { frames: 60, dart, sweep: 0.5 }), shot('4-stations-usual'),
+    ...(full ? [
+      { call: `(() => { starwake.sim.home.cap.fallen = new Set([0]); return 'ok'; })()` },
+      W('near', { frames: 420, dart }), shot('5-dead-near'),
+      { call: `(() => { starwake.sim.home.cap.fallen = new Set(); return 'ok'; })()` },
+      W('main', { frames: 1200 }), shot('6a-idle-rest'),
+      W('main', { frames: 180, dart: [design === 'bastion' ? -1200 : 1200, 150, -300] }), shot('6b-idle-swinging'),
+      W('main', { frames: 900, dart: [design === 'bastion' ? -1200 : 1200, 150, -300] }), shot('6c-idle-laid'),
+      W('usual', { frames: 2, dart: [design === 'bastion' ? -1200 : 1200, 150, -300] }), shot('6d-idle-usual'),
+    ] : []),
+  ];
+};
+/** Turn the two capitals of PAIR, as one, so the far view looks at them with the star behind them (\`bright\`) or behind it. */
+const TURN_PAIR = (sky) => `(() => {
+  const sim = starwake.sim, [a, b] = sim.capitals, V = a.flight.position.constructor;
+  const [eye, at] = ${JSON.stringify(GUN_VIEWS.meridian.far)};
+  const mid = a.flight.position.clone().add(b.flight.position).multiplyScalar(0.5);
+  const toStar = new V(...sim.plan.star.pos).sub(mid).normalize();
+  const view = new V(...at).sub(new V(...eye)).normalize().applyQuaternion(a.flight.quaternion);
+  const turn = a.flight.quaternion.clone().setFromUnitVectors(view, '${sky}' === 'bright' ? toStar : toStar.multiplyScalar(-1));
+  for (const c of [a, b]) {
+    c.flight.position.sub(mid).applyQuaternion(turn).add(mid);
+    c.flight.quaternion.premultiply(turn);
+  }
+  return 'ok';
+})()`;
+/** A broadside seen from a kilometre off: the two capitals of PAIR, seen from abeam and behind. */
+const FAR_VOLLEY = (sky, quality = 'high') => [
+  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: GUN_SKY }), `!starwake.sim.home`) },
+  { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` },
+  PAIR('meridian'),
+  { call: TURN_PAIR(sky) },
+  GUN_WATCH('meridian', sky, 'far', { frames: 900, pick: 'sim.capitals[0]' }),
+  { call: `(() => { starwake.sim.capitals[0].guns.reload = 2.5; starwake.__volleys = starwake.sim.capitals[0].guns.volleys; return 'ok'; })()` },
+  GUN_WATCH('meridian', sky, 'far', { frames: 144, pick: 'sim.capitals[0]' }),
+  { call: `(() => { const c = starwake.sim.capitals[0]; for (let i = 0; i < 30 && c.guns.volleys === starwake.__volleys; i++) starwake.advance(1 / 60); return c.guns.volleys > starwake.__volleys ? 'ok' : 'FAIL: did not fire'; })()` },
+  ...[['a', 3], ['b', 14], ['c', 30], ['d', 50], ['e', 70]].flatMap(([k, frames]) => [GUN_WATCH('meridian', sky, 'far', { frames, pick: 'sim.capitals[0]' }), { shot: `volley-${sky}${quality === 'low' ? '-low' : ''}-${k}` }]),
+];
+
 export const SCENARIOS = {
   ...Object.fromEntries(Object.entries(SKIES).flatMap(([sky, seed]) => [
     [`ironmaw-${sky}`, {
@@ -2155,6 +2266,12 @@ export const SCENARIOS = {
     steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...['meridian', 'bastion'].flatMap((design) => [
       ...BATTERY_SHOTS(design, 'dark'), ...BATTERY_SHOTS(design, 'bright'), ...BATTERY_SHOTS(design, 'dark', 'low'),
     ])],
+  },
+  'capital-guns': {
+    describe: "the small guns that turn, the beacons and the idle main batteries of your Meridian and Bastion, near and from the usual distance, dark and bright, High and Low; and a broadside from a kilometre off",
+    steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible,
+      ...['meridian', 'bastion'].flatMap((design) => [...GUN_SHOTS(design, 'dark'), ...GUN_SHOTS(design, 'bright'), ...GUN_SHOTS(design, 'dark', 'low')]),
+      ...FAR_VOLLEY('dark'), ...FAR_VOLLEY('bright'), ...FAR_VOLLEY('dark', 'low')],
   },
   'capital-compare': {
     describe: 'the Hive-ark, the Meridian and the Bastion whole, each from the same four places, in the open and in a nebula',

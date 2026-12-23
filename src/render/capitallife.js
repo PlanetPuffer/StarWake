@@ -12,6 +12,7 @@ import { solidGap } from '../sim/solids.js';
 import { STATION_RANGE, threatens } from '../sim/yourcapital.js';
 import { BROADSIDE_EVERY, CORE_WINDOW } from '../sim/capitalfight.js';
 import { mountUniforms } from './batteries.js';
+import { pointMounts } from './pointguns.js';
 import { FILL_FACING, addFill } from './fill.js';
 import { HIVE_DETAIL } from './hiveark.js';
 import { BREACH, CREW_FROM, CREW_VERTEX, FIRE, FIRE_LIGHT, FIRE_VERTEX, breachUniforms, createBreaches, layCrews } from './breach.js';
@@ -564,8 +565,10 @@ export function sectionLit(material, uniforms) {
 
 // --- Lamps -----------------------------------------------------------------------------------------------------------
 
-/** A lamp's kinds: a marker (blinks, see capital.js lampPulse), a steady one, one of a lead-in run, a strobe. */
-export const LAMP = Object.freeze({ marker: 0, steady: 1, lead: 2, strobe: 3 });
+/** A lamp's kinds: a marker (blinks, see capital.js lampPulse), a steady one, one of a lead-in run, a strobe, a turret's beacon. */
+export const LAMP = Object.freeze({ marker: 0, steady: 1, lead: 2, strobe: 3, beacon: -1 });
+/** A turret's beacon: a small dim red, over its dome, swelling slowly. Only at battle stations. */
+const BEACON = Object.freeze({ color: 0xc02818, size: 2.4, over: 0.8, swell: 1.4 });
 /**
  * Every lamp of `plan` at `quality`: its `markers` (each [x, y, z]), a strobe over its bow and stern, and by each bay's
  * mouth a sill of small lights and two runs of lead-in lights out from it, running inward. `{ pos, kind, color, size,
@@ -575,6 +578,7 @@ export function lampList(plan, hull, markers, quality) {
   const high = quality === 'high', c = plan.colors, out = [];
   const add = (pos, kind, color, size, phase = 0, bay = -1) => out.push({ pos, kind, color, size, phase, bay });
   for (const m of markers) add(m, LAMP.marker, c.marker, 2.4);
+  pointMounts(plan).forEach((m, i) => add(m.pos.clone().addScaledVector(m.up, 1.22 * m.height + BEACON.over).toArray(), LAMP.beacon, BEACON.color, BEACON.size, scatter(i + 7)));
   const prow = plan.solids.find((s) => s.part === 'prow');
   const engine = plan.solids.find((s) => s.part === 'engine');
   const bow = prow ? [[0, 0, hull.min.z - 1.5]] : plan.solids.filter((s) => s.part === 'prong').map((s) => [s.center[0], s.center[1] + s.half[1] + 1.5, s.center[2] - s.half[2] + 2]);
@@ -582,7 +586,7 @@ export function lampList(plan, hull, markers, quality) {
   add([0, engine.center[1] + engine.half[1] + 2, engine.center[2] + engine.half[2] - 2], LAMP.strobe, 0xffffff, 4.5, 0.5);
   plan.bays.forEach((bay, k) => {
     const [cx, cy, cz] = bay.center, [hx, hy, hz] = bay.half, s = bay.open[0], mouth = cx + s * hx;
-    if (high) for (let i = -2; i <= 2; i++) add([mouth + s * 0.9, cy - hy - 0.4, cz + (i * hz) / 2.4], LAMP.steady, c.marker, 1.1, 0, k);
+    if (high) for (let i = -1.5; i <= 1.5; i++) add([mouth + s * 0.9, cy - hy - 0.4, cz + (i * hz) / 1.8], LAMP.steady, c.marker, 1.1, 0, k);
     const run = high ? 6 : 3;
     for (let i = 0; i < run; i++) for (const side of [1, -1]) {
       add([mouth + s * (5 + (i * 30) / (run - 1)), cy - hy - 1 - i * (high ? 0.5 : 1), cz + side * (hz - 3)], LAMP.lead, c.engine, 2, i / run, k);
@@ -593,7 +597,7 @@ export function lampList(plan, hull, markers, quality) {
 
 const lampVertex = `
 attribute float aSize, aKind, aPhase, aBay;
-uniform float uTime, uLamp, uScale;
+uniform float uTime, uLamp, uScale, uRed;
 uniform float uBayOn[ ${MAX_BAYS} ], uBayOpen[ ${MAX_BAYS} ];
 varying vec3 vLamp;
 varying float vCover, vSoft;
@@ -625,7 +629,8 @@ void main() {
   }
   mvPosition = modelViewMatrix * vec4( position, 1.0 );
   float on = 1.0;
-  if ( aKind < 0.5 ) on = uLamp; // a marker: the flash the hull's clock is in
+  if ( aKind < -0.5 ) on = uRed * ( 0.8 + 0.2 * sin( uTime * ${BEACON.swell.toFixed(2)} + aPhase * 6.28 ) ); // a turret's beacon, at stations
+  else if ( aKind < 0.5 ) on = uLamp; // a marker: the flash the hull's clock is in
   else if ( aKind < 1.5 ) on = 0.8;
   else if ( aKind < 2.5 ) on = 0.18 + 0.9 * pow( max( fract( uTime * 0.9 + aPhase ), 0.0 ), 6.0 ); // running inward
   else {

@@ -1956,5 +1956,14 @@ it), and add new deferred findings here in the PR that defers them.
   Fix, if the owner notices: take the `barrels` boxes out of the collision hull (the barrels then fly-through, like the
   point-defence guns' barrels), and re-run `simtrace` and the fleet numbers.
 - The extra shells (batteries past the sim's four shots) make no sound of their own and their landing is not the sim's.
-- A beaten ship's sections are drawn from its solids at rest, so guns frozen on the rival lie fore and aft again as the
-  hull splits (partly hidden by the blasts).
+
+## Guns that turn (living capitals PR 2)
+
+- **A broadside on a bright sky is modest from a kilometre off.** Larger flashes, smoke and shells make it readable, not
+  striking; at Low the shells are thin streaks. The next step, if the owner wants more, is a longer-lived glow along the
+  firing flank, within the no-glare rule.
+- **The Meridian's small mounts are low in contrast** (the hull's own navy on tan, or navy on shade): they read as
+  turning close by, hardly at all from the usual distance. Their beacons are small red points from there.
+- **A dead section's guns droop only 15 degrees**, a slight change to see.
+- **`npm run gpuframe` fails on the `raid` scene when it follows `yours` in one run** (`Cannot read properties of
+  undefined (reading 'find')`, on main too): run `raid` alone.

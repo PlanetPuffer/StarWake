@@ -93,7 +93,7 @@ export const FIRE_LIGHT = 'vec3( 1.0, 0.42, 0.12 )', EMBER = 'vec3( 1.35, 0.37, 
 /** The points' kinds, after the lamps' (see capitallife.js LAMP). */
 export const FIRE = Object.freeze({ smoke: 4, flame: 5, weld: 6, worklight: 7 });
 /** Points a breach at each quality. */
-const POINTS = Object.freeze({ high: { smoke: 13, flame: 14 }, low: { smoke: 7, flame: 5 } });
+const POINTS = Object.freeze({ high: { smoke: 13, flame: 14 }, low: { smoke: 6, flame: 4 } });
 /** A puff of smoke lasts so long, rises so far off the hull and drifts so far astern; a flame lasts so long and stands so tall. */
 const SMOKE_LIFE = 6.5, SMOKE_RISE = 52, SMOKE_ASTERN = 70, FLAME_LIFE = 0.9, FLAME_TALL = 16;
 

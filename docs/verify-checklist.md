@@ -421,6 +421,16 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] Break a section: its battery sags, darker, and stays silent. When the rival falls the rest swing home.
 - [ ] Fly close along a swung battery: the old barrel line still stops you (see the backlog). Noticeable?
 
+## Guns that turn (living capitals PR 2)
+
+- [ ] A squadron sector with your capital, each side, close to a small gun as fighters attack: does it snap to its shot
+      and then follow smoothly, or twitch? Is it noticeable from your usual distance?
+- [ ] Clear the sector and watch the big guns: do they swing slowly to a lone enemy and back fore and aft, never to you?
+- [ ] The red beacons on the turrets: calm enough, visible enough? They go out with the turret (a raid, Tab+Z).
+- [ ] A fleet battle (Tab+X) watched from a kilometre off, over dark and over the star, High and Low: does a broadside
+      read, without glare? Are the larger shells right close by too?
+- [ ] Break a capital: do its guns stay as they lay as the hull splits?
+
 ## The Shepherd (side ships PR 1)
 
 - Buy and fly it for the Compact: does the pack read as your drones and not as a second squadron, with wingmen and

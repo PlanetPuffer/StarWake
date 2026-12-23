@@ -245,6 +245,27 @@ windows covered ship. Yes calm the red".
 - **The windows are a see-through layer** (only the panes are drawn), drawn after the solid ship and before smoke and
   glow.
 
+### PR 2: guns that turn
+Built after PRs 3, 4 and the main batteries. View only. `render/pointguns.js` (your capital's small mounts and the
+turret beacons), `render/batteries.js` (idle swing, the slots they share), `render/capitalfight.js` (the broadside from
+far off). `tests/pointguns.test.js`. Shots: `npm run shot -- capital-guns`.
+
+- **18 mounts on a Meridian, 16 on a Bastion** (12 point-defence, 4 terrace). §5.2's 36 and 32 count the barrels.
+- **Posed by the hull's shader, not an instanced set of their own**: it is the main batteries' way, costs no draw, and
+  keeps a Bastion within §7's 7 (a set would make 8). Each has a mantlet so its turn reads.
+- A turret holds its shot 1.5 s, follows at 2 rad/s and stows at 0.8; its guns run back as it fires. A bay-mouth gun's
+  shot turns nothing.
+- **In a dead section** the guns hang still, drooped and dark, and the beacons are out.
+- **Beacons** are a dim steady red with a slow swell, at battle stations, one a turret; out when the turret is broken
+  or dark.
+- **To keep within 340 lamps at High and 160 at Low** with the beacons, a High bay's sill has 4 lamps, not 5, and a Low
+  breach 6 smoke and 4 flame points, not 7 and 5.
+- **The main batteries, with no rival**, swing at 8 degrees a second to the nearest enemy or wingman of the other side
+  within 1,500, never you, keeping it until another is a fifth nearer; else fore and aft.
+- **A beaten ship's guns stay as they lay** as it breaks up (its sections are built posed).
+- **A broadside from far off is drawn larger**, from 200 to 1,100: shells up to 4 times as thick, with a tail, flash and
+  smoke about twice, and a billow off the muzzles.
+
 ### PR 3: damage and death
 Built before PR 2. View only. `render/breach.js` (which breaches burn, their shader, points and crews) and
 `render/pods.js`; wired in `capitallife.js`, `capital.js` and `capitalfight.js`. `tests/capitaldamage.test.js`. Shots:
