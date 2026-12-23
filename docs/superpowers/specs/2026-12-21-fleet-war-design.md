@@ -400,7 +400,7 @@ capitals' own (guns lost early silence more), which is `DEFENCE_GAIN`'s: build 4
 twice, a weak one about once. A strong pilot has every bay of the rival's down in about two and a half minutes: one or two groups
 of its last twelve get away, or none, and nothing launches after that. Build 4 has that to answer.
 
-**The step** (§10): three runs each in turn on one loaded machine, 18 a side out: **1.48 to 1.53 times the prism's**, build 2 1.63 to
+**The step** (§10): five runs each in turn on one loaded machine, 18 a side out: **1.48 to 1.56 times the prism's**, build 2 1.63 to
 1.75. Little of that is a saving: the test's battle now fills its field at about 1:07, not 2:11, with other ships about. Over eight
 battles a step costs 0.29 ms against 0.30, so the commander costs nothing that can be measured. The limit stays 2.0. A profile is
 flat (flying the ships 22%, the shots' hits 15%, keeping clear 11%); nothing was cut.
