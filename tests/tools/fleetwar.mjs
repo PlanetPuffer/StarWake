@@ -4,6 +4,7 @@
 //   node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side compact,hegemony] [--seeds n] [--from n]
 //                                 [--sector n] [--rank n] [--set '{"battle.js":{"DEFENCE_GAIN":0.8}}'] [--jobs n] [--short] [--launches]
 //                                 [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers] [--way with,attack,cover]
+//                                 [--ours '{"hull":0.5,"only":["bay"],"bar":0.9}'] [--strike 90]
 //
 // Each pilot and side: battles won, the mean margin (your bar less the rival's as the first falls, a share of a full
 // one), the largest either way, how many end past 0.15 (the unaided limit), the length, the score (yours and your fleet's), and the named pilots shot down a battle (your mates / theirs; you are never lost here). Then, mean over the seeds, the ships
@@ -11,7 +12,8 @@
 // theirs (`--short` leaves them out). `--launches` lists what each side sent and when, seed by seed (`*` one of its last
 // twelve, `+` with its side's own warship, `>you` sent after you). `--buy` also sends ships out of your capital's bay 90 s
 // in, flying `--way` (the hangar command design): orders joined by `+` go together, `rookie`, `regular` and `veteran` are a
-// named pilot of that tier, `all` the elite, the fighters and the bombers; use `--rank 3`, the rank that opens them all. `--set` tries numbers: exported constants of `src/sim`
+// named pilot of that tier, `all` the elite, the fighters and the bombers; use `--rank 3`, the rank that opens them all. `--ours` is
+// what your capital comes to the battle as (tests/battlepilots.js comesAs), `--strike` when its rival loses what opens a section. `--set` tries numbers: exported constants of `src/sim`
 // by file, in a copy. `tests/battlemodel.test.js` holds the bands. Battles are flown `--jobs` at once (default 4); one
 // takes 5 to 15 seconds.
 import { spawn } from 'node:child_process';
@@ -32,7 +34,7 @@ async function main() {
   const buys = list('buy', 'none').flatMap((name) => (name === 'none' ? [{ name, way: 'with' }] : list('way', 'with').map((way) => ({ name, way }))));
   const rows = list('hands', 'unaided,strong,average,weak').flatMap((hands) => list('side', 'compact,hegemony').flatMap((side) =>
     buys.map(({ name, way }) => ({ hands, side, name, buy: orders(name), way }))));
-  const flights = rows.flatMap((row) => seeds.map((seed) => ({ row, spec: { ...row, seed, number: Number(opts.sector ?? 8), rank: Number(opts.rank ?? 0) } })));
+  const flights = rows.flatMap((row) => seeds.map((seed) => ({ row, spec: { ...row, seed, number: Number(opts.sector ?? 8), rank: Number(opts.rank ?? 0), ours: opts.ours ? JSON.parse(opts.ours) : null, strike: opts.strike ? Number(opts.strike) : null } })));
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(flights.length, Number(opts.jobs ?? 4)) }, async () => {
     while (next < flights.length) {

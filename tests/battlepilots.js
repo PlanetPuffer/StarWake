@@ -18,7 +18,9 @@ import { RANKS } from '../src/sim/ranks.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
-import { toHire } from './baykit.js';
+import { bombed, toHire } from './baykit.js';
+import { opener } from './capitalkit.js';
+import { isDefence } from '../src/sim/battle.js';
 import { matesAt } from './handskit.js';
 import { newWar } from '../src/sim/campaign.js';
 import { castFor } from '../src/sim/campaign.js';
@@ -177,6 +179,16 @@ export function sendOrders(sim, buy, way) {
   return went;
 }
 
+/**
+ * Your capital `cap` comes to its battle as `state` (the capital tab's design): `{ hull, only, bar }`, its parts at `hull`
+ * of their hull (at least 1), all of them or those of the kinds in `only` ('bay', 'engine', 'defence'), and its bar at `bar` of a full one.
+ */
+function comesAs(cap, { hull = 1, only = ['bay', 'engine', 'defence'], bar = 1 }) {
+  const kind = (p) => (isDefence(p) ? 'defence' : p.role);
+  for (const p of cap.parts) if (only.includes(kind(p))) p.dmg.hull = Math.max(1, p.dmg.hullMax * hull);
+  cap.hullBar.hp *= bar;
+}
+
 /** The fleet ships of `sim`'s battle flying for capital `cap`. */
 const shipsOf = (sim, cap) => sim.enemies.filter((e) => e.alive && !e.mount && e.carrier === cap.id);
 
@@ -185,19 +197,23 @@ const shipsOf = (sim, cap) => sim.enemies.filter((e) => e.alive && !e.mount && e
  * rival's, a share of a full one), over (whether a bar fell), score (yours and your fleet's), out, wrecks, sent, bare }`, the last four by side
  * (`ours`, `theirs`): the ships out in each half minute, the fleet ships lost in each minute, the groups sent (`{ t, job,
  * count, last, navy, hunts }`) and the seconds with none out that breaks parts; `each` is handed the sim every step.
- * `buy` is sent out from your capital at BUY_AT, flying `way` (see sendOrders).
+ * `buy` is sent out from your capital at BUY_AT, flying `way` (see sendOrders). `ours`, what your capital comes to the
+ * battle as (see comesAs), and `strike`, when (s) its rival loses what opens the first of its sections still shut.
  */
-export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy = [], way = 'with', ...options } = {}) {
+export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy = [], way = 'with', ours: state = null, strike = null, ...options } = {}) {
   const sim = battleFor({ hands, seed, ...options, hires: toHire(options.side ?? 'compact', buy.filter((id) => TIERS.includes(id)), seed) });
   const fly = BATTLE_PILOTS[hands] ? pilotOf(hands, seed) : (s) => controls(s);
   const out = { ours: [], theirs: [] }, wrecks = { ours: [], theirs: [] }, launched = { ours: new Set(), theirs: new Set() }, sent = { ours: [], theirs: [] }, bare = { ours: 0, theirs: 0 };
-  let caps = null, from = 0, bought = buy.length === 0;
+  let caps = null, from = 0, bought = buy.length === 0, struck = strike === null;
   const away = new Set(); // the orders that got a ship out
   const down = { ours: 0, theirs: 0 }; // named pilots shot down: your mates, the rival's squadron
   for (let i = 0; i < LONGEST / DT; i++) {
     sim.step(DT, fly(sim));
     if (!sim.invincible) sim.player.dmg.hull = sim.player.dmg.hullMax;
-    if (!caps && sim.capitals.length === 2 && sim.time >= CAPITAL_ARRIVAL + 0.5) [caps, from] = [capitalsOf(sim), sim.time];
+    if (!caps && sim.capitals.length === 2 && sim.time >= CAPITAL_ARRIVAL + 0.5) {
+      [caps, from] = [capitalsOf(sim), sim.time];
+      if (state) comesAs(caps.ours, state);
+    }
     const events = sim.drainEvents();
     const t = caps ? sim.time - from : 0, home = caps ?? (sim.capitals.length === 2 ? capitalsOf(sim) : null);
     for (const { type, capital, ...g } of events) if (type === 'groupAway') sent[capital === home.ours.id ? 'ours' : 'theirs'].push({ t, ...g });
@@ -205,6 +221,11 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy = [], 
     if (!bought && t >= BUY_AT && !sim.opening && !sim.player.landing) {
       sendOrders(sim, buy, way);
       bought = true;
+    }
+    if (!struck && t >= strike) {
+      const shut = opener(caps.theirs, [0, 1, 2].find((k) => opener(caps.theirs, k)));
+      for (const p of caps.theirs.parts.filter((q) => q.alive && q.role === shut?.role && (q.mount.shields ?? q.mount.section) === (shut.mount.shields ?? shut.mount.section))) bombed(sim, p);
+      struck = true;
     }
     // The bay they were bought from was destroyed before they were out: bought again from one still standing.
     if (events.some((e) => e.type === 'orderRefunded')) bought = false;
