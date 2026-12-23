@@ -53,6 +53,7 @@ export const ROLE_RADIUS = {
   // The ground targets stand well over the raiders' sizes (about 1.6 times what they were), so they read as
   // installations rather than ships parked on the ground.
   generator: [11, 14], flak: [7, 8.5], hive: [13, 16],
+  root: [8, 9], // the Hive-ark's (see hiveparts.js)
   spitter: [7, 8.5], eggsac: [13, 16], // an alien world's flak gun and hive, the size of what they stand for
   battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5],
   // A convoy's vehicles (see gen/convoys.js): an armoured truck, a train's rail car, an alien brood's crawling sac.
@@ -1340,7 +1341,7 @@ function coilDesign(r) {
  * A leviathan's weak spot: a glowing bulb in a ring of flesh, petals of flesh round it and glowing veins up it, on a
  * root; or a cluster of lights (five, and four small between them) on stalks, on a mound.
  */
-function nodeDesign(r) {
+export function nodeDesign(r) {
   const bulb = r.chance(0.5);
   const parts = bulb
     ? [spot(1.0, [0, 0, 0]), part('lip', 'ring', [1.15, 1.15, 0.2], [0, -0.3, 0], { rot: [Math.PI / 2, 0, 0], material: 'accent' })]
@@ -1475,7 +1476,7 @@ function hiveDesign(r) {
  * lit gullet is its one gun. The head turns on its gun mount (FLAK_MOUNT, as a flak gun's turret does), the gullet
  * craning up with it; the stalk and roots stay rooted.
  */
-function spitterDesign(r) {
+export function spitterDesign(r) {
   const tall = r.range(1.8, 2.6), y = 1.1 + tall + 0.7, up = [Math.PI / 2, 0, 0];
   const head = { pivot: 0 }, gullet = { pivot: 0, elevates: true };
   const parts = [
@@ -2240,7 +2241,7 @@ function scrapDesign(r) {
  * An ovarch's gland, its top facing out: an organ in a collar of flesh, its light under a see-through cap, held down by
  * four cords: one swollen bulb with three small lights round it, or a cluster of four lobes round a smaller one.
  */
-function glandDesign(r) {
+export function glandDesign(r) {
   const bulb = r.chance(0.5);
   const parts = [
     part('lip', 'ring', [1.7, 1.7, 0.36], [0, -0.28, 0], { rot: UPRIGHT, material: 'accent' }),

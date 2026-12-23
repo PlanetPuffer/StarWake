@@ -925,10 +925,23 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
 const STEP_ASKS = Object.freeze({
   shield: () => 'BREAK THE SHIELD', batteries: () => 'SILENCE THE BATTERIES', coolant: () => 'CUT THE COOLANT',
   control: () => 'KNOCK OUT ITS FIRE CONTROL', bay: (total) => (total > 1 ? 'WRECK ITS BAYS' : 'WRECK ITS BAY'),
+  root: () => 'BURN THE ROOT',
 });
 /** A step's name under the goal line (a Bastion's bays are its hangars). */
-const STEP_NAMES = Object.freeze({ shield: 'SHIELD', batteries: 'BATTERIES', coolant: 'COOLANT', control: 'FIRE CONTROL', bay: 'BAY' });
-const stepName = (id, total, design) => (id === 'bay' ? `${design === 'bastion' ? 'HANGAR' : 'BAY'}${total > 1 ? 'S' : ''}` : STEP_NAMES[id]);
+const STEP_NAMES = Object.freeze({ shield: 'SHIELD', batteries: 'BATTERIES', coolant: 'COOLANT', control: 'FIRE CONTROL', root: 'ROOT', bay: 'BAY' });
+/** What a design's bays are called. */
+const BAY_NAMES = Object.freeze({ meridian: 'BAY', bastion: 'HANGAR', hiveark: 'SAC' });
+/** The Hive-ark's own words for the steps and parts the capitals share (see hiveark.js). */
+const HIVE_WORDS = Object.freeze({
+  asks: Object.freeze({ shield: 'TEAR OUT ITS GLANDS', control: 'KILL ITS NERVE KNOT', bay: 'BURST ITS SACS' }),
+  steps: Object.freeze({ shield: 'GLANDS', control: 'NERVE KNOT' }),
+  marks: Object.freeze({ emitter: 'VEIL GLAND', firenode: 'NERVE KNOT', forge: 'HEART', engine: 'BLADDER' }),
+  next: Object.freeze({ emitter: 'GLAND', firenode: 'KNOT', bay: 'SAC', engine: 'BLADDER' }),
+});
+const stepName = (id, total, design) => {
+  if (id === 'bay') return `${BAY_NAMES[design]}${total > 1 ? 'S' : ''}`;
+  return (design === 'hiveark' && HIVE_WORDS.steps[id]) || STEP_NAMES[id];
+};
 
 /**
  * A capital raid's goal line from `raid` (the sim's raidStatus), '' with none: the section, the one job there and, of
@@ -940,7 +953,8 @@ export function raidGoal(raid) {
   if (raid.finisher?.over === 'finished') return `${CAPITAL_NAMES[raid.design]} BREAKING UP`;
   if (raid.crippled || !raid.job) return `${CAPITAL_NAMES[raid.design]} CRIPPLED`;
   const { name, id, down, total } = raid.job;
-  return `${name} · ${STEP_ASKS[id](total)}${total > 1 ? ` · ${down} OF ${total}` : ''}`;
+  const asks = (raid.design === 'hiveark' && HIVE_WORDS.asks[id]) || STEP_ASKS[id](total);
+  return `${name} · ${asks}${total > 1 ? ` · ${down} OF ${total}` : ''}`;
 }
 
 /**
@@ -964,6 +978,7 @@ export function nextGoal(part, job = nextJob(part)) {
 /** A raid's finisher's goal line (see finisher.js): the rings broken and the run's clock, or how the forge is hurt. */
 function finisherGoal({ kind, broken, run }) {
   if (kind === 'forge') return 'THE FORGE · HIT IT FROM INSIDE';
+  if (kind === 'maw') return 'THE MAW · HIT ITS HEART FROM CLOSE';
   const done = `${broken.filter(Boolean).length} OF ${broken.length}`;
   return run === null ? `THE RING RUN · FOLLOW THE LIGHT · ${done}` : `THE RING RUN · ${done} · ${clock(run)}`;
 }
@@ -979,8 +994,8 @@ export function raidSteps(raid) {
 }
 
 /** What a marked part is called (see capitalraid.js raidMarks). */
-const MARK_NAMES = Object.freeze({ emitter: 'EMITTER', terracegun: 'BATTERY', coolant: 'COOLANT LINE', firenode: 'FIRE CONTROL', coupling: 'COUPLING', forge: 'FORGE' });
-const markName = (part, design) => MARK_NAMES[part.role] ?? (design === 'bastion' ? 'HANGAR' : 'BAY');
+const MARK_NAMES = Object.freeze({ emitter: 'EMITTER', terracegun: 'BATTERY', coolant: 'COOLANT LINE', firenode: 'FIRE CONTROL', coupling: 'COUPLING', forge: 'FORGE', root: 'ROOT' });
+const markName = (part, design) => (design === 'hiveark' && HIVE_WORDS.marks[part.role]) || (MARK_NAMES[part.role] ?? BAY_NAMES[design]);
 
 /** Where on its ship a part stands, for one you cannot see: by the way it faces in the ship's frame (its bow is -z). */
 export function markSide(part) {
@@ -1002,13 +1017,13 @@ export function markLabel(part, distance, engaged, hidden = false) {
 
 /** What breaking the part marked NEXT gives, by its role. */
 const GIVES = Object.freeze({ emitter: 'OPENS THIS SECTION', terracegun: 'OPENS THIS SECTION', coolant: 'OPENS THIS SECTION',
-  firenode: 'SILENCES ITS GUNS', bay: 'FEWER SHIPS', engine: 'WEAKER BROADSIDES' });
+  firenode: 'SILENCES ITS GUNS', bay: 'FEWER SHIPS', engine: 'WEAKER BROADSIDES', root: 'THE SACS STAY GONE' });
 /** What a part marked NEXT is called, short. */
-const NEXT_NAMES = Object.freeze({ emitter: 'EMITTER', terracegun: 'BATTERY', coolant: 'COOLANT LINE', firenode: 'NODE', bay: 'BAY', engine: 'ENGINE' });
+const NEXT_NAMES = Object.freeze({ emitter: 'EMITTER', terracegun: 'BATTERY', coolant: 'COOLANT LINE', firenode: 'NODE', bay: 'BAY', engine: 'ENGINE', root: 'ROOT' });
 
 /** The NEXT mark's two lines: how far off it is (and, `hidden`, where on its ship), over what it is and what it gives. */
 export function nextLabel(part, distance, hidden = false) {
-  return { text: `NEXT ${Math.round(distance)}${hidden ? ` · ${markSide(part)}` : ''}`, sub: `${NEXT_NAMES[part.role]} · ${GIVES[part.role]}` };
+  return { text: `NEXT ${Math.round(distance)}${hidden ? ` · ${markSide(part)}` : ''}`, sub: `${(part.mount?.host.design === 'hiveark' && HIVE_WORDS.next[part.role]) || NEXT_NAMES[part.role]} · ${GIVES[part.role]}` };
 }
 
 /** A raid mark's label: its line's height in a window's keeping clear (its type as wide as a name's, LABEL_CHAR), how far it steps to get clear, and how many times. */

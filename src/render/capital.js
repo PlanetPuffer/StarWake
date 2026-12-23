@@ -18,6 +18,7 @@
 // shields wears a sleeve (see shield.js), a draw of its own. Where its last parts broke it burns (see breach.js), in the
 // draws it has.
 import * as THREE from 'three';
+import { HIVE_DETAIL, buildTendrils, createBreath, fleshPieces, tendrilMaterial } from './hiveark.js';
 import { addFill, FILL_FACING } from './fill.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../sim/capital.js';
@@ -29,7 +30,7 @@ import { FLAME, FLAME_WIDTH, easeFlame, flameLength, flameStretch } from './flam
 import { flameGeometry, flameMaterial } from './ships.js';
 import { createShield, ripplePoint, shieldMaterial, OWN_SHARE } from './shield.js';
 import { shielded } from '../sim/capitalraid.js';
-import { BAY_FAR, DEAD, LAYER, bayMaterial, boxBatch, buildBays, buildLamps, buildWindows, createLife, lampList, lifeUniforms, scatter as hash, sectionLit, windowMaterial } from './capitallife.js';
+import { BAY_FAR, DEAD, LAYER, bayMaterial, boxBatch, buildBays, buildLamps, buildWindows, createLife, lampList, lifeUniforms, scatter as hash, sectionLit, windowMaterial, LAMP } from './capitallife.js';
 import { craftLamps, layTraffic } from './capitaltraffic.js';
 
 const GLOW_BOOST = 2.2;
@@ -59,7 +60,7 @@ const _back = new THREE.Vector3();
 const _p = new THREE.Vector3();
 const _n = new THREE.Vector3();
 const _c = new THREE.Color();
-const PLATED = new Set(['spine', 'keep', 'keel', 'terrace', 'prong', 'sponson', 'deck', 'bulkhead', 'engine', 'bridge']);
+const PLATED = new Set(['spine', 'keep', 'keel', 'terrace', 'prong', 'sponson', 'deck', 'bulkhead', 'engine', 'bridge', 'oldhull']);
 const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
 
 /** How far behind its spot a capital ship of `length` is drawn with `left` seconds of its arrival to go. */
@@ -142,6 +143,8 @@ const spokeEnd = (spec) => spec.half[2] - LAYER;
 function solidPieces(spec, sides, colors) {
   const color = { core: colors.bay, spoke: colors.trim, engine: colors.trim, nozzle: colors.trim, bridge: colors.trim, turret: colors.gun, keel: colors.trim, forge: colors.forge }[spec.part] ?? colors.hull;
   if (spec.part === 'barrels') return barrelPieces(spec, sides, colors);
+  if (spec.part === 'flesh') return fleshPieces(spec, sides, colors);
+  if (spec.part === 'lips') return []; // drawn rounded, with its teeth (see hiveark.js)
   if (spec.part === 'spoke') return [seat(paint(block(spec.half[0], spec.half[1], spokeEnd(spec)), color), spec)];
   if (spec.part === 'core') return [seat(paint(block(spec.half[0], spec.half[1] - LAYER, spec.half[2] - LAYER), color), spec)];
   if (spec.type === 'box') return [seat(paint(block(...spec.half), color), spec)];
@@ -506,7 +509,7 @@ function fillPatch(shader) { // one function for every fill, so they share one p
   totalEmissiveRadiance += ( 0.25 + firelit ) * ( 1.0 - 0.75 * breach.x ) * ${FIRE_LIGHT} * 0.9 * breach.w + ${EMBER} * breach.z;`);
 }
 /** How much of its paint a fallen section keeps: the Bastion's graphite more, so it still reads as a hull. */
-const DEAD_PAINT = Object.freeze({ meridian: 0.3, bastion: 0.42 });
+const DEAD_PAINT = Object.freeze({ meridian: 0.3, bastion: 0.42, hiveark: 0.55 });
 function painted(material, fill, design, uniforms) {
   const { uCut, uDead, uTime, uBurning, uBreach, uBreachUp } = uniforms;
   material.userData.uniforms = { uCut, uDead, uTime, uBurning, uBreach, uBreachUp };
@@ -571,7 +574,7 @@ export function setFlames(group, length, radius, engines = null) {
 }
 
 /** What each design draws of its own: its markings, structure, lights and marker lamps. */
-const DETAIL = { meridian: MERIDIAN_DETAIL, bastion: BASTION_DETAIL };
+const DETAIL = { meridian: MERIDIAN_DETAIL, bastion: BASTION_DETAIL, hiveark: HIVE_DETAIL };
 
 /**
  * A capital ship's mesh from its plan at `quality` ('high' or 'low'), in its plan's colours: its `hull`, its `lights`,
@@ -608,16 +611,11 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   windows.name = 'windows';
   windows.renderOrder = -2; // after all that is solid, before any smoke (-1, see effects.js) or glow, which lie over it
   // Without parts, what moves round it rides in the same mesh (see capitaltraffic.js), posed far from where it is built.
-  const bays = buildBays(plan, pd, high, !pd), traffic = boxBatch();
-  if (pd) layTraffic(traffic, plan, high);
-  const inside = new THREE.Mesh(pd ? mergeGeometries([bays, ...traffic.out]) : bays, bayMaterial(uniforms));
-  inside.name = 'bays';
-  inside.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), ship.hull.reach + 100); // its breaches' crews and its traffic may be anywhere round it
-  const near = new THREE.LOD(); // its bays' insides, a few pixels from far off
-  near.addLevel(inside, 0);
-  near.addLevel(new THREE.Object3D(), BAY_FAR);
-  const lamps = buildLamps([...(pd ? craftLamps(plan, high, hash) : firePoints(quality, hash)), ...lampList(plan, ship.hull, detail.lamps(plan), quality)], uniforms, ship.hull.reach);
-  group.add(hull, lights, windows, near, lamps);
+  // A living one has no bays' insides, craft, crews or running lights (see gen/hiveplan.js): its tendrils instead.
+  const marks = detail.lamps(plan);
+  const running = plan.living ? marks.map((pos) => ({ pos, kind: LAMP.marker, color: colors.marker, size: 2.4, phase: 0, bay: -1 })) : lampList(plan, ship.hull, marks, quality);
+  const lamps = buildLamps([...(!pd ? firePoints(quality, hash) : plan.living ? [] : craftLamps(plan, high, hash)), ...running], uniforms, ship.hull.reach);
+  group.add(hull, lights, windows, plan.living ? tendrils(plan, quality) : bayInsides(plan, pd, high, uniforms, ship.hull.reach), lamps);
   const doors = plan.doors.length ? doorMesh(plan, uniforms) : null;
   if (doors) group.add(doors);
   const flames = flameMesh(plan);
@@ -627,6 +625,26 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   if (doors) setDoors(group, plan.doors.map(() => 0));
   setFlames(group, FLAME.top, ship.hull.reach); // at its cruise until the view reads its speed
   return group;
+}
+
+/** Its bays' insides, a few pixels from far off; without parts, what moves round it rides in the same mesh (see capitaltraffic.js). */
+function bayInsides(plan, pd, high, uniforms, reach) {
+  const bays = buildBays(plan, pd, high, !pd), traffic = boxBatch();
+  if (pd) layTraffic(traffic, plan, high);
+  const inside = new THREE.Mesh(pd ? mergeGeometries([bays, ...traffic.out]) : bays, bayMaterial(uniforms));
+  inside.name = 'bays';
+  inside.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), reach + 100); // its breaches' crews and its traffic may be anywhere round it
+  const near = new THREE.LOD();
+  near.addLevel(inside, 0);
+  near.addLevel(new THREE.Object3D(), BAY_FAR);
+  return near;
+}
+
+/** A living capital's tendrils, swaying (see hiveark.js). */
+function tendrils(plan, quality) {
+  const mesh = new THREE.Mesh(mergeGeometries(buildTendrils(plan, quality)), tendrilMaterial());
+  mesh.name = 'tendrils';
+  return mesh;
 }
 
 /**
@@ -734,10 +752,12 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
   function add(cap, quality) {
     const mesh = buildCapitalMesh(cap.plan, quality, !cap.parts);
     root.add(mesh);
-    const shield = !atRest && cap.parts && cap.plan.rings.length ? createShield(cap) : null;
+    const shield = !atRest && cap.parts && (cap.plan.rings.length || cap.plan.veil) ? createShield(cap) : null;
+    const breath = !atRest && cap.plan.maw ? createBreath(cap.plan.colors.vein) : null;
+    if (breath) mesh.add(breath.mesh);
     if (shield) mesh.add(shield.mesh);
     drawn.set(cap.id, {
-      shield,
+      shield, breath,
       cap, mesh, life: createLife(cap, mesh.userData.uniforms, { atRest }), flame: flameLength(cap.flight.velocity.length(), 0, CRUISE), seen: null, engines: null, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
       streaks: null, carry: [0, 0, 0], left: null, // the view's time it jumped away (see sim/finisher.js)
     });
@@ -781,6 +801,12 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
         if (!cap.alive) continue;
         d.life.step(sim, time, quality, pulse);
         d.shield?.step(dt, time, cap.side === sim.ship?.side ? OWN_SHARE : 1);
+        if (cap.plan.living) {
+          const sway = mesh.getObjectByName('tendrils').material.userData.uSway;
+          if (!cap.crippled) sway.value = time; // crippled, it drifts, limp
+          mesh.userData.lights.color.setScalar(GLOW_BOOST * (cap.crippled ? 0.35 : 0.85 + 0.25 * Math.sin(time * 1.3))); // its veins pulse, slowly, and dim
+          d.breath?.set(sim.finisher?.cap === cap && !sim.finisher.over ? sim.finisher.time : null);
+        }
         mesh.position.lerpVectors(d.prevPos, cap.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(d.prevQuat, cap.flight.quaternion, alpha);
         if (cap.doors.length) setDoors(mesh, cap.doors.map((door) => door.swing)); // each door as far open as the sim has it
@@ -810,7 +836,7 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
           _back2.copy(d.cap.flight.quaternion).invert();
           _hit.copy(ev.pos).sub(d.cap.flight.position).applyQuaternion(_back2);
           _eye.copy(sim.player.flight.position).sub(d.cap.flight.position).applyQuaternion(_back2);
-          d.shield.hit(ripplePoint(_hit, _eye, part.mount.section, _hit));
+          d.shield.hit(ripplePoint(_hit, _eye, part.mount.section, _hit, d.cap.plan.veil));
         }
       }
       if (ev.type === 'ringTorn' && drawn.has(ev.id)) {

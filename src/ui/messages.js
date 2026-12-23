@@ -25,7 +25,7 @@ import { SIDE_MARKS, markKey } from './sidemarks.js';
 
 export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', leviathan: 'LEVIATHAN', ringfort: 'RINGFORT', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
 /** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
-export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION' };
+export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION', hiveark: 'HIVE-ARK' };
 /** The counts a capital raid's cards say in words. */
 const COUNT_WORDS = Object.freeze({ 2: 'two', 3: 'three', 6: 'six', 7: 'seven', 8: 'eight' });
 /** What a boss's next phase changes, said on its bar. */
@@ -514,14 +514,19 @@ export function messageFor(ev, sim) {
     case 'sectorClear': return clearMessage(ev);
     case 'capitalRaid': return { centre: chapter('CAPITAL RAID', { over: whereText(sim), under: CAPITAL_NAMES[ev.design] }) };
     case 'alarm': return { centre: turning('SCRAMBLE', { style: 'danger', under: `${COUNT_WORDS[ev.count]} fighters from its bays` }) };
-    case 'sectionShield': return { centre: turning('SHIELD DOWN', { under: 'its guns answer to one node, under the ring' }) };
+    case 'sectionShield':
+      return { centre: turning('SHIELD DOWN', { under: sim.raidStatus?.()?.design === 'hiveark' ? 'its spitters answer to one nerve knot' : 'its guns answer to one node, under the ring' }) };
+    case 'rootExposed': return { news: news('good', 'SAC BURST · BURN ITS ROOT') };
+    case 'rootBurned': return { news: news('good', 'ROOT BURNED · GONE FOR GOOD') };
+    case 'sacRegrown': return { news: news('bad', 'THE SACS GREW BACK', { key: 'sacRegrown' }) };
     case 'finisherOpen':
       // Heavier than a turning point: it is what to do now, and the ship is counting down to its jump.
-      return { centre: ev.kind === 'rings' ? turning('RINGS OVERLOAD', { under: 'break the coupling in each ring as you pass', weight: DANGER })
+      if (ev.kind === 'rings') return { centre: turning('RINGS OVERLOAD', { under: 'break the coupling in each ring as you pass', weight: DANGER }) };
+      return { centre: ev.kind === 'maw' ? turning('THE MAW GAPES', { style: 'danger', under: 'hit its heart between its breaths', weight: DANGER })
         : turning('FORGE OPEN', { style: 'danger', under: 'fly between the fires', weight: DANGER }) };
     case 'relight': return { news: news('bad', 'THE COUPLINGS RELIGHT · GO AGAIN', { key: 'relight' }) };
     case 'capitalFinished': return { news: news('money', `${CAPITAL_NAMES[ev.design]} DESTROYED · +${scoreText(ev.pay)}`, { ends: true }) };
-    case 'capitalJumpOut': return { news: news('plain', `${CAPITAL_NAMES[ev.design]} JUMPED AWAY`, { ends: true }) };
+    case 'capitalJumpOut': return { news: news('plain', `${CAPITAL_NAMES[ev.design]} ${ev.design === 'hiveark' ? 'SLIPPED' : 'JUMPED'} AWAY`, { ends: true }) };
     case 'sectionDark':
       return { centre: turning(`${sectionWord(ev.name)} DARK`, { under: `${ev.count === 1 ? 'one section' : `${COUNT_WORDS[ev.count]} sections`} of three` }) };
     case 'fighterDocked': return ev.first ? { news: news('plain', 'FIGHTER DOCKING · IT RETURNS REPAIRED') } : null;

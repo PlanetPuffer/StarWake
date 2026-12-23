@@ -149,7 +149,7 @@ export function createPods(sim, root) {
   mesh.visible = false;
   root.add(mesh);
 
-  for (const plan of Object.values(CAPITAL_PLANS)) hatches(plan); // found as the view is built, not as a ship falls
+  for (const plan of Object.values(CAPITAL_PLANS)) if (!plan.living) hatches(plan); // found as the view is built, not as a ship falls
   const ships = new Map(); // a capital's id → { due (when its next goes), falling, sent (since crippled), n (all told) }
   const _at = new THREE.Vector3(), _way = new THREE.Vector3();
   let time = 0, last = -Infinity;
@@ -182,6 +182,7 @@ export function createPods(sim, root) {
       time = sim.time;
       const limit = MAX_PODS[quality] ?? max, every = POD_LIFE / limit;
       for (const cap of sim.capitals) {
+        if (cap.plan.living) continue; // nobody aboard to get away
         const falling = Boolean(cap.core || cap.breakup);
         if (!falling && !cap.crippled) continue;
         let s = ships.get(cap.id);

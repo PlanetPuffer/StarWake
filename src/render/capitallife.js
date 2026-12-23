@@ -57,6 +57,7 @@ const FLICKER_RATE = 11; // a damaged section's flicker, steps a second
 export const LOOKS = Object.freeze({
   meridian: Object.freeze({ rows: 4.8, pitch: 2.3, rooms: 0.74, glass: 0.22, shutter: 0.6, tint: 0xcfe2ff, share: 0.3, glow: 1.05, shutting: 2 }),
   bastion: Object.freeze({ rows: 5.4, pitch: 2.4, rooms: 0.8, glass: 0.4, shutter: 0.9, tint: 0xff9a62, share: 0.09, glow: 1.5, shutting: 3 }),
+  hiveark: Object.freeze({ rows: 6, pitch: 3, rooms: 0.12, glass: 0.18, shutter: 0.6, tint: 0x9fe8c8, share: 0.4, glow: 0.7, shutting: 3 }), // a few, on the old bridge
 });
 
 /** A fixed scatter in [0, 1) for `i`: no stream, the same every build. */
@@ -277,6 +278,12 @@ const WINDOWS = Object.freeze({
     for (const [k, r] of plan.rings.entries()) for (const end of [1, -1]) {
       for (const [angle, length] of [[0.55, 76], [3.5, 46]]) arc(r.z + end * r.half, end, r.inner + 18, angle + k * 1.9, length, 3);
     }
+  },
+
+  hiveark(plan, flat) {
+    const bridge = plan.solids.find((s) => s.part === 'bridge'), [, by, bz] = bridge.center, [bx, bh] = bridge.half;
+    for (const side of [1, -1]) flat(side * bx, by + bh - 14, bz, side, 0, 30, 2, true);
+    flat(0, by + bh - 14, bz - bridge.half[2], 0, -1, 24, 2, true);
   },
 
   bastion(plan, flat) {
@@ -759,7 +766,7 @@ export function createLife(cap, uniforms, { atRest = false } = {}) {
   const fallRank = order((i) => Math.abs(mid(i) - cap.plan.core[2]) + i * 1e-3);
   const hurt = new Uint8Array(SECTIONS); // the sections with a part down
   const breaches = createBreaches(cap, uniforms);
-  const traffic = cap.parts ? null : createTraffic(cap, uniforms); // one carrying its parts shows no craft (§5.1)
+  const traffic = cap.parts || cap.plan.living ? null : createTraffic(cap, uniforms); // one carrying its parts shows no craft (§5.1)
   let last = null, crippledAt = null, fallenAt = null;
   const deadAt = [null, null, null]; // when each of its sections fell
   const life = {

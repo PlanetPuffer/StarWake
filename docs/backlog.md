@@ -1910,3 +1910,10 @@ it), and add new deferred findings here in the PR that defers them.
 - The maelstrom wins 0 to 2 of 24 at sectors 8 to 20 against a scripted pilot taking half of every hit, with or without
   the growth.
 - The ringfort's far mines are drawn up to 1.7 times their size; their reach is not. An ordinary mine is still dark.
+
+## Hive-ark, PR 1
+
+- Its arrival, roots and maw reuse existing sounds (spec §5 asks for its own groan, tearing pop and hiss).
+- Its bladders do not swell and squeeze, and its sacs do not pulse (spec §1): only the veins and tendrils move.
+- `tests/tools/finisher.mjs` has a scripted pilot that never waits out the maw's breath, so its damage figure for the
+  ark is the worst case.

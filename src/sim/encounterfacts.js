@@ -23,7 +23,8 @@ import { bossPay, capitalPay } from './bosspay.js';
 import { CLING } from './cloud.js';
 import { SEAL_TIME } from './staying.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
-import { CAPITALS, CAPITAL_RAID_FROM, REPAIR_TIME } from './capitalraid.js';
+import { ROOT_TIME } from './hiveark.js';
+import { RAIDED, CAPITAL_RAID_FROM, REPAIR_TIME } from './capitalraid.js';
 import { DOOR_HOLD } from './capitaldoors.js';
 import { SIDES, ownSide } from './sides.js';
 import { SATELLITE_COUNTS, SATELLITE_MIDDLE } from '../gen/satellites.js';
@@ -256,6 +257,10 @@ const ENTRIES = {
     name: 'Bastion', description: `The Hegemony's capital ship, ${CAPITAL_PLANS.bastion.length} long: a terraced fortress with a forge glowing at its heart. Its hull takes no harm, but its parts break. It carries a complement of fighters and takes its hurt ones back in to repair them, through hangar bays behind armoured doors: a bay behind its shut door takes no damage. A door opens to launch fighters or take one in, and stays open about ${DOOR_HOLD} s. It falls in three sections, in any order: in each of its works, silence the two terrace batteries (which jams its doors open), knock out its fire control, then wreck its hangars (a sponson\'s two burn together); in the canyon, cut the two coolant lines, then its fire control. With all three down it is crippled and the sector is yours. Then it tries to jump: hit its forge from close by and it breaks up for a finishing bonus; let it go and you lose nothing.`,
     tip: `A terrace battery destroyed jams both doors of the bays below it open. The batteries fire explosive shells and the point defence kinetic shells that burst beside you, but a gun cannot fire low along the hull: fly close over it. A fighter that limps home is back in ${REPAIR_TIME} s, whole.`,
   },
+  hiveark: {
+    name: 'Hive-ark', description: `The Bloom's capital ship, ${CAPITAL_PLANS.hiveark.length} long: an old human capital two-thirds buried in the Bloom's flesh. Its hull takes no harm, but its parts break. Spitters are its guns, its sacs burst out skimmers, and its hurt ones fly into the maw at its bow to mend. It falls in three sections, in any order: tear out a section's two veil glands, kill its nerve knot, then burst its sacs (a pair bursts together). A burst sac bares a root for ${ROOT_TIME} s: burn it, or the pair grows back. With all three down it is crippled and the sector is yours. Then its maw gapes: hit the heart down its throat from close by, between its breaths, and it breaks up for a finishing bonus; let it go and you lose nothing.`,
+    tip: 'Keep your guns on the socket as the sac bursts: the root is there at once, and gone soon after. A gland and a knot never grow back.',
+  },
   ironmaw: {
     name: 'Ironmaw', description: 'The biggest thing out here: a mining engine with a railgun on its back. It lumbers after you, turning its front onto you. Its capacitor banks light one by one down its spine as its rail charges; with the last lit it locks onto where you will be, its line showing, and fires one huge shot that nearly kills. Shock machines ride its flanks and back, pulsing waves that hurt and shove you and set off missiles early; it launches them to hunt you, more as it is hurt. Its prow is a thresher: two saw rings that hurt to touch, each throwing a blade that curves out to where you will be and comes back; between them an intake that pulls you, rocks, wreckage and drops into its maw, where it chews them up and spits them back as a blast of shrapnel, harder for what it has chewed; the drops it took spill out again when it dies. Nearly broken, its jaws unlock: they open glowing, then slam shut on whatever is before them.',
     tip: 'It is armoured while a vent in its belly stands. Break its banks: each one lost slows the charge, and with none left it cannot fire. When the line shows, change course hard, or put a rock between you. Boost away from a machine whose dish glows, or shoot it first; and fire missiles past its waves, not through them. Keep off its front: cruise out of the intake\'s pull, change course as the blades fly, and get out from before its jaws when they open. Shoot a gear on its flank to jam the saw or the jaws it drives for a few seconds.',
@@ -293,6 +298,7 @@ const ENTRIES = {
   firenode: { name: 'Fire control', description: "The node that aims a section's small guns. Destroying it silences them at once." },
   coupling: { name: 'Coupling', description: "One in each of the Meridian's rings once it is crippled and about to jump. Break all three and the ship breaks up." },
   forge: { name: 'Forge', description: "The Bastion's heart, open once it is crippled and about to jump. Only fire from close by harms it, between columns of flame; destroy it and the ship breaks up." },
+  root: { name: 'Root', description: `Bared in the Hive-ark's flank where a sac burst, for ${ROOT_TIME} s. Burned, its pair of sacs is gone for good; left, they grow back.` },
   coolant: { name: 'Coolant line', description: "One of the two lines that cool the Bastion's forge, on the walls of its canyon. Both cut, only the canyon's fire control is left to break." },
   emitter: { name: 'Shield emitter', description: "One of the pair on each of its rings. While one stands, the turrets, bays and fire control of that ring's section of the hull take no damage." },
   vent: { name: 'Vent', description: "A weak point set into a boss's hull. Destroying it tears into the hull." },
@@ -389,8 +395,8 @@ function foundOf(id, section) {
     return { from: 1, places: ['Every environment', `Most in a ${ENVIRONMENT_NAMES[byCount[0]].toLowerCase()}, fewest in a ${ENVIRONMENT_NAMES[byCount.at(-1)].toLowerCase()}`, 'Twice as many in a salvage field'] };
   }
   if (section === 'Capital ships') {
-    const side = Object.keys(CAPITALS).find((s) => CAPITALS[s] === id);
-    return { from: CAPITAL_RAID_FROM, places: [`A capital raid in ${SIDES[side].short} space, rare and solo: a pilot whose rival it is meets it`] };
+    const side = Object.keys(RAIDED).find((s) => RAIDED[s] === id);
+    return { from: CAPITAL_RAID_FROM, places: [`A capital raid in ${SIDES[side].short} space, rare and solo: ${side === 'bloom' ? 'a Compact or Hegemony pilot meets it' : 'a pilot whose rival it is meets it'}`] };
   }
   if (section === 'Bosses') {
     const from = sectorsWhere((s) => bossPool(s).includes(id))[0];

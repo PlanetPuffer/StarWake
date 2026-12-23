@@ -270,6 +270,9 @@ function route(ev) {
     case 'capitalCrippled': audio.explosion(3, falloff(ev.pos)); break;
     case 'finisherOpen': audio.bossAlarm(); break;
     case 'ringTorn': audio.explosion(2, falloff(ev.pos)); break;
+    case 'capitalRaid': if (ev.design === 'hiveark') audio.lungeTell(CAPITAL_ARRIVAL); break; // the Hive-ark groans as it comes
+    case 'rootExposed': audio.sacBurst(falloff(ev.pos)); break;
+    case 'rootBurned': case 'sacRegrown': audio.spray(); break;
     case 'capitalFinished': audio.explosion(3); break;
     case 'capitalJumpOut': audio.warp(); break;
     case 'bossWarning': audio.bossAlarm(); break;
