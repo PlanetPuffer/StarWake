@@ -2062,7 +2062,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Hive-ark, PR 2
 
-- The Hive-ark's brood shop: what the hangar command's buying of ships is for a Bloom pilot, in the maw.
 - The home ark's skimmers fire seldom: they fly as darts do, and break off before most shots at a slow mover.
 - The home ark's sacs do not show a skimmer budding before it leaves.
 

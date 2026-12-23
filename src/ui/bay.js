@@ -155,6 +155,7 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, 
       o.b.hidden = !sold;
       if (sold) o.show(sold);
     }
+    orderRow.classList.toggle('one', model.orders.length === 1); // a lone order takes the row, its words on one line
     pilots = model.pilots;
     showPilot();
   }

@@ -284,6 +284,7 @@ test("the maw's Send out: Regrow alone under key 7, with no way to fly and nobod
   assert.deepEqual(['fighters', 'elite', 'bombers', 'pilot', 'next'].map((a) => act(a).hidden), [true, true, true, true, true]);
   assert.equal(root.querySelector('.bay-ways').hidden, true);
   assert.equal(root.querySelector('.bay-hire').hidden, true);
+  assert.ok(root.querySelector('.bay-orders').classList.contains('one'), 'the lone order takes the row');
   for (const n of [4, 5, 6, 8, 9]) bay.key(key(`Digit${n}`));
   assert.deepEqual(calls, [], 'the keys of what a maw does not sell do nothing');
   bay.key(key('Digit7'));
@@ -296,6 +297,7 @@ test("the maw's Send out: Regrow alone under key 7, with no way to fly and nobod
   bay.update(model({ send: sending(false) }));
   bay.key(key('Digit7'));
   assert.equal(act('regrow').hidden, true, 'a navy bay sells none');
+  assert.ok(!root.querySelector('.bay-orders').classList.contains('one'));
   assert.equal(calls.at(-1), 'send:bombers:with');
 });
 

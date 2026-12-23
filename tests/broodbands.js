@@ -131,6 +131,10 @@ export const REGROWN_AT = Object.freeze([0, 1, 2, 3].flatMap((w) => [[w, w], [w,
 /**
  * Every band in a home sector with the Hive-ark that `attacker`'s navy attacks, with every brood, whichever of it falls and is
  * bought back in the wave it fell in, each wave, in every fit, the brood landing what was measured and REGROWN_PRESENCE of it.
+ * Back at once, every band holds. Back a wave later, the wave flown short is the fall's own doing: alone, never bought back,
+ * it takes a sector past the attrition ceiling with a small brood (the measured fire already counts the falls of an ordinary
+ * sector, so a fall on top is a worse one than most). There every other band holds, and each ceiling does or the refill
+ * leaves the sector no harder than the same fall without it.
  */
 export function regrowBands(attacker) {
   const held = heldAt(`home-${attacker}`).find((h) => h.mix.capital);
@@ -143,12 +147,20 @@ export function regrowBands(attacker) {
           const of = (s, player) => regrownIn(s, player, h, { brood, lost, presence }, lift);
           return { of: sectors.map((s) => ({ s, stock: of(s, stock), maxed: of(s, maxed) })), gunned: of(12, gunned) };
         });
-        for (const at of REGROWN_AT) {
-          const when = ({ of }) => of.map((r) => ({ s: r.s, stock: r.stock(...at), maxed: r.maxed(...at) }));
+        for (const [fell, back] of REGROWN_AT) {
+          const when = ({ of }, till = back) => of.map((r) => ({ s: r.s, stock: r.stock(fell, till), maxed: r.maxed(fell, till) }));
+          const late = back > fell;
           try {
-            holdsShapes(when(boss), boss.gunned(...at), when(fin), fin.gunned(...at), base);
+            holdsShapes(when(boss), boss.gunned(fell, back), when(fin), fin.gunned(fell, back), base, 6, { ceilings: late ? false : BANDS });
+            if (late) {
+              const never = when(boss, Infinity);
+              for (const { s, maxed } of when(boss)) for (const of of ['attrition', 'killTime']) {
+                const ceiling = (s <= BANDS.clear.last ? BANDS.clear : BANDS.deep)[of] * base[of];
+                assert.ok(maxed[of] <= Math.max(ceiling, never[s - 1].maxed[of]), `sector ${s}: ${of} past its ceiling, and past the fall's own without a refill`);
+              }
+            }
           } catch (e) {
-            e.message = `${fit}, a ${lost} fallen ${at[0]} waves in, back at ${at[1]}, landing ${presence}: ${e.message}`;
+            e.message = `${fit}, a ${lost} fallen ${fell} waves in, back at ${back}, landing ${presence}: ${e.message}`;
             throw e;
           }
         }
