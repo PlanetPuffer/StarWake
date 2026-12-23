@@ -12,6 +12,7 @@ import { playerLook } from '../src/gen/playerlook.js';
 import { REARM_PRICE, hullPointPrice, landingFactor, rearmPrice } from '../src/sim/landing.js';
 
 import { RANK_TITLES, SIDE_IDS, STANDING_RANKS } from '../src/sim/sides.js';
+import { halfAt } from '../src/gen/shipplan.js';
 import { SHIPS, mergeProgress, shipStats, startingProgress } from '../src/sim/progress.js';
 
 const NONE_TAKEN = { callsigns: [], spots: [] };
@@ -225,6 +226,8 @@ test('a bar a finished nemesis is painted on your ship: six at most, on its left
       assert.equal(look.plan.radius, plain.plan.radius);
       assert.deepEqual(look.palette, plain.palette);
       assert.ok(on.every((p) => Math.hypot(...p.pos) < look.plan.radius), `${at}: on the ship`);
+      const hull = look.plan.parts.find((p) => p.kind === 'hull');
+      assert.ok(on.every((p) => p.pos[0] !== 0 || halfAt(hull, p.pos[2])[0] >= p.size[0] / 2 - 0.01), `${at}: no wider than the hull there`);
       assert.ok(on.every((p) => p.size[2] >= 0.03), `${at}: ${on[0].size[2]} deep`);
       for (let i = 1; i < n; i++) assert.ok(on[i].pos[2] - on[i - 1].pos[2] > on[i].size[2] * 1.2, `${at}: apart`);
     }

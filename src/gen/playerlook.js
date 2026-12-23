@@ -30,7 +30,7 @@ const BAR = Object.freeze({ wide: 0.44, tall: 0.05, deep: 0.09, apart: 0.2, most
 /** A wing with this much of it clear, front to back, takes them all at a size that reads. */
 const ROOM = 0.8;
 
-/** Where part `p` begins and ends along the ship at `x`: a plate's outline there, else its whole length. */
+/** Where part `p` begins and ends along the ship at `x`: a plate's outline there, else its length as far as it is that wide. */
 function chordAt(p, x) {
   const zs = [];
   if (p.outline) {
@@ -38,7 +38,11 @@ function chordAt(p, x) {
       const [bx, bz] = p.outline[(i + 1) % p.outline.length], t = (x - p.pos[0] - ax) / (bx - ax);
       if (t >= 0 && t <= 1) zs.push(p.pos[2] + az + t * (bz - az));
     });
-  } else zs.push(p.pos[2] - p.size[2] / 2, p.pos[2] + p.size[2] / 2);
+  } else {
+    const [taper] = p.taper ?? [1], share = (2 * Math.abs(x - p.pos[0])) / p.size[0]; // of its width at the stern, where it is widest
+    const from = share > taper ? (share - taper) / (1 - taper) : 0;
+    zs.push(p.pos[2] + (from - 0.5) * p.size[2], p.pos[2] + p.size[2] / 2);
+  }
   return [Math.min(...zs), Math.max(...zs)];
 }
 
