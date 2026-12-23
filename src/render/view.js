@@ -1,7 +1,8 @@
-// Mirrors the sim into the Three.js scene: a sector's world round its actors (see actors.js). Call beforeStep()
+// Mirrors the sim into a Three.js scene of its own: a sector's world round its actors (see actors.js). Call beforeStep()
 // before every sim step so ships can be interpolated between steps; frame() drains the sim's events, turns them into
-// visuals and returns them for HUD and audio.
+// visuals and returns them for HUD and audio. A sector is made in steps (buildView), so the jump to it can go on moving.
 import * as THREE from 'three';
+import { inOneGo } from '../core/steps.js';
 import { createBackdrop } from './backdrop.js';
 import { createPlanet, createStar } from './bodies.js';
 import { createAsteroids } from './asteroids.js';
@@ -25,26 +26,39 @@ import { createSurfaceWorld } from './surface.js';
 import { createLandmark } from './landmarks.js';
 import { createBurnerFlames } from './burners.js';
 import { createHazards } from './hazards.js';
-import { createWarpTunnel } from './warptunnel.js';
 import { createWeather } from './weather.js';
+import { COVER_ORDER } from './warptunnel.js';
+import { forwardOf } from '../sim/flight.js';
 
 const BOOST_SMOOTH = 6;
+const AT_REST = Object.freeze({ cover: 0, rush: 0, pull: 0, back: 0 }); // no jump under way (see jump.js jumpLook)
 
 /**
  * Space round the sector under `root`: the starfield, the nebula's fog and clouds, the planets and star and their
- * light, the rocks, the hulks and the dust. `update(time, camera)` each frame; `dispose()` frees them.
+ * light, the rocks, the hulks and the dust, made in steps (see buildView). `update(time, camera)` each frame; `dispose()`
+ * frees them.
  */
-function createSpaceWorld(sim, root, gfx) {
-  const { scene } = gfx;
+function* buildSpaceWorld(sim, root, scene, gfx) {
   const backdrop = createBackdrop(sim.plan.nebula, sim.seed);
   root.add(backdrop.object);
+  yield;
   const { fog } = sim.plan;
   scene.fog = fog ? new THREE.FogExp2(fog.color, fog.density) : null;
   const clouds = createClouds(sim.plan.clouds, sim.plan.nebula.colors);
   root.add(clouds.object);
-  const planets = sim.plan.planets.map((p) => createPlanet(p, sim.plan.star.pos));
-  for (const planet of planets) root.add(planet.object);
-  const kept = [backdrop, ...planets], forget = kept.map((body) => gfx.bake(body.bake)); // their noise, drawn once
+  yield;
+  const planets = [];
+  for (const p of sim.plan.planets) {
+    const planet = createPlanet(p, sim.plan.star.pos);
+    planets.push(planet);
+    root.add(planet.object);
+    yield;
+  }
+  const kept = [backdrop, ...planets], forget = [];
+  for (const body of kept) {
+    forget.push(gfx.bake(body.bake)); // its noise, drawn once
+    yield;
+  }
   const star = createStar(sim.plan.star);
   root.add(star.object);
 
@@ -56,12 +70,14 @@ function createSpaceWorld(sim, root, gfx) {
 
   const asteroids = createAsteroids(sim);
   root.add(asteroids.object);
+  yield;
   const satellites = createSatellites(sim);
   root.add(satellites.object);
   const wrecks = createWrecks(sim.plan.wrecks, sim.derelictHulks);
   root.add(wrecks.object);
   const dust = createSpaceDust();
   root.add(dust.object);
+  yield;
   return {
     update(time, camera) {
       backdrop.object.position.copy(camera.position);
@@ -80,29 +96,37 @@ function createSpaceWorld(sim, root, gfx) {
       wrecks.dispose();
       clouds.dispose();
       dust.dispose();
-      scene.fog = null;
     },
   };
 }
 
-export function createView(sim, gfx) {
-  const { scene, camera } = gfx;
+/**
+ * The view of `sim`, made in steps: a generator that yields between them and returns the view, with nothing compiled and
+ * not yet on screen (see `enter`), so another can go on drawing meanwhile.
+ */
+export function* buildView(sim, gfx) {
+  const { camera } = gfx;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x000000);
   const root = new THREE.Group();
   scene.add(root);
-  scene.add(camera);
 
-  const world = sim.terrain ? createSurfaceWorld(sim, root, scene) : createSpaceWorld(sim, root, gfx);
+  const world = sim.terrain ? createSurfaceWorld(sim, root, scene) : yield* buildSpaceWorld(sim, root, scene, gfx);
+  yield;
   const landmark = sim.landmark ? createLandmark(sim, root, world.look) : null;
   const hazards = sim.hazards ? createHazards(sim, root, scene) : null;
   const burners = sim.landing ? createBurnerFlames(sim, root, sim.landing.most) : null;
   const weather = sim.terrain ? createWeather(sim.terrain, sim.seed) : null; // a surface's air; space has its dust
   if (weather) root.add(weather.object);
+  yield;
   const actors = createActors(sim, root);
   const { effects, poseOf } = actors;
+  yield;
   const capitals = createCapitals(sim, root, effects);
   const capitalFight = createCapitalFight(sim, root, effects, capitals);
   const scramble = createScramble(sim, root, poseOf);
   const finisher = createFinisherView(sim, root);
+  yield;
   const gate = createGate();
   root.add(gate.object);
   const pickups = createPickups(sim.pickups.length);
@@ -111,10 +135,10 @@ export function createView(sim, gfx) {
   const decoy = createDecoy();
   root.add(decoy.object);
   const streaks = createSpeedStreaks();
-  camera.add(streaks.object);
-  const tunnel = createWarpTunnel();
-  camera.add(tunnel.object);
+  scene.add(streaks.object); // on the camera once this view is on screen
   let warping = false;
+  let alone = false; // in the tunnel, the sector out of sight
+  const heading = forwardOf(sim.player.flight.quaternion, new THREE.Vector3()); // the way your ship came in, and then the way it goes out
 
   const rig = createChaseRig();
   let boostT = 0;
@@ -137,30 +161,93 @@ export function createView(sim, gfx) {
     }
   }
 
-  // Compile every material now, hidden effects and enemy hulls included, so the first enemy, shot, hit, missile or
-  // blast of the sector compiles no shader mid-fight (a compile can stall a frame for a long while on some systems);
-  // and build the wild creatures' shapes, for the same reason.
+  // What the first enemy, shot, hit, missile or blast of the sector will need is made now, not mid-fight: the wild
+  // creatures' shapes, and a hull of each kind for its materials to be compiled with the rest (see createView, warmUp).
   warmCreatures();
   const swatches = rimSwatches();
   root.add(swatches.object);
-  gfx.compile();
+  yield;
 
-  function warpFrame(dt, aimQuaternion) {
+  let early = []; // the events of `settle`, for the first frame to return
+
+  /** Everything placed as the sim stands, `alpha` of the way through its step, and the camera; returns the sim's events. */
+  function place(dt, alpha, aimQuaternion, shake, jump) {
+    const events = actors.sync(dt, alpha, time, gfx.quality);
+    capitals.sync(alpha, gfx.quality, time); // before its arrival's flash is handled below
+    for (const ev of events) handle(ev);
+    capitalFight.sync(dt, gfx.quality, camera.position);
+
+    const player = sim.player;
+    const p = actors.meshOf(player);
+    boostT += ((player.alive && player.flight.boosting ? 1 : 0) - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
+    const outside = sim.opening?.phase === 'warp' ? player.landing.cap : null; // a fleet battle's opening: your capital seen dropping out of warp
+    if (p) p.visible = player.alive && !outside; // aboard it, out of sight until the cut to its bay
+    if (outside) {
+      const foe = sim.capitals.find((c) => c !== outside) ?? outside;
+      openingShot(camera, outside.flight.position, outside.flight.quaternion, outside.plan.length, foe.flight.position);
+    } else if (player.alive && p) {
+      if (jump.back > 0) { // dropping out of the jump, your wing with you: only the drawing, as any ship's arrival (see arrival.js)
+        p.position.addScaledVector(heading, -jump.back);
+        for (const mate of sim.wing) actors.meshOf(mate)?.position.addScaledVector(heading, -jump.back);
+      }
+      updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
+      shakeCamera(camera, shake, time);
+    }
+
+    scramble.sync(dt, camera);
+    finisher.sync(dt, camera.position);
+    hazards?.update(dt, time, camera, gfx.quality);
+    burners?.update(time);
+    world.update(time, camera, gfx.quality, hazards?.dust);
+    gate.update(time);
+    weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
+    pickups.sync(sim.pickups, time);
+    lostPods.sync(sim.pods, time);
+    decoy.sync(sim.decoy, time);
+    actors.draw(dt, camera, gfx.renderer.domElement.height);
+    streaks.update(dt, boostT, player.flight.velocity.length());
+    return events;
+  }
+
+  /** A frame of the jump out of this sector: the sim stands still, and the ship is drawn flying on until the tunnel has it. */
+  function warpFrame(dt, aimQuaternion, jump) {
     const { player, playerParams } = sim;
     const mesh = actors.meshOf(player);
-    mesh.position.copy(player.flight.position);
+    mesh.position.copy(player.flight.position).addScaledVector(heading, jump.pull);
     mesh.quaternion.copy(player.flight.quaternion);
     mesh.userData.setEngines(FLAME.boost);
-    updateChaseCamera(camera, rig, mesh.position, aimQuaternion, dt, 1, sim.tuning.boostFov);
-    streaks.update(dt, 1, playerParams.boostSpeed);
-    tunnel.update(time);
+    boostT += (1 - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
+    updateChaseCamera(camera, rig, mesh.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
+    streaks.update(dt, boostT, playerParams.boostSpeed);
+    if (jump.cover < 1) {
+      world.update(time, camera, gfx.quality, hazards?.dust);
+      gate.update(time);
+      actors.draw(dt, camera, gfx.renderer.domElement.height);
+    } else if (!alone) {
+      alone = true;
+      for (const child of root.children) child.visible = child.name === 'actors' || child.isLight === true;
+      actors.soloPlayer();
+    }
     gfx.render();
     return [];
   }
 
   return {
+    scene,
     effects,
     poseOf,
+    /** On screen from now on, in place of the view that was. */
+    enter() {
+      gfx.scene = scene;
+      scene.add(camera);
+      camera.add(streaks.object);
+    },
+    /** Everything in its place for the first frame, before it is seen: a generator, in steps as buildView. */
+    *settle() {
+      yield* capitals.build(gfx.quality);
+      yield* actors.read(gfx.quality);
+      early = place(0, 1, sim.player.flight.quaternion, 0, AT_REST);
+    },
     /** A city surface redrawn in the next palette (a debug key); nothing elsewhere. */
     nextLook() {
       const look = world.nextLook?.();
@@ -171,52 +258,25 @@ export function createView(sim, gfx) {
       capitals.beforeStep();
     },
     /**
-     * Into the warp tunnel, for good (the next sector builds a new view): the sector is hidden but for the player's
-     * ship and the lights, and the tunnel shows round the camera.
+     * Out of this sector by a jump, for good (the next sector builds a new view): the sim stands still and is read no
+     * more, and the ship flies flat out, the camera at full boost behind it. Once the tunnel has closed over the sector,
+     * only the ship and the lights are drawn.
      */
     setWarp() {
       warping = true;
-      for (const child of root.children) child.visible = child.name === 'actors' || child.isLight === true;
-      actors.soloPlayer();
-      tunnel.object.visible = true;
+      forwardOf(sim.player.flight.quaternion, heading);
+      actors.meshOf(sim.player).traverse((o) => { o.renderOrder += COVER_ORDER * 2; }); // its flames over the tunnel's cover, not under
     },
     /**
-     * `aimQuaternion` is the player's aim frame: the camera looks along it, shaken by `shake` (0 to 1). In the warp the
-     * sim stands still and reads no events: the ship flies flat out down the tunnel, the camera at full boost behind it.
+     * `aimQuaternion` is the player's aim frame: the camera looks along it, shaken by `shake` (0 to 1). `jump` is how a
+     * jump into this sector, or out of it, stands (see jump.js jumpLook).
      */
-    frame(dt, alpha, aimQuaternion, shake = 0) {
+    frame(dt, alpha, aimQuaternion, shake = 0, jump = AT_REST) {
       time += dt;
-      if (warping) return warpFrame(dt, aimQuaternion);
-      const events = actors.sync(dt, alpha, time, gfx.quality);
-      capitals.sync(alpha, gfx.quality, time); // before its arrival's flash is handled below
-      for (const ev of events) handle(ev);
-      capitalFight.sync(dt, gfx.quality, camera.position);
-
-      const player = sim.player;
-      const p = actors.meshOf(player);
-      boostT += ((player.alive && player.flight.boosting ? 1 : 0) - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
-      const outside = sim.opening?.phase === 'warp' ? player.landing.cap : null; // a fleet battle's opening: your capital seen dropping out of warp
-      if (p) p.visible = player.alive && !outside; // aboard it, out of sight until the cut to its bay
-      if (outside) {
-        const foe = sim.capitals.find((c) => c !== outside) ?? outside;
-        openingShot(camera, outside.flight.position, outside.flight.quaternion, outside.plan.length, foe.flight.position);
-      } else if (player.alive && p) {
-        updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT, sim.tuning.boostFov);
-        shakeCamera(camera, shake, time);
-      }
-
-      scramble.sync(dt, camera);
-      finisher.sync(dt, camera.position);
-      hazards?.update(dt, time, camera, gfx.quality);
-      burners?.update(time);
-      world.update(time, camera, gfx.quality, hazards?.dust);
-      gate.update(time);
-      weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
-      pickups.sync(sim.pickups, time);
-      lostPods.sync(sim.pods, time);
-      decoy.sync(sim.decoy, time);
-      actors.draw(dt, camera, gfx.renderer.domElement.height);
-      streaks.update(dt, boostT, player.flight.velocity.length());
+      if (warping) return warpFrame(dt, aimQuaternion, jump);
+      let events = place(dt, alpha, aimQuaternion, shake, jump);
+      if (early.length > 0) events = early.concat(events);
+      early = [];
       gfx.render();
       return events;
     },
@@ -244,15 +304,20 @@ export function createView(sim, gfx) {
       burners?.dispose();
       weather?.dispose();
       swatches.dispose();
-      camera.remove(streaks.object);
+      streaks.object.removeFromParent();
       streaks.dispose();
-      camera.remove(tunnel.object);
-      tunnel.dispose();
-      scene.remove(root);
       root.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
         if (o.material) o.material.dispose();
       });
     },
   };
+}
+
+/** The view of `sim` made in one go, compiled and on screen. */
+export function createView(sim, gfx) {
+  const view = inOneGo(buildView(sim, gfx));
+  view.enter();
+  gfx.compile();
+  return view;
 }

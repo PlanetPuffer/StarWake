@@ -108,6 +108,7 @@ export function createLoop({ step, frame, rate }) {
       running = true;
       settle();
     },
+    get paused() { return paused; },
     setPaused(p) {
       paused = p;
       last = 0;

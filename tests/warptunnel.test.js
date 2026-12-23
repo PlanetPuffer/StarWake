@@ -1,22 +1,53 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AdditiveBlending, BackSide } from 'three';
-import { createWarpTunnel } from '../src/render/warptunnel.js';
+import { Box3, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera } from 'three';
+import { COVER_ORDER, createWarpTunnel } from '../src/render/warptunnel.js';
+import { createStarStreaks } from '../src/render/starstreaks.js';
 
-test("the warp tunnel is hidden until the warp, additive light round the camera's line of sight, and flows with time", () => {
-  const tunnel = createWarpTunnel();
-  assert.equal(tunnel.object.visible, false);
-  const m = tunnel.object.material;
-  assert.equal(m.blending, AdditiveBlending);
-  assert.equal(m.transparent, true);
-  assert.equal(m.depthWrite, false);
-  assert.equal(m.fog, false);
-  assert.equal(m.side, BackSide);
-  tunnel.object.geometry.computeBoundingBox();
-  const box = tunnel.object.geometry.boundingBox;
-  assert.ok(box.max.z - box.min.z > 400, 'it runs far down the line of sight');
-  assert.ok(tunnel.object.position.z + box.min.z < -400 && tunnel.object.position.z + box.max.z > 0, 'from behind the camera to far ahead (−Z)');
-  tunnel.update(2);
-  assert.equal(m.uniforms.uTime.value, 2);
-  tunnel.dispose();
+const IN = { cover: 1, tunnel: 1, run: 2, mouth: 0 };
+
+test("the warp tunnel is hidden until the warp, light round the camera's line of sight over what is behind it", () => {
+  const { object, draw } = createWarpTunnel(), [walls, mouth] = object.children;
+  assert.equal(object.visible, false);
+  draw(IN);
+  assert.equal(object.visible, true);
+  assert.equal(walls.material.uniforms.uTravel.value, 2);
+  for (const { material: m } of [walls, mouth]) {
+    assert.deepEqual([m.blendSrc, m.blendDst], [OneFactor, OneMinusSrcAlphaFactor], 'its light is added to what its cover lets through');
+    assert.deepEqual([m.transparent, m.depthWrite, m.fog], [true, false, false]);
+  }
+  const box = new Box3().setFromObject(walls);
+  assert.ok(box.min.z < -400 && box.max.z > 0, 'from behind the camera to far ahead (−Z)');
+  assert.ok(walls.renderOrder >= COVER_ORDER && mouth.renderOrder > walls.renderOrder);
+  draw({ ...IN, cover: 0 });
+  assert.equal(object.visible, false);
+});
+
+test('its far end is shut by the dark, and comes to the camera as light', () => {
+  const { object, draw } = createWarpTunnel(), mouth = object.children[1], { uOpen } = mouth.material.uniforms;
+  draw(IN);
+  const far = mouth.position.z;
+  assert.ok(far < -500 && uOpen.value === 0);
+  let last = far;
+  for (const near of [0.2, 0.5, 0.8, 1]) {
+    draw({ ...IN, mouth: near });
+    assert.ok(mouth.position.z > last, 'it goes away again');
+    last = mouth.position.z;
+  }
+  assert.ok(last > -5 && last < 0 && uOpen.value === 1, 'it does not fill the view');
+});
+
+test('the streaking stars keep off the line of sight, where the ship is, and Low draws half of them', () => {
+  const { object, draw } = createStarStreaks(), camera = new PerspectiveCamera(70, 2), look = { stars: 1, stretch: 0.5, travel: 10 };
+  const star = object.geometry.attributes.star;
+  for (let i = 0; i < star.count; i++) assert.ok(Math.hypot(star.getX(i), star.getY(i)) > 6, `star ${i} is on the ship`);
+  assert.equal(object.visible, false);
+  draw(look, camera, 'high');
+  assert.ok(object.visible);
+  assert.equal(object.geometry.instanceCount, star.count);
+  assert.equal(object.material.uniforms.uAspect.value, 2);
+  draw(look, camera, 'low');
+  assert.equal(object.geometry.instanceCount, star.count / 2);
+  draw({ ...look, stars: 0 }, camera, 'low');
+  assert.equal(object.visible, false);
 });

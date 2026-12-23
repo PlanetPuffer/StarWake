@@ -1,0 +1,51 @@
+// A view made ready behind another's picture: what its sector draws with compiled and handed to the GPU a little at a
+// time, so that nothing is left to hold up the first frame it is seen in (see jump.js). A program's first draw is the one
+// thing that cannot be split (the GPU's own compiler may take 70 ms over a heavy one): those come last, for when
+// nothing on screen moves.
+
+/** What a step yields when there is nothing more to do in this frame. */
+export const WAIT = 'wait';
+const AT_ONCE = 6; // how many parts a warming draw takes: a draw has a cost of its own
+
+/** What `scene` holds in pieces of a like size: its groups' children, a big group's (the actors') each on its own, without the lights. */
+export function partsOf(scene) {
+  const parts = [];
+  const split = (object, depth) => {
+    for (const child of object.children) {
+      if (child.isLight) continue;
+      if (depth > 0 && child.isGroup) split(child, depth - 1);
+      else parts.push(child);
+    }
+  };
+  split(scene, 2);
+  return parts;
+}
+
+/**
+ * `view`, just built (see buildView), made ready in steps: a generator to run between another view's frames, that yields
+ * WAIT while the GPU is still at work on its programs, and before the first draws of any it has never drawn with.
+ * `next(true)` waits no more.
+ */
+export function* warmUp(gfx, view) {
+  yield* view.settle();
+  const { scene } = view, parts = partsOf(scene);
+  for (const part of [...parts, gfx.camera]) { // and what rides the camera, which joins this scene as it is seen
+    gfx.compile(scene, part);
+    yield;
+  }
+  while (!gfx.compiled() && !(yield WAIT));
+  const shown = parts.filter((part) => part.visible), untried = shown.filter((part) => !gfx.tried(part));
+  const draw = (some) => {
+    for (const part of shown) part.visible = some.includes(part);
+    gfx.warm(scene, some);
+    for (const part of shown) part.visible = true; // before anything else can look at them
+  };
+  const known = shown.filter((part) => !untried.includes(part));
+  for (let i = 0; i < known.length; i += AT_ONCE) {
+    draw(known.slice(i, i + AT_ONCE));
+    yield;
+  }
+  if (untried.length === 0) return;
+  while (!(yield WAIT));
+  draw(untried);
+}
