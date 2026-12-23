@@ -91,7 +91,7 @@ function hiveSpitterDesign(r) {
   const extra = [];
   for (let k = 0; k < 3; k++) {
     const a = (k / 3) * Math.PI * 2, at = (d, z) => [muzzle[0] + Math.sin(a) * d, muzzle[1] + Math.cos(a) * d, muzzle[2] + z];
-    extra.push(tube('fang', [at(0.75, 0.5), at(1.05, -0.4), at(0.45, -1.1)], 0.42, 0.15, { material: 'chitin', ...head }));
+    extra.push(tube('fang', [at(0.65, 0.65), at(0.8, 0.2), at(0.35, -0.2)], 0.38, 0.15, { material: 'chitin', ...head }));
   }
   for (let k = 0; k < 5; k++) {
     const a = (k / 5) * Math.PI * 2 + 0.3, at = (d, y) => [Math.sin(a) * d, y, Math.cos(a) * d];

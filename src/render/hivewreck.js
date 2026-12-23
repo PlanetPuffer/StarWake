@@ -121,7 +121,7 @@ export function oldHullPieces(spec, colors, high = true) {
       const seed = f * 997 + bay * 13 + strip;
       const u0 = -face.half + strip * wide, v0 = front + bay * long;
       const ragged = [strip > 0 && gone(bay, strip - 1), strip < STRIPS - 1 && gone(bay, strip + 1), bay === 0 || gone(bay - 1, strip), bay < bays - 1 && gone(bay + 1, strip)];
-      const sprung = hash(seed, 17) < 0.07 ? 2.5 : 0;
+      const sprung = hash(seed, 17) < 0.07 && !windowed(bay, strip) ? 2.5 : 0; // nothing loose over a window
       c.copy(hullColor).multiplyScalar(0.62 + 0.5 * hash(seed, 8));
       if (f > 0 && (f === 1 ? strip : STRIPS - 1 - strip) === 3 && hash(seed, 9) < 0.85) c.copy(stripe).multiplyScalar(0.8 + 0.3 * hash(seed, 10)); // its old red band, flaking
       else if (hash(seed, 12) < 0.12) c.set(colors.panel);
@@ -131,7 +131,7 @@ export function oldHullPieces(spec, colors, high = true) {
       if (f === 0) flipIfNeeded(g, 0, 1, 0);
       else flipIfNeeded(g, f === 1 ? 1 : -1, 0, 0);
       out.push(g);
-      if (high && hash(seed, 19) < 0.3) { // a hatch, a vent or a patch on it
+      if (high && hash(seed, 19) < 0.3 && !windowed(bay, strip)) { // a hatch, a vent or a patch on it
         const w = 3 + 6 * hash(seed, 20), p = face.at(u0 + wide / 2, v0 + long * (0.25 + 0.5 * hash(seed, 21)), 0.9);
         out.push(box(f === 0 ? w : 1.2, f === 0 ? 1.2 : w * 0.6, w * 1.3, p.x, p.y, p.z, hash(seed, 22) < 0.5 ? frame : colors.gun));
       }
@@ -170,9 +170,9 @@ export function deckPieces(hull, colors) {
 }
 
 /** The tiers of the listing bridge: width, height, depth, and how far along from the last's middle. */
-const TIERS = [[30, 19, 52, 0], [23, 17, 38, 3], [31, 8, 28, -4]];
-/** How far it lists (radians). */
-export const LIST = 0.13;
+const TIERS = [[36, 25, 56, 0], [32, 22, 50, 1], [34, 13, 52, -1]];
+/** How far it lists (radians), about its middle: so its faces stay by those of the box it collides as. */
+const LIST = 0.07;
 
 /** The bridge tower on solid `spec`: tiers leaning over, their windows dark, one face torn to its frame, its mast snapped. */
 export function bridgePieces(spec, colors) {
@@ -180,12 +180,18 @@ export function bridgePieces(spec, colors) {
   let y = 0, z = 0;
   TIERS.forEach(([w, h, d, on], k) => {
     z += on;
-    out.push(box(w, h - 1.6, d, 0, y + h / 2 - 0.8, z, colors.hull));
-    out.push(box(w + 3, 1.6, d + 3, 0, y + h - 0.8, z, colors.trim)); // its ledge
+    if (k === 1) { // its middle torn open to its frame: a dark trunk, the posts still at its faces and a floor hanging on
+      out.push(box(w * 0.55, h - 1.6, d * 0.7, 0, y + h / 2 - 0.8, z, colors.inside));
+      for (const sx of [-1, 1]) for (const sz of [-1, -0.3, 0.45, 1]) out.push(box(2.2, h, 2.2, sx * (w / 2 - 1.1), y + h / 2, z + sz * (d / 2 - 1.1), colors.trim));
+      out.push(box(w * 0.7, 1.4, d * 0.8, -w * 0.15, y + h * 0.3, z, colors.gun), box(w * 0.34, h * 0.5, 1.6, w * 0.26, y + h / 2, z - d / 2 + 0.8, colors.hull));
+    }
+    else out.push(box(w, h - 1.6, d, 0, y + h / 2 - 0.8, z, k ? colors.hull : colors.trim));
+    out.push(box(w + 1.5, 1.6, d, 0, y + h - 0.8, z, colors.trim)); // its ledge
     // A band of dead windows round it, a few with something still burning in them.
-    const wy = y + h * 0.56, tall = k === 2 ? 2.8 : 2;
-    out.push(box(w + 0.4, tall, d - 4, 0, wy, z, colors.inside), box(w - 4, tall, d + 0.4, 0, wy, z, colors.inside));
-    for (let n = 0; n < 9; n++) {
+    const wy = y + h * 0.56, tall = k === 2 ? 3.4 : 2;
+    if (k !== 1) out.push(box(w + 0.4, tall, d - 4, 0, wy, z, colors.inside), box(w - 4, tall, d + 0.4, 0, wy, z, colors.inside));
+    if (k === 2) for (let n = -3; n <= 3; n++) out.push(box(w + 0.8, tall, 1, 0, wy, z + (n * d) / 8, colors.hull), box(1, tall, d + 0.8, (n * w) / 8, wy, z, colors.hull)); // its window frames
+    for (let n = 0; n < (k === 1 ? 0 : 9); n++) {
       if (hash(k, n + 50) > 0.22) continue;
       const side = n % 2 ? 1 : -1;
       lit.push(box(0.5, tall * 0.6, 2.2, side * (w / 2 + 0.3), wy, z - d / 2 + 4 + ((d - 8) * n) / 9, colors.window));
@@ -198,7 +204,7 @@ export function bridgePieces(spec, colors) {
   }
   const spar = (a, b, girth) => painted(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(...a), new THREE.Vector3(...b)), 1, girth, 5), colors.trim);
   out.push(spar([0, y, z], [0, y + 24, z + 2], 1.4), spar([0, y + 24, z + 2], [20, y + 13, z + 8], 1), spar([-7, y + 12, z + 1], [8, y + 12, z + 1], 0.6));
-  const list = new THREE.Matrix4().makeTranslation(cx, base, cz).multiply(new THREE.Matrix4().makeRotationZ(LIST));
+  const list = new THREE.Matrix4().makeTranslation(cx, cy, cz).multiply(new THREE.Matrix4().makeRotationZ(LIST)).multiply(new THREE.Matrix4().makeTranslation(0, base - cy, 0));
   for (const g of [...out, ...lit]) g.applyMatrix4(list);
   return { pieces: out, lit, mast: new THREE.Vector3(0, y + 25, z + 2).applyMatrix4(list) };
 }

@@ -76,7 +76,7 @@ void main() {
   gl_FragColor = vec4( colour * up * uShare, 1.0 );
   #include <colorspace_fragment>
   // A membrane is lost in a nebula's gas as the body in it is: never the clearer of the two. (Additive: it fades out.)
-  #ifdef USE_FOG
+  #ifdef FOG_EXP2
     if ( uSkin > 0.5 ) gl_FragColor.rgb *= exp( -fogDensity * fogDensity * vFogDepth * vFogDepth );
   #endif
 }`;

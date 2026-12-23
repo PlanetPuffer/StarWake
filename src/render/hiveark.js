@@ -113,8 +113,11 @@ const LIP = [[68, 19, 'skin'], [78, 8, 'skin'], [79, -4, 'own'], [73, -14, 'skin
 /** Its gullet, behind the lips down to the throat: as LIP, along from the maw's slot. */
 const GULLET = [[45, -386, 'deep'], [39, -381, 'wet'], [41, -376, 'deep'], [33, -371, 'wet'], [34, -367, 'deep'], [26, -361, 'deep']];
 
-/** A surface turned round the mouth's axis through `rings` ([r, z, paint]), pleated: `pleat` the depth of its folds. */
-function turned(rings, z0, segments, pleat, colors) {
+/**
+ * A surface turned through `rings` ([r, z, paint]) round the axis through `(x0, y0)`, its z from `z0`, pleated: `pleat`
+ * the depth of its folds; `ragged`: its front lip pushed in and out too.
+ */
+function turned(rings, [x0, y0, z0], segments, pleat, colors, ragged = false) {
   const paint = { skin: new THREE.Color(colors.flesh), own: new THREE.Color(colors.flesh).multiplyScalar(0.8), wet: new THREE.Color(colors.lip), deep: new THREE.Color(colors.throat) };
   const pos = [], col = [], idx = [], c = new THREE.Color();
   rings.forEach(([r, z, name], j) => {
@@ -124,7 +127,7 @@ function turned(rings, z0, segments, pleat, colors) {
       const lobe = noise((k / segments) * 7, 3, 7) - 0.5, heavy = noise((k / segments) * 5, 8, 5);
       const groove = Math.abs(Math.sin(a * 5.5 + 9 * noise((k / segments) * 9, j * 0.17, 9))) ** 0.35;
       const out = Math.min(82, r + pleat * (groove - 0.8) * (0.4 + 1.2 * heavy) * (r > 55 ? 1 : 0.6) + (r > 46 ? 10 * lobe : 0));
-      pos.push(Math.cos(a) * out, MOUTH_Y + Math.sin(a) * out, z0 + z + (z < -6 && z0 ? 9 * lobe : 0));
+      pos.push(x0 + Math.cos(a) * out, y0 + Math.sin(a) * out, z0 + z + (ragged && z < -6 ? 9 * lobe : 0));
       c.copy(paint[name]).multiplyScalar(0.55 + 0.45 * groove);
       col.push(c.r, c.g, c.b);
     }
@@ -142,7 +145,7 @@ function turned(rings, z0, segments, pleat, colors) {
 }
 
 /** The maw's ring, drawn as a mouth's lips: its teeth are its growth's (see HIVE_DETAIL.growth). */
-export const lipsPieces = ({ center }, sides, colors) => [turned(LIP, center[2], sides > 24 ? 112 : 48, 6, colors)];
+export const lipsPieces = ({ center }, sides, colors) => [turned(LIP, center, sides > 24 ? 112 : 48, 6, colors, true)];
 
 const flesh = (plan) => plan.solids.filter((s) => s.part === 'flesh');
 
@@ -318,7 +321,7 @@ export const HIVE_DETAIL = {
   growth(plan, quality, colors) {
     const high = quality === 'high', lips = plan.solids.find((s) => s.part === 'lips');
     return [
-      turned(GULLET, 0, high ? 64 : 32, 4, colors),
+      turned(GULLET, [0, MOUTH_Y, 0], high ? 64 : 32, 4, colors),
       ...teeth(lips, high, colors),
       ...sockets(plan, colors.socket),
       ...creepers(plan, high, colors),
