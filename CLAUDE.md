@@ -52,13 +52,16 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/radiorun.mjs [--runs N] [--seed N] [--side s] [--reach 4-10] [--return] [--switch N] [--fall] [--quiet]`: flies
   whole runs in the sim and prints everything your squadron and the other side said, to read as a player would hear it, what the pilots came
   to remember, and what was said again; `--return`, `--switch` and `--fall` (your death ends each run) bring out the lines about the past (see that file).
+- `node tests/tools/aid.mjs often|fire [--fight squadron|duel|flight] [--helps] [--trust 0-3] [--wing 3] [--sides ...] [--sectors ...] [--seeds n]`:
+  how often a squadmate calls for help, comes for you and warns you, and what full trust adds to the wing's fire, paired seed by
+  seed, for a change to `src/sim/aid.js` or its numbers in `story.js` (see that file); `tests/aid.test.js` holds the rules.
 - `node tests/tools/storyrates.mjs [--careers 40] [--runs 30]`: how often a score to settle and a nemesis happen in the
   war's model, and what they do to a war's length, for tuning `src/sim/story.js` (see that file); `tests/warpace.test.js`
   holds them.
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
   screenshots of a game state (title, dock, flight, reaver, needle, boss, braced, carrier, dreadnought, leviathan, route, planet, planet-down,
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull,
-  ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, readfight, fleetwar, targeting, ground-lit, citylook, citylife, messages, radio, rivals, memory, nemesis, bars, run-over, flames, capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, flights, duel) into the gitignored `shots/`, from the installed Chrome (`CHROME`
+  ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, readfight, fleetwar, targeting, ground-lit, citylook, citylife, messages, radio, rivals, trust, memory, nemesis, bars, run-over, flames, capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, flights, duel) into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`

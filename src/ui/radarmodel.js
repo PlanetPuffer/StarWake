@@ -28,10 +28,11 @@ const DROP_COLORS = Object.fromEntries(Object.entries(PICKUP_COLORS).map(([k, c]
  * The frame's blip list, filled in place each frame: `x` right and `y` forward on the disc (the rim at 1), its
  * `shape` (a side's: dot, delta, nabla, lozenge, cross; or square, diamond, homing, missile, plus), `ring` (an elite's
  * or an ace's ring round it, or a decoy's), its `color` (a hex number; null for the danger red), its height `tick` (1
- * above, −1 below, 0 none), `pinned` (beyond the range, faded), and `hollow` (a hidden thing a scan shows).
+ * above, −1 below, 0 none), `pinned` (beyond the range, faded), `hollow` (a hidden thing a scan shows), and `warned` (the one a mate
+ * has just warned you of: sim/aid.js).
  */
 export function createBlips() {
-  return Array.from({ length: RADAR_BLIPS }, () => ({ x: 0, y: 0, shape: 'dot', ring: false, color: null, tick: 0, pinned: false, hollow: false }));
+  return Array.from({ length: RADAR_BLIPS }, () => ({ x: 0, y: 0, shape: 'dot', ring: false, color: null, tick: 0, pinned: false, hollow: false, warned: false }));
 }
 
 const _inv = new Quaternion();
@@ -55,7 +56,7 @@ export function radarBlips(sim, me, incoming, out) {
    * Add a blip at world point `at`; past the range, only when `pin`, then faded and held in at the rim (a thing far
    * overhead stays near the centre rather than swinging round the rim). False once the list is full.
    */
-  const add = (at, shape, color, pin, hollow = false, ring = false) => {
+  const add = (at, shape, color, pin, hollow = false, ring = false, warned = false) => {
     if (n >= out.length) return false;
     _rel.copy(at).sub(me.position);
     const far = _rel.length() > RADAR_RANGE;
@@ -65,7 +66,7 @@ export function radarBlips(sim, me, incoming, out) {
     const b = out[n++];
     const k = 1 / Math.max(RADAR_RANGE, flat); // where it lies on your plane, held in at the rim
     b.x = x * k; b.y = y * k;
-    b.shape = shape; b.ring = ring; b.color = color; b.pinned = far; b.hollow = hollow;
+    b.shape = shape; b.ring = ring; b.color = color; b.pinned = far; b.hollow = hollow; b.warned = warned;
     b.tick = Math.abs(h) > TICK_FLOOR && Math.abs(h) > flat * TICK_SLOPE ? Math.sign(h) : 0;
     return true;
   };
@@ -81,7 +82,7 @@ export function radarBlips(sim, me, incoming, out) {
     const mark = markOf(e, sim);
     const own = mark === null; // the boss's part or shard, or a ground target: in its flame (a dome's generator in the dome's colour)
     const shape = own ? (e.grounded ? 'square' : 'dot') : mark.shape;
-    if (!add(e.flight.position, shape, own ? (powers(sim, e) ? DOME_COLOR : e.palette.glow) : mark.color, false, e.hidden, !own && Boolean(e.kit))) return n;
+    if (!add(e.flight.position, shape, own ? (powers(sim, e) ? DOME_COLOR : e.palette.glow) : mark.color, false, e.hidden, !own && Boolean(e.kit), e === sim.aid?.warned?.ship)) return n;
   }
   for (const w of sim.wing) {
     if (!w.alive) continue;

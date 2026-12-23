@@ -369,6 +369,9 @@ export const FREIGHTER_NAME = 'FREIGHTER';
 export const STATION_NAME = 'STATION';
 /** What the roster says by one of your squadron's wing as their turn to hunt comes. */
 export const GOING_IN = 'GOING IN';
+/** What it says by a mate who has come for you, and by one calling for help (see sim/aid.js). */
+export const GUARDING = 'GUARDING YOU';
+export const CALLING = 'NEEDS HELP';
 /** The name on an intercept's courier's mark. */
 export const COURIER_NAME = 'COURIER';
 const CONVOY_NAMES = Object.freeze(Array.from({ length: CONVOY_SIZE }, (_, i) => `${FREIGHTER_NAME} ${i + 1}`));
@@ -396,12 +399,15 @@ export function objectiveName(sim, s) {
 /** An objective mark's label: the ship's name and its distance from you in whole units. */
 export const objectiveLabel = (name, distance) => `${name} ${Math.round(distance)}`;
 
+/** What wingman `w` is to you by a call or a rescue going on (see sim/aid.js), in words, or null. */
+const aidWord = (w, sim) => (sim.aid?.guard?.w === w ? GUARDING : sim.aid?.call?.w === w ? CALLING : null);
+
 /**
  * The roster: one row per live wingman, in the wing's order, then each live freighter: its id, callsign (a distress
  * call's FREIGHTER_NAME, a convoy's numbered by its lane), hull and shield (shares of their maximums), what it has left
  * as the roster shows it (a beacon wingman's seconds, or a distress call's freighter's seconds to its jump, rounded up,
  * as '13 S'; a convoy freighter's share of its route flown, as '45%'; GOING_IN for one of your squadron as their turn to
- * hunt comes, see sim/pairs.js; null for any other wingman the beacon did not bring), an
+ * hunt comes, see sim/pairs.js, or GUARDING or CALLING; null for any other wingman the beacon did not bring), an
  * elite's kit as chips (see kitChips) and in words for its card's title (kitLine; '' and none for a plain wingman and a
  * freighter), its `tag` (a squadron mate's tier, an anonymous elite's ELITE; null for anyone else) and a squadron
  * mate's `name` (null for anyone else); last a defend's standing station, STATION_NAME, with the seconds left on its timer (rounded up, as '84 S';
@@ -414,7 +420,7 @@ export function rosterRows(sim) {
     kit: kitLine(s), chips: kitChips(s), tag: s.mate ? s.mate.tier.toUpperCase() : s.kit ? 'ELITE' : null, // the mate's record: a fused mate has no pilot
     taken: Boolean(s.taken), lost: Boolean(s.fusion), name: mateName(s),
   });
-  const rows = sim.wing.filter((w) => w.alive).map((w) => row(w, w.callsign, w.beacon ? left : goingIn(w, sim) ? GOING_IN : null));
+  const rows = sim.wing.filter((w) => w.alive).map((w) => row(w, w.callsign, w.beacon ? left : aidWord(w, sim) ?? (goingIn(w, sim) ? GOING_IN : null)));
   for (const f of sim.freighters) {
     if (!f.alive) continue;
     if (f.convoy === undefined) rows.push(row(f, objectiveName(sim, f), `${Math.ceil(f.left)} S`));
@@ -445,8 +451,8 @@ const mateName = (s) => (s.mate ? fullName(s.mate).toUpperCase() : null);
  * What wingman `w`'s chevron says `distance` from you: its callsign alone (its kit and a mate's name are the roster's),
  * and the rival they are sworn to (story.js), whether it is an elite (its chevron doubled), taken or lost, and how strongly its name is drawn (labelAlpha).
  */
-export const wingLabel = (w, distance) => ({
-  callsign: w.pilot?.sworn ? `${w.callsign} · SWORN · ${w.pilot.sworn.name}` : w.callsign, elite: Boolean(w.kit), taken: Boolean(w.taken), lost: Boolean(w.fusion), alpha: labelAlpha(distance),
+export const wingLabel = (w, distance, guards = false) => ({
+  callsign: guards ? `${w.callsign} · ${GUARDING}` : w.pilot?.sworn ? `${w.callsign} · SWORN · ${w.pilot.sworn.name}` : w.callsign, elite: Boolean(w.kit), taken: Boolean(w.taken), lost: Boolean(w.fusion), alpha: labelAlpha(distance),
 });
 
 /**
@@ -703,8 +709,23 @@ export function kitLine(ship) {
   return [rank, ...items.filter(Boolean)].join(' · ');
 }
 
-/** An ace's name over its marker: its rank and name, 'ACE VEX'. */
-export const aceName = (ace) => `ACE ${ace.ace}`;
+/** Whom enemy `e` is on, of your squadmates, if they have called for help (see sim/aid.js): their callsign, or null. */
+const calledFrom = (e, sim) => (sim.aid?.call?.foe === e ? sim.aid.call.w.callsign : null);
+
+/**
+ * The one to hit for the mate who has called for help, for a marker of its own (`{ ship, label }`, 'ON KITE'); null with no
+ * call open, and for a named pilot or an ace, whose own marker says it.
+ */
+export function helpFoe(sim) {
+  const foe = sim.aid?.call?.foe;
+  return foe && !foe.pilot && !foe.ace && !foe.hidden ? { ship: foe, label: `ON ${calledFrom(foe, sim)}` } : null;
+}
+
+/** An ace's name over its marker: its rank and name, 'ACE VEX', and the mate it is on who has called for help. */
+export function aceName(ace, sim) {
+  const on = calledFrom(ace, sim);
+  return `ACE ${ace.ace}${on ? ` · ON ${on}` : ''}`;
+}
 
 /** Why a thing cannot be hurt, or what to know of one that can, in a few words (see targeting.js). */
 const WHY_WORDS = Object.freeze({ shield: 'SHIELDED', door: 'DOOR SHUT', jammed: 'JAMMED', domed: 'DOMED', sealed: 'SEALED', far: 'TOO FAR',
@@ -747,12 +768,12 @@ export const PILOT_MARKS = MAX_FLIGHT;
 
 /**
  * The named pilots flying, for their markers: each live one's ship and label (their callsign, a rival of yours starred;
- * `ON KITE` for one of a flight picking on your wingman KITE, the one to hit to save them), and `under` it a nemesis's
+ * `ON KITE` for one of a flight picking on your wingman KITE, or on a mate who has called for help, the one to hit to save them), and `under` it a nemesis's
  * title and whom one is sworn to (story.js), or ''; at most PILOT_MARKS.
  */
 export function pilotMarks(sim) {
   return sim.enemies.filter((e) => e.alive && e.pilot).slice(0, PILOT_MARKS).map((e) => {
-    const { callsign, rival, nemesis, sworn } = e.pilot, on = e.order?.on;
+    const { callsign, rival, nemesis, sworn } = e.pilot, on = calledFrom(e, sim) ?? e.order?.on;
     return {
       ship: e, label: `${callsign}${rival ? ' ★' : ''}${on && on !== sworn?.name ? ` · ON ${on}` : ''}`,
       under: [nemesis?.title.toUpperCase(), sworn && `SWORN · ${sworn.name}`].filter(Boolean).join(' · '),
@@ -1454,6 +1475,11 @@ export function createHud(root) {
     svg('polygon', { points: '0,-12 12,0 0,12 -12,0' }, mark);
     return { mark, label: svg('text', { y: ACE_LABEL_Y }, mark), under: svg('text', { y: ACE_LABEL_Y + UNDER_LABEL }, mark), arrow: svg('polygon', { class: 'arrow arrow-ace', points: '0,-11 8,8 0,4 -8,8' }, overlay) };
   });
+  // Whoever is on a squadmate who has called for help: as a named pilot's, `ON KITE` under it.
+  const helpMark = svg('g', { class: 'pilot-mark' }, overlay);
+  svg('polygon', { points: '0,-12 12,0 0,12 -12,0' }, helpMark);
+  const helpLabel = svg('text', { y: ACE_LABEL_Y }, helpMark);
+  const helpArrow = svg('polygon', { class: 'arrow arrow-ace', points: '0,-11 8,8 0,4 -8,8' }, overlay);
   // An enemy seeker or swarm locking you: a red chevron over it in view, a red edge arrow out of it.
   const lockChevron = svg('polygon', { class: 'lock-chevron', points: '-10,-6 0,4 10,-6 10,0 0,10 -10,0' }, overlay);
   const lockArrow = svg('polygon', { class: 'arrow arrow-lock', points: '0,-11 8,8 0,4 -8,8' }, overlay);
@@ -1651,7 +1677,8 @@ export function createHud(root) {
       ui.hull.style.transform = `scaleX(${r.hull.toFixed(3)})`;
       ui.shield.style.transform = `scaleX(${r.shield.toFixed(3)})`;
       setText(ui.left, r.left ?? '');
-      ui.line.classList.toggle('going', r.left === GOING_IN);
+      ui.line.classList.toggle('going', r.left === GOING_IN || r.left === GUARDING);
+      ui.line.classList.toggle('calling', r.left === CALLING);
       ui.line.classList.toggle('taken', Boolean(r.taken || r.lost)); // a rider holds it, or the Bloom has it for good
       ui.line.classList.toggle('targeted', Boolean(r.targeted));
       if (ui.pips) setText(ui.pips, '●'.repeat(r.chips.find((c) => c.id === 'flares')?.pips ?? 0)); // a flares module's throws count down
@@ -2003,7 +2030,7 @@ export function createHud(root) {
       // range, ground guns and hidden ones too, and a ring while it is in view.
       const me = view.poseOf(p);
       radar.update(blips, radarBlips(sim, me, incoming, blips), sidesPresent(sim), p.side, links, radarLinks(sim, me, links));
-      const scanning = sim.scan > 0 && p.alive;
+      const scanning = sim.scan > 0 && p.alive, warned = sim.aid?.warned?.ship ?? null;
       let shown = 0, scanned = 0;
       for (const e of sim.enemies) {
         const scan = scanning ? scanMark(e) : null;
@@ -2017,6 +2044,7 @@ export function createHud(root) {
           arrow.style.display = '';
           tint(arrow, markOf(e, sim));
           arrow.classList.toggle('arrow-danger', dangerous(e));
+          arrow.classList.toggle('arrow-warned', e === warned);
           arrow.classList.toggle('arrow-boss', e === sim.boss);
           arrow.classList.toggle('arrow-hidden', scan === 'hidden');
         } else {
@@ -2133,7 +2161,7 @@ export function createHud(root) {
       aceArrow.style.display = ace && !aceSeen ? '' : 'none';
       if (aceSeen) {
         setAttr(aceMark, 'transform', `translate(${as.x},${as.y})`);
-        setText(aceLabel, aceName(ace));
+        setText(aceLabel, aceName(ace, sim));
         tint(aceLabel, markOf(ace, sim));
         foeName(aceLabel, aceLabel.textContent, as.x, as.y + ACE_LABEL_Y, view.poseOf(ace).position.distanceTo(me.position));
       } else if (ace) edgeArrow(aceArrow, as, cx, cy);
@@ -2155,8 +2183,22 @@ export function createHud(root) {
           setText(under, m.under);
           tint(under, markOf(m.ship, sim));
           if (m.under) foeName(under, m.under, ps.x, ps.y + ACE_LABEL_Y + UNDER_LABEL, far);
-        } else if (m) edgeArrow(arrow, ps, cx, cy);
+        } else if (m) {
+          edgeArrow(arrow, ps, cx, cy);
+          arrow.classList.toggle('arrow-warned', m.ship === warned);
+        }
       });
+
+      const on = p.alive ? helpFoe(sim) : null, hs = on ? projectToScreen(view.poseOf(on.ship).position, camera, width, height) : null;
+      const onSeen = on !== null && onScreen(hs, width, height);
+      helpMark.style.display = onSeen ? '' : 'none';
+      helpArrow.style.display = on && !onSeen ? '' : 'none';
+      if (onSeen) {
+        setAttr(helpMark, 'transform', `translate(${hs.x},${hs.y})`);
+        setText(helpLabel, on.label);
+        tint(helpLabel, markOf(on.ship, sim));
+        foeName(helpLabel, on.label, hs.x, hs.y + ACE_LABEL_Y, view.poseOf(on.ship).position.distanceTo(me.position));
+      } else if (on) edgeArrow(helpArrow, hs, cx, cy);
 
       // Each wingman: its chevron and callsign in view, its edge arrow out of view within ALLY_ARROW_RANGE.
       let winged = 0;
@@ -2171,7 +2213,7 @@ export function createHud(root) {
         if (seen) {
           const top = s.y - 6 - bracketSize(at.distanceTo(camera.position)) / 2, far = at.distanceTo(me.position);
           setAttr(mark, 'transform', `translate(${s.x},${top})`);
-          const said = wingLabel(w, far);
+          const said = wingLabel(w, far, sim.aid?.guard?.w === w);
           setText(label, said.taken ? `${said.callsign} TAKEN` : said.lost ? `${said.callsign} LOST` : said.callsign);
           mark.classList.toggle('taken', said.taken || said.lost); // in the Bloom's mark colour, a rider on it
           second.style.display = said.elite ? '' : 'none';

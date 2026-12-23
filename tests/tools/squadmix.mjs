@@ -5,6 +5,7 @@
 //   node tests/tools/squadmix.mjs <side> [capital 0|1] [kinds]
 //   e.g. node tests/tools/squadmix.mjs compact 1
 //        node tests/tools/squadmix.mjs hegemony 0 rookie,veteran
+//        node tests/tools/squadmix.mjs compact 0 'rookie!,rookie+!,regular!,regular+!,veteran!'   (all trusting you fully)
 //
 // Prints the case count, the failures (first 12) and the worst value seen for each band. A squadron sector is checked
 // on both its shapes, with its boss and boss-less, the boss-less one against the boss sector it replaces (the boss odds

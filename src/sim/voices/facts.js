@@ -160,15 +160,22 @@ export const FACTS = Object.freeze({
   mineKill: roleIs('minelayer'),
   rammerKill: roleIs('rammer'),
   eliteKill: ({ enemy }) => Boolean(enemy.kit),
+  leechKind: roleIs('leech'),
   creature: ({ enemy }) => enemy.class === 'creature',
+  /** A named rival, whom the call names (`foe`). */
+  pilot: ({ enemy }) => Boolean(enemy.pilot),
+  gone: ({ enemy }) => !enemy.alive,
+  /** You are on another: your target is not this one. */
+  onOther: ({ sim, enemy }) => sim.player.target !== null && sim.player.target !== enemy && !sim.player.target.friendly,
   carrier: ({ enemy }) => enemy.role === 'carrier',
   behindYou: ({ sim, enemy }) => behind(sim.player, enemy),
   sixClear: ({ sim, enemy }) => behind(sim.player, enemy) && !foesWithin(sim, SIX).some((e) => behind(sim.player, e)),
   youClear: ({ sim }) => !foesWithin(sim, AFTER_YOU).some((e) => headsFor(e, sim.player)),
   behindThem: ({ w, enemy }) => behind(w, enemy),
   theirFoe: ({ w, enemy }) => w.mind.foe === enemy,
-  // The mate shot down (`lost`), and whether a shot did it (`shot`)
+  // The mate shot down (`lost`), whether a shot did it (`shot`), and whether they had called and nobody came (`unanswered`)
   shot: ({ shot }) => shot,
+  calledFor: ({ unanswered }) => unanswered,
   besideThem: ({ w, lost }) => near(w, lost, BESIDE),
   burned: ({ sim, lost }) => sim.pilotLog[lost.mate.id].downed?.how === 'burned',
   brokeUp: ({ sim, lost }) => sim.pilotLog[lost.mate.id].downed?.how === 'brokeUp',

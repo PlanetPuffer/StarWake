@@ -12,6 +12,7 @@ import { MEDIC_STEP, RECOVERY, SEAT_STEP, TIERS, TIER_LEVEL, TIER_XP, UPGRADE_MA
 import { ELITE_WING_HULL, mateTemper } from './wing.js';
 import { wingOf } from './sectormix.js';
 import { deedsToSay } from './memory.js';
+import { trustOf } from './story.js';
 
 /** Each habit (pilots.js HABITS) as a mate flies it on your wing (see wing.js), in words for their dossier. */
 export const MATE_HABITS = Object.freeze({
@@ -201,7 +202,7 @@ export function squadronFor(campaign, side, perks) {
 export function mateOf(p, side, perks, roster) {
   const tier = flownTier(tierOf(p.xp), perks.mates), u = upgradesOf(p);
   return {
-    id: p.id, side, background: backgroundOf(p.seed, side), kills: p.record.kills, wing: p.record.you.wing, last: p.last ?? null, deeds: deedsToSay(p, roster), given: p.given, family: p.family, callsign: p.callsign, habit: p.habit, traits: traitsOf(p), tier,
+    id: p.id, side, background: backgroundOf(p.seed, side), kills: p.record.kills, wing: p.record.you.wing, last: p.last ?? null, trust: trustOf(p), deeds: deedsToSay(p, roster), given: p.given, family: p.family, callsign: p.callsign, habit: p.habit, traits: traitsOf(p), tier,
     ship: mateShip(p), look: createRng(p.seed).fork('look').int(0, 0xffffffff), kit: mateKit(p.seed, tier, u.kit, perks.rank), armour: u.armour,
     temper: mateTemper(createRng(p.seed).fork('temper')),
   };

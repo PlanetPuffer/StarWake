@@ -17,12 +17,13 @@ export function flying(side, rank = 0) {
 
 /**
  * A fleet battle sector `number` of `seed`, in the battle arena, you flying for `side` (at `rank`) against `rival`:
- * as a run would build it (see run.js sectorOptions), invincible unless `mortal`.
+ * as a run would build it (see run.js sectorOptions), your `squadron` (handskit.js matesAt) with you, invincible unless
+ * `mortal`.
  */
-export function battleSector({ seed = 3, number = 8, side = 'compact', rival = 'hegemony', rank = 0, mortal = false } = {}) {
+export function battleSector({ seed = 3, number = 8, side = 'compact', rival = 'hegemony', rank = 0, mortal = false, squadron = [] } = {}) {
   const sim = createSim({
     seed, environment: 'belt', loadout: mergeLoadout({}), ship: flying(side, rank),
-    sector: { number, boss: 'carrier', hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival }, territory: { kind: 'rival', sides: [rival], wing: 0 } },
+    sector: { number, boss: 'carrier', hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival }, territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron },
   });
   sim.invincible = !mortal;
   return sim;

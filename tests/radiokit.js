@@ -12,7 +12,7 @@
 // A pilot's 25th, 50th and 100th kills are counted from their record. What is remembered (memory.js) is assumed too: a
 // squadmate lost in the last three runs in three runs of ten, your side changed in one of twenty, and three sectors in ten
 // a rival arriving whom half the time somebody remembers. So the kills, their times and who made them are measured, and
-// the rarer moments' odds are assumed; so is what holds of a moment (`factsAt`), since a recording has no sim to ask.
+// the rarer moments' odds are assumed; what aid.js brings is asked as often as tests/tools/aid.mjs measured it (AID); so is what holds of a moment (`factsAt`), since a recording has no sim to ask.
 import { readFileSync } from 'node:fs';
 import { createRng, hashSeed } from '../src/core/rng.js';
 import { newWar, toggleMate } from '../src/sim/campaign.js';
@@ -41,6 +41,13 @@ export const lineOf = ({ what, text }) => exact.get(`${what} ${text}`) ?? WRITTE
 /** How often a pilot of a habit makes its own call in a sector, `[call, fewest, most]` (see above). */
 const HABIT_ASKS = Object.freeze({ guardian: ['guard', 2, 10], grudge: ['grudge', 0, 3] });
 
+/**
+ * A call for help, a mate who comes for you and a warning, a sector: a call in a quarter of them, twice as often again for
+ * the flights and duels among them, three in four answered; the hull under a third as below, half of the mates trusting you
+ * enough; one warning, a second in two of three.
+ */
+const AID = Object.freeze({ help: 0.45, answered: 0.75, alone: 0.1, rescue: 0.5, warn: [1, 0.65] });
+
 /** The asks of a sector of `D` seconds with the mates `flying` (their wingmen), `{ t, what, by (a mate's place, or null for the wing), ...about }`, in order. */
 function asksOf(rng, past, flying, D) {
   const places = flying.length;
@@ -66,7 +73,14 @@ function asksOf(rng, past, flying, D) {
   for (let i = rng.int(0, 2); i > 0; i--) out.push({ t: rng.range(10, D), what: 'spree', by: null });
   if (rng.chance(0.3)) out.push({ t: rng.range(30, D), what: 'rival', by: rng.int(0, places - 1) });
   if (past.chance(0.3)) out.push({ t: past.range(20, D / 2), what: 'rivalIn', by: null }); // on a stream of its own, so the rest is as before
-  if (rng.chance(0.3)) out.push({ t: rng.range(30, D), what: 'lastHull', by: null });
+  if (rng.chance(0.3)) out.push({ t: rng.range(30, D), what: past.chance(AID.rescue) ? 'rescue' : 'lastHull', by: null });
+  if (past.chance(AID.help)) {
+    const t = past.range(15, D - 20), by = past.int(0, places - 1), how = past.next();
+    out.push({ t, what: 'help', by });
+    if (how < AID.answered) out.push({ t: t + 5, what: 'answered', by });
+    else if (how < AID.answered + AID.alone) out.push({ t: t + 13, what: 'alone', by });
+  }
+  AID.warn.forEach((odds, i) => { if (past.chance(odds)) out.push({ t: past.range(10, 80) + 90 * i, what: 'warn', by: past.int(0, places - 1) }); });
   if (rng.chance(0.5)) out.push({ t: D - 40, what: 'boss', by: null }, { t: D, what: 'bossDown', by: null });
   out.push({ t: D, what: 'clear', by: null });
   return out.sort((a, b) => a.t - b.t);
@@ -80,6 +94,7 @@ const ODDS = Object.freeze({
   // What the plain lines ask (PR 8), at the shares measured at their calls in 24 runs flown in the sim
   above: 0.11, below: 0.08, left: 0.07, right: 0.07, ahead: 0.38, close: 0.8, far: 0.04, fighter: 0.5, gunboatKill: 0.02,
   sniperKill: 0.04, mineKill: 0.02, rammerKill: 0.02, eliteKill: 0.04, noneLeft: 0.05, oneLeft: 0.08, fewLeft: 0.16,
+  pilot: 0.3, gone: 0.4, onOther: 0.6, leechKind: 0.05, calledFor: 0.02, theirFoe: 0.1,
   manyLeft: 0.37, few: 0.02, youHurt: 0.25, hurtBad: 0.02, unhurt: 0.95, justUs: 0.02,
 });
 const TWISTS = ['ion', 'ambush', 'salvage', 'bounty', null, null, null, null, null], PLACES = ['corona', 'nebula', 'wrecks', 'ringed', 'belt'];

@@ -1016,6 +1016,18 @@ Fly for a navy until a rival has shot you down and you have shot them down (two 
 - [ ] The bars on your hull afterwards, in the dock and from behind in flight: seen, and not too bright, on your ships?
 - [ ] The new lines, listed in the PR: any you would cut or reword?
 
+## A call for help, trust and the warning (radio-trust)
+
+Fly a squadron sector or two, and a rival flight or a duel, with two or more mates picked.
+
+- [ ] A mate calls: do the words, the `ON KITE` mark and its edge arrow tell you where to go in time to go there?
+- [ ] Hit that ship: is it plain that you answered (their thanks, `YOU CAME FOR KITE · TRUST 1 OF 3` in the news)?
+- [ ] Often enough to matter, seldom enough not to nag? A call comes in about one squadron sector in three, more than one a duel.
+- [ ] The warning: one or two a squadron sector. Useful, or chatter? Is the amber arrow seen without looking for it?
+- [ ] At trust 2 or more, let your hull go under a third: does somebody come, and do you notice who?
+- [ ] The dossier's Trust row, in the War tab's squadron page: clear what it does?
+- [ ] The new lines, listed in the PR: any you would cut or reword?
+
 ## Rival flights PR 3 (rival-survival)
 
 Dock, Encounters, the rival's pilots page (fly for a navy). Seen as stills (`npm run shot -- encounters`), not in motion.
