@@ -402,8 +402,10 @@ approve.
   perks), in a cone of 7° and 12°. The design gave turrets no aim error; a turret leads its target with no hand's error,
   and at the design's figures the batteries did more than your gun in places. The model keeps the same damage a second
   and, within a point, the same shell (`BATTERIES.worth` 1.6 on the game's) as the pack's term does.
-- **The hull is lit**: its graphite gives off its paint up to a floor, as a ground target's does (`lifted`), so it reads
-  in shade.
+- **The hull is lit**: its graphite gives off its paint up to a floor and is painted, not metal, as a ground target's is
+  (`lifted`), so it reads in shade.
+- **A charge's life comes from the turrets' reach** (1.3 s), not the gun's bolt life, and a charge a mirror plate turns
+  back is drawn in the enemy's colour.
 - **The model's three terms were left as designed**: the build holds the batteries' *share* of the damage near the
   model's quarter instead, since the hands land little of their own gun. In the sim's waves slugs land 1 to 4 per cent
   of their full fire (`lands` 0.3) and a shell 7 to 17 per cent of its damage (`catches` 0.5).
@@ -426,7 +428,7 @@ rank 3, maxed):
 Parity with the Nightjar (±3.5%): ×1.005 with no perks, ×1.002 to ×1.032 with them.
 
 **Measured** (`node tests/tools/sideships.mjs sim --ship ironclad` and `--ship shepherd`, scripted hands, both ships of
-each pair geared to the hands; 8 seeds at good hands, 5 at average and weak)
+each pair geared to the hands; 8 seeds at good hands, 5 at average and weak; before the Arc caster's merge)
 
 Share of the damage that fires by itself (of the bolts and broadside shells that land; your missiles are not counted),
 per cent, good / average / weak hands:
@@ -471,9 +473,9 @@ hands:
 lands less, but the batteries finish the stragglers the scripted pilot cannot line up (the Shepherd does the same).
 
 **Cost**: the batteries' step, four turrets, about 0.003 ms (limit 0.05); `npm run gpuframe`, the `turrets` scene (four
-turrets and both broadsides): 6.0 ms a frame on High (budget 12), 1.0 on Low, against 6.1 and 1.2 for `space` in the
+turrets and both broadsides): 5.3 ms a frame on High (budget 12), 0.9 on Low, against 5.2 and 1.0 for `space` in the
 same run; `npm run bench` flies the Wayfarer, and no figure of it is the batteries'.
 
 **Seen** (`npm run shot -- ironclad --gpu`): the muzzles are dark until their flank is loaded. The hull reads from the
-side and front; from the chase view the engines' flames (sized by the ship's radius, the largest of your ships) wash its
+side and front, pale grey in full warm light; from the chase view the engines' flames (sized by the ship's radius, the largest of your ships) wash its
 stern warm and pale.
