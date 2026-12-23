@@ -117,6 +117,7 @@ import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from '
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { createOnAir } from './voices/onair.js';
 import { NO_AID, createAid } from './aid.js';
+import { NO_PARLEY, createParley } from './parley.js';
 import { blowAt, remembers } from './memory.js';
 import { NEMESIS, oaths } from './story.js';
 import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
@@ -148,6 +149,7 @@ export const EVENT_TYPES = [
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'vehicleEscaped', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'helpCall', 'helped', 'rescue', 'tailWarned',
+  'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout',
   'distress', 'freighterSafe', 'freighterLost',
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
@@ -1088,6 +1090,7 @@ export function createSim({
     hurtYou: { by: -1, at: -Infinity }, // the ship that last shot you and when (a guardian mate's charge, see wing.js), shield or not
     hurtSide: {},       // { [side]: { by, of, at } }: the ship that last hurt one of a side's (`of`), and when (a guardian rival's, see ai.js)
     radio: createRadio(createRng(seed).fork('radio'), air), // your squadron's voices (see callout): its own stream, read by nothing in the fight
+    parley: NO_PARLEY(), // a rival's call to fight one on one (see parley.js)
     aid: NO_AID(),      // a mate's call for help, the one who has come for you and the one on your tail (see aid.js)
     rescue: 0,          // credits paid for a freighter saved in this leg (see distress.js)
     /** A bounty's ace is yet to come in this leg: its group still queued, or in a wave yet to start. */
@@ -1526,6 +1529,7 @@ export function createSim({
   onAir = createOnAir({ sim, air, rng: createRng(seed).fork('radio rivals'), emit, voices });
   const player = sim.player;
   const aid = createAid(sim, { emit, callout, voices });
+  const parley = createParley(sim, { rng: createRng(seed).fork('story'), emit, gone: jumpOut, air: tuning.boltLife, duel: Boolean(dueling) });
   /**
    * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies
    * but your side's own (see makeShip `friendly`); the wing's those but the ground targets, which stay yours; both also
@@ -2295,7 +2299,7 @@ export function createSim({
    * and out of a storm; for an enemy's, one of yours (see fairMark), within its leash of its thrower's hull if it has one.
    */
   const strikeable = (fl, t) => (fl.owner !== 'enemy'
-    ? yourTarget(t) && !t.grounded && !stormy(t.flight.position)
+    ? yourTarget(t) && !t.grounded && !stormy(t.flight.position) && !(t.terms && (fl.owner === 'wing' || t.terms === 'quarter'))
     : fairMark(t) && (fl.leash === 0 || shipGap(fl.from, t.flight.position, 1) <= fl.leash));
   /** Does `fl` still hold its target: a missile threat still live and on its thrower, a creature still a threat, a strike target still fair game. */
   function holds(fl) {
@@ -3204,7 +3208,7 @@ export function createSim({
     }
     d.vel.copy(d.pos).sub(d.prev).divideScalar(dt);
     const st = m.stats, t = player.target;
-    const canFire = t?.alive === true && !player.cloaked && d.pos.distanceTo(t.flight.position) <= st.range;
+    const canFire = t?.alive === true && t.terms !== 'quarter' && !player.cloaked && d.pos.distanceTo(t.flight.position) <= st.range;
     d.target = canFire ? t : null;
     if (!trigger(d, canFire, 1 / st.fireRate, dt)) return;
     _rel.copy(t.flight.velocity).sub(d.vel);
@@ -3373,6 +3377,7 @@ export function createSim({
     const e = makeShip('rival', plan, palette, params, dmg, at, quaternion, { side: pilot.side, class: classFor(pilot.side) });
     Object.assign(e, {
       shipId, look, wave, mind: createMind(), elite: true, fusion: null, erratic: null, draws: null, hidden: false,
+      terms: null, holdUntil: -Infinity, // what it has agreed with you, and till when it holds its fire on you (see parley.js)
       pilot: { ...pilot, broke: false, breakT: 0, sworn }, flying: createFlying(pilot, rivalFlying, 1),
     });
     const others = flight.filter((p) => p.id !== pilot.id).map((p) => p.id);
@@ -3388,6 +3393,7 @@ export function createSim({
       flight: flight.length, lead: flight[0] === pilot, // of a flight, who names it (see messages.js, voices/onair.js)
       ...(pilot.nemesis ? { title: pilot.nemesis.title } : {}), ...(sworn ? { sworn: sworn.name } : {}),
     });
+    parley.meet(e);
     return e;
   }
 
@@ -3438,13 +3444,16 @@ export function createSim({
       const { pulled, broke, gone } = stepRivalSquad(squad, sim, dt);
       if (broke) emit({ type: 'flightBreaks', side: squad.ships[0].pilot.side });
       else for (const e of pulled) emit({ type: 'pilotPulls', id: e.id, callsign: e.pilot.callsign });
-      for (const e of gone) {
-        e.alive = false;
-        settled(e.pilot.id);
-        emit({ type: 'pilotOut', id: e.id, pos: e.flight.position.clone() });
-        emit({ type: 'despawn', id: e.id });
-      }
+      for (const e of gone) jumpOut(e);
     }
+  }
+
+  /** Rival ship `e` jumps out of the fight, unscored. */
+  function jumpOut(e) {
+    e.alive = false;
+    settled(e.pilot.id);
+    emit({ type: 'pilotOut', id: e.id, pos: e.flight.position.clone() });
+    emit({ type: 'despawn', id: e.id });
   }
 
   /**
@@ -4726,7 +4735,10 @@ export function createSim({
     } else if (r.shieldBroken && ship.kit?.novaArmed) kitNova(ship);
     if (ship.mate && ship.pilot && !r.destroyed) mateHit(ship, hullWas, source); // a fused mate is their pilot no more (see fuseHost)
     onAir?.struck(ship, by, source);
-    if (by === 'player' && hitPos) aid.hitByYou(ship); // not your acid burning on (stepBurns)
+    if (by === 'player' && hitPos) { // not your acid burning on (stepBurns)
+      aid.hitByYou(ship);
+      parley.hit(ship);
+    }
     if (duel && by === 'player' && ship.role === 'rival') duel.answer(ship); // whoever that rival was on holds on longer
     if (ship.role === 'wingman' && source >= 0) {
       ship.attacker = source;
@@ -4776,13 +4788,14 @@ export function createSim({
     const p = e.pilot, downed = { how: share >= BREAKUP_SHARE ? 'brokeUp' : 'burned', by: by === 'player' && !e.mate ? 'you' : 'other', ...(duel ? { duel: true } : {}), ...last };
     squadLost(squads, e);
     settled(p.id);
+    const single = !e.mate && parley.downed(e, by === 'player');
     const spared = duel?.downed(e) === true; // a duel puts out two a side at most: a third got out
     if (!spared) sim.pilotLog[p.id].downed = downed;
     if (e.mate) return; // a mate's wingDown says it (see destroy)
     // A nemesis goes down by their title, and a victory of yours over them by its count, as the bank will have it (story.js).
     const victory = p.nemesis && !spared && downed.by === 'you' ? { falls: p.nemesis.falls + 1 } : {};
     if (p.nemesis) e.pilot.finished = victory.falls >= NEMESIS.lives;
-    emit({ type: 'pilotDown', id: e.id, name: fullName(p), callsign: p.callsign, how: spared ? 'gotOut' : downed.how, by: downed.by, ...(p.nemesis ? { title: p.nemesis.title } : {}), ...victory });
+    emit({ type: 'pilotDown', id: e.id, name: fullName(p), callsign: p.callsign, how: spared ? 'gotOut' : downed.how, by: downed.by, ...(single ? { single } : {}), ...(p.nemesis ? { title: p.nemesis.title } : {}), ...victory });
   }
 
   /** What a wingDown says of a squadron mate (`ship.mate`): their `name` and how they went down (see downPilot); nothing of an anonymous wingman. */
@@ -5485,6 +5498,7 @@ export function createSim({
   /** You killed `e` (no part of a ship): a named rival's name, a mate it was shooting at says so, or your third in a moment is said. */
   function yourKill(e) {
     if (e.mount) return;
+    parley.killed(e);
     const third = sim.radio.third('you', sim.time);
     const saved = sim.wing.filter((w) => w.mate && w.attacker === e.id && sim.time - w.attackedAt <= GUARD_TIME && !aid.thanks(w));
     if (e.pilot) e.pilot.finished || callout('rival', voices(), aboutRival(e.pilot)); // your nemesis's end is not talked over (voices/onair.js)
@@ -5937,7 +5951,7 @@ export function createSim({
       const at = hullPoint(cap, t.pos, _coverAt).addScaledVector(up, COVER_MUZZLE);
       let foe = null, best = guns.reach;
       for (const e of sim.enemies) {
-        if (!e.alive || e.fenced || e.ace || e.grounded || arriving(e) || !hostile(ship.side, e.side)) continue;
+        if (!e.alive || e.fenced || e.ace || e.grounded || e.terms || arriving(e) || !hostile(ship.side, e.side)) continue;
         _coverRel.copy(e.flight.position).sub(at);
         const d = _coverRel.length();
         if (d < best && _coverRel.dot(up) >= cos * d && !capitalEntry(at, e.flight.position, BOLT_RADIUS)) [foe, best] = [e, d];
@@ -10123,6 +10137,7 @@ export function createSim({
     }
     direct(dt);
     aid.step();
+    parley.step(dt);
     onAir.step(); // the other side answers what this step brought
   }
 

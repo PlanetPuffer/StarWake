@@ -11,7 +11,7 @@
 // at its target and fires; its hull stops at a tenth, so it sees every kind of moment and never dies, and the run ends, shot
 // down, in the last sector it reaches (4 to 10, evenly). After each run it prints what the war's pilots came to remember of
 // it (memory.js), as their dossiers say it. A rival seldom meets the same mate twice, so to hear what is said of the past:
-// --return brings one you have met before (one of the run's cast) into every sector flown, RETURN_AT seconds in, and
+// It ends with what parleys (parley.js) came about. --return brings one you have met before (one of the run's cast) into every sector flown, RETURN_AT seconds in, and
 // --switch N changes your side from the Nth run on. --fall lets the last sector of each run kill the pilot, so whoever does
 // has their word. --quiet prints the counts alone: the squad's lines and their repeats, the other side's beside them, and in
 // how many runs a rival was heard at all.
@@ -52,6 +52,11 @@ function pilot(sim, i) {
   return controls(sim, { aimDir, aimUp, throttle: 0.6, fire: p.onTarget });
 }
 
+/** What the career's sectors brought: those flown, those a rival came to, and each step of a parley (parley.js). */
+const tally = { flown: 0, withRival: 0 };
+const PARLEYS = ['quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds'];
+for (const type of PARLEYS) tally[type] = 0;
+
 /** What happened, in a few words, or null for what is not worth a line of the transcript. */
 function moment(ev) {
   switch (ev.type) {
@@ -69,6 +74,15 @@ function moment(ev) {
     case 'helped': return `you answer ${ev.callsign}: trust ${ev.trust}`;
     case 'rescue': return `${ev.callsign} comes for you`;
     case 'tailWarned': return 'you are warned';
+    case 'quarterAsked': return `rival ${ev.callsign} asks for quarter`;
+    case 'quarterGiven': return `${ev.callsign} is let go`;
+    case 'quarterRefused': return `no quarter for ${ev.callsign}`;
+    case 'calledOut': return `rival ${ev.callsign} calls you out`;
+    case 'challengeTaken': return `one on one with ${ev.callsign}`;
+    case 'challengePassed': return `${ev.callsign}'s challenge passes`;
+    case 'challengeOff': return `the one on one is off (${ev.why})`;
+    case 'challengeWon': return 'the one on one is won';
+    case 'rivalHolds': return `${ev.callsign} holds fire`;
     default: return null;
   }
 }
@@ -76,9 +90,12 @@ function moment(ev) {
 /** Fly `sim` out: its lines, each with the key of the line it was, printed with the moments round them. */
 function fly(sim, back, last) {
   const lines = [];
+  let rival = false;
   sim.player.dmg.floor = 0.1;
   for (let i = 0; i < FLIGHT_MAX / DT; i++) {
     for (const ev of sim.drainEvents()) {
+      if (ev.type in tally) tally[ev.type]++;
+      else if (ev.type === 'pilotArrive') rival = true;
       if (ev.type === 'callout') {
         lines.push(ev);
         print(`  ${clock(sim.time)}  ${ev.name.toUpperCase()}${ev.foe ? ` (${ev.side})` : ev.echo ? ' (echo)' : ''}:${ev.hail ? ' [centre]' : ''} ${ev.text}`);
@@ -89,6 +106,8 @@ function fly(sim, back, last) {
     if (back && i === RETURN_AT / DT && !sim.pilotLog[back.id]) sim.spawnRival(back, sim.player.flight.position.clone().add(new Vector3(0, 0, -700)));
     sim.step(DT, pilot(sim, i));
   }
+  tally.flown++;
+  if (rival) tally.withRival++;
   return lines;
 }
 
@@ -138,3 +157,4 @@ console.log(`\n${RUNS} runs: your squad ${said} lines, ${inRun} before in their 
 const theirs = repeats(runs.map((lines) => lines.filter((l) => l.foe)));
 const heardIn = (of) => runs.filter((lines) => lines.some(of)).length;
 console.log(`${percent(plain + theirs.plain, said + theirs.said)} of all heard plain\nthe other side ${theirs.said} lines, ${theirs.inRun} before in their run, ${theirs.overall} before in the ${RUNS}, ${percent(theirs.plain, theirs.said)} plain; a rival heard in ${heardIn((l) => l.foe && l.side !== 'rogue')} runs, an ace or a Reaver in ${heardIn((l) => l.foe && l.side === 'rogue')}`);
+console.log(`sectors flown ${tally.flown}, a rival in ${tally.withRival}; ${PARLEYS.map((type) => `${type} ${tally[type]}`).join(', ')}`);

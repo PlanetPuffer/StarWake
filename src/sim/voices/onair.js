@@ -28,7 +28,8 @@ const RETRY = 0.25;
 /** A source's blow counts as what killed a ship only this fresh. */
 const FRESH = 0.1;
 
-const SEEN = new Set(['oath', 'pilotArrive', 'pilotDown', 'aceArrive', 'reaverArrive', 'explode', 'wingDown', 'playerDestroyed', 'riderFuse']);
+const SEEN = new Set(['oath', 'pilotArrive', 'pilotDown', 'aceArrive', 'reaverArrive', 'explode', 'wingDown', 'playerDestroyed', 'riderFuse',
+  'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff']);
 const UNITS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 /** A count in words; past ninety-nine, "a hundred and more". */
@@ -91,7 +92,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
 
   /**
    * What is between rival `s` and you: `{ facts, names, counts }`, `relations` those with a squadmate (each the facts,
-   * names and the mate concerned), and `category`, the strongest thing: 'score', 'mate', 'turned' or 'own'.
+   * names and the mate concerned), and `category`, the strongest thing: 'owed', 'score', 'mate', 'turned' or 'own'.
    */
   function between(s) {
     const { foes = {}, mine = [], fronts = [], at = 0 } = past;
@@ -114,8 +115,12 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
       // Their place "looks empty" only while it is (warpast.js `fallen`: the last killed with you, the place unpicked).
       if (lost) relate(w, ['killedFriend', air.fallen === lost.name && 'killedMate'], lost.name);
     }
-    const category = youShot > 0 || theyShot > 0 ? 'score' : relations.length > 0 ? 'mate' : wing > 0 ? 'turned' : 'own';
+    const category = s.owed ? 'owed' : youShot > 0 || theyShot > 0 ? 'score' : relations.length > 0 ? 'mate' : wing > 0 ? 'turned' : 'own';
     const facts = new Set([category]), names = {}, counts = {};
+    if (category === 'owed') {
+      names.place = placeOf(deeds.find((d) => d.what === 'let'));
+      if (names.place) facts.add('owedAt');
+    }
     if (category === 'score') {
       const fell = deeds.find((d) => d.what === 'fell' && d.who === 'you'), got = deeds.find((d) => d.what === 'got' && d.who === 'you');
       if (youShot > 0) {
@@ -227,7 +232,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
   }
 
   function hail(s) {
-    const told = Boolean(s.sworn || s.nemesis); // what story.js made of them is asked for longer, so that it is heard
+    const told = Boolean(s.sworn || s.nemesis || s.owed); // what story.js made of them is asked for longer, so that it is heard
     let talk = null;
     later(s.lead ? 0 : STORY_AFTER, told ? 20 : RIVAL_CALLS.hail.wait, () => {
       if (!here(s)) return true;
@@ -258,8 +263,8 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
       const p = ship.pilot;
       if (p.reserve) return; // a duel's unnamed pilot (duel.js) says nothing
       const s = speaker(ship, { id: p.id, callsign: p.callsign, habit: p.habit, traits: p.traits, side: p.side, tier: p.tier, background: backgroundOf(p.seed, p.side) }, 'rival', p.rival);
-      Object.assign(s, { lead: ev.lead, sworn: p.sworn, nemesis: p.nemesis ?? null });
-      if (ev.lead || p.sworn || p.nemesis) hail(s); // a flight's one hail is its leader's, but for whoever has a score to settle
+      Object.assign(s, { lead: ev.lead, sworn: p.sworn, nemesis: p.nemesis ?? null, owed: ship.holdUntil > sim.time });
+      if (ev.lead || p.sworn || p.nemesis || s.owed) hail(s); // a flight's one hail is its leader's, but for whoever has a score to settle
     } else if (ev.type === 'aceArrive') {
       const s = speaker(ship, { id: `ace ${ev.name}`, callsign: ev.name, habit: ACE_FLYING.habit, traits: ACE_FLYING.traits, side: 'rogue' }, 'ace');
       due('aceArrive', () => {
@@ -283,7 +288,8 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     if (!theirOwn(s)) return;
     const falls = (past.foes?.[s.pilot.id]?.falls ?? 0) + 1;
     const facts = new Set([s.yours && 'shot', ev.how === 'burned' && 'burned', falls >= 3 && 'thirdFall'].filter(Boolean));
-    due('lastWords', () => Boolean(say(s, 'lastWords', facts, { counts: { falls: inWords(falls) } })));
+    if (ev.single) due('bested', () => Boolean(say(s, 'bested')));
+    else due('lastWords', () => Boolean(say(s, 'lastWords', facts, { counts: { falls: inWords(falls) } })));
     if (!s.yours) return; // a mate of theirs answers for it to you only when it was you or your wing
     for (const other of speakers.values()) {
       if (other === s || other.kind !== 'rival' || !here(other) || !sim.pilotLog[other.pilot.id]?.flight?.includes(s.pilot.id)) continue;
@@ -353,8 +359,30 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     });
   }
 
+  /** The call each step of a parley (parley.js) brings from the rival. */
+  const PARLEY = {
+    quarterAsked: 'asksQuarter', quarterGiven: 'spared', quarterRefused: 'refused', calledOut: 'callsOut',
+    challengeTaken: 'accepted', challengePassed: 'passed', challengeOff: 'broken',
+  };
+
+  /** Rival `s` says their part of a parley: an ask or a challenge only while it stands, and a mate may answer it. */
+  function parleys(s, ev) {
+    const what = PARLEY[ev.type], facts = new Set(ev.why ? [ev.why] : []);
+    const standing = { asksQuarter: () => s.ship.terms === 'quarter', callsOut: () => sim.parley.call?.e === s.ship }[what];
+    if (what === 'asksQuarter') s.said.add('break'); // it says they are breaking off
+    due(what, () => {
+      if (!theirOwn(s) || (standing && !standing())) return true;
+      if (standing) return Boolean(open(s, what, facts, [{ facts, names: {} }], {}, {}, false));
+      return Boolean(say(s, what, facts));
+    });
+  }
+
   function handle(ev) {
     switch (ev.type) {
+      case 'quarterAsked': case 'quarterGiven': case 'quarterRefused': case 'calledOut': case 'challengeTaken': case 'challengePassed': case 'challengeOff': {
+        const s = speakers.get(ev.id);
+        return s && parleys(s, ev);
+      }
       case 'pilotArrive': case 'aceArrive': case 'reaverArrive': return arrived(ev);
       case 'pilotDown': {
         const s = speakers.get(ev.id);

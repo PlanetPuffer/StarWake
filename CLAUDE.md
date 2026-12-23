@@ -55,6 +55,9 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/aid.mjs often|fire [--fight squadron|duel|flight] [--helps] [--trust 0-3] [--wing 3] [--sides ...] [--sectors ...] [--seeds n]`:
   how often a squadmate calls for help, comes for you and warns you, and what full trust adds to the wing's fire, paired seed by
   seed, for a change to `src/sim/aid.js` or its numbers in `story.js` (see that file); `tests/aid.test.js` holds the rules.
+- `node tests/tools/parleyrates.mjs [--careers 40] [--runs 30] [--seeds 40] [--sector 8] [--wings 0,3] [--hands average,good]`:
+  how often a rival asks for quarter and calls you out one on one, per run and per sector (who is met from the war's model,
+  what comes of it from fights in the sim), for tuning `src/sim/story.js`; `tests/parley.test.js` holds the rules.
 - `node tests/tools/storyrates.mjs [--careers 40] [--runs 30]`: how often a score to settle and a nemesis happen in the
   war's model, and what they do to a war's length, for tuning `src/sim/story.js` (see that file); `tests/warpace.test.js`
   holds them.

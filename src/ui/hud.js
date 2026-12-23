@@ -766,17 +766,27 @@ export function wardLine(ship, sim) {
 /** The most named pilots marked at once: a whole rival flight (seating.js). */
 export const PILOT_MARKS = MAX_FLIGHT;
 
+/** What rival ship `e` has agreed with you or offered (see sim/parley.js), in words, or ''. */
+function termsWord(e, sim) {
+  if (e.terms) return e.terms === 'quarter' ? 'ASKS QUARTER' : 'ONE ON ONE';
+  if (sim.parley?.call?.e === e) return 'ONE ON ONE?';
+  return sim.time < e.holdUntil ? 'HOLDING FIRE' : '';
+}
+
+/** What is said under a named pilot's marker: a nemesis's title, whom they are sworn to (story.js), and their terms; '' for none. */
+const underMark = (e, sim) => (e.pilot ? [e.pilot.nemesis?.title.toUpperCase(), e.pilot.sworn && `SWORN · ${e.pilot.sworn.name}`, termsWord(e, sim)].filter(Boolean).join(' · ') : '');
+
 /**
  * The named pilots flying, for their markers: each live one's ship and label (their callsign, a rival of yours starred;
  * `ON KITE` for one of a flight picking on your wingman KITE, or on a mate who has called for help, the one to hit to save them), and `under` it a nemesis's
- * title and whom one is sworn to (story.js), or ''; at most PILOT_MARKS.
+ * title, whom one is sworn to (story.js) and their terms with you (parley.js), or ''; at most PILOT_MARKS.
  */
 export function pilotMarks(sim) {
   return sim.enemies.filter((e) => e.alive && e.pilot).slice(0, PILOT_MARKS).map((e) => {
-    const { callsign, rival, nemesis, sworn } = e.pilot, on = calledFrom(e, sim) ?? e.order?.on;
+    const { callsign, rival, sworn } = e.pilot, on = calledFrom(e, sim) ?? e.order?.on;
     return {
       ship: e, label: `${callsign}${rival ? ' ★' : ''}${on && on !== sworn?.name ? ` · ON ${on}` : ''}`,
-      under: [nemesis?.title.toUpperCase(), sworn && `SWORN · ${sworn.name}`].filter(Boolean).join(' · '),
+      under: underMark(e, sim),
     };
   });
 }
@@ -2314,7 +2324,7 @@ export function createHud(root) {
         tint(bracket, markOf(held, sim));
         setText(plateText, shut ? closedWord(p.why, shut) : raidMarked.includes(target) ? '' : targetLine(target, sim));
         tint(plateText, markOf(held, sim));
-        setAttr(plateText, 'x', s.x); setAttr(plateText, 'y', s.y + Math.max(size / 2, held.ace || held.pilot ? ACE_LABEL_Y : 0) + (held.pilot?.sworn || held.pilot?.nemesis ? UNDER_LABEL : 0) + 14); // under an ace's or a pilot's name
+        setAttr(plateText, 'x', s.x); setAttr(plateText, 'y', s.y + Math.max(size / 2, held.ace || held.pilot ? ACE_LABEL_Y : 0) + (underMark(held, sim) ? UNDER_LABEL : 0) + 14); // under an ace's or a pilot's name
         plateText.style.display = '';
         // as the sim aims the guns
         const aim = target && leadTarget(me.position, targetAt, rel.copy(target.flight.velocity).sub(p.flight.velocity), p.primary.shot.speed, w);

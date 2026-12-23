@@ -1833,3 +1833,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 - The squad list covers the lower left of the screen's edge, so an edge arrow there (a warned enemy's, one on a mate who
   calls, any other) shows through it only faintly. It was so before; the radar still marks them.
+
+## Quarter and the one on one (radio PR 6)
+
+- **The war map shows a rival you let go as one sighted**, with nothing to say they were spared; their dossier says it.
+- **The one on one's odds are unmeasured against a person**: your wing fires on a rival until you accept (the spec's rule), so a
+  quick wing can end the call before it is answered.

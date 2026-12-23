@@ -1,6 +1,6 @@
 // What the pilots remember (docs/superpowers/specs/2026-12-21-radio-voices-design.md §3.3). A named pilot of either side
 // keeps their deeds (`p.deeds`, newest first): `{ what, who, name, by, at, front, sector, kind, n }`, `what` 'got' (they
-// shot `who` down), 'fell' (were shot down by `who`) or 'lost' (their friend `who` was killed by `by`); `who` and `by` are
+// shot `who` down), 'fell' (were shot down by `who`), 'let' (`who`, you, let them go) or 'lost' (their friend `who` was killed by `by`); `who` and `by` are
 // 'you' or a pilot's id, `name` the callsign of `who`, for when that pilot is gone, `at` the war's clock as that run
 // banked, `kind` the damage kind of the last blow, `n` how often (two or more). What does not apply is left out. The war
 // keeps its clock (`flown`, the runs banked at war) and the side last flown for (`lastSide`). All of it is absent from a
@@ -13,7 +13,7 @@ export const DEEDS_MAX = 4;
 export const DEED_FADE = 20;
 /** A squadmate killed is missed for this many runs after. */
 export const FALLEN_RUNS = 3;
-const WHATS = ['got', 'fell', 'lost'];
+const WHATS = ['got', 'fell', 'let', 'lost'];
 /** The damage kinds a deed keeps (matchups.js KINDS): slugs, a beam or bolts, a blast. Acid, heat, a collision: none. */
 const DEED_KINDS = ['kinetic', 'energy', 'explosive'];
 /** The longest a saved id or callsign, and a front's name, may be (pilots.js NAME_MAX, campaign.js mergeFront). */
@@ -63,6 +63,7 @@ export function recordDeeds(rosters, { met, was, side, squadron, at, front }) {
     const p = known.get(id);
     if (!p) continue;
     if (m.felled) note(id, { what: 'got', who: 'you', ...m.felled });
+    if (m.let) note(id, { what: 'let', who: 'you', ...m.let });
     const { who, sector, kind } = m.downed ?? {};
     if (!who || (who !== 'you' && !known.has(who))) continue;
     const where = blowAt(sector, kind);
@@ -126,7 +127,8 @@ export function remembered(pilot, war) {
     const who = d.who === 'you' ? 'you' : nameOf(d.name);
     const by = d.what === 'lost' ? called(d.by) : null;
     const many = d.n ? TIMES[d.n] ?? ` ${d.n} times` : '';
-    const did = d.what === 'fell' ? `Shot down${many} by ${who}` : d.what === 'got' ? `Shot ${who} down${many}` : `Lost ${who}${by ? ` to ${by}` : ''}`;
+    const did = d.what === 'fell' ? `Shot down${many} by ${who}` : d.what === 'got' ? `Shot ${who} down${many}`
+      : d.what === 'let' ? `Let go${many} by ${who}` : `Lost ${who}${by ? ` to ${by}` : ''}`;
     const front = fronts.includes(d.front) ? `at the ${d.front}` : null;
     const sector = d.sector ? `sector ${d.sector}` : null;
     const place = front ? ` ${[front, sector].filter(Boolean).join(', ')}` : sector ? ` in ${sector}` : '';

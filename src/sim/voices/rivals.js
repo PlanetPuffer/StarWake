@@ -39,6 +39,16 @@ export const RIVAL_CALLS = Object.freeze({
   acePaid: call(3, 1, 0),
   reaverArrive: call(1, 1, 5),
   reaverTurn: call(2, 1, 4),
+  // Quarter and the one on one (parley.js): what you do hangs on hearing them, and the moment does not wait, so each is
+  // always said, over whatever has the air (but for the challenge let pass).
+  asksQuarter: call(3, 1, 3, { again: true }),
+  spared: call(3, 1, 3, { again: true }),
+  refused: call(3, 1, 3, { again: true }),
+  callsOut: call(3, 1, 3, { again: true }),
+  accepted: call(3, 1, 3, { again: true }),
+  passed: call(1, 1, 5, { again: true }),
+  broken: call(3, 1, 3, { again: true }),
+  bested: call(3, 1, 3, { again: true }), // in place of their last words
 });
 
 export const RIVAL_LINES = Object.freeze({
@@ -59,6 +69,10 @@ export const RIVAL_LINES = Object.freeze({
       needs('score youShot', 'You shot me down. I have not forgotten.'),
       needs('score theyShot', 'I beat you once. I will be careful anyway.'),
       needs('turned', 'I remember flying beside you. I am sorry for this.'),
+      wry(needs('owed', 'You let me go. I dislike owing. Have a head start.')),
+      needs('owed owedAt', 'You let me go, at {place}. I have not forgotten.'),
+      needs('owed', 'You let me live. I will not fire first.'),
+      needs('owed', 'I owe you. Take half a minute before I start.'),
     ],
     hegemony: [
       ...own(wry('{me}. Hold still. It hurts less.'), wry("{me} here. I build things and I break things. It's not a building day."), wry('The yards send their regards. All at once.')),
@@ -78,6 +92,9 @@ export const RIVAL_LINES = Object.freeze({
       needs('score youShot', 'You put me in a pod. I came back.'),
       needs('score theyShot', 'I have beaten you before. Get ready.'),
       needs('turned', 'You were one of ours. I have not forgotten.'),
+      wry(needs('owed', "You could've finished me. You didn't. Thirty seconds, then I'm working.")),
+      needs('owed owedAt', 'You spared me at {place}. My guns stay cold a while.'),
+      needs('owed', 'I pay what I owe. You get a head start.'),
     ],
     rookie: own('This is {me}. Prepare yourself. Please.'),
     choir: own(wry("You're rushing the beat. Listen.")),
@@ -264,6 +281,49 @@ export const RIVAL_LINES = Object.freeze({
   reaverTurn: { any: [wry('Leave it, leave it. Fine. Them first, then the scrap.'),
       'You fire on us, we fire on you.',
     ] },
+  asksQuarter: { any: ["Enough. I'm finished. Let me go home.", "Guns cold. Look, they're cold. I'm leaving.",
+      wry("My ship's done. I don't have to be."),
+      'I am done. Hold your fire and I will go.',
+      'Let me go. I am no more trouble to you.',
+      'My ship will not take more. I ask you to stop.',
+      'I have stopped firing. Will you?',
+    ] },
+  spared: { any: [wry("I won't forget this. I'd rather like to."), 'Huh. ...Thank you.', wry("You'll regret that. I hope you don't."),
+      'Thank you. I owe you.',
+      'I will remember that you let me go.',
+      'I did not think you would. Thank you.',
+    ] },
+  refused: { any: ['Right. Both of us, then.', 'I did ask.',
+      'So be it. I am still here.',
+      'Then we finish this.',
+    ] },
+  callsOut: {
+    compact: [wry('One of you, one of me. Guns on me and nobody else.'), wry("I'd like this to be fair. Shall we make it fair?"),
+      'I am asking for you alone. Answer with your guns.',
+      'Just the two of us. Will you have it?',
+    ],
+    hegemony: ['You. Me. Leave the rest till after.', 'Tell your wing to watch.',
+      'One against one. Fire on me if you agree.',
+      'I want you and nobody else. Well?',
+    ],
+  },
+  accepted: { any: ["That's a yes.", wry('Good. I hoped you were that sort.'), 'There you are.',
+      'Agreed, then. Just us.',
+    ] },
+  passed: { any: [wry("No? I'll tell them you were busy."), wry('Thought not.'),
+      'Another day, then.',
+      'As you like. We fight the usual way.',
+    ] },
+  broken: { any: ["That's not what we said.", 'Then it is off. So be it.'],
+    facts: {
+      downed: [wry(needs('downed', 'Them as well? I should have known.')), needs('downed', 'You could not leave the others alone.')],
+      away: [needs('away', 'You left. I will take that as your answer.')],
+    },
+  },
+  bested: { any: [wry("Clean. That was clean. Tell them it was clean."), wry("Properly done. I've no complaints."),
+      'You won it fairly.',
+      'That was a fair fight. It is yours.',
+    ] },
 });
 
 /** Seconds a hail's card holds the centre (ui/messages.js); the first answer to it waits for it to leave (onair.js). */
@@ -274,7 +334,7 @@ export const RIVAL_FACTS = Object.freeze([
   'own', 'isRookie', 'score', 'youShot', 'youShotOnce', 'youShotMany', 'youShotAt', 'youShotAgo', 'bySlugs', 'byBeam', 'byBlast',
   'theyShot', 'theyShotAt', 'theyShotAgo', 'oneEach', 'mateGotThem', 'mateGotThemAt', 'mateGotThemAway', 'gotMate', 'abroad',
   'killedMate', 'killedFriend', 'alone', 'turned', 'turnedMany', 'outMany', 'shot', 'burned', 'thirdFall', 'friendOwed',
-  'hurt', 'staying', 'swornYou', 'swornMate', 'settled', 'nemesis', 'nemesisOnce', 'nemesisTwice', 'oldFriend', 'leads', 'leadsAlone',
+  'owed', 'owedAt', 'downed', 'away', 'hurt', 'staying', 'swornYou', 'swornMate', 'settled', 'nemesis', 'nemesisOnce', 'nemesisTwice', 'oldFriend', 'leads', 'leadsAlone',
 ]);
 
 /** A turn of the speaker's (the rival or the ace) or your pilot's, `after` seconds after the one before. */
@@ -282,13 +342,16 @@ const them = (text, after = 1.8) => ({ by: 'them', text, after });
 const mate = (text, after = 1.8) => ({ by: 'mate', text, after });
 /**
  * The exchanges a moment may bring in place of its one line (§3.1): the `call` it stands in for, what it `needs`, the
- * count its `{n}` is, and its turns. The appendix's numbers 4 and 5 come with quarter and the honour duel.
+ * count its `{n}` is, and its turns. The turns after your pilot's in the appendix's numbers 4 and 5 wait on what you do,
+ * so they are calls of their own (spared, accepted).
  */
 export const EXCHANGES = Object.freeze([
   { call: 'hail', needs: ['mateGotThem', 'mateGotThemAt'], turns: [them('Which of you is {who}?'), mate('Depends who\'s asking.'), them("You cut my tail off at {place}. I'd like yours.")] },
   { call: 'hail', needs: ['killedFriend'], turns: [mate("That's {foe}. That's the one who got {who}."), them('{who}. Was that the name?'), mate("You'll remember mine.")] },
   { call: 'hail', needs: ['score', 'youShotMany'], count: 'downed', turns: [them("{n} ships I've lost to you, and I've never heard your voice."), them('Not even now?', 3), mate("Don't take it to heart. Lead doesn't talk to us either.")] },
   { call: 'hail', needs: ['turned', 'turnedMany'], count: 'wing', turns: [them("{n} runs I held your wing. I know what you do when you're frightened."), mate('What do they do?'), them("Get better. It's very annoying.")] },
+  { call: 'asksQuarter', needs: [], turns: [them("Guns cold. Look, they're cold. I'm leaving."), mate('Your call, lead.')] },
+  { call: 'callsOut', needs: [], turns: [them('You. Me. Leave the rest till after.'), mate("Oh, I like this one. We'll give you room.")] },
   { call: 'aceArrive', needs: [], turns: [them("Nothing personal. It's barely even professional."), mate('What are they paying?'), them("For you? Nothing. You're extra.")] },
   { call: 'hail', needs: ['own', 'isRookie'], turns: [them('This is {me}. Prepare yourself. Please.'), mate('First day?'), them('...Second.')] },
   { call: 'hail', needs: ['gotMate'], turns: [them('{who}! They put you back together.'), mate('Most of me. You kept a bit.'), them("It's on a shelf.")] },

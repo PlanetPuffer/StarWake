@@ -1005,12 +1005,13 @@ const objectiveWon = (sim) => sim.cleared && sim.mission?.won === true;
 
 /**
  * The named pilots a run with war state `war` may still meet in a sector (see sectorOptions and seating.js drawFlight),
- * or null: the cast but those downed this run, the rivals among them not met yet (`due`), and whether the run's forced
+ * or null: the cast but those downed or let go this run, the rivals among them not met yet (`due`), and whether the run's forced
  * flight has flown (`forced`).
  */
 function pilotsFor({ pilots = NONE, met = {}, forced = false }) {
   if (pilots.length === 0) return null;
-  return { cast: pilots.filter((p) => !met[p.id]?.downed), due: pilots.filter((p) => p.rival && !met[p.id]).map((p) => p.id), forced };
+  const cast = pilots.filter((p) => !met[p.id]?.downed && !met[p.id]?.let).map((p) => (met[p.id]?.paid ? { ...p, debt: false } : p)); // a debt is paid once
+  return { cast, due: pilots.filter((p) => p.rival && !met[p.id]).map((p) => p.id), forced };
 }
 
 /** Whether the run's forced flight (seating.js) has flown if it ends now in `sim`'s sector: before it, or in it. */

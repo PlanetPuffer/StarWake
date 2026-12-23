@@ -54,7 +54,7 @@ export const MOVES = Object.freeze({
   rivalCleared: 5, borderCleared: 2.5, frontLost: -9,
   capitalRaid: 0, fleetWon: 12, fleetLost: -12, warpHole: 0,
   duelWon: 6, duelLost: -6, duelLeft: -3,
-  rivalDowned: 6,
+  rivalDowned: 6, rivalLet: 3, // letting one go is half a downing (the radio voices design, §4.3)
 });
 /** The rivals of `met` (a run's, see pilots.js settlePilots) you shot down: the `rivalDowned` a run banks. */
 // (A rival downed in a squadron duel moves no line: the duel is counted once, see tallySector.)
@@ -218,7 +218,8 @@ export function nextCampaign(campaign, history) {
  * other side's pilots not recovering, each `{ id, seed, side, given, family, callsign, habit, tier, traits, kit, rival }`
  * with their traits and kit now (pilots.js rivalKit), their `seed` choosing their player ship and look (see the
  * world's addRival), `rival` when they have a history with you (pilots.js hasHistory: they downed you, you them, or
- * they flew on your wing before you switched sides); and, where there is one (story.js), whom they come for (`owes`) and
+ * they flew on your wing before you switched sides); and, where there is one (story.js), whom they come for (`owes`),
+ * whether they owe you for quarter (`debt`) and
  * what they are as your nemesis (`nemesis`). None for a side not at war.
  */
 export function castFor(campaign, side) {
@@ -233,7 +234,7 @@ export function castOf(p) {
   return {
     id: p.id, seed: p.seed, side: p.side, given: p.given, family: p.family, callsign: p.callsign, habit: p.habit,
     tier: tierOf(p.xp), traits: traitsOf(p), kit: kitOf(p), rival: hasHistory(p),
-    ...(to ? { owes: to } : {}), ...(p.nemesis ? { nemesis: p.nemesis } : {}),
+    ...(to ? { owes: to } : {}), ...(p.debt ? { debt: true } : {}), ...(p.nemesis ? { nemesis: p.nemesis } : {}),
   };
 }
 
@@ -400,7 +401,8 @@ export function bankWar(war, run, tally, met = {}, perks = NO_PERKS, fell = fals
     ...was, rosters, made: settled.made, dead: [...was.dead, ...dead].slice(-DEAD_MAX),
     squadron: Object.fromEntries(was.sides.map((s) => [s, mergePick(was.squadron?.[s], rosters[s])])), // the dead leave it
   };
-  const shift = shiftOf(from, { ...tally, rivalDowned: downedByYou(met) }, run.sector, pilotReasons(c, run.side));
+  const rivalLet = Object.values(met).filter((m) => m.let).length;
+  const shift = shiftOf(from, { ...tally, rivalDowned: downedByYou(met), rivalLet }, run.sector, pilotReasons(c, run.side));
   const ours = run.side === c.sides[0];
   const view = (n) => (ours ? n : -n || 0);
   const path = [...c.path, view(shift.to)].slice(-PATH_MAX);
@@ -449,19 +451,21 @@ export function mergeWarLine(saved) {
 
 /** A saved pilot's name (a full name: given, a space and family, see pilots.js NAME_MAX) or callsign. */
 const named = (s) => typeof s === 'string' && s.length > 0 && s.length <= 2 * NAME_MAX + 1;
-const NEWS = ['downed', 'killed', 'joined', 'promoted', 'named', 'beaten'];
+const NEWS = ['downed', 'killed', 'spared', 'joined', 'promoted', 'named', 'beaten'];
+/** The news that says the runs a pilot is out. */
+const AWAY = ['downed', 'spared'];
 /** The news that says a nemesis's title. */
 const TITLED = ['named', 'beaten'];
 
 /**
  * A saved war line's pilot news (see pilots.js settlePilots), repaired: each with a name, a callsign, a playable side
- * and a known kind; a tier only where it is one, the runs out only for one downed, a nemesis's title only one there is.
+ * and a known kind; a tier only where it is one, the runs out only for one downed or let go, a nemesis's title only one there is.
  */
 function mergeNews(saved) {
   if (!Array.isArray(saved)) return [];
   return saved.filter((n) => isRecord(n) && named(n.name) && named(n.callsign) && SIDE_IDS.includes(n.side) && NEWS.includes(n.what) && (!TITLED.includes(n.what) || isTitle(n.title))).map((n) => ({
     id: typeof n.id === 'string' ? n.id : '', side: n.side, name: n.name, callsign: n.callsign, what: n.what,
-    ...(TIERS.includes(n.tier) ? { tier: n.tier } : {}), ...(n.what === 'downed' ? { out: Math.max(1, whole(n.out)) } : {}), ...(TITLED.includes(n.what) ? { title: n.title } : {}),
+    ...(TIERS.includes(n.tier) ? { tier: n.tier } : {}), ...(AWAY.includes(n.what) ? { out: Math.max(1, whole(n.out)) } : {}), ...(TITLED.includes(n.what) ? { title: n.title } : {}),
   }));
 }
 

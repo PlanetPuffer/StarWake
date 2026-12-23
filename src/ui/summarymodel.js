@@ -26,6 +26,7 @@ const MOVERS = {
   duelLost: ['squadron duel lost', 'squadron duels lost'],
   duelLeft: ['squadron duel broken off', 'squadron duels broken off'],
   rivalDowned: ['rival shot down', 'rivals shot down'],
+  rivalLet: ['rival let go', 'rivals let go'],
   ourPilots: ['pilot of yours', 'pilots of yours'],
   theirPilots: ['rival pilot', 'rival pilots'],
 };
@@ -37,6 +38,7 @@ const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const NEWS = {
   killed: () => 'was killed',
   downed: (n) => `was shot down, out ${count(n.out, 'run')}`,
+  spared: (n) => `was let go, out ${count(n.out, 'run')}`,
   promoted: (n) => `is now a ${n.tier}`,
   joined: (n, yours) => `joined${yours ? ' your side' : ''}, a ${n.tier}`,
   named: (n) => `is your nemesis now: ${n.title}`,

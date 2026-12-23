@@ -6,7 +6,7 @@ import { hasHistory, tierOf, traitsOf } from './pilots.js';
 /**
  * What a run for `side` takes of the war's memory of the other side for its radio (voices/onair.js): `foes`, by id, each
  * pilot with something between you (`downed` and `kills` with you, runs on your `wing`, `falls` in all, their `deeds`);
- * `mine`, your side's pilots' ids; `ward`, the rivals you know who are recovering, who may call but never fly; `fronts`, the names the war still knows and `at`, its clock.
+ * `mine`, your side's pilots' ids; `ward`, the rivals you know who are recovering from being shot down, who may call but never fly; `fronts`, the names the war still knows and `at`, its clock.
  * Null with nothing between you and them.
  */
 export function rivalPast(war, side) {
@@ -18,7 +18,7 @@ export function rivalPast(war, side) {
   return {
     foes: Object.fromEntries(known.map((p) => [p.id, { ...p.record.you, falls: p.record.downed, deeds: p.deeds ?? [] }])),
     mine: mine.map((p) => p.id),
-    ward: known.filter((p) => p.out > 0 && hasHistory(p))
+    ward: known.filter((p) => p.out > 0 && hasHistory(p) && p.deeds?.[0]?.what !== 'let') // one let go is not lying hurt
       .map((p) => ({ id: p.id, seed: p.seed, side: p.side, callsign: p.callsign, habit: p.habit, tier: tierOf(p.xp), traits: traitsOf(p), out: p.out })),
     fronts: [c.front.name, ...war.history.map((h) => h.name)],
     at: flownOf(war),
