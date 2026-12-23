@@ -8,7 +8,7 @@ import { rankPerks } from '../src/sim/ranks.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { CAPITALS } from '../src/sim/capitalraid.js';
 import {
-  BANDS, BOSSLESS_FROM, BOSSLESS_OVER, LAST, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flying, overBoss, sectorWaves,
+  BANDS, BOSSLESS_FROM, BOSSLESS_OVER, LAST, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, ceilingsOf, cost, finaleOf, flying, overBoss, sectorWaves,
 } from './curvekit.js';
 
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
@@ -38,7 +38,7 @@ export function figures(side, ship, rank, perks = []) {
     const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, regulars), maxed: armedCost(s, maxed, h, lift, regulars) }));
     const of = shaped(held), fin = shaped(finaleOf(held));
     for (const r of of) {
-      const band = r.s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
+      const ceilings = ceilingsOf(held), band = r.s <= BANDS.clear.last ? ceilings.clear : ceilings.deep; // an incursion has its own
       up('attrition', r.maxed.attrition / ref.attrition / band.attrition, `${label} s${r.s}`);
       up('killTime', r.maxed.killTime / ref.killTime / band.killTime, `${label} s${r.s}`);
     }

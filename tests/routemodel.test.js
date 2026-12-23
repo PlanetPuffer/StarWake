@@ -78,7 +78,8 @@ test("a card says who holds it and whether you fly it solo or with a squadron, a
   assert.deepEqual(holder({ kind: 'border', sides: ['hegemony', 'rogue'] }), [{ kind: 'territory', text: 'BORDER · HEGEMONY AND ROGUES · SOLO' }]);
   assert.deepEqual(holder({ kind: 'border', sides: ['compact', 'hegemony'] }), [{ kind: 'territory', text: 'BORDER · COMPACT AND HEGEMONY · SOLO' }]);
   // The Bloom holds space too (the creature expansion, §4): no navy, so its space is the Bloom's, by name.
-  assert.deepEqual(holder({ kind: 'rival', sides: ['bloom'] }), [{ kind: 'territory', text: 'BLOOM SPACE · SOLO' }]);
+  // Its own space is an incursion, marked in its own lines (tests/incursion.test.js).
+  assert.deepEqual(holder({ kind: 'rival', sides: ['bloom'] }), []);
   assert.deepEqual(holder({ kind: 'border', sides: ['hegemony', 'bloom'] }), [{ kind: 'territory', text: 'BORDER · HEGEMONY AND BLOOM · SOLO' }]);
   assert.deepEqual(holder({ kind: 'open', sides: ['rogue'] }), [{ kind: 'territory', text: 'OPEN SPACE · ROGUES · SOLO' }]);
 });

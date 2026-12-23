@@ -175,7 +175,7 @@ export function openFinisher(cap, world, { flown = true } = {}) {
       emit({ type: 'capitalDown', id: cap.id, by, finisher: by === 'player' ? player.id : core.foe, pos: coreOf(cap, new Vector3()) });
       return;
     }
-    const pay = Math.round(10 * capitalPay(sim.sector ?? 1) * FINISH_SHARE);
+    const pay = Math.round(10 * capitalPay(sim.sector ?? 1) * sim.incursionPay * FINISH_SHARE);
     sim.score += pay;
     emit({ type: 'capitalFinished', id: cap.id, design: cap.design, pay, pos: cap.flight.position.clone() });
   }

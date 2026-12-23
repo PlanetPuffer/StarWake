@@ -77,12 +77,17 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   your rival and the Bloom: its skimmer shoals, its fusions, ships of any side
   overgrown with flesh that fire their old guns, and the creatures); **open
   space** is rogues and the
-  field's creatures. From sector 2 about one sector in four (three in five in
+  field's creatures; a **Bloom incursion** (from sector 3, flying for a navy or
+  unaligned) is the Bloom's own space: more bodies, in clumps, its skimmers,
+  fusions and creatures. You are never made to fly one (some other card is
+  always offered), its card says it is dangerous, and it pays half again on the
+  clear bonus, a capital ship's pay and your standing. From sector 2 about one sector in four (three in five in
   open space) has a **rogue
   raid**: four rogues warp in mid-sector and go for everyone. Every rogue you
   or your wing shoot down pays a small bounty, shown by the red rings on its
   hull: one ring for 8 credits, two on an elite for 24. Unaligned you hold no
-  space: your cards are rival space, borders and open space.
+  space: your cards are rival space, borders, open space and incursions. A pilot
+  of the Bloom is never offered an incursion.
 - From sector 2 about half the cards carry a **twist**, named on the card with
   what it pays, so you can take it or steer round it. An **ion storm** halves
   your shield recharge (+40% credits if you clear the sector); an **elite
@@ -287,8 +292,8 @@ each under a one-way shield dome: the guns inside fire out, but your fire stops
 at its surface and your ship is pushed back. Each dome's shield generator
 stands on a plaza just outside it; shoot the generator down and the dome falls.
 
-A planet where the Bloom borders a sector (from sector 7, flying for a side) is
-an **alien world**: living ground in
+A planet where the Bloom holds a sector (an incursion) or borders it (from
+sector 7) is an **alien world**: living ground in
 violet and deep green with glowing aqua veins, spores drifting in the air,
 towering stalks and polyp beds, and a wreck half swallowed by the ground for its
 landmark. Its flak guns and hives are creatures: a rooted spitter fires up
@@ -309,8 +314,8 @@ pack / strafer / rammer ahead, `Tab+4` to `Tab+8` a sniper / minelayer /
 missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+=` / `Tab+[` a
 carrier / a dreadnought / a leviathan / a ringfort / an ovarch, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
-`N` jump to the next sector (by its first route card), `Tab+N` rebuild this sector as the next
-environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector as the next kind (squadron defence, squadron attack, rival space, Bloom space even while the route sends no one there, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector
+`N` jump to the next sector (by its first route card that is no incursion), `Tab+N` rebuild this sector as the next
+environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector as the next kind (squadron defence, squadron attack, rival space, Bloom space, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector
 (again: the next biome; climbing out goes on to the boss),
 `Tab+C` +1,000 credits (between runs, in the hangar: `Shift+C`), `Tab+R` fill the consumables
 carry (what is left banks with the run), `Tab+B` call a beacon wing without

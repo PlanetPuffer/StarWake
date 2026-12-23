@@ -7,13 +7,14 @@ import { ROUTE_DELAY, cardLines, createRouteState, offerText, walletText } from 
 import { MAP_H, MAP_W, destinationLabel, destinationTag, placeCards } from './frontmapmodel.js';
 import { drawFrontMap } from './frontmap.js';
 import { bossSector } from '../sim/run.js';
+import { bloomHeld } from '../sim/territory.js';
 import { SHAPE_GLYPHS } from './hud.js';
 import { SIDE_MARKS } from './sidemarks.js';
 
 const FADE = 0.6; // seconds the cards take to fade in, ending at ROUTE_DELAY
 const SVG = 'http://www.w3.org/2000/svg';
 /**
- * An icon per kind of line: a flag for who holds a solo sector, chevrons for a squadron's, crossed lines for who
+ * An icon per kind of line: a flag for who holds a solo sector, a spore for a Bloom incursion, chevrons for a squadron's, crossed lines for who
  * attacks your space in a defence and three dots in a row for an attack's wing, a star for the environment, a ringed world for a planet, a warning diamond for the boss (and on a boss card's destination), a vee of three with the lead's star for a boss-less sector's elite-led final wave, a gate ring over a ridge
  * for a boss-less planet sector's surface ending, a long hull with its
  * rings for a capital raid (and the same hull for your side's capital standing with a squadron, and a fleet battle's
@@ -22,6 +23,7 @@ const SVG = 'http://www.w3.org/2000/svg';
  */
 const ICONS = {
   territory: [['path', { d: 'M6 21 V3 M6 4 H18 L15 8 L18 12 H6' }]],
+  incursion: [['circle', { cx: 12, cy: 12, r: 5 }], ['path', { d: 'M12 2 V7 M12 17 V22 M2 12 H7 M17 12 H22 M5 5 L8.5 8.5 M15.5 15.5 L19 19 M19 5 L15.5 8.5 M8.5 15.5 L5 19' }]],
   squadron: [['path', { d: 'M4 13 L12 7 L20 13 M4 19 L12 13 L20 19' }]],
   attacker: [['path', { d: 'M5 5 L19 19 M19 5 L5 19' }], ['circle', { cx: 12, cy: 12, r: 3 }]],
   wing: [['circle', { cx: 5, cy: 14, r: 2.5 }], ['circle', { cx: 12, cy: 10, r: 2.5 }], ['circle', { cx: 19, cy: 14, r: 2.5 }]],
@@ -121,6 +123,7 @@ export function createRouteScreen(root, { onChoose, onBuy }) {
     show(cards, sector, shop, map) {
       state = createRouteState(cards);
       root.replaceChildren();
+      root.style.setProperty('--bloom', SIDE_MARKS.bloom.css);
       root.style.setProperty('--route-fade', `${FADE}s`);
       root.style.setProperty('--route-delay', `${ROUTE_DELAY - FADE}s`);
       const box = el('div', 'route-box', root);
@@ -142,7 +145,7 @@ export function createRouteScreen(root, { onChoose, onBuy }) {
         }
         el('span', 'route-key', detail, String(i + 1));
         const lines = el('ul', 'route-lines', detail);
-        for (const line of cardLines(cards[i], sector)) {
+        for (const line of cardLines(cards[i], sector, map.aligned)) {
           const li = el('li', 'route-line', lines);
           li.dataset.kind = line.kind;
           icon(line.kind, li);
@@ -155,6 +158,7 @@ export function createRouteScreen(root, { onChoose, onBuy }) {
         const button = el('button', 'route-dest', mapBox);
         button.type = 'button';
         button.dataset.zone = zone;
+        if (bloomHeld(cards[i].territory)) button.dataset.incursion = '';
         button.setAttribute('aria-label', destinationLabel(cards[i], sector, zone, i, map));
         Object.assign(button.style, { left: `${(x / MAP_W) * 100}%`, top: `${(y / MAP_H) * 100}%` });
         el('span', 'route-key', button, String(i + 1));

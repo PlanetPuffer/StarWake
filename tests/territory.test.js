@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import {
-  BLOOM_FIELD, BLOOM_FROM, BLOOM_SPACE, BORDER_FIELD, BORDER_FROM, TERRITORY_MAP, bloomHeld, bloomIn, drawTerritory, fillTerritory, raiderSide,
+  BLOOM_FIELD, BLOOM_FROM, BORDER_FIELD, BORDER_FROM, TERRITORY_MAP, bloomHeld, bloomIn, drawTerritory, fillTerritory, raiderSide,
 } from '../src/sim/territory.js';
 import { CAPITAL_FIELD, MATE_CAPITAL_ROOM, MATE_OBJECTIVE_ROOM, MATE_ROOM, MAX_FIELD_ROOM, PAIR, SOLO, SQUADRON_FIELD, SQUADRON_WING, WING_ROOM, fieldRoom } from '../src/sim/sectormix.js';
 
@@ -24,21 +24,19 @@ test("a squadron's defence is in your space against the other side; its attack i
   }
 });
 
-test("solo, flying for a side, rival 2 is the Bloom: a border is the rival and the Bloom, and its own space is open space while BLOOM_SPACE is off", () => {
-  assert.equal(BLOOM_SPACE, false, 'Bloom space is off the route (see territory.js BLOOM_SPACE)');
+test("solo, flying for a navy, rival 2 is the Bloom: a border is the rival and the Bloom, and its own space is an incursion", () => {
   for (const [side, rival] of [['compact', 'hegemony'], ['hegemony', 'compact']]) {
     const all = draws(side);
     assert.deepEqual([...new Set(all.map((t) => t.kind))].sort(), ['border', 'open', 'rival']);
     for (const t of all) {
-      if (t.kind === 'rival') assert.deepEqual(t.sides, [rival]);
       if (t.kind === 'border') assert.deepEqual(t.sides, [rival, 'bloom']);
       if (t.kind === 'open') assert.deepEqual(t.sides, ['rogue']);
     }
-    const share = (k) => all.filter((t) => t.kind === k).length / all.length;
+    const share = (f) => all.filter(f).length / all.length;
     const odds = Object.fromEntries(TERRITORY_MAP);
-    assert.ok(!all.some(bloomHeld), 'no Bloom space on the route');
-    assert.ok(Math.abs(share('rival') - odds.rival1) < 0.03, `rival ${share('rival')}`);
-    assert.ok(Math.abs(share('open') - (odds.rival2 + odds.open)) < 0.03, `open ${share('open')}`);
+    assert.ok(Math.abs(share((t) => t.kind === 'rival' && t.sides[0] === rival) - odds.rival1) < 0.03);
+    assert.ok(Math.abs(share(bloomHeld) - odds.rival2) < 0.03);
+    assert.ok(Math.abs(share((t) => t.kind === 'open') - odds.open) < 0.03);
   }
 });
 
@@ -52,14 +50,13 @@ test("before BLOOM_FROM the Bloom holds nothing (its borders open only later sti
       else assert.deepEqual(early, late);
     }
   }
-  // With Bloom space on, rival 2's slot is the Bloom's from BLOOM_FROM, the rogues' open space before it.
-  const at = (bloom) => fillTerritory('rival2', 'compact', 'hegemony', { bloom, bloomSpace: true });
+  const at = (bloom) => fillTerritory('rival2', 'compact', 'hegemony', { bloom });
   assert.deepEqual(at(true), { kind: 'rival', sides: ['bloom'] });
   assert.deepEqual(at(false), { kind: 'open', sides: ['rogue'] });
 });
 
 test("Bloom space is the Bloom's alone: bloomHeld, bloomIn its space and its borders, and its raider roles built by the rogues (raiderSide)", () => {
-  const bloom = fillTerritory('rival2', 'compact', 'hegemony', { bloomSpace: true });
+  const bloom = fillTerritory('rival2', 'compact', 'hegemony');
   assert.deepEqual(bloom, { kind: 'rival', sides: ['bloom'] });
   assert.ok(bloomHeld(bloom) && bloomIn(bloom));
   const border = fillTerritory('border', 'compact', 'hegemony');
@@ -75,12 +72,12 @@ test("Bloom space is the Bloom's alone: bloomHeld, bloomIn its space and its bor
   assert.deepEqual(fillTerritory('border', 'compact', 'hegemony', { bloom: false }), { kind: 'border', sides: ['hegemony', 'rogue'] });
 });
 
-test('unaligned there is no territory of yours, and the two rivals are the two playable sides', () => {
+test('unaligned there is no territory of yours, and the two rivals are the two playable sides, beside the Bloom (tests/incursion.test.js)', () => {
   const all = draws(null);
   assert.ok(!all.some((t) => t.kind === 'yours'));
   assert.ok(all.some((t) => t.kind === 'rival' && t.sides[0] === 'compact'));
   assert.ok(all.some((t) => t.kind === 'rival' && t.sides[0] === 'hegemony'));
-  for (const t of all.filter((u) => u.kind === 'border')) assert.deepEqual(t.sides, ['compact', 'hegemony']);
+  for (const t of all.filter((u) => u.kind === 'border' && !bloomIn(u))) assert.deepEqual(t.sides, ['compact', 'hegemony']);
   assert.deepEqual(fillTerritory('yours', null, 'compact'), { kind: 'open', sides: ['rogue'] }, 'your space, unaligned, is no one\'s');
 });
 
@@ -102,7 +99,7 @@ test('a territory is always two draws, whatever the side, the sector or the mix,
 test("before BORDER_FROM a border's slot is rival 1's space; the rest of the draw is the same", () => {
   for (let seed = 0; seed < 400; seed++) {
     const late = drawTerritory(createRng(seed), 'compact', BORDER_FROM, SOLO), early = drawTerritory(createRng(seed), 'compact', BORDER_FROM - 1, SOLO);
-    if (late.kind === 'border') assert.deepEqual(early, { kind: 'rival', sides: ['hegemony'] });
+    if (late.kind === 'border') assert.deepEqual(early, { kind: 'rival', sides: ['hegemony'] }); // a navy's
     else assert.deepEqual(early, late);
   }
 });

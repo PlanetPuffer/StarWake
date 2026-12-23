@@ -1690,6 +1690,27 @@ const shepherdViews = (name) => [
   { call: FROM(1.4, 2, -2.8) }, { shot: `${name}-behind` },
 ];
 
+/** A fourth dart held off to your right, the one that shoots you. */
+const DART_ASIDE = `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  const at = f.position.clone().addScaledVector(new V(1, 0, 0).applyQuaternion(f.quaternion), 60).addScaledVector(new V(0, 0, -1).applyQuaternion(f.quaternion), 15);
+  const e = window.__aside = sim.spawnEnemy('dart', at.clone());
+  e.stun = 100;
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  window.__held.push({ e, at });
+  return 'a dart aside';
+})()`;
+/** What the pack is taught in the `shepherd-perks` shots, and the pack so taught, with no memory of the last. */
+const PACK_LESSONS = [[], ['finish'], ['picket'], ['guard'], ['hunt'], ['mind'], ['tactics'], ['finish', 'guard', 'mind'], ['picket', 'hunt', 'tactics']];
+const TAUGHT = (taught) => `(() => {
+  const sim = starwake.sim, pack = sim.ship.pack, lessons = ${JSON.stringify(taught)};
+  for (const k of ['finish', 'picket', 'guard', 'hunt', 'mind', 'tactics']) pack[k] = lessons.includes(k);
+  sim.hurtYou.at = -Infinity;
+  for (const e of sim.enemies) if (!window.__held.some((h) => h.e === e)) e.alive = false; // whoever came meanwhile
+  for (const d of sim.pack.drones) d.mind.foe = null;
+  return lessons.join(', ') || 'nothing';
+})()`;
+
 const PLAYER_SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 /** A copy of each of your six ships as drawn at its `at` speed, kept (with its radius) for FLAME_ROW. */
 const SHIP_COPIES = (at) => `(() => {
@@ -2753,6 +2774,52 @@ const FAR_VOLLEY = (sky, quality = 'high') => [
   ...[['a', 3], ['b', 14], ['c', 30], ['d', 50], ['e', 70]].flatMap(([k, frames]) => [GUN_WATCH('meridian', sky, 'far', { frames, pick: 'sim.capitals[0]' }), { shot: `volley-${sky}${quality === 'low' ? '-low' : ''}-${k}` }]),
 ];
 
+/** A Bloom incursion's territory, as a route card holds it. */
+const INCURSION_SPACE = { kind: 'rival', sides: ['bloom'] };
+/**
+ * From sector n up, jump to the sector (with `changes` over the run) and open its route cards, until one is a Bloom
+ * incursion, and show it. A Bloom pilot (`none`) is never offered one over the same sixty sectors.
+ */
+const ROUTE_INCURSION = (from, changes = '{}', none = false) => `(() => {
+  for (let n = ${from}; n < ${from} + 60; n++) {
+    starwake.jumpToSector(n, ${changes});
+    starwake.warpToRoute();
+    const card = document.querySelector('.route-dest[data-incursion]');
+    if (card && ${none}) return 'FAIL: a Bloom pilot offered an incursion at sector ' + n;
+    if (card) { card.focus(); return 'an incursion offered after sector ' + n; }
+  }
+  return ${none} ? 'no incursion in sixty sectors' : 'FAIL: no incursion card';
+})()`;
+/**
+ * Into sector n as a Bloom incursion flown with `changes` over it, under `sky`, its Bloom's waves flown in: skip to the
+ * second wave (a mixed one) and give it time to close.
+ */
+const INCURSION_IN = (n, sky, changes) => [
+  { call: JUMP(n, `{ territory: ${JSON.stringify(INCURSION_SPACE)}, sectorSeed: ${sky}, planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, ...${changes} }`, 'true') },
+  { call: `(() => { const sim = starwake.sim; for (let i = 0; i < 40 && sim.enemies.filter((e) => e.alive).length === 0; i++) starwake.advance(1); sim.skipWave(); for (let i = 0; i < 40 && sim.enemies.filter((e) => e.alive).length < 5; i++) starwake.advance(1); for (let i = 0; i < 4; i++) starwake.advance(1); const n = sim.enemies.filter((e) => e.alive).length; return n ? n + ' of the Bloom flying' : 'FAIL: none flying'; })()` },
+];
+/** A clump of the Bloom flying, set `off` ahead of your ship and a little above it, and held while the chase camera settles. */
+const INCURSION_LOOK = (off, yaw = 0) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  if (${yaw}) f.quaternion.multiply(f.quaternion.clone().setFromAxisAngle(new V(0, 1, 0), ${yaw})); // to open sky
+  const fwd = new V(0, 0, -1).applyQuaternion(f.quaternion), right = new V(1, 0, 0).applyQuaternion(f.quaternion), up = new V(0, 1, 0).applyQuaternion(f.quaternion);
+  const you = f.position.clone(), facing = f.quaternion.clone();
+  const turned = facing.clone().multiply(new facing.constructor().setFromAxisAngle(new V(0, 1, 0), 0.7)); // yawed: their flanks show
+  const spots = [[-9, 5, 0], [8, 7, 4], [-2, 10, 9], [15, 3, 12], [-16, 9, 14], [3, 2, 18], [-7, 15, 20], [11, 13, 22], [-18, 2, 26]];
+  const held = sim.enemies.filter((e) => e.alive).slice(0, spots.length).map((e, i) => {
+    const [x, y, z] = spots[i];
+    return [e, you.clone().addScaledVector(right, x).addScaledVector(up, y).addScaledVector(fwd, ${off} + z)];
+  });
+  if (!held.length) return 'FAIL: none flying';
+  for (let k = 0; k < 120; k++) {
+    for (const [e, p] of held) { e.arrival = 0; e.flight.position.copy(p); e.flight.quaternion.copy(turned); e.flight.velocity.set(0, 0, 0); }
+    f.position.copy(you); f.quaternion.copy(facing); f.velocity.set(0, 0, 0);
+    starwake.aim.reset(facing);
+    starwake.advance(1 / 60);
+  }
+  return held.map(([e]) => e.role).join(' ');
+})()`;
+
 
 /** A Bloom pilot's home sector (sim/hivehome.js), the Compact attacking, in the sky of `seed`. */
 const HOME_ARK = (seed) => ({ call: JUMP(9, JSON.stringify({
@@ -3273,6 +3340,24 @@ export const SCENARIOS = {
       ]),
     ],
   },
+  'shepherd-perks': {
+    describe: "what the Shepherd's perks teach its pack: the dock's sheet and mastery, then the pack with none, each perk alone and three together, firing at the middle of three darts and 3 s after letting go, one that shot you off to the right",
+    steps: ({ sector }) => [
+      { click: '#screen' }, { call: FLY_SHEPHERD }, { call: `(() => { starwake.progress.mastery.shepherd = { points: 100, perks: ['a', 'b', 'a'] }; return 'mastered'; })()` },
+      { click: SIDE_CHOICE('compact') }, { wait: 600 }, { click: '#dock-tab-loadout' }, { wait: 600 }, { shot: 'dock' }, { click: '#dock-tab-shop' }, { wait: 600 }, { click: '.shop-cat[data-cat="ships"]' }, { wait: 600 },
+      { call: `(() => { [...document.querySelectorAll('.mastery')].find((m) => m.offsetParent).scrollIntoView({ block: 'center' }); return 'mastery'; })()` }, { shot: 'dock-mastery' },
+      ...launchFromDock(sector), ...invincible,
+      // A sky with few rocks, and nobody but the darts.
+      { call: JUMP(sector, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, sectorSeed: seedFor('nebula', 4285) }), 'true') },
+      { call: STARLIT }, { call: DARTS_AHEAD(90) }, { call: DART_ASIDE },
+      ...PACK_LESSONS.flatMap((taught) => [
+        { call: TAUGHT(taught) }, { call: HOLD_FOR(5) },
+        { call: HOLD_FOR(3, { fire: true }) }, { call: FROM(0, 14, -12) }, { shot: `${taught.join('-') || 'none'}-firing` },
+        { call: `(() => { const sim = starwake.sim; Object.assign(sim.hurtYou, { by: window.__aside.id, at: sim.time }); return 'shot at'; })()` },
+        { call: HOLD_FOR(3) }, { call: FROM(0, 14, -12) }, { shot: `${taught.join('-') || 'none'}-let-go` },
+      ]),
+    ],
+  },
   dock: {
     describe: 'the dock (the Shop) for the chosen side',
     steps: ({ side }) => [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { shot: 'dock' }],
@@ -3735,6 +3820,29 @@ export const SCENARIOS = {
         { shot: 'waiting' },
         { call: `(starwake.sim.lead.shotAt = starwake.sim.time, starwake.advance(0.5), starwake.sim.wing.some((w) => w.turn.hunting) || 'FAIL: no one hunts')` },
         { shot: 'going-in' },
+      ];
+    },
+  },
+  incursion: {
+    describe: 'a Bloom incursion: its route card as a navy pilot is offered it (--side compact|hegemony; bloom: checked never offered) and as an unaligned one is, then its Bloom near and far, at High and Low, under a dark and a bright sky',
+    steps: ({ side, sector }) => {
+      const s = Math.max(sector, 8), none = side === 'bloom';
+      const flyers = none ? [['bloom', '{}']] : [[side ?? 'compact', `{ side: '${side ?? 'compact'}' }`], ['unaligned', '{ side: null }']];
+      return [
+        ...launchRun(side ?? 'compact', 1), ...invincible,
+        ...flyers.flatMap(([who, changes]) => [
+          ...['high', 'low'].flatMap((quality) => [
+            { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` },
+            ...[['dark', seedFor('belt', 4248), 2.4], ['bright', seedFor('nebula', 4285), 2.4]].flatMap(([sky, seed, yaw]) => [
+              ...INCURSION_IN(s, seed, changes),
+              { call: INCURSION_LOOK(20, yaw) }, { wait: 3000 }, { shot: `${who}-${quality}-${sky}-near` },
+              { call: INCURSION_LOOK(90) }, { shot: `${who}-${quality}-${sky}-far` },
+            ]),
+          ]),
+          { call: `starwake.gfx.setQuality('high') ?? 'ok'` },
+        ]),
+        // The route screens last: the sim waits there.
+        ...flyers.flatMap(([who, changes]) => [{ call: ROUTE_INCURSION(s, changes, none) }, { settle: 4 }, { wait: 1500 }, { shot: `${who}-route` }]),
       ];
     },
   },

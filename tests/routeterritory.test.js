@@ -6,7 +6,7 @@ import { isObjective } from '../src/sim/objectives.js';
 import assert from 'node:assert/strict';
 import { createRng, hashSeed } from '../src/core/rng.js';
 import { advanceRun, createRun, routeCards, sectorOptions } from '../src/sim/run.js';
-import { bloomIn, drawTerritory } from '../src/sim/territory.js';
+import { bloomHeld, bloomIn, drawTerritory } from '../src/sim/territory.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { TWIST_IDS } from '../src/sim/twists.js';
 
@@ -17,7 +17,11 @@ test("each card's territory is drawn from the run seed, the sector and the route
     const run = { ...createRun(seed, [], 'wayfarer', 'compact'), sector: 3, route: [seed % 2, 0] };
     const cards = routeCards(run);
     const stream = createRng(hashSeed(seed, 'territory', 4, run.route.join('.')));
-    for (const card of cards) assert.deepEqual(card.territory, drawTerritory(stream, 'compact', 4, card.mix), `seed ${seed} card ${card.index}`);
+    const drawn = cards.map((card) => drawTerritory(stream, 'compact', 4, card.mix));
+    // Where every card drew the Bloom's own space, the last is placed again (run.js keepAWayOn, tests/incursion.test.js).
+    const kept = drawn.every(bloomHeld) ? drawn.length - 1 : drawn.length;
+    for (const card of cards.slice(0, kept)) assert.deepEqual(card.territory, drawn[card.index], `seed ${seed} card ${card.index}`);
+    assert.ok(cards.some((card) => !bloomHeld(card.territory)), `seed ${seed}: a way on`);
   }
 });
 

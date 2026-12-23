@@ -899,7 +899,7 @@ function debugSurface() {
 function debugRebuild(seed) {
   if (!sim.player.alive) return false;
   if (seed === undefined) {
-    run = advanceRun(run, sim, routeCards(run, sim.ship.perks)[0]);
+    run = advanceRun(run, sim, routeCards(run, sim.ship.perks).find((c) => !bloomHeld(c.territory))); // an incursion is only ever picked
     buildSector();
   } else {
     run = restartSector(run, { sectorSeed: seed });
@@ -967,8 +967,8 @@ function debugObjective() {
 /**
  * The sectors debug key Y cycles through (see debugTerritory), each its label, map slot, mix (see sectormix.js) and
  * whether your side's capital is in it (see yourcapital.js): a squadron's defence and attack (a wing of three) with
- * your capital, then without, then solo in a rival's space, rival 2's (the Bloom's, whether or not the route sends you
- * there, BLOOM_SPACE; unaligned, the other playable side's), a border and open space. Unaligned, the solo ones only.
+ * your capital, then without, then solo in a rival's space, rival 2's (the Bloom's, a navy's incursion; unaligned, the
+ * other playable side's), a border and open space. Unaligned, the solo ones only.
  */
 const DEBUG_SECTORS = Object.freeze([
   ['SQUADRON · DEFENCE · YOUR CAPITAL', 'yours', { kind: 'squadron', role: 'defence', wing: 3 }, true],
@@ -988,7 +988,7 @@ const DEBUG_SECTORS = Object.freeze([
  */
 function debugTerritory() {
   if (!sim.player.alive) return;
-  const held = (slot) => fillTerritory(slot, run.side, SIDE_IDS.find((id) => id !== run.side), { bloomSpace: true });
+  const held = (slot) => fillTerritory(slot, run.side, SIDE_IDS.find((id) => id !== run.side));
   // A Bloom pilot's one squadron sector is its home sector (see sectormix.js homeMix).
   const list = run.side === 'bloom' ? [['HOME DEFENCE · HIVE-ARK', 'yours', { kind: 'squadron', role: 'defence', wing: 0 }, true], ...DEBUG_SECTORS.filter(([, , mix]) => mix === SOLO)]
     : DEBUG_SECTORS.filter(([, , mix]) => SIDE_IDS.includes(run.side) || mix === SOLO);

@@ -157,7 +157,7 @@ export function campaign(seed, play, cap = 40, invest = (p) => p) {
 // The rosters over a war (the squadron duel design, §5): 40 runs a player, one front after another.
 const fit = (progress, side) => progress.war.campaign.rosters[side].filter((p) => p.out === 0).length;
 const veterans = (progress, side) => progress.war.campaign.rosters[side].filter((p) => tierOf(p.xp) === 'veteran').length;
-export function rosters(play, players = 60, length = 40) {
+export function rosters(play, players, length = 40) {
   const out = { after10: [0, 0], after30: [0, 0], short: [0, 0], deaths: [0, 0], veterans10: [0, 0], veterans30: [0, 0], thin: [0, 0, 0], duels: 0, runs: players * length };
   for (let seed = 0; seed < players; seed++) {
     const rng = createRng(seed).fork('rosters');

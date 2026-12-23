@@ -14,7 +14,7 @@ import { aboard } from './landingkit.js';
 import { hangarSections, shopCategories } from '../src/ui/hangar.js';
 import { PERK_CHOICES, figures } from './sidebands.js';
 import { packPips } from '../src/ui/hud.js';
-import { shipSheet, trackEffect, viewAfter } from '../src/ui/dockmodel.js';
+import { masteryPanel, shipSheet, trackEffect, viewAfter } from '../src/ui/dockmodel.js';
 
 const LIEUTENANT = 60;
 const BUY = { kind: 'ship', id: 'shepherd' };
@@ -85,11 +85,14 @@ test('a save flying a side ship it may not fly loads in the Wayfarer, the ship s
   }
 });
 
+/** The pack's record with none of its perks. */
+const UNTAUGHT = { finish: false, picket: false, guard: false, hunt: false, mind: false, tactics: false };
+
 test('the Hangar track raises the drones +30% a level and nothing else; only the Shepherd has a pack', () => {
   assert.equal(TRACKS.hangar.step, 0.3);
   assert.deepEqual(trackIds('shepherd').at(-1), 'hangar');
   const stock = shipStats(flying(), 'shepherd');
-  assert.deepEqual(stock.pack, { count: 6, rebuild: 5, damage: 1 });
+  assert.deepEqual(stock.pack, { count: 6, rebuild: 5, damage: 1, ...UNTAUGHT });
   const p = flying();
   p.fleet.shepherd.tracks.hangar = 5;
   assert.ok(Math.abs(shipStats(p, 'shepherd').pack.damage - 2.2) < 1e-9);
@@ -97,10 +100,30 @@ test('the Hangar track raises the drones +30% a level and nothing else; only the
   for (const id of SHARED_SHIPS) assert.equal(shipStats(p, id).pack, null, id);
 });
 
-test('with no perks yet, a mastered Shepherd reads and picks nothing', () => {
-  const p = { ...flying(), mastery: { shepherd: { points: 100, perks: ['a', 'a', 'a'] } } };
-  assert.deepEqual(shipStats(p, 'shepherd').pack, shipStats(flying(), 'shepherd').pack);
-  assert.equal(choosePerk(p, 'shepherd', 1, 'b'), p);
+/** The Shepherd owned and mastered with `perks` chosen. */
+const mastered = (perks) => ({ ...flying(), mastery: { shepherd: { points: 100, perks } } });
+
+test("each of the Shepherd's perks teaches its pack one thing, at its cost, and they stack", () => {
+  const pack = (perks) => shipStats(mastered(perks), 'shepherd').pack;
+  const stock = { count: 6, damage: 1, rebuild: 5, ...UNTAUGHT };
+  const damage = (choice, i) => SHIPS.shepherd.perks[i][choice === 'b' ? 1 : 0].cost.reduce((n, [path, , v]) => (path === 'pack.damage' ? n * v : n), 1);
+  for (const [perks, taught] of [['aaa', ['finish', 'guard', 'mind']], ['bbb', ['picket', 'hunt', 'tactics']]]) {
+    const now = pack([...perks]);
+    assert.ok(Math.abs(now.damage - [...perks].reduce((n, c, i) => n * damage(c, i), 1)) < 1e-9);
+    assert.deepEqual({ ...now, damage: 1 }, { ...stock, rebuild: perks[0] === 'a' ? 6 : 5, ...Object.fromEntries(taught.map((k) => [k, true])) });
+  }
+});
+
+test("the Shepherd's perks are chosen, kept in the save and shown as every ship's are; its sheet says what the pack does", () => {
+  const p = choosePerk(mastered(['a', 'a', 'a']), 'shepherd', 2, 'b');
+  assert.deepEqual(p.mastery.shepherd.perks, ['a', 'b', 'a']);
+  assert.deepEqual(mergeProgress(JSON.parse(JSON.stringify(p)), 1).mastery.shepherd.perks, ['a', 'b', 'a']);
+  const chosen = masteryPanel(p, 'shepherd').ranks.map((r) => r.perks.find((x) => x.chosen).name);
+  assert.deepEqual(chosen, ['Finish the job', 'Hunt', "Wingman's mind"]);
+  assert.deepEqual(shipSheet(p, 'shepherd').traits.map((t) => t.name), ['Drone bay', ...chosen]);
+  assert.deepEqual(shipSheet({ ...p, mastery: {} }, 'shepherd').traits.map((t) => t.name), ['Drone bay']);
+  // A save from before its perks (PR 1), mastered already: the first of each until you choose.
+  assert.deepEqual(mergeProgress({ ...JSON.parse(JSON.stringify(p)), mastery: { shepherd: { points: 100, perks: [] } } }, 1).mastery.shepherd.perks, ['a', 'a', 'a']);
 });
 
 
@@ -160,9 +183,9 @@ test("the HUD's drone pips: one a drone, unlit while lost, only on the Shepherd"
 
 // The bands are held with no perks by curve.test.js and squadbands.js (their `flownBy`), and the wave bands with each
 // choice of a side ship's perks here.
-test('every wave band holds for the Ironclad with each of its eight perk choices', (t) => {
+for (const [side, ship] of [['compact', 'shepherd'], ['hegemony', 'ironclad']]) test(`every wave band holds for the ${SHIPS[ship].name} with each of its eight perk choices`, (t) => {
   for (const perks of PERK_CHOICES) {
-    const { worst, least, holds } = figures('hegemony', 'ironclad', SHIPS.ironclad.rank, perks);
+    const { worst, least, holds } = figures(side, ship, SHIPS[ship].rank, perks);
     const broken = [...Object.entries(worst).filter(([, [v]]) => v > 1), ...Object.entries(least).filter(([, [v]]) => v < 1)];
     t.diagnostic(`${perks.join('')}: attrition ${worst.attrition[0].toFixed(3)}, gunned ${least.gunned[0].toFixed(3)}`);
     assert.ok(holds, `${perks.join('')}: ${broken.map(([k, [v, where]]) => `${k} ${v.toFixed(3)} ${where}`).join(', ')}`);

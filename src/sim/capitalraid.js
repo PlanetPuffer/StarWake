@@ -270,17 +270,17 @@ export function raidMarks(cap, from, out = []) {
 /**
  * Whether a route card for sector `k` of `mix` (see sectormix.js) held by `territory`, drawn for a pilot of `side` (a
  * side's id, null unaligned), holds a capital raid, and whose: the design of the capital of the side whose space it is
- * (see RAIDED), or null. The Bloom's own space being off the route (see territory.js BLOOM_SPACE), its Hive-ark is
- * met where the map drew the Bloom's slot (`slot`, see drawSlot). Only a solo sector in a rival's space from CAPITAL_RAID_FROM (never a squadron's attack
+ * (see RAIDED), or null. The Hive-ark is the Bloom's, so its raid comes in an incursion (see territory.js). Only a solo
+ * sector in a rival's space from CAPITAL_RAID_FROM (never a squadron's attack
  * there nor an objective drawn there: a raid is a solo sector), never a planet sector, while the run has met (and the
  * cards beside it hold, `drawn`) fewer than CAPITAL_RAIDS_MOST (`raids` counts both) and none of the cards beside it
  * holds one, with CAPITAL_RAID_ODDS from `rng` (drawn for every card, so one card's draw never shifts another's). Only a side in
  * RAIDED has one, never your own, and an unaligned pilot meets only those in UNALIGNED_MEETS: a Compact pilot meets the
  * Bastion or the Hive-ark, a Hegemony pilot the Meridian or the Hive-ark, an unaligned pilot the Meridian.
  */
-export function raidCard(rng, { k, mix, side, territory, planet, raids, drawn = 0, slot = null }) {
+export function raidCard(rng, { k, mix, side, territory, planet, raids, drawn = 0 }) {
   const roll = rng.next();
-  const holder = territory.kind === 'rival' ? territory.sides[0] : slot === 'rival2' && territory.kind === 'open' && SIDE_IDS.includes(side) ? 'bloom' : null;
+  const holder = territory.kind === 'rival' ? territory.sides[0] : null;
   if (k < CAPITAL_RAID_FROM || planet || drawn > 0 || raids >= CAPITAL_RAIDS_MOST || mix.kind !== SOLO.kind || holder === null) return null;
   const design = raidCapital(side, holder);
   return design && roll < CAPITAL_RAID_ODDS ? design : null;
