@@ -140,6 +140,10 @@ when the way of working changes (edit it in a PR like any other file).
   scripted pilots: won, margin, length, score, ships out by half minute, wrecks by minute and what each side's commander sent
   when, with ships bought aboard your capital (`--buy`), for tuning a battle or an order's price (see that file);
   `tests/battlemodel.test.js` stays the authority.
+- `node tests/tools/soundcheck.mjs [<id> ...] [--group weapons,dock] [--takes] [--layers] [--pictures <dir>] [--budget] [--press]`: every
+  sound of the sound design's page measured in headless Chrome (peak, loudness, spectrum, length, clicks), with spectrogram
+  sheets, what a battle of them costs, and the page pressed through live, for a change to a sound (see that file). After a
+  change under `docs/mockups/sound/src/`, first `node docs/mockups/sound/build.mjs`.
 - `node tests/tools/siteclear.mjs [<src folder>] [biome,...]`: planet surfaces' sites, how far a tour of their targets is, the
   guards round them and the seconds on the trigger to clear them, by biome (see that file); pass another checkout's
   `src` to compare.

@@ -219,6 +219,7 @@ to #254, #256, #259, #261, #263.
 | Waiting | What | The coordinating session's pick |
 |---|---|---|
 | The brood shop's build | The Hive-ark's shop, spec `2026-12-23-brood-shop-design.md`: one PR, alone in `world.js` | sell only Regrow; the spec's three orders otherwise |
+| Sound and music | Spec `2026-12-23-sound-design.md`, with a page to listen to (`docs/mockups/sound/sound.html`): six PRs, none built | listen, then its six questions |
 | Fleet war builds 5 and 6 | Paying for repairs; broadside lanes and burning wrecks | build now, before the owner has played build 4 |
 
 **Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
