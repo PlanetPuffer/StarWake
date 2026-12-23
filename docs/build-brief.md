@@ -19,7 +19,7 @@ Owner's decisions to carry (from chat, not yet in the spec):
 
 Likely files: <paths>. Out of scope: <what not to touch>.
 
-Full suite: `npm run test:queue` (it waits its turn itself; never wait for a quiet machine).
+Full suite: `npm run test:queue -- --remote` (GitHub runs it; only the timing tests run here).
 Report in at most 25 lines, in this order: PR, what works now, numbers against target, tests, what was not checked,
 questions for the owner. The rest goes in the PR body.
 ```

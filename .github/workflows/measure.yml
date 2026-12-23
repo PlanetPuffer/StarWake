@@ -1,0 +1,81 @@
+# One of tests/tools over a list of argument sets, a job each (scripts/ci-run.mjs). Start it with `npm run remote`.
+# The scripts come from the ref it is started on, the code measured from the commit `sha`.
+name: measure
+run-name: measure ${{ inputs.tool }} [${{ inputs.id }}]
+on:
+  workflow_dispatch:
+    inputs:
+      tool:
+        description: a tool in tests/tools, by name
+        required: true
+      sha:
+        description: the commit to measure
+        required: true
+      argsets:
+        description: 'JSON, a list of argument lists: [["--seeds","4"]]'
+        required: true
+        default: '[[]]'
+      id:
+        description: tells this run from others
+        required: false
+permissions:
+  contents: read
+env:
+  TOOL: ${{ inputs.tool }}
+  ARGSETS: ${{ inputs.argsets }}
+  TARGET: target
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      indexes: ${{ steps.plan.outputs.indexes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.4.0
+      - id: plan
+        run: node scripts/ci-run.mjs plan
+  run:
+    name: set ${{ matrix.index }}
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 15
+      matrix:
+        index: ${{ fromJSON(needs.plan.outputs.indexes) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          path: target
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.4.0
+      - run: npm ci --no-audit --no-fund
+        working-directory: target
+      - run: node scripts/ci-run.mjs run
+        timeout-minutes: 80 # under the job's limit, so what was printed is still uploaded
+        env:
+          INDEX: ${{ matrix.index }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: set-${{ matrix.index }}
+          path: ci-results
+          retention-days: 3
+          overwrite: true
