@@ -2,8 +2,8 @@
 // sector the side meets (not escort, defence, intercept, raid, the first border or named mates, which those files hold
 // with no perks only): the side ships' perk choices are held to them (sideships.test.js), and
 // tests/tools/sideships.mjs prints them.
-import { fillTerritory, BORDER_FROM } from '../src/sim/territory.js';
-import { SIDE_IDS } from '../src/sim/sides.js';
+import { bloomHeld, fillTerritory, BORDER_FROM } from '../src/sim/territory.js';
+import { PLAYABLE_SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { CAPITALS } from '../src/sim/capitalraid.js';
@@ -19,16 +19,19 @@ const KINDS = [
   ['rival1', SOLO], ['rival2', SOLO], ['border', SOLO], ['open', SOLO],
 ];
 const heldBy = (side, slot, mix) => ({ territory: fillTerritory(slot, side, SIDE_IDS.find((r) => r !== side)), mix: mix.capital ? { ...mix, capital: CAPITALS[side] } : mix });
+/** The sectors `side`'s pilot meets: a navy's all of KINDS; the Bloom's and an unaligned one's (null) solo only, the unaligned one's an incursion and each navy's border with the Bloom too, as curve.test.js has them. */
 const territoriesOf = (side) => {
-  const all = KINDS.map(([slot, mix]) => heldBy(side, slot, mix));
+  const all = KINDS.filter(([, mix]) => SIDE_IDS.includes(side) || mix === SOLO).map(([slot, mix]) => heldBy(side, slot, mix));
+  if (!PLAYABLE_SIDES.includes(side)) all.push(heldBy(side, 'incursion', SOLO), ...SIDE_IDS.map((attacker) => ({ territory: fillTerritory('bloomBorder', side, attacker), mix: SOLO })));
   return all.filter((t, i) => all.findIndex((u) => JSON.stringify(u) === JSON.stringify(t)) === i);
 };
-const name = (h) => `${h.mix.kind === 'squadron' ? `${h.mix.role} ${h.mix.wing}${h.mix.capital ? ' +capital' : ''}` : 'solo'} ${h.territory.kind}`;
+const name = (h) => `${h.mix.kind === 'squadron' ? `${h.mix.role} ${h.mix.wing}${h.mix.capital ? ' +capital' : ''}` : 'solo'} ${bloomHeld(h.territory) ? 'incursion' : h.territory.kind}`;
 const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
-/** The worst of each wave band figure for `ship` flown for `side` at `rank`, over every kind of sector the side meets. */
-export function figures(side, ship, rank, perks = []) {
+/** The worst of each wave band figure for `ship` flown for `side` at `rank`, over every kind of sector the side meets, its pilots at `held` (level => curvekit.js pilot's `held`) if given. */
+export function figures(side, ship, rank, perks = [], held = () => null) {
   const lift = rankPerks(rank).allyElites;
-  const stock = flying(ship, 1, 1, side, perks), maxed = flying(ship, 5, 1, side, perks), gunned = flying(ship, 5, 5, side, perks);
+  const at = (level, guns) => flying(ship, level, guns, side, perks, { held: held(level) });
+  const stock = at(1, 1), maxed = at(5, 1), gunned = at(5, 5);
   const worst = { attrition: [0], killTime: [0], step: [0], into: [0], back: [0], clear: [0] }, least = { upgrades: [Infinity], gunned: [Infinity] };
   const up = (k, v, where) => { if (v > worst[k][0]) worst[k] = [v, where]; };
   const down = (k, v, where) => { if (v < least[k][0]) least[k] = [v, where]; };

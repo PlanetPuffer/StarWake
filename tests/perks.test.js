@@ -293,20 +293,6 @@ test('Steady supply: the shield regenerates 20% faster while a module runs', () 
   close(sim.player.dmg.regenRate, base, 'after');
 });
 
-test("Vanish: cloaking drops every enemy missile's lock on you", () => {
-  for (const [perks, lost] of [[['a', 'b'], true], [['a', 'a'], false]]) {
-    const sim = flown('nightjar', perks, { modules: [{ id: 'cloak', level: 1 }, null, null] }, { invincible: true });
-    const p = sim.player;
-    const missile = sim.ordnance.spawn({
-      kind: 'missile', pos: p.flight.position.clone().add(new Vector3(0, 0, 200)), vel: new Vector3(0, 0, -50), damage: 10, life: 10,
-      turnRate: 2, speed: 50, target: p, targetId: p.id, owner: 'enemy',
-    });
-    pressKey(sim, Q);
-    assert.equal(p.cloaked, true);
-    assert.equal(missile.target === null, lost, `${perks}`);
-  }
-});
-
 test('Low signature: an enemy seeker takes 25% longer to lock on you', () => {
   const lockSteps = (perks) => {
     const sim = flown('nightjar', perks, {}, { invincible: true });
@@ -328,14 +314,4 @@ test('Low signature: an enemy seeker takes 25% longer to lock on you', () => {
   const plain = lockSteps(['a', 'a', 'b']), slow = lockSteps(['a', 'a', 'a']);
   assert.ok(Number.isFinite(plain), 'it locks');
   assert.ok(Math.abs(slow / plain - 1.25) < 0.05, `${slow} steps against ${plain}`);
-});
-
-test("Night run: the boost's top speed is 20% higher while cloaked", () => {
-  const sim = flown('nightjar', ['a', 'a', 'b'], { modules: [{ id: 'cloak', level: 1 }, null, null] }, { invincible: true });
-  const open = sim.playerParams.boostSpeed;
-  pressKey(sim, Q);
-  sim.step(DT, controls(sim));
-  close(sim.playerParams.boostSpeed, open * 1.2, 'cloaked');
-  run(sim, sim.player.modules[0].stats.duration + 0.1, () => controls(sim));
-  close(sim.playerParams.boostSpeed, open, 'uncloaked');
 });

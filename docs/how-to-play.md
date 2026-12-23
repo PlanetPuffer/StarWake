@@ -207,8 +207,9 @@ its rail and Lance reaching a third further) and the **Gunship** (slow, tough,
 no hit taking more than 20% of its hull), and once you have downed their boss
 the **Tender** (the carrier: support, its modules running longer and cutting
 each other's cooldowns, carrying four consumable kinds of 4), the **Nightjar**
-(the dreadnought: stealth, its cloak cooling in half the time and its shots
-hitting 50% harder for 2 s after it) and the **Mattock** (the leviathan: a heavy
+(the dreadnought: stealth, it goes dark by itself after 2 s without firing, with
+no cloak module, and firing from the dark hits 50% harder for 3 s; the thin bar
+under its boost says whether it is dark, and why not) and the **Mattock** (the leviathan: a heavy
 missile carrier with up to four secondaries, each holding one more charge).
 Each ship has seven upgrade tracks of five levels: Hull, Engines, Boost, the
 primary's Fire rate, Range and Damage, and its own signature track; and its

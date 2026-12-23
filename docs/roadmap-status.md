@@ -214,11 +214,10 @@ live more often), #310 (the radio's PR 5, help, trust and the warning), #311 (fl
 buttons, piled up since #276), #316 (the radio's PR 6, one on one and quarter), and the specs #245, #249
 to #254, #256, #259, #261, #263.
 
-**Building now**: nothing. What is left waits for the owner's word (three answers, asked on 2026-12-23):
+**Building now**: nothing. What is left waits for the owner's word (two answers, asked on 2026-12-23):
 
 | Waiting | What | The coordinating session's pick |
 |---|---|---|
-| `nightjar` (#350) | The Nightjar goes dark by itself: built, level with main up to #346, under the gunned floor for both navies (below) | merge as built |
 | The brood shop's build | The Hive-ark's shop, spec `2026-12-23-brood-shop-design.md`: one PR, alone in `world.js` | sell only Regrow; the spec's three orders otherwise |
 | Fleet war builds 5 and 6 | Paying for repairs; broadside lanes and burning wrecks | build now, before the owner has played build 4 |
 
@@ -264,8 +263,8 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships (the Shepherd is built, #330).
 
-**Left: 4 PRs** (counted 2026-12-23, after #355), all waiting for the owner: the Nightjar (#350, built), the brood shop's
-build, and fleet war builds 5 and 6. After those the approved
+**Left: 3 PRs** (counted 2026-12-23, with #350 to land), all waiting for the owner: the brood shop's build, and fleet war
+builds 5 and 6. After those the approved
 backlog is empty: new work needs a spec first. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
 four rosters together: 75 to 76%); the maelstrom, near unwinnable for a pilot who dodges half its fire.
 
@@ -289,10 +288,10 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   Bloom borders are not opt-in. One takes 1.3 to 2.2 times an ordinary sector's time for a scripted good pilot and is
   won about as often (see the spec's "Built: PR 1"). To judge in play: whether that length feels like a fight.
 
-- *The Nightjar (#350, not merged)*: maxed, in sector 12, it takes less than the gunned floor lets it: 0.847 of the floor for
-  the Compact, 0.902 for the Hegemony (the cloak module it replaces: 0.797 and 0.849, which the model had never counted).
-  The dark alone cannot mend it: the Compact's is at 0.984 with no dark at all. Fire rate 1.15 to 0.97 holds every band
-  for both. Merge as built (the pick), or slow its guns.
+- *The Nightjar (#350)*: **decided. The owner, 2026-12-23: as built, under the gunned floor for both navies**, its guns and its dark
+  unchanged. Maxed, in sector 12, it takes less than that floor lets it: 0.847 of the floor for the Compact, 0.902 for the
+  Hegemony (the cloak module it replaces: 0.797 and 0.849, which the model had never counted). The dark alone could not
+  mend it: the Compact's is at 0.984 with no dark at all. Fire rate 1.15 to 0.97 would have held every band for both.
 - *The brood shop (spec, 2026-12-23)*: a bought creature that is answered eases nothing (4% either way); bringing a fallen one
   back does (8% less damage taken, from one to two). Sell only Regrow (the pick), or all three orders.
 - *Hired pilots and the shuttle (#355, merged)*: 350, 500 and 800 by tier, the shuttle 300. One pilot does not show in a fleet
@@ -453,7 +452,9 @@ focus (the owner may reorder them):
   approved the spec on 2026-12-11): the missile's breach chains through a pack; the scatter gun hits harder up close,
   reaches a little further and a close kill refills the boost; the Nightjar goes dark by itself after two seconds
   without firing and its cloak module comes off. Three full PRs, one at a time. **The scatter gun (its PR 2) is built
-  but held** (`scatter-gun`): it does not meet the spec's §4 (see its "Built: PR 2"); the owner's call.
+  but held** (`scatter-gun`): it does not meet the spec's §4 (see its "Built: PR 2"); the owner's call. **The Nightjar
+  (its PR 3) is built** in PR #350 (`nightjar`), under the gunned floor for both navies by the owner's decision (2026-12-23; see its
+  "Built", PR 3).
 - **Boss offence** (`2026-12-08-boss-offence-design.md`; the owner approved the spec on 2026-12-08): the carrier gets
   a weapon of its own, side flares and a last stand; the leviathan and the ovarch each get a heavy telegraphed hit and
   acid that stops a shield refilling; the ringfort's last phase sows more, bigger, faster mines; boss damage keeps
@@ -629,7 +630,8 @@ Older:
 - **The six ships against the bands** (`2026-12-07-side-ships-design.md` §10, Parity). The owner accepted parity for
   the side ships against each side's best band-holding ship. Still open: the model sees hull, shield and gun but not
   speed, turn or traits, so it rates the Gunship ×1.81 and by it four of the six existing ships break a band (never
-  measured before). Measure them, or teach the model speed and turn? Later, no build waits on it.
+  measured before). Measure them, or teach the model speed and turn? Later, no build waits on it. The Nightjar is measured,
+  with its cloak (`nightjar`); the other four stay open.
 - **The Compact's abilities are about a third as strong as the Hegemony's** (about 1.3% against 3.5% each), because a
   Compact pilot sits at the gunned floor against the Hegemony.
 - **An unaligned pilot meets only the Meridian in a raid** (capital ships PR 3, the coordinating session's ruling):

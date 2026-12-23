@@ -22,12 +22,12 @@ if (!other) throw new Error('usage: node tests/tools/simtrace.mjs <other checkou
 /** The sim, kits and pilot of the checkout at `root`. */
 async function load(root) {
   const m = (p) => import(pathToFileURL(join(root, p)).href);
-  const [bench, simkit, bosskit, hands, rivals, run, world, territory, loadout] = await Promise.all([
+  const [bench, simkit, bosskit, hands, rivals, run, world, territory, loadout, progress] = await Promise.all([
     'tests/benchkit.js', 'tests/simkit.js', 'tests/bosskit.js', 'tests/handskit.js', 'tests/rivalkit.js', 'src/sim/run.js',
-    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js'].map(m));
+    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js'].map(m));
   const { newWar, castFor } = await m('src/sim/campaign.js');
   const rivalKit = (seed) => castFor(newWar(seed).campaign, 'compact')[0].kit; // a rival's kit, as a war deals one
-  return { bench, simkit, bosskit, hands, rivals, rivalKit, run, world, territory, loadout };
+  return { bench, simkit, bosskit, hands, rivals, rivalKit, run, world, territory, loadout, progress };
 }
 
 /**
@@ -91,6 +91,22 @@ for (const side of ['compact', 'hegemony']) {
       return sim;
     });
   }
+}
+// Every ship but the Wayfarer, its tracks at 3, its module (the cloak) and secondary pressed as the seconds go by.
+for (const [id, side] of [['interceptor', 'compact'], ['gunship', 'hegemony'], ['tendership', 'compact'], ['nightjar', 'hegemony'], ['mattock', 'hegemony'], ['shepherd', 'compact'], ['ironclad', 'hegemony']]) {
+  add(`ship ${id}`, (k, seed) => {
+    const run = { ...k.run.createRun(seed, [], id, side, {}, 0), sector: 8, boss: null, planet: false, twist: null, mix: { kind: 'solo' } };
+    const tracks = Object.fromEntries(k.progress.trackIds(id).map((t) => [t, 3]));
+    const ship = k.progress.shipStats({ ...k.progress.startingProgress(seed), side, ship: id, fleet: { [id]: { tracks, secondarySlots: 1, moduleSlots: 1 } } }, id);
+    const sim = k.world.createSim({ ...k.run.sectorOptions(run), ship, loadout: k.loadout.mergeLoadout({}) });
+    sim.benchPilot = (s) => {
+      const c = k.bosskit.pilot(s), beat = Math.round(s.time / k.simkit.DT) % 300;
+      if (beat < 180) c.fire = c.secondary = false; // three seconds held, two fired
+      c.modules = [beat === 1, false, false];
+      return c;
+    };
+    return sim;
+  });
 }
 add('reaver and its escorts', (k, seed) => {
   const sim = sector(k, seed, { number: 14, slot: 'open' });

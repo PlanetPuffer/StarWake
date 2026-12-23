@@ -1313,3 +1313,13 @@ its states.
 - [ ] The maw panel: repair, rearm, change ship, call your brood home, hurry the mending.
 - [ ] A hurt brood creature breaks off to the maw and comes out again.
 - [ ] In a thick nebula from far off: is the ark still found?
+
+## The Nightjar goes dark by itself
+
+`npm run shot -- nightjar --sheet` shows it staged. Seen as stills, not flown or heard.
+
+- [ ] Fly it and stop firing: do you learn the rhythm (hold fire, vanish, move, strike) without reading about it?
+- [ ] The thin bar under the boost: can you tell at a glance whether you are dark, and why not?
+- [ ] The tone each time it goes dark and lights up: does it wear over a long run, in calm flight above all?
+- [ ] Is 2 seconds the right wait? And does the strike's 3 seconds feel long enough to be worth the hold?
+- [ ] An old save with the cloak in its Nightjar's slot: the slot is empty, and the cloak is still there for your other ships.

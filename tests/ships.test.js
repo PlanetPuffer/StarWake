@@ -153,13 +153,13 @@ test('shipStats folds in the gun tracks, the signature track and the traits', ()
   assert.ok(near(s('gunship').shield, 1.2 * 1.12) && s('gunship').hitCap === 0.2, 'Plating at 3, Bulkheads');
   assert.deepEqual(s('tendership').carry, { kinds: 4, each: 4 }, 'Quartermaster');
   assert.ok(near(s('tendership').modules.run, 1.25) && near(s('tendership').modules.cooldown, 0.9) && s('tendership').modules.relay === 3, 'Relay, Workshop at 3');
-  assert.deepEqual(s('nightjar').cloak, { cooldown: 0.5, time: 1, shade: { window: 2, damageMul: 1.5 }, vanish: false, boost: 1 }, 'Shade, Baffles at 3');
+  assert.deepEqual(s('nightjar').cloak, { wait: 2, time: 6.5, cooldown: 8, window: 3, damageMul: 1.5, vanish: false, boost: 1 }, 'Shade, Baffles at 3');
   assert.ok(near(s('mattock').secondaries.recharge, 0.9) && s('mattock').secondaries.charges === 1, 'Loaders at 3, Deep racks');
   const plain = shipStats(owning([]));
   assert.deepEqual([plain.reach, plain.magnet, plain.boostSpeed, plain.hitCap, plain.carry], [{ rail: 1, lance: 1 }, 1, 1, 1, { kinds: 3, each: 3 }]);
   assert.deepEqual([plain.modules, plain.cloak, plain.secondaries], [
     { run: 1, cooldown: 1, relay: 0, repair: 1, drone: { damage: 1, rate: 1 }, spare: false, steady: 1 },
-    { cooldown: 1, time: 0, shade: null, vanish: false, boost: 1 },
+    null,
     { charges: 0, recharge: 1, damage: 1, blast: 1, lock: 1 },
   ]);
   assert.deepEqual(BASE_SHIP, { ...plain, seed: 0 }, 'the sim with no ship flies a stock Wayfarer');

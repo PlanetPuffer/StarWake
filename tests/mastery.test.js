@@ -88,10 +88,10 @@ test('shipStats folds in the chosen perks', () => {
   close(trim.turn, 1.05, 'Trim: turn');
   close(trim.hull, 0.9, 'Trim: hull');
   const nightjar = shipStats(mastered('nightjar', 30, ['a', 'a']));
-  assert.equal(nightjar.cloak.shade.window, 4, 'Ambusher: the window');
+  assert.equal(nightjar.cloak.window, 5, 'Ambusher: the strike');
   close(nightjar.damage, 0.95, 'Ambusher: primary damage');
-  close(nightjar.cloak.time, 1, 'Deep shade: +1 s');
-  close(nightjar.cloak.cooldown, 0.5 * 1.2, 'Deep shade: on top of Shade');
+  close(nightjar.cloak.time, 5, 'Deep shade: +1 s');
+  close(nightjar.cloak.cooldown, 12, 'Deep shade: +20%');
   assert.equal(shipStats(mastered('wayfarer', 60, ['a', 'a', 'b'])).warpRepair, 0.45, 'Field kit');
   assert.equal(shipStats(mastered('wayfarer', 60, ['a', 'a', 'a'])).warpRepair, 0.3, 'Patchwork');
   assert.equal(BASE_SHIP.warpRepair, 0.3, "the stock Wayfarer's Patchwork");

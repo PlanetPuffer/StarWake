@@ -22,14 +22,14 @@ export function shipAt(side, rank, seed = 7) {
   return shipStats({ ...start, side, standing: points ? { ...start.standing, [side]: { points } } : start.standing });
 }
 
-/** A squadron defence with your capital, `wing` places, `mates` of your squadron (or `squad`, the pilots themselves) and `hires` to hire, invincible; its waves held off while `calm`. */
-export function squadron({ side = 'compact', wing = 2, mates = 0, rank = 3, seed = 2, sector = 8, calm = true, hires = [], squad = matesAt(side, 'regular', mates, seed) } = {}) {
+/** A squadron defence with your capital, `wing` places, `mates` of your squadron (or `squad`, the pilots themselves) and `hires` to hire, you in `ship`, invincible; its waves held off while `calm`. */
+export function squadron({ side = 'compact', wing = 2, mates = 0, rank = 3, seed = 2, sector = 8, calm = true, hires = [], squad = matesAt(side, 'regular', mates, seed), ship = shipAt(side, rank, seed) } = {}) {
   const mix = { kind: 'squadron', role: 'defence', wing, capital: DESIGN[side] };
   const run0 = {
     ...createRun(seed, [], 'wayfarer', side, {}, 0, [], squad, '', null, null, hires),
     sector, planet: false, twist: null, territory: { kind: 'yours', sides: [HELD[side]] }, mix,
   };
-  const sim = createSim({ ...sectorOptions(run0), ship: shipAt(side, rank, seed) }); // seed 2's card brings its wing plain
+  const sim = createSim({ ...sectorOptions(run0), ship }); // seed 2's card brings its wing plain
   sim.invincible = true;
   if (calm) sim.phaseTimer = Infinity;
   run(sim, 3, () => controls(sim));

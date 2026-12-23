@@ -176,7 +176,7 @@ test("a track card's effect line matches the next level's shipStats", () => {
   }
   const card = hangarSections(progress).find((s) => s.title.startsWith('Upgrades')).cards.find((c) => c.key === 'track:engines');
   assert.equal(card.effect, trackEffect(progress, 'wayfarer', 'engines'));
-  assert.equal(trackEffect(startingProgress(1), 'nightjar', 'baffles'), 'Baffles 1 → 2 · Cloak time +0 s → +0.5 s');
+  assert.equal(trackEffect(startingProgress(1), 'nightjar', 'baffles'), 'Baffles 1 → 2 · Cloak / recharge 4 s / 10 s → 5.25 s / 9 s');
   assert.equal(trackEffect(startingProgress(1), 'tendership', 'workshop'), 'Workshop 1 → 2 · Module cooldowns 100% → 95%');
   assert.equal(trackEffect(startingProgress(1), 'interceptor', 'afterburner'), 'Afterburner 1 → 2 · Boost speed 115% → 120%');
   assert.equal(trackEffect(startingProgress(1), 'gunship', 'plating'), 'Plating 1 → 2 · Shield 120% → 127%');

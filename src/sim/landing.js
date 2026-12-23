@@ -17,6 +17,7 @@ import { arriving } from './hyperspace.js';
 import { statsFor } from './arsenal.js';
 import { affords, pay, spendable, warpPrice } from './warpshop.js';
 import { copyCarry } from './consumables.js';
+import { darkReady } from './dark.js';
 import { SHIPS, SHIP_IDS, armedLoadout, flyable, shipStats } from './progress.js';
 
 /**
@@ -167,11 +168,12 @@ export function hurryAboard(run, sim, progress) {
 /** What a rearm takes from the wallet now: its price (see rearmPrice), or what can be spent (see spendable) when that is less. */
 const rearmCharge = (run, sim, progress) => Math.min(rearmPrice(sim), spendable(run, sim, progress));
 
-/** Whether the player in `sim` has nothing for sim.rearm to refill: every secondary charged, every module and the side ability ready (none running), the boost full. */
+/** Whether the player in `sim` has nothing for sim.rearm to refill: every secondary charged, every module, the side ability and a Nightjar's dark ready (none running, no strike open), the boost full. */
 const armed = (sim) => {
   const p = sim.player;
   return p.secondaries.every((s) => s.charges >= s.stats.charges && s.rechargeT <= 0)
-    && [...p.modules, ...(p.ability ? [p.ability] : [])].every((m) => m.active <= 0 && m.cooldown <= 0)
+    && [...p.modules, p.ability].every((m) => !m || (m.active <= 0 && m.cooldown <= 0))
+    && (!p.dark || darkReady(p.dark))
     && p.flight.boost >= sim.playerParams.boostMax;
 };
 

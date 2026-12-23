@@ -14,6 +14,7 @@ import { addCounts, addSideCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, aceKitAt, gunsAtSector, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
+import { darkState } from './dark.js';
 import { BORDER_FROM, INCURSION_PAY, alienWorld, bloomHeld, bloomIn, drawSlot, drawTerritory, fillTerritory, territoryFor } from './territory.js';
 import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBattle } from './battleroute.js';
 import { SOLO, drawMix, homeMix, isSquadron, waveScale } from './sectormix.js';
@@ -929,14 +930,14 @@ function bosslessAfter(run, card) {
  * The run after a leg of a planet sector (`sim`), going on to `leg`: the score, the hull (unrepaired), the selected
  * secondary and the consumables carried as across a warp, the leg's kills, defeats, chips and stowed consumables
  * banked, and in `carry` for the next leg's sim the shield, boost, combo and flawless state, the sector's loadout as it
- * was armed and left (each secondary's charges and recharge, each module and the ability running or cooling down, the
- * nova), the
+ * was armed and left (each secondary's charges and recharge, each module and the ability running or cooling down, a
+ * Nightjar's dark, the nova), the
  * seconds left of a running overcharge and scan, the once-a-sector perks used (Second wind, Spare parts), and the wing out (all but one the Bloom has fused; each wingman's ship, look, callsign, temperament,
  * hull and shield, an elite's kit as planned and as spent, as yours is, whether the beacon brought it, and a called
  * side fighter's job, call, build and guns, and a squadron mate's pilot) with the beacon's timer.
  */
 export function foldLeg(run, sim, leg) {
-  const { dmg, flight, secondaries, modules, ability, novaArmed, overcharge } = sim.player;
+  const { dmg, flight, secondaries, modules, ability, dark, novaArmed, overcharge } = sim.player;
   return {
     ...run,
     leg,
@@ -963,6 +964,7 @@ export function foldLeg(run, sim, leg) {
       secondaries: secondaries.map(({ slot, charges, rechargeT }) => ({ slot, charges, rechargeT })),
       modules: modules.map(({ slot, active, cooldown }) => ({ slot, active, cooldown })),
       ability: ability ? { id: ability.id, active: ability.active, cooldown: ability.cooldown } : null,
+      dark: dark ? darkState(dark) : null,
       wing: sim.wing.filter((w) => w.alive && !w.fusion && !w.brood && !w.spore).map((w) => ({ // one the Bloom fused is lost; one taken, its rider left behind, comes freed
         ship: w.shipId, look: w.look, callsign: w.callsign, temper: { ...w.temper }, hull: w.dmg.hull, shield: w.dmg.shield, flesh: w.dmg.flesh, beacon: w.beacon, // flesh: a Bloom pilot's fused wing's
         kit: w.kit?.plan ?? null, // an elite's kit as planned (see planKit)

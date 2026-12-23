@@ -232,7 +232,6 @@ test("the loadout panel's secondary and module numbers are the ship's, as the si
   const shown = (id) => loadoutRows(l, TUNING_DEFAULTS, shipStats(startingProgress(0), id)).filter((r) => r.id === 'seeker' || r.id === 'cloak').map((r) => r.stats);
   assert.deepEqual(shown('wayfarer'), [[['Damage', '45'], ['Lock time', '0.8 s'], ['Charges', '2'], ['Recharge', '5 s']], [['Duration', '4 s'], ['Cooldown', '20 s']]]);
   assert.deepEqual(shown('mattock')[0], [['Damage', '45'], ['Lock time', '0.8 s'], ['Charges', '3'], ['Recharge', '5 s']], 'Deep racks: one more charge');
-  assert.deepEqual(shown('nightjar')[1], [['Duration', '4 s'], ['Cooldown', '10 s']], 'Shade: the cloak cools in half');
 });
 
 test("a pick edits the saved loadout, not the armed one, so another side's gear in another slot survives it", async () => {

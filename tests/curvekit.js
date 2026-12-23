@@ -613,6 +613,16 @@ export const ENGAGE = 140;
  */
 export const SPREAD_LANDED = 0.5;
 /**
+ * The fire the Nightjar's own cloak keeps off you (the weapons design, §4), measured in the sim and not tuned: the share
+ * of the time with an enemy out it flies dark, less what still lands on it there (`node tests/tools/nightjar.mjs`: its
+ * `held`), at levels 1 and 5, no perks. The mean of four hands, average and good, each firing on as ever and holding fire
+ * for it (sectors 4, 8 and 12, 48 seeds each): 0.083, 0.107, 0.077 and 0.098 at level 1; 0.105, 0.191, 0.097 and 0.161 at
+ * level 5. What the strike adds is not in the model, nor the fire a pilot holds to get it: in a model
+ * whose gun never stops and never misses, holding fire is only a loss, where the tool's hands gain by it. Measure it
+ * again if the cloak's numbers or what an enemy does about a cloaked ship change.
+ */
+export const DARK_HELD = Object.freeze({ l1: 0.091, l5: 0.139 });
+/**
  * A Wayfarer with every level at `level` (the hull, engine and boost tracks, its Tractor, its primary and its shield)
  * and its gun tracks (fire rate, range, damage) at `guns`, flying for `side` (null: none, the curve's own pilots) with
  * `primary` (the curve's own: the pulse blasters), `shield` (the standard) and `secondary` (the seeker): its primary's
@@ -625,9 +635,10 @@ export const SPREAD_LANDED = 0.5;
  * damage per second, and the seeker's, which armedCost turns each into your gun's work), `refract` with `shieldShare` (see armedCost), and
  * `ability`, the side ability fitted at `level` (none unless given: see the abilities' model above), as `{ id, st, duty,
  * cycle }` (its numbers, the share of its cycle it runs, and its cycle); `auto`, what fires by itself, and `taken`, what
- * a side ship's perks leave of what lands on you.
+ * a side ship's perks leave of what lands on you; `held`, the share of the field's fire a ship's own cloak keeps off (see DARK_HELD; given, it is
+ * rated at that: 0, as if it never went dark).
  */
-export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, ship: flown = 'wayfarer', perks = [], flat = false, landed = null, gain = atLevel(BREACH_GAIN.l1, BREACH_GAIN.l5, level) } = {}) {
+export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, ship: flown = 'wayfarer', perks = [], flat = false, held = null, landed = null, gain = atLevel(BREACH_GAIN.l1, BREACH_GAIN.l5, level) } = {}) {
   const tracks = { hull: level, engines: level, boost: level, [SHIPS[flown].signature]: level, rate: guns, range: guns, damage: guns };
   const ship = shipStats({ ship: flown, shipSeed: 0, fleet: { [flown]: { tracks, secondarySlots: 1, moduleSlots: 1 } }, mastery: perks.length ? { [flown]: { points: 100, perks } } : {}, side, standing: {} });
   const gun = createPrimary(primary, level, { player: !flat }), kind = kindOf(primary);
@@ -656,6 +667,7 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
     refract: sh.returnShare * ship.kinds.energy, shieldShare: capacity / hull,
     breach: missile.breachFactor ? { gain, factor: missile.breachFactor } : null,
     ability: ability && abilityOf(ability, level),
+    held: held ?? (ship.cloak ? atLevel(DARK_HELD.l1, DARK_HELD.l5, level) : 0),
     taken: ship.pack ? packTaken(ship.pack) : 1,
     auto: [...(ship.pack ? [{ kind: 'energy', dps: packDps(ship) }] : []), ...(ship.turrets ? batteryDps(ship) : [])], // a side ship's guns that fire by themselves, beside yours
   };
@@ -721,8 +733,8 @@ export const ranksFor = (ship, steps) => {
   const from = SHIPS[ship].rank ?? 0;
   return steps.includes(null) ? [null] : [...new Set([from, ...steps.filter((r) => r >= from)])];
 };
-/** pilot() on the pulse blasters in `ship`. */
-export const flying = (ship, level, guns, side, perks = []) => pilot(level, guns, side, 'pulse', { ship, perks });
+/** pilot() on the pulse blasters in `ship`, with what else pilot takes in `more`. */
+export const flying = (ship, level, guns, side, perks = [], more = {}) => pilot(level, guns, side, 'pulse', { ship, perks, ...more });
 /** Ability `id` at `level` (see pilot's `ability`). */
 export function abilityOf(id, level) {
   const st = statsFor(id, level), cycle = st.duration + st.cooldown;
@@ -780,7 +792,8 @@ export function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, qu
  * - its extra damage, and a refractor's return (the bolts of the field as full as cost has it), as damage per second
  *   of the primary's kind, each scaled by how much more work its own kind has in that sector's waves (so a second
  *   weapon of another kind is worth what it kills);
- * - its side ability, as the abilities' model says: its gun's share, its strike as a second weapon, and what it is dealt.
+ * - its side ability, as the abilities' model says: its gun's share, its strike as a second weapon, and what it is dealt;
+ * - the fire its own cloak keeps off it (DARK_HELD).
  * Its sector is `held` (see sectorWaves; the reference's rogues, null, unless given), a squadron's wing lifted by
  * `lift` (your rank's), your squadron's `mates` (the tiers they fly at) in its first places.
  */
@@ -815,7 +828,7 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
   const dps = gun * ab.gun + inKind(player.burn.kind, player.burn.dps) + extra + inKind('energy', returned) + inKind(ab.strikeKind, ab.strike, ab.ships ? 1 : undefined);
   const raised = breachGain(player.breach);
   const c = cost(s, { ...player, dps: dps + gun * ab.gun * (raised.waves - 1), bossDps: dps * raised.boss }, { waves, boss: held?.finale || held?.ground ? 0 : bossOf(s, player.kind) }); // a boss-less sector's (see sectorWaves) has none
-  const taken = ab.taken * (player.taken ?? 1);
+  const taken = ab.taken * (player.taken ?? 1) * (1 - player.held);
   return taken === 1 ? c : { ...c, attrition: c.attrition * taken };
 }
 
