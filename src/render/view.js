@@ -190,7 +190,7 @@ export function createView(sim, gfx) {
       const events = actors.sync(dt, alpha, time, gfx.quality);
       capitals.sync(alpha, gfx.quality, time); // before its arrival's flash is handled below
       for (const ev of events) handle(ev);
-      capitalFight.sync(dt, gfx.quality, camera.position);
+      capitalFight.sync(dt, gfx.quality, camera.position, alpha);
 
       const player = sim.player;
       const p = actors.meshOf(player);

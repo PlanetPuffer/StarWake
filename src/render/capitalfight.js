@@ -1,7 +1,7 @@
-// Two capital ships fighting, drawn (see sim/capitalfight.js and sim/capitalbreak.js): a broadside as a flash at the
-// muzzles of each main battery that bears (see batteries.js), rolling bow to stern, and a glowing shell leaving its
-// barrels and arcing to where it lands in a blast, all in one instanced draw, flash, smoke and shells drawn larger from far
-// off so a broadside reads; an exposed core
+// Two capital ships fighting, drawn (see sim/capitalfight.js and sim/capitalbreak.js): a broadside's lanes (see lanes.js),
+// then a flash at the muzzles of each main battery that fires (see batteries.js), rolling bow to stern, and a glowing
+// shell leaving its barrels and flying down its lane to where it lands in a blast, all in one instanced draw, flash,
+// smoke and shells drawn larger from far off so a broadside reads; an exposed core
 // as a pulsing glow at the ship's middle; the break-up's blasts down its length; then its sections, each drawn from its
 // own solids (see capital.js buildSectionMesh), scorched and burning (rents glowing in its plate, fires at its edges,
 // now and then something in it going up), riding the sim's and shrinking away over their last HULK_FADE; and the escape
@@ -9,14 +9,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HULK_FADE } from '../sim/wreck.js';
-import { VOLLEY_STAGGER, coreOf } from '../sim/capitalfight.js';
-import { shipHit } from '../sim/boss.js';
+import { lanePoint, shellAt } from '../sim/broadside.js';
+import { coreOf } from '../sim/capitalfight.js';
 import { buildSectionMesh, capitalSwatches } from './capital.js';
 import { addFill, FILL_FACING } from './fill.js';
 import { scatter } from './capitallife.js';
+import { MAX_LANES, createLanes } from './lanes.js';
 import { createPods } from './pods.js';
 
-export const MAX_SHELLS = 24;   // shells drawn at once: two capitals' broadsides, every battery firing, with room
 const SHELL_LENGTH = 16;        // a shell's head is drawn this long…
 const SHELL_WIDTH = 2.4;        // …and this thick, glowing, a tail tapering TAIL lengths behind it
 const TAIL = 3;
@@ -34,9 +34,8 @@ const MUZZLE_GLOW = 24;         // …and a warm glow this wide, a moment longer
 const GLOW_LIFE = 0.22;
 const MUZZLE_FIRE = new THREE.Color(1.8, 0.95, 0.35);
 const IMPACT_SIZE = 5;          // a shell's blast on a hull (effects.explosion)
-const EXTRA_IMPACT = 2.5;       // …and that of a battery's shell past the broadside's own, which deals nothing
-const EXTRA_SPREAD = 22;        // those land this far along the hull from the broadside's own
-const ARC = 0.35;               // a shell leaves along its barrel this share of the way, then bends onto its mark
+const JOIN = 0.15;              // a shell leaves the muzzle as drawn and is on its lane this share of the way along it…
+const STRAY = 25;               // …if the muzzle is no further than this from the lane: one still swinging on fires from the lane's own end
 export const CORE_GLOW = 100;   // an exposed core's glow, round its core and past the hub it sits in (96 to its corners)…
 const CORE_PULSE = 5;           // …pulsing this fast (rad/s)
 const CORE_COLOR = 0xff7a30;
@@ -127,12 +126,12 @@ function fireSpots(solids) {
 
 /**
  * The fight under `root`, its flashes and blasts through `effects`. `handle(ev)` for the sim's events; `sync(dt,
- * quality)` each frame; `shellsInFlight`, `podsOut` and `coresGlowing` count what is drawn; `dispose()`.
+ * quality, eye, alpha)` each frame; `shellsInFlight`, `lanesLit`, `podsOut` and `coresGlowing` count what is drawn; `dispose()`.
  */
 export function createCapitalFight(sim, root, effects, capitals = null) {
   const shellMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   shellMaterial.color.multiplyScalar(SHELL_BOOST);
-  const shells = new THREE.InstancedMesh(shellGeometry(), shellMaterial, MAX_SHELLS);
+  const shells = new THREE.InstancedMesh(shellGeometry(), shellMaterial, MAX_LANES);
   const eyeAt = new THREE.Vector3(); // the camera, as last synced
   let seen = false;
   shells.name = 'shells';
@@ -150,10 +149,11 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
   swatch.add(swatchSection, new THREE.Mesh(coreGeometry, coreMaterial));
   const hulls = capitalSwatches();
   const pods = createPods(sim, root);
+  const lanes = createLanes(sim, root);
   root.add(swatch, hulls.object);
 
-  // Shells waiting or in flight, pooled: a broadside's, from a battery (`battery`, index `gun`) or a flank spot.
-  const pool = Array.from({ length: MAX_SHELLS }, () => ({ from: new THREE.Vector3(), mid: new THREE.Vector3(), to: new THREE.Vector3(), delay: 0, travel: 0, t: 0, fired: false, live: false, extra: false, battery: null, gun: 0 }));
+  // Shells in flight, pooled: the sim's `shell` of `volley`, and how far `off` its lane it left from.
+  const pool = Array.from({ length: MAX_LANES }, () => ({ shell: null, volley: null, off: new THREE.Vector3() }));
   const cores = new Map(); // a capital's id → its glow
   const sections = new Map(); // a section's id → { mesh, section (the sim's), carry }
   let quality = 'high', time = 0;
@@ -172,76 +172,43 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
     cores.delete(id);
   }
 
-  function load(battery, gun, from, to, delay, travel, extra) {
-    const s = pool.find((p) => !p.live);
+  /** `shell` of capital `id` is away: from its battery's muzzles, which run back (or from its lane's end, with none). */
+  function launch(id, shell) {
+    const s = pool.find((p) => !p.shell);
     if (!s) return;
-    Object.assign(s, { battery, gun, delay, travel, extra, t: 0, fired: false, live: true });
-    s.from.copy(from);
-    s.to.copy(to);
-  }
-  /**
-   * A broadside's shells: every main battery of the firing ship that bears fires, bow to stern, the sim's shots shared
-   * among them, landing where and when the sim lands them; a battery past the sim's shots fires one that only shows.
-   * The `last` (see sim/finisher.js) are aimed and timed one by one: a battery each, nothing more. With none that bears (all still swinging across, say), the shots leave from the sim's spots.
-   */
-  function broadside(ev) {
-    const battery = capitals?.batteriesOf(ev.id) ?? null, guns = battery?.guns.bearing() ?? [];
-    if (!guns.length) {
-      for (const s of ev.shots) load(null, 0, s.from, s.to, s.delay, s.travel, false);
-      return;
-    }
-    const foe = sim.capitals.find((c) => c.id === ev.target);
-    for (let k = 0; k < (ev.last ? ev.shots.length : Math.max(guns.length, ev.shots.length)); k++) {
-      const shot = ev.shots[k % ev.shots.length], gun = guns[k % guns.length], extra = k >= ev.shots.length;
-      const delay = ev.last ? shot.delay : k * VOLLEY_STAGGER;
-      _p.copy(shot.to);
-      if (extra && foe) { // along its foe's hull from the shot it shadows, on its plate
-        _p.addScaledVector(_dir.set(0, 0, k % 2 ? 1 : -1).applyQuaternion(foe.flight.quaternion), EXTRA_SPREAD);
-        const t = shipHit(foe, shot.from, _p, 0, 1);
-        if (t === null) _p.copy(shot.to);
-        else _p.lerpVectors(shot.from, _p, t);
-      }
-      load(battery, gun, shot.from, _p, delay, extra ? shot.travel : shot.delay + shot.travel - delay, extra);
-    }
-  }
-  /** `s`'s shell is away: from its battery's muzzles, along its barrels (or from the sim's spot, straight). */
-  function launch(s) {
-    s.fired = true;
-    if (s.battery && !s.battery.guns.stands(s.gun)) { // its section fell during the roll: a real shot goes from the flank
-      s.battery = null;
-      if (s.extra) {
-        s.live = false;
-        return;
+    s.shell = shell;
+    s.volley = sim.capitals.find((c) => c.id === id).volley;
+    s.off.set(0, 0, 0);
+    const far = seen ? shell.from.distanceTo(eyeAt) : 0, flash = farGrow(far, FLASH_FAR), smoke = farGrow(far, SMOKE_FAR);
+    const battery = shell.gun < 0 ? null : capitals?.batteriesOf(id);
+    if (battery) {
+      const { guns, mesh } = battery;
+      guns.muzzle(shell.gun, _p).applyQuaternion(mesh.quaternion).add(mesh.position).sub(shell.from);
+      if (_p.length() < STRAY) {
+        s.off.copy(_p);
+        guns.fire(shell.gun);
       }
     }
-    const off = seen ? s.from.distanceTo(eyeAt) : 0, flash = farGrow(off, FLASH_FAR), smoke = farGrow(off, SMOKE_FAR);
-    if (!s.battery) {
-      s.mid.lerpVectors(s.from, s.to, 0.5);
-      effects.pop(s.from, MUZZLE_SIZE * flash);
-      return;
-    }
-    const { guns, mesh } = s.battery;
-    guns.muzzle(s.gun, s.from, _way);
-    s.from.applyQuaternion(mesh.quaternion).add(mesh.position);
-    _way.applyQuaternion(mesh.quaternion);
-    s.mid.copy(s.from).addScaledVector(_way, ARC * s.from.distanceTo(s.to));
-    guns.fire(s.gun);
-    effects.pop(s.from, MUZZLE_SIZE * flash);
-    effects.flame(s.from, MUZZLE_FIRE, MUZZLE_GLOW * flash, GLOW_LIFE * flash);
-    effects.flame(_p.copy(s.from).addScaledVector(_way, 9), MUZZLE_FIRE, MUZZLE_GLOW / 2 * flash, GLOW_LIFE * flash);
+    const at = _s.copy(shell.from).add(s.off);
+    effects.pop(at, MUZZLE_SIZE * flash);
+    if (shell.gun < 0) return;
+    _way.copy(shell.mid).sub(shell.from).normalize();
+    effects.flame(at, MUZZLE_FIRE, MUZZLE_GLOW * flash, GLOW_LIFE * flash);
+    effects.flame(_p.copy(at).addScaledVector(_way, 9), MUZZLE_FIRE, MUZZLE_GLOW / 2 * flash, GLOW_LIFE * flash);
     if (effects.room()) {
-      effects.smoke(_p.copy(s.from).addScaledVector(_way, 3), MUZZLE_SMOKE * smoke);
-      if (smoke > 1) effects.damageSmoke(_p.copy(s.from).addScaledVector(_way, 10), MUZZLE_SMOKE * smoke, BILLOW_LIFE, 'dark');
+      effects.smoke(_p.copy(at).addScaledVector(_way, 3), MUZZLE_SMOKE * smoke);
+      if (smoke > 1) effects.damageSmoke(_p.copy(at).addScaledVector(_way, 10), MUZZLE_SMOKE * smoke, BILLOW_LIFE, 'dark');
     }
   }
 
   return {
     get shellsInFlight() { return shells.count; },
+    get lanesLit() { return lanes.shown; },
     get podsOut() { return pods.out; },
     get coresGlowing() { return cores.size; },
     handle(ev) {
       switch (ev.type) {
-        case 'broadside': broadside(ev); break;
+        case 'shellAway': launch(ev.id, ev.shell); break;
         case 'broadsideHit': effects.explosion(ev.pos, IMPACT_SIZE); break;
         case 'coreExposed': {
           const glow = new THREE.Mesh(coreGeometry, coreMaterial);
@@ -271,32 +238,27 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
         default: break;
       }
     },
-    sync(dt, q, eye = null) {
+    sync(dt, q, eye = null, alpha = 1) {
       quality = q;
       seen = eye !== null;
       if (seen) eyeAt.copy(eye);
       time += dt;
+      lanes.sync(time, alpha);
       let n = 0;
       for (const s of pool) {
-        if (!s.live) continue;
-        s.t += dt;
-        if (!s.fired && s.t >= s.delay) launch(s);
-        if (!s.live) continue;
-        const k = (s.t - s.delay) / s.travel;
-        if (k >= 1) {
-          s.live = false;
-          s.battery = null; // a capital gone is not held on to
-          if (s.extra) effects.explosion(s.to, EXTRA_IMPACT);
+        const { shell, volley } = s;
+        if (!shell) continue;
+        if (shell.state === 'done') {
+          s.shell = s.volley = null; // a capital gone is not held on to
           continue;
         }
-        if (k < 0) continue;
-        // Along the bend from its muzzle to its mark, lying along its way.
-        _p.copy(s.from).multiplyScalar((1 - k) ** 2).addScaledVector(s.mid, 2 * k * (1 - k)).addScaledVector(s.to, k * k);
-        _way.copy(s.mid).sub(s.from).multiplyScalar(1 - k).addScaledVector(_dir.copy(s.to).sub(s.mid), k).normalize();
+        const k = shellAt(volley, shell, (1 - alpha) * volley.step);
+        lanePoint(shell, k, _p).addScaledVector(s.off, Math.max(0, 1 - k / JOIN));
+        _way.copy(shell.mid).sub(shell.from).multiplyScalar(1 - k).addScaledVector(_dir.copy(shell.to).sub(shell.mid), k).normalize();
         _q.setFromUnitVectors(_z, _way);
         // Larger from far off; its tail never reaching back past its muzzle.
         const grow = seen ? farGrow(_p.distanceTo(eyeAt), SHELL_FAR) : 1;
-        const long = Math.min(SHELL_LENGTH * (1 + (grow - 1) / 3), _p.distanceTo(s.from) / (TAIL + 0.5) + 1);
+        const long = Math.min(SHELL_LENGTH * (1 + (grow - 1) / 3), _p.distanceTo(shell.from) / (TAIL + 0.5) + 1);
         shells.setMatrixAt(n++, _m.compose(_p, _q, _s.set(SHELL_WIDTH * grow, SHELL_WIDTH * grow, long)));
       }
       shells.count = n;
@@ -338,6 +300,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
       root.remove(shells, swatch, hulls.object);
       hulls.dispose();
       pods.dispose();
+      lanes.dispose();
       shells.geometry.dispose();
       shells.dispose();
       swatchSection.geometry.dispose();
