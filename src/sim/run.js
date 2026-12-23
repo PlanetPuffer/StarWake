@@ -951,7 +951,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       capital: run.capital, battle: run.battle,
       planet: run.planet, stage: run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
-      consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war),
+      consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war) ?? (run.battle ? { cast: [], due: [], forced: false } : null), // a battle's rival squadron comes even with nobody left to fill it (see enemysquad.js)
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed).map((m) => trusting(m, run.war.met)),
       radio: airOf(run),
       // A capital raid is flown solo: the brood stays out of it, as a squadron does.

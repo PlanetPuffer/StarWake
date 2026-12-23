@@ -173,3 +173,166 @@ Each: tests first, `npm run shot` scenarios, the verify checklist, a changelog f
 - **A wingman's penetration missile does not chain** (§1); only yours does.
 - **The scatter gun may not get all of this** (§4): it is tied to three existing checks, and the build stops if the
   buff cannot fit them.
+
+## Built: PR 2 (the scatter gun): built to §2, §4's first check not met
+
+**Stopped under §4; merged as built on the owner's word (2026-12-23).** §2 is built in full. The gun rated where its damage lands
+goes further under the harness's floors than it was, and two floors it met are now broken.
+
+**Built.** Your own gun only (`guns.js createPrimary(…, { player: true })`; kits keep reach 300 and flat damage): 6.8 to
+12 damage a pellet until it has flown 150 (1.5 times the pulse blasters' damage a second at levels 1 and 5), a straight
+line to today's 6 to 9 at 300, then to half at 400. Every distance scales with the ship's range. "Flown" is muzzle speed
+times time in the air, as the reach is counted. A kill whose last blow was your pellet, under 300, refills the whole
+boost and flashes the gauge (no sound: §2 asks none). It is a kill the game counts: a ship's, or a ground target's that
+is a ship to the sim (by reading, not run). A part broken off a ship that lives is not, nor a claimed wreck shot away,
+and a pellet a mirror plate turns back keeps what it struck with. A boost run dry with the key still held waits for the
+key to be let go, as it always has, the refill included. Pellets are drawn as heavy as they hit. The dock shows a
+pellet's damage up close and at full reach, and the 400 reach.
+
+**Rulings.**
+
+- **The refill stays at all of it.** Scripted hands, told to boost whenever they can, got 0.4 refills a minute, on
+  about half their kills. Boost is not free for them; a player who kills much faster refills as much more often, which
+  no script here measures.
+- **The model's engagement distance is 140** (`curvekit.js ENGAGE`): the sim's damage-weighted mean distance, 121 to 145
+  over sectors 4, 8 and 12, average and good hands, before and after. So the model rates the gun at its near damage.
+- **The envelope is the flat gun** (`pilot(…, { flat: true })`), today's figures to the digit.
+
+**§4's three checks** (`node tests/tools/primaries.mjs '{}' scatter`, with `--flat` for before; worst over every
+territory, as shares of the band: a floor under 1 breaks).
+
+| | gunned floor | upgrades floor | attrition ceiling |
+|---|---|---|---|
+| Compact | 0.824 → **0.618** | 0.885 → **0.781** | 0.827 → 0.620 |
+| Hegemony | 0.940 → **0.705** | 1.022 → **0.902** (newly broken) | 0.916 → 0.697 |
+| Bloom | 1.034 → **0.775** (newly broken) | 1.189 → 1.049 | 1.078 (broken) → 0.809 |
+
+- **Its own bands: not held.** Stale when built: the scatter gun is held to no band test (the new primaries design §7
+  ruled it, and the owner's question is still open in the backlog). "Those bands hold" is read as: none it met breaks,
+  and none it broke goes further under. No number of the gun's can do that: §2 makes a pellet harder than today
+  everywhere under 300, so any honest distance under 300 lowers both floors.
+- **The Hegemony's parity: held.** **The envelope: held** (kept flat). `tests/curve.test.js` passes with no limit changed: the
+  envelope and the Needle gun's damage-a-second test read the flat gun.
+
+**What the sim says, which the model cannot** (`node tests/tools/scatter.mjs`, six seeds a sector; the model takes every
+pellet as landing). A still target, a perfect aim, level 3, damage a second, before → after:
+
+| distance | 30 | 60 | 100 | 200 | 300 |
+|---|---|---|---|---|---|
+| dart | 156 → 196 | 44 → 55 | 20 → 24 | 0 → 0 | 0 → 0 |
+| strafer | 156 → 196 | 120 → 150 | 39 → 49 | 16 → 18 | 0 → 0 |
+
+The pulse blasters do about 160 at every one of those. **The cone, not the damage, is why the gun feels weak:** eight
+pellets 5° to each side, none down the middle, miss a small ship past about 100. §2 leaves the cone and pellets alone,
+so the longer reach and the falloff past 150 are hardly ever felt against fighters (they are against capitals and
+bosses). Scripted hands, the gun alone, seconds from first hit to kill, before → after: average 60.0 → 69.7 (pulse 10.7),
+good 55.0 → 35.1 (pulse 6.3). Kills under 150 / under 300: average 82/100% → 82/100%, good 86/100% → 89/100% (pulse:
+average 73/97%, good 68/91%). Most flights with the scatter gun run to the tool's 420 s, so the seconds cover only the
+ships that died, and the kill counts say as much: average 107 → 138, good 199 → 310, against the pulse blasters' 407 and
+684. These hands stop firing to fly past inside 70, where the gun is at its best, so they understate a player who does
+not.
+
+**The Knife fighter** is the Interceptor's perk, not the Gunship's as §2 says. It multiplies: inside 150 the pilot who
+has it does 1.33 times what they did before (1.6 times today's gun without the perk). Seconds a kill, before → after:
+average 74.3 → 49.5, good 31.5 → 21.7.
+
+**Bosses** (`bossfights.mjs --loadout scatter`, sectors first met and 12): all sixteen within 30 to 60 s, most quicker or
+level, the leviathan at 12 45 → 48 and the carrier at 1 38 → 39. After the prism and Ironmaw rework landed (#334), run
+again for those two: the Ironmaw 37 → 36 s at 8 and at 12, the prism unchanged at 36 and 38.
+
+**Ways out, for the owner.** (1) State the two floors for the pulse blasters only (the backlog's open question) and
+take the gun as built: it meets every ceiling, the Bloom's newly. (2) Tighten the cone or add a middle pellet, so the
+distances §2 shapes are felt; the floors question stays. (3) Keep the near damage and take the boost refill alone.
+
+### PR 2, a proposal on top: the pattern, and the gun rated by what it lands
+
+Own commits, so it can be dropped. **The owner's to take or not: §2 says the cone and the count do not change (they do
+not); where the pellets sit does.** The figures above this heading are the gun without it, rated with every pellet
+landing.
+
+**The pattern.** Your gun only: two pellets 0.25° off the middle, three at 2.5°, three at 4.8° (`arsenal.js rings`), the
+whole turned every shot as before. Eight pellets, the same damage each, the same 5°. A still dart dead ahead at level 3,
+damage a second at 30 / 60 / 100 / 200 / 300: 196 / 120 / 49 / 44 / 37 (without the pattern 196 / 55 / 24 / 0 / 0; pulse
+about 160). Enemies' and allies' scatter keeps the sunflower, so it keeps the hole (their level 3 figures: 156 / 44 / 20
+/ 0 / 0); an enemy's 4° of random spread blurs it, an elite wingman's exact aim does not.
+
+**The rating** (`curvekit.js SPREAD_LANDED = 0.5`): the share of a spread's pellets that land, over the share of the
+pulse blasters' bolts, the same scripted hands holding the trigger while the aim has the ship
+(`node tests/tools/scatter.mjs --aimed --seeds 48`): the new pattern 0.47 (average) and 0.52 (good); the old pattern
+0.21 (today) and 0.20 (with the falloff). By seed the new one runs from 0.27 to 1.71. A count with the trigger held
+whenever the hands would (no `--aimed`) reads 0.85 to 1.03, set by hands circling a minelayer and firing the pulse
+blasters into space, and is not used. Pulse stays at 1, the envelope at the flat gun; the parity check holds.
+
+**The bands**, each column rated by its own measured share. Floors (gunned, upgrades) pass at 1 or more; ceilings
+(attrition, kill time) at 1 or less.
+
+| | today's main | the PR without the pattern | with the pattern |
+|---|---|---|---|
+| Compact gunned / upgrades | 3.68 / 3.00 | 2.95 / 2.87 | 1.24 / 1.50 |
+| Compact attrition / kill time | 3.94 / 4.21 | 3.10 / 3.31 | **1.24 / 1.33** |
+| Hegemony gunned / upgrades | 4.39 / 3.49 | 3.52 / 3.34 | 1.41 / 1.80 |
+| Hegemony attrition / kill time | 4.27 / 4.13 | 3.37 / 3.25 | **1.35 / 1.33** |
+| Bloom gunned / upgrades | 4.92 / 5.66 | 3.88 / 5.24 | 1.55 / 2.10 |
+| Bloom attrition / kill time | 5.13 / 4.58 | 4.04 / 3.60 | **1.62 / 1.44** |
+
+With squadron mates (`--squad`; the Bloom flies none), worst gunned / upgrades / attrition / kill time: Compact 3.61 /
+2.92 / 3.05 / 3.50 today, 2.92 / 2.79 / 2.46 / 2.82 without, 1.23 / 1.46 / 1.07 / 1.20 with; Hegemony 4.14 / 3.23 / 3.88
+/ 3.82, 3.43 / 3.10 / 3.14 / 3.10, 1.54 / 1.69 / 1.35 / 1.34.
+
+So honestly rated, today's scatter gun is three to five times over the ceilings; the pattern brings it to 1.2 to 1.6
+over, with every floor met. It is still the weaker gun: its gain over the pulse blasters is 0.61 to 0.75. No single
+damage number passes everything: the ceilings want about 1.6 times the damage, the Compact's gunned floor allows about
+1.2. The damage is left as §2 has it.
+
+**Play** (scripted hands, the gun alone, 12 seeds, sectors 4, 8, 12; average / good):
+
+| | today's main | without the pattern | with | pulse |
+|---|---|---|---|---|
+| seconds a kill | 77.6 / 54.1 | 77.0 / 36.0 | 24.8 / 11.9 | 12.4 / 6.2 |
+| kills made | 185 / 398 | 281 / 579 | 696 / 1100 | 741 / 1154 |
+| under 150 | 84% / 89% | 83% / 89% | 67% / 79% | 75% / 69% |
+| under 300 | 100% / 100% | 100% / 99% | 99% / 98% | 96% / 92% |
+
+With the Knife fighter: 74.3 / 31.5 s today, 17.0 / 8.4 with the pattern. Greedy-boost hands now get 1.0 to 1.1 refills
+a minute (boost 22% to 29% of the time): still far from free.
+
+**Bosses** (seconds, today's main / without / with): carrier 1 38/39/38, 12 45/45/44; dreadnought 1 39/38/37, 12
+48/47/44; leviathan 4 42/40/38, 12 45/48/47; ringfort 4 51/46/43, 12 50/49/50; maelstrom 8 43/40/40, 12 45/42/42;
+ovarch 8 38/35/35, 12 39/35/35; prism 8 36/36/36, 12 38/38/38; Ironmaw 8 37/36/36, 12 37/36/36. All inside 30 to 60.
+
+## Built
+
+### PR 1: the penetration missile (`pen-missile`)
+
+§1 is built as written, with these readings where the code had moved since 10 December:
+
+- A chain starts only from a ship or a boss's part, never a structure. It goes on when the hit destroys its target.
+- A link must be something your fire could hurt now: a capital's closed or emitter-shielded parts, a domed or jammed
+  ship, the ringfort's rings, coils and covered glands, and a rival asking for quarter or calling you out are passed over.
+  Turned and friendly ships are never links.
+- Reach is measured hull to hull.
+- A direct hit on a ship breached by a chain raises it to the full factor and keeps the time it had left.
+- In a fleet battle the breach multiplies your halved fire on a capital's parts.
+- With the scatter gun of PR 2 in the same rack, the Ironmaw fell in 29.8 s at sector 8, under the 30 every boss must last. Its
+  `knee` went from 0.026 to 0.024: 31.2 to 41.7 s over every loadout, a stock ship's 123 s as before.
+- Elite wingmen carry the missile's new breach time (8 s at level 1) and neither chain nor strip.
+
+**Changed from the spec's number:** the link factor is 1.2 at every level, not 1.25 / 1.32 / 1.4. Above about that the
+gunned floor (0.9) breaks.
+
+**The model** (§4). The breach term multiplies your gun by the gain measured in the sim (1.104 at level 1, 1.095 at
+level 5, `curvekit.js` BREACH_GAIN): hull and shield taken off enemies on waves over what would have been with no
+breach. Two earlier estimates were replaced: ships breached per missile against the model's own kill rate (about 4%,
+it set a sim pilot's supply of breaches against the model's perfect one), and the share of kills breached (the review
+found it could not be reproduced and counted a whole ship as breached for a breach late in its life).
+
+Encounters needed no new text; the Loadout's words and rows are the dock text.
+
+**NOT HELD: the attrition and kill-time ceilings** for an unaligned, Compact or Bloom pilot carrying this missile, by
+up to about 7% (Hegemony space, sector 12). The floors, the gunned floor (0.907 at its least), no wall and the
+boss-less bands hold; every band on the stock pilot is untouched. There the seeker pilot sits at 99.8% of the ceiling
+(the Bloom's) and at 0.916 on the gunned floor (the Compact's), so no chain strength holds both, and more missile damage
+presses the same floor. `curve.test.js` holds the overage at no more than 7.5% so it cannot grow unseen; that is not a band.
+
+**Question for the owner.** (a) Accept the missile over those two ceilings, as built; or (b) rule how the bands judge a
+pilot who has swapped the seeker: they were tuned on the seeker alone.

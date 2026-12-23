@@ -19,8 +19,8 @@ const SPEC = {
   emp: [{ radius: 150, stun: 2, charges: 1, recharge: 18 }, { radius: 250, stun: 4, charges: 1, recharge: 11 }],
   // docs/superpowers/specs/2026-11-20-flares-and-penetration-design.md
   penetrator: [
-    { lockTime: 0.9, damage: 20, charges: 1, recharge: 8, breachFactor: 1.4, breachTime: 10 },
-    { lockTime: 0.5, damage: 35, charges: 2, recharge: 5, breachFactor: 1.6, breachTime: 14 },
+    { lockTime: 0.9, damage: 20, charges: 1, recharge: 8, breachFactor: 1.4, breachTime: 8, chain: 3, chainReach: 150, linkFactor: 1.2 },
+    { lockTime: 0.5, damage: 35, charges: 2, recharge: 5, breachFactor: 1.6, breachTime: 14, chain: 6, chainReach: 250, linkFactor: 1.2 },
   ],
 };
 
@@ -41,7 +41,8 @@ test('the lance at level 3 sits halfway: 510 damage, 0.95 s to charge, 1.25 s mo
 // Arsenal II: primaries, shields and modules (plan docs/superpowers/plans/2026-11-19-arsenal-2.md, Task 1).
 const SPEC_II = {
   pulse: [{ rate: 8, damage: 10 }, { rate: 12, damage: 16 }],
-  scatter: [{ pellets: 8, cone: 5, rate: 2.2, damage: 6, range: 300 }, { rate: 3, damage: 9 }],
+  // docs/superpowers/specs/2026-12-10-weapons-nightjar-design.md §2
+  scatter: [{ pellets: 8, cone: 5, rate: 2.2, damage: 6, range: 300, close: 6.8, closeTo: 150, longRange: 400, longShare: 0.5, refill: 1 }, { rate: 3, damage: 9, close: 12 }],
   rail: [{ rate: 1.4, damage: 55, pierce: 2 }, { rate: 2, damage: 90, pierce: 4 }],
   // docs/superpowers/specs/2026-12-07-new-primaries-design.md §2
   arccaster: [{ rate: 6, damage: 8, leaps: 2, leap: 120, speed: 4000, range: 350, falloff: 0.75 }, { rate: 8, damage: 13.5, leaps: 4, leap: 160 }],

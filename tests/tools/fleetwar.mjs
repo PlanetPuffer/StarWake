@@ -3,12 +3,15 @@
 //
 //   node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side compact,hegemony] [--seeds n] [--from n]
 //                                 [--sector n] [--rank n] [--set '{"battle.js":{"DEFENCE_GAIN":0.8}}'] [--jobs n] [--short] [--launches]
+//                                 [--buy none,fighters,elite,bombers,all] [--way with,attack,cover]
 //
 // Each pilot and side: battles won, the mean margin (your bar less the rival's as the first falls, a share of a full
-// one), the largest either way, the length, and the score (yours and your fleet's). Then, mean over the seeds, the ships
+// one), the largest either way, how many end past 0.15 (the unaided limit), the length, the score (yours and your fleet's), and the named pilots shot down a battle (your mates / theirs; you are never lost here). Then, mean over the seeds, the ships
 // out a side through each half minute, the fleet ships lost in each minute and the seconds with no bomber out, yours /
 // theirs (`--short` leaves them out). `--launches` lists what each side sent and when, seed by seed (`*` one of its last
-// twelve, `+` with its side's own warship, `>you` sent after you). `--set` tries numbers: exported constants of `src/sim`
+// twelve, `+` with its side's own warship, `>you` sent after you). `--buy` also sends ships out of your capital's bay 90 s
+// in, flying `--way` (the hangar command design; `all` is every order the wing has room for; use `--rank 3`, the rank
+// that opens them all). `--set` tries numbers: exported constants of `src/sim`
 // by file, in a copy. `tests/battlemodel.test.js` holds the bands. Battles are flown `--jobs` at once (default 4); one
 // takes 5 to 15 seconds.
 import { spawn } from 'node:child_process';
@@ -25,7 +28,10 @@ async function main() {
   const at = opts.set ? tuned(JSON.parse(opts.set)) : root;
   const list = (name, or) => String(opts[name] ?? or).split(',');
   const from = Number(opts.from ?? 1), seeds = Array.from({ length: Number(opts.seeds ?? 6) }, (_, i) => from + i);
-  const rows = list('hands', 'unaided,strong,average,weak').flatMap((hands) => list('side', 'compact,hegemony').map((side) => ({ hands, side })));
+  const orders = { none: [], fighters: ['fighters'], elite: ['elite'], bombers: ['bombers'], all: ['elite', 'fighters', 'bombers'] };
+  const buys = list('buy', 'none').flatMap((name) => (name === 'none' ? [{ name, way: 'with' }] : list('way', 'with').map((way) => ({ name, way }))));
+  const rows = list('hands', 'unaided,strong,average,weak').flatMap((hands) => list('side', 'compact,hegemony').flatMap((side) =>
+    buys.map(({ name, way }) => ({ hands, side, name, buy: orders[name], way }))));
   const flights = rows.flatMap((row) => seeds.map((seed) => ({ row, spec: { ...row, seed, number: Number(opts.sector ?? 8), rank: Number(opts.rank ?? 0) } })));
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(flights.length, Number(opts.jobs ?? 4)) }, async () => {
@@ -63,10 +69,10 @@ const one = (at, spec) => new Promise((done, fail) => {
   child.on('close', (code) => (code === 0 ? done(JSON.parse(text)) : fail(new Error(`${JSON.stringify(spec)} failed`))));
 });
 
-function report({ hands, side }, all) {
+function report({ hands, side, name, way }, all) {
   const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length), margins = all.map((r) => r.margin), minutes = all.map((r) => r.length / 60);
   const signed = (x) => `${x < 0 ? '' : '+'}${x.toFixed(3)}`;
-  console.log(`${hands.padEnd(8)} for the ${side.padEnd(8)} won ${all.filter((r) => r.margin > 0).length} of ${all.length}  margin ${signed(mean(margins))} (${signed(Math.min(...margins))} to ${signed(Math.max(...margins))})  ${Math.min(...minutes).toFixed(2)} to ${Math.max(...minutes).toFixed(2)} min  score ${Math.round(mean(all.map((r) => r.score)))}  most out ${Math.max(...all.map((r) => r.most))}${all.every((r) => r.over) ? '' : '  NOT ALL OVER'}`);
+  console.log(`${hands.padEnd(8)} for the ${side.padEnd(8)}${name === 'none' ? '' : ` with ${name} (${way})`} won ${all.filter((r) => r.margin > 0).length} of ${all.length}  margin ${signed(mean(margins))} (${signed(Math.min(...margins))} to ${signed(Math.max(...margins))})  ${margins.filter((m) => Math.abs(m) > 0.15).length} past 0.15  ${Math.min(...minutes).toFixed(2)} to ${Math.max(...minutes).toFixed(2)} min  score ${Math.round(mean(all.map((r) => r.score)))}  most out ${Math.max(...all.map((r) => r.most))}  pilots down ${mean(all.map((r) => r.down.ours)).toFixed(1)}/${mean(all.map((r) => r.down.theirs)).toFixed(1)}${all.every((r) => r.over) ? '' : '  NOT ALL OVER'}`);
   if (opts.launches) for (const r of all) for (const who of ['ours', 'theirs']) console.log(`    seed ${r.seed} ${who.padEnd(6)} ${r.sent[who].map((g) => `${Math.round(g.t)} ${g.job}${g.last ? '*' : ''}${g.navy ? '+' : ''}${g.hunts ? '>you' : ''}`).join(', ')}  (${signed(r.margin)}, ${(r.length / 60).toFixed(1)} min)`);
   if (opts.short) return;
   const by = (key, who, i) => mean(all.filter((r) => r[key][who][i] !== undefined).map((r) => r[key][who][i]));

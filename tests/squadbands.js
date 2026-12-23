@@ -89,6 +89,47 @@ const flightsOf = (side, capital) => {
   ];
 };
 
+/**
+ * What your capital may sell into a squadron sector of a card of `wing` places (the hangar command design, §3): never
+ * past four; two plain wingmen (one with one place left), an elite from Corporal, or both.
+ */
+const boughtInto = (wing, rank) => {
+  const places = SQUADRON_WING[1] - wing, elite = rank >= 1;
+  const all = [{ plain: Math.min(2, places), elite: 0 }, ...(elite ? [{ plain: 0, elite: 1 }, { plain: Math.min(2, places - 1), elite: 1 }] : [])];
+  return all.filter((b, i) => b.plain + b.elite > 0 && b.plain >= 0 && b.plain + b.elite <= places
+    && all.findIndex((o) => o.plain === b.plain && o.elite === b.elite) === i);
+};
+
+/**
+ * Registers, for a pilot flying for `side`, every squadron band again with ships bought aboard your capital (the hangar
+ * command design, §4.2 and §8): a card of `wing` places with `bought` more filled is held as the sector the world makes
+ * of it, the field and the waves of a card of that many places, the bought ships taking turns as the card's do
+ * (pairs.js). Every fit at rookie, Corporal (the elite's first rank) and Colonel, with no mate, rookies or upgraded
+ * veterans in the card's places, and a mix.
+ */
+export function boughtBands(side) {
+  const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
+  const rival = SIDE_IDS.find((r) => r !== side), home = CAPITALS[side], corporal = RANK_TITLES.indexOf('Corporal'), colonel = RANK_TITLES.indexOf('Colonel');
+  for (const wing of WINGS) for (const rank of [0, corporal, colonel]) for (const bought of boughtInto(wing, rank)) {
+    const places = wing + bought.plain + bought.elite;
+    const held = { territory: fillTerritory('yours', side, rival), mix: squad('defence', places, home), bought };
+    for (const mates of [[], Array(wing).fill('rookie'), Array(wing).fill('veteran+'), ['regular', 'rookie+'].slice(0, wing)]) {
+      test(`the bands hold flying for the ${SIDES[side].short}: a card of ${wing} places, ${bought.plain} plain and ${bought.elite} elite bought as a ${RANK_TITLES[rank]}, mates ${squadName(mates)} flying`, (t) => {
+        for (const { primary, fit, rank: at, regulars } of flightsOf(side, true)) {
+          if (at > rank) continue;
+          const lift = rankPerks(rank).allyElites, colonels = regulars || rankPerks(rank).squadTier === 'regular';
+          const stock = pilot(1, 1, side, primary, fit), maxed = pilot(5, 1, side, primary, fit), gunned = pilot(5, 5, side, primary, fit);
+          const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, colonels, mates), maxed: armedCost(s, maxed, h, lift, colonels, mates) }));
+          const of = shaped(held), fin = shaped(finaleOf(held));
+          const g = armedCost(12, gunned, held, lift, colonels, mates), gf = armedCost(12, gunned, finaleOf(held), lift, colonels, mates);
+          t.diagnostic(`${fitName(primary, fit)}: ${shapesNote(of, g, fin, gf, ref)}`);
+          holdsShapes(of, g, fin, gf, ref);
+        }
+      });
+    }
+  }
+}
+
 /** Registers the squadron's band tests for a pilot flying for `side`, with your capital in its sectors or without. */
 export function squadronBands(side, { capital = false } = {}) {
   const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });

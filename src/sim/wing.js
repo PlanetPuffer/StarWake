@@ -17,6 +17,7 @@ import { bodily } from './boss.js';
 import { planKit } from './kits.js';
 import { inSquad, leading } from './pairs.js';
 import { AMBUSH_REACH } from './brood.js';
+import { GUARD_REACH as COVER_CAPITAL_REACH } from './fleetjobs.js';
 
 export const MAX_WING = 4;            // wingmen out at once, whatever called them
 export const WING_HULL = 80;          // a wingman's hull, whatever its ship…
@@ -185,7 +186,7 @@ export const fair = (e) => sound(e) && !e.grounded && !e.friendly && !e.terms;
  */
 export const spares = (w, e) => e.fenced && (w.carrier ?? null) !== null;
 /** Fair game for wingman `w`: fair, and not a ship it spares. */
-const fairFor = (w, e) => fair(e) && !spares(w, e);
+const fairFor = (w, e) => fair(e) && !spares(w, e) && !(w.bought && e.mount?.host.capital); // a bought ship can break no part of a capital's
 
 /**
  * Whether `e` is yours to take: a bounty's ace or an intercept's courier (see intercept.js). A wingman goes for one only
@@ -346,7 +347,9 @@ export function think(w, sim, rng, dt) {
     turnedThink(w, sim);
     return;
   }
-  if (w.job) {
+  // A bought ship sent to Attack takes turns in a squadron sector as the wing does (pairs.js), but never waits for your
+  // shot: while another has the turn and you fight, it covers you as any of them; with you aboard there is nobody to cover.
+  if (w.job && !(w.bought && !sim.player.landing && dutyOf(w, sim) === 'cover')) {
     jobThink(w, sim);
     return;
   }
@@ -538,7 +541,8 @@ export const FORMATION_RANGE = 35;
  * it goes for your target wherever it is, else the enemy nearest you, and flies its spot only with neither.
  */
 function jobThink(w, sim) {
-  const m = w.mind, foe = w.job === 'strike' ? strikeFoe(w, sim) : null;
+  if (w.job === 'cover' && (!sim.home?.fleet || !sim.home.cap.alive || sim.home.cap.core)) w.job = null; // no capital left to cover
+  const m = w.mind, foe = w.job === 'strike' ? strikeFoe(w, sim) : w.job === 'cover' ? capitalFoe(w, sim) : null;
   if (foe !== m.foe) m.pass = 0;
   m.foe = foe;
   m.doing = foe ? 'hunt' : 'escort';
@@ -559,6 +563,23 @@ function strikeFoe(w, sim) {
     if (d < bestD) [best, bestD] = [e, d];
   }
   return best;
+}
+
+/**
+ * What a fighter covering your capital goes for: the fair enemy within your guards' reach of it (fleetjobs.js
+ * GUARD_REACH), its bombers first, the nearest the fighter; it keeps the one it has but for a bomber.
+ */
+function capitalFoe(w, sim) {
+  const at = sim.home.cap.flight.position, cur = w.mind.foe;
+  const here = (e) => fairFor(w, e) && !yoursToTake(e) && e.flight.position.distanceTo(at) <= COVER_CAPITAL_REACH;
+  if (cur?.bomber && here(cur)) return cur;
+  let best = null, bestD = Infinity, bomber = false;
+  for (const e of sim.enemies) {
+    if (!here(e)) continue;
+    const b = Boolean(e.bomber), d = e.flight.position.distanceTo(w.flight.position);
+    if ((b && !bomber) || (b === bomber && d < bestD)) [best, bestD, bomber] = [e, d, b];
+  }
+  return !bomber && cur && here(cur) ? cur : best;
 }
 
 /**
@@ -627,7 +648,10 @@ export function wingControls(w, sim, dt) {
   let c;
   let goal = null;
   forwardOf(f.quaternion, _fwd);
-  if (m.foe) {
+  if (w.strike && m.foe?.mount?.host.capital) {
+    c = partRun(w, sim, dt, speed, reach);
+    goal = { position: m.foe.flight.position, reach: m.foe.radius, floor: LOW_CLEARANCE };
+  } else if (m.foe) {
     const e = m.foe, to = _a.copy(e.flight.position).sub(f.position), dist = to.length();
     _rel.copy(e.flight.velocity).sub(f.velocity).multiplyScalar(fly?.lead ?? 1); // a mate leads by their accuracy
     if (!leadTarget(f.position, e.flight.position, _rel, speed, _aim)) _aim.copy(e.flight.position);
@@ -644,13 +668,14 @@ export function wingControls(w, sim, dt) {
     goal = { position: e.flight.position, reach: e.radius, floor: LOW_CLEARANCE };
   } else {
     const rival = w.role === 'rival';
-    const at = rival ? rivalPoint(w, sim, _spot) : w.rally ?? (w.leaving ? fleePoint(w, sim, _spot) : spotPoint(w, sim, _spot));
+    const cover = w.job === 'cover'; // it waits at your capital's guard post
+    const at = rival ? rivalPoint(w, sim, _spot) : cover ? sim.home.fleet.post.position : w.rally ?? (w.leaving ? fleePoint(w, sim, _spot) : spotPoint(w, sim, _spot));
     const to = _a.copy(at).sub(f.position), d = to.length();
     if (d > 1e-6) to.divideScalar(d);
     else to.copy(_fwd);
     const steer = steerFor(w, sim, to);
     const away = rival || w.leaving || Boolean(w.rally);
-    const want = away ? p.maxSpeed : homeOf(sim).flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
+    const want = away ? p.maxSpeed : (cover ? sim.home.cap : homeOf(sim)).flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
     const e = away ? null : crossing(w, sim, reach); // a rival fires only on what they fight
     c = {
       ...steer, throttle: throttleFor(f, p, want), boost: d > (w.mind.duty ? CLOSE_FAR : BOOST_FAR) && _fwd.angleTo(to) < BOOST_CONE,
@@ -661,6 +686,29 @@ export function wingControls(w, sim, dt) {
   if (w.brood || (w.pilot && (w.side === sim.player.side || w.role === 'rival'))) c = mateControls(w, sim, c);
   if (w.flying?.dodge) dodgeControls(w, sim, c, dt); // a rival's, or a mate's in a squadron sector (see the world's seatMate)
   return sim.terrain ? pullUp(w, sim, c, { params: p, goal }) : c;
+}
+
+/** A run at a capital's part comes in from this far off along its face, and breaks away this far off it. */
+const RUN_FROM = 260, RUN_BREAK = 130;
+
+/**
+ * A rival striker's controls on a capital's part (see enemysquad.js): the part stands on a hull, so it comes at it from
+ * in front of its face, fires while it bears, and breaks away outward before the hull is close.
+ */
+function partRun(w, sim, dt, speed, reach) {
+  const f = w.flight, p = w.params, m = w.mind, e = m.foe, up = e.mount.up;
+  const to = _a.copy(e.flight.position).sub(f.position), dist = to.length();
+  _rel.copy(e.flight.velocity).sub(f.velocity);
+  if (!leadTarget(f.position, e.flight.position, _rel, speed, _aim)) _aim.copy(e.flight.position);
+  const dir = _aim.sub(f.position).normalize();
+  const faces = -up.dot(to) > 0.35 * dist; // in front of its face
+  if (m.pass > 0) m.pass = dist > PASS_FAR ? 0 : m.pass - dt;
+  else if (dist < RUN_BREAK + e.radius) m.pass = PASS_TIME;
+  const seek = m.pass > 0 ? _seek.copy(up).addScaledVector(_fwd, 0.4).normalize()
+    : faces ? dir : _seek.copy(e.flight.position).addScaledVector(up, RUN_FROM).sub(f.position).normalize();
+  const steer = steerFor(w, sim, seek);
+  const fire = m.pass <= 0 && faces && dist < reach && _fwd.angleTo(dir) < Math.max(WING_GUN.cone, Math.atan(e.radius / dist));
+  return { ...steer, throttle: dist > BOOST_FAR ? 1 : throttleFor(f, p, e.flight.velocity.length() + CLOSE_MARGIN), boost: dist > BOOST_FAR && _fwd.angleTo(seek) < BOOST_CONE, fire, aim: fire ? dir.clone() : null };
 }
 
 /** Whether a mimic of your brood lies shut: nothing to spring on within AMBUSH_REACH of it. */

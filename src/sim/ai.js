@@ -165,7 +165,7 @@ export const ROLE_STATS = {
   // and hulks in and chewing up what reaches its bite; a shrapnel `spew` from its maw (see the world's spew; its
   // phases give its clock), more for what it has chewed; and its crusher `jaws` (see jawsClock and the world's slam).
   ironmaw: {
-    class: 'armoured', big: true, hull: 2000, shield: 200, fireInterval: Infinity, knee: 0.026,
+    class: 'armoured', big: true, hull: 2000, shield: 200, fireInterval: Infinity, knee: 0.024,
     // It never stands (see ai.js ironmaw): it trudges round you at `trudge`, its front on you, and `haul.every` seconds
     // its engines roar and it hauls in at `haul.speed` for `haul.time`, stopping `haul.short` inside its phase's range.
     holds: true, // its engines hold it against the bodies' pull, which at its rim is nearly all its thrust

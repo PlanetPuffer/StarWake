@@ -25,11 +25,11 @@ import { CONSUMABLE_IDS } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { buyBrood, buySeed } from './sim/broodshop.js';
 import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
-import { buyOffer, warpShop } from './sim/warpshop.js';
+import { buyOffer, pay, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, RAIDED, raidCapital } from './sim/capitalraid.js';
-import { bayModel, hurryAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
+import { bayModel, hurryAboard, orderAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
@@ -242,6 +242,7 @@ function route(ev) {
       if (ev.owner === 'enemy') audio.enemyBlaster(falloff(ev.pos));
       else if (ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(WING_SHOT * falloff(ev.pos)); // an ally's, or your capital's turrets'
       else if (ev.drone) { if (!ev.quiet) audio.blaster(0.4); } // of a pack, one drone is heard
+      else if (ev.turret) audio.turretShot();
       else if (ev.weapon === 'scatter') audio.scatter();
       else if (ev.weapon === 'rail') audio.rail();
       else if (ev.weapon === 'massdriver') audio.scatter();
@@ -260,6 +261,7 @@ function route(ev) {
       break;
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
+    case 'boostRefill': hud.boostRefill(); break;
     case 'callout': if (ev.hail) audio.hail(ev.side); break;
     case 'shieldDown': audio.shieldDown(); break;
     case 'playerDestroyed':
@@ -272,6 +274,7 @@ function route(ev) {
     case 'capitalIn': audio.arrival(1, CAPITAL_ARRIVAL); break; // at full, whatever the distance: it is that big
     case 'landed': enterBay(); break;
     case 'launch': if (ev.forced) leaveBay(); break; // thrown out by the capital breaking up (see world.js flingOut)
+    case 'orderRefunded': run = pay(run, -ev.amount); break; // ships that never left the bay (see bayorders.js)
     case 'bayClear': leaveBay(); break; // its clock ran out (see landing.js BAY_TIME): launched as Launch does, a refit kept
     case 'warpIn': audio.arrival(ev.id === sim.boss?.id ? 1 : Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // a boss, an elite or an ally jumping in
     case 'capitalCrippled': audio.explosion(3, falloff(ev.pos)); break;
@@ -361,12 +364,13 @@ function route(ev) {
     case 'missile': audio.missile(ev.count); break; // one homing on you is warned of for its whole flight (hud.js)
     case 'snipe': audio.lockTone(); break;
     case 'ordnanceHit': audio.explosion(0.8, falloff(ev.pos)); break;
-    case 'breach': audio.breach(falloff(ev.pos)); break;
+    case 'breach': audio.breach(falloff(ev.pos), ev.link); break;
     case 'flares': audio.flares(ev.owner === 'player' ? 1 : falloff(ev.pos)); break; // another ship's, by how far off it is
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, falloff(ev.pos)); break;
     case 'beam': audio.beam(); break;
     case 'overcharged': audio.overcharged(); break;
-    case 'flakFire': case 'mortarFire': case 'podFire': case 'intercept': case 'screenShot': audio.flak(); break;
+    case 'mortarFire': if (ev.turret) audio.turretShot(); else audio.flak(); break;
+    case 'flakFire': case 'podFire': case 'intercept': case 'screenShot': audio.flak(); break;
     case 'flakMark': audio.shellWarn(falloff(ev.pos)); break; // its ring is drawn as it is heard
     case 'spores': case 'sporeBurst': audio.spores(falloff(ev.pos)); break;
     case 'ram': audio.explosion(0.5); break; // your ram prow strikes
@@ -588,6 +592,15 @@ function rearmInBay() {
 
 /** The bay panel redrawn as the fight stands. */
 const redrawBay = () => bay.update(bayModel(run, sim, progress));
+
+/** Send order `id` out flying `way`: the run pays (when it banks) and the ships lift off (see landing.js orderAboard). */
+function sendInBay(id, way) {
+  const r = orderAboard(run, sim, progress, id, way);
+  if (!r.ok) return;
+  run = r.run;
+  audio.pickup('consumable');
+  redrawBay();
+}
 
 /** Call wingman `id` home, take it back, or call every hurt one (see world.js callHome): free. */
 function callInBay(id) {
@@ -1058,7 +1071,7 @@ const DEBUG_COMMANDS = {
 
 const bay = createBay(document.getElementById('landing-bay'), {
   onRepair: repairInBay, onRearm: rearmInBay, onLoadout: openBayLoadout, onSwap: swapInBay,
-  onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onLaunch: launchFromBay,
+  onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onLaunch: launchFromBay,
 });
 
 const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp });

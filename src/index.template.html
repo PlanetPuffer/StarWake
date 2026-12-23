@@ -292,6 +292,10 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .pack { display: flex; gap: 4px; }
 .pack-pip { width: 6px; height: 9px; border: 1px solid var(--hud-dim); border-radius: 3px 3px 1px 1px; background: linear-gradient(to top, var(--hud-dim) calc(var(--built, 0) * 100%), transparent 0); }
 .pack-pip.on { background: var(--hud); border-color: var(--hud); }
+/* The Ironclad's broadsides: a pip a flank, filling as it loads and lit once loaded. */
+.volley { display: flex; gap: 6px; }
+.volley-pip { width: 8px; height: 16px; border: 1px solid var(--hud-dim); border-radius: 2px; background: linear-gradient(to top, var(--hud-dim) calc(var(--built, 0) * 100%), transparent 0); }
+.volley-pip.on { background: var(--hud); border-color: var(--hud); }
 .mod-time { min-width: 26px; font-family: var(--font-mono); font-size: 11px; color: var(--hud-dim); }
 .mod[data-state="active"] .mod-time { color: var(--ink); }
 
@@ -436,6 +440,10 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .reticle-note.calm { color: var(--ink); }
 .gauge-flash .gauge-track { animation: gauge-flash 0.5s ease-out 3; }
 @keyframes gauge-flash { from { background: var(--danger); box-shadow: 0 0 10px var(--danger); } }
+.g-boost.gauge-refill .gauge-fill { animation: boost-refill 0.8s ease-out; } /* a close scatter kill's refill: the full bar flares white */
+.g-boost.gauge-refill .gauge-label, .g-boost.gauge-refill .gauge-value { animation: boost-refill-word 0.8s ease-out; }
+@keyframes boost-refill { from, 30% { background: #fff; box-shadow: 0 0 16px #fff; } }
+@keyframes boost-refill-word { from, 30% { color: #fff; } }
 
 /* Launch / pause screen */
 #screen { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(4, 6, 12, 0.35), rgba(4, 6, 12, 0.85)); cursor: pointer; user-select: none; }
@@ -507,6 +515,16 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .bay-ships { margin-top: 8px; }
 .bay-ships[hidden], .bay-ships:empty, .bay-home[hidden] { display: none; }
 .bay-all { display: flex; align-items: center; gap: 7px; padding: 5px 9px; font-size: 11px; }
+.bay-send[hidden] { display: none; }
+.bay-ways { display: flex; align-items: center; gap: 4px; }
+.bay-send .bay-h { white-space: nowrap; }
+.bay-way { padding: 5px 6px; font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; opacity: 0.6; }
+.bay-way[aria-pressed="true"] { opacity: 1; background: var(--accent-wash); box-shadow: inset 0 -2px 0 var(--hud); }
+.bay-way[hidden] { display: none; }
+.bay-orders { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bay-orders .bay-job { align-content: start; }
+.bay-orders em { flex-basis: 100%; white-space: nowrap; }
+.bay-orders .bay-note { display: none; }
 .bay-row { display: grid; grid-template-columns: minmax(0, 1fr) 48px 90px 84px; gap: 8px; align-items: center; min-height: 34px; border-top: 1px solid rgba(159, 226, 255, 0.12); font-size: 13px; }
 .bay-row b { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 600; letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; }
 .bay-row small { font: 11px var(--font-mono); letter-spacing: 0; color: var(--hud-dim); }
@@ -520,8 +538,9 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .bay-crews { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 34px; margin-top: 4px; }
 .bay-box .dock-foot { justify-content: space-between; flex-wrap: nowrap; padding: 12px 20px; }
 .bay-box .dock-launch { padding: 12px 34px; }
-@media (max-height: 680px) {
-  .bay-note { display: none; }
+/* Under 760 px high everything closes up; under 680 the descriptions go too, and under 620 closer still. */
+@media (max-height: 680px) { .bay-note { display: none; } }
+@media (max-height: 760px) {
   .bay-job { padding: 6px 10px; }
   .bay-h, .bay-head { margin-top: 8px; margin-bottom: 5px; }
   .bay-head .bay-h { margin: 0; }
@@ -531,6 +550,17 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
   .bay-box .dock-head { padding-top: 8px; }
   .bay-box .dock-foot { padding: 7px 20px; }
   .bay-box .dock-launch { padding: 9px 30px; }
+}
+@media (max-height: 620px) {
+  .bay-job { padding: 4px 10px; }
+  .bay-h, .bay-head { margin-top: 5px; margin-bottom: 4px; }
+  .bay-row, .bay-crews { min-height: 25px; }
+  .bay-small, .bay-way, .bay-all { padding-top: 3px; padding-bottom: 3px; }
+  /* Clear of the sound button in the corner: the ships four across, and no heading over your own. */
+  .bay-body > .bay-h:first-child { display: none; }
+  .bay-ships { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .bay-ships .bay-job { padding: 3px 6px; font-size: 11px; }
+  .bay-ships .bay-job em { flex-basis: 100%; font-size: 11px; }
 }
 #dock { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(4, 6, 12, 0.72); } /* the column never grows past the window for what is in it */
 .dock-box {

@@ -327,7 +327,7 @@ const standingOf = ({ title, sworn }, tier = null) => [title?.toUpperCase() ?? '
  */
 function pilotArrival(ev, sim) {
   if (ev.lead === false) return null; // a flight's leader names it
-  const count = ev.flight > 1 ? `${sim.duel ? 'SQUADRON' : 'FLIGHT'} OF ${ev.flight}` : null;
+  const count = ev.flight > 1 ? `${sim.duel || sim.battleStatus?.() ? 'SQUADRON' : 'FLIGHT'} OF ${ev.flight}` : null;
   const arrives = news('bad', [`${ev.callsign} ARRIVES`, ev.title?.toUpperCase(), ev.tier.toUpperCase(), count].filter(Boolean).join(' · '), { key: `arrives ${ev.callsign}` });
   if (!ev.rival) return { news: arrives };
   return {
@@ -498,6 +498,9 @@ export function messageFor(ev, sim) {
     case 'allyRetreat': return ev.called ? null : { news: headingHome(ev.callsign) }; // one you called, its row says
     case 'allyDocked': return { news: atHome(ev.callsign) };
     case 'allyLaunched': return ev.back ? { news: backOut(ev.callsign) } : null;
+    case 'orderAway': return { news: news('good', `${ev.order.toUpperCase()} AWAY`) };
+    case 'orderRefunded': return { news: news('bad', `NOT SENT · ${ev.amount} CREDITS BACK`) };
+    case 'enemyAnswers': return { news: news('bad', 'THE ENEMY ANSWERS') };
     case 'pilotPulls': { // for good, or in a duel back for a few seconds first (`rally`, see duelfight.js)
       const back = (ev.mine ? sim.wing : sim.enemies)?.find((s) => s.id === ev.id)?.rally;
       return { news: news(ev.mine ? 'bad' : 'good', `${ev.callsign} ${back ? 'FALLS BACK' : 'PULLS OUT'}`, { key: `pulls ${ev.callsign}` }) };

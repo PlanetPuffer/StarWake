@@ -1,7 +1,8 @@
 // The bay panel: the dock aboard your side's capital (see the landing and hangar command designs), in the dock's look,
 // set to one side so the view out of the bay shows behind it while the fight goes on. Top to bottom: the bay's clock and
 // the fight (the enemies left and your allies out, or in a fleet battle both capitals' hull bars); your ship (Repair,
-// Rearm, Loadout for the dock's Loadout tab, and Change ship, which opens a card per other ship you own); Call home (a
+// Rearm, Loadout for the dock's Loadout tab, and Change ship, which opens a card per other ship you own); Send out (the
+// way the next ships fly, and a button per order: see sim/bayorders.js); Call home (a
 // row per wingman, the call for every hurt one, a battle's fleet in a line, and hurrying the crews); the credits and
 // Launch. Closing it launches too, and so does its clock running out (landing.js BAY_TIME). It is built once and updated
 // in place every frame from landing.js bayModel, so a button keeps its focus. Its number keys are read only while it is
@@ -38,7 +39,7 @@ function jobButton(parent, key, act, name) {
   const price = el('em', null, b), note = el('span', 'bay-note', b);
   return { b, show(job) {
     say(price, job.price);
-    say(note, job.note);
+    say(note, job.note ?? '');
     note.hidden = !job.note;
     b.disabled = job.disabled;
   } };
@@ -51,7 +52,11 @@ const count = (n, one, many) => (n === 0 ? `no ${many}` : `${n} ${n === 1 ? one 
 const percent = (hull) => Math.max(hull > 0 ? 1 : 0, Math.round(100 * hull));
 
 /** The keys, by what they press: read only while the panel is up, when the flight's number keys are asleep. */
-const KEYS = Object.freeze({ Digit1: 'repair', Digit2: 'rearm', Digit3: 'all', Numpad1: 'repair', Numpad2: 'rearm', Numpad3: 'all' });
+const KEYS = Object.freeze(Object.fromEntries(Object.entries({ 1: 'repair', 2: 'rearm', 3: 'all', 4: 'fighters', 5: 'elite', 7: 'bombers', 9: 'way' })
+  .flatMap(([n, act]) => [[`Digit${n}`, act], [`Numpad${n}`, act]])));
+/** The ways the next ships sent out may fly (the last only in a capital fight). */
+const WAYS = Object.freeze([['with', 'With me'], ['attack', 'Attack'], ['cover', 'Cover the capital']]);
+const ORDER_KEYS = Object.freeze({ fighters: '4', elite: '5', bombers: '7' });
 const LAUNCH_KEYS = new Set(['Enter', 'NumpadEnter', 'Space']);
 /** The clock is marked over its last seconds. */
 const LATE = 8;
@@ -60,11 +65,11 @@ const capitalised = (word) => (word ? word[0].toUpperCase() + word.slice(1) : ''
 const stateText = ({ state, seconds }) => (state === 'aboard' ? `aboard ${seconds} s` : state);
 
 /**
- * `onRepair()`, `onRearm()`, `onSwap(id)` (change to ship `id`), `onCall(id)` and `onStay(id)` (call wingman `id` home,
+ * `onSend(id, way)` sends order `id` out flying `way`; `onRepair()`, `onRearm()`, `onSwap(id)` (change to ship `id`), `onCall(id)` and `onStay(id)` (call wingman `id` home,
  * or take it back), `onCallHurt()`, `onHurry()` and `onLaunch()` ask main.js to act; it then hands the panel the new
  * model with `update`. `onLoadout()` asks for the dock's Loadout tab, where a refit is made.
  */
-export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onCall, onStay, onCallHurt, onHurry, onLaunch }) {
+export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, onCall, onStay, onCallHurt, onHurry, onLaunch }) {
   const box = el('div', 'dock-box bay-box', root);
   box.dataset.tab = 'bay';
   box.setAttribute('role', 'dialog');
@@ -85,6 +90,40 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onCall, 
   button(plain, 'bay-small', 'Loadout', 'loadout').setAttribute('title', 'Refit for free: what you fit comes aboard empty, and Rearm fills it');
   const change = button(plain, 'bay-small', 'Change ship', 'ships');
   const ships = el('div', 'bay-ships', body); // a card per other ship you own, made as the model first names them
+
+  const send = el('div', 'bay-send', body);
+  const sendHead = el('div', 'bay-head', send);
+  el('h3', 'bay-h', sendHead, 'Send out');
+  const ways = el('div', 'bay-ways', sendHead);
+  ways.setAttribute('role', 'group');
+  ways.setAttribute('aria-label', 'How they fly');
+  el('kbd', null, ways, '9');
+  const wayButtons = WAYS.map(([id, name]) => {
+    const b = button(ways, 'bay-way', name, 'way');
+    b.dataset.way = id;
+    return b;
+  });
+  const orderRow = el('div', 'bay-orders', send);
+  const orders = Object.fromEntries(Object.entries(ORDER_KEYS).map(([id, key]) => [id, jobButton(orderRow, key, id, '')]));
+  let way = 'with';
+  /** Choose way `id` for what is sent next. */
+  function choose(id) {
+    way = id;
+    for (const b of wayButtons) b.setAttribute('aria-pressed', String(b.dataset.way === way));
+  }
+  choose(way);
+
+  /** What can be sent out, or nothing with no capital to send from. */
+  function showSend(model) {
+    send.hidden = !model;
+    if (!model) return;
+    wayButtons[2].hidden = !model.cover;
+    if (!model.cover && way === 'cover') choose('with');
+    for (const o of model.orders) {
+      orders[o.id].show(o);
+      say(orders[o.id].b.querySelector('.bay-name'), o.name);
+    }
+  }
 
   const home = el('div', 'bay-home', body);
   const homeHead = el('div', 'bay-head', home);
@@ -118,6 +157,9 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onCall, 
     else if (act === 'loadout') onLoadout();
     else if (act === 'ships') openShips(ships.hidden);
     else if (act === 'swap') onSwap(b.dataset.ship);
+    else if (act === 'way') {
+      choose(b.dataset.way);
+    } else if (ORDER_KEYS[act]) onSend(act, way);
     else if (act === 'call') onCall(Number(b.dataset.id));
     else if (act === 'stay') onStay(Number(b.dataset.id));
     else if (act === 'all') onCallHurt();
@@ -224,6 +266,7 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onCall, 
       say(price, s.price);
       cards[i].disabled = s.disabled;
     });
+    showSend(model.send);
     showHome(model.home, model.maw);
     if (held && (!box.contains(held) || held.disabled || held.hidden)) launch.focus();
     say(wallet, `${scoreText(model.wallet)} credits`);
@@ -249,8 +292,13 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onCall, 
       }
       const act = KEYS[e.code];
       if (!act) return false;
+      if (act === 'way') {
+        const open = wayButtons.filter((x) => !x.hidden);
+        if (!send.hidden) open[(open.findIndex((x) => x.dataset.way === way) + 1) % open.length].click();
+        return true;
+      }
       const b = box.querySelector(`[data-act="${act}"]`);
-      if (b && !(act === 'all' && home.hidden)) b.click();
+      if (b && !(act === 'all' && home.hidden) && !(ORDER_KEYS[act] && send.hidden)) b.click();
       return true;
     },
     close() {

@@ -136,6 +136,14 @@ test('you land in the maw as in a bay, unhurt, and launch out of it again', () =
   assert.equal(sim.player.dmg.hull, hull);
 });
 
+test("aboard the maw no navy ships are for sale", () => {
+  const sim = homeSim();
+  headIn(sim);
+  assert.ok(run(sim, 20, () => sim.player.landing?.phase === 'aboard'), 'not aboard');
+  assert.equal(sim.orderStatus(), null);
+  assert.equal(sim.send('fighters', 'with', 250), false);
+});
+
 test('every ship you can fly gets into the maw and out', () => {
   for (const id of Object.keys(SHIPS)) {
     const sim = homeSim();

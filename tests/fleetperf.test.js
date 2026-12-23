@@ -14,6 +14,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BUSIEST_BOSS, benchHeld, bossFight, capitalExchange, fleetBattle, outOf } from './benchkit.js';
 import { DT } from './simkit.js';
+import { flying } from './battlekit.js';
+import { sendOrders } from './battlepilots.js';
 import { pilot } from './bosskit.js';
 import { FLEET_OUT_MOST } from '../src/sim/fleetjobs.js';
 import { work } from '../src/sim/work.js';
@@ -73,6 +75,24 @@ const BATTLE_MARGIN = 1;
 
 test(`a full fleet battle, both fleets out to their cap of ${FLEET_OUT_MOST}, steps within ${BATTLE_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight`, () => {
   benchHeld([() => bossFight(BUSIEST_BOSS), () => fleetBattle()], ({ ms: [b, t] }) => {
+    assert.ok(t <= b * (1 + BATTLE_MARGIN), `the battle: ${t.toFixed(3)} ms a step against ${b.toFixed(3)}`);
+  });
+});
+
+/** The full fleet battle with everything your capital sells out as well, sent to Attack, once all of it has lifted off. */
+function boughtBattle() {
+  const sim = fleetBattle({ ship: flying('compact', 3) });
+  assert.equal(sendOrders(sim, ['elite', 'fighters', 'bombers'], 'attack'), 3, 'all sent');
+  for (let i = 0; i < 25 / DT; i++) {
+    sim.step(DT, pilot(sim));
+    sim.drainEvents();
+  }
+  assert.ok(sim.enemies.some((e) => e.alive && e.bought) && sim.wing.some((w) => w.alive && w.bought), 'the bought ships are out');
+  return sim;
+}
+
+test(`a full fleet battle with everything bought out too steps within ${BATTLE_MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight`, () => {
+  benchHeld([() => bossFight(BUSIEST_BOSS), boughtBattle], ({ ms: [b, t] }) => {
     assert.ok(t <= b * (1 + BATTLE_MARGIN), `the battle: ${t.toFixed(3)} ms a step against ${b.toFixed(3)}`);
   });
 });
