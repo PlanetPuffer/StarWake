@@ -440,7 +440,12 @@ clear in 25 minutes:
 its nose onto at turn 0.8 and never brakes; with the same hands and turn 1.0, sector 12 waves clear 4 of 5 instead of 1.
 The turrets seldom finish such a ship (their spread). Whether 0.8 is also a chore by hand is open with the owner.
 
-**Cost**: the batteries' step, four turrets, about 0.001 ms (limit 0.05).
+**Cost**: the batteries' step, four turrets, about 0.003 ms (limit 0.05); `npm run gpuframe`, the `turrets` scene (four
+turrets and both broadsides): 5.3 ms a frame on High (budget 12), 0.9 on Low; `npm run bench` flies the Wayfarer, and no
+figure of it is the batteries'.
+
+**Seen** (`npm run shot -- ironclad --gpu`): the muzzles are dark until their flank is loaded. The graphite hull reads as
+little more than its engines where its own side is in shadow.
 
 **Bands**: every band of `tests/curve.test.js` and `tests/squadbands.js` holds for the Ironclad at rank 3's lift with no
 perks, unchanged; with each of its eight perk choices the wave bands are held (`tests/sidebands.js`: solo and squadron

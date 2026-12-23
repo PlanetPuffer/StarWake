@@ -220,7 +220,7 @@ to #254, #256, #259, #261, #263.
 | `arc-caster` | New primaries PR 2 | to share its arc drawing with `pen-missile` (#329) |
 | `hive-ark` | The Hive-ark PR 1 | |
 | `prism-ironmaw` | Boss presence: the prism and the Ironmaw | turns the Ironmaw's damage growth back on |
-| `ironclad` | Side ships PR 3 | |
+| `ironclad` | Side ships PR 3 | PR open, not merged |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital

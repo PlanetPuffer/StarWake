@@ -270,7 +270,8 @@ const LOOKS = {
     mesh.userData.setGlow(ship.ai.timer < TENDER_TELL ? 0.95 : 0.15); // its rack light, lit before each mine leaves
   },
 };
-const LOADED_GLOW = 0.35; // setPivotGlow's level for a loaded flank's muzzles
+// setPivotGlow's levels for a flank's muzzles: faintly lit when it is loaded, all but dark when not (0 is a lit mount's idle glow).
+const LOADED_GLOW = 0.35, UNLOADED_GLOW = -0.1;
 const SHOCK_REACH = 3; // a blown-up ship's shockwave ring, in ship radii
 const MAX_LINES = 80;  // aim lines and tethers (more than eight enemies can draw), and your ability's rings: a barrier's, or a bubble on you and four wingmen
 
@@ -633,7 +634,7 @@ export function createActors(sim, root) {
         p.mesh.userData.setCloak(player.cloaked ? cloakOpacity(time) : 1);
         p.mesh.userData.setDocked(!sim.drone.active && !sim.pack.drones.at(-1).alive); // the drone leaves its cradle while it flies, alone or with the pack
         // A loaded flank's barrels glow faintly (the Ironclad's).
-        for (let k = 0; k < (sim.ship.turrets ? player.pivots.length : 0); k++) p.mesh.userData.setPivotGlow(k, sim.batteries.flanks[flankOf(player.plan.pivots[k])].load >= 1 ? LOADED_GLOW : 0);
+        for (let k = 0; k < (sim.ship.turrets ? player.pivots.length : 0); k++) p.mesh.userData.setPivotGlow(k, sim.batteries.flanks[flankOf(player.plan.pivots[k])].load >= 1 ? LOADED_GLOW : UNLOADED_GLOW);
         p.mesh.userData.setHeat(player.modules.some((m) => m.id === 'overdrive' && m.active > 0) ? 1 : 0);
         // An overcharge cell: the guns and lights glow and pulse while it runs, then go back as built.
         const charged = player.overcharge > 0;
