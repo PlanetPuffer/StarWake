@@ -1848,8 +1848,6 @@ it), and add new deferred findings here in the PR that defers them.
   is in fleet battles that it does.
 - **No radio lines for being called or for being home** (the design leaves voices to the radio's builds).
 - **A mate lost aboard as its bay is destroyed reads as burned** in the news.
-- **A fleet fighter can still jam beside a bay's mouth** (`dockFighter`): your wing now lines up again (`besideBay`);
-  giving fighters the same moves the battle figures, so it wants its own change.
 - **Rarely, a ship coming home circles its bay's approach** and takes over a minute (1 of 255 calls in a probe);
   `Stay out` takes it back.
 
@@ -2028,3 +2026,12 @@ it), and add new deferred findings here in the PR that defers them.
 - **A wave rarely offers six fresh ships**: a level-5 hit breaches about 1.3 to 1.6, so levels 3 and 5's counts add
   little outside dense fights.
 - **A fleet battle at level-3 hands measured a slightly smaller margin** (0.42 to 0.36, three seeds): not looked into.
+
+## Fleet war build 4: the rival's squadron
+
+- **Your shots carry no source** (`spawnPlayerBolt`, drone bolts, the nova blast): `flying.hurtBy` never names you, so a
+  flight's "hit by you" (`rivalsquad.js`) misses your main gun. Strikers record their attacker in `hurt` instead, as
+  fleet ships do; giving the shots a source changes how flights fight, so it wants its own change.
+- **"Attack" sending your mates at your `NEXT`** waits on hangar command PR 2, which builds it.
+- **The Meridian is favoured in the unaided battle** by about 0.03 of a bar: flying for the Compact you end ahead in
+  about 80 of 96, for the Hegemony in about 30, always within the band.

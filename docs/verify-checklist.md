@@ -1141,6 +1141,16 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - Four and a half minutes: too long for a duel you are not winning?
 - Does a mate who falls back say so without sounding as if they have left?
 
+## Fleet war build 4: an enemy that competes
+
+`npm run shot -- warrivals --sector 8 --gpu --sheet` shows it staged. Seen as stills, not flown by hand.
+
+- [ ] Play a few battles for each side: do they feel contested, and can you lose one without it feeling unfair?
+- [ ] At 1:00, is their squadron's arrival noticeable enough (news for a pilot with no history, a hail for a rival)?
+- [ ] Their pilots all go for your capital unless you hit them or one is sworn: do you miss being hunted?
+- [ ] A rival goes home hurt and returns: does `<callsign> PULLS OUT` read right?
+- [ ] Lose a battle: is the card and the way out clear?
+
 ## The Bastion's doors (living capitals §5.4)
 - [ ] A Hegemony squadron sector with your capital: from a few hundred off its flank, the eight bay doors standing open
       and lit with no enemy near, two shuttles flying in and out without popping, the doors shutting about 4 s after an
