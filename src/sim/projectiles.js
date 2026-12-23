@@ -27,8 +27,8 @@ export function createProjectiles(max = 400) {
     origin: new Vector3(), turned: false, bounced: false, // where its leg began: fired from, turned back or bounced at (see `strikes`)
   }));
   const free = slots.slice().reverse();
-  // Where each arc bolt went and each leg of a Ricochet slug's flight, for the view to draw (nothing in the sim reads
-  // it): the last STRIKES of them in a ring, `count` all there have been. `hit`: something ended it at `to`, else it ran
+  // Where each arc bolt went, each leg of a Ricochet slug's flight and where each beam carbine tick stopped, for the view
+  // to draw (nothing in the sim reads it): the last STRIKES of them in a ring, `count` all there have been. `hit`: something ended it at `to`, else it ran
   // out or was swept away; `bounced`: a slug's leg after a bounce.
   const strikes = {
     count: 0,
@@ -47,7 +47,7 @@ export function createProjectiles(max = 400) {
     k.bounced = s.bounced;
   }
   /** The kinds whose way is drawn behind them. */
-  const traced = (s) => s.kind === 'arc' || s.kind === 'ricochet';
+  const traced = (s) => s.kind === 'arc' || s.kind === 'ricochet' || s.kind === 'beamlet';
 
   /**
    * A dart curves toward its target's position by at most turn·dt, at its own speed, while that is the same live,

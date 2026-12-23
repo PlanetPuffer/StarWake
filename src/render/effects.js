@@ -28,7 +28,7 @@ const PLAYER_BOLT = new THREE.Color(0x7fe6ff).multiplyScalar(3);
 const ENEMY_BOLT = new THREE.Color(0xff6a3a).multiplyScalar(3);
 const WING_BOLT = new THREE.Color(ALLY_COLOR).multiplyScalar(3); // a wingman's, in the ally colour
 const SLUG = new THREE.Color(0xd8c8ff).multiplyScalar(3);
-const BEAMLET = new THREE.Color(0xa8e4ff).multiplyScalar(3.5); // the beam carbine's: the Compact's azure, hot
+const BEAMLET = new THREE.Color(0xa8e4ff).multiplyScalar(3.5); // a beam carbine tick turned back: the Compact's azure, hot
 const DRIVER = new THREE.Color(0xffb060).multiplyScalar(3);     // the mass driver's: the Hegemony's amber
 const SPRAY = new THREE.Color(0x9cff5a).multiplyScalar(2.6);    // the acid sprayer's: the Bloom's acid green
 const ARC = new THREE.Color(0xc8a0ff).multiplyScalar(3.2);        // the Arc caster's: an electric violet spark
@@ -39,7 +39,7 @@ const SHAPES = {
   pellet: [0.8, 0.8, 4], // the scatter gun's: short, so a spray reads as many small shots
   slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
   barb: [1.5, 1.5, 4.5], // a barbshell's: fat and short, slow enough to see coming
-  beamlet: [1.3, 1.3, 70],  // the beam carbine's: a thin line, as long as a step of its flight, so the shots read as one beam
+  beamlet: [1.3, 1.3, 70],  // a carbine tick a mirror plate turned back: a thin line, as long as a step of its flight
   driver: [2.2, 2.2, 8],     // the mass driver's: heavy, short slugs
   spray: [1.2, 1.2, 3],      // the acid sprayer's: fat little droplets, a stream of them
   needle: [0.5, 0.5, 8],     // the Needle gun's: thin bright darts
@@ -82,7 +82,7 @@ export function boltShape(kind, owner) {
 
 const MUZZLE = {
   pulse: new THREE.Color(0x9ff0ff), scatter: new THREE.Color(0xffe2a0), rail: new THREE.Color(0xe0d0ff),
-  beamcarbine: new THREE.Color(0xc0ecff), massdriver: new THREE.Color(0xffc070), acidsprayer: new THREE.Color(0xb8ff80),
+  massdriver: new THREE.Color(0xffc070), acidsprayer: new THREE.Color(0xb8ff80),
   needlegun: new THREE.Color(0xf4fff8),
   arccaster: new THREE.Color(0xc8a0ff),
   ricochet: new THREE.Color(0xffb080),
@@ -676,6 +676,7 @@ export function createEffects(scene) {
       let n = 0;
       projectiles.forEachActive((b) => {
         if (n >= MAX_BOLTS) return;
+        if (b.kind === 'beamlet' && b.owner === 'player' && !b.turned) return; // your carbine's tick: its beam is drawn (carbinebeam.js)
         bd.copy(b.vel).normalize();
         bq.setFromUnitVectors(zAxis, bd);
         const shape = boltShape(b.kind, b.owner);

@@ -1,5 +1,6 @@
-// The new common primaries (docs/superpowers/specs/2026-12-07-new-primaries-design.md, §7) against every band, fast,
-// for tuning their numbers.
+// The new common primaries (docs/superpowers/specs/2026-12-07-new-primaries-design.md, §7), and a side's own primary
+// when named (the Beam carbine, §5: for its side only, alone and beside the side's second item), against every band,
+// fast, for tuning their numbers.
 //
 //   node tests/tools/primaries.mjs ['{"needlegun":{"l5.damage":12.6,"l5.rate":16}}'] ['needlegun,scatter'] [--squad]
 //
@@ -20,7 +21,7 @@ import { BORDER_FROM, fillTerritory } from '../../src/sim/territory.js';
 import { SOLO, SQUADRON_WING } from '../../src/sim/sectormix.js';
 import { CAPITALS } from '../../src/sim/capitalraid.js';
 import {
-  BANDS, BOSSLESS_FROM, BOSSLESS_OVER, LAST, PRIMARY_ENVELOPE, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf,
+  BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GEAR_FITS, LAST, PRIMARY_ENVELOPE, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf,
   overBoss, pilot, rankFor, sectorWaves,
 } from '../curvekit.js';
 
@@ -59,9 +60,9 @@ const squadsOf = (wing) => [
 ];
 
 /** The worst of each band figure for `primary` flown for `side` over `places` (`[[label, held, mates]]`), at `rank`. */
-function figures(side, primary, rank, places) {
+function figures(side, primary, rank, places, fit = {}) {
   const lift = rankPerks(rank).allyElites;
-  const stock = pilot(1, 1, side, primary), maxed = pilot(5, 1, side, primary), gunned = pilot(5, 5, side, primary);
+  const stock = pilot(1, 1, side, primary, fit), maxed = pilot(5, 1, side, primary, fit), gunned = pilot(5, 5, side, primary, fit);
   const worst = { attrition: [0], killTime: [0], step: [0], into: [0], back: [0], clear: [0] }, least = { gunned: [Infinity], upgrades: [Infinity] };
   const up = (o, k, v, where) => { if (v > o[k][0]) o[k] = [v, where]; };
   const down = (o, k, v, where) => { if (v < o[k][0]) o[k] = [v, where]; };
@@ -91,21 +92,23 @@ const line = ({ worst, least }) => [
   ...Object.entries(worst).map(([k, [v, where]]) => `${k} ${v.toFixed(3)} (${where})`),
   ...Object.entries(least).map(([k, [v, where]]) => `${k} ${v.toFixed(3)} (${where})`),
 ].join('\n    ');
-const gainOf = (side, primary) => armedCost(12, pilot(5, 1, side)).attrition / armedCost(12, pilot(5, 1, side, primary)).attrition;
+const gainOf = (side, primary, fit) => armedCost(12, pilot(5, 1, side)).attrition / armedCost(12, pilot(5, 1, side, primary, fit)).attrition;
 
 console.log('Each figure a share of its band: a ceiling over 1, or a floor under 1, breaks.');
 for (const primary of guns) {
-  const rank = rankFor([primary]);
-  for (const side of PLAYABLE_SIDES) {
+  const own = ITEMS[primary].side;
+  const flights = own ? GEAR_FITS[own].filter(([id]) => id === primary).map(([, fit]) => [own, fit]) : PLAYABLE_SIDES.map((side) => [side, {}]);
+  for (const [side, fit] of flights) {
+    const rank = rankFor([primary, fit.shield, fit.secondary]), label = [primary, fit.shield, fit.secondary].filter(Boolean).join(' + ');
     const places = territoriesOf(side).map((held) => [name(held), held, []]);
-    const own = figures(side, primary, rank, places);
-    const held = PRIMARY_FITS[side].includes(primary) ? 'held to every band' : PRIMARY_ENVELOPE[side].includes(primary) ? 'held to the envelope' : 'not held';
-    console.log(`${primary} for the ${side} at rank ${rank} (${held}): gain ×${gainOf(side, primary).toFixed(4)}, ${own.holds ? 'every band holds' : 'a band BREAKS'}\n    ${line(own)}`);
+    const solo = figures(side, primary, rank, places, fit);
+    const held = own || PRIMARY_FITS[side].includes(primary) ? 'held to every band' : PRIMARY_ENVELOPE[side].includes(primary) ? 'held to the envelope' : 'not held';
+    console.log(`${label} for the ${side} at rank ${rank} (${held}): gain ×${gainOf(side, primary, fit).toFixed(4)}, ${solo.holds ? 'every band holds' : 'a band BREAKS'}\n    ${line(solo)}`);
     if (PRIMARY_ENVELOPE[side].includes(primary)) {
       const a = figures(side, 'scatter', rank, places), b = figures(side, 'rail', rank, places);
       const outside = [
-        ...Object.keys(own.worst).filter((k) => own.worst[k][0] > Math.max(a.worst[k][0], b.worst[k][0]) + 1e-9),
-        ...Object.keys(own.least).filter((k) => own.least[k][0] < Math.min(a.least[k][0], b.least[k][0]) - 1e-9),
+        ...Object.keys(solo.worst).filter((k) => solo.worst[k][0] > Math.max(a.worst[k][0], b.worst[k][0]) + 1e-9),
+        ...Object.keys(solo.least).filter((k) => solo.least[k][0] < Math.min(a.least[k][0], b.least[k][0]) - 1e-9),
       ];
       console.log(`  envelope (worst over the territories; curve.test.js checks each territory): ${outside.length ? `OUTSIDE on ${outside.join(', ')}` : 'inside'}`
         + ` | scatter: attrition ${a.worst.attrition[0].toFixed(3)}, gunned ${a.least.gunned[0].toFixed(3)}; rail: attrition ${b.worst.attrition[0].toFixed(3)}, gunned ${b.least.gunned[0].toFixed(3)}`);
@@ -116,7 +119,7 @@ for (const primary of guns) {
         const h = { territory: fillTerritory('yours', side, rival), mix: { kind: 'squadron', role: 'defence', wing, ...(capital ? { capital: CAPITALS[side] } : {}) } };
         places.push([`${capital ? '+capital ' : ''}${wing} places, ${mates.join(',')}`, h, mates]);
       }
-      const sq = figures(side, primary, rank, places);
+      const sq = figures(side, primary, rank, places, fit);
       console.log(`  with mates: ${sq.holds ? 'every band holds' : 'a band BREAKS'}\n    ${line(sq)}`);
     }
   }

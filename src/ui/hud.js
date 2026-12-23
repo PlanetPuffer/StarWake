@@ -172,6 +172,9 @@ export function chargeState(s) {
   return { charge: Math.min(1, s.chargeT / s.stats.chargeTime), over, charged: s.chargeT >= s.stats.chargeTime, full: over >= 1 };
 }
 
+/** How warm your Beam carbine is, 0 to 1, for its bar; null when your primary is another gun. */
+export const warmthOf = (player) => (player.primary.id === 'beamcarbine' ? player.primary.ramp : null);
+
 /** One row per equipped secondary for the HUD panel: its key, name, charges and recharge progress (1 when full). */
 export function secondaryRows(player) {
   return player.secondaries.map((s, i) => ({
@@ -1754,6 +1757,14 @@ export function createHud(root) {
       packUi[i].style.setProperty('--built', i === building ? rows.next.toFixed(2) : '0');
     });
   }
+  const warmRow = el('div', 'warm-row', bay); // the beam carbine's warmth, over the secondaries
+  el('span', 'sec-name', warmRow, 'BEAM');
+  const warmFill = el('span', 'sec-fill', el('span', 'sec-bar', warmRow));
+  function updateWarmth(player) {
+    const warm = warmthOf(player);
+    setHidden(warmRow, warm === null);
+    if (warm !== null) warmFill.style.transform = `scaleX(${warm.toFixed(3)})`;
+  }
   const panel = el('div', 'secondaries', bay);
   let shownLayout = '';
   let panelRows = [];
@@ -2391,6 +2402,7 @@ export function createHud(root) {
       }
 
       updatePanel(p);
+      updateWarmth(p);
       updateModules(p);
       updatePack(sim);
       updateSupplies(p);

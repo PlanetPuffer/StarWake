@@ -1984,3 +1984,11 @@ it), and add new deferred findings here in the PR that defers them.
 - **On a ship carrying its parts a turret's beacon sits against the turret's own glow** and reads faintly.
 - **`npm run gpuframe` fails on the `raid` scene when it follows `yours` in one run** (`Cannot read properties of
   undefined (reading 'find')`, on main too): run `raid` alone.
+
+## New primaries PR 4 (the Beam carbine), from its build
+
+- **The beam is short on screen:** it runs straight ahead, so from the chase view it is a shaft from the nose to the
+  centre. Seen from the side (a wingman's view) it is long, but only your own carbine is drawn.
+- **Over ice on High the warm beam is pale:** the bloom lightens its core against the snow. The deep-blue edge carries it.
+- The warmth bar writes its width every frame while the carbine is flown, as the other bars do.
+- A tick still flies at 4000: a target crossing within that tenth of a second can leave the beam's end a little behind it.

@@ -5,6 +5,7 @@
 // Every ship comes and goes by the sim's own events: `spawn` draws it, `despawn` takes it away.
 import * as THREE from 'three';
 import { createSlugTrails } from './slugtrails.js';
+import { createCarbineBeam } from './carbinebeam.js';
 import { createFins } from './needlefins.js';
 import { gaitOf } from './creature.js';
 import { shielded } from '../sim/capitalraid.js';
@@ -483,6 +484,11 @@ export function createActors(sim, root) {
     const { ring, count } = sim.projectiles.strikes;
     for (struck = Math.max(struck, count - ring.length); struck < count; struck++) {
       const i = struck % ring.length, k = ring[i], anchor = anchors[i];
+      if (k.kind === 'beamlet') { // a carbine tick's end: your beam lands there (a turned one is drawn as a bolt)
+        anchor.id = -1;
+        if (k.owner === 'player' && !k.turned) carbine.strike(k, sim.player.flight);
+        continue;
+      }
       if (k.kind === 'ricochet') { // a slug's leg stays in the world where it flew
         anchor.id = -1;
         trails.leg(k);
@@ -496,6 +502,7 @@ export function createActors(sim, root) {
     }
   }
   const trails = createSlugTrails(group);
+  const carbine = createCarbineBeam(group);
   const fins = createFins(); // a needlefin's entry holds only its pose; the fins draw together
   group.add(fins.object);
   const turrets = createTurrets(); // a capital's turret's entry holds only its pose and aim; the turrets draw together
@@ -563,6 +570,11 @@ export function createActors(sim, root) {
       case 'droneDown': effects.explosion(ev.pos, 0.7); break;
       case 'shot': {
         const entry = ev.drone ? null : ships.get(ev.id);
+        if (ev.weapon === 'beamcarbine' && ev.owner === 'player') { // no flash a tick: the beam has its own glow at the nose
+          const gun = sim.player.primary.shot;
+          carbine.shot(ev.pos, ev.dir, gun.speed * gun.life, sim.player.flight);
+          break;
+        }
         const color = muzzleColor(ev.owner, ev.weapon), local = entry ? toLocal(entry.ship.flight, ev.pos) : null;
         if (entry) effects.muzzle(entry.mesh, local, color);
         else effects.muzzle(null, ev.pos, color);
@@ -788,6 +800,8 @@ export function createActors(sim, root) {
       marks.sync(marked, markTime, camera);
       ordnance.update(dt, camera, muzzle);
       trails.draw(dt, camera.position, sim.projectiles);
+      const p = sim.player, you = ships.get(p.id);
+      carbine.update(dt, you && p.alive && p.primary.id === 'beamcarbine' ? p.primary : null, you?.mesh, p.radius);
       effects.update(dt, heightPx, camera);
       bursts.draw(camera, heightPx);
     },
@@ -804,6 +818,7 @@ export function createActors(sim, root) {
       domes?.dispose();
       ordnance.dispose();
       trails.dispose();
+      carbine.dispose();
       cloud.dispose();
       spores.dispose();
       zones.dispose();

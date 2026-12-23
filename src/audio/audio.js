@@ -27,7 +27,7 @@ const MISSILE_WARN_GAP = [0.22, 0.09]; // s between a homing missile's warning c
 const NOOP = () => {};
 const SOUNDS = [
   'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine',
-  'hail', 'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam',
+  'hail', 'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam', 'setCarbine',
   'flak', 'shellWarn', 'lungeTell', 'sacTell', 'sacBurst', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'siren',
   'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'waveHorn', 'bossAlarm', 'bossSeal', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
 ];
@@ -266,6 +266,22 @@ function buildSound(ctx, every) {
   chargeOsc.connect(chargeFilter).connect(chargeGain).connect(master);
   chargeOsc.start();
 
+  // The beam carbine: a soft two-note hum while its beam is up, rising as it warms (see setCarbine).
+  const beamGain = ctx.createGain();
+  beamGain.gain.value = 0;
+  const beamFilter = ctx.createBiquadFilter();
+  beamFilter.type = 'lowpass';
+  beamFilter.frequency.value = 600;
+  beamFilter.connect(beamGain).connect(master);
+  const beamTones = [['triangle', 1], ['sine', 1.5]].map(([type, ratio]) => {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.value = 130 * ratio;
+    osc.connect(beamFilter);
+    osc.start();
+    return { osc, ratio };
+  });
+
   let lastEnemyShot = -1;
   let lastLeap = -1;
   let lastBounce = -1;
@@ -440,6 +456,14 @@ function buildSound(ctx, every) {
       chargeGain.gain.setTargetAtTime(level > 0 ? 0.02 + 0.05 * Math.min(1, level) + 0.02 * Math.max(0, level - 1) : 0, t, 0.04);
       chargeOsc.frequency.setTargetAtTime(180 + 620 * level, t, 0.04);
       chargeFilter.frequency.setTargetAtTime(700 + 1800 * level, t, 0.04);
+    },
+    /** The beam carbine's hum: `warmth` 0 (just opened) to 1 (warm) while its beam is up; null lets it fall away. */
+    setCarbine(warmth) {
+      const t = ctx.currentTime, on = warmth !== null;
+      beamGain.gain.setTargetAtTime(on ? 0.03 + 0.035 * warmth : 0, t, on ? 0.03 : 0.1); // gone by the time the gun is cold
+      if (!on) return;
+      for (const { osc, ratio } of beamTones) osc.frequency.setTargetAtTime((130 + 90 * warmth) * ratio, t, 0.05);
+      beamFilter.frequency.setTargetAtTime(600 + 900 * warmth, t, 0.05);
     },
     /** The lance reached full overcharge: two bright ticks. */
     overcharged() {

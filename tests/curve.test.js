@@ -988,8 +988,8 @@ test('the model takes a ramped gun at its average over the fire it is held for, 
   assert.equal(rampAverage(1.5, 3), 0.75);
   assert.equal(rampAverage(6, 3), 0.25);
   const driver = pilot(5, 1, 'hegemony', 'massdriver'), carbine = pilot(5, 1, 'compact', 'beamcarbine');
-  assert.equal(driver.ramp.held, 'wave');
-  assert.equal(carbine.ramp.held, 'ship');
+  assert.deepEqual([driver.ramp.fill, carbine.ramp.fill], [statsFor('massdriver', 5).spinUp, statsFor('beamcarbine', 5).warmUp]);
+  assert.ok(Math.abs(carbine.ramp.open / carbine.dps - statsFor('beamcarbine', 5).warmFloor) < 1e-9, 'it opens at its floor');
   const flat = (p, dps = p.dps) => ({ ...p, dps, ramp: null });
   for (const p of [driver, carbine]) {
     const ramped = armedCost(12, p).killTime;
