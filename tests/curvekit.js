@@ -90,13 +90,13 @@ export const ELITE_WING_FIRE = 1.75;
  * out), and the wing it launches lands HOME_WING of what the same wing does warped in, by design (its allies breaking
  * off to be repaired aboard, and flying out from it to the fight).
  */
-export const COVER_LANDED = Object.freeze({ meridian: 1.26, bastion: 0.78, hiveark: 0.51 });
+export const COVER_LANDED = Object.freeze({ meridian: 1.26, bastion: 0.78, hiveark: 0.56 });
 export const HOME_WING = Object.freeze({ meridian: 0.76, bastion: 0.98, hiveark: 1 }); // your brood flies with you, not from the ark
 /**
  * The damage a second the Hive-ark's skimmers land on the waves, before the wing's growth (see hivehome.js), measured
  * with its cover (tests/tools/coverlanded.mjs: a brood of two, sectors 4, 8 and 12, attacked by each navy).
  */
-export const HIVE_SKIMMERS = 0.2;
+export const HIVE_SKIMMERS = 0.12;
 
 /**
  * Your squadron's mates (the war design, §3) land this many times a plain wingman's share, by the tier they fly at:
