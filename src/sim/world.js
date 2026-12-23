@@ -62,6 +62,7 @@ import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { LUNGE, flyLunge } from './lunge.js';
+import { startBurst, stepBurst, streamBite, BURST } from './ovarch.js';
 import { CLING, GLOB_PUFF, LOB_PUFF, createCloud } from './cloud.js';
 import { createFlares } from './flares.js';
 import { createSecondary, lanceDamage, overcharge, resetSecondary, secondaryStats, spendCharge, stepSecondary } from './weapons.js';
@@ -142,7 +143,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -7100,15 +7101,16 @@ export function createSim({
     ai.start.copy(to).applyAxisAngle(ai.sweep, -ACID_STREAM.behind);
     ai.line.copy(ai.start);
     ai.burned = false;
+    ai.dealt = 0;
     emit({ type: 'acid', id: ship.id, pos: from, dir: ai.start.clone(), at: t.position.clone() });
   }
 
   /**
    * An ovarch's stream, a step on: its line (`ai.line`) swept from its start by ACID_STREAM.sweep for as long as it has
    * streamed, from its maw out to ACID_STREAM.reach or the first rock, hulk, prop or body on it (`ai.reach`). It hurts
-   * a player on it once a stream.
+   * a player for as long as it is on them (see ovarch.js streamBite), and its acid clings.
    */
-  function traceStream(ship) {
+  function traceStream(ship, dt) {
     const ai = ship.ai, S = ACID_STREAM;
     muzzle(ship, 0, _from);
     ai.line.copy(ai.start).applyAxisAngle(ai.sweep, S.sweep * (S.time - ai.stream));
@@ -7116,12 +7118,23 @@ export function createSim({
     ai.reach = hitsTerrain(_from, _to, _v) ? _from.distanceTo(_v) : S.reach;
     _to.copy(ai.line).multiplyScalar(ai.reach).add(_from);
     emit({ type: 'acidStream', id: ship.id, pos: _from.clone(), dir: ai.line.clone(), reach: ai.reach });
-    if (ai.burned || !player.alive) return;
+    if (!player.alive) return;
     const t = segmentSphereHit(_from, _to, player.flight.position, player.radius * HIT_SCALE + S.width);
     if (t === null) return;
-    ai.burned = true;
+    const bite = streamBite(ai, dt, S) * sim.difficulty.damage;
+    if (bite <= 0) return;
     player.acid = CLING.time;
-    hurt(player, S.damage * sim.difficulty.damage, _v.copy(_from).lerp(_to, t), _w.copy(ai.line).negate(), null, null, ship.id);
+    if (ai.burned) drain(player, bite, ship.id);
+    else hurt(player, bite, _v.copy(_from).lerp(_to, t), _w.copy(ai.line).negate(), null, null, ship.id); // it is struck as it is first met
+    ai.burned = true;
+  }
+
+  /** An ovarch's wall of acid a step on (see ovarch.js): rocks and bodies stop it, its acid clings. */
+  function stepSac(ship, dt) {
+    stepBurst(ship, player, dt, (from, to) => hitsTerrain(from, to, _v) !== null, (from) => {
+      player.acid = CLING.time;
+      hurt(player, BURST.damage * sim.difficulty.damage, player.flight.position.clone(), from.clone().sub(player.flight.position).normalize(), null, null, ship.id);
+    });
   }
 
   /**
@@ -7271,6 +7284,11 @@ export function createSim({
     clutch: layClutch,
     spray: startStream,
     hurl: hurlAcid,
+    sacTell: (ship) => emit({ type: 'sacTell', id: ship.id, pos: ship.flight.position.clone() }),
+    sacBurst: (ship) => {
+      startBurst(ship);
+      emit({ type: 'sacBurst', id: ship.id, pos: ship.ai.wave.center.clone() });
+    },
     spit,
     volley,
     lance: (ship) => { // a beam tower's burn starts: its line as it stands
@@ -10213,7 +10231,10 @@ export function createSim({
       if (c.act && e.alive) ACTS[c.act](e, dt);
       if (ROLE_STATS[e.role].lance && e.ai.mode === 'aim') traceAim(e);
       if (e.ai?.beam && e.ai.beam.mode !== 'idle' && e.alive) traceBeam(e);
-      if (e.role === 'ovarch' && e.ai.stream > 0 && e.alive) traceStream(e);
+      if (e.role === 'ovarch' && e.alive) {
+        if (e.ai.stream > 0) traceStream(e, dt);
+        stepSac(e, dt);
+      }
       if (e.role === 'beamtower' && e.ai.mode !== 'idle' && e.alive) traceTower(e);
     });
     wingmenControls.forEach((c, i) => { // the wing as it stood at the step's start (a wing called since flies next step)

@@ -103,6 +103,12 @@ export const SCENES = {
   }`),
   ovarch: OVARCH(290),
   ovarchnear: OVARCH(130), // close by: its sac's see-through skin at its largest on screen
+  ovarchburst: `${OVARCH(290)} { // its burst's wall about to reach you: a see-through shell over the whole screen
+    const boss = sw.sim.boss;
+    boss.stun = 100;
+    boss.ai.wave = { r: 225, center: boss.flight.position.clone(), frame: boss.flight.quaternion.clone(), done: true, struck: false };
+    sw.advance(0.15);
+  }`,
   battle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(14);`,
   fullbattle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // past its turning point, both fleets at their fullest, from between the capitals
     for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);

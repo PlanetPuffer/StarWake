@@ -250,7 +250,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 
 **Left, about 28 PRs with `hangar-home`, all of approved specs** (counted 2026-12-22): hangar command 2 (PR 1 on `hangar-home`); fleet war 3 (builds 4 to
 6); capital raid 1 (PR 4); living capitals 2 (PRs 2 and 4); the main batteries 1; weapons and Nightjar 3; new primaries 3 (Arc
-caster, Ricochet gun, Beam carbine); side ships 3; bosses 3 (the ovarch's attacks, the ringfort with damage past
+caster, Ricochet gun, Beam carbine); side ships 3; bosses 2 (the ringfort with damage past
 sector 6, the prism with the Ironmaw); the Bloom 7 (the Brood 3, incursions 1, the Hive-ark 2, the descent 1).
 
 Most of these edit `world.js`: at most two of them at a time, the rest render or UI builds.
@@ -382,7 +382,8 @@ focus (the owner may reorder them):
   the carrier does not ram.) **Its PR 1, the carrier, is built** (`carrier-course`, with the
   boss presence spec's course, below). **Its PR 3, the ovarch's body, is built** (`ovarch-body`): redrawn and about
   as large as the carrier, sized by one dial, no attack changed; **the size is the owner's pick** (built at 2.1; 1.6 and
-  2.5 measured too). PR 4, its attacks, is next.
+  2.5 measured too). **Its PR 4, its attacks, is built** (`ovarch-attacks`): the burst with its gaps and marks, and the
+  stream from phase 2; a pilot who never dodges now sometimes dies. PR 5 is next.
 - **Boss presence: bosses that fly with weight and last like bosses** (`2026-12-21-boss-presence-design.md`): **approved
   by the owner on 2026-12-21**, with about 15% more hull for the carrier. From the owner's play of 2026-12-21. A fully fitted ship downs a carrier in
   3 to 9 s and most others in under 20; the owner wants **30 to 60 s, by loadout** (2026-12-21). The hull hardens under

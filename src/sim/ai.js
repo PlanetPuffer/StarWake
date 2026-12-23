@@ -19,6 +19,7 @@ import { inStorm } from './hazards.js';
 import { arriving } from './hyperspace.js';
 import { createCharge, stepCharge } from './charge.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
+import { BURST } from './ovarch.js';
 import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, jammed, mawOf, phaseOf, shipGap } from './boss.js';
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
 import { pickFling } from './debris.js';
@@ -517,10 +518,10 @@ export const ACID_LOB = Object.freeze({ first: 2, tell: 0.5, reach: 650, speed: 
  * An ovarch's acid stream, in its phase that sprays: for `time` after its tell, from its maw out to `reach` (or the
  * first rock), its line starting `behind` (radians) the player along their motion across its view and sweeping
  * forward through them at `sweep` (radians a second), in a plane fixed as it starts; a player within `width` of the
- * line (past their radius) takes `damage` (times the damage scale), once a stream. (See the world's startStream and
- * traceStream.)
+ * line (past their radius) takes `dps` a second while it is on them, up to `most` a stream (both times the damage
+ * scale). (See the world's startStream and traceStream, and ovarch.js streamBite.)
  */
-export const ACID_STREAM = Object.freeze({ time: 2.5, reach: 450, behind: (20 * Math.PI) / 180, sweep: (30 * Math.PI) / 180, width: 4, damage: 25 });
+export const ACID_STREAM = Object.freeze({ time: 2.5, reach: 450, behind: (20 * Math.PI) / 180, sweep: (30 * Math.PI) / 180, width: 4, dps: 150, most: 46 });
 /**
  * The Ironmaw's railgun (a capacitor-charged weapon: see charge.js), its first charge `first` after it arrives, a
  * charge of `time` with every bank standing and a `lock` before the shot; the shot reaches `reach`, hurting within
@@ -2158,8 +2159,13 @@ function flingClock(ship, sim, t, dt) {
  * An ovarch hangs off the player: beyond its phase's range it closes, its maw (its nose) on them; inside it, it slows
  * to a stop and turns its maw slowly onto them. Each of its acts runs on its own clock, one act a step (one that comes
  * due with another goes the step after):
+ * - `burst`: the ring of acid from its sac (see ovarch.js) every `burst` seconds, the first BURST.first after it
+ *   arrives. Over the last BURST.tell before each its sac swells (`act: 'sacTell'` as it starts) and it holds still,
+ *   so the gaps its dead glands leave can be read. One tell at a time: its clock waits at the tell while it streams or
+ *   its sac swells for a birth; through the burst's tell its birth and a lob not yet lit wait, and its stream until the
+ *   wall is gone.
  * - `spray`: in a phase that sprays, an acid stream (see ACID_STREAM) every `spray` seconds, the first ACID_FIRST into
- *   the phase. Over the last ACID_TELL before each its maw is lit and it holds its aim, neither turning nor moving,
+ *   the first such phase (the clock runs on into the next). Over the last ACID_TELL before each its maw is lit and it holds its aim, neither turning nor moving,
  *   and it holds so through the stream (`ai.stream`: the seconds of it left), its maw still lit; the world sets the
  *   stream's line and sweeps it.
  * - `birth`: a needlefin shoal from its sac every `brood` seconds, the first BROOD_FIRST after it arrives. While a
@@ -2180,10 +2186,23 @@ function ovarch(ship, sim, dt) {
   if (clutches) ai.clutch -= dt;
   readTurn(ai, t, dt);
   ai.stream = Math.max(0, ai.stream - dt);
+  if (ai.burst < BURST.tell) ai.brood = Math.max(ai.brood, SAC_TELL); // a tell under way is not cut short
+  if (ai.burst < BURST.tell || ai.wave !== null) ai.spray = Math.max(ai.spray, ACID_TELL);
   const spraying = ai.stream > 0 || (sprays && ai.spray < ACID_TELL);
-  const lobs = !spraying && visible(sim, ship) && gunPoint(ship, 0, _c).distanceTo(t.position) <= ACID_LOB.reach;
+  ai.burst = spraying || ai.brood < SAC_TELL ? Math.max(ai.burst - dt, BURST.tell) : ai.burst - dt;
+  const held = ai.burst < BURST.tell && ai.lob >= ACID_LOB.tell; // no lob's tell begins inside the burst's; one lit goes on
+  const lobs = !spraying && !held && visible(sim, ship) && gunPoint(ship, 0, _c).distanceTo(t.position) <= ACID_LOB.reach;
   ai.lob = lobs ? ai.lob - dt : Math.max(ai.lob - dt, ACID_LOB.tell);
-  const c = spraying ? { ...HOLD, throttle: throttleFor(f, params, 0) } : hangOff(ship, sim, phase.range, params);
+  const c = spraying || ai.burst < BURST.tell ? { ...HOLD, throttle: throttleFor(f, params, 0) } : hangOff(ship, sim, phase.range, params);
+  if (ai.burst <= 0) {
+    ai.burst = phase.burst;
+    ai.swelling = false;
+    return { ...c, act: 'sacBurst' };
+  }
+  if (ai.burst < BURST.tell && !ai.swelling) {
+    ai.swelling = true;
+    return { ...c, act: 'sacTell' };
+  }
   if (sprays && ai.spray <= 0) {
     ai.spray = phase.spray;
     ai.stream = ACID_STREAM.time;
@@ -2981,7 +3000,8 @@ function roleState(role, rng) {
   if (role === 'ovarch') {
     return {
       brood: BROOD_FIRST, clutch: CLUTCH_FIRST, spray: ACID_FIRST, lob: ACID_LOB.first, seen: null, turn: new Vector3(),
-      stream: 0, start: new Vector3(0, 0, -1), sweep: new Vector3(0, 1, 0), line: new Vector3(0, 0, -1), reach: 0, burned: false, // its stream (see the world's startStream)
+      stream: 0, start: new Vector3(0, 0, -1), sweep: new Vector3(0, 1, 0), line: new Vector3(0, 0, -1), reach: 0, burned: false, dealt: 0, // its stream (see the world's startStream)
+      burst: BURST.first, swelling: false, wave: null, // its burst (see ovarch.js)
     };
   }
   if (role === 'prism') return { beam: createBeam(rng.range(3, 5)) };

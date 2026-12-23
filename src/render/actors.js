@@ -8,7 +8,7 @@ import { createFins } from './needlefins.js';
 import { shielded } from '../sim/capitalraid.js';
 import { TURRET_ROLE, createTurrets, turretPose } from './turrets.js';
 import { capitalSlide } from './capital.js';
-import { bankLit, beaconColor, buildShipMesh, cloakOpacity, mawGape, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
+import { bankLit, beaconColor, buildShipMesh, burstSwell, cloakOpacity, easeShut, mawGape, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
@@ -27,6 +27,7 @@ import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.
 import { createDamageLook } from './damagelook.js';
 import { createWreckage } from './wreckage.js';
 import { createOrdnanceView } from './ordnance.js';
+import { createBurstWalls } from './burstwall.js';
 import { lungeTell } from '../sim/lunge.js';
 import { SPORE_PUFF, createCloudView } from './cloud.js';
 import { createZoneView, zoneGlow } from './zones.js';
@@ -177,16 +178,17 @@ const LOOKS = {
     ud.setTurn(ud.disc.angle);
     ud.setGlow(0.25 * zoneGlow(ship.well) + 0.05 * Math.sin(t * 3));
   },
-  ovarch(ship, mesh, t) { // its sac swells and glows before each birth, its jaws gape and its maw and eyes flare before each lob and stream, its veins light for each gland it still has, and its tendrils sway
-    const ud = mesh.userData;
-    ud.setSwell(sacSwell(ship));
-    ud.setLid(-MAW_GAPE * mawGape(ship));
+  ovarch(ship, mesh, t) { // its sac swells and glows before each birth and, acid green and bigger, before each burst, its jaws gape and its maw and eyes flare before each lob and stream, its veins light for each gland it still has, and its tendrils sway
+    const ud = mesh.userData, eased = ud.eased ?? (ud.eased = { at: t, gape: 0, swell: 0, burst: 0 });
+    const burst = easeShut(eased, t, sacSwell(ship), mawGape(ship), burstSwell(ship)).burst; // it opens as the sim says and closes in its own time
+    ud.setSwell(eased.swell, burst);
+    ud.setLid(-MAW_GAPE * eased.gape);
     ud.setGlow(mawLit(ship) ? 0.8 + 0.2 * Math.sin(t * 22) : 0.12 + 0.05 * Math.sin(t * 1.8));
     ud.setSway(t);
     let k = 0; // its glands come in the order of the arcs they feed
     for (const part of ship.parts) {
       if (part.role !== 'gland') continue;
-      ud.setFeed(k, part.alive ? 0.7 + 0.3 * Math.sin(t * 2.4 + k * 1.6) : 0);
+      ud.setFeed(k, part.alive ? 0.7 + 0.3 * Math.sin(t * 2.4 + k * 1.6) : 0, burst);
       k++;
     }
   },
@@ -309,6 +311,7 @@ export function createActors(sim, root) {
   const drone = createDroneView(group);
   const flares = createFlaresView(group, effects, sim.flares.max);
   const marks = createBreachMarks(group);
+  const bursts = createBurstWalls(group);
   // The breached targets this frame, for the marks (drawn facing the camera once it is placed): entries kept and
   // reused so a frame allocates nothing.
   const marked = [];
@@ -665,6 +668,7 @@ export function createActors(sim, root) {
       cloud.sync(sim.cloud, time);
       spores.sync(sim.spores, time);
       zones.sync(sim.zones);
+      bursts.sync(sim, poseOf, time);
       debris.sync(sim.debris, time);
       domes?.update(dt, time);
       return events;
@@ -673,6 +677,7 @@ export function createActors(sim, root) {
       marks.sync(marked, markTime, camera);
       ordnance.update(dt, camera);
       effects.update(dt, heightPx, camera);
+      bursts.draw(camera, heightPx);
     },
     soloPlayer() {
       const p = ships.get(sim.player.id).mesh;
@@ -694,6 +699,7 @@ export function createActors(sim, root) {
       drone.dispose();
       flares.dispose();
       marks.dispose();
+      bursts.dispose();
       thrusters.dispose();
       wreckage.dispose();
       effects.dispose();

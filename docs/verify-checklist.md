@@ -1070,3 +1070,16 @@ Fly rival territory for a few runs; `npm run shot -- parley --sheet` shows the m
 - [ ] Call a ship and watch it: does `coming home`, `aboard 9 s`, then back out read well, with the news lines?
 - [ ] In a fleet battle, do the two bars in the panel tell you enough to decide when to launch?
 - [ ] Is `Hurry` worth its price, or never pressed?
+
+## The ovarch's attacks (boss-offence PR 4)
+
+Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not heard.
+
+- [ ] Fight it (Tab+[): does the green sac and the whine give you time to turn and boost out?
+- [ ] As the wall reaches you: is it plain enough that it is a wall coming, and not only a green tint?
+- [ ] Break a plate and its gland: is the hole in the shell plain, and can you fly through it?
+- [ ] Are the marks `under its plate` readable and not clutter?
+- [ ] Is the stream's tell (the maw) enough now that it comes in phase 2?
+- [ ] Is it too hard? A pilot who never dodges now sometimes dies with a fully fitted ship.
+- [ ] Is the burst enough warned when you face away from it (sound only)?
+- [ ] On your MacBook: any more heat during a burst?
