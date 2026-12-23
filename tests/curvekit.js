@@ -908,7 +908,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
  */
 function measureWaves(s, plans, { kind, territory, mix, wingmen, bought = null, lift, regulars = false, mates = [], brood = [], charge = 0, station = null, woken = false, you = null, edge = edgeOf(you) }) {
   const home = capitalOf(mix), coverSide = home ? CAPITAL_PLANS[home].side : station, coverKind = coverSide ? fireKind(coverSide, 'pdturret') : null;
-  const raiders = raiderSide(territory), squad = brood.length ? broodWing(brood) : squadronWing(s, wingmen, bought = null, lift, regulars && home !== null, mates, isSquadron(mix)), wing = squad.wingmen;
+  const raiders = raiderSide(territory), squad = brood.length ? broodWing(brood) : squadronWing(s, wingmen - boughtCount(bought), lift, regulars && home !== null, mates, isSquadron(mix), bought), wing = squad.wingmen;
   const beside = charge > 0 ? wing / QUARRY_GUARD + charge : wing;
   const field = MAX_ENEMIES + fieldRoom(territory, mix, mates.length), wakes = woken && bloomIn(territory);
   const { waves, total: soaked } = soaksOf(plans, kind, raiders, wakes, you, edge), { by, threat, bolts, ordnance, quarry, slots, ridden } = threatsOf(plans, raiders, wakes, beside, field, you);
