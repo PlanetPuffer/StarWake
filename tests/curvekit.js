@@ -24,7 +24,7 @@ import { SQUAD } from '../src/sim/squad.js';
 import { BROOD_HEED, BROOD_SHY, BROOD_VOLLEY, BROOD_WAVE } from '../src/sim/brood.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { FREE, SEAL_TIME } from '../src/sim/staying.js';
-import { SPRAY_BURN_KIND, createPrimary, primaryShot, followOn } from '../src/sim/guns.js';
+import { SPRAY_BURN_KIND, createPrimary, followOn, primaryShot, taperAt } from '../src/sim/guns.js';
 import { kindOf, multiplier, sporeKind } from '../src/sim/matchups.js';
 import { ITEMS, statsFor } from '../src/sim/arsenal.js';
 import { FIGHTERS } from '../src/sim/abilities.js';
@@ -562,6 +562,22 @@ export const HUSK_DRAWS = 0.75;
 export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (fill / 2 + (over - fill)) / over);
 
 /**
+ * How far off the model takes your damage to land with a gun that falls off with distance (the scatter gun: the weapons
+ * design, §4): the sim's damage-weighted mean distance for scripted hands (`node tests/tools/scatter.mjs`: 121 to 159
+ * over sectors 4, 8 and 12, average and good hands), inside the 150 it is at its hardest to. The mean of the falloff at
+ * each hit is a few hundredths under that, so the gun is rated a little high.
+ */
+export const ENGAGE = 140;
+/**
+ * The share of your scatter spread the model takes to land, against the pulse blasters' rated at all of theirs (the
+ * weapons design, §4): measured, not tuned. `node tests/tools/scatter.mjs --aimed --seeds 48` (sectors 4, 8 and 12):
+ * scripted hands, holding the trigger while their aim has the ship, landed 21.6% of their pellets and 45.4% of their
+ * bolts (average: 0.47), 19.5% and 37.6% (good: 0.52). By seed it runs from 0.27 to 1.71 (sd 0.21 and 0.09). Without
+ * `--aimed` the figure is 0.85 to 1.03, set by hands circling a minelayer and pouring the pulse blasters' bolts into
+ * space. Measure it again if the pattern or the hands change.
+ */
+export const SPREAD_LANDED = 0.5;
+/**
  * A Wayfarer with every level at `level` (the hull, engine and boost tracks, its Tractor, its primary and its shield)
  * and its gun tracks (fire rate, range, damage) at `guns`, flying for `side` (null: none, the curve's own pilots) with
  * `primary` (the curve's own: the pulse blasters), `shield` (the standard) and `secondary` (the seeker): its primary's
@@ -575,14 +591,16 @@ export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (
  * `ability`, the side ability fitted at `level` (none unless given: see the abilities' model above), as `{ id, st, duty,
  * cycle }` (its numbers, the share of its cycle it runs, and its cycle).
  */
-export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, ship: flown = 'wayfarer', perks = [] } = {}) {
+export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, ship: flown = 'wayfarer', perks = [], flat = false, landed = null } = {}) {
   const tracks = { hull: level, engines: level, boost: level, [SHIPS[flown].signature]: level, rate: guns, range: guns, damage: guns };
   const ship = shipStats({ ship: flown, shipSeed: 0, fleet: { [flown]: { tracks, secondarySlots: 1, moduleSlots: 1 } }, mastery: perks.length ? { [flown]: { points: 100, perks } } : {}, side, standing: {} });
-  const gun = createPrimary(primary, level), kind = kindOf(primary);
+  const gun = createPrimary(primary, level, { player: !flat }), kind = kindOf(primary);
   const dpsAt = (r) => {
     gun.ramp = r;
     const shot = primaryShot(gun, TUNING_DEFAULTS, null, ship);
-    return (shot.damage * shot.pellets * followOn(gun.stats) * ship.kinds[kind]) / shot.period; // an arc's leaps as often as they find a ship (guns.js)
+    const far = shot.taper ? taperAt(shot.taper, ENGAGE) : 1; // a gun that falls off is rated where you fire it from
+    const lands = landed ?? (shot.taper ? SPREAD_LANDED : 1); // and a spread by what lands of it (`landed`: a tool's)
+    return (shot.damage * far * lands * shot.pellets * followOn(gun.stats) * ship.kinds[kind]) / shot.period; // an arc's leaps as often as they find a ship (guns.js)
   };
   const fill = gun.stats.warmUp ?? gun.stats.spinUp;
   const sh = shieldFor({ id: shield, level }, TUNING_DEFAULTS), capacity = sh.capacity * ship.shield;

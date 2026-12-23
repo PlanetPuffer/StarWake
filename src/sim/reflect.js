@@ -19,6 +19,7 @@ export function reflectBolt(bolt, at, dir, rule, source, owner = 'enemy', kind =
   bolt.vel.copy(dir).multiplyScalar(speed);
   bolt.owner = owner;
   bolt.damage *= rule.damage;
+  bolt.taper = null; // turned back, it keeps what it struck with
   bolt.damageKind = kind;
   bolt.pierce = 1;
   bolt.burst = 0; // a shell turned back must strike, as any shot of yours

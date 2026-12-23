@@ -1954,6 +1954,10 @@ export function createHud(root) {
       messages.show(message);
       if (message?.reticle?.flash) restart(gauges.querySelector('.g-shield'), 'gauge-flash');
     },
+    /** A close scatter kill gave the boost back: its gauge flashes. */
+    boostRefill() {
+      restart(gauges.querySelector('.g-boost'), 'gauge-refill'); // not gauge-flash, the shield's red warning
+    },
     /** A debug key's word, small and dim under the FPS. */
     debug(text) {
       debugEl.textContent = text;

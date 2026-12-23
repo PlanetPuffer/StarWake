@@ -440,6 +440,10 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .reticle-note.calm { color: var(--ink); }
 .gauge-flash .gauge-track { animation: gauge-flash 0.5s ease-out 3; }
 @keyframes gauge-flash { from { background: var(--danger); box-shadow: 0 0 10px var(--danger); } }
+.g-boost.gauge-refill .gauge-fill { animation: boost-refill 0.8s ease-out; } /* a close scatter kill's refill: the full bar flares white */
+.g-boost.gauge-refill .gauge-label, .g-boost.gauge-refill .gauge-value { animation: boost-refill-word 0.8s ease-out; }
+@keyframes boost-refill { from, 30% { background: #fff; box-shadow: 0 0 16px #fff; } }
+@keyframes boost-refill-word { from, 30% { color: #fff; } }
 
 /* Launch / pause screen */
 #screen { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(4, 6, 12, 0.35), rgba(4, 6, 12, 0.85)); cursor: pointer; user-select: none; }

@@ -603,6 +603,17 @@ const DARTS_AHEAD = (ahead) => `(() => {
   });
   return 'darts ahead';
 })()`;
+/** One harmless gunboat `ahead` of you, held as DARTS_AHEAD's darts are. */
+const GUNBOAT_AHEAD = (ahead) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  window.__you = { at: f.position.clone(), facing: f.quaternion.clone() };
+  const at = new V(0, 0, -1).applyQuaternion(f.quaternion).multiplyScalar(${ahead}).add(f.position);
+  const e = sim.spawnEnemy('gunboat', at.clone());
+  e.stun = 100;
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  window.__held = [{ e, at }];
+  return 'a gunboat ahead';
+})()`;
 const HOLD_FOR = (seconds, { fire = false, secondary = false } = {}) => `(() => {
   const f = starwake.sim.player.flight;
   const hold = () => {
@@ -3095,6 +3106,52 @@ export const SCENARIOS = {
         { shot: `${id}-close` },
       ]),
     ],
+  },
+  scatter: {
+    describe: 'the scatter gun: its spray at ships 100, 250 and 400 off, the boost bar flashing as a close kill refills it, and its Loadout and Shop entries',
+    steps: ({ side, sector }) => {
+      const fit = `(() => {
+        const p = starwake.progress;
+        p.items.scatter = 5;
+        p.loadouts ??= {};
+        const l = p.loadouts[p.ship] ?? (p.loadouts[p.ship] = {});
+        l.primary = { id: 'scatter', level: 5 };
+        return 'ok';
+      })()`;
+      const aim = (ahead) => [
+        { call: `(() => { const sim = starwake.sim; sim.killAllEnemies(); ${CLEAR_FIELD} sim.phaseTimer = Infinity; return 'ok'; })()` },
+        QUIET(2), { call: GUNBOAT_AHEAD(ahead) }, { call: HOLD_FOR(1.2, { fire: true }) },
+        { call: `(() => { starwake.input.fire = true; for (let i = 0; i < 6; i++) starwake.advance(1 / 60); starwake.input.fire = false; return 'ok'; })()` },
+        { shot: `at-${ahead}` },
+      ];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 }, { call: fit },
+        { click: '.dock-tab[data-tab="shop"]' }, { click: '.shop-cat[data-cat="weapons"]' }, { click: '.shop-pick[data-pick="item:scatter"]' }, { wait: 1500 }, { shot: 'shop' },
+        { click: '.dock-tab[data-tab="loadout"]' }, { click: '.choice[data-group="primary"][data-id="scatter"]' }, { wait: 1500 }, { shot: 'loadout' },
+        ...launchFromDock(sector),
+        { call: `(() => { const l = starwake.run.loadouts[starwake.run.ship]; l.primary = { id: 'scatter', level: 5 }; starwake.jumpToSector(starwake.run.sector); return starwake.sim.player.primary.id === 'scatter' ? 'ok' : 'FAIL: primary ' + starwake.sim.player.primary.id; })()` },
+        ...invincible, { settle: 1 },
+        ...aim(100), ...aim(250), ...aim(400),
+        { call: `(() => { const sim = starwake.sim; sim.killAllEnemies(); ${CLEAR_FIELD} const f = sim.player.flight; f.boost = sim.playerParams.boostMax * 0.1; return 'ok'; })()` },
+        QUIET(0.2), { shot: 'boost-low' },
+        { call: DARTS_AHEAD(90) },
+        { call: `(() => {
+          const sim = starwake.sim, f = sim.player.flight;
+          for (const { e } of window.__held) { e.dmg.shield = 0; e.dmg.hull = 1; }
+          f.boost = sim.playerParams.boostMax * 0.1;
+          starwake.input.fire = true;
+          for (let i = 0; i < 40 && f.boost < sim.playerParams.boostMax * 0.9; i++) {
+            for (const { e, at } of window.__held) { e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); }
+            f.position.copy(window.__you.at); f.quaternion.copy(window.__you.facing); f.velocity.set(0, 0, 0);
+            starwake.advance(1 / 60);
+          }
+          starwake.input.fire = false;
+          return f.boost > sim.playerParams.boostMax * 0.9 ? 'refilled' : 'FAIL: boost ' + f.boost;
+        })()` },
+        { call: `(() => { const a = document.querySelector('.g-boost .gauge-fill').getAnimations(); if (!a.length) return 'FAIL: no cue'; for (const x of a) { x.pause(); x.currentTime = 40; } return 'cue held'; })()` },
+        { shot: 'refill' },
+      ];
+    },
   },
   flight: {
     describe: 'a run started, invincible, in space',

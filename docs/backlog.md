@@ -1929,6 +1929,13 @@ it), and add new deferred findings here in the PR that defers them.
 - The Ironmaw's machines' pulse glow is hard to see head on against its maw.
 - The maelstrom's cause is its body, turrets and flung debris; its own change.
 
+## The scatter gun (weapons design PR 2)
+
+- **Owner: the scatter gun fails §4** (the spec's "Built: PR 2" gives the figures and three ways out). The open question
+  in "Sides, PR 1" (do the floors hold on every primary?) now decides it.
+- **The model rates only your scatter gun by what it lands** (0.5, the spec's "a proposal on top"): every other gun is
+  still rated as landing all of it, and enemies' and allies' scatter keeps the hole in the middle.
+
 ## Hive-ark, PR 1
 
 - Its arrival, roots and maw reuse existing sounds (spec §5 asks for its own groan, tearing pop and hiss).

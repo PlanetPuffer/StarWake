@@ -2124,7 +2124,7 @@ export function createSim({
    */
   function armLoadout(hull, slot) {
     const { primary, secondarySlots, secondaries, shield } = sim.loadout;
-    player.primary = createPrimary(primary.id, primary.level);
+    player.primary = createPrimary(primary.id, primary.level, { player: true });
     const s = shieldFor(shield, tuning);
     s.capacity *= ship.shield;
     player.shield = s;
@@ -7842,7 +7842,7 @@ export function createSim({
     _w.copy(dir).multiplyScalar(shot.speed).add(player.flight.velocity);
     return sim.projectiles.spawn({
       pos, vel: _w, damage: shot.damage, owner: 'player', life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
-      damageKind: shot.damageKind, target: player.target, turn: shot.turn, seek: shot.seek, leaps: shot.leaps, leap: shot.leap, falloff: shot.falloff, bounces: shot.bounces, bounce: shot.bounce,
+      damageKind: shot.damageKind, target: player.target, turn: shot.turn, seek: shot.seek, leaps: shot.leaps, leap: shot.leap, falloff: shot.falloff, bounces: shot.bounces, bounce: shot.bounce, taper: shot.taper, muzzle: shot.speed,
     });
   }
 
@@ -7857,7 +7857,7 @@ export function createSim({
     else {
       rightOf(f.quaternion, _right);
       upOf(f.quaternion, _up);
-      scatterPattern(shot.pellets, shot.cone, player.scatterTurn, _pattern);
+      shot.pattern(shot.pellets, shot.cone, player.scatterTurn, _pattern);
       player.scatterTurn = (player.scatterTurn + GOLDEN) % (Math.PI * 2);
       for (const p of _pattern) {
         _dir.copy(_n).addScaledVector(_right, Math.tan(p.x)).addScaledVector(_up, Math.tan(p.y)).normalize();
@@ -8815,10 +8815,12 @@ export function createSim({
         b.hits.push(oneBody(ship).id);
         if (b.burst > 0) emit({ type: 'burst', kind: 'flak', pos: _v.clone(), radius: b.burst, by: b.source });
         const yours = b.kind === 'spray' && b.owner === 'player'; // your droplets, not one a mirror plate turned back
-        const was = yours ? layersOf(ship) : 0, body = b.leaps ? layersOf(oneBody(ship)) : 0;
+        const was = yours ? layersOf(ship) : 0, leapt = b.leaps ? layersOf(oneBody(ship)) : 0;
+        const body = ship.mount?.host ?? ship, stood = body.alive, kills = sim.kills;
         hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source);
+        if (b.taper && stood && !body.alive && sim.kills > kills && b.flown < b.taper.full) refillBoost(b.taper.refillShare); // a close kill: a ship, not a part
         if (yours && ship.alive && layersOf(ship) < was) sprayBurn(ship); // what a droplet hurt burns
-        if (b.leaps && layersOf(oneBody(ship)) < body) { arcLeap(b, ship); b.leaps = 0; } // an arc leaps on from the first ship it hurts
+        if (b.leaps && layersOf(oneBody(ship)) < leapt) { arcLeap(b, ship); b.leaps = 0; } // an arc leaps on from the first ship it hurts
         if (wall(ship) || --b.pierce <= 0) { // a ringfort's ring stops even a slug that would pierce on
           _at.copy(b.prev).lerp(b.pos, _hitTs[i]);
           if (b.bounces && !wall(ship)) ricochet(b, _at, _bounce.copy(_at).sub(ship.flight.position), false); // a Ricochet slug glances off
@@ -8859,6 +8861,14 @@ export function createSim({
       }
       ricochet(b, _at, _bounce, true);
     });
+  }
+
+  /** A close scatter kill gives back `share` of your boost (the weapons design, §2), with a cue on the gauge. */
+  function refillBoost(share) {
+    const f = player.flight;
+    if (!player.alive || f.boost >= playerParams.boostMax) return;
+    f.boost = Math.min(playerParams.boostMax, f.boost + share * playerParams.boostMax);
+    emit({ type: 'boostRefill' });
   }
 
   /**

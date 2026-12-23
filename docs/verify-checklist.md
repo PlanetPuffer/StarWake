@@ -1163,6 +1163,16 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] Firing on the prism's face while moving across it: the returned shots are something you can dodge.
 - [ ] Both at a first meeting with a half-fitted ship.
 
+## The scatter gun (scatter-gun)
+
+Buy the scatter gun in the Shop's Weapons and fit it in the Loadout, then start a run; `npm run shot -- scatter` shows
+its states.
+
+- [ ] The pellets read heavy up close and thin far off, against a gunboat at about 100, 250 and 400.
+- [ ] A close kill: the boost bar's flash is seen without looking for it, and reads as "boost back".
+- [ ] The feel of closing in: does a fighter die soon enough at the range you can hold, and does the refill carry you to
+  the next.
+
 ## New primaries PR 2 (the Arc caster)
 
 `npm run shot -- arc --sheet` shows the stills; these need eyes and ears on a real run.
