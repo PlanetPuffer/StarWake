@@ -35,9 +35,6 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/scatter.mjs [<src folder>] [--gun scatter,pulse] [--hands average,good] [--sectors 4,8,12] [--seeds n]
   [--greedy] [--knife] [--set '<json>']`: the scatter gun flown by scripted hands in ordinary sectors: seconds a kill, the
   share of kills under 150 and 300, the distance your damage lands at and the boost refill's use (see that file).
-- `node tests/tools/sideships.mjs ['<overrides>'] [parity|bands|ships|rank6|sim]`: the side ships against the difficulty
-  model in seconds, and (`sim`) the Shepherd beside the Wayfarer flown by scripted hands in waves, squadron sectors, bosses
-  and duels, with the pack's share of the damage (see that file); `tests/curve.test.js` stays the authority.
 - `node tests/tools/groundlit.mjs`: how ground targets read from their shaded side (near black, L*, ΔE to the
   ground) for every convoy paint on every ground, with a sheet of them, from real shots on the GPU (see that file).
 - `node tests/tools/starheat.mjs`: how much NPCs fly in (and die in) a star's heat in corona sectors (see that file).
