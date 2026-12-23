@@ -222,7 +222,7 @@ to #254, #256, #259, #261, #263.
 | `nightjar` | The Nightjar goes dark by itself (#350) | |
 | `bloom-ground` | A Bloom pilot's descent onto their own ground | |
 | `hangar-pilots` | Hangar command PR 3, named pilots and the shuttle | |
-| `ark-shop` | The spec of the Hive-ark's brood shop | its build goes after `hangar-pilots` (the same files), once the owner approves it |
+| `ark-shop` | The Hive-ark's brood shop: spec written (`2026-12-23-brood-shop-design.md`), awaiting the owner | its build, one PR, goes after `hangar-pilots` (the same files) |
 
 **Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
 #334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil), #340 (living capitals PR 2, guns that turn: all
