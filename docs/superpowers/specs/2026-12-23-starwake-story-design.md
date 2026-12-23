@@ -130,15 +130,15 @@ it; and finishing the chapter changes it for good.** None adds a word to the scr
 | 1 | A dead lamp beside every warp gate | It burns, in every sector | One small model, drawn with the gate; a light is a glow, not a real light | Every gate |
 | 1 | | The old road, a faint line behind the front on the war map | One line in the map's drawing (`ui/frontmap.js`) | The route screen and the War tab |
 | 2 | Helpers: up to 8 small ones at work on one wreck. They scatter when you come within 150 | They stay, and turn their lights to you | One instanced draw; they move by formula, not by a pilot. Shots pass through them | Wreck fields |
-| 3 | The two oldest wrecks of the war, one of each navy, locked nose to nose | A lamp burns over them | Two of the game's own hulks, placed by hand | One navy border sector in four |
+| 3 | The two oldest wrecks of the war, one of each navy, locked nose to nose | A lamp burns over them | Two of the game's own hulks, placed clear of the rocks and each in its navy's paint (hulks are all one grey today) | One sector in six in a navy's space, so in about half of all runs |
 | 4 | A lone ship with one light, far off. It watches, answers nothing, and is gone if you come within 600 | He came in. He stands at the gate as you leave, and dips his wings | One ship that never fights and cannot be hit | One sector in eight, at most once a run |
-| 5 | A dark shape far off in the Bloom's sky | Its lights are on, a line of them; the Starwake drifts behind the title | Painted into the sky's own picture, so it costs nothing each frame | Bloom space |
+| 5 | A dark shape far off in the sky | One white lamp at its open door, true in all four endings; the Starwake is the ship behind the title | Painted into the sky's own picture, so it costs nothing each frame | Wherever the Bloom is, and a Bloom pilot's home ground (`alienWorld`) |
 
 **What people say of it.** Your squad and your rivals speak of what you found: three or four lines a chapter in the radio's own
 lists, each gated by the chapter, **in place of** a line they would have said, never as well. The words are written with each
 chapter's PR in the voices the radio has; the owner sees them there.
 
-**What each chapter needs built:**
+**What each chapter needs built** (Part 7's sizes add each chapter's relic and its radio lines, and in PR 3 the sector cards):
 
 | Chapter | New | Reused | Size |
 |---|---|---|---|
@@ -294,12 +294,12 @@ optional, so old saves load. All of it is a minor version.
 |---|---|---|---|---|
 | 1 | The recordings, the amber lamp, the chat row, the log, what opens a chapter | medium, 900 lines | new `sim/voyage.js`, `sim/voyagewords.js`, `ui/log.js`; `world.js`, `run.js`, `progress.js`, `render/satellites.js`, `ui/messages.js`, `ui/dock.js` | order; none lost; two a run; dying keeps it; old saves, merge, reset; no other draw shifts |
 | 2 | Rank 10's words | small, 150 | `ranks.js`, `voices/facts.js`, `voices/onair.js`, `voices/rivals.js` | the fact, the lines, how rare; `tests/ranks.test.js` says today that "the rivals wait" |
-| 3 | Chapter 1: its sector, the lamps at the gates, the road on the map, its lines; the cards and the relic row, its relic | medium, 900 | `run.js`, `escort.js`, `world.js`, `render/gate.js`, `ui/frontmap.js`, `ui/route.js`, `ui/loadout.js` | the card's odds; won about as often as an escort, for every side |
-| 4 | Chapter 2: the garden, the helpers in wreck fields, its lines and relic | medium, 750 | `defend.js`, `world.js`, `run.js`, new `render/helpers.js` | won about as often as a defend, for every side; helpers are never a target |
-| 5 | Chapter 3: the two couriers, the two oldest wrecks, its lines and relic | small, 500 | `intercept.js`, `gen/hulks.js`, `world.js`, `run.js` | one courier is enough; both can be stopped |
-| 6 | Chapter 4: the old guard, the last lamp, the lone ship, its lines and relic | medium, 750 | `parley.js`, `world.js`, `run.js`, `gen/shipplan.js` | he yields and does not die; the lone ship is never a target, nor in the way |
+| 3 | Chapter 1: its sector, the lamps at the gates, the road on the map, its lines; the cards and the relic row, its relic | medium, 900 | `run.js`, `escort.js`, `world.js`, `render/gate.js`, `render/view.js`, `ui/frontmapmodel.js`, `ui/frontmap.js`, `ui/route.js`, `ui/loadout.js`, `voices/lines.js` | the card's odds; won about as often as an escort, for every side |
+| 4 | Chapter 2: the garden, the helpers in wreck fields, its lines and relic | medium, 750 | `defend.js`, `world.js`, `run.js`, `ui/routemodel.js`, `voices/lines.js`, new `render/helpers.js` | won about as often as a defend, for every side; helpers are never a target |
+| 5 | Chapter 3: the two couriers, the two oldest wrecks, its lines and relic | small, 500 | `intercept.js`, `gen/hulks.js`, `render/wrecks.js`, `world.js`, `run.js`, `ui/routemodel.js`, `voices/lines.js` | one courier is enough; both can be stopped |
+| 6 | Chapter 4: the old guard, the last lamp, the lone ship, its lines and relic | medium, 750 | `parley.js`, `world.js`, `run.js`, `gen/shipplan.js`, `ui/routemodel.js`, `voices/lines.js`, `voices/rivals.js` | he yields and does not die; the lone ship is never a target, nor in the way |
 | 7 | The ship, the healing hull, the wake, its own best | large, 1,200 | `progress.js`, `damage.js`, new `sim/trail.js`, `gen/starwake.js`, `render/trail.js`, `render/camera.js`, `world.js`, `run.js` | the exempt band; no other pilot flies one; missiles; mending; the 8 s wait; `gpuframe` on High and Low |
-| 8 | Chapter 5: the last sector, the four endings, the berth, the shape in the Bloom's sky, the title | large, 1,400 | new `sim/voyageend.js`, `render/mountain.js`, `render/backdrop.js`, `world.js`, `main.js` | every side reaches its end; 6 to 8 minutes; the run goes on in the Starwake |
+| 8 | Chapter 5: the last sector, the four endings, the berth, the shape in the sky, the title, its lines | large, 1,400 | new `sim/voyageend.js`, new `render/mountain.js`; `render/backdrop.js`, `render/view.js`, `world.js`, `run.js`, `progress.js`, `voices/lines.js`, `main.js` | every side reaches its end; 6 to 8 minutes; the run goes on in the Starwake |
 | 9 | The radio's words for the ship | small, 200 | `voices/lines.js`, `voices/rivals.js`, `voices/onair.js`, `world.js` | one a sector, two a run |
 
 PRs 3 to 6 and 8 each run `npm run gpuframe` for what they add to ordinary sectors, and check that no other draw of the seed
@@ -314,6 +314,7 @@ handling and its wake can be judged first. What PR 7 must not miss:
 - **Its hull is smoother than the game's ship kit can draw** (boxes, cylinders and spheres). The mockup's kit (`shapes.js`: hulls
   drawn through stations, thick wings, lapped plates) is where to start; it stays the Starwake's own.
 - **The healing hull needs a timer of its own.** Today's one is the shield's, and it stops once the shield is full.
+- **Its sound** ships with the sound design's work. PR 7 only gives it the ship's speed and does not wait for it.
 - **"Wake" to "Raise"** changes `tests/abilities.test.js`, which checks the names.
 
 ## Part 8. For the owner

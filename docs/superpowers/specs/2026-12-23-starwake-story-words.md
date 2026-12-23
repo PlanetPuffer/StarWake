@@ -1,6 +1,6 @@
 # The Starwake: the story
 
-Every word a player reads, from the first recording to the end. **Approved** *(Owner, 2026-12-23: "I like the story")*; a line can
+Every word of the story, from the first recording to the end (what pilots say of each chapter comes with its build). **Approved** *(Owner, 2026-12-23: "I like the story")*; a line can
 still change while it is built. The design around it is in
 `2026-12-23-starwake-story-design.md`.
 
