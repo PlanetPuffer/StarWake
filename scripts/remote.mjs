@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { REMOTE_USAGE, checkTool, parseRemote } from './ci-lib.mjs';
 import { github } from './github.mjs';
 
@@ -38,7 +38,7 @@ let bad = 0;
 try {
   const found = hub.download(run, dir) ? readdirSync(dir, { recursive: true }) : [];
   const read = (name) => {
-    const f = found.find((p) => p === name || p.endsWith(`/${name}`));
+    const f = found.find((p) => basename(p) === name);
     return f === undefined ? null : readFileSync(join(dir, f), 'utf8');
   };
   o.sets.forEach((set, i) => {

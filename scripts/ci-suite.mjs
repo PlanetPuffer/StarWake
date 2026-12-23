@@ -7,7 +7,7 @@
 //                                             results (`gh run download <run> -D <dir>`)
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SLOTS, gather, split, where } from './ci-lib.mjs';
 import { HEAP, parseEvents, summaryLines } from './test-queue-lib.mjs';
@@ -19,7 +19,7 @@ const TIMES = join(scripts, 'test-times.json');
 const times = () => (existsSync(TIMES) ? JSON.parse(readFileSync(TIMES, 'utf8')) : {});
 const files = () => where(readdirSync(join(root, 'tests'))).remote;
 
-const results = (dir) => readdirSync(dir, { recursive: true }).filter((f) => /(^|\/)shard-\d+\.json$/.test(f))
+const results = (dir) => readdirSync(dir, { recursive: true }).filter((f) => /^shard-\d+\.json$/.test(basename(f)))
   .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')));
 
 /** One test file in its own `node --test`, timed. */

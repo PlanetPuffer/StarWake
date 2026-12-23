@@ -180,8 +180,9 @@ if (there) {
   for (const k of Object.keys(counts)) counts[k] += there.counts[k];
   failures.push(...there.failures);
   const { main, perf } = partition(where(readdirSync(join(root, 'tests'))).local); // perf.test.js goes with the rest
+  note = there.note;
   if (await part('local only', main, concurrency)) await part('timing', perf, 1);
-  note = there.note + (failures.length > there.failures.length ? '; local files failed' : '');
+  else note += '; timing part not run';
 } else if (named) {
   await part('named files', named, concurrency);
 } else {

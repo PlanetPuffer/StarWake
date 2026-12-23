@@ -1,7 +1,7 @@
 // The local side of the GitHub runs, for scripts/remote.mjs, test-queue.mjs `--remote` and check-pr.mjs: `gh` as
 // PlanetPuffer, the pushed head of a branch, and finding, starting, waiting for and fetching workflow runs.
 import { execFileSync } from 'node:child_process';
-import { suiteRun } from './ci-lib.mjs';
+import { hasResults, suiteRun } from './ci-lib.mjs';
 
 const POLL_MS = 15000;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -16,6 +16,8 @@ export function github(root) {
   };
   const api = (path) => JSON.parse(gh('api', `repos/{owner}/{repo}/${path}`));
   const runs = (query) => api(`actions/runs?per_page=50&${query}`).workflow_runs;
+
+  const holds = (run) => hasResults(api(`actions/runs/${run.id}/artifacts?per_page=100`).artifacts);
 
   /** `read()` until it gives something, at most `tries` times; a failed request counts as nothing. */
   async function until(read, tries = Infinity) {
@@ -52,7 +54,7 @@ export function github(root) {
           say('waiting for the pull request\'s run to appear');
           run = await until(found, 6);
         }
-        if (run) return run;
+        if (run && (run.status !== 'completed' || holds(run))) return run;
       }
       const before = new Set(runs(`head_sha=${sha}`).map((r) => r.id));
       say(`starting the suite on ${branch}`);
@@ -71,7 +73,7 @@ export function github(root) {
     },
     /** The run's artifacts into `dir`; false if it has none. */
     download(run, dir) {
-      if (!api(`actions/runs/${run.id}/artifacts?per_page=1`).total_count) return false;
+      if (!holds(run)) return false;
       gh('run', 'download', String(run.id), '-D', dir);
       return true;
     },

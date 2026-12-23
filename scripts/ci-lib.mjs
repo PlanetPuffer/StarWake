@@ -7,8 +7,9 @@ import { isPerf } from './test-queue-lib.mjs';
 /** The suite's jobs on GitHub, and the test files each runs at once (a public runner has 4 cores and 16 GB). */
 export const SHARDS = 10;
 export const SLOTS = 4;
-/** Tools in tests/tools that time this machine or need its GPU (or are not a tool to run), so never run remotely. */
-export const MACHINE_TOOLS = ['gamepage', 'gpuframe', 'groundlit', 'heat'];
+/** Tools in tests/tools that cannot run on a runner: they time this machine or need its GPU, need a second checkout
+ * (simtrace), or are no tool to run (gamepage). */
+export const LOCAL_TOOLS = ['gamepage', 'gpuframe', 'groundlit', 'heat', 'simtrace'];
 export const MAX_SETS = 100;
 export const SUITE_WORKFLOW = '.github/workflows/tests.yml';
 
@@ -58,8 +59,8 @@ export function gather(expected, results) {
 
 /** `name` if it is a tool of `available` (the names in tests/tools) that can run remotely; throws saying why not. */
 export function checkTool(name, available) {
-  const tools = available.filter((f) => f.endsWith('.mjs')).map((f) => f.slice(0, -4)).filter((t) => !MACHINE_TOOLS.includes(t));
-  if (MACHINE_TOOLS.includes(name)) throw new Error(`${name} measures the machine it runs on: run it here`);
+  const tools = available.filter((f) => f.endsWith('.mjs')).map((f) => f.slice(0, -4)).filter((t) => !LOCAL_TOOLS.includes(t));
+  if (LOCAL_TOOLS.includes(name)) throw new Error(`${name} only runs on this machine: run it here`);
   if (!tools.includes(name)) throw new Error(`no tool "${name}" in tests/tools; one of ${tools.sort().join(', ')}`);
   return name;
 }
@@ -111,6 +112,12 @@ export function suiteRun(runs, sha) {
   const mine = runs.filter((r) => r.path === SUITE_WORKFLOW && r.head_sha === sha).sort((a, b) => b.id - a.id);
   return mine.find((r) => r.status !== 'completed') ?? mine.find((r) => r.conclusion === 'success' || r.conclusion === 'failure' || r.conclusion === 'timed_out') ?? null;
 }
+
+/** Whether a run's `artifacts` still hold results (they expire after a few days). */
+export const hasResults = (artifacts) => artifacts.some((a) => !a.expired);
+
+/** Of a PR's changed `paths`, those that decide what its own GitHub run checks: a green run means less when it has any. */
+export const ownCheckFiles = (paths) => paths.filter((p) => /^(\.github\/|scripts\/(ci-|test-)|package(-lock)?\.json$)/.test(p));
 
 /** One line on a head's suite run (from `suiteRun`). */
 export function suiteLine(run) {

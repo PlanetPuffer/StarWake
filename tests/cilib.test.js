@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { MACHINE_TOOLS, SHARDS, argSets, checkTool, gather, parseRemote, split, suiteLine, suiteRun, where } from '../scripts/ci-lib.mjs';
+import { LOCAL_TOOLS, SHARDS, argSets, checkTool, gather, hasResults, ownCheckFiles, parseRemote, split, suiteLine, suiteRun, where } from '../scripts/ci-lib.mjs';
 import { summaryLines } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -40,11 +40,11 @@ test('a file no shard ran fails the whole, by name', () => {
   assert.equal(gather(['tests/a.test.js'], []).failures.length, 1);
 });
 
-test('a tool is named from tests/tools, and no other path or machine-timing tool runs', () => {
-  const have = ['fleetwar.mjs', 'heat.mjs', 'gpuwatts.c', 'radiorepeat.json'];
+test('a tool is named from tests/tools, and no other path or local-only tool runs', () => {
+  const have = ['fleetwar.mjs', 'heat.mjs', 'simtrace.mjs', 'gpuwatts.c', 'radiorepeat.json'];
   assert.equal(checkTool('fleetwar', have), 'fleetwar');
-  for (const bad of ['heat', '../fleetwar', 'fleetwar.mjs', 'gpuwatts', 'fleetwar; ls', '']) assert.throws(() => checkTool(bad, have), bad);
-  for (const t of MACHINE_TOOLS) assert.ok(readdirSync(join(root, 'tests/tools')).includes(`${t}.mjs`), `${t} is gone: take it off the list`);
+  for (const bad of ['heat', 'simtrace', '../fleetwar', 'fleetwar.mjs', 'gpuwatts', 'fleetwar; ls', '']) assert.throws(() => checkTool(bad, have), bad);
+  for (const t of LOCAL_TOOLS) assert.ok(readdirSync(join(root, 'tests/tools')).includes(`${t}.mjs`), `${t} is gone: take it off the list`);
 });
 
 test('the argument sets are split at each "--" and passed on word for word', () => {
@@ -66,6 +66,14 @@ test('the run that answers for a head: one still going, else the newest with a r
   assert.equal(suiteLine(null), 'no run for this head');
 });
 
+test('a run whose results have expired counts for nothing; a PR that changes its own checks is told apart', () => {
+  assert.ok(hasResults([{ name: 'shard-1', expired: false }]));
+  assert.ok(!hasResults([{ name: 'shard-1', expired: true }]));
+  assert.ok(!hasResults([]));
+  assert.deepEqual(ownCheckFiles(['src/a.js', '.github/workflows/tests.yml', 'scripts/ci-suite.mjs', 'scripts/test-reporter.mjs', 'scripts/shot.mjs', 'package.json', 'docs/x.md']),
+    ['.github/workflows/tests.yml', 'scripts/ci-suite.mjs', 'scripts/test-reporter.mjs', 'package.json']);
+});
+
 test('the workflows: read-only, no secrets, first-party actions pinned to a commit, time limits, no input in a shell line', () => {
   const dir = join(root, '.github/workflows');
   for (const name of readdirSync(dir)) {
@@ -75,8 +83,11 @@ test('the workflows: read-only, no secrets, first-party actions pinned to a comm
     assert.doesNotMatch(text, /secrets\.|pull_request_target|: write/, name);
     for (const [, used] of text.matchAll(/uses: (\S+)/g)) assert.match(used, /^actions\/[\w-]+@[0-9a-f]{40}$/, `${name}: ${used}`);
     for (const [, line] of text.matchAll(/run: (.*)/g)) assert.doesNotMatch(line, /\$\{\{|^\|/, `${name}: ${line}`);
-    assert.equal(text.match(/runs-on:/g).length, text.match(/timeout-minutes:/g).length, name);
+    assert.equal(text.match(/runs-on:/g).length, text.match(/^    timeout-minutes:/gm).length, name);
   }
+  const suite = readFileSync(join(dir, 'tests.yml'), 'utf8');
+  const [file, job] = [/STARWAKE_TEST_FILE_MINUTES: (\d+)/, /timeout-minutes: (\d+)/].map((r) => Number(r.exec(suite)?.[1]));
+  assert.ok(file >= 15 && file <= job - 10, 'a hung file must fail by name before its job is cut off');
   const shards = /shard: \[([\d, ]+)\]/.exec(readFileSync(join(dir, 'tests.yml'), 'utf8'))[1].split(',').length;
   assert.equal(shards, SHARDS);
 });

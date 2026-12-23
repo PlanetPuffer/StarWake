@@ -23,6 +23,7 @@ jobs:
     env:
       SHARD: ${{ matrix.shard }}
       SHARDS: ${{ strategy.job-total }}
+      STARWAKE_TEST_FILE_MINUTES: 18 # under the job's limit, so a hung file fails by name and the results are kept
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

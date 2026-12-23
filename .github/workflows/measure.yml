@@ -69,6 +69,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
         working-directory: target
       - run: node scripts/ci-run.mjs run
+        timeout-minutes: 80 # under the job's limit, so what was printed is still uploaded
         env:
           INDEX: ${{ matrix.index }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
