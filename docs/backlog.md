@@ -1963,13 +1963,22 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The Brood, PR 2 and 3
 
-- For good hands three creatures clear a sector about 4 s slower than two.
-- Elders hit hardly harder than hatchlings (0.94 against 0.86): the difficulty bands have no room. Raising
-  `STAGE_FIRE` needs the waves sized by stage, not by number alone.
-- The margins with a brood are thin (the gun tracks' floor and the hatchlings' kill time): any buff to it, or a change
-  to the Bloom's gear, will need `BROOD_WAVE` re-tuned.
+- The margins with a brood are thin (the gun tracks' floor, sector 12's attrition and the hatchlings' kill time): any
+  buff to it, or a change to the Bloom's gear, will need `BROOD_WAVE` and `ELDER_WAVE` re-tuned
+  (`tests/tools/broodmargins.mjs`).
 - A mimic lies shut only in flight; a boulder waiting on a planet's ground is not built.
 - A seed card does not say what it costs while the brood is full.
+
+## Brood stages (branch `brood-stages`)
+
+- **The brood's peak share of kills rose with elders:** 42% for average hands and 31% for good, from 37% and 27%. An
+  elder that deals 1.4 times a hatchling's damage takes more of the kills, and the waves cannot grow enough to matter.
+  Holding the old peak would put an elder back near 0.96 (1.1 times a hatchling). The owner's call.
+- **Three elders are slower than two for good hands** (136 s against 129), though faster than three hatchlings (146)
+  and than three elders before (139): three hunt two at a time.
+- **One creature brings the same waves at any stage**, and fed broods of more bring only a ship or two more: any more
+  passes a ceiling in the bands.
+- `scripts/test-times.json` has no times for the `broodbands-*` files yet, so GitHub shares them out as middling ones.
 
 ## Main batteries (branch `main-batteries`)
 

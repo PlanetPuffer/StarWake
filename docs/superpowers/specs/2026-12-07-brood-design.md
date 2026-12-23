@@ -235,3 +235,47 @@ One PR. Where this differs from PR 1's section above, this is what the game does
 - Share of the kills, 1 to 4 flying: average 22, 36, 38, 38%; good 13, 27, 26, 27%. The most is no higher than PR 1's
   (38.5% and 28.8%); three flying take more than PR 1's three did (33% and 22%), as the third now hunts.
 - With one creature a sector is slower than in PR 1 (247 s against 214), as it now falls.
+
+
+## Built: the stages count
+
+The fault in the build above: the waves were sized by the number flying alone, so one size had to suit hatchlings and
+elders, and the stages' fire was flattened to 0.86 / 0.9 / 0.94 to fit inside the bands.
+
+### Rulings
+
+- **Waves go by what the brood is worth** (`broodWave`): the number's size (`BROOD_WAVE`, unchanged) plus
+  `ELDER_WAVE` of that number times the brood's mean share (hatchling 0, grown a half, elder 1).
+- **Fire by stage is 0.86 / 1 / 1.22**: an elder deals 1.42 times a hatchling's damage a second. Hatchlings are
+  unchanged, to the last bit of a flight.
+- **The waves grow little**, as much as the bands leave room for. Over hatchlings: none with one creature; grown about
+  1% and elders 2 to 2.6% with two to four. In whole ships that is a ship more in some waves. One creature has no
+  room: any more ships and its sector 12 attrition passes the ceiling.
+- **The share of kills went up with elders** (below). The old peak and an elder that clearly outfights a hatchling
+  cannot both hold; the spread was kept. The owner's to overrule.
+- **The model's creature fire follows the stage's** (`BROOD_FIRE`, 1.05 times it, as before).
+- **The brood's band tests are a file a kind of sector** (`tests/broodbands-*.test.js`): a brood's waves now differ by
+  mix, and one process keeping them all ran out of memory. Every check is the same.
+
+### Measured
+
+`tests/tools/broodfeed.mjs`, sectors 5, 8 and 12, seeds 1 to 96 (288 flights a cell), against the same tool on main.
+Clear is the mean in seconds (a sector not cleared counted as 300). Falls are a sector's. Share is of the kills.
+
+| Hands, brood | Clear before → after | Falls after | Share before → after |
+|---|---|---|---|
+| average, 1 h / g / e | 223 / 216 / 217 → 223 / 211 / 200 | 0.32 / 0.24 / 0.26 | 20 / 21 / 22 → 20 / 23 / 27% |
+| average, 2 | 196 / 191 / 183 → 196 / 186 / 167 | 0.49 / 0.47 / 0.34 | 34 / 34 / 36 → 34 / 36 / 41% |
+| average, 3 | 194 / 185 / 183 → 194 / 181 / 170 | 0.69 / 0.48 / 0.37 | 35 / 35 / 36 → 35 / 38 / 42% |
+| average, 4 | 182 / 180 / 175 → 182 / 176 / 164 | 0.72 / 0.56 / 0.52 | 36 / 37 / 37 → 36 / 39 / 42% |
+| good, 1 | 156 / 154 / 151 → 156 / 149 / 143 | 0.16 / 0.16 / 0.12 | 14 / 14 / 15 → 14 / 16 / 18% |
+| good, 2 | 143 / 140 / 138 → 143 / 136 / 129 | 0.32 / 0.23 / 0.20 | 23 / 26 / 27 → 23 / 28 / 30% |
+| good, 3 | 146 / 142 / 139 → 146 / 139 / 136 | 0.42 / 0.29 / 0.25 | 25 / 26 / 26 → 25 / 27 / 31% |
+| good, 4 | 142 / 141 / 139 → 142 / 139 / 131 | 0.34 / 0.33 / 0.23 | 25 / 26 / 27 → 25 / 28 / 31% |
+
+- **Feeding never makes a sector worse.** Against the same number of hatchlings, paired by sector and seed (two
+  standard errors): a grown brood clears 3 to 13 s sooner (±3 to 6) and an elder one 9 to 30 s sooner (±3 to 7), and
+  you lose no more hull and shield in either.
+- **A third and fourth creature** are nowhere slower by more than the spread but for elders flown by good hands: three
+  clear 7 ±3 s slower than two.
+
