@@ -38,9 +38,9 @@ import { flightIn } from './flightkit.js';
 // A fleet battle (from sector 7, see battleroute.js) is won at `battles` odds: ordinary play wins more than it loses
 // (unaided the battle is even, and your play tips it: tests/battlemodel.test.js), weak play loses more. Lost, the
 // sector is not cleared but the run goes on (fleet battles PR 4); a battle brings no flight (it has no waves).
-export const ORDINARY = Object.freeze({ reach: [4, 10], downs: 0.6, killedBy: 0.3, battles: 0.65, duels: 0.55, theirs: 0.6, yours: 0.12, spared: 0.12 });
-export const WEAK = Object.freeze({ reach: [1, 4], downs: 0.25, killedBy: 0.5, battles: 0.35, duels: 0.3, theirs: 0.3, yours: 0.13, spared: 0.05 });
-export const STRONG = Object.freeze({ reach: [6, 14], downs: 0.8, killedBy: 0.2, battles: 0.8, duels: 0.7, theirs: 1.2, yours: 0.05, spared: 0.25 });
+export const ORDINARY = Object.freeze({ reach: [4, 10], downs: 0.6, killedBy: 0.3, battles: 0.65, duels: 0.55, theirs: 0.8, yours: 0.13, spared: 0.12 });
+export const WEAK = Object.freeze({ reach: [1, 4], downs: 0.25, killedBy: 0.5, battles: 0.35, duels: 0.3, theirs: 0.4, yours: 0.12, spared: 0.05 });
+export const STRONG = Object.freeze({ reach: [6, 14], downs: 0.8, killedBy: 0.2, battles: 0.8, duels: 0.7, theirs: 1.4, yours: 0.1, spared: 0.25 });
 const PICKED = 3; // your mates picked
 /** The share of calls taken and fought to a downing, an assumption: tests/tools/parleyrates.mjs has most hit in time. */
 const ONE_ON_ONE_TAKEN = 0.7;

@@ -85,7 +85,7 @@ export function createRouteScreen(root, { onChoose, onBuy }) {
     wallet.textContent = walletText(shop.wallet);
     for (const offer of shop.offers) {
       const b = offers.find((o) => o.id === offer.id);
-      const text = offerText(offer);
+      const text = offerText(offer, shop.side);
       b.price.textContent = text.price;
       b.held.textContent = text.held ?? '';
       b.refusal.textContent = text.refusal ?? '';
@@ -100,7 +100,7 @@ export function createRouteScreen(root, { onChoose, onBuy }) {
     offers = shop.offers.map((offer) => {
       const button = el('button', 'route-offer', strip);
       button.type = 'button';
-      el('span', 'route-offer-name', button, offerText(offer).name);
+      el('span', 'route-offer-name', button, offerText(offer, shop.side).name);
       const price = el('span', 'route-offer-price', button);
       const held = el('span', 'route-offer-held', button);
       const refusal = el('span', 'route-offer-refusal', button);

@@ -288,10 +288,19 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .mod[data-state="ready"] .mod-dial { border-color: var(--hud); }
 .mod[data-state="active"] .mod-dial { border-color: var(--ink); box-shadow: 0 0 10px var(--hud); }
 .mod[data-state="active"] .mod-icon { fill: var(--ink); }
+/* The Shepherd's drones: a pip each, lit while out; the one the bay is building fills from the bottom. */
+.pack { display: flex; gap: 4px; }
+.pack-pip { width: 6px; height: 9px; border: 1px solid var(--hud-dim); border-radius: 3px 3px 1px 1px; background: linear-gradient(to top, var(--hud-dim) calc(var(--built, 0) * 100%), transparent 0); }
+.pack-pip.on { background: var(--hud); border-color: var(--hud); }
+/* The Ironclad's broadsides: a pip a flank, filling as it loads and lit once loaded. */
+.volley { display: flex; gap: 6px; }
+.volley-pip { width: 8px; height: 16px; border: 1px solid var(--hud-dim); border-radius: 2px; background: linear-gradient(to top, var(--hud-dim) calc(var(--built, 0) * 100%), transparent 0); }
+.volley-pip.on { background: var(--hud); border-color: var(--hud); }
 .mod-time { min-width: 26px; font-family: var(--font-mono); font-size: 11px; color: var(--hud-dim); }
 .mod[data-state="active"] .mod-time { color: var(--ink); }
 
 /* Secondaries: key, name, charge pips and a recharge bar per slot; the selected one is lit. */
+.warm-row { display: grid; grid-template-columns: auto minmax(60px, 1fr); align-items: center; gap: 10px; }
 .secondaries { display: grid; gap: 10px; }
 .sec-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; opacity: 0.5; }
 .sec-row.selected { opacity: 1; }
@@ -337,7 +346,9 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .battle.duel .duel-break { display: block; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--hud); }
 .battle.duel .duel-who { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 5px; font: 500 11px var(--font-mono); letter-spacing: 0.08em; color: var(--hud); }
 .battle.duel .battle-side.theirs .duel-who { justify-content: flex-end; }
+.battle.duel .duel-break[hidden] { display: none; }
 .duel-pilot { padding: 0 3px; background: rgba(4, 10, 20, 0.74); }
+.duel-pilot.back { font-style: italic; text-decoration: underline dotted; } /* fallen back, and coming in again */
 .duel-pilot.leaving { opacity: 0.6; font-style: italic; }
 .duel-pilot.gone { opacity: 0.4; text-decoration: line-through; }
 /* Each capital's broadside weight, at the bars' inner ends so the two read side by side; a change flashes, a part lost blinks its bar. */
@@ -429,6 +440,10 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .reticle-note.calm { color: var(--ink); }
 .gauge-flash .gauge-track { animation: gauge-flash 0.5s ease-out 3; }
 @keyframes gauge-flash { from { background: var(--danger); box-shadow: 0 0 10px var(--danger); } }
+.g-boost.gauge-refill .gauge-fill { animation: boost-refill 0.8s ease-out; } /* a close scatter kill's refill: the full bar flares white */
+.g-boost.gauge-refill .gauge-label, .g-boost.gauge-refill .gauge-value { animation: boost-refill-word 0.8s ease-out; }
+@keyframes boost-refill { from, 30% { background: #fff; box-shadow: 0 0 16px #fff; } }
+@keyframes boost-refill-word { from, 30% { color: #fff; } }
 
 /* Launch / pause screen */
 #screen { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(4, 6, 12, 0.35), rgba(4, 6, 12, 0.85)); cursor: pointer; user-select: none; }
@@ -632,7 +647,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .war-mate { padding: 6px 10px; font-size: 11px; }
 .war-mate[aria-pressed="true"] { color: var(--void); background: var(--accent); border-color: var(--accent); }
 .squad-detail { align-self: start; display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--accent-dim); background: var(--accent-wash); }
-.squad-detail .dossier { margin: 0; }
+.squad-detail .dossier { margin: 0; grid-template-columns: max-content minmax(0, 1fr); } /* TEMPERAMENT is wider than a pilot's labels */
 .squad-upgrades { margin: 6px 0 0; font: 600 10px var(--font-mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); }
 .squad-upgrade { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding-top: 8px; border-top: 1px solid var(--accent-dim); }
 .squad-upgrade .card-blurb { grid-column: 1 / -1; margin: 0; font-size: 12px; }

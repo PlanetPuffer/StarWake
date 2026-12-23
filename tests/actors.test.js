@@ -9,7 +9,7 @@ const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t,
 const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
-const { createActors, emitterGlow, hoardSwell, mawHeat } = await import('../src/render/actors.js');
+const { createActors, emitterGlow, hoardSwell, mawHeat, mawRings } = await import('../src/render/actors.js');
 const { arena, controls, DT } = await import('./simkit.js');
 
 const camera = new THREE.PerspectiveCamera(70, 1.5, 0.5, 20000);
@@ -482,4 +482,98 @@ test('through a leviathan\'s tell its head lights up as its nodes and body go da
   assert.ok(told[0] > 2 * before[0], `its head ${before[0].toFixed(1)} to ${told[0].toFixed(1)}`);
   assert.ok(told[1] < 0.1 * before[1], `a node ${before[1].toFixed(1)} to ${told[1].toFixed(1)}`);
   actors.dispose();
+});
+
+test("an arc bolt's strike is drawn from the gun to where it ran out, once", () => {
+  const sim = arena();
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  frame(actors, DT);
+  const strikes = root.getObjectByName('strikeArcs');
+  assert.ok(!strikes.visible);
+  const at = sim.player.flight.position;
+  sim.projectiles.spawn({ pos: at.clone(), vel: new THREE.Vector3(0, 0, -4000), damage: 8, owner: 'player', life: 0.08, radius: 0.6, kind: 'arc' });
+  for (let i = 0; i < 6; i++) step(sim, actors);
+  frame(actors, 7 * DT);
+  assert.ok(strikes.visible, 'not drawn');
+  const p = strikes.geometry.attributes.position;
+  let far = 0;
+  for (let i = 0; i < p.count; i++) far = Math.max(far, at.z - p.getZ(i));
+  assert.ok(far > 250, `it reaches ${far}`);
+  for (let i = 0; i < 30; i++) frame(actors, (8 + i) * DT);
+  assert.ok(!strikes.visible, 'drawn again from the same record');
+});
+
+test("a held strike stays on the muzzle that fired it when the next shot leaves the other", () => {
+  const sim = arena();
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  frame(actors, DT);
+  const at = sim.player.flight.position, drain = sim.drainEvents;
+  const side = (x) => at.clone().add(new THREE.Vector3(x, 0, 0));
+  const shot = (pos) => ({ type: 'shot', owner: 'player', id: sim.player.id, weapon: 'arccaster', pos, dir: new THREE.Vector3(0, 0, -1) });
+  const events = (list) => { sim.drainEvents = () => { sim.drainEvents = drain; return [...drain.call(sim), ...list]; }; };
+  events([shot(side(-2))]);
+  sim.projectiles.spawn({ pos: side(-2), vel: new THREE.Vector3(0, 0, -4000), damage: 8, owner: 'player', life: 0.05, radius: 0.6, kind: 'arc' });
+  for (let i = 0; i < 5; i++) step(sim, actors);
+  frame(actors, 6 * DT);
+  const p = root.getObjectByName('strikeArcs').geometry.attributes.position;
+  const near = p.getX(0);
+  events([shot(side(2))]);
+  frame(actors, 7 * DT);
+  assert.ok(Math.abs(p.getX(0) - near) < 0.5, `its near end moved from ${near} to ${p.getX(0)}`);
+  actors.dispose();
+});
+
+test('a ring closes on the Ironmaw\'s maw through its spit\'s tell and its jaws\', both when both are due', () => {
+  const rings = (spew, jaws = 0, stun = 0) => {
+    const out = [];
+    mawRings({ role: 'ironmaw', stun, ai: { spew, jaws } }, (radius, share) => out.push({ radius, share }));
+    return out;
+  };
+  assert.equal(rings(5).length, 0);
+  assert.ok(rings(0.9)[0].share > rings(0.2)[0].share, 'it closes as the spit nears');
+  assert.ok(rings(5, 1)[0].share > rings(5, 0.2)[0].share, 'and as the jaws shut');
+  assert.equal(rings(0.2, 0.2).length, 2, 'neither hides the other');
+  assert.equal(rings(0.2, 0.2, 1).length, 0, 'nothing comes of a stunned one');
+});
+
+test('your carbine is drawn as its beam, on the ship it hits, and not as bolts; it goes when you die', async () => {
+  const { dartAhead } = await import('./simkit.js');
+  const sim = arena({ primary: { id: 'beamcarbine', level: 1 } });
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  const dart = dartAhead(sim, 200);
+  const at = dart.flight.position.clone();
+  for (let i = 0; i < 40; i++) {
+    dart.flight.position.copy(at);
+    dart.flight.velocity.set(0, 0, 0);
+    actors.beforeStep();
+    sim.step(DT, controls(sim, { fire: true }));
+    frame(actors, i * DT);
+  }
+  const ribbon = root.getObjectByName('carbineBeam'), u = ribbon.material.uniforms;
+  assert.ok(ribbon.visible);
+  const end = u.start.value.clone().addScaledVector(u.along.value, u.span.value);
+  assert.ok(end.distanceTo(at) < 15, `ends on the ship: ${end.distanceTo(at).toFixed(1)}`);
+  assert.equal(u.hit.value, 1);
+  sim.player.alive = false;
+  actors.draw(DT, camera, 800);
+  assert.ok(!ribbon.visible);
+});
+
+test("your carbine's ticks are not drawn as bolts, and one a mirror turns back is", async () => {
+  const { createEffects } = await import('../src/render/effects.js');
+  const root = new THREE.Group();
+  const effects = createEffects(root);
+  const tick = (turned) => ({ kind: 'beamlet', owner: 'player', turned, vel: new THREE.Vector3(0, 0, -1), pos: new THREE.Vector3(), index: 0 });
+  const drawn = (bolts) => {
+    effects.syncBolts({ max: 4, forEachActive: (fn) => bolts.forEach(fn) });
+    const counts = [];
+    root.traverse((o) => { if (o.isInstancedMesh) counts.push(o.count); });
+    return counts;
+  };
+  const none = drawn([]);
+  assert.deepEqual(drawn([tick(false)]), none);
+  assert.notDeepEqual(drawn([tick(true)]), none);
 });

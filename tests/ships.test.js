@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BASE_SHIP, GUN_TRACKS, PRICES, SHIPS, SHIP_IDS, TRACKS, buy, mergeProgress, priceOf, shipStats, startingProgress, trackIds, traitOf,
+  BASE_SHIP, GUN_TRACKS, PRICES, SHIPS, SHIP_IDS, SHARED_SHIPS, TRACKS, buy, mergeProgress, priceOf, shipStats, startingProgress, trackIds, traitOf,
 } from '../src/sim/progress.js';
 import { mergeLoadout, MAX_CONSUMABLE_KINDS, MAX_MODULE_SLOTS, MAX_SECONDARY_SLOTS } from '../src/sim/loadout.js';
 import { ROLE_RADIUS } from '../src/gen/shipplan.js';
@@ -18,12 +18,12 @@ function owning(ships, level = 1, more = {}) {
   return p;
 }
 
-test('six ships, the new three at the end in order, each with a role, a trait with a rule and a signature track of its own', () => {
-  assert.deepEqual(SHIP_IDS, ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock']);
-  assert.deepEqual(SHIP_IDS.map((id) => SHIPS[id].name), ['Wayfarer', 'Interceptor', 'Gunship', 'Tender', 'Nightjar', 'Mattock']);
-  const signatures = SHIP_IDS.map((id) => SHIPS[id].signature);
+test('the six shared ships, the new three at the end in order, each with a role, a trait with a rule and a signature track of its own', () => {
+  assert.deepEqual(SHARED_SHIPS, ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock']);
+  assert.deepEqual(SHARED_SHIPS.map((id) => SHIPS[id].name), ['Wayfarer', 'Interceptor', 'Gunship', 'Tender', 'Nightjar', 'Mattock']);
+  const signatures = SHARED_SHIPS.map((id) => SHIPS[id].signature);
   assert.deepEqual(signatures, ['tractor', 'afterburner', 'plating', 'workshop', 'baffles', 'loaders']);
-  for (const id of SHIP_IDS) {
+  for (const id of SHARED_SHIPS) {
     const s = SHIPS[id];
     assert.ok(s.role && s.blurb, id);
     assert.ok(s.traits.length >= 1 && s.traits.every((t) => t.id && t.name && t.rule), `${id} has a trait with a rule`);

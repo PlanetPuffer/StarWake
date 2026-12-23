@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
-import { MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, commonIds, statsFor } from '../src/sim/arsenal.js';
-import { ALLY_KIT, KIT_DPS, RANKED_GUNS, gunsAtRank, kitLoadout, kitSecondaryStats, planKit } from '../src/sim/kits.js';
+import { ITEMS, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, commonIds, statsFor } from '../src/sim/arsenal.js';
+import { ALLY_KIT, KIT_ALLY_LANDS, KIT_DPS, RANKED_GUNS, gunsAtRank, kitLoadout, kitSecondaryStats, planKit } from '../src/sim/kits.js';
 import { mateKit } from '../src/sim/squadron.js';
 import { pilotFlying } from '../src/sim/pilots.js';
 import { rankPerks } from '../src/sim/ranks.js';
@@ -303,7 +303,7 @@ function ordnanceOf(sim, owner) {
     look: () => sim.ordnance.forEachActive((o) => {
       if (o.owner !== owner || last.get(o) === o.serial) return;
       last.set(o, o.serial);
-      all.push({ kind: o.kind, target: o.target, source: o.source, breach: o.breachFactor });
+      all.push({ kind: o.kind, target: o.target, source: o.source, breach: o.breachFactor, chain: o.chain });
     }),
     all: () => all,
   };
@@ -325,6 +325,7 @@ test("an elite's penetrator locks and breaches as yours does", () => {
   fly(a, 3, ord.look);
   const missiles = ord.all().filter((o) => o.kind === 'missile');
   assert.ok(missiles.length > 0 && missiles.every((m) => m.target === a.es[0] && m.breach > 0));
+  assert.ok(missiles.every((m) => !m.chain), 'a wingman\'s never chains');
 });
 
 test("an elite's swarm paints the enemies in its nose and sends its micro-missiles at each", () => {
@@ -418,7 +419,7 @@ test("an elite's live mines are held to its item's limit: at it, the oldest of t
   const key = (o) => `${o.index}:${o.serial}`;
   const laid = () => { const out = []; a.sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.owner === 'wing') out.push(key(o)); }); return out; };
   const old = Array.from({ length: maxLive }, (_, i) => key(a.sim.ordnance.spawn({
-    kind: 'mine', pos: new Vector3(200 + 20 * i, 0, 300), vel: new Vector3(), damage: 1, blast: 5, fuse: 1, arm: 0, life: 20 + i, owner: 'wing', source: -1,
+    kind: 'mine', pos: new Vector3(200 + 20 * i, 0, 300), vel: new Vector3(), damage: 1, blast: 5, fuse: 1, arm: 0, life: 20 + i, owner: 'wing', dropped: true,
   }))); // the first has the least life left: the oldest
   fly(a, 2);
   const now = laid();
@@ -684,12 +685,13 @@ function wingLands(primary, seed, accuracy = null, seconds = 60) {
   return foes.reduce((n, e) => n + 1e7 - e.dmg.hull, 0) / seconds;
 }
 
-test("an ally on the Needle gun lands what it would on the pulse blasters, whatever its aim (kitShot's stray, KIT_HOMING_ALLY)", (t) => {
+for (const gun of ['needlegun', 'arccaster', 'ricochet']) test(`an ally on the ${ITEMS[gun].name} lands what it would on the pulse blasters before its sector cut (KIT_ALLY_LANDS), whatever its aim (kitShot)`, (t) => {
   const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
   let mine = 0, pulse = 0;
   for (const accuracy of [null, 0.7, 0.4, 0.15]) {
     let n = 0, p = 0;
-    for (const s of seeds) { n += wingLands('needlegun', s, accuracy); p += wingLands('pulse', s, accuracy); }
+    for (const s of seeds) { n += wingLands(gun, s, accuracy); p += wingLands('pulse', s, accuracy); }
+    n *= KIT_ALLY_LANDS[gun] ?? 1; // cut for what a gun lands in a sector that a pack of targets held for it cannot show (kits.js)
     t.diagnostic(`${accuracy === null ? 'an elite wingman' : `a pilot of accuracy ${accuracy}`}: ×${(n / p).toFixed(3)} the pulse blasters'`);
     assert.ok(Math.abs(n / p - 1) <= 0.2, `accuracy ${accuracy}: ×${(n / p).toFixed(3)}`);
     mine += n / p;

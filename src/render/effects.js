@@ -28,19 +28,25 @@ const PLAYER_BOLT = new THREE.Color(0x7fe6ff).multiplyScalar(3);
 const ENEMY_BOLT = new THREE.Color(0xff6a3a).multiplyScalar(3);
 const WING_BOLT = new THREE.Color(ALLY_COLOR).multiplyScalar(3); // a wingman's, in the ally colour
 const SLUG = new THREE.Color(0xd8c8ff).multiplyScalar(3);
-const BEAMLET = new THREE.Color(0xa8e4ff).multiplyScalar(3.5); // the beam carbine's: the Compact's azure, hot
+const BEAMLET = new THREE.Color(0xa8e4ff).multiplyScalar(3.5); // a beam carbine tick turned back: the Compact's azure, hot
 const DRIVER = new THREE.Color(0xffb060).multiplyScalar(3);     // the mass driver's: the Hegemony's amber
 const SPRAY = new THREE.Color(0x9cff5a).multiplyScalar(2.6);    // the acid sprayer's: the Bloom's acid green
+const ARC = new THREE.Color(0xc8a0ff).multiplyScalar(3.2);        // the Arc caster's: an electric violet spark
+const COPPER = new THREE.Color(0xff9a60).multiplyScalar(2.6);  // the Ricochet gun's: a warm copper
 const NEEDLE = new THREE.Color(0xf0f0f8).lerp(new THREE.Color(0xb8ffe0), 0.15).multiplyScalar(2.6); // the Needle gun's: silver, a faint mint
+export const CHARGE = new THREE.Color(0xffa640).multiplyScalar(2); // the Ironclad's turrets': the Hegemony's amber, calm
 const SHAPES = {
   bolt: [1, 1, 7],
   pellet: [0.8, 0.8, 4], // the scatter gun's: short, so a spray reads as many small shots
   slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
   barb: [1.5, 1.5, 4.5], // a barbshell's: fat and short, slow enough to see coming
-  beamlet: [1.3, 1.3, 70],  // the beam carbine's: a thin line, as long as a step of its flight, so the shots read as one beam
+  beamlet: [1.3, 1.3, 70],  // a carbine tick a mirror plate turned back: a thin line, as long as a step of its flight
   driver: [2.2, 2.2, 8],     // the mass driver's: heavy, short slugs
   spray: [1.2, 1.2, 3],      // the acid sprayer's: fat little droplets, a stream of them
   needle: [0.5, 0.5, 8],     // the Needle gun's: thin bright darts
+  turret: [2, 2, 6],         // the Ironclad's turrets': one fat charge at a time
+  arc: [1.5, 1.5, 34],       // the Arc caster's: a short, fat spark, gone in a few frames
+  ricochet: [2.4, 2.4, 10],  // the Ricochet gun's: a chunky slug, short and round beside the rail driver's
 };
 const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);
 const WHITE = new THREE.Color(1, 1, 1);
@@ -58,15 +64,18 @@ const LOOKS = {
   bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT), wing: look(SHAPES.bolt, WING_BOLT), cover: look(SHAPES.bolt, WING_BOLT) },
   pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT), wing: look(SHAPES.pellet, WING_BOLT) },
   slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG), wing: look(SHAPES.slug, SLUG) },
+  turret: { player: look(SHAPES.turret, CHARGE), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) }, // a mirror plate turns one back
   barb: { player: look(SHAPES.barb, BARB), enemy: look(SHAPES.barb, BARB), wing: look(SHAPES.barb, BARB) },
   beamlet: { player: look(SHAPES.beamlet, BEAMLET), enemy: look(SHAPES.beamlet, BEAMLET), wing: look(SHAPES.beamlet, BEAMLET) },
   driver: { player: look(SHAPES.driver, DRIVER), enemy: look(SHAPES.driver, DRIVER), wing: look(SHAPES.driver, DRIVER) },
   spray: { player: look(SHAPES.spray, SPRAY), enemy: look(SHAPES.spray, SPRAY), wing: look(SHAPES.spray, SPRAY) },
   needle: { player: look(SHAPES.needle, NEEDLE), enemy: look(SHAPES.needle, ENEMY_BOLT), wing: look(SHAPES.needle, WING_BOLT) }, // a kit's in its side's colour
+  arc: { player: look(SHAPES.arc, ARC), enemy: look(SHAPES.arc, ENEMY_BOLT), wing: look(SHAPES.arc, WING_BOLT) },
+  ricochet: { player: look(SHAPES.ricochet, COPPER), enemy: look(SHAPES.ricochet, ENEMY_BOLT), wing: look(SHAPES.ricochet, WING_BOLT) },
 };
 
 /**
- * How a projectile of `kind` (bolt, pellet, slug, barb, beamlet, driver, spray or needle) fired by `owner` (the player, the enemies, the wing, or
+ * How a projectile of `kind` (bolt, pellet, slug, barb, beamlet, driver, spray, needle, arc, ricochet or turret) fired by `owner` (the player, the enemies, the wing, or
  * your capital's turrets, `cover`, whose bolts only are, in the ally colour as the wing's) is
  * drawn: its scale and colour, shared, never built per bolt.
  */
@@ -74,14 +83,19 @@ export function boltShape(kind, owner) {
   return (LOOKS[kind] ?? LOOKS.bolt)[owner];
 }
 
+/** How heavy projectile `b` is drawn: what its damage has come to of what it left with, 1 for one that never falls off. */
+export const boltWeight = (b) => (b.taper ? b.damage / b.full : 1);
+
 const MUZZLE = {
   pulse: new THREE.Color(0x9ff0ff), scatter: new THREE.Color(0xffe2a0), rail: new THREE.Color(0xe0d0ff),
-  beamcarbine: new THREE.Color(0xc0ecff), massdriver: new THREE.Color(0xffc070), acidsprayer: new THREE.Color(0xb8ff80),
-  needlegun: new THREE.Color(0xf4fff8),
+  massdriver: new THREE.Color(0xffc070), acidsprayer: new THREE.Color(0xb8ff80),
+  needlegun: new THREE.Color(0xf4fff8), turret: new THREE.Color(0xffc070),
+  arccaster: new THREE.Color(0xc8a0ff),
+  ricochet: new THREE.Color(0xffb080),
   enemy: new THREE.Color(0xff8a5a), wing: new THREE.Color(ALLY_COLOR).lerp(new THREE.Color(0xffffff), 0.35),
 };
 MUZZLE.cover = MUZZLE.wing; // your capital's turrets'
-/** The colour of a muzzle flash for a shot by `owner` from `weapon` (a primary's id; the player's). */
+/** The colour of a muzzle flash for a shot by `owner` from `weapon` (a primary's id, or `turret`: the player's). */
 export function muzzleColor(owner, weapon) {
   if (owner !== 'player') return MUZZLE[owner];
   return MUZZLE[weapon] ?? MUZZLE.pulse;
@@ -91,6 +105,7 @@ const FIRE = [new THREE.Color(1.0, 0.95, 0.8), new THREE.Color(1.0, 0.6, 0.2), n
 const FLASH = new THREE.Color(2.2, 2.0, 1.7);
 const PULSE = new THREE.Color(0.4, 0.85, 1.8);
 export const ACID = new THREE.Color(0.7, 1.9, 0.3); // an ovarch's lobs and stream, and a leviathan's globs and cloud
+const SPORES = [new THREE.Color(1.8, 0.55, 1.1), new THREE.Color(0.5, 1.5, 1.2)]; // a spore call's burst
 const ACID_LIFE = 0.5; // its droplets cross its reach in this long
 const STREAM_DROPS = 4; // an acid stream's droplets a step…
 const STREAM_SPREAD = 0.012; // …within this (radians) of its line
@@ -116,6 +131,7 @@ const EMBERS = FIRE.slice(1);
 const SMOKES = [SMOKE];
 const SHARDS = [SHARD];
 const DUSTS = [DUST];
+const arcColors = [null]; // arcSpark's and bounceSpark's: a burst picks from a list
 const STRONG = [new THREE.Color(2.2, 2.1, 1.6), new THREE.Color(1.8, 1.3, 0.5)]; // a strong hit's white-hot sparks
 const DULL = [new THREE.Color(0.45, 0.45, 0.47)];                             // a weak hit's grey ones…
 const GREYS = [new THREE.Color(0.3, 0.3, 0.32)];                              // …and its wisp of smoke
@@ -386,6 +402,7 @@ export function createEffects(scene) {
   const bm = new THREE.Matrix4();
   const bq = new THREE.Quaternion();
   const bs = new THREE.Vector3();
+  const tint = new THREE.Color();
   const bd = new THREE.Vector3();
   const zAxis = new THREE.Vector3(0, 0, 1);
   // A slug's wake, per projectile slot: where it was drawn last, how far since its last spark, which occupant that was.
@@ -530,6 +547,18 @@ export function createEffects(scene) {
       if (effect === 'strong') return burst(light, p, 20, 42, shield ? SHIELD_SPARKS : STRONG, 1.1, 0.4, 2.5);
       burst(light, p, 10, 30, shield ? SHIELD_SPARKS : HOT, 0.8, 0.35, 2.5);
     },
+    /** A slug glancing off: a hard flash and a spray of sparks in its colour, where it turned. */
+    bounceSpark(p, color) {
+      light.spawn(p, 0, 0, 0, color, 7, 0.12, 0);
+      arcColors[0] = color;
+      burst(light, p, 14, 45, arcColors, 0.9, 0.3, 2.5);
+    },
+    /** An arc's leap landing: a small flash and a few quick sparks in its colour. */
+    arcSpark(p, color) {
+      light.spawn(p, 0, 0, 0, color, 3.5, 0.09, 0);
+      arcColors[0] = color;
+      burst(light, p, 6, 26, arcColors, 0.6, 0.18, 3);
+    },
     /** A wingman warping in or out: a hard white flash and a quick shell of azure sparks. */
     warpFlash(p) {
       light.spawn(p, 0, 0, 0, FLASH, 10, 0.16, 0);
@@ -573,6 +602,11 @@ export function createEffects(scene) {
       burst(light, p, 36, 70, STRONG, 1.2, 0.3, 3);
       burst(smoke, p, 3, 4, SMOKES, 1.4, 0.9, 1.5, 0, 1.4);
     },
+    /** A breach's chain reaching a ship: a smaller flash and crack than the hit's own. */
+    breachLink(p) {
+      light.spawn(p, 0, 0, 0, FLASH, 5, 0.12, 0);
+      burst(light, p, 14, 44, STRONG, 0.9, 0.3, 3);
+    },
     /** A shot stopped by a rock or a structure: a puff of dust and a few sparks (a structure's strong or weak as `sparks`). */
     rockHit(p, effect = null) {
       if (effect === 'weak') return dud(p);
@@ -600,6 +634,10 @@ export function createEffects(scene) {
         const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - z * z);
         light.spawn(p, r * Math.cos(a) * speed, r * Math.sin(a) * speed, z * speed, PULSE, 0.6, 0.55, 0);
       }
+    },
+    /** A spore call bursting at `p`: a soft cloud of pink and aqua motes drifting apart. */
+    sporeCall(p) {
+      burst(light, p, 90, 26, SPORES, 1.1, 1.1, 1.8);
     },
     /**
      * A step of an ovarch's acid stream: STREAM_DROPS droplets from `p` along `dir`, crossing `reach` in ACID_LIFE, so
@@ -655,14 +693,16 @@ export function createEffects(scene) {
       let n = 0;
       projectiles.forEachActive((b) => {
         if (n >= MAX_BOLTS) return;
+        if (b.kind === 'beamlet' && b.owner === 'player' && !b.turned) return; // your carbine's tick: its beam is drawn (carbinebeam.js)
         bd.copy(b.vel).normalize();
         bq.setFromUnitVectors(zAxis, bd);
         const shape = boltShape(b.kind, b.owner);
-        bm.compose(b.pos, bq, bs.fromArray(shape.scale));
+        const weight = boltWeight(b); // your scatter pellet: big and bright up close, thin and dim far off
+        bm.compose(b.pos, bq, bs.fromArray(shape.scale).multiplyScalar(weight));
         glows.setMatrixAt(n, bm);
-        glows.setColorAt(n, shape.glow);
+        glows.setColorAt(n, tint.copy(shape.glow).multiplyScalar(weight));
         cores.setMatrixAt(n, bm);
-        cores.setColorAt(n, shape.core);
+        cores.setColorAt(n, tint.copy(shape.core).multiplyScalar(weight));
         n++;
         if (b.kind !== 'slug') return;
         const i = b.index;

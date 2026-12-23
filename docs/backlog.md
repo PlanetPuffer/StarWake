@@ -344,8 +344,6 @@ it), and add new deferred findings here in the PR that defers them.
   Fortress and Momentum on a leech's drain; the once-a-sector perks resetting at a new sector (it holds because
   `advanceRun` clears `carry`); ~~perks never reaching a wingman~~ (tested 2026-12-07, `tests/wingperks.test.js`);
   Marksman and Knife fighter on ordnance and drone hits (only a bolt is tested).
-- The Ironmaw's station-keeping (src/sim/ai.js `ironmaw`) repeats `hangOff` line for line (the ovarch and the prism share
-  it); it keeps its own `d` for its rail's reach, so `hangOff` would want to hand that back. Found rebasing the Prism.
 
 ## Lance rework
 
@@ -755,10 +753,6 @@ it), and add new deferred findings here in the PR that defers them.
 - Building its mesh takes about 55 ms on the frame it first appears (plating and windows checked against the hull).
   A hitch nobody notices behind its 2.5 s arrival today; build it ahead (on `capitalIn`, or idle) if a sector ever
   warps one in mid-fight.
-- Fleet battles' broadsides leave from the plan's `guns` (flank spots fleet battles PR 2 laid, moved onto the new
-  blocks), not from the six main batteries drawn on the back, belly and rings (the plan's `mounts`): shells come out
-  of bare flank. Fire them from the batteries' muzzles, keeping `guns`' (y, z) only as the foe's aim points, or drop
-  `guns` for the mounts.
 - **Two fighting capitals' hulls can pass through each other** (fleet battles PR 2's steering, made worse by the
   bigger hull). A seeded sweep of 120 random layouts in the 2,600 arena, both armed and stepped 900 s by
   `stepCapital` with `fightHeading`: on main (the 550-long carrier) 55 had their hulls touch, at the new size 71, by up
@@ -1669,12 +1663,12 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## New primaries PR 1 (the Needle gun, the flak retuned, the carriers' frame), from its build
 
-- **The homing cuts are fitted, not derived.** `KIT_HOMING` (4.2) is measured on an elite dart and strafer at a player
+- **The homing cuts are fitted, not derived.** `KIT_HOMING` (now `KIT_LANDS`, 4.2) is measured on an elite dart and strafer at a player
   weaving one way (±0.3 rad, half throttle); `KIT_HOMING_ALLY` (6.8 × stray²) on an elite wingman against a pack of
   raiders 500 ahead. A pilot who weaves harder, or a fight at other ranges, lands the darts' homing differently. A
   named rival pilot takes the enemies' figure though their aim strays up to 1.8 times as far (the pilot budgets hold).
   Re-measure both if the AI's aim, the dart's `turn`/`seekCone` or `KIT_RATE` change.
-- **A Needle-gun elite is deadlier against a slow or still target.** `KIT_HOMING` is set at a weaving player; the
+- **A Needle-gun elite is deadlier against a slow or still target.** `KIT_HOMING` (now `KIT_LANDS`) is set at a weaving player; the
   review measured (30 seeds, gun only) an elite's darts landing ×2.5 (dart) and ×4.2 (strafer) the pulse blasters' on a
   still player, ×1.5 and ×3.2 with the wing beside you. The elite budgets (`tests/elitewaves.test.js`,
   `tests/pilotbudget.test.js`, measured on a still player) hold inside their 1.75× slack, but a freighter or a station
@@ -1886,6 +1880,152 @@ it), and add new deferred findings here in the PR that defers them.
 - No ceiling on the strafer's hull a minute against this boss (the leviathan has 900); a muted player facing away gets
   no warning of a burst.
 - The sac's vein arcs (top, underside, sides) do not match the wall's quarters (before, behind, sides).
+
+## The Ironclad (side ships PR 3)
+
+- The turrets' and shells' aim error (`FLANK.spread`, 7° and 12°) is what keeps their share down: the slugs land at most
+  four per cent of their full fire in the sim, so they read as suppressing fire more than as hits.
+- With weak hands the batteries land up to 48 per cent of the damage (no wingmen, sector 12).
+- It clears the waves in the sim about two and a half times as fast as the Wayfarer: the batteries finish what the hands
+  cannot line up.
+- From the chase view its engines' flames wash the stern pale: flames are sized by the ship's radius.
+- `npm run shot` without `--gpu` timed out on its screenshots on a loaded Mac, the `shepherd` scenario too.
+
+## A duel that lasts (branch `duel-length`)
+
+- A strong pilot wins 95% of rookie duels and an average or weak one reaches the time limit in most rookie and regular
+  duels: toughness and fire cannot part them further. It would take a change to how rookies fly, or to how the limit is
+  judged.
+- A good pilot's veteran duel is 78 s in the middle, not 2 minutes, and 29% of them end with you dead.
+- A strong pilot's rivals are 5.52 of 8 fit after 30 runs, a whisker over §5's floor of 5.5.
+
+## The Shepherd (side ships PR 1)
+
+- The Shepherd gains mastery with no perks to choose until PR 2, and the dock says nothing of it.
+- The drones' trails keep a point a frame, so they are half as long at 120 Hz.
+- **A drone aims with no hand's error** (it leads as `stepDrone` does), so its damage was cut under the design's 5.5 to
+  keep the pack's share down. A spread on its aim would let the bolt hit harder and look less exact.
+- **The pack's share still rises against small, quick ships** (squadron duels), where your own aim lands least.
+- **The drones fly through rocks and structures** (the design's ruling); not looked at in a city or the ring fort.
+- **The model's pack term is not what the sim lands** (the model's gun lands every shot); the sim share is measured by
+  `node tests/tools/sideships.mjs sim` and no test holds it.
+
+## Boss offence PR 5 (the ringfort, damage past sector 6)
+
+- No ceiling on the strafer's hull a minute but the leviathan's; see the spec's "Built: PR 5" for what each would need.
+- `bossfights.mjs --share` scales every hit, the fighters' too: a rough stand-in for dodging, not a dodging pilot.
+- The radar does not show mines, so a creeping one behind you is told by sound and sparks alone.
+- The maelstrom wins 0 to 2 of 24 at sectors 8 to 20 against a scripted pilot taking half of every hit, with or without
+  the growth.
+- The ringfort's far mines are drawn up to 1.7 times their size; their reach is not. An ordinary mine is still dark.
+
+## The prism and the Ironmaw move (`prism-ironmaw`)
+
+- The ovarch's swimming (boss presence spec §2) was never built; it is the last boss that hangs still.
+- The haul's roar is the atmosphere-entry sound, with no falloff by distance; with sound off only its movement tells it.
+- The reflected bolts are small and easy to miss against a bright star.
+- The Ironmaw's machines' pulse glow is hard to see head on against its maw.
+- The maelstrom's cause is its body, turrets and flung debris; its own change.
+
+## The scatter gun (weapons design PR 2)
+
+- **Owner: the scatter gun fails §4** (the spec's "Built: PR 2" gives the figures and three ways out). The open question
+  in "Sides, PR 1" (do the floors hold on every primary?) now decides it.
+- **The model rates only your scatter gun by what it lands** (0.5, the spec's "a proposal on top"): every other gun is
+  still rated as landing all of it, and enemies' and allies' scatter keeps the hole in the middle.
+
+## Hive-ark, PR 1
+
+- Its arrival, roots and maw reuse existing sounds (spec §5 asks for its own groan, tearing pop and hiss).
+- Look pass: the Meridian's ring sleeve is not fogged, so in a thick nebula it shows from 700 off when its hull does
+  not. Fog it as the ark's membrane is (`render/shield.js`), or not: an owner's call.
+- `tests/tools/finisher.mjs` has a scripted pilot that never waits out the maw's breath, so its damage figure for the
+  ark is the worst case.
+
+## New primaries PR 2 (the Arc caster), from its build
+
+- **How often a leap lands.** The model takes `CHAIN_FINDS` 0.6. Seeded packs in `tests/arcsim.test.js` (a level-1
+  bolt, two leaps): 0.26 for 2 darts within 200, 0.56 for 4 within 250, 0.66 for 6 within 300. A lone ship: none.
+- **A leap chain starts only from a hit that takes something off the ship struck.** One an aegis bubble soaks whole
+  leaps nowhere.
+- **Leaps ignore capital hulls and the ground,** as they ignore rocks: one can strike an open part no shot could reach
+  from that side.
+- **The hit that jams a gear restores its hull, so it starts no chain** (nor does any hit answered by a refill).
+- **Over bright ground (ice) your arcs stay pale.** Each arc has a rim in its side's colour, which keeps allies' blue
+  and enemies' red clear; your own leaps' glow still washes toward lilac white, and your strike on nothing is faint.
+- **A good pilot's duel rate sits near its limit.** 76.4% on main and 75.0% with this gun over 768 duels each (limit
+  80): the rookie duels, at 96 to 97%, hold it up. `tests/duelratesgood.test.js` now judges it on 288 duels, not 96, the
+  limits unchanged. Tougher rookies are the real mend, their own change.
+
+## The Brood, PR 1
+
+- A veilwing's rake and a needlefin's nip are not built: every creature spits acid (see the spec's Built).
+
+## The Brood, PR 2 and 3
+
+- For good hands three creatures clear a sector about 4 s slower than two.
+- Elders hit hardly harder than hatchlings (0.94 against 0.86): the difficulty bands have no room. Raising
+  `STAGE_FIRE` needs the waves sized by stage, not by number alone.
+- The margins with a brood are thin (the gun tracks' floor and the hatchlings' kill time): any buff to it, or a change
+  to the Bloom's gear, will need `BROOD_WAVE` re-tuned.
+- A mimic lies shut only in flight; a boulder waiting on a planet's ground is not built.
+- A seed card does not say what it costs while the brood is full.
+
+## Main batteries (branch `main-batteries`)
+
+- **The barrels' solid does not turn.** In a fleet battle a swung battery's collision box still lies fore and aft (a
+  20 by 8 slab, 70 long, just over the deck): bolts and ships can hit nothing there, and pass through the drawn barrels.
+  Fix, if the owner notices: take the `barrels` boxes out of the collision hull (the barrels then fly-through, like the
+  point-defence guns' barrels), and re-run `simtrace` and the fleet numbers.
+- The extra shells (batteries past the sim's four shots) make no sound of their own and their landing is not the sim's.
+- A beaten ship's sections are drawn from its solids at rest, so guns frozen on the rival lie fore and aft again as the
+  hull splits (partly hidden by the blasts).
+
+## New primaries PR 3 (the Ricochet gun), from its build
+
+- **A bounce finds less in a real fight than in a pack:** 0.26 second ships (average hands), 0.18 (good hands), as
+  foes fly further apart than the 260 reach. Reach 450 gave 0.28 to 0.35; the owner's call.
+- A slug that misses straight ahead is hidden behind your own ship in the chase view, as any primary's bolt is.
+- Over ice the legs are thin lines; the ground bounce is the faintest.
+- `tests/tools/primaries.mjs --squad` runs out of memory on the Hegemony's mates; `tests/curvesquad-*` and
+  `squadmix.mjs` cover them.
+- `npm run gpuframe` has no scene that fires it.
+- About 1 bounce in 100 on ice and in the city meets the ground or a prop again at once, spending the next one.
+- Something in the sim keeps a reference to `world.js`'s scratch `_at` (`barrierStop` emits it uncloned, for one): when
+  a bolt's stop point was left out of it, `simtrace.mjs` differed in 17 of 77 scenarios flown with no Ricochet gun in
+  the game. It is written as before; the aliasing wants its own fix.
+
+## Guns that turn (living capitals PR 2)
+
+- **A broadside on a bright sky is modest from a kilometre off.** Larger flashes, smoke and shells make it readable, not
+  striking; at Low the shells are thin streaks. The next step, if the owner wants more, is a longer-lived glow along the
+  firing flank, within the no-glare rule.
+- **The Meridian's small mounts are low in contrast** (the hull's own navy on tan, or navy on shade): they read as
+  turning close by, hardly at all from the usual distance. Their beacons are small red points from there.
+- **On a ship carrying its parts a turret's beacon sits against the turret's own glow** and reads faintly.
+- **`npm run gpuframe` fails on the `raid` scene when it follows `yours` in one run** (`Cannot read properties of
+  undefined (reading 'find')`, on main too): run `raid` alone.
+
+## New primaries PR 4 (the Beam carbine), from its build
+
+- **The beam is short on screen:** it runs straight ahead, so from the chase view it is a shaft from the nose to the
+  centre. Seen from the side (a wingman's view) it is long, but only your own carbine is drawn.
+- **Over ice on High the warm beam is pale:** the bloom lightens its core against the snow. The deep-blue edge carries it.
+- The warmth bar writes its width every frame while the carbine is flown, as the other bars do.
+- A tick takes about a tenth of a second: a target crossing in that time can leave the beam's end a little behind it.
+- **A pool shot's last part step is not hit-tested** (`projectiles.js step`), so every gun's true reach falls up to one step
+  short of its range (the Ricochet gun and the carbine set their numbers round it). The fix is to sweep that part step;
+  it moves every gun, so `simtrace` and the bands want re-running: its own change.
+- Rarely, as a ship first enters the beam, an older tick's miss arrives after the hit and the beam shows its full length
+  for a tenth of a second (strikes carry no fire time).
+
+## The penetration missile chains (pen-missile)
+
+- **The attrition and kill-time ceilings are not held** with it fitted (up to about 7% over); `curve.test.js`
+  stops it growing, the question in the spec's Built section.
+- **A wave rarely offers six fresh ships**: a level-5 hit breaches about 1.3 to 1.6, so levels 3 and 5's counts add
+  little outside dense fights.
+- **A fleet battle at level-3 hands measured a slightly smaller margin** (0.42 to 0.36, three seeds): not looked into.
 
 ## Fleet war build 4: the rival's squadron
 

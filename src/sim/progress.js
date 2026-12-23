@@ -5,6 +5,7 @@
 // carries. The sim is armed from the flown ship's record and its loadout combined, so a stale or sandbox loadout can
 // never arm more than you own. A saved record may come from an older build or be garbage, so mergeProgress and
 // mergeLoadouts repair it field by field, as mergeLoadout does.
+import { mergeBrood, unboughtBrood } from './brood.js';
 import { ABILITY_IDS, CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites, mergeSideDefeats } from './encounters.js';
@@ -15,7 +16,7 @@ import { mergeWar, newWar } from './campaign.js';
 import { unbought } from './pilots.js';
 import { mergeHeard } from './voices/heard.js';
 
-export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
+export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad'];
 
 /** The mastery points at which a ship reaches its ranks 1, 2 and 3. */
 export const RANKS = [10, 30, 60];
@@ -32,7 +33,9 @@ function perk(id, name, rule, gain, cost) {
  * Each ship: its name, role and blurb; its multipliers on flight (speed, turn, boost), hull and shield, and on its
  * primary's fire rate, range and damage; its slots (`[open at purchase, most]` of each); its signature track; its
  * traits, each a passive rule with its numbers, read through shipStats (and traitOf); its perks, two for each mastery
- * rank (see RANKS and perk); and the boss (`milestone`) that must be down before it is sold, or null.
+ * rank (see RANKS and perk); and the boss (`milestone`) that must be down before it is sold, or null. A side ship (the
+ * side ships design) has a `side`, the only one that flies it (see flyable), and the `rank` with that side from which
+ * it is sold; the others have neither.
  */
 export const SHIPS = {
   wayfarer: {
@@ -122,7 +125,33 @@ export const SHIPS = {
         perk('hardlock', 'Hard lock', 'Lock-ons 25% faster; blasts 10% smaller.', [['secondaries.lock', 'mul', 0.75]], [['secondaries.blast', 'mul', 0.9]])],
     ],
   },
+  shepherd: { // the Compact's: its pack is sim/pack.js
+    name: 'Shepherd', role: 'Drone carrier', blurb: 'A broad ivory carrier with a pack of drones that go for whatever you fire at.',
+    side: 'compact', rank: 3,
+    speed: 1, turn: 1.05, boost: 1, hull: 0.9, shield: 1, fireRate: 1, range: 1, damage: 0.75,
+    slots: { secondary: [1, 2], module: [1, 2] }, signature: 'hangar', milestone: null,
+    traits: [{ id: 'dronebay', name: 'Drone bay', rule: 'A pack of six drones flies with you; a lost drone is rebuilt in 5 s, one at a time.', count: 6, rebuild: 5 }],
+    perks: [], // the side ships design's PR 2
+  },
+  ironclad: { // the Hegemony's: its turrets and broadsides are sim/batteries.js
+    name: 'Ironclad', role: 'Turret ship', blurb: 'A graphite battleship with bronze turrets on both flanks that fire on their own while you aim ahead.',
+    side: 'hegemony', rank: 3,
+    speed: 0.85, turn: 1, boost: 0.85, hull: 1.07, shield: 1, fireRate: 1, range: 1, damage: 0.76,
+    slots: { secondary: [1, 3], module: [1, 2] }, signature: 'mounts', milestone: null,
+    traits: [{ id: 'batteries', name: 'Flank batteries', rule: 'A turret on each flank fires on its own at enemies off your nose, and each flank looses a broadside when it is loaded.', count: 2 }],
+    perks: [
+      [perk('twinmounts', 'Twin mounts', 'Four turrets, two a flank; −45% turret damage, broadsides too.', [['turrets.count', 'set', 4]], [['turrets.damage', 'mul', 0.55]]),
+        perk('heavybore', 'Heavy bore', '+40% turret damage a slug; −25% turret fire rate.', [['turrets.bore', 'mul', 1.4]], [['turrets.rate', 'mul', 0.75]])],
+      [perk('widearcs', 'Wide arcs', 'Turrets and broadsides reach round to 5° off your nose and tail; −15% turret damage.', [['turrets.arc', 'set', 5]], [['turrets.damage', 'mul', 0.85]]),
+        perk('fasttraverse', 'Fast traverse', 'Turrets turn twice as fast; −15% turret damage.', [['turrets.traverse', 'mul', 2]], [['turrets.damage', 'mul', 0.85]])],
+      [perk('heavyvolley', 'Heavy volley', 'Five shells a turret in a broadside; a flank loads in 24 s.', [['turrets.volley.shells', 'set', 5]], [['turrets.volley.reload', 'set', 24]]),
+        perk('quickreload', 'Quick reload', 'A flank loads in 9 s; two shells a turret.', [['turrets.volley.reload', 'set', 9]], [['turrets.volley.shells', 'set', 2]])],
+    ],
+  },
 };
+
+/** The ships either side flies: the only ones a wingman, a squadron mate or the other side's pilots are given. */
+export const SHARED_SHIPS = Object.freeze(SHIP_IDS.filter((id) => !SHIPS[id].side));
 
 /** Ship `shipId`'s trait `traitId` (its rule and numbers), or null when it has none such. */
 export const traitOf = (shipId, traitId) => SHIPS[shipId].traits.find((t) => t.id === traitId) ?? null;
@@ -144,6 +173,8 @@ export const TRACKS = {
   workshop: { name: 'Workshop', blurb: '−5% module cooldowns per level.', step: -0.05 },
   baffles: { name: 'Baffles', blurb: '+0.5 s of cloak per level.', step: 0.5 },
   loaders: { name: 'Loaders', blurb: '−5% secondary recharge time per level.', step: -0.05 },
+  hangar: { name: 'Hangar', blurb: '+30% drone damage per level.', step: 0.3 },
+  mounts: { name: 'Mounts', blurb: "+30% turret damage per level, broadsides too.", step: 0.3 },
 };
 export const GUN_TRACKS = ['rate', 'range', 'damage'];
 const COMMON_TRACKS = ['hull', 'engines', 'boost', ...GUN_TRACKS];
@@ -158,7 +189,7 @@ export const PRICES = {
   unlock: {
     scatter: 500, rail: 700,
     // The new primaries (anyone's, each from its rank with the side you fly for): priced by rank as the side gear is.
-    needlegun: 500,
+    needlegun: 500, arccaster: 800, ricochet: 1000,
     swarm: 400, flak: 400, mines: 400, emp: 500, lance: 600,
     rapid: 400, bulwark: 500, nova: 700,
     repair: 400, overdrive: 500, drone: 600, flares: 450,
@@ -178,7 +209,7 @@ export const PRICES = {
     regrow: 900, acidspit: 1100, shed: 1300,
   },
   slot: { secondary: [600, 1400, 2200], module: [1000, 1800] }, // by the slots the ship has open: index 0 buys its second
-  ship: { interceptor: 1200, gunship: 1200, tendership: 1800, nightjar: 2200, mattock: 2600 },
+  ship: { interceptor: 1200, gunship: 1200, tendership: 1800, nightjar: 2200, mattock: 2600, shepherd: 3000, ironclad: 3000 },
   consumable: { repairkit: 150, shieldcell: 100, overcharge: 150, beacon: 250, decoy: 120, scanner: 120 }, // one, into the stock
 };
 
@@ -220,7 +251,8 @@ export function startingProgress(shipSeed) {
  * Progress reset to a fresh start in a new ship (`shipSeed`), keeping the encounters (and elites) you have defeated,
  * the mastery your ships earned, the side you fly for with every side's standing, and the war as it stands, and what you have
  * heard on the radio, none of which was bought; the consumables in stock go with the rest, and so does what you bought your squadron's pilots
- * (their `upgrades`; experience trained stays, as their experience).
+ * (their `upgrades`; experience trained stays, as their experience), and your creatures' hide and regrowth; the creatures
+ * stay.
  */
 export function resetProgress(progress, shipSeed) {
   return {
@@ -228,6 +260,7 @@ export function resetProgress(progress, shipSeed) {
     side: progress.side, standing: structuredClone(progress.standing), war: unboughtWar(structuredClone(progress.war)),
     defeated: { ...progress.defeated }, elites: { ...progress.elites }, sideDefeats: structuredClone(progress.sideDefeats),
     battlesWon: { ...progress.battlesWon }, heard: progress.heard,
+    ...(progress.brood && { brood: unboughtBrood(progress.brood) }), // a Bloom pilot's creatures (see brood.js)
   };
 }
 
@@ -328,7 +361,9 @@ export const standingOf = (progress, side) => (Object.hasOwn(progress.standing, 
  * else, or the side you already fly for, leaves the progress as it is.
  */
 export function chooseSide(progress, id) {
-  return PLAYABLE_SIDES.includes(id) && progress.side !== id ? { ...progress, side: id } : progress;
+  if (!PLAYABLE_SIDES.includes(id) || progress.side === id) return progress;
+  const next = { ...progress, side: id };
+  return flyable(next, next.ship) ? next : { ...next, ship: 'wayfarer' }; // a side ship stays behind
 }
 
 /** Ship `id`'s chosen perks, 'a' or 'b' for each rank it has reached (none for a ship with no mastery). */
@@ -339,7 +374,7 @@ export const perksOf = (progress, id) => (Object.hasOwn(progress.mastery, id) ? 
  * when that rank is not reached, the ship or the choice is unknown, or it is chosen already. Swapping is free.
  */
 export function choosePerk(progress, ship, rank, choice) {
-  const perks = SHIP_IDS.includes(ship) ? perksOf(progress, ship) : [];
+  const perks = SHIP_IDS.includes(ship) ? perksOf(progress, ship).slice(0, SHIPS[ship].perks.length) : [];
   if ((choice !== 'a' && choice !== 'b') || !Number.isInteger(rank) || rank < 1 || rank > perks.length || perks[rank - 1] === choice) return progress;
   const next = [...perks];
   next[rank - 1] = choice;
@@ -347,7 +382,7 @@ export function choosePerk(progress, ship, rank, choice) {
 }
 
 /** The perks ship `id` flies with: those chosen for each rank it has reached, if you own it (else none). */
-const chosenPerks = (progress, id) => (ownsShip(progress, id) ? perksOf(progress, id).map((c, i) => SHIPS[id].perks[i][c === 'b' ? 1 : 0]) : []);
+const chosenPerks = (progress, id) => (ownsShip(progress, id) ? perksOf(progress, id).slice(0, SHIPS[id].perks.length).map((c, i) => SHIPS[id].perks[i][c === 'b' ? 1 : 0]) : []);
 
 /** Apply a perk's edit (`[path, op, value]`, see perk) to ship record `record`, in place. */
 function applyEdit(record, [path, op, value]) {
@@ -374,7 +409,7 @@ export function mergeProgress(saved, shipSeed) {
   }
   const fleet = mergeFleet(src);
   const seed = isU32(src.shipSeed) ? src.shipSeed : shipSeed;
-  return {
+  const merged = {
     credits: cleanAmount(src.credits),
     best: cleanAmount(src.best),
     shipSeed: seed,
@@ -392,6 +427,10 @@ export function mergeProgress(saved, shipSeed) {
     battlesWon: mergeBattlesWon(src.battlesWon),
     heard: mergeHeard(src.heard),
   };
+  const brood = mergeBrood(src.brood, seed); // none until a Bloom pilot has flown or picked one
+  if (brood) merged.brood = brood;
+  if (!flyable(merged, merged.ship)) merged.ship = 'wayfarer';
+  return merged;
 }
 
 /** The fleet battles won from whatever was saved: by a known side, whole counts above 0, else none. */
@@ -469,6 +508,9 @@ function quote(progress, purchase) {
   if (kind === 'ship') {
     if (!SHIP_IDS.includes(id)) return { reason: 'unknown' };
     if (ownsShip(progress, id)) return { reason: 'owned' };
+    const { side, rank } = SHIPS[id];
+    if (side && progress.side !== side) return { reason: 'side' };
+    if (side && standingRank(standingOf(progress, side)) < rank) return { reason: 'rank' };
     return milestoneMet(progress, id) ? { price: PRICES.ship[id] } : { reason: 'milestone' };
   }
   if (kind === 'consumable') return CONSUMABLE_IDS.includes(id) ? { price: PRICES.consumable[id] } : { reason: 'unknown' };
@@ -524,9 +566,17 @@ export function buy(progress, purchase) {
   return { ok: true, progress: next };
 }
 
-/** Fly an owned ship; anything else leaves the progress as it is. */
+/** Whether you can fly ship `id` now: you own it, and it is not a side ship of a side you do not fly for. */
+export function flyable(progress, id) {
+  return ownsShip(progress, id) && (!SHIPS[id].side || SHIPS[id].side === progress.side);
+}
+
+/** The ships the dock lists: the shared ones, the side you fly for's own, and any side ship you own. */
+export const listedShips = (progress) => SHIP_IDS.filter((id) => !SHIPS[id].side || SHIPS[id].side === progress.side || ownsShip(progress, id));
+
+/** Fly a ship you can (see flyable); anything else leaves the progress as it is. */
 export function chooseShip(progress, id) {
-  return ownsShip(progress, id) && progress.ship !== id ? { ...progress, ship: id } : progress;
+  return flyable(progress, id) && progress.ship !== id ? { ...progress, ship: id } : progress;
 }
 
 /** Whether item `id` can be armed: owned, and not side gear of a side other than the one you fly for (none included). */
@@ -614,7 +664,7 @@ export function shipStats(progress, id = progress.ship) {
   const lift = (track) => 1 + gain(track);
   const trait = (traitId) => traitOf(id, traitId);
   const reach = trait('longreach')?.reach ?? 1;
-  const relay = trait('relay'), shade = trait('shade'), quartermaster = trait('quartermaster');
+  const relay = trait('relay'), shade = trait('shade'), quartermaster = trait('quartermaster'), bay = trait('dronebay'), guns = trait('batteries');
   const record = {
     id, seed: progress.shipSeed, side: progress.side,
     bars: progress.war?.beaten?.length ?? 0, // the nemeses you have finished, a bar each on the hull (story.js; see playerlook.js)
@@ -645,6 +695,10 @@ export function shipStats(progress, id = progress.ship) {
     warpRepair: trait('patchwork')?.repair ?? WARP_REPAIR,
     carry: quartermaster ? { kinds: quartermaster.kinds, each: quartermaster.each } : CARRY,
     kinds: Object.fromEntries(KINDS.map((kind) => [kind, 1])),
+    pack: bay ? { count: bay.count, rebuild: bay.rebuild, damage: lift('hangar') } : null, // the drones (sim/pack.js); no gun track raises them
+    // The flank turrets (sim/batteries.js), no gun track raising them: `damage` of a slug and a shell, `bore` a slug's alone,
+    // `arc` the degrees they stop short of your nose and tail, `traverse` degrees a second, and each flank's volley.
+    turrets: guns ? { count: guns.count, damage: lift('mounts'), bore: 1, rate: 1, arc: 20, traverse: 120, volley: { shells: 3, reload: 15 } } : null,
   };
   for (const p of chosenPerks(progress, id)) for (const edit of [...p.gain, ...p.cost]) applyEdit(record, edit);
   if (progress.side) for (const edit of SIDES[progress.side].refit) applyEdit(record, edit);

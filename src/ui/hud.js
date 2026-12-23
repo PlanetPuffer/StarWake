@@ -19,9 +19,9 @@
 // legend of the sides in the sector. An enemy's edge arrow, the target's bracket and a scan's ring wear its side's
 // mark (see sidemarks.js): whose it is, while its lights say what it does.
 import * as THREE from 'three';
-import { SQUAD, breaks } from '../sim/squad.js';
+import { fallingBack } from '../sim/squad.js';
 import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs, spitTell } from '../sim/ai.js';
-import { ITEMS } from '../sim/arsenal.js';
+import { ITEMS, itemFor } from '../sim/arsenal.js';
 import { overcharge } from '../sim/weapons.js';
 import { SHIPS } from '../sim/progress.js';
 import { MAX_FLIGHT } from '../sim/sectormix.js';
@@ -43,6 +43,7 @@ import { BOSS_NAMES, CAPITAL_NAMES, arrivalGoal, clock, createBoard, fitLog, lat
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
+import { BROOD_SIZE } from '../sim/brood.js';
 import { MAX_WING } from '../sim/wing.js';
 import { createBlips, createLinks, radarBlips, radarLinks } from './radarmodel.js';
 import { createRadar } from './radar.js';
@@ -171,6 +172,9 @@ export function chargeState(s) {
   return { charge: Math.min(1, s.chargeT / s.stats.chargeTime), over, charged: s.chargeT >= s.stats.chargeTime, full: over >= 1 };
 }
 
+/** How warm your Beam carbine is, 0 to 1, for its bar; null when your primary is another gun. */
+export const warmthOf = (player) => (player.primary.id === 'beamcarbine' ? player.primary.ramp : null);
+
 /** One row per equipped secondary for the HUD panel: its key, name, charges and recharge progress (1 when full). */
 export function secondaryRows(player) {
   return player.secondaries.map((s, i) => ({
@@ -209,6 +213,22 @@ export function moduleRows(player) {
   const rows = player.modules.map((m) => row(m, MODULE_ACTIONS[m.slot]));
   if (player.ability) rows.push(row(player.ability, 'ability'));
   return rows;
+}
+
+/**
+ * The Shepherd's drone pips, or null on any other ship: one per drone of its bay, `true` while it is out, and `next` the
+ * share rebuilt of the one the bay is building (0 with none lost).
+ */
+export function packPips(sim) {
+  const stats = sim.ship.pack;
+  if (!stats) return null;
+  const { drones, rebuild } = sim.pack;
+  return { out: drones.slice(0, stats.count).map((d) => d.alive), next: rebuild > 0 ? 1 - rebuild / stats.rebuild : 0 };
+}
+
+/** The Ironclad's broadside pips, one a flank (left, right): the share of each's next volley loaded; null on any other ship. */
+export function volleyPips(sim) {
+  return sim.ship.turrets ? sim.batteries.flanks.map((f) => f.load) : null;
 }
 
 /** What the module row is built from; it is rebuilt only when this changes (states and timers are drawn every frame). */
@@ -262,7 +282,7 @@ export const MODULE_ICONS = {
  * shows its icon, MODULE_ICONS, instead). Its full name is the chip's title.
  */
 export const KIT_ABBR = Object.freeze({
-  pulse: 'PLS', scatter: 'SCAT', rail: 'RAIL', needlegun: 'NDL', beamcarbine: 'BEAM', massdriver: 'MASS', acidsprayer: 'ACID', sporepod: 'SPOR',
+  pulse: 'PLS', scatter: 'SCAT', rail: 'RAIL', needlegun: 'NDL', arccaster: 'ARC', ricochet: 'RICO', beamcarbine: 'BEAM', massdriver: 'MASS', acidsprayer: 'ACID', sporepod: 'SPOR',
   seeker: 'SEEK', penetrator: 'PEN', swarm: 'SWRM', lance: 'LNCE', flak: 'FLAK', mines: 'MINE', emp: 'EMP', siegemortar: 'MORT',
   standard: 'STD', rapid: 'RPD', bulwark: 'BULW', nova: 'NOVA', refractor: 'REFR',
 });
@@ -285,9 +305,9 @@ export function kitChips(ship) {
 }
 
 /** One row per consumable kind carried, in carry order: its id, name, count, whether it is out and whether F uses it. */
-export function consumableRows(player) {
+export function consumableRows(player, side = null) {
   return player.consumables.map((c, i) => ({
-    id: c.id, name: ITEMS[c.id].name.toUpperCase(), count: c.count, out: c.count === 0, selected: i === player.pick,
+    id: c.id, name: itemFor(c.id, side).name.toUpperCase(), count: c.count, out: c.count === 0, selected: i === player.pick,
   }));
 }
 
@@ -914,10 +934,23 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
 const STEP_ASKS = Object.freeze({
   shield: () => 'BREAK THE SHIELD', batteries: () => 'SILENCE THE BATTERIES', coolant: () => 'CUT THE COOLANT',
   control: () => 'KNOCK OUT ITS FIRE CONTROL', bay: (total) => (total > 1 ? 'WRECK ITS BAYS' : 'WRECK ITS BAY'),
+  root: () => 'BURN THE ROOT',
 });
 /** A step's name under the goal line (a Bastion's bays are its hangars). */
-const STEP_NAMES = Object.freeze({ shield: 'SHIELD', batteries: 'BATTERIES', coolant: 'COOLANT', control: 'FIRE CONTROL', bay: 'BAY' });
-const stepName = (id, total, design) => (id === 'bay' ? `${design === 'bastion' ? 'HANGAR' : 'BAY'}${total > 1 ? 'S' : ''}` : STEP_NAMES[id]);
+const STEP_NAMES = Object.freeze({ shield: 'SHIELD', batteries: 'BATTERIES', coolant: 'COOLANT', control: 'FIRE CONTROL', root: 'ROOT', bay: 'BAY' });
+/** What a design's bays are called. */
+const BAY_NAMES = Object.freeze({ meridian: 'BAY', bastion: 'HANGAR', hiveark: 'SAC' });
+/** The Hive-ark's own words for the steps and parts the capitals share (see hiveark.js). */
+const HIVE_WORDS = Object.freeze({
+  asks: Object.freeze({ shield: 'TEAR OUT ITS GLANDS', control: 'KILL ITS NERVE KNOT', bay: 'BURST ITS SACS' }),
+  steps: Object.freeze({ shield: 'GLANDS', control: 'NERVE KNOT' }),
+  marks: Object.freeze({ emitter: 'VEIL GLAND', firenode: 'NERVE KNOT', forge: 'HEART', engine: 'BLADDER' }),
+  next: Object.freeze({ emitter: 'GLAND', firenode: 'KNOT', bay: 'SAC', engine: 'BLADDER' }),
+});
+const stepName = (id, total, design) => {
+  if (id === 'bay') return `${BAY_NAMES[design]}${total > 1 ? 'S' : ''}`;
+  return (design === 'hiveark' && HIVE_WORDS.steps[id]) || STEP_NAMES[id];
+};
 
 /**
  * A capital raid's goal line from `raid` (the sim's raidStatus), '' with none: the section, the one job there and, of
@@ -928,8 +961,10 @@ export function raidGoal(raid) {
   if (raid.finisher && !raid.finisher.over) return finisherGoal(raid.finisher);
   if (raid.finisher?.over === 'finished') return `${CAPITAL_NAMES[raid.design]} BREAKING UP`;
   if (raid.crippled || !raid.job) return `${CAPITAL_NAMES[raid.design]} CRIPPLED`;
-  const { name, id, down, total } = raid.job;
-  return `${name} · ${STEP_ASKS[id](total)}${total > 1 ? ` · ${down} OF ${total}` : ''}`;
+  const { name, id, down, total, waiting } = raid.job;
+  if (waiting) return `${name} · ITS SACS ARE GROWING BACK`;
+  const asks = (raid.design === 'hiveark' && HIVE_WORDS.asks[id]) || STEP_ASKS[id](total);
+  return `${name} · ${asks}${total > 1 ? ` · ${down} OF ${total}` : ''}`;
 }
 
 /**
@@ -953,6 +988,7 @@ export function nextGoal(part, job = nextJob(part)) {
 /** A raid's finisher's goal line (see finisher.js): the rings broken and the run's clock, or how the forge is hurt. */
 function finisherGoal({ kind, broken, run }) {
   if (kind === 'forge') return 'THE FORGE · HIT IT FROM INSIDE';
+  if (kind === 'maw') return 'THE MAW · HIT ITS HEART FROM CLOSE';
   const done = `${broken.filter(Boolean).length} OF ${broken.length}`;
   return run === null ? `THE RING RUN · FOLLOW THE LIGHT · ${done}` : `THE RING RUN · ${done} · ${clock(run)}`;
 }
@@ -968,8 +1004,8 @@ export function raidSteps(raid) {
 }
 
 /** What a marked part is called (see capitalraid.js raidMarks). */
-const MARK_NAMES = Object.freeze({ emitter: 'EMITTER', terracegun: 'BATTERY', coolant: 'COOLANT LINE', firenode: 'FIRE CONTROL', coupling: 'COUPLING', forge: 'FORGE' });
-const markName = (part, design) => MARK_NAMES[part.role] ?? (design === 'bastion' ? 'HANGAR' : 'BAY');
+const MARK_NAMES = Object.freeze({ emitter: 'EMITTER', terracegun: 'BATTERY', coolant: 'COOLANT LINE', firenode: 'FIRE CONTROL', coupling: 'COUPLING', forge: 'FORGE', root: 'ROOT' });
+const markName = (part, design) => (design === 'hiveark' && HIVE_WORDS.marks[part.role]) || (MARK_NAMES[part.role] ?? BAY_NAMES[design]);
 
 /** Where on its ship a part stands, for one you cannot see: by the way it faces in the ship's frame (its bow is -z). */
 export function markSide(part) {
@@ -991,13 +1027,13 @@ export function markLabel(part, distance, engaged, hidden = false) {
 
 /** What breaking the part marked NEXT gives, by its role. */
 const GIVES = Object.freeze({ emitter: 'OPENS THIS SECTION', terracegun: 'OPENS THIS SECTION', coolant: 'OPENS THIS SECTION',
-  firenode: 'SILENCES ITS GUNS', bay: 'FEWER SHIPS', engine: 'WEAKER BROADSIDES' });
+  firenode: 'SILENCES ITS GUNS', bay: 'FEWER SHIPS', engine: 'WEAKER BROADSIDES', root: 'THE SACS STAY GONE' });
 /** What a part marked NEXT is called, short. */
-const NEXT_NAMES = Object.freeze({ emitter: 'EMITTER', terracegun: 'BATTERY', coolant: 'COOLANT LINE', firenode: 'NODE', bay: 'BAY', engine: 'ENGINE' });
+const NEXT_NAMES = Object.freeze({ emitter: 'EMITTER', terracegun: 'BATTERY', coolant: 'COOLANT LINE', firenode: 'NODE', bay: 'BAY', engine: 'ENGINE', root: 'ROOT' });
 
 /** The NEXT mark's two lines: how far off it is (and, `hidden`, where on its ship), over what it is and what it gives. */
 export function nextLabel(part, distance, hidden = false) {
-  return { text: `NEXT ${Math.round(distance)}${hidden ? ` · ${markSide(part)}` : ''}`, sub: `${NEXT_NAMES[part.role]} · ${GIVES[part.role]}` };
+  return { text: `NEXT ${Math.round(distance)}${hidden ? ` · ${markSide(part)}` : ''}`, sub: `${(part.mount?.host?.design === 'hiveark' && HIVE_WORDS.next[part.role]) || NEXT_NAMES[part.role]} · ${GIVES[part.role]}` };
 }
 
 /** A raid mark's label: its line's height in a window's keeping clear (its type as wide as a name's, LABEL_CHAR), how far it steps to get clear, and how many times. */
@@ -1155,26 +1191,26 @@ function theirsIn(d) {
 
 /**
  * A squadron duel's two bars once their squadron is in (see duelfight.js), else null: `{ ours, theirs }`, each side's
- * `name`, its nerve's share `hull` (it breaks at half), its `state` (how many it has left, and how near it is to
- * breaking: NEAR BREAKING when one more shot down would do it) and its `pilots`, `{ name, state }`: 'in', 'leaving' or
- * 'gone'.
+ * `name`, its nerve's share `hull` and the share it breaks at, `mark` (0: only with nobody left), its `state` (how
+ * many it has left, and how near it is to breaking: NEAR BREAKING when one more shot down would do it) and its `pilots`, `{ name, state }`: 'in', 'back'
+ * (fallen back, still in it), 'leaving' or 'gone'.
  */
 export function duelBars(sim) {
   const d = sim.duel;
   if (!d?.theirs) return null;
   const bar = (name, side, pilots, held) => {
-    const left = pilots.filter((p) => p.state === 'in').length;
-    const near = side.nerve < side.size && breaks(side.nerve - SQUAD.loss, side.size); // one more lost would do it
+    const left = pilots.filter((p) => p.state === 'in' || p.state === 'back').length;
+    const near = side.nerve < side.size && (left === 1 || side.rules.breaks(side.nerve - side.rules.loss, side.size)); // one more lost would do it, or their last still in
     // A side that won jumps too (see duelfight.js), and held: its flag is no break.
-    return { name, hull: side.size > 0 ? Math.max(0, side.nerve / side.size) : 0, pilots, state: held ? 'HELD' : side.broken ? 'BROKEN' : `${left} LEFT${near ? ' · NEAR BREAKING' : ''}` };
+    return { name, hull: side.size > 0 ? Math.max(0, side.nerve / side.size) : 0, mark: side.size > 0 ? side.rules.last(side.size) / side.size : 0, pilots, state: held ? 'HELD' : side.broken ? 'BROKEN' : `${left} LEFT${near ? ' · NEAR BREAKING' : ''}` };
   };
-  const stateOf = (ship, leaving) => (!ship?.alive ? 'gone' : leaving ? 'leaving' : 'in');
+  const stateOf = (ship, leaving, back) => (!ship?.alive ? 'gone' : leaving ? 'leaving' : back ? 'back' : 'in');
   return {
     ours: bar('YOUR SQUADRON', d.ours, d.mates.map((m) => {
       const w = sim.wing.find((s) => s.mate?.id === m.id);
-      return { name: m.callsign, state: stateOf(w, w?.leaving) };
+      return { name: m.callsign, state: stateOf(w, w?.leaving, fallingBack(d.ours, m.id)) };
     }), false),
-    theirs: bar('THEIRS', d.theirs, d.foes.map((p, i) => ({ name: p.callsign, state: stateOf(d.squad.ships[i], d.theirs.leaving.has(d.squad.ships[i].id)) })), d.over === 'lost'),
+    theirs: bar('THEIRS', d.theirs, d.foes.map((p, i) => ({ name: p.callsign, state: stateOf(d.squad.ships[i], d.theirs.leaving.has(d.squad.ships[i].id), fallingBack(d.theirs, d.squad.ships[i].id)) })), d.over === 'lost'),
   };
 }
 
@@ -1502,7 +1538,7 @@ export function createHud(root) {
   }));
   // Each wingman: an open azure chevron over it with its callsign in view (an elite's doubled), an azure edge arrow
   // out of it. Its kit is the roster's, never over the ship.
-  const wingMarks = Array.from({ length: MAX_WING }, () => {
+  const wingMarks = Array.from({ length: MAX_WING + BROOD_SIZE }, () => { // a brood flies beside a beacon's wing
     const mark = svg('g', { class: 'wing-mark' }, overlay);
     svg('polyline', { points: '-8,-4 0,4 8,-4' }, mark);
     const second = svg('polyline', { points: '-8,-9 0,-1 8,-9' }, mark);
@@ -1587,8 +1623,8 @@ export function createHud(root) {
     const name = el('span', 'battle-name', head), state = el('span', 'battle-state', head);
     const track = el('div', 'battle-track', box);
     const fill = el('div', 'battle-hull', track);
-    el('div', 'duel-break', track); // a duel's side breaks at half
-    return { box, name, state, fill, who: el('div', 'duel-who', box), broadside: el('div', 'battle-broadside', box), count: broadsideCounter(), standing: 0 };
+    const mark = el('div', 'duel-break', track); // where a duel's side breaks
+    return { box, name, state, fill, mark, who: el('div', 'duel-who', box), broadside: el('div', 'battle-broadside', box), count: broadsideCounter(), standing: 0 };
   };
   const battleOurs = battleSide('ours'), battleTheirs = battleSide('theirs');
   let next = null; // the part a fleet battle marks NEXT (see battlenext.js)
@@ -1709,6 +1745,42 @@ export function createHud(root) {
   const kitRow = el('div', 'kit-row', bay);
   const supplyBar = el('div', 'supplies', kitRow);
   const moduleBar = el('div', 'modules', kitRow);
+  const packBar = el('div', 'pack', kitRow);
+  packBar.title = 'DRONES';
+  let packUi = [];
+  const volleyBar = el('div', 'volley', kitRow);
+  volleyBar.title = 'BROADSIDE';
+  const volleyUi = [el('i', 'volley-pip', volleyBar), el('i', 'volley-pip', volleyBar)];
+  function updateVolley(sim) {
+    const loads = volleyPips(sim);
+    setHidden(volleyBar, !loads);
+    loads?.forEach((load, i) => {
+      volleyUi[i].classList.toggle('on', load >= 1);
+      volleyUi[i].style.setProperty('--built', load.toFixed(2));
+    });
+  }
+  function updatePack(sim) {
+    const rows = packPips(sim);
+    setHidden(packBar, !rows);
+    if (!rows) return;
+    if (packUi.length !== rows.out.length) {
+      packBar.replaceChildren();
+      packUi = rows.out.map(() => el('i', 'pack-pip', packBar));
+    }
+    const building = rows.out.indexOf(false); // the bay builds the first lost
+    rows.out.forEach((out, i) => {
+      packUi[i].classList.toggle('on', out);
+      packUi[i].style.setProperty('--built', i === building ? rows.next.toFixed(2) : '0');
+    });
+  }
+  const warmRow = el('div', 'warm-row', bay); // the beam carbine's warmth, over the secondaries
+  el('span', 'sec-name', warmRow, 'BEAM');
+  const warmFill = el('span', 'sec-fill', el('span', 'sec-bar', warmRow));
+  function updateWarmth(player) {
+    const warm = warmthOf(player);
+    setHidden(warmRow, warm === null);
+    if (warm !== null) warmFill.style.transform = `scaleX(${warm.toFixed(3)})`;
+  }
   const panel = el('div', 'secondaries', bay);
   let shownLayout = '';
   let panelRows = [];
@@ -1766,8 +1838,8 @@ export function createHud(root) {
   let shownSupplies = '';
   let supplyUi = [];
   let supplyNext = null;
-  function updateSupplies(player) {
-    const rows = consumableRows(player);
+  function updateSupplies(player, side) {
+    const rows = consumableRows(player, side);
     const layout = consumableLayout(rows);
     if (layout !== shownSupplies) {
       shownSupplies = layout;
@@ -1881,6 +1953,10 @@ export function createHud(root) {
     show(message) {
       messages.show(message);
       if (message?.reticle?.flash) restart(gauges.querySelector('.g-shield'), 'gauge-flash');
+    },
+    /** A close scatter kill gave the boost back: its gauge flashes. */
+    boostRefill() {
+      restart(gauges.querySelector('.g-boost'), 'gauge-refill'); // not gauge-flash, the shield's red warning
     },
     /** A debug key's word, small and dim under the FPS. */
     debug(text) {
@@ -1997,6 +2073,9 @@ export function createHud(root) {
           setText(side.state, b.state);
           side.fill.style.transform = `scaleX(${b.hull.toFixed(4)})`;
           if (duel) {
+            const at = side === battleOurs ? b.mark : 1 - b.mark; // theirs fills from the right
+            if (side.at !== at) side.mark.style.left = `${(100 * (side.at = at)).toFixed(1)}%`;
+            setHidden(side.mark, b.mark === 0); // a side of four or fewer fights till nobody is left: no point to mark
             setText(side.broadside, '');
             const key = b.pilots.map((q) => `${q.name} ${q.state}`).join();
             if (side.shown === key) continue; // rebuilt only as someone leaves
@@ -2343,8 +2422,11 @@ export function createHud(root) {
       }
 
       updatePanel(p);
+      updateWarmth(p);
       updateModules(p);
-      updateSupplies(p);
+      updatePack(sim);
+      updateVolley(sim);
+      updateSupplies(p, sim.ship?.side);
       updateRoster(sim);
       cloakTint.classList.toggle('on', p.cloaked);
       ionStatic.classList.toggle('on', sim.twist === 'ion' && p.alive);

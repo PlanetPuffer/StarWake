@@ -429,7 +429,7 @@ test('the Shop opens on your side\'s category: a rail of categories, one pressed
   assert.deepEqual(root.querySelectorAll('.shop-cat').map((b) => b.dataset.cat), ['side', 'ships', 'upgrades', 'weapons', 'defence', 'consumables']);
   assert.equal(cat('side').getAttribute('aria-pressed'), 'true');
   assert.deepEqual(root.querySelectorAll('.shop-group').map((h) => h.textContent), ['Your side', 'Your ship', 'Arsenal']);
-  assert.ok(rows().length > 0 && rows().every((r) => r.querySelector('.shop-pick').dataset.pick.startsWith('item:')), 'only gear and abilities');
+  assert.ok(rows().length > 0 && rows().every((r) => /^item:|^ship:shepherd$/.test(r.querySelector('.shop-pick').dataset.pick)), 'only gear, abilities and the side\'s ship');
   assert.ok(root.querySelector('.rank-track'), 'the rank track over them');
   cat('weapons').click();
   assert.equal(cat('weapons').getAttribute('aria-pressed'), 'true');

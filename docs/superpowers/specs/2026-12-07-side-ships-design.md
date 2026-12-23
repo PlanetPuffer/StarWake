@@ -304,3 +304,178 @@ the worst sector of each, every perk choice, and the six ships' bands; `tests/cu
   bands allow because it cannot see their slowness. Whether to measure them, or teach the model speed and turn, is
   still open.
 - **Nobody else flies them for now** (§5), and **no Bloom ship** until it is specced.
+
+## Built
+
+### PR 1: the side-only rule and the Shepherd (2026-12-23)
+
+Built as §11 lists for PR 1: the rule (§1) and saves (§7); `SHARED_SHIPS` (§5); the dock, sheet and HUD (§6); the
+Shepherd with its trait, Hangar track, simple pack (`src/sim/pack.js`, drawn by `src/render/pack.js`), the module's
+drone folded in, and its look (§4); the harness's `ship` option, pack term, band and parity tests, and
+`tests/tools/sideships.mjs` (§10). No perks (PR 2), no Ironclad (PR 3). No key; prices as written.
+
+**What had moved since 7 December, and how it was read**
+
+- **Quality** (§8 names Low, Medium and High): the game has Low and High. Low draws the drones' bodies; High their
+  glows and short trails. At most three draw calls; the number of drones never changes.
+- **The dock** (§6) is now a Shop, a Loadout page with the ship in its bay, Encounters and War. The Shepherd's card is
+  in the Shop under your side and under Ships; the Loadout page shows its sheet. The six ships' stat bars and fleet
+  averages are unchanged.
+- **Wingmen, calls for help, trust, calling home, squadron duels**: the drones are not in the wing, so none of these
+  counts them, and they have no voices. Their hits are your hits: one on a mate's attacker answers the call for help,
+  and the trust it earns, as your own shot would.
+- **A rival who calls you out one on one, or asks for quarter** (rival flights): the pack attacks nothing while you
+  are one on one, nor a ship that is yours to answer, and a drone bolt already flying does not hurt it. It comes home
+  to circle. Your own guns settle it either way, by your choice.
+- **Fleet battles**: a drone's bolt is your shot, so it does half to a capital's parts as yours does.
+- **Cloak**: firing ends your cloak, so "hold fire cloaked" seldom arises.
+- **Flames, speed, colours**: the engines take flames by their size; the drones fly at 1.4 times your top speed, or
+  your own speed when you go faster; the hull is ivory with azure stripes, the Compact's medium colours.
+
+**Where the build departs from the design**
+
+- **A drone's damage is 1.1, not 5.5** (times the Hangar track). A drone leads its target with no hand's error and
+  fires whichever way it faces, so in the sim at 5.5 the pack did 57 to 82 per cent of the damage that landed: a second
+  squadron. At 1.1 it does about a quarter of it at good hands, the model's share (below). The model keeps 5.5, the
+  share that lands (0.3) and the share of a sector the pack is out (0.85), because its gun lands every shot and the
+  pack's term is its worth beside that gun (a drone bolt worth five of the game's, `PACK.worth`, so a change to
+  the game's figure moves the bands). Sim figures for the pack: out 0.81 to 1.00 of the time in the waves; lands
+  0.06 to 0.19 of its full fire in waves and squadron sectors, up to 0.31 in a duel.
+- The drone's radius (0.55) is a constant of its own, not a role's entry in `ROLE_RADIUS`: it is not a ship.
+
+**Measured** (`node tests/tools/sideships.mjs sim`, five seeds, scripted hands, both ships maxed, the Compact's
+Wayfarer beside the Shepherd; seconds to clear, good hands; "pack" is its share of the bolt damage landed)
+
+| Fight | Wayfarer | Shepherd | Pack | Taken a minute (W / S) |
+|---|---|---|---|---|
+| Waves, sector 4 / 8 / 12 | 324 / 377 / 448 | 301 / 311 / 340 | 28 / 29 / 26% | 164, 179, 141 / 217, 186, 163 |
+| Squadron, three wingmen, 4 / 8 / 12 | 169 / 206 / 249 | 119 / 178 / 188 | 27 / 27 / 25% | 109, 101, 147 / 133, 84, 126 |
+| Squadron, no wingmen, 4 / 8 / 12 | 204 / 493 / 403 | 242 / 336 / 287 | 30 / 26 / 26% | 96, 122, 161 / 120, 138, 182 |
+| Boss, carrier / Dreadnought, 8 | 282 / 107 | 305 / 125 | 15 / 22% | 347, 312 / 449, 345 |
+| Squadron duel, 8 | 92 | 62 | 41% | 268 / 199 |
+
+At average hands the pack's share is 33 to 38% in waves and squadron sectors, 23 to 28% against a boss and 58% in a
+duel. The unfinished runs (of five) count at the 600 s cap or, for a boss, at the time fought.
+
+**Open with the owner**: in a squadron duel the pack lands 41% of the damage at good hands and 58% at average, more
+than your own gun; and in the sim the Shepherd clears most waves and squadron sectors and duels sooner than the
+Wayfarer (slower at bosses), though the model rates them even.
+
+**Bands**: every band of `tests/curve.test.js` and `tests/squadbands.js` holds for the Shepherd at rank 3's lift with
+no perks, unchanged. Parity: ×0.995 of the Compact's Wayfarer, as the design's table.
+
+### PR 3: the Ironclad (2026-12-23)
+
+Built as §11 lists for PR 3: the ship, its Mounts track and its price; the flank batteries in a module of their own
+(`src/sim/batteries.js`, the world's only hook), their mounts the ship's own pivots; the six perks; the look (§4); the
+two flank pips (§6); the turret and broadside terms, a band test for each perk choice and the parity test (§10). No new
+key. Arcs, reach, traverse, reloads, ranges and price as written; what changed is below, the first of it the owner's to
+approve.
+
+**What had moved since 7 December, and how it was read**
+
+- **Quality** (§8): Low and High. Low draws no turret muzzle flash.
+- **The dock** (§6): the card is in the Shop under your side and under Ships; the Loadout page shows its sheet.
+- **Honest targeting**: a turret or broadside takes only what can be hurt now and from where the ship is: not a shut,
+  shielded, jammed or domed part, not a sealed boss hull, not a part facing away, nothing hidden in a storm or behind a
+  body, a hull or solid ground, nothing latched on your own hull. A broadside cut short by a hold is over.
+- **A rival who asks for quarter or calls you out one on one**: the batteries attack nothing while you are one on one,
+  nor a ship that is yours to answer, and a slug or shell already flying does not hurt it.
+- **Squadron duels**: a slug or shell is your hit.
+- **Fleet battles**: your fire does half to a capital's parts, the batteries' with it.
+- **Capital raids**: their hits are yours, so they can wake a section on their own.
+- **Cloak and hangar**: nothing fires while you are cloaked, landing or arriving (the flanks still load), and a change of
+  ship in a hangar starts the batteries afresh.
+- **The Shift brake** and a siege lock change nothing for the turrets.
+
+**Where the build departs from the design**
+
+- **The batteries fire energy, not kinetic slugs and explosive shells** (§3 approved those: **this is the owner's to
+  approve**). Kinetic is worth 0.64 of energy against a raid's fighters and 0.84 in the space before it, explosive 0.63
+  and 0.77, so the step into the harder sector was taller than the bands allow, and no number of the ship's mended it
+  (within the raid's 8% only with the batteries at a tenth of their damage or less). Both had to change: turrets alone
+  left the raid step at 8.6%, shells alone at 11.0%. In the Hegemony's amber, one fat charge at a time with a low thud.
+- **The ship**: turn **1**, not 0.8 (fights did not finish: below); hull **1.07**, not 1.1, and primary damage **0.76**,
+  not 0.75 (the two figures left over once the kind changed: a kill time of 2.01 against 2 and one perk choice 3.7%
+  from the side's best ship against 3.5%). Speed and boost stay 0.85.
+- **A turret fires one charge a second of 15, not 1.5 of 16, at 600, and a shell does 28, not 45** (times Mounts and
+  perks), in a cone of 7° and 12°. The design gave turrets no aim error; a turret leads its target with no hand's error,
+  and at the design's figures the batteries did more than your gun in places. The model keeps the same damage a second
+  and, within a point, the same shell (`BATTERIES.worth` 1.6 on the game's) as the pack's term does.
+- **The hull is lit**: its graphite gives off its paint up to a floor and is painted, not metal, as a ground target's is
+  (`lifted`), so it reads in shade.
+- **A charge's life comes from the turrets' reach** (1.3 s), not the gun's bolt life, and a charge a mirror plate turns
+  back is drawn in the enemy's colour.
+- **The model's three terms were left as designed**: the build holds the batteries' *share* of the damage near the
+  model's quarter instead, since the hands land little of their own gun. In the sim's waves slugs land 1 to 4 per cent
+  of their full fire (`lands` 0.3) and a shell 7 to 17 per cent of its damage (`catches` 0.5).
+- **A shell is a flak shell** (it bursts beside the first enemy it passes): a plain lobbed shell flies over ships.
+- The model's armed cost no longer takes your gun's losses off the pack's figure (what fires by itself lands whatever
+  your hand does); no parity figure of the Shepherd's moved by it, and one band figure by 0.001 (`back`, 0.945 to 0.944,
+  away from its limit).
+
+**Bands**: every band holds, none changed. The five that failed with kinetic fire, and what they are now (no perks,
+rank 3, maxed):
+
+| Figure (limit) | Was | Now | Hegemony's Wayfarer |
+|---|---|---|---|
+| Step from the Compact's space into its capital raid, sector 8 (8%) | 12.6% | 7.3% | 7.4% |
+| Step from a border into an intercept, worst (23%) | 25.5% | 21.6% | 21.9% |
+| Intercept in open space, kill time, sector 15 (2.2; 2 to sector 12) | 2.30 | 2.17 (1.99 at 12) | 2.18 (2.00 at 12) |
+| Step from your space into a defence, sector 7 (8%) | just over 8.0% | just under 8.0% | just under 8.0% |
+| Step over a fleet battle into a defence, 3 wingmen (23%) | 24.7% | 21.9% | 22.0% |
+
+Parity with the Nightjar (±3.5%): ×1.005 with no perks, ×1.002 to ×1.032 with them.
+
+**Measured** (`node tests/tools/sideships.mjs sim --ship ironclad` and `--ship shepherd`, scripted hands, both ships of
+each pair geared to the hands; 8 seeds at good hands, 5 at average and weak; before the Arc caster's merge)
+
+Share of the damage that fires by itself (of the bolts and broadside shells that land; your missiles are not counted),
+per cent, good / average / weak hands:
+
+| Fight | Ironclad | Shepherd |
+|---|---|---|
+| Waves, sector 4 | 18 / 23 / 29 | 31 / 37 / 58 |
+| Waves, sector 8 | 22 / 24 / 43 | 30 / 34 / 53 |
+| Waves, sector 12 | 29 / 24 / 46 | 28 / 37 / 60 |
+| Squadron, three wingmen, 4 | 13 / 15 / 35 | 31 / 33 / 49 |
+| Squadron, three wingmen, 8 | 20 / 26 / 35 | 29 / 36 / 47 |
+| Squadron, three wingmen, 12 | 18 / 22 / 34 | 28 / 36 / 47 |
+| Squadron, no wingmen, 4 | 19 / 22 / 32 | 33 / 38 / 54 |
+| Squadron, no wingmen, 8 | 26 / 34 / 40 | 28 / 38 / 67 |
+| Squadron, no wingmen, 12 | 29 / 24 / 48 | 30 / 36 / 56 |
+| Boss, carrier, 8 | 25 / 25 / 43 | 14 / 17 / 31 |
+| Boss, Dreadnought, 8 | 37 / 35 / 43 | 22 / 27 / 35 |
+| Squadron duel, 8 | 23 / 28 / 41 | 55 / 59 / 75 |
+
+Median seconds to clear (a boss: from its arrival) and, in brackets, the seeds of 8 that cleared in 25 minutes, good
+hands:
+
+| Fight | Hegemony Wayfarer | Ironclad | Compact Wayfarer | Shepherd |
+|---|---|---|---|---|
+| Waves, 4 | 383 (8) | 142 (8) | 321 (7) | 152 (8) |
+| Waves, 8 | 495 (7) | 195 (7) | 429 (8) | 202 (8) |
+| Waves, 12 | 705 (7) | 272 (7) | 993 (6) | 369 (8) |
+| Squadron, three wingmen, 4 | 136 (8) | 138 (8) | 167 (8) | 112 (8) |
+| Squadron, three wingmen, 8 | 231 (7) | 177 (7) | 220 (8) | 176 (8) |
+| Squadron, three wingmen, 12 | 234 (8) | 193 (8) | 236 (8) | 180 (8) |
+| Squadron, no wingmen, 4 | 224 (8) | 234 (7) | 196 (8) | 187 (8) |
+| Squadron, no wingmen, 8 | 710 (5) | 252 (8) | 579 (7) | 294 (7) |
+| Squadron, no wingmen, 12 | 593 (6) | 298 (6) | 458 (7) | 260 (8) |
+| Boss, carrier | 350 (7) | 140 (7) | 473 (8) | 508 (7) |
+| Boss, Dreadnought | 130 (7) | 89 (7) | 123 (8) | 129 (8) |
+| Squadron duel | 104 (8) | 98 (7) | 270 (8) | 152 (8) |
+
+**Turn**: at 0.8 the scripted pilot circled a minelayer or barbshell it could not bring its nose onto. Waves, sectors 4,
+8 and 12, seeds of 8 cleared: at 0.9, 7, 6 and 4; at 1.0, 8, 7 and 7 (the Wayfarer 8, 7 and 7); at 1.1, 8, 8 and 8.
+
+**The Ironclad clears faster than the Wayfarer in several fights**, in the waves about two and a half times: its own gun
+lands less, but the batteries finish the stragglers the scripted pilot cannot line up (the Shepherd does the same).
+
+**Cost**: the batteries' step, four turrets, about 0.003 ms (limit 0.05); `npm run gpuframe`, the `turrets` scene (four
+turrets and both broadsides): 5.3 ms a frame on High (budget 12), 0.9 on Low, against 5.2 and 1.0 for `space` in the
+same run; `npm run bench` flies the Wayfarer, and no figure of it is the batteries'.
+
+**Seen** (`npm run shot -- ironclad --gpu`): the muzzles are dark until their flank is loaded. The hull reads from the
+side and front, pale grey in full warm light; from the chase view the engines' flames (sized by the ship's radius, the largest of your ships) wash its
+stern warm and pale.

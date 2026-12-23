@@ -36,6 +36,7 @@ const TURN_ABOUT = 20; // the average pilot swaps between parts and fighters thi
 const DUTY = 4;        // a pilot's trigger is held for its share of each stretch this long
 const HOLD = 240;      // it shoots a part from about this far off
 const NEAR = 25, BREAK = 1.5; // this near a hull it breaks off, for this long
+const MISSILE_REACH = 700; // it holds a secondary's trigger inside this
 const DEG = Math.PI / 180;
 
 /** The ship of a pilot at `level` flying for `side` at rank `rank`. */
@@ -49,11 +50,11 @@ function shipAt(level, side, rank = 0) {
 }
 
 /** Fleet battle sector `number` of `seed` for a pilot of `side`, `hands` one of BATTLE_PILOTS. */
-export function battleFor({ side = 'compact', hands = 'unaided', seed = 1, number = 8, rank = 0 } = {}) {
+export function battleFor({ side = 'compact', hands = 'unaided', seed = 1, number = 8, rank = 0, secondary = null } = {}) {
   const rival = side === 'compact' ? 'hegemony' : 'compact', kit = BATTLE_PILOTS[hands], item = (id) => ({ id, level: kit.level });
   const sim = createSim({
     seed, environment: 'belt', ship: shipAt(kit?.level ?? 0, side, rank),
-    loadout: mergeLoadout(kit ? { primary: item('pulse'), secondaries: [], shield: item('standard'), modules: [] } : {}),
+    loadout: mergeLoadout(kit ? { primary: item('pulse'), secondaries: secondary ? [item(secondary)] : [], shield: item('standard'), modules: [] } : {}),
     sector: {
       number, boss: 'carrier', hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival },
       territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron: kit ? matesAt(side, 'regular', 2, seed) : [],
@@ -71,7 +72,7 @@ function pilotOf(hands, seed) {
   const { trigger, wander } = BATTLE_PILOTS[hands];
   const rng = createRng(seed).fork('battle hands'), phase = Array.from({ length: 4 }, () => rng.range(0, 2 * Math.PI));
   const out = new Vector3();
-  let on = null, plan = 0, away = 0;
+  let on = null, plan = 0, away = 0, held = 0;
   const opens = (p) => p.role === EMITTER || p.role === BATTERY || p.role === COOLANT;
 
   /** What it goes for now: a part of the rival's capital, or a ship. */
@@ -150,7 +151,9 @@ function pilotOf(hands, seed) {
     _up.crossVectors(_side, lead);
     const aimDir = lead.clone().addScaledVector(_side, wave(1.7, 0.6, 0)).addScaledVector(_up, wave(1.3, 0.8, 2)).normalize();
     const onIt = nose.angleTo(lead) < Math.max(0.08, Math.atan(target.radius / Math.max(1, dist)));
-    return controls(sim, { aimDir, throttle: dist > HOLD + target.radius ? 1 : cap ? -1 : 0.4, fire: onIt && (t % DUTY) / DUTY < trigger });
+    const m = sim.player.secondaries[0]; // a missile, when one is fitted: held on it until it locks (or its paint is full), then let go
+    held = m && dist < MISSILE_REACH && m.charges > 0 && m.phase !== 'locked' && !(m.use === 'paint' && (m.painted.length >= m.stats.targets || held > 1.8)) ? held + DT : 0;
+    return controls(sim, { aimDir, throttle: dist > HOLD + target.radius ? 1 : cap ? -1 : 0.4, fire: onIt && (t % DUTY) / DUTY < trigger, secondary: held > 0 });
   };
 }
 

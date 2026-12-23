@@ -29,10 +29,14 @@ export const ITEMS = {
   },
   scatter: {
     kind: 'primary', damageKind: 'kinetic', name: 'Scatter gun',
-    blurb: 'Eight pellets in a tight cone. Short reach, hits hard up close and into packs.',
-    base: { pellets: 8, cone: 5, speed: 420, range: 300 },
-    l1: { rate: 2.2, damage: 6 },
-    l5: { rate: 3, damage: 9 },
+    blurb: 'Eight pellets in a tight cone, hardest up close and fading with distance. A close kill refills your boost.',
+    // `range` and `damage` are a kit's flat gun and reach, and what a pellet of yours does at that reach. Yours only
+    // (see guns.js createPrimary): `close` damage a pellet until it has flown `closeTo`, then a straight line to
+    // `damage` at `range`, then to `longShare` of it at `longRange`; a kill inside `range` refills `refill` of your boost;
+    // and yours are laid out in `rings` (pellets, share of the cone), two nearly down the middle (see guns.js).
+    base: { pellets: 8, cone: 5, speed: 420, range: 300, closeTo: 150, longRange: 400, longShare: 0.5, refill: 1, rings: Object.freeze([[2, 0.05], [3, 0.5], [3, 0.96]]) },
+    l1: { rate: 2.2, damage: 6, close: 6.8 },
+    l5: { rate: 3, damage: 9, close: 12 },
   },
   rail: {
     kind: 'primary', damageKind: 'kinetic', name: 'Rail driver',
@@ -50,12 +54,26 @@ export const ITEMS = {
     l1: { rate: 12, damage: 6.9, turn: 0.6 },        // turn: radians a second a dart may curve
     l5: { rate: 16, damage: 12.4, turn: 0.9 },
   },
+  arccaster: {
+    kind: 'primary', damageKind: 'energy', rank: 3, name: 'Arc caster',
+    blurb: 'A short arc of lightning that strikes the instant it fires, then leaps on to the enemies nearest the one it hit, weaker with each leap. Little against one ship; made for swarms.',
+    base: { speed: 4000, range: 350, falloff: 0.75 }, // falloff: each leap deals this share of the one before
+    l1: { rate: 6, damage: 8, leaps: 2, leap: 120 },  // leaps: ships past the first; leap: reach from one to the next
+    l5: { rate: 8, damage: 13.5, leaps: 4, leap: 160 },
+  },
+  ricochet: {
+    kind: 'primary', damageKind: 'kinetic', rank: 5, name: 'Ricochet gun',
+    blurb: 'Heavy slugs that glance off what they hit (a ship, a rock or the ground) and fly on into another enemy nearby, at less of their weight.',
+    base: { speed: 900, range: 820, bounceReach: 260, bounceCone: 120, bounceShare: 0.7, bounceLife: 0.4 }, // bounceCone: degrees each way of the mirrored flight
+    l1: { rate: 2.4, damage: 29.5, bounces: 1 },
+    l5: { rate: 3, damage: 55, bounces: 2 },
+  },
   beamcarbine: {
     kind: 'primary', damageKind: 'energy', side: 'compact', rank: 2, name: 'Beam carbine',
-    blurb: 'A short beam that strikes the instant it fires, with no lead to give, and burns hotter the longer you hold it on one target.',
-    base: { speed: 4000, range: 450, focus: 1.8, focusTime: 0.8 },
-    l1: { rate: 10, damage: 7 },
-    l5: { rate: 12, damage: 13.5 },
+    blurb: 'A steady beam that strikes the instant it fires, with no lead to give. It opens at half strength, warms to full in a moment, and stays hot from target to target until you let go.',
+    base: { speed: 3850, range: 450, warmFloor: 0.5, warmDown: 0.3 }, // warmFloor: the share of its damage a cold tick deals
+    l1: { rate: 10, damage: 8.2, warmUp: 0.6 },  // damage: warm; warmUp: seconds of held trigger from cold to warm
+    l5: { rate: 12, damage: 16.3, warmUp: 0.25 },
   },
   massdriver: {
     kind: 'primary', damageKind: 'kinetic', side: 'hegemony', rank: 2, name: 'Mass driver',
@@ -80,10 +98,10 @@ export const ITEMS = {
   },
   penetrator: {
     kind: 'secondary', damageKind: 'kinetic', use: 'lock', name: 'Penetration missile',
-    blurb: 'Hold on a target until the lock lands, then release: a light missile that breaches its target, so everything you hit it with hurts more.',
+    blurb: 'Hold on a target until the lock lands, then release: a light missile that strips its target\'s shield and breaches it, so everything you hit it with hurts more. The breach chains to the enemies near it, a little weaker on each.',
     base: { speed: 150, life: 6, turnRate: 3 },
-    l1: { lockTime: 0.9, damage: 20, charges: 1, recharge: 8, breachFactor: 1.4, breachTime: 10 },
-    l5: { lockTime: 0.5, damage: 35, charges: 2, recharge: 5, breachFactor: 1.6, breachTime: 14 },
+    l1: { lockTime: 0.9, damage: 20, charges: 1, recharge: 8, breachFactor: 1.4, breachTime: 8, chain: 3, chainReach: 150, linkFactor: 1.2 },
+    l5: { lockTime: 0.5, damage: 35, charges: 2, recharge: 5, breachFactor: 1.6, breachTime: 14, chain: 6, chainReach: 250, linkFactor: 1.2 },
   },
   swarm: {
     kind: 'secondary', damageKind: 'explosive', use: 'paint', name: 'Swarm pod',
@@ -319,8 +337,8 @@ export const ITEMS = {
     kind: 'ability', side: 'bloom', rank: 3, name: 'Regrow',
     blurb: 'Your flesh knits over your wounds at once: a share of your hull grows back, the hull beneath first, then the flesh over it. Not the shield.',
     base: { duration: 0 },
-    l1: { heal: 0.2, cooldown: 70 },
-    l5: { heal: 0.25, cooldown: 60 },
+    l1: { heal: 0.17, cooldown: 70 },
+    l5: { heal: 0.2, cooldown: 60 },
   },
   acidspit: {
     kind: 'ability', damageKind: 'acid', side: 'bloom', rank: 4, name: 'Acid spit',
@@ -368,6 +386,14 @@ export const ITEMS = {
   },
 };
 
+/** A Bloom pilot's wing beacon is the spore call: the same kit, price and slot, calling creatures (see broodwing.js). */
+const SPORE_CALL = Object.freeze({
+  ...ITEMS.beacon, name: 'Spore call',
+  blurb: 'Bursts behind you and calls two wild creatures for 40 seconds. They fight on their own until then, or until shot down.',
+});
+/** Item `id` as a pilot flying for `side` has it: its name and blurb. */
+export const itemFor = (id, side) => (side === 'bloom' && id === 'beacon' ? SPORE_CALL : ITEMS[id]);
+
 const idsOf = (kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind);
 export const PRIMARY_IDS = idsOf('primary');
 export const SECONDARY_IDS = idsOf('secondary');
@@ -387,7 +413,7 @@ export const commonIds = (ids) => ids.filter((id) => ITEMS[id].side === undefine
 /** Every item owned at a level (all but the consumables), in catalogue order. */
 export const LEVELLED_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].kind !== 'consumable');
 
-const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets', 'count', 'shells']);
+const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets', 'count', 'shells', 'leaps', 'bounces', 'chain']);
 
 /**
  * An item's numbers at `level` (clamped to 1–5 and rounded down to a whole level); a consumable's are its `base` at

@@ -1,8 +1,11 @@
 // The shop's stock: a card for every side you can fly for, and for every ship, upgrade track, item, consumable and
 // slot, each with what it costs or what it is, in the sections the dock's Shop tab draws (see ui/dock.js). The tracks
 // and slots are the viewed ship's own: the one flown, or another picked in the Ships section.
-import { CONSUMABLE_IDS, ITEMS, MAX_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, abilitiesOf, commonIds, gearOf } from '../sim/arsenal.js';
-import { PRICES, SHIPS, SHIP_IDS, TRACKS, milestoneMet, ownsShip, priceOf, refusalOf, shipRecord, standingOf, trackIds } from '../sim/progress.js';
+import { CONSUMABLE_IDS, ITEMS, MAX_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, abilitiesOf, commonIds, gearOf, itemFor } from '../sim/arsenal.js';
+import { BROOD_KINDS, SEEDS } from '../sim/brood.js';
+import { seedQuote } from '../sim/broodshop.js';
+import { KIND_TEXT } from './broodmodel.js';
+import { PRICES, SHIPS, TRACKS, flyable, listedShips, milestoneMet, ownsShip, priceOf, refusalOf, shipRecord, standingOf, trackIds } from '../sim/progress.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { trackEffect } from './dockmodel.js';
@@ -79,7 +82,15 @@ function shipCard(progress, id, viewed) {
   const chosen = progress.ship === id;
   const base = { key: `ship:${id}`, name: SHIPS[id].name, blurb: SHIPS[id].blurb, level: null, maxLevel: null, owned, chosen, viewed: id === viewed };
   if (chosen) return { ...base, purchase: null, price: null, affordable: false, action: null, label: 'Flying' };
+  const { side, rank } = SHIPS[id];
+  if (owned && !flyable(progress, id)) { // a side ship of a side you have left
+    return { ...base, effect: `Fly for the ${SIDES[side].short} to fly it`, purchase: null, price: null, affordable: false, action: null, label: `${SIDES[side].short} only` };
+  }
   if (owned) return { ...base, purchase: null, price: null, affordable: false, action: 'choose', label: 'Fly this' };
+  if (refusalOf(progress, { kind: 'ship', id }) === 'rank') { // its price and rank shown before it is sold
+    const price = PRICES.ship[id];
+    return { ...base, effect: `${RANK_TITLES[rank]} with the ${SIDES[side].short}`, purchase: null, price, affordable: false, action: null, label: `Buy ${price}` };
+  }
   if (!milestoneMet(progress, id)) { // its price shown, but not on sale until its boss is down
     const price = PRICES.ship[id];
     return { ...base, blurb: `Down the ${SHIPS[id].milestone} first.`, purchase: null, price, affordable: false, action: null, label: `Buy ${price}` };
@@ -125,10 +136,21 @@ function gearCard(progress, id) {
   return { ...card, price, label: price === null ? wait : `${wait} · ${price}` };
 }
 
+/** A seed's card (the Bloom's): a kind hatched into your brood, or why not yet (your rank, or a full brood). */
+function seedCard(progress, kind) {
+  const q = seedQuote(progress, kind), { rank, price } = SEEDS[kind];
+  const card = {
+    key: `seed:${kind}`, name: `${kind[0].toUpperCase()}${kind.slice(1)} seed`, blurb: `Hatches a ${kind} into your brood. ${KIND_TEXT[kind]}.`,
+    effect: `From rank ${rank} with the Bloom`, level: null, maxLevel: null, owned: false, chosen: false,
+  };
+  if (q.reason) return { ...card, purchase: null, price, affordable: false, action: null, label: q.reason === 'rank' ? `Rank ${rank} first · ${price}` : 'Brood full' };
+  return { ...card, purchase: { kind: 'seed', id: kind }, price, affordable: progress.credits >= price, action: 'buy', label: `Buy ${price}` };
+}
+
 /** A consumable's card: always on sale, one a click, at its base price, with how many you hold (`held`). */
 function consumableCard(progress, id) {
   return {
-    key: `consumable:${id}`, name: ITEMS[id].name, blurb: ITEMS[id].blurb, level: null, maxLevel: null, owned: false, chosen: false,
+    key: `consumable:${id}`, name: itemFor(id, progress.side).name, blurb: itemFor(id, progress.side).blurb, level: null, maxLevel: null, owned: false, chosen: false,
     held: progress.stock[id] ?? 0, ...offer(progress, { kind: 'consumable', id }, 'Buy'),
   };
 }
@@ -178,13 +200,14 @@ export function hangarSections(progress, viewed = progress.ship) {
       { title: `${SIDES[id].name} gear`, cards: gearOf(id).map((g) => gearCard(progress, g)) },
       { title: `${SIDES[id].name} abilities`, cards: abilitiesOf(id).map((a) => gearCard(progress, a)) },
     ].filter((section) => section.cards.length > 0)),
-    { title: 'Ships', cards: SHIP_IDS.map((id) => shipCard(progress, id, viewed)) },
+    { title: 'Ships', cards: listedShips(progress).map((id) => shipCard(progress, id, viewed)) },
     { title: `Upgrades · ${whose}`, cards: trackIds(viewed).map((id) => trackCard(progress, viewed, id)) },
     { title: 'Primaries', cards: items(PRIMARY_IDS) },
     { title: 'Secondaries', cards: items(SECONDARY_IDS) },
     { title: 'Shields', cards: items(SHIELD_IDS) },
     { title: 'Modules', cards: items(MODULE_IDS) },
     { title: 'Consumables', cards: CONSUMABLE_IDS.map((id) => consumableCard(progress, id)) },
+    ...(progress.side === 'bloom' ? [{ title: `${SIDES.bloom.name} seeds`, cards: BROOD_KINDS.map((kind) => seedCard(progress, kind)) }] : []),
     { title: `Slots · ${whose}`, cards: slotCards(progress, viewed) },
   ];
 }
@@ -205,6 +228,9 @@ export function shopCategories(progress, viewed = progress.ship) {
   const whose = SHIPS[viewed].name, side = progress.side;
   const titled = (title, s) => ({ ...s, title });
   const own = side ? [titled('Gear', by[`${SIDES[side].name} gear`]), titled('Abilities', by[`${SIDES[side].name} abilities`])].filter((s) => s.cards) : [];
+  const sideShips = by.Ships.cards.filter((c) => side && SHIPS[c.key.slice('ship:'.length)].side === side);
+  if (sideShips.length) own.push({ title: 'Ship', cards: sideShips });
+  if (by[`${SIDES.bloom.name} seeds`] && side === 'bloom') own.push(titled('Seeds', by[`${SIDES.bloom.name} seeds`]));
   const cats = [
     { id: 'side', title: side ? `${SIDES[side].short} gear` : '', group: 'Your side', sections: own }, // named for its gear, as every playable side has
     { id: 'ships', title: 'Ships', group: 'Your ship', sections: [by.Ships] },

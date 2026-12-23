@@ -3,8 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BASE_SHIP, RANKS, SHIPS, SHIP_IDS, choosePerk, mergeProgress, perksOf, rankOf, resetProgress, shipStats, startingProgress,
-} from '../src/sim/progress.js';
+  BASE_SHIP, RANKS, SHIPS, SHIP_IDS, choosePerk, mergeProgress, perksOf, rankOf, resetProgress, shipStats, startingProgress, SHARED_SHIPS } from '../src/sim/progress.js';
 
 const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} vs ${b}`);
 
@@ -22,6 +21,7 @@ test('every ship has three ranks of two perks, each with a rule, a gain and a co
   const ids = new Set();
   for (const id of SHIP_IDS) {
     const ranks = SHIPS[id].perks;
+    if (!SHARED_SHIPS.includes(id) && ranks.length === 0) continue; // a side ship's perks come with its second PR
     assert.equal(ranks.length, RANKS.length, id);
     for (const pair of ranks) {
       assert.equal(pair.length, 2, id);
@@ -34,7 +34,7 @@ test('every ship has three ranks of two perks, each with a rule, a gain and a co
       }
     }
   }
-  assert.equal(ids.size, 36);
+  assert.equal(ids.size, 42); // six shared ships' and the Ironclad's
 });
 
 test('every perk effect names a field of the ship record, of its kind', () => {

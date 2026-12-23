@@ -291,6 +291,11 @@ export const RECOVERY = Object.freeze([1, 3]);
  * counts for more in the war, with campaign.js MOVES.rivalDowned). Measured in tests/warpace.test.js.
  */
 export const RIVAL_RECOVERY = Object.freeze([5, 7]);
+/**
+ * One downed in a squadron duel, yours or theirs, this many, so they miss the next run: a duel puts more of both rosters
+ * down than a sector does, and they stay manned over a war so (the squadron duel design, §5; tests/warpace.test.js).
+ */
+export const DUEL_RECOVERY = Object.freeze([1, 1]);
 /** The most runs a downed pilot is out recovering (see campaign.js). */
 export const RECOVERY_MAX = Math.max(RECOVERY[1], RIVAL_RECOVERY[1]);
 
@@ -365,7 +370,7 @@ export const YOU_XP = 2;
  * A downed pilot lives on these odds by how their ship was lost (one that burns, or one that breaks up at once), and
  * SURVIVE_NERVE more at a nerve of 1. A rival lives RIVAL_EDGE more often than your pilot would, at most RIVAL_MOST
  * (the rival flights design, §5: the owner's, pilots that die are replaced, but they live more often). A survivor is
- * out RECOVERY runs (RIVAL_RECOVERY for a rival you shot down).
+ * out RECOVERY runs (RIVAL_RECOVERY for a rival you shot down; DUEL_RECOVERY for anyone shot down in a duel).
  */
 export const SURVIVE = Object.freeze({ burned: 0.6, brokeUp: 0.25 });
 export const SURVIVE_NERVE = 0.35;
@@ -420,7 +425,7 @@ const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record
  *   flying as you were shot down, the run ending so (`fell`)), which they speak of the next time out (voices/facts.js), unless they were fit and left behind since;
  * - each rival met, and each mate of yours with a sector's log: their kills (a rival's of your wing and you, a mate's
  *   of the enemy) and kills of you, and if downed (by you or not) the survival roll (see lives: a rival's is kinder), a survivor out
- *   RECOVERY runs, the dead replaced at once by a rookie with a fresh name; one who lived gains MET_XP;
+ *   RECOVERY runs (see SURVIVE for the others), the dead replaced at once by a rookie with a fresh name; one who lived gains MET_XP;
  * - a rival you let go (story.js QUARTER: their log's `let`) is out QUARTER.out runs and owes you (`debt`) until the next
  *   time they meet you (`paid`);
  * - a rival shot down in a fleet battle (their log's `downed.battle`) makes no roll and misses no run: the battle counts
@@ -452,7 +457,7 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
       const nemesis = s === rival ? p.nemesis : undefined, ended = nemesis && yours && lastStand(nemesis);
       if (nemesis && yours) p.nemesis = { ...nemesis, falls: nemesis.falls + 1 };
       if (nemesis ? !ended : lives(rng, how, traitsOf(p), { rival: s === rival, seat: u.seat })) {
-        p.out = Math.max(1, rng.int(...(s === rival && yours && !duel ? RIVAL_RECOVERY : RECOVERY)) - (s === side ? perks.recovery + MEDIC_STEP * (u.medic - MIN_LEVEL) : 0));
+        p.out = Math.max(1, rng.int(...(duel ? DUEL_RECOVERY : s === rival && yours ? RIVAL_RECOVERY : RECOVERY)) - (s === side ? perks.recovery + MEDIC_STEP * (u.medic - MIN_LEVEL) : 0));
         say(p, 'downed', { out: p.out });
         return;
       }

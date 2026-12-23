@@ -341,3 +341,73 @@ the shell and wall, `ui/ovarchmarks.js` the marks. `tests/ovarchburst.test.js` h
   --mortal`) now sometimes dies: 21 of 24 fully upgraded fights won at sector 8 and 15 of 24 at 12, for 24 of 24
   before. There is no ceiling on the strafer's hull a minute as the leviathan has (900). Whether this is too hard is
   the owner's to say.
+
+## Built: PR 5, the ringfort's last phase and boss damage past sector 6 (`ringfort-offence`)
+
+§4 and §5's growth. `tests/ringfort.test.js` and `tests/bossdamage.test.js` hold the rules.
+
+- **Mines** (`FORT_MINE` in `world.js`): shells of 9, at most 18 live, size, trigger (18) and blast (27) half as large
+  again, damage unchanged, half way to their place in 0.5 s for another's 1 s. An armed one that has slowed to 12 makes
+  for the nearest ship it can see within 54 (three trigger reaches) of it, says so once (the arming sound and sparks) and
+  blinks faster from then on (one that comes to rest again keeps the quick blink and creeps off again without
+  a second sound). A bolt meets it from half as far again. **Their look** (`fortMineGeometry` in `render/ordnance.js`; after the first build's dark red marks could not be seen):
+  a pale bone casing shaded in itself, whatever the sector's light, with eight small red lamps and red horn tips, always
+  lit, blinking every 1.6 s at rest and every 0.35 s once woken. Past 200 from the camera it is drawn larger, up to 1.7
+  times, so it stays a few pixels at station distance (its reach is unchanged). One more instanced draw, only while such
+  mines are out. **The ordinary mine is left as it was.** **Ruling:** the fort's mines die with it. A tender's,
+  a minelayer's and a mortar's are unchanged. With 18 live a sim step took 0.0233 ms for 0.0229 with none.
+- **The growth** (`bossGrowth` in `run.js`, `damageScale` in `world.js`): 1.3 + 0.04 a sector past 6, at most 1.8
+  (sector 19), for every attack of a boss's hull or parts (but the Ironmaw's, below); a shell's ring carries its sender's scale and a zone reads
+  its carrier's. `difficulty()` is unchanged. **Ruling:** fighters and brood (the carrier's darts and reserve ace,
+  needlefins, spores) do not grow.
+- *(Since `prism-ironmaw` it grows like the rest: see the boss presence spec's "Built: step 7".)*
+- **The Ironmaw does not grow, for now** (`grows: false` in its `ROLE_STATS`; the coordinator's call on this PR). Its
+  pulsers, launched or not, are its parts and do not either.
+- **The ringfort's flak went from 6 to 11** (before the damage scale). §6's floors (150 a minute averaged, 60 in every
+  phase) did not hold at 6: the strafer lost 1, 33 and 118 at sector 4; it now loses 74, 152 and 279 (mean 169), and the
+  ace none. This undoes PR 3 of the boss rework's choice of a gentle first meeting.
+- **§6's bands** are now held for all four of the carrier, leviathan, ovarch and ringfort: the strafer's loss rises at
+  sectors 6, 10 and 14 and the ace loses at most 15 there. The ace's older bands (10) stand. The fight harnesses now set
+  `sim.curve`, so the prism's fights include the growth; its bands, and the Ironmaw's, hold.
+- **Stale in this spec:** phase 3 is announced (SOWING MINES) and hulls harden and seal (the boss presence spec), so a
+  ringfort fight is longer than §4 assumed.
+- **Measured, the strafer's hull lost a minute**, mean of the three phases (worst phase), stock Wayfarer. "Before" is
+  the same at every sector from 6.
+
+  | boss | before | 8 | 12 | 16 | 20 |
+  | --- | --- | --- | --- | --- | --- |
+  | carrier | 387 (496) | 411 (526) | 457 (585) | 504 (645) | 533 (682) |
+  | dreadnought | 479 (707) | 522 (764) | 610 (880) | 698 (996) | 754 (1068) |
+  | leviathan | 667 (730) | 731 (786) | 859 (904) | 986 (1050) | 1066 (1141) |
+  | ringfort | 64 (140) | 217 (344) | 255 (396) | 293 (448) | 317 (480) |
+  | maelstrom | 60 (173) | 70 (201) | 93 (255) | 121 (310) | 140 (344) |
+  | ovarch | 978 (1167) | 1040 (1241) | 1164 (1388) | 1288 (1536) | 1366 (1629) |
+  | prism | 126 (238) | 158 (271) | 224 (336) | 292 (407) | 334 (452) |
+  | ironmaw | 503 (636) | 503 (636) | 503 (636) | 503 (636) | 503 (636) |
+
+  The ringfort's "before" includes neither the flak's rise nor the growth. `fightsectors.mjs`'s ace loses at most 8 a
+  minute (the prism at sector 20; 0 to most); it has no dodge of its own for the leviathan, whose ace is held in
+  `tests/leviathanfight.test.js`.
+- **Fights won of 24** (eight fully upgraded loadouts, `bossfights.mjs --mortal`, at sectors 8 / 12 / 16 / 20), before
+  then after; `--share 0.5` lands half of every hit, a stand-in for a pilot who dodges some of it:
+
+  | boss | never dodges, before | after | half, before | after |
+  | --- | --- | --- | --- | --- |
+  | carrier | 5 8 3 2 | 3 1 0 0 | 24 24 24 24 | 24 24 24 24 |
+  | dreadnought | 22 21 21 19 | 21 19 16 6 | 24 24 24 22 | 24 24 24 21 |
+  | leviathan | 6 5 5 4 | 3 3 0 1 | 22 22 22 22 | 21 19 17 15 |
+  | ringfort | 24 24 24 24 | 24 24 14 12 | 24 24 24 24 | 24 24 24 24 |
+  | maelstrom | 0 0 0 0 | 0 0 0 0 | 0 2 0 0 | 0 1 0 0 |
+  | ovarch | 21 15 12 11 | 16 11 9 4 | 24 24 24 24 | 24 23 23 21 |
+  | prism | 1 1 1 1 | 1 0 0 0 | 5 3 3 3 | 5 3 3 3 |
+  | ironmaw | 0 0 0 0 | 0 0 0 0 | 10 4 6 4 | 10 4 6 4 |
+
+  The half-upgraded loadout, which won 2 of 3 against the ringfort at sector 8, now wins none.
+- **Why the Ironmaw is held.** With the growth it went from 10, 4, 6, 4 of 24 at half damage to 7, 1, 0, 0, near
+  unwinnable from sector 12, and a cap of 1.5 or 1.6 did not restore it (0 to 2 wins at 16 and 20). Its own rework, a
+  later PR, is to turn the growth back on. **The maelstrom is not held:** its 0 to 2 of 24 at half damage is the same
+  without the growth (0, 2, 0, 0), so the growth is not the cause; it needs its own look.
+- **The same ceiling as the leviathan's 900 a minute** for the strafer's worst phase (not built): the ringfort,
+  carrier, maelstrom, prism and Ironmaw are under it at every sector. The leviathan passes it from sector 12 (it would need about
+  15% less at 20), the dreadnought past sector 12 (13% less at 20), and the
+  ovarch is past it already at sector 6 (about 20% less there, 40% less at 20).

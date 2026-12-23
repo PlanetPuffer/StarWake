@@ -16,7 +16,7 @@ import { arriving } from './hyperspace.js';
 import { statsFor } from './arsenal.js';
 import { affords, pay, spendable, warpPrice } from './warpshop.js';
 import { copyCarry } from './consumables.js';
-import { SHIPS, SHIP_IDS, armedLoadout, ownsShip, shipStats } from './progress.js';
+import { SHIPS, SHIP_IDS, armedLoadout, flyable, shipStats } from './progress.js';
 
 /**
  * The fastest a mouth can be crossed to land, against the capital: above the fastest full cruise of any ship with its
@@ -187,12 +187,12 @@ export function pendingRefit(run, sim, progress) {
 /**
  * A change of ship's quote, to ship `id`: its `price`, the full repair of the ship you leave at this landing's rates
  * (what its missing hull would cost, see repairQuote) and SWAP_FEE times the landing factor (none for a Major and
- * above: see ranks.js); and the `reason` it is refused, or null: 'ship' for a ship you do not own or the one flown,
+ * above: see ranks.js); and the `reason` it is refused, or null: 'ship' for a ship you cannot fly (see flyable) or the one flown,
  * 'swapped' once the ship has changed on this landing, 'credits' short of the whole price (it is never paid in part).
  */
 export function swapQuote(run, sim, progress, id) {
   const price = repairQuote(run, sim, progress).toFull + (sim.ship.perks.changeFee ? Math.round(SWAP_FEE * factorOf(sim)) : 0);
-  const reason = !ownsShip(progress, id) || id === sim.ship.id ? 'ship'
+  const reason = !flyable(progress, id) || id === sim.ship.id ? 'ship'
     : sim.player.landing?.swapped ? 'swapped'
       : affords(run, sim, progress, price) ? null : 'credits';
   return { price, reason };
@@ -253,7 +253,7 @@ function homeModel(run, sim, progress) {
 /**
  * The bay panel as it stands (see ui/bay.js): what the `wallet` can spend (see spendable); `repair` and `rearm`, each
  * with what goes in its `price`'s place (a price, or the few words that refuse it), a `note` and whether it is
- * `disabled`; a card for each other ship you own (`ships`: its `id`, `name`, `price` and `disabled`, see swapQuote), in
+ * `disabled`; a card for each other ship you can fly (`ships`: its `id`, `name`, `price` and `disabled`, see swapQuote), in
  * the fleet's order; your wing and fleet to call home (`home`, see homeModel); the fight's `strip`: the `enemies` left
  * (a host's parts counted with it), your `allies` out (the wing, a distress call's freighter and your side's fleet
  * ships), and in a fleet battle both hull bars (`battle`: `ours` and `theirs`, each its capital's `side` and its `hull`
@@ -267,7 +267,7 @@ export function bayModel(run, sim, progress) {
     repair: repairJob(q),
     rearm: rearmJob(rearmPrice(sim), price, fullyArmed),
     timeLeft: bayLeft(sim),
-    ships: SHIP_IDS.filter((id) => id !== sim.ship.id && ownsShip(progress, id)).map((id) => swapCard(id, swapQuote(run, sim, progress, id))),
+    ships: SHIP_IDS.filter((id) => id !== sim.ship.id && flyable(progress, id)).map((id) => swapCard(id, swapQuote(run, sim, progress, id))),
     home: homeModel(run, sim, progress),
     strip: {
       enemies: sim.enemies.filter((e) => e.alive && !riding(e) && !e.friendly).length,

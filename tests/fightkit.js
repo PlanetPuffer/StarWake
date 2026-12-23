@@ -359,6 +359,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
   const pilot = typeof name === 'string' ? PILOTS[name] : name;
   const sim = createSim({ seed, environment: 'belt', bare: {}, loadout: mergeLoadout(pilot.loadout) }); // open space: no rocks, no bodies' heat
   sim.difficulty = difficulty(FIGHT_SECTORS[role]);
+  sim.curve = FIGHT_SECTORS[role];
   sim.invincible = false;
   const boss = landed(sim.spawnBoss(START.clone(), role));
   const top = BOSS_PHASES[role][phase - 1].at;
@@ -464,6 +465,12 @@ function onSegment(p, a, b) {
   const ab = b.clone().sub(a), t = Math.min(1, Math.max(0, p.clone().sub(a).dot(ab) / ab.lengthSq()));
   return a.clone().addScaledVector(ab, t).distanceTo(p) < 1e-3;
 }
+
+/** The hull `pilot` loses a minute to a `role` boss, over its three phases, on each of `sectors` (its damage scale and its growth). */
+export const hullBySector = (role, sectors, pilot = 'strafer') => sectors.map((sector) => {
+  const at = (sim) => { sim.difficulty = difficulty(sector); sim.curve = sector; };
+  return [1, 2, 3].reduce((n, phase) => n + averaged(role, phase, pilot, at).hull, 0) / 3;
+});
 
 /** `fight` averaged over FIGHT_SEEDS. */
 export function averaged(role, phase, name, setup) {
