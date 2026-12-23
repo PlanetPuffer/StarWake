@@ -214,7 +214,9 @@ One PR. Where this differs from PR 1's section above, this is what the game does
 - **Upgrades**, at the squadron's prices: feeding (training: 1250 to grown, 4650 to elder), hide (armour: 15% hull a
   level, to 5) and regrowth (field medic: a sector less a level, to 3). A wing kit and an ejection seat have nothing to
   act on in a creature.
-- **Spore call:** two creatures on their own draw, each as tough as a beacon's wingman.
+- **Spore call:** two creatures on their own draw, each as tough as a beacon's wingman. Across a planet's legs, two
+  fresh ones come for the time left, unless all were shot down.
+- **Reset progress** keeps your creatures and their food; bought hide and regrowth go.
 
 ### The two faults of PR 1
 

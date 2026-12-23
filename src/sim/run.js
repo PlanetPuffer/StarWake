@@ -3,10 +3,11 @@
 // carries what crosses a warp (score, kills, defeats, hull, the selected secondary, what twists have paid, the
 // consumables carried and the one selected, what the warp shop was paid, the ship it was launched in) and banks the
 // run into saved progress once, when it ends.
-import { BOUGHT, SEEDS, broodCapacity, broodOf, hatch, mergeBrood, sectorBrood, settleBrood } from './brood.js';
+import { broodRoom } from './broodshop.js';
+import { BOUGHT, SEEDS, broodOf, hatch, mergeBrood, sectorBrood, settleBrood } from './brood.js';
 import { createRng, hashSeed } from '../core/rng.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
-import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, shipStats, standingOf } from './progress.js';
+import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
 import { PLAYABLE_SIDES, SIDE_IDS, SIM_SIDES, ownSide, standingRank } from './sides.js';
 import { NO_PERKS, rankPerks } from './ranks.js';
 import { addCounts, addSideCounts } from './encounters.js';
@@ -920,7 +921,8 @@ export function foldLeg(run, sim, leg) {
         job: w.job, called: w.called, built: w.built, gun: w.gun, // a called side fighter's (see abilities.js CALLS)
         pilot: w.mate ? trusting(w.mate, sim.pilotLog) : null, // a squadron mate's who they are (see squadron.js)
       })),
-      beacon: sim.beacon ? { ...sim.beacon } : null,
+      // A spore call whose creatures were all shot down is over.
+      beacon: sim.beacon && !(sim.beacon.spore && !sim.wing.some((w) => w.spore && w.alive)) ? { ...sim.beacon } : null,
     },
   };
 }
@@ -966,7 +968,7 @@ export function sectorOptions(run, { biome = null } = {}) {
 function hatchPods(run, sim, progress, brood) {
   const kinds = [...run.seeds, ...(sim.seeds ?? [])];
   if (!kinds.length) return { brood, paid: 0, lines: [] };
-  const { perks } = shipStats(progress), room = { capacity: broodCapacity(standingRank(standingOf(progress, 'bloom'))), slots: perks.squadSlots };
+  const room = broodRoom(progress);
   let held = brood ?? broodOf(progress), paid = 0;
   const lines = kinds.map((kind, i) => {
     const next = hatch(held, kind, progress.shipSeed + run.seed + i, room);

@@ -15,4 +15,4 @@
 
 ### Fixed
 
-- **A third creature no longer makes a sector slower than two.**
+- **A third creature hunts with the others**, so it no longer makes a sector noticeably slower than two.

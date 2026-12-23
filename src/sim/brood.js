@@ -144,6 +144,9 @@ const count = (v, max = 1e9) => (Number.isFinite(v) && v > 0 ? Math.min(Math.flo
 /** What a creature keeps of what you bought, each a level from 1 (none) to its most (see broodshop.js). */
 export const BOUGHT = Object.freeze({ hide: 5, regrowth: 3 });
 
+/** `brood` with nothing bought for any of it (see progress.js resetProgress): its food stays, as a pilot's experience. */
+export const unboughtBrood = (brood) => brood.map(({ hide, regrowth, ...m }) => m);
+
 /** A saved brood repaired creature by creature; null for none saved, the starting one (`seed`'s) for none that reads. */
 export function mergeBrood(saved, seed) {
   if (!Array.isArray(saved)) return null;

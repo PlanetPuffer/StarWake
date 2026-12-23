@@ -33,9 +33,9 @@ test('every kind at every stage reaches its radius and no further, and the stage
 });
 
 test('a creature is one mesh scaled to its radius, sharing its geometry with its like and never freeing it', () => {
-  for (const kind of BROOD_CREATURES) {
+  for (const [kind, own] of [...BROOD_CREATURES.map((k) => [k, true]), ...['skimmer', 'veilwing'].map((k) => [k, false])]) {
     const p = plan(kind), palette = pickPalette(createRng(3), 'creature', kind);
-    const a = buildShipMesh(p, palette, { own: true }), b = buildShipMesh(p, palette, { own: true });
+    const a = buildShipMesh(p, palette, { own }), b = buildShipMesh(p, palette, { own });
     const [mesh, ...more] = meshesOf(a).filter((m) => m.material.name === 'creature');
     assert.equal(more.length, 0);
     assert.equal(meshesOf(a).length, 1, `${kind}: parts drawn besides`);

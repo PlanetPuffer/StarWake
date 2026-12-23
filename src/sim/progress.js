@@ -5,7 +5,7 @@
 // carries. The sim is armed from the flown ship's record and its loadout combined, so a stale or sandbox loadout can
 // never arm more than you own. A saved record may come from an older build or be garbage, so mergeProgress and
 // mergeLoadouts repair it field by field, as mergeLoadout does.
-import { mergeBrood } from './brood.js';
+import { mergeBrood, unboughtBrood } from './brood.js';
 import { ABILITY_IDS, CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites, mergeSideDefeats } from './encounters.js';
@@ -235,7 +235,8 @@ export function startingProgress(shipSeed) {
  * Progress reset to a fresh start in a new ship (`shipSeed`), keeping the encounters (and elites) you have defeated,
  * the mastery your ships earned, the side you fly for with every side's standing, and the war as it stands, and what you have
  * heard on the radio, none of which was bought; the consumables in stock go with the rest, and so does what you bought your squadron's pilots
- * (their `upgrades`; experience trained stays, as their experience).
+ * (their `upgrades`; experience trained stays, as their experience), and your creatures' hide and regrowth; the creatures
+ * stay.
  */
 export function resetProgress(progress, shipSeed) {
   return {
@@ -243,7 +244,7 @@ export function resetProgress(progress, shipSeed) {
     side: progress.side, standing: structuredClone(progress.standing), war: unboughtWar(structuredClone(progress.war)),
     defeated: { ...progress.defeated }, elites: { ...progress.elites }, sideDefeats: structuredClone(progress.sideDefeats),
     battlesWon: { ...progress.battlesWon }, heard: progress.heard,
-    ...(progress.brood && { brood: structuredClone(progress.brood) }), // a Bloom pilot's creatures (see brood.js)
+    ...(progress.brood && { brood: unboughtBrood(progress.brood) }), // a Bloom pilot's creatures (see brood.js)
   };
 }
 

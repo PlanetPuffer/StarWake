@@ -146,7 +146,7 @@ export const EVENT_TYPES = [
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
-  'consumable', 'consumableRefused', 'supply',
+  'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
@@ -1829,7 +1829,8 @@ export function createSim({
     for (const { slot, charges, rechargeT } of secondaries) Object.assign(player.secondaries.find((s) => s.slot === slot), { charges, rechargeT });
     for (const { slot, active, cooldown } of modules) Object.assign(player.modules.find((m) => m.slot === slot), { active, cooldown });
     if (ability && player.ability?.id === ability.id) Object.assign(player.ability, { active: ability.active, cooldown: ability.cooldown });
-    sim.beacon = beacon && { ...beacon };
+    if (beacon?.spore) sporeCall(beacon.left); // a creature is not carried: two come again, for the time left
+    else sim.beacon = beacon && { ...beacon };
     arrive(wing);
   }
 

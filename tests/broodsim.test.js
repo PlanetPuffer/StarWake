@@ -195,9 +195,33 @@ test('a mimic lies shut, a rock nothing hunts, and springs when an enemy is near
   sim.step(DT, controls(sim));
   assert.ok(w.brood.shut);
   const e = sim.spawnEnemy('dart', w.flight.position.clone());
-  Object.assign(e, { arrival: 0 });
+  Object.assign(e, { arrival: 0, side: 'compact' });
   e.flight.position.x += AMBUSH_REACH / 2;
-  assert.notEqual(pickQuarry(e, sim), w);
+  for (const other of creatures(sim)) if (other !== w) other.alive = false;
+  sim.player.flight.position.x += 5000; // so far that an open one is the nearer quarry
+  assert.equal(pickQuarry(e, sim), sim.player, 'it was hunted shut');
+  w.brood.shut = false;
+  assert.equal(pickQuarry(e, sim), w);
+  w.brood.shut = true;
   sim.step(DT, controls(sim));
   assert.ok(!w.brood.shut);
+});
+
+test('spores cross to the next leg with the time left, and none where all were shot down', () => {
+  const lone = { ...run(), brood: null };
+  const sim = fly(lone, 1);
+  sim.player.consumables = [{ id: 'beacon', count: 1 }];
+  sim.player.pick = 0;
+  sim.step(DT, { ...controls(sim), useConsumable: true });
+  const crossed = fly(foldLeg({ ...lone, planet: true }, sim, 'surface'));
+  assert.equal(crossed.wing.filter((w) => w.spore).length, 2);
+  assert.ok(crossed.beacon.spore && crossed.beacon.left > 39);
+  for (const w of sim.wing) w.alive = false;
+  assert.equal(foldLeg({ ...lone, planet: true }, sim, 'surface').carry.beacon, null);
+});
+
+test('a reset keeps the creatures and their food, not the hide or regrowth bought for them', () => {
+  const brood = [{ ...starterBrood(3)[0], xp: 4, hide: 3, regrowth: 2 }];
+  const [m] = resetProgress({ ...startingProgress(3), side: 'bloom', brood }, 9).brood;
+  assert.deepEqual([m.xp, m.hide, m.regrowth], [4, undefined, undefined]);
 });
