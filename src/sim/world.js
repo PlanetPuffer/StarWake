@@ -38,7 +38,7 @@ import { createStaying, seal, stepStaying } from './staying.js';
 import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
-import { NESTS, createLandingForce, planLanding, planSpots } from './landingforce.js';
+import { FLIER_GAP, NESTS, createLandingForce, planLanding, planSpots } from './landingforce.js';
 import { alienWorld, homeGround, raiderSide } from './territory.js';
 import { MAX_FIELD_ROOM, fieldRoom, isSquadron, wingOf } from './sectormix.js';
 import { isObjective, settleObjective } from './objectives.js';
@@ -161,7 +161,7 @@ export const EVENT_TYPES = [
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
-  'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'beachhead', 'nestBurning', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
+  'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'helpCall', 'helped', 'rescue', 'tailWarned',
   'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout',
@@ -1094,6 +1094,7 @@ export function createSim({
     ruins,              // on a surface with a ruins overlay: its cluster (see gen/ruins.js), solid in the obstacle grid; null where none
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
+    landing: null,      // on a Bloom pilot's own ground, the landing force come down on it (see landingforce.js)
     convoy: null,       // on a surface in a run, its convoy if it has one: `{ plan, ships, gun, drive, said }` (see placeConvoy)
     stands: [],         // a city's districts' stands (see gen/districts.js), each with its `y` and its spheres, solid in the obstacle grid
     domes: [],          // one-way shield domes (see domes.js createDome): a city's districts' and a shield network's, each over its centre on the ground, powered by its sources
@@ -1932,7 +1933,7 @@ export function createSim({
   function placeHomeGround(r) {
     for (const site of sites) sim.clearings.push(...site.clear);
     const stand = (role, p, as) => sim.spawnGround(role, p.x, p.z, r.int(0, 0xffffffff), { objective: false, friendly: true, ...as });
-    const nests = sites.map((s) => s.targets.map((t) => stand(t.role, t, { required: true })));
+    const nests = sites.map((s) => s.targets.map((t) => Object.assign(stand(t.role, t, { required: true }), { nest: true })));
     const inTurn = nests.flatMap((_, k) => nests.flatMap((site) => site.slice(k, k + 1))); // a nest of each site in turn
     const spitters = sites.flatMap((s) => s.guards.map((g) => stand('spitter', g, { guard: true })));
     placeStructures();
@@ -9678,7 +9679,7 @@ export function createSim({
    * (see findGateSpot), as a boss-less sector's final wave clears (see clearWave). There is no orbit to climb to.
    */
   function clearSurface() {
-    payClear(0, null, null, { surface: sim.objective?.bonus ?? 0, ...(sim.objective?.deduction ? { surfaceCost: sim.objective.deduction } : {}) }); // the bonus said again (less what escaped): the clear's line replaces the targets' (see objectiveDone)
+    payClear(0, null, null, { surface: sim.objective?.bonus ?? 0, ...(sim.objective?.deduction ? { surfaceCost: sim.objective.deduction } : {}), ...(sim.landing ? { nests: sim.objective.nests.left } : {}) }); // the bonus said again (less what escaped): the clear's line replaces the targets' (see objectiveDone)
     deliver(supplyKind(), 'boss');
     openGate();
   }
@@ -9701,7 +9702,7 @@ export function createSim({
     if (fieldMax - freeEnemies() < roomFor(nextFlier, packOf(nextFlier))) return;
     if (sim.spawnGroup(nextFlier).length === 0) return; // no clear spot this step
     nextFlier = null;
-    sim.spawnTimer = rng.range(...SURFACE_GAP) * (sim.calls ? RADAR_GAP : 1);
+    sim.spawnTimer = rng.range(...(sim.landing ? FLIER_GAP : SURFACE_GAP)) * (sim.calls ? RADAR_GAP : 1);
   }
 
   /**

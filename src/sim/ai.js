@@ -368,7 +368,7 @@ export const ROLE_STATS = {
   generator: { class: 'structure', big: true, hull: 320, shield: 120, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   flak: FLAK_STATS,
   spitter: { ...FLAK_STATS, class: 'creature', creature: true },
-  burner: { class: 'structure', big: true, hull: 170, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // its fire is landingforce.js's
+  burner: { class: 'structure', big: true, hull: 160, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // its fire is landingforce.js's
   // The ground defenses: each acts through `act` (see the world), so none fires bolts.
   battery: { class: 'structure', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   beamtower: { class: 'structure', big: true, hull: 150, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },

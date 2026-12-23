@@ -73,6 +73,10 @@ const ENTRIES = {
     name: 'Minelayer', description: 'Runs up beside your path and crosses it, sowing mines across the way ahead.',
     tip: 'Bring it down before it crosses, and watch the path it just laid.',
   },
+  dropship: {
+    name: 'Dropship', description: "A lander of the navy that attacks a Bloom pilot's home ground: a freighter's hull under armour, a gun on its back and one under its chin. It glides down, sets a flak gun and a burner on the ground, then climbs away to circle and fire.",
+    tip: 'Kill it on its way down and its beachhead goes with it. Explosives crack its armour.',
+  },
   courier: {
     name: 'Courier', description: `Built to run, not to fight: a long sealed hull with no guns, its cargo racked down its flanks and its jump ring astern. In an intercept it warps in with an escort, crosses the sector to a warp point and charges its jump there; ${INTERCEPT_TIME} seconds into the sector it is gone. While you are within ${ROLE_STATS.courier.mines.reach} of it, it drops a mine astern every ${ROLE_STATS.courier.mines.gap} seconds.`,
     tip: 'Meet it head-on as it comes, before its escort closes round it: a chase from astern flies into its mines.',
@@ -188,6 +192,10 @@ const ENTRIES = {
   hive: {
     name: 'Hive', description: 'A creature nest on the ground that sends spores at you while you are within reach.',
     tip: 'Kinetic weapons tear it. Thin out its spores or keep moving.',
+  },
+  burner: {
+    name: 'Burner', description: "The rig a dropship leaves beside a flak gun on a Bloom pilot's home ground. Its fire spreads over the living ground and burns every nest it reaches, for as long as it stands. It never fires at you.",
+    tip: 'It carries no shield. Go for the one nearest your nests first: its fire stops the moment it goes down.',
   },
   spitter: {
     name: 'Rooted spitter', description: 'A creature rooted in the ground of an alien world where a flak gun would stand. Its head turns to follow you and spits up at you as a flak gun fires.',
@@ -386,6 +394,8 @@ function groundPlaces(id) {
   return placesFrom(list);
 }
 
+const LANDING_ROLES = ['dropship', 'burner']; // a landing force's own (see landingforce.js)
+
 /** Where an encounter in `section` is met, and from which sector. */
 function foundOf(id, section) {
   if (id === 'relay') return { from: RELAY_FROM, places: ['Any space sector, in about a third of them', `Standing ${HOSTILE_RANGE.relay.join('–')} from where you arrive`] };
@@ -402,6 +412,7 @@ function foundOf(id, section) {
     const from = sectorsWhere((s) => bossPool(s).includes(id))[0];
     return { from, places: [`The boss of about half the sectors from ${from}; the route card says which`] }; // the boss odds design, §5 (see run.js BOSS_ODDS)
   }
+  if (LANDING_ROLES.includes(id)) return { from: Math.max(PLANET_FROM, BLOOM_MET_FROM), places: ["A Bloom pilot's own ground, in a home defence with a planet"] };
   if (section === 'Ground') return groundPlaces(id);
   if (id === 'courier') return { from: OBJECTIVE_FROM, places: ["An intercept, for a pilot flying for a side: in a rival's space or a border it holds, that side's", "In open space, a rogue's"] };
   if (id === 'reaver') {

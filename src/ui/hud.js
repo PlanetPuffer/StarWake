@@ -39,7 +39,8 @@ import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 
 export { BOSS_NAMES, CAPITAL_NAMES, placeLabel, scoreText, signedText };
 import { TWISTS } from '../sim/twists.js';
-import { BOSS_NAMES, CAPITAL_NAMES, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, scoreText, signedText } from './messages.js';
+import { homeGround } from '../sim/territory.js';
+import { BOSS_NAMES, CAPITAL_NAMES, LANDING_GOAL, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, scoreText, signedText } from './messages.js';
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
@@ -914,7 +915,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       return `INTERCEPT · ${clock(m.left)}${m.charging ? ' · CHARGING ITS JUMP' : ''} · COURIER ${Math.round(100 * healthOf(sim.courier))}%`;
     }
     case 'gate': return sim.gate?.breakOff ? 'LEAVE BY THE BREAK OFF HOLE' : sim.gate?.hole ? 'WARP HOLE OPEN' : 'GATE OPEN';
-    case 'descend': return 'DESCEND · DESTROY THE GROUND TARGETS';
+    case 'descend': return `DESCEND · ${homeGround(sim.territory, sim.ship.side) ? 'DEFEND THE NESTS' : 'DESTROY THE GROUND TARGETS'}`;
     case 'surface': {
       const p = sim.player, o = sim.objective, { x, y, z } = p.flight.position;
       if (!p.alive) return '';
@@ -925,10 +926,21 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
         if (!o || o.done) return `CLIMB TO ORBIT · ${alt}`;
         if (sim.terrain.ceiling - y < CEILING_WARN) return 'OBJECTIVE UNFINISHED · CLIMB TO LEAVE ANYWAY';
       }
+      if (sim.landing && !o.done) return LANDING_GOAL;
       return o ? `TARGETS ${o.total - o.left}/${o.total} · ${alt}` : alt;
     }
     default: return '';
   }
+}
+
+/** How a Bloom pilot's own ground stands under its goal line (see landingforce.js), as raidSteps' are drawn; none once it is settled. */
+export function groundSteps(sim) {
+  const o = sim.objective;
+  if (!sim.landing || o.done || !sim.player.alive) return [];
+  return [
+    { text: `NESTS ${o.nests.left} OF ${o.nests.total}`, state: 'now' },
+    { text: `LANDING FORCE ${o.total - o.left} OF ${o.total} DOWN`, state: 'now' },
+  ];
 }
 
 /** What each step of a section asks, as the goal line says it, of `total` things. */
@@ -1317,14 +1329,28 @@ export function relayGuarding(sim, e) {
 /**
  * Whether enemy `e` has a ground marker of `kind` (one of MARK_ORDER): 'target' a surface's objective, 'relay' one
  * powering a dome over a target still standing (see relayGuarding, asked only for a relay), 'radar' a guard that calls
- * reinforcements (see sim/world.js spawnGround).
+ * reinforcements (see sim/world.js spawnGround), 'nest' one of yours on your own ground. A beachhead has one, on its
+ * burner while that stands.
  */
 export function groundMark(sim, e, kind) {
-  const of = !e.alive ? null : e.objective ? 'target' : e.relay ? 'relay' : e.caller ? 'radar' : null;
+  const of = !e.alive || e.beside?.alive ? null : e.nest ? 'nest' : e.objective ? 'target' : e.relay ? 'relay' : e.caller ? 'radar' : null;
   return of === kind && (kind !== 'relay' || relayGuarding(sim, e));
 }
-/** The ground markers in the order they take the pool: the targets first, then the relays, then the radars. */
-export const MARK_ORDER = Object.freeze(['target', 'relay', 'radar']);
+/** What a landing force's marked ship is called on its marker, by its role; a beachhead's gun with its burner down, only its distance. */
+const LANDING_NAMES = Object.freeze({ dropship: 'DROPSHIP', burner: 'BURNER' });
+/**
+ * Ground marker text for `e` at `distance`: a radar's and a landing force's named, a nest's with how much of it is left
+ * once it is hurt, any other's its distance.
+ */
+export function groundText(e, kind, distance) {
+  if (kind === 'radar') return radarText(distance);
+  const share = hullShare(e.dmg);
+  if (kind === 'nest') return share < 1 ? `NEST ${Math.round(100 * share)}%` : `NEST ${Math.round(distance)}`;
+  const name = LANDING_NAMES[e.role];
+  return name ? `${name} ${Math.round(distance)}` : targetText(distance);
+}
+/** The ground markers in the order they take the pool: the targets first, then your nests, then the relays, then the radars. */
+export const MARK_ORDER = Object.freeze(['target', 'nest', 'relay', 'radar']);
 /**
  * Room in the pool for this many radars past the most targets and relays a surface stands: the most radars any surface
  * stood over sectors 4–30, every biome, seeds 1–12 (a city). A radar takes any slot free, so more are marked as the
@@ -2023,7 +2049,7 @@ export function createHud(root) {
       const nextUp = next?.alive ? next : null;
       const job = nextUp && nextJob(nextUp);
       setText(phase, phaseLabel(sim, battle, raid, nextUp, job));
-      const steps = raidSteps(raid ?? job);
+      const steps = sim.landing ? groundSteps(sim) : raidSteps(raid ?? job);
       setHidden(stepsEl, steps.length === 0);
       stepEls.forEach((ui, i) => {
         setHidden(ui, !steps[i]);
@@ -2126,7 +2152,7 @@ export function createHud(root) {
       let shown = 0, scanned = 0;
       for (const e of sim.enemies) {
         const scan = scanning ? scanMark(e) : null;
-        if (e === sim.courier || (!scan && (riding(e) || e.grounded || e.hidden)) || shown >= arrows.length) continue; // the courier has its own mark
+        if (e === sim.courier || (!scan && (riding(e) || e.grounded || e.hidden || e.objective)) || shown >= arrows.length) continue; // the courier and a dropship have their own marks
         const arrow = arrows[shown++];
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);
@@ -2193,7 +2219,8 @@ export function createHud(root) {
       for (const kind of MARK_ORDER) for (const e of sim.enemies) {
         if (!p.alive || marked >= targetMarks.length || !groundMark(sim, e, kind)) continue;
         const { mark, label, arrow } = targetMarks[marked++];
-        const blink = blinkIds.includes(e.id) && sim.time < blinkUntil;
+        const blink = (blinkIds.includes(e.id) && sim.time < blinkUntil) || e.burning === true;
+        for (const n of [mark, arrow]) { n.classList.toggle('ours', kind === 'nest'); n.classList.toggle('foe', kind === 'target' && sim.landing !== null); }
         if (mark.classList.contains('blink') !== blink) { mark.classList.toggle('blink', blink); arrow.classList.toggle('blink', blink); }
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);
@@ -2202,7 +2229,7 @@ export function createHud(root) {
         arrow.style.display = seen ? 'none' : '';
         if (seen) {
           setAttr(mark, 'transform', `translate(${s.x},${s.y})`);
-          setText(label, kind === 'radar' ? radarText(at.distanceTo(me.position)) : targetText(at.distanceTo(me.position)));
+          setText(label, groundText(e, kind, at.distanceTo(me.position)));
         } else edgeArrow(arrow, s, cx, cy);
       }
       for (let i = marked; i < targetMarks.length; i++) targetMarks[i].mark.style.display = targetMarks[i].arrow.style.display = 'none';

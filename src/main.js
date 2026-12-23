@@ -14,6 +14,7 @@ import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { createView } from './render/view.js';
+import { burnerRoar } from './render/burners.js';
 import { ROLE_STATS } from './sim/ai.js';
 import { BURST } from './sim/ovarch.js';
 import { LUNGE } from './sim/lunge.js';
@@ -341,6 +342,9 @@ function route(ev) {
     case 'domeBack': audio.hit(true, falloff(ev.center)); break;
     case 'domeDown': if (!ev.broken) audio.explosion(1.2, falloff(ev.center)); break; // a broken one is already gone
     case 'objectiveDone': audio.gateChime(); break;
+    case 'dropship': audio.waveHorn(); break;
+    case 'nestBurning': audio.sacTell(0.8, Math.max(0.5, falloff(ev.pos))); break;
+    case 'groundLost': audio.bossAlarm(); break;
     case 'atmosphere':
       // Heat, shake and cloud, and under full cover the next leg: the surface going down, the orbit coming up.
       passage = 0;
@@ -440,6 +444,7 @@ function frame(dt, alpha, interval = null) {
   wasBoosting = boosting;
   audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) : 0, boosting);
   audio.setWind(sim.terrain && p.alive ? Math.max(Math.min(1, p.flight.velocity.length() / sim.playerParams.boostSpeed), gustStrength(sim.hazards)) : 0); // its gusts rise on the same wind
+  audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);
   audio.setIntensity(intensityFor(sim.phase));
   const sec = p.alive ? p.secondaries[p.selected] : null;
   const charge = chargeState(sec);

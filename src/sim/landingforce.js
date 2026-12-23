@@ -10,8 +10,9 @@ import { hostile } from './sides.js';
 
 /** The nests you guard. */
 export const NESTS = 4;
-const WAVE_MOST = 2;               // at most this many dropships come down together…
+const WAVE_MOST = 2;               // after the first, at most this many dropships come down together…
 const FIRST_WAVE = 6;              // …the first this long after you arrive (s)…
+export const FLIER_GAP = [13, 19]; // the attackers' fliers come this often (s): the landing force is most of the fight
 export const WAVE_GAP = 50;        // …each next one this long after the last, or REST after the last one's force is gone
 const REST = 5;
 
@@ -34,9 +35,12 @@ const PATROL = 130;                // free, it circles its beachhead at this hei
 /** A burner's fire spreads this fast from it (units a second)… */
 export const FIRE_SPEED = 6;
 /** …as far as this… */
-export const FIRE_REACH = 620;
+export const FIRE_REACH = 900;
 /** …and burns a nest it has reached down in this long (s). */
 export const BURN_TIME = 15;
+
+const COOL_TIME = 25;              // a fire whose burner is down cools over this long (s), to a last glow of its embers
+const EMBERS = 0.15;
 
 const HATCH = [14, 22];            // a nest hatches this often (s), while its last young is gone…
 const SPORES = 0.4;                // …a spore this often, else a skimmer
@@ -47,14 +51,14 @@ const LOOK = 0.5;                  // a spitter looks for what to shoot this oft
 const SPIT_REACH = 600;            // …within this…
 const SPIT_CONE = Math.cos((68 * Math.PI) / 180); // …and this of straight up from it
 
-/** The dropships that come down over sector `s` (its place on the curve): as a surface's own targets grow. */
-export const landings = (s) => Math.min(5, 1 + Math.ceil(s / 3));
+/** The dropships that come down over sector `s` (its place on the curve): all of them by sector 6, so the steps past it are the sectors' own. */
+export const landings = (s) => (s < 6 ? 2 : 3);
 
-/** `n` landings as waves, WAVE_MOST at most together, the odd one first. */
+/** `n` landings as waves: one alone, so there is time to learn what it does, then WAVE_MOST at a time. */
 export function landingWaves(n) {
-  const waves = Array.from({ length: Math.floor(n / WAVE_MOST) }, () => WAVE_MOST);
-  if (n % WAVE_MOST) waves.unshift(n % WAVE_MOST);
-  return n === WAVE_MOST ? [1, 1] : waves; // a run's first home ground opens on one at a time
+  const waves = [1];
+  for (let left = n - 1; left > 0; left -= WAVE_MOST) waves.push(Math.min(left, WAVE_MOST));
+  return waves;
 }
 
 /** What the ground of sector `s` stands and what comes down on it: `{ nests, waves, total }`, `total` what the objective counts. */
@@ -93,7 +97,7 @@ export function planSpots(rng, count, nests, level) {
  * The landing force of one surface. `world`: `{ sim, emit, dropship(at, facing), stand(role, x, z) (a gun or a burner,
  * the objective's), hatch(role, at, facing) (your nest's young), burn(nest, amount), clear(at) (open air), lost() }`;
  * `plan` planLanding's, `spots` planSpots', `nests` and `spitters` the ships standing. `fires`, each burner's, is what
- * the view draws: `{ x, z, r, alight }`. `step(dt)` each step; `worth(ship)`, how many of the objective's count go
+ * the view draws: `{ x, z, r, heat }` (how far it has burnt, and how hot its edge is: 1 while its burner stands). `step(dt)` each step; `worth(ship)`, how many of the objective's count go
  * down with `ship`.
  */
 export function createLandingForce(world, { seed, plan, spots, nests, spitters }) {
@@ -182,20 +186,25 @@ export function createLandingForce(world, { seed, plan, spots, nests, spitters }
     _v.set(1, 0, 0).applyQuaternion(k.facing).multiplyScalar(APART);
     k.gun = world.stand('flak', spot.x + _v.x, spot.z + _v.z);
     k.burner = world.stand('burner', spot.x - _v.x, spot.z - _v.z);
-    k.fire = { x: k.burner.flight.position.x, z: k.burner.flight.position.z, r: k.burner.radius, alight: true };
+    k.gun.beside = k.burner; // the HUD marks the burner for both while it stands
+    k.fire = { x: k.burner.flight.position.x, z: k.burner.flight.position.z, r: k.burner.radius, heat: 1 };
     fires.push(k.fire);
     emit({ type: 'beachhead', id: k.burner.id, pos: k.burner.flight.position.clone() });
   }
 
   /** The fire of each standing burner spreads, and burns the nests it has reached; a downed one's goes out. */
   function burn(dt) {
+    for (const nest of nests) nest.reached = false;
     for (const k of landings) {
-      if (!k.fire?.alight) continue;
-      k.fire.alight = k.burner.alive;
-      if (!k.fire.alight) continue;
+      if (!k.fire) continue;
+      if (!k.burner.alive) {
+        k.fire.heat = Math.max(EMBERS, k.fire.heat - dt / COOL_TIME);
+        continue;
+      }
       if (!(k.burner.stun > 0)) k.fire.r = Math.min(FIRE_REACH, k.fire.r + FIRE_SPEED * dt);
       for (const nest of nests) {
         if (!nest.alive || flat(nest.flight.position, k.fire) - nest.plan.radius > k.fire.r) continue;
+        nest.reached = true;
         if (!nest.burning) {
           nest.burning = true;
           emit({ type: 'nestBurning', id: nest.id, pos: nest.flight.position.clone() });
@@ -203,6 +212,7 @@ export function createLandingForce(world, { seed, plan, spots, nests, spitters }
         world.burn(nest, (nest.dmg.hullMax * dt) / BURN_TIME);
       }
     }
+    for (const nest of nests) if (nest.burning && !nest.reached) nest.burning = false;
   }
 
   function hatch(dt) {
@@ -240,8 +250,8 @@ export function createLandingForce(world, { seed, plan, spots, nests, spitters }
 
   return {
     fires,
-    /** The dropships and beachheads still to come down: what a wave waiting holds. */
-    get waiting() { return wave < waves.length; },
+    /** The most burners that can stand at once: one to a landing. */
+    most: landings.length,
     step(dt) {
       time += dt;
       const o = sim.objective;
@@ -252,7 +262,9 @@ export function createLandingForce(world, { seed, plan, spots, nests, spitters }
       burn(dt);
       hatch(dt);
       aim(dt);
+      const stood = o.nests.left;
       o.nests.left = nests.reduce((n, e) => n + (e.alive ? 1 : 0), 0);
+      if (o.nests.left < stood && o.nests.left > 0) emit({ type: 'nestLost', left: o.nests.left });
       if (o.done) return;
       if (o.nests.left === 0) {
         world.lost();

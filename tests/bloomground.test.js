@@ -21,12 +21,12 @@ function fly(sim, seconds, until = () => false) {
 const alive = (sim, role) => sim.enemies.filter((e) => e.alive && e.role === role);
 const nests = (sim) => alive(sim, 'eggsac');
 
-test('the landings grow with the sector, no wave over two', () => {
-  assert.deepEqual([3, 6, 9, 12, 20].map(landings), [2, 3, 4, 5, 5]);
+test('the landings grow with the sector, one alone first and no wave over two', () => {
+  assert.deepEqual([3, 5, 6, 12, 20].map(landings), [2, 2, 3, 3, 3]);
   for (const s of [3, 6, 9, 12]) {
     const waves = landingWaves(landings(s));
     assert.equal(waves.reduce((a, b) => a + b, 0), landings(s));
-    assert.ok(Math.max(...waves) <= 2 && waves[0] <= waves.at(-1));
+    assert.ok(waves[0] === 1 && Math.max(...waves) <= 2);
   }
   assert.deepEqual(planLanding(6), planLanding(6));
 });

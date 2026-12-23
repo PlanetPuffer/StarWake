@@ -12,8 +12,8 @@ const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', '
 const CREATURES = ['leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node', 'hive'];
 // The shared raider roles have no design of their own: each side's look of them is tested in sidekits.test.js.
 const ENEMIES = ['carrier', 'turret', 'hangar', 'dreadnought', 'vent', 'ringfort', 'ring', 'pylon', 'ovarch', 'plate', 'gland', 'ironmaw', 'capacitor', 'pulser', 'saw', 'buzzblade', 'gear', 'generator', 'flak', ...CREATURES];
-const ALLIES = ['freighter'];
-const ROLES = [...SHIPS, ...ENEMIES, ...ALLIES];
+const HAULERS = ['freighter', 'dropship', 'burner']; // one design each
+const ROLES = [...SHIPS, ...ENEMIES, ...HAULERS];
 
 test('planShip is deterministic per seed', () => {
   for (const role of ROLES) assert.deepEqual(planShip(createRng(5), role), planShip(createRng(5), role));
@@ -33,6 +33,7 @@ test('radius stays inside the role range', () => {
     maelstrom: [95, 105], clamp: [6, 7],
     reflector: [18, 22], prism: [74, 82], shard: [32, 38], reaver: [7.5, 8.7], scrap: [2.2, 2.5],
     pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], firenode: [11, 12], coolant: [12, 13], terracegun: [15, 16.5], coupling: [15, 16], forge: [22, 24], root: [8, 9], station: [44, 48],
+    dropship: [15.5, 17], burner: [8, 9.5],
   });
   for (const role of ROLES) for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), role);

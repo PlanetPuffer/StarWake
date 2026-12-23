@@ -202,9 +202,9 @@ test('a beacon on each required ground target, pulsing slowly; an amber one on t
 
 // ---- the radar's HUD mark ----
 
-test("the HUD's ground marks: a radar's after the targets and relays, its own; a scan leaves it to that mark", async () => {
+test("the HUD's ground marks: a radar's after the targets, nests and relays, its own; a scan leaves it to that mark", async () => {
   const { MARK_ORDER, groundMark, radarText, scanMark, targetText } = await import('../src/ui/hud.js');
-  assert.deepEqual(MARK_ORDER, ['target', 'relay', 'radar']);
+  assert.deepEqual(MARK_ORDER, ['target', 'nest', 'relay', 'radar']);
   const sim = { domes: [], enemies: [] };
   assert.equal(groundMark(sim, { alive: true, grounded: true, objective: true }, 'target'), true);
   assert.equal(groundMark(sim, { alive: true, grounded: true, caller: true }, 'radar'), true);

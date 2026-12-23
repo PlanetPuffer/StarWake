@@ -10,7 +10,7 @@ import { BROOD_SIZE, STAGES } from '../src/sim/brood.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { fillTerritory } from '../src/sim/territory.js';
-import { GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, holdsShapes, pilot, rankFor, sectorWaves } from './curvekit.js';
+import { BANDS, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, holdsBands, holdsShapes, pilot, rankFor, sectorWaves } from './curvekit.js';
 
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
 const boss = sectors.map((s) => bossSoak(s));
@@ -32,6 +32,40 @@ const name = (held) => `${held.territory.kind} (${held.territory.sides.join(' an
 /** Every band with every brood in the kind of sector at `slot`. */
 export function broodBands(slot) {
   for (const held of heldAt(slot)) bandsIn(held);
+}
+
+/** Every fit the bands are held in for a Bloom pilot: `[name, lift, stock, maxed, gunned]`, their ships, then their abilities, gear and primaries. */
+const fits = () => [
+  ...flownBy('bloom').map((ship) => [`the ${ship}`, 0, flying(ship, 1, 1, 'bloom'), flying(ship, 5, 1, 'bloom'), flying(ship, 5, 5, 'bloom')]),
+  ...[...abilitiesOf('bloom').map((ability) => ['pulse', { ability }]), ...GEAR_FITS.bloom, ...PRIMARY_FITS.bloom.map((id) => [id, {}])].map(([primary, fit]) => {
+    const ids = [primary, fit.shield, fit.secondary, fit.ability].filter(Boolean);
+    return [ids.join(' + '), rankPerks(rankFor(ids)).allyElites, pilot(1, 1, 'bloom', primary, fit), pilot(5, 1, 'bloom', primary, fit), pilot(5, 5, 'bloom', primary, fit)];
+  }),
+];
+
+/**
+ * Every band on the surface leg of a home sector `attacker`'s navy lands on (a Bloom pilot's own ground: see
+ * curvekit.js groundWaves), taken alone as a sector's waves, with every brood and with none, in every fit. It has no
+ * boss-less shape: its boss, if any, is up in orbit.
+ */
+export function groundBands(attacker) {
+  const held = { territory: fillTerritory('yours', 'bloom', attacker), mix: HOME, ground: true };
+  for (const [fit, lift, stock, maxed, gunned] of fits()) {
+    test(`the bands hold on a Bloom pilot's own ground, ${attacker} landing, with ${fit} and any brood`, (t) => {
+      const most = { attrition: 0, killTime: 0 };
+      for (const brood of [[], ...MIXES]) {
+        const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, held, lift, false, [], brood), maxed: armedCost(s, maxed, held, lift, false, [], brood) }));
+        try {
+          holdsBands(of, armedCost(12, gunned, held, lift, false, [], brood), ref);
+        } catch (e) {
+          e.message = `${brood.join(' ') || 'no brood'}: ${e.message}`;
+          throw e;
+        }
+        for (const k of Object.keys(most)) most[k] = Math.max(most[k], ...of.map((r) => r.maxed[k] / ref[k] / (r.s <= BANDS.clear.last ? BANDS.clear[k] : BANDS.deep[k])));
+      }
+      t.diagnostic(`attrition at most ${(100 * most.attrition).toFixed(1)}% of its band, kill time ${(100 * most.killTime).toFixed(1)}%`);
+    });
+  }
 }
 
 function bandsIn(held) {
