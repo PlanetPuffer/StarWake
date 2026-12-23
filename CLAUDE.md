@@ -11,17 +11,10 @@ when the way of working changes (edit it in a PR like any other file).
 - `node serve.mjs`: serves the build (`PORT=<n>` to pick the port).
 - `node --test tests/<file>.test.js`: one test file. Use targeted files while working.
 - `npm run test:queue`: the full suite (what `npm test` runs), about 10 minutes and over 4,000 tests, one at a time
-  across every worktree on this machine, first come first served: **the way to run it here**, when GitHub will not do
-  (in the background; never wait for a quiet machine yourself). Ten lines of result, the whole output in a log it names; a failed timing test is rerun
-  once alone and reported as flaky. A test process gets an 8 GB heap, and a file that runs out of it or past 30 minutes
+  across every worktree on this machine, first come first served: **the way to run it on this
+  machine** (in the background; never wait for a quiet machine yourself). Ten lines of result, the whole output in a
+  log it names; a failed timing test is rerun once alone and reported as flaky. A test process gets an 8 GB heap, and a file that runs out of it or past 30 minutes
   fails by name instead of hanging the run. `-- --files a b` runs just those at once. See `scripts/test-queue.mjs`.
-- `npm run test:queue -- --remote`: **the full suite before hand-off.** GitHub runs all but the timing tests
-  (`.github/workflows/tests.yml`, about 10 minutes, on every push to a PR) for your pushed head, then the timing tests run
-  here in the queue; the same ten lines. Commit and push first. `--fresh` starts a new run instead of reading the one
-  there is. A branch with no open PR needs `tests.yml` on it (rebase an old branch).
-- `npm run remote -- <tool> --branch <b> -- <args set 1> -- <args set 2>`: **long measurements go here**, not on this
-  machine: one of `tests/tools` on a pushed branch, a GitHub job for each argument set, printed back here
-  (`scripts/remote.mjs`). The figures are the same as here. Not for `heat`, `gpuframe`, `groundlit` or anything timed.
 - `npm run test:queue -- --remote`: **the full suite before hand-off.** GitHub runs all but the timing tests
   (`.github/workflows/tests.yml`, about 10 minutes, on every push to a PR) for your pushed head, then the timing tests run
   here in the queue; the same ten lines. Commit and push first. `--fresh` starts a new run instead of reading the one
