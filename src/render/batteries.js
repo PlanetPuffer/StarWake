@@ -181,11 +181,11 @@ export function recoil(t) {
 /** `v` moved toward `to` by no more than `most`. */
 const toward = (v, to, most) => (Math.abs(to - v) <= most ? to : v + Math.sign(to - v) * most);
 
-/** The nearest capital of `capitals` `cap` is fighting (armed, its bar up, of a hostile side), arriving or not, or null. */
+/** The nearest capital of `capitals` `cap` is fighting (armed, not yet done for, of a hostile side), arriving or not, or null. */
 function rival(cap, capitals) {
   let best = null, near = Infinity;
   for (const c of capitals) {
-    if (c === cap || !c.hullBar || c.hullBar.hp <= 0 || !c.alive || !hostile(cap.side, c.side)) continue;
+    if (c === cap || !c.hullBar || c.finishedBy || !c.alive || !hostile(cap.side, c.side)) continue;
     const d = c.flight.position.distanceToSquared(cap.flight.position);
     if (d < near) {
       best = c;

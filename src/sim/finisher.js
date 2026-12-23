@@ -1,6 +1,7 @@
-// A raided capital's finisher (the capital raid design, §4): with its third section down and the win paid, the ship
-// holds still and counts down to its jump. Finish it first and it breaks up, from the end farther from you, for
-// FINISH_SHARE more; miss and it jumps away crippled. The Meridian's is the ring run: a coupling on each ring's inner
+// A capital's finisher (the capital raid design, §4 and §6). In a raid, with its third section down and the win paid, the
+// ship holds still and counts down to its jump: finish it first and it breaks up, from the end farther from you, for
+// FINISH_SHARE more; miss and it jumps away crippled. In a fleet battle one opens as a capital's bar reaches zero (its
+// core exposed: see capitalfight.js), and unless you take it its foe's guns do. The Meridian's is the ring run: a coupling on each ring's inner
 // face, a quarter turn apart, and a lane through all three. The Bastion's is its forge, struck from near while columns
 // of flame rise round it. The numbers and the lane are pure; `openFinisher` flies one with what the world hands it
 // (see world.js). Every draw is from the stream it is handed.
@@ -8,6 +9,7 @@ import { Quaternion, Vector3 } from 'three';
 import { hullPoint, toLocal } from './boss.js';
 import { mountOn, bossParts } from './bossparts.js';
 import { chaseBlasts, cutSection } from './capitalbreak.js';
+import { BROADSIDE_GUNS, VOLLEY_STAGGER, coreOf, finishingShots } from './capitalfight.js';
 import { MERIDIAN } from '../gen/capitalplan.js';
 import { HEART } from '../gen/hiveplan.js';
 import { ENGINE, TURRET } from './capitalraid.js';
@@ -29,6 +31,9 @@ export const RUN_TIME = 30;
 export const FLASH_EVERY = 4, FLASH_GLOW = 1;
 /** …hurting and shoving (a jelly's numbers) anyone inside it this near its plane. */
 export const FLASH_DAMAGE = 12, FLASH_SHOVE = 35, FLASH_DEEP = 15;
+
+/** A battle's foe fires its last shells this long before the window closes, the first to land as it does, those on the couplings this far apart (s). */
+export const LAST_SHELLS = 3, STRIKE_GAP = 1;
 
 /** The blasts that chase you out stop this far short of where you were as you finished it. */
 export const BLAST_TAIL = 40;
@@ -97,47 +102,52 @@ export function ringSolids(plan, i) {
 
 /** A torn ring slides back along the hull at this, turning this fast about it. */
 const TEAR_SPEED = 14, TEAR_SPIN = 0.05;
-/** A turret this far off the axis stands on a ring, not the spine. */
+/** The roles of a finisher's parts: only the player's fire breaks them, and in a battle all of it (see world.js hurt). */
+export const isFinisherPart = (p) => p.role === COUPLING || p.role === FORGE;
+/** A part this far off the axis stands on a ring, not the spine. */
 const ON_RING = 120;
 
 const _local = new Vector3(), _at = new Vector3(), _way = new Vector3(), _turn = new Quaternion();
 
 /**
- * The finisher of crippled capital `cap` opens. `world` is what it flies with: `{ sim, player, emit, rng (the break-ups'),
+ * The finisher of capital `cap` opens. `world` is what it flies with: `{ sim, player, emit, rng (the break-ups'),
  * newId, addPart(host, plan, mount), destroy(part), despawn(part), hurt(amount, fromDir, kind) (on the player) }`.
  * `parts` its couplings or forge (the world takes every part off a capital that has gone, see world.js stepFleets); `jump` seconds left; `run` the ring run's clock (null: none running); `ring` and
  * `flash` the ring that flashes next and the seconds to it; `time` the forge's columns' clock; `over` null, 'finished'
- * (breaking up) or 'jumped'. `step(dt)` returns false once the ship has broken up or jumped. `turnsAway(shooter)`:
- * whether the forge's heat turns away fire from there. `finish()` finishes it at once (debug).
+ * (breaking up), 'jumped' or 'guns' (its foe's shells landing). `step(dt)` returns false once the ship has broken up or
+ * jumped. `turnsAway(shooter)`: whether the forge's heat turns away fire from there. `finish()` finishes it at once (debug).
+ *
+ * A capital whose core is exposed is a fleet battle's: it runs on the core's window instead of a jump (`jump` null), pays
+ * nothing itself (the battle's clear does) and its foe's guns end it as the window closes. Not `flown` (your own, or one
+ * with no parts), there is nothing on it to shoot and nothing of it hurts you: it only ends that way.
  */
-export function openFinisher(cap, world) {
+export function openFinisher(cap, world, { flown = true } = {}) {
   const { sim, player, emit } = world;
-  const kind = FINISHER_KINDS[cap.design];
+  const kind = FINISHER_KINDS[cap.design], { core } = cap, mounts = finisherMounts(cap.design);
   cap.holding = true;
   cap.roll = 0;
   cap.flight.velocity.set(0, 0, 0);
   const hullSolids = cap.hull.solids.slice(0, cap.plan.solids.length); // by the plan's index, before any leaves
-  const planned = bossParts({ partMounts: finisherMounts(cap.design), radius: cap.radius }, cap.look);
-  const parts = planned.map((p) => world.addPart(cap, p.plan, mountOn(p.mount, cap.parts)));
+  const parts = flown ? bossParts({ partMounts: mounts, radius: cap.radius }, cap.look).map((p) => world.addPart(cap, p.plan, mountOn(p.mount, cap.parts))) : [];
   const engines = () => {
     let down = 0;
-    for (const p of cap.parts) if (p.role === ENGINE && !p.alive) down++;
+    for (const p of cap.parts ?? []) if (p.role === ENGINE && !p.alive) down++;
     return down;
   };
   let knocked = engines(), bite = 0, was = null;
+  let strikes = null; // its foe's last shells once fired, the first to land first: `{ i (of `mounts`), pos, at (the window left as it lands) }`
 
-  /** Ring `i` tears loose: its turrets blow, its solids leave the hull for a section sliding back behind you. */
-  function tear(i) {
+  /** Ring `i` tears loose: what stands on it blows, its solids leave the hull for a section sliding `back` along the ship. */
+  function tear(i, back) {
     const { z, half } = cap.plan.rings[i];
-    for (const p of cap.parts) {
+    for (const p of cap.parts ?? []) {
       const o = p.mount.offset;
-      if (p.alive && p.role === TURRET && Math.abs(o.z - z) <= half + 1 && Math.hypot(o.x, o.y) > ON_RING) world.destroy(p);
+      if (p.alive && !isFinisherPart(p) && Math.abs(o.z - z) <= half + 1 && Math.hypot(o.x, o.y) > ON_RING) world.destroy(p);
     }
     const gone = ringSolids(cap.plan, i), solids = new Set(gone.map((k) => hullSolids[k])), specs = gone.map((k) => cap.plan.solids[k]);
     cap.hull.solids = cap.hull.solids.filter((s) => !solids.has(s));
     cap.hull.clusters = null;
     cap.solids = (cap.solids ?? cap.plan.solids).filter((s) => !specs.includes(s));
-    const back = _way.copy(player.flight.velocity).applyQuaternion(_turn.copy(cap.flight.quaternion).invert()).z > 0 ? -1 : 1; // behind you, along the ship
     const axis = new Vector3(0, 0, 1).applyQuaternion(cap.flight.quaternion);
     const section = cutSection(cap, specs, world.newId(), axis.clone().multiplyScalar(back * TEAR_SPEED), { axis, rate: back * TEAR_SPIN });
     sim.capitalWrecks.push(section);
@@ -147,14 +157,24 @@ export function openFinisher(cap, world) {
     });
   }
 
-  function finish() {
+  /** The way along the ship behind you: -1 toward its bow. */
+  const behindYou = () => (_way.copy(player.flight.velocity).applyQuaternion(_turn.copy(cap.flight.quaternion).invert()).z > 0 ? -1 : 1);
+
+  /** It is done for, `by` 'player' or 'capital' (its foe's guns), and starts to break up. */
+  function finish(by) {
     f.over = 'finished';
     f.run = null;
-    cap.finishedBy = 'player';
+    cap.finishedBy = by;
     for (const p of parts) if (p.alive) world.despawn(p); // a skip leaves them standing: nothing to shoot on a ship done for
-    const { z } = toLocal(cap, player.flight.position, _local);
-    const end = z > 0 ? -1 : 1, reach = cap.plan.length * 0.45; // from the end farther from you to just short of you
-    cap.breakup = { t: 0, blasts: chaseBlasts(cap, world.rng, end, Math.max(-reach, Math.min(reach, z + end * BLAST_TAIL))), next: 0 };
+    const reach = cap.plan.length * 0.45;
+    if (by === 'player') { // from the end farther from you to just short of you
+      const { z } = toLocal(cap, player.flight.position, _local), end = z > 0 ? -1 : 1;
+      cap.breakup = { t: 0, blasts: chaseBlasts(cap, world.rng, end, Math.max(-reach, Math.min(reach, z + end * BLAST_TAIL))), next: 0 };
+    } else if (kind === 'rings') cap.breakup = { t: 0, blasts: chaseBlasts(cap, world.rng, -1, reach), next: 0 }; // behind its rings, bow to stern
+    if (core) {
+      emit({ type: 'capitalDown', id: cap.id, by, finisher: by === 'player' ? player.id : core.foe, pos: coreOf(cap, new Vector3()) });
+      return;
+    }
     const pay = Math.round(10 * capitalPay(sim.sector ?? 1) * sim.incursionPay * FINISH_SHARE);
     sim.score += pay;
     emit({ type: 'capitalFinished', id: cap.id, design: cap.design, pay, pos: cap.flight.position.clone() });
@@ -168,15 +188,44 @@ export function openFinisher(cap, world) {
     emit({ type: 'capitalJumpOut', id: cap.id, design: cap.design, pos: cap.flight.position.clone() });
   }
 
+  /** Its foe's guns fire their last shells: one at each coupling still whole, bow to stern, or a broadside into its forge. */
+  function fireLast() {
+    strikes = kind === 'rings'
+      ? mounts.flatMap(({ pos }, i) => (f.broken[i] ? [] : [{ i, pos }])).map((s, k) => ({ ...s, at: -k * STRIKE_GAP }))
+      : Array.from({ length: BROADSIDE_GUNS }, (_, k) => ({ i: 0, pos: mounts[0].pos, at: -k * VOLLEY_STAGGER }));
+    const foe = sim.capitals.find((c) => c.id === core.foe);
+    if (foe) emit({ type: 'broadside', id: foe.id, target: cap.id, last: true, shots: finishingShots(foe, cap, strikes.map((s) => ({ pos: s.pos, at: core.left - s.at }))) });
+  }
+
+  /** One of them, `s`, lands: its coupling's ring tears loose; the last of them ends it. */
+  function strike(s) {
+    f.over = 'guns';
+    f.run = null;
+    emit({ type: 'broadsideHit', id: cap.id, from: core.foe, pos: hullPoint(cap, _local.fromArray(s.pos), new Vector3()), damage: 0 });
+    if (kind === 'rings' && !f.broken[s.i]) {
+      f.broken[s.i] = true;
+      if (parts[s.i]?.alive) world.despawn(parts[s.i]);
+      tear(s.i, -1); // toward its bow, behind them
+    }
+    if (strikes.length === 0) finish('capital');
+  }
+
+  /** The core's window a step on: once it is all but up its foe fires, and the first shell lands as it closes. */
+  function stepWindow(dt) {
+    core.left -= dt;
+    if (!strikes && core.left <= LAST_SHELLS) fireLast();
+    while (strikes?.length && core.left <= strikes[0].at + 1e-9) strike(strikes.shift());
+  }
+
   function stepRun(dt, local) {
     let struck = false;
     for (let i = 0; i < parts.length; i++) {
       if (parts[i].alive || f.broken[i]) continue;
       f.broken[i] = struck = true;
-      tear(i);
+      tear(i, behindYou());
     }
     if (f.broken.every(Boolean)) {
-      finish();
+      finish('player');
       return;
     }
     struck ||= parts.some((p) => p.alive && p.dmg.hull < p.dmg.hullMax);
@@ -216,7 +265,7 @@ export function openFinisher(cap, world) {
   function stepForge(dt, local) {
     if (!parts[0].alive) {
       f.broken[0] = true;
-      finish();
+      finish('player');
       return;
     }
     f.time += dt;
@@ -233,24 +282,31 @@ export function openFinisher(cap, world) {
   }
 
   const f = {
-    cap, kind, parts, broken: parts.map(() => false), jump: JUMP_TIME[cap.design] + JUMP_PER_ENGINE * knocked, run: null,
+    cap, kind, flown, parts, broken: mounts.map(() => false), jump: core ? null : JUMP_TIME[cap.design] + JUMP_PER_ENGINE * knocked, run: null,
     ring: 0, flash: FLASH_EVERY, time: 0, over: null,
     step(dt) {
-      if (f.over) return cap.alive; // breaking up
+      if (f.over && f.over !== 'guns') return cap.alive; // breaking up
+      if (flown && !f.over) {
+        const local = toLocal(cap, player.flight.position, _at);
+        (kind === 'rings' ? stepRun : stepForge)(dt, local);
+        was = local.z;
+      }
+      if (f.over === 'finished') return true;
+      if (core) {
+        stepWindow(dt);
+        return true;
+      }
       const down = engines();
       f.jump += JUMP_PER_ENGINE * (down - knocked);
       knocked = down;
-      const local = toLocal(cap, player.flight.position, _at);
-      (kind === 'rings' ? stepRun : stepForge)(dt, local);
-      was = local.z;
-      if (!f.over && (f.jump -= dt) <= 1e-9) jump();
+      if ((f.jump -= dt) <= 1e-9) jump();
       return f.over !== 'jumped';
     },
     turnsAway: (shooter) => !shooter || shooter.distanceTo(parts[0].flight.position) > FORGE_REACH,
     finish() {
-      if (!f.over) finish();
+      if (!f.over) finish('player');
     },
   };
-  emit({ type: 'finisherOpen', id: cap.id, design: cap.design, kind });
+  if (flown) emit({ type: 'finisherOpen', id: cap.id, design: cap.design, kind });
   return f;
 }

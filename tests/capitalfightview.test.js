@@ -11,7 +11,7 @@ import { buildCapitalMesh, buildSectionMesh, createCapitals } from '../src/rende
 import { CORE_GLOW, MAX_SHELLS, createCapitalFight } from '../src/render/capitalfight.js';
 import { hullOf, shipHit } from '../src/sim/boss.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
-import { BREAKUP_TIME, BROADSIDE_DAMAGE, CORE_HP } from '../src/sim/capitalfight.js';
+import { BREAKUP_TIME, BROADSIDE_DAMAGE } from '../src/sim/capitalfight.js';
 import { DT, arena, controls, run } from './simkit.js';
 
 /** Effects that only count what they are asked for. */
@@ -110,7 +110,7 @@ test('an exposed core glows; once broken up the capital\'s mesh gives way to its
   assert.ok(fight.podsOut > 0, 'its escape pods away');
   const before = root.children.filter((o) => o.name === 'capital').length;
   assert.equal(before, 2);
-  sim.projectiles.spawn({ pos: a.flight.position.clone().add(new Vector3(70, 0, 0)), vel: new Vector3(-900, 0, 0), damage: CORE_HP, owner: 'player', life: 1, radius: 0.6 });
+  a.fall.finish();
   frame(BREAKUP_TIME + 0.5);
   assert.equal(root.children.filter((o) => o.name === 'capital').length, 1, 'the broken capital\'s mesh is gone');
   assert.equal(fight.coresGlowing, 0);

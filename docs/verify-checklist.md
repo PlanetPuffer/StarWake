@@ -318,7 +318,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       the rival's far off, the THE FLEETS CLOSE card, both hull bars at the top (yours azure on the left, theirs red on
       the right) through the battle, broadsides, both fleets launching and docking, the job marks (`BOMBER`, `BREAKER`,
       `RAIDER`, `AEGIS`, `TETHER`; azure yours, red theirs), your fleet's ships never bracketed as targets, the exposed core's glow,
-      finishing it, the break-up, the beaten fleet warping out, BATTLE WON (and, letting your bar fall, BATTLE LOST);
+      its finisher, the break-up, the beaten fleet warping out, BATTLE WON (and, letting your bar fall, BATTLE LOST);
       landing aboard mid-battle (the strip shows both bars); frame rate with both fleets out (the sim's step: about
       1.6 to 1.8 times the prism's fight with 18 a side out).
 - [ ] The commanders (Tab+X, flying for a side): the message list saying what the rival sends as it leaves (`ENEMY BOMBERS
@@ -704,7 +704,7 @@ boss) and L on a boss-less ordinary sector (its surface ends it). After the reba
 
 ## Gate clear of wrecks (gate-clear)
 
-- [ ] A fleet battle: shoot the rival capital's exposed core while looking at it. The warp gate opens clear of the
+- [ ] A fleet battle: take the rival capital's finisher while looking at it. The warp gate opens clear of the
       ship and its breaking sections (turned off your nose if need be), and no section drifts through it while you
       fly to it. The same for a raid capital crippled while you face it.
 
@@ -1018,6 +1018,16 @@ Reach a raid (a route card with a capital), then J cripples the ship and its fin
   like the ending? Do the flashing rings read in time to wait them out?
 - The forge (as the Compact): can you tell a column about to rise from one burning? Is it too easy?
 - Does the break-up chase you out, and does a ship jumping away read as a miss and not a bug?
+
+## The finishers in the fleet battle (battle-finishers)
+
+In a fleet battle (Tab+X, flying for a side), J brings the rival's bar down to one broadside; J again, once its finisher
+is open, takes it.
+
+- Is it plain, in the middle of a fight, that the finisher is open and where to go? Is 30 s enough from where you were?
+- Leave it: do your capital's last shells and the rings going one by one read as your guns finishing it?
+- Does the ring run still read with both fleets about, and do they get in the way?
+- Your own capital falling (hold fire and let it lose): do its rings going, with nothing for you to do, read well?
 
 ## Honest targeting (honest-targeting)
 

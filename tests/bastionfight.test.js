@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
-import { BREAKUP_TIME, BROADSIDE_DAMAGE, CORE_HP, CORE_REACH } from '../src/sim/capitalfight.js';
+import { BREAKUP_TIME, BROADSIDE_DAMAGE } from '../src/sim/capitalfight.js';
 import { hullPoint } from '../src/sim/boss.js';
 import { BASTION } from '../src/gen/capitalplan.js';
 import { DT, arena, controls, run } from './simkit.js';
@@ -14,12 +14,6 @@ import { DT, arena, controls, run } from './simkit.js';
 const typed = (events, type) => events.filter((e) => e.type === type);
 const ALONG = new Quaternion();
 const at = (cap, local) => hullPoint(cap, new Vector3(...local), new Vector3());
-
-/** A player bolt from `local` (the capital's frame) along `dir` there, at `damage`. */
-function boltAt(sim, cap, local, dir, damage) {
-  const vel = new Vector3(...dir).applyQuaternion(cap.flight.quaternion).multiplyScalar(900);
-  sim.projectiles.spawn({ pos: at(cap, local), vel, damage, owner: 'player', life: 1, radius: 0.6 });
-}
 
 /** A Bastion and a Meridian flank to flank, the Bastion's bar on its last broadside, run until its core is exposed. */
 function exposedBastion(seed = 5) {
@@ -53,26 +47,9 @@ test('a Meridian and a Bastion trade broadsides, the Bastion\'s shells leaving f
   assert.ok(exposed.pos.distanceTo(core) < 1, 'its forge core lies exposed (the pose a step on)');
 });
 
-test('its forge core is struck from above, down the canyon; fire on its flank is too far from it', () => {
-  const { sim, bastion } = exposedBastion();
-  boltAt(sim, bastion, [140, 0, 0], [-1, 0, 0], 1e6); // on the keep's flank between the sponsons
-  let events = run(sim, 0.3, () => controls(sim));
-  assert.equal(typed(events, 'coreHit').length, 0, 'the flank is past CORE_REACH of the forge');
-  assert.ok(BASTION.guns.every(([x]) => x > CORE_REACH), 'every flank spot is');
-  boltAt(sim, bastion, [0, 160, 10], [0, -1, 0], CORE_HP / 2); // straight down into the canyon, onto the forge
-  events = run(sim, 0.3, () => controls(sim));
-  assert.equal(typed(events, 'coreHit').length, 1);
-  assert.equal(bastion.core.hp, CORE_HP / 2);
-  boltAt(sim, bastion, [40, 160, -20], [0, -1, 0], CORE_HP); // onto the canyon's floor beside it
-  events = run(sim, 0.3, () => controls(sim));
-  assert.equal(typed(events, 'capitalDown').length, 1);
-  assert.equal(bastion.finishedBy, 'player');
-});
-
 test('finished, it breaks up into sections of its own solids, laid along its length; its doors go with its hull', () => {
   const { sim, bastion } = exposedBastion();
-  boltAt(sim, bastion, [0, 160, 10], [0, -1, 0], CORE_HP);
-  run(sim, 0.3, () => controls(sim));
+  bastion.fall.finish();
   const events = run(sim, BREAKUP_TIME + 0.1, () => controls(sim));
   assert.equal(typed(events, 'capitalBreak').length, 1);
   assert.ok(!sim.capitals.includes(bastion));

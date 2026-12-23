@@ -152,6 +152,26 @@ test('their squadron leaves with their beaten fleet, and none arrives once the b
   assert.equal(rivals(lost).length, 0);
 });
 
+test('they fight on while their capital\'s finisher is open, one hurt finding no bay there to go home to, and leave once it is done', () => {
+  const sim = battle();
+  arrivedAt(sim);
+  const { theirs } = capitalsOf(sim);
+  theirs.hullBar.hp = 1e-6;
+  assert.ok(fly(sim, 90, (e) => e.type === 'coreExposed' && e.id === theirs.id));
+  const out = rivals(sim).length;
+  assert.ok(out > 0 && !sim.battleOver);
+  fly(sim, 5);
+  assert.ok(rivals(sim).length > 0, 'still in the fight');
+  const hurt = rivals(sim)[0];
+  hurt.dmg.hull = hurt.dmg.hullMax * 0.05;
+  let docking = false;
+  fly(sim, theirs.core.left - 1, () => { docking ||= Boolean(hurt.dock); });
+  assert.ok(!docking, 'a dying ship takes nobody in');
+  assert.ok(fly(sim, 6, (e) => e.type === 'battleOver' && e.won && e.by === 'capital'), 'our guns finish it');
+  fly(sim, 1);
+  assert.equal(rivals(sim).length, 0);
+});
+
 test('a striker you shoot turns on you; one sworn goes for no part', () => {
   const cast = castOfWar().map((p, i) => ({ ...p, owes: i === 0 ? 'you' : undefined }));
   const sim = battle({ pilots: { cast, due: [], forced: false } });

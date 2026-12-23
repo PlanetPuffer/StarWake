@@ -85,7 +85,7 @@ export function createOrders(sim, { mix, rng, hooks }) {
       if (id === 'bombers' && !battle) reason = 'battle';
       else if (rank < RANK_NEEDED[id]) reason = 'rank';
       else if (sent.has(id)) reason = 'sent';
-      else if (sim.battleOver || sim.cleared) reason = 'late';
+      else if (sim.battleOver || sim.cleared || (id === 'bombers' && sim.finisher)) reason = 'late'; // a capital already beaten is nothing to bomb
       else if (id !== 'bombers' && allowed <= 0) reason = free <= 0 ? 'full' : 'late';
       return { count, reason };
     };

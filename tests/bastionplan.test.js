@@ -71,7 +71,6 @@ test('its forge core sits at its heart in a canyon across its back, open to fly 
     const g = gapAt(new Vector3(x, 75, 0));
     assert.ok(g > PLAYER_BUMP + 10, `the canyon at x ${x} is clear by ${g.toFixed(1)}`);
   }
-  // Fire that stops on the hull within 90 of the core strikes it (capitalfight.js CORE_REACH): the canyon's floor and walls.
   assert.ok(gapAt(core.clone().add(new Vector3(0, 30, 0))) > 0, 'open above the core');
 });
 

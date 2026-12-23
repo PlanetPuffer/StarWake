@@ -1,5 +1,6 @@
 // A capital ship breaking up (see capitalfight.js and the fleet battles design, PR 2): a set piece at its scale, on
-// the wreck system. Over BREAKUP_TIME a chain of blasts runs from its core out toward both ends; then its hull splits
+// the wreck system. Over BREAKUP_TIME a chain of blasts runs from its core out toward both ends, or down
+// its length after its finisher (chaseBlasts); then its hull splits
 // into the wreck system's cut for a capital (WRECK_CHUNKS.capital cells along its length, see wreck.js cutSeeds), each
 // solid of its plan going to the cell whose seed is nearest its centre. Each section keeps its solids, so it is solid
 // as it is drawn: ships are pushed out of it, shots stop on it and NPCs steer round it, as a capital's hull. Sections
@@ -46,8 +47,8 @@ export function planBlasts(cap, rng) {
 }
 
 /**
- * A finished raid's blasts (the capital raid design, §4), from `rng`: from end `from` (-1 the bow, 1 the stern) one
- * after another toward the other as far as `to` along the ship, where you were, chasing you out; shaped as
+ * A capital's blasts after its finisher (the capital raid design, §4), from `rng`: from end `from` (-1 the bow, 1 the stern) one
+ * after another toward the other as far as `to` along the ship: where you were, chasing you out, or the whole way behind its foe's guns; shaped as
  * planBlasts's.
  */
 export function chaseBlasts(cap, rng, from, to) {
@@ -99,7 +100,8 @@ export function splitCapital(cap, rng, newId) {
 
 /**
  * How far past its reach capital `cap`, breaking up, may yet spread: its own way over the rest of its break-up, then
- * a section's at most (SECTION_KICK plus HULK_MOMENTUM of that way) spent against SECTION_DRAG over its life.
+ * a section's at most (SECTION_KICK plus HULK_MOMENTUM of that way) spent against SECTION_DRAG over its life. A ring
+ * torn loose first (see finisher.js) slides along the hull, and ends no farther past it than a few units more.
  */
 export function breakupDrift(cap) {
   const speed = cap.flight.velocity.length();

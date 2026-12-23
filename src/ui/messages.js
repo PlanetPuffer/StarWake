@@ -411,13 +411,14 @@ const bayNews = (mine, count) => {
 /**
  * What a part falling in a fleet battle is worth saying (the fleet war design §2): an engine or a bay gone, a section
  * opened, its guns silenced, or the whole of it dark; your capital's in red, the rival's in green. Null for a gun, a
- * part that finishes no step, or a part of no fleet battle's capital.
+ * part that finishes no step, a part of a capital already going down, or one of no fleet battle's.
  */
 function fightNews(ev, sim) {
   for (const cap of sim.capitals ?? []) {
     if (!cap.battle) continue;
     const part = cap.parts.find((p) => p.id === ev.id);
     if (!part) continue;
+    if (cap.core) return null;
     const mine = ours(cap, sim), tone = mine ? 'bad' : 'good';
     if (part.role === ENGINE) {
       const join = (n) => (n.length > 1 ? `${mine ? 'WE' : 'THEY'} LOST ${n.length} ENGINES` : mine ? 'WE LOST AN ENGINE' : 'THEIR ENGINE IS GONE');
@@ -439,15 +440,10 @@ function fightNews(ev, sim) {
   return null;
 }
 
-/** A capital's core exposed: the centre's once a battle, the other's after it as news. */
+/** Your capital's core exposed: the centre's. The rival's says what to do about it instead (see 'finisherOpen'), and this as news. */
 function coreCard(ev, sim) {
-  const mine = ours(sim.capitals.find((c) => c.id === ev.id), sim);
-  return {
-    centre: turning('CORE EXPOSED', {
-      once: 'core', style: 'danger', under: mine ? 'Ours · your capital is going down' : 'Theirs · fire into it to finish',
-      lost: news(mine ? 'bad' : 'good', mine ? 'OUR CORE IS EXPOSED' : 'THEIR CORE IS EXPOSED', { ends: true }),
-    }),
-  };
+  if (!ours(sim.capitals.find((c) => c.id === ev.id), sim)) return { news: news('good', 'THEIR CORE IS EXPOSED', { ends: true }) };
+  return { centre: turning('CORE EXPOSED', { style: 'danger', under: 'Ours · your capital is going down', lost: news('bad', 'OUR CORE IS EXPOSED', { ends: true }) }) };
 }
 
 /** A fleet's last twelve let go (see commander.js): the centre's once a battle, saying whose, the other fleet's after it as news. */
