@@ -1,16 +1,24 @@
 // A capital's main batteries (see docs/superpowers/specs/2026-12-23-main-batteries-design.md): the mounts that swing to
 // the rival capital, lay, fire and recoil, and droop in a fallen section. View only: the sim's broadsides are as they
 // were, and capitalfight.js draws their shells from these barrels. They are part of the hull's one mesh, so they cost
-// no draw: each of their vertices carries which battery and which piece it is (`aMain`), and the hull's shader poses it
-// from three uniform arrays. At rest a pose is all zero, and the hull is drawn exactly as built.
+// no draw: each of their vertices carries which gun and which piece it is (`aGun`), and the hull's shader poses it from
+// three uniform arrays (the small mounts' guns of pointguns.js are posed the same way, in the slots after them). At rest a pose is all zero, and the hull is drawn exactly as built.
 import * as THREE from 'three';
 import { hostile } from '../sim/sides.js';
+import { arriving } from '../sim/hyperspace.js';
 import { hullOf, shipHit, toLocal } from '../sim/boss.js';
+import { pointMounts } from './pointguns.js';
 
-/** The most main batteries a capital has (the Bastion's). */
-export const MAX_MAINS = 9;
+/**
+ * The most guns a capital's hull poses: its main batteries (9 on a Bastion), then the point-defence and terrace mounts
+ * of one without its parts (18 on a Meridian, see pointguns.js).
+ */
+export const MAX_SLOTS = 27;
 const DEG = Math.PI / 180;
 export const TRAVERSE = 10 * DEG;  // a battery turns this fast (rad/s): 90° in nine seconds
+export const IDLE_TRAVERSE = 8 * DEG; // …and this fast with no rival capital, to the nearest enemy…
+export const IDLE_RANGE = 1500;    // …within this of the ship's middle, never you
+const IDLE_SWAP = 0.8;             // it keeps to the one it has until another is nearer than this share of its distance
 export const ELEVATE = 5 * DEG;    // …and lays its barrels this fast
 export const READY = 2 * DEG;      // trained on a rival, between broadsides
 export const LOFT = 9 * DEG;       // laid to fire: this over the line to the rival…
@@ -46,6 +54,7 @@ const _v = new THREE.Vector3();
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _at = new THREE.Vector3();
+const _mark = new THREE.Vector3();
 const _side = new THREE.Vector3();
 const _axis = new THREE.Vector3();
 const _back = new THREE.Quaternion();
@@ -109,42 +118,59 @@ export const bears = (gun, yaw) => yaw >= gun.min && yaw <= gun.max && gun.clear
  */
 const trains = (gun, yaw) => bears(gun, yaw) || bears(gun, yaw - MASKED) || bears(gun, yaw + MASKED);
 
-/** The uniforms one ship's hull poses its batteries with, from its plan. */
+/** The uniforms one ship's hull poses its guns with, from its plan: its main batteries', then its small mounts'. */
 export function mountUniforms(plan) {
-  const guns = plan.mounts ? mainGuns(plan) : [];
-  const each = (from) => ({ value: Array.from({ length: MAX_MAINS }, (_, i) => (guns[i] ? from(guns[i]).clone() : new THREE.Vector3())) });
-  return { uMainPivot: each((g) => g.pivot), uMainUp: each((g) => g.up), uMainPose: { value: Array.from({ length: MAX_MAINS }, () => new THREE.Vector4(0, 0, 0, 0)) } }; // pose: yaw, elevation, run back, dead
+  const guns = plan.mounts ? [...mainGuns(plan), ...pointMounts(plan)] : [];
+  const each = (from) => ({ value: Array.from({ length: MAX_SLOTS }, (_, i) => (guns[i] ? from(guns[i]).clone() : new THREE.Vector3())) });
+  return { uGunPivot: each((g) => g.pivot), uGunUp: each((g) => g.up), uGunPose: { value: Array.from({ length: MAX_SLOTS }, () => new THREE.Vector4(0, 0, 0, 0)) } }; // pose: yaw, elevation, run back, dead
 }
 
-/** What a vertex's `aMain` says it is: battery `i`'s gunhouse or its barrels (0: the hull). */
+/** What a vertex's `aGun` says it is: battery `i`'s gunhouse or its barrels (0: the hull). */
 export const houseCode = (i) => 2 * i + 1;
 export const barrelCode = (i) => 2 * i + 2;
 
-/** GLSL for the hull's vertex shader: `aMain` posed by its battery's yaw, elevation and recoil (`uMainPose`). */
+/** GLSL for the hull's vertex shader: `aGun` posed by its battery's yaw, elevation and recoil (`uGunPose`). */
 export const MOUNT_HEAD = `
-attribute float aMain;
-uniform vec3 uMainPivot[ ${MAX_MAINS} ];
-uniform vec3 uMainUp[ ${MAX_MAINS} ];
-uniform vec4 uMainPose[ ${MAX_MAINS} ];
-varying float vMainDead;
-vec3 mainTurn( vec3 v, vec3 axis, float a ) { return v * cos( a ) + cross( axis, v ) * sin( a ) + axis * dot( axis, v ) * ( 1.0 - cos( a ) ); }
-vec3 mainPosed( vec3 v, float back ) {
-  int i = int( aMain - 0.5 ) / 2;
-  vec3 up = uMainUp[ i ], fwd = vec3( 0.0, 0.0, -1.0 ), pose = uMainPose[ i ].xyz;
-  if ( mod( aMain, 2.0 ) < 0.5 ) { // its barrels: run back, then laid
+attribute float aGun;
+uniform vec3 uGunPivot[ ${MAX_SLOTS} ];
+uniform vec3 uGunUp[ ${MAX_SLOTS} ];
+uniform vec4 uGunPose[ ${MAX_SLOTS} ];
+varying float vGunDead;
+vec3 gunTurn( vec3 v, vec3 axis, float a ) { return v * cos( a ) + cross( axis, v ) * sin( a ) + axis * dot( axis, v ) * ( 1.0 - cos( a ) ); }
+vec3 gunPosed( vec3 v, float back ) {
+  int i = int( aGun - 0.5 ) / 2;
+  vec3 up = uGunUp[ i ], fwd = vec3( 0.0, 0.0, -1.0 ), pose = uGunPose[ i ].xyz;
+  if ( mod( aGun, 2.0 ) < 0.5 ) { // its barrels: run back, then laid
     v -= fwd * pose.z * back;
-    v = mainTurn( v, cross( fwd, up ), pose.y );
+    v = gunTurn( v, cross( fwd, up ), pose.y );
   }
-  return mainTurn( v, up, -pose.x ); // yaw, positive toward its right
+  return gunTurn( v, up, -pose.x ); // yaw, positive toward its right
 }`;
-export const MOUNT_NORMAL = 'if ( aMain > 0.5 ) objectNormal = mainPosed( objectNormal, 0.0 );';
-export const MOUNT_PAINT = `diffuseColor.rgb *= 1.0 - ${DEAD_GUN.toFixed(2)} * vMainDead;`;
-export const MOUNT_POSITION = `vMainDead = 0.0;
-  if ( aMain > 0.5 ) {
-    int i = int( aMain - 0.5 ) / 2;
-    transformed = uMainPivot[ i ] + mainPosed( transformed - uMainPivot[ i ], 1.0 );
-    vMainDead = uMainPose[ i ].w;
+export const MOUNT_NORMAL = 'if ( aGun > 0.5 ) objectNormal = gunPosed( objectNormal, 0.0 );';
+export const MOUNT_PAINT = `diffuseColor.rgb *= 1.0 - ${DEAD_GUN.toFixed(2)} * vGunDead;`;
+export const MOUNT_POSITION = `vGunDead = 0.0;
+  if ( aGun > 0.5 ) {
+    int i = int( aGun - 0.5 ) / 2;
+    transformed = uGunPivot[ i ] + gunPosed( transformed - uGunPivot[ i ], 1.0 );
+    vGunDead = uGunPose[ i ].w;
   }`;
+
+/**
+ * `g`, drawn for solid `spec` of `plan` as it lies at rest (about whatever middle `spec` is about), posed as its battery
+ * lay in `pose` (see mountUniforms): for a broken ship's sections, so its guns stay as they were when it broke. Only a
+ * battery's barrels turn; anything else is returned as it is.
+ */
+export function poseSolid(g, spec, plan, pose) {
+  if (spec.part !== 'barrels') return g;
+  const mains = mainGuns(plan), i = mains.findIndex((m) => m.name === spec.mount);
+  if (i < 0) return g;
+  const { fwd, up } = mains[i], { x: yaw, y: elev, z: back } = pose[i];
+  _a.set(...spec.center).addScaledVector(fwd, -spec.half[2]); // its pivot
+  g.translate(-_a.x, -_a.y, -_a.z).translate(-fwd.x * back, -fwd.y * back, -fwd.z * back);
+  g.applyQuaternion(_back.setFromAxisAngle(_side.crossVectors(fwd, up), elev));
+  g.applyQuaternion(_back.setFromAxisAngle(up, -yaw));
+  return g.translate(_a.x, _a.y, _a.z);
+}
 
 /** The barrels' run back `t` seconds after firing: out fast, home slowly. */
 export function recoil(t) {
@@ -169,6 +195,30 @@ function rival(cap, capitals) {
   return best;
 }
 
+/** Whether `e` may draw an idle battery of `cap`'s: an enemy, here, and no part, grounded or surrendering ship. */
+const draws = (cap, e) => e.alive && !e.hidden && !e.mount && !e.grounded && !e.terms && !arriving(e) && hostile(cap.side, e.side);
+
+/**
+ * The enemy `cap`'s idle batteries lie on: the nearest of the sim's enemies and your wing (never you) within IDLE_RANGE
+ * of its middle, `held` while it is near enough to it, or null.
+ */
+function quarry(cap, sim, held) {
+  const from = cap.flight.position;
+  let best = null, near = IDLE_RANGE;
+  for (let k = 0; k < 2; k++) {
+    for (const e of k ? sim.wing : sim.enemies) {
+      if (!draws(cap, e)) continue;
+      const d = e.flight.position.distanceTo(from);
+      if (d < near) [best, near] = [e, d];
+    }
+  }
+  if (held && held !== best && draws(cap, held)) {
+    const d = held.flight.position.distanceTo(from);
+    if (d < IDLE_RANGE && (!best || near > d * IDLE_SWAP)) return held;
+  }
+  return best;
+}
+
 /** The barrels' run back now, `gun` fired `since` seconds ago and `dead` (0 to 1) of the way to slack. */
 const run = (gun) => Math.max(recoil(gun.since), SLACK * gun.dead);
 
@@ -176,6 +226,7 @@ const run = (gun) => Math.max(recoil(gun.since), SLACK * gun.dead);
  * The batteries of `cap`, posed into `uniforms` (see mountUniforms): `step(sim, dt)` each frame; `bearing()`, the ones
  * that can fire at the rival now, bow to stern; `fire(i)` runs battery `i`'s barrels back; `muzzle(i, pos, way)` where
  * its muzzles are and which way they point, in the ship's frame. `guns` holds each one's `yaw`, `elev` and `back`.
+ * With no rival capital they swing, IDLE_TRAVERSE, to the nearest enemy (never you), else lie fore and aft.
  */
 export function createBatteries(cap, uniforms) {
   const mains = mainGuns(cap.plan);
@@ -188,6 +239,7 @@ export function createBatteries(cap, uniforms) {
   const out = [];
   let posed = false; // whether it has been laid at all, for one jumping into a fight
   const down = (i) => cap.fallen?.has(section[i]) === true;
+  let idle = null; // the enemy they lie on with no rival
   return {
     guns,
     /** Whether battery `i`'s section still stands. */
@@ -196,6 +248,8 @@ export function createBatteries(cap, uniforms) {
       if (!guns.length) return;
       const fallen = cap.hullBar ? cap.hullBar.hp <= 0 : false; // beaten: its guns stay as they lie
       const foe = fallen ? null : cap.hullBar ? rival(cap, sim.capitals) : null;
+      idle = fallen || foe || cap.crippled || cap.core || cap.breakup ? null : quarry(cap, sim, idle);
+      if (idle) toLocal(cap, idle.flight.position, _mark);
       if (foe) { // the rival's middle and the way it lies, in this ship's frame
         toLocal(cap, foe.flight.position, _at);
         _axis.set(0, 0, -1).applyQuaternion(foe.flight.quaternion).applyQuaternion(_back.copy(cap.flight.quaternion).invert());
@@ -224,11 +278,19 @@ export function createBatteries(cap, uniforms) {
               : READY;
           }
           if (!posed && cap.arrival > 0) g.yaw = yaw - Math.sign(yaw) * Math.min(Math.abs(yaw), LEAD);
+        } else if (idle) {
+          _v.copy(_mark).sub(m.pivot);
+          const aim = Math.atan2(_v.dot(m.right), _v.dot(m.fwd));
+          const held = Math.min(m.max, Math.max(m.min, aim));
+          if (Math.abs(aim - held) <= HOLD_PAST && trains(m, held)) {
+            yaw = held;
+            elev = Math.min(MOST_UP, Math.max(READY, Math.asin(_v.normalize().dot(m.up))));
+          }
         }
-        g.yaw = toward(g.yaw, yaw, TRAVERSE * dt);
+        g.yaw = toward(g.yaw, yaw, (foe ? TRAVERSE : IDLE_TRAVERSE) * dt);
         g.elev = toward(g.elev, elev, ELEVATE * dt);
         g.bears = clear && Math.abs(g.yaw - yaw) <= TRAINED && bears(m, g.yaw);
-        uniforms.uMainPose.value[i].set(g.yaw, g.elev, g.back, g.dead);
+        uniforms.uGunPose.value[i].set(g.yaw, g.elev, g.back, g.dead);
       }
       posed ||= foe !== null;
     },

@@ -1973,3 +1973,14 @@ it), and add new deferred findings here in the PR that defers them.
 - Something in the sim keeps a reference to `world.js`'s scratch `_at` (`barrierStop` emits it uncloned, for one): when
   a bolt's stop point was left out of it, `simtrace.mjs` differed in 17 of 77 scenarios flown with no Ricochet gun in
   the game. It is written as before; the aliasing wants its own fix.
+
+## Guns that turn (living capitals PR 2)
+
+- **A broadside on a bright sky is modest from a kilometre off.** Larger flashes, smoke and shells make it readable, not
+  striking; at Low the shells are thin streaks. The next step, if the owner wants more, is a longer-lived glow along the
+  firing flank, within the no-glare rule.
+- **The Meridian's small mounts are low in contrast** (the hull's own navy on tan, or navy on shade): they read as
+  turning close by, hardly at all from the usual distance. Their beacons are small red points from there.
+- **On a ship carrying its parts a turret's beacon sits against the turret's own glow** and reads faintly.
+- **`npm run gpuframe` fails on the `raid` scene when it follows `yours` in one run** (`Cannot read properties of
+  undefined (reading 'find')`, on main too): run `raid` alone.
