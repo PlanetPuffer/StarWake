@@ -184,8 +184,8 @@ export const fair = (e) => sound(e) && !e.grounded && !e.friendly && !e.terms;
  * you, it never wins the sector for you (the capital ships design, §3).
  */
 export const spares = (w, e) => e.fenced && (w.carrier ?? null) !== null;
-/** Fair game for wingman `w`: fair, and not a ship it spares. */
-const fairFor = (w, e) => fair(e) && !spares(w, e);
+/** Fair game for wingman `w`: fair, not a ship it spares, nor one it `leaves` (a drone of the Shepherd's pack: see pack.js). */
+const fairFor = (w, e) => fair(e) && !spares(w, e) && !w.leaves?.(e);
 
 /**
  * Whether `e` is yours to take: a bounty's ace or an intercept's courier (see intercept.js). A wingman goes for one only
@@ -205,16 +205,21 @@ export const foeOf = (w) => (w.mind.foe && fairFor(w, w.mind.foe) ? w.mind.foe :
 /**
  * How far `e` counts as from wingman `w`, hunting (see hunt), or Infinity when `w` would not hunt it: out of its roam
  * of you, or an ace that is neither your target nor its attacker. Your target counts nearer, and so does an enemy on
- * a freighter (its side quarry, see ai.js sideQuarry); one another wingman is on, farther.
+ * a freighter (its side quarry, see ai.js sideQuarry); one another wingman is on, farther. The Shepherd's pack weighs
+ * with its own `crew`, an enemy counting farther for each drone on it, and the ship it takes as yours (`mark`).
  */
-function weighed(w, e, sim) {
+function weighed(w, e, sim, crew = sim.wing, mark = sim.player.target) {
   const p = sim.player, habit = w.flying?.habit;
   if (!huntable(w, e, sim) || e.flight.position.distanceTo(p.flight.position) > w.temper.roam * (habit === 'wingmate' ? MATE_ROAM : 1)) return Infinity;
   let d = e.flight.position.distanceTo(w.flight.position);
   if (!facing(e, w.flight.position)) d *= FACING_AWAY; // its hull is in the way from here
-  if (e === p.target) d *= habit === 'hunter' ? NUDGE * NUDGE : NUDGE;
+  if (e === mark) d *= habit === 'hunter' ? NUDGE * NUDGE : NUDGE;
   if (sideQuarry(e, sim)?.freighter) d *= RESCUE; // not while a decoy has it
-  if (sim.wing.some((o) => o !== w && o.alive && o.mind.foe === e)) d *= CROWD;
+  for (const o of crew) {
+    if (o === w || !o.alive || o.mind.foe !== e) continue;
+    d *= CROWD;
+    if (crew === sim.wing) break;
+  }
   return d;
 }
 
@@ -231,17 +236,20 @@ function attackerOf(w, sim) {
   return e && fairFor(w, e) && e.flight.position.distanceTo(w.flight.position) <= ATTACKER_RANGE ? e : null;
 }
 
+/** The enemy of the shot `h` (`{ by, at }`; the world's `hurtYou`), if within GUARD_TIME, while `w` may go for it (see huntable) and it is within their roam of you, as a hunt is; else null. */
+export function shooterOf(w, sim, h = sim.hurtYou) {
+  if (sim.time - h.at > GUARD_TIME) return null;
+  const e = sim.enemies.find((x) => x.id === h.by);
+  return e && huntable(w, e, sim) && e.flight.position.distanceTo(sim.player.flight.position) <= w.temper.roam ? e : null;
+}
+
 /**
  * The enemy guardian mate `w` (squadron.js) guards you from, while it may go for it (see huntable): the one that shot
- * you within GUARD_TIME (the world's `hurtYou`) while within its roam of you, else the one nearest you within
- * GUARD_REACH closing on you; else null.
+ * you (see shooterOf), else the one nearest you within GUARD_REACH closing on you; else null.
  */
-function guardOf(w, sim) {
-  const you = sim.player.flight.position, h = sim.hurtYou;
-  if (sim.time - h.at <= GUARD_TIME) {
-    const e = sim.enemies.find((x) => x.id === h.by);
-    if (e && huntable(w, e, sim) && e.flight.position.distanceTo(you) <= w.temper.roam) return e; // within its roam, as a hunt is
-  }
+export function guardOf(w, sim) {
+  const you = sim.player.flight.position, shooter = shooterOf(w, sim);
+  if (shooter) return shooter;
   let best = null, bestD = GUARD_REACH;
   for (const e of sim.enemies) {
     if (!huntable(w, e, sim)) continue;
@@ -258,16 +266,16 @@ function swornOf(w, sim) {
   return e && weighed(w, e, sim) < Infinity ? e : null;
 }
 
-/** The enemy a hunting `w` goes for: the one weighed nearest, keeping its current one unless another is SWITCH × nearer. */
-function hunt(w, sim) {
+/** The enemy a hunting `w` goes for: the one weighed nearest (see weighed), keeping its current one unless another is SWITCH × nearer. */
+export function hunt(w, sim, crew, mark) {
   let best = null, bestD = Infinity;
   for (const e of sim.enemies) {
-    const d = weighed(w, e, sim);
+    const d = weighed(w, e, sim, crew, mark);
     if (d < bestD) [best, bestD] = [e, d];
   }
   const cur = w.mind.doing === 'hunt' ? w.mind.foe : null;
   if (cur && best !== cur) {
-    const curD = weighed(w, cur, sim);
+    const curD = weighed(w, cur, sim, crew, mark);
     if (curD < Infinity && bestD >= SWITCH * curD) return cur;
   }
   return best;

@@ -131,7 +131,14 @@ export const SHIPS = {
     speed: 1, turn: 1.05, boost: 1, hull: 0.9, shield: 1, fireRate: 1, range: 1, damage: 0.75,
     slots: { secondary: [1, 2], module: [1, 2] }, signature: 'hangar', milestone: null,
     traits: [{ id: 'dronebay', name: 'Drone bay', rule: 'A pack of six drones flies with you; a lost drone is rebuilt in 5 s, one at a time.', count: 6, rebuild: 5 }],
-    perks: [], // the side ships design's PR 2
+    perks: [
+      [perk('finishjob', 'Finish the job', 'When you stop firing, the pack stays on the last ship you fired at until it dies or gets away; a lost drone takes 6 s to rebuild.', [['pack.finish', 'set', true]], [['pack.rebuild', 'set', 6]]),
+        perk('picket', 'Picket', 'Drones with nothing of their own in reach fire at any enemy within 300 of you; −3% drone damage.', [['pack.picket', 'set', true]], [['pack.damage', 'mul', 0.97]])],
+      [perk('packguard', 'Guard', 'While you are not firing, the pack goes for whoever shot you in the last 4 s; −3% drone damage.', [['pack.guard', 'set', true]], [['pack.damage', 'mul', 0.97]]),
+        perk('packhunt', 'Hunt', 'With nothing else to do, the pack hunts the nearest enemy within 600 of you, your target first; −5% drone damage.', [['pack.hunt', 'set', true]], [['pack.damage', 'mul', 0.95]])],
+      [perk('wingmansmind', "Wingman's mind", 'The pack picks its own fights, firing or not: whoever last shot you or a drone, then the nearest enemy. Your target is a hint; −7% drone damage.', [['pack.mind', 'set', true]], [['pack.damage', 'mul', 0.93]]),
+        perk('packtactics', 'Pack tactics', 'Drones spread over the enemies, each its own way, and a drone that is hit breaks off to your side; −5% drone damage.', [['pack.tactics', 'set', true]], [['pack.damage', 'mul', 0.95]])],
+    ],
   },
   ironclad: { // the Hegemony's: its turrets and broadsides are sim/batteries.js
     name: 'Ironclad', role: 'Turret ship', blurb: 'A graphite battleship with bronze turrets on both flanks that fire on their own while you aim ahead.',
@@ -382,7 +389,7 @@ export function choosePerk(progress, ship, rank, choice) {
 }
 
 /** The perks ship `id` flies with: those chosen for each rank it has reached, if you own it (else none). */
-const chosenPerks = (progress, id) => (ownsShip(progress, id) ? perksOf(progress, id).slice(0, SHIPS[id].perks.length).map((c, i) => SHIPS[id].perks[i][c === 'b' ? 1 : 0]) : []);
+export const chosenPerks = (progress, id) => (ownsShip(progress, id) ? perksOf(progress, id).slice(0, SHIPS[id].perks.length).map((c, i) => SHIPS[id].perks[i][c === 'b' ? 1 : 0]) : []);
 
 /** Apply a perk's edit (`[path, op, value]`, see perk) to ship record `record`, in place. */
 function applyEdit(record, [path, op, value]) {
@@ -695,7 +702,8 @@ export function shipStats(progress, id = progress.ship) {
     warpRepair: trait('patchwork')?.repair ?? WARP_REPAIR,
     carry: quartermaster ? { kinds: quartermaster.kinds, each: quartermaster.each } : CARRY,
     kinds: Object.fromEntries(KINDS.map((kind) => [kind, 1])),
-    pack: bay ? { count: bay.count, rebuild: bay.rebuild, damage: lift('hangar') } : null, // the drones (sim/pack.js); no gun track raises them
+    // The drones (sim/pack.js), no gun track raising them, and what its perks teach them.
+    pack: bay ? { count: bay.count, rebuild: bay.rebuild, damage: lift('hangar'), finish: false, picket: false, guard: false, hunt: false, mind: false, tactics: false } : null,
     // The flank turrets (sim/batteries.js), no gun track raising them: `damage` of a slug and a shell, `bore` a slug's alone,
     // `arc` the degrees they stop short of your nose and tail, `traverse` degrees a second, and each flank's volley.
     turrets: guns ? { count: guns.count, damage: lift('mounts'), bore: 1, rate: 1, arc: 20, traverse: 120, volley: { shells: 3, reload: 15 } } : null,

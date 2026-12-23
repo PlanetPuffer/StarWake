@@ -21,7 +21,6 @@ test('every ship has three ranks of two perks, each with a rule, a gain and a co
   const ids = new Set();
   for (const id of SHIP_IDS) {
     const ranks = SHIPS[id].perks;
-    if (!SHARED_SHIPS.includes(id) && ranks.length === 0) continue; // a side ship's perks come with its second PR
     assert.equal(ranks.length, RANKS.length, id);
     for (const pair of ranks) {
       assert.equal(pair.length, 2, id);
@@ -34,7 +33,7 @@ test('every ship has three ranks of two perks, each with a rule, a gain and a co
       }
     }
   }
-  assert.equal(ids.size, 42); // six shared ships' and the Ironclad's
+  assert.equal(ids.size, 48); // the six shared ships' and the two side ships'
 });
 
 test('every perk effect names a field of the ship record, of its kind', () => {

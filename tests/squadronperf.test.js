@@ -34,18 +34,19 @@ test(`a squadron sector's wave with four wingmen steps within ${WAVE_SHARE * 100
 });
 
 // The Shepherd's pack (the side ships design, §8): at most 7 drones, under PACK_MS of a step, timed by itself over a
-// squadron wave's shots and ships, the trigger held so they fly at a target and fire.
+// squadron wave's shots and ships, the trigger held so they fly at a target and fire; and again with the perks that
+// think most (a pick for each drone, and Picket's).
 const PACK_MS = 0.05, STEPS = 3000;
 
-test(`a full pack costs under ${PACK_MS} ms a step in a squadron wave`, (t) => {
-  const sim = squadronSim({ number: 12, wing: 4, level: 5, seed: 7, hull: 'shepherd' });
+for (const perks of [[], ['b', 'b', 'b']]) test(`a full pack${perks.length ? ', taught' : ''} costs under ${PACK_MS} ms a step in a squadron wave`, (t) => {
+  const sim = squadronSim({ number: 12, wing: 4, level: 5, seed: 7, hull: 'shepherd', perks });
   sim.invincible = true;
   for (let i = 0; i < 12 / DT; i++) {
     sim.step(DT, { ...pilot(sim), fire: true });
     sim.drainEvents();
   }
   assert.ok(sim.pack.drones.filter((d) => d.alive).length >= 5, 'the pack is out');
-  const pack = createPack(sim, { params: () => sim.playerParams, floor: null, bolt: { speed: 420, life: 1.6, radius: 0.6 }, emit: () => {} });
+  const pack = createPack(sim, { rng: createRng(1), params: () => sim.playerParams, floor: null, bolt: { speed: 420, life: 1.6, radius: 0.6 }, emit: () => {} });
   let best = Infinity;
   for (let k = 0; k < 5; k++) {
     const from = performance.now();

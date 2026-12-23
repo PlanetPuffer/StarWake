@@ -1,5 +1,5 @@
 // Proof that a change to the sim changes nothing that happens in it: the same fights flown in this checkout and in
-// another, step for step, compared after every step (every ship's position, turn, speed, hull and shield, every shot
+// another, step for step, compared after every step (every ship's position, turn, speed, hull and shield, every drone and shot
 // in the air, and every event), to the last bit. For a change meant only to make the step cheaper.
 //   node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s]
 // The other checkout (a `git worktree` of the base, with `npm ci` run in it) flies its own sim, kits and pilot. It
@@ -113,6 +113,8 @@ for (const holder of ['compact', 'hegemony']) add(`raid ${holder}`, (k, seed) =>
 add('capital sector', (k, seed) => k.bench.capitalSector({ seed }));
 add('capital exchange', (k, seed) => k.bench.capitalExchange({ seed, breakUp: true }));
 add('fleet battle', (k, seed) => k.bench.fleetBattle({ seed }));
+// The Shepherd with none of its perks: the pack at home, on what you fire at and shot down.
+for (const wing of [0, 3]) for (const number of [4, 12]) add(`shepherd ${number} wing ${wing}`, (k, seed) => k.hands.squadronSim({ hull: 'shepherd', number, wing, level: 3, seed }));
 for (const side of ['compact', 'hegemony']) add(`your squadron ${side}`, (k, seed) => k.bench.yourSquadron({ seed, side }));
 
 /** A number to the last bit, -0 and NaN included. */
@@ -131,6 +133,7 @@ function state(sim) {
   }
   for (const s of sim.structures ?? []) out.push(`structure ${structure(s)}`);
   if (sim.station) out.push(`station ${ship(sim.station)}`);
+  for (const d of sim.pack.drones) if (d.alive) out.push(`drone ${d.index} ${vec(d.pos)} ${vec(d.vel)} ${d.hits} ${d.target?.id}`);
   sim.projectiles.forEachActive((p) => out.push(`shot ${p.owner} ${vec(p.pos)} ${vec(p.vel)} ${num(p.life)}`));
   sim.ordnance.forEachActive((p) => out.push(`ordnance ${p.kind} ${p.owner} ${vec(p.pos)} ${vec(p.vel)} ${num(p.life)}`));
   return out;

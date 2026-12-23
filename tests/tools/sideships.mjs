@@ -15,7 +15,9 @@
 // to clear (a boss: from its arrival; a duel: its length; the median of the seeds, each given 25 minutes), the damage its gun and what fires by itself land, and the
 // hull and shield it loses a minute. A share is of the damage the ship's bolts and broadside shells land, as fired
 // (before the target's class, the side's lean or a capital's parts take from it). For the Shepherd also the share of its
-// pack's fire that lands and of its drones out, in the waves. `--perks`: the Ironclad's three choices.
+// pack's fire that lands and of its drones out, in the waves. `--perks` (one to three choices, by rank): the ship with them
+// beside the ship without, and for the Shepherd the lift: what its pack lands beside your gun, its drones out and what lands on you a
+// second, as times the plain pack's (what the model's PACK_PERKS stand for).
 // Overrides, in memory only: `{"shepherd.damage":0.7,"drone.damage":6,"pack.lands":0.35,"flank.spread":2,
 // "volley.spread":3,"batteries.lands":0.35}` (a ship's number, a drone's, a turret's or a broadside's, or the model's).
 // tests/curve.test.js, tests/squadbands.js and tests/sideships.test.js stay the authority.
@@ -81,11 +83,11 @@ if (mode === 'parity') {
 
 // ---------- the sim ----------
 
-/** A sim for `side` in `ship` (with the named perks, on the side ship), its gear and ship at the hands' level, in a sector as `over` sets the run's card. */
-function simFor(side, ship, seed, over, { cast = [], mates = [] } = {}) {
+/** A sim for `side` in `ship` (with `perks`), its gear and ship at the hands' level, in a sector as `over` sets the run's card. */
+function simFor(side, ship, seed, over, { cast = [], mates = [], perks = [] } = {}) {
   const level = HAND.level, item = (id) => ({ id, level });
   const tracks = Object.fromEntries(['hull', 'engines', 'boost', SHIPS[ship].signature, 'rate', 'range', 'damage'].map((t) => [t, level]));
-  const mastery = perks.length && SHIPS[ship].perks.length ? { [ship]: { points: 100, perks } } : {};
+  const mastery = perks.length ? { [ship]: { points: 100, perks } } : {};
   const stats = shipStats({ ...startingProgress(seed), side, ship, mastery, fleet: { [ship]: { tracks, secondarySlots: 1, moduleSlots: 1 } } }, ship);
   const run = { ...createRun(seed, [], ship, side, {}, 0, cast, mates), planet: false, twist: null, boss: null, ...over };
   return createSim({ ...sectorOptions(run), ship: stats, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }) });
@@ -156,12 +158,12 @@ function simulate(which) {
   const squadron = (wing) => Object.freeze({ kind: 'squadron', role: 'attack', wing });
   const cleared = (sim) => sim.cleared;
   const fights = {
-    ordinary: [4, 8, 12].map((n) => [`sector ${n}`, (id, seed) => [simFor(side, id, seed, ship({ sector: n, mix: SOLO })), cleared]]),
+    ordinary: [4, 8, 12].map((n) => [`sector ${n}`, (id, seed, perks) => [simFor(side, id, seed, ship({ sector: n, mix: SOLO }), { perks }), cleared]]),
     squadron: [4, 8, 12].flatMap((n) => [3, 0].map((wing) => [`sector ${n}, ${wing ? '3 wingmen' : 'no wingmen'}`,
-      (id, seed) => [simFor(side, id, seed, ship({ sector: n, mix: squadron(3) }), { mates: wing ? matesAt(side, 'regular', 3, seed) : [] }), cleared, { alone: !wing }]])),
-    boss: ['carrier', 'dreadnought'].map((boss) => [`${boss}, sector 8`, (id, seed) => [simFor(side, id, seed, ship({ sector: 8, mix: SOLO, boss })), cleared, { counts: (sim) => !!sim.boss }]]),
-    duel: [8].map((n) => [`duel, 4 v ${theirShips(4, 'regular')}, sector ${n}`, (id, seed) => [
-      simFor(side, id, seed, ship({ sector: n, mix: Object.freeze({ ...squadron(4), duel: Object.freeze({ theirs: theirShips(4, 'regular') }) }) }), { cast: castFor(newWar(seed).campaign, side), mates: matesAt(side, 'regular', 4, seed) }),
+      (id, seed, perks) => [simFor(side, id, seed, ship({ sector: n, mix: squadron(3) }), { perks, mates: wing ? matesAt(side, 'regular', 3, seed) : [] }), cleared, { alone: !wing }]])),
+    boss: ['carrier', 'dreadnought'].map((boss) => [`${boss}, sector 8`, (id, seed, perks) => [simFor(side, id, seed, ship({ sector: 8, mix: SOLO, boss }), { perks }), cleared, { counts: (sim) => !!sim.boss }]]),
+    duel: [8].map((n) => [`duel, 4 v ${theirShips(4, 'regular')}, sector ${n}`, (id, seed, perks) => [
+      simFor(side, id, seed, ship({ sector: n, mix: Object.freeze({ ...squadron(4), duel: Object.freeze({ theirs: theirShips(4, 'regular') }) }) }), { perks, cast: castFor(newWar(seed).campaign, side), mates: matesAt(side, 'regular', 4, seed) }),
       (sim) => !!sim.duel.over, { counts: (sim) => sim.duel.t > sim.duel.closing }]]),
   };
   // The median of the seeds' times, one unfinished counted longest: the scripted pilot can circle a minelayer it never
@@ -173,32 +175,36 @@ function simulate(which) {
   for (const [group, list] of Object.entries(fights)) {
     if (which && which !== group) continue;
     for (const [label, make] of list) {
-      const rows = {};
-      for (const id of ['wayfarer', flownShip]) {
-        rows[id] = Array.from({ length: seeds }, (_, k) => {
-          const [sim, done, opts] = make(id, k + 1);
-          return fly(sim, k + 1, done, opts);
-        });
-      }
-      console.log(`${group}: ${label} (${seeds} seeds, ${hands} hands${perks.length ? `, perks ${perks.join('')}` : ''})`);
+      const taught = perks.length ? `${flownShip} ${perks.join('')}` : null;
+      const flownAs = [...(perks.length ? [] : [['wayfarer', 'wayfarer', []]]), [flownShip, flownShip, []], ...(taught ? [[taught, flownShip, perks]] : [])];
+      const rows = Object.fromEntries(flownAs.map(([name, id, with_]) => [name, Array.from({ length: seeds }, (_, k) => {
+        const [sim, done, opts] = make(id, k + 1, with_);
+        return fly(sim, k + 1, done, opts);
+      })]));
+      console.log(`${group}: ${label} (${seeds} seeds, ${hands} hands)`);
       for (const [id, r] of Object.entries(rows)) {
         const sum = (k) => r.reduce((n, x) => n + x[k], 0), own = sum('own') + sum('volley'), all = sum('gun') + own;
         const share = (v) => `${((100 * v) / all).toFixed(0)}%`;
-        console.log(`  ${id.padEnd(9)} ${median(r)} (${r.filter((x) => x.done).length}/${seeds} done: ${r.map((x) => (x.done ? x.time.toFixed(0) : '-')).join(' ')}), landed: gun ${(sum('gun') / seeds).toFixed(0)}, by itself ${(own / seeds).toFixed(0)}${own ? ` (${share(own)}: bolts ${share(sum('own'))}, shells ${share(sum('volley'))})` : ''}; taken ${((sum('taken') / sum('elapsed')) * 60).toFixed(0)}/min`);
+        console.log(`  ${id.padEnd(12)} ${median(r)} (${r.filter((x) => x.done).length}/${seeds} done: ${r.map((x) => (x.done ? x.time.toFixed(0) : '-')).join(' ')}), landed: gun ${(sum('gun') / seeds).toFixed(0)}, by itself ${(own / seeds).toFixed(0)}${own ? ` (${share(own)}: bolts ${share(sum('own'))}, shells ${share(sum('volley'))})` : ''}; taken ${((sum('taken') / sum('elapsed')) * 60).toFixed(0)}/min`);
       }
-      if (flownShip === 'ironclad') {
-        const r = rows.ironclad, sum = (k) => r.reduce((n, x) => n + x[k], 0);
-        const stats = simFor(side, 'ironclad', 1, {}).ship, t = stats.turrets;
-        const full = FLANK.rate * t.rate * FLANK.damage * t.damage * t.bore * t.count;
-        const volley = FLANK.volley.damage * t.damage;
-        console.log(`  turrets in the waves: slugs land ${(sum('waveLanded') / Math.max(1, full * sum('waveTime'))).toFixed(2)} of their full fire; a shell lands ${(sum('volley') / Math.max(1, sum('shells') * volley)).toFixed(2)} of its damage; ${(sum('shells') / seeds / (t.count * t.volley.shells / 2)).toFixed(1)} flank broadsides a fight, ${((100 * sum('loaded')) / Math.max(1, sum('waveTime') / DT)).toFixed(0)}% of the time waiting loaded`);
+      const total = (r, k) => r.reduce((n, x) => n + x[k], 0);
+      for (const [name, id, with_] of flownAs) {
+        const r = rows[name], stats = simFor(side, id, 1, {}, { perks: with_ }).ship;
+        if (id === 'ironclad') {
+          const t = stats.turrets, full = FLANK.rate * t.rate * FLANK.damage * t.damage * t.bore * t.count;
+          const volley = FLANK.volley.damage * t.damage;
+          console.log(`  ${name}'s turrets in the waves: slugs land ${(total(r, 'waveLanded') / Math.max(1, full * total(r, 'waveTime'))).toFixed(2)} of their full fire; a shell lands ${(total(r, 'volley') / Math.max(1, total(r, 'shells') * volley)).toFixed(2)} of its damage; ${(total(r, 'shells') / seeds / (t.count * t.volley.shells / 2)).toFixed(1)} flank broadsides a fight, ${((100 * total(r, 'loaded')) / Math.max(1, total(r, 'waveTime') / DT)).toFixed(0)}% of the time waiting loaded`);
+        }
+        if (id === 'shepherd') {
+          const up = total(r, 'alive') / Math.max(1, total(r, 'steps'));
+          const full = DRONE.rate * DRONE.damage * stats.pack.damage * stats.kinds.energy * stats.pack.count;
+          console.log(`  ${name}'s pack in the waves: up ${up.toFixed(2)}, lands ${(total(r, 'waveLanded') / Math.max(1, full * total(r, 'waveTime') * up)).toFixed(3)} of its full fire (bolts fired at all: ${((total(r, 'fired') / DRONE.rate) / Math.max(1, total(r, 'waveTime') * up * 6)).toFixed(2)})`);
+        }
       }
-      if (flownShip === 'shepherd') {
-        const s = rows.shepherd, sum = (k) => s.reduce((n, x) => n + x[k], 0);
-        const up = sum('alive') / Math.max(1, sum('steps'));
-        const stats = shipStats({ ...startingProgress(1), side: 'compact', fleet: { shepherd: { tracks: { hull: 1, engines: 1, boost: 1, rate: 1, range: 1, damage: 1, hangar: HAND.level }, secondarySlots: 1, moduleSlots: 1 } } }, 'shepherd');
-        const full = DRONE.rate * DRONE.damage * stats.pack.damage * stats.kinds.energy * stats.pack.count;
-        console.log(`  pack in the waves: up ${up.toFixed(2)}, lands ${(sum('waveLanded') / Math.max(1, full * sum('waveTime') * up)).toFixed(2)} of its full fire (bolts fired at all: ${((sum('fired') / DRONE.rate) / Math.max(1, sum('waveTime') * up * 6)).toFixed(2)})`);
+      if (taught && flownShip === 'shepherd') { // what its perks change, their cost in the drones' damage in it
+        const [plain, now] = [rows[flownShip], rows[taught]];
+        const lift = (over, by) => (total(now, over) / Math.max(1e-9, total(now, by)) / (total(plain, over) / Math.max(1e-9, total(plain, by)))).toFixed(2);
+        console.log(`  LIFT ${perks.join('')} | ${label} | ${hands} | beside your gun ${lift('own', 'gun')} up ${lift('alive', 'steps')} taken ${lift('taken', 'elapsed')} | sums ${[plain, now].map((r) => ['own', 'gun', 'alive', 'steps', 'taken', 'elapsed'].map((k) => total(r, k).toFixed(0)).join(' ')).join(' / ')}`);
       }
     }
   }
