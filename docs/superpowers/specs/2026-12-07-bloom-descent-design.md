@@ -142,16 +142,16 @@ A Bloom pilot's own ground. The rules are `src/sim/landingforce.js`; the world s
 ### The harness
 
 What the spitters and nests' young land is measured, not assumed (`tests/tools/groundlanded.mjs`, eight seeds, sectors 4,
-8 and 12): 10.2 a second on the Compact, 8.9 on the Hegemony, drawing fire as 0.96 of a ship beside you. Left
-undefended, the first nest burns at about 70 s and the ground is lost at about 155 s, in all 48 runs.
+8 and 12): 10.0 a second on the Compact, 8.9 on the Hegemony, drawing fire as 0.9 of a ship beside you. Left
+undefended, the first nest burns at about 70 s and the ground is lost at about 153 s, in all 48 runs.
 
 `tests/groundbands-*.test.js` hold the surface leg alone, as a sector's waves, with no brood and all 34 mixes of one to
 four, in every ship, ability, gear and primary. No limit moved. The closest of any of them:
 
 | Attacker | Gunned, sector 12 (floor 0.9) | Stock, sector 8 (floor 3) | Attrition ceiling | Kill time ceiling |
 |---|---|---|---|---|
-| Compact | 0.935 | 3.05 | 93.1% | 89.7% |
-| Hegemony | 0.993 | 3.20 | 94.9% | 95.8% |
+| Compact | 0.947 | 3.09 | 94.4% | 89.8% |
+| Hegemony | 1.004 | 3.24 | 96.1% | 95.8% |
 
 Both floors are the acid sprayer's. The planet sector as a whole (its space waves and then its ground) is not banded,
 as no planet sector is.
