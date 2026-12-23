@@ -85,11 +85,11 @@ test('its roles\' numbers', () => {
   assert.equal(well.reach, 350);
   assert.ok(Math.abs(well.cone - (50 * Math.PI) / 180) < 1e-9);
   assert.ok(Math.abs(well.strength - 0.4 * FLIGHT_DEFAULTS.accel) < 1e-9, 'about 40% of a stock ship\'s thrust (40)');
-  assert.deepEqual([spew.reach, spew.count, spew.chew, spew.most, spew.speed, spew.damage], [300, 12, 2, 8, 320, 10]);
-  assert.deepEqual([jaws.reach, jaws.tell, jaws.damage, jaws.shove], [200, 1.2, 60, 80]);
+  assert.deepEqual([spew.reach, spew.count, spew.chew, spew.most, spew.speed, spew.damage], [300, 12, 2, 8, 320, 4.5]);
+  assert.deepEqual([jaws.reach, jaws.tell, jaws.damage, jaws.shove], [200, 1.2, 40, 80]);
   const blade = ROLE_STATS.saw.blade;
-  assert.deepEqual([blade.speed, blade.reach, blade.damage, blade.radius, blade.range], [150, 450, 18, 3, 500]);
-  assert.deepEqual(BOSS_PHASES.ironmaw.map((p) => [p.spew, p.blade, p.slam]), [[5, 7, Infinity], [4, 6, Infinity], [3.5, 5, 6]]);
+  assert.deepEqual([blade.speed, blade.reach, blade.damage, blade.radius, blade.range], [150, 450, 9, 3, 500]);
+  assert.deepEqual(BOSS_PHASES.ironmaw.map((p) => [p.spew, p.blade, p.slam]), [[7, 7, Infinity], [6, 6, Infinity], [5, 5, 6]]);
 });
 
 test('its paint is gunmetal and rust whatever its look; its lights a boss\'s', () => {

@@ -1119,4 +1119,12 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
   faster blink and the arming sound enough to tell that one has woken behind you?
 - [ ] Whether the creeping mines ever reach a pilot who circles at gun range (they cannot from beyond about 225).
 - [ ] The ringfort at a first meeting with its harder flak.
-- [ ] A deep sector (14 up): the bosses' harder hits (every boss but the Ironmaw, which does not grow).
+- [ ] A deep sector (14 up): the bosses' harder hits, the Ironmaw's among them.
+
+## The prism and the Ironmaw move
+
+- [ ] The Ironmaw's haul: the roar is heard, and being hauled at feels like a threat you can fly out of.
+- [ ] The ring closing on its maw: seen in time to turn off the spit and the jaws, with the sound.
+- [ ] The prism's glide reads as stately, not as a dart; its lance still leaves time to get out.
+- [ ] Firing on the prism's face while moving across it: the returned shots are something you can dodge.
+- [ ] Both at a first meeting with a half-fitted ship.

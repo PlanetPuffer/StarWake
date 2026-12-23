@@ -411,3 +411,49 @@ the dreadnought's build takes `src/sim/course.js` as it is, with a `course` of i
 
 The offence spec's PR 2: its Built section there has the attacks, the numbers and where it left the spec. The
 leviathan's staying power is as PR 1 left it, its hull 1,480 for 1,600 so its fight is no longer than it was.
+
+## Built: step 7, the prism and the Ironmaw (`prism-ironmaw`, #334)
+
+**Movement.** The drift of §2 is built (`fly` in `src/sim/flight.js`: a velocity the mind sets, eased at the ship's
+acceleration). Both keep their hulls 40 outside a body's reach, and the Ironmaw's engines now hold it against the
+bodies' pull. The Ironmaw trudges round you at 8 and every 12 s (and as a phase seals it) roars and hauls in at up to
+25 for 4 s, stopping 90 inside its range. The prism, after each lance and as it seals, glides about 60 degrees round
+you (at any height) at up to 70 to a place marked as it starts, settles 1 s, then charges, and holds still through the
+lance; else it closes only from past its range, with its lance at least 3 s off.
+
+**Why each was so hard** (a scripted pilot taking half of every hit, sector 8, damage by source):
+- The Ironmaw: its spit, 44 to 46% (12 bolts of 10 in a 4 degree fan every 3.5 to 5 s, **with no warning at all**); its
+  rail 16 to 22%; saw blades 13 to 22%; its machines' pulses 11 to 12%; jaws up to 14%.
+- The prism: **your own shots off its mirrors, 90%**. `bossfights.mjs --share` scaled only the sector's damage, so
+  those shots landed in full in its "half dodged" figures: the 5, 3, 3, 3 this spec's numbers started from. The kit now
+  scales them too. Measured so, the old prism already won 24, 24, 23, 22.
+- The maelstrom (not built) is neither: its body and crash 53 to 66%, turrets 19 to 26%, flung debris 15 to 21%.
+
+**Numbers.** Ironmaw: spit 4.5 a bolt (10) with a 1 s flare and a ring closing on its maw, clocks 7/6/5 s (5/4/3.5);
+rail 100 (110); saw blade 9 (18); machines' pulse 4 (9); jaws 40 (60), ringed too; top speed 25 (10), acceleration 10
+(5); its damage grows past sector 6 and the `grows` flag is gone. Prism: mirrors send back 60% (75%), plates 450 hull
+(180), which keeps the loadouts' fight times at least 1.2 apart once it moves; lance unchanged; top speed 70 (16),
+acceleration 35 (8).
+
+| Wins of 24, sectors 8/12/16/20 (mirrored shots halved too) | Before | After |
+|---|---|---|
+| Ironmaw, half of every hit dodged | 10, 4, 6, 4 | 24, 23, 16, 14 |
+| Prism, half of every hit dodged | 24, 24, 23, 22 | 22, 18, 17, 17 |
+| Leviathan, the mark | 21, 19, 17, 15 | unchanged |
+| Ironmaw, nothing dodged | 0, 0, 0, 0 | 3, 0, 0, 0 |
+| Prism, nothing dodged | 1, 0, 0, 0 | 3, 2, 2, 1 |
+
+| Hull lost a minute, the strafer, mean of three phases | Before | After |
+|---|---|---|
+| Ironmaw, sectors 8/12/16/20 | 503 at every sector | 227, 282, 338, 372 |
+| Prism, sectors 8/12/16/20 | 158, 224, 292, 334 | 224, 293, 363, 408 |
+
+Fight time at sector 8, the eight fitted loadouts: Ironmaw 34 to 45 s before, 31 to 42 after; prism 30 to 40 before,
+32 to 40 after. Stock at sector 8: Ironmaw 114 to 108 s, prism 83 to 88. Every band held, none moved.
+
+**Where it left the spec, and what had gone stale.**
+- The ovarch's swimming, listed with step 5, was never built: it still hangs still. Not built here.
+- The leviathan's top speed is 55, not the 70 this spec was written around.
+- The glide's speed, settle time and the haul's stop short of range were left to measure.
+- The Ironmaw wins more than the leviathan at sectors 8 and 12 (24, 23 against 21, 19) and about what it does at 16
+  and 20: its growth past sector 6, turned back on, steepens it.

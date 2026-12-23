@@ -9,7 +9,7 @@ const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t,
 const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
-const { createActors, emitterGlow, hoardSwell, mawHeat } = await import('../src/render/actors.js');
+const { createActors, emitterGlow, hoardSwell, mawHeat, mawRings } = await import('../src/render/actors.js');
 const { arena, controls, DT } = await import('./simkit.js');
 
 const camera = new THREE.PerspectiveCamera(70, 1.5, 0.5, 20000);
@@ -482,4 +482,17 @@ test('through a leviathan\'s tell its head lights up as its nodes and body go da
   assert.ok(told[0] > 2 * before[0], `its head ${before[0].toFixed(1)} to ${told[0].toFixed(1)}`);
   assert.ok(told[1] < 0.1 * before[1], `a node ${before[1].toFixed(1)} to ${told[1].toFixed(1)}`);
   actors.dispose();
+});
+
+test('a ring closes on the Ironmaw\'s maw through its spit\'s tell and its jaws\', both when both are due', () => {
+  const rings = (spew, jaws = 0, stun = 0) => {
+    const out = [];
+    mawRings({ role: 'ironmaw', stun, ai: { spew, jaws } }, (radius, share) => out.push({ radius, share }));
+    return out;
+  };
+  assert.equal(rings(5).length, 0);
+  assert.ok(rings(0.9)[0].share > rings(0.2)[0].share, 'it closes as the spit nears');
+  assert.ok(rings(5, 1)[0].share > rings(5, 0.2)[0].share, 'and as the jaws shut');
+  assert.equal(rings(0.2, 0.2).length, 2, 'neither hides the other');
+  assert.equal(rings(0.2, 0.2, 1).length, 0, 'nothing comes of a stunned one');
 });
