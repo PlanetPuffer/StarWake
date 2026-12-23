@@ -133,6 +133,7 @@ export const pendingLine = (line, pending) => (pending ? clampLine(line + pendin
 
 /** Where a destination in `zone` sits, in words, on a map of `view`. */
 function whereWords(card, zone, { near, aligned }) {
+  if (zone === 'behind' && !aligned && isSquadron(card.mix)) return 'in your own space'; // a Bloom pilot's home sector
   switch (zone) {
     case 'behind': return aligned ? 'behind your line' : `behind the line, on the ${short(near)}'s side`;
     case 'attack': return 'just across the line';
@@ -160,7 +161,7 @@ export function destinationTag(card, zone, view) {
   if (zone === 'battle') return 'FLEET BATTLE';
   const holder = card.territory?.sides?.[0];
   const word = {
-    behind: view.aligned ? (isSquadron(card.mix) ? 'DEFENCE' : 'YOUR SPACE') : short(holder).toUpperCase(),
+    behind: isSquadron(card.mix) ? 'DEFENCE' : view.aligned ? 'YOUR SPACE' : short(holder).toUpperCase(), // a Bloom pilot's home sector too
     attack: 'ATTACK', rival: short(holder).toUpperCase(), raid: 'RAID', border: 'BORDER', bloom: 'BLOOM', open: 'OPEN',
   }[zone];
   const kind = card.mix?.kind;

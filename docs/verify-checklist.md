@@ -1259,3 +1259,14 @@ its states.
 - [ ] `THE ENEMY ANSWERS` in a squadron sector: does it read as fair?
 - [ ] The prices, after a few runs: ever bought, always bought, or about right?
 - [ ] On the 2K monitor the panel is small (as it was): bigger?
+
+## Hive-ark, PR 2: your capital at home
+
+`npm run shot -- ark-home` shows it; or fly for the Bloom and press Tab+Y for `HOME DEFENCE · HIVE-ARK`.
+
+- [ ] The route's home card: does it read as your space and your capital?
+- [ ] The ark beside you: alive, stately, its spitters turning to what they shoot, its skimmers about it.
+- [ ] Fly into the maw: the HUD's `MAW` line, the glide, the view out past its teeth, the launch.
+- [ ] The maw panel: repair, rearm, change ship, call your brood home, hurry the mending.
+- [ ] A hurt brood creature breaks off to the maw and comes out again.
+- [ ] In a thick nebula from far off: is the ark still found?

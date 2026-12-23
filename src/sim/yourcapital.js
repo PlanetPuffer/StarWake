@@ -2,7 +2,7 @@
 // "Built: PR 4"): when a route card holds it, the numbers of its cover (its point-defence turrets firing for you near
 // its hull), how its allies come and go, and when your Bastion's bay doors stand open. The world flies it (see world.js); the run draws the cards (see run.js).
 // Pure: every draw is from the stream it is handed.
-import { CAPITALS } from './capitalraid.js';
+import { RAIDED } from './capitalraid.js';
 import { hullGap, nearHull } from './boss.js';
 import { arriving } from './hyperspace.js';
 import { hostile } from './sides.js';
@@ -18,14 +18,14 @@ export const YOUR_CAPITAL_ODDS = Object.freeze({ defence: 0.85, attack: 0.6 });
 
 /**
  * Whether a route card of `mix` (see sectormix.js) for a pilot of `side` holds your side's capital, and whose: its
- * design (see capitalraid.js CAPITALS), or null. Only a squadron's, never a planet's (a planet sector's legs are
+ * design (see capitalraid.js RAIDED: a Bloom pilot's is the Hive-ark), or null. Only a squadron's, never a planet's (a planet sector's legs are
  * separate sims, and its space leg is one wave), only for a side with a capital, with YOUR_CAPITAL_ODDS of its role,
  * from `rng`, always one draw, so one card's never shifts another's.
  */
 export function yourCapital(rng, { side, mix, planet }) {
   const roll = rng.next();
-  if (!isSquadron(mix) || planet || !CAPITALS[side]) return null;
-  return roll < YOUR_CAPITAL_ODDS[mix.role] ? CAPITALS[side] : null;
+  if (!isSquadron(mix) || planet || !RAIDED[side]) return null;
+  return roll < YOUR_CAPITAL_ODDS[mix.role] ? RAIDED[side] : null;
 }
 
 /** Your capital lies broadside this far ahead of you as the sector opens, already there: it holds the line you jump to. */

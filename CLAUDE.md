@@ -94,7 +94,7 @@ when the way of working changes (edit it in a PR like any other file).
   warrivals, targeting, ground-lit, citylook, citylife, ovarch, ovarchburst, ovarchline, minefield, messages,
   radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, ironclad, scatter,
   capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic,
-  capital-doors, batteries, capital-guns, capital-compare, hive-ark, flights, duel, brood, hangar)
+  capital-doors, batteries, capital-guns, capital-compare, hive-ark, ark-home, flights, duel, brood, hangar)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is

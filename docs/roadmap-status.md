@@ -73,7 +73,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 3 the Bastion (Hegemony), its armoured bay doors | merged #181 (an unaligned pilot meets only the Meridian, see "Open with the owner") |
 | PR 4 your side's capital in squadron sectors | merged #188 (a Colonel's regulars and a General's extra squad switched on there) |
 | Their hulls no longer flicker as you fly past | merged #201 |
-| PR 5 the Hive-ark (Bloom): its PR 1, the ship and the raid | built on `hive-ark`; PR 2 (a Bloom pilot's own capital) after the Brood |
+| PR 5 the Hive-ark (Bloom): its PR 1, the ship and the raid | built on `hive-ark`; PR 2 (a Bloom pilot's own capital) built in PR #347 |
 
 ### Landing (`2026-11-26-landing-design.md`)
 
@@ -219,14 +219,13 @@ to #254, #256, #259, #261, #263.
 |---|---|---|
 | `incursions-1` | Bloom incursions PR 1 (#346) | sent back: why its scripted fights stall, and the war's pace just under its limit |
 | `brood-stages` | The Brood's grown creatures hit harder, waves sized by stage | |
-| `hive-ark-2` | Hive-ark PR 2, the Bloom pilot's own capital and landing in its maw | leaves buying ships there to a follow-up |
 
 **Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
 #334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil), #340 (living capitals PR 2, guns that turn: all
 its PRs are built), #341 (the Ricochet gun), #342 (the Beam carbine; the step with mates is now 1.079 of its 1.08: a change to the
 Compact's guns measures it first), #344 (the Brood PRs 2 and 3: the Brood is complete), #320 (the suite on GitHub's machines),
 #337 (the Ironclad), #335 (the scatter gun), #329 (the penetration missile), #324 (fleet war build 4, the enemy squadron) and
-#345 (hangar command PR 2, sending ships).
+#345 (hangar command PR 2, sending ships) and #347 (Hive-ark PR 2, the Bloom pilot's own capital, landing in its maw).
 
 **Decided on 2026-12-23** (the owner: "Yes merge all. Do public so you have automatic testing (we can also make it private
 down the line)"): the repository is public, so GitHub runs the suite on every PR for nothing, and nothing private goes in a
@@ -262,9 +261,9 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships (the Shepherd is built, #330).
 
-**Left, about 11 PRs, all of approved specs** (counted 2026-12-23, after #345). Building: the table above. Not started, and
+**Left, about 10 PRs, all of approved specs** (counted 2026-12-23, after #347). Building: the table above. Not started, and
 free to: hangar command PR 3 (named pilots and the shuttle); the Shepherd's perks; the Nightjar; capital raid PR 4 (the
-finishers in the fleet battle); the Bloom's descent PR 1 (after the Hive-ark PR 2); buying ships from the Hive-ark's maw. Fleet war builds 5
+finishers in the fleet battle); the Bloom's descent PR 1; buying ships from the Hive-ark's maw. Fleet war builds 5
 and 6 wait until the owner has played build 4. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
 four rosters together: 75 to 76%); the maelstrom, near unwinnable for a pilot who dodges half its fire.
 
@@ -297,6 +296,8 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   30). Over 30 mixes of its dials, none held all three. Merge as it is and play it (the pick: the strong script fires almost
   all the time, always picks the best target and is never shot down), or tune on. Nearly every rival goes for your
   capital (the spec said half): do you miss being hunted.
+- *The Hive-ark at home (#347)*: about 13% of a Bloom pilot's cards are home sectors, the ark there for 85% of them. Its three
+  skimmers seldom get a shot off: should they fight harder (a retune: the Hegemony's attack already stands at 1.499 of its 1.5).
 - *Sending ships (#345)*: fighters 250, an elite 250, bombers 400 before a rank's discount (390, 390 and 620 at sector 8): are
   the prices right. In a fleet battle only the bombers clearly move the outcome (nobody flying: 8 and 5 of 12 won, 12 and 9
   with them): should fighters and the elite be tougher there.
@@ -541,7 +542,7 @@ focus (the owner may reorder them):
 4. The Brood and the spore call (`2026-12-07-brood-design.md`): a fallen Brood creature regrows after a few
    sectors, not runs; tune against all six Bloom abilities.
 5. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`).
-6. The Hive-ark, capital ships PR 5 (`2026-12-07-hive-ark-design.md`): PR 1 built (the ship and its raid, without incursions); PR 2, a Bloom pilot's own capital, to build.
+6. The Hive-ark, capital ships PR 5 (`2026-12-07-hive-ark-design.md`): PR 1 built (the ship and its raid, without incursions); PR 2, a Bloom pilot's own capital, built in PR #347.
 7. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
    is merged as #210).
 8. **Side ships** (`2026-12-07-side-ships-design.md`; the owner's decisions of 2026-12-07, amended on review): two

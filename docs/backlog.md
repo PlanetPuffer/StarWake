@@ -2044,3 +2044,9 @@ it), and add new deferred findings here in the PR that defers them.
 - **"Attack" sending your mates at your `NEXT`** waits on hangar command PR 2, which builds it.
 - **The Meridian is favoured in the unaided battle** by about 0.03 of a bar: flying for the Compact you end ahead in
   about 80 of 96, for the Hegemony in about 30, always within the band.
+
+## Hive-ark, PR 2
+
+- The Hive-ark's brood shop: what the hangar command's buying of ships is for a Bloom pilot, in the maw.
+- The home ark's skimmers fire seldom: they fly as darts do, and break off before most shots at a slow mover.
+- The home ark's sacs do not show a skimmer budding before it leaves.

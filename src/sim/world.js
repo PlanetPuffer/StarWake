@@ -100,6 +100,7 @@ import {
 } from './capitalraid.js';
 import { FORGE, openFinisher } from './finisher.js';
 import { createHive, mendPlace } from './hiveark.js';
+import { createHiveHome } from './hivehome.js';
 import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight, strikeCore } from './capitalfight.js';
 import {
@@ -140,7 +141,7 @@ import {
   toLocal,
 } from './boss.js';
 import {
-  BAY_TIME, FLING_SPEED, GLIDE_TIME, LAND_SPEED, LAUNCH_GUARD, approachOf, bayOpen, besideBay, deckLocal, deckPose, glideAlong, glideEase, glideShare, holdsAboard, inBay, localTurn, mouthCrossing, straightIn, takesIn,
+  BAY_TIME, FLING_SPEED, GLIDE_TIME, LAND_SPEED, LAUNCH_GUARD, approachOf, bayOpen, besideBay, deckLocal, deckPose, depthOf, docksOf, glideAlong, glideEase, glideShare, holdsAboard, inBay, localTurn, mouthCrossing, straightIn, takesIn,
 } from './landing.js';
 
 export const EVENT_TYPES = [
@@ -611,6 +612,7 @@ const _dir = new Vector3();
 const _nose = new Vector3(); // a wingman's nose, as its swarm paints along it
 const _pattern = [];
 const _prevPos = new Vector3();
+const _was = new Vector3();
 const SOFT_RIM = 2; // a bay of your side's capital turns you away unhurt within this many collide radii of its box (see softBay)
 const _dock = new Vector3(), _dockTurn = new Quaternion(), _glide = new Quaternion(); // the deck pose and a glide's turn, in a capital's frame
 const _flungFrom = new Vector3(); // the deck a launch flings you from (see flingOut)
@@ -1596,7 +1598,7 @@ export function createSim({
     mix, rng: createRng(seed).fork('orders'),
     hooks: {
       emit, wingHeld, taken: takenByWing, launchWing, launchBomber, answer: answerWing,
-      takesIn: () => berthOpen(), bayStanding: (bay) => bayOpen(sim.home.cap, bay), holdDoor,
+      takesIn: () => berthOpen() && !sim.home.cap.plan.maw, bayStanding: (bay) => bayOpen(sim.home.cap, bay), holdDoor,
     },
   });
   const parley = createParley(sim, { rng: createRng(seed).fork('story'), emit, gone: jumpOut, air: tuning.boltLife, duel: Boolean(dueling) || Boolean(battleRival) }); // no quarter or one on one in a duel or a battle
@@ -1745,6 +1747,7 @@ export function createSim({
   }
   const homeDesign = stage === null && !terrain ? capitalOf(mix) : null; // your side's capital: never a planet's leg
   if (homeDesign) sim.home = standYourCapital(homeDesign);
+  if (sim.home?.cap.plan.maw) sim.home.hive = standHive(sim.home); // the Hive-ark's skimmers, and your brood in its maw
   if (defend) sim.station = standStation(); // a defend's station, there before its wing arrives to guard it
   if (dueling) duel = createDuelFight(sim, duelWorld(), dueling); // before the wing arrives: it flies the duel's mates
   if (winged && (stage ?? 'space') === 'space') { // the sector's first leg: your side's wing (your squadron first) is here as you arrive, or launches from your capital
@@ -2762,7 +2765,7 @@ export function createSim({
   /** The wing's places taken: its live wingmen, and your capital's allies aboard it (see stowAlly), who keep theirs. */
   function wingHeld() {
     // Your live wingmen (a brood takes no place a beacon's wing needs), your capital's allies aboard, and ships still to lift off.
-    return sim.wing.filter((w) => w.alive && !w.brood).length + (sim.home?.stowed.length ?? 0) + (orders?.waiting().length ?? 0);
+    return sim.wing.filter((w) => w.alive && !w.brood).length + (sim.home?.stowed.filter((s) => !s.ship.brood).length ?? 0) + (orders?.waiting().length ?? 0);
   }
 
   /**
@@ -4223,7 +4226,7 @@ export function createSim({
     let n = sim.boss?.alive && sim.boss.split ? 1 : 0;
     let fins = 0;
     for (const e of sim.enemies) {
-      if (e.mount || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought) continue; // what a Bloom ability brought, or you bought aboard, is yours, not the field's
+      if (e.mount || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought || e.keeps) continue; // what a Bloom ability brought, you bought aboard, or your Hive-ark sent, is yours, not the field's
       if (e.role === 'needlefin') fins++;
       else n++;
     }
@@ -5976,12 +5979,24 @@ export function createSim({
     if (!cap) return null;
     const guns = [
       ...cap.plan.mounts.filter((m) => m.kind === 'pd' || m.kind === 'terrace').map((m) => ({ pos: new Vector3(...m.pos), up: new Vector3(...m.up) })),
-      ...cap.plan.bays.map((slot) => ({ pos: new Vector3(...slot.center).addScaledVector(new Vector3(...slot.open), depthOf(slot)), up: new Vector3(...slot.open) })),
+      ...docksOf(cap.plan).map((slot) => ({ pos: new Vector3(...slot.center).addScaledVector(new Vector3(...slot.open), depthOf(slot)), up: new Vector3(...slot.open) })),
     ];
     return {
       ...berthAt(cap), reserve: SQUAD * sim.ship.perks.extraSquads,
       cover: guns.map((g, i) => ({ ...g, wait: (i / guns.length) * COVER_EVERY })),
     };
+  }
+
+  /** What the Hive-ark, your capital `home`, does beyond the others (see hivehome.js). */
+  function standHive(home) {
+    const hive = createHiveHome(home.cap, {
+      sim, emit, mouth: (slot, out, at) => mouthPoint(home.cap, slot, out, at), repairTime, launchSpeed: LAUNCH_SPEED, launchOut: LAUNCH_OUT,
+      add: (at, facing, look) => addEnemy('skimmer', at, facing, look, { draws: createRng(look).fork('skimmer') }),
+      join: (e) => home.allies.add(e.id),
+    }, { seed, reserve: home.reserve });
+    home.reserve = 0; // a General's extra squad are its skimmers: you have no navy wing to replace
+    hive.take(sim.wing);
+    return hive;
   }
 
   /**
@@ -5999,13 +6014,13 @@ export function createSim({
 
   /** The plan bays of your capital that stand: all of them in a squadron sector, in a battle those whose part is alive. */
   function standingBays() {
-    return sim.home.cap.plan.bays.map((_, i) => i).filter((i) => bayOpen(sim.home.cap, i));
+    return docksOf(sim.home.cap.plan).map((_, i) => i).filter((i) => bayOpen(sim.home.cap, i));
   }
 
   /** Your capital's standing bays, by index, nearest `pos` first. */
   function baysNearest(pos) {
     const cap = sim.home.cap;
-    const d = cap.plan.bays.map((slot) => mouthPoint(cap, slot, 0, _bayAt).distanceTo(pos));
+    const d = docksOf(cap.plan).map((slot) => mouthPoint(cap, slot, 0, _bayAt).distanceTo(pos));
     return standingBays().sort((a, b) => d[a] - d[b]);
   }
 
@@ -6014,7 +6029,7 @@ export function createSim({
    * `back`: one that had docked, coming out again.
    */
   function launchAlly(spec, bay, back = false) {
-    const cap = sim.home.cap, slot = cap.plan.bays[bay];
+    const cap = sim.home.cap, slot = docksOf(cap.plan)[bay];
     const out = _slotOpen.fromArray(slot.open).applyQuaternion(cap.flight.quaternion).clone();
     openDoor(cap, bay);
     const w = addWingman(spec, mouthPoint(cap, slot, LAUNCH_OUT, new Vector3()), { cap, out });
@@ -6026,7 +6041,7 @@ export function createSim({
 
   /** Whether `w` is one of your wing that docks at your capital: none on a timer, and in a squadron sector one it launched. */
   function boards(w) {
-    return !w.beacon && !w.called && (sim.home.fleet !== null || w.carrier === sim.home.cap.id);
+    return !w.beacon && !w.called && (sim.home.fleet !== null || Boolean(w.brood) || w.carrier === sim.home.cap.id);
   }
 
   /**
@@ -6049,8 +6064,10 @@ export function createSim({
     for (let i = h.stowed.length - 1; i >= 0; i--) {
       if (h.stowed[i].repair > 0) continue;
       const [s] = h.stowed.splice(i, 1);
-      launchAlly(s.spec, s.bay, true);
+      if (s.ship.brood) h.hive.rise(s);
+      else launchAlly(s.spec, s.bay, true);
     }
+    h.hive?.step(dt);
     let held = 0; // a General's reserve replaces the card's wing, never a bought ship
     for (const s of h.stowed) if (!s.spec.bought) held++;
     for (const w of sim.wing) {
@@ -6112,7 +6129,7 @@ export function createSim({
   function dockAlly(w) {
     const cap = sim.home.cap;
     if (!w.dock && (arriving(w) || w.stayOut || w.dmg.hull > RETREAT_AT * w.dmg.hullMax || !makeForBay(w, false))) return;
-    if (flyIn(w, cap, cap.plan.bays[w.dock.bay], w.dock.bay)) stowAlly(w, cap);
+    if (flyIn(w, cap, docksOf(cap.plan)[w.dock.bay], w.dock.bay)) stowAlly(w, cap);
   }
 
   /**
@@ -6137,7 +6154,7 @@ export function createSim({
   function makeForBay(w, called) {
     const [bay] = baysNearest(w.flight.position), cap = sim.home.cap;
     if (bay === undefined) return false;
-    w.dock = { cap, bay, phase: 'approach', point: mouthPoint(cap, cap.plan.bays[bay], APPROACH, new Vector3()) };
+    w.dock = { cap, bay, phase: 'approach', point: mouthPoint(cap, docksOf(cap.plan)[bay], APPROACH, new Vector3()) };
     Object.assign(w.mind, { foe: null, doing: 'escort', think: 0 }); // so, turned back, it takes a station or a fight at once
     emit({ type: 'allyRetreat', id: w.id, callsign: w.callsign, capital: cap.id, pos: w.flight.position.clone(), ...(called ? { called } : {}) });
     return true;
@@ -6592,11 +6609,6 @@ export function createSim({
       if (d < bestD) [best, bestD] = [b, d];
     }
     return best;
-  }
-
-  /** How deep hangar slot `slot` goes in from its mouth to its middle: its half-size along the way it opens. */
-  function depthOf(slot) {
-    return Math.abs(slot.open[0] * slot.half[0] + slot.open[1] * slot.half[1] + slot.open[2] * slot.half[2]);
   }
 
   /** The world point `out` off hangar slot `slot`'s mouth (in, for less than 0) of capital `cap`, into `at`. */
@@ -8422,18 +8434,20 @@ export function createSim({
   }
 
   /**
-   * Landing (see landing.js), after the player has flown: a mouth of a capital of your side's crossed inward this step,
+   * Landing (see landing.js), after the player has flown: a mouth of a capital of your side's crossed inward this step (by
+   * you and the capital's own way, both: one under way toward you would else step its mouth past you),
    * anywhere in its opening and within its capture cone (straightIn), starts the glide, under LAND_SPEED against the
    * capital; over it the bay refuses you, said once (the deck then turns you away unhurt, see softBay). The stick is the
    * game's from here, a lock or charge is let go unfired, a latched leech or rider is scraped off, and the sector counts the
    * landing. The glide eases out from the speed you came in at (see glideEase).
    */
-  function boardBay() {
+  function boardBay(dt) {
     const f = player.flight;
     for (const cap of sim.capitals) {
       if (!takesIn(cap, sim.ship.side)) continue;
       const rel = _rel.copy(f.velocity).sub(cap.flight.velocity);
-      const bay = cap.plan.bays.find((b, i) => mouthCrossing(cap, b, _prevPos, f.position, player.radius * COLLIDE_SCALE) !== null && straightIn(cap, b, rel) && bayOpen(cap, i)); // its parts looked through last
+      _was.copy(_prevPos).addScaledVector(cap.flight.velocity, dt); // where you were, beside where the capital has got to
+      const bay = docksOf(cap.plan).find((b, i) => mouthCrossing(cap, b, _was, f.position, player.radius * COLLIDE_SCALE) !== null && straightIn(cap, b, rel) && bayOpen(cap, i)); // its parts looked through last
       if (!bay) continue;
       if (rel.length() > LAND_SPEED) {
         emit({ type: 'bayRefused', capital: cap.id });
@@ -8457,7 +8471,7 @@ export function createSim({
    */
   function openForYou() {
     const l = player.landing;
-    if (l) openDoor(l.cap, l.cap.plan.bays.indexOf(l.bay));
+    if (l) openDoor(l.cap, docksOf(l.cap.plan).indexOf(l.bay));
     else if (player.alive) {
       const a = approachOf(sim);
       if (a) openDoor(a.cap, a.bay);
@@ -8619,7 +8633,7 @@ export function createSim({
    * a margin, not by rounding. Everywhere else a hull crash hurts.
    */
   const softBay = (ship, host, pad) => ship === player && sim.capitals.includes(host) && takesIn(host, sim.ship.side)
-    && host.plan.bays.some((b) => inBay(host, b, ship.flight.position, pad * SOFT_RIM));
+    && docksOf(host.plan).some((b) => inBay(host, b, ship.flight.position, pad * SOFT_RIM));
 
   /**
    * Move a ship `depth` along the surface normal `_n`; returns the closing speed it hit at (0 if it wasn't closing).
@@ -10556,7 +10570,7 @@ export function createSim({
       pull(player, dt);
       keepInside(player, dt);
       if (held) pinAnchor();
-      boardBay();
+      boardBay(dt);
     }
     crew.forEach((e, i) => {
       if (anchored(e)) return;
