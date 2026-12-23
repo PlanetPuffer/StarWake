@@ -439,9 +439,10 @@ focus (the owner may reorder them):
     Give them a palette of their own, the bosses' rim light and a glowing tip. The owner (2026-12-08) also wants
     capital and boss parts scaled up where it helps: a full build, since bigger parts are easier to hit and that
     moves kill times; it measures the boss and capital bands before and after and stops if one cannot hold.
-  - *The main batteries fire the broadsides* (full): broadsides leave four bare spots on the flank while the six main
-    battery models are static and unused. The owner chose the better level: the batteries become moving mounts that
-    swing to the rival capital and recoil as they fire, the shells leaving their barrels.
+  - *The main batteries fire the broadsides* (full; **built**, branch `main-batteries`,
+    `2026-12-23-main-batteries-design.md`): broadsides left four bare spots on the flank while the main battery models
+    sat static. The owner chose the better level: the batteries become moving mounts that swing to the rival capital
+    and recoil as they fire, the shells leaving their barrels.
 - **Squadron sectors down to 30%** (the owner: "We need to tune it down a bit. Like 30%"). **Built in PR #247**: 30%
   of the sectors from sector 3 on the mean over the war line, 27% at the middle and 33% at either end (it was 42% and
   52%); what they gave up is solo's. No band moved. See the objective sectors design, "Built: squadron sectors down to

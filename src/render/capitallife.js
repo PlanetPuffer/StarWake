@@ -11,6 +11,7 @@ import { hullGap, nearHull } from '../sim/boss.js';
 import { solidGap } from '../sim/solids.js';
 import { STATION_RANGE, threatens } from '../sim/yourcapital.js';
 import { BROADSIDE_EVERY, CORE_WINDOW } from '../sim/capitalfight.js';
+import { mountUniforms } from './batteries.js';
 import { FILL_FACING, addFill } from './fill.js';
 import { HIVE_DETAIL } from './hiveark.js';
 import { BREACH, CREW_FROM, CREW_VERTEX, FIRE, FIRE_LIGHT, FIRE_VERTEX, breachUniforms, createBreaches, layCrews } from './breach.js';
@@ -90,6 +91,7 @@ export function lifeUniforms(plan, hull) {
     uLamp: { value: 1 },
     ...breachUniforms(),
     ...craftUniforms(),
+    ...mountUniforms(plan),
   };
 }
 
