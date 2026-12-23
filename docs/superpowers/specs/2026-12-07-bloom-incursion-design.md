@@ -183,6 +183,11 @@ too, and an incursion holds more of them. Clear time is for the owner to feel in
 
 ### Open
 
+- **A war-pace limit does not hold** (`tests/warpace.test.js`, rival pilots fit after 30 runs at strong play, at least
+  5.5): 5.47, where `main` reads 5.52. The war's model picks a card at random, incursions included, and an incursion
+  moves nothing in the war, so a front lasts longer and its rivals are replaced later. Over 240 players instead of 60
+  it reads 5.72 (`main` 5.85). A model that never takes an incursion fails two other limits of the same file instead
+  (its margins are as thin), so the model is left as it was. Neither limit nor seeds were changed.
 - The step out, above: accept it, or hold it (it would take heavier early incursions for the navies)?
 - The Hive-ark's spec says unaligned pilots meet it. They now have incursions; `UNALIGNED_MEETS` still leaves it out, as
   its raid has not been measured for them.
