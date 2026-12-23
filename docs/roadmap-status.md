@@ -52,7 +52,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 |---|---|
 | The alien world | merged #149 |
 | All seven creatures hunt any hostile ship | merged #153, #159 |
-| The skimmer, Bloom space and fusions (one PR) | merged #177: the skimmer, fusions and Bloom borders; Bloom-held sectors off the route behind `BLOOM_SPACE` |
+| The skimmer, Bloom space and fusions (one PR) | merged #177: the skimmer, fusions and Bloom borders; Bloom-held sectors came onto the route as incursions (`incursions-1`) |
 | Wrecks waking as fusions | merged #191 |
 | The rider | merged #184 |
 | The Bloom playable, part 4a: fly for the Bloom (its side, refit, look and route) | merged #202 |
@@ -283,6 +283,11 @@ have no wingmen. The ceiling *K* is 7 from sector 4 (the coordinating session's 
 may still change it). The 0.8 step-cost limit stays, and holds with the `step-cost` build (#291) in.
 
 **Open with the owner** (the coordinating session's pick first):
+
+- *Incursions (`incursions-1`)*: built, not merged. Accepted with the coordinating session: the step out of one is not
+  held, navy pilots are offered fewer objectives (25.9% of warps to 21.9%), no Hive-ark for unaligned pilots, whose
+  Bloom borders are not opt-in. One takes 1.3 to 2.2 times an ordinary sector's time for a scripted good pilot and is
+  won about as often (see the spec's "Built: PR 1"). To judge in play: whether that length feels like a fight.
 
 - *The Ironclad (#337, merged as picked: judge it by playing)*: built to the letter (kinetic slugs, explosive shells) it broke five bands (raids,
   intercepts, defences), and no number of the ship mended it. With energy batteries every band holds. Merge with energy (the
@@ -551,7 +556,7 @@ focus (the owner may reorder them):
    shield gain). Rejected: a rocket repeater, an ion repeater, a burst or flak-like explosive primary.
 4. The Brood and the spore call (`2026-12-07-brood-design.md`): a fallen Brood creature regrows after a few
    sectors, not runs; tune against all six Bloom abilities.
-5. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`).
+5. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`): PR 1 built on `incursions-1`.
 6. The Hive-ark, capital ships PR 5 (`2026-12-07-hive-ark-design.md`): PR 1 built (the ship and its raid, without incursions); PR 2, a Bloom pilot's own capital, built in PR #347.
 7. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
    is merged as #210).
@@ -615,14 +620,8 @@ Older:
   the side ships against each side's best band-holding ship. Still open: the model sees hull, shield and gun but not
   speed, turn or traits, so it rates the Gunship ×1.81 and by it four of the six existing ships break a band (never
   measured before). Measure them, or teach the model speed and turn? Later, no build waits on it.
-- **Bloom space.** With every Bloom ship firing acid, a Bloom-held sector is about twice as hard for a Compact pilot
-  as for a Hegemony one, and no tuning inside the design held both sides' bands. The owner chose: fusions keep their
-  host ship's guns (only true creatures and skimmers spit acid), and the Bloom borders land either way. If Bloom-held
-  sectors still cannot hold, they stay off the route behind a switch and the owner decides how Bloom space's limits
-  should be measured. The underlying tension: the counter loop makes some territory easy for one side and hard for
-  another, while the bands ask every territory to be fair to both pilots separately.
 - **The Compact's abilities are about a third as strong as the Hegemony's** (about 1.3% against 3.5% each), because a
-  Compact pilot sits at the gunned floor against the Hegemony. Waiting on Bloom space's numbers.
+  Compact pilot sits at the gunned floor against the Hegemony.
 - **An unaligned pilot meets only the Meridian in a raid** (capital ships PR 3, the coordinating session's ruling):
   its step into a Bastion raid was 13.4% against 8%, while the Compact pilot's gunned floor in the same raid held at
   0.910 against 0.9, and no number of the Bastion's held both. Every real player picks a side, so no band moved. The

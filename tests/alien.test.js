@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BIOMES, SURFACE, WILDS, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { CITY_FROM, nextBiome, planSector } from '../src/gen/scene.js';
-import { BLOOM_FROM, BLOOM_MET_FROM } from '../src/sim/territory.js';
+import { BLOOM_FROM } from '../src/sim/territory.js';
 import { Vector3 } from 'three';
 import { PLANET_FROM } from '../src/sim/run.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
@@ -137,7 +137,7 @@ test("the Encounters list the spitter and the sac, found on alien worlds", () =>
     const f = encounterFacts(id);
     assert.equal(f.class, 'creature', id);
     assert.ok(f.found.places.every((p) => p.startsWith('Alien worlds')), `${id}: ${f.found.places}`);
-    assert.ok(f.found.from >= BLOOM_MET_FROM, id);
+    assert.ok(f.found.from >= BLOOM_FROM, id);
   }
   assert.match(encounterFacts('spitter').found.places[0], /flak gun/);
   assert.match(encounterFacts('eggsac').found.places[0], /hive/);

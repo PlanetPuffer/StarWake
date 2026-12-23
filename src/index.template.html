@@ -814,6 +814,8 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .route-dest[data-zone="behind"] { border-color: var(--ally); }
 .route-dest[data-zone="attack"], .route-dest[data-zone="rival"], .route-dest[data-zone="raid"] { border-color: rgba(255, 85, 71, 0.7); }
 .route-dest[data-zone="battle"] { border-color: var(--boost); border-width: 2px; } /* on the line: the war's biggest fight */
+.route-dest[data-incursion] { border-color: var(--bloom); border-width: 2px; } /* a Bloom incursion: a card you choose */
+.route-dest[data-incursion] .route-dest-tag { color: var(--bloom); }
 .route-dest-tag { font: 600 9px var(--font-mono); letter-spacing: 0.12em; color: var(--ink); white-space: nowrap; }
 .route-dest-marks { display: flex; gap: 8px; font-size: 13px; line-height: 1; }
 .route-dest-boss { width: 14px; height: 14px; stroke: var(--danger); } /* a boss sector's mark */
@@ -823,6 +825,8 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .route-lines { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .route-line { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; color: var(--ink); }
 .route-icon { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--hud); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.route-line[data-kind="incursion"] { color: var(--bloom); }
+.route-line[data-kind="incursion"] .route-icon { stroke: var(--bloom); }
 .route-line[data-kind="planet"] { color: var(--hull); }
 .route-line[data-kind="planet"] .route-icon { stroke: var(--hull); }
 .route-line[data-kind="boss"] .route-icon { stroke: var(--danger); }

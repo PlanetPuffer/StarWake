@@ -36,20 +36,19 @@ function wait(sim, seconds) {
   return events;
 }
 
-test('a navy pilot meets the Hive-ark where the map drew the Bloom\'s slot, on the terms of any raid; nobody else does', () => {
-  const card = (side, slot, k = 9, kind = 'open') => {
+test('a navy pilot meets the Hive-ark in an incursion, on the terms of any raid; nobody else does', () => {
+  const card = (side, held, k = 9) => {
     for (let seed = 1; seed <= 60; seed++) {
-      const got = raidCard(createRng(seed), { k, mix: SOLO, side, territory: { kind, sides: ['rogue'] }, planet: false, raids: 0, slot });
+      const got = raidCard(createRng(seed), { k, mix: SOLO, side, territory: { kind: 'rival', sides: [held] }, planet: false, raids: 0 });
       if (got) return got;
     }
     return null;
   };
   assert.equal(RAIDED.bloom, 'hiveark');
-  assert.equal(card('compact', 'rival2'), 'hiveark');
-  assert.equal(card('hegemony', 'rival2'), 'hiveark');
-  assert.equal(card(null, 'rival2'), null, 'unaligned');
-  assert.equal(card('compact', 'open'), null, 'open space that was not the Bloom\'s slot');
-  assert.equal(card('compact', 'rival2', CAPITAL_RAID_FROM - 1), null);
+  assert.equal(card('compact', 'bloom'), 'hiveark');
+  assert.equal(card('hegemony', 'bloom'), 'hiveark');
+  assert.equal(card(null, 'bloom'), null, 'unaligned');
+  assert.equal(card('compact', 'bloom', CAPITAL_RAID_FROM - 1), null);
   assert.equal(raidCapital('bloom', 'bloom'), null);
 });
 

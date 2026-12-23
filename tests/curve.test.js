@@ -13,7 +13,7 @@ import { PLANET_FROM, RIDER_FROM, curveAfter, difficulty, planWaves, waveCount, 
 import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
-import { BANDS, BREACH_GAIN, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, FLIGHT_CEILING, FLIGHT_CEILING_FROM, flightCost, abilityOf, armedCost, onYou, bossSeconds, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf, flying, inShip, ranksFor, flownBy } from './curvekit.js';
+import { BANDS, BREACH_GAIN, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, FLIGHT_CEILING, FLIGHT_CEILING_FROM, flightCost, abilityOf, armedCost, onYou, bossSeconds, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf, flying, inShip, ranksFor, flownBy, ceilingsOf } from './curvekit.js';
 import { PERK_CHOICES } from './sidebands.js';
 import { SHIPS } from '../src/sim/progress.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
@@ -24,7 +24,7 @@ import { BATTLE_FROM } from '../src/sim/battleroute.js';
 import { PLAYABLE_SIDES, RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { ITEMS, PRIMARY_IDS, abilitiesOf, statsFor } from '../src/sim/arsenal.js';
-import { BORDER_FROM, TERRITORY_MAP, bloomHeld, fillTerritory } from '../src/sim/territory.js';
+import { BORDER_FROM, TERRITORY_MAP, UNALIGNED_MAP, bloomHeld, fillTerritory } from '../src/sim/territory.js';
 import { SOLO, mixOdds } from '../src/sim/sectormix.js';
 import { LINE_END } from '../src/sim/campaign.js';
 import { SEAL_TIME } from '../src/sim/staying.js';
@@ -294,8 +294,9 @@ for (const finale of [false, true]) {
 // the curve's own reference (a stock unaligned Wayfarer against the rogues, with no territory). A squadron sector is
 // measured with your side's capital in it too (capital ships PR 4: its turrets' cover, the wing it launches, and its
 // larger field, see sectormix.js CAPITAL_FIELD). A side pilot's second
-// rival is the Bloom (the creature expansion, §4): a border with it, and its own space while the route sends you there
-// (territory.js BLOOM_SPACE; off, its slot is open space, so its bands are not measured here).
+// rival is the Bloom (the creature expansion, §4): a border with it, and its own space, a Bloom incursion (the
+// incursion design), which an unaligned pilot meets too, with each navy's border with the Bloom. An incursion's
+// attrition and kill time are held to its own ceiling (curvekit.js INCURSION); every other band is as for any sector.
 const squad = (role, wing, capital = false) => Object.freeze({ kind: 'squadron', role, wing, ...(capital ? { capital: true } : {}) });
 const KINDS = [
   ['yours', squad('defence', 2)], ['yours', squad('defence', 4)], ['rival1', squad('attack', 2)], ['rival1', squad('attack', 4)],
@@ -313,13 +314,16 @@ const heldBy = (side, slot, mix) => ({ territory: fillTerritory(slot, side, SIDE
  */
 const territoriesOf = (side) => {
   const all = KINDS.filter(([, mix]) => SIDE_IDS.includes(side) || mix === SOLO).map(([slot, mix]) => heldBy(side, slot, mix));
+  if (!PLAYABLE_SIDES.includes(side)) {
+    all.push(heldBy(side, 'incursion', SOLO), ...SIDE_IDS.map((attacker) => ({ territory: fillTerritory('bloomBorder', side, attacker), mix: SOLO })));
+  }
   return all.filter((t, i) => all.findIndex((u) => JSON.stringify(u) === JSON.stringify(t)) === i);
 };
 const isSquad = (held) => held.mix.kind === 'squadron';
 const named = ({ territory: t, mix }) => {
   const yours = mix.capital ? ` with your ${mix.capital[0].toUpperCase()}${mix.capital.slice(1)}` : '';
   if (isSquad({ mix })) return `a squadron's ${mix.role} (${mix.wing} wingmen) ${mix.role === 'defence' ? 'against' : 'into'} the ${SIDES[t.sides[0]].short}${yours}`;
-  return bloomHeld(t) ? 'Bloom space' : t.kind === 'rival' ? `${SIDES[t.sides[0]].short} space` : t.kind === 'border' ? `a border (${t.sides.join(' and ')})` : 'open space';
+  return bloomHeld(t) ? 'a Bloom incursion' : t.kind === 'rival' ? `${SIDES[t.sides[0]].short} space` : t.kind === 'border' ? `a border (${t.sides.join(' and ')})` : 'open space';
 };
 const PILOTS = [null, ...PLAYABLE_SIDES];
 
@@ -330,7 +334,10 @@ const PILOTS = [null, ...PLAYABLE_SIDES];
  */
 function sectorOdds(side, line) {
   const o = mixOdds(line), squadron = SIDE_IDS.includes(side) ? o.squadron : 0;
-  const solo = TERRITORY_MAP.map(([slot, p]) => [heldBy(side, slot, SOLO), (1 - squadron) * p]);
+  // An incursion is picked, never drawn on you: the route-wide figures count it at none, the rest of the map at its own odds.
+  const map = (PLAYABLE_SIDES.includes(side) ? TERRITORY_MAP : UNALIGNED_MAP).map(([slot, p]) => [heldBy(side, slot, SOLO), p]).filter(([held]) => !bloomHeld(held.territory));
+  const whole = map.reduce((n, [, p]) => n + p, 0);
+  const solo = map.map(([held, p]) => [held, (1 - squadron) * (p / whole)]);
   if (!SIDE_IDS.includes(side)) return solo;
   const both = (slot, role, odds) => [
     [heldBy(side, slot, squad(role, 3, true)), odds * YOUR_CAPITAL_ODDS[role]], [heldBy(side, slot, squad(role, 3)), odds * (1 - YOUR_CAPITAL_ODDS[role])],
@@ -375,7 +382,7 @@ for (const side of PILOTS) {
         const of = shaped(held, (s) => at(s).boss), fin = shaped(finaleOf(held), () => 0);
         const g = cost(12, gunned, { waves: of[11].waves, boss: at(12).boss }), gf = cost(12, gunned, { waves: fin[11].waves, boss: 0 });
         t.diagnostic(shapesNote(of, g, fin, gf, ref));
-        holdsShapes(of, g, fin, gf, ref, firstOf(held));
+        holdsShapes(of, g, fin, gf, ref, firstOf(held), { ceilings: ceilingsOf(held) });
       });
     }
   }
@@ -421,12 +428,10 @@ test('a planet sector\'s space waves are less work than an ordinary sector\'s of
 // Meridian, an unaligned pilot only the Meridian (the coordinating session's ruling, "Built: PR 3"). For each, every
 // band holds over the raid sectors as over any (its parts as the boss's work, its turrets' fire beside its fighters'),
 // and the step into one from that rival's space the sector before is no wall.
-// The Hive-ark is met where the map drew the Bloom's slot, its card holding the Bloom's space (see capitalraid.js raidCard).
-const BLOOM_CARD = Object.freeze({ territory: Object.freeze({ kind: 'rival', sides: Object.freeze(['bloom']) }), mix: SOLO });
-/** What a pilot can fly into a Hive-ark's card from: its rival's space, or the open space its slot otherwise is. */
-const BLOOM_FROM_HELD = (side) => [heldBy(side, 'rival1', SOLO), heldBy(side, 'open', SOLO)];
-const raidersOf = (side) => [...territoriesOf(side), ...(SIDE_IDS.includes(side) ? [BLOOM_CARD] : [])]
-  .filter((h) => !isSquad(h) && h.territory.kind === 'rival' && raidCapital(side, h.territory.sides[0]));
+// The Hive-ark is met in an incursion (see capitalraid.js raidCard), and holds these tighter bands, not the incursion's.
+/** What a pilot can fly into an incursion from: its rival's space, or open space. */
+const INTO_INCURSION = (side) => [heldBy(side, 'rival1', SOLO), heldBy(side, 'open', SOLO)];
+const raidersOf = (side) => territoriesOf(side).filter((h) => !isSquad(h) && h.territory.kind === 'rival' && raidCapital(side, h.territory.sides[0]));
 
 test("a capital raid is met by a pilot whose rival holds a capital it meets: each playable side the other's, an unaligned pilot only the Meridian", () => {
   const met = Object.fromEntries(PILOTS.map((side) => [side ?? 'unaligned', raidersOf(side).map((h) => h.territory.sides[0])]));
@@ -446,7 +451,7 @@ for (const side of PILOTS) {
           const band = s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
           assert.ok(x(m.attrition, ref.attrition) <= band.attrition, `sector ${s}: attrition ${x(m.attrition, ref.attrition).toFixed(2)}×`);
           assert.ok(x(m.killTime, ref.killTime) <= band.killTime, `sector ${s}: kill time ${x(m.killTime, ref.killTime).toFixed(2)}×`);
-          const from = held === BLOOM_CARD ? BLOOM_FROM_HELD(side) : [held]; // the Bloom's space is off the route
+          const from = bloomHeld(held.territory) ? INTO_INCURSION(side) : [held];
           const before = Math.min(...from.map((h) => cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: h, you: side }), boss: 0 }).attrition));
           assert.ok(m.attrition / before <= BANDS.step, `sector ${s}: a wall from ${named(held)} (${((m.attrition / before - 1) * 100).toFixed(1)}%)`);
           if (s > CAPITAL_RAID_FROM) assert.ok(m.attrition / raidCost(s - 1, maxed, holder, { side }).attrition <= stepBand(true), `sector ${s}: a wall from the raid before`);
@@ -495,7 +500,7 @@ for (const side of SIDE_IDS) {
         holdsBands(of, g, ref);
         const solo = { ...held, mix: SOLO };
         for (let s = Math.max(7, OBJECTIVE_FROM); s <= LAST; s++) {
-          const before = cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: solo }), boss: 0 }).attrition;
+          const before = cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: solo, you: side }), boss: 0 }).attrition;
           assert.ok(of[s - 1].maxed.attrition / before <= stepBand(false), `sector ${s}: a wall from ${escortName(solo)} (${((of[s - 1].maxed.attrition / before - 1) * 100).toFixed(1)}%)`);
         }
       });
@@ -583,7 +588,7 @@ for (const side of SIDE_IDS) {
         const solo = { ...held, mix: SOLO };
         let worst = 0;
         for (let s = Math.max(7, OBJECTIVE_FROM, firstOf(held) + 1); s <= LAST; s++) {
-          const step = of[s - 1].maxed.attrition / cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: solo }), boss: 0 }).attrition;
+          const step = of[s - 1].maxed.attrition / cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: solo, you: side }), boss: 0 }).attrition;
           worst = Math.max(worst, step);
           assert.ok(step <= stepBand(false), `sector ${s}: a wall from ${named(solo)} (${((step - 1) * 100).toFixed(1)}%)`);
         }
@@ -632,7 +637,7 @@ test('over a fleet battle, the sector after it is at most a step above the one b
   let most = 0, across = 0, worst = '', wavesOnly = 0, wavesWorst = '';
   for (const [side, ship] of SIDE_IDS.flatMap((p) => flownBy(p).map((id) => [p, id]))) { // a battle is a side pilot's (see battleroute.js and run.js offerBattle)
     const maxed = flying(ship, 5, 1, side), kinds = territoriesOf(side), memo = new Map();
-    const attrition = (s, held, waves = sectorWaves(s, { held }), boss = held.finale ? 0 : at(s).boss) => {
+    const attrition = (s, held, waves = sectorWaves(s, { held, you: side }), boss = held.finale ? 0 : at(s).boss) => {
       const key = `${s} ${JSON.stringify(held.mix)} ${JSON.stringify(held.territory)} ${held.finale === true}`;
       if (!memo.has(key)) memo.set(key, cost(s, maxed, { waves, boss }).attrition);
       return memo.get(key);
@@ -661,13 +666,14 @@ test('over a fleet battle, the sector after it is at most a step above the one b
       // reported below.
       for (const before of kinds.filter((h) => flown(was, h))) {
         for (const after of kinds.filter((h) => flown(s, h))) {
+          if (bloomHeld(after.territory) && !bloomHeld(before.territory)) continue; // the step into an incursion is not a wall: you chose it (the incursion design, §2)
           between(before, after, attrition(s, after));
           const fin = attrition(s, finaleOf(after)) / attrition(was, before);
           if (fin > wavesOnly) [wavesOnly, wavesWorst] = [fin, `${side}, battle at ${b}: ${label(before)} into ${label(finaleOf(after))}`];
         }
       }
       for (const after of kinds.filter((h) => flown(s, h))) {
-        const over = overBoss({ maxed: cost(s, maxed, { waves: sectorWaves(s, { held: after }), boss: at(s).boss }) }, { maxed: cost(s, maxed, { waves: sectorWaves(s, { held: finaleOf(after) }), boss: 0 }) }).killTime;
+        const over = overBoss({ maxed: cost(s, maxed, { waves: sectorWaves(s, { held: after, you: side }), boss: at(s).boss }) }, { maxed: cost(s, maxed, { waves: sectorWaves(s, { held: finaleOf(after), you: side }), boss: 0 }) }).killTime;
         assert.ok(over <= BOSSLESS_OVER, `${side}, after a battle at ${b}: ${label(finaleOf(after))}, its clear ×${over.toFixed(3)} its boss sector's`);
       }
       for (const held of escortsOf(side)) between({ ...held, mix: SOLO }, held, attrition(s, held, escortWaves(s, { held, lift: 0 }), 0));
@@ -686,11 +692,12 @@ test('the sectors measured are every kind each pilot can meet', () => {
   assert.deepEqual(kinds('compact'), [
     'yours defence', 'yours defence', 'rival attack', 'rival attack',
     'yours defence meridian', 'yours defence meridian', 'rival attack meridian', 'rival attack meridian',
-    'rival solo', 'open solo', 'border solo',
-  ]);
+    'rival solo', 'rival solo', 'border solo', 'open solo',
+  ]); // the second rival solo is the incursion
   assert.ok(territoriesOf('hegemony').some((h) => h.mix.capital === 'bastion'), "a Hegemony pilot's capital is the Bastion");
-  assert.equal(named(territoriesOf('compact').at(-1)), 'a border (hegemony and bloom)', "a side pilot's border is its rival and the Bloom");
-  assert.deepEqual(kinds(null), ['rival solo', 'rival solo', 'border solo', 'open solo']);
+  assert.equal(named(territoriesOf('compact').find((h) => h.territory.kind === 'border')), 'a border (hegemony and bloom)', "a side pilot's border is its rival and the Bloom");
+  assert.deepEqual(kinds(null), ['rival solo', 'rival solo', 'border solo', 'open solo', 'rival solo', 'border solo', 'border solo']);
+  for (const side of PILOTS) assert.equal(territoriesOf(side).some((h) => bloomHeld(h.territory)), side !== 'bloom', `${side}: an incursion measured`);
 });
 
 // A squadron sector earns about what a solo sector does (the sides design, §3): its larger waves pay more points, the
@@ -818,7 +825,7 @@ for (const [side, fits] of Object.entries(GEAR_FITS)) {
         const of = shaped(held), fin = shaped(finaleOf(held));
         const g = armedCost(12, gunned, held, lift, regulars), gf = armedCost(12, gunned, finaleOf(held), lift, regulars);
         t.diagnostic(`${named(held)}: ${shapesNote(of, g, fin, gf, ref)}`);
-        holdsShapes(of, g, fin, gf, ref, firstOf(held));
+        holdsShapes(of, g, fin, gf, ref, firstOf(held), { ceilings: ceilingsOf(held) });
       }
     });
   }
@@ -845,9 +852,9 @@ for (const side of PILOTS) {
       const of = shaped(territory), fin = shaped(finaleOf(territory));
       const g = armedCost(12, gunned, territory, lift, regulars), gf = armedCost(12, gunned, finaleOf(territory), lift, regulars);
       t.diagnostic(`${territory ? named(territory) : 'the curve'}: ${shapesNote(of, g, fin, gf, ref)}`);
-      holdsShapes(of, g, fin, gf, ref, territory ? firstOf(territory) : undefined, { ceilings: held });
+      holdsShapes(of, g, fin, gf, ref, territory ? firstOf(territory) : undefined, { ceilings: (held || bloomHeld(territory)) && ceilingsOf(territory) }); // an incursion's own hold for every pilot
       for (const { s, maxed: m } of of) {
-        const band = s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
+        const ceilings = ceilingsOf(territory), band = s <= BANDS.clear.last ? ceilings.clear : ceilings.deep;
         worst = Math.max(worst, m.attrition / ref.attrition / band.attrition, m.killTime / ref.killTime / band.killTime);
       }
     }
@@ -881,7 +888,7 @@ for (const [side, ids] of Object.entries(PRIMARY_FITS)) for (const primary of id
   test(`the bands hold for the ${SIDES[side].short} on the ${ITEMS[primary].name} at rank ${rankFor([primary])}, in every territory, its boss sectors and its boss-less ones`, (t) => {
     for (const { held, of, fin, g, gf } of primaryRows(side, primary)) {
       t.diagnostic(`${named(held)}: ${shapesNote(of, g, fin, gf, ref)}`);
-      holdsShapes(of, g, fin, gf, ref, firstOf(held));
+      holdsShapes(of, g, fin, gf, ref, firstOf(held), { ceilings: ceilingsOf(held) });
     }
   });
 }
@@ -891,7 +898,8 @@ for (const [side, ids] of Object.entries(PRIMARY_FITS)) for (const primary of id
  * primaryRows: the ceilings (each a share of its band, the steps and the boss-less clear as ratios) and the floors.
  */
 function bandFigures({ held, of, fin, g, gf }) {
-  const most = (rows, k) => Math.max(...rows.map((r) => r.maxed[k] / ref[k] / (r.s <= BANDS.clear.last ? BANDS.clear[k] : BANDS.deep[k])));
+  const bands = ceilingsOf(held);
+  const most = (rows, k) => Math.max(...rows.map((r) => r.maxed[k] / ref[k] / (r.s <= BANDS.clear.last ? bands.clear[k] : bands.deep[k])));
   const from = Math.max(7, firstOf(held) + 1), steps = { step: 0, into: 0, back: 0 };
   for (let s = from; s <= LAST; s++) {
     steps.step = Math.max(steps.step, of[s - 1].maxed.attrition / of[s - 2].maxed.attrition, fin[s - 1].maxed.attrition / fin[s - 2].maxed.attrition);
@@ -1061,7 +1069,7 @@ for (const [side, ids] of Object.entries(LADDERS)) {
         const of = shaped(held), fin = shaped(finaleOf(held));
         const g = armedCost(12, gunned, held, lift), gf = armedCost(12, gunned, finaleOf(held), lift);
         t.diagnostic(`${named(held)}: ${shapesNote(of, g, fin, gf, ref)}`);
-        holdsShapes(of, g, fin, gf, ref, firstOf(held));
+        holdsShapes(of, g, fin, gf, ref, firstOf(held), { ceilings: ceilingsOf(held) });
       }
     });
   }
