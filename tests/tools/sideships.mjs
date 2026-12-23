@@ -9,7 +9,7 @@
 // band figure for each side ship at its rank, over every territory and squadron sector its side meets, each as a share
 // of its band (a ceiling over 1, or a floor under 1, breaks); `perks`: the same for each of its eight perk choices.
 // `ships`: the six and the side ships of each side with whether each holds every band, so the best one that does (the
-// parity test's) is found again. `rank6`: `bands` at a Colonel's rank, your capital's wing as regulars: recorded, not
+// parity test's) is found again. Both rate the Nightjar as if it never went dark, as that test does. `rank6`: `bands` at a Colonel's rank, your capital's wing as regulars: recorded, not
 // held.
 // `nightjar`: the Nightjar for each side beside the Wayfarer at sector 1 (stock, as it is first flown) and 12 (maxed,
 // and its guns too), and its bands: as if it never went dark, with the cloak module it used to carry, and as it is.
@@ -56,7 +56,8 @@ const [mode = 'parity', only] = args;
 
 const SIDE_SHIPS = SIDE_IDS.flatMap((side) => flownBy(side).slice(1).map((ship) => [side, ship]));
 
-const gain = (side, ship) => armedCost(12, flying('wayfarer', 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side)).attrition;
+const LIT = () => 0; // no cloak counted: the Nightjar as the owner accepted parity with it
+const gain = (side, ship) => armedCost(12, flying('wayfarer', 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side, [], { held: LIT() })).attrition;
 const show = ({ worst, least, holds }) => [...Object.entries(worst), ...Object.entries(least)]
   .map(([k, [v, where]]) => `  ${k.padEnd(9)} ${v.toFixed(3)}  ${where}`).concat(holds ? '  holds every band' : '  BREAKS a band').join('\n');
 
@@ -74,13 +75,13 @@ if (mode === 'parity') {
 } else if (mode === 'ships') {
   for (const side of SIDE_IDS) {
     for (const ship of SHIP_IDS.filter((id) => !SHIPS[id].side || SHIPS[id].side === side)) {
-      const f = figures(side, ship, SHIPS[ship].rank ?? 0);
+      const f = figures(side, ship, SHIPS[ship].rank ?? 0, [], LIT);
       console.log(`${side} ${ship.padEnd(12)} x${gain(side, ship).toFixed(3)}  ${f.holds ? 'holds' : 'breaks'}`);
     }
   }
 } else if (mode === 'nightjar') {
   const MODULE = { l1: 0.105, l5: 0.19 }; // what the module kept off it: tests/tools/nightjar.mjs over the sim before its own cloak, as DARK_HELD was measured, 24 seeds
-  const rated = [['never dark', () => 0], ['the module', (level) => atLevel(MODULE.l1, MODULE.l5, level)], ['its own', () => null]];
+  const rated = [['never dark', LIT], ['the module', (level) => atLevel(MODULE.l1, MODULE.l5, level)], ['its own', () => null]];
   const ref = armedCost(REFERENCE_SECTOR, STOCK);
   for (const side of SIDE_IDS) {
     for (const [s, level, guns, what] of [[1, 1, 1, 'stock'], [12, 5, 1, 'maxed'], [12, 5, 5, 'guns too']]) {

@@ -13,7 +13,7 @@
 // Columns, of the time with an enemy out: damage dealt a second (hull and shield off enemies), damage taken a minute, the
 // share of the time dark and striking, `held` (the share of the fire on you the dark keeps off: the time dark, less what
 // still lands in it against what lands in the light), strikes and unfired darks a minute, and seconds a cleared sector.
-// `strike` and `held` are what curvekit.js DARK takes. Then each against `none` over all its seeds, with the spread of the
+// `held` is what curvekit.js DARK_HELD takes. Then each against `none` over all its seeds, with the spread of the
 // seeds' own ratios: hands that break off get out of the circles these fly round what they cannot line up, so `dealt`
 // flatters any pause; read it between ships, not as the strike's worth.
 import { resolve } from 'node:path';

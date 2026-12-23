@@ -68,16 +68,14 @@ test('a refit keeps the ability left in its slot as it is, ends one taken out wh
   assert.equal(fresh.player.ability.cooldown, fresh.player.ability.stats.cooldown, 'newly fitted: cooling down from the start');
 });
 
-test('a refit fills nothing: the shield and the boost no fuller than they were, a Shade window kept', () => {
+test('a refit fills nothing: the shield and the boost no fuller than they were', () => {
   const { sim } = aboard();
   const p = sim.player;
   p.dmg.shield = 3;
   p.flight.boost = 0.25;
-  p.shade = 1.5;
   sim.refit(mergeLoadout({}), []);
   assert.equal(p.dmg.shield, 3);
   assert.equal(p.flight.boost, 0.25);
-  assert.equal(p.shade, 1.5);
 });
 
 test('a refit keeps the secondary selected while it is fitted, and the consumable kind picked while it is carried', () => {

@@ -13,6 +13,9 @@ export const createDark = (stats) => ({ stats, quiet: 0, active: 0, strike: 0, c
 /** What of its state is kept over a leg or a refit. */
 export const darkState = ({ quiet, active, strike, cooldown }) => ({ quiet, active, strike, cooldown });
 
+/** Whether nothing of it is running or to come back: ready to go dark. */
+export const darkReady = (d) => d.active <= 0 && d.strike <= 0 && d.cooldown <= 0;
+
 /** One step: 'start' as it goes dark, 'end' as its time runs out or something holds it lit (`lit`); else null. */
 export function stepDark(d, lit, dt) {
   d.quiet = lit ? 0 : d.quiet + dt;

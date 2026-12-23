@@ -12,6 +12,7 @@ import { BASE_SHIP, SHIPS, SHIP_IDS, armedLoadout, fitsShip, mergeLoadouts, merg
 import { createRun, foldLeg, sectorOptions } from '../src/sim/run.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
+import { rearmAboard } from '../src/sim/landing.js';
 import { darkMark } from '../src/ui/hud.js';
 import { approach, flyIn, quiet, withCarrier } from './landingkit.js';
 import { DT, controls, run } from './simkit.js';
@@ -141,15 +142,21 @@ test('the shot from the dark and every shot for 3 s after it do half again as mu
 
 test('Vanish and Night run answer its own dark', () => {
   const sim = flying(nightjar({ perks: ['a', 'b', 'b'] })), p = sim.player, open = sim.playerParams.boostSpeed;
-  const missile = sim.ordnance.spawn({
-    kind: 'missile', pos: p.flight.position.clone().add(new Vector3(0, 0, 900)), vel: new Vector3(0, 0, -5), damage: 10, life: 10,
-    turnRate: 2, speed: 5, target: p, targetId: p.id, owner: 'enemy',
+  const chasing = (sim) => sim.ordnance.spawn({
+    kind: 'missile', pos: sim.player.flight.position.clone().add(new Vector3(0, 0, 900)), vel: new Vector3(0, 0, -5), damage: 10, life: 10,
+    turnRate: 2, speed: 5, target: sim.player, targetId: sim.player.id, owner: 'enemy',
   });
+  const missile = chasing(sim), plain = flying(), kept = chasing(plain);
+  still(plain, 2.1);
+  assert.deepEqual([plain.player.cloaked, kept.target], [true, plain.player], 'without Vanish the lock holds');
   still(sim, 1.9);
   assert.equal(missile.target, p);
   still(sim, 0.2);
   assert.deepEqual([p.cloaked, missile.target], [true, null]);
   close(sim.playerParams.boostSpeed, open * 1.2, 'faster in the dark');
+  still(sim, p.dark.stats.time + 0.1);
+  assert.equal(p.cloaked, false);
+  close(sim.playerParams.boostSpeed, open, 'and not after it');
 });
 
 test('its own tractor clamp holds the Nightjar lit while it grips a ship; throwing a decoy does not', () => {
@@ -204,6 +211,30 @@ test('dead, it is a wreck like any other: not dark, and nothing said', () => {
   assert.deepEqual([sim.player.alive, sim.player.cloaked], [false, false]);
 });
 
+test('passing between the legs of a planet sector holds it lit: it neither goes dark nor stays so', () => {
+  const lit = { wait: 2, time: 4, cooldown: 10, window: 3 };
+  const sim = flying();
+  sim.phase = 'leaving';
+  assert.equal(heldLit(sim), 'leaving');
+  const d = createDark(lit);
+  d.active = 3;
+  assert.equal(stepDark(d, heldLit(sim) !== null, DT), 'end');
+  assert.deepEqual([d.active, d.strike, d.cooldown], [0, 0, 10]);
+});
+
+test('aboard, a cooling dark or an open strike is something to rearm', () => {
+  const sim = quiet('compact', { modules: [null, null, null] }, nightjar({ side: 'compact' }));
+  approach(sim, withCarrier(sim), 20);
+  flyIn(sim);
+  const run0 = createRun(7, [], 'nightjar', 'compact'), progress = { ...startingProgress(1), side: 'compact', credits: 1000, stock: {} };
+  sim.rearm([]);
+  assert.deepEqual(rearmAboard(run0, sim, progress), { ok: false, reason: 'full' });
+  sim.player.dark.cooldown = 3;
+  assert.equal(rearmAboard(run0, sim, progress).ok, true);
+  Object.assign(sim.player.dark, { cooldown: 0, strike: 1 });
+  assert.equal(rearmAboard(run0, sim, progress).ok, true, 'its cooldown is still to come');
+});
+
 test('its dark is carried to the next leg of a planet sector', () => {
   const run0 = { ...createRun(3, [], 'nightjar'), planet: true, twist: null };
   const make = (r) => createSim({ ...sectorOptions(r), tuning: TUNING_DEFAULTS, ship: nightjar(), loadout: mergeLoadout({ modules: [null, null, null] }) });
@@ -250,6 +281,13 @@ test('the mark by the boost bar says whether it is dark, and why not: hold fire,
   sim.player.landing = { phase: 'aboard' };
   assert.deepEqual(mark({ quiet: 5 }), { state: 'lit', label: 'LANDED', left: null, share: 0 });
   sim.player.landing = null;
+  const phase = sim.phase;
+  sim.phase = 'leaving';
+  assert.equal(mark({ quiet: 5 }).label, 'IN TRANSIT');
+  sim.phase = phase;
+  sim.player.ability = { id: 'tractorclamp', active: 1 };
+  assert.equal(mark({ quiet: 5 }).label, 'CLAMPING');
+  sim.player.ability = null;
   sim.player.alive = false;
   assert.equal(mark({}), null, 'not on a wreck');
   assert.equal(darkMark(flying(BASE_SHIP)), null);

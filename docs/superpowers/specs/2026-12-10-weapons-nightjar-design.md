@@ -352,7 +352,8 @@ module's.
   cooldown, with no strike.
 - **The 2 s run during the cooldown.** A pilot who has held fire goes dark the moment it ends.
 - **What holds it lit:** a bay, a leg's end, and its own tractor clamp while it grips. Any of them ends a dark with no
-  strike and starts the 2 s over. No consumable does. Ships an ability calls do not, nor does a siege lock.
+  strike and starts the 2 s over. Crossing the gate between sectors ends the flight there, dark or not: it cannot go dark
+  in the warp, and starts the next sector lit. No consumable holds it lit. Ships an ability calls do not, nor does a siege lock.
 - **Baffles' half second a level** is in the ship's 4 to 9 s, and the cooldown is the module's halved, as §3 has it.
 - **It goes dark in calm flight too**, so a sector often opens in the dark. The drone holds its fire there, as today.
 - **A refit aboard and a planet sector's next leg keep the state; a rearm readies it.**
@@ -369,8 +370,10 @@ sector, the rest 48). "Rhythm" hands hold their fire for the dark and strike fro
 | its own cloak, plain | 12.2 / 15.8 | 115 / 116 | 11% / 10% |
 | its own cloak, rhythm | 17.2 / 19.7 | 112 / 116 | 19% / 16% |
 
+Give or take 4 to 9% by seed, so only the larger gaps mean much.
+
 So beside the Wayfarer it deals 1.3 to 1.9 times the damage and takes about a quarter less. **It is no safer than today's
-Nightjar with its module pressed whenever it is ready**, a little less safe. What it gains is a free slot and no key. These hands
+Nightjar with its module pressed whenever it is ready**; what it takes is 3 to 15% higher, much of that within the noise. What it gains is a free slot and no key. These hands
 gain from any pause (they break out of circles they cannot win), so "dealt" overstates the strike: with no cloak at all
 they would gain part of it.
 
@@ -408,6 +411,6 @@ The Hegemony's parity check measures the Ironclad against the Nightjar. It keeps
 the figure the owner accepted, so the Ironclad is held to what it was.
 
 **Question for the owner: the gunned floor.** (1) Take it as built, that floor being the Wayfarer's and the side ships' to
-hold: the builder's pick, since the cloak in play today is further under it. (2) Lower its damage from 1.15 to about 1.04, which
-puts the Hegemony's on the floor and not the Compact's; §3 says its other stats do not change. (3) Shorten the dark: to hold,
+hold: the builder's pick, since the cloak in play today is further under it. (2) Lower its fire rate from 1.15 to about 1.03, which
+puts the Hegemony's on the floor and leaves the Compact's under it; §3 says its other stats do not change. (3) Shorten the dark: to hold,
 it may keep off under 5% of the fire, about a third of what it does now. A longer wait does not do it.
