@@ -1168,6 +1168,14 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] From sector 9, an elite strafer with `ARC`: its red arcs leaping from you to your wingmen.
 - [ ] From your rank 3, a wingman or mate carrying it: blue arcs, never onto a rival you have terms with.
 
+## The Brood (PR 2 and 3)
+
+- [ ] The mimic in flight: does it read as a rock shut, and is its opening seen? From the chase camera you see its back.
+- [ ] The jelly's beat and the mimic's shell in motion (the stills cannot show them).
+- [ ] A seed pod in a busy fight: is it noticed and worth flying for?
+- [ ] Falls now come about one every two or three sectors: does a loss feel fair, and the brood still worth having?
+- [ ] The spore call's two creatures: told apart from your own?
+
 ## The Brood (PR 1)
 
 - [ ] A Bloom run: do the pale creatures read as yours at a glance in a busy fight, against enemy creatures?

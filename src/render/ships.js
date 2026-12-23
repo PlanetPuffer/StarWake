@@ -9,7 +9,7 @@ import { glowTexture, hullTexture } from './textures.js';
 import { FLAME, FLAME_WIDTH, flameBase, flameStretch, glowBright, glowSize, nozzleBright } from './flames.js';
 import { addFill, FILL_FACING, FILL_SKYWARD } from './fill.js';
 import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
-import { CREATURES, creatureGeometry, creatureMaterial, gaitOf } from './creature.js';
+import { BROOD_CREATURES, CREATURES, creatureGeometry, creatureMaterial, gaitOf } from './creature.js';
 import { DRONE_GLOW, DRONE_PALETTE } from '../gen/droneplan.js';
 import { ALLY_COLOR, BAR_PAINT, RIMMED_FINISHES } from '../gen/palettes.js';
 import { ACID_LOB, ACID_TELL, SAC_TELL, SHELL_TELL } from '../sim/ai.js';
@@ -534,8 +534,11 @@ const OWN_RIM = 0.5;        // …its rim in your colour fainter, or a wing seen
 const CREATURE_EYE = 2.2;   // its eyes, as a share of a lamp's light…
 const CREATURE_VEIN = 0.95; // …and its veins, of their colour
 
-/** Whether `plan` is drawn as an animal (see creature.js): a creature's own, not one the Bloom has fused a hull into. */
-const animal = (plan) => CREATURES.includes(plan.design) && !plan.parts.some((p) => p.material === 'flesh');
+/**
+ * Whether `plan` is drawn as an animal (see creature.js): a creature's own (`own`: your brood's, of which more kinds
+ * are), not one the Bloom has fused a hull into.
+ */
+const animal = (plan, own) => (own ? BROOD_CREATURES : CREATURES).includes(plan.role) && !plan.parts.some((p) => p.material === 'flesh');
 
 /**
  * A ship's mesh; an `elite` (or ace) also carries its wingtip strobes in `strobe` (see strobeColor), driven by
@@ -577,12 +580,12 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     return { yaw, elev, slide, rest };
   });
   let beast = null;
-  if (animal(plan)) { // one mesh in place of the plan's parts, built at radius 1
+  if (animal(plan, own)) { // one mesh in place of the plan's parts, built at radius 1
     beast = materials.creature = creatureMaterial({
-      color: palette.body, design: plan.design, self: own ? OWN_SELF : CREATURE_SELF,
+      color: palette.body, kind: plan.role, self: own ? OWN_SELF : CREATURE_SELF,
       eye: new THREE.Color(palette.glow).multiplyScalar(lamps * CREATURE_EYE / GLOW_BOOST),
-      // A skimmer's veins are the Bloom's aqua; a veilwing's markings and a needlefin's line its own light (its tell).
-      vein: new THREE.Color(plan.design === 'skimmer' ? VEIN_COLOR : palette.glow).multiplyScalar(CREATURE_VEIN),
+      // A skimmer's and a mimic's veins are the Bloom's aqua; the others' markings their own light (a tell).
+      vein: new THREE.Color(plan.role === 'skimmer' || plan.role === 'mimic' ? VEIN_COLOR : palette.glow).multiplyScalar(CREATURE_VEIN),
       rim: new THREE.Color(palette.rim ?? 0).multiplyScalar(RIM_STRENGTH * (own ? OWN_RIM : 1)),
     });
     beast.name = 'creature';
@@ -685,13 +688,15 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     },
     /**
      * A creature's movement (see creature.js): its beat's `phase` (radians), its wings' and tail's swing as a share of
-     * its gait's (`drive`), the `turn` it is in (-1 to 1), how hard it `flinch`es (0 to 1) and how far down it a
-     * swallow has run (`gulp`, 0 to 1; below 0, none).
+     * its gait's (`drive`), the `turn` it is in (-1 to 1), how hard it `flinch`es (0 to 1), how far down it a
+     * swallow has run (`gulp`, 0 to 1; below 0, none) and how far a shell is `open` (0 shut to 1).
      */
-    setLife: beast && ((phase, drive, turn, flinch, gulp) => {
-      const { uGait, uLife } = beast.userData.creature, gait = gaitOf(plan.design);
+    setLife: beast && ((phase, drive, turn, flinch, gulp, open = 1) => {
+      const { uGait, uLife, uShape, uShine } = beast.userData.creature, gait = gaitOf(plan.role);
       uGait.value.set(phase, gait.flap * drive, gait.wave * drive, gait.ripple);
       uLife.value.set(turn, flinch, gulp, gait.root);
+      uShape.value.set(gait.pulse ?? 0, open, gait.shrink ?? 0, 0);
+      if (plan.role === 'mimic') uShine.value.y = 0.1 + 0.9 * open; // shut, its seams are dark
     }),
     /** Turn the ship's turning head (a radar's dish) to `angle` about its upright axis. */
     setTurn(angle) {

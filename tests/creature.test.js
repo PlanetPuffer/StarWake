@@ -10,7 +10,7 @@ import { BROOD_PALETTE } from '../src/sim/broodwing.js';
 // Any canvas call the hull textures make, doing nothing.
 const ctx = new Proxy({}, { get: (t, k) => t[k] ?? (() => ({ addColorStop() {} })), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
-const { CREATURES, creatureGeometry, warmCreatures } = await import('../src/render/creature.js');
+const { BROOD_CREATURES, creatureGeometry, warmCreatures } = await import('../src/render/creature.js');
 const { buildShipMesh, rimSwatches } = await import('../src/render/ships.js');
 const { liveCreature } = await import('../src/render/actors.js');
 
@@ -19,7 +19,7 @@ const plan = (kind) => planShip(createRng(5), kind, 4);
 const meshesOf = (o) => { const out = []; o.traverse((m) => m.isMesh && out.push(m)); return out; };
 
 test('every kind at every stage reaches its radius and no further, and the stages differ', () => {
-  for (const kind of CREATURES) {
+  for (const kind of BROOD_CREATURES) {
     const counts = STAGES.map((stage) => {
       const g = creatureGeometry(plan(kind), BROOD_PALETTE, { stage, own: true }), p = g.attributes.position;
       let far = 0;
@@ -33,9 +33,9 @@ test('every kind at every stage reaches its radius and no further, and the stage
 });
 
 test('a creature is one mesh scaled to its radius, sharing its geometry with its like and never freeing it', () => {
-  for (const kind of CREATURES) {
+  for (const [kind, own] of [...BROOD_CREATURES.map((k) => [k, true]), ...['skimmer', 'veilwing'].map((k) => [k, false])]) {
     const p = plan(kind), palette = pickPalette(createRng(3), 'creature', kind);
-    const a = buildShipMesh(p, palette), b = buildShipMesh(p, palette);
+    const a = buildShipMesh(p, palette, { own }), b = buildShipMesh(p, palette, { own });
     const [mesh, ...more] = meshesOf(a).filter((m) => m.material.name === 'creature');
     assert.equal(more.length, 0);
     assert.equal(meshesOf(a).length, 1, `${kind}: parts drawn besides`);
@@ -85,10 +85,31 @@ test("the swatches hold the creatures' program, so no first creature compiles mi
 
 test('no wild creature builds its geometry as it arrives: all are built with the sector', () => {
   const built = new Set(warmCreatures());
-  for (const kind of ['skimmer', 'veilwing']) {
+  for (const kind of ['skimmer', 'veilwing', 'needlefin']) {
     for (let seed = 1; seed <= 60; seed++) {
       const g = creatureGeometry(planShip(createRng(seed), kind, 4), pickPalette(createRng(seed), 'creature', kind));
       assert.ok(built.has(g), `${kind} ${seed}`);
     }
   }
+});
+
+test('a mimic and a jelly are animals only as your own: wild ones are their parts still', () => {
+  for (const kind of ['mimic', 'jelly']) {
+    const wild = buildShipMesh(plan(kind), pickPalette(createRng(3), 'creature', kind));
+    assert.ok(!meshesOf(wild).some((m) => m.material.name === 'creature'), kind);
+  }
+});
+
+test('your mimic lies shut, then opens as it springs', () => {
+  const mesh = buildShipMesh(plan('mimic'), BROOD_PALETTE, { own: true, stage: 'grown' });
+  const { uShape } = meshesOf(mesh)[0].material.userData.creature;
+  const ship = { plan: plan('mimic'), dmg: { hull: 100 }, brood: { shut: true }, flight: { velocity: new THREE.Vector3(), quaternion: new THREE.Quaternion() } };
+  const entry = { ship, mesh, prevQuat: new THREE.Quaternion() };
+  liveCreature(entry, 1, 1 / 60, 7);
+  assert.equal(uShape.value.y, 0);
+  ship.brood.shut = false;
+  liveCreature(entry, 1.1, 1 / 60, 7);
+  assert.ok(uShape.value.y > 0 && uShape.value.y < 1, 'it snapped open');
+  liveCreature(entry, 3, 1 / 60, 7);
+  assert.equal(uShape.value.y, 1);
 });

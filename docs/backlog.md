@@ -1948,7 +1948,16 @@ it), and add new deferred findings here in the PR that defers them.
 ## The Brood, PR 1
 
 - A veilwing's rake and a needlefin's nip are not built: every creature spits acid (see the spec's Built).
-- Creatures almost never fall: `BROOD_SHY` 6 keeps enemies off them, forced by the Bloom's gun-track floor.
+
+## The Brood, PR 2 and 3
+
+- For good hands three creatures clear a sector about 4 s slower than two.
+- Elders hit hardly harder than hatchlings (0.94 against 0.86): the difficulty bands have no room. Raising
+  `STAGE_FIRE` needs the waves sized by stage, not by number alone.
+- The margins with a brood are thin (the gun tracks' floor and the hatchlings' kill time): any buff to it, or a change
+  to the Bloom's gear, will need `BROOD_WAVE` re-tuned.
+- A mimic lies shut only in flight; a boulder waiting on a planet's ground is not built.
+- A seed card does not say what it costs while the brood is full.
 
 ## Main batteries (branch `main-batteries`)
 

@@ -1,6 +1,7 @@
-// The Brood's kinds drawn as animals (skimmer, veilwing, needlefin; yours, and wild skimmers and veilwings: wild needlefins shoal as fins, see
-// needlefins.js): a body of muscle, membrane
-// wings or fins on bone ribs, lit veins and eyes, one mesh and one draw call a creature, in the flesh the Hive-ark is
+// The Brood's kinds drawn as animals (skimmer, veilwing, needlefin, mimic, jelly: yours; and wild ones of the first
+// three, as the spore call brings and, for the first two, as a sector's waves do; a wild needlefin of a shoal is a fin,
+// see needlefins.js, and a wild mimic or jelly is its plan's parts): a body of muscle, membrane wings or fins on bone
+// ribs, a stone-crusted shell or a bell, lit veins and eyes, one mesh and one draw call a creature, in the flesh the Hive-ark is
 // grown of (see flesh.js). It moves on the GPU: wingbeats rippling back along the membrane, a tail that follows the turn,
 // a flinch, a swallow. A brood's creature shows its stage: a hatchling slight and plain, a grown one marked, an elder
 // horned, scarred and trailing tendrils. Drawn within its plan's radius; its hit shape is the sim's. Show only.
@@ -9,8 +10,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { palettesOf } from '../gen/palettes.js';
 import { SKIN_NORMAL, SKIN_PARS, cells, noise } from './flesh.js';
 
-/** The plan designs drawn as animals. */
+/** The roles drawn as animals, yours or wild. */
 export const CREATURES = Object.freeze(['skimmer', 'veilwing', 'needlefin']);
+/** And those drawn so only as your brood's: a wild one of these is a rock or a lamp, and stays as it was. */
+export const BROOD_CREATURES = Object.freeze([...CREATURES, 'mimic', 'jelly']);
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -26,14 +29,17 @@ const STAGES = {
 
 /**
  * How each kind moves: how far its wings beat (radians), how far its tail waves, its beat (radians a second at rest), how
- * far its ripple lags along its length, and how far out from its middle its wings start.
+ * far its ripple lags along its length, how far out from its middle its wings start; how far a bell's `pulse` draws it
+ * in and out, and how far a creature with no wings to flinch with `shrink`s when hurt.
  */
 const GAITS = {
   skimmer: { flap: 0.42, wave: 0.07, beat: 4.2, ripple: 3.2, root: 0.14 },
   veilwing: { flap: 0.34, wave: 0.05, beat: 2.3, ripple: 1.8, root: 0.1 },
   needlefin: { flap: 0.3, wave: 0.17, beat: 9, ripple: 4.5, root: 0.08 },
+  mimic: { flap: 0, wave: 0.07, beat: 2.4, ripple: 3, root: 0.9, shrink: 0.08 },
+  jelly: { flap: 0, wave: 0.13, beat: 2.6, ripple: 7, root: 0.9, pulse: 0.1, shrink: 0.08 },
 };
-export const gaitOf = (design) => GAITS[design];
+export const gaitOf = (kind) => GAITS[kind];
 
 /**
  * A surface from `at(u, v, out)` over a grid of `nu` by `nv` quads, painted by `paint(u, v, point, color)`, which
@@ -275,7 +281,112 @@ function needlefin(tones, stage, rand) {
   return parts;
 }
 
-const BUILDERS = { skimmer, veilwing, needlefin };
+const CRUST = new THREE.Color(0x6d6257); // the stone a mimic's shell has grown
+
+/** Marks `parts` as of the shell's upper (`s` 1) or lower (-1) half, which hinge apart, or of neither (0). */
+function half(s, parts) {
+  for (const g of parts) g.setAttribute('aShell', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(s), 1));
+  return parts;
+}
+
+/** A boulder of a shell round a maw: two lumpy halves hinged astern, teeth at their lips, an eye and roots within. */
+function mimic(tones, stage, rand) {
+  const parts = [], girth = stage.old ? 1.08 : stage.marks ? 1 : 0.94, rough = stage.old ? 0.26 : stage.marks ? 0.2 : 0.1;
+  const jitter = Math.floor(rand() * 40);
+  const lump = (a, v) => 1 + rough * (noise(a * 5 + jitter, v * 6, 64) - 0.5) * 2;
+  for (const s of [1, -1]) {
+    const at = (u, v, out, inner) => { // v: from the lip up to the crown
+      const a = u * Math.PI * 2, b = v * Math.PI / 2, r = (inner ? 0.86 : lump(u, v + s)) * girth;
+      out.set(Math.cos(a) * Math.cos(b) * 0.68 * r, s * (0.015 + Math.sin(b) * (s > 0 ? 0.55 : 0.42) * r), Math.sin(a) * Math.cos(b) * 0.74 * r - 0.04);
+    };
+    const crust = (u, v, p, c) => {
+      c.copy(tones.dark).lerp(CRUST, 0.55 + 0.3 * noise(u * 8 + jitter, v * 7 + s, 64));
+      if (v < 0.1) c.lerp(tones.mark, 0.6 * stage.marks); // its lips
+      if (stage.old && Math.abs(noise(u * 4, v * 3 + s * 2, 32) - 0.5) < 0.04) c.lerp(tones.scar, 0.8);
+      flesh(c, p.x * 1.6, p.z * 1.6 + p.y, 0.16, 1.1);
+      return 0;
+    };
+    const lining = (u, v, p, c) => { c.copy(tones.skin).lerp(tones.belly, v); flesh(c, p.x, p.z, 0.1, 0.8); return 0; };
+    const own = [sheet(28, 10, (u, v, out) => at(u, v, out, false), crust, s < 0), sheet(20, 6, (u, v, out) => at(u, v, out, true), lining, s > 0)];
+    const teeth = stage.marks ? (stage.old ? 9 : 7) : 4;
+    for (let k = 0; k < teeth; k++) { // round the front of its lips
+      const a = Math.PI * (1.12 + 0.76 * (k + (s > 0 ? 0.25 : 0.75)) / teeth), x = Math.cos(a) * 0.62 * girth, z = Math.sin(a) * 0.68 * girth - 0.04;
+      own.push(cord([V(x, s * 0.03, z), V(x * 0.94, -s * 0.05, z * 0.98), V(x * 0.88, -s * (stage.old ? 0.14 : 0.1), z * 0.96)], 0.035, tones.pale, { tip: 0.05, sides: 5, segments: 5 }));
+    }
+    if (stage.marks) for (let k = 0; k < 3; k++) { // lit seams up its flanks
+      const a = 0.5 + k * 1.9 + (s > 0 ? 0 : 0.8), seam = V();
+      own.push(cord([0.12, 0.45, 0.8].map((v, i) => { at((a + 0.12 * i) / (Math.PI * 2), v, seam, false); return seam.clone().multiplyScalar(1.015); }), 0.01 * stage.vein, tones.body, { glow: -1, sides: 4, segments: 8 }));
+    }
+    if (stage.old && s > 0) {
+      for (const [x, y, z, h] of [[0, 0.5, -0.2, 0.22], [0.2, 0.46, 0.08, 0.18], [-0.22, 0.44, 0.12, 0.2], [0, 0.45, 0.34, 0.14]]) {
+        own.push(cord([V(x, y - 0.05, z), V(x * 1.15, y + h * 0.55, z + h * 0.3), V(x * 1.3, y + h, z + h)], 0.055, tones.pale, { tip: 0.06, segments: 6 }));
+      }
+    }
+    parts.push(...half(s, own));
+  }
+  const within = [bead(V(0, 0, 0.02), 0.36 * girth, 0.2 * girth, 0.42 * girth, tones.skin)];
+  within.push(bead(V(0, 0.02, -0.42), 0.12 * stage.eyes, 0.09 * stage.eyes, 0.08, tones.body, 1, 10));
+  for (const x of [-1, 1]) within.push(cord([V(x * 0.08, 0, -0.3), V(x * 0.3, 0, -0.42), V(x * 0.34, -0.02, -0.62)], 0.035, tones.mark, { tip: 0.2 }));
+  const roots = stage.old ? 5 : stage.marks ? 4 : 3;
+  for (let k = 0; k < roots; k++) { // roots trailing astern, swimming it along
+    const x = (k / (roots - 1) - 0.5) * 0.5;
+    within.push(cord([V(x, -0.02, 0.5), V(x * 1.7 + 0.1, -0.1, 0.68), V(x * 1.4 - 0.08, 0.04, 0.82), V(x * 1.3, -0.03, 0.9 + 0.14 * rand())], 0.04 * girth, tones.skin, { tip: 0.12, segments: 12 }));
+  }
+  if (stage.old) within.push(...age(tones, { spine: [], from: [V(0.34, -0.1, 0.35)], reach: 0.5, rand }));
+  parts.push(...half(0, within));
+  return parts;
+}
+
+/** A bell facing forward over a lit heart, frilled arms and tentacles streaming astern. */
+function jelly(tones, stage, rand) {
+  const parts = [], wide = 0.56 * (stage.old ? 1.08 : stage.marks ? 1 : 1.02), deep = stage.marks ? 0.62 : 0.5;
+  const rimAt = 0.08, jitter = rand() * 7;
+  const scallops = stage.old ? 12 : stage.marks ? 10 : 8;
+  const bell = (u, v, out, k = 1) => { // v: from the crown to the rim
+    const a = u * Math.PI * 2, b = v * Math.PI / 2;
+    const edge = 1 - 0.09 * Math.abs(Math.sin(u * scallops * Math.PI)) * v * v;
+    out.set(Math.cos(a) * Math.sin(b) * wide * edge * k, Math.sin(a) * Math.sin(b) * wide * edge * k, rimAt - Math.cos(b) * deep * k);
+  };
+  const skin = (inner) => (u, v, p, c) => {
+    c.copy(inner ? tones.belly : tones.body).lerp(tones.skin, inner ? 0.6 : smoothstep(v, 0.2, 0.9));
+    const ray = Math.pow(Math.max(0, Math.cos(u * scallops * Math.PI * 2)), 6);
+    c.lerp(tones.dark, ray * 0.45 * smoothstep(v, 0.3, 0.7) * stage.marks);
+    c.lerp(tones.mark, stage.marks * 0.8 * smoothstep(v, 0.82, 1));
+    if (stage.old && Math.abs(noise(u * 9 + jitter, v * 6, 64) - 0.5) < 0.035) c.lerp(tones.scar, 0.8);
+    flesh(c, u * 3, v, 0.12, 0.6);
+    return 0;
+  };
+  parts.push(sheet(48, 14, (u, v, out) => bell(u, v, out), skin(false)), sheet(32, 10, (u, v, out) => bell(u, v, out, 0.88), skin(true), true));
+  parts.push(bead(V(0, 0, -0.16), 0.12 * stage.girth, 0.12 * stage.girth, 0.15, tones.body, -0.6, 10)); // its heart, seen under the rim
+  const p = V();
+  for (let k = 0; k < (stage.old ? 8 : stage.marks ? 6 : 4); k++) { // lit canals down the bell
+    const u = (k + 0.5) / (stage.old ? 8 : stage.marks ? 6 : 4);
+    parts.push(cord([0.05, 0.45, 0.93].map((v) => { bell(u, v, p, 1.02); return p.clone(); }), 0.009 * stage.vein, tones.body, { glow: -1, sides: 4, segments: 10 }));
+    if (stage.marks) { bell(u, 0.95, p, 1.03); parts.push(bead(p, 0.028 * stage.vein, 0.028 * stage.vein, 0.022, tones.body, -1.6, 6)); }
+  }
+  for (const u of [0.11, 0.39, 0.61, 0.89]) { bell(u, 0.86, p, 1.02); parts.push(bead(p, 0.026 * stage.eyes, 0.026 * stage.eyes, 0.024, tones.body, 1, 8)); }
+  const tails = stage.old ? 11 : stage.marks ? 8 : 5;
+  for (let k = 0; k < tails; k++) {
+    const a = (k / tails) * Math.PI * 2 + 0.3, r = wide * 0.86, len = (stage.marks ? 0.82 : 0.55) * (0.8 + 0.35 * rand());
+    const at = (s, z) => V(Math.cos(a) * r * s, Math.sin(a) * r * s, z);
+    parts.push(cord([at(1, rimAt - 0.03), at(1.08, rimAt + len * 0.35), at(0.8, rimAt + len * 0.68), at(0.9, rimAt + len)], 0.024, tones.skin, { tip: 0.1, segments: 16 }));
+  }
+  for (let k = 0; k < (stage.marks ? 3 : 2); k++) { // the frilled arms at its middle
+    const a = k * 2.1 + 0.9, x = Math.cos(a) * 0.09, y = Math.sin(a) * 0.09;
+    parts.push(cord([V(x, y, -0.1), V(x * 2.2, y * 0.6, 0.2), V(x * 0.5, y * 2.2, 0.45), V(x * 1.8, y * 1.2, stage.old ? 0.82 : 0.64)], 0.055 * stage.girth, tones.mark, { tip: 0.15, segments: 18, sides: 6 }));
+  }
+  if (stage.old) {
+    for (let k = 0; k < 6; k++) { // a crown of horn
+      const u = k / 6 + 0.08, root = V(), end = V();
+      bell(u, 0.42, root);
+      bell(u, 0.3, end, 1.35);
+      parts.push(cord([root, root.clone().lerp(end, 0.5), end], 0.035, tones.pale, { tip: 0.05, segments: 6 }));
+    }
+  }
+  return parts;
+}
+
+const BUILDERS = { skimmer, veilwing, needlefin, mimic, jelly };
 
 /** A repeatable draw in [0, 1) from `seed`. */
 function draws(seed) {
@@ -292,20 +403,23 @@ const VARIANTS = 3; // how many different individuals of a kind, stage and palet
 const built = new Map(); // their geometries, built once each and shared (a few kinds, stages and palettes: bounded)
 
 /**
- * The animal of `plan` (one of CREATURES) in `palette`'s colours at `stage`, its furthest point at 1 (scaled by the
+ * The animal of `plan` (one of BROOD_CREATURES) in `palette`'s colours at `stage`, its furthest point at 1 (scaled by the
  * plan's radius as it is drawn), nose along -z. Shared by all like it: never changed or freed by a ship. Its vertex colours are shares of the palette's body colour, so what
  * reads a hull's colour alone (its wreckage) still reads it; `aGlow` is above 0 on an eye, below on a vein. `own`: yours.
  */
 export function creatureGeometry(plan, palette, { stage = 'grown', own = false } = {}) {
-  return individual(plan.design, Math.round((plan.parts[0].size?.[2] ?? 1) * 1e4) % VARIANTS, palette, stage, own);
+  return individual(plan.role, Math.round((plan.parts[0].size?.[2] ?? 1) * 1e4) % VARIANTS, palette, stage, own);
 }
 
-/** Every wild skimmer's and veilwing's geometry, built the first time: one takes most of a frame, too long as a wave arrives. */
-export const warmCreatures = () => ['skimmer', 'veilwing'].flatMap((design) => palettesOf('creature', design)
-  .flatMap((palette) => Array.from({ length: VARIANTS }, (_, seed) => individual(design, seed, palette, 'grown', false))));
+/**
+ * Every wild animal's geometry (a wave's, or the spore call's), built the first time: one takes most of a frame, too
+ * long as they arrive.
+ */
+export const warmCreatures = () => CREATURES.flatMap((kind) => palettesOf('creature', kind)
+  .flatMap((palette) => Array.from({ length: VARIANTS }, (_, seed) => individual(kind, seed, palette, 'grown', false))));
 
-function individual(design, seed, palette, stage, own) {
-  const key = `${design} ${stage} ${own} ${palette.body} ${palette.accent} ${palette.dark} ${seed}`;
+function individual(kind, seed, palette, stage, own) {
+  const key = `${kind} ${stage} ${own} ${palette.body} ${palette.accent} ${palette.dark} ${seed}`;
   if (built.has(key)) return built.get(key);
   const C = (hex) => new THREE.Color(hex);
   const base = C(palette.body), accent = C(palette.accent), dark = C(palette.dark);
@@ -319,7 +433,7 @@ function individual(design, seed, palette, stage, own) {
     bone: base.clone().lerp(dark, own ? (stage === 'hatchling' ? 0.1 : 0.45) : 0).lerp(accent, own ? 0 : 0.5),
     scar: base.clone().lerp(C(0xffffff), own ? 0.55 : 0.25),
   };
-  const list = BUILDERS[design](tones, STAGES[stage], draws(seed + 1));
+  const list = BUILDERS[kind](tones, STAGES[stage], draws(seed + 1));
   const g = mergeGeometries(list);
   for (const part of list) part.dispose();
   const p = g.attributes.position, color = g.attributes.color;
@@ -335,6 +449,8 @@ function individual(design, seed, palette, stage, own) {
 
 const MOVE_PARS = `
 attribute float aGlow;
+attribute float aShell; // a shell's half (1, -1), else 0 (and 0 where a geometry has none)
+uniform vec4 uShape;  // a bell's pulse, how far a shell is open, how far a hurt one shrinks
 uniform vec4 uGait;   // the beat's phase, the wings' swing, the tail's wave, the ripple's lag
 uniform vec4 uLife;   // the turn, the flinch, the swallow (-1: none), the wings' root
 varying float vGlow;
@@ -347,6 +463,8 @@ const MOVE_NORMAL = `#include <beginnormal_vertex>
   {
     float a = wingAngle( position ) * sign( position.x ), c = cos( a ), s = sin( a );
     objectNormal.xy = mat2( c, s, -s, c ) * objectNormal.xy;
+    float open = aShell * uShape.y * 0.5;
+    objectNormal.yz = mat2( cos( open ), sin( open ), -sin( open ), cos( open ) ) * objectNormal.yz;
   }`;
 const MOVE_VERTEX = `#include <begin_vertex>
   vShipAt = position * 40.0;
@@ -360,6 +478,11 @@ const MOVE_VERTEX = `#include <begin_vertex>
     float tail = smoothstep( -0.15, 1.0, position.z );
     transformed.x += tail * tail * ( uGait.z * sin( uGait.x - position.z * uGait.w ) + uLife.x * 0.35 );
     transformed.y += tail * tail * uGait.z * 0.4 * cos( uGait.x - position.z * uGait.w );
+    float open = aShell * uShape.y * 0.5; // hinged at z 0.55: its front lifts (or drops)
+    transformed.yz = vec2( 0.0, 0.55 ) + mat2( cos( open ), sin( open ), -sin( open ), cos( open ) ) * ( transformed.yz - vec2( 0.0, 0.55 ) );
+    float bell = 1.0 - smoothstep( 0.0, 0.5, position.z );
+    transformed.xy *= ( 1.0 + uShape.x * sin( uGait.x ) * bell ) * ( 1.0 - uShape.z * uLife.y );
+    transformed.z -= uShape.x * 0.7 * sin( uGait.x ) * bell;
     if ( uLife.z >= 0.0 ) { // a swallow running down from its mouth
       float d = ( position.z - mix( -0.6, 0.45, uLife.z ) ) / 0.16, lump = exp( -d * d ) * ( 1.0 - smoothstep( uLife.w, uLife.w + 0.12, abs( position.x ) ) );
       transformed.xy *= 1.0 + 0.7 * lump;
@@ -408,10 +531,10 @@ function creaturePatch(shader) {
 }
 
 /** A creature's hide in `color` (its palette's body), lit `self` of its own, its eyes `eye` and veins `vein`. */
-export function creatureMaterial({ color, design = 'skimmer', eye, vein, self, rim }) {
+export function creatureMaterial({ color, kind = 'skimmer', eye, vein, self, rim }) {
   const material = new THREE.MeshStandardMaterial({ color, emissive: 0xffffff, vertexColors: true, roughness: 0.55, metalness: 0, side: THREE.DoubleSide });
   material.forceSinglePass = true; // veiled (see-through), drawn once as when solid, not back then front
-  const gait = GAITS[design];
+  const gait = GAITS[kind];
   material.userData.rimBase = rim.clone();
   material.userData.rim = { value: rim.clone() };
   material.userData.brace = { value: new THREE.Color(0) }; // as every rimmed hull's (no creature is a boss)
@@ -421,6 +544,7 @@ export function creatureMaterial({ color, design = 'skimmer', eye, vein, self, r
     uEye: { value: new THREE.Color(eye) },
     uVein: { value: new THREE.Color(vein) },
     uShine: { value: new THREE.Vector2(self, 1) },
+    uShape: { value: new THREE.Vector4() },
   };
   material.onBeforeCompile = creaturePatch;
   material.customProgramCacheKey = () => 'creature';

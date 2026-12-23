@@ -2,7 +2,7 @@
 // secondary and module slot, the shield and the flown side's ability, with each item's numbers as the ship gets them
 // (the pulse blasters and the shields follow the tuning panel); and the consumable kinds carried into a run. See
 // ui/dock.js.
-import { ITEMS, MIN_LEVEL, statsFor } from '../sim/arsenal.js';
+import { ITEMS, MIN_LEVEL, statsFor, itemFor } from '../sim/arsenal.js';
 import { PLAYABLE_SIDES } from '../sim/sides.js';
 import { mergeLoadout } from '../sim/loadout.js';
 import { createPrimary, primaryShot } from '../sim/guns.js';
@@ -143,16 +143,16 @@ export function consumableSlots(loadout, progress, ship, carrying = null, aboard
   return Array.from({ length: kinds }, (_, slot) => {
     if (aboard) {
       const id = loadout.consumables[slot];
-      return id ? { slot, id, name: ITEMS[id].name, note: `Carrying ${carrying.find((c) => c.id === id)?.count ?? 0}` } : empty(slot);
+      return id ? { slot, id, name: itemFor(id, progress.side).name, note: `Carrying ${carrying.find((c) => c.id === id)?.count ?? 0}` } : empty(slot);
     }
     if (carrying) {
       const c = carrying[slot];
-      return c ? { slot, id: c.id, name: ITEMS[c.id].name, note: `Carrying ${c.count}` } : empty(slot);
+      return c ? { slot, id: c.id, name: itemFor(c.id, progress.side).name, note: `Carrying ${c.count}` } : empty(slot);
     }
     const id = loadout.consumables[slot];
     if (!id) return empty(slot);
     const held = progress.stock[id] ?? 0;
-    return { slot, id, name: ITEMS[id].name, note: held ? `Held: ${held} · carry ${Math.min(each, held)}` : 'None held' };
+    return { slot, id, name: itemFor(id, progress.side).name, note: held ? `Held: ${held} · carry ${Math.min(each, held)}` : 'None held' };
   });
 }
 

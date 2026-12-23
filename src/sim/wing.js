@@ -16,6 +16,7 @@ import { forwardOf } from './flight.js';
 import { bodily } from './boss.js';
 import { planKit } from './kits.js';
 import { inSquad, leading } from './pairs.js';
+import { AMBUSH_REACH } from './brood.js';
 
 export const MAX_WING = 4;            // wingmen out at once, whatever called them
 export const WING_HULL = 80;          // a wingman's hull, whatever its ship…
@@ -662,8 +663,12 @@ export function wingControls(w, sim, dt) {
   return sim.terrain ? pullUp(w, sim, c, { params: p, goal }) : c;
 }
 
-/** Named pilot `w`'s controls `c` as they fly them (a squadron mate's, a rival's): no fire while breaking off (see breaking); a jinker weaves while chased. */
+/** Whether a mimic of your brood lies shut: nothing to spring on within AMBUSH_REACH of it. */
+const shut = (w, sim) => !sim.enemies.some((e) => fairFor(w, e) && e.flight.position.distanceTo(w.flight.position) - e.radius < AMBUSH_REACH);
+
+/** Named pilot `w`'s controls `c` as they fly them (a squadron mate's, a rival's): no fire while breaking off (see breaking); a jinker weaves while chased. A mimic of your brood holds its fire shut. */
 function mateControls(w, sim, c) {
+  if (w.brood?.kind === 'mimic' && (w.brood.shut = shut(w, sim))) return { ...c, fire: false, aim: null };
   if (nerveOf(w).breakT > 0) return { ...c, fire: false, aim: null };
   if (w.flying.habit !== 'jinker' || !chased(w, sim)) return c;
   return { ...c, yaw: Math.max(-1, Math.min(1, c.yaw + JINK * Math.sin(JINK_RATE * sim.time + w.id))) };

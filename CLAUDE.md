@@ -123,6 +123,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/wingshare.mjs [<hands>] [--seeds n] [--sectors ...] [--sides ...] [--tier ...]`: how much of a
   squadron sector's killing your wing does and how long the sector takes, flown by scripted pilots (idle, firing at
   nothing, average, good), for tuning the wing (see that file); `tests/winghelps.test.js` stays the authority.
+  `--sides bloom --brood 0,1,2,3 [--kinds ...]` does the same for a Bloom pilot's brood, with its falls a sector.
 - `node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s]`: the same fights flown here
   and in a checkout of the base, compared step for step to the last bit, for a change meant to leave the sim's behaviour
   alone (a cheaper step, a refactor); see that file.
