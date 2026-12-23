@@ -579,7 +579,7 @@ const GATE_TURNS = [
   ['yaw', 0], ['yaw', 30], ['yaw', -30], ['yaw', 60], ['yaw', -60], ['pitch', 30], ['pitch', -30],
   ['yaw', 90], ['yaw', -90], ['pitch', 60], ['pitch', -60], ['yaw', 135], ['yaw', -135], ['yaw', 180],
 ];
-// What hitsTerrain met when it was a big body, a capital's hull or the ground: no obstacle of the grid, so no rock or structure to hurt.
+// What hitsTerrain met when it was a big body or the ground: no obstacle of the grid, so no rock or structure to hurt.
 const BODY_OR_GROUND = Object.freeze({});
 
 const UP = new Vector3(0, 1, 0);
@@ -596,6 +596,7 @@ const _hi = new Vector3();
 const _home = new Vector3();
 const _homeTo = new Vector3(); // homeward's: toward a body, and the point the way home looks at
 const _heading = new Vector3(); // the way a capital turns to fight (see capitalfight.js fightHeading)
+const _entry = { t: 0, cap: null }; // capitalEntry's answer
 const _homeUp = new Vector3();
 const _rel = new Vector3();
 const _gunLead = new Vector3();
@@ -3637,14 +3638,18 @@ export function createSim({
 
   /**
    * Where the segment p0 → p1 first comes within `pad` of a capital ship's hull (one that has arrived) or a solid
-   * section of one broken up: how far along it (0–1), or null.
+   * section of one broken up, or null: `t` (0–1) along it and the capital or section, `cap`, in a holder reused by
+   * every call (read it before the next).
    */
   function capitalEntry(p0, p1, pad, clearOf = null) {
     let first = null;
     for (const cap of sim.solidHulls) {
       if (cap === clearOf) continue;
       const t = shipHit(cap, p0, p1, pad, 1);
-      if (t !== null && (first === null || t < first)) first = t;
+      if (t === null || (first !== null && t >= first.t)) continue;
+      _entry.t = t;
+      _entry.cap = cap;
+      first = _entry;
     }
     return first;
   }
@@ -5790,7 +5795,7 @@ export function createSim({
     const facing = _slotOpen.dot(_v), aim = -forwardOf(f.quaternion, _fwd).dot(_v);
     _aim.facing = facing;
     _aim.aim = aim;
-    _aim.seen = aim >= Math.cos(BAY_VIEW) && facing > 0 && capitalEntry(f.position, _bayAt, 0) === null;
+    _aim.seen = aim >= Math.cos(BAY_VIEW) && facing > 0 && !capitalEntry(f.position, _bayAt, 0);
     return _aim;
   }
 
@@ -5829,7 +5834,7 @@ export function createSim({
     const sides = [[0, 0, 1], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, -1, 0]];
     for (const [x, y, z] of sides) {
       const at = spot(x, y, z);
-      if (capitalEntry(f.position, at, FOLLOW_CLEAR) === null && isClearSpawn(at)) return at;
+      if (!capitalEntry(f.position, at, FOLLOW_CLEAR) && isClearSpawn(at)) return at;
     }
     return spot(0, 0, 1);
   }
@@ -6258,7 +6263,7 @@ export function createSim({
         if (!e.alive || e.fenced || e.ace || e.grounded || e.terms || arriving(e) || !hostile(ship.side, e.side)) continue;
         _coverRel.copy(e.flight.position).sub(at);
         const d = _coverRel.length();
-        if (d < best && _coverRel.dot(up) >= cos * d && capitalEntry(at, e.flight.position, BOLT_RADIUS) === null) [foe, best] = [e, d];
+        if (d < best && _coverRel.dot(up) >= cos * d && !capitalEntry(at, e.flight.position, BOLT_RADIUS)) [foe, best] = [e, d];
       }
       t.wait = foe ? guns.every : COVER_IDLE;
       if (foe) fireCover(cap, at, foe, guns.damage);
@@ -8978,7 +8983,7 @@ export function createSim({
         const t = groundHit(b.prev, b.pos);
         if (t !== null && t < stopT) { stopT = t; rock = null; ground = true; }
       }
-      const hullT = capitalEntry(b.prev, b.pos, b.radius, b.clearOf);
+      const hull = capitalEntry(b.prev, b.pos, b.radius, b.clearOf), hullT = hull?.t ?? null;
       if (hullT !== null && hullT < stopT) { stopT = hullT; rock = null; ground = true; } // a capital's hull: a puff where it struck, as the ground
       if (b.owner === 'player') {
         for (const o of _hostile) {
@@ -9902,8 +9907,8 @@ export function createSim({
       const h = groundHit(_from, _to);
       if (h !== null) reach = Math.min(reach, h);
     }
-    const hullT = capitalEntry(_from, _to, st.beamRadius);
-    if (hullT !== null) reach = Math.min(reach, hullT);
+    const hull = capitalEntry(_from, _to, st.beamRadius);
+    if (hull) reach = Math.min(reach, hull.t);
     const foes = foesOf(owner, firesFor(shooter));
     for (const e of foes) {
       const h = e.alive && wall(e) ? shipHit(e, _from, _to, st.beamRadius, HIT_SCALE) : null;
@@ -10282,7 +10287,7 @@ export function createSim({
   /**
    * The segment's first contact (the nearest to p0) with a live rock, a hulk, a prop, a structure, a big body, a
    * capital ship's hull (or a broken one's section) or the ground, written to `out`: what it met in the obstacle grid,
-   * or BODY_OR_GROUND; null if none.
+   * the capital or section, or BODY_OR_GROUND; null if none.
    */
   function hitsTerrain(p0, p1, out) {
     _mid.copy(p0).add(p1).multiplyScalar(0.5);
@@ -10302,8 +10307,8 @@ export function createSim({
       const t = groundHit(p0, p1);
       if (t !== null && t < first) { first = t; met = BODY_OR_GROUND; }
     }
-    const hullT = capitalEntry(p0, p1, 0);
-    if (hullT !== null && hullT < first) { first = hullT; met = BODY_OR_GROUND; }
+    const hull = capitalEntry(p0, p1, 0);
+    if (hull && hull.t < first) { first = hull.t; met = hull.cap; }
     if (met) out.copy(p0).lerp(p1, first);
     return met;
   }
