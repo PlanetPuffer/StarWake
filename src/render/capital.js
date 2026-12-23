@@ -7,7 +7,8 @@
 // All of it is merged into one geometry painted by vertex colour; its lights (engine mouths, bay lamps and glow,
 // running lights, strip lights, the Bastion's forge) into a second; and a Bastion's bay doors, each two halves that
 // slide apart into the decks over and under its bay as the sim opens it. Its windows, the insides of its bays, its
-// lamps and what it does as a fight comes to it are capitallife.js's: a draw each. At low quality its round parts get
+// lamps and what it does as a fight comes to it are capitallife.js's: a draw each (what moves round it, capitaltraffic.js's,
+// rides in the bays' and the lamps'). At low quality its round parts get
 // fewer sides and it has no plating, panel lines or ribs, its windows nobody behind them. It arrives from hyperspace as
 // other ships do, at its size: drawn sliding in along its heading from three lengths behind its spot, braking hard into
 // it, streaks of light laid along the way its stern and widest flanks came, and flashes along its length as it arrives.
@@ -28,7 +29,8 @@ import { FLAME, FLAME_WIDTH, easeFlame, flameLength, flameStretch } from './flam
 import { flameGeometry, flameMaterial } from './ships.js';
 import { createShield, ripplePoint, shieldMaterial, OWN_SHARE } from './shield.js';
 import { shielded } from '../sim/capitalraid.js';
-import { BAY_FAR, DEAD, LAYER, bayMaterial, buildBays, buildLamps, buildWindows, createLife, lampList, lifeUniforms, scatter as hash, sectionLit, windowMaterial } from './capitallife.js';
+import { BAY_FAR, DEAD, LAYER, bayMaterial, boxBatch, buildBays, buildLamps, buildWindows, createLife, lampList, lifeUniforms, scatter as hash, sectionLit, windowMaterial } from './capitallife.js';
+import { craftLamps, layTraffic } from './capitaltraffic.js';
 
 const GLOW_BOOST = 2.2;
 const SIDES = { high: 64, low: 24 }; // a round part's sides
@@ -605,13 +607,16 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   const windows = new THREE.Mesh(panes.geometry, windowMaterial(plan.design, colors, plan.fill, uniforms));
   windows.name = 'windows';
   windows.renderOrder = -2; // after all that is solid, before any smoke (-1, see effects.js) or glow, which lie over it
-  const inside = new THREE.Mesh(buildBays(plan, pd, high, !pd), bayMaterial(uniforms));
+  // Without parts, what moves round it rides in the same mesh (see capitaltraffic.js), posed far from where it is built.
+  const bays = buildBays(plan, pd, high, !pd), traffic = boxBatch();
+  if (pd) layTraffic(traffic, plan, high);
+  const inside = new THREE.Mesh(pd ? mergeGeometries([bays, ...traffic.out]) : bays, bayMaterial(uniforms));
   inside.name = 'bays';
-  if (!pd) inside.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), ship.hull.reach); // its breaches' crews may be anywhere on it
+  inside.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), ship.hull.reach + 100); // its breaches' crews and its traffic may be anywhere round it
   const near = new THREE.LOD(); // its bays' insides, a few pixels from far off
   near.addLevel(inside, 0);
   near.addLevel(new THREE.Object3D(), BAY_FAR);
-  const lamps = buildLamps([...(pd ? [] : firePoints(quality, hash)), ...lampList(plan, ship.hull, detail.lamps(plan), quality)], uniforms, ship.hull.reach);
+  const lamps = buildLamps([...(pd ? craftLamps(plan, high, hash) : firePoints(quality, hash)), ...lampList(plan, ship.hull, detail.lamps(plan), quality)], uniforms, ship.hull.reach);
   group.add(hull, lights, windows, near, lamps);
   const doors = plan.doors.length ? doorMesh(plan, uniforms) : null;
   if (doors) group.add(doors);

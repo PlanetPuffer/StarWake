@@ -274,3 +274,33 @@ Built before PR 2. View only. `render/breach.js` (which breaches burn, their sha
   1.6. No draw more for a burning ship, one while pods are out.
 - **Your own capital in a squadron sector** carries no parts and cannot be hurt, so nothing burns there.
 - **A torn ring takes its breaches with it**, even its section's last; the sections of a broken ship have the wreck's own fires.
+
+### PR 4: traffic, crews and machinery, without the doors
+Drawing only, no `src/sim/` change (a build had `world.js` to itself). `render/capitaltraffic.js` holds the items, their
+routes, what each state shows and the GLSL; wired in `capitallife.js` and `capital.js`. `tests/capitaltraffic.test.js`.
+Shots: `npm run shot -- capital-traffic`; GPU and heat scenes: `yours` and `yoursbastion`. **§5.4 (the Bastion's doors,
+`world.js` and `yourcapital.js`, with the Hegemony capital bands) is not built: a small PR of its own follows.**
+
+- **What there is.** Meridian: 4 tugs (2 at Low), 4 shuttles into four of its bays (2 at Low), 6 two-car trams on its
+  rings' faces and 2 on its spine, 6 hull crews of three, each with a repair craft. Bastion, slower and in ones: 2 tugs,
+  2 shuttles onto a pad on a sponson's roof, 2 ore barges into the forge, 4 gantry cranes, steam off the forge, 6 crews.
+  The lead-in lights of each bay are PR 1's.
+- **No draw of its own.** The boxes are merged into the bays' mesh and the lights are points in the lamps' draw, posed on
+  the GPU from three uniform arrays the view writes each frame. So a ship stays at 6 draws (a Bastion 7), bay insides
+  stay under 11,000 triangles, and past 1,500 only the lights show, as moving points.
+- **Only a ship without its parts has any**: yours in a squadron sector, and the Encounters preview. §5.1 bars craft
+  from one carrying its parts; its trams, cranes and hull crews are left out too, so nothing moves over a real target.
+  A raid's rival never leaves battle stations, so only a fleet battle's quiet first seconds differ.
+- **The states.** On watch the crews are in, what flies keeps to the far side from the nearest enemy (the barges, over
+  the middle, stay in), a tram on the near side is dark and the cranes work on. At battle stations what flies and the
+  crews clear off over 1.2 s, drawing away from the hull, and the trams and cranes stop and go dark where they are.
+  Crippled, falling or still warping in, there is none.
+- **Keeping clear.** A craft draws 25 across your path, at no more than 24 a second and never into the hull; one that
+  cannot ducks out of sight in 0.3 s. None is drawn within 12 of the camera, a crew you come within 25 of goes in, and a shuttle's bay is left empty while you are lined up on it
+  within 250 or landing in it, or a wingman is within 80 of its mouth. Shuttles fly in high over the landing spot.
+- **A tug is over 8 long with its container and tow**, longer than §5.1's 5: shorter, the container did not read. It is
+  3 wide and slow. Weld sparks fade out past 500 so they do not flicker from far off. The port cranes' trolleys hang
+  outboard, clear of the turrets. On watch a side is kept at least 6 s.
+- **A Bastion's shuttles use roof pads**, not its bays, whose doors are shut; the doors PR may send them in.
+- **Counts** (§7): 30 items on a Meridian, 16 on a Bastion; 66 figures with the bay crews.
+

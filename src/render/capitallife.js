@@ -3,7 +3,7 @@
 // cut in the shader),
 // the insides of its bays (one merged mesh), its lamps (one draw of points), and the state it is in (§4: at rest, on
 // watch, battle stations, damaged, crippled, falling), worked out each frame from the sim; what burns where its parts
-// broke is breach.js's, drawn in the same draws. Show only: it reads the sim
+// broke is breach.js's and what moves round it capitaltraffic.js's, drawn in the same draws. Show only: it reads the sim
 // and never writes to it, and its variety is a hash of its own, never a stream of the run. Nothing is allocated a frame.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -14,6 +14,7 @@ import { hostile } from '../sim/sides.js';
 import { BROADSIDE_EVERY, CORE_WINDOW } from '../sim/capitalfight.js';
 import { FILL_FACING, addFill } from './fill.js';
 import { BREACH, CREW_FROM, CREW_VERTEX, FIRE, FIRE_LIGHT, FIRE_VERTEX, breachUniforms, createBreaches, layCrews } from './breach.js';
+import { CRAFT_LAMP_DECLARE, CRAFT_LAMP_MAIN, CRAFT_VERTEX, craftUniforms, createTraffic } from './capitaltraffic.js';
 
 /**
  * What is laid flat on the hull stands in layers, each this far over the one under it: more than a 24-bit depth buffer
@@ -88,6 +89,7 @@ export function lifeUniforms(plan, hull) {
     uBayOpen: { value: new Float32Array(MAX_BAYS).fill(plan.doors.length ? 0 : 1) },
     uLamp: { value: 1 },
     ...breachUniforms(),
+    ...craftUniforms(),
   };
 }
 
@@ -375,7 +377,7 @@ function layWindows(plan, ship) {
 // --- Bays ----------------------------------------------------------------------------------------------------------
 
 /** Painted boxes, in the ship's frame: each a part of one bay's inside, with how it glows and how it moves. */
-function boxBatch() {
+export function boxBatch() {
   const out = [], c = new THREE.Color();
   return {
     out,
@@ -497,11 +499,15 @@ attribute vec2 aBay;
 attribute vec3 aMove;
 varying vec2 vBay;
 varying vec3 vShipAt;
-uniform float uTime;${CREW_VERTEX}`);
+uniform float uTime;${CREW_VERTEX}${CRAFT_VERTEX}`);
   shader.vertexShader = patch(shader.vertexShader, '#include <begin_vertex>', `#include <begin_vertex>
 vBay = aBay;
 vShipAt = position;
-transformed.xz += aMove.xy * sin( uTime * 0.45 + aMove.z );
+if ( aBay.y < -0.5 ) { // the traffic round it (see capitaltraffic.js)
+  float shade;
+  transformed = craftAt( position, normal, int( -aBay.y - 0.5 ), aMove.z, aBay.x, shade );
+  vColor.rgb *= shade;
+} else transformed.xz += aMove.xy * sin( uTime * 0.45 + aMove.z );
 if ( aBay.y > ${CREW_FROM - 0.5} ) transformed = crewAt( position, int( aBay.y + 0.5 ) - ${CREW_FROM}, uTime );`);
   shader.fragmentShader = patch(shader.fragmentShader, '#include <common>', `#include <common>
 varying vec2 vBay;
@@ -510,7 +516,8 @@ uniform float uRed, uTime;
 uniform float uBayOn[ ${MAX_BAYS} ];${POWER}${BREACH}`);
   // Lit by its own lamps: brighter for a light source; red and dim at battle stations, dark with no power or destroyed (then lit by its fire).
   shader.fragmentShader = patch(shader.fragmentShader, '#include <color_fragment>', `#include <color_fragment>
-  if ( vBay.y > ${CREW_FROM - 0.5} ) diffuseColor.rgb *= 0.75; // a breach's crew, lit by their own lamps
+  if ( vBay.y < -0.5 ) {} // the traffic, lit where it stands
+  else if ( vBay.y > ${CREW_FROM - 0.5} ) diffuseColor.rgb *= 0.75; // a breach's crew, lit by their own lamps
   else {
     diffuseColor.rgb *= 1.0 + vBay.x;
     vec3 paint = diffuseColor.rgb;
@@ -586,13 +593,13 @@ uniform float uTime, uLamp, uScale;
 uniform float uBayOn[ ${MAX_BAYS} ], uBayOpen[ ${MAX_BAYS} ];
 varying vec3 vLamp;
 varying float vCover, vSoft;
-${POWER}${FIRE_VERTEX}
+${POWER}${FIRE_VERTEX}${CRAFT_LAMP_DECLARE}
 #include <common>
 #include <fog_pars_vertex>
 void main() {
   vec4 mvPosition;
   vCover = 0.0;
-  vSoft = 0.35;
+  vSoft = 0.35;${CRAFT_LAMP_MAIN}
   if ( aKind > ${FIRE.smoke - 0.5} ) { // a breach's fire: placed, sized and lit by its age
     vec4 p = firePoint( position, aKind, aPhase, int( aBay + 0.5 ), uTime, vLamp, vCover );
     mvPosition = modelViewMatrix * vec4( p.xyz, 1.0 );
@@ -754,6 +761,7 @@ export function createLife(cap, uniforms, { atRest = false } = {}) {
   const fallRank = order((i) => Math.abs(mid(i) - cap.plan.core[2]) + i * 1e-3);
   const hurt = new Uint8Array(SECTIONS); // the sections with a part down
   const breaches = createBreaches(cap, uniforms);
+  const traffic = cap.parts ? null : createTraffic(cap, uniforms); // one carrying its parts shows no craft (§5.1)
   let last = null, crippledAt = null, fallenAt = null;
   const deadAt = [null, null, null]; // when each of its sections fell
   const life = {
@@ -774,6 +782,7 @@ export function createLife(cap, uniforms, { atRest = false } = {}) {
       life.state = state;
       uniforms.uTime.value = clock;
       uniforms.uPeople.value = quality === 'high' ? 1 : 0;
+      traffic?.step(sim, state, dt);
       // Shutters close in their wave at battle stations and open after it; crippled or falling they fail open.
       const rate = dt / LOOKS[design].shutting;
       const shut = uniforms.uShut.value;

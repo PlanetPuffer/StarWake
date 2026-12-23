@@ -65,6 +65,15 @@ const OVARCH = (far) => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.fligh
     sw.advance(6);
     ${FACE(`boss.flight.position.clone().add(new V(${far}, ${far} * 0.15, 0).applyQuaternion(boss.flight.quaternion))`, 'boss.flight.position')} }`);
 
+/** Page code: your own capital's squadron sector with \`design\`, its waves shot down so it rests with its traffic out, from \`far\` off it. */
+const YOURS = (design, far) => `
+  if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, territory: { kind: 'yours', sides: ['${design === 'meridian' ? 'hegemony' : 'compact'}'] }, mix: { kind: 'squadron', role: 'defence', wing: 4, capital: '${design}' }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
+  sw.sim.invincible = true;
+  for (let i = 0; i < 90; i++) { sw.sim.killAllEnemies(); sw.advance(1); }
+  sw.sim.killAllEnemies(); sw.advance(12);
+  if (!sw.sim.home) throw new Error('no capital of yours');
+  ${BY_CAPITAL('(c) => c === sw.sim.home.cap', far)}`;
+
 /** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
   space: SPACE('belt', 12),
@@ -117,6 +126,8 @@ export const SCENES = {
   capital: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 420)}`,
   bastion: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side !== sw.sim.player.side', 420)}`,
   flank: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 130)}`,
+  yours: YOURS('meridian', 220), // your own capital at rest, its traffic out
+  yoursbastion: YOURS('bastion', 420),
   raid: `${SPACE('belt', 1)} chord('KeyZ'); sw.sim.invincible = true; sw.advance(6); ${BY_CAPITAL('(c) => !c.battle', 260)}
     { // the first alarm rung, its bay flaring and the first fighters out with their trails
       const cap = sw.sim.capitals[0], p = cap.parts.find((q) => q.alive && ['emitter', 'terracegun'].includes(q.role));

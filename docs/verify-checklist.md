@@ -372,6 +372,11 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       bays (a Bastion's doors opening for them); a hurt wingman flying back in and out again after its repair; the
       turrets' bolts (drawn and heard as the wing's) reading as your capital's; enemies not waiting at the bay's mouth
       while you are aboard; frame rate through the waves and the boss.
+- [ ] Your capital's traffic (a squadron sector with your capital, its waves shot down; `npm run shot -- capital-traffic`
+      shows stills): does it feel alive in motion from 200 and 600, without clutter or glitter? Tugs, shuttles into the
+      Meridian's bays (onto the Bastion's sponson roofs), trams, cranes, barges into the forge, hull crews. Does anything
+      ever read as an enemy or something to shoot? Fly at a tug (it slides away), line up on a bay (its shuttle goes),
+      bring an enemy close (they clear off); land while it is all out. Heat and frame rate on the laptop.
 - [ ] Capitals clear of the bodies (Tab+H facing a planet or a corona's star from near it; Tab+Z and Tab+X in a
       sector with a planet near the middle, Tab+N for a ringed giant or a corona): the capital arrives clear of the
       body, its nose flipped or turned away when the plain broadside would not be, and still in view; crawling, it turns
