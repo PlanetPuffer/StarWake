@@ -204,7 +204,7 @@ Encounters needed no new text; the Loadout's words and rows are the dock text.
 up to about 7% (Hegemony space, sector 12). The floors, the gunned floor (0.907 at its least), no wall and the
 boss-less bands hold; every band on the stock pilot is untouched. There the seeker pilot sits at 99.8% of the ceiling
 (the Bloom's) and at 0.916 on the gunned floor (the Compact's), so no chain strength holds both, and more missile damage
-presses the same floor. The tests are in `curve.test.js` as `todo`.
+presses the same floor. `curve.test.js` holds the overage at no more than 7.5% so it cannot grow unseen; that is not a band.
 
 **Question for the owner.** (a) Accept the missile over those two ceilings, as built; or (b) rule how the bands judge a
 pilot who has swapped the seeker: they were tuned on the seeker alone.

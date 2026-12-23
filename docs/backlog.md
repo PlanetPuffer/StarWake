@@ -1891,8 +1891,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The penetration missile chains (pen-missile)
 
-- **The attrition and kill-time ceilings are not held** with it fitted (up to about 7% over); `todo` tests in
-  `curve.test.js`, the question in the spec's Built section.
+- **The attrition and kill-time ceilings are not held** with it fitted (up to about 7% over); `curve.test.js`
+  stops it growing, the question in the spec's Built section.
 - **A wave rarely offers six fresh ships**: a level-5 hit breaches about 1.3 to 1.6, so levels 3 and 5's counts add
   little outside dense fights.
 - **A fleet battle at level-3 hands measured a slightly smaller margin** (0.42 to 0.36, three seeds): not looked into.

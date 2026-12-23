@@ -816,27 +816,33 @@ for (const [side, fits] of Object.entries(GEAR_FITS)) {
 // The penetration missile (the weapons and Nightjar design, §4): every pilot with it fitted in place of the seeker, in
 // every territory it meets and both shapes of sector, its breaches multiplying the gun by what was measured in the sim
 // (curvekit.js BREACH_GAIN). The floors, no wall and the boss-less shape's bands HOLD. The attrition and kill-time
-// ceilings hold for the Hegemony's pilot; for the others they DO NOT (up to about 7% over in Hegemony space at sector
-// 12) and are `todo` until the owner rules. The seeker pilot the ceilings are tuned on stands there at 99.8% of one
-// (the Bloom's, attrition), and the Compact's in Hegemony space at 0.916 on the gunned floor, so no chain strength
-// holds both (the spec's Built section).
-const PEN_SHORT = 'not held: up to about 7% over the ceiling; the owner is to rule (the weapons and Nightjar spec, Built)';
-function penetratorPilot(t, side, ceilings) {
-  const armed = (level, guns) => pilot(level, guns, side, 'pulse', { secondary: 'penetrator' });
-  const stock = armed(1, 1), maxed = armed(5, 1), gunned = armed(5, 5);
-  for (const held of side ? territoriesOf(side) : [null, ...territoriesOf(side)]) {
-    const lift = liftFor([]), regulars = regularsAt(rankFor([]));
-    const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, regulars), maxed: armedCost(s, maxed, h, lift, regulars) }));
-    const of = shaped(held), fin = shaped(finaleOf(held));
-    const g = armedCost(12, gunned, held, lift, regulars), gf = armedCost(12, gunned, finaleOf(held), lift, regulars);
-    t.diagnostic(`${held ? named(held) : 'the curve'}: ${shapesNote(of, g, fin, gf, ref)}`);
-    holdsShapes(of, g, fin, gf, ref, held ? firstOf(held) : undefined, { ceilings });
-  }
-}
+// ceilings hold for the Hegemony's pilot; for the others they are NOT HELD, up to about 7% over (in Hegemony space at
+// sector 12), for the owner to rule: the seeker pilot the ceilings are tuned on stands there at 99.8% of one (the
+// Bloom's, attrition), and the Compact's in Hegemony space at 0.916 on the gunned floor, so no chain strength holds both
+// (the spec's Built section). PEN_OVER only stops the shortfall growing unseen; it is not a band.
+const PEN_OVER = 1.075;
 for (const side of PILOTS) {
   const who = side ? `for the ${SIDES[side].short}` : 'unaligned';
-  test(`the floors hold ${who} with the penetration missile, in every territory and both shapes of sector`, (t) => penetratorPilot(t, side, false));
-  test(`the ceilings hold ${who} with the penetration missile`, { todo: side !== 'hegemony' && PEN_SHORT }, (t) => penetratorPilot(t, side, true));
+  const held = side === 'hegemony';
+  test(`the ${held ? 'bands' : 'floors'} hold ${who} with the penetration missile, in every territory and both shapes of sector${held ? '' : '; the ceilings are NOT HELD'}`, (t) => {
+    const armed = (level, guns) => pilot(level, guns, side, 'pulse', { secondary: 'penetrator' });
+    const stock = armed(1, 1), maxed = armed(5, 1), gunned = armed(5, 5);
+    let worst = 0;
+    for (const territory of side ? territoriesOf(side) : [null, ...territoriesOf(side)]) {
+      const lift = liftFor([]), regulars = regularsAt(rankFor([]));
+      const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, regulars), maxed: armedCost(s, maxed, h, lift, regulars) }));
+      const of = shaped(territory), fin = shaped(finaleOf(territory));
+      const g = armedCost(12, gunned, territory, lift, regulars), gf = armedCost(12, gunned, finaleOf(territory), lift, regulars);
+      t.diagnostic(`${territory ? named(territory) : 'the curve'}: ${shapesNote(of, g, fin, gf, ref)}`);
+      holdsShapes(of, g, fin, gf, ref, territory ? firstOf(territory) : undefined, { ceilings: held });
+      for (const { s, maxed: m } of of) {
+        const band = s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
+        worst = Math.max(worst, m.attrition / ref.attrition / band.attrition, m.killTime / ref.killTime / band.killTime);
+      }
+    }
+    t.diagnostic(`the worst figure over its ceiling: ${worst.toFixed(3)}`);
+    assert.ok(worst <= (held ? 1 : PEN_OVER), `${worst.toFixed(3)} of a ceiling`);
+  });
 }
 
 test('the breach raises your gun by what was measured; its own damage is under the seeker\'s', () => {
