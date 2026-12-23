@@ -237,7 +237,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    section whose emitters stand stays shut, its sleeve whole, while the core is exposed and the ship breaks up; the shields
    should fail then, in the rules and the picture alike.
 5. *(Rival flights are built, PRs 1 to 3; the squadron duel, #299.)*
-6. Living capitals: PRs 1, 3 and 4 are built (#282, #283, #306, #322, and the Bastion's doors, design §5.4). PR 2 waits
+6. Living capitals: PRs 1, 3 and 4 are built (#282, #283, #306, #322; the Bastion's doors, design §5.4, built in PR #326). PR 2 waits
    on the main batteries. *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (1 to 3 are built, #297, #302 and #311; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
