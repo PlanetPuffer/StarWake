@@ -51,8 +51,10 @@ function trouble({ wing = 3, off = 150, shield = 0, seed = 1, trust = 0, role = 
     if (!foe.alive || !w.alive) return;
     foe.flight.position.copy(w.flight.position).add(new Vector3(0, off, 0));
     foe.stun = 1;
+    w.dmg.shield = shield; // none comes back between the shots
   };
   w.dmg.shield = shield;
+  w.dmg.hull -= 5;
   return { sim, w, foe, hold };
 }
 /** One shot of `damage` at `ship`, from `source` (yours, or an enemy's), and the step it lands in: the events. */
@@ -98,6 +100,9 @@ test('no call with a shield up, at the first hit, from an attacker far off, from
   const broke = trouble();
   broke.w.pilot.breakT = 3;
   assert.equal(of(call(broke), 'helpCall').length, 0, 'breaking off');
+  const two = trouble(), second = two.sim.spawnEnemy('dart', two.w.flight.position.clone().add(new Vector3(0, 200, 0)));
+  second.stun = 1;
+  for (const by of [two.foe, second]) assert.equal(of(shot(two.sim, two.w, { source: by.id, owner: 'enemy', each: () => { two.hold(); second.stun = 1; } }), 'helpCall').length, 0, 'one hit from each of two');
   const rock = trouble();
   rock.sim.projectiles.spawn({ pos: rock.w.flight.position.clone().add(new Vector3(0, 12, 0)), vel: new Vector3(0, -420, 0), damage: 1, owner: 'enemy', life: 0.2, radius: 0.6, source: -1 });
   assert.equal(of(step(rock.sim, 0.1, rock.hold), 'helpCall').length, 0, 'nobody shot them');
@@ -109,10 +114,13 @@ test('one call at a time, and one a mate a sector', () => {
   call(set);
   assert.equal(sim.aid.call.w, set.w);
   foe.flight.position.copy(other.flight.position).add(new Vector3(0, 100, 0));
-  assert.equal(of(call({ ...set, w: other, hold: () => {} }), 'helpCall').length, 0, 'one is open');
+  const bare = () => { other.dmg.shield = 0; foe.stun = 1; };
+  assert.equal(of(call({ ...set, w: other, hold: bare }), 'helpCall').length, 0, 'one is open');
   step(sim, HELP.time, set.hold);
   assert.equal(sim.aid.call, null);
   assert.equal(of(call(set), 'helpCall').length, 0, 'they have called here');
+  foe.flight.position.copy(other.flight.position).add(new Vector3(0, 100, 0));
+  assert.equal(of(call({ ...set, w: other, hold: bare }), 'helpCall').length, 1, 'the other has not');
 });
 
 test('your hit on their attacker answers it: their trust a step up, their thanks, and one more only in another sector', () => {
@@ -134,6 +142,8 @@ test('shooting it down is an answer too, thanked once; somebody else hitting it 
   const other = sim.wing.filter((m) => m.mate)[1];
   assert.equal(of(shot(sim, foe, { source: other.id, owner: 'wing', each: set.hold }), 'helped').length, 0);
   assert.ok(sim.aid.call);
+  step(sim, 10.5, set.hold); // the air clear again, and theirs
+  shot(sim, w, { source: foe.id, owner: 'enemy', each: set.hold });
   const events = [...shot(sim, foe, { damage: 1e6, each: set.hold }), ...step(sim, 8)];
   assert.ok(!foe.alive);
   assert.equal(of(events, 'helped').length, 1);
@@ -166,6 +176,12 @@ test('nobody came but they lived: no trust lost, and once nobody is on them they
   assert.equal(sim.aid.call, null);
   assert.equal(sim.pilotLog[w.mate.id].trust, undefined);
   assert.equal(said(events, 'alone').length, 1);
+  const still = trouble();
+  call(still);
+  const under = [];
+  for (let i = 0; i < HELP.time + 5; i++) under.push(...shot(still.sim, still.w, { source: still.foe.id, owner: 'enemy', damage: 0.01, each: still.hold }), ...step(still.sim, 1 - 3 * DT, still.hold));
+  assert.equal(still.sim.aid.call, null);
+  assert.equal(said(under, 'alone').length, 0, 'not clear yet');
 });
 
 test('a call ends with nothing made of it as the attacker is gone, the mate leaves or you do', () => {
@@ -250,7 +266,7 @@ function tail({ off = WARN.near - 5, mates = 2, seed = 1, reflexes = 0.5, behind
     sim.player.flight.position.copy(here); // or a minute of this is out of the arena
     foe.stun = 1;
     foe.flight.position.copy(at(sim, behind * off, up));
-    foe.flight.velocity.copy(sim.player.flight.velocity).addScaledVector(forwardOf(sim.player.flight.quaternion, new Vector3()), closing);
+    foe.flight.velocity.copy(sim.player.flight.velocity).addScaledVector(sim.player.flight.position.clone().sub(foe.flight.position).normalize(), closing);
     for (const w of sim.wing) if (w.alive) w.flight.position.copy(at(sim, 20, near));
   };
   return { sim, foe, hold };
@@ -274,7 +290,7 @@ test('a mate near you warns you of the one coming up on your tail, after their r
 
 test('no warning of one that is not a threat: ahead, abeam, far, drawing off, after another, just shot you; nor with no mate near', () => {
   const cases = {
-    ahead: tail({ behind: 1 }), abeam: tail({ behind: 0, up: 300 }), far: tail({ off: WARN.near + 60 }), 'drawing off': tail({ closing: -40 }), 'there already': tail({ off: 300 }),
+    ahead: tail({ behind: 1 }), abeam: tail({ behind: 0, up: WARN.near - 5 }), far: tail({ off: WARN.near + 60 }), 'drawing off': tail({ closing: -40 }), 'there already': tail({ off: 300 }),
     'no mate near': tail({ near: WARN.mate + 200 }), 'no named mate': tail({ mates: 0 }),
   };
   for (const [name, { sim, hold }] of Object.entries(cases)) assert.equal(of(step(sim, 4, hold), 'tailWarned').length, 0, name);

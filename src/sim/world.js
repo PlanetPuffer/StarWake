@@ -5498,7 +5498,7 @@ export function createSim({
     const p = w.pilot;
     if (breakT === 0 && p.breakT > 0) callout('break', [w]);
     else if (breakT > 0 && p.breakT === 0) callout('back', [w]);
-    else if (w.mind.doing === 'guard' && w !== sim.aid.guard?.w && w.mind.foe !== foe && w.mind.foe?.id === sim.hurtYou.by) callout('guard', [w]); // the one shooting at you, not one only closing
+    else if (w.mind.doing === 'guard' && w.mind.foe !== foe && w.mind.foe?.id === sim.hurtYou.by) callout('guard', [w]); // the one shooting at you, not one only closing
   }
 
   /** Enemy `e` is an elite: ELITE_HULL times its hull and shield. */
