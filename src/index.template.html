@@ -234,6 +234,16 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .g-shield.acid .gauge-fill { background: #8fe04a; box-shadow: 0 0 10px #8fe04a; }
 .g-hull .gauge-fill { background: var(--hull); box-shadow: 0 0 10px var(--hull); }
 .g-boost .gauge-fill { background: var(--boost); box-shadow: 0 0 10px var(--boost); }
+/* The Nightjar's dark, a thinner row under the boost: its word says the state, lit in the dark (the cloak's blue) and
+   through the strike (amber), dim while it waits or recharges. */
+.g-dark .gauge-track { height: 3px; }
+.g-dark .gauge-label { font-size: 9px; letter-spacing: 0.06em; white-space: nowrap; }
+.g-dark .gauge-value { font-size: 11px; color: var(--hud-dim); }
+.g-dark .gauge-fill { background: var(--hud-dim); }
+.g-dark[data-state="dark"] :is(.gauge-label, .gauge-value) { color: #78c8ff; }
+.g-dark[data-state="dark"] .gauge-fill { background: #78c8ff; box-shadow: 0 0 10px #78c8ff; }
+.g-dark[data-state="strike"] :is(.gauge-label, .gauge-value) { color: var(--hull); }
+.g-dark[data-state="strike"] .gauge-fill { background: var(--hull); box-shadow: 0 0 10px var(--hull); }
 .gauge.low .gauge-label, .gauge.low .gauge-value { color: var(--danger); }
 /* The radar, at the top of the gauges' column: your ship's plane, forward up; each ship in its side's mark (see
    sidemarks.js), its legend beside the disc, bottom-aligned with it. */

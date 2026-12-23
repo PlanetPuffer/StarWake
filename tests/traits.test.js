@@ -1,5 +1,5 @@
 // The ships' traits and signature tracks, each applied where its system lives: the modules' and secondaries' numbers,
-// the hull's hit cap, the boost's top speed, the magnet, the warp repair, and the Nightjar's Shade window in the sim.
+// the hull's hit cap, the boost's top speed, the magnet and the warp repair (the Nightjar's Shade: dark.test.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -40,19 +40,15 @@ const Q = { modules: [true, false, false] }, E = { modules: [false, true, false]
 
 // ---- The numbers ----
 
-test("a ship's module numbers: the Tender's run 25% longer (repair's hull with them), Workshop cuts cooldowns, the Nightjar's cloak cools in half", () => {
+test("a ship's module numbers: the Tender's run 25% longer (repair's hull with them), Workshop cuts cooldowns", () => {
   for (const id of ['repair', 'overdrive', 'cloak', 'flares']) assert.deepEqual(moduleStats(id, 3, BASE_SHIP), statsFor(id, 3), `${id} on the stock ship`);
   const tender = statsOf('tendership', { workshop: 3 });
   const repair = moduleStats('repair', 2, tender), cat = statsFor('repair', 2);
   close(repair.duration, cat.duration * 1.25, 'repair runs longer');
   close(repair.amount, cat.amount * 1.25, 'and mends as much more');
   close(repair.cooldown, cat.cooldown * 0.9, 'Workshop at 3');
-  const cloak = moduleStats('cloak', 1, statsOf('nightjar', { baffles: 3 }));
-  close(cloak.cooldown, statsFor('cloak', 1).cooldown * 0.5, 'Shade halves the cloak cooldown');
-  close(cloak.duration, statsFor('cloak', 1).duration + 1, 'Baffles at 3: +1 s');
-  close(moduleStats('overdrive', 1, statsOf('nightjar', { baffles: 3 })).duration, statsFor('overdrive', 1).duration, 'Baffles is the cloak only');
-  const m = createModule('cloak', 1, 2, cloak);
-  assert.deepEqual([m.slot, m.stats], [2, cloak]);
+  const m = createModule('repair', 2, 2, repair);
+  assert.deepEqual([m.slot, m.stats], [2, repair]);
 });
 
 test("Relay: a module's end cuts every other module's cooldown, never below 0", () => {
@@ -109,46 +105,6 @@ test('Patchwork: a warp mends 30% of the Wayfarer\'s hull, 20% of any other ship
 });
 
 // ---- In the sim ----
-
-test("the Nightjar's cloak cools in half the Wayfarer's time", () => {
-  for (const [id, share] of [['wayfarer', 1], ['nightjar', 0.5]]) {
-    const sim = flying(id, { modules: [{ id: 'cloak', level: 1 }] });
-    press(sim, Q);
-    run(sim, statsFor('cloak', 1).duration + 0.1, () => controls(sim));
-    const m = sim.player.modules[0];
-    assert.equal(m.active, 0, `${id}: the cloak ran out`);
-    assert.ok(Math.abs(m.cooldown - statsFor('cloak', 1).cooldown * share) < 0.2, `${id}: cooling ${m.cooldown}`);
-  }
-});
-
-test("Shade: a bolt fired cloaked and every shot for 2 s after the cloak ends do +50% damage, secondaries too, then none", () => {
-  const sim = flying('nightjar', { secondarySlots: 1, secondaries: [{ id: 'mines', level: 1 }, null, null, null], modules: [{ id: 'cloak', level: 1 }] });
-  const bolt = 10 * SHIPS.nightjar.damage;
-  press(sim, Q);
-  assert.equal(sim.player.cloaked, true);
-  run(sim, DT, () => controls(sim, { fire: true }));
-  close(sim.player.primary.shot.damage, bolt * 1.5, 'the bolt that breaks the cloak');
-  assert.equal(sim.player.cloaked, false, 'the shot broke it');
-  run(sim, 1, () => controls(sim));
-  run(sim, DT, () => controls(sim, { secondary: true }));
-  const mines = [];
-  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine') mines.push(o.damage); });
-  assert.deepEqual(mines, [statsFor('mines', 1).damage * 1.5], 'a mine dropped in the window');
-  run(sim, 1.1, () => controls(sim));
-  close(sim.player.primary.shot.damage, bolt, 'the window is shut');
-  const plain = flying('wayfarer', { modules: [{ id: 'cloak', level: 1 }] });
-  press(plain, Q);
-  run(plain, DT, () => controls(plain, { fire: true }));
-  close(plain.player.primary.shot.damage, 10, 'no Shade on another ship');
-});
-
-test("Shade's window opens when the cloak runs out too", () => {
-  const sim = flying('nightjar', { modules: [{ id: 'cloak', level: 1 }] });
-  press(sim, Q);
-  run(sim, statsFor('cloak', 1).duration + 0.5, () => controls(sim));
-  assert.equal(sim.player.cloaked, false);
-  close(sim.player.primary.shot.damage, 15, 'inside the window');
-});
 
 test("Relay in the sim: the Tender's overdrive running out cuts its cooling cloak's wait by 3 s; its modules run 25% longer", () => {
   const sim = flying('tendership', { moduleSlots: 2, modules: [{ id: 'cloak', level: 1 }, { id: 'overdrive', level: 1 }, null] });

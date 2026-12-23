@@ -40,6 +40,7 @@ import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 export { BOSS_NAMES, CAPITAL_NAMES, placeLabel, scoreText, signedText };
 import { TWISTS } from '../sim/twists.js';
 import { BOSS_NAMES, CAPITAL_NAMES, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, scoreText, signedText } from './messages.js';
+import { heldLit } from '../sim/dark.js';
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
@@ -229,6 +230,26 @@ export function packPips(sim) {
 /** The Ironclad's broadside pips, one a flank (left, right): the share of each's next volley loaded; null on any other ship. */
 export function volleyPips(sim) {
   return sim.ship.turrets ? sim.batteries.flanks.map((f) => f.load) : null;
+}
+
+/** The words for what holds a Nightjar lit (dark.js heldLit). */
+const LIT_WORDS = Object.freeze({ landed: 'LANDED', leaving: 'IN TRANSIT', clamp: 'CLAMPING' });
+
+/**
+ * The Nightjar's mark under the boost gauge: whether it is dark, and if not why (see dark.js). `state` and its word
+ * (`label`), the seconds `left` of it (null when no clock runs) and the bar's `share`: draining while dark or striking,
+ * filling through the recharge and the wait without a shot. Null on any other ship and on a wreck.
+ */
+export function darkMark(sim) {
+  const d = sim.player.dark;
+  if (!d || !sim.player.alive) return null;
+  const { wait, time, window, cooldown } = d.stats;
+  if (d.active > 0) return { state: 'dark', label: 'DARK', left: d.active, share: d.active / time };
+  if (d.strike > 0) return { state: 'strike', label: 'STRIKE', left: d.strike, share: d.strike / window };
+  const lit = heldLit(sim);
+  if (lit) return { state: 'lit', label: LIT_WORDS[lit], left: null, share: 0 };
+  if (d.cooldown > 0) return { state: 'cooling', label: 'RECHARGE', left: d.cooldown, share: 1 - d.cooldown / cooldown };
+  return { state: 'wait', label: 'HOLD FIRE', left: Math.max(0, wait - d.quiet), share: Math.min(1, d.quiet / wait) };
 }
 
 /** What the module row is built from; it is rebuilt only when this changes (states and timers are drawn every frame). */
@@ -1594,6 +1615,18 @@ export function createHud(root) {
   const shield = gauge(gauges, 'SHIELD', 'g-shield');
   const hull = gauge(gauges, 'HULL', 'g-hull');
   const boost = gauge(gauges, 'BOOST', 'g-boost');
+  const darkRow = el('div', 'gauge g-dark', gauges); // the Nightjar's, under the boost's
+  const darkLabel = el('span', 'gauge-label', darkRow), darkFill = el('div', 'gauge-fill', el('div', 'gauge-track', darkRow));
+  const darkLeft = el('span', 'gauge-value', darkRow);
+  function updateDark(sim) {
+    const mark = darkMark(sim);
+    setHidden(darkRow, !mark);
+    if (!mark) return;
+    setAttr(darkRow, 'data-state', mark.state);
+    setText(darkLabel, mark.label);
+    setText(darkLeft, mark.left === null ? '' : moduleTime(mark.left));
+    darkFill.style.transform = `scaleX(${mark.share.toFixed(3)})`;
+  }
   const radar = createRadar(gauges); // above the gauges, rising with them
   const blips = createBlips();
   const links = createLinks();
@@ -2012,6 +2045,7 @@ export function createHud(root) {
       shield(p.dmg.shield, p.dmg.shieldMax, p.acid > 0);
       hull(p.dmg.hull + p.dmg.flesh, p.dmg.hullMax + p.dmg.fleshMax); // a Bloom pilot's flesh is hull that heals (see sides.js)
       boost(p.flight.boost, sim.playerParams.boostMax);
+      updateDark(sim);
       setText(sector, runLabel(sim));
       const battle = sim.battleStatus?.() ?? null; // once a frame: it looks over the fleets
       const raid = sim.phase === 'raid' ? sim.raidStatus() : null; // once a frame: it counts the fighters

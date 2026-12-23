@@ -85,7 +85,7 @@ const SIGNATURE_MEASURES = {
   tractor: { label: 'Pickup reach', of: (s) => s.magnet, text: percent },
   afterburner: { label: 'Boost speed', of: (s) => s.speed * s.boostSpeed, text: percent },
   workshop: { label: 'Module cooldowns', of: (s) => s.modules.cooldown, text: percent },
-  baffles: { label: 'Cloak time', of: (s) => s.cloak.time, text: (v) => `+${Number(v.toFixed(2))} s` },
+  baffles: { label: 'Cloak / recharge', of: (s) => s.cloak, text: (c) => `${Number(c.time.toFixed(2))} s / ${Number(c.cooldown.toFixed(2))} s` },
   hangar: { label: 'Drone damage', of: (s) => s.pack.damage, text: percent },
   mounts: { label: 'Turret damage', of: (s) => s.turrets.damage, text: percent },
   loaders: { label: 'Secondary recharge', of: (s) => s.secondaries.recharge, text: percent },

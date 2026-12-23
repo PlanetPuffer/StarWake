@@ -24,16 +24,11 @@ export function shieldFor(shield, tuning) {
 
 /**
  * Module `id`'s numbers at `level` on `ship` (see progress.js shipStats): its run (and repair's hull with it) times
- * the ship's module run, its cooldown times the ship's module cooldown; the cloak's run longer by the ship's cloak
- * time first, and its cooldown times the ship's cloak cooldown too; repair's hull times the ship's repair, and the
+ * the ship's module run, its cooldown times the ship's module cooldown; repair's hull times the ship's repair, and the
  * drone's damage and fire rate times the ship's drone numbers.
  */
 export function moduleStats(id, level, ship) {
   const st = { ...statsFor(id, level) }, { run, cooldown, repair, drone } = ship.modules;
-  if (id === 'cloak') {
-    st.duration += ship.cloak.time;
-    st.cooldown *= ship.cloak.cooldown;
-  }
   if (st.duration > 0) st.duration *= run;
   if (id === 'repair') st.amount *= run * repair;
   if (id === 'drone') {

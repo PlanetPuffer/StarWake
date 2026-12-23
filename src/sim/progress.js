@@ -98,14 +98,14 @@ export const SHIPS = {
     ],
   },
   nightjar: {
-    name: 'Nightjar', role: 'Stealth', blurb: 'A flat flying wing: small and quick to fire, and deadliest as it leaves its cloak.',
+    name: 'Nightjar', role: 'Stealth', blurb: 'A flat flying wing: small and quick to fire, and deadliest as it strikes from the dark.',
     speed: 1.1, turn: 1.05, boost: 1.1, hull: 0.9, shield: 0.9, fireRate: 1.15, range: 1, damage: 1,
-    slots: { secondary: [1, 2], module: [1, 2] }, signature: 'baffles', milestone: 'dreadnought',
-    traits: [{ id: 'shade', name: 'Shade', rule: 'The cloak recharges in half the time; +50% damage for 2 s after it ends.', cooldown: 0.5, window: 2, damageMul: 1.5 }],
+    slots: { secondary: [1, 2], module: [1, 2] }, signature: 'baffles', milestone: 'dreadnought', barred: ['cloak'],
+    traits: [{ id: 'shade', name: 'Shade', rule: 'Goes dark by itself after 2 s without firing, with no module. Firing from the dark: +50% damage for 3 s.', wait: 2, time: 4, cooldown: 10, window: 3, damageMul: 1.5 }],
     perks: [
       [perk('deepshade', 'Deep shade', 'Cloak +1 s; cloak cooldown +20%.', [['cloak.time', 'add', 1]], [['cloak.cooldown', 'mul', 1.2]]),
         perk('flicker', 'Flicker', 'Cloak cooldown −25%; cloak −1 s.', [['cloak.cooldown', 'mul', 0.75]], [['cloak.time', 'add', -1]])],
-      [perk('ambusher', 'Ambusher', "Shade's window lasts 4 s, not 2; −5% primary damage.", [['cloak.shade.window', 'set', 4]], [['damage', 'mul', 0.95]]),
+      [perk('ambusher', 'Ambusher', "Shade's +50% lasts 5 s, not 3; −5% primary damage.", [['cloak.window', 'set', 5]], [['damage', 'mul', 0.95]]),
         perk('vanish', 'Vanish', "Cloaking drops every missile's lock on you; cloak −0.5 s.", [['cloak.vanish', 'set', true]], [['cloak.time', 'add', -0.5]])],
       [perk('lowsignature', 'Low signature', 'Enemy locks on you take 25% longer; −10% hull.', [['lockSlow', 'mul', 1.25]], [['hull', 'mul', 0.9]]),
         perk('nightrun', 'Night run', '+20% boost speed while cloaked; −10% shield.', [['cloak.boost', 'mul', 1.2]], [['shield', 'mul', 0.9]])],
@@ -158,7 +158,7 @@ export const traitOf = (shipId, traitId) => SHIPS[shipId].traits.find((t) => t.i
 
 /**
  * Every upgrade track. Each level past 1 adds `step` to what it raises (a cut where it is below 0): a multiplier, or
- * for Baffles seconds of cloak. The gun tracks (`gun`) raise the primary's numbers and have their own price ladder.
+ * for Baffles seconds of the Nightjar's dark (and `cooldown`, seconds of its recharge). The gun tracks (`gun`) raise the primary's numbers and have their own price ladder.
  */
 export const TRACKS = {
   hull: { name: 'Hull', blurb: '+15% maximum hull per level.', step: 0.15 },
@@ -171,7 +171,7 @@ export const TRACKS = {
   afterburner: { name: 'Afterburner', blurb: '+4% boost top speed per level.', step: 0.04 },
   plating: { name: 'Plating', blurb: '+6% shield capacity per level.', step: 0.06 },
   workshop: { name: 'Workshop', blurb: '−5% module cooldowns per level.', step: -0.05 },
-  baffles: { name: 'Baffles', blurb: '+0.5 s of cloak per level.', step: 0.5 },
+  baffles: { name: 'Baffles', blurb: '+1.25 s of cloak and −1 s of its cooldown per level.', step: 1.25, cooldown: -1 },
   loaders: { name: 'Loaders', blurb: '−5% secondary recharge time per level.', step: -0.05 },
   hangar: { name: 'Hangar', blurb: '+30% drone damage per level.', step: 0.3 },
   mounts: { name: 'Mounts', blurb: "+30% turret damage per level, broadsides too.", step: 0.3 },
@@ -448,14 +448,14 @@ function mergeBattlesWon(saved) {
  * A loadout per owned ship (`{ [shipId]: loadout }`, in catalogue order) from whatever was saved, each through
  * mergeLoadout. A ship with a saved entry keeps it, and one with none (newly bought) starts on the default. A save
  * from before the per-ship loadouts has no `loadouts` record, only its one `legacyLoadout`, which every owned ship
- * then gets, so the ship you flew keeps its fit.
+ * then gets, so the ship you flew keeps its fit. A module a ship bars (see fitsShip) leaves its slot empty; it stays owned.
  */
 export function mergeLoadouts(savedLoadouts, legacyLoadout, progress) {
   const saved = isRecord(savedLoadouts) ? savedLoadouts : null;
   const loadouts = {};
   for (const id of SHIP_IDS) {
     if (!ownsShip(progress, id)) continue;
-    loadouts[id] = mergeLoadout(saved ? (Object.hasOwn(saved, id) ? saved[id] : null) : legacyLoadout);
+    loadouts[id] = withoutBarred(mergeLoadout(saved ? (Object.hasOwn(saved, id) ? saved[id] : null) : legacyLoadout), id);
   }
   return loadouts;
 }
@@ -585,19 +585,25 @@ export function usable(progress, id) {
   return progress.items[id] !== undefined && (side === undefined || side === progress.side);
 }
 
+/** Whether item `id` fits ship `ship`: every item does but those it bars (the Nightjar's cloak is its own). */
+export const fitsShip = (ship, id) => !SHIPS[ship].barred?.includes(id);
+
+/** `loadout` with every module slot emptied that holds one `ship` bars (see fitsShip). */
+const withoutBarred = (loadout, ship) => ({ ...loadout, modules: loadout.modules.map((m) => (m && !fitsShip(ship, m.id) ? null : m)) });
+
 /**
- * The items of one kind ('primary', 'secondary', 'shield', 'module' or 'ability') you can arm now (see usable), in catalogue
- * order; none of any other kind.
+ * The items of one kind ('primary', 'secondary', 'shield', 'module' or 'ability') you can arm now on `ship` (the flown one
+ * unless named; see usable and fitsShip), in catalogue order; none of any other kind.
  */
-export function ownedIds(progress, kind) {
-  return (IDS_BY_KIND[kind] ?? []).filter((id) => usable(progress, id));
+export function ownedIds(progress, kind, ship = progress.ship) {
+  return (IDS_BY_KIND[kind] ?? []).filter((id) => usable(progress, id) && fitsShip(ship, id));
 }
 
 /**
  * A valid loadout for `ship` (the flown one unless named) using only what you can arm (see usable): owned levels and
  * that ship's open slot counts. An item you can't arm (not owned, or another side's gear) becomes what the starting loadout has in its place (the pulse blasters, the seeker in
  * secondary slot 1, the standard shield, the cloak in module slot 1; empty elsewhere), all of which are always owned.
- * A slot left empty stays empty, and so does every side's ability but the flown side's (all of them unaligned): another
+ * A slot left empty stays empty, one with a module the ship bars is emptied (see fitsShip), and so does every side's ability but the flown side's (all of them unaligned): another
  * side's is not usable, and the saved loadout keeps it for when you fly for that side again. The consumable kinds stay as chosen: what you hold of them is counted at launch (see
  * launchCarry).
  */
@@ -606,7 +612,7 @@ export function armedLoadout(progress, loadout, ship = progress.ship) {
   const own = (entry, start) => (entry && !usable(progress, entry.id) ? start : entry);
   const d = DEFAULT_LOADOUT;
   const slots = shipRecord(progress, ship);
-  const merged = mergeLoadout({
+  const merged = withoutBarred(mergeLoadout({
     primary: own(l.primary, d.primary),
     secondarySlots: slots.secondarySlots,
     secondaries: l.secondaries.map((s, i) => own(s, d.secondaries[i])),
@@ -615,7 +621,7 @@ export function armedLoadout(progress, loadout, ship = progress.ship) {
     modules: l.modules.map((m, i) => own(m, d.modules[i])),
     consumables: l.consumables,
     abilities: Object.fromEntries(Object.entries(l.abilities).map(([side, a]) => [side, own(a, null)])),
-  });
+  }), ship);
   const level = (entry) => (entry ? { id: entry.id, level: progress.items[entry.id] } : null);
   return {
     ...merged,
@@ -635,8 +641,9 @@ export function armedLoadout(progress, loadout, ship = progress.ship) {
  * - `magnet`: how far drops are pulled from (Tractor).
  * - `modules`: their runs' length (`run`, Relay), cooldowns (`cooldown`, Workshop) and the seconds a run's end cuts
  *   from the others' cooldowns (`relay`, 0 for none).
- * - `cloak`: its cooldown (Shade), seconds added to its run (Baffles), and `shade`, the damage window after it ends
- *   (`{ window, damageMul }`), or null.
+ * - `cloak`: the Nightjar's own (Shade; see dark.js), null on any other ship: the seconds without a shot before it goes
+ *   dark (`wait`), how long it stays so and then recharges (`time`, `cooldown`: Baffles), and what a shot from the dark
+ *   opens (`window` seconds at `damageMul`).
  * - `secondaries`: charges added to each (Deep racks) and their recharge time (Loaders).
  * - `hitCap`: the most of its maximum hull one hit takes (Bulkheads; 1 for no cap).
  * - `carry`: how many consumable kinds it carries, and how many of each (Quartermaster).
@@ -651,8 +658,8 @@ export function armedLoadout(progress, loadout, ship = progress.ship) {
  *   boss's hull takes, `dealt`), `brace` (damage taken while `cruising` and while `boosting`), `lockSlow` (how much
  *   longer enemy locks on it take);
  * - `modules` `repair` (hull mended), `drone` (`damage`, `rate`), `spare` (once a sector a module skips its
- *   cooldown) and `steady` (shield regen while a module runs); `cloak` `vanish` (cloaking drops missile locks) and
- *   `boost` (boost top speed while cloaked).
+ *   cooldown) and `steady` (shield regen while a module runs); the Nightjar's `cloak` `vanish` (going dark drops missile
+ *   locks) and `boost` (boost top speed in the dark).
  * Last, the side you fly for (`side`, null before you choose one) refits it (see sides.js), through these and
  * `kinds`: what the player's own damage of each kind is multiplied by (see world.js), 1 for each unless a refit says.
  */
@@ -681,10 +688,10 @@ export function shipStats(progress, id = progress.ship) {
     magnet: lift('tractor'),
     drops: { patch: 1, chip: 1 },
     modules: { run: relay?.run ?? 1, cooldown: lift('workshop'), relay: relay?.cut ?? 0, repair: 1, drone: { damage: 1, rate: 1 }, spare: false, steady: 1 },
-    cloak: {
-      cooldown: shade?.cooldown ?? 1, time: gain('baffles'), shade: shade ? { window: shade.window, damageMul: shade.damageMul } : null,
-      vanish: false, boost: 1,
-    },
+    cloak: shade ? {
+      wait: shade.wait, time: shade.time + gain('baffles'), cooldown: shade.cooldown + TRACKS.baffles.cooldown * (t.baffles - MIN_LEVEL),
+      window: shade.window, damageMul: shade.damageMul, vanish: false, boost: 1,
+    } : null,
     secondaries: { charges: trait('deepracks')?.charges ?? 0, recharge: lift('loaders'), damage: 1, blast: 1, lock: 1 },
     hitCap: trait('bulkheads')?.hitCap ?? 1,
     ram: { taken: 1, dealt: 0 },

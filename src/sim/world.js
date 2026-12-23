@@ -34,6 +34,7 @@ import { createZone, placeZone, zonesDps } from './zones.js';
 import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.js';
 import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
+import { breakDark, createDark, heldLit, stepDark, strikeMul } from './dark.js';
 import { createStaying, seal, stepStaying } from './staying.js';
 import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
@@ -810,12 +811,12 @@ export function createSim({
 
   /**
    * The tuning's numbers with the ship's multipliers on its flight keys, refreshed every step so the tuning panel
-   * still reaches it; while `cloaked`, the boost's top speed times the ship's cloaked boost (Night run).
+   * still reaches it; while `cloaked`, a Nightjar's Night run raises the boost's top speed.
    */
   const playerParams = { ...tuning };
   const refreshPlayerParams = (cloaked) => {
     scaledParams(tuning, ship, playerParams);
-    if (cloaked) playerParams.boostSpeed *= ship.cloak.boost;
+    if (cloaked && ship.cloak) playerParams.boostSpeed *= ship.cloak.boost;
   };
   refreshPlayerParams(false);
 
@@ -1297,7 +1298,7 @@ export function createSim({
       return changeShip(next, loadout, consumables);
     },
     /**
-     * Rearm the player aboard: every secondary full of charges, every module and the side ability ready (one still
+     * Rearm the player aboard: every secondary full of charges, every module, the side ability and a Nightjar's dark ready (one still
      * running ended, its cooldown over), the boost full, and the carry restocked to `consumables` (a copy kept; the selection moved on if its kind
      * has none, see consumables.js cleanPick). Its price and the restock are the run's (see landing.js rearmAboard). False unless aboard.
      */
@@ -1317,6 +1318,7 @@ export function createSim({
         if (player.ability.active > 0) endAbility(); // as a module: ready again, a clamp letting go
         player.ability.cooldown = 0;
       }
+      player.dark = ship.cloak && createDark(ship.cloak);
       player.cloaked = false;
       player.flight.boost = playerParams.boostMax;
       return true;
@@ -1673,8 +1675,8 @@ export function createSim({
   player.aegis = 0;             // what is left of an aegis bubble over the ship (see abilities.js soakBubble)
   player.shield = null;         // the equipped shield's numbers on this ship (see modules.js shieldFor)
   player.novaArmed = false;     // a nova shield's shockwave is ready; it re-arms once the shield is full again
-  player.cloaked = false;       // a cloak is running
-  player.shade = 0;             // seconds left of a Nightjar's Shade window, open since its cloak ended (see shadeMul)
+  player.cloaked = false;       // a cloak is running: the module's or a Nightjar's own
+  player.dark = null;           // a Nightjar's own cloak (see dark.js); null on any other ship
   player.acid = 0; // seconds a boss's acid clings on for (see stepCloud)
   player.perkUses = { secondWind: false, spare: false, ...sector?.carry?.perkUses }; // the once-a-sector perks used (Second wind, Spare parts)
   player.stormed = false;       // the player was in a sandstorm at this step's start
@@ -1821,10 +1823,10 @@ export function createSim({
 
   /**
    * What the last leg of a planet sector left (see foldLeg): the shield, boost, combo, whether the hull is untouched,
-   * the nova, each secondary's charges and recharge and each module's run or cooldown, by slot, the ability's, a running overcharge
-   * and scan, and the wing that came with you (arriving beside you as a called one does) with the beacon's timer.
+   * the nova, each secondary's charges and recharge and each module's run or cooldown, by slot, the ability's, a Nightjar's dark, a running
+   * overcharge and scan, and the wing that came with you (arriving beside you as a called one does) with the beacon's timer.
    */
-  function takeCarry({ shield, boost, combo, comboTimer, flawless, novaArmed, secondaries, modules, ability = null, overcharge, scan, wing = [], beacon = null }) {
+  function takeCarry({ shield, boost, combo, comboTimer, flawless, novaArmed, secondaries, modules, ability = null, dark = null, overcharge, scan, wing = [], beacon = null }) {
     player.dmg.shield = Math.min(shield, player.dmg.shieldMax);
     player.flight.boost = Math.min(boost, playerParams.boostMax);
     sim.combo = combo;
@@ -1836,6 +1838,7 @@ export function createSim({
     for (const { slot, charges, rechargeT } of secondaries) Object.assign(player.secondaries.find((s) => s.slot === slot), { charges, rechargeT });
     for (const { slot, active, cooldown } of modules) Object.assign(player.modules.find((m) => m.slot === slot), { active, cooldown });
     if (ability && player.ability?.id === ability.id) Object.assign(player.ability, { active: ability.active, cooldown: ability.cooldown });
+    if (dark && player.dark) Object.assign(player.dark, dark);
     if (beacon?.spore) sporeCall(beacon.left); // a creature is not carried: two come again, for the time left
     else sim.beacon = beacon && { ...beacon };
     arrive(wing);
@@ -2146,7 +2149,7 @@ export function createSim({
     const ability = sim.loadout.abilities?.[ship.side] ?? null; // only the flown side's (see progress.js armedLoadout)
     player.ability = ability ? createAbility(ability.id, ability.level) : null;
     player.cloaked = false;
-    player.shade = 0;
+    player.dark = ship.cloak && createDark(ship.cloak);
   }
 
   /** Drop holds and make every trigger and module key be let go before it counts again (a pause, death). */
@@ -2158,12 +2161,11 @@ export function createSim({
 
   /**
    * Module `m`'s run is over, by its time or the shot that broke it (not by death: see endModules): a Tender's Relay
-   * cuts the others' cooldowns, and a cloak's end opens a Nightjar's Shade window. Its cooldown may be spared.
+   * cuts the others' cooldowns. Its cooldown may be spared.
    */
   function ranOut(m) {
     spare(m);
     if (ship.modules.relay > 0) relayCooldowns(player.modules, m, ship.modules.relay);
-    if (m.id === 'cloak' && ship.cloak.shade) player.shade = ship.cloak.shade.window;
   }
 
   /** Module `m`'s cooldown just started: the sector's first to, on a ship with Spare parts, is skipped. */
@@ -2173,15 +2175,12 @@ export function createSim({
     m.cooldown = 0;
   }
 
-  /** A cloak starts: with Vanish, every enemy missile homing on the player loses it and flies on straight. */
+  /** A Nightjar with Vanish goes dark: every enemy missile homing on the player loses it and flies on straight. */
   function vanish() {
     sim.ordnance.forEachActive((o) => {
       if (o.kind === 'missile' && o.owner === 'enemy' && o.target === player) [o.target, o.targetId] = [null, -1];
     });
   }
-
-  /** What a Nightjar's Shade multiplies its shots' damage by: its window's, while cloaked or with the window open. */
-  const shadeMul = () => (ship.cloak.shade && (player.cloaked || player.shade > 0) ? ship.cloak.shade.damageMul : 1);
 
   /** A module started or stopped; the cloak also says so on its own, for the cues that only care about it. */
   function announce(m, on) {
@@ -2191,11 +2190,10 @@ export function createSim({
 
   /**
    * Step every module (key Q is slot 0, E slot 1, C slot 2), announce starts and ends, and apply their effects: repair
-   * heals, and the cloak hides the player while it runs (with Vanish, shaking off the missiles on it as it starts). A
-   * Shade window closes with time, and while any module runs the shield regenerates at the ship's steady rate.
+   * heals, and the cloak hides the player while it runs, as a Nightjar's own does (see dark.js). While any module runs the
+   * shield regenerates at the ship's steady rate.
    */
   function stepModules(controls, dt) {
-    player.shade = Math.max(0, player.shade - dt);
     for (const m of player.modules) {
       const held = player.alive && controls.modules?.[m.slot] === true;
       const r = stepModule(m, held, dt);
@@ -2205,13 +2203,15 @@ export function createSim({
         throwFlares(player, m.stats);
         spare(m); // its cooldown starts at the press
       }
-      if (r === 'start' && m.id === 'cloak' && ship.cloak.vanish) vanish();
       if (m.id === 'repair' && m.active > 0 && player.alive) {
         const d = player.dmg;
         d.hull = Math.min(d.hullMax, d.hull + (m.stats.amount / m.stats.duration) * dt);
       }
     }
-    player.cloaked = player.alive && player.modules.some((m) => m.id === 'cloak' && m.active > 0);
+    const dark = player.alive && player.dark ? stepDark(player.dark, heldLit(sim) !== null, dt) : null;
+    if (dark) emit({ type: 'cloak', on: dark === 'start' });
+    if (dark === 'start' && ship.cloak.vanish) vanish();
+    player.cloaked = player.alive && (player.dark?.active > 0 || player.modules.some((m) => m.id === 'cloak' && m.active > 0));
     player.dmg.regenRate = player.regenRate * (player.modules.some((m) => m.active > 0) ? ship.modules.steady : 1);
   }
 
@@ -2543,6 +2543,7 @@ export function createSim({
 
   /** A running cloak breaks (its cooldown starts), and its run is over (see ranOut). */
   function breakCloak() {
+    if (player.dark && breakDark(player.dark)) emit({ type: 'cloak', on: false }); // a Nightjar's, whose wait starts over at every shot
     if (!player.cloaked) return;
     player.cloaked = false;
     for (const m of player.modules) {
@@ -2555,13 +2556,13 @@ export function createSim({
   const _boost = { rateMul: 1, damageMul: 1 };
   /**
    * The primary's multipliers this step: a running overdrive's times a running siege lock's, its damage times a
-   * running overcharge's and Shade's too.
+   * running overcharge's and a Nightjar's strike's too.
    */
   function primaryBoost() {
     const m = player.modules.find((x) => x.id === 'overdrive' && x.active > 0);
     const siege = siegeBoost(player.ability); // a siege lock's, on top of overdrive
     _boost.rateMul = (m ? m.stats.rateMul : 1) * (siege ? siege.rateMul : 1);
-    _boost.damageMul = (m ? m.stats.damageMul : 1) * (siege ? siege.damageMul : 1) * (player.overcharge > 0 ? OVERCHARGE.damageMul : 1) * shadeMul();
+    _boost.damageMul = (m ? m.stats.damageMul : 1) * (siege ? siege.damageMul : 1) * (player.overcharge > 0 ? OVERCHARGE.damageMul : 1) * strikeMul(player.dark);
     return _boost;
   }
 
@@ -2681,11 +2682,11 @@ export function createSim({
     });
   }
 
-  /** The ship died: every running module stops, with no Relay and no Shade, and so does the ability. */
+  /** The ship died: every running module stops, with no Relay, and so do the ability and a Nightjar's dark. */
   function endModules() {
     for (const m of player.modules) if (endModule(m)) announce(m, false);
     player.cloaked = false;
-    player.shade = 0;
+    player.dark = ship.cloak && createDark(ship.cloak);
     if (player.ability?.active > 0) endAbility();
   }
 
@@ -8416,14 +8417,14 @@ export function createSim({
   /**
    * A refit aboard (the landing design's §2): the same ship re-armed with `loadout`, carrying `consumables`. What
    * stays in its slot is the same item as before, all its state kept (a secondary's charges, a module's run and
-   * cooldown, the ability's clamp or strike in flight, a Shade window); what is newly fitted arrives spent (a secondary
+   * cooldown, the ability's clamp or strike in flight, a Nightjar's dark); what is newly fitted arrives spent (a secondary
    * empty, a module or the ability cooling down from the start), so a refit is never a Rearm; a module or the ability
    * taken out while running ends, said as any end is. The hull stays as it is, the shield and the boost no fuller than
    * they were. False unless aboard.
    */
   function refitAboard(loadout, consumables) {
     if (player.landing?.phase !== 'aboard') return false;
-    const { secondaries, modules, ability, dmg, flight, shade } = player;
+    const { secondaries, modules, ability, dmg, flight, dark } = player;
     const boost = flight.boost;
     for (const m of modules) {
       const kept = loadout.modules.slice(0, loadout.moduleSlots)[m.slot]?.id === m.id;
@@ -8436,7 +8437,7 @@ export function createSim({
     player.modules = player.modules.map((m) => fittedBefore(modules, m) ?? Object.assign(m, { cooldown: m.stats.cooldown }));
     const a = player.ability;
     if (a) player.ability = ability?.id === a.id && ability.level === a.level ? ability : Object.assign(a, { cooldown: a.stats.cooldown });
-    player.shade = shade;
+    player.dark = dark;
     flight.boost = Math.min(boost, playerParams.boostMax);
     return true;
   }
@@ -9656,9 +9657,9 @@ export function createSim({
     return found.sort((a, b) => a.angle - b.angle).map((f) => f.e);
   }
 
-  /** A secondary's numbers as fired now: its damage times Shade's while it holds (see shadeMul). */
+  /** A secondary's numbers as fired now: its damage times a Nightjar's strike's while it holds. */
   function shaded(st) {
-    const mul = shadeMul();
+    const mul = strikeMul(player.dark);
     return mul === 1 || st.damage === undefined ? st : { ...st, damage: st.damage * mul };
   }
 

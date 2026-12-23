@@ -805,7 +805,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     el('h3', null, sectionEl, g.title(slot));
     const listEl = el('div', 'choices', sectionEl);
     const ship = shipStats(progress, flown);
-    for (const id of ownedIds(progress, group)) {
+    for (const id of ownedIds(progress, group, flown)) {
       const elsewhere = others.findIndex((s, i) => i !== slot && s?.id === id);
       const fitted = row.id === id;
       const level = progress.items[id];
