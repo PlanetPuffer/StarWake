@@ -12,7 +12,7 @@ import { previewLights } from '../../../src/render/preview.js';
 
 const rad = (d) => (d * Math.PI) / 180;
 const RADIUS = 6.1;        // the Ironclad's middle size, 4.07, times one and a half
-const CRUISE = 69, BOOST = 172; // 60 and 150 times its speed, 1.15
+const CRUISE = 83, BOOST = 207; // 60 and 150 times its speed, 1.38
 const WAKE = { life: 6, every: 0.05, near: [2.4, 6], width: 3.4, spread: 1.7 };
 
 /** A leaf's outline, its root at z = 0, running aft. */

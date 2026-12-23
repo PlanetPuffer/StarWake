@@ -1,0 +1,278 @@
+# The Starwake: the story, its five chapters, and the ship at the end
+
+A design for the owner to read; nothing here is built. Marks: *(Owner)* the owner's own words or choice, *(Proposal)* the
+coordinating session's, *(Ruling)* this document's.
+
+- **The story, every word of it:** `2026-12-23-starwake-story-words.md`. Read that one first; it needs nothing from here.
+- **The ship:** `docs/mockups/starwake/starwake.html` to turn it with the mouse, or the pictures beside it for a phone.
+
+## Part 1. The story in short
+
+*(Owner)* Long ago there was one people and one ship, the **Starwake**. The voyage would outlast any crew, so its hull was
+grown, not built, and could heal itself. The warp gates are the trail it left. Its passengers split: the core worlds kept its
+laws (the Compact), the shipyard worlds kept its tools (the Hegemony). They fought over the ship, and it was lost.
+
+*(Owner)* Its hull never stopped repairing. **That is the Bloom.** It mends every wreck it finds and cannot tell a ship from
+its crew. Every battle leaves wrecks, so the war is what feeds it. Some pilots fly for it because it takes them for crew.
+
+*(Ruling)* One thread holds the chapters together: three rules a gardener gave the hull. **Close the wound. Keep them warm.
+Leave nobody outside.** They are kind, and everything terrible about the Bloom is those rules, kept too well.
+
+| Chapter | Rank | What you learn | Its sector | Its relic |
+|---|---|---|---|---|
+| 1. The long road | 2 | One people, one ship, a gate a year behind it | The lamplighter | The lamp |
+| 2. The gardeners | 4 | The hull was grown, and taught to mend | The garden | The graft |
+| 3. The split | 6 | Both navies said the same words | Two halves | The shipwright's tag |
+| 4. The last watch | 8 | The war fed the hull, and it took us in | The last lamp | The old chart |
+| 5. Starwake | 10 | It is still looking for its crew | Starwake | The berth, and the ship |
+
+| Ending | |
+|---|---|
+| Compact | The ship is put to sleep, gently. Its watch is yours |
+| Hegemony | It is clamped in the great yard, and will wake for nobody but you |
+| Bloom | It is told where its crew went, and is not angry |
+| No side | You leave the door open, and it follows you |
+
+## Part 2. Three ways to tell it
+
+1. **Woven into ordinary runs** *(Proposal, and the pick)*. The owner asked whether this is a separate mode. It is not: a pilot
+   who ignores every recording loses nothing, and one who follows them never chooses between the story and the war.
+2. **A separate campaign mode.** It would need its own save, route, pay and difficulty, and every hour in it would earn no rank
+   and move no front.
+3. **The log only.** The cheapest, but nobody would feel it: no sector, no ending, no ship.
+
+## Part 3. How it plays
+
+### The recordings
+
+*(Owner)* Some drifting satellites hold one. *(Ruling)* They are the lamps the ship left with its gates, which is why.
+
+| Rule *(Ruling)* | |
+|---|---|
+| Which | Always the next in the story, whichever satellite you open. None can be missed or heard out of turn |
+| How often | At most one in a sector and two in a run. From sector 2 one sector in two holds one; from sector 4 every one does until you have had one. Only where there are satellites; never in a fleet battle or a raid |
+| How you see it | That satellite blinks slowly in amber instead of white, and its bracket says RECORDING |
+| Hearing it | A row in the pilot chat with its own amber mark: `RECORDING · YEAR 31 · A GIRL, SIX`. Two lines, 7 seconds. Text only, like every voice in the game; one soft tone when sound is on |
+| In a fight | It waits for 3 seconds of clear air, at most 20. It never cuts a pilot off, and small talk holds until it is done. If the sector ends first, it plays as the next one starts |
+| Lost? | Never. Not opened: it comes again. Opened, then you die: kept. The log holds every one |
+
+Four a chapter, twenty in all. The satellite still gives its hull patch or credit chip as well.
+
+### What opens a chapter
+
+*(Owner)* Rank: 2, 4, 6, 8, 10. *(Ruling)* It belongs to the pilot, not the side: **your highest standing with any side, or
+the mastery of all your ships added up on the same ladder, whichever is more.** A chapter also needs the one before it done.
+
+| Pilot | How it goes |
+|---|---|
+| Compact, Hegemony, Bloom | An ordinary run earns about 12 standing, so chapters open near runs 3, 8, 16, 24 and 32; sooner for one who flies squadron sectors and objectives |
+| Flies for no one | Has no rank. Every ship earns mastery as a side earns standing, but for the extra points of navy sectors, so it is the same ladder, a little slower |
+| Changes side midway | Keeps every recording, chapter and relic. The ending is that of the side flown in the last sector |
+| Already at rank 10 | All five are open, but two recordings a run make it **ten runs at least**: a week of evenings, not one |
+
+### The five sectors
+
+After a chapter's fourth recording, its sector is offered on the route map *(Owner)*: one card with a lamp on it, never the only
+card, on every second draw until you take it *(Ruling)*. **Failing costs nothing but the try**: it comes again. If the
+objective fails and you live, the run goes on.
+
+| | Goal, on screen | Made from | The new touch | From sector |
+|---|---|---|---|---|
+| 1 | Guard the lamplighter while it lights five lamps | The escort, with rogues who want it for scrap | A line of lit lamps stays behind you | 3 |
+| 2 | Keep the scrappers off the garden | The defend, with rogues, the Reaver last | The creatures leave you alone, and mend your hull | 4 |
+| 3 | Stop a courier before it jumps | The intercept, twice, two ways at once | Both navies ask for it in the same words | 5 |
+| 4 | Beat the old guard, one on one | The one on one and the bounty's ace, in a fused ship | He stops fighting when he hears her voice | 6 |
+| 5 | Reach the ship at the heart | Below | No boss | 6 |
+
+In 3, one courier is enough. The pursuers, the scrappers and the old guard are rogues or no side's, so every pilot plays the
+same sector. Today only navy pilots are given an escort, a defend or an intercept: PRs 3 and 4 open those
+pieces to everyone, for these cards only. A line for "a pilot beside you" is said only by a mate with a name; if you fly alone, the Reaver has one.
+
+**The last sector**, 6 to 8 minutes *(Proposal)*:
+
+1. **Outside** (2 to 3 minutes). A mountain of Bloom, in the Hive-ark's flesh and twice its length. Both navies are fighting
+   round it and each other. Your side's ships help you; with no side, both shoot at you, as they do everywhere.
+2. **The way in** (2 to 3 minutes). Three knots of old growth hold the door, as the Hive-ark's sections do. For a Bloom pilot
+   they are three navy drills on the hull. The two commanders speak here, once each.
+3. **Inside** (1 minute). The way closes behind you and the guns stop. No enemies, no timer. You fly down a lit hall to the
+   small ship at its heart and hold beside it while it speaks.
+4. **Out** (1 minute). You are flying the Starwake. The mountain opens, and for the first time the wake runs behind you. Every
+   lamp on the road lights as you pass. The gate stands at the last one; the ending's page comes where the route cards would
+   be; then the run goes on, in the Starwake.
+
+The ship is the finish, which is why there is no boss. The navies' capitals are heard and not drawn, so the mountain is the only
+great hull the GPU carries. The last sector is offered again, now and then, once for each other side you fly for, so no ending is
+closed to you.
+
+### The relics
+
+*(Owner)* A piece of the Starwake that cannot be bought; one fitted at a time; changes how you play, adds no power. *(Ruling)* A
+row of its own in Loadout, for any ship, the Starwake too. None touches a ship's numbers, an enemy's or what a twist pays, so
+the difficulty limits do not see them.
+
+| Relic | Its rule | Why it is no stronger |
+|---|---|---|
+| The lamp | Once a run, redraw your route cards | The new cards come from the same odds. The run saves that it redrew, or the seed would deal the same cards again |
+| The graft | Once a run, move a card's twist to another card | Its danger and its pay move together. Only between plain sectors: never onto a planet, raid, battle, duel or objective, which have none today |
+| The shipwright's tag | Once a run, change ship on the route screen | Your share of damage goes with you, and the ship must be yours |
+| The old chart | Each card shows what kinds of sector lie behind it | It shows, it does not change; the seed has already fixed them. All but duels, which hang on who is left in your wing, so it leaves those out |
+| The berth | Begin a run at sector 4 | The first three sectors pay nothing: no credits, no standing, and no part in the run's weight in the war, which today goes by the sector you reach |
+
+## Part 4. The ship
+
+*(Owner)* Yours when the story is done: a bit overpowered, purely for the joy of it, bigger than any other you can fly. More hull
+and shield than any other, and the best handling of all. Its signature is **the wake**. It has **its own sound**. **Its hull
+heals itself, super slowly.** The radio notices it. *(Assumption, from "this ship should still be available")* Once earned it is
+yours for good, in every run, whichever side you fly for, in that side's paint, or bare for no side. It can be shot down.
+
+*(Ruling)* It is the **core**, the small ship from the heart of the mountain. Most of the healing was the mountain's; what is
+left is slow.
+
+### Its shape
+
+Three to choose from *(question 1)*. Nothing on them moves.
+
+| | Shape | For | Against |
+|---|---|---|---|
+| A, the crown | Five petals round a lit core | A star from behind | Its upper petals stand higher than any ship's today, near your aim |
+| B, the ribs | A long keel, ribs round an open heart | The strangest | Thin at a distance, and it looks like bones |
+| **C, the leaf** (the pick) | Six leaves spread flat, like a ray | The widest; seen from behind nothing stands above the hull, so your aim is clear | Edge on it is a line |
+
+**From far away no hull reads.** At 800 any of them is a few pixels. The wake is what everyone knows it by, so it never draws
+thinner than a few pixels.
+
+### In numbers
+
+The others with everything bought. The Starwake comes complete: nothing to buy, every slot and weapon yours to fill.
+
+| | Starwake | Ironclad | The best today |
+|---|---|---|---|
+| Hull | **320** | 171 | 294, Mattock with its Thick skin perk |
+| Shield | **180** | 100 | 171, Gunship with its Ablative perk |
+| Turning | **1.62** | 1.20 | 1.49, Interceptor with its Dogfighter perk |
+| Top speed | 1.38 | 1.02 | 1.38, Interceptor |
+| Damage a shot | 1.39 | 0.88 | 1.33, Interceptor |
+| Width, height, length (C) | **14.5, 1.7, 12.6** | 3.8, 1.9, 7.4 | |
+| How long it lasts in sector 12, the Wayfarer 1 | **2.3** | 1.04 | 1.81, Gunship |
+
+The last line is the balance tool's (`tests/tools/sideships.mjs`), with these numbers put on another ship. It counts hull,
+shield and guns. It does not count handling (it says the same with or without the turning), size, healing, perks or the wake.
+So: a bit overpowered on paper, more so in good hands. Its side changes it as it changes every ship: a little less hull and more
+shield for the Compact, more hull for the Hegemony, flesh for the Bloom.
+
+**What its size asks for** *(Ruling)*. **Being hit:** by today's rule its hit sphere would reach 6.5, three times the
+Ironclad's area, and all that hull would be spent on being big. It is 4.5, for shots and for rocks: the body and the inner
+halves of the leaves. **The camera** sits a fifth further back and higher, for this ship only, as in the mockup.
+**Bays, gates, streets, wrecks:** a bay's mouth is 40 by 36, a gate 60 across, a street 40, wrecks 30 apart. All take it.
+
+### The healing hull
+
+*(Owner)* "Super slow, otherwise it's unbeatable." *(Ruling)* **0.8 hull a second, after 8 seconds without a hit. From nearly dead
+to whole takes 6 minutes 40.**
+
+| | Heals | Waits after a hit | Empty to whole |
+|---|---|---|---|
+| The Starwake's hull | 0.8 a second | 8 s | 6 min 40 |
+| A shield | 25 a second | 3 s | a few seconds |
+| A Bloom pilot's flesh | 4% of itself a second | the shield's wait | 25 s |
+| The Repair module, level 5 | 50 in 3 s, every 20 s: about 2.2 a second | none | |
+
+- **It cannot carry a fight.** One hit in any 8 seconds and it gives nothing at all. A full minute without a hit gives 42, less than
+  one use of Repair. Its worth is between fights, where a warp already mends 20% of the hull.
+- **It stays beatable.** Under steady fire the healing adds nothing: the ship is 500 points of hull and shield, against the Ironclad's 271, on a
+  target half as big again. A Bloom pilot has about 610 with the flesh.
+- **For a Bloom pilot** the flesh heals first, at its own rate; the hull starts only once the flesh is whole. Never both at once.
+- You see it: the scorch marks close as the hull comes back, since damage is already drawn from the hull's share.
+
+### The wake
+
+Two bands of light, one from each side, that stay in the sky for **six seconds**: about 500 long as you cruise, and up to
+870 after a full boost. Each is 3 wide at the ship and 9 where it fades, in your side's colour.
+
+| | *(Proposal)*, numbers *(Ruling)* |
+|---|---|
+| It mends friends | Your wing, your side's fighters and a freighter you guard gain 3% of their hull a second in it. Never you, a capital or a station |
+| It shakes off missiles | An enemy missile that crosses a band loses you and flies on straight. One right behind you runs between the bands, so you have to turn and draw the light across it |
+| What it is made of | One ribbon mesh over your last 122 points, 20 a second, in one draw. Since it does something, the path is the game's own (a new `src/sim/trail.js`); a missile loses you as it does to the Nightjar's Vanish |
+| Its cost | It lies behind you, so it covers little of the screen, and it fades out within 6 of your eye, so flying back through it cannot fill the screen. It must hold the 12 ms budget on High (`npm run gpuframe`). **On Low** it is one thin line a side |
+| Bright and dark skies | Two bright strands in a haze, with a faint dark lip that holds the edge on bright ice and cloud |
+| A sector's length | The wake changes nothing. The ship's guns will shorten sectors somewhat; not measured |
+
+*(Ruling)* A Bloom ability is already called **Wake** (it wakes a dead ship). On screen it becomes **Raise**; its id and your
+save stay as they are *(question 4)*.
+
+**Its sound** *(Owner)*: one steady low chord under the engine that opens as you speed up. The sound design (`sound-design`) owns it.
+
+**The radio** *(Owner)*: your wing, a mate mended in the wake, your capital, enemy pilots with a name, a rival who knows you, their
+capital, and the Bloom's echo; the lines are at the end of the words. *(Ruling)* At most one in a sector and two in a run, none
+again until its group is used up, and in place of an arrival line, never on top of one. Capitals have no voice today; theirs
+is one row under the ship's name. Pilots with no name stay silent, as now.
+
+### Overpowered on purpose
+
+*(Proposal)* It is exempt from the difficulty limits, by name, in one test that says by how much: between 2.0 and 2.6 on the
+tool above. No limit moves for any other ship, and enemies do not get tougher to answer it.
+
+| What it could spoil | Ruling |
+|---|---|
+| Best score | A run in which it flew at any time goes to a best of its own |
+| Credits, standing | Paid in full. By then there is little left to buy |
+| The war | Counts in full. A front resists more the nearer it is to won, but nothing caps a run, so PR 5 measures it; if one pilot can end a war in fewer than five runs, a Starwake run's push gets a ceiling |
+| Mastery | It has none and earns none |
+| Squadron sectors, fleet battles | Their limits are measured without it. You are the strong one in your flight; that is the joy |
+| Wingmen, squad mates, rivals | Never fly one. There is one |
+| The shop | Not for sale, never shown there |
+| Starting over | A reset takes what was bought. The story, the relics and the ship were not bought, so they stay, as mastery does |
+
+## Part 5. What it must agree with in the game
+
+| In the game today | The clash | The fix |
+|---|---|---|
+| Satellites are dead debris | Why would they hold a voice? | They are the lamps left with the gates. Their Encounters text gains a line once you have heard one |
+| A gate opens when a sector is cleared | The ship left them open | A gate stays shut while there is fighting near it: one line in Encounters |
+| The Bloom's creatures are animals | They were a hull | They are its helpers, untrimmed for a long time (chapter 2) |
+| "The Bloom does not speak" | The ship does | It only has its crew's words (chapter 5). This explains the echo of a fused squadmate, which stays as it is |
+| The Hive-ark is an old human capital in the Bloom's flesh | Is it the Starwake? | No, one of the many it took in. Its text stands |
+| The Maelstrom, broken arcs round a black hole | Nobody says who made it | A gate engine still running: a line in Encounters once chapter 1 is done |
+| Rank 10's reward has a part that waits | It is off because "rival pilots" are not built, though they are | Not a switch: nothing in the code reads it, and your pilot has no name to call. Reword it to "Rivals speak of your rank when they meet you", give the radio a few lines for it, then turn it on (PR 2) |
+| `src/sim/story.js` exists | It is about rivals and oaths | The new module is `src/sim/voyage.js` |
+| The capital ship's tab (branch `capital-tab`) | Both touch the run's end and the hangar | No relic, chapter or ending reads the capital's state |
+
+**After the end** the war goes on. Small and lasting: the lamps burn steady and warm in every sector, your Starwake drifts
+behind the title, and very rarely the Bloom's echo says "There you are."
+
+**The log** *(Owner)* is a tab in the hangar: chapters down the side, each with its line, its four recordings, its page and its relic.
+One you have not reached shows its rank and nothing else.
+
+## Part 6. The build plan
+
+In order; each leaves a better game if it is the last. One build at a time edits `src/sim/world.js`. New save fields are
+optional, so old saves load. All of it is a minor version.
+
+| PR | What | Tier, rough size | Main files | Tests |
+|---|---|---|---|---|
+| 1 | The recordings, the amber lamp, the chat row, the log, what opens a chapter | medium, 900 lines | new `sim/voyage.js`, `sim/voyagewords.js`, `ui/log.js`; `world.js`, `run.js`, `progress.js`, `render/satellites.js`, `ui/messages.js`, `ui/dock.js` | order; none lost; two a run; dying keeps it; old saves, merge, reset; no other draw shifts |
+| 2 | Rank 10's words | small, 150 | `ranks.js`, `voices/facts.js`, `voices/onair.js`, `voices/rivals.js` | the fact, the lines, how rare; `tests/ranks.test.js` says today that "the rivals wait" |
+| 3 | Chapters 1 and 2, their cards and relics, the relic row | large, 1,000 | `run.js`, `escort.js`, `defend.js`, `world.js`, `ui/route.js`, `ui/loadout.js` | the card's odds; won about as often as an escort and a defend, for every side |
+| 4 | Chapters 3 and 4, their relics | large, 900 | `intercept.js`, `parley.js`, `world.js`, `run.js` | two couriers; the old guard yields and does not die |
+| 5 | The ship, the healing hull, the wake, its own best | large, 1,000 | `progress.js`, `damage.js`, new `sim/trail.js`, `gen/starwake.js`, `render/trail.js`, `render/camera.js`, `world.js`, `run.js` | the exempt band; no other pilot flies one; missiles; mending; the 8 s wait; `gpuframe` on High and Low |
+| 6 | The last sector, the four endings, the berth, after the end | large, 1,200 | new `sim/voyageend.js`, `render/mountain.js`, `world.js`, `main.js` | every side reaches its end; 6 to 8 minutes; the run goes on in the Starwake |
+| 7 | The radio's words for the ship | small, 200 | `voices/lines.js`, `voices/rivals.js`, `voices/onair.js`, `world.js` | one a sector, two a run |
+
+PR 5 comes before 6 because the last sector ends with you flying it. Until 6 only a debug key reaches it, so its look, its
+handling and its wake can be judged first. What PR 5 must not miss:
+
+- **It is not one more entry in the ship list.** It has no side, no price, no perks, no mastery and no tracks. A flag marks it, and
+  `SHARED_SHIPS` (what wingmen, squad mates and rivals draw from), the shop, mastery, `resetProgress` and `mergeProgress` read it.
+  The tests that walk every ship (`SHIP_IDS`) need the same rule.
+- **The healing hull needs a timer of its own.** Today's one is the shield's, and it stops once the shield is full.
+- **"Wake" to "Raise"** changes `tests/abilities.test.js`, which checks the names.
+
+## Part 7. For the owner
+
+1. Which shape: A, B or C? *Pick: C, the leaf.*
+2. Is 2.3 "a bit over powered", where the strongest ship today is 1.8? *Pick: yes; raise it after flying it if it does not feel so.*
+3. Should its runs move the war's front in full? *Pick: yes, with a ceiling if it can end a war in under five runs.*
+4. May the Bloom's ability "Wake" be called "Raise" on screen, so that "the wake" means the ship's? *Pick: yes.*
+5. Should the last chapter wait for rank 10, about 32 runs for a new pilot? *Pick: yes, as you said.*
+6. Does the voice of the words sound right? *Pick: yes; change any line now, while it costs nothing.*

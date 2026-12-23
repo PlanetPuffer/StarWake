@@ -10,8 +10,8 @@ one open, and somebody speaks. Years are counted from the day a certain ship lef
 ## 1. The long road
 
 **Year 1. The captain.**
-"We left today. None of us will see the end of it.
-Our children's children might. That has to be enough."
+"The Starwake left today. None of us will see the end of it.
+Our grandchildren's children might. We are going anyway."
 
 **Year 9. The captain.**
 "We leave a gate behind us every year, so others can follow.
@@ -48,16 +48,16 @@ The lamplighter: "Lamp one is lit."
 ## 2. The gardeners
 
 **Year 112. The gardener.**
-"People think the hull was built. It was planted. I look after it.
-It was torn last night. By morning it had closed by itself."
+"The hull was never built. It was planted, like beans. I look after it.
+Something tore it last night. By morning it had closed by itself."
 
 **Year 118. The gardener.**
-"It has grown little helpers. They carry, they clean, they mend.
-I did not teach it that. It had been watching us."
+"It has budded, bless it. Little helpers, that carry and clean and mend.
+I never taught it that. It must have been watching us."
 
 **Year 131. The gardener.**
-"A man was lost outside today. The hull reached out and took him in.
-He came back warm. He said it was like being held."
+"We lost a man outside today, and the hull reached out and took him in.
+He came back warm. He says it was like being held."
 
 **Year 140. The gardener.**
 "I have given it three rules, for when there is no gardener.
@@ -66,16 +66,16 @@ Close the wound. Keep them warm. Leave nobody outside."
 *You find a piece of that garden still growing, with creatures tending it, and scrappers come to cut it up.*
 
 A pilot beside you: "They're not attacking us. I think they're cleaning my hull."
-Later: "Look at your hull. It's closing."
+Or, if you fly alone, a scrapper: "They won't touch that one. Why won't they touch that one?"
 
 **A page, for whoever has the garden next**
 
 > Talk to it. It does not understand, but it grows better near voices. Never cut it when you are angry. Trim the helpers every
-> spring, or there will be too many.
+> year, or there will be too many.
 >
 > There is one thing I never managed to teach it. It cannot tell us from the ship. When a pipe breaks, it mends the pipe. When
-> you break your arm, it will try to mend that too. Be patient with it. To the hull we are all one thing, and that thing is its
-> to look after.
+> you break your arm, it will try to mend that too. Be patient with it. To the hull we are all one thing, and it looks after
+> that thing.
 
 *The log: Its hull was alive. Somebody taught it to look after us.*
 
@@ -94,13 +94,14 @@ We kept that ship flying. It should be ours."
 It carried every one of us. You do not do that to it."
 
 **Year 252. A young pilot.**
-"The first shot was fired today. Nobody will say which side it was.
+"The first shot was fired today. Nobody will say who fired it.
 My sister is on the other side."
 
-*Two couriers are carrying the two halves of an old record away, one to each navy. Both navies call you.*
+*Somebody has found the Starwake's crew list and torn it in two. Two couriers are running, one to each navy. Both navies call
+you.*
 
-A Compact officer: "That record is ours by law. Bring it home."
-A Hegemony officer: "That record is ours by right. Bring it home."
+A Compact officer: "Those names are ours by law. Bring them home."
+A Hegemony officer: "Those names are ours by right. Bring them home."
 
 **A page: two notices, posted on the same day**
 
@@ -110,7 +111,7 @@ A Hegemony officer: "That record is ours by right. Bring it home."
 > *From the masters of the yards, who became the Hegemony.* The ship carried us all and belongs to us all. It must be kept safe.
 > Nobody can be trusted with it but us.
 
-*The log: We split over who should have it. Both sides said the same thing.*
+*The log: We split over who should have it. That was the start of the war.*
 
 ## 4. The last watch
 
@@ -119,7 +120,7 @@ A Hegemony officer: "That record is ours by right. Bring it home."
 The hull heals every hit. Each time, it takes a bit more in."
 
 **Year 261. The last watch.**
-"It closed over a dead fighter today, with the pilot still inside.
+"It closed over a wrecked fighter today. The pilot was still inside.
 It thinks she is one of ours. It is keeping her warm."
 
 **Year 262. The last watch.**
@@ -139,13 +140,13 @@ The old guard: "Coming in."
 
 **A page. Year 263, the last watch**
 
-> I meant to call him. The hull has grown over the dish, and it will not let me cut it. I have asked it nicely. I think it is
-> afraid somebody will be left outside.
+> I meant to call him. The hull has grown over the dish, and it will not let me cut it. At night I read it
+> the crew list, every name, and then it goes quiet. I think it is afraid somebody will be left outside.
 >
-> He will wait. He is that kind of man. The hull will have found him by now, and it will be keeping him going, the way it does.
+> He will wait. He has always done what I asked. The hull will have found him by now, and it will be keeping him going, the way it does.
 > If you ever reach the last lamp, play him this. *You can come in now.* He knows my voice.
 
-*The log: The last of the crew took it away to stop the war. The war did not stop.*
+*The log: The last of the crew took it away to stop the war. She was alone with it for a long time.*
 
 ## 5. Starwake
 
@@ -178,16 +179,16 @@ The ship: "Somebody is outside."
 
 *It lets go of the mountain. You take its controls and fly it out, and every lamp on the road lights as you pass.*
 
-**A page. No hand wrote this**
+**A page the ship wrote**
 
-> We left today. None of us will see the end of it. I asked what was holding the air in. I was holding the air in.
+> The Starwake left today. None of us will see the end of it. I asked what was holding the air in. I was holding the air in.
 >
 > There were many of you and I kept you warm. Then it was quiet. I went to look. I found some of you outside, and they were
 > cold, so I closed the wound. I found some more. They do not talk.
 >
 > I have kept a place for everybody. You can come in now.
 
-*The log: The Bloom is the ship, still looking for its crew. You were the first to come in.*
+*The log: The Bloom is the ship, and everything that has grown from it. It is still looking for its crew.*
 
 ## The endings
 
@@ -195,34 +196,38 @@ The ship: "Somebody is outside."
 
 **The Compact**
 
-> They wanted to break it. You asked them not to. The gardener said to talk to it, so somebody from the council sat with it and
-> read out the crew list, every name, until the lights went down.
+> They wanted to break it up, and you asked them not to. The last watch used to read it the crew list at night, so somebody from
+> the council sat with it and read out every name. It took two days. When she had finished, the lights went down along the
+> mountain, and it slept.
 >
-> Out on the borders the Bloom is still growing. It was too far away to hear. But the ship is asleep, and its watch is yours
-> now. A great many people who had been missing for a long time will be buried this year.
+> The parts of it that grew far away did not hear her, and they are still growing. But the council's people have opened the
+> mountain, and a great many families have had somebody brought home this year. The small ship still wakes for you. Its watch
+> is yours now.
 
 **The Hegemony**
 
 > They had the clamps on before you were out of your seat. It is in the great yard now, under lights, and the masters walk round
-> it with their hands behind their backs. It will not start for them. They have tried everything they know.
+> it with their hands behind their backs. They have painted it bronze. It will not start for them, and they have tried
+> everything they know.
 >
-> Then you walk past, and it wakes up. Nobody has said anything about it. They have painted it bronze, and they have left the
-> seat the way you had it.
+> Then you walk past, and it wakes up. Nobody said anything about it for a while. They have left the seat the way you had it,
+> and when there is trouble they send for you.
 
 **The Bloom**
 
-> You told it where everybody was. They did not leave it. There were too many of them for one ship, so they went to live on the
-> worlds it had brought them to. It took a while to understand that. Then the lights came on along the mountain, one after
-> another, for an hour.
+> It asked you where everybody was, and you told it. Nobody was lost. There were too many of them for one ship, so they went to
+> live on the worlds it had brought them to. The ship was quiet for some time. Then the lights came on along the mountain, one
+> after another, for an hour.
 >
-> It is not angry. It asked if they were warm. It still goes out to look, because the war still leaves people outside.
+> It is not angry. It wanted to know if they were warm. It still goes out to look, because the war still leaves people outside.
 
 **No side**
 
 > Everybody wanted to know what you would do with it. You climbed out, left the door open, and stood back.
 >
-> For a long time nothing moved. Then it came after you, slowly, and stopped beside your ship, and waited. It has no colours, and
-> does not seem to want any. When people ask whose it is, you say you are not sure, but it seems to like the company.
+> For a long time nothing moved. Then it came after you, slowly, and stopped beside your ship, and waited. The door was still
+> open. It has no colours, and does not seem to want any. When people ask whose it is, you say you are not sure, but it stays
+> where you are.
 
 ## Afterwards
 
