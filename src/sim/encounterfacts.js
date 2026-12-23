@@ -442,7 +442,7 @@ function foundOf(id, section) {
     ...(bloom === undefined ? [] : [{ from: bloom, text: 'Bloom incursions' }]), ...(border === undefined ? [] : [{ from: border, text: 'borders with the Bloom' }]),
     ...(dormant.length ? [{ from: dormant[0], text: 'lying dormant on planet surfaces' }] : []),
   ];
-  // Places met from one later sector share a place ("Bloom space, and lying dormant on planet surfaces, from sector 3"),
+  // Places met from one later sector share a place ("Bloom incursions, and lying dormant on planet surfaces, from sector 3"),
   // so no sector is named twice.
   const bySector = new Map();
   for (const p of later) bySector.set(p.from, [...(bySector.get(p.from) ?? []), p.text]);

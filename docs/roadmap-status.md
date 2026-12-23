@@ -52,7 +52,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 |---|---|
 | The alien world | merged #149 |
 | All seven creatures hunt any hostile ship | merged #153, #159 |
-| The skimmer, Bloom space and fusions (one PR) | merged #177: the skimmer, fusions and Bloom borders; Bloom-held sectors off the route behind `BLOOM_SPACE` |
+| The skimmer, Bloom space and fusions (one PR) | merged #177: the skimmer, fusions and Bloom borders; Bloom-held sectors came onto the route as incursions (`incursions-1`) |
 | Wrecks waking as fusions | merged #191 |
 | The rider | merged #184 |
 | The Bloom playable, part 4a: fly for the Bloom (its side, refit, look and route) | merged #202 |
@@ -277,6 +277,10 @@ have no wingmen. The ceiling *K* is 7 from sector 4 (the coordinating session's 
 may still change it). The 0.8 step-cost limit stays, and holds with the `step-cost` build (#291) in.
 
 **Open with the owner** (the coordinating session's pick first):
+
+- *Incursions (`incursions-1`)*: the step out of one is not held for the navies (to 1.46× on kinetic guns at sector 7,
+  under what ordinary sectors already do); scripted pilots rarely finish one in 20 minutes; navy pilots are offered
+  fewer objectives (25.9% of warps to 21.9%); the Hive-ark is not measured for unaligned pilots.
 
 - *The Ironclad (#337, not merged)*: built to the letter (kinetic slugs, explosive shells) it broke five bands (raids,
   intercepts, defences), and no number of the ship mended it. With energy batteries every band holds. Merge with energy (the
@@ -531,7 +535,7 @@ focus (the owner may reorder them):
    shield gain). Rejected: a rocket repeater, an ion repeater, a burst or flak-like explosive primary.
 4. The Brood and the spore call (`2026-12-07-brood-design.md`): a fallen Brood creature regrows after a few
    sectors, not runs; tune against all six Bloom abilities.
-5. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`).
+5. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`): PR 1 built on `incursions-1`.
 6. The Hive-ark, capital ships PR 5 (`2026-12-07-hive-ark-design.md`): PR 1 built (the ship and its raid, without incursions); PR 2, a Bloom pilot's own capital, to build.
 7. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
    is merged as #210).

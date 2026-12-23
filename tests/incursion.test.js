@@ -14,6 +14,9 @@ import { startingProgress, standingOf } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { cardLines } from '../src/ui/routemodel.js';
 import { destinationTag } from '../src/ui/frontmapmodel.js';
+import { Vector3 } from 'three';
+import { hullPoint } from '../src/sim/boss.js';
+import { typed, watch } from './capitalkit.js';
 import { DT, controls } from './simkit.js';
 
 const INCURSION = Object.freeze({ kind: 'rival', sides: Object.freeze(['bloom']) });
@@ -97,13 +100,13 @@ test('a pilot who never picks one never meets one', () => {
 test("an incursion's waves are planned for who flies, and no other sector's sizes change", () => {
   const plan = (you, territory) => planWaves(createRng(7).fork('waves'), 12, null, { you, territory, sideRng: createRng(7).fork('wave sides') });
   const held = { ...INCURSION_WAVES.compact };
-  const before = { bloom: plan('compact', INCURSION), rival: plan('compact', { kind: 'rival', sides: ['hegemony'] }) };
+  const before = { bloom: plan('compact', INCURSION), rival: plan('compact', { kind: 'rival', sides: ['hegemony'] }), other: plan('hegemony', INCURSION) };
   try {
     INCURSION_WAVES.compact.bodies = held.bodies / 2;
     const bodies = (waves) => waves.flat().reduce((n, g) => n + g.count, 0);
     assert.ok(bodies(plan('compact', INCURSION)) < 0.75 * bodies(before.bloom));
     assert.deepEqual(plan('compact', { kind: 'rival', sides: ['hegemony'] }), before.rival);
-    assert.deepEqual(plan('hegemony', INCURSION), plan('hegemony', INCURSION));
+    assert.deepEqual(plan('hegemony', INCURSION), before.other);
   } finally {
     Object.assign(INCURSION_WAVES.compact, held);
   }
@@ -124,11 +127,29 @@ function cleared(territory, n) {
 
 test('an incursion cleared pays its clear bonus INCURSION_PAY times; no other sector does', () => {
   assert.equal(INCURSION_PAY, 1.5);
-  const flawless = (c) => (c.flawless ? c.bonus - CLEAR_BONUS * 8 * (c.pay ?? 1) : 0);
   const there = cleared(INCURSION, 8).clear, away = cleared({ kind: 'open', sides: ['rogue'] }, 8).clear;
   assert.equal(there.flawless, away.flawless);
   assert.equal(there.bonus - away.bonus, (INCURSION_PAY - 1) * CLEAR_BONUS * 8, `${there.bonus} against ${away.bonus}`);
-  assert.ok(flawless(away) >= 0);
+});
+
+test("an incursion's capital pays INCURSION_PAY times: its parts, its clear share and its finisher", () => {
+  const raid = (territory) => {
+    const sim = createSim({ seed: 3, environment: 'belt', sector: { number: 8, boss: 'carrier', hull: null, score: 0, slot: 0, capital: RAIDED.bloom, mix: SOLO, territory } });
+    sim.invincible = true;
+    const events = [], run = (seconds) => { watch(sim, seconds, (e) => { events.push(e); }); };
+    run(6);
+    const cap = sim.capitals[0];
+    sim.skipWave();
+    run(0.2);
+    // A shot down the maw's throat into its heart (see hiveark.test.js).
+    const heart = sim.finisher.parts[0], from = hullPoint(cap, new Vector3(0, -30, -460), new Vector3());
+    sim.player.flight.position.copy(from);
+    sim.projectiles.spawn({ pos: from.clone(), vel: heart.flight.position.clone().sub(from).setLength(400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+    run(0.5);
+    return { parts: cap.payScale, share: typed(events, 'sectorClear')[0].boss, finish: typed(events, 'capitalFinished')[0].pay };
+  };
+  const there = raid(INCURSION), away = raid({ kind: 'rival', sides: ['rogue'] });
+  for (const what of ['parts', 'share', 'finish']) assert.ok(Math.abs(there[what] / away[what] - INCURSION_PAY) < 0.001, `${what}: ${there[what]} against ${away[what]}`);
 });
 
 test('an incursion cleared gives its standing INCURSION_PAY times, mastery as any sector', () => {

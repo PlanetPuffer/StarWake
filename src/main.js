@@ -970,7 +970,7 @@ const DEBUG_SECTORS = Object.freeze([
  */
 function debugTerritory() {
   if (!sim.player.alive) return;
-  const held = (slot) => fillTerritory(slot, run.side, SIDE_IDS.find((id) => id !== run.side), { bloomSpace: true });
+  const held = (slot) => fillTerritory(slot, run.side, SIDE_IDS.find((id) => id !== run.side));
   const kinds = DEBUG_SECTORS.filter(([, , mix]) => SIDE_IDS.includes(run.side) || mix === SOLO)
     .map(([label, slot, mix, yours]) => [label, slot, withCapital(mix, yours ? CAPITALS[run.side] : null)]);
   const same = ([, slot, mix]) => JSON.stringify([held(slot), mix]) === JSON.stringify([run.territory, run.mix]);

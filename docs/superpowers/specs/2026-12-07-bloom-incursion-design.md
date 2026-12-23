@@ -113,6 +113,9 @@ space is on the route as the incursion.
   with no side is made to choose one at the dock, so in play a pilot is unaligned only in the model and the tests.
 - **The Hive-ark** now comes in an incursion (`raidCard`'s special slot is gone). Its raid keeps its own tighter bands,
   not the incursion's 1.8×. Unaligned pilots still do not meet it (see "Open").
+- **Fewer objectives for navy pilots:** rival 2's slot was open space, where an escort or intercept may be, and is now
+  the Bloom's, where none may. Over 12,000 Compact draws (sectors 6 to 15) the warps offering an objective go from 25.9%
+  to 21.9%.
 - The debug key N skips to a card that is no incursion.
 
 ### The card and the reward
@@ -166,6 +169,13 @@ ordinary ones run to 1.57× (a boss-less border into a navy's space at sector 7,
 it is at most 1.01× unaligned, 1.25× Compact (1.17× boss sector to boss sector) and 1.46× Hegemony (1.36×), the worst
 on the needle gun at sector 7, which finds an incursion light: below what ordinary sectors already do, above 1.23× for
 the navies' kinetic guns.
+
+### Scripted pilots
+
+Boss-less solo sectors, no wing, pulse blasters, 10 seeds, a 20-minute cap. Against rival space and open space, the
+good pilot's incursions were won 0 or 1 times of 10 (ordinary 5 to 9) and killed it 2 to 4 times (ordinary 0 to 3);
+the rest ran out the 20 minutes. It is poor at running down far barb shells and jellies, which stall it in open space
+too, and an incursion holds more of them. Clear time is for the owner to feel in play.
 
 ### Open
 

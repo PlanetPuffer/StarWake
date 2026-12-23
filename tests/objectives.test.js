@@ -76,7 +76,7 @@ test('an escort card: from sector 3, in rival space or open space only, never on
   assert.equal(ok({ planet: true }), false);
   assert.equal(ok({ after: ESCORT }), false, 'never two running');
   assert.equal(ok({ territory: fillTerritory('border', 'compact', 'hegemony') }), false);
-  assert.equal(ok({ territory: fillTerritory('rival2', 'compact', 'hegemony', { bloomSpace: true }) }), false, 'not in Bloom space: the Bloom raids no convoys');
+  assert.equal(ok({ territory: fillTerritory('rival2', 'compact', 'hegemony') }), false, 'not in Bloom space: the Bloom raids no convoys');
   assert.equal(ok({ territory: fillTerritory('yours', 'compact', 'hegemony') }), false);
   assert.equal(objectiveCard(SOLO, { k: 5, planet: false, territory: RIVAL, after: SOLO }), false, 'not an objective at all');
   assert.equal(isObjective(ESCORT), true);
@@ -333,7 +333,7 @@ test('an intercept card: from sector 3, in rival space, a border or open space (
   assert.equal(ok({}), true);
   assert.equal(ok({ territory: OPEN }), true);
   assert.equal(ok({ territory: BORDER }), true, 'borders too');
-  assert.equal(ok({ territory: fillTerritory('rival2', 'compact', 'hegemony', { bloomSpace: true }) }), false, 'not in Bloom space: the Bloom runs no couriers');
+  assert.equal(ok({ territory: fillTerritory('rival2', 'compact', 'hegemony') }), false, 'not in Bloom space: the Bloom runs no couriers');
   assert.equal(ok({ territory: YOURS }), false, 'never your own space');
   assert.equal(ok({ k: OBJECTIVE_FROM - 1 }), false);
   assert.equal(ok({ planet: true }), false);

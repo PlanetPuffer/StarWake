@@ -620,6 +620,6 @@ test('riders come where the Bloom is: its borders and its own space, never where
     return n;
   };
   assert.ok(met(T.bloomBorder) > 0);
-  assert.ok(met(T.bloomSpace) > 0, 'in Bloom space too, when the route sends you there');
+  assert.ok(met(T.bloomSpace) > 0, 'in an incursion too');
   for (const t of [T.rival, T.border, T.open, T.front]) assert.equal(met(t), 0, `${t.kind} ${t.sides}`);
 });

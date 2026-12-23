@@ -296,10 +296,11 @@ function extraCard(run, k, route, index, environment, allowed, bosses) {
   const boss = rng.pick(bosses), mixed = drawMix(rng, run.side, k, run.war.line ?? 0);
   const drawnMix = isBattle(mixed) ? SOLO : mixed; // never a fleet battle's: the route's own cards offer those
   const draw = drawSlot(rng, run.side), territory = territoryFor(draw, run.side, k, drawnMix);
+  const solo = territoryFor(draw, run.side, k, SOLO);
   return {
-    index, sectorSeed, environment, planet, biome: planet ? descentBiome(sectorSeed, k) : null, boss, twist,
+    index, sectorSeed, environment, planet, biome: planet ? descentBiome(sectorSeed, k, isObjective(drawnMix) ? solo : territory) : null, boss, twist, // as a card's (see routeCards)
     mix: withCapital(drawnMix, yourCapital(rng, { side: run.side, mix: drawnMix, planet })), territory, capital: null, battle: null, // never a capital raid's
-    [SOLO_AT]: territoryFor(draw, run.side, k, SOLO),
+    [SOLO_AT]: solo,
   };
 }
 
@@ -435,10 +436,11 @@ function grownMix(raiders, found, growth) {
 }
 
 // Bloom space (the creature expansion, §4): an infestation, not a navy. Its waves are the Bloom's own fighters, the
-// skimmers, and its fusions (fusion.js), which field the raider roles, fusionShare of its raider part in the sector's
-// raider mix (see bloomRaiders); and the existing creatures together whatever the field (BLOOM_CREATURES, each from its
-// sector as in a field's mix), the mix shift growing the creatures out of the skimmers', darts' and strafers' shares.
-// In a border the Bloom's raider groups are skimmer shoals and fusions at the same share (see planWaves).
+// skimmers, and its fusions (fusion.js), which field the raider roles (see bloomRaiders); and the existing creatures
+// together whatever the field (BLOOM_CREATURES, each from its sector as in a field's mix), grown out of the skimmers',
+// darts' and strafers' shares by INCURSION_CREATURES. The fusions' share of the raider part is flat in an incursion
+// (INCURSION_WAVES) and fusionShare in a border, where the Bloom's raider groups are skimmer shoals and fusions (see
+// planWaves).
 /**
  * The fusions' share of the Bloom's raider part in sector `s`, the skimmers' the rest: FUSION_SHARE at BORDER_FROM (the
  * first border), FUSION_STEP more each sector after it and less each before, from 0 to FUSION_MAX. (Measured: a
@@ -491,13 +493,14 @@ export const INCURSION_WAVES = {
 export const INCURSION_EARLY = 1.02; // bodies again before BORDER_FROM, or the Hegemony's step from sector 6 to 7 is 9%
 /**
  * What an unaligned pilot's border with the Bloom weighs of another border's: at 1 the Hegemony's read a kill time of
- * 2.01× of 2× at sector 12 (they fly it with no side's refit). Under 0.96 its waves' rounding leaves it whole.
+ * 2.01× of 2× at sector 12 (they fly it with no side's refit). Its waves' rounding leaves 0.97 and up as 1.
  */
 export const UNALIGNED_BLOOM_BORDER = 0.96;
 
 /**
  * Bloom space's `total` wave sizes in sector `s`, from `rng`: BLOOM_BODIES times a human side's sector's weight in all,
- * split over its waves unevenly, each its own wave's share swung by up to BLOOM_SWING either way (at least 1 each).
+ * times `scale` (the pilot's, see INCURSION_WAVES), split over its waves unevenly, each its own wave's share swung by
+ * up to BLOOM_SWING either way (at least 1 each).
  */
 function bloomSizes(rng, s, total, scale) {
   const even = Array.from({ length: total }, (_, w) => waveSize(s, w));
@@ -689,7 +692,7 @@ export function planWaves(rng, s, environment = null, {
 } = {}) {
   const bloom = bloomHeld(territory);
   const refill = you === 'bloom' && territory?.kind === 'border'; // a Bloom pilot's border: the creatures' room the navies', and fuller (see below)
-  const sized = bloom ? INCURSION_WAVES[you ?? 'unaligned'] ?? { bodies: 1, fusions: fusionShare(s) } : null; // a Bloom pilot's (the debug key alone sends one there)
+  const sized = bloom ? INCURSION_WAVES[you ?? 'unaligned'] ?? { bodies: 1, fusions: fusionShare(s) } : null; // the fallback a Bloom pilot's: the route sends none there
   const roles = bloom ? bloomMix(s, sized.fusions) : roleMix(s, refill ? null : environment, shift.creatures, waveSides(territory));
   const total = waveCount(s, { spaceWaves });
   const waves = [];
