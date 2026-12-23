@@ -6,9 +6,12 @@ import { Vector3 } from 'three';
 import { HELP, TRUST, WARN, mergeTrust, rescuer, trustAfter, trustOf } from '../src/sim/story.js';
 import { GUARD_TIME } from '../src/sim/ai.js';
 import { forwardOf } from '../src/sim/flight.js';
+import { CALLING, GUARDING, aceName, helpFoe, pilotMarks, rosterRows, wingLabel } from '../src/ui/hud.js';
+import { messageFor } from '../src/ui/messages.js';
+import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { squadronSim } from './handskit.js';
 import { DT, controls } from './simkit.js';
-import { flightOf } from './flightkit.js';
+import { flightOf, flightSim } from './flightkit.js';
 
 const of = (events, type) => events.filter((ev) => ev.type === type);
 const said = (events, what) => of(events, 'callout').filter((ev) => ev.what === what);
@@ -32,10 +35,10 @@ function at(sim, ahead, up = 0) {
 const steady = (sim) => { for (const w of sim.wing) if (w.flying) w.flying.traits = { ...w.flying.traits, nerve: 1 }; };
 
 /**
- * A squadron sector with no waves, `wing` mates in it, the first of them `w` at `hull` of theirs; `foe`, a dart held
- * still `off` over them, its guns and yours quiet. `hold` keeps them so for a step.
+ * A squadron sector with no waves, `wing` mates in it, the first of them `w` with `shield`; `foe`, a dart held still
+ * `off` over them, its guns and yours quiet. `hold` keeps them so for a step.
  */
-function trouble({ wing = 3, off = 150, hull = 0.4, seed = 1, trust = 0, role = 'dart' } = {}) {
+function trouble({ wing = 3, off = 150, shield = 0, seed = 1, trust = 0, role = 'dart' } = {}) {
   const sim = squadronSim({ wing, seed });
   sim.phaseTimer = Infinity;
   sim.invincible = true;
@@ -49,8 +52,7 @@ function trouble({ wing = 3, off = 150, hull = 0.4, seed = 1, trust = 0, role = 
     foe.flight.position.copy(w.flight.position).add(new Vector3(0, off, 0));
     foe.stun = 1;
   };
-  w.dmg.hull = hull * w.dmg.hullMax;
-  w.dmg.shield = 0;
+  w.dmg.shield = shield;
   return { sim, w, foe, hold };
 }
 /** One shot of `damage` at `ship`, from `source` (yours, or an enemy's), and the step it lands in: the events. */
@@ -58,7 +60,8 @@ function shot(sim, ship, { source = sim.player.id, owner = 'player', damage = 1,
   sim.projectiles.spawn({ pos: ship.flight.position.clone().add(new Vector3(0, ship.radius + 3, 0)), vel: new Vector3(0, -420, 0).add(ship.flight.velocity), damage, owner, life: 0.2, radius: 0.6, source });
   return step(sim, 3 * DT, each);
 }
-const call = (set, damage = 1) => shot(set.sim, set.w, { source: set.foe.id, owner: 'enemy', damage, each: set.hold });
+/** The mate hit by `foe`, and again. */
+const call = ({ sim, w, foe, hold }) => [1, 2].flatMap(() => shot(sim, w, { source: foe.id, owner: 'enemy', each: hold }));
 
 test('the numbers: trust stays from none to the most, a saved one is repaired, and who trusts you most comes, the nearest of equals', () => {
   assert.deepEqual([trustAfter(0, -1), trustAfter(0, 1), trustAfter(TRUST.most, 1), trustAfter(2, -1)], [0, 1, TRUST.most, 1]);
@@ -70,7 +73,7 @@ test('the numbers: trust stays from none to the most, a saved one is repaired, a
   assert.equal(rescuer([low]), undefined);
 });
 
-test('a squadmate hit under half hull by somebody near calls for help, their attacker is marked, and says so', () => {
+test('a squadmate whose shield is gone, hit in the hull and hit again by somebody near, calls for help, their attacker is marked, and says so', () => {
   const set = trouble(), { sim, w, foe } = set;
   const events = [...call(set), ...step(sim, 6, set.hold)];
   assert.deepEqual(of(events, 'helpCall').map(({ id, callsign, foe: on }) => [id, callsign, on]), [[w.id, w.callsign, foe.id]]);
@@ -81,8 +84,13 @@ test('a squadmate hit under half hull by somebody near calls for help, their att
   assert.equal(said(events, 'hurt').length, 0, 'the call is said in place of being hurt');
 });
 
-test('no call over half hull, from an attacker far off, from one breaking off, nor one a mate cannot get off them', () => {
-  for (const [name, set] of [['sound', trouble({ hull: 0.9 })], ['far', trouble({ off: HELP.near + 80 })]]) {
+test('no call with a shield up, at the first hit, from an attacker far off, from one breaking off, nor of nobody', () => {
+  const once = trouble();
+  assert.equal(of(shot(once.sim, once.w, { source: once.foe.id, owner: 'enemy', each: once.hold }), 'helpCall').length, 0, 'one hit');
+  step(once.sim, HELP.fresh + 0.5, once.hold);
+  once.w.dmg.shield = 0;
+  assert.equal(of(shot(once.sim, once.w, { source: once.foe.id, owner: 'enemy', each: once.hold }), 'helpCall').length, 0, 'one more, long after');
+  for (const [name, set] of [['shielded', trouble({ shield: 30 })], ['far', trouble({ off: HELP.near + 80 })]]) {
     const events = [...call(set), ...step(set.sim, 1, set.hold)];
     assert.equal(of(events, 'helpCall').length, 0, name);
     assert.equal(set.sim.aid.call, null, name);
@@ -97,12 +105,11 @@ test('no call over half hull, from an attacker far off, from one breaking off, n
 
 test('one call at a time, and one a mate a sector', () => {
   const set = trouble({ wing: 3 }), { sim, foe } = set, other = sim.wing.filter((m) => m.mate)[1];
-  other.dmg.hull = 0.4 * other.dmg.hullMax;
   other.dmg.shield = 0;
   call(set);
   assert.equal(sim.aid.call.w, set.w);
   foe.flight.position.copy(other.flight.position).add(new Vector3(0, 100, 0));
-  assert.equal(of(shot(sim, other, { source: foe.id, owner: 'enemy' }), 'helpCall').length, 0, 'one is open');
+  assert.equal(of(call({ ...set, w: other, hold: () => {} }), 'helpCall').length, 0, 'one is open');
   step(sim, HELP.time, set.hold);
   assert.equal(sim.aid.call, null);
   assert.equal(of(call(set), 'helpCall').length, 0, 'they have called here');
@@ -231,15 +238,16 @@ test('nobody comes who trusts you less, nor one breaking off or on their way out
 });
 
 /** A squadron sector with a dart `off` behind you, coming on, its guns quiet: `hold` flies it so. */
-function tail({ off = 300, mates = 2, seed = 1, reflexes = 0.5, behind = -1, up = 0, near = 100, closing = 30 } = {}) {
+function tail({ off = WARN.near - 5, mates = 2, seed = 1, reflexes = 0.5, behind = -1, up = 0, near = 100, closing = 30 } = {}) {
   const sim = squadronSim({ wing: Math.max(1, mates), mates, seed });
   sim.phaseTimer = Infinity;
   sim.invincible = true;
-  step(sim, 3);
+  step(sim, 10); // past the arrival's word
   for (const w of sim.wing) if (w.flying) w.flying.traits = { ...w.flying.traits, reflexes };
-  const foe = sim.spawnEnemy('dart', at(sim, behind * off, up));
+  const foe = sim.spawnEnemy('dart', at(sim, behind * off, up)), here = sim.player.flight.position.clone();
   const hold = () => {
     if (!foe.alive) return;
+    sim.player.flight.position.copy(here); // or a minute of this is out of the arena
     foe.stun = 1;
     foe.flight.position.copy(at(sim, behind * off, up));
     foe.flight.velocity.copy(sim.player.flight.velocity).addScaledVector(forwardOf(sim.player.flight.quaternion, new Vector3()), closing);
@@ -248,7 +256,7 @@ function tail({ off = 300, mates = 2, seed = 1, reflexes = 0.5, behind = -1, up 
   return { sim, foe, hold };
 }
 
-test('a mate near you warns you of the one closing on your tail, after their reflexes, one in 25 s', () => {
+test('a mate near you warns you of the one coming up on your tail, after their reflexes, and not again for a while', () => {
   for (const reflexes of [0, 0.5, 1]) {
     const { sim, foe, hold } = tail({ reflexes });
     let first = null;
@@ -266,7 +274,7 @@ test('a mate near you warns you of the one closing on your tail, after their ref
 
 test('no warning of one that is not a threat: ahead, abeam, far, drawing off, after another, just shot you; nor with no mate near', () => {
   const cases = {
-    ahead: tail({ behind: 1 }), abeam: tail({ behind: 0, up: 300 }), far: tail({ off: WARN.near + 60 }), 'drawing off': tail({ closing: -40 }),
+    ahead: tail({ behind: 1 }), abeam: tail({ behind: 0, up: 300 }), far: tail({ off: WARN.near + 60 }), 'drawing off': tail({ closing: -40 }), 'there already': tail({ off: 300 }),
     'no mate near': tail({ near: WARN.mate + 200 }), 'no named mate': tail({ mates: 0 }),
   };
   for (const [name, { sim, hold }] of Object.entries(cases)) assert.equal(of(step(sim, 4, hold), 'tailWarned').length, 0, name);
@@ -289,7 +297,7 @@ test('a named rival on your tail is warned of only while it is you they are afte
     step(sim, 2);
     const events = step(sim, 4, () => {
       hold();
-      e.flight.position.copy(at(sim, -300));
+      e.flight.position.copy(at(sim, 5 - WARN.near));
       e.flight.velocity.copy(sim.player.flight.velocity).addScaledVector(forwardOf(sim.player.flight.quaternion, new Vector3()), 30);
       e.mind.foe = after === 'you' ? sim.player : sim.wing[0];
       e.mind.think = 9;
@@ -305,22 +313,60 @@ const picture = (sim) => [sim.time, sim.score, ...[sim.player, ...sim.wing, ...s
 
 test('it is the same with the radio silent, the rescue too', () => {
   const flown = (silent) => {
-    const sim = squadronSim({ wing: 3, seed: 4 });
+    const { sim } = flightSim({ wing: 3, size: 3, seed: 6, side: 'compact' }), d = sim.player.dmg;
     if (silent) sim.radio.say = () => null;
     for (const w of sim.wing) if (w.mate) w.mate.trust = 3;
-    const seen = [], d = sim.player.dmg;
-    let marks = 0;
+    const seen = [], marks = {};
+    d.floor = 0.1;
     for (let i = 0; i < 60 / DT; i++) {
-      if (i === 25 / DT) d.hull = d.hullMax / 3 + 0.1;
-      if (d.hull < 0.2 * d.hullMax) d.hull = 0.3 * d.hullMax;
+      if (i > 10 / DT && !sim.player.perkUses.rescue) [d.shield, d.hull] = [0, d.hullMax / 3 + 0.1];
       sim.step(DT, controls(sim, { throttle: 0.5, fire: i % 90 < 45 }));
-      for (const ev of sim.drainEvents()) if (['helpCall', 'helped', 'rescue', 'tailWarned'].includes(ev.type)) marks++;
+      for (const ev of sim.drainEvents()) if (['helpCall', 'rescue', 'tailWarned'].includes(ev.type)) marks[ev.type] = (marks[ev.type] ?? 0) + 1;
       if (i % 30 === 0) seen.push(picture(sim));
     }
     return { seen, marks };
   };
   const loud = flown(false), quiet = flown(true);
-  assert.ok(loud.marks > 0, 'nothing happened to compare');
-  assert.equal(loud.marks, quiet.marks);
+  assert.deepEqual(Object.keys(loud.marks).sort(), ['helpCall', 'rescue', 'tailWarned'], 'something of each to compare');
+  assert.deepEqual(loud.marks, quiet.marks);
   assert.deepEqual(loud.seen, quiet.seen);
+});
+
+test('the marks: ON KITE over whoever is on the mate who called, rival, ace or plain; GUARDING beside the one who came', () => {
+  const kite = { callsign: 'KITE' }, dart = { id: 7, alive: true, role: 'dart' }, vise = { id: 8, alive: true, pilot: { callsign: 'VISE' }, order: { on: 'WREN' } };
+  const on = (foe, guard = null) => ({ enemies: [dart, vise], wing: [], freighters: [], aid: { call: foe && { w: kite, foe }, guard, warned: null } });
+  assert.equal(helpFoe(on(null)), null);
+  assert.deepEqual([helpFoe(on(dart)).ship, helpFoe(on(dart)).label], [dart, 'ON KITE']);
+  assert.equal(helpFoe(on(vise)), null, 'a named pilot’s own marker says it');
+  assert.deepEqual([on(dart), on(vise)].map((sim) => pilotMarks(sim)[0].label), ['VISE · ON WREN', 'VISE · ON KITE']);
+  const ace = { alive: true, ace: 'VEX' };
+  assert.equal(helpFoe({ ...on(ace) }), null);
+  assert.deepEqual([aceName(ace, on(ace)), aceName(ace, on(dart))], ['ACE VEX · ON KITE', 'ACE VEX']);
+  assert.equal(wingLabel(kite, 10, true).callsign, 'KITE · GUARDING YOU');
+});
+
+test('the roster says who is guarding you and who is calling', () => {
+  const set = trouble(), { sim, w } = set, other = sim.wing.filter((m) => m.mate)[1];
+  call(set);
+  sim.aid.guard = { w: other, until: sim.time + 5 };
+  const says = Object.fromEntries(rosterRows(sim).map((r) => [r.id, r.left]));
+  assert.deepEqual([says[w.id], says[other.id]], [CALLING, GUARDING]);
+});
+
+test('the one you are warned of is marked on the radar while the warning lasts, and nothing else is', () => {
+  const { sim, foe, hold } = tail({ reflexes: 1 });
+  step(sim, 1, hold);
+  assert.equal(sim.aid.warned.ship, foe);
+  const out = createBlips(), marked = () => out.slice(0, radarBlips(sim, sim.player.flight, [], out)).filter((b) => b.warned).length;
+  assert.equal(marked(), 1);
+  sim.aid.warned = null;
+  assert.equal(marked(), 0);
+});
+
+test('the news: an answered call by name with their trust, and a mate shot down for want of one', () => {
+  assert.equal(messageFor({ type: 'helped', id: 1, callsign: 'KITE', trust: 2 }, {}).news.text, 'YOU CAME FOR KITE · TRUST 2 OF 3');
+  const down = (more) => messageFor({ type: 'wingDown', id: 1, callsign: 'KITE', name: 'Ada Vale', how: 'burned', ...more }, {}).news.text;
+  assert.equal(down({}), 'KITE DOWN · ADA VALE · BURNING');
+  assert.equal(down({ unanswered: true }), 'KITE DOWN · ADA VALE · BURNING · NOBODY CAME');
+  for (const type of ['helpCall', 'rescue', 'tailWarned']) assert.equal(messageFor({ type, id: 1, callsign: 'KITE' }, {}), null, `${type} is said on the radio and marked`);
 });

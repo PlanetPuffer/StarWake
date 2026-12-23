@@ -42,6 +42,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 /* An enemy's edge arrow in its side mark (see sidemarks.js; amber where it has none), outlined red while it is about to hurt you. */
 .hud-svg .arrow { color: var(--hull); fill: currentColor; opacity: 0.85; }
 .hud-svg .arrow-danger { stroke: var(--danger); stroke-width: 2.5; stroke-linejoin: round; opacity: 1; }
+/* The one a squadmate has just warned you of, on your tail: pulsing amber here and on the radar. */
+.hud-svg .arrow-warned { fill: var(--hull); stroke: var(--ink); stroke-width: 1.5; opacity: 1; filter: drop-shadow(0 0 5px var(--hull)); animation: lock-blink 0.4s steps(2, jump-none) infinite; }
 .hud-svg .arrow-boss { fill: var(--danger); stroke: var(--ink); stroke-width: 1.5; opacity: 1; }
 /* The open warp gate: a cyan diamond with its distance in view, a cyan edge arrow out of it. */
 .hud-svg .arrow-gate { fill: var(--gate); opacity: 1; }
@@ -239,6 +241,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .radar-ship { fill: var(--hud); }
 .radar .blip { fill: currentColor; fill-rule: evenodd; }
 .radar .blip.homing { color: var(--danger); filter: drop-shadow(0 0 3px var(--danger)); animation: lock-blink 0.5s steps(2, jump-none) infinite; }
+.radar .blip.warned { fill: var(--hull); filter: drop-shadow(0 0 3px var(--hull)); animation: lock-blink 0.4s steps(2, jump-none) infinite; }
 .radar .blip.pinned { opacity: 0.45; }
 .radar .blip.hollow { fill: none; stroke: currentColor; stroke-width: 1.2; }
 .radar .radar-link { stroke: #5fd0ff; stroke-opacity: 0.4; stroke-width: 1.2; } /* a generator to its shield dome, in the dome's colour (render/domes.js DOME_COLOR) */

@@ -45,8 +45,8 @@ const PATHS = Object.values(SHAPES).flatMap(([d, reach]) => [false, true].flatMa
   const [body, r] = ring ? [d(RINGED) + RING[0], RING[1]] : [d(1), reach];
   return [-1, 0, 1].map((tick) => body + (tick === 0 ? '' : `M-1.2 ${tick > 0 ? -(r + 8) : r + 2.5}h2.4v5.5h-2.4Z`));
 }));
-/** A blip's classes by its look's bits: 1 homing (blinking red), 2 pinned (faded), 4 hollow (a hidden thing a scan shows). */
-const LOOKS = Array.from({ length: 8 }, (_, bits) => ['blip', bits & 1 && 'homing', bits & 2 && 'pinned', bits & 4 && 'hollow'].filter(Boolean).join(' '));
+/** A blip's classes by its look's bits: 1 homing (blinking red), 2 pinned (faded), 4 hollow (a hidden thing a scan shows), 8 warned (pulsing amber). */
+const LOOKS = Array.from({ length: 16 }, (_, bits) => ['blip', bits & 1 && 'homing', bits & 2 && 'pinned', bits & 4 && 'hollow', bits & 8 && 'warned'].filter(Boolean).join(' '));
 
 const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
 const node = (tag, attrs, parent) => {
@@ -123,7 +123,7 @@ export function createRadar(parent) {
         const key = pathKey(b.shape, b.ring, b.tick);
         if (key !== s.key) { s.key = key; s.path.setAttribute('d', PATHS[key]); }
         if (b.color !== s.color) { s.color = b.color; s.path.style.color = b.color === null ? '' : css(b.color); }
-        const look = (b.shape === 'homing' ? 1 : 0) | (b.pinned ? 2 : 0) | (b.hollow ? 4 : 0);
+        const look = (b.shape === 'homing' ? 1 : 0) | (b.pinned ? 2 : 0) | (b.hollow ? 4 : 0) | (b.warned ? 8 : 0);
         if (look !== s.look) { s.look = look; s.path.setAttribute('class', LOOKS[look]); }
         setAttr(s.path, 'transform', `translate(${(b.x * RIM).toFixed(1)},${(-b.y * RIM).toFixed(1)})`);
       }

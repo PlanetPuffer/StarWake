@@ -15,7 +15,7 @@ import { TWISTS } from '../sim/twists.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 import { BAY, ENGINE, NODE, STEPS, sectionOf, sectionWord, stepsOf } from '../sim/capitalraid.js';
 import { isSquadron } from '../sim/sectormix.js';
-import { NEMESIS } from '../sim/story.js';
+import { NEMESIS, TRUST } from '../sim/story.js';
 import { CALLS, nameOf } from '../sim/radio.js';
 import { HAIL_TIME, RIVAL_CALLS } from '../sim/voices/rivals.js';
 import { DEFEND_TIME } from '../sim/defend.js';
@@ -360,7 +360,7 @@ function callout(ev) {
 function downText(ev) {
   if (ev.falls >= NEMESIS.lives) return `${ev.callsign}, ${ev.title.toUpperCase()}, IS FINISHED`;
   const how = ev.falls ? `${ev.falls} OF ${NEMESIS.lives}` : { brokeUp: 'BROKE UP', gotOut: 'GOT OUT' }[ev.how] ?? 'BURNING';
-  return `${ev.callsign} DOWN · ${(ev.title ?? ev.name).toUpperCase()} · ${how}`;
+  return `${ev.callsign} DOWN · ${(ev.title ?? ev.name).toUpperCase()} · ${how}${ev.unanswered ? ' · NOBODY CAME' : ''}`;
 }
 
 /** A duel's end: the side that breaks says it in the centre, a draw in the news. */
@@ -465,6 +465,7 @@ export function messageFor(ev, sim) {
     case 'eliteArrive': return { news: news('bad', `ELITE ${encounterFacts(ev.role).name.toUpperCase()}`) };
     case 'pilotArrive': return pilotArrival(ev, sim);
     case 'oath': return { news: news(ev.foe ? 'bad' : 'good', `SWORN · ${ev.callsign} IS AFTER ${ev.to}`) };
+    case 'helped': return { news: news('good', `YOU CAME FOR ${ev.callsign} · TRUST ${ev.trust} OF ${TRUST.most}`) };
     case 'pilotPulls': return { news: news(ev.mine ? 'bad' : 'good', `${ev.callsign} PULLS OUT`, { key: `pulls ${ev.callsign}` }) };
     case 'flightBreaks': return sim.duel ? null : { centre: turning('THEY BREAK OFF') };
     case 'formUp': return { news: news('plain', 'WAVE DOWN · FORM UP, THEIR SQUADRON NEXT') };

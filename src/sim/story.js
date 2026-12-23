@@ -90,19 +90,20 @@ export const isTitle = (title) => KNOWN.includes(title);
 // A call for help, trust and the warning (§4.4, §4.5): their numbers and rules. aid.js flies them.
 
 /**
- * A squadmate calls for help under this share of their hull, the one who last hit them having done so within `fresh`
- * seconds and flying within `near`. You have `time` seconds to hit it; shot down sooner than `grace` after they called,
- * nobody could have come, and it costs you nothing.
+ * A squadmate calls for help with their shield gone and their hull hit, by one who had hit them within `fresh` seconds
+ * before and flies within `near`. (Not under half their hull, as the design had it: they are so in one squadron sector in
+ * forty, their hull hit in two of five.) You have `time` seconds to hit it; shot down sooner than `grace` after they
+ * called, nobody could have come, and it costs you nothing.
  */
-export const HELP = Object.freeze({ hull: 0.5, fresh: 3, near: 600, time: 12, grace: 4 });
+export const HELP = Object.freeze({ fresh: 3, near: 600, time: 12, grace: 4 });
 /** Trust is from 0 to `most`; from `comes` a mate comes for you, once a sector, and guards you for `guard` seconds. */
 export const TRUST = Object.freeze({ most: 3, comes: 2, guard: 8 });
 /**
- * A mate within `mate` of you warns you of an enemy after you that closes within `near`, more than `off` radians off your
- * nose: after up to `react` seconds by their reflexes, one warning in `every` seconds, looked for every `look`, its mark
- * up for `shown`.
+ * A mate within `mate` of you warns you of an enemy after you as it comes within `near`, more than `off` radians off your
+ * nose: after up to `react` seconds by their reflexes, looked for every `look`, its mark up for `shown`. One in `every`
+ * seconds: about two a sector, so it is worth a look (one in 25, as the design had it, is six or seven).
  */
-export const WARN = Object.freeze({ near: 400, off: (110 * Math.PI) / 180, mate: 600, react: 1.5, every: 25, look: 0.25, shown: 3 });
+export const WARN = Object.freeze({ near: 400, off: (110 * Math.PI) / 180, mate: 600, react: 1.5, every: 90, look: 0.25, shown: 3 });
 
 /** How far pilot `p` trusts you: 0 for one you have never answered. */
 export const trustOf = (p) => p.trust ?? 0;

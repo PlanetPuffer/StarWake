@@ -60,8 +60,11 @@ export function createAid(sim, { emit, callout, voices }) {
     const f = p.flight, d = _to.copy(e.flight.position).sub(f.position).length();
     return d > 1e-6 && d <= WARN.near && forwardOf(f.quaternion, _nose).dot(_to) < OFF * d;
   }
-  /** …and closing. */
-  const closing = (e) => _to.copy(p.flight.position).sub(e.flight.position).dot(_nose.copy(e.flight.velocity).sub(p.flight.velocity)) > 0;
+  /** …and has just come so near: a look ago it was not. One there already is no news, and has begun to fire: from here it is about two seconds till it does. */
+  function arrives(e) {
+    const d = _to.copy(p.flight.position).sub(e.flight.position).length();
+    return d + (WARN.look * _to.dot(_nose.copy(e.flight.velocity).sub(p.flight.velocity))) / d > WARN.near;
+  }
   /** The mate nearest you who could warn you, or null. */
   function lookout() {
     let best = null, near = WARN.mate;
@@ -82,27 +85,26 @@ export function createAid(sim, { emit, callout, voices }) {
       warnAt = sim.time;
       aid.warned = { ship: foe, until: sim.time + WARN.shown };
       emit({ type: 'tailWarned', id: foe.id, by: w.id });
-      say(1, () => !tailing(foe) || !flies(w) || Boolean(callout('warn', [w], { enemy: foe })));
+      say(2, () => !tailing(foe) || !flies(w) || Boolean(callout('warn', [w], { enemy: foe })));
     }
     if (seen || sim.time - warnAt < WARN.every || !reachable()) return;
     const w = lookout();
     if (!w) return;
     for (const e of sim.enemies) {
-      // One that has just shot you is no news.
-      if (!tailing(e) || !closing(e) || (e.id === sim.hurtYou.by && sim.time - sim.hurtYou.at <= GUARD_TIME)) continue;
+      if (!tailing(e) || !arrives(e) || (e.id === sim.hurtYou.by && sim.time - sim.hurtYou.at <= GUARD_TIME)) continue;
       seen = { foe: e, w, at: sim.time + WARN.react * (1 - w.flying.traits.reflexes) };
       return;
     }
   }
 
   return {
-    /** Mate `w` has taken a hit from ship `source` (-1: none) and still flies: whether they call for help. */
+    /** Mate `w` has taken a hit from ship `source` (-1: none) and still flies, `w.attacker` who hit them before it: whether they call for help. */
     hit(w, source) {
       const called = p.perkUses.called ?? [];
       if (aid.call || w.mate.reserve || called.includes(w.mate.id) || !flies(w) || !reachable()) return false;
-      if (w.dmg.hull >= HELP.hull * w.dmg.hullMax || w.pilot.breakT > 0 || (nerveGone(w) && homeOf(sim) === p)) return false; // breaking off says it for them
-      const by = source >= 0 ? source : sim.time - w.attackedAt <= HELP.fresh ? w.attacker : -1;
-      const foe = sim.enemies.find((e) => e.id === by);
+      if (w.dmg.shield > 0 || w.dmg.hull >= w.dmg.hullMax || w.pilot.breakT > 0 || (nerveGone(w) && homeOf(sim) === p)) return false; // breaking off says it for them
+      if (source !== w.attacker || sim.time - w.attackedAt > HELP.fresh) return false; // one hit is not yet trouble
+      const foe = sim.enemies.find((e) => e.id === source);
       if (!foe || !flier(foe) || gap(foe, w) > HELP.near) return false;
       const call = { w, foe, at: sim.time, until: sim.time + HELP.time };
       aid.call = call;

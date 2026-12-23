@@ -65,6 +65,10 @@ function moment(ev) {
     case 'playerDestroyed': return 'you are shot down';
     case 'pilotDown': return `rival ${ev.callsign} is shot down`;
     case 'sectorClear': return 'sector clear';
+    case 'helpCall': return `${ev.callsign} calls for help`;
+    case 'helped': return `you answer ${ev.callsign}: trust ${ev.trust}`;
+    case 'rescue': return `${ev.callsign} comes for you`;
+    case 'tailWarned': return 'you are warned';
     default: return null;
   }
 }

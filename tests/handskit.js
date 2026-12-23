@@ -33,10 +33,11 @@ export const HANDS = Object.freeze({
   good: Object.freeze({ level: 5, wander: 0.5, lag: 0.06, cone: 12, reach: 600 }),
 });
 const PASS_NEAR = 70, PASS_TIME = 1.4; // they fly on past a foe this close, for this long
+const HEARD = 1;
 const KEEP = 0.4;                      // and keep the foe they are on unless another is this much nearer
 
-/** The controls of a shooting hand, a step at a time: `(sim) => controls`. `seed` its wander. */
-export function shooter({ wander, lag, cone, reach }, seed) {
+/** The controls of a shooting hand, a step at a time: `(sim) => controls`. `seed` its wander; `helps`: they turn to whoever is on a mate who calls (aid.js), HEARD seconds after the call. */
+export function shooter({ wander, lag, cone, reach }, seed, { helps = false } = {}) {
   const rng = createRng(seed).fork('hands'), phase = Array.from({ length: 4 }, () => rng.range(0, Math.PI * 2));
   const aim = new Vector3(), want = new Vector3(), rel = new Vector3(), nose = new Vector3(), right = new Vector3(), up = new Vector3();
   let foe = null, pass = 0, started = false;
@@ -47,7 +48,9 @@ export function shooter({ wander, lag, cone, reach }, seed) {
     if (foe?.latch?.host === p) foe = null; // they cannot shoot what rides their own hull: they boost to shake it off
     const ridden = sim.enemies.some((e) => e.alive && e.latch?.host === p);
     for (const e of sim.enemies) if (targetable(e) && !e.friendly && e.latch?.host !== p && dist(e) < nearD) [near, nearD] = [e, dist(e)];
-    if (near && (!foe || nearD < KEEP * dist(foe))) foe = near;
+    const call = helps && sim.aid.call;
+    if (call && targetable(call.foe) && t - call.at >= HEARD) foe = call.foe;
+    else if (near && (!foe || nearD < KEEP * dist(foe))) foe = near;
     if (!foe) return controls(sim, { throttle: 0.5, boost: ridden });
     const d = dist(foe);
     if (p.hasLead && p.target === foe) want.copy(p.lead);
