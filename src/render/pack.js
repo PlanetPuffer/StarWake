@@ -92,7 +92,8 @@ export function createPackView(scene, size) {
           continue;
         }
         _pos.lerpVectors(d.prev, d.pos, alpha);
-        if (d.target) _dir.copy(d.target.flight.position).sub(_pos);
+        const facing = d.target ?? d.mark; // a drone on Picket fires from your ring
+        if (facing) _dir.copy(facing.flight.position).sub(_pos);
         else _dir.copy(d.vel);
         if (_dir.lengthSq() > 1) _q.setFromUnitVectors(NOSE, _dir.normalize());
         else _q.copy(player.flight.quaternion);

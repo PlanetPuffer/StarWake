@@ -1902,7 +1902,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The Shepherd (side ships PR 1)
 
-- The Shepherd gains mastery with no perks to choose until PR 2, and the dock says nothing of it.
 - The drones' trails keep a point a frame, so they are half as long at 120 Hz.
 - **A drone aims with no hand's error** (it leads as `stepDrone` does), so its damage was cut under the design's 5.5 to
   keep the pack's share down. A spread on its aim would let the bolt hit harder and look less exact.
@@ -1910,6 +1909,14 @@ it), and add new deferred findings here in the PR that defers them.
 - **The drones fly through rocks and structures** (the design's ruling); not looked at in a city or the ring fort.
 - **The model's pack term is not what the sim lands** (the model's gun lands every shot); the sim share is measured by
   `node tests/tools/sideships.mjs sim` and no test holds it.
+
+## The Shepherd's perks (side ships PR 2)
+
+- **No test holds the sim's lift of a perk**: `node tests/tools/sideships.mjs sim --perks` measures it, and the model's
+  `PACK_PERKS` (curvekit.js) is set from it by hand. A change to how the pack picks should be measured again.
+- **At a boss a taught pack lands 1.2 to 1.8 times the plain one** in the sim: the costs were set in waves and squadron
+  sectors. Picket on its own, before rank 2, stays a fifth over the model there too.
+- **Pack tactics' breaking off saves few drones**: as many are out without it.
 
 ## Boss offence PR 5 (the ringfort, damage past sector 6)
 

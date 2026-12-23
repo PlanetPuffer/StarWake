@@ -619,7 +619,8 @@ export const SPREAD_LANDED = 0.5;
  * sprayer's), `extra`, its second item in place of the seeker (`{ kind, own, seeker }`: the item's kind and sustained
  * damage per second, and the seeker's, which armedCost turns each into your gun's work), `refract` with `shieldShare` (see armedCost), and
  * `ability`, the side ability fitted at `level` (none unless given: see the abilities' model above), as `{ id, st, duty,
- * cycle }` (its numbers, the share of its cycle it runs, and its cycle).
+ * cycle }` (its numbers, the share of its cycle it runs, and its cycle); `auto`, what fires by itself, and `taken`, what
+ * a side ship's perks leave of what lands on you.
  */
 export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, ship: flown = 'wayfarer', perks = [], flat = false, landed = null, gain = atLevel(BREACH_GAIN.l1, BREACH_GAIN.l5, level) } = {}) {
   const tracks = { hull: level, engines: level, boost: level, [SHIPS[flown].signature]: level, rate: guns, range: guns, damage: guns };
@@ -650,6 +651,7 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
     refract: sh.returnShare * ship.kinds.energy, shieldShare: capacity / hull,
     breach: missile.breachFactor ? { gain, factor: missile.breachFactor } : null,
     ability: ability && abilityOf(ability, level),
+    taken: ship.pack ? packTaken(ship.pack) : 1,
     auto: [...(ship.pack ? [{ kind: 'energy', dps: packDps(ship) }] : []), ...(ship.turrets ? batteryDps(ship) : [])], // a side ship's guns that fire by themselves, beside yours
   };
 }
@@ -664,7 +666,24 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
  */
 export const PACK = { worth: 5, lands: 0.3, up: 0.85 }; // an object so tests/tools/sideships.mjs can try others
 /** A pack's damage a second (`ship` a shipStats record with one): energy, with the ship's lean, as your shots. */
-export const packDps = (ship) => ship.pack.count * DRONE.rate * PACK.worth * DRONE.damage * ship.pack.damage * ship.kinds.energy * PACK.lands * PACK.up;
+export function packDps(ship) {
+  const lift = (k) => learned(ship.pack).reduce((n, l) => n * (l[k] ?? 1), 1);
+  return ship.pack.count * DRONE.rate * PACK.worth * DRONE.damage * ship.pack.damage * ship.kinds.energy * PACK.lands * lift('lands') * PACK.up * lift('up');
+}
+/**
+ * What each of the Shepherd's perks is worth in the model (the side ships design, §10), as times on what its pack
+ * `lands`, on the share of it out (`up`) and on what lands on you (`taken`); its cost is in the ship's own record.
+ * `lands` was set from the sim (`node tests/tools/sideships.mjs sim --perks`): a pack that fights on while you do not
+ * fire lands one and a half to nearly four times as much beside your gun, so each perk's cost in damage was raised
+ * until the two together come to about what the design gave the perk. `up` and `taken` are the design's own: in the
+ * sim about as many drones are out with the perks as without, and about as much lands on you.
+ */
+export const PACK_PERKS = {
+  finish: { lands: 1.74, up: 0.83 / 0.85 }, picket: { lands: 2.12, taken: 0.99 }, guard: { lands: 1.35, taken: 0.985 }, hunt: { lands: 1.39 },
+  mind: { lands: 1.36, taken: 0.99 }, tactics: { lands: 1.12, up: 1.04 },
+};
+const learned = (pack) => Object.entries(PACK_PERKS).filter(([k]) => pack[k]).map(([, l]) => l);
+const packTaken = (pack) => learned(pack).reduce((n, l) => n * (l.taken ?? 1), 1);
 /**
  * The Ironclad's batteries as the model takes them (the side ships design, §10): a slug and a shell `worth` so many
  * times the game's own (sim/batteries.js FLANK, so a change to those moves every band the ship is held to), the share
@@ -790,7 +809,8 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
   const dps = gun * ab.gun + inKind(player.burn.kind, player.burn.dps) + extra + inKind('energy', returned) + inKind(ab.strikeKind, ab.strike, ab.ships ? 1 : undefined);
   const raised = breachGain(player.breach);
   const c = cost(s, { ...player, dps: dps + gun * ab.gun * (raised.waves - 1), bossDps: dps * raised.boss }, { waves, boss: held?.finale ? 0 : bossOf(s, player.kind) }); // a boss-less sector's (see sectorWaves) has none
-  return ab.taken === 1 ? c : { ...c, attrition: c.attrition * ab.taken };
+  const taken = ab.taken * (player.taken ?? 1);
+  return taken === 1 ? c : { ...c, attrition: c.attrition * taken };
 }
 
 /** What a breaching missile (see pilot's `breach`) multiplies your gun by, on the waves and on a boss (see BREACH_GAIN). */
