@@ -139,9 +139,8 @@ export const REGROWN_AT = Object.freeze([0, 1, 2, 3].flatMap((w) => [[w, w], [w,
 export function regrowBands(attacker) {
   const held = heldAt(`home-${attacker}`).find((h) => h.mix.capital);
   for (const brood of MIXES) {
-    test(`the bands hold at home, ${attacker} attacking, with a brood of ${brood.join(' ')}, one fallen and bought back in the same wave`, () => {
+    test(`at home, ${attacker} attacking, a brood of ${brood.join(' ')}, one fallen: every band holds with it bought back at once, and a wave later all but the ceilings the fall alone breaks, which it eases`, () => {
       forget(); // a brood's plans are its own, and a heap holds only so many
-      const base = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
       for (const [fit, lift, stock, maxed, gunned] of fits()) for (const lost of new Set(brood)) for (const presence of [1, REGROWN_PRESENCE]) {
         const [boss, fin] = [held, finaleOf(held)].map((h) => {
           const of = (s, player) => regrownIn(s, player, h, { brood, lost, presence }, lift);
@@ -151,11 +150,11 @@ export function regrowBands(attacker) {
           const when = ({ of }, till = back) => of.map((r) => ({ s: r.s, stock: r.stock(fell, till), maxed: r.maxed(fell, till) }));
           const late = back > fell;
           try {
-            holdsShapes(when(boss), boss.gunned(fell, back), when(fin), fin.gunned(fell, back), base, 6, { ceilings: late ? false : BANDS });
+            holdsShapes(when(boss), boss.gunned(fell, back), when(fin), fin.gunned(fell, back), ref, 6, { ceilings: late ? false : BANDS });
             if (late) {
               const never = when(boss, Infinity);
               for (const { s, maxed } of when(boss)) for (const of of ['attrition', 'killTime']) {
-                const ceiling = (s <= BANDS.clear.last ? BANDS.clear : BANDS.deep)[of] * base[of];
+                const ceiling = (s <= BANDS.clear.last ? BANDS.clear : BANDS.deep)[of] * ref[of];
                 assert.ok(maxed[of] <= Math.max(ceiling, never[s - 1].maxed[of]), `sector ${s}: ${of} past its ceiling, and past the fall's own without a refill`);
               }
             }

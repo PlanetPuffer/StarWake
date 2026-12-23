@@ -135,7 +135,7 @@ export function orderPrice(sim, id, who = null) {
  * true, run }`, the run with its price paid, or `{ ok: false, reason }`: bayorders.js's (its `status`) or 'credits'.
  */
 export function orderAboard(run, sim, progress, id, way, who = null) {
-  const reason = sim.orderStatus()?.orders[id].reason ?? null, price = orderPrice(sim, id, who);
+  const reason = sim.orderStatus()?.orders[id]?.reason ?? null, price = orderPrice(sim, id, who);
   if (reason) return { ok: false, reason };
   if (price === null || !affords(run, sim, progress, price)) return { ok: false, reason: price === null ? 'late' : 'credits' };
   return sim.send(id, way, price, who) ? { ok: true, run: pay(run, price) } : { ok: false, reason: 'late' };

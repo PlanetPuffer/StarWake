@@ -2,7 +2,7 @@
 // back at once, the same creature, a hatchling; its price, its refusals, its refund, and what becomes of it after.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { broodShy } from '../src/sim/brood.js';
+import { BROOD_KINDS, broodShy } from '../src/sim/brood.js';
 import { LIFT_AFTER, SOLD } from '../src/sim/bayorders.js';
 import { bayModel, docksOf, inBay, orderAboard, orderPrice } from '../src/sim/landing.js';
 import { mergeProgress, startingProgress } from '../src/sim/progress.js';
@@ -16,8 +16,8 @@ import { DT, controls, run } from './simkit.js';
 
 const NAMES = ['Thresh', 'Sisk', 'Vael', 'Mott'];
 /** A run in a Bloom pilot's home sector with the Hive-ark, `n` grown creatures flying (no brood at 0). */
-function homeRun({ n = 2, sector = 8, seed = 3, xp = 6, attacker = 'compact', regrowth } = {}) {
-  const { members, slots } = broodAt('regular', n, 8, ['veilwing', 'skimmer', 'needlefin', 'mimic']);
+function homeRun({ n = 2, kinds = ['veilwing', 'skimmer', 'needlefin', 'mimic'], sector = 8, seed = 3, xp = 6, attacker = 'compact', regrowth } = {}) {
+  const { members, slots } = broodAt('regular', n, 8, kinds);
   const brood = n > 0 ? { slots, members: members.map((m, i) => ({ ...m, name: NAMES[i], xp, hide: 3, ...(regrowth ? { regrowth } : {}) })) } : null;
   return {
     ...createRun(seed, [], 'wayfarer', 'bloom', {}, null, [], [], '', null, brood),
@@ -86,13 +86,14 @@ test('the fallen one comes out of the maw 2 s after the press: the same creature
 });
 
 test('every kind gets out unhurt, at a sector that is under way', () => {
-  for (const [i, name] of NAMES.entries()) {
-    const sim = aboard({ n: 4, seed: 5 + i }, [name]);
+  for (const [i, kind] of BROOD_KINDS.entries()) {
+    const [name] = NAMES, sim = aboard({ n: 4, seed: 5 + i, kinds: [kind] }, [name]);
     assert.ok(send(sim, 'regrow'));
     calm(sim, LIFT_AFTER + 5);
     const w = named(sim, name);
-    assert.ok(w && !w.lift, `${w?.brood.kind} is out`);
-    assert.equal(w.dmg.hull, w.dmg.hullMax, w.brood.kind);
+    assert.ok(w && !w.lift, `${kind} is out`);
+    assert.equal(w.brood.kind, kind);
+    assert.equal(w.dmg.hull, w.dmg.hullMax, kind);
   }
 });
 
@@ -150,10 +151,10 @@ test('the enemy does not answer: no ship more to come, no room more on the field
 });
 
 test('a refill spits and draws fire as one of the brood that arrived', () => {
-  const sim = aboard({ n: 4 }), volley = (w) => w.brood.shy;
+  const sim = aboard({ n: 4 }), shyOf = (w) => w.brood.shy;
   send(sim, 'regrow');
   calm(sim, 4);
-  assert.deepEqual(flying(sim).map(volley), Array(4).fill(broodShy(4)));
+  assert.deepEqual(flying(sim).map(shyOf), Array(4).fill(broodShy(4)));
   const fresh = homeSim(homeRun({ n: 4, xp: 0 }));
   assert.equal(named(sim, 'Thresh').gun.damage, named(fresh, 'Thresh').gun.damage, 'a hatchling of four');
 });
@@ -251,4 +252,18 @@ test('dying or leaving after buying keeps it, through the bank and a save', () =
   const banked = endRun(r, sim, { ...startingProgress(3), side: 'bloom' }).progress;
   const read = mergeProgress(JSON.parse(JSON.stringify(banked)), 3).brood;
   assert.deepEqual(read.map((m) => [m.name, m.regrow, m.xp]), [['Thresh', 0, 0], ['Sisk', 3, 0]]);
+});
+
+test('ending the run with it still in the maw pays the price back, and it regrows as always', () => {
+  const r = homeRun(), sim = homeSim(r), progress = { ...startingProgress(3), side: 'bloom', credits: 5000 };
+  land(sim);
+  fell(sim, named(sim, 'Thresh'));
+  const unsold = endRun(r, sim, progress).progress.credits;
+  const sold = orderAboard(r, sim, progress, 'regrow', 'with');
+  assert.ok(sold.ok && sold.run.spent > 0);
+  calm(sim, 1);
+  const banked = endRun(sold.run, sim, progress);
+  assert.equal(banked.progress.credits, unsold);
+  assert.equal(banked.summary.spent, 0);
+  assert.equal(banked.progress.brood.find((m) => m.name === 'Thresh').regrow, 3);
 });

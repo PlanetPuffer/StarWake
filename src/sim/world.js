@@ -1304,6 +1304,10 @@ export function createSim({
     send(id, way, price, who) {
       return orders?.send(id, way, price, who) ?? false;
     },
+    /** What was paid for orders still inside your capital, owed back if the run ends now (see bayorders.js). */
+    ordersOwed() {
+      return orders?.owed() ?? 0;
+    },
     /** Send the rescue shuttle for the pod of ship `id`, `price` paid (see rescue.js): whether it was. */
     fetchPod(id, price) {
       const pod = rescue.canFetch(id), sent = Boolean(pod) && orders.sendShuttle(pod, price);

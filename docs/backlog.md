@@ -2062,6 +2062,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Hive-ark, PR 2
 
+- **A fall is outside the bands**: a home sector the Hegemony attacks, one of a brood of one or two lost early and never back,
+  models at up to 110% of the attrition ceiling (`broodmargins.mjs --regrow never`). Older than Regrow, which eases it.
+- **Regrow's bands know one fall**: two fallen with one bought, or a second fall after the refill, are not modelled.
 - The home ark's skimmers fire seldom: they fly as darts do, and break off before most shots at a slow mover.
 - The home ark's sacs do not show a skimmer budding before it leaves.
 

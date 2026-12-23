@@ -91,7 +91,8 @@ Rulings:
 
 `tests/broodregrow-compact.test.js` and `-hegemony.test.js`: every fit, every brood of one to four, each stage in it lost, a
 fall as each of the four waves starts, back at once or as that wave ends, the ark there, with the brood's fire as measured and 10%
-higher. No limit was loosened, and the creature needed no weakening.
+higher. Back at once, every band holds. Back later, one does not, the attrition ceiling with the Hegemony attacking, and the
+fall breaks it, not the refill. The bands' numbers are as they were, and the creature needed no weakening.
 
 | With the ark, the worst of all | Limit | Compact attacking | Hegemony attacking |
 |---|---|---|---|
@@ -107,7 +108,8 @@ higher. No limit was loosened, and the creature needed no weakening.
 the start and never back is the worst of it. The waves are sized for a brood that lives, and its measured fire already counts
 an ordinary sector's falls, so a certain fall on top counts them twice. So for a creature back only as the wave ends, the
 tests hold every other band, and ask of each ceiling that it holds or that the refill leaves the sector no harder than the
-fall did. It always does: a refill only takes attrition down.
+fall did. It always does: a refill only takes attrition down. **For the owner to know**: "at once" is sooner than any pilot can
+land, so a real refill is always part way to the later case. Making the creature weaker or later would only raise the figure.
 
 **What a refill does in flight** (`tests/tools/regrowth.mjs`: 288 home sectors a brood, average and good scripted hands,
 sectors 5, 8 and 12, both navies, with nothing bought and with Regrow the moment one falls, sooner than any pilot could land). One
@@ -123,4 +125,8 @@ in six lone creatures falls, 0.2 to 0.4 of a creature a sector with more. In the
 The damage you take a second is within 8% either way. Against the average sector with nothing bought, a sector with a refill keeps the brood
 out 1.01 to 1.09 times as long: the 10% more fire the bands are held with covers it.
 
-**The navies' bays play as before**: `simtrace` against main `ffa862a`, 81 of 81 fights the same to the last bit.
+**The navies' bays play as before**: `simtrace` against main `ffa862a`, to the last bit: its 81 fights, and six new ones where
+ships are sent out from the bay (both navies, squadron defences and fleet battles, every order).
+
+**Fixed on the way, for both sides**: a run ended with an order still inside (End run, or the page closed, within seconds of the
+press) kept the price. `endRun` now pays back what never left.

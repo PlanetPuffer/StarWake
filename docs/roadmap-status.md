@@ -292,7 +292,9 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   Hegemony (the cloak module it replaces: 0.797 and 0.849, which the model had never counted). The dark alone could not
   mend it: the Compact's is at 0.984 with no dark at all. Fire rate 1.15 to 0.97 would have held every band for both.
 - *The brood shop (`2026-12-23-brood-shop-design.md`)*: decided, "Sure sell only regrow", and built in PR #PRNUM, not merged: the maw sells
-  Regrow, 300 base; the skimmers and the elder are dropped.
+  Regrow, 300 base; the skimmers and the elder are dropped. Found while measuring it: with the Hegemony attacking your home, one
+  creature of a small brood lost early and not bought back already takes attrition to 110% of its ceiling in the model (a refill
+  lowers it). Accept it, as a fall is meant to hurt (the pick), or size those waves for a brood that loses one.
 - *Hired pilots and the shuttle (#355, merged)*: 350, 500 and 800 by tier, the shuttle 300. One pilot does not show in a fleet
   battle's margin, and the shuttle came home in 89 of 89 probe flights: is it too safe, and are the prices right.
 - *A Bloom pilot's own ground (#354, merged)*: undefended, the first nest burns at about 70 s and the last at about 153: does

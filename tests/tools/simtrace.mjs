@@ -22,12 +22,12 @@ if (!other) throw new Error('usage: node tests/tools/simtrace.mjs <other checkou
 /** The sim, kits and pilot of the checkout at `root`. */
 async function load(root) {
   const m = (p) => import(pathToFileURL(join(root, p)).href);
-  const [bench, simkit, bosskit, hands, rivals, run, world, territory, loadout, progress] = await Promise.all([
-    'tests/benchkit.js', 'tests/simkit.js', 'tests/bosskit.js', 'tests/handskit.js', 'tests/rivalkit.js', 'src/sim/run.js',
+  const [bench, simkit, bosskit, hands, rivals, bay, run, world, territory, loadout, progress] = await Promise.all([
+    'tests/benchkit.js', 'tests/simkit.js', 'tests/bosskit.js', 'tests/handskit.js', 'tests/rivalkit.js', 'tests/baykit.js', 'src/sim/run.js',
     'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js'].map(m));
   const { newWar, castFor } = await m('src/sim/campaign.js');
   const rivalKit = (seed) => castFor(newWar(seed).campaign, 'compact')[0].kit; // a rival's kit, as a war deals one
-  return { bench, simkit, bosskit, hands, rivals, rivalKit, run, world, territory, loadout, progress };
+  return { bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress };
 }
 
 /**
@@ -132,6 +132,22 @@ add('fleet battle', (k, seed) => k.bench.fleetBattle({ seed }));
 // The Shepherd with none of its perks: the pack at home, on what you fire at and shot down.
 for (const wing of [0, 3]) for (const number of [4, 12]) add(`shepherd ${number} wing ${wing}`, (k, seed) => k.hands.squadronSim({ hull: 'shepherd', number, wing, level: 3, seed }));
 for (const side of ['compact', 'hegemony']) add(`your squadron ${side}`, (k, seed) => k.bench.yourSquadron({ seed, side }));
+
+// Ships sent out from your capital's bay (bayorders.js), in a squadron defence and a fleet battle, and the fight after.
+for (const side of ['compact', 'hegemony']) {
+  for (const buys of [['fighters', 'elite'], ['pilot', 'fighters'], ['elite', 'bombers', 'pilot']]) {
+    const battle = buys.includes('bombers');
+    add(`bay orders ${side} ${buys.join(' ')}`, (k, seed) => {
+      const hires = k.bay.toHire(side, ['regular']);
+      const sim = battle ? k.bay.battle({ side, rank: 6, seed, hires }) : k.bay.squadron({ side, wing: 1, rank: 6, seed, hires });
+      sim.player.landing = { phase: 'aboard', bay: sim.home.cap.plan.bays[0] }; // aboard only to order: a moving hull is not landed on for every seed
+      if (!battle) sim.phaseTimer = 1; // the kit holds the waves off
+      for (const id of buys) if (!k.bay.send(sim, id, 'attack', id === 'pilot' ? hires[0].id : null)) throw new Error(`${id} was not sent`);
+      sim.player.landing = null;
+      return sim;
+    });
+  }
+}
 
 /** A number to the last bit, -0 and NaN included. */
 const num = (v) => (Object.is(v, -0) ? '-0' : String(v));

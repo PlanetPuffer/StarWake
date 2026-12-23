@@ -226,6 +226,9 @@ export function createOrders(sim, { mix, rng, hires = [], hooks }) {
       if (refund > 0) hooks.emit({ type: 'orderRefunded', amount: refund });
     },
 
+    /** What was paid for the ships still inside, owed back should the run end now (a won fight's shuttle has still done its work: see rescue.js). */
+    owed: () => queue.reduce((n, q) => n + (sim.cleared && q.order.id === 'shuttle' ? 0 : q.share), 0),
+
     /** The wing's places the ships still inside hold, and their callsigns and spots. */
     waiting: () => waiting().map((q) => q.spec),
   };
