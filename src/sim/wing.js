@@ -467,6 +467,7 @@ const UP = new Vector3(0, 1, 0);
  */
 function rivalPoint(w, sim, out) {
   const t = quarry(w, sim).position;
+  if (w.rally) return out.copy(w.rally); // falling back in a duel (see rivalsquad.js)
   if (w.mind.doing === 'hold') return out.copy(w.flight.position).sub(t).setLength(HOLD_RANGE).applyAxisAngle(UP, HOLD_AHEAD).add(t);
   if (w.mind.doing !== 'break') return out.copy(t);
   out.copy(w.flight.position).sub(t);
@@ -641,13 +642,14 @@ export function wingControls(w, sim, dt) {
     goal = { position: e.flight.position, reach: e.radius, floor: LOW_CLEARANCE };
   } else {
     const rival = w.role === 'rival';
-    const at = rival ? rivalPoint(w, sim, _spot) : w.leaving ? fleePoint(w, sim, _spot) : spotPoint(w, sim, _spot);
+    const at = rival ? rivalPoint(w, sim, _spot) : w.rally ?? (w.leaving ? fleePoint(w, sim, _spot) : spotPoint(w, sim, _spot));
     const to = _a.copy(at).sub(f.position), d = to.length();
     if (d > 1e-6) to.divideScalar(d);
     else to.copy(_fwd);
     const steer = steerFor(w, sim, to);
-    const want = rival || w.leaving ? p.maxSpeed : homeOf(sim).flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
-    const e = rival || w.leaving ? null : crossing(w, sim, reach); // a rival fires only on what they fight
+    const away = rival || w.leaving || Boolean(w.rally);
+    const want = away ? p.maxSpeed : homeOf(sim).flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
+    const e = away ? null : crossing(w, sim, reach); // a rival fires only on what they fight
     c = {
       ...steer, throttle: throttleFor(f, p, want), boost: d > (w.mind.duty ? CLOSE_FAR : BOOST_FAR) && _fwd.angleTo(to) < BOOST_CONE,
       fire: e !== null, aim: e ? _fwd.clone() : null,

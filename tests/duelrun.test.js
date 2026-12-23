@@ -1,5 +1,6 @@
 // The squadron duel on the route and in the war's books (the squadron duel design, §4 and §4.2): the card, its spacing,
 // what a sector flown does to the run, the front and the pilots. What happens in the sector is tests/duelsim.test.js's.
+import { DUEL_NERVE } from '../src/sim/duel.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MOVES, bankWar, castFor, newWar, tallySector } from '../src/sim/campaign.js';
@@ -117,12 +118,12 @@ test('the bars say who is left on each side and how near each is to breaking', a
   const { duelBars, phaseLabel } = await import('../src/ui/hud.js');
   const mate = (id) => ({ id, callsign: id.toUpperCase() });
   const ship = (id, more) => ({ id, alive: true, ...more });
-  const side = (ids, over = {}) => ({ size: ids.length, nerve: ids.length, broken: false, leaving: new Map(), out: new Set(), ...over });
+  const side = (ids, over = {}) => ({ rules: DUEL_NERVE, size: ids.length, nerve: ids.length, broken: false, leaving: new Map(), out: new Set(), fallen: new Map(), ...over });
   const s = {
     phase: 'duel', phaseTimer: 0, enemies: [], wing: [ship(1, { mate: mate('a') }), ship(2, { mate: mate('b'), leaving: true })],
     duel: {
       over: null, mates: ['a', 'b', 'c'].map(mate), foes: ['x', 'y', 'z'].map(mate),
-      ours: side(['a', 'b', 'c'], { nerve: 1.5 }), theirs: side([7, 8, 9]),
+      ours: side(['a', 'b', 'c'], { nerve: 1 }), theirs: side([7, 8, 9]),
       squad: { ships: [ship(7), ship(8, { alive: false }), ship(9)] },
     },
   };
@@ -130,12 +131,23 @@ test('the bars say who is left on each side and how near each is to breaking', a
   assert.deepEqual(bars.ours.pilots.map((p) => [p.name, p.state]), [['A', 'in'], ['B', 'leaving'], ['C', 'gone']]);
   assert.deepEqual(bars.theirs.pilots.map((p) => p.state), ['in', 'gone', 'in']);
   assert.equal(bars.ours.state, '1 LEFT · NEAR BREAKING');
-  assert.equal(bars.ours.hull, 0.5);
+  assert.equal(bars.ours.hull, 1 / 3);
+  assert.equal(bars.ours.mark, 0, 'where it breaks: with nobody left');
+  s.duel.ours.fallen.set('a', { left: 3, hull: 0.2 });
+  assert.equal(duelBars(s).ours.pilots[0].state, 'back');
+  assert.equal(duelBars(s).ours.state, '1 LEFT · NEAR BREAKING', 'one fallen back is still in it');
+  s.duel.ours.fallen.clear();
   assert.equal(bars.theirs.state, '2 LEFT');
   assert.equal(phaseLabel(s), 'BREAK THEIR SQUADRON · 2 LEFT');
-  s.duel.ours.nerve = 2.5;
+  s.duel.ours.nerve = 1;
   assert.equal(duelBars(s).ours.state, '1 LEFT · NEAR BREAKING', 'one more of yours shot down breaks it');
-  s.duel.ours = side(['a', 'b'], { nerve: 1 }); // a side of two at half is not broken
+  s.duel.ours.nerve = 1.25;
+  assert.equal(duelBars(s).ours.state, '1 LEFT · NEAR BREAKING', 'their last still in');
+  s.duel.ours.fallen.set('a', { left: 0, hull: 0.2 });
+  s.wing[1].leaving = false;
+  assert.equal(duelBars(s).ours.state, '2 LEFT');
+  s.wing[1].leaving = true;
+  s.duel.ours = side(['a', 'b'], { nerve: 1 }); // a side of two down to one ship is not broken
   assert.equal(duelBars(s).ours.state, '1 LEFT · NEAR BREAKING');
   s.duel.ours.broken = true;
   assert.equal(duelBars(s).ours.state, 'BROKEN');
@@ -148,7 +160,7 @@ test('the way out is marked BREAK OFF, the winner never reads as broken, and no 
   const { callsText, duelBars, gateText, phaseLabel } = await import('../src/ui/hud.js');
   assert.equal(gateText(1499.6, true, true), 'BREAK OFF 1500');
   assert.equal(phaseLabel({ phase: 'gate', gate: { hole: true, breakOff: true } }), 'LEAVE BY THE BREAK OFF HOLE');
-  const side = (broken) => ({ size: 2, nerve: broken ? 0 : 2, broken, leaving: new Map(), out: new Set() });
+  const side = (broken) => ({ rules: DUEL_NERVE, size: 2, nerve: broken ? 0 : 2, broken, leaving: new Map(), out: new Set(), fallen: new Map() });
   const s = { wing: [], duel: { over: 'lost', mates: [], foes: [], ours: side(true), theirs: side(true), squad: { ships: [] } } };
   assert.equal(duelBars(s).ours.state, 'BROKEN');
   assert.equal(duelBars(s).theirs.state, 'HELD');

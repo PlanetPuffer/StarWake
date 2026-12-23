@@ -1882,3 +1882,14 @@ it), and add new deferred findings here in the PR that defers them.
 - No ceiling on the strafer's hull a minute against this boss (the leviathan has 900); a muted player facing away gets
   no warning of a burst.
 - The sac's vein arcs (top, underside, sides) do not match the wall's quarters (before, behind, sides).
+
+- **Quarter and the one on one are very rare** (`parleyrates.mjs`: about 1 in 100 runs and 1 in 70 or less often). Widening would be:
+  quarter also from a rival its flight pulls out hurt; a call from the sworn too, or from any lone steady rival.
+
+## A duel that lasts (branch `duel-length`)
+
+- `DUEL.holds` is applied in `duelfight.js` on top of `world.js`'s `DUEL.tough`: fold the two into the world's
+  `addRival` (and `seatMate`) once the docking build has landed.
+- A good pilot's veteran duel is 86 s in the middle, not 2 minutes, and 40% of them end with you dead, mostly to the
+  sector. More toughness costs their win rate; what hits you there is the next thing to look at.
+- Average and weak pilots reach the time limit in about 40% of duels.

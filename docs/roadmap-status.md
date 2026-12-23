@@ -294,9 +294,11 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   and 809 before): right? Its path is still near a circle.
 - *The leviathan (#304)*: a pilot who circles and never dodges loses 168, 502 and 800 hull a minute by phase (22, 55
   and 131 before), one who sits still about 1,050: right? One who dodges loses none.
-- *The squadron duel (#299)*: scripted wins 75 / 45 / 25% (strong, average, weak; targets 70 / 50 to 55 / 30), but a strong
-  pilot wins 94% of rookie duels and 55% of veteran ones; are rivals at 2.2 times the hull and shield spongy; the nine
-  break-off lines, shown to the owner on 2026-12-22 and merged unless they cut any.
+- *The squadron duel (#299, lengthened on branch `duel-length` after the owner, 2026-12-22: "a squadron duel gets
+  finished way too quick")*: scripted wins 73 / 43 / 23% (strong, average, weak; targets 70 / 50 to 55 / 30); a strong
+  pilot's middle duel is about two and a half minutes, 86 s with veterans; a longer duel kills you more often (8 → 15%,
+  16 → 25%, 23 → 40%); are veterans' rivals at 3.3 times the hull and shield spongy; the nine break-off lines, shown to
+  the owner on 2026-12-22 and merged unless they cut any.
 - *Grudges and the nemesis (#308)*: the owner to read its 74 lines (given in chat, 2026-12-22); an oath makes a duel deadlier: shot
   down in 12, 21 and 37% (good, average, weak) for 8, 16 and 22%; the hull bars hardly show in flight.
 - *Rivals living more often (#309)*: strong play meets a rival roster of under five fit in 22% of runs (15%), since a survivor

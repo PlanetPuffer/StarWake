@@ -1088,3 +1088,11 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] Is it too hard? A pilot who never dodges now sometimes dies with a fully fitted ship.
 - [ ] Is the burst enough warned when you face away from it (sound only)?
 - [ ] On your MacBook: any more heat during a burst?
+
+## A duel that lasts (branch `duel-length`)
+
+- Fly a squadron duel (a `SQUADRON DUEL` card, sector 4 up): does a pilot who falls back read as that (`KITE FALLS BACK`,
+  the italic, dotted name on the bar), and can you chase them down without it becoming tedious?
+- Does the last ship or two of a side make a fight or a hunt?
+- Are veterans' rivals spongy at 3.3 times their usual hull and shield?
+- Four minutes: too long for a duel you are not winning?

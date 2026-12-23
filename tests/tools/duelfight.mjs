@@ -2,6 +2,7 @@
 // pilots shot down and pulled out, and how long they last. `node tests/tools/duelfight.mjs [--n 24] [--side compact]
 // [--hands average] [--roster 0] [--from 1] [--sworn]` (their leader and your first mate each with a score to settle), or one duel's events with `--log --seed 3`.
 import { parseArgs } from 'node:util';
+import { DUEL } from '../../src/sim/duel.js';
 import { DUEL_HANDS, DUEL_ROSTERS, fightDuel } from '../duelkit.js';
 
 const { values: v } = parseArgs({ options: {
@@ -20,8 +21,8 @@ if (v.log) {
   console.log(r);
 } else {
   const n = Number(v.n), from = Number(v.from);
-  console.log('| Roster | Pilot | Duels | Won | Drawn | You died | Yours down / pulled / out | Theirs down / pulled / out | Lasts (min, mid, max) |');
-  console.log('|---|---|---|---|---|---|---|---|---|');
+  console.log('| Roster | Pilot | Duels | Won | Drawn | You died | Yours down / pulled / out | Theirs down / pulled / out | Lasts (min, mid, max) | Under 60 s | Under 30 s | To the limit | Under 60 s, you alive |');
+  console.log('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   for (const [name, roster] of rosters) {
     for (const h of hands) {
       const all = [];
@@ -34,7 +35,7 @@ if (v.log) {
       const share = (f) => `${Math.round((100 * all.filter(f).length) / all.length)}%`;
       const mean = (f) => (all.reduce((s, o) => s + f(o), 0) / all.length).toFixed(2);
       const t = all.map((o) => o.seconds).sort((a, b) => a - b), side = (k) => `${mean((o) => o[k].down)} / ${mean((o) => o[k].pulled)} / ${mean((o) => o[k].booked)}`;
-      console.log(`| ${name} | ${h} | ${all.length} | ${share((o) => o.result === 'won')} | ${share((o) => o.result === 'drawn')} | ${share((o) => o.died)} | ${side('yours')} | ${side('theirs')} | ${[t[0], t[t.length >> 1], t[t.length - 1]].map(Math.round).join(', ')} s |`);
+      console.log(`| ${name} | ${h} | ${all.length} | ${share((o) => o.result === 'won')} | ${share((o) => o.result === 'drawn')} | ${share((o) => o.died)} | ${side('yours')} | ${side('theirs')} | ${[t[0], t[t.length >> 1], t[t.length - 1]].map(Math.round).join(', ')} s | ${share((o) => o.seconds < 60)} | ${share((o) => o.seconds < 30)} | ${share((o) => o.seconds >= DUEL.limit - 0.1)} | ${share((o) => o.seconds < 60 && !o.died)} |`);
     }
   }
 }

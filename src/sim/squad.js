@@ -18,6 +18,8 @@ export const SQUAD = Object.freeze({
   leaderLoss: 2,  // …the leader
   pulled: 1,      // …and one who pulls out hurt (shot down on the way, the rest)
   back: 0.5,      // downing one of theirs gives this back
+  rest: 0,        // a hurt pilot leaves at once: none falls back first (a duel's rules differ, see duel.js)
+  breaks: (nerve, size) => (size === 2 ? nerve < size / 2 : nerve <= size / 2), // at half, a side of two under half (so not for one hurt pilot)
 });
 
 /** The leader of `pilots` (campaign.js castOf's): one sworn to you, else your nemesis, else one with a score to settle, else the best; the first of equals. */
@@ -30,14 +32,15 @@ export const offsetOf = (i) => {
   return i === 0 ? [0, 0, 0] : [side * row * 35, side * 6, row * 30];
 };
 
-/** A side of the pilots `ids`, the leader first: its nerve (its count of ships), and what it is doing. */
-export const createSide = (ids) => ({
-  size: ids.length, leader: ids[0], nerve: ids.length, broken: false, t: 0,
+/** A side of the pilots `ids`, the leader first, by `rules` (SQUAD, or a duel's): its nerve (its count of ships), and what it is doing. */
+export const createSide = (ids, rules = SQUAD) => ({
+  rules, size: ids.length, leader: ids[0], nerve: ids.length, broken: false, t: 0,
   focus: null, until: 0, pickers: [], picked: new Map(), // whom they pick on, when they choose again, who is on them, and when each was last picked
   drawn: new Set(),                                      // those you have hit off them, onto you, till they choose again
   onYou: new Map(), swapAt: 0,                           // who may come for you, each since when
   cover: null,                                           // `{ by, chaser, until }`
   leaving: new Map(), paid: new Map(), out: new Set(),   // seconds left to each pulling out, the nerve each has cost, and who is gone
+  fallen: new Map(),                                     // who has fallen back once: `{ left (seconds still back), hull (the share they fell back at) }`
 });
 
 /** `side` has lost `total` of its nerve to pilot `id`, less what they have already cost it. */
@@ -52,28 +55,36 @@ export function lose(side, id) {
   if (side.out.has(id)) return;
   side.out.add(id);
   side.leaving.delete(id);
-  charge(side, id, id === side.leader ? SQUAD.leaderLoss : SQUAD.loss);
+  side.fallen.delete(id);
+  charge(side, id, id === side.leader ? side.rules.leaderLoss : side.rules.loss);
 }
 
 /** `side` has downed one of the other's. */
 export function gain(side) {
-  side.nerve = Math.min(side.size, side.nerve + SQUAD.back);
+  side.nerve = Math.min(side.size, side.nerve + side.rules.back);
 }
 
-/** Whether a side of `size` at `nerve` breaks: at half, a side of two under half (so not for one hurt pilot). */
-export const breaks = (nerve, size) => (size === 2 ? nerve < size / 2 : nerve <= size / 2);
+/** Whether pilot `id` of `side` is back from the fight now, getting their shield back. */
+export const fallingBack = (side, id) => side.fallen.get(id)?.left > 0;
+
+/** `dt` of getting a shield back for `dmg` (damage.js): all of it in `side`'s `rest`, under fire too. */
+export function recover(side, dmg, dt) {
+  dmg.shield = Math.min(dmg.shieldMax, dmg.shield + (dmg.shieldMax * dt) / side.rules.rest);
+}
 
 const gap = (a, b) => a.pos.distanceTo(b.pos);
 const nearest = (list, to) => list.reduce((best, m) => (!best || gap(m, to) < gap(best, to) ? m : best), null);
 
 /**
  * The nerve of `side` a step on, for any side of named pilots (yours in a duel too): those pulling out run their time
- * down, one under its `pullAt` of hull (SQUAD.pullAt unless it says) begins to, unless stubborn, and at half the rest
- * break off with them. `members`: those of it flying and still its own, each `{ id, hull (share), stubborn, pullAt? }`.
- * Returns `{ here (those not gone), pulled, broke (it breaks this step), gone (who jumps away now) }`.
+ * down, one under its `pullAt` of hull (the side's rules' unless it says) begins to, unless stubborn, and a side its
+ * rules find beaten (or with nobody left) breaks, all of it leaving. With `rest` in the rules, the first time a pilot is
+ * that hurt they fall back for that long instead, and pull out only once their hull is down to `again` of what it was.
+ * `members`: those of it flying and still its own, each `{ id, hull (share), stubborn, pullAt? }`. Returns `{ here
+ * (those not gone), fell (who falls back this step), pulled, broke (it breaks this step), gone (who jumps away now) }`.
  */
 export function stepNerve(side, members, dt) {
-  const out = { here: [], pulled: [], broke: false, gone: [] };
+  const out = { here: [], fell: [], pulled: [], broke: false, gone: [] }, rules = side.rules;
   const own = members.filter((m) => !side.out.has(m.id));
   for (const m of own) {
     const left = side.leaving.get(m.id);
@@ -88,15 +99,33 @@ export function stepNerve(side, members, dt) {
   out.here = own.filter((m) => !side.out.has(m.id));
   if (!side.broken) {
     for (const m of out.here) {
-      if (m.stubborn || m.hull >= (m.pullAt ?? SQUAD.pullAt) || side.leaving.has(m.id)) continue;
+      if (side.leaving.has(m.id)) continue;
+      const fell = side.fallen.get(m.id);
+      if (fell?.left > 0) fell.left -= dt;
+      if (m.stubborn) continue;
+      const at = m.pullAt ?? rules.pullAt;
+      if (rules.rest > 0 && !fell) {
+        if (m.hull >= at) continue;
+        side.fallen.set(m.id, { left: rules.rest, hull: m.hull });
+        out.fell.push(m.id);
+        continue;
+      }
+      if (m.hull >= (fell ? Math.min(at, fell.hull * rules.again) : at)) continue;
+      if (fell) fell.left = 0;
       side.leaving.set(m.id, SQUAD.leave);
-      charge(side, m.id, SQUAD.pulled);
+      charge(side, m.id, rules.pulled);
       out.pulled.push(m.id);
     }
-    if (breaks(side.nerve, side.size)) side.broken = out.broke = true;
+    if (rules.breaks(side.nerve, side.size) || side.out.size === side.size) side.broken = out.broke = true;
   }
   // Every one of a broken side leaves, one back from a rider's hold after it broke too.
-  if (side.broken) for (const m of out.here) if (!side.leaving.has(m.id)) side.leaving.set(m.id, SQUAD.leave);
+  if (side.broken) {
+    for (const m of out.here) {
+      const fell = side.fallen.get(m.id);
+      if (fell) fell.left = 0;
+      if (!side.leaving.has(m.id)) side.leaving.set(m.id, SQUAD.leave);
+    }
+  }
   return out;
 }
 
@@ -111,19 +140,22 @@ export function rout(side) {
  * (the id of who last hit them, -1 none) }`; `yours`, the ships that fly with you, each
  * `{ id, pos, health (share) }`; and `you`, `{ id, pos, seen }`. Returns `{ orders, focus, pulled, broke, gone }`:
  * `orders` by member id, each `{ leave }` (pull out, that long left), `{ quarry }` (go for that ship), `{ spare: true }`
- * (anything but you) or `{}` (fly by their habit); `focus`, the one of yours they pick on; `pulled`, `broke` and `gone`
- * as stepNerve's.
+ * (anything but you), `{ back }` (falling back) or `{}` (fly by their habit); `focus`, the one of yours they pick on;
+ * `fell`, `pulled`, `broke` and `gone` as stepNerve's.
  */
 export function stepSide(side, view, dt) {
   side.t += dt;
-  const { here, pulled, broke, gone } = stepNerve(side, view.members, dt);
-  const out = { orders: new Map(), focus: null, pulled, broke, gone };
-  const fit = here.filter((m) => !side.leaving.has(m.id));
-  for (const m of here) if (side.leaving.has(m.id)) out.orders.set(m.id, { leave: side.leaving.get(m.id) });
+  const { here, fell, pulled, broke, gone } = stepNerve(side, view.members, dt);
+  const out = { orders: new Map(), focus: null, fell, pulled, broke, gone };
+  const fit = here.filter((m) => !side.leaving.has(m.id) && !fallingBack(side, m.id));
+  for (const m of here) {
+    if (side.leaving.has(m.id)) out.orders.set(m.id, { leave: side.leaving.get(m.id) });
+    else if (fallingBack(side, m.id)) out.orders.set(m.id, { back: true });
+  }
   if (fit.length === 0) return out;
 
   const ship = (id) => (id === view.you.id ? (view.you.seen ? view.you : null) : view.yours.find((y) => y.id === id) ?? null);
-  cover(side, fit, here, pulled, ship);
+  cover(side, fit, here, [...fell, ...pulled], ship);
   const covering = side.cover?.by ?? null;
   const bound = fit.filter((m) => m.sworn !== undefined && view.yours.some((y) => y.id === m.sworn)); // to a mate of yours
   out.focus = focus(side, fit, view.yours, covering, view.you, bound);

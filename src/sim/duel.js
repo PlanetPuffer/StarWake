@@ -9,20 +9,33 @@ import { leaderOf } from './squad.js';
 import { SIDE_IDS } from './sides.js';
 
 export const DUEL = Object.freeze({
-  tough: 2.2,     // a rival's hull and shield in a duel, times what they are anywhere else: what holds §4.1's win rates
+  tough: 2.2,     // a rival's hull and shield in a duel, times what they are anywhere else: what holds §4.1's win rates…
+  holds: Object.freeze({ rookie: 0.8, regular: 1, veteran: 1.5 }), // …and every pilot's, yours too, times this by their tier: a duel lasts
   chance: 1 / 2,  // a squadron card is a duel's…
   from: 4,        // …from this sector…
   apart: 2,       // …unless one of this many sectors flown last was one
   formUp: 20,     // seconds to form up once the half wave is down
   range: 600,     // their squadron arrives this far ahead of you
   breakOff: 1500, // the hole you may leave by opens this far astern
-  limit: 180,     // seconds after they arrive, the weaker nerve breaks…
+  limit: 270,     // seconds after they arrive, the weaker nerve breaks…
   tie: 0.1,       // …and shares this close draw
   most: 5,        // the most ships of theirs
   leaderUp: 10,   // from this sector their leader flies a tier up
   out: 2,         // the most of a side's pilots a duel puts out: any shot down after them count as pulled out
   answer: 12,     // hit a mate's attacker and for this long…
   answerPull: 0.125, // …they pull out only under this share of their hull
+});
+
+/**
+ * How a side of a duel holds (squad.js's nerve, both sides alike): it is fought till one is nearly beaten. A hurt pilot
+ * falls back `rest` seconds behind the others, getting their shield back, comes in again, and leaves for good only once
+ * their hull is down to `again` of what it was. One shot down costs 1 of the side's nerve and one who leaves `pulled`;
+ * the side breaks at its `last`: with nobody left, a side of five or more with its last ship. No one loss breaks it.
+ */
+export const DUEL_NERVE = Object.freeze({
+  pullAt: 0.25, rest: 6, again: 0.75, loss: 1, leaderLoss: 1, pulled: 0.75, back: 0,
+  last: (size) => (size >= 5 ? 1 : 0),
+  breaks: (nerve, size) => nerve <= DUEL_NERVE.last(size),
 });
 
 /** Whether a squadron card for sector `sector` may be a duel: `mates` your fit ones, `lastDuel` the last sector that was one (0: none). */

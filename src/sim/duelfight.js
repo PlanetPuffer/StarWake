@@ -3,13 +3,24 @@
 // rivalsquad.js), answering a mate's call, and the end. It reads the sim and writes `sim.duel` and its own orders on
 // your mates; the world (world.js) does what moves or pays, through `world`.
 import { Vector3 } from 'three';
-import { DUEL, judge } from './duel.js';
-import { SQUAD, createSide, gain, lose, rout, stepNerve } from './squad.js';
+import { DUEL, DUEL_NERVE, judge } from './duel.js';
+import { SQUAD, createSide, fallingBack, gain, lose, recover, rout, stepNerve } from './squad.js';
+import { rallyPoint } from './rivalsquad.js';
 import { forwardOf } from './flight.js';
 import { arriving } from './hyperspace.js';
 
 /** Their squadron arrives no nearer the arena's edge than this. */
 const EDGE = 150;
+
+/** `ship`'s hull and shield as a duel has its pilot's `tier` (DUEL.holds), the share of each it has left kept. */
+function holdBy(ship, tier) {
+  const d = ship.dmg, k = DUEL.holds[tier];
+  d.hull *= k;
+  d.hullMax *= k;
+  d.shield *= k;
+  d.shieldMax *= k;
+}
+
 /** An end waits at most this long for those breaking off to jump. */
 const CLOSING = SQUAD.leave + 2;
 /**
@@ -48,8 +59,10 @@ export function createDuelFight(sim, world, { mates, theirs }) {
     const at = ahead.clone().multiplyScalar(DUEL.range).add(f.position);
     if (at.length() > world.arena - EDGE) at.setLength(world.arena - EDGE);
     state.squad = world.spawnFlight(theirs, at, world.facing(at, f.position));
-    state.theirs = state.squad.side;
-    state.ours = createSide(mates.map((m) => m.id).filter((id) => shipOf(id)));
+    state.theirs = state.squad.side = createSide(state.squad.ships.map((e) => e.id), DUEL_NERVE); // a duel holds by its own rules
+    state.ours = createSide(mates.map((m) => m.id).filter((id) => shipOf(id)), DUEL_NERVE);
+    for (const e of state.squad.ships) holdBy(e, e.pilot.tier);
+    for (const w of sim.wing) if (w.alive && w.mate) holdBy(w, w.mate.tier);
     sim.phase = 'duel';
     openWayOut();
   }
@@ -74,6 +87,7 @@ export function createDuelFight(sim, world, { mates, theirs }) {
     for (const id of state.ours.leaving.keys()) if (!shipOf(id)) state.ours.leaving.delete(id);
     for (const id of state.mates.map((m) => m.id)) {
       const w = shipOf(id);
+      if (w) w.rally = null;
       if (!w || !flies(w)) continue;
       members.push({
         id, hull: w.dmg.hull / w.dmg.hullMax, stubborn: w.flying.habit === 'stubborn',
@@ -81,6 +95,19 @@ export function createDuelFight(sim, world, { mates, theirs }) {
       });
     }
     const r = stepNerve(state.ours, members, dt);
+    for (const id of state.ours.fallen.keys()) { // behind their own, holding fire (see wing.js)
+      const w = shipOf(id);
+      if (!w || !fallingBack(state.ours, id)) continue;
+      const friends = [...(sim.player.alive ? [sim.player] : []), ...state.mates.map((m) => shipOf(m.id)).filter((o) => o && flies(o) && !state.ours.leaving.has(o.mate.id) && !fallingBack(state.ours, o.mate.id))];
+      w.rally = rallyPoint(w, friends, theirShips(), w.rallyAt ??= new Vector3());
+      recover(state.ours, w.dmg, dt);
+    }
+    for (const id of r.fell) {
+      const w = shipOf(id);
+      if (!w) continue;
+      w.pilot.breakT = DUEL_NERVE.rest; // runs down as they fly, and they say they are back (see the world's mateMoves)
+      world.pulls(w);
+    }
     for (const [id, left] of state.ours.leaving) { // turned away, holding fire, till they jump
       const w = shipOf(id);
       if (!w) continue;
