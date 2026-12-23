@@ -205,6 +205,10 @@ test("a side's Pilots page: the rival's pilots on theirs, none on yours; each ti
   page('hegemony-pilots');
   assert.match(card.textContent, new RegExp(p.callsign), 'back on their page, the dossier again');
   assert.equal(said(), `${p.callsign} · ${shipOf(p)}`);
+  page('compact');
+  root.querySelectorAll('.enc-tile').find((t) => t.dataset.act === 'entry').click();
+  page('hegemony-pilots');
+  assert.equal(said(), `${p.callsign} · ${shipOf(p)}`, 'an entry chosen elsewhere leaves the pilot chosen');
 });
 
 test("a rival's ship is shown whether or not you have met its type, or anything at all", () => {

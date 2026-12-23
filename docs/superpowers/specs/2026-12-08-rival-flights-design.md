@@ -472,6 +472,8 @@ too; the nemesis still makes no roll, and a duel still puts out at most two a si
 | Veterans after 30, yours and theirs, ordinary | 3.47 and 3.52 | 3.45 and 3.62 |
 | The same, strong | 3.23 and 2.63 | 3.07 and 2.70 |
 
+(The figures are `tests/warpace.test.js`'s diagnostics, run on the odds before and after.)
+
 **Fewer rivals are fit, not more.** A rival who dies is replaced by a fit rookie at once; one who lives is out 1 to 3
 runs, or 5 to 7 when you shot them down. Living more often so means more of the roster recovering. At strong play the
 rivals have fewer than five fit after 22% of runs (15% before), fewer than two after 0.9% (0.3%) and none after 0.1%.

@@ -961,8 +961,9 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     if (pilots.note) el('p', 'dock-note', parent, pilots.note);
     if (!pilots.tiles.length) return;
     const grid = el('div', 'enc-tiles', parent);
+    const picked = pilotOnShow();
     for (const t of pilots.tiles) {
-      const b = drawPilotTile(grid, t, 'pilot', '', pilotOnShow(), cardBox.id);
+      const b = drawPilotTile(grid, t, 'pilot', '', picked, cardBox.id);
       el('span', 'enc-tile-ship', b, t.ship);
     }
   }
@@ -1279,7 +1280,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         break;
       case 'page':
         page = d.page;
-        render(); // the entry chosen stays in the pane
+        render(); // the entry chosen stays in the pane, but on a Pilots page, which shows a pilot (see pilotOnShow)
         break;
       case 'mate': onPickMate(d.id); break;
       case 'mate-buy': onBuyMate(d.id, d.track); break;
@@ -1292,7 +1293,6 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         render();
         break;
       case 'entry':
-        pilotPick = null;
         entry = d.id;
         entryPage = d.page;
         variant = 0;

@@ -143,7 +143,7 @@ function reachOf(members, n, at) {
 }
 
 /**
- * Show `options` (stageShow's: `{ id, variant, phase, ship, loadout, tuning }`) on screen: `{ scene, camera, show,
+ * Show `options` (stageShow's: `{ id, variant, phase, pilot, ship, loadout, tuning }`) on screen: `{ scene, camera, show,
  * frame(dt, width, height), dispose() }`. `frame` steps the show (`dt` seconds since the last frame) and places the
  * camera for a canvas `width` × `height` device pixels, ready to render; `show` is the show staged now.
  * `compile(scene, camera)` readies the shaders of what is staged, each time it is (the renderer's, from the preview).
