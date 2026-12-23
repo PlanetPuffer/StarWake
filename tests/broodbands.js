@@ -120,11 +120,11 @@ function bandsIn(held) {
 }
 
 /**
- * The most a creature bought back (bayorders.js SOLD.maw) can lift what a brood lands over what was measured, by the
- * number that arrived: a sector with a refill keeps it out so much more than the average sector does with nothing bought
- * (tests/tools/regrowth.mjs, bought the moment one falls).
+ * The most a creature bought back (bayorders.js SOLD.maw) can lift what a brood lands over what was measured: a sector with
+ * a refill keeps it out so much more than the average sector does with nothing bought. By tests/tools/regrowth.mjs, bought
+ * the moment one falls, 1.01 to 1.05 for every brood of one stage but a lone elder's 1.09; the model takes 1.1 for all.
  */
-export const REGROWN_PRESENCE = Object.freeze([1, 1.1, 1.1, 1.1, 1.1]);
+export const REGROWN_PRESENCE = 1.1;
 /** When one falls and when it is back, `[fell, back]` in waves (see regrownIn): at each wave's start, back at once or by the wave's end. */
 export const REGROWN_AT = Object.freeze([0, 1, 2, 3].flatMap((w) => [[w, w], [w, w + 1]]));
 
@@ -142,7 +142,7 @@ export function regrowBands(attacker) {
     test(`the bands hold at home, ${attacker} attacking, with a brood of ${brood.join(' ')}, one fallen and bought back in the same wave`, () => {
       forget(); // a brood's plans are its own, and a heap holds only so many
       const base = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
-      for (const [fit, lift, stock, maxed, gunned] of fits()) for (const lost of new Set(brood)) for (const presence of [1, REGROWN_PRESENCE[brood.length]]) {
+      for (const [fit, lift, stock, maxed, gunned] of fits()) for (const lost of new Set(brood)) for (const presence of [1, REGROWN_PRESENCE]) {
         const [boss, fin] = [held, finaleOf(held)].map((h) => {
           const of = (s, player) => regrownIn(s, player, h, { brood, lost, presence }, lift);
           return { of: sectors.map((s) => ({ s, stock: of(s, stock), maxed: of(s, maxed) })), gunned: of(12, gunned) };

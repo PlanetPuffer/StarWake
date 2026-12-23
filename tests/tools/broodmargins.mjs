@@ -40,7 +40,7 @@ const TIMES = { same: REGROWN_AT, late: WAVES.flatMap((w) => WAVES.filter((b) =>
  */
 function casesOf(brood, h, lift) {
   if (!TIMES) return [{ tag: '', of: (s, player) => armedCost(s, player, h, lift, false, [], brood) }];
-  return [...new Set(brood)].flatMap((lost) => [1, REGROWN_PRESENCE[brood.length]].flatMap((presence) => {
+  return [...new Set(brood)].flatMap((lost) => [1, REGROWN_PRESENCE].flatMap((presence) => {
     const known = new Map();
     const of = (s, player) => {
       if (!known.has(player)) known.set(player, []);

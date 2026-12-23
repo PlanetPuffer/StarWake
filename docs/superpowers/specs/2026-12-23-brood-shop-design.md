@@ -109,6 +109,18 @@ an ordinary sector's falls, so a certain fall on top counts them twice. So for a
 tests hold every other band, and ask of each ceiling that it holds or that the refill leaves the sector no harder than the
 fall did. It always does: a refill only takes attrition down.
 
-PRESENCE_HERE
+**What a refill does in flight** (`tests/tools/regrowth.mjs`: 288 home sectors a brood, average and good scripted hands,
+sectors 5, 8 and 12, both navies, with nothing bought and with Regrow the moment one falls, sooner than any pilot could land). One
+in six lone creatures falls, 0.2 to 0.4 of a creature a sector with more. In the sectors where one fell:
+
+| Brood | Creatures out, of the time | Their share of the kills | The sector takes |
+|---|---|---|---|
+| One | 44 to 50% → 88 to 96% | 9 to 13% → 16 to 19% | 239 to 249 s → 214 to 220 s |
+| Two | 67 to 70% → 93% | 23 to 29% → 28 to 34% | 218 to 223 s → 200 to 202 s |
+| Three | 80 to 83% → 96 to 97% | 29 to 38% → 31 to 37% | 189 to 204 s → 190 to 199 s |
+| Four | 84 to 86% → 96 to 97% | 31 to 36% → 32 to 37% | 186 to 196 s → 177 to 189 s |
+
+The damage you take a second is within 8% either way. Against the average sector with nothing bought, a sector with a refill keeps the brood
+out 1.01 to 1.09 times as long: the 10% more fire the bands are held with covers it.
 
 **The navies' bays play as before**: `simtrace` against main `ffa862a`, 81 of 81 fights the same to the last bit.
