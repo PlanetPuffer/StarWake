@@ -145,19 +145,19 @@ export const isSquadron = (mix) => mix?.kind === 'squadron';
 export const wingOf = (mix) => mix?.wing ?? 0;
 
 /**
- * A Bloom pilot's home sector with the Hive-ark beside them sizes its waves this much over its own brood's: without it,
- * the ark's cover takes a brood of three elders under the gun tracks' floor; much more and the Hegemony's attack
- * passes its attrition ceiling (tests/broodbands.test.js holds both).
+ * How much over its own brood's a Bloom pilot's home sector with the Hive-ark beside them sizes its waves, by the navy
+ * attacking. Against the Compact, the ark's cover would otherwise take a brood of three elders under the gun tracks'
+ * floor; the Hegemony's attack is already at its attrition ceiling and takes none (tests/broodbands.test.js holds both).
  */
-export const HIVE_WAVE = 0.015;
+export const HIVE_WAVE = Object.freeze({ compact: 0.018 });
 
 /**
  * What a sector of `mix` sizes its waves by: 1 + SQUADRON_BASE (PAIR_BASE for a wing of two, OBJECTIVE_BASE in an
  * objective's) + SQUADRON_STEP a wingman where a wing flies, with VETERAN_WAVE more for each of `veterans` of your
- * squadron flying there (see MATE_ROOM); beside the Hive-ark 1 + HIVE_WAVE; else 1.
+ * squadron flying there (see MATE_ROOM); beside the Hive-ark 1 + HIVE_WAVE for its `attacker`; else 1.
  */
-export const waveScale = (mix, veterans = 0) => {
-  if (mix?.capital === 'hiveark') return 1 + HIVE_WAVE;
+export const waveScale = (mix, veterans = 0, attacker = null) => {
+  if (mix?.capital === 'hiveark') return 1 + (HIVE_WAVE[attacker] ?? 0);
   const wing = wingOf(mix), base = !isSquadron(mix) ? OBJECTIVE_BASE : wing <= PAIR ? PAIR_BASE : SQUADRON_BASE;
   return wing > 0 ? 1 + base + SQUADRON_STEP * wing + VETERAN_WAVE * Math.min(veterans, wing) : 1;
 };

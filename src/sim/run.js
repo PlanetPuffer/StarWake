@@ -653,7 +653,7 @@ export function planWaves(rng, s, environment = null, {
   const total = waveCount(s, { spaceWaves });
   const waves = [];
   const eliteWave = twist === 'elite' ? total - 1 : -1; // the elite twist's wave, all elites
-  const scale = weight * waveScale(mix, veterans) * (refill ? BLOOM_BORDER_WEIGHT : 1);
+  const scale = weight * waveScale(mix, veterans, territory?.sides?.[0]) * (refill ? BLOOM_BORDER_WEIGHT : 1);
   // Bloom space's own draws (its sizes, its shoals, its clumps) are each on a fork of their own.
   const grow = (w) => (finale && w === total - 1 ? FINALE_SCALE : 1); // the final wave's (see `finale`)
   const sizes = bloom

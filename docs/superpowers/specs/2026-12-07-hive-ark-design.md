@@ -174,14 +174,14 @@ Hive-ark's brood shop**.
 
 The ark's cover lands 0.56 bolts a second (the Meridian 1.31, the Bastion 0.78) and its skimmers about 0.12 damage a
 second (`tests/tools/coverlanded.mjs`). Its brood hits the boss as anywhere, unlike a launched navy wing. With that
-help alone, three elders with the acid sprayer and spore pods came to 0.899 gunned attrition at sector 12 (Compact
-attacking), under the 0.9 floor, so a home sector with the ark sizes its waves 1.015 (`HIVE_WAVE`; at 1.02 the
-Hegemony's attack passed its ceiling). Closest, any brood, ship, ability and gear, with the ark (without it):
+help alone a brood of three elders falls just under the gun tracks' floor when the Compact attacks (0.898 against 0.9),
+so those waves are sized 1.018 (`HIVE_WAVE`). The Hegemony's attack is already at its attrition ceiling without the ark
+(1.499 of 1.5), so it takes none. Closest, any brood, ship, ability and gear, with the ark (without it):
 
 | Attacker | Gunned, sector 12 (floor 0.9) | Stock, sector 8 (floor 3) | Attrition ceiling (1.5x deep) | Kill time ceiling |
 |---|---|---|---|---|
-| Compact | 0.913 (0.909) | 3.11 (3.15) | 87% (87%) | 70% (70%) |
-| Hegemony | 1.065 (1.061) | 3.71 (3.76) | **1.496 of 1.5** (1.497) | 86% (86%) |
+| Compact | 0.913 (0.908) | 3.13 (3.18) | 88% (88%) | 69% (69%) |
+| Hegemony | 1.054 (1.066) | 3.69 (3.79) | **1.476 of 1.5** (**1.499**) | 83% (85%) |
 
 `tests/broodbands.test.js` holds the home sector under both navies, with and without the ark.
 
