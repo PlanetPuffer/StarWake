@@ -127,7 +127,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg.dead .aim, .hud-svg.dead .sight { display: none; }
 /* Aim overlay and warnings only mean something in flight (body[data-mode] is set by main.js); the card, the log and the kit
    notes show aboard too. */
-body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .radar-box, body:not([data-mode="playing"]) .foes, body:not([data-mode="playing"]):not([data-mode="aboard"]) .card, body:not([data-mode="playing"]):not([data-mode="aboard"]) .log, body:not([data-mode="playing"]):not([data-mode="aboard"]) .kit-notes, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
+body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .radar-box, body:not([data-mode="playing"]) .foes, body:not([data-mode="playing"]):not([data-mode="aboard"]) .flight-card, body:not([data-mode="playing"]):not([data-mode="aboard"]) .log, body:not([data-mode="playing"]):not([data-mode="aboard"]) .kit-notes, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
 body:not([data-mode="playing"]) :is(.hud-svg *, .radar-box *, .warnings *, .ion-static) { animation: none !important; } /* unseen, a blink would still be worked out every frame */
 /* The title, the hangar and the run summary have no flight HUD at all. */
 body[data-mode="title"] #hud, body[data-mode="sides"] #hud, body[data-mode="hangar"] #hud, body[data-mode="summary"] #hud, body[data-mode="route"] #hud { visibility: hidden; }
@@ -398,20 +398,20 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 /* The centre's card (see ui/messages.js): a chapter in white, a danger in red between two arrowheads, a rival's hail in
    their mark, on a soft dark backing 15% down, under the boss bar and clear of your aim. Under 1200 wide the log stands
    under it (hud.js measures); from there it is narrow enough to stand beside. */
-.card { --mark: var(--ink); position: absolute; z-index: 1; left: 50%; top: 15vh; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; width: max-content; max-width: min(640px, calc(100vw - 56px)); padding: 8px 28px; text-align: center; background: radial-gradient(closest-side, rgba(4, 8, 16, 0.8) 55%, rgba(4, 8, 16, 0)); pointer-events: none; }
-.card[hidden] { display: none; }
-.card.under-bars { top: max(15vh, 140px); } /* clear of a fleet battle's status lines, which sit under its hull bars */
-.card-over { font: 600 12px var(--font-mono); letter-spacing: 0.22em; color: var(--ink); }
-.card-over:empty, .card-under:empty { display: none; }
-.card-head { font-size: 30px; font-weight: 700; letter-spacing: 0.14em; color: var(--ink); }
-.card-under { font-size: 16px; font-weight: 500; letter-spacing: 0.04em; color: var(--ink); }
-.card[data-style="danger"] .card-head { color: var(--danger); }
-.card[data-style="danger"] .card-head::before { content: "▸ "; }
-.card[data-style="danger"] .card-head::after { content: " ◂"; }
-.card[data-style="hail"] .card-head { color: var(--mark); }
+.flight-card { --mark: var(--ink); position: absolute; z-index: 1; left: 50%; top: 15vh; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; width: max-content; max-width: min(640px, calc(100vw - 56px)); padding: 8px 28px; text-align: center; background: radial-gradient(closest-side, rgba(4, 8, 16, 0.8) 55%, rgba(4, 8, 16, 0)); pointer-events: none; }
+.flight-card[hidden] { display: none; }
+.flight-card.under-bars { top: max(15vh, 140px); } /* clear of a fleet battle's status lines, which sit under its hull bars */
+.flight-card-over { font: 600 12px var(--font-mono); letter-spacing: 0.22em; color: var(--ink); }
+.flight-card-over:empty, .flight-card-under:empty { display: none; }
+.flight-card-head { font-size: 30px; font-weight: 700; letter-spacing: 0.14em; color: var(--ink); }
+.flight-card-under { font-size: 16px; font-weight: 500; letter-spacing: 0.04em; color: var(--ink); }
+.flight-card[data-style="danger"] .flight-card-head { color: var(--danger); }
+.flight-card[data-style="danger"] .flight-card-head::before { content: "▸ "; }
+.flight-card[data-style="danger"] .flight-card-head::after { content: " ◂"; }
+.flight-card[data-style="hail"] .flight-card-head { color: var(--mark); }
 @media (min-width: 1200px) {
-  .card { max-width: min(640px, calc(100vw - 824px)); }
-  .card-head { font-size: min(30px, calc((100vw - 824px) / 15)); }
+  .flight-card { max-width: min(640px, calc(100vw - 824px)); }
+  .flight-card-head { font-size: min(30px, calc((100vw - 824px) / 15)); }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Your own gear and what you picked up: notes over the consumables. */
