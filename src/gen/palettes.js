@@ -182,7 +182,12 @@ export const factionOf = (role, creature) => FACTIONS[role] ?? (creature ? 'crea
 export const typeColor = (role) => (Object.hasOwn(TYPE_GROUP, role) ? TYPE_COLORS[TYPE_GROUP[role]] : null);
 
 /** A role whose paint is its own, whatever its look draws: the Ironmaw's gunmetal and rust. */
-const ROLE_PAINTS = Object.freeze({ ironmaw: Object.freeze({ body: 0x3c4046, accent: 0x8a4526, dark: 0x16171a }) });
+const ROLE_PAINTS = Object.freeze({
+  ironmaw: Object.freeze({ body: 0x3c4046, accent: 0x8a4526, dark: 0x16171a }),
+  // The ovarch's, lighter than a creature's so its body reads against dark space: plum flesh, wine limbs, horn
+  // carapace, and a rose skin on its sac.
+  ovarch: Object.freeze({ body: 0x70405c, accent: 0x8a4a52, horn: 0x756050, dark: 0x22141c, membrane: 0xa4586a }),
+});
 
 /**
  * A palette of `faction`'s, picked by `rng` (a role with a paint of its own wears that, the draw made all the same). With a `role` that has a type colour, its glow is that colour and it

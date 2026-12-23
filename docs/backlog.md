@@ -109,7 +109,7 @@ it), and add new deferred findings here in the PR that defers them.
 ## Space 5 (the ovarch) review
 - Its hit boxes still leave a little skin uncovered (under 10% more than 1 outside, at most about 2 at its shoulders), and their corners reach about 1 past it: a box hull over a curved body. A hull of turned boxes (boxes yaw only today) would fit it closer.
 - Balance, for the owner: a frontal fight cracks its back plates slowly (the body shades them in part), the acid reaches 300 against its 260 station, and its shoals and eggs together may crowd MAX_ENEMIES in phase 2; none is judged in play yet.
-- The ovarch's models (body, sac and its swell, plates and glands, eggs, the acid spray), its tells and the frame rate with 9 ships, a shoal and 6 eggs are not yet checked in play or on the perf overlay (High and Low).
+- The ovarch's eggs and acid spray, its tells and the frame rate with 9 ships, a shoal and 6 eggs are not yet checked in play or on the perf overlay (High and Low).
 
 ## Difficulty curve
 - Not yet checked in play: the design's wall-clock check (sectors 6, 9 and 12 in a maxed Wayfarer, 2–4 minutes each, boss included).
@@ -1834,6 +1834,14 @@ it), and add new deferred findings here in the PR that defers them.
 - The squad list covers the lower left of the screen's edge, so an edge arrow there (a warned enemy's, one on a mate who
   calls, any other) shows through it only faintly. It was so before; the radar still marks them.
 
+## The ovarch's body (boss offence PR 3)
+
+- Its jaw shuts in one frame as a lob leaves or a stream ends, and its sac drops from its swell the same way. Ease both
+  with the burst's tell in the next PR.
+- On High its lit veins and eyes bloom to near white up close; judge in motion whether to dim them.
+- Its tendrils trail well past its radius, so the Encounters pane may crop their tips (not viewed).
+- Its hit boxes do not cover its legs, mandibles or tendrils (a ruling, in the spec's Built).
+
 ## Quarter and the one on one (radio PR 6)
 
 - **The war map shows a rival you let go as one sighted**, with nothing to say they were spared; their dossier says it.
@@ -1841,4 +1849,3 @@ it), and add new deferred findings here in the PR that defers them.
   quick wing can end the call before it is answered.
 - **Quarter and the one on one are very rare** (`parleyrates.mjs`: about 1 in 100 runs and 1 in 70 or less often). Widening would be:
   quarter also from a rival its flight pulls out hurt; a call from the sworn too, or from any lone steady rival.
-
