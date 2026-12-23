@@ -443,10 +443,10 @@ const mateName = (s) => (s.mate ? fullName(s.mate).toUpperCase() : null);
 
 /**
  * What wingman `w`'s chevron says `distance` from you: its callsign alone (its kit and a mate's name are the roster's),
- * whether it is an elite (its chevron doubled), taken or lost, and how strongly its name is drawn (labelAlpha).
+ * and the rival they are sworn to (story.js), whether it is an elite (its chevron doubled), taken or lost, and how strongly its name is drawn (labelAlpha).
  */
 export const wingLabel = (w, distance) => ({
-  callsign: w.callsign, elite: Boolean(w.kit), taken: Boolean(w.taken), lost: Boolean(w.fusion), alpha: labelAlpha(distance),
+  callsign: w.pilot?.sworn ? `${w.callsign} · SWORN · ${w.pilot.sworn.name}` : w.callsign, elite: Boolean(w.kit), taken: Boolean(w.taken), lost: Boolean(w.fusion), alpha: labelAlpha(distance),
 });
 
 /**
@@ -471,6 +471,7 @@ const COURIER_TICKS = 'M0-24V-34M0 24V34M-24 0H-34M24 0H34';
 const COURIER_LABEL_Y = 52; // …its label under it…
 const COURIER_ARROW = '0,-18 13,13 0,6 -13,13'; // …and its edge arrow half as big again as an enemy's
 const ACE_LABEL_Y = 28; // an ace's name sits this far under its marker (and its kit line under that)
+const UNDER_LABEL = 14; // what a named pilot is to you (pilotMarks `under`), this far under their name
 
 /** Screen size of a target's bracket at this distance from the camera. */
 const bracketSize = (distance) => Math.max(18, Math.min(70, 2600 / Math.max(1, distance)));
@@ -746,12 +747,17 @@ export const PILOT_MARKS = MAX_FLIGHT;
 
 /**
  * The named pilots flying, for their markers: each live one's ship and label (their callsign, a rival of yours starred;
- * `ON KITE` for one of a flight picking on your wingman KITE, the one to hit to save them), at most PILOT_MARKS.
+ * `ON KITE` for one of a flight picking on your wingman KITE, the one to hit to save them), and `under` it a nemesis's
+ * title and whom one is sworn to (story.js), or ''; at most PILOT_MARKS.
  */
 export function pilotMarks(sim) {
-  return sim.enemies.filter((e) => e.alive && e.pilot).slice(0, PILOT_MARKS).map((e) => ({
-    ship: e, label: [e.pilot.rival ? `${e.pilot.callsign} ★` : e.pilot.callsign, e.order?.on && `ON ${e.order.on}`].filter(Boolean).join(' · '),
-  }));
+  return sim.enemies.filter((e) => e.alive && e.pilot).slice(0, PILOT_MARKS).map((e) => {
+    const { callsign, rival, nemesis, sworn } = e.pilot, on = e.order?.on;
+    return {
+      ship: e, label: `${callsign}${rival ? ' ★' : ''}${on && on !== sworn?.name ? ` · ON ${on}` : ''}`,
+      under: [nemesis?.title.toUpperCase(), sworn && `SWORN · ${sworn.name}`].filter(Boolean).join(' · '),
+    };
+  });
 }
 
 /** The most enemy ships the right roster shows at once: a whole rival flight. */
@@ -1441,12 +1447,12 @@ export function createHud(root) {
   svg('polygon', { points: '0,-8 8,0 0,8 -8,0' }, aceMark);
   const aceLabel = svg('text', { y: ACE_LABEL_Y }, aceMark);
   const aceArrow = svg('polygon', { class: 'arrow arrow-ace', points: '0,-11 8,8 0,4 -8,8' }, overlay);
-  // Each named pilot flying: an open red diamond with their callsign in view (in their side's mark), a red edge arrow
-  // out of it, at any range.
+  // Each named pilot flying: an open red diamond with their callsign in view (in their side's mark), what they are to
+  // you under it, a red edge arrow out of it, at any range.
   const pilotEls = Array.from({ length: PILOT_MARKS }, () => {
     const mark = svg('g', { class: 'pilot-mark' }, overlay);
     svg('polygon', { points: '0,-12 12,0 0,12 -12,0' }, mark);
-    return { mark, label: svg('text', { y: ACE_LABEL_Y }, mark), arrow: svg('polygon', { class: 'arrow arrow-ace', points: '0,-11 8,8 0,4 -8,8' }, overlay) };
+    return { mark, label: svg('text', { y: ACE_LABEL_Y }, mark), under: svg('text', { y: ACE_LABEL_Y + UNDER_LABEL }, mark), arrow: svg('polygon', { class: 'arrow arrow-ace', points: '0,-11 8,8 0,4 -8,8' }, overlay) };
   });
   // An enemy seeker or swarm locking you: a red chevron over it in view, a red edge arrow out of it.
   const lockChevron = svg('polygon', { class: 'lock-chevron', points: '-10,-6 0,4 10,-6 10,0 0,10 -10,0' }, overlay);
@@ -2134,7 +2140,7 @@ export function createHud(root) {
 
       // Each named pilot flying: their marker and callsign in view, an edge arrow out of it, at any range.
       const pilots = p.alive ? pilotMarks(sim) : [];
-      pilotEls.forEach(({ mark, label, arrow }, i) => {
+      pilotEls.forEach(({ mark, label, under, arrow }, i) => {
         const m = pilots[i];
         const ps = m ? projectToScreen(view.poseOf(m.ship).position, camera, width, height) : null;
         const seen = m && onScreen(ps, width, height);
@@ -2144,7 +2150,11 @@ export function createHud(root) {
           setAttr(mark, 'transform', `translate(${ps.x},${ps.y})`);
           setText(label, m.label);
           tint(label, markOf(m.ship, sim));
-          foeName(label, m.label, ps.x, ps.y + ACE_LABEL_Y, view.poseOf(m.ship).position.distanceTo(me.position));
+          const far = view.poseOf(m.ship).position.distanceTo(me.position);
+          foeName(label, m.label, ps.x, ps.y + ACE_LABEL_Y, far);
+          setText(under, m.under);
+          tint(under, markOf(m.ship, sim));
+          if (m.under) foeName(under, m.under, ps.x, ps.y + ACE_LABEL_Y + UNDER_LABEL, far);
         } else if (m) edgeArrow(arrow, ps, cx, cy);
       });
 
@@ -2262,7 +2272,7 @@ export function createHud(root) {
         tint(bracket, markOf(held, sim));
         setText(plateText, shut ? closedWord(p.why, shut) : raidMarked.includes(target) ? '' : targetLine(target, sim));
         tint(plateText, markOf(held, sim));
-        setAttr(plateText, 'x', s.x); setAttr(plateText, 'y', s.y + Math.max(size / 2, held.ace || held.pilot ? ACE_LABEL_Y : 0) + 14); // under an ace's or a pilot's name
+        setAttr(plateText, 'x', s.x); setAttr(plateText, 'y', s.y + Math.max(size / 2, held.ace || held.pilot ? ACE_LABEL_Y : 0) + (held.pilot?.sworn || held.pilot?.nemesis ? UNDER_LABEL : 0) + 14); // under an ace's or a pilot's name
         plateText.style.display = '';
         // as the sim aims the guns
         const aim = target && leadTarget(me.position, targetAt, rel.copy(target.flight.velocity).sub(p.flight.velocity), p.primary.shot.speed, w);

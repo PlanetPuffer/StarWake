@@ -9,6 +9,7 @@ import { createRng, hashSeed } from '../core/rng.js';
 import { KITS, gunsAtTier, planKit } from './kits.js';
 import { MAX_LEVEL, MIN_LEVEL } from './arsenal.js';
 import { mergeDeeds } from './memory.js';
+import { lastStand, mergeNemesis } from './story.js';
 
 export const ROSTER_SIZE = 8;
 
@@ -304,7 +305,7 @@ function mergeLast(saved) {
  * (else one from its id), each trait clamped to 0 to 1 (0.4 where it is not a number), its habit one its role flies
  * (else the role's first; a save's opener, the habit the guardian replaced, a guardian), its experience whole, its
  * runs out recovering whole and at most RECOVERY_MAX, its record whole numbers (the runs on your wing 0 for a save
- * from before they were kept), its upgrades as mergeUpgrades repairs them (none for a save from before them), its last run with you (`last`, none for a save from before it) and its deeds (memory.js; none likewise).
+ * from before they were kept), its upgrades as mergeUpgrades repairs them (none for a save from before them), its last run with you (`last`, none for a save from before it), its deeds (memory.js; none likewise) and its title as your nemesis (story.js; none likewise).
  */
 export function mergePilot(saved, side) {
   if (!isRecord(saved) || !named(saved.id) || !named(saved.given) || !named(saved.family) || !named(saved.callsign) || !Object.hasOwn(KITS, saved.role)) return null;
@@ -312,7 +313,7 @@ export function mergePilot(saved, side) {
   const r = isRecord(saved.record) ? saved.record : {};
   const you = isRecord(r.you) ? r.you : {};
   const habit = saved.habit === 'opener' ? 'guardian' : saved.habit;
-  const upgrades = mergeUpgrades(saved.upgrades), last = mergeLast(saved.last), deeds = mergeDeeds(saved.deeds);
+  const upgrades = mergeUpgrades(saved.upgrades), last = mergeLast(saved.last), deeds = mergeDeeds(saved.deeds), nemesis = mergeNemesis(saved.nemesis);
   return {
     id: saved.id, seed: isU32(saved.seed) ? saved.seed : hashSeed(saved.id), side,
     given: saved.given, family: saved.family, callsign: saved.callsign, role: saved.role,
@@ -323,6 +324,7 @@ export function mergePilot(saved, side) {
     ...(upgrades ? { upgrades } : {}),
     ...(last ? { last } : {}),
     ...(deeds ? { deeds } : {}),
+    ...(nemesis ? { nemesis } : {}),
   };
 }
 
@@ -339,6 +341,7 @@ export function mergeRoster(saved, side, { seed, made, taken, ids = [] }) {
     const p = mergePilot(s, side);
     if (!p || pilots.length >= ROSTER_SIZE || ids.includes(p.id)) continue;
     if (pilots.some((q) => q.id === p.id || fullName(q) === fullName(p) || q.callsign === p.callsign)) continue;
+    if (pilots.some((q) => q.nemesis)) delete p.nemesis; // one a side
     pilots.push(p);
   }
   let n = made;
@@ -403,16 +406,18 @@ const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record
  * - each rival met, and each mate of yours with a sector's log: their kills (a rival's of your wing and you, a mate's
  *   of the enemy) and kills of you, and if downed (by you or not) the survival roll (see lives), a survivor out
  *   RECOVERY runs, the dead replaced at once by a rookie with a fresh name; one who lived gains MET_XP;
+ * - your nemesis (story.js: a rival's `nemesis`) makes no roll: they live, whoever downed them, until your last victory
+ *   over them, which ends them (asleep, on your own side, they are a pilot like any other);
  * - your side's reckoning: each active pilot not flying with you downed at RECKONING, burning or breaking up evenly
  *   (a mate's fate is what happened in the sectors);
  * - every pilot who flew and still flies counts a run (RUN_XP); a tier reached is news.
- * Returns `{ rosters, made, dead, news }`: `dead` the names lost (`{ name, callsign, side, notable }`, notable a
+ * Returns `{ rosters, made, dead, news, beaten }`: `beaten` the nemesis this run finished (as they were), or null; `dead` the names lost (`{ name, callsign, side, notable }`, notable a
  * veteran or one who fought you: downed you or was downed by you); `news` what the summary tells (`{ id, side, name, callsign, what, tier?,
- * out? }`, `what` one of downed, killed, joined, promoted).
+ * out?, title? }`, `what` one of downed, killed, joined, promoted, or beaten for a nemesis finished, by their `title`).
  */
 export function settlePilots(rosters, { side, rival, met, squadron = [], rng, seed, made, taken, perks, fell = false }) {
   const settled = {}, dead = [], news = [];
-  let n = made;
+  let n = made, beaten = null;
   const say = (p, what, more = {}) => news.push({ id: p.id, side: p.side, name: fullName(p), callsign: p.callsign, what, ...more });
   for (const s of [side, rival]) {
     const roster = rosters[s].map(copyPilot);
@@ -421,17 +426,21 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
       if (p.out > 0) p.out--;
       else flew.add(p.id);
     }
-    const lose = (p, how, byYou = false) => {
+    /** `p`'s ship is lost `how`; `yours`: to you, `duel`: in one, whose fallen are out as your own are. */
+    const lose = (p, how, { yours = false, duel = false } = {}) => {
       p.record.downed++;
       const u = s === side ? upgradesOf(p) : NO_UPGRADES; // what you put into them is theirs with you, never against you
-      if (lives(rng, how, traitsOf(p), u.seat)) {
-        p.out = Math.max(1, rng.int(...(s === rival && byYou ? RIVAL_RECOVERY : RECOVERY)) - (s === side ? perks.recovery + MEDIC_STEP * (u.medic - MIN_LEVEL) : 0));
+      const nemesis = s === rival ? p.nemesis : undefined, ended = nemesis && yours && lastStand(nemesis);
+      if (nemesis && yours) p.nemesis = { ...nemesis, falls: nemesis.falls + 1 };
+      if (nemesis ? !ended : lives(rng, how, traitsOf(p), u.seat)) {
+        p.out = Math.max(1, rng.int(...(s === rival && yours && !duel ? RIVAL_RECOVERY : RECOVERY)) - (s === side ? perks.recovery + MEDIC_STEP * (u.medic - MIN_LEVEL) : 0));
         say(p, 'downed', { out: p.out });
         return;
       }
       gone.add(p.id);
       dead.push({ name: fullName(p), callsign: p.callsign, side: s, notable: tierOf(p.xp) === 'veteran' || p.record.you.kills + p.record.you.downed > 0 });
-      say(p, 'killed');
+      if (ended) beaten = p;
+      say(p, ended ? 'beaten' : 'killed', ended ? { title: nemesis.title } : {});
     };
     for (const p of roster) {
       const mate = s === side && flew.has(p.id) && squadron.includes(p.id); // flew with you: their fate is the sectors'
@@ -447,7 +456,7 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
         p.record.you.kills += m.killedYou ? 1 : 0;
         p.xp += KILL_XP * m.kills + (m.killedYou ? YOU_XP : 0) + (m.duelXp ?? 0); // and the duel their side won
         if (m.downed?.by === 'you') p.record.you.downed++;
-        if (m.downed) lose(p, m.downed.how, m.downed.by === 'you' && !m.downed.duel); // a duel's is out as your own are
+        if (m.downed) lose(p, m.downed.how, { yours: m.downed.by === 'you', duel: m.downed.duel });
         else p.xp += MET_XP;
       } else if (s === side && flew.has(p.id) && !mate) {
         delete p.last;
@@ -475,5 +484,5 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
       settled[s].push(rookie);
     }
   }
-  return { rosters: settled, made: n, dead, news };
+  return { rosters: settled, made: n, dead, news, beaten };
 }

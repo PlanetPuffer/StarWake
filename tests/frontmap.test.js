@@ -277,4 +277,7 @@ test('the War tab\'s view: the line now from your side, where it stood before th
   const done = { ...progress, war: { ...progress.war, history: [{ name: 'Varga Shoals', side: 'compact', won: true, runs: 8, dead: [] }] } };
   assert.deepEqual(warTabView(done).history, ['Varga Shoals, won for the Compact in 8 runs']);
   assert.equal(warTabView({ ...progress, side: null }).standing, 'Campaign 1 · 3 runs · line −20 of 100 for the Compact · paused');
+  assert.deepEqual(fresh.beaten, []);
+  const beaten = [{ name: 'Aldrek Ashgrave', callsign: 'ANVIL', side: 'hegemony', title: 'the Closer', front: 'Varga Shoals', at: 12 }];
+  assert.deepEqual(warTabView({ ...progress, war: { ...progress.war, beaten } }).beaten, ['ANVIL, the Closer, at Varga Shoals']);
 });

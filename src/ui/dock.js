@@ -672,6 +672,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     el('p', 'war-standing', campaign, v.standing);
     el('p', 'dock-note', campaign, v.blurb);
     el('p', 'dock-note', campaign, v.history.length > 0 ? `Last: ${v.history.join(' · ')}` : 'No campaign finished yet');
+    if (v.beaten.length > 0) el('p', 'dock-note', campaign, `Nemeses finished, a bar each on your hull: ${v.beaten.join(' · ')}`);
     for (const r of rosterTiles(progress)) {
       const sectionEl = el('section', 'dock-section war-roster', parent);
       el('h3', null, sectionEl, r.title);
@@ -965,6 +966,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     b.setAttribute('aria-controls', controls);
     el('span', 'enc-tile-name', b, t.label);
     if (t.note) el('span', 'enc-tile-count', b, t.note);
+    if (t.line) el('span', 'enc-tile-side', b, t.line);
   }
 
   /** A named pilot's dossier (see pilotsmodel.js dossier): their callsign and name, then a line each of the rest. */

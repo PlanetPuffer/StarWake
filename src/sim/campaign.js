@@ -15,9 +15,10 @@ import { createRng, hashSeed } from '../core/rng.js';
 import { ENVIRONMENTS } from '../gen/scene.js';
 import { SIDE_IDS } from './sides.js';
 import { NO_PERKS } from './ranks.js';
-import { NAME_MAX, ROSTER_SIZE, TIERS, fullName, hasHistory, kitOf, mergeRoster, newRoster, settlePilots, tierOf, traitsOf } from './pilots.js';
+import { NAME_MAX, ROSTER_SIZE, TIERS, TIER_XP, fullName, hasHistory, kitOf, mergeRoster, newRoster, settlePilots, tierOf, traitsOf } from './pilots.js';
 import { flownOf, recordDeeds } from './memory.js';
 import { objectiveMove } from './objectives.js';
+import { BEATEN_MAX, isTitle, nameNemesis, owes } from './story.js';
 
 /** The line's ends: at LINE_END the first side has won, at −LINE_END the second. */
 export const LINE_END = 100;
@@ -196,12 +197,12 @@ const namesTaken = (c, history) => [...Object.values(c.rosters).flat().map(fullN
 /**
  * The campaign that opens when `campaign` ends: its seed from the finished one's, on a different front (another name,
  * none in `history`, and another environment mix), with a fresh cast on each side but for up to CARRY_VETERANS of its
- * veterans, back in a ship (none recovering). No name in use or remembered is given anyone new.
+ * veterans (your nemesis first, whatever their tier: story.js), back in a ship (none recovering). No name in use or remembered is given anyone new.
  */
 export function nextCampaign(campaign, history) {
   const carried = Object.fromEntries(SIDE_IDS.map((side) => [side, campaign.rosters[side]
-    .filter((p) => tierOf(p.xp) === 'veteran')
-    .sort((a, b) => b.xp - a.xp)
+    .filter((p) => p.nemesis || tierOf(p.xp) === 'veteran')
+    .sort((a, b) => Boolean(b.nemesis) - Boolean(a.nemesis) || b.xp - a.xp)
     .slice(0, CARRY_VETERANS)
     .map((p) => ({ ...p, out: 0 }))]));
   return startCampaign(
@@ -215,8 +216,8 @@ export function nextCampaign(campaign, history) {
  * other side's pilots not recovering, each `{ id, seed, side, given, family, callsign, habit, tier, traits, kit, rival }`
  * with their traits and kit now (pilots.js rivalKit), their `seed` choosing their player ship and look (see the
  * world's addRival), `rival` when they have a history with you (pilots.js hasHistory: they downed you, you them, or
- * they flew on your wing before you switched sides).
- * None for a side not at war.
+ * they flew on your wing before you switched sides); and, where there is one (story.js), whom they come for (`owes`) and
+ * what they are as your nemesis (`nemesis`). None for a side not at war.
  */
 export function castFor(campaign, side) {
   const i = campaign.sides.indexOf(side);
@@ -226,9 +227,11 @@ export function castFor(campaign, side) {
 
 /** Roster pilot `p` as they fly against you (see castFor). */
 export function castOf(p) {
+  const to = owes(p);
   return {
     id: p.id, seed: p.seed, side: p.side, given: p.given, family: p.family, callsign: p.callsign, habit: p.habit,
     tier: tierOf(p.xp), traits: traitsOf(p), kit: kitOf(p), rival: hasHistory(p),
+    ...(to ? { owes: to } : {}), ...(p.nemesis ? { nemesis: p.nemesis } : {}),
   };
 }
 
@@ -356,7 +359,7 @@ function squadronLines(mates, met, news) {
  * squadronLines). At either end the campaign `resolved` (`{ won, runs, path, next }`, the path from the side's view and
  * `next` the new front's name), it joins the history with its notable dead, the next campaign opens, and `pay` is
  * WIN_PAY or LOSS_PAY. The war remembers the run (memory.js): its clock moves on (`flown`), it keeps the side flown for
- * (`lastSide`), the pilots their deeds, and a squadmate killed the run they were lost in (`lost`) and who flew with them (`with`). Any other run leaves the war as it is, with no line: for a run
+ * (`lastSide`), a nemesis finished (`beaten`) or named (story.js: one of the side you fight, said first in the news), the pilots their deeds, and a squadmate killed the run they were lost in (`lost`) and who flew with them (`with`). Any other run leaves the war as it is, with no line: for a run
  * of a side not at war (or none) the campaign is paused, its rosters' recovery included.
  */
 export function bankWar(war, run, tally, met = {}, perks = NO_PERKS, fell = false) {
@@ -371,11 +374,26 @@ export function bankWar(war, run, tally, met = {}, perks = NO_PERKS, fell = fals
   });
   const flown = flownOf(war) + 1;
   const rosters = recordDeeds(settled.rosters, { met, was: was.rosters, side: run.side, squadron: mates.map((m) => m.id), at: flown, front: was.front.name });
+  const rival = was.sides.find((s) => s !== run.side), { beaten } = settled;
+  const bars = beaten
+    ? [{ name: fullName(beaten), callsign: beaten.callsign, side: rival, title: beaten.nemesis.title, front: was.front.name, at: flown }, ...(war.beaten ?? [])].slice(0, BEATEN_MAX)
+    : war.beaten;
+  // The next nemesis is named as a run banks, never in the one that ended the last.
+  const named = beaten ? null : nameNemesis(rosters[rival], {
+    was: was.rosters[rival], front: was.front.name, beaten: bars, others: rosters[run.side].filter((p) => p.nemesis).map((p) => p.nemesis.title),
+    rng: createRng(hashSeed(was.seed, 'story', runs, run.seed ?? 0)),
+  });
+  const news = [...settled.news];
+  if (named) {
+    const p = rosters[rival].find((x) => x.id === named.id);
+    Object.assign(p, { nemesis: { title: named.title, falls: 0 }, xp: Math.max(p.xp, TIER_XP.regular) });
+    news.unshift({ id: p.id, side: rival, name: fullName(p), callsign: p.callsign, what: 'named', title: named.title });
+  }
   const mateNames = new Set(mates.map(fullName));
   const dead = settled.dead.map((d) => (d.side === run.side && mateNames.has(d.name)
     ? { ...d, lost: flown, with: mates.filter((m) => fullName(m) !== d.name).map((m) => m.id) }
     : d));
-  const remembered = { flown, lastSide: run.side };
+  const remembered = { flown, lastSide: run.side, ...(bars ? { beaten: bars } : {}) };
   const c = {
     ...was, rosters, made: settled.made, dead: [...was.dead, ...dead].slice(-DEAD_MAX),
     squadron: Object.fromEntries(was.sides.map((s) => [s, mergePick(was.squadron?.[s], rosters[s])])), // the dead leave it
@@ -385,7 +403,7 @@ export function bankWar(war, run, tally, met = {}, perks = NO_PERKS, fell = fals
   const view = (n) => (ours ? n : -n || 0);
   const path = [...c.path, view(shift.to)].slice(-PATH_MAX);
   const report = {
-    name: c.front.name, side: run.side, from, to: shift.to, runs, reasons: shift.reasons, weight: shift.weight, pilots: settled.news,
+    name: c.front.name, side: run.side, from, to: shift.to, runs, reasons: shift.reasons, weight: shift.weight, pilots: news,
     squadron: squadronLines(mates, met, settled.news), resolved: null,
   };
   if (Math.abs(shift.to) < LINE_END) return { war: { ...war, ...remembered, campaign: { ...c, line: view(shift.to), runs, path } }, line: report, pay: NO_PAY };
@@ -429,17 +447,19 @@ export function mergeWarLine(saved) {
 
 /** A saved pilot's name (a full name: given, a space and family, see pilots.js NAME_MAX) or callsign. */
 const named = (s) => typeof s === 'string' && s.length > 0 && s.length <= 2 * NAME_MAX + 1;
-const NEWS = ['downed', 'killed', 'joined', 'promoted'];
+const NEWS = ['downed', 'killed', 'joined', 'promoted', 'named', 'beaten'];
+/** The news that says a nemesis's title. */
+const TITLED = ['named', 'beaten'];
 
 /**
  * A saved war line's pilot news (see pilots.js settlePilots), repaired: each with a name, a callsign, a playable side
- * and a known kind; a tier only where it is one, the runs out only for one downed.
+ * and a known kind; a tier only where it is one, the runs out only for one downed, a nemesis's title only one there is.
  */
 function mergeNews(saved) {
   if (!Array.isArray(saved)) return [];
-  return saved.filter((n) => isRecord(n) && named(n.name) && named(n.callsign) && SIDE_IDS.includes(n.side) && NEWS.includes(n.what)).map((n) => ({
+  return saved.filter((n) => isRecord(n) && named(n.name) && named(n.callsign) && SIDE_IDS.includes(n.side) && NEWS.includes(n.what) && (!TITLED.includes(n.what) || isTitle(n.title))).map((n) => ({
     id: typeof n.id === 'string' ? n.id : '', side: n.side, name: n.name, callsign: n.callsign, what: n.what,
-    ...(TIERS.includes(n.tier) ? { tier: n.tier } : {}), ...(n.what === 'downed' ? { out: Math.max(1, whole(n.out)) } : {}),
+    ...(TIERS.includes(n.tier) ? { tier: n.tier } : {}), ...(n.what === 'downed' ? { out: Math.max(1, whole(n.out)) } : {}), ...(TITLED.includes(n.what) ? { title: n.title } : {}),
   }));
 }
 
@@ -481,6 +501,14 @@ function mergeHistory(saved) {
     .slice(0, HISTORY_MAX);
 }
 
+/** The saved nemeses finished (story.js), or undefined for none: each with a name, a callsign, a playable side, a title there is and its front; the first BEATEN_MAX. */
+function mergeBeaten(saved) {
+  if (!Array.isArray(saved)) return undefined;
+  const out = saved.filter((b) => isRecord(b) && named(b.name) && named(b.callsign) && SIDE_IDS.includes(b.side) && isTitle(b.title) && named(b.front))
+    .map((b) => ({ name: b.name, callsign: b.callsign, side: b.side, title: b.title, front: b.front, at: whole(b.at) })).slice(0, BEATEN_MAX);
+  return out.length > 0 ? out : undefined;
+}
+
 /** Two different playable sides as saved, else the playable sides. */
 const mergeSides = (s) => (Array.isArray(s) && s.length === 2 && s.every((id) => SIDE_IDS.includes(id)) && s[0] !== s[1] ? [...s] : [...SIDE_IDS]);
 
@@ -489,12 +517,12 @@ const mergeSides = (s) => (Array.isArray(s) && s.length === 2 && s.every((id) =>
  * its first campaign starts from `seed`, see newWar); its number at least 1; its sides two playable ones; its front
  * as saved, else drawn again from its seed; its line whole and short of either end; its runs whole; its path whole
  * positions, the last PATH_MAX; each side's squadron as mergePick repairs it. The history keeps entries with a name
- * and a playable side. Its clock and the side last flown for (memory.js) are kept where they are what they should be.
+ * and a playable side. Its clock and the side last flown for (memory.js) are kept where they are what they should be, and so are the nemeses finished.
  */
 export function mergeWar(saved, seed) {
   if (!isRecord(saved) || !isRecord(saved.campaign) || !isU32(saved.campaign.seed)) return newWar(seed);
   const c = saved.campaign;
-  const history = mergeHistory(saved.history);
+  const history = mergeHistory(saved.history), beaten = mergeBeaten(saved.beaten);
   const finite = (n) => typeof n === 'number' && Number.isFinite(n);
   const dead = mergeDead(c.dead);
   const remembered = [...dead.map((d) => d.name), ...history.flatMap((h) => h.dead)];
@@ -527,5 +555,6 @@ export function mergeWar(saved, seed) {
     history,
     ...(Number.isInteger(saved.flown) && saved.flown > 0 ? { flown: saved.flown } : {}),
     ...(SIDE_IDS.includes(saved.lastSide) ? { lastSide: saved.lastSide } : {}),
+    ...(beaten ? { beaten } : {}),
   };
 }

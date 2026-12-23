@@ -6,6 +6,7 @@ import { SIDES } from '../sim/sides.js';
 import { SHIPS } from '../sim/progress.js';
 import { mateShip } from '../sim/squadron.js';
 import { remembered } from '../sim/memory.js';
+import { NEMESIS, owes } from '../sim/story.js';
 import { backgroundOf } from '../sim/voices/background.js';
 import { HABITS, TRAIT_IDS, fullName, hasHistory, kitOf, tierOf, traitsOf } from '../sim/pilots.js';
 import { mateLines } from './squadmodel.js';
@@ -60,9 +61,19 @@ function withYou({ kills, downed, wing }) {
 }
 
 /**
+ * What rival `p` of the side you fight is to you (story.js), or nulls: their `nemesis`, and the callsign they come for
+ * (`sworn`, 'you' for you), if that is you or one of the pilots you picked for your squadron.
+ */
+function standing(progress, p) {
+  const { rosters, squadron } = progress.war.campaign, who = owes(p);
+  const mate = squadron[progress.side]?.includes(who) ? rosters[progress.side].find((m) => m.id === who) : null;
+  return { nemesis: p.nemesis ?? null, sworn: who === 'you' ? 'you' : mate?.callsign ?? null };
+}
+
+/**
  * The dossier of pilot `id` (`pilot:<id>`, a tile of a Pilots page or the War tab) in `progress`'s rosters: their
  * callsign and name, and lines of what they fly and carry, their traits in words, their habit, their record and their
- * history with you, what they remember (a line a deed, a list, only once they do: memory.js remembered), and for a pilot
+ * history with you, of a rival whether they are your nemesis and whom they come for (standing), what they remember (a line a deed, a list, only once they do: memory.js remembered), and for a pilot
  * of your side where they are from and what they fly with you as a squadron mate (squadmodel.js mateLines).
  * Null for a pilot no roster holds.
  */
@@ -73,6 +84,7 @@ export function dossier(progress, id) {
   const kit = kitOf(p), t = traitsOf(p), r = p.record;
   const items = [kit.primary, ...kit.secondaries, kit.module, kit.shield].filter(Boolean).map((i) => ITEMS[i].name);
   const own = mateLines(progress, p), deeds = remembered(p, progress.war);
+  const { nemesis, sworn } = progress.war.campaign.rosters[rivalOf(progress)]?.includes(p) ? standing(progress, p) : { nemesis: null, sworn: null };
   return {
     name: `${p.callsign} · ${fullName(p)}`,
     lines: [
@@ -82,6 +94,8 @@ export function dossier(progress, id) {
       ['Habit', HABITS[p.habit].words],
       ['Record', `${times(r.runs, 'run')} · ${times(r.kills, 'kill')} · shot down ${times(r.downed, 'time')}`],
       ['With you', withYou(r.you)],
+      ...(nemesis ? [['Nemesis', [cap(nemesis.title), `beaten ${nemesis.falls} of ${NEMESIS.lives} times since named`, sworn && `comes for ${sworn}`].filter(Boolean).join(' · ')]]
+        : sworn ? [['Sworn', `Comes for ${sworn}`]] : []),
       ...(deeds.length > 0 ? [['Remembers', deeds]] : []),
       ...(own.length > 0 ? [['From', FROM_WORDS[backgroundOf(p.seed, p.side)]]] : []),
       ...own,
@@ -92,7 +106,9 @@ export function dossier(progress, id) {
 /**
  * The War tab's rosters in `progress`'s campaign: a section a side, yours first (`Your pilots`, `Rival pilots`; flying
  * for neither, by name alone), each a tile a pilot (`pilot:<id>`, their callsign) with a `note` (OUT and the runs left
- * for one recovering, ★ for a rival of yours) and what a screen reader says of them. Each opens their dossier.
+ * for one recovering, ★ for a rival of yours), a `line` under it (a nemesis's title and your victories over them, or
+ * whom one comes for: see standing; else null) and what a screen reader says of them. Your nemesis is the first of the
+ * rivals. Each opens their dossier.
  */
 export function rosterTiles(progress) {
   const { sides, rosters } = progress.war.campaign;
@@ -103,12 +119,14 @@ export function rosterTiles(progress) {
     return {
       side,
       title: aligned ? `${yours ? 'Your pilots' : 'Rival pilots'} · ${SIDES[side].name}` : SIDES[side].name,
-      tiles: rosters[side].map((p) => {
+      tiles: (aligned && !yours ? [...rosters[side]].sort((p, q) => Boolean(q.nemesis) - Boolean(p.nemesis)) : rosters[side]).map((p) => {
         const rival = aligned && !yours && hasHistory(p);
+        const { nemesis, sworn } = aligned && !yours ? standing(progress, p) : { nemesis: null, sworn: null };
         const out = p.out > 0 ? `, recovering, ${times(p.out, 'run')}` : '';
         return {
           id: `pilot:${p.id}`, label: p.callsign, rival, note: p.out > 0 ? `OUT ${p.out}` : rival ? '★' : null,
-          spoken: `${p.callsign}, ${fullName(p)}, ${flies(p)}${rival ? ', a rival of yours' : ''}${out}`,
+          line: nemesis ? `${cap(nemesis.title)} · ${nemesis.falls}/${NEMESIS.lives}` : sworn ? `Sworn · ${sworn}` : null,
+          spoken: `${p.callsign}, ${fullName(p)}, ${flies(p)}${nemesis ? `, your nemesis, ${nemesis.title}, beaten ${nemesis.falls} of ${NEMESIS.lives}` : rival ? ', a rival of yours' : ''}${sworn ? `, sworn to ${sworn}` : ''}${out}`,
         };
       }),
     };

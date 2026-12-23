@@ -116,6 +116,7 @@ import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from '
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { createOnAir } from './voices/onair.js';
 import { blowAt, remembers } from './memory.js';
+import { NEMESIS, oaths } from './story.js';
 import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
 import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
 import { COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, SQUAD, YOURS_AHEAD, capitalOf } from './yourcapital.js';
@@ -137,7 +138,7 @@ export const EVENT_TYPES = [
   'consumable', 'consumableRefused', 'supply',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
-  'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks',
+  'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
@@ -1139,7 +1140,7 @@ export function createSim({
      */
     spawnRival(pilot, position, quaternion) {
       const aim = player.alive ? player.flight.position : startPoint;
-      return addRival(pilot, position, quaternion ?? lookRotation(position, aim, new Quaternion()), null);
+      return spawnFlight([pilot], position, quaternion ?? lookRotation(position, aim, new Quaternion()), null).ships[0];
     },
     /** A rival flight of `pilots`, the leader first, arrives as a sector brings one (see spawnFlight), at `position` (else ahead of you) as spawnRival's. */
     spawnFlight(pilots, position = forwardOf(player.flight.quaternion, new Vector3()).multiplyScalar(FLIGHT_AHEAD_OF_YOU).add(player.flight.position), quaternion) {
@@ -3356,9 +3357,9 @@ export function createSim({
    * of a turned wingman (wing.js rivalThink) by their traits on the rival's map (pilots.js rivalFlying) and habit, their
    * kit armed. Logged as met (`sim.pilotLog`, its `flight` the others of `flight`, the pilots it flew in with, leader
    * first), and it warps in, by name. `broke`: they have broken off hurt, `breakT`
-   * how long they still fly away.
+   * how long they still fly away. `sworn`: whom they have a score to settle with here (see spawnFlight), or null.
    */
-  function addRival(pilot, at, quaternion, wave, flight = [pilot]) {
+  function addRival(pilot, at, quaternion, wave, flight = [pilot], sworn = null) {
     const shipId = mateShip(pilot), look = createRng(pilot.seed).fork('look').int(0, 0xffffffff);
     const { plan, palette } = pilotShip(look, shipId, pilot.kit, pilot.side, false);
     const t = rivalToughness(shipId, pilot.kit, pilot.tier, tuning), tough = duel ? DUEL.tough : 1;
@@ -3367,7 +3368,7 @@ export function createSim({
     const e = makeShip('rival', plan, palette, params, dmg, at, quaternion, { side: pilot.side, class: classFor(pilot.side) });
     Object.assign(e, {
       shipId, look, wave, mind: createMind(), elite: true, fusion: null, erratic: null, draws: null, hidden: false,
-      pilot: { ...pilot, broke: false, breakT: 0 }, flying: createFlying(pilot, rivalFlying, 1),
+      pilot: { ...pilot, broke: false, breakT: 0, sworn }, flying: createFlying(pilot, rivalFlying, 1),
     });
     const others = flight.filter((p) => p.id !== pilot.id).map((p) => p.id);
     if (duel) e.pilot.broke = true; // a duel's nerve rules alone pull them out (see squad.js)
@@ -3380,6 +3381,7 @@ export function createSim({
     emit({
       type: 'pilotArrive', id: e.id, ship: shipId, tier: pilot.tier, name: fullName(pilot), callsign: pilot.callsign, rival: pilot.rival, side: pilot.side,
       flight: flight.length, lead: flight[0] === pilot, // of a flight, who names it (see messages.js, voices/onair.js)
+      ...(pilot.nemesis ? { title: pilot.nemesis.title } : {}), ...(sworn ? { sworn: sworn.name } : {}),
     });
     return e;
   }
@@ -3387,18 +3389,42 @@ export function createSim({
   /**
    * A rival flight of `pilots`, the leader first, of wave `wave`: the leader at `at` facing as `quaternion`, the rest in
    * formation off them (squad.js offsetOf; a place not clear is taken further back in it, else just above the leader's).
-   * Two or more fly by one mind.
+   * Two or more fly by one mind. A score to settle is sworn as they come (story.js oaths), one a side a sector: kept on
+   * the pilots flying (`pilot.sworn`, `{ to, name }`: the pilot's id, 'you' for you, and what they are called) till
+   * whoever it is to is gone (see settled), and said (`oath`).
    */
   function spawnFlight(pilots, at, quaternion, wave) {
+    const here = voices(), { theirs, yours } = oaths(pilots, here.map((w) => w.mate));
+    const callsignOf = (id) => (id === 'you' ? 'YOU' : (pilots.find((p) => p.id === id) ?? here.find((w) => w.mate.id === id)).callsign);
+    const oath = swore.theirs ? null : theirs, back = swore.yours ? null : yours;
     const place = (i) => new Vector3(...offsetOf(i)).applyQuaternion(quaternion).add(at);
     const ships = pilots.map((p, i) => {
       const spot = [i, i + pilots.length, i + 2 * pilots.length].map(place).find((v) => isClearSpawn(v))
         ?? at.clone().addScaledVector(upOf(quaternion, new Vector3()), i * FLIGHT_STACK);
-      return addRival(p, spot, quaternion.clone(), wave, pilots);
+      return addRival(p, spot, quaternion.clone(), wave, pilots, oath?.by === p.id ? { to: oath.to, name: callsignOf(oath.to) } : null);
     });
+    if (oath) {
+      const e = ships.find((x) => x.pilot.sworn);
+      swore.theirs = true;
+      emit({ type: 'oath', id: e.id, callsign: e.pilot.callsign, to: e.pilot.sworn.name, foe: true });
+    }
+    if (back) {
+      const w = here.find((x) => x.mate.id === back.by);
+      swore.yours = true;
+      w.pilot.sworn = { to: back.to, name: callsignOf(back.to) };
+      emit({ type: 'oath', id: w.id, callsign: w.callsign, to: w.pilot.sworn.name, foe: false });
+    }
     const squad = ships.length > 1 ? createRivalSquad(ships) : null;
     if (squad) squads.push(squad);
     return { ships, squad };
+  }
+
+  const swore = { theirs: false, yours: false }; // who has sworn an oath in this sector: one a side
+
+  /** Pilot `id` is gone from the fight: whoever was sworn to them is no longer. */
+  function settled(id) {
+    // Your squadron by their own state, which a mate in your capital's bay keeps (see seatMate).
+    for (const { pilot } of [...sim.enemies, ...mateFlying.values()]) if (pilot?.sworn?.to === id) pilot.sworn = null;
   }
 
   /** Each rival flight's mind a step on: who pulls out, whether it breaks, and who jumps away, unscored. */
@@ -3409,6 +3435,7 @@ export function createSim({
       else for (const e of pulled) emit({ type: 'pilotPulls', id: e.id, callsign: e.pilot.callsign });
       for (const e of gone) {
         e.alive = false;
+        settled(e.pilot.id);
         emit({ type: 'pilotOut', id: e.id, pos: e.flight.position.clone() });
         emit({ type: 'despawn', id: e.id });
       }
@@ -3425,7 +3452,7 @@ export function createSim({
     emit({ type: 'warpIn', id: ship.id, pos: ship.flight.position.clone(), radius: ship.radius });
   }
 
-  let newRival = null; // here and remembered by one of the wing, not yet said: `{ ship, until }`
+  let newRival = null; // here, and remembered by one of the wing, your nemesis or sworn to you, not yet said (a mate sworn to them says so instead: voices/onair.js): `{ ship, until }`
 
   /** Every arrival runs down; a ship (not a part) that has arrived says so. */
   function stepArrivals(dt) {
@@ -3436,7 +3463,8 @@ export function createSim({
       ship.arrival = 0; // on the step its time is up, not one later for the float's error
       if (!ship.alive || ship.mount) return;
       emit({ type: 'arrived', id: ship.id, pos: ship.flight.position.clone(), radius: ship.radius });
-      if (ship.role === 'rival' && voices().some((w) => remembers(w.mate, ship.pilot.id))) newRival = { ship, until: sim.time + RADIO_GAP };
+      if (ship.role !== 'rival' || sim.wing.some((w) => w.pilot?.sworn?.to === ship.pilot.id)) return;
+      if (ship.pilot.nemesis || ship.pilot.sworn?.to === 'you' || voices().some((w) => remembers(w.mate, ship.pilot.id))) newRival = { ship, until: sim.time + RADIO_GAP };
     };
     sim.enemies.forEach(tick);
     sim.wing.forEach(tick);
@@ -3493,6 +3521,7 @@ export function createSim({
   /** Wingman `w` warps out, its job done: gone with a flash, unhurt. */
   function warpOut(w) {
     w.alive = false;
+    if (w.mate) settled(w.mate.id);
     emit({ type: 'wingOut', id: w.id, callsign: w.callsign, pos: w.flight.position.clone() });
     emit({ type: 'despawn', id: w.id });
   }
@@ -4737,9 +4766,14 @@ export function createSim({
     // A mate is your own pilot: one you shot down was a rider's (turned), never your rival's, so the Bloom's doing.
     const p = e.pilot, downed = { how: share >= BREAKUP_SHARE ? 'brokeUp' : 'burned', by: by === 'player' && !e.mate ? 'you' : 'other', ...(duel ? { duel: true } : {}), ...last };
     squadLost(squads, e);
+    settled(p.id);
     const spared = duel?.downed(e) === true; // a duel puts out two a side at most: a third got out
     if (!spared) sim.pilotLog[p.id].downed = downed;
-    if (!e.mate) emit({ type: 'pilotDown', id: e.id, name: fullName(p), callsign: p.callsign, how: spared ? 'gotOut' : downed.how, by: downed.by }); // a mate's wingDown says it (see destroy)
+    if (e.mate) return; // a mate's wingDown says it (see destroy)
+    // A nemesis goes down by their title, and a victory of yours over them by its count, as the bank will have it (story.js).
+    const victory = p.nemesis && !spared && downed.by === 'you' ? { falls: p.nemesis.falls + 1 } : {};
+    if (p.nemesis) e.pilot.finished = victory.falls >= NEMESIS.lives;
+    emit({ type: 'pilotDown', id: e.id, name: fullName(p), callsign: p.callsign, how: spared ? 'gotOut' : downed.how, by: downed.by, ...(p.nemesis ? { title: p.nemesis.title } : {}), ...victory });
   }
 
   /** What a wingDown says of a squadron mate (`ship.mate`): their `name` and how they went down (see downPilot); nothing of an anonymous wingman. */
@@ -5444,7 +5478,7 @@ export function createSim({
     if (e.mount) return;
     const third = sim.radio.third('you', sim.time);
     const saved = sim.wing.filter((w) => w.mate && w.attacker === e.id && sim.time - w.attackedAt <= GUARD_TIME);
-    if (e.pilot) callout('rival', voices(), aboutRival(e.pilot));
+    if (e.pilot) e.pilot.finished || callout('rival', voices(), aboutRival(e.pilot)); // your nemesis's end is not talked over (voices/onair.js)
     else if (saved.length > 0) callout('saved', saved, { enemy: e });
     else if (third) callout('spree', voices());
   }
@@ -7308,6 +7342,7 @@ export function createSim({
   function fuseHost(e, host) {
     if (host.pilot && host.mate) {
       sim.pilotLog[host.mate.id].downed = { how: 'burned', by: 'other' };
+      settled(host.mate.id);
       host.pilot = null;
       host.flying = null;
     }

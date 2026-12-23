@@ -15,6 +15,7 @@ import { TWISTS } from '../sim/twists.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 import { BAY, ENGINE, NODE, STEPS, sectionOf, sectionWord, stepsOf } from '../sim/capitalraid.js';
 import { isSquadron } from '../sim/sectormix.js';
+import { NEMESIS } from '../sim/story.js';
 import { CALLS, nameOf } from '../sim/radio.js';
 import { HAIL_TIME, RIVAL_CALLS } from '../sim/voices/rivals.js';
 import { DEFEND_TIME } from '../sim/defend.js';
@@ -314,6 +315,9 @@ export function shieldedText({ generator, relays }) {
   return `SHIELDED · FIND ITS ${generator ? `GENERATOR AND ${them}` : them}`;
 }
 
+/** What a rival is to you, over their hail: a nemesis by their title, one sworn (story.js) by whom they want in place of their `tier`. */
+const standingOf = ({ title, sworn }, tier = null) => [title?.toUpperCase() ?? 'RIVAL', sworn ? `SWORN · ${sworn}` : tier].filter(Boolean).join(' · ');
+
 /**
  * A named pilot arriving: a rival of yours hails from the centre (news if it never gets it), anyone else is news. A
  * flight of two or more says it once, by its leader, with its count.
@@ -321,11 +325,11 @@ export function shieldedText({ generator, relays }) {
 function pilotArrival(ev, sim) {
   if (ev.lead === false) return null; // a flight's leader names it
   const count = ev.flight > 1 ? `${sim.duel ? 'SQUADRON' : 'FLIGHT'} OF ${ev.flight}` : null;
-  const arrives = news('bad', [`${ev.callsign} ARRIVES`, ev.tier.toUpperCase(), count].filter(Boolean).join(' · '), { key: `arrives ${ev.callsign}` });
+  const arrives = news('bad', [`${ev.callsign} ARRIVES`, ev.title?.toUpperCase(), ev.tier.toUpperCase(), count].filter(Boolean).join(' · '), { key: `arrives ${ev.callsign}` });
   if (!ev.rival) return { news: arrives };
   return {
     centre: {
-      head: `${ev.callsign} ★`, over: `RIVAL · ${ev.tier.toUpperCase()}`, under: count ?? SHIPS[ev.ship].name.toUpperCase(), style: 'hail',
+      head: `${ev.callsign} ★`, over: standingOf(ev, ev.tier.toUpperCase()), under: count ?? SHIPS[ev.ship].name.toUpperCase(), style: 'hail',
       weight: HAIL, seconds: HAIL_TIME, mark: SIDE_MARKS[markKey(ev.side, sim.player.side)], who: ev.callsign, lost: arrives,
     },
   };
@@ -343,14 +347,21 @@ function callout(ev) {
   if (!ev.hail) return { voice };
   return {
     centre: {
-      head: `${callsign}${voice.rival ? ' ★' : ''}`, over: voice.rival ? 'RIVAL' : undefined, under: `“${ev.text}”`, style: 'hail',
+      head: `${callsign}${voice.rival ? ' ★' : ''}`, over: voice.rival || ev.title || ev.sworn ? standingOf(ev) : undefined, under: `“${ev.text}”`, style: 'hail',
       weight: HAIL, seconds: HAIL_TIME, mark, who: callsign, voice,
     },
   };
 }
 
-/** A named pilot shot down, and how: 'GOT OUT' one a duel spared (see duelfight.js downed). */
-const downText = (ev) => `${ev.callsign} DOWN · ${ev.name.toUpperCase()} · ${{ brokeUp: 'BROKE UP', gotOut: 'GOT OUT' }[ev.how] ?? 'BURNING'}`;
+/**
+ * A named pilot shot down, and how: 'GOT OUT' one a duel spared (see duelfight.js downed). A nemesis by their title, and
+ * by which of your victories over them it is (`falls`), the last the end of them (story.js).
+ */
+function downText(ev) {
+  if (ev.falls >= NEMESIS.lives) return `${ev.callsign}, ${ev.title.toUpperCase()}, IS FINISHED`;
+  const how = ev.falls ? `${ev.falls} OF ${NEMESIS.lives}` : { brokeUp: 'BROKE UP', gotOut: 'GOT OUT' }[ev.how] ?? 'BURNING';
+  return `${ev.callsign} DOWN · ${(ev.title ?? ev.name).toUpperCase()} · ${how}`;
+}
 
 /** A duel's end: the side that breaks says it in the centre, a draw in the news. */
 function duelOver(result) {
@@ -453,6 +464,7 @@ export function messageFor(ev, sim) {
     case 'aceArrive': return { news: news('bad', `ACE ${ev.name} · ${encounterFacts(ev.role).name.toUpperCase()}`) };
     case 'eliteArrive': return { news: news('bad', `ELITE ${encounterFacts(ev.role).name.toUpperCase()}`) };
     case 'pilotArrive': return pilotArrival(ev, sim);
+    case 'oath': return { news: news(ev.foe ? 'bad' : 'good', `SWORN · ${ev.callsign} IS AFTER ${ev.to}`) };
     case 'pilotPulls': return { news: news(ev.mine ? 'bad' : 'good', `${ev.callsign} PULLS OUT`, { key: `pulls ${ev.callsign}` }) };
     case 'flightBreaks': return sim.duel ? null : { centre: turning('THEY BREAK OFF') };
     case 'formUp': return { news: news('plain', 'WAVE DOWN · FORM UP, THEIR SQUADRON NEXT') };

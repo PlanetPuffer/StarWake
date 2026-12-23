@@ -30,16 +30,22 @@ export const DUEL_ROSTERS = Object.freeze({
 
 /**
  * A duel sector ready to step: `wing` places of `side`'s, `mates` of them named (at `tier`), in sector `number` against
- * the rival cast of campaign `seed`, with a ship and loadout at `level`.
+ * the rival cast of campaign `seed`, with a ship and loadout at `level`. `sworn`: whoever leads them has a score to
+ * settle with you, and your first mate with them (story.js).
  */
-export function duelSim({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', level = 3, seed = 1 } = {}) {
+export function duelSim({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', level = 3, seed = 1, sworn = false } = {}) {
   const rival = SIDE_IDS.find((s) => s !== side), item = (id) => ({ id, level });
   const tracks = Object.fromEntries(['hull', 'engines', 'boost', 'tractor', 'rate', 'range', 'damage'].map((t) => [t, level]));
   const start = startingProgress(seed);
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, wayfarer: { ...start.fleet.wayfarer, tracks } } });
   const mix = Object.freeze({ kind: 'squadron', role: 'attack', wing, duel: Object.freeze({ theirs: theirShips(wing, tier) }) });
+  const cast = castFor(newWar(seed).campaign, side), yours = matesAt(side, tier, mates, seed);
+  if (sworn) {
+    for (const p of cast) p.owes = 'you';
+    if (mates > 0) yours[0] = { ...yours[0], deeds: cast.map((p) => ({ what: 'fell', who: p.id, name: p.callsign, at: 1 })) };
+  }
   const run = {
-    ...createRun(seed, [], 'wayfarer', side, {}, 0, castFor(newWar(seed).campaign, side), matesAt(side, tier, mates, seed)),
+    ...createRun(seed, [], 'wayfarer', side, {}, 0, cast, yours),
     sector: number, boss: null, planet: false, twist: null, territory: fillTerritory('rival1', side, rival), mix,
   };
   return createSim({ ...sectorOptions(run), ship, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }) });

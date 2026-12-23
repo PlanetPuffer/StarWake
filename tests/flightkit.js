@@ -31,12 +31,16 @@ export function flightOf(side, size, seed, tier = null) {
 
 /**
  * A fight ready to step: `{ sim, pilots, ships }`, a sector's sim with no waves, `wing` mates of yours and a flight of
- * `size` arriving AHEAD of you.
+ * `size` arriving AHEAD of you. `sworn`: its leader has a score to settle with you, and your first mate with them (story.js).
  */
-export function flightSim({ side = 'compact', number = 8, size = 3, wing = 0, level = 3, seed = 1, tier = null } = {}) {
+export function flightSim({ side = 'compact', number = 8, size = 3, wing = 0, level = 3, seed = 1, tier = null, sworn = false } = {}) {
   const sim = squadronSim({ side, number, wing, level, seed });
   sim.phaseTimer = Infinity; // no wave ever starts
   const pilots = flightOf(side, size, seed, tier), f = sim.player.flight;
+  if (sworn) {
+    pilots[0] = { ...pilots[0], owes: 'you' };
+    if (wing > 0) sim.wing[0].mate.deeds = [{ what: 'fell', who: pilots[0].id, name: pilots[0].callsign, at: 1 }];
+  }
   const ships = sim.spawnFlight(pilots, f.position.clone().addScaledVector(forwardOf(f.quaternion, new Vector3()), AHEAD));
   return { sim, pilots, ships };
 }

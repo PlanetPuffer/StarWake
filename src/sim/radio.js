@@ -44,10 +44,11 @@ const SMALL = Object.freeze({ small: true });
  * `small` talk (see QUIET_RUNS), and what of the speaker's own it `answers` (heard whatever that pilot's gap).
  *
  * Said for the wing, by whoever has spoken least: `arrive`, the wing warping in or launching, once a sector; `wave`, a
- * later wave coming; `spree`, your third kill in STREAK_TIME; `rivalIn`, a rival one of the wing remembers arriving;
+ * later wave coming; `spree`, your third kill in STREAK_TIME; `rivalIn`, a rival one of the wing remembers arriving,
+ * your nemesis or one sworn to you (story.js); `finished`, your nemesis's end;
  * `rival`, a named rival pilot down (by the mate whose kill
  * it was, else the wing); `down`, a mate shot down; `clear`, the sector's last enemy down; `lastHull`, your hull under
- * LAST_HULL; `boss` and `bossDown`, a boss arriving and breaking up. Said by one mate of themselves: `relaunch` out of
+ * LAST_HULL; `boss` and `bossDown`, a boss arriving and breaking up. Said by one mate of themselves: `swear`, the rival they are sworn to here (story.js); `relaunch` out of
  * your capital's bay again; `kill` a plain kill; `streak` their third in STREAK_TIME; `count` one of KILL_COUNTS;
  * `save` a kill of the enemy that was shooting at you; `saved` your kill of the one shooting at them; `guard` a guardian
  * turning on the one shooting at you; `grudge` a grudge-holder taking a new one; `hurt` hit hard; `break` breaking off
@@ -64,7 +65,9 @@ export const CALLS = Object.freeze({
   save: call(2, 0.8),
   saved: call(2, 0.8),
   rivalIn: call(2, 1, SMALL),
+  swear: call(2, 1),
   rival: call(2, 1),
+  finished: call(2, 1),
   guard: call(1, 0.3, SMALL),
   grudge: call(1, 0.6, SMALL),
   hurt: call(1, 0.7, SMALL),
@@ -272,6 +275,10 @@ export function createRadio(rng, { heard = '', said = '', turns = {}, ...air } =
       times.push(time);
       Object.assign(last, { at: time, priority: CALLS.echoed.priority });
       return { id, text };
+    },
+    /** Nothing but an urgent call for QUIET_AFTER from sim time `time` (a nemesis's last words, onair.js). */
+    hush(time) {
+      quietUntil = Math.max(quietUntil, time + QUIET_AFTER);
     },
     /** What the run keeps beside its lines (see NOTES), for onair.js to read and write. */
     notes,

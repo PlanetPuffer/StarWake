@@ -453,3 +453,73 @@ limits are 5 and 32 repeats, and two squad lines in three plain.
   it is heard about as often as it was after "half as often" (10.0 and 20.3 calls in ten runs, against 9.6 and 14.2; at
   0.5 it was about 16 and 29).
 - The memory holds 800 lines, not 400; an old save loads as it is.
+
+## Built: a score to settle and the nemesis (branch `radio-nemesis`)
+
+§4.1, §4.2 and their share of §6. `src/sim/story.js` decides and is pure; the bank (`pilots.js`, `campaign.js`), the
+flights (`seating.js`, `squad.js`), the pilots' heads (`ai.js`, `wing.js`) and the world act on it; `voices/onair.js`
+says it. Nothing in the fight reads the radio: silenced, a sworn flight against a sworn wing ends the same, to the last
+bit (tested). The 74 new lines (59 plain) and two exchanges are in the appendix, "A score to settle and the nemesis (PR 4)".
+
+**The oath in the fight.** Sworn as the flight comes, nothing drawn, one a side a sector. One sworn to you holds the first of
+the two places on you; one sworn to a squadmate keeps to them and is one of the two who may pick on yours, so no more
+come for anybody than did. Neither breaks off alone. It is over, mark and all, once whoever it was sworn to is out.
+
+**A duel, a battle, a flight** *(Rulings; the duel is newer than this design)*
+- **A squadron duel** draws both rosters as it did; if whoever is sworn, or the nemesis, is among theirs, they lead it. A
+  sworn rival does not pull out for a wound, but leaves with the rest when their side breaks. At most two pilots a side
+  are out for it, and the nerve, are as built. Shot down in a duel counts as a victory over your nemesis; `GOT OUT` does not,
+  and neither does pulling out.
+- **A fleet battle, a capital raid, an objective and a planet's surface** bring no rival pilots, so nobody is sworn there and
+  no nemesis comes.
+- **A rival flight** is led by one sworn to you, else the nemesis, else as before. A nemesis still to be met is drawn first.
+
+**Other rulings**
+- A mate's oath waits for their turn in a squadron sector (the wing's turns, `pairs.js`); on a hold, an escort or a defend
+  they keep their orders.
+- A nemesis is not named in the bank that ended one, and none takes a title the war remembers (the Other One when no
+  other is true and free).
+- The run's news leads with the nemesis. The bank counts victories from the naming, not those before.
+- One with a score to settle, or the nemesis, who does not lead speaks after their leader, in the log: no new centre card.
+- The hail says their oath or title before anything else between you; with all of that said in the run, what it said before.
+- After the last victory: their last words (always heard), eight seconds of nothing, then a squadmate.
+- The bars are on the left wing where it is clearest; along the hull where the wing has no room (the Mattock has none, and
+  the Bloom's growth can cover one). A dull terracotta: plain on the Compact's ivory, quiet on the Hegemony's graphite.
+  From the chase camera they are almost edge-on: they are for the dock and for a ship seen from above.
+- "Beaten 2 of 3 times" counts from the naming, as the lives do, so the dossier says "since named" and no line says "three".
+- A rival is sworn to whoever they *last fell to*, even if they have shot that pilot down since, as §4.1 reads; so no line
+  of an oath says "last time".
+- One whose squadmate sits in your capital's bay as they arrive swears nothing and says nothing of it (§4.1 had them
+  talk): the hail's own lines about a mate need one flying.
+- A nemesis killed while the Bloom has them is finished all the same: no last words, a squadmate's line.
+- The flight mind (`squad.js`) now holds two on you for those you draw off a mate as well: on main they came whatever the
+  count, so two drawn and one covering made three. This holds with no oath too; no scripted flight or duel met it.
+- "Leading a flight, you alone" is in; the appendix's *Unfinished* title comes with quarter (PR 6).
+
+**How often** (`storyrates.mjs`, the war's model, 40 careers of 30 runs): at ordinary play a rival is sworn to you in 0.29
+runs of flying alone and 0.50 with three mates picked, a mate swears back in 0.04; a nemesis in 39 and 40 careers of 40,
+first at run 10, met 4.8 and 5.5 times, finished 0.72 times. Strong play: first at run 7 and 5, met 6.0 and 7.2, finished 1.18 and
+1.68. Weak play: 16 of 40, met 0.6 times, never finished. The model credits every rival shot down to you, so it never
+swears one to a mate.
+
+**The bands, none loosened**
+
+| | Before | Built |
+|---|---|---|
+| A war at ordinary play (6 to 10 runs) | 8.99 | 8.99 |
+| Weak play loses (over 15 of 30) | 17 | 17 |
+| Theirs under four fit, ordinary and strong (at most 20%) | 1.4%, 6.5% | 1.6%, 5.5% |
+| Deaths a run, theirs, strong (at most 0.45) | 0.34 | 0.36 |
+| `RIVAL_FLOOR`, threat | | the reference rival is stubborn and always on you: one sworn is met to the bit the same (tested) |
+| Flights' *K* | 7 | 7: its model reads neither habit nor oath |
+
+With nobody remembered every fight flown was the same as main's, step for step (`simtrace.mjs`, 32 scenarios, two seeds of 40 s: solo,
+squadron with and without mates, and rivals).
+
+**A flight with its leader sworn to you and a mate sworn to them** (`flightfight.mjs --sworn`, sector 8, 24 seeds): alone,
+as before (average hands won 48 and 45 of 120, good 98 and 97). With three mates the fight is shorter (a flight of five: 77 s to 48 s
+at average hands, 42 to 28 at good) and you go down more often: 19 of 240 fights before, 31 with it.
+
+**A duel with the same** (`duelfight.mjs --sworn`, 192 a row; the design reports a duel, it does not hold it): good hands win
+80% (74% before), average 57% (49%), weak 39% (30%); fewer end drawn; you are shot down more: 12%, 21% and 37% (before 8%,
+16%, 22%), most for weak hands against veterans (69%, before 42%).
