@@ -3013,7 +3013,35 @@ const BROADSIDE_SHOTS = (design, sky, quality = 'high') => [
     IN_LANES(t, ...eye), { shot: `${design}-${sky}-${quality}-${name}-${when}` },
   ])),
 ];
+const HUD_OFF = { call: `(() => { for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none'); return 'ok'; })()` };
+/** The big ships a fleet battle leaves burning (the fleet war design, §3): four of them downed some 60 apart over your capital, from three distances. */
+const FALLEN_SHOTS = ({ side, sector }, sky, quality) => {
+  const rival = side === 'compact' ? 'hegemony' : 'compact', at = 'sw.__fell.clone().add(new V(0, 8, 37))';
+  const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival }, sectorSeed: sky === 'bright' ? GUN_SKY : SKIES[sky] });
+  const from = (d) => (sky === 'bright' ? `${at}.addScaledVector(new V(...sim.plan.star.pos).sub(sw.__fell).normalize(), -${d}).add(new V(0, ${d / 8}, 0))` : `${at}.add(new V(0.3, 0.25, 0.9).normalize().multiplyScalar(${d}))`);
+  return [
+    { call: JUMP(sector, changes, 'true') }, QUALITY(quality), PASS(30, 'sim.capitals.length === 2 && !sim.opening'),
+    { call: `(() => {
+      const sw = starwake, sim = sw.sim, V = sim.player.flight.position.constructor, ours = sim.capitals.find((c) => c.side === sim.ship.side).flight.position;
+      sw.__fell = ours.clone().add(new V(0, 420, 0));
+      for (const [i, role] of ['frigate', 'gunboat', 'gunboat', 'frigate'].entries()) {
+        const e = sim.spawnEnemy(role, sw.__fell.clone().add(new V((i - 1) * 60, 12 * (i % 2), 40 * (i % 3))));
+        if (!e) return 'FAIL: no room for the ' + role;
+        sw.advance(1 / 60);
+        for (let k = 0; k < 30 && e.alive; k++) { sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new V(0, 0, 1), damage: 1e7, owner: 'player', life: 1, radius: 5 }); sw.advance(1 / 60); }
+        if (e.alive) return 'FAIL: the ' + role + ' stands';
+      }
+      return 'down';
+    })()` },
+    ...Array.from({ length: 4 }, () => STAND(from(30), at)), // drawn on until the blasts have cleared
+    ...[['near', 30], ['usual', 90], ['far', 400]].flatMap(([name, d]) => [STAND(from(d), at), HUD_OFF, { shot: `${sky}-${quality}-${name}` }]),
+  ];
+};
 export const SCENARIOS = {
+  'battle-wrecks': {
+    describe: 'the big ships a fleet battle leaves burning where they fell, near, from the usual distance and far, on a dark sky and with the star behind them, High and Low (--side compact|hegemony; --sector 8)',
+    steps: (o) => [...launchRun(o.side, o.sector), ...invincible, ...FALLEN_SHOTS(o, 'dark', 'high'), ...FALLEN_SHOTS(o, 'bright', 'high'), ...FALLEN_SHOTS(o, 'dark', 'low'), ...FALLEN_SHOTS(o, 'bright', 'low')],
+  },
   broadsides: {
     describe: "a capital's broadside as you meet it: its lanes just lit, about to fire and with the shells in flight, from inside one, beside them, far above, by the guns and against the star, dark and bright, High and Low",
     steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...BROADSIDE_SHOTS('meridian', 'dark'), ...BROADSIDE_SHOTS('bastion', 'bright'), ...BROADSIDE_SHOTS('meridian', 'bright', 'low')],
