@@ -162,7 +162,8 @@ Semver: minor each.
   falls in is not one of the three. Sectors you do not clear do not count.
 - **Between legs.** A creature is not carried: it comes to each sector and planet leg whole.
 - **Calling home, grudges, trust, memory (radio PRs, hangar command PR 1).** None apply: creatures do not speak, and
-  a Bloom pilot has no capital to call them to (the Hive-ark is not built). Their lines are comms news.
+  a Bloom pilot has no capital to call them to (the Hive-ark, built since, is only ever raided). Their lines
+  are comms news.
 - **The war tab.** The Squadron page built since (and its upgrades) is the Brood page for a Bloom pilot, with no
   upgrades yet.
 - **Beacon.** A brood takes none of the wing's four places, so the beacon works as before.
