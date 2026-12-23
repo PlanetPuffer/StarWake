@@ -65,7 +65,7 @@ function degreeNote(environment, degree) {
 /** The chord's tones on `degree`: root, third and fifth of the scale. */
 const chordTones = (environment, degree) => [0, 2, 4].map((i) => degreeNote(environment, degree + i));
 
-export const intensityFor = (phase) => (['wave', 'boss', 'raid', 'escort', 'defend', 'intercept', 'formup', 'duel'].includes(phase) ? 'fight' : phase === 'gate' ? 'lift' : 'calm');
+export const intensityFor = (phase) => (['wave', 'boss', 'raid', 'battle', 'escort', 'defend', 'intercept', 'formup', 'duel'].includes(phase) ? 'fight' : phase === 'gate' ? 'lift' : 'calm');
 
 /** How loud each layer plays at an intensity: the only thing that thins the band out or fills it in. */
 export function layerGains(intensity) {

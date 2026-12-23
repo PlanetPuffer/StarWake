@@ -1383,8 +1383,6 @@ it), and add new deferred findings here in the PR that defers them.
   its complement; nothing times the sector out. If play shows players stuck, a timer could close the fight.
 - **The war's `warpHole` mover (0) is never tallied**: a battle left by the hole tallies `fleetLost` alone. When warp
   holes reach other sectors (the war design), decide whether a battle's hole counts too.
-- **The music stays calm through a battle** (`music.js intensityFor` does not list `battle` among the fights): before
-  this PR too. A lost battle's fight going on keeps it so.
 - **A crippled clear after the fall counts your fleet's bombers' parts** (the builder's reading of "if you cripple
   the enemy capital alone"): the half clear can come while you fly for the hole. If the owner meant your own hand
   only, `directBattle` should ask that you broke the last part.
