@@ -209,10 +209,9 @@ export function capitalExchange({ seed = 7, breakUp = false, capitals = true, ne
  * FLEET_OUT_MOST): the turning point is brought on at FULL_FROM (both bars set to half), and it is flown until then. The
  * player is invincible and fights by the pilot.
  */
-export function fleetBattle({ seed = 7 } = {}) {
-  const progress = startingProgress(1);
+export function fleetBattle({ seed = 7, ship = shipStats({ ...startingProgress(1), side: 'compact' }) } = {}) {
   const sim = createSim({
-    seed, environment: 'belt', loadout: mergeLoadout({}), ship: shipStats({ ...progress, side: 'compact' }),
+    seed, environment: 'belt', loadout: mergeLoadout({}), ship,
     sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival: 'hegemony' }, territory: { kind: 'rival', sides: ['hegemony'], wing: 0 } },
   });
   sim.invincible = true;

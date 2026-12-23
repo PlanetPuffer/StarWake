@@ -10,6 +10,7 @@
 // the capital's frame), its floor along the frame's -Y.
 // What is bought aboard is the run's, paid on the warp shop's terms (see warpshop.js affords and pay): nothing aboard
 // touches saved progress, and the run banks it at its end as it banks the warp shop's purchases.
+import { ORDERS } from './bayorders.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { hullPoint, riding, toLocal } from './boss.js';
 import { arriving } from './hyperspace.js';
@@ -102,6 +103,33 @@ export const rearmPrice = (sim) => Math.round(REARM_PRICE * serviceFactor(sim));
  * is bought aboard, and no dearer for a second landing (the hangar command design, §3).
  */
 export const hurryPrice = (sim) => Math.round((HURRY_PRICE * landingFactor(sim.sector ?? 1, 1) * (1 - sim.ship.perks.aboard)) / 10) * 10;
+
+/** What each order costs before the scaling (see bayorders.js). */
+export const ORDER_PRICES = Object.freeze({ fighters: 250, elite: 250, bombers: 400 });
+const ORDER_STEP = 0.5; // each further order in a sector costs this share of its own price more
+
+/**
+ * Order `id`'s price in `sim` now, to the ten: its own on the sector's curve less your rank's share off what is bought
+ * aboard, half as much again each order placed here, no dearer for a second landing; Fighters with one place left sells
+ * one at half price (the hangar command design, §3). Null where nothing is sent out.
+ */
+export function orderPrice(sim, id) {
+  const status = sim.orderStatus();
+  if (!status) return null;
+  const full = Math.round((ORDER_PRICES[id] * landingFactor(sim.sector ?? 1, 1) * (1 - sim.ship.perks.aboard) * (1 + ORDER_STEP * status.placed)) / 10) * 10;
+  return id === 'fighters' && status.orders.fighters.count === 1 ? Math.round(full / 20) * 10 : full;
+}
+
+/**
+ * Send order `id` out flying `way`, the run's part (the sim's is sim.send): `{ ok: true, run }`, the run with its price
+ * paid, or `{ ok: false, reason }`: bayorders.js's ('battle', 'rank', 'sent', 'full', 'late') or 'credits'.
+ */
+export function orderAboard(run, sim, progress, id, way) {
+  const reason = sim.orderStatus()?.orders[id].reason ?? null, price = orderPrice(sim, id);
+  if (reason) return { ok: false, reason };
+  if (price === null || !affords(run, sim, progress, price)) return { ok: false, reason: price === null ? 'late' : 'credits' };
+  return sim.send(id, way, price) ? { ok: true, run: pay(run, price) } : { ok: false, reason: 'late' };
+}
 
 /**
  * Hurry the crews, the run's part (the sim's is sim.hurryCrews): `{ ok: true, run }`, the run with its price paid, or
@@ -250,6 +278,30 @@ function homeModel(run, sim, progress) {
   return { ...rest, crews: { price: short && !hurried ? `${priceText(price)}, short` : priceText(price), done: hurried, disabled: hurried || short } };
 }
 
+const ORDER_NAMES = Object.freeze({ fighters: 'Fighters', elite: 'Elite', bombers: 'Bombers' });
+/** The ranks the orders open at, by name (bayorders.js RANK_NEEDED). */
+const AT_RANK = Object.freeze({ elite: 'At Corporal', bombers: 'At Lieutenant' });
+/** The few words that stand in a refused order's price's place. */
+const REFUSED = Object.freeze({ battle: 'Battles only', sent: 'Already sent', full: 'Wing full', late: 'Too late' });
+
+/**
+ * What can be sent out (see the sim's orderStatus), or null with no capital of yours to send from: `cover`, whether
+ * there is a capital fight to cover yours in, and a button per order, its `name` and what goes in its `price`'s place.
+ */
+function sendModel(run, sim, progress) {
+  const status = sim.orderStatus();
+  if (!status) return null;
+  return {
+    cover: status.cover,
+    orders: ORDERS.map((id) => {
+      const { reason, count } = status.orders[id], name = id === 'fighters' && count === 1 && !reason ? 'Fighter' : ORDER_NAMES[id];
+      if (reason) return { id, name, price: reason === 'rank' ? AT_RANK[id] : REFUSED[reason], disabled: true };
+      const price = orderPrice(sim, id), short = !affords(run, sim, progress, price);
+      return { id, name, price: short ? `${priceText(price)}, short` : priceText(price), disabled: short };
+    }),
+  };
+}
+
 /**
  * The bay panel as it stands (see ui/bay.js): what the `wallet` can spend (see spendable); `repair` and `rearm`, each
  * with what goes in its `price`'s place (a price, or the few words that refuse it), a `note` and whether it is
@@ -257,7 +309,7 @@ function homeModel(run, sim, progress) {
  * the fleet's order; your wing and fleet to call home (`home`, see homeModel); the fight's `strip`: the `enemies` left
  * (a host's parts counted with it), your `allies` out (the wing, a distress call's freighter and your side's fleet
  * ships), and in a fleet battle both hull bars (`battle`: `ours` and `theirs`, each its capital's `side` and its `hull`
- * share; null with no battle); and the `timeLeft` on the bay's clock, in seconds (see BAY_TIME).
+ * share; null with no battle); the `timeLeft` on the bay's clock, in seconds (see BAY_TIME); and whether this is a `maw`.
  */
 export function bayModel(run, sim, progress) {
   const q = repairQuote(run, sim, progress), price = rearmCharge(run, sim, progress);
@@ -267,8 +319,10 @@ export function bayModel(run, sim, progress) {
     repair: repairJob(q),
     rearm: rearmJob(rearmPrice(sim), price, fullyArmed),
     timeLeft: bayLeft(sim),
+    maw: Boolean((sim.player.landing?.cap ?? sim.home?.cap)?.plan.maw), // the Hive-ark's maw, which the panel names as it is
     ships: SHIP_IDS.filter((id) => id !== sim.ship.id && flyable(progress, id)).map((id) => swapCard(id, swapQuote(run, sim, progress, id))),
     home: homeModel(run, sim, progress),
+    send: sendModel(run, sim, progress),
     strip: {
       enemies: sim.enemies.filter((e) => e.alive && !riding(e) && !e.friendly).length,
       allies: sim.wing.filter((w) => w.alive).length + sim.freighters.filter((f) => f.alive).length + sim.enemies.filter((e) => e.alive && e.friendly).length,
@@ -291,11 +345,11 @@ const _e = new Vector3();
 const _q = new Quaternion();
 const _m = new Matrix4();
 
-/** How far a bay's mouth lies from its centre along its opening. */
-const reachOut = (bay) => Math.abs(bay.open[0]) * bay.half[0] + Math.abs(bay.open[1]) * bay.half[1] + Math.abs(bay.open[2]) * bay.half[2];
+/** How deep bay `bay` goes in from its mouth to its middle: how far its mouth lies from its centre along its opening. */
+export const depthOf = (bay) => Math.abs(bay.open[0]) * bay.half[0] + Math.abs(bay.open[1]) * bay.half[1] + Math.abs(bay.open[2]) * bay.half[2];
 
 /** How far the capital-frame point `local` lies outside bay `bay`'s mouth (negative inside it). */
-const outside = (bay, local) => (local.x - bay.center[0]) * bay.open[0] + (local.y - bay.center[1]) * bay.open[1] + (local.z - bay.center[2]) * bay.open[2] - reachOut(bay);
+const outside = (bay, local) => (local.x - bay.center[0]) * bay.open[0] + (local.y - bay.center[1]) * bay.open[1] + (local.z - bay.center[2]) * bay.open[2] - depthOf(bay);
 
 /** Whether the capital-frame point `local` lies within the bay's opening grown by `pad`, across its mouth. */
 function inOpening(bay, local, pad) {
@@ -320,6 +374,17 @@ export const takesIn = (cap, side) => holdsAboard(cap, side) && !arriving(cap);
  * is one thing: its plan's slot, its part at the back of it; fighters and you use the same mouth and deck.
  */
 export const bayOpen = (cap, i) => !cap.parts || cap.parts.some((p) => p.alive && p.mount.bay === i);
+
+/**
+ * The mouths of capital plan `plan` you and your side's ships dock in: its bays, or a living one's maw alone (its bays
+ * are the sacs its fighters grow in).
+ */
+export function docksOf(plan) {
+  if (!plan.maw) return plan.bays;
+  if (!maws.has(plan)) maws.set(plan, [plan.maw]); // asked several times a step
+  return maws.get(plan);
+}
+const maws = new WeakMap();
 
 /** Whether `pad` round the world point `p` reaches into bay `bay` of capital `cap` (its box). */
 export function inBay(cap, bay, p, pad) {
@@ -396,10 +461,10 @@ export function approachOf(sim) {
     if (!takesIn(cap, sim.ship.side)) continue;
     const rel = _c.copy(p.flight.velocity).sub(cap.flight.velocity), speed = rel.length();
     if (speed < 1e-6) continue;
-    cap.plan.bays.forEach((bay, i) => {
+    docksOf(cap.plan).forEach((bay, i) => {
       const out = outside(bay, toLocal(cap, p.flight.position, _a));
       if (out <= 0) return;
-      const mouth = hullPoint(cap, _b.fromArray(bay.center).addScaledVector(_n.fromArray(bay.open), reachOut(bay)), new Vector3());
+      const mouth = hullPoint(cap, _b.fromArray(bay.center).addScaledVector(_n.fromArray(bay.open), depthOf(bay)), new Vector3());
       const distance = mouth.distanceTo(p.flight.position);
       if (distance > APPROACH_RANGE || !bayOpen(cap, i)) return; // its parts looked through last: a capital has dozens
       const angle = aimsInto(cap, bay, _a, rel, out) ? 0 : rel.angleTo(_d.copy(mouth).sub(p.flight.position));
