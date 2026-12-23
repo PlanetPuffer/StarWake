@@ -54,7 +54,7 @@ test(`a battle's ships are marked by their jobs, both sides', nearest first, at 
   const sim = battleSector(), KIND = { BOMBER: 'bomb', BREAKER: 'break', RAIDER: 'raid' };
   const sides = new Set(), words = new Set();
   let most = 0;
-  fly(sim, 200, () => {
+  fly(sim, 330, () => {
     const marked = jobMarks(sim);
     most = Math.max(most, marked.length);
     for (const { ship, ours, word, arrow } of marked) {
