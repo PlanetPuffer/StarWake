@@ -291,11 +291,11 @@ const _e = new Vector3();
 const _q = new Quaternion();
 const _m = new Matrix4();
 
-/** How far a bay's mouth lies from its centre along its opening. */
-const reachOut = (bay) => Math.abs(bay.open[0]) * bay.half[0] + Math.abs(bay.open[1]) * bay.half[1] + Math.abs(bay.open[2]) * bay.half[2];
+/** How deep bay `bay` goes in from its mouth to its middle: how far its mouth lies from its centre along its opening. */
+export const depthOf = (bay) => Math.abs(bay.open[0]) * bay.half[0] + Math.abs(bay.open[1]) * bay.half[1] + Math.abs(bay.open[2]) * bay.half[2];
 
 /** How far the capital-frame point `local` lies outside bay `bay`'s mouth (negative inside it). */
-const outside = (bay, local) => (local.x - bay.center[0]) * bay.open[0] + (local.y - bay.center[1]) * bay.open[1] + (local.z - bay.center[2]) * bay.open[2] - reachOut(bay);
+const outside = (bay, local) => (local.x - bay.center[0]) * bay.open[0] + (local.y - bay.center[1]) * bay.open[1] + (local.z - bay.center[2]) * bay.open[2] - depthOf(bay);
 
 /** Whether the capital-frame point `local` lies within the bay's opening grown by `pad`, across its mouth. */
 function inOpening(bay, local, pad) {
@@ -320,6 +320,12 @@ export const takesIn = (cap, side) => holdsAboard(cap, side) && !arriving(cap);
  * is one thing: its plan's slot, its part at the back of it; fighters and you use the same mouth and deck.
  */
 export const bayOpen = (cap, i) => !cap.parts || cap.parts.some((p) => p.alive && p.mount.bay === i);
+
+/**
+ * The mouths of capital plan `plan` you and your side's ships dock in: its bays, or a living one's maw alone (its bays
+ * are the sacs its fighters grow in).
+ */
+export const docksOf = (plan) => (plan.maw ? [plan.maw] : plan.bays);
 
 /** Whether `pad` round the world point `p` reaches into bay `bay` of capital `cap` (its box). */
 export function inBay(cap, bay, p, pad) {
@@ -396,10 +402,10 @@ export function approachOf(sim) {
     if (!takesIn(cap, sim.ship.side)) continue;
     const rel = _c.copy(p.flight.velocity).sub(cap.flight.velocity), speed = rel.length();
     if (speed < 1e-6) continue;
-    cap.plan.bays.forEach((bay, i) => {
+    docksOf(cap.plan).forEach((bay, i) => {
       const out = outside(bay, toLocal(cap, p.flight.position, _a));
       if (out <= 0) return;
-      const mouth = hullPoint(cap, _b.fromArray(bay.center).addScaledVector(_n.fromArray(bay.open), reachOut(bay)), new Vector3());
+      const mouth = hullPoint(cap, _b.fromArray(bay.center).addScaledVector(_n.fromArray(bay.open), depthOf(bay)), new Vector3());
       const distance = mouth.distanceTo(p.flight.position);
       if (distance > APPROACH_RANGE || !bayOpen(cap, i)) return; // its parts looked through last: a capital has dozens
       const angle = aimsInto(cap, bay, _a, rel, out) ? 0 : rel.angleTo(_d.copy(mouth).sub(p.flight.position));

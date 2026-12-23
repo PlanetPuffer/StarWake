@@ -218,3 +218,12 @@ export function drawMix(rng, side, sector, line = 0) {
   }
   return SOLO;
 }
+
+/**
+ * A Bloom pilot's home sector (see hivehome.js), from a stream of its own `rng`, as often as a navy pilot's squadron
+ * defence comes: a squadron's defence with no navy wing, your brood being yours in every sector; else null.
+ */
+export function homeMix(rng, sector, line = 0) {
+  const x = rng.next(), y = rng.next(), odds = mixOdds(line);
+  return sector >= MIX_FROM && x < odds.squadron && y >= odds.attack ? { kind: 'squadron', role: 'defence', wing: 0 } : null;
+}
