@@ -2,10 +2,10 @@
 // carry a hull bar (`armHull`); without one, as outside a fleet battle, nothing hurts it. Two hostile armed capitals
 // within BROADSIDE_RANGE turn slowly to bring a flank to bear and trade broadsides at one base rate: a few heavy shells
 // a volley, which are no projectiles (nothing stops them) and land only on the other's bar. At zero its core is
-// exposed for CORE_WINDOW: the player's fire on it finishes it, or else the guns that exposed it do. Then it breaks up:
-// blasts from the core outward, and its hull splits into sections along its length (the wreck system's cut, by its
-// solids), each solid as drawn, drifting apart and gone after a hulk's life. Pure but for the ships it is handed: the
-// world steps it (stepCapitalFight) and gives the player's fire to the core (strikeCore).
+// exposed for CORE_WINDOW, and its finisher opens (see finisher.js): the player takes it, or else the guns that exposed
+// it end it. Then it breaks up: blasts down its length, and its hull splits into sections along it (the wreck system's
+// cut, by its solids), each solid as drawn, drifting apart and gone after a hulk's life. Pure but for the ships it is
+// handed: the world steps it (stepCapitalFight).
 import { Vector3 } from 'three';
 import { forwardOf, rightOf } from './flight.js';
 import { hullPoint, shipHit, toLocal } from './boss.js';
@@ -28,9 +28,7 @@ export const GUN_ARC = (50 * Math.PI) / 180; // its guns bear on a foe no furthe
 export const GUN_FLOOR = 0.5;           // the least its guns' multiplier (guns.scale) brings them down to
 export const SHELL_SPEED = 600;         // a shell's flight (u/s)
 export const VOLLEY_STAGGER = 0.15;     // seconds between one gun's shell and the next's: a ripple down the flank
-export const CORE_WINDOW = 20;          // seconds its core lies exposed for the player to finish, before its foe's guns do
-export const CORE_HP = 400;             // the player's damage that finishes it (a few seconds of a starting gun)
-export const CORE_REACH = 90;           // fire that stops on its hull this near its core strikes the core: its hub (80 to its flanks), and a little past
+export const CORE_WINDOW = 30;          // seconds its core lies exposed for the player to finish it, before its foe's guns do
 
 const _toward = new Vector3();
 const _f = new Vector3();
@@ -44,8 +42,8 @@ export function armHull(cap, share = 1) {
   cap.hullBar = { hp: CAPITAL_HULL * share, max: CAPITAL_HULL };
   cap.guns = { reload: 0, scale: 1, volleys: 0 }; // scale: what the battle makes of its guns (see GUN_FLOOR)
   cap.shells = []; // in flight: { target, local (where it lands, in the target's frame), left (s), damage }
-  cap.core = null; // once its bar is down: { hp, left (s of CORE_WINDOW), foe (the id of the capital that exposed it) }
-  cap.finishedBy = null; // once its core is finished: 'player' or 'capital' (its foe's guns)
+  cap.core = null; // once its bar is down: { left (s of CORE_WINDOW), foe (the id of the capital that exposed it) }
+  cap.finishedBy = null; // once its finisher is done: 'player' or 'capital' (its foe's guns)
   cap.breakup = null;    // once finished: { t (s into it), blasts (see capitalbreak.js planBlasts), next (the next blast's index) }
   return cap;
 }
@@ -113,6 +111,24 @@ export function fightPace(cap, capitals) {
   return HOLD_PACE + (1 - HOLD_PACE) * k;
 }
 
+/** The flank of `cap` that faces `foe`: 1 starboard, -1 port. */
+const flankTo = (cap, foe) => Math.sign(rightOf(cap.flight.quaternion, _r).dot(_toward.copy(foe.flight.position).sub(cap.flight.position))) || 1;
+
+/**
+ * The last shells of `cap`'s guns at its beaten foe `foe`: one at each of `marks` (`{ pos (in the foe's frame), at (s
+ * from now it lands) }`), from its flank's guns in turn. Shots as volley's, for the view; what they do is the finisher's
+ * (see finisher.js).
+ */
+export function finishingShots(cap, foe, marks) {
+  const flank = flankTo(cap, foe);
+  return marks.map(({ pos, at }, k) => {
+    const [x, y, z] = cap.plan.guns[k % BROADSIDE_GUNS];
+    const from = hullPoint(cap, _gun.set(flank * x, y, z), new Vector3()), to = hullPoint(foe, _aim.fromArray(pos), new Vector3());
+    const travel = Math.min(at, from.distanceTo(to) / SHELL_SPEED);
+    return { from, to, delay: at - travel, travel };
+  });
+}
+
 /** `cap`'s guns a step on: loaded, they fire a broadside at their foe if their guns bear. */
 function stepGuns(cap, capitals, dt, emit) {
   cap.guns.reload = Math.max(0, cap.guns.reload - dt);
@@ -130,7 +146,7 @@ function stepGuns(cap, capitals, dt, emit) {
  * firing and its flight).
  */
 function volley(cap, foe) {
-  const flank = Math.sign(rightOf(cap.flight.quaternion, _r).dot(_toward.copy(foe.flight.position).sub(cap.flight.position))) || 1;
+  const flank = flankTo(cap, foe);
   const shift = ((cap.guns.volleys++ % 3) - 1) * 30;
   const damage = (BROADSIDE_DAMAGE * Math.max(GUN_FLOOR, cap.guns.scale)) / BROADSIDE_GUNS;
   return cap.plan.guns.slice(0, BROADSIDE_GUNS).map(([x, y, z], k) => {
@@ -158,28 +174,9 @@ function stepShells(cap, dt, emit) {
     bar.hp = Math.max(0, bar.hp - s.damage);
     emit({ type: 'broadsideHit', id: target.id, from: cap.id, pos: hullPoint(target, s.local, new Vector3()), damage: s.damage });
     if (bar.hp > 0) continue;
-    target.core = { hp: CORE_HP, left: CORE_WINDOW, foe: cap.id };
+    target.core = { left: CORE_WINDOW, foe: cap.id };
     emit({ type: 'coreExposed', id: target.id, pos: coreOf(target, new Vector3()) });
   }
-}
-
-/** `cap`'s core is finished, `by` the player or a capital (`finisher`, its id): it starts to break up. */
-function finish(cap, by, finisher, emit) {
-  cap.finishedBy = by;
-  emit({ type: 'capitalDown', id: cap.id, by, finisher, pos: coreOf(cap, new Vector3()) });
-}
-
-/**
- * The player's fire (`damage`, by ship `playerId`) stopping on `cap`'s hull at `at`: within CORE_REACH of an exposed,
- * unfinished core it strikes it, and the strike that takes the core to zero finishes it. Whether it struck the core.
- */
-export function strikeCore(cap, at, damage, playerId, emit) {
-  const core = cap.core;
-  if (!core || cap.finishedBy || at.distanceTo(coreOf(cap, _toward)) > CORE_REACH) return false;
-  core.hp = Math.max(0, core.hp - damage);
-  emit({ type: 'coreHit', id: cap.id, pos: at.clone(), damage });
-  if (core.hp === 0) finish(cap, 'player', playerId, emit);
-  return true;
 }
 
 /**
@@ -206,14 +203,13 @@ function stepBreakup(cap, dt, { wrecks, rng, emit, newId }) {
 
 /**
  * The fight a step on, in `fight`: `{ capitals, wrecks (the sections of those broken up), rng (the break-ups'
- * stream), emit, newId, bodies (the sector's) }`. Each armed capital's shells land and its guns fire; an exposed core
- * left unfinished for CORE_WINDOW is finished by the guns that exposed it; a finished capital breaks up, and once
- * split leaves `capitals`; the sections drift on, clear of the bodies (see capitalbreak.js stepSections).
+ * stream), emit, newId, bodies (the sector's) }`. Each armed capital's shells land and its guns fire; a finished one (see
+ * finisher.js) breaks up, and once split leaves `capitals`; the sections drift on, clear of the bodies (see
+ * capitalbreak.js stepSections).
  */
 export function stepCapitalFight(fight, dt) {
   const { capitals, wrecks, emit } = fight;
-  // In turn for every capital, so none goes first: the windows run, the shells land, the guns fire, the break-ups go on.
-  for (const cap of capitals) if (armed(cap) && cap.core && !cap.finishedBy && (cap.core.left -= dt) <= 1e-9) finish(cap, 'capital', cap.core.foe, emit);
+  // In turn for every capital, so none goes first: the shells land, the guns fire, the break-ups go on.
   for (const cap of capitals) if (armed(cap)) stepShells(cap, dt, emit);
   for (const cap of capitals) if (standing(cap)) stepGuns(cap, capitals, dt, emit);
   for (let i = capitals.length - 1; i >= 0; i--) if (capitals[i].finishedBy && stepBreakup(capitals[i], dt, fight)) capitals.splice(i, 1);

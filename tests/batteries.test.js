@@ -103,7 +103,7 @@ test('one jumping into a fight has its batteries swinging already, short of the 
   for (const g of guns.guns) assert.ok(Math.abs(Math.abs(g.yaw) - (90 * DEG - LEAD)) < 25 * DEG && Math.abs(g.yaw) > 30 * DEG);
 });
 
-test('a battery in a fallen section droops and never fires; a beaten rival sends the others home', () => {
+test('a battery in a fallen section droops and never fires; a beaten rival has the others laid on it till it is finished, then sends them home', () => {
   const { sim, a, b } = battle();
   const uniforms = mountUniforms(MERIDIAN), guns = createBatteries(a, uniforms);
   lay(guns, sim, 20);
@@ -117,7 +117,10 @@ test('a battery in a fallen section droops and never fires; a beaten rival sends
     assert.deepEqual(uniforms.uGunPose.value[i].toArray().slice(2), [SLACK, 1], `${m.name} slack and dark`);
   });
   assert.equal(guns.bearing().length, 3);
-  b.hullBar.hp = 0;
+  b.hullBar.hp = 0; // its core exposed: the last shells are theirs (see finisher.js)
+  lay(guns, sim, 20);
+  assert.equal(guns.bearing().length, 3);
+  b.finishedBy = 'capital';
   lay(guns, sim, 20);
   mains.forEach((m, i) => { if (m.pivot.z > -135) assert.equal(guns.guns[i].yaw, 0); });
 });

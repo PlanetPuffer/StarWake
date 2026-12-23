@@ -99,11 +99,11 @@ import {
   APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, HIVE_FOLLOWER, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf,
   shielded,
 } from './capitalraid.js';
-import { FORGE, openFinisher } from './finisher.js';
+import { FORGE, isFinisherPart, openFinisher } from './finisher.js';
 import { createHive, mendPlace } from './hiveark.js';
 import { createHiveHome } from './hivehome.js';
 import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
-import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight, strikeCore } from './capitalfight.js';
+import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight } from './capitalfight.js';
 import {
   BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BATTLE_ESCORT_OUT, BATTLE_ESCORT_SPREAD, FLEET_FIRE,
   OPENING_BAY, PART_REGEN_DELAY, SCATTER_GAP, YOUR_FIRE, battleDesign, gunScale, perkHull,
@@ -156,7 +156,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -1103,7 +1103,7 @@ export function createSim({
     home: null,
     capitals: [],       // the capital ships in the sector (see capital.js): not enemies; only a fleet battle's fight hurts one (see capitalfight.js)
     capitalWrecks: [],  // the sections of a capital broken up (see capitalbreak.js), solid as its hull while they last
-    finisher: null,     // a raid's finisher once open (see finisher.js)
+    finisher: null,     // a capital's finisher once open, a raid's or a fleet battle's (see finisher.js)
     solidHulls: [],     // what ships are pushed out of, shots stop on and NPCs steer round as hulls: the capitals arrived, the solid sections
     landings: 0,        // the times the player has landed on one in this sector (see landing.js), which its price climbs by
     leftAboard: {},     // `{ [ship id]: hull }`: the ships left aboard a capital in this sector, as they were left (see changeShip)
@@ -1264,7 +1264,7 @@ export function createSim({
     },
     /**
      * The fleet battle for the HUD, or null with none: each side's (`ours`, `theirs`) capital (its `design`, `side`,
-     * hull bar `hp` and `max`, `core` (its exposed core's seconds left, or null), `breaking` up, `crippled`), its
+     * hull bar `hp` and `max`, `core` (its exposed core's seconds left, or null), `breaking` up (from its foe's last shells landing), `crippled`), its
      * fleet (`aboard`, `out`, `bombers` out), and the battle's end, `over` ('won', 'lost' or null).
      */
     battleStatus() {
@@ -1496,7 +1496,7 @@ export function createSim({
     },
     /**
      * Debug: this wave's ships blow up (no score) and the rest of it never comes; in the boss stage, the boss does (or
-     * arrives now); in a capital raid its capital is crippled, or its finisher done; in a fleet battle the rival's bar drops to one broadside,
+     * arrives now); in a capital raid its capital is crippled, or its finisher done; in a fleet battle the rival's bar drops to one broadside, or its finisher is done,
      * or once yours has fallen the rival capital is crippled; in an escort, the convoy's live freighters warp through
      * and its attackers blow up; in an intercept, the courier and its attackers blow up (won).
      */
@@ -1506,8 +1506,9 @@ export function createSim({
         return;
       }
       if (sim.phase === 'battle') { // the rival capital's bar down to its last broadside, so it falls in moments
-        const bar = battle.theirs.cap.hullBar;
-        bar.hp = Math.min(bar.hp, BROADSIDE_DAMAGE);
+        const { fall, hullBar: bar } = battle.theirs.cap;
+        if (fall) fall.finish();
+        else bar.hp = Math.min(bar.hp, BROADSIDE_DAMAGE);
         return;
       }
       if (sim.mission?.kind === 'escort') {
@@ -3593,14 +3594,30 @@ export function createSim({
     if (newRival && (!newRival.ship.alive || sim.time > newRival.until || callout('rivalIn', voices(), aboutRival(newRival.ship.pilot)))) newRival = null;
   }
 
+  /** What a finisher flies with (see finisher.js openFinisher). */
+  const finisherWorld = {
+    sim, player, emit, rng: capitalBreakRng, newId: () => nextId++,
+    addPart: (host, plan, mount) => addPart(host, plan, mount),
+    destroy: (part) => destroy(part, null),
+    despawn: (part) => { part.alive = false; emit({ type: 'despawn', id: part.id }); },
+    hurt: (amount, fromDir, kind) => hurt(player, amount, null, fromDir, null, kind),
+  };
+
   const fight = { capitals: sim.capitals, wrecks: sim.capitalWrecks, rng: capitalBreakRng, emit, newId: () => nextId++, bodies };
 
   /**
-   * The capital ships fight (see capitalfight.js), jump in (saying so as each arrives) and crawl on, turning to bring
+   * The capital ships fight (see capitalfight.js), one whose core is exposed ending by its finisher (yours to fly on a
+   * rival's: see finisher.js), jump in (saying so as each arrives) and crawl on, turning to bring
    * their guns to bear and slowing as they hold the range; once here each breaks the rocks it meets, as a boss does, every CAPITAL_GRIND.
    */
   function stepCapitals(dt) {
+    for (const cap of sim.capitals) cap.fall?.step(dt);
     stepCapitalFight(fight, dt);
+    for (const cap of sim.capitals) {
+      if (!cap.core || cap.fall) continue;
+      if (cap.parts) settle(cap); // its shields fail
+      cap.fall = sim.finisher = openFinisher(cap, finisherWorld, { flown: Boolean(cap.parts) && hostile(cap.side, player.side) });
+    }
     for (const cap of sim.capitals) {
       if (arriving(cap)) {
         cap.arrival -= dt;
@@ -4788,11 +4805,12 @@ export function createSim({
       else if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' }); // armour
       return;
     }
-    if (ship.mount?.host.battle && by !== 'player' && !battle?.ships.get(source)?.bomber && !pilotShips.has(source) && !mateShips.has(source)) { // in a battle only the ships that go for a capital's parts, a named pilot of either side, and you, break them
+    const finisher = isFinisherPart(ship);
+    if (ship.mount?.host.battle && by !== 'player' && (finisher || (!battle?.ships.get(source)?.bomber && !pilotShips.has(source) && !mateShips.has(source)))) { // in a battle only the ships that go for a capital's parts, a named pilot of either side, and you, break them; its finisher only you
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
       return;
     }
-    if (ship.mount?.host.battle && by === 'player') amount *= YOUR_FIRE;
+    if (ship.mount?.host.battle && by === 'player' && !finisher) amount *= YOUR_FIRE;
     if (ship.mount?.host.battle && battle.squad?.strikers.has(source)) amount *= STRIKER_FIRE;
     const { task } = ship.mount?.host ?? ship; // a fleet ship's own part (an Aegis's ring) is hit as it is
     if (task) {
@@ -4817,7 +4835,7 @@ export function createSim({
       return;
     }
     if (by === 'player' && ship.mount?.host.capital && ship.role !== ENGINE) ship.mount.host.engaged = sectionOf(ship); // the section you are at
-    if (ship.role === FORGE && ship.mount && raid.finisher.turnsAway(shooterPos(by, source))) { // the heat
+    if (ship.role === FORGE && ship.mount && sim.finisher.turnsAway(shooterPos(by, source))) { // the heat
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: true, effect: 'weak' });
       return;
     }
@@ -5734,13 +5752,7 @@ export function createSim({
 
   /** The raided capital's finisher opens (see finisher.js). */
   function openRaidFinisher() {
-    raid.finisher = sim.finisher = openFinisher(raid.cap, {
-      sim, player, emit, rng: capitalBreakRng, newId: () => nextId++,
-      addPart: (host, plan, mount) => addPart(host, plan, mount),
-      destroy: (part) => destroy(part, null),
-      despawn: (part) => { part.alive = false; emit({ type: 'despawn', id: part.id }); },
-      hurt: (amount, fromDir, kind) => hurt(player, amount, null, fromDir, null, kind),
-    });
+    raid.finisher = sim.finisher = openFinisher(raid.cap, finisherWorld);
   }
 
   /** `groups` as the ships they hold, one `{ role, elite, look }` each. */
@@ -6524,8 +6536,8 @@ export function createSim({
         if (e.bomber) bombers++;
       }
       return {
-        design: c.design, side: c.side, hp: c.hullBar.hp, max: c.hullBar.max, core: c.core && !c.finishedBy ? c.core.left : null,
-        breaking: c.finishedBy !== null, crippled: c.crippled, out, bombers, broadside: c.guns.scale, standing: c.parts.reduce((n, q) => n + q.alive, 0),
+        design: c.design, side: c.side, hp: c.hullBar.hp, max: c.hullBar.max, core: c.core && !c.fall?.over ? c.core.left : null,
+        breaking: Boolean(c.fall?.over), crippled: c.crippled, out, bombers, broadside: c.guns.scale, standing: c.parts.reduce((n, q) => n + q.alive, 0),
         aboard: fleet.hangar.reduce((n, g) => n + g.ships.length, 0) + fleet.stowed.length + leaving(fleet),
       };
     };
@@ -8906,9 +8918,6 @@ export function createSim({
     rebuildObstacleGrid();
   }
 
-  /** Your fire stopping on capital `cap`'s hull at `at` strikes its exposed core (see capitalfight.js strikeCore), unless the capital is your side's. */
-  const strikeFoeCore = (cap, at, damage) => hostile(cap.side, player.side) && strikeCore(cap, at, damage, player.id, emit);
-
   /**
    * The foes a shot of `owner`'s for `side` meets (see foesOf), indexed for shots (see broadphase.js): the enemies
    * chunked once a step, and each owner's and side's foes among them marked once, for the bolts and then the
@@ -8975,7 +8984,7 @@ export function createSim({
         const t = groundHit(b.prev, b.pos);
         if (t !== null && t < stopT) { stopT = t; rock = null; ground = true; }
       }
-      const hull = capitalEntry(b.prev, b.pos, b.radius, b.clearOf), hullT = hull?.t ?? null, hullCap = hull?.cap ?? null;
+      const hull = capitalEntry(b.prev, b.pos, b.radius, b.clearOf), hullT = hull?.t ?? null;
       if (hullT !== null && hullT < stopT) { stopT = hullT; rock = null; ground = true; } // a capital's hull: a puff where it struck, as the ground
       if (b.owner === 'player') {
         for (const o of _hostile) {
@@ -9064,7 +9073,6 @@ export function createSim({
         return;
       }
       if (ground) emit({ type: 'hit', targetId: null, pos: b.prev.clone().lerp(b.pos, stopT), shield: false, effect: null }); // a puff of dust, or off a capital's hull
-      if (ground && stopT === hullT && b.owner === 'player') strikeFoeCore(hullCap, b.prev.clone().lerp(b.pos, stopT), b.damage); // its exposed core, if there
       if (rock) hitObstacle(rock, b.damage, b.owner === 'player', b.damageKind, b.prev.clone().lerp(b.pos, stopT));
       if (!glances) return;
       _at.copy(b.prev).lerp(b.pos, stopT); // again: what it struck may have used it
@@ -9900,8 +9908,8 @@ export function createSim({
       const h = groundHit(_from, _to);
       if (h !== null) reach = Math.min(reach, h);
     }
-    const hull = capitalEntry(_from, _to, st.beamRadius), hullT = hull?.t ?? null, hullCap = hull?.cap ?? null;
-    if (hullT !== null) reach = Math.min(reach, hullT);
+    const hull = capitalEntry(_from, _to, st.beamRadius);
+    if (hull) reach = Math.min(reach, hull.t);
     const foes = foesOf(owner, firesFor(shooter));
     for (const e of foes) {
       const h = e.alive && wall(e) ? shipHit(e, _from, _to, st.beamRadius, HIT_SCALE) : null;
@@ -9909,10 +9917,7 @@ export function createSim({
     }
     const stop = owner !== 'enemy' ? domeStop(_from, _to) : null; // your side's stops at a dome; an enemy's passes, as its bolts do
     if (stop && stop.t < reach) stopAtDome(stop.dome, _from, _to, stop.t, _to, damage, owner);
-    else {
-      _to.lerp(_from, 1 - reach);
-      if (mine && reach === hullT) strikeFoeCore(hullCap, _to.clone(), damage); // its exposed core, if there
-    }
+    else _to.lerp(_from, 1 - reach);
     const hits = [];
     for (const e of foes) {
       if (!e.alive) continue;
@@ -10446,7 +10451,6 @@ export function createSim({
         markStructure(s, hurtStructure(s, o.damage, o.damageKind), at);
         breachTarget(s, o.breachFactor, o.breachTime, at);
       } else if (met.satellite && o.owner === 'player') hurtRock(met, o.damage, true, o.damageKind);
-      else if (o.owner === 'player' && met.hull) strikeFoeCore(met, _v.clone(), o.damage); // a capital's exposed core, if there
     });
   }
 
