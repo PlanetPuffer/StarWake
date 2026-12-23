@@ -753,10 +753,6 @@ it), and add new deferred findings here in the PR that defers them.
 - Building its mesh takes about 55 ms on the frame it first appears (plating and windows checked against the hull).
   A hitch nobody notices behind its 2.5 s arrival today; build it ahead (on `capitalIn`, or idle) if a sector ever
   warps one in mid-fight.
-- Fleet battles' broadsides leave from the plan's `guns` (flank spots fleet battles PR 2 laid, moved onto the new
-  blocks), not from the six main batteries drawn on the back, belly and rings (the plan's `mounts`): shells come out
-  of bare flank. Fire them from the batteries' muzzles, keeping `guns`' (y, z) only as the foe's aim points, or drop
-  `guns` for the mounts.
 - **Two fighting capitals' hulls can pass through each other** (fleet battles PR 2's steering, made worse by the
   bigger hull). A seeded sweep of 120 random layouts in the 2,600 arena, both armed and stepped 900 s by
   `stepCapital` with `fightHeading`: on main (the 550-long carrier) 55 had their hulls touch, at the new size 71, by up
@@ -1953,3 +1949,12 @@ it), and add new deferred findings here in the PR that defers them.
 
 - A veilwing's rake and a needlefin's nip are not built: every creature spits acid (see the spec's Built).
 - Creatures almost never fall: `BROOD_SHY` 6 keeps enemies off them, forced by the Bloom's gun-track floor.
+## Main batteries (branch `main-batteries`)
+
+- **The barrels' solid does not turn.** In a fleet battle a swung battery's collision box still lies fore and aft (a
+  20 by 8 slab, 70 long, just over the deck): bolts and ships can hit nothing there, and pass through the drawn barrels.
+  Fix, if the owner notices: take the `barrels` boxes out of the collision hull (the barrels then fly-through, like the
+  point-defence guns' barrels), and re-run `simtrace` and the fleet numbers.
+- The extra shells (batteries past the sim's four shots) make no sound of their own and their landing is not the sim's.
+- A beaten ship's sections are drawn from its solids at rest, so guns frozen on the rival lie fore and aft again as the
+  hull splits (partly hidden by the blasts).

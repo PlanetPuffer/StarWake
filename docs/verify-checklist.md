@@ -412,6 +412,15 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       look alive and readable, the membrane thin enough; do the sacs' roots read and is 8 s fair; do they grow back
       noticeably; the maw's breath (is it dodgeable); its sounds (all reused); how long the raid takes a person.
 
+## Main batteries (main-batteries)
+
+- [ ] In a fleet battle, watch a capital's big guns as it jumps in: they finish turning to the rival over a few
+      seconds. Does the turn feel heavy enough (10° a second)?
+- [ ] Stand off a flank through a few broadsides: the flashes roll bow to stern, barrels run back and come home, shells
+      leave the barrels. Epic, or cluttered?
+- [ ] Break a section: its battery sags, darker, and stays silent. When the rival falls the rest swing home.
+- [ ] Fly close along a swung battery: the old barrel line still stops you (see the backlog). Noticeable?
+
 ## The Shepherd (side ships PR 1)
 
 - Buy and fly it for the Compact: does the pack read as your drones and not as a second squadron, with wingmen and
