@@ -611,9 +611,10 @@ const CHAIN_FRAMES = (frames) => `(() => {
 })()`;
 const CHAIN_FIRE = `(() => {
   const sim = starwake.sim, { pack } = window.__chain, first = pack[0].e, V = first.flight.position.constructor;
+  const st = sim.player.secondaries[0].stats;
   sim.ordnance.spawn({
-    kind: 'missile', pos: first.flight.position.clone().add(new V(0, 14, 0)), vel: new V(0, -150, 0), damage: 35, life: 2, owner: 'player',
-    damageKind: 'kinetic', breachFactor: 1.6, breachTime: 14, chain: { chain: 6, chainReach: 250, linkFactor: 1.3, breachTime: 14 },
+    kind: 'missile', pos: first.flight.position.clone().add(new V(0, 14, 0)), vel: new V(0, -150, 0), damage: st.damage, life: 2,
+    owner: 'player', damageKind: 'kinetic', breachFactor: st.breachFactor, breachTime: st.breachTime, chain: st,
   });
   return 'fired';
 })()`;
