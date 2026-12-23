@@ -41,10 +41,10 @@ test('goal line, steps and cards are clear of one another at 1280x720, 1512x982 
           root.id = 'layout';
           root.innerHTML = `<div class="status"><div class="status-sector">SECTOR 12 · ASTEROID BELT · SEED 4245</div><div class="status-phase">${goal}</div>
             <div class="status-steps">${steps.map((s) => `<span class="status-step" data-state="now">${s}</span>`).join('')}</div></div>
-            <div class="card" data-style="${c.style}"><div class="card-over">${c.over ?? ''}</div><div class="card-head">${c.head}</div><div class="card-under">${c.under}</div></div>`;
+            <div class="flight-card" data-style="${c.style}"><div class="flight-card-over">${c.over ?? ''}</div><div class="flight-card-head">${c.head}</div><div class="flight-card-under">${c.under}</div></div>`;
           host.append(root);
           const rect = (q) => { const { x, y, width: w, height: h } = root.querySelector(q).getBoundingClientRect(); return { x, y, width: w, height: h }; };
-          return { card: rect('.card'), sector: rect('.status-sector'), goal: rect('.status-phase'), steps: rect('.status-steps') };
+          return { card: rect('.flight-card'), sector: rect('.status-sector'), goal: rect('.status-phase'), steps: rect('.status-steps') };
         }, { goal: GOAL, steps: STEPS, card });
         const at = `${width}x${height}, ${card.head}`;
         const keep = markKeepOuts(width, height, true);
@@ -81,7 +81,7 @@ test('a fleet battle\'s hull bars, goal line, steps and card are clear of one an
         root.innerHTML = `<div class="battle">${side('ours', 'COMPACT MERIDIAN CARRIER')}${side('theirs', 'HEGEMONY BASTION')}</div>
           <div class="status under-bars"><div class="status-sector">SECTOR 12 · ASTEROID BELT · SEED 4245</div><div class="status-phase">${goal}</div>
           <div class="status-steps">${steps.map((s) => `<span class="status-step" data-state="now">${s}</span>`).join('')}</div></div>
-          <div class="card under-bars" data-style="${c.style}"><div class="card-over">${c.over}</div><div class="card-head">${c.head}</div><div class="card-under">${c.under}</div></div>`;
+          <div class="flight-card under-bars" data-style="${c.style}"><div class="flight-card-over">${c.over}</div><div class="flight-card-head">${c.head}</div><div class="flight-card-under">${c.under}</div></div>`;
         document.getElementById('hud').append(root);
         const rect = (q) => { const { x, y, width: w, height: h } = root.querySelector(q).getBoundingClientRect(); return { x, y, width: w, height: h }; };
         for (const b of root.querySelectorAll('.battle-broadside')) {
@@ -90,7 +90,7 @@ test('a fleet battle\'s hull bars, goal line, steps and card are clear of one an
           const text = line.getBoundingClientRect(), side = b.parentElement.getBoundingClientRect();
           if (text.height > 16 || text.left < side.left - 0.5 || text.right > side.right + 0.5) throw new Error(`the broadside's line does not fit its bar at ${innerWidth}`);
         }
-        return { card: rect('.card'), bars: rect('.battle'), sector: rect('.status-sector'), goal: rect('.status-phase'), steps: rect('.status-steps') };
+        return { card: rect('.flight-card'), bars: rect('.battle'), sector: rect('.status-sector'), goal: rect('.status-phase'), steps: rect('.status-steps') };
       }, { goal: BATTLE_GOAL, steps: STEPS, card: BATTLE_CARD });
       const at = `${width}x${height} ${JSON.stringify(boxes)}`, keep = markKeepOuts(width, height, true, 0, true);
       const names = Object.keys(boxes);

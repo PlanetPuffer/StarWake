@@ -1333,7 +1333,7 @@ function restart(target, cls) {
   target.classList.add(cls);
 }
 
-/** A window this wide has the card narrow enough for the log to stand beside it (see the template's .card). */
+/** A window this wide has the card narrow enough for the log to stand beside it (see the template's .flight-card). */
 const CARD_BESIDE = 1200;
 /** Seconds a debug key's word shows. */
 const DEBUG_TIME = 2;
@@ -1623,10 +1623,10 @@ export function createHud(root) {
   probeEl.hidden = true;
   const debugEl = el('div', 'debug-note', board); // the debug keys' own line
   // The centre's card (see messages.js): a small line over, the head, a line under.
-  const card = el('div', 'card', root);
-  const cardOver = el('div', 'card-over', card);
-  const cardHead = el('div', 'card-head', card);
-  const cardUnder = el('div', 'card-under', card);
+  const card = el('div', 'flight-card', root);
+  const cardOver = el('div', 'flight-card-over', card);
+  const cardHead = el('div', 'flight-card-head', card);
+  const cardUnder = el('div', 'flight-card-under', card);
   card.hidden = true;
   const live = el('div', 'sr-only', root); // the one line read out in flight
   live.setAttribute('aria-live', 'polite');
