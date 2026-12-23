@@ -1,12 +1,14 @@
 // How near each band every brood comes (tests/broodbands-*.test.js hold them and stay the authority), in a few minutes,
 // for tuning the brood's numbers (src/sim/brood.js). Over every size and mix of stages, in every kind of sector a Bloom
-// pilot meets, on each flight the test holds: the worst of each band's figures (not the two orderings holdsShapes also checks: sector 12 over
+// pilot meets (a report a kind), on each flight the test holds: the worst of each band's figures (not the two orderings holdsShapes also checks: sector 12 over
 // sector 6, and a boss-less sector over its boss one), its limit, and the brood, sector and fit it
 // came on.
 //
 //   node tests/tools/broodmargins.mjs [--held rival1,rival2,border,open] [--mixes all|uniform] [--each]
 //
 // --each adds a line a brood: its worst share of each ceiling, its lowest gunned figure and its wave size.
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { abilitiesOf } from '../../src/sim/arsenal.js';
 import { broodWave } from '../../src/sim/brood.js';
 import { rankPerks } from '../../src/sim/ranks.js';
@@ -16,6 +18,14 @@ import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GEAR_FITS, LAST, PRIMARY_FITS, REF
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
 const slots = option('--held', 'rival1,rival2,border,open').split(',');
+// One kind of sector a process: every mix plans its own waves, and all four kinds' do not fit one heap.
+if (slots.length > 1) {
+  for (const slot of slots) {
+    console.log(`--- ${slot}`);
+    execFileSync(process.execPath, [fileURLToPath(import.meta.url), ...args.filter((a, i) => a !== '--held' && args[i - 1] !== '--held'), '--held', slot], { stdio: 'inherit' });
+  }
+  process.exit(0);
+}
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
 const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
 const mixes = MIXES.filter((m) => option('--mixes', 'all') === 'all' || new Set(m).size === 1);
