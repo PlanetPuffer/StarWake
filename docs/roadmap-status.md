@@ -430,7 +430,7 @@ focus (the owner may reorder them):
   reaches a little further and a close kill refills the boost; the Nightjar goes dark by itself after two seconds
   without firing and its cloak module comes off. Three full PRs, one at a time. **The scatter gun (its PR 2) is built
   but held** (`scatter-gun`): it does not meet the spec's §4 (see its "Built: PR 2"); the owner's call. **The Nightjar
-  (its PR 3) is built** (`nightjar`), waiting on the owner's word on the gunned floor (see its "Built", PR 3).
+  (its PR 3) is built** in PR #350 (`nightjar`), waiting on the owner's word on the gunned floor (see its "Built", PR 3).
 - **Boss offence** (`2026-12-08-boss-offence-design.md`; the owner approved the spec on 2026-12-08): the carrier gets
   a weapon of its own, side flares and a last stand; the leviathan and the ovarch each get a heavy telegraphed hit and
   acid that stops a shield refilling; the ringfort's last phase sows more, bigger, faster mines; boss damage keeps
