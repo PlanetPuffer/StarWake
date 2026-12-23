@@ -14,6 +14,7 @@ import { capitalSlide } from './capital.js';
 import { bankLit, beaconColor, buildShipMesh, burstSwell, cloakOpacity, easeShut, mawGape, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { createPackView } from './pack.js';
+import { flankOf } from '../sim/batteries.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { breachFactor } from '../sim/breach.js';
@@ -298,6 +299,8 @@ const LOOKS = {
     mesh.userData.setGlow(ship.ai.timer < TENDER_TELL ? 0.95 : 0.15); // its rack light, lit before each mine leaves
   },
 };
+// setPivotGlow's levels for a flank's muzzles: faintly lit when it is loaded, all but dark when not (0 is a lit mount's idle glow).
+const LOADED_GLOW = 0.35, UNLOADED_GLOW = -0.1;
 const FEED_REACH = 300;    // as the sim's: a wreck this near a brood's creature that has prey is one it eats (see broodwing.js)
 const CRUISE = 70;         // a creature beats at its gait's own pace hanging still, twice as fast at this speed…
 const TURN_FULL = 1.4;     // …its tail swung all the way over turning this fast (radians a second)
@@ -558,7 +561,7 @@ export function createActors(sim, root) {
   // Every enemy arrives through its `spawn` event, those placed as the sim is built (ground targets, a hostile
   // satellite, an orbit's boss) included: the first frame drains them.
 
-  function handle(ev) {
+  function handle(ev, quality) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
       case 'despawn': removeShip(ev.id); break;
@@ -579,6 +582,7 @@ export function createActors(sim, root) {
           break;
         }
         const color = muzzleColor(ev.owner, ev.weapon), local = entry ? toLocal(entry.ship.flight, ev.pos) : null;
+        if (ev.turret && quality !== 'high') break; // a turret's flash is High's
         if (entry) effects.muzzle(entry.mesh, local, color);
         else effects.muzzle(null, ev.pos, color);
         if (entry && ev.weapon === 'arccaster') (muzzles.get(ev.id) ?? muzzles.set(ev.id, local.clone()).get(ev.id)).copy(local);
@@ -621,7 +625,7 @@ export function createActors(sim, root) {
       case 'breach': effects.breachHit(ev.pos); break;
       case 'flareOut': if (ev.soaked) effects.explosion(ev.pos, 0.3); break;
       case 'missile': for (const at of ev.mouths) effects.sparks(at, false); break; // at each launcher's mouth
-      case 'flakFire': case 'mortarFire': case 'podFire': effects.sparks(ev.pos, false); break;
+      case 'flakFire': case 'mortarFire': case 'podFire': if (!ev.turret || quality === 'high') effects.sparks(ev.pos, false); break;
       case 'flakMark': ordnance.flakMark(ev.pos, ev.radius, ev.life); break;
       case 'spores': ordnance.sporeBurst(ev.pos, ev.radius); break; // your spore pod breaks open (its cloud is drawn as the acid cloud is)
       case 'refract': effects.sparks(ev.pos, true); break; // a bolt turned back off a refractor shield
@@ -714,7 +718,7 @@ export function createActors(sim, root) {
     },
     sync(dt, alpha, time, quality = 'high') {
       const events = sim.drainEvents();
-      for (const ev of events) handle(ev);
+      for (const ev of events) handle(ev, quality);
       sites?.sync();
 
       const stepDt = sim.time - stepFrom;
@@ -750,6 +754,8 @@ export function createActors(sim, root) {
       if (p) {
         p.mesh.userData.setCloak(player.cloaked ? cloakOpacity(time) : 1);
         p.mesh.userData.setDocked(!sim.drone.active && !sim.pack.drones.at(-1).alive); // the drone leaves its cradle while it flies, alone or with the pack
+        // A loaded flank's barrels glow faintly (the Ironclad's).
+        for (let k = 0; k < (sim.ship.turrets ? player.pivots.length : 0); k++) p.mesh.userData.setPivotGlow(k, sim.batteries.flanks[flankOf(player.plan.pivots[k])].load >= 1 ? LOADED_GLOW : UNLOADED_GLOW);
         p.mesh.userData.setHeat(player.modules.some((m) => m.id === 'overdrive' && m.active > 0) ? 1 : 0);
         // An overcharge cell: the guns and lights glow and pulse while it runs, then go back as built.
         const charged = player.overcharge > 0;

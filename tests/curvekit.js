@@ -34,6 +34,7 @@ import { shieldFor } from '../src/sim/modules.js';
 import { secondaryStats } from '../src/sim/weapons.js';
 import { SHIPS, SHIP_IDS, shipStats } from '../src/sim/progress.js';
 import { DRONE } from '../src/sim/pack.js';
+import { FLANK } from '../src/sim/batteries.js';
 import { FINALE_PAY, SECTOR_CREDITS, bossPool, difficulty, planWaves } from '../src/sim/run.js';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { BATTERY, BAY, COOLANT, EMITTER, NODE, RAIDED, SCRAMBLE, TURRET, scrambleOf } from '../src/sim/capitalraid.js';
@@ -574,9 +575,9 @@ export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (
  * `ability`, the side ability fitted at `level` (none unless given: see the abilities' model above), as `{ id, st, duty,
  * cycle }` (its numbers, the share of its cycle it runs, and its cycle).
  */
-export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, ship: flown = 'wayfarer' } = {}) {
+export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, ship: flown = 'wayfarer', perks = [] } = {}) {
   const tracks = { hull: level, engines: level, boost: level, [SHIPS[flown].signature]: level, rate: guns, range: guns, damage: guns };
-  const ship = shipStats({ ship: flown, shipSeed: 0, fleet: { [flown]: { tracks, secondarySlots: 1, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
+  const ship = shipStats({ ship: flown, shipSeed: 0, fleet: { [flown]: { tracks, secondarySlots: 1, moduleSlots: 1 } }, mastery: perks.length ? { [flown]: { points: 100, perks } } : {}, side, standing: {} });
   const gun = createPrimary(primary, level), kind = kindOf(primary);
   const dpsAt = (r) => {
     gun.ramp = r;
@@ -599,7 +600,7 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
     extra: { kind: SECOND_KINDS[secondary] ?? kindOf(secondary), own: sustained(secondary), seeker: sustained('seeker') },
     refract: sh.returnShare * ship.kinds.energy, shieldShare: capacity / hull,
     ability: ability && abilityOf(ability, level),
-    pack: ship.pack && { kind: 'energy', dps: packDps(ship) }, // a side ship's drones, beside the gun
+    auto: [...(ship.pack ? [{ kind: 'energy', dps: packDps(ship) }] : []), ...(ship.turrets ? batteryDps(ship) : [])], // a side ship's guns that fire by themselves, beside yours
   };
 }
 
@@ -614,8 +615,26 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
 export const PACK = { worth: 5, lands: 0.3, up: 0.85 }; // an object so tests/tools/sideships.mjs can try others
 /** A pack's damage a second (`ship` a shipStats record with one): energy, with the ship's lean, as your shots. */
 export const packDps = (ship) => ship.pack.count * DRONE.rate * PACK.worth * DRONE.damage * ship.pack.damage * ship.kinds.energy * PACK.lands * PACK.up;
-/** Your damage a second with the pack's. */
-const withPack = (p) => p.dps + (p.pack?.dps ?? 0);
+/**
+ * The Ironclad's batteries as the model takes them (the side ships design, §10): a slug and a shell `worth` so many
+ * times the game's own (sim/batteries.js FLANK, so a change to those moves every band the ship is held to), the share
+ * of the turrets' slugs that `lands`, the share of a volley's shells that catches something (`catches`) and the seconds
+ * a loaded flank `waits` for an enemy to set it off; with Wide arcs the turrets land `wideLands` times as much and the
+ * flank waits `wideWaits` as long, and with Fast traverse the turrets land `fastLands` times as much. As with the pack,
+ * this is the batteries' worth beside your gun, not what the sim lands of them: the game's damage is set from the sim
+ * (`node tests/tools/sideships.mjs sim --ship ironclad`) to keep their share of the ship's damage near the model's.
+ */
+export const BATTERIES = { worth: 1.6, lands: 0.3, catches: 0.5, waits: 4, wideLands: 1.2, wideWaits: 0.75, fastLands: 1.2 }; // an object so tests/tools/sideships.mjs can try others
+/** The turrets' damage a second and the broadsides', both energy (`ship` a shipStats record with them), with the ship's lean. */
+export function batteryDps(ship) {
+  const t = ship.turrets, wide = t.arc < 20, fast = t.traverse > 120;
+  const lands = BATTERIES.lands * (wide ? BATTERIES.wideLands : 1) * (fast ? BATTERIES.fastLands : 1);
+  const turrets = t.count * FLANK.rate * t.rate * BATTERIES.worth * FLANK.damage * t.damage * t.bore * lands;
+  const volley = (t.count * t.volley.shells * BATTERIES.worth * FLANK.volley.damage * t.damage * BATTERIES.catches) / (t.volley.reload + BATTERIES.waits * (wide ? BATTERIES.wideWaits : 1));
+  return [{ kind: 'energy', dps: (turrets + volley) * ship.kinds.energy }];
+}
+/** Your damage a second with what fires by itself. */
+const withAuto = (p) => p.dps + (p.auto ?? []).reduce((n, a) => n + a.dps, 0);
 
 /**
  * The ships a pilot of `side` is measured in: the Wayfarer, and the side's own side ship (the side ships design, §10),
@@ -629,7 +648,7 @@ export const ranksFor = (ship, steps) => {
   return steps.includes(null) ? [null] : [...new Set([from, ...steps.filter((r) => r >= from)])];
 };
 /** pilot() on the pulse blasters in `ship`. */
-export const flying = (ship, level, guns, side) => pilot(level, guns, side, 'pulse', { ship });
+export const flying = (ship, level, guns, side, perks = []) => pilot(level, guns, side, 'pulse', { ship, perks });
 /** Ability `id` at `level` (see pilot's `ability`). */
 export function abilityOf(id, level) {
   const st = statsFor(id, level), cycle = st.duration + st.cooldown;
@@ -718,9 +737,8 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
     quarry: waves.quarryPerSlot / waves.perSlot, damage, bare: player.bare,
   });
   const extra = inKind(player.extra.kind, player.extra.own) - inKind(kindOf('seeker'), player.extra.seeker); // the second item's own kind, in place of the seeker's
-  const pack = player.pack ? inKind(player.pack.kind, player.pack.dps) : 0;
-  const dps = pack + gun * ab.gun + inKind(player.burn.kind, player.burn.dps) + extra + inKind('energy', returned) + inKind(ab.strikeKind, ab.strike, ab.ships ? 1 : undefined);
-  const c = cost(s, { ...player, dps, pack: null }, { waves, boss: held?.finale ? 0 : bossOf(s, player.kind) }); // a boss-less sector's (see sectorWaves) has none
+  const dps = gun * ab.gun + inKind(player.burn.kind, player.burn.dps) + extra + inKind('energy', returned) + inKind(ab.strikeKind, ab.strike, ab.ships ? 1 : undefined);
+  const c = cost(s, { ...player, dps }, { waves, boss: held?.finale ? 0 : bossOf(s, player.kind) }); // a boss-less sector's (see sectorWaves) has none
   return ab.taken === 1 ? c : { ...c, attrition: c.attrition * ab.taken };
 }
 
@@ -905,6 +923,7 @@ function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars 
   const field = MAX_ENEMIES + fieldRoom(territory, mix, mates.length), wakes = woken && bloomIn(territory);
   const { waves, total: soaked } = soaksOf(plans, kind, raiders, wakes, you, edge), { by, threat, bolts, ordnance, quarry, slots, ridden } = threatsOf(plans, raiders, wakes, beside, field, you);
   const lost = waves.reduce((n, w, i) => n + w.soak * RIDER_GUN * Math.min(1, ridden[i]), 0);
+  const versus = (other) => (other === kind ? 1 : soaked / soaksOf(plans, other, raiders, wakes, you, edge).total);
   const energy = wing > 0 ? soaksOf(plans, 'energy', raiders, wakes, you, 1).worked : 0, covered = coverKind ? soaksOf(plans, coverKind, raiders, wakes, you, 1).worked : 0; // the wing's and the cover's fire has no edge
   let claims = 0, risen = 0;
   for (const { waves: plan } of wokenOf(plans, raiders, wakes)) {
@@ -920,7 +939,7 @@ function measureWaves(s, plans, { kind, territory, mix, wingmen, lift, regulars 
   const coverDps = home ? COVER_LANDED[home] * COVER_DAMAGE * (soaked / covered) : station ? STATION_LANDED[station] * TURRET_DAMAGE * (soaked / covered) : 0;
   return {
     waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, quarryPerSlot: quarry / slots, wingDps, coverDps, sparesBoss: home !== null, field,
-    plans: plans.length, gunLoss: lost / soaked, claims: claims / plans.length, risen: risen / plans.length,
+    plans: plans.length, gunLoss: lost / soaked, claims: claims / plans.length, risen: risen / plans.length, versus,
   };
 }
 
@@ -1142,6 +1161,8 @@ export const ROOTS_MISSED = 0.25;
 export function raidWaves(holder, { kind = STOCK.kind, side: you = null } = {}) {
   const host = SIDE_IDS.find((id) => id !== you); // whose wrecks the Bloom's fusions are (see world.js openRaid)
   const field = MAX_ENEMIES + fieldRoom({ kind: 'rival', sides: [holder] }, SOLO);
+  const work = (k) => SCRAMBLE.reduce((n, _, i) => n + scrambleOf(i, holder).reduce((m, g) => m + groupCost(g, k, { raiders: holder }).soak, 0), 0);
+  const versus = (other) => (other === kind ? 1 : work(kind) / work(other));
   const waves = [], by = {};
   let threat = 0, bolts = 0, ordnance = 0, quarry = 0, slots = 0;
   for (let k = 0; k < SCRAMBLE.length; k++) {
@@ -1160,7 +1181,7 @@ export function raidWaves(holder, { kind = STOCK.kind, side: you = null } = {}) 
     slots += room;
   }
   const perSlotBy = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v / slots]));
-  return { waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, quarryPerSlot: quarry / slots, wingDps: 0, coverDps: 0, sparesBoss: false, field, plans: 1, gunLoss: 0 };
+  return { waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, quarryPerSlot: quarry / slots, wingDps: 0, coverDps: 0, sparesBoss: false, field, plans: 1, gunLoss: 0, versus };
 }
 
 /** The orders a raid's three sections may be taken in. */
@@ -1267,9 +1288,9 @@ export function bossSeconds(b, tough, dps) {
 export function cost(s, player, { waves = sectorWaves(s, { kind: player.kind }), boss = bossSoak(s, { kind: player.kind }) } = {}) {
   const { hull, damage } = difficulty(s);
   const wing = waves.wingDps * wingGrowth(damage), cover = waves.coverDps * wingGrowth(damage);
-  const pack = player.pack?.dps ?? 0; // the drones carry no rider
-  if (pack && player.kind !== player.pack.kind) throw new Error('cost a pack beside another damage kind through armedCost');
-  const dps = player.dps * (1 - waves.gunLoss) + pack + wing + cover, bossDps = withPack(player) + (waves.sparesBoss ? 0 : wing);
+  // what fires by itself carries no rider; each as much of its worth as its damage kind has the waves' work
+  const auto = (player.auto ?? []).reduce((n, a) => n + a.dps * waves.versus(a.kind), 0);
+  const dps = player.dps * (1 - waves.gunLoss) + auto + wing + cover, bossDps = player.dps + auto + (waves.sparesBoss ? 0 : wing);
   let work = 0, exposure = 0;
   for (const w of waves.waves) {
     work += w.soak;
@@ -1308,7 +1329,7 @@ export function sectorCredits(s, player, held = null, { finale = held?.finale ==
   const territory = held?.territory ?? null, mix = held?.mix ?? null;
   const waves = wavesOf(s, player.kind, finale ? { territory, mix, finale } : held, 0, false, [], you, edgeOf(you), brood);
   const wing = waves.wingDps * wingGrowth(damage), cover = waves.coverDps * wingGrowth(damage);
-  const own = withPack(player), mine = own / (own + wing + cover), wings = wing / (own + wing + cover);
+  const own = withAuto(player), mine = own / (own + wing + cover), wings = wing / (own + wing + cover);
   let points = 0;
   for (const env of ENVIRONMENTS) {
     for (let seed = 0; seed < SEEDS; seed++) {

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
-import { BROOD_PAINTS, CONVOY_PAINTS, RAIDER_FINISH, broodPaint, convoyPaint, pickPalette } from '../src/gen/palettes.js';
+import { BROOD_PAINTS, CONVOY_PAINTS, RAIDER_FINISH, broodPaint, convoyPaint, pickPalette, wornPalette } from '../src/gen/palettes.js';
 
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
@@ -66,6 +66,14 @@ test("a ship off the ground is lit as it was", () => {
   for (const m of painted(buildShipMesh(plan, palette))) {
     assert.equal(m.userData.fill, undefined, m.name);
     assert.ok(m.metalness > 0.5, m.name);
+  }
+});
+
+test("the Ironclad's graphite is lit as a ground target's paint is, in the Hegemony's worn colours", () => {
+  const plan = planShip(createRng(3), 'ironclad'), palette = wornPalette(createRng(3), 'hegemony');
+  for (const m of painted(buildShipMesh(plan, palette))) {
+    if (GROUND_FLOOR[m.name] === undefined) continue;
+    assert.ok(lum(m.color) * m.userData.fill.value >= GROUND_FLOOR[m.name] - 1e-9, `${m.name} under its floor`);
   }
 });
 

@@ -127,11 +127,12 @@ export function broodAt(tier, n, seed = 8, kinds = BROOD_KINDS) {
  * The sim of flySquadron's sector, flown for `side` in sector `number` with `hull` (a ship id) and loadout at `level`, nothing run.
  * `capital`: the design of your side's capital in it, when it has one.
  */
-export function squadronSim({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', level = 3, seed = 1, roster = seed, capital = null, hull = 'wayfarer', brood = 0, gunRank, kinds } = {}) {
+export function squadronSim({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', level = 3, seed = 1, roster = seed, capital = null, hull = 'wayfarer', brood = 0, gunRank, kinds, perks = [] } = {}) {
   const rival = SIDE_IDS.find((s) => s !== side), item = (id) => ({ id, level });
   const tracks = Object.fromEntries(trackIds(hull).map((t) => [t, level]));
   const start = startingProgress(seed);
-  const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks } } }, hull);
+  const mastery = perks.length ? { [hull]: { points: 100, perks } } : {};
+  const ship = shipStats({ ...start, side, mastery, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks } } }, hull);
   const mix = wing > 0 ? Object.freeze({ kind: 'squadron', role: 'attack', wing, ...(capital && { capital }) }) : Object.freeze({ kind: 'solo' });
   const run = {
     ...createRun(seed, [], 'wayfarer', side, {}, 0, [], wing > 0 ? matesAt(side, tier, mates, roster, gunRank) : [], '', null, brood > 0 ? broodAt(tier, brood, roster, kinds) : null),

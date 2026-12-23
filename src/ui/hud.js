@@ -226,6 +226,11 @@ export function packPips(sim) {
   return { out: drones.slice(0, stats.count).map((d) => d.alive), next: rebuild > 0 ? 1 - rebuild / stats.rebuild : 0 };
 }
 
+/** The Ironclad's broadside pips, one a flank (left, right): the share of each's next volley loaded; null on any other ship. */
+export function volleyPips(sim) {
+  return sim.ship.turrets ? sim.batteries.flanks.map((f) => f.load) : null;
+}
+
 /** What the module row is built from; it is rebuilt only when this changes (states and timers are drawn every frame). */
 export function moduleLayout(rows) {
   return rows.map((r) => `${r.key}:${r.id}`).join('|');
@@ -1743,6 +1748,17 @@ export function createHud(root) {
   const packBar = el('div', 'pack', kitRow);
   packBar.title = 'DRONES';
   let packUi = [];
+  const volleyBar = el('div', 'volley', kitRow);
+  volleyBar.title = 'BROADSIDE';
+  const volleyUi = [el('i', 'volley-pip', volleyBar), el('i', 'volley-pip', volleyBar)];
+  function updateVolley(sim) {
+    const loads = volleyPips(sim);
+    setHidden(volleyBar, !loads);
+    loads?.forEach((load, i) => {
+      volleyUi[i].classList.toggle('on', load >= 1);
+      volleyUi[i].style.setProperty('--built', load.toFixed(2));
+    });
+  }
   function updatePack(sim) {
     const rows = packPips(sim);
     setHidden(packBar, !rows);
@@ -2405,6 +2421,7 @@ export function createHud(root) {
       updateWarmth(p);
       updateModules(p);
       updatePack(sim);
+      updateVolley(sim);
       updateSupplies(p, sim.ship?.side);
       updateRoster(sim);
       cloakTint.classList.toggle('on', p.cloaked);

@@ -178,7 +178,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 |---|---|
 | PR 1 the side-only ship rule, the Shepherd (Compact drone carrier) | merged #330 |
 | PR 2 the Shepherd's perks (Finish the job or Picket; Guard or Hunt; Wingman's mind or Pack tactics) | next (after PR 1) |
-| PR 3 the Ironclad (Hegemony turret ship, its automatic broadside) | building (`ironclad`) |
+| PR 3 the Ironclad (Hegemony turret ship, its automatic broadside, its six perks) | built, draft PR waiting on the owner (energy batteries are theirs to approve) |
 | The Bloom's side ship | later; not designed |
 
 ## Next
@@ -226,6 +226,11 @@ to #254, #256, #259, #261, #263.
 #334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil), #340 (living capitals PR 2, guns that turn: all
 its PRs are built), #341 (the Ricochet gun), #342 (the Beam carbine; the step with mates is now 1.079 of its 1.08: a change to the
 Compact's guns measures it first).
+| `duel-length` | #323, squadron duels that last (the owner's request), second round | then hangar command PR 2, alone in `world.js` |
+| `arc-caster` | New primaries PR 2, built, PR open (not merged) | to share its arc drawing with `pen-missile` (#329) |
+| `hive-ark` | The Hive-ark PR 1 | |
+| `prism-ironmaw` | Boss presence: the prism and the Ironmaw | built in PR #334, waiting on the owner; turns the Ironmaw's damage growth back on |
+| `ironclad` | Side ships PR 3 | draft PR; the owner to approve energy batteries |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital

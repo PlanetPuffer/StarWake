@@ -440,6 +440,16 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - One drone's shot sounds for the pack: enough, or too little?
 - A rival calling you out one on one: the pack holds off. Is that what you expect?
 
+## The Ironclad (side ships PR 3)
+
+- Fly it for the Hegemony: do the turrets read as yours, firing from the flanks and never ahead? Do the charges' spray
+  and the broadside feel like a battleship's, or like noise?
+- Can you turn a flank to a target on purpose, and do the two HUD pips tell you when that side's broadside is ready?
+- The sound: a low thud a charge and a shell. Heavy enough, and too much with four turrets?
+- Hull and turrets against a dark sky, a bright nebula and a star; the muzzles' faint glow when a flank is loaded.
+- It turns as the Wayfarer does: does it still feel heavy, and is a fast dart that circles you a chore to kill?
+- From the chase view, do the engines' flames hide the stern?
+
 ## Sector environments
 
 - [ ] Pilots and a star's heat (Tab+N to a corona; fly along the edge of the star's heat with enemies on you, then

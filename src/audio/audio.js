@@ -28,7 +28,7 @@ const NOOP = () => {};
 const SOUNDS = [
   'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine',
   'hail', 'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam', 'setCarbine',
-  'flak', 'shellWarn', 'lungeTell', 'sacTell', 'sacBurst', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'siren',
+  'flak', 'shellWarn', 'lungeTell', 'sacTell', 'sacBurst', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'siren', 'turretShot',
   'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'waveHorn', 'bossAlarm', 'bossSeal', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
 ];
 
@@ -301,6 +301,13 @@ function buildSound(ctx, every) {
       tone('square', f, f * 0.22, t, 0.09, 0.05 * gain);
       tone('triangle', f * 2, f * 0.5, t, 0.07, 0.04 * gain);
       burst(t, 0.03, 0.04 * gain, 'highpass', 5000, 3000);
+    },
+    /** An Ironclad's turret: a low, heavy thud of a charge leaving, under the pilot's own guns. */
+    turretShot() {
+      const t = ctx.currentTime;
+      tone('sine', 150, 55, t, 0.18, 0.14);
+      tone('triangle', 420, 160, t, 0.1, 0.03);
+      burst(t, 0.07, 0.05, 'lowpass', 1400, 400);
     },
     /** A shotgun: a thump, the blast, and the pellets' rattle just after. */
     scatter() {
