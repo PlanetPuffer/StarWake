@@ -1,7 +1,10 @@
 // How sectors go for a scripted pilot with its own hull (tests/handskit.js): won, died, still going at 20 minutes, the
 // median clear time of the won, and how much of the time nothing is in reach or three or fewer are left alive; boss-less
 // sectors, an incursion beside a rival's space and open space. --tail: what the last three alive are, how far off and
-// doing what, and what still lives at a time-out. --bare: the calibrated hand, which runs nothing down. For a change to what makes a sector drag.
+// doing what, and what still lives at a time-out. "Nothing in reach" counts only foes that can be hit, and "three or
+// fewer left" the start of a wave too. --wing forces a wing in as a squadron sector brings one: an incursion and open
+// space never fly one in the game, so theirs is a what-if, with a squadron's field room; the hand never shoots a mate
+// the Bloom has taken. --bare: the calibrated hand, which runs nothing down. For a change to what makes a sector drag.
 //   node tests/tools/clears.mjs [--kinds incursion,rival1,open] [--sides compact,hegemony] [--sectors 6,8,12]
 //     [--hands good,average] [--wing 0] [--seeds 10] [--tail] [--bare]
 import { DT } from '../simkit.js';
@@ -39,9 +42,9 @@ function fly(kind, side, number, hands, seed, tail) {
     sim.step(DT, pilot(sim));
     sim.drainEvents();
     if (i % 60) continue;
-    const alive = sim.enemies.filter((e) => e.alive && !e.friendly && !e.mount);
+    const foes = sim.enemies.filter((e) => e.alive && !e.friendly), alive = foes.filter((e) => !e.mount);
     const off = (e) => e.flight.position.distanceTo(p.flight.position);
-    for (const e of alive) if (!born.has(e)) born.set(e, sim.time);
+    for (const e of foes) if (!born.has(e)) born.set(e, sim.time);
     tail.samples++;
     const hit = alive.filter(targetable);
     if (hit.length && Math.min(...hit.map(off)) > FAR) tail.far++;
@@ -56,7 +59,7 @@ function fly(kind, side, number, hands, seed, tail) {
   const won = sim.cleared && p.alive, out = !won && p.alive;
   if (out) {
     tail.left.push(`seed ${seed}, wave ${sim.waveIndex + 1}/${sim.waveTotal}: ` + sim.enemies.filter((e) => e.alive && !e.friendly)
-      .map((e) => `${e.role}@${Math.round(e.flight.position.distanceTo(p.flight.position))}:${e.ai?.mode ?? '-'} (${Math.round(sim.time - born.get(e))} s)`).join(', '));
+      .map((e) => `${e.role}@${Math.round(e.flight.position.distanceTo(p.flight.position))}:${e.ai?.mode ?? '-'} (${Math.round(sim.time - (born.get(e) ?? sim.time))} s)`).join(', '));
   }
   return { won, out, time: sim.time };
 }

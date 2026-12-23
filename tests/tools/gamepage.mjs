@@ -100,12 +100,13 @@ export const SCENES = {
   }`),
   wrecks: SPACE('wrecks', 8),
   incursion: `if (!sw.jumpToSector(12, { planet: false, twist: null, battle: null, capital: null, territory: { kind: 'rival', sides: ['bloom'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
-    { // a Bloom incursion's whole last wave, as many as it brings, close ahead of you
+    { // a full field of a Bloom incursion's last wave close ahead of you (those clamped to a rock stay on theirs)
       const s = sw.sim, f = s.player.flight, V = f.position.constructor;
       s.invincible = true;
       for (let i = 0; i < 40 && s.waveIndex < s.waveTotal - 1; i++) { s.killAllEnemies(); s.skipWave(); sw.advance(1); }
-      sw.advance(12); // the wave all in
-      const all = s.enemies.filter((e) => e.alive && !e.friendly);
+      sw.advance(12); // the field filled
+      if (s.waveIndex !== s.waveTotal - 1) throw new Error('not the last wave: ' + s.waveIndex);
+      const all = s.enemies.filter((e) => e.alive && !e.friendly && e.role !== 'barbshell');
       if (all.length < 8) throw new Error('only ' + all.length + ' creatures');
       const pose = all.map((e, i) => [e, f.position.clone().add(new V((i % 6) * 14 - 35, Math.floor(i / 6) * 9 - 12, -(45 + (i % 4) * 14)).applyQuaternion(f.quaternion))]);
       for (let k = 0; k < 30; k++) { for (const [e, p] of pose) { e.arrival = 0; e.flight.position.copy(p); e.flight.velocity.set(0, 0, 0); } sw.advance(1 / 60); }

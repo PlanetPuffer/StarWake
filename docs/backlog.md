@@ -4,6 +4,11 @@ Findings that reviews graded minor and deferred, kept here until they are fixed.
 check it still is before working on it. When one is fixed, delete its line in the PR that fixes it (the PR names
 it), and add new deferred findings here in the PR that defers them.
 
+## A breach on a wingman the Bloom has taken
+
+- **No ring shows on it** (src/render/actors.js marks `sim.enemies` only, and a turned mate stays in `sim.wing`): the
+  breach works, but the player cannot see it. It threw until Bloom incursions' PR, so it was never seen.
+
 ## Aimed guns, part 1 (the pivots and the bosses)
 
 - `render/actors.js` poses each ship's mounts with `ship.pivots.forEach((p, k) => …)` in the frame loop: a closure

@@ -8,7 +8,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { BROOD_KINDS, STAGE_FOOD, TEMPERAMENTS, starterBrood } from '../src/sim/brood.js';
 import { newWar } from '../src/sim/campaign.js';
-import { leadTarget, targetable } from '../src/sim/ai.js';
+import { SHELL_RANGE, leadTarget, targetable } from '../src/sim/ai.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { TIER_XP } from '../src/sim/pilots.js';
@@ -71,7 +71,7 @@ export function shooter({ wander, lag, cone, reach }, seed, { helps = false, hun
     else if (!leadTarget(f.position, foe.flight.position, rel.copy(foe.flight.velocity).sub(f.velocity), TUNING_DEFAULTS.boltSpeed, want)) want.copy(foe.flight.position);
     want.sub(f.position).normalize();
     // A shut shell takes little: a hunter flies round to its mouth.
-    const round = hunts && foe.role === 'barbshell' && foe.ai.mode === 'shut' && forwardOf(foe.flight.quaternion, mouth).dot(rel.copy(f.position).sub(foe.flight.position)) < 0.5 * d;
+    const round = hunts && d < SHELL_RANGE && foe.role === 'barbshell' && foe.ai.mode === 'shut' && forwardOf(foe.flight.quaternion, mouth).dot(rel.copy(f.position).sub(foe.flight.position)) < 0.5 * d;
     if (round) want.copy(foe.flight.position).addScaledVector(mouth, ROUND_AT).sub(f.position).normalize();
     rightOf(f.quaternion, right);
     upOf(f.quaternion, up);
