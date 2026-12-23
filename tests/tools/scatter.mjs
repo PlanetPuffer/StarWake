@@ -13,7 +13,7 @@
 // numbers (`<part>.<stat>`, in memory only). Columns: seconds a kill (first hit to death), kills under 150 and under 300,
 // the mean distance your damage lands at, the mean of the falloff at those distances (this checkout's numbers, weighted
 // by damage: what the model's engagement distance stands for), seconds a sector, the share of the time boosting and
-// refills a minute.
+// refills a minute. Then what lands of a spread against what lands of the pulse blasters' bolts, by hands (both guns run).
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { HANDS, shooter } from '../handskit.js';
@@ -78,7 +78,11 @@ function fly(hands, gun, n, seed, out) {
     const struck = new Set();
     for (const ev of sim.drainEvents()) {
       if (ev.type === 'boostRefill') out.refills++;
-      if (ev.type === 'hit') struck.add(ev.targetId);
+      if (ev.type === 'shot' && ev.owner === 'player') out.fired += theirs.pellets;
+      if (ev.type === 'hit' && ev.targetId !== null && ev.targetId !== p.id) {
+        out.hits++;
+        struck.add(ev.targetId);
+      }
     }
     p.dmg.hull = p.dmg.hullMax;
     t += DT;
@@ -112,15 +116,34 @@ function fly(hands, gun, n, seed, out) {
 
 console.log(`${root}${opts.greedy ? ' (greedy boost)' : ''}${opts.knife ? ' (Interceptor, Knife fighter)' : ''}, ${SEEDS} seeds a sector`);
 console.log(`${'hands gun sector'.padEnd(24)}${'kills'.padStart(6)}${'s/kill'.padStart(8)}${'<150'.padStart(7)}${'<300'.padStart(7)}${'dist'.padStart(7)}${'falloff'.padStart(9)}${'s/sector'.padStart(10)}${'boost'.padStart(7)}${'refills/min'.padStart(13)}`);
+const lands = {}; // hands gun → seed → [pellets fired, pellets that hit a ship]
 for (const hands of list('hands', 'average,good')) for (const gun of list('gun', 'scatter,pulse')) {
-  const all = {};
+  const all = {}, seeds = (lands[`${hands} ${gun}`] = []);
   for (const n of list('sectors', '4,8,12').map(Number)) {
-    const out = { kills: 0, time: 0, under150: 0, under300: 0, landed: 0, distance: 0, factor: 0, seconds: 0, sectors: 0, boosting: 0, refills: 0 };
-    for (let seed = 1; seed <= SEEDS; seed++) fly(hands, gun, n, seed, out);
+    const out = { kills: 0, time: 0, under150: 0, under300: 0, landed: 0, distance: 0, factor: 0, seconds: 0, sectors: 0, boosting: 0, refills: 0, fired: 0, hits: 0 };
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      const { fired, hits } = out;
+      fly(hands, gun, n, seed, out);
+      const s = (seeds[seed - 1] ??= [0, 0]);
+      s[0] += out.fired - fired;
+      s[1] += out.hits - hits;
+    }
     for (const [k, v] of Object.entries(out)) all[k] = (all[k] ?? 0) + v;
     row(`${hands} ${gun} ${n}`, out);
   }
   row(`${hands} ${gun} all`, all);
+}
+
+// What lands of a scatter spread against what lands of the pulse blasters' bolts, seed by seed (the same sectors and
+// hands): the difficulty model's SPREAD_LANDED.
+for (const hands of list('hands', 'average,good')) {
+  const [a, b] = [lands[`${hands} scatter`], lands[`${hands} pulse`]];
+  if (!a || !b) continue;
+  const share = (rows) => rows.reduce((t, r) => t + r[1], 0) / rows.reduce((t, r) => t + r[0], 0);
+  const ratios = a.map(([fired, hits], i) => hits / fired / (b[i][1] / b[i][0]));
+  const mean = ratios.reduce((t, v) => t + v, 0) / ratios.length;
+  const sd = Math.sqrt(ratios.reduce((t, v) => t + (v - mean) ** 2, 0) / Math.max(1, ratios.length - 1));
+  console.log(`${hands}: scatter lands ${(100 * share(a)).toFixed(1)}%, pulse ${(100 * share(b)).toFixed(1)}%, ratio ${(share(a) / share(b)).toFixed(3)} (by seed ${Math.min(...ratios).toFixed(3)} to ${Math.max(...ratios).toFixed(3)}, sd ${sd.toFixed(3)})`);
 }
 
 function row(name, o) {
