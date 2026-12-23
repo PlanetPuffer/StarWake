@@ -1499,7 +1499,65 @@ const CAPITAL_FALL = ({ side, sector }) => {
   ];
 };
 
+/** Your ship flown into the first side-opening bay of your own capital until it is aboard and the bay panel is up. */
+const LAND = `(() => {
+  const sim = starwake.sim, cap = sim.home?.cap;
+  if (!cap) return 'FAIL: no capital of yours';
+  const f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor;
+  const bay = cap.plan.bays.find((b) => Math.abs(b.open[0]) === 1);
+  for (let tries = 0; tries < 4; tries++) {
+    const n = new V(...bay.open), mouth = new V(...bay.center).addScaledVector(n, bay.half[0]).addScaledVector(n, 20);
+    const dir = n.clone().negate().applyQuaternion(cap.flight.quaternion);
+    f.position.copy(mouth).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+    f.quaternion.copy(new Q().setFromUnitVectors(new V(0, 0, -1), dir));
+    f.throttle = 0.2;
+    f.velocity.copy(dir).multiplyScalar(20).add(cap.flight.velocity);
+    for (let i = 0; i < 600; i++) {
+      starwake.advance(1 / 60);
+      if (starwake.mode === 'aboard') return 'aboard';
+    }
+  }
+  return 'FAIL: not aboard (' + sim.player.landing?.phase + ')';
+})()`;
+
+/** Put your wing in a state worth reading: hurt to different depths, one called home, `down` of them out of the fight. */
+const HURT_WING = (down) => `(() => {
+  const sim = starwake.sim, out = sim.wing.filter((w) => w.alive);
+  if (out.length < 2) return 'FAIL: only ' + out.length + ' wingmen';
+  out.forEach((w, i) => { w.dmg.hull = w.dmg.hullMax * [0.3, 0.55, 0.95, 0.8][i % 4]; w.dmg.shield = 0; });
+  sim.callHome(out[0].id);
+  sim.player.dmg.hull = sim.player.dmg.hullMax * 0.5;
+  starwake.progress.credits = 3120;
+  for (const w of out.slice(out.length - ${down})) w.alive = false;
+  return out.length + ' wingmen';
+})()`;
+
+/** The bay panel in a squadron sector and a fleet battle (the hangar command design). */
+const BAY = ({ side, sector }) => {
+  const n = Math.max(sector, 8), rival = side === 'compact' ? 'hegemony' : 'compact';
+  const battle = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival } });
+  const home = JSON.stringify({ territory: fillTerritory('yours', side, rival), mix: { kind: 'squadron', role: 'defence', wing: 4, capital: side === 'compact' ? 'meridian' : 'bastion' }, planet: false, twist: null, capital: null, battle: null });
+  return [
+    ...launchRun(side, n), ...invincible,
+    { call: JUMP(n, home, `Boolean(starwake.sim.home)`) },
+    { call: FLY_UNTIL(`sim.phase === 'wave' && sim.home.cap && !sim.home.cap.arriving`) },
+    { call: HURT_WING(1) },
+    { call: LAND }, { wait: 500 }, { shot: '1-squadron' },
+    QUIET(9), { shot: '2-aboard' },
+    { call: `(() => { document.querySelector('[data-act="hurry"]').click(); return 'ok'; })()` }, QUIET(1), { shot: '3-hurried' },
+    { key: 'Digit3' }, { key: 'Digit1' }, QUIET(2), { shot: '4-all-hurt' },
+    { call: JUMP(n, battle, `true`) },
+    PASS(40, '!sim.opening'), PASS(3),
+    { call: HURT_WING(0) },
+    { call: LAND }, { wait: 500 }, { shot: '5-battle' },
+  ];
+};
+
 export const SCENARIOS = {
+  bay: {
+    describe: "the bay panel aboard your capital: a squadron sector with the wing in every state, the crews hurried, every hurt ship called, and a fleet battle's (--sector 8, or later)",
+    steps: BAY,
+  },
   'capital-fall': {
     describe: "a fleet battle's capitals burning, yours first, then the rival's falling: its core exposed and its escape pods streaming, going dark, breaking up, split, the pods flying on (--side compact: the Bastion, hegemony: the Meridian; --sector 8)",
     steps: CAPITAL_FALL,

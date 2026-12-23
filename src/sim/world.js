@@ -122,7 +122,7 @@ import { blowAt, remembers } from './memory.js';
 import { NEMESIS, oaths } from './story.js';
 import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
 import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
-import { COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, SQUAD, YOURS_AHEAD, capitalOf } from './yourcapital.js';
+import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, homeRows } from './yourcapital.js';
 import {
   BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, awayFrom, bodily, bossPhase, solidContact, createMount,
   createTrail, emitterOf, follow, mawOf, hullBounds, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit,
@@ -1090,6 +1090,7 @@ export function createSim({
     hurtYou: { by: -1, at: -Infinity }, // the ship that last shot you and when (a guardian mate's charge, see wing.js), shield or not
     hurtSide: {},       // { [side]: { by, of, at } }: the ship that last hurt one of a side's (`of`), and when (a guardian rival's, see ai.js)
     radio: createRadio(createRng(seed).fork('radio'), air), // your squadron's voices (see callout): its own stream, read by nothing in the fight
+    roll: [],            // your wing here, a place each as they first flew, its latest ship (see yourcapital.js homeRows)
     parley: NO_PARLEY(), // a rival's call to fight one on one (see parley.js)
     aid: NO_AID(),      // a mate's call for help, the one who has come for you and the one on your tail (see aid.js)
     rescue: 0,          // credits paid for a freighter saved in this leg (see distress.js)
@@ -1235,6 +1236,26 @@ export function createSim({
      */
     battleStatus() {
       return battle ? battleStatus() : null;
+    },
+    /** Call wingman `id` home (see callHome): whether it is coming. */
+    callHome(id) {
+      return callHome(id);
+    },
+    /** Take wingman `id`'s way home back (see stayOut): whether it was. */
+    stayOut(id) {
+      return stayOut(id);
+    },
+    /** Call every wingman under CALL_HOME of its hull home: how many are coming for it. */
+    callHurt() {
+      return sim.wing.filter((w) => w.alive && hurtPast(w) && canCall(w) && callHome(w.id)).length;
+    },
+    /** The crews hurry for the rest of this landing (see hurryCrews): false unless aboard, or once they are. */
+    hurryCrews() {
+      return hurryCrews();
+    },
+    /** Your wing and fleet as the bay shows them (see homeStatus), or null with no capital of yours to take them in. */
+    homeStatus() {
+      return homeStatus();
     },
     /** Launch from the bay the player is aboard (see launch): false unless aboard. */
     launch() {
@@ -3333,6 +3354,9 @@ export function createSim({
       // side built it, and its guns (`{ rate, damage, kind }`; null: a wingman's).
       job: spec.job ?? null, called: spec.called ?? null, built: spec.built ?? null, gun: spec.gun ?? null, aegis: 0,
     });
+    const place = sim.roll.findIndex((o) => o.spec === spec); // out of a bay again, it keeps its place
+    if (place < 0) sim.roll.push(w);
+    else sim.roll[place] = w;
     if (mate) seatMate(w, mate);
     if (kit) {
       armKit(w, kit);
@@ -4733,6 +4757,7 @@ export function createSim({
       emit({ type: 'playerHit', fromDir: fromDir.clone() });
       afterPlayerDamage(r);
     } else if (r.shieldBroken && ship.kit?.novaArmed) kitNova(ship);
+    if (ship.wing) ship.stayOut = false; // told to stay out, it holds that until it is hit
     if (ship.mate && ship.pilot && !r.destroyed) mateHit(ship, hullWas, source); // a fused mate is their pilot no more (see fuseHost)
     onAir?.struck(ship, by, source);
     if (by === 'player' && hitPos) { // not your acid burning on (stepBurns)
@@ -5785,6 +5810,7 @@ export function createSim({
     escortFor(battle.ours, theirs);
     escortFor(battle.theirs, ours);
     squadronArrival(MAX_WING, false); // where you came in, before you are aboard
+    sim.home = berthAt(ours, battle.ours); // and it takes them in from then on
     boardForOpening(ours, theirs);
     emit({ type: 'battleOpen', ours: ours.id, theirs: theirs.id, rival });
     return battle;
@@ -5847,54 +5873,120 @@ export function createSim({
       ...cap.plan.bays.map((slot) => ({ pos: new Vector3(...slot.center).addScaledVector(new Vector3(...slot.open), depthOf(slot)), up: new Vector3(...slot.open) })),
     ];
     return {
-      cap, stowed: [], reserve: SQUAD * sim.ship.perks.extraSquads, count: 0, allies: new Set(),
+      ...berthAt(cap), reserve: SQUAD * sim.ship.perks.extraSquads,
       cover: guns.map((g, i) => ({ ...g, wait: (i / guns.length) * COVER_EVERY })),
     };
   }
 
-  /** Your capital's bays, by index, nearest `pos` first. */
+  /**
+   * Where your wing comes home: capital `cap`, with `fleet` its battle fleet (null in a squadron sector, whose capital has
+   * no parts). `stowed`, the wingmen aboard; `hurried`, whether its crews are (see hurryCrews).
+   */
+  function berthAt(cap, fleet = null) {
+    return { cap, fleet, stowed: [], reserve: 0, count: 0, allies: new Set(), cover: [], hurried: false };
+  }
+
+  /** Whether your capital takes ships in now: here, and in a battle its bar not down. */
+  function berthOpen() {
+    return Boolean(sim.home) && holdsAboard(sim.home.cap, player.side) && !arriving(sim.home.cap);
+  }
+
+  /** The plan bays of your capital that stand: all of them in a squadron sector, in a battle those whose part is alive. */
+  function standingBays() {
+    return sim.home.fleet
+      ? sim.home.fleet.bays.filter((b) => b.part.alive).map((b) => b.part.mount.bay)
+      : sim.home.cap.plan.bays.map((_, i) => i);
+  }
+
+  /** Your capital's standing bays, by index, nearest `pos` first. */
   function baysNearest(pos) {
     const cap = sim.home.cap;
     const d = cap.plan.bays.map((slot) => mouthPoint(cap, slot, 0, _bayAt).distanceTo(pos));
-    return d.map((_, i) => i).sort((a, b) => d[a] - d[b]);
+    return standingBays().sort((a, b) => d[a] - d[b]);
   }
 
-  /** An ally from `spec` leaves your capital's bay `bay`, LAUNCH_OUT clear of its mouth, its door (a Bastion's) opened. */
-  function launchAlly(spec, bay) {
+  /**
+   * An ally from `spec` leaves your capital's bay `bay`, LAUNCH_OUT clear of its mouth, its door (a Bastion's) opened.
+   * `back`: one that had docked, coming out again.
+   */
+  function launchAlly(spec, bay, back = false) {
     const cap = sim.home.cap, slot = cap.plan.bays[bay];
     const out = _slotOpen.fromArray(slot.open).applyQuaternion(cap.flight.quaternion).clone();
     openDoor(cap, bay);
     const w = addWingman(spec, mouthPoint(cap, slot, LAUNCH_OUT, new Vector3()), { cap, out });
     w.flight.position.addScaledVector(out, w.radius);
     sim.home.allies.add(w.id);
-    emit({ type: 'allyLaunched', id: w.id, callsign: w.callsign, capital: cap.id, pos: w.flight.position.clone() });
+    emit({ type: 'allyLaunched', id: w.id, callsign: w.callsign, capital: cap.id, pos: w.flight.position.clone(), ...(back ? { back } : {}) });
     return w;
+  }
+
+  /** Whether `w` is one of your wing that docks at your capital: none on a timer, and in a squadron sector one it launched. */
+  function boards(w) {
+    return !w.beacon && !w.called && (sim.home.fleet !== null || w.carrier === sim.home.cap.id);
   }
 
   /**
    * Your capital a step on: its allies repaired aboard come out again whole from the bay they went into; each ally out
    * breaks off for a bay when hurt (see dockAlly); a General's extra squad launches an ally in place of one lost, while
    * fewer than its count are out or aboard and the wing has room; and its turrets cover the space near its hull (see
-   * stepCover). Nothing once it has gone.
+   * stepCover). In a battle it is the berth of your wing alone (your fleet's comings and goings are stepFleets'), and
+   * once its bar is down it throws out what is aboard, as it does you. Nothing once it has gone.
    */
   function stepHome(dt) {
     const h = sim.home;
-    if (!h || !h.cap.alive) return;
+    if (!h) return;
+    if (h.fleet && (!h.cap.alive || h.cap.core)) {
+      turnOut();
+      return;
+    }
+    if (!h.cap.alive || arriving(h.cap)) return;
     for (const s of h.stowed) s.repair = Math.max(0, s.repair - dt);
     for (let i = h.stowed.length - 1; i >= 0; i--) {
       if (h.stowed[i].repair > 0) continue;
       const [s] = h.stowed.splice(i, 1);
-      launchAlly(s.spec, s.bay);
+      launchAlly(s.spec, s.bay, true);
     }
     let held = h.stowed.length;
     for (const w of sim.wing) {
-      if (!w.alive || w.carrier !== h.cap.id) continue;
+      if (!w.alive || !boards(w)) continue;
       held++;
-      if (w.side === player.side) dockAlly(w, h.cap);
+      if (w.side === player.side) dockAlly(w);
       else w.dock = null; // turned by a rider (see turn): the Bloom's while it is, and no ally of your capital's
     }
     if (h.reserve > 0 && held < h.count && wingRoom() > 0 && wingArrival(1, { carrier: h.cap.id }).length > 0) h.reserve--;
     stepCover(h.cap, h.cover, HOME_GUNS, dt);
+  }
+
+  /** Your capital falling: whoever was making for a bay turns back to the fight, and whoever is aboard is thrown out as they went in. */
+  function turnOut() {
+    for (const w of sim.wing) w.dock = null;
+    for (const s of sim.home.stowed.splice(0)) {
+      const { hull, shield, flesh } = s.ship.dmg;
+      const w = launchAlly(s.spec, s.bay, true);
+      Object.assign(w.dmg, { hull: Math.min(hull, w.dmg.hullMax), shield, flesh });
+    }
+  }
+
+  /**
+   * Bay `bay` of your capital's plan is down in a battle: whoever is aboard in it is lost with it, as its fighters are (a
+   * named mate burned: see downPilot), and whoever was making for it turns for the nearest standing, or, with none, back
+   * to the fight.
+   */
+  function wingBayLost(bay) {
+    const h = sim.home, gone = h.stowed.filter((s) => s.bay === bay);
+    h.stowed = h.stowed.filter((s) => s.bay !== bay);
+    for (const { ship: w } of gone) {
+      if (w.mate) downPilot(w, 0, null);
+      emit({ type: 'wingDown', id: w.id, callsign: w.callsign, ...mateDown(w), aboard: true });
+      sim.wingLost++;
+      if (w.mate) callout('down', voices(), { who: w.callsign, lost: w, shot: false });
+    }
+    for (const w of sim.wing) {
+      if (w.dock?.bay !== bay) continue;
+      const [to] = baysNearest(w.flight.position);
+      if (to === undefined) w.dock = null;
+      else Object.assign(w.dock, { bay: to, phase: 'approach' });
+    }
   }
 
   /** A defend's station a step on (see standStation): its shield recharging, and its turrets covering the space near it. */
@@ -5906,17 +5998,13 @@ export function createSim({
   }
 
   /**
-   * Ally `w` of capital `cap`: hurt to RETREAT_AT of its hull it breaks off (its fight dropped, its fire held, see
-   * wing.js dockControls) for the bay nearest it, out in front of its mouth APPROACH off and then in, its door (if it
-   * has one) held open; inside, it is stowed (see stowAlly).
+   * Ally `w` of your capital: hurt to RETREAT_AT of its hull it breaks off (unless told to stay out, till its next hit),
+   * or called it does (see callHome), for the bay nearest it, out in front of its mouth APPROACH off and then in, its
+   * door (if it has one) held open; inside, it is stowed (see stowAlly).
    */
-  function dockAlly(w, cap) {
-    if (!w.dock) {
-      if (arriving(w) || w.dmg.hull > RETREAT_AT * w.dmg.hullMax) return;
-      w.dock = { cap, bay: baysNearest(w.flight.position)[0], phase: 'approach', point: new Vector3() };
-      Object.assign(w.mind, { foe: null, doing: 'escort' });
-      emit({ type: 'allyRetreat', id: w.id, callsign: w.callsign, capital: cap.id, pos: w.flight.position.clone() });
-    }
+  function dockAlly(w) {
+    const cap = sim.home.cap;
+    if (!w.dock && (arriving(w) || w.stayOut || w.dmg.hull > RETREAT_AT * w.dmg.hullMax || !makeForBay(w, false))) return;
     const d = w.dock, slot = cap.plan.bays[d.bay];
     if (inBay(cap, slot, w.flight.position, 0)) {
       stowAlly(w, cap);
@@ -5928,12 +6016,90 @@ export function createSim({
     else mouthPoint(cap, slot, APPROACH, d.point);
   }
 
-  /** Ally `w` is aboard, off the field but keeping its place in the wing: repaired and rearmed over REPAIR_TIME (see stepHome). */
+  /**
+   * Ally `w` turns for the nearest bay standing, its fight dropped and its fire held (see wing.js dockControls), `called`
+   * by you or by its own hull: false with no bay.
+   */
+  function makeForBay(w, called) {
+    const [bay] = baysNearest(w.flight.position), cap = sim.home.cap;
+    if (bay === undefined) return false;
+    w.dock = { cap, bay, phase: 'approach', point: mouthPoint(cap, cap.plan.bays[bay], APPROACH, new Vector3()) };
+    Object.assign(w.mind, { foe: null, doing: 'escort' });
+    emit({ type: 'allyRetreat', id: w.id, callsign: w.callsign, capital: cap.id, pos: w.flight.position.clone(), ...(called ? { called } : {}) });
+    return true;
+  }
+
+  /** Ally `w` is aboard, off the field but keeping its place in the wing: repaired and rearmed over REPAIR_TIME, or hurried (see stepHome). */
   function stowAlly(w, cap) {
-    sim.home.stowed.push({ spec: w.spec, bay: w.dock.bay, repair: REPAIR_TIME });
+    sim.home.stowed.push({ spec: w.spec, ship: w, bay: w.dock.bay, repair: repairTime() });
     w.alive = false;
     emit({ type: 'allyDocked', id: w.id, callsign: w.callsign, capital: cap.id, pos: w.flight.position.clone() });
     emit({ type: 'despawn', id: w.id });
+    aid.home(w);
+  }
+
+  /** How long a repair aboard your capital takes now. */
+  function repairTime() {
+    return sim.home?.hurried ? HURRIED_REPAIR : REPAIR_TIME;
+  }
+
+  /** Whether wingman `w` can be called home now: one that docks, yours, free, not already coming, and a bay to take it. */
+  function canCall(w) {
+    return berthOpen() && w.alive && boards(w) && !w.dock && w.side === player.side && !w.taken && !w.leaving && !arriving(w) && standingBays().length > 0;
+  }
+
+  /** Whether `w` is hurt enough for the call that takes every hurt ship. */
+  function hurtPast(w) {
+    return w.dmg.hull < CALL_HOME * w.dmg.hullMax;
+  }
+
+  /**
+   * Call wingman `id` home: it flies for a bay as one hurt does, whatever it was doing (guarding you, or calling for help,
+   * which bringing it home answers: see aid.js). Free; the price is its absence.
+   */
+  function callHome(id) {
+    const w = sim.wing.find((x) => x.id === id);
+    if (!w || !canCall(w)) return false;
+    w.stayOut = false;
+    aid.calledHome(w);
+    return makeForBay(w, true);
+  }
+
+  /** Wingman `id` stays out: its way home taken back until it is on its last approach, and its own hull holds off till its next hit. */
+  function stayOut(id) {
+    const w = sim.wing.find((x) => x.id === id);
+    if (!w?.alive || w.dock?.phase !== 'approach') return false;
+    w.dock = null;
+    w.stayOut = true;
+    aid.stays(w);
+    return true;
+  }
+
+  /** For the rest of this landing a repair aboard your capital takes HURRIED_REPAIR, your wing's and your fleet's, those under way too. */
+  function hurryCrews() {
+    const h = sim.home;
+    if (player.landing?.phase !== 'aboard' || !berthOpen() || h.hurried) return false;
+    h.hurried = true;
+    for (const s of [...h.stowed, ...(h.fleet?.stowed ?? [])]) s.repair = Math.min(s.repair, HURRIED_REPAIR);
+    return true;
+  }
+
+  /**
+   * The bay's picture of your own: `rows`, one a wingman (see yourcapital.js homeRows), `hurt`, how many the call for
+   * every hurt ship would take, `fleet` (a battle's: ships `out`, in `repair` and `aboard` ready) or null, and `hurried`.
+   * Null with no capital of yours taking ships in.
+   */
+  function homeStatus() {
+    if (!berthOpen()) return null;
+    const h = sim.home, rows = homeRows(sim.roll, sim.wing, h.stowed, standingBays().length > 0, canCall);
+    let fleet = null;
+    if (h.fleet) {
+      const repair = h.fleet.stowed.filter((s) => s.repair > 0).length;
+      let out = 0;
+      for (const e of sim.enemies) if (e.alive && e.carrier === h.cap.id) out++;
+      fleet = { out, repair, aboard: h.fleet.hangar.reduce((n, g) => n + g.ships.length, 0) + h.fleet.stowed.length - repair + leaving(h.fleet) };
+    }
+    return { rows, hurt: sim.wing.filter((w) => w.alive && hurtPast(w) && canCall(w)).length, fleet, hurried: h.hurried };
   }
 
   /**
@@ -6202,7 +6368,7 @@ export function createSim({
   /** Fighter `e` of `fleet`'s is aboard its bay, gone from the field: it is repaired and rearmed there over REPAIR_TIME, and leaves again as what it was. */
   function stow(fleet, e) {
     const cap = fleet.cap;
-    fleet.stowed.push({ ...(e.berth ?? { role: e.role, look: e.look, elite: e.elite === true }), bay: e.dock.bay, repair: REPAIR_TIME });
+    fleet.stowed.push({ ...(e.berth ?? { role: e.role, look: e.look, elite: e.elite === true }), bay: e.dock.bay, repair: fleet === sim.home?.fleet ? repairTime() : REPAIR_TIME });
     fleet.docked++;
     e.alive = false;
     emit({ type: 'fighterDocked', id: e.id, capital: cap.id, first: fleet.docked === 1, pos: e.flight.position.clone() });
@@ -6305,6 +6471,7 @@ export function createSim({
     }
     else aboard += loseShare(fleet.hangar, fleet.bays.filter((x) => x === b || x.part.alive).length);
     fleet.lost += aboard;
+    if (sim.home?.fleet === fleet) wingBayLost(part.mount.bay);
     for (const e of sim.enemies) {
       if (e.dock?.bay !== b) continue;
       const to = nearestBay(fleet, e.flight.position);
@@ -8092,6 +8259,7 @@ export function createSim({
     f.knock = 0;
     f.spin.set(0, 0, 0);
     player.landing = null;
+    if (sim.home) sim.home.hurried = false;
     sim.opening = null; // out of the bay, a battle's opening is over however you left it
     player.guard = LAUNCH_GUARD;
     emit({ type: 'launch', capital: l.cap.id, forced });

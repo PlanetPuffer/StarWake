@@ -248,7 +248,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships.
 
-**Left, about 29 PRs with `hangar-home`, all of approved specs** (counted 2026-12-22): hangar command 3; fleet war 3 (builds 4 to
+**Left, about 28 PRs with `hangar-home`, all of approved specs** (counted 2026-12-22): hangar command 2 (PR 1 on `hangar-home`); fleet war 3 (builds 4 to
 6); capital raid 1 (PR 4); living capitals 2 (PRs 2 and 4); the main batteries 1; weapons and Nightjar 3; new primaries 3 (Arc
 caster, Ricochet gun, Beam carbine); side ships 3; bosses 3 (the ovarch's attacks, the ringfort with damage past
 sector 6, the prism with the Ironmaw); the Bloom 7 (the Brood 3, incursions 1, the Hive-ark 2, the descent 1).
@@ -435,6 +435,7 @@ focus (the owner may reorder them):
   for repair, send ships out for credits "and even turn the tide"): call your wing home early, fetch a downed mate's
   pod, and send fighters, an elite, a named pilot or a bomber flight, with a mockup. **Spec approved by the
   owner on 2026-12-21**, bombers cheaper and named pilots dearer. Three full PRs on Opus, one at a time; none beside another build in `world.js`.
+  PR 1, the panel and calling home (branch `hangar-home`), is built; PRs 2 (sending ships) and 3 (pilots and the shuttle) are left.
 - **Capital ships that feel alive** (`2026-12-21-living-capitals-design.md`, mockups in `docs/mockups/living-capitals/`;
   the owner, 2026-12-21: the capital ships look dead, their defences do not move). Living windows and lit bays, guns
   that turn, small traffic and hull crews, a ship that goes to battle stations, burns and dies in sections. **Approved

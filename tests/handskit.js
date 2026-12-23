@@ -114,13 +114,14 @@ export function matesAt(side, tier, n, seed = 8) {
 
 /**
  * The sim of flySquadron's sector, flown for `side` in sector `number` with a ship and loadout at `level`, nothing run.
+ * `capital`: the design of your side's capital in it, when it has one.
  */
-export function squadronSim({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', level = 3, seed = 1, roster = seed } = {}) {
+export function squadronSim({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', level = 3, seed = 1, roster = seed, capital = null } = {}) {
   const rival = SIDE_IDS.find((s) => s !== side), item = (id) => ({ id, level });
   const tracks = Object.fromEntries(['hull', 'engines', 'boost', 'tractor', 'rate', 'range', 'damage'].map((t) => [t, level]));
   const start = startingProgress(seed);
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, wayfarer: { ...start.fleet.wayfarer, tracks } } });
-  const mix = wing > 0 ? Object.freeze({ kind: 'squadron', role: 'attack', wing }) : Object.freeze({ kind: 'solo' });
+  const mix = wing > 0 ? Object.freeze({ kind: 'squadron', role: 'attack', wing, ...(capital && { capital }) }) : Object.freeze({ kind: 'solo' });
   const run = {
     ...createRun(seed, [], 'wayfarer', side, {}, 0, [], wing > 0 ? matesAt(side, tier, mates, roster) : []),
     sector: number, boss: null, planet: false, twist: null, territory: fillTerritory('rival1', side, rival), mix,

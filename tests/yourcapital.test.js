@@ -38,7 +38,7 @@ test("your capital comes only to a squadron card, your side's own, never a plane
   }
   assert.equal(yourCapital({ next: () => YOUR_CAPITAL_ODDS.defence - 1e-9 }, { side: 'compact', mix: DEFENCE, planet: false }), 'meridian');
   assert.equal(yourCapital({ next: () => YOUR_CAPITAL_ODDS.defence }, { side: 'compact', mix: DEFENCE, planet: false }), null);
-  assert.ok(YOUR_CAPITAL_ODDS.defence > YOUR_CAPITAL_ODDS.attack && YOUR_CAPITAL_ODDS.defence < 1, 'a defence more often, and not every one');
+  assert.deepEqual(YOUR_CAPITAL_ODDS, { defence: 0.85, attack: 0.6 }, 'the hangar command design, §5');
 });
 
 test('on the route: a share of squadron cards carries your capital in its mix, a defence more often than an attack', () => {
@@ -79,7 +79,9 @@ test('the route card says your capital is there', () => {
   const territory = { kind: 'yours', sides: ['hegemony'] };
   const card = { territory, mix: { ...DEFENCE, capital: 'meridian' }, environment: 'belt', planet: false, boss: 'carrier', twist: null, capital: null };
   const lines = cardLines(card, 8);
-  assert.deepEqual(lines.find((l) => l.kind === 'yourcapital'), { kind: 'yourcapital', text: 'YOUR CAPITAL · MERIDIAN CARRIER' });
+  assert.deepEqual(lines.find((l) => l.kind === 'yourcapital'), { kind: 'yourcapital', text: 'YOUR CAPITAL · MERIDIAN CARRIER · HANGAR BAY' });
+  const battle = cardLines({ ...card, mix: { kind: 'battle' }, boss: null, battle: { rival: 'hegemony' } }, 8);
+  assert.deepEqual(battle.find((l) => l.kind === 'yourcapital'), { kind: 'yourcapital', text: 'HANGAR BAY' }, 'a fleet battle has your capital too');
   assert.equal(cardLines({ ...card, mix: DEFENCE }, 8).find((l) => l.kind === 'yourcapital'), undefined);
 });
 

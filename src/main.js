@@ -25,7 +25,7 @@ import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, raidCapital } from './sim/capitalraid.js';
-import { bayModel, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
+import { bayModel, hurryAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
@@ -570,6 +570,32 @@ function rearmInBay() {
   bay.update(bayModel(run, sim, progress));
 }
 
+/** The bay panel redrawn as the fight stands. */
+const redrawBay = () => bay.update(bayModel(run, sim, progress));
+
+/** Call wingman `id` home, take it back, or call every hurt one (see world.js callHome): free. */
+function callInBay(id) {
+  sim.callHome(id);
+  redrawBay();
+}
+function stayInBay(id) {
+  sim.stayOut(id);
+  redrawBay();
+}
+function callHurtInBay() {
+  sim.callHurt();
+  redrawBay();
+}
+
+/** Hurry the crews: the run pays (when it banks) and repairs aboard are quicker for this landing (see landing.js hurryAboard). */
+function hurryInBay() {
+  const r = hurryAboard(run, sim, progress);
+  if (!r.ok || !sim.hurryCrews()) return;
+  run = r.run;
+  audio.repair();
+  redrawBay();
+}
+
 /** Aboard, the bay panel's Loadout: the dock's Loadout tab for the run's ship, over the view out of the bay, the fight going on. */
 function openBayLoadout() {
   dock.open({ progress, loadouts: run.loadouts, ship: run.ship, midRun: true, aboard: true, tab: 'loadout', carrying: sim.player.consumables, run: runSoFar(run, sim) });
@@ -1016,7 +1042,8 @@ const DEBUG_COMMANDS = {
 };
 
 const bay = createBay(document.getElementById('landing-bay'), {
-  onRepair: repairInBay, onRearm: rearmInBay, onLoadout: openBayLoadout, onSwap: swapInBay, onLaunch: launchFromBay,
+  onRepair: repairInBay, onRearm: rearmInBay, onLoadout: openBayLoadout, onSwap: swapInBay,
+  onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onLaunch: launchFromBay,
 });
 
 const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp });
@@ -1178,6 +1205,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (typing) return;
+  if (mode === 'aboard' && !debug && bay.key(e)) return; // the panel's number keys: the flight's are asleep
   const card = mode === 'route' ? routeKey(e.code) : -1; // the route screen's keys are fixed: 1 to 4
   if (card >= 0) {
     routeScreen.choose(card);

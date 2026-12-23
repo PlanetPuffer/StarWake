@@ -3,14 +3,15 @@
 // its hull), and how its allies come and go. The world flies it (see world.js); the run draws the cards (see run.js).
 // Pure: every draw is from the stream it is handed.
 import { CAPITALS } from './capitalraid.js';
+import { MAX_WING } from './wing.js';
 import { isSquadron } from './sectormix.js';
 
 /**
  * A squadron card holds your side's capital with these odds, by its role: a defence of your own space more often than
  * an attack into the rival's (it holds your line; an attack goes out ahead of it). With the line in the middle about
- * 45% of squadron sectors.
+ * 72% of squadron sectors (the hangar command design, §5: the bay is the one place for orders).
  */
-export const YOUR_CAPITAL_ODDS = Object.freeze({ defence: 0.6, attack: 0.3 });
+export const YOUR_CAPITAL_ODDS = Object.freeze({ defence: 0.85, attack: 0.6 });
 
 /**
  * Whether a route card of `mix` (see sectormix.js) for a pilot of `side` holds your side's capital, and whose: its
@@ -49,3 +50,42 @@ export const withCapital = (mix, design) => (design ? { ...mix, capital: design 
 
 /** The design of your side's capital in a sector of `mix` (null: none, a sim with no run), or null. */
 export const capitalOf = (mix) => (isSquadron(mix) ? mix.capital ?? null : null);
+
+/** The call for every hurt ship takes each under this share of its hull (the hangar command design, §2). */
+export const CALL_HOME = 0.7;
+/** A repair aboard with the crews hurried (in place of capitalraid.js REPAIR_TIME). */
+export const HURRIED_REPAIR = 4;
+
+/**
+ * Your wing as the bay lists it, a row each in the order they first flew: `roll` (each place's latest ship), `wing` (the
+ * live wing), `stowed` (aboard: `{ spec, ship, repair }`), `bays` (whether one stands) and `callable(w)`. A row is its
+ * `key` (its place), `id`, `callsign`, `tier` (a mate's record, or 'elite'; '' for a plain wingman), `hull` (a share),
+ * `state` ('fighting', 'coming home', 'aboard' with the `seconds` left, 'no bay' for one hurt with nowhere to go, 'away'
+ * pulling out, 'down') and `act` ('call', 'stay' or null). A ship on a timer (a beacon's, an ability's) has no act, and
+ * no row once gone. At most MAX_WING rows: the longest down give way.
+ */
+export function homeRows(roll, wing, stowed, bays, callable) {
+  const rows = [];
+  roll.forEach((w, key) => {
+    const aboard = stowed.find((s) => s.spec === w.spec);
+    const flies = !aboard && w.alive && !w.fusion && wing.includes(w);
+    const timed = w.beacon || Boolean(w.called);
+    if (!aboard && !flies && timed) return;
+    const share = aboard || flies ? Math.max(0, w.dmg.hull) / w.dmg.hullMax : 0;
+    let state = 'down', act = null;
+    if (aboard) state = 'aboard';
+    else if (flies && w.dock) {
+      state = 'coming home';
+      if (w.dock.phase === 'approach') act = 'stay';
+    } else if (flies) {
+      state = w.leaving ? 'away' : !bays && !timed && share < CALL_HOME ? 'no bay' : 'fighting';
+      if (callable(w)) act = 'call';
+    }
+    rows.push({ key, id: w.id, callsign: w.callsign, tier: w.mate?.tier ?? (w.kit ? 'elite' : ''), hull: share, state, ...(aboard ? { seconds: Math.ceil(aboard.repair) } : {}), act });
+  });
+  for (let i = 0; rows.length > MAX_WING && i < rows.length;) {
+    if (rows[i].state === 'down') rows.splice(i, 1);
+    else i++;
+  }
+  return rows;
+}

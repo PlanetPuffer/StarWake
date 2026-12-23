@@ -1057,3 +1057,13 @@ Fly rival territory for a few runs; `npm run shot -- parley --sheet` shows the m
 - [ ] Often your wing has them dead or breaking off before you answer. Does the call come early enough?
 - [ ] 50 credits a sector for winning: worth trying?
 - [ ] The new lines, listed in the PR: any you would cut or reword?
+
+## Hangar command: the panel and calling home
+
+`npm run shot -- bay --gpu --sheet` shows it staged. Seen as stills, not flown by hand.
+
+- [ ] Land with a hurt wing: are the rows and `3 All hurt` plain without reading anything twice?
+- [ ] On your MacBook and the 2K monitor: is the panel the right size, and is anything behind it that you wanted to see?
+- [ ] Call a ship and watch it: does `coming home`, `aboard 9 s`, then back out read well, with the news lines?
+- [ ] In a fleet battle, do the two bars in the panel tell you enough to decide when to launch?
+- [ ] Is `Hurry` worth its price, or never pressed?

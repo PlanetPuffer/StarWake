@@ -87,6 +87,7 @@ test("a fleet battle's card is marked as one, naming the rival, its space and th
   assert.deepEqual(cardLines(card(0, { mix: { kind: 'battle', wing: 0 }, battle: { rival: 'hegemony' } }), 8), [
     { kind: 'battle', text: 'FLEET BATTLE · AGAINST HEGEMONY' },
     { kind: 'territory', text: 'HEGEMONY SPACE · YOUR CAPITAL AND FLEET WITH YOU' },
+    { kind: 'yourcapital', text: 'HANGAR BAY' },
     { kind: 'environment', text: 'NEBULA' },
     { kind: 'capital', text: `RIVAL CAPITAL · BASTION · ${scoreText(battlePay(8))} CREDITS TO WIN` },
   ]);

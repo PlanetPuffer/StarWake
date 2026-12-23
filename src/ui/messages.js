@@ -373,6 +373,13 @@ function duelOver(result) {
 /** One unnamed wingman down is named; more are counted. */
 const wingmenDown = (callsigns) => (callsigns.length > 1 ? `${callsigns.length} WINGMEN DOWN` : `${callsigns[0]} IS DOWN`);
 
+/** Wingmen at your capital's bay, one named, more counted: the news of them as `what` (heading home, home or back out). */
+const bayTraffic = (what) => {
+  const join = (callsigns) => (callsigns.length > 1 ? `${callsigns.length} SHIPS ${what}` : `${callsigns[0]} ${what}`);
+  return (callsign) => news('plain', join([callsign]), { key: `wing ${what}`, value: callsign, join });
+};
+const headingHome = bayTraffic('HEADING HOME'), atHome = bayTraffic('HOME'), backOut = bayTraffic('BACK OUT');
+
 /** A rogue's bounty: the same pay again counts it, unlike pays are summed. */
 const rogueBounties = (paid) => (paid.every((c) => c === paid[0])
   ? `ROGUE BOUNTY · +${paid[0]} CREDITS${paid.length > 1 ? ` ×${paid.length}` : ''}`
@@ -484,7 +491,10 @@ export function messageFor(ev, sim) {
     case 'pilotArrive': return pilotArrival(ev, sim);
     case 'oath': return { news: news(ev.foe ? 'bad' : 'good', `SWORN · ${ev.callsign} IS AFTER ${ev.to}`) };
     case 'helpCall': return ev.heard ? null : { news: news('bad', `${ev.callsign} NEEDS HELP`) };
-    case 'helped': return { news: news('good', `YOU CAME FOR ${ev.callsign} · TRUST ${ev.trust} OF ${TRUST.most}`) };
+    case 'helped': return { news: news('good', `YOU ${ev.home ? 'BROUGHT' : 'CAME FOR'} ${ev.callsign}${ev.home ? ' HOME' : ''} · TRUST ${ev.trust} OF ${TRUST.most}`) };
+    case 'allyRetreat': return ev.called ? null : { news: headingHome(ev.callsign) }; // one you called, its row says
+    case 'allyDocked': return { news: atHome(ev.callsign) };
+    case 'allyLaunched': return ev.back ? { news: backOut(ev.callsign) } : null;
     case 'pilotPulls': return { news: news(ev.mine ? 'bad' : 'good', `${ev.callsign} PULLS OUT`, { key: `pulls ${ev.callsign}` }) };
     case 'flightBreaks': return sim.duel ? null : { centre: turning('THEY BREAK OFF') };
     case 'formUp': return { news: news('plain', 'WAVE DOWN · FORM UP, THEIR SQUADRON NEXT') };
