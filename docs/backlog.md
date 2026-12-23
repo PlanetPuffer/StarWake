@@ -1910,8 +1910,7 @@ it), and add new deferred findings here in the PR that defers them.
 ## The prism and the Ironmaw move (`prism-ironmaw`)
 
 - The ovarch's swimming (boss presence spec §2) was never built; it is the last boss that hangs still.
-- `bossfights.mjs --share` does not scale the prism's mirrored shots.
+- The haul's roar is the atmosphere-entry sound, with no falloff by distance; with sound off only its movement tells it.
 - The reflected bolts are small and easy to miss against a bright star.
 - The Ironmaw's machines' pulse glow is hard to see head on against its maw.
-- The Ironmaw's encounter tip says it is armoured while a belly vent stands; it has none (older than this PR).
 - The maelstrom's cause is its body, turrets and flung debris; its own change.

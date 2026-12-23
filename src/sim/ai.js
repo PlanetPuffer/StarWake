@@ -168,6 +168,7 @@ export const ROLE_STATS = {
     class: 'armoured', big: true, hull: 2000, shield: 200, fireInterval: Infinity, knee: 0.026,
     // It never stands (see ai.js ironmaw): it trudges round you at `trudge`, its front on you, and `haul.every` seconds
     // its engines roar and it hauls in at `haul.speed` for `haul.time`, stopping `haul.short` inside its phase's range.
+    holds: true, // its engines hold it against the bodies' pull, which at its rim is nearly all its thrust
     trudge: 8, haul: Object.freeze({ every: 12, time: 4, speed: 25, short: 90 }),
     well: Object.freeze({ strength: 16, core: 60, reach: 350, swirl: 0, bend: 0, at: 'maw', pulse: null, cone: (50 * Math.PI) / 180, drift: 25, bite: 40 }),
     spew: Object.freeze({ reach: 300, cone: Math.PI / 3, count: 12, chew: 2, most: 8, fan: (4 * Math.PI) / 180, speed: 320, damage: 4.5, life: 1.2, tell: 1 }),
@@ -310,7 +311,7 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 0, accel: 30, boostSpeed: 110, pitchRate: 0.9, yawRate: 0.9, rollRate: 1, alignRate: 1.2 },
   },
   // A mirror plate: it turns your side's unguided shots back as they meet it (`reflect`, see reflect.js), and breaks.
-  reflector: { class: 'armoured', big: true, hull: 450, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.31, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
+  reflector: { class: 'armoured', big: true, hull: 450, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.6, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
   // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
   // from it when it dies; a disguised creature starts hidden (see the world).
   leech: {
@@ -561,6 +562,7 @@ const BUZZ_EASE = 20;          // (grinding, it flies up to this much faster or 
 const BUZZ_EASE_GAIN = 4;      // …this much a unit its saw is off them)
 const SHARD_CIRCLE = 300;      // a prism's shards circle the player this far off
 const GLIDE_BRAKE = 0.8;       // a gliding prism brakes for its spot on this share of its acceleration, so it does not pass it
+const _side = new Vector3();
 const UP = Object.freeze(new Vector3(0, 1, 0));
 export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
 export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
@@ -2317,16 +2319,27 @@ function sideways(out, to) {
 }
 
 const ARENA_KEEP = 120; // a great ship that slides keeps this far inside the arena's edge
+const BODY_KEEP = 40;   // …and its hull this far outside a body's reach (its `harm`)
 
 /**
- * The controls that slide `ship` at `want` (into its `ai.drift`; see flight.js), turned off the big bodies on its way
+ * `want`, a velocity for `ship`, with its way in to body `o` held to what it can still stop from at `accel` before its
+ * hull comes within BODY_KEEP of the body's reach; inside that, turned outward.
+ */
+function keepOff(ship, o, want, accel) {
+  _b.copy(ship.flight.position).sub(o.pos);
+  const d = _b.length(), room = d - o.harm - ship.radius - BODY_KEEP;
+  _b.divideScalar(d || 1);
+  const inward = -want.dot(_b), allowed = room > 0 ? Math.sqrt(2 * accel * room * GLIDE_BRAKE) : -accel;
+  if (inward > allowed) want.addScaledVector(_b, inward - allowed);
+}
+
+/**
+ * The controls that slide `ship` at `want` (into its `ai.drift`; see flight.js), held off the big bodies
  * and back from the arena's edge, its engines lit as far as that speed is of its `params`' top.
  */
 function slide(ship, sim, want, params) {
   const at = ship.flight.position, speed = want.length(), v = ship.ai.drift.copy(want);
-  _avoid.set(0, 0, 0);
-  if (ship.flight.velocity.lengthSq() > 1e-6) for (const b of sim.bodies) bodyPush(ship, b, _avoid); // bodyPush reads its course
-  v.addScaledVector(_avoid, params.maxSpeed);
+  for (const b of sim.bodies) keepOff(ship, b, v, params.accel);
   if (at.length() > sim.plan.arena - ARENA_KEEP - ship.radius) v.addScaledVector(_nose.copy(at).normalize(), -Math.max(speed, 1));
   return { drift: v, throttle: throttleFor(ship.flight, params, v.length()), boost: false, fire: false };
 }
@@ -2556,7 +2569,8 @@ function hangOff(ship, sim, range, params) {
 /**
  * A prism keeps off the player at its phase's range, its face (its nose) to them, and fires its lance (see lance).
  * After each lance, and as a phase seals it, it glides in silence round you (its role's `glide`), one way then the
- * other, and settles before it charges again; else it holds still, closing only when you are past its range.
+ * other, to a place marked as it starts, and settles before it charges again. Else it closes when you are past its
+ * range and its lance is far enough off to stop again first; it holds still while its lance charges and sweeps.
  */
 function prism(ship, sim, dt) {
   const ai = ship.ai, f = ship.flight, phase = phaseOf(ship), t = target(sim), { glide, flight } = ROLE_STATS.prism;
@@ -2564,8 +2578,12 @@ function prism(ship, sim, dt) {
   const d = _a.length();
   _a.normalize();
   const sweeping = ai.beam.mode === 'sweep', charged = lance(ship, sim, dt, phase), sealed = ship.dmg.staying?.seal > 0;
-  if ((sweeping && ai.beam.mode === 'idle') || (sealed && !ai.sealed && ai.beam.mode === 'idle')) {
-    ai.off.copy(_a).negate().applyAxisAngle(UP, ai.turn * glide.round);
+  if (ai.beam.mode === 'idle' && (sweeping || (sealed && !ai.sealed))) {
+    // Round about the upright through you, squared to the line to it, so it slides as far from over or under you.
+    _way.copy(_a).negate();
+    _side.copy(UP).addScaledVector(_way, -_way.y);
+    if (_side.lengthSq() < 1e-6) _side.set(1, 0, 0).addScaledVector(_way, -_way.x);
+    ai.spot.copy(_way).applyAxisAngle(_side.normalize(), ai.turn * glide.round).multiplyScalar(phase.range).add(t.position);
     ai.turn = -ai.turn;
     ai.glide = glide.most;
   }
@@ -2573,12 +2591,12 @@ function prism(ship, sim, dt) {
   _way.set(0, 0, 0);
   if (ai.glide > 0) {
     ai.glide -= dt;
-    _way.copy(t.position).addScaledVector(ai.off, phase.range).sub(f.position);
+    _way.copy(ai.spot).sub(f.position);
     const left = _way.length();
     if (left < 8) ai.glide = 0;
     _way.setLength(Math.min(glide.speed, Math.sqrt(2 * flight.accel * left * GLIDE_BRAKE)));
     ai.beam.timer = Math.max(ai.beam.timer, glide.settle + dt); // it settles before the next charge
-  } else if (d > phase.range) _way.copy(_a).multiplyScalar(Math.min(glide.speed, Math.sqrt(2 * flight.accel * (d - phase.range) * GLIDE_BRAKE)));
+  } else if (ai.beam.mode === 'idle' && ai.beam.timer > glide.settle + glide.speed / flight.accel && d > phase.range) _way.copy(_a).multiplyScalar(Math.min(glide.speed, Math.sqrt(2 * flight.accel * (d - phase.range) * GLIDE_BRAKE)));
   const c = { ...steer(ship, sim, _a, 0), ...slide(ship, sim, _way, flight) };
   return charged ? { ...c, act: 'charge' } : c;
 }
@@ -3083,7 +3101,7 @@ function roleState(role, rng) {
     };
   }
   // Its glide (see prism): `glide` seconds left of one, `off` the way from you it makes for, `turn` which way round next.
-  if (role === 'prism') return { beam: createBeam(rng.range(3, 5)), drift: new Vector3(), off: new Vector3(), glide: 0, turn: 1, sealed: false };
+  if (role === 'prism') return { beam: createBeam(rng.range(3, 5)), drift: new Vector3(), spot: new Vector3(), glide: 0, turn: 1, sealed: false };
   if (role === 'shard') return { beam: createBeam(Infinity), axis: randomUnit(rng, new Vector3()) }; // its lance's first rest is set as it breaks off
   if (role === 'turret' || role === 'pdturret' || role === 'terracegun' || role === 'flak' || role === 'spitter') return {};
   if (role === 'broadside') return { timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };

@@ -141,9 +141,20 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
    * Seconds from the first shot to `role`'s fall, flown with loadout `name` at `sector`: `{ time, taken, guarded }`, with
    * the damage the pilot took and whether the boss came with guards; `time` is Infinity at `limit`. `guards`: its guards before its hull.
    * `mortal`: the ship keeps its own hull, and `died` says it fell first (`time` Infinity). `share`: what part of every
-   * hit lands, for a pilot who dodges the rest (the scripted one never does). `watch(sim, boss, t)` each step.
+   * hit lands, for a pilot who dodges the rest (the scripted one never does), shots off a boss's mirrors too. `watch(sim, boss, t)` each step.
    */
-  function fight(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, watch = null }) {
+  function fight(role, name, opts) {
+    // A mirrored shot carries your own damage, not the sector's, so its part of `share` is taken off the mirror.
+    const mirror = ai.ROLE_STATS.reflector, spec = mirror.reflect;
+    mirror.reflect = { ...spec, damage: spec.damage * (opts.share ?? 1) };
+    try {
+      return flown(role, name, opts);
+    } finally {
+      mirror.reflect = spec;
+    }
+  }
+
+  function flown(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, watch = null }) {
     const { level, side, loadout } = LOADOUTS[name] ?? LIGHTER[name];
     const sim = world.createSim({ seed, environment: 'belt', bare: {}, ship: shipAt(level, side), loadout: L.mergeLoadout(loadout), raiders: 'rogue' });
     const scale = run.difficulty(sector);

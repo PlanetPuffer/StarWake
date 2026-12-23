@@ -97,13 +97,13 @@ const SPIT_RING = 45;   // the Ironmaw's maw draws a ring this wide in on itself
 const JAWS_RING = 70;   // …and one this wide through its jaws', which shows from where its teeth do not
 
 /**
- * The ring closing on an Ironmaw's maw as its spit or its jaws come: its `radius` when whole and how far out it stands
- * now (`share`, 1 as the tell starts, 0 as the attack lands); null with neither told.
+ * The rings closing on an Ironmaw's maw as its spit and its jaws come, each given to `draw` as its `radius` when whole
+ * and how far out it stands now (`share`, 1 as the tell starts, 0 as the attack lands). Told at once, both show.
  */
-export function mawRing(ship) {
-  const spit = spitTell(ship), { jaws } = ROLE_STATS.ironmaw;
-  if (spit > 0) return { radius: SPIT_RING, share: 1 - spit };
-  return ship.ai.jaws > 0 && !(ship.stun > 0) ? { radius: JAWS_RING, share: ship.ai.jaws / jaws.tell } : null;
+export function mawRings(ship, draw) {
+  const spit = spitTell(ship);
+  if (spit > 0) draw(SPIT_RING, 1 - spit);
+  if (ship.ai.jaws > 0 && !(ship.stun > 0)) draw(JAWS_RING, ship.ai.jaws / ROLE_STATS.ironmaw.jaws.tell);
 }
 
 /** How big a scavenger is drawn: it fattens with its hoard, up to HOARD_SWELL more at its intake's `hold`. */
@@ -352,6 +352,8 @@ export function createActors(sim, root) {
     entry.hot = hot;
     if (mod?.id === 'repair' && mod.active > 0 && Math.random() < REPAIR_SPARKS * dt) effects.repairSparks(mesh.position);
   }
+
+  const ringOnMaw = (radius, share) => ordnance.windRing(_maw, radius, share);
 
   /**
    * Boss `entry`'s hull bracing (see sim/staying.js): its seams heating as heavy fire hardens it and cooling as it
@@ -632,8 +634,10 @@ export function createActors(sim, root) {
         if (ship.kit) eliteLook(entry, time + ship.id * 0.618, dt); // out of step with one another
         if (ship.required || ship.caller) mesh.userData.setBeacon(time + ship.id * 0.618);
         if (ship.dmg.staying) braceLook(entry, dt);
-        const gather = ship.role === 'ironmaw' && mawRing(ship);
-        if (gather) ordnance.windRing(mawOf(ship, _maw), gather.radius, gather.share);
+        if (ship.role === 'ironmaw') {
+          mawOf(ship, _maw);
+          mawRings(ship, ringOnMaw);
+        }
         damage.update(entry, dt); // its smoke, fire and loose panels, by its hull
       }
       thrusters.end();

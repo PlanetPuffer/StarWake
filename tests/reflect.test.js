@@ -11,8 +11,8 @@ import { DT, arena, controls, landed } from './simkit.js';
 const RULE = ROLE_STATS.reflector.reflect;
 const AT = 100; // the plate stands this far ahead of the player
 
-test('a reflector role carries its rule: a quarter taken, 31% sent back, half a degree of spread, 1.6 s to fly', () => {
-  assert.deepEqual(RULE, { takes: 0.25, damage: 0.31, spread: 0.5, life: 1.6 });
+test('a reflector role carries its rule: a quarter taken, three fifths sent back, half a degree of spread, 1.6 s to fly', () => {
+  assert.deepEqual(RULE, { takes: 0.25, damage: 0.6, spread: 0.5, life: 1.6 });
   assert.equal(ROLE_STATS.reflector.class, 'armoured');
   assert.equal(ROLE_STATS.reflector.hull, 450);
 });

@@ -128,3 +128,68 @@ test('a seal is answered: the Ironmaw hauls and the prism slides', () => {
     assert.ok(boss.flight.velocity.length() > 15, `${role}: ${boss.flight.velocity.length().toFixed(1)}`);
   }
 });
+
+// A pilot on the move: at cruise, round the boss or straight by it.
+const circling = (sim, boss) => {
+  const p = sim.player.flight, to = p.position.clone().sub(boss.flight.position);
+  p.velocity.set(to.z, 0, -to.x).setLength(60);
+  return controls(sim, {});
+};
+const flying = (sim) => { // passes, turning about every 8 s
+  sim.player.flight.velocity.set(Math.floor(sim.time / 8) % 2 ? -60 : 60, 0, 0);
+  return controls(sim, {});
+};
+
+test('a prism settles before it charges and holds through its lance, however you fly', () => {
+  for (const pilot of [circling, flying]) {
+    let mode = 'idle', charges = 0, worst = 0;
+    watch('prism', 60, (sim, boss) => {
+      const beam = boss.ai.beam, speed = boss.flight.velocity.length();
+      if (beam.mode === 'charge' && mode === 'idle' && charges++ > 0) worst = Math.max(worst, speed);
+      if (beam.mode === 'sweep' && charges > 1) worst = Math.max(worst, speed);
+      mode = beam.mode;
+    }, { pilot });
+    assert.ok(charges >= 3, `${charges} charges`);
+    assert.ok(worst < 8, `under way at ${worst.toFixed(0)} as it charged or swept`);
+  }
+});
+
+test('a prism far below you still slides about 60° round you', () => {
+  let mode = 'idle', from = null;
+  const slides = [];
+  const sim = createSim({ seed: 1, environment: 'belt', bare: {} });
+  sim.invincible = true;
+  const boss = landed(sim.spawnBoss(new Vector3(0, -395, -40), 'prism'));
+  for (let i = 0; i < 40 / DT; i++) {
+    sim.step(DT, still(sim));
+    const beam = boss.ai.beam;
+    if (mode === 'sweep' && beam.mode === 'idle') from = bearing(sim, boss);
+    if (from && beam.mode === 'charge' && mode === 'idle') {
+      slides.push(from.angleTo(bearing(sim, boss)) * DEG);
+      from = null;
+    }
+    mode = beam.mode;
+  }
+  assert.ok(slides.length >= 1, 'no slide');
+  for (const s of slides) assert.ok(s > 45 && s < 75, `slid ${s.toFixed(0)}°`);
+});
+
+test('a prism and an Ironmaw keep their hulls out of a planet\'s reach, however long you sit by it', () => {
+  for (const role of ['prism', 'ironmaw']) {
+    for (const off of [30, 200]) {
+      const sim = createSim({ seed: 3, environment: 'belt' });
+      sim.invincible = true;
+      const planet = sim.bodies.reduce((a, b) => (b.harm > a.harm ? b : a));
+      const out = planet.pos.clone().negate().normalize();
+      sim.player.flight.position.copy(planet.pos).addScaledVector(out, planet.harm + off);
+      const boss = landed(sim.spawnBoss(sim.player.flight.position.clone().addScaledVector(out, 500), role));
+      let worst = Infinity;
+      for (let i = 0; i < 180 / DT; i++) {
+        for (const e of sim.enemies) if (e !== boss && !e.mount) e.alive = false;
+        sim.step(DT, still(sim));
+        worst = Math.min(worst, boss.flight.position.distanceTo(planet.pos) - planet.harm - boss.radius);
+      }
+      assert.ok(worst > 0, `${role}, you ${off} off it: ${(-worst).toFixed(0)} inside`);
+    }
+  }
+});

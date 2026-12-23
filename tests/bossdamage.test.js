@@ -78,7 +78,7 @@ for (const role of BOSSES) {
 
 // The coil and the saws hurt by touch, which a pilot circling at range never meets.
 for (const role of ['leviathan', 'ironmaw']) {
-  test(`a ${role}'s touch ${'grows too'}`, () => {
+  test(`a ${role}'s touch grows too`, () => {
     const touch = (curve) => {
       const sim = createSim({ seed: 3, environment: 'belt', bare: {} });
       sim.difficulty = difficulty(8);

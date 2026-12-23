@@ -171,7 +171,7 @@ test('bolts at the edge between two plates, at its points, and at its back land 
 });
 
 test('the lance: its numbers, and its phases fanning 3, 3 and 5 beams over 200°, 240° and 300°', () => {
-  assert.deepEqual(BEAMS.prism, { charge: 2, sweep: 4, track: 55, range: 1200, damage: 30, width: 8, fan: 4 * DEG });
+  assert.deepEqual(BEAMS.prism, { charge: 2, sweep: 4, track: 55, range: 1200, damage: 26, width: 8, fan: 4 * DEG });
   assert.deepEqual(BOSS_PHASES.prism.map(({ at, split, arc, passes, cooldown, range }) => [at, split, Math.round(arc / DEG), passes, cooldown, range]),
     [[1, 3, 200, 1, 6, 420], [0.6, 3, 240, 2, 5, 400], [0.3, 5, 300, 2, 5, 380]]);
   for (const [phase, split, arc] of [[1, 3, 200], [3, 5, 300]]) {
