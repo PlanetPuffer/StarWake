@@ -7,9 +7,10 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { CAPITAL_ARRIVAL, CAPITAL_TURN } from '../src/sim/capital.js';
 import {
-  BREAKUP_BLASTS, BREAKUP_TIME, BROADSIDE_DAMAGE, BROADSIDE_EVERY, BROADSIDE_GUNS, BROADSIDE_RANGE, CAPITAL_HULL, CORE_HP, CORE_WINDOW,
+  BREAKUP_BLASTS, BREAKUP_TIME, BROADSIDE_DAMAGE, BROADSIDE_EVERY, BROADSIDE_GUNS, BROADSIDE_RANGE, CAPITAL_HULL, CORE_WINDOW,
   GUN_FLOOR, HOLD_PACE, HOLD_RANGE, MAX_CAPITALS, fightPace,
 } from '../src/sim/capitalfight.js';
+import { LAST_SHELLS, STRIKE_GAP } from '../src/sim/finisher.js';
 import { HULK_FADE, HULK_LIFE, WRECK_CHUNKS } from '../src/sim/wreck.js';
 import { hullGap, hullPoint } from '../src/sim/boss.js';
 import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
@@ -66,7 +67,7 @@ test('each side flies its own capital in its own colours: the Compact the Meridi
 });
 
 test('the fight\'s events are registered', () => {
-  for (const t of ['broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone']) {
+  for (const t of ['broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone']) {
     assert.ok(EVENT_TYPES.includes(t), t);
   }
 });
@@ -195,12 +196,6 @@ test('they close slowly and hold the range broadside to broadside, never ramming
 /** The point `local` of `cap`'s own frame in the world. */
 const at = (cap, local) => hullPoint(cap, new Vector3(...local), new Vector3());
 
-/** A bolt of `owner` from `local` of `cap`'s frame along its `dir` (its frame's), `damage` strong. */
-function boltAt(sim, cap, local, dir, owner, damage) {
-  const vel = new Vector3(...dir).applyQuaternion(cap.flight.quaternion).multiplyScalar(900);
-  sim.projectiles.spawn({ pos: at(cap, local), vel, damage, owner, life: 1, radius: 0.6 });
-}
-
 /**
  * A pair whose first capital's bar is down to one broadside's worth (so the second's first broadside exposes its core),
  * run until its core is exposed; the player parked well off, still.
@@ -223,84 +218,18 @@ test('at zero its core is exposed for CORE_WINDOW, and both capitals\' guns fall
   const [down, up] = caps;
   assert.equal(down.hullBar.hp, 0);
   assert.deepEqual(typed(events, 'coreExposed').map((e) => e.id), [down.id]);
-  assert.equal(down.core.hp, CORE_HP);
   assert.equal(down.core.left, CORE_WINDOW);
   assert.equal(down.core.foe, up.id, 'whose guns exposed it');
   assert.ok(CORE_WINDOW >= 10 && CORE_WINDOW <= 30, 'a short while');
-  const later = run(sim, CORE_WINDOW - 1, () => controls(sim));
+  const later = run(sim, CORE_WINDOW - LAST_SHELLS - 1, () => controls(sim));
   assert.equal(typed(later, 'broadside').length, 0, 'nothing to fire at, and nothing to fire with');
   assert.ok(up.hullBar.hp > 0);
-});
-
-test("the player's fire on the exposed core finishes it, and says the player did", () => {
-  const { sim, caps } = exposed();
-  const [down] = caps;
-  boltAt(sim, down, [-110, 0, 0], [1, 0, 0], 'enemy', 1e6); // an enemy's: nothing
-  boltAt(sim, down, [110, 0, -310], [-1, 0, 0], 'player', 1e6); // the player's, on the fore block, far from the core: nothing
-  let events = run(sim, 0.3, () => controls(sim));
-  assert.equal(typed(events, 'coreHit').length, 0);
-  assert.equal(down.core.hp, CORE_HP);
-  boltAt(sim, down, [110, 0, 0], [-1, 0, 0], 'player', CORE_HP / 2); // on the hub
-  events = run(sim, 0.3, () => controls(sim));
-  assert.equal(typed(events, 'coreHit').length, 1);
-  assert.equal(down.core.hp, CORE_HP / 2);
-  assert.equal(down.finishedBy, null);
-  boltAt(sim, down, [-110, 0, 4], [1, 0, 0], 'player', CORE_HP);
-  events = run(sim, 0.3, () => controls(sim));
-  const fall = typed(events, 'capitalDown');
-  assert.equal(fall.length, 1);
-  assert.equal(fall[0].id, down.id);
-  assert.equal(fall[0].by, 'player');
-  assert.equal(fall[0].finisher, sim.player.id);
-  assert.equal(down.finishedBy, 'player');
-});
-
-test("before its bar is down the player's fire on the core does nothing", () => {
-  const { sim, caps } = pair();
-  const bar = caps[0].hullBar.hp;
-  boltAt(sim, caps[0], [110, 0, 0], [-1, 0, 0], 'player', 1e6);
-  const events = run(sim, 0.3, () => controls(sim));
-  assert.equal(typed(events, 'coreHit').length, 0);
-  assert.equal(caps[0].hullBar.hp, bar);
-  assert.equal(caps[0].core, null);
-});
-
-test("a player's missile on the exposed core strikes it", () => {
-  const { sim, caps } = exposed();
-  const [down] = caps;
-  const vel = new Vector3(0, -95, 0).applyQuaternion(down.flight.quaternion);
-  sim.ordnance.spawn({ kind: 'missile', pos: at(down, [0, 90, 0]), vel, damage: 50, life: 6, turnRate: 0, speed: 95, target: null, targetId: -1, owner: 'player', source: -1 });
-  const events = run(sim, 0.6, () => controls(sim));
-  assert.equal(typed(events, 'coreHit').length, 1);
-  assert.equal(down.core.hp, CORE_HP - 50);
-});
-
-test("the player's lance on the exposed core strikes it", () => {
-  const sim = arena({ secondaries: [{ id: 'lance', level: 1 }, null, null] });
-  const a = sim.warpCapital(new Vector3(-550, 0, -900), ALONG, 'meridian', { side: 'compact', hull: BROADSIDE_DAMAGE / CAPITAL_HULL });
-  sim.warpCapital(new Vector3(550, 0, -900), ALONG, 'meridian', { side: 'hegemony', hull: 1 });
-  run(sim, CAPITAL_ARRIVAL + 3, () => controls(sim));
-  assert.ok(a.core);
-  // Its middle ring shields the hub from straight abeam: in at a slant, between the ring and the bulkheads.
-  const f = sim.player.flight, from = at(a, [-150, 0, 60]);
-  const aim = { aimDir: at(a, [-60, 0, 0]).sub(from).normalize(), aimUp: new Vector3(0, 1, 0) };
-  f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), aim.aimDir);
-  const events = [];
-  for (let i = 0; i < Math.round(1.3 / DT) + 1; i++) {
-    f.position.copy(from);
-    f.velocity.set(0, 0, 0);
-    sim.step(DT, controls(sim, i < Math.round(1.3 / DT) ? { ...aim, secondary: true } : aim));
-    events.push(...sim.drainEvents());
-  }
-  assert.ok(typed(events, 'beam').some((b) => b.owner === 'player'), 'the lance fired');
-  assert.ok(typed(events, 'coreHit').length >= 1);
-  assert.ok(a.core === null || a.core.hp < CORE_HP);
 });
 
 test('left unfinished for CORE_WINDOW, the guns that exposed it finish it, and say so', () => {
   const { sim, caps } = exposed();
   const [down, up] = caps;
-  const events = run(sim, CORE_WINDOW + 0.1, () => controls(sim));
+  const events = run(sim, CORE_WINDOW + 2 * STRIKE_GAP + 0.1, () => controls(sim)); // its three couplings, a shell each
   const fall = typed(events, 'capitalDown');
   assert.equal(fall.length, 1);
   assert.equal(fall[0].by, 'capital');
@@ -308,24 +237,23 @@ test('left unfinished for CORE_WINDOW, the guns that exposed it finish it, and s
   assert.equal(down.finishedBy, 'capital');
 });
 
-/** An exposed pair whose first capital the player has just finished; returns the finishing step's events too. */
+/** An exposed pair whose first capital has just been finished (flying one is battlefinisher.test.js's); returns the events since. */
 function finished(seed = 5) {
   const { sim, caps } = exposed(seed);
-  boltAt(sim, caps[0], [110, 0, 0], [-1, 0, 0], 'player', CORE_HP);
-  const events = run(sim, 0.2, () => controls(sim));
-  assert.equal(caps[0].finishedBy, 'player');
+  const events = run(sim, CORE_WINDOW + 2 * STRIKE_GAP + 0.1, () => controls(sim));
+  assert.equal(caps[0].finishedBy, 'capital');
   return { sim, caps, events };
 }
 
-test('once finished it breaks up: blasts from its core outward, then its hull splits into sections along its length', () => {
+test("finished by its foe's guns, it breaks up behind them: blasts from bow to stern, then the hull its rings left splits into sections along its length", () => {
   const { sim, caps, events: first } = finished();
   const [down] = caps;
   const events = [...first, ...run(sim, BREAKUP_TIME + 0.1, () => controls(sim))];
   const blasts = typed(events, 'capitalBlast');
   assert.equal(blasts.length, BREAKUP_BLASTS);
-  const core = typed(events, 'capitalDown')[0].pos, along = (b) => Math.abs(b.pos.clone().sub(core).dot(new Vector3(0, 0, 1).applyQuaternion(down.flight.quaternion)));
-  assert.ok(blasts[0].pos.distanceTo(core) < 1, 'the first at its core');
-  assert.ok(along(blasts.at(-1)) > MERIDIAN.length * 0.3, 'the last out toward an end');
+  const core = typed(events, 'capitalDown')[0].pos, along = (b) => b.pos.clone().sub(core).dot(new Vector3(0, 0, 1).applyQuaternion(down.flight.quaternion));
+  assert.ok(along(blasts[0]) < -MERIDIAN.length * 0.3 && along(blasts.at(-1)) > MERIDIAN.length * 0.3, 'end to end');
+  blasts.reduce((a, b) => (assert.ok(along(b) > along(a)), b));
   assert.ok(blasts.every((b) => b.size > 0));
   const split = typed(events, 'capitalBreak');
   assert.equal(split.length, 1);
@@ -333,8 +261,10 @@ test('once finished it breaks up: blasts from its core outward, then its hull sp
   assert.ok(!sim.capitals.includes(down), 'the capital is gone…');
   assert.ok(sim.capitals.includes(caps[1]));
   const sections = sim.capitalWrecks;
-  assert.ok(sections.length >= 3 && sections.length <= WRECK_CHUNKS.capital, `…into ${sections.length} sections`);
-  assert.deepEqual(split[0].sections.map((s) => s.id), sections.map((s) => s.id));
+  assert.ok(split[0].sections.length >= 3 && split[0].sections.length <= WRECK_CHUNKS.capital, `…into ${split[0].sections.length} sections`);
+  const rings = typed(events, 'ringTorn').flatMap((e) => e.sections);
+  assert.equal(rings.length, 3, 'its three rings, torn loose first');
+  assert.deepEqual([...rings, ...split[0].sections].map((s) => s.id), sections.map((s) => s.id));
   assert.equal(sections.reduce((n, s) => n + s.solids.length, 0), MERIDIAN.solids.length, 'every solid of its hull in one section');
   const ends = sections.map((s) => s.flight.position.clone().sub(down.flight.position).dot(new Vector3(0, 0, 1).applyQuaternion(down.flight.quaternion)));
   assert.ok(Math.max(...ends) - Math.min(...ends) > MERIDIAN.length * 0.5, 'laid along its length');

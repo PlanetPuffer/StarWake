@@ -32,7 +32,7 @@ export const BATTLE_ESCORT_SPREAD = 160;
 
 /** A fleet ship's fire does this many times as much to a ship of the other fleet (the fleet war design, §3: ships must die); to you, your mates and named pilots what it does anywhere. */
 export const FLEET_FIRE = 3;
-/** The share of your damage a battle capital's parts take (the owner's number); a raid's take all of it. */
+/** The share of your damage a battle capital's parts take (the owner's number); a raid's, and a finisher's in either, take all of it. */
 export const YOUR_FIRE = 0.5;
 
 /**

@@ -61,7 +61,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | The Bloom's gear (its acid sprayer and spore pod) | built in PR #214 |
 | The Brood (PR 1) | built, open for review (branch `brood-1`) |
 | The spore call; seeds, mimic, jelly and brood upgrades | merged #344 |
-| Brood stages that count (waves sized by the brood's worth) | built in PR #348 (open for review) |
+| Brood stages that count (waves sized by the brood's worth) | merged #348 |
 | The Bloom pilot's planet descent (home ground, a human landing force) | next |
 | Hand-made fusion types | later; not designed |
 
@@ -219,14 +219,18 @@ to #254, #256, #259, #261, #263.
 | Branch | What | Note |
 |---|---|---|
 | `incursions-1` | Bloom incursions PR 1 (#346) | sent back: why its scripted fights stall, and the war's pace just under its limit |
-| `brood-stages` | The Brood's grown creatures hit harder, waves sized by stage | |
+| `nightjar` | The Nightjar goes dark by itself (#350) | |
+| `bloom-ground` | A Bloom pilot's descent onto their own ground | |
+| `hangar-pilots` | Hangar command PR 3, named pilots and the shuttle | |
+| `ark-shop` | The spec of the Hive-ark's brood shop | its build goes after `hangar-pilots` (the same files), once the owner approves it |
 
 **Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
 #334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil), #340 (living capitals PR 2, guns that turn: all
 its PRs are built), #341 (the Ricochet gun), #342 (the Beam carbine; the step with mates is now 1.079 of its 1.08: a change to the
 Compact's guns measures it first), #344 (the Brood PRs 2 and 3: the Brood is complete), #320 (the suite on GitHub's machines),
 #337 (the Ironclad), #335 (the scatter gun), #329 (the penetration missile), #324 (fleet war build 4, the enemy squadron) and
-#345 (hangar command PR 2, sending ships) and #347 (Hive-ark PR 2, the Bloom pilot's own capital, landing in its maw).
+#345 (hangar command PR 2, sending ships), #347 (Hive-ark PR 2, the Bloom pilot's own capital, landing in its maw), #348 (fed
+creatures hit harder), #349 (the finishers in the fleet battle) and #351 (the Shepherd's perks).
 
 **Decided on 2026-12-23** (the owner: "Yes merge all. Do public so you have automatic testing (we can also make it private
 down the line)"): the repository is public, so GitHub runs the suite on every PR for nothing, and nothing private goes in a
@@ -247,10 +251,8 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 1. *(Built: why a capital's part takes no damage, by the raid's PRs 1 and 2.)*
 2. *(Built: messages in flight, #276, and the radio's PR 1, #278.)*
 3. *(Built: boss presence PR 3, the dreadnought's course (`dreadnought-course`); PR 2, the carrier, too.)*
-4. The capital raid's PR 3, the finishers, is built (#296); PR 5 (the look) is built (#303); then PR 4 (the fleet battle's
-   finishers), not beside a fleet war build: they share files. It also settles a dying Meridian's shields: in a battle a
-   section whose emitters stand stays shut, its sleeve whole, while the core is exposed and the ship breaks up; the shields
-   should fail then, in the rules and the picture alike.
+4. *(Built: the capital raid, PRs 1 to 5; PR 4, the finishers in the fleet battle and a dying ship's shields failing, in
+   PR #349.)*
 5. *(Rival flights are built, PRs 1 to 3; the squadron duel, #299.)*
 6. Living capitals: PRs 1, 3 and 4 are built (#282, #283, #306, #322; the Bastion's doors, design §5.4, built in PR #326). PR 2, guns that turn,
    is built in PR #340. *(Engine flames are built, #274.)*
@@ -262,10 +264,9 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships (the Shepherd is built, #330).
 
-**Left, about 10 PRs, all of approved specs** (counted 2026-12-23, after #347). Building: the table above. Not started, and
-free to: hangar command PR 3 (named pilots and the shuttle); the Shepherd's perks; the Nightjar; capital raid PR 4 (the
-finishers in the fleet battle); the Bloom's descent PR 1; buying ships from the Hive-ark's maw. Fleet war builds 5
-and 6 wait until the owner has played build 4. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
+**Left: 7 PRs** (counted 2026-12-23, after #349 and #351). Four are building (the table above); the Hive-ark's brood shop is
+being specced; fleet war builds 5 and 6 are specced and wait until the owner has played build 4. After those the approved
+backlog is empty: new work needs a spec first. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
 four rosters together: 75 to 76%); the maelstrom, near unwinnable for a pilot who dodges half its fire.
 
 Most of these edit `world.js`: at most two of them at a time, the rest render or UI builds.
@@ -299,6 +300,14 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   capital (the spec said half): do you miss being hunted.
 - *The Hive-ark at home (#347)*: about 13% of a Bloom pilot's cards are home sectors, the ark there for 85% of them. Its three
   skimmers seldom get a shot off: should they fight harder (a retune: the Hegemony's attack already stands at 1.499 of its 1.5).
+- *The Shepherd's perks (#351, merged at the owner's word: judge them by playing)*: they cost far more drone damage than the
+  spec's 3 to 7% (10 to 52%), and the bands and parity hold in the model. In the sim it is quick: scripted average hands
+  clear ordinary sectors 4, 8 and 12 in 218, 367 and 447 s without perks and 144 to 154, 255 to 294 and 287 to 423 with, where the Wayfarer takes 416, 1,244 and often
+  over 25 minutes (that pilot chases stragglers badly, which flatters the drones). If it feels too strong: fewer drones,
+  or less damage.
+- *Fed creatures (#348, merged)*: elders take up to 42% of a sector's kills (37% the most before), and for good hands a third
+  elder is 7 s slower than two.
+- *Fleet battle finishers (#349, merged)*: from 2,000 off, few ships reach the finisher in its 30 s; is that enough?
 - *Sending ships (#345)*: fighters 250, an elite 250, bombers 400 before a rank's discount (390, 390 and 620 at sector 8): are
   the prices right. In a fleet battle only the bombers clearly move the outcome (nobody flying: 8 and 5 of 12 won, 12 and 9
   with them): should fighters and the elite be tougher there.

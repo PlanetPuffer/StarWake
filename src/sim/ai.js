@@ -245,7 +245,7 @@ export const ROLE_STATS = {
   terracegun: { class: 'armoured', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   firenode: { class: 'structure', big: true, hull: 300, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   coolant: { class: 'structure', big: true, hull: 180, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
-  // A raid's finisher (see finisher.js): a ring's coupling, and the Bastion's forge.
+  // A capital's finisher (see finisher.js): a ring's coupling, and the Bastion's forge.
   coupling: { class: 'structure', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   root: { class: 'creature', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // a Hive-ark sac's, bared (see hiveark.js)
   forge: { class: 'structure', big: true, hull: 360, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },

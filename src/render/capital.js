@@ -864,7 +864,7 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
         if (cap.plan.living) {
           if (!cap.crippled) d.sway.value = time; // crippled, it drifts, limp
           mesh.userData.lights.color.setScalar(GLOW_BOOST * (cap.crippled ? 0.35 : 0.85 + 0.25 * Math.sin(time * 1.3))); // its veins pulse, slowly, and dim
-          d.breath?.set(sim.finisher?.cap === cap && !sim.finisher.over ? sim.finisher.time : null);
+          d.breath?.set(sim.finisher?.cap === cap && sim.finisher.flown && !sim.finisher.over ? sim.finisher.time : null);
         }
         mesh.position.lerpVectors(d.prevPos, cap.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(d.prevQuat, cap.flight.quaternion, alpha);

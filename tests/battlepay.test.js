@@ -6,12 +6,9 @@
 // (staying on after the fall is battlefall.test.js's).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
 import { BATTLE_PAY, BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, capitalPay } from '../src/sim/bosspay.js';
 import { BATTLE_STANDING } from '../src/sim/battleroute.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
-import { CORE_HP } from '../src/sim/capitalfight.js';
-import { hullPoint } from '../src/sim/boss.js';
 import { POINTS } from '../src/sim/world.js';
 import { paidParts } from '../src/sim/capitalraid.js';
 import { MOVES, NO_TALLY, tallySector } from '../src/sim/campaign.js';
@@ -19,12 +16,7 @@ import { advanceRun, createRun, endRun, masteryGained } from '../src/sim/run.js'
 import { mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
 import { battleSector, capitalsOf, fly } from './battlekit.js';
-import { breakPart } from './capitalkit.js';
-
-const coreShot = (sim, cap) => {
-  const from = new Vector3(...cap.plan.core).add(new Vector3(0, 130, 0)), vel = new Vector3(0, -900, 0).applyQuaternion(cap.flight.quaternion);
-  sim.projectiles.spawn({ pos: hullPoint(cap, from, new Vector3()), vel, damage: CORE_HP, owner: 'player', life: 1, radius: 0.6 });
-};
+import { breakPart, shootFinisher } from './capitalkit.js';
 
 /** A battle sector flown past its opening, then `seconds` on. */
 function battle(seconds = 20, options) {
@@ -33,13 +25,13 @@ function battle(seconds = 20, options) {
   return sim;
 }
 
-/** `sim`'s battle flown to its end with `cap`'s bar down, its core shot by you when `finish`: the events seen. */
+/** `sim`'s battle flown to its end with `cap`'s bar down, its finisher taken by you when `finish`: the events seen. */
 function end(sim, cap, { finish = false } = {}) {
   cap.hullBar.hp = 1;
   const seen = [];
   fly(sim, 120, (e) => {
     seen.push(e);
-    if (finish && e.type === 'coreExposed' && e.id === cap.id) coreShot(sim, cap);
+    if (finish && e.type === 'coreExposed' && e.id === cap.id) shootFinisher(sim, cap);
     return sim.gate !== null;
   });
   return seen;

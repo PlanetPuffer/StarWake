@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../src/sim/capital.js';
-import { CORE_HP, CORE_WINDOW } from '../src/sim/capitalfight.js';
+import { CORE_WINDOW } from '../src/sim/capitalfight.js';
 import { EVENT_TYPES, createSim } from '../src/sim/world.js';
 import { forwardOf, scaledParams } from '../src/sim/flight.js';
 import { hullPoint, toLocal } from '../src/sim/boss.js';
@@ -206,7 +206,7 @@ test('a rival\'s bays take no one in', () => {
 test('a capital fallen in a fleet fight takes no one in: its bar is down', () => {
   const sim = quiet();
   const cap = withCarrier(sim);
-  cap.core = { hp: CORE_HP, left: CORE_WINDOW, foe: -1 }; // its bar down, its core exposed (see capitalfight.js)
+  cap.core = { left: CORE_WINDOW, foe: -1 }; // its bar down, its core exposed (see capitalfight.js)
   sim.invincible = true;
   approach(sim, cap, 20);
   assert.equal(typed(flyIn(sim, 1.5), 'landing').length, 0);
@@ -221,7 +221,7 @@ test('your capital fallen while you land on it throws you out of the bay, protec
     run(sim, phase === 'glide' ? 1.5 : 1.5 + GLIDE_TIME + 0.1, () => controls(sim));
     assert.equal(sim.player.landing?.phase, phase);
     const at = sim.player.flight.position.clone();
-    cap.core = { hp: CORE_HP, left: CORE_WINDOW, foe: -1 };
+    cap.core = { left: CORE_WINDOW, foe: -1 };
     const launched = typed(run(sim, DT, () => controls(sim)), 'launch');
     assert.equal(sim.player.landing, null, `${phase}: out`);
     assert.deepEqual(launched.map((e) => e.forced), [true], `${phase}: launched by the fall, said so`);
