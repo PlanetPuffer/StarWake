@@ -91,7 +91,7 @@ import { drawFlight } from './seating.js';
 import { offsetOf } from './squad.js';
 import { createRivalSquad, squadLost, squadScored, stepRivalSquad } from './rivalsquad.js';
 import { ACE_DODGE, ACE_FLYING, aceDodgeAt, fullName, pilotFlying, rivalFlying } from './pilots.js';
-import { MATE_HULL, flyingMates, mateArmour, mateShip, rivalToughness, waveWorth } from './squadron.js';
+import { MATE_HULL, flyingMates, mateArmour, mateShip, mateSpec, rivalToughness, waveWorth } from './squadron.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
 import { sectionDrift } from './capitalbreak.js';
@@ -127,7 +127,8 @@ import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from '
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { createOnAir } from './voices/onair.js';
 import { NO_AID, createAid } from './aid.js';
-import { createOrders, extraShips, liftControls } from './bayorders.js';
+import { answeredRoom, createOrders, extraShips, liftControls } from './bayorders.js';
+import { createRescue } from './rescue.js';
 import { NO_PARLEY, createParley, yoursToAnswer } from './parley.js';
 import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
 import { TURRET_SOURCE, createBatteries, createBatteriesState } from './batteries.js';
@@ -152,7 +153,7 @@ export const EVENT_TYPES = [
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
-  'orderAway', 'orderRefunded', 'enemyAnswers',
+  'orderAway', 'orderRefunded', 'enemyAnswers', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
@@ -342,6 +343,7 @@ const BEACON_WING = 2;            // a beacon brings this many wingmen…
 const LIFT_UP = 6;                // a ship lifting off starts this far above the middle of its bay…
 const WING_LIFT_RADIUS = 3;       // …and this far off its back wall beyond its own size, about: a wingman's,
 const BOMBER_LIFT_RADIUS = 6;     // a gunboat's or a frigate's
+const SHUTTLE_SHIP = 'wayfarer';  // the rescue shuttle flies as a wingman in this ship does
 const WING_BEHIND = 60;           // …warping in this far behind you…
 const WING_SPREAD = 30;           // …this far apart across your wake…
 const WING_DROP = 40;             // …and on a surface dropping in from this far above that
@@ -935,12 +937,12 @@ export function createSim({
   const spaceWaves = sector?.planet === true ? sector.spaceWaves ?? 1 : null;
   const straightDown = (stage ?? 'space') === 'space' && !terrain && spaceWaves === 0;
   const broodShare = 1 + broodWave(sector?.brood?.map((m) => m.stage) ?? []); // the waves, and your own ground's fliers, larger with a brood beside you
-  // The sector's waves as mix `of` has them: its own, and a wing grown by your orders (see bayorders.js).
-  const planFor = (of) => planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
+  // The sector's waves as mix `of` has them with `mates` flying: its own, and a wing grown by your orders (see bayorders.js).
+  const planFor = (of, mates = flying) => planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
     finale,
     spaceWaves, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
     territory, mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
-    reaverRng: createRng(seed).fork('reaver'), veterans, you: ship.side,
+    reaverRng: createRng(seed).fork('reaver'), veterans: waveWorth(mates), you: ship.side,
     weight: broodShare,
   });
   const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !interception ? planFor(mix) : [];
@@ -986,6 +988,8 @@ export function createSim({
   // fleet's ships still to warp out, each `{ ship, at }`), or null.
   let battle = null;
   let orders = null; // what you send out from your capital's bay (see bayorders.js)
+  let roomGrown = 0; // what the ships you bought have added to the field (see answerWing)
+  let answeredMates = flying; // the named mates the sector is sized for: your squadron's here, and a pilot hired (see answerWing)
   const battleRng = createRng(seed).fork('battle fleets'); // the fleets' looks, so a battle shifts no other draw
   const squadronRng = createRng(seed).fork('battle squadron'); // who flies the rival's named squadron in a battle
   const raidFighterRng = createRng(seed).fork('capital fighters'); // a capital raid's fighters' looks, so they shift no other draw
@@ -1038,7 +1042,8 @@ export function createSim({
     lead: (isSquadron(mix) || sector?.brood?.length) && ship.side ? createLead(ship.side) : null, // in a squadron sector, how its wing waits for you (see pairs.js); null anywhere else
     // Your side's freighters out, from each one's arrival until it jumps or dies: a distress call's (see distress.js)
     // and an escort's convoy (see escort.js; each with its `convoy` lane). Never in `wing`.
-    freighters: [],
+    freighters: [], // and the rescue shuttle, while one flies (see rescue.js)
+    pods: [], // the escape pods of your squadron's downed, while your capital could fetch them (see rescue.js)
     distress,     // the sector's distress call as planned (see planDistress), or null; read only
     // An objective sector's objective (see objectives.js), or null: an escort's `{ kind, total, saved, lost, done,
     // won (null until done), route, progress (the convoy's lead's, 0 to 1), attacks (as planned; read only) }`; a
@@ -1294,9 +1299,15 @@ export function createSim({
     orderStatus() {
       return orders?.status() ?? null;
     },
-    /** Send order `id` flying `way`, `price` paid (see bayorders.js): whether it was. */
-    send(id, way, price) {
-      return orders?.send(id, way, price) ?? false;
+    /** Send order `id` flying `way`, `price` paid, `who` the pilot hired (see bayorders.js): whether it was. */
+    send(id, way, price, who) {
+      return orders?.send(id, way, price, who) ?? false;
+    },
+    /** Send the rescue shuttle for the pod of ship `id`, `price` paid (see rescue.js): whether it was. */
+    fetchPod(id, price) {
+      const pod = rescue.canFetch(id), sent = Boolean(pod) && orders.sendShuttle(pod, price);
+      if (sent) pod.state = 'called';
+      return sent;
     },
     /** What your fleet's commander counts out (see outFor), or null with no fleet of yours. */
     commanderOut() {
@@ -1605,10 +1616,21 @@ export function createSim({
   const player = sim.player;
   const aid = createAid(sim, { emit, callout, voices });
   orders = createOrders(sim, {
-    mix, rng: createRng(seed).fork('orders'),
+    mix, rng: createRng(seed).fork('orders'), hires: sector?.hires,
     hooks: {
-      emit, wingHeld, taken: takenByWing, launchWing, launchBomber, answer: answerWing,
-      takesIn: () => berthOpen() && !sim.home.cap.plan.maw, bayStanding: (bay) => bayOpen(sim.home.cap, bay), holdDoor,
+      emit, wingHeld, taken: takenByWing, launchWing, launchBomber, launchShuttle, answer: answerWing, shuttleBack: (pod) => rescue.back(pod),
+      takesIn: fetches, bayStanding: (bay) => bayOpen(sim.home.cap, bay), holdDoor,
+    },
+  });
+  const rescue = createRescue(sim, {
+    emit, bringIn, open: fetches, arena: plan.arena, gone(f) {
+      f.alive = false;
+      emit({ type: 'despawn', id: f.id });
+    },
+    fetched(mate) {
+      const log = sim.pilotLog[mate.id];
+      log.downed = { ...log.downed, fetched: true };
+      aid.fetched(mate);
     },
   });
   const parley = createParley(sim, { rng: createRng(seed).fork('story'), emit, gone: jumpOut, air: tuning.boltLife, duel: Boolean(dueling) || Boolean(battleRival) }); // no quarter or one on one in a duel or a battle
@@ -3408,7 +3430,7 @@ export function createSim({
     const held = [...sim.wing.filter((w) => w.alive).map((w) => w.mate?.id), ...(sim.home?.stowed.map((s) => s.spec.pilot?.id) ?? [])];
     const flying = new Set(held), room = Math.min(count, wingRoom());
     const mates = (duel?.mates ?? sector?.squadron ?? []).filter((m) => !flying.has(m.id) && !sim.pilotLog[m.id]?.downed); // a duel's: your reserves too
-    const named = arrive(mates.slice(0, room).map((m) => ({ ship: m.ship, look: m.look, callsign: m.callsign, temper: { ...m.temper }, kit: m.kit, pilot: m, ...marks })));
+    const named = arrive(mates.slice(0, room).map((m) => ({ ...mateSpec(m), ...marks })));
     const came = anonymous && count > named.length ? [...named, ...wingArrival(count - named.length, marks)] : named;
     callout('arrive', named, { who: air.fallen }); // a squadmate lost may be named
     return came;
@@ -3438,6 +3460,19 @@ export function createSim({
   }
 
   /**
+   * The hull and shield (see createDamageable) of a ship of your wing's here: a plain wingman's, `times` as tough a hull,
+   * the `shield` module it wears if any, and `armour` on both. With your side's refit (none on the Bloom's: fused after).
+   */
+  function wingHull(times = 1, shield = null, armour = 1) {
+    const refit = wingRefit(sim.ship.side);
+    return {
+      hull: WING_HULL * wingGrowth(sim.difficulty.hull) * times * refit.hull * armour,
+      shield: (shield ? shield.capacity * ELITE_WING_SHIELD : WING_SHIELD) * refit.shield * armour, regenDelay: shield ? shield.regenDelay : WING_REGEN_DELAY,
+      regenRate: (shield ? shield.regenRate * ELITE_WING_SHIELD : WING_REGEN) * (twist === 'ion' ? ION_REGEN : 1),
+    };
+  }
+
+  /**
    * A wingman from `spec` at `at`, facing and flying as you are: its ship's design and the ally livery from its look,
    * its hull grown at half the enemies' rate, its hull and shield in your side's refit (see sides.js wingRefit), its flight its ship's stock numbers (fixed as it arrives). An elite (a
    * spec with a `kit`) has ELITE_WING_HULL times the hull, its kit shield's numbers times ELITE_WING_SHIELD, its kit's
@@ -3456,13 +3491,9 @@ export function createSim({
     const fused = sim.ship.side === 'bloom'; // the Bloom's wing is your ships, fused (the creature expansion, §5)
     const plan = fused ? overgrow(built, createRng(spec.look).fork('overgrowth')) : built;
     const palette = own?.palette ?? wornPalette(look, sim.ship.side, true); // your side's paint, the ally colour's lights and rim
-    const shield = kit ? statsFor(kit.shield, kit.level) : null, refit = wingRefit(sim.ship.side); // your side's refit (none on the Bloom's: fused below)
+    const shield = kit ? statsFor(kit.shield, kit.level) : null;
     const armour = mate ? mateArmour(mate.armour ?? 1) : 1; // what you have put into a mate's (see squadron.js)
-    const dmg = createDamageable({
-      hull: WING_HULL * wingGrowth(sim.difficulty.hull) * (mate ? MATE_HULL[mate.tier] : kit ? ELITE_WING_HULL : 1) * refit.hull * armour,
-      shield: (shield ? shield.capacity * ELITE_WING_SHIELD : WING_SHIELD) * refit.shield * armour, regenDelay: shield ? shield.regenDelay : WING_REGEN_DELAY,
-      regenRate: (shield ? shield.regenRate * ELITE_WING_SHIELD : WING_REGEN) * (twist === 'ion' ? ION_REGEN : 1),
-    });
+    const dmg = createDamageable(wingHull(mate ? MATE_HULL[mate.tier] : kit ? ELITE_WING_HULL : 1, shield, armour));
     if (fused) fuse(dmg); // flesh over its hull, no shield, its toughness kept (see fusion.js); then what it carried
     if (spec.hull !== undefined) {
       dmg.hull = Math.min(spec.hull, dmg.hullMax);
@@ -3788,7 +3819,7 @@ export function createSim({
    * Returns the freighter, or null.
    */
   function arriveDistress(call, wave) {
-    if (sim.freighters.some((f) => f.alive && !isConvoy(f))) return null;
+    if (sim.freighters.some((f) => f.alive && isCall(f))) return null;
     const { position, course } = freighterSpot(call.side);
     const f = addFreighter(call.look, position, course, { left: JUMP_TIME, supply: call.supply });
     emit({ type: 'distress', id: f.id, pos: position.clone() });
@@ -3844,6 +3875,8 @@ export function createSim({
 
   /** A convoy's freighter (see escort.js), not a distress call's. */
   const isConvoy = (f) => f.convoy !== undefined;
+  /** A distress call's: neither a convoy's nor the rescue shuttle. */
+  const isCall = (f) => !isConvoy(f) && !f.shuttle;
 
   /**
    * One of your side's freighters drops out of warp at `position` flying `course`, built from `seed` (its design and
@@ -3878,10 +3911,10 @@ export function createSim({
     for (const f of sim.freighters) {
       if (!f.alive) continue;
       if (isConvoy(f) && !arriving(f)) laneCourse(route, f, f.course);
-      stepFlight(f.flight, arriving(f) ? holdCourse(f) : freighterControls(f, sim), FREIGHTER_FLIGHT, dt);
+      stepFlight(f.flight, arriving(f) ? holdCourse(f) : f.shuttle ? rescue.controls(f) : freighterControls(f, sim), f.params, dt);
       pull(f, dt);
       keepInside(f, dt);
-      if (!player.alive || arriving(f)) continue; // its clock starts once it is here
+      if (!player.alive || arriving(f) || f.shuttle) continue; // its clock starts once it is here
       if (isConvoy(f)) {
         if (progressOf(route, f.convoy, f.flight.position) >= 1) convoySafe(f);
         continue;
@@ -4417,6 +4450,11 @@ export function createSim({
       emit({ type: 'playerDestroyed', by: killer?.callsign ?? null });
       return;
     }
+    if (ship.shuttle) {
+      rescue.lost(ship);
+      emit({ type: 'despawn', id: ship.id });
+      return;
+    }
     if (ship.freighter) {
       const convoy = isConvoy(ship);
       if (convoy) sim.mission.lost++;
@@ -4436,7 +4474,9 @@ export function createSim({
       else if (!ship.fusion && !ship.spore) { // a wild creature leaves nothing behind
         const shot = by !== 'player' && ship.attackedAt === sim.time, gone = mateDown(ship);
         const unanswered = Boolean(gone) && aid.down(ship, shot && gone.how !== 'gotOut'); // they had called, and nobody came
-        emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign, ...gone, ...(unanswered ? { unanswered } : {}) }); // a taken one too: lost, and it pays nothing
+        const pod = fetches() && gone?.how === 'burned';
+        if (pod) rescue.drop(ship);
+        emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign, ...gone, ...(pod ? { pod } : {}), ...(unanswered ? { unanswered } : {}) }); // a taken one too: lost, and it pays nothing
         sim.wingLost++;
         if (ship.mate) callout('down', voices(), { who: ship.callsign, lost: ship, shot, unanswered }); // said by another
       } else if (by === 'player') { // one the Bloom fused is lost already (see fuseHost): it pays as a fusion
@@ -6075,6 +6115,11 @@ export function createSim({
     return Boolean(sim.home) && takesIn(sim.home.cap, player.side);
   }
 
+  /** Whether your capital sends ships out and fetches pods now: one that takes ships in, and not the Hive-ark. */
+  function fetches() {
+    return berthOpen() && !sim.home.cap.plan.maw;
+  }
+
   /** The plan bays of your capital that stand: all of them in a squadron sector, in a battle those whose part is alive. */
   function standingBays() {
     return docksOf(sim.home.cap.plan).map((_, i) => i).filter((i) => bayOpen(sim.home.cap, i));
@@ -6285,7 +6330,7 @@ export function createSim({
    */
   function homeStatus() {
     if (!berthOpen()) return null;
-    const h = sim.home, rows = homeRows(sim.roll, sim.wing, h.stowed, standingBays().length > 0, canCall);
+    const h = sim.home, rows = homeRows(sim.roll, sim.wing, h.stowed, standingBays().length > 0, canCall, { pods: sim.pods, canFetch: rescue.canFetch });
     let fleet = null;
     if (h.fleet) {
       const repair = h.fleet.stowed.filter((s) => s.repair > 0).length;
@@ -6556,6 +6601,7 @@ export function createSim({
     }
     theirs.foes.push(player);
     for (const w of sim.wing) if (w.alive && !arriving(w)) theirs.foes.push(w);
+    for (const f of sim.freighters) if (f.alive) theirs.foes.push(f); // the rescue shuttle: no other flies in a battle
   }
 
   /**
@@ -6778,14 +6824,18 @@ export function createSim({
 
   /**
    * A squadron sector's answer to a wing grown from `from` places to `to` (the hangar command design, §4.2): the field
-   * grows as a card of that many places has it, and each wave not yet begun gains the ships it has over the first plan.
-   * A dead place filled again is not answered.
+   * grows at once (see bayorders.js answeredRoom), and each wave not yet begun gains the ships a card of that many places
+   * has over the first plan. A named pilot hired into the last of them (`mate`) counts as one of your squadron flying
+   * does. A dead place filled again is not answered.
    */
-  function answerWing(from, to) {
-    fieldMax += fieldRoom(territory, { ...mix, wing: to }, flying.length) - fieldRoom(territory, { ...mix, wing: from }, flying.length);
-    sim.fieldMax = fieldMax;
+  function answerWing(from, to, mate = null) {
+    const had = answeredMates, mates = mate ? [...had, mate] : had, card = wingOf(mix);
+    const room = answeredRoom((places) => fieldRoom(territory, { ...mix, wing: places }, places === card ? flying.length : mates.length), card, to);
+    answeredMates = mates;
+    sim.fieldMax = fieldMax += room - roomGrown;
+    roomGrown = room;
     if (sim.waves.length === 0) return;
-    const extra = extraShips(planFor({ ...mix, wing: from }), planFor({ ...mix, wing: to }));
+    const extra = extraShips(planFor({ ...mix, wing: from }, had), planFor({ ...mix, wing: to }, mates));
     for (let i = (sim.phase === 'arrive' ? -1 : sim.waveIndex) + 1; i < waves.length; i++) if (extra[i]?.length) waves[i] = [...waves[i], ...extra[i]];
   }
 
@@ -6810,6 +6860,27 @@ export function createSim({
     w.lift = lift;
     sim.home.allies.add(w.id);
     return w;
+  }
+
+  /** The rescue shuttle for `pod` lifts off inside your capital's bay `bay` (see rescue.js): a plain wingman's hull and speed, and no gun. */
+  function launchShuttle(pod, bay) {
+    const { pos, out, lift } = liftStart(bay, WING_LIFT_RADIUS), look = createRng(pod.ship).fork('shuttle');
+    const dmg = createDamageable(wingHull());
+    const f = makeShip('freighter', planSideShip(look, 'courier', sim.ship.side), wornPalette(look, sim.ship.side, true), scaledParams(tuning, wingShip(SHUTTLE_SHIP)), dmg, pos, lookRotation(pos, pos.clone().add(out), new Quaternion()), YOURS);
+    f.flight.velocity.copy(out).multiplyScalar(LAUNCH_SPEED).add(sim.home.cap.flight.velocity);
+    f.flight.throttle = 1;
+    Object.assign(f, { wing: true, freighter: true, shuttle: pod, lift, dock: null });
+    sim.freighters.push(f);
+    emit({ type: 'spawn', ship: f });
+  }
+
+  /** Ship `f` (the rescue shuttle) steered into the nearest bay of your capital's standing, another picked as its own falls: true once inside, null with none. */
+  function bringIn(f) {
+    const cap = sim.home.cap;
+    if (f.dock && !bayOpen(cap, f.dock.bay)) f.dock = null;
+    if (!berthOpen() || standingBays().length === 0) return null;
+    f.dock ??= { cap, bay: baysNearest(f.flight.position)[0], phase: 'approach', point: new Vector3() };
+    return flyIn(f, cap, docksOf(cap.plan)[f.dock.bay], f.dock.bay);
   }
 
   /** A bought bomber (`spec`, a fleet ship's) lifts off inside your capital's bay `bay`, over the field's room. */
@@ -10583,6 +10654,7 @@ export function createSim({
     stepBattle(dt); // so does a bomber on its run
     stepHome(dt); // and an ally of your capital's for its bay
     orders.step(); // what you sent out lifts off
+    rescue.step(dt);
     stepStation(dt);
     openForYou(); // before you fly, so the door of the bay you are heading for is open as you reach it
     stepWells(dt);
@@ -10765,7 +10837,8 @@ export function createSim({
     stepPickups(dt);
     // Only a ship still alive at the end of its step warps: one that died crossing the ring stays dead.
     if (sim.gate && player.alive && !player.landing && crossesGate(_prevPos, player.flight.position)) {
-      for (const f of sim.freighters) if (f.alive && !isConvoy(f)) freighterSafe(f); // a warp before its jump counts as safe (a convoy is through before the gate opens)
+      rescue.warped();
+      for (const f of sim.freighters) if (f.alive && isCall(f)) freighterSafe(f); // a warp before its jump counts as safe (a convoy is through before the gate opens)
       if (sim.duel && !sim.duel.over) sim.duel.over = 'left'; // through the way out, the duel not decided
       sim.phase = 'warped';
       emit({ type: 'warp' });

@@ -82,6 +82,9 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .arrow-ally { fill: var(--ally); opacity: 0.9; }
 .hud-svg .wing-mark polyline { fill: none; stroke: var(--ally); stroke-width: 1.5; }
 .hud-svg .wing-mark text { fill: var(--ally); font: 700 12px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; paint-order: stroke; stroke: rgba(4, 8, 16, 0.85); stroke-width: 3px; stroke-linejoin: round; }
+/* A downed mate's pod, for the rescue shuttle: a ring with a cross in it, their callsign and its distance. */
+.hud-svg .pod-mark path { fill: none; stroke: var(--ally); stroke-width: 1.5; }
+.hud-svg .pod-mark text { fill: var(--ally); font: 700 12px var(--font-mono); letter-spacing: 0.12em; text-anchor: middle; paint-order: stroke; stroke: rgba(4, 8, 16, 0.85); stroke-width: 3px; stroke-linejoin: round; }
 /* A distress call's freighter: an open azure box with its hull bar under it in view, an azure edge arrow out of it. */
 .hud-svg .freighter-mark path { fill: none; stroke: var(--ally); stroke-width: 1.5; }
 .hud-svg .freighter-track { fill: rgba(61, 139, 255, 0.18); }
@@ -530,22 +533,31 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .bay-orders .bay-job { align-content: start; }
 .bay-orders em { flex-basis: 100%; white-space: nowrap; }
 .bay-orders .bay-note { display: none; }
-.bay-row { display: grid; grid-template-columns: minmax(0, 1fr) 48px 90px 84px; gap: 8px; align-items: center; min-height: 34px; border-top: 1px solid rgba(159, 226, 255, 0.12); font-size: 13px; }
+.bay-hire { display: flex; gap: 8px; margin-top: 8px; }
+.bay-hire .bay-job { flex: 1; }
+.bay-hire .bay-name { margin-right: 0; }
+.bay-job small:empty { display: none; }
+.bay-hire .bay-job em { margin-left: auto; }
+.bay-hire .bay-job small { font: 11px var(--font-mono); letter-spacing: 0; text-transform: none; color: var(--hud-dim); }
+.bay-hire .bay-small { display: flex; align-items: center; gap: 6px; }
+.bay-row { display: grid; grid-template-columns: minmax(0, 1fr) 36px 82px 96px; gap: 8px; align-items: center; min-height: 34px; border-top: 1px solid rgba(159, 226, 255, 0.12); font-size: 13px; }
 .bay-row b { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 600; letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; }
 .bay-row small { font: 11px var(--font-mono); letter-spacing: 0; color: var(--hud-dim); }
 .bay-bar { height: 6px; position: relative; background: rgba(255, 255, 255, 0.12); }
 .bay-bar i { background: var(--hud); }
 .bay-bar i.low { background: var(--hull); }
 .bay-state, .bay-fleet, .bay-crew-line { font: 11px var(--font-mono); color: var(--hud); }
+.bay-row button { padding-left: 4px; padding-right: 4px; letter-spacing: 0.02em; }
 .bay-row button.none { visibility: hidden; }
 .bay-fleet { padding: 9px 0 0; border-top: 1px solid rgba(159, 226, 255, 0.12); }
 .bay-fleet[hidden] { display: none; }
 .bay-crews { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 34px; margin-top: 4px; }
 .bay-box .dock-foot { justify-content: space-between; flex-wrap: nowrap; padding: 12px 20px; }
 .bay-box .dock-launch { padding: 12px 34px; }
-/* Under 760 px high everything closes up; under 680 the descriptions go too, and under 620 closer still. */
+/* Under 860 px high everything closes up and the ships go four across; under 680 the descriptions go too, and under 620 closer still. */
 @media (max-height: 680px) { .bay-note { display: none; } }
-@media (max-height: 760px) {
+@media (max-height: 760px) { #landing-bay { top: 50px; bottom: 10px; height: fit-content; margin: auto 0; transform: none; } } /* clear of the sound button in the corner */
+@media (max-height: 860px) {
   .bay-job { padding: 6px 10px; }
   .bay-h, .bay-head { margin-top: 8px; margin-bottom: 5px; }
   .bay-head .bay-h { margin: 0; }
@@ -555,17 +567,17 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
   .bay-box .dock-head { padding-top: 8px; }
   .bay-box .dock-foot { padding: 7px 20px; }
   .bay-box .dock-launch { padding: 9px 30px; }
+  .bay-hire { margin-top: 6px; }
+  .bay-ships { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .bay-ships .bay-job { padding: 3px 4px; font-size: 11px; letter-spacing: 0; } /* room for a wider font than ours: the name is one word */
+  .bay-ships .bay-job em { flex-basis: 100%; font-size: 11px; }
 }
 @media (max-height: 620px) {
   .bay-job { padding: 4px 10px; }
   .bay-h, .bay-head { margin-top: 5px; margin-bottom: 4px; }
   .bay-row, .bay-crews { min-height: 25px; }
   .bay-small, .bay-way, .bay-all { padding-top: 3px; padding-bottom: 3px; }
-  /* Clear of the sound button in the corner: the ships four across, and no heading over your own. */
   .bay-body > .bay-h:first-child { display: none; }
-  .bay-ships { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-  .bay-ships .bay-job { padding: 3px 4px; font-size: 11px; letter-spacing: 0; } /* room for a wider font than ours: the name is one word */
-  .bay-ships .bay-job em { flex-basis: 100%; font-size: 11px; }
 }
 #dock { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(4, 6, 12, 0.72); } /* the column never grows past the window for what is in it */
 .dock-box {

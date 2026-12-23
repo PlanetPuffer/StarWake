@@ -23,7 +23,7 @@ const pickup = (kind, x, y, z) => ({ alive: true, kind, pos: new Vector3(x, y, z
 /** A sim-shaped field: its enemies, boss, drops and ordnance (active or not, as given). */
 function field({ enemies = [], wing = [], boss = null, pickups = [], ordnance = [], scan = 0, alive = true, side = null } = {}) {
   return {
-    player: { alive, side }, enemies, wing, freighters: [], boss, pickups, scan,
+    player: { alive, side }, enemies, wing, freighters: [], pods: [], boss, pickups, scan,
     ordnance: { forEachActive: (fn) => ordnance.filter((o) => o.active).forEach(fn) },
   };
 }

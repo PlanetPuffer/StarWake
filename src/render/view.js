@@ -18,6 +18,7 @@ import { createScramble } from './scramble.js';
 import { createFinisherView } from './finisher.js';
 import { createGate } from './gate.js';
 import { createPickups } from './pickups.js';
+import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
 import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, openingShot, shakeCamera } from './camera.js';
 import { createSurfaceWorld } from './surface.js';
@@ -106,6 +107,7 @@ export function createView(sim, gfx) {
   root.add(gate.object);
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
+  const lostPods = createLostPods(root);
   const decoy = createDecoy();
   root.add(decoy.object);
   const streaks = createSpeedStreaks();
@@ -211,6 +213,7 @@ export function createView(sim, gfx) {
       gate.update(time);
       weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
       pickups.sync(sim.pickups, time);
+      lostPods.sync(sim.pods, time);
       decoy.sync(sim.decoy, time);
       actors.draw(dt, camera, gfx.renderer.domElement.height);
       streaks.update(dt, boostT, player.flight.velocity.length());
@@ -232,6 +235,7 @@ export function createView(sim, gfx) {
     },
     dispose() {
       actors.dispose();
+      lostPods.dispose();
       capitals.dispose();
       capitalFight.dispose();
       world.dispose();

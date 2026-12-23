@@ -302,5 +302,71 @@ duels, a wing that waits for your first shot). Rulings, and what differs:
 All three sent to `Attack` or `Cover the capital`, nobody flying: 0.13 / 0.08 and 0.15 / 0.11. The band (mean at most
 0.25, no battle under 5.5 min, `tests/battleorders.test.js`) holds every way.
 
-Not built here: the named pilot and the shuttle (PR 3).
+### PR 3: named pilots and the shuttle (`hangar-pilots`)
 
+Built as §9 item 3 (`squadron.js` `hiresFor`, `bayorders.js`, `src/sim/rescue.js`). Rulings, and what differs:
+
+- **Prices** (base): a rookie 350, a regular 500, a veteran 800, as "Decided by the owner" has them; the shuttle 300, flat.
+  At sector 8 a Sergeant pays 490, 700 and 1,120. They climb with each further order as the others do; the shuttle's never
+  does. The bombers have been 400 since PR 2, so a rookie costs less than they do. One pilot is not felt in a battle's
+  margin (below), so the measurement gives no reason to ask more.
+- **Who may be asked is fixed as the run launches**: your side's roster, fit to fly, not flying with you. One picked who
+  is recovering is not offered; one picked past your slots is.
+- **Hired is written as they lift off**, not as you pay: a pilot refunded inside the bay flew nothing and may be asked again.
+- **Three orders a sector** counts pilots; the shuttle and the crews are outside it. The elite or a pilot in a squadron sector, both
+  in a battle, within the wing's four.
+- **The answer** takes a hired pilot as a mate in the card's next place, a veteran's larger waves among it.
+- **The field's room, for every ship you buy** (`bayorders.js` `answeredRoom`): each place bought brings one more to the field, and
+  the last place of the wing whatever a full card has more. This changes PR 2's answer; measured below.
+- **The shuttle** is one of your side's freighters to the sim: in no wing count, hunted as one ship, never ridden.
+  One flies at a time; shot down before it has the pod, another may be bought; after, the pod is lost with it. Warping
+  out with the pod aboard, or from a cleared sector with it on its way, counts as home. No bay left: it flies by you.
+- **No pod** from a ship that broke up, was fused, or went with its bay; or where your capital is not, has fallen, or is
+  the Hive-ark. Its fall loses the pods adrift. One from past the arena's edge drifts inside it.
+- **Fetched**: they live, miss one run, and trust you more (once a sector, with §4.4's others).
+- **Keys**: `6` the pilot shown, `8` the next. The ships to change to stand four across under 860 px.
+
+**Measured: ships bought once the waves have begun.** PR 2 held its bands as if the sector had opened with the ships you
+buy. They lift off at once and the answer's ships come with the next wave, so that is not what is flown. Modelled now as it is
+(`curvekit.js` `boughtCost`), one buy for a Hegemony pilot broke a ceiling: a ship alone, elite or pilot, on a card of two
+with no squadron flying. A card's third place brings two of room to the field and its fourth none (3, 5, 5 for the
+Hegemony; 4, 6, 7 for the Compact), so more fired at you at once in waves sized for two.
+
+| Hegemony, a ship alone on a card of two (limits 1.5 and 0.9) | Attrition | Gun tracks |
+|---|---|---|
+| All its room at once (PR 2) | **1.520**, a pilot **1.524** | 0.946 |
+| Its room with the next wave | **1.520, 1.524**, bought as a wave ends | 0.938 |
+| It leaves with the next wave | **1.520, 1.524** | 0.927 or more |
+| None of its room | 1.439 | **0.853** |
+| One of its room, the rest with the fourth place *(Ruling)* | 1.481 | 0.927 |
+
+One rule for every ship you buy, with no timing in it. The worst of each, every fit, before the first wave, and as each
+that sells has its last ship out, or is beaten; for two orders, every pair of those times, in either order. With
+no mate in the card, the tightest:
+
+| | Hegemony: attrition | gun tracks | upgrades | Compact: attrition | gun tracks | upgrades |
+|---|---|---|---|---|---|---|
+| An elite | 1.479 | 0.912 | 3.08 | 1.349 | 0.921 | 3.38 |
+| One fighter, or two | 1.483 | 0.915 | 3.13 | 1.381 | 0.925 | 3.43 |
+| A pilot | 1.481 | 0.916 | 3.12 | 1.354 | 0.923 | 3.42 |
+| An elite and a fighter | 1.493 | 0.920 | 3.16 | 1.394 | 0.934 | 3.44 |
+| A pilot and a fighter | **1.498** | **0.912** | 3.15 | 1.399 | 0.922 | 3.41 |
+
+An elite and a pilot are never both sold in a squadron sector. `tests/curvebought-*.test.js` hold every band bought into
+before the first wave, `tests/curvemidway-*.test.js` at the times nearest a limit (`EVERY_MIDWAY=1`: with mates and as a Recruit too, and an order alone at every time).
+
+**A fleet battle, measured** (as PR 2's table; the war has gained the enemy squadron since, so nothing bought reads
+lower). Won of 12, and mean margin, Compact / Hegemony:
+
+| Hands | Nothing | A veteran | Elite, fighters, bombers | Elite, veteran, bombers |
+|---|---|---|---|---|
+| Nobody flying | 10, 5; 0.03, -0.01 | 11, 4; 0.04, -0.02 | 12, 8; 0.10, 0.06 | 12, 8; 0.09, 0.04 |
+| Weak | 2, 3; -0.20, -0.12 | 3, 4; -0.11, -0.10 | 5, 5; -0.08, 0.01 | 7, 5; 0.06, 0.01 |
+| Average | 3, 7; -0.06, 0.09 | 6, 8; 0.01, 0.15 | 8, 12; 0.17, 0.32 | 7, 12; 0.13, 0.30 |
+| Strong | 12, 12; 0.46, 0.81 | 12, 12; 0.55, 0.81 | 12, 12; 0.58, 0.80 | 12, 12; 0.54, 0.80 |
+
+A rookie, a regular and a veteran are within noise of each other and of an elite with nobody flying. The most any three
+orders win by so is 0.13 (elite, veteran and bombers on `Cover the capital`), and the shortest battle 6.25 min: the band holds.
+
+**The shuttle, probed**: 89 flights in squadron sectors and battles, pods 250 to 1,100 off the hull: all home, in 11 to
+46 s; hunted for up to 15 s of it, never under 0.78 of its hull and shield.

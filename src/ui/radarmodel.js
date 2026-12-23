@@ -10,6 +10,7 @@ import { PICKUP_COLORS } from '../render/pickups.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 import { DOME_COLOR } from '../render/domes.js';
 import { bodily, riding } from '../sim/boss.js';
+import { drifting } from '../sim/rescue.js';
 import { markOf } from './sidemarks.js';
 
 /** The rim's distance: the edge arrows' range, and the furthest any enemy acts from (a hive's reach). */
@@ -44,8 +45,8 @@ const _rel = new Vector3();
  * soonest first). Filled by what matters most, so the cap cuts from the least: the boss, missiles homing on you,
  * an intercept's courier (a diamond in its glow, as the boss), every other ship (its side's mark, ringed for a kit; a ground target a square and a boss's free part or shard a dot,
  * in their flame; its riding parts and hidden ones off, unless a scan runs), wingmen (the ally's mark), a distress
- * call's freighter and a defend's station (a square in its ally glow), a thrown decoy (a ring in the ally colour), drops, other missiles (no
- * mines, flak or eggs). Past the range the boss, the courier, homing missiles, the freighter and the station stay, faded and held in at the rim;
+ * call's freighter and a defend's station (a square in its ally glow), a thrown decoy (a ring in the ally colour), a downed mate's pod (a cross in it), drops, other missiles (no
+ * mines, flak or eggs). Past the range the boss, the courier, homing missiles, the freighter, the station and the pods stay, faded and held in at the rim;
  * everything else drops off. Nothing while the player is destroyed.
  */
 export function radarBlips(sim, me, incoming, out) {
@@ -92,6 +93,7 @@ export function radarBlips(sim, me, incoming, out) {
   for (const f of sim.freighters) if (f.alive && !add(f.flight.position, 'square', f.palette.glow, true)) return n;
   if (sim.station?.alive && !add(sim.station.flight.position, 'square', sim.station.palette.glow, true)) return n; // a defend's, as a freighter
   if (sim.decoy?.alive && !add(sim.decoy.flight.position, 'dot', ALLY_COLOR, false, false, true)) return n;
+  for (const p of sim.pods) if (drifting(p) && !add(p.pos, 'plus', ALLY_COLOR, true)) return n;
   for (const p of sim.pickups) if (p.alive && !add(p.pos, 'plus', DROP_COLORS[p.kind], false)) return n;
   sim.ordnance.forEachActive((o) => {
     if (o.kind === 'missile' && !isIncoming(incoming, o)) add(o.pos, 'missile', MISSILE_COLOR, false);

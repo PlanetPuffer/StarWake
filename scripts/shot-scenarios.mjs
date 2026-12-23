@@ -2083,10 +2083,10 @@ const BAY = ({ side, sector }) => {
   ];
 };
 
-/** Page code: your ship held `off` behind and above the first ship bought aboard your capital (`bombers`: a bomber), facing it. */
-const BOUGHT_LOOK = (off, bombers = false) => `(() => {
+/** Page code: your ship held `off` behind and above the first ship bought aboard your capital (`bombers`: a bomber; or the ship `pick`, a page expression, picks), facing it. */
+const BOUGHT_LOOK = (off, bombers = false, pick = null) => `(() => {
   const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
-  const w = ${bombers ? 'sim.enemies' : 'sim.wing'}.find((s) => s.alive && s.bought);
+  const w = ${pick ?? `${bombers ? 'sim.enemies' : 'sim.wing'}.find((s) => s.alive && s.bought)`};
   if (!w) return 'FAIL: nothing bought is out: ' + JSON.stringify([sim.wing.map((s) => [s.callsign, s.alive, s.bought, s.job]), sim.home?.stowed.length, sim.phase, sim.time, sim.player.landing?.phase ?? null]);
   for (let k = 0; k < 6; k++) {
     const fwd = new V(0, 0, -1).applyQuaternion(w.flight.quaternion), side = new V(1, 0, 0).applyQuaternion(w.flight.quaternion);
@@ -2105,7 +2105,35 @@ const BOUGHT_LOOK = (off, bombers = false) => `(() => {
 const PURSE = (side, points, credits) => ({ call: `(() => { starwake.progress.standing = { ...starwake.progress.standing, ${side}: { points: ${points} } }; starwake.progress.credits = ${credits}; return 'ok'; })()` });
 const PRESS = (act) => ({ call: `(() => { const b = document.querySelector('#landing-bay [data-act="${act}"]'); if (!b) return 'FAIL: no ${act}'; b.click(); return b.textContent; })()` });
 
-/** Sending ships out from the bay (the hangar command design): the panel with nothing bought, bought and refused, then the ships. */
+/** Page code: the named pilot out with you shot down off your capital's side, their ship burned: a pod for the shuttle. */
+const POD_LEFT = `(() => {
+  const sim = starwake.sim, w = sim.wing.find((s) => s.alive && s.mate), cap = sim.home.cap;
+  if (!w) return 'FAIL: no named pilot out';
+  const V = w.flight.position.constructor, bay = cap.plan.bays.find((b) => Math.abs(b.open[0]) === 1);
+  w.flight.position.set(bay.open[0] * 330, 50, 120).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+  w.flight.velocity.set(0, 0, -20);
+  w.dmg.shield = 0;
+  w.dmg.hull = 1;
+  const by = sim.enemies.find((e) => e.alive && !e.friendly) ?? sim.spawnEnemy('dart', w.flight.position.clone().add(new V(900, 0, 0)));
+  sim.projectiles.spawn({ pos: w.flight.position.clone(), vel: w.flight.velocity.clone(), damage: 3, owner: 'enemy', life: 1, radius: 0.6, source: by.id, side: by.side });
+  starwake.advance(0.1);
+  return sim.pods.length === 1 ? sim.pods[0].callsign : 'FAIL: no pod';
+})()`;
+/** Page code: your ship held off the pod, its capital behind it. */
+const POD_VIEW = `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, p = sim.pods[0].pos;
+  const eye = p.clone().add(p.clone().sub(sim.home.cap.flight.position).normalize().multiplyScalar(26)).add(new V(0, 8, 0));
+  for (let k = 0; k < 30; k++) {
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, p, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  return 'looking at the pod';
+})()`;
+
+/** Sending ships out from the bay (the hangar command design): the panel with nothing bought, bought and refused, then the ships; a named pilot, their pod and the shuttle. */
 const HANGAR = ({ side, sector }) => {
   const n = Math.max(sector, 8), rival = side === 'compact' ? 'hegemony' : 'compact', capital = side === 'compact' ? 'meridian' : 'bastion';
   const home = (sky) => JSON.stringify({ territory: fillTerritory('yours', side, rival), mix: { kind: 'squadron', role: 'defence', wing: 2, capital }, planet: false, twist: null, capital: null, battle: null, sectorSeed: SKIES[sky] });
@@ -2129,6 +2157,16 @@ const HANGAR = ({ side, sector }) => {
     PURSE(side, 60, 6000), ...aboard('bright'), { call: `(() => { starwake.sim.waveIndex = starwake.sim.waveTotal - 1; return 'last wave'; })()` }, QUIET(0.2), { shot: 'panel-4-too-late' },
     PURSE(side, 0, 6000), ...aboard('dark'), { shot: 'panel-5-rank' },
     PURSE(side, 60, 6000), ...aboard('bright'), ...lift('bright'),
+    ...['dark', 'bright'].flatMap((sky) => [
+      ...aboard(sky), PRESS('next'), PRESS('pilot'), ...(sky === 'dark' ? [{ shot: 'panel-8-pilot-sent' }] : []), QUIET(3), { shot: `${sky}-7-pilot-lifting` },
+      QUIET(5), PRESS('launch'), QUIET(3), { call: BOUGHT_LOOK(14) }, { shot: `${sky}-8-pilot` },
+      { call: POD_LEFT }, { call: POD_VIEW }, { shot: `${sky}-9-pod` },
+      { call: LAND }, { wait: 400 }, ...(sky === 'dark' ? [{ shot: 'panel-9-pod-adrift' }] : []),
+      PRESS('fetch'), QUIET(0.5), ...(sky === 'dark' ? [{ shot: 'panel-10-fetching' }] : []), QUIET(3), PRESS('launch'), QUIET(1),
+      { call: BOUGHT_LOOK(16, false, 'sim.freighters.find((f) => f.alive && f.shuttle)') }, { shot: `${sky}-10-shuttle` },
+      PASS(60, `sim.pods[0].state === 'home'`), QUIET(0.3), { shot: `${sky}-11-fetched` },
+    ]),
+    PURSE(side, 60, 20000), // what the run has spent is still owed from it
     ...['dark', 'bright'].flatMap((sky) => [
       leave, { call: JUMP(n, battle(sky), `true`) }, PASS(40, '!sim.opening'), PASS(3),
       { call: LAND }, { wait: 400 }, ...(sky === 'dark' ? [{ shot: 'panel-6-battle' }] : []),

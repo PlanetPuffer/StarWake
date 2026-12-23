@@ -18,6 +18,7 @@ import { RANKS } from '../src/sim/ranks.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
+import { toHire } from './baykit.js';
 import { matesAt } from './handskit.js';
 import { newWar } from '../src/sim/campaign.js';
 import { castFor } from '../src/sim/campaign.js';
@@ -50,14 +51,14 @@ function shipAt(level, side, rank = 0) {
 }
 
 /** Fleet battle sector `number` of `seed` for a pilot of `side`, `hands` one of BATTLE_PILOTS. */
-export function battleFor({ side = 'compact', hands = 'unaided', seed = 1, number = 8, rank = 0, secondary = null } = {}) {
+export function battleFor({ side = 'compact', hands = 'unaided', seed = 1, number = 8, rank = 0, secondary = null, hires = [] } = {}) {
   const rival = side === 'compact' ? 'hegemony' : 'compact', kit = BATTLE_PILOTS[hands], item = (id) => ({ id, level: kit.level });
   const sim = createSim({
     seed, environment: 'belt', ship: shipAt(kit?.level ?? 0, side, rank),
     loadout: mergeLoadout(kit ? { primary: item('pulse'), secondaries: secondary ? [item(secondary)] : [], shield: item('standard'), modules: [] } : {}),
     sector: {
       number, boss: 'carrier', hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival },
-      territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron: kit ? matesAt(side, 'regular', 2, seed) : [],
+      territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron: kit ? matesAt(side, 'regular', 2, seed) : [], hires,
       pilots: kit ? { cast: castFor(newWar(seed).campaign, side), due: [], forced: false } : null, // the war's rivals: unaided, none
     },
   });
@@ -157,11 +158,13 @@ function pilotOf(hands, seed) {
   };
 }
 
+const TIERS = ['rookie', 'regular', 'veteran'];
+
 /** When in a battle a buying pilot's orders go out (s from the capitals' arrival). */
 export const BUY_AT = 90;
 
 /**
- * The orders `buy` (bayorders.js ids, in turn) placed from a standing bay of your capital, flying `way`, as if you were
+ * The orders `buy` (bayorders.js ids, in turn, or a tier for a named pilot of it) placed from a standing bay of your capital, flying `way`, as if you were
  * aboard it: the flight home and back is not flown. One refused (the wing full) is passed over. How many went.
  */
 export function sendOrders(sim, buy, way) {
@@ -169,7 +172,7 @@ export function sendOrders(sim, buy, way) {
   const part = cap.parts.find((p) => p.role === 'bay' && p.alive);
   if (!part) return 0;
   sim.player.landing = { cap, bay: cap.plan.bays[part.mount.bay], phase: 'aboard' };
-  const went = buy.filter((id) => sim.send(id, way, 1)).length; // at 1 credit, so a refund shows (see flyBattle)
+  const went = buy.filter((id) => (TIERS.includes(id) ? sim.send('pilot', way, 1, sim.orderStatus().hires.find((m) => m.tier === id).id) : sim.send(id, way, 1))).length; // at 1 credit, so a refund shows (see flyBattle)
   sim.player.landing = was;
   return went;
 }
@@ -185,7 +188,7 @@ const shipsOf = (sim, cap) => sim.enemies.filter((e) => e.alive && !e.mount && e
  * `buy` is sent out from your capital at BUY_AT, flying `way` (see sendOrders).
  */
 export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy = [], way = 'with', ...options } = {}) {
-  const sim = battleFor({ hands, seed, ...options });
+  const sim = battleFor({ hands, seed, ...options, hires: toHire(options.side ?? 'compact', buy.filter((id) => TIERS.includes(id)), seed) });
   const fly = BATTLE_PILOTS[hands] ? pilotOf(hands, seed) : (s) => controls(s);
   const out = { ours: [], theirs: [] }, wrecks = { ours: [], theirs: [] }, launched = { ours: new Set(), theirs: new Set() }, sent = { ours: [], theirs: [] }, bare = { ours: 0, theirs: 0 };
   let caps = null, from = 0, bought = buy.length === 0;

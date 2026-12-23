@@ -30,7 +30,7 @@ import { buyOffer, pay, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, RAIDED, raidCapital } from './sim/capitalraid.js';
-import { bayModel, hurryAboard, orderAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
+import { bayModel, fetchAboard, hurryAboard, orderAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
@@ -54,7 +54,7 @@ import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
 import { pastFor } from './sim/warpast.js';
-import { buyMate, squadronFor } from './sim/squadron.js';
+import { buyMate, hiresFor, squadronFor } from './sim/squadron.js';
 import { routeKey, routeMapView, sectorSpot, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
 import { createSoundToggle } from './ui/soundtoggle.js';
@@ -598,9 +598,18 @@ function rearmInBay() {
 /** The bay panel redrawn as the fight stands. */
 const redrawBay = () => bay.update(bayModel(run, sim, progress));
 
-/** Send order `id` out flying `way`: the run pays (when it banks) and the ships lift off (see landing.js orderAboard). */
-function sendInBay(id, way) {
-  const r = orderAboard(run, sim, progress, id, way);
+/** Send order `id` out flying `way`, `who` the pilot hired: the run pays (when it banks) and the ships lift off (see landing.js orderAboard). */
+function sendInBay(id, way, who) {
+  const r = orderAboard(run, sim, progress, id, way, who);
+  if (!r.ok) return;
+  run = r.run;
+  audio.pickup('consumable');
+  redrawBay();
+}
+
+/** Send the rescue shuttle for the pod of ship `id`: the run pays (when it banks) and it lifts off (see landing.js fetchAboard). */
+function fetchInBay(id) {
+  const r = fetchAboard(run, sim, progress, id);
   if (!r.ok) return;
   run = r.run;
   audio.pickup('consumable');
@@ -690,13 +699,13 @@ function takeSide(id) {
 /**
  * Launch a run, carrying what the loadout chose of what you hold (the stock settles when the run banks), with the
  * war's line as it stands from your side's view (null when your side is not at war), fixed for the run, and your
- * squadron as your rank flies it (squadron.js squadronFor), fixed for the run too.
+ * squadron as your rank flies it (squadron.js squadronFor) and who may be hired beside it (hiresFor), fixed for the run too.
  */
 function launch() {
   dock.close();
-  const { campaign } = progress.war;
-  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, shipStats(progress).perks), progress.heard, pastFor(progress.war, progress.side, shipStats(progress).perks.squadSlots),
-    progress.side === 'bloom' ? { members: broodOf(progress), slots: shipStats(progress).perks.squadSlots } : null);
+  const { campaign } = progress.war, { perks } = shipStats(progress);
+  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, perks), progress.heard, pastFor(progress.war, progress.side, perks.squadSlots),
+    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks));
   sightings = {};
   domeTaught = false;
   buildSector();
@@ -1034,7 +1043,7 @@ function debugBeacon(how) {
 /** Debug: a freighter's distress call at once, or why not. */
 function debugDistress() {
   if (!sim.player.alive) return;
-  if (!sim.callDistress()) hud.debug(sim.freighters.some((f) => f.alive && f.convoy === undefined) ? 'A FREIGHTER IS ALREADY OUT' : 'NO DISTRESS CALL HERE');
+  if (!sim.callDistress()) hud.debug(sim.freighters.some((f) => f.alive && f.left !== undefined) ? 'A FREIGHTER IS ALREADY OUT' : 'NO DISTRESS CALL HERE');
 }
 
 function debugInvincible() {
@@ -1076,7 +1085,7 @@ const DEBUG_COMMANDS = {
 
 const bay = createBay(document.getElementById('landing-bay'), {
   onRepair: repairInBay, onRearm: rearmInBay, onLoadout: openBayLoadout, onSwap: swapInBay,
-  onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onLaunch: launchFromBay,
+  onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onFetch: fetchInBay, onLaunch: launchFromBay,
 });
 
 const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp });
