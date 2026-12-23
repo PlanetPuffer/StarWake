@@ -131,6 +131,24 @@ export const SCENES = {
     boss.ai.wave = { r: 225, center: boss.flight.position.clone(), frame: boss.flight.quaternion.clone(), done: true, struck: false };
     sw.advance(0.15);
   }`,
+  mines: SPACE('belt', 8, `{ // the ringfort's last phase, its minefield laid round it and at rest, from 330 off
+    if (!sw.jumpToSector(sw.run.sector, { boss: 'ringfort', planet: false, twist: null, capital: null, battle: null, sectorSeed: ${seedFor('belt', 4248)} })) throw new Error('jumpToSector refused');
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    s.invincible = true;
+    const boss = s.spawnBoss(f.position.clone().add(new V(0, 0, -400).applyQuaternion(f.quaternion)), 'ringfort'), at = boss.flight.position.clone();
+    boss.ai.timer = 0;
+    for (let t = 0; t < 12; t++) {
+      boss.phase = 3; boss.dmg.hull = 0.25 * boss.dmg.hullMax; boss.ai.cannon = boss.ai.pulse = 99;
+      for (const p of boss.parts) p.stun = 2;
+      boss.flight.position.copy(at); boss.flight.velocity.set(0, 0, 0);
+      f.position.copy(at).add(new V(0.25, 0.3, 1).normalize().multiplyScalar(330)); f.velocity.set(0, 0, 0);
+      sw.advance(1);
+    }
+    let out = 0;
+    s.ordnance.forEachActive((o) => { if (o.kind === 'mine') out++; });
+    if (out < 8) throw new Error('only ' + out + ' mines out');
+    ${FACE('f.position.clone()', 'at')}
+  }`),
   battle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(14);`,
   fullbattle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // past its turning point, both fleets at their fullest, from between the capitals
     for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
