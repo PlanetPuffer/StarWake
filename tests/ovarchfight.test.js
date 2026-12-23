@@ -1,4 +1,4 @@
-// The ovarch's fight harness (the boss rework's design, The harness): a strafer at its station (260), a far strafer
+// The ovarch's fight harness (the boss rework's design, The harness): a strafer at its station, a far strafer
 // (500) and an ace fight it in each phase at sector 6's damage scale (where a run first meets it), in a stock
 // Wayfarer, and each band says what must get through to them. The table it prints is the PR's before and after.
 import { test } from 'node:test';

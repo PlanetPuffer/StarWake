@@ -1035,3 +1035,14 @@ Dock, Encounters, the rival's pilots page (fly for a navy). Seen as stills (`npm
 - [ ] Choose a few pilots: is the ship easy to make out in the pane while it flies and fights? An EMP or nova pilot's
       burst fills the pane for a moment every ten seconds or so: too much?
 - [ ] Over a long war: do rivals you shot down come back often enough to notice, and do flights still turn up full?
+
+## The ovarch's body (boss-offence PR 3)
+
+Stills: `npm run shot -- ovarch --gpu --sheet` and `npm run shot -- ovarchline --gpu`. Seen as stills, not in motion.
+
+- [ ] Fight it (Tab+key for the ovarch): does it read as big as a capital ship, and is the sac plainly its centre?
+- [ ] Do the tendrils, the sac's swell before a birth and the jaw before a lob read in motion?
+- [ ] Break a plate, then its gland: is the bared gland easy to see and hit, and do its veins going dark tell you?
+- [ ] Is it too bright anywhere up close on High, or too dark on Low?
+- [ ] Encounters, Bosses, the ovarch: does it fit its pane?
+- [ ] On your MacBook: any more heat than before?
