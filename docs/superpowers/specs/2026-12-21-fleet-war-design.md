@@ -383,7 +383,7 @@ or Tether):
 | 3 (+0.005, 6.5 min) | 0 bombing, 15 swarm, 30 raiders, 45 interceptors, 125 interceptors, 148 interceptors, 184 guards, 231 swarm+, 302 interceptors, 319 breakers\* | 0 breakers, 15 bombing, 31 breakers, 46 interceptors, 61 guards+, 77 breakers, 92 bombing, 132 breakers, 147 breakers, 161 bombing, 179 breakers, 193 interceptors, 208 bombing, 229 raiders, 247 breakers\*, 265 bombing\*, 283 raiders\*, 311 interceptors\*, 336 guards, 354 bombing, 372 guards |
 
 The Compact sends about 13 groups a battle and the Hegemony 22: its ships are hit more, go home, and go out again. A side has 11
-to 13 out from 0:30 and 15 to 17 from 4:00; 18 at most. No bomber out: under a second of a battle on average, 11 at the worst. The
+to 13 out from 0:30 and 15 to 17 from 4:00; 18 at most. No bomber out, with nobody at the stick: about a second of a battle on average, 11 at the worst. The
 last twelve begin at 4:20 for the Hegemony and 5:35 for the Compact in the middle battle. All four groups leave in most battles for
 the Hegemony; for the Compact two, as a rule, before a bar falls.
 
@@ -397,8 +397,8 @@ capitals' own (guns lost early silence more), which is `DEFENCE_GAIN`'s: build 4
 **The three pilots** (12 battles a side; not tuned): strong won 24 of 24, +0.89 for the Compact and +0.98 for the Hegemony; average
 24 of 24, +0.35 and +0.40; weak 24 of 24, +0.23 and +0.23. **The commander alone does not make it harder** (build 2: +0.89 and
 +0.98, +0.35 and +0.43, +0.21 and +0.26). The rival sends a group after a strong pilot twice a battle, an average one once or
-twice, a weak one about once. A strong pilot has every bay of the rival's down in about two and a half minutes: one group of its
-last twelve gets away, or none, and nothing launches after that. Build 4 has that to answer.
+twice, a weak one about once. A strong pilot has every bay of the rival's down in about two and a half minutes: one or two groups
+of its last twelve get away, or none, and nothing launches after that. Build 4 has that to answer.
 
 **The step** (§10): three runs each in turn on one loaded machine, 18 a side out: **1.48 to 1.53 times the prism's**, build 2 1.63 to
 1.75. Little of that is a saving: the test's battle now fills its field at about 1:07, not 2:11, with other ships about. Over eight
@@ -415,10 +415,11 @@ Rulings, and where it leaves the design:
   stand (counted as they are, not ten seconds late): with none they would never leave. A side sending them may have 18 out for it.
 - **Two bombers least** counts the ships that break parts, not a run's or a raid's darts. With only two out, the last four
   places are kept for the next run, so it need not wait for room. With no other attack left aboard, one of the last twelve's goes
-  early, and the rest stay; that is not `RESERVES OUT`. If the half rule holds every attack back, the next best job goes. **With no
-  bay left nothing launches** (§6), so bombers can then go to zero: a strong pilot's rival has none for the last two minutes.
-- **The Aegis or Tether** goes with a bombing run after 1:00, or with the next group while a run is out. That group waits up to 15 s
-  for room for it. The Hegemony's leaves at about 1:01, the Compact's anywhere from 1:01 to 4:20, since it has less room.
+  early, and the rest stay; that is not `RESERVES OUT`. If the half rule holds every attack back, the next best job goes. **Bombers
+  can still go to zero two ways**: with no bay left nothing launches (§6; a strong pilot's rival has none for the last two minutes),
+  and with every ship that breaks parts lost there is none to send (a weak pilot's rival, now and then, near the end).
+- **The Aegis or Tether** goes with a bombing run after 1:00, or with the next group while a run is out. The groups
+  wait for room for it, 15 s in all, then go without. The Hegemony's leaves at about 1:01, the Compact's anywhere from 1:01 to 4:20, since it has less room.
 - **You, owed a hunt, count as three breakers** in the interceptors' score, so the group comes soon, and not before all else; only a
   whole group of three hunts. It holds you until it is shot at, like any goal, and turns back to hunting their bombers while you are docked.
 - **It sends nothing** when no job scores above zero, and thinks again half a second later. A gun gone dark counts neither shut nor open.

@@ -153,6 +153,9 @@ test(`${HUNT_PARTS} of its parts broken by you within ${HUNT_WITHIN} s and its n
   const one = [{ job: 'interceptors', last: false, mended: true, ships: [{ job: 'interceptors', kind: 'hunt' }] }];
   assert.equal(send(c, { groups: one, out: flying }).hunts, false, 'not by one repaired ship');
   assert.equal(c.hunt, true, 'and still owed');
+  const quiet = commander('compact', { heavy: 0 });
+  quiet.hunt = true;
+  assert.equal(send(quiet, { groups: one, out: out({ swarm: 4, bombing: 4, breakers: 2, interceptors: 1 }, 4) }), null, 'nor is one sent for it');
 });
 
 test(`its side's own warship goes with a bombing run after ${NAVY_AFTER} s, or with the next group while one is out, one at a time; they wait ${NAVY_WAIT} s at most for room for it, and not at all when the bombers have run out`, () => {

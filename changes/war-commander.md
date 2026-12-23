@@ -2,7 +2,7 @@
 
 - **Each capital in a fleet battle has a commander.** It looks at the fight and picks the next group to launch: interceptors
   when bombers are out, breakers when the other capital is shielded, guards when it is under attack itself. What it sees is ten
-  seconds old, so it can be fooled. It keeps some bombers out for as long as it has a bay to launch from. The Hegemony attacks first; the Compact answers.
+  seconds old, so it can be fooled. It keeps some bombers out for as long as it has any left and a bay to launch from. The Hegemony attacks first; the Compact answers.
 - **Break three parts of the enemy capital within thirty seconds and it sends interceptors after you.**
 - **The message list says what is coming:** `ENEMY BOMBERS AWAY`, `BREAKERS INBOUND`, `RAIDERS AT OUR BAYS`,
   `INTERCEPTORS AFTER YOU`.

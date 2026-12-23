@@ -93,9 +93,11 @@ export function broke(c, now) {
   c.hunt = true;
 }
 
-/** What each job is worth to commander `c` (the design, §4's table), by what it `saw`, less for each of its `own` out. */
+/** What each of their bombers, breakers and raiders is worth to the interceptors; you, owed a hunt, are worth HUNT_PARTS of them. */
+const HUNTED = 0.5;
+/** What each job is worth to a commander (the design, §4's table), by what it `saw`, less for each of its `own` out. */
 const WORTH = Object.freeze({
-  interceptors: (saw, own, now, c) => 0.5 * (saw.heavy + (c.hunt ? HUNT_PARTS : 0)) - 0.3 * own, // you, owed a hunt, as so many breakers
+  interceptors: (saw, own) => HUNTED * saw.heavy - 0.3 * own,
   swarm: (saw, own) => 1.5 - 0.3 * own,
   bombing: (saw, own) => 1.6 + 1.2 * (1 - shutShare(saw)) - 0.22 * own - 0.1 * saw.hunters,
   breakers: (saw, own) => 2 * shutShare(saw) - 0.6 * own,
@@ -105,7 +107,7 @@ const WORTH = Object.freeze({
 const shutShare = (saw) => saw.shut / Math.max(1, saw.shut + saw.open);
 
 /** What job `job` scores with commander `c` at `now`, `own` of its ships out. */
-export const scoreOf = (c, job, own, now) => WORTH[job](c.seen[0], own, now, c) + (c.temper[job] ?? 0);
+export const scoreOf = (c, job, own, now) => WORTH[job](c.seen[0], own, now) + (c.temper[job] ?? 0);
 
 /**
  * Whether commander `c`, `bays` of its own standing now, spends its last twelve: with its last bays going; else past the
@@ -133,8 +135,10 @@ export function order(c, now, groups, out, room, bays) {
     && (out[g.job] ?? 0) + same + g.ships.length <= Math.max(JOB_LEAST, (out.all + more + g.ships.length) / 2);
   /** Whether the side's own warship, aboard and due, goes with `g`: a bombing run, or the next group while one is out. */
   const joins = (g) => navy !== undefined && (g.job === 'bombing' || out.bombing > 0);
+  /** Whether `g` is a hunt owed to you: a whole group of interceptors. */
+  const hunting = (g) => c.hunt && g.job === 'interceptors' && g.ships.length === JOBS.interceptors.length;
   const send = (group) => {
-    const hunts = c.hunt && group.job === 'interceptors' && group.ships.length === JOBS.interceptors.length, along = [];
+    const hunts = hunting(group), along = [];
     if (hunts) c.hunt = false;
     let more = group.ships.length;
     for (const g of groups) {
@@ -165,7 +169,7 @@ export function order(c, now, groups, out, room, bays) {
       c.waited ??= now;
       if (now - c.waited < NAVY_WAIT) continue;
     }
-    const worth = scoreOf(c, job, out[job] ?? 0, now);
+    const worth = scoreOf(c, job, out[job] ?? 0, now) + (hunting(g) ? HUNTED * HUNT_PARTS : 0);
     if (g.last && !best?.last) [best, most] = [g, worth]; // the last twelve, let go, leave before any other
     else if (worth > most) [best, most] = [g, worth];
   }

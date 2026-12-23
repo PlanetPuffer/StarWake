@@ -315,6 +315,25 @@ test(`with ${LAST_BAYS} of its bays left a side spends its last twelve before th
   assert.ok(most[ours.id] <= FLEET_OUT, `${most[ours.id]} out`);
 });
 
+test(`a side with its field full spends its last twelve as its bays go too, and has room for them`, () => {
+  const sim = opened({ side: 'hegemony', rival: 'compact' }), { theirs } = capitalsOf(sim), told = [];
+  const whole = (seconds) => {
+    for (let i = 0; i < seconds / DT; i++) {
+      for (const e of fleetOf(sim, theirs)) e.dmg.hull = e.dmg.hullMax = 1e6; // none lost, none home for repairs
+      fly(sim, DT, (ev) => { if (ev.type === 'reservesOut') told.push(ev.id); });
+    }
+  };
+  const stays = () => fleetOf(sim, theirs).filter((e) => !e.dock).length === FLEET_OUT;
+  for (let i = 0; i < 200 / DT && !stays(); i++) fly(sim, DT);
+  whole(1);
+  assert.ok(stays(), 'its field full');
+  for (const p of theirs.parts.filter((x) => x.role === 'emitter')) breakPart(sim, p);
+  const bays = theirs.parts.filter((p) => p.role === 'bay');
+  for (const p of bays) if (bays.filter((b) => b.alive).length > LAST_BAYS) breakPart(sim, p);
+  whole(40);
+  assert.deepEqual(told, [theirs.id]);
+});
+
 /** One shot of `source`'s (a fleet ship, or null for yours) of `damage` that meets `ship` this step; what it took of its hull and shield. */
 function struck(sim, ship, source, damage) {
   const up = ship.mount?.up ?? new Vector3(0, 1, 0), pos = ship.flight.position.clone().addScaledVector(up, ship.radius + 4);

@@ -6212,7 +6212,7 @@ export function createSim({
     if ((fleet.gap -= dt) > 1e-9) return;
     fleet.gap = 0;
     const standing = fleet.bays.filter((b) => b.part.alive), room = Math.min(fleet.most - fleet.out, fieldMax - freeEnemies() - fleets.reduce((n, f) => n + leaving(f), 0));
-    if (standing.length === 0 || room <= 0) return;
+    if (standing.length === 0) return;
     const out = { all: fleet.out, heavy: 0 }, { commander, cap } = fleet;
     for (const e of sim.enemies) {
       if (!e.alive || e.carrier !== cap.id) continue;
