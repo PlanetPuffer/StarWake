@@ -6,6 +6,7 @@
 // human hands: read the comparisons, not the seconds. Their hull is refilled, so every flight runs its length.
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
+import { BROOD_KINDS, STAGE_FOOD, starterBrood } from '../src/sim/brood.js';
 import { newWar } from '../src/sim/campaign.js';
 import { leadTarget, targetable } from '../src/sim/ai.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
@@ -112,18 +113,25 @@ export function matesAt(side, tier, n, seed = 8) {
   return squadronFor({ ...campaign, rosters: { ...campaign.rosters, [side]: roster }, squadron: { ...campaign.squadron, [side]: roster.map((p) => p.id) } }, side, perks);
 }
 
+/** `n` creatures of the brood at the stage a squadron `tier` stands for, as a run carries them, cycling the kinds from `seed`'s. */
+export function broodAt(tier, n, seed = 8) {
+  const starter = starterBrood(seed), xp = { rookie: 0, regular: STAGE_FOOD.grown, veteran: STAGE_FOOD.elder }[tier];
+  const members = Array.from({ length: n }, (_, i) => ({ ...starter[(seed + i) % BROOD_KINDS.length], id: `brood${i + 1}`, xp, picked: true }));
+  return { members, slots: n };
+}
+
 /**
  * The sim of flySquadron's sector, flown for `side` in sector `number` with `hull` (a ship id) and loadout at `level`, nothing run.
  * `capital`: the design of your side's capital in it, when it has one.
  */
-export function squadronSim({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', level = 3, seed = 1, roster = seed, capital = null, hull = 'wayfarer' } = {}) {
+export function squadronSim({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', level = 3, seed = 1, roster = seed, capital = null, hull = 'wayfarer', brood = 0 } = {}) {
   const rival = SIDE_IDS.find((s) => s !== side), item = (id) => ({ id, level });
   const tracks = Object.fromEntries(trackIds(hull).map((t) => [t, level]));
   const start = startingProgress(seed);
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks } } }, hull);
   const mix = wing > 0 ? Object.freeze({ kind: 'squadron', role: 'attack', wing, ...(capital && { capital }) }) : Object.freeze({ kind: 'solo' });
   const run = {
-    ...createRun(seed, [], 'wayfarer', side, {}, 0, [], wing > 0 ? matesAt(side, tier, mates, roster) : []),
+    ...createRun(seed, [], 'wayfarer', side, {}, 0, [], wing > 0 ? matesAt(side, tier, mates, roster) : [], '', null, brood > 0 ? broodAt(tier, brood, roster) : null),
     sector: number, boss: null, planet: false, twist: null, territory: fillTerritory('rival1', side, rival), mix,
   };
   const sim = createSim({ ...sectorOptions(run), ship, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }) });
@@ -136,8 +144,8 @@ export function squadronSim({ side = 'compact', number = 8, wing = 4, mates = wi
  * `seconds`: `{ clear (seconds, or null), wave (the last begun, from 0), you, wing (kills), onTarget (the share of the
  * time the pilot had a foe lined up while one was out), lost (mates shot down) }`.
  */
-export function flySquadron({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', hands = 'average', seed = 1, roster = seed, seconds = 300 } = {}) {
-  const sim = squadronSim({ side, number, wing, mates, tier, level: levelOf(hands), seed, roster });
+export function flySquadron({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', hands = 'average', seed = 1, roster = seed, seconds = 300, brood = 0 } = {}) {
+  const sim = squadronSim({ side, number, wing, mates, tier, level: levelOf(hands), seed, roster, brood });
   const fly = PILOTS[hands](seed), p = sim.player;
   const out = { clear: null, wave: 0, you: 0, wing: 0, onTarget: 0, lost: 0 };
   let on = 0, busy = 0;
@@ -151,6 +159,7 @@ export function flySquadron({ side = 'compact', number = 8, wing = 4, mates = wi
       else if (ev.type === 'wingDown') out.lost++;
     }
   }
+  out.lost += sim.brood?.fell.length ?? 0; // a creature's fall sends no wingDown
   out.wave = sim.waveIndex;
   out.onTarget = busy ? on / busy : 0;
   out.clear = sim.cleared ? sim.time : null;

@@ -110,7 +110,7 @@ const byTier = (progress, tier) => roster(progress).find((p) => tierOf(p.xp) ===
 
 test("the War tab's pages: the Front, and the Squadron with how many of its slots fly", () => {
   assert.deepEqual(warPages(flying()), [{ id: 'front', title: 'Front', count: null }, { id: 'squadron', title: 'Squadron', count: '2/2' }]);
-  assert.deepEqual(warPages({ ...flying(), side: 'bloom' }).map((p) => p.count), [null, null], 'the Bloom has no squadron');
+  assert.deepEqual(warPages({ ...flying(), side: 'bloom' })[1], { id: 'squadron', title: 'Brood', count: '2/2' }, 'the Bloom flies its brood there');
 });
 
 /** `progress` with its Compact pilot `p` (by id) replaced. */
@@ -251,7 +251,7 @@ test('run out of credits on the Squadron page and the focus stays on the button 
   assert.equal(document.activeElement, buy(), 'focus kept');
 });
 
-test('mid-run the upgrades are shown and not sold; the Bloom has no squadron page to buy on', () => {
+test('mid-run the upgrades are shown and not sold; the Brood page has nothing to buy', () => {
   const mid = squadDock(rich(flying()), { midRun: true });
   mid.root.querySelectorAll('.squad-pick').find((b) => b.dataset.id === byTier(mid.progress, 'rookie').id).click();
   const buys = mid.root.querySelector('#squad-detail').querySelectorAll('.hcard-buy');
@@ -259,7 +259,7 @@ test('mid-run the upgrades are shown and not sold; the Bloom has no squadron pag
   buys[1].click();
   assert.deepEqual(mid.bought, [], 'nothing asked mid-run');
   const bloom = squadDock({ ...rich(flying()), side: 'bloom' });
-  assert.match(bloom.root.querySelector('.war-squadron').textContent, /Fly for a side at war/);
-  assert.equal(bloom.root.querySelectorAll('.squad-row').length, 0);
-  assert.equal(bloom.root.querySelector('#squad-detail'), null);
+  assert.match(bloom.root.querySelector('.war-squadron').textContent, /^Brood · 2 slots/);
+  assert.equal(bloom.root.querySelectorAll('.squad-row').length, 3);
+  assert.equal(bloom.root.querySelector('#squad-detail').querySelectorAll('.hcard-buy').length, 0);
 });

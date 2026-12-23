@@ -326,8 +326,8 @@ export const ITEMS = {
     kind: 'ability', side: 'bloom', rank: 3, name: 'Regrow',
     blurb: 'Your flesh knits over your wounds at once: a share of your hull grows back, the hull beneath first, then the flesh over it. Not the shield.',
     base: { duration: 0 },
-    l1: { heal: 0.2, cooldown: 70 },
-    l5: { heal: 0.25, cooldown: 60 },
+    l1: { heal: 0.17, cooldown: 70 },
+    l5: { heal: 0.2, cooldown: 60 },
   },
   acidspit: {
     kind: 'ability', damageKind: 'acid', side: 'bloom', rank: 4, name: 'Acid spit',

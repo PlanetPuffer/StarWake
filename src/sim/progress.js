@@ -5,6 +5,7 @@
 // carries. The sim is armed from the flown ship's record and its loadout combined, so a stale or sandbox loadout can
 // never arm more than you own. A saved record may come from an older build or be garbage, so mergeProgress and
 // mergeLoadouts repair it field by field, as mergeLoadout does.
+import { mergeBrood } from './brood.js';
 import { ABILITY_IDS, CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites, mergeSideDefeats } from './encounters.js';
@@ -242,6 +243,7 @@ export function resetProgress(progress, shipSeed) {
     side: progress.side, standing: structuredClone(progress.standing), war: unboughtWar(structuredClone(progress.war)),
     defeated: { ...progress.defeated }, elites: { ...progress.elites }, sideDefeats: structuredClone(progress.sideDefeats),
     battlesWon: { ...progress.battlesWon }, heard: progress.heard,
+    ...(progress.brood && { brood: structuredClone(progress.brood) }), // a Bloom pilot's creatures (see brood.js)
   };
 }
 
@@ -408,6 +410,8 @@ export function mergeProgress(saved, shipSeed) {
     battlesWon: mergeBattlesWon(src.battlesWon),
     heard: mergeHeard(src.heard),
   };
+  const brood = mergeBrood(src.brood, seed); // none until a Bloom pilot has flown or picked one
+  if (brood) merged.brood = brood;
   if (!flyable(merged, merged.ship)) merged.ship = 'wayfarer';
   return merged;
 }

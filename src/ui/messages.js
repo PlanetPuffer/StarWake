@@ -600,6 +600,7 @@ export function messageFor(ev, sim) {
       return { news: ev.name ? news('bad', downText(ev))
         : news('bad', wingmenDown([ev.callsign]), { key: 'wingmen', value: ev.callsign, join: wingmenDown }) };
     case 'callout': return callout(ev);
+    case 'brood': return { news: news(ev.what === 'down' ? 'bad' : 'plain', ev.text) }; // your creatures do not speak: what they do is news
     default: return null;
   }
 }

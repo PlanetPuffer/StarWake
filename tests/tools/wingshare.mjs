@@ -2,12 +2,14 @@
 // §2), flown by tests/handskit.js's scripted pilots, for tuning what the wing does; tests/winghelps.test.js holds the
 // terms and stays the authority.
 //
-//   node tests/tools/wingshare.mjs [<hands>,...] [--sectors 5,8,12] [--sides compact,hegemony] [--tier regular] [--mates 4] [--wing 4] [--seeds 3] [--seconds 300] [--roster n]
+//   node tests/tools/wingshare.mjs [<hands>,...] [--sectors 5,8,12] [--sides compact,hegemony] [--tier regular] [--mates 4] [--wing 4] [--seeds 3] [--seconds 300] [--roster n] [--brood n]
 //   e.g. node tests/tools/wingshare.mjs average,good --seeds 12
 //
 // Hands: idle, nothing (fires at nothing), trigger (still, the trigger held), average, good. --wing 0 flies it
 // alone; --roster flies one campaign's mates in every seed (each seed its own by default: who they are moves the figures
 // a lot; the design's §1 flew campaign 8's).
+// --sides bloom flies a Bloom pilot's sector (no squadron) with --brood creatures, at the stage --tier stands for
+// (rookie hatchlings, regular grown, veteran elders).
 // Each row: the seconds each seed took ('-' past --seconds, with the wave it was on), the kills yours and the wing's, the
 // pilot's time on target, and the mates shot down a flight. Another checkout's sim: run that checkout's copy of this.
 import { flySquadron } from '../handskit.js';
@@ -17,9 +19,9 @@ const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1]
 const hands = (args[0] && !args[0].startsWith('--') ? args[0] : 'idle,average,good').split(',');
 const sectors = option('--sectors', '5,8,12').split(',').map(Number), sides = option('--sides', 'compact').split(',');
 const tier = option('--tier', 'regular'), wing = Number(option('--wing', 4)), mates = Number(option('--mates', wing));
-const seeds = Array.from({ length: Number(option('--seeds', 3)) }, (_, i) => i + 1), seconds = Number(option('--seconds', 300));
+const seeds = Array.from({ length: Number(option('--seeds', 3)) }, (_, i) => i + 1), seconds = Number(option('--seconds', 300)), brood = Number(option('--brood', 0));
 for (const side of sides) for (const h of hands) for (const number of sectors) {
-  const flown = seeds.map((seed) => flySquadron({ side, number, wing, mates, tier, hands: h, seed, seconds, roster: Number(option('--roster', seed)) }));
+  const flown = seeds.map((seed) => flySquadron({ side, number, wing: side === 'bloom' ? 0 : wing, mates, brood: side === 'bloom' ? brood : 0, tier, hands: h, seed, seconds, roster: Number(option('--roster', seed)) }));
   const you = flown.reduce((n, r) => n + r.you, 0), theirs = flown.reduce((n, r) => n + r.wing, 0), all = Math.max(1, you + theirs);
   const times = flown.map((r) => (r.clear === null ? `-(w${r.wave + 1})` : r.clear.toFixed(0))).join(' ');
   const mean = (k) => flown.reduce((n, r) => n + r[k], 0) / flown.length;

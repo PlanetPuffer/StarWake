@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { BREATH, columnState } from '../sim/finisher.js';
 import { HEART } from '../gen/hiveplan.js';
 import { ROLE_RADIUS } from '../gen/shipplan.js';
+import { SKIN_NORMAL, SKIN_PARS, cells, noise } from './flesh.js';
 import { WINDOW_DROP, WINDOW_RUNS, bridgePieces, deckPieces, hash, painted } from './hivewreck.js';
 
 /** How far out and in the flesh's surface goes from its solid's, as shares of its radius: the bulges and the creases. */
@@ -21,26 +22,6 @@ const BREATHE = 1.7, BREATHE_RATE = 0.8;
 const VEIN = 0.12, THROAT = 0.3, SPOT = 0.4;
 /** The mouth's middle. */
 const MOUTH_Y = -30;
-
-/** Smooth noise on a lattice of `hash`, wrapping in `a` every `wrap`. */
-function noise(a, b, wrap) {
-  const i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v);
-  const at = (x, y) => hash(((x % wrap) + wrap) % wrap, y);
-  return (at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - t) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * t;
-}
-
-/** Cells at (a, b), wrapping in `a`: how near the crease between two (0 mid-cell to 1 on it) and the cell's own number. */
-function cells(a, b, wrap) {
-  const i = Math.floor(a), j = Math.floor(b);
-  let first = 9, second = 9, own = 0;
-  for (let x = i - 1; x <= i + 1; x++) for (let y = j - 1; y <= j + 1; y++) {
-    const w = ((x % wrap) + wrap) % wrap;
-    const d = Math.hypot(a - x - 0.15 - 0.7 * hash(w, y), b - y - 0.15 - 0.7 * hash(y, w + 7));
-    if (d < first) { second = first; first = d; own = hash(w + 3, y + 5); }
-    else if (d < second) second = d;
-  }
-  return { crease: 1 - THREE.MathUtils.smoothstep(second - first, 0, 0.26), own, dome: Math.max(0, 1 - first) };
-}
 
 /** The flesh of cylinder `spec` at `angle` round it and `z` along the ship: its radius there and what marks it. */
 function fleshAt(spec, angle, z) {
@@ -382,15 +363,6 @@ function breathe(shader, uniform) {
     .replace('#include <begin_vertex>', BREATH_VERTEX);
 }
 
-/** Fine skin, per pixel: mottling, pores and wrinkles that catch the light, gone where a pixel spans them. */
-const SKIN_PARS = `
-float hiveHash( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
-float hiveNoise( vec3 x ) {
-  vec3 i = floor( x ), f = fract( x );
-  f = f * f * ( 3.0 - 2.0 * f );
-  return mix( mix( mix( hiveHash( i ), hiveHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( hiveHash( i + vec3( 0, 1, 0 ) ), hiveHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
-    mix( mix( hiveHash( i + vec3( 0, 0, 1 ) ), hiveHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( hiveHash( i + vec3( 0, 1, 1 ) ), hiveHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
-}`;
 const SKIN_COLOR = `
   {
     float near = 1.0 - smoothstep( 0.35, 1.3, length( fwidth( vShipAt ) ) );
@@ -398,13 +370,6 @@ const SKIN_COLOR = `
     float pore = smoothstep( 0.7, 0.9, hiveNoise( vShipAt * 0.8 + broad * 3.0 ) ) * smoothstep( 0.4, 0.7, broad );
     diffuseColor.rgb *= ( 0.8 + 0.4 * broad ) * mix( 1.0, ( 0.82 + 0.36 * fine ) * ( 1.0 - 0.28 * pore ), near );
     hiveRidge = ( 0.34 * fine - 0.25 * pore ) * near;
-  }`;
-const SKIN_NORMAL = `#include <normal_fragment_maps>
-  {
-    vec3 sx = dFdx( -vViewPosition ), sy = dFdy( -vViewPosition );
-    vec3 r1 = cross( sy, normal ), r2 = cross( normal, sx );
-    float det = dot( sx, r1 );
-    normal = normalize( abs( det ) * normal - sign( det ) * ( dFdx( hiveRidge ) * r1 + dFdy( hiveRidge ) * r2 ) );
   }`;
 /** Wet round the mouth and down it: glossy there, leathery elsewhere. */
 const WET = `#include <roughnessmap_fragment>

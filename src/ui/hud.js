@@ -43,6 +43,7 @@ import { BOSS_NAMES, CAPITAL_NAMES, arrivalGoal, clock, createBoard, fitLog, lat
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
+import { BROOD_SIZE } from '../sim/brood.js';
 import { MAX_WING } from '../sim/wing.js';
 import { createBlips, createLinks, radarBlips, radarLinks } from './radarmodel.js';
 import { createRadar } from './radar.js';
@@ -1529,7 +1530,7 @@ export function createHud(root) {
   }));
   // Each wingman: an open azure chevron over it with its callsign in view (an elite's doubled), an azure edge arrow
   // out of it. Its kit is the roster's, never over the ship.
-  const wingMarks = Array.from({ length: MAX_WING }, () => {
+  const wingMarks = Array.from({ length: MAX_WING + BROOD_SIZE }, () => { // a brood flies beside a beacon's wing
     const mark = svg('g', { class: 'wing-mark' }, overlay);
     svg('polyline', { points: '-8,-4 0,4 8,-4' }, mark);
     const second = svg('polyline', { points: '-8,-9 0,-1 8,-9' }, mark);
