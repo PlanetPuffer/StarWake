@@ -1891,8 +1891,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The Ironclad (side ships PR 3)
 
-- The turrets' and shells' aim error (`FLANK.spread`, 7° and 12°) is what keeps their share down: the slugs land one to
-  three per cent of their full fire in the sim, so they read as suppressing fire more than as hits.
+- The turrets' and shells' aim error (`FLANK.spread`, 7° and 12°) is what keeps their share down: the slugs land at most
+  four per cent of their full fire in the sim, so they read as suppressing fire more than as hits.
 - With weak hands the batteries land up to half of the damage or a little over (squadron duel; no wingmen, sector 12).
 - The scripted pilot can circle a minelayer for a whole fight without lining it up, the Ironclad's slower turn more than
   the Wayfarer's; clear times in `tests/tools/sideships.mjs sim` are medians for it.

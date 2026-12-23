@@ -8,18 +8,17 @@ import { Quaternion, Vector3 } from 'three';
 import { leadTarget } from './ai.js';
 import { ON_AIM, barrel, pivotPoint, restOf, turnPivot } from './pivots.js';
 import { yoursToAnswer } from './parley.js';
-import { closedBy, facing, hurtable } from './targeting.js';
+import { closedBy, facing, hurtable, sealed } from './targeting.js';
 
 const DEG = Math.PI / 180;
 
 /**
- * The turrets' numbers (the design's damage was 16 a slug and 45 a shell, with no spread: see the design's "Built"): slugs a second (`rate`), a slug's `damage` (the Mounts track on it, and the ship's perks) and
- * `speed`, their `reach` (to a target's hull), the cone, in degrees, a slug leaves the barrel in (`spread`: a turret
- * leads its target with no hand's error, so without it they land far more than the model gives them; set from the sim,
- * see the design's "Built"), how often each picks again (`think`), where a muzzle sits out along the barrel (`muzzle`,
- * times the ship's radius) and the broadside: a shell's `damage`, `blast` and `speed`, the seconds between a turret's
- * shells (`gap`), how near an enemy must come to set it off (`reach`), its own `spread`, and how near a shell must pass
- * an enemy to burst (`fuse`).
+ * The turrets' numbers (the design's damage was 16 a slug and 45 a shell, with no spread: see the design's "Built"):
+ * slugs a second (`rate`), a slug's `damage` (the Mounts track and the ship's perks on it) and `speed`, their `reach`
+ * (to a target's hull), the cone in degrees a slug leaves the barrel in (`spread`), how often each picks again
+ * (`think`) and where a muzzle sits out along the barrel (`muzzle`, times the ship's radius). The broadside: a shell's
+ * `damage`, `blast` and `speed`, the seconds between a turret's shells (`gap`), how near an enemy must come to set it
+ * off (`reach`), its own `spread` and how near a shell must pass an enemy to burst (`fuse`).
  */
 export const FLANK = { // not frozen: tests/tools/sideships.mjs tries other numbers
   rate: 1.5, damage: 10, speed: 700, reach: 600, spread: 7, think: 0.25, muzzle: 0.16,
@@ -59,9 +58,10 @@ function inArc(spec, quaternion, to) {
 
 /**
  * The batteries of `sim`'s player, drawing their spread from `rng`. `spread(dir, degrees, rng, out)` is the world's
- * cone, `hidden(point)` whether nothing is seen there (a storm), `bolt` a slug's `{ life, radius }`, `emit` takes events.
+ * cone, `hidden(point)` whether nothing is seen there (a storm), `reaches(from, e)` whether a shot from there can reach
+ * it, `bolt` a slug's `{ life, radius }`, `emit` takes events.
  */
-export function createBatteries(sim, { rng, spread, hidden, bolt, emit }) {
+export function createBatteries(sim, { rng, spread, hidden, reaches, bolt, emit }) {
   const state = sim.batteries, p = sim.player;
   let fitted = null; // the ship they are worked for: another, and they start afresh
 
@@ -72,7 +72,7 @@ export function createBatteries(sim, { rng, spread, hidden, bolt, emit }) {
 
   /** Whether the batteries may fire on `e` from `from`: yours to hurt now, not one to leave to your own hand. */
   const takes = (e, from) => e.alive && !e.friendly && e.latch?.host !== p && !sim.parley.single && !yoursToAnswer(sim, e)
-    && hurtable(sim, e) && !closedBy(sim, e) && facing(e, from) && !hidden(e.flight.position);
+    && hurtable(sim, e) && !closedBy(sim, e) && !sealed(sim, e) && facing(e, from) && !hidden(e.flight.position);
 
   /** How far mount `k`'s centre at `from` is from `e`'s hull, when `e` lies in its arc within `reach` of it; else Infinity. */
   function distance(k, from, e, reach) {
@@ -81,13 +81,13 @@ export function createBatteries(sim, { rng, spread, hidden, bolt, emit }) {
     return d <= reach && inArc(p.plan.pivots[k], p.flight.quaternion, _want) && takes(e, from) ? d : Infinity;
   }
 
-  /** Your target if mount `k` can fire on it within `reach`, else the nearest enemy it can, else null. */
+  /** Your target if mount `k` can fire on it within `reach`, else the nearest enemy it can, else null; a shot can reach it. */
   function pick(k, from, reach) {
-    if (p.target && distance(k, from, p.target, reach) < Infinity) return p.target;
+    if (p.target && distance(k, from, p.target, reach) < Infinity && reaches(from, p.target)) return p.target;
     let best = null, near = Infinity;
     for (const e of sim.enemies) {
       const d = e.alive ? distance(k, from, e, reach) : Infinity;
-      if (d < near) [best, near] = [e, d];
+      if (d < near && reaches(from, e)) [best, near] = [e, d]; // the sight is looked at last: it costs most
     }
     return best;
   }
@@ -172,7 +172,10 @@ export function createBatteries(sim, { rng, spread, hidden, bolt, emit }) {
       for (let side = 0; side < 2; side++) {
         const f = state.flanks[side];
         f.load = Math.min(1, f.load + dt / volley.reload);
-        if (hold) continue;
+        if (hold) {
+          f.shells = 0; // a volley cut short is over: nothing of it goes off later
+          continue;
+        }
         if (!f.shells) {
           if (f.load < 1 || (f.next -= dt) > 0) continue;
           f.next = FLANK.think;
@@ -187,7 +190,9 @@ export function createBatteries(sim, { rng, spread, hidden, bolt, emit }) {
         f.shells--;
         for (let k = 0; k < count; k++) {
           if (flankOf(p.plan.pivots[k]) !== side) continue;
-          const at = f.target && takes(f.target, pivotPoint(p, k, _from)) ? f.target : pick(k, _from, FLANK.volley.reach);
+          pivotPoint(p, k, _from);
+          const held = f.target && takes(f.target, _from) && inArc(p.plan.pivots[k], p.flight.quaternion, _want.copy(f.target.flight.position).sub(_from));
+          const at = held ? f.target : pick(k, _from, FLANK.volley.reach) ?? f.target; // gone from its arc: whoever is in it
           shell(k, at, FLANK.volley.damage * stats.damage);
         }
         if (!f.shells) f.next = 0;

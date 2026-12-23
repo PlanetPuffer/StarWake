@@ -158,9 +158,9 @@ test("the HUD's drone pips: one a drone, unlit while lost, only on the Shepherd"
   assert.equal(packPips({ ship: shipStats(pilot(), 'wayfarer'), pack: sim.pack }), null);
 });
 
-// The bands are held with no perks by curve.test.js and squadbands.js (their `flownBy`), and with each choice of a side
-// ship's perks here.
-test('every band holds for the Ironclad with each of its eight perk choices', (t) => {
+// The bands are held with no perks by curve.test.js and squadbands.js (their `flownBy`), and the wave bands with each
+// choice of a side ship's perks here.
+test('every wave band holds for the Ironclad with each of its eight perk choices', (t) => {
   for (const perks of PERK_CHOICES) {
     const { worst, least, holds } = figures('hegemony', 'ironclad', SHIPS.ironclad.rank, perks);
     const broken = [...Object.entries(worst).filter(([, [v]]) => v > 1), ...Object.entries(least).filter(([, [v]]) => v < 1)];

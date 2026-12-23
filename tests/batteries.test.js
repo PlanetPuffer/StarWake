@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { startingProgress, shipStats } from '../src/sim/progress.js';
 import { FLANK, TURRET_SOURCE, flankOf } from '../src/sim/batteries.js';
+import { createDome } from '../src/sim/domes.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
@@ -173,4 +174,88 @@ test('the same fight gives the same shots', () => {
     return out.slugs.map((s) => s.vel.toArray());
   };
   assert.deepEqual(fly(), fly());
+});
+
+test('a shut thing and one latched on your hull are left alone', () => {
+  const cases = {
+    jammed: (sim, dart) => { dart.jam = 9; },
+    domed: (sim, dart) => { sim.domes.splice(0, sim.domes.length, createDome(dart.flight.position.clone(), 80, [{ id: dart.id }])); },
+    latched: (sim, dart) => { dart.latch ??= { host: sim.player, offset: new Vector3(3, 0, 0) }; },
+  };
+  for (const [name, mark] of Object.entries(cases)) {
+    const sim = ironclad(), out = fired(sim);
+    const { dart, hold } = held(sim, 90, 250);
+    mark(sim, dart);
+    for (const f of sim.batteries.flanks) f.load = 1;
+    run(sim, 2, () => { const c = hold()(); mark(sim, dart); return c; });
+    assert.equal(out.slugs.length + out.shells.length, 0, name);
+  }
+});
+
+test('nothing is fired at what a body hides', () => {
+  const sim = ironclad(), out = fired(sim);
+  const { dart, hold } = held(sim, 90, 300);
+  const between = () => sim.player.flight.position.clone().lerp(dart.flight.position, 0.5);
+  const body = { pos: between(), radius: 40 };
+  sim.bodies.push(body);
+  run(sim, 3, () => (body.pos.copy(between()), hold()()));
+  assert.equal(out.slugs.length + out.shells.length, 0);
+});
+
+test('a slug or shell already flying does not hurt a ship that is yours to answer', () => {
+  for (const [source, hurt] of [[TURRET_SOURCE, false], [-1, true]]) {
+    const sim = ironclad();
+    const { dart, hold } = held(sim, 0, 200); // dead ahead: no turret bears on it
+    dart.terms = 'quarter';
+    const at = dart.flight.position.clone(), from = sim.player.flight.position.clone().lerp(at, 0.8);
+    sim.projectiles.spawn({ pos: from, vel: at.clone().sub(from).setLength(400), damage: 50, owner: 'player', life: 1, radius: 1, source });
+    run(sim, 0.5, hold());
+    assert.equal(dart.dmg.hull < 1e5, hurt, `source ${source}`);
+  }
+});
+
+test('arriving holds fire, a volley cut short is over, and another ship starts afresh', () => {
+  const coming = ironclad(), none = fired(coming);
+  const arriving = held(coming, 90, 250);
+  coming.step(DT, controls(coming)); // fitted, so the loads below stay
+  for (const f of coming.batteries.flanks) f.load = 1;
+  run(coming, 1, () => { coming.player.arrival = 1; return arriving.hold()(); });
+  assert.equal(none.slugs.length + none.shells.length, 0);
+  const sim = ironclad(), out = fired(sim);
+  const { hold } = held(sim, 90, 250);
+  sim.step(DT, controls(sim));
+  for (const f of sim.batteries.flanks) f.load = 1;
+  run(sim, FLANK.think + 0.05, hold());
+  const fired1 = out.shells.length;
+  assert.ok(fired1 >= 1 && fired1 < 3, `${fired1}`);
+  run(sim, 1, () => { sim.player.arrival = 1; return hold()(); });
+  sim.player.arrival = 0;
+  run(sim, 1, hold());
+  assert.equal(out.shells.length, fired1);
+  assert.ok(sim.batteries.flanks[1].load > 0.1);
+  sim.ship = { ...sim.ship };
+  sim.step(DT, hold()());
+  assert.ok(sim.batteries.flanks[1].load < 0.01);
+});
+
+test("a boss's hull is left alone while it is sealed", () => {
+  const shots = (seal) => {
+    const sim = ironclad(), out = fired(sim);
+    sim.invincible = true;
+    const f = sim.player.flight;
+    const abeam = () => rightOf(f.quaternion, new Vector3()).multiplyScalar(300).add(f.position);
+    const boss = sim.spawnBoss(abeam(), 'dreadnought');
+    run(sim, 3, () => {
+      for (const e of sim.enemies) if (e !== boss) e.alive = false; // its parts and escort gone: the hull alone
+      boss.flight.position.copy(abeam());
+      boss.flight.velocity.set(0, 0, 0);
+      boss.arrival = 0;
+      boss.dmg.shield = 0;
+      (boss.dmg.staying ??= {}).seal = seal;
+      return controls(sim);
+    });
+    return out.slugs.length + out.shells.length;
+  };
+  assert.ok(shots(0) > 0, 'open');
+  assert.equal(shots(9), 0, 'sealed');
 });

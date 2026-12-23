@@ -10,6 +10,7 @@ import { DT } from './simkit.js';
 import { createPack } from '../src/sim/pack.js';
 import { createBatteries } from '../src/sim/batteries.js';
 import { createRng } from '../src/core/rng.js';
+import { spreadDirection } from '../src/sim/world.js';
 
 const WAVE_SHARE = 0.65; // it reads 0.45 to 0.58
 
@@ -61,20 +62,23 @@ test(`a full pack costs under ${PACK_MS} ms a step in a squadron wave`, (t) => {
 // The Ironclad's batteries (§8): four turrets and both broadsides, under PACK_MS of a step, timed by itself over a
 // squadron wave's ships.
 test(`four turrets cost under ${PACK_MS} ms a step in a squadron wave`, (t) => {
-  const sim = squadronSim({ side: 'hegemony', number: 12, wing: 4, level: 5, seed: 7, hull: 'ironclad' });
+  const sim = squadronSim({ side: 'hegemony', number: 12, wing: 4, level: 5, seed: 7, hull: 'ironclad', perks: ['a'] }); // Twin mounts
   sim.invincible = true;
-  sim.ship.turrets.count = 4;
+  assert.equal(sim.player.plan.pivots.length, 4, 'two mounts a flank');
   for (let i = 0; i < 12 / DT; i++) {
     sim.step(DT, pilot(sim));
     sim.drainEvents();
   }
   const batteries = createBatteries(sim, {
-    rng: createRng(1), spread: (dir) => dir, hidden: () => false, bolt: { life: 1.6, radius: 0.6 }, emit: () => {},
+    rng: createRng(1), spread: spreadDirection, hidden: () => false, reaches: () => true, bolt: { life: 1.6, radius: 0.6 }, emit: () => {},
   });
   let best = Infinity;
   for (let k = 0; k < 5; k++) {
     const from = performance.now();
-    for (let i = 0; i < STEPS; i++) batteries.step(DT);
+    for (let i = 0; i < STEPS; i++) {
+      batteries.step(DT);
+      sim.projectiles.step(DT); // or the pool fills and later shots are never made
+    }
     best = Math.min(best, (performance.now() - from) / STEPS);
   }
   t.diagnostic(`${best.toFixed(4)} ms a step`);

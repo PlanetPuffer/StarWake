@@ -1,5 +1,7 @@
-// Every band of curve.test.js and squadbands.js for one ship of one side, over every kind of sector the side meets: the
-// side ships' perk choices are held with it (sideships.test.js), and tests/tools/sideships.mjs prints it.
+// The wave bands of curve.test.js and squadbands.js for one ship of one side, over every solo and squadron kind of
+// sector the side meets (not escort, defence, intercept, raid, the first border or named mates, which those files hold
+// with no perks only): the side ships' perk choices are held to them (sideships.test.js), and
+// tests/tools/sideships.mjs prints them.
 import { fillTerritory, BORDER_FROM } from '../src/sim/territory.js';
 import { SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';
@@ -23,7 +25,7 @@ const territoriesOf = (side) => {
 };
 const name = (h) => `${h.mix.kind === 'squadron' ? `${h.mix.role} ${h.mix.wing}${h.mix.capital ? ' +capital' : ''}` : 'solo'} ${h.territory.kind}`;
 const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
-/** The worst of each band figure for `ship` flown for `side` at `rank`, over every kind of sector the side meets. */
+/** The worst of each wave band figure for `ship` flown for `side` at `rank`, over every kind of sector the side meets. */
 export function figures(side, ship, rank, perks = []) {
   const lift = rankPerks(rank).allyElites;
   const stock = flying(ship, 1, 1, side, perks), maxed = flying(ship, 5, 1, side, perks), gunned = flying(ship, 5, 5, side, perks);
