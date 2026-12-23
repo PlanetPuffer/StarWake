@@ -199,6 +199,29 @@ export function masteryPanel(progress, id) {
   };
 }
 
+/** Why a side ship you own is not yours to fly now, as the Shop and the Loadout say it. */
+export const sideShipReason = (id) => `Fly for the ${SIDES[SHIPS[id].side].short} to fly it`;
+
+/**
+ * The ships the Loadout offers in place of `flown`: each you own, its `id`, `name` and `role`, whether it is the one
+ * `flying`, why it may not be flown now (`refused`, else null) and the sheet's numbers it has that differ from the
+ * flown one's (`differs`, each a label and value). Null mid-run (`midRun`), paused or aboard: the dock changes no ship
+ * then (aboard, the bay panel does, for a fee: see landing.js swapAboard).
+ */
+export function shipChoices(progress, flown, { midRun = false } = {}) {
+  if (midRun) return null;
+  const mine = shipStats(progress, flown);
+  return listedShips(progress).filter((id) => ownsShip(progress, id)).map((id) => {
+    const stats = shipStats(progress, id);
+    return {
+      id, name: SHIPS[id].name, role: SHIPS[id].role, flying: id === flown,
+      refused: flyable(progress, id) ? null : sideShipReason(id),
+      differs: SHEET_STATS.filter((row) => row.text(row.of(stats)) !== row.text(row.of(mine)))
+        .map((row) => ({ label: row.label, value: row.text(row.of(stats)) })),
+    };
+  });
+}
+
 /** The Shop pane's caption: the viewed ship's name, and whether you fly it, would fly it, or do not own it. */
 export function paneCaption(progress, viewed) {
   const state = viewed === progress.ship ? 'as it launches' : !ownsShip(progress, viewed) ? 'not owned'
@@ -223,7 +246,7 @@ export const SLOT_GROUPS = {
 /**
  * What a dock button does, as one string, so the same button can be found again after a redraw: a shop card's button
  * by its card and where it is (a row's, or the pane's `at: 'detail'`), whatever it does now (buying a ship turns Buy
- * into Fly this), any other (a row's chooser among them: it carries `pick`, not `key`) by all it says.
+ * into Choose in Loadout), any other (a row's chooser among them: it carries `pick`, not `key`) by all it says.
  */
 export const focusKey = (dataset) => (dataset.key === undefined ? JSON.stringify(dataset) : dataset.at ? `${dataset.at} ${dataset.key}` : dataset.key);
 

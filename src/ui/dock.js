@@ -4,8 +4,9 @@
 // (your side's gear and abilities only: see hangar.js shopCategories), as rows; the row chosen is told in the pane under
 // the viewed ship turning: the one you fly, or another chosen in Ships, whose own upgrades and slots the shop then sells.
 // Loadout (cyan) draws your ship from above as a blueprint, with a label on each open slot's hardware, the consumable kinds you carry under it
-// (fixed from the pause screen, open aboard your capital), and the chosen slot's cards and numbers under those. Mid-run
-// it is the run's ship and the run's own loadouts, never the saved ones.
+// (fixed from the pause screen, open aboard your capital), and beside them the chosen slot's cards and numbers. Between
+// runs its sheet's heading is picked as a slot is, to choose which of your ships you fly: the only place for that (the
+// Shop sells). Mid-run it is the run's ship and the run's own loadouts, never the saved ones.
 // Encounters (violet) lists every enemy and structure, ??? until you have destroyed one, a page per side (each opening
 // with the side, its shared types staged in its look; a side at war's named pilots on a page after it) and then a page
 // per kind no side builds. The side pane shows the
@@ -35,7 +36,7 @@ import { rankTrack, shopCategories, sideBadge, switchCards } from './hangar.js';
 import { SLOTTED, consumableSlots, loadoutRows, pickLoadout, row as itemRow } from './loadout.js';
 import {
   SLOT_GROUPS, blueprintSlots, bossPhases, clockText, colorChip, damageKinds, destroyedLine, dockTabs, eliteBadge, encounterHeader, encounterPage, encounterRail, focusKey, foundLine, paneCaption,
-  masteryPanel, pinLayout, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
+  masteryPanel, pinLayout, shipChoices, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
 } from './dockmodel.js';
 import { scoreText } from './hud.js';
 import { dossier, pilotShown, pilotTiles, rosterTiles, shownPilot } from './pilotsmodel.js';
@@ -86,11 +87,15 @@ function button(parent, cls, text, data, { pressed = null, disabled = false } = 
 /**
  * A ship sheet (see dockmodel.js shipSheet) into `parent`. In full, its slots and carry, its traits as callouts and its
  * signature track over the bars, each with an outline to what level 5 gives; `compact` (the Loadout tab's band), its
- * traits as chips naming their rule on hover and focus, and the bars without outlines. Each bar is scaled to the
+ * traits as chips naming their rule on hover and focus, and the bars without outlines; its heading is a button where
+ * `pick` (`{ pressed }`) is given, to choose the ship by, as a slot's pin is. Each bar is scaled to the
  * fleet's best, with a tick at the fleet's average base; what a perk takes off the base shows as a cut.
  */
-function drawSheet(parent, sheet, compact) {
-  const head = el('div', 'sheet-head', parent);
+function drawSheet(parent, sheet, compact, pick = null) {
+  const head = pick
+    ? button(parent, 'sheet-head sheet-pick', '', { act: 'slot', group: 'ship', index: '0' }, { pressed: pick.pressed })
+    : el('div', 'sheet-head', parent);
+  if (pick) head.setAttribute('aria-label', `${sheet.name}, ${sheet.role}: choose your ship`);
   el('span', 'sheet-name', head, sheet.name);
   el('span', 'sheet-role', head, sheet.role);
   if (compact) {
@@ -782,14 +787,44 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     }
   }
 
-  /** The chosen slot: a card per owned item (one already in another open slot of the group is disabled), and the numbers of the one picked. */
-  /** The Shop category that sells what fits `group` (see hangar.js shopCategories). */
-  const SHOP_FOR = { primary: 'weapons', secondary: 'weapons', shield: 'defence', module: 'defence', ability: 'side', consumable: 'consumables' };
+  /** The Shop category that sells what fits `group` (see hangar.js shopCategories), and the ships themselves. */
+  const SHOP_FOR = { ship: 'ships', primary: 'weapons', secondary: 'weapons', shield: 'defence', module: 'defence', ability: 'side', consumable: 'consumables' };
 
   /** Under a slot's choices, between runs: the way to the Shop category that sells more for it. */
   function drawShopLink(parent, group) {
     if (midRun) return; // the Shop is closed mid-run
     button(parent, 'loadout-shop', 'Get more in the Shop', { act: 'shop-cat', cat: SHOP_FOR[group] });
+  }
+
+  /**
+   * The ships you own (`ships`, see dockmodel.js shipChoices), in the side column as a slot's items are: each with its
+   * role (and why it may not be flown now), the numbers that differ from the flown one's, the flown one marked; and the
+   * way to the Shop's ships.
+   */
+  function drawShips(parent, ships) {
+    const sectionEl = el('section', 'dock-section', parent);
+    el('h3', null, sectionEl, 'Your ship');
+    const listEl = el('div', 'choices', sectionEl);
+    for (const s of ships) {
+      const choice = button(listEl, 'choice choice-ship', '', { act: 'ship', id: s.id }, { pressed: s.flying, disabled: s.refused !== null });
+      choice.setAttribute('aria-label', [s.name, s.role, s.refused, s.flying ? 'flying' : null].filter(Boolean).join(', '));
+      const top = el('span', 'choice-top', choice);
+      const who = el('span', 'choice-who', top); // the role beside the name: a line saved on every ship
+      el('span', 'card-name', who, s.name);
+      el('span', 'card-blurb', who, s.role);
+      if (s.flying) el('span', 'choice-fitted', top, 'Flying');
+      if (s.refused) el('span', 'card-blurb choice-refused', choice, s.refused);
+      if (!s.differs.length) continue;
+      const stats = el('span', 'choice-numbers', choice);
+      stats.id = `choice-ship-${s.id}`;
+      choice.setAttribute('aria-describedby', stats.id);
+      for (const d of s.differs) {
+        const stat = el('span', 'choice-stat', stats);
+        el('span', 'choice-stat-label', stat, d.label);
+        el('span', 'choice-stat-value', stat, d.value);
+      }
+    }
+    drawShopLink(sectionEl, 'ship');
   }
 
   /**
@@ -1048,8 +1083,9 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     const ship = shipStats(progress, flown);
     const rows = loadoutRows(draft, tuning, ship);
     const kinds = consumableSlots(draft, progress, ship, midRun ? carrying : null, aboard);
-    const valid = selected.group === 'consumable'
-      ? kindsOpen() && selected.index < kinds.length
+    const ships = shipChoices(progress, flown, { midRun });
+    const valid = selected.group === 'ship' ? ships !== null
+      : selected.group === 'consumable' ? kindsOpen() && selected.index < kinds.length
       : rows.some((r) => r.group === selected.group && r.slot === selected.index);
     if (!valid) selected = { group: 'primary', index: 0 };
     const lay = el('div', 'loadout', body);
@@ -1059,8 +1095,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       ? 'Pick a slot on your ship to refit it, for free, at once: the items you own. What you fit comes aboard empty, and Rearm fills it. A refit is for this run only.'
       : midRun
         ? 'Pick a slot on your ship to change what is in it. Changes are for this run only, and apply at the next sector or when you land.'
-        : 'Pick a slot on your ship to change what is in it: the items you own. Unlock and level them up in the Shop.');
-    drawSheet(el('div', 'dock-band', mainCol), shipSheet(progress, flown), true);
+        : 'Pick your ship, or a slot on it, to change it. Buy and level up in the Shop.');
+    drawSheet(el('div', 'dock-band', mainCol), shipSheet(progress, flown), true, ships && { pressed: selected.group === 'ship' });
     const blueprint = el('div', 'dock-blueprint', mainCol);
     svg('svg', blueprint, { class: 'dock-leads', 'aria-hidden': 'true' });
     if (unavailable()) el('p', 'dock-blueprint-note', blueprint, unavailable());
@@ -1072,7 +1108,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       return { ...s, on, button: b };
     });
     drawKinds(mainCol, kinds);
-    if (selected.group === 'consumable') drawKind(sideCol, kinds[selected.index]);
+    if (selected.group === 'ship') drawShips(sideCol, ships);
+    else if (selected.group === 'consumable') drawKind(sideCol, kinds[selected.index]);
     else drawSlot(sideCol, rows.find((r) => r.group === selected.group && r.slot === selected.index));
   }
 
@@ -1281,9 +1318,20 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         if (d.pick.startsWith('ship:')) viewed = d.pick.slice('ship:'.length); // choosing a ship views it (a rank's is `rank:<n>`)
         render();
         break;
-      case 'choose':
-        viewed = d.key.slice('ship:'.length);
-        onChooseShip(viewed);
+      case 'loadout-ships': { // from the Shop: the Loadout with your ships listed, the one asked for under the focus
+        const id = d.key.slice('ship:'.length);
+        tab = 'loadout';
+        selected = { group: 'ship', index: 0 };
+        confirming = false;
+        refocus = `.choice[data-id="${id}"]`;
+        render();
+        root.querySelector(`.choice[data-id="${id}"]`)?.scrollIntoView?.({ block: 'nearest' }); // a narrow window lists them under the ship
+        break;
+      }
+      case 'ship':
+        if (d.id === flown) break;
+        viewed = d.id; // the Shop views the ship you fly
+        onChooseShip(d.id);
         break;
       case 'slot':
         selected = { group: d.group, index: Number(d.index) };

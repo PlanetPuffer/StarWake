@@ -1652,6 +1652,19 @@ const FLY_IRONCLAD = `(() => {
   p.ship = 'ironclad';
   return 'the Ironclad';
 })()`;
+/** Ships `ids` owned too, as bought (the dock redraws them at its next tab). */
+const OWN = (ids) => `(() => {
+  const p = starwake.progress;
+  const signatures = ['tractor', 'afterburner', 'plating', 'workshop', 'baffles', 'hangar', 'mounts', 'loaders']; // each ship reads its own
+  const tracks = { ...Object.fromEntries(signatures.map((t) => [t, 1])), ...p.fleet.wayfarer.tracks };
+  for (const id of ${JSON.stringify(ids)}) p.fleet[id] = { tracks: { ...tracks }, secondarySlots: 1, moduleSlots: 1 };
+  return 'owned';
+})()`;
+/** How far the dock's body and the Loadout's side column would scroll, printed. */
+const BODY_FITS = `(() => {
+  const over = (s) => { const e = document.querySelector(s); return e.scrollHeight - e.clientHeight; };
+  return 'body over by ' + over('.dock-body') + ', side column by ' + over('.loadout-side');
+})()`;
 /** Two tough darts held 220 off each flank, a little forward, for the turrets (see HOLD_FOR). */
 const DARTS_ABEAM = `(() => {
   const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
@@ -3406,6 +3419,21 @@ export const SCENARIOS = {
         { call: `(() => { const sim = starwake.sim; Object.assign(sim.hurtYou, { by: window.__aside.id, at: sim.time }); return 'shot at'; })()` },
         { call: HOLD_FOR(3) }, { call: FROM(0, 14, -12) }, { shot: `${taught.join('-') || 'none'}-let-go` },
       ]),
+    ],
+  },
+  'loadout-ships': {
+    describe: "choosing your ship in the Loadout: one, three and every ship owned, a side ship of a side you have left, the Shop's Ships page and its way back, and paused in a run (take it at --size 1280x720 and narrow)",
+    steps: ({ sector }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE('compact') }, { wait: 600 },
+      { click: '#dock-tab-loadout' }, { click: '.sheet-pick' }, { wait: 800 }, { call: BODY_FITS }, { shot: 'one' },
+      { call: OWN(['gunship', 'shepherd']) }, { click: '#dock-tab-shop' }, { click: '#dock-tab-loadout' }, { wait: 800 }, { call: BODY_FITS }, { shot: 'three' },
+      { call: OWN(['interceptor', 'tender', 'nightjar', 'mattock', 'ironclad']) }, { click: '#dock-tab-shop' }, { click: '#dock-tab-loadout' }, { wait: 800 }, { call: BODY_FITS }, { shot: 'all' },
+      { click: '.choice[data-id="gunship"]' }, { wait: 800 }, { shot: 'picked' },
+      { call: `(() => { starwake.progress.side = 'hegemony'; return 'turned'; })()` }, { click: '#dock-tab-shop' }, { click: '#dock-tab-loadout' }, { wait: 800 },
+      { call: `(() => { document.querySelector('.choice[data-id="shepherd"]').scrollIntoView({ block: 'nearest' }); return 'locked'; })()` }, { shot: 'locked' },
+      { click: '#dock-tab-shop' }, { click: '.shop-cat[data-cat="ships"]' }, { wait: 800 }, { shot: 'shop' },
+      { click: '.shop-row .hcard-buy[data-key="ship:interceptor"]' }, { wait: 800 }, { shot: 'from-shop' },
+      ...launchFromDock(sector), { key: 'Escape' }, { wait: 300 }, { click: '#btn-loadout' }, { wait: 800 }, { shot: 'paused' },
     ],
   },
   dock: {

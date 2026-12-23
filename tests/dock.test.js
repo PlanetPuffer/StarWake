@@ -6,7 +6,9 @@ import { isHardware, splitHardware } from '../src/gen/hardware.js';
 import {
   PIN_GAP, blueprintSlots, bossPhases, colorChip, damageKinds, destroyedLine, dockTabs, encounterHeader, encounterPage, encounterPageTabs, focusKey, pinLayout,
   slotAnchors, stepVariant, tabStep, variantBar, viewAfter,
+  shipChoices, shipSheet,
 } from '../src/ui/dockmodel.js';
+import { shopCategories } from '../src/ui/hangar.js';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { ENCOUNTER_PAGES, pageOf } from '../src/sim/encounterpages.js';
 import { SIM_SIDES, sideCopy } from '../src/sim/sides.js';
@@ -55,7 +57,7 @@ test('splitHardware keeps every part once, on the right side', () => {
 });
 
 test('a shop card keeps the focus when its button changes what it does', () => {
-  assert.equal(focusKey({ act: 'buy', key: 'ship:gunship' }), focusKey({ act: 'choose', key: 'ship:gunship' }), 'buying a ship loses the focus');
+  assert.equal(focusKey({ act: 'buy', key: 'ship:gunship' }), focusKey({ act: 'loadout-ships', key: 'ship:gunship' }), 'buying a ship loses the focus');
   assert.notEqual(focusKey({ act: 'buy', key: 'ship:gunship' }), focusKey({ act: 'buy', key: 'ship:interceptor' }));
   assert.notEqual(focusKey({ act: 'slot', group: 'secondary', index: '0' }), focusKey({ act: 'slot', group: 'secondary', index: '1' }));
   assert.equal(focusKey({ act: 'slot', group: 'shield', index: '0' }), focusKey({ act: 'slot', group: 'shield', index: '0' }));
@@ -446,3 +448,31 @@ function shipRecordOf(id) {
   const r = buy({ ...startingProgress(1), credits: 1e6, defeated: { carrier: 1, dreadnought: 1, leviathan: 1 } }, { kind: 'ship', id });
   return r.progress.fleet[id];
 }
+
+// ---- Choosing your ship in the Loadout (the owner, 2026-12-23) ----
+
+/** A record owning the Wayfarer, the Gunship and the Shepherd (a Compact side ship), flying for `side`. */
+const threeShips = (side) => mergeProgress({ side, fleet: { wayfarer: {}, gunship: {}, shepherd: {} } }, 1);
+
+test('the ships to choose from are those you own, the one flown marked, each with only the numbers that differ from it', () => {
+  const choices = shipChoices(threeShips('compact'), 'wayfarer');
+  assert.deepEqual(choices.map((c) => [c.id, c.name, c.flying, c.refused]), [['wayfarer', 'Wayfarer', true, null], ['gunship', 'Gunship', false, null], ['shepherd', 'Shepherd', false, null]]);
+  const [wayfarer, gunship] = choices;
+  assert.equal(wayfarer.role, 'All-rounder');
+  assert.deepEqual(wayfarer.differs, [], 'the flown ship differs from itself in nothing');
+  const sheet = shipSheet(threeShips('compact'), 'gunship'), flown = shipSheet(threeShips('compact'), 'wayfarer');
+  const expected = sheet.rows.filter((r, i) => r.value !== flown.rows[i].value).map((r) => ({ label: r.label, value: r.value }));
+  assert.ok(expected.length > 0 && expected.length < sheet.rows.length);
+  assert.deepEqual(gunship.differs, expected);
+});
+
+test('a side ship of a side you have left is listed and refused, with the reason the Shop gives', () => {
+  const p = threeShips('hegemony');
+  const shepherd = shipChoices(p, 'wayfarer').find((c) => c.id === 'shepherd');
+  assert.equal(shepherd.refused, shopCategories(p).find((c) => c.id === 'ships').sections[0].cards.find((c) => c.key === 'ship:shepherd').effect);
+  assert.equal(shepherd.refused, 'Fly for the Compact to fly it');
+});
+
+test('during a run, paused or aboard, there is nothing to choose: a change aboard is the bay panel’s', () => {
+  assert.equal(shipChoices(threeShips('compact'), 'wayfarer', { midRun: true }), null);
+});

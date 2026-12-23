@@ -953,6 +953,16 @@ button.card:disabled { opacity: 0.35; cursor: not-allowed; }
 .choice-stat { display: contents; }
 .choice-stat-label { align-self: center; font-size: 9px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
 .choice-stat-value { font: 12px var(--font-mono); color: var(--ink); }
+/* A ship's few differing numbers, run on in a line: the list holds every ship you own. */
+.choice.choice-ship { gap: 3px; padding: 6px 12px; }
+.choice-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.choice-numbers { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.choice-numbers .choice-stat-label { letter-spacing: 0.08em; }
+.choice-numbers .choice-stat { display: inline-flex; align-items: baseline; gap: 6px; }
+/* The sheet's heading where it chooses the ship: framed and pressed as a slot's pin is, taking no more room than the text. */
+button.sheet-pick { width: fit-content; max-width: 100%; margin: -5px -9px; padding: 4px 8px; align-items: baseline; text-align: left; letter-spacing: normal; text-transform: none; background: rgba(4, 12, 24, 0.85); }
+button.sheet-pick[aria-pressed="true"] { background: var(--hud); border-color: var(--hud); }
+button.sheet-pick[aria-pressed="true"] .sheet-name, button.sheet-pick[aria-pressed="true"] .sheet-role { color: var(--void); }
 .loadout-shop { width: 100%; margin-top: 10px; padding: 8px 12px; font-size: 11px; }
 .dock-stats dt { font-size: 10px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
 .dock-stats dd { margin: 2px 0 0; font: 14px var(--font-mono); color: var(--ink); }
