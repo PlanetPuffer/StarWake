@@ -214,15 +214,13 @@ live more often), #310 (the radio's PR 5, help, trust and the warning), #311 (fl
 buttons, piled up since #276), #316 (the radio's PR 6, one on one and quarter), and the specs #245, #249
 to #254, #256, #259, #261, #263.
 
-**Building now** (each in its own worktree beside this checkout):
+**Building now**: nothing. What is left waits for the owner's word (three answers, asked on 2026-12-23):
 
-| Branch | What | Note |
+| Waiting | What | The coordinating session's pick |
 |---|---|---|
-| `incursions-1` | Bloom incursions PR 1 (#346) | sent back: why its scripted fights stall, and the war's pace just under its limit |
-| `nightjar` | The Nightjar goes dark by itself (#350) | |
-| `bloom-ground` | A Bloom pilot's descent onto their own ground | |
-| `hangar-pilots` | Hangar command PR 3, named pilots and the shuttle (#355) | built, waits to merge |
-| `ark-shop` | The spec of the Hive-ark's brood shop | its build goes after `hangar-pilots` (the same files), once the owner approves it |
+| `nightjar` (#350) | The Nightjar goes dark by itself: built, level with main up to #346, under the gunned floor for both navies (below) | merge as built |
+| The brood shop's build | The Hive-ark's shop, spec `2026-12-23-brood-shop-design.md`: one PR, alone in `world.js` | sell only Regrow; the spec's three orders otherwise |
+| Fleet war builds 5 and 6 | Paying for repairs; broadside lanes and burning wrecks | build now, before the owner has played build 4 |
 
 **Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
 #334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil), #340 (living capitals PR 2, guns that turn: all
@@ -230,7 +228,9 @@ its PRs are built), #341 (the Ricochet gun), #342 (the Beam carbine; the step wi
 Compact's guns measures it first), #344 (the Brood PRs 2 and 3: the Brood is complete), #320 (the suite on GitHub's machines),
 #337 (the Ironclad), #335 (the scatter gun), #329 (the penetration missile), #324 (fleet war build 4, the enemy squadron) and
 #345 (hangar command PR 2, sending ships), #347 (Hive-ark PR 2, the Bloom pilot's own capital, landing in its maw), #348 (fed
-creatures hit harder), #349 (the finishers in the fleet battle) and #351 (the Shepherd's perks).
+creatures hit harder), #349 (the finishers in the fleet battle), #351 (the Shepherd's perks), #346 (Bloom incursions), #354 (a
+Bloom pilot defends their own ground) and #355 (hangar command PR 3, named pilots for hire and the rescue shuttle; it also
+cures an elite bought mid-wave, 1.52 of attrition's 1.5 since #345).
 
 **Decided on 2026-12-23** (the owner: "Yes merge all. Do public so you have automatic testing (we can also make it private
 down the line)"): the repository is public, so GitHub runs the suite on every PR for nothing, and nothing private goes in a
@@ -264,8 +264,8 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships (the Shepherd is built, #330).
 
-**Left: 7 PRs** (counted 2026-12-23, after #349 and #351). Four are building (the table above); the Hive-ark's brood shop is
-being specced; fleet war builds 5 and 6 are specced and wait until the owner has played build 4. After those the approved
+**Left: 4 PRs** (counted 2026-12-23, after #355), all waiting for the owner: the Nightjar (#350, built), the brood shop's
+build, and fleet war builds 5 and 6. After those the approved
 backlog is empty: new work needs a spec first. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
 four rosters together: 75 to 76%); the maelstrom, near unwinnable for a pilot who dodges half its fire.
 
@@ -284,11 +284,21 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 
 **Open with the owner** (the coordinating session's pick first):
 
-- *Incursions (`incursions-1`)*: built, not merged. Accepted with the coordinating session: the step out of one is not
+- *Incursions (#346, merged)*: accepted with the coordinating session: the step out of one is not
   held, navy pilots are offered fewer objectives (25.9% of warps to 21.9%), no Hive-ark for unaligned pilots, whose
   Bloom borders are not opt-in. One takes 1.3 to 2.2 times an ordinary sector's time for a scripted good pilot and is
   won about as often (see the spec's "Built: PR 1"). To judge in play: whether that length feels like a fight.
 
+- *The Nightjar (#350, not merged)*: maxed, in sector 12, it takes less than the gunned floor lets it: 0.847 of the floor for
+  the Compact, 0.902 for the Hegemony (the cloak module it replaces: 0.797 and 0.849, which the model had never counted).
+  The dark alone cannot mend it: the Compact's is at 0.984 with no dark at all. Fire rate 1.15 to 0.97 holds every band
+  for both. Merge as built (the pick), or slow its guns.
+- *The brood shop (spec, 2026-12-23)*: a bought creature that is answered eases nothing (4% either way); bringing a fallen one
+  back does (8% less damage taken, from one to two). Sell only Regrow (the pick), or all three orders.
+- *Hired pilots and the shuttle (#355, merged)*: 350, 500 and 800 by tier, the shuttle 300. One pilot does not show in a fleet
+  battle's margin, and the shuttle came home in 89 of 89 probe flights: is it too safe, and are the prices right.
+- *A Bloom pilot's own ground (#354, merged)*: undefended, the first nest burns at about 70 s and the last at about 153: does
+  that clock feel fair.
 - *The Ironclad (#337, merged as picked: judge it by playing)*: built to the letter (kinetic slugs, explosive shells) it broke five bands (raids,
   intercepts, defences), and no number of the ship mended it. With energy batteries every band holds. Merge with energy (the
   pick), or keep the shells and accept the five.
