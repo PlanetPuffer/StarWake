@@ -351,8 +351,8 @@ the next wave on more fire at you at once for the same work. The Compact's worst
   wave does not cure it. So held, their worst floors are 0.920 and 0.903 on gun tracks, and 3.39 and 3.12.
 - **The elite's is PR 2's, and is not changed here.** The same cure for all it sells breaks a floor (an elite and a fighter
   together: 0.886 on gun tracks), so it would have to be for an elite bought alone. `tests/curvemidway-*.test.js`
-  hold the cases nearest a limit, and that one to the unloosened ceiling as a `todo` that fails in plain sight, and to
-  1.525 so that it gets no worse unseen.
+  hold the cases nearest a limit. That one is named there as a known breach, held to 1.525 so that it gets no worse
+  unseen, and to still being over 1.5; the band itself is as it was.
 - `EVERY_MIDWAY=1` runs every case. Two buys in two different waves are not modelled.
 
 **A fleet battle, measured** (as PR 2's table; the war has gained the enemy squadron since, so nothing bought reads

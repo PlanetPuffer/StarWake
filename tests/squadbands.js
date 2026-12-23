@@ -147,8 +147,8 @@ const NEAREST_MIDWAY = [['opens', 2], ['out', 2]];
 /**
  * Known to break its band: an elite bought into a card of two flying for the Hegemony, nobody of your squadron there,
  * from Corporal to Major. Sector 12's attrition comes to 1.52 with the mass driver against a ceiling of 1.5 (hangar
- * command PR 3's Built section). The ceiling is not loosened: that case is held to it as a `todo`, failing in plain
- * sight until the owner rules (docs/backlog.md). It is also held to KNOWN, what it comes to now, and every other band.
+ * command PR 3's Built section), and waits on the owner (docs/backlog.md). BANDS is as it was: this one case is held to
+ * KNOWN, what it comes to now, so that it gets no worse, and to being over BANDS still, so that this goes once it is not.
  */
 const overCeiling = (side, wing, rank, mates, { plain, elite, pilot: hired }) => side === 'hegemony' && rank === BUYERS[1] && wing === 2 && mates.length === 0 && elite === 1 && plain === 0 && !hired;
 const KNOWN = { ...BANDS, clear: { ...BANDS.clear, attrition: 1.525 } };
@@ -188,8 +188,11 @@ export function midwayBands(side, { every = false } = {}) {
         forget();
       };
       const known = overCeiling(side, wing, rank, mates, buy);
-      test(`the bands hold ${name}${known ? ' (its ceiling as it is known to be)' : ''}`, check(known ? KNOWN : BANDS));
-      if (known) test(`the ceilings hold ${name}`, { todo: 'over its attrition ceiling: waits on the owner' }, check(BANDS));
+      if (!known) test(`the bands hold ${name}`, check(BANDS));
+      else test(`KNOWN BREACH, over its attrition ceiling of ${BANDS.clear.attrition} by no more than it was, every other band held, ${name}`, () => {
+        check(KNOWN)();
+        assert.throws(check(BANDS), /sector 12: attrition/, 'its ceiling holds now: hold it to BANDS again');
+      });
     }
   }
 }
