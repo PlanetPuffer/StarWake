@@ -247,7 +247,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 2. *(Built: messages in flight, #276, and the radio's PR 1, #278.)*
 3. *(Built: boss presence PR 3, the dreadnought's course (`dreadnought-course`); PR 2, the carrier, too.)*
 4. *(Built: the capital raid, PRs 1 to 5; PR 4, the finishers in the fleet battle and a dying ship's shields failing, in
-   PR #NNN.)*
+   PR #349.)*
 5. *(Rival flights are built, PRs 1 to 3; the squadron duel, #299.)*
 6. Living capitals: PRs 1, 3 and 4 are built (#282, #283, #306, #322; the Bastion's doors, design §5.4, built in PR #326). PR 2, guns that turn,
    is built in PR #340. *(Engine flames are built, #274.)*
