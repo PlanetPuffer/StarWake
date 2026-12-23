@@ -75,13 +75,14 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   });
 }
 
-/** The suite on GitHub for the pushed head, waited for: `{ counts, failures, note, text }`. */
+/** The suite on GitHub for the pushed head, waited for: `{ at, counts, failures, note, text }`, `at` what it tested. */
 async function onGitHub() {
   const say = (line) => console.error(`test:queue ${line}`);
   if (git('status', '--porcelain')) throw new Error('uncommitted changes: GitHub tests what is pushed');
   const hub = github(root);
   const sha = hub.pushed(branch);
   if (git('rev-parse', 'HEAD') !== sha) throw new Error(`origin/${branch} is at ${sha.slice(0, 7)}, not your HEAD: push first`);
+  const at = commit();
   let run = await hub.startSuite(branch, sha, { fresh, say });
   if (!run) throw new Error('the GitHub run did not appear: see the Actions tab');
   run = await hub.wait(run, say);
@@ -91,7 +92,7 @@ async function onGitHub() {
     const read = (ext) => found.filter((f) => new RegExp(`shard-\\d+\\.${ext}$`).test(f)).map((f) => readFileSync(join(dir, f), 'utf8'));
     const got = gather(where(readdirSync(join(root, 'tests'))).remote, read('json').map((t) => JSON.parse(t)));
     if (run.conclusion !== 'success' && !got.failures.length) got.failures.push({ name: `the GitHub run ended ${run.conclusion}` });
-    return { ...got, note: `GitHub run ${run.id} ${run.conclusion}${run.event === 'pull_request' ? ' (merged with main)' : ''}`, text: `${run.html_url}\n${read('log').join('')}` };
+    return { ...got, at, note: `GitHub run ${run.id} ${run.conclusion}${run.event === 'pull_request' ? ' (merged with main)' : ''}`, text: `${run.html_url}\n${read('log').join('')}` };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -125,7 +126,7 @@ for (const old of readdirSync(logs).filter((f) => f.endsWith('.log')).sort().sli
 const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
 const log = join(logs, `${stamp}-${branch.replace(/[^\w.-]/g, '_')}-${process.pid}.log`);
 const fd = openSync(log, 'a');
-const at = commit();
+const at = there?.at ?? commit();
 const concurrency = Number(process.env.STARWAKE_TEST_CONCURRENCY) || Math.max(2, availableParallelism() - 4);
 console.error(`test:queue running ${at}; log ${log}`);
 
@@ -180,7 +181,7 @@ if (there) {
   for (const k of Object.keys(counts)) counts[k] += there.counts[k];
   failures.push(...there.failures);
   const { main, perf } = partition(where(readdirSync(join(root, 'tests'))).local); // perf.test.js goes with the rest
-  note = there.note;
+  note = commit() === at ? there.note : `${there.note}; the checkout changed while waiting, so the local files ran on ${commit()}`;
   if (await part('local only', main, concurrency)) await part('timing', perf, 1);
   else note += '; timing part not run';
 } else if (named) {
