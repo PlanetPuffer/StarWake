@@ -1323,7 +1323,7 @@ function restart(target, cls) {
   target.classList.add(cls);
 }
 
-/** A window this wide has the card narrow enough for the log to stand beside it (see the template's .card). */
+/** A window this wide has the card narrow enough for the log to stand beside it (see the template's .flight-card). */
 const CARD_BESIDE = 1200;
 /** Seconds a debug key's word shows. */
 const DEBUG_TIME = 2;

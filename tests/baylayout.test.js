@@ -39,28 +39,25 @@ test('aboard, and in the dock, every button has its own place and takes a click'
       await page.addScriptTag({ content: text });
       const { bay, dock } = await page.evaluate((model) => {
         const box = (e) => {
-          const { x, y, width: w, height: h } = e.getBoundingClientRect();
-          return { name: e.textContent.trim() || e.className, x, y, width: w, height: h };
+          const { x, y, width: w, height: h } = e.getBoundingClientRect(), at = document.elementFromPoint(x + w / 2, y + h / 2);
+          return { name: e.textContent.trim() || e.className, x, y, width: w, height: h, button: e.tagName === 'BUTTON', hit: at !== null && e.contains(at) };
         };
         document.body.dataset.mode = 'aboard';
         const root = document.getElementById('landing-bay');
         const noop = () => {};
         Bay.createBay(root, { onRepair: noop, onRearm: noop, onLoadout: noop, onSwap: noop, onLaunch: noop }).open(model);
-        const parts = [...root.querySelectorAll('button, .bay-clock, .bay-strip, .dock-note')].map((e) => {
-          const b = box(e);
-          return { ...b, button: e.tagName === 'BUTTON', hit: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === e };
-        });
+        const parts = [...root.querySelectorAll('button, .bay-clock, .bay-strip, .dock-note')].map(box);
         const grid = document.createElement('div');
         grid.className = 'dock-cards';
         grid.innerHTML = ['Beacon', 'Decoy', 'Flare'].map((name) => `<button class="card"><span class="card-name">${name}</span></button>`).join('');
-        document.body.append(grid);
+        document.body.replaceChildren(grid);
         return { bay: parts, dock: [...grid.children].map(box) };
       }, MODEL);
       assert.equal(bay.filter((b) => b.button).length, 7, 'close, Repair, Rearm, Loadout, two ships and Launch');
-      apart(bay, at);
-      for (const b of bay) if (b.button) assert.ok(b.hit, `${b.name} takes a click: ${at}`);
-      apart(dock, at);
-      if (process.env.BAY_SHOT) await page.screenshot({ path: `${process.env.BAY_SHOT}-${width}.png` });
+      for (const boxes of [bay, dock]) {
+        apart(boxes, at);
+        for (const b of boxes) if (b.button) assert.ok(b.hit, `${b.name} takes a click: ${at}`);
+      }
     }
   } finally {
     await browser.close();
