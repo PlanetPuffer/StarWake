@@ -570,6 +570,56 @@ const TARGETS_DOWN = `(() => {
 })()`;
 
 /**
+ * The penetration missile's chain (the weapons and Nightjar design, §1): the run's loadout refitted with it at level 5,
+ * the field cleared, a loose pack of gunboats held ahead of you, and one missile dropped on the first (`window.__chain`,
+ * with where you are held so the pack stays in view); then `frames` of play at 60 a second.
+ */
+const FIT_PENETRATOR = `(() => {
+  const p = starwake.progress;
+  p.items.penetrator = 5;
+  starwake.run.loadouts[starwake.run.ship].secondaries[0] = { id: 'penetrator', level: 5 };
+  if (!starwake.jumpToSector(starwake.run.sector)) return 'FAIL: jumpToSector refused';
+  const sim = starwake.sim;
+  sim.invincible = true;
+  return sim.player.secondaries[0].id === 'penetrator' ? 'fitted' : 'FAIL: ' + sim.player.secondaries[0].id;
+})()`;
+const CHAIN_PACK = `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  starwake.advance(1.5);
+  const fwd = new V(0, 0, -1).applyQuaternion(f.quaternion), right = new V(1, 0, 0).applyQuaternion(f.quaternion), up = new V(0, 1, 0).applyQuaternion(f.quaternion);
+  const spots = [[0, -4, 170], [52, 14, 210], [-8, 30, 260], [-66, 2, 240], [-108, -20, 300], [40, -28, 310], [110, 24, 320], [230, 40, 520]];
+  const pack = spots.map(([x, y, z]) => {
+    const at = f.position.clone().addScaledVector(fwd, z).addScaledVector(right, x).addScaledVector(up, y);
+    const e = sim.spawnEnemy('gunboat', at.clone());
+    e.arrival = 0;
+    return { e, at };
+  });
+  window.__chain = { pack, you: f.position.clone(), facing: f.quaternion.clone() };
+  return 'pack';
+})()`;
+const CHAIN_FRAMES = (frames) => `(() => {
+  const sim = starwake.sim, { pack, you, facing } = window.__chain, f = sim.player.flight;
+  for (let i = 0; i < ${frames}; i++) {
+    for (const e of sim.enemies) if (!pack.some((k) => k.e === e) && !e.mount) e.alive = false;
+    for (const { e, at } of pack) { e.stun = 100; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); }
+    f.position.copy(you);
+    f.quaternion.copy(facing);
+    f.velocity.set(0, 0, 0);
+    starwake.advance(1 / 60);
+  }
+  return 'breached ' + pack.filter(({ e }) => e.breach.left > 0).length + ' of ' + pack.length + ', factors ' + pack.map(({ e }) => e.breach.factor).join(' ');
+})()`;
+const CHAIN_FIRE = `(() => {
+  const sim = starwake.sim, { pack } = window.__chain, first = pack[0].e, V = first.flight.position.constructor;
+  const st = sim.player.secondaries[0].stats;
+  sim.ordnance.spawn({
+    kind: 'missile', pos: first.flight.position.clone().add(new V(0, 14, 0)), vel: new V(0, -150, 0), damage: st.damage, life: 2,
+    owner: 'player', damageKind: 'kinetic', breachFactor: st.breachFactor, breachTime: st.breachTime, chain: st,
+  });
+  return 'fired';
+})()`;
+
+/**
  * The new primaries (the new primaries design, PR 1): the run's loadout refitted with the Needle gun and the flak
  * cannon at level 5 (owned, rank 1 with the side) and the sector rebuilt with it, three darts held ahead.
  */
@@ -602,6 +652,17 @@ const DARTS_AHEAD = (ahead) => `(() => {
     return { e, at };
   });
   return 'darts ahead';
+})()`;
+/** One harmless gunboat `ahead` of you, held as DARTS_AHEAD's darts are. */
+const GUNBOAT_AHEAD = (ahead) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  window.__you = { at: f.position.clone(), facing: f.quaternion.clone() };
+  const at = new V(0, 0, -1).applyQuaternion(f.quaternion).multiplyScalar(${ahead}).add(f.position);
+  const e = sim.spawnEnemy('gunboat', at.clone());
+  e.stun = 100;
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  window.__held = [{ e, at }];
+  return 'a gunboat ahead';
 })()`;
 const HOLD_FOR = (seconds, { fire = false, secondary = false } = {}) => `(() => {
   const f = starwake.sim.player.flight;
@@ -1583,6 +1644,44 @@ const FROM = (right, up, ahead) => `(() => {
   document.getElementById('hud').style.visibility = 'hidden';
   return sw.sim.pack.drones.filter((d) => d.alive).length + ' drones out';
 })()`;
+
+/** The Hegemony's Ironclad bought and flown (from the dock, before the launch). */
+const FLY_IRONCLAD = `(() => {
+  const p = starwake.progress;
+  p.fleet.ironclad = { tracks: { hull: 3, engines: 3, boost: 3, tractor: 1, rate: 3, range: 3, damage: 3, mounts: 3 }, secondarySlots: 1, moduleSlots: 1 };
+  p.ship = 'ironclad';
+  return 'the Ironclad';
+})()`;
+/** Two tough darts held 220 off each flank, a little forward, for the turrets (see HOLD_FOR). */
+const DARTS_ABEAM = `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  const fwd = new V(0, 0, -1).applyQuaternion(f.quaternion), right = new V(1, 0, 0).applyQuaternion(f.quaternion);
+  const up = new V(0, 1, 0).applyQuaternion(f.quaternion);
+  sim.killAllEnemies();
+  starwake.advance(1 / 60);
+  window.__you = { at: f.position.clone(), facing: f.quaternion.clone() };
+  window.__held = [-1, 1].flatMap((side) => [0, 1].map((i) => {
+    const at = f.position.clone().addScaledVector(right, side * 220).addScaledVector(fwd, 40 + i * 70).addScaledVector(up, i * 30);
+    const e = sim.spawnEnemy('dart', at.clone());
+    e.stun = 100;
+    e.dmg.hull = e.dmg.hullMax = 1e6;
+    return { e, at };
+  }));
+  return 'darts abeam';
+})()`;
+/** Both broadsides loaded, or both just fired. */
+const FLANKS = (load) => `(() => { for (const f of starwake.sim.batteries.flanks) { f.load = ${load}; f.shells = 0; } return 'flanks at ${load}'; })()`;
+const ironcladViews = (name) => [
+  { call: HUD_BACK }, { call: HOLD_FOR(0.02) }, { shot: `${name}-chase` },
+  { call: FROM(2.6, 0.8, 0) }, { shot: `${name}-right` },
+  { call: FROM(-2.6, 0.8, 0) }, { shot: `${name}-left` },
+  { call: FROM(1.3, 1, 2.4) }, { shot: `${name}-front` },
+  { call: FROM(-1.3, 1.6, -2.4) }, { shot: `${name}-behind` },
+  { call: FROM(1.2, 3, -1.2) }, { shot: `${name}-top` },
+  { call: FROM(1.6, -2, 1) }, { shot: `${name}-below` },
+  { call: FROM(11, 4, 5) }, { shot: `${name}-far` },
+];
+
 const HUD_BACK = `(() => { document.getElementById('hud').style.visibility = ''; return 'hud'; })()`;
 const shepherdViews = (name) => [
   { call: HUD_BACK }, { call: HOLD_FOR(0.05) }, { shot: `${name}-chase` },
@@ -2674,6 +2773,23 @@ export const SCENARIOS = {
     describe: 'a fleet battle as a war, act by act, held between the capitals: launched, the first groups meeting, the middle filled, a bombing run at the rival from behind, your own capital under its breakers, the reserves out and the field at its fullest (--side compact|hegemony; --sector 8)',
     steps: FLEET_WAR,
   },
+  warrivals: {
+    describe: "the rival's named squadron in a fleet battle: its hail at 1:00 and its strikers on your capital; then the battle lost, its card and the way out (--side compact|hegemony; --sector 8)",
+    steps: ({ side, sector }) => {
+      const rival = side === 'compact' ? 'hegemony' : 'compact';
+      const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival } });
+      const striker = `sim.enemies.find((e) => e.alive && e.role === 'rival' && e.strike?.part)`;
+      return [
+        ...launchRun(side, sector), ...invincible,
+        { call: JUMP(sector, changes, `true`) },
+        PASS(20, '!sim.opening'),
+        PASS(70, `sim.enemies.some((e) => e.alive && e.role === 'rival')`), { wait: 600 }, { shot: '1-squadron' },
+        PASS(12), STAND(`(() => { const e = ${striker}; return e && e.flight.position.clone().add(e.flight.position.clone().sub(e.strike.part.flight.position).normalize().multiplyScalar(80)).add(new V(0, 30, 0)); })()`, `${striker}?.flight.position`), { shot: '2-striker' },
+        BAR_AT('ours', 0, 1.5), STAND('ours.clone().add(new V(450, 200, 450))', 'ours'), { wait: 400 }, { shot: '3-lost' },
+        PASS(6), { wait: 400 }, { shot: '4-way-out' },
+      ];
+    },
+  },
   flames: {
     describe: 'engine flames: your ship at the least, top and boost speed with darts ahead; the six ships, a gunboat and a frigate side by side, at the three speeds, and beside a carrier at top; a Meridian and a Bastion from astern',
     steps: ({ side, sector }) => flameShots(side, sector),
@@ -2959,6 +3075,26 @@ export const SCENARIOS = {
     describe: 'the title screen',
     steps: () => [{ wait: 600 }, { shot: 'title' }],
   },
+  ironclad: {
+    describe: "the Hegemony's Ironclad: its Shop card and Loadout, then from the chase camera, all sides and far off, turrets at rest, firing and loosing a broadside, at high and low, under a dark and a bright sky",
+    steps: ({ sector }) => [
+      // Bought before the dock is drawn, as the Shepherd's: the dock keeps its own view of the ship.
+      { click: '#screen' }, { call: FLY_IRONCLAD }, { click: SIDE_CHOICE('hegemony') }, { wait: 600 },
+      { click: '#dock-tab-loadout' }, { wait: 600 }, { shot: 'dock-loadout' }, { click: '#dock-tab-shop' }, { wait: 800 }, { shot: 'dock-shop' },
+      ...launchFromDock(sector), ...invincible,
+      // High first (the quality the page starts at), then Low: one switch, as each makes its shaders again.
+      ...['high', 'low'].flatMap((quality) => [
+        { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` }, { wait: 1500 },
+        ...[['dark', seedFor('belt', 4248)], ['bright', seedFor('nebula', 4285)]].flatMap(([sky, seed]) => [
+          { call: JUMP(sector, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, sectorSeed: seed }), 'true') },
+          { call: STARLIT }, { call: DARTS_AHEAD(160) }, { call: FLANKS(0.4) }, { call: HOLD_FOR(1.5) }, ...ironcladViews(`${sky}-${quality}-rest`),
+          { call: DARTS_ABEAM }, { call: FLANKS(0) }, { call: HOLD_FOR(2) }, ...ironcladViews(`${sky}-${quality}-firing`),
+          { call: FLANKS(1) }, { call: HOLD_FOR(0.3) }, ...ironcladViews(`${sky}-${quality}-broadside`),
+          { call: `(() => { for (const { e } of window.__held) e.alive = false; window.__held = []; return 'clear'; })()` }, { call: FLANKS(1) }, { call: HOLD_FOR(1) }, { call: HUD_BACK }, { shot: `${sky}-${quality}-loaded-chase` },
+        ]),
+      ]),
+    ],
+  },
   brood: {
     describe: "a Bloom pilot's brood: its dock page with upgrades and the Shop's seeds, each stage near (a mimic shut) and at a wingman's distance (open, with enemy creatures) over dark, bright and ice, a seed pod and its pick-up, the spore call, then feeding, falling and regrowing",
     steps: ({ sector }) => [
@@ -3098,6 +3234,71 @@ export const SCENARIOS = {
         { shot: `${id}-close` },
       ]),
     ],
+  },
+  chain: {
+    describe: 'the penetration missile: its Loadout row, then one hit on a pack of gunboats, its arc running link by link and the marks it leaves (the last beyond reach)',
+    steps: ({ side, sector }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
+      { call: `(() => { starwake.progress.items.penetrator = 5; return 'ok'; })()` },
+      { click: '.dock-tab[data-tab="loadout"]' }, { wait: 400 },
+      { click: '[data-act="slot"][data-group="secondary"][data-index="0"]' }, { wait: 300 },
+      { click: '[data-act="pick"][data-id="penetrator"]' }, { wait: 500 }, { shot: 'loadout' },
+      ...launchFromDock(sector), ...invincible,
+      { call: FIT_PENETRATOR },
+      { call: CHAIN_PACK },
+      { call: CHAIN_FRAMES(20) }, { shot: 'before' },
+      { call: CHAIN_FIRE },
+      { call: CHAIN_FRAMES(8) }, { shot: 'hit' },
+      { call: CHAIN_FRAMES(8) }, { shot: 'chaining' },
+      { call: CHAIN_FRAMES(14) }, { shot: 'chained' },
+      { call: CHAIN_FRAMES(60) }, { shot: 'marks' },
+    ],
+  },
+  scatter: {
+    describe: 'the scatter gun: its spray at ships 100, 250 and 400 off, the boost bar flashing as a close kill refills it, and its Loadout and Shop entries',
+    steps: ({ side, sector }) => {
+      const fit = `(() => {
+        const p = starwake.progress;
+        p.items.scatter = 5;
+        p.loadouts ??= {};
+        const l = p.loadouts[p.ship] ?? (p.loadouts[p.ship] = {});
+        l.primary = { id: 'scatter', level: 5 };
+        return 'ok';
+      })()`;
+      const aim = (ahead) => [
+        { call: `(() => { const sim = starwake.sim; sim.killAllEnemies(); ${CLEAR_FIELD} sim.phaseTimer = Infinity; return 'ok'; })()` },
+        QUIET(2), { call: GUNBOAT_AHEAD(ahead) }, { call: HOLD_FOR(1.2, { fire: true }) },
+        { call: `(() => { starwake.input.fire = true; for (let i = 0; i < 6; i++) starwake.advance(1 / 60); starwake.input.fire = false; return 'ok'; })()` },
+        { shot: `at-${ahead}` },
+      ];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 }, { call: fit },
+        { click: '.dock-tab[data-tab="shop"]' }, { click: '.shop-cat[data-cat="weapons"]' }, { click: '.shop-pick[data-pick="item:scatter"]' }, { wait: 1500 }, { shot: 'shop' },
+        { click: '.dock-tab[data-tab="loadout"]' }, { click: '.choice[data-group="primary"][data-id="scatter"]' }, { wait: 1500 }, { shot: 'loadout' },
+        ...launchFromDock(sector),
+        { call: `(() => { const l = starwake.run.loadouts[starwake.run.ship]; l.primary = { id: 'scatter', level: 5 }; starwake.jumpToSector(starwake.run.sector); return starwake.sim.player.primary.id === 'scatter' ? 'ok' : 'FAIL: primary ' + starwake.sim.player.primary.id; })()` },
+        ...invincible, { settle: 1 },
+        ...aim(100), ...aim(250), ...aim(400),
+        { call: `(() => { const sim = starwake.sim; sim.killAllEnemies(); ${CLEAR_FIELD} const f = sim.player.flight; f.boost = sim.playerParams.boostMax * 0.1; return 'ok'; })()` },
+        QUIET(0.2), { shot: 'boost-low' },
+        { call: DARTS_AHEAD(90) },
+        { call: `(() => {
+          const sim = starwake.sim, f = sim.player.flight;
+          for (const { e } of window.__held) { e.dmg.shield = 0; e.dmg.hull = 1; }
+          f.boost = sim.playerParams.boostMax * 0.1;
+          starwake.input.fire = true;
+          for (let i = 0; i < 40 && f.boost < sim.playerParams.boostMax * 0.9; i++) {
+            for (const { e, at } of window.__held) { e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); }
+            f.position.copy(window.__you.at); f.quaternion.copy(window.__you.facing); f.velocity.set(0, 0, 0);
+            starwake.advance(1 / 60);
+          }
+          starwake.input.fire = false;
+          return f.boost > sim.playerParams.boostMax * 0.9 ? 'refilled' : 'FAIL: boost ' + f.boost;
+        })()` },
+        { call: `(() => { const a = document.querySelector('.g-boost .gauge-fill').getAnimations(); if (!a.length) return 'FAIL: no cue'; for (const x of a) { x.pause(); x.currentTime = 40; } return 'cue held'; })()` },
+        { shot: 'refill' },
+      ];
+    },
   },
   flight: {
     describe: 'a run started, invincible, in space',

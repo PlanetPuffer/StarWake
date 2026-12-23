@@ -242,6 +242,7 @@ function route(ev) {
       if (ev.owner === 'enemy') audio.enemyBlaster(falloff(ev.pos));
       else if (ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(WING_SHOT * falloff(ev.pos)); // an ally's, or your capital's turrets'
       else if (ev.drone) { if (!ev.quiet) audio.blaster(0.4); } // of a pack, one drone is heard
+      else if (ev.turret) audio.turretShot();
       else if (ev.weapon === 'scatter') audio.scatter();
       else if (ev.weapon === 'rail') audio.rail();
       else if (ev.weapon === 'massdriver') audio.scatter();
@@ -260,6 +261,7 @@ function route(ev) {
       break;
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
+    case 'boostRefill': hud.boostRefill(); break;
     case 'callout': if (ev.hail) audio.hail(ev.side); break;
     case 'shieldDown': audio.shieldDown(); break;
     case 'playerDestroyed':
@@ -362,12 +364,13 @@ function route(ev) {
     case 'missile': audio.missile(ev.count); break; // one homing on you is warned of for its whole flight (hud.js)
     case 'snipe': audio.lockTone(); break;
     case 'ordnanceHit': audio.explosion(0.8, falloff(ev.pos)); break;
-    case 'breach': audio.breach(falloff(ev.pos)); break;
+    case 'breach': audio.breach(falloff(ev.pos), ev.link); break;
     case 'flares': audio.flares(ev.owner === 'player' ? 1 : falloff(ev.pos)); break; // another ship's, by how far off it is
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, falloff(ev.pos)); break;
     case 'beam': audio.beam(); break;
     case 'overcharged': audio.overcharged(); break;
-    case 'flakFire': case 'mortarFire': case 'podFire': case 'intercept': case 'screenShot': audio.flak(); break;
+    case 'mortarFire': if (ev.turret) audio.turretShot(); else audio.flak(); break;
+    case 'flakFire': case 'podFire': case 'intercept': case 'screenShot': audio.flak(); break;
     case 'flakMark': audio.shellWarn(falloff(ev.pos)); break; // its ring is drawn as it is heard
     case 'spores': case 'sporeBurst': audio.spores(falloff(ev.pos)); break;
     case 'ram': audio.explosion(0.5); break; // your ram prow strikes

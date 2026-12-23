@@ -31,6 +31,7 @@ export function createOrdnance(max = 160) {
     damage: 0, blast: 0, fuse: 0, life: 0, arm: 0, justArmed: false, turnRate: 0, speed: 0, target: null, targetId: -1, owner: 'player',
     damageKind: null, // the kind of damage it deals (see matchups.js); null: untyped
     breachFactor: 0, breachTime: 0, // a penetration missile's breach on what it hits (see breach.js); 0: none
+    chain: null, // the player's penetration missile's numbers, whose breach chains (see the world's chainBreach); null: none
     source: -1, // the id of the ship that made it (a mortar's mines, an enemy's missiles and flak); -1: none (most dropped mines)
     dropped: false, // a mine dropped behind a ship, not lobbed: they share a limit (see the world's roomForMine)
     side: null, // the side it was fired for (see world.js firesFor): an enemy's hurts its rivals (foesOf); null: a fenced one's, your side only
@@ -105,6 +106,7 @@ export function createOrdnance(max = 160) {
       s.damageKind = spec.damageKind ?? null;
       s.breachFactor = spec.breachFactor ?? 0;
       s.breachTime = spec.breachTime ?? 0;
+      s.chain = spec.chain ?? null;
       s.source = spec.source ?? -1;
       s.dropped = spec.dropped ?? false;
       s.side = spec.side ?? null;

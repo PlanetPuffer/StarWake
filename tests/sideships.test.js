@@ -12,6 +12,7 @@ import { createRun } from '../src/sim/run.js';
 import { bayModel } from '../src/sim/landing.js';
 import { aboard } from './landingkit.js';
 import { hangarSections, shopCategories } from '../src/ui/hangar.js';
+import { PERK_CHOICES, figures } from './sidebands.js';
 import { packPips } from '../src/ui/hud.js';
 import { shipSheet, trackEffect, viewAfter } from '../src/ui/dockmodel.js';
 
@@ -24,8 +25,23 @@ const pilot = (side = 'compact', points = LIEUTENANT, more = {}) => ({
 /** Progress owning the Shepherd and flying it for the Compact. */
 const flying = () => chooseShip(buy(pilot(), BUY).progress, 'shepherd');
 
+test('the Ironclad is the Hegemony\'s, rank 3, 3,000 credits, sold and flown only for it', () => {
+  const s = SHIPS.ironclad, buyIt = { kind: 'ship', id: 'ironclad' };
+  assert.deepEqual([s.side, s.rank, s.signature, s.milestone, s.speed, s.turn, s.boost, s.hull, s.shield, s.fireRate, s.range, s.damage],
+    ['hegemony', 3, 'mounts', null, 0.85, 1, 0.85, 1.07, 1, 1, 1, 0.76]);
+  assert.deepEqual(s.slots, { secondary: [1, 3], module: [1, 2] });
+  assert.equal(priceOf(pilot('hegemony'), buyIt), 3000);
+  assert.equal(refusalOf(pilot('compact'), buyIt), 'side');
+  assert.equal(refusalOf(pilot('hegemony', LIEUTENANT - 1), buyIt), 'rank');
+  const flown = chooseShip(buy(pilot('hegemony'), buyIt).progress, 'ironclad');
+  assert.equal(flown.ship, 'ironclad');
+  assert.equal(chooseSide(flown, 'compact').ship, 'wayfarer');
+  assert.equal(TRACKS.mounts.step, 0.3);
+  for (const id of SHARED_SHIPS) assert.equal(shipStats(flown, id).turrets, null, id);
+});
+
 test('the Shepherd is a seventh ship, the Compact rank 3, 3,000 credits; the shared ships are the six', () => {
-  assert.deepEqual(SHIP_IDS, ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd']);
+  assert.deepEqual(SHIP_IDS, ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad']);
   assert.deepEqual(SHARED_SHIPS, SHIP_IDS.slice(0, 6));
   for (const id of SHARED_SHIPS) assert.equal(SHIPS[id].side, undefined, id);
   const s = SHIPS.shepherd;
@@ -122,7 +138,8 @@ test("the Shop's Your side category offers the side's ship beside its gear", () 
   const side = (p) => shopCategories(p).find((c) => c.id === 'side');
   assert.deepEqual(side(pilot()).sections.map((s) => s.title), ['Gear', 'Abilities', 'Ship']);
   assert.deepEqual(side(pilot()).sections.at(-1).cards.map((c) => c.key), ['ship:shepherd']);
-  assert.deepEqual(side(pilot('hegemony')).sections.map((s) => s.title), ['Gear', 'Abilities']);
+  assert.deepEqual(side(pilot('hegemony')).sections.at(-1).cards.map((c) => c.key), ['ship:ironclad']);
+  assert.deepEqual(side(pilot('bloom')).sections.map((s) => s.title), ['Gear', 'Abilities']);
 });
 
 test('its sheet shows the trait and the Hangar track; a view of an unlisted ship falls back to the flown one', () => {
@@ -139,4 +156,15 @@ test("the HUD's drone pips: one a drone, unlit while lost, only on the Shepherd"
   const sim = { ship: shipStats(flying(), 'shepherd'), pack: { drones, rebuild: 2 } };
   assert.deepEqual(packPips(sim), { out: [true, true, false, true, true, true], next: 0.6 });
   assert.equal(packPips({ ship: shipStats(pilot(), 'wayfarer'), pack: sim.pack }), null);
+});
+
+// The bands are held with no perks by curve.test.js and squadbands.js (their `flownBy`), and the wave bands with each
+// choice of a side ship's perks here.
+test('every wave band holds for the Ironclad with each of its eight perk choices', (t) => {
+  for (const perks of PERK_CHOICES) {
+    const { worst, least, holds } = figures('hegemony', 'ironclad', SHIPS.ironclad.rank, perks);
+    const broken = [...Object.entries(worst).filter(([, [v]]) => v > 1), ...Object.entries(least).filter(([, [v]]) => v < 1)];
+    t.diagnostic(`${perks.join('')}: attrition ${worst.attrition[0].toFixed(3)}, gunned ${least.gunned[0].toFixed(3)}`);
+    assert.ok(holds, `${perks.join('')}: ${broken.map(([k, [v, where]]) => `${k} ${v.toFixed(3)} ${where}`).join(', ')}`);
+  }
 });

@@ -2,7 +2,7 @@
 // the stick changes: `unaided` sits where the opening left it and does nothing; `strong` flies a level 4 ship, fires nine
 // tenths of the time it could and breaks what opens a section and the engines first; `average` a level 3 ship, half its
 // time on fighters and the rest on the nearest part it can hurt; `weak` a level 2 ship, firing four tenths of the time
-// at the nearest thing, shut or not. Each brings two regular mates (unaided: none), really flies and really shoots, and
+// at the nearest thing, shut or not. Each brings two regular mates, and meets the war's rival squadron (unaided: neither), really flies and really shoots, and
 // has a hull that never falls. They are guesses at human hands: read the comparisons, not the numbers alone.
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
@@ -19,6 +19,8 @@ import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { matesAt } from './handskit.js';
+import { newWar } from '../src/sim/campaign.js';
+import { castFor } from '../src/sim/campaign.js';
 import { capitalsOf } from './battlekit.js';
 import { DT, controls } from './simkit.js';
 
@@ -34,6 +36,7 @@ const TURN_ABOUT = 20; // the average pilot swaps between parts and fighters thi
 const DUTY = 4;        // a pilot's trigger is held for its share of each stretch this long
 const HOLD = 240;      // it shoots a part from about this far off
 const NEAR = 25, BREAK = 1.5; // this near a hull it breaks off, for this long
+const MISSILE_REACH = 700; // it holds a secondary's trigger inside this
 const DEG = Math.PI / 180;
 
 /** The ship of a pilot at `level` flying for `side` at rank `rank`. */
@@ -47,14 +50,15 @@ function shipAt(level, side, rank = 0) {
 }
 
 /** Fleet battle sector `number` of `seed` for a pilot of `side`, `hands` one of BATTLE_PILOTS. */
-export function battleFor({ side = 'compact', hands = 'unaided', seed = 1, number = 8, rank = 0 } = {}) {
+export function battleFor({ side = 'compact', hands = 'unaided', seed = 1, number = 8, rank = 0, secondary = null } = {}) {
   const rival = side === 'compact' ? 'hegemony' : 'compact', kit = BATTLE_PILOTS[hands], item = (id) => ({ id, level: kit.level });
   const sim = createSim({
     seed, environment: 'belt', ship: shipAt(kit?.level ?? 0, side, rank),
-    loadout: mergeLoadout(kit ? { primary: item('pulse'), secondaries: [], shield: item('standard'), modules: [] } : {}),
+    loadout: mergeLoadout(kit ? { primary: item('pulse'), secondaries: secondary ? [item(secondary)] : [], shield: item('standard'), modules: [] } : {}),
     sector: {
       number, boss: 'carrier', hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival },
       territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron: kit ? matesAt(side, 'regular', 2, seed) : [],
+      pilots: kit ? { cast: castFor(newWar(seed).campaign, side), due: [], forced: false } : null, // the war's rivals: unaided, none
     },
   });
   sim.invincible = !kit;
@@ -68,7 +72,7 @@ function pilotOf(hands, seed) {
   const { trigger, wander } = BATTLE_PILOTS[hands];
   const rng = createRng(seed).fork('battle hands'), phase = Array.from({ length: 4 }, () => rng.range(0, 2 * Math.PI));
   const out = new Vector3();
-  let on = null, plan = 0, away = 0;
+  let on = null, plan = 0, away = 0, held = 0;
   const opens = (p) => p.role === EMITTER || p.role === BATTERY || p.role === COOLANT;
 
   /** What it goes for now: a part of the rival's capital, or a ship. */
@@ -147,7 +151,9 @@ function pilotOf(hands, seed) {
     _up.crossVectors(_side, lead);
     const aimDir = lead.clone().addScaledVector(_side, wave(1.7, 0.6, 0)).addScaledVector(_up, wave(1.3, 0.8, 2)).normalize();
     const onIt = nose.angleTo(lead) < Math.max(0.08, Math.atan(target.radius / Math.max(1, dist)));
-    return controls(sim, { aimDir, throttle: dist > HOLD + target.radius ? 1 : cap ? -1 : 0.4, fire: onIt && (t % DUTY) / DUTY < trigger });
+    const m = sim.player.secondaries[0]; // a missile, when one is fitted: held on it until it locks (or its paint is full), then let go
+    held = m && dist < MISSILE_REACH && m.charges > 0 && m.phase !== 'locked' && !(m.use === 'paint' && (m.painted.length >= m.stats.targets || held > 1.8)) ? held + DT : 0;
+    return controls(sim, { aimDir, throttle: dist > HOLD + target.radius ? 1 : cap ? -1 : 0.4, fire: onIt && (t % DUTY) / DUTY < trigger, secondary: held > 0 });
   };
 }
 
@@ -184,6 +190,7 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy = [], 
   const out = { ours: [], theirs: [] }, wrecks = { ours: [], theirs: [] }, launched = { ours: new Set(), theirs: new Set() }, sent = { ours: [], theirs: [] }, bare = { ours: 0, theirs: 0 };
   let caps = null, from = 0, bought = buy.length === 0;
   const away = new Set(); // the orders that got a ship out
+  const down = { ours: 0, theirs: 0 }; // named pilots shot down: your mates, the rival's squadron
   for (let i = 0; i < LONGEST / DT; i++) {
     sim.step(DT, fly(sim));
     if (!sim.invincible) sim.player.dmg.hull = sim.player.dmg.hullMax;
@@ -200,6 +207,7 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy = [], 
     if (events.some((e) => e.type === 'orderRefunded')) bought = false;
     for (const e of events) if (e.type === 'orderAway') away.add(e.order);
     each?.(sim, t, events);
+    for (const { type } of events) if (type === 'wingDown' || type === 'pilotDown') down[type === 'wingDown' ? 'ours' : 'theirs']++;
     if (i % 30 === 0) for (const who of ['ours', 'theirs']) {
       const flying = shipsOf(sim, caps[who]);
       for (const e of flying) launched[who].add(e.id);
@@ -210,5 +218,5 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy = [], 
     if (caps.ours.hullBar.hp <= 0 || caps.theirs.hullBar.hp <= 0) break;
   }
   const { ours, theirs } = caps;
-  return { sim, length: sim.time - from, margin: (ours.hullBar.hp - theirs.hullBar.hp) / ours.hullBar.max, over: Math.min(ours.hullBar.hp, theirs.hullBar.hp) <= 0, score: sim.score, away: away.size, out, wrecks, sent, bare };
+  return { sim, length: sim.time - from, margin: (ours.hullBar.hp - theirs.hullBar.hp) / ours.hullBar.max, over: Math.min(ours.hullBar.hp, theirs.hullBar.hp) <= 0, score: sim.score, away: away.size, out, wrecks, sent, bare, down };
 }

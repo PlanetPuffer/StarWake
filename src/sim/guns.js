@@ -49,11 +49,14 @@ const NO_GUN = Object.freeze({ fireRate: 1, range: 1, damage: 1, reach: Object.f
  * start at the catalogue's, which primaryShot adds a ship's Needle to. `ramp` (0–1) is how far the beam carbine has
  * warmed or the mass driver spun up, and `held` whether the trigger was down at the last step (see stepPrimary).
  */
-export function createPrimary(id, level) {
+export function createPrimary(id, level, { player = false } = {}) {
   const st = statsFor(id, level);
+  const own = player && st.closeTo !== undefined; // your own scatter gun's (see arsenal.js): a kit's stays as it was
   return {
     id, level, stats: st, ramp: 0, held: false,
+    taper: own ? { near: 0, nearTo: 0, full: 0, end: 0, share: st.longShare, refillShare: st.refill } : null,
     shot: {
+      taper: null, pattern: own ? ringPattern(st.rings) : scatterPattern,
       period: 0, damage: 0, burn: 0, speed: 0, life: 0, pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[id], damageKind: kindOf(id),
       turn: st.turn ?? 0, seek: (st.seekCone ?? 0) * DEG, // a Needle dart's homing (see projectiles.js); 0 for any other gun
       leaps: st.leaps ?? 0, leap: st.leap ?? 0, falloff: st.falloff ?? 0, // an arc's (see arc.js); 0 for any other gun
@@ -94,7 +97,26 @@ export function primaryShot(primary, tuning, boost = null, gun = NO_GUN) {
     shot.speed = st.speed;
     shot.life = (st.range / st.speed) * reach;
   }
+  const fall = primary.taper;
+  if (fall) { // every distance scales with the ship's range, as the reach does
+    fall.near = st.close / st.damage;
+    fall.nearTo = st.closeTo * reach;
+    fall.full = st.range * reach; // and the refill's reach
+    fall.end = st.longRange * reach;
+    shot.taper = fall;
+    shot.life = fall.end / st.speed;
+  }
   return shot;
+}
+
+/**
+ * What a shot's damage is times once it has flown `flown` (its muzzle speed times its time in the air, as a reach is
+ * counted), by its `taper`: `near` until `nearTo`, a straight line to 1 at `full`, then to `share` at `end`.
+ */
+export function taperAt({ near, nearTo, full, end, share }, flown) {
+  if (flown <= nearTo) return near;
+  if (flown <= full) return near + ((1 - near) * (flown - nearTo)) / (full - nearTo);
+  return 1 + (share - 1) * Math.min(1, (flown - full) / (end - full));
 }
 
 /** The mass driver's fire rate for its spin: from `spinFloor` of its rate unspun to all of it spun up; 1 for any other gun. */
@@ -132,6 +154,29 @@ export function scatterPattern(n, coneDeg, turn, out) {
     p.y = r * Math.sin(a);
   }
   return out;
+}
+
+/**
+ * A pattern of `rings` ([pellets, share of the cone] each), every ring evenly round and set half a step off the one
+ * inside it, the whole turned by `turn` as scatterPattern's is: your own scatter gun's, whose inner ring of two puts
+ * pellets on what you are dead on, out to its reach. Returns a function with scatterPattern's arguments (`n` is the
+ * rings' count).
+ */
+export function ringPattern(rings) {
+  return (n, coneDeg, turn, out) => {
+    out.length = n;
+    let i = 0;
+    for (let ring = 0; ring < rings.length; ring++) {
+      const [count, share] = rings[ring], r = coneDeg * DEG * share;
+      for (let k = 0; k < count; k++, i++) {
+        const a = turn + (2 * Math.PI * (k + ring / 2)) / count;
+        const p = out[i] ?? (out[i] = { x: 0, y: 0 });
+        p.x = r * Math.cos(a);
+        p.y = r * Math.sin(a);
+      }
+    }
+    return out;
+  };
 }
 
 export { GOLDEN };

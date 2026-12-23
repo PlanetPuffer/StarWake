@@ -112,6 +112,23 @@ export const SCENES = {
     sw.advance(1.2);
     sw.input.fire = false;
   }`),
+  turrets: SPACE('belt', 4, `{ // the Ironclad with four turrets firing and both broadsides in the air
+    sw.progress.fleet.ironclad = { tracks: { hull: 5, engines: 5, boost: 5, tractor: 1, rate: 5, range: 5, damage: 5, mounts: 5 }, secondarySlots: 1, moduleSlots: 1 };
+    sw.progress.mastery.ironclad = { points: 100, perks: ['a', 'a', 'a'] };
+    sw.progress.side = 'hegemony';
+    sw.run.side = 'hegemony';
+    sw.run.ship = 'ironclad';
+    if (!sw.jumpToSector(sw.run.sector)) throw new Error('jumpToSector refused');
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    s.invincible = true;
+    for (const x of [-200, 200]) {
+      const e = s.spawnEnemy('dart', f.position.clone().add(new V(x, 0, -90).applyQuaternion(f.quaternion)));
+      e.stun = 100;
+      e.dmg.hull = e.dmg.hullMax = 1e6;
+    }
+    for (const flank of s.batteries.flanks) flank.load = 1;
+    sw.advance(0.5);
+  }`),
   arc: SPACE('belt', 6, `{ // every arc of the Arc caster's pools drawn at once, through a pack of up to 10 darts 170 ahead
     const s = sw.sim, f = s.player.flight, V = f.position.constructor, fwd = new V(0, 0, -1).applyQuaternion(f.quaternion);
     for (const e of s.enemies) e.alive = false;

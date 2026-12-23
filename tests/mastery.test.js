@@ -34,7 +34,7 @@ test('every ship has three ranks of two perks, each with a rule, a gain and a co
       }
     }
   }
-  assert.equal(ids.size, 36);
+  assert.equal(ids.size, 42); // six shared ships' and the Ironclad's
 });
 
 test('every perk effect names a field of the ship record, of its kind', () => {
