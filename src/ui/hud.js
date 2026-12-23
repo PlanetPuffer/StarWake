@@ -1677,7 +1677,8 @@ export function createHud(root) {
       ui.hull.style.transform = `scaleX(${r.hull.toFixed(3)})`;
       ui.shield.style.transform = `scaleX(${r.shield.toFixed(3)})`;
       setText(ui.left, r.left ?? '');
-      ui.line.classList.toggle('going', r.left === GOING_IN);
+      ui.line.classList.toggle('going', r.left === GOING_IN || r.left === GUARDING);
+      ui.line.classList.toggle('calling', r.left === CALLING);
       ui.line.classList.toggle('taken', Boolean(r.taken || r.lost)); // a rider holds it, or the Bloom has it for good
       ui.line.classList.toggle('targeted', Boolean(r.targeted));
       if (ui.pips) setText(ui.pips, '●'.repeat(r.chips.find((c) => c.id === 'flares')?.pips ?? 0)); // a flares module's throws count down

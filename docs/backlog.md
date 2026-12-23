@@ -1828,4 +1828,3 @@ it), and add new deferred findings here in the PR that defers them.
 
 - The squad list covers the lower left of the screen's edge, so an edge arrow there (a warned enemy's, one on a mate who
   calls, any other) shows through it only faintly. It was so before; the radar still marks them.
-- `NEEDS HELP` in the squad list is as dim as the list's other words.

@@ -173,6 +173,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .roster-shield { position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }
 .roster-left { grid-column: 3; font: 500 10px var(--font-mono); text-align: right; white-space: nowrap; color: var(--hud-dim); }
 .roster-card.going .roster-left { color: var(--ink); font-weight: 700; }
+.roster-card.calling .roster-left { color: var(--hull); font-weight: 700; } /* a mate's call for help: seconds to answer it */
 .roster-tag { grid-column: 1; grid-row: 2; justify-self: start; padding: 0 3px; font: 700 8px/12px var(--font-mono); letter-spacing: 0.1em; color: var(--void); background: var(--mark); }
 .roster-kit { grid-column: 2 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 3px; }
 .chip { display: inline-flex; align-items: center; gap: 2px; height: 12px; padding: 0 3px; border: 1px solid rgba(159, 226, 255, 0.3); font: 600 8px/1 var(--font-mono); letter-spacing: 0.06em; color: var(--ink); }
