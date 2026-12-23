@@ -1,5 +1,5 @@
 // What the war's memory makes happen (docs/superpowers/specs/2026-12-21-radio-voices-design.md §4): the score to settle
-// (oaths) and the nemesis. This decides, from what the pilots remember (memory.js) and their record with you; the bank
+// (oaths), the nemesis, quarter and the one on one (flown by parley.js). This decides, from what the pilots remember (memory.js) and their record with you; the bank
 // (pilots.js, campaign.js), the flights (seating.js, squad.js) and the world act on it, and the radio (voices/onair.js)
 // only says so: nothing in the fight reads the radio.
 //
@@ -17,19 +17,22 @@ const PATIENT = 6, REGULAR = 5;
 
 /** The titles, by what earns them (see titlesFor); `other` when none of the rest is free. */
 export const TITLES = Object.freeze({
-  buried: 'the Twice-Buried', patient: 'the Patient', wings: 'Wingtaker', friend: 'the Old Friend', closer: 'the Closer', level: 'One-Each',
+  buried: 'the Twice-Buried', unfinished: 'the Unfinished', patient: 'the Patient', wings: 'Wingtaker', friend: 'the Old Friend', closer: 'the Closer', level: 'One-Each',
   memory: 'the Long Memory', regular: 'the Regular', other: 'the Other One',
 });
 const KNOWN = Object.values(TITLES);
 
 /** Whom `pilot`'s latest fall was to, `'you'` or a pilot's id: whom they come for. Undefined for none they remember. */
-export const owes = (pilot) => pilot.deeds?.find((d) => d.what === 'fell')?.who;
+export function owes(pilot) {
+  const who = pilot.deeds?.find((d) => d.what === 'fell')?.who;
+  return who === 'you' && pilot.debt ? undefined : who;
+}
 
 /**
  * The oaths sworn as `flight` (campaign.js castOf's, the leader first) meets you and the squadmates flying here,
  * `mates` (`{ id, deeds }`): `{ theirs, yours }`, each `{ by, to }` (pilots' ids, `to` 'you' for you) or null, one a side
  * a sector. A rival swears at whoever they last fell to, if that is you or one of the mates; a mate at the rival who shot
- * them down or killed a friend of theirs.
+ * them down or killed a friend of theirs. Nobody swears at you while they owe you for quarter.
  */
 export function oaths(flight, mates) {
   const rival = flight.find((p) => p.owes === 'you' || mates.some((m) => m.id === p.owes));
@@ -38,17 +41,18 @@ export function oaths(flight, mates) {
   return { theirs: rival ? { by: rival.id, to: rival.owes } : null, yours: mate ? { by: mate.id, to: wronged(mate).id } : null };
 }
 
-/** How many dealings pilot `p` has had with you: a downing, either way. */
-export const dealings = (p) => p.record.you.kills + p.record.you.downed;
+/** How many dealings pilot `p` has had with you: a downing, either way, or quarter given. */
+export const dealings = (p) => p.record.you.kills + p.record.you.downed + (p.record.you.let ?? 0);
 /** The war's clock at each dealing with you `p` still remembers. */
 const datesOf = (p) => (p?.deeds ?? []).filter((d) => d.who === 'you').map((d) => d.at);
 
 /** The titles that are true of rival `p`, met on `front`; `was`, them as the run launched, or null. */
 export function titlesFor(p, { was, front }) {
-  const { kills, downed, wing } = p.record.you, deeds = p.deeds ?? [];
+  const { kills, downed, wing, let: spared = 0 } = p.record.you, deeds = p.deeds ?? [];
   const dates = [...datesOf(p), ...datesOf(was)].sort((a, b) => a - b);
   const fits = {
     buried: downed >= 2,
+    unfinished: spared > 0,
     patient: dates.some((at, i) => i > 0 && at - dates[i - 1] >= PATIENT),
     wings: deeds.filter((d) => d.what === 'got' && d.who !== 'you').length >= 2,
     friend: wing > 0,
@@ -122,3 +126,22 @@ export const mergeTrust = (saved) => (Number.isInteger(saved) && saved > 0 ? Mat
 
 /** Who of the mates `able` (`{ trust, off }`, `off` how far from you) comes for you: whoever trusts you most, from TRUST.comes, the nearest of equals; undefined for none. */
 export const rescuer = (able) => able.filter((m) => m.trust >= TRUST.comes).sort((a, b) => b.trust - a.trust || a.off - b.off)[0];
+
+// Quarter and the one on one (§4.3): their numbers and who may. parley.js flies them.
+
+/**
+ * A rival breaking off hurt on their nerve asks to be let go with odds `odds`. One let go is out `out` runs, and holds
+ * fire on you for `holds` seconds the next time.
+ */
+export const QUARTER = Object.freeze({ odds: 1 / 2, out: 3, holds: 30 });
+/**
+ * A lone rival with a history and a nerve of `nerve` or more calls you out with odds `odds`, `after` seconds after they
+ * arrive. You have `take` seconds to hit them; after, it is off if you stay `away` from them for `awayFor` seconds. To
+ * win it pays `pay` credits a sector.
+ */
+export const CHALLENGE = Object.freeze({ odds: 1 / 3, nerve: 0.5, after: 8, take: 20, away: 1400, awayFor: 8, pay: 50 });
+
+/** Whether rival `pilot` (flying, `sworn` their oath here) may ask for quarter: never one sworn or your nemesis. */
+export const mayAsk = (pilot) => !pilot.sworn && !pilot.nemesis && !pilot.reserve;
+/** Whether rival `pilot` may call you out: a history with you, a steady nerve, and no score sworn here. */
+export const mayCall = (pilot) => pilot.rival && pilot.traits.nerve >= CHALLENGE.nerve && !pilot.sworn && !pilot.reserve;

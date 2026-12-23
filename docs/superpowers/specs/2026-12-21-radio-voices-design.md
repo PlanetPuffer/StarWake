@@ -595,3 +595,46 @@ no case failing:
 The tightest is now held by the suite (`squadbands.js`, `'regular+!'`). With 16 duels a side for each roster and pilot, full trust moves no win rate
 by more than two duels of 32. Every fight with no squadmate, and every one with some in which nobody called, came or warned, is the same as
 main's step for step (`simtrace.mjs`, 71 scenarios: 68 the same, the other three differing first in a call or a warning).
+
+## Built: quarter and the one on one (branch `radio-duel`)
+
+§4.3 and its share of §3.3, §4.2 and §6. `src/sim/story.js` has the numbers and who may, `src/sim/parley.js` flies them, and a ship
+your side is to leave alone carries `terms`, which the wing, your called strikes, your capital's turrets, flares, the Bloom's allies of
+yours, a call for help and a rival flight's mind read. The radio only says it: silenced, the fight is the same (tested). The draws are two
+a rival, from the sector's `story` stream. The new lines are in the appendix, "Quarter and the one on one (PR 6)".
+
+**What you see.** News lines; under the rival's nameplate `ONE ON ONE?`, `ONE ON ONE`, `ASKS QUARTER` or `HOLDING FIRE`; their line, and
+for an ask or a call sometimes your pilot's answer (the appendix's exchanges 4 and 5). The dossier says `Let go by you ...` and `you let
+them go`; the run-over screen `was let go, out 3 runs`. No new centre card (a debtor's hail uses the hail card, one a sector) and no key.
+
+**Where it leaves the design, and why**
+- **Its name is "one on one"** on screen and `parley` in the code, not `DUEL`: the squadron duel (`duel.js`) has that name.
+- **A call comes 8 s after they arrive** (`CHALLENGE.after`), so their hail has been heard, once a sector.
+- **The last of a flight may call**, as "the only named rival left flying".
+- **Squadron duels have none of it**: nobody asks, calls or holds fire there, and a debt waits for the next meeting.
+- **What was in the air**: no hit of yours counts until every shot of yours then flying, and every missile of yours after them, has had
+  its life, and never sooner than a bolt's (1.1 s).
+- **Your drone and flares leave** one who asks, calls or holds fire to your own hand, so they cannot answer for you.
+- **One who owes you swears nothing at you**, to them or on their dossier, until the debt is paid.
+- **A rival's last words are now always heard** (priority 3, was 2.5): the parley's own lines would otherwise hold them back.
+- **The owed hail** is split: "You let me go. I dislike owing. Have a head start." and a second line naming the place, for length (72).
+
+**How often** (`tests/tools/parleyrates.mjs`: who is met from the war's model, 40 careers of 30 runs, and 200 of those flights fought in
+the sim by scripted hands with every draw made to come out, then scaled by the odds). **Both are very rare.**
+
+| Hands, mates | Quarter asked a run | One on one called a run |
+|---|---|---|
+| average, 0 | 0.006 | 0.001 |
+| good, 0 | 0.010 | 0.005 |
+| average, 3 | 0.010 | 0.012 |
+| good, 3 | 0.010 | 0.014 |
+
+That is quarter about once in 100 runs and a call once in 70 or less often, under 0.2% of sectors. Why: a rival flies in about one
+sector in nine; quarter needs one who breaks off on their nerve (below 0.5, and low on hull) and lives to; a call needs a lone rival with a
+history, a steady nerve and no oath, and most with a history last fell to you and so are sworn. The odds cannot mend it (both at 1 would
+about double quarter and treble the call): the triggers are the owner's to widen.
+
+**The bands.** None changed. Fights with no parley are as before: `flightfight.mjs` and `duelfight.mjs` print the same lines as main. The
+squad bands and the repeat model reach no rival. **The war's pace** was not re-modelled: at one quarter in 100 runs, worth 3 on a 100-point
+line, it cannot move; `tests/warpace.test.js` holds as before.
+

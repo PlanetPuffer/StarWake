@@ -40,7 +40,7 @@ export function createAid(sim, { emit, callout, voices }) {
   /** A mate of yours in the fight: not leaving it, nor on their way into a bay. */
   const flies = (w) => w.alive && w.pilot && w.side === p.side && !w.taken && !w.leaving && !w.dock;
   /** Somebody you can go and hit: a ship flying on its own against you, not hidden, a boss, or a part or gun of anything. */
-  const flier = (e) => targetable(e) && !e.mount && !e.grounded && !e.friendly && e !== sim.boss && e.side !== p.side;
+  const flier = (e) => targetable(e) && !e.mount && !e.grounded && !e.friendly && !e.terms && e !== sim.boss && e.side !== p.side;
   const reachable = () => p.alive && !p.landing;
   const trust = (w) => sim.pilotLog[w.mate.id]?.trust ?? trustOf(w.mate);
 

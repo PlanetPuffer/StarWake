@@ -1046,3 +1046,14 @@ Stills: `npm run shot -- ovarch --gpu --sheet` and `npm run shot -- ovarchline -
 - [ ] Is it too bright anywhere up close on High, or too dark on Low?
 - [ ] Encounters, Bosses, the ovarch: does it fit its pane?
 - [ ] On your MacBook: any more heat than before?
+
+## Quarter and the one on one (radio-duel)
+
+Fly rival territory for a few runs; `npm run shot -- parley --sheet` shows the moments staged. Seen as stills, not flown by hand.
+
+- [ ] A rival asks for quarter: is four seconds enough to read it and stop firing? Do your guns, missiles or drone spoil it by themselves?
+- [ ] Let one go: does the next meeting, their guns cold for half a minute, feel like something owed?
+- [ ] A rival calls you out: is it plain that hitting them accepts, and that doing nothing declines?
+- [ ] Often your wing has them dead or breaking off before you answer. Does the call come early enough?
+- [ ] 50 credits a sector for winning: worth trying?
+- [ ] The new lines, listed in the PR: any you would cut or reword?

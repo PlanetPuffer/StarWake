@@ -1841,3 +1841,11 @@ it), and add new deferred findings here in the PR that defers them.
 - On High its lit veins and eyes bloom to near white up close; judge in motion whether to dim them.
 - Its tendrils trail well past its radius, so the Encounters pane may crop their tips (not viewed).
 - Its hit boxes do not cover its legs, mandibles or tendrils (a ruling, in the spec's Built).
+
+## Quarter and the one on one (radio PR 6)
+
+- **The war map shows a rival you let go as one sighted**, with nothing to say they were spared; their dossier says it.
+- **The one on one's odds are unmeasured against a person**: your wing fires on a rival until you accept (the spec's rule), so a
+  quick wing can end the call before it is answered.
+- **Quarter and the one on one are very rare** (`parleyrates.mjs`: about 1 in 100 runs and 1 in 70 or less often). Widening would be:
+  quarter also from a rival its flight pulls out hurt; a call from the sworn too, or from any lone steady rival.

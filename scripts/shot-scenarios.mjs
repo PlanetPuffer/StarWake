@@ -1638,6 +1638,59 @@ export const SCENARIOS = {
       ];
     },
   },
+  parley: {
+    describe: 'a rival who talks terms: a lone one calls you out (news, the nameplate, their line), the one on one taken and won, another asks for quarter and is let go, and one who owes you holding fire',
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 6), theirs = side === 'compact' ? 'hegemony' : 'compact';
+      // One rival of theirs, `more` over their record, arriving ahead; the draws settled so that the moment comes.
+      const arrive = (i, more, nature) => ({ call: `(() => {
+        const sim = starwake.sim, f = sim.player.flight;
+        ${CLEAR_FIELD}
+        sim.phaseTimer = Infinity;
+        const all = starwake.run.war.pilots.filter((p) => p.side === '${theirs}');
+        const pilot = { ...all[${i}], habit: 'hunter', rival: true, traits: { ...all[${i}].traits, nerve: 0.7 }, ...${JSON.stringify(more)} };
+        const [e] = sim.spawnFlight([pilot], f.position.clone().set(0, 0, -1).applyQuaternion(f.quaternion).multiplyScalar(300).add(f.position));
+        if (!e) return 'FAIL: nobody arrived';
+        e.nature = ${JSON.stringify(nature)};
+        window.__rival = e;
+        window.__hurt = false; // your wing is kept from felling them until a picture hurts them
+        return pilot.callsign;
+      })()` });
+      // Fly until `until`, the rival held 260 ahead of you and, but for a `hit` that fells them, their hull up (your wing
+      // would have them down before the picture); `hit` damage put into them on the first step (again and again till they fall, if it fells them).
+      const fly = (seconds, { until = 'false', hit = 0 } = {}) => ({ call: `(() => {
+        const sim = starwake.sim, p = sim.player, f = p.flight, V = f.position.constructor, e = window.__rival;
+        for (let i = 0; i < ${seconds} * 60; i++) {
+          if (e.alive && !(e.arrival > 0)) {
+            e.flight.position.copy(f.position).addScaledVector(new V(0, 0, -1).applyQuaternion(f.quaternion), 260).addScaledVector(new V(0, 1, 0).applyQuaternion(f.quaternion), 30);
+            e.flight.velocity.copy(f.velocity);
+            if (${hit} < 1e3 && !e.terms && !window.__hurt) e.dmg.hull = e.dmg.hullMax;
+          }
+          if (${hit} >= 1e3) Object.assign(e.dmg, { shield: 0, hull: 1 });
+          if (${hit} && (i === 0 || (${hit} >= 1e3 && i % 10 === 0))) sim.projectiles.spawn({ pos: e.flight.position.clone().add(new V(0, e.radius + 3, 0)), vel: new V(0, -420, 0).add(e.flight.velocity), damage: ${hit}, owner: 'player', life: 1, radius: 0.6, source: p.id });
+          if (${until}) return 'ok';
+          starwake.advance(1 / 60);
+        }
+        return ${until === 'false' ? `'ok'` : `'FAIL: never ' + ${JSON.stringify(until)}`};
+      })()` });
+      return [
+        ...launchRun(side, n), ...invincible,
+        { call: JUMP(n, JSON.stringify({ territory: fillTerritory('rival1', side, theirs), mix: { kind: 'squadron', role: 'attack', wing: 3 }, planet: false, twist: null, boss: null, capital: null, battle: null }), `starwake.sim.wing.some((w) => w.mate)`) },
+        { call: FLY_UNTIL(`sim.wing.every((w) => !(w.arrival > 0))`) }, { call: `(() => { const sim = starwake.sim; ${CLEAR_FIELD} sim.phaseTimer = Infinity; return 'ok'; })()` }, QUIET(10),
+        arrive(0, {}, { asks: false, calls: true }),
+        fly(20, { until: 'sim.parley.call' }), fly(1.2), { wait: 400 }, { shot: 'called' },
+        fly(1.5, { hit: 1 }), { wait: 400 }, { shot: 'taken' },
+        QUIET(6), fly(3, { hit: 1e6, until: '!e.alive' }), fly(1), { wait: 400 }, { shot: 'won' },
+        QUIET(10),
+        arrive(1, {}, { asks: true, calls: false }), fly(4),
+        { call: `(() => { const e = window.__rival; e.flying.fly = { ...e.flying.fly, breakAt: 0.9 }; window.__hurt = true; e.dmg.shield = 0; e.dmg.hull = e.dmg.hullMax * 0.4; return 'ok'; })()` },
+        fly(1.2, { until: 'false' }), { wait: 400 }, { shot: 'asks' },
+        fly(8, { until: '!e.alive' }), fly(1), { wait: 400 }, { shot: 'let-go' },
+        QUIET(10),
+        arrive(2, { debt: true }, { asks: false, calls: false }), fly(3), { wait: 400 }, { shot: 'owes' },
+      ];
+    },
+  },
   flights: {
     describe: 'a rival flight of five over a squadron sector: arriving in formation with its one hail, the fight joined, a mate of yours picked on (the pickers marked ON them), one pulling out hurt, and THEY BREAK OFF',
     steps: ({ side, sector }) => {

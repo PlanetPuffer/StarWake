@@ -941,7 +941,8 @@ export function pickQuarry(ship, sim, spare = null) {
   for (const w of sim.wing) nearer(w, guarding ? QUARRY_GUARD : 1);
   for (const f of sim.freighters) nearer(f);
   if (sim.station) nearer(sim.station, QUARRY_STATION, sim.station.hull.reach);
-  if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !leftToYou(e) && !e.hidden && !(e.mount && !e.mount.free)) nearer(e);
+  // A ship of your side leaves a rival you have terms with (parley.js).
+  if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !leftToYou(e) && !e.hidden && !(e.mount && !e.mount.free) && !(e.terms && ship.friendly)) nearer(e);
   return best;
 }
 

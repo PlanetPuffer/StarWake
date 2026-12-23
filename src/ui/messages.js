@@ -489,6 +489,15 @@ export function messageFor(ev, sim) {
     case 'flightBreaks': return sim.duel ? null : { centre: turning('THEY BREAK OFF') };
     case 'formUp': return { news: news('plain', 'WAVE DOWN · FORM UP, THEIR SQUADRON NEXT') };
     case 'duelOver': return duelOver(ev.result);
+    case 'quarterAsked': return { news: news('plain', `${ev.callsign} ASKS FOR QUARTER · HOLD FIRE`) };
+    case 'quarterGiven': return { news: news('good', `YOU LET ${ev.callsign} GO`) };
+    case 'quarterRefused': return { news: news('plain', `NO QUARTER FOR ${ev.callsign}`) };
+    case 'calledOut': return { news: news('bad', `${ev.callsign} CALLS YOU OUT · HIT THEM TO ACCEPT`) };
+    case 'challengeTaken': return { news: news('plain', `ONE ON ONE WITH ${ev.callsign}`) };
+    case 'challengePassed': return { news: news('plain', `${ev.callsign}'S CHALLENGE PASSED UP`) };
+    case 'challengeOff': return { news: news('plain', 'ONE ON ONE IS OFF') };
+    case 'challengeWon': return { news: news('money', `ONE ON ONE WON · +${ev.credits} CREDITS`) };
+    case 'rivalHolds': return { news: news('good', `${ev.callsign} OWES YOU · HOLDING FIRE`) };
     case 'pilotDown': return { news: news('good', downText(ev)) };
     case 'bayClear': return { news: news('plain', 'THE BAY CLEARED YOU OUT · LAUNCHED') };
     case 'launch': return ev.forced ? { news: news('bad', 'YOUR CAPITAL IS DOWN · LAUNCHED') } : null;

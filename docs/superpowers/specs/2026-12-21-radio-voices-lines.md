@@ -1202,3 +1202,20 @@ nothing.
 
 **The echo** needs its own way out: `fuseHost` clears the mate's pilot, and `callout` then refuses them. Their last line of
 the run is kept with what the radio carries.
+
+# Quarter and the one on one (PR 6)
+
+Added by the build beside the approved lines above (all of which are in, the owed hail's in two).
+
+- **hail, you let them go** (Compact): You let me go, at {place}. I have not forgotten. · You let me live. I will not fire first. · I owe you. Take half a minute before I start.
+- **hail, you let them go** (Hegemony): You spared me at {place}. My guns stay cold a while. · I pay what I owe. You get a head start.
+- **asks for quarter**: I am done. Hold your fire and I will go. · Let me go. I am no more trouble to you. · My ship will not take more. I ask you to stop. · I have stopped firing. Will you?
+- **let go**: Thank you. I owe you. · I will remember that you let me go. · I did not think you would. Thank you.
+- **refused**: So be it. I am still here. · Then we finish this.
+- **calls you out** (Compact): I am asking for you alone. Answer with your guns. · Just the two of us. Will you have it?
+- **calls you out** (Hegemony): One against one. Fire on me if you agree. · I want you and nobody else. Well?
+- **taken**: Agreed, then. Just us.
+- **let pass**: Another day, then. · As you like. We fight the usual way.
+- **broken**: Then it is off. So be it. · (you downed another) You could not leave the others alone. · (you stayed away) You left. I will take that as your answer.
+- **won by you**: You won it fairly. · That was a fair fight. It is yours.
+

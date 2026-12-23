@@ -172,9 +172,10 @@ const atCharge = (sim, e) => (sim.station?.alive && sim.station.flight.position.
 
 /**
  * Fair game for a wingman: alive, targetable (never hidden, nor a jammed gear: see targeting.js sound), flying (never a ground target or a boss's pinned part), and
- * not of your side (a fleet battle's fighters of your capital, see the world's makeShip `friendly`).
+ * not of your side (a fleet battle's fighters of your capital, see the world's makeShip `friendly`), nor a rival you have
+ * agreed terms with (`terms`, see parley.js).
  */
-const fair = (e) => sound(e) && !e.grounded && !e.friendly;
+export const fair = (e) => sound(e) && !e.grounded && !e.friendly && !e.terms;
 
 /**
  * Whether wingman `w` leaves `e` alone: an ally your side's capital launched (its `carrier`, see the world's
@@ -423,7 +424,8 @@ function turnedThink(w, sim) {
  * by their habit), every QUARRY_EVERY times their reflexes' `repick` and at once when the ship it was is gone; it is
  * kept as a raider's (`ai.quarry`), so a decoy draws them (ai.js sideQuarry) and their kit fires on it. They fight it
  * while it shows, else seek where you were last seen (see wingControls). Hurt past their nerve they break off once a
- * sector (see breaking), flying away from it holding fire.
+ * sector (see breaking), flying away from it holding fire. One who owes you keeps off you until `holdUntil`, and one you
+ * are one on one with fights only you (parley.js).
  */
 export function rivalThink(e, sim, dt) {
   const m = e.mind, ai = e.ai, p = sim.player;
@@ -432,8 +434,11 @@ export function rivalThink(e, sim, dt) {
     m.doing = 'break';
     return;
   }
-  const order = e.order, spare = order?.spare === true ? p : null;
-  if (order?.quarry) { // their flight's (see squad.js)
+  const order = e.order, spare = order?.spare === true || sim.time < e.holdUntil ? p : null;
+  if (e.terms === 'single' && p.alive) {
+    ai.quarry = p;
+    m.think = 0;
+  } else if (order?.quarry && order.quarry !== spare) { // their flight's (see squad.js)
     ai.quarry = order.quarry;
     m.think = 0;
   } else {
@@ -501,8 +506,8 @@ function guardThink(w, sim) {
   m.linger = Infinity;
 }
 
-/** Named pilot `w` (a squadron mate or a rival) is hurt past their nerve and breaks off as they next think (see breaking): not yet this sector, nor ever a stubborn one or a rival with a score to settle (story.js). */
-export const nerveGone = (w) => !w.pilot.broke && w.flying.habit !== 'stubborn' && !(w.role === 'rival' && w.pilot.sworn) && w.dmg.hull < w.flying.fly.breakAt * w.dmg.hullMax;
+/** Named pilot `w` (a squadron mate or a rival) is hurt past their nerve and breaks off as they next think (see breaking): not yet this sector, nor ever a stubborn one, a rival with a score to settle (story.js) or one you are one on one with (parley.js). */
+export const nerveGone = (w) => !w.pilot.broke && w.flying.habit !== 'stubborn' && w.terms !== 'single' && !(w.role === 'rival' && w.pilot.sworn) && w.dmg.hull < w.flying.fly.breakAt * w.dmg.hullMax;
 
 /**
  * Named pilot `w` (a squadron mate, see squadron.js, or a rival) is breaking off hurt: below their nerve's `breakAt` of
@@ -514,6 +519,7 @@ function breaking(w, dt) {
   if (nerveGone(w)) {
     p.broke = true;
     p.breakT = PILOT_BREAK;
+    p.shaken = true; // on their nerve, not their flight's order: a rival may ask for quarter (parley.js)
   }
   if (p.breakT <= 0) return false;
   p.breakT = Math.max(0, p.breakT - dt);

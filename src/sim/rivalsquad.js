@@ -10,8 +10,8 @@ import { swornFoe } from './ai.js';
 /** The flight of rival ships `ships`, the leader first. */
 export const createRivalSquad = (ships) => ({ ships, side: createSide(ships.map((e) => e.id)) });
 
-/** Whether `e` still flies for its flight: not turned, fused or taken. */
-const own = (e) => e.alive && !arriving(e) && e.side === e.pilot.side && !e.fusion && !e.taken && !e.friendly;
+/** Whether `e` still flies for its flight: not turned, fused or taken, nor on terms of their own with you (parley.js). */
+const own = (e) => e.alive && !arriving(e) && e.side === e.pilot.side && !e.fusion && !e.taken && !e.friendly && !e.terms;
 
 /**
  * A step of `squad` in `sim`: its orders on its ships. Returns `{ pulled, broke, gone }`: the ships that began to pull
