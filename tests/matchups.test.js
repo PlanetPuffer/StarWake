@@ -153,7 +153,8 @@ test("each primary's bolts deal its kind's entry against the class they hit, and
     const ev = run(sim, 1.5, () => (keep(sim, e, ahead), controls(sim, { fire: true })));
     const hits = hitsOn(ev, e);
     assert.ok(hits.length > 0, `${id}: no hits on the ${role}`);
-    close(lost(e), hits.length * sim.player.primary.shot.damage * m, 1e-6);
+    const shot = sim.player.primary.shot, near = shot.falloff?.near ?? 1; // the scatter gun's, this close
+    close(lost(e), hits.length * shot.damage * near * m, 1e-6);
     for (const h of hits) assert.equal(h.effect, effect, `${id} on a ${role}`);
   }
 });

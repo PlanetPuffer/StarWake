@@ -183,15 +183,18 @@ goes further under the harness's floors than it was, and two floors it met are n
 12 damage a pellet until it has flown 150 (1.5 times the pulse blasters' damage a second at levels 1 and 5), a straight
 line to today's 6 to 9 at 300, then to half at 400. Every distance scales with the ship's range. "Flown" is muzzle speed
 times time in the air, as the reach is counted. A kill whose last blow was your pellet, under 300, refills the whole
-boost and flashes the gauge (no sound: §2 asks none). It is a ship's kill: a part broken is not, and a pellet a mirror
-plate turns back keeps what it struck with. Pellets are drawn as heavy as they hit. The dock shows a pellet's damage up
-close and far off, and the 400 reach.
+boost and flashes the gauge (no sound: §2 asks none). It is a kill the game counts: a ship's, or a ground target's that
+is a ship to the sim (by reading, not run). A part broken off a ship that lives is not, nor a claimed wreck shot away,
+and a pellet a mirror plate turns back keeps what it struck with. A boost run dry with the key still held waits for the
+key to be let go, as it always has, the refill included. Pellets are drawn as heavy as they hit. The dock shows a
+pellet's damage up close and at full reach, and the 400 reach.
 
 **Rulings.**
 
-- **The refill stays at all of it.** Scripted hands, told to boost whenever they can, got 0.8 refills a minute at most
-  (good hands; 0.3 average). Boost is not made free by it.
-- **The model's engagement distance is 140** (`curvekit.js ENGAGE`): the sim's damage-weighted mean distance, 122 to 150
+- **The refill stays at all of it.** Scripted hands, told to boost whenever they can, got 0.4 refills a minute, on
+  about half their kills. Boost is not free for them; a player who kills much faster refills as much more often, which
+  no script here measures.
+- **The model's engagement distance is 140** (`curvekit.js ENGAGE`): the sim's damage-weighted mean distance, 121 to 145
   over sectors 4, 8 and 12, average and good hands, before and after. So the model rates the gun at its near damage.
 - **The envelope is the flat gun** (`pilot(…, { flat: true })`), today's figures to the digit.
 
@@ -222,12 +225,16 @@ pellet as landing). A still target, a perfect aim, level 3, damage a second, bef
 The pulse blasters do about 160 at every one of those. **The cone, not the damage, is why the gun feels weak:** eight
 pellets 5° to each side, none down the middle, miss a small ship past about 100. §2 leaves the cone and pellets alone,
 so the longer reach and the falloff past 150 are hardly ever felt against fighters (they are against capitals and
-bosses). Scripted hands, seconds from first hit to kill, before → after: average 53.9 → 40.9 (pulse 5.4), good 26.0 →
-24.5 (pulse 4.9). Kills under 150 / under 300: average 81/100% → 74/100%, good 86/100% → 81/99% (pulse, good: 66/93%).
-These hands stop firing to fly past inside 70, where the gun is at its best, so they understate a player who does not.
+bosses). Scripted hands, the gun alone, seconds from first hit to kill, before → after: average 60.0 → 69.7 (pulse 10.7),
+good 55.0 → 35.1 (pulse 6.3). Kills under 150 / under 300: average 82/100% → 82/100%, good 86/100% → 89/100% (pulse:
+average 73/97%, good 68/91%). Most flights with the scatter gun run to the tool's 420 s, so the seconds cover only the
+ships that died, and the kill counts say as much: average 107 → 138, good 199 → 310, against the pulse blasters' 407 and
+684. These hands stop firing to fly past inside 70, where the gun is at its best, so they understate a player who does
+not.
 
-**The Knife fighter** is the Interceptor's perk, not the Gunship's as §2 says. It multiplies: 1.6 times today's damage
-inside 150 (1.33 × 1.2). Seconds a kill in it, before → after: average 40.3 → 28.8, good 20.2 → 12.7.
+**The Knife fighter** is the Interceptor's perk, not the Gunship's as §2 says. It multiplies: inside 150 the pilot who
+has it does 1.33 times what they did before (1.6 times today's gun without the perk). Seconds a kill, before → after:
+average 74.3 → 49.5, good 31.5 → 21.7.
 
 **Bosses** (`bossfights.mjs --loadout scatter`, sectors first met and 12): all sixteen within 30 to 60 s; most quicker or
 level, the leviathan at 12 45 → 48 and the carrier at 1 38 → 39. The Ironmaw 36 → 34 at 8 and 42 → 36 at 12.

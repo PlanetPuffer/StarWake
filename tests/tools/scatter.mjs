@@ -6,7 +6,8 @@
 //     [--seeds 6] [--greedy] [--knife] [--set '{"base.refill":0.5}']
 //
 // `<src folder>`: another checkout's `src`, to compare (the hands stay this checkout's). Your gear is at the hands'
-// level, the hull is refilled each step, and the hands hold their trigger inside the gun's own reach (at most their 600).
+// level, the hull is refilled each step, and the hands hold their trigger inside that `src`'s gun's reach (at most their 600).
+// They fire the gun alone, never the missile, and what is counted is what your hits took.
 // `--greedy`: they also boost whenever the gauge lets them and the foe is past 150, to see whether the refill makes boost
 // free. `--knife`: the Interceptor with its Knife fighter perk instead of the Wayfarer. `--set` overrides the scatter's
 // numbers (`<part>.<stat>`, in memory only). Columns: seconds a kill (first hit to death), kills under 150 and under 300,
@@ -28,6 +29,7 @@ for (let i = 0; i < argv.length; i++) {
 }
 const root = resolve(rest[0] ?? fileURLToPath(new URL('../../src', import.meta.url)));
 const load = (file) => import(pathToFileURL(`${root}/${file}`).href);
+const guns = await load('sim/guns.js');
 const { createSim } = await load('sim/world.js');
 const { mergeLoadout } = await load('sim/loadout.js');
 const { createRun, sectorOptions } = await load('sim/run.js');
@@ -56,13 +58,15 @@ function stage(hands, gun, n, seed) {
 
 function fly(hands, gun, n, seed, out) {
   const { sim, stats } = stage(hands, gun, n, seed), p = sim.player;
-  const shot = primaryShot(createPrimary(gun, HANDS[hands].level, { player: true }), TUNING_DEFAULTS, null, stats);
-  const pilot = shooter({ ...HANDS[hands], reach: Math.min(HANDS[hands].reach, shot.speed * shot.life) }, seed);
+  const shotOf = (g) => g.primaryShot(g.createPrimary(gun, HANDS[hands].level, { player: true }), TUNING_DEFAULTS, null, stats);
+  const theirs = shotOf(guns), here = shotOf({ createPrimary, primaryShot }); // that src's reach; this checkout's falloff
+  const pilot = shooter({ ...HANDS[hands], reach: Math.min(HANDS[hands].reach, theirs.speed * theirs.life) }, seed);
   const known = new Map(); // ship → { hp, first }
   const hp = (e) => e.dmg.hull + e.dmg.shield + (e.dmg.flesh ?? 0);
   let t = 0, boosted = false;
   for (let i = 0; i < Math.round(LIMIT / DT); i++) {
     const c = pilot(sim);
+    c.secondary = false;
     if (opts.greedy) {
       const near = p.target && p.target.flight.position.distanceTo(p.flight.position) < 150;
       boosted = !near && (p.flight.boosting || p.flight.boost >= sim.playerParams.boostMinStart);
@@ -71,7 +75,11 @@ function fly(hands, gun, n, seed, out) {
     for (const e of sim.enemies) if (e.alive && !e.friendly && !e.mount && !known.has(e)) known.set(e, { hp: hp(e), first: null });
     const kills = sim.kills;
     sim.step(DT, c);
-    for (const ev of sim.drainEvents()) if (ev.type === 'boostRefill') out.refills++;
+    const struck = new Set();
+    for (const ev of sim.drainEvents()) {
+      if (ev.type === 'boostRefill') out.refills++;
+      if (ev.type === 'hit') struck.add(ev.targetId);
+    }
     p.dmg.hull = p.dmg.hullMax;
     t += DT;
     if (p.flight.boosting) out.boosting += DT;
@@ -80,12 +88,11 @@ function fly(hands, gun, n, seed, out) {
       k.hp = now;
       if (lost <= 0) continue;
       const d = e.flight.position.distanceTo(p.flight.position);
-      const yours = p.target === e && c.fire; // damage on the ship under your sights as you fire: yours
-      if (yours) {
+      if (struck.has(e.id)) {
         k.first ??= t;
         out.landed += lost;
         out.distance += lost * d;
-        if (shot.falloff) out.factor += lost * falloffAt(shot.falloff, d);
+        if (here.falloff) out.factor += lost * falloffAt(here.falloff, d);
       }
       if (!e.alive) {
         if (sim.kills > kills && k.first !== null) {

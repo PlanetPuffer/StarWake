@@ -8738,9 +8738,9 @@ export function createSim({
         if (b.burst > 0) emit({ type: 'burst', kind: 'flak', pos: _v.clone(), radius: b.burst, by: b.source });
         const yours = b.kind === 'spray' && b.owner === 'player'; // your droplets, not one a mirror plate turned back
         const was = yours ? layersOf(ship) : 0;
-        const body = ship.mount?.host ?? ship, stood = body.alive;
+        const body = ship.mount?.host ?? ship, stood = body.alive, kills = sim.kills;
         hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source);
-        if (b.falloff && stood && !body.alive && b.flown < b.falloff.refill) refillBoost(b.falloff.refillShare); // a close kill: a ship, not a part
+        if (b.falloff && stood && !body.alive && sim.kills > kills && b.flown < b.falloff.full) refillBoost(b.falloff.refillShare); // a close kill: a ship, not a part
         if (yours && ship.alive && layersOf(ship) < was) sprayBurn(ship); // what a droplet hurt burns
         if (wall(ship) || --b.pierce <= 0) { // a ringfort's ring stops even a slug that would pierce on
           sim.projectiles.kill(b);

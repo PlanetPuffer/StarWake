@@ -547,7 +547,7 @@ export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (
 
 /**
  * How far off the model takes your damage to land with a gun that falls off with distance (the scatter gun: the weapons
- * design, §4): the sim's damage-weighted mean distance for scripted hands (`node tests/tools/scatter.mjs`: 122 to 150
+ * design, §4): the sim's damage-weighted mean distance for scripted hands (`node tests/tools/scatter.mjs`: 121 to 145
  * over sectors 4, 8 and 12, average and good hands), where almost none of its pellets can hit a ship from farther.
  */
 export const ENGAGE = 140;

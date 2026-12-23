@@ -13,7 +13,7 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
 import { boltWeight } from '../src/render/effects.js';
 import { pilot, ENGAGE } from './curvekit.js';
-import { arena, controls, run, placeAhead, DT } from './simkit.js';
+import { arena, controls, run, placeAhead, DT, landed } from './simkit.js';
 
 const close = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} not ${b}`);
 const gun = (level, ship) => primaryShot(createPrimary('scatter', level, { player: true }), TUNING_DEFAULTS, null, ship);
@@ -44,7 +44,7 @@ test("every distance scales with the ship's range", () => {
   close(falloffAt(s.falloff, 180), falloffAt(s.falloff, 0), 'flat to 180');
   close(falloffAt(s.falloff, 360), 1, 'at 360');
   close(falloffAt(s.falloff, 480), 0.5, 'at 480');
-  close(s.falloff.refill, 360, 'the refill');
+  close(s.falloff.full, 360, "the refill's reach");
 });
 
 test("a kit's scatter gun is the flat one: reach 300, no falloff, no refill", () => {
@@ -55,11 +55,12 @@ test("a kit's scatter gun is the flat one: reach 300, no falloff, no refill", ()
 });
 
 /** A still target of `hull` `ahead` units in front of the player, held there through `seconds` of fire. */
-function shoot(sim, ahead, { hull = 1000, fire = () => true, seconds = 0.05, settle = 1.2 } = {}) {
-  const e = sim.spawnEnemy('dart', new Vector3(0, 0, -ahead));
+function shoot(sim, ahead, { hull = 1000, fire = () => true, seconds = 0.05, settle = 1.2, role = 'dart', ready = () => {} } = {}) {
+  const e = sim.spawnEnemy(role, new Vector3(0, 0, -ahead));
   e.dmg.hull = e.dmg.hullMax = hull;
   e.dmg.shield = e.dmg.shieldMax = 0;
   e.radius = 40; // wide enough to take the whole cone at any reach
+  ready(e);
   const events = run(sim, settle, (i) => {
     if (e.alive) placeAhead(sim, e, ahead);
     return controls(sim, { fire: i * DT < seconds && fire(i) });
@@ -84,11 +85,11 @@ test('a pellet hits harder up close than at 300, and less past it', () => {
 });
 
 /** The boost gauge after a kill of one ship `ahead` off, from a near-empty boost. */
-function killAt(sim, ahead) {
+function killAt(sim, ahead, how = {}) {
   const f = sim.player.flight;
   f.boost = 5;
   f.refillTimer = 1e9; // only a refill adds to it
-  const { e, events } = shoot(sim, ahead, { hull: 1, settle: 1.2 });
+  const { e, events } = shoot(sim, ahead, { hull: 1, settle: 1.2, ...how });
   assert.ok(!e.alive, `lived at ${ahead}`);
   return { boost: f.boost, cues: events.filter((ev) => ev.type === 'boostRefill').length };
 }
@@ -105,6 +106,47 @@ test('a kill past 300, or with another gun, refills nothing', () => {
   const pulse = arena({ primary: { id: 'pulse', level: 5 } });
   pulse.bodies.length = 0;
   assert.deepEqual(killAt(pulse, 120), { boost: 5, cues: 0 });
+});
+
+test('what the game counts as no kill refills nothing: a husk, or a part off a ship that lives', () => {
+  // a husk: the Bloom's claimed wreck, shot away, is no kill (see the world's destroy)
+  const bloom = arena({ primary: { id: 'scatter', level: 5 } }, {}, 5, { sector: { number: 8, territory: { kind: 'border', sides: ['compact', 'bloom'] } } });
+  bloom.bodies.length = 0;
+  bloom.wakeWreck(bloom.spawnEnemy('gunboat', new Vector3(600, 0, 0)));
+  run(bloom, DT * 2, () => controls(bloom));
+  const husk = bloom.enemies.find((e) => e.alive && e.role === 'husk');
+  assert.ok(husk, 'no husk');
+  const f = bloom.player.flight, kills = bloom.kills;
+  f.boost = 5;
+  f.refillTimer = 1e9;
+  husk.dmg.hull = 1;
+  husk.dmg.shield = husk.dmg.flesh = 0;
+  husk.radius = 40;
+  run(bloom, 1.2, (i) => {
+    f.position.copy(husk.flight.position).z += 120; // it stays on its wreck: you are put 120 off it, facing it
+    f.velocity.set(0, 0, 0);
+    f.quaternion.identity();
+    return controls(bloom, { fire: i < 3 });
+  });
+  assert.deepEqual([husk.alive, bloom.kills - kills, f.boost], [false, 0, 5]);
+  // a turret shot off a carrier that lives on
+  const sim = scatter();
+  sim.bodies.length = 0;
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -600), 'carrier'));
+  run(sim, DT * 2, () => controls(sim));
+  const part = sim.enemies.find((e) => e.mount?.host === boss && e.role === 'turret');
+  const g = sim.player.flight;
+  g.boost = 5;
+  g.refillTimer = 1e9;
+  part.dmg.hull = 1;
+  part.dmg.shield = part.dmg.flesh = 0;
+  run(sim, 1.2, (i) => {
+    g.position.copy(part.flight.position).addScaledVector(part.mount.up, 100); // out along its own side, facing it
+    g.velocity.set(0, 0, 0);
+    g.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), part.mount.up.clone().negate());
+    return controls(sim, { fire: i < 3 });
+  });
+  assert.deepEqual([part.alive, boss.alive, g.boost], [false, true, 5]);
 });
 
 test('a pellet a mirror plate turns back loses its falloff', async () => {
@@ -126,7 +168,7 @@ test("the dock shows your pellet up close and far off, and the 400 reach", () =>
   const [row] = loadoutRows(mergeLoadout({ primary: { id: 'scatter', level: 5 } }), TUNING_DEFAULTS, BASE_SHIP);
   const by = Object.fromEntries(row.stats);
   assert.equal(by['Pellet damage up close'], '12');
-  assert.equal(by['Pellet damage far off'], '9');
+  assert.equal(by['Pellet damage at full reach'], '4.5');
   assert.equal(by.Range, '400');
 });
 

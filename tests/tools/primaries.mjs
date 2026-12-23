@@ -11,7 +11,7 @@
 // between them; a boss-less sector's clear over its boss version's; the gunned and upgrades floors as multiples of the
 // reference), whether every band holds, its gain over the pulse blasters in sector 12, and, for a side in
 // curvekit.js PRIMARY_ENVELOPE, whether each figure sits no worse than the scatter gun's or the rail driver's. With
-// --flat: the scatter gun as it was before its falloff (the envelope's). With
+// --flat, the scatter gun is measured as it was before its falloff (as the envelope takes it). With
 // --squad, also the worst over squadbands.js's squadron mates (every count of places and mix, with and without your
 // capital). tests/curve.test.js and tests/curvesquad-*.test.js stay the authority.
 import { ITEMS, PRIMARY_IDS } from '../../src/sim/arsenal.js';

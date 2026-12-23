@@ -26,7 +26,7 @@ export function createPrimary(id, level, { player = false } = {}) {
   return {
     id, level, stats: st, ramp: 0, rampTarget: null,
     // Your own scatter gun's (see arsenal.js): a kit's stays flat, at its own reach.
-    falloff: player && st.closeTo !== undefined ? { near: 0, nearTo: 0, full: 0, end: 0, share: st.longShare, refill: 0, refillShare: st.refill } : null,
+    falloff: player && st.closeTo !== undefined ? { near: 0, nearTo: 0, full: 0, end: 0, share: st.longShare, refillShare: st.refill } : null,
     shot: {
       falloff: null,
       period: 0, damage: 0, burn: 0, speed: 0, life: 0, pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[id], damageKind: kindOf(id),
@@ -70,7 +70,7 @@ export function primaryShot(primary, tuning, boost = null, gun = NO_GUN) {
   if (fall) { // every distance scales with the ship's range, as the reach does
     fall.near = st.close / st.damage;
     fall.nearTo = st.closeTo * reach;
-    fall.full = fall.refill = st.range * reach;
+    fall.full = st.range * reach; // and the refill's reach
     fall.end = st.longRange * reach;
     shot.falloff = fall;
     shot.life = fall.end / st.speed;

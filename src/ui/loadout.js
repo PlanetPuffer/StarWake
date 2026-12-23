@@ -22,7 +22,7 @@ const SHIELD = [['capacity', 'Capacity', round2], ['regenDelay', 'Recharge delay
 const TIMED = [['duration', 'Duration', seconds], ['cooldown', 'Cooldown', seconds]];
 const SHOWN = {
   pulse: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2]],
-  scatter: [['rate', 'Fire rate', perSecond], ['close', 'Pellet damage up close', round2], ['damage', 'Pellet damage far off', round2], ['pellets', 'Pellets', round2], ['range', 'Range', round2]],
+  scatter: [['rate', 'Fire rate', perSecond], ['close', 'Pellet damage up close', round2], ['endDamage', 'Pellet damage at full reach', round2], ['pellets', 'Pellets', round2], ['range', 'Range', round2]],
   rail: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2], ['pierce', 'Pierces', round2]],
   needlegun: [['rate', 'Fire rate', perSecond], ['damage', 'Damage per dart', round2], ['turn', 'Homing', degreesPerSecond], ['range', 'Range', round2]],
   beamcarbine: [['rate', 'Fire rate', perSecond], ['damage', 'Damage', round2], ['fullDamage', 'Focused', round2], ['focusTime', 'Focus time', seconds], ['range', 'Range', round2]],
@@ -88,7 +88,7 @@ function numbersOf(group, item, tuning, ship) {
     const shot = { ...primaryShot(gun, tuning, null, ship) };
     gun.ramp = 1;
     const full = primaryShot(gun, tuning, null, ship);
-    return { ...gun.stats, ...shot, close: shot.damage * (shot.falloff?.near ?? 1), rate: 1 / full.period, openRate: 1 / shot.period, fullDamage: full.damage, range: shot.speed * shot.life };
+    return { ...gun.stats, ...shot, close: shot.damage * (shot.falloff?.near ?? 1), endDamage: shot.damage * (shot.falloff?.share ?? 1), rate: 1 / full.period, openRate: 1 / shot.period, fullDamage: full.damage, range: shot.speed * shot.life };
   }
   if (group === 'shield') {
     const s = shieldFor(item, tuning);
