@@ -216,7 +216,7 @@ export function* buildView(sim, gfx) {
     mesh.position.copy(player.flight.position).addScaledVector(heading, jump.pull);
     mesh.quaternion.copy(player.flight.quaternion);
     mesh.userData.setEngines(FLAME.boost);
-    boostT += (1 - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
+    if (!jump.calm) boostT += (1 - boostT) * (1 - Math.exp(-BOOST_SMOOTH * dt));
     updateChaseCamera(camera, rig, mesh.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
     streaks.update(dt, boostT, playerParams.boostSpeed);
     if (jump.cover < 1) {

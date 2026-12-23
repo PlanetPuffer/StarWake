@@ -20,3 +20,30 @@ of the page and 40 of the GPU), then the first draw uploads the sector (12 and 1
 6. Measures: `jumpframes.mjs`, `npm run shot -- jump`, `gpuframe` on the tunnel, `simtrace` against main.
 
 Tests first: `tests/jump.test.js`, `tests/warmup.test.js`, `tests/warptunnel.test.js`.
+
+## Built
+
+As planned. What was ruled on the way:
+
+- **Which ways into a sector use it.** A route card and a Bloom incursion are the same way out of the tunnel: both. The
+  launch from the dock: yes, without the tunnel (the stars stretch, the light, the drop). A fleet battle: the way out up
+  to the light; behind it its own opening plays as it did, the light fading over its first moments. A planet's descent
+  and climb keep their passage through the clouds, which hides its cut; it gains only that its programs are compiled
+  once. The debug rebuilds (`jumpToSector`, a sector's reload) still cut.
+- **Timings** are `JUMP` in `src/render/jump.js`: 0.5 s in, 0.45 s from the card to the whole light, 0.8 s of drop, the
+  light gone in its first 0.36. The sector is in sight 0.6 s after the choice; the controls answer from the moment it
+  takes the screen, under the light.
+- **Nothing is made ahead of the choice.** It would cost a sector for each card, and the 0.45 s is enough.
+- **The new sector's first step is taken behind the light**, with no hand on the controls. A raid's capital ship and a
+  battle's fleets come in that step, and were built in the first frame seen (230 to 330 ms). The sim is not changed:
+  the same runs in main's build and this one hold the same ships at the same places, one second and five into each of
+  twenty sectors, three with capital ships.
+- **What cannot be split** (a program's first draw, up to 70 ms on the GPU; the rest of a heavy sector) is done when the
+  light is whole and nothing on screen moves. A frame moves the picture on by 1/30 s at most, so one held up skips
+  nothing.
+- **A pause asked for on the way** (Esc, the window left, the mouse lost) holds as the sector is reached. Leaving the
+  page on the way banks the run in the sector left; on the way out of the dock there is no run yet, and nothing to bank.
+- **Less motion** asked of the system: a dark fade in and out, a slow dim tunnel, the view neither widening nor moving.
+- **Sound** as it was: `audio.warp()` once at the gate, and the arrival's own rush, quieter, at the drop.
+- **Measured**: see the PR. Headless Chrome on a busy machine now and then stops for 200 ms with the page idle, in either
+  build, in the tunnel and in flight as well; those are not the jump's.

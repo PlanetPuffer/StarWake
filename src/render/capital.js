@@ -622,20 +622,25 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true) {
   const mains = plan.mounts.filter((m) => m.kind === 'main').map((m) => m.name);
   // A living one without its parts wears them all the same, its spitters' heads posed as a navy's mounts are.
   const bare = pd && plan.living ? detail.grown(plan, (i) => barrelCode(mains.length + i)) : null;
-  const hullPieces = [
-    ...plan.solids.filter((s) => !grown(s) && !(plan.living && s.part === 'bridge')).flatMap((s) => {
-      const pieces = solidPieces(s, sides, colors);
-      return s.part === 'barrels' ? pieces.map((g) => aGun(g, barrelCode(mains.indexOf(s.mount)))) : pieces;
-    }),
+  yield;
+  const hullPieces = plan.solids.filter((s) => !grown(s) && !(plan.living && s.part === 'bridge')).flatMap((s) => {
+    const pieces = solidPieces(s, sides, colors);
+    return s.part === 'barrels' ? pieces.map((g) => aGun(g, barrelCode(mains.indexOf(s.mount)))) : pieces;
+  });
+  yield;
+  hullPieces.push(
     ...plan.solids.filter((s) => s.part === 'turret').flatMap((s) => {
       const [barbette, rangefinder] = turretFittings(s, sides, colors); // the ring stays with the hull; the rest turns
       return [barbette, aGun(rangefinder, houseCode(mains.indexOf(s.mount)))];
     }),
     ...(bare ? bare.hull : pd ? plan.mounts.filter((m) => m.kind !== 'main').flatMap((m, i) => mountPieces(m, plan.partColors, barrelCode(mains.length + i))) : []),
+  );
+  yield;
+  hullPieces.push(
     ...detail.markings(plan, sides, skin, colors),
     ...detail.structure(plan, quality, sides, colors),
     skin.geometry(),
-  ];
+  );
   yield;
   for (const g of hullPieces) if (!g.attributes.aGun) aGun(g, 0); // every piece alike, to merge
   const group = new THREE.Group();
@@ -660,6 +665,7 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true) {
   const marks = detail.lamps(plan);
   const running = plan.living ? marks.map((pos) => ({ pos, kind: LAMP.marker, color: colors.marker, size: 2.4, phase: 0, bay: -1 })) : lampList(plan, ship.hull, marks, quality);
   const lamps = buildLamps([...(!pd ? firePoints(quality, hash) : plan.living ? [] : craftLamps(plan, high, hash)), ...running], uniforms, ship.hull.reach);
+  yield;
   group.add(hull, lights, windows, plan.living ? tendrils(plan, quality, breath) : bayInsides(plan, pd, high, uniforms, ship.hull.reach), lamps);
   yield;
   if (plan.living) {
@@ -842,7 +848,11 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
   const tails = (cap) => [[0, 0, cap.hull.max.z], [cap.hull.max.x, 0, 0], [cap.hull.min.x, 0, 0]];
   return {
     *build(quality) {
-      for (const cap of sim.capitals) if (!drawn.has(cap.id)) yield* add(cap, quality);
+      for (const cap of sim.capitals) {
+        if (drawn.has(cap.id)) continue;
+        yield* add(cap, quality);
+        yield;
+      }
     },
     /** The main batteries of capital `id` and the mesh they stand on (see batteries.js), or null. */
     batteriesOf(id) {

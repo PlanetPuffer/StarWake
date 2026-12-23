@@ -89,13 +89,13 @@ test('through the gate into the tunnel, which stays until a card is chosen', () 
 test('the next sector is made a few milliseconds a frame, and takes the screen once, when the light is whole', () => {
   const { jump, log, work, frames } = rig();
   const arrived = [];
-  jump.leave('leave', work([2, 2, 2, 9, 1, 1]), (made) => { arrived.push([made, jump.look.light]); return 'drop'; });
+  jump.leave('leave', work([3, 3, 3, 12, 1, 1]), (made) => { arrived.push([made, jump.look.light]); return 'drop'; });
   jump.update(FRAME);
-  assert.deepEqual(log, [2, 2, 2], 'more than its share of a frame');
+  assert.deepEqual(log, [3, 3, 3], 'more than its share of a frame');
   jump.update(FRAME);
-  assert.deepEqual(log, [2, 2, 2, 9]);
+  assert.deepEqual(log, [3, 3, 3, 12]);
   frames(JUMP.leave - 4 * FRAME);
-  assert.deepEqual(log, [2, 2, 2, 9, 1, 1]);
+  assert.deepEqual(log, [3, 3, 3, 12, 1, 1]);
   assert.deepEqual(arrived, [], 'seen before the light was whole');
   frames(4 * FRAME);
   assert.deepEqual(arrived, [['the sector', 1]]);
@@ -138,4 +138,14 @@ test('a sector may take the screen with none of the way out (a pause asked for o
   jump.leave('leave', work([1]), () => null);
   frames(JUMP.leave + FRAME);
   assert.deepEqual([jump.phase, jump.look.light], [null, 0]);
+});
+
+test('a frame that took long holds the picture where it was, and does not skip what comes next', () => {
+  const { jump, work, frames } = rig();
+  jump.leave('leave', work([1]), () => 'drop');
+  frames(JUMP.leave + FRAME);
+  assert.equal(jump.phase, 'drop');
+  const { light } = jump.look;
+  jump.update(0.2);
+  assert.ok(light - jump.look.light < 0.25, `the light went from ${light} to ${jump.look.light} in one picture`);
 });

@@ -35,11 +35,11 @@ import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, RAIDED, raidCapital } from './sim/capitalraid.js';
 import { bayModel, fetchAboard, hurryAboard, orderAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
-import { createInput, controlsFromInput } from './input/input.js';
+import { createInput, controlsFromInput, handsOff } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
 import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
 import { createAimFrame } from './input/aimframe.js';
-import { FRAME_RATE, IDLE_RATE, createLoop, frameRateOf } from './platform/loop.js';
+import { FIXED_DT, FRAME_RATE, IDLE_RATE, createLoop, frameRateOf } from './platform/loop.js';
 import { createStorage, defaultBacking } from './platform/storage.js';
 import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, writeAll } from './platform/savefmt.js';
 import { sanitizeSave } from './platform/savemerge.js';
@@ -243,11 +243,17 @@ function announceSector() {
   if (sim.terrain || run.leg !== 'orbit') hud.show(arrivalMessage(sim, Boolean(run.battle || run.capital)));
 }
 
-/** The current sector of `r`, a run, made ready to be seen in steps while a jump is drawn (see jump.js). */
+/**
+ * The current sector of `r`, a run, made ready to be seen in steps while a jump is drawn (see jump.js). Its first step is
+ * taken here: what opens with it (a raid's capital ship, a battle's fleets) is made ready with the rest.
+ */
 function* makeSector(r) {
   const next = sectorSim(r);
   yield;
   const made = yield* buildView(next, gfx);
+  made.beforeStep();
+  next.step(FIXED_DT, handsOff(next.player.flight));
+  yield;
   yield* warmUp(gfx, made);
   return { run: r, sim: next, view: made };
 }
@@ -270,11 +276,12 @@ function arrive(made) {
   run = made.run;
   show(made.sim, made.view);
   announceSector();
-  play();
   if (pauseOnArrival) {
+    setMode('playing'); // …for a moment, and not by play(), which would ask for the mouse the player has just let go of
     pause();
     return null;
   }
+  play();
   audio.arrival(DROP_HEARD, JUMP.drop); // the drop out of the jump, as long as it is seen
   return sim.opening || lessMotion.matches ? 'fade' : 'drop'; // a fleet battle opens on its own drop out of warp
 }

@@ -17,7 +17,8 @@ export const JUMP = Object.freeze({
 const LIGHT_GONE = 0.45;
 const PULL = 500;  // units the ship is drawn ahead of its spot as the tunnel closes
 const SLIDE = 280; // units short of its spot it is drawn as it drops out
-const WORK = 5;    // ms a frame given to making the next sector
+const WORK = 8;    // ms a frame given to making the next sector
+const LONGEST = 1 / 30; // seconds a frame moves the picture on at most: one held up (the first in a sector) skips nothing
 const QUIET = 0.12; // for someone who asked for less motion: how fast and how bright the tunnel runs
 
 const clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -156,6 +157,7 @@ export function createJump(gfx, { calm = () => false, now = () => performance.no
     },
     update(dt) {
       if (phase === null) return;
+      dt = Math.min(dt, LONGEST);
       t += dt;
       if (work && !made) make(WORK);
       if (t >= (JUMP[phase === 'fade' ? 'drop' : phase] ?? Infinity)) {

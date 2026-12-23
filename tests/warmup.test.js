@@ -5,6 +5,8 @@ import { WAIT, warmUp } from '../src/render/warmup.js';
 import { createSim } from '../src/sim/world.js';
 import { inOneGo } from '../src/core/steps.js';
 import { seedFor } from '../src/gen/scene.js';
+import { handsOff } from '../src/input/input.js';
+import { flying } from './battlekit.js';
 
 // Enough of a 2D canvas for the cloud and glow textures (see showview.test.js).
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
@@ -138,5 +140,34 @@ test('flown out of a sector, its sim stands still and the ship flies on, until t
   assert.deepEqual(flight.position, at);
   view.frame(1 / 60, 1, flight.quaternion, 0, { cover: 1, rush: 1, pull: 500, back: 0 });
   assert.ok(drawn() < all / 2 && view.poseOf(sim.player).visible, 'the sector is still drawn behind the tunnel');
+  view.dispose();
+});
+
+test('the view widens as the ship flies into the tunnel, and holds still for someone who asked for less motion', () => {
+  const widens = (calm) => {
+    const gfx = stubGfx(), sim = createSim({ seed: 5 }), view = createView(sim, gfx), aim = sim.player.flight.quaternion;
+    view.frame(1 / 60, 1, aim);
+    view.setWarp();
+    const from = gfx.camera.fov;
+    for (let i = 0; i < 30; i++) view.frame(1 / 60, 1, aim, 0, { calm, cover: 0.5, rush: 0, pull: 0, back: 0 });
+    view.dispose();
+    return gfx.camera.fov - from;
+  };
+  assert.ok(widens(false) > 5);
+  assert.ok(Math.abs(widens(true)) < 0.1, `by ${widens(true)} degrees`);
+});
+
+test('a fleet battle opens in its first step, and both its capital ships are made before it is seen, in steps', () => {
+  const gfx = stubGfx(), sim = createSim({ seed: 6, ship: flying('compact'), sector: { number: 9, battle: { rival: 'hegemony' }, hull: null, score: 0 } });
+  const view = inOneGo(buildView(sim, gfx));
+  const capitals = () => { let n = 0; view.scene.traverse((o) => { if (o.name === 'capital') n++; }); return n; };
+  view.beforeStep();
+  sim.step(1 / 60, handsOff(sim.player.flight));
+  let steps = 0;
+  for (const settling = view.settle(); !settling.next().done;) steps++;
+  assert.equal(capitals(), 2);
+  assert.ok(steps > 20, `in ${steps} steps`);
+  view.enter();
+  assert.ok(view.frame(1 / 60, 1, sim.player.flight.quaternion).some((e) => e.type === 'battleOpen'), 'its opening goes unannounced');
   view.dispose();
 });

@@ -7,16 +7,18 @@
 //   --quality high,low   the qualities (default high)          --html a=x.html,b=y.html   compare builds (each a dist/starwake.html)
 //   --size WxH --ratio N the window (default 1728x1000 at 2)   --late N   list frames over this many ms (default 25)
 //   --launch             the launch from the dock instead, once a page, --jumps times
+//   --card raid          only jumps by a card whose words hold this (raid, battle, nebula, planet…): the sector flown from goes up until one comes
 //
 // A frame's length is the gap between two animation frames as the browser gave them. Headless Chrome runs at 60 a second,
-// so a frame on time reads 16.7 and one that missed reads 33 or more; `busy` is what the page's own code took of it.
+// so a frame on time reads 16.7 and one that missed reads 33 or more; `busy` is what the page's own code took of it. One
+// marked `lit` had only the jump's whole light on screen, where nothing moves: it is not seen, and not counted as lost.
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { builtPage, openGame, openPage, toDock } from './gamepage.mjs';
 
 function options(argv) {
-  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false };
+  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, card: '' };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--jumps') o.jumps = Number(value());
@@ -27,29 +29,30 @@ function options(argv) {
     else if (flag === '--ratio') o.ratio = Number(value());
     else if (flag === '--late') o.late = Number(value());
     else if (flag === '--launch') o.launch = true;
+    else if (flag === '--card') o.card = value().toLowerCase();
     else throw new Error(`unknown option ${flag}`);
   }
   return o;
 }
 
-/** Page code: every animation frame logged from now on, `[its time, what the page's code took, the jump's phase, the mode]`. */
+/** Page code: every animation frame logged from now on, before the game's own work in it: `[its time, what the page's code took in the last, the jump's phase, the mode, the light on screen]`. */
 const RECORD = `(() => {
   const log = window.__frames = [], ask = window.requestAnimationFrame.bind(window);
   let busy = 0;
   window.requestAnimationFrame = (fn) => ask((now) => { const t = performance.now(); fn(now); busy += performance.now() - t; });
-  const tick = (now) => { log.push([now, busy, window.starwake?.jump?.phase ?? null, window.starwake?.mode]); busy = 0; ask(tick); };
+  const tick = (now) => { log.push([now, busy, window.starwake?.jump?.phase ?? null, window.starwake?.mode, window.starwake?.jump?.look.light]); busy = 0; ask(tick); };
   ask(tick);
 })()`;
 
 const taken = (tab) => tab.evaluate(() => window.__frames.splice(0));
 
-/** The frames between two marks as `[ms since \`zero\`, its length, busy, phase]`: a frame's length is the wait for the next. */
-const lengths = (log, zero) => log.slice(0, -1).map(([now], i) => ({ at: now - zero, ms: log[i + 1][0] - now, busy: log[i + 1][1], phase: log[i + 1][2] ?? log[i + 1][3] }));
+/** The frames of a log: when, in ms since `zero`; how long, the wait for the next; how busy; the phase; and whether only the light was on screen. */
+const lengths = (log, zero) => log.slice(0, -1).map(([now], i) => ({ at: now - zero, ms: log[i + 1][0] - now, busy: log[i + 1][1], phase: log[i + 1][2] ?? log[i + 1][3], lit: log[i][4] === 1 }));
 
 function report(label, frames, late) {
-  const slow = frames.filter((f) => f.ms > late);
-  const worst = Math.max(...frames.map((f) => f.ms)), lost = slow.reduce((n, f) => n + Math.round(f.ms / (1000 / 60)) - 1, 0);
-  console.log(`${label.padEnd(26)} worst ${worst.toFixed(0).padStart(4)} ms, ${String(lost).padStart(2)} frames lost  ${slow.map((f) => `${f.ms.toFixed(0)}@${f.at.toFixed(0)}(${f.phase}, busy ${f.busy.toFixed(0)})`).join('  ')}`);
+  const slow = frames.filter((f) => f.ms > late), seen = frames.filter((f) => !f.lit);
+  const worst = Math.max(...seen.map((f) => f.ms)), lost = slow.filter((f) => !f.lit).reduce((n, f) => n + Math.round(f.ms / (1000 / 60)) - 1, 0);
+  console.log(`${label.padEnd(26)} worst ${worst.toFixed(0).padStart(4)} ms, ${String(lost).padStart(2)} frames lost  ${slow.map((f) => `${f.ms.toFixed(0)}@${f.at.toFixed(0)}(${f.phase}, busy ${f.busy.toFixed(0)}${f.lit ? ', lit' : ''})`).join('  ')}`);
 }
 
 const o = options(process.argv.slice(2));
@@ -75,19 +78,38 @@ try {
     }
     const tab = await openGame(browser, resolve(file), page);
     if (quality === 'low') await tab.evaluate(() => starwake.gfx.setQuality('low'));
+    let from = o.from;
     for (let j = 0; j < o.jumps; j++) {
       // The sector flown from is a fresh one, so what has been compiled is what a run's own jumps would have left.
-      const n = await tab.evaluate((n) => { const sw = starwake; sw.jumpToSector(n, { planet: false, battle: null }); sw.sim.invincible = true; sw.loop.setPaused(false); return sw.run.sector; }, o.from + j);
+      const n = await tab.evaluate(([n, card]) => {
+        const sw = starwake;
+        for (const last = n + 60; n < last; n++) {
+          sw.jumpToSector(n, { planet: false, battle: null, capital: null });
+          if (!card) break;
+          sw.warpToRoute();
+          const found = [...document.querySelectorAll('.route-dest')].some((c) => c.textContent.toLowerCase().includes(card));
+          sw.jumpToSector(n, { planet: false, battle: null, capital: null }); // back, to go in at the gate again
+          if (found) break;
+        }
+        sw.sim.invincible = true;
+        sw.loop.setPaused(false);
+        return sw.run.sector;
+      }, [from, o.card]);
+      from = n + 1;
       await tab.waitForTimeout(1500);
       await taken(tab);
       const gate = await tab.evaluate(() => { const t = performance.now(); starwake.warpToRoute(); return t; });
       await tab.waitForTimeout(2000);
       report(`${j ? '' : 'FIRST '}${n} to ${n + 1}, in`, lengths(await taken(tab), gate), o.late);
-      const card = await tab.evaluate((i) => {
-        const t = performance.now(), all = document.querySelectorAll('.route-dest');
-        all[i % all.length].click();
-        return t;
-      }, j);
+      const card = await tab.evaluate(([i, card]) => {
+        const t = performance.now(), all = [...document.querySelectorAll('.route-dest')].filter((c) => c.textContent.toLowerCase().includes(card));
+        all[i % all.length]?.click();
+        return all.length ? t : null;
+      }, [j, o.card]);
+      if (card === null) { // the cards are dealt afresh each time
+        console.log('   (no such card this time)');
+        continue;
+      }
       await tab.waitForTimeout(2500);
       const frames = lengths(await taken(tab), card).filter((f) => f.at + f.ms > 0);
       const to = await tab.evaluate(() => `${starwake.sim.terrain ? starwake.sim.terrain.plan.biome : starwake.sim.plan.environment}${starwake.run.battle ? ', battle' : starwake.run.capital ? ', raid' : ''}`);
