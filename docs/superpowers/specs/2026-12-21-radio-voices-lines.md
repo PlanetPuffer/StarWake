@@ -833,8 +833,8 @@ among them. In brackets, what must be so for it to be said (`src/sim/voices/fact
 - [shaky] It's {foe}. I'm scared. I want them anyway.
 - [bold] {foe}! You and me!
 - [putMeDown] {foe} shot me down. I haven't forgotten.
-- [putMeDown] Not this time, {foe}.
-- [putMeDown] I owe {foe} for last time.
+- [putMeDown] Not again, {foe}.
+- [putMeDown] {foe} got me before. I owe them for it.
 - [putMeDown] {foe} and I have unfinished paperwork. *(wry)*
 - [killedFriend] {foe} killed {who}. I'm not letting that go.
 - [killedFriend] I haven't forgotten {who}. {foe} is mine.
@@ -843,7 +843,7 @@ among them. In brackets, what must be so for it to be said (`src/sim/voices/fact
 
 - They'll have to give that name to someone else.
 - That's the last of {foe}, lead.
-- Three times, lead. It's over.
+- That was their last chance, lead. It's over.
 - {foe} won't be back.
 - Quiet out here without {foe}.
 - I'll miss {foe}. No, I won't. *(wry)*
@@ -860,8 +860,8 @@ among them. In brackets, what must be so for it to be said (`src/sim/voices/fact
 - [swornYou] You shot me down. I came back for you.
 - [swornYou] This is between you and me.
 - [swornYou] I have no business with the others. Only with you.
-- [swornYou] I have thought about last time. I am ready now.
-- [swornYou] I will not turn back this time.
+- [swornYou] I have thought about how you beat me. I am ready now.
+- [swornYou] I did not come here to turn back.
 - [swornYou] You beat me, and I have not stopped thinking about it.
 - [swornYou] I owe you one ship, slightly used. *(wry)*
 - [swornYou, leads] Flight, spread out. The quiet one's mine. *(wry)*
@@ -882,13 +882,13 @@ among them. In brackets, what must be so for it to be said (`src/sim/voices/fact
 - [nemesisOnce] They named me, and you beat me anyway. Not this time.
 - [nemesisTwice] Every ship they give me ends up with your holes in it. Come on, then. *(wry)*
 - [nemesisTwice] If I lose this one, I am done.
-- [nemesisTwice] You have beaten me twice. This is the last time.
+- [nemesisTwice] You have beaten me before. This is the last time.
 - [leadsAlone] {n} of us, one of you. I did ask for a fair fight. *(wry)*
 - [leadsAlone] {n} of us are here. You are on your own.
 
 ## gloat (rivals)
 
-- [settled] That was for last time, {who}.
+- [settled] That was for shooting me down, {who}.
 - [settled] I came for {who}. That is done.
 - [settled] {who} and I are even. I feel better. *(wry)*
 
@@ -897,14 +897,14 @@ among them. In brackets, what must be so for it to be said (`src/sim/voices/fact
 - [nemesis] I thought I'd feel something.
 - [nemesis] It is done, then.
 - [nemesis] So that is how it ends.
-- [swornYou] That was for last time.
+- [swornYou] That was for shooting me down.
 - [swornYou] That is what I came for.
 
 ## nemesisEnd (rivals)
 
 - Who's going to chase you now? *(wry)*
 - I had a line ready for this. It's gone. *(wry)*
-- That is three. I am finished.
+- That was my last chance. I am finished.
 - I think I always knew it would be you.
 - No more after this one. Goodbye.
 - You win. That is the end of it.

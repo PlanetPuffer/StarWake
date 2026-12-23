@@ -40,7 +40,7 @@ const NEWS = {
   promoted: (n) => `is now a ${n.tier}`,
   joined: (n, yours) => `joined${yours ? ' your side' : ''}, a ${n.tier}`,
   named: (n) => `is your nemesis now: ${n.title}`,
-  beaten: (n) => `was beaten a third time: the end of ${n.title}`,
+  beaten: (n) => `was beaten for the last time: the end of ${n.title}`,
 };
 
 /** The news of your nemesis (story.js), said before the rest. */

@@ -3423,7 +3423,8 @@ export function createSim({
 
   /** Pilot `id` is gone from the fight: whoever was sworn to them is no longer. */
   function settled(id) {
-    for (const s of [...sim.enemies, ...sim.wing]) if (s.pilot?.sworn?.to === id) s.pilot.sworn = null;
+    // Your squadron by their own state, which a mate in your capital's bay keeps (see seatMate).
+    for (const { pilot } of [...sim.enemies, ...mateFlying.values()]) if (pilot?.sworn?.to === id) pilot.sworn = null;
   }
 
   /** Each rival flight's mind a step on: who pulls out, whether it breaks, and who jumps away, unscored. */

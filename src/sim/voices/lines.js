@@ -678,13 +678,13 @@ export const LINES = Object.freeze({
     shaky: ["It's {foe}. I'm scared. I want them anyway."],
     bold: ['{foe}! You and me!'],
     facts: {
-      putMeDown: ["{foe} shot me down. I haven't forgotten.", 'Not this time, {foe}.', 'I owe {foe} for last time.', wry('{foe} and I have unfinished paperwork.')],
+      putMeDown: ["{foe} shot me down. I haven't forgotten.", 'Not again, {foe}.', '{foe} got me before. I owe them for it.', wry('{foe} and I have unfinished paperwork.')],
       killedFriend: ["{foe} killed {who}. I'm not letting that go.", "I haven't forgotten {who}. {foe} is mine."],
     },
   },
   finished: {
     any: ["They'll have to give that name to someone else.", "That's the last of {foe}, lead.",
-      "Three times, lead. It's over.",
+      "That was their last chance, lead. It's over.",
       "{foe} won't be back.",
       'Quiet out here without {foe}.',
       wry("I'll miss {foe}. No, I won't."),

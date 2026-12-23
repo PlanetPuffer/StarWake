@@ -311,7 +311,7 @@ test("the hail's card says which it is: a nemesis by their title, one sworn by w
   late.show(centre('BEAM', 3, { seconds: 10 }));
   say(late, { ...arrive('DIREWOLF'), title: 'the Closer' });
   run(late, 5);
-  assert.deepEqual(news(late).length > 0 ? news(late) : ['DIREWOLF ARRIVES · THE CLOSER · VETERAN'], ['DIREWOLF ARRIVES · THE CLOSER · VETERAN']);
+  assert.deepEqual(news(late), ['DIREWOLF ARRIVES · THE CLOSER · VETERAN']);
 });
 
 test('an oath is news, whoever swears it; a nemesis goes down by their title and its count', () => {

@@ -213,8 +213,10 @@ test("the marking is the pilot's own: the same on every launch of a ship, and va
 
 test('a bar a finished nemesis is painted on your ship: six at most, on its left, clear of what stands there, and it is otherwise the same', () => {
   const bars = (look) => look.plan.parts.filter((p) => p.material === 'bar');
-  for (const id of Object.keys(SHIPS)) for (const side of SIDE_IDS) for (const seed of [1, 2, 3]) {
-    const ship = { ...shipStats({ ...flying(side, 0), shipSeed: seed }), id }, plain = playerLook({ ...ship, bars: 0 }, null);
+  // The Bloom's growth may cover a whole wing: twenty of its ships, and three of each navy's.
+  const drawn = [...SIDE_IDS.flatMap((side) => [1, 2, 3].map((seed) => [side, seed])), ...Array.from({ length: 20 }, (_, i) => ['bloom', i + 1])];
+  for (const id of Object.keys(SHIPS)) for (const [side, seed] of drawn) {
+    const ship = { ...shipStats({ ...flying(side === 'bloom' ? 'compact' : side, 0), shipSeed: seed }), side, id }, plain = playerLook({ ...ship, bars: 0 }, null);
     assert.equal(bars(plain).length, 0);
     for (const n of [1, 6]) {
       const look = playerLook({ ...ship, bars: n }, null), on = bars(look), at = `${id} ${side} ${seed}`;
@@ -223,6 +225,7 @@ test('a bar a finished nemesis is painted on your ship: six at most, on its left
       assert.equal(look.plan.radius, plain.plan.radius);
       assert.deepEqual(look.palette, plain.palette);
       assert.ok(on.every((p) => Math.hypot(...p.pos) < look.plan.radius), `${at}: on the ship`);
+      assert.ok(on.every((p) => p.size[2] >= 0.03), `${at}: ${on[0].size[2]} deep`);
       for (let i = 1; i < n; i++) assert.ok(on[i].pos[2] - on[i - 1].pos[2] > on[i].size[2] * 1.2, `${at}: apart`);
     }
   }

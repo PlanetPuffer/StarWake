@@ -11,7 +11,7 @@ import { createRun, sectorOptions } from '../src/sim/run.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { createSim } from '../src/sim/world.js';
 import { flightOf } from './flightkit.js';
-import { squadronSim } from './handskit.js';
+import { matesAt, squadronSim } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
 /** `seconds` flown straight at half throttle, `each` told after each step; the events. */
@@ -157,6 +157,33 @@ test('a squadmate swears back, and hunts that rival before one who shot them or 
   assert.ok(w.pilot.broke, 'their nerve is theirs');
   if (foe.alive) down(sim, foe, sim.player.id, 'player');
   assert.equal(w.pilot.sworn, null, 'it is settled');
+});
+
+test("a mate in your capital's bay when their rival falls comes back out sworn to nobody", () => {
+  const mates = matesAt('compact', 'regular', 3), mix = Object.freeze({ kind: 'squadron', role: 'defence', wing: 3, capital: 'meridian' });
+  const run = { ...createRun(7, [], 'wayfarer', 'compact', {}, 0, [], mates), sector: 6, planet: false, twist: null, territory: { kind: 'yours', sides: ['hegemony'] }, mix };
+  const sim = createSim({ ...sectorOptions(run), ship: shipStats({ ...startingProgress(7), side: 'compact' }) });
+  sim.invincible = true;
+  sim.phaseTimer = Infinity;
+  const until = (done, seconds = 90) => {
+    for (let t = 0; t < seconds && !done(); t += DT) {
+      for (const e of sim.enemies) if (e.role !== 'rival') e.alive = false;
+      step(sim, DT);
+    }
+    assert.ok(done(), 'the set-up');
+  };
+  step(sim, 4);
+  const w = sim.wing.find((x) => x.mate), [p] = flightOf('compact', 1, 3), back = () => sim.wing.find((x) => x.alive && x !== w && x.mate?.id === w.mate.id);
+  w.mate.deeds = [deed('fell', p.id)];
+  const [e] = sim.spawnFlight([p], sim.player.flight.position.clone().add(new Vector3(0, 0, -1500)));
+  e.stun = 1e3;
+  assert.equal(w.pilot.sworn.to, p.id);
+  w.dmg.hull = 0.1 * w.dmg.hullMax;
+  until(() => sim.home.stowed.length > 0);
+  e.arrival = 0;
+  down(sim, e, sim.player.id, 'player');
+  until(back);
+  assert.equal(back().pilot.sworn, null);
 });
 
 test('one oath a side in a sector', () => {

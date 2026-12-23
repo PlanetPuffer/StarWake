@@ -45,6 +45,13 @@ const REMEMBERED = `(() => {
   return 'ok';
 })()`;
 
+/** `n` nemeses finished, whatever you fly for. */
+const BEATEN = (n) => `(() => {
+  const titles = ['the Patient', 'Wingtaker', 'the Regular', 'One-Each', 'the Old Friend', 'the Long Memory'];
+  starwake.progress.war.beaten = titles.slice(0, ${n}).map((title, i) => ({ name: 'Magnar Kolvane', callsign: ['PYRE', 'SABLE', 'VESPER', 'RUNE', 'TIDE', 'SLAG'][i], side: starwake.progress.side === 'hegemony' ? 'compact' : 'hegemony', title, front: 'Varga Shoals', at: 6 - i }));
+  return 'ok';
+})()`;
+
 /**
  * A score to settle and a nemesis (story.js), over REMEMBERED: the first of the side you fight is your nemesis, twice
  * beaten, and comes for you; the second, a mate of yours; and `n` nemeses are finished before them.
@@ -57,9 +64,7 @@ const NEMESIS = (n) => `(() => {
   foe.nemesis = { title: 'the Closer', falls: 2 };
   foe.deeds = [{ what: 'fell', who: 'you', at: 7, front: c.front.name, sector: 9 }, ...foe.deeds.slice(0, 2)];
   second.deeds = [{ what: 'fell', who: mate.id, name: mate.callsign, at: 6, front: c.front.name, sector: 4 }];
-  const titles = ['the Patient', 'Wingtaker', 'the Regular', 'One-Each', 'the Old Friend', 'the Long Memory'];
-  war.beaten = titles.slice(0, ${n}).map((title, i) => ({ name: 'Magnar Kolvane', callsign: ['PYRE', 'SABLE', 'VESPER', 'RUNE', 'TIDE', 'SLAG'][i], side: theirs, title, front: 'Varga Shoals', at: 6 - i }));
-  return 'ok';
+  return ${BEATEN(n)};
 })()`;
 
 /** Press the `n`th `selector`, then scroll the dossier it opens into view. */
@@ -1618,7 +1623,7 @@ export const SCENARIOS = {
   bars: {
     describe: 'the bars on your hull, one a nemesis finished: each of your ships with six from the chase camera and from above, and one in the dock',
     steps: ({ side, sector }) => [
-      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 }, { call: NEMESIS(6) },
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 }, { call: BEATEN(6) },
       { click: '.dock-tab[data-tab="war"]' }, { click: '.dock-tab[data-tab="shop"]' }, { wait: 2500 }, { shot: 'dock' }, // drawn anew
       ...launchFromDock(sector), ...invincible,
       ...PLAYER_SHIPS.flatMap((id) => [

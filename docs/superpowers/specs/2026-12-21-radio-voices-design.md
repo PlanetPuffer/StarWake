@@ -483,7 +483,17 @@ come for anybody than did. Neither breaks off alone. It is over, mark and all, o
 - One with a score to settle, or the nemesis, who does not lead speaks after their leader, in the log: no new centre card.
 - The hail says their oath or title before anything else between you; with all of that said in the run, what it said before.
 - After the last victory: their last words (always heard), eight seconds of nothing, then a squadmate.
-- The bars are on the left wing where it is clearest, on the Mattock's hull (it has no wings), a dull terracotta.
+- The bars are on the left wing where it is clearest; along the hull where the wing has no room (the Mattock has none, and
+  the Bloom's growth can cover one). A dull terracotta: plain on the Compact's ivory, quiet on the Hegemony's graphite.
+  From the chase camera they are almost edge-on: they are for the dock and for a ship seen from above.
+- "Beaten 2 of 3 times" counts from the naming, as the lives do, so the dossier says "since named" and no line says "three".
+- A rival is sworn to whoever they *last fell to*, even if they have shot that pilot down since, as §4.1 reads; so no line
+  of an oath says "last time".
+- One whose squadmate sits in your capital's bay as they arrive swears nothing and says nothing of it (§4.1 had them
+  talk): the hail's own lines about a mate need one flying.
+- A nemesis killed while the Bloom has them is finished all the same: no last words, a squadmate's line.
+- The flight mind (`squad.js`) now holds two on you for those you draw off a mate as well: on main they came whatever the
+  count, so two drawn and one covering made three. This holds with no oath too; no scripted flight or duel met it.
 - "Leading a flight, you alone" is in; the appendix's *Unfinished* title comes with quarter (PR 6).
 
 **How often** (`storyrates.mjs`, the war's model, 40 careers of 30 runs): at ordinary play a rival is sworn to you in 0.29
@@ -503,7 +513,7 @@ swears one to a mate.
 | `RIVAL_FLOOR`, threat | | the reference rival is stubborn and always on you: one sworn is met to the bit the same (tested) |
 | Flights' *K* | 7 | 7: its model reads neither habit nor oath |
 
-With nobody remembered every fight is the same as main's, step for step (`simtrace.mjs`, 32 scenarios, two seeds of 40 s: solo,
+With nobody remembered every fight flown was the same as main's, step for step (`simtrace.mjs`, 32 scenarios, two seeds of 40 s: solo,
 squadron with and without mates, and rivals).
 
 **A flight with its leader sworn to you and a mate sworn to them** (`flightfight.mjs --sworn`, sector 8, 24 seeds): alone,

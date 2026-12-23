@@ -94,7 +94,7 @@ export function dossier(progress, id) {
       ['Habit', HABITS[p.habit].words],
       ['Record', `${times(r.runs, 'run')} · ${times(r.kills, 'kill')} · shot down ${times(r.downed, 'time')}`],
       ['With you', withYou(r.you)],
-      ...(nemesis ? [['Nemesis', [cap(nemesis.title), `beaten ${nemesis.falls} of ${NEMESIS.lives} times`, sworn && `comes for ${sworn}`].filter(Boolean).join(' · ')]]
+      ...(nemesis ? [['Nemesis', [cap(nemesis.title), `beaten ${nemesis.falls} of ${NEMESIS.lives} times since named`, sworn && `comes for ${sworn}`].filter(Boolean).join(' · ')]]
         : sworn ? [['Sworn', `Comes for ${sworn}`]] : []),
       ...(deeds.length > 0 ? [['Remembers', deeds]] : []),
       ...(own.length > 0 ? [['From', FROM_WORDS[backgroundOf(p.seed, p.side)]]] : []),

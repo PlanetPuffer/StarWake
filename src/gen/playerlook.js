@@ -27,6 +27,8 @@ export function markHull(plan, rng) {
 
 /** A bar's size, how far each is from the next, and the most there is room for. */
 const BAR = Object.freeze({ wide: 0.44, tall: 0.05, deep: 0.09, apart: 0.2, most: 6 });
+/** A wing with this much of it clear, front to back, takes them all at a size that reads. */
+const ROOM = 0.8;
 
 /** Where part `p` begins and ends along the ship at `x`: a plate's outline there, else its whole length. */
 function chordAt(p, x) {
@@ -40,30 +42,37 @@ function chordAt(p, x) {
   return [Math.min(...zs), Math.max(...zs)];
 }
 
-/**
- * `n` painted bars on `plan`, a row of them back along the left wing where it is longest clear of what stands on it (a
- * ship without wings: along the top of its hull). Nothing is drawn for them, and the ship's size is as it was.
- */
-function tally(plan, n) {
-  const wing = plan.parts.find((p) => p.kind === 'wing' && p.mirror), on = wing ?? plan.parts.find((p) => p.kind === 'hull');
-  const top = (x, z) => (on.outline ? on.pos[1] + on.size[1] / 2 : topAt(on, x, z));
-  // What stands on it, on the wing's own side: the row keeps clear of all of it.
+/** The longest stretch along part `on` of `plan`, `{ on, x, from, to }`, with room for a bar and nothing standing on it. */
+function clearRow(plan, on) {
   const over = plan.parts.filter((p) => p !== on && p.kind !== 'greeble' && p.kind !== 'patch' && p.pos[1] + p.size[1] / 2 > on.pos[1] + on.size[1] / 2 + 0.03);
-  let row = null;
-  const [inner, outer] = wing ? [on.pos[0] - on.size[0] / 2 + BAR.wide / 2, on.pos[0] + on.size[0] / 2 - BAR.wide / 2] : [0, 0];
+  let row = { on, x: 0, from: 0, to: 0 };
+  const [inner, outer] = on.mirror ? [on.pos[0] - on.size[0] / 2 + BAR.wide / 2, on.pos[0] + on.size[0] / 2 - BAR.wide / 2] : [0, 0];
   for (let x = inner; x <= outer + 1e-9; x += 0.05) {
     const [a, b] = [x - BAR.wide / 2, x, x + BAR.wide / 2].map((at) => chordAt(on, at)).reduce(([a, b], [c, d]) => [Math.max(a, c), Math.min(b, d)]);
     const here = over.filter((p) => Math.abs(Math.abs(p.pos[0]) - x) < (p.size[0] + BAR.wide) / 2).map((p) => [p.pos[2] - p.size[2] / 2, p.pos[2] + p.size[2] / 2]).sort((p, q) => p[0] - q[0]);
     let from = a;
     for (const [near, far] of [...here, [b, b]]) {
-      if (!row || Math.min(near, b) - from > row.to - row.from) row = { x, from, to: Math.min(near, b) };
+      if (Math.min(near, b) - from > row.to - row.from) row = { on, x, from, to: Math.min(near, b) };
       from = Math.max(from, far);
     }
   }
-  const apart = Math.min(BAR.apart, (row.to - row.from) / (BAR.most + 0.5)), deep = Math.min(BAR.deep, apart * 0.5);
+  return row;
+}
+
+/**
+ * `n` painted bars on `plan`, a row of them back along the left wing; where that has no ROOM clear (none, or the
+ * Bloom's growth over it), wherever is longest clear, the top of the hull and its plates too. Nothing is drawn for
+ * them, and the ship's size is as it was.
+ */
+function tally(plan, n) {
+  const rows = (...kinds) => plan.parts.filter((p) => kinds.includes(p.kind)).map((p) => clearRow(plan, p));
+  const longest = (list) => list.reduce((best, r) => (r.to - r.from > best.to - best.from ? r : best));
+  const wings = rows('wing').filter((r) => r.to - r.from >= ROOM);
+  const { on, x, from, to } = longest(wings.length > 0 ? wings : rows('wing', 'hull', 'armour', 'deck'));
+  const apart = Math.min(BAR.apart, (to - from) / (BAR.most + 0.5)), deep = Math.min(BAR.deep, apart * 0.5);
   for (let k = 0; k < Math.min(n, BAR.most); k++) {
-    const z = row.from + apart * (k + 0.75);
-    plan.parts.push(part('stripe', 'box', [BAR.wide, BAR.tall, deep], [wing ? -row.x : row.x, top(row.x, z) + BAR.tall / 2 - 0.01, z], { material: 'bar' }));
+    const z = from + apart * (k + 0.75), top = on.outline ? on.pos[1] + on.size[1] / 2 : topAt(on, x, z);
+    plan.parts.push(part('stripe', 'box', [BAR.wide, BAR.tall, deep], [-x, top + BAR.tall / 2 - 0.01, z], { material: 'bar' }));
   }
 }
 

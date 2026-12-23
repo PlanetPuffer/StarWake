@@ -661,3 +661,42 @@ test('a flight mate pulling out never claims they are staying, nor an unhurt one
   assert.ok(heard.mateLost.size > 2 && heard.breakOff.size > 2, 'the set-up: they have things to say as they go');
   for (const text of [...heard.mateLost, ...heard.breakOff]) assert.doesNotMatch(text, /not leaving|Too much damage/);
 });
+
+test("an oath over before the hail has the air is not on its card, nor in its words", () => {
+  const mates = matesOf(2);
+  const sim = sector({ mates, quiet: 20, memory: past(CAST[0], { downed: 1, falls: 1 }) }), k = sim.wing.find((w) => w.mate);
+  sim.radio.hush(sim.time);
+  const e = bring(sim, { ...CAST[0], rival: true, owes: k.mate.id });
+  assert.ok(e.pilot.sworn);
+  hold(sim, 1);
+  shoot(sim, k, 1e6, 'enemy', -1);
+  const said = theirs(hold(sim, 20)).find((c) => c.what === 'hail');
+  assert.ok(!k.alive && said, 'the set-up: the mate is gone and the hail is said');
+  assert.equal(said.sworn, undefined);
+  assert.ok(!lineOf(said).needs.includes('swornMate'), said.text);
+});
+
+test('a leader counts who is still flying as they say it', () => {
+  const counted = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    const sim = sector({ mates: [], seed, quiet: 8 });
+    sim.radio.hush(sim.time - 6);
+    const ships = sim.spawnFlight(CAST.slice(0, 4).map((p) => ({ ...p, rival: false })), sim.player.flight.position.clone().add(new Vector3(0, 0, -900)));
+    for (const e of ships) e.stun = 1e3;
+    for (const e of ships.slice(2)) shoot(sim, e, 1e6, 'player', sim.player.id);
+    for (let t = 0; t < 8; t += DT) for (const c of theirs(hold(sim, DT))) if (/of us/.test(c.text)) counted.add(`${c.text.split(' ')[0]} ${ships.filter((e) => e.alive).length}`);
+  }
+  assert.ok(counted.size > 0, 'the set-up: one of them says it');
+  for (const c of counted) assert.equal(c.split(' ')[0].toLowerCase(), inWords(Number(c.split(' ')[1])).toLowerCase(), c);
+});
+
+test('a nemesis finished while the Bloom has them says nothing, but one of yours does', () => {
+  const sim = sector({ mates: matesOf(2), quiet: 20 });
+  const e = bring(sim, { ...CAST[0], rival: true, nemesis: { title: TITLES.closer, falls: 2 } });
+  hold(sim, 6);
+  e.fusion = { host: 'compact' };
+  shoot(sim, e, 1e6, 'player', sim.player.id);
+  const said = callouts(hold(sim, 25));
+  assert.ok(!e.alive, 'the set-up');
+  assert.deepEqual([said.some((c) => c.what === 'nemesisEnd'), said.some((c) => c.what === 'finished')], [false, true]);
+});

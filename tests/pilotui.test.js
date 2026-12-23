@@ -125,7 +125,7 @@ test("the War tab and the dossier say who is your nemesis, and who is sworn to y
   assert.match(rivals.tiles[0].spoken, /, your nemesis, the Closer, beaten 1 of 3, sworn to you/);
   assert.ok(ours.tiles.every((t) => t.line === null));
   const lines = (i) => Object.fromEntries(dossier(with3, `pilot:${theirs[i].id}`).lines);
-  assert.equal(lines(3).Nemesis, 'The Closer · beaten 1 of 3 times · comes for you');
+  assert.equal(lines(3).Nemesis, 'The Closer · beaten 1 of 3 times since named · comes for you');
   assert.equal(lines(1).Sworn, `Comes for ${mine[1].callsign}`);
   assert.ok(!('Nemesis' in lines(0)) && !('Sworn' in lines(0)) && !('Sworn' in lines(3)));
 });
@@ -137,7 +137,7 @@ test("a run's news puts the nemesis first, named or finished", () => {
   ] };
   const said = (pilots) => summaryModel({ ...mergeSummary({}), war: { ...war, pilots } }).details.find((d) => d.title === 'Pilots').rows.map((r) => r.join(' '));
   assert.deepEqual(said(war.pilots), ['ANVIL (Aldrek Ashgrave) of the Hegemony is your nemesis now: the Closer', 'HALO (Neve Novaline) joined your side, a rookie']);
-  assert.equal(said([{ ...war.pilots[0], what: 'beaten' }])[0], 'ANVIL (Aldrek Ashgrave) of the Hegemony was beaten a third time: the end of the Closer');
+  assert.equal(said([{ ...war.pilots[0], what: 'beaten' }])[0], 'ANVIL (Aldrek Ashgrave) of the Hegemony was beaten for the last time: the end of the Closer');
 });
 
 test("a Bloom pilot fights both navies, so both Pilots pages show their rosters", () => {
