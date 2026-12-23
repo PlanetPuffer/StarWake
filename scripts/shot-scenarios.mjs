@@ -1742,6 +1742,12 @@ const HIVE_AROUND = (tag) => [
   ...HIVE_VIEW(`${tag}-below`, [220, -600, 120], [0, -40, 0]),
   ...HIVE_VIEW(`${tag}-stern`, [200, 140, 760], [0, -10, 380]),
   ...HIVE_VIEW(`${tag}-top-near`, [120, 300, -80], [0, 70, 120]),
+  // Its parts, known by their shapes: the sacs from 300 off, then each kind closer.
+  ...HIVE_VIEW(`${tag}-sacs-300`, [470, -10, -100], [167, -30, -40]),
+  ...HIVE_VIEW(`${tag}-sac`, [245, -5, -120], [170, -30, -70]),
+  ...HIVE_VIEW(`${tag}-gland`, [180, 130, -55], [88, 48, 0]),
+  ...HIVE_VIEW(`${tag}-knot`, [45, 170, -300], [0, 90, -230]),
+  ...HIVE_VIEW(`${tag}-spitter`, [130, 110, -380], [52, 50, -300]),
 ];
 
 const HIVE_SHOTS = [
@@ -1792,7 +1798,25 @@ const HIVE_SHOTS = [
   ...HIVE_VIEW('breakup-later', [800, 200, -300], [0, 0, 0]),
 ];
 
+/** The three capitals side by side: each brought whole into an open sector, seen from the same places. */
+const COMPARE = (environment) => ['hiveark', 'meridian', 'bastion'].flatMap((design) => [
+  { call: JUMP(8, JSON.stringify({ planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor(environment, 4242) }), '!starwake.sim.home') },
+  { call: `(() => {
+    const sim = starwake.sim, V = sim.player.flight.position.constructor, Q = sim.player.flight.quaternion.constructor;
+    sim.invincible = true; sim.killAllEnemies(); delete window.__ark;
+    if (!sim.warpCapital(new V(0, 0, 0), new Q(), '${design}', { side: '${design === 'meridian' ? 'compact' : design === 'bastion' ? 'hegemony' : 'bloom'}', parts: true, arrived: true })) return 'FAIL: no capital';
+    starwake.advance(3);
+    return '${design}';
+  })()` },
+  ...[['900', [900, 180, -120], [0, 0, 0]], ['700', [700, 150, -250], [0, 0, 0]], ['near', [330, 60, -150], [140, -10, 0]], ['bow', [150, 40, -700], [0, -20, -380]]]
+    .flatMap(([from, eye, at]) => HIVE_VIEW(`${environment}-${from}-${design}`, eye, at)),
+]);
+
 export const SCENARIOS = {
+  'capital-compare': {
+    describe: 'the Hive-ark, the Meridian and the Bastion whole, each from the same four places, in the open and in a nebula',
+    steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...COMPARE('belt'), ...COMPARE('nebula')],
+  },
   'hive-ark': {
     describe: "a raid on the Bloom's Hive-ark (--side compact): all round it at rest, at battle stations, a root bared, each section dead, its maw in the finisher, at High and Low, in three sectors",
     steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...HIVE_SHOTS],

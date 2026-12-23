@@ -116,10 +116,11 @@ export const HIVE = freeze({
   guns: [[49, 70, -300], [49, 70, -200], [49, 70, 250], [49, 70, 330]],
   core: [0, -30, 0],
   colors: {
-    hull: 0x8c8a7e, stripe: 0x6a7a6a, engine: 0x58c8a0, bay: 0x1c1424, bayGlow: 0x1c3a30, trim: 0x5c5850,
+    hull: 0x928e82, stripe: 0x80463c, engine: 0x58c8a0, bay: 0x1c1424, bayGlow: 0x1c3a30, trim: 0x5c5850,
     gun: 0x8a7c6a, panel: 0x3a3830, window: 0xc8c0a0, port: 0xff4636, starboard: 0x3cff78, marker: 0x58c8a0,
-    flesh: 0x927a9e, fleshDeep: 0x627e70, bone: 0xc4b496, vein: 0x2c9c86,
+    flesh: 0xa8899a, fleshDeep: 0x4a3044, moss: 0x748064, raw: 0x9c5650, lip: 0xa85a66, throat: 0x2e1018, blister: 0x9c8478,
+    socket: 0x5c3444, horn: 0xa8967c, bone: 0xd2c29c, root: 0x6a4a34, inside: 0x1c1618, vein: 0x2c9c86,
   },
-  fill: 0.24,
-  partColors: { body: 0x7a30a4, accent: 0x5c9474, dark: 0x241a2c, glow: 0x50d0a0, rim: 0x50d0a0 }, // violet and deep green, lit a dim aqua
+  fill: 0.34,
+  partColors: { body: 0xe0b8a0, accent: 0x86303c, horn: 0xe8d8ac, dark: 0x1e1018, glow: 0x50d0a0, rim: 0x6a9c8c }, // pale skin, raw red and ivory: what you shoot stands out of the violet
 });

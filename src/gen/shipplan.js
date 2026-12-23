@@ -1385,7 +1385,7 @@ function sink(parts, guns, foot) {
 }
 
 /** How far `parts` reach from their centre: what a design is sized by (see finishPlan). */
-const reachOf = (parts) => Math.max(...parts.map((p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2));
+export const reachOf = (parts) => Math.max(...parts.map((p) => Math.hypot(...p.pos) + Math.max(...p.size) / 2));
 
 /**
  * A vehicle `built` of `parts` with `trims` on it, which draw its shape and size nothing: its size is its parts' reach

@@ -136,3 +136,17 @@ Its own modules (`gen/hiveplan.js`, `gen/hiveparts.js`, `render/hiveark.js`): lu
 green over the old hull, its bridge, broken plating and snapped mast, the maw and its teeth, tendrils that sway, dim
 pulsing veins and a few spots. No crews, traffic or escape pods. Once it is crippled its maw takes no fighter in. The membrane is a thin skin with no grid, so the ship
 reads through it. A dead section goes dark; crippled, it lies still.
+
+**The look pass** (same PR, view only): the flesh is folded in cells and muscle segments, muted violet with dark creases,
+with a fine skin grain at High; the old warship is frames and torn plating with its bow broken open on its decks, dead
+turret rings and a listing bridge, the flesh's raw seam and cords creeping over it; the maw is uneven lips, pleats and a
+gullet, with crooked teeth. Parts are known by shape and pale against the body: a ribbed pear on eggs (sac), a crown of
+horns (veil gland), a tangle of cords (nerve knot), a fanged, thorned head (spitter), a ribbed balloon (bladder). Rulings:
+
+- A part's size, muzzle and mount are what they were: each design draws from its stream as often as before.
+- The flesh stays between 6% inside and 3% outside its cylinders' radius, and breathes 1.7 units either way of that.
+  Thorns, cords, teeth and tendrils stand a little further off, thin things on it.
+- Sacs and bladders swell only inward from their size, so they are never drawn past what you hit.
+- Crippled or dead, it keeps more of its colour than a navy hull, and its mouth most of it, being still at work.
+- The membrane is fogged in a nebula as the body is. All three capitals' hulls are all but gone at 700 off in the
+  thickest nebula, so the ark's body has no exception made for it. (The Meridian's ring sleeve is not fogged.)
