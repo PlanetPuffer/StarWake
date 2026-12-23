@@ -3,9 +3,11 @@
 // pilot meets, on each flight the test holds: the worst of each band figure, its limit, and the brood, sector and fit it
 // came on.
 //
-//   node tests/tools/broodmargins.mjs [--held rival1,rival2,border,open] [--mixes all|uniform]
+//   node tests/tools/broodmargins.mjs [--held rival1,rival2,border,open] [--mixes all|uniform] [--each]
+//
+// --each adds a line a brood: its worst share of each ceiling, its lowest gunned figure and its wave size.
 import { abilitiesOf } from '../../src/sim/arsenal.js';
-import { BROOD_SIZE, STAGES } from '../../src/sim/brood.js';
+import { BROOD_SIZE, STAGES, broodWave } from '../../src/sim/brood.js';
 import { SOLO } from '../../src/sim/sectormix.js';
 import { rankPerks } from '../../src/sim/ranks.js';
 import { fillTerritory } from '../../src/sim/territory.js';
@@ -31,7 +33,12 @@ const worst = {
   'gun tracks: sector 12, all maxed': figure(BANDS.gunned, 'min'),
   'upgrades: stock sector 8': figure(BANDS.upgrades, 'min'),
 };
+const each = new Map(mixes.map((m) => [m.map((b) => b[0]).join(''), { attrition: 0, kill: 0, gunned: Infinity, wave: broodWave(m) }]));
 const note = (name, v, at) => {
+  const e = each.get(at.match(/\[(\w+)\]/)[1]);
+  if (name.startsWith('attrition')) e.attrition = Math.max(e.attrition, v);
+  if (name.startsWith('kill')) e.kill = Math.max(e.kill, v);
+  if (name.startsWith('gun')) e.gunned = Math.min(e.gunned, v);
   const f = worst[name];
   if (f.way === 'max' ? v > f.v : v < f.v) Object.assign(f, { v, at });
 };
@@ -74,3 +81,4 @@ for (const slot of slots) {
   }
 }
 for (const [name, f] of Object.entries(worst)) console.log(`${name.padEnd(38)} ${f.v.toFixed(4).padStart(9)}  (${f.way === 'max' ? 'at most' : 'at least'} ${f.limit})  ${f.at}`);
+if (args.includes('--each')) for (const [mix, e] of each) console.log(`[${mix}]`.padEnd(7), `waves +${(100 * e.wave).toFixed(1)}%`, ` attrition ${e.attrition.toFixed(1)}%  kill time ${e.kill.toFixed(1)}%  gunned ${e.gunned.toFixed(4)}`);

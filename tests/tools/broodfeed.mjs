@@ -2,16 +2,19 @@
 // tests/handskit.js's scripted pilots with broods of every size at every stage (or the mixes named), so each cell is
 // compared to another flight by flight. For a change to the brood's numbers (src/sim/brood.js).
 //
-//   node tests/tools/broodfeed.mjs --out rows.jsonl [--part 1/3] [--broods h,g,e,hh,...] [--hands average,good]
-//        [--sectors 5,8,12] [--seeds 24] [--seconds 300]
-//   node tests/tools/broodfeed.mjs --report rows.jsonl [more.jsonl ...]
+//   node tests/tools/broodfeed.mjs [--broods h,g,e,hh,...] [--hands average,good] [--sectors 5,8,12] [--seeds 24]
+//        [--from 1] [--seconds 300] > rows.txt
+//   node tests/tools/broodfeed.mjs --report rows.txt [more.txt ...]
+//
+// It prints a row a flight, so the parts of a long run are sets of one `npm run remote`, split by seeds (--from), and
+// its output is what --report reads.
 //
 // A brood is its stages, a letter a creature (h hatchling, g grown, e elder; 'none' flies alone); the default is every
-// size at each stage. Run the parts side by side and report over their files. The report, per brood and hands: the mean
+// size at each stage. The report, per brood and hands: the mean
 // clear (a sector not cleared counted at --seconds), falls a sector, the brood's share of the kills, the hull and shield
 // you lost a sector, and, against the same number of hatchlings, the paired differences of clear and of loss (mean and
 // two standard errors, so "+3 ±5" is no difference to tell).
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { flySquadron } from '../handskit.js';
 
 const args = process.argv.slice(2);
@@ -19,7 +22,7 @@ const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1]
 const TIER = { h: 'rookie', g: 'regular', e: 'veteran' };
 
 function report(files) {
-  const rows = files.flatMap((f) => readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l)));
+  const rows = files.flatMap((f) => readFileSync(f, 'utf8').split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)));
   const key = (r) => `${r.hands} ${r.sector} ${r.seed}`;
   const cells = new Map();
   for (const r of rows) {
@@ -47,15 +50,10 @@ if (args[0] === '--report') report(args.slice(1));
 else {
   const broods = option('--broods', 'h,g,e,hh,gg,ee,hhh,ggg,eee,hhhh,gggg,eeee').split(',');
   const hands = option('--hands', 'average,good').split(','), sectors = option('--sectors', '5,8,12').split(',').map(Number);
-  const seeds = Number(option('--seeds', 24)), seconds = Number(option('--seconds', 300));
-  const [part, parts] = option('--part', '1/1').split('/').map(Number), out = option('--out', null);
-  if (!out) throw new Error('--out <file> or --report <files>');
-  writeFileSync(out, '');
-  let i = 0;
-  for (let seed = 1; seed <= seeds; seed++) for (const number of sectors) for (const h of hands) for (const brood of broods) {
-    if (i++ % parts !== part - 1) continue;
+  const seeds = Number(option('--seeds', 24)), from = Number(option('--from', 1)), seconds = Number(option('--seconds', 300));
+  for (let seed = from; seed < from + seeds; seed++) for (const number of sectors) for (const h of hands) for (const brood of broods) {
     const tier = brood === 'none' ? 'rookie' : [...brood].map((c) => TIER[c]);
     const r = flySquadron({ side: 'bloom', number, wing: 0, brood: brood === 'none' ? 0 : brood.length, tier, hands: h, seed, seconds });
-    appendFileSync(out, `${JSON.stringify({ brood, hands: h, sector: number, seed, clear: r.clear ?? seconds, cleared: r.clear !== null, you: r.you, wing: r.wing, lost: r.lost, taken: r.taken })}\n`);
+    console.log(JSON.stringify({ brood, hands: h, sector: number, seed, clear: r.clear ?? seconds, cleared: r.clear !== null, you: r.you, wing: r.wing, lost: r.lost, taken: Math.round(r.taken) }));
   }
 }
