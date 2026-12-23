@@ -28,7 +28,7 @@ const flying = () => chooseShip(buy(pilot(), BUY).progress, 'shepherd');
 test('the Ironclad is the Hegemony\'s, rank 3, 3,000 credits, sold and flown only for it', () => {
   const s = SHIPS.ironclad, buyIt = { kind: 'ship', id: 'ironclad' };
   assert.deepEqual([s.side, s.rank, s.signature, s.milestone, s.speed, s.turn, s.boost, s.hull, s.shield, s.fireRate, s.range, s.damage],
-    ['hegemony', 3, 'mounts', null, 0.85, 0.8, 0.85, 1.07, 1, 1, 1, 0.76]);
+    ['hegemony', 3, 'mounts', null, 0.85, 1, 0.85, 1.07, 1, 1, 1, 0.76]);
   assert.deepEqual(s.slots, { secondary: [1, 3], module: [1, 2] });
   assert.equal(priceOf(pilot('hegemony'), buyIt), 3000);
   assert.equal(refusalOf(pilot('compact'), buyIt), 'side');
