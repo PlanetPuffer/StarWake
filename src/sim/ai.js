@@ -39,7 +39,7 @@ import { BEHIND, createCourse, inWay, roomAlong, stepCourse } from './course.js'
  */
 export const JELLY_WAVE = Object.freeze({ max: 110, speed: 70, damage: 12, shove: 35, band: 3, discharge: false });
 /** An Ironmaw's shock machine's shell: wider and far faster than a jelly's (it catches a ship cruising away from 90 off; boosting away through the tell outruns its reach), and it discharges missiles. */
-const PULSER_WAVE = Object.freeze({ max: 140, speed: 200, damage: 9, shove: 45, band: 3, discharge: true });
+const PULSER_WAVE = Object.freeze({ max: 140, speed: 200, damage: 4, shove: 45, band: 3, discharge: true });
 /** A pulse drone's shell: an escort's screen, smaller and softer than a shock machine's, and it discharges missiles. */
 const PULSE_DRONE_WAVE = Object.freeze({ max: 130, speed: 180, damage: 6, shove: 40, band: 3, discharge: true });
 /**
@@ -166,14 +166,13 @@ export const ROLE_STATS = {
   // phases give its clock), more for what it has chewed; and its crusher `jaws` (see jawsClock and the world's slam).
   ironmaw: {
     class: 'armoured', big: true, hull: 2000, shield: 200, fireInterval: Infinity, knee: 0.026,
-    // Its attacks do not grow past sector 6 (see run.js bossGrowth), alone among the bosses: at half of every hit landing
-    // (`bossfights.mjs --mortal --share 0.5`) it won 4, 6 and 4 of 24 at sectors 12, 16 and 20 without the growth and 1, 0
-    // and 0 with it, and no lower cap helped. Its rework is to turn this back on.
-    grows: false,
+    // It never stands (see ai.js ironmaw): it trudges round you at `trudge`, its front on you, and `haul.every` seconds
+    // its engines roar and it hauls in at `haul.speed` for `haul.time`, stopping `haul.short` inside its phase's range.
+    trudge: 8, haul: Object.freeze({ every: 12, time: 4, speed: 25, short: 90 }),
     well: Object.freeze({ strength: 16, core: 60, reach: 350, swirl: 0, bend: 0, at: 'maw', pulse: null, cone: (50 * Math.PI) / 180, drift: 25, bite: 40 }),
-    spew: Object.freeze({ reach: 300, cone: Math.PI / 3, count: 12, chew: 2, most: 8, fan: (4 * Math.PI) / 180, speed: 320, damage: 10, life: 1.2 }),
-    jaws: Object.freeze({ reach: 200, cone: (40 * Math.PI) / 180, tell: 1.2, damage: 60, shove: 80 }),
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 10, minSpeed: 0, accel: 5, pitchRate: 0.13, yawRate: 0.13, rollRate: 0.2, alignRate: 0.5 },
+    spew: Object.freeze({ reach: 300, cone: Math.PI / 3, count: 12, chew: 2, most: 8, fan: (4 * Math.PI) / 180, speed: 320, damage: 4.5, life: 1.2, tell: 1 }),
+    jaws: Object.freeze({ reach: 200, cone: (40 * Math.PI) / 180, tell: 1.2, damage: 40, shove: 80 }),
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 25, minSpeed: 0, accel: 10, pitchRate: 0.13, yawRate: 0.13, rollRate: 0.2, alignRate: 0.5 },
   },
   // A boss's parts never fly (the world pins them to their mounts) unless one detaches. A guard armours its boss while
   // it stands. An Ironmaw's capacitor bank feeds its railgun (see charge.js); its shock machine rides a socket until
@@ -205,7 +204,7 @@ export const ROLE_STATS = {
   saw: {
     ...SAW_RING, spin: 2.5,
     contact: Object.freeze({ damage: 25, shove: 60, rest: 1 }),
-    blade: Object.freeze({ speed: 150, reach: 450, bend: (35 * Math.PI) / 180, turn: 2.5, damage: 18, radius: 3, range: 500 }),
+    blade: Object.freeze({ speed: 150, reach: 450, bend: (35 * Math.PI) / 180, turn: 2.5, damage: 9, radius: 3, range: 500 }),
   },
   // A buzzsaw's saw ring (SAW_RING) at a small machine's size: it whirls, and its short rest grinds a player who stays
   // on it about 20 a second (BUZZ_CONTACT).
@@ -296,12 +295,14 @@ export const ROLE_STATS = {
   clamp: { class: 'armoured', big: true, hull: 150, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   gland: { class: 'creature', big: true, hull: 120, shield: 0, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
   // The prism: a crystal that hangs off the player, its face to them, mirror plates on its front facets, firing a
-  // lance it splits into a fan of beams.
+  // lance it splits into a fan of beams. After each lance it glides (see ai.js prism): `glide.round` radians round you,
+  // at most `glide.speed`, for at most `glide.most` seconds, then rests `glide.settle` before it may charge.
   // A prism shatters, in a phase that `shatters`, into `count` shards of role `into` (see shatter.js for the rule).
   prism: {
     class: 'structure', big: true, hull: 1700, shield: 0, fireInterval: Infinity, knee: 0.0275, free: 0,
     shatter: Object.freeze({ into: 'shard', count: 3, fuse: 24, whole: 12, regain: 0.05, meet: 1.4, spread: 0.45, kick: 30 }),
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 16, minSpeed: 0, accel: 8, pitchRate: 0.28, yawRate: 0.28, rollRate: 0.3, alignRate: 0.6 },
+    glide: Object.freeze({ round: Math.PI / 3, speed: 70, most: 12, settle: 1 }),
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 70, minSpeed: 0, accel: 35, pitchRate: 0.28, yawRate: 0.28, rollRate: 0.3, alignRate: 0.6 },
   },
   // A prism's shard: no hull of its own, as it takes its share of its boss's as it breaks off (see the world's shatterBoss).
   shard: {
@@ -309,7 +310,7 @@ export const ROLE_STATS = {
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 0, accel: 30, boostSpeed: 110, pitchRate: 0.9, yawRate: 0.9, rollRate: 1, alignRate: 1.2 },
   },
   // A mirror plate: it turns your side's unguided shots back as they meet it (`reflect`, see reflect.js), and breaks.
-  reflector: { class: 'armoured', big: true, hull: 180, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.75, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
+  reflector: { class: 'armoured', big: true, hull: 450, shield: 0, fireInterval: Infinity, reflect: Object.freeze({ takes: 0.25, damage: 0.31, spread: 0.5, life: 1.6 }), flight: FLIGHT_DEFAULTS },
   // The creatures (they wear a creature's palette and float rather than fly on a surface). A jelly's brood bursts
   // from it when it dies; a disguised creature starts hidden (see the world).
   leech: {
@@ -531,7 +532,7 @@ export const ACID_STREAM = Object.freeze({ time: 2.5, reach: 450, behind: (20 * 
  * charge of `time` with every bank standing and a `lock` before the shot; the shot reaches `reach`, hurting within
  * `width` for `damage` (times the damage scale; see the world's fireRail).
  */
-export const RAIL = Object.freeze({ first: 4, time: 6, lock: 0.8, reach: 1500, width: 5, damage: 110 });
+export const RAIL = Object.freeze({ first: 4, time: 6, lock: 0.8, reach: 1500, width: 5, damage: 100 });
 export const LAUNCH_FIRST = 6; // it launches its first shock machine this long after it arrives
 export const BLADE_FIRST = 4;  // a saw throws its first blade this long after it arrives
 const PULSER_STAND = 90;       // a free shock machine stands this far off the player
@@ -559,6 +560,8 @@ export const BUZZ_HOLD = 12;   // this far off it (boosting, at once; its shoves
 const BUZZ_EASE = 20;          // (grinding, it flies up to this much faster or slower than them…
 const BUZZ_EASE_GAIN = 4;      // …this much a unit its saw is off them)
 const SHARD_CIRCLE = 300;      // a prism's shards circle the player this far off
+const GLIDE_BRAKE = 0.8;       // a gliding prism brakes for its spot on this share of its acceleration, so it does not pass it
+const UP = Object.freeze(new Vector3(0, 1, 0));
 export const TOWER_RANGE = 650; // a beam tower starts to aim at a player this close…
 export const TOWER_AIM = 1.5;  // …aims this long, its aim following them…
 const TOWER_TRACK = 3;         // …at this rate per second (a lag a turn can open), except over the last
@@ -2240,6 +2243,10 @@ function ovarch(ship, sim, dt) {
  * - `detach`: every its phase's `launch` seconds, the first LAUNCH_FIRST after it arrives, while fewer than its
  *   `machines` of its own fly free and one rides a socket, it launches the oldest that rides (see the world's
  *   launchPart); a launch due without room waits for it.
+ *
+ * It never stands: it trudges on a level arc round you, easing out to its range or in to it, and every `haul.every`
+ * seconds (and as a phase seals it) it hauls in at you (`act: 'haul'` as its engines roar), stopping `haul.short`
+ * inside its range. Its nose stays on you all the while.
  */
 function ironmaw(ship, sim, dt) {
   const ai = ship.ai, f = ship.flight, params = ROLE_STATS.ironmaw.flight, phase = phaseOf(ship), t = target(sim);
@@ -2247,9 +2254,23 @@ function ironmaw(ship, sim, dt) {
   _a.copy(t.position).sub(f.position);
   const d = _a.length();
   _a.normalize();
-  const c = d > phase.range
-    ? flyTo(ship, sim, _b.copy(t.position).addScaledVector(_a, -phase.range), params, 0.5)
-    : { ...steer(ship, sim, _a, 0), throttle: throttleFor(f, params, 0), boost: false, fire: false };
+  const { haul, trudge } = ROLE_STATS.ironmaw, sealed = ship.dmg.staying?.seal > 0, stop = phase.range - haul.short;
+  ai.haul -= dt;
+  let roars = false;
+  if (ai.hauling <= 0 && d > stop && (ai.haul <= 0 || (sealed && !ai.sealed))) {
+    ai.hauling = haul.time;
+    ai.haul = haul.every;
+    roars = true;
+  }
+  ai.sealed = sealed;
+  if (ai.hauling > 0) {
+    ai.hauling -= dt;
+    _way.copy(_a).multiplyScalar(Math.min(haul.speed, Math.sqrt(2 * params.accel * Math.max(0, d - stop))));
+  } else {
+    sideways(_way, _a).multiplyScalar(trudge).addScaledVector(_a, Math.max(-trudge / 2, Math.min(trudge, (d - phase.range) * 0.1)));
+    _way.setLength(trudge);
+  }
+  const c = { ...steer(ship, sim, _a, 0), ...slide(ship, sim, _way, params) };
   let banks = 0, standing = 0, flying = 0, riding = 0;
   for (const p of ship.parts) {
     if (p.role === 'capacitor') {
@@ -2261,6 +2282,8 @@ function ironmaw(ship, sim, dt) {
     }
   }
   const may = visible(sim, ship) && d <= RAIL.reach;
+  if (!seenAhead(ship, sim, ROLE_STATS.ironmaw.spew)) ai.spew = Math.max(ai.spew, ROLE_STATS.ironmaw.spew.tell); // its spit's clock holds, no lower than its tell (see spitTell)
+  if (roars) return { ...c, act: 'haul' }; // the roar is heard: its other acts wait a step
   const act = stepCharge(ai.charge, ai.charge.mode === 'idle' && !may ? 0 : standing, banks, RAIL, phase.rail, dt);
   const from = pivotPoint(ship, 0, _c);
   if (act === 'lock') ai.aim.copy(curveAhead(t.position, t.velocity, ai.turn, RAIL.lock, _aim)).sub(from).normalize();
@@ -2271,8 +2294,9 @@ function ironmaw(ship, sim, dt) {
   const stats = ROLE_STATS.ironmaw, seen = visible(sim, ship);
   const jaws = jawsClock(ai, stats.jaws, phase.slam, !jammed(ship, 'slam'), seen && inFront(ship, t.position, stats.jaws), dt);
   if (jaws) return { ...c, act: jaws };
-  const spews = seen && inFront(ship, t.position, stats.spew);
+  const spews = seenAhead(ship, sim, stats.spew), before = ai.spew;
   if (spews) ai.spew -= dt;
+  if (spews && before >= stats.spew.tell && ai.spew < stats.spew.tell) return { ...c, act: 'spewGather' }; // its tell starts
   if (spews && ai.spew <= 0) {
     ai.spew = phase.spew;
     return { ...c, act: 'spew' };
@@ -2280,6 +2304,31 @@ function ironmaw(ship, sim, dt) {
   if (ai.launch > 0 || flying >= phase.machines || riding === 0) return c;
   ai.launch = phase.launch;
   return { ...c, act: 'detach' };
+}
+
+/** Whether `ship` sees the player and has them in front of its maw by `spec` (see inFront). */
+const seenAhead = (ship, sim, spec) => visible(sim, ship) && inFront(ship, target(sim).position, spec);
+
+/** The level way round the player, who lies `to` of a ship (into `out`, of length 1). */
+function sideways(out, to) {
+  out.set(to.z, 0, -to.x);
+  if (out.lengthSq() < 1e-6) out.set(1, 0, 0); // straight over or under them
+  return out.normalize();
+}
+
+const ARENA_KEEP = 120; // a great ship that slides keeps this far inside the arena's edge
+
+/**
+ * The controls that slide `ship` at `want` (into its `ai.drift`; see flight.js), turned off the big bodies on its way
+ * and back from the arena's edge, its engines lit as far as that speed is of its `params`' top.
+ */
+function slide(ship, sim, want, params) {
+  const at = ship.flight.position, speed = want.length(), v = ship.ai.drift.copy(want);
+  _avoid.set(0, 0, 0);
+  if (ship.flight.velocity.lengthSq() > 1e-6) for (const b of sim.bodies) bodyPush(ship, b, _avoid); // bodyPush reads its course
+  v.addScaledVector(_avoid, params.maxSpeed);
+  if (at.length() > sim.plan.arena - ARENA_KEEP - ship.radius) v.addScaledVector(_nose.copy(at).normalize(), -Math.max(speed, 1));
+  return { drift: v, throttle: throttleFor(ship.flight, params, v.length()), boost: false, fire: false };
 }
 
 /** Whether `pos` is within `spec`'s `reach` of `ship`'s maw (mawOf) and within its `cone` off its nose. */
@@ -2491,7 +2540,7 @@ function scavenger(ship, sim, dt) {
 }
 
 /**
- * A boss that hangs off the player `range` away (an ovarch, a prism), flying on `params`: beyond it, it closes, its
+ * A boss that hangs off the player `range` away (an ovarch, a scavenger), flying on `params`: beyond it, it closes, its
  * nose on them; inside it, it slows to a stop and turns its nose onto them at its turn rates.
  */
 function hangOff(ship, sim, range, params) {
@@ -2504,10 +2553,34 @@ function hangOff(ship, sim, range, params) {
     : { ...steer(ship, sim, _a, 0), throttle: throttleFor(f, params, 0), boost: false, fire: false };
 }
 
-/** A prism hangs off the player at its phase's range, its face (its nose) to them, and fires its lance (see lance). */
+/**
+ * A prism keeps off the player at its phase's range, its face (its nose) to them, and fires its lance (see lance).
+ * After each lance, and as a phase seals it, it glides in silence round you (its role's `glide`), one way then the
+ * other, and settles before it charges again; else it holds still, closing only when you are past its range.
+ */
 function prism(ship, sim, dt) {
-  const phase = phaseOf(ship), c = hangOff(ship, sim, phase.range, ROLE_STATS.prism.flight);
-  return lance(ship, sim, dt, phase) ? { ...c, act: 'charge' } : c;
+  const ai = ship.ai, f = ship.flight, phase = phaseOf(ship), t = target(sim), { glide, flight } = ROLE_STATS.prism;
+  _a.copy(t.position).sub(f.position);
+  const d = _a.length();
+  _a.normalize();
+  const sweeping = ai.beam.mode === 'sweep', charged = lance(ship, sim, dt, phase), sealed = ship.dmg.staying?.seal > 0;
+  if ((sweeping && ai.beam.mode === 'idle') || (sealed && !ai.sealed && ai.beam.mode === 'idle')) {
+    ai.off.copy(_a).negate().applyAxisAngle(UP, ai.turn * glide.round);
+    ai.turn = -ai.turn;
+    ai.glide = glide.most;
+  }
+  ai.sealed = sealed;
+  _way.set(0, 0, 0);
+  if (ai.glide > 0) {
+    ai.glide -= dt;
+    _way.copy(t.position).addScaledVector(ai.off, phase.range).sub(f.position);
+    const left = _way.length();
+    if (left < 8) ai.glide = 0;
+    _way.setLength(Math.min(glide.speed, Math.sqrt(2 * flight.accel * left * GLIDE_BRAKE)));
+    ai.beam.timer = Math.max(ai.beam.timer, glide.settle + dt); // it settles before the next charge
+  } else if (d > phase.range) _way.copy(_a).multiplyScalar(Math.min(glide.speed, Math.sqrt(2 * flight.accel * (d - phase.range) * GLIDE_BRAKE)));
+  const c = { ...steer(ship, sim, _a, 0), ...slide(ship, sim, _way, flight) };
+  return charged ? { ...c, act: 'charge' } : c;
 }
 
 /**
@@ -2993,6 +3066,7 @@ function roleState(role, rng) {
     return {
       charge: createCharge(RAIL.first), aim: new Vector3(0, 0, -1), launch: LAUNCH_FIRST, seen: null, turn: new Vector3(),
       spew: BOSS_PHASES.ironmaw[0].spew, slam: 0, jaws: 0, chewed: 0, // its spit's and its jaws' clocks, what it has chewed
+      drift: new Vector3(), haul: ROLE_STATS.ironmaw.haul.every, hauling: 0, sealed: false, // see ironmaw
     };
   }
   if (role === 'saw') return { blade: BLADE_FIRST };
@@ -3008,7 +3082,8 @@ function roleState(role, rng) {
       burst: BURST.first, swelling: false, wave: null, // its burst (see ovarch.js)
     };
   }
-  if (role === 'prism') return { beam: createBeam(rng.range(3, 5)) };
+  // Its glide (see prism): `glide` seconds left of one, `off` the way from you it makes for, `turn` which way round next.
+  if (role === 'prism') return { beam: createBeam(rng.range(3, 5)), drift: new Vector3(), off: new Vector3(), glide: 0, turn: 1, sealed: false };
   if (role === 'shard') return { beam: createBeam(Infinity), axis: randomUnit(rng, new Vector3()) }; // its lance's first rest is set as it breaks off
   if (role === 'turret' || role === 'pdturret' || role === 'terracegun' || role === 'flak' || role === 'spitter') return {};
   if (role === 'broadside') return { timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };

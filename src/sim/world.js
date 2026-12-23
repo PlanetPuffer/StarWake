@@ -145,7 +145,7 @@ export const EVENT_TYPES = [
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
   'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'coreHit', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
-  'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam',
+  'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
@@ -5182,13 +5182,12 @@ export function createSim({
 
   /**
    * The damage scale of `ship`'s own attacks: the sector's, and for a boss or a part of one that grown past sector
-   * CURVE_TOP (see run.js bossGrowth), unless the boss's role says it does not (`grows: false`). Every attack a boss or a part makes reads it; its fighters and every other ship
+   * CURVE_TOP (see run.js bossGrowth). Every attack a boss or a part makes reads it; its fighters and every other ship
    * read the sector's alone. (A declaration, as kitDamage is.)
    */
   function damageScale(ship) {
     const role = (ship?.mount?.host ?? ship)?.role ?? '';
-    const grows = Object.hasOwn(BOSS_PHASES, role) && ROLE_STATS[role].grows !== false;
-    return grows ? sim.difficulty.damage * bossGrowth(sim.curve ?? 1) : sim.difficulty.damage;
+    return Object.hasOwn(BOSS_PHASES, role) ? sim.difficulty.damage * bossGrowth(sim.curve ?? 1) : sim.difficulty.damage;
   }
 
   /**
@@ -7344,6 +7343,8 @@ export function createSim({
       ship.ai.chewed = 0;
     },
     jaws: (ship) => emit({ type: 'jawsOpen', id: ship.id, pos: mawOf(ship, new Vector3()) }), // its jaws' tell starts
+    haul: (ship) => emit({ type: 'haul', id: ship.id, pos: ship.flight.position.clone() }), // an Ironmaw's engines roar
+    spewGather: (ship) => emit({ type: 'spewGather', id: ship.id, pos: mawOf(ship, new Vector3()) }), // its spit's tell starts
     slam: (ship) => slam(ship, mawOf(ship, new Vector3()), forwardOf(ship.flight.quaternion, new Vector3()), ROLE_STATS[ship.role].jaws),
     railCharge: (ship) => emit({ type: 'railCharge', id: ship.id, pos: ship.flight.position.clone() }),
     railLock: (ship) => emit({ type: 'railLock', id: ship.id, pos: ship.flight.position.clone() }),
