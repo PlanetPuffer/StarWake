@@ -1870,7 +1870,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Capital traffic (living capitals PR 4)
 
-- A craft slid out of your way is not kept out of the hull: squeezed against it, a tug can pass into the plate.
+- A craft that cannot draw out of your way without entering the hull vanishes in 0.3 s; check by eye it does not pop.
+- Switching High to Low in a sector keeps a capital's High traffic (and bays) until the next sector.
+- The camera cut-off and the glass going dark are held only by a test of the shader's text.
 - A ship carrying its parts has no trams, cranes or hull crews either, so a fleet battle's capitals never show them.
 - Traffic is small against a 900-long ship: from 600 it reads by its lights alone. Check by eye whether that is enough.
 - The Bastion's doors (§5.4) and shuttles into its bays wait for their own PR.

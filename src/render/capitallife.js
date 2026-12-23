@@ -505,8 +505,8 @@ vBay = aBay;
 vShipAt = position;
 if ( aBay.y < -0.5 ) { // the traffic round it (see capitaltraffic.js)
   float shade;
-  transformed = craftAt( position, normal, int( -aBay.y - 0.5 ), aMove.z, shade );
-  vColor.rgb *= shade * ( 1.0 + aBay.x );
+  transformed = craftAt( position, normal, int( -aBay.y - 0.5 ), aMove.z, aBay.x, shade );
+  vColor.rgb *= shade;
 } else transformed.xz += aMove.xy * sin( uTime * 0.45 + aMove.z );
 if ( aBay.y > ${CREW_FROM - 0.5} ) transformed = crewAt( position, int( aBay.y + 0.5 ) - ${CREW_FROM}, uTime );`);
   shader.fragmentShader = patch(shader.fragmentShader, '#include <common>', `#include <common>

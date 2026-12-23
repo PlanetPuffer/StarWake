@@ -1557,7 +1557,7 @@ const BAY = ({ side, sector }) => {
  * Your ship held \`off\` from item \`i\` of your capital's traffic (see capitaltraffic.js craftItems), outward of it, so it
  * stands just over your ship, once it is out.
  */
-const CRAFT_LOOK = (i, off, hold = '') => `(() => {
+const CRAFT_LOOK = (i, off, hold = '', way = null) => `(() => {
   const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
   const cap = sim.home.cap;
   let bays = null;
@@ -1572,7 +1572,7 @@ const CRAFT_LOOK = (i, off, hold = '') => `(() => {
   }
   for (let k = 0; k < 8; k++) {
     ${hold}
-    const c = u.uCraftAt.value[${i}], at = new V(c.x, c.y, c.z), out = new V(Math.sign(c.x) || 1, 0.55, 0.5).normalize();
+    const c = u.uCraftAt.value[${i}], at = new V(c.x, c.y, c.z), out = new V(${way ? way.join(', ') : 'Math.sign(c.x) || 1, 0.55, 0.5'}).normalize();
     const eye = local(at.clone().addScaledVector(out, ${off})), to = local(at.clone().add(new V(0, -${off} * 0.13, 0)));
     f.position.copy(eye);
     f.velocity.set(0, 0, 0);
@@ -1586,8 +1586,8 @@ const CRAFT_LOOK = (i, off, hold = '') => `(() => {
 
 /** Your capital's traffic: one of each thing that moves, its place in craftItems and how near to look. */
 const TRAFFIC_NEAR = {
-  compact: [['tug', 0, 45], ['shuttle', 4, 45], ['shuttle-bay', 6, 70], ['ring-tram', 8, 55], ['spine-tram', 20, 45], ['crew', 24, 42], ['flank-crew', 26, 42]],
-  hegemony: [['tug', 0, 55], ['shuttle', 2, 50], ['barge', 4, 60], ['crane', 6, 80], ['crane-2', 7, 90], ['crew', 12, 45], ['belly-crew', 14, 45]],
+  compact: [['tug', 0, 45], ['shuttle', 4, 45], ['shuttle-bay', 6, 70], ['ring-tram', 8, 40, [0.35, 0.25, 1]], ['spine-tram', 20, 45], ['crew', 24, 30, [0.4, 1, 0.9]], ['flank-crew', 26, 42]],
+  hegemony: [['tug', 0, 55], ['shuttle', 2, 50], ['barge', 4, 60], ['crane', 6, 80], ['crane-2', 7, 90], ['crew', 12, 45], ['belly-crew', 14, 30, [0.5, -1, 0.7]]],
 };
 const TRAFFIC_SHOTS = ({ side }) => {
   const rest = 'sim.killAllEnemies();';
@@ -1597,7 +1597,7 @@ const TRAFFIC_SHOTS = ({ side }) => {
     ...OWN_CAPITAL(side), { call: SETTLE_STATE(MINE, 12, rest) },
     ...sequence('rest-220', 220), ...sequence('rest-600', 600), ...see('rest-1200', 1200),
     { call: CAPITAL_LOOK_AT(MINE, 450, 'shaded', 0, rest) }, { shot: 'rest-shaded-450' },
-    ...TRAFFIC_NEAR[side].flatMap(([name, i, off]) => [{ call: CRAFT_LOOK(i, off, rest) }, { shot: `near-${name}` }]),
+    ...TRAFFIC_NEAR[side].flatMap(([name, i, off, way]) => [{ call: CRAFT_LOOK(i, off, rest, way) }, { shot: `near-${name}` }]),
     { call: SETTLE_STATE(MINE, 4, INTRUDER(500)) }, { call: CAPITAL_LOOK_AT(MINE, 220, 'lit', 0, INTRUDER(500)) }, { shot: 'watch-220' },
     { call: SETTLE_STATE(MINE, 0.5, INTRUDER(80)) }, { call: CAPITAL_LOOK_AT(MINE, 220, 'lit', 0, INTRUDER(80)) }, { shot: 'clearing-220' },
     { call: SETTLE_STATE(MINE, 5, INTRUDER(80)) }, { call: CAPITAL_LOOK_AT(MINE, 220, 'lit', 0, INTRUDER(80)) }, { shot: 'stations-220' },

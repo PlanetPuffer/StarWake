@@ -295,9 +295,12 @@ Shots: `npm run shot -- capital-traffic`; GPU and heat scenes: `yours` and `your
   the middle, stay in), a tram on the near side is dark and the cranes work on. At battle stations what flies and the
   crews clear off over 1.2 s, drawing away from the hull, and the trams and cranes stop and go dark where they are.
   Crippled, falling or still warping in, there is none.
-- **Keeping clear.** A craft slides to 25 from your ship (it is not then kept out of the hull), none is drawn within 12
-  of the camera, a crew you come within 25 of goes in, and a shuttle's bay is left empty while you are lined up on it
+- **Keeping clear.** A craft draws 25 across your path, at no more than 24 a second and never into the hull; one that
+  cannot ducks out of sight in 0.3 s. None is drawn within 12 of the camera, a crew you come within 25 of goes in, and a shuttle's bay is left empty while you are lined up on it
   within 250 or landing in it, or a wingman is within 80 of its mouth. Shuttles fly in high over the landing spot.
+- **A tug is over 8 long with its container and tow**, longer than §5.1's 5: shorter, the container did not read. It is
+  3 wide and slow. Weld sparks fade out past 500 so they do not flicker from far off. The port cranes' trolleys hang
+  outboard, clear of the turrets. On watch a side is kept at least 6 s.
 - **A Bastion's shuttles use roof pads**, not its bays, whose doors are shut; the doors PR may send them in.
 - **Counts** (§7): 30 items on a Meridian, 16 on a Bastion; 66 figures with the bay crews.
 

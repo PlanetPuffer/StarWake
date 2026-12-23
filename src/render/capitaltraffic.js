@@ -6,6 +6,7 @@
 // each frame. Show only (§5.1): in no list the HUD, the radar or a gun reads, so a shot passes through; only a ship
 // without its parts has any. Nothing is allocated a frame.
 import * as THREE from 'three';
+import { hullGap } from '../sim/boss.js';
 import { arriving } from '../sim/hyperspace.js';
 import { hostile } from '../sim/sides.js';
 
@@ -26,9 +27,11 @@ export const CRAFT_LAMP = Object.freeze({ steady: 8, blink: 9, weld: 10, steam: 
 /** Its lights' colours: white, amber and green, never an enemy's red. */
 export const CRAFT_LIGHTS = Object.freeze({ white: 0xeef4ff, amber: 0xffb347, green: 0x6dff9a });
 
-const WATCH_RANGE_SQ = 900 ** 2;
-/** An enemy this far to one side of its middle settles which side traffic keeps to. */
-const SIDE_BY = 40;
+/** An enemy this far to one side of its middle settles which side traffic keeps to, for this long at least. */
+const SIDE_BY = 40, SIDE_HOLD = 6;
+/** A craft gets out of your way no faster than this; one that cannot (or would go into the hull) clears off, this fast. */
+const SLIDE_SPEED = 24, DUCK = 0.3;
+const HULL_ROOM = 3; // what a craft's middle keeps off the hull
 const ENDS = 30;     // a craft that leaves grows from nothing over this much of its way in
 const TURN = 1;      // seconds a craft takes over a corner
 
@@ -135,14 +138,16 @@ function meridianItems(plan) {
       for (const car of [0, 1]) {
         const radius = 178.5, speed = 10;
         const at = ((i / 3 + (face < 0 ? 0.5 : 0)) * 2 * Math.PI * radius - 5 * car) / speed;
-        items.push({ kind: 'tram', side: 0, low: false, lead: car === 0, ring: { z: ring.z + face * (ring.half + 1.4), radius, speed, face }, phase: at });
+        items.push({ kind: 'tram', side: 0, low: false, lamp: car === 0 ? 1 : 0, ring: { z: ring.z + face * (ring.half + 1.4), radius, speed, face }, phase: at });
       }
     }
   });
   // And along the rails on its spine's back, one each way.
   for (const s of [1, -1]) {
-    const rail = route([[s * 22, 51.6, -236], [s * 22, 51.6, 236]], 12, { dwell: 4, away: 4 });
-    for (const car of [0, 1]) items.push({ kind: 'tram', side: s, low: false, lead: car === 0, route: rail, phase: (s < 0 ? rail.period / 2 : 0) - (5 * car) / 12 });
+    for (const car of [0, 1]) { // the second car on the same rail, 5 behind the first, a lamp at each outer end
+      const rail = route([[s * 22, 51.6, -231 - 5 * car], [s * 22, 51.6, 236 - 5 * car]], 12, { dwell: 4, away: 4 });
+      items.push({ kind: 'tram', side: s, low: false, lamp: car ? -1 : 1, route: rail, phase: s < 0 ? rail.period / 2 : 0 });
+    }
   }
   items.push(
     crew([45, 50, -300], [0, 1, 0]), crew([-45, -50, -322], [0, -1, 0]), crew([80, 4, -292], [1, 0, 0]),
@@ -165,7 +170,7 @@ function bastionItems() {
   }
   // Gantry cranes crawling along the lower terrace's shoulders.
   for (const [s, from, to, share] of [[1, -218, -82, 0], [-1, 82, 286, 0.3], [1, 86, 290, 0.6], [-1, -214, -84, 0.45]]) {
-    items.push(on('crane', s, route([[s * 82, 64, from], [s * 82, 64, to]], 2.5, { dwell: 5, away: 5 }), share));
+    items.push(on('crane', s, route([[s * 82, 64, from], [s * 82, 64, to]], 2.5, { dwell: 5, away: 5 }), share, true, { mirror: s })); // its trolley outboard, clear of the turrets
   }
   items.push(
     crew([115, 20, -32], [0, 1, 0]), crew([-115, 20, 122], [0, 1, 0]), crew([24, 108, -172], [0, 1, 0]),
@@ -204,11 +209,11 @@ const SHAPES = Object.freeze({
     [0, -0.3, 0, 1.5, 0.6, 2.4, 'craft'], [0, 0.7, -0.2, 1.1, 0.5, 1.6, 'load', 0.3, MOVES.load], [0, 0.6, 2, 0.6, 0.5, 0.35, 'glass', 0.4],
   ],
   tram: [
-    [0, 0, 0, 1, 0.8, 2.1, 'craft'], [0, 0.82, 0, 0.7, 0.08, 1.8, 'glass', 0.9],
+    [0, 0, 0, 1, 0.8, 2.1, 'mark'], [0, 0.82, 0, 0.35, 0.08, 1.6, 'glass', 0.9], // its line's colour: a white car is lost on a white ring
   ],
   crane: [
     [-15, 5.6, 0, 1, 5.2, 1.4, 'mark'], [15, 5.6, 0, 1, 5.2, 1.4, 'mark'], [0, 11.6, 0, 16.4, 0.8, 1.6, 'mark'],
-    [5, 10.2, 0, 1.6, 0.8, 1.8, 'craft'], [5, 6.8, 0, 0.18, 2.6, 0.18, 'dark'], [5, 3.4, 0, 1.5, 0.8, 1.5, 'load'],
+    [9, 10.2, 0, 1.6, 0.8, 1.8, 'craft'], [9, 6.8, 0, 0.18, 2.6, 0.18, 'dark'], [9, 3.4, 0, 1.5, 0.8, 1.5, 'load'],
   ],
   crew: [
     ...[[-2.4, -1.4], [0.2, 2.2], [1.8, -1.1]].flatMap(([x, z]) => [
@@ -230,7 +235,7 @@ export function layTraffic(batch, plan, high) {
     if (!high && !(item.low || item.kind === 'crane')) return;
     for (const [x, y, z, hx, hy, hz, color, glow = 0, move = 0] of SHAPES[item.kind]) {
       _move[2] = move;
-      batch.add(-1 - i, x, y, z, hx, hy, hz, paint[color], glow, _move);
+      batch.add(-1 - i, x * (item.mirror ?? 1), y, z, hx, hy, hz, paint[color], glow, _move);
     }
   });
 }
@@ -241,7 +246,7 @@ const LIGHTS = Object.freeze({
   shuttle: [[2.1, 0, -0.8, 'steady', 'green', 1.6], [-2.1, 0, -0.8, 'steady', 'amber', 1.6], [0, 1, -2, 'blink', 'white', 2.4]],
   barge: [[0, 0.6, 2.8, 'steady', 'amber', 2.4], [0, 0.6, -2.8, 'blink', 'white', 2]],
   tram: [[0, 1.2, 2.3, 'steady', 'white', 2]],
-  crane: [[-15, 12.8, 0, 'blink', 'amber', 2.4], [15, 12.8, 0, 'blink', 'amber', 2.4], [5, 9, 2, 'steady', 'white', 2]],
+  crane: [[-15, 12.8, 0, 'blink', 'amber', 2.4], [15, 12.8, 0, 'blink', 'amber', 2.4], [9, 9, 2, 'steady', 'white', 2]],
   crew: [[0.2, 4.3, 1.2, 'steady', 'white', 1.8], [-1.2, 1.4, -0.2, 'weld', 'white', 2.4], [5.6, 6.8, -0.8, 'blink', 'amber', 2]],
 });
 const STEAM = 6;
@@ -251,8 +256,8 @@ export function craftLamps(plan, high, scatter) {
   const out = [];
   craftItems(plan).forEach((item, i) => {
     if (!high && !(item.low || item.kind === 'crane')) return;
-    if (item.kind === 'tram' && !item.lead) return;
-    for (const [x, y, z, kind, color, size] of LIGHTS[item.kind]) out.push({ pos: [x, y, z], kind: CRAFT_LAMP[kind], color: CRAFT_LIGHTS[color], size, phase: scatter(i + 3), bay: i });
+    if (item.lamp === 0) return;
+    for (const [x, y, z, kind, color, size] of LIGHTS[item.kind]) out.push({ pos: [x * (item.mirror ?? 1), y, z * (item.lamp ?? 1)], kind: CRAFT_LAMP[kind], color: CRAFT_LIGHTS[color], size, phase: scatter(i + 3), bay: i });
   });
   const forge = plan.solids.find((s) => s.part === 'forge');
   if (forge && high) {
@@ -288,11 +293,12 @@ float craftShown( int i ) { // none right before your eyes
 /** For the bays' vertex shader (after its `uniform float uTime`): `craftAt(p, n, i, move, shade)`, a box's vertex posed with item `i`, its light into `shade`. */
 export const CRAFT_VERTEX = `${POSE}
 uniform vec3 uCraftSun;
-vec3 craftAt( vec3 p, vec3 n, int i, float move, out float shade ) {
+vec3 craftAt( vec3 p, vec3 n, int i, float move, float glow, out float shade ) {
   if ( move > ${MOVES.hover - 0.5} ) p.y += 0.35 * sin( uTime * 0.9 + float( i ) );
   else if ( move > ${MOVES.bend - 0.5} ) p.x += 0.3 * max( p.y - 1.2, 0.0 ) * sin( uTime * 1.6 + p.z * 2.0 );
   else if ( move > ${MOVES.load - 0.5} ) p *= step( 0.5, uCraftUp[ i ].w );
   shade = 0.6 + 0.55 * max( dot( craftTurn( n, i ), uCraftSun ), 0.0 );
+  if ( glow > 0.0 ) shade *= mix( 0.35, 1.0 + glow, uCraftAhead[ i ].w ); // its lit glass goes dark with it
   return uCraftAt[ i ].xyz + craftTurn( p, i ) * craftShown( i );
 }`;
 
@@ -321,6 +327,7 @@ export const CRAFT_LAMP_MAIN = `
       } else if ( aKind > ${CRAFT_LAMP.blink - 0.5} ) on *= 0.15 + step( fract( uTime * 0.6 + aPhase ), 0.18 );
     }
     mvPosition = modelViewMatrix * vec4( p, 1.0 );
+    if ( aKind > ${CRAFT_LAMP.weld - 0.5} && aKind < ${CRAFT_LAMP.steam - 0.5} ) on *= 1.0 - smoothstep( 500.0, 900.0, -mvPosition.z ); // no flicker from far off
     float px = size * uScale / max( -mvPosition.z, 0.1 );
     if ( aKind < ${CRAFT_LAMP.steam - 0.5} ) vLamp = color * on * 1.8 * clamp( px / 2.0, 0.45, 1.0 );
     gl_PointSize = on > 0.0 && -mvPosition.z > ${CRAFT_NEAR.toFixed(1)} ? clamp( px, 2.0, aKind > ${CRAFT_LAMP.steam - 0.5} ? 0.2 * uScale : 18.0 ) : 0.0;
@@ -331,7 +338,7 @@ export const CRAFT_LAMP_MAIN = `
 
 // --- The view's part --------------------------------------------------------------------------------------------------
 
-const _pose = craftPose(), _you = new THREE.Vector3(), _e = new THREE.Vector3(), _off = new THREE.Vector3(), _back = new THREE.Quaternion();
+const _pose = craftPose(), _you = new THREE.Vector3(), _way = new THREE.Vector3(), _e = new THREE.Vector3(), _off = new THREE.Vector3(), _to = new THREE.Vector3(), _back = new THREE.Quaternion();
 
 /**
  * The traffic of `cap`, written into `uniforms` (see craftUniforms): `step(sim, state, dt)` each frame, `state` the
@@ -344,11 +351,14 @@ export function createTraffic(cap, uniforms) {
   const out = new Float32Array(items.length);                  // how far each is out, 0 to 1
   const run = new Float32Array(items.length).fill(1);          // how fast its own clock runs, 0 to 1
   const clock = new Float64Array(items.length);
-  let side = 1; // the flank the nearest enemy was last seen off
+  const lit = new Float32Array(items.length).fill(1);
+  const drawn = new Float32Array(items.length);               // how far each has drawn off from the hull, going
+  const slid = items.map(() => new THREE.Vector3());          // how far each has drawn aside for you
+  let side = 1, sideSince = -Infinity; // the flank the nearest enemy is off, and since when
 
-  /** The flank of the live enemy nearest the ship, within WATCH_RANGE, or as it was. */
+  /** The flank of the live enemy nearest the ship, held SIDE_HOLD at least. */
   function enemySide(sim) {
-    let best = WATCH_RANGE_SQ, x = 0;
+    let best = Infinity, x = 0;
     for (let list = 0; list < 3; list++) {
       const ships = list === 0 ? sim.enemies : list === 1 ? sim.wing : null;
       for (let i = 0, n = ships ? ships.length : 1; i < n; i++) {
@@ -360,8 +370,32 @@ export function createTraffic(cap, uniforms) {
         x = _e.copy(e.flight.position).sub(cap.flight.position).applyQuaternion(_back).x;
       }
     }
-    if (Math.abs(x) > SIDE_BY) side = Math.sign(x);
+    if (Math.abs(x) > SIDE_BY && Math.sign(x) !== side && sim.time - sideSince >= SIDE_HOLD) {
+      side = Math.sign(x);
+      sideSince = sim.time;
+    }
     return side;
+  }
+
+  /**
+   * Draw item `i`, at `p`, aside from you (at `you`, going `way` or still): across your path, no faster than SLIDE_SPEED,
+   * never into the hull. False when it cannot keep clear that way, and must duck out of sight.
+   */
+  function slide(i, p, you, way, dt) {
+    _off.copy(p).sub(you);
+    if (way) _off.addScaledVector(way, -_off.dot(way)); // how far off your path
+    const miss = _off.length(), ahead = way ? _to.copy(p).sub(you).dot(way) : 0;
+    const threatened = miss < CRAFT_CLEAR && (way ? ahead > -CRAFT_CLEAR && ahead < 3 * CRAFT_CLEAR : p.distanceTo(you) < CRAFT_CLEAR);
+    if (threatened) (miss > 0.01 ? _to.copy(_off).divideScalar(miss) : _to.set(Math.sign(p.x) || 1, 0, 0)).multiplyScalar(CRAFT_CLEAR - miss);
+    else _to.set(0, 0, 0);
+    _off.copy(_to).sub(slid[i]);
+    const step = _off.length(), most = SLIDE_SPEED * dt;
+    if (step > most) _off.multiplyScalar(most / step);
+    _to.copy(p).add(slid[i]).add(_off);
+    const walled = hullGap(cap, _e.copy(_to).applyQuaternion(cap.flight.quaternion).add(cap.flight.position)) < HULL_ROOM;
+    if (!walled) slid[i].add(_off);
+    p.add(slid[i]);
+    return !(threatened && (walled || p.distanceTo(you) < CRAFT_CLEAR * 0.75));
   }
 
   /** Whether `p`, in the ship's frame, is lined up on bay `k`, no farther than `reach` out in front of it, or in it. */
@@ -389,6 +423,8 @@ export function createTraffic(cap, uniforms) {
       const stations = state === 'stations', watch = state === 'watch';
       const near = watch ? enemySide(sim) : 0;
       const you = sim.player?.alive ? _you.copy(sim.player.flight.position).sub(cap.flight.position).applyQuaternion(_back) : null;
+      const speed = you && sim.player.flight.velocity ? _way.copy(sim.player.flight.velocity).applyQuaternion(_back).length() : 0;
+      const way = speed > 1 ? _way.divideScalar(speed) : null;
       const star = sim.plan?.star?.pos;
       if (star) uniforms.uCraftSun.value.set(star[0], star[1], star[2]).sub(cap.flight.position).applyQuaternion(_back).normalize();
       uniforms.uSteam.value = gone ? 0 : 1;
@@ -403,16 +439,15 @@ export function createTraffic(cap, uniforms) {
         if (watch && flying && item.side !== -near) show = false;
         if (show && item.bay !== undefined && taken(sim, item.bay, you)) show = false;
         if (show && you && item.kind === 'crew' && you.distanceTo(p.at) < CRAFT_CLEAR) show = false;
-        out[i] = Math.min(1, Math.max(0, out[i] + (show ? dt : -dt) / CLEAR_OFF));
         // Going, what flies draws off from the hull.
-        if (flying && out[i] < 1) p.at.addScaledVector(_off.set(Math.sign(p.at.x), 0.35, 0), 22 * (1 - out[i]));
-        if (you && flying) {
-          const gap = _off.copy(p.at).sub(you).length();
-          if (gap < CRAFT_CLEAR) p.at.addScaledVector(gap > 0.01 ? _off.divideScalar(gap) : _off.set(0, 1, 0), CRAFT_CLEAR - gap);
-        }
-        const lit = run[i] * (watch && item.kind === 'tram' && p.at.x * near > 0 ? 0 : 1);
+        drawn[i] = Math.min(1, Math.max(0, drawn[i] + (show ? -dt : dt) / CLEAR_OFF));
+        if (flying && drawn[i] > 0) p.at.addScaledVector(_off.set(Math.sign(p.at.x), 0.35, 0), 22 * drawn[i]);
+        const clear = !(you && flying) || slide(i, p.at, you, way, dt);
+        out[i] = Math.min(1, Math.max(0, out[i] + (show && clear ? dt / CLEAR_OFF : -dt / (clear ? CLEAR_OFF : DUCK))));
+        const want = watch && item.kind === 'tram' && p.at.x * near > 0 ? 0 : 1;
+        lit[i] = Math.min(1, Math.max(0, lit[i] + (want ? dt : -dt) / CLEAR_OFF));
         uniforms.uCraftAt.value[i].set(p.at.x, p.at.y, p.at.z, out[i] * p.scale);
-        uniforms.uCraftAhead.value[i].set(p.ahead.x, p.ahead.y, p.ahead.z, lit * out[i]);
+        uniforms.uCraftAhead.value[i].set(p.ahead.x, p.ahead.y, p.ahead.z, Math.min(run[i], lit[i]) * out[i]);
         uniforms.uCraftUp.value[i].set(p.up.x, p.up.y, p.up.z, p.load);
       }
     },

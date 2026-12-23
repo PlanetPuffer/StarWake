@@ -10,7 +10,7 @@ import { hullGap, hullOf } from '../src/sim/boss.js';
 import { buildCapitalMesh } from '../src/render/capital.js';
 import { boxBatch, lifeUniforms, scatter } from '../src/render/capitallife.js';
 import {
-  CLEAR_OFF, CRAFT_CLEAR, CRAFT_LAMP, CRAFT_LIGHTS, FLYING, MAX_CRAFT, createTraffic, craftItems, craftLamps, craftPose, layTraffic, poseItem,
+  CLEAR_OFF, CRAFT_CLEAR, CRAFT_LAMP, CRAFT_NEAR, CRAFT_VERTEX, CRAFT_LIGHTS, FLYING, MAX_CRAFT, createTraffic, craftItems, craftLamps, craftPose, layTraffic, poseItem,
 } from '../src/render/capitaltraffic.js';
 
 const PLANS = [MERIDIAN, BASTION];
@@ -26,6 +26,14 @@ function boxes(plan, high = true) {
     for (let k = 0; k < p.count; k++) by.get(i).push(new THREE.Vector3().fromBufferAttribute(p, k));
   }
   return by;
+}
+
+/** Whether `p` is inside the turret that stands on a point-defence or terrace mount of `plan` (drawn, not solid). */
+function inTurret(plan, p) {
+  return plan.mounts.filter((m) => m.kind !== 'main').find((m) => {
+    const up = new THREE.Vector3(...m.up), rel = p.clone().sub(new THREE.Vector3(...m.pos)), h = rel.dot(up);
+    return h > 0 && h < 1.5 * m.size && rel.addScaledVector(up, -h).length() < m.size;
+  });
 }
 
 /** `v`, in an item's frame, where `pose` has it. */
@@ -58,6 +66,20 @@ test('nothing of its traffic ever enters a solid: not a craft on its lane, a tra
   }
 });
 
+test('nothing of its traffic passes through a turret, and the cars of a tram never run into each other', () => {
+  for (const plan of PLANS) {
+    rounds(plan, (item, p) => assert.equal(inTurret(plan, p)?.name, undefined, `${plan.name}: a ${item.kind} at ${p.toArray().map(Math.round)}`));
+    const trams = craftItems(plan).filter((c) => c.kind === 'tram'), a = craftPose(), b = craftPose();
+    for (let t = 0; t < 200; t += 0.25) {
+      for (let i = 0; i < trams.length; i += 2) {
+        poseItem(trams[i], t, a);
+        poseItem(trams[i + 1], t, b);
+        assert.ok(a.at.distanceTo(b.at) > 4.5, `tram ${i} at ${t} s: ${a.at.distanceTo(b.at).toFixed(1)}`);
+      }
+    }
+  }
+});
+
 test('a shuttle goes into a bay over the landing spot, never onto it, and no crew stands on a gun', () => {
   let inside = 0;
   rounds(MERIDIAN, (item, p) => {
@@ -83,7 +105,7 @@ test('what flies is small and slow, lit white, amber or green, and painted no re
     const own = boxes(plan);
     craftItems(plan).forEach((item, i) => {
       if (item.route) assert.ok(item.route.speed <= 12, `${item.kind} at ${item.route.speed}`);
-      if (!['shuttle', 'barge'].includes(item.kind)) return;
+      if (!['shuttle', 'barge'].includes(item.kind)) return; // a tug is 3 long, its container 4, over 8 with the tow
       const z = own.get(i).map((v) => v.z);
       assert.ok(Math.max(...z) - Math.min(...z) < 5, `${item.kind} under 5 long`);
     });
@@ -98,7 +120,7 @@ function scene(plan = MERIDIAN) {
   const player = { alive: true, arrival: 0, side: cap.side, landing: null, flight: { position: new THREE.Vector3(0, 900, 0) } };
   const sim = { time: 0, enemies: [], wing: [], player, plan: { star: { pos: [0, 9000, 0] } } };
   const uniforms = lifeUniforms(plan, cap.hull), traffic = createTraffic(cap, uniforms);
-  const pass = (seconds, state = 'rest') => { for (let t = 0; t < seconds - 1e-9; t += 0.1) traffic.step(sim, state, 0.1); };
+  const pass = (seconds, state = 'rest', dt = 0.1) => { for (let t = 0; t < seconds - 1e-9; t += dt) { sim.time += dt; traffic.step(sim, state, dt); } };
   const read = () => traffic.items.map((item, i) => {
     const at = uniforms.uCraftAt.value[i], ahead = uniforms.uCraftAhead.value[i];
     return { item, i, at: new THREE.Vector3(at.x, at.y, at.z), size: at.w, light: ahead.w };
@@ -150,7 +172,8 @@ test('crippled, falling or still arriving, a ship has none', () => {
 test('on watch the crews go in and what flies keeps to the far side from the nearest enemy', () => {
   for (const enemySide of [1, -1]) {
     const { sim, pass, read } = scene();
-    sim.enemies.push({ alive: true, arrival: 0, side: 'hegemony', flight: { position: new THREE.Vector3(enemySide * 500, 0, 0) } });
+    // 750 off its hull, well over 900 from its middle: still the side it is on.
+    sim.enemies.push({ alive: true, arrival: 0, side: 'hegemony', flight: { position: new THREE.Vector3(enemySide * 850, 0, 600) } });
     pass(3 * CLEAR_OFF, 'watch');
     const rows = read(), flying = rows.filter((r) => FLYING.has(r.item.kind) && r.size > 0);
     assert.equal(shown(rows, 'crew').length, 0);
@@ -159,14 +182,57 @@ test('on watch the crews go in and what flies keeps to the far side from the nea
   }
 });
 
+test('traffic does not flap from flank to flank with two enemies trading places as the nearest', () => {
+  const { sim, pass, read } = scene();
+  const at = (x) => ({ alive: true, arrival: 0, side: 'hegemony', flight: { position: new THREE.Vector3(x, 0, 0) } });
+  sim.enemies.push(at(500), at(-510));
+  const tug = () => read().find((r) => r.item.kind === 'tug');
+  let turns = 0, last = 0, way = 0;
+  for (let k = 0; k < 600; k++) {
+    if (k % 20 === 0) for (const e of sim.enemies) e.flight.position.x -= Math.sign(e.flight.position.x) * (k % 40 ? 20 : -20);
+    pass(0.1, 'watch');
+    const now = Math.sign(tug().size - last);
+    if (now && way && now !== way) turns++;
+    way = now || way;
+    last = tug().size;
+  }
+  assert.ok(turns <= 12, `${turns} turns in a minute`);
+});
+
+test('flown at, a craft gets out of the way no faster than anything flies, and is never put into the hull', () => {
+  for (const plan of PLANS) for (const speed of [60, 150]) for (const offset of [1.5, 8]) {
+    for (const index of craftItems(plan).map((c, i) => [c, i]).filter(([c]) => FLYING.has(c.kind)).map(([, i]) => i)) {
+      const { sim, pass, read, cap } = scene(plan), ship = { hull: cap.hull, flight: cap.flight };
+      pass(20);
+      const from = read()[index];
+      if (from.size < 1) continue;
+      const way = new THREE.Vector3(0, 0, -1);
+      sim.player.flight.position.copy(from.at).add(new THREE.Vector3(offset, 0, 150));
+      sim.player.flight.velocity = way.clone().multiplyScalar(speed);
+      let last = from, worst = 0, near = 0;
+      for (let k = 0; k < (300 / speed) * 60; k++) {
+        sim.player.flight.position.addScaledVector(way, speed / 60);
+        pass(1 / 60, 'rest', 1 / 60);
+        const now = read()[index];
+        if (now.size > 0 && last.size > 0) worst = Math.max(worst, now.at.distanceTo(last.at) * 60);
+        if (now.size > 0.5 && now.at.distanceTo(sim.player.flight.position) < CRAFT_NEAR) near++;
+        if (now.size > 0) assert.ok(hullGap(ship, now.at) > 0, `${plan.name}: ${from.item.kind} ${index} in the hull`);
+        last = now;
+      }
+      assert.ok(worst < 55, `${plan.name}: ${from.item.kind} ${index} at ${worst.toFixed(0)} u/s`);
+      assert.ok(near <= 12, `${plan.name}: ${from.item.kind} ${index} on your nose for ${near} frames at ${speed}`);
+    }
+  }
+});
+
 test('a craft slides out of your way, and a crew you come close to goes in', () => {
   const { sim, pass, read } = scene();
   pass(3);
   const tug = shown(read(), 'tug')[0];
-  sim.player.flight.position.copy(tug.at);
-  pass(0.1);
-  const after = read();
-  for (const r of after) if (FLYING.has(r.item.kind) && r.size > 0) assert.ok(r.at.distanceTo(sim.player.flight.position) >= CRAFT_CLEAR - 1, `${r.item.kind} ${r.at.distanceTo(sim.player.flight.position)}`);
+  sim.player.flight.position.copy(tug.at).add(new THREE.Vector3(0, 6, 0));
+  pass(2 * CLEAR_OFF);
+  const after = read(), now = after[tug.i];
+  assert.ok(now.size === 0 || now.at.distanceTo(sim.player.flight.position) >= CRAFT_CLEAR - 2, `${now.at.distanceTo(sim.player.flight.position)}`);
   const crew = after.find((r) => r.item.kind === 'crew');
   sim.player.flight.position.copy(crew.at).add(new THREE.Vector3(0, 10, 0));
   pass(2 * CLEAR_OFF);
@@ -220,6 +286,11 @@ test('a ship carrying its parts has none, and yours is drawn with no draw, trian
     const low = boxes(plan, false);
     for (const i of low.keys()) assert.ok(!['tram', 'crew'].includes(craftItems(plan)[i].kind));
   }
+});
+
+test('none is drawn right before your eyes, and a box that glows goes dim with its item', () => {
+  assert.match(CRAFT_VERTEX, /distance\([^;]*cameraPosition \)/);
+  assert.match(CRAFT_VERTEX, /glow > 0\.0[^;]*uCraftAhead\[ i \]\.w/);
 });
 
 test('stepping it writes into the same vectors, frame after frame', () => {
