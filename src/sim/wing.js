@@ -272,11 +272,12 @@ function hunt(w, sim) {
 }
 
 /**
- * What `w` of your squadron's wing is on in a squadron sector (see pairs.js): `'hunt'` in their turn, `'cover'` beside
- * you while another hunts, `'hold'` while you do not fight; null in any other sector, and for a wingman a beacon or an
- * ability brought: they fight on their own as ever.
+ * What `w` of your squadron's wing is on: `'guard'` come for you as your hull goes (see aid.js), in any sector; else, in
+ * a squadron sector (see pairs.js), `'hunt'` in their turn, `'cover'` beside you while another hunts, `'hold'` while you do
+ * not fight; null in any other, and for a wingman a beacon or an ability brought: they fight on their own as ever.
  */
 export function dutyOf(w, sim) {
+  if (sim.aid?.guard?.w === w) return 'guard';
   if (!sim.lead || !inSquad(w, sim)) return null;
   return w.turn.hunting ? 'hunt' : leading(sim) ? 'cover' : 'hold';
 }
@@ -287,8 +288,8 @@ const onYou = (e, sim) => (e.id === sim.hurtYou.by && sim.time - sim.hurtYou.at 
 const onWing = (e, sim) => sim.wing.some((o) => inSquad(o, sim) && ((o.attacker === e.id && sim.time - o.attackedAt <= ATTACKER_TIME) || e.latch?.host === o));
 
 /**
- * The enemy `w` takes while they cover you or hold (see dutyOf), within COVER_REACH of you: one shooting at you or, covering,
- * on your tail; else one shooting at them or, holding, at any of the wing. The nearest you, one another of the wing is on
+ * The enemy `w` takes while they guard you, cover you or hold (see dutyOf), within COVER_REACH of you: one shooting at you
+ * or, but for holding, on your tail; else one shooting at them or, holding, at any of the wing. The nearest you, one another of the wing is on
  * only with no other; else null. (A guardian covering guards you by their habit first: see guardOf.)
  */
 function coverFoe(w, sim, duty) {
@@ -299,7 +300,7 @@ function coverFoe(w, sim, duty) {
     const d = e.flight.position.distanceTo(you.position);
     if (d > COVER_REACH) continue;
     forwardOf(you.quaternion, _fwd);
-    const yours = onYou(e, sim) || (duty === 'cover' && behind(you, e));
+    const yours = onYou(e, sim) || (duty !== 'hold' && behind(you, e));
     if (!yours && !(duty === 'hold' ? onWing(e, sim) : e.id === w.attacker && sim.time - w.attackedAt <= ATTACKER_TIME)) continue;
     const taken = sim.wing.some((o) => o !== w && o.alive && o.mind.foe === e);
     const rank = d + (yours ? 0 : COVER_REACH) + (taken ? 2 * COVER_REACH : 0);
@@ -314,7 +315,7 @@ function shoulder(w, sim) {
   let i = 0;
   for (const o of sim.wing) {
     if (o === w) break;
-    if (inSquad(o, sim) && !o.turn.hunting) i++;
+    if (inSquad(o, sim) && !o.turn?.hunting) i++;
   }
   return SHOULDERS[i % SHOULDERS.length];
 }
@@ -334,7 +335,8 @@ function pickSpot(w, rng) {
  * `w` reconsiders, every its temperament's re-pick (at once if its enemy is gone): its attacker first (a guardian
  * mate whoever is shooting at you before it, see guardOf; then the rival they are sworn to, see swornOf), then hunting, then your wing. Past its roam plus LEASH
  * from you it comes back whatever it was doing. In an escort or a defend it guards the convoy or the station instead
- * (see guardThink). In a squadron sector, only a hunter in their turn does all that; one covering you or holding
+ * (see guardThink). One come for you guards you as a guardian does, sworn or not, their fight dropped, and keeps to your
+ * shoulder with nobody on you. In a squadron sector, only a hunter in their turn does all that; one covering you or holding
  * keeps to your shoulder but for coverFoe's enemy (see dutyOf). Draws from `rng` (the wing's stream) only for spots.
  */
 export function think(w, sim, rng, dt) {
@@ -371,11 +373,12 @@ export function think(w, sim, rng, dt) {
   if (duty !== m.duty) [m.duty, m.think] = [duty, 0];
   if (m.think > 0) return;
   m.think = w.temper.repick * (w.flying?.fly.repick ?? 1);
-  if (duty === 'cover' || duty === 'hold') {
-    const foe = (duty === 'cover' && w.flying?.habit === 'guardian' ? guardOf(w, sim) : null) ?? coverFoe(w, sim, duty);
+  if (duty === 'guard' || duty === 'cover' || duty === 'hold') {
+    const guards = duty === 'guard' || w.flying?.habit === 'guardian';
+    const foe = (guards && duty !== 'hold' ? guardOf(w, sim) : null) ?? coverFoe(w, sim, duty);
     if (foe !== m.foe) m.pass = 0;
     m.foe = foe;
-    m.doing = !foe ? 'escort' : w.flying?.habit === 'guardian' && onYou(foe, sim) ? 'guard' : 'attacker';
+    m.doing = !foe ? 'escort' : guards && onYou(foe, sim) ? 'guard' : 'attacker';
     if (foe) return;
     if (m.spot === null || m.linger <= 0) pickSpot(w, rng);
     m.spot = shoulder(w, sim);

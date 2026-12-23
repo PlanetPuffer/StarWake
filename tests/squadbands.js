@@ -38,11 +38,13 @@ const squad = (role, wing, capital) => Object.freeze({ kind: 'squadron', role, w
  * rookie beside a mate with everything bought in two places (a Compact pilot's kill time), a regular or a rookie with
  * everything bought beside a veteran in three (a gunned Compact pilot's floor, a regular beside a veteran at 0.90005
  * plain), a rookie with two mates with everything bought in three, and two rookies with a veteran (a Hegemony pilot's
- * attrition).
+ * attrition); and two regulars with everything bought in three, at full trust (`'!'`, curvekit.js TRUST_FIRE): the
+ * nearest a gunned Compact pilot's floor comes once your squadron trusts you (0.9007).
  */
 const EDGES = [
   ['rookie', 'regular+'], ['rookie', 'rookie+'], ['regular+', 'veteran'], ['rookie+', 'veteran'],
   ['rookie', 'regular+', 'regular+'], ['rookie', 'rookie+', 'rookie+'], ['rookie', 'rookie', 'veteran'],
+  ['regular+!', 'regular+!'],
 ];
 /**
  * The squadrons of `wing` places measured: one mate up to `wing` of each tier, and `wing` of mixed tiers; the same

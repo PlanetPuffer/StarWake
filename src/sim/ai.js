@@ -1023,6 +1023,13 @@ const waits = (ship, sim) => onDuty(ship) && ship.ai.quarry !== sim.player;
 const goesFor = (ship, sim) => sideQuarry(ship, sim)?.flight ?? (waits(ship, sim) ? ship.post : comesForYou(ship, sim) ? target(sim) : ship.called && sim.player.alive ? sim.player.flight : null);
 
 /**
+ * Whether `ship` is coming for you: a rival pilot whose foe you are (see wing.js rivalThink), or any other that flies at you
+ * (see goesFor), not at its post, its bay (`dock`) or the point it is bound for.
+ */
+export const comingForYou = (ship, sim) => !ship.dock && !ship.bound
+  && (ship.pilot ? ship.mind.foe === sim.player : sim.player.alive && goesFor(ship, sim) === sim.player.flight);
+
+/**
  * `ship` may come for you with no quarry of its own: never one of your side's (`friendly`, see the world's makeShip: a
  * fleet battle's ships of your capital); a hunting creature only while your side is hostile to its own (flying for
  * the Bloom, never); every other ship (a raider, a boss, a fenced creature) always: a boss fights only you, whatever

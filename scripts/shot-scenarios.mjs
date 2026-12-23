@@ -23,7 +23,7 @@ const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
 
 /**
  * Two pilots given something to remember (memory.js), as a few banked runs would leave them: the first of the side you
- * fight shot down by you and shooting you down, and the first of your own after losing a friend to them.
+ * fight shot down by you and shooting you down, and the first of your own after losing a friend to them, and trusting you.
  */
 const REMEMBERED = `(() => {
   const war = starwake.progress.war, c = war.campaign, mine = starwake.progress.side;
@@ -42,6 +42,7 @@ const REMEMBERED = `(() => {
     { what: 'lost', who: 'gone', name: 'LARK', by: foe.id, at: 5, ...here, sector: 8 },
     { what: 'fell', who: foe.id, name: foe.callsign, at: 2, ...here, sector: 6 },
   ];
+  mate.trust = 2;
   return 'ok';
 })()`;
 
@@ -1513,6 +1514,59 @@ export const SCENARIOS = {
         { wait: 500 }, { shot: 'last-stand' },
         { call: `starwake.showRunOver(${JSON.stringify(RUN_OVERS.record)}, { still: true }) ?? 'ok'` },
         { wait: 300 }, { shot: 'run-over' },
+      ];
+    },
+  },
+  trust: {
+    describe: 'a squadmate calls for help (the mark on whoever is on them, ahead and off the screen), your hit answers it, one comes for you as your hull goes (GUARDING YOU), the warned enemy on the arrows and the radar and one shot down with nobody come',
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 8), STAGE = 'window.__aid';
+      // Your ship, the mates and the enemy held where the picture needs them, step by step.
+      const fly = (seconds, hold, until = 'false') => ({ call: `(() => {
+        const sim = starwake.sim, p = sim.player, f = p.flight, V = f.position.constructor, s = ${STAGE};
+        const ahead = () => new V(0, 0, -1).applyQuaternion(f.quaternion), up = () => new V(0, 1, 0).applyQuaternion(f.quaternion), right = () => new V(1, 0, 0).applyQuaternion(f.quaternion);
+        const hit = (ship, source, damage) => sim.projectiles.spawn({ pos: ship.flight.position.clone().add(new V(0, ship.radius + 3, 0)), vel: new V(0, -420, 0).add(ship.flight.velocity), damage, owner: source === p.id ? 'player' : 'enemy', life: 0.2, radius: 0.6, source });
+        for (let i = 0; i < ${seconds} * 60; i++) { ${hold}; if (${until}) return 'ok'; starwake.advance(1 / 60); }
+        return ${until === 'false' ? `'ok'` : `'FAIL: never ' + ${JSON.stringify(until)}`};
+      })()` });
+      const spawn = (role) => ({ call: `(() => {
+        const sim = starwake.sim, w = ${STAGE}.w;
+        ${CLEAR_FIELD}
+        const e = ${STAGE}.foe = sim.spawnEnemy('${role}', w.flight.position.clone());
+        e.arrival = 0;
+        return 'ok';
+      })()` });
+      const TROUBLE = `s.foe.stun = 1; s.w.dmg.shield = 0; s.foe.dmg.hull = s.foe.dmg.hullMax; s.w.flying.traits = { ...s.w.flying.traits, nerve: 1 }; s.foe.flight.velocity.copy(s.w.flight.velocity)`;
+      const AHEAD = `s.w.flight.position.copy(f.position).addScaledVector(ahead(), 190).addScaledVector(right(), 30); s.foe.flight.position.copy(s.w.flight.position).addScaledVector(ahead(), 60).addScaledVector(up(), 34).addScaledVector(right(), -60)`;
+      const ASIDE = `s.w.flight.position.copy(f.position).addScaledVector(ahead(), -160).addScaledVector(right(), 260); s.foe.flight.position.copy(s.w.flight.position).addScaledVector(right(), 90)`;
+      const squad = `starwake.sim.wing.filter((w) => w.mate)`;
+      return [
+        ...launchRun(side, n), ...invincible,
+        { call: JUMP(n, JSON.stringify({ territory: fillTerritory('rival1', side, side === 'compact' ? 'hegemony' : 'compact'), mix: { kind: 'squadron', role: 'attack', wing: 3 }, planet: false, twist: null, boss: null, capital: null, battle: null }), `starwake.sim.wing.some((w) => w.mate)`) },
+        { call: FLY_UNTIL(`sim.wing.every((w) => !(w.arrival > 0))`) }, { call: `(() => { const sim = starwake.sim; ${CLEAR_FIELD} sim.phaseTimer = Infinity; return 'ok'; })()` }, QUIET(10),
+        { call: `(() => { const sim = starwake.sim, [w, far] = ${squad}; if (!far) return 'FAIL: not two mates'; ${STAGE} = { w, near: w, far }; return 'ok'; })()` },
+        spawn('strafer'),
+        fly(3, `${TROUBLE}; ${AHEAD}; if (i % 30 === 0) hit(s.w, s.foe.id, 1)`, `sim.aid.call && document.querySelector('.log .voice')`),
+        fly(0.5, `${TROUBLE}; ${AHEAD}`), { wait: 300 }, { shot: 'call' },
+        fly(0.5, `${TROUBLE}; ${ASIDE}`), { wait: 300 }, { shot: 'call-behind' },
+        fly(3, `${TROUBLE}; ${AHEAD}; if (i % 30 === 0) hit(s.foe, p.id, 1)`, `!sim.aid.call`),
+        fly(1.5, `${TROUBLE}; ${AHEAD}; s.w.dmg.shield = 20`), { wait: 300 }, { shot: 'news' },
+        fly(3, `${TROUBLE}; ${AHEAD}; s.w.dmg.shield = 20`), { wait: 300 }, { shot: 'answered' },
+        QUIET(8),
+        { call: `(() => { const sim = starwake.sim; sim.invincible = false; sim.pilotLog[${STAGE}.near.mate.id].trust = 3; return 'ok'; })()` },
+        spawn('strafer'),
+        fly(3, `s.foe.stun = 1; p.dmg.shield = 0; if (!s.hurt) { p.dmg.hull = p.dmg.hullMax * 0.36; s.hurt = true; } s.foe.flight.position.copy(f.position).addScaledVector(ahead(), 330).addScaledVector(up(), 60); s.foe.dmg.hull = s.foe.dmg.hullMax; if (i % 30 === 0 && !sim.aid.guard) hit(p, s.foe.id, 4); s.near.flight.position.copy(f.position).addScaledVector(ahead(), 170).addScaledVector(right(), 40)`, `sim.aid.guard`),
+        fly(1.2, `s.foe.stun = 1; p.dmg.regenTimer = 9; s.foe.dmg.hull = s.foe.dmg.hullMax; Object.assign(sim.hurtYou, { by: s.foe.id, at: sim.time }); s.foe.flight.position.copy(f.position).addScaledVector(ahead(), 330).addScaledVector(up(), 60); s.near.flight.position.copy(f.position).addScaledVector(ahead(), 170).addScaledVector(right(), 40)`),
+        { wait: 300 }, { shot: 'rescue' },
+        { call: `(() => { starwake.sim.invincible = true; return 'ok'; })()` }, QUIET(10),
+        spawn('rammer'),
+        fly(4, `s.foe.stun = 1; const c = Math.max(0, 399 - i * 0.4); s.foe.flight.position.copy(f.position).addScaledVector(ahead(), -c * 0.9).addScaledVector(right(), c * 0.43); s.foe.flight.velocity.copy(f.velocity).addScaledVector(f.position.clone().sub(s.foe.flight.position).normalize(), 70); [s.w, s.far].forEach((w, k) => w.flight.position.copy(f.position).addScaledVector(ahead(), 120).addScaledVector(right(), 80 * k - 40))`, `sim.aid.warned && document.querySelector('.log .voice')`),
+        QUIET(0.3), ...[1, 2, 3].flatMap((k) => [{ wait: 130 }, { shot: `warned-${k}` }]), // its marks blink
+        QUIET(8), spawn('strafer'),
+        { call: `(() => { const s = ${STAGE}; s.w = s.far; s.w.mate.trust = 2; s.foe.flight.position.copy(s.w.flight.position); return 'ok'; })()` },
+        fly(3, `${TROUBLE}; ${AHEAD}; if (i % 30 === 0) hit(s.w, s.foe.id, 1)`, `sim.aid.call`),
+        fly(5, `${TROUBLE}; ${AHEAD}`),
+        fly(1, `if (s.w.alive) { ${TROUBLE}; ${AHEAD}; } if (i === 0) hit(s.w, s.foe.id, 1e6)`), { wait: 300 }, { shot: 'nobody-came' },
       ];
     },
   },

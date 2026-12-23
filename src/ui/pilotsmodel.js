@@ -7,7 +7,7 @@ import { SHIPS } from '../sim/progress.js';
 import { mateShip } from '../sim/squadron.js';
 import { castOf } from '../sim/campaign.js';
 import { remembered } from '../sim/memory.js';
-import { NEMESIS, owes } from '../sim/story.js';
+import { NEMESIS, TRUST, owes, trustOf } from '../sim/story.js';
 import { backgroundOf } from '../sim/voices/background.js';
 import { HABITS, TRAIT_IDS, fullName, hasHistory, kitOf, tierOf, traitsOf } from '../sim/pilots.js';
 import { mateLines } from './squadmodel.js';
@@ -75,11 +75,14 @@ function standing(progress, p) {
   return { nemesis: p.nemesis ?? null, sworn: who === 'you' ? 'you' : mate?.callsign ?? null };
 }
 
+/** How far a pilot trusts you (story.js), in words. */
+const trustWords = (n) => (n === 0 ? 'None yet · come when they call for help' : `${n} of ${TRUST.most}${n >= TRUST.comes ? ' · comes for you when your hull is nearly gone' : ''}`);
+
 /**
  * The dossier of pilot `id` (`pilot:<id>`, a tile of a Pilots page or the War tab) in `progress`'s rosters: their
  * callsign and name, and lines of what they fly and carry, their traits in words, their habit, their record and their
  * history with you, of a rival whether they are your nemesis and whom they come for (standing), what they remember (a line a deed, a list, only once they do: memory.js remembered), and for a pilot
- * of your side where they are from and what they fly with you as a squadron mate (squadmodel.js mateLines).
+ * of your side how far they trust you, where they are from and what they fly with you as a squadron mate (squadmodel.js mateLines).
  * Null for a pilot no roster holds.
  */
 export function dossier(progress, id) {
@@ -101,7 +104,7 @@ export function dossier(progress, id) {
       ...(nemesis ? [['Nemesis', [cap(nemesis.title), `beaten ${nemesis.falls} of ${NEMESIS.lives} times since named`, sworn && `comes for ${sworn}`].filter(Boolean).join(' · ')]]
         : sworn ? [['Sworn', `Comes for ${sworn}`]] : []),
       ...(deeds.length > 0 ? [['Remembers', deeds]] : []),
-      ...(own.length > 0 ? [['From', FROM_WORDS[backgroundOf(p.seed, p.side)]]] : []),
+      ...(own.length > 0 ? [['Trust', trustWords(trustOf(p))], ['From', FROM_WORDS[backgroundOf(p.seed, p.side)]]] : []),
       ...own,
     ],
   };

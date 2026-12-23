@@ -523,3 +523,75 @@ at average hands, 42 to 28 at good) and you go down more often: 19 of 240 fights
 **A duel with the same** (`duelfight.mjs --sworn`, 192 a row; the design reports a duel, it does not hold it): good hands win
 80% (74% before), average 57% (49%), weak 39% (30%); fewer end drawn; you are shot down more: 12%, 21% and 37% (before 8%,
 16%, 22%), most for weak hands against veterans (69%, before 42%).
+
+## Built: a call for help, trust and the warning (branch `radio-trust`)
+
+§4.4, §4.5 and their share of §6. `src/sim/story.js` has the numbers and the pure rules, `src/sim/aid.js` flies them, `wing.js`
+gives the one who comes for you their duty, and the pilot, the bank and the save carry trust. The world tells `aid.js` what happened;
+the radio only says it: silenced, a flight with a call, an answer, a rescue and a warning in it ends the same, to the last bit (tested).
+Nothing is drawn at random. The 164 new lines (151 plain) are in the appendix, "A call for help, trust and the warning (PR 5)".
+
+**What you see.** Whoever is on a mate who called is marked `ON KITE`, in view and on its edge arrow, as a rival's prey already was;
+the squad list says `NEEDS HELP`, and so does the news when the radio has no room for the line; the news says `YOU CAME FOR KITE · TRUST 2 OF 3`, or `· NOBODY CAME` on the loss. The one who comes
+for you is named `KITE · GUARDING YOU`. The warned enemy's edge arrow and radar mark blink amber for 3 s. The dossier has a
+Trust row. No centre card and no key.
+
+**Where it leaves the design, and why**
+- **The trigger** is a mate with no shield hit in the hull twice within 3 s by the same ship, not one under half hull: mates go
+  under half in one squadron sector of 40, and are hit in the hull in two of five. Built as designed, it would hardly ever have been heard.
+- **The rescue lasts 5 s, not 8** (§4.6's own dial): see the bands below.
+- **The warning** is given as an enemy *comes inside* 400, not of one already there, and one in 90 s, not 25. At 25 s it came 5 to 8
+  times a sector, and a third of the first shots followed it in under a second.
+- Trust falls only for a mate *shot down* at least 4 s after they called: sooner, nobody could have come.
+- A warning is not given of the ship that has just shot you: you know. Nor of one flying to its post, its bay or its gate.
+- Your hit on their attacker answers; acid of yours already burning on it does not.
+
+**How each fight takes it** *(Rulings)*
+- **A squadron duel.** Calls, answers, rescues and warnings as anywhere; a pilot who gets out alive costs no trust. The design's
+  own `ON KITE` and answer marks (a duel's rivals say who they are on) are unchanged, and a call shares them.
+- **A rival flight, an oath, a nemesis.** A call may be about a named rival, and names them. A rescue goes before a mate's oath, for
+  its 5 s. Words wait out a nemesis's hush, the mark does not.
+- **A fleet battle.** The same, for your picked mates and against ships that fly on their own: never a capital's guns or parts.
+- **An escort, a defend, a hold.** Calls and warnings, no rescue: they guard the charge.
+- A boss is never the subject of a call or a warning; anonymous wingmen neither call nor come; nor does a mate still in a bay.
+- A call, and the rescue, stay used on a planet sector's later legs. Trust
+  earned counts at once: you came for them, and they can come for you in the same sector.
+
+**How often**
+
+| A fight, wing of three, full trust, 16 seeds | Calls | Answered by a pilot who goes / does not | Rescues | Warnings |
+|---|---|---|---|---|
+| Squadron sector, Compact (sectors 4, 8, 12) | 0.13, 0.13, 0.13 | five in six / a third | 0, 0.19, 0.19 | 1.3, 2.1, 1.9 |
+| Squadron sector, Hegemony | 0.38, 0.81, 0.38 | nine in ten / a third | 0, 0.25, 0.06 | 1.4, 2.2, 2.3 |
+| Duel (sectors 6, 10) | 1.5 to 1.7 | two in three / one in eight | 0.1 to 0.6 | 0.2 to 0.4 |
+| Rival flight (sectors 6, 10) | 0.9 to 1.6 | three in four / one in four | 0 to 0.2 | under 0.1 |
+
+Whole runs (`radiorun.mjs`, whose pilot goes for nobody in particular): to sector 4 to 10, 20 runs, 1.2 calls and 2.4 warnings a run,
+no rescue; to 10 to 16, 10 runs, 2.6 calls, 5 warnings and 0.6 rescues. **From the warning to that enemy's first shot**: quarters 1.5,
+2.0 and 2.7 s, 4 of 78 under a second; as many again never fired within 15 s.
+
+**Repeats.** No line was said twice in a run in any of those 30, nor one of your squad's in the ten of a career. In the model
+(`radiorepeat.mjs`): 1.4 again over ten ordinary runs (at most 5) and 30.7 over ten deep ones (at most 32); 79% and 77% plain.
+
+**The bands, none loosened.** Full trust against none, the same flight and seed, 720 pairs (both sides, wings of 2, 3 and 4, sectors 4, 8
+and 12, the first 90 s of the waves), your hull taken under a third in every one so that somebody always came, which is far more often than they do:
+
+| The rescue | The wing's fire | |
+|---|---|---|
+| 8 s, as designed | ×1.020 ± 0.009 | past the error, so shortened |
+| **5 s, built** | ×1.006 ± 0.010 | |
+| 3 s | ×0.994 ± 0.009 | |
+
+`squadmix.mjs` with every mate trusting you fully, modelled at ×1.06 of their fire (over the highest of any side and wing), every reachable squad,
+no case failing:
+
+| | Floor (0.9), no trust, full | Kill time (at most 2.0), no trust, full |
+|---|---|---|
+| Compact | 0.9015, 0.9007 | 1.9955, 1.9923 |
+| Compact, with your capital | 0.9508, 0.9508 | 1.9386, 1.9363 |
+| Hegemony | 0.9487, 0.9478 | 1.9789, 1.9754 |
+| Hegemony, with your capital | 0.9277, 0.9260 | 1.9339, 1.9306 |
+
+The tightest is now held by the suite (`squadbands.js`, `'regular+!'`). With 16 duels a side for each roster and pilot, full trust moves no win rate
+by more than two duels of 32. Every fight with no squadmate, and every one with some in which nobody called, came or warned, is the same as
+main's step for step (`simtrace.mjs`, 71 scenarios: 68 the same, the other three differing first in a call or a warning).

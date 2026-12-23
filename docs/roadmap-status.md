@@ -240,7 +240,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (1 and 2 are built, #297 and #302; 3 is building; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
-8. Hangar command PRs 1 to 3 (PR 1 before fleet war build 4); the radio's PRs 5 and 6 (PRs 1, 2, 3 and 7 are built, 4 is building); the rest of the boss
+8. Hangar command PRs 1 to 3 (PR 1 before fleet war build 4); the radio's PR 6 (PRs 1 to 5 and 7 are built); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
@@ -408,7 +408,8 @@ focus (the owner may reorder them):
   (this takes over rival flights PR 3's callouts and radio); a score to settle and the nemesis (after rival flights
   PR 2); help, trust and a warning; the duel and quarter; more lines. PR 1, the squad's voices (#278), PR 2, memory (#281), PR 3, rivals on the air
   (#284), PR 4, a score to settle and the nemesis (branch `radio-nemesis`), and PR 7, more lines (#285), with a plainer batch after it (#288), are **built**. The owner, 2026-12-22: a
-  guardian's "on the one shooting at you" half as often (now 0.3; see the design's "Built: plain lines"). Left: PRs 5 and 6.
+  guardian's "on the one shooting at you" half as often (now 0.3; see the design's "Built: plain lines"). PR 5, the call for
+  help, trust and the warning (branch `radio-trust`), is built. Left: PR 6, the duel and quarter.
 - **The hangar bay as a command post** (`2026-12-21-hangar-command-design.md`; the owner, 2026-12-21: call other ships in
   for repair, send ships out for credits "and even turn the tide"): call your wing home early, fetch a downed mate's
   pod, and send fighters, an elite, a named pilot or a bomber flight, with a mockup. **Spec approved by the

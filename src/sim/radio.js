@@ -37,11 +37,12 @@ export const LINE_MAX = 72;
 /** Small talk stays unsaid rather than repeat what was heard in this many runs before this one. */
 export const QUIET_RUNS = 3;
 
-const call = (priority, odds, more = {}) => Object.freeze({ priority, odds, small: false, answers: null, ...more });
+const call = (priority, odds, more = {}) => Object.freeze({ priority, odds, small: false, answers: null, again: false, ...more });
 const SMALL = Object.freeze({ small: true });
 /**
  * What a mate calls, by what happened: its `priority` (see the gaps), the `odds` it is said at all, whether it is
- * `small` talk (see QUIET_RUNS), and what of the speaker's own it `answers` (heard whatever that pilot's gap).
+ * `small` talk (see QUIET_RUNS), what of the speaker's own it `answers` (heard whatever that pilot's gap), and whether it
+ * is said `again` with nothing new left to say: the line heard longest ago.
  *
  * Said for the wing, by whoever has spoken least: `arrive`, the wing warping in or launching, once a sector; `wave`, a
  * later wave coming; `spree`, your third kill in STREAK_TIME; `rivalIn`, a rival one of the wing remembers arriving,
@@ -52,7 +53,8 @@ const SMALL = Object.freeze({ small: true });
  * your capital's bay again; `kill` a plain kill; `streak` their third in STREAK_TIME; `count` one of KILL_COUNTS;
  * `save` a kill of the enemy that was shooting at you; `saved` your kill of the one shooting at them; `guard` a guardian
  * turning on the one shooting at you; `grudge` a grudge-holder taking a new one; `hurt` hit hard; `break` breaking off
- * on their nerve; `back` back from it.
+ * on their nerve; `back` back from it; and of what aid.js brings, `help` a call for it, `answered` your answer to it and
+ * `alone` getting clear without one, `rescue` coming for you as your hull goes and `warn` an enemy on your tail.
  */
 export const CALLS = Object.freeze({
   arrive: call(1, 0.7, SMALL),
@@ -73,7 +75,12 @@ export const CALLS = Object.freeze({
   hurt: call(1, 0.7, SMALL),
   break: call(2, 0.9),
   back: call(1, 0.6, { small: true, answers: 'break' }),
-  down: call(URGENT, 1),
+  down: call(URGENT, 1, { again: true }),
+  help: call(2, 1, { again: true }),
+  answered: call(2, 1, { answers: 'help' }),
+  alone: call(2, 1, { answers: 'help' }),
+  rescue: call(2, 1, { again: true }),
+  warn: call(2, 1),
   clear: call(2, 0.7),
   rout: call(2, 1),
   lastHull: call(2, 1),
@@ -209,10 +216,10 @@ export function createRadio(rng, { heard = '', said = '', turns = {}, ...air } =
      * passed since the last line, and PILOT_GAP since the speaker's own, not counted for a line that answers theirs; each
      * gap waived separately, after CUT_GAP, for a line weightier than the one it follows; URGENT always), while an
      * exchange has the air, when it goes unsaid (its odds), or when nobody has a line for it that is true and unheard.
-     * Only an urgent call falls back on a line said in this run.
+     * Only a call said `again` falls back on a line said in this run.
      */
     say({ what, from, who = null, foe = null, n = null, names = {}, counts = {}, talks = [], is = () => false }, time) {
-      const { priority, odds, answers } = callOf(what), urgent = priority >= URGENT;
+      const { priority, odds, answers, again } = callOf(what), urgent = priority >= URGENT;
       while (times.length > 0 && time - times[0] >= 60) times.shift();
       if (!urgent && (time < quietUntil || !clear(last, priority, RADIO_GAP, time) || crowded(time))) return null;
       const able = from.filter((w) => {
@@ -231,7 +238,7 @@ export function createRadio(rng, { heard = '', said = '', turns = {}, ...air } =
       };
       let by = null, line = null;
       for (const w of order) if ((line = choose(what, w, is, whole, said))) { by = w; break; }
-      if (!line && urgent) {
+      if (!line && again) {
         by = order[0];
         const fits = linesOf(what).filter((l) => speaks(by.pilot, l) && l.needs.every((f) => is(f, by)));
         line = fits.length > 0 ? oldest(fits) : null;

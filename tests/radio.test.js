@@ -100,11 +100,11 @@ test('a line says who speaks, and fills in who is down, which rival fell and a c
   assert.match(r.say({ what: 'count', from: [mate('WREN')], n: 'fifty' }, 200).text, /\bfifty\b/i);
 });
 
-test('no line is said twice in a run, whoever would say it; with nothing left nobody speaks, but a mate down always is', () => {
+test('no line is said twice in a run, whoever would say it; with nothing left nobody speaks, but of a mate down, one calling for help and one coming for you', () => {
   for (const what of Object.keys(CALLS)) {
     const said = drain(radio(5), what, [mate('KITE'), mate('LARK', 'hunter', {}, 'cards')], { most: 600, who: 'MOTH', foe: 'ANVIL', n: 'fifty', is: () => true }).map((l) => l.text);
-    if (what === 'down') {
-      assert.equal(said.length, 600, 'a downing is always heard');
+    if (CALLS[what].again) {
+      assert.equal(said.length, 600, `${what} is always heard`);
       const fresh = new Set(said).size;
       assert.equal(new Set(said.slice(0, fresh)).size, fresh, 'each line once first');
       for (let i = 1; i < said.length; i++) assert.notEqual(said[i], said[i - 1], 'then the one heard longest ago');

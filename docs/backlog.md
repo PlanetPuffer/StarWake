@@ -1823,3 +1823,8 @@ it), and add new deferred findings here in the PR that defers them.
 - An ordinary hull hit leaves no mark on a capital, only a broken part does; a broadside's blast leaves none either.
 - Bays and the Bastion's engines are never crewed at their breach: there is nothing there to stand on.
 - A breach that opens within 2 s of another burning out can take its place, so that one goes out at once.
+
+## A call for help, trust and the warning (radio PR 5)
+
+- The squad list covers the lower left of the screen's edge, so an edge arrow there (a warned enemy's, one on a mate who
+  calls, any other) shows through it only faintly. It was so before; the radar still marks them.
