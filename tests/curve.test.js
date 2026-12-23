@@ -852,7 +852,7 @@ for (const side of PILOTS) {
       const of = shaped(territory), fin = shaped(finaleOf(territory));
       const g = armedCost(12, gunned, territory, lift, regulars), gf = armedCost(12, gunned, finaleOf(territory), lift, regulars);
       t.diagnostic(`${territory ? named(territory) : 'the curve'}: ${shapesNote(of, g, fin, gf, ref)}`);
-      holdsShapes(of, g, fin, gf, ref, territory ? firstOf(territory) : undefined, { ceilings: held && ceilingsOf(territory) });
+      holdsShapes(of, g, fin, gf, ref, territory ? firstOf(territory) : undefined, { ceilings: (held || bloomHeld(territory)) && ceilingsOf(territory) }); // an incursion's own hold for every pilot
       for (const { s, maxed: m } of of) {
         const ceilings = ceilingsOf(territory), band = s <= BANDS.clear.last ? ceilings.clear : ceilings.deep;
         worst = Math.max(worst, m.attrition / ref.attrition / band.attrition, m.killTime / ref.killTime / band.killTime);

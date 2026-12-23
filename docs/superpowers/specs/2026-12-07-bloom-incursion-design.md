@@ -155,6 +155,10 @@ border with the Bloom weighs 0.96 of another border's (`UNALIGNED_BLOOM_BORDER`)
 holds a kind of sector (ships, gear, primaries, abilities, planet space, raids, over a battle) now takes the incursion in.
 Route-wide figures leave it out.
 
+With the penetration missile, whose ceilings are not held for the unaligned and Compact pilots in every kind of sector
+(curve.test.js, `PEN_OVER`), incursions do hold. An unaligned pilot's border with the Hegemony and the Bloom, new with
+this work, reads a kill time of 1.013× its ceiling at sector 15, inside that allowance (their worst elsewhere is 1.047×).
+
 Closest (each the worst across flights, primaries, gear and abilities):
 
 | Pilot | Attrition, sector 12 | Kill time | Gunned (floor 0.9×) | Upgrades (floor 3×) |
