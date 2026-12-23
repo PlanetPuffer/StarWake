@@ -291,7 +291,9 @@ export const SCENES = {
   alien: SURFACE('alien', 60),
   homeground: `sw.progress.side = 'bloom'; sw.run.side = 'bloom';
     if (!sw.jumpToSector(9, { planet: true, twist: null, battle: null, capital: null, territory: { kind: 'yours', sides: ['hegemony'] }, mix: { kind: 'squadron', role: 'defence', wing: 0 }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('jumpToSector refused');
-    chord('KeyL'); sw.sim.invincible = true;
+    for (let i = 0; i < 2 && !sw.sim.landing; i++) key('KeyL');
+    if (!sw.sim.landing) throw new Error('no landing force');
+    sw.sim.invincible = true;
     { // a Bloom pilot's own ground with every landing down and unanswered: its burners' fires over most of the view
       const s = sw.sim, f = s.player.flight;
       for (let t = 0; t < 110; t++) { f.position.set(0, s.terrain.surfaceAt(0, 0) + 600, 900); f.velocity.set(0, 0, 0); for (const e of s.enemies) if (e.nest) e.dmg.hull = e.dmg.hullMax; sw.advance(1); }
