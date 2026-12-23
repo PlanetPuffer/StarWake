@@ -244,3 +244,33 @@ windows covered ship. Yes calm the red".
   none is cut mid-window (tested by casting a ray at the panes). A buttress may stand before its deck's windows.
 - **The windows are a see-through layer** (only the panes are drawn), drawn after the solid ship and before smoke and
   glow.
+
+### PR 3: damage and death
+Built before PR 2. View only. `render/breach.js` (which breaches burn, their shader, points and crews) and
+`render/pods.js`; wired in `capitallife.js`, `capital.js` and `capitalfight.js`. `tests/capitaldamage.test.js`. Shots:
+`npm run shot -- capital-burning` and `capital-fall`; GPU: `npm run gpuframe -- --draws --scenes burning,falling`.
+
+- **No effect pool and no draw for a breach** (§7 had today's pools): the wound, its soot and its fire's light are in the
+  hull's, windows' and bays' shaders; flames, smoke and welding are points in the lamps' draw; crews are figures in the
+  bays' draw. All of it is moved by the GPU from the ship's clock, so a full field never starves it and a burning ship
+  costs the processor next to nothing.
+- **A breach burns from the first part broken**, not from *damaged* on: what you broke is what burns. Sections still
+  flicker only once damaged.
+- **The last five burn, but a fallen section keeps one**: the oldest makes room, unless it is the only fire in a
+  section that has fallen. It is what tells a Bastion's dead section from far off. A part repaired (the fleet war's
+  repairs, not built yet) is put out. A finisher's own parts, the couplings and the forge, leave no breach.
+- **From past 180 a fire is drawn larger and brighter than it is**, up to 1.7 times by 900, so it still reads there.
+- **A bay burns at its mouth**, where it can be seen, and has no crew. Three figures come to the others 7 s after the
+  break, but none to the Bastion's engines, which have no plate round them to stand on; crippled or falling, they are
+  gone. No repair craft (hull crews are PR 4). At Low, their lights only.
+- **Crippled, a section's lights surge, stutter and die** in turn; PR 1 had them stutter and die. The guns' droop is the
+  raid look's.
+- **Pods**: 40 at once at High, 15 at Low, six from a ship crippled; four hatches a flank, each with a clear way out
+  (tested). One draw for the sector, and only while any is out. A pod lives 8 s, so those launched last fly on 8 s after
+  the split, not 4. A pod's body is under 5 long, as §5.1 has it, but its flame
+  makes it about 12, and past 200 off it is drawn larger, up to four times: smaller, the stream did not read.
+- **Measured** (`gpuframe`, best of 5, 1728x1000 at 2x, against main before it): a burning Bastion 130 off 5.0 to 5.3 ms at
+  High and 1.1 to 1.4 at Low; a battle with one falling 5.3 to 5.3 and 1.2 to 1.3; a full battle 5.5 to 5.5 and 1.6 to
+  1.6. No draw more for a burning ship, one while pods are out.
+- **Your own capital in a squadron sector** carries no parts and cannot be hurt, so nothing burns there.
+- **A torn ring takes its breaches with it**, even its section's last; the sections of a broken ship have the wreck's own fires.

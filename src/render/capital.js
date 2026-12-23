@@ -14,7 +14,8 @@
 // One carrying its parts (see sim/capitalraid.js) has its point-defence and terrace mounts bare, its live turrets drawn
 // apart (see turrets.js and actors.js), and no parked craft in its bays; crippled, its marker lamps go dark. A section
 // fallen goes dead: its paint dull and dark, its lights and windows out (see capitallife.js). A section its ring still
-// shields wears a sleeve (see shield.js), a draw of its own.
+// shields wears a sleeve (see shield.js), a draw of its own. Where its last parts broke it burns (see breach.js), in the
+// draws it has.
 import * as THREE from 'three';
 import { addFill, FILL_FACING } from './fill.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -22,6 +23,7 @@ import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../sim/capital.js';
 import { hullGap, hullOf } from '../sim/boss.js';
 import { basis } from '../gen/capitalplan.js';
 import { slideShare } from './arrival.js';
+import { BREACH, EMBER, FIRE_LIGHT, firePoints } from './breach.js';
 import { FLAME, FLAME_WIDTH, easeFlame, flameLength, flameStretch } from './flames.js';
 import { flameGeometry, flameMaterial } from './ships.js';
 import { createShield, ripplePoint, shieldMaterial, OWN_SHARE } from './shield.js';
@@ -479,26 +481,33 @@ function fillPatch(shader) { // one function for every fill, so they share one p
   Object.assign(shader.uniforms, this.userData.uniforms);
   shader.uniforms.uDeadPaint = this.userData.dead;
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying float vShipZ;')
+    .replace('#include <common>', '#include <common>\nvarying vec3 vShipAt;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
-  vShipZ = ( instanceMatrix * vec4( position, 1.0 ) ).z;
+  vShipAt = ( instanceMatrix * vec4( position, 1.0 ) ).xyz;
 #else
-  vShipZ = position.z;
+  vShipAt = position;
 #endif`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\nvarying float vShipZ;\nuniform float uDeadPaint;${DEAD}`)
+    .replace('#include <common>', `#include <common>\nvarying vec3 vShipAt;\nuniform float uDeadPaint, uTime;${DEAD}${BREACH}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
+  vec4 breach = breachAt( vShipAt, uTime ); // where it is broken and burning (see breach.js)
+  vec3 firelit = diffuseColor.rgb;
   {
-    float dead = sectionDead( vShipZ );
+    float dead = sectionDead( vShipAt.z );
     vec3 grey = vec3( dot( diffuseColor.rgb, vec3( 0.25, 0.6, 0.15 ) ) );
     diffuseColor.rgb = mix( diffuseColor.rgb, mix( diffuseColor.rgb, grey, 0.85 ) * uDeadPaint, dead );
-  }`);
+    diffuseColor.rgb *= ( 1.0 - 0.88 * breach.x ) * ( 1.0 - 0.8 * breach.y );
+  }`)
+    // The fire lights the plate round it, shaded side and dead section alike, and the torn edges glow.
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  totalEmissiveRadiance += ( 0.25 + firelit ) * ( 1.0 - 0.75 * breach.x ) * ${FIRE_LIGHT} * 0.9 * breach.w + ${EMBER} * breach.z;`);
 }
 /** How much of its paint a fallen section keeps: the Bastion's graphite more, so it still reads as a hull. */
 const DEAD_PAINT = Object.freeze({ meridian: 0.3, bastion: 0.42 });
 function painted(material, fill, design, uniforms) {
-  material.userData.uniforms = { uCut: uniforms.uCut, uDead: uniforms.uDead };
+  const { uCut, uDead, uTime, uBurning, uBreach, uBreachUp } = uniforms;
+  material.userData.uniforms = { uCut, uDead, uTime, uBurning, uBreach, uBreachUp };
   material.userData.dead = { value: DEAD_PAINT[design] };
   return filled(material, fill);
 }
@@ -514,7 +523,7 @@ export function capitalSwatches() {
   const sleeve = new THREE.Mesh(box, shieldMaterial());
   const lights = new THREE.Mesh(box, sectionLit(lightsMaterial(), uniforms));
   const windows = new THREE.Mesh(box, windowMaterial('meridian', { window: 0xffffff }, 0, uniforms)), bays = new THREE.Mesh(box, bayMaterial(uniforms));
-  const lamps = buildLamps([{ pos: [0, 0, 0], color: 0xffffff, size: 1, kind: 0, phase: 0, bay: -1 }], uniforms);
+  const lamps = buildLamps([{ pos: [0, 0, 0], color: 0xffffff, size: 1, kind: 0, phase: 0, bay: -1 }], uniforms, 0);
   const flames = new THREE.InstancedMesh(flameGeometry(), flameMaterial(new THREE.Color(1, 1, 1)), 1);
   object.add(hull, doors, lights, windows, bays, lamps, flames, sleeve);
   return {
@@ -596,12 +605,13 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   const windows = new THREE.Mesh(panes.geometry, windowMaterial(plan.design, colors, plan.fill, uniforms));
   windows.name = 'windows';
   windows.renderOrder = -2; // after all that is solid, before any smoke (-1, see effects.js) or glow, which lie over it
-  const inside = new THREE.Mesh(buildBays(plan, pd, high), bayMaterial(uniforms));
+  const inside = new THREE.Mesh(buildBays(plan, pd, high, !pd), bayMaterial(uniforms));
   inside.name = 'bays';
+  if (!pd) inside.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), ship.hull.reach); // its breaches' crews may be anywhere on it
   const near = new THREE.LOD(); // its bays' insides, a few pixels from far off
   near.addLevel(inside, 0);
   near.addLevel(new THREE.Object3D(), BAY_FAR);
-  const lamps = buildLamps(lampList(plan, ship.hull, detail.lamps(plan), quality), uniforms);
+  const lamps = buildLamps([...(pd ? [] : firePoints(quality, hash)), ...lampList(plan, ship.hull, detail.lamps(plan), quality)], uniforms, ship.hull.reach);
   group.add(hull, lights, windows, near, lamps);
   const doors = plan.doors.length ? doorMesh(plan, uniforms) : null;
   if (doors) group.add(doors);
@@ -664,14 +674,19 @@ const RING_NEAR = 20, SPINE_SKIN = 4;
 /** …and its main battery, out past MAIN_OFF, reaches this far before it. */
 const MAIN_NEAR = 80, MAIN_OFF = 190;
 
+/** Whether (x, y) across the Meridian of `plan` is off its spine: what is so beside a ring is the ring's own. */
+function offSpineOf(plan) {
+  const [halfWidth, halfHeight] = plan.solids.find((s) => s.part === 'spine').half;
+  return (x, y) => Math.abs(x) > halfWidth + SPINE_SKIN || Math.abs(y) > halfHeight + SPINE_SKIN;
+}
+
 /**
  * Take ring `i` of the Meridian out of its capital mesh `group` (it has torn loose: see sim/finisher.js, and its
  * section is drawn in its place, see capitalfight.js): every triangle of the ring's own drawn to nothing, and its
  * lamps put out.
  */
 export function stripRing(group, plan, i) {
-  const { z } = plan.rings[i], [halfWidth, halfHeight] = plan.solids.find((s) => s.part === 'spine').half;
-  const offSpine = (x, y) => Math.abs(x) > halfWidth + SPINE_SKIN || Math.abs(y) > halfHeight + SPINE_SKIN;
+  const { z } = plan.rings[i], offSpine = offSpineOf(plan);
   const ofMain = (x, y, pz) => Math.hypot(x, y) > MAIN_OFF && pz <= z + RING_NEAR && pz >= z - MAIN_NEAR;
   const ofRing = (x, y, pz) => (offSpine(x, y) && Math.abs(pz - z) <= RING_NEAR) || ofMain(x, y, pz);
   group.traverse((mesh) => {
@@ -793,7 +808,11 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
           d.shield.hit(ripplePoint(_hit, _eye, part.mount.section, _hit));
         }
       }
-      if (ev.type === 'ringTorn' && drawn.has(ev.id)) stripRing(drawn.get(ev.id).mesh, drawn.get(ev.id).cap.plan, ev.ring);
+      if (ev.type === 'ringTorn' && drawn.has(ev.id)) {
+        const { mesh, life, cap: { plan } } = drawn.get(ev.id);
+        stripRing(mesh, plan, ev.ring);
+        life.tear(plan.rings[ev.ring].z, RING_NEAR, offSpineOf(plan));
+      }
       if (ev.type !== 'capitalArrived') return;
       const d = drawn.get(ev.id);
       if (!d) return;

@@ -206,7 +206,8 @@ and lamps), #290, #293 and #296 (the capital raid's PRs 1 to 3: sections and
 steps, marks and the scramble, the two finishers), #291 (perf tests
 warmed before they time), #286 (rival flights PR 2), #295 (honest targeting), #297 (fleet war build 1, read the
 fight), #298 (the dreadnought's course), #299 (the squadron duel), #300 (perf tests steady under load), #302
-(fleet war build 2, the fleet), #303 (the raid's look), #304 (the leviathan's lunge and clinging acid), and the specs #245, #249
+(fleet war build 2, the fleet), #303 (the raid's look), #304 (the leviathan's lunge and clinging acid), #306
+(living capitals PR 3, damage and death), and the specs #245, #249
 to #254, #256, #259, #261, #263.
 
 **Building now** (each in its own worktree beside this checkout):
@@ -215,7 +216,6 @@ to #254, #256, #259, #261, #263.
 |---|---|---|
 | `war-commander` | Fleet war build 3, the commander: what each capital sends and when | in `world.js`; reports the three pilots' win rates, tuned only in build 4 |
 | `radio-nemesis` | The radio's PR 4: the score to settle, the nemesis, the hull bar | in `world.js`; its new lines go to the owner to read |
-| `capital-damage` | Living capitals PR 3: burning breaches, repair crews, pods | render only |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital
@@ -232,9 +232,11 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 2. *(Built: messages in flight, #276, and the radio's PR 1, #278.)*
 3. *(Built: boss presence PR 3, the dreadnought's course (`dreadnought-course`); PR 2, the carrier, too.)*
 4. The capital raid's PR 3, the finishers, is built (#296); PR 5 (the look) is built (#303); then PR 4 (the fleet battle's
-   finishers), not beside a fleet war build: they share files.
+   finishers), not beside a fleet war build: they share files. It also settles a dying Meridian's shields: in a battle a
+   section whose emitters stand stays shut, its sleeve whole, while the core is exposed and the ship breaks up; the shields
+   should fail then, in the rules and the picture alike.
 5. *(Rival flights PR 2 is built, #286, and the squadron duel, #299.)* Rival flights PR 3.
-6. Living capitals PR 3 is building, then PR 4; PR 2 waits on the main batteries (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283).
+6. Living capitals PR 4 (PRs 1 and 3 are built, #282, #283 and #306; PR 2 waits on the main batteries).
    *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (1 and 2 are built, #297 and #302; 3 is building; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
@@ -271,8 +273,9 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 - *The finishers (#296)*: is the forge too easy (a scripted pilot takes 5 to 22 s and hardly a scratch; the coordinating
   session thinks so); broken rings stay broken on a miss. The ring run's glare is
   answered in #303.
-- *The raid's look (#303)*: is a dead Meridian section too dark close by; a dead Bastion section is subtle from far
-  (`capital-damage`'s fires should answer it).
+- *The raid's look (#303)*: is a dead Meridian section too dark close by; a dead Bastion section, subtle from far then, burns since #306.
+- *Damage and death (#306)*: are the escape pods (short amber streaks) ever taken for enemy fire; is a breach's torn edge,
+  a little drawn within 50, good enough.
 - *The fleet war (#302)*: three scripted pilots, untuned, still win 24 of 24 each (build 4's to end); unaided, one battle
   of 96 ends past 0.15 (0.18; build 4 rebalances); the two sphere counts were set again for 36 ships, as §11 asks (1,700 and
   2,000); the step is 1.6 to 1.8 of the 2.0 allowed, so builds 3 to 6 have little room; do six job marks help or clutter.
