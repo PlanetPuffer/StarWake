@@ -1871,7 +1871,13 @@ it), and add new deferred findings here in the PR that defers them.
 - The camera cut-off and the glass going dark are held only by a test of the shader's text.
 - A ship carrying its parts has no trams, cranes or hull crews either, so a fleet battle's capitals never show them.
 - Traffic is small against a 900-long ship: from 600 it reads by its lights alone. Check by eye whether that is enough.
-- The Bastion's doors (§5.4) and shuttles into its bays wait for their own PR.
+
+## The Bastion's doors (living capitals §5.4)
+
+- The sim holds the doors with no memory of its own: an enemy that leaves 200 before the 4 s hold runs out never shuts
+  them, and they reopen at once when one leaves, while the view keeps its shutters closed 4 s more.
+- At a sector's start the doors take 0.6 s to open, so the roof shuttles begin to fade in and out again.
+- Frame rate with eight doors open in your sector was not measured (`capitalperf` and `fleetperf` pass).
 
 ## The ovarch's attacks (boss offence PR 4)
 

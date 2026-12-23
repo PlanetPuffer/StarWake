@@ -12,7 +12,8 @@ import { hullPoint } from '../src/sim/boss.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { STANDING_RANKS } from '../src/sim/sides.js';
 import { REPAIR_TIME, RETREAT_AT } from '../src/sim/capitalraid.js';
-import { COVER_REACH, SQUAD } from '../src/sim/yourcapital.js';
+import { COVER_REACH, SQUAD, STATION_RANGE, clearOfEnemies } from '../src/sim/yourcapital.js';
+import { DOOR_HOLD, DOOR_OPENING } from '../src/sim/capitaldoors.js';
 import { pilotFlying } from '../src/sim/pilots.js';
 import { DT, controls, run } from './simkit.js';
 import { approach, flyIn } from './landingkit.js';
@@ -293,4 +294,44 @@ test("a General's capital holds an extra squad aboard, launching an ally in plac
   assert.equal(sim.home.reserve, SQUAD - 1);
   assert.equal(sim.wing.filter((w) => w.alive).length, 2, 'the wing back to its count');
   assert.equal(sector('compact', { wing: 2, rank: 7 }).home.reserve, 0, 'none below General');
+});
+
+test('a capital is clear of enemies with none of a hostile side, alive and here, within STATION_RANGE of its hull', () => {
+  const sim = sector('hegemony');
+  const [cap] = sim.capitals, far = mouthOf(cap, 0, 5000), near = mouthOf(cap, 0, STATION_RANGE - 5);
+  const ship = (at, more = {}) => ({ alive: true, arrival: 0, side: 'compact', flight: { position: at }, ...more });
+  const clear = (e) => clearOfEnemies(cap, { enemies: [e], wing: [], player: sim.player });
+  sim.player.flight.position.copy(near);
+  assert.equal(clear(ship(far)), true, 'you beside it are no enemy of it');
+  assert.equal(clear(ship(near)), false);
+  assert.equal(clear(ship(mouthOf(cap, 0, STATION_RANGE + 5))), true);
+  for (const more of [{ alive: false }, { arrival: 1 }, { mount: {} }, { side: 'hegemony' }]) assert.equal(clear(ship(near, more)), true, JSON.stringify(more));
+  assert.equal(clearOfEnemies(cap, { enemies: [], wing: [ship(near)], player: sim.player }), false, 'one of your wing turned against you is one');
+});
+
+test('your Bastion holds its doors open while no enemy is near its hull, and shuts them its hold after one comes', () => {
+  const sim = sector('hegemony');
+  const [cap] = sim.capitals;
+  let foe = null;
+  const fly = (seconds) => {
+    for (let i = 0; i < Math.round(seconds / DT); i++) {
+      const above = hullPoint(cap, new Vector3(0, 600, 0), new Vector3()), close = mouthOf(cap, 0, 100);
+      for (const e of sim.enemies) { e.stun = 1; e.flight.position.copy(e === foe ? close : above); }
+      sim.player.flight.position.copy(above); // far off, cueing no bay
+      if (foe) foe.dmg.hull = foe.dmg.hullMax; // the guns do not take it away
+      sim.step(DT, controls(sim));
+    }
+  };
+  fly(DOOR_HOLD + 2 * DOOR_OPENING);
+  assert.ok(cap.doors.every((d) => d.swing === 1), 'every door open');
+  for (let t = 0; t < 30 && !sim.enemies.some((e) => e.alive); t++) fly(1);
+  foe = sim.enemies.find((e) => e.alive);
+  assert.ok(foe, 'an enemy to bring up');
+  fly(DOOR_HOLD - 0.5);
+  assert.ok(cap.doors.every((d) => d.swing === 1), 'held its hold');
+  fly(0.5 + DOOR_OPENING + 0.5);
+  assert.ok(cap.doors.every((d) => d.swing === 0), 'then shut');
+  foe = null;
+  fly(DOOR_OPENING + 0.1);
+  assert.ok(cap.doors.every((d) => d.swing === 1), 'open again once it has gone');
 });

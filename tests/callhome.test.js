@@ -315,9 +315,9 @@ test('the news says who is heading home, home and back out, and counts several',
 
 test('calling every ship under 70% once a wave, crews hurried, keeps the wing out as much as the harness takes it to be (§8)', () => {
   let out = 0, places = 0, calls = 0;
-  for (const [side, number] of [['hegemony', 12], ['compact', 4]]) { // seed 3 of each has a wingman hurt enough to call
-    const sim = squadronSim({ side, number, wing: 3, seed: 3, level: HANDS.good.level, capital: side === 'compact' ? 'meridian' : 'bastion' });
-    const pilot = PILOTS.good(3), p = sim.player;
+  for (const [side, number, seed] of [['hegemony', 12, 27], ['compact', 4, 3]]) { // each seed has a wingman hurt enough to call
+    const sim = squadronSim({ side, number, wing: 3, seed, level: HANDS.good.level, capital: side === 'compact' ? 'meridian' : 'bastion' });
+    const pilot = PILOTS.good(seed), p = sim.player;
     let wave = -1;
     for (let i = 0; i < Math.round(300 / DT) && !sim.cleared; i++) {
       sim.step(DT, pilot(sim));
@@ -402,4 +402,24 @@ test('a mate thrown out of your falling capital does not say it has been repaire
   calm(sim, DT, () => false, events);
   assert.equal(aboard(sim), 0);
   assert.deepEqual(typed(events, 'callout').filter((e) => e.what === 'relaunch'), []);
+});
+
+test('a mate called home who has only ever fought flies on when told to stay out', () => {
+  const sim = squadron();
+  const w = sim.wing.find((x) => x.mate);
+  Object.assign(w.mind, { spot: null, think: 5 }); // it has never kept station, and will not think again for a while
+  assert.ok(sim.callHome(w.id));
+  sim.step(DT, controls(sim));
+  assert.ok(sim.stayOut(w.id));
+  assert.doesNotThrow(() => calm(sim, 1));
+  assert.ok(w.alive);
+});
+
+test("in a fleet battle your Bastion's doors stay as they were: nothing holds them open for want of an enemy", () => {
+  const sim = battle('hegemony');
+  const cap = sim.home.cap;
+  for (const e of sim.enemies) if (!e.mount) e.flight.position.addScalar(9000);
+  for (const d of cap.doors) Object.assign(d, { hold: 0, swing: 0 });
+  sim.step(DT, controls(sim));
+  assert.ok(cap.doors.length > 0 && cap.doors.every((d) => d.hold === 0));
 });

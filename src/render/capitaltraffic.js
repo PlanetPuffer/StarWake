@@ -1,5 +1,5 @@
 // What moves round a capital ship (the living capitals design, §2 rows 5 to 7, §3 and §4): tugs with containers on their
-// lanes, shuttles in and out (into the Meridian's bays, onto the Bastion's sponson roofs while its doors are shut), trams
+// lanes, shuttles in and out (into its bays; a Bastion's onto its sponson roofs while the doors are shut), trams
 // round the Meridian's still rings and along its spine, the Bastion's gantry cranes and ore barges, its forge's steam, and
 // hull crews with a repair craft beside them. No draw of its own: the boxes are merged into the bays' mesh and the lights
 // are points in the lamps' draw (see capitallife.js), each item posed on the GPU from three uniforms the view writes
@@ -7,6 +7,7 @@
 // without its parts has any. Nothing is allocated a frame.
 import * as THREE from 'three';
 import { hullGap } from '../sim/boss.js';
+import { doorShut } from '../sim/capitaldoors.js';
 import { arriving } from '../sim/hyperspace.js';
 import { hostile } from '../sim/sides.js';
 
@@ -116,6 +117,13 @@ export function poseItem(item, time, out) {
 
 /** A hull crew at `at` on the hull, `normal` out of it: figures at work and a repair craft beside them. */
 const crew = (at, normal) => ({ kind: 'crew', side: Math.sign(at[0]), low: false, phase: 0, site: { at, normal } });
+/** A shuttle into bay `k` of `plan` at `speed`, high over the landing spot, to its deck office and out again. */
+function shuttle(plan, k, speed, share, low) {
+  const bay = plan.bays[k], [cx, cy, cz] = bay.center, [hx] = bay.half, s = bay.open[0], y = cy - 4;
+  const r = route([[s * 240, cy + 46, cz + Math.sign(cz) * 30], [s * (cx * s + hx + 45), y, cz], [cx + s * hx, y, cz], [cx - s * (hx - 11), y, cz]], speed, { dwell: 7, away: 9, leaves: true });
+  return on('shuttle', s, r, share, low, { bay: k });
+}
+
 /** An item on `r`, `share` of the way round it, `side` of the ship it is on (0: over its middle), drawn at Low where `low`. */
 const on = (kind, side, r, share, low = true, more = {}) => ({ kind, side, low, route: r, phase: share * r.period, ...more });
 
@@ -126,12 +134,8 @@ function meridianItems(plan) {
     const lane = route([[s * 108, -34, -230], [s * 108, -34, 230], [s * 128, -44, 230], [s * 128, -44, -230]], 9, { closed: true });
     for (const share of [0, 0.5]) items.push(on('tug', s, lane, share + (s < 0 ? 0.25 : 0), share === 0));
   }
-  // Shuttles into four of its bays, high over the landing spot, to its deck office and out again.
-  [0, 3, 5, 6].forEach((k, i) => {
-    const bay = plan.bays[k], [cx, , cz] = bay.center, [hx] = bay.half, s = bay.open[0], y = -4;
-    const r = route([[s * 240, 46, cz + Math.sign(cz) * 30], [s * (cx * s + hx + 45), y, cz], [cx + s * hx, y, cz], [cx - s * (hx - 11), y, cz]], 11, { dwell: 7, away: 9, leaves: true });
-    items.push(on('shuttle', s, r, [0.1, 0.6, 0.35, 0.85][i], i === 0 || i === 2, { bay: k }));
-  });
+  // Shuttles into four of its bays.
+  [0, 3, 5, 6].forEach((k, i) => items.push(shuttle(plan, k, 11, [0.1, 0.6, 0.35, 0.85][i], i === 0 || i === 2)));
   // Trams round each ring's two faces, evenly spaced, two cars each.
   plan.rings.forEach((ring, i) => {
     for (const face of [1, -1]) {
@@ -156,13 +160,13 @@ function meridianItems(plan) {
   return items;
 }
 
-function bastionItems() {
+function bastionItems(plan) {
   const items = [];
   // Slower, and in ones: a tug a flank, low and outboard of its sponsons.
   for (const s of [1, -1]) items.push(on('tug', s, route([[s * 222, -46, -270], [s * 222, -46, 270], [s * 242, -68, 270], [s * 242, -68, -270]], 5.5, { closed: true }), s < 0 ? 0.55 : 0.05));
-  // A shuttle onto a pad on a sponson's roof each side (its bays stay behind their doors).
-  for (const [s, z, share] of [[1, 232, 0.2], [-1, -110, 0.7]]) {
-    items.push(on('shuttle', s, route([[s * 330, 110, z + 70], [s * 170, 40, z], [s * 170, 14, z]], 8, { dwell: 8, away: 10, leaves: true }), share));
+  // A shuttle a side: onto a pad on a sponson's roof while the door of its bay below is shut, into the bay while it is open.
+  for (const [s, z, share, k] of [[1, 232, 0.2, 6], [-1, -110, 0.7, 3]]) {
+    items.push(on('shuttle', s, route([[s * 330, 110, z + 70], [s * 170, 40, z], [s * 170, 14, z]], 8, { dwell: 8, away: 10, leaves: true }), share, true, { roofFor: k }));
   }
   // Ore barges, down into the forge's glow full and up again empty.
   for (const [s, share] of [[1, 0.15], [-1, 0.65]]) {
@@ -176,6 +180,7 @@ function bastionItems() {
     crew([115, 20, -32], [0, 1, 0]), crew([-115, 20, 122], [0, 1, 0]), crew([24, 108, -172], [0, 1, 0]),
     crew([-24, 108, 92], [0, 1, 0]), crew([106, -60, -92], [0, -1, 0]), crew([-106, -60, 112], [0, -1, 0]),
   );
+  items.push(shuttle(plan, 6, 8, 0.2, true), shuttle(plan, 3, 8, 0.7, true));
   return items;
 }
 
@@ -437,7 +442,8 @@ export function createTraffic(cap, uniforms) {
         // On watch the crews are in, and what flies or rides keeps to the far side.
         if (watch && item.kind === 'crew') show = false;
         if (watch && flying && item.side !== -near) show = false;
-        if (show && item.bay !== undefined && taken(sim, item.bay, you)) show = false;
+        if (show && item.bay !== undefined && (doorShut(cap, item.bay) || taken(sim, item.bay, you))) show = false;
+        if (show && item.roofFor !== undefined && !doorShut(cap, item.roofFor)) show = false;
         if (show && you && item.kind === 'crew' && you.distanceTo(p.at) < CRAFT_CLEAR) show = false;
         // Going, what flies draws off from the hull.
         drawn[i] = Math.min(1, Math.max(0, drawn[i] + (show ? -dt : dt) / CLEAR_OFF));

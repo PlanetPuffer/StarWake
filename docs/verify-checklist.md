@@ -1098,3 +1098,9 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] Their pilots all go for your capital unless you hit them or one is sworn: do you miss being hunted?
 - [ ] A rival goes home hurt and returns: does `<callsign> PULLS OUT` read right?
 - [ ] Lose a battle: is the card and the way out clear?
+
+## The Bastion's doors (living capitals §5.4)
+- [ ] A Hegemony squadron sector with your capital: from a few hundred off its flank, the eight bay doors standing open
+      and lit with no enemy near, two shuttles flying in and out without popping, the doors shutting about 4 s after an
+      enemy comes within 200 and opening again after it leaves (does that flap in a busy fight, against the shutters?).
+      Land, launch and call a wingman home with the doors shut.
