@@ -26,6 +26,7 @@ import { createSide, lose, stepSide } from '../src/sim/squad.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { castFor, lineFor } from '../src/sim/campaign.js';
 import { oaths } from '../src/sim/story.js';
+import { tierOf } from '../src/sim/pilots.js';
 import { flightIn } from './flightkit.js';
 
 // A fleet battle (from sector 7, see battleroute.js) is won at `battles` odds: ordinary play wins more than it loses
@@ -139,8 +140,9 @@ export function campaign(seed, play, cap = 40, invest = (p) => p) {
 
 // The rosters over a war (the squadron duel design, §5): 40 runs a player, one front after another.
 const fit = (progress, side) => progress.war.campaign.rosters[side].filter((p) => p.out === 0).length;
+const veterans = (progress, side) => progress.war.campaign.rosters[side].filter((p) => tierOf(p.xp) === 'veteran').length;
 export function rosters(play, players = 60, length = 40) {
-  const out = { after10: [0, 0], after30: [0, 0], short: [0, 0], deaths: [0, 0], duels: 0, runs: players * length };
+  const out = { after10: [0, 0], after30: [0, 0], short: [0, 0], deaths: [0, 0], veterans10: [0, 0], veterans30: [0, 0], thin: [0, 0, 0], duels: 0, runs: players * length };
   for (let seed = 0; seed < players; seed++) {
     const rng = createRng(seed).fork('rosters');
     let progress = { ...startingProgress(seed), side: 'compact' };
@@ -149,12 +151,15 @@ export function rosters(play, players = 60, length = 40) {
       const r = fly(progress, rng, rng.int(...play.reach), play, mates);
       progress = r.progress;
       out.duels += r.duels;
+      for (const [i, under] of [5, 2, 1].entries()) if (fit(progress, 'hegemony') < under) out.thin[i] += 1 / out.runs;
       for (const [i, side] of ['compact', 'hegemony'].entries()) {
         const now = progress.war.campaign.rosters[side], ids = new Set(now.map((p) => p.id));
         if (progress.war.campaign.number === before.number) out.deaths[i] += before.rosters[side].filter((p) => !ids.has(p.id)).length / out.runs; // a new front brings a new rival roster
         if (fit(progress, side) < 4) out.short[i] += 1 / out.runs;
         if (n === 10) out.after10[i] += fit(progress, side) / players;
         if (n === 30) out.after30[i] += fit(progress, side) / players;
+        if (n === 10) out.veterans10[i] += veterans(progress, side) / players;
+        if (n === 30) out.veterans30[i] += veterans(progress, side) / players;
       }
     }
   }

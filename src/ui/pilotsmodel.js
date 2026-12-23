@@ -5,6 +5,7 @@ import { ITEMS } from '../sim/arsenal.js';
 import { SIDES } from '../sim/sides.js';
 import { SHIPS } from '../sim/progress.js';
 import { mateShip } from '../sim/squadron.js';
+import { castOf } from '../sim/campaign.js';
 import { remembered } from '../sim/memory.js';
 import { NEMESIS, TRUST, owes, trustOf } from '../sim/story.js';
 import { backgroundOf } from '../sim/voices/background.js';
@@ -31,8 +32,12 @@ export const traitWords = (id, value) => TRAIT_WORDS[id][STEPS.filter((at) => va
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const times = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
-/** A pilot's tier and player ship (the rival flights design, §4): `Veteran · Gunship`. */
-const flies = (p) => `${cap(tierOf(p.xp))} · ${SHIPS[mateShip(p)].name}`;
+/** The name of the player ship a pilot flies (the rival flights design, §4). */
+const shipName = (p) => SHIPS[mateShip(p)].name;
+/** A pilot's tier and player ship: `Veteran · Gunship`. */
+const flies = (p) => `${cap(tierOf(p.xp))} · ${shipName(p)}`;
+/** The pilot of `progress`'s rosters a tile (`pilot:<id>`) stands for, or undefined. */
+const pilotOf = (progress, tile) => Object.values(progress.war.campaign.rosters).flat().find((p) => `pilot:${p.id}` === tile);
 
 /** The side your side is at war with in `progress`'s campaign, or null when you fly for neither. */
 function rivalOf(progress) {
@@ -81,8 +86,7 @@ const trustWords = (n) => (n === 0 ? 'None yet · come when they call for help' 
  * Null for a pilot no roster holds.
  */
 export function dossier(progress, id) {
-  const pid = id.startsWith('pilot:') ? id.slice('pilot:'.length) : null;
-  const p = Object.values(progress.war.campaign.rosters).flat().find((x) => x.id === pid);
+  const p = pilotOf(progress, id);
   if (!p) return null;
   const kit = kitOf(p), t = traitsOf(p), r = p.record;
   const items = [kit.primary, ...kit.secondaries, kit.module, kit.shield].filter(Boolean).map((i) => ITEMS[i].name);
@@ -106,10 +110,22 @@ export function dossier(progress, id) {
   };
 }
 
+/** The tile a Pilots page shows in the preview: `pick` while it is among `tiles`, else the first; null for none. */
+export const shownPilot = (tiles, pick) => (tiles.find((t) => t.id === pick) ?? tiles[0])?.id ?? null;
+
+/**
+ * What the Encounters tab's preview stages for tile `id`: the `pilot` as they fly against you (campaign.js castOf, for
+ * show.js stageShow), and the `label` under it, their callsign and ship.
+ */
+export function pilotShown(progress, id) {
+  const p = pilotOf(progress, id);
+  return { pilot: castOf(p), label: `${p.callsign} · ${shipName(p)}` };
+}
+
 /**
  * The War tab's rosters in `progress`'s campaign: a section a side, yours first (`Your pilots`, `Rival pilots`; flying
  * for neither, by name alone), each a tile a pilot (`pilot:<id>`, their callsign) with a `note` (OUT and the runs left
- * for one recovering, ★ for a rival of yours), a `line` under it (a nemesis's title and your victories over them, or
+ * for one recovering, ★ for a rival of yours), the `ship` they fly, a `line` under it (a nemesis's title and your victories over them, or
  * whom one comes for: see standing; else null) and what a screen reader says of them. Your nemesis is the first of the
  * rivals. Each opens their dossier.
  */
@@ -127,7 +143,7 @@ export function rosterTiles(progress) {
         const { nemesis, sworn } = aligned && !yours ? standing(progress, p) : { nemesis: null, sworn: null };
         const out = p.out > 0 ? `, recovering, ${times(p.out, 'run')}` : '';
         return {
-          id: `pilot:${p.id}`, label: p.callsign, rival, note: p.out > 0 ? `OUT ${p.out}` : rival ? '★' : null,
+          id: `pilot:${p.id}`, label: p.callsign, ship: shipName(p), rival, note: p.out > 0 ? `OUT ${p.out}` : rival ? '★' : null,
           line: nemesis ? `${cap(nemesis.title)} · ${nemesis.falls}/${NEMESIS.lives}` : sworn ? `Sworn · ${sworn}` : null,
           spoken: `${p.callsign}, ${fullName(p)}, ${flies(p)}${nemesis ? `, your nemesis, ${nemesis.title}, beaten ${nemesis.falls} of ${NEMESIS.lives}` : rival ? ', a rival of yours' : ''}${sworn ? `, sworn to ${sworn}` : ''}${out}`,
         };

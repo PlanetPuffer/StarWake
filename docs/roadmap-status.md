@@ -235,7 +235,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    finishers), not beside a fleet war build: they share files. It also settles a dying Meridian's shields: in a battle a
    section whose emitters stand stays shut, its sleeve whole, while the core is exposed and the ship breaks up; the shields
    should fail then, in the rules and the picture alike.
-5. *(Rival flights PR 2 is built, #286, and the squadron duel, #299.)* Rival flights PR 3.
+5. *(Rival flights PR 2 is built, #286, and the squadron duel, #299.)* *(Rival flights PR 3 is built.)*
 6. Living capitals PR 4 (PRs 1 and 3 are built, #282, #283 and #306; PR 2 waits on the main batteries).
    *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (1 and 2 are built, #297 and #302; 3 is building; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
@@ -307,12 +307,12 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   5. *(Honest targeting on big enemies is built.)*
   6. Boss offence PRs 2 to 5 (its spec; full), in the order the boss presence spec (below) sets. PR 1, the carrier, is
      built (`carrier-course`).
-  7. Rival flights PR 3 (PR 2 is built); the weapons and Nightjar PRs (spec approved); then the rest below.
+  7. *(Rival flights PR 3 is built, the rival-survival PR.)* The weapons and Nightjar PRs (spec approved); then the rest below.
   The other backlog bugs of 2026-12-10 are fixed: the Reaver's size (the reaver-size PR), and the Bloom pilot's empty
   Encounters pilots, the capital previews and the carrier and dreadnought called capital ships (encounters-fixes).
 - **Watch:**
   - *The war's pace.* With flights of 2 to 5, weak play loses 17 first wars of 30 where the test needs more than 15
-    (31 of 60; 32 before them). Rival flights PR 3 must re-measure it.
+    (31 of 60; 32 before them). Rival flights PR 3 re-measured it: 17 of 30 still (its spec's Built section).
   - *Past sector 6 ordinary enemies hit no harder* (`difficulty().damage` holds at 1.3 while hull grows to 2.5 at
     sector 21). Boss offence fixes it for bosses only; the owner has been told and has not asked for more.
 - **Not seen in a browser by any session** (the owner plays on port 5173): rival flights and the dodging, the bay

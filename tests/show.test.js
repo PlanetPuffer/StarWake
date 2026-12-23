@@ -15,6 +15,8 @@ import { ELITE_HULL, createSim } from '../src/sim/world.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from '../src/sim/loadout.js';
+import { castOf, newWar } from '../src/sim/campaign.js';
+import { mateShip } from '../src/sim/squadron.js';
 import { DT, controls } from './simkit.js';
 import { arriving } from '../src/sim/hyperspace.js';
 import { zonesDps } from '../src/sim/zones.js';
@@ -441,4 +443,22 @@ test('the stand-in keeps out of a danger zone: against a maelstrom it spends alm
     play(show, 40, () => { if (zonesDps(show.sim.zones, show.sim.player.flight.position) > 0) inside += DT; });
     assert.ok(inside <= 2, `phase ${phase}: ${inside.toFixed(1)} s inside`);
   }
+});
+
+test("a named pilot's show flies their own player ship, paint and kit, as a sector brings them (the rival flights design, §7)", () => {
+  const roster = newWar(1).campaign.rosters.hegemony;
+  const ship = { ...BASE_SHIP, side: 'compact' };
+  for (const pilot of roster.map(castOf)) {
+    const flown = () => stageShow({ pilot, ship, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
+    const show = flown();
+    const [e, ...rest] = show.staged.ships;
+    assert.deepEqual([rest.length, e.role, e.shipId, e.pilot.id, e.side], [0, 'rival', mateShip(pilot), pilot.id, 'hegemony']);
+    assert.equal(e.kit.plan, pilot.kit, 'armed with their kit');
+    const flight = createSim({ seed: 1, tuning: TUNING_DEFAULTS, loadout: DEFAULT_LOADOUT, ship, environment: 'belt', bare: { rocks: [] } });
+    const sector = flight.spawnRival(pilot, new Vector3(0, 0, -300));
+    assert.deepEqual([e.plan, e.palette], [sector.plan, sector.palette], 'the ship they really fly');
+  }
+  const show = stageShow({ pilot: castOf(roster[0]), ship, loadout: DEFAULT_LOADOUT, tuning: TUNING_DEFAULTS });
+  play(show, 12);
+  assert.ok(show.staged.ships[0].alive && show.sim.player.alive, 'neither dies in a show');
 });

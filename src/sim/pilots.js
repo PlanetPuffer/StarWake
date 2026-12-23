@@ -359,10 +359,14 @@ export const KILL_XP = 1;
 export const YOU_XP = 2;
 /**
  * A downed pilot lives on these odds by how their ship was lost (one that burns, or one that breaks up at once), and
- * SURVIVE_NERVE more at a nerve of 1. A survivor is out RECOVERY runs (RIVAL_RECOVERY for a rival you shot down).
+ * SURVIVE_NERVE more at a nerve of 1. A rival lives RIVAL_EDGE more often than your pilot would, at most RIVAL_MOST
+ * (the rival flights design, §5: the owner's, pilots that die are replaced, but they live more often). A survivor is
+ * out RECOVERY runs (RIVAL_RECOVERY for a rival you shot down).
  */
 export const SURVIVE = Object.freeze({ burned: 0.6, brokeUp: 0.25 });
 export const SURVIVE_NERVE = 0.35;
+export const RIVAL_EDGE = 0.2;
+export const RIVAL_MOST = 0.9;
 /**
  * Your side's pilots fight elsewhere on the front: each one flying is downed with these odds a banked run. The rival's
  * are downed only by you, so a pilot who downs none loses the war (measured in tests/warpace.test.js, with PILOT_PUSH
@@ -386,8 +390,14 @@ export function foldMet(met, log) {
   return out;
 }
 
-/** A pilot with traits now `traits` and ejection seat `seat` lives through losing a ship `how`, on `rng` (see SURVIVE, SEAT_STEP). */
-const lives = (rng, how, traits, seat = MIN_LEVEL) => rng.chance(Math.min(1, SURVIVE[how] + SURVIVE_NERVE * traits.nerve + SEAT_STEP * (seat - MIN_LEVEL)));
+/**
+ * A pilot with traits now `traits` and ejection seat `seat`, a `rival` or one of yours, lives through losing a ship
+ * `how`, on `rng` (see SURVIVE, RIVAL_EDGE, SEAT_STEP).
+ */
+function lives(rng, how, traits, { rival, seat }) {
+  const odds = SURVIVE[how] + SURVIVE_NERVE * traits.nerve + SEAT_STEP * (seat - MIN_LEVEL);
+  return rng.chance(rival ? Math.min(RIVAL_MOST, odds + RIVAL_EDGE) : Math.min(1, odds));
+}
 
 /** `p` with a record and traits of its own, to change. */
 const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record, you: { ...p.record.you } } });
@@ -405,7 +415,7 @@ const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record
  *   keeps how it went (`last`: `fate` 'home' or 'downed', `up` a tier reached in it, `saw` whether they were still
  *   flying as you were shot down, the run ending so (`fell`)), which they speak of the next time out (voices/facts.js), unless they were fit and left behind since;
  * - each rival met, and each mate of yours with a sector's log: their kills (a rival's of your wing and you, a mate's
- *   of the enemy) and kills of you, and if downed (by you or not) the survival roll (see lives), a survivor out
+ *   of the enemy) and kills of you, and if downed (by you or not) the survival roll (see lives: a rival's is kinder), a survivor out
  *   RECOVERY runs, the dead replaced at once by a rookie with a fresh name; one who lived gains MET_XP;
  * - your nemesis (story.js: a rival's `nemesis`) makes no roll: they live, whoever downed them, until your last victory
  *   over them, which ends them (asleep, on your own side, they are a pilot like any other);
@@ -433,7 +443,7 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
       const u = s === side ? upgradesOf(p) : NO_UPGRADES; // what you put into them is theirs with you, never against you
       const nemesis = s === rival ? p.nemesis : undefined, ended = nemesis && yours && lastStand(nemesis);
       if (nemesis && yours) p.nemesis = { ...nemesis, falls: nemesis.falls + 1 };
-      if (nemesis ? !ended : lives(rng, how, traitsOf(p), u.seat)) {
+      if (nemesis ? !ended : lives(rng, how, traitsOf(p), { rival: s === rival, seat: u.seat })) {
         p.out = Math.max(1, rng.int(...(s === rival && yours && !duel ? RIVAL_RECOVERY : RECOVERY)) - (s === side ? perks.recovery + MEDIC_STEP * (u.medic - MIN_LEVEL) : 0));
         say(p, 'downed', { out: p.out });
         return;

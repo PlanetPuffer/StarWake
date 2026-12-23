@@ -1010,3 +1010,11 @@ Fly for a navy until a rival has shot you down and you have shot them down (two 
 - [ ] The third victory over a nemesis: their last words, a few quiet seconds, then one of yours. Does it land?
 - [ ] The bars on your hull afterwards, in the dock and from behind in flight: seen, and not too bright, on your ships?
 - [ ] The new lines, listed in the PR: any you would cut or reword?
+
+## Rival flights PR 3 (rival-survival)
+
+Dock, Encounters, the rival's pilots page (fly for a navy). Seen as stills (`npm run shot -- encounters`), not in motion.
+
+- [ ] Choose a few pilots: is the ship easy to make out in the pane while it flies and fights? An EMP or nova pilot's
+      burst fills the pane for a moment every ten seconds or so: too much?
+- [ ] Over a long war: do rivals you shot down come back often enough to notice, and do flights still turn up full?
