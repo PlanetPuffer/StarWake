@@ -62,7 +62,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | The Brood (PR 1) | built, open for review (branch `brood-1`) |
 | The spore call; seeds, mimic, jelly and brood upgrades | merged #344 |
 | Brood stages that count (waves sized by the brood's worth) | merged #348 |
-| The Bloom pilot's planet descent (home ground, a human landing force) | built, open for review (branch `bloom-ground`) |
+| The Bloom pilot's planet descent (home ground, a human landing force) | built in PR #354 |
 | Hand-made fusion types | later; not designed |
 
 ### Capital ships (`2026-11-26-capital-ships-design.md`)
