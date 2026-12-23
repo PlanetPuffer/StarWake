@@ -156,7 +156,7 @@ Closest (each the worst across flights, primaries, gear and abilities):
 | Pilot | Attrition, sector 12 | Kill time | Gunned (floor 0.9×) | Upgrades (floor 3×) |
 |---|---|---|---|---|
 | Unaligned | 1.669× of 1.8× | 1.965× of 2× | 1.240× | 5.55× |
-| Compact | 1.758× of 1.8× (beam carbine) | 1.950× of 2× (beam carbine) | 1.238× (Phase blink) | 5.09× |
+| Compact | 1.694× of 1.8× (Shepherd) | 1.871× of 2× | 1.238× (Phase blink) | 5.50× |
 | Hegemony | 1.788× of 1.8× | 1.921× of 2× | 0.904× (Ricochet gun) | 3.35× (mass driver + siege mortar) |
 
 The step within incursions is at most 7.3% (of 8%). A boss-less incursion's waves reach 1.92× for the Hegemony; as for
