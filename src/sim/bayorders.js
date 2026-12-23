@@ -6,7 +6,7 @@ import { steerToward } from './ai.js';
 import { planKit, gunsAtRank } from './kits.js';
 import { MAX_WING, planArrival } from './wing.js';
 import { mateSpec } from './squadron.js';
-import { wingOf } from './sectormix.js';
+import { SQUADRON_WING, wingOf } from './sectormix.js';
 
 /** The orders with a button of their own, in the panel's order; `pilot`, a named one hired, has a line of its own. */
 export const ORDERS = Object.freeze(['fighters', 'elite', 'bombers']);
@@ -60,6 +60,17 @@ export function extraShips(base, grown) {
     }
     return extra;
   });
+}
+
+/**
+ * The room a squadron sector's field gains over its card's `card` places once they are grown to `to`, `roomOf(places)`
+ * what a card of that many has: one for each place bought, and with the last place of the wing all that such a card has
+ * more. (A card's third place brings two at once: for a wave sized for two, that is over a band's ceiling. See
+ * tests/squadbands.js midwayBands.)
+ */
+export function answeredRoom(roomOf, card, to) {
+  const more = roomOf(to) - roomOf(card);
+  return to < SQUADRON_WING[1] ? Math.min(more, to - card) : more;
 }
 
 /**

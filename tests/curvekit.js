@@ -42,7 +42,7 @@ import { BATTERY, BAY, COOLANT, EMITTER, NODE, RAIDED, SCRAMBLE, TURRET, scrambl
 import { REGROW_TOUGH, ROOT } from '../src/sim/hiveark.js';
 import { WING_GUN, eliteCount, eliteOdds, wingGrowth } from '../src/sim/wing.js';
 import { bloomHeld, bloomIn, raiderSide } from '../src/sim/territory.js';
-import { extraShips } from '../src/sim/bayorders.js';
+import { answeredRoom, extraShips } from '../src/sim/bayorders.js';
 import { HUSK_SHARE, WAKE_CAP, WAKE_HULL } from '../src/sim/wake.js';
 import { SIDE_ROLES } from '../src/gen/sidekits.js';
 import { SOLO, fieldRoom, isSquadron, wingOf } from '../src/sim/sectormix.js';
@@ -820,36 +820,50 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
 }
 
 /**
- * A sector `s` bought into while a wave is in the field (the hangar command design, §4.2), as armedCost has a sector:
- * `card` is it as it opened and `grown` the card of as many places as the ships bought fill (each `{ mix, mates }`,
- * `grown` with its `bought` too). The waves to `wave` are the card's; each one after gains what the grown card's has
- * over it, as the world adds it (bayorders.js extraShips). The wing and the field's room are the card's until the ships
- * come, `when`: either 'opens', as the wave does, its own ships then coming into the larger field, or 'out', once the last of it
- * is on the field, so nothing answers them until the next. Never the last wave: nothing
- * is sold into it. With `room` 'wave' the field's room waits for the next wave too (a named pilot's: see the world's
- * answerWing), where 'now' it grows as they are bought. Each stretch is its share of the work and the fire of the sector fought with that wing throughout.
+ * A sector `s` whose capital sells you ships (the hangar command design, §4.2), as armedCost has a sector: `card` is it
+ * as it opened (`{ mix, mates }`), and `buys` each order in turn: `plain` and `elite` ships, a `hired` pilot's tier, and
+ * when: `wave`, by index (-1: before the first; never the last, which nothing is sold into), and `when` in it: as it
+ * 'opens', its own ships then coming into the larger field; 'out', once the last of it is on the field, so nothing
+ * answers them until the next; or 'spent', once it is beaten. The waves after gain what a card of as many places has
+ * over the one before, and the field its room, as the world adds them (bayorders.js extraShips and answeredRoom). Each
+ * stretch is its share of the work and the fire of the sector fought with that wing throughout.
  */
-export function midwayCost(s, player, { territory, card, grown, wave, finale = false, when = 'opens', room = 'now' }, lift = 0, regulars = false) {
-  const midway = { card: { mix: card.mix, mates: card.mates }, grown: { mix: grown.mix, mates: grown.mates }, wave };
-  const flown = [card, grown].map((of) => {
-    const held = { territory, mix: of.mix, ...(of.bought ? { bought: of.bought } : {}), midway, finale };
-    return { c: armedCost(s, player, held, lift, regulars, of.mates), ...wavesOf(s, player.kind, held, lift, regulars, of.mates, player.side ?? null) };
-  });
-  const before = flown[0].field;
-  const parts = flown.map(({ c, waves, field }, after) => {
+export function boughtCost(s, player, { territory, card, buys, finale = false }, lift = 0, regulars = false) {
+  const opened = card.mix.wing, roomOf = (places, mates) => fieldRoom(territory, { ...card.mix, wing: places }, mates);
+  const steps = [{ mix: card.mix, mates: card.mates, room: roomOf(opened, card.mates.length) }];
+  let bought = { plain: 0, elite: 0 };
+  for (const { plain = 0, elite = 0, hired = null } of buys) {
+    const was = steps.at(-1), mates = hired ? [...was.mates, hired] : was.mates, places = was.mix.wing + plain + elite + (hired ? 1 : 0);
+    bought = { plain: bought.plain + plain, elite: bought.elite + elite };
+    const room = steps[0].room + answeredRoom((n) => roomOf(n, n === opened ? card.mates.length : mates.length), opened, places);
+    steps.push({ mix: { ...card.mix, wing: places }, mates, room, bought });
+  }
+  const grows = { steps: steps.map(({ mix, mates }) => ({ mix, mates })), waves: buys.map((b) => b.wave) };
+  /** The part of wave `w` flown once `buys[i]` has come, and whether it came with all of that wave out. */
+  const since = (w, i) => {
+    if (i < 0 || !buys[i]) return { part: i < 0 ? 1 : 0, out: false };
+    const at = Math.min(buys[i].wave, w.at + w.left - 1), out = w.at === at && buys[i].when === 'out';
+    if (w.at !== at) return { part: w.at > at ? 1 : 0, out };
+    return { part: out ? Math.min(1, (MAX_ENEMIES + steps[i].room) / w.slots) : buys[i].when === 'opens' ? 1 : 0, out };
+  };
+  let last = null, killTime = 0, attrition = 0;
+  steps.forEach((step, i) => {
+    const held = { territory, mix: step.mix, ...(step.bought ? { bought: step.bought } : {}), grows, room: step.room, finale };
+    const { waves, field } = wavesOf(s, player.kind, held, lift, regulars, step.mates, player.side ?? null);
     let work = 0, exposed = 0, ofWork = 0, ofExposed = 0;
     for (const w of waves) {
-      const at = Math.min(wave, w.at + w.left - 1), all = Math.min(w.slots, field);
-      const out = w.at === at && when === 'out', last = Math.min(1, before / w.slots); // the part of the wave still flying once all of it is out
-      const later = out ? last : w.at >= at ? 1 : 0, share = after ? later : 1 - later;
+      const { part, out } = since(w, i - 1), share = part - since(w, i).part, all = Math.min(w.slots, field);
       work += w.soak;
       exposed += w.soak * all;
       ofWork += w.soak * share;
-      ofExposed += w.soak * share * (out || (after && w.at === at && room === 'wave') ? Math.min(w.slots, before) : all);
+      ofExposed += w.soak * share * (out ? Math.min(w.slots, MAX_ENEMIES + steps[i - 1].room) : all);
     }
-    return { killTime: (c.killTime * ofWork) / work, attrition: (c.attrition * ofExposed) / exposed };
+    if (ofWork === 0) return;
+    last = armedCost(s, player, held, lift, regulars, step.mates);
+    killTime += (last.killTime * ofWork) / work;
+    attrition += (last.attrition * ofExposed) / exposed;
   });
-  return { ...flown[1].c, killTime: parts[0].killTime + parts[1].killTime, attrition: parts[0].attrition + parts[1].attrition };
+  return { ...last, killTime, attrition };
 }
 
 /** What a breaching missile (see pilot's `breach`) multiplies your gun by, on the waves and on a boss (see BREACH_GAIN). */
@@ -1020,24 +1034,24 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
     const forks = territory ? { territory, mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), veterans: worth } : {};
     return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you, finale, spaceWaves: held?.spaceWaves ?? null, weight: 1 + broodWave(brood) }) };
   }));
-  const mid = held?.midway ?? null; // bought into as a wave flies (see midwayCost): the card's waves to it, and the grown card's from the next
+  const grows = held?.grows ?? null; // bought into (see boughtCost): the card's waves, each after an order with what it brings
   const plan = () => {
-    if (!mid) return plansOf(mix, veterans);
-    const grown = plansOf(mid.grown.mix, worthOf(mid.grown.mates));
-    return plansOf(mid.card.mix, worthOf(mid.card.mates)).map((p, k) => {
-      const extra = extraShips(p.waves, grown[k].waves);
-      return { ...p, waves: p.waves.map((w, i) => (i > Math.min(mid.wave, p.waves.length - 2) ? [...w, ...extra[i]] : w)) };
+    if (!grows) return plansOf(mix, veterans);
+    const [first, ...grown] = grows.steps.map((step) => plansOf(step.mix, worthOf(step.mates)));
+    return first.map((p, k) => {
+      const more = grown.map((plans, i) => extraShips((i ? grown[i - 1] : first)[k].waves, plans[k].waves));
+      return { ...p, waves: p.waves.map((w, at) => [...w, ...more.flatMap((extra, i) => (at > Math.min(grows.waves[i], p.waves.length - 2) ? extra[at] : []))]) };
     });
   };
   // `keep` false plans afresh and keeps nothing (a check over many one-off shapes, as the planet space check's: kept,
   // they ran the heap out).
   const planned = keep ? remember(`plans ${s} ${JSON.stringify(held)} ${veterans} ${JSON.stringify(shift)} ${bloomIn(territory) ? you : you === 'bloom'} ${finale} ${broodWave(brood)}`, plan) : plan();
-  return measureWaves(s, planned, { kind, territory, mix, wingmen: isSquadron(mix) ? mix.wing : 0, bought, lift, regulars, mates: flying, brood, woken, you, edge });
+  return measureWaves(s, planned, { kind, territory, mix, room: held?.room, wingmen: isSquadron(mix) ? mix.wing : 0, bought, lift, regulars, mates: flying, brood, woken, you, edge });
 }
 
 /**
  * The model of planned waves, as sectorWaves gives it, over `plans` (each `{ env, waves }`, a plan's waves of groups in
- * its environment) for sector `s` held by `territory` with `mix`'s field room, `wingmen` beside you (`lift`, your
+ * its environment) for sector `s` held by `territory` with `mix`'s field room (or `room`), `wingmen` beside you (`lift`, your
  * rank's to their elite odds, `regulars` whether your capital launches them as regulars, `mates` your squadron's
  * tiers among them) and `charge`, the ships of your side's the wing guards beside you (an escort's freighters, a
  * defend's station): with one, each wingman, on guard, counts as 1 / QUARRY_GUARD of a ship beside you, as pickQuarry
@@ -1045,11 +1059,11 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
  * whose defend's station stands, its turrets' as the cover (STATION_LANDED bolts a second of TURRET_DAMAGE, in that
  * side's kind by the work it has).
  */
-function measureWaves(s, plans, { kind, territory, mix, wingmen, bought = null, lift, regulars = false, mates = [], brood = [], charge = 0, station = null, defended = null, woken = false, you = null, edge = edgeOf(you) }) {
+function measureWaves(s, plans, { kind, territory, mix, room = null, wingmen, bought = null, lift, regulars = false, mates = [], brood = [], charge = 0, station = null, defended = null, woken = false, you = null, edge = edgeOf(you) }) {
   const home = capitalOf(mix), coverSide = home ? CAPITAL_PLANS[home].side : station, coverKind = coverSide ? fireKind(coverSide, 'pdturret') : null;
   const raiders = raiderSide(territory), squad = brood.length ? broodWing(brood) : squadronWing(s, wingmen - boughtCount(bought), lift, regulars && home !== null, mates, isSquadron(mix), bought), wing = squad.wingmen;
   const beside = charge > 0 ? wing / QUARRY_GUARD + charge : wing;
-  const field = MAX_ENEMIES + fieldRoom(territory, mix, mates.length), wakes = woken && bloomIn(territory);
+  const field = MAX_ENEMIES + (room ?? fieldRoom(territory, mix, mates.length)), wakes = woken && bloomIn(territory);
   const { waves, total: soaked } = soaksOf(plans, kind, raiders, wakes, you, edge), { by, threat, bolts, ordnance, quarry, slots, ridden } = threatsOf(plans, raiders, wakes, beside, field, you);
   const lost = waves.reduce((n, w, i) => n + w.soak * RIDER_GUN * Math.min(1, ridden[i]), 0);
   const versus = (other) => (other === kind ? 1 : soaked / soaksOf(plans, other, raiders, wakes, you, edge).total);

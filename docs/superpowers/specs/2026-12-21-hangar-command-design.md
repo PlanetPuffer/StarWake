@@ -306,15 +306,18 @@ All three sent to `Attack` or `Cover the capital`, nobody flying: 0.13 / 0.08 an
 
 Built as §9 item 3 (`squadron.js` `hiresFor`, `bayorders.js`, `src/sim/rescue.js`). Rulings, and what differs:
 
-- **Prices** (base): a rookie 500, a regular 700, a veteran 1,000 (were 350, 500, 800); the shuttle 300, flat. The owner
-  asked that a pilot cost clearly more than the bombers (400 since PR 2), and prefers the dearer end. At sector 8, a
-  Sergeant pays 700, 980 and 1,400. They climb with each further order as the others do; the shuttle's never does.
+- **Prices** (base): a rookie 350, a regular 500, a veteran 800, as "Decided by the owner" has them; the shuttle 300, flat.
+  At sector 8 a Sergeant pays 490, 700 and 1,120. They climb with each further order as the others do; the shuttle's never
+  does. The bombers have been 400 since PR 2, so a rookie costs less than they do. One pilot is not felt in a battle's
+  margin (below), so the measurement gives no reason to ask more.
 - **Who may be asked is fixed as the run launches**: your side's roster, fit to fly, not flying with you. One picked who
   is recovering is not offered; one picked past your slots is.
 - **Hired is written as they lift off**, not as you pay: a pilot refunded inside the bay flew nothing and may be asked again.
 - **Three orders a sector** counts pilots; the shuttle and the crews are outside it. The elite or a pilot in a squadron sector, both
   in a battle, within the wing's four.
-- **The answer** takes a hired pilot as a mate in the card's next place: the field's room and a veteran's larger waves.
+- **The answer** takes a hired pilot as a mate in the card's next place, a veteran's larger waves among it.
+- **The field's room, for every ship you buy** (`bayorders.js` `answeredRoom`): each place bought brings one more to the field, and
+  the last place of the wing whatever a full card has more. This changes PR 2's answer; measured below.
 - **The shuttle** is one of your side's freighters to the sim: in no wing count, hunted as one ship, never ridden.
   One flies at a time; shot down before it has the pod, another may be bought; after, the pod is lost with it. Warping
   out with the pod aboard, or from a cleared sector with it on its way, counts as home. No bay left: it flies by you.
@@ -323,37 +326,34 @@ Built as §9 item 3 (`squadron.js` `hiresFor`, `bayorders.js`, `src/sim/rescue.j
 - **Fetched**: they live, miss one run, and trust you more (once a sector, with §4.4's others).
 - **Keys**: `6` the pilot shown, `8` the next. The ships to change to stand four across under 860 px.
 
-**Measured: ships bought while a wave flies. One case is over a ceiling, and is open.** PR 2's ships lift off at once,
-but the answer's ships come with the next wave, and no band held the time between. Modelled (`curvekit.js`
-`midwayCost`): bought as any wave but the last begins, or once the last of its ships is out; every fit, both navies.
+**Measured: ships bought once the waves have begun.** PR 2 held its bands as if the sector had opened with the ships you
+buy. They lift off at once and the answer's ships come with the next wave, so that is not what is flown. Modelled now as it is
+(`curvekit.js` `boughtCost`), one buy for a Hegemony pilot broke a ceiling: a ship alone, elite or pilot, on a card of two
+with no squadron flying. A card's third place brings two of room to the field and its fourth none (3, 5, 5 for the
+Hegemony; 4, 6, 7 for the Compact), so more fired at you at once in waves sized for two.
 
-The floors hold. The worst of all, against 0.9 (gun tracks) and 3 (upgrades), were a pilot's room given at once too:
+| Hegemony, a ship alone on a card of two (limits 1.5 and 0.9) | Attrition | Gun tracks |
+|---|---|---|
+| All its room at once (PR 2) | **1.520**, a pilot **1.524** | 0.946 |
+| Its room with the next wave | **1.520, 1.524**, bought as a wave ends | 0.938 |
+| It leaves with the next wave | **1.520, 1.524** | 0.927 or more |
+| None of its room | 1.439 | **0.853** |
+| One of its room, the rest with the fourth place *(Ruling)* | 1.481 | 0.927 |
 
-| | Compact: gun tracks | upgrades | Hegemony: gun tracks | upgrades |
-|---|---|---|---|---|
-| Answered from the start (what the bands held) | 0.938 | 3.39 | 0.911 | 3.08 |
-| Fighters, the elite or both, mid-wave | 0.928 | 3.38 | 0.909 | 3.08 |
-| A pilot, alone or with fighters, mid-wave | 0.929 | 3.42 | 0.913 | 3.12 |
-| Leaving with the next wave instead | 0.954 | 3.45 | 0.927 | 3.15 |
+One rule for every ship you buy, with no timing in it. The worst of each, every fit, before the first wave, and as each
+that sells opens, has its last ship out, or is beaten; for two orders, every pair of those times, in either order. With
+no mate in the card, the tightest:
 
-(Measured as a Recruit, Corporal, Sergeant and Colonel, whose card launches regulars: the tightest.)
+| | Hegemony: attrition | gun tracks | upgrades | Compact: attrition | gun tracks | upgrades |
+|---|---|---|---|---|---|---|
+| An elite | 1.479 | 0.912 | 3.08 | 1.349 | 0.921 | 3.38 |
+| One fighter, or two | 1.479 | 0.915 | 3.13 | 1.379 | 0.930 | 3.43 |
+| A pilot | 1.481 | 0.916 | 3.12 | 1.354 | 0.923 | 3.42 |
+| An elite and a fighter | 1.493 | 0.920 | 3.17 | 1.394 | 0.934 | 3.44 |
+| A pilot and a fighter | **1.498** | 0.912 | 3.15 | 1.399 | 0.922 | 3.41 |
 
-The attrition ceiling (1.5 at sector 12) does not, for the Hegemony with a card of two, nobody of your squadron flying
-and one ship bought, from Corporal to Major. A third place adds room to the field and often no ship to a wave, so from
-the next wave on more fire at you at once for the same work. The Compact's worst is 1.38.
-
-| Hegemony, sector 12's attrition, the mass driver | Room at once (as #345) | Leaving with the next wave | Lifting off at once, room with the next wave |
-|---|---|---|---|
-| One elite | **1.520** (needlegun 1.513) | 1.520 | 1.482 |
-| A named pilot | 1.524 | 1.524 | 1.489 |
-
-- **A named pilot's room comes with the next wave** *(Ruling)*: they lift off at once. Having them leave with the next
-  wave does not cure it. So held, their worst floors are 0.920 and 0.903 on gun tracks, and 3.39 and 3.12.
-- **The elite's is PR 2's, and is not changed here.** The same cure for all it sells breaks a floor (an elite and a fighter
-  together: 0.886 on gun tracks), so it would have to be for an elite bought alone. `tests/curvemidway-*.test.js`
-  hold the cases nearest a limit. That one is named there as a known breach, held to 1.525 so that it gets no worse
-  unseen, and to still being over 1.5; the band itself is as it was.
-- `EVERY_MIDWAY=1` runs every case. Two buys in two different waves are not modelled.
+An elite and a pilot are never both sold in a squadron sector. `tests/curvebought-*.test.js` hold every band bought into
+before the first wave, `tests/curvemidway-*.test.js` at the times nearest a limit (`EVERY_MIDWAY=1`: at every time, with mates).
 
 **A fleet battle, measured** (as PR 2's table; the war has gained the enemy squadron since, so nothing bought reads
 lower). Won of 12, and mean margin, Compact / Hegemony:

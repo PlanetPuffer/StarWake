@@ -7,7 +7,7 @@ import { bankWar } from '../src/sim/campaign.js';
 import { hiresFor, squadronFor } from '../src/sim/squadron.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { startingProgress } from '../src/sim/progress.js';
-import { ORDER_PRICES, PILOT_PRICES, bayModel, orderAboard, orderPrice } from '../src/sim/landing.js';
+import { PILOT_PRICES, bayModel, orderAboard, orderPrice } from '../src/sim/landing.js';
 import { createBoard, messageFor } from '../src/ui/messages.js';
 import { DT, controls } from './simkit.js';
 import { bank, battle, bombed, bought, calm, land, send, squadron, status, toHire, typed, unshield } from './baykit.js';
@@ -79,8 +79,8 @@ test('three orders a sector: in a battle, where an elite and a pilot may both go
   assert.equal(send(sim, 'fighters'), false);
 });
 
-test('a pilot costs by the tier they fly at, a rookie more than the bombers, and climbs as any order does', () => {
-  assert.ok(PILOT_PRICES.rookie > ORDER_PRICES.bombers && PILOT_PRICES.rookie < PILOT_PRICES.regular && PILOT_PRICES.regular < PILOT_PRICES.veteran);
+test('a pilot costs by the tier they fly at, as the owner approved them, and climbs as any order does', () => {
+  assert.deepEqual(PILOT_PRICES, { rookie: 350, regular: 500, veteran: 800 });
   const hires = toHire('compact', ['rookie', 'regular', 'veteran']), sim = battle({ hires });
   land(sim);
   const factor = (1 + 0.08 * 7) * (1 - sim.ship.perks.aboard), ten = (n) => Math.round(n / 10) * 10;
@@ -116,7 +116,7 @@ test('still inside as their bay goes, a pilot is refunded, not hired, and may be
   assert.equal(sim.wing.length, 0);
 });
 
-test('a squadron sector answers a pilot as a card of that many with that mate in it is sized: its field and its waves', () => {
+test('a squadron sector answers a pilot as a card of that many with that mate in it is sized: its waves, and one of room', () => {
   for (const side of ['compact', 'hegemony']) {
     for (const tier of ['rookie', 'veteran']) {
       const [mate] = toHire(side, [tier]), sizes = (sim) => sim.waves.map((w) => w.reduce((n, g) => n + g.count, 0));
@@ -124,11 +124,8 @@ test('a squadron sector answers a pilot as a card of that many with that mate in
       land(sim);
       const was = sizes(sim), room = sim.fieldMax;
       assert.ok(send(sim, 'pilot', 'with', mate.id));
-      assert.equal(sim.fieldMax, room, 'the room comes with the next wave');
-      sim.phaseTimer = 0;
-      calm(sim, DT);
-      assert.equal(sim.phase, 'wave');
-      assert.equal(sim.fieldMax, card.fieldMax, `${side} ${tier}`);
+      assert.equal(sim.fieldMax, room + 1, `${side} ${tier}`);
+      assert.ok(sim.fieldMax < card.fieldMax, 'the rest of its room is owed until the wing is full');
       // A card's third place can round to a ship fewer than its second: none planned is taken away.
       assert.deepEqual(sizes(sim).slice(1), sizes(card).map((n, i) => Math.max(n, was[i])).slice(1), `${side} ${tier}`);
     }

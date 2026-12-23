@@ -221,7 +221,7 @@ to #254, #256, #259, #261, #263.
 | `incursions-1` | Bloom incursions PR 1 (#346) | sent back: why its scripted fights stall, and the war's pace just under its limit |
 | `nightjar` | The Nightjar goes dark by itself (#350) | |
 | `bloom-ground` | A Bloom pilot's descent onto their own ground | |
-| `hangar-pilots` | Hangar command PR 3, named pilots and the shuttle (#355) | built, waits to merge; one ceiling to rule on: the backlog, "Hangar command PR 3" |
+| `hangar-pilots` | Hangar command PR 3, named pilots and the shuttle (#355) | built, waits to merge |
 | `ark-shop` | The spec of the Hive-ark's brood shop | its build goes after `hangar-pilots` (the same files), once the owner approves it |
 
 **Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),

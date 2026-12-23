@@ -127,7 +127,7 @@ import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from '
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { createOnAir } from './voices/onair.js';
 import { NO_AID, createAid } from './aid.js';
-import { createOrders, extraShips, liftControls } from './bayorders.js';
+import { answeredRoom, createOrders, extraShips, liftControls } from './bayorders.js';
 import { createRescue } from './rescue.js';
 import { NO_PARLEY, createParley, yoursToAnswer } from './parley.js';
 import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
@@ -988,7 +988,7 @@ export function createSim({
   // fleet's ships still to warp out, each `{ ship, at }`), or null.
   let battle = null;
   let orders = null; // what you send out from your capital's bay (see bayorders.js)
-  let roomToCome = 0; // what the next wave's start adds to the field (see answerWing)
+  let roomGrown = 0; // what the ships you bought have added to the field (see answerWing)
   let answeredMates = flying; // the named mates the sector is sized for: your squadron's here, and a pilot hired (see answerWing)
   const battleRng = createRng(seed).fork('battle fleets'); // the fleets' looks, so a battle shifts no other draw
   const squadronRng = createRng(seed).fork('battle squadron'); // who flies the rival's named squadron in a battle
@@ -6824,17 +6824,16 @@ export function createSim({
 
   /**
    * A squadron sector's answer to a wing grown from `from` places to `to` (the hangar command design, §4.2): the field
-   * grows as a card of that many places has it, and each wave not yet begun gains the ships it has over the first plan.
-   * A named pilot hired into the last of them (`mate`) counts as one of your squadron flying does, and the room they
-   * bring comes with the next wave: given at once, a wave sized for two in a field for three is over a band's ceiling
-   * (see tests/squadbands.js midwayBands). A dead place filled again is not answered.
+   * grows at once (see bayorders.js answeredRoom), and each wave not yet begun gains the ships a card of that many places
+   * has over the first plan. A named pilot hired into the last of them (`mate`) counts as one of your squadron flying
+   * does. A dead place filled again is not answered.
    */
   function answerWing(from, to, mate = null) {
-    const had = answeredMates, mates = mate ? [...had, mate] : had;
+    const had = answeredMates, mates = mate ? [...had, mate] : had, card = wingOf(mix);
+    const room = answeredRoom((places) => fieldRoom(territory, { ...mix, wing: places }, places === card ? flying.length : mates.length), card, to);
     answeredMates = mates;
-    const room = fieldRoom(territory, { ...mix, wing: to }, mates.length) - fieldRoom(territory, { ...mix, wing: from }, had.length);
-    if (mate) roomToCome += room;
-    else sim.fieldMax = fieldMax += room;
+    sim.fieldMax = fieldMax += room - roomGrown;
+    roomGrown = room;
     if (sim.waves.length === 0) return;
     const extra = extraShips(planFor({ ...mix, wing: from }, had), planFor({ ...mix, wing: to }, mates));
     for (let i = (sim.phase === 'arrive' ? -1 : sim.waveIndex) + 1; i < waves.length; i++) if (extra[i]?.length) waves[i] = [...waves[i], ...extra[i]];
@@ -9241,8 +9240,6 @@ export function createSim({
   function startWave(index) {
     sim.phase = 'wave';
     sim.waveIndex = index;
-    sim.fieldMax = fieldMax += roomToCome;
-    roomToCome = 0;
     sim.spawnTimer = 0;
     queue = waves[index].map((g) => ({ ...g }));
     if (sim.calls) { // a standing relay calls one more group

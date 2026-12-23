@@ -111,10 +111,10 @@ const flatPrice = (sim, base) => Math.round((base * landingFactor(sim.sector ?? 
 /** What each order costs before the scaling (see bayorders.js). */
 export const ORDER_PRICES = Object.freeze({ fighters: 250, elite: 250, bombers: 400 });
 /**
- * A named pilot's, by the tier they fly at (the owner's: clearly more than bombers, as they are the stronger): a
+ * A named pilot's, by the tier they fly at (as the owner approved them in the hangar command design): a
  * player's ship and guns, their own mind, and they may be asked for by name again.
  */
-export const PILOT_PRICES = Object.freeze({ rookie: 500, regular: 700, veteran: 1000 });
+export const PILOT_PRICES = Object.freeze({ rookie: 350, regular: 500, veteran: 800 });
 /** The rescue shuttle's, for one pod (see rescue.js). */
 export const SHUTTLE_PRICE = 300;
 const ORDER_STEP = 0.5; // each further order in a sector costs this share of its own price more

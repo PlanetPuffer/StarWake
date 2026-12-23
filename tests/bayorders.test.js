@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bayModel, orderAboard, orderPrice } from '../src/sim/landing.js';
-import { LIFT_AFTER, LIFT_EVERY, extraShips } from '../src/sim/bayorders.js';
+import { answeredRoom, LIFT_AFTER, LIFT_EVERY, extraShips } from '../src/sim/bayorders.js';
 import { REPAIR_TIME } from '../src/sim/capitalraid.js';
 import { MAX_WING } from '../src/sim/wing.js';
 import { FLEET_OUT } from '../src/sim/fleetjobs.js';
@@ -259,6 +259,20 @@ test('a place filled past the card\'s wing is answered: the field grows as a car
   assert.ok(sim.fieldMax > before);
   assert.ok(typed(sim.drainEvents(), 'enemyAnswers').length === 1);
   assert.ok(ships() > planned, `${ships()} ships to come against ${planned}`);
+});
+
+test('each place bought brings the field one, and the last of the wing whatever a full card has more', () => {
+  for (const side of ['compact', 'hegemony']) {
+    const sim = squadron({ side, rank: 2, wing: 2 }), room = sim.fieldMax, full = squadron({ side, rank: 2, wing: 4 }).fieldMax;
+    land(sim);
+    send(sim, 'elite');
+    assert.equal(sim.fieldMax, room + 1, side);
+    send(sim, 'fighters'); // the one place left
+    assert.equal(sim.fieldMax, full, side);
+  }
+  const roomAt = (places) => ({ 2: 4, 3: 6, 4: 7 }[places]);
+  assert.deepEqual([answeredRoom(roomAt, 2, 3), answeredRoom(roomAt, 2, 4), answeredRoom(roomAt, 3, 4)], [1, 3, 1]);
+  assert.equal(answeredRoom(() => 5, 2, 3), 0, 'never more than such a card has');
 });
 
 test('a refill is not answered', () => {
