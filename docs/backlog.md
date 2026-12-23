@@ -1843,6 +1843,14 @@ it), and add new deferred findings here in the PR that defers them.
 - **Quarter and the one on one are rare in early runs** (to sector 4: one in 29 to 38 runs): flights are few there and a call
   needs a history. Widening would be a call from a rival with no history, or an unsteady one (not agreed).
 
+## Hangar command PR 3
+
+- **The shuttle is hunted but was never shot down** in 62 probe flights (pods up to 1,100 off, squadron sectors and
+  battles): the enemy goes for it 0 to 15 s a trip. A real risk would need it to draw more attention than a wingman.
+- **A pod is not found by an edge arrow**, only its mark in view and the radar: arrows are for ships.
+- **A hire is fixed as the run launches**: a pilot who recovers or a rank won in the run changes nobody on the card.
+- **A Bloom pilot has neither**: the Hive-ark sells nothing yet (its shop is its own build), and a brood creature leaves no pod.
+
 ## Hangar command PR 2
 
 - **Fighters and the elite are not felt in a fleet battle's margin** (within noise over 12 seeds); they are company

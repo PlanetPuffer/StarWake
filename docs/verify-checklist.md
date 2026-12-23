@@ -1270,6 +1270,17 @@ its states.
 - [ ] The prices, after a few runs: ever bought, always bought, or about right?
 - [ ] On the 2K monitor the panel is small (as it was): bigger?
 
+## Hangar command: named pilots and the shuttle
+
+`npm run shot -- hangar --gpu --sheet` shows it staged (`7` to `11` of each sky). Seen as stills, not flown by hand or heard.
+
+- [ ] Land as a Sergeant: is it clear that the row under the three orders is a person, and that `8` shows the next?
+- [ ] The prices (a rookie 700, a regular 980, a veteran 1,400 or so at sector 8): ever worth it, and dear enough?
+- [ ] A hired pilot in a battle: do you notice them, and care when they go down?
+- [ ] A mate shot down near your capital: do you see `POD ADRIFT`, the ring and its distance, and think of the bay?
+- [ ] Is flying home to press `Fetch` worth the time, or should the shuttle be sent from the cockpit?
+- [ ] The shuttle came home in every probe flown (62 of 62): does it feel at risk at all?
+
 ## Hive-ark, PR 2: your capital at home
 
 `npm run shot -- ark-home` shows it; or fly for the Bloom and press Tab+Y for `HOME DEFENCE · HIVE-ARK`.
