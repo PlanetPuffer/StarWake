@@ -210,7 +210,7 @@ Semver: minor each.
   Nose to nose, the first broadside comes after about 25 s of turning.
 - **The seam for PR 3.** `cap.guns.scale` (1) multiplies a capital's broadside damage, floored at `GUN_FLOOR` (0.5);
   the battle will drive it from parts broken and engines down.
-- **The exposed core.** At zero the capital's core is exposed (`coreExposed`): `cap.core = { hp, left, foe }`, the
+- **The exposed core.** *(Since replaced by the finisher, over 30 s: the capital raid design's Built, PR 4.)* At zero the capital's core is exposed (`coreExposed`): `cap.core = { hp, left, foe }`, the
   core the middle ring's hub (`plan.core`), and both capitals' guns fall silent. *(Ruling)* The player's bolts, lance
   and missiles that stop on its hull within 90 of the core (45 until the carrier was resized to 900 long; see the capital ships design's rework) strike it for their raw damage (`coreHit`); 400 finishes
   it. If it is not finished within `CORE_WINDOW`, 20 s, the guns that exposed it finish it. Either way `capitalDown`

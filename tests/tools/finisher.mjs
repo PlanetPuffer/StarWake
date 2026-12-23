@@ -4,13 +4,17 @@
 // run's lane comes and the pilot flew, and whether the pilot flew on ahead of the blasts at cruise.
 //
 //   node tests/tools/finisher.mjs [--ships a,b] [--design meridian,bastion,hiveark] [--loadout stock,maxed,stock15] [--boost] [--seeds n]
+//     [--battle] [--away n]
 //
+// `--battle` flies a fleet battle's (§6) instead, among both fleets: the rival's bar brought down some seconds in, the
+// pilot starting `--away` units (default 900, the capitals' own range) from it toward yours. A "no" there is one your
+// capital's guns finished first, CORE_WINDOW on.
 // `stock` is the ship and its starting gun unupgraded at sector 8, `stock15` the same at sector 15, `maxed` every track
 // at 5 at sector 8. `--boost` flies the run boosting. The pilot starts off the flank where the last section fell. On
 // the ring run it flies to the lane's nearer end and along it, turning on each coupling ahead of it to fire; on the
 // forge it dives from the canyon's side, fires from within reach with a clear line, breaks off near and dives again;
 // it never dodges anything. Its aim wanders 1.2 degrees. A person differs: compare the lines with each other. A
-// cell is the middle of the seeds; "no" means the ship jumped first.
+// cell is the middle of the seeds; "no" means the ship jumped (or your guns finished it) first.
 import { Quaternion, Vector3 } from 'three';
 import { createSim } from '../../src/sim/world.js';
 import { mergeLoadout } from '../../src/sim/loadout.js';
@@ -24,6 +28,7 @@ import * as run from '../../src/sim/run.js';
 import * as progress from '../../src/sim/progress.js';
 import * as guns from '../../src/sim/guns.js';
 import * as flight from '../../src/sim/flight.js';
+import { BATTLE_ARENA_RADIUS } from '../../src/gen/scene.js';
 import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
 import { createRng } from '../../src/core/rng.js';
 import { SOLO } from '../../src/sim/sectormix.js';
@@ -40,7 +45,7 @@ const LOADS = {
 };
 
 const args = process.argv.slice(2), opts = {};
-for (let i = 0; i < args.length; i++) opts[args[i].slice(2)] = args[i] === '--boost' ? true : args[++i];
+for (let i = 0; i < args.length; i++) opts[args[i].slice(2)] = args[i] === '--boost' || args[i] === '--battle' ? true : args[++i];
 
 const shipAt = (ship, level, side) => {
   const tracks = Object.fromEntries(progress.trackIds(ship).map((t) => [t, level])); // the ship's own track too
@@ -54,7 +59,9 @@ function fly(design, ship, load, seed, boosting) {
   const holder = HOLDER[design], side = design === 'meridian' ? 'hegemony' : 'compact';
   const sim = createSim({
     seed, environment: 'belt', ship: shipAt(ship, level, side), loadout: mergeLoadout(loadout),
-    sector: { number: sector, boss: 'carrier', hull: null, score: 0, slot: 0, capital: design, mix: SOLO, territory: { kind: 'rival', sides: [holder] } },
+    sector: opts.battle
+      ? { number: sector, boss: 'carrier', hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival: holder }, territory: { kind: 'rival', sides: [holder], wing: 0 }, squadron: [] }
+      : { number: sector, boss: 'carrier', hull: null, score: 0, slot: 0, capital: design, mix: SOLO, territory: { kind: 'rival', sides: [holder] } },
   });
   sim.difficulty = run.difficulty(sector);
   const me = sim.player, f = me.flight, d = me.dmg;
@@ -80,12 +87,16 @@ function fly(design, ship, load, seed, boosting) {
   };
 
   const forward = new Vector3();
-  for (let k = 0; k < 60 * 6; k++) step(flight.forwardOf(f.quaternion, forward));
-  sim.skipWave();
-  const cap = sim.capitals[0];
+  for (let k = 0; k < 60 * (opts.battle ? 25 : 6); k++) step(flight.forwardOf(f.quaternion, forward));
+  const cap = opts.battle ? sim.capitals.find((c) => c.side !== side) : sim.capitals[0], ours = sim.capitals.find((c) => c !== cap);
+  if (opts.battle) {
+    cap.hullBar.hp = 1e-6;
+    for (let k = 0; k < 60 * 60 && !sim.finisher; k++) step(flight.forwardOf(f.quaternion, forward));
+  } else sim.skipWave();
   const world = (x, y, z, out = new Vector3()) => hullPoint(cap, out.set(x, y, z), out);
   // where the third section fell: off the flank by the last bay
   world(design === 'meridian' ? 230 : 280, 60, design === 'meridian' ? 200 : 120, f.position);
+  if (opts.battle) f.position.copy(cap.flight.position).lerp(ours.flight.position, Number(opts.away ?? 900) / cap.flight.position.distanceTo(ours.flight.position)).y += 60;
   f.velocity.set(0, 0, 0);
   for (let k = 0; k < 3 && !sim.finisher; k++) step(flight.forwardOf(f.quaternion, forward));
   const fin = sim.finisher;
@@ -155,8 +166,8 @@ function fly(design, ship, load, seed, boosting) {
     out.taken += lost;
     if (events.some((e) => e.type === 'ringFlash') || (fin.kind !== 'rings' && lost)) out.hazard += lost;
     if (lane === 'run') out.gap = Math.min(out.gap, hullGap(cap, f.position));
-    if (events.some((e) => e.type === 'capitalFinished')) { out.time = t; break; }
-    if (events.some((e) => e.type === 'capitalJumpOut')) return out;
+    if (cap.finishedBy === 'player') { out.time = t; break; }
+    if (cap.finishedBy || events.some((e) => e.type === 'capitalJumpOut')) return out;
   }
   if (out.time === Infinity) return out;
   // flying on at cruise: does a blast's place along the ship ever pass you while you are still near the hull?
@@ -176,7 +187,7 @@ function fly(design, ship, load, seed, boosting) {
 
 const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 const seeds = Number(opts.seeds ?? 3);
-const ships = opts.ships?.split(',') ?? progress.SHIP_IDS, designs = opts.design?.split(',') ?? Object.keys(HOLDER);
+const ships = opts.ships?.split(',') ?? progress.SHIP_IDS, designs = opts.design?.split(',') ?? Object.keys(HOLDER).filter((d) => !opts.battle || d !== 'hiveark'); // the Bloom fights no fleet battle
 if (designs.includes('meridian')) {
   const cap = createCapital(1, MERIDIAN, new Vector3(), new Quaternion());
   let least = Infinity;

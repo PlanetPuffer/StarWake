@@ -296,6 +296,17 @@ test('the battle over with ships still inside: refunded', () => {
   assert.equal(typed(events, 'orderRefunded').reduce((n, e) => n + e.amount, 0), price);
 });
 
+test("bombers are not sold once the rival's capital is beaten: nothing is left for them to bomb", () => {
+  const sim = battle({ rank: 3 });
+  land(sim);
+  assert.equal(status(sim, 'bombers').reason, null);
+  capitalsOf(sim).theirs.hullBar.hp = 1e-6;
+  for (let i = 0; i < 120 && !sim.finisher; i++) calm(sim, 0.5);
+  assert.ok(sim.finisher.flown && !sim.battleOver);
+  assert.equal(status(sim, 'bombers').reason, 'late');
+  assert.equal(status(sim, 'fighters').reason, null);
+});
+
 test('a refill of a place someone died in is sold to the end; a new place only while a wave is still to come', () => {
   const sim = squadron({ wing: 3 });
   land(sim);

@@ -894,7 +894,8 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
     case 'battle': {
       if (sim.battleOver === 'lost') return 'LEAVE BY THE WARP HOLE';
       const theirs = (status === undefined ? sim.battleStatus?.() : status)?.theirs;
-      if ((theirs?.core ?? null) !== null) return 'FINISH ITS CORE';
+      if (sim.finisher?.flown && !sim.finisher.over) return finisherGoal(sim.finisher);
+      if (theirs?.breaking) return 'YOUR GUNS FINISH IT';
       if (theirs?.crippled) return `${CAPITAL_NAMES[theirs.design]} CRIPPLED`;
       return next ? nextGoal(next, job) : 'BREAK ITS DEFENCES';
     }
@@ -986,16 +987,20 @@ export function nextGoal(part, job = nextJob(part)) {
   return `BREAK ITS ENGINES · ${engines.filter((p) => !p.alive).length} OF ${engines.length}`;
 }
 
-/** A raid's finisher's goal line (see finisher.js): the rings broken and the run's clock, or how the forge is hurt. */
-function finisherGoal({ kind, broken, run }) {
+/** A finisher's goal line (see finisher.js): the rings broken and the run's clock (not in a battle, whose window always ends first), or where to hit the forge. */
+function finisherGoal({ kind, broken, run, jump }) {
   if (kind === 'forge') return 'THE FORGE · HIT IT FROM INSIDE';
   if (kind === 'maw') return 'THE MAW · HIT ITS HEART FROM CLOSE';
   const done = `${broken.filter(Boolean).length} OF ${broken.length}`;
-  return run === null ? `THE RING RUN · FOLLOW THE LIGHT · ${done}` : `THE RING RUN · ${done} · ${clock(run)}`;
+  return run === null ? `THE RING RUN · FOLLOW THE LIGHT · ${done}` : `THE RING RUN · ${done}${jump === null ? '' : ` · ${clock(run)}`}`;
 }
 
-/** The engaged section's steps under the goal line, each `{ text, state }`: 'done' (ticked), 'now' or 'next'. */
-export function raidSteps(raid) {
+/**
+ * The engaged section's steps under the goal line, each `{ text, state }`: 'done' (ticked), 'now' or 'next'. While a
+ * battle's `finisher` is yours to take, how long that is instead.
+ */
+export function raidSteps(raid, finisher = null) {
+  if (finisher?.flown && !finisher.over && finisher.jump === null) return [{ text: `YOUR GUNS FINISH IT IN ${clock(Math.max(0, finisher.cap.core.left))}`, state: 'now' }];
   if (raid?.finisher && !raid.finisher.over) return [{ text: `IT JUMPS IN ${clock(raid.finisher.jump)}`, state: 'now' }];
   if (!raid?.job) return [];
   return raid.steps.map(({ id, down, total }) => {
@@ -1434,16 +1439,16 @@ export function createHud(root) {
     return `M${l} ${t}h${a}M${l} ${t}v${a}M${r} ${t}h-${a}M${r} ${t}v${a}M${l} ${b}h${a}M${l} ${b}v-${a}M${r} ${b}h-${a}M${r} ${b}v-${a}`;
   };
 
-  /** The raid's marks (a fleet battle's one, `next`) and the brackets on a raid's fighters just launched, this frame. */
+  /** The raid's marks (a fleet battle's one, `next`, then its finisher's) and the brackets on a raid's fighters just launched, this frame. */
   function drawRaid(sim, raid, next, view, camera, width, height) {
-    const p = sim.player;
-    if (raid && (!raid.crippled || raid.finisher) && p.alive && !(raid.cap.arrival > 0)) raidMarks(raid.cap, p.flight.position, raidMarked);
+    const p = sim.player, marked = raid ? (!raid.crippled || raid.finisher ? raid.cap : null) : !next && sim.finisher?.flown && !sim.finisher.over ? sim.finisher.cap : null;
+    if (marked && p.alive && !(marked.arrival > 0)) raidMarks(marked, p.flight.position, raidMarked);
     else {
       raidMarked.length = 0;
       if (next && p.alive) raidMarked.push(next);
     }
-    const targets = raidMarked, cap = next ? next.mount.host : raid?.cap;
-    const n = Math.min(targets.length, RAID_MARKS), engaged = !next && n > 0 && raid.cap.engaged !== null && !raid.cap.fallen.has(raid.cap.engaged);
+    const targets = raidMarked, cap = next ? next.mount.host : marked;
+    const n = Math.min(targets.length, RAID_MARKS), engaged = !next && n > 0 && cap.engaged !== null && !cap.fallen.has(cap.engaged);
     const focal = (camera.projectionMatrix.elements[5] * height) / 2; // pixels a unit spans at a unit's distance
     const me = n > 0 ? view.poseOf(p).position : null;
     for (let i = 0; i < n; i++) {
@@ -2023,7 +2028,7 @@ export function createHud(root) {
       const nextUp = next?.alive ? next : null;
       const job = nextUp && nextJob(nextUp);
       setText(phase, phaseLabel(sim, battle, raid, nextUp, job));
-      const steps = raidSteps(raid ?? job);
+      const steps = raidSteps(raid ?? job, sim.finisher);
       setHidden(stepsEl, steps.length === 0);
       stepEls.forEach((ui, i) => {
         setHidden(ui, !steps[i]);

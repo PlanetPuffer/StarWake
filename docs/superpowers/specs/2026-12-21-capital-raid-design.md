@@ -301,6 +301,45 @@ Where it leaves §4 and §5:
 - Couplings and the forge pay no points; finishing pays.
 - Pointing at the forge from beyond its reach, the bracket says `TOO FAR` (honest targeting).
 
+### PR 4: the finishers in the fleet battle
+
+The rules are still `src/sim/finisher.js`'s: a capital whose core is exposed (`capitalfight.js`) opens one, stepped with
+the capitals (`world.js stepCapitals`), a raid's as before. Tests: `tests/battlefinisher.test.js`. Shots: `npm run shot --
+battle-finisher` (taken) and `capital-fall` (left to the guns). Measured: `tests/tools/finisher.mjs --battle`.
+
+Seconds from the core exposed to the ship finished, by the scripted pilot among both fleets, every ship and three
+loadouts (`stock`, `maxed`, the starting gun at sector 15), the middle of three seeds, against the 30 s window:
+
+| Starting | Meridian | Bastion |
+|---|---|---|
+| 900 away, by your own capital (the range the two hold) | 15 to 30 s; the Mattock and the Ironclad at sector 15 miss | 7 to 30 s; the Ironclad at sector 15 misses |
+| 2,000 away | only the maxed Interceptor makes it | 17 to 27 s for six of the eight maxed; the rest miss |
+
+So the window reaches as far as your own capital, for nearly every ship, and not much farther. The battle's bands are
+untouched: they measure to the first bar at zero, before any finisher.
+
+Where it leaves §6, and what it settles:
+
+- **The exposed core is no longer shot.** Its finisher is the one way for you to end it: the core's own 400 hull and the
+  hits on the hull near it are gone.
+- **The guns' last shells** leave 3 s before the window closes and the first lands as it does, so a Meridian goes 2 s
+  after it (three shells, a second apart), a Bastion under half a second after. Until the first lands it is still yours.
+  They take only the couplings still standing. A Meridian they finish breaks up from bow to stern, a Bastion from its
+  forge outward.
+- **Only your fire counts on a coupling or the forge**, as only yours did on the core, and all of it: the half your guns
+  do to a battle capital's other parts would have doubled the run.
+- **Any ring torn off takes all that stood on it**, its emitters too (in a raid they are down by then).
+- **Its shields fail as the core is exposed**, whatever emitters stand: every section opens and the sleeve fades, on your
+  own capital too. A repair in that time brings none back.
+- **It holds still**, as in a raid. Your own capital falling runs the same clock and ending, with no lane, no marks, and
+  no flashes or flames to hurt you.
+- **It pays through the clear**, as finishing the core did (`FINISH_SHARE`); the raid's own line and pay are the raid's.
+- The rival's card is the finisher's (`RINGS OVERLOAD`, `FORGE OPEN`); `CORE EXPOSED` is now your own capital's. Under the
+  goal line: `YOUR GUNS FINISH IT IN 0:22`; the run's own clock is not shown there, as the window always ends first. Once the
+  shells land the goal is `YOUR GUNS FINISH IT` and its marks go. A part lost to the fall is no news.
+- The warp hole of a lost battle opens while your capital is still whole, so it now allows for how far the wreck will
+  spread, as a won battle's gate does.
+
 ### PR 5: the look
 
 View only; no rule or number of the sim moved. The sleeve and its ripple are `render/shield.js` (one mesh a capital
