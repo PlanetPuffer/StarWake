@@ -1888,9 +1888,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## A duel that lasts (branch `duel-length`)
 
-- `DUEL.holds` is applied in `duelfight.js` on top of `world.js`'s `DUEL.tough`: fold the two into the world's
-  `addRival` (and `seatMate`) once the docking build has landed.
-- A good pilot's veteran duel is 90 s in the middle, not 2 minutes, and 39% of them end with you dead, mostly to the
-  sector. More toughness costs their win rate; what hits you there is the next thing to look at.
-- Average and weak pilots reach the time limit in 41% of duels (30 and 33% before), and win less often than before.
-- A strong pilot's rivals are 5.52 of 8 fit after 10 runs, a whisker over §5's floor of 5.5.
+- A strong pilot wins 95% of rookie duels and an average or weak one reaches the time limit in most rookie and regular
+  duels: toughness and fire cannot part them further. It would take a change to how rookies fly, or to how the limit is
+  judged.
+- A good pilot's veteran duel is 84 s in the middle, not 2 minutes, and 29% of them end with you dead.
+- A strong pilot's rivals are 5.52 of 8 fit after 30 runs, a whisker over §5's floor of 5.5.

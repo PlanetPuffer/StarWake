@@ -12,15 +12,6 @@ import { arriving } from './hyperspace.js';
 /** Their squadron arrives no nearer the arena's edge than this. */
 const EDGE = 150;
 
-/** `ship`'s hull and shield as a duel has its pilot's `tier` (DUEL.holds), the share of each it has left kept. */
-function holdBy(ship, tier) {
-  const d = ship.dmg, k = DUEL.holds[tier];
-  d.hull *= k;
-  d.hullMax *= k;
-  d.shield *= k;
-  d.shieldMax *= k;
-}
-
 /** An end waits at most this long for those breaking off to jump. */
 const CLOSING = SQUAD.leave + 2;
 /**
@@ -62,8 +53,6 @@ export function createDuelFight(sim, world, { mates, theirs }) {
     state.squad = world.spawnFlight(theirs, at, world.facing(at, f.position));
     state.theirs = state.squad.side = createSide(state.squad.ships.map((e) => e.id), DUEL_NERVE); // a duel holds by its own rules
     state.ours = createSide(mates.map((m) => m.id).filter((id) => shipOf(id)), DUEL_NERVE);
-    for (const e of state.squad.ships) holdBy(e, e.pilot.tier);
-    for (const w of sim.wing) if (w.alive && w.mate) holdBy(w, w.mate.tier);
     sim.phase = 'duel';
     openWayOut();
   }

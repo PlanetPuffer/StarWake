@@ -8,6 +8,8 @@ import { rivalToughness } from '../src/sim/squadron.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { SQUAD } from '../src/sim/squad.js';
 import { duelSim, fightDuel } from './duelkit.js';
+import { RIVAL_ON_MATE } from '../src/sim/world.js';
+import { BANK } from '../src/sim/radio.js';
 import { DT, controls } from './simkit.js';
 
 /** `sim` stepped for `seconds`, or till `until`, its events collected, you untouched unless it says. */
@@ -206,19 +208,32 @@ test('a whole duel fought is deterministic, and ends', () => {
   assert.deepEqual([a.result, a.sector, a.yours, a.theirs], [b.result, b.sector, b.yours, b.theirs]);
 });
 
-test('every pilot of a duel, yours too, holds by their tier, the share of hull and shield they had kept', () => {
+test("a rival's hull and shield in a duel are their tier's, once, and your mates' are their own", () => {
   for (const tier of ['rookie', 'veteran']) {
-    const usual = duelSim({ tier }), { sim } = arrived({ tier }), k = DUEL.holds[tier];
+    const usual = duelSim({ tier }), { sim } = arrived({ tier });
     usual.invincible = true;
     run(usual, 4, () => usual.phase === 'wave');
     const before = new Map(mates(usual).map((w) => [w.mate.id, w.dmg.hullMax]));
-    for (const w of mates(sim)) assert.ok(Math.abs(w.dmg.hullMax - before.get(w.mate.id) * k) < 1e-6, `${tier} mate`);
+    for (const w of mates(sim)) assert.equal(w.dmg.hullMax, before.get(w.mate.id), `${tier} mate`);
     for (const e of rivals(sim)) {
       const t = rivalToughness(e.shipId, e.pilot.kit, e.pilot.tier, TUNING_DEFAULTS);
-      assert.ok(Math.abs(e.dmg.hullMax - t.hull * DUEL.tough * k) < 1e-6, `${tier} rival`);
-      assert.ok(e.dmg.hull <= e.dmg.hullMax);
+      assert.ok(Math.abs(e.dmg.hullMax - t.hull * DUEL.tough[e.pilot.tier]) < 1e-6, `${tier} rival`);
     }
   }
+});
+
+test("a rival's fire does DUEL.fire of its harm on your side in a duel, on you and on your mates", () => {
+  const { sim } = arrived();
+  const [e] = rivals(sim), [w] = mates(sim);
+  const harm = (ship, fire) => {
+    Object.assign(ship.dmg, { shield: 0, hull: ship.dmg.hullMax });
+    sim.projectiles.spawn({ pos: ship.flight.position.clone(), vel: new Vector3(0, 0, -1), damage: fire, owner: 'enemy', life: 1, radius: 50, source: e.id, side: e.side });
+    sim.step(DT, controls(sim));
+    return ship.dmg.hullMax - ship.dmg.hull;
+  };
+  sim.invincible = false;
+  assert.ok(Math.abs(harm(sim.player, 10) - 10 * DUEL.fire) < 0.5, 'on you');
+  assert.ok(Math.abs(harm(w, 10) - 10 * DUEL.fire * RIVAL_ON_MATE) < 0.5, 'on a mate');
 });
 
 test('one falling back is told so, and a rival who only falls back says no word of leaving', () => {
@@ -262,5 +277,21 @@ test('a stun does not part a falling back from its holding fire: both end togeth
     const events = run(sim, DUEL_NERVE.rest + 0.5);
     for (const s of [e, a]) assert.equal(s.pilot.breakT, 0, `seed ${seed}: holds no fire once in again`);
     assert.equal(of(events, 'callout').some((ev) => ev.what === 'breakOff'), false, `seed ${seed}`);
+  }
+});
+
+test('a mate falling back says no line of leaving for good, and one who leaves may', () => {
+  const lines = BANK.break.filter((l) => !l.needs.includes('!fallsBack'));
+  assert.ok(lines.filter((l) => l.voice === 'any').length >= 4, 'anyone has a few to say');
+  for (const l of lines) assert.doesNotMatch(l.text, /leav|going\.|pulling out|out of it for good|can't stay|hull's gone/i, l.text);
+  for (let seed = 1; seed <= 6; seed++) {
+    const { sim } = arrived({ seed });
+    run(sim, 6);
+    const [w] = mates(sim);
+    sim.spawnTimer = Infinity;
+    hurt(w, 0.2);
+    for (const ev of of(run(sim, 3), 'callout').filter((c) => c.what === 'break' && c.id === w.id)) {
+      assert.ok(lines.some((l) => ev.text.includes(l.text.split('.')[0])), `seed ${seed}: ${ev.text}`);
+    }
   }
 });

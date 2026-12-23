@@ -1,7 +1,7 @@
 // A squadron duel flown in the sim by scripted hands (the squadron duel design, §4.1), from its half wave to its end:
 // for tests/duelsim.test.js and tests/tools/duelfight.mjs. Not a test file itself.
 import { castFor, newWar } from '../src/sim/campaign.js';
-import { theirShips } from '../src/sim/duel.js';
+import { DUEL, theirShips } from '../src/sim/duel.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
@@ -56,7 +56,7 @@ export function duelSim({ side = 'compact', number = 8, wing = 4, mates = wing, 
  * `{ result ('won', 'lost', 'drawn' or 'undecided'), died, seconds (since they arrived), sector (the whole sector's),
  * yours and theirs: { down, pulled, booked (pilots out afterwards) }, sim }`, theirs also `ran` (pulled before the end). `log` is told every event.
  */
-export function fightDuel({ hands = 'average', seconds = 420, log = null, ...opts } = {}) {
+export function fightDuel({ hands = 'average', seconds = 420 + DUEL.limit, log = null, ...opts } = {}) {
   const h = hands ? DUEL_HANDS[hands] : null;
   const sim = duelSim({ level: h?.level ?? 3, ...opts }), p = sim.player;
   const fly = h ? shooter(h, opts.seed ?? 1) : (s) => controls(s);

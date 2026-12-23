@@ -1094,5 +1094,6 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - Fly a squadron duel (a `SQUADRON DUEL` card, sector 4 up): does a pilot who falls back read as that (`KITE FALLS BACK`,
   the italic, dotted name on the bar), and can you chase them down without it becoming tedious?
 - Does the last ship or two of a side make a fight or a hunt?
-- Are veterans' rivals spongy at 3.3 times their usual hull and shield?
-- Four minutes: too long for a duel you are not winning?
+- Are rivals spongy at 2.2 to 2.5 times their usual hull and shield, and does their fire still feel like a threat?
+- Four and a half minutes: too long for a duel you are not winning?
+- Does a mate who falls back say so without sounding as if they have left?
