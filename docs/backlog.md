@@ -1819,7 +1819,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The commander (fleet war build 3)
 
-- About one unaided battle in a hundred ends past 0.15 (0.18 at most in 192): the swing is in the capitals' guns, not in what is sent.
+- About one or two unaided battles in a hundred end past 0.15 (0.18 at most; 3 of 192): the swing is in the capitals' guns, not in what is sent.
 - A strong pilot has all the rival's bays down in two and a half minutes, and its fleet is gone for the rest: build 4.
 - A repaired escort, Aegis or Tether left aboard with no other group to go along with never leaves.
 

@@ -378,24 +378,24 @@ or Tether):
 
 | Seed | Compact | Hegemony |
 |---|---|---|
-| 1 (-0.035, 6.9 min) | 0 bombing, 15 swarm, 30 raiders, 66 interceptors+, 84 interceptors, 108 guards, 201 bombing, 230 bombing, 245 interceptors, 267 interceptors, 292 interceptors, 352 breakers\*, 397 interceptors\* | 0 breakers, 15 bombing, 30 breakers, 45 interceptors, 61 bombing+, 78 swarm, 95 breakers, 112 breakers, 131 interceptors, 149 breakers, 167 breakers, 187 breakers+, 203 breakers\*, 224 bombing\*, 254 bombing, 275 interceptors\*, 296 raiders\*, 318 guards, 338 bombing+, 361 bombing, 381 interceptors, 403 guards+ |
-| 2 (-0.018, 6.8 min) | 0 bombing, 15 swarm, 30 raiders, 45 interceptors, 96 interceptors, 125 interceptors, 222 guards, 237 bombing+, 273 interceptors, 316 breakers\*, 340 interceptors\* | 0 breakers, 15 bombing, 31 breakers, 46 interceptors, 79 guards+, 101 raiders, 133 interceptors, 154 bombing, 170 breakers+, 184 breakers, 198 bombing, 213 guards, 229 bombing+, 244 swarm, 260 interceptors\*, 276 breakers\*, 291 breakers, 305 guards+, 320 breakers, 334 guards, 348 bombing\*, 364 raiders\*, 380 breakers, 395 guards+ |
-| 3 (+0.005, 6.5 min) | 0 bombing, 15 swarm, 30 raiders, 45 interceptors, 125 interceptors, 148 interceptors, 184 guards, 231 swarm+, 302 interceptors, 319 breakers\* | 0 breakers, 15 bombing, 31 breakers, 46 interceptors, 61 guards+, 77 breakers, 92 bombing, 132 breakers, 147 breakers, 161 bombing, 179 breakers, 193 interceptors, 208 bombing, 229 raiders, 247 breakers\*, 265 bombing\*, 283 raiders\*, 311 interceptors\*, 336 guards, 354 bombing, 372 guards |
+| 1 (+0.091, 6.6 min) | 0 bombing, 15 swarm, 30 raiders, 66 interceptors+, 84 interceptors, 107 guards, 123 breakers, 243 bombing, 296 interceptors, 355 breakers\*, 389 interceptors\* | 0 breakers, 15 bombing, 30 breakers, 45 interceptors, 61 bombing+, 78 swarm, 96 breakers, 112 breakers, 130 bombing+, 148 interceptors, 165 breakers, 184 breakers, 206 bombing+, 224 breakers, 242 breakers, 258 bombing\*+, 278 breakers\*, 295 bombing, 312 raiders\*, 329 interceptors\*, 347 guards, 369 bombing, 386 breakers |
+| 2 (-0.005, 6.9 min) | 0 bombing, 15 swarm, 30 raiders, 45 interceptors, 96 interceptors, 125 interceptors, 222 guards, 237 bombing+, 273 interceptors, 316 breakers\* | 0 breakers, 15 bombing, 31 breakers, 46 interceptors, 79 guards+, 101 raiders, 133 interceptors, 154 bombing, 170 breakers+, 184 breakers, 198 bombing, 213 guards, 229 bombing+, 244 swarm, 260 interceptors\*, 276 breakers\*, 291 breakers, 305 guards+, 320 breakers, 334 raiders\*, 349 interceptors, 364 bombing\*, 380 breakers, 394 guards, 410 interceptors+ |
+| 3 (+0.032, 6.4 min) | 0 bombing, 15 swarm, 30 raiders, 45 interceptors, 125 interceptors, 148 interceptors, 184 guards, 231 bombing+ | 0 breakers, 15 bombing, 31 breakers, 46 interceptors, 61 guards+, 77 breakers, 92 bombing, 132 breakers, 147 breakers, 161 bombing, 180 breakers, 194 bombing, 209 interceptors, 231 swarm+, 250 breakers\*, 267 raiders\*, 285 bombing\*, 303 breakers+, 321 interceptors\*, 338 breakers, 358 guards, 379 raiders |
 
 The Compact sends about 13 groups a battle and the Hegemony 22: its ships are hit more, go home, and go out again. A side has 11
 to 13 out from 0:30 and 15 to 17 from 4:00; 18 at most. No bomber out, with nobody at the stick: about a second of a battle on average, 11 at the worst. The
 last twelve begin at 4:20 for the Hegemony and 5:35 for the Compact in the middle battle. All four groups leave in most battles for
-the Hegemony; for the Compact two, as a rule, before a bar falls.
+the Hegemony; for the Compact two, as a rule, before a bar falls, and in 4 of the 96 none.
 
 **Unaided** (both sides, seeds 1 to 48, 96 battles): +0.04 on average flying for the Compact, -0.02 for the Hegemony, 6.1 to 7.3
-min. **Two of the 96 are past 0.15** (0.154 and 0.179); on seeds 49 to 96 none is. Build 2 had one (0.18), and at least one
-(0.162). So it is as even as build 2, not evener, and "under 0.15 each" still holds for about 99 battles in 100, not for all: a
+min. **Three of the 96 are past 0.15** (0.17, 0.17 and 0.18); on seeds 49 to 96 none is. Build 2 had one (0.18), and at least one
+(0.162). So it is as even as build 2, not evener, and "under 0.15 each" holds for about 98 battles in 100, not for all: a
 battle swings by about 0.05 either way (one standard deviation). The commander could not end that. Some twenty settings of its
 tempers, reserve and room, and a rule by which the side behind presses, moved the mean and not the swing. What is left is the
 capitals' own (guns lost early silence more), which is `DEFENCE_GAIN`'s: build 4's. The test flies six seeds a side and holds.
 
 **The three pilots** (12 battles a side; not tuned): strong won 24 of 24, +0.89 for the Compact and +0.98 for the Hegemony; average
-24 of 24, +0.35 and +0.40; weak 24 of 24, +0.23 and +0.23. **The commander alone does not make it harder** (build 2: +0.89 and
+24 of 24, +0.35 and +0.43; weak 24 of 24, +0.24 and +0.25. **The commander alone does not make it harder** (build 2: +0.89 and
 +0.98, +0.35 and +0.43, +0.21 and +0.26). The rival sends a group after a strong pilot twice a battle, an average one once or
 twice, a weak one about once. A strong pilot has every bay of the rival's down in about two and a half minutes: one or two groups
 of its last twelve get away, or none, and nothing launches after that. Build 4 has that to answer.
