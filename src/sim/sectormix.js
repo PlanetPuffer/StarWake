@@ -146,9 +146,10 @@ export const wingOf = (mix) => mix?.wing ?? 0;
 
 /**
  * A Bloom pilot's home sector with the Hive-ark beside them sizes its waves this much over its own brood's: without it,
- * the ark's cover takes a brood of three elders under the gun tracks' floor.
+ * the ark's cover takes a brood of three elders under the gun tracks' floor; much more and the Hegemony's attack
+ * passes its attrition ceiling (tests/broodbands.test.js holds both).
  */
-export const HIVE_WAVE = 0.02;
+export const HIVE_WAVE = 0.015;
 
 /**
  * What a sector of `mix` sizes its waves by: 1 + SQUADRON_BASE (PAIR_BASE for a wing of two, OBJECTIVE_BASE in an

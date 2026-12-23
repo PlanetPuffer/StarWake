@@ -3205,8 +3205,11 @@ export function aiControls(ship, sim, dt, dodge = null) {
   }
   if (ship.dock) return docking(ship, sim);
   if (takesQuarry(ship)) stepQuarry(ship, sim, dt);
-  // Your Hive-ark's skimmers circle it while there is no one to take (see hivehome.js).
-  if (ship.keeps && !sideQuarry(ship, sim)) return closeOn(ship, sim, ship.keeps.position, ship.keeps.velocity, flightOf(ship), 1.5);
+  // Your Hive-ark's skimmers circle it while there is no one near it to take (see hivehome.js).
+  if (ship.keeps) {
+    const { position, velocity, about, reach } = ship.keeps, q = sideQuarry(ship, sim);
+    if (!q || q.flight.position.distanceTo(about) > reach) return closeOn(ship, sim, position, velocity, flightOf(ship), 1.5);
+  }
   // A fusion flies its role's way erratically (see fusion.js): its behaviour's clock at its pace, its headings jittered.
   const e = ship.erratic, clock = e ? dt * e.pace : dt;
   const flown = BEHAVIOURS[ship.role](ship, sim, clock);

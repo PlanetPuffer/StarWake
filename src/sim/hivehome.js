@@ -13,7 +13,8 @@ import { createMind } from './wing.js';
 export const HOME_SKIMMERS = 3;
 const FIRST_LAUNCH = 2;            // the first leaves its sac this long after you arrive (s)
 const KEEP = [240, 40, 420];       // they circle it this far out abeam, above, and fore and aft…
-const KEEP_SPEED = 0.12;           // …at this rate (radians a second)
+const KEEP_SPEED = 0.12;           // …at this rate (radians a second)…
+const REACH = 650;                 // …and take no one further than this from its middle
 const MAW_APPROACH = 60;           // a hurt one lines up this far off the maw…
 const LINED_UP = 30;               // …and turns in once this near that point
 
@@ -32,7 +33,7 @@ export function createHiveHome(cap, world, { seed, reserve }) {
   const rng = createRng(seed).fork('hive home');
   const sacs = cap.plan.bays, maw = docksOf(cap.plan)[0];
   const skimmers = Array.from({ length: HOME_SKIMMERS }, (_, i) => ({ ship: null, wait: FIRST_LAUNCH + i * LAUNCH_GAP, sac: (i * 3) % sacs.length }));
-  const posts = skimmers.map(() => ({ position: new Vector3(), velocity: new Vector3() }));
+  const posts = skimmers.map(() => ({ position: new Vector3(), velocity: new Vector3(), about: cap.flight.position, reach: REACH }));
   let time = 0, spare = reserve;
 
   const openWay = (slot) => new Vector3(...slot.open).applyQuaternion(cap.flight.quaternion);
@@ -88,9 +89,7 @@ export function createHiveHome(cap, world, { seed, reserve }) {
     /** Your brood docks here: each is one of your capital's to call home, and shows with your wing in the bay. */
     take(wing) {
       for (const w of wing) {
-        if (!w.brood) continue;
-        w.carrier = cap.id;
-        sim.roll.push(w);
+        if (w.brood) sim.roll.push(w); // no `carrier`: a creature takes the boss beside its ark as anywhere (see wing.js spares)
       }
     },
     /** A brood creature `stowed` in the maw comes out again, the same one, whole. */

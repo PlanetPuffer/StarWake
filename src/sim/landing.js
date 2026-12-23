@@ -326,7 +326,12 @@ export const bayOpen = (cap, i) => !cap.parts || cap.parts.some((p) => p.alive &
  * The mouths of capital plan `plan` you and your side's ships dock in: its bays, or a living one's maw alone (its bays
  * are the sacs its fighters grow in).
  */
-export const docksOf = (plan) => (plan.maw ? [plan.maw] : plan.bays);
+export function docksOf(plan) {
+  if (!plan.maw) return plan.bays;
+  if (!maws.has(plan)) maws.set(plan, [plan.maw]); // asked several times a step
+  return maws.get(plan);
+}
+const maws = new WeakMap();
 
 /** Whether `pad` round the world point `p` reaches into bay `bay` of capital `cap` (its box). */
 export function inBay(cap, bay, p, pad) {

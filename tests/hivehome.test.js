@@ -155,3 +155,25 @@ test('the maw takes you wherever its mouth falls between two steps: the ark move
     assert.ok(run(sim, 12, () => Boolean(sim.player.landing)), `flew through, ${k}`);
   }
 });
+
+test('your brood goes for a boss beside the Hive-ark as anywhere', () => {
+  const sim = homeSim(3, BROOD);
+  run(sim, 2);
+  assert.ok(sim.wing.filter((w) => w.brood).every((w) => (w.carrier ?? null) === null));
+});
+
+test('its skimmers leave a foe far off the ark, and keep about it', () => {
+  const sim = homeSim();
+  run(sim, 8);
+  const cap = sim.home.cap, far = cap.flight.position.clone().add(new Vector3(0, 0, 2600));
+  let dart = null;
+  for (let t = 0; t < 30; t += DT) {
+    for (const e of sim.enemies) if (!e.friendly && e !== dart) e.alive = false;
+    dart ??= sim.spawnEnemy('dart', far.clone());
+    dart?.flight.position.copy(far);
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+  }
+  assert.ok(dart);
+  for (const e of skimmers(sim)) assert.ok(e.flight.position.distanceTo(cap.flight.position) < 900, `${e.flight.position.distanceTo(cap.flight.position)}`);
+});

@@ -5985,7 +5985,7 @@ export function createSim({
 
   /** Whether `w` is one of your wing that docks at your capital: none on a timer, and in a squadron sector one it launched. */
   function boards(w) {
-    return !w.beacon && !w.called && (sim.home.fleet !== null || w.carrier === sim.home.cap.id);
+    return !w.beacon && !w.called && (sim.home.fleet !== null || Boolean(w.brood) || w.carrier === sim.home.cap.id);
   }
 
   /**

@@ -17,11 +17,11 @@ const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR)
 const MIXES = (function mixes(from, left) {
   return left === 0 ? [] : STAGES.slice(from).flatMap((stage, i) => [[stage], ...mixes(from + i, left - 1).map((rest) => [stage, ...rest])]);
 }(0, BROOD_SIZE));
-/** Its home sector (see hivehome.js), attacked, with the Hive-ark there and without. */
+/** Its home sector (see hivehome.js), attacked by either navy, with the Hive-ark there and without. */
 const HOME = { kind: 'squadron', role: 'defence', wing: 0 };
 const HELD = [
   ...['rival1', 'rival2', 'border', 'open'].map((slot) => ({ territory: fillTerritory(slot, 'bloom', 'compact'), mix: SOLO })),
-  ...[{ ...HOME, capital: 'hiveark' }, HOME].map((mix) => ({ territory: fillTerritory('yours', 'bloom', 'compact'), mix })),
+  ...['compact', 'hegemony'].flatMap((attacker) => [{ ...HOME, capital: 'hiveark' }, HOME].map((mix) => ({ territory: fillTerritory('yours', 'bloom', attacker), mix }))),
 ];
 const name = (held) => `${held.territory.kind} (${held.territory.sides.join(' and ')}${held.mix.capital ? ', with the Hive-ark' : ''})`;
 

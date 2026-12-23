@@ -1,6 +1,3 @@
-// And the Hive-ark's, in a Bloom pilot's home sector (a brood of two beside them, attacked by each navy): its cover,
-// and its skimmers' bolts with what each does before the hull it hits (curvekit.js HIVE_SKIMMERS).
-//
 // What your capital's turrets land on the waves in a squadron sector, the figure curvekit.js COVER_LANDED takes (and
 // src/sim/yourcapital.js COVER_EVERY is tuned to hold): bolts landed a second, by design. A wing of three launched from
 // it, both playable sides, sectors 4, 8 and 12, defence and attack, five seeds each, 90 s of the wave phase, the pilot
@@ -50,6 +47,8 @@ for (const [side, design] of [['compact', 'meridian'], ['hegemony', 'bastion']])
   console.log(`${design.padEnd(9)} fired ${(fired / seconds).toFixed(2)}/s  landed ${(landed / seconds).toFixed(3)}/s  (${seconds.toFixed(0)} s of waves)`);
 }
 
+// The Hive-ark's, in a Bloom pilot's home sector (a brood of two beside them, attacked by each navy): its cover, and its
+// skimmers' bolts with what each does before the hull it hits (curvekit.js HIVE_SKIMMERS).
 {
   const brood = [
     { id: 'a', name: 'A', kind: 'skimmer', stage: 'grown', temperament: 'loyal', look: 11 },
