@@ -1576,7 +1576,7 @@ export function createSim({
   const aid = createAid(sim, { emit, callout, voices });
   const parley = createParley(sim, { rng: createRng(seed).fork('story'), emit, gone: jumpOut, air: tuning.boltLife, duel: Boolean(dueling) || Boolean(battleRival) }); // no quarter or one on one in a duel or a battle
   const pack = createPack(sim, {
-    rng: createRng(seed).fork('pack'), params: () => playerParams, floor: terrain ? (x, z) => terrain.surfaceAt(x, z) : null,
+    rng: createRng(seed).fork('pack'), hidden: (pos) => stormy(pos), params: () => playerParams, floor: terrain ? (x, z) => terrain.surfaceAt(x, z) : null,
     bolt: { speed: tuning.boltSpeed, life: tuning.boltLife, radius: BOLT_RADIUS }, emit,
   });
   const batteries = createBatteries(sim, {

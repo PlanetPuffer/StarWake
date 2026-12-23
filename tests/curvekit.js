@@ -651,10 +651,11 @@ export function packDps(ship) {
 }
 /**
  * What each of the Shepherd's perks is worth in the model (the side ships design, §10), as times on what its pack
- * `lands`, on the share of it out (`up`) and on what lands on you (`taken`); its cost is in the ship's own record. The
- * lifts are the sim's, near enough (`node tests/tools/sideships.mjs sim --perks`: a pack that fights on while you do not
- * fire lands up to two and a half times as much beside your gun), and each cost was set so that a perk with its cost
- * comes to what the design gave it.
+ * `lands`, on the share of it out (`up`) and on what lands on you (`taken`); its cost is in the ship's own record.
+ * `lands` was set from the sim (`node tests/tools/sideships.mjs sim --perks`): a pack that fights on while you do not
+ * fire lands up to two and a half times as much beside your gun, so each perk's cost in damage was raised until the two
+ * together come to what the design gave the perk. `up` and `taken` are the design's own: in the sim as many drones are
+ * out with the perks as without, and less lands on you than this says.
  */
 export const PACK_PERKS = {
   finish: { lands: 1.54, up: 0.83 / 0.85 }, picket: { lands: 1.85, taken: 0.99 }, guard: { lands: 1.14, taken: 0.985 }, hunt: { lands: 1.28 },

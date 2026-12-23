@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { GUARD_TIME, PILOT_BREAK } from '../src/sim/ai.js';
 import { startingProgress, shipStats } from '../src/sim/progress.js';
-import { DRONE, PACK_SOURCE } from '../src/sim/pack.js';
+import { DRONE, PACK_SOURCE, createPack } from '../src/sim/pack.js';
+import { createDome } from '../src/sim/domes.js';
+import { createRng } from '../src/core/rng.js';
 import { TEMPER } from '../src/sim/wing.js';
 import { DT, arena, controls, dartAhead, run } from './simkit.js';
 
@@ -59,10 +61,7 @@ test('Finish the job: the pack stays on the last ship you fired at when you stop
     assert.equal(on(sim, dart), 0, 'past the leash');
     dart.at.z = -260;
     fly(sim, 1);
-    assert.equal(on(sim, dart), 6, 'and back on it');
-    dart.alive = false;
-    fly(sim, 4);
-    assert.ok(home(sim), 'dead');
+    assert.equal(on(sim, dart), 0, 'it got away: the job is over');
   }
 });
 
@@ -251,12 +250,141 @@ test('with every rule it was taught, the pack takes nothing cloaked, one on one,
   }
 });
 
-test('out of a cloak the pack forgets what it was on', () => {
-  const sim = shepherd();
-  const dart = held(sim, 260);
+test('a cloak, or a landing aboard, ends the job: the pack does not go back to it', () => {
+  for (const taught of [{ finish: true }, { finish: true, tactics: true }]) {
+    const sim = shepherd(taught);
+    const dart = held(sim, 260);
+    fly(sim, 2, { fire: true });
+    assert.ok(on(sim, dart) > 0);
+    run(sim, 0.5, () => { cloak(sim); return controls(sim); });
+    sim.player.modules.length = 0;
+    fly(sim, 1.2);
+    assert.equal(on(sim, dart), 0);
+  }
+});
+
+test('fired in bursts, a pack with Pack tactics goes out as one without does', () => {
+  const sent = (taught) => {
+    const sim = shepherd(taught);
+    const dart = held(sim, 420);
+    let sum = 0;
+    for (let i = 0; i < 16; i++) {
+      fly(sim, 0.4, { fire: true });
+      sum += on(sim, dart);
+      fly(sim, 0.2);
+    }
+    return sum / 16;
+  };
+  assert.equal(sent({}), 6);
+  assert.equal(sent({ picket: true, guard: true, tactics: true }), 6);
+});
+
+test('left to itself the pack takes nothing your fire could not hurt: under a dome, jammed, sealed, or hidden in a storm', () => {
+  const shut = {
+    domed: (sim, e) => { sim.domes.splice(0, sim.domes.length, createDome(e.flight.position.clone(), 80, [{ id: e.id }])); },
+    jammed: (sim, e) => { e.jam = 1; },
+    sealed: (sim, e) => { sim.boss = e; e.dmg.staying = { seal: 9 }; },
+    'in a storm': (sim, e) => { e.inStorm = true; },
+  };
+  for (const taught of [{ picket: true }, { hunt: true }, { guard: true }, { mind: true }, { hunt: true, tactics: true }]) {
+    for (const [name, shutIt] of [['open', () => {}], ...Object.entries(shut)]) {
+      const sim = shepherd(taught);
+      const dart = held(sim, 200);
+      let picked = 0;
+      // The pack alone, flown over the sim's ships: what shuts them is nothing the world would keep so.
+      const pack = createPack(sim, {
+        rng: createRng(1), params: () => sim.playerParams, floor: null, bolt: { speed: 420, life: 1.1, radius: 0.6 }, emit: () => {}, hidden: (at) => dart.inStorm === true && at === dart.flight.position,
+      });
+      dart.flight.position.copy(dart.at).add(sim.player.flight.position);
+      for (let i = 0; i < 30; i++) {
+        shutIt(sim, dart);
+        shotBy(sim, dart);
+        pack.step(DT, false);
+        picked = Math.max(picked, out(sim).filter((d) => d.target === dart || d.mark === dart).length);
+      }
+      assert.equal(picked, name === 'open' ? 6 : 0, `${Object.keys(taught)} ${name}`);
+    }
+  }
+});
+
+test('an ace that shot you is answered, though no wingman would take it unasked; else it is left to you', () => {
+  for (const taught of [{ guard: true }, { mind: true }, { mind: true, guard: true }]) {
+    const sim = shepherd(taught);
+    const ace = held(sim, 0, 200);
+    ace.ace = true;
+    fly(sim, 1.2);
+    assert.equal(on(sim, ace), 0, 'left');
+    shotBy(sim, ace);
+    fly(sim, 1.2);
+    assert.equal(on(sim, ace), 6, 'answered');
+    fly(sim, GUARD_TIME + 1);
+    assert.equal(on(sim, ace), 0, 'and left again');
+  }
+});
+
+test("Wingman's mind: your attacker gone, a drone's before it is next; with Finish the job, the last ship you fired at stays the hint", () => {
+  const sim = shepherd({ mind: true });
+  const near = held(sim, 0, 200), a = held(sim, 0, -400), b = held(sim, 0, 0, 400);
+  fly(sim, 0.5);
+  bolt(sim, out(sim)[0], a.id);
+  fly(sim, 0.3);
+  shotBy(sim, b);
+  fly(sim, 1.2);
+  assert.equal(on(sim, b), 6);
+  b.at.y = 900;
+  fly(sim, 0.5);
+  assert.equal(on(sim, a), 6);
+  assert.equal(on(sim, near), 0);
+  for (const finish of [false, true]) {
+    const other = shepherd({ mind: true, finish });
+    const beside = held(other, 0, 200), mine = held(other, 300);
+    fly(other, DT * 3, { fire: true });
+    mine.at.set(-300, 0, 0); // off your nose now
+    fly(other, 1.2);
+    assert.equal(on(other, finish ? mine : beside), 6, String(finish));
+  }
+});
+
+test('Pack tactics: all still go for a ground target you fire at, and with Hunt they spread over what they find', () => {
+  const sim = shepherd({ tactics: true });
+  const ground = held(sim, 260);
+  held(sim, 200, 120);
+  ground.grounded = true;
   fly(sim, 2, { fire: true });
-  run(sim, 0.5, () => { cloak(sim); return controls(sim); });
-  sim.player.modules.length = 0;
-  fly(sim, 0.2);
-  assert.equal(on(sim, dart), 0);
+  assert.equal(on(sim, ground), 6);
+  const wild = shepherd({ picket: true, hunt: true, tactics: true });
+  const prey = [held(wild, 0, 250), held(wild, 60, 250), held(wild, -60, 250)];
+  fly(wild, 3);
+  assert.equal(prey.filter((e) => on(wild, e) > 0).length, 3);
+  assert.equal(prey.reduce((n, e) => n + on(wild, e), 0), 6);
+});
+
+test("the module's drone picks as the pack does and never breaks off, and a rebuilt drone picks afresh", () => {
+  for (const taught of [{ hunt: true }, { hunt: true, tactics: true }]) {
+    const sim = shepherd(taught, { modules: [{ id: 'drone', level: 1 }] });
+    const dart = held(sim, 0, 300);
+    fly(sim, 0.2);
+    run(sim, DT, () => controls(sim, { modules: [true, false] }));
+    fly(sim, 1.2);
+    assert.equal(on(sim, dart), 7);
+    for (const d of sim.pack.drones.slice(0, 6)) { bolt(sim, d); bolt(sim, d); }
+    fly(sim, 0.2);
+    assert.equal(out(sim).length, 1);
+    fly(sim, 5.5);
+    assert.ok(out(sim).length >= 2 && out(sim).every((d) => d.target === dart));
+  }
+});
+
+test('all its drones lost, the pack looks about from you again, wherever you are', () => {
+  for (const x of [-1500, 1500]) {
+    const sim = shepherd({ hunt: true });
+    fly(sim, 0.2);
+    sim.player.flight.position.set(x, 0, 0);
+    for (const d of sim.pack.drones) d.alive = false;
+    sim.pack.rebuild = 1.5;
+    fly(sim, 0.1);
+    const far = held(sim, 0, -500 * Math.sign(x)), near = held(sim, 0, 380 * Math.sign(x)); // the far one toward the world's middle
+    fly(sim, 2.5);
+    assert.deepEqual([on(sim, near), on(sim, far)], [1, 0], `${x}`);
+  }
 });

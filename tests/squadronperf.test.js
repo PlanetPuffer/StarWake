@@ -46,7 +46,7 @@ for (const perks of [[], ['b', 'b', 'b']]) test(`a full pack${perks.length ? ', 
     sim.drainEvents();
   }
   assert.ok(sim.pack.drones.filter((d) => d.alive).length >= 5, 'the pack is out');
-  const pack = createPack(sim, { rng: createRng(1), params: () => sim.playerParams, floor: null, bolt: { speed: 420, life: 1.6, radius: 0.6 }, emit: () => {} });
+  const pack = createPack(sim, { rng: createRng(1), hidden: () => false, params: () => sim.playerParams, floor: null, bolt: { speed: 420, life: 1.6, radius: 0.6 }, emit: () => {} });
   let best = Infinity;
   for (let k = 0; k < 5; k++) {
     const from = performance.now();

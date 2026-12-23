@@ -11,7 +11,7 @@ import { LOW_CLEARANCE, PILOT_BREAK, leadTarget } from './ai.js';
 import { segmentSphereHit } from './collision.js';
 import { yoursToAnswer } from './parley.js';
 import { hostile } from './sides.js';
-import { hurtable, sealed } from './targeting.js';
+import { facing, hurtable, sealed } from './targeting.js';
 import { TEMPER, fair, guardOf, hunt, shooterOf } from './wing.js';
 
 /**
@@ -70,23 +70,23 @@ const _bolt = new Vector3();
 const _mid = new Vector3();
 
 /**
- * The pack of `sim`'s player, its drones' tempers drawn from `rng`. `params()` is the ship's flight numbers as it flies,
+ * The pack of `sim`'s player, its drones' tempers drawn from `rng`. `hidden(point)` is whether nothing is seen there (a storm), `params()` the ship's flight numbers as it flies,
  * `floor(x, z)` the ground under a point on a surface (null in space), `bolt` its shots' `{ speed, life, radius }`, `emit` takes its events.
  */
-export function createPack(sim, { rng, params, floor, bolt, emit }) {
+export function createPack(sim, { rng, hidden, params, floor, bolt, emit }) {
   const state = sim.pack, p = sim.player;
   const drones = state.drones;
   // The middle and reach of the drones out, so a bolt nowhere near any of them is passed over at once.
   const bound = new Vector3();
   let spread = -1, clock = 0, stocked = false;
-  let ordered = null, last = null;         // the ship your fire names now, and the last it named
+  let ordered = null, last = null;         // the ship your fire names now, and the last it named, until it dies or gets away
   const shot = { by: -1, at: -Infinity };  // who last shot a drone, and when, as the world's `hurtYou`
   const whole = thinker(bound, p.flight.velocity);
 
   /** Whether the pack may hurt `ship`: never one that is yours to answer (parley.js), and nothing while you are one on one. */
   const mayHit = (ship) => !sim.parley.single && !yoursToAnswer(sim, ship);
   /** Whether the pack may pick `e` with no word from you: what your fire could hurt now, and not yours to answer. */
-  const open = (e) => e.alive && !e.friendly && hurtable(sim, e) && !sealed(sim, e) && mayHit(e);
+  const open = (e) => e.alive && !e.friendly && hurtable(sim, e) && !sealed(sim, e) && !hidden(e.flight.position) && mayHit(e);
   const leashed = (e) => e.flight.position.distanceTo(p.flight.position) <= DRONE.leash;
   const leaves = (e) => !open(e) || !leashed(e);
   whole.leaves = leaves;
@@ -94,6 +94,14 @@ export function createPack(sim, { rng, params, floor, bolt, emit }) {
     d.leaves = leaves;
     d.temper.roam = rng.range(...TEMPER.roam);
     d.temper.repick = rng.range(...TEMPER.repick);
+  }
+
+  /** Who fired `h` (see wing.js shooterOf): a bounty's ace or a courier too, as a wingman answers one that shot them. */
+  function shooter(w, h) {
+    w.attacker = h.by;
+    const e = shooterOf(w, sim, h);
+    w.attacker = -1;
+    return e;
   }
 
   /**
@@ -108,16 +116,15 @@ export function createPack(sim, { rng, params, floor, bolt, emit }) {
    *   it always is on what no wingman takes.
    */
   function choose(w, stats) {
-    const kept = stats.finish && last?.alive && open(last) && leashed(last) ? last : null;
+    const kept = stats.finish && last && open(last) ? last : null;
     if (stats.mind) {
       if (ordered && !fair(ordered)) return ordered;
       w.flying.habit = stats.hunt ? 'hunter' : null;
-      w.attacker = shot.by;
       const [first, second] = shot.at > sim.hurtYou.at ? [shot, sim.hurtYou] : [sim.hurtYou, shot];
-      return (stats.guard ? guardOf(w, sim) : null) ?? shooterOf(w, sim, first) ?? shooterOf(w, sim, second)
+      return (stats.guard ? shooter(w, sim.hurtYou) ?? guardOf(w, sim) : null) ?? shooter(w, first) ?? shooter(w, second)
         ?? hunt(w, sim, NONE, ordered ?? kept ?? p.target) ?? ordered;
     }
-    const named = ordered ?? (stats.guard ? shooterOf(w, sim) : null) ?? kept;
+    const named = ordered ?? (stats.guard ? shooter(w, sim.hurtYou) : null) ?? kept;
     if (!named) return stats.hunt ? hunt(w, sim, stats.tactics ? drones : NONE, p.target) : null;
     return stats.tactics && fair(named) ? hunt(w, sim, drones, named) ?? named : named;
   }
@@ -132,9 +139,9 @@ export function createPack(sim, { rng, params, floor, bolt, emit }) {
     return m.foe;
   }
 
-  /** Nobody has a pick, and each picks afresh when it may. */
+  /** Nobody has a pick, nor a job to finish, and each picks afresh when it may. */
   function forget() {
-    ordered = whole.mind.foe = null;
+    ordered = last = whole.mind.foe = null;
     whole.mind.think = 0;
     for (const d of drones) {
       d.target = d.mark = d.mind.foe = null;
@@ -142,7 +149,7 @@ export function createPack(sim, { rng, params, floor, bolt, emit }) {
     }
   }
 
-  /** What drone `d` fires on in passing (Picket), picked again as its time comes: the nearest it an enemy within DRONE.picket of you. */
+  /** What drone `d` fires on in passing (Picket), picked again as its time comes: the nearest it within DRONE.picket of you. */
   function watch(d, reach, dt) {
     d.look -= dt;
     if (d.look > 0 && !(d.mark && !open(d.mark))) return;
@@ -150,7 +157,7 @@ export function createPack(sim, { rng, params, floor, bolt, emit }) {
     d.mark = null;
     let near = reach;
     for (const e of sim.enemies) {
-      if (!open(e) || e.flight.position.distanceTo(p.flight.position) > DRONE.picket) continue;
+      if (!open(e) || !facing(e, d.pos) || e.flight.position.distanceTo(p.flight.position) > DRONE.picket) continue;
       const off = e.flight.position.distanceTo(d.pos);
       if (off <= near) [d.mark, near] = [e, off];
     }
@@ -172,7 +179,6 @@ export function createPack(sim, { rng, params, floor, bolt, emit }) {
     state.rebuild = 0;
     spread = -1;
     stocked = false;
-    last = null;
     forget();
   }
 
@@ -251,6 +257,7 @@ export function createPack(sim, { rng, params, floor, bolt, emit }) {
           d.prev.copy(f.position);
           d.vel.copy(f.velocity);
         }
+        bound.copy(f.position);
         spread = -1;
         return;
       }
@@ -268,10 +275,11 @@ export function createPack(sim, { rng, params, floor, bolt, emit }) {
       const was = ordered;
       ordered = firing && !p.cloaked && t?.alive && mayHit(t) && leashed(t) ? t : null;
       if (ordered) last = ordered;
-      const quiet = p.cloaked || sim.parley.single !== null, released = was !== null && ordered === null;
+      else if (last && !(last.alive && leashed(last))) last = null;
+      const quiet = p.cloaked || sim.parley.single !== null, turned = (was === null) !== (ordered === null); // you opened fire, or let go
       if (quiet) forget();
       const alone = stats.tactics; // each drone picks for itself
-      const target = quiet || alone ? null : ordered && !stats.mind ? (whole.mind.foe = ordered) : think(whole, stats, released, dt);
+      const target = quiet || alone ? null : ordered && !stats.mind ? (whole.mind.foe = ordered) : think(whole, stats, turned, dt);
       const top = DRONE.speed * Math.max(params().maxSpeed, f.velocity.length());
       bound.set(0, 0, 0);
       let out = 0;
@@ -279,7 +287,7 @@ export function createPack(sim, { rng, params, floor, bolt, emit }) {
         if (!d.alive) continue;
         if (d.pos.distanceToSquared(f.position) > DRONE.far * DRONE.far) launch(d);
         d.broken = Math.max(0, d.broken - dt);
-        d.target = quiet || d.broken > 0 ? null : alone ? think(d, stats, released, dt) : target;
+        d.target = quiet || d.broken > 0 ? null : alone ? think(d, stats, turned, dt) : target;
         fly(d, place(d, d.target, stats.count + (module ? 1 : 0)), d.target ? d.target.flight : f, top, dt);
         if (stats.picket && !quiet) watch(d, d.index === MODULE_DRONE ? module.stats.range : DRONE.reach, dt);
         else d.mark = null;
@@ -289,7 +297,10 @@ export function createPack(sim, { rng, params, floor, bolt, emit }) {
         out++;
       }
       spread = -1;
-      if (!out) return;
+      if (!out) {
+        bound.copy(f.position);
+        return;
+      }
       bound.divideScalar(out);
       for (const d of drones) if (d.alive) spread = Math.max(spread, d.pos.distanceTo(bound));
     },
