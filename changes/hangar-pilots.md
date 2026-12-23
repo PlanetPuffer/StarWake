@@ -10,8 +10,7 @@
 
 ### Changed
 
-- **A lone ship sent out in a squadron sector is answered a little less at once.** Each ship you send past the card's wing lets one more
-  enemy fly at a time; the fourth of your wing brings the rest of a full wing's share. One ship could bring two, which
-  made a sector with a wing of two harder than it should be.
+- **One ship sent out beside a wing of two is answered a little less at once.** It lets one more enemy fly at a time, where
+  it let in two, which made the sector harder than it should be. A fourth ship brings the rest of a full wing's share.
 - **The bay panel fits more on a small window**: ships to change to stand four in a row, and the panel stays clear of the
   sound button.

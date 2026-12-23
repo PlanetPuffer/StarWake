@@ -97,7 +97,8 @@ const flightsOf = (side, capital) => {
  */
 const boughtInto = (wing, rank) => {
   const places = SQUADRON_WING[1] - wing, elite = rank >= 1;
-  const all = [{ plain: Math.min(2, places), elite: 0 }, ...(elite ? [{ plain: 0, elite: 1 }, { plain: Math.min(2, places - 1), elite: 1 }] : [])];
+  const all = [{ plain: Math.min(2, places), elite: 0 }, { plain: 1, elite: 0 }, // one, with a called ship in the other place
+    ...(elite ? [{ plain: 0, elite: 1 }, { plain: Math.min(2, places - 1), elite: 1 }] : [])];
   const pilots = rank >= RANK_TITLES.indexOf('Sergeant') && places > 0
     ? ['rookie', 'regular', 'veteran+'].flatMap((pilot) => [...new Set([0, Math.min(2, places - 1)])].map((plain) => ({ plain, elite: 0, pilot }))) : [];
   return [...pilots, ...all.filter((b, i) => b.plain + b.elite > 0 && b.plain >= 0 && b.plain + b.elite <= places
@@ -112,16 +113,28 @@ const BUYERS = [0, RANK_TITLES.indexOf('Major'), RANK_TITLES.indexOf('Colonel')]
 
 /**
  * When a capital in a squadron sector sells you ships (curvekit.js boughtCost), `[when, wave]`: before the first wave,
- * and as each that sells opens, has its last ship out, or is beaten.
+ * and as each that sells has its last ship out, or is beaten (as the next one opens).
  */
 const FIRST = ['spent', -1];
-const MIDWAY = [0, 1, 2].flatMap((wave) => ['opens', 'out', 'spent'].map((when) => [when, wave]));
+const MIDWAY = [0, 1, 2].flatMap((wave) => ['out', 'spent'].map((when) => [when, wave]));
 /** Every order placed before the first wave, as holdsBought takes it. */
 const ARRIVING = [[FIRST, FIRST]];
 /** The orders of `buy` (one of boughtInto's), in turn, as boughtCost takes them. */
 const ordersOf = ({ plain, elite, pilot: hired }) => [...(hired ? [{ hired }] : elite ? [{ elite }] : []), ...(plain ? [{ plain }] : [])];
+/** Who a card of `wing` places is held with: no mate, rookies, upgraded veterans, or a mix. */
+const cardsOf = (wing) => [[], Array(wing).fill('rookie'), Array(wing).fill('veteran+'), ['regular', 'rookie+'].slice(0, wing)];
+/** Everything sold into a card of `wing` places to someone of `ranks`: its `orders`, and which of `ranks` they are sold to. */
+const soldInto = (wing, ranks) => {
+  const sold = new Map();
+  for (const rank of ranks) for (const buy of boughtInto(wing, rank)) {
+    const key = JSON.stringify(buy);
+    sold.set(key, { orders: ordersOf(buy), ranks: [...(sold.get(key)?.ranks ?? []), rank] });
+  }
+  return [...sold.values()];
+};
 const saidOf = ({ plain, elite, hired }) => (hired ? `a ${hired} hired` : elite ? 'an elite' : plain === 1 ? 'a fighter' : `${plain} fighters`);
 
+let planned = null; // the sector the plans remembered are of (see holdsBought)
 /**
  * One test: the bands on a squadron sector of `wing` places, `mates` of them your squadron's, its capital selling a
  * `rank` flying for `side` the `orders`, at each of `times` (a `[when, wave]` for each order), in every fit. The sector
@@ -130,6 +143,9 @@ const saidOf = ({ plain, elite, hired }) => (hired ? `a ${hired} hired` : elite 
 function holdsBought(side, { wing, rank, mates, orders, times }) {
   const territory = fillTerritory('yours', side, SIDE_IDS.find((r) => r !== side)), card = { mix: squad('defence', wing, CAPITALS[side]), mates };
   test(`the bands hold flying for the ${SIDES[side].short}: a card of ${wing} places, ${orders.map(saidOf).join(', then ')} bought ${times === ARRIVING ? 'before the first wave' : 'in or after a wave'}, as a ${RANK_TITLES[rank]}, mates ${squadName(mates)} flying`, () => {
+    const sector = JSON.stringify([side, card, orders]);
+    if (planned !== sector) forget(); // its plans serve every rank, and a heap holds only so many
+    planned = sector;
     const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
     for (const at of times) for (const { primary, fit, rank: sold, regulars } of flightsOf(side, true)) {
       if (sold > rank) continue;
@@ -145,7 +161,6 @@ function holdsBought(side, { wing, rank, mates, orders, times }) {
         throw e;
       }
     }
-    forget();
   });
 }
 
@@ -155,10 +170,8 @@ function holdsBought(side, { wing, rank, mates, orders, times }) {
  * veterans in the card's places, and a mix.
  */
 export function boughtBands(side) {
-  for (const wing of WINGS) for (const rank of BUYERS) for (const buy of boughtInto(wing, rank)) {
-    for (const mates of [[], Array(wing).fill('rookie'), Array(wing).fill('veteran+'), ['regular', 'rookie+'].slice(0, wing)]) {
-      holdsBought(side, { wing, rank, mates, orders: ordersOf(buy), times: ARRIVING });
-    }
+  for (const wing of WINGS) for (const mates of cardsOf(wing)) for (const { orders, ranks } of soldInto(wing, BUYERS)) {
+    for (const rank of ranks) holdsBought(side, { wing, rank, mates, orders, times: ARRIVING });
   }
 }
 
@@ -170,13 +183,11 @@ export function boughtBands(side) {
  */
 export function midwayBands(side, { every = false } = {}) {
   const [, major, colonel] = BUYERS, nearest = { [major]: [['spent', 1], ['spent', 2]], [colonel]: [['out', 0], ['out', 2]] };
-  for (const wing of WINGS) for (const rank of every ? BUYERS : [major, colonel]) {
-    const orders = boughtInto(wing, rank).map(ordersOf).flatMap((o) => (o.length > 1 ? [o, [...o].reverse()] : [o]));
-    const cards = every ? [[], Array(wing).fill('rookie'), Array(wing).fill('veteran+'), ['regular', 'rookie+'].slice(0, wing)] : [[]];
-    for (const o of orders) for (const mates of cards) {
-      if (!every && o.some((x) => x.hired === 'regular')) continue; // between the other two tiers
+  for (const wing of WINGS) for (const mates of every ? cardsOf(wing) : [[]]) for (const { orders, ranks } of soldInto(wing, every ? BUYERS : [major, colonel])) {
+    if (!every && orders.some((o) => o.hired === 'regular')) continue; // between the other two tiers
+    for (const order of orders.length > 1 ? [orders, [...orders].reverse()] : [orders]) for (const rank of ranks) {
       const near = nearest[rank] ?? MIDWAY, pairs = rank === colonel ? [near, [['out', 1], ['out', 2]]] : near.map((t) => [t, t]);
-      holdsBought(side, { wing, rank, mates, orders: o, times: o.length > 1 ? pairs : (every ? MIDWAY : near).map((t) => [t]) });
+      holdsBought(side, { wing, rank, mates, orders: order, times: order.length > 1 ? pairs : (every ? MIDWAY : near).map((t) => [t]) });
     }
   }
 }

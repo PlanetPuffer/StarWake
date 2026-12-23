@@ -341,19 +341,19 @@ Hegemony; 4, 6, 7 for the Compact), so more fired at you at once in waves sized 
 | One of its room, the rest with the fourth place *(Ruling)* | 1.481 | 0.927 |
 
 One rule for every ship you buy, with no timing in it. The worst of each, every fit, before the first wave, and as each
-that sells opens, has its last ship out, or is beaten; for two orders, every pair of those times, in either order. With
+that sells has its last ship out, or is beaten; for two orders, every pair of those times, in either order. With
 no mate in the card, the tightest:
 
 | | Hegemony: attrition | gun tracks | upgrades | Compact: attrition | gun tracks | upgrades |
 |---|---|---|---|---|---|---|
 | An elite | 1.479 | 0.912 | 3.08 | 1.349 | 0.921 | 3.38 |
-| One fighter, or two | 1.479 | 0.915 | 3.13 | 1.379 | 0.930 | 3.43 |
+| One fighter, or two | 1.483 | 0.915 | 3.13 | 1.381 | 0.925 | 3.43 |
 | A pilot | 1.481 | 0.916 | 3.12 | 1.354 | 0.923 | 3.42 |
-| An elite and a fighter | 1.493 | 0.920 | 3.17 | 1.394 | 0.934 | 3.44 |
-| A pilot and a fighter | **1.498** | 0.912 | 3.15 | 1.399 | 0.922 | 3.41 |
+| An elite and a fighter | 1.493 | 0.920 | 3.16 | 1.394 | 0.934 | 3.44 |
+| A pilot and a fighter | **1.498** | **0.912** | 3.15 | 1.399 | 0.922 | 3.41 |
 
 An elite and a pilot are never both sold in a squadron sector. `tests/curvebought-*.test.js` hold every band bought into
-before the first wave, `tests/curvemidway-*.test.js` at the times nearest a limit (`EVERY_MIDWAY=1`: at every time, with mates).
+before the first wave, `tests/curvemidway-*.test.js` at the times nearest a limit (`EVERY_MIDWAY=1`: with mates and as a Recruit too, and an order alone at every time).
 
 **A fleet battle, measured** (as PR 2's table; the war has gained the enemy squadron since, so nothing bought reads
 lower). Won of 12, and mean margin, Compact / Hegemony:

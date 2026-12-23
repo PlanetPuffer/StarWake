@@ -822,11 +822,11 @@ export function armedCost(s, player, held = null, lift = 0, regulars = false, ma
 /**
  * A sector `s` whose capital sells you ships (the hangar command design, §4.2), as armedCost has a sector: `card` is it
  * as it opened (`{ mix, mates }`), and `buys` each order in turn: `plain` and `elite` ships, a `hired` pilot's tier, and
- * when: `wave`, by index (-1: before the first; never the last, which nothing is sold into), and `when` in it: as it
- * 'opens', its own ships then coming into the larger field; 'out', once the last of it is on the field, so nothing
- * answers them until the next; or 'spent', once it is beaten. The waves after gain what a card of as many places has
- * over the one before, and the field its room, as the world adds them (bayorders.js extraShips and answeredRoom). Each
- * stretch is its share of the work and the fire of the sector fought with that wing throughout.
+ * when: `wave`, by index (-1: before the first; never the last, which nothing is sold into), and `when` in it: 'out',
+ * once the last of it is on the field, so nothing answers them until the next; or 'spent', once it is beaten, which is as
+ * the next one opens. The waves after gain what a card of as many places has over the one before, and the field its
+ * room, as the world adds them (bayorders.js extraShips and answeredRoom). Each stretch is its share of the work and
+ * the fire of the sector fought with that wing throughout.
  */
 export function boughtCost(s, player, { territory, card, buys, finale = false }, lift = 0, regulars = false) {
   const opened = card.mix.wing, roomOf = (places, mates) => fieldRoom(territory, { ...card.mix, wing: places }, mates);
@@ -839,24 +839,28 @@ export function boughtCost(s, player, { territory, card, buys, finale = false },
     steps.push({ mix: { ...card.mix, wing: places }, mates, room, bought });
   }
   const grows = { steps: steps.map(({ mix, mates }) => ({ mix, mates })), waves: buys.map((b) => b.wave) };
-  /** The part of wave `w` flown once `buys[i]` has come, and whether it came with all of that wave out. */
+  /** The part of wave `w` flown once `buys[i]` has come, and, bought with all of that wave out, the `room` its last ships came into. */
   const since = (w, i) => {
-    if (i < 0 || !buys[i]) return { part: i < 0 ? 1 : 0, out: false };
-    const at = Math.min(buys[i].wave, w.at + w.left - 1), out = w.at === at && buys[i].when === 'out';
-    if (w.at !== at) return { part: w.at > at ? 1 : 0, out };
-    return { part: out ? Math.min(1, (MAX_ENEMIES + steps[i].room) / w.slots) : buys[i].when === 'opens' ? 1 : 0, out };
+    if (!buys[i]) return { part: i < 0 ? 1 : 0, room: null };
+    const sells = w.at + w.left - 1, { wave } = buys[i]; // the last wave that sells: a later time is as that one is beaten
+    if (w.at !== Math.min(wave, sells)) return { part: w.at > Math.min(wave, sells) ? 1 : 0, room: null };
+    if (wave > sells || buys[i].when !== 'out') return { part: 0, room: null };
+    const room = since(w, i - 1).room ?? steps[i].room; // none came since an order before it, placed so too
+    return { part: Math.min(1, (MAX_ENEMIES + room) / w.slots), room };
   };
   let last = null, killTime = 0, attrition = 0;
+  const time = (i) => (i < 0 ? '-1 spent' : `${buys[i]?.wave} ${buys[i]?.when}`);
   steps.forEach((step, i) => {
+    if (time(i) === time(i - 1)) return; // the next order came with this one, or before the first wave: never flown so
     const held = { territory, mix: step.mix, ...(step.bought ? { bought: step.bought } : {}), grows, room: step.room, finale };
     const { waves, field } = wavesOf(s, player.kind, held, lift, regulars, step.mates, player.side ?? null);
     let work = 0, exposed = 0, ofWork = 0, ofExposed = 0;
     for (const w of waves) {
-      const { part, out } = since(w, i - 1), share = part - since(w, i).part, all = Math.min(w.slots, field);
+      const { part, room } = since(w, i - 1), share = part - since(w, i).part, all = Math.min(w.slots, field);
       work += w.soak;
       exposed += w.soak * all;
       ofWork += w.soak * share;
-      ofExposed += w.soak * share * (out ? Math.min(w.slots, MAX_ENEMIES + steps[i - 1].room) : all);
+      ofExposed += w.soak * share * (room === null ? all : Math.min(w.slots, MAX_ENEMIES + room));
     }
     if (ofWork === 0) return;
     last = armedCost(s, player, held, lift, regulars, step.mates);
@@ -1045,7 +1049,7 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
   };
   // `keep` false plans afresh and keeps nothing (a check over many one-off shapes, as the planet space check's: kept,
   // they ran the heap out).
-  const planned = keep ? remember(`plans ${s} ${JSON.stringify(held)} ${veterans} ${JSON.stringify(shift)} ${bloomIn(territory) ? you : you === 'bloom'} ${finale} ${broodWave(brood)}`, plan) : plan();
+  const planned = keep ? remember(`plans ${s} ${grows ? JSON.stringify([territory, grows]) : `${JSON.stringify(held)} ${veterans}`} ${JSON.stringify(shift)} ${bloomIn(territory) ? you : you === 'bloom'} ${finale} ${broodWave(brood)}`, plan) : plan();
   return measureWaves(s, planned, { kind, territory, mix, room: held?.room, wingmen: isSquadron(mix) ? mix.wing : 0, bought, lift, regulars, mates: flying, brood, woken, you, edge });
 }
 
