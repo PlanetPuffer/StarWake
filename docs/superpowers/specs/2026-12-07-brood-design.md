@@ -256,10 +256,14 @@ elders, and the stages' fire was flattened to 0.86 / 0.9 / 0.94 to fit inside th
 - **The model's creature fire follows the stage's** (`BROOD_FIRE`, 1.05 times it, as before).
 - **The brood's band tests are a file a kind of sector** (`tests/broodbands-*.test.js`): a brood's waves now differ by
   mix, and one process keeping them all ran out of memory. Every check is the same.
+- **At home too.** The Hive-ark's home sectors (merged while this was built) are held the same way, a file for each
+  navy attacking (`broodbands-home-*.test.js`), with the ark and without.
 
 ### Measured
 
 `tests/tools/broodfeed.mjs`, sectors 5, 8 and 12, seeds 1 to 96 (288 flights a cell), against the same tool on main.
+The flights are solo sectors, flown before main's Hive-ark at home and orders from the bay were merged in; home
+sectors were not flown.
 Clear is the mean in seconds (a sector not cleared counted as 300). Falls are a sector's. Share is of the kills.
 
 | Hands, brood | Clear before → after | Falls after | Share before → after |
