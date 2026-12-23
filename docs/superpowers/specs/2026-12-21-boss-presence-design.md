@@ -412,7 +412,7 @@ the dreadnought's build takes `src/sim/course.js` as it is, with a `course` of i
 The offence spec's PR 2: its Built section there has the attacks, the numbers and where it left the spec. The
 leviathan's staying power is as PR 1 left it, its hull 1,480 for 1,600 so its fight is no longer than it was.
 
-## Built: step 7, the prism and the Ironmaw (`prism-ironmaw`)
+## Built: step 7, the prism and the Ironmaw (`prism-ironmaw`, #334)
 
 **Movement.** The drift of §2 is built (`fly` in `src/sim/flight.js`: a velocity the mind sets, eased at the ship's
 acceleration). Both keep their hulls 40 outside a body's reach, and the Ironmaw's engines now hold it against the

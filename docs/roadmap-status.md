@@ -219,7 +219,7 @@ to #254, #256, #259, #261, #263.
 | `duel-length` | #323, squadron duels that last (the owner's request), second round | then hangar command PR 2, alone in `world.js` |
 | `arc-caster` | New primaries PR 2 | to share its arc drawing with `pen-missile` (#329) |
 | `hive-ark` | The Hive-ark PR 1 | |
-| `prism-ironmaw` | Boss presence: the prism and the Ironmaw | turns the Ironmaw's damage growth back on |
+| `prism-ironmaw` | Boss presence: the prism and the Ironmaw | built in PR #334, waiting on the owner; turns the Ironmaw's damage growth back on |
 | `ironclad` | Side ships PR 3 | |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
