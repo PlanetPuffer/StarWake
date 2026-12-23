@@ -136,3 +136,38 @@ Semver: minor each.
 - A regrown member restarts as a hatchling but keeps bought upgrades.
 - The brood flies in every Bloom sector (the waves grow to answer it).
 - The abilities, not the brood, come down if the two together break a band.
+
+## Built: PR 1, the Brood
+
+### What had gone stale, and what was built instead
+
+- **Who flies them (§1 against §4).** §1 flew each on its own AI "as 4b's called ships are"; §4 as squadron mates.
+  Built as §4: wing ships (`src/sim/broodwing.js`), so they have `wing.js`'s habits, the squadron's wait for your
+  first shot and hunting by turns (`pairs.js`, added since this spec), and its downing.
+- **Their attacks.** A veilwing does not rake and a needlefin does not nip: all three spit acid with the wing's
+  flying, each in its own rhythm (needlefin quick, veilwing slow and heavy) and the same damage a second.
+- **How you get three (§2).** Only the first skimmer was free and the rest came with seeds, which are PR 3. Until
+  then a brood starts with one of each kind, two picked. The 4th and 5th members wait for seeds.
+- **Food (§3).** `TIER_XP`'s thresholds (4, 12), fed once a sector flown alive and twice if it ate there (a kill of
+  its own, or a wreck within 300 while it had nothing else to chase). Food per kill would have made an elder in one
+  sector.
+- **Falling (§5).** Three sectors, as decided (pilots shot down now sit out runs; creatures do not). The sector it
+  falls in is not one of the three. Sectors you do not clear do not count.
+- **Between legs.** A creature is not carried: it comes to each sector and planet leg whole.
+- **Calling home, grudges, trust, memory (radio PRs, hangar command PR 1).** None apply: creatures do not speak, and
+  a Bloom pilot has no capital to call them to (the Hive-ark is not built). Their lines are comms news.
+- **The war tab.** The Squadron page built since (and its upgrades) is the Brood page for a Bloom pilot, with no
+  upgrades yet.
+- **Beacon.** A brood takes none of the wing's four places, so the beacon works as before.
+
+### Balance
+
+- A creature's gun does about 36 damage a second at grown (0.75 of it hatchling, 1.25 elder).
+- Waves are larger with a brood: 1 creature 9.6%, 2 20%, 3 26% (`BROOD_WAVE`).
+- Enemies take a creature for quarry only when it is six times nearer than you (`BROOD_SHY`): with the wing's usual
+  draw, the Bloom's gun tracks fell under their floor. The result: in scripted flights creatures almost never fall.
+- A brood's kills pay in full, as a squadron's.
+- **Regrow came down** (the owner's ruling: the abilities, not the brood): 17% to 20% of the hull, from 20% to 25%.
+  It broke the gun tracks' floor in a border with a brood. It applies with or without one flying.
+- The model: `BROOD_FIRE` in `tests/curvekit.js`; every size and mix of stages against every band, plain and with
+  each ability, in `tests/broodbands.test.js` (kinds are alike to the model).

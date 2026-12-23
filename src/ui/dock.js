@@ -17,6 +17,7 @@
 // Squadron (your side's pilots as rows to pick, and the chosen one's detail with the upgrades you can buy them).
 // The foot holds your credits and best score, Reset progress (between runs) and Launch, or Resume mid-run. Buying
 // and saving go through main.js, which hands the new progress back with `refresh`.
+import { broodFile } from './broodmodel.js';
 import { CONSUMABLE_IDS, ITEMS } from '../sim/arsenal.js';
 import { keyText } from '../input/bindings.js';
 import { armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
@@ -704,7 +705,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   function drawSquadron(parent) {
     const v = squadPicker(progress);
     const sectionEl = el('section', 'dock-section war-squadron', parent);
-    el('h3', null, sectionEl, v.slots > 0 ? `Squadron · ${v.slots} slots` : 'Squadron');
+    el('h3', null, sectionEl, v.slots > 0 ? `${v.title ?? 'Squadron'} · ${v.slots} slots` : 'Squadron');
     el('p', 'dock-note', sectionEl, v.note);
     if (v.rows.length === 0) return;
     if (!v.rows.some((r) => r.id === squadPick)) squadPick = (v.rows.find((r) => r.picked) ?? v.rows[0]).id;
@@ -722,7 +723,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       const b = button(row, `hcard-buy war-mate${r.flies ? ' flies' : ''}`, 'Fly with you', { act: 'mate', id: r.id }, { pressed: r.picked, disabled: r.disabled });
       b.setAttribute('aria-label', `${r.label} flies with you`);
     }
-    drawMateDetail(grid, squadPick);
+    if (v.brood) drawBroodDetail(grid, squadPick);
+    else drawMateDetail(grid, squadPick);
   }
 
   /**
@@ -751,6 +753,16 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       if (u.action === null || !u.affordable) b.setAttribute('aria-disabled', 'true');
     }
     el('p', 'dock-note squad-stakes', box, MATE_STAKES);
+  }
+
+  /** The Brood page's detail for creature `id` (see broodmodel.js broodFile), in `parent`. */
+  function drawBroodDetail(parent, id) {
+    const file = broodFile(progress, id);
+    if (!file) return;
+    const box = el('section', 'squad-detail', parent);
+    box.id = 'squad-detail';
+    el('h3', 'shop-detail-name', box, file.name);
+    drawDossierLines(box, file);
   }
 
   /** A dossier's lines (see pilotsmodel.js dossier) into `parent`, a list's values one under another. */

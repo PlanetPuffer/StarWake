@@ -1948,3 +1948,8 @@ it), and add new deferred findings here in the PR that defers them.
 - **Merging with the penetration missile (PR #329):** its `src/render/chainarc.js` draws the same kind of jagged line
   as `src/render/jagarcs.js`. Whichever lands second should make chainarc a call to `createJagArcs` (its 16 arcs, 3
   strands, 12 pieces, grow 0.08, hold 0.45, step 0.08, amber, and a `Math.random` noise) and delete the copy.
+
+## The Brood, PR 1
+
+- A veilwing's rake and a needlefin's nip are not built: every creature spits acid (see the spec's Built).
+- Creatures almost never fall: `BROOD_SHY` 6 keeps enemies off them, forced by the Bloom's gun-track floor.

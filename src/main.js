@@ -22,6 +22,7 @@ import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor 
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS } from './sim/arsenal.js';
+import { broodOf, togglePick } from './sim/brood.js';
 import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
@@ -672,7 +673,8 @@ function takeSide(id) {
 function launch() {
   dock.close();
   const { campaign } = progress.war;
-  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, shipStats(progress).perks), progress.heard, pastFor(progress.war, progress.side, shipStats(progress).perks.squadSlots));
+  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, shipStats(progress).perks), progress.heard, pastFor(progress.war, progress.side, shipStats(progress).perks.squadSlots),
+    progress.side === 'bloom' ? { members: broodOf(progress), slots: shipStats(progress).perks.squadSlots } : null);
   sightings = {};
   domeTaught = false;
   buildSector();
@@ -1124,7 +1126,9 @@ const dock = createDock(document.getElementById('dock'), {
     dock.refresh(progress, loadouts);
   },
   onPickMate(id) { // a pilot of your side into or out of your squadron, within your rank's slots
-    progress = { ...progress, war: { ...progress.war, campaign: toggleMate(progress.war.campaign, progress.side, id, shipStats(progress).perks.squadSlots) } };
+    const slots = shipStats(progress).perks.squadSlots;
+    if (progress.side === 'bloom') progress = { ...progress, brood: togglePick(broodOf(progress), id, slots) };
+    else progress = { ...progress, war: { ...progress.war, campaign: toggleMate(progress.war.campaign, progress.side, id, slots) } };
     saveProgress();
     dock.refresh(progress, loadouts);
   },

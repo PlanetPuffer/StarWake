@@ -1,5 +1,6 @@
 // Your squadron's picker in words (the war design, §3): the War tab's Squadron section, a row a pilot of your side's
 // roster to pick or unpick, and what a pilot of yours flies with you, for their dossier. Pure: the dock draws it.
+import { broodPage } from './broodmodel.js';
 import { ITEMS, MAX_LEVEL } from '../sim/arsenal.js';
 import { SHIPS, shipStats } from '../sim/progress.js';
 import { MEDIC_STEP, SEAT_STEP, TIERS, fullName, tierOf, upgradesOf } from '../sim/pilots.js';
@@ -19,6 +20,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
  */
 export function squadPicker(progress) {
   const { campaign } = progress.war, side = progress.side;
+  if (side === 'bloom') return broodPage(progress);
   if (!campaign.sides.includes(side)) return { note: 'Fly for a side at war to pick your squadron.', slots: 0, rows: [] };
   const perks = shipStats(progress).perks, slots = perks.squadSlots;
   const pick = campaign.squadron[side] ?? [];
@@ -113,7 +115,7 @@ export function warPages(progress) {
   const v = squadPicker(progress);
   return [
     { id: 'front', title: 'Front', count: null },
-    { id: 'squadron', title: 'Squadron', count: v.slots > 0 ? `${v.rows.filter((r) => r.flies).length}/${v.slots}` : null },
+    { id: 'squadron', title: v.title ?? 'Squadron', count: v.slots > 0 ? `${v.rows.filter((r) => r.flies).length}/${v.slots}` : null },
   ];
 }
 

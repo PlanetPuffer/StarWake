@@ -116,6 +116,8 @@ import {
   ELITE_WING_HULL, ELITE_WING_SHIELD, MAX_WING, WING_GUN, WING_HULL, WING_REGEN, WING_REGEN_DELAY, WING_SHIELD, createFlying, createMind, dockControls, dodgeControls, foeOf, hasPrey, homeOf, huntable, nerveGone, planWing, rivalThink, think,
   wingControls, wingGrowth, wingShip,
 } from './wing.js';
+import { BROOD_WAVE } from './brood.js';
+import { createBroodWing } from './broodwing.js';
 import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from './pairs.js';
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { createOnAir } from './voices/onair.js';
@@ -921,6 +923,7 @@ export function createSim({
       spaceWaves, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
       territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
       reaverRng: createRng(seed).fork('reaver'), veterans, you: ship.side,
+      weight: 1 + BROOD_WAVE[sector.brood?.length ?? 0], // larger with a brood beside you
     })
     : [];
   // A flight of the rival roster, drawn in space on its own stream (see seating.js); none on a surface. `sim.flight`.
@@ -1009,7 +1012,7 @@ export function createSim({
     wing: [],     // the wingmen out, on your side (see wing.js); never in `enemies`
     wingLost: 0,  // the wingmen lost in this leg, named or not (the radio's: see voices/facts.js)
     beacon: null, // while a beacon wing is out: { left (seconds), warned }
-    lead: isSquadron(mix) && ship.side ? createLead(ship.side) : null, // in a squadron sector, how its wing waits for you (see pairs.js); null anywhere else
+    lead: (isSquadron(mix) || sector?.brood?.length) && ship.side ? createLead(ship.side) : null, // in a squadron sector, how its wing waits for you (see pairs.js); null anywhere else
     // Your side's freighters out, from each one's arrival until it jumps or dies: a distress call's (see distress.js)
     // and an escort's convoy (see escort.js; each with its `convoy` lane). Never in `wing`.
     freighters: [],
@@ -1694,6 +1697,14 @@ export function createSim({
   else if (straightDown) openStraightDown();
   else if (twist === 'ambush' && sim.phase === 'arrive') startWave(0); // no quiet arrival: they are already here
   if (sector?.carry) takeCarry(sector.carry);
+  // A Bloom pilot's brood (see broodwing.js) flies in every sector and leg, here from the first step.
+  const brood = sector?.brood?.length
+    ? createBroodWing({ sim, members: sector.brood, seed, tuning, emit, make: makeShip, arrive: (w) => { emit({ type: 'spawn', ship: w }); warpIn(w); }, yours: YOURS })
+    : null;
+  if (brood) {
+    sim.brood = brood.log;
+    brood.arrive();
+  }
   const homeDesign = stage === null && !terrain ? capitalOf(mix) : null; // your side's capital: never a planet's leg
   if (homeDesign) sim.home = standYourCapital(homeDesign);
   if (defend) sim.station = standStation(); // a defend's station, there before its wing arrives to guard it
@@ -2710,7 +2721,7 @@ export function createSim({
 
   /** The wing's places taken: its live wingmen, and your capital's allies aboard it (see stowAlly), who keep theirs. */
   function wingHeld() {
-    return sim.wing.filter((w) => w.alive).length + (sim.home?.stowed.length ?? 0);
+    return sim.wing.filter((w) => w.alive && !w.brood).length + (sim.home?.stowed.length ?? 0); // a brood takes no place a beacon's wing needs
   }
 
   /**
@@ -4302,7 +4313,8 @@ export function createSim({
       return;
     }
     if (ship.wing) {
-      if (!ship.fusion) {
+      if (ship.brood) brood.fell(ship); // it will regrow: no wingman lost
+      else if (!ship.fusion) {
         const shot = by !== 'player' && ship.attackedAt === sim.time, gone = mateDown(ship);
         const unanswered = Boolean(gone) && aid.down(ship, shot && gone.how !== 'gotOut'); // they had called, and nobody came
         emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign, ...gone, ...(unanswered ? { unanswered } : {}) }); // a taken one too: lost, and it pays nothing
@@ -4781,6 +4793,7 @@ export function createSim({
     } else if (r.shieldBroken && ship.kit?.novaArmed) kitNova(ship);
     if (ship.wing && hitPos) ship.stayOut = false; // told to stay out, it holds that until it is hit (no star's heat or scrape)
     if (ship.mate && ship.pilot && !r.destroyed) mateHit(ship, hullWas, source); // a fused mate is their pilot no more (see fuseHost)
+    if (ship.brood && !r.destroyed) brood.hurt(ship);
     onAir?.struck(ship, by, source);
     if (by === 'player' && hitPos) { // not your acid burning on (stepBurns)
       aid.hitByYou(ship);
@@ -4815,7 +4828,8 @@ export function createSim({
       const hunter = sim.lead && by === 'wing' ? sim.wing.find((w) => w.id === source) : null;
       if (hunter) noteKill(hunter, sim);
       if (mate) sim.pilotLog[mate.id].kills++;
-      fleetKill = fleetShot;
+      fleetKill = fleetShot || Boolean(hunter?.brood); // a brood's kill pays in full, as a squadron's
+      if (ship !== player && !ship.wing) brood?.wreck(ship.flight.position, hunter?.brood ? source : -1);
       // Who did it, for a named pilot's deeds (memory.js): the other side's named pilot, or you; a turret or a rock, nobody.
       const who = !ship.pilot ? null : ship.mate ? pilotShips.get(source)?.id : by === 'player' ? 'you' : mate?.id;
       destroy(ship, by, killer, r.hullDamage / ship.dmg.hullMax, who ? { who, ...blowAt(sim.sector, kind) } : null);

@@ -3,6 +3,7 @@
 // carries what crosses a warp (score, kills, defeats, hull, the selected secondary, what twists have paid, the
 // consumables carried and the one selected, what the warp shop was paid, the ship it was launched in) and banks the
 // run into saved progress once, when it ends.
+import { mergeBrood, sectorBrood, settleBrood } from './brood.js';
 import { createRng, hashSeed } from '../core/rng.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
 import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
@@ -724,12 +725,13 @@ export function planWaves(rng, s, environment = null, {
  * `heard` is what you have heard on the radio in the runs before (progress.js `heard`): what is said in this one is added as
  * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return entering({
     seed, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     over: false,
+    brood, // a Bloom pilot's creatures and their places, `{ members, slots }` (see brood.js), or null
     squadronsCleared: 0, // squadron sectors cleared (see sectormix.js), each a point of standing more
     objectivesWon: 0, // objective sectors won and cleared (see objectives.js), each a point of standing more
     defeated: {}, // what the player has destroyed in the sectors behind (see encounters.js)
@@ -784,7 +786,7 @@ export const curveOf = (run) => run.sector - (run.curveLag ?? 0);
 export const curveAfter = (run) => curveOf(run) + (run.battle ? 0 : 1);
 
 /** What a run banks across a sector's legs besides its score (that is `sectorScore`): see foldLeg. */
-const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war'];
+const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war', 'brood'];
 
 /** `run` as it enters its sector, with `entry`: what it had banked then (BANKED), for restartSector. */
 const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) => [k, run[k]])) });
@@ -811,6 +813,7 @@ export function advanceRun(run, sim, card) {
   const { hull, hullMax } = sim.player.dmg;
   return entering({
     ...run,
+    brood: settled(run.brood, sim, true),
     mastery: creditMastery(run, sim),
     planet: card.planet,
     spaceWaves: card.spaceWaves ?? null,
@@ -892,6 +895,7 @@ export function foldLeg(run, sim, leg) {
     rescueCredits: run.rescueCredits + sim.rescue, // …and so is a saved freighter's pay
     war: { ...run.war, met: metWith(run, sim), forced: forcedWith(run, sim) }, // …and what it met of the named pilots, and whether its forced flight has flown
     radio: { ...run.radio, ...sim.radio?.carried },
+    brood: settled(run.brood, sim, false),
     hull: dmg.hull,
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
     consumables: copyCarry(sim.player.consumables),
@@ -902,7 +906,7 @@ export function foldLeg(run, sim, leg) {
       secondaries: secondaries.map(({ slot, charges, rechargeT }) => ({ slot, charges, rechargeT })),
       modules: modules.map(({ slot, active, cooldown }) => ({ slot, active, cooldown })),
       ability: ability ? { id: ability.id, active: ability.active, cooldown: ability.cooldown } : null,
-      wing: sim.wing.filter((w) => w.alive && !w.fusion).map((w) => ({ // one the Bloom fused is lost; one taken, its rider left behind, comes freed
+      wing: sim.wing.filter((w) => w.alive && !w.fusion && !w.brood).map((w) => ({ // one the Bloom fused is lost; one taken, its rider left behind, comes freed
         ship: w.shipId, look: w.look, callsign: w.callsign, temper: { ...w.temper }, hull: w.dmg.hull, shield: w.dmg.shield, flesh: w.dmg.flesh, beacon: w.beacon, // flesh: a Bloom pilot's fused wing's
         kit: w.kit?.plan ?? null, // an elite's kit as planned (see planKit)
         kitState: w.kit ? {
@@ -943,10 +947,14 @@ export function sectorOptions(run, { biome = null } = {}) {
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war),
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed).map((m) => trusting(m, run.war.met)),
       radio: airOf(run),
+      brood: run.brood ? sectorBrood(run.brood.members, run.brood.slots) : null,
     },
     surface,
   };
 }
+
+/** The run's brood after what `sim` did with it, and at a sector's end (`ends`) its feeding and regrowing. */
+const settled = (brood, sim, ends) => (brood ? { ...brood, members: settleBrood(brood.members, sim.brood ?? null, ends) } : null);
 
 /**
  * What the run brings a sector's radio (radio.js createRadio) and the facts its lines need (voices/facts.js): what was
@@ -1166,6 +1174,8 @@ export function endRun(run, sim, progress) {
     run: { ...run, over: true },
     progress: {
       ...progress, credits: progress.credits + credits, best, war: war.war,
+      // The brood as the run leaves it: only a cleared sector feeds it and counts toward a regrowth.
+      brood: run.brood ? mergeBrood(settled(run.brood, sim, sim.cleared).members, progress.shipSeed) : progress.brood,
       stock: bankStock(progress.stock, run.took, sim.player.consumables, addCounts(run.stowed, sim.stowed)),
       defeated: addCounts(progress.defeated, addCounts(run.defeated, sim.defeated)),
       elites: addCounts(progress.elites, addCounts(run.elites, sim.elites)),

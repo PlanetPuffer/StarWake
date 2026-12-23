@@ -656,14 +656,14 @@ export function wingControls(w, sim, dt) {
     };
     goal = { position: at, reach: SPOT_REACH, floor: LOW_CLEARANCE };
   }
-  if (w.pilot && (w.side === sim.player.side || w.role === 'rival')) c = mateControls(w, sim, c);
+  if (w.brood || (w.pilot && (w.side === sim.player.side || w.role === 'rival'))) c = mateControls(w, sim, c);
   if (w.flying?.dodge) dodgeControls(w, sim, c, dt); // a rival's, or a mate's in a squadron sector (see the world's seatMate)
   return sim.terrain ? pullUp(w, sim, c, { params: p, goal }) : c;
 }
 
 /** Named pilot `w`'s controls `c` as they fly them (a squadron mate's, a rival's): no fire while breaking off (see breaking); a jinker weaves while chased. */
 function mateControls(w, sim, c) {
-  if (w.pilot.breakT > 0) return { ...c, fire: false, aim: null };
+  if (w.pilot?.breakT > 0) return { ...c, fire: false, aim: null };
   if (w.flying.habit !== 'jinker' || !chased(w, sim)) return c;
   return { ...c, yaw: Math.max(-1, Math.min(1, c.yaw + JINK * Math.sin(JINK_RATE * sim.time + w.id))) };
 }
