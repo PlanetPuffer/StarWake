@@ -173,3 +173,65 @@ Each: tests first, `npm run shot` scenarios, the verify checklist, a changelog f
 - **A wingman's penetration missile does not chain** (§1); only yours does.
 - **The scatter gun may not get all of this** (§4): it is tied to three existing checks, and the build stops if the
   buff cannot fit them.
+
+## Built: PR 2 (the scatter gun): built to §2, §4's first check not met
+
+**Stopped under §4. Not for merge until the owner decides.** §2 is built in full. The gun rated where its damage lands
+goes further under the harness's floors than it was, and two floors it met are now broken.
+
+**Built.** Your own gun only (`guns.js createPrimary(…, { player: true })`; kits keep reach 300 and flat damage): 6.8 to
+12 damage a pellet until it has flown 150 (1.5 times the pulse blasters' damage a second at levels 1 and 5), a straight
+line to today's 6 to 9 at 300, then to half at 400. Every distance scales with the ship's range. "Flown" is muzzle speed
+times time in the air, as the reach is counted. A kill whose last blow was your pellet, under 300, refills the whole
+boost and flashes the gauge (no sound: §2 asks none). It is a ship's kill: a part broken is not, and a pellet a mirror
+plate turns back keeps what it struck with. Pellets are drawn as heavy as they hit. The dock shows a pellet's damage up
+close and far off, and the 400 reach.
+
+**Rulings.**
+
+- **The refill stays at all of it.** Scripted hands, told to boost whenever they can, got 0.8 refills a minute at most
+  (good hands; 0.3 average). Boost is not made free by it.
+- **The model's engagement distance is 140** (`curvekit.js ENGAGE`): the sim's damage-weighted mean distance, 122 to 150
+  over sectors 4, 8 and 12, average and good hands, before and after. So the model rates the gun at its near damage.
+- **The envelope is the flat gun** (`pilot(…, { flat: true })`), today's figures to the digit.
+
+**§4's three checks** (`node tests/tools/primaries.mjs '{}' scatter`, with `--flat` for before; worst over every
+territory, as shares of the band: a floor under 1 breaks).
+
+| | gunned floor | upgrades floor | attrition ceiling |
+|---|---|---|---|
+| Compact | 0.824 → **0.618** | 0.885 → **0.781** | 0.827 → 0.620 |
+| Hegemony | 0.940 → **0.705** | 1.022 → **0.902** (newly broken) | 0.916 → 0.697 |
+| Bloom | 1.034 → **0.775** (newly broken) | 1.189 → 1.049 | 1.078 (broken) → 0.809 |
+
+- **Its own bands: not held.** Stale when built: the scatter gun is held to no band test (the new primaries design §7
+  ruled it, and the owner's question is still open in the backlog). "Those bands hold" is read as: none it met breaks,
+  and none it broke goes further under. No number of the gun's can do that: §2 makes a pellet harder than today
+  everywhere under 300, so any honest distance under 300 lowers both floors.
+- **The Hegemony's parity: held.** **The envelope: held** (kept flat). `tests/curve.test.js` passes with no limit changed: the
+  envelope and the Needle gun's damage-a-second test read the flat gun.
+
+**What the sim says, which the model cannot** (`node tests/tools/scatter.mjs`, six seeds a sector; the model takes every
+pellet as landing). A still target, a perfect aim, level 3, damage a second, before → after:
+
+| distance | 30 | 60 | 100 | 200 | 300 |
+|---|---|---|---|---|---|
+| dart | 156 → 196 | 44 → 55 | 20 → 24 | 0 → 0 | 0 → 0 |
+| strafer | 156 → 196 | 120 → 150 | 39 → 49 | 16 → 18 | 0 → 0 |
+
+The pulse blasters do about 160 at every one of those. **The cone, not the damage, is why the gun feels weak:** eight
+pellets 5° to each side, none down the middle, miss a small ship past about 100. §2 leaves the cone and pellets alone,
+so the longer reach and the falloff past 150 are hardly ever felt against fighters (they are against capitals and
+bosses). Scripted hands, seconds from first hit to kill, before → after: average 53.9 → 40.9 (pulse 5.4), good 26.0 →
+24.5 (pulse 4.9). Kills under 150 / under 300: average 81/100% → 74/100%, good 86/100% → 81/99% (pulse, good: 66/93%).
+These hands stop firing to fly past inside 70, where the gun is at its best, so they understate a player who does not.
+
+**The Knife fighter** is the Interceptor's perk, not the Gunship's as §2 says. It multiplies: 1.6 times today's damage
+inside 150 (1.33 × 1.2). Seconds a kill in it, before → after: average 40.3 → 28.8, good 20.2 → 12.7.
+
+**Bosses** (`bossfights.mjs --loadout scatter`, sectors first met and 12): all sixteen within 30 to 60 s; most quicker or
+level, the leviathan at 12 45 → 48 and the carrier at 1 38 → 39. The Ironmaw 36 → 34 at 8 and 42 → 36 at 12.
+
+**Ways out, for the owner.** (1) State the two floors for the pulse blasters only (the backlog's open question) and
+take the gun as built: it meets every ceiling, the Bloom's newly. (2) Tighten the cone or add a middle pellet, so the
+distances §2 shapes are felt; the floors question stays. (3) Keep the near damage and take the boost refill alone.

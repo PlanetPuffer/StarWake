@@ -254,6 +254,7 @@ function route(ev) {
       break;
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
+    case 'boostRefill': hud.boostRefill(); break;
     case 'callout': if (ev.hail) audio.hail(ev.side); break;
     case 'shieldDown': audio.shieldDown(); break;
     case 'playerDestroyed':

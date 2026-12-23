@@ -74,6 +74,9 @@ export function boltShape(kind, owner) {
   return (LOOKS[kind] ?? LOOKS.bolt)[owner];
 }
 
+/** How heavy projectile `b` is drawn: what its damage has come to of what it left with, 1 for one that never falls off. */
+export const boltWeight = (b) => (b.falloff ? b.damage / b.full : 1);
+
 const MUZZLE = {
   pulse: new THREE.Color(0x9ff0ff), scatter: new THREE.Color(0xffe2a0), rail: new THREE.Color(0xe0d0ff),
   beamcarbine: new THREE.Color(0xc0ecff), massdriver: new THREE.Color(0xffc070), acidsprayer: new THREE.Color(0xb8ff80),
@@ -386,6 +389,7 @@ export function createEffects(scene) {
   const bm = new THREE.Matrix4();
   const bq = new THREE.Quaternion();
   const bs = new THREE.Vector3();
+  const tint = new THREE.Color();
   const bd = new THREE.Vector3();
   const zAxis = new THREE.Vector3(0, 0, 1);
   // A slug's wake, per projectile slot: where it was drawn last, how far since its last spark, which occupant that was.
@@ -658,11 +662,12 @@ export function createEffects(scene) {
         bd.copy(b.vel).normalize();
         bq.setFromUnitVectors(zAxis, bd);
         const shape = boltShape(b.kind, b.owner);
-        bm.compose(b.pos, bq, bs.fromArray(shape.scale));
+        const weight = boltWeight(b); // your scatter pellet: big and bright up close, thin and dim far off
+        bm.compose(b.pos, bq, bs.fromArray(shape.scale).multiplyScalar(weight));
         glows.setMatrixAt(n, bm);
-        glows.setColorAt(n, shape.glow);
+        glows.setColorAt(n, tint.copy(shape.glow).multiplyScalar(weight));
         cores.setMatrixAt(n, bm);
-        cores.setColorAt(n, shape.core);
+        cores.setColorAt(n, tint.copy(shape.core).multiplyScalar(weight));
         n++;
         if (b.kind !== 'slug') return;
         const i = b.index;

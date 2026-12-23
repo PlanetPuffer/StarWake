@@ -29,10 +29,13 @@ export const ITEMS = {
   },
   scatter: {
     kind: 'primary', damageKind: 'kinetic', name: 'Scatter gun',
-    blurb: 'Eight pellets in a tight cone. Short reach, hits hard up close and into packs.',
-    base: { pellets: 8, cone: 5, speed: 420, range: 300 },
-    l1: { rate: 2.2, damage: 6 },
-    l5: { rate: 3, damage: 9 },
+    blurb: 'Eight pellets in a tight cone, hardest up close and fading with distance. A close kill refills your boost.',
+    // `range` and `damage` are a kit's flat gun and reach, and what a pellet of yours does at that reach. Yours only
+    // (see guns.js createPrimary): `close` damage a pellet until it has flown `closeTo`, then a straight line to
+    // `damage` at `range`, then to `longShare` of it at `longRange`; a kill inside `range` refills `refill` of your boost.
+    base: { pellets: 8, cone: 5, speed: 420, range: 300, closeTo: 150, longRange: 400, longShare: 0.5, refill: 1 },
+    l1: { rate: 2.2, damage: 6, close: 6.8 },
+    l5: { rate: 3, damage: 9, close: 12 },
   },
   rail: {
     kind: 'primary', damageKind: 'kinetic', name: 'Rail driver',

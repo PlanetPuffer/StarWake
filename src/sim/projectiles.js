@@ -3,6 +3,7 @@
 import { Vector3 } from 'three';
 import { targetable } from './ai.js';
 import { offHeading, turnToward } from './steer.js';
+import { falloffAt } from './guns.js';
 
 export function createProjectiles(max = 400) {
   const slots = Array.from({ length: max }, (_, index) => ({
@@ -17,6 +18,9 @@ export function createProjectiles(max = 400) {
     source: -1,   // the id of the ship that fired it (an enemy's, so a wingman knows its attacker); -1: none
     side: null,   // the side it was fired for (see world.js firesFor): an enemy's hurts its rivals (foesOf); null: a fenced one's, your side only
     hits: [],     // ids of the ships it has hit, so a piercing slug hurts each one once
+    // Your scatter pellet's (see guns.js falloffAt): `damage` follows how far it has `flown`, from `full` at `muzzle`
+    // speed. null: flat damage.
+    falloff: null, full: 0, muzzle: 0, flown: 0,
     // A Needle dart's homing (see steer): the ship it curves toward (by `targetId`, so a recycled ship is never
     // chased), `turn` radians a second at most, while it lies within `seek` radians of its heading. null: none.
     target: null, targetId: -1, turn: 0, seek: 0,
@@ -40,7 +44,7 @@ export function createProjectiles(max = 400) {
   const api = {
     max,
     activeCount: 0,
-    spawn({ pos, vel, damage, owner, life, radius, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, burst = 0, clearOf = null }) {
+    spawn({ pos, vel, damage, owner, life, radius, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, burst = 0, clearOf = null, falloff = null, muzzle = 0 }) {
       const s = free.pop();
       if (!s) return false;
       s.serial++;
@@ -48,7 +52,11 @@ export function createProjectiles(max = 400) {
       s.pos.copy(pos);
       s.prev.copy(pos);
       s.vel.copy(vel);
-      s.damage = damage;
+      s.falloff = falloff;
+      s.full = damage;
+      s.muzzle = muzzle;
+      s.flown = 0;
+      s.damage = falloff ? damage * falloffAt(falloff, 0) : damage;
       s.owner = owner;
       s.life = life;
       s.radius = radius;
@@ -83,6 +91,10 @@ export function createProjectiles(max = 400) {
           continue;
         }
         if (s.target) steer(s, dt);
+        if (s.falloff) {
+          s.flown += s.muzzle * dt;
+          s.damage = s.full * falloffAt(s.falloff, s.flown);
+        }
         s.prev.copy(s.pos);
         s.pos.addScaledVector(s.vel, dt);
       }

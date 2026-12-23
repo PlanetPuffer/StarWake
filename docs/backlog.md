@@ -1914,3 +1914,10 @@ it), and add new deferred findings here in the PR that defers them.
 - The reflected bolts are small and easy to miss against a bright star.
 - The Ironmaw's machines' pulse glow is hard to see head on against its maw.
 - The maelstrom's cause is its body, turrets and flung debris; its own change.
+
+## The scatter gun (weapons design PR 2)
+
+- **Owner: the scatter gun fails §4** (the spec's "Built: PR 2" gives the figures and three ways out). The open question
+  in "Sides, PR 1" (do the floors hold on every primary?) now decides it.
+- **The model takes every pellet as landing**, and in the sim almost none lands on a fighter past 100: the model rates
+  the scatter gun far above what it does. A landed share a gun would be its own change.

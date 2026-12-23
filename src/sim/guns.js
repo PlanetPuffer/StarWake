@@ -21,11 +21,14 @@ const NO_GUN = Object.freeze({ fireRate: 1, range: 1, damage: 1, reach: Object.f
  * start at the catalogue's, which primaryShot adds a ship's Needle to. `ramp` (0–1) is how far the beam carbine has
  * focused or the mass driver spun up (see stepPrimary), on `rampTarget` (the carbine's: a ship id, or null).
  */
-export function createPrimary(id, level) {
+export function createPrimary(id, level, { player = false } = {}) {
   const st = statsFor(id, level);
   return {
     id, level, stats: st, ramp: 0, rampTarget: null,
+    // Your own scatter gun's (see arsenal.js): a kit's stays flat, at its own reach.
+    falloff: player && st.closeTo !== undefined ? { near: 0, nearTo: 0, full: 0, end: 0, share: st.longShare, refill: 0, refillShare: st.refill } : null,
     shot: {
+      falloff: null,
       period: 0, damage: 0, burn: 0, speed: 0, life: 0, pellets: st.pellets ?? 1, cone: st.cone ?? 0, pierce: st.pierce ?? 1, kind: KIND[id], damageKind: kindOf(id),
       turn: st.turn ?? 0, seek: (st.seekCone ?? 0) * DEG, // a Needle dart's homing (see projectiles.js); 0 for any other gun
     },
@@ -63,7 +66,26 @@ export function primaryShot(primary, tuning, boost = null, gun = NO_GUN) {
     shot.speed = st.speed;
     shot.life = (st.range / st.speed) * reach;
   }
+  const fall = primary.falloff;
+  if (fall) { // every distance scales with the ship's range, as the reach does
+    fall.near = st.close / st.damage;
+    fall.nearTo = st.closeTo * reach;
+    fall.full = fall.refill = st.range * reach;
+    fall.end = st.longRange * reach;
+    shot.falloff = fall;
+    shot.life = fall.end / st.speed;
+  }
   return shot;
+}
+
+/**
+ * What a shot's damage is times once it has flown `flown` (its muzzle speed times its time in the air, as a reach is
+ * counted), by its `falloff`: `near` until `nearTo`, a straight line to 1 at `full`, then to `share` at `end`.
+ */
+export function falloffAt({ near, nearTo, full, end, share }, flown) {
+  if (flown <= nearTo) return near;
+  if (flown <= full) return near + ((1 - near) * (flown - nearTo)) / (full - nearTo);
+  return 1 + (share - 1) * Math.min(1, (flown - full) / (end - full));
 }
 
 /** The mass driver's fire rate for its spin: from `spinFloor` of its rate unspun to all of it spun up; 1 for any other gun. */

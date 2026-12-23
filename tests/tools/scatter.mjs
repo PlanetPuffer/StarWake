@@ -1,0 +1,122 @@
+// The scatter gun flown by scripted hands (tests/handskit.js) in ordinary solo sectors, for a change to its numbers: how
+// long a ship lives from your first hit, the share of your kills made under 150 and under 300, how hard the damage you
+// land is for its distance, and what the close kill's boost refill gives. The difficulty curve sees none of this.
+//
+//   node tests/tools/scatter.mjs [<src folder>] [--gun scatter,pulse] [--hands average,good] [--sectors 4,8,12]
+//     [--seeds 6] [--greedy] [--knife] [--set '{"base.refill":0.5}']
+//
+// `<src folder>`: another checkout's `src`, to compare (the hands stay this checkout's). Your gear is at the hands'
+// level, the hull is refilled each step, and the hands hold their trigger inside the gun's own reach (at most their 600).
+// `--greedy`: they also boost whenever the gauge lets them and the foe is past 150, to see whether the refill makes boost
+// free. `--knife`: the Interceptor with its Knife fighter perk instead of the Wayfarer. `--set` overrides the scatter's
+// numbers (`<part>.<stat>`, in memory only). Columns: seconds a kill (first hit to death), kills under 150 and under 300,
+// the mean distance your damage lands at, the mean of the falloff at those distances (this checkout's numbers, weighted
+// by damage: what the model's engagement distance stands for), seconds a sector, the share of the time boosting and
+// refills a minute.
+import { resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { HANDS, shooter } from '../handskit.js';
+import { DT } from '../simkit.js';
+import { createPrimary, falloffAt, primaryShot } from '../../src/sim/guns.js';
+import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
+
+const argv = process.argv.slice(2), opts = {}, rest = [];
+for (let i = 0; i < argv.length; i++) {
+  if (argv[i] === '--greedy' || argv[i] === '--knife') opts[argv[i].slice(2)] = true;
+  else if (argv[i].startsWith('--')) opts[argv[i].slice(2)] = argv[++i];
+  else rest.push(argv[i]);
+}
+const root = resolve(rest[0] ?? fileURLToPath(new URL('../../src', import.meta.url)));
+const load = (file) => import(pathToFileURL(`${root}/${file}`).href);
+const { createSim } = await load('sim/world.js');
+const { mergeLoadout } = await load('sim/loadout.js');
+const { createRun, sectorOptions } = await load('sim/run.js');
+const { shipStats, startingProgress } = await load('sim/progress.js');
+const { ITEMS } = await load('sim/arsenal.js');
+const { SOLO } = await load('sim/sectormix.js');
+for (const [k, v] of Object.entries(JSON.parse(opts.set ?? '{}'))) {
+  const [part, key] = k.split('.');
+  ITEMS.scatter[part][key] = v;
+}
+
+const list = (name, all) => (opts[name] ?? all).split(',');
+const SEEDS = Number(opts.seeds ?? 6), LIMIT = 420;
+
+/** A solo sector `n`, the Wayfarer (or the Interceptor with its Knife fighter) and `gun` at the hands' level. */
+function stage(hands, gun, n, seed) {
+  const level = HANDS[hands].level, ship = opts.knife ? 'interceptor' : 'wayfarer', item = (id) => ({ id, level });
+  const signature = opts.knife ? 'afterburner' : 'tractor';
+  const tracks = Object.fromEntries(['hull', 'engines', 'boost', signature, 'rate', 'range', 'damage'].map((t) => [t, level]));
+  const base = startingProgress(seed);
+  const stats = shipStats({ ...base, ship, fleet: { [ship]: { tracks, secondarySlots: 1, moduleSlots: 1 } }, mastery: opts.knife ? { interceptor: { points: 1e6, perks: ['a', 'b', 'b'] } } : {} }, ship);
+  const run = { ...createRun(seed, [], ship, null, {}, 0), planet: false, twist: null, boss: null, sector: n, mix: SOLO };
+  const sim = createSim({ ...sectorOptions(run), ship: stats, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item(gun), secondaries: [item('seeker')], shield: item('standard'), modules: [] }) });
+  return { sim, stats };
+}
+
+function fly(hands, gun, n, seed, out) {
+  const { sim, stats } = stage(hands, gun, n, seed), p = sim.player;
+  const shot = primaryShot(createPrimary(gun, HANDS[hands].level, { player: true }), TUNING_DEFAULTS, null, stats);
+  const pilot = shooter({ ...HANDS[hands], reach: Math.min(HANDS[hands].reach, shot.speed * shot.life) }, seed);
+  const known = new Map(); // ship → { hp, first }
+  const hp = (e) => e.dmg.hull + e.dmg.shield + (e.dmg.flesh ?? 0);
+  let t = 0, boosted = false;
+  for (let i = 0; i < Math.round(LIMIT / DT); i++) {
+    const c = pilot(sim);
+    if (opts.greedy) {
+      const near = p.target && p.target.flight.position.distanceTo(p.flight.position) < 150;
+      boosted = !near && (p.flight.boosting || p.flight.boost >= sim.playerParams.boostMinStart);
+      c.boost = c.boost || boosted;
+    }
+    for (const e of sim.enemies) if (e.alive && !e.friendly && !e.mount && !known.has(e)) known.set(e, { hp: hp(e), first: null });
+    const kills = sim.kills;
+    sim.step(DT, c);
+    for (const ev of sim.drainEvents()) if (ev.type === 'boostRefill') out.refills++;
+    p.dmg.hull = p.dmg.hullMax;
+    t += DT;
+    if (p.flight.boosting) out.boosting += DT;
+    for (const [e, k] of known) {
+      const now = e.alive ? hp(e) : 0, lost = k.hp - now;
+      k.hp = now;
+      if (lost <= 0) continue;
+      const d = e.flight.position.distanceTo(p.flight.position);
+      const yours = p.target === e && c.fire; // damage on the ship under your sights as you fire: yours
+      if (yours) {
+        k.first ??= t;
+        out.landed += lost;
+        out.distance += lost * d;
+        if (shot.falloff) out.factor += lost * falloffAt(shot.falloff, d);
+      }
+      if (!e.alive) {
+        if (sim.kills > kills && k.first !== null) {
+          out.kills++;
+          out.time += t - k.first;
+          if (d < 150) out.under150++;
+          if (d < 300) out.under300++;
+        }
+        known.delete(e);
+      }
+    }
+    if (sim.cleared) break;
+  }
+  out.seconds += t;
+  out.sectors++;
+}
+
+console.log(`${root}${opts.greedy ? ' (greedy boost)' : ''}${opts.knife ? ' (Interceptor, Knife fighter)' : ''}, ${SEEDS} seeds a sector`);
+console.log(`${'hands gun sector'.padEnd(24)}${'kills'.padStart(6)}${'s/kill'.padStart(8)}${'<150'.padStart(7)}${'<300'.padStart(7)}${'dist'.padStart(7)}${'falloff'.padStart(9)}${'s/sector'.padStart(10)}${'boost'.padStart(7)}${'refills/min'.padStart(13)}`);
+for (const hands of list('hands', 'average,good')) for (const gun of list('gun', 'scatter,pulse')) {
+  const all = {};
+  for (const n of list('sectors', '4,8,12').map(Number)) {
+    const out = { kills: 0, time: 0, under150: 0, under300: 0, landed: 0, distance: 0, factor: 0, seconds: 0, sectors: 0, boosting: 0, refills: 0 };
+    for (let seed = 1; seed <= SEEDS; seed++) fly(hands, gun, n, seed, out);
+    for (const [k, v] of Object.entries(out)) all[k] = (all[k] ?? 0) + v;
+    row(`${hands} ${gun} ${n}`, out);
+  }
+  row(`${hands} ${gun} all`, all);
+}
+
+function row(name, o) {
+  const pct = (v) => `${Math.round((100 * v) / o.kills)}%`;
+  console.log(`${name.padEnd(24)}${String(o.kills).padStart(6)}${(o.time / o.kills).toFixed(2).padStart(8)}${pct(o.under150).padStart(7)}${pct(o.under300).padStart(7)}${(o.distance / o.landed).toFixed(0).padStart(7)}${(o.factor ? (o.factor / o.landed).toFixed(3) : '-').padStart(9)}${(o.seconds / o.sectors).toFixed(0).padStart(10)}${`${Math.round((100 * o.boosting) / o.seconds)}%`.padStart(7)}${((60 * o.refills) / o.seconds).toFixed(1).padStart(13)}`);
+}

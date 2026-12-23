@@ -23,7 +23,7 @@ import { bossParts } from '../src/sim/bossparts.js';
 import { SQUAD, breaks } from '../src/sim/squad.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { FREE, SEAL_TIME } from '../src/sim/staying.js';
-import { SPRAY_BURN_KIND, createPrimary, primaryShot } from '../src/sim/guns.js';
+import { SPRAY_BURN_KIND, createPrimary, falloffAt, primaryShot } from '../src/sim/guns.js';
 import { kindOf, multiplier, sporeKind } from '../src/sim/matchups.js';
 import { ITEMS, statsFor } from '../src/sim/arsenal.js';
 import { FIGHTERS } from '../src/sim/abilities.js';
@@ -546,6 +546,12 @@ export const HUSK_DRAWS = 0.75;
 export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (fill / 2 + (over - fill)) / over);
 
 /**
+ * How far off the model takes your damage to land with a gun that falls off with distance (the scatter gun: the weapons
+ * design, §4): the sim's damage-weighted mean distance for scripted hands (`node tests/tools/scatter.mjs`: 122 to 150
+ * over sectors 4, 8 and 12, average and good hands), where almost none of its pellets can hit a ship from farther.
+ */
+export const ENGAGE = 140;
+/**
  * A Wayfarer with every level at `level` (the hull, engine and boost tracks, its Tractor, its primary and its shield)
  * and its gun tracks (fire rate, range, damage) at `guns`, flying for `side` (null: none, the curve's own pilots) with
  * `primary` (the curve's own: the pulse blasters), `shield` (the standard) and `secondary` (the seeker): its primary's
@@ -559,14 +565,15 @@ export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (
  * `ability`, the side ability fitted at `level` (none unless given: see the abilities' model above), as `{ id, st, duty,
  * cycle }` (its numbers, the share of its cycle it runs, and its cycle).
  */
-export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, ship: flown = 'wayfarer' } = {}) {
+export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, ship: flown = 'wayfarer', flat = false } = {}) {
   const tracks = { hull: level, engines: level, boost: level, [SHIPS[flown].signature]: level, rate: guns, range: guns, damage: guns };
   const ship = shipStats({ ship: flown, shipSeed: 0, fleet: { [flown]: { tracks, secondarySlots: 1, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
-  const gun = createPrimary(primary, level), kind = kindOf(primary);
+  const gun = createPrimary(primary, level, { player: !flat }), kind = kindOf(primary);
   const dpsAt = (r) => {
     gun.ramp = r;
     const shot = primaryShot(gun, TUNING_DEFAULTS, null, ship);
-    return (shot.damage * shot.pellets * ship.kinds[kind]) / shot.period;
+    const far = shot.falloff ? falloffAt(shot.falloff, ENGAGE) : 1; // a gun that falls off is rated where you fire it from
+    return (shot.damage * far * shot.pellets * ship.kinds[kind]) / shot.period;
   };
   const fill = gun.stats.focusTime ?? gun.stats.spinUp;
   const sh = shieldFor({ id: shield, level }, TUNING_DEFAULTS), capacity = sh.capacity * ship.shield;

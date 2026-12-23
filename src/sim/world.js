@@ -2098,7 +2098,7 @@ export function createSim({
    */
   function armLoadout(hull, slot) {
     const { primary, secondarySlots, secondaries, shield } = sim.loadout;
-    player.primary = createPrimary(primary.id, primary.level);
+    player.primary = createPrimary(primary.id, primary.level, { player: true });
     const s = shieldFor(shield, tuning);
     s.capacity *= ship.shield;
     player.shield = s;
@@ -7767,7 +7767,7 @@ export function createSim({
     _w.copy(dir).multiplyScalar(shot.speed).add(player.flight.velocity);
     return sim.projectiles.spawn({
       pos, vel: _w, damage: shot.damage, owner: 'player', life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
-      damageKind: shot.damageKind, target: player.target, turn: shot.turn, seek: shot.seek,
+      damageKind: shot.damageKind, target: player.target, turn: shot.turn, seek: shot.seek, falloff: shot.falloff, muzzle: shot.speed,
     });
   }
 
@@ -8738,7 +8738,9 @@ export function createSim({
         if (b.burst > 0) emit({ type: 'burst', kind: 'flak', pos: _v.clone(), radius: b.burst, by: b.source });
         const yours = b.kind === 'spray' && b.owner === 'player'; // your droplets, not one a mirror plate turned back
         const was = yours ? layersOf(ship) : 0;
+        const body = ship.mount?.host ?? ship, stood = body.alive;
         hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source);
+        if (b.falloff && stood && !body.alive && b.flown < b.falloff.refill) refillBoost(b.falloff.refillShare); // a close kill: a ship, not a part
         if (yours && ship.alive && layersOf(ship) < was) sprayBurn(ship); // what a droplet hurt burns
         if (wall(ship) || --b.pierce <= 0) { // a ringfort's ring stops even a slug that would pierce on
           sim.projectiles.kill(b);
@@ -8768,6 +8770,14 @@ export function createSim({
       if (!rock) return;
       hitObstacle(rock, b.damage, b.owner === 'player', b.damageKind, b.prev.clone().lerp(b.pos, stopT));
     });
+  }
+
+  /** A close scatter kill gives back `share` of your boost (the weapons design, §2), with a cue on the gauge. */
+  function refillBoost(share) {
+    const f = player.flight;
+    if (!player.alive || f.boost >= playerParams.boostMax) return;
+    f.boost = Math.min(playerParams.boostMax, f.boost + share * playerParams.boostMax);
+    emit({ type: 'boostRefill' });
   }
 
   /**

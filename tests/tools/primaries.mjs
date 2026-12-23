@@ -11,6 +11,7 @@
 // between them; a boss-less sector's clear over its boss version's; the gunned and upgrades floors as multiples of the
 // reference), whether every band holds, its gain over the pulse blasters in sector 12, and, for a side in
 // curvekit.js PRIMARY_ENVELOPE, whether each figure sits no worse than the scatter gun's or the rail driver's. With
+// --flat: the scatter gun as it was before its falloff (the envelope's). With
 // --squad, also the worst over squadbands.js's squadron mates (every count of places and mix, with and without your
 // capital). tests/curve.test.js and tests/curvesquad-*.test.js stay the authority.
 import { ITEMS, PRIMARY_IDS } from '../../src/sim/arsenal.js';
@@ -24,7 +25,7 @@ import {
   overBoss, pilot, rankFor, sectorWaves,
 } from '../curvekit.js';
 
-const args = process.argv.slice(2), squads = args.includes('--squad'), [json, only] = args.filter((a) => a !== '--squad');
+const args = process.argv.slice(2), squads = args.includes('--squad'), flat = args.includes('--flat'), [json, only] = args.filter((a) => !a.startsWith('--'));
 for (const [id, o] of Object.entries(JSON.parse(json ?? '{}'))) for (const [k, v] of Object.entries(o)) {
   const [part, key] = k.split('.');
   ITEMS[id][part][key] = v;
@@ -59,9 +60,9 @@ const squadsOf = (wing) => [
 ];
 
 /** The worst of each band figure for `primary` flown for `side` over `places` (`[[label, held, mates]]`), at `rank`. */
-function figures(side, primary, rank, places) {
+function figures(side, primary, rank, places, fit = {}) {
   const lift = rankPerks(rank).allyElites;
-  const stock = pilot(1, 1, side, primary), maxed = pilot(5, 1, side, primary), gunned = pilot(5, 5, side, primary);
+  const stock = pilot(1, 1, side, primary, fit), maxed = pilot(5, 1, side, primary, fit), gunned = pilot(5, 5, side, primary, fit);
   const worst = { attrition: [0], killTime: [0], step: [0], into: [0], back: [0], clear: [0] }, least = { gunned: [Infinity], upgrades: [Infinity] };
   const up = (o, k, v, where) => { if (v > o[k][0]) o[k] = [v, where]; };
   const down = (o, k, v, where) => { if (v < o[k][0]) o[k] = [v, where]; };
@@ -91,18 +92,18 @@ const line = ({ worst, least }) => [
   ...Object.entries(worst).map(([k, [v, where]]) => `${k} ${v.toFixed(3)} (${where})`),
   ...Object.entries(least).map(([k, [v, where]]) => `${k} ${v.toFixed(3)} (${where})`),
 ].join('\n    ');
-const gainOf = (side, primary) => armedCost(12, pilot(5, 1, side)).attrition / armedCost(12, pilot(5, 1, side, primary)).attrition;
+const gainOf = (side, primary, fit) => armedCost(12, pilot(5, 1, side)).attrition / armedCost(12, pilot(5, 1, side, primary, fit)).attrition;
 
 console.log('Each figure a share of its band: a ceiling over 1, or a floor under 1, breaks.');
 for (const primary of guns) {
   const rank = rankFor([primary]);
   for (const side of PLAYABLE_SIDES) {
     const places = territoriesOf(side).map((held) => [name(held), held, []]);
-    const own = figures(side, primary, rank, places);
+    const own = figures(side, primary, rank, places, { flat });
     const held = PRIMARY_FITS[side].includes(primary) ? 'held to every band' : PRIMARY_ENVELOPE[side].includes(primary) ? 'held to the envelope' : 'not held';
-    console.log(`${primary} for the ${side} at rank ${rank} (${held}): gain ×${gainOf(side, primary).toFixed(4)}, ${own.holds ? 'every band holds' : 'a band BREAKS'}\n    ${line(own)}`);
+    console.log(`${primary} for the ${side} at rank ${rank} (${held}): gain ×${gainOf(side, primary, { flat }).toFixed(4)}, ${own.holds ? 'every band holds' : 'a band BREAKS'}\n    ${line(own)}`);
     if (PRIMARY_ENVELOPE[side].includes(primary)) {
-      const a = figures(side, 'scatter', rank, places), b = figures(side, 'rail', rank, places);
+      const a = figures(side, 'scatter', rank, places, { flat: true }), b = figures(side, 'rail', rank, places); // the envelope's scatter: flat, as before its falloff
       const outside = [
         ...Object.keys(own.worst).filter((k) => own.worst[k][0] > Math.max(a.worst[k][0], b.worst[k][0]) + 1e-9),
         ...Object.keys(own.least).filter((k) => own.least[k][0] < Math.min(a.least[k][0], b.least[k][0]) - 1e-9),

@@ -41,7 +41,8 @@ test('the lance at level 3 sits halfway: 510 damage, 0.95 s to charge, 1.25 s mo
 // Arsenal II: primaries, shields and modules (plan docs/superpowers/plans/2026-11-19-arsenal-2.md, Task 1).
 const SPEC_II = {
   pulse: [{ rate: 8, damage: 10 }, { rate: 12, damage: 16 }],
-  scatter: [{ pellets: 8, cone: 5, rate: 2.2, damage: 6, range: 300 }, { rate: 3, damage: 9 }],
+  // docs/superpowers/specs/2026-12-10-weapons-nightjar-design.md §2
+  scatter: [{ pellets: 8, cone: 5, rate: 2.2, damage: 6, range: 300, close: 6.8, closeTo: 150, longRange: 400, longShare: 0.5, refill: 1 }, { rate: 3, damage: 9, close: 12 }],
   rail: [{ rate: 1.4, damage: 55, pierce: 2 }, { rate: 2, damage: 90, pierce: 4 }],
   // docs/superpowers/specs/2026-12-07-new-primaries-design.md §2
   needlegun: [{ rate: 12, damage: 6.9, turn: 0.6, speed: 480, range: 420, seekCone: 25 }, { rate: 16, damage: 12.4, turn: 0.9 }],

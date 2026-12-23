@@ -862,8 +862,9 @@ function bandFigures({ held, of, fin, g, gf }) {
 for (const [side, ids] of Object.entries(PRIMARY_ENVELOPE)) for (const primary of ids) {
   test(`the ${ITEMS[primary].name} for the ${SIDES[side].short} at rank ${rankFor([primary])} is never further outside a band than the scatter gun or the rail driver, in every territory`, (t) => {
     const rank = rankFor([primary]), rowsOf = (gun) => {
+      const flat = { flat: true }; // the envelope stays at the scatter gun's flat figures: a stronger one loosens nothing
       const lift = rankPerks(rank).allyElites, regulars = regularsAt(rank);
-      const stock = pilot(1, 1, side, gun), maxed = pilot(5, 1, side, gun), gunned = pilot(5, 5, side, gun);
+      const stock = pilot(1, 1, side, gun, flat), maxed = pilot(5, 1, side, gun, flat), gunned = pilot(5, 5, side, gun, flat);
       return territoriesOf(side).map((held) => {
         const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, regulars), maxed: armedCost(s, maxed, h, lift, regulars) }));
         return bandFigures({ held, of: shaped(held), fin: shaped(finaleOf(held)), g: armedCost(12, gunned, held, lift, regulars), gf: armedCost(12, gunned, finaleOf(held), lift, regulars) });
@@ -931,7 +932,7 @@ for (const [finale, shape] of SHAPE_NAMES) test(`each new primary held to the ba
 
 test("the model takes the Needle gun at its damage a second, as every gun: its homing earns nothing there", () => {
   const raw = (id) => statsFor(id, 5).rate * statsFor(id, 5).damage;
-  const needle = pilot(5, 1, 'hegemony', 'needlegun'), scatter = pilot(5, 1, 'hegemony', 'scatter');
+  const needle = pilot(5, 1, 'hegemony', 'needlegun'), scatter = pilot(5, 1, 'hegemony', 'scatter', { flat: true }); // no falloff to rate
   assert.equal(needle.kind, 'kinetic');
   assert.ok(Math.abs(needle.dps / raw('needlegun') - scatter.dps / (raw('scatter') * statsFor('scatter', 5).pellets)) < 1e-9);
   assert.equal(needle.ramp, null);

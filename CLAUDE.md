@@ -21,6 +21,9 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/primaries.mjs ['<overrides>'] ['<ids>'] [--squad]`: the new common primaries for each playable side
   at their rank, the worst of each band figure and where, their gain and the envelope check, in a minute or two, for
   tuning their numbers (see that file); `tests/curve.test.js` stays the authority.
+- `node tests/tools/scatter.mjs [<src folder>] [--gun scatter,pulse] [--hands average,good] [--sectors 4,8,12] [--seeds n]
+  [--greedy] [--knife] [--set '<json>']`: the scatter gun flown by scripted hands in ordinary sectors: seconds a kill, the
+  share of kills under 150 and 300, the distance your damage lands at and the boost refill's use (see that file).
 - `node tests/tools/sideships.mjs ['<overrides>'] [parity|bands|ships|rank6|sim]`: the side ships against the difficulty
   model in seconds, and (`sim`) the Shepherd beside the Wayfarer flown by scripted hands in waves, squadron sectors, bosses
   and duels, with the pack's share of the damage (see that file); `tests/curve.test.js` stays the authority.
@@ -72,7 +75,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
   screenshots of a game state (title, dock, flight, reaver, needle, boss, braced, carrier, dreadnought, leviathan, ironmaw-dark, ironmaw-red, ironmaw-bright, prism-dark, prism-red, prism-bright, route, planet, planet-down,
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull,
-  ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, readfight, fleetwar, targeting, ground-lit, citylook, citylife, ovarch, ovarchburst, ovarchline, minefield, messages, radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic, capital-doors, flights, duel) into the gitignored `shots/`, from the installed Chrome (`CHROME`
+  ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, readfight, fleetwar, targeting, ground-lit, citylook, citylife, ovarch, ovarchburst, ovarchline, minefield, messages, radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, scatter, capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic, capital-doors, flights, duel) into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
