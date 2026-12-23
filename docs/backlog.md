@@ -1888,3 +1888,9 @@ it), and add new deferred findings here in the PR that defers them.
 - No ceiling on the strafer's hull a minute against this boss (the leviathan has 900); a muted player facing away gets
   no warning of a burst.
 - The sac's vein arcs (top, underside, sides) do not match the wall's quarters (before, behind, sides).
+
+## Boss offence PR 5 (the ringfort, damage past sector 6)
+
+- No ceiling on the strafer's hull a minute but the leviathan's; see the spec's "Built: PR 5" for what each would need.
+- `bossfights.mjs --share` scales every hit, the fighters' too: a rough stand-in for dodging, not a dodging pilot.
+- The radar does not show mines, so a creeping one behind you is told by sound and sparks alone.

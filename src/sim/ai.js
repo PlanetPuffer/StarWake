@@ -474,7 +474,7 @@ export const TENDER_TELL = 1;    // …its rack light lit over the last this man
 export const FORT_TURN = (3 * Math.PI) / 180; // a ringfort holding station turns this fast (radians a second)…
 const FORT_FIRST_SOW = 2;        // …and in the phase that sows, its core sows its first shell this long into it…
 export const FORT_TELL = 1;      // …glowing over the last this many seconds before each…
-export const FORT_MINES = 12;    // …while fewer than this many of its own are live
+export const FORT_MINES = 18;    // …while fewer than this many of its own are live
 export const FORT_PULSE = 3;     // with the player inside its radius, its core sends a jelly's shock ring this often (glowing over the last FORT_TELL first)
 /**
  * A ringfort core's flak cannon: a shell every `every` seconds (times its phase's `fire`), its muzzle glowing over
@@ -482,7 +482,7 @@ export const FORT_PULSE = 3;     // with the player inside its radius, its core 
  * `reach` out, hurting all in its `blast` (`damage` times the damage scale) or bursting beside the player within its
  * `fuse` first.
  */
-export const CORE_FLAK = Object.freeze({ every: 3, tell: 0.8, speed: 200, reach: 650, blast: 28, fuse: 10, damage: 6 });
+export const CORE_FLAK = Object.freeze({ every: 3, tell: 0.8, speed: 200, reach: 650, blast: 28, fuse: 10, damage: 11 });
 const FLAK_FIRST = 3; // a carrier's hull flak first speaks this long after it arrives
 /**
  * A carrier's hull flak: a shell from one of the four guns on its hull (every its phase's `flak`) at a player at most

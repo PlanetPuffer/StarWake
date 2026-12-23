@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FIGHT_SECTORS, averaged } from './fightkit.js';
 import { RAIL } from '../src/sim/ai.js';
-import { difficulty } from '../src/sim/run.js';
+import { bossGrowth, difficulty } from '../src/sim/run.js';
 
 const PHASES = [1, 2, 3];
 const runs = {};
@@ -25,7 +25,7 @@ test('the table', () => {
   const rows = [];
   for (const pilot of ['strafer', 'close', 'ace']) for (const phase of PHASES) {
     const r = of(pilot, phase);
-    rows.push(`${pilot.padEnd(7)} ${phase}  taken ${r.taken.toFixed(0).padStart(4)}  hull ${r.hull.toFixed(0).padStart(4)}  rails ${r.railed.toFixed(1)}/${r.rails.toFixed(1)}  other ${(r.taken - r.railed * RAIL.damage * difficulty(FIGHT_SECTORS.ironmaw).damage).toFixed(0).padStart(4)}  bolts ${r.bolts.toFixed(1).padStart(5)}  spits ${r.spits.toFixed(1).padStart(4)}  blades ${r.bladed.toFixed(1)}/${r.blades.toFixed(1)}  saws ${r.sawed.toFixed(1)}  slams ${r.slammed.toFixed(1)}/${r.slams.toFixed(1)}`);
+    rows.push(`${pilot.padEnd(7)} ${phase}  taken ${r.taken.toFixed(0).padStart(4)}  hull ${r.hull.toFixed(0).padStart(4)}  rails ${r.railed.toFixed(1)}/${r.rails.toFixed(1)}  other ${(r.taken - r.railed * RAIL.damage * difficulty(FIGHT_SECTORS.ironmaw).damage * bossGrowth(FIGHT_SECTORS.ironmaw)).toFixed(0).padStart(4)}  bolts ${r.bolts.toFixed(1).padStart(5)}  spits ${r.spits.toFixed(1).padStart(4)}  blades ${r.bladed.toFixed(1)}/${r.blades.toFixed(1)}  saws ${r.sawed.toFixed(1)}  slams ${r.slammed.toFixed(1)}/${r.slams.toFixed(1)}`);
   }
   for (const banks of ['half', 'all']) for (const phase of PHASES) {
     const r = of('strafer', phase, banks);

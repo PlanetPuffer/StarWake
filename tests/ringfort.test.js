@@ -4,7 +4,7 @@ import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
-import { ARRIVE_TIME, BOSS_DELAY, BREATHER, FORT_SHELL, FORT_SOW, createSim } from '../src/sim/world.js';
+import { ARRIVE_TIME, BOSS_DELAY, BREATHER, ENEMY_MINE, FORT_SHELL, FORT_SOW, createSim } from '../src/sim/world.js';
 import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEARS, solidContact, createMount, hullGap, hullOf, hullPoint, phaseOf, pin, shipHit } from '../src/sim/boss.js';
 import { CORE_FLAK, FORT_MINES, FORT_PULSE, FORT_TELL, FORT_TURN, ROLE_STATS, aiControls, cannonGlow, targetable } from '../src/sim/ai.js';
 import { ON_AIM, barrel, gunPoint } from '../src/sim/pivots.js';
@@ -869,4 +869,124 @@ test('the ringfort fight ends: a pilot that shoots the pylons, then the core, br
     assert.ok(opened, `seed ${seed}: the ringfort still stands`);
     assert.equal(sim.enemies.filter((e) => e.alive && e.mount).length, 0, 'its parts go with it');
   }
+});
+
+// ---------- the last phase's mines (boss offence design, §4) ----------
+
+/** Its live mines, and one sown by the core now (the player still, far off). */
+const fortMines = (sim, boss) => { const out = []; sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === boss.id) out.push(o); }); return out; };
+function sown(seed) {
+  const { sim, boss } = fortArena({ seed, at: new Vector3(0, 0, -600) });
+  sim.invincible = true;
+  boss.phase = 3;
+  boss.ai.timer = 0;
+  boss.ai.cannon = boss.ai.pulse = 1e9;
+  const still = () => { sim.player.flight.velocity.set(0, 0, 0); return controls(sim); };
+  return { sim, boss, still };
+}
+
+test('the last phase sows shells of 9, up to 18 of its own live', () => {
+  assert.equal(FORT_SOW, 9);
+  assert.equal(FORT_MINES, 18);
+  const { sim, boss, still } = sown(5);
+  let most = 0;
+  steps(sim, 30, () => { most = Math.max(most, fortMines(sim, boss).length); return still(); });
+  assert.equal(most, 18);
+});
+
+test("the ringfort's mines are half as large again in body, trigger and blast, at the same damage; a tender's is as it was", () => {
+  const { sim, boss, still } = sown(5);
+  steps(sim, 0.1, still);
+  const m = fortMines(sim, boss)[0];
+  assert.deepEqual([m.blast, m.fuse, m.size], [ENEMY_MINE.blast * 1.5, ENEMY_MINE.fuse * 1.5, 1.5]);
+  assert.equal(m.damage, ENEMY_MINE.damage * sim.difficulty.damage);
+  const tender = sim.spawnEnemy('tender', new Vector3(400, 0, 0));
+  steps(sim, 8, still);
+  const t = fortMines(sim, tender)[0];
+  assert.deepEqual([t.blast, t.fuse, t.size, t.creep], [ENEMY_MINE.blast, ENEMY_MINE.fuse, 1, 0]);
+});
+
+test("the ringfort's mine reaches its place in half the time of another's", () => {
+  const { sim, boss, still } = sown(5);
+  steps(sim, 0.1, still);
+  const m = fortMines(sim, boss)[0], from = boss.flight.position.clone();
+  const at = [];
+  steps(sim, 6, () => { at.push(m.pos.distanceTo(from)); return still(); });
+  const end = at.at(-1);
+  const half = at.findIndex((d) => d >= end / 2) * DT + 0.1; // another's covers half its way in a second
+  assert.ok(Math.abs(half - 0.5) < 0.1, `half way after ${half.toFixed(2)} s`);
+});
+
+/** A mine of the ringfort's at rest, its launch spent, and the player put `gap` from it (off its hull). */
+function resting(gap) {
+  const { sim, boss, still } = sown(5);
+  steps(sim, 0.1, still);
+  boss.ai.timer = 1e9;
+  steps(sim, 6, still);
+  const all = fortMines(sim, boss), m = all[0];
+  for (const o of all) if (o !== m) sim.ordnance.kill(o);
+  const p = sim.player.flight;
+  p.position.copy(m.pos).add(new Vector3(0, gap + sim.player.radius * 0.9, 0));
+  const hold = () => { p.velocity.set(0, 0, 0); return controls(sim, { throttle: -1 }); };
+  return { sim, boss, m, hold };
+}
+
+test('a mine at rest creeps at about 12 toward a ship within three times its trigger reach, and no further off', () => {
+  const near = resting(ENEMY_MINE.fuse * 1.5 * 3 - 4), was = near.m.pos.clone();
+  const events = steps(near.sim, 1, near.hold);
+  assert.ok(Math.abs(near.m.pos.distanceTo(was) - 12) < 1, `${near.m.pos.distanceTo(was).toFixed(1)} in a second`);
+  assert.ok(near.m.pos.distanceTo(near.sim.player.flight.position) < was.distanceTo(near.sim.player.flight.position) - 11);
+  assert.equal(events.filter((e) => e.type === 'mineArm').length, 1, 'it says once that it has woken');
+  const far = resting(ENEMY_MINE.fuse * 1.5 * 3 + 6), stood = far.m.pos.clone();
+  steps(far.sim, 1, far.hold);
+  assert.ok(far.m.pos.distanceTo(stood) < 0.5);
+});
+
+test('a mine does not creep after a ship it cannot see', () => {
+  const near = resting(40), was = near.m.pos.clone();
+  steps(near.sim, 0.2, () => { near.sim.player.modules = [{ id: 'cloak', active: 9 }]; return near.hold(); });
+  assert.ok(near.sim.player.unseen);
+  assert.ok(near.m.pos.distanceTo(was) < 0.5);
+});
+
+test("a creeping mine closes on a ship that lingers and goes off on it", () => {
+  const near = resting(45);
+  near.sim.invincible = false;
+  const before = near.sim.player.dmg.hull;
+  steps(near.sim, 4, near.hold);
+  assert.ok(!near.m.active && near.sim.player.dmg.hull < before);
+});
+
+test("a tender's mine never moves once it rests", () => {
+  const sim = arena({}, {}, 5);
+  const tender = sim.spawnEnemy('tender', new Vector3(0, 0, -900));
+  let m = null;
+  steps(sim, 20);
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === tender.id && !m) m = o; });
+  const was = m.pos.clone();
+  sim.player.flight.position.copy(m.pos).add(new Vector3(0, 30, 0));
+  steps(sim, 1, () => { sim.player.flight.velocity.set(0, 0, 0); return controls(sim, { throttle: -1 }); });
+  assert.ok(m.pos.distanceTo(was) < 0.1);
+});
+
+test("the bigger mine is shot from further off its middle", () => {
+  const { sim, m, hold } = resting(500);
+  const bolt = sim.projectiles.spawn({ pos: m.pos.clone().add(new Vector3(-6, 2.9, 0)), vel: new Vector3(600, 0, 0), damage: 1, owner: 'player', life: 1, radius: 0.3 });
+  assert.ok(bolt);
+  steps(sim, DT * 2, hold);
+  assert.ok(!m.active, 'a bolt 2.9 off its middle meets it');
+});
+
+test("the ringfort's mines die with it", () => {
+  const { sim, boss, still } = sown(5);
+  steps(sim, 1, still);
+  assert.ok(fortMines(sim, boss).length > 0);
+  for (const p of boss.parts) p.alive = false;
+  boss.dmg.shield = 0;
+  boss.dmg.hull = 0.5;
+  boss.dmg.staying.marks = [];
+  sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new Vector3(0, 60, 0)), vel: new Vector3(0, -600, 0), damage: 500, owner: 'player', life: 1, radius: 1 });
+  steps(sim, 0.2, still);
+  assert.equal(boss.alive, false);
+  assert.equal(fortMines(sim, boss).length, 0);
 });

@@ -40,6 +40,7 @@ const FLASH_PERIOD = 0.9;       // an armed mine flashes full for FLASH_ON s of 
 const FLASH_ON = 0.15;
 const FLASH_REST = 0.35;
 const FLASH_STAGGER = 0.29;     // s between neighbouring slots' flashes, so a field does not flash in step
+const CREEP_BEAT = 2;           // a mine that has woken to creep after a ship flashes this many times as often
 const EGG = new THREE.Color(1.0, 0.75, 0.3).multiplyScalar(2.2); // an ovarch's egg glows as it flies, pulsing
 const GLOB = ACID.clone().multiplyScalar(0.8); // an acid glob (a leviathan's, an ovarch's lob), wobbling as it flies
 const POD = new THREE.Color(0.9, 0.35, 1.0).multiplyScalar(1.6); // your spore pod: a mauve sac, pulsing as it flies…
@@ -314,9 +315,9 @@ export function createOrdnanceView(scene, effects, max) {
         if (o.kind === 'mine') {
           const look = MINE_LOOKS[o.owner];
           axis.set(Math.sin(o.index), 2, Math.cos(o.index)).normalize();
-          m.compose(o.pos, q.setFromAxisAngle(axis, time * MINE_TURN + o.index), s.setScalar(1));
+          m.compose(o.pos, q.setFromAxisAngle(axis, time * MINE_TURN + o.index), s.setScalar(o.size));
           mines.setMatrixAt(nn, m);
-          mines.setColorAt(nn, o.arm <= 0 ? tint.copy(look.armed).multiplyScalar(mineFlash(time, o.index)) : look.arming);
+          mines.setColorAt(nn, o.arm <= 0 ? tint.copy(look.armed).multiplyScalar(mineFlash(o.woke ? time * CREEP_BEAT : time, o.index)) : look.arming);
           nn++;
           return;
         }

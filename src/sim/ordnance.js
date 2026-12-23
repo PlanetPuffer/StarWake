@@ -34,6 +34,7 @@ export function createOrdnance(max = 160) {
     source: -1, // the id of the ship that made it (a mortar's mines, an enemy's missiles and flak); -1: none (a dropped mine)
     side: null, // the side it was fired for (see world.js firesFor): an enemy's hurts its rivals (foesOf); null: a fenced one's, your side only
     out: 0, curve: 0, axis: new Vector3(), // a blade's: seconds left flying out, its path turning `curve` rad/s about `axis`
+    drag: MINE_DRAG, creep: 0, size: 1, woke: false, // a mine's: the share of its speed it keeps a second; a ringfort's creeps (see the world's fuseMine) and is bigger; whether it has said it is creeping
     puff: 0, // a leviathan's glob's: how big the puff of acid it bursts into is (see the world's splashAcid)
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
@@ -110,6 +111,10 @@ export function createOrdnance(max = 160) {
       s.axis.copy(spec.axis ?? Z0);
       s.linger = spec.linger ?? 0;
       s.puff = spec.puff ?? 0;
+      s.drag = spec.drag ?? MINE_DRAG;
+      s.creep = spec.creep ?? 0;
+      s.size = spec.size ?? 1;
+      s.woke = false;
       api.activeCount++;
       return s;
     },
@@ -132,7 +137,7 @@ export function createOrdnance(max = 160) {
         }
         if (s.kind === 'missile') home(s, dt);
         else if (s.kind === 'blade') steerBlade(s, dt);
-        else if (s.kind === 'mine' || s.kind === 'egg') s.vel.multiplyScalar(MINE_DRAG ** dt);
+        else if (s.kind === 'mine' || s.kind === 'egg') s.vel.multiplyScalar(s.drag ** dt);
         const arming = s.arm > 0;
         s.arm = Math.max(0, s.arm - dt);
         s.justArmed = arming && s.arm === 0; // true for the one step it arms on

@@ -340,7 +340,8 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   4. The main batteries firing the broadsides (below; full).
   5. *(Honest targeting on big enemies is built.)*
   6. Boss offence PRs 2 to 5 (its spec; full), in the order the boss presence spec (below) sets. PR 1, the carrier, is
-     built (`carrier-course`).
+     built (`carrier-course`); PRs 2 (the leviathan), 3 and 4 (the ovarch) are built, and PR 5,
+     the ringfort and boss damage past sector 6, is built (`ringfort-offence`).
   7. *(Rival flights PR 3 is built, the rival-survival PR.)* The weapons and Nightjar PRs (spec approved); then the rest below.
   The other backlog bugs of 2026-12-10 are fixed: the Reaver's size (the reaver-size PR), and the Bloom pilot's empty
   Encounters pilots, the capital previews and the carrier and dreadnought called capital ships (encounters-fixes).
@@ -399,7 +400,8 @@ focus (the owner may reorder them):
   boss presence spec's course, below). **Its PR 3, the ovarch's body, is built** (`ovarch-body`): redrawn and about
   as large as the carrier, sized by one dial, no attack changed; **the size is the owner's pick** (built at 2.1; 1.6 and
   2.5 measured too). **Its PR 4, its attacks, is built** (`ovarch-attacks`): the burst with its gaps and marks, and the
-  stream from phase 2; a pilot who never dodges now sometimes dies. PR 5 is next.
+  stream from phase 2; a pilot who never dodges now sometimes dies. **Its PR 5 is built** (`ringfort-offence`): the
+  ringfort's mines and boss damage past sector 6. Open with the owner: the Ironmaw past sector 12 (see its "Built: PR 5").
 - **Boss presence: bosses that fly with weight and last like bosses** (`2026-12-21-boss-presence-design.md`): **approved
   by the owner on 2026-12-21**, with about 15% more hull for the carrier. From the owner's play of 2026-12-21. A fully fitted ship downs a carrier in
   3 to 9 s and most others in under 20; the owner wants **30 to 60 s, by loadout** (2026-12-21). The hull hardens under
@@ -524,6 +526,9 @@ New from the session of 2026-12-08 to 2026-12-11 (none blocks the queue):
   within 250 of its hull; the ringfort's "faster" mines arrive sooner and then creep toward a ship that lingers;
   working the ovarch's glands also kills it sooner. And the new per-boss fight bands (150 a minute averaged, 60 in
   every phase, the ace at most 15) are the owner's to set.
+- **Boss damage past sector 6, to decide** (boss offence "Built: PR 5"): the Ironmaw past sector 12 against a pilot who
+  dodges only some of it; the ringfort's flak raised from 6 to 11 to meet the fight bands; whether the other bosses
+  get the leviathan's 900-a-minute ceiling.
 - **Weapons and the Nightjar, to confirm with the spec** (its "For the owner"): wingmen's fire does not profit from
   a breach and a wingman's missile does not chain; the Nightjar's cloak module comes off it; the automatic cloak makes
   it harder to hit as well as harder-hitting; the scatter gun may not get its whole buff if the three checks it is

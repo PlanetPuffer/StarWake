@@ -100,7 +100,7 @@ test('the ordnance view draws mines as one solid instanced mesh, held at the min
   assert.ok(mesh.isInstancedMesh);
   assert.equal(mesh.material.blending, THREE.NormalBlending, 'no additive halo');
   assert.equal(mesh.material.vertexColors, true);
-  const o = { kind: 'mine', pos: new THREE.Vector3(10, 20, 30), arm: 0, owner: 'enemy', index: 0 };
+  const o = { kind: 'mine', pos: new THREE.Vector3(10, 20, 30), arm: 0, owner: 'enemy', index: 0, size: 1, woke: false };
   const ordnance = { forEachActive: (fn) => fn(o) };
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
   const c = new THREE.Color();
@@ -114,6 +114,15 @@ test('the ordnance view draws mines as one solid instanced mesh, held at the min
     mesh.getColorAt(0, c);
     assert.ok(near(c, MINE_LOOKS.enemy.armed.clone().multiplyScalar(mineFlash(time, 0))), `at ${time}: the armed flash`);
   }
+  o.size = 1.5; // a ringfort's
+  view.sync(ordnance, 0);
+  mesh.getMatrixAt(0, m);
+  m.decompose(p, q, s);
+  assert.ok(Math.abs(s.x - 1.5) < 1e-5, 'half as large again');
+  o.woke = true; // creeping after a ship: it flashes twice as often
+  view.sync(ordnance, 0.45);
+  mesh.getColorAt(0, c);
+  assert.ok(near(c, MINE_LOOKS.enemy.armed.clone().multiplyScalar(mineFlash(0.9, 0))), 'the quicker beat');
   o.arm = 1;
   view.sync(ordnance, 0.5);
   mesh.getColorAt(0, c);
