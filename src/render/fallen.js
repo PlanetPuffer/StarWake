@@ -13,9 +13,9 @@ const PIECES = 2;                  // the largest chunks of each that stay…
 const GAP = 0.25;                  // …this share further apart than they were
 const SPIN = [0.02, 0.08];         // it turns this slowly (rad/s)
 const RENT = 3.5;                  // its plate's glowing rents, one to a few cells this wide (units)
-const SPOTS = 10;                  // it burns at this many places on its hull…
-const FLAMES = 5;                  // …this many licks a second…
-const FIRE = new THREE.Color(2.2, 0.75, 0.16);
+const SPOTS = 6;                   // it burns at this many places on its hull…
+const FLAMES = 14;                 // …this many licks a second, small and close, so they read as fire and not as lamps…
+const FIRE = new THREE.Color(1.7, 0.42, 0.06);
 const SMOKE = 1.5;                 // …and gives this many puffs a second
 const SMOKE_LIFE = 3.2;
 
@@ -90,7 +90,7 @@ export function createFallen(group, effects) {
         mesh.scale.setScalar(scale);
         if (!effects.room()) continue;
         f.flames += FLAMES * dt;
-        for (; f.flames >= 1; f.flames--) effects.flame(spot(f), FIRE, f.size * (0.3 + 0.4 * Math.random()) * scale, 0.45);
+        for (; f.flames >= 1; f.flames--) effects.flame(spot(f), FIRE, f.size * (0.1 + 0.22 * Math.random()) * scale, 0.5);
         f.smoke += SMOKE * dt;
         for (; f.smoke >= 1; f.smoke--) effects.damageSmoke(spot(f), f.size * 0.4 * scale, SMOKE_LIFE, 'black');
       }

@@ -2996,6 +2996,7 @@ const IN_LANES = (t, eye, at, hud = false) => ({ call: `(() => {
     sw.advance(v.t >= ${t} - 1e-6 ? 0 : 1 / 60);
   }
   for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', ${hud} ? '' : 'none');
+  for (const el of document.querySelectorAll('.lock-warn')) el.style.animation = 'none'; // held lit, not caught mid-blink
   return 'lanes at ' + v.t.toFixed(2);
 })()` });
 const LANE_EYES = {
@@ -3016,16 +3017,15 @@ const BROADSIDE_SHOTS = (design, sky, quality = 'high') => [
 const HUD_OFF = { call: `(() => { for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none'); return 'ok'; })()` };
 /** The big ships a fleet battle leaves burning (the fleet war design, §3): four of them downed some 60 apart over your capital, from three distances. */
 const FALLEN_SHOTS = ({ side, sector }, sky, quality) => {
-  const rival = side === 'compact' ? 'hegemony' : 'compact', at = 'sw.__fell.clone().add(new V(0, 8, 37))';
+  const rival = side === 'compact' ? 'hegemony' : 'compact', at = `(() => { const all = []; sw.gfx.scene.traverse((o) => { if (o.name === 'fallen') all.push(o.position); }); return all[1]?.clone(); })()`; // one of the gunboats
   const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival }, sectorSeed: sky === 'bright' ? GUN_SKY : SKIES[sky] });
-  const from = (d) => (sky === 'bright' ? `${at}.addScaledVector(new V(...sim.plan.star.pos).sub(sw.__fell).normalize(), -${d}).add(new V(0, ${d / 8}, 0))` : `${at}.add(new V(0.3, 0.25, 0.9).normalize().multiplyScalar(${d}))`);
+  const from = (d) => (sky === 'bright' ? `${at}?.addScaledVector(new V(...sim.plan.star.pos).normalize(), -${d})` : `${at}?.add(new V(0.3, 0.25, 0.9).normalize().multiplyScalar(${d}))`);
   return [
     { call: JUMP(sector, changes, 'true') }, QUALITY(quality), PASS(30, 'sim.capitals.length === 2 && !sim.opening'),
     { call: `(() => {
       const sw = starwake, sim = sw.sim, V = sim.player.flight.position.constructor, ours = sim.capitals.find((c) => c.side === sim.ship.side).flight.position;
-      sw.__fell = ours.clone().add(new V(0, 420, 0));
       for (const [i, role] of ['frigate', 'gunboat', 'gunboat', 'frigate'].entries()) {
-        const e = sim.spawnEnemy(role, sw.__fell.clone().add(new V((i - 1) * 60, 12 * (i % 2), 40 * (i % 3))));
+        const e = sim.spawnEnemy(role, ours.clone().add(new V((i - 1) * 60, 420 + 12 * (i % 2), 40 * (i % 3))));
         if (!e) return 'FAIL: no room for the ' + role;
         sw.advance(1 / 60);
         for (let k = 0; k < 30 && e.alive; k++) { sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new V(0, 0, 1), damage: 1e7, owner: 'player', life: 1, radius: 5 }); sw.advance(1 / 60); }
