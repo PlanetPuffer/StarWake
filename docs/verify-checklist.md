@@ -1098,6 +1098,15 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] Is the burst enough warned when you face away from it (sound only)?
 - [ ] On your MacBook: any more heat during a burst?
 
+## A duel that lasts (branch `duel-length`)
+
+- Fly a squadron duel (a `SQUADRON DUEL` card, sector 4 up): does a pilot who falls back read as that (`KITE FALLS BACK`,
+  the italic, dotted name on the bar), and can you chase them down without it becoming tedious?
+- Does the last ship or two of a side make a fight or a hunt?
+- Are rivals spongy at 2.2 to 2.5 times their usual hull and shield, and does their fire still feel like a threat?
+- Four and a half minutes: too long for a duel you are not winning?
+- Does a mate who falls back say so without sounding as if they have left?
+
 ## The Bastion's doors (living capitals §5.4)
 - [ ] A Hegemony squadron sector with your capital: from a few hundred off its flank, the eight bay doors standing open
       and lit with no enemy near, two shuttles flying in and out without popping, the doors shutting about 4 s after an

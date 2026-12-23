@@ -2150,7 +2150,7 @@ export const SCENARIOS = {
     },
   },
   duel: {
-    describe: 'a squadron duel: its card on the route, the arrival card, forming up, their squadron arriving with the two nerve bars and the way out, the fight, one of theirs pulling out, THEY BREAK OFF, then another lost (WE BREAK OFF)',
+    describe: 'a squadron duel: its card on the route, the arrival card, forming up, their squadron arriving with the two nerve bars and the way out, the fight, one of theirs and one of yours falling back, THEY BREAK OFF, then another lost (WE BREAK OFF)',
     steps: ({ side }) => {
       const theirs = side === 'compact' ? 'hegemony' : 'compact';
       const jump = { call: JUMP(8, JSON.stringify({ territory: fillTerritory('rival1', side, theirs), mix: { kind: 'squadron', role: 'attack', wing: 3, duel: { theirs: 4 } }, planet: false, twist: null, boss: null, capital: null, battle: null }), `starwake.sim.wing.some((w) => w.mate)`) };
@@ -2181,7 +2181,7 @@ export const SCENARIOS = {
         ...arrive, { wait: 500 }, { shot: 'their-squadron' },
         QUIET(6), { wait: 300 }, { shot: 'joined' },
         hurt(`starwake.sim.enemies.filter((e) => e.alive && e.role === 'rival').at(-1)`), hurt('starwake.sim.wing.find((w) => w.alive && w.mate)'),
-        QUIET(1), { wait: 300 }, { shot: 'pulling-out' },
+        QUIET(1), { wait: 300 }, { shot: 'falling-back' },
         QUIET(5), { wait: 300 }, { shot: 'down-one' },
         { call: `(starwake.sim.duel.theirs.broken = true, starwake.advance(0.5), 'ok')` }, { wait: 300 }, { shot: 'they-break' },
         { call: FLY_UNTIL(`sim.phase === 'gate'`) }, { wait: 400 }, { shot: 'won' },

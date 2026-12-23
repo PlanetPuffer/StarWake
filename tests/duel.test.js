@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { castFor, newWar } from '../src/sim/campaign.js';
-import { DUEL, duelDue, duelTier, duelists, halfWave, judge, theirShips } from '../src/sim/duel.js';
+import { DUEL, DUEL_NERVE, duelDue, duelTier, duelists, halfWave, judge, theirShips } from '../src/sim/duel.js';
 import { TIER_XP, rivalKit } from '../src/sim/pilots.js';
-import { createSide, lose } from '../src/sim/squad.js';
+import { SQUAD, createSide, fallingBack, gain, lose, recover, stepNerve } from '../src/sim/squad.js';
 import { matesAt } from './handskit.js';
 
 const cast = (seed = 3) => castFor(newWar(seed).campaign, 'compact');
@@ -86,7 +86,7 @@ test('a side breaking decides it; both at once is a draw', () => {
   assert.equal(judge(ours, theirs, 10), 'drawn');
 });
 
-test("after 3 minutes the smaller share of its nerve breaks; within a tenth it is drawn", () => {
+test("after the limit the smaller share of its nerve breaks; within a tenth it is drawn", () => {
   const ours = createSide([1, 2, 3, 4]), theirs = createSide([5, 6, 7, 8, 9]);
   assert.equal(judge(ours, theirs, DUEL.limit), 'drawn', 'level');
   lose(theirs, 6); // 3.5 of 5: 0.7
@@ -102,4 +102,84 @@ test('reserve pilots are at the tier asked', () => {
   const { mates } = pick({ squadron: matesAt('compact', 'veteran', 1) });
   assert.ok(mates.every((m) => m.tier === 'veteran'));
   assert.ok(TIER_XP.veteran > 0);
+});
+
+const duelSide = (size) => createSide(Array.from({ length: size }, (_, i) => i), DUEL_NERVE);
+/** `side`'s pilots, `hulls[id]` of their hull, the rest whole. */
+const members = (side, hulls = {}, more = {}) => Array.from({ length: side.size }, (_, id) => ({ id, hull: hulls[id] ?? 1, stubborn: false, ...more }));
+
+test('no loss breaks a side while it has a ship to fight with, a side of five only at its last one', () => {
+  for (const size of [2, 3, 4, 5]) {
+    const side = duelSide(size), breaksAt = size >= 5 ? size - 1 : size;
+    for (let lost = 1; lost <= breaksAt; lost++) {
+      lose(side, lost === 1 ? side.leader : lost - 1);
+      assert.equal(stepNerve(side, members(side), 0.1).broke, lost === breaksAt, `${size}: ${lost} lost`);
+    }
+  }
+});
+
+test('a side with nobody left to fight breaks, whatever nerve those who ran have left it', () => {
+  const side = duelSide(2);
+  stepNerve(side, members(side, { 0: 0.2, 1: 0.2 }), 0.1);
+  stepNerve(side, members(side, { 0: 0.05, 1: 0.05 }), 0.1);
+  assert.equal(side.broken, false);
+  stepNerve(side, members(side), SQUAD.leave);
+  assert.ok(side.nerve > 0);
+  assert.equal(side.broken, true);
+});
+
+test('the first time a pilot is badly hurt they fall back, and are in again with their shield', () => {
+  const side = duelSide(4);
+  const first = stepNerve(side, members(side, { 1: 0.2 }), 0.1);
+  assert.deepEqual([first.fell, first.pulled], [[1], []]);
+  assert.equal(side.nerve, 4, 'it costs nothing');
+  assert.ok(fallingBack(side, 1));
+  const dmg = { shield: 0, shieldMax: 120 };
+  for (let t = 0; t < DUEL_NERVE.rest; t += 0.1) recover(side, dmg, 0.1);
+  assert.ok(Math.abs(dmg.shield - 120) < 1e-6);
+  for (let t = 0; t <= DUEL_NERVE.rest; t += 0.1) assert.deepEqual(stepNerve(side, members(side, { 1: 0.2 }), 0.1).pulled, [], 'no worse hurt: they stay');
+  assert.equal(fallingBack(side, 1), false);
+});
+
+test('one who has fallen back leaves only if badly hurt again, for less than a loss costs', () => {
+  const side = duelSide(4);
+  stepNerve(side, members(side, { 1: 0.2 }), 0.1);
+  assert.deepEqual(stepNerve(side, members(side, { 1: 0.2 * DUEL_NERVE.again + 0.01 }), 0.1).pulled, []);
+  const out = stepNerve(side, members(side, { 1: 0.2 * DUEL_NERVE.again - 0.01 }), 0.1);
+  assert.deepEqual([out.pulled, out.fell], [[1], []]);
+  assert.equal(fallingBack(side, 1), false);
+  assert.equal(side.nerve, 4 - DUEL_NERVE.pulled);
+  assert.ok(DUEL_NERVE.pulled < DUEL_NERVE.loss);
+  lose(side, 1); // shot down on the way
+  assert.equal(side.nerve, 4 - DUEL_NERVE.loss);
+});
+
+test('a stubborn pilot neither falls back nor leaves, and a broken side leaves all of it, those fallen back too', () => {
+  const side = duelSide(3);
+  const one = stepNerve(side, members(side, { 1: 0.1 }, { stubborn: true }), 0.1);
+  assert.deepEqual([one.fell, one.pulled], [[], []]);
+  stepNerve(side, members(side, { 2: 0.1 }), 0.1);
+  side.broken = true;
+  stepNerve(side, members(side), 0.1);
+  assert.deepEqual([...side.leaving.keys()].sort(), [0, 1, 2]);
+  assert.equal(fallingBack(side, 2), false);
+});
+
+test('a flight keeps its own rules: it breaks at half, and a hurt pilot leaves at once', () => {
+  const side = createSide([0, 1, 2, 3]);
+  const out = stepNerve(side, members(side, { 1: 0.2 }), 0.1);
+  assert.deepEqual([out.fell, out.pulled], [[], [1]]);
+  lose(side, 0);
+  assert.equal(stepNerve(side, members(side), 0.1).broke, true);
+});
+
+test('a flight with every pilot gone has not broken for that alone', () => {
+  const side = createSide([0, 1]);
+  stepNerve(side, members(side, { 0: 0.1 }), 0.1);
+  gain(side);
+  gain(side);
+  stepNerve(side, members(side), SQUAD.leave);
+  stepNerve(side, members(side, { 1: 0.1 }), 0.1);
+  assert.equal(stepNerve(side, members(side), SQUAD.leave).broke, false);
+  assert.equal(side.broken, false);
 });

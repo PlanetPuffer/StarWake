@@ -81,6 +81,17 @@ for (const side of ['compact', 'hegemony']) {
   add(`rivals ${side}`, (k, seed) => named(k, seed, { side, n: 3 }));
   add(`ace ${side}`, (k, seed) => named(k, seed, { side, ace: true }));
 }
+// Rival flights with their one mind (squad.js), which `spawnRival`'s lone pilots above never have.
+for (const side of ['compact', 'hegemony']) {
+  for (const n of [2, 4]) {
+    add(`flight ${side} of ${n}`, (k, seed) => {
+      const sim = sector(k, seed, { side, number: 12, mix: { kind: 'squadron', role: 'attack', wing: 4 }, mates: 4 });
+      const pilots = Array.from({ length: n }, (_, i) => ({ ...k.rivals.rivalOf({ tier: 'veteran', kit: k.rivalKit(seed + i), habit: HABITS[(i + 1) % HABITS.length], seed: seed + i }), id: `rv${i}`, side: side === 'compact' ? 'hegemony' : 'compact' }));
+      sim.spawnFlight(pilots, sim.player.flight.position.clone().set(0, 0, -500).add(sim.player.flight.position));
+      return sim;
+    });
+  }
+}
 add('reaver and its escorts', (k, seed) => {
   const sim = sector(k, seed, { number: 14, slot: 'open' });
   sim.spawnGroup('reaver', sim.player.flight.position.clone().set(0, 0, -600).add(sim.player.flight.position), Infinity, undefined, undefined, { side: 'rogue' });
