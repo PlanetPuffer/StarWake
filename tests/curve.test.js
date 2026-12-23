@@ -1000,7 +1000,7 @@ test("the model takes the Arc caster at its strike times what its leaps reach (g
 
 test("the model takes the Ricochet gun at its hit times what its bounces reach (guns.js followOn)", () => {
   const raw = (id) => statsFor(id, 5).rate * statsFor(id, 5).damage;
-  const rico = pilot(5, 1, 'hegemony', 'ricochet'), scatter = pilot(5, 1, 'hegemony', 'scatter');
+  const rico = pilot(5, 1, 'hegemony', 'ricochet'), scatter = pilot(5, 1, 'hegemony', 'scatter', { flat: true }); // no falloff to rate
   assert.equal(rico.kind, 'kinetic');
   assert.ok(Math.abs(rico.dps / scatter.dps - (raw('ricochet') * followOn(statsFor('ricochet', 5))) / (raw('scatter') * statsFor('scatter', 5).pellets)) < 1e-9);
 });

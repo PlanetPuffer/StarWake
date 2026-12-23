@@ -139,7 +139,7 @@ test("the Shop's Your side category offers the side's ship beside its gear", () 
   assert.deepEqual(side(pilot()).sections.map((s) => s.title), ['Gear', 'Abilities', 'Ship']);
   assert.deepEqual(side(pilot()).sections.at(-1).cards.map((c) => c.key), ['ship:shepherd']);
   assert.deepEqual(side(pilot('hegemony')).sections.at(-1).cards.map((c) => c.key), ['ship:ironclad']);
-  assert.deepEqual(side(pilot('bloom')).sections.map((s) => s.title), ['Gear', 'Abilities']);
+  assert.deepEqual(side(pilot('bloom')).sections.map((s) => s.title), ['Gear', 'Abilities', 'Seeds']);
 });
 
 test('its sheet shows the trait and the Hangar track; a view of an unlisted ship falls back to the flown one', () => {
