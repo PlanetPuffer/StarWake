@@ -1196,6 +1196,42 @@ const FLYING_AT = (at) => `(() => {
   return 'at ' + Math.round(f.velocity.length());
 })()`;
 
+/** The Compact's Shepherd bought and flown (from the dock, before the launch). */
+const FLY_SHEPHERD = `(() => {
+  const p = starwake.progress;
+  p.fleet.shepherd = { tracks: { hull: 3, engines: 3, boost: 3, tractor: 1, rate: 3, range: 3, damage: 3, hangar: 3 }, secondarySlots: 1, moduleSlots: 1 };
+  p.ship = 'shepherd';
+  return 'the Shepherd';
+})()`;
+/** Your ship turned so the star lights its right flank and its nose, for FROM's views. */
+const STARLIT = `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const star = new V(...sim.plan.star.pos).sub(f.position).normalize();
+  const nose = new V().crossVectors(new V(0, 1, 0), star).normalize().addScaledVector(star, 0.6).normalize();
+  f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, f.position.clone().add(nose), new V(0, 1, 0)));
+  sw.aim.reset(f.quaternion);
+  return 'star-lit';
+})()`;
+/** The last frame drawn again from `eye` (ship lengths to the right, up and ahead of your ship), looking at it. */
+const FROM = (right, up, ahead) => `(() => {
+  const sw = starwake, p = sw.sim.player, cam = sw.gfx.camera, V = cam.position.constructor, q = p.flight.quaternion;
+  const at = p.flight.position, off = new V(${right}, ${up}, -(${ahead})).multiplyScalar(p.radius).applyQuaternion(q);
+  cam.position.copy(at).add(off);
+  cam.up.set(0, 1, 0).applyQuaternion(q);
+  cam.lookAt(at);
+  cam.updateMatrixWorld();
+  sw.view.redraw();
+  document.getElementById('hud').style.visibility = 'hidden';
+  return sw.sim.pack.drones.filter((d) => d.alive).length + ' drones out';
+})()`;
+const HUD_BACK = `(() => { document.getElementById('hud').style.visibility = ''; return 'hud'; })()`;
+const shepherdViews = (name) => [
+  { call: HUD_BACK }, { call: HOLD_FOR(0.05) }, { shot: `${name}-chase` },
+  { call: FROM(3.2, 1, 0) }, { shot: `${name}-side` },
+  { call: FROM(1.6, 1.1, 3) }, { shot: `${name}-front` },
+  { call: FROM(1.4, 2, -2.8) }, { shot: `${name}-behind` },
+];
+
 const PLAYER_SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 /** A copy of each of your six ships as drawn at its `at` speed, kept (with its radius) for FLAME_ROW. */
 const SHIP_COPIES = (at) => `(() => {
@@ -1980,6 +2016,22 @@ export const SCENARIOS = {
   title: {
     describe: 'the title screen',
     steps: () => [{ wait: 600 }, { shot: 'title' }],
+  },
+  shepherd: {
+    describe: "the Compact's Shepherd: its dock page, then from the chase camera, the side, the front and behind, its pack at home, attacking and coming home, at low and high",
+    steps: ({ sector }) => [
+      { click: '#screen' }, { call: FLY_SHEPHERD }, { click: SIDE_CHOICE('compact') }, { wait: 600 },
+      { click: '#dock-tab-loadout' }, { wait: 600 }, { shot: 'dock' }, { click: '#dock-tab-shop' }, { wait: 600 }, { shot: 'dock-shop' },
+      ...launchFromDock(sector), ...invincible,
+      { call: STARLIT }, { call: DARTS_AHEAD(160) },
+      ...['low', 'high'].flatMap((quality) => [
+        { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` },
+        { call: HOLD_FOR(2.5) }, ...shepherdViews(`${quality}-home`),
+        { call: HOLD_FOR(2, { fire: true }) }, { call: HUD_BACK }, { call: `(() => { starwake.input.fire = true; starwake.advance(1 / 60); return 'firing'; })()` }, { shot: `${quality}-out-chase` },
+        { call: FROM(9, 4, -6) }, { shot: `${quality}-out-behind` },
+        { call: HOLD_FOR(0.6) }, { call: HUD_BACK }, { call: HOLD_FOR(0.05) }, { shot: `${quality}-coming-home` },
+      ]),
+    ],
   },
   dock: {
     describe: 'the dock (the Shop) for the chosen side',

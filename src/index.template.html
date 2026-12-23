@@ -288,6 +288,10 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .mod[data-state="ready"] .mod-dial { border-color: var(--hud); }
 .mod[data-state="active"] .mod-dial { border-color: var(--ink); box-shadow: 0 0 10px var(--hud); }
 .mod[data-state="active"] .mod-icon { fill: var(--ink); }
+/* The Shepherd's drones: a pip each, lit while out; the one the bay is building fills from the bottom. */
+.pack { display: flex; gap: 4px; }
+.pack-pip { width: 6px; height: 9px; border: 1px solid var(--hud-dim); border-radius: 3px 3px 1px 1px; background: linear-gradient(to top, var(--hud-dim) calc(var(--built, 0) * 100%), transparent 0); }
+.pack-pip.on { background: var(--hud); border-color: var(--hud); }
 .mod-time { min-width: 26px; font-family: var(--font-mono); font-size: 11px; color: var(--hud-dim); }
 .mod[data-state="active"] .mod-time { color: var(--ink); }
 

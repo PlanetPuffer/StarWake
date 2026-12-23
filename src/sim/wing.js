@@ -6,7 +6,7 @@
 // pairs.js and dutyOf). This module is pure: it plans an arrival from the wing's own
 // stream and turns a picture of the fight into a wingman's controls. The world builds, flies, arms and hurts them.
 import { Vector3 } from 'three';
-import { SHIPS, SHIP_IDS } from './progress.js';
+import { SHIPS, SHARED_SHIPS } from './progress.js';
 import {
   ALLY_RANGE, GUARD_TIME, JINK, JINK_CONE, JINK_RANGE, JINK_RATE, LOW_CLEARANCE, PILOT_BREAK, QUARRY_EVERY, avoidance, leadTarget, pickQuarry, pullUp, quarry, sideQuarry,
   steerToward, throttleFor,
@@ -77,7 +77,7 @@ const _up = new Vector3();
 const _seek = new Vector3();
 
 /**
- * An arrival of `count` wingmen from the wing's stream `rng`: each one's ship (evenly over SHIP_IDS), look (a seed for
+ * An arrival of `count` wingmen from the wing's stream `rng`: each one's ship (evenly over SHARED_SHIPS), look (a seed for
  * its plan and paint), callsign and temperament. `taken` (`{ callsigns, spots }`) is what the wing already out
  * holds, so no two wingmen share a callsign or a favourite spot.
  */
@@ -86,7 +86,7 @@ export function planArrival(rng, count, taken = { callsigns: [], spots: [] }) {
   const spots = SPOT_IDS.filter((s) => !taken.spots.includes(s));
   const out = [];
   for (let i = 0; i < count; i++) {
-    const ship = SHIP_IDS[rng.int(0, SHIP_IDS.length - 1)];
+    const ship = SHARED_SHIPS[rng.int(0, SHARED_SHIPS.length - 1)];
     const look = rng.int(0, 0xffffffff);
     const callsign = callsigns.splice(rng.int(0, callsigns.length - 1), 1)[0];
     const spot = spots.splice(rng.int(0, spots.length - 1), 1)[0];

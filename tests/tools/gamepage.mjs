@@ -85,6 +85,19 @@ export const SCENES = {
     { const p = sw.sim.plan.planets[sw.sim.plan.descent], at = sw.sim.player.flight.position.clone(); ${FACE('at', '{ x: p.pos[0], y: p.pos[1], z: p.pos[2] }')} }`,
   nebula: SPACE('nebula', 8),
   wrecks: SPACE('wrecks', 8),
+  pack: SPACE('belt', 4, `{ // the Shepherd with its drone pack out after a ship ahead, their bolts in the air
+    sw.progress.fleet.shepherd = { tracks: { hull: 5, engines: 5, boost: 5, tractor: 1, rate: 5, range: 5, damage: 5, hangar: 5 }, secondarySlots: 1, moduleSlots: 1 };
+    sw.run.ship = 'shepherd';
+    if (!sw.jumpToSector(sw.run.sector)) throw new Error('jumpToSector refused');
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    s.invincible = true;
+    const e = s.spawnEnemy('dart', f.position.clone().add(new V(0, 0, -150).applyQuaternion(f.quaternion)));
+    e.stun = 100;
+    e.dmg.hull = e.dmg.hullMax = 1e6;
+    sw.input.fire = true;
+    sw.advance(1.2);
+    sw.input.fire = false;
+  }`),
   blasts: SPACE('belt', 4, `{ // a dozen ships blown up in your face
     const f = sw.sim.player.flight, V = f.position.constructor;
     for (let i = 0; i < 12; i++) sw.view.effects.explosion(new V((i % 4) * 12 - 18, Math.floor(i / 4) * 10 - 10, -40 - i * 4).applyQuaternion(f.quaternion).add(f.position), 2.5);

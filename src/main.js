@@ -238,7 +238,7 @@ function route(ev) {
     case 'shot':
       if (ev.owner === 'enemy') audio.enemyBlaster(falloff(ev.pos));
       else if (ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(WING_SHOT * falloff(ev.pos)); // an ally's, or your capital's turrets'
-      else if (ev.drone) audio.blaster(0.4);
+      else if (ev.drone) { if (!ev.quiet) audio.blaster(0.4); } // of a pack, one drone is heard
       else if (ev.weapon === 'scatter') audio.scatter();
       else if (ev.weapon === 'rail') audio.rail();
       else if (ev.weapon === 'massdriver') audio.scatter();

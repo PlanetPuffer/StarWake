@@ -1889,6 +1889,17 @@ it), and add new deferred findings here in the PR that defers them.
   no warning of a burst.
 - The sac's vein arcs (top, underside, sides) do not match the wall's quarters (before, behind, sides).
 
+## The Shepherd (side ships PR 1)
+
+- The Shepherd gains mastery with no perks to choose until PR 2, and the dock says nothing of it.
+- The drones' trails keep a point a frame, so they are half as long at 120 Hz.
+- **A drone aims with no hand's error** (it leads as `stepDrone` does), so its damage was cut under the design's 5.5 to
+  keep the pack's share down. A spread on its aim would let the bolt hit harder and look less exact.
+- **The pack's share still rises against small, quick ships** (squadron duels), where your own aim lands least.
+- **The drones fly through rocks and structures** (the design's ruling); not looked at in a city or the ring fort.
+- **The model's pack term is not what the sim lands** (the model's gun lands every shot); the sim share is measured by
+  `node tests/tools/sideships.mjs sim` and no test holds it.
+
 ## Boss offence PR 5 (the ringfort, damage past sector 6)
 
 - No ceiling on the strafer's hull a minute but the leviathan's; see the spec's "Built: PR 5" for what each would need.
