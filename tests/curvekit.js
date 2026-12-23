@@ -21,7 +21,7 @@ import { TURRET_DAMAGE, planDefend } from '../src/sim/defend.js';
 import { planIntercept } from '../src/sim/intercept.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { SQUAD } from '../src/sim/squad.js';
-import { BROOD_HEED, BROOD_SHY, BROOD_VOLLEY, BROOD_WAVE } from '../src/sim/brood.js';
+import { BROOD_HEED, BROOD_SHY, BROOD_VOLLEY, STAGE_FIRE, broodWave } from '../src/sim/brood.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { FREE, SEAL_TIME } from '../src/sim/staying.js';
 import { SPRAY_BURN_KIND, createPrimary, followOn, primaryShot, taperAt } from '../src/sim/guns.js';
@@ -155,10 +155,11 @@ export const PAIRS_FIRE = Object.freeze({
 const boughtCount = (bought) => (bought?.plain ?? 0) + (bought?.elite ?? 0);
 
 /**
- * A Bloom pilot's creature as the model takes its fire, in plain wingmen's, by stage (tests/tools/wingshare.mjs: two
- * grown do the share of the killing a navy's wing of two does), and it waits and takes turns as a squadron does.
+ * A Bloom pilot's creature as the model takes its fire, in plain wingmen's, by stage: STAGE_FIRE times 1.05, the ratio
+ * first measured (tests/tools/wingshare.mjs: two grown, then at 0.9, did the share of the killing a navy's wing of two
+ * did) and kept as the stages spread. It waits and takes turns as a squadron does.
  */
-export const BROOD_FIRE = Object.freeze({ hatchling: 0.9, grown: 0.945, elder: 0.99 });
+export const BROOD_FIRE = Object.freeze(Object.fromEntries(Object.entries(STAGE_FIRE).map(([stage, fire]) => [stage, fire * 1.05])));
 /** PAIRS_FIRE for a brood, which never hunts fewer than two: three land more each than a squadron's three. */
 export const BROOD_PAIRS = Object.freeze([0, 0.86, 0.86, 0.68, 0.56]);
 /** A brood (the stages flying) as squadronWing gives a wing. */
@@ -955,11 +956,11 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
   // and a heap holds only so many.
   const plan = () => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
     const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), veterans } : {};
-    return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you, finale, spaceWaves: held?.spaceWaves ?? null, weight: 1 + BROOD_WAVE[brood.length] }) };
+    return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you, finale, spaceWaves: held?.spaceWaves ?? null, weight: 1 + broodWave(brood) }) };
   }));
   // `keep` false plans afresh and keeps nothing (a check over many one-off shapes, as the planet space check's: kept,
   // they ran the heap out).
-  const planned = keep ? remember(`plans ${s} ${JSON.stringify(held)} ${veterans} ${JSON.stringify(shift)} ${bloomIn(territory) ? you : you === 'bloom'} ${finale} ${brood.length}`, plan) : plan();
+  const planned = keep ? remember(`plans ${s} ${JSON.stringify(held)} ${veterans} ${JSON.stringify(shift)} ${bloomIn(territory) ? you : you === 'bloom'} ${finale} ${broodWave(brood)}`, plan) : plan();
   return measureWaves(s, planned, { kind, territory, mix, wingmen: isSquadron(mix) ? mix.wing : 0, bought, lift, regulars, mates: flying, brood, woken, you, edge });
 }
 
@@ -1391,7 +1392,7 @@ export function sectorCredits(s, player, held = null, { finale = held?.finale ==
   for (const env of ENVIRONMENTS) {
     for (let seed = 0; seed < SEEDS; seed++) {
       const forks = territory ? { territory, mix, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver') } : {};
-      const planned = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, finale, you, weight: 1 + BROOD_WAVE[brood.length] });
+      const planned = planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, finale, you, weight: 1 + broodWave(brood) });
       for (const [w, groups] of planned.entries()) {
         let pay = 0, ships = 0, work = 0;
         for (const g of groups) {

@@ -135,11 +135,11 @@ export function matesAt(side, tier, n, seed = 8, gunRank = 9) {
   return squadronFor({ ...campaign, rosters: { ...campaign.rosters, [side]: roster }, squadron: { ...campaign.squadron, [side]: roster.map((p) => p.id) } }, side, perks);
 }
 
-/** `n` creatures of the brood at the stage a squadron `tier` stands for, as a run carries them, cycling `kinds` from `seed`'s. */
+/** `n` creatures of the brood at the stage a squadron `tier` stands for (or a list of tiers, cycled), as a run carries them, cycling `kinds` from `seed`'s. */
 export function broodAt(tier, n, seed = 8, kinds = BROOD_KINDS) {
-  const [base] = starterBrood(seed), xp = { rookie: 0, regular: STAGE_FOOD.grown, veteran: STAGE_FOOD.elder }[tier], moods = Object.keys(TEMPERAMENTS);
+  const [base] = starterBrood(seed), tiers = [tier].flat(), xpOf = { rookie: 0, regular: STAGE_FOOD.grown, veteran: STAGE_FOOD.elder }, moods = Object.keys(TEMPERAMENTS);
   const members = Array.from({ length: n }, (_, i) => ({
-    ...base, id: `brood${i + 1}`, kind: kinds[(seed + i) % kinds.length], temperament: moods[(seed + 2 * i) % moods.length], look: base.look + i, xp, picked: true,
+    ...base, id: `brood${i + 1}`, kind: kinds[(seed + i) % kinds.length], temperament: moods[(seed + 2 * i) % moods.length], look: base.look + i, xp: xpOf[tiers[i % tiers.length]], picked: true,
   }));
   return { members, slots: n };
 }
@@ -167,15 +167,18 @@ export function squadronSim({ side = 'compact', number = 8, wing = 4, mates = wi
  * A squadron attack of `wing` places in sector `number`, boss-less, `mates` of tier `tier` flying it for `side` (none
  * at 0 `mates`; solo at 0 `wing`), the first pilots of campaign `roster`'s, flown by `hands` (PILOTS) for at most
  * `seconds`: `{ clear (seconds, or null), wave (the last begun, from 0), you, wing (kills), onTarget (the share of the
- * time the pilot had a foe lined up while one was out), lost (mates shot down) }`.
+ * time the pilot had a foe lined up while one was out), lost (mates shot down), taken (hull and shield you lost, over the
+ * flight) }`.
  */
 export function flySquadron({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', hands = 'average', seed = 1, roster = seed, seconds = 300, brood = 0, kinds } = {}) {
   const sim = squadronSim({ side, number, wing, mates, tier, level: levelOf(hands), seed, roster, brood, kinds });
   const fly = PILOTS[hands](seed), p = sim.player;
-  const out = { clear: null, wave: 0, you: 0, wing: 0, onTarget: 0, lost: 0 };
+  const out = { clear: null, wave: 0, you: 0, wing: 0, onTarget: 0, lost: 0, taken: 0 };
   let on = 0, busy = 0;
   for (let i = 0; i < Math.round(seconds / DT) && !sim.cleared; i++) {
+    const hull = p.dmg.hull, shield = p.dmg.shield;
     sim.step(DT, fly(sim));
+    out.taken += Math.max(0, hull - p.dmg.hull) + Math.max(0, shield - p.dmg.shield);
     p.dmg.hull = p.dmg.hullMax;
     if (sim.enemies.some((e) => targetable(e))) busy++;
     if (p.onTarget) on++;
