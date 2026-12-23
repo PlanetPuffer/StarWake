@@ -68,7 +68,7 @@ export const AMBUSH_REACH = 250;
 /** How much larger a sector's waves are with this many creatures flying, all hatchlings (measured: see tests/broodbands.test.js)… */
 export const BROOD_WAVE = Object.freeze([0, 0.12, 0.23, 0.27, 0.27]);
 /** …and how much larger again for each of them past a hatchling, by its stage (as a squadron's veterans weigh: see sectormix.js VETERAN_WAVE). */
-export const STAGE_WAVE = Object.freeze({ hatchling: 0, grown: 0.008, elder: 0.016 });
+export const STAGE_WAVE = Object.freeze({ hatchling: 0, grown: 0, elder: 0 });
 /** How much larger a sector's waves are with a brood of these `stages` flying: what it is worth, by its number and its stages. */
 export const broodWave = (stages) => stages.reduce((n, stage) => n + STAGE_WAVE[stage], BROOD_WAVE[stages.length]);
 /**
