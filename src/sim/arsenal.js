@@ -80,10 +80,10 @@ export const ITEMS = {
   },
   penetrator: {
     kind: 'secondary', damageKind: 'kinetic', use: 'lock', name: 'Penetration missile',
-    blurb: 'Hold on a target until the lock lands, then release: a light missile that breaches its target, so everything you hit it with hurts more.',
+    blurb: 'Hold on a target until the lock lands, then release: a light missile that strips its target\'s shield and breaches it, so everything you hit it with hurts more. The breach chains to the enemies near it, a little weaker on each.',
     base: { speed: 150, life: 6, turnRate: 3 },
-    l1: { lockTime: 0.9, damage: 20, charges: 1, recharge: 8, breachFactor: 1.4, breachTime: 10 },
-    l5: { lockTime: 0.5, damage: 35, charges: 2, recharge: 5, breachFactor: 1.6, breachTime: 14 },
+    l1: { lockTime: 0.9, damage: 20, charges: 1, recharge: 8, breachFactor: 1.4, breachTime: 8, chain: 3, chainReach: 150, linkFactor: 1.2 },
+    l5: { lockTime: 0.5, damage: 35, charges: 2, recharge: 5, breachFactor: 1.6, breachTime: 14, chain: 6, chainReach: 250, linkFactor: 1.3 },
   },
   swarm: {
     kind: 'secondary', damageKind: 'explosive', use: 'paint', name: 'Swarm pod',
@@ -387,7 +387,7 @@ export const commonIds = (ids) => ids.filter((id) => ITEMS[id].side === undefine
 /** Every item owned at a level (all but the consumables), in catalogue order. */
 export const LEVELLED_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].kind !== 'consumable');
 
-const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets', 'count', 'shells']);
+const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets', 'count', 'shells', 'chain']);
 
 /**
  * An item's numbers at `level` (clamped to 1–5 and rounded down to a whole level); a consumable's are its `base` at

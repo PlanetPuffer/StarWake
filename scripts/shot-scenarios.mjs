@@ -570,6 +570,55 @@ const TARGETS_DOWN = `(() => {
 })()`;
 
 /**
+ * The penetration missile's chain (the weapons and Nightjar design, §1): the run's loadout refitted with it at level 5,
+ * the field cleared, a loose pack of gunboats held ahead of you, and one missile dropped on the first (`window.__chain`,
+ * with where you are held so the pack stays in view); then `frames` of play at 60 a second.
+ */
+const FIT_PENETRATOR = `(() => {
+  const p = starwake.progress;
+  p.items.penetrator = 5;
+  starwake.run.loadouts[starwake.run.ship].secondaries[0] = { id: 'penetrator', level: 5 };
+  if (!starwake.jumpToSector(starwake.run.sector)) return 'FAIL: jumpToSector refused';
+  const sim = starwake.sim;
+  sim.invincible = true;
+  return sim.player.secondaries[0].id === 'penetrator' ? 'fitted' : 'FAIL: ' + sim.player.secondaries[0].id;
+})()`;
+const CHAIN_PACK = `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  starwake.advance(1.5);
+  const fwd = new V(0, 0, -1).applyQuaternion(f.quaternion), right = new V(1, 0, 0).applyQuaternion(f.quaternion), up = new V(0, 1, 0).applyQuaternion(f.quaternion);
+  const spots = [[0, -4, 170], [52, 14, 210], [-8, 30, 260], [-66, 2, 240], [-108, -20, 300], [40, -28, 310], [110, 24, 320], [230, 40, 520]];
+  const pack = spots.map(([x, y, z]) => {
+    const at = f.position.clone().addScaledVector(fwd, z).addScaledVector(right, x).addScaledVector(up, y);
+    const e = sim.spawnEnemy('gunboat', at.clone());
+    e.arrival = 0;
+    return { e, at };
+  });
+  window.__chain = { pack, you: f.position.clone(), facing: f.quaternion.clone() };
+  return 'pack';
+})()`;
+const CHAIN_FRAMES = (frames) => `(() => {
+  const sim = starwake.sim, { pack, you, facing } = window.__chain, f = sim.player.flight;
+  for (let i = 0; i < ${frames}; i++) {
+    for (const e of sim.enemies) if (!pack.some((k) => k.e === e) && !e.mount) e.alive = false;
+    for (const { e, at } of pack) { e.stun = 100; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); }
+    f.position.copy(you);
+    f.quaternion.copy(facing);
+    f.velocity.set(0, 0, 0);
+    starwake.advance(1 / 60);
+  }
+  return 'breached ' + pack.filter(({ e }) => e.breach.left > 0).length + ' of ' + pack.length + ', factors ' + pack.map(({ e }) => e.breach.factor).join(' ');
+})()`;
+const CHAIN_FIRE = `(() => {
+  const sim = starwake.sim, { pack } = window.__chain, first = pack[0].e, V = first.flight.position.constructor;
+  sim.ordnance.spawn({
+    kind: 'missile', pos: first.flight.position.clone().add(new V(0, 14, 0)), vel: new V(0, -150, 0), damage: 35, life: 2, owner: 'player',
+    damageKind: 'kinetic', breachFactor: 1.6, breachTime: 14, chain: { chain: 6, chainReach: 250, linkFactor: 1.3, breachTime: 14 },
+  });
+  return 'fired';
+})()`;
+
+/**
  * The new primaries (the new primaries design, PR 1): the run's loadout refitted with the Needle gun and the flak
  * cannon at level 5 (owned, rank 1 with the side) and the sector rebuilt with it, three darts held ahead.
  */
@@ -2012,6 +2061,25 @@ export const SCENARIOS = {
           cam.position.copy(new V(-3.2, 5, 5).applyQuaternion(f.quaternion).add(f.position)); cam.up.set(0, 1, 0).applyQuaternion(f.quaternion); cam.lookAt(f.position); cam.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` },
         { shot: `${id}-close` },
       ]),
+    ],
+  },
+  chain: {
+    describe: 'the penetration missile: its Loadout row, then one hit on a pack of gunboats, its arc running link by link and the marks it leaves (the last beyond reach)',
+    steps: ({ side, sector }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
+      { call: `(() => { starwake.progress.items.penetrator = 5; return 'ok'; })()` },
+      { click: '.dock-tab[data-tab="loadout"]' }, { wait: 400 },
+      { click: '[data-act="slot"][data-group="secondary"][data-index="0"]' }, { wait: 300 },
+      { click: '[data-act="pick"][data-id="penetrator"]' }, { wait: 500 }, { shot: 'loadout' },
+      ...launchFromDock(sector), ...invincible,
+      { call: FIT_PENETRATOR },
+      { call: CHAIN_PACK },
+      { call: CHAIN_FRAMES(20) }, { shot: 'before' },
+      { call: CHAIN_FIRE },
+      { call: CHAIN_FRAMES(8) }, { shot: 'hit' },
+      { call: CHAIN_FRAMES(8) }, { shot: 'chaining' },
+      { call: CHAIN_FRAMES(14) }, { shot: 'chained' },
+      { call: CHAIN_FRAMES(60) }, { shot: 'marks' },
     ],
   },
   flight: {

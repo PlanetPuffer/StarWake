@@ -573,6 +573,11 @@ export function createEffects(scene) {
       burst(light, p, 36, 70, STRONG, 1.2, 0.3, 3);
       burst(smoke, p, 3, 4, SMOKES, 1.4, 0.9, 1.5, 0, 1.4);
     },
+    /** A breach's chain reaching a ship: a smaller flash and crack than the hit's own. */
+    breachLink(p) {
+      light.spawn(p, 0, 0, 0, FLASH, 5, 0.12, 0);
+      burst(light, p, 14, 44, STRONG, 0.9, 0.3, 3);
+    },
     /** A shot stopped by a rock or a structure: a puff of dust and a few sparks (a structure's strong or weak as `sparks`). */
     rockHit(p, effect = null) {
       if (effect === 'weak') return dud(p);

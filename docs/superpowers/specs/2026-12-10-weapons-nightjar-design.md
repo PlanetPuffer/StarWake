@@ -173,3 +173,35 @@ Each: tests first, `npm run shot` scenarios, the verify checklist, a changelog f
 - **A wingman's penetration missile does not chain** (§1); only yours does.
 - **The scatter gun may not get all of this** (§4): it is tied to three existing checks, and the build stops if the
   buff cannot fit them.
+
+## Built
+
+### PR 1: the penetration missile (`pen-missile`)
+
+§1 is built as written, with these readings where the code had moved since 10 December:
+
+- A chain starts only from a ship or a boss's part, never a structure. It goes on when the hit destroys its target.
+- A link must be something your fire could hurt now: a capital's closed or emitter-shielded parts, a domed or jammed
+  ship, the ringfort's rings, coils and covered glands, and a rival asking for quarter or calling you out are passed over.
+  Turned and friendly ships are never links.
+- Reach is measured hull to hull.
+- A direct hit on a ship breached by a chain raises it to the full factor and keeps the time it had left.
+- In a fleet battle the breach multiplies your halved fire on a capital's parts.
+- Elite wingmen carry the missile's new breach time (8 s at level 1) and neither chain nor strip.
+
+**Changed from the spec's number:** the link factor is 1.2 / 1.25 / 1.3 (levels 1 / 3 / 5), not 1.25 / 1.32 / 1.4. At
+the spec's figures the gunned floor (0.9) broke.
+
+**The model** (§4). The breach term raises your gun by the share of your kills that were breached, measured in the sim
+(0.54 at level 1, 0.40 at level 5; `curvekit.js` BREACHED), at the link factor. The first estimate, ships breached per
+missile against the model's own kill rate, gave only about 4% and was replaced once it was seen to fail: it set a sim
+pilot's supply of breaches against the model's perfect one. A surer pilot's share would be lower than measured.
+
+**NOT HELD: the attrition and kill-time ceilings** for an unaligned, Compact or Bloom pilot carrying this missile, by
+up to about 6% (Hegemony space, sector 12). Floors, the gunned floor, no wall and the boss-less bands hold; every band
+on the stock pilot is untouched. The seeker pilot sits at 99.8% of the ceiling in Hegemony space and 0.916 on the gunned
+floor in Compact space, so there is no chain strength that holds both. The tests are in `curve.test.js` as `todo`.
+
+**Question for the owner.** Which gives: (a) accept the missile a little behind the seeker on the two ceilings, as built;
+(b) let the penetrator's own damage rise (the spec's 20 / 28 / 35 are not marked to measure); or (c) teach the model
+that the missile's kinetic hit and the pulse gain fall differently by territory.

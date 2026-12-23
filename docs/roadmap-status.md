@@ -390,7 +390,8 @@ focus (the owner may reorder them):
 - **The penetration missile, the scatter gun and the Nightjar** (`2026-12-10-weapons-nightjar-design.md`; the owner
   approved the spec on 2026-12-11): the missile's breach chains through a pack; the scatter gun hits harder up close,
   reaches a little further and a close kill refills the boost; the Nightjar goes dark by itself after two seconds
-  without firing and its cloak module comes off. Three full PRs, one at a time.
+  without firing and its cloak module comes off. Three full PRs, one at a time. **PR 1, the chain, is built**
+  (`pen-missile`; the ceilings are not held with it, see the spec's Built section).
 - **Boss offence** (`2026-12-08-boss-offence-design.md`; the owner approved the spec on 2026-12-08): the carrier gets
   a weapon of its own, side flares and a last stand; the leviathan and the ovarch each get a heavy telegraphed hit and
   acid that stops a shield refilling; the ringfort's last phase sows more, bigger, faster mines; boss damage keeps

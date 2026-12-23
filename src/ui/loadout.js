@@ -32,7 +32,7 @@ const SHOWN = {
     ['burn', 'Burn', perSecond], ['burnTime', 'Burns for', seconds], ['range', 'Range', round2],
   ],
   seeker: [['damage', 'Damage', round2], ['lockTime', 'Lock time', seconds], ...CHARGES],
-  penetrator: [['damage', 'Damage', round2], ['lockTime', 'Lock time', seconds], ['breachFactor', 'Breach', times], ['breachTime', 'Breach time (big)', seconds], ...CHARGES],
+  penetrator: [['damage', 'Damage', round2], ['lockTime', 'Lock time', seconds], ['breachFactor', 'Breach', times], ['chain', 'Ships breached', round2], ['linkFactor', 'Breach, chained', times], ['chainReach', 'Chain reach', round2], ['breachTime', 'Breach time (big)', seconds], ...CHARGES],
   swarm: [['damage', 'Damage per missile', round2], ['targets', 'Targets', round2], ['perTarget', 'Missiles per target', round2], ...CHARGES],
   lance: [
     ['damage', 'Damage', round2], ['fullDamage', 'Overcharged', round2], ['chargeTime', 'Charge time', seconds],

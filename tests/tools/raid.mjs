@@ -2,8 +2,9 @@
 // the Meridian and the Bastion at sector 8, and what hurt the pilot on the way.
 //
 //   node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion] [--sector n] [--taken]
-//                            [--fighters]
+//                            [--fighters] [--missile id]
 //
+// `--missile` has every ship carry that one secondary, at its level, in place of its rack.
 // The pilot flies to the nearest thing that counts (the open parts of each section's current step; on a checkout with
 // no steps, the turrets while the crippled rule still needs them, the emitters and the bays), where it has a clear line
 // to it, fires with a hand wandering 1.2 degrees, breaks off near the hull and never dodges. The raid's fighters launch
@@ -130,7 +131,8 @@ function scrambleTally(tally, sim, t) {
 }
 
 function fly(design, name, seed, sector) {
-  const { level, side, loadout, hold: close } = SHIPS[name];
+  const { level, side, loadout: own, hold: close } = SHIPS[name];
+  const loadout = opts.missile ? { ...own, secondarySlots: 1, secondaries: [{ id: opts.missile, level }] } : own;
   const holder = HOLDER[design];
   const sim = createSim({
     seed, environment: 'belt', ship: shipAt(level, side), loadout: mergeLoadout(loadout),

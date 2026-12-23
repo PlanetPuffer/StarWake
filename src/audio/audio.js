@@ -558,10 +558,19 @@ function buildSound(ctx, every) {
         burst(t + k * 0.07, 0.03, 0.08 * gain, 'bandpass', 1800, 900);
       }
     },
-    /** A breaching hit: a metallic punch, a falling square ping over a low thud. */
-    breach(gain = 1) {
+    /**
+     * A breaching hit: a metallic punch, a falling square ping over a low thud. `link` (1 up): the breach chaining to
+     * another ship, a short ping as its arc lands (see render/chainarc.js), each a step higher than the last.
+     */
+    breach(gain = 1, link = 0) {
       if (gain < 0.02) return;
       const t = ctx.currentTime;
+      if (link > 0) {
+        const at = t + link * 0.08, f = 900 + link * 140; // the arcs' STEP
+        tone('square', f * 1.5, f, at, 0.07, 0.035 * gain);
+        burst(at, 0.03, 0.04 * gain, 'highpass', 4000, 2500);
+        return;
+      }
       tone('square', 900, 300, t, 0.16, 0.06 * gain);
       tone('triangle', 1350, 1200, t, 0.22, 0.03 * gain);
       tone('sine', 80, 40, t, 0.2, 0.2 * gain);

@@ -1888,3 +1888,11 @@ it), and add new deferred findings here in the PR that defers them.
 - No ceiling on the strafer's hull a minute against this boss (the leviathan has 900); a muted player facing away gets
   no warning of a burst.
 - The sac's vein arcs (top, underside, sides) do not match the wall's quarters (before, behind, sides).
+
+## The penetration missile chains (pen-missile)
+
+- **The attrition and kill-time ceilings are not held** with it fitted (up to about 6% over); `todo` tests in
+  `curve.test.js`, the question in the spec's Built section.
+- **A wave rarely offers six fresh ships**: a level-5 hit breaches about 1.3 to 1.6, so levels 3 and 5's counts add
+  little outside dense fights.
+- **A fleet battle at level-3 hands measured a slightly smaller margin** (0.42 to 0.36, three seeds): not looked into.

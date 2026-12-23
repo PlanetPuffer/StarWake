@@ -53,6 +53,7 @@ function exercise(audio) {
     audio.flares();
     audio.breach(0.7);
     audio.breach(0);
+    audio.breach(0.7, 3);
     audio.waveHorn();
     audio.gateChime();
     audio.warp();

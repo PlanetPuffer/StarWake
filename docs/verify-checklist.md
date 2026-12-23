@@ -1094,3 +1094,11 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
       and lit with no enemy near, two shuttles flying in and out without popping, the doors shutting about 4 s after an
       enemy comes within 200 and opening again after it leaves (does that flap in a busy fight, against the shutters?).
       Land, launch and call a wingman home with the doors shut.
+
+## The penetration missile chains
+
+`npm run shot -- chain --sheet` shows it staged. Seen as stills, not flown or heard.
+
+- [ ] Fire one into a tight wave: does the arc read as jumping ship to ship, and can you tell the breached ones apart?
+- [ ] Do the little rising pings after the hit sound like a chain, or like noise in a busy fight?
+- [ ] Is it worth taking over the seeker? It measured a little behind on waves, even on bosses and raids.
