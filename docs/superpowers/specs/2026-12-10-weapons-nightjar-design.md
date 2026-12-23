@@ -402,15 +402,26 @@ where under 1 breaks:
 |---|---|---|---|
 | Hegemony | 1.048 | 0.849 | **0.902** |
 | Compact | 0.984 (broken) | 0.797 | **0.847** |
+| the Bloom | 1.030 | 0.835 | **0.887** |
+| unaligned | 1.003 | 0.812 | **0.863** |
 
-Every other band holds for both sides, the upgrades floor included (1.105 at its least). The Hegemony's Nightjar held this
+Every other band holds for all four, the upgrades floor included (1.105 at its least), and so do the Bloom incursions' own
+ceilings (attrition at most 0.817 of theirs). The Wayfarer holds every band, this floor at 1.018 at its least. The Hegemony's Nightjar held this
 floor only because the model did not know it had a cloak; this change moves it toward the floor, not away. No limit is loosened, and
-no test held it before; `curve.test.js` now holds the shortfall where it is, which is not a band. The Bloom's was not rated.
+no test held it before; `curve.test.js` now holds the shortfall where it is, which is not a band.
 
 The Hegemony's parity check measures the Ironclad against the Nightjar. It keeps the Nightjar **as if it never went dark**,
 the figure the owner accepted, so the Ironclad is held to what it was.
 
 **Question for the owner: the gunned floor.** (1) Take it as built, that floor being the Wayfarer's and the side ships' to
-hold: the builder's pick, since the cloak in play today is further under it. (2) Lower its fire rate from 1.15 to about 1.03, which
-puts the Hegemony's on the floor and leaves the Compact's under it; §3 says its other stats do not change. (3) Shorten the dark: to hold,
-it may keep off under 5% of the fire, about a third of what it does now. A longer wait does not do it.
+hold: the builder's pick, since the cloak in play today is further under it. (2) Lower its fire rate from 1.15 to 0.97, the dark as
+built: both sides hold every band (the floor at 1.004 and 1.070). At 1.03 only the Hegemony's does. §3 says its other stats do not change.
+(3) Change the dark alone: **that cannot hold the Compact's**, which is under the floor (0.984) with no dark at all. For the
+Hegemony's the dark may keep off at most 4.6% of the fire, and the smallest change measured that does is 1.5 s of dark at Baffles 5, not
+9, or a 40 s recharge, not 6. A longer wait does not do it.
+
+| at Baffles 5 (48 seeds a sector, the mean of the four hands) | fire kept off | the Hegemony's floor |
+|---|---|---|
+| as built: 9 s dark, 6 s recharge | 13.9% | 0.902 |
+| 3 / 2 / 1.5 / 1 s dark | 10.3 / 6.6 / 4.3 / 3.5% | 0.940 / 0.979 / 1.003 / 1.011 |
+| 20 / 30 / 35 / 40 / 45 s recharge | 7.1 / 5.3 / 4.7 / 4.2 / 3.7% | 0.974 / 0.992 / 0.999 / 1.005 / 1.010 |
