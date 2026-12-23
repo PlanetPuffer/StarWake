@@ -403,3 +403,14 @@ test('a mate thrown out of your falling capital does not say it has been repaire
   assert.equal(aboard(sim), 0);
   assert.deepEqual(typed(events, 'callout').filter((e) => e.what === 'relaunch'), []);
 });
+
+test('a mate called home who has only ever fought flies on when told to stay out', () => {
+  const sim = squadron();
+  const w = sim.wing.find((x) => x.mate);
+  Object.assign(w.mind, { spot: null, think: 5 }); // it has never kept station, and will not think again for a while
+  assert.ok(sim.callHome(w.id));
+  sim.step(DT, controls(sim));
+  assert.ok(sim.stayOut(w.id));
+  assert.doesNotThrow(() => calm(sim, 1));
+  assert.ok(w.alive);
+});
