@@ -14,14 +14,14 @@ test('timing tests stay local, every other test file runs remotely', () => {
     { remote: ['tests/a.test.js', 'tests/b.test.js'], local: ['tests/fleetperf.test.js', 'tests/perf.test.js'] });
 });
 
-test('every file is in exactly one shard, long files apart, the longest first', () => {
+test('every file is in exactly one shard, the longest alone, long files apart', () => {
   const files = Array.from({ length: 40 }, (_, i) => `f${i}`);
   const times = { f0: 500, f1: 400, f2: 300 };
   for (let i = 3; i < 40; i++) times[i < 30 ? `f${i}` : 'gone'] = 10;
   const got = split(files, times, 4, 2);
   assert.deepEqual(got.flat().sort(), [...files].sort());
   assert.equal(new Set([0, 1, 2].map((i) => got.findIndex((s) => s.includes(`f${i}`)))).size, 3);
-  assert.equal(got.find((s) => s.includes('f0'))[0], 'f0');
+  assert.deepEqual(got[0], ['f0'], 'the longest sets how long the run takes: nothing runs beside it');
   const wall = got.map((s) => { // as the shard runs them: two at once, in this order
     const busy = [0, 0];
     for (const f of s) busy[busy[0] <= busy[1] ? 0 : 1] += times[f] ?? 10;

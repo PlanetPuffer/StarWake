@@ -20,23 +20,25 @@ export function where(names) {
 }
 
 /**
- * `files` in `shards` lists: the longest first, each to the least loaded of the `shards * slots` places a file can run
- * at once, so long files are spread. A file with no time in `times` (`{file: seconds}`) counts as the median.
- * Each list is longest first, the order to start them in.
+ * `files` in `shards` lists. The longest file sets how long the whole run takes, so it has the first to itself. The
+ * others, the longest first, each go to the least loaded of the places left (`slots` files run at once in a shard), so
+ * long files are spread. A file with no time in `times` (`{file: seconds}`) counts as the median. Each list is longest
+ * first, the order to start them in.
  */
 export function split(files, times, shards = SHARDS, slots = SLOTS) {
   const known = Object.values(times).sort((a, b) => a - b);
   const median = known[Math.floor(known.length / 2)] ?? 1;
   const cost = (f) => times[f] ?? median;
   const order = [...files].sort((a, b) => cost(b) - cost(a) || a.localeCompare(b));
-  const load = new Array(shards * slots).fill(0);
-  const out = Array.from({ length: shards }, () => []);
+  const alone = order.splice(0, 1);
+  const load = new Array((shards - 1) * slots).fill(0);
+  const out = Array.from({ length: shards - 1 }, () => []);
   for (const f of order) {
     const at = load.indexOf(Math.min(...load));
     load[at] += cost(f);
-    out[at % shards].push(f);
+    out[at % out.length].push(f);
   }
-  return out;
+  return [alone, ...out];
 }
 
 /**
