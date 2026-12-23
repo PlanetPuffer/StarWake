@@ -123,7 +123,7 @@ import { blowAt, remembers } from './memory.js';
 import { NEMESIS, oaths } from './story.js';
 import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
 import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
-import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, homeRows } from './yourcapital.js';
+import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, clearOfEnemies, homeRows } from './yourcapital.js';
 import {
   BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, awayFrom, bodily, bossPhase, solidContact, createMount,
   createTrail, emitterOf, follow, mawOf, hullBounds, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit,
@@ -5940,6 +5940,7 @@ export function createSim({
       return;
     }
     if (!h.cap.alive || arriving(h.cap)) return;
+    if (!h.fleet && h.cap.doors.length && clearOfEnemies(h.cap, sim)) for (let i = 0; i < h.cap.doors.length; i++) openDoor(h.cap, i); // see yourcapital.js
     for (const s of h.stowed) s.repair = Math.max(0, s.repair - dt);
     for (let i = h.stowed.length - 1; i >= 0; i--) {
       if (h.stowed[i].repair > 0) continue;

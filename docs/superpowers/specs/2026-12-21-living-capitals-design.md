@@ -304,3 +304,17 @@ Shots: `npm run shot -- capital-traffic`; GPU and heat scenes: `yours` and `your
 - **A Bastion's shuttles use roof pads**, not its bays, whose doors are shut; the doors PR may send them in.
 - **Counts** (§7): 30 items on a Meridian, 16 on a Bastion; 66 figures with the bay crews.
 
+
+### PR 4: the Bastion's doors (§5.4)
+`sim/yourcapital.js` `clearOfEnemies` (with `threatens` and `STATION_RANGE`, which the view's battle stations now read
+from there), one line in `world.js` `stepHome`, and the shuttles in `render/capitaltraffic.js`. Shots:
+`npm run shot -- capital-doors`.
+
+- **Only yours, only in a squadron sector.** Each step with no enemy within 200 of its hull, every door is opened again;
+  the door's own 4 s hold shuts it after. A rival's doors and a fleet battle's are untouched.
+- **The sim keeps no memory of its own.** The view holds battle stations 4 s after the last enemy leaves; the doors
+  reopen as soon as none is near. One that leaves within the hold never shuts them.
+- **The shuttles**: onto the sponson roofs while the doors are shut, as before (so the Encounters preview is unchanged),
+  and into two bays while they are open. A Bastion now has 18 items, two of them always hidden.
+- **`COVER_LANDED` measured again** (`coverlanded.mjs`): Bastion 0.772 bolts landed a second before, 0.780 after;
+  Meridian 1.311 both. The model keeps 0.78. The Hegemony's squadron bands hold, none loosened.

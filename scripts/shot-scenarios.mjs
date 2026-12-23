@@ -1587,7 +1587,7 @@ const CRAFT_LOOK = (i, off, hold = '', way = null) => `(() => {
 /** Your capital's traffic: one of each thing that moves, its place in craftItems and how near to look. */
 const TRAFFIC_NEAR = {
   compact: [['tug', 0, 45], ['shuttle', 4, 45], ['shuttle-bay', 6, 70], ['ring-tram', 8, 40, [0.35, 0.25, 1]], ['spine-tram', 20, 45], ['crew', 24, 30, [0.4, 1, 0.9]], ['flank-crew', 26, 42]],
-  hegemony: [['tug', 0, 55], ['shuttle', 2, 50], ['barge', 4, 60], ['crane', 6, 80], ['crane-2', 7, 90], ['crew', 12, 45], ['belly-crew', 14, 30, [0.5, -1, 0.7]]],
+  hegemony: [['tug', 0, 55], ['shuttle-bay', 16, 70], ['barge', 4, 60], ['crane', 6, 80], ['crane-2', 7, 90], ['crew', 12, 45], ['belly-crew', 14, 30, [0.5, -1, 0.7]]],
 };
 const TRAFFIC_SHOTS = ({ side }) => {
   const rest = 'sim.killAllEnemies();';
@@ -1606,6 +1606,14 @@ const TRAFFIC_SHOTS = ({ side }) => {
   ];
 };
 
+/** Your Bastion's bay doors (the living capitals design, §5.4): a flank and one bay, with no enemy near, then with one at 80. */
+const DOOR_SHOTS = [['open', 'sim.killAllEnemies();'], ['shut', INTRUDER(80)]].flatMap(([name, hold]) => [
+  // Held high over the ship while the doors move, so the last view's place off a bay does not land you in it.
+  { call: SETTLE_STATE(MINE, 8, `${hold} f: { const f = sim.player.flight; f.position.set(cap.flight.position.x, cap.flight.position.y + 600, cap.flight.position.z); f.velocity.set(0, 0, 0); }`) },
+  { call: CAPITAL_LOOK_AT(MINE, 260, 'lit', 170, hold) }, { shot: `${name}-flank` },
+  { call: CAPITAL_LOOK_AT(MINE, 90, 'lit', 205, hold) }, { shot: `${name}-bay` },
+]);
+
 export const SCENARIOS = {
   bay: {
     describe: "the bay panel aboard your capital: a squadron sector with the wing in every state, the crews hurried, every hurt ship called, and a fleet battle's (--sector 8, or later)",
@@ -1614,6 +1622,10 @@ export const SCENARIOS = {
   'capital-traffic': {
     describe: "your own capital's traffic (--side compact: the Meridian, hegemony: the Bastion): at rest a second and a half apart from 220 and 600, from 1,200 and in shade, each thing that moves close by, on watch, clearing off, at battle stations and at Low",
     steps: (o) => [...launchRun(o.side, o.sector), ...invincible, ...TRAFFIC_SHOTS(o)],
+  },
+  'capital-doors': {
+    describe: "your own Bastion's bay doors: open with no enemy near its hull, shut with one at 80, along a flank and at one bay",
+    steps: (o) => [...launchRun('hegemony', o.sector), ...invincible, ...OWN_CAPITAL('hegemony'), ...DOOR_SHOTS],
   },
   'capital-fall': {
     describe: "a fleet battle's capitals burning, yours first, then the rival's falling: its core exposed and its escape pods streaming, going dark, breaking up, split, the pods flying on (--side compact: the Bastion, hegemony: the Meridian; --sector 8)",

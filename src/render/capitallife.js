@@ -9,8 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hullGap, nearHull } from '../sim/boss.js';
 import { solidGap } from '../sim/solids.js';
-import { arriving } from '../sim/hyperspace.js';
-import { hostile } from '../sim/sides.js';
+import { STATION_RANGE, threatens } from '../sim/yourcapital.js';
 import { BROADSIDE_EVERY, CORE_WINDOW } from '../sim/capitalfight.js';
 import { FILL_FACING, addFill } from './fill.js';
 import { BREACH, CREW_FROM, CREW_VERTEX, FIRE, FIRE_LIGHT, FIRE_VERTEX, breachUniforms, createBreaches, layCrews } from './breach.js';
@@ -22,9 +21,8 @@ import { CRAFT_LAMP_DECLARE, CRAFT_LAMP_MAIN, CRAFT_VERTEX, craftUniforms, creat
  */
 export const LAYER = 0.5;
 
-/** An enemy this near its hull puts it on watch; this near, at battle stations. */
+/** An enemy this near its hull puts it on watch (battle stations: yourcapital.js STATION_RANGE). */
 export const WATCH_RANGE = 900;
-export const STATION_RANGE = 200;
 /** It is at rest once no enemy has been within WATCH_RANGE for this long… */
 export const REST_AFTER = 3;
 /** …and stays at battle stations this long after the last enemy within STATION_RANGE, or the last shell of a broadside… */
@@ -708,7 +706,7 @@ const raider = (cap) => Boolean(cap.parts) && cap.fenced === true;
 
 /** Note enemy `e`'s distance from `cap`'s hull into `memory` at `time`. */
 function sight(cap, e, time, memory) {
-  if (!e.alive || arriving(e) || e.mount || !hostile(cap.side, e.side)) return;
+  if (!threatens(cap, e)) return;
   if (memory.close === time || !nearHull(cap, e.flight.position, WATCH_RANGE)) return;
   const gap = hullGap(cap, e.flight.position);
   if (gap <= WATCH_RANGE) memory.near = time;
