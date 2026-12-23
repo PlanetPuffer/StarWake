@@ -314,27 +314,30 @@ holds the body and `OVARCH_SIZE`, `tests/ovarch.test.js` the rules.
 the shell and wall, `ui/ovarchmarks.js` the marks. `tests/ovarchburst.test.js` holds each rule,
 `tests/ovarchfight.test.js` §6's bands.
 
-- **The burst**: every 14, 11 and 9 s, the first 8 s after it arrives; a 2 s tell; a wall from its sac at 220 to 453
-  (420 and the size dial); 77 times the damage scale (100 at sector 6), and its acid clings. A rock or body between you
-  and the sac takes it. A stock ship at 293 that boosts straight out as the tell begins clears it from every side,
-  whichever way its nose was (tested). It meets the player only, as the clouds and stream do.
+- **The burst**: every 14, 11 and 9 s, the first 8 s after it arrives; a 2.5 s tell; a wall from its sac at 220 to 380
+  (347 and the size dial); 77 times the damage scale (100 at sector 6), and its acid clings. A rock or body between you
+  and the sac takes it. It meets the player only, as the clouds and stream do.
+- **Left the specced numbers** (tell ~2 s, reach ~420 and the dial): with them the Mattock could not get clear at all
+  from 293, and the Gunship only with a quick start. Now every stock ship that boosts straight out, nose on the boss,
+  is clear from every side starting up to 0.3 s after the tell (tested). Starting 0.5 s late, a Mattock can be caught.
 - **The arcs** are by the way each gland's mount faces: before it the fore gland on its back, behind it the aft one,
-  its sides the flanks. The boss keeps its maw to you, so the fore gland feeds the side you usually see. The sac's four
-  vein arcs (top, underside, sides) do not lie exactly where the wall's quarters do; the shell drawn in the tell is
-  what shows the gap.
-- **Drawn**: only the side of the shell facing you, so a gap is a hole you see through. No card or text for the warning:
-  two pips and a rising whine, the green sac and the shell. It holds still through the tell.
-- **One tell at a time**: the burst's clock waits while it streams or swells for a birth; through the tell its lob and
-  birth wait, and its stream until the wall is gone.
-- **The stream**: from phase 2 every 7 s (6 in phase 3); 8 wide for 4; 150 a second while it is on you, at most 46 a
-  stream (60 at sector 6) for 25 once.
+  its sides the flanks. They are not equal quarters (the flanks' are the larger). The boss keeps its maw to you, so the
+  fore gland feeds the side you usually see. The sac's vein arcs do not lie exactly where the wall's parts do; the
+  shell drawn in the tell is what shows the gap.
+- **Drawn**: the sac turns acid green inside a dotted shell; only the side of the shell facing you, so a gap is a hole
+  you see through. No card or text for the warning: two pips, a rising whine, the green sac and the shell. It holds
+  still through the tell.
+- **One tell at a time**: the burst's clock waits while it streams or swells for a birth; through the tell its birth and
+  a lob not yet lit wait, and its stream until the wall is gone.
+- **The stream**: from phase 2 every 7 s (6 in phase 3); as wide as before (4, as drawn); 150 a second while it is on
+  you, at most 46 a stream (60 at sector 6), for 25 once before.
 - **Marks**: a dim diamond on each covered gland within 700, named inside 550 on your side of the body.
-- **Measured**, sector 6 (10 and 14 the same, the damage scale stopping at 1.3 until PR 5), a stock Wayfarer, hull a
-  minute by phase (before in brackets): the strafer 766, 1,083 and 1,285 (434, 464, 704); the far one at 500: 338, 165
-  and 345 (426, 437, 275: it holds still for its tells, so closes less); the ace 0 throughout (0). No burst struck the
-  ace; every one struck the strafer.
-- **Kill times** are unchanged (sector 8, fully upgraded: 35 to 54 s; before 35 to 54). The survey's pilot, who never
-  dodges, loses about twice as much over a fight (sector 8, pulse: 858 for 314), and flown with its own hull
-  (`bossfights.mjs --mortal`) now often dies: 13 of 24 fully upgraded fights won at sector 8 and 14 of 24 at 12, for 24 of 24
-  before. Whether that is too hard is the owner's to say.
-
+- **Measured**, sectors 6, 10 and 14 alike (the damage scale stops at 1.3 until PR 5), a stock Wayfarer, hull a minute
+  by phase (before in brackets): the strafer 770, 999 and 1,167 (434, 464, 704); the far one at 500: 338, 150 and 336
+  (426, 437, 275: its lobs and streams come less often there, around the tells, and it is past the wall); the ace 0
+  throughout (0). No burst struck the ace; every one struck the strafer.
+- **Kill times** are as before (sector 8, fully upgraded: 35 to 54 s). The survey's pilot, who never dodges, takes
+  about twice as much over a fight (sector 8, pulse: 681 for 314), and flown with its own hull (`bossfights.mjs
+  --mortal`) now sometimes dies: 21 of 24 fully upgraded fights won at sector 8 and 15 of 24 at 12, for 24 of 24
+  before. There is no ceiling on the strafer's hull a minute as the leviathan has (900). Whether this is too hard is
+  the owner's to say.

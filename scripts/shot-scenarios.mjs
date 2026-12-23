@@ -2077,6 +2077,7 @@ export const SCENARIOS = {
         ...view('gland-marks', { from: front, set: `${calm}; boss.ai.burst = Infinity` }),
         ...view('tell-early', { from: front, set: `${calm}; boss.ai.burst = 1.5` }),
         ...view('tell-late', { from: front, set: `${calm}; boss.ai.burst = 0.15` }),
+        ...view('tell-side', { from: [1, 0.25, 0.1], off: 200, set: `${calm}; boss.ai.burst = 0.15` }),
         ...view('wall-coming', { from: front, set: wall(190) }),
         ...view('wall-reaching', { from: front, set: wall(off - 6) }),
         ...view('wall-past', { from: front, set: wall(off + 70) }),

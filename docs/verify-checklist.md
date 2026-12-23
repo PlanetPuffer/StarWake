@@ -1080,5 +1080,6 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] Break a plate and its gland: is the hole in the shell plain, and can you fly through it?
 - [ ] Are the marks `under its plate` readable and not clutter?
 - [ ] Is the stream's tell (the maw) enough now that it comes in phase 2?
-- [ ] Is it too hard? A pilot who never dodges now often dies with a fully fitted ship.
+- [ ] Is it too hard? A pilot who never dodges now sometimes dies with a fully fitted ship.
+- [ ] Is the burst enough warned when you face away from it (sound only)?
 - [ ] On your MacBook: any more heat during a burst?

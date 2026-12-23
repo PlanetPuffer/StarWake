@@ -664,13 +664,18 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
      * it, and `burst` further for its burst, its core turning acid green.
      */
     setSwell(level, burst = 0) {
+      if (materials.membrane) {
+        const skin = materials.membrane;
+        skin.userData.rest ??= skin.emissive.clone();
+        skin.emissive.copy(skin.userData.rest).lerp(_acid.copy(ACID).multiplyScalar(0.3), burst);
+      }
       sac.scale.setScalar(1 + SAC_SWELL * level + BURST_SWELL * burst);
       materials.sac?.color.setHex(palette.glow).multiplyScalar(lamps * (SAC_GLOW + level * 2.2)).lerp(_acid.copy(ACID).multiplyScalar(0.8), burst);
-      materials.membrane.emissiveIntensity = SKIN_GLOW + level * 1.4 + burst * 0.5;
+      materials.membrane.emissiveIntensity = SKIN_GLOW + level * 1.4;
     },
     /** Light the veins gland `k` of an ovarch feeds at `level` (0: the gland gone, dark). */
-    setFeed(k, level) {
-      feeds[k]?.color.setHex(palette.glow).multiplyScalar(lamps * (0.03 + level * FEED_GLOW));
+    setFeed(k, level, burst = 0) {
+      feeds[k]?.color.setHex(palette.glow).multiplyScalar(lamps * (0.03 + level * FEED_GLOW)).lerp(_acid.copy(ACID).multiplyScalar(level > 0 ? 0.6 : 0), burst);
     },
     /** Sway its tendrils as they stand at `time` (s). */
     setSway(time) {

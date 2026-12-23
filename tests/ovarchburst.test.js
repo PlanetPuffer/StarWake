@@ -8,15 +8,18 @@ import { ACID_STREAM, ACID_TELL, ROLE_STATS, SAC_TELL } from '../src/sim/ai.js';
 import { CLING } from '../src/sim/cloud.js';
 import { BURST, arcOf, sacOf, streamBite } from '../src/sim/ovarch.js';
 import { difficulty } from '../src/sim/run.js';
+import { SHIPS, shipStats } from '../src/sim/progress.js';
 import { createSim } from '../src/sim/world.js';
 import { DT, arena, controls, landed } from './simkit.js';
 
 const STATION = BOSS_PHASES.ovarch[0].range;
+/** `ship` as built, flying for `side`. */
+const shipAt = (ship, side) => shipStats({ ship, shipSeed: 0, fleet: {}, mastery: {}, side, standing: {} });
 const ofType = (events, type) => events.filter((e) => e.type === type);
 
 /** A quiet ovarch 260+ ahead of a stock player `d` from it, its burst due in `due`, everything else held off. */
-function burstArena({ due = DT / 2, rocks, seed = 5, d = STATION } = {}) {
-  const sim = rocks ? createSim({ seed, environment: 'belt', bare: { rocks } }) : arena({}, {}, seed);
+function burstArena({ due = DT / 2, rocks, seed = 5, d = STATION, ship } = {}) {
+  const sim = rocks ? createSim({ seed, environment: 'belt', bare: { rocks } }) : arena({}, {}, seed, ship ? { ship } : {});
   const boss = landed(sim.spawnBoss(new Vector3(0, 0, -d), 'ovarch'));
   sim.invincible = false;
   const dmg = sim.player.dmg;
@@ -78,8 +81,8 @@ test('the wall hurts a pilot it crosses once, BURST.damage × the damage scale (
   assert.equal(sim.hurtYou.by, boss.id);
 });
 
-test('it reaches about 420 and the ovarch dial: a pilot past BURST.reach is left alone', () => {
-  assert.ok(BURST.reach >= 420);
+test('it reaches BURST.reach from its sac: a pilot past it is left alone', () => {
+  assert.ok(BURST.reach > STATION + 60);
   const { sim, boss } = burstArena();
   const out = sacOf(boss, new Vector3()).clone();
   sim.player.flight.position.copy(out).add(new Vector3(BURST.reach + 20, 0, 0));
@@ -120,20 +123,23 @@ test('each of the four arcs is fed by the gland nearest it: a dead gland is a ga
   }
 });
 
-test('boosting straight out at the tell clears it, with no gap: from the station, on every side', () => {
+test('boosting straight out as the tell begins clears it, with no gap: every ship, from the station, on every side, 0.3 s to react', () => {
   assert.ok(Math.abs(STATION - 293) < 1);
-  const sides = [[0, 0, 1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0.6, 0.6, -0.5]];
-  for (const side of sides) {
-    for (const nose of ['at', 'across', 'away']) {
-      const { sim, boss } = burstArena({ due: BURST.tell });
-      const out = new Vector3(...side).normalize();
-      const p = sim.player.flight;
+  const sides = [[0, 0, 1], [0, 0, -1], [1, 0, 0], [0, 1, 0], [0, -1, 0], [0.6, 0.6, -0.5]];
+  const react = 0.3;
+  for (const ship of Object.keys(SHIPS)) {
+    for (const [k, side] of sides.entries()) {
+      const nose = ['at', 'across'][k % 2 === 0 || ship === 'mattock' ? 0 : 1]; // nose on it is the worst: the turn costs
+      const { sim, boss } = burstArena({ due: BURST.tell, ship: shipAt(ship, 'hegemony') });
+      const out = new Vector3(...side).normalize(), p = sim.player.flight;
       p.position.copy(boss.flight.position).addScaledVector(out, STATION);
-      const way = nose === 'away' ? out : nose === 'at' ? out.clone().negate() : new Vector3(0, 0, 1).cross(out).lengthSq() > 0.1 ? new Vector3(0, 0, 1).cross(out).normalize() : new Vector3(1, 0, 0);
+      const across = Math.abs(out.z) < 0.9 ? new Vector3(0, 0, 1).cross(out).normalize() : new Vector3(1, 0, 0);
+      const way = nose === 'at' ? out.clone().negate() : across;
       p.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), way);
-      p.velocity.copy(way).multiplyScalar(48);
-      steps(sim, WHOLE, flee(sim, boss));
-      assert.equal(lost(sim), 0, `from ${side}, nose ${nose}: lost ${lost(sim).toFixed(0)} at ${p.position.distanceTo(sacOf(boss, new Vector3())).toFixed(0)}`);
+      p.velocity.copy(way).multiplyScalar(40);
+      const run = flee(sim, boss);
+      steps(sim, WHOLE, (i) => (i * DT < react ? controls(sim, { throttle: 0.6 }) : run()));
+      assert.equal(lost(sim), 0, `${ship} from ${side}, nose ${nose}: lost ${lost(sim).toFixed(0)} at ${p.position.distanceTo(sacOf(boss, new Vector3())).toFixed(0)}`);
     }
   }
 });
@@ -157,21 +163,35 @@ test('one tell at a time: no stream, lob or birth starts during the burst, and i
   assert.ok(order[1].t - order[0].t >= ACID_STREAM.time - 0.05, 'the tell waits out the stream');
 });
 
-test('a dead ovarch takes its wall with it, and the next one, on a later lap, bursts on its own clock', () => {
+test('a lob already lit when the burst\'s tell begins is still hurled', () => {
+  const { sim, boss } = burstArena({ due: BURST.tell + 0.2 });
+  boss.ai.lob = 0.4; // lit, 0.4 s before it leaves
+  const events = steps(sim, 0.6);
+  assert.equal(ofType(events, 'sacTell').length, 1);
+  assert.equal(ofType(events, 'spit').length, 1);
+});
+
+test('a dead ovarch takes its wall with it', () => {
+  const { sim, boss } = burstArena();
+  assert.equal(ofType(steps(sim, 0.4), 'sacBurst').length, 1);
+  boss.alive = false;
+  steps(sim, WHOLE); // long past when its wall would have met them
+  assert.equal(lost(sim), 0);
+});
+
+test('the next ovarch, on a later lap, bursts on its own clock', () => {
   const { sim, boss } = burstArena();
   sim.difficulty = difficulty(30);
-  assert.equal(ofType(steps(sim, 0.4), 'sacBurst').length, 1);
-  boss.dmg.hull = 0;
   boss.alive = false;
   sim.boss = null;
   const second = landed(sim.spawnBoss(new Vector3(0, 0, -STATION), 'ovarch'));
   assert.ok(second, 'a second boss of the same kind');
   hush(second);
   second.ai.burst = 1;
-  assert.equal(lost(sim), 0);
-  const events = steps(sim, WHOLE);
+  const events = steps(sim, WHOLE + 1);
   assert.equal(ofType(events, 'sacBurst').length, 1);
-  assert.ok(lost(sim) > 100, `the second's wall, at the later lap's scale: ${lost(sim)}`);
+  const wall = BURST.damage * sim.difficulty.damage;
+  assert.ok(lost(sim) > wall && lost(sim) < wall * 1.4, `one wall and its cling, at the later lap's scale: ${lost(sim)}`);
 });
 
 test('it streams from phase 2, dealing its damage across the sweep, about 60 at sector 6 and no more', () => {

@@ -188,7 +188,7 @@ const LOOKS = {
     let k = 0; // its glands come in the order of the arcs they feed
     for (const part of ship.parts) {
       if (part.role !== 'gland') continue;
-      ud.setFeed(k, part.alive ? 0.7 + 0.3 * Math.sin(t * 2.4 + k * 1.6) + burst * (2 + Math.sin(t * 24)) : 0);
+      ud.setFeed(k, part.alive ? 0.7 + 0.3 * Math.sin(t * 2.4 + k * 1.6) : 0, burst);
       k++;
     }
   },

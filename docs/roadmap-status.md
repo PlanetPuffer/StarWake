@@ -383,7 +383,7 @@ focus (the owner may reorder them):
   boss presence spec's course, below). **Its PR 3, the ovarch's body, is built** (`ovarch-body`): redrawn and about
   as large as the carrier, sized by one dial, no attack changed; **the size is the owner's pick** (built at 2.1; 1.6 and
   2.5 measured too). **Its PR 4, its attacks, is built** (`ovarch-attacks`): the burst with its gaps and marks, and the
-  stream from phase 2; a pilot who never dodges now often dies. PR 5 is next.
+  stream from phase 2; a pilot who never dodges now sometimes dies. PR 5 is next.
 - **Boss presence: bosses that fly with weight and last like bosses** (`2026-12-21-boss-presence-design.md`): **approved
   by the owner on 2026-12-21**, with about 15% more hull for the carrier. From the owner's play of 2026-12-21. A fully fitted ship downs a carrier in
   3 to 9 s and most others in under 20; the owner wants **30 to 60 s, by loadout** (2026-12-21). The hull hardens under

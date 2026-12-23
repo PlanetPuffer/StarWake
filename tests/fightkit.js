@@ -379,6 +379,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
     boss.dmg.hull = Math.min(boss.dmg.hull, boss.dmg.hullMax * top);
     boss.phase = phase;
     const before = d.hull + d.shield, hullBefore = d.hull, nipped = finsOf(sim, boss);
+    const wall = boss.ai?.wave; // held, as it is gone in the step it reaches its reach
     sim.step(DT, pilot.fly(sim, boss, mind));
     const taken = Math.max(0, before - d.hull - d.shield);
     tally.taken += taken;
@@ -419,7 +420,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
     }
     if (role === 'ovarch' && boss.ai.burned && !streamed) { streamed = true; crossed = 1; }
     let walled = 0;
-    if (boss.ai?.wave?.struck && boss.ai.wave !== lastWall) { lastWall = boss.ai.wave; walled = 1; }
+    if (wall?.struck && wall !== lastWall) { lastWall = wall; walled = 1; }
     tally.walls += events.filter((ev) => ev.type === 'sacBurst').length;
     tally.walled += walled;
     for (const b of beamsOf(boss)) {

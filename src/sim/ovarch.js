@@ -7,11 +7,12 @@ import { OVARCH_GROWN } from '../gen/shipplan.js';
 import { hullPoint } from './boss.js';
 
 /**
- * The burst: the first is due `first` seconds after it arrives (then its phase's `burst` apart), its sac swelling over
+ * The burst (its tell and reach set so every ship, the slowest included, boosting straight out from the station as the
+ * tell begins is clear: tests/ovarchburst.test.js). The first is due `first` seconds after it arrives (then its phase's `burst` apart), its sac swelling over
  * the last `tell`; then the wall goes out at `speed` to `reach` and is gone, hurting for `damage` (times the damage
  * scale) whoever it crosses in an arc that is fed, with nothing solid between them and the sac.
  */
-export const BURST = Object.freeze({ first: 8, tell: 2, speed: 220, reach: 420 + OVARCH_GROWN, damage: 77 });
+export const BURST = Object.freeze({ first: 8, tell: 2.5, speed: 220, reach: 347 + OVARCH_GROWN, damage: 77 });
 const HIT_SCALE = 0.9; // the wall reaches a ship this far into its radius (as a blast does: world.js)
 
 const _to = new Vector3(), _q = new Quaternion();

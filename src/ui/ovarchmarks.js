@@ -2,6 +2,7 @@
 // plate, then the gland, to open that side of its burst. Glands bare of their plates are targets of their own.
 import { shipHit } from '../sim/boss.js';
 import { projectToScreen } from './aim.js';
+import { setAttr } from './write.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MARKS = 8;       // two ovarchs' worth
@@ -17,11 +18,14 @@ const node = (tag, attrs, parent) => {
   return e;
 };
 
+/** Whether `e` is an ovarch whose glands are marked: here, and alive. */
+const marked = (e) => e.role === 'ovarch' && e.alive && !(e.arrival > 0);
+
 /** The covered glands of `sim`'s ovarchs within NEAR of the player. */
 export function coveredGlands(sim) {
   const out = [], me = sim.player.flight.position;
   for (const e of sim.enemies) {
-    if (e.role !== 'ovarch' || !e.alive || e.arrival > 0) continue;
+    if (!marked(e)) continue;
     for (const p of e.parts) if (p.role === 'gland' && p.alive && p.mount.under.alive && p.flight.position.distanceTo(me) < NEAR) out.push(p);
   }
   return out;
@@ -37,24 +41,28 @@ export function createOvarchMarks(overlay) {
     return { g, text };
   });
   const named = [];
+  let shown = true; // whether any mark may be up
   return function draw(sim, view, camera, width, height) {
-    const glands = sim.player.alive ? coveredGlands(sim) : [];
+    const any = sim.player.alive && sim.enemies.some(marked);
+    if (!any && !shown) return; // no ovarch, and nothing of one left up
+    const glands = any ? coveredGlands(sim) : [];
+    shown = glands.length > 0;
     named.length = 0;
     marks.forEach(({ g, text }, i) => {
       const gland = glands[i];
       if (!gland) {
-        g.style.display = 'none';
+        setAttr(g, 'display', 'none');
         return;
       }
       const at = view.poseOf(gland).position, s = projectToScreen(at, camera, width, height);
       const seen = s.inFront && s.x >= 0 && s.x <= width && s.y >= 0 && s.y <= height;
-      g.style.display = seen ? '' : 'none';
+      setAttr(g, 'display', seen ? 'inline' : 'none');
       if (!seen) return;
-      g.setAttribute('transform', `translate(${s.x.toFixed(1)},${s.y.toFixed(1)})`);
+      setAttr(g, 'transform', `translate(${s.x.toFixed(1)},${s.y.toFixed(1)})`);
       const host = gland.mount.host, behind = shipHit(host, camera.position, gland.mount.under.flight.position, 0, 1) !== null;
       g.classList.toggle('behind', behind);
       const name = !behind && at.distanceTo(sim.player.flight.position) < NAMED && !named.some((o) => Math.abs(o.x - s.x) < APART[0] && Math.abs(o.y - s.y) < APART[1]);
-      text.style.display = name ? '' : 'none';
+      setAttr(text, 'display', name ? 'inline' : 'none');
       if (name) named.push(s);
     });
   };

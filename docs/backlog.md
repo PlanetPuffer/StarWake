@@ -1869,4 +1869,7 @@ it), and add new deferred findings here in the PR that defers them.
 ## The ovarch's attacks (boss offence PR 4)
 
 - A burst needs boost to escape: one who has just emptied the tank at 293 can only use a rock or a gap. Not measured.
+- A Mattock that starts 0.5 s after the tell can still be caught from 293.
+- No ceiling on the strafer's hull a minute against this boss (the leviathan has 900); a muted player facing away gets
+  no warning of a burst.
 - The sac's vein arcs (top, underside, sides) do not match the wall's quarters (before, behind, sides).
