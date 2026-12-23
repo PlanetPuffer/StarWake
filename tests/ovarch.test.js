@@ -72,7 +72,7 @@ function ovarchArena({ seed = 5, at = new Vector3(0, 0, -260) } = {}) {
 }
 
 /** Hold its brood, eggs and acid off, so a test sees only what it asks for. */
-const quiet = (boss) => { boss.ai.brood = boss.ai.clutch = boss.ai.spray = boss.ai.lob = Infinity; return boss; };
+const quiet = (boss) => { boss.ai.brood = boss.ai.clutch = boss.ai.spray = boss.ai.lob = boss.ai.burst = Infinity; return boss; };
 
 const steps = (sim, seconds, make = () => controls(sim)) => {
   const events = [];
@@ -246,7 +246,7 @@ function timeline(sim, seconds, make = still(sim)) {
 test('one shoal of its own at a time: while it lives the next waits, held at its tell, and comes SAC_TELL after it is gone', () => {
   const { sim, boss } = ovarchArena();
   sim.invincible = true;
-  boss.ai.clutch = boss.ai.spray = Infinity;
+  boss.ai.clutch = boss.ai.spray = boss.ai.burst = Infinity;
   steps(sim, BROOD_FIRST + 0.2, still(sim));
   assert.equal(brood(sim, boss).length, 6);
   let events = steps(sim, 20, still(sim));
@@ -264,7 +264,7 @@ test('the brood follows its phase: with each shoal shot down at once, births com
   for (const phase of [1, 2, 3]) {
     const { sim, boss } = ovarchArena();
     sim.invincible = true;
-    boss.ai.clutch = boss.ai.spray = Infinity;
+    boss.ai.clutch = boss.ai.spray = boss.ai.burst = Infinity;
     boss.phase = phase;
     boss.ai.brood = 0.5;
     const every = BOSS_PHASES.ovarch[phase - 1].brood;
@@ -288,7 +288,7 @@ const spores = (sim, boss) => sim.enemies.filter((e) => e.alive && e.role === 's
 test('phase 2 lobs a clutch of 3 eggs CLUTCH_FIRST in, then every 8 s, toward the player; phases 1 and 3 lob none', () => {
   const { sim, boss } = ovarchArena();
   sim.invincible = true;
-  boss.ai.brood = boss.ai.spray = Infinity;
+  boss.ai.brood = boss.ai.spray = boss.ai.burst = Infinity;
   assert.equal(ofType(timeline(sim, 12), 'clutch').length, 0, 'none in phase 1');
   boss.phase = 2;
   const start = sim.time;
@@ -307,7 +307,7 @@ test('phase 2 lobs a clutch of 3 eggs CLUTCH_FIRST in, then every 8 s, toward th
 test("an egg left unshot hatches EGG_HATCH after it is lobbed into EGG_SPORES spores, its mother's, where it lay; one shot first does not", () => {
   const { sim, boss } = ovarchArena();
   sim.invincible = true;
-  boss.ai.brood = boss.ai.spray = Infinity;
+  boss.ai.brood = boss.ai.spray = boss.ai.burst = Infinity;
   boss.phase = 2;
   boss.ai.clutch = DT / 2;
   steps(sim, DT, still(sim));
@@ -336,7 +336,7 @@ test('at most EGG_MAX of its eggs at once, an egg hatches only the spores there 
   {
     const { sim, boss } = ovarchArena();
     sim.invincible = true;
-    boss.ai.brood = boss.ai.spray = Infinity;
+    boss.ai.brood = boss.ai.spray = boss.ai.burst = Infinity;
     for (let k = 0; k < EGG_MAX - 1; k++) sim.ordnance.spawn({ kind: 'egg', pos: new Vector3(0, 100 + 5 * k, -100), vel: new Vector3(), life: 10, owner: 'enemy', source: boss.id });
     boss.phase = 2;
     boss.ai.clutch = DT / 2;
@@ -347,7 +347,7 @@ test('at most EGG_MAX of its eggs at once, an egg hatches only the spores there 
   {
     const { sim, boss } = ovarchArena();
     sim.invincible = true;
-    boss.ai.brood = boss.ai.spray = Infinity;
+    boss.ai.brood = boss.ai.spray = boss.ai.burst = Infinity;
     // the ovarch takes one room itself
     for (let k = 0; k < MAX_ENEMIES - 2; k++) sim.spawnEnemy('dart', new Vector3(600 + 30 * k, 0, 0)).stun = 100;
     for (let k = 0; k < 3; k++) sim.ordnance.spawn({ kind: 'egg', pos: new Vector3(0, 60 + 10 * k, -100), vel: new Vector3(), life: 0.05, owner: 'enemy', source: boss.id });
@@ -356,7 +356,7 @@ test('at most EGG_MAX of its eggs at once, an egg hatches only the spores there 
   }
   const { sim, boss } = ovarchArena();
   sim.invincible = true;
-  boss.ai.brood = boss.ai.spray = Infinity;
+  boss.ai.brood = boss.ai.spray = boss.ai.burst = Infinity;
   boss.phase = 2;
   boss.ai.clutch = DT / 2;
   steps(sim, DT, still(sim));
@@ -652,7 +652,7 @@ test('an egg hatches 100–170, and what it grew by, from where it was lobbed, t
   for (let seed = 1; seed <= 8; seed++) {
     const { sim, boss } = ovarchArena({ seed });
     sim.invincible = true;
-    boss.ai.brood = boss.ai.spray = Infinity;
+    boss.ai.brood = boss.ai.spray = boss.ai.burst = Infinity;
     boss.phase = 2;
     boss.ai.clutch = DT / 2;
     const from = new Vector3().copy(ofType(steps(sim, DT, still(sim)), 'clutch')[0].pos);
@@ -1041,8 +1041,7 @@ test('in phase 3, ACID_TELL after its maw lights, it streams acid for 2.5 s out 
   assert.equal(boss.ai.stream, 0, 'then it is over');
 });
 
-test('the stream hurts a drifter it crosses once a stream, 25 × the damage scale; one who turns square to its plane and boosts is clear', () => {
-  assert.equal(ACID_STREAM.damage, 25);
+test('the stream hurts a drifter it crosses for as long as it is on them; one who turns square to its plane and boosts is clear', () => {
   {
     const { sim, boss } = streamArena();
     const hull = sim.player.dmg.hull, fly = cruising(sim);
@@ -1050,7 +1049,10 @@ test('the stream hurts a drifter it crosses once a stream, 25 × the damage scal
     steps(sim, ACID_STREAM.time + 0.2, fly);
     const clung = CLOUD_DPS * CLING.share * (CLING.time - sim.player.acid); // and its acid clings from then on
     assert.ok(sim.player.acid > 0 && clung > 0);
-    assert.ok(Math.abs(hull - sim.player.dmg.hull - (ACID_STREAM.damage + clung) * sim.difficulty.damage) < 1e-6, `hurt ${hull - sim.player.dmg.hull}`);
+    const stream = boss.ai.dealt;
+    assert.ok(stream > 10 && stream <= ACID_STREAM.most + 1e-9, `dealt ${stream}`);
+    const hurt = hull - sim.player.dmg.hull; // and a step's cling for each step it was on them
+    assert.ok(hurt >= (stream + clung) * sim.difficulty.damage - 1e-6 && hurt < (stream + clung + 2) * sim.difficulty.damage, `hurt ${hurt}`);
     assert.equal(sim.hurtYou.by, boss.id, 'it is who shot you last (a guardian mate\'s charge)');
   }
   {
@@ -1189,7 +1191,8 @@ test('drawn, its maw is lit before a lob and through a stream, as before a strea
   assert.equal(mawLit(ship(1, { lob: ACID_LOB.tell + 0.1 })), false);
   assert.equal(mawLit(ship(3, { spray: ACID_TELL - 0.1 })), true, 'before a stream');
   assert.equal(mawLit(ship(3, { spray: 5, stream: 1 })), true, 'through it');
-  assert.equal(mawLit(ship(2, { spray: 0.5 })), false, 'only in the phase that streams');
+  assert.equal(mawLit(ship(2, { spray: 0.5 })), true, 'phase 2 streams too');
+  assert.equal(mawLit(ship(1, { spray: 0.5 })), false, 'only in the phases that stream');
 });
 
 test('a gland is not drawn while its plate covers it, so none of it shows through the plate, and is drawn once it is bared', async () => {

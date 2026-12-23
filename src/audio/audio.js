@@ -26,7 +26,7 @@ const NOOP = () => {};
 const SOUNDS = [
   'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine',
   'hail', 'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam',
-  'flak', 'shellWarn', 'lungeTell', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'siren',
+  'flak', 'shellWarn', 'lungeTell', 'sacTell', 'sacBurst', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'siren',
   'flares', 'breach', 'spray', 'spores', 'needle', 'waveHorn', 'bossAlarm', 'bossSeal', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind',
 ];
 
@@ -461,6 +461,22 @@ function buildSound(ctx, every) {
       tone('sine', 1700, 480, t, 0.75, 0.07 * gain);
       tone('triangle', 1712, 486, t, 0.75, 0.03 * gain);
       burst(t, 0.75, 0.05 * gain, 'bandpass', 2600, 800); // the air it tears
+    },
+    /** An ovarch's sac swelling to burst: two warning pips, and a whine rising through the `seconds` of its tell. */
+    sacTell(seconds, gain = 1) {
+      if (gain < 0.02) return;
+      const t = ctx.currentTime;
+      for (const at of [0, 0.18]) tone('square', 640, 640, t + at, 0.1, 0.05 * gain);
+      tone('sawtooth', 90, 520, t, seconds, 0.09 * gain);
+      tone('sine', 180, 1040, t, seconds, 0.08 * gain);
+      burst(t, seconds, 0.04 * gain, 'bandpass', 300, 2400);
+    },
+    /** It bursts: a wet blast, and the wall hissing away. */
+    sacBurst(gain = 1) {
+      if (gain < 0.02) return;
+      const t = ctx.currentTime;
+      tone('sine', 160, 34, t, 0.5, 0.35 * gain);
+      burst(t, 1.6, 0.12 * gain, 'bandpass', 2600, 300);
     },
     /** A leviathan poised to lunge: a growl rising through the `seconds` of its tell, the strike at its top. */
     lungeTell(seconds, gain = 1) {

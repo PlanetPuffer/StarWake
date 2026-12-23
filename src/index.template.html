@@ -94,6 +94,10 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
    pilot's name are in their side's mark (see sidemarks.js; red where it has none), as their roster card is. */
 .hud-svg .arrow-ace { fill: var(--danger); stroke: var(--ink); stroke-width: 1; opacity: 1; }
 .hud-svg .ace-mark polygon { fill: none; stroke: var(--danger); stroke-width: 1.5; }
+.hud-svg .gland-mark { opacity: 0.65; }
+.hud-svg .gland-mark.behind { opacity: 0.3; }
+.hud-svg .gland-mark path { fill: none; stroke: var(--hull); stroke-width: 1.5; }
+.hud-svg .gland-mark text { fill: var(--hull); font: 600 10px var(--font-mono); letter-spacing: 0.1em; text-anchor: middle; paint-order: stroke; stroke: rgba(4, 8, 16, 0.92); stroke-width: 3px; }
 .hud-svg .dock-mark polyline { fill: none; stroke: var(--hull); stroke-width: 1.5; }
 .hud-svg .dock-mark text { fill: var(--hull); font: 600 10px var(--font-mono); letter-spacing: 0.16em; text-anchor: middle; }
 .hud-svg .job-mark polygon { fill: none; stroke: var(--danger); stroke-width: 1.5; }

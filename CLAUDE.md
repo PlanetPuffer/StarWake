@@ -38,7 +38,10 @@ when the way of working changes (edit it in a PR like any other file).
   `tests/aces.test.js` stays the authority.
 - `node tests/tools/bossfights.mjs [<boss> …] [--sector N[,N]] [--seeds N] [--loadout a,b] [--src <folder>] [--set '<json>']`:
   seconds each boss lasts against a scripted pilot with eight fully upgraded loadouts, a half-upgraded one and the stock
-  ship, for tuning its `knee`, `free` share or hull (see that file); name a boss to run only it. The limits: `tests/bosstime.test.js`.
+  ship, for tuning its `knee`, `free` share or hull (see that file); name a boss to run only it (`--taken`: what the
+  pilot took; `--mortal`: flown with its own hull, and how often it won). The limits: `tests/bosstime.test.js`.
+- `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--root <checkout>]`: what a boss's fight pilots lose
+  to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
 - `node tests/tools/bossflight.mjs [<boss> …] [--src <folder>] [--track file.svg] [--phase n] [--seed n]`: how a boss
   moves and what its lance and batteries do, phase by phase (time side-on, speeds, degrees round you, hits, hull lost),
   and its track seen from above, for a change to how a boss flies (see that file).
@@ -65,7 +68,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
   screenshots of a game state (title, dock, flight, reaver, needle, boss, braced, carrier, dreadnought, leviathan, route, planet, planet-down,
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion, bastion-hull,
-  ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, readfight, fleetwar, targeting, ground-lit, citylook, citylife, ovarch, ovarchline, messages, radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic, flights, duel) into the gitignored `shots/`, from the installed Chrome (`CHROME`
+  ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, readfight, fleetwar, targeting, ground-lit, citylook, citylife, ovarch, ovarchburst, ovarchline, messages, radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic, flights, duel) into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`

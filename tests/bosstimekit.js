@@ -139,9 +139,10 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
 
   /**
    * Seconds from the first shot to `role`'s fall, flown with loadout `name` at `sector`: `{ time, taken, guarded }`, with
-   * the damage the pilot took and whether the boss came with guards; `time` is Infinity at `limit`. `guards`: its guards before its hull. `watch(sim, boss, t)` each step.
+   * the damage the pilot took and whether the boss came with guards; `time` is Infinity at `limit`. `guards`: its guards before its hull.
+   * `mortal`: the ship keeps its own hull, and `died` says it fell first (`time` Infinity). `watch(sim, boss, t)` each step.
    */
-  function fight(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, watch = null }) {
+  function fight(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, watch = null }) {
     const { level, side, loadout } = LOADOUTS[name] ?? LIGHTER[name];
     const sim = world.createSim({ seed, environment: 'belt', bare: {}, ship: shipAt(level, side), loadout: L.mergeLoadout(loadout), raiders: 'rogue' });
     sim.difficulty = run.difficulty(sector);
@@ -150,7 +151,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     boss.arrival = 0;
     for (const p of boss.parts) p.arrival = 0;
     const me = sim.player, d = me.dmg, f = me.flight;
-    d.hull = d.hullMax = DEEP;
+    if (!mortal) d.hull = d.hullMax = DEEP;
     const shot = guns.primaryShot(me.primary, TUNING_DEFAULTS, null, sim.ship), reach = shot.speed * shot.life;
     const hold = Math.min(HOLD, STAND * reach), near = Math.min(NEAR, 0.6 * hold), clear = Math.min(CLEAR, 0.9 * hold);
     const guarded = boss.parts.some((p) => ai.ROLE_STATS[p.role].guard);
@@ -192,6 +193,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
       taken += Math.max(0, before - d.hull - d.shield);
       sim.drainEvents();
       watch?.(sim, boss, t);
+      if (!me.alive) return { time: Infinity, taken, guarded, died: true };
       if (!boss.alive) return { time: t - Math.max(first, 0) + dt, taken, guarded };
     }
   }

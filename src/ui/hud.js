@@ -34,6 +34,7 @@ import { BOSS_PHASES, MOST_FREE_PARTS, riding, shipHit } from '../sim/boss.js';
 import { STEER_DEAD_ZONE } from '../input/input.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { boresight, projectToScreen } from './aim.js';
+import { createOvarchMarks } from './ovarchmarks.js';
 import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 
 export { BOSS_NAMES, CAPITAL_NAMES, placeLabel, scoreText, signedText };
@@ -1341,6 +1342,7 @@ const DEBUG_TIME = 2;
 export function createHud(root) {
   root.replaceChildren();
   const overlay = svg('svg', { class: 'hud-svg' }, root);
+  const ovarchMarks = createOvarchMarks(overlay);
   const deadZone = svg('circle', { class: 'dead-zone' }, overlay);
   const steer = svg('circle', { class: 'steer', r: 3 }, overlay);
   const aimCircle = svg('circle', { class: 'aim', r: 10 }, overlay);
@@ -2135,6 +2137,7 @@ export function createHud(root) {
       });
 
       drawRaid(sim, raid, nextUp, view, camera, width, height);
+      ovarchMarks(sim, view, camera, width, height);
 
       // A battle's ships on their jobs: each one's mark in view, or its arrow.
       const jobs = p.alive && battle ? jobMarks(sim) : NO_MARKS;

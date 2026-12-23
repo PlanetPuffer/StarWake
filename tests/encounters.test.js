@@ -329,6 +329,11 @@ test("the ovarch's entry names its lobs and their clouds, its shoals sent at you
   assert.match(tip, /shoot/);
   assert.match(tip, /head-on/);
   assert.match(tip, /square/);
+  assert.match(description, /ring of acid/);
+  assert.match(description, /clings/);
+  assert.match(tip, /straight away/);
+  assert.match(tip, /rock/);
+  assert.match(tip, /gap a dead gland leaves/);
   assert.doesNotMatch(tip, /get behind it/, 'the stream sweeps; there is no safe side to get to');
 });
 

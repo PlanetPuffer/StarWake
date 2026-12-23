@@ -243,16 +243,16 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (1 to 3 are built, #297, #302 and #311; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
-8. Hangar command PR 1 next, alone in `world.js` as its spec rules (building): fleet war build 4, the tougher
-   enemy the owner wants, waits on it; then its PRs 2 and 3; the radio's PR 6 (built, #316: the radio is complete); the rest of the boss
+8. Hangar command (PR 1 is built, #318), PRs 2 and 3, each alone in `world.js` as its spec rules; the radio's PR 6 (built, #316: the radio is complete); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships.
 
-**Left, about 28 PRs with `hangar-home`, all of approved specs** (counted 2026-12-22): hangar command 2 (PR 1 on `hangar-home`); fleet war 3 (builds 4 to
+**Left, about 27 PRs, all of approved specs** (counted 2026-12-23, after #318 to #322; `war-rivals`, fleet war build 4, and `pen-missile`
+are building, with `duel-length`, a fix the owner asked for on 2026-12-22, "a squadron duel gets finished way too quick"): hangar command 2 (PRs 2 and 3); fleet war 3 (builds 4 to
 6); capital raid 1 (PR 4); living capitals 2 (PR 2, and PR 4's Bastion doors); the main batteries 1; weapons and Nightjar 3; new primaries 3 (Arc
-caster, Ricochet gun, Beam carbine); side ships 3; bosses 3 (the ovarch's attacks, the ringfort with damage past
+caster, Ricochet gun, Beam carbine); side ships 3; bosses 2 (the ringfort with damage past
 sector 6, the prism with the Ironmaw); the Bloom 7 (the Brood 3, incursions 1, the Hive-ark 2, the descent 1).
 
 Most of these edit `world.js`: at most two of them at a time, the rest render or UI builds.
@@ -384,7 +384,8 @@ focus (the owner may reorder them):
   the carrier does not ram.) **Its PR 1, the carrier, is built** (`carrier-course`, with the
   boss presence spec's course, below). **Its PR 3, the ovarch's body, is built** (`ovarch-body`): redrawn and about
   as large as the carrier, sized by one dial, no attack changed; **the size is the owner's pick** (built at 2.1; 1.6 and
-  2.5 measured too). PR 4, its attacks, is next.
+  2.5 measured too). **Its PR 4, its attacks, is built** (`ovarch-attacks`): the burst with its gaps and marks, and the
+  stream from phase 2; a pilot who never dodges now sometimes dies. PR 5 is next.
 - **Boss presence: bosses that fly with weight and last like bosses** (`2026-12-21-boss-presence-design.md`): **approved
   by the owner on 2026-12-21**, with about 15% more hull for the carrier. From the owner's play of 2026-12-21. A fully fitted ship downs a carrier in
   3 to 9 s and most others in under 20; the owner wants **30 to 60 s, by loadout** (2026-12-21). The hull hardens under
