@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { planShip, ROLE_RADIUS } from '../src/gen/shipplan.js';
+import { OVARCH_SIZE, planShip, ROLE_RADIUS } from '../src/gen/shipplan.js';
 import { pickPalette, typeColor, TYPE_COLORS, ALLY_COLOR, wornPalette } from '../src/gen/palettes.js';
 import { SIDE_IDS } from '../src/sim/sides.js';
 
@@ -29,7 +29,7 @@ test('radius stays inside the role range', () => {
     generator: [11, 14], flak: [7, 8.5], hive: [13, 16], spitter: [7, 8.5], eggsac: [13, 16],
     battery: [7, 8.5], beamtower: [8, 9.5], mortar: [6.5, 8], pointdef: [5.5, 6.5], radar: [8, 9.5], truck: [7, 8.5], railcar: [8, 9], crawler: [7, 8.5],
     relay: [16, 19], tender: [14, 17], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2], husk: [1.5, 3], barbshell: [3.2, 4], ringfort: [55, 65], ring: [36, 65], pylon: [5, 6.2],
-    ovarch: [28, 32], plate: [6.5, 7.5], gland: [3.6, 4], ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], freighter: [9.5, 10.5],
+    ovarch: [28 * OVARCH_SIZE, 32 * OVARCH_SIZE], plate: [6.5 * OVARCH_SIZE * 0.8, 7.5 * OVARCH_SIZE * 0.8], gland: [3.6 * OVARCH_SIZE * 0.85, 4 * OVARCH_SIZE * 0.85], ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], freighter: [9.5, 10.5],
     maelstrom: [95, 105], clamp: [6, 7],
     reflector: [18, 22], prism: [74, 82], shard: [32, 38], reaver: [7.5, 8.7], scrap: [2.2, 2.5],
     pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], firenode: [11, 12], coolant: [12, 13], terracegun: [15, 16.5], coupling: [15, 16], forge: [22, 24], station: [44, 48],
@@ -45,7 +45,9 @@ test('every part fits inside the stated radius', () => {
   for (const role of ROLES) for (let seed = 0; seed < 30; seed++) {
     const p = planShip(createRng(seed), role);
     for (const part of p.parts) {
-      const reach = Math.hypot(...part.pos) + Math.max(...part.size) / 2;
+      if (part.tendril !== undefined) continue; // a tendril trails past what it is sized by
+      const reach = part.path ? Math.max(...part.path.map((v) => Math.hypot(...v.map((x, i) => x + part.pos[i])))) + part.girth / 2 // a tube, by its line
+        : Math.hypot(...part.pos) + Math.max(...part.size) / 2;
       assert.ok(reach <= p.radius + 1e-9, `${role} part ${part.kind} reaches ${reach} > ${p.radius}`);
     }
   }
@@ -181,8 +183,8 @@ test('the new ships read apart: the Nightjar flat, the Tender tall, the Mattock 
   }
 });
 
-const SHAPES = new Set(['box', 'cone', 'cylinder', 'sphere', 'chamfer', 'plate', 'ring', 'disc', 'rock']);
-const MATERIALS = new Set(['body', 'accent', 'dark', 'patch', 'glass', 'glow', 'rock', 'drone', 'heat']);
+const SHAPES = new Set(['box', 'cone', 'cylinder', 'sphere', 'chamfer', 'plate', 'ring', 'disc', 'rock', 'tube', 'shell']);
+const MATERIALS = new Set(['body', 'accent', 'dark', 'patch', 'glass', 'glow', 'rock', 'drone', 'heat', 'chitin', 'membrane']);
 
 test('every enemy role comes in several designs', () => {
   for (const role of ENEMIES) {

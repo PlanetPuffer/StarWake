@@ -8,7 +8,7 @@ import { createFins } from './needlefins.js';
 import { shielded } from '../sim/capitalraid.js';
 import { TURRET_ROLE, createTurrets, turretPose } from './turrets.js';
 import { capitalSlide } from './capital.js';
-import { bankLit, beaconColor, buildShipMesh, cloakOpacity, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
+import { bankLit, beaconColor, buildShipMesh, cloakOpacity, mawGape, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
@@ -46,6 +46,7 @@ const SEAL_REACH = 0.5; // …under a flash of light sized for a ship this share
 const REPAIR_SPARKS = 10; // per second, on an ace while its repair runs
 const NOVA_TELL = 0.25; // a nova ace's rim flickers while its shield is under this share (its burst comes as it breaks)
 const JELLY_TELL = 1;  // a jelly's lights swell over its last second before a pulse
+const MAW_GAPE = 0.6; // an ovarch's lower jaw drops this far (radians) as it gapes
 const HUSK_FROM = 0.35; // the Bloom's growth where a small ship died starts this share of its size, and swells to whole as it creeps
 const HUSK_ON_HULK = 1 / (HULK_FILL * HUSK_OVER); // on a hulk it starts as big as the hulk's chunk, so it shows over it from the first
 
@@ -176,9 +177,18 @@ const LOOKS = {
     ud.setTurn(ud.disc.angle);
     ud.setGlow(0.25 * zoneGlow(ship.well) + 0.05 * Math.sin(t * 3));
   },
-  ovarch(ship, mesh, t) { // its sac swells and glows before each birth; its maw and eyes flare before each lob, and before and through each stream
-    mesh.userData.setSwell(sacSwell(ship));
-    mesh.userData.setGlow(mawLit(ship) ? 0.8 + 0.2 * Math.sin(t * 22) : 0.2 + 0.1 * Math.sin(t * 1.8));
+  ovarch(ship, mesh, t) { // its sac swells and glows before each birth, its jaws gape and its maw and eyes flare before each lob and stream, its veins light for each gland it still has, and its tendrils sway
+    const ud = mesh.userData;
+    ud.setSwell(sacSwell(ship));
+    ud.setLid(-MAW_GAPE * mawGape(ship));
+    ud.setGlow(mawLit(ship) ? 0.8 + 0.2 * Math.sin(t * 22) : 0.12 + 0.05 * Math.sin(t * 1.8));
+    ud.setSway(t);
+    let k = 0; // its glands come in the order of the arcs they feed
+    for (const part of ship.parts) {
+      if (part.role !== 'gland') continue;
+      ud.setFeed(k, part.alive ? 0.7 + 0.3 * Math.sin(t * 2.4 + k * 1.6) : 0);
+      k++;
+    }
   },
   ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt, and its maw blazes as its jaws open; its rail's muzzle gathers through the charge and blazes through the lock
     const { dmg, ai } = ship, lock = ai.charge.mode === 'lock', open = jawsOpen(ai, ROLE_STATS.ironmaw.jaws);
@@ -203,7 +213,8 @@ const LOOKS = {
     mesh.userData.setGlow(ship.jam > 0 ? 0.5 + 0.5 * Math.sin(t * 40) : 0.15);
   },
   gland(ship, mesh, t) {
-    mesh.userData.setGlow(0.5 + 0.3 * Math.sin(t * 4)); // a bared gland throbs
+    mesh.visible = !ship.mount.under?.alive; // covered, it is not drawn: its cap stands past its plate
+    mesh.userData.setGlow(0.35 + 0.25 * Math.sin(t * 4)); // a bared gland throbs
   },
   mimic(ship, mesh, t) {
     if (ship.hidden) mesh.userData.setGlow(0, 0); // dark seams: a rock like any other
