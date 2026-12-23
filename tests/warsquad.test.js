@@ -7,7 +7,7 @@ import { SQUAD_MAX, bankWar, defaultPick, mergeWar, mergeWarLine, newWar, nextCa
 import { KILL_XP, MET_XP, RUN_XP, TIER_XP, settlePilots, tierOf, traitsOf } from '../src/sim/pilots.js';
 import { MATE_HULL, MATE_LEVEL, flownTier, flyingMates, mateKit, mateShip, squadronFor } from '../src/sim/squadron.js';
 import { ELITE_WING_HULL } from '../src/sim/wing.js';
-import { SHIP_IDS } from '../src/sim/progress.js';
+import { SHARED_SHIPS } from '../src/sim/progress.js';
 import { SIDE_IDS } from '../src/sim/sides.js';
 import { NO_PERKS, rankPerks } from '../src/sim/ranks.js';
 import { createRng } from '../src/core/rng.js';
@@ -111,7 +111,7 @@ test("a mate's ship is one of the six player ships, their kit a wingman's at the
       assert.ok(kit.primary && kit.secondaries.length === 1 && kit.shield);
     }
   }
-  assert.deepEqual([...seen].sort(), [...SHIP_IDS].sort());
+  assert.deepEqual([...seen].sort(), [...SHARED_SHIPS].sort());
   assert.ok(MATE_LEVEL.rookie < MATE_LEVEL.regular && MATE_LEVEL.regular < MATE_LEVEL.veteran);
   for (const tier of ['rookie', 'regular', 'veteran']) assert.equal(MATE_HULL[tier], ELITE_WING_HULL * { rookie: 0.75, regular: 1, veteran: 2 }[tier]);
 });

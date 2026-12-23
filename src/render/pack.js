@@ -13,6 +13,7 @@ const LIGHT = new THREE.Color(0x9fd8ff);
 const GLOW_SIZE = 1.5;   // the engine glow's size, world units
 const TRAIL = 6;         // points a trail keeps, one a frame
 const TAIL = 0.8;        // where the engine sits, aft of a drone's centre (times its radius)
+const JUMP = 60;         // a drone that has moved so far in a frame was put there: its trail starts over
 const NOSE = new THREE.Vector3(0, 0, -1);
 
 /** A teardrop, nose to -Z: blunt and round at the front, drawn to a point aft, an azure band round it and a lit back. */
@@ -98,7 +99,7 @@ export function createPackView(scene, size) {
         body.setMatrixAt(n, _m.compose(_pos, _q, _one));
         _tail.set(0, 0, TAIL * PACK_DRONE_RADIUS).applyQuaternion(_q).add(_pos);
         glowAt.setXYZ(n, _tail.x, _tail.y, _tail.z);
-        if (h.fresh) for (const p of h.points) p.copy(_tail);
+        if (h.fresh || h.points[0].distanceToSquared(_tail) > JUMP * JUMP) for (const p of h.points) p.copy(_tail); // a drone brought back
         h.fresh = false;
         for (let k = TRAIL - 1; k > 0; k--) h.points[k].copy(h.points[k - 1]);
         h.points[0].copy(_tail);

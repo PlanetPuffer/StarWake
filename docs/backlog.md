@@ -1891,6 +1891,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The Shepherd (side ships PR 1)
 
+- The Shepherd gains mastery with no perks to choose until PR 2, and the dock says nothing of it.
+- The drones' trails keep a point a frame, so they are half as long at 120 Hz.
 - **A drone aims with no hand's error** (it leads as `stepDrone` does), so its damage was cut under the design's 5.5 to
   keep the pack's share down. A spread on its aim would let the bolt hit harder and look less exact.
 - **The pack's share still rises against small, quick ships** (squadron duels), where your own aim lands least.

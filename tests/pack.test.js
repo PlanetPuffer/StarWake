@@ -155,7 +155,7 @@ test('a drone bolt already on its way cannot hurt what has become yours to answe
   assert.equal(dart.dmg.hull, 1000);
 });
 
-test('the drones are not your wing, and enemies never target them', () => {
+test('the drones are not your wing, nor ships an enemy could pick', () => {
   const sim = shepherd();
   const { dart, hold } = target(sim);
   run(sim, 2, hold({ fire: true }));

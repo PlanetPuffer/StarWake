@@ -589,15 +589,16 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
 }
 
 /**
- * The pack as the model takes it (the side ships design, §10): a drone bolt of `damage`, the share of its fire that
+ * The pack as the model takes it (the side ships design, §10): a drone bolt `worth` so many times the game's own
+ * (sim/pack.js DRONE.damage, so a change to that moves every band the pack is held to), the share of its fire that
  * `lands` and the share of a sector the drones are out (`up`). Like the rest of the model, whose gun lands every shot,
  * this is the pack's worth beside your gun, not what the sim lands of it: in the sim (`node tests/tools/sideships.mjs
- * sim`) the hands land little of their own gun, so the sim's drone damage (sim/pack.js DRONE.damage) is set to keep the
- * pack's share of the ship's damage near the model's quarter.
+ * sim`) the hands land little of their own gun, so the game's drone damage is set to keep the pack's share of the
+ * ship's damage near the model's quarter.
  */
-export const PACK = { damage: 5.5, lands: 0.3, up: 0.85 }; // an object so tests/tools/sideships.mjs can try others
+export const PACK = { worth: 5, lands: 0.3, up: 0.85 }; // an object so tests/tools/sideships.mjs can try others
 /** A pack's damage a second (`ship` a shipStats record with one): energy, with the ship's lean, as your shots. */
-export const packDps = (ship) => ship.pack.count * DRONE.rate * PACK.damage * ship.pack.damage * ship.kinds.energy * PACK.lands * PACK.up;
+export const packDps = (ship) => ship.pack.count * DRONE.rate * PACK.worth * DRONE.damage * ship.pack.damage * ship.kinds.energy * PACK.lands * PACK.up;
 /** Your damage a second with the pack's. */
 const withPack = (p) => p.dps + (p.pack?.dps ?? 0);
 

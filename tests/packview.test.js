@@ -14,7 +14,7 @@ const pack = () => {
   return state;
 };
 
-test('the whole pack is at most three draws: a body instanced, a glow from Medium, trails on High', () => {
+test('the whole pack is at most three draws: a body instanced, on High a glow and trails', () => {
   const scene = new THREE.Scene(), view = createPackView(scene, 7), state = pack();
   const drawn = (quality) => { view.update(state, player, 1, 0, quality); return scene.children.filter((o) => o.visible).map((o) => o.name); };
   assert.equal(scene.children.length, 3);

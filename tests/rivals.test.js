@@ -8,7 +8,7 @@ import { ALLY_KIT, RIVAL_KIT } from '../src/sim/kits.js';
 import { MIN_LEVEL } from '../src/sim/arsenal.js';
 import { TIER_LEVEL, TIERS, rivalFlying, rivalKit } from '../src/sim/pilots.js';
 import { RIVAL_TOUGH, mateShip, rivalToughness } from '../src/sim/squadron.js';
-import { SHIPS, SHIP_IDS, TRACKS } from '../src/sim/progress.js';
+import { SHARED_SHIPS, SHIPS, SHIP_IDS, TRACKS } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { shieldFor } from '../src/sim/modules.js';
 import { GUARD_TIME, pickQuarry } from '../src/sim/ai.js';
@@ -158,7 +158,7 @@ test('a dodge is the same for the same seed', () => {
 });
 
 test("the floor's seeds fly every one of the six ships", () => {
-  assert.deepEqual(new Set(SEEDS.map((s) => mateShip({ seed: s }))), new Set(SHIP_IDS));
+  assert.deepEqual(new Set(SEEDS.map((s) => mateShip({ seed: s }))), new Set(SHARED_SHIPS));
 });
 
 // ---- Habits: who a rival goes for (ai.js pickQuarry, read by wing.js rivalThink) ----

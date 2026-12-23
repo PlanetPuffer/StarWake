@@ -322,7 +322,8 @@ drone folded in, and its look (§4); the harness's `ship` option, pack term, ban
   in the Shop under your side and under Ships; the Loadout page shows its sheet. The six ships' stat bars and fleet
   averages are unchanged.
 - **Wingmen, calls for help, trust, calling home, squadron duels**: the drones are not in the wing, so none of these
-  counts them, and they have no voices.
+  counts them, and they have no voices. Their hits are your hits: one on a mate's attacker answers the call for help,
+  and the trust it earns, as your own shot would.
 - **A rival who calls you out one on one, or asks for quarter** (rival flights): the pack attacks nothing while you
   are one on one, nor a ship that is yours to answer, and a drone bolt already flying does not hurt it. It comes home
   to circle. Your own guns settle it either way, by your choice.
@@ -337,7 +338,8 @@ drone folded in, and its look (§4); the harness's `ship` option, pack term, ban
   fires whichever way it faces, so in the sim at 5.5 the pack did 57 to 82 per cent of the damage that landed: a second
   squadron. At 1.1 it does about a quarter of it at good hands, the model's share (below). The model keeps 5.5, the
   share that lands (0.3) and the share of a sector the pack is out (0.85), because its gun lands every shot and the
-  pack's term is its worth beside that gun. Sim figures for the pack: out 0.81 to 1.00 of the time in the waves; lands
+  pack's term is its worth beside that gun (a drone bolt worth five of the game's, `PACK.worth`, so a change to
+  the game's figure moves the bands). Sim figures for the pack: out 0.81 to 1.00 of the time in the waves; lands
   0.06 to 0.19 of its full fire in waves and squadron sectors, up to 0.31 in a duel.
 - The drone's radius (0.55) is a constant of its own, not a role's entry in `ROLE_RADIUS`: it is not a ship.
 
@@ -354,6 +356,10 @@ Wayfarer beside the Shepherd; seconds to clear, good hands; "pack" is its share 
 
 At average hands the pack's share is 33 to 38% in waves and squadron sectors, 23 to 28% against a boss and 58% in a
 duel. The unfinished runs (of five) count at the 600 s cap or, for a boss, at the time fought.
+
+**Open with the owner**: in a squadron duel the pack lands 41% of the damage at good hands and 58% at average, more
+than your own gun; and in the sim the Shepherd clears most waves and squadron sectors and duels sooner than the
+Wayfarer (slower at bosses), though the model rates them even.
 
 **Bands**: every band of `tests/curve.test.js` and `tests/squadbands.js` holds for the Shepherd at rank 3's lift with
 no perks, unchanged. Parity: ×0.995 of the Compact's Wayfarer, as the design's table.

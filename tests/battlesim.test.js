@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, LEADER_HULL, OPENING_BAY, PART_REGEN_DELAY, TIER_HULL, YOUR_FIRE, FLEET_FIRE, gunScale, isDefence } from '../src/sim/battle.js';
+import { PACK_SOURCE } from '../src/sim/pack.js';
 import { DEAF_TIME, FLEET_OUT, FLEET_OUT_MOST, GROUP_EVERY, TURN_TIME } from '../src/sim/fleetjobs.js';
 import { HUNT_PARTS, LAST_BAYS, LOOK_EVERY, SEE_LATE } from '../src/sim/commander.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
@@ -335,10 +336,10 @@ test(`a side with its field full spends its last twelve as its bays go too, and 
 });
 
 /** One shot of `source`'s (a fleet ship, or null for yours) of `damage` that meets `ship` this step; what it took of its hull and shield. */
-function struck(sim, ship, source, damage) {
+function struck(sim, ship, source, damage, from = sim.player.id) {
   const up = ship.mount?.up ?? new Vector3(0, 1, 0), pos = ship.flight.position.clone().addScaledVector(up, ship.radius + 4);
   const was = ship.dmg.hull + ship.dmg.shield;
-  sim.projectiles.spawn({ pos, vel: up.clone().multiplyScalar(-400).add(ship.flight.velocity), damage, owner: source ? 'enemy' : 'player', life: 1, radius: 0.6, source: source?.id ?? sim.player.id, side: source?.side ?? sim.ship.side });
+  sim.projectiles.spawn({ pos, vel: up.clone().multiplyScalar(-400).add(ship.flight.velocity), damage, owner: source ? 'enemy' : 'player', life: 1, radius: 0.6, source: source?.id ?? from, side: source?.side ?? sim.ship.side });
   sim.step(DT, controls(sim));
   sim.drainEvents();
   return was - ship.dmg.hull - ship.dmg.shield;
@@ -370,6 +371,12 @@ test("a battle capital's parts take YOUR_FIRE of your damage", () => {
   const [half, all] = [took(true), took(false)];
   assert.ok(all > 0);
   assert.ok(Math.abs(half - YOUR_FIRE * all) < 0.05, `${half} against ${all}`);
+  const drone = (battle) => { // the Shepherd's pack's bolts are yours too
+    const sim = quiet(), { theirs } = capitalsOf(sim), gun = theirs.parts.find((p) => p.role === 'emitter' || (p.role === 'pdturret' && !behindDoor(p)));
+    theirs.battle = battle;
+    return struck(sim, gun, null, 8, PACK_SOURCE);
+  };
+  assert.ok(Math.abs(drone(true) - half) < 0.05 && Math.abs(drone(false) - all) < 0.05, 'a drone bolt as yours');
 });
 
 test("a bomber you shoot from close by turns on you, then goes back to its part; its capital's foe's guns turn nobody", () => {

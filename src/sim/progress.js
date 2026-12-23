@@ -355,8 +355,8 @@ export const perksOf = (progress, id) => (Object.hasOwn(progress.mastery, id) ? 
  * when that rank is not reached, the ship or the choice is unknown, or it is chosen already. Swapping is free.
  */
 export function choosePerk(progress, ship, rank, choice) {
-  const perks = SHIP_IDS.includes(ship) ? perksOf(progress, ship) : [];
-  if ((choice !== 'a' && choice !== 'b') || !Number.isInteger(rank) || rank < 1 || rank > Math.min(perks.length, SHIPS[ship].perks.length) || perks[rank - 1] === choice) return progress;
+  const perks = SHIP_IDS.includes(ship) ? perksOf(progress, ship).slice(0, SHIPS[ship].perks.length) : [];
+  if ((choice !== 'a' && choice !== 'b') || !Number.isInteger(rank) || rank < 1 || rank > perks.length || perks[rank - 1] === choice) return progress;
   const next = [...perks];
   next[rank - 1] = choice;
   return { ...progress, mastery: { ...progress.mastery, [ship]: { ...progress.mastery[ship], perks: next } } };

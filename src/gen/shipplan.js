@@ -586,7 +586,7 @@ function shepherdDesign(r) {
     hardpoints: {
       guns: [chin], unit: 1.25,
       secondary: [
-        { at: [w * 0.55, -h * 0.08 - 0.13 + SINK, len * 0.2], mirror: true, dir: -1 }, // under the sponsons
+        { at: [w * 0.55, -h * 0.08 - 0.13 + SINK, len * 0.3], mirror: true, dir: -1 }, // under the sponsons, aft of the shield's edge
         { at: [0, topAt(spine, 0, -len * 0.06) - SINK, -len * 0.06], dir: 1 },
         { at: [0, -halfAt(hull, -len * 0.12)[1] + SINK, -len * 0.16], dir: -1 },
       ],
