@@ -145,3 +145,13 @@ test('every ship you can fly gets into the maw and out', () => {
     assert.ok(run(sim, 12, () => sim.player.landing?.phase === 'aboard'), id);
   }
 });
+
+test('the maw takes you wherever its mouth falls between two steps: the ark moves along the way it opens', () => {
+  for (let k = 0; k < 8; k++) {
+    const sim = homeSim();
+    run(sim, 1);
+    assert.ok(sim.home.cap.flight.velocity.length() > 0, 'under way');
+    headIn(sim, 25, 40 + k * 0.07);
+    assert.ok(run(sim, 12, () => Boolean(sim.player.landing)), `flew through, ${k}`);
+  }
+});

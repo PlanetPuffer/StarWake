@@ -267,7 +267,7 @@ export function bayModel(run, sim, progress) {
     repair: repairJob(q),
     rearm: rearmJob(rearmPrice(sim), price, fullyArmed),
     timeLeft: bayLeft(sim),
-    maw: Boolean(sim.player.landing?.cap.plan.maw), // the Hive-ark's maw, which the panel names as it is
+    maw: Boolean((sim.player.landing?.cap ?? sim.home?.cap)?.plan.maw), // the Hive-ark's maw, which the panel names as it is
     ships: SHIP_IDS.filter((id) => id !== sim.ship.id && flyable(progress, id)).map((id) => swapCard(id, swapQuote(run, sim, progress, id))),
     home: homeModel(run, sim, progress),
     strip: {

@@ -605,6 +605,7 @@ const _dir = new Vector3();
 const _nose = new Vector3(); // a wingman's nose, as its swarm paints along it
 const _pattern = [];
 const _prevPos = new Vector3();
+const _was = new Vector3();
 const SOFT_RIM = 2; // a bay of your side's capital turns you away unhurt within this many collide radii of its box (see softBay)
 const _dock = new Vector3(), _dockTurn = new Quaternion(), _glide = new Quaternion(); // the deck pose and a glide's turn, in a capital's frame
 const _flungFrom = new Vector3(); // the deck a launch flings you from (see flingOut)
@@ -8209,18 +8210,20 @@ export function createSim({
   }
 
   /**
-   * Landing (see landing.js), after the player has flown: a mouth of a capital of your side's crossed inward this step,
+   * Landing (see landing.js), after the player has flown: a mouth of a capital of your side's crossed inward this step (by
+   * you and the capital's own way, both: one under way toward you would else step its mouth past you),
    * anywhere in its opening and within its capture cone (straightIn), starts the glide, under LAND_SPEED against the
    * capital; over it the bay refuses you, said once (the deck then turns you away unhurt, see softBay). The stick is the
    * game's from here, a lock or charge is let go unfired, a latched leech or rider is scraped off, and the sector counts the
    * landing. The glide eases out from the speed you came in at (see glideEase).
    */
-  function boardBay() {
+  function boardBay(dt) {
     const f = player.flight;
     for (const cap of sim.capitals) {
       if (!takesIn(cap, sim.ship.side)) continue;
       const rel = _rel.copy(f.velocity).sub(cap.flight.velocity);
-      const bay = docksOf(cap.plan).find((b, i) => mouthCrossing(cap, b, _prevPos, f.position, player.radius * COLLIDE_SCALE) !== null && straightIn(cap, b, rel) && bayOpen(cap, i)); // its parts looked through last
+      _was.copy(_prevPos).addScaledVector(cap.flight.velocity, dt); // where you were, beside where the capital has got to
+      const bay = docksOf(cap.plan).find((b, i) => mouthCrossing(cap, b, _was, f.position, player.radius * COLLIDE_SCALE) !== null && straightIn(cap, b, rel) && bayOpen(cap, i)); // its parts looked through last
       if (!bay) continue;
       if (rel.length() > LAND_SPEED) {
         emit({ type: 'bayRefused', capital: cap.id });
@@ -10303,7 +10306,7 @@ export function createSim({
       pull(player, dt);
       keepInside(player, dt);
       if (held) pinAnchor();
-      boardBay();
+      boardBay(dt);
     }
     crew.forEach((e, i) => {
       if (anchored(e)) return;

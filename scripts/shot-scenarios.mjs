@@ -2507,6 +2507,77 @@ const FAR_VOLLEY = (sky, quality = 'high') => [
   ...[['a', 3], ['b', 14], ['c', 30], ['d', 50], ['e', 70]].flatMap(([k, frames]) => [GUN_WATCH('meridian', sky, 'far', { frames, pick: 'sim.capitals[0]' }), { shot: `volley-${sky}${quality === 'low' ? '-low' : ''}-${k}` }]),
 ];
 
+
+/** A Bloom pilot's home sector (sim/hivehome.js), the Compact attacking, in the sky of `seed`. */
+const HOME_ARK = (seed) => ({ call: JUMP(9, JSON.stringify({
+  territory: fillTerritory('yours', 'bloom', 'compact'), mix: { kind: 'squadron', role: 'defence', wing: 0, capital: 'hiveark' },
+  planet: false, twist: null, battle: null, capital: null, sectorSeed: seed,
+}), `starwake.sim.home?.cap.design === 'hiveark'`) });
+/**
+ * Your ship put at `eye` looking at `look` (both in the ark's frame) at `speed` toward it, held `frames` frames (each of
+ * them), the field cleared when `quiet`; the HUD and screen kept unless `bare`.
+ */
+const AT_ARK = (eye, look, { speed = 0, frames = 20, quiet = true, bare = true } = {}) => ({ call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, cap = sim.home.cap;
+  const world = (p) => new V(...p).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+  for (let k = 0; k < ${frames}; k++) {
+    ${quiet ? 'for (const e of sim.enemies) if (!e.friendly) e.alive = false;' : ''}
+    const eye = world(${JSON.stringify(eye)}), look = world(${JSON.stringify(look)});
+    f.position.copy(eye);
+    f.velocity.copy(look).sub(eye).normalize().multiplyScalar(${speed});
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, look, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', ${bare} && id === 'hud' || id === 'screen' ? 'none' : '');
+  return 'at the ark';
+})()` });
+/** Flown straight into the maw until aboard. */
+const INTO_MAW = { call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, cap = sim.home.cap, maw = cap.plan.maw;
+  const way = new V(...maw.open), eye = new V(...maw.center).addScaledVector(way, maw.half[2] + 60).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+  const inward = way.negate().applyQuaternion(cap.flight.quaternion);
+  f.position.copy(eye);
+  f.quaternion.setFromUnitVectors(new V(0, 0, -1), inward);
+  f.velocity.copy(inward).multiplyScalar(30);
+  f.throttle = 0.2;
+  sw.aim.reset(f.quaternion);
+  for (let k = 0; k < 600 && sim.player.landing?.phase !== 'aboard'; k++) { for (const e of sim.enemies) if (!e.friendly) e.alive = false; sw.advance(1 / 60); }
+  document.getElementById('hud')?.style.setProperty('display', '');
+  document.getElementById('screen')?.style.setProperty('display', '');
+  const local = f.position.clone().sub(cap.flight.position).applyQuaternion(cap.flight.quaternion.clone().invert());
+  return sim.player.landing?.phase === 'aboard' ? 'aboard' : 'FAIL: ' + sim.player.landing?.phase + ' at ' + local.toArray().map(Math.round) + ', speed ' + Math.round(f.velocity.length()) + ', alive ' + sim.player.alive + ', phase ' + sim.phase;
+})()` };
+/** Its cover at work: a dart held off its flank among the spitters, seen from a little way out. */
+const ARK_FIRES = `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, cap = sim.home.cap;
+  const world = (x, y, z) => new V(x, y, z).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+  for (const e of sim.enemies) if (!e.friendly) e.alive = false;
+  const dart = sim.spawnEnemy('dart', world(230, 110, -160), undefined, 5, { side: 'compact' });
+  for (let k = 0; k < 140; k++) {
+    if (dart) { dart.arrival = 0; dart.dmg.hull = dart.dmg.hullMax; dart.dmg.shield = dart.dmg.shieldMax; dart.flight.velocity.set(0, 0, 0); dart.flight.position.copy(world(230, 110, -160)); }
+    const eye = world(330, 120, -300), look = world(90, 40, -140);
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, look, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
+  return dart ? 'firing' : 'FAIL: no dart';
+})()`;
+const ARK_HOME_SHOTS = [['dark', seedFor('belt', 4248)], ['bright', seedFor('belt', 4242)]].flatMap(([sky, seed]) => ['high', 'low'].flatMap((quality) => [
+  { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` },
+  HOME_ARK(seed), { call: `(() => { starwake.sim.invincible = true; starwake.advance(1.5); return starwake.sim.enemies.filter((e) => e.keeps).length + ' skimmers'; })()` },
+  { shot: `${sky}-${quality}-1-arrival` }, // as the sector opens, at the distance it lies
+  AT_ARK([620, 200, -520], [0, -20, -60]), { shot: `${sky}-${quality}-2-flank` },
+  AT_ARK([60, 0, -640], [0, -30, -395], { speed: 30, frames: 4, bare: false }), { shot: `${sky}-${quality}-3-approach` },
+  AT_ARK([250, 60, -260], [100, 40, -160], { frames: 40 }), { shot: `${sky}-${quality}-4-near` },
+  INTO_MAW, { wait: 500 }, { shot: `${sky}-${quality}-5-aboard` },
+  { call: `(() => { document.querySelector('#landing-bay .dock-launch').click(); for (let k = 0; k < 75; k++) starwake.advance(1 / 60); return starwake.sim.player.landing?.phase ?? 'out'; })()` },
+  { shot: `${sky}-${quality}-6-launch` },
+  { call: ARK_FIRES }, { shot: `${sky}-${quality}-7-fire` },
+]));
 export const SCENARIOS = {
   ...Object.fromEntries(Object.entries(SKIES).flatMap(([sky, seed]) => [
     [`ironmaw-${sky}`, {
@@ -2537,6 +2608,10 @@ export const SCENARIOS = {
   'hive-ark': {
     describe: "a raid on the Bloom's Hive-ark (--side compact): all round it at rest, at battle stations, a root bared, each section dead, its maw in the finisher, at High and Low, in three sectors",
     steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...HIVE_SHOTS],
+  },
+  'ark-home': {
+    describe: "a Bloom pilot's home sector: the Hive-ark as it arrives, its flank, the approach to its maw, close to its sacs and spitters, aboard and the launch, over a dark and a bright sky at High and Low",
+    steps: (o) => [...launchRun('bloom', o.sector), ...invincible, ...ARK_HOME_SHOTS],
   },
   minefield: {
     describe: "the ringfort's mines over a red, a dark and a bright sky: the field at rest from your range, one at rest 100 off, and one woken and creeping in",
