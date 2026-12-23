@@ -553,6 +553,13 @@ export const rampAverage = (fill, over) => (over <= fill ? over / (2 * fill) : (
  */
 export const ENGAGE = 140;
 /**
+ * The share of your scatter spread the model takes to land, against the pulse blasters' rated at all of theirs (the
+ * weapons design, §4): measured, not tuned. `node tests/tools/scatter.mjs --seeds 12` (sectors 4, 8 and 12): scripted
+ * hands landed 9.4% of their pellets and 11.1% of their bolts (average: 0.85), 11.3% and 13.7% (good: 0.83). By seed it
+ * runs from 0.16 to 1.97 (sd 0.45), so read it as 0.84 give or take 0.13. Measure it again if the pattern changes.
+ */
+export const SPREAD_LANDED = 0.84;
+/**
  * A Wayfarer with every level at `level` (the hull, engine and boost tracks, its Tractor, its primary and its shield)
  * and its gun tracks (fire rate, range, damage) at `guns`, flying for `side` (null: none, the curve's own pilots) with
  * `primary` (the curve's own: the pulse blasters), `shield` (the standard) and `secondary` (the seeker): its primary's
@@ -566,7 +573,7 @@ export const ENGAGE = 140;
  * `ability`, the side ability fitted at `level` (none unless given: see the abilities' model above), as `{ id, st, duty,
  * cycle }` (its numbers, the share of its cycle it runs, and its cycle).
  */
-export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, ship: flown = 'wayfarer', flat = false } = {}) {
+export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield = 'standard', secondary = 'seeker', ability = null, ship: flown = 'wayfarer', flat = false, landed = null } = {}) {
   const tracks = { hull: level, engines: level, boost: level, [SHIPS[flown].signature]: level, rate: guns, range: guns, damage: guns };
   const ship = shipStats({ ship: flown, shipSeed: 0, fleet: { [flown]: { tracks, secondarySlots: 1, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
   const gun = createPrimary(primary, level, { player: !flat }), kind = kindOf(primary);
@@ -574,7 +581,8 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
     gun.ramp = r;
     const shot = primaryShot(gun, TUNING_DEFAULTS, null, ship);
     const far = shot.falloff ? falloffAt(shot.falloff, ENGAGE) : 1; // a gun that falls off is rated where you fire it from
-    return (shot.damage * far * shot.pellets * ship.kinds[kind]) / shot.period;
+    const lands = landed ?? (shot.falloff ? SPREAD_LANDED : 1); // and a spread by what lands of it (`landed`: a tool's)
+    return (shot.damage * far * lands * shot.pellets * ship.kinds[kind]) / shot.period;
   };
   const fill = gun.stats.focusTime ?? gun.stats.spinUp;
   const sh = shieldFor({ id: shield, level }, TUNING_DEFAULTS), capacity = sh.capacity * ship.shield;

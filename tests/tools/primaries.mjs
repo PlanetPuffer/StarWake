@@ -11,7 +11,9 @@
 // between them; a boss-less sector's clear over its boss version's; the gunned and upgrades floors as multiples of the
 // reference), whether every band holds, its gain over the pulse blasters in sector 12, and, for a side in
 // curvekit.js PRIMARY_ENVELOPE, whether each figure sits no worse than the scatter gun's or the rail driver's. With
-// --flat, the scatter gun is measured as it was before its falloff (as the envelope takes it). With
+// --flat, the scatter gun is measured as it was before its falloff (as the envelope takes it); --landed=<share> rates it
+// as if that share of its spread landed (curvekit.js SPREAD_LANDED); --side=<side> measures one side (for --squad, which needs
+// `node --max-old-space-size=8192` and a side at a time). With
 // --squad, also the worst over squadbands.js's squadron mates (every count of places and mix, with and without your
 // capital). tests/curve.test.js and tests/curvesquad-*.test.js stay the authority.
 import { ITEMS, PRIMARY_IDS } from '../../src/sim/arsenal.js';
@@ -25,7 +27,7 @@ import {
   overBoss, pilot, rankFor, sectorWaves,
 } from '../curvekit.js';
 
-const args = process.argv.slice(2), squads = args.includes('--squad'), flat = args.includes('--flat'), [json, only] = args.filter((a) => !a.startsWith('--'));
+const args = process.argv.slice(2), squads = args.includes('--squad'), flat = args.includes('--flat'), landed = args.find((a) => a.startsWith('--landed='))?.slice(9), oneSide = args.find((a) => a.startsWith('--side='))?.slice(7), fit = { flat, ...(landed ? { landed: Number(landed) } : {}) }, [json, only] = args.filter((a) => !a.startsWith('--'));
 for (const [id, o] of Object.entries(JSON.parse(json ?? '{}'))) for (const [k, v] of Object.entries(o)) {
   const [part, key] = k.split('.');
   ITEMS[id][part][key] = v;
@@ -97,11 +99,11 @@ const gainOf = (side, primary, fit) => armedCost(12, pilot(5, 1, side)).attritio
 console.log('Each figure a share of its band: a ceiling over 1, or a floor under 1, breaks.');
 for (const primary of guns) {
   const rank = rankFor([primary]);
-  for (const side of PLAYABLE_SIDES) {
+  for (const side of PLAYABLE_SIDES.filter((s) => !oneSide || s === oneSide)) {
     const places = territoriesOf(side).map((held) => [name(held), held, []]);
-    const own = figures(side, primary, rank, places, { flat });
+    const own = figures(side, primary, rank, places, fit);
     const held = PRIMARY_FITS[side].includes(primary) ? 'held to every band' : PRIMARY_ENVELOPE[side].includes(primary) ? 'held to the envelope' : 'not held';
-    console.log(`${primary} for the ${side} at rank ${rank} (${held}): gain ×${gainOf(side, primary, { flat }).toFixed(4)}, ${own.holds ? 'every band holds' : 'a band BREAKS'}\n    ${line(own)}`);
+    console.log(`${primary} for the ${side} at rank ${rank} (${held}): gain ×${gainOf(side, primary, fit).toFixed(4)}, ${own.holds ? 'every band holds' : 'a band BREAKS'}\n    ${line(own)}`);
     if (PRIMARY_ENVELOPE[side].includes(primary)) {
       const a = figures(side, 'scatter', rank, places, { flat: true }), b = figures(side, 'rail', rank, places); // the envelope's scatter: flat, as before its falloff
       const outside = [
@@ -117,7 +119,7 @@ for (const primary of guns) {
         const h = { territory: fillTerritory('yours', side, rival), mix: { kind: 'squadron', role: 'defence', wing, ...(capital ? { capital: CAPITALS[side] } : {}) } };
         places.push([`${capital ? '+capital ' : ''}${wing} places, ${mates.join(',')}`, h, mates]);
       }
-      const sq = figures(side, primary, rank, places);
+      const sq = figures(side, primary, rank, places, fit);
       console.log(`  with mates: ${sq.holds ? 'every band holds' : 'a band BREAKS'}\n    ${line(sq)}`);
     }
   }

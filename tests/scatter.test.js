@@ -12,7 +12,7 @@ import { loadoutRows } from '../src/ui/loadout.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
 import { boltWeight } from '../src/render/effects.js';
-import { pilot, ENGAGE } from './curvekit.js';
+import { pilot, ENGAGE, SPREAD_LANDED } from './curvekit.js';
 import { arena, controls, run, placeAhead, DT, landed } from './simkit.js';
 
 const close = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${what}: ${a} not ${b}`);
@@ -180,7 +180,7 @@ test('a pellet is drawn as heavy as it hits', () => {
 test("the model rates your scatter gun where you land it from, and the envelope's at its flat figures", () => {
   const flat = pilot(5, 1, 'hegemony', 'scatter', { flat: true }), yours = pilot(5, 1, 'hegemony', 'scatter');
   const fall = gun(5, SHIP).falloff;
-  assert.ok(Math.abs(yours.dps / flat.dps - falloffAt(fall, ENGAGE)) < 1e-9, `×${(yours.dps / flat.dps).toFixed(3)}`);
+  assert.ok(Math.abs(yours.dps / flat.dps - falloffAt(fall, ENGAGE) * SPREAD_LANDED) < 1e-9, `×${(yours.dps / flat.dps).toFixed(3)}`);
 });
 
 test("the refill's cue is on the gauge's fill, which covers the track once full", async () => {
