@@ -351,7 +351,7 @@ function landedOnYou(role, primary, seed, seconds = 60) {
 test("an elite on a new gun lands on a weaving you and your wing within 10% of the same elite on the pulse blasters (KIT_LANDS)", (t) => {
   const seeds = Array.from({ length: 60 }, (_, i) => i + 1);
   const guns = [...new Set(Object.values(KIT_NEW_GUNS).flat())];
-  assert.ok(guns.includes('needlegun') && guns.includes('arccaster'));
+  assert.ok(guns.includes('needlegun') && guns.includes('arccaster') && guns.includes('ricochet'));
   for (const gun of guns) {
     const roles = Object.keys(KIT_NEW_GUNS).filter((r) => r in KITS && KIT_NEW_GUNS[r].includes(gun));
     let mine = 0, pulse = 0;

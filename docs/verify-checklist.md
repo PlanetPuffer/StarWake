@@ -1166,3 +1166,17 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 - [ ] The comms lines ("Vael shrieks: hurt", "Sisk feeds"): often enough, and not too often?
 - The Brood's look in motion (`npm run shot -- brood --side bloom` shows stills): wingbeats and tail at chase view, the
   swallow when one feeds, the flinch, whether a hatchling and a grown one are told apart in a fight.
+
+## New primaries PR 3 (the Ricochet gun)
+
+`npm run shot -- ricochet --sheet` shows the stills; these need eyes and ears on a real run.
+
+- [ ] Shop, flying for a side below rank 5: the Ricochet gun sits in Primaries after the Arc caster, locked ("Rank 5
+      first · 1,000"). The Ranks page lists it at rank 5. Its Loadout rows read plainly.
+- [ ] Trigger held on a pack: heavy shots with a short crack, a copper streak that turns off one ship into the next, a
+      star of spikes and a falling whine at the turn. Readable at speed, and not too much at 3 a second with level 5?
+- [ ] In an asteroid field and low over ice: slugs glancing off rock and ground. Is the leg after the bounce seen?
+- [ ] Over bright ice: yours, an enemy's red and your wing's colour told apart.
+- [ ] The two sounds against the rail driver's and the pulse blasters': told apart, and the whine not tiring.
+- [ ] From sector 11, an elite gunboat with `RICO` banking slugs between you and your wingmen.
+- [ ] From your rank 5, a wingman or mate carrying it.

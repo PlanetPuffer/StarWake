@@ -897,3 +897,41 @@ figures, with and without squadron mates.
   arc has a rim in its side's colour laid over the picture, so the three still tell apart over ice.
 - Boss fights have the arc among their loadouts (`tests/bosstimekit.js`); every boss stays in its band.
 - The Beam carbine redesign (PR 4) is not built, so nothing here assumes it.
+
+## Built: PR 3 (`ricochet`; the Ricochet gun)
+
+§3 and the ricochet parts of §0, §6 and §7, for the player, the wing and the enemies §6 names (gunboats from sector
+11, allies from your rank 5, named veterans). Rank 5, 1,000 credits.
+
+### Numbers ruled after measuring (`tests/tools/ricochet.mjs`)
+
+| | §3 | Built | Why |
+|---|---|---|---|
+| `bounceCone` | 60 | **120** | A dead-on hit mirrors straight back, so at 60 a slug almost never found a second ship: still packs of 2, 4 and 6 gave 0.00, 0.04 and 0.15. At 120: 0.49, 0.85, 0.96. A glance now turns at least 60 degrees. |
+| `range` | 800 | **820** | A still ship at exactly 800 was missed every time (a pool bolt does not fly its last part step). At 820 a dead-on aim hits at 100, 200, 400 and 800, 20 of 20 each. |
+| `BOUNCE_FINDS` | 0.5 | **0.25** | Scripted hands in squadron attacks (sectors 4, 8, 12): a slug that hit a ship hit a second 0.26 (average, level 3) and 0.18 (good, level 5), a third 0.12 and 0.09. A lone ship: never. |
+| `damage` | 25.5 / 45 | **29.5 / 55** | Holds the modelled damage a second with the lower find rate. On one ship: 165 a second at level 5 (the pulse blasters 192). |
+
+`bounceReach` stays 260. A longer reach finds more (450: 0.28 to 0.35 second ships): the owner's call.
+
+### Rulings
+
+- **A structure stops the slug,** as it stops any bolt. §3 lists what it bounces off (ships, rocks, hulks, props, flung
+  debris, the ground); a slug bouncing off a structure it had just damaged would strike it twice.
+- **Off a rock or the ground, only foes on the near side of the surface** are taken.
+- **A bounce takes only what your gun could hurt,** and keeps the arc's rules about rivals and capital parts
+  (`sim/passes.js`, now shared by both).
+- **Kit budgets.** Enemy: `KIT_LANDS.ricochet` 1.25 (uncut a gunboat lands x1.252 the pulse blasters on a weaving you;
+  x1.001 with it). Allies: `KIT_ALLY_PACK.ricochet` 1.75, what bounces find in a held pack over what `followOn` counts
+  (uncut x1.50 to x1.97 by accuracy; with it x0.85 to x1.12), and `KIT_ALLY_LANDS.ricochet` 1.37 for real sectors.
+  `wingfire.mjs`, shot down against the roster three: elite wingman x1.09, mates rookie x0.96, regular x0.98, veteran
+  x1.03 (roster guns span x0.62 to x1.25); taken off x1.07 to x1.18. `ELITE_WING_FIRE` and `MATE_FIRE` stand.
+- **The look.** The chunky slug and a spark alone did not read, least over ice. `render/slugtrails.js` draws each live
+  slug's tail, the leg a slug leaves where it met something or after a bounce (0.24 s), and a star of spikes at the
+  turn, all solid with a hot core: copper yours, red an enemy's, the ally colour your wing's. The first leg of a shot
+  into empty space leaves nothing.
+
+### Where it lives
+
+`src/sim/ricochet.js` (the bounce), `src/sim/passes.js`, `guns.js BOUNCE_FINDS` and `followOn`, `world.js
+collideBolts` (ship, rock and ground), `tests/ricochetsim.test.js`.
