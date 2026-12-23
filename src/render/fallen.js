@@ -76,7 +76,7 @@ export function createFallen(group, effects) {
       if (!all.length) return;
       material.userData.time.value = (material.userData.time.value + dt) % 1000;
       const next = all[looked++ % all.length]; // one a frame looked at
-      if (next.left === Infinity && capitals.some((c) => c.alive && hullGap(c, next.mesh.position) < 0)) next.left = HULK_FADE;
+      if (next.left === Infinity) for (const c of capitals) if (c.alive && hullGap(c, next.mesh.position) < 0) next.left = HULK_FADE;
       for (let i = all.length - 1; i >= 0; i--) {
         const f = all[i], { mesh } = f;
         f.left -= dt;

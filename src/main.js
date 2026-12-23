@@ -285,6 +285,7 @@ function route(ev) {
     case 'rootExposed': audio.sacBurst(falloff(ev.pos)); break;
     case 'rootBurned': case 'sacRegrown': audio.spray(); break;
     case 'capitalFinished': audio.explosion(3); break;
+    case 'shellStrike': audio.explosion(1.5); break; // a capital's shell, passing you
     case 'capitalJumpOut': audio.warp(); break;
     case 'bossWarning': audio.bossAlarm(); break;
     case 'lastStand': audio.bossAlarm(); break;

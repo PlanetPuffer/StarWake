@@ -1,207 +1,213 @@
-// A capital's broadside as you meet it (see src/sim/broadside.js and the fleet war design, §3): a lane glows for two
-// seconds before its shell leaves, fixed in space once lit; a shell passing within ten of you hurts and throws you, once
-// a broadside, and only down a lane that showed; it touches no other ship.
+// The dreadnought's broadside batteries: four armoured gun casemates on its flanks that fire bolt volleys at a
+// player on their flank (see the boss rework's design).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
-import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
-import { BROADSIDE_DAMAGE, BROADSIDE_EVERY } from '../src/sim/capitalfight.js';
-import { hullGap, hullPoint } from '../src/sim/boss.js';
-import { LANE_RADIUS, LANE_TIME, SHELL_DAMAGE, SHELL_THROW, inLane, lanePoint, shellAt } from '../src/sim/broadside.js';
-import { bears, layOn, mainGuns } from '../src/sim/mainguns.js';
-import { EVENT_TYPES } from '../src/sim/world.js';
-import { broadsideWarning } from '../src/ui/hud.js';
-import { DT, arena, controls, openSpace, run } from './simkit.js';
+import { createRng } from '../src/core/rng.js';
+import { designsOf, planShip } from '../src/gen/shipplan.js';
+import { ROLE_STATS, VOLLEY_REST, VOLLEY_SHOTS } from '../src/sim/ai.js';
+import { BOSS_ARMOR, BOSS_PHASES } from '../src/sim/boss.js';
+import { bossParts } from '../src/sim/bossparts.js';
+import { POINTS } from '../src/sim/world.js';
+import { bossBar } from '../src/ui/hud.js';
+import { barrel } from '../src/sim/pivots.js';
+import { DT, arena, controls, landed } from './simkit.js';
 
-const DEG = Math.PI / 180;
-const typed = (events, type) => events.filter((e) => e.type === type);
-const ALONG = new Quaternion();
-const SETTLE = 15; // the two are at their fight's steady turn, round each other (s)
+const total = (d) => d.hull + d.shield;
 
-/** A Meridian (yours) and a Bastion broadside to broadside, armed, arrived and turning steadily round each other, both about to lay a broadside; you far above, out of it. */
-function pair({ gap = 1100, seed = 5 } = {}) {
-  const sim = openSpace(arena({}, {}, seed));
+test('a battery is an armoured part, not a guard, in a casemate or a sponson with barrels to fire from', () => {
+  const s = ROLE_STATS.broadside;
+  assert.equal(s.class, 'armoured');
+  assert.equal(s.big, true);
+  assert.ok(!s.guard, 'not a guard');
+  assert.equal(s.shield, 0);
+  assert.ok(s.hull >= 140 && s.hull <= 180);
+  assert.ok(POINTS.broadside > 0);
+  assert.equal(designsOf('broadside').length, 1);
+  const designs = new Set();
+  for (let look = 0; look < 20; look++) {
+    const p = planShip(createRng(look), 'broadside');
+    designs.add(p.design);
+    assert.ok(p.guns.length >= 2, `${p.design}: its barrels`);
+    assert.ok(p.guns.every(([, , z]) => z < 0), 'they point along -Z, the way it aims');
+  }
+  assert.deepEqual([...designs].sort(), ['casemate', 'sponson']);
+});
+
+test("a dreadnought's four batteries share one design", () => {
+  for (let look = 0; look < 10; look++) {
+    const parts = bossParts(planShip(createRng(look), 'dreadnought'), look).filter((p) => p.role === 'broadside');
+    assert.equal(parts.length, 4);
+    assert.equal(new Set(parts.map((p) => p.plan.design)).size, 1);
+  }
+});
+
+/**
+ * A quiet arena with a dreadnought held still ahead, every part but battery `k` stunned and its beam idle; `place`
+ * puts the player where it says (call it every step, with `hold`). The player is mortal, with a deep hull.
+ */
+function batteryArena(k = 0) {
+  const sim = arena({}, {}, 5);
+  const at = new Vector3(0, 0, -400);
+  const boss = landed(sim.spawnBoss(at, 'dreadnought'));
+  const pose = new Quaternion().copy(boss.flight.quaternion);
+  const batteries = boss.parts.filter((p) => p.role === 'broadside');
+  for (const p of boss.parts) p.stun = p === batteries[k] ? 0 : 1000;
   sim.invincible = false;
-  const ours = sim.warpCapital(new Vector3(-gap / 2, 0, -900), ALONG, 'meridian', { side: 'compact', hull: 1 });
-  const theirs = sim.warpCapital(new Vector3(gap / 2, 0, -900), ALONG, 'bastion', { side: 'hegemony', hull: 1 });
-  sim.player.flight.position.set(0, 900, 0);
-  for (const c of [ours, theirs]) c.guns.reload = 60;
-  run(sim, CAPITAL_ARRIVAL + SETTLE, () => controls(sim));
-  for (const c of [ours, theirs]) c.guns.reload = LANE_TIME;
-  sim.player.flight.position.set(0, 900, 0);
-  return { sim, ours, theirs };
+  sim.player.dmg.hull = sim.player.dmg.hullMax = 1e5;
+  const hold = (where) => {
+    boss.ai.beam.timer = 1e9; // no beam
+    boss.ai.salvo = 1e9; // no salvo
+    boss.flight.position.copy(at);
+    boss.flight.velocity.set(0, 0, 0);
+    boss.flight.quaternion.copy(pose);
+    sim.player.flight.position.copy(where());
+    sim.player.flight.velocity.set(0, 0, 0);
+  };
+  return { sim, boss, battery: batteries[k], hold };
 }
 
-/** Steps `sim`, you held still at `at()` (null: left alone), until `until(events of the step)`, or `limit` s: every event, each with its time `t`. */
-function hold(sim, at, until, limit = 12) {
-  const events = [];
-  for (let i = 0; i < limit / DT; i++) {
-    const p = at?.();
-    if (p) {
-      sim.player.flight.position.copy(p);
-      sim.player.flight.velocity.set(0, 0, 0);
-    }
+/** Its shots over `seconds`, with the player held where `where()` says: the time of each. */
+function shotsOver(sim, battery, hold, where, seconds) {
+  const times = [];
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    hold(where);
     sim.step(DT, controls(sim));
-    const now = sim.drainEvents().map((e) => ({ ...e, t: sim.time }));
-    events.push(...now);
-    if (until(now)) return events;
+    for (const e of sim.drainEvents()) if (e.type === 'shot' && e.id === battery.id) times.push(sim.time);
   }
-  return events;
+  return times;
 }
-const health = (sim) => sim.player.dmg.hull + sim.player.dmg.shield + (sim.player.dmg.armor ?? 0);
 
-test('its events are registered', () => {
-  for (const t of ['broadside', 'shellAway', 'shellStrike']) assert.ok(EVENT_TYPES.includes(t), t);
+/** A point `dist` out from the battery along `dir`, a world direction made from its own up and its host's nose. */
+const outFrom = (battery, dist, mix = 0) => () => {
+  const up = battery.mount.up.clone(), nose = new Vector3(0, 0, -1).applyQuaternion(battery.mount.host.flight.quaternion);
+  return battery.flight.position.clone().addScaledVector(up.multiplyScalar(Math.cos(mix)).addScaledVector(nose, Math.sin(mix)).normalize(), dist);
+};
+
+test('a battery fires volleys of VOLLEY_SHOTS at a player on its flank, resting VOLLEY_REST between, aimed along its barrels', () => {
+  const { sim, battery, hold } = batteryArena();
+  const times = shotsOver(sim, battery, hold, outFrom(battery, 300), 12);
+  assert.ok(times.length >= 3 * VOLLEY_SHOTS, `${times.length} shots in 12 s`);
+  const gaps = times.slice(1).map((t, i) => t - times[i]);
+  const gap = ROLE_STATS.broadside.fireInterval;
+  const long = gaps.filter((g) => g > gap * 2);
+  assert.ok(long.every((g) => g > VOLLEY_REST && g < VOLLEY_REST + gap * 2), `rests ${long.map((g) => g.toFixed(2))}`);
+  assert.ok(long.length >= 2, `${long.length} rests in 12 s`);
+  let run = 1;
+  const volleys = [];
+  for (const g of gaps) { if (g > gap * 2) { volleys.push(run); run = 1; } else run++; }
+  assert.ok(volleys.length >= 2 && volleys.every((n) => n === VOLLEY_SHOTS), `volleys of ${volleys}`);
+  const toPlayer = sim.player.flight.position.clone().sub(battery.flight.position).normalize();
+  assert.ok(barrel(battery, 0, new Vector3()).angleTo(toPlayer) < 0.1, 'it has turned its barrels onto them');
 });
 
-test('a main battery lies on the point of a rival nearest abeam of it, fires within its arc, and follows no rival its own ship hides', () => {
-  const guns = Object.fromEntries(mainGuns(BASTION).map((g) => [g.name, g])), axis = new Vector3(0, 0, -1);
-  const starboard = guns['main-shoulder-starboard'];
-  const out = layOn(starboard, new Vector3(1100, 0, 0), axis);
-  assert.ok(out.clear && out.follows && Math.abs(out.yaw - 90 * DEG) < 25 * DEG);
-  const hidden = layOn(starboard, new Vector3(-1100, 0, 0), axis);
-  assert.ok(!hidden.clear && !hidden.follows, 'the citadel is in its way to port');
-  for (const g of mainGuns(MERIDIAN)) {
-    const lay = layOn(g, new Vector3(1100 * Math.sign(g.right.x || 1), 0, 0), axis);
-    assert.equal(lay.clear, bears(g, lay.yaw));
+test("a battery sits facing out from its flank while its barrels turn across its cone at their rate, their top on its host's up", () => {
+  const { sim, boss, battery, hold } = batteryArena();
+  const hostUp = () => new Vector3(0, 1, 0).applyQuaternion(boss.flight.quaternion);
+  const rest = () => new Quaternion().copy(boss.flight.quaternion).multiply(battery.mount.rest);
+  assert.ok(new Vector3(0, 0, -1).applyQuaternion(rest()).angleTo(battery.mount.up) < 1e-6, 'at rest its barrels face straight out');
+  const { rate } = battery.plan.pivots[0];
+  let was = null, worst = 0;
+  for (let deg = -50; deg <= 50; deg += 0.5) { // the player swept along the hull, through straight out from the battery
+    shotsOver(sim, battery, hold, outFrom(battery, 300, (deg * Math.PI) / 180), DT);
+    assert.ok(battery.flight.quaternion.angleTo(rest()) < 1e-6, `at ${deg}°: its casemate left its mount`);
+    const b = barrel(battery, 0, new Vector3());
+    assert.ok(Math.abs(b.dot(hostUp())) < 0.05, `at ${deg}°: its barrels tipped off level`);
+    if (was) worst = Math.max(worst, was.angleTo(b));
+    was = b;
+  }
+  assert.ok(worst <= Math.hypot(...rate) * DT + 1e-9, `its barrels turned ${worst.toFixed(4)} rad in one step`);
+  assert.ok(barrel(battery, 0, new Vector3()).angleTo(sim.player.flight.position.clone().sub(battery.flight.position).normalize()) < 0.1);
+});
+
+test('a battery holds its fire at a player off its flank (more than 60° round from it), and beyond its range', () => {
+  const { sim, battery, hold } = batteryArena();
+  assert.equal(shotsOver(sim, battery, hold, outFrom(battery, 300, (70 * Math.PI) / 180), 6).length, 0, '70° off its flank');
+  assert.ok(shotsOver(sim, battery, hold, outFrom(battery, 300, (45 * Math.PI) / 180), 6).length > 0, '45° off it');
+  assert.equal(shotsOver(sim, battery, hold, outFrom(battery, 900), 6).length, 0, 'out of range');
+});
+
+test("a battery's rest runs only while it could fire, and it fires twice as fast in phase 3", () => {
+  const { sim, boss, battery, hold } = batteryArena();
+  battery.ai.timer = 0;
+  shotsOver(sim, battery, hold, outFrom(battery, 300), DT); // a volley starts
+  assert.ok(battery.ai.volley > 0);
+  shotsOver(sim, battery, hold, outFrom(battery, 300), 1);  // and ends: it rests
+  const rest = battery.ai.timer;
+  assert.ok(rest > 0);
+  shotsOver(sim, battery, hold, outFrom(battery, 300, Math.PI / 2), 5);
+  assert.equal(battery.ai.timer, rest, 'off its flank its rest waits');
+  const count = (phase) => {
+    const a = batteryArena();
+    a.boss.phase = phase;
+    return shotsOver(a.sim, a.battery, a.hold, outFrom(a.battery, 300), 20).length;
+  };
+  const one = count(1), three = count(3);
+  assert.ok(one <= (20 / VOLLEY_REST + 1) * VOLLEY_SHOTS, `${one} shots in 20 s: it rests between volleys`);
+  assert.ok(three > 1.8 * one, `${three} shots in phase 3 against ${one} in phase 1`);
+  assert.ok(boss.alive);
+});
+
+test('a player leaving its flank cuts a volley short and starts its rest; a stun spoils a volley the same way', () => {
+  for (const spoil of ['leave', 'stun']) {
+    const { sim, boss, battery, hold } = batteryArena();
+    battery.ai.timer = 0;
+    shotsOver(sim, battery, hold, outFrom(battery, 300), DT); // a volley starts
+    assert.ok(battery.ai.volley > 0 && battery.ai.sees);
+    if (spoil === 'stun') battery.stun = 1;
+    const later = shotsOver(sim, battery, hold, outFrom(battery, 300, spoil === 'leave' ? Math.PI / 2 : 0), 0.5);
+    assert.equal(later.length, 0, `${spoil}: no more of that volley`);
+    assert.equal(battery.ai.volley, 0, spoil);
+    assert.ok(Math.abs(battery.ai.timer - VOLLEY_REST * BOSS_PHASES.dreadnought[boss.phase - 1].fire) < 1e-9, `${spoil}: a full rest`);
+    assert.equal(battery.ai.sees, false, `${spoil}: its eye no longer tells of a volley`);
   }
 });
 
-test('the lanes glow for LANE_TIME before the first shell leaves, one from every battery that bears, and the shells land together the broadside\'s damage', () => {
-  const { sim, ours, theirs } = pair();
-  let laid = null;
-  const events = hold(sim, null, (now) => {
-    if (ours.volley && laid === null) laid = sim.time;
-    return typed(now, 'broadside').some((e) => e.id === ours.id);
-  });
-  const fired = typed(events, 'broadside').find((e) => e.id === ours.id);
-  assert.ok(fired.t - laid >= LANE_TIME - 1e-6 && fired.t - laid < LANE_TIME + 2 * DT, `${fired.t - laid} s of glow`);
-  const n = fired.shots.length;
-  assert.ok(n >= 5, `${n} of the Meridian's six main batteries bear`);
-  assert.equal(new Set(ours.volley.shells.map((s) => s.gun)).size, n, 'a shell each');
-  const volley = ours.volley, before = theirs.hullBar.hp;
-  assert.ok(volley.shells.every((s) => Math.abs(s.damage - BROADSIDE_DAMAGE / n) < 1e-9));
-  const landed = typed(hold(sim, null, (now) => {
-    for (const e of typed(now, 'broadsideHit')) assert.ok(Math.abs(hullGap(sim.capitals.find((c) => c.id === e.id), e.pos)) < 0.5, 'on the hull');
-    return ours.volley !== volley;
-  }), 'broadsideHit').filter((e) => e.from === ours.id);
-  assert.equal(landed.length, n);
-  assert.ok(Math.abs(before - theirs.hullBar.hp - BROADSIDE_DAMAGE) < 1e-6);
-});
-
-test('a lane does not move once it is lit, though its gun and its mark do; the shell flies down it and lands within a little of its end', () => {
-  const { sim, ours, theirs } = pair();
-  hold(sim, null, () => ours.volley !== null);
-  const volley = ours.volley, was = volley.shells.map((s) => [s.from, s.mid, s.to].map((p) => p.toArray()));
-  const events = hold(sim, () => new Vector3(0, 900, 0), () => ours.volley !== volley);
-  assert.deepEqual(volley.shells.map((s) => [s.from, s.mid, s.to].map((p) => p.toArray())), was);
-  const gun = mainGuns(MERIDIAN);
-  for (const e of typed(events, 'broadsideHit').filter((h) => h.from === ours.id)) {
-    const off = Math.min(...volley.shells.map((s) => s.to.distanceTo(e.pos)));
-    assert.ok(off < LANE_RADIUS, `landed ${off.toFixed(1)} from its lane's end`);
-  }
-  for (const s of volley.shells) assert.ok(s.gun >= 0 && gun[s.gun]);
-  assert.ok(theirs.hullBar.hp < theirs.hullBar.max);
-});
-
-test("a shell passing within LANE_RADIUS of you does SHELL_DAMAGE and throws you off its lane, once a broadside; its lane glowed round you for LANE_TIME", () => {
-  const { sim, ours, theirs } = pair();
-  theirs.guns.reload = 1e6;
-  hold(sim, null, () => ours.volley !== null);
-  const volley = ours.volley, since = sim.time, spot = lanePoint(volley.shells[0], 0.5, new Vector3()).add(new Vector3(0, LANE_RADIUS - 2, 0));
-  const before = health(sim);
-  let warned = null;
-  const p = sim.player.flight;
-  const events = hold(sim, () => spot, (now) => {
-    if (warned === null && broadsideWarning(sim) === 'BROADSIDE') warned = sim.time;
-    return typed(now, 'shellStrike').length > 0;
-  });
-  const [strike] = typed(events, 'shellStrike');
-  assert.ok(strike, 'it is struck');
-  assert.ok(warned - since < 2 * DT && strike.t - warned >= LANE_TIME, `warned ${(strike.t - warned).toFixed(2)} s before`);
-  assert.ok(Math.abs(before - health(sim) - SHELL_DAMAGE) < 1e-6 && before > SHELL_DAMAGE, `${before - health(sim)} off`);
-  assert.ok(p.velocity.y > SHELL_THROW * 0.6, `thrown up and out at ${p.velocity.y.toFixed(0)}`);
-  const more = hold(sim, () => spot, () => ours.volley !== volley);
-  assert.equal(typed(more, 'shellStrike').length, 0, 'once a broadside');
-  assert.equal(broadsideWarning(sim), '');
-});
-
-test('just outside every lane nothing is said and nothing strikes', () => {
-  const { sim, ours, theirs } = pair();
-  theirs.guns.reload = 1e6;
-  hold(sim, null, () => ours.volley !== null);
-  const volley = ours.volley, spot = new Vector3();
-  for (let up = 0; ; up += 5) if (!inLane(sim.capitals, lanePoint(volley.shells[0], 0.5, spot).setY(spot.y + up), sim.player.radius + 1)) break;
-  const before = health(sim);
-  const events = hold(sim, () => spot, () => {
-    assert.equal(broadsideWarning(sim), '');
-    return ours.volley !== volley;
-  });
-  assert.equal(typed(events, 'shellStrike').length, 0);
-  assert.ok(health(sim) >= before);
-});
-
-test('no ship but you is touched: a wingman, a rival and a mate in a lane fly on whole', () => {
-  const { sim, ours, theirs } = pair();
-  theirs.guns.reload = 1e6;
-  const foe = sim.spawnEnemy('gunboat', new Vector3(0, 0, -900));
-  hold(sim, () => new Vector3(0, 900, 0), () => ours.volley !== null);
-  const volley = ours.volley, spot = lanePoint(volley.shells[2], 0.5, new Vector3()), was = foe.dmg.hull + foe.dmg.shield;
-  for (let i = 0; i < 600 && ours.volley === volley; i++) {
-    foe.flight.position.copy(spot);
-    sim.player.flight.position.set(0, 900, 0);
-    sim.step(DT, controls(sim));
-    sim.drainEvents();
-  }
-  assert.ok(foe.alive && foe.dmg.hull + foe.dmg.shield >= was);
-});
-
-test('a broadside is called off, its lanes dark, when its capital or its mark falls before the first shell leaves; once away its shells still strike you', () => {
-  const { sim, ours, theirs } = pair();
-  hold(sim, null, () => ours.volley !== null && theirs.volley !== null);
-  theirs.hullBar.hp = 0;
-  const events = hold(sim, null, () => sim.time > 60, LANE_TIME + 0.5);
-  assert.equal(ours.volley, null);
-  assert.equal(theirs.volley, null);
-  assert.equal(typed(events, 'broadside').length, 0);
-});
-
-test('a battery whose section falls as its lane glows never fires, and the rest carry its share', () => {
-  const { sim, ours, theirs } = pair();
-  hold(sim, null, () => ours.volley !== null);
-  const laid = ours.volley.shells.length;
-  ours.fallen.add(0);
-  const was = theirs.hullBar.hp, volley = ours.volley;
-  const fired = typed(hold(sim, null, (now) => typed(now, 'broadside').some((e) => e.id === ours.id)), 'broadside').find((e) => e.id === ours.id);
-  assert.ok(fired.shots.length > 0 && fired.shots.length < laid, `${fired.shots.length} of the ${laid} laid`);
-  assert.ok(volley.shells.every((s) => mainGuns(MERIDIAN)[s.gun].section !== 0));
-  hold(sim, null, () => ours.volley !== volley);
-  assert.ok(Math.abs(was - theirs.hullBar.hp - BROADSIDE_DAMAGE) < 1e-6);
-});
-
-test('the broadsides keep their beat: one every BROADSIDE_EVERY, warning and all', () => {
-  const { sim, ours } = pair();
-  const times = typed(hold(sim, () => new Vector3(0, 900, 0), () => false, BROADSIDE_EVERY * 2 + 3), 'broadside').filter((e) => e.id === ours.id).map((e) => e.t);
-  assert.ok(times.length >= 3, `at ${times}`);
-  times.slice(1).forEach((t, i) => assert.ok(Math.abs(t - times[i] - BROADSIDE_EVERY) < DT / 2, `${(t - times[i]).toFixed(3)} s apart`));
-});
-
-test('every lane of a battle shows LANE_TIME before its shell leaves and is flown by a shell drawn along it', () => {
-  const { sim, ours, theirs } = pair();
-  const seen = new Map(), p = new Vector3();
-  for (let i = 0; i < 20 / DT; i++) {
-    sim.step(DT, controls(sim));
-    for (const c of [ours, theirs]) for (const s of c.volley?.shells ?? []) if (!seen.has(s)) seen.set(s, sim.time);
-    for (const e of sim.drainEvents()) {
-      if (e.type !== 'shellAway') continue;
-      assert.ok(sim.time - seen.get(e.shell) >= LANE_TIME - 1e-6, 'its lane glowed first');
-      const cap = sim.capitals.find((c) => c.id === e.id);
-      lanePoint(e.shell, shellAt(cap.volley, e.shell), p);
-      assert.ok(p.distanceTo(e.shell.from) < 12, 'it starts at its lane\'s end');
-      const muzzle = mainGuns(cap.plan)[e.shell.gun], pivot = hullPoint(cap, muzzle.pivot, new Vector3());
-      assert.ok(Math.abs(pivot.distanceTo(e.shell.from) - muzzle.length) < 4, 'at its muzzle');
+test("a dreadnought's batteries sit clear of its turrets, its vents and each other, on every hull", () => {
+  for (let look = 0; look < 16; look++) {
+    const sim = arena({}, {}, look);
+    const boss = landed(sim.spawnBoss(new Vector3(0, 0, -400), 'dreadnought'));
+    const of = (role) => boss.parts.filter((p) => p.role === role);
+    for (const b of of('broadside')) for (const q of [...of('turret'), ...of('vent'), ...of('broadside')]) {
+      if (q === b) continue;
+      const gap = b.flight.position.distanceTo(q.flight.position) - b.radius - q.radius;
+      assert.ok(gap > 0, `look ${look} (${boss.plan.design}): a battery ${gap.toFixed(2)} from a ${q.role}`);
     }
   }
-  assert.ok(seen.size > 30);
+});
+
+test('destroying a battery tears nothing off the hull, and the hull stays armoured while a vent stands', () => {
+  const { sim, boss, battery } = batteryArena();
+  const before = total(boss.dmg);
+  battery.dmg.hull = 1;
+  const up = battery.mount.up;
+  sim.projectiles.spawn({ pos: battery.flight.position.clone().addScaledVector(up, 40), vel: up.clone().multiplyScalar(-500), damage: 10, owner: 'player', life: 1, radius: 0.6 });
+  for (let i = 0; i < 20; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  assert.equal(battery.alive, false);
+  assert.equal(total(boss.dmg), before);
+  assert.equal(bossBar(sim).armored, true);
+  assert.ok(BOSS_ARMOR < 1);
+});
+
+test("a battery's bolts fly at its own speed, and group truer than an enemy bolt's", () => {
+  const { sim, battery, hold } = batteryArena();
+  battery.ai.timer = 1e9;
+  shotsOver(sim, battery, hold, outFrom(battery, 300), 0.2); // held still a moment, so nothing carries its old motion
+  battery.ai.timer = 0;
+  const shots = [];
+  for (let i = 0; i < 30; i++) {
+    hold(outFrom(battery, 300));
+    sim.step(DT, controls(sim));
+    for (const e of sim.drainEvents()) if (e.type === 'shot' && e.id === battery.id) shots.push(e);
+  }
+  assert.ok(shots.length >= 2);
+  const { boltSpeed, spread } = ROLE_STATS.broadside;
+  assert.ok(boltSpeed > sim.tuning.enemyBoltSpeed && spread < sim.tuning.enemySpread);
+  const bolts = [];
+  sim.projectiles.forEachActive((b) => { if (b.source === battery.id) bolts.push(b); });
+  assert.ok(bolts.length >= 2);
+  for (const b of bolts) assert.ok(Math.abs(b.vel.length() - boltSpeed) < 0.1, `${b.vel.length()}`); // the hull's own drift rides on it
+  const mean = shots.reduce((m, e) => m.add(e.dir), new Vector3()).normalize();
+  const widest = Math.max(...shots.map((e) => e.dir.angleTo(mean))) * 180 / Math.PI;
+  assert.ok(widest <= spread + 0.3, `its volley groups within ${widest.toFixed(2)}° of its aim`);
 });

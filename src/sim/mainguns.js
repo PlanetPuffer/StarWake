@@ -5,8 +5,8 @@ import { hullOf, shipHit } from './boss.js';
 
 const DEG = Math.PI / 180;
 export const READY = 2 * DEG;      // trained on a rival, between broadsides
-export const LOFT = 9 * DEG;       // laid to fire: this over the line to the rival…
-export const MOST_UP = 14 * DEG;   // …and no higher than this
+const LOFT = 9 * DEG;              // laid to fire: this over the line to the rival…
+const MOST_UP = 14 * DEG;          // …and no higher than this
 const HOLD_PAST = 20 * DEG;        // a mark past a battery's arc by no more than this is followed to the arc's end…
 const FIRE_PAST = 8 * DEG;         // …and by no more than this, fired at from there
 const MARK_HALF = 300;             // each lays on the rival's length no further than this from its middle

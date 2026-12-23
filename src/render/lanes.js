@@ -66,6 +66,7 @@ export function createLanes(sim, root) {
     return a;
   };
   const from = each('iFrom', 3), mid = each('iMid', 3), to = each('iTo', 3), look = each('iLook', 2);
+  const all = [from, mid, to, look];
   geometry.instanceCount = 0;
   const material = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 } }, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   const mesh = new THREE.Mesh(geometry, material);
@@ -94,7 +95,7 @@ export function createLanes(sim, root) {
       mesh.visible = n > 0;
       if (!n) return;
       material.uniforms.uTime.value = time % 1000;
-      for (const a of [from, mid, to, look]) a.needsUpdate = true;
+      for (const a of all) a.needsUpdate = true;
     },
     dispose() {
       root.remove(mesh);

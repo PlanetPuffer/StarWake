@@ -141,12 +141,12 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
     cores.delete(id);
   }
 
-  /** `shell` of capital `id` is away: from its battery's muzzles, which run back (or from its lane's end, with none). */
-  function launch(id, shell) {
+  /** `shell` of capital `id`'s `volley` is away: from its battery's muzzles, which run back (or from its lane's end, with none). */
+  function launch({ id, shell, volley }) {
     const s = pool.find((p) => !p.shell);
     if (!s) return;
     s.shell = shell;
-    s.volley = sim.capitals.find((c) => c.id === id).volley;
+    s.volley = volley;
     s.off.set(0, 0, 0);
     const far = seen ? shell.from.distanceTo(eyeAt) : 0, flash = farGrow(far, FLASH_FAR), smoke = farGrow(far, SMOKE_FAR);
     const battery = shell.gun < 0 ? null : capitals?.batteriesOf(id);
@@ -177,7 +177,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
     get coresGlowing() { return cores.size; },
     handle(ev) {
       switch (ev.type) {
-        case 'shellAway': launch(ev.id, ev.shell); break;
+        case 'shellAway': launch(ev); break;
         case 'broadsideHit': effects.explosion(ev.pos, IMPACT_SIZE); break;
         case 'coreExposed': {
           const glow = new THREE.Mesh(coreGeometry, coreMaterial);

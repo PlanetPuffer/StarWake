@@ -13,7 +13,7 @@ export const LANE_TIME = 2;             // a lane glows this long before the fir
 export const LANE_RADIUS = 10;          // …and a shell hurts you passing this near your middle…
 export const SHELL_DAMAGE = 60;         // …by this much…
 export const SHELL_THROW = 60;          // …and throws you off its lane this fast (u/s)
-export const SHELL_SPEED = 600;         // a shell's flight (u/s)
+const SHELL_SPEED = 600;         // a shell's flight (u/s)
 export const VOLLEY_STAGGER = 0.15;     // seconds between one gun's shell and the next's: a ripple down the flank
 export const FLANK_GUNS = 4;            // shells from the plan's flank spots, when no main battery bears
 const BEND = 0.35;                      // a shell leaves along its barrels this share of the way, then bends onto its mark
@@ -130,8 +130,9 @@ export function layLast(cap, foe, marks) {
 /**
  * `cap`'s volley `dt` on: each shell leaves its gun as its time comes (`shellAway`), the first with the `broadside`
  * event, for `damage` in all shared among those of the volley, and `land(shell)` is called as each lands. A battery whose
- * section fell while its lane glowed never fires (its lane goes dark), unless that is all of them. Called `off`, what is
- * not yet away never leaves. Null once it is over.
+ * section fell before that first shell never fires (its lane goes dark), unless that is all of them; from then on they
+ * all fly. Called `off`, what is not yet away never leaves. Null a step after the last has landed: that one's last
+ * stretch is still a shell's (see shellStrike).
  */
 export function stepVolley(cap, dt, { off, damage, land, emit }) {
   const v = cap.volley;
@@ -148,15 +149,15 @@ export function stepVolley(cap, dt, { off, damage, land, emit }) {
   }
   let left = false;
   for (const s of v.shells) {
+    left ||= s.state !== 'done';
     if (s.state === 'laid' && due(s.at)) {
       s.state = 'away';
-      emit({ type: 'shellAway', id: cap.id, shell: s });
+      emit({ type: 'shellAway', id: cap.id, shell: s, volley: v });
     }
     if (s.state === 'away' && due(s.at + s.travel)) {
       s.state = 'done';
       land(s);
     }
-    left ||= s.state !== 'done';
   }
   return left ? v : null;
 }
@@ -179,8 +180,9 @@ export function shellStrike(capitals, p) {
   for (const { volley: v } of capitals) {
     if (!v?.fired || v.struck) continue;
     for (const s of v.shells) {
-      if (s.state !== 'away') continue;
-      lanePoint(s, shellAt(v, s, v.step), _a);
+      const was = shellAt(v, s, v.step);
+      if (s.state === 'laid' || was === 1) continue; // in its gun yet, or landed before this step
+      lanePoint(s, was, _a);
       lanePoint(s, shellAt(v, s), _b);
       if (offSegment(p, _a, _b) > LANE_RADIUS ** 2) continue;
       v.struck = true;
