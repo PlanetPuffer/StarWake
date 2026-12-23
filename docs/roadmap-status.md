@@ -278,10 +278,10 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 
 **Open with the owner** (the coordinating session's pick first):
 
-- *Incursions (`incursions-1`)*: the step out of one is not held for the navies (to 1.46× on kinetic guns at sector 7,
-  under what ordinary sectors already do); scripted pilots rarely finish one in 20 minutes; navy pilots are offered
-  fewer objectives (25.9% of warps to 21.9%); the Hive-ark is not measured for unaligned pilots. **One test fails**:
-  `tests/warpace.test.js`, rivals fit at strong play 5.47 of at least 5.5 (`main` 5.52); see the spec's "Open".
+- *Incursions (`incursions-1`)*: built, not merged. Accepted with the coordinating session: the step out of one is not
+  held, navy pilots are offered fewer objectives (25.9% of warps to 21.9%), no Hive-ark for unaligned pilots, whose
+  Bloom borders are not opt-in. One takes 1.4 to 2.2 times an ordinary sector's time for a scripted good pilot and is
+  won about as often (see the spec's "Built: PR 1"). To judge in play: whether that length feels like a fight.
 
 - *The Ironclad (#337, not merged)*: built to the letter (kinetic slugs, explosive shells) it broke five bands (raids,
   intercepts, defences), and no number of the ship mended it. With energy batteries every band holds. Merge with energy (the

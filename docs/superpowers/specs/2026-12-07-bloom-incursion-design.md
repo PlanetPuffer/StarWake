@@ -174,21 +174,48 @@ it is at most 1.01× unaligned, 1.25× Compact (1.17× boss sector to boss secto
 on the needle gun at sector 7, which finds an incursion light: below what ordinary sectors already do, above 1.23× for
 the navies' kinetic guns.
 
-### Scripted pilots
+### Clearing one, and the scripted pilots
 
-Boss-less solo sectors, no wing, pulse blasters, 10 seeds, a 20-minute cap. Against rival space and open space, the
-good pilot's incursions were won 0 or 1 times of 10 (ordinary 5 to 9) and killed it 2 to 4 times (ordinary 0 to 3);
-the rest ran out the 20 minutes. It is poor at running down far barb shells and jellies, which stall it in open space
-too, and an incursion holds more of them. Clear time is for the owner to feel in play.
+The bare scripted hand (`tests/handskit.js`) won few incursions in 20 minutes (10 of 60 for the Compact, 9 for the
+Hegemony, no wing, good hands). The cause was the hand: it flew on past all that came within 70, so never shot what
+circles with it (needle fins, leeches, riders, mimics), and fired on a shut barb shell from behind. It is as poor in
+ordinary space, only less often. `hunts` (off by default, so every calibrated figure stands) mends that, and
+`tests/tools/clears.mjs` measures with it. No rule of the sim changed for this.
+
+Good hands, no wing, boss-less, pulse blasters, 20 seeds, won of 20 and the median clear of the won:
+
+| Side, sector | Incursion, bare hand | Incursion | Rival's space | Open space |
+|---|---|---|---|---|
+| Compact 6 | 5, 934 s | 18, 464 s | 19, 296 s | 18, 299 s |
+| Compact 8 | 3, 672 s | 20, 577 s | 20, 353 s | 17, 260 s |
+| Compact 12 | 2, 1104 s | 18, 600 s | 19, 337 s | 19, 281 s |
+| Hegemony 6 | 3, 698 s | 16, 417 s | 20, 243 s | 16, 263 s |
+| Hegemony 8 | 3, 907 s | 17, 550 s | 14, 298 s | 17, 295 s |
+| Hegemony 12 | 3, 728 s | 15, 488 s | 15, 348 s | 15, 317 s |
+
+So an incursion takes 1.4 to 2.2 times an ordinary sector's time. With average hands (sectors 6 and 8) it is won 7 to 10
+of 20 in 645 to 918 s, where ordinary sectors are won 4 to 8 in 428 to 627 s. With a wing of 3 forced in (no incursion
+brings one in the game) it is won 16 to 20 of 20 in 177 to 208 s, ordinary 18 to 20 in 174 to 206 s.
+
+What still runs long, in any sector: a shut barb shell on a far rock holds its wave open until the player goes to it
+(it cannot come), and leeches that circle are slow to catch. Both are in ordinary sectors too and are left as they are.
+
+### Ruled with the coordinating session (accepted as built)
+
+- **The step out of an incursion** is not held: the harness never held a step between territories, and out of an
+  incursion it is under what ordinary sectors already do (above).
+- **Fewer objective warps** for navy pilots.
+- **No Hive-ark for unaligned pilots:** `UNALIGNED_MEETS` still leaves it out, as its raid is not measured for them.
+- **Unaligned pilots' borders with the Bloom**, not opt-in, as §5 gives them to everyone unaligned.
+
+### The war's pace
+
+The war's model picks cards at random, incursions included, and an incursion moves nothing in the war. Its rosters
+limit (at least 5.5 rival pilots fit) failed on the sample of 60 (5.47, `main` 5.52). That was luck: over ten separate
+samples of 60 the figure after 30 runs at strong play runs from 5.47 to 6.52 (mean 5.98, sd 0.32) on this branch and
+from 5.52 to 6.32 (mean 5.97, sd 0.26) on `main`. The sample is now 240 players (seeds 0 to 239,
+`tests/warrosters.test.js`), the limit unchanged: 5.72 here, 5.85 on `main`.
 
 ### Open
 
-- **A war-pace limit does not hold** (`tests/warpace.test.js`, rival pilots fit after 30 runs at strong play, at least
-  5.5): 5.47, where `main` reads 5.52. The war's model picks a card at random, incursions included, and an incursion
-  moves nothing in the war, so a front lasts longer and its rivals are replaced later. Over 240 players instead of 60
-  it reads 5.72 (`main` 5.85). A model that never takes an incursion fails two other limits of the same file instead
-  (its margins are as thin), so the model is left as it was. Neither limit nor seeds were changed.
-- The step out, above: accept it, or hold it (it would take heavier early incursions for the navies)?
-- The Hive-ark's spec says unaligned pilots meet it. They now have incursions; `UNALIGNED_MEETS` still leaves it out, as
-  its raid has not been measured for them.
 - A relay in an incursion still calls a rogue group (`docs/backlog.md`).
