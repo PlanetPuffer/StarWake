@@ -125,6 +125,14 @@ function cleared(territory, n) {
   return { sim, clear };
 }
 
+test("only an unaligned pilot's border with the Bloom is lighter: an objective's attacks, planned for no one, are a navy's", () => {
+  const border = { kind: 'border', sides: ['hegemony', 'bloom'] };
+  const bodies = (you) => Array.from({ length: 20 }, (_, seed) => planWaves(createRng(seed).fork('waves'), 12, null, { you, territory: border, sideRng: createRng(seed).fork('wave sides') })
+    .flat().reduce((n, g) => n + g.count, 0)).reduce((a, b) => a + b, 0);
+  assert.equal(bodies(undefined), bodies('compact'));
+  assert.ok(bodies(null) < bodies('compact'));
+});
+
 test('an incursion cleared pays its clear bonus INCURSION_PAY times; no other sector does', () => {
   assert.equal(INCURSION_PAY, 1.5);
   const there = cleared(INCURSION, 8).clear, away = cleared({ kind: 'open', sides: ['rogue'] }, 8).clear;

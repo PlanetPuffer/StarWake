@@ -498,7 +498,7 @@ for (const side of SIDE_IDS) {
         holdsBands(of, g, ref);
         const solo = { ...held, mix: SOLO };
         for (let s = Math.max(7, OBJECTIVE_FROM); s <= LAST; s++) {
-          const before = cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: solo }), boss: 0 }).attrition;
+          const before = cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: solo, you: side }), boss: 0 }).attrition;
           assert.ok(of[s - 1].maxed.attrition / before <= stepBand(false), `sector ${s}: a wall from ${escortName(solo)} (${((of[s - 1].maxed.attrition / before - 1) * 100).toFixed(1)}%)`);
         }
       });
@@ -586,7 +586,7 @@ for (const side of SIDE_IDS) {
         const solo = { ...held, mix: SOLO };
         let worst = 0;
         for (let s = Math.max(7, OBJECTIVE_FROM, firstOf(held) + 1); s <= LAST; s++) {
-          const step = of[s - 1].maxed.attrition / cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: solo }), boss: 0 }).attrition;
+          const step = of[s - 1].maxed.attrition / cost(s - 1, maxed, { waves: sectorWaves(s - 1, { held: solo, you: side }), boss: 0 }).attrition;
           worst = Math.max(worst, step);
           assert.ok(step <= stepBand(false), `sector ${s}: a wall from ${named(solo)} (${((step - 1) * 100).toFixed(1)}%)`);
         }
@@ -671,7 +671,7 @@ test('over a fleet battle, the sector after it is at most a step above the one b
         }
       }
       for (const after of kinds.filter((h) => flown(s, h))) {
-        const over = overBoss({ maxed: cost(s, maxed, { waves: sectorWaves(s, { held: after }), boss: at(s).boss }) }, { maxed: cost(s, maxed, { waves: sectorWaves(s, { held: finaleOf(after) }), boss: 0 }) }).killTime;
+        const over = overBoss({ maxed: cost(s, maxed, { waves: sectorWaves(s, { held: after, you: side }), boss: at(s).boss }) }, { maxed: cost(s, maxed, { waves: sectorWaves(s, { held: finaleOf(after), you: side }), boss: 0 }) }).killTime;
         assert.ok(over <= BOSSLESS_OVER, `${side}, after a battle at ${b}: ${label(finaleOf(after))}, its clear ×${over.toFixed(3)} its boss sector's`);
       }
       for (const held of escortsOf(side)) between({ ...held, mix: SOLO }, held, attrition(s, held, escortWaves(s, { held, lift: 0 }), 0));
