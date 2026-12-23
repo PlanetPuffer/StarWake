@@ -754,6 +754,246 @@ const ARC_SHOTS = (label, over = []) => {
 };
 
 /**
+ * The Beam carbine (the new primaries design, §5): a sector of `environment` at `quality` with the run's gun refitted to
+ * it at level 1 (its warm-up long enough to catch).
+ */
+const BEAM_SECTOR = (environment, quality) => `(() => {
+  const p = starwake.progress, side = p.side;
+  p.standing = { ...p.standing, [side]: { points: Math.max(30, p.standing?.[side]?.points ?? 0) } };
+  p.items.beamcarbine = 1;
+  starwake.run.loadouts[starwake.run.ship].primary = { id: 'beamcarbine', level: 1 };
+  starwake.gfx.setQuality('${quality}');
+  if (!starwake.jumpToSector(starwake.run.sector, { planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seedFor(environment, 4242)} })) return 'FAIL: jumpToSector refused';
+  const sim = starwake.sim;
+  sim.invincible = true;
+  for (const e of sim.enemies) e.alive = false;
+  if (sim.player.primary.id !== 'beamcarbine') return 'FAIL: primary ' + sim.player.primary.id;
+  return '${environment} ${quality}';
+})()`;
+
+/**
+ * `frames` frames from cold with the trigger held (`release`: then that many let go), you and the held ships where they
+ * are, your nose turning over the last of them to `window.__turn` (a point) when one is set.
+ */
+const BEAM_FIRE = (frames, { release = 0, turn = 0 } = {}) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, M = starwake.gfx.camera.matrix.constructor;
+  const from = window.__you.facing.clone();
+  const to = window.__turn ? from.clone().setFromRotationMatrix(new M().lookAt(window.__you.at, window.__turn, new V(0, 1, 0).applyQuaternion(from))) : from;
+  const step = (fire, q) => {
+    for (const e of sim.enemies) if (!window.__held.some((h) => h.e === e)) e.alive = false; // no wave's strays in the picture
+    for (const { e, at } of window.__held) { e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.stun = 100; if (e.__q) e.flight.quaternion.copy(e.__q); }
+    f.position.copy(window.__you.at); f.velocity.set(0, 0, 0); f.quaternion.copy(q);
+    starwake.aim.reset(q);
+    starwake.input.fire = fire;
+    starwake.advance(1 / 60);
+  };
+  for (let i = 0; i < 40; i++) step(false, from); // cold, and what the last shot left is gone
+  for (let i = 0; i < ${frames}; i++) step(true, i > ${frames} - ${turn} ? from.clone().slerp(to, Math.min(1, (i - (${frames} - ${turn})) / (${turn} || 1))) : from);
+  for (let i = 0; i < ${release}; i++) step(false, from);
+  starwake.input.fire = false;
+  return 'ramp ' + sim.player.primary.ramp.toFixed(2);
+})()`;
+
+/** One ship of `role` held `ahead` of you (`shield`: how much it has), `right` and `up`; a mirror faces you. */
+const BEAM_TARGET = (role, ahead, { shield = 0, right = 0, up = -3, keep = false, face = false } = {}) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor;
+  if (!${keep}) { for (const e of sim.enemies) e.alive = false; for (const w of sim.wing) w.alive = false; starwake.advance(1 / 60); window.__held = []; window.__turn = null; }
+  window.__you ??= { at: f.position.clone(), facing: f.quaternion.clone() };
+  const at = new V(${right}, ${up}, -${ahead}).applyQuaternion(window.__you.facing).add(window.__you.at);
+  const e = sim.spawnEnemy('${role}', at.clone());
+  if (!e) return 'FAIL: no ${role}';
+  e.arrivedAt = -100; e.arrival = 0; e.stun = 100;
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  e.dmg.shield = e.dmg.shieldMax = ${shield};
+  if (${face}) e.__q = new Q().setFromUnitVectors(new V(0, 1, 0), window.__you.at.clone().sub(at).normalize());
+  window.__held.push({ e, at });
+  return '${role} held';
+})()`;
+
+/** Where you are now, with your nose level and then `pitch` radians down, is where the next shots are fired from. */
+const BEAM_POSE = (pitch = 0) => `(() => {
+  const f = starwake.sim.player.flight, V = f.position.constructor;
+  const q = f.quaternion.clone().multiply(f.quaternion.clone().setFromAxisAngle(new V(1, 0, 0), -${pitch}));
+  window.__you = { at: f.position.clone(), facing: q };
+  window.__held = []; window.__turn = null;
+  for (const e of starwake.sim.enemies) e.alive = false;
+  return 'posed';
+})()`;
+
+/** Where you face the nearest big rock from 190 off it. */
+const BEAM_ROCK = `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor, M = starwake.gfx.camera.matrix.constructor;
+  for (const e of sim.enemies) e.alive = false;
+  const rock = sim.asteroids.filter((a) => a.alive && !a.satellite && a.radius > 14).sort((a, b) => a.pos.distanceTo(f.position) - b.pos.distanceTo(f.position))[0];
+  if (!rock) return 'FAIL: no rock';
+  rock.hp = rock.hpMax = 1e6;
+  const dir = rock.pos.clone().sub(f.position).normalize(), at = rock.pos.clone().addScaledVector(dir, -(rock.radius + 190));
+  window.__you = { at, facing: f.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, rock.pos, new V(0, 1, 0))) };
+  window.__held = []; window.__turn = null;
+  return 'facing a rock';
+})()`;
+
+/** The second ship your nose turns to: the last held. */
+const BEAM_TURN = `(() => { window.__turn = window.__held[window.__held.length - 1].at; return 'turning'; })()`;
+
+/** The pictures over one backdrop at one quality: `over` what to do after the sector is built. */
+const BEAM_SHOTS = (label, quality, over = [], { rock = true, pitch = 0 } = {}) => {
+  const shot = (name) => ({ shot: `${label}-${quality}-${name}` });
+  const full = quality === 'high';
+  return [
+    { call: BEAM_SECTOR('belt', quality) }, { settle: 3 },
+    ...over,
+    { call: BEAM_POSE(pitch) },
+    { call: BEAM_TARGET('dart', 170) },
+    { call: BEAM_FIRE(8) }, shot('1-cold'),
+    ...(full ? [{ call: BEAM_FIRE(22) }, shot('2-warming')] : []),
+    { call: BEAM_FIRE(75) }, shot('3-full-hull'),
+    ...(full ? [{ call: BEAM_FIRE(75, { release: 9 }) }, shot('4-draining')] : []),
+    ...(full ? [
+      { call: BEAM_SECTOR('belt', quality) }, { settle: 3 }, ...over, { call: BEAM_POSE(pitch) },
+      { call: BEAM_TARGET('dart', 170, { right: -10 }) }, { call: BEAM_TARGET('dart', 210, { right: 50, keep: true }) }, { call: BEAM_TURN },
+      { call: BEAM_FIRE(75, { turn: 14 }) }, shot('5-sweeping'),
+      { call: BEAM_FIRE(95, { turn: 30 }) }, shot('6-second-ship'),
+    ] : []),
+    { call: BEAM_SECTOR('belt', quality) }, { settle: 3 }, ...over, { call: BEAM_POSE(pitch) },
+    { call: BEAM_TARGET('dart', 170, { shield: 1e6 }) }, { call: BEAM_FIRE(75) }, shot('7-shield'),
+    { call: BEAM_TARGET('reflector', 170, { face: true }) }, { call: BEAM_FIRE(75) }, shot('8-mirror'),
+    { call: BEAM_SECTOR('belt', quality) }, { settle: 3 }, ...over, { call: BEAM_POSE(pitch) },
+    { call: BEAM_TARGET('dart', 170, { right: 900 }) }, { call: BEAM_FIRE(75) }, shot('9-nothing'),
+    ...(rock ? [{ call: BEAM_SECTOR('belt', quality) }, { settle: 3 }, { call: BEAM_ROCK }, { call: BEAM_FIRE(75) }, shot('10-rock')] : []),
+  ];
+};
+
+/** The Ricochet gun (the new primaries design, PR 3): a sector of `environment` with the run's gun refitted to it at level 5. */
+const RICO_SECTOR = (environment) => `(() => {
+  const p = starwake.progress, side = p.side;
+  p.standing = { ...p.standing, [side]: { points: Math.max(150, p.standing?.[side]?.points ?? 0) } };
+  p.items.ricochet = 5;
+  starwake.run.loadouts[starwake.run.ship].primary = { id: 'ricochet', level: 5 };
+  if (!starwake.jumpToSector(starwake.run.sector, { planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seedFor(environment, 4242)} })) return 'FAIL: jumpToSector refused';
+  const sim = starwake.sim;
+  sim.invincible = true;
+  for (const e of sim.enemies) e.alive = false;
+  if (sim.player.primary.id !== 'ricochet') return 'FAIL: primary ' + sim.player.primary.id;
+  return '${environment}, fitted ' + sim.player.primary.id;
+})()`;
+
+/**
+ * A frame at a time until a slug has bounced (with `fire`, your own trigger; else one level-5 slug of `owner`'s from held
+ * ship `from` at held ship `to`), then `after` frames more: the turn and the way out of it. `spent`: until no slug is
+ * left in flight instead, its legs still showing.
+ */
+const RICO_UNTIL = ({ fire = true, owner = 'player', from = null, to = 0, after = 5, spent = false } = {}) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight;
+  const hold = () => {
+    for (const { e, at } of window.__held) { e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.stun = 100; }
+    f.position.copy(window.__you.at); f.quaternion.copy(window.__you.facing); f.velocity.set(0, 0, 0);
+  };
+  sim.invincible = true;
+  for (let i = 0; i < 40; i++) { hold(); starwake.advance(1 / 60); } // what came before it is gone
+  if (!${fire}) {
+    let shooter = null, dir, start;
+    if (${from === null}) ({ way: dir, start } = window.__shot);
+    else {
+      shooter = window.__held[${from ?? 0}].e;
+      dir = window.__held[${to}].e.flight.position.clone().sub(shooter.flight.position).normalize();
+      start = shooter.flight.position.clone().addScaledVector(dir, 8);
+    }
+    sim.projectiles.spawn({
+      pos: start, vel: dir.multiplyScalar(900), damage: 55, owner: '${owner}', life: 1, radius: 0.6, kind: 'ricochet', damageKind: 'kinetic',
+      side: ${owner === 'enemy' ? 'shooter?.side ?? null' : 'null'}, bounces: 2, bounce: sim.player.primary.shot.bounce,
+    });
+  }
+  let left = -1, fired = false;
+  for (let i = 0; i < 120; i++) {
+    let bounced = false, flying = false;
+    sim.projectiles.forEachActive((s) => { if (s.kind === 'ricochet') { flying = true; if (s.bounced) bounced = true; } });
+    fired ||= flying;
+    starwake.input.fire = ${fire} && !fired;
+    if (bounced && left < 0) left = ${after};
+    if (${spent} ? fired && !flying : left === 0) { starwake.input.fire = false; return 'shown after ' + i + ' frames'; }
+    if (left > 0) left--;
+    hold();
+    starwake.advance(1 / 60);
+  }
+  starwake.input.fire = false;
+  return 'FAIL: no bounce';
+})()`;
+
+/**
+ * You `back` short of a spot and `up` over it, nose on it (`spot`: a page expression giving { at, normal }, where a slug
+ * is to meet a rock or the ground), the sky cleared, and a dart held `out` along the way it glances off there. With
+ * `aside`, the slug is to come from that far to your left (`window.__shot`, see RICO_UNTIL), so its turn is seen side on.
+ */
+const RICO_BANK = (spot, { back = 170, up = 0, out = 110, aside = 0 } = {}) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  for (const e of sim.enemies) e.alive = false;
+  for (const w of sim.wing) w.alive = false;
+  const found = ${spot};
+  if (!found) return 'FAIL: nowhere to bank off';
+  const { at, normal } = found;
+  const flat = new V(0, 0, -1).applyQuaternion(f.quaternion).setY(0).normalize();
+  const from = at.clone().addScaledVector(flat, -${back}).add(new V(0, ${up}, 0));
+  const start = ${aside} ? at.clone().add(new V(-flat.z, 0, flat.x).multiplyScalar(-${aside})).add(new V(0, ${up}, 0)) : from;
+  const way = at.clone().sub(start).normalize(), mirror = way.clone().addScaledVector(normal, -2 * way.dot(normal));
+  window.__shot = { start, way };
+  f.position.copy(from);
+  f.quaternion.setFromRotationMatrix(new (starwake.gfx.camera.matrix.constructor)().lookAt(from, at, new V(0, 1, 0)));
+  f.velocity.set(0, 0, 0);
+  starwake.aim.reset(f.quaternion);
+  window.__you = { at: from.clone(), facing: f.quaternion.clone() };
+  const where = at.clone().addScaledVector(mirror, ${out});
+  const e = sim.spawnEnemy('dart', where.clone());
+  if (!e) return 'FAIL: no room for a dart';
+  e.stun = 100; e.arrivedAt = -100; e.arrival = 0; e.dmg.hull = e.dmg.hullMax = 1e6;
+  window.__held = [{ e, at: where }];
+  for (let i = 0; i < 60; i++) {
+    e.flight.position.copy(where); e.flight.velocity.set(0, 0, 0); e.stun = 100;
+    f.position.copy(from); f.quaternion.copy(window.__you.facing); f.velocity.set(0, 0, 0);
+    starwake.advance(1 / 60);
+  }
+  return 'set to bank';
+})()`;
+/** A rock near you, met right of and below its middle. */
+const RICO_ROCK = `(() => {
+  const near = sim.asteroids.filter((a) => a.alive && !a.satellite && a.radius > 14).sort((a, b) => a.pos.distanceTo(f.position) - b.pos.distanceTo(f.position))[0];
+  if (!near) return null;
+  const right = new V(1, 0, 0).applyQuaternion(f.quaternion), ahead = new V(0, 0, -1).applyQuaternion(f.quaternion).setY(0).normalize();
+  const normal = right.clone().multiplyScalar(0.75).addScaledVector(ahead, -0.66).normalize();
+  near.hp = near.hpMax = 1e6;
+  return { at: near.pos.clone().addScaledVector(normal, near.radius), normal };
+})()`;
+/** Flat ground ahead of you. */
+const RICO_GROUND = `(() => {
+  const t = sim.terrain, normal = new V();
+  for (let x = 0; x < 600; x += 20) if (t.normalAt(x, 0, normal).y > 0.995) return { at: new V(x, t.surfaceAt(x, 0), 0), normal: normal.clone() };
+  return null;
+})()`;
+
+/** ARC_HELD, with your aim set along your nose too, so your target is what the nose is on. */
+const RICO_HELD = (darts, wing = []) => [{ call: ARC_HELD(darts, wing) }, { call: `(starwake.aim.reset(window.__you.facing), 'aimed')` }];
+
+/** A held trigger on the pack, four frames three steps apart: what clutters or strobes only shows in sequence. */
+const RICO_FRAMES = (label, darts) => [
+  ...RICO_HELD(darts), { call: ARC_FIRE(70) },
+  ...['a', 'b', 'c', 'd'].flatMap((k) => [{ shot: `${label}-${k}` }, { call: ARC_FIRE(3) }]),
+];
+
+/** The pictures over one backdrop: your slug, its glance off a ship into another, a wingman's and an enemy's, held fire. */
+const RICO_SHOTS = (label, over = []) => {
+  const pair = [[170, 0, -4], [165, 80, 4]], pack = [[170, 0, -4], [165, 80, 4], [200, -75, 18], [230, 30, -35], [260, 95, 30]];
+  return [
+    { call: RICO_SECTOR('belt') }, { settle: 3 },
+    ...over,
+    ...RICO_HELD(pair), { call: RICO_UNTIL({ after: 3 }) }, { shot: `${label}-1-turn` },
+    { call: RICO_UNTIL({ spent: true }) }, { shot: `${label}-2-spent` },
+    ...RICO_HELD(pack, [[70, -50, -8]]), { call: RICO_UNTIL({ fire: false, owner: 'wing', from: 5 }) }, { shot: `${label}-3-wingman` },
+    ...RICO_HELD([[230, 10, 20]], [[110, -45, -6], [115, 50, 8]]), { call: RICO_UNTIL({ fire: false, owner: 'enemy', from: 0, to: 1 }) }, { shot: `${label}-4-enemy` },
+    ...RICO_FRAMES(`${label}-5-held`, pack),
+  ];
+};
+
+/**
  * Look down at a spot from `eye` (page expressions giving { x, y, z }): the ship held out of the picture behind the
  * camera for half a second of game time (the fliers cleared away), then the camera put at `eye`, looking at `at`, and
  * the frame drawn again; the HUD hidden, its markers being placed for the chase camera.
@@ -1354,6 +1594,44 @@ const FROM = (right, up, ahead) => `(() => {
   document.getElementById('hud').style.visibility = 'hidden';
   return sw.sim.pack.drones.filter((d) => d.alive).length + ' drones out';
 })()`;
+
+/** The Hegemony's Ironclad bought and flown (from the dock, before the launch). */
+const FLY_IRONCLAD = `(() => {
+  const p = starwake.progress;
+  p.fleet.ironclad = { tracks: { hull: 3, engines: 3, boost: 3, tractor: 1, rate: 3, range: 3, damage: 3, mounts: 3 }, secondarySlots: 1, moduleSlots: 1 };
+  p.ship = 'ironclad';
+  return 'the Ironclad';
+})()`;
+/** Two tough darts held 220 off each flank, a little forward, for the turrets (see HOLD_FOR). */
+const DARTS_ABEAM = `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  const fwd = new V(0, 0, -1).applyQuaternion(f.quaternion), right = new V(1, 0, 0).applyQuaternion(f.quaternion);
+  const up = new V(0, 1, 0).applyQuaternion(f.quaternion);
+  sim.killAllEnemies();
+  starwake.advance(1 / 60);
+  window.__you = { at: f.position.clone(), facing: f.quaternion.clone() };
+  window.__held = [-1, 1].flatMap((side) => [0, 1].map((i) => {
+    const at = f.position.clone().addScaledVector(right, side * 220).addScaledVector(fwd, 40 + i * 70).addScaledVector(up, i * 30);
+    const e = sim.spawnEnemy('dart', at.clone());
+    e.stun = 100;
+    e.dmg.hull = e.dmg.hullMax = 1e6;
+    return { e, at };
+  }));
+  return 'darts abeam';
+})()`;
+/** Both broadsides loaded, or both just fired. */
+const FLANKS = (load) => `(() => { for (const f of starwake.sim.batteries.flanks) { f.load = ${load}; f.shells = 0; } return 'flanks at ${load}'; })()`;
+const ironcladViews = (name) => [
+  { call: HUD_BACK }, { call: HOLD_FOR(0.02) }, { shot: `${name}-chase` },
+  { call: FROM(2.6, 0.8, 0) }, { shot: `${name}-right` },
+  { call: FROM(-2.6, 0.8, 0) }, { shot: `${name}-left` },
+  { call: FROM(1.3, 1, 2.4) }, { shot: `${name}-front` },
+  { call: FROM(-1.3, 1.6, -2.4) }, { shot: `${name}-behind` },
+  { call: FROM(1.2, 3, -1.2) }, { shot: `${name}-top` },
+  { call: FROM(1.6, -2, 1) }, { shot: `${name}-below` },
+  { call: FROM(11, 4, 5) }, { shot: `${name}-far` },
+];
+
 const HUD_BACK = `(() => { document.getElementById('hud').style.visibility = ''; return 'hud'; })()`;
 const shepherdViews = (name) => [
   { call: HUD_BACK }, { call: HOLD_FOR(0.05) }, { shot: `${name}-chase` },
@@ -2012,6 +2290,111 @@ const COMPARE = (environment) => ['hiveark', 'meridian', 'bastion'].flatMap((des
   ...[['900', [900, 180, -120], [0, 0, 0]], ['700', [700, 150, -250], [0, 0, 0]], ['near', [330, 60, -150], [140, -10, 0]], ['bow', [150, 40, -700], [0, -20, -380]]]
     .flatMap(([from, eye, at]) => HIVE_VIEW(`${environment}-${from}-${design}`, eye, at)),
 ]);
+/** The kinds shown flying: the two hinged and belled, and two of the first build's beside them. */
+const BROOD_SHOWN = ['mimic', 'jelly', 'skimmer', 'needlefin'];
+/** `members` made of `kinds`, each at `xp` food, named apart and picked, one look each. */
+const BROOD_OF = `(members, kinds, xp) => kinds.map((kind, i) => ({ ...members[0], id: 'brood' + (i + 1), kind, name: ['Thresh', 'Sisk', 'Vael', 'Mott', 'Quill'][i],
+  look: 1000 + i * 77, xp, picked: i < 4, regrow: i === 4 ? 2 : 0, fell: false, fallen: i === 4 ? 1 : 0 }))`;
+/** A Bloom pilot of the top rank with credits, a brood of five (one of each kind, one regrowing) to read and buy for. */
+const BROOD_PICKED = `(() => {
+  const p = starwake.progress;
+  p.standing = { ...p.standing, bloom: { points: 400 } };
+  p.credits = 20000;
+  p.brood = (${BROOD_OF})([{ temperament: 'ravenous', kills: 12, sectors: 4 }], [...${JSON.stringify(BROOD_SHOWN)}, 'veilwing'], 4);
+  return 'ranked';
+})()`;
+/** The run's creatures (and those it entered the sector with) as the four shown, at `xp` food (0, 4 or 12). */
+const BROOD_FED = (xp) => `(() => {
+  const run = starwake.run;
+  for (const brood of [run.brood, run.entry?.brood]) {
+    if (!brood) continue;
+    brood.members = (${BROOD_OF})(brood.members, ${JSON.stringify(BROOD_SHOWN)}, ${xp});
+    brood.slots = 4;
+  }
+  return 'fed ${xp}';
+})()`;
+/** A seed pod hung ahead of your nose. */
+const BROOD_SEED = (ahead) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  for (const e of sim.enemies) e.alive = false;
+  const at = new V(3, 0, -${ahead}).applyQuaternion(f.quaternion).add(f.position);
+  f.velocity.set(0, 0, 0);
+  const pod = sim.addPickup('seed', at, new V(), false, 'mimic');
+  starwake.advance(1 / 30);
+  return pod ? 'seed' : 'FAIL: no room';
+})()`;
+/** The spore call, carried and used. */
+const BROOD_SPORES = `(() => {
+  const sim = starwake.sim;
+  for (const e of sim.enemies) e.alive = false;
+  sim.player.consumables = [{ id: 'beacon', count: 1 }];
+  sim.player.pick = 0;
+  starwake.advance(1 / 30);
+  return 'carried';
+})()`;
+/** Shop categories opened until the Seeds are on the page. */
+const SEEDS_SHOWN = `(() => {
+  for (const b of document.querySelectorAll('.shop-cat')) {
+    document.querySelector('.shop-cat[data-cat="' + b.dataset.cat + '"]').click();
+    const h = [...document.querySelectorAll('h3, h4')].find((x) => x.textContent === 'Seeds');
+    if (h) { h.scrollIntoView(); return 'seeds in ' + b.dataset.cat; }
+  }
+  return 'FAIL: no seeds';
+})()`;
+/**
+ * The brood set beside your nose, everything still: `near` it close by (else at a wingman's distance), with `foes` an
+ * enemy creature of each of their kinds, at 'far' beyond them or 'beside' each of yours, and a navy's dart beyond them
+ * all (what a mimic opens for); `yaw` how far they are turned from your heading (radians; near π they face you).
+ */
+const BROOD_POSE = (foes, near = false, yaw = 0.5) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor;
+  const fwd = new V(0, 0, -1).applyQuaternion(f.quaternion), right = new V(1, 0, 0).applyQuaternion(f.quaternion), up = new V(0, 1, 0).applyQuaternion(f.quaternion);
+  const at = (x, y, z) => f.position.clone().addScaledVector(right, x).addScaledVector(up, y).addScaledVector(fwd, z);
+  const spin = (x, y, z, a) => new f.quaternion.constructor().setFromAxisAngle(new V(x, y, z), a);
+  const turned = f.quaternion.clone().multiply(spin(0, 1, 0, ${yaw})).multiply(spin(1, 0, 0, -0.5)); // yawed and nosed down
+  f.velocity.set(0, 0, 0);
+  const near = ${near}, foes = '${foes || ''}';
+  const spots = near ? [[-11, 1, 7], [11, 1, 7], [-5, 6, 13], [5, 6, 13]] : [[-16, 1, 11], [16, 1, 11], [-6, 5, 25], [6, 5, 25]];
+  for (const e of sim.enemies) e.alive = false; // a mimic lies shut with none near
+  const pose = sim.wing.filter((w) => w.brood).map((w, i) => [w, at(...spots[i])]);
+  if (foes) ['skimmer', 'veilwing', 'needlefin'].forEach((role, i) => {
+    const p = foes === 'beside' ? at(...(near ? [[-10, 5, 7], [10, 5, 7], [6, 7, 12]] : [[-13, 7, 8], [13, 7, 8], [6, 8, 20]])[i]) : at((i - 1) * 17, 12, 36);
+    const e = sim.spawnEnemy(role, p); if (e) { e.arrival = 0; pose.push([e, p]); }
+  });
+  if (foes) { const e = sim.spawnEnemy('dart', at(0, 14, 90)); if (e) { e.arrival = 0; e.side = 'compact'; pose.push([e, at(0, 14, 90)]); } }
+  window.__brood = { pose, you: f.position.clone(), facing: f.quaternion.clone(), turned };
+  return 'posed ' + sim.wing.filter((w) => w.brood).map((w) => w.brood.stage).join(' ');
+})()`;
+/** The pose held for `steps` of `dt` (s), as they are drawn: creatures turned a little, so their wings show. */
+const BROOD_HOLD = (steps = 6, dt = 1 / 12) => `(() => {
+  const sim = starwake.sim, f = sim.player.flight, { pose, you, facing, turned } = window.__brood;
+  for (let k = 0; k < ${steps}; k++) {
+    for (const [s, p] of pose) { s.flight.position.copy(p); s.flight.quaternion.copy(turned); s.flight.velocity.set(0, 0, 0); }
+    f.position.copy(you); f.quaternion.copy(facing); f.velocity.set(0, 0, 0);
+    starwake.advance(${dt});
+  }
+  return 'held';
+})()`;
+const STAGE_OF = { 0: 'hatchling', 4: 'grown', 12: 'elder' };
+const BROOD_SKIES = [['dark', seedFor('belt', 4248)], ['bright', seedFor('nebula', 4285)]];
+/** A heavy shot on the first creature, and the step it takes to fall. */
+const BROOD_FELL = `(() => {
+  const sim = starwake.sim, w = sim.wing.find((x) => x.brood);
+  sim.projectiles.spawn({ pos: w.flight.position.clone(), vel: w.flight.velocity.clone(), damage: 1e6, owner: 'enemy', side: 'rogue', life: 1, radius: 5 });
+  starwake.advance(1 / 3);
+  return w.alive ? 'FAIL: still alive' : 'fallen';
+})()`;
+/** The first creature says it feeds, as a kill of its own would have it. */
+const BROOD_EATS = `(() => {
+  const sim = starwake.sim, w = sim.wing.find((x) => x.brood);
+  const ahead = new w.flight.position.constructor(0, 0, -160).applyQuaternion(sim.player.flight.quaternion);
+  const e = sim.spawnEnemy('dart', w.flight.position.clone().add(ahead)); // far enough that its blast does not hide the swallow
+  e.flight.velocity.set(0, 0, 0);
+  e.dmg.hull = 0.01; e.dmg.shield = 0;
+  sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: e.flight.velocity.clone(), damage: 1e6, owner: 'wing', side: 'bloom', source: w.id, life: 1, radius: 5 });
+  starwake.advance(1 / 3);
+  return 'fed';
+})()`;
 
 /**
  * The main batteries (see docs/superpowers/specs/2026-12-23-main-batteries-design.md): the two capitals, armed, broadside
@@ -2082,6 +2465,134 @@ const BATTERY_SHOTS = (design, sky, quality = 'high') => {
   ];
 };
 
+/**
+ * The small guns that turn (living capitals PR 2): your capital of `design` in a squadron sector, seen near its fore
+ * mounts and from the usual distance, at rest, as a dart is carried round in reach (tracking and firing, frame by
+ * frame), at stations (its beacons), and its main batteries swinging to a dart far off.
+ * `sky` 'dark' is a belt's; 'bright' a star corona's, seen with the star behind the ship.
+ */
+const GUN_VIEWS = {
+  meridian: { near: [[108, 66, -360], [68, 38, -335]], usual: [[430, 130, -200], [0, 0, -100]], main: [[75, 135, -390], [0, 52, -312]], dart: [230, 110, -300] },
+  bastion: { near: [[-112, 86, -208], [-80, 67, -181]], usual: [[-470, 170, -150], [0, 20, -60]], main: [[-90, 210, -300], [-8, 118, -205]], dart: [-230, 110, -90] },
+};
+GUN_VIEWS.meridian.far = [[430, 330, 1000], [430, 0, 0]];
+const GUN_SKY = seedFor('belt', 4248); // its star is big and near: behind the ship, a truly bright sky; behind the camera, a dark one
+const GUN_SECTOR = (design, sky) => [
+  { call: JUMP(9, JSON.stringify({
+    territory: fillTerritory('yours', 'compact', 'hegemony'), mix: { kind: 'squadron', role: 'defence', wing: 1, capital: design },
+    planet: false, twist: null, battle: null, sectorSeed: GUN_SKY,
+  }), `Boolean(starwake.sim.home)`) },
+  { call: `(() => {
+    const sw = starwake, sim = sw.sim, f = sim.player.flight, home = f.position.clone().set(0, 500, 900);
+    sim.invincible = true;
+    for (let i = 0; i < 400 && !(i > 40 && sim.phase !== 'wave'); i++) { sim.killAllEnemies(); f.position.copy(home); f.velocity.set(0, 0, 0); sw.advance(0.5); } // its waves cleared, your ship held off it, so it never lands
+    sim.killAllEnemies();
+    sw.__dart = null;
+    return sim.phase !== 'wave' ? 'ok' : 'FAIL: waves still coming';
+  })()` },
+];
+/**
+ * `frames` frames with the camera at `view` of your capital (or of the first capital, `pick`): with a `dart` (a point in
+ * the ship's frame, held still unless it swings `sweep` rad/s about the point under it) kept alive there, else none. The
+ * ship is turned for the picture so that the star is behind what the camera looks at (`bright`) or behind the camera.
+ */
+const GUN_WATCH = (design, sky, view, { frames = 1, dart = null, sweep = 0, pick = 'sim.home.cap', low = false } = {}) => ({ call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const cap = ${pick}, [eye, at] = ${JSON.stringify(GUN_VIEWS[design][view])}, dart = ${JSON.stringify(dart)};
+  const local = (p) => new V(...p).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+  const toStar = new V(...sim.plan.star.pos).sub(cap.flight.position).normalize();
+  const turn = cap.flight.quaternion.clone().setFromUnitVectors(new V(...at).sub(new V(...eye)).normalize(), '${sky}' === 'bright' ? toStar : toStar.multiplyScalar(-1));
+  for (let k = 0; k < ${frames}; k++) {
+    if (sim.home) cap.flight.quaternion.copy(turn);
+    for (const e of sim.enemies) if (e !== sw.__dart && !e.mount) e.alive = false;
+    for (const w of sim.wing) w.alive = false;
+    if (dart) {
+      if (!sw.__dart?.alive) { sw.__dart = sim.spawnEnemy('dart', local(dart), undefined, 5, { side: 'hegemony' }); sw.__swing = 0; }
+      const d = sw.__dart;
+      sw.__swing += ${sweep} / 60;
+      d.arrival = 0; d.dmg.hull = d.dmg.hullMax; d.flight.velocity.set(0, 0, 0);
+      d.flight.position.copy(local([dart[0] * Math.cos(sw.__swing), dart[1], dart[2] + Math.abs(dart[0]) * Math.sin(sw.__swing)]));
+    } else if (sw.__dart) { sw.__dart.alive = false; sw.__dart = null; }
+    const lookAt = local(at), from = local(eye);
+    f.position.copy(from);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(from, lookAt, new V(0, 1, 0).applyQuaternion(cap.flight.quaternion)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+    sw.gfx.scene.traverse((o) => { if (o.isObject3D && !o.__hid && o.position.distanceToSquared(f.position) < 1e-6 && o !== sw.gfx.camera) { o.__hid = true; Object.defineProperty(o, 'visible', { get: () => false, set() {} }); } });
+  }
+  sw.advance(1 / 60);
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
+  return 'ok';
+})()` });
+const GUN_SHOTS = (design, sky, quality = 'high') => {
+  const full = quality === 'high', tag = `${design}-${sky}${full ? '' : '-low'}`, dart = GUN_VIEWS[design].dart;
+  const shot = (name) => ({ shot: `${tag}-${name}` });
+  const W = (view, o) => GUN_WATCH(design, sky, view, o);
+  return [
+    ...GUN_SECTOR(design, sky),
+    { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` },
+    W('near', { frames: 400 }), shot('1-rest-near'),
+    ...(full ? [W('usual', { frames: 2 }), shot('2-rest-usual')] : []),
+    W('near', { frames: 8, dart, sweep: 0.5 }), shot('3a-turning'),
+    W('near', { frames: 60, dart, sweep: 0.5 }), shot('3b-firing'),
+    ...(full ? [W('near', { frames: 4, dart, sweep: 0.5 }), shot('3c-firing'), W('near', { frames: 90, dart, sweep: 0.5 }), shot('3d-tracking'), W('near', { frames: 240, dart, sweep: 0.5 }), shot('3e-tracking')] : []),
+    W('usual', { frames: 60, dart, sweep: 0.5 }), shot('4-stations-usual'),
+    ...(full ? [
+      W('main', { frames: 1200 }), shot('6a-idle-rest'),
+      W('main', { frames: 180, dart: [design === 'bastion' ? -1200 : 1200, 150, -300] }), shot('6b-idle-swinging'),
+      W('main', { frames: 900, dart: [design === 'bastion' ? -1200 : 1200, 150, -300] }), shot('6c-idle-laid'),
+      W('usual', { frames: 2, dart: [design === 'bastion' ? -1200 : 1200, 150, -300] }), shot('6d-idle-usual'),
+    ] : []),
+  ];
+};
+/** A capital of \`design\` carrying its parts: its turrets' beacons, then its fore section fallen, its guns hung and dark. */
+const GUN_PARTS = (design) => [
+  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: GUN_SKY }), `!starwake.sim.home`) },
+  { call: `starwake.gfx.setQuality('high') ?? 'ok'` },
+  { call: `(() => {
+    const sim = starwake.sim, V = sim.player.flight.position.constructor, Q = sim.player.flight.quaternion.constructor;
+    sim.invincible = true;
+    sim.killAllEnemies();
+    for (const c of sim.capitals) c.alive = false;
+    sim.capitals.length = 0;
+    starwake.advance(1 / 60);
+    return sim.warpCapital(new V(0, 0, -900), new Q(), '${design}', { side: 'hegemony', parts: true, arrived: true }) ? 'ok' : 'FAIL: no capital';
+  })()` },
+  GUN_WATCH(design, 'dark', 'near', { frames: 420, pick: 'sim.capitals[0]' }), { shot: `${design}-parts-1-near` },
+  GUN_WATCH(design, 'dark', 'usual', { frames: 4, pick: 'sim.capitals[0]' }), { shot: `${design}-parts-2-usual` },
+  { call: BREAK_SECTION(0, ['emitter', 'terracegun', 'coolant', 'firenode', 'bay']) },
+  GUN_WATCH(design, 'dark', 'near', { frames: 420, pick: 'sim.capitals[0]' }),
+  { call: `starwake.sim.capitals[0].fallen.has(0) ? 'ok' : 'FAIL: the section stands'` },
+  { shot: `${design}-parts-3-dead-near` },
+];
+/** Turn the two capitals of PAIR, as one, so the far view looks at them with the star behind them (\`bright\`) or behind it. */
+const TURN_PAIR = (sky) => `(() => {
+  const sim = starwake.sim, [a, b] = sim.capitals, V = a.flight.position.constructor;
+  const [eye, at] = ${JSON.stringify(GUN_VIEWS.meridian.far)};
+  const mid = a.flight.position.clone().add(b.flight.position).multiplyScalar(0.5);
+  const toStar = new V(...sim.plan.star.pos).sub(mid).normalize();
+  const view = new V(...at).sub(new V(...eye)).normalize().applyQuaternion(a.flight.quaternion);
+  const turn = a.flight.quaternion.clone().setFromUnitVectors(view, '${sky}' === 'bright' ? toStar : toStar.multiplyScalar(-1));
+  for (const c of [a, b]) {
+    c.flight.position.sub(mid).applyQuaternion(turn).add(mid);
+    c.flight.quaternion.premultiply(turn);
+  }
+  return 'ok';
+})()`;
+/** A broadside seen from a kilometre off: the two capitals of PAIR, seen from abeam and behind. */
+const FAR_VOLLEY = (sky, quality = 'high') => [
+  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: GUN_SKY }), `!starwake.sim.home`) },
+  { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` },
+  PAIR('meridian'),
+  { call: TURN_PAIR(sky) },
+  GUN_WATCH('meridian', sky, 'far', { frames: 900, pick: 'sim.capitals[0]' }),
+  { call: `(() => { starwake.sim.capitals[0].guns.reload = 2.5; starwake.__volleys = starwake.sim.capitals[0].guns.volleys; return 'ok'; })()` },
+  GUN_WATCH('meridian', sky, 'far', { frames: 144, pick: 'sim.capitals[0]' }),
+  { call: `(() => { const c = starwake.sim.capitals[0]; for (let i = 0; i < 30 && c.guns.volleys === starwake.__volleys; i++) starwake.advance(1 / 60); return c.guns.volleys > starwake.__volleys ? 'ok' : 'FAIL: did not fire'; })()` },
+  ...[['a', 3], ['b', 14], ['c', 30], ['d', 50], ['e', 70]].flatMap(([k, frames]) => [GUN_WATCH('meridian', sky, 'far', { frames, pick: 'sim.capitals[0]' }), { shot: `volley-${sky}${quality === 'low' ? '-low' : ''}-${k}` }]),
+];
+
 export const SCENARIOS = {
   ...Object.fromEntries(Object.entries(SKIES).flatMap(([sky, seed]) => [
     [`ironmaw-${sky}`, {
@@ -2098,6 +2609,12 @@ export const SCENARIOS = {
     steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...['meridian', 'bastion'].flatMap((design) => [
       ...BATTERY_SHOTS(design, 'dark'), ...BATTERY_SHOTS(design, 'bright'), ...BATTERY_SHOTS(design, 'dark', 'low'),
     ])],
+  },
+  'capital-guns': {
+    describe: "the small guns that turn, the beacons and the idle main batteries of your Meridian and Bastion, near and from the usual distance, dark and bright, High and Low; and a broadside from a kilometre off",
+    steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible,
+      ...['meridian', 'bastion'].flatMap((design) => [...GUN_SHOTS(design, 'dark'), ...GUN_SHOTS(design, 'bright'), ...GUN_SHOTS(design, 'dark', 'low'), ...GUN_PARTS(design)]),
+      ...FAR_VOLLEY('dark'), ...FAR_VOLLEY('bright'), ...FAR_VOLLEY('dark', 'low')],
   },
   'capital-compare': {
     describe: 'the Hive-ark, the Meridian and the Bastion whole, each from the same four places, in the open and in a nebula',
@@ -2430,6 +2947,60 @@ export const SCENARIOS = {
     describe: 'the title screen',
     steps: () => [{ wait: 600 }, { shot: 'title' }],
   },
+  ironclad: {
+    describe: "the Hegemony's Ironclad: its Shop card and Loadout, then from the chase camera, all sides and far off, turrets at rest, firing and loosing a broadside, at high and low, under a dark and a bright sky",
+    steps: ({ sector }) => [
+      // Bought before the dock is drawn, as the Shepherd's: the dock keeps its own view of the ship.
+      { click: '#screen' }, { call: FLY_IRONCLAD }, { click: SIDE_CHOICE('hegemony') }, { wait: 600 },
+      { click: '#dock-tab-loadout' }, { wait: 600 }, { shot: 'dock-loadout' }, { click: '#dock-tab-shop' }, { wait: 800 }, { shot: 'dock-shop' },
+      ...launchFromDock(sector), ...invincible,
+      // High first (the quality the page starts at), then Low: one switch, as each makes its shaders again.
+      ...['high', 'low'].flatMap((quality) => [
+        { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` }, { wait: 1500 },
+        ...[['dark', seedFor('belt', 4248)], ['bright', seedFor('nebula', 4285)]].flatMap(([sky, seed]) => [
+          { call: JUMP(sector, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, sectorSeed: seed }), 'true') },
+          { call: STARLIT }, { call: DARTS_AHEAD(160) }, { call: FLANKS(0.4) }, { call: HOLD_FOR(1.5) }, ...ironcladViews(`${sky}-${quality}-rest`),
+          { call: DARTS_ABEAM }, { call: FLANKS(0) }, { call: HOLD_FOR(2) }, ...ironcladViews(`${sky}-${quality}-firing`),
+          { call: FLANKS(1) }, { call: HOLD_FOR(0.3) }, ...ironcladViews(`${sky}-${quality}-broadside`),
+          { call: `(() => { for (const { e } of window.__held) e.alive = false; window.__held = []; return 'clear'; })()` }, { call: FLANKS(1) }, { call: HOLD_FOR(1) }, { call: HUD_BACK }, { shot: `${sky}-${quality}-loaded-chase` },
+        ]),
+      ]),
+    ],
+  },
+  brood: {
+    describe: "a Bloom pilot's brood: its dock page with upgrades and the Shop's seeds, each stage near (a mimic shut) and at a wingman's distance (open, with enemy creatures) over dark, bright and ice, a seed pod and its pick-up, the spore call, then feeding, falling and regrowing",
+    steps: ({ sector }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE('bloom') }, { wait: 600 }, { call: BROOD_PICKED },
+      { click: '#dock-tab-war' }, { wait: 400 }, { click: '.war-page[data-page="squadron"]' }, { wait: 600 },
+      { click: '.squad-pick[data-id="brood1"]' }, { wait: 400 }, { shot: 'page' },
+      { click: '.squad-pick[data-id="brood5"]' }, { wait: 400 }, { shot: 'page-regrowing' },
+      { click: '#dock-tab-shop' }, { wait: 600 }, { call: SEEDS_SHOWN }, { wait: 400 }, { shot: 'shop' },
+      ...launchFromDock(sector), ...invincible,
+      ...BROOD_SKIES.flatMap(([sky, seed]) => [0, 4, 12].flatMap((xp) => [
+        { call: BROOD_FED(xp) },
+        { call: JUMP(Math.max(sector, 3), JSON.stringify({ sectorSeed: seed, planet: false, twist: null, capital: null, battle: null }), 'true') },
+        { settle: 1 }, { call: `starwake.advance(4) ?? 'the sector card gone'` }, { call: BROOD_POSE(false, true) }, { call: BROOD_HOLD() }, { shot: `near-${sky}-${STAGE_OF[xp]}` },
+        { call: BROOD_POSE(false, true, 2.6) }, { call: BROOD_HOLD() }, { shot: `face-shut-${sky}-${STAGE_OF[xp]}` },
+        { call: BROOD_POSE('far', true, 2.6) }, { call: BROOD_HOLD() }, { shot: `face-open-${sky}-${STAGE_OF[xp]}` },
+        { call: BROOD_POSE('beside', true) }, { call: BROOD_HOLD() }, { shot: `open-${sky}-${STAGE_OF[xp]}` },
+        { call: BROOD_POSE('far') }, { call: BROOD_HOLD() }, { shot: `far-${sky}-${STAGE_OF[xp]}` },
+      ])),
+      // Over ice, the brightest ground.
+      { call: BROOD_FED(4) }, { call: JUMP(Math.max(sector, 3), '{ planet: false }', 'true') }, ...SURFACE('ice'), CALM, { settle: 3 },
+      { call: BROOD_POSE(false, true) }, { call: BROOD_HOLD() }, { shot: 'near-ice' },
+      { call: BROOD_POSE('far') }, { call: BROOD_HOLD() }, { shot: 'far-ice' },
+      // A bell's beat and a shell opening, frame by frame.
+      { call: BROOD_FED(4) }, { call: JUMP(3, JSON.stringify({ sectorSeed: BROOD_SKIES[0][1], planet: false, twist: null, capital: null, battle: null }), 'true') }, { settle: 1 },
+      { call: BROOD_POSE(false, true) }, { call: BROOD_HOLD() },
+      { call: BROOD_POSE('beside', true) }, ...[1, 2, 3, 4].flatMap((k) => [{ call: BROOD_HOLD(1, 0.09) }, { shot: `frame-${k}` }]),
+      { call: BROOD_SEED(30) }, { shot: 'seed' }, { call: BROOD_SEED(6) }, { call: `starwake.advance(0.3) ?? 'on'` }, { shot: 'seed-taken' },
+      { call: BROOD_SPORES }, { key: 'KeyF' }, { call: `starwake.advance(0.15) ?? 'on'` }, { shot: 'spore-burst' },
+      { call: `starwake.advance(1.2) ?? 'on'` }, { shot: 'spore-wing' },
+      { call: BROOD_FED(4) }, { call: JUMP(3, '{}', 'true') }, { settle: 3 }, { call: BROOD_POSE(false) }, { call: BROOD_HOLD(1) },
+      { call: BROOD_EATS }, { shot: 'feeding' },
+      { call: BROOD_FELL }, { wait: 300 }, { shot: 'falling' },
+    ],
+  },
   shepherd: {
     describe: "the Compact's Shepherd: its dock page, then from the chase camera, the side, the front and behind, its pack at home, attacking and coming home, at low and high",
     steps: ({ sector }) => [
@@ -2602,6 +3173,23 @@ export const SCENARIOS = {
   arc: {
     describe: "the Arc caster: your bolt on one dart, leaping through five, a wingman's and an enemy's arcs, in dark space and over bright ice",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...ARC_SHOTS('dark'), ...ARC_SHOTS('bright', [...SURFACE('ice'), CALM, { settle: 3 }])],
+  },
+  beam: {
+    describe: 'the Beam carbine: cold, warming, warm, draining, sweeping to a second ship, on a hull, a shield, a mirror plate, a rock and nothing, in dark space and over bright ice, at High and Low',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible,
+      ...['high', 'low'].flatMap((quality) => BEAM_SHOTS('dark', quality)),
+      ...['high', 'low'].flatMap((quality) => BEAM_SHOTS('bright', quality, [...SURFACE('ice'), CALM, { settle: 3 }], { rock: false, pitch: 0.12 })),
+    ],
+  },
+  ricochet: {
+    describe: "the Ricochet gun: your slug, its glance off a ship into another, off a rock and off the ground, a wingman's and an enemy's, held fire, in dark space and over bright ice",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible, ...RICO_SHOTS('dark'),
+      { call: RICO_SECTOR('belt') }, { settle: 3 }, { call: RICO_BANK(RICO_ROCK) }, { call: RICO_UNTIL({ after: 3 }) }, { shot: 'dark-6-rock' },
+      ...RICO_SHOTS('bright', [...SURFACE('ice'), CALM, { settle: 3 }]),
+      { call: RICO_BANK(RICO_GROUND, { back: 170, up: 60, out: 110, aside: 120 }) }, { call: RICO_UNTIL({ fire: false, after: 6 }) }, { shot: 'bright-6-ground' },
+    ],
   },
   needle: {
     describe: 'the Needle gun firing at three darts ahead, then a flak shell bursting among them (level 5 each)',

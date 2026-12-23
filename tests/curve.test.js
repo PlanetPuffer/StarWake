@@ -14,6 +14,8 @@ import {
   BITE_DAMAGE, ENEMY_MINE, ENEMY_MISSILE, FIN_NIP, LEECH_DRAIN, RAMMER_BLAST_DAMAGE, RELATCH, RIDER_MISFIRE, RIDER_SHAKE, SPORE_DAMAGE,
 } from '../src/sim/world.js';
 import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GUNNED, finaleOf, holdsShapes, mostOverBoss, overBoss, shapesNote, HUSK_DRAWS, LAST, LANDS, MAXED, NO_SHIFT, REFERENCE_SECTOR, RIDER_AIM, RIDDEN_FIRE, SPIT_CATCHES, WAKE_STOPPED, WOKEN_FIRE, RIDER_GUN, RIDER_ON, SPORES, STOCK, THREAT, abilityEffect, FLIGHT_CEILING, FLIGHT_CEILING_FROM, flightCost, abilityOf, armedCost, onYou, bossSeconds, bossSoak, GEAR_FITS, PRIMARY_ENVELOPE, PRIMARY_FITS, rankFor, cost, defendWaves, escortWaves, groupCost, interceptWaves, pilot, raidCost, raidWaves, rampAverage, sectorCredits, sectorWaves, holdsBands, wavesOf, flying, inShip, ranksFor, flownBy } from './curvekit.js';
+import { PERK_CHOICES } from './sidebands.js';
+import { SHIPS } from '../src/sim/progress.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
@@ -942,7 +944,7 @@ for (const [finale, shape] of SHAPE_NAMES) test(`each new primary held to the ba
 // which leans to no kind, on the Arc caster within 5% of the Compact's.
 for (const [finale, shape] of SHAPE_NAMES) test(`neither side's new primary is worth more than the other's, ${shape}: within 5%`, (t) => {
   const compact = gearGain('compact', 'arccaster', {}, finale);
-  for (const [side, id] of [['hegemony', 'needlegun'], ['bloom', 'arccaster']]) {
+  for (const [side, id] of [['hegemony', 'needlegun'], ['hegemony', 'ricochet'], ['bloom', 'arccaster']]) {
     const gain = gearGain(side, id, {}, finale);
     t.diagnostic(`${SIDES[side].short} on the ${ITEMS[id].name}: ×${gain.toFixed(4)} (the Compact on the Arc caster ×${compact.toFixed(4)})`);
     assert.ok(Math.abs(gain / compact - 1) <= 0.05, `${side} ${id} ×${gain.toFixed(3)} against ×${compact.toFixed(3)}`);
@@ -954,6 +956,13 @@ test("the model takes the Arc caster at its strike times what its leaps reach (g
   const arc = pilot(5, 1, 'compact', 'arccaster'), pulse = pilot(5, 1, 'compact');
   assert.equal(arc.kind, 'energy');
   assert.ok(Math.abs(arc.dps / pulse.dps - (raw('arccaster') * followOn(statsFor('arccaster', 5))) / raw('pulse')) < 1e-9);
+});
+
+test("the model takes the Ricochet gun at its hit times what its bounces reach (guns.js followOn)", () => {
+  const raw = (id) => statsFor(id, 5).rate * statsFor(id, 5).damage;
+  const rico = pilot(5, 1, 'hegemony', 'ricochet'), scatter = pilot(5, 1, 'hegemony', 'scatter');
+  assert.equal(rico.kind, 'kinetic');
+  assert.ok(Math.abs(rico.dps / scatter.dps - (raw('ricochet') * followOn(statsFor('ricochet', 5))) / (raw('scatter') * statsFor('scatter', 5).pellets)) < 1e-9);
 });
 
 test("the model takes the Needle gun at its damage a second, as every gun: its homing earns nothing there", () => {
@@ -982,8 +991,8 @@ test('the model takes a ramped gun at its average over the fire it is held for, 
   assert.equal(rampAverage(1.5, 3), 0.75);
   assert.equal(rampAverage(6, 3), 0.25);
   const driver = pilot(5, 1, 'hegemony', 'massdriver'), carbine = pilot(5, 1, 'compact', 'beamcarbine');
-  assert.equal(driver.ramp.held, 'wave');
-  assert.equal(carbine.ramp.held, 'ship');
+  assert.deepEqual([driver.ramp.fill, carbine.ramp.fill], [statsFor('massdriver', 5).spinUp, statsFor('beamcarbine', 5).warmUp]);
+  assert.ok(Math.abs(carbine.ramp.open / carbine.dps - statsFor('beamcarbine', 5).warmFloor) < 1e-9, 'it opens at its floor');
   const flat = (p, dps = p.dps) => ({ ...p, dps, ramp: null });
   for (const p of [driver, carbine]) {
     const ramped = armedCost(12, p).killTime;
@@ -1145,13 +1154,16 @@ test(`a sector with a rival flight is at most ${FLIGHT_CEILING}× the kill time 
 
 // The side ships design, §10, Parity: a side ship is held against its side's best ship that holds every band, which
 // `node tests/tools/sideships.mjs ships` re-finds; its gain within SIDE_PARITY of that ship's, sector 12 maxed.
-const BEST_SHIP = { compact: 'wayfarer' };
+const BEST_SHIP = { compact: 'wayfarer', hegemony: 'nightjar' };
 const SIDE_PARITY = 0.035;
 
 for (const [side, best] of Object.entries(BEST_SHIP)) test(`the ${SIDES[side].name}'s side ship is worth within ${SIDE_PARITY * 100}% of its ${best}`, (t) => {
   for (const ship of flownBy(side).filter((id) => id !== 'wayfarer')) {
-    const gain = armedCost(12, flying(best, 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side)).attrition;
-    t.diagnostic(`${ship} ×${gain.toFixed(3)}`);
-    assert.ok(Math.abs(gain - 1) <= SIDE_PARITY, `${ship} ×${gain.toFixed(3)} the ${best}`);
+    for (const perks of [[], ...(SHIPS[ship].perks.length ? PERK_CHOICES : [])]) {
+      const gain = armedCost(12, flying(best, 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side, perks)).attrition;
+      const label = `${ship} ${perks.join('') || 'no perks'} ×${gain.toFixed(3)}`;
+      t.diagnostic(label);
+      assert.ok(Math.abs(gain - 1) <= SIDE_PARITY, `${label} the ${best}`);
+    }
   }
 });

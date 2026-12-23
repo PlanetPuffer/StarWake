@@ -33,7 +33,8 @@ import { createShield, ripplePoint, shieldMaterial, OWN_SHARE } from './shield.j
 import { shielded } from '../sim/capitalraid.js';
 import { BAY_FAR, DEAD, LAYER, bayMaterial, boxBatch, buildBays, buildLamps, buildWindows, createLife, lampList, lifeUniforms, scatter as hash, sectionLit, windowMaterial, LAMP } from './capitallife.js';
 import { craftLamps, layTraffic } from './capitaltraffic.js';
-import { MOUNT_HEAD, MOUNT_NORMAL, MOUNT_PAINT, MOUNT_POSITION, barrelCode, createBatteries, houseCode } from './batteries.js';
+import { MOUNT_HEAD, MOUNT_NORMAL, MOUNT_PAINT, MOUNT_POSITION, barrelCode, createBatteries, houseCode, mainGuns, poseSolid } from './batteries.js';
+import { GUN_HEIGHT, MOUNT_RISE, createBeacons, createPointGuns } from './pointguns.js';
 
 const GLOW_BOOST = 2.2;
 const SIDES = { high: 64, low: 24 }; // a round part's sides
@@ -52,7 +53,6 @@ const MARK = 3 * LAYER;              // markings and stripes stand this proud of
 /** How far short of its height a door's halves are drawn sliding open (see setDoors). */
 export const DOOR_LIP = 2 * LAYER;
 const MAST = 4.2;                    // a mast's height, its marker lamp (if it has one) on its tip
-const MOUNT_RISE = 4.9;              // a mount is as tall as its size gives it, but no taller than one this size (a terrace battery): its dome's top is 1.22 times this
 /** What a capital's flames are read against: its own slow cruise, with no boost and no surge (see flames.js). */
 const CRUISE = Object.freeze({ minSpeed: 0, maxSpeed: CAPITAL_SPEED, boostSpeed: CAPITAL_SPEED, accel: 0 });
 const _m = new THREE.Matrix4();
@@ -84,8 +84,8 @@ function paint(g, color) {
 }
 
 /** Say of every vertex of `g` what `code` says (see batteries.js houseCode and barrelCode; 0: the hull). */
-function aMain(g, code) {
-  g.setAttribute('aMain', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(code), 1));
+function aGun(g, code) {
+  g.setAttribute('aGun', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(code), 1));
   return g;
 }
 
@@ -191,15 +191,17 @@ function turretFittings(spec, sides, colors) {
 
 /**
  * A point-defence mount or a terrace battery at its mount point, in its own frame (y up from the hull, z along its
- * aim), in its parts' paint (the plan's partColors): base, dome, twin guns, all scaled by its size (the size of the gun
- * that stands there on a capital with parts) but no taller than one of MOUNT_RISE, so a terrace battery sits low on its roof.
+ * aim), in its parts' paint (the plan's partColors): base, dome, a mantlet and twin guns, all scaled by its size (the size
+ * of the gun that stands there on a capital with parts) but no taller than one of MOUNT_RISE, so a terrace battery sits
+ * low on its roof. Its mantlet and guns are coded `code` for the hull's shader to turn (see pointguns.js).
  */
-function mountPieces(m, { body, accent, dark }) {
+function mountPieces(m, { body, accent, dark }, code) {
   const s = m.size, h = Math.min(s, MOUNT_RISE);
   const parts = [
     paint(new THREE.CylinderGeometry(s, s, 0.5 * h, 10), dark).translate(0, 0.25 * h, 0),
     paint(new THREE.SphereGeometry(s * 0.72, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, h / s, 1), body).translate(0, 0.5 * h, 0),
-    ...[-0.27, 0.27].map((x) => paint(block(0.12 * s, 0.12 * h, 0.83 * s), accent).translate(x * s, 0.8 * h, 0.77 * s)),
+    aGun(paint(block(0.45 * s, 0.22 * h, 0.2 * s), dark).translate(0, GUN_HEIGHT * h, 0.58 * s), code),
+    ...[-0.27, 0.27].map((x) => aGun(paint(block(0.12 * s, 0.12 * h, 0.83 * s), accent).translate(x * s, GUN_HEIGHT * h, 0.77 * s), code)),
   ];
   const turn = basis(m.up, m.aim);
   return parts.map((g) => seat(g, { turn, center: m.pos }));
@@ -507,7 +509,7 @@ function fillPatch(shader) { // one function for every fill, so they share one p
 #endif
   ${MOUNT_POSITION}`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\nvarying vec3 vShipAt;\nvarying float vMainDead;\nuniform float uDeadPaint, uDeadGrey, uTime;${DEAD}${BREACH}`)
+    .replace('#include <common>', `#include <common>\nvarying vec3 vShipAt;\nvarying float vGunDead;\nuniform float uDeadPaint, uDeadGrey, uTime;${DEAD}${BREACH}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
   vec4 breach = breachAt( vShipAt, uTime ); // where it is broken and burning (see breach.js)
   ${MOUNT_PAINT} // a battery knocked out
@@ -527,8 +529,8 @@ const DEAD_PAINT = Object.freeze({ meridian: 0.3, bastion: 0.42, hiveark: 0.5 })
 /** …and how far its colour goes grey: a dead body keeps more of its own than a dead hull. */
 const DEAD_GREY = Object.freeze({ meridian: 0.85, bastion: 0.85, hiveark: 0.45 });
 function painted(material, fill, design, uniforms) {
-  const { uCut, uDead, uTime, uBurning, uBreach, uBreachUp, uMainPivot, uMainUp, uMainPose } = uniforms;
-  material.userData.uniforms = { uCut, uDead, uTime, uBurning, uBreach, uBreachUp, uMainPivot, uMainUp, uMainPose };
+  const { uCut, uDead, uTime, uBurning, uBreach, uBreachUp, uGunPivot, uGunUp, uGunPose } = uniforms;
+  material.userData.uniforms = { uCut, uDead, uTime, uBurning, uBreach, uBreachUp, uGunPivot, uGunUp, uGunPose };
   material.userData.dead = { value: DEAD_PAINT[design] };
   material.userData.deadGrey = { value: DEAD_GREY[design] };
   return filled(material, fill);
@@ -617,18 +619,18 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   const hullPieces = [
     ...plan.solids.filter((s) => !grown(s) && !(plan.living && s.part === 'bridge')).flatMap((s) => {
       const pieces = solidPieces(s, sides, colors);
-      return s.part === 'barrels' ? pieces.map((g) => aMain(g, barrelCode(mains.indexOf(s.mount)))) : pieces;
+      return s.part === 'barrels' ? pieces.map((g) => aGun(g, barrelCode(mains.indexOf(s.mount)))) : pieces;
     }),
     ...plan.solids.filter((s) => s.part === 'turret').flatMap((s) => {
       const [barbette, rangefinder] = turretFittings(s, sides, colors); // the ring stays with the hull; the rest turns
-      return [barbette, aMain(rangefinder, houseCode(mains.indexOf(s.mount)))];
+      return [barbette, aGun(rangefinder, houseCode(mains.indexOf(s.mount)))];
     }),
-    ...(pd ? plan.mounts.filter((m) => m.kind !== 'main').flatMap((m) => mountPieces(m, plan.partColors)) : []),
+    ...(pd ? plan.mounts.filter((m) => m.kind !== 'main').flatMap((m, i) => mountPieces(m, plan.partColors, barrelCode(mains.length + i))) : []),
     ...detail.markings(plan, sides, skin, colors),
     ...detail.structure(plan, quality, sides, colors),
     skin.geometry(),
   ];
-  for (const g of hullPieces) if (!g.attributes.aMain) aMain(g, 0); // every piece alike, to merge
+  for (const g of hullPieces) if (!g.attributes.aGun) aGun(g, 0); // every piece alike, to merge
   const group = new THREE.Group();
   group.name = 'capital';
   const hull = new THREE.Mesh(mergeGeometries(hullPieces), hullMaterial(plan.fill, plan.design, uniforms));
@@ -721,12 +723,16 @@ export function setDoors(group, shares) {
 /**
  * A broken capital's section (see sim/capitalbreak.js) from its `solids` (about its own middle) at `quality`: those
  * solids drawn as on the whole ship, in `colors` darkened by fire, its fittings and lights gone, in `material` (a
- * vertex-coloured one). One mesh.
+ * vertex-coloured one). Its batteries stay as they lay when it broke (`lay`: see createCapitals' layOf). One mesh.
  */
-export function buildSectionMesh(solids, colors, material, quality = 'high') {
+export function buildSectionMesh(solids, colors, material, quality = 'high', lay = null) {
   const sides = SIDES[quality] ?? SIDES.high;
   const burnt = Object.fromEntries(Object.entries(colors).map(([k, c]) => [k, new THREE.Color(c).multiplyScalar(SECTION_SCORCH).getHex()]));
-  const mesh = new THREE.Mesh(mergeGeometries(solids.flatMap((s) => solidPieces(s, sides, burnt))), material);
+  const pieces = solids.flatMap((s) => {
+    const drawn = solidPieces(s, sides, burnt);
+    return lay ? drawn.map((g) => poseSolid(g, s, lay.plan, lay.pose)) : drawn;
+  });
+  const mesh = new THREE.Mesh(mergeGeometries(pieces), material);
   mesh.name = 'section';
   return mesh;
 }
@@ -785,7 +791,7 @@ const LEAVE_TIME = 1.4;
  * With `atRest` every ship is shown at rest (the Encounters preview).
  */
 export function createCapitals(sim, root, effects, { atRest = false } = {}) {
-  const drawn = new Map();
+  const drawn = new Map(), lays = new Map(); // by id: a capital's plan and pose, kept after its mesh is gone
   const _hit = new THREE.Vector3(), _eye = new THREE.Vector3(), _back2 = new THREE.Quaternion();
   let seenAt = null; // the view's time last frame
   function add(cap, quality) {
@@ -795,9 +801,12 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
     const breath = !atRest && cap.plan.maw ? createBreath(cap.plan.colors.vein) : null;
     if (breath) mesh.add(breath.mesh);
     if (shield) mesh.add(shield.mesh);
+    lays.set(cap.id, { plan: cap.plan, pose: mesh.userData.uniforms.uGunPose.value });
     drawn.set(cap.id, {
       shield, breath, sway: cap.plan.living ? mesh.userData.breath : null,
-      cap, mesh, life: createLife(cap, mesh.userData.uniforms, { atRest }), guns: atRest ? null : createBatteries(cap, mesh.userData.uniforms), flame: flameLength(cap.flight.velocity.length(), 0, CRUISE), seen: null, engines: null, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
+      cap, mesh, life: createLife(cap, mesh.userData.uniforms, { atRest }), guns: atRest ? null : createBatteries(cap, mesh.userData.uniforms),
+      small: atRest || cap.parts || cap.plan.living ? null : createPointGuns(cap, mesh.userData.uniforms, mainGuns(cap.plan).length),
+      beacons: atRest || !cap.parts || cap.plan.living ? null : createBeacons(cap, mesh.getObjectByName('lamps'), LAMP.beacon), flame: flameLength(cap.flight.velocity.length(), 0, CRUISE), seen: null, engines: null, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
       streaks: null, carry: [0, 0, 0], left: null, // the view's time it jumped away (see sim/finisher.js)
     });
   }
@@ -818,6 +827,8 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
       const d = drawn.get(id);
       return d?.guns ? { guns: d.guns, mesh: d.mesh } : null;
     },
+    /** How capital `id`'s guns lie, or lay as its mesh went: its `plan` and `pose` (see batteries.js poseSolid), or null. */
+    layOf: (id) => lays.get(id) ?? null,
     beforeStep() {
       for (const d of drawn.values()) {
         d.prevPos.copy(d.cap.flight.position);
@@ -845,6 +856,8 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
         if (!cap.alive) continue;
         d.life.step(sim, time, quality, pulse);
         d.guns?.step(sim, dt);
+        d.small?.step(sim, dt);
+        d.beacons?.step();
         d.shield?.step(dt, time, cap.side === sim.ship?.side ? OWN_SHARE : 1);
         if (cap.plan.living) {
           if (!cap.crippled) d.sway.value = time; // crippled, it drifts, limp
@@ -872,7 +885,10 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
       }
     },
     handle(ev) {
-      for (const d of drawn.values()) d.life.hear(ev, sim.time);
+      for (const d of drawn.values()) {
+        d.life.hear(ev, sim.time);
+        d.small?.hear(ev);
+      }
       if (ev.type === 'hit' && ev.shield && ev.targetId !== null) {
         for (const d of drawn.values()) {
           const part = d.shield && d.cap.parts.find((p) => p.id === ev.targetId);

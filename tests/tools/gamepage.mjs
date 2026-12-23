@@ -84,6 +84,20 @@ export const SCENES = {
     sw.sim.invincible = true; sw.advance(1);
     { const p = sw.sim.plan.planets[sw.sim.plan.descent], at = sw.sim.player.flight.position.clone(); ${FACE('at', '{ x: p.pos[0], y: p.pos[1], z: p.pos[2] }')} }`,
   nebula: SPACE('nebula', 8),
+  brood: SPACE('belt', 6, `{ // an elder brood close round you and a dozen wild creatures ahead: their hides at their largest on screen
+    const brood = () => ({ slots: 4, members: ['mimic', 'jelly', 'skimmer', 'veilwing'].map((kind, i) => ({ id: 'brood' + (i + 1), kind, name: 'Vael', temperament: 'clinging', look: 7 + i, xp: 12, kills: 0, sectors: 0, fallen: 0, regrow: 0, fell: false, picked: true })) });
+    sw.run.brood = brood();
+    if (sw.run.entry) sw.run.entry.brood = brood();
+    if (!sw.jumpToSector(sw.run.sector, {})) throw new Error('jumpToSector refused');
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    s.invincible = true;
+    sw.advance(3); // the brood arrived
+    s.killAllEnemies();
+    const at = (x, y, z) => f.position.clone().add(new V(x, y, -z).applyQuaternion(f.quaternion));
+    const pose = s.wing.filter((w) => w.brood).map((w, i) => [w, at(...[[-9, 1, 6], [9, 1, 6], [-4, 5, 12], [4, 5, 12]][i])]);
+    for (let i = 0; i < 12; i++) { const p = at((i % 4) * 16 - 24, Math.floor(i / 4) * 10 - 6, 40 + (i % 3) * 12), e = s.spawnEnemy(i % 2 ? 'veilwing' : 'skimmer', p); if (e) { e.arrival = 0; pose.push([e, p]); } }
+    for (let k = 0; k < 30; k++) { for (const [ship, p] of pose) { ship.flight.position.copy(p); ship.flight.velocity.set(0, 0, 0); } sw.advance(1 / 60); }
+  }`),
   wrecks: SPACE('wrecks', 8),
   pack: SPACE('belt', 4, `{ // the Shepherd with its drone pack out after a ship ahead, their bolts in the air
     sw.progress.fleet.shepherd = { tracks: { hull: 5, engines: 5, boost: 5, tractor: 1, rate: 5, range: 5, damage: 5, hangar: 5 }, secondarySlots: 1, moduleSlots: 1 };
@@ -97,6 +111,23 @@ export const SCENES = {
     sw.input.fire = true;
     sw.advance(1.2);
     sw.input.fire = false;
+  }`),
+  turrets: SPACE('belt', 4, `{ // the Ironclad with four turrets firing and both broadsides in the air
+    sw.progress.fleet.ironclad = { tracks: { hull: 5, engines: 5, boost: 5, tractor: 1, rate: 5, range: 5, damage: 5, mounts: 5 }, secondarySlots: 1, moduleSlots: 1 };
+    sw.progress.mastery.ironclad = { points: 100, perks: ['a', 'a', 'a'] };
+    sw.progress.side = 'hegemony';
+    sw.run.side = 'hegemony';
+    sw.run.ship = 'ironclad';
+    if (!sw.jumpToSector(sw.run.sector)) throw new Error('jumpToSector refused');
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    s.invincible = true;
+    for (const x of [-200, 200]) {
+      const e = s.spawnEnemy('dart', f.position.clone().add(new V(x, 0, -90).applyQuaternion(f.quaternion)));
+      e.stun = 100;
+      e.dmg.hull = e.dmg.hullMax = 1e6;
+    }
+    for (const flank of s.batteries.flanks) flank.load = 1;
+    sw.advance(0.5);
   }`),
   arc: SPACE('belt', 6, `{ // every arc of the Arc caster's pools drawn at once, through a pack of up to 10 darts 170 ahead
     const s = sw.sim, f = s.player.flight, V = f.position.constructor, fwd = new V(0, 0, -1).applyQuaternion(f.quaternion);
@@ -120,6 +151,24 @@ export const SCENES = {
     }
     sw.advance(1 / 60);
     for (const name of ['leapArcs', 'strikeArcs']) if (!sw.gfx.scene.getObjectByName(name)?.visible) throw new Error('no ' + name);
+  }`),
+  carbine: SPACE('belt', 4, `{ // the Beam carbine warm, its beam on a ship 120 ahead
+    sw.progress.items.beamcarbine = 5;
+    sw.progress.standing = { ...sw.progress.standing, compact: { points: 100 } };
+    sw.run.loadouts[sw.run.ship].primary = { id: 'beamcarbine', level: 5 };
+    if (!sw.jumpToSector(sw.run.sector)) throw new Error('jumpToSector refused');
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    s.invincible = true;
+    if (s.player.primary.id !== 'beamcarbine') throw new Error('primary ' + s.player.primary.id);
+    for (const e of s.enemies) e.alive = false;
+    sw.advance(1 / 60);
+    const e = s.spawnEnemy('dart', f.position.clone().add(new V(0, -3, -120).applyQuaternion(f.quaternion)));
+    e.stun = 100;
+    e.arrivedAt = -100;
+    e.dmg.hull = e.dmg.hullMax = 1e6;
+    sw.input.fire = true;
+    for (let i = 0; i < 60; i++) sw.advance(1 / 60);
+    sw.input.fire = false;
   }`),
   blasts: SPACE('belt', 4, `{ // a dozen ships blown up in your face
     const f = sw.sim.player.flight, V = f.position.constructor;

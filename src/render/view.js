@@ -8,6 +8,7 @@ import { createAsteroids } from './asteroids.js';
 import { createSatellites } from './satellites.js';
 import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
+import { warmCreatures } from './creature.js';
 import { rimSwatches } from './ships.js';
 import { FLAME } from './flames.js';
 import { createActors } from './actors.js';
@@ -133,7 +134,9 @@ export function createView(sim, gfx) {
   }
 
   // Compile every material now, hidden effects and enemy hulls included, so the first enemy, shot, hit, missile or
-  // blast of the sector compiles no shader mid-fight (a compile can stall a frame for a long while on some systems).
+  // blast of the sector compiles no shader mid-fight (a compile can stall a frame for a long while on some systems);
+  // and build the wild creatures' shapes, for the same reason.
+  warmCreatures();
   const swatches = rimSwatches();
   root.add(swatches.object);
   gfx.compile();
@@ -183,7 +186,7 @@ export function createView(sim, gfx) {
       const events = actors.sync(dt, alpha, time, gfx.quality);
       capitals.sync(alpha, gfx.quality, time); // before its arrival's flash is handled below
       for (const ev of events) handle(ev);
-      capitalFight.sync(dt, gfx.quality);
+      capitalFight.sync(dt, gfx.quality, camera.position);
 
       const player = sim.player;
       const p = actors.meshOf(player);

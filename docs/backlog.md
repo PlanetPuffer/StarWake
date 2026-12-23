@@ -1883,6 +1883,16 @@ it), and add new deferred findings here in the PR that defers them.
   no warning of a burst.
 - The sac's vein arcs (top, underside, sides) do not match the wall's quarters (before, behind, sides).
 
+## The Ironclad (side ships PR 3)
+
+- The turrets' and shells' aim error (`FLANK.spread`, 7° and 12°) is what keeps their share down: the slugs land at most
+  four per cent of their full fire in the sim, so they read as suppressing fire more than as hits.
+- With weak hands the batteries land up to 48 per cent of the damage (no wingmen, sector 12).
+- It clears the waves in the sim about two and a half times as fast as the Wayfarer: the batteries finish what the hands
+  cannot line up.
+- From the chase view its engines' flames wash the stern pale: flames are sized by the ship's radius.
+- `npm run shot` without `--gpu` timed out on its screenshots on a loaded Mac, the `shepherd` scenario too.
+
 ## A duel that lasts (branch `duel-length`)
 
 - A strong pilot wins 95% of rookie duels and an average or weak one reaches the time limit in most rookie and regular
@@ -1952,6 +1962,20 @@ it), and add new deferred findings here in the PR that defers them.
   as `src/render/jagarcs.js`. Whichever lands second should make chainarc a call to `createJagArcs` (its 16 arcs, 3
   strands, 12 pieces, grow 0.08, hold 0.45, step 0.08, amber, and a `Math.random` noise) and delete the copy.
 
+## The Brood, PR 1
+
+- A veilwing's rake and a needlefin's nip are not built: every creature spits acid (see the spec's Built).
+
+## The Brood, PR 2 and 3
+
+- For good hands three creatures clear a sector about 4 s slower than two.
+- Elders hit hardly harder than hatchlings (0.94 against 0.86): the difficulty bands have no room. Raising
+  `STAGE_FIRE` needs the waves sized by stage, not by number alone.
+- The margins with a brood are thin (the gun tracks' floor and the hatchlings' kill time): any buff to it, or a change
+  to the Bloom's gear, will need `BROOD_WAVE` re-tuned.
+- A mimic lies shut only in flight; a boulder waiting on a planet's ground is not built.
+- A seed card does not say what it costs while the brood is full.
+
 ## Main batteries (branch `main-batteries`)
 
 - **The barrels' solid does not turn.** In a fleet battle a swung battery's collision box still lies fore and aft (a
@@ -1961,3 +1985,41 @@ it), and add new deferred findings here in the PR that defers them.
 - The extra shells (batteries past the sim's four shots) make no sound of their own and their landing is not the sim's.
 - A beaten ship's sections are drawn from its solids at rest, so guns frozen on the rival lie fore and aft again as the
   hull splits (partly hidden by the blasts).
+
+## New primaries PR 3 (the Ricochet gun), from its build
+
+- **A bounce finds less in a real fight than in a pack:** 0.26 second ships (average hands), 0.18 (good hands), as
+  foes fly further apart than the 260 reach. Reach 450 gave 0.28 to 0.35; the owner's call.
+- A slug that misses straight ahead is hidden behind your own ship in the chase view, as any primary's bolt is.
+- Over ice the legs are thin lines; the ground bounce is the faintest.
+- `tests/tools/primaries.mjs --squad` runs out of memory on the Hegemony's mates; `tests/curvesquad-*` and
+  `squadmix.mjs` cover them.
+- `npm run gpuframe` has no scene that fires it.
+- About 1 bounce in 100 on ice and in the city meets the ground or a prop again at once, spending the next one.
+- Something in the sim keeps a reference to `world.js`'s scratch `_at` (`barrierStop` emits it uncloned, for one): when
+  a bolt's stop point was left out of it, `simtrace.mjs` differed in 17 of 77 scenarios flown with no Ricochet gun in
+  the game. It is written as before; the aliasing wants its own fix.
+
+## Guns that turn (living capitals PR 2)
+
+- **A broadside on a bright sky is modest from a kilometre off.** Larger flashes, smoke and shells make it readable, not
+  striking; at Low the shells are thin streaks. The next step, if the owner wants more, is a longer-lived glow along the
+  firing flank, within the no-glare rule.
+- **The Meridian's small mounts are low in contrast** (the hull's own navy on tan, or navy on shade): they read as
+  turning close by, hardly at all from the usual distance. Their beacons are small red points from there.
+- **On a ship carrying its parts a turret's beacon sits against the turret's own glow** and reads faintly.
+- **`npm run gpuframe` fails on the `raid` scene when it follows `yours` in one run** (`Cannot read properties of
+  undefined (reading 'find')`, on main too): run `raid` alone.
+
+## New primaries PR 4 (the Beam carbine), from its build
+
+- **The beam is short on screen:** it runs straight ahead, so from the chase view it is a shaft from the nose to the
+  centre. Seen from the side (a wingman's view) it is long, but only your own carbine is drawn.
+- **Over ice on High the warm beam is pale:** the bloom lightens its core against the snow. The deep-blue edge carries it.
+- The warmth bar writes its width every frame while the carbine is flown, as the other bars do.
+- A tick takes about a tenth of a second: a target crossing in that time can leave the beam's end a little behind it.
+- **A pool shot's last part step is not hit-tested** (`projectiles.js step`), so every gun's true reach falls up to one step
+  short of its range (the Ricochet gun and the carbine set their numbers round it). The fix is to sweep that part step;
+  it moves every gun, so `simtrace` and the bands want re-running: its own change.
+- Rarely, as a ship first enters the beam, an older tick's miss arrives after the hit and the beam shows its full length
+  for a tenth of a second (strikes carry no fire time).

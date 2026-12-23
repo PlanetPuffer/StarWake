@@ -1,5 +1,6 @@
-// The new common primaries (docs/superpowers/specs/2026-12-07-new-primaries-design.md, §7) against every band, fast,
-// for tuning their numbers.
+// The new common primaries (docs/superpowers/specs/2026-12-07-new-primaries-design.md, §7), and a side's own primary
+// when named (the Beam carbine, §5: for its side only, alone and beside the side's second item), against every band,
+// fast, for tuning their numbers.
 //
 //   node tests/tools/primaries.mjs ['{"needlegun":{"l5.damage":12.6,"l5.rate":16}}'] ['needlegun,scatter'] [--squad]
 //
@@ -23,7 +24,7 @@ import { BORDER_FROM, fillTerritory } from '../../src/sim/territory.js';
 import { SOLO, SQUADRON_WING } from '../../src/sim/sectormix.js';
 import { CAPITALS } from '../../src/sim/capitalraid.js';
 import {
-  BANDS, BOSSLESS_FROM, BOSSLESS_OVER, LAST, PRIMARY_ENVELOPE, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf,
+  BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GEAR_FITS, LAST, PRIMARY_ENVELOPE, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf,
   overBoss, pilot, rankFor, sectorWaves,
 } from '../curvekit.js';
 
@@ -98,18 +99,19 @@ const gainOf = (side, primary, fit) => armedCost(12, pilot(5, 1, side)).attritio
 
 console.log('Each figure a share of its band: a ceiling over 1, or a floor under 1, breaks.');
 for (const primary of guns) {
-  const rank = rankFor([primary]);
-  for (const side of PLAYABLE_SIDES.filter((s) => !oneSide || s === oneSide)) {
+  const own = ITEMS[primary].side;
+  const flights = own ? GEAR_FITS[own].filter(([id]) => id === primary).map(([, gear]) => [own, { ...gear, flat }]) : PLAYABLE_SIDES.map((side) => [side, primary === 'scatter' ? fit : { flat }]); // --landed is the scatter gun's
+  for (const [side, its] of flights.filter(([s]) => !oneSide || s === oneSide)) {
+    const rank = rankFor([primary, its.shield, its.secondary]), label = [primary, its.shield, its.secondary].filter(Boolean).join(' + ');
     const places = territoriesOf(side).map((held) => [name(held), held, []]);
-    const its = primary === 'scatter' ? fit : { flat }; // --landed is the scatter gun's
-    const own = figures(side, primary, rank, places, its);
-    const held = PRIMARY_FITS[side].includes(primary) ? 'held to every band' : PRIMARY_ENVELOPE[side].includes(primary) ? 'held to the envelope' : 'not held';
-    console.log(`${primary} for the ${side} at rank ${rank} (${held}): gain ×${gainOf(side, primary, its).toFixed(4)}, ${own.holds ? 'every band holds' : 'a band BREAKS'}\n    ${line(own)}`);
+    const solo = figures(side, primary, rank, places, its);
+    const held = own || PRIMARY_FITS[side].includes(primary) ? 'held to every band' : PRIMARY_ENVELOPE[side].includes(primary) ? 'held to the envelope' : 'not held';
+    console.log(`${label} for the ${side} at rank ${rank} (${held}): gain ×${gainOf(side, primary, its).toFixed(4)}, ${solo.holds ? 'every band holds' : 'a band BREAKS'}\n    ${line(solo)}`);
     if (PRIMARY_ENVELOPE[side].includes(primary)) {
       const a = figures(side, 'scatter', rank, places, { flat: true }), b = figures(side, 'rail', rank, places); // the envelope's scatter: flat, as before its falloff
       const outside = [
-        ...Object.keys(own.worst).filter((k) => own.worst[k][0] > Math.max(a.worst[k][0], b.worst[k][0]) + 1e-9),
-        ...Object.keys(own.least).filter((k) => own.least[k][0] < Math.min(a.least[k][0], b.least[k][0]) - 1e-9),
+        ...Object.keys(solo.worst).filter((k) => solo.worst[k][0] > Math.max(a.worst[k][0], b.worst[k][0]) + 1e-9),
+        ...Object.keys(solo.least).filter((k) => solo.least[k][0] < Math.min(a.least[k][0], b.least[k][0]) - 1e-9),
       ];
       console.log(`  envelope (worst over the territories; curve.test.js checks each territory): ${outside.length ? `OUTSIDE on ${outside.join(', ')}` : 'inside'}`
         + ` | scatter: attrition ${a.worst.attrition[0].toFixed(3)}, gunned ${a.least.gunned[0].toFixed(3)}; rail: attrition ${b.worst.attrition[0].toFixed(3)}, gunned ${b.least.gunned[0].toFixed(3)}`);

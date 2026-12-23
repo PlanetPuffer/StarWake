@@ -418,8 +418,18 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       seconds. Does the turn feel heavy enough (10° a second)?
 - [ ] Stand off a flank through a few broadsides: the flashes roll bow to stern, barrels run back and come home, shells
       leave the barrels. Epic, or cluttered?
-- [ ] Break a section: its battery sags, darker, and stays silent. When the rival falls the rest swing home.
+- [ ] Break a section: its battery sags, darker, and stays silent. When the rival falls the rest swing to the nearest enemy, else home.
 - [ ] Fly close along a swung battery: the old barrel line still stops you (see the backlog). Noticeable?
+
+## Guns that turn (living capitals PR 2)
+
+- [ ] A squadron sector with your capital, each side, close to a small gun as fighters attack: does it snap to its shot
+      and then follow smoothly, or twitch? Is it noticeable from your usual distance?
+- [ ] Clear the sector and watch the big guns: do they swing slowly to a lone enemy and back fore and aft, never to you?
+- [ ] The red beacons on the turrets: calm enough, visible enough? They go out with the turret (a raid, Tab+Z).
+- [ ] A fleet battle (Tab+X) watched from a kilometre off, over dark and over the star, High and Low: does a broadside
+      read, without glare? Are the larger shells right close by too?
+- [ ] Break a capital: do its guns stay as they lay as the hull splits?
 
 ## The Shepherd (side ships PR 1)
 
@@ -429,6 +439,16 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - Firing on and off: does the pack's turning out and coming home feel right?
 - One drone's shot sounds for the pack: enough, or too little?
 - A rival calling you out one on one: the pack holds off. Is that what you expect?
+
+## The Ironclad (side ships PR 3)
+
+- Fly it for the Hegemony: do the turrets read as yours, firing from the flanks and never ahead? Do the charges' spray
+  and the broadside feel like a battleship's, or like noise?
+- Can you turn a flank to a target on purpose, and do the two HUD pips tell you when that side's broadside is ready?
+- The sound: a low thud a charge and a shell. Heavy enough, and too much with four turrets?
+- Hull and turrets against a dark sky, a bright nebula and a star; the muzzles' faint glow when a flank is loaded.
+- It turns as the Wayfarer does: does it still feel heavy, and is a fast dart that circles you a chore to kill?
+- From the chase view, do the engines' flames hide the stern?
 
 ## Sector environments
 
@@ -1167,3 +1187,45 @@ its states.
       on nothing is faint there. Good enough to tell yours, allies' and enemies' apart?
 - [ ] From sector 9, an elite strafer with `ARC`: its red arcs leaping from you to your wingmen.
 - [ ] From your rank 3, a wingman or mate carrying it: blue arcs, never onto a rival you have terms with.
+
+## The Brood (PR 2 and 3)
+
+- [ ] The mimic in flight: does it read as a rock shut, and is its opening seen? From the chase camera you see its back.
+- [ ] The jelly's beat and the mimic's shell in motion (the stills cannot show them).
+- [ ] A seed pod in a busy fight: is it noticed and worth flying for?
+- [ ] Falls now come about one every two or three sectors: does a loss feel fair, and the brood still worth having?
+- [ ] The spore call's two creatures: told apart from your own?
+
+## The Brood (PR 1)
+
+- [ ] A Bloom run: do the pale creatures read as yours at a glance in a busy fight, against enemy creatures?
+- [ ] Do they feel like help, not the fight done for you? Is a veilwing elder (wider than your ship) in the way?
+- [ ] Whether one ever falls in real play (scripted flights almost never lose one).
+- [ ] The comms lines ("Vael shrieks: hurt", "Sisk feeds"): often enough, and not too often?
+- The Brood's look in motion (`npm run shot -- brood --side bloom` shows stills): wingbeats and tail at chase view, the
+  swallow when one feeds, the flinch, whether a hatchling and a grown one are told apart in a fight.
+
+## New primaries PR 3 (the Ricochet gun)
+
+`npm run shot -- ricochet --sheet` shows the stills; these need eyes and ears on a real run.
+
+- [ ] Shop, flying for a side below rank 5: the Ricochet gun sits in Primaries after the Arc caster, locked ("Rank 5
+      first · 1,000"). The Ranks page lists it at rank 5. Its Loadout rows read plainly.
+- [ ] Trigger held on a pack: heavy shots with a short crack, a copper streak that turns off one ship into the next, a
+      star of spikes and a falling whine at the turn. Readable at speed, and not too much at 3 a second with level 5?
+- [ ] In an asteroid field and low over ice: slugs glancing off rock and ground. Is the leg after the bounce seen?
+- [ ] Over bright ice: yours, an enemy's red and your wing's colour told apart.
+- [ ] The two sounds against the rail driver's and the pulse blasters': told apart, and the whine not tiring.
+- [ ] From sector 11, an elite gunboat with `RICO` banking slugs between you and your wingmen.
+- [ ] From your rank 5, a wingman or mate carrying it.
+
+## New primaries PR 4 (the Beam carbine redesigned)
+
+`npm run shot -- beam --side compact --sheet` shows the stills; these need eyes and ears on a real run.
+
+- [ ] Trigger held: does the beam read at once from behind the ship? It goes straight ahead, so it is short on screen.
+- [ ] The warm-up: is it seen (wider, a white core) and heard (the hum climbing) at level 1? And at level 5?
+- [ ] Over bright ice on High and on Low: seen without glare, and no flicker while you hold it.
+- [ ] Sweep from one ship to the next: it stays warm. Tap the trigger off and on: little is lost.
+- [ ] The hum over a long fight: not tiring, and it stops when you let go, pause or die.
+- [ ] The BEAM bar above your secondaries: noticed, not in the way.

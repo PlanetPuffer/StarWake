@@ -5,7 +5,7 @@ import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { BOSS_NAMES, CAPITAL_NAMES, scoreText, signedText } from './hud.js';
 import { TWISTS, bountyFor } from '../sim/twists.js';
 import { SIDES } from '../sim/sides.js';
-import { ITEMS } from '../sim/arsenal.js';
+import { ITEMS, itemFor } from '../sim/arsenal.js';
 import { isSquadron } from '../sim/sectormix.js';
 import { isObjective, objectiveBonus } from '../sim/objectives.js';
 import { CONVOY_SIZE } from '../sim/escort.js';
@@ -136,9 +136,9 @@ const REFUSALS = { credits: 'NOT ENOUGH CREDITS', full: 'CARRY FULL', slots: 'NO
  * An offer's words (see warpshop.js warpShop): its `name`, its `price`, how many you carry (`held`, null for none)
  * and why it can't be bought now (`refusal`, null when it can).
  */
-export function offerText({ id, price, held, reason }) {
+export function offerText({ id, price, held, reason }, side = null) {
   return {
-    name: ITEMS[id].name.toUpperCase(), price: scoreText(price), held: held > 0 ? `CARRYING ${held}` : null,
+    name: itemFor(id, side).name.toUpperCase(), price: scoreText(price), held: held > 0 ? `CARRYING ${held}` : null,
     refusal: reason ? REFUSALS[reason] : null,
   };
 }

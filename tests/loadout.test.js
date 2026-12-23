@@ -254,10 +254,11 @@ test("the loadout rows show each side gear item's numbers", async () => {
   };
   const rows = loadoutRows(l, TUNING_DEFAULTS, BASE_SHIP);
   const labels = (id) => rows.find((r) => r.id === id).stats.map(([label]) => label);
-  assert.deepEqual(labels('beamcarbine'), ['Fire rate', 'Damage', 'Focused', 'Focus time', 'Range']);
+  assert.deepEqual(labels('beamcarbine'), ['Fire rate', 'Damage', 'Start damage', 'Warm-up', 'Range']);
   assert.deepEqual(labels('siegemortar'), ['Damage', 'Burst radius', 'Range', 'Charges', 'Recharge']);
   assert.deepEqual(labels('refractor'), ['Capacity', 'Recharge delay', 'Recharge rate', 'Turned back']);
   assert.equal(rows.find((r) => r.id === 'refractor').stats[3][1], '50%');
+  assert.deepEqual(rows.find((r) => r.id === 'beamcarbine').stats.map(([, v]) => v), ['10 /s', '8.2', '4.1', '0.6 s', '450']);
   const driver = loadoutRows({ ...l, primary: { id: 'massdriver', level: 1 } }, TUNING_DEFAULTS, BASE_SHIP).find((r) => r.id === 'massdriver');
   assert.deepEqual(driver.stats.map(([label]) => label), ['Fire rate', 'Opening rate', 'Damage', 'Spin-up', 'Range']);
   const bloom = loadoutRows({ ...l, primary: { id: 'acidsprayer', level: 1 }, secondaries: [{ id: 'sporepod', level: 1 }, null, null, null] }, TUNING_DEFAULTS, BASE_SHIP);

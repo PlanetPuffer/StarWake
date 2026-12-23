@@ -1,11 +1,13 @@
 // Two capital ships fighting, drawn (see sim/capitalfight.js and sim/capitalbreak.js): a broadside as a flash at the
 // muzzles of each main battery that bears (see batteries.js), rolling bow to stern, and a glowing shell leaving its
-// barrels and arcing to where it lands in a blast, all in one instanced draw; an exposed core
+// barrels and arcing to where it lands in a blast, all in one instanced draw, flash, smoke and shells drawn larger from far
+// off so a broadside reads; an exposed core
 // as a pulsing glow at the ship's middle; the break-up's blasts down its length; then its sections, each drawn from its
 // own solids (see capital.js buildSectionMesh), scorched and burning (rents glowing in its plate, fires at its edges,
 // now and then something in it going up), riding the sim's and shrinking away over their last HULK_FADE; and the escape
 // pods off one crippled or falling (see pods.js), which outlive it.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HULK_FADE } from '../sim/wreck.js';
 import { VOLLEY_STAGGER, coreOf } from '../sim/capitalfight.js';
 import { shipHit } from '../sim/boss.js';
@@ -15,10 +17,17 @@ import { scatter } from './capitallife.js';
 import { createPods } from './pods.js';
 
 export const MAX_SHELLS = 24;   // shells drawn at once: two capitals' broadsides, every battery firing, with room
-const SHELL_LENGTH = 16;        // a shell is drawn this long…
-const SHELL_WIDTH = 2.4;        // …and this thick, glowing
-const SHELL_COLOR = 0xffc27a;
-const SHELL_BOOST = 3;
+const SHELL_LENGTH = 16;        // a shell's head is drawn this long…
+const SHELL_WIDTH = 2.4;        // …and this thick, glowing, a tail tapering TAIL lengths behind it
+const TAIL = 3;
+const SHELL_HEAD = [1, 0.62, 0.26], SHELL_ROOT = [0.85, 0.27, 0.05], SHELL_TIP = [0.3, 0.04, 0.01]; // hot, then deep orange: it reads on a bright sky too
+const SHELL_BOOST = 2.6;
+/** From a kilometre off a broadside is drawn larger, so it reads: growing from FAR_FROM to FAR_AT off the eye. */
+const FAR_FROM = 200, FAR_AT = 1100;
+const SHELL_FAR = 4;            // a shell this much thicker far off (its length grown a third as fast)
+const FLASH_FAR = 2.2;          // …its muzzle flash this much bigger…
+const SMOKE_FAR = 2.4;          // …and the smoke, a billow lingering off the muzzles
+const BILLOW_LIFE = 2.6;
 const MUZZLE_SIZE = 9;          // the flash at a battery's muzzles as it fires (effects.pop)…
 const MUZZLE_SMOKE = 6;         // …and the smoke it leaves there
 const MUZZLE_GLOW = 24;         // …and a warm glow this wide, a moment longer, with a tongue of it ahead
@@ -46,6 +55,22 @@ const _q = new THREE.Quaternion();
 const _s = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _way = new THREE.Vector3();
+
+/** How much larger than it is something `dist` off the eye is drawn, `most` at the far end. */
+const farGrow = (dist, most) => 1 + (most - 1) * THREE.MathUtils.smoothstep(dist, FAR_FROM, FAR_AT);
+
+/** A shell along +z: its head from -0.5 to 0.5, its tail tapering back from it, painted by vertex. */
+function shellGeometry() {
+  const paint = (g, from) => {
+    const at = g.attributes.position, color = new Float32Array(3 * at.count);
+    for (let v = 0; v < at.count; v++) color.set(from(at.getZ(v)), 3 * v);
+    g.setAttribute('color', new THREE.BufferAttribute(color, 3));
+    return g;
+  };
+  const head = paint(new THREE.CylinderGeometry(0.5, 0.5, 1, 6).rotateX(Math.PI / 2), () => SHELL_HEAD);
+  const tail = paint(new THREE.ConeGeometry(0.5, TAIL, 6, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.5 - TAIL / 2), (z) => (z > -1 ? SHELL_ROOT : SHELL_TIP));
+  return mergeGeometries([head, tail]);
+}
 
 /** A section's paint, filled so it reads in the dark, with torn rents in its plate still glowing. */
 function wreckMaterial() {
@@ -105,9 +130,11 @@ function fireSpots(solids) {
  * quality)` each frame; `shellsInFlight`, `podsOut` and `coresGlowing` count what is drawn; `dispose()`.
  */
 export function createCapitalFight(sim, root, effects, capitals = null) {
-  const shellMaterial = new THREE.MeshBasicMaterial({ color: SHELL_COLOR, toneMapped: false });
+  const shellMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   shellMaterial.color.multiplyScalar(SHELL_BOOST);
-  const shells = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 6).rotateX(Math.PI / 2), shellMaterial, MAX_SHELLS);
+  const shells = new THREE.InstancedMesh(shellGeometry(), shellMaterial, MAX_SHELLS);
+  const eyeAt = new THREE.Vector3(); // the camera, as last synced
+  let seen = false;
   shells.name = 'shells';
   shells.count = 0;
   shells.frustumCulled = false;
@@ -187,9 +214,10 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
         return;
       }
     }
+    const off = seen ? s.from.distanceTo(eyeAt) : 0, flash = farGrow(off, FLASH_FAR), smoke = farGrow(off, SMOKE_FAR);
     if (!s.battery) {
       s.mid.lerpVectors(s.from, s.to, 0.5);
-      effects.pop(s.from, MUZZLE_SIZE);
+      effects.pop(s.from, MUZZLE_SIZE * flash);
       return;
     }
     const { guns, mesh } = s.battery;
@@ -198,10 +226,13 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
     _way.applyQuaternion(mesh.quaternion);
     s.mid.copy(s.from).addScaledVector(_way, ARC * s.from.distanceTo(s.to));
     guns.fire(s.gun);
-    effects.pop(s.from, MUZZLE_SIZE);
-    effects.flame(s.from, MUZZLE_FIRE, MUZZLE_GLOW, GLOW_LIFE);
-    effects.flame(_p.copy(s.from).addScaledVector(_way, 9), MUZZLE_FIRE, MUZZLE_GLOW / 2, GLOW_LIFE);
-    if (effects.room()) effects.smoke(_p.copy(s.from).addScaledVector(_way, 3), MUZZLE_SMOKE);
+    effects.pop(s.from, MUZZLE_SIZE * flash);
+    effects.flame(s.from, MUZZLE_FIRE, MUZZLE_GLOW * flash, GLOW_LIFE * flash);
+    effects.flame(_p.copy(s.from).addScaledVector(_way, 9), MUZZLE_FIRE, MUZZLE_GLOW / 2 * flash, GLOW_LIFE * flash);
+    if (effects.room()) {
+      effects.smoke(_p.copy(s.from).addScaledVector(_way, 3), MUZZLE_SMOKE * smoke);
+      if (smoke > 1) effects.damageSmoke(_p.copy(s.from).addScaledVector(_way, 10), MUZZLE_SMOKE * smoke, BILLOW_LIFE, 'dark');
+    }
   }
 
   return {
@@ -229,7 +260,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
           for (const s of ev.sections) {
             const section = sim.capitalWrecks.find((w) => w.id === s.id);
             if (!section) continue;
-            const mesh = buildSectionMesh(s.solids, s.colors, sectionMaterial, quality);
+            const mesh = buildSectionMesh(s.solids, s.colors, sectionMaterial, quality, capitals?.layOf(ev.id));
             mesh.userData.id = s.id;
             mesh.position.copy(s.position);
             mesh.quaternion.copy(s.quaternion);
@@ -241,8 +272,10 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
         default: break;
       }
     },
-    sync(dt, q) {
+    sync(dt, q, eye = null) {
       quality = q;
+      seen = eye !== null;
+      if (seen) eyeAt.copy(eye);
       time += dt;
       let n = 0;
       for (const s of pool) {
@@ -262,7 +295,10 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
         _p.copy(s.from).multiplyScalar((1 - k) ** 2).addScaledVector(s.mid, 2 * k * (1 - k)).addScaledVector(s.to, k * k);
         _way.copy(s.mid).sub(s.from).multiplyScalar(1 - k).addScaledVector(_dir.copy(s.to).sub(s.mid), k).normalize();
         _q.setFromUnitVectors(_z, _way);
-        shells.setMatrixAt(n++, _m.compose(_p, _q, _s.set(SHELL_WIDTH, SHELL_WIDTH, SHELL_LENGTH)));
+        // Larger from far off; its tail never reaching back past its muzzle.
+        const grow = seen ? farGrow(_p.distanceTo(eyeAt), SHELL_FAR) : 1;
+        const long = Math.min(SHELL_LENGTH * (1 + (grow - 1) / 3), _p.distanceTo(s.from) / (TAIL + 0.5) + 1);
+        shells.setMatrixAt(n++, _m.compose(_p, _q, _s.set(SHELL_WIDTH * grow, SHELL_WIDTH * grow, long)));
       }
       shells.count = n;
       shells.instanceMatrix.needsUpdate = true;

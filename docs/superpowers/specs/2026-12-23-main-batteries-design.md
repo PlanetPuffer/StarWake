@@ -11,7 +11,7 @@ colours, details readable, calm red, battles epic but not cluttered, nothing new
 
 ## What is built
 - The Meridian's six and the Bastion's nine main batteries turn toward the rival capital, lay their barrels before a
-  broadside, fire in turn bow to stern, recoil and settle. With no rival they lie fore and aft, as before.
+  broadside, fire in turn bow to stern, recoil and settle. With no rival they lie fore and aft, as before (since living capitals PR 2 they swing to a lone enemy instead: see that design's Built).
 - A broadside's flash and shells come from the barrels that fire. The shell leaves along its barrel and arcs to its mark.
 - A battery in a fallen section sags, its barrels slid back and darker than the dead hull, and never fires.
 - The Hive-ark has no main guns and is unchanged.

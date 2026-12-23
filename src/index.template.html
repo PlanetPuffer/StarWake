@@ -292,10 +292,15 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .pack { display: flex; gap: 4px; }
 .pack-pip { width: 6px; height: 9px; border: 1px solid var(--hud-dim); border-radius: 3px 3px 1px 1px; background: linear-gradient(to top, var(--hud-dim) calc(var(--built, 0) * 100%), transparent 0); }
 .pack-pip.on { background: var(--hud); border-color: var(--hud); }
+/* The Ironclad's broadsides: a pip a flank, filling as it loads and lit once loaded. */
+.volley { display: flex; gap: 6px; }
+.volley-pip { width: 8px; height: 16px; border: 1px solid var(--hud-dim); border-radius: 2px; background: linear-gradient(to top, var(--hud-dim) calc(var(--built, 0) * 100%), transparent 0); }
+.volley-pip.on { background: var(--hud); border-color: var(--hud); }
 .mod-time { min-width: 26px; font-family: var(--font-mono); font-size: 11px; color: var(--hud-dim); }
 .mod[data-state="active"] .mod-time { color: var(--ink); }
 
 /* Secondaries: key, name, charge pips and a recharge bar per slot; the selected one is lit. */
+.warm-row { display: grid; grid-template-columns: auto minmax(60px, 1fr); align-items: center; gap: 10px; }
 .secondaries { display: grid; gap: 10px; }
 .sec-row { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; opacity: 0.5; }
 .sec-row.selected { opacity: 1; }
@@ -642,7 +647,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .war-mate { padding: 6px 10px; font-size: 11px; }
 .war-mate[aria-pressed="true"] { color: var(--void); background: var(--accent); border-color: var(--accent); }
 .squad-detail { align-self: start; display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--accent-dim); background: var(--accent-wash); }
-.squad-detail .dossier { margin: 0; }
+.squad-detail .dossier { margin: 0; grid-template-columns: max-content minmax(0, 1fr); } /* TEMPERAMENT is wider than a pilot's labels */
 .squad-upgrades { margin: 6px 0 0; font: 600 10px var(--font-mono); letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); }
 .squad-upgrade { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding-top: 8px; border-top: 1px solid var(--accent-dim); }
 .squad-upgrade .card-blurb { grid-column: 1 / -1; margin: 0; font-size: 12px; }

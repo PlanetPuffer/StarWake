@@ -86,7 +86,7 @@ function tally(plan, n) {
  */
 export function playerLook(ship, loadout) {
   const rng = createRng(ship.seed).fork('ship'); // the same ship in every sector: the plan's draws, then the livery's
-  const built = planShip(rng, ship.id, null, loadout);
+  const built = planShip(rng, ship.id, null, ship.turrets ? { ...loadout, turrets: ship.turrets } : loadout); // the Ironclad's mounts are its turrets'
   const { dress } = ship.perks;
   if (dress) markHull(built, createRng(ship.seed).fork('marking'));
   const plan = ship.side === 'bloom' ? overgrow(built, createRng(ship.seed).fork('overgrowth')) : built;
