@@ -2142,7 +2142,7 @@ const BATTERY_SHOTS = (design, sky, quality = 'high') => {
 /**
  * The small guns that turn (living capitals PR 2): your capital of `design` in a squadron sector, seen near its fore
  * mounts and from the usual distance, at rest, as a dart is carried round in reach (tracking and firing, frame by
- * frame), at stations (its beacons), with its fore section fallen, and its main batteries swinging to a dart far off.
+ * frame), at stations (its beacons), and its main batteries swinging to a dart far off.
  * `sky` 'dark' is a belt's; 'bright' a star corona's, seen with the star behind the ship.
  */
 const GUN_VIEWS = {
@@ -2178,7 +2178,7 @@ const GUN_WATCH = (design, sky, view, { frames = 1, dart = null, sweep = 0, pick
   const turn = cap.flight.quaternion.clone().setFromUnitVectors(new V(...at).sub(new V(...eye)).normalize(), '${sky}' === 'bright' ? toStar : toStar.multiplyScalar(-1));
   for (let k = 0; k < ${frames}; k++) {
     if (sim.home) cap.flight.quaternion.copy(turn);
-    for (const e of sim.enemies) if (e !== sw.__dart) e.alive = false;
+    for (const e of sim.enemies) if (e !== sw.__dart && !e.mount) e.alive = false;
     for (const w of sim.wing) w.alive = false;
     if (dart) {
       if (!sw.__dart?.alive) { sw.__dart = sim.spawnEnemy('dart', local(dart), undefined, 5, { side: 'hegemony' }); sw.__swing = 0; }
@@ -2213,9 +2213,6 @@ const GUN_SHOTS = (design, sky, quality = 'high') => {
     ...(full ? [W('near', { frames: 4, dart, sweep: 0.5 }), shot('3c-firing'), W('near', { frames: 90, dart, sweep: 0.5 }), shot('3d-tracking'), W('near', { frames: 240, dart, sweep: 0.5 }), shot('3e-tracking')] : []),
     W('usual', { frames: 60, dart, sweep: 0.5 }), shot('4-stations-usual'),
     ...(full ? [
-      { call: `(() => { starwake.sim.home.cap.fallen = new Set([0]); return 'ok'; })()` },
-      W('near', { frames: 420, dart }), shot('5-dead-near'),
-      { call: `(() => { starwake.sim.home.cap.fallen = new Set(); return 'ok'; })()` },
       W('main', { frames: 1200 }), shot('6a-idle-rest'),
       W('main', { frames: 180, dart: [design === 'bastion' ? -1200 : 1200, 150, -300] }), shot('6b-idle-swinging'),
       W('main', { frames: 900, dart: [design === 'bastion' ? -1200 : 1200, 150, -300] }), shot('6c-idle-laid'),
@@ -2223,6 +2220,26 @@ const GUN_SHOTS = (design, sky, quality = 'high') => {
     ] : []),
   ];
 };
+/** A capital of \`design\` carrying its parts: its turrets' beacons, then its fore section fallen, its guns hung and dark. */
+const GUN_PARTS = (design) => [
+  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: GUN_SKY }), `!starwake.sim.home`) },
+  { call: `starwake.gfx.setQuality('high') ?? 'ok'` },
+  { call: `(() => {
+    const sim = starwake.sim, V = sim.player.flight.position.constructor, Q = sim.player.flight.quaternion.constructor;
+    sim.invincible = true;
+    sim.killAllEnemies();
+    for (const c of sim.capitals) c.alive = false;
+    sim.capitals.length = 0;
+    starwake.advance(1 / 60);
+    return sim.warpCapital(new V(0, 0, -900), new Q(), '${design}', { side: 'hegemony', parts: true, arrived: true }) ? 'ok' : 'FAIL: no capital';
+  })()` },
+  GUN_WATCH(design, 'dark', 'near', { frames: 420, pick: 'sim.capitals[0]' }), { shot: `${design}-parts-1-near` },
+  GUN_WATCH(design, 'dark', 'usual', { frames: 4, pick: 'sim.capitals[0]' }), { shot: `${design}-parts-2-usual` },
+  { call: BREAK_SECTION(0, ['emitter', 'terracegun', 'coolant', 'firenode', 'bay']) },
+  GUN_WATCH(design, 'dark', 'near', { frames: 420, pick: 'sim.capitals[0]' }),
+  { call: `starwake.sim.capitals[0].fallen.has(0) ? 'ok' : 'FAIL: the section stands'` },
+  { shot: `${design}-parts-3-dead-near` },
+];
 /** Turn the two capitals of PAIR, as one, so the far view looks at them with the star behind them (\`bright\`) or behind it. */
 const TURN_PAIR = (sky) => `(() => {
   const sim = starwake.sim, [a, b] = sim.capitals, V = a.flight.position.constructor;
@@ -2270,7 +2287,7 @@ export const SCENARIOS = {
   'capital-guns': {
     describe: "the small guns that turn, the beacons and the idle main batteries of your Meridian and Bastion, near and from the usual distance, dark and bright, High and Low; and a broadside from a kilometre off",
     steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible,
-      ...['meridian', 'bastion'].flatMap((design) => [...GUN_SHOTS(design, 'dark'), ...GUN_SHOTS(design, 'bright'), ...GUN_SHOTS(design, 'dark', 'low')]),
+      ...['meridian', 'bastion'].flatMap((design) => [...GUN_SHOTS(design, 'dark'), ...GUN_SHOTS(design, 'bright'), ...GUN_SHOTS(design, 'dark', 'low'), ...GUN_PARTS(design)]),
       ...FAR_VOLLEY('dark'), ...FAR_VOLLEY('bright'), ...FAR_VOLLEY('dark', 'low')],
   },
   'capital-compare': {

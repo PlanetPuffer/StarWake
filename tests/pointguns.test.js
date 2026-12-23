@@ -7,14 +7,21 @@ import { Quaternion, Vector3 } from 'three';
 import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 import { buildCapitalMesh, createCapitals } from '../src/render/capital.js';
 import { createCapitalFight } from '../src/render/capitalfight.js';
+import { buildShipMesh } from '../src/render/ships.js';
 import { LAMP, lampList } from '../src/render/capitallife.js';
 import { IDLE_RANGE, IDLE_TRAVERSE, barrelCode, createBatteries, mainGuns, mountUniforms } from '../src/render/batteries.js';
-import { FOLLOW, HANG, HOLD, TURN_IN, createPointGuns, pointMounts } from '../src/render/pointguns.js';
+import { FOLLOW, HOLD, TURN_IN, createPointGuns, pointMounts } from '../src/render/pointguns.js';
 import { COVER_REACH } from '../src/sim/yourcapital.js';
 import { hullOf, toLocal } from '../src/sim/boss.js';
 import { withParts } from './capitalkit.js';
 import { yourSquadron } from './benchkit.js';
 import { DT, arena, controls } from './simkit.js';
+
+// Enough of a 2D canvas for the view's textures (see storm.test.js).
+const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
+globalThis.document ??= { createElement: canvas, createElementNS: canvas };
+const { createView } = await import('../src/render/view.js');
 
 const DEG = Math.PI / 180;
 const PLANS = [MERIDIAN, BASTION];
@@ -118,31 +125,15 @@ test('it holds a shot 1.5 s, then follows the nearest enemy in its reach and con
   assert.ok(Math.abs(g.yaw) < 1e-6 && Math.abs(g.elev) < 1e-6, 'at rest');
 });
 
-test('it follows no faster than it turns, and never its own side, a ship still arriving or a mounted part', () => {
+test('it follows no faster than it turns, and never its own side, a ship still arriving, a mounted part or an ace its cover lets be', () => {
   const { sim, cap } = yours(), guns = createPointGuns(cap, mountUniforms(MERIDIAN), 6), mounts = pointMounts(MERIDIAN);
   const i = mounts.findIndex((m) => m.up.y > 0.9), m = mounts[i], at = m.pos.clone().add(new Vector3(100, 40, 0));
-  for (const extra of [{ side: cap.side }, { arrival: 1 }, { mount: {} }, { alive: false }]) Object.assign(foeAt(sim, cap, at), extra);
+  for (const extra of [{ side: cap.side }, { arrival: 1 }, { mount: {} }, { alive: false }, { ace: 'Voss' }]) Object.assign(foeAt(sim, cap, at), extra);
   step(guns, sim, 1);
   assert.equal(guns.guns[i].yaw, 0);
   foeAt(sim, cap, at);
   guns.step(sim, 0.1);
   assert.ok(Math.abs(guns.guns[i].yaw) <= FOLLOW * 0.1 + 1e-9 && guns.guns[i].yaw !== 0);
-});
-
-test('a dead section\'s hang still and dark', () => {
-  const { sim, cap } = yours(), uniforms = mountUniforms(MERIDIAN), guns = createPointGuns(cap, uniforms, 6), mounts = pointMounts(MERIDIAN);
-  const i = mounts.findIndex((m) => m.up.y > 0.9 && m.pos.z < -135), m = mounts[i];
-  guns.hear(shotFrom(cap, m, new Vector3(1, 0.4, 0).normalize()));
-  step(guns, sim, 0.4);
-  const yaw = guns.guns[i].yaw;
-  cap.fallen = new Set([0]);
-  foeAt(sim, cap, m.pos.clone().add(new Vector3(-100, 40, 0)));
-  step(guns, sim, 3);
-  guns.hear(shotFrom(cap, m, new Vector3(-1, 0.4, 0).normalize()));
-  step(guns, sim, 1);
-  assert.equal(guns.guns[i].yaw, yaw, 'still');
-  assert.ok(Math.abs(guns.guns[i].elev - HANG) < 1e-6, 'hung');
-  assert.equal(uniforms.uGunPose.value[6 + i].w, 1, 'dark');
 });
 
 test('with no rival capital the main batteries swing slowly to the nearest enemy within 1,500, never to you, else fore and aft', () => {
@@ -168,6 +159,54 @@ test('with no rival capital the main batteries swing slowly to the nearest enemy
     step(guns, sim, 30);
     assert.ok(rest(), 'back fore and aft');
   }
+});
+
+test('they never lie on a ship that is hidden', () => {
+  const { sim, cap } = yours(), guns = createBatteries(cap, mountUniforms(MERIDIAN));
+  foeAt(sim, cap, new Vector3(700, 0, 0)).hidden = true;
+  step(guns, sim, 10);
+  assert.ok(guns.guns.every((g) => g.yaw === 0 && g.elev === 0));
+});
+
+test('the sector\'s capitals turn a small gun to its shot: the view hands them its events', () => {
+  const { sim, cap } = yours(), root = new THREE.Group(), view = createCapitals(sim, root, effects);
+  view.sync(1, 'high', 0);
+  const mounts = pointMounts(MERIDIAN), i = mounts.findIndex((m) => m.up.y > 0.9), pose = view.layOf(cap.id).pose[mainGuns(MERIDIAN).length + i];
+  view.handle(shotFrom(cap, mounts[i], new Vector3(1, 0.4, 0).normalize()));
+  view.sync(1, 'high', TURN_IN + DT);
+  assert.ok(Math.abs(pose.x) > 0.5, `turned ${pose.x}`);
+  view.dispose();
+});
+
+test('the view tells the broadsides where the camera is', () => {
+  const sim = arena();
+  const a = sim.warpCapital(new Vector3(-450, 0, -900), new Quaternion(), 'meridian', { side: 'compact', hull: 1, arrived: true });
+  const b = sim.warpCapital(new Vector3(450, 0, -900), new Quaternion(), 'bastion', { hull: 1, arrived: true });
+  const gfx = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer: { domElement: { height: 400 } }, quality: 'high', compile() {}, render() {}, bake: () => () => {} };
+  const view = createView(sim, gfx);
+  view.beforeStep();
+  view.frame(1 / 60, 1, new Quaternion());
+  sim.player.flight.position.set(-450, 1500, -900); // your camera follows you, far above it
+  const fire = () => {
+    for (let t = 0; t < 120; t++) view.frame(1 / 60, 1, new Quaternion());
+  };
+  fire();
+  a.guns.reload = 0;
+  b.guns.reload = 1e9;
+  const shells = () => gfx.scene.getObjectByName('shells');
+  const m = new THREE.Matrix4(), size = new Vector3();
+  let widest = 0;
+  for (let i = 0; i < 600 && widest === 0; i++) {
+    sim.step(DT, controls(sim));
+    view.frame(DT, 1, new Quaternion());
+    for (let k = 0; k < shells().count; k++) {
+      shells().getMatrixAt(k, m);
+      m.decompose(new Vector3(), new Quaternion(), size);
+      widest = Math.max(widest, size.x);
+    }
+  }
+  assert.ok(widest > 4, `${widest.toFixed(1)} wide from 1,500 off`);
+  view.dispose();
 });
 
 test('they keep to the one they have until another is clearly nearer', () => {
@@ -198,6 +237,29 @@ test('a turret\'s beacon stands over each mount, out with its turret', () => {
   view.sync(1, 'high', 1);
   assert.equal(lit(), all - 1);
   view.dispose();
+});
+
+test('on a ship with its parts each beacon stands clear over its turret', () => {
+  for (const design of ['meridian', 'bastion']) {
+    const { sim, cap } = withParts(5, design), root = new THREE.Group(), view = createCapitals(sim, root, effects);
+    view.sync(1, 'high', 0);
+    const lamps = root.getObjectByName('lamps').geometry.attributes;
+    const at = [...lamps.aKind.array.keys()].filter((v) => lamps.aKind.getX(v) === LAMP.beacon);
+    const inShip = cap.flight.quaternion.clone().invert(), ray = new THREE.Raycaster();
+    pointMounts(cap.plan).forEach((m, i) => {
+      const part = cap.parts.find((p) => p.mount.offset.distanceToSquared(m.pos) < 1);
+      const turret = buildShipMesh(part.plan, part.palette);
+      turret.position.copy(part.flight.position).sub(cap.flight.position).applyQuaternion(inShip); // where it is drawn
+      turret.quaternion.copy(inShip).multiply(part.flight.quaternion);
+      turret.updateMatrixWorld(true);
+      const lamp = new Vector3().fromBufferAttribute(lamps.position, at[i]);
+      ray.set(lamp.clone().addScaledVector(m.up, 60), m.up.clone().negate()); // down onto it from well above
+      const [top] = ray.intersectObject(turret, true);
+      assert.ok(top.distance > 60, `${m.name}: its beacon is ${(60 - top.distance).toFixed(1)} inside it`);
+      assert.ok(top.distance < 66, `${m.name}: its beacon floats ${(top.distance - 60).toFixed(1)} over it`);
+    });
+    view.dispose();
+  }
 });
 
 test('the guns and beacons add no draw, and the lamps stay in their budget', () => {

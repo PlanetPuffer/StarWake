@@ -9,6 +9,7 @@ import { arriving } from '../sim/hyperspace.js';
 import { hostile } from '../sim/sides.js';
 import { toLocal } from '../sim/boss.js';
 import { silenced } from '../sim/capitalraid.js';
+import { shipGeometries } from './ships.js';
 
 /** A mount is as tall as its size gives it, but no taller than one this size (a terrace battery): its dome's top is 1.22 times this. */
 export const MOUNT_RISE = 4.9;
@@ -25,8 +26,8 @@ export const FOLLOW = 2;              // following an enemy it turns this fast (
 export const STOW = 0.8;              // …and going back to rest, this fast
 export const KICK = 1.2;              // its guns run back this far as it fires…
 const KICK_TIME = 0.35;               // …and home again over this long
-export const HANG = -0.26;            // in a fallen section its guns hang this far down
-const DIES_IN = 1.5;                  // …coming to it over this long
+/** A turret's beacon stands this far over its top. */
+export const BEACON_OVER = 0.8;
 
 const CONE_COS = Math.cos(COVER_CONE);
 const TAU = Math.PI * 2;
@@ -69,10 +70,7 @@ const shortest = (a, b) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))
  */
 export function createPointGuns(cap, uniforms, first) {
   const mounts = pointMounts(cap.plan);
-  const guns = mounts.map(() => ({ yaw: 0, elev: 0, back: 0, dead: 0, hold: 0, yawTo: 0, elevTo: 0, yawRate: 0, elevRate: 0, since: Infinity }));
-  const [fore, mid, aft] = (cap.plan.sections ?? []).map((s) => s.z);
-  const section = mounts.map((m) => (m.pos.z < (fore + mid) / 2 ? 0 : m.pos.z > (mid + aft) / 2 ? 2 : 1));
-  const down = (i) => cap.fallen?.has(section[i]) === true;
+  const guns = mounts.map(() => ({ yaw: 0, elev: 0, back: 0, hold: 0, yawTo: 0, elevTo: 0, yawRate: 0, elevRate: 0, since: Infinity }));
   const foes = []; // this frame's enemies, in the ship's frame
   let n = 0;
 
@@ -95,7 +93,7 @@ export function createPointGuns(cap, uniforms, first) {
   }
 
   function see(e) {
-    if (!e.alive || e.fenced || e.grounded || e.terms || e.mount || arriving(e) || !hostile(cap.side, e.side)) return;
+    if (!e.alive || e.fenced || e.ace || e.grounded || e.terms || e.mount || arriving(e) || !hostile(cap.side, e.side)) return;
     (foes[n] ??= new THREE.Vector3());
     toLocal(cap, e.flight.position, foes[n++]);
   }
@@ -105,7 +103,7 @@ export function createPointGuns(cap, uniforms, first) {
     hear(ev) {
       if (ev.type !== 'shot' || ev.owner !== 'cover' || ev.id !== cap.id) return;
       const i = mountAt(ev.pos);
-      if (i < 0 || down(i)) return;
+      if (i < 0) return;
       const g = guns[i];
       aim(i, _dir.copy(ev.dir).applyQuaternion(_back.copy(cap.flight.quaternion).invert()), g);
       g.yawRate = shortest(g.yaw, g.yawTo) / TURN_IN;
@@ -118,14 +116,10 @@ export function createPointGuns(cap, uniforms, first) {
       n = 0;
       for (const e of sim.enemies) see(e);
       for (let i = 0; i < guns.length; i++) {
-        const g = guns[i], m = mounts[i], dead = down(i);
+        const g = guns[i], m = mounts[i];
         g.since += dt;
-        g.dead = toward(g.dead, dead ? 1 : 0, dt / DIES_IN);
         g.back = g.since < KICK_TIME ? KICK * (1 - g.since / KICK_TIME) : 0;
-        if (dead) { // hung still, as it last lay
-          g.hold = 0;
-          g.elev = toward(g.elev, HANG, (dt * -HANG) / DIES_IN);
-        } else if (g.hold > 0) {
+        if (g.hold > 0) {
           g.hold -= dt;
           g.yaw = turnToward(g.yaw, g.yawTo, g.yawRate * dt);
           g.elev = toward(g.elev, g.elevTo, g.elevRate * dt);
@@ -145,27 +139,56 @@ export function createPointGuns(cap, uniforms, first) {
             g.elev = toward(g.elev, 0, STOW * dt);
           }
         }
-        uniforms.uGunPose.value[first + i].set(g.yaw, g.elev, g.back, g.dead);
+        uniforms.uGunPose.value[first + i].set(g.yaw, g.elev, g.back, 0);
       }
     },
   };
 }
 
+const tops = new WeakMap(); // by a turret's plan
+
+/** How high a turret of `plan` stands over its own middle (its frame: +y is off its mount). */
+function topOf(plan) {
+  if (!tops.has(plan)) {
+    let top = 0;
+    for (const g of Object.values(shipGeometries(plan))) {
+      g.computeBoundingBox();
+      top = Math.max(top, g.boundingBox.max.y);
+      g.dispose();
+    }
+    tops.set(plan, top);
+  }
+  return tops.get(plan);
+}
+
 /**
- * Puts out the beacon of each of `cap`'s turrets as it is broken or goes dark (see sim/capitalraid.js silenced): its
- * lamps' points, those of `kind`, one a mount in pointMounts' order (see capitallife.js lampList). `step()` each frame.
+ * The beacons of `cap`'s turrets, one over each: its lamps' points, those of `kind`, one a mount in pointMounts' order
+ * (see capitallife.js lampList). Each is stood over its own turret's top, and is out while that turret is broken or
+ * dark (see sim/capitalraid.js silenced). `step()` each frame.
  */
 export function createBeacons(cap, lamps, kind) {
-  const { aKind, aSize } = lamps.geometry.attributes;
+  const { position, aKind, aSize } = lamps.geometry.attributes;
   const at = [];
   for (let v = 0; v < aKind.count; v++) if (aKind.getX(v) === kind) at.push(v);
-  const turrets = pointMounts(cap.plan).map((m) => cap.parts.find((p) => (p.role === 'pdturret' || p.role === 'terracegun') && p.mount.offset.distanceToSquared(m.pos) < 1));
+  const size = at.length ? aSize.getX(at[0]) : 0;
+  const turrets = pointMounts(cap.plan).map((m, i) => {
+    const turret = cap.parts.find((p) => (p.role === 'pdturret' || p.role === 'terracegun') && p.mount.offset.distanceToSquared(m.pos) < 1);
+    if (turret) { // its middle stands off its mount's foot
+      const off = _v.copy(turret.flight.position).sub(cap.flight.position).applyQuaternion(_back.copy(cap.flight.quaternion).invert()).sub(m.pos).dot(m.up);
+      _v.copy(m.pos).addScaledVector(m.up, off + topOf(turret.plan) + BEACON_OVER);
+      position.setXYZ(at[i], _v.x, _v.y, _v.z);
+      position.needsUpdate = true;
+    }
+    return turret;
+  });
   return {
     step() {
       for (let i = 0; i < at.length; i++) {
         const p = turrets[i];
-        if (!p || (p.alive && !silenced(p)) || aSize.getX(at[i]) === 0) continue;
-        aSize.setX(at[i], 0);
+        if (!p) continue;
+        const want = p.alive && !silenced(p) ? size : 0;
+        if (aSize.getX(at[i]) === want) continue;
+        aSize.setX(at[i], want);
         aSize.needsUpdate = true;
       }
     },

@@ -418,7 +418,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       seconds. Does the turn feel heavy enough (10° a second)?
 - [ ] Stand off a flank through a few broadsides: the flashes roll bow to stern, barrels run back and come home, shells
       leave the barrels. Epic, or cluttered?
-- [ ] Break a section: its battery sags, darker, and stays silent. When the rival falls the rest swing home.
+- [ ] Break a section: its battery sags, darker, and stays silent. When the rival falls the rest swing to the nearest enemy, else home.
 - [ ] Fly close along a swung battery: the old barrel line still stops you (see the backlog). Noticeable?
 
 ## Guns that turn (living capitals PR 2)

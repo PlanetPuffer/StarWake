@@ -12,7 +12,7 @@ import { solidGap } from '../sim/solids.js';
 import { STATION_RANGE, threatens } from '../sim/yourcapital.js';
 import { BROADSIDE_EVERY, CORE_WINDOW } from '../sim/capitalfight.js';
 import { mountUniforms } from './batteries.js';
-import { pointMounts } from './pointguns.js';
+import { BEACON_OVER, pointMounts } from './pointguns.js';
 import { FILL_FACING, addFill } from './fill.js';
 import { HIVE_DETAIL } from './hiveark.js';
 import { BREACH, CREW_FROM, CREW_VERTEX, FIRE, FIRE_LIGHT, FIRE_VERTEX, breachUniforms, createBreaches, layCrews } from './breach.js';
@@ -568,7 +568,7 @@ export function sectionLit(material, uniforms) {
 /** A lamp's kinds: a marker (blinks, see capital.js lampPulse), a steady one, one of a lead-in run, a strobe, a turret's beacon. */
 export const LAMP = Object.freeze({ marker: 0, steady: 1, lead: 2, strobe: 3, beacon: -1 });
 /** A turret's beacon: a small dim red, over its dome, swelling slowly. Only at battle stations. */
-const BEACON = Object.freeze({ color: 0xc02818, size: 2.4, over: 0.8, swell: 1.4 });
+const BEACON = Object.freeze({ color: 0xc02818, size: 2.4, swell: 1.4 });
 /**
  * Every lamp of `plan` at `quality`: its `markers` (each [x, y, z]), a strobe over its bow and stern, and by each bay's
  * mouth a sill of small lights and two runs of lead-in lights out from it, running inward. `{ pos, kind, color, size,
@@ -578,7 +578,7 @@ export function lampList(plan, hull, markers, quality) {
   const high = quality === 'high', c = plan.colors, out = [];
   const add = (pos, kind, color, size, phase = 0, bay = -1) => out.push({ pos, kind, color, size, phase, bay });
   for (const m of markers) add(m, LAMP.marker, c.marker, 2.4);
-  pointMounts(plan).forEach((m, i) => add(m.pos.clone().addScaledVector(m.up, 1.22 * m.height + BEACON.over).toArray(), LAMP.beacon, BEACON.color, BEACON.size, scatter(i + 7)));
+  pointMounts(plan).forEach((m, i) => add(m.pos.clone().addScaledVector(m.up, 1.22 * m.height + BEACON_OVER).toArray(), LAMP.beacon, BEACON.color, BEACON.size, scatter(i + 7)));
   const prow = plan.solids.find((s) => s.part === 'prow');
   const engine = plan.solids.find((s) => s.part === 'engine');
   const bow = prow ? [[0, 0, hull.min.z - 1.5]] : plan.solids.filter((s) => s.part === 'prong').map((s) => [s.center[0], s.center[1] + s.half[1] + 1.5, s.center[2] - s.half[2] + 2]);

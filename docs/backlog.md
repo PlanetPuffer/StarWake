@@ -1964,6 +1964,6 @@ it), and add new deferred findings here in the PR that defers them.
   firing flank, within the no-glare rule.
 - **The Meridian's small mounts are low in contrast** (the hull's own navy on tan, or navy on shade): they read as
   turning close by, hardly at all from the usual distance. Their beacons are small red points from there.
-- **A dead section's guns droop only 15 degrees**, a slight change to see.
+- **On a ship carrying its parts a turret's beacon sits against the turret's own glow** and reads faintly.
 - **`npm run gpuframe` fails on the `raid` scene when it follows `yours` in one run** (`Cannot read properties of
   undefined (reading 'find')`, on main too): run `raid` alone.

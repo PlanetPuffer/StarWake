@@ -196,7 +196,7 @@ function rival(cap, capitals) {
 }
 
 /** Whether `e` may draw an idle battery of `cap`'s: an enemy, here, and no part, grounded or surrendering ship. */
-const draws = (cap, e) => e.alive && !e.mount && !e.grounded && !e.terms && !arriving(e) && hostile(cap.side, e.side);
+const draws = (cap, e) => e.alive && !e.hidden && !e.mount && !e.grounded && !e.terms && !arriving(e) && hostile(cap.side, e.side);
 
 /**
  * The enemy `cap`'s idle batteries lie on: the nearest of the sim's enemies and your wing (never you) within IDLE_RANGE

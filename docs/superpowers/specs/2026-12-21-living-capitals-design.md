@@ -250,14 +250,18 @@ Built after PRs 3, 4 and the main batteries. View only. `render/pointguns.js` (y
 turret beacons), `render/batteries.js` (idle swing, the slots they share), `render/capitalfight.js` (the broadside from
 far off). `tests/pointguns.test.js`. Shots: `npm run shot -- capital-guns`.
 
-- **18 mounts on a Meridian, 16 on a Bastion** (12 point-defence, 4 terrace). §5.2's 36 and 32 count the barrels.
+- **18 mounts on a Meridian, 16 on a Bastion** (12 point-defence, 4 terrace): #290 halved §5.2's 36 and 32.
 - **Posed by the hull's shader, not an instanced set of their own**: it is the main batteries' way, costs no draw, and
   keeps a Bastion within §7's 7 (a set would make 8). Each has a mantlet so its turn reads.
 - A turret holds its shot 1.5 s, follows at 2 rad/s and stows at 0.8; its guns run back as it fires. A bay-mouth gun's
   shot turns nothing.
-- **In a dead section** the guns hang still, drooped and dark, and the beacons are out.
-- **Beacons** are a dim steady red with a slow swell, at battle stations, one a turret; out when the turret is broken
-  or dark.
+- **A dead section.** Only a ship carrying its parts loses one, and its turrets already droop and go dark
+  (`turrets.js`), as its main batteries sag; this PR puts their beacons out. Your capital in a squadron sector carries
+  none, so its small mounts have no dead state.
+- **Cover's marks only.** The small guns follow what cover would fire on (never a bounty's ace); the main batteries
+  never lie on a hidden ship.
+- **Beacons** are a dim steady red with a slow swell, at battle stations, one over each turret's own top (parts ships'
+  turrets stand taller than the hull's mounts); out while the turret is broken or dark.
 - **To keep within 340 lamps at High and 160 at Low** with the beacons, a High bay's sill has 4 lamps, not 5, and a Low
   breach 6 smoke and 4 flame points, not 7 and 5.
 - **The main batteries, with no rival**, swing at 8 degrees a second to the nearest enemy or wingman of the other side
@@ -265,6 +269,9 @@ far off). `tests/pointguns.test.js`. Shots: `npm run shot -- capital-guns`.
 - **A beaten ship's guns stay as they lay** as it breaks up (its sections are built posed).
 - **A broadside from far off is drawn larger**, from 200 to 1,100: shells up to 4 times as thick, with a tail, flash and
   smoke about twice, and a billow off the muzzles.
+- **Measured** (`gpuframe`, High, best of 5, 1728x1000 at 2x, main before it then this): battle 5.6 to 5.5, fullbattle
+  6.4 to 5.9, capital 5.9 to 5.9, bastion 5.5 to 5.5, flank 5.6 to 5.6, yours 5.4 to 5.3, yoursbastion 5.3 to 5.3, raid
+  5.3 to 5.5, burning 5.7 to 5.6 ms. No draw more in any of them.
 
 ### PR 3: damage and death
 Built before PR 2. View only. `render/breach.js` (which breaches burn, their shader, points and crews) and
