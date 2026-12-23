@@ -324,7 +324,7 @@ const standingOf = ({ title, sworn }, tier = null) => [title?.toUpperCase() ?? '
  */
 function pilotArrival(ev, sim) {
   if (ev.lead === false) return null; // a flight's leader names it
-  const count = ev.flight > 1 ? `${sim.duel ? 'SQUADRON' : 'FLIGHT'} OF ${ev.flight}` : null;
+  const count = ev.flight > 1 ? `${sim.duel || sim.battleStatus?.() ? 'SQUADRON' : 'FLIGHT'} OF ${ev.flight}` : null;
   const arrives = news('bad', [`${ev.callsign} ARRIVES`, ev.title?.toUpperCase(), ev.tier.toUpperCase(), count].filter(Boolean).join(' · '), { key: `arrives ${ev.callsign}` });
   if (!ev.rival) return { news: arrives };
   return {

@@ -233,18 +233,27 @@ export function stepTasks(war, now, you, open) {
 function goal(e, war, fleet, now, you, open) {
   const t = e.task, hit = t.hitBy;
   t.hitBy = null;
-  if (t.on) {
-    if (now < t.until && fair(t.on) && near(e, t.on)) return t.on;
-    t.on = null;
-    t.deaf = now + DEAF_TIME;
-  }
+  const on = stillOn(e, t, now);
+  if (on) return on;
   const held = HEAVY.has(t.kind) ? part(e, t, you, open) : t.kind === 'chase' && fair(you) ? you : t.kind === 'hunt' || t.kind === 'chase' ? heavy(e, t, fleet, now) : null;
-  if (held && hit && now >= t.deaf && fair(hit) && near(e, hit)) {
-    t.on = hit;
-    t.until = now + TURN_TIME;
-    return hit;
-  }
-  return held ?? company(e, t, war, fleet, now);
+  return turnOn(e, t, held ? hit : null, now) ?? held ?? company(e, t, war, fleet, now);
+}
+
+/** Whom ship `e`, turned by state `t` (`{ on, until, deaf }`), is still on at `now`; null once done, when it goes back deaf for DEAF_TIME. */
+export function stillOn(e, t, now) {
+  if (!t.on) return null;
+  if (now < t.until && fair(t.on) && near(e, t.on)) return t.on;
+  t.on = null;
+  t.deaf = now + DEAF_TIME;
+  return null;
+}
+
+/** `e`, on a goal, is hit by `hit` (or null): from within TURN_REACH it turns on them for TURN_TIME, unless deaf. Returns whom, or null. */
+export function turnOn(e, t, hit, now) {
+  if (!hit || now < t.deaf || !fair(hit) || !near(e, hit)) return null;
+  t.on = hit;
+  t.until = now + TURN_TIME;
+  return hit;
 }
 
 const near = (e, s) => e.flight.position.distanceToSquared(s.flight.position) <= TURN_REACH * TURN_REACH;

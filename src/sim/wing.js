@@ -624,7 +624,10 @@ export function wingControls(w, sim, dt) {
   let c;
   let goal = null;
   forwardOf(f.quaternion, _fwd);
-  if (m.foe) {
+  if (m.foe?.mount?.host.capital) {
+    c = partRun(w, sim, dt, speed, reach);
+    goal = { position: m.foe.flight.position, reach: m.foe.radius, floor: LOW_CLEARANCE };
+  } else if (m.foe) {
     const e = m.foe, to = _a.copy(e.flight.position).sub(f.position), dist = to.length();
     _rel.copy(e.flight.velocity).sub(f.velocity).multiplyScalar(fly?.lead ?? 1); // a mate leads by their accuracy
     if (!leadTarget(f.position, e.flight.position, _rel, speed, _aim)) _aim.copy(e.flight.position);
@@ -657,6 +660,29 @@ export function wingControls(w, sim, dt) {
   if (w.pilot && (w.side === sim.player.side || w.role === 'rival')) c = mateControls(w, sim, c);
   if (w.flying?.dodge) dodgeControls(w, sim, c, dt); // a rival's, or a mate's in a squadron sector (see the world's seatMate)
   return sim.terrain ? pullUp(w, sim, c, { params: p, goal }) : c;
+}
+
+/** A run at a capital's part comes in from this far off along its face, and breaks away this far off it. */
+const RUN_FROM = 260, RUN_BREAK = 130;
+
+/**
+ * A rival striker's controls on a capital's part (see enemysquad.js): the part stands on a hull, so it comes at it from
+ * in front of its face, fires while it bears, and breaks away outward before the hull is close.
+ */
+function partRun(w, sim, dt, speed, reach) {
+  const f = w.flight, p = w.params, m = w.mind, e = m.foe, up = e.mount.up;
+  const to = _a.copy(e.flight.position).sub(f.position), dist = to.length();
+  _rel.copy(e.flight.velocity).sub(f.velocity);
+  if (!leadTarget(f.position, e.flight.position, _rel, speed, _aim)) _aim.copy(e.flight.position);
+  const dir = _aim.sub(f.position).normalize();
+  const faces = -up.dot(to) > 0.35 * dist; // in front of its face
+  if (m.pass > 0) m.pass = dist > PASS_FAR ? 0 : m.pass - dt;
+  else if (dist < RUN_BREAK + e.radius) m.pass = PASS_TIME;
+  const seek = m.pass > 0 ? _seek.copy(up).addScaledVector(_fwd, 0.4).normalize()
+    : faces ? dir : _seek.copy(e.flight.position).addScaledVector(up, RUN_FROM).sub(f.position).normalize();
+  const steer = steerFor(w, sim, seek);
+  const fire = m.pass <= 0 && faces && dist < reach && _fwd.angleTo(dir) < Math.max(WING_GUN.cone, Math.atan(e.radius / dist));
+  return { ...steer, throttle: dist > BOOST_FAR ? 1 : throttleFor(f, p, e.flight.velocity.length() + CLOSE_MARGIN), boost: dist > BOOST_FAR && _fwd.angleTo(seek) < BOOST_CONE, fire, aim: fire ? dir.clone() : null };
 }
 
 /** Named pilot `w`'s controls `c` as they fly them (a squadron mate's, a rival's): no fire while breaking off (see breaking); a jinker weaves while chased. */

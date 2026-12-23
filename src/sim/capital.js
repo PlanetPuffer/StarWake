@@ -20,6 +20,8 @@ import { driftLeft } from './wreck.js';
 
 export const CAPITAL_SPEED = FLIGHT_DEFAULTS.maxSpeed / 10; // a tenth of the player's cruise
 export const CAPITAL_TURN = (1.5 * Math.PI) / 180;        // rad/s: a half-turn takes two minutes
+/** The share of its turn a battle's capital keeps with no engines (see stepCapital). */
+export const THRUSTER_TURN = 0.5;
 export const CAPITAL_ARRIVAL = 2.5;                          // seconds it takes to jump in
 export const CAPITAL_TURN_BACK = 700;                        // past the arena's edge less this, it turns for the centre: its whole hull keeps a 1,600 arena
 export const CAPITAL_GRIND = 0.25; // seconds between its breaking the rocks it meets: it crawls a step's 0.1, and a sweep of its bulk costs
@@ -155,7 +157,9 @@ export function capitalDrift(cap) {
  * CAPITAL_TURN_BACK and heading out, when it turns for the centre, or else is given a way to turn to (`toward`, a unit
  * vector: its fight's, see capitalfight.js fightHeading); it turns at CAPITAL_TURN, its top kept up. Its speed and
  * its turn are times its `drive` (its engines standing), and its speed times `pace` (its fight's, see capitalfight.js
- * fightPace); crippled, it only drifts and rolls (DRIFT_DRAG, CRIPPLED_ROLL). Above all it keeps clear of `bodies`
+ * fightPace); crippled, it only drifts and rolls (DRIFT_DRAG, CRIPPLED_ROLL). One in a fleet battle never stops
+ * turning: crippled or its engines gone, its thrusters still turn it at THRUSTER_TURN of its rate, so its guns still
+ * come to bear (its engines weaken its broadside instead: see battle.js gunScale). Above all it keeps clear of `bodies`
  * (the sector's, each with its `harm`): with one CAPITAL_LOOK ahead of its hull nearer than CAPITAL_CLEAR (and nearer
  * than now) it turns off it, over its fight and the edge, and slows as it closes (see offBody); and it takes no step,
  * crawling, turning, drifting or rolling, that brings it nearer than CAPITAL_KEEP (see bodyclear.js holdClear).
@@ -167,14 +171,14 @@ export function stepCapital(cap, dt, boundary, toward = null, pace = 1, bodies =
   _was.copy(f.position);
   _wasTurn.copy(f.quaternion);
   if (cap.holding) return;
-  if (cap.crippled) { // dead in space: its way slows away, and it rolls over about its length
+  if (cap.crippled && !cap.battle) { // dead in space: its way slows away, and it rolls over about its length
     f.velocity.multiplyScalar(Math.exp(-DRIFT_DRAG * dt));
     f.quaternion.multiply(_home.setFromAxisAngle(NOSE, CRIPPLED_ROLL * dt));
     f.position.addScaledVector(f.velocity, dt);
     holdClear(cap, _was, _wasTurn, before, near);
     return;
   }
-  const turn = CAPITAL_TURN * cap.drive * dt;
+  const turn = CAPITAL_TURN * (cap.battle ? Math.max(THRUSTER_TURN, cap.drive) : cap.drive) * dt;
   if (!cap.battle) pace *= Math.max(0, 1 - SECTION_SLOW * cap.fallen.size);
   const slow = near.length ? offBody(cap, near, _off) : 1;
   if (slow < 1) {

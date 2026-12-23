@@ -40,9 +40,9 @@ export const YOUR_FIRE = 0.5;
  * defences (every part that is neither a bay nor an engine: its turrets and its side's special, by their hull) that
  * are down…
  */
-export const DEFENCE_GAIN = 0.7;
+export const DEFENCE_GAIN = 0.5;
 /** …and `1 − ENGINE_LOSS × e` times, where `e` is the share of its own engines down; never below GUN_FLOOR. */
-export const ENGINE_LOSS = 0.5;
+export const ENGINE_LOSS = 0.25;
 
 /** The beaten fleet's ships scatter and warp out one after another, this many seconds apart (see the world's endBattle). */
 export const SCATTER_GAP = 0.25;
@@ -76,11 +76,11 @@ export function defencesDown(cap) {
 
 /**
  * What capital `cap`'s guns do to its foe `foe`, as times their base (its `guns.scale`): raised by the foe's defences
- * down, lowered by its own engines down (its `drive`, the share standing), never below GUN_FLOOR; a crippled capital's
- * at GUN_FLOOR. The main guns are never broken.
+ * down, lowered by its own engines down (its `drive`, the share standing), never below GUN_FLOOR. The main guns are
+ * never broken, so a crippled capital fights on by the same rule (it once fell to the floor, which made crippling it
+ * decide the battle).
  */
 export function gunScale(cap, foe) {
-  if (cap.crippled) return GUN_FLOOR;
   return Math.max(GUN_FLOOR, (1 + DEFENCE_GAIN * defencesDown(foe)) * (1 - ENGINE_LOSS * (1 - cap.drive)));
 }
 

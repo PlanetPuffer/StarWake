@@ -622,3 +622,21 @@ test("you land in your capital's bays as ever, the strip aboard showing both hul
   flyIn(other);
   assert.equal(other.player.landing, null, 'a broken bay is only an opening in the hull');
 });
+
+test('a fighter making for a bay that has missed its mouth lines up again, as your wing does', () => {
+  const sim = opened();
+  const { theirs } = capitalsOf(sim);
+  fly(sim, 20);
+  const [e] = fleetOf(sim, theirs).filter((f) => !f.arrival);
+  e.dmg.hull = 0.1 * e.dmg.hullMax;
+  fly(sim, 1);
+  assert.ok(e.dock, 'making for a bay');
+  const slot = theirs.plan.bays[e.dock.bay.part.mount.bay];
+  const way = slot.open.findIndex((v) => v !== 0), across = (way + 1) % 3;
+  const beside = slot.center.slice();
+  beside[across] += slot.half[across] + e.radius + 4;
+  e.flight.position.copy(hullPoint(theirs, new Vector3(...beside), new Vector3()));
+  e.dock.phase = 'in';
+  fly(sim, DT);
+  assert.equal(e.dock.phase, 'approach');
+});

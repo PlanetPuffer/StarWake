@@ -423,6 +423,8 @@ const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record
  *   RECOVERY runs, the dead replaced at once by a rookie with a fresh name; one who lived gains MET_XP;
  * - a rival you let go (story.js QUARTER: their log's `let`) is out QUARTER.out runs and owes you (`debt`) until the next
  *   time they meet you (`paid`);
+ * - a rival shot down in a fleet battle (their log's `downed.battle`) makes no roll and misses no run: the battle counts
+ *   once (the fleet war design, §7);
  * - your nemesis (story.js: a rival's `nemesis`) makes no roll: they live, whoever downed them, until your last victory
  *   over them, which ends them (asleep, on your own side, they are a pilot like any other);
  * - your side's reckoning: each active pilot not flying with you downed at RECKONING, burning or breaking up evenly
@@ -475,8 +477,9 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
         p.xp += KILL_XP * m.kills + (m.killedYou ? YOU_XP : 0) + (m.duelXp ?? 0); // and the duel their side won
         if (m.downed?.by === 'you') p.record.you.downed++;
         if (m.paid) delete p.debt;
-        if (m.downed) lose(p, m.downed.how, { yours: m.downed.by === 'you', duel: m.downed.duel });
+        if (m.downed && !m.downed.battle) lose(p, m.downed.how, { yours: m.downed.by === 'you', duel: m.downed.duel });
         else p.xp += MET_XP;
+        if (m.downed?.battle) p.record.downed++; // shot down in a fleet battle: in their history, but no run missed
         if (m.let) {
           p.record.you.let = (p.record.you.let ?? 0) + 1;
           Object.assign(p, { out: QUARTER.out, debt: true });

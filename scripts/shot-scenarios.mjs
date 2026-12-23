@@ -1627,6 +1627,23 @@ export const SCENARIOS = {
     describe: 'a fleet battle as a war, act by act, held between the capitals: launched, the first groups meeting, the middle filled, a bombing run at the rival from behind, your own capital under its breakers, the reserves out and the field at its fullest (--side compact|hegemony; --sector 8)',
     steps: FLEET_WAR,
   },
+  warrivals: {
+    describe: "the rival's named squadron in a fleet battle: its hail at 1:00 and its strikers on your capital; then the battle lost, its card and the way out (--side compact|hegemony; --sector 8)",
+    steps: ({ side, sector }) => {
+      const rival = side === 'compact' ? 'hegemony' : 'compact';
+      const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival } });
+      const striker = `sim.enemies.find((e) => e.alive && e.role === 'rival' && e.strike?.part)`;
+      return [
+        ...launchRun(side, sector), ...invincible,
+        { call: JUMP(sector, changes, `true`) },
+        PASS(20, '!sim.opening'),
+        PASS(70, `sim.enemies.some((e) => e.alive && e.role === 'rival')`), { wait: 600 }, { shot: '1-squadron' },
+        PASS(12), STAND(`(() => { const e = ${striker}; return e && e.flight.position.clone().add(e.flight.position.clone().sub(e.strike.part.flight.position).normalize().multiplyScalar(80)).add(new V(0, 30, 0)); })()`, `${striker}?.flight.position`), { shot: '2-striker' },
+        BAR_AT('ours', 0, 1.5), STAND('ours.clone().add(new V(450, 200, 450))', 'ours'), { wait: 400 }, { shot: '3-lost' },
+        PASS(6), { wait: 400 }, { shot: '4-way-out' },
+      ];
+    },
+  },
   flames: {
     describe: 'engine flames: your ship at the least, top and boost speed with darts ahead; the six ships, a gunboat and a frigate side by side, at the three speeds, and beside a carrier at top; a Meridian and a Bastion from astern',
     steps: ({ side, sector }) => flameShots(side, sector),
