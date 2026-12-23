@@ -2,13 +2,15 @@
 // gun and a glowing shell crossing to where it lands in a blast, a few at a time in one instanced draw; an exposed core
 // as a pulsing glow at the ship's middle; the break-up's blasts down its length; then its sections, each drawn from its
 // own solids (see capital.js buildSectionMesh), scorched and burning (rents glowing in its plate, fires at its edges,
-// now and then something in it going up), riding the sim's and shrinking away over their last HULK_FADE.
+// now and then something in it going up), riding the sim's and shrinking away over their last HULK_FADE; and the escape
+// pods off one crippled or falling (see pods.js), which outlive it.
 import * as THREE from 'three';
 import { HULK_FADE } from '../sim/wreck.js';
 import { coreOf } from '../sim/capitalfight.js';
 import { buildSectionMesh, capitalSwatches } from './capital.js';
 import { addFill, FILL_FACING } from './fill.js';
 import { scatter } from './capitallife.js';
+import { createPods } from './pods.js';
 
 export const MAX_SHELLS = 16;   // shells drawn at once: two capitals' broadsides, with room
 const SHELL_LENGTH = 16;        // a shell is drawn this long…
@@ -90,7 +92,7 @@ function fireSpots(solids) {
 
 /**
  * The fight under `root`, its flashes and blasts through `effects`. `handle(ev)` for the sim's events; `sync(dt,
- * quality)` each frame; `shellsInFlight` and `coresGlowing` count what is drawn; `dispose()`.
+ * quality)` each frame; `shellsInFlight`, `podsOut` and `coresGlowing` count what is drawn; `dispose()`.
  */
 export function createCapitalFight(sim, root, effects) {
   const shellMaterial = new THREE.MeshBasicMaterial({ color: SHELL_COLOR, toneMapped: false });
@@ -110,6 +112,7 @@ export function createCapitalFight(sim, root, effects) {
   swatchSection.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(swatchSection.geometry.attributes.position.count * 3).fill(1), 3));
   swatch.add(swatchSection, new THREE.Mesh(coreGeometry, coreMaterial));
   const hulls = capitalSwatches();
+  const pods = createPods(sim, root);
   root.add(swatch, hulls.object);
 
   const flying = []; // { from, to, delay, travel, t, fired }
@@ -133,6 +136,7 @@ export function createCapitalFight(sim, root, effects) {
 
   return {
     get shellsInFlight() { return shells.count; },
+    get podsOut() { return pods.out; },
     get coresGlowing() { return cores.size; },
     handle(ev) {
       switch (ev.type) {
@@ -198,6 +202,7 @@ export function createCapitalFight(sim, root, effects) {
         coreOf(cap, glow.position);
         glow.scale.setScalar(1 + 0.25 * Math.sin(time * CORE_PULSE));
       }
+      pods.step(quality);
       sectionMaterial.userData.time.value = time;
       for (const d of sections.values()) {
         const { mesh, section, spots } = d;
@@ -227,6 +232,7 @@ export function createCapitalFight(sim, root, effects) {
       for (const id of [...cores.keys()]) dropCore(id);
       root.remove(shells, swatch, hulls.object);
       hulls.dispose();
+      pods.dispose();
       shells.geometry.dispose();
       shells.dispose();
       swatchSection.geometry.dispose();

@@ -1818,7 +1818,8 @@ it), and add new deferred findings here in the PR that defers them.
 - A repaired ship waits for its own bay's turn (up to eight groups, near two minutes), so few fly twice.
 - A battle pays more than it did (see the design's Built: build 2): build 4 sets the win rates and should set the pay with them.
 
-## Capital raid look (PR 5, deferred)
+## Capital damage (living capitals PR 3)
 
-- From far off, a Bastion's dead section is told by less light and colour alone; it has no mark as strong as the
-  Meridian's sleeve.
+- An ordinary hull hit leaves no mark on a capital, only a broken part does; a broadside's blast leaves none either.
+- Bays and the Bastion's engines are never crewed at their breach: there is nothing there to stand on.
+- A breach that opens within 2 s of another burning out can take its place, so that one goes out at once.

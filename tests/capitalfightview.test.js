@@ -106,12 +106,15 @@ test('an exposed core glows; once broken up the capital\'s mesh gives way to its
   frame(CAPITAL_ARRIVAL + 3);
   assert.ok(a.core);
   assert.equal(fight.coresGlowing, 1);
+  frame(2);
+  assert.ok(fight.podsOut > 0, 'its escape pods away');
   const before = root.children.filter((o) => o.name === 'capital').length;
   assert.equal(before, 2);
   sim.projectiles.spawn({ pos: a.flight.position.clone().add(new Vector3(70, 0, 0)), vel: new Vector3(-900, 0, 0), damage: CORE_HP, owner: 'player', life: 1, radius: 0.6 });
   frame(BREAKUP_TIME + 0.5);
   assert.equal(root.children.filter((o) => o.name === 'capital').length, 1, 'the broken capital\'s mesh is gone');
   assert.equal(fight.coresGlowing, 0);
+  assert.ok(fight.podsOut > 0, 'its escape pods fly on');
   const sections = named(root, 'section');
   assert.equal(sections.length, sim.capitalWrecks.length);
   const s = sim.capitalWrecks[0], mesh = sections.find((m) => m.userData.id === s.id);
@@ -120,6 +123,7 @@ test('an exposed core glows; once broken up the capital\'s mesh gives way to its
   frame(45);
   assert.equal(sim.capitalWrecks.length, 0);
   assert.equal(named(root, 'section').length, 0, 'gone with the sim\'s');
+  assert.equal(fight.podsOut, 0);
   fight.dispose();
   assert.equal(root.children.length, root.children.filter((o) => o.name === 'capital').length, 'nothing of the fight left');
 });

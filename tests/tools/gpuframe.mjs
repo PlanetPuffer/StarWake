@@ -4,6 +4,7 @@
 //
 //   --scenes a,b        only these (--list names them)            --quality high,low   the qualities (default both)
 //   --rounds N          rounds, interleaved (default 5)           --frames N           frames a round (default 6)
+//   --draws             also print the draw calls of a frame, every pass of it counted
 //   --ratio N           the device pixel ratio (default 2)        --size WxH           the window (default 1728x1000)
 //   --html a=x.html,b=y.html   compare builds (each a dist/starwake.html) instead of this checkout's: drawn in turn, so a
 //                       busy machine slows them alike; build the other with `npm run build` in its own checkout
@@ -21,7 +22,7 @@ import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { IDS_APART, SCENES, builtPage, openGame, setScene } from './gamepage.mjs';
 
 function options(argv) {
-  const o = { scenes: Object.keys(SCENES), quality: ['high', 'low'], rounds: 5, frames: 6, ratio: 2, size: [1728, 1000], html: null, shots: null, scripts: [IDS_APART] };
+  const o = { scenes: Object.keys(SCENES), quality: ['high', 'low'], rounds: 5, frames: 6, ratio: 2, size: [1728, 1000], html: null, shots: null, draws: false, scripts: [IDS_APART] };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--list') { console.log(Object.keys(SCENES).join('\n')); process.exit(0); }
@@ -29,6 +30,7 @@ function options(argv) {
     else if (flag === '--quality') o.quality = value().split(',');
     else if (flag === '--rounds') o.rounds = Number(value());
     else if (flag === '--frames') o.frames = Number(value());
+    else if (flag === '--draws') o.draws = true;
     else if (flag === '--ratio') o.ratio = Number(value());
     else if (flag === '--size') o.size = value().split('x').map(Number);
     else if (flag === '--html') o.html = value().split(',').map((s) => s.split('='));
@@ -51,6 +53,17 @@ const time = (tab, quality, frames) => tab.evaluate(([quality, frames]) => {
   wait();
   return (performance.now() - t) / frames;
 }, [quality, frames]);
+
+/** The draw calls of a frame as the tab's scene stands at `quality`. */
+const draws = (tab, quality) => tab.evaluate((quality) => {
+  const { gfx, view } = starwake, { info } = gfx.renderer;
+  if (gfx.quality !== quality) { gfx.setQuality(quality); view.redraw(); }
+  info.autoReset = false;
+  info.reset();
+  gfx.render();
+  info.autoReset = true;
+  return info.render.calls;
+}, quality);
 
 const shoot = (tab, quality) => tab.evaluate((quality) => {
   const { gfx, view } = starwake;
@@ -113,6 +126,11 @@ try {
         save(`${scene}-diff.png`, d.url);
         console.log(`${scene.padEnd(10)} differs by ${d.mean.toFixed(3)} of 255 on average, ${d.max} at most; ${d.over2.toFixed(2)}% of pixels by over 2, ${d.over8.toFixed(3)}% by over 8`);
       }
+    }
+    if (o.draws) {
+      const counts = [];
+      for (const { tab } of tabs) for (const q of o.quality) counts.push(await draws(tab, q));
+      console.log([`${scene} draws`.padEnd(10), ...counts.map((n) => String(n).padStart(16))].join(''));
     }
     if (o.rounds === 0) continue;
     const times = new Map(columns.map((c) => [c, []]));

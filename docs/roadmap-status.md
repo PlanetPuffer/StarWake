@@ -215,7 +215,7 @@ to #254, #256, #259, #261, #263.
 |---|---|---|
 | `war-commander` | Fleet war build 3, the commander: what each capital sends and when | in `world.js`; reports the three pilots' win rates, tuned only in build 4 |
 | `radio-nemesis` | The radio's PR 4: the score to settle, the nemesis, the hull bar | in `world.js`; its new lines go to the owner to read |
-| `capital-damage` | Living capitals PR 3: burning breaches, repair crews, pods | render only |
+| `capital-damage` | Living capitals PR 3: burning breaches, repair crews, pods; built, in review | render only |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital
@@ -234,7 +234,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 4. The capital raid's PR 3, the finishers, is built (#296); PR 5 (the look) is built (#303); then PR 4 (the fleet battle's
    finishers), not beside a fleet war build: they share files.
 5. *(Rival flights PR 2 is built, #286, and the squadron duel, #299.)* Rival flights PR 3.
-6. Living capitals PR 3 is building, then PR 4; PR 2 waits on the main batteries (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283).
+6. Living capitals PR 3 (damage and death) is built on `capital-damage`, in review; then PR 4; PR 2 waits on the main batteries (PR 1, windows and bays, is built, #282; fewer windows and a calmer red, on the owner's say, #283).
    *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (1 and 2 are built, #297 and #302; 3 is building; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
