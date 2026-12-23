@@ -298,12 +298,12 @@ export function createOrdnanceView(scene, effects, max) {
       effects.arcSpark(to, LEAP_COLORS[owner] ?? LEAP_COLORS.player);
     },
     /**
-     * A bolt's strike from `from` to `to` (`strike`, a record of projectiles.js), its near end following ship `fromId`
-     * (-1: none). One that hit nothing runs out: dimmer, fading to nothing at the end of its reach.
+     * A bolt's strike from `from` to `to` (`strike`, a record of projectiles.js), its near end following the gun
+     * `anchor` names to `update`'s `muzzle` (-1: none). One that hit nothing runs out: dimmer, fading to nothing at the end of its reach.
      */
-    strike({ owner, serial, hit }, from, to, fromId) {
+    strike({ owner, serial, hit }, from, to, anchor) {
       const look = STRIKE_COLORS[owner] ?? STRIKE_COLORS.player;
-      strikes.add(from, to, hit ? look.hit : look.miss, { seed: serial * 8 + 7, fromId, tail: hit ? 1 : 0, mirror: owner === 'enemy', rim: LEAP_RIMS[owner] ?? LEAP_RIMS.player }); // an enemy's is seen from the end it hits
+      strikes.add(from, to, hit ? look.hit : look.miss, { seed: serial * 8 + 7, fromId: anchor, tail: hit ? 1 : 0, mirror: owner === 'enemy', rim: LEAP_RIMS[owner] ?? LEAP_RIMS.player }); // an enemy's is seen from the end it hits
     },
     /**
      * A beam from `from` to `to` in `owner`'s colours (the player's lance, a sniper's, or a wingman's): `heavy` (an

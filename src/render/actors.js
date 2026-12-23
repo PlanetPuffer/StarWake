@@ -407,20 +407,26 @@ export function createActors(sim, root) {
   };
 
   const ships = new Map();
-  // The Arc caster's strikes (see projectiles.js `strikes`): where each ship last fired one from, in its own frame, so
-  // a strike's near end stays on the muzzle as the ship flies on.
+  // The Arc caster's strikes (see projectiles.js `strikes`): where each ship last fired one from, in its own frame,
+  // taken for each strike as it is drawn (`anchors`, one a record of the pool's ring), so its near end stays on the gun
+  // that fired it as the ship flies on, whichever gun fires next.
   const muzzles = new Map(), muzzleAt = new THREE.Vector3();
+  const anchors = sim.projectiles.strikes.ring.map(() => ({ id: -1, local: new THREE.Vector3() }));
   let struck = sim.projectiles.strikes.count;
-  const muzzle = (id) => {
-    const entry = ships.get(id), local = muzzles.get(id);
-    return entry && local ? muzzleAt.copy(local).applyQuaternion(entry.mesh.quaternion).add(entry.mesh.position) : null;
+  /** Where anchor `i`'s gun is now; null: none held, or its ship gone. */
+  const muzzle = (i) => {
+    const anchor = anchors[i], entry = anchor && ships.get(anchor.id);
+    return entry ? muzzleAt.copy(anchor.local).applyQuaternion(entry.mesh.quaternion).add(entry.mesh.position) : null;
   };
   function drawStrikes() {
     const { ring, count } = sim.projectiles.strikes;
     for (struck = Math.max(struck, count - ring.length); struck < count; struck++) {
-      const k = ring[struck % ring.length];
+      const i = struck % ring.length, k = ring[i], anchor = anchors[i];
       const id = k.turned ? -1 : k.source < 0 && k.owner === 'player' ? sim.player.id : k.source;
-      ordnance.strike(k, muzzle(id) ?? k.from, k.to, muzzles.has(id) ? id : -1);
+      const local = muzzles.get(id);
+      anchor.id = local ? id : -1;
+      if (local) anchor.local.copy(local);
+      ordnance.strike(k, muzzle(i) ?? k.from, k.to, local ? i : -1);
     }
   }
   const fins = createFins(); // a needlefin's entry holds only its pose; the fins draw together

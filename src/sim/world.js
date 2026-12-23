@@ -2484,7 +2484,7 @@ export function createSim({
     sim.projectiles.forEachActive((b) => {
       const fl = flareOn(b.prev, b.pos, FLARE_TOUCH + b.radius, b.owner, b.owner !== 'enemy');
       if (!fl) return;
-      sim.projectiles.kill(b, b.pos);
+      sim.projectiles.kill(b, fl.flight.position);
       flareOut(fl, true);
     });
   }
@@ -3040,8 +3040,9 @@ export function createSim({
       _to.copy(o.pos).sub(_w);
       const t = wallCrossing(_from, _to, _fwd, width);
       if (t === null) return;
-      emit({ type: 'barrierStop', pos: _from.lerp(_to, t).add(_w).clone() });
-      pool.kill(o);
+      const at = _from.lerp(_to, t).add(_w).clone();
+      emit({ type: 'barrierStop', pos: at });
+      pool.kill(o, at);
     });
   }
 
