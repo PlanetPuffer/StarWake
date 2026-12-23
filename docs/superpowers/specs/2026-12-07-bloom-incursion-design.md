@@ -157,11 +157,15 @@ Closest (each the worst across flights, primaries, gear and abilities):
 |---|---|---|---|---|
 | Unaligned | 1.669× of 1.8× | 1.965× of 2× | 1.240× | 5.55× |
 | Compact | 1.758× of 1.8× (beam carbine) | 1.950× of 2× (beam carbine) | 1.238× (Phase blink) | 5.09× |
-| Hegemony | 1.788× of 1.8× | 1.921× of 2× | 0.907× (needle gun) | 3.35× (mass driver + siege mortar) |
+| Hegemony | 1.788× of 1.8× | 1.921× of 2× | 0.904× (Ricochet gun) | 3.35× (mass driver + siege mortar) |
 
 The step within incursions is at most 7.3% (of 8%). A boss-less incursion's waves reach 1.92× for the Hegemony; as for
 every sector, a boss-less one is held by its clear time against its boss version (×0.29 of at most ×1.1), not by the
 ceilings.
+
+An unaligned pilot's borders with the Bloom are planned by their own weight (`UNALIGNED_BLOOM_BORDER`) only where
+the world plans for that pilot: an objective's attacks, planned for no one, are as before. The harness plans a border
+with the Bloom for the pilot it measures.
 
 **The step out of an incursion.** Held: within incursions, into a run's first border, and over a fleet battle into any
 kind (1.23×). Sector to sector into another territory's sector, the harness has never held a step for any sector, and
