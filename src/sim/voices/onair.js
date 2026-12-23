@@ -422,7 +422,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
         }
       }
       s.hull = hull;
-      if (s.kind === 'rival' && s.ship.pilot?.breakT > 0 && !s.said.has('break')) {
+      if (s.kind === 'rival' && s.ship.pilot?.breakT > 0 && !s.ship.rally && !s.said.has('break')) { // one only falling back says nothing
         s.said.add('break');
         // 'hurt': under half their hull, as one breaking off alone is; a broken flight takes the unhurt with it.
         due('breakOff', () => !here(s) || Boolean(say(s, 'breakOff', new Set(s.ship.dmg.hull < s.ship.dmg.hullMax / 2 ? ['hurt'] : []))));

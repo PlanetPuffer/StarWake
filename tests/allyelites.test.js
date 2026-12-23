@@ -418,7 +418,7 @@ test("an elite's live mines are held to its item's limit: at it, the oldest of t
   const key = (o) => `${o.index}:${o.serial}`;
   const laid = () => { const out = []; a.sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.owner === 'wing') out.push(key(o)); }); return out; };
   const old = Array.from({ length: maxLive }, (_, i) => key(a.sim.ordnance.spawn({
-    kind: 'mine', pos: new Vector3(200 + 20 * i, 0, 300), vel: new Vector3(), damage: 1, blast: 5, fuse: 1, arm: 0, life: 20 + i, owner: 'wing', source: -1,
+    kind: 'mine', pos: new Vector3(200 + 20 * i, 0, 300), vel: new Vector3(), damage: 1, blast: 5, fuse: 1, arm: 0, life: 20 + i, owner: 'wing', dropped: true,
   }))); // the first has the least life left: the oldest
   fly(a, 2);
   const now = laid();
