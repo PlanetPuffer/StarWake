@@ -1,0 +1,76 @@
+// How near each band every brood comes (tests/broodbands.test.js holds them and stays the authority), in a few minutes,
+// for tuning the brood's numbers (src/sim/brood.js). Over every size and mix of stages, in every kind of sector a Bloom
+// pilot meets, on each flight the test holds: the worst of each band figure, its limit, and the brood, sector and fit it
+// came on.
+//
+//   node tests/tools/broodmargins.mjs [--held rival1,rival2,border,open] [--mixes all|uniform]
+import { abilitiesOf } from '../../src/sim/arsenal.js';
+import { BROOD_SIZE, STAGES } from '../../src/sim/brood.js';
+import { SOLO } from '../../src/sim/sectormix.js';
+import { rankPerks } from '../../src/sim/ranks.js';
+import { fillTerritory } from '../../src/sim/territory.js';
+import { BANDS, BOSSLESS_FROM, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, overBoss, pilot, rankFor, sectorWaves } from '../curvekit.js';
+
+const args = process.argv.slice(2);
+const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
+const slots = option('--held', 'rival1,rival2,border,open').split(',');
+const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
+const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
+const mixes = (function every(from, left) {
+  return left === 0 ? [] : STAGES.slice(from).flatMap((stage, i) => [[stage], ...every(from + i, left - 1).map((rest) => [stage, ...rest])]);
+}(0, BROOD_SIZE)).filter((m) => option('--mixes', 'all') === 'all' || new Set(m).size === 1);
+
+/** Each figure: its limit, whether the worst is the most ('max') or the least, and the worst met `{ v, at }`. */
+const figure = (limit, way) => ({ limit, way, v: way === 'max' ? -Infinity : Infinity, at: '' });
+const worst = {
+  'attrition, % of its ceiling': figure(100, 'max'),
+  'kill time, % of its ceiling': figure(100, 'max'),
+  'step between like sectors': figure(BANDS.step, 'max'),
+  'step into a boss-less sector': figure(BANDS.kinds, 'max'),
+  'boss-less clear over its boss sector': figure(1.1, 'max'),
+  'gun tracks: sector 12, all maxed': figure(BANDS.gunned, 'min'),
+  'upgrades: stock sector 8': figure(BANDS.upgrades, 'min'),
+};
+const note = (name, v, at) => {
+  const f = worst[name];
+  if (f.way === 'max' ? v > f.v : v < f.v) Object.assign(f, { v, at });
+};
+
+function measure(of, gunned, ref_, at) {
+  for (const { s, maxed, stock } of of) {
+    const band = s <= BANDS.clear.last ? BANDS.clear : BANDS.deep;
+    if (at.boss) {
+      note('attrition, % of its ceiling', (100 * maxed.attrition) / ref_.attrition / band.attrition, `${at.name} s${s}`);
+      note('kill time, % of its ceiling', (100 * maxed.killTime) / ref_.killTime / band.killTime, `${at.name} s${s}`);
+    }
+    if (s >= 7) note('step between like sectors', maxed.attrition / of[s - 2].maxed.attrition, `${at.name} s${s}`);
+    if (s === 8) note('upgrades: stock sector 8', stock.attrition / ref_.attrition, at.name);
+  }
+  note('gun tracks: sector 12, all maxed', gunned.attrition / ref_.attrition, at.name);
+}
+
+for (const slot of slots) {
+  const held = { territory: fillTerritory(slot, 'bloom', 'compact'), mix: SOLO };
+  const flights = [
+    ...flownBy('bloom').map((ship) => ({ fit: ship, stock: flying(ship, 1, 1, 'bloom'), maxed: flying(ship, 5, 1, 'bloom'), gunned: flying(ship, 5, 5, 'bloom'), lift: 0, ref: ref.stock ?? ref })),
+    ...abilitiesOf('bloom').map((ability) => ['pulse', { ability }, [ability]]).concat([...GEAR_FITS.bloom, ...PRIMARY_FITS.bloom.map((id) => [id, {}])]
+      .map(([primary, fit]) => [primary, fit, [primary, fit.shield, fit.secondary].filter(Boolean)])).map(([primary, fit, ids]) => ({
+      fit: [primary, fit.shield, fit.secondary, fit.ability].filter(Boolean).join('+'), lift: rankPerks(rankFor(ids)).allyElites, ref,
+      stock: pilot(1, 1, 'bloom', primary, fit), maxed: pilot(5, 1, 'bloom', primary, fit), gunned: pilot(5, 5, 'bloom', primary, fit),
+    })),
+  ];
+  for (const fl of flights) {
+    for (const brood of mixes) {
+      const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, fl.stock, h, fl.lift, false, [], brood), maxed: armedCost(s, fl.maxed, h, fl.lift, false, [], brood) }));
+      const of = shaped(held), fin = shaped(finaleOf(held)), name = `${slot} ${fl.fit} [${brood.map((b) => b[0]).join('')}]`;
+      measure(of, armedCost(12, fl.gunned, held, fl.lift, false, [], brood), fl.ref, { boss: true, name });
+      measure(fin, armedCost(12, fl.gunned, finaleOf(held), fl.lift, false, [], brood), fl.ref, { boss: false, name: `${name} boss-less` });
+      for (let s = BOSSLESS_FROM; s <= LAST; s++) note('boss-less clear over its boss sector', overBoss(of[s - 1], fin[s - 1]).killTime, `${name} s${s}`);
+      for (let s = 7; s <= LAST; s++) {
+        note('step into a boss-less sector', fin[s - 1].maxed.attrition / of[s - 2].maxed.attrition, `${name} s${s}`);
+        note('step between like sectors', of[s - 1].maxed.attrition / fin[s - 2].maxed.attrition, `${name} from boss-less, s${s}`);
+      }
+    }
+  }
+}
+for (const [name, f] of Object.entries(worst)) console.log(`${name.padEnd(38)} ${f.v.toFixed(4).padStart(9)}  (${f.way === 'max' ? 'at most' : 'at least'} ${f.limit})  ${f.at}`);

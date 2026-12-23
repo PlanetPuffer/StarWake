@@ -54,8 +54,8 @@ export const BROOD_GUNS = Object.freeze({
   mimic: Object.freeze({ rate: 3, damage: 13, kind: 'acid' }),
   jelly: Object.freeze({ rate: 2, damage: 15, kind: 'energy' }),
 });
-/** Damage by stage: nearly the same, as the waves are sized by the number flying alone. An elder's edge is its hull. */
-export const STAGE_FIRE = Object.freeze({ hatchling: 0.86, grown: 0.9, elder: 0.94 });
+/** Damage by stage: the waves grow with what a grown brood or an elder one adds (broodWave). */
+export const STAGE_FIRE = Object.freeze({ hatchling: 0.86, grown: 1, elder: 1.22 });
 /** Damage by the number flying: three and four spit softer, so a larger brood takes no more of the kills. */
 export const BROOD_VOLLEY = Object.freeze([0, 1, 1, 0.94, 0.85]);
 /** Hull, in a plain wingman's, by kind and by stage. */
@@ -65,8 +65,12 @@ export const STAGE_HULL = Object.freeze({ hatchling: 0.8, grown: 1, elder: 1.2 }
 export const JELLY_PACE = 0.75;
 /** A mimic lies shut, a rock nothing hunts, until an enemy is this near it. */
 export const AMBUSH_REACH = 250;
-/** How much larger a sector's waves are with this many creatures flying (measured: see tests/broodbands.test.js). */
+/** How much larger a sector's waves are with this many creatures flying, all hatchlings (measured: see tests/broodbands.test.js)… */
 export const BROOD_WAVE = Object.freeze([0, 0.12, 0.23, 0.27, 0.27]);
+/** …and how much larger again for each of them past a hatchling, by its stage (as a squadron's veterans weigh: see sectormix.js VETERAN_WAVE). */
+export const STAGE_WAVE = Object.freeze({ hatchling: 0, grown: 0.008, elder: 0.016 });
+/** How much larger a sector's waves are with a brood of these `stages` flying: what it is worth, by its number and its stages. */
+export const broodWave = (stages) => stages.reduce((n, stage) => n + STAGE_WAVE[stage], BROOD_WAVE[stages.length]);
 /**
  * How enemies heed them (see ai.js pickQuarry): a creature counts its distance this many times over, and a brood of
  * more than two draws less than one each more: this many creatures' worth by the number flying. So a larger brood is
