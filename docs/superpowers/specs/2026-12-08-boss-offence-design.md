@@ -275,3 +275,35 @@ course and the kill times). `tests/carrierweapons.test.js` holds the weapons, `t
 - **Kill times**, sector 4 (before): pulse 56 s (53), rail 35 (37), needle 43 (37), scatter 42 (37), beam 38 (44), acid 48
   (51), half-upgraded 45 (45), stock 174 (187).
 - **The ovarch** gains only the cling; its fight bands hold.
+
+## Built: PR 3, the ovarch's body (`ovarch-body`)
+
+§3's "Its body, redrawn and larger" and the boss presence spec's PR 5 body half. No attack changed. `gen/shipplan.js`
+holds the body and `OVARCH_SIZE`, `tests/ovarch.test.js` the rules.
+
+- **Size is one dial**, `OVARCH_SIZE`, built at 2.1 (*recommendation, for the owner*): radius about 66 against the
+  carrier's 63 and the dreadnought's 71 (before: 28 to 32). Plates and glands grow at 0.8 and 0.85 of it.
+
+  | Dial | Radius | Kill, pulse, sector 8 / 12 (s) | Stock ship (s) | Fight bands |
+  |---|---|---|---|---|
+  | before | 28 | 53 / 54 | 122 / 125 | hold |
+  | 1.6 | 51 | 54 / 54 | 111 / 124 | hold |
+  | **2.1** | **66** | **50 / 55** | **111 / 129** | **hold** |
+  | 2.5 | 79 | 50 / 55 | 111 / 133 | hold |
+
+- **No hull change**: the kill time stayed in its band without one.
+- **What grew with it**: its station (260 to 293, the gap off its skin kept), and the reach its eggs are lobbed over (100
+  to 170, now 166 to 236). The acid's lob and stream reaches are measured from the maw and were left; the next PR's
+  burst must use the dial.
+- **The body**: a plated thorax of five overlapping bands, a head with brow eyes, mandibles and a hinged jaw, three
+  pairs of jointed legs, a see-through sac (the biggest thing on it) with eggs and a lit core, four arcs of veins fed
+  from the four glands, egg clusters under its tail, four trailing tendrils.
+- **Look hooks for the next PR**: `setSwell` (the sac), `setFeed(k)` (gland `k`'s veins), `setLid` and `mawGape` (the
+  maw), `setSway`.
+- *(Departure)* **A bared gland sits further out** (`SEAT.gland` 0.3 to 0.75), or it lay buried in the deeper carapace.
+  A covered one is not drawn, or its cap showed through its plate.
+- *(Ruling)* **Legs, mandibles and tendrils have no hit shape**: shots and ships pass through them. Thorax, sac and head
+  do.
+- **Cost**: GPU 4.9 ms a frame on High and 1.0 on Low, as before (`npm run gpuframe -- --scenes ovarch,ovarchnear`); the
+  sim's step unchanged. The boss draws 143 calls a frame in that scene on High for 110 before. Low draws the same
+  geometry: the frame cost did not call for a second model.

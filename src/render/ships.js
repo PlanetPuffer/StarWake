@@ -565,6 +565,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     return geometry;
   });
   for (const g of Object.values(groups)) if (g.children.length) group.add(g);
+  const feeds = Array.from({ length: 4 }, (_, k) => materials[`feed${k}`]); // an ovarch's veins, by the gland that feeds them
 
   const burn = new THREE.Color(engineColor(palette));
   const engines = plan.engines.map((e) => {
@@ -645,7 +646,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     },
     /** Light the veins gland `k` of an ovarch feeds at `level` (0: the gland gone, dark). */
     setFeed(k, level) {
-      materials[`feed${k}`]?.color.setHex(palette.glow).multiplyScalar(lamps * (0.03 + level * FEED_GLOW));
+      feeds[k]?.color.setHex(palette.glow).multiplyScalar(lamps * (0.03 + level * FEED_GLOW));
     },
     /** Sway its tendrils as they stand at `time` (s). */
     setSway(time) {

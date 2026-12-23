@@ -494,6 +494,11 @@ test('its plan has the looks its attacks will light: a hinged maw, veins fed by 
 });
 
 /** An ovarch drawn, as a run draws it. */
+// Enough of a 2D canvas for the engine glow texture (see actors.test.js); there is no WebGL in node.
+const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
+globalThis.document ??= { createElement: canvas, createElementNS: canvas };
+
 async function drawn(seed = 2) {
   const { buildShipMesh } = await import('../src/render/ships.js');
   const { pickPalette } = await import('../src/gen/palettes.js');
@@ -1185,4 +1190,20 @@ test('drawn, its maw is lit before a lob and through a stream, as before a strea
   assert.equal(mawLit(ship(3, { spray: ACID_TELL - 0.1 })), true, 'before a stream');
   assert.equal(mawLit(ship(3, { spray: 5, stream: 1 })), true, 'through it');
   assert.equal(mawLit(ship(2, { spray: 0.5 })), false, 'only in the phase that streams');
+});
+
+test('a gland is not drawn while its plate covers it, so none of it shows through the plate, and is drawn once it is bared', async () => {
+  const THREE = await import('three');
+  const { createActors } = await import('../src/render/actors.js');
+  const { sim, plates, glands } = ovarchArena();
+  const actors = createActors(sim, new THREE.Group()), shown = () => (actors.sync(DT, 1, sim.time), glands.map((g) => actors.meshOf(g).visible));
+  assert.deepEqual(shown(), [false, false, false, false]);
+  plates[1].alive = false;
+  assert.deepEqual(shown(), [false, true, false, false]);
+});
+
+test('drawn, its egg clusters ride its sac as it swells', async () => {
+  const { plan } = await drawn();
+  const clutches = plan.parts.filter((p) => p.kind === 'clutch');
+  assert.ok(clutches.length > 0 && clutches.every((p) => p.swells), 'left on the hull, a swollen sac covers them');
 });

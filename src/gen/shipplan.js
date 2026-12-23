@@ -2103,8 +2103,8 @@ function ovarchDesign(r) {
   // Egg clusters under its tail, where it lays from, their light showing through.
   for (let k = 0; k < 6; k++) {
     const size = r.range(0.22, 0.34), at = onSkin(sac, sacHalf, -Math.PI / 2 + r.range(0.12, 0.85), r.range(0.3, 0.75), 1.03);
-    parts.push(part('clutch', 'sphere', [size, size, size * 1.2], at, { mirror: true, ...horn }));
-    if (k % 3 === 0) parts.push(spot(size * 0.45, [at[0], at[1] - size * 0.5, at[2]], { mirror: true }));
+    parts.push(part('clutch', 'sphere', [size, size, size * 1.2], at, { mirror: true, swells: true, ...horn }));
+    if (k % 3 === 0) parts.push(spot(size * 0.45, [at[0], at[1] - size * 0.5, at[2]], { mirror: true, swells: true }));
   }
   // Tendrils trailing from the tail, each swaying about its root.
   const tendrils = [[0.62, -0.5], [-0.62, -0.5], [0.34, 0.45], [-0.34, 0.45]].map(([x, y]) => onSkin(sac, sacHalf, Math.atan2(y, x), 0.66, 0.96));

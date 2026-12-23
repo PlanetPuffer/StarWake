@@ -213,6 +213,7 @@ const LOOKS = {
     mesh.userData.setGlow(ship.jam > 0 ? 0.5 + 0.5 * Math.sin(t * 40) : 0.15);
   },
   gland(ship, mesh, t) {
+    mesh.visible = !ship.mount.under?.alive; // covered, it is not drawn: its cap stands past its plate
     mesh.userData.setGlow(0.35 + 0.25 * Math.sin(t * 4)); // a bared gland throbs
   },
   mimic(ship, mesh, t) {
