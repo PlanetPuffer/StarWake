@@ -190,7 +190,7 @@ changes the queue.
 
 **Standing instructions from the owner, for this stretch**: merge each PR once the coordinating session has verified it
 (a difficulty band that cannot hold, or a design choice, still goes to the owner), and keep building until weekly usage
-reaches 95% (the owner raised it from 80% on 2026-12-22; 76% at 21:30 that evening; it resets on the evening of the 24th). The 5-hour limit is the brake: start nothing new past about 80% of it. Five or six builds at
+runs out (the owner, 2026-12-22: "Keep building till exhausted then"; near 95%, tell them to use their one free reset before Thursday 24th 19:00, then keep building; 76% at 21:30 that evening; it resets on the evening of the 24th). The 5-hour limit is the brake: start nothing new past about 80% of it. Five or six builds at
 once at most. Agents must not wait for a "quiet moment" to run the full suite: with several builds it never comes.
 
 **Merged tonight**: #243 to #248, #257 (a landing lasts a minute), #258 (capital and boss parts), #260 (High quality:
@@ -247,8 +247,12 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships.
 
-**Left, about 26 PRs, all of approved specs** (counted 2026-12-23, after #318 to #322; `war-rivals`, fleet war build 4, and `pen-missile`
-are building, with `duel-length`, a fix the owner asked for on 2026-12-22, "a squadron duel gets finished way too quick"): hangar command 2 (PRs 2 and 3); fleet war 3 (builds 4 to
+**Left, about 26 PRs, all of approved specs** (counted 2026-12-23, after #326). Building: `pen-missile`,
+`ringfort-offence` (boss offence PR 5) and `side-ships-1` (the Shepherd). Built, waiting on the owner's word: `war-rivals`
+(#324) and `ci-suite` (#320), both below. In a second round: `duel-length` (#323), a fix the owner asked for on
+2026-12-22, "a squadron duel gets finished way too quick": duels last two to three times longer, but average and weak
+pilots won too rarely and veterans had 3.3 times the hull and shield; the second round eases the rivals' fire instead.
+hangar command 2 (PRs 2 and 3); fleet war 3 (builds 4 to
 6); capital raid 1 (PR 4); living capitals 1 (PR 2); the main batteries 1; weapons and Nightjar 3; new primaries 3 (Arc
 caster, Ricochet gun, Beam carbine); side ships 3; bosses 2 (the ringfort with damage past
 sector 6, the prism with the Ironmaw); the Bloom 7 (the Brood 3, incursions 1, the Hive-ark 2, the descent 1).
@@ -268,6 +272,18 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 
 **Open with the owner** (the coordinating session's pick first):
 
+- *The enemy squadron (#324, not merged)*: 96 battles a pilot: strong 100% won, average 54, weak 28 (asked: about 70, 50 to 55,
+  30). Over 30 mixes of its dials, none held all three. Merge as it is and play it (the pick: the strong script fires almost
+  all the time, always picks the best target and is never shot down), or tune on. Nearly every rival goes for your
+  capital (the spec said half): do you miss being hunted.
+- *Tests on GitHub (#320, not merged)*: the repository is **private**, so a run costs 50 to 60 of the plan's monthly minutes; it
+  is worth merging only if the owner makes the repository public. A search of the whole history and every PR found no
+  key, email, work detail or folder path; their name is on 318 commits.
+- *The ovarch's attacks (#321)*: a fully upgraded pilot who never dodges wins 21 of 24 at sector 8 and 15 of 24 at 12, for all
+  before: right for a boss (the pick); should it have the leviathan's ceiling of 900 hull a minute; is the sound
+  warning enough when you face away.
+- *Capital traffic (#322)*: are the craft too small (from 600 they read by their lights); its heat was measured on a busy
+  machine only.
 - *Running cooler (#277)*: is 30 a second smooth enough on the route screen and in the dock; does the Mac still run hot. If
   so, High at 1.5x in place of 2x takes 26 to 38% less GPU time and is visibly softer.
 - *Flames (#274)*: should they differ more between the player's own six ships (yes).
