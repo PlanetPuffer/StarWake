@@ -71,15 +71,15 @@ const ENTRIES = {
     tip: 'Turn off its line when the cue shows. A stunned sniper loses its charge.',
   },
   minelayer: {
-    name: 'Minelayer', description: 'Runs up beside your path and crosses it, sowing mines across the way ahead.',
-    tip: 'Bring it down before it crosses, and watch the path it just laid.',
+    name: 'Minelayer', description: 'Runs up beside your path and crosses it, sowing mines across the way ahead. A mine lies asleep until you come near, then wakes with a flash and flies after you for a few seconds.',
+    tip: 'Bring it down before it crosses. A mine after you is warned of as a missile is: boost away from it, or shoot it.',
   },
   dropship: {
     name: 'Dropship', description: "A lander of the navy that attacks a Bloom pilot's home ground: a freighter's hull under armour, a gun on its back and one under its chin. It glides down, sets a flak gun and a burner on the ground, then climbs away to circle and fire.",
     tip: 'Kill it on its way down and its beachhead goes with it. Explosives crack its armour.',
   },
   courier: {
-    name: 'Courier', description: `Built to run, not to fight: a long sealed hull with no guns, its cargo racked down its flanks and its jump ring astern. In an intercept it warps in with an escort, crosses the sector to a warp point and charges its jump there; ${INTERCEPT_TIME} seconds into the sector it is gone. While you are within ${ROLE_STATS.courier.mines.reach} of it, it drops a mine astern every ${ROLE_STATS.courier.mines.gap} seconds.`,
+    name: 'Courier', description: `Built to run, not to fight: a long sealed hull with no guns, its cargo racked down its flanks and its jump ring astern. In an intercept it warps in with an escort, crosses the sector to a warp point and charges its jump there; ${INTERCEPT_TIME} seconds into the sector it is gone. While you are within ${ROLE_STATS.courier.mines.reach} of it, it drops a mine astern every ${ROLE_STATS.courier.mines.gap} seconds, each of which goes after you once you are near it.`,
     tip: 'Meet it head-on as it comes, before its escort closes round it: a chase from astern flies into its mines.',
   },
   frigate: {
@@ -159,8 +159,8 @@ const ENTRIES = {
     tip: 'RELAY ACTIVE shows while one stands. Find it and kill it first: a seeker or the rail from range, flak up close.',
   },
   tender: {
-    name: 'Mine tender', description: 'A squat drum with mine racks. It never fires, but keeps a loose shell of mines round itself, up to eight, sending one out every few seconds.',
-    tip: 'Its rack light flashes before each mine leaves. Flak through the shell, or the lance or rail from outside it.',
+    name: 'Mine tender', description: 'A squat drum with mine racks. It never fires, but keeps a loose shell of mines round itself, up to eight, sending one out every few seconds. Come near one and it wakes and flies after you.',
+    tip: 'Its rack light flashes before each mine leaves. Flak through the shell, or the lance or rail from outside it. Boost away from a mine that wakes.',
   },
   generator: {
     name: 'Shield generator', description: 'One of the targets you are sent down to a planet for. It does not fight, only waits behind a deep shield. In a city each one powers a shield dome nearby, which your fire cannot pass while it stands; out on the ground two or three stand round a shield network\'s dome as its relays, not required but marked while they power it, and a city may have relays on its roofs too.',
@@ -179,8 +179,8 @@ const ENTRIES = {
     tip: 'Put the ground, a rock or a building between you, or cross its line as the beam fires.',
   },
   mortar: {
-    name: 'Mine mortar', description: 'Lobs floating mines that hang in the air over its site.',
-    tip: 'Its mouth flashes as each mine leaves it. Climb over the mines or shoot them before you pass.',
+    name: 'Mine mortar', description: 'Lobs floating mines that hang in the air over its site, and fly after you once you come near.',
+    tip: 'Its mouth flashes as each mine leaves it. Climb over the mines, shoot them before you pass, or boost away from one that wakes.',
   },
   pointdef: {
     name: 'Point defense', description: 'A small turret that turns to your missiles and mines, then shoots them down. It never fires at you.',
@@ -247,8 +247,8 @@ const ENTRIES = {
     tip: `Its head is armoured while a node stands. Shoot the nodes; a hit on the body passes ${COIL_PASS} to the head. When it stops and its jaws light, turn square across its line and boost: it cannot turn with you. Save boost for that. Turn off the path of its globs, or shoot them far off, and stay out of its wake. Each node broken quickens it. When it starts to coil, break away early.`,
   },
   ringfort: {
-    name: 'Ringfort', description: 'A station that holds its ground, two rings turning counter to each other round its core, turrets riding them, and shield pylons standing between. A flak cannon in each cap of its core lobs shells that burst where you are heading. Each ring has a dark quarter with no guns, and now and then the dark quarters line up into a lane to the core. Come inside its rings and its core pulses you back out. Hurt, its rings turn faster and its guns fire faster; nearly broken, the rings lock and its core sows big mines, shell after shell, that creep toward a ship that comes near.',
-    tip: 'A cannon muzzle glows before each shell: change course once the shell leaves and it bursts behind you. Its core is armoured, and its shield refills, while a pylon stands. Take the pylons first, then wait for the lane and fly down it. Do not linger among its mines: shoot them, or keep well clear.',
+    name: 'Ringfort', description: 'A station that holds its ground, two rings turning counter to each other round its core, turrets riding them, and shield pylons standing between. A flak cannon in each cap of its core lobs shells that burst where you are heading. Each ring has a dark quarter with no guns, and now and then the dark quarters line up into a lane to the core. Come inside its rings and its core pulses you back out. Hurt, its rings turn faster and its guns fire faster; nearly broken, the rings lock and its core sows big mines, shell after shell, that wake and fly after a ship that comes near.',
+    tip: 'A cannon muzzle glows before each shell: change course once the shell leaves and it bursts behind you. Its core is armoured, and its shield refills, while a pylon stands. Take the pylons first, then wait for the lane and fly down it. Do not linger among its mines: shoot them, boost away from one that wakes, or lead it into a rock.',
   },
   ovarch: {
     name: 'Ovarch', description: 'A swollen, plated creature that hangs off you, turning slowly to keep its maw to you. Every few seconds it lobs a glob of acid at where you are heading, which bursts into a lingering acid cloud. Its egg sac swells and bursts into a needlefin shoal of its own that runs straight at you as it is born. Now and then the sac swells far bigger, turning acid green, and bursts a ring of acid out in every direction. Hurt, it lobs clutches of eggs that soon hatch into spores and streams acid from its maw, sweeping the stream across your path; nearly broken, it sheds its plates. Its acid clings, and holds your shield from refilling.',

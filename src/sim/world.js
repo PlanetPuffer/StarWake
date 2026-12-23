@@ -405,7 +405,7 @@ const PD_GAP = 0.35;           // …one this often…
 export const PD_TURN = 0.25;   // …once it has been turned to it this long (its tell)
 const DOME_SKIN = 0.5;         // what of the player's stops at a dome stops this far out of its surface, so its burst stays outside
 /** Every enemy's mine; what it hunts by: see minehunt.js. Not frozen, so tests/tools/mines.mjs can tune it. */
-export const ENEMY_MINE = { damage: 22, blast: 18, fuse: 12, arm: 1, life: 25, reach: 100, speed: 90, accel: 60, chase: 5 };
+export const ENEMY_MINE = { damage: 22, blast: 18, fuse: 12, arm: 1, life: 25, reach: 100, speed: 80, accel: 60, chase: 5 };
 /**
  * A ringfort's own mine (its last phase's: see sowMines): an enemy's, half as large again in body, trigger and blast,
  * at its place in half the time (`drag`: see ordnance.js).

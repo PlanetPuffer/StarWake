@@ -189,12 +189,20 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   a **relay** (`RELAY ACTIVE`) speeds the enemy's reinforcements until you
   kill it, and from sector 5 a **mine tender** keeps a shell of mines round
   itself in belts and wreck fields.
+- **Mines**, theirs and yours, lie asleep once armed until an enemy of whoever
+  laid them comes near (about 100 for theirs). Then one wakes with a flash and
+  a double pip and flies after that ship for a few seconds, blinking fast and
+  trailing a flame, and blows beside it. One after you is warned of as a missile
+  is: `MISSILE` with its time to impact, a diamond or an edge arrow, and a red
+  blip on the radar. Boost and it cannot catch you; or turn inside it, lead it
+  into a rock, shoot it, or throw flares or a decoy. It does not see a cloaked
+  ship. Yours (the mine dropper) do the same to whoever is on your tail.
 - The **radar** above the gauges shows what is round you, flat on your ship's
   plane, forward up, out to 800: enemies as dots in their engine colour (ringed
   for an elite or ace, square on the ground, a large diamond for the boss),
   drops as a +, wingmen in the ally colour (a distress call's freighter a
   square in it, at any range), other missiles as small dots and a
-  missile homing on you blinking red. A tick on a blip means it is well above
+  missile homing on you, or a mine after you, blinking red. A tick on a blip means it is well above
   or below you.
 - When the run ends (destroyed, or **End run** on the pause screen), the
   summary shows your score, your best, and the credits earned: a tenth of the
