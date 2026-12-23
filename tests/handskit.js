@@ -8,7 +8,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { BROOD_KINDS, STAGE_FOOD, TEMPERAMENTS, starterBrood } from '../src/sim/brood.js';
 import { newWar } from '../src/sim/campaign.js';
-import { leadTarget, targetable } from '../src/sim/ai.js';
+import { SHELL_RANGE, leadTarget, targetable } from '../src/sim/ai.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { TIER_XP } from '../src/sim/pilots.js';
@@ -35,28 +35,44 @@ export const HANDS = Object.freeze({
 });
 const PASS_NEAR = 70, PASS_TIME = 1.4; // they fly on past a foe this close, for this long
 const KEEP = 0.4;                      // and keep the foe they are on unless another is this much nearer
+// What a hand that runs a sector's last ones down (`hunts`) does besides:
+const TURN = 4;                        // a degree off their nose counts as this many units further: they take what they can get it on
+const CLOSING = 30;                    // they fly on past only a foe they are closing on faster than this, so one keeping station is shot
+const CIRCLED = 4;                     // seconds of turning after a near foe without getting round on it before they break off
+const ROUND_AT = 250;                  // how far before a shut shell's mouth they make for, so it sees them and opens
+/** How fast flight `f` and ship `foe` are closing (units a second; less than 0 as they part). */
+const closing = (f, foe) => _closing.copy(foe.flight.position).sub(f.position).normalize().dot(f.velocity) - _closing.dot(foe.flight.velocity);
+const _closing = new Vector3();
 const HEARD = 1;                       // and turn to a call this long after it
 
-/** The controls of a shooting hand, a step at a time: `(sim) => controls`. `seed` its wander; `helps`: they turn to whoever is on a mate who calls (aid.js), HEARD seconds after the call. */
-export function shooter({ wander, lag, cone, reach }, seed, { helps = false } = {}) {
+/**
+ * The controls of a shooting hand, a step at a time: `(sim) => controls`. `seed` its wander; `helps`: they turn to
+ * whoever is on a mate who calls (aid.js), HEARD seconds after the call; `hunts`: they run a sector's last ones down
+ * (tools/clears.mjs), where the bare hand flies on past all that comes close and so never shoots what circles with them.
+ */
+export function shooter({ wander, lag, cone, reach }, seed, { helps = false, hunts = false } = {}) {
   const rng = createRng(seed).fork('hands'), phase = Array.from({ length: 4 }, () => rng.range(0, Math.PI * 2));
-  const aim = new Vector3(), want = new Vector3(), rel = new Vector3(), nose = new Vector3(), right = new Vector3(), up = new Vector3();
-  let foe = null, pass = 0, started = false;
+  const aim = new Vector3(), mouth = new Vector3(), want = new Vector3(), rel = new Vector3(), nose = new Vector3(), right = new Vector3(), up = new Vector3();
+  let foe = null, pass = 0, circled = 0, started = false;
   return (sim) => {
     const p = sim.player, f = p.flight, dist = (e) => e.flight.position.distanceTo(f.position), t = sim.time;
     if (foe && (!targetable(foe) || foe.friendly)) foe = null;
+    const hard = (e) => (hunts ? dist(e) + TURN * forwardOf(f.quaternion, nose).angleTo(rel.copy(e.flight.position).sub(f.position)) / DEG : dist(e));
     let near = null, nearD = Infinity;
     if (foe?.latch?.host === p) foe = null; // they cannot shoot what rides their own hull: they boost to shake it off
     const ridden = sim.enemies.some((e) => e.alive && e.latch?.host === p);
-    for (const e of sim.enemies) if (targetable(e) && !e.friendly && e.latch?.host !== p && dist(e) < nearD) [near, nearD] = [e, dist(e)];
+    for (const e of sim.enemies) if (targetable(e) && !e.friendly && e.latch?.host !== p && hard(e) < nearD) [near, nearD] = [e, hard(e)];
     const call = helps && sim.aid.call;
     if (call && targetable(call.foe) && t - call.at >= HEARD) foe = call.foe;
-    else if (near && (!foe || nearD < KEEP * dist(foe))) foe = near;
+    else if (near && (!foe || nearD < KEEP * hard(foe))) foe = near;
     if (!foe) return controls(sim, { throttle: 0.5, boost: ridden });
     const d = dist(foe);
     if (p.hasLead && p.target === foe) want.copy(p.lead);
     else if (!leadTarget(f.position, foe.flight.position, rel.copy(foe.flight.velocity).sub(f.velocity), TUNING_DEFAULTS.boltSpeed, want)) want.copy(foe.flight.position);
     want.sub(f.position).normalize();
+    // A shut shell takes little: a hunter flies round to its mouth.
+    const round = hunts && d < SHELL_RANGE && foe.role === 'barbshell' && foe.ai.mode === 'shut' && forwardOf(foe.flight.quaternion, mouth).dot(rel.copy(f.position).sub(foe.flight.position)) < 0.5 * d;
+    if (round) want.copy(foe.flight.position).addScaledVector(mouth, ROUND_AT).sub(f.position).normalize();
     rightOf(f.quaternion, right);
     upOf(f.quaternion, up);
     const lead = nose.copy(want), off = forwardOf(f.quaternion, new Vector3()).angleTo(lead);
@@ -66,11 +82,16 @@ export function shooter({ wander, lag, cone, reach }, seed, { helps = false } = 
     started = true;
     aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
     if (pass > 0) pass -= DT;
-    else if (d < PASS_NEAR) pass = PASS_TIME;
+    else if (d < PASS_NEAR && (!hunts || closing(f, foe) > CLOSING)) pass = PASS_TIME;
+    if (hunts) {
+      circled = pass <= 0 && d < 2 * PASS_NEAR && off > 45 * DEG ? circled + DT : 0;
+      if (circled > CIRCLED) [pass, circled] = [PASS_TIME, 0];
+    }
+    const behind = hunts && d < PASS_NEAR && off > 90 * DEG; // one close behind them they slow to turn onto
     const s = p.secondaries[p.selected];
     return controls(sim, {
-      aimDir: pass > 0 ? forwardOf(f.quaternion, new Vector3()) : aim.clone(), throttle: d > 300 ? 1 : 0.6, boost: ridden || d > 700,
-      fire: pass <= 0 && d < reach && off < cone * DEG, secondary: d < reach && s?.phase !== 'locked', // a lock let go as it is made
+      aimDir: pass > 0 ? forwardOf(f.quaternion, new Vector3()) : aim.clone(), throttle: behind ? 0 : d > 300 || round ? 1 : 0.6, boost: ridden || d > 700,
+      fire: !round && pass <= 0 && d < reach && off < cone * DEG, secondary: d < reach && s?.phase !== 'locked', // a lock let go as it is made
     });
   };
 }

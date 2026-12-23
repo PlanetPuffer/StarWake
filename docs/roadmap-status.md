@@ -52,7 +52,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 |---|---|
 | The alien world | merged #149 |
 | All seven creatures hunt any hostile ship | merged #153, #159 |
-| The skimmer, Bloom space and fusions (one PR) | merged #177: the skimmer, fusions and Bloom borders; Bloom-held sectors off the route behind `BLOOM_SPACE` |
+| The skimmer, Bloom space and fusions (one PR) | merged #177: the skimmer, fusions and Bloom borders; Bloom-held sectors came onto the route as incursions (`incursions-1`) |
 | Wrecks waking as fusions | merged #191 |
 | The rider | merged #184 |
 | The Bloom playable, part 4a: fly for the Bloom (its side, refit, look and route) | merged #202 |
@@ -61,7 +61,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | The Bloom's gear (its acid sprayer and spore pod) | built in PR #214 |
 | The Brood (PR 1) | built, open for review (branch `brood-1`) |
 | The spore call; seeds, mimic, jelly and brood upgrades | merged #344 |
-| Brood stages that count (waves sized by the brood's worth) | built in PR #348 (open for review) |
+| Brood stages that count (waves sized by the brood's worth) | merged #348 |
 | The Bloom pilot's planet descent (home ground, a human landing force) | next |
 | Hand-made fusion types | later; not designed |
 
@@ -178,7 +178,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | Piece | State |
 |---|---|
 | PR 1 the side-only ship rule, the Shepherd (Compact drone carrier) | merged #330 |
-| PR 2 the Shepherd's perks (Finish the job or Picket; Guard or Hunt; Wingman's mind or Pack tactics) | next |
+| PR 2 the Shepherd's perks (Finish the job or Picket; Guard or Hunt; Wingman's mind or Pack tactics) | built in PR #351 |
 | PR 3 the Ironclad (Hegemony turret ship, its automatic broadside, its six perks) | merged #337, with energy batteries (the owner's word, 2026-12-23) |
 | The Bloom's side ship | later; not designed |
 
@@ -219,14 +219,18 @@ to #254, #256, #259, #261, #263.
 | Branch | What | Note |
 |---|---|---|
 | `incursions-1` | Bloom incursions PR 1 (#346) | sent back: why its scripted fights stall, and the war's pace just under its limit |
-| `brood-stages` | The Brood's grown creatures hit harder, waves sized by stage | |
+| `nightjar` | The Nightjar goes dark by itself (#350) | |
+| `bloom-ground` | A Bloom pilot's descent onto their own ground | |
+| `hangar-pilots` | Hangar command PR 3, named pilots and the shuttle | |
+| `ark-shop` | The spec of the Hive-ark's brood shop | its build goes after `hangar-pilots` (the same files), once the owner approves it |
 
 **Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
 #334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil), #340 (living capitals PR 2, guns that turn: all
 its PRs are built), #341 (the Ricochet gun), #342 (the Beam carbine; the step with mates is now 1.079 of its 1.08: a change to the
 Compact's guns measures it first), #344 (the Brood PRs 2 and 3: the Brood is complete), #320 (the suite on GitHub's machines),
 #337 (the Ironclad), #335 (the scatter gun), #329 (the penetration missile), #324 (fleet war build 4, the enemy squadron) and
-#345 (hangar command PR 2, sending ships) and #347 (Hive-ark PR 2, the Bloom pilot's own capital, landing in its maw).
+#345 (hangar command PR 2, sending ships), #347 (Hive-ark PR 2, the Bloom pilot's own capital, landing in its maw), #348 (fed
+creatures hit harder), #349 (the finishers in the fleet battle) and #351 (the Shepherd's perks).
 
 **Decided on 2026-12-23** (the owner: "Yes merge all. Do public so you have automatic testing (we can also make it private
 down the line)"): the repository is public, so GitHub runs the suite on every PR for nothing, and nothing private goes in a
@@ -260,10 +264,9 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships (the Shepherd is built, #330).
 
-**Left, about 9 PRs, all of approved specs** (counted 2026-12-23, after #347). Building: the table above. Not started, and
-free to: hangar command PR 3 (named pilots and the shuttle); the Shepherd's perks; the Nightjar;
-the Bloom's descent PR 1; buying ships from the Hive-ark's maw. Fleet war builds 5
-and 6 wait until the owner has played build 4. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
+**Left: 7 PRs** (counted 2026-12-23, after #349 and #351). Four are building (the table above); the Hive-ark's brood shop is
+being specced; fleet war builds 5 and 6 are specced and wait until the owner has played build 4. After those the approved
+backlog is empty: new work needs a spec first. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
 four rosters together: 75 to 76%); the maelstrom, near unwinnable for a pilot who dodges half its fire.
 
 Most of these edit `world.js`: at most two of them at a time, the rest render or UI builds.
@@ -281,6 +284,11 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
 
 **Open with the owner** (the coordinating session's pick first):
 
+- *Incursions (`incursions-1`)*: built, not merged. Accepted with the coordinating session: the step out of one is not
+  held, navy pilots are offered fewer objectives (25.9% of warps to 21.9%), no Hive-ark for unaligned pilots, whose
+  Bloom borders are not opt-in. One takes 1.3 to 2.2 times an ordinary sector's time for a scripted good pilot and is
+  won about as often (see the spec's "Built: PR 1"). To judge in play: whether that length feels like a fight.
+
 - *The Ironclad (#337, merged as picked: judge it by playing)*: built to the letter (kinetic slugs, explosive shells) it broke five bands (raids,
   intercepts, defences), and no number of the ship mended it. With energy batteries every band holds. Merge with energy (the
   pick), or keep the shells and accept the five.
@@ -297,6 +305,14 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   capital (the spec said half): do you miss being hunted.
 - *The Hive-ark at home (#347)*: about 13% of a Bloom pilot's cards are home sectors, the ark there for 85% of them. Its three
   skimmers seldom get a shot off: should they fight harder (a retune: the Hegemony's attack already stands at 1.499 of its 1.5).
+- *The Shepherd's perks (#351, merged at the owner's word: judge them by playing)*: they cost far more drone damage than the
+  spec's 3 to 7% (10 to 52%), and the bands and parity hold in the model. In the sim it is quick: scripted average hands
+  clear ordinary sectors 4, 8 and 12 in 218, 367 and 447 s without perks and 144 to 154, 255 to 294 and 287 to 423 with, where the Wayfarer takes 416, 1,244 and often
+  over 25 minutes (that pilot chases stragglers badly, which flatters the drones). If it feels too strong: fewer drones,
+  or less damage.
+- *Fed creatures (#348, merged)*: elders take up to 42% of a sector's kills (37% the most before), and for good hands a third
+  elder is 7 s slower than two.
+- *Fleet battle finishers (#349, merged)*: from 2,000 off, few ships reach the finisher in its 30 s; is that enough?
 - *Sending ships (#345)*: fighters 250, an elite 250, bombers 400 before a rank's discount (390, 390 and 620 at sector 8): are
   the prices right. In a fleet battle only the bombers clearly move the outcome (nobody flying: 8 and 5 of 12 won, 12 and 9
   with them): should fighters and the elite be tougher there.
@@ -541,7 +557,7 @@ focus (the owner may reorder them):
    shield gain). Rejected: a rocket repeater, an ion repeater, a burst or flak-like explosive primary.
 4. The Brood and the spore call (`2026-12-07-brood-design.md`): a fallen Brood creature regrows after a few
    sectors, not runs; tune against all six Bloom abilities.
-5. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`).
+5. Bloom incursions, opt-in Bloom space (`2026-12-07-bloom-incursion-design.md`): PR 1 built on `incursions-1`.
 6. The Hive-ark, capital ships PR 5 (`2026-12-07-hive-ark-design.md`): PR 1 built (the ship and its raid, without incursions); PR 2, a Bloom pilot's own capital, built in PR #347.
 7. The Bloom pilot's planet descent PR 2 (`2026-12-07-bloom-descent-design.md`; its PR 1, the alien world's look,
    is merged as #210).
@@ -606,14 +622,8 @@ Older:
   speed, turn or traits, so it rates the Gunship ×1.81 and by it four of the six existing ships break a band (never
   measured before). Measure them, or teach the model speed and turn? Later, no build waits on it. The Nightjar is measured,
   with its cloak (`nightjar`); the other four stay open.
-- **Bloom space.** With every Bloom ship firing acid, a Bloom-held sector is about twice as hard for a Compact pilot
-  as for a Hegemony one, and no tuning inside the design held both sides' bands. The owner chose: fusions keep their
-  host ship's guns (only true creatures and skimmers spit acid), and the Bloom borders land either way. If Bloom-held
-  sectors still cannot hold, they stay off the route behind a switch and the owner decides how Bloom space's limits
-  should be measured. The underlying tension: the counter loop makes some territory easy for one side and hard for
-  another, while the bands ask every territory to be fair to both pilots separately.
 - **The Compact's abilities are about a third as strong as the Hegemony's** (about 1.3% against 3.5% each), because a
-  Compact pilot sits at the gunned floor against the Hegemony. Waiting on Bloom space's numbers.
+  Compact pilot sits at the gunned floor against the Hegemony.
 - **An unaligned pilot meets only the Meridian in a raid** (capital ships PR 3, the coordinating session's ruling):
   its step into a Bastion raid was 13.4% against 8%, while the Compact pilot's gunned floor in the same raid held at
   0.910 against 0.9, and no number of the Bastion's held both. Every real player picks a side, so no band moved. The

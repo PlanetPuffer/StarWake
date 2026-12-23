@@ -39,7 +39,7 @@ import { createStaying, seal, stepStaying } from './staying.js';
 import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
-import { bloomIn, raiderSide } from './territory.js';
+import { INCURSION_PAY, bloomHeld, bloomIn, raiderSide } from './territory.js';
 import { MAX_FIELD_ROOM, fieldRoom, isSquadron, wingOf } from './sectormix.js';
 import { isObjective, settleObjective } from './objectives.js';
 import { ATTACK_FLANK, BESIDE, CONVOY_SIZE, FAIR_START, FLANK_AHEAD, FORMATION, laneCourse, laneStart, planEscort, progressOf, routeAt } from './escort.js';
@@ -883,6 +883,7 @@ export function createSim({
   const YOURS = Object.freeze({ side: ship.side, class: classFor(ship.side) });
 
   const territory = sector?.territory ?? null;
+  const incursionPay = bloomHeld(territory) ? INCURSION_PAY : 1; // what a Bloom incursion's clear and capital pay over again
   const mix = sector?.mix ?? null;
   // A sector your side's wing flies (a squadron's, or an escort's that brings one): it is with you as you arrive, and
   // its kills pay in full.
@@ -1005,6 +1006,7 @@ export function createSim({
     ship, // the ship flown (see progress.js shipStats), changed aboard (see changeShip): what a warp mends of it is read from here (see run.js advanceRun)
     raiders, // the holder: the side the raider roles fly for but where a wave plans another (see createSim)
     territory, // who holds the sector (see territory.js), or null
+    incursionPay, // see createSim
     mix, // the sector's kind, solo or a squadron's (see sectormix.js), or null
     fieldMax, // the enemies that may fly at once here (see createSim)
     defeated: {}, // { [role or structure kind]: count } the player destroyed in this sector (see encounters.js)
@@ -1606,7 +1608,7 @@ export function createSim({
   });
   const parley = createParley(sim, { rng: createRng(seed).fork('story'), emit, gone: jumpOut, air: tuning.boltLife, duel: Boolean(dueling) || Boolean(battleRival) }); // no quarter or one on one in a duel or a battle
   const pack = createPack(sim, {
-    params: () => playerParams, floor: terrain ? (x, z) => terrain.surfaceAt(x, z) : null,
+    rng: createRng(seed).fork('pack'), hidden: (pos) => stormy(pos), params: () => playerParams, floor: terrain ? (x, z) => terrain.surfaceAt(x, z) : null,
     bolt: { speed: tuning.boltSpeed, life: tuning.boltLife, radius: BOLT_RADIUS }, emit,
   });
   const batteries = createBatteries(sim, {
@@ -3953,7 +3955,7 @@ export function createSim({
       part.idle = IDLE_PARTS.has(part.role);
       if (battle) part.dmg.regenDelay = PART_REGEN_DELAY; // its shield slower back under a battle's fire (see battle.js)
     }
-    const pay = (battle ? battlePay : capitalPay)(sim.sector ?? 1); // a battle's capital its share of the battle's pay
+    const pay = (battle ? battlePay : capitalPay)(sim.sector ?? 1) * incursionPay; // a battle's capital its share of the battle's pay
     cap.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / paidParts(cap).reduce((n, p) => n + POINTS[p.role], 0);
     cap.partsPaid = 0; // what its parts have paid, to you or your side's fleet (see payPlace)
     if (cap.plan.living) cap.hive = createHive(cap, { emit, addPart: pinGrown, withdraw: withdrawPart, regrown: regrownPart });
@@ -9157,13 +9159,13 @@ export function createSim({
 
   /**
    * The sector is cleared, its boss of `role` down (null: a boss-less sector's final wave, or a fleet battle won) or its
-   * objective settled: the sector-clear bonus, the flawless bonus when the hull took no damage, and `boss`, the boss
+   * objective settled: the sector-clear bonus (INCURSION_PAY times in a Bloom incursion), the flawless bonus when the hull took no damage, and `boss`, the boss
    * pay's clear share (see bosspay.js), the objective's bonus, or 0 with no boss; `objective`, an objective sector's
    * result (see directEscort), or null; `more`, what else the event says (a surface's clear: its `surface` bonus).
    */
   function payClear(boss, role, objective = null, more = null) {
     const n = sim.sector;
-    const bonus = CLEAR_BONUS * n + (sim.flawless ? FLAWLESS_BONUS * n : 0);
+    const bonus = Math.round(incursionPay * CLEAR_BONUS * n) + (sim.flawless ? FLAWLESS_BONUS * n : 0);
     sim.score += bonus + boss;
     sim.cleared = true;
     const won = battle ? { battle: battle.over, finished: battle.theirs.cap.finishedBy === 'player' } : { battle: null }; // a fleet battle won, finished by you or not
@@ -9258,7 +9260,7 @@ export function createSim({
     if (sim.phase === 'raid') { // cleared once its capital is crippled, then its finisher; its fighters fight on
       if (!raid.cap.crippled || player.landing) return;
       if (!raid.finisher) {
-        payClear(Math.round(10 * capitalPay(sim.sector) * BOSS_CLEAR_SHARE), raid.cap.design, null, { finisher: true });
+        payClear(Math.round(10 * capitalPay(sim.sector) * incursionPay * BOSS_CLEAR_SHARE), raid.cap.design, null, { finisher: true });
         deliver(supplyKind(), 'boss');
         openRaidFinisher();
       } else if (!raid.finisher.step(dt)) openGate(); // the gate once it has broken up or jumped

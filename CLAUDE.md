@@ -25,19 +25,21 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/squadmix.mjs`: checks every reachable squad mix against the wave-sizing rule (see that file).
 - `node tests/tools/bloomgear.mjs ['<overrides>']`: the Bloom's gear against its bands and parity in seconds, for tuning
   its numbers (see that file); `tests/curve.test.js` stays the authority.
+- `node tests/tools/clears.mjs [--sectors 6,8] [--wing 3] [--tail]`: how sectors go for a scripted pilot (won, died,
+  clear time, what the last few alive are doing), an incursion beside ordinary sectors (see that file).
+- `node tests/tools/incursion.mjs ['<json>'] [unaligned compact hegemony] [--gear] [--brief]`: Bloom incursions against
+  their bands in a few minutes, for tuning `INCURSION_WAVES` in `src/sim/run.js` (see that file); `tests/curve.test.js`
+  stays the authority.
 - `node tests/tools/primaries.mjs ['<overrides>'] ['<ids>'] [--squad]`: the new common primaries for each playable side
   (or a side gear primary, named, for its own side) at their rank, the worst of each band figure and where, their gain and the envelope check, in a minute or two, for
   tuning their numbers (see that file); `tests/curve.test.js` stays the authority.
 - `node tests/tools/sideships.mjs ['<overrides>'] [parity|bands|perks|ships|rank6|nightjar|sim]`: the side ships against the difficulty
   model in seconds, and (`sim [--ship shepherd|ironclad] [--hands good|average|weak] [--perks aab]`) a side ship beside its
   side's Wayfarer flown by scripted hands in waves, squadron sectors, bosses and duels, with the share of the damage that
-  fires by itself (see that file); `tests/curve.test.js` stays the authority.
+  fires by itself; with `--perks` the Shepherd flies beside itself without them, for what they add (see that file); `tests/curve.test.js` stays the authority.
 - `node tests/tools/scatter.mjs [<src folder>] [--gun scatter,pulse] [--hands average,good] [--sectors 4,8,12] [--seeds n]
   [--greedy] [--knife] [--set '<json>']`: the scatter gun flown by scripted hands in ordinary sectors: seconds a kill, the
   share of kills under 150 and 300, the distance your damage lands at and the boost refill's use (see that file).
-- `node tests/tools/sideships.mjs ['<overrides>'] [parity|bands|ships|rank6|sim]`: the side ships against the difficulty
-  model in seconds, and (`sim`) the Shepherd beside the Wayfarer flown by scripted hands in waves, squadron sectors, bosses
-  and duels, with the pack's share of the damage (see that file); `tests/curve.test.js` stays the authority.
 - `node tests/tools/nightjar.mjs [<src folder>] [--fly wayfarer,none,plain,rhythm] [--hands average,good] [--level n]
   [--perks aab] [--set '{"wait":3}']`: the Nightjar's own cloak flown by scripted hands beside the same ship without it and
   the Wayfarer: damage dealt and taken, the time dark and striking, and the fire the dark keeps off (`curvekit.js`
@@ -96,9 +98,10 @@ when the way of working changes (edit it in a PR like any other file).
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion,
   bastion-hull, ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, battle-finisher, readfight,
   fleetwar, warrivals, targeting, ground-lit, citylook, citylife, ovarch, ovarchburst, ovarchline, minefield, messages,
-  radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, ironclad, nightjar, scatter,
+  radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, shepherd-perks,
+  ironclad, nightjar, scatter,
   capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic,
-  capital-doors, batteries, capital-guns, capital-compare, hive-ark, ark-home, flights, duel, brood, hangar)
+  capital-doors, batteries, capital-guns, capital-compare, hive-ark, ark-home, flights, duel, brood, hangar, incursion)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is

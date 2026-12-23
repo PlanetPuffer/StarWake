@@ -10,7 +10,7 @@ import { ENCOUNTER_PAGES, entrySide, pageOf } from '../sim/encounterpages.js';
 import { ITEMS, MAX_LEVEL } from '../sim/arsenal.js';
 import { WEAPON_KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
-import { BASE_SHIP, RANKS, SHARED_SHIPS, SHIPS, SHIP_IDS, TRACKS, flyable, listedShips, ownsShip, perksOf, rankOf, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
+import { BASE_SHIP, RANKS, SHARED_SHIPS, SHIPS, SHIP_IDS, TRACKS, chosenPerks, flyable, listedShips, ownsShip, perksOf, rankOf, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
 import { PLAYABLE_SIDES, SIDES, sideCopy } from '../sim/sides.js';
 
 /** The bay clock as the panels read it (see landing.js BAY_TIME): whole seconds, rounded up, so it never reads 0 s while aboard. */
@@ -140,8 +140,8 @@ const layoutOf = ([stock, most], one, many) => `${stock === most ? '' : `${stock
 
 /**
  * Ship `id`'s sheet, as the dock draws it: its name and role; its slot layout; what it carries, where that is more than
- * every ship's; its traits, each with its rule; its signature track and what it does; and its eight stat rows
- * (SHEET_STATS). Each row has the ship's own multiplier (`base`), it with the levels bought and the perks chosen
+ * every ship's; its traits, each with its rule (then, on a ship with a pack, what its chosen perks teach it); its
+ * signature track and what it does; and its eight stat rows (SHEET_STATS). Each row has the ship's own multiplier (`base`), it with the levels bought and the perks chosen
  * (`now`: the base for a ship you do not own), with every track that raises it at level 5 and those perks (`most`, for
  * a ship you do not own the perks its kept mastery would bring), what the next level of each track that raises
  * it would give (`next`, by track), the fleet's highest "most" and average base (`scale`, `mean`), whether the base is
@@ -168,7 +168,7 @@ export function shipSheet(progress, id) {
     id, name: s.name, role: s.role,
     layout: `${layoutOf(s.slots.secondary, 'secondary', 'secondaries')} · ${layoutOf(s.slots.module, 'module', 'modules')}`,
     carry: more ? `Carries ${carry.kinds} kinds of ${carry.each}` : null,
-    traits: s.traits.map((t) => ({ name: t.name, rule: t.rule })),
+    traits: [...s.traits, ...(now?.pack ? chosenPerks(progress, id) : [])].map((t) => ({ name: t.name, rule: t.rule })),
     signature: `Signature track: ${sig.name}, ${does[0].toLowerCase()}${does.slice(1)}`,
     rows,
   };

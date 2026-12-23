@@ -3,7 +3,7 @@
 // role's name): the record of defeats (encounters.js) stays free of the sim, so the save layer never loads it.
 import { createRng } from '../core/rng.js';
 import { ENVIRONMENTS, ENVIRONMENT_NAMES } from '../gen/scene.js';
-import { BLOOM_MET_FROM, BLOOM_SPACE, BORDER_FROM } from './territory.js';
+import { BLOOM_FROM, BORDER_FROM } from './territory.js';
 import { BIOMES } from '../gen/terrain.js';
 import { typeColor } from '../gen/palettes.js';
 import { buildersOf, planRole } from '../gen/sidekits.js';
@@ -352,7 +352,7 @@ const planetSectors = (test) => sectorsWhere((s) => s >= PLANET_FROM && test(s))
 const CONVOY_PLACES = {
   truck: { text: 'Convoys on rocky, icy, desert and lava worlds, about one surface in three' },
   railcar: { text: "A city's train, about one city in three, and half of a desert's convoys" },
-  crawler: { text: 'Migrating broods on alien worlds, about one surface in three', from: BLOOM_MET_FROM },
+  crawler: { text: 'Migrating broods on alien worlds, about one surface in three', from: BLOOM_FROM },
 };
 
 /**
@@ -365,7 +365,7 @@ function groundPlaces(id) {
   const replaces = Object.values(GROUND_CREATURES).flatMap((swaps) => Object.keys(swaps).filter((role) => swaps[role] === id));
   if (replaces.length) {
     const [role] = replaces;
-    return { from: Math.max(groundPlaces(role).from, BLOOM_MET_FROM), places: [`Alien worlds, standing wherever a ${ENTRIES[role].name.toLowerCase()} would`] };
+    return { from: Math.max(groundPlaces(role).from, BLOOM_FROM), places: [`Alien worlds, standing wherever a ${ENTRIES[role].name.toLowerCase()} would`] };
   }
   const list = [];
   const target = planetSectors((s) => targetKinds(s, true).includes(id));
@@ -424,11 +424,11 @@ function foundOf(id, section) {
   const own = ownSide(id);
   const firstIn = (env) => sectorsWhere((s) => roleMix(s, env, undefined, own ? { [own]: 1 } : null).some(([role]) => role === id))[0];
   const envs = ENVIRONMENTS.filter((env) => firstIn(env) !== undefined);
-  // A creature of Bloom space's mix (see run.js bloomMix) is met there too, whatever the field, while the route sends you
-  // there (territory.js BLOOM_SPACE); one that comes with the Bloom's raiders (WITH_RAIDERS) is met there and in the
-  // Bloom's borders (see run.js planWaves) alone, from its own sector.
+  // A creature of Bloom space's mix (see run.js bloomMix) is met in an incursion too, whatever the field; one that comes
+  // with the Bloom's raiders (WITH_RAIDERS) is met there and in the Bloom's borders (see run.js planWaves) alone, from its
+  // own sector.
   const raider = WITH_RAIDERS[id];
-  const bloom = BLOOM_SPACE ? sectorsWhere((s) => s >= BLOOM_MET_FROM && (s >= (raider ?? Infinity) || bloomMix(s).some(([role]) => role === id)))[0] : undefined;
+  const bloom = sectorsWhere((s) => s >= BLOOM_FROM && (s >= (raider ?? Infinity) || bloomMix(s).some(([role]) => role === id)))[0];
   const border = raider;
   const from = Math.min(...envs.map(firstIn), bloom ?? Infinity, border ?? Infinity);
   if (section === 'Ships' || section === 'Machines') {
@@ -439,10 +439,10 @@ function foundOf(id, section) {
   // a city).
   const dormant = id === 'mimic' ? planetSectors((s) => ENVIRONMENTS.some((env) => BIOMES.some((b) => surfaceMix(s, env, b).some(([role]) => role === id)))) : [];
   const later = [
-    ...(bloom === undefined ? [] : [{ from: bloom, text: 'Bloom space' }]), ...(border === undefined ? [] : [{ from: border, text: 'borders with the Bloom' }]),
+    ...(bloom === undefined ? [] : [{ from: bloom, text: 'Bloom incursions' }]), ...(border === undefined ? [] : [{ from: border, text: 'borders with the Bloom' }]),
     ...(dormant.length ? [{ from: dormant[0], text: 'lying dormant on planet surfaces' }] : []),
   ];
-  // Places met from one later sector share a place ("Bloom space, and lying dormant on planet surfaces, from sector 3"),
+  // Places met from one later sector share a place ("Bloom incursions, and lying dormant on planet surfaces, from sector 3"),
   // so no sector is named twice.
   const bySector = new Map();
   for (const p of later) bySector.set(p.from, [...(bySector.get(p.from) ?? []), p.text]);

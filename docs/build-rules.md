@@ -33,6 +33,9 @@ You are working alone; nobody can answer questions. Make rulings, state them in 
   it, with only the timing tests here. Without GitHub, `npm run test:queue` runs it all here; it takes turns with the
   other worktrees itself. Long measurements (many seeds or fights) run on GitHub with `npm run remote` (see
   `CLAUDE.md`); this machine is for focused tests. Never wait or poll for a quiet machine, and never run `npm test` beside another build's.
+- Waiting: run the slow command itself in the background and let its finish notify you. Never loop on `pgrep -f <pattern>`: the
+  loop's own command line often matches it, and it never ends (16 such loops ran for a day). Any loop that waits has a limit.
+  Before you report, stop every server, browser and waiting command you started.
 - Determinism: the sim is seeded via `createRng(seed).fork(label)`; keep it deterministic. Seeds from before the sides project may replay differently; that is accepted.
 - Squad numbers: after changing a mate's numbers (Training, the Wing kit, `MATE_LEVEL`, squadron perks), run
   `node tests/tools/squadmix.mjs <side> [0|1]` for each side, with and without a capital, before the full suite.
