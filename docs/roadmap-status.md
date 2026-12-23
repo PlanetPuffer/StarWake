@@ -190,7 +190,7 @@ changes the queue.
 
 **Standing instructions from the owner, for this stretch**: merge each PR once the coordinating session has verified it
 (a difficulty band that cannot hold, or a design choice, still goes to the owner), and keep building until weekly usage
-reaches 80% (75% late on 2026-12-22; it resets on the evening of the 24th). The 5-hour limit is the brake: start nothing new past about 80% of it. Five or six builds at
+reaches 95% (the owner raised it from 80% on 2026-12-22; 76% at 21:30 that evening; it resets on the evening of the 24th). The 5-hour limit is the brake: start nothing new past about 80% of it. Five or six builds at
 once at most. Agents must not wait for a "quiet moment" to run the full suite: with several builds it never comes.
 
 **Merged tonight**: #243 to #248, #257 (a landing lasts a minute), #258 (capital and boss parts), #260 (High quality:
@@ -208,14 +208,15 @@ warmed before they time), #286 (rival flights PR 2), #295 (honest targeting), #2
 fight), #298 (the dreadnought's course), #299 (the squadron duel), #300 (perf tests steady under load), #302
 (fleet war build 2, the fleet), #303 (the raid's look), #304 (the leviathan's lunge and clinging acid), #306
 (living capitals PR 3, damage and death), #308 (the radio's PR 4, grudges and the nemesis), #309 (rival flights PR 3, rivals
-live more often), #310 (the radio's PR 5, help, trust and the warning), #311 (fleet war build 3, the commander), and the specs #245, #249
+live more often), #310 (the radio's PR 5, help, trust and the warning), #311 (fleet war build 3, the commander), #314 (the ovarch's body, the owner's pick of the middle size), #315 (the bay's
+buttons, piled up since #276), #316 (the radio's PR 6, one on one and quarter), and the specs #245, #249
 to #254, #256, #259, #261, #263.
 
 **Building now** (each in its own worktree beside this checkout):
 
 | Branch | What | Note |
 |---|---|---|
-| `radio-duel` | The radio's PR 6, the duel and quarter: its last | small edits in `world.js` |
+| `hangar-home` | Hangar command PR 1: the panel and calling home | alone in `world.js` until it is in; then fleet war build 4 |
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital
@@ -240,14 +241,14 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (1 to 3 are built, #297, #302 and #311; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
-8. Hangar command PR 1 next, alone in `world.js` as its spec rules, once `radio-duel` is in: fleet war build 4, the tougher
-   enemy the owner wants, waits on it; then its PRs 2 and 3; the radio's PR 6 (open for the owner, branch `radio-duel`; 1 to 5 and 7 are built); the rest of the boss
+8. Hangar command PR 1 next, alone in `world.js` as its spec rules (building): fleet war build 4, the tougher
+   enemy the owner wants, waits on it; then its PRs 2 and 3; the radio's PR 6 (built, #316: the radio is complete); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships.
 
-**Left after `radio-duel`, about 30 PRs, all of approved specs** (counted 2026-12-22): hangar command 3; fleet war 3 (builds 4 to
+**Left, about 29 PRs with `hangar-home`, all of approved specs** (counted 2026-12-22): hangar command 3; fleet war 3 (builds 4 to
 6); capital raid 1 (PR 4); living capitals 2 (PRs 2 and 4); the main batteries 1; weapons and Nightjar 3; new primaries 3 (Arc
 caster, Ricochet gun, Beam carbine); side ships 3; bosses 3 (the ovarch's attacks, the ringfort with damage past
 sector 6, the prism with the Ironmaw); the Bloom 7 (the Brood 3, incursions 1, the Hive-ark 2, the descent 1).
@@ -298,6 +299,9 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   down in 12, 21 and 37% (good, average, weak) for 8, 16 and 22%; the hull bars hardly show in flight.
 - *Rivals living more often (#309)*: strong play meets a rival roster of under five fit in 22% of runs (15%), since a survivor
   recovers for 5 to 7 runs and the dead are replaced at once: shorten to 3 to 5 if their squadrons feel thin (after playing).
+- *One on one, and quarter (#316)*: both almost never happen (quarter in about 1 run in 100, a call in 1 in 70 or fewer), as the
+  spec's triggers are narrow. Proposed, waiting on the owner: quarter also from a hurt rival whose flight pulls them out, and a call
+  from a lone steady rival even if sworn, for one such moment every few runs. The owner to read its 51 lines.
 - *Help, trust and the warning (#310)*: the owner to read its 164 lines (the PR lists them); a rescue guards for 5 s, not 8, by the
   spec's own dial; is a warning or two a squadron sector useful or chatter. The Compact floor at full trust is 0.9007 of 0.9.
 - *Honest targeting (#295)*: is the dashed bracket bold enough over a glowing part.
