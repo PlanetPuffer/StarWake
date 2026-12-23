@@ -246,7 +246,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    should fail then, in the rules and the picture alike.
 5. *(Rival flights are built, PRs 1 to 3; the squadron duel, #299.)*
 6. Living capitals: PRs 1, 3 and 4 are built (#282, #283, #306, #322; the Bastion's doors, design §5.4, built in PR #326). PR 2, guns that turn,
-   is built on branch `living-capitals-2`. *(Engine flames are built, #274.)*
+   is built in PR #340. *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (1 to 3 are built, #297, #302 and #311; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
 8. Hangar command (PR 1 is built, #318), PRs 2 and 3, each alone in `world.js` as its spec rules; the radio's PR 6 (built, #316: the radio is complete); the rest of the boss
