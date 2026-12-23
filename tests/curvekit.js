@@ -110,8 +110,19 @@ export const MATE_FIRE = Object.freeze({ rookie: 0.92, regular: 1.05, veteran: 1
  * waveWorth: the tier's), so the two bracket them on every band. The ejection seat, field medic and training add none
  * (training makes a mate a plain tier).
  */
-/** What the model's `mates` flying (tiers, `'+'` for everything bought) weigh on the waves, in veterans (see squadron.js waveWorth). */
-const worthOf = (mates) => waveWorth(mates.map((t) => ({ tier: t.replace('+', '') })));
+/**
+ * A mate who trusts you fully (story.js TRUST), modelled as `'<tier>!'` or `'<tier>+!'`, lands this many times as much:
+ * they come for you once a sector as your hull goes. Measured by tests/tools/aid.mjs fire, seed by seed against the same
+ * flight at no trust, in 1152 pairs (both playable sides, wings of 2, 3 and 4, sectors 4, 8 and 12, the first 90 s of the
+ * waves, your hull taken under a third in every one, so somebody came): x1.00 to x1.05 by the wing's size, each +-0.02;
+ * the highest and a little over.
+ */
+export const TRUST_FIRE = 1.06;
+/** The tier of the model's mate `t`: `'+'` is everything bought, `'!'` full trust. */
+const tierIn = (t) => t.replace(/[+!]/g, '');
+const mateFire = (t) => MATE_FIRE[t.replace('!', '')] * (t.endsWith('!') ? TRUST_FIRE : 1);
+/** What the model's `mates` flying (see tierIn) weigh on the waves, in veterans (see squadron.js waveWorth). */
+const worthOf = (mates) => waveWorth(mates.map((t) => ({ tier: tierIn(t) })));
 /** A mate is beside you this share of the waves: their hull is 1.125 to 3 times a plain wingman's, who lived 0.95 to 1. */
 export const MATE_PRESENCE = 1;
 
@@ -141,10 +152,10 @@ export const PAIRS_FIRE = Object.freeze({
  */
 export function squadronWing(s, count, lift = 0, regulars = false, mates = [], pairs = false) {
   const named = mates.slice(0, count), rest = count - named.length;
-  const share = (who, flying) => (pairs ? PAIRS_FIRE[who.replace('+', '')][flying] : 1);
+  const share = (who, flying) => (pairs ? PAIRS_FIRE[tierIn(who)][flying] : 1);
   const wing = (odds, n, each) => ({ // an arrival of `n` anonymous wingmen beside the mates, at `odds`
     wingmen: odds * (named.length * MATE_PRESENCE + n * WING_PRESENCE),
-    fire: odds * (named.reduce((sum, t) => sum + MATE_FIRE[t] * share(t, named.length + n), 0) + n * each * share('wing', named.length + n)),
+    fire: odds * (named.reduce((sum, t) => sum + mateFire(t) * share(t, named.length + n), 0) + n * each * share('wing', named.length + n)),
   });
   if (rest === 0 || regulars) return wing(1, rest, ELITE_WING_FIRE);
   const halved = eliteOdds(s), kept = eliteOdds(s, lift) - halved;

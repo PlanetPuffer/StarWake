@@ -9,13 +9,14 @@
 // to that enemy's first shot. The hull stops at a tenth. `--helps`: the pilot goes for whoever is on a mate who calls.
 // `fire`: the damage the wing lands in the wave phase's first 90 s at full trust over the same flight at none, seed by
 // seed, each mate's roster its own a seed; the hull goes under a third `--at` seconds in, whatever the pilot does, so one
-// comes for you in every flight: the most trust can add. Run parts of either side by side with --sides and --sectors.
+// comes for you in every flight: the most trust can add; and the damage you take in the seconds they are there. Run parts of either side by side with --sides and --sectors.
 import { parseArgs } from 'node:util';
 import { duelSim } from '../duelkit.js';
 import { flightSim } from '../flightkit.js';
 import { HANDS, shooter, squadronSim } from '../handskit.js';
 import { DT } from '../simkit.js';
 import { SIDE_IDS } from '../../src/sim/sides.js';
+import { TRUST } from '../../src/sim/story.js';
 
 const { values: v, positionals: [mode = 'often'] } = parseArgs({ allowPositionals: true, options: {
   fight: { type: 'string', default: 'squadron' }, hands: { type: 'string', default: 'average' }, helps: { type: 'boolean', default: false },
@@ -94,21 +95,23 @@ function landings(sim, told) {
 /** What the wing lands in the first 90 s of the waves at `trust`, the hull going under a third `--at` seconds in. */
 function landed(side, number, seed, trust) {
   const sim = fight(side, number, seed, trust, HANDS.good.level), fly = shooter(HANDS.good, seed), p = sim.player, own = new Set();
-  let sum = 0, rescues = 0, wave = 0, fell = false;
+  let sum = 0, taken = 0, rescues = 0, wave = 0, fell = 0; // `taken`: by you in the TRUST.guard seconds from the fall
   const mark = landings(sim, (by, damage) => { if (own.has(by)) sum += damage; });
   while (wave < 90 && sim.time < 200 && !sim.cleared) {
     for (const w of sim.wing) own.add(w.id);
     if (sim.phase === 'wave') wave += DT;
     if (!fell && wave >= Number(v.at)) {
       p.dmg.shield = 0;
-      if (p.dmg.hull < p.dmg.hullMax / 3) fell = true;
+      if (p.dmg.hull < p.dmg.hullMax / 3) fell = sim.time;
       else p.dmg.hull = p.dmg.hullMax / 3 + 0.001; // the next hit takes it under
     } else p.dmg.hull = p.dmg.hullMax;
     mark();
+    const had = p.dmg.hull + p.dmg.shield;
     sim.step(DT, fly(sim));
+    if (fell && sim.time - fell <= TRUST.guard) taken += Math.max(0, had - p.dmg.hull - p.dmg.shield);
     for (const ev of sim.drainEvents()) if (ev.type === 'rescue') rescues++;
   }
-  return { sum, rescues };
+  return { sum, taken, rescues };
 }
 
 function fire() {
@@ -121,12 +124,13 @@ function fire() {
   report('all', all);
 }
 
-/** The ratio of the sums, and its standard error over the pairs. */
-function report(what, pairs) {
-  const none = mean(pairs.map((p) => p.none.sum)), ratio = mean(pairs.map((p) => p.full.sum)) / none;
-  const off = pairs.map((p) => (p.full.sum - ratio * p.none.sum) / none), se = Math.sqrt(mean(off.map((x) => x * x)) / Math.max(1, pairs.length - 1));
-  console.log(`${what}: x${ratio.toFixed(4)} +-${se.toFixed(4)} (${pairs.length} pairs, lands ${none.toFixed(0)}, came in ${pairs.filter((p) => p.full.rescues > 0).length})`);
+/** Full trust over none as a ratio of the sums of `k`, with its standard error over the pairs. */
+function over(pairs, k) {
+  const none = mean(pairs.map((p) => p.none[k])), ratio = mean(pairs.map((p) => p.full[k])) / none;
+  const off = pairs.map((p) => (p.full[k] - ratio * p.none[k]) / none), se = Math.sqrt(mean(off.map((x) => x * x)) / Math.max(1, pairs.length - 1));
+  return `x${ratio.toFixed(3)} +-${se.toFixed(3)} (of ${none.toFixed(0)})`;
 }
+const report = (what, pairs) => console.log(`${what}: lands ${over(pairs, 'sum')}, you take ${over(pairs, 'taken')}, ${pairs.length} pairs, came in ${pairs.filter((p) => p.full.rescues > 0).length}`);
 
 if (mode === 'fire') fire();
 else often();

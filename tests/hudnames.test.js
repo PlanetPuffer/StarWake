@@ -68,7 +68,7 @@ test('labels dim with distance, never vanish: full near, the far floor past LABE
 });
 
 test("an ace's marker says ACE and its name; the target bracket names an anonymous elite, not an ace or a pilot (their markers do), and never its kit", () => {
-  assert.equal(aceName({ ace: 'VEX' }), 'ACE VEX');
+  assert.equal(aceName({ ace: 'VEX' }, {}), 'ACE VEX');
   const sim = { enemies: [] };
   const elite = { role: 'strafer', kit: kit('scatter', 'seeker', 'repair') };
   assert.equal(targetLine(elite, sim), 'ELITE STRAFER');

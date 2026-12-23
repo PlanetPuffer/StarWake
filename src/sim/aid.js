@@ -8,6 +8,7 @@ import { GUARD_TIME, preyShip, targetable } from './ai.js';
 import { forwardOf } from './flight.js';
 import { arriving } from './hyperspace.js';
 import { HELP, TRUST, WARN, rescuer, trustAfter, trustOf } from './story.js';
+import { aboutRival } from './voices/facts.js';
 import { homeOf, nerveGone } from './wing.js';
 import { Vector3 } from 'three';
 
@@ -49,10 +50,13 @@ export function createAid(sim, { emit, callout, voices }) {
     if (n !== was) sim.pilotLog[w.mate.id].trust = n;
     return n;
   }
-  /** `ask` (true once it is said, or no longer worth saying) now, or as soon as the air is clear, for `seconds` at most. */
+  /** `ask` (true once it is said, or no longer worth saying) at the end of this step, or as soon as the air is clear, for `seconds` at most. */
   function say(seconds, ask) {
-    if (!ask()) words.push({ until: sim.time + seconds, ask });
+    words.push({ until: sim.time + seconds, ask });
+    asked = -Infinity;
   }
+  /** Mate `w` says `what` of enemy `foe`, by name if they have one; whether it was said. */
+  const speak = (what, w, foe) => Boolean(callout(what, [w], { enemy: foe, ...(foe.pilot ? aboutRival(foe.pilot) : {}) }));
 
   /** Enemy `e` is after you and close behind you. */
   function tailing(e) {
@@ -85,7 +89,7 @@ export function createAid(sim, { emit, callout, voices }) {
       warnAt = sim.time;
       aid.warned = { ship: foe, until: sim.time + WARN.shown };
       emit({ type: 'tailWarned', id: foe.id, by: w.id });
-      say(2, () => !tailing(foe) || !flies(w) || Boolean(callout('warn', [w], { enemy: foe })));
+      say(2, () => !tailing(foe) || !flies(w) || speak('warn', w, foe));
     }
     if (seen || sim.time - warnAt < WARN.every || !reachable()) return;
     const w = lookout();
@@ -110,7 +114,7 @@ export function createAid(sim, { emit, callout, voices }) {
       aid.call = call;
       p.perkUses.called = [...called, w.mate.id];
       emit({ type: 'helpCall', id: w.id, callsign: w.callsign, foe: foe.id });
-      say(HELP.time, () => aid.call !== call || Boolean(callout('help', [w], { enemy: foe })));
+      say(HELP.time, () => aid.call !== call || (sim.time - w.attackedAt <= HELP.fresh && speak('help', w, foe))); // while they are still at it
       return true;
     },
     /** You hit `ship`: a call it was about is answered. */
@@ -121,7 +125,7 @@ export function createAid(sim, { emit, callout, voices }) {
       aid.call = null;
       thanked = { w, until: sim.time + GUARD_TIME };
       emit({ type: 'helped', id: w.id, callsign: w.callsign, trust: move(w, 1) });
-      say(WAIT, () => !flies(w) || Boolean(callout('answered', [w], { enemy: foe })));
+      say(WAIT, () => !flies(w) || speak('answered', w, foe));
     },
     /** Whether `w` is thanking you for an answered call, so need not do it again. */
     thanks: (w) => thanked?.w === w && sim.time <= thanked.until,

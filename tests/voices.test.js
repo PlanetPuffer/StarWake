@@ -34,8 +34,9 @@ test('every line: 60 characters at most with the longest names in it, no "he" or
   }
   assert.equal(new Set(ALL.map((l) => l.text)).size, ALL.length, 'no two alike');
   assert.equal(new Set(ALL.map((l) => l.key)).size, ALL.length, 'no two of one hash (voices/heard.js)');
-  const named = { arrive: ['who'], down: ['who'], rivalIn: ['foe', 'who', 'title'], swear: ['foe', 'who'], finished: ['foe'], rival: ['foe', 'who'], count: ['n'], echoed: ['who'] };
+  const named = { arrive: ['who'], down: ['who'], rivalIn: ['foe', 'who', 'title'], swear: ['foe', 'who'], finished: ['foe'], rival: ['foe', 'who'], count: ['n'], echoed: ['who'], help: ['foe'], warn: ['foe'] };
   for (const { what, text } of ALL) for (const [, k] of text.matchAll(/\{(\w+)\}/g)) assert.ok(named[what]?.includes(k), `${what} knows no {${k}}: ${text}`);
+  for (const l of ALL) if (['help', 'warn'].includes(l.what) && /\{foe\}/.test(l.text)) assert.ok(l.needs.includes('pilot'), `only a named rival has a name: ${l.text}`);
 });
 
 test("every line's voice is one there is, and every fact it asks for is known", () => {
@@ -293,6 +294,16 @@ test('facts of a plain kill: where it was from you, what it was, and how many ar
   const is = (role) => ['fighter', 'gunboatKill', 'sniperKill', 'mineKill', 'rammerKill'].filter((x) => holds(f, x, { enemy: { role } }));
   assert.deepEqual(['dart', 'strafer', 'gunboat', 'sniper', 'minelayer', 'rammer', 'jelly'].map(is), [['fighter'], ['fighter'], ['gunboatKill'], ['sniperKill'], ['mineKill'], ['rammerKill'], []]);
   assert.ok(holds(f, 'eliteKill', { enemy: { kit: {} } }) && !holds(f, 'eliteKill', { enemy: { kit: null } }));
+  assert.ok(holds(f, 'leechKind', { enemy: { role: 'leech' } }) && !holds(f, 'leechKind', { enemy: { role: 'dart' } }));
+  assert.ok(holds(f, 'pilot', { enemy: { pilot: { callsign: 'VISE' } } }) && !holds(f, 'pilot', { enemy: {} }));
+  assert.ok(holds(f, 'gone', { enemy: { alive: false } }) && !holds(f, 'gone', { enemy: { alive: true } }));
+  assert.ok(holds(f, 'calledFor', { unanswered: true }) && !holds(f, 'calledFor', { unanswered: false }));
+  const a = {}, b = {};
+  for (const [target, want] of [[null, false], [a, false], [b, true], [{ friendly: true }, false]]) {
+    p.target = target;
+    assert.equal(holds(f, 'onOther', { enemy: a }), want);
+  }
+  p.target = null;
   w.dmg.hull = 0.4 * w.dmg.hullMax;
   p.dmg.hull = 0.4 * p.dmg.hullMax;
   assert.ok(holds(f, 'hurtBad') && holds(f, 'youHurt'));
