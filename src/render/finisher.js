@@ -1,7 +1,8 @@
-// A raid's finisher, seen (the capital raid design, §4; its rules: sim/finisher.js): the lane of light through the
-// Meridian's three rings, the arcs that crawl round them and the flash across a ring's plane; the columns of flame
+// A capital's finisher, seen (the capital raid design, §4 and §6; its rules: sim/finisher.js): the lane of light through
+// the Meridian's three rings, the arcs that crawl round them and the flash across a ring's plane; the columns of flame
 // round the Bastion's forge, with fires burning round its head; and a shell of light on each coupling or the forge, so
-// what to hit is plain. The lane and the arcs fade as you near them, so the light ahead never hides what you shoot.
+// what to hit is plain. The lane and the arcs fade as you near them, so the light ahead never hides what you shoot. On
+// one not yours to take (your own capital falling, or its foe's last shells landing) only the arcs show.
 // Five meshes, a draw each, built with the view (so compiled with it) and hidden while there is nothing to show; nothing
 // is made after.
 import * as THREE from 'three';
@@ -229,7 +230,7 @@ export function createFinisherView(sim, root) {
     },
     sync(dt, eye) {
       const f = sim.finisher;
-      const on = Boolean(f) && !f.over;
+      const on = Boolean(f) && (!f.over || f.over === 'guns'), open = on && f.flown && !f.over; // yours to take
       ship.visible = on;
       halos.visible = on;
       if (!on) return;
@@ -239,12 +240,13 @@ export function createFinisherView(sim, root) {
       ship.quaternion.copy(cap.flight.quaternion);
       back.copy(ship.quaternion).invert();
       local.copy(eye ?? ship.position).sub(ship.position).applyQuaternion(back);
-      lane.visible = arcs.visible = rings;
-      columns.visible = f.kind === 'forge';
+      arcs.visible = rings;
+      lane.visible = rings && open;
+      columns.visible = f.kind === 'forge' && open;
       flashLeft = Math.max(0, flashLeft - dt);
       flash.visible = rings && flashLeft > 0;
       if (rings) {
-        lightLane();
+        if (open) lightLane();
         arcClock -= dt;
         if (arcClock <= 0) {
           arcClock = ARC_EVERY;
@@ -255,7 +257,7 @@ export function createFinisherView(sim, root) {
           flash.scale.setScalar(RINGS[flashRing].inner);
           flash.material.opacity = 0.22 * (flashLeft / FLASH_TIME);
         }
-      } else if (f.kind === 'forge') {
+      } else if (columns.visible) {
         columns.material.uniforms.uTime.value = time;
         COLUMNS.forEach(([x, z], i) => {
           const state = columnState(i, f.time), wide = state === 'fire' ? COLUMN.radius : state === 'glow' ? COLUMN.radius * 0.3 : 0;

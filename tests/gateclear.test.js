@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, GATE_AHEAD, GATE_CLEAR, GATE_RADIUS, createSim } from '../src/sim/world.js';
-import { CORE_HP, coreOf } from '../src/sim/capitalfight.js';
+import { coreOf } from '../src/sim/capitalfight.js';
 import { BREAKUP_TIME } from '../src/sim/capitalbreak.js';
 import { HULK_LIFE } from '../src/sim/wreck.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
@@ -61,8 +61,7 @@ test("a rival capital downed as you face its core: the gate opens clear of its h
     const core = coreOf(theirs, new Vector3()), above = hullPoint(theirs, new Vector3(...theirs.plan.core).add(new Vector3(0, GATE_AHEAD, 0)), new Vector3());
     aim(sim, above, core); // the core where the gate looks first
     assert.ok(hullGap(theirs, ahead(sim)) < GATE_RADIUS + GATE_CLEAR, `seed ${seed}: no room ahead, by its hull`);
-    const pos = hullPoint(theirs, new Vector3(...theirs.plan.core).add(new Vector3(0, 130, 0)), new Vector3());
-    sim.projectiles.spawn({ pos, vel: new Vector3(0, -900, 0).applyQuaternion(theirs.flight.quaternion), damage: CORE_HP, owner: 'player', life: 1, radius: 0.6 });
+    theirs.fall.finish();
     let down = false;
     assert.ok(fly(sim, 5, (e) => {
       if (e.type === 'capitalDown' && e.id === theirs.id) down = e.by === 'player';

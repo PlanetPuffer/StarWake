@@ -2,7 +2,7 @@
 // a solid hull of simple solids (its plan's, see gen/capitalplan.js and boss.js hullOf) that ships are pushed out of
 // and shots stop on, crawling along a slow line and turning very slowly. It is not an enemy: nothing targets, hunts
 // or hurts it, and it has no health, unless it is armed with a hull bar for a fleet battle, when another capital's
-// guns and the player's fire on its exposed core do (see capitalfight.js). It jumps in from hyperspace over
+// guns bring it down and its finisher ends it (see capitalfight.js and finisher.js). It jumps in from hyperspace over
 // CAPITAL_ARRIVAL, longer than a boss for its size, and until it has arrived nothing touches it (the hyperspace
 // rule). It draws from no stream.
 // Pure but for the ship it is handed: the world steps it and collides with it.
@@ -15,7 +15,7 @@ import { doorsHull } from './capitaldoors.js';
 import { CRIPPLED_ROLL, DRIFT_DRAG, SECTION_ROLL_RATE, SECTION_SLOW } from './capitalraid.js';
 import { CAPITAL_KEEP, bodiesNear, bodyClearance, bodyGap, holdClear } from './bodyclear.js';
 import { work } from './work.js';
-import { breakupDrift } from './capitalbreak.js';
+import { breakupDrift, fallDrift } from './capitalbreak.js';
 import { driftLeft } from './wreck.js';
 
 export const CAPITAL_SPEED = FLIGHT_DEFAULTS.maxSpeed / 10; // a tenth of the player's cruise
@@ -90,6 +90,7 @@ export function createCapital(id, plan, position, quaternion, side = plan.side) 
     shields: new Set(), silent: new Set(), fallen: new Set(), engaged: null, roll: 0,
     crippled: false, // with its parts (see the world's armParts): crippled, it drifts and rolls, its guns silent
     holding: false,  // its finisher open (see finisher.js): it holds still
+    fall: null,      // in a fight between two, that finisher, from its core exposed till it breaks up (see the world's stepCapitals)
     flight: { position: position.clone(), quaternion: quaternion.clone(), velocity: new Vector3() },
     arrival: CAPITAL_ARRIVAL,
     grind: 0, // seconds to its next sweep for rocks (see CAPITAL_GRIND)
@@ -145,10 +146,11 @@ export function clearBroadside(flight, places, bodies) {
 
 /**
  * How far past its reach capital `cap` may yet drift with no say in it: breaking up, its sections' spread (see
- * capitalbreak.js breakupDrift); crippled, its way spent against DRIFT_DRAG; under way, none (it steers).
+ * capitalbreak.js breakupDrift); its core exposed, that to come (fallDrift); crippled, its way spent against DRIFT_DRAG; under way, none (it steers).
  */
 export function capitalDrift(cap) {
   if (cap.finishedBy) return breakupDrift(cap);
+  if (cap.core) return fallDrift(cap);
   return cap.crippled ? driftLeft(cap.flight.velocity.length(), DRIFT_DRAG) : 0;
 }
 

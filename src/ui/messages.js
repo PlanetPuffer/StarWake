@@ -439,15 +439,10 @@ function fightNews(ev, sim) {
   return null;
 }
 
-/** A capital's core exposed: the centre's once a battle, the other's after it as news. */
+/** Your capital's core exposed: the centre's. The rival's says what to do about it instead (see 'finisherOpen'), and this as news. */
 function coreCard(ev, sim) {
-  const mine = ours(sim.capitals.find((c) => c.id === ev.id), sim);
-  return {
-    centre: turning('CORE EXPOSED', {
-      once: 'core', style: 'danger', under: mine ? 'Ours · your capital is going down' : 'Theirs · fire into it to finish',
-      lost: news(mine ? 'bad' : 'good', mine ? 'OUR CORE IS EXPOSED' : 'THEIR CORE IS EXPOSED', { ends: true }),
-    }),
-  };
+  if (!ours(sim.capitals.find((c) => c.id === ev.id), sim)) return { news: news('good', 'THEIR CORE IS EXPOSED', { ends: true }) };
+  return { centre: turning('CORE EXPOSED', { style: 'danger', under: 'Ours · your capital is going down', lost: news('bad', 'OUR CORE IS EXPOSED', { ends: true }) }) };
 }
 
 /** A fleet's last twelve let go (see commander.js): the centre's once a battle, saying whose, the other fleet's after it as news. */

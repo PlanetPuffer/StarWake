@@ -1974,7 +1974,7 @@ const READ_FIGHT = ({ side, sector }) => {
   ];
 };
 
-/** A fleet battle's capitals hurt, yours with a fifth of its parts down, then the rival's beaten: burning, its core exposed and its pods streaming, breaking up, split, and its pods flying on. */
+/** A fleet battle's capitals hurt, yours with a fifth of its parts down, then the rival's beaten: burning, its core exposed, its shields gone and its pods streaming, your capital's last shells crossing and landing on it, breaking up, split, and its pods flying on. */
 const CAPITAL_FALL = ({ side, sector }) => {
   const rival = side === 'compact' ? 'hegemony' : 'compact';
   const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival } });
@@ -1986,10 +1986,22 @@ const CAPITAL_FALL = ({ side, sector }) => {
     { call: `(() => { const cap = starwake.sim.capitals.find((c) => c.side === starwake.sim.ship.side); for (const [i, p] of cap.parts.entries()) if (i % 5 === 0) p.alive = false; return 'ours hit'; })()` },
     PASS(10), STAND('ours.clone().add(ours.clone().sub(theirs).normalize().multiplyScalar(-430)).add(new V(0, 200, -140))', 'ours'), { shot: '0-ours-burning' },
     BREAK_IN(rival === 'compact' ? 'emitter' : 'terracegun', 0), BREAK_IN('firenode', 0), PASS(9), beside, { shot: '1-burning' },
-    BAR_AT('theirs', 0), { call: `(() => { const cap = starwake.sim.capitals.find((c) => c.side !== starwake.sim.ship.side); cap.core ??= { hp: 400, left: 20, foe: -1 }; return 'core exposed'; })()` },
+    BAR_AT('theirs', 0), { call: `(() => { const cap = starwake.sim.capitals.find((c) => c.side !== starwake.sim.ship.side); cap.core ??= { left: 30, foe: starwake.sim.capitals.find((c) => c !== cap).id }; return 'core exposed'; })()` },
     PASS(4), beside, { shot: '2-falling' }, PASS(8), beside, { shot: '3-dark' },
-    { call: `(() => { starwake.sim.capitals.find((c) => c.core).core.left = 0; return 'finished'; })()` },
-    PASS(3.5), { shot: '4-breaking' }, PASS(3), { shot: '5-split' }, PASS(2.5), { shot: '6-pods-on' },
+    { call: `(() => { starwake.sim.capitals.find((c) => c.core).core.left = 3.05; return 'the last shells'; })()` },
+    PASS(2), { shot: '4-last-shells' }, PASS(2), beside, { shot: '5-landing' }, PASS(3), { shot: '6-breaking' }, PASS(4), { shot: '7-split' }, PASS(2.5), { shot: '8-pods-on' },
+  ];
+};
+
+/** A fleet battle's finisher taken: the rival's bar down with none of its sections, as FINISHER_SHOTS flies a raid's. */
+const BATTLE_FINISHER = ({ side, sector }) => {
+  const rival = side === 'compact' ? 'hegemony' : 'compact';
+  const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival } });
+  return [
+    ...launchRun(side, sector), ...invincible,
+    { call: JUMP(sector, changes, `true`) },
+    PASS(20, '!sim.opening'), PASS(12), BAR_AT('theirs', 0), PASS(40, 'sim.finisher?.flown'),
+    ...FINISHER_SHOTS(rival === 'compact' ? 'meridian' : 'bastion'),
   ];
 };
 
@@ -2701,7 +2713,7 @@ export const SCENARIOS = {
     steps: (o) => [...launchRun('hegemony', o.sector), ...invincible, ...OWN_CAPITAL('hegemony'), ...DOOR_SHOTS],
   },
   'capital-fall': {
-    describe: "a fleet battle's capitals burning, yours first, then the rival's falling: its core exposed and its escape pods streaming, going dark, breaking up, split, the pods flying on (--side compact: the Bastion, hegemony: the Meridian; --sector 8)",
+    describe: "a fleet battle's capitals burning, yours first, then the rival's falling: its core exposed and its escape pods streaming, going dark, the last shells crossing and landing, breaking up, split, the pods flying on (--side compact: the Bastion, hegemony: the Meridian; --sector 8)",
     steps: CAPITAL_FALL,
   },
   readfight: {
@@ -3453,6 +3465,10 @@ export const SCENARIOS = {
   'raid-look': {
     describe: "a raided capital with a fallen, an opened and a shut section, 500 off both flanks and nearer, then shots turned away (--side compact: the Bastion, hegemony: the Meridian)",
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...RAID(side), ...LOOK_SHOTS],
+  },
+  'battle-finisher': {
+    describe: "a fleet battle's finisher taken, from its core exposed to the break-up (--sector 8, or later; --side compact: the Bastion's forge, hegemony: the Meridian's ring run), the HUD on",
+    steps: BATTLE_FINISHER,
   },
   'raid-finisher': {
     describe: "a capital raid's finisher from opening to the break-up (--side compact: the Bastion's forge, hegemony: the Meridian's ring run), the HUD on",

@@ -87,7 +87,7 @@ test('the end is said plainly: won as the sector clears, with the pay and whethe
 test('your capital fallen: the phase line points to the warp hole; its marker says WARP HOLE; the crippled clear says half', () => {
   assert.equal(phaseLabel({ phase: 'battle', battleOver: 'lost' }), 'LEAVE BY THE WARP HOLE');
   assert.equal(phaseLabel({ phase: 'battle', battleOver: null }), 'BREAK ITS DEFENCES');
-  assert.equal(phaseLabel({ phase: 'battle', battleOver: null, battleStatus: () => ({ theirs: { core: 12 } }) }), 'FINISH ITS CORE', 'its core exposed');
+  assert.equal(phaseLabel({ phase: 'battle', battleOver: null, battleStatus: () => ({ theirs: { core: 0 } }) }), 'YOUR GUNS FINISH IT', 'its core exposed, no longer yours to take (what is: battlefinisher.test.js)');
   assert.equal(phaseLabel({ phase: 'gate', gate: { hole: true } }), 'WARP HOLE OPEN');
   assert.equal(phaseLabel({ phase: 'gate', gate: { hole: false } }), 'GATE OPEN');
   assert.equal(gateText(399.6, true), 'WARP HOLE 400');
@@ -219,11 +219,11 @@ test('a part falling is news, joined: a section opened, its guns silenced, dark,
   assert.equal(board.news.at(-1).text, 'WE LOST 2 ENGINES');
 });
 
-test('the centre says three things in a whole battle, each once, and then only how it ended; the news keeps to about six a minute', (t) => {
+test('the centre says three things in a whole battle, each once, the last what to do about the core that is exposed, and then only how it ended; the news keeps to about six a minute', (t) => {
   for (const [side, rival, breaks] of [['compact', 'hegemony', 0], ['hegemony', 'compact', 0], ['compact', 'hegemony', 6], ['hegemony', 'compact', 6]]) {
     const sim = battleSector({ side, rival });
     const { cards, lines, ours, theirs } = readWhole(sim, { breaks });
-    const minutes = sim.time / 60, told = ['THE FLEETS CLOSE', 'RESERVES OUT', 'CORE EXPOSED'];
+    const minutes = sim.time / 60, told = ['THE FLEETS CLOSE', 'RESERVES OUT', ours.hullBar.hp <= 0 ? 'CORE EXPOSED' : theirs.design === 'bastion' ? 'FORGE OPEN' : 'RINGS OVERLOAD'];
     assert.ok(ours.hullBar.hp <= 0 || theirs.hullBar.hp <= 0, 'fought to the end');
     assert.deepEqual(cards.filter((c) => !['SECTOR CLEAR', 'BATTLE LOST'].includes(c)), told);
     t.diagnostic(`${side}: ${cards.join(', ')}; ${lines.length} news lines in ${minutes.toFixed(1)} min`);

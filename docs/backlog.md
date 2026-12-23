@@ -641,9 +641,7 @@ it), and add new deferred findings here in the PR that defers them.
   nearby ships, and have sections grind rocks as a capital does, if the set piece should be dangerous.
 - A capital's shells still in flight vanish if it breaks up (in practice its guns fall silent at its core's exposure,
   five seconds or more before it splits).
-- An exposed or breaking capital crawls on, turning only at the arena's edge; it never drifts or lists.
-- The Meridian's middle ring shields its core from straight abeam: the player must come in at a slant or through the
-  ring's gap. PR 3's HUD should mark the core when it is exposed.
+- An exposed or breaking capital holds still where it is; it never drifts or lists.
 - A third copy of `randomUnit` (in `src/sim/capitalbreak.js`, beside `world.js`'s and `ai.js`'s): move one shared
   copy into `src/core/rng.js`.
 - A section's detail is the quality setting's as it breaks off, as a capital's hull is as it first appears.
@@ -1050,8 +1048,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 - The rank tilt is measured over six seeds; one seed's margin swings by up to a tenth of a bar, so the bound holds on
   the mean only. `tests/battlemodel.test.js` flies 22 whole battles, the suite's slowest file.
-- Your capital's guns finish an exposed enemy core after `CORE_WINDOW` whoever is near: PR 4 pays the finishing bonus,
-  and should say on the HUD when the window is closing.
 - Two capitals still drift about 1,200 over a battle (`HOLD_PACE`); the far one ends about 1,800 from the centre of a
   2,600 arena. A longer battle can reach the edge's turn-back, which turns the capital off its beam and silences its
   guns for a while. A battle-specific station-keeping rule would end it.

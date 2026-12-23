@@ -8,26 +8,19 @@ import { PACK_SOURCE } from '../src/sim/pack.js';
 import { DEAF_TIME, FLEET_OUT, FLEET_OUT_MOST, GROUP_EVERY, TURN_TIME } from '../src/sim/fleetjobs.js';
 import { HUNT_PARTS, LAST_BAYS, LOOK_EVERY, SEE_LATE } from '../src/sim/commander.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
-import { CORE_HP } from '../src/sim/capitalfight.js';
 import { behindDoor } from '../src/sim/capitalraid.js';
 import { doorShut } from '../src/sim/capitaldoors.js';
 import { hullPoint } from '../src/sim/boss.js';
 import { DT, controls } from './simkit.js';
 import { battleSector, capitalsOf, fleetOf, fly, launched } from './battlekit.js';
 import { matesAt } from './handskit.js';
-import { breakPart } from './capitalkit.js';
+import { breakPart, shootFinisher } from './capitalkit.js';
 import { approach, flyIn } from './landingkit.js';
 import { LAUNCH_GUARD, bayModel, holdsAboard, takesIn } from '../src/sim/landing.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { POINTS, WING_SHARE } from '../src/sim/world.js';
 import { messageFor } from '../src/ui/messages.js';
-
-/** A shot of yours down onto capital `cap`'s core, hard enough to finish it (as tests/benchkit.js capitalExchange's). */
-const coreShot = (sim, cap) => {
-  const from = new Vector3(...cap.plan.core).add(new Vector3(0, 130, 0)), vel = new Vector3(0, -900, 0).applyQuaternion(cap.flight.quaternion);
-  sim.projectiles.spawn({ pos: hullPoint(cap, from, new Vector3()), vel, damage: CORE_HP, owner: 'player', life: 1, radius: 0.6 });
-};
 
 const opened = (options) => {
   const sim = battleSector(options);
@@ -150,7 +143,7 @@ test("a capital jumping in carries you aboard: only one fallen (its bar down, it
   assert.ok(ours.arrival > 0 && sim.player.landing, 'aboard while it jumps in');
   assert.equal(takesIn(ours, 'compact'), false, 'no one lands on a capital still jumping in');
   assert.equal(holdsAboard(ours, 'compact'), true);
-  ours.core = { hp: CORE_HP, left: 20, foe: -1 }; // its bar down (see capitalfight.js)
+  ours.core = { left: 20, foe: -1 }; // its bar down (see capitalfight.js)
   assert.equal(holdsAboard(ours, 'compact'), false);
 });
 
@@ -515,20 +508,6 @@ const barDown = (sim, cap) => {
   assert.ok(fly(sim, 60, () => cap.core !== undefined && cap.core !== null), 'its core lies exposed');
 };
 
-test("your fire on your own capital's exposed core does nothing: only the rival's is yours to finish", () => {
-  const sim = opened();
-  const { ours } = capitalsOf(sim);
-  barDown(sim, ours);
-  const hp = ours.core.hp;
-  let hit = false;
-  fly(sim, 0.5, (e) => { if (e.type === 'coreHit') hit = true; }, () => {
-    coreShot(sim, ours);
-    return controls(sim);
-  });
-  assert.equal(hit, false);
-  assert.equal(ours.core.hp, hp);
-});
-
 test("a capital whose bar is down launches no more and takes none in: its fighters making for a bay turn back to the fight", () => {
   const sim = opened();
   const { theirs } = capitalsOf(sim);
@@ -566,7 +545,7 @@ test('the battle is won as the rival capital breaks up: its fighters scatter and
   let over = null, out = 0, cleared = false, partsScored = 0;
   fly(sim, 60, (e) => {
     if (e.type === 'coreExposed' && e.id === theirs.id) {
-      coreShot(sim, theirs);
+      shootFinisher(sim, theirs);
     }
     if (e.type === 'battleOver') over = e;
     if (e.type === 'fleetOut') out++;

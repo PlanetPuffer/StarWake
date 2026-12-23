@@ -12,10 +12,9 @@ import { alarmed } from './capitalkit.js';
 import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { broadside } from '../src/sim/capital.js';
-import { BROADSIDE_DAMAGE, CAPITAL_HULL, CORE_HP } from '../src/sim/capitalfight.js';
+import { BROADSIDE_DAMAGE, CAPITAL_HULL } from '../src/sim/capitalfight.js';
 import { CAPITALS } from '../src/sim/capitalraid.js';
 import { forwardOf } from '../src/sim/flight.js';
-import { hullPoint } from '../src/sim/boss.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { DT } from './simkit.js';
 import { pilot } from './bosskit.js';
@@ -180,7 +179,7 @@ export function citySurface({ seed = 8, seconds = 8 } = {}) {
  * Compact's Meridian or the Hegemony's Bastion) broadside 250 ahead of the player (about 50 clear of its widest flank)
  * and the other side's flank to flank with it 1,100 beyond, both with hull bars, trading broadsides, the player
  * fighting the waves round and along the nearer's hull. With `breakUp`, the nearer's bar is down to one broadside, and
- * once its core is exposed the player's shot from above finishes it: the sector is then timed through its blasts and
+ * once its core is exposed its finisher is taken: the sector is then timed through its blasts and
  * its sections drifting. With `capitals` false: the same sector without them.
  */
 export function capitalExchange({ seed = 7, breakUp = false, capitals = true, near: side = 'compact' } = {}) {
@@ -199,13 +198,7 @@ export function capitalExchange({ seed = 7, breakUp = false, capitals = true, ne
   }
   if (breakUp) {
     if (!near.core) throw new Error('its core was not exposed');
-    const vel = new Vector3(0, -900, 0).applyQuaternion(near.flight.quaternion), from = new Vector3(...near.plan.core).add(new Vector3(0, 130, 0)); // down onto its core
-    sim.projectiles.spawn({ pos: hullPoint(near, from, new Vector3()), vel, damage: CORE_HP, owner: 'player', life: 1, radius: 0.6 });
-    for (let i = 0; i < 0.2 / DT; i++) {
-      sim.step(DT, pilot(sim));
-      sim.drainEvents();
-    }
-    if (near.finishedBy !== 'player') throw new Error('its core was not finished');
+    near.fall.finish();
   }
   return sim;
 }

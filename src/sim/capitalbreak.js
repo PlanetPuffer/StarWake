@@ -1,5 +1,6 @@
 // A capital ship breaking up (see capitalfight.js and the fleet battles design, PR 2): a set piece at its scale, on
-// the wreck system. Over BREAKUP_TIME a chain of blasts runs from its core out toward both ends; then its hull splits
+// the wreck system. Over BREAKUP_TIME a chain of blasts runs from its core out toward both ends, or down
+// its length after its finisher (chaseBlasts); then its hull splits
 // into the wreck system's cut for a capital (WRECK_CHUNKS.capital cells along its length, see wreck.js cutSeeds), each
 // solid of its plan going to the cell whose seed is nearest its centre. Each section keeps its solids, so it is solid
 // as it is drawn: ships are pushed out of it, shots stop on it and NPCs steer round it, as a capital's hull. Sections
@@ -16,6 +17,7 @@ export const BREAKUP_BLASTS = 10;   // the blasts, the first at its core
 export const SECTION_KICK = 6;      // u/s a section flies off at, away from the ship's middle (plus its momentum)…
 export const SECTION_DRAG = 0.03;   // …slowing by this (per second): a few hundred apart by the time they go
 export const SECTION_SPIN = [0.01, 0.04]; // rad/s a section tumbles at
+export const TEAR_SPEED = 14;       // u/s a ring torn loose slides along the hull at (see finisher.js)
 
 const _p = new Vector3();
 const _turn = new Quaternion();
@@ -105,6 +107,9 @@ export function breakupDrift(cap) {
   const speed = cap.flight.velocity.length();
   return speed * Math.max(0, BREAKUP_TIME - (cap.breakup?.t ?? 0)) + driftLeft(SECTION_KICK + HULK_MOMENTUM * speed, SECTION_DRAG, HULK_LIFE.capital);
 }
+
+/** How far past its reach capital `cap`, its core exposed, may yet spread: its break-up, and before it any rings torn loose. */
+export const fallDrift = (cap) => Math.max(breakupDrift(cap), cap.plan.rings.length ? driftLeft(TEAR_SPEED, SECTION_DRAG, HULK_LIFE.capital) : 0);
 
 /** How far section `s` may yet drift past its reach, its way spent against SECTION_DRAG over the life it has left. */
 export const sectionDrift = (s) => driftLeft(s.flight.velocity.length(), SECTION_DRAG, s.life);
