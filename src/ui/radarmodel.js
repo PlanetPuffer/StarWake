@@ -82,7 +82,7 @@ export function radarBlips(sim, me, incoming, out) {
     if (!e.alive || riding(e) || e === sim.boss || e === courier || (e.hidden && !scanning)) continue;
     const mark = markOf(e, sim);
     const own = mark === null; // the boss's part or shard, or a ground target: in its flame (a dome's generator in the dome's colour)
-    const shape = own ? (e.grounded ? 'square' : 'dot') : mark.shape;
+    const shape = e.grounded ? 'square' : own ? 'dot' : mark.shape;
     if (!add(e.flight.position, shape, own ? (powers(sim, e) ? DOME_COLOR : e.palette.glow) : mark.color, false, e.hidden, !own && Boolean(e.kit), e === sim.aid?.warned?.ship)) return n;
   }
   for (const w of sim.wing) {

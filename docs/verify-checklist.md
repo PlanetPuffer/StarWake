@@ -294,6 +294,12 @@ so no frame-rate reading means anything. The items below stay unticked for the o
   - [ ] The three skies (the seed picks one: violet, deep green, green over violet): dusky, not garish? The thinner
         haze: do the stalk groves read at distance, and does the fog's far edge stay soft (it now starts at 800)?
   - [ ] The frame rate on the alien world at High and Low against lava's (one more noise per ground pixel there only).
+- **A Bloom pilot's own ground (Bloom descent spec PR 2).** Seen by Claude only as stills (`npm run shot -- home-ground`),
+  High and Low, both navies. As a Bloom pilot, the sector debug key until `HOME DEFENCE`, then L:
+  - [ ] A dropship's way down: does it read as a landing, and is there time to catch it before it sets its guns down?
+  - [ ] The burner's sound near and far (never listened to), and its flames and spreading fire in motion.
+  - [ ] The clock by hand: is the ground lost too soon, or never in danger, with no brood and with four?
+  - [ ] The markers with two landings and four nests in view: is it clear which nest to go to?
 - [ ] Creatures going for rival ships (rare by design until Bloom space lands: they prefer you strongly).
 - [ ] The rider (Tab+E, a gunboat beyond it): its look (claws, veins, lime light) and its slow throb while it holds
       a ship; the gunboat going limp, turning on you, and overgrown after 15 s (the refit); shooting the rider off.

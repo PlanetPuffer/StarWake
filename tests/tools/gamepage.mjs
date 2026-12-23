@@ -301,6 +301,19 @@ export const SCENES = {
   cityday: `${SURFACE('city', 60)} chord('KeyL'); sw.advance(1 / 60);`, // the next palette: by day (the city scenes' own is a night one)
   dome: SURFACE('city', 0, `{ const d = sw.sim.domes[0]; ${FACE('{ x: d.center.x, y: d.center.y + d.radius * 0.2, z: d.center.z }', '{ x: d.center.x + 400, y: d.center.y + d.radius * 0.2, z: d.center.z }')} }`), // a shield dome round the view
   alien: SURFACE('alien', 60),
+  homeground: `sw.progress.side = 'bloom'; sw.run.side = 'bloom';
+    if (!sw.jumpToSector(9, { planet: true, twist: null, battle: null, capital: null, territory: { kind: 'yours', sides: ['hegemony'] }, mix: { kind: 'squadron', role: 'defence', wing: 0 }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('jumpToSector refused');
+    for (let i = 0; i < 2 && !sw.sim.landing; i++) key('KeyL');
+    if (!sw.sim.landing) throw new Error('no landing force');
+    sw.sim.invincible = true;
+    { // a Bloom pilot's own ground with every landing down and unanswered: its burners' fires over most of the view
+      const s = sw.sim, f = s.player.flight;
+      for (let t = 0; t < 110; t++) { f.position.set(0, s.terrain.surfaceAt(0, 0) + 600, 900); f.velocity.set(0, 0, 0); for (const e of s.enemies) if (e.nest) e.dmg.hull = e.dmg.hullMax; sw.advance(1); }
+      const b = s.enemies.find((e) => e.alive && e.role === 'burner');
+      if (!b) throw new Error('no burner stands');
+      const p = b.flight.position;
+      ${FACE('{ x: p.x + 190, y: s.terrain.surfaceAt(p.x + 190, p.z + 190) + 130, z: p.z + 190 }', '{ x: p.x, y: p.y, z: p.z }')}
+    }`,
   warp: `${SPACE('belt', 2)} sw.warpToRoute(); sw.advance(2);`, // last: its keys are the route screen's
 };
 
