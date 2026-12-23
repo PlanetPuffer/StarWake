@@ -8,7 +8,7 @@ import { BROOD_SIZE, STAGES } from '../src/sim/brood.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { fillTerritory } from '../src/sim/territory.js';
-import { LAST, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, holdsShapes, pilot, rankFor, sectorCredits, sectorWaves } from './curvekit.js';
+import { GEAR_FITS, LAST, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, holdsShapes, pilot, rankFor, sectorCredits, sectorWaves } from './curvekit.js';
 
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
 const boss = sectors.map((s) => bossSoak(s));
@@ -42,6 +42,24 @@ for (const held of HELD) {
     test(`the bands hold with ${ability} and any brood in ${name(held)}`, () => {
       const fit = { ability }, lift = rankPerks(rankFor([ability])).allyElites;
       const stock = pilot(1, 1, 'bloom', 'pulse', fit), maxed = pilot(5, 1, 'bloom', 'pulse', fit), gunned = pilot(5, 5, 'bloom', 'pulse', fit);
+      for (const brood of MIXES) {
+        const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, false, [], brood), maxed: armedCost(s, maxed, h, lift, false, [], brood) }));
+        try {
+          holdsShapes(shaped(held), armedCost(12, gunned, held, lift, false, [], brood), shaped(finaleOf(held)), armedCost(12, gunned, finaleOf(held), lift, false, [], brood), ref);
+        } catch (e) {
+          e.message = `${brood.join(' ')}: ${e.message}`;
+          throw e;
+        }
+      }
+    });
+  }
+}
+
+for (const held of HELD) {
+  for (const [primary, fit] of GEAR_FITS.bloom) {
+    test(`the bands hold with ${[primary, fit.shield, fit.secondary].filter(Boolean).join(' + ')} and any brood in ${name(held)}`, () => {
+      const lift = rankPerks(rankFor([primary, fit.shield, fit.secondary].filter(Boolean))).allyElites;
+      const stock = pilot(1, 1, 'bloom', primary, fit), maxed = pilot(5, 1, 'bloom', primary, fit), gunned = pilot(5, 5, 'bloom', primary, fit);
       for (const brood of MIXES) {
         const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, lift, false, [], brood), maxed: armedCost(s, maxed, h, lift, false, [], brood) }));
         try {

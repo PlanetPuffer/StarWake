@@ -947,10 +947,18 @@ export function sectorOptions(run, { biome = null } = {}) {
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war),
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed).map((m) => trusting(m, run.war.met)),
       radio: airOf(run),
-      brood: run.brood ? sectorBrood(run.brood.members, run.brood.slots) : null,
+      // A capital raid is flown solo: the brood stays out of it, as a squadron does.
+      brood: run.brood && !run.capital ? sectorBrood(run.brood.members, run.brood.slots) : null,
     },
     surface,
   };
+}
+
+/** The run's brood as it banks, each creature picked as the Brood page has it now (it may have changed since the launch). */
+function bankBrood(run, sim, progress) {
+  if (!run.brood) return progress.brood;
+  const banked = mergeBrood(settled(run.brood, sim, sim.cleared).members, progress.shipSeed);
+  return banked.map((m) => ({ ...m, picked: progress.brood?.find((x) => x.id === m.id)?.picked ?? m.picked }));
 }
 
 /** The run's brood after what `sim` did with it, and at a sector's end (`ends`) its feeding and regrowing. */
@@ -1175,7 +1183,7 @@ export function endRun(run, sim, progress) {
     progress: {
       ...progress, credits: progress.credits + credits, best, war: war.war,
       // The brood as the run leaves it: only a cleared sector feeds it and counts toward a regrowth.
-      brood: run.brood ? mergeBrood(settled(run.brood, sim, sim.cleared).members, progress.shipSeed) : progress.brood,
+      brood: bankBrood(run, sim, progress),
       stock: bankStock(progress.stock, run.took, sim.player.consumables, addCounts(run.stowed, sim.stowed)),
       defeated: addCounts(progress.defeated, addCounts(run.defeated, sim.defeated)),
       elites: addCounts(progress.elites, addCounts(run.elites, sim.elites)),

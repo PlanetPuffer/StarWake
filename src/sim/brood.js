@@ -25,8 +25,8 @@ export const STAGE_FIRE = Object.freeze({ hatchling: 0.75, grown: 1, elder: 1.25
 export const KIND_HULL = Object.freeze({ skimmer: 0.8, veilwing: 1.2, needlefin: 0.6 });
 export const STAGE_HULL = Object.freeze({ hatchling: 0.8, grown: 1, elder: 1.2 });
 /** How much larger a sector's waves are with this many creatures flying (measured: see tests/broodbands.test.js). */
-export const BROOD_WAVE = Object.freeze([0, 0.096, 0.2, 0.26]);
-/** An enemy takes a creature for its quarry only from this many times nearer than you, or another ship of your side. */
+export const BROOD_WAVE = Object.freeze([0, 0.096, 0.2, 0.275]);
+/** An enemy counts its distance to a creature this many times over (see ai.js pickQuarry), so it takes you, or a ship of your side, long before. */
 export const BROOD_SHY = 6;
 
 export const stageOf = (m) => (m.xp >= STAGE_FOOD.elder ? 'elder' : m.xp >= STAGE_FOOD.grown ? 'grown' : 'hatchling');

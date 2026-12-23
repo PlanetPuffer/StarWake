@@ -4829,7 +4829,7 @@ export function createSim({
       if (hunter) noteKill(hunter, sim);
       if (mate) sim.pilotLog[mate.id].kills++;
       fleetKill = fleetShot || Boolean(hunter?.brood); // a brood's kill pays in full, as a squadron's
-      if (ship !== player && !ship.wing) brood?.wreck(ship.flight.position, hunter?.brood ? source : -1);
+      if (ship !== player && !ship.wing && !ship.friendly) brood?.wreck(ship.flight.position, hunter?.brood ? source : -1);
       // Who did it, for a named pilot's deeds (memory.js): the other side's named pilot, or you; a turret or a rock, nobody.
       const who = !ship.pilot ? null : ship.mate ? pilotShips.get(source)?.id : by === 'player' ? 'you' : mate?.id;
       destroy(ship, by, killer, r.hullDamage / ship.dmg.hullMax, who ? { who, ...blowAt(sim.sector, kind) } : null);

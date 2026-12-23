@@ -149,8 +149,15 @@ Semver: minor each.
 - **How you get three (§2).** Only the first skimmer was free and the rest came with seeds, which are PR 3. Until
   then a brood starts with one of each kind, two picked. The 4th and 5th members wait for seeds.
 - **Food (§3).** `TIER_XP`'s thresholds (4, 12), fed once a sector flown alive and twice if it ate there (a kill of
-  its own, or a wreck within 300 while it had nothing else to chase). Food per kill would have made an elder in one
-  sector.
+  its own, or an enemy's wreck within 300 while it has prey). Food per kill would have made an elder in one
+  sector. In scripted flights every creature ate every sector, so it is in effect 2 a sector: grown after 2, elder
+  after 6.
+- **Capital raids.** The brood stays out, as a squadron does: a raid's gun-track floor has 0.006 to spare, and
+  any brood broke it.
+- **The third creature.** Three hunt one at a time (`pairs.js`, the navies' rule too) against larger waves than two
+  meet, so the third slot makes a sector a little slower, not faster (scripted: good hands, sectors 8 and 12, about
+  137 to 160 s). Left for the owner.
+- **Relentless** is the one temperament that never breaks off hurt; the others do, as pilots do.
 - **Falling (§5).** Three sectors, as decided (pilots shot down now sit out runs; creatures do not). The sector it
   falls in is not one of the three. Sectors you do not clear do not count.
 - **Between legs.** A creature is not carried: it comes to each sector and planet leg whole.
@@ -163,11 +170,12 @@ Semver: minor each.
 ### Balance
 
 - A creature's gun does about 36 damage a second at grown (0.75 of it hatchling, 1.25 elder).
-- Waves are larger with a brood: 1 creature 9.6%, 2 20%, 3 26% (`BROOD_WAVE`).
-- Enemies take a creature for quarry only when it is six times nearer than you (`BROOD_SHY`): with the wing's usual
+- Waves are larger with a brood: 1 creature 9.6%, 2 20%, 3 27.5% (`BROOD_WAVE`).
+- Enemies weigh their distance to a creature six times over (`BROOD_SHY`), so one is their quarry only at a tenth of
+  your distance: with the wing's usual
   draw, the Bloom's gun tracks fell under their floor. The result: in scripted flights creatures almost never fall.
 - A brood's kills pay in full, as a squadron's.
 - **Regrow came down** (the owner's ruling: the abilities, not the brood): 17% to 20% of the hull, from 20% to 25%.
   It broke the gun tracks' floor in a border with a brood. It applies with or without one flying.
-- The model: `BROOD_FIRE` in `tests/curvekit.js`; every size and mix of stages against every band, plain and with
-  each ability, in `tests/broodbands.test.js` (kinds are alike to the model).
+- The model: `BROOD_FIRE` in `tests/curvekit.js`; every size and mix of stages against every band, plain, with
+  each ability and with each gear fit (not gear and an ability together), in `tests/broodbands.test.js` (kinds are alike to the model).

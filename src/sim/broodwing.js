@@ -67,7 +67,7 @@ export function createBroodWing({ sim, members, seed, tuning, emit, make, arrive
     w.flight.throttle = f.throttle;
     const gun = BROOD_GUNS[member.kind], habit = TEMPERAMENTS[member.temperament];
     Object.assign(w, {
-      brood: member, spec: { look: member.look, ship: sim.ship.id, callsign: member.name }, carrier: null, dock: null,
+      brood: { ...member, broke: false, breakT: 0 }, spec: { look: member.look, ship: sim.ship.id, callsign: member.name }, carrier: null, dock: null,
       wing: true, shipId: sim.ship.id, look: member.look, callsign: member.name, temper: mateTemper(rng), beacon: false,
       attacker: -1, attackedAt: -Infinity, mind: createMind(), turn: createTurn(), job: null, called: null, built: null, aegis: 0,
       gun: { ...gun, damage: gun.damage * STAGE_FIRE[member.stage] },

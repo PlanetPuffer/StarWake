@@ -4,7 +4,7 @@ import { REGROW_SECTORS, STAGE_FOOD, broodFlies, broodOf, stageOf } from '../sim
 import { shipStats } from '../sim/progress.js';
 
 const HOW = Object.freeze({
-  ravenous: 'Goes after whatever it can reach', territorial: 'Stays by you and turns on whoever hits you',
+  ravenous: 'Goes after your target first', territorial: 'Stays by you and turns on whoever hits you',
   skittish: 'Weaves away when chased', relentless: 'Will not break off', clinging: 'Keeps tight to your side',
   spiteful: 'Goes for whoever hurt it last',
 });
@@ -43,7 +43,7 @@ export function broodFile(progress, id) {
       ['Temperament', `${capital(m.temperament)}. ${HOW[m.temperament]}.`],
       ['Feeds', 'A sector flown with you, and more if it eats there'],
       ['Falls', `Regrows a hatchling after ${REGROW_SECTORS} sectors`],
-      ['Record', [`${m.kills} kills`, `${sectors(m.sectors)} flown`, m.fallen === 0 ? 'never fallen' : m.fallen === 1 ? 'fallen once' : `fallen ${m.fallen} times`]],
+      ['Record', [`${m.kills} kill${m.kills === 1 ? '' : 's'}`, `${sectors(m.sectors)} flown`, m.fallen === 0 ? 'never fallen' : m.fallen === 1 ? 'fallen once' : `fallen ${m.fallen} times`]],
     ],
   };
 }

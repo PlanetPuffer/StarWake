@@ -159,6 +159,7 @@ export function flySquadron({ side = 'compact', number = 8, wing = 4, mates = wi
       else if (ev.type === 'wingDown') out.lost++;
     }
   }
+  out.lost += sim.brood?.fell.length ?? 0; // a creature's fall sends no wingDown
   out.wave = sim.waveIndex;
   out.onTarget = busy ? on / busy : 0;
   out.clear = sim.cleared ? sim.time : null;
