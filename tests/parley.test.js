@@ -408,7 +408,8 @@ test('a settled fall is nothing to swear over, is kept through a save, and a lat
   assert.equal(owes(mergeWar(structuredClone(settled.war)).campaign.rosters.hegemony.find((x) => x.id === settled.p.id)), undefined);
   assert.equal(owes({ deeds: addDeed(settled.p.deeds, { what: 'fell', who: 'you', at: 3 }) }), 'you');
   const inOne = banked({ square: true, downed: { how: 'burned', by: 'you', who: 'you' } });
-  if (inOne.p) assert.equal(owes(inOne.p), undefined, 'the fall in the one on one is the settled one');
+  assert.ok(inOne.p, 'this one lives to be met again');
+  assert.equal(owes(inOne.p), undefined, 'the fall in the one on one is the settled one');
 });
 
 test('a sworn rival who calls you out sounds it', () => {

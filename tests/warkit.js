@@ -17,9 +17,9 @@
 //
 // Of those met, `spared` asked for quarter and were let go: every one who asks, at tests/tools/parleyrates.mjs's rate. They
 // may be any of them, shot down or not had they never asked (six in ten who ask would have been, measured in the sim), so
-// a let go replaces whatever came of them (story.js QUARTER). And a lone steady one sworn to you that you do
-// shoot down went down in a one on one CHALLENGE.odds of the time, ONE_ON_ONE_WON of which were taken and won, which settles
-// their oath (parley.js).
+// a let go replaces whatever came of them (story.js QUARTER). A steady one sworn to you,
+// the last of theirs, who is shot down (or downs you) did so in a one on one CHALLENGE.odds times ONE_ON_ONE_TAKEN of the
+// time, which settles their oath (parley.js).
 //
 // Each downing has its name behind it, as the world logs it, so the pilots keep their deeds (memory.js): the rivals with
 // a score to settle and the nemesis (story.js) are in every run the model flies.
@@ -42,8 +42,8 @@ export const ORDINARY = Object.freeze({ reach: [4, 10], downs: 0.6, killedBy: 0.
 export const WEAK = Object.freeze({ reach: [1, 4], downs: 0.25, killedBy: 0.5, battles: 0.35, duels: 0.3, theirs: 0.3, yours: 0.13, spared: 0.05 });
 export const STRONG = Object.freeze({ reach: [6, 14], downs: 0.8, killedBy: 0.2, battles: 0.8, duels: 0.7, theirs: 1.2, yours: 0.05, spared: 0.25 });
 const PICKED = 3; // your mates picked
-/** The share of one on ones called that you take and win (tests/tools/parleyrates.mjs: most called are hit in time). */
-const ONE_ON_ONE_WON = 0.7;
+/** The share of calls taken and fought to a downing, an assumption: tests/tools/parleyrates.mjs has most hit in time. */
+const ONE_ON_ONE_TAKEN = 0.7;
 
 /** Your PICKED first fit pilots, as they fly (squadron.js squadronFor). */
 export function mates(campaign) {
@@ -75,12 +75,12 @@ const sim = (cleared, pilotLog, battleOver = null, flight = null) => ({ flight,
 });
 
 /** What a sector logs of the pilots met in it (world.js `pilotLog`), flown by `play` from `rng`; `died` there or not. */
-function logOf(met, play, rng, died, sector) {
+function logOf(met, play, rng, died, sector, seed) {
   const log = {};
   let killer = died;
   const side = met.length > 1 ? createSide(met.map((_, i) => i)) : null; // a flight's nerve (squad.js)
   for (const [i, p] of met.entries()) {
-    const talk = rng.fork(`parley ${sector} ${p.id}`); // its own draws: a play with no parley flies as before
+    const talk = rng.fork(`parley ${seed} ${sector} ${p.id}`); // its own draws, the run's: a play with no parley flies as before
     const spared = !p.nemesis && p.owes !== 'you' && talk.chance(play.spared);
     let downed = null;
     if (!side?.broken && rng.chance(play.downs) && !spared) {
@@ -90,11 +90,15 @@ function logOf(met, play, rng, died, sector) {
         stepSide(side, { members: [], yours: [], you: { id: -1 } }, 0); // breaks at half
       }
     }
-    const alone = downed && p.owes === 'you' && p.traits.nerve >= CHALLENGE.nerve && met.every((q) => q === p || log[q.id]?.downed);
-    const square = alone && talk.chance(CHALLENGE.odds * ONE_ON_ONE_WON);
     const killedYou = !downed && !spared && killer && rng.chance(play.killedBy);
     if (killedYou) killer = false;
-    log[p.id] = { downed, killedYou, kills: 0, ...(killedYou ? { felled: { sector } } : {}), ...(square ? { square } : {}), ...(spared ? { let: { sector } } : {}), ...(side ? { flight: met.filter((q) => q !== p).map((q) => q.id) } : {}) };
+    log[p.id] = { downed, killedYou, kills: 0, ...(killedYou ? { felled: { sector } } : {}), ...(spared ? { let: { sector } } : {}), ...(side ? { flight: met.filter((q) => q !== p).map((q) => q.id) } : {}) };
+  }
+  // A one on one with one sworn to you, the last of theirs flying: won by you, or by them in the sector you die in.
+  for (const p of met) {
+    const last = met.every((q) => q === p || log[q.id].downed);
+    if (p.owes !== 'you' || p.traits.nerve < CHALLENGE.nerve || !last || !(log[p.id].downed || log[p.id].killedYou)) continue;
+    if (rng.fork(`one on one ${seed} ${sector} ${p.id}`).chance(CHALLENGE.odds * ONE_ON_ONE_TAKEN)) log[p.id].square = true;
   }
   return log;
 }
@@ -117,7 +121,7 @@ export function fly(progress, rng, reach, play, squadron = () => []) {
     const flight = flightIn(run), met = flight?.pilots ?? [];
     if (met.length > 0) fights.push({ sector: run.sector, duel: false, theirs: met, mates: flyingMates(sectorOptions(run).sector.squadron, run.mix) });
     for (const p of met) names.add(p.id);
-    const log = logOf(met, play, rng, died, run.sector);
+    const log = logOf(met, play, rng, died, run.sector, run.seed);
     log_ = log;
     if (!run.battle || died) return sim(!died, log, null, flight);
     const won = rng.chance(play.battles);

@@ -301,7 +301,7 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   recovers for 5 to 7 runs and the dead are replaced at once: shorten to 3 to 5 if their squadrons feel thin (after playing).
 - *One on one, and quarter (#316)*: both almost never happen (quarter in about 1 run in 100, a call in 1 in 70 or fewer), as the
   spec's triggers are narrow. **Answered** (2026-12-22, "Sure happen more often"): built on branch `parley-often`, one such moment
-  in about four or five runs to sectors 4 to 10 (one in 30 to sector 4). The owner to read its 51 lines and the 6 new ones.
+  in about four runs to sectors 4 to 10 (one in 30 to sector 4). The owner to read its 51 lines and the 6 new ones.
 - *Help, trust and the warning (#310)*: the owner to read its 164 lines (the PR lists them); a rescue guards for 5 s, not 8, by the
   spec's own dial; is a warning or two a squadron sector useful or chatter. The Compact floor at full trust is 0.9007 of 0.9.
 - *Honest targeting (#295)*: is the dashed bracket bold enough over a glowing part.

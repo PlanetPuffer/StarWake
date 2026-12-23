@@ -92,6 +92,7 @@ export function createParley(sim, { rng, emit, gone, air, duel }) {
     /** Rival ship `e` has arrived: what they will do is drawn, and one who owes you holds their fire. */
     meet(e) {
       e.nature = { asks: rng.chance(QUARTER.odds), calls: rng.chance(CHALLENGE.odds) };
+      e.asked = false; // once each
       e.arrivedAt = sim.time + HYPERSPACE_TIME;
       if (duel || !e.pilot.debt) return;
       e.holdUntil = e.arrivedAt + QUARTER.holds;
