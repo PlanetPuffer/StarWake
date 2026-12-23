@@ -65,14 +65,14 @@ export const STAGE_HULL = Object.freeze({ hatchling: 0.8, grown: 1, elder: 1.2 }
 export const JELLY_PACE = 0.75;
 /** A mimic lies shut, a rock nothing hunts, until an enemy is this near it. */
 export const AMBUSH_REACH = 250;
-/** How much larger a sector's waves are with this many creatures flying, all hatchlings (measured: see tests/broodbands.test.js)… */
+/** How much larger a sector's waves are with this many creatures flying, all hatchlings (measured: see tests/broodbands.js)… */
 export const BROOD_WAVE = Object.freeze([0, 0.12, 0.23, 0.27, 0.27]);
 /**
  * …and how much larger again when they are all elders, by their number (as a squadron's veterans weigh: see
  * sectormix.js VETERAN_WAVE); each counts its stage's share of that. The most the difficulty bands leave: one creature
  * alone sits at a ceiling, and three or four have less left than two.
  */
-export const ELDER_WAVE = Object.freeze([0, 0.004, 0.028, 0.022, 0.026]);
+export const ELDER_WAVE = Object.freeze([0, 0.004, 0.02, 0.022, 0.026]);
 export const STAGE_SHARE = Object.freeze({ hatchling: 0, grown: 0.5, elder: 1 });
 /** How much larger a sector's waves are with a brood of these `stages` flying: what it is worth, by its number and its stages. */
 export function broodWave(stages) {

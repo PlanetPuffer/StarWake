@@ -1,4 +1,4 @@
-// How near each band every brood comes (tests/broodbands.test.js holds them and stays the authority), in a few minutes,
+// How near each band every brood comes (tests/broodbands-*.test.js hold them and stays the authority), in a few minutes,
 // for tuning the brood's numbers (src/sim/brood.js). Over every size and mix of stages, in every kind of sector a Bloom
 // pilot meets, on each flight the test holds: the worst of each band figure, its limit, and the brood, sector and fit it
 // came on.
