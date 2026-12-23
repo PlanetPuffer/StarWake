@@ -264,3 +264,43 @@ Built as §9 item 1. What differs, and what the later code asked for:
   repaired; Enter and Space launch after a click on nothing; a turned wingman's row says `turned`.
 - **Not built here:** sending ships, hiring pilots and the shuttle (PRs 2 and 3); no radio lines for calls (a named
   mate's line on coming back out is the one it already had).
+
+### PR 2: sending ships (`hangar-send`)
+
+Built as §9 item 2 (`src/sim/bayorders.js`). The game had moved since this design (fleets of sixty, a commander, longer
+duels, a wing that waits for your first shot). Rulings, and what differs:
+
+- **Prices** (base): fighters 250, elite 250 (was 350), bomber flight 400 (was 450). Measured, the elite brings no more
+  than the pair and the bombers are the only order a battle feels; the owner asked for cheaper bombers.
+- **Bought ships take the wing's turns** in a squadron sector (`pairs.js`). Kept out of the turns, a Colonel with them
+  broke "upgrades matter" (2.91 to 2.97 times against 3). `Attack` never waits for your first shot, and with you aboard it
+  never stands on cover; while you fire and another has the turn, it covers you.
+- **In battles** `Attack` goes for your target or the nearest, so sent from a `NEXT` marker it goes and fights. Bought
+  ships leave capital parts alone (their guns do not break them).
+- **`9` chooses the way**, and it stays chosen until changed. `6` is kept for the named pilot.
+- **Lift-off times chain across orders**: the first 2 s after its press, each later ship 5 s after the one before it.
+- **The answer** counts from the card's wing as written (an elite arriving for two plain ships is not a smaller card);
+  refilling a lost place is not answered.
+- **A General's reserve** replaces the card's wing only, never a bought ship.
+- **The bombers are two extra ships**, not taken from the fleet's reserve, which is sixty now and rarely runs out. They
+  fly over the fleet's cap, go home hurt, are repaired and relaunched, and are lost with their bay. Your commander counts
+  them as its bombing run, and ships sent to cover as its guards.
+- **One fighter** (one place left) sells at half price.
+- **Refunds**: a ship still inside as its bay is destroyed, your capital falls or the fight ends. Leaving the game with
+  ships still inside keeps their price.
+
+**A fleet battle, measured** (sector 8, 12 seeds a side, everything bought at 90 s flying `With me`;
+`tests/tools/fleetwar.mjs --rank 3 --buy ...`). Won, and mean margin, Compact / Hegemony:
+
+| Hands | Nothing | Fighters | Elite | Bombers | All three |
+|---|---|---|---|---|---|
+| Nobody flying | 8, 5 of 12; 0.03, 0.00 | 8, 7; 0.02, 0.00 | 9, 4; 0.03, -0.01 | 12, 9; 0.11, 0.03 | 12, 9; 0.10, 0.06 |
+| Weak | 12, 12; 0.24, 0.20 | 12, 12; 0.29, 0.22 | 12, 11; 0.29, 0.19 | 12, 12; 0.31, 0.25 | 12, 12; 0.33, 0.29 |
+| Average | 12, 12; 0.35, 0.45 | 12, 12; 0.38, 0.44 | 12, 12; 0.37, 0.45 | 12, 12; 0.42, 0.46 | 12, 12; 0.43, 0.48 |
+| Strong | 12, 12; 0.89, 0.98 | the same | the same | the same | the same |
+
+All three sent to `Attack` or `Cover the capital`, nobody flying: 0.13 / 0.08 and 0.15 / 0.11. The band (mean at most
+0.25, no battle under 5.5 min, `tests/battleorders.test.js`) holds every way.
+
+Not built here: the named pilot and the shuttle (PR 3).
+

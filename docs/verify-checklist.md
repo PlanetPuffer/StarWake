@@ -1247,3 +1247,15 @@ its states.
 - [ ] Fire one into a tight wave: does the arc read as jumping ship to ship, and can you tell the breached ones apart?
 - [ ] Do the little rising pings after the hit sound like a chain, or like noise in a busy fight?
 - [ ] Is it worth taking over the seeker? It measured a little behind on waves, even on bosses and raids.
+
+## Hangar command: sending ships
+
+`npm run shot -- hangar --gpu --sheet` shows it staged. Seen as stills, not flown by hand or heard.
+
+- [ ] Land and send two fighters: do they read as lifting off past you, and is 2 s then 5 s the right pace?
+- [ ] `9` to choose `With me`, `Attack` or `Cover the capital`: found without being told?
+- [ ] Fly each way once in a fleet battle: is the difference visible?
+- [ ] The bombers: can you pick yours out from the fleet's, and do you feel what they did?
+- [ ] `THE ENEMY ANSWERS` in a squadron sector: does it read as fair?
+- [ ] The prices, after a few runs: ever bought, always bought, or about right?
+- [ ] On the 2K monitor the panel is small (as it was): bigger?
