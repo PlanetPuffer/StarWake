@@ -1182,11 +1182,11 @@ export function defendWaves(s, { kind = STOCK.kind, held, side, lift = 0, mates 
 /**
  * The spitters and the nests' young, as the model takes them, measured in the sim (tests/tools/groundlanded.mjs:
  * sectors 4, 8 and 12): the hull and shield they take off the attackers a second, by attacker, over the wing's growth.
- * The mean of the three, as the station's is: 9.3 to 13.0 against the Compact, 8.4 to 11 against the Hegemony.
+ * The mean of the three, as the station's is: 8.5 to 11.3 against the Compact, 6.9 to 9.8 against the Hegemony.
  */
-export const GROUND_LANDED = Object.freeze({ compact: 11.3, hegemony: 10 });
-/** …and they draw the quarry roles off you as this many ships beside you would (see onYou), measured the same way (0.5 to 1.0). */
-export const GROUND_BESIDE = 0.8;
+export const GROUND_LANDED = Object.freeze({ compact: 10.2, hegemony: 8.9 });
+/** …and they draw the quarry roles off you as this many ships beside you would (see onYou), measured the same way (0.7 to 1.2). */
+export const GROUND_BESIDE = 0.96;
 
 /** The hull and shield of every ship in `plans`, untyped: what GROUND_LANDED is measured against. */
 const toughnessOf = (plans, raiders) => sumOf(plans, `toughness ${raiders}`, () => plans.reduce((n, { waves }) => n + waves.reduce((m, groups) => m + groups.reduce((k, g) => k + shipsOf(g).reduce((j, [role, count, rank]) => {

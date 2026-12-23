@@ -119,6 +119,8 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/callhome.mjs [--hands average,good] [--sectors 4,8,12] [--sides compact,hegemony] [--wing 3] [--seeds n]`:
   what calling your hurt wingmen home does to a squadron sector with your capital, paired seed by seed: how much of the
   waves they are out, fighting and aboard, mates lost, what you take and how long it lasts (see that file).
+- `node tests/tools/groundlanded.mjs [--seeds n]`: what the spitters and nests of a Bloom pilot's own ground land on the
+  landing force, and when an undefended one is lost: `curvekit.js` `GROUND_LANDED` and `GROUND_BESIDE`.
 - `node tests/tools/coverlanded.mjs [--src <folder>] [--seeds n]`: what your capital's turrets land in a squadron
   sector, the model's `COVER_LANDED`, for tuning `COVER_EVERY` (see that file).
 - `node tests/tools/readfight.mjs [--seeds n] [--side s] [--pilot still,follows,circles]`: whole fleet battles flown,

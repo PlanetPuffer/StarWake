@@ -52,18 +52,21 @@ export function groundBands(attacker) {
   const held = { territory: fillTerritory('yours', 'bloom', attacker), mix: HOME, ground: true };
   for (const [fit, lift, stock, maxed, gunned] of fits()) {
     test(`the bands hold on a Bloom pilot's own ground, ${attacker} landing, with ${fit} and any brood`, (t) => {
-      const most = { attrition: 0, killTime: 0 };
+      const most = { attrition: 0, killTime: 0 }, least = { stock: Infinity, gunned: Infinity };
       for (const brood of [[], ...MIXES]) {
         const of = sectors.map((s) => ({ s, stock: armedCost(s, stock, held, lift, false, [], brood), maxed: armedCost(s, maxed, held, lift, false, [], brood) }));
+        const guns = armedCost(12, gunned, held, lift, false, [], brood);
         try {
-          holdsBands(of, armedCost(12, gunned, held, lift, false, [], brood), ref);
+          holdsBands(of, guns, ref);
         } catch (e) {
           e.message = `${brood.join(' ') || 'no brood'}: ${e.message}`;
           throw e;
         }
         for (const k of Object.keys(most)) most[k] = Math.max(most[k], ...of.map((r) => r.maxed[k] / ref[k] / (r.s <= BANDS.clear.last ? BANDS.clear[k] : BANDS.deep[k])));
+        least.stock = Math.min(least.stock, of[7].stock.attrition / ref.attrition);
+        least.gunned = Math.min(least.gunned, guns.attrition / ref.attrition);
       }
-      t.diagnostic(`attrition at most ${(100 * most.attrition).toFixed(1)}% of its band, kill time ${(100 * most.killTime).toFixed(1)}%`);
+      t.diagnostic(`attrition at most ${(100 * most.attrition).toFixed(1)}% of its band, kill time ${(100 * most.killTime).toFixed(1)}%; at least ${least.stock.toFixed(2)}× stock at sector 8 (floor ${BANDS.upgrades}), ${least.gunned.toFixed(3)}× gunned at 12 (floor ${BANDS.gunned})`);
     });
   }
 }
