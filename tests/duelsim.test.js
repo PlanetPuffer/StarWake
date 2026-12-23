@@ -280,18 +280,34 @@ test('a stun does not part a falling back from its holding fire: both end togeth
   }
 });
 
-test('a mate falling back says no line of leaving for good, and one who leaves may', () => {
+test('a mate falling back says no line of leaving for good', () => {
   const lines = BANK.break.filter((l) => !l.needs.includes('!fallsBack'));
   assert.ok(lines.filter((l) => l.voice === 'any').length >= 4, 'anyone has a few to say');
-  for (const l of lines) assert.doesNotMatch(l.text, /leav|going\.|pulling out|out of it for good|can't stay|hull's gone/i, l.text);
-  for (let seed = 1; seed <= 6; seed++) {
+  for (const l of lines) assert.doesNotMatch(l.text, /leaving|going\.|i'm going|pulling out|breaking (off|away)|all the way out|can't stay|hull's gone/i, l.text);
+  let heard = 0;
+  for (let seed = 1; seed <= 20; seed++) {
     const { sim } = arrived({ seed });
     run(sim, 6);
-    const [w] = mates(sim);
+    const w = mates(sim).find((m) => m.flying.habit !== 'stubborn');
     sim.spawnTimer = Infinity;
     hurt(w, 0.2);
-    for (const ev of of(run(sim, 3), 'callout').filter((c) => c.what === 'break' && c.id === w.id)) {
+    for (const ev of of(run(sim, 3), 'callout').filter((c) => c.what === 'break' && c.id === w.mate.id)) {
+      heard++;
       assert.ok(lines.some((l) => ev.text.includes(l.text.split('.')[0])), `seed ${seed}: ${ev.text}`);
     }
   }
+  assert.ok(heard >= 4, `${heard} heard`);
+});
+
+test("a rival's dropped mine is theirs in a duel, so DUEL.fire holds for it", () => {
+  const { sim } = arrived();
+  const [e] = rivals(sim);
+  sim.armKit(e, { ...e.kit.plan, secondaries: ['mines'] });
+  let mine = null;
+  for (let i = 0; i < Math.round(60 / DT) && !mine; i++) {
+    sim.step(DT, controls(sim));
+    sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.dropped && o.source >= 0) mine = o; });
+  }
+  assert.ok(mine, 'a mine of theirs, with its owner');
+  assert.ok(rivals(sim).some((r) => r.id === mine.source));
 });

@@ -6982,7 +6982,7 @@ export function createSim({
     const m = ENEMY_MINE;
     if (sim.ordnance.spawn({
       kind: 'mine', pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: m.arm, life: m.life, owner: 'enemy',
-      damageKind: fireOf(ship), side: firesFor(ship), // no source: a dropped mine (see roomForMine)
+      damageKind: fireOf(ship), side: firesFor(ship), dropped: true,
     })) {
       emit({ type: 'mineDrop', pos: _from.clone(), owner: 'enemy' });
     }
@@ -9725,7 +9725,7 @@ export function createSim({
   function roomForMine(owner, max) {
     let laid = 0, oldest = null;
     sim.ordnance.forEachActive((o) => {
-      if (o.kind !== 'mine' || o.owner !== owner || o.source !== -1) return;
+      if (o.kind !== 'mine' || o.owner !== owner || !o.dropped) return;
       laid++;
       if (!oldest || o.life < oldest.life) oldest = o;
     });
@@ -9742,7 +9742,7 @@ export function createSim({
     _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
     const mine = sim.ordnance.spawn({
       kind: 'mine', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, arm: st.armTime, life: st.mineLife, owner, damageKind: kind,
-      side: firesFor(shooter),
+      side: firesFor(shooter), dropped: true, source: duel && shooter.role === 'rival' ? shooter.id : -1, // in a duel a rival's is theirs: DUEL.fire
     });
     if (!mine) return false;
     emit({ type: 'mineDrop', pos: _from.clone(), owner });

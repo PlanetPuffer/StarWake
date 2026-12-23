@@ -370,7 +370,7 @@ export const YOU_XP = 2;
  * A downed pilot lives on these odds by how their ship was lost (one that burns, or one that breaks up at once), and
  * SURVIVE_NERVE more at a nerve of 1. A rival lives RIVAL_EDGE more often than your pilot would, at most RIVAL_MOST
  * (the rival flights design, §5: the owner's, pilots that die are replaced, but they live more often). A survivor is
- * out RECOVERY runs (RIVAL_RECOVERY for a rival you shot down).
+ * out RECOVERY runs (RIVAL_RECOVERY for a rival you shot down; DUEL_RECOVERY for anyone shot down in a duel).
  */
 export const SURVIVE = Object.freeze({ burned: 0.6, brokeUp: 0.25 });
 export const SURVIVE_NERVE = 0.35;
@@ -425,7 +425,7 @@ const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record
  *   flying as you were shot down, the run ending so (`fell`)), which they speak of the next time out (voices/facts.js), unless they were fit and left behind since;
  * - each rival met, and each mate of yours with a sector's log: their kills (a rival's of your wing and you, a mate's
  *   of the enemy) and kills of you, and if downed (by you or not) the survival roll (see lives: a rival's is kinder), a survivor out
- *   RECOVERY runs, the dead replaced at once by a rookie with a fresh name; one who lived gains MET_XP;
+ *   RECOVERY runs (see SURVIVE for the others), the dead replaced at once by a rookie with a fresh name; one who lived gains MET_XP;
  * - a rival you let go (story.js QUARTER: their log's `let`) is out QUARTER.out runs and owes you (`debt`) until the next
  *   time they meet you (`paid`);
  * - your nemesis (story.js: a rival's `nemesis`) makes no roll: they live, whoever downed them, until your last victory

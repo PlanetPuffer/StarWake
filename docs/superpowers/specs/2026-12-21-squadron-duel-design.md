@@ -97,7 +97,7 @@ One mind for a side, `src/sim/squad.js`, pure (a view in, orders out), used by a
   fewer. With the spacing it is a third of the squadron sectors flown: **a duel every two or three runs** for an average
   pilot (0.38 a run), most runs for a strong one (0.82).
 - **How it goes**: one half-size wave, then 20 s to form up once it is down, then six hundred away, facing you, their
-  squadron. No more waves: when one side breaks, it is over. Two to four minutes in all.
+  squadron. No more waves: when one side breaks, it is over. Two to four and a half minutes, after the half wave. *(Was two to four.)*
 - **How many**: rookies and regulars meet **one more than your wing has places**, at most five; veterans as many as they
   are. They fly at your named mates' average tier, rounded down, whoever they are (as your rank already lifts yours,
   `flownTier`); from sector 10 the leader one tier up.
@@ -115,7 +115,7 @@ them breaking away". The first rules broke a side at half, a hurt pilot costing 
   hull is down to three quarters of what it was when they fell back. A stubborn pilot and a sworn rival do neither.
 - **At most two of a side are out afterwards** *(Ruling)*: the first two shot down settle as today. Any after them in
   the same rush counts as pulled out, with no roll for their life.
-- **A rival holds by their tier** in a duel: hull and shield 2.2 times their usual (rookie), 2.5 (regular) or 2.4
+- **A rival holds by their tier** in a duel: hull and shield 2.2 times their usual (rookie), 2.55 (regular) or 2.4
   (veteran), `DUEL.tough`. Your mates hold as they do anywhere.
 - **Their fire on your side does 0.72 of its usual harm** (`DUEL.fire`), on you and on your mates: a duel is longer, so
   the same fire killed more.
@@ -147,7 +147,7 @@ ship. Not in the prototype: breaking off, the draw, the stubborn, the opening wa
 | The front, in place of what the sector's space moves | +6 | −6 | −3 |
 | Pay | what a squadron sector there pays | your kills, no clear bonus | your kills |
 | Counts as cleared (mastery, standing) | yes | no | no |
-| Pilots shot down, theirs and yours | out 1 to 3 runs | the same | the same: leaving undoes nothing |
+| Pilots shot down, theirs and yours | a survivor misses the next run | the same | the same: leaving undoes nothing |
 | Experience | +1 for each of yours | +1 for each of theirs, one swears an oath | none |
 | Then | the gate, in place of the hole | they jump: they have what they came for | through the hole |
 
@@ -424,30 +424,38 @@ squadron picked; with three mates picked a weak pilot loses almost none, duels o
 
 | Pilot | Roster | Won | Seconds | Theirs down / ran | You died | To the limit |
 |---|---|---|---|---|---|---|
-| Good | Rookies 3 v 4, s5 | 93 → 95% | 2/39/180 → 32/148/270 | 1.0/0.2 → 2.8/0.6 | 0 → 0% | 5 → 22% |
-| Good | Regulars 2 v 3, s5 | 86 → 74% | 2/47/180 → 37/153/270 | 0.8/0.2 → 1.7/0.3 | 1 → 0% | 7 → 30% |
-| Good | Regulars 4 v 5, s8 | 66 → 71% | 11/73/180 → 53/172/270 | 1.0/0.3 → 2.5/0.4 | 6 → 4% | 16 → 43% |
-| Good | Veterans 4 v 4, s12 | 57 → 61% | 2/28/180 → 9/84/270 | 0.7/0.2 → 1.8/0.3 | 23 → 29% | 10 → 24% |
-| Average | Rookies | 47 → 56% | 4/144/180 → 0/270/270 | 0.4/0.3 → 1.1/0.5 | 5 → 5% | 40 → 70% |
-| Average | Regulars 2 v 3 | 47 → 51% | 4/91/180 → 10/270/270 | 0.3/0.2 → 0.9/0.3 | 5 → 5% | 35 → 58% |
-| Average | Regulars 4 v 5 | 40 → 49% | 0/135/180 → 31/270/270 | 0.4/0.2 → 1.4/0.5 | 17 → 16% | 36 → 53% |
-| Average | Veterans | 47 → 41% | 4/37/180 → 0/107/270 | 0.5/0.2 → 1.3/0.3 | 38 → 42% | 8 → 16% |
-| Weak | Rookies | 19 → 27% | 0/165/180 → 0/270/270 | 0.1/0.1 → 0.3/0.3 | 10 → 9% | 47 → 80% |
-| Weak | Regulars 2 v 3 | 32 → 28% | 0/168/180 → 0/270/270 | 0.1/0.2 → 0.3/0.3 | 11 → 5% | 44 → 74% |
-| Weak | Regulars 4 v 5 | 30 → 25% | 0/141/180 → 15/270/270 | 0.2/0.4 → 0.3/0.4 | 22 → 26% | 34 → 69% |
-| Weak | Veterans | 32 → 31% | 0/46/180 → 4/119/270 | 0.3/0.2 → 0.9/0.3 | 48 → 52% | 8 → 20% |
+| Good | Rookies 3 v 4, s5 | 93 → 95% | 2/39/180 → 32/157/270 | 1.0/0.2 → 2.8/0.6 | 0 → 0% | 5 → 24% |
+| Good | Regulars 2 v 3, s5 | 86 → 80% | 2/47/180 → 31/149/270 | 0.8/0.2 → 1.8/0.4 | 1 → 1% | 7 → 30% |
+| Good | Regulars 4 v 5, s8 | 66 → 72% | 11/73/180 → 51/186/270 | 1.0/0.3 → 2.4/0.5 | 6 → 5% | 16 → 41% |
+| Good | Veterans 4 v 4, s12 | 57 → 58% | 2/28/180 → 9/78/270 | 0.7/0.2 → 1.7/0.3 | 23 → 29% | 10 → 25% |
+| Average | Rookies | 47 → 60% | 4/144/180 → 0/270/270 | 0.4/0.3 → 1.2/0.5 | 5 → 5% | 40 → 67% |
+| Average | Regulars 2 v 3 | 47 → 49% | 4/91/180 → 10/270/270 | 0.3/0.2 → 0.9/0.2 | 5 → 5% | 35 → 58% |
+| Average | Regulars 4 v 5 | 40 → 48% | 0/135/180 → 31/270/270 | 0.4/0.2 → 1.3/0.6 | 17 → 10% | 36 → 65% |
+| Average | Veterans | 47 → 41% | 4/37/180 → 0/115/270 | 0.5/0.2 → 1.2/0.3 | 38 → 40% | 8 → 19% |
+| Weak | Rookies | 19 → 28% | 0/165/180 → 0/270/270 | 0.1/0.1 → 0.2/0.4 | 10 → 8% | 47 → 81% |
+| Weak | Regulars 2 v 3 | 32 → 28% | 0/168/180 → 0/270/270 | 0.1/0.2 → 0.3/0.2 | 11 → 6% | 44 → 75% |
+| Weak | Regulars 4 v 5 | 30 → 29% | 0/141/180 → 15/270/270 | 0.2/0.4 → 0.4/0.4 | 22 → 24% | 34 → 71% |
+| Weak | Veterans | 32 → 28% | 0/46/180 → 4/118/270 | 0.3/0.2 → 0.8/0.3 | 48 → 51% | 8 → 22% |
 
-Over the four rosters: good 76 → 75%, average 45 → 49%, weak 28 → 28% (on the seeds of `tests/duelrates.test.js`: 79,
-52 and 33%).
+Over the four rosters: good 76 → 76%, average 45 → 50%, weak 28 → 28% (on the seeds of `tests/duelrates.test.js`: 78,
+54 and 34%).
 
 **Where it falls short of what was asked:**
-- **A good pilot's rookie duel is won 95%** of the time, over the 80 that "within ten of 70" allows (93% on main). Rookie
-  toughness from 2.0 to 2.4 did not move it without sinking the weak pilot's below 20%.
-- A good pilot's veteran duel is **84 s** in the middle, not 2 minutes, with 29% ending in your death.
-- A good pilot's duel ends under 60 s with you alive about 1 time in 9 (21% with veterans), not 1 in 20.
-- **Average and weak reach the limit far more often**: 53 to 80% of rookie and regular duels, against 34 to 47% on main.
+- **A good pilot's rookie duel is won 95%** of the time, over the 80 that "within ten of 70" allows (93% on main), and so
+  the good pilot's mean is 76, one over the 75 asked. Rookie toughness from 2.0 to 2.4 did not move it without sinking
+  the weak pilot's below 20%.
+- A good pilot's veteran duel is **78 s** in the middle, not 2 minutes, with 29% ending in your death; their regulars 4
+  v 5 is 186 s, just over 3 minutes.
+- A good pilot's duel ends under 60 s with you alive about 1 time in 9 (20% with veterans), not 1 in 20.
+- **Average and weak reach the limit far more often**: 58 to 81% of rookie and regular duels, against 34 to 47% on main.
   Fewer of your side fall, so fewer duels end by nerve before the time does.
-- The veterans' win rates sit lower than the rest for average pilots and the deaths higher; a few points over main.
+
+**The two closest alternatives** (rival hull and shield as rookie / regular / veteran, and their fire; fresh seeds;
+good / average / weak mean wins):
+- 2.0 / 2.5 / 2.5, fire 0.70, before mines took the dial: 76 / 50 / 31%. Rookie duels still 98% won, veterans 55%.
+- 1.6 / 1.8 / 2.5, fire 0.70 (seeds 201 to 224, before mines took the dial): 80 / 51 / 32%. Average duels reach the
+  limit a little less often (56 to 62% with rookies and regulars, 8% with veterans), but a good pilot's veteran duel
+  falls to 59 s and rookie duels are won 100%.
 
 **Rulings**
 - **One toughness, by tier**, read where a rival is made (`world.js`). The earlier second multiplier on both sides
@@ -462,4 +470,4 @@ Over the four rosters: good 76 → 75%, average 45 → 49%, weak 28 → 28% (on 
 - A mate you answer for falls back only under an eighth of their hull.
 - §5 (`warkit.js`): both sides at least 5.5 of 8 fit after 10 and 30 runs, under four fit in 0% of yours and at most
   10.9% of theirs, deaths a run at most 0.17 and 0.26. **The closest is a strong pilot's rivals, 5.52 fit after 30
-  against a floor of 5.5.** The war's pace is unchanged.
+  against a floor of 5.5.** A rival's dropped mine carries its owner in a duel, so the dial holds for it. The war's pace is unchanged.

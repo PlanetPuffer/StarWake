@@ -1889,15 +1889,12 @@ it), and add new deferred findings here in the PR that defers them.
   no warning of a burst.
 - The sac's vein arcs (top, underside, sides) do not match the wall's quarters (before, behind, sides).
 
-- **Quarter and the one on one are very rare** (`parleyrates.mjs`: about 1 in 100 runs and 1 in 70 or less often). Widening would be:
-  quarter also from a rival its flight pulls out hurt; a call from the sworn too, or from any lone steady rival.
-
 ## A duel that lasts (branch `duel-length`)
 
 - A strong pilot wins 95% of rookie duels and an average or weak one reaches the time limit in most rookie and regular
   duels: toughness and fire cannot part them further. It would take a change to how rookies fly, or to how the limit is
   judged.
-- A good pilot's veteran duel is 84 s in the middle, not 2 minutes, and 29% of them end with you dead.
+- A good pilot's veteran duel is 78 s in the middle, not 2 minutes, and 29% of them end with you dead.
 - A strong pilot's rivals are 5.52 of 8 fit after 30 runs, a whisker over §5's floor of 5.5.
 
 ## The Shepherd (side ships PR 1)
