@@ -1867,3 +1867,11 @@ it), and add new deferred findings here in the PR that defers them.
 - **Fewer oaths** (0.31 to 0.26 a run at ordinary play, 0.48 to 0.22 strong): one let go owes you instead. If grudges feel
   thin, `FLIGHT_CHANCE` or who swears is where to look.
 - **`ONE ON ONE` and `SWORN · YOU` under one nameplate** is long; not looked at.
+
+## Capital traffic (living capitals PR 4)
+
+- A craft slid out of your way is not kept out of the hull: squeezed against it, a tug can pass into the plate.
+- A ship carrying its parts has no trams, cranes or hull crews either, so a fleet battle's capitals never show them.
+- Traffic is small against a 900-long ship: from 600 it reads by its lights alone. Check by eye whether that is enough.
+- The Bastion's doors (§5.4) and shuttles into its bays wait for their own PR.
+

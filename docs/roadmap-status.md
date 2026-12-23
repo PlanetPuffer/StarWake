@@ -237,7 +237,9 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    section whose emitters stand stays shut, its sleeve whole, while the core is exposed and the ship breaks up; the shields
    should fail then, in the rules and the picture alike.
 5. *(Rival flights are built, PRs 1 to 3; the squadron duel, #299.)*
-6. Living capitals PR 4 (PRs 1 and 3 are built, #282, #283 and #306; PR 2 waits on the main batteries).
+6. Living capitals: PRs 1, 3 and 4 are built (#282, #283, #306 and PR 4's traffic, crews and machinery). **Left of PR 4: the
+   Bastion's doors** (the design §5.4: `world.js` and `yourcapital.js`, with the Hegemony capital bands), a small PR now
+   that hangar command PR 1 (#318) is in; its shuttles then may use its bays. PR 2 waits on the main batteries.
    *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (1 to 3 are built, #297, #302 and #311; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
    let me know the results": report build 4's win rates to them); **then the owner plays** before 5 and 6.
@@ -249,7 +251,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    side ships.
 
 **Left, about 28 PRs with `hangar-home`, all of approved specs** (counted 2026-12-22): hangar command 2 (PR 1 on `hangar-home`); fleet war 3 (builds 4 to
-6); capital raid 1 (PR 4); living capitals 2 (PRs 2 and 4); the main batteries 1; weapons and Nightjar 3; new primaries 3 (Arc
+6); capital raid 1 (PR 4); living capitals 2 (PR 2, and PR 4's Bastion doors); the main batteries 1; weapons and Nightjar 3; new primaries 3 (Arc
 caster, Ricochet gun, Beam carbine); side ships 3; bosses 3 (the ovarch's attacks, the ringfort with damage past
 sector 6, the prism with the Ironmaw); the Bloom 7 (the Brood 3, incursions 1, the Hive-ark 2, the descent 1).
 

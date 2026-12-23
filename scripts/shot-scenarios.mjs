@@ -1553,10 +1553,67 @@ const BAY = ({ side, sector }) => {
   ];
 };
 
+/**
+ * Your ship held \`off\` from item \`i\` of your capital's traffic (see capitaltraffic.js craftItems), outward of it, so it
+ * stands just over your ship, once it is out.
+ */
+const CRAFT_LOOK = (i, off, hold = '') => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  const cap = sim.home.cap;
+  let bays = null;
+  sw.gfx.scene.traverse((o) => { if (o.name === 'bays' && o.material.userData.uniforms.uCraftAt) bays ??= o; });
+  if (!bays) return 'FAIL: no bays';
+  const u = bays.material.userData.uniforms, local = (v) => v.clone().applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+  for (let k = 0; k < 150 && u.uCraftAt.value[${i}].w < 0.99; k++) {
+    ${hold}
+    f.position.set(0, 900, 0).add(cap.flight.position);
+    f.velocity.set(0, 0, 0);
+    sw.advance(0.2);
+  }
+  for (let k = 0; k < 8; k++) {
+    ${hold}
+    const c = u.uCraftAt.value[${i}], at = new V(c.x, c.y, c.z), out = new V(Math.sign(c.x) || 1, 0.55, 0.5).normalize();
+    const eye = local(at.clone().addScaledVector(out, ${off})), to = local(at.clone().add(new V(0, -${off} * 0.13, 0)));
+    f.position.copy(eye);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, to, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
+  return 'looking at item ${i}';
+})()`;
+
+/** Your capital's traffic: one of each thing that moves, its place in craftItems and how near to look. */
+const TRAFFIC_NEAR = {
+  compact: [['tug', 0, 45], ['shuttle', 4, 45], ['shuttle-bay', 6, 70], ['ring-tram', 8, 55], ['spine-tram', 20, 45], ['crew', 24, 42], ['flank-crew', 26, 42]],
+  hegemony: [['tug', 0, 55], ['shuttle', 2, 50], ['barge', 4, 60], ['crane', 6, 80], ['crane-2', 7, 90], ['crew', 12, 45], ['belly-crew', 14, 45]],
+};
+const TRAFFIC_SHOTS = ({ side }) => {
+  const rest = 'sim.killAllEnemies();';
+  const see = (name, off) => [{ call: CAPITAL_LOOK_AT(MINE, off, 'lit', 0, rest) }, { shot: name }];
+  const sequence = (name, off) => [0, 1, 2].flatMap((k) => [{ call: SETTLE_STATE(MINE, k ? 1.5 : 0, rest) }, ...see(`${name}-${k}`, off)]);
+  return [
+    ...OWN_CAPITAL(side), { call: SETTLE_STATE(MINE, 12, rest) },
+    ...sequence('rest-220', 220), ...sequence('rest-600', 600), ...see('rest-1200', 1200),
+    { call: CAPITAL_LOOK_AT(MINE, 450, 'shaded', 0, rest) }, { shot: 'rest-shaded-450' },
+    ...TRAFFIC_NEAR[side].flatMap(([name, i, off]) => [{ call: CRAFT_LOOK(i, off, rest) }, { shot: `near-${name}` }]),
+    { call: SETTLE_STATE(MINE, 4, INTRUDER(500)) }, { call: CAPITAL_LOOK_AT(MINE, 220, 'lit', 0, INTRUDER(500)) }, { shot: 'watch-220' },
+    { call: SETTLE_STATE(MINE, 0.5, INTRUDER(80)) }, { call: CAPITAL_LOOK_AT(MINE, 220, 'lit', 0, INTRUDER(80)) }, { shot: 'clearing-220' },
+    { call: SETTLE_STATE(MINE, 5, INTRUDER(80)) }, { call: CAPITAL_LOOK_AT(MINE, 220, 'lit', 0, INTRUDER(80)) }, { shot: 'stations-220' },
+    { call: SETTLE_STATE(MINE, 8, rest) }, QUALITY('low'), ...see('low-220', 220), ...see('low-600', 600),
+    ...TRAFFIC_NEAR[side].slice(0, 2).flatMap(([name, i, off]) => [{ call: CRAFT_LOOK(i, off, rest) }, { shot: `low-${name}` }]),
+  ];
+};
+
 export const SCENARIOS = {
   bay: {
     describe: "the bay panel aboard your capital: a squadron sector with the wing in every state, the crews hurried, every hurt ship called, and a fleet battle's (--sector 8, or later)",
     steps: BAY,
+  },
+  'capital-traffic': {
+    describe: "your own capital's traffic (--side compact: the Meridian, hegemony: the Bastion): at rest a second and a half apart from 220 and 600, from 1,200 and in shade, each thing that moves close by, on watch, clearing off, at battle stations and at Low",
+    steps: (o) => [...launchRun(o.side, o.sector), ...invincible, ...TRAFFIC_SHOTS(o)],
   },
   'capital-fall': {
     describe: "a fleet battle's capitals burning, yours first, then the rival's falling: its core exposed and its escape pods streaming, going dark, breaking up, split, the pods flying on (--side compact: the Bastion, hegemony: the Meridian; --sector 8)",
