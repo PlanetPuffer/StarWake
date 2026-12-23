@@ -1,9 +1,9 @@
 // How sectors go for a scripted pilot with its own hull (tests/handskit.js): won, died, still going at 20 minutes, the
 // median clear time of the won, and how much of the time nothing is in reach or three or fewer are left alive; boss-less
 // sectors, an incursion beside a rival's space and open space. --tail: what the last three alive are, how far off and
-// doing what, and what still lives at a time-out. For a change to what makes a sector drag.
+// doing what, and what still lives at a time-out. --bare: the calibrated hand, which runs nothing down. For a change to what makes a sector drag.
 //   node tests/tools/clears.mjs [--kinds incursion,rival1,open] [--sides compact,hegemony] [--sectors 6,8,12]
-//     [--hands good,average] [--wing 0] [--seeds 10] [--tail]
+//     [--hands good,average] [--wing 0] [--seeds 10] [--tail] [--bare]
 import { DT } from '../simkit.js';
 import { HANDS, matesAt, shooter, squadronSim } from '../handskit.js';
 import { targetable } from '../../src/sim/ai.js';
@@ -16,7 +16,7 @@ import { createSim } from '../../src/sim/world.js';
 const args = process.argv.slice(2);
 const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0 ? value : args[i + 1]; };
 const list = (name, value) => opt(name, value).split(',');
-const SEEDS = +opt('seeds', 10), WING = +opt('wing', 0), TAIL = args.includes('--tail');
+const SEEDS = +opt('seeds', 10), WING = +opt('wing', 0), TAIL = args.includes('--tail'), BARE = args.includes('--bare');
 const CAP = 1200; // sim seconds a sector is given
 const FAR = 600;  // the hands' reach
 
@@ -34,7 +34,7 @@ function fly(kind, side, number, hands, seed, tail) {
     ...sectorOptions(run), ship: squadronSim({ side, number, wing: 0, level, seed }).ship, tuning: { ...TUNING_DEFAULTS },
     loadout: mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }),
   });
-  const pilot = shooter(HANDS[hands], seed, { hunts: true }), p = sim.player, born = new Map();
+  const pilot = shooter(HANDS[hands], seed, { hunts: !BARE }), p = sim.player, born = new Map();
   for (let i = 0; i < CAP / DT && !sim.cleared && p.alive; i++) {
     sim.step(DT, pilot(sim));
     sim.drainEvents();

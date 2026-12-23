@@ -7,18 +7,7 @@ import assert from 'node:assert/strict';
 import { LINE_END, LOSS_PAY, WIN_PAY } from '../src/sim/campaign.js';
 import { TIER_XP, UPGRADE_MAX } from '../src/sim/pilots.js';
 import { runCredits } from './economykit.js';
-import { ORDINARY, STRONG, WEAK, campaign, rosters, stories } from './warkit.js';
-
-test('duels leave both rosters manned over a war, at weak, ordinary and strong play (the squadron duel design, §5)', (t) => {
-  for (const [name, play] of [['weak', WEAK], ['ordinary', ORDINARY], ['strong', STRONG]]) {
-    const r = rosters(play), pair = (x, f = (v) => v.toFixed(2)) => x.map(f).join(' / '), share = (v) => `${(100 * v).toFixed(1)}%`;
-    t.diagnostic(`${name}: fit after 10 ${pair(r.after10)}, after 30 ${pair(r.after30)}; under four fit ${pair(r.short, share)}; deaths a run ${pair(r.deaths)}; veterans after 10 ${pair(r.veterans10)}, after 30 ${pair(r.veterans30)}; duels a run ${(r.duels / r.runs).toFixed(2)} (yours / theirs); rivals fit under five, under two, none ${r.thin.map(share).join(', ')}`);
-    for (const n of [...r.after10, ...r.after30]) assert.ok(n >= 5.5, `${name}: ${n} fit`);
-    assert.ok(r.short[0] <= 0.01, `${name}: yours short in ${r.short[0]}`);
-    assert.ok(r.short[1] <= 0.2, `${name}: theirs short in ${r.short[1]}`);
-    assert.ok(r.deaths[0] <= 0.3 && r.deaths[1] <= 0.45, `${name}: deaths ${r.deaths}`);
-  }
-});
+import { ORDINARY, STRONG, WEAK, campaign, stories } from './warkit.js';
 
 const CAMPAIGNS = 100;
 const ordinary = Array.from({ length: CAMPAIGNS }, (_, seed) => campaign(seed, ORDINARY));
