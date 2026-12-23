@@ -805,3 +805,13 @@ test("the Shop sells only: an owned ship's button opens the Loadout with the shi
   assert.equal(side().querySelector('.dock-section').children[0].textContent, 'Your ship');
   assert.equal(document.activeElement, side().querySelectorAll('.choice').find((c) => c.dataset.id === 'gunship'));
 });
+
+test("the side column keeps its scroll while what it lists is the same, and starts at its top for another", () => {
+  const { root, head, side, ship } = openShips();
+  head().click();
+  side().scrollTop = 120;
+  ship('shepherd').click(); // a redraw of the same list
+  assert.equal(side().scrollTop, 120, 'the list jumped to its top');
+  root.querySelectorAll('.dock-pin').find((p) => p.dataset.group === 'primary').click();
+  assert.equal(side().scrollTop, 0, "a slot's choices kept the ships' scroll");
+});

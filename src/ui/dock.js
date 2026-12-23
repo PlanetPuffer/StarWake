@@ -179,7 +179,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   let run = null;  // mid-run, the run so far (run.js runSoFar: { defeated, elites, sideDefeats, battlesWon }), banked only when it ends
   let seen = null; // what the Encounters tab counts: the banked record, with the run so far mid-run
   let carrying = null; // mid-run, the run's consumables as carried now (see consumables.js)
-  let selected = { group: 'primary', index: 0 }; // the Loadout tab's chosen slot
+  let selected = { group: 'primary', index: 0 }; // the Loadout tab's chosen slot (or `ship`, the ships themselves)
+  let listed = '';       // what the Loadout's side column last listed, so a redraw of the same keeps its scroll
   let cards = new Map(); // the shop's cards by key, as last drawn (every category's, so the pane's button finds its card)
   let shopCat = null;    // the Shop's category shown (see hangar.js shopCategories); null: the first
   let shopPick = null;   // the key of the Shop row chosen (`rank:<n>` a rank on the track), told in the pane; null: the category's first
@@ -1204,6 +1205,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
 
   function render() {
     const scroll = body.scrollTop;
+    const sideScroll = body.querySelector('.loadout-side')?.scrollTop ?? 0;
     const focused = root.contains(document.activeElement) && document.activeElement.dataset?.act ? focusKey(document.activeElement.dataset) : null;
     const tabChanged = box.dataset.tab !== tab;
     box.dataset.tab = tab;
@@ -1226,6 +1228,10 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     drawFoot();
     placePreview();
     body.scrollTop = tabChanged ? 0 : scroll;
+    const sideCol = body.querySelector('.loadout-side'); // a new one each redraw, scrolling on its own
+    const lists = sideCol ? `${selected.group}:${selected.index}` : '';
+    if (sideCol) sideCol.scrollTop = lists === listed ? sideScroll : 0;
+    listed = lists;
     if (focused) [...root.querySelectorAll('button')].find((b) => focusKey(b.dataset) === focused && !b.disabled)?.focus({ preventScroll: true });
     if (refocus) {
       root.querySelector(refocus)?.focus({ preventScroll: true });
