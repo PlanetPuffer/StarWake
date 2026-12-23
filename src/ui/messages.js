@@ -15,6 +15,7 @@ import { TWISTS } from '../sim/twists.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 import { BAY, ENGINE, NODE, STEPS, sectionOf, sectionWord, stepsOf } from '../sim/capitalraid.js';
 import { isSquadron } from '../sim/sectormix.js';
+import { homeGround } from '../sim/territory.js';
 import { NEMESIS, TRUST } from '../sim/story.js';
 import { CALLS, nameOf } from '../sim/radio.js';
 import { HAIL_TIME, RIVAL_CALLS } from '../sim/voices/rivals.js';
@@ -247,6 +248,9 @@ export function arrivalMessage(sim, opens = false) {
   return lines.length > 0 ? { centre, news: lines } : { centre };
 }
 
+/** What a Bloom pilot's own ground asks (see landingforce.js). */
+export const LANDING_GOAL = 'DEFEND THE NESTS · DOWN THE LANDING FORCE';
+
 /** What to do as a sector arrives, on the status line until its fight starts. */
 export function arrivalGoal(sim) {
   const kind = sim.mission?.kind;
@@ -257,6 +261,7 @@ export function arrivalGoal(sim) {
   if (sim.duel) return 'CLEAR THE WAVE, THEN THEIR SQUADRON';
   const waves = n === 1 ? 'CLEAR THE WAVE' : `CLEAR ${n} WAVES`;
   if (sim.stage === 'space') return n === 0 ? 'DESCEND' : `${waves}, THEN DESCEND`;
+  if (sim.landing) return LANDING_GOAL;
   if (sim.terrain && sim.objective) return 'DESTROY THE GROUND TARGETS';
   return n > 0 ? waves : 'ARRIVING';
 }
@@ -274,6 +279,9 @@ function waveCard(ev) {
   return chapter(`${ev.elite ? 'ELITE ' : ''}WAVE ${count}`);
 }
 
+/** What a landing force's ship is called as it goes down (a beachhead with its burner or its gun, whichever was last). */
+const LANDING_DOWN = Object.freeze({ dropship: 'DROPSHIP DOWN', burner: 'BEACHHEAD DOWN' });
+
 /** What did a sector's clear (a sectorClear event), as news. */
 function clearedBy(ev) {
   const o = ev.objective;
@@ -284,6 +292,7 @@ function clearedBy(ev) {
   if (Object.hasOwn(CAPITAL_NAMES, ev.role)) return `${CAPITAL_NAMES[ev.role]} CRIPPLED`;
   if (ev.role) return `${BOSS_NAMES[ev.role]} DOWN`;
   if (ev.duel) return 'DUEL WON';
+  if (ev.groundHeld !== undefined) return ev.groundHeld ? 'LANDING FORCE DOWN' : 'NESTS LOST';
   return ev.surface === undefined ? 'FINAL WAVE DOWN' : ev.surface > 0 ? 'GROUND TARGETS DOWN' : 'SURFACE CLEAR'; // no role: a boss-less sector's final wave or surface
 }
 
@@ -357,12 +366,12 @@ function callout(ev) {
 }
 
 /**
- * A named pilot shot down, and how: 'GOT OUT' one a duel spared (see duelfight.js downed). A nemesis by their title, and
+ * A named pilot shot down, and how: 'POD ADRIFT' one the shuttle may fetch (see rescue.js), 'GOT OUT' one a duel spared (see duelfight.js downed). A nemesis by their title, and
  * by which of your victories over them it is (`falls`), the last the end of them (story.js).
  */
 function downText(ev) {
   if (ev.falls >= NEMESIS.lives) return `${ev.callsign}, ${ev.title.toUpperCase()}, IS FINISHED`;
-  const how = ev.falls ? `${ev.falls} OF ${NEMESIS.lives}` : { brokeUp: 'BROKE UP', gotOut: 'GOT OUT' }[ev.how] ?? 'BURNING';
+  const how = ev.pod ? 'POD ADRIFT' : ev.falls ? `${ev.falls} OF ${NEMESIS.lives}` : { brokeUp: 'BROKE UP', gotOut: 'GOT OUT' }[ev.how] ?? 'BURNING';
   return `${ev.callsign} DOWN · ${(ev.title ?? ev.name).toUpperCase()} · ${how}${ev.unanswered ? ' · NOBODY CAME' : ''}`;
 }
 
@@ -494,7 +503,10 @@ export function messageFor(ev, sim) {
     case 'allyRetreat': return ev.called ? null : { news: headingHome(ev.callsign) }; // one you called, its row says
     case 'allyDocked': return { news: atHome(ev.callsign) };
     case 'allyLaunched': return ev.back ? { news: backOut(ev.callsign) } : null;
-    case 'orderAway': return { news: news('good', `${ev.order.toUpperCase()} AWAY`) };
+    case 'orderAway': return { news: news('good', `${ev.callsign ?? ev.order.toUpperCase()} AWAY`) };
+    case 'podAboard': return { news: news('good', `${ev.callsign} ABOARD THE SHUTTLE`) };
+    case 'podFetched': return { news: news('good', `POD FETCHED · ${ev.callsign} LIVES`) };
+    case 'shuttleLost': return { news: news('bad', `SHUTTLE LOST${ev.had ? ` · ${ev.callsign} WITH IT` : ''}`) };
     case 'orderRefunded': return { news: news('bad', `NOT SENT · ${ev.amount} CREDITS BACK`) };
     case 'enemyAnswers': return { news: news('bad', 'THE ENEMY ANSWERS') };
     case 'pilotPulls': { // for good, or in a duel back for a few seconds first (`rally`, see duelfight.js)
@@ -563,7 +575,12 @@ export function messageFor(ev, sim) {
       const text = wakeText(ev);
       return text === null ? null : { news: news(ev.type === 'wakeStop' ? 'good' : 'bad', text) };
     }
-    case 'targetDown': return ev.left > 0 ? { news: news('good', `TARGET DESTROYED · ${ev.left} LEFT`, { key: 'target' }) } : null;
+    case 'targetDown': return ev.left > 0 ? { news: news('good', `${LANDING_DOWN[ev.role] ?? 'TARGET DESTROYED'} · ${ev.left} LEFT`, { key: 'target' }) } : null;
+    case 'dropship': return { news: news('bad', 'DROPSHIP COMING DOWN', { key: 'dropship' }) };
+    case 'beachhead': return { news: news('bad', 'BEACHHEAD SET DOWN · KILL ITS BURNER', { key: 'beachhead' }) };
+    case 'nestBurning': return { news: news('bad', 'A NEST IS BURNING', { key: 'nest' }) };
+    case 'nestLost': return { news: news('bad', `NEST LOST · ${ev.left} LEFT`, { key: 'nest' }) };
+    case 'groundLost': return { centre: turning('NESTS LOST', { under: sim.endsOnSurface ? 'Objective lost' : 'Objective lost · climb to orbit' }) };
     case 'vehicleEscaped': // the last one's cost is said in the objective's line
       return ev.left > 0 ? { news: news('bad', `${!ev.first ? 'ANOTHER' : ev.kind === 'brood' ? 'BROOD' : 'CONVOY'} ESCAPED · −${scoreText(ev.cost)} BONUS`, { key: 'escaped' }) } : null;
     case 'domeHit': // main.js says this once a run, with its own count of relays and generator
@@ -575,8 +592,8 @@ export function messageFor(ev, sim) {
     case 'domeBack': return ev.guarding ? { news: news('bad', 'SHIELD DOME BACK UP') } : null; // over a target already destroyed, nothing worth saying
     case 'domeDown': return ev.guarding ? { news: news('good', 'SHIELD DOME DOWN · ITS TARGET IS OPEN') } : null;
     case 'objectiveDone':
-      return { centre: totalled(chapter('TARGETS DOWN', { under: `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}` })) };
-    case 'descent': return { centre: chapter('DESCEND', { under: 'Destroy the ground targets' }) };
+      return { centre: totalled(chapter(sim.landing ? 'GROUND HELD' : 'TARGETS DOWN', { under: `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}` })) };
+    case 'descent': return { centre: chapter('DESCEND', { under: homeGround(sim.territory, sim.ship?.side) ? 'Defend the nests' : 'Destroy the ground targets' }) };
     case 'gateOpen': // a warp hole opens on a lost battle, whose card is up; a duel's way out says which it is
       if (ev.breakOff) return { news: news('plain', 'BREAK OFF HOLE ASTERN · LEAVE IF YOU MUST') };
       if (ev.hole && sim.duel) return null; // lost with no room astern all duel long: its card has said the way out is open

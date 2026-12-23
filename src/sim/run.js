@@ -14,7 +14,7 @@ import { addCounts, addSideCounts } from './encounters.js';
 import { TWIST_IDS, twistReward } from './twists.js';
 import { KITS, aceKitAt, gunsAtSector, planKit } from './kits.js';
 import { copyCarry } from './consumables.js';
-import { BORDER_FROM, INCURSION_PAY, bloomHeld, bloomIn, drawSlot, drawTerritory, fillTerritory, territoryFor } from './territory.js';
+import { BORDER_FROM, INCURSION_PAY, alienWorld, bloomHeld, bloomIn, drawSlot, drawTerritory, fillTerritory, territoryFor } from './territory.js';
 import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBattle } from './battleroute.js';
 import { SOLO, drawMix, homeMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
@@ -91,9 +91,9 @@ export const bossSector = (x) => isOrdinary(x) && Boolean(x.boss);
 /** The bosses sector `s` can be drawn from. */
 export const bossPool = (s) => Object.keys(BOSS_FROM).filter((b) => BOSS_FROM[b] <= s);
 
-/** The type of the planet a planet sector from `seed`, as sector `sector` held by `territory`, descends to. */
-const descentBiome = (seed, sector, territory) => {
-  const plan = planSector(seed, null, { descent: true, sector, alien: bloomIn(territory) });
+/** The type of the planet a planet sector from `seed`, as sector `sector` held by `territory`, descends to, for a pilot of `side`. */
+const descentBiome = (seed, sector, territory, side) => {
+  const plan = planSector(seed, null, { descent: true, sector, alien: alienWorld(territory, side) });
   return plan.planets[plan.descent].type;
 };
 
@@ -110,7 +110,7 @@ const TWIST_AT = Symbol('twist drawn'); // a card's twist as drawn, a raid's car
  * none (`boss` null: see withBossOdds, drawn last on streams of their own). From PLANET_FROM
  * each card is a planet sector with PLANET_ODDS, never after a planet sector, and one at least is once PLANET_DUE sectors flown from PLANET_FROM on had none; `biome` is its planet's type
  * and `spaceWaves` its flow (see planetFlow; null on a card that is not a planet's)
- * (the alien world where the Bloom holds the sector or a part of it: see territory.js bloomIn).
+ * (the alien world where the Bloom holds the sector or a part of it, or a Bloom pilot's own: see territory.js alienWorld).
  * From TWIST_FROM each card has a twist (see twists.js) with TWIST_ODDS, drawn apart from the rest; `twist` is null
  * for none. Each card's `mix` (solo or a squadron's attack or defence, see sectormix.js) and `territory` (who holds it,
  * see territory.js, partly decided by the mix) are drawn apart again, each on its own stream, from the side the run
@@ -154,7 +154,7 @@ export function routeCards(run, perks = NO_PERKS, log = {}) {
     const fight = battleCard(mixed, { k, planet, after: run.battle, held: battle }); // a battle turned away is solo, as its slice was before it landed
     battle ||= fight;
     // A Bloom pilot's home sector, on a stream of the card's own, so no other draw shifts.
-    const home = run.side === 'bloom' && !planet ? homeMix(createRng(hashSeed(run.seed, 'home sector', k, route, index)), k, run.war.line ?? 0) : null;
+    const home = run.side === 'bloom' ? homeMix(createRng(hashSeed(run.seed, 'home sector', k, route, index)), k, run.war.line ?? 0, planet) : null;
     const drawnMix = home ?? (isBattle(mixed) && !fight ? SOLO : mixed);
     const mix = withCapital(drawnMix, yourCapital(yours, { side: run.side, mix: drawnMix, planet }));
     const draw = drawSlot(territories, run.side);
@@ -163,7 +163,7 @@ export function routeCards(run, perks = NO_PERKS, log = {}) {
     if (capital) drawn++;
     const solo = territoryFor(draw, run.side, k, SOLO); // where it falls back to, an objective the card rules turn away (see keepObjectives)
     return {
-      index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k, isObjective(mix) ? solo : territory) : null, // an objective is never a planet's: such a card falls back to solo
+      index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k, isObjective(mix) ? solo : territory, run.side) : null, // an objective is never a planet's: such a card falls back to solo
       boss: rng.pick(bosses), twist: capital || fight ? null : twist, mix, territory, capital, battle: fight ? { rival: territory.sides[0] } : null, [SOLO_AT]: solo, [TWIST_AT]: twist,
     };
   });
@@ -300,7 +300,7 @@ function extraCard(run, k, route, index, environment, allowed, bosses) {
   const draw = drawSlot(rng, run.side), territory = territoryFor(draw, run.side, k, drawnMix);
   const solo = territoryFor(draw, run.side, k, SOLO);
   return {
-    index, sectorSeed, environment, planet, biome: planet ? descentBiome(sectorSeed, k, isObjective(drawnMix) ? solo : territory) : null, boss, twist, // as a card's (see routeCards)
+    index, sectorSeed, environment, planet, biome: planet ? descentBiome(sectorSeed, k, isObjective(drawnMix) ? solo : territory, run.side) : null, boss, twist, // as a card's (see routeCards)
     mix: withCapital(drawnMix, yourCapital(rng, { side: run.side, mix: drawnMix, planet })), territory, capital: null, battle: null, // never a capital raid's
     [SOLO_AT]: solo,
   };
@@ -773,10 +773,11 @@ export function planWaves(rng, s, environment = null, {
  * `cast` is the rival pilots it may meet (campaign.js castFor; none when not at war), and what it meets of them is
  * kept (`war.met`, see foldMet) for the bank to settle. `squadron` is your side's pilots who fly with it (squadron.js
  * squadronFor; none when not at war), fixed at launch; what becomes of them in its sectors is kept in `war.met` too.
+ * `hires` is who else of your side's roster may be hired for a sector from your capital's bay (squadron.js hiresFor).
  * `heard` is what you have heard on the radio in the runs before (progress.js `heard`): what is said in this one is added as
  * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return entering({
@@ -821,7 +822,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
     loadouts: structuredClone(loadouts), // the run's own loadout of each ship, as saved at launch
     mastery: {},   // `{ [ship]: points }`: what the sectors behind have credited, each to the ship flying as it ended
-    war: { line, ...NO_TALLY, pilots: cast, squadron, met: {}, forced: false, ...(past ? { past } : {}) }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js), and what the radio takes of the war's memory (warpast.js pastFor)
+    war: { line, ...NO_TALLY, pilots: cast, squadron, hires, met: {}, forced: false, ...(past ? { past } : {}) }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js), and what the radio takes of the war's memory (warpast.js pastFor)
     radio: { heard, said: '', turns: {} }, // what you had heard on the radio at launch, what you have heard since, and how often each mate has spoken (see radio.js createRadio)
   });
 }
@@ -984,13 +985,14 @@ export function foldLeg(run, sim, leg) {
  * the sector with what the run carries into it, and on the surface leg the descent planet's biome and palette (or
  * `biome` in its place, debug). Its `pilots` (see pilotsFor): the cast but those downed this run, the rivals
  * among them not met yet (`due`) and whether its forced flight has flown; null when the run meets none. Its `squadron`: the run's mates but those downed this
- * run (see squadron.js; the world flies them in a squadron sector). Its `radio`: see airOf.
+ * run (see squadron.js; the world flies them in a squadron sector), its `hires` those who may still be hired (see
+ * createRun). Its `radio`: see airOf.
  */
 export function sectorOptions(run, { biome = null } = {}) {
   const seed = run.sectorSeed;
   let surface = null;
   if (run.planet && run.leg === 'surface') {
-    const plan = planSector(seed, null, { descent: true, sector: run.sector, arena: run.arena, alien: bloomIn(run.territory) });
+    const plan = planSector(seed, null, { descent: true, sector: run.sector, arena: run.arena, alien: alienWorld(run.territory, run.side) });
     const planet = plan.planets[plan.descent];
     surface = biome ? { biome, ground: null } : { biome: planet.type, ground: planet.ground };
   }
@@ -1003,6 +1005,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war) ?? (run.battle ? { cast: [], due: [], forced: false } : null), // a battle's rival squadron comes even with nobody left to fill it (see enemysquad.js)
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed).map((m) => trusting(m, run.war.met)),
+      hires: (run.war.hires ?? NONE).filter((m) => !run.war.met?.[m.id]?.hired), // none twice a run
       radio: airOf(run),
       // A capital raid is flown solo: the brood stays out of it, as a squadron does.
       brood: run.brood && !run.capital ? sectorBrood(run.brood.members, run.brood.slots) : null,
@@ -1050,10 +1053,10 @@ const settled = (brood, sim, ends) => (brood ? { ...brood, members: settleBrood(
 /**
  * What the run brings a sector's radio (radio.js createRadio) and the facts its lines need (voices/facts.js): what was
  * heard before the run and in it, how often each mate has spoken, the front line at launch, what the run has met of the
- * pilots before this sector, and its squadron's ids with how many of them it has lost.
+ * pilots before this sector, its squadron's ids, and how many of them and of those hired it has lost.
  */
-function airOf({ radio, war: { line, met = {}, squadron = NONE, past } }) {
-  return { ...radio, ...past, line, met, squadron: squadron.map((m) => m.id), lost: squadron.filter((m) => met[m.id]?.downed).length };
+function airOf({ radio, war: { line, met = {}, squadron = NONE, hires = NONE, past } }) {
+  return { ...radio, ...past, line, met, squadron: squadron.map((m) => m.id), lost: [...squadron, ...hires].filter((m) => met[m.id]?.downed).length };
 }
 
 /**

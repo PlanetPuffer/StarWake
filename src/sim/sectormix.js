@@ -227,11 +227,16 @@ export function drawMix(rng, side, sector, line = 0) {
   return SOLO;
 }
 
+/** A Bloom pilot's planet card is their home ground (see landingforce.js) this often, so a run of ordinary length meets one. */
+export const HOME_GROUND = 0.4;
+
 /**
  * A Bloom pilot's home sector (see hivehome.js), from a stream of its own `rng`, as often as a navy pilot's squadron
- * defence comes: a squadron's defence with no navy wing, your brood being yours in every sector; else null.
+ * defence comes, or with a `planet` at HOME_GROUND: a squadron's defence with no navy wing, your brood being yours in
+ * every sector; else null.
  */
-export function homeMix(rng, sector, line = 0) {
+export function homeMix(rng, sector, line = 0, planet = false) {
   const x = rng.next(), y = rng.next(), odds = mixOdds(line);
-  return sector >= MIX_FROM && x < odds.squadron && y >= odds.attack ? { kind: 'squadron', role: 'defence', wing: 0 } : null;
+  const home = planet ? x < HOME_GROUND : x < odds.squadron && y >= odds.attack;
+  return sector >= MIX_FROM && home ? { kind: 'squadron', role: 'defence', wing: 0 } : null;
 }

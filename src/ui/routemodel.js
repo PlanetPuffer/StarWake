@@ -129,7 +129,7 @@ export function cardLines(card, sector, aligned = true) {
   return [
     ...(card.battle ? battleLines(card.territory, card.battle) : bloomHeld(card.territory) ? incursionLines(card, aligned) : holderLines(card.territory, card.mix)),
     { kind: 'environment', text: ENVIRONMENT_NAMES[card.environment].toUpperCase() },
-    ...(card.planet ? [{ kind: 'planet', text: `PLANET · ${card.biome.toUpperCase()}${openingText(card.spaceWaves)}` }] : []),
+    ...(card.planet ? [{ kind: 'planet', text: `${card.biome === 'alien' && isSquadron(card.mix) && card.mix.wing === 0 ? 'YOUR GROUND · DEFEND THE NESTS' : `PLANET · ${card.biome.toUpperCase()}`}${openingText(card.spaceWaves)}` }] : []),
     bossLine(card, sector),
     ...(card.twist ? [{ kind: 'twist', text: TWISTS[card.twist].name }] : []),
     ...(reward ? [reward] : []),

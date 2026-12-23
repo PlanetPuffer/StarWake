@@ -198,6 +198,20 @@ export function squadronFor(campaign, side, perks) {
     .map((p) => mateOf(p, side, perks, roster));
 }
 
+/**
+ * Who of `side`'s roster may be hired for a sector from your capital's bay (the hangar command design, §3) in a run
+ * launched now: everyone fit to fly who does not launch with you, each as they would fly as your mate (see mateOf), in
+ * the roster's order. None for a side not at war.
+ */
+export function hiresFor(campaign, side, perks) {
+  if (!campaign.sides.includes(side)) return [];
+  const roster = campaign.rosters[side], flying = new Set(squadronFor(campaign, side, perks).map((m) => m.id));
+  return roster.filter((p) => p.out === 0 && !flying.has(p.id)).map((p) => mateOf(p, side, perks, roster));
+}
+
+/** Mate `m` as the wing's arrivals take them (see the world's addWingman). */
+export const mateSpec = (m) => ({ ship: m.ship, look: m.look, callsign: m.callsign, temper: { ...m.temper }, kit: m.kit, pilot: m });
+
 /** Pilot `p` of `side`'s `roster` as a mate flies with your rank's `perks` (see squadronFor). */
 export function mateOf(p, side, perks, roster) {
   const tier = flownTier(tierOf(p.xp), perks.mates), u = upgradesOf(p);

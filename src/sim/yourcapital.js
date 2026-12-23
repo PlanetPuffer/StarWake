@@ -77,15 +77,23 @@ export const CALL_HOME = 0.7;
 /** A repair aboard with the crews hurried (in place of capitalraid.js REPAIR_TIME). */
 export const HURRIED_REPAIR = 4;
 
+/** The bay lists so many of your wing: a whole one, and a downed pilot's pod. */
+export const ROWS_MOST = MAX_WING + 1;
+const NO_RESCUE = Object.freeze({ pods: [], canFetch: () => null });
+/** A pod's state (rescue.js) in its row. */
+const POD_STATES = Object.freeze({ adrift: 'pod adrift', called: 'fetching', aboard: 'pod aboard', home: 'safe' });
+
 /**
  * Your wing as the bay lists it, a row each in the order they first flew: `roll` (each place's latest ship), `wing` (the
- * live wing), `stowed` (aboard: `{ spec, ship, repair }`), `bays` (whether one stands) and `callable(w)`. A row is its
+ * live wing), `stowed` (aboard: `{ spec, ship, repair }`), `bays` (whether one stands) and `callable(w)`; `rescue`, the pods of your downed and whether a shuttle may go for one's (rescue.js: `{ pods, canFetch(id) }`). A row is its
  * `key` (its place), `id`, `callsign`, `tier` (a mate's record, or 'elite'; '' for a plain wingman), `hull` (a share),
  * `state` ('fighting', 'coming home', 'aboard' with the `seconds` left, 'no bay' for one hurt with nowhere to go, 'away'
- * pulling out, 'down') and `act` ('call', 'stay' or null). A ship on a timer (a beacon's, an ability's) has no act, and
- * no row once gone. At most MAX_WING rows: past that, those down give way, the first flown first.
+ * pulling out, 'down', or of a downed one's pod 'pod adrift', 'fetching', 'pod aboard' or 'safe') and `act` ('call', 'stay',
+ * 'fetch' or null). A ship on a timer (a beacon's, an ability's) has no act, and
+ * no row once gone. At most ROWS_MOST: past that, those with nothing left to do for them give way, the first flown first,
+ * then the last of the pods, which has its row as another's is settled.
  */
-export function homeRows(roll, wing, stowed, bays, callable) {
+export function homeRows(roll, wing, stowed, bays, callable, rescue = NO_RESCUE) {
   const rows = [];
   roll.forEach((w, key) => {
     const aboard = stowed.find((s) => s.spec === w.spec);
@@ -93,7 +101,8 @@ export function homeRows(roll, wing, stowed, bays, callable) {
     const timed = w.beacon || Boolean(w.called);
     if (!aboard && !flies && timed) return;
     const share = aboard || flies ? Math.max(0, w.dmg.hull) / w.dmg.hullMax : 0;
-    let state = 'down', act = null;
+    const pod = rescue.pods.find((p) => p.ship === w.id);
+    let state = POD_STATES[pod?.state] ?? 'down', act = pod && rescue.canFetch(w.id) ? 'fetch' : null;
     if (aboard) state = 'aboard';
     else if (flies && w.dock) {
       state = 'coming home';
@@ -105,9 +114,8 @@ export function homeRows(roll, wing, stowed, bays, callable) {
     }
     rows.push({ key, id: w.id, callsign: w.callsign, tier: w.mate?.tier ?? (w.kit ? 'elite' : ''), hull: share, state, ...(aboard ? { seconds: Math.ceil(aboard.repair) } : {}), act });
   });
-  for (let i = 0; rows.length > MAX_WING && i < rows.length;) {
-    if (rows[i].state === 'down') rows.splice(i, 1);
-    else i++;
-  }
+  const over = (goes) => rows.length > ROWS_MOST && goes >= 0 && rows.splice(goes, 1);
+  while (over(rows.findIndex((r) => r.state === 'down' || r.state === 'safe')));
+  while (over(rows.findLastIndex((r) => r.state === 'pod adrift')));
   return rows;
 }

@@ -59,8 +59,8 @@ export function hatches(plan) {
   return list;
 }
 
-/** A pod, its nose along -z, under 5 long but for its flame: a pale drum with an amber band, a nose, a port, its drive's long flame and a blinking lamp. `aGlow`: 0 its paint, 1 the flame, 2 the lamp, 3 lit. */
-function podGeometry() {
+/** A pod, its nose along -z, under 5 long but for its flame: a pale drum with an amber band, a nose, a port, its drive's long flame (none with its drive cold: not `lit`) and a blinking lamp. `aGlow`: 0 its paint, 1 the flame, 2 the lamp, 3 lit. */
+export function podGeometry(lit = true) {
   const c = new THREE.Color();
   const part = (g, color, glow) => {
     g = g.index ? g.toNonIndexed() : g;
@@ -78,7 +78,7 @@ function podGeometry() {
     part(drum(1.05, 0.4, 0.9, 8).translate(0, 0, -1.4), 0x9a968c, 0), // its nose
     part(new THREE.BoxGeometry(1.3, 0.4, 0.3).translate(0, 0.65, -1.1), 0xffe2b0, 3),
     part(drum(0.35, 0.6, 0.4, 8).translate(0, 0, 1.0), 0x3a3d42, 0),
-    part(new THREE.ConeGeometry(0.5, POD_FLAME, 6).rotateX(Math.PI / 2).translate(0, 0, 1.1 + POD_FLAME / 2), 0xffdcae, 1),
+    ...(lit ? [part(new THREE.ConeGeometry(0.5, POD_FLAME, 6).rotateX(Math.PI / 2).translate(0, 0, 1.1 + POD_FLAME / 2), 0xffdcae, 1)] : []),
     part(new THREE.OctahedronGeometry(0.24).translate(0, 1.25, 0.2), 0xffb347, 2),
   ]);
 }

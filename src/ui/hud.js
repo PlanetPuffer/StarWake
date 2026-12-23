@@ -39,7 +39,8 @@ import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 
 export { BOSS_NAMES, CAPITAL_NAMES, placeLabel, scoreText, signedText };
 import { TWISTS } from '../sim/twists.js';
-import { BOSS_NAMES, CAPITAL_NAMES, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, scoreText, signedText } from './messages.js';
+import { homeGround } from '../sim/territory.js';
+import { BOSS_NAMES, CAPITAL_NAMES, LANDING_GOAL, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, scoreText, signedText } from './messages.js';
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
@@ -54,6 +55,7 @@ import { ENGINE, TRAIL_TIME, jobOf, raidMarks, sectionOf, sectionWord, stepsOf }
 import { nextPart } from '../sim/battlenext.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
+import { drifting } from '../sim/rescue.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
 import { lunging } from '../sim/lunge.js';
 import { stationHealth } from '../sim/defend.js';
@@ -388,6 +390,9 @@ export function declutter(boxes) {
 export const FREIGHTER_NAME = 'FREIGHTER';
 /** The roster's name for a defend's station. */
 export const STATION_NAME = 'STATION';
+/** The rescue shuttle's (see sim/rescue.js), and what it says of it, by its pod's state. */
+export const SHUTTLE_NAME = 'SHUTTLE';
+const SHUTTLE_SAYS = Object.freeze({ called: 'GOING OUT', aboard: 'COMING HOME' });
 /** What the roster says by one of your squadron's wing as their turn to hunt comes. */
 export const GOING_IN = 'GOING IN';
 /** What it says by a mate who has come for you, and by one calling for help (see sim/aid.js). */
@@ -399,7 +404,7 @@ const CONVOY_NAMES = Object.freeze(Array.from({ length: CONVOY_SIZE }, (_, i) =>
 
 /**
  * Fill `out` with the ships that have an objective mark, in the order they are drawn, and return how many: an
- * intercept's courier while it flies, each live freighter (a distress call's, or an escort's convoy), then a defend's
+ * intercept's courier while it flies, each live freighter (a distress call's, an escort's convoy, the rescue shuttle), then a defend's
  * standing station. Allocates nothing but the pushes into `out` (the HUD asks every frame).
  */
 export function objectiveShips(sim, out) {
@@ -414,6 +419,7 @@ export function objectiveShips(sim, out) {
 export function objectiveName(sim, s) {
   if (s === sim.courier) return COURIER_NAME;
   if (s === sim.station) return STATION_NAME;
+  if (s.shuttle) return SHUTTLE_NAME;
   return s.convoy === undefined ? FREIGHTER_NAME : CONVOY_NAMES[s.convoy];
 }
 
@@ -427,7 +433,7 @@ const aidWord = (w, sim) => (sim.aid?.guard?.w === w ? GUARDING : sim.aid?.call?
  * The roster: one row per live wingman, in the wing's order, then each live freighter: its id, callsign (a distress
  * call's FREIGHTER_NAME, a convoy's numbered by its lane), hull and shield (shares of their maximums), what it has left
  * as the roster shows it (a beacon wingman's seconds, or a distress call's freighter's seconds to its jump, rounded up,
- * as '13 S'; a convoy freighter's share of its route flown, as '45%'; GOING_IN for one of your squadron as their turn to
+ * as '13 S'; a convoy freighter's share of its route flown, as '45%'; the rescue shuttle's way, out or home; GOING_IN for one of your squadron as their turn to
  * hunt comes, see sim/pairs.js, or GUARDING or CALLING; null for any other wingman the beacon did not bring), an
  * elite's kit as chips (see kitChips) and in words for its card's title (kitLine; '' and none for a plain wingman and a
  * freighter), its `tag` (a squadron mate's tier, an anonymous elite's ELITE; null for anyone else) and a squadron
@@ -444,7 +450,8 @@ export function rosterRows(sim) {
   const rows = sim.wing.filter((w) => w.alive).map((w) => row(w, w.callsign, w.beacon ? left : aidWord(w, sim) ?? (goingIn(w, sim) ? GOING_IN : null)));
   for (const f of sim.freighters) {
     if (!f.alive) continue;
-    if (f.convoy === undefined) rows.push(row(f, objectiveName(sim, f), `${Math.ceil(f.left)} S`));
+    if (f.shuttle) rows.push(row(f, SHUTTLE_NAME, SHUTTLE_SAYS[f.shuttle.state]));
+    else if (f.convoy === undefined) rows.push(row(f, objectiveName(sim, f), `${Math.ceil(f.left)} S`));
     else rows.push(row(f, objectiveName(sim, f), `${Math.round(100 * Math.min(1, Math.max(0, progressOf(sim.mission.route, f.convoy, f.flight.position))))}%`));
   }
   if (sim.station?.alive) rows.push(row(sim.station, objectiveName(sim, sim.station), sim.mission.done ? null : `${Math.ceil(sim.mission.left)} S`));
@@ -915,7 +922,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       return `INTERCEPT · ${clock(m.left)}${m.charging ? ' · CHARGING ITS JUMP' : ''} · COURIER ${Math.round(100 * healthOf(sim.courier))}%`;
     }
     case 'gate': return sim.gate?.breakOff ? 'LEAVE BY THE BREAK OFF HOLE' : sim.gate?.hole ? 'WARP HOLE OPEN' : 'GATE OPEN';
-    case 'descend': return 'DESCEND · DESTROY THE GROUND TARGETS';
+    case 'descend': return `DESCEND · ${homeGround(sim.territory, sim.ship.side) ? 'DEFEND THE NESTS' : 'DESTROY THE GROUND TARGETS'}`;
     case 'surface': {
       const p = sim.player, o = sim.objective, { x, y, z } = p.flight.position;
       if (!p.alive) return '';
@@ -926,10 +933,21 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
         if (!o || o.done) return `CLIMB TO ORBIT · ${alt}`;
         if (sim.terrain.ceiling - y < CEILING_WARN) return 'OBJECTIVE UNFINISHED · CLIMB TO LEAVE ANYWAY';
       }
+      if (sim.landing && !o.done) return LANDING_GOAL;
       return o ? `TARGETS ${o.total - o.left}/${o.total} · ${alt}` : alt;
     }
     default: return '';
   }
+}
+
+/** How a Bloom pilot's own ground stands under its goal line (see landingforce.js), as raidSteps' are drawn; none once it is settled. */
+export function groundSteps(sim) {
+  const o = sim.objective;
+  if (!sim.landing || o.done || !sim.player.alive) return [];
+  return [
+    { text: `NESTS ${o.nests.left} OF ${o.nests.total}`, state: 'now' },
+    { text: `LANDING FORCE ${o.total - o.left} OF ${o.total} DOWN`, state: 'now' },
+  ];
 }
 
 /** What each step of a section asks, as the goal line says it, of `total` things. */
@@ -1319,17 +1337,34 @@ export function relayGuarding(sim, e) {
   }
   return false;
 }
+/** Whether a Bloom pilot's own ground is held or lost already: its nests and what is left of its landing force are marked no more. */
+const groundSettled = (sim) => sim.landing != null && sim.objective.done;
 /**
  * Whether enemy `e` has a ground marker of `kind` (one of MARK_ORDER): 'target' a surface's objective, 'relay' one
  * powering a dome over a target still standing (see relayGuarding, asked only for a relay), 'radar' a guard that calls
- * reinforcements (see sim/world.js spawnGround).
+ * reinforcements (see sim/world.js spawnGround), 'nest' one of yours on your own ground. A beachhead has one, on its
+ * burner while that stands.
  */
 export function groundMark(sim, e, kind) {
-  const of = !e.alive ? null : e.objective ? 'target' : e.relay ? 'relay' : e.caller ? 'radar' : null;
+  if (groundSettled(sim) && (e.nest || e.objective)) return false;
+  const of = !e.alive || e.beside?.alive ? null : e.nest ? 'nest' : e.objective ? 'target' : e.relay ? 'relay' : e.caller ? 'radar' : null;
   return of === kind && (kind !== 'relay' || relayGuarding(sim, e));
 }
-/** The ground markers in the order they take the pool: the targets first, then the relays, then the radars. */
-export const MARK_ORDER = Object.freeze(['target', 'relay', 'radar']);
+/** What a landing force's marked ship is called on its marker, by its role; a beachhead's gun with its burner down, only its distance. */
+const LANDING_NAMES = Object.freeze({ dropship: 'DROPSHIP', burner: 'BURNER' });
+/**
+ * Ground marker text for `e` at `distance`: a radar's and a landing force's named, a nest's with how much of it is left
+ * once it is hurt, any other's its distance.
+ */
+export function groundText(e, kind, distance) {
+  if (kind === 'radar') return radarText(distance);
+  const share = hullShare(e.dmg);
+  if (kind === 'nest') return share < 1 ? `NEST ${Math.round(100 * share)}%` : `NEST ${Math.round(distance)}`;
+  const name = LANDING_NAMES[e.role];
+  return name ? `${name} ${Math.round(distance)}` : targetText(distance);
+}
+/** The ground markers in the order they take the pool: the targets first, then your nests, then the relays, then the radars. */
+export const MARK_ORDER = Object.freeze(['target', 'nest', 'relay', 'radar']);
 /**
  * Room in the pool for this many radars past the most targets and relays a surface stands: the most radars any surface
  * stood over sectors 4–30, every biome, seeds 1–12 (a city). A radar takes any slot free, so more are marked as the
@@ -1552,6 +1587,12 @@ export function createHud(root) {
       mark, second, label: svg('text', { y: -10 }, mark),
       arrow: svg('polygon', { class: 'arrow arrow-ally', points: '0,-9 7,7 0,3 -7,7' }, overlay),
     };
+  });
+  // Each downed mate's pod (see sim/rescue.js): a ring with a cross in it in view, their callsign and how far under it.
+  const podMarks = Array.from({ length: MAX_WING + 1 }, () => { // your four places' mates, and one hired after them
+    const mark = svg('g', { class: 'pod-mark' }, overlay);
+    svg('path', { d: 'M-9 0A9 9 0 1 0 9 0A9 9 0 1 0 -9 0M-4 0H4M0 -4V4' }, mark);
+    return { mark, label: svg('text', { y: 24 }, mark) };
   });
   // The names over ships drawn this frame, for declutter: each its text element, screen box and distance from you.
   const names = [];
@@ -2028,7 +2069,7 @@ export function createHud(root) {
       const nextUp = next?.alive ? next : null;
       const job = nextUp && nextJob(nextUp);
       setText(phase, phaseLabel(sim, battle, raid, nextUp, job));
-      const steps = raidSteps(raid ?? job, sim.finisher);
+      const steps = sim.landing ? groundSteps(sim) : raidSteps(raid ?? job, sim.finisher);
       setHidden(stepsEl, steps.length === 0);
       stepEls.forEach((ui, i) => {
         setHidden(ui, !steps[i]);
@@ -2131,7 +2172,7 @@ export function createHud(root) {
       let shown = 0, scanned = 0;
       for (const e of sim.enemies) {
         const scan = scanning ? scanMark(e) : null;
-        if (e === sim.courier || (!scan && (riding(e) || e.grounded || e.hidden)) || shown >= arrows.length) continue; // the courier has its own mark
+        if (e === sim.courier || (!scan && (riding(e) || e.grounded || e.hidden || (e.objective && !groundSettled(sim)))) || shown >= arrows.length) continue; // the courier and a dropship have their own marks
         const arrow = arrows[shown++];
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);
@@ -2198,7 +2239,10 @@ export function createHud(root) {
       for (const kind of MARK_ORDER) for (const e of sim.enemies) {
         if (!p.alive || marked >= targetMarks.length || !groundMark(sim, e, kind)) continue;
         const { mark, label, arrow } = targetMarks[marked++];
-        const blink = blinkIds.includes(e.id) && sim.time < blinkUntil;
+        const blink = (blinkIds.includes(e.id) && sim.time < blinkUntil) || e.burning === true;
+        const ours = kind === 'nest', foe = kind === 'target' && sim.landing !== null;
+        mark.classList.toggle('ours', ours); arrow.classList.toggle('ours', ours);
+        mark.classList.toggle('foe', foe); arrow.classList.toggle('foe', foe);
         if (mark.classList.contains('blink') !== blink) { mark.classList.toggle('blink', blink); arrow.classList.toggle('blink', blink); }
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);
@@ -2207,7 +2251,7 @@ export function createHud(root) {
         arrow.style.display = seen ? 'none' : '';
         if (seen) {
           setAttr(mark, 'transform', `translate(${s.x},${s.y})`);
-          setText(label, kind === 'radar' ? radarText(at.distanceTo(me.position)) : targetText(at.distanceTo(me.position)));
+          setText(label, groundText(e, kind, at.distanceTo(me.position)));
         } else edgeArrow(arrow, s, cx, cy);
       }
       for (let i = marked; i < targetMarks.length; i++) targetMarks[i].mark.style.display = targetMarks[i].arrow.style.display = 'none';
@@ -2321,6 +2365,18 @@ export function createHud(root) {
         } else if (arrow.style.display === '') edgeArrow(arrow, s, cx, cy);
       }
       for (let i = winged; i < wingMarks.length; i++) wingMarks[i].mark.style.display = wingMarks[i].arrow.style.display = 'none';
+      let podded = 0;
+      for (const pod of sim.pods) {
+        if (!p.alive || podded >= podMarks.length || !drifting(pod)) continue;
+        const { mark, label } = podMarks[podded++], ps = projectToScreen(pod.pos, camera, width, height), seen = onScreen(ps, width, height);
+        mark.style.display = seen ? '' : 'none';
+        if (!seen) continue;
+        const far = pod.pos.distanceTo(me.position);
+        setAttr(mark, 'transform', `translate(${ps.x},${ps.y})`);
+        setText(label, `${pod.callsign} · POD ${Math.round(far)}`);
+        named(label, label.textContent, ps.x, ps.y + 24, far);
+      }
+      for (let i = podded; i < podMarks.length; i++) podMarks[i].mark.style.display = 'none';
       // The objective ships: a mark with their name and distance in view, an edge arrow with the same label out of it.
       let allied = 0, courierDrawn = false, placed = 0;
       for (let i = 0, n = p.alive ? objectiveShips(sim, objectives) : 0; i < n; i++) {

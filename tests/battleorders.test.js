@@ -11,17 +11,20 @@ import { flyBattle } from './battlepilots.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6];
 const EVERYTHING = ['elite', 'fighters', 'bombers'];
+// Three orders a sector: with a veteran pilot in one of their places, flying the way that won by the most
+// (`fleetwar.mjs --buy`: elite, veteran and bombers 0.13 and 0.09 on cover, no other three over 0.12).
+const BUYS = [...['with', 'attack', 'cover'].map((way) => [EVERYTHING, way]), [['elite', 'veteran', 'bombers'], 'cover']];
 const RANK = 3; // the rank that opens all three
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const said = (r) => `${(r.length / 60).toFixed(2)} min, margin ${r.margin.toFixed(3)}`;
 
-for (const way of ['with', 'attack', 'cover']) for (const side of ['compact', 'hegemony']) {
-  test(`everything bought and nobody flying, flying for the ${side}, the ships flying ${way}: no walkover (mean margin at most 0.25, every battle at least 5.5 minutes)`, (t) => {
-    const runs = SEEDS.map((seed) => flyBattle({ side, seed, rank: RANK, buy: EVERYTHING, way }));
+for (const [buy, way] of BUYS) for (const side of ['compact', 'hegemony']) {
+  test(`${buy.join(', ')} bought and nobody flying, flying for the ${side}, the ships flying ${way}: no walkover (mean margin at most 0.25, every battle at least 5.5 minutes)`, (t) => {
+    const runs = SEEDS.map((seed) => flyBattle({ side, seed, rank: RANK, buy, way }));
     t.diagnostic(runs.map(said).join('; '));
     const margin = mean(runs.map((r) => r.margin));
     assert.ok(margin <= 0.25, `mean margin ${margin.toFixed(3)}`);
-    for (const r of runs) assert.equal(r.away, 3, 'the elite, the fighters and the bombers all got out');
+    for (const r of runs) assert.equal(r.away, 3, 'all three got out');
     for (const r of runs) assert.ok(r.length >= 5.5 * 60, said(r));
   });
 }

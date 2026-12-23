@@ -21,7 +21,7 @@ import { BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from '
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createProps, fieldChunks } from '../gen/props.js';
-import { GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, groundRole, livingGround, structureSpheres } from '../gen/sites.js';
+import { GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, groundRole, livingGround, planSites, structureSpheres } from '../gen/sites.js';
 import { CONVOYS, planConvoyDistricts, planConvoySites, shelterSpheres } from '../gen/convoys.js';
 import { createConvoy, poseAt, stepConvoy } from './convoys.js';
 import { spheresOf } from '../gen/formations.js';
@@ -38,7 +38,8 @@ import { createStaying, seal, stepStaying } from './staying.js';
 import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDE_IDS, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
-import { INCURSION_PAY, bloomHeld, bloomIn, raiderSide } from './territory.js';
+import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
+import { INCURSION_PAY, alienWorld, bloomHeld, homeGround, raiderSide } from './territory.js';
 import { MAX_FIELD_ROOM, fieldRoom, isSquadron, wingOf } from './sectormix.js';
 import { isObjective, settleObjective } from './objectives.js';
 import { ATTACK_FLANK, BESIDE, CONVOY_SIZE, FAIR_START, FLANK_AHEAD, FORMATION, laneCourse, laneStart, planEscort, progressOf, routeAt } from './escort.js';
@@ -90,7 +91,7 @@ import { drawFlight } from './seating.js';
 import { offsetOf } from './squad.js';
 import { createRivalSquad, squadLost, squadScored, stepRivalSquad } from './rivalsquad.js';
 import { ACE_DODGE, ACE_FLYING, aceDodgeAt, fullName, pilotFlying, rivalFlying } from './pilots.js';
-import { MATE_HULL, flyingMates, mateArmour, mateShip, rivalToughness, waveWorth } from './squadron.js';
+import { MATE_HULL, flyingMates, mateArmour, mateShip, mateSpec, rivalToughness, waveWorth } from './squadron.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
 import { sectionDrift } from './capitalbreak.js';
@@ -126,7 +127,8 @@ import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from '
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { createOnAir } from './voices/onair.js';
 import { NO_AID, createAid } from './aid.js';
-import { createOrders, extraShips, liftControls } from './bayorders.js';
+import { answeredRoom, createOrders, extraShips, liftControls } from './bayorders.js';
+import { createRescue } from './rescue.js';
 import { NO_PARLEY, createParley, yoursToAnswer } from './parley.js';
 import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
 import { TURRET_SOURCE, createBatteries, createBatteriesState } from './batteries.js';
@@ -151,7 +153,7 @@ export const EVENT_TYPES = [
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
-  'orderAway', 'orderRefunded', 'enemyAnswers',
+  'orderAway', 'orderRefunded', 'enemyAnswers', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
@@ -160,7 +162,7 @@ export const EVENT_TYPES = [
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
-  'targetDown', 'vehicleEscaped', 'objectiveDone', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
+  'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'helpCall', 'helped', 'rescue', 'tailWarned',
   'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout',
@@ -207,6 +209,7 @@ export const POINTS = Object.freeze({
   carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150,
   leech: 90, rider: 140, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
+  dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
   battery: 275, beamtower: 300, mortar: 250, pointdef: 200, radar: 300,
   truck: 300, railcar: 300, crawler: 300, // a convoy's vehicles (one escaped pays nothing)
@@ -340,6 +343,7 @@ const BEACON_WING = 2;            // a beacon brings this many wingmen…
 const LIFT_UP = 6;                // a ship lifting off starts this far above the middle of its bay…
 const WING_LIFT_RADIUS = 3;       // …and this far off its back wall beyond its own size, about: a wingman's,
 const BOMBER_LIFT_RADIUS = 6;     // a gunboat's or a frigate's
+const SHUTTLE_SHIP = 'wayfarer';  // the rescue shuttle flies as a wingman in this ship does
 const WING_BEHIND = 60;           // …warping in this far behind you…
 const WING_SPREAD = 30;           // …this far apart across your wake…
 const WING_DROP = 40;             // …and on a surface dropping in from this far above that
@@ -710,19 +714,22 @@ export function createSim({
   const curve = sector ? sector.curve ?? sector.number : 0; // the sector's place on the difficulty curve (see run.js curveOf)
   const plan = planSector(seed, environment, {
     descent: sector?.planet === true, sector: sector?.number ?? 0, salvage: sector?.twist === 'salvage', arena: sector?.arena,
-    alien: bloomIn(sector?.territory ?? null),
+    alien: alienWorld(sector?.territory ?? null, ship.side),
   });
   const stage = sector?.stage ?? null; // the leg of a planet sector, or null
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
   // ground as it is (round the start at the centre); then the ground with their pads levelled.
   const groundRng = surface && sector ? createRng(seed).fork('ground') : null;
-  const ground = groundRng ? groundRoles(groundRng) : null;
+  const home = Boolean(groundRng) && surface.biome === 'alien' && homeGround(sector.territory ?? null, ship.side); // a Bloom pilot's own ground (see landingforce.js)
+  const ground = home ? { roles: Array(NESTS).fill('hive'), mimics: 0 } : groundRng ? groundRoles(groundRng) : null;
   const surfacePlan = surface ? planSurface(seed, surface.biome, surface.ground ?? null) : null;
   // A city in a run has districts (see gen/districts.js) in place of sites. Either may have a convoy (see
   // gen/convoys.js), its vehicles in place of some of its fixed targets, its road between two of them.
   const city = ground && surface.biome === 'city' ? planConvoyDistricts(createTerrain(surfacePlan), seed, { sector: curve, start: { x: 0, z: 0 } }) : null;
   const districts = city?.districts ?? [];
-  const open = ground && !districts.length ? planConvoySites(createTerrain(surfacePlan), seed, { roles: ground.roles, sector: curve, start: { x: 0, z: 0 } }) : null;
+  const siting = ground ? { roles: ground.roles, sector: curve, start: { x: 0, z: 0 } } : null;
+  const open = !ground || districts.length ? null
+    : home ? { sites: planSites(createTerrain(surfacePlan), seed, siting), convoy: null } : planConvoySites(createTerrain(surfacePlan), seed, siting);
   const sites = open?.sites ?? [];
   const convoyPlan = (districts.length ? city.convoy : open?.convoy) ?? null;
   const pads = [
@@ -929,13 +936,14 @@ export function createSim({
   // given, as before the flow was drawn): with none it opens in orbit, the descent open at once (see openStraightDown).
   const spaceWaves = sector?.planet === true ? sector.spaceWaves ?? 1 : null;
   const straightDown = (stage ?? 'space') === 'space' && !terrain && spaceWaves === 0;
-  // The sector's waves as mix `of` has them: its own, and a wing grown by your orders (see bayorders.js).
-  const planFor = (of) => planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
+  const broodShare = 1 + broodWave(sector?.brood?.map((m) => m.stage) ?? []); // the waves, and your own ground's fliers, larger with a brood beside you
+  // The sector's waves as mix `of` has them with `mates` flying: its own, and a wing grown by your orders (see bayorders.js).
+  const planFor = (of, mates = flying) => planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
     finale,
     spaceWaves, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
     territory, mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
-    reaverRng: createRng(seed).fork('reaver'), veterans, you: ship.side,
-    weight: 1 + broodWave(sector.brood?.map((m) => m.stage) ?? []), // larger with a brood beside you
+    reaverRng: createRng(seed).fork('reaver'), veterans: waveWorth(mates), you: ship.side,
+    weight: broodShare,
   });
   const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !interception ? planFor(mix) : [];
   // A flight of the rival roster, drawn in space on its own stream (see seating.js); none on a surface. `sim.flight`.
@@ -980,6 +988,8 @@ export function createSim({
   // fleet's ships still to warp out, each `{ ship, at }`), or null.
   let battle = null;
   let orders = null; // what you send out from your capital's bay (see bayorders.js)
+  let roomGrown = 0; // what the ships you bought have added to the field (see answerWing)
+  let answeredMates = flying; // the named mates the sector is sized for: your squadron's here, and a pilot hired (see answerWing)
   const battleRng = createRng(seed).fork('battle fleets'); // the fleets' looks, so a battle shifts no other draw
   const squadronRng = createRng(seed).fork('battle squadron'); // who flies the rival's named squadron in a battle
   const raidFighterRng = createRng(seed).fork('capital fighters'); // a capital raid's fighters' looks, so they shift no other draw
@@ -1032,7 +1042,8 @@ export function createSim({
     lead: (isSquadron(mix) || sector?.brood?.length) && ship.side ? createLead(ship.side) : null, // in a squadron sector, how its wing waits for you (see pairs.js); null anywhere else
     // Your side's freighters out, from each one's arrival until it jumps or dies: a distress call's (see distress.js)
     // and an escort's convoy (see escort.js; each with its `convoy` lane). Never in `wing`.
-    freighters: [],
+    freighters: [], // and the rescue shuttle, while one flies (see rescue.js)
+    pods: [], // the escape pods of your squadron's downed, while your capital could fetch them (see rescue.js)
     distress,     // the sector's distress call as planned (see planDistress), or null; read only
     // An objective sector's objective (see objectives.js), or null: an escort's `{ kind, total, saved, lost, done,
     // won (null until done), route, progress (the convoy's lead's, 0 to 1), attacks (as planned; read only) }`; a
@@ -1091,6 +1102,7 @@ export function createSim({
     ruins,              // on a surface with a ruins overlay: its cluster (see gen/ruins.js), solid in the obstacle grid; null where none
     props: [],          // on a surface: its big props (see gen/props.js), solid in the obstacle grid
     sites,              // on a surface in a run: where its required targets stand (see gen/sites.js)
+    landing: null,      // on a Bloom pilot's own ground, the landing force come down on it (see landingforce.js)
     convoy: null,       // on a surface in a run, its convoy if it has one: `{ plan, ships, gun, drive, said }` (see placeConvoy)
     stands: [],         // a city's districts' stands (see gen/districts.js), each with its `y` and its spheres, solid in the obstacle grid
     domes: [],          // one-way shield domes (see domes.js createDome): a city's districts' and a shield network's, each over its centre on the ground, powered by its sources
@@ -1287,9 +1299,15 @@ export function createSim({
     orderStatus() {
       return orders?.status() ?? null;
     },
-    /** Send order `id` flying `way`, `price` paid (see bayorders.js): whether it was. */
-    send(id, way, price) {
-      return orders?.send(id, way, price) ?? false;
+    /** Send order `id` flying `way`, `price` paid, `who` the pilot hired (see bayorders.js): whether it was. */
+    send(id, way, price, who) {
+      return orders?.send(id, way, price, who) ?? false;
+    },
+    /** Send the rescue shuttle for the pod of ship `id`, `price` paid (see rescue.js): whether it was. */
+    fetchPod(id, price) {
+      const pod = rescue.canFetch(id), sent = Boolean(pod) && orders.sendShuttle(pod, price);
+      if (sent) pod.state = 'called';
+      return sent;
     },
     /** What your fleet's commander counts out (see outFor), or null with no fleet of yours. */
     commanderOut() {
@@ -1381,9 +1399,9 @@ export function createSim({
      * a surface's plan stands its guards, it stands GUARD_GROW its size, a little under; one that calls reinforcements
      * (the radar) is a `caller`, hit out to TARGET_HIT as a target is (and marked: a beacon and a HUD marker of its
      * own). On a `floor` (a district's stand's top) it stands upright at that height. `paint`, its palette in place of
-     * its look's (a convoy's, see placeConvoy). Ground targets do not count toward MAX_ENEMIES. Null off a surface.
+     * its look's (a convoy's, see placeConvoy). `friendly`, one of the Bloom's on its own pilot's ground. Ground targets do not count toward MAX_ENEMIES. Null off a surface.
      */
-    spawnGround(role, x, z, look = rng.int(0, 0xffffffff), { objective = true, required = false, guard = false, floor = null, paint = null } = {}) {
+    spawnGround(role, x, z, look = rng.int(0, 0xffffffff), { objective = true, required = false, guard = false, floor = null, paint = null, friendly = false } = {}) {
       if (!terrain) return null;
       const up = floor === null ? terrain.normalAt(x, z, new Vector3()) : UP.clone(); // upright on a stand's flat top
       const heading = new Quaternion().setFromAxisAngle(up, (look / 0x100000000) * Math.PI * 2)
@@ -1392,7 +1410,7 @@ export function createSim({
       const grow = required ? TARGET_GROW[where] : guard ? GUARD_GROW[where] : 1;
       const caller = guard && ROLE_STATS[role].calls === true;
       const at = new Vector3(x, floor ?? terrain.surfaceAt(x, z), z);
-      const e = addEnemy(role, at, heading, look, { fenced: true, grow, paint }); // a ground site fights only you
+      const e = addEnemy(role, at, heading, look, { fenced: !friendly, grow, paint }); // a ground site fights only you, but yours whoever is against you
       if (required || caller) e.radius = (e.plan.radius * TARGET_HIT) / HIT_SCALE; // what every hit test reads: TARGET_HIT of its look
       e.flight.position.addScaledVector(up, e.plan.foot - GROUND_SINK);
       e.flight.velocity.set(0, 0, 0);
@@ -1491,7 +1509,7 @@ export function createSim({
       bar.hp = Math.min(bar.hp, BROADSIDE_DAMAGE);
     },
     killAllEnemies() {
-      raze(() => true);
+      raze((e) => !e.friendly);
       compactEnemies();
     },
     /**
@@ -1598,10 +1616,21 @@ export function createSim({
   const player = sim.player;
   const aid = createAid(sim, { emit, callout, voices });
   orders = createOrders(sim, {
-    mix, rng: createRng(seed).fork('orders'),
+    mix, rng: createRng(seed).fork('orders'), hires: sector?.hires,
     hooks: {
-      emit, wingHeld, taken: takenByWing, launchWing, launchBomber, answer: answerWing,
-      takesIn: () => berthOpen() && !sim.home.cap.plan.maw, bayStanding: (bay) => bayOpen(sim.home.cap, bay), holdDoor,
+      emit, wingHeld, taken: takenByWing, launchWing, launchBomber, launchShuttle, answer: answerWing, shuttleBack: (pod) => rescue.back(pod),
+      takesIn: fetches, bayStanding: (bay) => bayOpen(sim.home.cap, bay), holdDoor,
+    },
+  });
+  const rescue = createRescue(sim, {
+    emit, bringIn, open: fetches, arena: plan.arena, gone(f) {
+      f.alive = false;
+      emit({ type: 'despawn', id: f.id });
+    },
+    fetched(mate) {
+      const log = sim.pilotLog[mate.id];
+      log.downed = { ...log.downed, fetched: true };
+      aid.fetched(mate);
     },
   });
   const parley = createParley(sim, { rng: createRng(seed).fork('story'), emit, gone: jumpOut, air: tuning.boltLife, duel: Boolean(dueling) || Boolean(battleRival) }); // no quarter or one on one in a duel or a battle
@@ -1730,7 +1759,8 @@ export function createSim({
     f.throttle = START_THROTTLE;
     forwardOf(f.quaternion, f.velocity).multiplyScalar(playerParams.minSpeed + (playerParams.maxSpeed - playerParams.minSpeed) * START_THROTTLE);
   }
-  if (ground) placeGround(groundRng);
+  if (home) placeHomeGround(groundRng);
+  else if (ground) placeGround(groundRng);
   if (terrain && !bare) placeHazards();
   if (terrain && !bare) placeProps();
   placeHostile();
@@ -1911,10 +1941,50 @@ export function createSim({
       m.flight.velocity.set(0, 0, 0);
     }
     sim.objective = targets.length ? { total: targets.length, left: targets.length, done: false, escaped: 0, bonus: 0, deduction: 0 } : null;
+    planFliers();
+  }
+
+  /** The surface's fliers and when the first come (see directSurface). */
+  function planFliers() {
     const air = surfaceMix(curve, plan.environment, surface.biome, sector.territory ?? null, ship.side).filter(([role]) => role !== 'mimic' && role !== 'barbshell'); // a barbshell has nothing to clamp to
     const sum = air.reduce((n, [, p]) => n + p, 0);
     fliers = air.map(([role, p]) => [role, p / sum]);
     sim.spawnTimer = ARRIVE_TIME;
+  }
+
+  /**
+   * A Bloom pilot's own ground (see landingforce.js): its nests and spitters where its sites stand them, and the spots
+   * the landing force is to come down on, kept clear.
+   */
+  function placeHomeGround(r) {
+    for (const site of sites) sim.clearings.push(...site.clear);
+    const stand = (role, p, as) => sim.spawnGround(role, p.x, p.z, r.int(0, 0xffffffff), { objective: false, friendly: true, ...as });
+    const nests = sites.map((s) => s.targets.map((t) => Object.assign(stand(t.role, t, { required: true }), { nest: true })));
+    const inTurn = nests.flatMap((_, k) => nests.flatMap((site) => site.slice(k, k + 1))); // a nest of each site in turn
+    const spitters = sites.flatMap((s) => s.guards.slice(0, SPITTERS).map((g) => stand('spitter', g, { guard: true })));
+    placeStructures();
+    const plan = planLanding(curve), up = new Vector3();
+    const level = (x, z) => terrain.normalAt(x, z, up).y >= TARGET_LEVEL;
+    const round = (x, z) => { // where its gun and its burner may stand, whichever way it faces
+      for (let a = 0; a < 8; a++) if (!level(x + APART * Math.cos((a * Math.PI) / 4), z + APART * Math.sin((a * Math.PI) / 4))) return false;
+      return true;
+    };
+    const spots = planSpots(createRng(seed).fork('landing spots'), plan.total / 2, inTurn.map((e) => e.flight.position), (x, z, room) => Math.hypot(x, z) <= TARGET_FIELD
+      && level(x, z) && round(x, z) && levelFootprint(x, z) && sim.clearings.every((c) => Math.hypot(x - c.x, z - c.z) >= c.r + room));
+    for (const s of spots) sim.clearings.push({ x: s.x, z: s.z, r: SPOT_CLEAR });
+    sim.objective = { total: 2 * spots.length, left: 2 * spots.length, done: false, escaped: 0, bonus: 0, deduction: 0, nests: { total: inTurn.length, left: inTurn.length }, lost: false };
+    const looks = createRng(seed).fork('landing looks'), paint = convoyPaint(looks, raiders, surface.biome);
+    sim.landing = createLandingForce({
+      sim, emit, clear: isClearSpawn, burn: (nest, amount) => hurt(nest, amount, null, null, null),
+      dropship: (at, facing) => Object.assign(addEnemy('dropship', at, facing, looks.int(0, 0xffffffff), { paint: pickSidePalette(looks, raiders, 'dropship'), draws: looks }), { objective: true }),
+      stand: (role, x, z) => sim.spawnGround(role, x, z, looks.int(0, 0xffffffff), { required: true, paint: { ...paint } }),
+      hatch: (role, at, facing) => addEnemy(role, at, facing, looks.int(0, 0xffffffff), { draws: looks }),
+      lost() {
+        Object.assign(sim.objective, { done: true, lost: true });
+        emit({ type: 'groundLost' });
+      },
+    }, { seed, plan, spots, nests: inTurn, spitters });
+    planFliers();
   }
 
   /**
@@ -3360,7 +3430,7 @@ export function createSim({
     const held = [...sim.wing.filter((w) => w.alive).map((w) => w.mate?.id), ...(sim.home?.stowed.map((s) => s.spec.pilot?.id) ?? [])];
     const flying = new Set(held), room = Math.min(count, wingRoom());
     const mates = (duel?.mates ?? sector?.squadron ?? []).filter((m) => !flying.has(m.id) && !sim.pilotLog[m.id]?.downed); // a duel's: your reserves too
-    const named = arrive(mates.slice(0, room).map((m) => ({ ship: m.ship, look: m.look, callsign: m.callsign, temper: { ...m.temper }, kit: m.kit, pilot: m, ...marks })));
+    const named = arrive(mates.slice(0, room).map((m) => ({ ...mateSpec(m), ...marks })));
     const came = anonymous && count > named.length ? [...named, ...wingArrival(count - named.length, marks)] : named;
     callout('arrive', named, { who: air.fallen }); // a squadmate lost may be named
     return came;
@@ -3390,6 +3460,19 @@ export function createSim({
   }
 
   /**
+   * The hull and shield (see createDamageable) of a ship of your wing's here: a plain wingman's, `times` as tough a hull,
+   * the `shield` module it wears if any, and `armour` on both. With your side's refit (none on the Bloom's: fused after).
+   */
+  function wingHull(times = 1, shield = null, armour = 1) {
+    const refit = wingRefit(sim.ship.side);
+    return {
+      hull: WING_HULL * wingGrowth(sim.difficulty.hull) * times * refit.hull * armour,
+      shield: (shield ? shield.capacity * ELITE_WING_SHIELD : WING_SHIELD) * refit.shield * armour, regenDelay: shield ? shield.regenDelay : WING_REGEN_DELAY,
+      regenRate: (shield ? shield.regenRate * ELITE_WING_SHIELD : WING_REGEN) * (twist === 'ion' ? ION_REGEN : 1),
+    };
+  }
+
+  /**
    * A wingman from `spec` at `at`, facing and flying as you are: its ship's design and the ally livery from its look,
    * its hull grown at half the enemies' rate, its hull and shield in your side's refit (see sides.js wingRefit), its flight its ship's stock numbers (fixed as it arrives). An elite (a
    * spec with a `kit`) has ELITE_WING_HULL times the hull, its kit shield's numbers times ELITE_WING_SHIELD, its kit's
@@ -3408,13 +3491,9 @@ export function createSim({
     const fused = sim.ship.side === 'bloom'; // the Bloom's wing is your ships, fused (the creature expansion, §5)
     const plan = fused ? overgrow(built, createRng(spec.look).fork('overgrowth')) : built;
     const palette = own?.palette ?? wornPalette(look, sim.ship.side, true); // your side's paint, the ally colour's lights and rim
-    const shield = kit ? statsFor(kit.shield, kit.level) : null, refit = wingRefit(sim.ship.side); // your side's refit (none on the Bloom's: fused below)
+    const shield = kit ? statsFor(kit.shield, kit.level) : null;
     const armour = mate ? mateArmour(mate.armour ?? 1) : 1; // what you have put into a mate's (see squadron.js)
-    const dmg = createDamageable({
-      hull: WING_HULL * wingGrowth(sim.difficulty.hull) * (mate ? MATE_HULL[mate.tier] : kit ? ELITE_WING_HULL : 1) * refit.hull * armour,
-      shield: (shield ? shield.capacity * ELITE_WING_SHIELD : WING_SHIELD) * refit.shield * armour, regenDelay: shield ? shield.regenDelay : WING_REGEN_DELAY,
-      regenRate: (shield ? shield.regenRate * ELITE_WING_SHIELD : WING_REGEN) * (twist === 'ion' ? ION_REGEN : 1),
-    });
+    const dmg = createDamageable(wingHull(mate ? MATE_HULL[mate.tier] : kit ? ELITE_WING_HULL : 1, shield, armour));
     if (fused) fuse(dmg); // flesh over its hull, no shield, its toughness kept (see fusion.js); then what it carried
     if (spec.hull !== undefined) {
       dmg.hull = Math.min(spec.hull, dmg.hullMax);
@@ -3740,7 +3819,7 @@ export function createSim({
    * Returns the freighter, or null.
    */
   function arriveDistress(call, wave) {
-    if (sim.freighters.some((f) => f.alive && !isConvoy(f))) return null;
+    if (sim.freighters.some((f) => f.alive && isCall(f))) return null;
     const { position, course } = freighterSpot(call.side);
     const f = addFreighter(call.look, position, course, { left: JUMP_TIME, supply: call.supply });
     emit({ type: 'distress', id: f.id, pos: position.clone() });
@@ -3796,6 +3875,8 @@ export function createSim({
 
   /** A convoy's freighter (see escort.js), not a distress call's. */
   const isConvoy = (f) => f.convoy !== undefined;
+  /** A distress call's: neither a convoy's nor the rescue shuttle. */
+  const isCall = (f) => !isConvoy(f) && !f.shuttle;
 
   /**
    * One of your side's freighters drops out of warp at `position` flying `course`, built from `seed` (its design and
@@ -3830,10 +3911,10 @@ export function createSim({
     for (const f of sim.freighters) {
       if (!f.alive) continue;
       if (isConvoy(f) && !arriving(f)) laneCourse(route, f, f.course);
-      stepFlight(f.flight, arriving(f) ? holdCourse(f) : freighterControls(f, sim), FREIGHTER_FLIGHT, dt);
+      stepFlight(f.flight, arriving(f) ? holdCourse(f) : f.shuttle ? rescue.controls(f) : freighterControls(f, sim), f.params, dt);
       pull(f, dt);
       keepInside(f, dt);
-      if (!player.alive || arriving(f)) continue; // its clock starts once it is here
+      if (!player.alive || arriving(f) || f.shuttle) continue; // its clock starts once it is here
       if (isConvoy(f)) {
         if (progressOf(route, f.convoy, f.flight.position) >= 1) convoySafe(f);
         continue;
@@ -4369,6 +4450,11 @@ export function createSim({
       emit({ type: 'playerDestroyed', by: killer?.callsign ?? null });
       return;
     }
+    if (ship.shuttle) {
+      rescue.lost(ship);
+      emit({ type: 'despawn', id: ship.id });
+      return;
+    }
     if (ship.freighter) {
       const convoy = isConvoy(ship);
       if (convoy) sim.mission.lost++;
@@ -4388,7 +4474,9 @@ export function createSim({
       else if (!ship.fusion && !ship.spore) { // a wild creature leaves nothing behind
         const shot = by !== 'player' && ship.attackedAt === sim.time, gone = mateDown(ship);
         const unanswered = Boolean(gone) && aid.down(ship, shot && gone.how !== 'gotOut'); // they had called, and nobody came
-        emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign, ...gone, ...(unanswered ? { unanswered } : {}) }); // a taken one too: lost, and it pays nothing
+        const pod = fetches() && gone?.how === 'burned';
+        if (pod) rescue.drop(ship);
+        emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign, ...gone, ...(pod ? { pod } : {}), ...(unanswered ? { unanswered } : {}) }); // a taken one too: lost, and it pays nothing
         sim.wingLost++;
         if (ship.mate) callout('down', voices(), { who: ship.callsign, lost: ship, shot, unanswered }); // said by another
       } else if (by === 'player') { // one the Bloom fused is lost already (see fuseHost): it pays as a fusion
@@ -4663,8 +4751,9 @@ export function createSim({
    * pays its bonus (see objectiveDone).
    */
   function targetDown(ship) {
-    const o = sim.objective;
-    o.left--;
+    const o = sim.objective, n = sim.landing?.worth(ship) ?? 1;
+    if (o.lost || n === 0) return;
+    o.left -= n;
     emit({ type: 'targetDown', role: ship.role, left: o.left, total: o.total, pos: ship.flight.position.clone() });
     if (o.left === 0) objectiveDone();
   }
@@ -6026,6 +6115,11 @@ export function createSim({
     return Boolean(sim.home) && takesIn(sim.home.cap, player.side);
   }
 
+  /** Whether your capital sends ships out and fetches pods now: one that takes ships in, and not the Hive-ark. */
+  function fetches() {
+    return berthOpen() && !sim.home.cap.plan.maw;
+  }
+
   /** The plan bays of your capital that stand: all of them in a squadron sector, in a battle those whose part is alive. */
   function standingBays() {
     return docksOf(sim.home.cap.plan).map((_, i) => i).filter((i) => bayOpen(sim.home.cap, i));
@@ -6236,7 +6330,7 @@ export function createSim({
    */
   function homeStatus() {
     if (!berthOpen()) return null;
-    const h = sim.home, rows = homeRows(sim.roll, sim.wing, h.stowed, standingBays().length > 0, canCall);
+    const h = sim.home, rows = homeRows(sim.roll, sim.wing, h.stowed, standingBays().length > 0, canCall, { pods: sim.pods, canFetch: rescue.canFetch });
     let fleet = null;
     if (h.fleet) {
       const repair = h.fleet.stowed.filter((s) => s.repair > 0).length;
@@ -6507,6 +6601,7 @@ export function createSim({
     }
     theirs.foes.push(player);
     for (const w of sim.wing) if (w.alive && !arriving(w)) theirs.foes.push(w);
+    for (const f of sim.freighters) if (f.alive) theirs.foes.push(f); // the rescue shuttle: no other flies in a battle
   }
 
   /**
@@ -6729,14 +6824,18 @@ export function createSim({
 
   /**
    * A squadron sector's answer to a wing grown from `from` places to `to` (the hangar command design, §4.2): the field
-   * grows as a card of that many places has it, and each wave not yet begun gains the ships it has over the first plan.
-   * A dead place filled again is not answered.
+   * grows at once (see bayorders.js answeredRoom), and each wave not yet begun gains the ships a card of that many places
+   * has over the first plan. A named pilot hired into the last of them (`mate`) counts as one of your squadron flying
+   * does. A dead place filled again is not answered.
    */
-  function answerWing(from, to) {
-    fieldMax += fieldRoom(territory, { ...mix, wing: to }, flying.length) - fieldRoom(territory, { ...mix, wing: from }, flying.length);
-    sim.fieldMax = fieldMax;
+  function answerWing(from, to, mate = null) {
+    const had = answeredMates, mates = mate ? [...had, mate] : had, card = wingOf(mix);
+    const room = answeredRoom((places) => fieldRoom(territory, { ...mix, wing: places }, places === card ? flying.length : mates.length), card, to);
+    answeredMates = mates;
+    sim.fieldMax = fieldMax += room - roomGrown;
+    roomGrown = room;
     if (sim.waves.length === 0) return;
-    const extra = extraShips(planFor({ ...mix, wing: from }), planFor({ ...mix, wing: to }));
+    const extra = extraShips(planFor({ ...mix, wing: from }, had), planFor({ ...mix, wing: to }, mates));
     for (let i = (sim.phase === 'arrive' ? -1 : sim.waveIndex) + 1; i < waves.length; i++) if (extra[i]?.length) waves[i] = [...waves[i], ...extra[i]];
   }
 
@@ -6761,6 +6860,27 @@ export function createSim({
     w.lift = lift;
     sim.home.allies.add(w.id);
     return w;
+  }
+
+  /** The rescue shuttle for `pod` lifts off inside your capital's bay `bay` (see rescue.js): a plain wingman's hull and speed, and no gun. */
+  function launchShuttle(pod, bay) {
+    const { pos, out, lift } = liftStart(bay, WING_LIFT_RADIUS), look = createRng(pod.ship).fork('shuttle');
+    const dmg = createDamageable(wingHull());
+    const f = makeShip('freighter', planSideShip(look, 'courier', sim.ship.side), wornPalette(look, sim.ship.side, true), scaledParams(tuning, wingShip(SHUTTLE_SHIP)), dmg, pos, lookRotation(pos, pos.clone().add(out), new Quaternion()), YOURS);
+    f.flight.velocity.copy(out).multiplyScalar(LAUNCH_SPEED).add(sim.home.cap.flight.velocity);
+    f.flight.throttle = 1;
+    Object.assign(f, { wing: true, freighter: true, shuttle: pod, lift, dock: null });
+    sim.freighters.push(f);
+    emit({ type: 'spawn', ship: f });
+  }
+
+  /** Ship `f` (the rescue shuttle) steered into the nearest bay of your capital's standing, another picked as its own falls: true once inside, null with none. */
+  function bringIn(f) {
+    const cap = sim.home.cap;
+    if (f.dock && !bayOpen(cap, f.dock.bay)) f.dock = null;
+    if (!berthOpen() || standingBays().length === 0) return null;
+    f.dock ??= { cap, bay: baysNearest(f.flight.position)[0], phase: 'approach', point: new Vector3() };
+    return flyIn(f, cap, docksOf(cap.plan)[f.dock.bay], f.dock.bay);
   }
 
   /** A bought bomber (`spec`, a fleet ship's) lifts off inside your capital's bay `bay`, over the field's room. */
@@ -7667,7 +7787,7 @@ export function createSim({
    * An enemy the world holds in place rather than flies: a boss's part, a ground target, a hostile satellite, a latched
    * ship (a leech), a dormant mimic, a clamped barbshell.
    */
-  const anchored = (e) => riding(e) || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || e.latch !== null;
+  const anchored = (e) => riding(e) || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || e.latch !== null || e.landing === true;
 
   /**
    * The ships creature `e` would hunt (see ai.js hunts), as its side's fire hurts them (see foesOf); one that does not
@@ -9646,7 +9766,7 @@ export function createSim({
    * (see findGateSpot), as a boss-less sector's final wave clears (see clearWave). There is no orbit to climb to.
    */
   function clearSurface() {
-    payClear(0, null, null, { surface: sim.objective?.bonus ?? 0, ...(sim.objective?.deduction ? { surfaceCost: sim.objective.deduction } : {}) }); // the bonus said again (less what escaped): the clear's line replaces the targets' (see objectiveDone)
+    payClear(0, null, null, { surface: sim.objective?.bonus ?? 0, ...(sim.objective?.deduction ? { surfaceCost: sim.objective.deduction } : {}), ...(sim.landing ? { groundHeld: !sim.objective.lost } : {}) }); // the bonus said again (less what escaped): the clear's line replaces the targets' (see objectiveDone)
     deliver(supplyKind(), 'boss');
     openGate();
   }
@@ -9669,7 +9789,7 @@ export function createSim({
     if (fieldMax - freeEnemies() < roomFor(nextFlier, packOf(nextFlier))) return;
     if (sim.spawnGroup(nextFlier).length === 0) return; // no clear spot this step
     nextFlier = null;
-    sim.spawnTimer = rng.range(...SURFACE_GAP) * (sim.calls ? RADAR_GAP : 1);
+    sim.spawnTimer = (rng.range(...(sim.landing ? FLIER_GAP : SURFACE_GAP)) * (sim.calls ? RADAR_GAP : 1)) / (sim.landing ? broodShare : 1);
   }
 
   /**
@@ -10534,6 +10654,7 @@ export function createSim({
     stepBattle(dt); // so does a bomber on its run
     stepHome(dt); // and an ally of your capital's for its bay
     orders.step(); // what you sent out lifts off
+    rescue.step(dt);
     stepStation(dt);
     openForYou(); // before you fly, so the door of the bay you are heading for is open as you reach it
     stepWells(dt);
@@ -10686,6 +10807,7 @@ export function createSim({
     for (const e of sim.enemies) if (e.alive && (e.role === 'coil' || e.role === 'ring')) grind(e); // a leviathan's body and a ringfort's rings break the rocks they pass through
     if (sim.hazards) weather(dt);
     hatch();
+    sim.landing?.step(dt); // after the enemies' loops, which what it brings would upset
     if (sim.boss) stepStay(sim.boss, dt);
     if (sim.boss) stepSplit(sim.boss, dt); // after the enemies' loops, which its shards (and its ship, leaving or back) would upset
     if (sim.boss) rebuildSockets(sim.boss);
@@ -10715,7 +10837,8 @@ export function createSim({
     stepPickups(dt);
     // Only a ship still alive at the end of its step warps: one that died crossing the ring stays dead.
     if (sim.gate && player.alive && !player.landing && crossesGate(_prevPos, player.flight.position)) {
-      for (const f of sim.freighters) if (f.alive && !isConvoy(f)) freighterSafe(f); // a warp before its jump counts as safe (a convoy is through before the gate opens)
+      rescue.warped();
+      for (const f of sim.freighters) if (f.alive && isCall(f)) freighterSafe(f); // a warp before its jump counts as safe (a convoy is through before the gate opens)
       if (sim.duel && !sim.duel.over) sim.duel.over = 'left'; // through the way out, the duel not decided
       sim.phase = 'warped';
       emit({ type: 'warp' });
