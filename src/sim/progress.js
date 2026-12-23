@@ -228,7 +228,6 @@ export function startingProgress(shipSeed) {
     items: { ...STARTING_ITEMS }, stock: {}, defeated: {}, elites: {}, sideDefeats: {}, // sideDefeats: of the defeats, the shared types' by side (see encounters.js)
     battlesWon: {}, // the fleet battles won, by the rival side beaten (see run.js endRun, and the Encounters tab)
     heard: '', // the lines you have heard on the radio, run by run (see voices/heard.js)
-    brood: null, // a Bloom pilot's creatures (see brood.js); null until one has flown or been chosen
   };
 }
 
@@ -243,7 +242,8 @@ export function resetProgress(progress, shipSeed) {
     ...startingProgress(shipSeed), mastery: structuredClone(progress.mastery),
     side: progress.side, standing: structuredClone(progress.standing), war: unboughtWar(structuredClone(progress.war)),
     defeated: { ...progress.defeated }, elites: { ...progress.elites }, sideDefeats: structuredClone(progress.sideDefeats),
-    battlesWon: { ...progress.battlesWon }, heard: progress.heard, brood: structuredClone(progress.brood ?? null),
+    battlesWon: { ...progress.battlesWon }, heard: progress.heard,
+    ...(progress.brood && { brood: structuredClone(progress.brood) }), // a Bloom pilot's creatures (see brood.js)
   };
 }
 
@@ -409,8 +409,9 @@ export function mergeProgress(saved, shipSeed) {
     sideDefeats: mergeSideDefeats(src.sideDefeats),
     battlesWon: mergeBattlesWon(src.battlesWon),
     heard: mergeHeard(src.heard),
-    brood: mergeBrood(src.brood, seed),
   };
+  const brood = mergeBrood(src.brood, seed); // none until a Bloom pilot has flown or picked one
+  if (brood) merged.brood = brood;
   if (!flyable(merged, merged.ship)) merged.ship = 'wayfarer';
   return merged;
 }

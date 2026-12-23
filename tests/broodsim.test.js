@@ -60,7 +60,7 @@ test('the carried wing never holds one, and the bank keeps the brood and an old 
   assert.deepEqual(mergeProgress(JSON.parse(JSON.stringify(banked)), 3).brood, banked.brood);
   const old = { ...banked };
   delete old.brood;
-  assert.equal(mergeProgress(old, 3).brood, null);
+  assert.ok(!('brood' in mergeProgress(old, 3)));
 });
 
 test('they fly on a planet surface too', () => {
