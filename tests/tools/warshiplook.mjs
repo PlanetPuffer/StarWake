@@ -64,15 +64,14 @@ try {
     for (let f = 0; f < SECONDS * RATE; f++) {
       const url = await tab.evaluate(([t, dt]) => {
         const w = warships, ramp = (a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); }, mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-        const cycle = (at) => ({ open: ramp(at, at + 1.6) - ramp(at + 3.2, at + 4.2), heat: (ramp(at, at + 1) - ramp(at + 3.2, at + 4.2)), spent: t < at + 1.8 ? 0 : Math.min(1, Math.ceil((t - at - 1.8) / 0.15) / 8) });
+        const cycle = (at) => ({ open: ramp(at, at + 1.6) - ramp(at + 3.2, at + 4.2), heat: ramp(at, at + 1) - ramp(at + 3.2, at + 4.2), spent: t < at + 1.8 ? 0 : Math.min(1, Math.ceil((t - at - 1.8) / 0.15) / 8) });
         w.set('frame-2', cycle(0.4)); // one frame's cycle: open, eight away, shut
         w.set('frame-1', cycle(1.6));
         w.set(['hatch-1', 'hatch-2'], { open: ramp(2.6, 3.6), heat: ramp(2.6, 3.6) });
         for (const [i, name] of ['turret-1', 'turret-2'].entries()) w.set(name, { yaw: -1.1 * ramp(0.2 + i, 1.8 + i) + 0.7 * ramp(3.4, 5), pitch: (i ? -0.35 : 0.35) * ramp(0.6, 2), heat: ramp(2, 2.4), kick: t > 2.5 && t < 5.5 ? Math.max(0, 1 - ((t - 2.5 + i * 0.2) % 0.4) * 5) : 0 });
-        if (t > 6.6 && !w.S.ship.fittings['frame-3'].gone) { w.set('frame-3', { open: 1, heat: 1 }); }
+        w.set('frame-3', { open: ramp(5.4, 7), heat: ramp(5.4, 6.4) });
         if (t >= 7.4) w.S.ship.hurt('frame-3'); // blown out while it is open, and it stays so
         if (t >= 8.4) w.S.ship.hurt('stern');
-        w.set('frame-3', w.S.ship.fittings['frame-3'].gone ? {} : { open: ramp(5.4, 7), heat: ramp(5.4, 6.4) });
         w.hold(mix([112, 44, -100], [120, 30, -20], t / 11), [14, 6, -8], 1, dt);
         return w.snap({ eye: mix([150, 72, -140], [180, 62, 10], ramp(4.6, 7)), look: mix([6, 6, -14], [8, 6, 16], ramp(4.6, 7)), fov: 42 });
       }, [f / RATE, 1 / RATE]);
