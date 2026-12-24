@@ -94,6 +94,11 @@ export function volleyPips(sim) {
   return sim.ship.turrets ? sim.batteries.flanks.map((f) => f.load) : null;
 }
 
+/** A Grafter's marks, one a place for a stolen gun: the kind it wears there, or null empty, and whether it is `eating`; null on any other ship. */
+export function rackMarks(sim) {
+  return sim.ship.rack ? { guns: Array.from({ length: sim.ship.rack.count }, (_, k) => sim.rack.guns[k]?.kind ?? null), eating: sim.rack.feast > 0 } : null;
+}
+
 /** The words for what holds a Nightjar lit (dark.js heldLit). */
 const LIT_WORDS = Object.freeze({ landed: 'LANDED', leaving: 'IN TRANSIT', clamp: 'CLAMPING' });
 

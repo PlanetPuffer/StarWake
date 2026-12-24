@@ -39,6 +39,22 @@ export const createBatteriesState = () => ({ turrets: Array.from({ length: TURRE
 /** The flank turret `spec` (a mount of the ship's plan) is on: 0 the left (it faces -X), 1 the right. */
 export const flankOf = (spec) => (spec.face[0] < 0 ? 0 : 1);
 
+/**
+ * Whether a gun of yours that fires by itself (a turret, or a stolen gun: rack.js) may fire on `e` from `from`: yours to
+ * hurt now, not one to leave to your own hand (nor anything while you are one on one), and seen (`hidden(point)`: a storm).
+ */
+export const mayFire = (sim, e, from, hidden) => e.alive && !e.friendly && e.latch?.host !== sim.player && !sim.parley.single && !yoursToAnswer(sim, e)
+  && hurtable(sim, e) && !closedBy(sim, e) && !sealed(sim, e) && facing(e, from) && !hidden(e.flight.position);
+
+/** Whether world direction `to` (from a mount) lies inside mount `spec`'s arc on a ship turned `quaternion` (no `yaw`: all the way round). */
+export function inArc(spec, quaternion, to) {
+  _local.copy(to).applyQuaternion(_q.copy(quaternion).multiply(restOf(spec)).invert());
+  const pitch = Math.atan2(_local.y, Math.hypot(_local.x, _local.z));
+  if (pitch < spec.pitch[0] || pitch > spec.pitch[1]) return false;
+  const yaw = spec.yaw && Math.atan2(-_local.x, -_local.z);
+  return !spec.yaw || (yaw >= spec.yaw[0] && yaw <= spec.yaw[1]);
+}
+
 const _q = new Quaternion();
 const _local = new Vector3();
 const _from = new Vector3();
@@ -48,13 +64,6 @@ const _want = new Vector3();
 const _dir = new Vector3();
 const _vel = new Vector3();
 const _muzzle = new Vector3();
-
-/** Whether world direction `to` (from a mount) lies inside mount `spec`'s arc on a ship turned `quaternion`. */
-function inArc(spec, quaternion, to) {
-  _local.copy(to).applyQuaternion(_q.copy(quaternion).multiply(restOf(spec)).invert());
-  const yaw = Math.atan2(-_local.x, -_local.z), pitch = Math.atan2(_local.y, Math.hypot(_local.x, _local.z));
-  return yaw >= spec.yaw[0] && yaw <= spec.yaw[1] && pitch >= spec.pitch[0] && pitch <= spec.pitch[1];
-}
 
 /**
  * The batteries of `sim`'s player, drawing their spread from `rng`. `spread(dir, degrees, rng, out)` is the world's
@@ -70,9 +79,7 @@ export function createBatteries(sim, { rng, spread, hidden, reaches, boltRadius,
     for (const f of state.flanks) Object.assign(f, newFlank());
   }
 
-  /** Whether the batteries may fire on `e` from `from`: yours to hurt now, not one to leave to your own hand. */
-  const takes = (e, from) => e.alive && !e.friendly && e.latch?.host !== p && !sim.parley.single && !yoursToAnswer(sim, e)
-    && hurtable(sim, e) && !closedBy(sim, e) && !sealed(sim, e) && facing(e, from) && !hidden(e.flight.position);
+  const takes = (e, from) => mayFire(sim, e, from, hidden);
 
   /** How far mount `k`'s centre at `from` is from `e`'s hull, when `e` lies in its arc within `reach` of it; else Infinity. */
   function distance(k, from, e, reach) {
