@@ -57,7 +57,7 @@ test('the hull\'s shader takes every one of its changes', () => {
   for (const gone of ['beginnormal_vertex', 'begin_vertex']) assert.ok(!vertexShader.includes(`#include <${gone}>`), gone);
   for (const gone of ['map_fragment', 'roughnessmap_fragment', 'metalnessmap_fragment', 'emissivemap_fragment', 'aomap_fragment']) assert.ok(!fragmentShader.includes(`#include <${gone}>`), gone);
   assert.ok(vertexShader.includes('carry(movedAt, movedNormal)'));
-  for (const u of ['uPaint', 'uAt', 'uStock', 'uHurt', 'uFill', 'uRim', 'uLamp']) assert.ok(uniforms[u], u);
+  for (const u of ['uPaint', 'uAt', 'uStock', 'uHurt', 'uOpen', 'uFill', 'uRim', 'uLamp']) assert.ok(uniforms[u], u);
 });
 
 test('the flames follow the game\'s flame length, and the hull\'s fire with them', () => {

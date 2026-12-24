@@ -190,7 +190,8 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 |---|---|
 | Steps 1 and 2: the ship kit and the weapon models | merged #377 |
 | Step 3: the Wayfarer and the Ironclad in the game | merged #393 |
-| Step 4: the other six ships | open #402; the Hegemony's paint being turned orange |
+| Step 4: the other six ships | merged #402 |
+| Steps 5 and 6: damage in steps, and the far version's size measured | `ship-damage`, open; not timed on a phone |
 
 ## Next
 
@@ -275,7 +276,7 @@ The Lodestone, the Scythe and the Longbow (new ships) were offered and not taken
 | `bloom-capital`, `battle-leaving` | The two small builds of the answers above | building |
 
 **To build next**, never two on the same files: the Dreadnought's hull and fight (warship bosses PRs 4 and 5, on `boss-stages`), then the
-Carrier's (2 and 3); the dead ship's step 4; the Grafter's and the Switchblade's second PRs, after #402; ship looks steps 5 and 6; the
+Carrier's (2 and 3); the dead ship's step 4; the Grafter's and the Switchblade's second PRs, after #402; the
 capital tab's PRs 3 and 4; cruisers PRs 3 and 4; the Arsenal's PRs 3 to 6, then the Ghost and the Swarm; the walkers and the rest of the
 planets' plan; sound PR 6; the story's PRs 3 to 9; the enemies' steps 3 to 7; the square glow round big blasts and a blink that ends
 inside a hull (`docs/backlog.md`); `npm run shot -- targeting` fails on main.

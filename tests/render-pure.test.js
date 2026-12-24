@@ -610,7 +610,8 @@ test('a drawn landmark is what the sim meets: nothing drawn past its spheres, no
     }
   }
   // The view's landmark is one flat-shaded mesh (faceted like the space hulks its wreck is one of), and goes with dispose.
-  const sim = createSim({ seed: 2, surface: { biome: 'ice' } }), root = new THREE.Group(), drawn = createLandmark(sim, root);
+  const sim = createSim({ seed: 3, surface: { biome: 'ice' } }), root = new THREE.Group(), drawn = createLandmark(sim, root);
+  assert.equal(sim.landmark.kind, 'ribcage');
   assert.equal(root.children.length, 1);
   assert.equal(root.children[0].material.flatShading, true);
   drawn.dispose();

@@ -18,7 +18,7 @@ import { createKit } from './src/gen/shipkit/kit.js';
 import { arm } from './src/gen/shipkit/arsenal.js';
 import { restState } from './src/gen/shipkit/motion.js';
 import { wornPalette } from './src/gen/palettes.js';
-import { buildKitShip } from './src/render/kitship.js';
+import { buildKitShip, hurtHull } from './src/render/kitship.js';
 import { testHull } from './tests/kithull.js';
 
 const SIZE = 128, renderer = new THREE.WebGLRenderer();
@@ -82,7 +82,7 @@ window.drawn = {
   flame: apart(flame(engine(0, true)), flame(engine(3, false))),
   flameMoved: apart(flame(engine(0, true)), flame(engine(0, false))),
   flameGone: count(flame(engine(0, true), (s) => s.moves.hide('engine'))),
-  hurt: recoloured(seen(armed), seen(armed, (s) => { s.hull.material.userData.u.uHurt.value = 3; })),
+  hurt: recoloured(seen(armed), seen(armed, (s) => { hurtHull(s.hull.material.userData.u, 3); })),
   error: gl.getError(),
 };
 `;
