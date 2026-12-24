@@ -78,7 +78,7 @@ export function createHive(cap, world) {
       if (cap.crippled) return;
       for (const [twin, b] of broods) {
         b.t += dt;
-        if (b.root && b.t >= ROOT_TIME) { // it draws back under the flesh
+        if (b.root && b.t >= ROOT_TIME) { // it draws back under the plates
           cap.parts.splice(cap.parts.indexOf(b.root), 1);
           world.withdraw(b.root);
           b.root = null;
