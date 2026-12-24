@@ -201,6 +201,11 @@ function simulate(which) {
       simFor(side, id, seed, ship({ sector: n, mix: Object.freeze({ ...squadron(4), duel: Object.freeze({ theirs: theirShips(4, 'regular') }) }) }), { perks, cast: castFor(newWar(seed).campaign, side), mates: matesAt(side, 'regular', 4, seed) }),
       (sim) => !!sim.duel.over, { counts: (sim) => sim.duel.t > sim.duel.closing }]]),
   };
+  if (side === 'bloom') { // it flies with no squadron
+    delete fights.squadron;
+    delete fights.duel;
+  }
+  if (which && !fights[which]) throw new Error(`the ${side}'s ship flies ${Object.keys(fights).join(', ')}`);
   // The median of the seeds' times, one unfinished counted longest: the scripted pilot can circle a minelayer it never
   // lines up, so a mean of the times says little.
   const median = (r) => {
