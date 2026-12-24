@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera } from 'three';
-import { JUMP, TORN, createJump, jumpLook } from '../src/render/jump.js';
+import { createJump, jumpLook } from '../src/render/jump.js';
+import { JUMP, TORN } from '../src/render/jumpbeats.js';
 import { WAIT } from '../src/render/warmup.js';
 
 const near = (a, b, keys, what) => { for (const k of keys) assert.ok(Math.abs(a[k] - b[k]) < 0.02 * Math.max(1, Math.abs(a[k])), `${what}: ${k} jumps from ${a[k]} to ${b[k]}`); };

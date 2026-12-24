@@ -1,6 +1,6 @@
 // Every sound the game makes once and lets go of (the held ones, the engine and its like, are in audio.js): your weapons
-// and powers (weapons.js), the fight round you (fight.js), what was silent (silent.js), the dock (dock.js) and, here, the
-// rest. Each:
+// and powers (weapons.js), the fight round you (fight.js), what was silent (silent.js), the dock (dock.js), ships coming and
+// going and your jump (arrivals.js) and, here, the rest. Each:
 //   bus     which of the mix's buses it plays on (mix.js BUSES); one of `yours` that comes from someone else plays on `guns`
 //   takes   how many arguments of its own it has; the place it comes from (hearing.js) follows them, none being you
 //   dur     how long it lasts, or a function of its arguments
@@ -8,11 +8,11 @@
 //   duck    what it turns down (mix.js DUCKS), for as long as it lasts or `hold` seconds: longer than its gap, so what
 //           gives way to a run of them does not pump; or a function of its arguments, `{ kind, wait, hold }` (`wait` seconds
 //           from its start) or null. One that turns others down is heard though its bus is full
-//   sure    heard though its bus is full, in place of the quietest there
+//   sure    heard though its bus is full, in place of the quietest there; or a function of its first argument
 //   play    `(kit, t, out, ...arguments)` on the makers of kit.js
 // How loud each one is stands in sheet.js.
-import { TORN } from '../render/jump.js';
-import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
+import { TORN } from '../render/jumpbeats.js';
+import { ARRIVAL_SOUNDS } from './arrivals.js';
 import { DOCK_SOUNDS } from './dock.js';
 import { FIGHT_SOUNDS } from './fight.js';
 import { playHail } from './hail.js';
@@ -52,9 +52,9 @@ export const SOUNDS = Object.freeze({
   // ---- hits and blasts
   /**
    * A breaching hit: a metallic punch, a falling square ping over a low thud. `link` (1 up): the breach chaining to
-   * another ship, a short ping as its arc lands (see render/chainarc.js), each a step higher than the last.
+   * another ship, a short ping as its arc lands (see render/chainarc.js), each a step higher than the last. The links are asked for all at once, in the thick of the hits, so they are `sure`.
    */
-  breach: { bus: 'hits', takes: 1, dur: (link = 0) => (link > 0 ? link * 0.08 + 0.07 : 0.22), play(k, t, out, link = 0) {
+  breach: { bus: 'hits', takes: 1, sure: (link) => link > 0, dur: (link = 0) => (link > 0 ? link * 0.08 + 0.07 : 0.22), play(k, t, out, link = 0) {
     if (link > 0) {
       const at = t + link * 0.08, f = 900 + link * 140; // the arcs' STEP
       k.tone('square', f * 1.5, f, at, 0.07, 0.035, out);
@@ -135,29 +135,14 @@ export const SOUNDS = Object.freeze({
     [523, 659, 784, 1047].forEach((f, i) => k.tone('sine', f, f, t + i * 0.12, 0.55, 0.07, out)); } },
 
   // ---- ships coming and going
-  /** A wave arrives: a low sawtooth swell, a fifth over the root, through a closing filter. */
-  waveHorn: { bus: 'ships', takes: 0, dur: 1.35, play(k, t, out) {
+  /** A dropship glides down to land: a low sawtooth swell, a fifth over the root, through a closing filter. */
+  dropship: { bus: 'ships', takes: 0, dur: 1.35, play(k, t, out) {
     const f = k.ctx.createBiquadFilter();
     f.type = 'lowpass';
     f.frequency.setValueAtTime(900, t);
     f.frequency.exponentialRampToValueAtTime(240, t + 1.3);
     f.connect(out);
     for (const hz of [73.4, 110]) k.tone('sawtooth', hz, hz, t, 1.35, 0.14, f, { a: 0.35 }); } },
-  /**
-   * A ship in from hyperspace: a rush falling over its arrival, `time` long, landing on a low thump as it arrives; a
-   * capital ship's longer, deeper and heavier. `big` (a boss or a capital): the rest gives way as it lands.
-   */
-  arrival: { bus: 'ships', takes: 2, dur: (time = HYPERSPACE_TIME) => time + 0.35 * Math.sqrt(time / HYPERSPACE_TIME),
-    duck: (time = HYPERSPACE_TIME, big = false) => (big ? { kind: 'big', wait: time * 0.6, hold: 1.4 } : null),
-    play(k, t, out, time = HYPERSPACE_TIME) {
-      const heavy = time / HYPERSPACE_TIME;
-      k.burst(t, time, 0.16, 'bandpass', 4200 / heavy, 260 / Math.sqrt(heavy), out);
-      k.tone('sine', 1300 / heavy, 160 / heavy, t, time, 0.05, out);
-      k.tone('sine', 120 / Math.sqrt(heavy), 45 / Math.sqrt(heavy), t + time, 0.35 * Math.sqrt(heavy), 0.2, out); } },
-  /** The jump: a rushing noise sweep over a falling tone. */
-  warp: { bus: 'ships', takes: 0, dur: 1.1, play(k, t, out) {
-    k.burst(t, 1.1, 0.22, 'bandpass', 300, 5200, out);
-    k.tone('sine', 880, 55, t, 1.1, 0.16, out); } },
   /** A jump trap takes you (render/jump.js TORN): the tunnel's hum bends down as it leans, then a crack, then quiet. */
   snareTear: { bus: 'ships', takes: 0, dur: TORN.crack + 0.2, play(k, t, out) {
     k.tone('sawtooth', 165, 49, t, TORN.crack, 0.05, out);
@@ -170,7 +155,7 @@ export const SOUNDS = Object.freeze({
     k.burst(t + 0.15, 1.6, 0.1, 'bandpass', 2600, 800, out); } },
 
   // ---- what you gain
-  /** A drop collected, or something bought: a short bright blip, higher for a credit chip. */
+  /** A drop collected: a short bright blip, higher for a credit chip. */
   pickup: { bus: 'dock', takes: 1, dur: 0.15, play(k, t, out, kind) {
     const f = kind === 'credits' ? 1320 : 880;
     k.tone('triangle', f, f * 1.5, t, 0.08, 0.07, out);
@@ -180,6 +165,7 @@ export const SOUNDS = Object.freeze({
   ...FIGHT_SOUNDS,
   ...SILENT_SOUNDS,
   ...DOCK_SOUNDS,
+  ...ARRIVAL_SOUNDS,
 });
 
 function lockTone(k, t, out) {

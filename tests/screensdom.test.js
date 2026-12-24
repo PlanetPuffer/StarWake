@@ -235,6 +235,17 @@ test('a press on open space keeps the focus on Continue; on a button, or over th
   assert.equal(s.q('.ro-sheet').dispatch('mousedown'), true);
 });
 
+test("the pause screen says the sector's seed, and still does back from its Controls", () => {
+  Object.assign(globalThis.window, { addEventListener() {}, removeEventListener() {} });
+  const { root, screens } = chooser();
+  screens.showPause(4248);
+  assert.match(root.querySelector('.screen-sub').textContent, /Sector seed 4248$/);
+  root.querySelector('#btn-controls').click();
+  assert.doesNotMatch(root.querySelector('.screen-sub').textContent, /seed/);
+  root.querySelector('.controls-done').click();
+  assert.match(root.querySelector('.screen-sub').textContent, /Sector seed 4248$/);
+});
+
 test('the pause screen has the frame rate beside the quality, named as it is set; a click asks for the other', () => {
   const { root, screens, rates } = chooser();
   screens.showPause();
@@ -252,8 +263,8 @@ test('the pause screen has the frame rate beside the quality, named as it is set
 test('the pause screen says when ending the run would lose the battle', () => {
   const { root, screens } = chooser();
   const sub = () => root.querySelector('.screen-sub').textContent;
-  screens.showPause(true);
-  assert.equal(sub(), 'Ending the run now loses this battle');
-  screens.showPause();
+  screens.showPause(4248, true);
+  assert.equal(sub(), 'Ending the run now loses this battle\nSector seed 4248');
+  screens.showPause(4248);
   assert.match(sub(), /Loadout changes apply/);
 });

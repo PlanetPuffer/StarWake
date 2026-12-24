@@ -67,15 +67,15 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
   const sides = root.querySelector('#sides');
   const quality = root.querySelector('#btn-quality');
   const frameRate = root.querySelector('#btn-framerate');
-  let onTitle = true;
-  let pauseSub = PAUSE_SUB;
+  let onTitle = true, seed = null, pauseSub = PAUSE_SUB;
+  const pauseFace = () => face('pause', 'PAUSED', `${pauseSub}\nSector seed ${seed}`);
   // The pause screen's Controls section: a rebind refreshes the controls list under it and goes to main.js to be saved.
   const controls = createControls(root.querySelector('#controls'), {
     onChange(bindings) {
       fillKeys();
       onBindings(bindings);
     },
-    onClose: () => face('pause', 'PAUSED', pauseSub),
+    onClose: pauseFace,
   });
 
   root.addEventListener('click', () => {
@@ -146,10 +146,11 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
       }
       face('sides', 'CHOOSE A SIDE', 'Free to switch in the dock between runs · everything you own is shared');
     },
-    /** The pause screen; `losing` while ending the run would lose a fleet battle (see run.js leavingLoses). */
-    showPause(losing = false) {
+    /** The pause screen, over a sector of seed `of`; `losing` while ending the run would lose a fleet battle (see run.js leavingLoses). */
+    showPause(of, losing = false) {
+      seed = of;
       pauseSub = losing ? LOSING_SUB : PAUSE_SUB;
-      face('pause', 'PAUSED', pauseSub);
+      pauseFace();
     },
     /** The run-over screen for summary `s`; `how.still` when it is a saved one shown on opening the page. */
     showSummary(s, how) {

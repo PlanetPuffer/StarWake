@@ -1,0 +1,111 @@
+// The warships of src/gen/warships in the real game, on the GPU, though no run meets one yet (warshipstage.js stands them):
+//   node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [film] [tones]
+// `views` it from three sides, `doors` its launch frames shut, opening and open, its guns turned and its last hatch, `hurt`
+// with frames blown out, `film` a short film of its parts moving (needs ffmpeg), `tones` how light it reads: CIE L* of
+// its own pixels from four sides under three skies (half of them over 32 under the first two, over 25 under the dimmest;
+// docs/superpowers/specs/2026-12-24-arsenal-boss-design.md §1). All but the film with none named. What a frame of one
+// costs: `npm run gpuframe -- --stage`.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { join } from 'node:path';
+import { chromium } from 'playwright-core';
+import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
+import { SKIES, STAGE, openGame, setScene, stagePage } from './gamepage.mjs';
+
+const RATE = 30, SECONDS = 11;
+const [out, ...asked] = process.argv.slice(2);
+if (!out) throw new Error('node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [film] [tones]');
+const want = (name) => (asked.length ? asked.includes(name) : name !== 'film');
+mkdirSync(out, { recursive: true });
+
+const bytes = (url) => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
+const browser = await chromium.launch({ executablePath: findChrome(), args: chromeArgs({ gpu: true }) });
+try {
+  const tab = await openGame(browser, await stagePage(), { size: [1280, 720], ratio: 1 });
+  const stage = (sky, bearing) => setScene(tab, STAGE(SKIES[sky], bearing));
+  const save = async (name, from) => { writeFileSync(join(out, `${name}.jpg`), bytes(await tab.evaluate((v) => warships.snap(v), from))); console.log(name); };
+
+  if (want('views')) for (const [name, bearing, me, look, from] of [
+    ['front', 0.9, [104, 42, -158], [0, 0, 0], { eye: [150, 72, -215], look: [-4, 0, -8], fov: 34 }],
+    ['side', 1.1, [150, -34, 24], [0, -20, -60], { eye: [252, 34, 0], look: [0, 4, 0], fov: 34 }],
+    ['behind', -2.5, [-98, 46, 142], [0, 0, 0], { eye: [-140, 84, 208], look: [6, 0, 10], fov: 34 }],
+  ]) {
+    await stage('rose', bearing);
+    await tab.evaluate(([me, look]) => { warships.put('arsenal'); warships.hold(me, look, 20); }, [me, look]);
+    await save(name, from);
+  }
+  if (want('doors')) {
+    const near = { eye: [128, 66, -118], look: [6, 5, -6], fov: 42 };
+    await stage('rose', 1.0);
+    await tab.evaluate(() => { warships.put('arsenal'); warships.hold([100, 40, -84], [14, 6, -8], 20); });
+    await save('frames-shut', near);
+    await tab.evaluate(() => { warships.set('frame-1', { open: 0.3, heat: 1 }); warships.set('frame-2', { open: 1, heat: 1 }); warships.set('turret-1', { yaw: -1, pitch: 0.3, heat: 1 }); });
+    await save('frames-open', near);
+    await stage('rose', -2.5);
+    await tab.evaluate(() => { warships.put('arsenal'); warships.set('reload', { open: 1, heat: 1 }); warships.set(['frame-4', 'frame-5', 'frame-6'], { open: 1, heat: 1, spent: 0.6 }); warships.hold([-98, 46, 142], [0, 0, 0], 20); });
+    await save('stern-hatch', { eye: [-90, 74, 190], look: [2, 4, 60], fov: 34 });
+  }
+  if (want('hurt')) {
+    await stage('rose', 1.0);
+    await tab.evaluate(() => {
+      const ship = warships.put('arsenal', 0.1);
+      for (const name of ['frame-1', 'frame-2', 'hatch-1', 'rockets-1', 'bow', 'stern', 'belt']) ship.hurt(name);
+      warships.set('frame-3', { open: 0.9, heat: 1, spent: 0.5 });
+      warships.hold([196, 30, -96], [10, 0, 0], 40, 0.1);
+    });
+    await save('hurt', { eye: [240, 58, -150], look: [6, 6, 0], fov: 44 });
+    await save('hurt-near', { eye: [120, 44, -84], look: [16, 8, -30], fov: 42 });
+  }
+  if (want('film')) {
+    await stage('rose', 1.0);
+    await tab.evaluate(() => { warships.put('arsenal'); warships.hold([104, 38, -90], [14, 6, -8], 10); });
+    const film = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(RATE), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-crf', '21', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(out, 'parts-moving.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
+    const done = new Promise((ok, no) => film.on('exit', (code) => (code ? no(new Error(`ffmpeg ${code}`)) : ok())));
+    for (let f = 0; f < SECONDS * RATE; f++) {
+      const url = await tab.evaluate(([t, dt]) => {
+        const w = warships, ramp = (a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); }, mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+        const cycle = (at) => ({ open: ramp(at, at + 1.6) - ramp(at + 3.2, at + 4.2), heat: ramp(at, at + 1) - ramp(at + 3.2, at + 4.2), spent: t < at + 1.8 ? 0 : Math.min(1, Math.ceil((t - at - 1.8) / 0.15) / 8) });
+        w.set('frame-2', cycle(0.4)); // one frame's cycle: open, eight away, shut
+        w.set('frame-1', cycle(1.6));
+        w.set(['hatch-1', 'hatch-2'], { open: ramp(2.6, 3.6), heat: ramp(2.6, 3.6) });
+        for (const [i, name] of ['turret-1', 'turret-2'].entries()) w.set(name, { yaw: -1.1 * ramp(0.2 + i, 1.8 + i) + 0.7 * ramp(3.4, 5), pitch: (i ? -0.35 : 0.35) * ramp(0.6, 2), heat: ramp(2, 2.4), kick: t > 2.5 && t < 5.5 ? Math.max(0, 1 - ((t - 2.5 + i * 0.2) % 0.4) * 5) : 0 });
+        w.set('frame-3', { open: ramp(5.4, 7), heat: ramp(5.4, 6.4) });
+        if (t >= 7.4) w.S.ship.hurt('frame-3'); // blown out while it is open, and it stays so
+        if (t >= 8.4) w.S.ship.hurt('stern');
+        w.hold(mix([112, 44, -100], [120, 30, -20], t / 11), [14, 6, -8], 1, dt);
+        return w.snap({ eye: mix([150, 72, -140], [180, 62, 10], ramp(4.6, 7)), look: mix([6, 6, -14], [8, 6, 16], ramp(4.6, 7)), fov: 42 });
+      }, [f / RATE, 1 / RATE]);
+      if (!film.stdin.write(bytes(url))) await new Promise((ok) => film.stdin.once('drain', ok));
+    }
+    film.stdin.end();
+    await done;
+    console.log('parts-moving.mp4');
+  }
+  if (want('tones')) for (const sky of ['rose', 'blue', 'dark']) {
+    const all = [];
+    for (const [eye, bearing] of [[[190, 60, -170], 0.9], [[250, 30, 0], 1.1], [[-190, 60, 170], -2.5], [[-60, -110, -190], 0.9]]) {
+      await stage(sky, bearing);
+      all.push(...await tab.evaluate(async (eye) => {
+        const w = warships, from = { eye, look: [0, 0, 0], fov: 45 }, read = async (url) => { const b = await createImageBitmap(await (await fetch(url)).blob()), g = new OffscreenCanvas(b.width, b.height).getContext('2d'); g.drawImage(b, 0, 0); return g.getImageData(0, 0, b.width, b.height).data; };
+        const { hull, flame } = w.put('arsenal'), own = hull.material;
+        w.hold([900, 900, 900], [0, 2000, 0], 3);
+        flame.visible = false;
+        hull.material = new w.THREE.MeshBasicMaterial({ color: 0x00a000, toneMapped: false, fog: false }); // cut out by drawing it green, without the wrecks it does not show
+        hull.material.onBeforeCompile = (s) => { s.vertexShader = `attribute vec4 act;\n${s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = act.y > 1.5 ? vec3(0.0) : position;')}`; };
+        const cut = await read(w.snap(from));
+        hull.material = own;
+        const full = await read(w.snap(from)), found = [], linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        for (let k = 0; k < full.length; k += 4 * 7) {
+          if (cut[k + 1] < 140 || cut[k + 1] - Math.max(cut[k], cut[k + 2]) < 100) continue;
+          const y = 0.2126 * linear(full[k] / 255) + 0.7152 * linear(full[k + 1] / 255) + 0.0722 * linear(full[k + 2] / 255);
+          found.push(y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y);
+        }
+        return found;
+      }, eye));
+    }
+    all.sort((a, b) => a - b);
+    console.log(`under the ${sky} sky: half over L* ${all[all.length >> 1].toFixed(0)}, nine in ten over ${all[Math.floor(all.length * 0.1)].toFixed(0)}, black (under 10) ${(100 * all.filter((l) => l < 10).length / all.length).toFixed(0)}%`);
+  }
+} finally {
+  await browser.close();
+}

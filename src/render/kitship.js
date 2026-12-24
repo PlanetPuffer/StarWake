@@ -7,6 +7,7 @@ import { createMoves } from '../gen/shipkit/motion.js';
 import { flameMesh, flamesOf } from './kitflames.js';
 import { WOUNDS, woundsOf } from '../gen/shipkit/spots.js';
 import { BAR_PAINT } from '../gen/palettes.js';
+import { WEAR_GLSL } from './glsl.js';
 import { MOVES } from './kitmoves.js';
 
 export { spotsOn, woundsOf } from '../gen/shipkit/spots.js';
@@ -68,10 +69,7 @@ const FRAGMENT = `
 uniform float uFill, uFire, uLamp, uWear, uHurt, uHeat, uVein; uniform vec3 uRim, uWound[${WOUNDS}];
 varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress;
 uniform vec3 uMark; uniform vec4 uBand; // a marking's two bands round the hull: the middle and half width of each along it, none where the width is 0
-float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float noise3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
-    mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+${WEAR_GLSL}
 void main() {`;
 
 function patch(shader) {
