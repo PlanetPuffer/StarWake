@@ -1,0 +1,336 @@
+# Planets worth landing on
+
+2026-12-24. Design only: nothing in the game changes with this document. The pictures are real 3D, drawn by the game's own renderer on its own terrain: `docs/mockups/planet-fights/`. Each choice is marked *(Owner)* (said by the owner), *(Proposal)* (mine, open until the owner has seen it), *(Offered; no objection)* (the owner has seen it and said nothing against it, which is not a yes) or *(Ruling)* (follows from an earlier decision or from the code).
+
+## Decided (2026-12-24)
+
+*(Owner)* "I've agreed with all the rest of your designs": built as proposed here. Mini-bosses as hard as drawn, each side its own
+walker, the airfield with 10 to 20 ships in reserve. They stay optional, for extra pay.
+
+## What was asked
+
+*(Owner)* "Another thing I want to spec, is the additional planets, more planet details, and minibosses on planets. Right now planets just have ground targets like defenses, and air that has the ships. Can we have some kind of mini bosses? As well as ships unique to when you fly into a planet (not only the ones chasing you down?)"
+
+Offered the ideas below, the owner answered: "Mini bosses are not necessary and ok to hit for extra pay. And drop the transport, we already have it right?" So every mini-boss is optional, and there is no transport: convoys that flee are in the game.
+
+On seeing the first design the owner said, the same day: "For the mini bosses, is it a hard battle? It looks too easy, such as the walker. Feel like it's hard to hit us?", "Airfield- must have a reserve. 10-20 ships max." and "Can we have the variants of the walker shape?" They were right about the walker: see "How hard".
+
+The film, about 14 seconds, is not in the repository. It hurries the fight: the great shells come about every 3 seconds there and every 7 in the game.
+
+## Where the questions stand
+
+- **Which walker?** All three, as variants. *(Proposal; my reading of "the variants of the walker shape".)* Each fights in its own way.
+- **How often?** About one planet in three from sector 5, one in two on oceans. *(Offered; no objection)*
+- **How much?** Half of what a main boss pays in that sector: 225 credits at sector 5, 400 at sector 8. *(Offered; no objection)*
+- **A gas giant's deep cloud** hurts, after a clear warning; the top layer is free and hides you. *(Offered; no objection)*
+- **The forest world** comes, last. *(Offered; no objection)*
+
+Still to be asked:
+
+1. **Is this hard enough, or too hard?** `walker-fight.jpg` and the film show it. My target: an average pilot with an average kit wins, but loses more than half of shield and hull together; a pilot who never dodges dies. Nearly every fight measured meets it (see "How hard").
+2. **Which side brings which walker?** I propose the siege gun for the Hegemony, the gantry for the Compact and the keep for rogues, in half of their meetings; the other two shapes a quarter each.
+
+## How it is today
+
+- A planet sector is flown straight down one time in four; otherwise one to three space waves come first. Then the surface, then, if there is a boss, the climb to orbit where it waits. With no boss, a gate opens on the surface when the last target falls.
+- **Targets** are 4 to 6 of a generator, a flak gun, a hive, a missile battery (from sector 3) and a beam tower (from 6), 6 to 10 in a city. Optional defences guard them.
+- **Fliers** are the same raiders and creatures space has at that sector, less the ones that make no sense there (`surfaceMix`; no creatures in a city, the Bloom's own over its planets). `directSurface` sends a group every 6 to 10 seconds, sooner while a radar stands, until the targets are down. At most eight enemies fly at once (a few more in a squadron, border or Bloom sector). Nothing in the air belongs to the planet.
+- Each biome has one landmark and most have one hazard. A third of the surfaces from sector 5 have a convoy; oceans never do.
+- A gas giant can be seen from space but not landed on.
+
+## 1. Mini-bosses
+
+### Rules they all share
+
+- **Never needed.** *(Owner)* It is not an objective. The sector clears, the gate opens and the climb to orbit works whether it stands or not.
+- **There from the start**, 600 to 1200 from where you arrive, big enough to be seen through the haze (which ends at 1600). *(Offered to the owner, who did not object.)* One line in the comms after you arrive, plain: "Siege walker on the ground here. Not our target. There's pay in it if you want it." No mark on the screen's edge, no new button, no bar until you hit it. *(Proposal)*
+- **It leaves you alone until you choose.** *(Proposal)* It works at its own war, shelling something beyond the horizon. It turns on you when you hit it, or come within 250 of its middle. Fly 900 away for 10 seconds and it goes back to its work, its damage kept. A pilot who clears the targets and leaves never exchanges a shot with it. The whole of its path is at least 450 from every required target, so clearing those never wakes it. It goes on living after the gate opens; you may still turn back for it.
+- **It has a machine's order: break the outside, then hit the core.** *(Proposal)* A walker has four to six knees and the fortress six lift engines; any three gone and the core opens. Until then nothing harms the core, and the target bracket goes to the lamp-lit part you are nearest to aiming at. Aim at the core itself and the bracket is the dashed one, with the word `SEALED`. That is a new rule for the picker: today it closes a target only for a shield, a door, a jam or a dome, and says `SEALED` only for a boss between phases. The warship is the exception: its core opens by itself, on a rhythm.
+- **It is hard, and has no safe spot.** *(Owner: it looked too easy, and hard for it to hit you. Everything in answer to that, here and in "How hard", is a proposal.)* Every one of them has an attack for far off, one for close in, one for underneath and one for straight above, and they overlap. Each part you break makes it quicker: it attacks a fifth faster for each, up to three (the warship a quarter faster for each of its two gun houses). Warnings never shorten. Everything still shows itself first and has an answer. Its damage grows with the sector as a main boss's does (`difficulty` and `bossGrowth`).
+- **While it fights you, no new groups of fliers come.** *(Proposal)* Those already up stay. An airfield sends nothing either, not even a scramble, and its count stands still. The fight is hard enough alone, and it was measured alone. When it goes back to its work, or dies, the groups come again.
+- **Length:** one to two minutes. *(Proposal; it was "a minute" before the owner asked for a harder fight.)* The outer parts have 160 hull each and the core 720, so 1200 to get through, against a carrier's 1530. Hulls grow by sector as every enemy's do.
+- **Your wingmen leave it alone.** *(Proposal)* They already leave anything marked as a ground target. All three mini-bosses and their parts carry that mark, the fortress too though it hangs in the air. So the choice stays yours, and so does the pay. The mark also makes your flares pass it by, draws it as a ground square on the radar and lets a radar dish steady its guns, as for any ground gun; all three are wanted.
+- **Its colours are its side's**: the Hegemony's iron and red, the Compact's pale stone and blue, a rogue's soot and hazard yellow. Its parts come from the kit the redrawn ships use. *(Ruling)*
+
+**How often** *(Proposal)*: from sector 5, half of the surfaces that have no convoy, so about one in three, and one in two on oceans. Never with a convoy: one side choice a planet is enough. It is drawn after everything else, so nothing else about a planet changes.
+
+**Pay** *(Proposal)*: half of `objectivePay`, the middle of what bosses pay in that sector. The first three parts pay 40% between them (on the warship its two gun houses, 20% each), the core the rest. Parts still standing when the core goes are paid with it, so the sum is always the table's. The combo does not multiply it, as with bosses.
+
+| Sector | Main boss, middle | The planet's targets and their bonus | Clearing the sector | A mini-boss |
+|---|---|---|---|---|
+| 5 | 450 | 343 | 250 | **225** |
+| 8 | 800 | 491 | 400 | **400** |
+| 12 | 1267 | 651 | 600 | **634** |
+
+A run of 15 sectors meets about four planets, so one or two mini-bosses. One at sector 8 is worth about half an upgrade. The core also drops one hull patch, so taking the fight does not leave you ruined for a boss in orbit.
+
+**A main boss later in the same sector** is untouched: same boss, same hull, no weaker for the mini-boss's fall. *(Proposal)*
+
+**If you fly for the Bloom** *(Proposal)*: on planets the Bloom does not hold you meet them like anybody else. On your own ground there are none: the landing force is that fight, and it has been measured as it is. A Bloom-held planet has none either; the beast below is meant for those.
+
+### How hard
+
+*(Proposal, from a throwaway scripted fight.)* The script is not in the repository. It put each mini-boss's attacks, as written below, against the game's own player: real flight in air, guns, bolts, missiles, shield and damage, flown by the hands the tests use, with a dodge added for each warning the pilot notices. "Average" notices six warnings in ten and answers half a second late; "good" nine in ten and 0.3 seconds. Kits are the starting ship with a pulse gun, seekers and shield at level 3 (4 from sector 12) for average, 5 for good. 24 to 32 fights each.
+
+**The walker as first written was as easy as it looked.** Nobody ever lost to it, not even the pilot who never dodged, whose shield and hull together fell, in the middle fight, no lower than 71 to 75%. From 300 out, most of the sky round it was perfectly safe.
+
+Now, at sectors 5, 8 and 12:
+
+| | Never dodges: dies | Average: wins | Average, when it wins: lowest shield and hull | Good: wins | Average fight |
+|---|---|---|---|---|---|
+| Siege gun | 88, 91, 81% | 69, 72, 84% | 36, 32, 30% | 97, 100, 100% | 55 to 70 s |
+| Keep | 100, 100, 100% | 84, 69, 81% | 42, 39, 46% | 100, 100, 100% | 60 to 85 s |
+| Gantry | 100, 100, 100% | 83, 83, 92% | 49, 41, 52% | 92, 83, 92% | 75 to 105 s |
+| Diving warship | 100, 100, 100% | 81, 72, 91% | 45, 34, 47% | 100, 100, 100% | 100 s |
+| Sky fortress | 86, 96, 68% | 86, 71, 82% | 48, 53, 47% | 100, 100, 100% | 100 to 120 s |
+
+- "Lowest" is the worst moment, the middle of the fights won. All but two of the fifteen are under half (the gantry at 12 and the fortress at 8 sit just over). The shield comes back between passes, so a pilot takes one and a half to two and a half times what they can hold, over the whole fight.
+- With 24 to 32 fights, a figure can be 10 to 15 points out either way. Sector 8 is hard for its kit in most of them. The fortress lets the most undodging pilots through at sector 12 (32%): they stand off and shoot it down fast. That is the first thing to stiffen.
+- At sector 18 an average pilot still wins about 65 to 80% of them (16 to 28 fights each).
+- **No safe spot:** a second script held a ship circling at 20 places round each (30 to 800 out, 40 to 350 up), never dodging, at sector 5. Nearly everywhere it lost more than its whole shield and hull each minute. The quietest places cost half of them a minute at the siege gun (150 out and 200 up) and 70% or more at the other four.
+- **What it left out:** other fliers, hills to hide behind, wingmen, and the solidity of the machine itself. It steers by numbers, not by eye. The good pilot's few deaths to the gantry were mostly crashes into the ground.
+- Step 2 does this again with the real thing, and a person flies it before the numbers are called right.
+
+### The three walkers (rocky, desert, ice, and the forest once there is one)
+
+`walker-shapes.jpg` (each firing its own attack), `walker-fight.jpg`, `walker-grounds.jpg`.
+
+**What they share:** legs, feet, knees, the walk, the core rule, the turrets, the last three attacks in the table below, and the code for all of it. So the second and third shape cost a body and one or two attacks each, not a mini-boss each. All stand about 130 high, some twenty times your ship.
+
+- **The siege gun.** One gun as long as the whole machine, slung low in an open yoke, six tall legs arching over it. **It kills from far off**: one great shell after another, wherever you are, and when you come close the same barrel fires a cone of small rounds. Its weakness is that it has a front and turns slowly (20 degrees a second): stay on its flank.
+- **The keep.** A tower on five thick legs, guns round its foot, missiles from its crown. **It has no front and no quiet side**: two turrets and the flak are always on you, wherever you go, and missiles come round after you. Its weakness is that no single hit is great: keep moving, and use its missiles' slow turn.
+- **The gantry.** A long bridge between two pairs of legs, a beam gun on a rail under it. **It sweeps**: a line shows, then the beam cuts sideways across your path, and you must climb or dive, not turn. You can fly under it, between its legs, where your shots reach its beam gun's side; but its whole belly then lights from one end to the other and drops a curtain of fire. Its weakness is that all its warnings are long: a pilot who reads them takes little.
+
+None is meant to be a film's walker: no animal with a head, no box on two legs, no pod on three. Readers who were not told what they were looking at checked the shapes: the siege gun reminds them a little of a film's spider droid (3 of 5), the keep of nothing much (1), the gantry faintly of the known family (2). Another reader, shown them fighting, said a film's walkers in general for the siege gun (2 to 3 of 5) and the gantry (3), and 4 for one picture: a pale gantry standing on snow. **So the gantry never comes on ice.**
+
+The rest is the pause after an attack before its next warning; it shortens as parts break. Damage is before the sector's share. "24 wide" is measured from the middle, here and below.
+
+| Whose | Attack | Rest, then warning | What it does | What you do |
+|---|---|---|---|---|
+| Siege gun | **The great shell**, from 150 out to 1000 | 4.4 s, then 2.6 s: the feet plant, lamps run along the barrel, a thin red line follows you and stops for the last 0.7 s | One shell at 600 where you will be; it bursts 24 wide for 32 | Turn off the line once it has stopped. From the second broken knee **a second shell follows 0.9 s later**, freshly aimed, its own red line showing for all of that time: do not turn straight back |
+| Siege gun | **The cone**, within 260 | 4 s, 1.1 s: the muzzle's shutters open, lit orange | 16 rounds of 9 spread over 9 degrees each way | Get across its front, or behind it |
+| Siege gun | Two of its four turrets, within 500 | 3 s, 0.5 s of lamps | Bursts of four bolts, 6 each | Keep turning |
+| Keep | Two of its five turrets, within 650, whatever side you are on | 2.6 s, 0.5 s | Bursts of five, 6 each | Keep turning |
+| Keep | **Missiles**, to 900 | 9 s, 1.5 s: the crown's plates part, lit | Three, one more for each broken knee, at most five; 15 each | Turn hard inside them, flares, shoot them |
+| Keep | Flak, to 950 | 3.6 s, 0.9 s: a mark of small sparks where it will burst | Ahead of you, 26 wide, 13 | Change your turn |
+| Gantry | **The sweep**, to 900 | 4.6 s, 1.6 s: a thin line stands where the sweep begins, its lamps run to the side it will go | The beam crosses your path in 1.2 s, 42 | Climb or dive. After the first broken knee a second sweep follows at once; its line shows for 1.5 s, while the first is still crossing |
+| Gantry | **The curtain**, when you are under it | 5 s, 1.4 s: lamps run along the whole belly | Fire from all of it to the ground for 0.8 s, 34 | Get out from under, to either side |
+| Gantry | Its two end turrets, within 550 | 2.2 s, 0.5 s | Bursts of eight, 6 each | Keep turning |
+| Gantry | Rockets, within 500 | 3.6 s, 1 s: the rack's doors lift | Ten at 260, unguided, 14 each | Go across their path |
+| All | **The stamp**, when you are within 120 and low | 6 s, 1.3 s: a foot lifts high | A ring of dust and stone runs out to 150, below 95 high, 24 | Climb |
+| All | Two missiles, at whoever is over it: higher above its back than out to its side | 7 s, 1.2 s: two hatches on its back open | 10 each | Come down off it |
+| All | **The core vents**, once it is on its knees and you are within 240 | 7 s, 1.3 s: the core goes from red to white | Fire 85 wide, 26 | Pull off, come back |
+| All | Its fall | It leans and groans for 1.5 s | Do not be under it | |
+
+**Its knees stand higher than its guns**, each with a lit lamp, so you can hit them from the air. **On its knees it is not done**: the siege gun fires flat along the ground, the gantry sweeps low, the keep's turrets are all still there. The house over the core falls open, and the core stands bare.
+
+**How they move.** *(Proposal)* When the planet loads, a path 500 to 900 long is found over ground gentle enough for the shape drawn (the keep 25 degrees, the siege gun 20, the gantry 15), clear of water, sites, roads, landmarks and buildings. If the drawn shape has none, the next is tried, the keep last; with no path at all, that planet has no walker. On ice only the siege gun and the keep are drawn. It walks this beat to and fro at 9 a second, stately. Woken, it stops and turns on the spot, stepping its feet round. Each foot is placed on the real ground and stays there until its next step (on ice, never into a crack); the body rides level between them. So it cannot walk through a hill. Legs, body and gun are solid: you can fly between the legs, and you can crash into them. Enemy pilots steer round it as round a landmark.
+
+**Which one.** *(Proposal)* The Hegemony's is the siege gun in half its meetings, the Compact's the gantry, a rogue's the keep; the other two a quarter each. On ice the gantry's share goes to the other two evenly. So a side has its own habit, and all three are met in a few runs.
+
+**Left alone**, it walks its beat and fires over the horizon every 20 seconds or so.
+
+### The diving warship (ocean)
+
+`diving-warship.jpg`. About 235 long, low, with a tower and two twin gun houses. Between them, under two long lids, are its vents: it cannot fire for long without cooling. Those are its core. A round is 22 seconds, and no part of it is quiet.
+
+- **Under water** (8 s, the last 2.5 of them coming up) nothing you fire reaches it. You see its dark hull through the water, and its masts draw a white wake. Its bracket is dashed, with one new word: `UNDER WATER`. It fights from there: **three missiles** break the surface (one more for each gun house you have shot out; rest 5 s, white rings on the water for 1.2 s first; 9 each; they burn out after 7 s, about 650), and **water spouts** where you are heading (rest 2.4 s; the sea boils white there for 1.4 s; a column 26 wide and 150 high, 22). Turn off, or fly above 150, where only the missiles reach.
+- **It comes up** in a patch of white water that boils for those 2.5 seconds, in the place where it will rise.
+- **Then everything fires** (5 s, and on while the lids are open): each gun house swings round, lamps lit for 1.2 seconds, and sends four shells that burst 14 wide for 11 each (rest 2.6 s, to 1000), and the two nearest of its four small guns fire bursts of five bolts of 6 within 480 (rest 2.6 s, lamps 0.5 s). Whoever is over it, higher than out to the side, gets the missiles.
+- **Then the lids open** (9 s) and the vents glow: hit them. As they close, **steam blasts out** 95 wide for 30: the lids shake and whistle for 1.6 s before. Then it dives.
+- Shooting out the gun houses (160 each) takes its big guns away, but makes the rest a quarter faster for each. The fight takes about 100 seconds, four or five rounds.
+- It sails a closed loop found at load, over water deep enough to hide it and 100 or more from any island. The nearest point of the loop is 600 to 1200 from where you arrive. No such loop, no warship.
+- **Left alone**, it comes up, shells the horizon, and dives again. It counts as woken only by a hit, or by you within 250 while it is up.
+- In the comms: "Warship out there, one of the diving kind. Leave it or sink it, it pays."
+
+### The sky fortress (city, lava, and the gas giant)
+
+`sky-fortress.jpg`. About 240 long, a flat hull held up by six lift engines close along its sides, a launching mouth in its bow. It hangs above the tallest towers.
+
+- **It launches fighters** once you have woken it: two at a time, 12 seconds apart, never more than four up, **and it carries eight** *(Proposal, after the owner's rule for the airfield)*. The launching mouth goes dark when they are spent. They are darts and strafers in today's looks, and count toward the same limit of enemies in the air. With the targets down it may still launch, but only while you fight it.
+- **Guns all round**: the nearest three of its six turrets, within 520, bursts of six bolts of 6 (rest 3 s, lamps 0.5 s).
+- **Flak ahead of you**, to 950, 26 wide for 13 (rest 3.2 s, sparks 0.9 s where it will burst).
+- **Rockets at whoever is above it**, within 700: eight, unguided, 11 each (rest 4.5 s, the rack's doors lift for 1.1 s). Go across their path. Whoever is over it, higher above its back than out to its side, also gets the walkers' pair of missiles.
+- **A beam straight down**, when you are below and within 260 of its middle: a violet line follows you for 1.2 s, stands for 0.4 s, then the beam burns there for 1.2 s and creeps after you, 16 wide, 34 damage, the beam tower's (rest 4.2 s). Keep flying straight out of it; never turn back into it.
+- **Three engines gone**, it lists, sinks 90 and stops launching; its guns, flak and beam go on, quicker. Its loop is chosen so that even then it clears everything below by 40. Where no loop keeps 450 from every target, as in a crowded city, there is no fortress. The plates under its keel fall open and the core hangs bare below, so you hit it from underneath, between beams.
+- It drifts on a slow loop at 6 a second, above everything solid. When it dies it breaks up in the air; the pieces burn out before the ground, as space wreckage does.
+- **Left alone**, it drifts, and launches nothing.
+- In the comms: "Sky fortress up there. Not our job today. Good pay if you want it."
+
+### Later: the great beast
+
+Alien worlds should have an animal rather than a machine: something as large as the walker, grazing across the living ground, harmless until hurt, that a Bloom pilot could call kin. It needs its own body, its own way of moving and probably its own reward, and "nothing alive in a city" and the Bloom's own side both bear on it. So it is its own design, after these three.
+
+## 2. Ships found only over planets
+
+`planet-ships.jpg`, `airfield.jpg`. They **replace** part of what comes today, never add to it. *(Ruling: no difficulty band moves.)* "Skimmer" is already the Bloom's fighter and "gunboat" and "Gunship" are taken, hence the names.
+
+| | The grazer | The warden | The airfield |
+|---|---|---|---|
+| Job | A fast pair that hugs the ground and uses the hills | Guards one site: waits low beside it, behind a ridge where there is one, and rises as you come within 500 | Sends up fighters until it is destroyed, or has none left |
+| Takes the place of | Half the strafers on a surface | The gunboats on a surface from sector 5 (a turn that draws a gunboat passes empty) | One generator among the required targets |
+| How many | Always a pair, and a pair counts as two groups: the next group waits twice as long. So never more ships than today | One, on six planets in ten; that is how many gunboats a surface sees today, about | One, on half the planets where one fits |
+| From sector | 3 | 5 | 4 |
+| Hull and shield | 40 and 20, a strafer's | 120 and 40, against a gunboat's 140 and 60, because of its plough | 320, a generator without its shield |
+| Speed | 95, never higher than 60 up | 50, never more than 260 from its site. Forty wide, three times your ship | |
+| Pays | 150, a strafer's | 300, a gunboat's | 300, a generator's |
+| Attack | Pops up, nose lamps lit for 0.6 seconds, one strafer's burst, drops again; 3 to 5 seconds between | A gunboat's bursts and damage, lamps half a second before each | None of its own. Hit it, or come within 400, and it scrambles: two groups at once |
+| Answer | Hit it from above; its dust wake gives it away | Its plough stops shots from the 90 degrees ahead: go over or round, at its lift engines | Destroy it early and fewer fighters come; or leave it and fight them all |
+| Where | Everywhere but cities, over woods 24 up | Every biome | Rocky, desert, ice; on the gas giant a floating one |
+
+- **The airfield has a reserve.** *(Owner: 10 to 20 at most. The rest is a proposal.)* Ten fighters at sector 4, one more each sector, twenty from sector 14. Darts, strafers and grazers all come from its strip, one off the count for each ship. When the count is spent, no more come from it or from anywhere: only the heavier raiders and the creatures still arrive from the haze.
+- **Destroy it early and the rest are lost with it.** That is the choice: hit it first, through its scramble, and the sky stays half empty; or leave it and fight them all.
+- **How you see what is left:** a rail of lamps over the shed mouths, one lamp a fighter, each going dark as its fighter leaves (`airfield.jpg`: 5 of 12). In the comms, once each: "Field's half empty.", "That's the last of them. Field's dry.", and if you destroy it with some left, "Strip's gone. Six still on it." No new gauge.
+- **When it is dry it is still a target**: it still has to be destroyed, for the same pay. *(Proposal)*
+- **What it does to the number of ships.** Groups are drawn as today, at today's pace; a turn that draws a fighter with none left passes empty. So a surface can never see more ships than today, whatever you do. By arithmetic (a group every 8 s, half of them darts and strafers, 1.6 ships a group, as in belt space; nothing held back by the limit in the air), on a surface that takes two and a half minutes:
+
+| Ships that come in 2.5 minutes | Sector 5 | 8 | 12 | 14 on |
+|---|---|---|---|---|
+| Today | 30 | 30 | 30 | 30 |
+| An airfield, left alone | 20 | 23 | 27 | 29 |
+| An airfield, destroyed after 30 s, its scramble met | 16 | 16 | 16 | 16 |
+
+- Its reserve lasts about 80 seconds at sector 5 and two and a half minutes at sector 14. A scramble comes once. It only brings two groups forward: the next two turns pass empty, and it never goes past the limit in the air. In fields where fewer of the ships are fighters (a nebula, four in ten) the reserve lasts longer and saves you less.
+- Where no flat place fits its strip (170 by 60), the target stays a generator.
+- Grazers and wardens count toward the most that may fly. Your wingmen hunt both.
+- A grazer turns for the nearest rise when you get behind it, and keeps the hill between you. It flies by looking 2 seconds ahead along the ground, and must never hit a hill. That is the part to prove first.
+- The airfield's and the fortress's fighters are the game's darts and strafers in whatever look they have by then. The plain wedge in the pictures stands in for them.
+- If the pieces rule of the enemy looks design is agreed, the warden joins it: a lift engine shot off halves how fast it turns, as a lost engine does there.
+- The swap happens where a surface's fliers are planned, not in `surfaceMix`, which a Bloom pilot's own ground and its difficulty bands also read.
+- A Bloom-held planet keeps its own fliers, and a Bloom pilot's own ground the landing force's: no grazers, wardens or airfields on either.
+
+## 3. New worlds
+
+### The gas giant
+
+`new-worlds.jpg`, the first two pictures. Cream and umber, one pale sun, one moon; no other colour.
+
+- **What stands for the ground:** three or four floating works, 500 to 900 apart, each a deck slung under gas cells with a pipe down into the cloud. They carry the same 4 to 6 targets and their guards. They are solid.
+- **What the floor is:** the sea of cloud, measured from one fixed level whatever its billows show. The first 60 below it is free and hides you: guns and missiles lose you, you see about 120 ahead, and your shield does not come back while you are in it, so hiding gains nothing for long. Deeper, the alarm sounds and the comms say "Too deep. Climb."; two seconds later the pressure takes 4 hull a second, and 12 below 160. At 220 the ship is turned up by itself. Nothing of theirs goes in. *(Proposal, question 4.)* The billows are drawn, never solid.
+- **What the rest of the game takes for ground** is that level, flat: enemies steer above it, things spawn over it, wrecks and missiles end in it. Your ship and your shots pass through it, which is a new case for the ground check. You arrive 250 above it, and leave as from any planet: up past the ceiling to a boss, or through the gate. No points for low flight here.
+- **Its hazard:** lightning. The cloud glows from inside at one spot for 1.8 seconds, then a bolt stands there, 45 wide, for 25 damage to anything in it, enemies too. Fly out of the glow. Never at the works, whose masts take it.
+- No walkers, grazers, convoys, hives or creatures. The sky fortress suits it best.
+- **How it arrives:** a planet's type is drawn as now. Then, if it is one of the five wild kinds (never a city, never an alien world, so never a Bloom pilot's own ground), one more draw turns one in eight into a gas giant from sector 5, and one in eight into a forest from sector 3, in space and below alike. That draw comes after all the others, so the other planets of a run stay as they are. It replaces the note in the descent design that a gas giant cannot be landed on.
+
+### The forest
+
+`new-worlds.jpg`, the third picture. Rocky terrain with lower peaks and green valley floors, thick with firs; sites and guns stand in clearings.
+
+**How it stays cheap:** all the trees are one draw of one 42-triangle fir, about 6500 of them, within 1150 of the middle. No trunk, no shadow of their own, no collision: you brush through the crowns and needles fly. It measured no slower than the same ground bare: the trees hide ground that costs more to draw. Its hazard is low mist in the valleys at first; a burning wood is tempting and left out, for smoke is the dear part.
+
+Its sites, guards, convoys and creatures are rocky's. Trees stand clear of sites, roads and landmarks. Shots and sight pass through crowns, so a gun never hides unfairly. The walker can walk here, over the trees. Beyond 1150 the wood would stop in the haze, while sites may stand out to 1450. So the wood thins outward from 1000 to 1600, with the same number of trees; that was not drawn or measured. How it is met is written under the gas giant.
+
+## 4. More on today's seven planets
+
+`clouds-sea-sand.jpg`, `clouds-rock-lava.jpg`, `landmarks.jpg`.
+
+**Clouds.** Today's 120 round blobs go. In their place: 14 to 46 lit clouds with flat bases and torn tops, and thin high cloud across the whole sky, worked out once when the planet loads. Heaps over the sea, long banks over rock and ice, thin streaks over sand, low red-lit smoke over lava, dark cover over a city. An alien world gets thin veils in its own colours (not drawn yet). On Low, half the clouds.
+
+**Landmarks: two more each**, so each planet draws one of three. Today's are built of bars, orbs and wrecks, each with a solid shape to match. The new ones are drawn with the ship kit and need solids of their own, laid along them by hand. The dead walker is dark, unlit and half under the sand, and never stands on a planet with a live one.
+
+| Planet | Today | New |
+|---|---|---|
+| Rocky | The wreck | A listening dish cut into a hillside; a giant digging wheel, stopped |
+| Ice | The rib cage | A ship frozen in to its deck; a drill tower on stilts |
+| Desert | The obelisks | **The fallen ring** (drawn); **the dead walker**, a rogue's, half buried (drawn) |
+| Lava | The rig | Foundry towers with a chain bridge; a dam holding back the lava |
+| Ocean | The platform | **The broken warship** (drawn); **the needles**, rock stacks with a mast on top (drawn) |
+| City | The arcology | A great open bowl with lit tiers; a split tower |
+| Alien | The swallowed wreck | An empty shell as big as a hill; a stalk hung with bells |
+
+**Signs of war**, on every planet with a target, always beyond the edge of the ground you can fly over, so nothing there is ever mistaken for a target: two or three smoke columns, flashes under the haze, now and then a line of tracer going up. Nothing else in a city, where the lights are busy enough.
+
+## 5. Frame cost
+
+Measured on an M2 Pro at 1728 by 1000 and double density, High quality, by drawing each view with and without the thing, four times over. **Other builds were running, so the whole-frame figures are too high (10 to 15 ms) and are not a check of the 12 ms limit; only the differences are worth reading, and those to a few tenths.** `npm run gpuframe` and `npm run heat` on the real game are each step's own check.
+
+| | Milliseconds more a frame | Triangles | Draws |
+|---|---|---|---|
+| Siege gun, standing | up to 0.2 | 25,800 | 28 |
+| Keep, standing | not told apart | 24,300 | 28 |
+| Gantry, standing | not told apart | 18,100 | 20 |
+| Siege gun on its knees, with smoke | 0.3 to 0.5 | | |
+| Diving warship | none seen | 4,800 | 9 |
+| Sky fortress | 0.2 to 0.3 | 18,600 | 22 |
+| A pair of grazers | 0 to 0.4 | 6,500 | 4 |
+| Warden, redrawn | none seen | 8,900 | 2 |
+| Airfield, with its lamps | none seen | 10,800 | 14 |
+| A landmark (the ring) | 0.1 to 0.4 | | |
+| New clouds in place of today's | 0 to 0.3 | | |
+| Signs of war | up to 0.2 | | |
+| Gas giant, against the ocean | 3 fewer | | |
+| Forest, against the same ground bare | 0.3 fewer | 272,000 | 1 |
+
+One reading in about ten stood a millisecond or more off the others, either way (the clouds over the ocean once read 1.0 more, the warden once 1.5, the forest once 2.2 fewer); I put those down to the other builds, and step 8 must settle the clouds on a quiet machine.
+
+The first high clouds were worked out for every pixel of every frame and cost up to 1.0 ms. Drawn once onto a picture and only looked up after, they cost 0 to 0.3. The game must do it that way.
+
+The three walkers, the warden and the airfield were measured again after they were redrawn, once each and beside other work; those readings wander by a millisecond, so "not told apart" means only that. A walker's triangles include the shade it casts. The shots and bursts in the pictures were drawn for them, and were not timed.
+
+Not measured: Low quality, heat, loading time, and the simulation's own cost of a walker's feet (six ground lookups a step).
+
+## 6. Difficulty
+
+- The difficulty bands, the limits the owner set on how hard each sector may be, cover space sectors and a Bloom pilot's own ground. **No band covers an ordinary surface**, so nothing in the tests would notice a planet growing harder. That is a gap today, and this work would lean on it. So step 4 first writes a small tool that flies whole surfaces with scripted hands (average and good; seven planets; sectors 5, 8 and 12) and records time, damage taken and deaths. The planet ships must keep each median within 10% of what it reads before them. A surface with an airfield may read easier than that, since fewer ships come, but never harder.
+- A Bloom pilot's own ground does not change, so its bands must not move at all.
+- **The bands hold.** Nothing here touches what a band covers. The airfield can only take ships away, the grazer and the warden stand in for ships that come today, never more of them, and Bloom ground has none of the three.
+- The model needs no change for mini-bosses: they are optional, and no band counts them, however hard they are. Their pay is the one effect: at most half an upgrade each, one or two a run. Step 2 runs the bands with that money added for a pilot who takes every one, and the share comes down if a band moves.
+
+## 7. Tests
+
+- Over many seeds: how often mini-bosses come; never with a convoy, never on a Bloom pilot's own ground or a Bloom-held planet; no earlier draw of any run changes.
+- The sector clears and the gate opens with the mini-boss untouched. It never fires on a pilot who neither hits it nor comes close. Clearing every target never wakes it.
+- For each of the three shapes: the feet are on the ground within 0.5 at every step over 200 planets; its yoke and gun never touch terrain, building or landmark. The warship never touches the bottom or an island. The fortress never touches a tower.
+- Every attack that harms has its warning, at its full length, before it, and it does not shorten as parts break: only the rests do.
+- **No safe spot:** a ship held circling at each of 20 places round each mini-boss, standing and on its knees, loses shield and hull at all of them, out to 800.
+- Each side's walker comes in half of its meetings; a shape never stands on ground steeper than its limit, nor a gantry on ice.
+- Core sealed until the third part, then open; pay is exactly the table's however many parts are left, no combo; one hull patch. Wingmen never fire on it.
+- `surfaceMix` is unchanged; grazers, wardens and an airfield's groups come as often as section 2 says; no creature comes to a city.
+- A grazer never touches the ground over 200 planets.
+- The airfield: its count by sector, never under 10 or over 20; one off for each ship that leaves; nothing leaves when it is spent or destroyed, and no dart, strafer or grazer comes from the haze instead; the lamps lit are the count; dry, it still counts as a target. The fortress never launches more than eight.
+- Gas giant: a 2-second dip costs nothing; each depth hurts as written; the ship is turned back at 220; no bolt strikes a work.
+- The fights of "How hard" again, with the real mini-bosses and scripted hands at sectors 5, 8 and 12: never dodging dies in at least three fights in four at sectors 5 and 8, and two in three at 12; average wins in at least six in ten, and its lowest shield and hull in the middle fight is about half or less (under 55%); good wins in at least eight in ten.
+
+## 8. Build plan
+
+Each step is a small PR worth having alone. In the order the owner was told: walker, planet ships, detail, new planets. Those marked **W** edit `world.js`, so no two of them are built at once. Each mini-boss lives in a file of its own; `world.js` only creates, steps and pays it.
+
+1. **W. The walkers walk**: when one comes, its path, its feet, its solids, drawn as the siege gun. It fights nobody yet: a sight on the horizon.
+2. **W. The siege gun fights**: attacks, parts, core, pay, comms line, sounds, its page in the field guide, and the scripted fights kept as a test.
+3. **The keep and the gantry**: two bodies and their own attacks, on the same legs and rules; which side brings which.
+4. **The surface tool** (section 6), and today's figures.
+5. **W. The grazer**, sim and look.
+6. **W. The warden**, sim and look.
+7. **W. The airfield**, sim and look.
+8. **New clouds.** Can be built at any time, beside anything.
+9. **Signs of war.** The same.
+10. **Landmarks**, two or three planets a PR.
+11. **W. The diving warship.**
+12. **W. The sky fortress.**
+13. **The gas giant's look**, as a debug planet.
+14. **W. The gas giant's rules**: works, cloud floor, lightning, and its place in a run.
+15. **The forest**: terrain, trees, its place in a run. Probably a few lines of `world.js`.
+
+Version: a minor bump when the first step ships.
+
+## Not settled by this
+
+Anything a person has flown; every damage and hull number above, until step 2's, 3's and steps 5 to 7's hands have flown them; whether a fight that is right for scripted hands feels right to a person; how the walkers sound; how it reads on a 2K monitor.
+
+## Built: steps 8 and 9, new clouds and signs of war
+
+Drawing only: nothing in the sim changed. `src/render/skybake.js` draws the clouds' pictures on the GPU as a surface loads, `skyclouds.js` hangs them, `farwar.js` is the war, `surface.js` puts both over the ground. `npm run shot -- skies --gpu` shows every planet's from low down, among them and above them, and its war, on High and Low.
+
+**Clouds.** 20 to 46 by planet (rock 30, ice 28, desert 20, lava 46, ocean 40, city 36, alien 26), half on Low, all in one draw where there were 120. Each has a flat base, a torn top, a lit side and a shaded one, and from above or below shows its top or its underside. Rulings:
+
+- **The thin high cloud** is worked out once onto a picture and read by the sky itself, so it adds no layer to draw.
+- **An alien world's veils** (not drawn for the owner before) are thin curtains that hang in threads, lit in the colour of its own sky and ending in teal, or in violet where the sky is green.
+- **A city's clouds take its palette's sky**, by day and by dusk, with a little of its lamps on their undersides. Section 4 asked for dark cover: it is dark over the dark palettes only, and pale under a pale sky.
+- **In a cloud the air closes in**, to about 600 in the middle of one, so flying down through one feels like it. This is the picture alone: unlike a wall of dust, it hides you from nobody. It is never darker than the air outside, and a wall of dust overrules it. A wall seen from inside a cloud does not haze over with it (`docs/backlog.md`).
+- **They are drawn over the sea and the far war and under everything else see-through**, smoke first, since nearly all of it is nearer. A waterspout and a vent's fire go under them once you are above their feet; a city's lights and a wall of dust do not, and show through a cloud over them.
+- **They cast no shade on the ground**, so nothing darkens a target. `groundlit`'s limits hold on the six grounds it measures (all but the ocean).
+- **Their feet are 350 to 680 over the plain**, over every target and most fights, under the ceiling of 900.
+
+**Signs of war**, on any surface with targets (a Bloom pilot's own ground is one): two or three columns of smoke, seven places where flashes go off in the haze, three from which tracer goes up now and then, one draw. Most stand one way, the front's, with a column behind you. Every part of it stays outside the arena however wide it is, a column leaning in on the wind stands further out for it, and a test holds that on forty seeds a planet. It is drawn behind the clouds, and goes with them in a wall of dust. A city gets these and nothing more.
+
+**Frame cost**, M2 Pro, 1728 by 1000 at double density, best of 7 with other builds running, so read the differences only: **the quiet machine section 5 asks step 8 for is still to come.** High: from 0.2 fewer to 0.3 more on the seven planets, 0.4 more looking down through a planet's whole field of clouds, the most of any scene being 7.0 of the 12 allowed. Low: from 0.2 fewer to 0.1 more. Loading a planet took from nothing to 50 ms more, on a busy machine. Not measured: heat.

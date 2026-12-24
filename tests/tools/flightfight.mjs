@@ -13,7 +13,7 @@
 import { createRng } from '../../src/core/rng.js';
 import { castFor, lineFor, newWar } from '../../src/sim/campaign.js';
 import { advanceRun, createRun, routeCards } from '../../src/sim/run.js';
-import { fightFlight, flightIn } from '../flightkit.js';
+import { fightFlight, flightIn, quiet } from '../flightkit.js';
 
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
@@ -92,12 +92,4 @@ function meet(runs, seed) {
     console.log(`run ${r + 1} to sector ${reach}: ${met.join(', ') || 'no flight'}`);
   }
   console.log(`${total} flights in ${runs} runs (${none} with none); by size 1 to 5: ${sizes.join(', ')}`);
-}
-
-/** What else advanceRun reads of a sector flown and nothing happening in it. */
-function quiet() {
-  return {
-    score: 0, kills: 0, battleOver: null, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' },
-    scan: 0, wing: [], beacon: null, ship: { hull: 100 }, player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0, overcharge: 0 },
-  };
 }

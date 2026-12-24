@@ -25,6 +25,7 @@ export const DEBUG_ROWS = Object.freeze([
   { tab: true, label: 'Tab+X', keys: { KeyX: ['battle'] }, text: "Rebuild this sector as a fleet battle against your first rival, in a battle-size sector: your side's capital jumps in beside you, the rival's beyond it, each with its fleet; break its defences, and take its finisher once its bar is down (you must fly for a side); again for a plain sector" },
   { tab: true, label: 'Tab+O', keys: { KeyO: ['objective'] }, text: "Rebuild this sector as an escort in your rival's space: your side's convoy of three to bring through, no waves and no boss; again with a wing of two guarding it; again as a defend in your space: your side's station to hold against your rival for 2:30, a wing of two guarding it; again as an intercept in your rival's space: its courier to destroy before it jumps; again for a plain sector (flying for a side)" },
   { tab: true, label: 'Tab+D', keys: { KeyD: ['deadShip'] }, text: 'Rebuild this sector as an ordinary one with a dead ship adrift in it, a huge wreck you can fly inside (in no run yet); again without it' },
+  { tab: true, label: 'Tab+M', keys: { KeyM: ['cruiser'] }, text: "Stand the Compact's cruiser, the Vigil, ahead of you to look at (drawn only: you fly through it); again: some of its guns broken; again: it breaks up; then the Hegemony's, the Bombard, the same; then none" },
   { label: 'K', keys: { KeyK: ['killAll'] }, text: 'Destroy all enemies' },
   { label: 'J', keys: { KeyJ: ['skipWave'] }, text: "Skip this wave (or bring in, or destroy, the boss; in a capital raid, cripple it, then finish it off; in a fleet battle, drop the rival capital's bar to its last broadside, then finish it off, or once yours has fallen cripple it; in an escort, a defend or an intercept, win it if it is not lost yet, and clear the attackers)" },
   { tab: true, label: 'Tab+J', keys: { KeyJ: ['loseBattle'] }, text: "In a fleet battle, drop your capital's bar to its last broadside, so it falls in moments: the battle lost, the warp hole open" },
@@ -39,6 +40,7 @@ export const DEBUG_ROWS = Object.freeze([
   { tab: true, label: 'Tab+B', keys: { KeyB: ['beacon', {}] }, text: 'Call a beacon wing, spending no beacon (an elite one at its odds)' },
   { tab: true, label: 'Tab+V', keys: { KeyV: ['beacon', { elite: true }] }, text: 'Call an elite beacon wing, spending no beacon' },
   { tab: true, label: 'Tab+G', keys: { KeyG: ['distress'] }, text: 'Bring a distress call now: a freighter and its raid (in a sector, in space)' },
+  { tab: true, label: 'Tab+P', keys: { KeyP: ['flare'] }, text: 'Bring a solar flare now, its course beside you (in a sector, in space)' },
   { tab: true, label: 'Tab+L', keys: { KeyL: ['look'] }, text: 'On a city surface, redraw it in the next palette (the view only)' },
   { label: 'P', keys: { KeyP: ['probe'] }, text: 'Frame probe on / off: the worst recent frame, split by part' },
 ]);

@@ -9,6 +9,7 @@
 
 import { SINK, cannon, pair, part, shell, tube } from './parts.js';
 import { hardwareParts } from './hardware.js';
+import { KIT_DESIGNS, fittedOf } from './shipkit/fit.js';
 import { planThrusters } from './thrusters.js';
 
 /**
@@ -21,7 +22,7 @@ export const OVARCH_GROWN = 30 * (OVARCH_SIZE - 1);
 const dialled = (range, share = 1) => range.map((v) => v * OVARCH_SIZE * share);
 
 export const ROLE_RADIUS = {
-  wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
+  wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], dart: [1.5, 2.5], strafer: [3, 4.5], rammer: [2, 3],
   sniper: [2.5, 3.2], minelayer: [3, 3.8], courier: [3.8, 4.4], frigate: [4, 5], shielder: [1.8, 2.4], gunboat: [5, 6],
   pulsedrone: [2.4, 3], scavenger: [3.6, 4.4], // the small machines: an escort smaller than a strafer, bigger than a shield drone; a squat hauler…
   buzzsaw: [2.8, 3.4], buzzblade: [1.5, 1.9], // …and a rammer's size with a saw across its nose (planned at its share: BUZZ_SAW)
@@ -685,6 +686,54 @@ function ironcladDesign(r, loadout) {
         collar: collarAt(hull, len * 0.34),
       },
       module: [-1, 1].map((side) => ({ at: [side * w * 0.22, topAt(citadel, w * 0.22, len * 0.07) - SINK, len * 0.07], dir: 1 })),
+    },
+  };
+}
+
+/**
+ * The Grafter: an old hull half grown over and lopsided with it, broad at the shoulders, with a knot of flesh on each
+ * shoulder and one on the spine where the guns it steals grow. Each knot is a gun mount of its own that carries none of
+ * your guns (sim/rack.js fires from it), left shoulder, right, spine; the shoulders' lean out, so between them they bear
+ * on every way round, two of the three on nearly all of it, and none turns its barrel into the ship. All of them stand
+ * on top: your own guns are in the bow, and what you fit goes low on the flanks and below.
+ */
+function grafterDesign(r) {
+  const len = r.range(4.9, 5.4), w = r.range(1.7, 1.95), h = r.range(0.9, 1.05);
+  const DEG = Math.PI / 180;
+  const hull = part('hull', 'chamfer', [w, h, len], [0, 0, 0], { taper: [0.42, 0.6] });
+  const shoulder = [w * 0.5, h * 0.14, len * 0.04];
+  const parts = [
+    hull,
+    part('cockpit', 'sphere', [w * 0.34, h * 0.4, len * 0.2], [0, topAt(hull, 0, -len * 0.2) + h * 0.02, -len * 0.2], { material: 'glass' }),
+    part('wing', 'sphere', [w * 0.62, h * 0.62, len * 0.5], shoulder, { mirror: true }),
+    part('keel', 'chamfer', [w * 0.5, h * 0.26, len * 0.6], [0, -h * 0.52, len * 0.06], { material: 'dark', taper: [0.5, 0.5] }),
+    part('prow', 'chamfer', [w * 0.36, h * 0.44, len * 0.16], [0, -h * 0.04, -len * 0.5], { material: 'accent', taper: [0.5, 0.6] }),
+  ];
+  const knots = [[-w * 0.62, h * 0.6, len * -0.04], [w * 0.62, h * 0.6, len * -0.04], [-w * 0.29, topAt(hull, 0, len * 0.16) + h * 0.32, len * 0.16]];
+  const pivots = knots.map(([x, y, z]) => {
+    parts.push(part('knot', 'sphere', [w * 0.32, h * 0.4, w * 0.36], [x, y - h * 0.16, z], { material: 'patch' }));
+    const shoulder = Math.abs(x) > w * 0.5, lean = shoulder ? Math.sign(x) * 74 * DEG : 0;
+    return { at: [x, y, z], up: [Math.sin(lean), Math.cos(lean), 0], guns: [], yaw: null, pitch: [(shoulder ? -16 : -5) * DEG, 90 * DEG], rate: [300 * DEG, 300 * DEG], kick: 0.12 };
+  });
+  const engine = nacelle(parts, [w * 0.3, -h * 0.02, len * 0.44], 0.4, 1.3, { ring: 'accent' });
+  const chin = { at: [w * 0.13, -h * 0.02, -len * 0.5], len: 1.3, r: 0.07, rings: 3 };
+  return {
+    design: 'grafter', parts,
+    engines: pair(...engine),
+    pivots,
+    hardpoints: {
+      guns: [chin], unit: 1.2,
+      secondary: [
+        { at: [w * 0.5, -h * 0.16 + SINK, len * 0.06], mirror: true, dir: -1 }, // low on the flanks
+        { at: [0, -h * 0.62 + SINK, len * 0.02], dir: -1 }, // under the belly
+      ],
+      shield: {
+        tip: [w * 0.7, h * 0.1, len * 0.24],
+        edge: [[w * 0.62, h * 0.12, len * 0.16], [w * 0.64, h * 0.12, len * 0.27]],
+        flank: flankAt(hull, -len * 0.3, 0, h * 0.4, len * 0.14),
+        collar: collarAt(hull, -len * 0.3),
+      },
+      module: [-1, 1].map((side) => ({ at: [side * w * 0.2, topAt(hull, w * 0.2, len * 0.36) - SINK, len * 0.36], dir: 1 })),
     },
   };
 }
@@ -2930,7 +2979,7 @@ function gearDesign(r) {
 
 const DESIGNS = {
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
-  tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign], ironclad: [ironcladDesign],
+  tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign], ironclad: [ironcladDesign], grafter: [grafterDesign],
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).
   buzzblade: [sawDesign], aegisring: [aegisRingDesign], tetherarm: [tetherArmDesign],
   carrier: [carrierDesign], turret: [turretDesign], hangar: [hangarDesign],
@@ -2962,7 +3011,7 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * `emitter` (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign); a ground target's, `foot` (how
  * far its base sits under its centre); a convoy vehicle's, `deck` (how far over its centre what it carries rides); an ovarch's, `sac` (where its sac swells from) and `tendrils` (where each of its tendrils is rooted); an Ironmaw's, `maw` (the point between its
  * jaws, where its intake pulls, its shrapnel leaves and its jaws slam); a burner's, `sears` (where its fire leaves, and which way); a hinged one's, `hinge`; a plan with gun mounts, `pivots`
- * (see sim/pivots.js). `radius`, if given, is the ship's radius in place of one from the role's range (a leviathan's segments
+ * (see sim/pivots.js); a ship drawn from the kit, `fitted` (what it carries: gen/shipkit/fit.js). `radius`, if given, is the ship's radius in place of one from the role's range (a leviathan's segments
  * taper). `grow` scales the radius drawn from the role's range (a surface's required ground targets stand bigger than
  * its guards: see sim/world.js spawnGround), from the same draws, so a grown plan is its ungrown one scaled. `loadout` (armed; the player's ships only) adds the hardware for what is equipped, and null gives the
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
@@ -3011,6 +3060,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     design,
     radius,
     parts: parts.map(scale),
+    ...(KIT_DESIGNS.includes(design) && { fitted: fittedOf(loadout) }),
     ...(lifted && { lifted }),
     engines: engines.map(([x, y, z, nozzle]) => [x * s, y * s, z * s, nozzle * s]),
     // An engined ship's manoeuvring jets, placed on what it is sized by, so nothing fitted moves them.

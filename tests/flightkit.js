@@ -87,3 +87,11 @@ export function flightIn(run) {
   });
   return drawFlight(createRng(seed).fork('flight'), s.number, waves, s.pilots)?.flight ?? null;
 }
+
+/** What else advanceRun reads of a sector flown and nothing happening in it. */
+export function quiet() {
+  return {
+    score: 0, kills: 0, battleOver: null, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' },
+    scan: 0, wing: [], beacon: null, ship: { hull: 100 }, player: { dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0, overcharge: 0 },
+  };
+}

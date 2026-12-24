@@ -243,6 +243,7 @@ test('every weapon, hit, blast and passage has a sound of its own', () => {
     ricochetFire: () => audio.ricochetFire(), massdriver: () => audio.massdriver(), spray: () => audio.spray(), seeker: () => audio.seeker(), penetrator: () => audio.penetrator(), swarm: () => audio.swarm(),
     energyFoe: () => audio.foe('energy', at(1)), kineticFoe: () => audio.foe('kinetic', at(1)), explosiveFoe: () => audio.foe('explosive', at(1)), acidFoe: () => audio.foe('acid', at(1)),
     lance: () => audio.beam(), overcharged: () => audio.overcharged(), mortar: () => audio.mortar(), pod: () => audio.pod(), turret: () => audio.turretShot(),
+    stolen: () => audio.stolenShot(false), stolenHeavy: () => audio.stolenShot(true), tendril: () => audio.tendril(), creak: () => audio.tendrilCreak(0.5), grown: () => audio.gunGrown(), eaten: () => audio.gunEaten(),
     flak: () => audio.flak(), shellWarn: () => audio.shellWarn(), mine: () => audio.mineDrop(), wake: () => audio.mineArm(), emp: () => audio.emp(),
     shieldHit: () => audio.hit('shield'), hullHit: () => audio.hit('light'), fleshHit: () => audio.hit('creature'), explosion: () => audio.explosion(1),
     strongShieldHit: () => audio.hit('shield', 'strong'), weakHit: () => audio.hit('light', 'weak'), strongHullHit: () => audio.hit('light', 'strong'),
@@ -514,7 +515,7 @@ test('a held sound leads to the speaker only while it is heard, its fade heard o
   const heard = () => fake.nodes.filter((n) => n.began !== undefined && n.ends === undefined && leads(n)).length; // the held sources that lead out
   const engine = heard();
   assert.equal(engine, 2, 'the engine alone, of what is always there');
-  for (const [name, on, off] of [['setWind', 0.5, 0], ['setBurner', 1, 0], ['setCharge', 0.5, 0], ['setCarbine', 0.2, null], ['setSnare', 3, 0], ['setTunnel', true, false]]) {
+  for (const [name, on, off] of [['setWind', 0.5, 0], ['setBurner', 1, 0], ['setFlare', true, false], ['setCharge', 0.5, 0], ['setCarbine', 0.2, null], ['setSnare', 3, 0], ['setTunnel', true, false]]) {
     audio[name](on);
     assert.ok(heard() > engine, `${name}: not heard`);
     audio[name](off);
@@ -545,7 +546,7 @@ test("the carbine's strike is unplugged once it is over, however often the trigg
 test('what is asked for every frame is moved only when it changes', () => {
   const fake = fakeContext();
   const audio = live(fake.Ctx, fakeTimer());
-  const asked = () => { audio.setEngine(0.5, false); audio.setWind(0); audio.setBurner(0); audio.setCharge(0); audio.setCarbine(null); };
+  const asked = () => { audio.setEngine(0.5, false); audio.setWind(0); audio.setBurner(0); audio.setFlare(false); audio.setCharge(0); audio.setCarbine(null); };
   const events = () => fake.nodes.reduce((n, x) => n + ['gain', 'frequency'].reduce((m, k) => m + (x[k]?.events.length ?? 0), 0), 0);
   asked();
   const before = events();

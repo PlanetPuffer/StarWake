@@ -11,6 +11,7 @@ import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
 import { warmCreatures } from './creature.js';
 import { rimSwatches } from './ships.js';
+import { kitSwatch } from './playership.js';
 import { FLAME } from './flames.js';
 import { createActors } from './actors.js';
 import { passOver } from './outofsight.js';
@@ -21,6 +22,8 @@ import { createFinisherView } from './finisher.js';
 import { createGate } from './gate.js';
 import { createSnareView } from './snare.js';
 import { createDeadShipView } from './deadship.js';
+import { createCruisers } from './cruiser.js';
+import { createCruiserShow } from './cruisershow.js';
 import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
@@ -34,6 +37,8 @@ import { overTunnel } from './warptunnel.js';
 import { forwardOf } from '../sim/flight.js';
 import { CONVERGE_RANGE } from '../sim/world.js';
 import { createCloseRoll } from './closeroll.js';
+import { createSpaceEvents } from './spaceevents.js';
+import { bakeStormNoise } from './storm.js';
 
 const BOOST_SMOOTH = 6;
 const AT_REST = Object.freeze({ cover: 0, rush: 0, pull: 0, back: 0 }); // no jump under way (see jump.js jumpLook)
@@ -116,7 +121,7 @@ export function* buildView(sim, gfx) {
   const root = new THREE.Group();
   scene.add(root);
 
-  const world = sim.terrain ? createSurfaceWorld(sim, root, scene) : yield* buildSpaceWorld(sim, root, scene, gfx);
+  const world = sim.terrain ? createSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
   yield;
   const landmark = sim.landmark ? createLandmark(sim, root, world.look) : null;
   const hazards = sim.hazards ? createHazards(sim, root, scene) : null;
@@ -126,6 +131,8 @@ export function* buildView(sim, gfx) {
   yield;
   const actors = createActors(sim, root);
   const { effects, poseOf } = actors;
+  if (sim.space) yield* bakeStormNoise();
+  const spaceEvents = createSpaceEvents(sim, root, poseOf);
   passOver(scene, actors.ships);
   yield;
   const capitals = createCapitals(sim, root, effects);
@@ -138,6 +145,7 @@ export function* buildView(sim, gfx) {
   const snare = sim.snare ? createSnareView(sim, root) : null;
   if (snare) yield* snare.build();
   if (sim.deadShip) root.add(createDeadShipView(sim.deadShip));
+  const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserShow = createCruiserShow(cruisers);
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
   const lostPods = createLostPods(root);
@@ -175,8 +183,8 @@ export function* buildView(sim, gfx) {
   // What the first enemy, shot, hit, missile or blast of the sector will need is made now, not mid-fight: the wild
   // creatures' shapes, and a hull of each kind for its materials to be compiled with the rest (see createView, warmUp).
   warmCreatures();
-  const swatches = rimSwatches();
-  root.add(swatches.object);
+  const swatches = rimSwatches(), kit = kitSwatch();
+  root.add(swatches.object, kit);
   yield;
 
   let early = []; // the events of `settle`, for the first frame to return
@@ -211,9 +219,12 @@ export function* buildView(sim, gfx) {
 
     scramble.sync(dt, camera);
     finisher.sync(dt, camera.position);
+    cruiserShow.update(dt);
+    cruisers.update(dt, time, gfx.quality, camera.position);
     hazards?.update(dt, time, camera, gfx.quality);
     burners?.update(time);
     world.update(time, camera, gfx.quality, hazards?.dust);
+    spaceEvents.update(time, gfx.quality);
     gate.update(time);
     weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
     pickups.sync(sim.pickups, time);
@@ -236,6 +247,7 @@ export function* buildView(sim, gfx) {
     streaks.update(dt, boostT, playerParams.boostSpeed);
     if (jump.cover < 1) {
       world.update(time, camera, gfx.quality, hazards?.dust);
+      spaceEvents.update(time, gfx.quality);
       gate.update(time);
       actors.draw(dt, camera, gfx.renderer.domElement.height);
     } else if (!alone) {
@@ -250,6 +262,7 @@ export function* buildView(sim, gfx) {
   return {
     scene,
     effects,
+    cruisers,
     poseOf,
     /** On screen from now on, in place of the view that was. */
     enter() {
@@ -268,6 +281,8 @@ export function* buildView(sim, gfx) {
       const look = world.nextLook?.();
       if (look) landmark?.paint(look);
     },
+    /** The next of the cruisers, stood ahead of you to look at (a debug key); returns what it is. */
+    nextCruiser: () => cruiserShow.next(sim.player.flight),
     beforeStep() {
       actors.beforeStep();
       capitals.beforeStep();
@@ -305,6 +320,7 @@ export function* buildView(sim, gfx) {
         hazards?.update(0, time, camera, gfx.quality);
         burners?.update(time);
         world.update(time, camera, gfx.quality, hazards?.dust);
+        spaceEvents.update(time, gfx.quality);
         weather?.update(0, camera, gfx.renderer.domElement.height, gfx.quality);
       }
       gfx.render();
@@ -314,12 +330,15 @@ export function* buildView(sim, gfx) {
       lostPods.dispose();
       capitals.dispose();
       capitalFight.dispose();
+      cruisers.dispose();
       world.dispose();
       landmark?.dispose();
       hazards?.dispose();
       burners?.dispose();
       weather?.dispose();
       swatches.dispose();
+      kit.userData.dispose();
+      kit.removeFromParent(); // its geometry is kept for the next
       streaks.object.removeFromParent();
       streaks.dispose();
       root.traverse((o) => {

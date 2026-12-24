@@ -14,6 +14,7 @@ import { createRender, yardstick } from '../../docs/mockups/sound/src/render.js'
 const LEVELS = { 'level 1': [0], 'level 5': [1] };
 const WAYS = {
   ...Object.fromEntries(Object.entries(WEAPON_SOUNDS).filter(([, { takes }]) => takes).map(([name]) => [name, LEVELS])),
+  stolenShot: { bolt: [false], slug: [true] }, tendrilCreak: { 'taking hold': [0], 'coming off': [0.95] },
   foe: { energy: ['energy'], kinetic: ['kinetic'], explosive: ['explosive'], acid: ['acid'] },
   hit: { shield: ['shield'], hull: ['light'], flesh: ['creature'], 'strong shield': ['shield', 'strong'], 'strong hull': ['light', 'strong'], weak: ['light', 'weak'], sealed: ['light', 'sealed'] },
   hitYou: { shield: [true], hull: [false] },
@@ -35,7 +36,7 @@ const WAYS = {
   rankUp: { compact: ['compact'], hegemony: ['hegemony'], bloom: ['bloom'] },
 };
 const frames = (seconds, name, ...args) => Array.from({ length: seconds * 60 }, (_, i) => [i / 60, (h, t) => h.call(t, name, ...args)]);
-const HELD = { engine: ['setEngine', 0.6, false], boosting: ['setEngine', 1, true], wind: ['setWind', 0.8], burner: ['setBurner', 1], charge: ['setCharge', 1], carbine: ['setCarbine', 1], 'carbine level 5': ['setCarbine', 1, 1], snare: ['setSnare', 3], tunnel: ['setTunnel', true] };
+const HELD = { engine: ['setEngine', 0.6, false], boosting: ['setEngine', 1, true], wind: ['setWind', 0.8], burner: ['setBurner', 1], flare: ['setFlare', true], charge: ['setCharge', 1], carbine: ['setCarbine', 1], 'carbine level 5': ['setCarbine', 1, 1], snare: ['setSnare', 3], tunnel: ['setTunnel', true] };
 
 const row = (id, group, length, cues, more = {}) => ({
   id, name: id, group, ...more,

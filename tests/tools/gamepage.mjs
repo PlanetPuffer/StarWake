@@ -14,6 +14,17 @@ const SEED = 7, SECTOR = 9;
 const SPACE = (environment, seconds, then = '') => `
   if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, sectorSeed: ${seedFor(environment, 4242)} })) throw new Error('no sector');
   sw.sim.invincible = true; sw.advance(${seconds}); ${then}`;
+/** Page code: inside a solar flare as it burns, looking along it from off its middle, the dearest place to see it from; or the same view of the same moment without it. */
+const FLARE = (there) => {
+  const look = FACE('mid.clone().add(new V(0, 60, 0))', 'mid.clone().addScaledVector(e.dir, 300).add(new V(60, 60, 40))');
+  return SPACE('corona', 3, `{
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    if (!s.callFlare()) throw new Error('no flare');
+    const e = s.space, mid = e.from.clone().addScaledVector(e.dir, f.position.clone().sub(e.from).dot(e.dir));
+    ${look} sw.advance(14); ${there ? '' : "e.phase = 'over';"} ${look}
+    if (e.phase !== '${there ? 'on' : 'over'}') throw new Error('the flare is ' + e.phase);
+  }`);
+};
 /** Page code: a jump trap, your ship \`far\` from the tear looking at it. */
 const SNARED = (far) => `
   if (!sw.jumpToSector(${SECTOR}, { leg: 'trap', snared: true, planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: { kind: 'rival', sides: ['hegemony'] }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
@@ -84,6 +95,8 @@ export const SCENES = {
   space: SPACE('belt', 12),
   planet: SPACE('ringed', 6, FACE('{ x: 0, y: 0, z: 0 }', AT('sw.sim.plan.planets.reduce((a, b) => (a.radius / Math.hypot(...a.pos) > b.radius / Math.hypot(...b.pos) ? a : b)).pos'))),
   star: SPACE('corona', 6, `{ const s = sw.sim.plan.star, k = 1 - s.radius * ${STAR_HEAT_RANGE} / Math.hypot(...s.pos); ${FACE('{ x: s.pos[0] * k, y: s.pos[1] * k, z: s.pos[2] * k }', AT('s.pos'))} }`), // close by, at the edge of its heat
+  flare: FLARE(true),
+  noflare: FLARE(false),
   orbit: `
     if (!sw.jumpToSector(${SECTOR}, { planet: true, spaceWaves: 0, twist: null, battle: null, capital: null, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
     sw.sim.invincible = true; sw.advance(1);
@@ -130,6 +143,21 @@ export const SCENES = {
     sw.input.fire = true;
     sw.advance(1.2);
     sw.input.fire = false;
+  }`),
+  grafter: SPACE('belt', 4, `{ // the Grafter with three stolen guns firing and its tendril on a ship ahead
+    sw.progress.fleet.grafter = { tracks: { hull: 5, engines: 5, boost: 5, tractor: 1, rate: 5, range: 5, damage: 5, sap: 5 }, secondarySlots: 1, moduleSlots: 1 };
+    sw.run.ship = 'grafter';
+    if (!sw.jumpToSector(sw.run.sector)) throw new Error('jumpToSector refused');
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    s.invincible = true;
+    const at = f.position.clone(), off = [[0, 0, -60], [40, 10, -180], [-50, 5, -200]].map((o) => at.clone().add(new V(...o).applyQuaternion(f.quaternion)));
+    const held = off.map((p) => { const e = s.spawnEnemy('dart', p); e.stun = 100; e.dmg.hull = e.dmg.hullMax = 1e6; return [e, p]; });
+    s.rack.guns = ['repeater', 'cannon', 'lance'].map((kind) => ({ kind, paint: held[0][0].palette }));
+    const hold = (n) => { for (let k = 0; k < n; k++) { f.position.copy(at); f.velocity.set(0, 0, 0); for (const [e, p] of held) { e.flight.position.copy(p); e.flight.velocity.set(0, 0, 0); } sw.advance(1 / 60); } };
+    hold(150);
+    held[0][0].dmg.shield = 0; held[0][0].dmg.hull = 4e5;
+    hold(20);
+    if (!s.rack.prey) throw new Error('the tendril holds nothing');
   }`),
   turrets: SPACE('belt', 4, `{ // the Ironclad with four turrets firing and both broadsides in the air
     sw.progress.fleet.ironclad = { tracks: { hull: 5, engines: 5, boost: 5, tractor: 1, rate: 5, range: 5, damage: 5, mounts: 5 }, secondarySlots: 1, moduleSlots: 1 };
@@ -214,6 +242,16 @@ export const SCENES = {
     for (let k = 0; k < 24; k++) s.cloud.lay(f.position.clone().addScaledVector(ahead, 14 + 6 * k).add(new V(12 * Math.sin(k * 2), 8 * Math.cos(k * 3), 0)), 18);
     sw.advance(0.1);
   }`),
+  ships: SPACE('belt', 1, `{ // you and eight Wayfarers ahead of you, as many player ships as a fight holds (a squadron's wing and a rival flight)
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor, pilot = sw.run.war.pilots[0];
+    if (!pilot) throw new Error('no pilot to fly them');
+    s.killAllEnemies();
+    const pose = [2, 20, 25, 37, 48, 50, 51, 52].map((seed, i) => {
+      const at = new V((i % 4) * 12 - 18, i < 4 ? 4 : 11, -34 - (i % 4) * 4 - (i < 4 ? 0 : 14)).applyQuaternion(f.quaternion).add(f.position);
+      const e = s.spawnRival({ ...pilot, id: 'ship' + i, seed }, at.clone(), f.quaternion.clone());
+      return [e, at];
+    });
+    for (let step = 0; step < 90; step++) { for (const [e, at] of pose) { e.arrival = 0; e.stun = 100; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion); } f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`),
   ovarch: OVARCH(290),
   ovarchnear: OVARCH(130), // close by: its sac's see-through skin at its largest on screen
   ovarchburst: `${OVARCH(290)} { // its burst's wall about to reach you: a see-through shell over the whole screen
@@ -316,6 +354,8 @@ export const SCENES = {
   tornado: STORM('spouts', '{ x: s.x + 150, y: s.y + 60, z: s.z }', '{ x: s.x, y: s.y + 110, z: s.z }'),
   lava: SURFACE('lava', 60),
   ocean: SURFACE('ocean', 60),
+  clouds: SURFACE('ocean', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 430, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 430, z: 60 }')), // level with the clouds, their dearest
+  smoke: SURFACE('lava', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 820, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 420, z: 60 }')), // over a planet's most clouds, looking down through them
   city: SURFACE('city', 60),
   cityhigh: SURFACE('city', 0, FACE('{ x: -450, y: sw.sim.terrain.surfaceAt(-450, 300) + 320, z: 300 }', '{ x: 40, y: sw.sim.terrain.surfaceAt(40, -140) + 40, z: -140 }')), // over downtown
   cityport: SURFACE('city', 0, FACE('{ x: -330, y: sw.sim.terrain.surfaceAt(-330, 1330) + 120, z: 1330 }', '{ x: -534, y: sw.sim.terrain.surfaceAt(-534, 1532) + 20, z: 1532 }')), // at its spaceport

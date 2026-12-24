@@ -3,6 +3,7 @@ import { createSim } from '../src/sim/world.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { RANKS } from '../src/sim/ranks.js';
+import { capitalPerks } from '../src/sim/capitalstate.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { OPENING_BAY } from '../src/sim/battle.js';
@@ -18,12 +19,13 @@ export function flying(side, rank = 0) {
 /**
  * A fleet battle sector `number` of `seed`, in the battle arena, you flying for `side` (at `rank`) against `rival`:
  * as a run would build it (see run.js sectorOptions), your `squadron` (handskit.js matesAt) with you and `hires` (the same)
- * to hire, invincible unless `mortal`; `repairs`, the battle's own terms for them (see battlerepairs.js REPAIR_TERMS).
+ * to hire, invincible unless `mortal`; `repairs`, the battle's own terms for them (see battlerepairs.js REPAIR_TERMS);
+ * `broken`, the parts of your capital that are, and `levels`, those improved (see capitalstate.js).
  */
-export function battleSector({ seed = 3, number = 8, side = 'compact', rival = 'hegemony', rank = 0, mortal = false, squadron = [], hires = [], repairs } = {}) {
+export function battleSector({ seed = 3, number = 8, side = 'compact', rival = 'hegemony', rank = 0, mortal = false, squadron = [], hires = [], repairs, broken = [], levels = {} } = {}) {
   const sim = createSim({
     seed, environment: 'belt', loadout: mergeLoadout({}), ship: flying(side, rank),
-    sector: { number, boss: 'carrier', hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival, repairs }, territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron, hires },
+    sector: { number, boss: 'carrier', hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival, repairs }, territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron, hires, yours: capitalPerks({ broken, levels }) },
   });
   sim.invincible = !mortal;
   return sim;

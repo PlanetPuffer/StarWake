@@ -23,7 +23,7 @@ test("a rimmed hull carries a rim of its colour, added to its light toward the h
   const hulls = [
     ['dart', pickPalette(createRng(3), 'raider', 'dart'), TYPE_COLORS.red.hex, 'clean'], // bump-mapped
     ['leech', pickPalette(createRng(3), 'creature', 'leech'), TYPE_COLORS.lime.hex, 'flesh'],
-    ['wayfarer', wornPalette(createRng(3), null, true), ALLY_COLOR, 'worn'], // a wingman's: bump-mapped
+    ['interceptor', wornPalette(createRng(3), null, true), ALLY_COLOR, 'worn'], // a wingman's: bump-mapped
   ];
   assert.deepEqual(hulls.map(([, p]) => p.finish).sort(), [...RIMMED_FINISHES].sort(), 'a rimmed finish untested');
   for (const [role, palette, color, finish] of hulls) {
@@ -75,7 +75,7 @@ test("a braced boss's hull glows in its seams, and a skin blanches; a hull not b
 });
 
 test('your ship has no rim, and a fixed ground target a black one', () => {
-  for (const m of painted(buildShipMesh(planBuilt(createRng(2), 'wayfarer'), wornPalette(createRng(2), null)))) {
+  for (const m of painted(buildShipMesh(planBuilt(createRng(2), 'interceptor'), wornPalette(createRng(2), null)))) {
     assert.equal(compiled(m).uniforms.uRim, undefined, m.name);
   }
   for (const m of painted(buildShipMesh(planBuilt(createRng(2), 'flak'), pickPalette(createRng(2), 'raider', 'flak'), { ground: true }))) {

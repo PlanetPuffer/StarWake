@@ -15,6 +15,8 @@ const BREAK = 46, SUNK = 10;
 const BENT = Object.freeze([9, 15]);
 /** How big across each place in the line is, bow to stern (a piece with a tight way is always whole: its decks fill it). */
 const TAPER = Object.freeze([0.74, 0.86, 0.96, 1, 1, 1, 1, 0.98, 0.94]);
+/** How far off its spine, across and up, the points round its outside lie. */
+const ROUND = Object.freeze([185, 160]);
 const DEG = Math.PI / 180, HALF = PIECE / 2;
 const Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
 
@@ -175,6 +177,7 @@ function builder(scale, put) {
  * - `pieces`: bow to stern, each its `kind`, `flip` and `middles`, the middle of each way through it;
  * - `line`: the points of a way through all of it, from outside its bow to outside its stern;
  * - `ways`: its ways in, each its `kind` (bow, stern, break, roof, side or ribs), a point `inside` and one `outside`;
+ * - `points`: where a pilot can fly from one to the next, in its ways, at its holes and round its outside (see sim/wreckguide.js);
  * - `breakAt`, the first piece past the break.
  */
 export function deadShip(seed) {
@@ -185,7 +188,7 @@ export function deadShip(seed) {
   const place = (i, [x, y, z]) => (i < breakAt
     ? new Vector3(x, y, z + bow + i * PIECE + HALF)
     : new Vector3(x, y - SUNK, z + BREAK + (i - breakAt) * PIECE + HALF).applyQuaternion(turn).add(hinge));
-  const solids = [], pieces = [], ways = [], line = [];
+  const solids = [], pieces = [], ways = [], line = [], points = [];
   drawn.forEach((piece, i) => {
     const { kind, flip } = piece, tight = kind === 'way' || kind === 'twin', q = i < breakAt ? null : turn;
     const put = (part, centre, half, own = null) => solids.push({
@@ -201,12 +204,16 @@ export function deadShip(seed) {
     pieces.push({ kind, flip, middles: middles.map((m) => place(i, m)) });
     for (const [way, inside, outside] of own) ways.push({ kind: way, inside: place(i, inside), outside: place(i, outside) });
     const [mx, my] = middles[0];
-    for (const z of tight ? [-HALF - 4, 0, HALF + 4] : [0]) line.push(place(i, [mx, my, z]));
+    const along = tight ? [-HALF - 4, 0, HALF + 4] : [0];
+    for (const z of along) line.push(place(i, [mx, my, z]));
+    for (const [x, y] of middles) for (const z of along) points.push(place(i, [x, y, z]));
+    if (i % 2 === 0) for (const x of [-ROUND[0], ROUND[0]]) for (const y of [-ROUND[1], ROUND[1]]) points.push(place(i, [x, y, 0]));
   });
   const last = drawn.length - 1, ends = [place(0, [0, 0, -HALF - 170]), place(last, [0, 0, 160])]; // past the jaw's tip and the engines
   ways.push({ kind: 'bow', inside: pieces[0].middles[0], outside: ends[0] }, { kind: 'stern', inside: pieces[last].middles[0], outside: ends[1] });
   // The break gapes on the side its after part swung away from.
   const gape = -Math.sign(yaw), inside = hinge.clone().add(new Vector3(0, -SUNK / 2, BREAK / 2));
   ways.push({ kind: 'break', inside, outside: inside.clone().add(new Vector3(gape * (WIDE / 2 + 60), 0, 14)) });
-  return { seed, breakAt, solids, pieces, ways, line: [ends[0], ...line, ends[1]] };
+  for (const { inside: a, outside } of ways) points.push(...(points.some((p) => p.distanceTo(a) < 1) ? [] : [a]), outside); // some open on a piece's middle
+  return { seed, breakAt, solids, pieces, ways, line: [ends[0], ...line, ends[1]], points };
 }

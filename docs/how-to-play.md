@@ -93,7 +93,7 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   your shield recharge (+40% credits if you clear the sector); an **elite
   wave** makes the last wave fewer enemies with twice the hull, each fighting
   with a kit from your own roster, a primary, a secondary fired with a tell
-  (LOCK blinks under the reticle while one locks onto you, then MISSILE with
+  (LOCK shows under the sight while one locks onto you, then MISSILE in red with
   its time to impact for as long as its missile homes on you) and a module:
   flares that fly out to meet your missiles, repair or overdrive (+35%); an
   **ambush** skips the quiet arrival and brings the first wave in from both
@@ -280,11 +280,31 @@ launch, and comes back at half its hull; a patch gives 2% of the hull bar at onc
 weak and does nothing, and if the enemy breaks it again the repair is lost and half its price comes back. Three a battle,
 one at a time, the second at half as much again and the third at twice the price. The rival never repairs.
 
+What is broken of your capital when a battle is decided stays broken after it. So does one part of it if your run ends in a
+sector where it stands, before you clear it. The dock's **Capital** tab shows it: bays (one order fewer a sector), defences, engines (it joins
+you less often) and decks (repair and rearm aboard cost half as much again). A part costs 800 credits to fix, or **Fix all**
+does the lot. Bays, defences and engines left broken start your next fleet battle at three quarters of their hull. Your crews
+mend one part for free after a run that clears two sectors, but not one hit in that run. A battle lost breaks all four, and
+the ship does not come back in that run. The Bloom's Hive-ark heals itself.
+
+Its bays, engines and decks can also be improved, twice each and for good, from the same tab: 5,000 credits, then 10,000
+once you have won a war for that side. Bays: ships taken aboard are ready in 4 seconds, not 9; then a further order costs no
+more than the first, and a battle takes a fourth. Engines: it joins four attack sectors in five, not three; then every
+squadron sector but a duel or a planet's. Decks: pilots shot down where it flies always live, and miss one run at most; then repair and rearm aboard
+cost half. An improvement sleeps while its part is broken. Each navy's ship has its own.
+
 Each sector is one of five environments, picked from its seed: an asteroid
 belt, a ringed giant, a star corona, a nebula or a wreck field. The status line
 at the top left names the sector's number, its environment and its seed, with the
 wave, `BOSS` or `GATE OPEN` beneath; the score and combo sit at the top right,
 and the boss's health bar at the top centre.
+
+In a star corona, from sector 3, the star may throw a **solar flare** across the
+sector in the middle of a fight. The comms say which side it is on, its course
+shows faintly for eight seconds, and the radar draws it as a band. Then it burns
+for about twenty seconds, taking 2.5% of your full shield and hull for each second
+you are in it, and holding your shield down. It burns everyone alike, so a raider
+that follows you across it burns too; the rest of the sector is clear.
 
 From sector 3, about one route card in three is a planet sector: after one wave,
 dive into the marked planet's atmosphere to fight on its surface, then climb past
@@ -342,7 +362,7 @@ environment type, `T` rebuild this sector with the next twist (then none), `Y` r
 (again: the next biome; climbing out goes on to the boss),
 `Tab+C` +1,000 credits (between runs, in the hangar: `Shift+C`), `Tab+R` fill the consumables
 carry (what is left banks with the run), `Tab+B` call a beacon wing without
-spending a beacon, `Tab+V` an elite one, `Tab+G` bring a distress call now. Using any of
+spending a beacon, `Tab+V` an elite one, `Tab+G` bring a distress call now, `Tab+P` a solar flare. Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,
 **New seed** rolls a random one), changes nothing about what a run earns:
 a run that used them banks its best score, mastery, standing and war shift as any other. `P` toggles a frame probe with the frame counter

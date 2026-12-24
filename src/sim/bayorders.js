@@ -8,7 +8,7 @@ import { MAX_WING, planArrival } from './wing.js';
 import { mateSpec } from './squadron.js';
 import { SQUADRON_WING, wingOf } from './sectormix.js';
 
-/** So many orders a sector, over all your landings (neither the shuttle nor hurrying the crews is one). */
+/** So many orders a sector, over all your landings (neither the shuttle nor hurrying the crews is one); fewer with its bays broken, more in a battle with them improved (capitalstate.js). */
 const ORDERS_MOST = 3;
 /** A ship lifts off this long after its order, and this long after the one before, at the soonest. */
 export const LIFT_AFTER = 2;
@@ -141,7 +141,8 @@ export function createOrders(sim, { mix, rng, hires = [], hooks }) {
     if (sim.ship.perks.rank < o.rank) return 'rank';
     if (sent.has(id)) return 'sent';
     if (sim.battleOver || sim.cleared || (o.battle && sim.finisher)) return 'late'; // a capital already beaten is nothing to bomb
-    if (sent.size >= ORDERS_MOST) return 'limit';
+    const most = sim.yours.orders?.[now.battle ? 'battle' : 'sector'] ?? ORDERS_MOST;
+    if (sent.size >= most) return most < ORDERS_MOST ? 'bays' : 'limit'; // fewer: its bays are broken
     if (!now.battle && sent.has(o.not)) return 'other';
     if (o.wing && now.allowed <= 0) return now.room <= 0 ? 'full' : 'late';
     return o.refused?.(now) ?? null;

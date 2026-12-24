@@ -15,6 +15,7 @@ import { FLANK } from '../../src/sim/batteries.js';
 import { CAPITAL_ARRIVAL } from '../../src/sim/capital.js';
 import { LUNGE } from '../../src/sim/lunge.js';
 import { BURST } from '../../src/sim/ovarch.js';
+import { STOLEN } from '../../src/sim/rack.js';
 import { PLAYABLE_SIDES, SIM_SIDES } from '../../src/sim/sides.js';
 import { WING_GUN } from '../../src/sim/wing.js';
 
@@ -209,6 +210,7 @@ const flying = () => [
   twice('Flying', 'Boost cutting out', 'You stop boosting', 'boost', false),
   entry('Flying', 'Wind', 'Flying fast in a planet’s air', 4.5, [...frames(0, 3.2, 'setWind', () => [0.8]), ...frames(3.2, 1.2, 'setWind', () => [0])]),
   entry('Flying', 'A burner’s fire near you', 'On your own ground as a Bloom pilot', 4.5, [...frames(0, 3.2, 'setBurner', () => [1]), ...frames(3.2, 1.2, 'setBurner', () => [0])]),
+  entry('Flying', 'A solar flare round you', 'While you are in a star corona’s flare, burning', 4.5, [...frames(0, 3.2, 'setFlare', () => [true]), ...frames(3.2, 1.2, 'setFlare', () => [false])]),
   twice('Flying', 'A close call', 'You pass just off a hull without touching it, or a missile misses you', 'closeCall', { near: 1, side: 1, level: 1 }),
   twice('Flying', 'Into or out of a planet’s air', 'You cross a planet’s atmosphere (also an Ironmaw’s engines)', 'heatRoar'),
 ];
@@ -220,6 +222,12 @@ export function catalogue() {
     run('Your guns', 'Arc caster, leaping on', 'Your arc leaps to the next ship', 4, 0.17, 'arcLeap'),
     twice('Your guns', 'Ricochet gun, a slug glancing off', 'A slug bounces on to another ship', 'ricochet'),
     run('Your guns', 'Ironclad turrets', 'An Ironclad’s turrets fire', 4, 1 / (2 * FLANK.rate), 'turretShot'),
+    run('Your guns', 'Grafter, a stolen Repeater', 'A gun your Grafter has stolen fires', 4, STOLEN.repeater.every, 'stolenShot', false),
+    run('Your guns', 'Grafter, a stolen Cannon', 'A cannon your Grafter has stolen fires', 5, STOLEN.cannon.every, 'stolenShot', true),
+    twice('Your guns', 'Grafter’s tendril, taking hold', 'Your Grafter takes hold of a gun', 'tendril'),
+    entry('Your guns', 'Grafter’s tendril, pulling', 'It pulls at a bigger ship’s gun', 2, Array.from({ length: 11 }, (_, i) => [i * 0.13, 'tendrilCreak', i / 11])),
+    twice('Your guns', 'Grafter, a stolen gun takes root', 'The gun it tore off grows on it', 'gunGrown'),
+    twice('Your guns', 'Grafter, a gun eaten', 'It has no place left for the gun and eats it', 'gunEaten'),
     run('Your guns', 'Squadmates’ and drones’ guns', 'Your wingmates, your fleet or a drone fire: quieter than yours', WING_GUN.rate * BURST_TIME, 1 / WING_GUN.rate, 'blaster', 0, { level: 0.4, theirs: true }),
     ...SECONDARY_IDS.flatMap(secondary),
     twice('Missiles and secondaries', `${ITEMS.swarm.name}, a target marked`, 'Your swarm pod paints an enemy', 'paint'),

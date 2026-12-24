@@ -18,6 +18,7 @@ import { buildView, createView } from './render/view.js';
 import { createJump } from './render/jump.js';
 import { warmUp } from './render/warmup.js';
 import { burnerRoar } from './render/burners.js';
+import { burnsAt } from './sim/spaceevents.js';
 import { ROLE_STATS } from './sim/ai.js';
 import { BURST } from './sim/ovarch.js';
 import { LUNGE } from './sim/lunge.js';
@@ -28,6 +29,7 @@ import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCar
 import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
+import { fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
 import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
@@ -83,6 +85,7 @@ const BOSS_AHEAD_DEBUG = 350;
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const WING_SHOT = { level: 0.4 }; // a wingman's shot, and a drone's, beside your own
+const CREAK_EVERY = 0.13; // seconds between the creaks of a Grafter's tendril while it pulls
 const SKY_UP = new Vector3(0, 1, 0);
 const AIM_LEVEL_RATE = 1.5; // rad/s: on a surface the aim frame rolls back to a level horizon this fast
 /** The tuning panel's key list: the debug keys, then the two bound keys it is handy to see there. */
@@ -132,6 +135,7 @@ let mode;
 setMode('title');
 let hadLock = false;
 let wasBoosting = false;
+let creakedAt = 0; // when (sim.time) a Grafter's tendril last creaked
 let fps = 60;
 let probe = null; // the frame probe's state while it is on (debug key P)
 let timers = []; // [{ at, fn }]: calls due at a sim time of the current sector
@@ -328,6 +332,7 @@ function route(ev, cleared, arrivals) {
       if (ev.friendly || ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(0, heard(ev.pos, WING_SHOT)); // an ally's, your fleet's, or your capital's turrets'
       else if (ev.owner === 'enemy') audio.foe(ev.kind, heard(ev.pos));
       else if (ev.drone) { if (!ev.quiet) audio.blaster(0, heard(ev.pos, WING_SHOT)); } // of a pack, one drone is heard
+      else if (ev.stolen) audio.stolenShot(ev.stolen === 'cannon');
       else if (ev.turret) audio.turretShot();
       else if (ev.weapon !== 'beamcarbine') audio[SOUND_OF[ev.weapon]](gunLevel(ev.weapon)); // the carbine's hum says it (see setCarbine)
       break;
@@ -470,13 +475,16 @@ function route(ev, cleared, arrivals) {
     case 'missile': // one homing on you is warned of for its whole flight (hud.js)
       if (ev.friendly) audio.seeker(0, heard(ev.pos, WING_SHOT)); // your fleet's
       else if (ev.owner === 'enemy') audio.foe('explosive', heard(ev.pos));
+      else if (ev.stolen) audio.seeker(0, { level: 0.4 }); // a Grafter's stolen guns sound under its own
       else audio[SOUND_OF[ev.weapon]](ev.owner === 'player' ? gunLevel(ev.weapon) : 0, from(ev));
       break;
     case 'ordnanceHit': audio.explosion(0.8, heard(ev.pos)); break;
     case 'breach': audio.breach(ev.link, heard(ev.pos)); break;
     case 'flares': audio.flares(from(ev)); break; // another ship's, by how far off it is
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, heard(ev.pos)); break;
-    case 'beam': audio.beam(ev.owner === 'player' ? gunLevel('lance') : 0, from(ev, ev.from)); break;
+    case 'beam': if (ev.stolen) audio.beam(0, { level: 0.4 }); else audio.beam(ev.owner === 'player' ? gunLevel('lance') : 0, from(ev, ev.from)); break;
+    case 'tendril': audio.tendril(); break;
+    case 'gunTaken': if (ev.place < 0) audio.gunEaten(); else audio.gunGrown(); break;
     case 'overcharged': audio.overcharged(); break;
     case 'mortarFire': if (ev.turret) audio.turretShot(); else audio.mortar(ev.owner === 'player' ? gunLevel('siegemortar') : 0, from(ev)); break;
     case 'flakFire': audio.flak(ev.owner === 'player' ? gunLevel('flak') : 0, from(ev)); break;
@@ -541,10 +549,15 @@ function frame(dt, alpha, interval = null) {
   audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) * (1 - cover) : 0, boosting && cover < 0.5);
   audio.setWind(sim.terrain && p.alive ? Math.max(Math.min(1, p.flight.velocity.length() / sim.playerParams.boostSpeed), gustStrength(sim.hazards)) : 0); // its gusts rise on the same wind
   audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);
+  audio.setFlare(mode === 'playing' && p.alive && burnsAt(sim.space, p.flight.position));
   conduct(events, sim);
   const sec = p.alive ? p.secondaries[p.selected] : null;
   const charge = chargeState(sec);
   audio.setCharge(charge ? charge.charge + charge.over : 0, gunLevel('lance'));
+  if (sim.rack.prey && Math.abs(sim.time - creakedAt) >= CREAK_EVERY) {
+    audio.tendrilCreak(sim.rack.pull);
+    creakedAt = sim.time;
+  }
   audio.setSnare(mode === 'playing' && p.alive && sim.snare && !sim.gate ? sim.snare.whole : 0);
   audio.setCarbine(mode === 'playing' && p.alive && p.primary.id === 'beamcarbine' && p.primary.held ? p.primary.ramp : null, gunLevel('beamcarbine'));
   if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
@@ -785,8 +798,8 @@ function swapInBay(id) {
   bay.update(bayModel(run, sim, progress));
 }
 
-/** Into the dock between runs; a save with no side yet chooses one first (see sides.js). */
-function openHangar() {
+/** Into the dock between runs, on `tab`; a save with no side yet chooses one first (see sides.js). */
+function openHangar(tab = 'shop') {
   if (!progress.side) {
     setMode('sides');
     screens.showSides(progress);
@@ -794,7 +807,14 @@ function openHangar() {
   }
   setMode('hangar');
   screens.hide();
-  dock.open({ progress, loadouts, midRun: false, tab: 'shop' });
+  dock.open({ progress, loadouts, midRun: false, tab });
+}
+
+/** From the run-over screen into the dock on `tab`: the run is seen, and not shown again. */
+function leaveRunOver(tab) {
+  storage.set('lastRun', null);
+  showBackdrop();
+  openHangar(tab);
 }
 
 /** Fly for side `id` (free; the standing of the side you leave stays), saved at once, the backdrop's ship repainted. */
@@ -807,13 +827,13 @@ function takeSide(id) {
 /**
  * Launch a run, carrying what the loadout chose of what you hold (the stock settles when the run banks), with the
  * war's line as it stands from your side's view (null when your side is not at war), fixed for the run, and your
- * squadron as your rank flies it (squadron.js squadronFor) and who may be hired beside it (hiresFor), fixed for the run too.
+ * squadron as your rank flies it (squadron.js squadronFor) and who may be hired beside it (hiresFor), fixed for the run too, and your capital as it was left.
  */
 function launch() {
   dock.close();
   const { campaign } = progress.war, { perks } = shipStats(progress);
   const next = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, perks), progress.heard, pastFor(progress.war, progress.side, perks.squadSlots),
-    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks));
+    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), shipIn(progress.capitals, progress.side));
   sightings = {};
   domeTaught = false;
   view.setWarp(); // out of the still sector behind the dock
@@ -855,7 +875,7 @@ function enterRoute() {
   view.setWarp();
   jump.enter();
   sightings = sightingsAfter(sightings, run.war.met ?? {}, sim.pilotLog ?? {}, sectorSpot(progress, run)); // met in the sector just flown
-  routeScreen.show(routeCards(run, sim.ship.perks, sim.pilotLog), run.sector + 1, warpShop(run, sim, progress), routeMapView(progress, run, sim, sightings));
+  routeScreen.show(routeCards(run, sim.ship.perks, sim.pilotLog, homeAfter(run.home, run.battle, sim)), run.sector + 1, warpShop(run, sim, progress), routeMapView(progress, run, sim, sightings));
 }
 
 /**
@@ -1180,6 +1200,11 @@ function debugDistress() {
   if (!sim.callDistress()) hud.debug(sim.freighters.some((f) => f.alive && f.left !== undefined) ? 'A FREIGHTER IS ALREADY OUT' : 'NO DISTRESS CALL HERE');
 }
 
+/** Debug: a solar flare at once, or why not. */
+function debugFlare() {
+  if (sim.player.alive && !sim.callFlare()) hud.debug('NO FLARE HERE');
+}
+
 function debugInvincible() {
   sim.invincible = !sim.invincible;
   hud.debug(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF');
@@ -1201,6 +1226,7 @@ const DEBUG_COMMANDS = {
   battle: debugBattle,
   objective: debugObjective,
   deadShip: debugDeadShip,
+  cruiser: () => sim.player.alive && hud.debug(view.nextCruiser()),
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),
@@ -1215,6 +1241,7 @@ const DEBUG_COMMANDS = {
   fill: debugFill,
   beacon: debugBeacon,
   distress: debugDistress,
+  flare: debugFlare,
   probe: toggleProbe,
 };
 
@@ -1229,7 +1256,7 @@ const bay = createBay(document.getElementById('landing-bay'), {
 const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp, onRefused: soundRefused });
 
 const screens = createScreens(document.getElementById('screen'), {
-  onStart: openHangar,
+  onStart: () => openHangar(),
   onResume: play,
   onQuality() {
     gfx.setQuality(gfx.quality === 'high' ? 'low' : 'high');
@@ -1244,11 +1271,8 @@ const screens = createScreens(document.getElementById('screen'), {
   },
   onLoadout: openLoadout,
   onEndRun: finishRun,
-  onContinue() {
-    storage.set('lastRun', null);
-    showBackdrop();
-    openHangar();
-  },
+  onContinue: () => leaveRunOver('shop'),
+  onCapital: () => leaveRunOver('capital'),
   onChooseSide(id) {
     takeSide(id);
     openHangar();
@@ -1311,6 +1335,24 @@ const dock = createDock(document.getElementById('dock'), {
     if (!r.ok) return;
     audio.levelUp(next);
     progress = r.progress;
+    saveProgress();
+    dock.refresh(progress, loadouts);
+  },
+  onFix(part) { // a broken part of your capital, or all of them: between runs only, as the Shop
+    if (liveRun()) return;
+    const r = fixCapital(progress, part);
+    if (!r.ok) return;
+    progress = r.progress;
+    audio.mend();
+    saveProgress();
+    dock.refresh(progress, loadouts);
+  },
+  onImprove(part) { // a part of your capital made better, for good: between runs only, as the Shop
+    if (liveRun()) return;
+    const r = improveCapital(progress, part);
+    if (!r.ok) return;
+    progress = r.progress;
+    soundPurchase(audio, { kind: 'part', id: part }, progress);
     saveProgress();
     dock.refresh(progress, loadouts);
   },

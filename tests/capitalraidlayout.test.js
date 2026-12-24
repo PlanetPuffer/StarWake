@@ -1,12 +1,11 @@
 // A capital raid's goal line, its steps and its cards do not lie over one another (the capital raid design §5): measured
-// in Chrome, from the game's own styles, at three window sizes. The same boxes are what the marks keep clear of (see
-// hud.js markKeepOuts), so they are held to it too. Skipped where there is no Chrome.
+// in Chrome, from the game's own styles, at three window sizes (tests/hudpanelslayout.test.js holds the marks clear of
+// them). Skipped where there is no Chrome.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { findChrome } from '../scripts/shot-lib.mjs';
-import { markKeepOuts } from '../src/ui/hud.js';
 
 const template = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
 let chrome = null;
@@ -22,7 +21,6 @@ const CARDS = [
 ];
 
 const meets = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
-const within = (r, k) => r.x >= k.x && r.y >= k.y && r.x + r.width <= k.x + k.w && r.y + r.height <= k.y + k.h;
 
 test('goal line, steps and cards are clear of one another at 1280x720, 1512x982 and 2560x1440', { skip: !chrome && 'no Chrome here' }, async () => {
   const browser = await chromium.launch({ executablePath: chrome, args: ['--headless=new'] });
@@ -47,13 +45,10 @@ test('goal line, steps and cards are clear of one another at 1280x720, 1512x982 
           return { card: rect('.flight-card'), sector: rect('.status-sector'), goal: rect('.status-phase'), steps: rect('.status-steps') };
         }, { goal: GOAL, steps: STEPS, card });
         const at = `${width}x${height}, ${card.head}`;
-        const keep = markKeepOuts(width, height, true);
         assert.ok(boxes.card.width > 0 && boxes.goal.width > 0, `drawn: ${at}`);
         for (const line of ['sector', 'goal', 'steps']) {
           assert.ok(!meets(boxes.card, boxes[line]), `the card is clear of the ${line}: ${at} ${JSON.stringify(boxes)}`);
-          assert.ok(within(boxes[line], keep[0]), `the marks keep clear of the ${line}: ${at} ${JSON.stringify(boxes[line])}`);
         }
-        assert.ok(within(boxes.card, keep.find((r) => r.card)), `the marks keep clear of the card: ${at} ${JSON.stringify(boxes.card)}`);
       }
     }
   } finally {
@@ -92,12 +87,9 @@ test('a fleet battle\'s hull bars, goal line, steps and card are clear of one an
         }
         return { card: rect('.flight-card'), bars: rect('.battle'), sector: rect('.status-sector'), goal: rect('.status-phase'), steps: rect('.status-steps') };
       }, { goal: BATTLE_GOAL, steps: STEPS, card: BATTLE_CARD });
-      const at = `${width}x${height} ${JSON.stringify(boxes)}`, keep = markKeepOuts(width, height, true, 0, true);
+      const at = `${width}x${height} ${JSON.stringify(boxes)}`;
       const names = Object.keys(boxes);
       for (const [i, a] of names.entries()) for (const b of names.slice(i + 1)) assert.ok(!meets(boxes[a], boxes[b]), `${a} clear of ${b}: ${at}`);
-      for (const line of ['sector', 'goal', 'steps']) assert.ok(within(boxes[line], keep[0]), `the marks keep clear of the ${line}: ${at}`);
-      assert.ok(keep.some((k) => within(boxes.bars, k)), `the marks keep clear of the bars: ${at}`);
-      assert.ok(within(boxes.card, keep.find((r) => r.card)), `the marks keep clear of the card: ${at}`);
     }
   } finally {
     await browser.close();

@@ -12,17 +12,19 @@ import { WEAPON_KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
 import { BASE_SHIP, RANKS, SHARED_SHIPS, SHIPS, SHIP_IDS, TRACKS, chosenPerks, flyable, listedShips, ownsShip, perksOf, rankOf, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
 import { PLAYABLE_SIDES, SIDES, sideCopy } from '../sim/sides.js';
+import { anchorsOf, isKitPlan } from '../render/kitbuild.js';
 
 /** The bay clock as the panels read it (see landing.js BAY_TIME): whole seconds, rounded up, so it never reads 0 s while aboard. */
 export const clockText = (seconds) => `Bay clears you out in ${Math.max(1, Math.ceil(seconds))} s`;
 
 const KIND_NAMES = { energy: 'Energy', kinetic: 'Kinetic', explosive: 'Explosive', acid: 'Acid' };
 
-/** The dock's tabs in order. Mid-run the shop is closed (buying happens between runs); the rest only show. */
+/** The dock's tabs in order. Mid-run the shop and the capital are closed (buying happens between runs); the rest only show. */
 export function dockTabs({ midRun }) {
   return [
     { id: 'shop', label: 'Shop', disabled: midRun },
     { id: 'loadout', label: 'Loadout', disabled: false },
+    { id: 'capital', label: 'Capital', disabled: midRun },
     { id: 'encounters', label: 'Encounters', disabled: false },
     { id: 'war', label: 'War', disabled: false },
   ];
@@ -88,6 +90,7 @@ const SIGNATURE_MEASURES = {
   baffles: { label: 'Cloak / recharge', of: (s) => s.cloak, text: (c) => `${Number(c.time.toFixed(2))} s / ${Number(c.cooldown.toFixed(2))} s` },
   hangar: { label: 'Drone damage', of: (s) => s.pack.damage, text: percent },
   mounts: { label: 'Turret damage', of: (s) => s.turrets.damage, text: percent },
+  sap: { label: 'Stolen gun damage', of: (s) => s.rack.damage, text: percent },
   loaders: { label: 'Secondary recharge', of: (s) => s.secondaries.recharge, text: percent },
 };
 
@@ -260,6 +263,7 @@ const mean = (points) => [0, 1, 2].map((k) => points.reduce((s, p) => s + p[k], 
  * side), and the primary's at its first muzzle (its first gun hardpoint's, on the +x side, where a barrel is).
  */
 export function slotAnchors(plan) {
+  if (isKitPlan(plan)) return anchorsOf(plan); // drawn from the kit, its hardware is where its hull seats it
   const bySlot = {};
   for (const p of plan.parts) if (p.slot) (bySlot[p.slot] ??= []).push(p.pos);
   const anchors = Object.fromEntries(Object.entries(bySlot).map(([slot, points]) => [slot, mean(points)]));

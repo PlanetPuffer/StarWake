@@ -64,8 +64,8 @@ export const landingFactor = (sector, visit) => (1 + SECTOR_STEP * (sector - 1))
 /** `sim`'s landing factor now: its sector (a free flight's as sector 1), on its latest landing. */
 const factorOf = (sim) => landingFactor(sim.sector ?? 1, Math.max(1, sim.landings));
 
-/** Repair's and rearm's factor in `sim` now: the landing factor less your rank's share off them (see ranks.js: Sergeant's, then Major's). */
-const serviceFactor = (sim) => factorOf(sim) * (1 - sim.ship.perks.aboard);
+/** Repair's and rearm's factor in `sim` now: the landing factor less your rank's share off them (see ranks.js: Sergeant's, then Major's), and dearer with your capital's decks broken, cheaper with them improved (see capitalstate.js). */
+const serviceFactor = (sim) => factorOf(sim) * (1 - sim.ship.perks.aboard) * sim.yours.service;
 
 /**
  * What a hull point mended aboard costs in `sim` now: a warp-shop repair kit's price over the hull it restores on the
@@ -121,14 +121,14 @@ const ORDER_STEP = 0.5; // each further order in a sector costs this share of it
 
 /**
  * Order `id`'s price in `sim` now, to the ten: its own (see bayorders.js SOLD) on the sector's curve less your rank's share off what is bought
- * aboard, half as much again each order placed here, no dearer for a second landing; Fighters with one place left sells
+ * aboard, half as much again each order placed here (none the dearer with your capital's bays improved: capitalstate.js), no dearer for a second landing; Fighters with one place left sells
  * one at half price (the hangar command design, §3). `who` is the named pilot asked for, by id. Null where nothing is
  * sent out, and for a pilot who may not be asked.
  */
 export function orderPrice(sim, id, who = null) {
   const status = sim.orderStatus(), base = id === 'pilot' ? PILOT_PRICES[status?.hires.find((m) => m.id === who)?.tier] : status?.orders[id]?.price;
   if (!status || !base) return null;
-  const full = Math.round((base * landingFactor(sim.sector ?? 1, 1) * (1 - sim.ship.perks.aboard) * (1 + ORDER_STEP * status.placed)) / 10) * 10;
+  const full = Math.round((base * landingFactor(sim.sector ?? 1, 1) * (1 - sim.ship.perks.aboard) * (sim.yours.flatOrders ? 1 : 1 + ORDER_STEP * status.placed)) / 10) * 10;
   return id === 'fighters' && status.orders.fighters.count === 1 ? Math.round(full / 20) * 10 : full;
 }
 
@@ -330,7 +330,7 @@ const ORDER_NAMES = Object.freeze({ fighters: 'Fighters', elite: 'Elite', bomber
 /** The ranks the orders open at, by name (bayorders.js SOLD). */
 const AT_RANK = Object.freeze({ elite: 'At Corporal', pilot: 'At Sergeant', bombers: 'At Lieutenant' });
 /** The few words that stand in a refused order's price's place. */
-const REFUSED = Object.freeze({ battle: 'Battles only', sent: 'Already sent', full: 'Wing full', late: 'Too late', limit: 'Three sent', none: 'No one free', fallen: 'None fallen' });
+const REFUSED = Object.freeze({ battle: 'Battles only', sent: 'Already sent', full: 'Wing full', late: 'Too late', limit: 'Three sent', bays: 'Bays broken', none: 'No one free', fallen: 'None fallen' });
 /** Where an elite and a pilot may not both go (a squadron sector), what went in place of each. */
 const INSTEAD = Object.freeze({ elite: 'Pilot sent', pilot: 'Elite sent' });
 

@@ -114,7 +114,7 @@ const SECONDARIES = {
 };
 
 /** Each shield's emitters on the shield hardpoints (see shieldHardpoints in shipplan.js). */
-const SHIELDS = {
+export const SHIELDS = {
   standard(parts, { tip }, u) { // a small dome on each wing
     const { add } = placer(parts, 'hw-shield', 'standard', 'shield', { at: tip, mirror: true }, u);
     add('cylinder', [0.2, 0.2, 0.06], [0, 0.03, 0], { rot: FLAT });
@@ -139,7 +139,7 @@ const SHIELDS = {
 };
 
 /** Each module's part beside the engines. */
-const MODULES = {
+export const MODULES = {
   cloak({ add, twin }) { // angled vanes with dark shimmer panels
     add('chamfer', [0.34, 0.05, 0.62], [0, 0.025, 0]);
     twin('chamfer', [0.05, 0.4, 0.62], [0.11, 0.2, 0]);

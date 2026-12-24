@@ -1,8 +1,9 @@
 # Verify checklist
 
+**New items go in `docs/verify/`, one file a PR (see `docs/verify/README.md`), not here.**
+
 Things built without anyone looking at them in a browser, for the owner to check on the bench build (port 5182). The
-owner cannot use a browser until about 2026-12-05, so everything built until then lands here. Each build appends its
-own items when it merges; tick an item or note what was wrong.
+owner cannot use a browser until about 2026-12-05, so everything built until then lands here. Tick an item or note what was wrong.
 
 How to reach things: start a run for a side; the debug keys are listed in the tuning panel (`DEBUG_ROWS` in
 `src/input/debugkeys.js`): hold Tab for the ones written Tab+, in flight; in the dock the credits key is Shift+C.
@@ -603,6 +604,8 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       arrives and the gate opens, with no boss warning. Does the bigger final wave feel like a climax, not a slog?
 - [ ] After two boss-less sectors in a row, every ordinary card of the next warp names a boss.
 - [ ] Encounters: a boss's Found line reads `The boss of about half the sectors from N; the route card says which`.
+- [ ] Boss weights: over a few runs, do the Carrier and Dreadnought come often enough, and the Leviathan, Maelstrom,
+      Ovarch and Prism seldom enough without feeling gone?
 
 ## Planet flow (planet-flow)
 
@@ -1424,6 +1427,17 @@ Seen by the builder in headless shots at 1280×720, 1728×1117 and 2560×1440, n
 - [ ] Flying between its prows and under its stays: does anything catch you that you cannot see?
 - [ ] Its break-up: do three ships and the growth read as such, at their speeds?
 
+## The new Wayfarer and Ironclad (ship-hulls)
+
+`npm run shot -- hulls` steps through them. Checked in headless Chrome on one Mac; not flown by hand.
+
+- [ ] Flying the Wayfarer: is it plain what moves (canards, lips, tail), and does any of it draw the eye from the fight?
+- [ ] A boost: is the fire strong enough now it is soft, and does it hide nothing you aim at?
+- [ ] Braking: does the flap under its fire read as a brake?
+- [ ] Do the bolts look like they leave your guns, at close range and when turning hard?
+- [ ] A rival or wingman arriving mid-fight: any hitch, or a ship seen to appear late out of its jump?
+- [ ] On the MacBook Pro: no warmer than before in a long fight?
+
 ## Weapons and hits sounds (sound-weapons)
 
 - [ ] Your guns: can you tell which you are firing with your eyes shut, and is any tiring held down?
@@ -1449,36 +1463,6 @@ The pictures were compared with the build before by machine and are the same; ho
 - [ ] Tab+X, then turn about quickly in the thick of the battle: no ship, flame, beacon or wreck piece appears late or goes missing at the edge of the view.
 - [ ] On a quiet machine, `npm run heat -- --scenes space,fullbattle --html before=...,after=...`: the watts and the main thread's time, before and after.
 
-## The dock and the bay sounds (sound-three)
-
-- [ ] Buying several things in a row: still pleasant at the tenth?
-- [ ] Levels 2 to 5: does each sound like more than the one before?
-- [ ] Two dull knocks when you are short of credits: clear, without scolding?
-- [ ] In the bay with the fight going on: are the repair, the rearming and an order heard?
-- [ ] A rank gained at the end of a run: your side's tune, and a good length?
-- [ ] The Snare: do the lines biting and the klaxon say "caught", and not "a boss is coming"?
-
-## Ships arriving and leaving, and your jump (sound-four)
-
-- [ ] The gate, the tunnel, a card, the next sector: one movement now? Is the hum pleasant while you read the map?
-- [ ] The moment of silence in the white: a breath, or a dropout?
-- [ ] Waves arriving: told from each other by size and by side, and heard from where they come?
-- [ ] A squadmate's two rising notes: a friend, at once?
-- [ ] Your wing jumping away, and a beaten fleet: heard, and not too much?
-- [ ] A penetration missile's chain: the pings heard in a busy fight, and not tiring?
-
-## Boss and battle music (sound-five)
-
-Tab+9 to Tab+; bring a boss in. The page (`docs/mockups/sound/sound.html`) has every stage to hold beside it.
-
-- [ ] A Hegemony, a Compact and a Bloom boss: does each sound like its side, and does its tune stay with you?
-- [ ] A phase breaking: do you hear the step up? And the Carrier's last stand, at once?
-- [ ] A fleet battle: can you tell from the music alone whether you are winning, and that the kill is on?
-- [ ] Six minutes of it: tiring, or not?
-- [ ] Won: do the three chords feel like the end? Lost: is the winner's tune over the summary right, or too long?
-- [ ] Hull at a quarter: do the warnings stand clearer, and is the heart too much?
-- [ ] The music against the guns in a big fight: lost, too loud, or right? (`src/audio/sheet.js`, `BAND`; `src/audio/mix.js` for the whole.)
-
 ## The dead ship, step 1 (dead-ship-one)
 
 Tab+D in flight puts one in this sector. A plain grey picture for now; not flown by a person.
@@ -1486,3 +1470,100 @@ Tab+D in flight puts one in this sector. A plain grey picture for now; not flown
 - [ ] Fly bow to stern: do you ever feel lost, and is the tight way thrilling or just annoying?
 - [ ] Do you hit anything that looks open, or fly through anything that looks solid?
 - [ ] From where you drop in: does its size read, and do you want to go and look?
+
+## The dead ship, step 2: the guide (dead-ship-two)
+
+Tab+D in flight puts one in this sector. Still the plain grey picture; not flown by a person.
+
+- [ ] Fly bow to stern with a wave on your tail: do they follow you through, and does it feel like a chase or like a queue?
+- [ ] Hold in the middle hall for a minute: do they come at you in there from more than one side, and does it feel too safe?
+- [ ] Watch one come round a corner: does it turn as a pilot would, or does it brake and wander?
+- [ ] Your wing in there with you: do they keep up and fight, or do they only find their way?
+
+## The Grafter (grafter-one)
+
+The Bloom's ship: 3,000 credits at rank 3 (Shift+C in the dock gives credits). `npm run shot -- grafter` steps through it.
+Checked in headless Chrome on one Mac; not flown by hand, and its sounds measured, not listened to.
+
+- [ ] Close on a hurt ship: do the lids opening tell you that you are near enough, and is the tear plain at full speed?
+- [ ] Does going in for a gun feel worth the risk, once all three places are full too?
+- [ ] An enemy without its gun: do you notice that it no longer fires?
+- [ ] Do the stolen guns' green shots read as yours? Are they too quiet, or too much, beside your own gun?
+- [ ] The three marks over your shield and hull: do you know which guns you wear without looking at the ship?
+- [ ] Are your own secondaries plain from the chase camera, under three stolen guns?
+
+## Arrows, labels and warnings (hud-warnings)
+
+`npm run shot -- hud-warnings --gpu --fonts` shows a wave, a fleet battle, a boss and every warning at once. Seen as
+stills; not flown by a person.
+
+- [ ] A missile coming: do you see it at once, and is the steady red panel enough without the blinking?
+- [ ] LOCK coming and going beside MISSILE shifts the row a little: does that bother you?
+- [ ] A crowded battle: does an arrow beside the comms or the cards still say plainly which way to turn?
+- [ ] On the 2K monitor: are the names over ships large enough?
+
+## Your capital ship's damage, and its tab (capital-tab-one)
+
+`npm run shot -- capital-tab --side compact` (or `hegemony`, `bloom`) steps through it. Seen as stills from headless Chrome.
+
+- [ ] The tab: plain at a glance what is broken, what it costs you and what to press?
+- [ ] A fix: the crew at work, then the fire going out. Too quick, too slow?
+- [ ] 800 a part: fair, against what your runs bank?
+- [ ] After a fleet battle: is what the run's end calls broken what you saw broken?
+- [ ] With the bays broken, `Bays broken` in the bay panel once you have sent all you may: clear enough?
+- [ ] On your phone: the five tabs in one row, easy to press?
+
+## Improving your capital ship (capital-tab-two)
+
+`npm run shot -- capital-tab --side compact` (or `hegemony`) steps through the tab, `-- capital-improved` through the ship in
+flight plain, improved once and improved twice. Seen as stills from headless Chrome; no improvement has been flown by a person.
+
+- [ ] The tab: plain what an improvement does, what it costs and which you have?
+- [ ] A second one still closed: is "Opens when you win a war for the Compact." enough to know why?
+- [ ] In flight: do you see what you bought on your own ship, and does it look built on, not stuck on?
+- [ ] Landing and lifting off between a landing deck and its crane: does it feel in the way? Nothing there can be hit.
+- [ ] 5,000 and 10,000: do they come at the right pace?
+- [ ] With the bays improved, your fleet's hurt ships are back sooner in every battle: do you notice?
+- [ ] A pilot shot down who `GOT OUT`, with no pod to fetch: is it clear the ward has them?
+
+## The solar flare (space-events-two)
+
+`npm run shot -- flare` steps through it, and `Tab+P` in flight brings one now. Seen as stills and a film from headless
+Chrome; not flown by a person.
+
+- [ ] The comms line: do you notice it in a fight, and is the side it names the side you look to?
+- [ ] Its faint course: plain enough to steer clear of, without being taken for the fire itself?
+- [ ] Inside it: do the shimmer and the hiss tell you at once, and can you still see who you are fighting?
+- [ ] Cutting across it with a raider behind you: does it follow, and does it burn?
+- [ ] The hiss: loud enough under the guns and the music, and gone the moment you are out?
+- [ ] Is it worth flying near at all, at 2.5% a second?
+
+## Rank 10's words (story-rank-ten)
+
+Read and tested only, not flown. Needs Grand Marshal (400 standing) with the side flown, and a rival met.
+
+- [ ] Do the rivals' words about your rank read plainly, and not too often (at most twice a run)?
+- [ ] In the dock, rank 10 in the Shop's ladder: "Rivals speak of your rank when they meet you", with nothing coming.
+
+## The cruisers' looks (cruisers-one)
+
+`Tab+M` in flight steps through both, whole, hurt and breaking up; `npm run shot -- cruisers` takes the pictures. Seen as stills from
+headless Chrome; not flown round by a person.
+
+- [ ] The Vigil's four guns: do they look built into the hull, and is it plain which are guns and which are lamps?
+- [ ] The Bombard's guns on its cheeks and shoulders: the same?
+- [ ] Flying round each: does any side look bare or unfinished?
+- [ ] The break-up as it moves: three small blasts, two big ones, three pieces drifting apart. Too quick, too slow?
+- [ ] The Bombard without the fifth gun under its chin: a fair side to come in from, or a hole?
+
+## New clouds and signs of war (planet-clouds)
+
+`npm run shot -- skies --gpu` shows every planet's, and `L` in flight goes round the planets. Seen as stills and a film from
+headless Chrome; not flown by a person.
+
+- [ ] Fly down through a cloud: does it feel like one, and does the air clear soon enough to pick a target?
+- [ ] Fighting level with the clouds: do they ever hide a raider so long that it annoys?
+- [ ] The smoke, flashes and tracer: do you notice them, and do you ever take them for something to go and shoot?
+- [ ] A city at night: do the clouds show enough, and is the war round it too much with the lights?
+- [ ] An alien world's veils: right for it?
+- [ ] On the MacBook, a few minutes over the sea on High: any hotter than before?

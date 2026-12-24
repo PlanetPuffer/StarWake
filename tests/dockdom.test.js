@@ -15,6 +15,7 @@ const { aboard: flownAboard, quiet } = await import('./landingkit.js');
 const { KITS } = await import('../src/sim/kits.js');
 const { mateShip } = await import('../src/sim/squadron.js');
 const { SHIPS, chooseShip, mergeProgress } = await import('../src/sim/progress.js');
+const { fixCapital, improveCapital } = await import('../src/sim/capitalstate.js');
 const { focusKey } = await import('../src/ui/dockmodel.js');
 
 const noop = () => {};
@@ -836,4 +837,103 @@ test("the side column keeps its scroll while what it lists is the same, and star
   assert.equal(side().scrollTop, 120, 'the list jumped to its top');
   root.querySelectorAll('.dock-pin').find((p) => p.dataset.group === 'primary').click();
   assert.equal(side().scrollTop, 0, "a slot's choices kept the ships' scroll");
+});
+
+// ---- The Capital tab: your side's capital ship, whole or broken (the capital tab, §8) ----
+
+/** A dock open on the Capital tab for a pilot of `side` whose ship has `broken` parts and `levels` of improvement, `won` wars, fixing and improving for real as main.js does. */
+function openCapital({ side = 'compact', broken = [], levels = {}, won = 0, credits = 5000 } = {}) {
+  const root = new FakeElement('aside'), fixed = [];
+  let progress = mergeProgress({ ...startingProgress(1), side, credits, ...(side ? { capitals: { [side]: { broken, levels } }, warsWon: { [side]: won } } : {}) });
+  const loadouts = mergeLoadouts(null, null, progress);
+  const dock = createDock(root, {
+    tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChooseSide: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop, onRefused: () => fixed.push('refused'),
+    onFix(part) {
+      fixed.push(part);
+      const r = fixCapital(progress, part);
+      if (!r.ok) return;
+      progress = r.progress;
+      dock.refresh(progress, loadouts);
+    },
+    onImprove(part) {
+      const r = improveCapital(progress, part);
+      if (!r.ok) return;
+      progress = r.progress;
+      dock.refresh(progress, loadouts);
+    },
+  });
+  dock.open({ progress, loadouts, midRun: false, tab: 'capital' });
+  const q = (s) => root.querySelector(s), all = (s) => root.querySelectorAll(s);
+  return { root, dock, fixed, q, all, states: () => all('.cap-part').map((b) => b.textContent), told: () => q('.cap-told'), credits: () => progress.credits };
+}
+
+test('the Capital tab names the ship and its four parts; the chosen one says what it is, and what is not sold has no button', () => {
+  const { q, all, states, told } = openCapital({ side: 'hegemony' });
+  assert.equal(q('.cap-title').textContent, 'Bastion');
+  assert.deepEqual(states(), ['BaysWhole', 'DefencesWhole', 'EnginesWhole', 'DecksWhole']);
+  assert.deepEqual(all('.cap-part').map((b) => b.querySelectorAll('.cap-levels').length), [1, 0, 1, 1]);
+  all('.cap-part')[1].click();
+  assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-pressed')), ['false', 'true', 'false', 'false']);
+  assert.equal(told().textContent, 'DefencesNothing to fix.');
+  assert.equal(all('.cap-buy').length, 0);
+  all('.cap-part')[3].click();
+  assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-describedby')), [null, null, null, told().querySelector('p').id], 'its line is not read out with it');
+});
+
+test('a broken part is fixed for its price from the line under the ship, and keeps the focus; Fix all goes with two broken', () => {
+  const { q, all, states, told, fixed, credits } = openCapital({ broken: ['bays', 'defences', 'decks'], credits: 2000 });
+  assert.equal(q('.cap-title').textContent, 'MeridianClear two sectors and crews mend the bays.');
+  assert.deepEqual(states(), ['BaysBroken', 'DefencesBroken', 'EnginesWhole', 'DecksBroken']);
+  const every = q('.cap-buy.all');
+  assert.deepEqual([every.textContent, every.getAttribute('aria-disabled')], ['Fix all 2,400', 'true'], 'short of credits');
+  every.click();
+  assert.deepEqual(fixed, ['refused'], 'pressed while short of it, it is refused aloud');
+  fixed.length = 0;
+  all('.cap-part')[1].click();
+  assert.match(told().textContent, /^Defences.*Fix 800$/);
+  told().querySelector('button').click();
+  assert.deepEqual([fixed, credits()], [['defences'], 1200]);
+  assert.deepEqual(states(), ['BaysBroken', 'DefencesWhole', 'EnginesWhole', 'DecksBroken']);
+  assert.equal(document.activeElement.dataset.part, 'defences', 'the focus is lost with the button');
+  assert.equal(q('.cap-buy.all').textContent, 'Fix all 1,600');
+});
+
+test('Fix all fixes everything at once', () => {
+  const { q, all, states, credits } = openCapital({ broken: ['engines', 'decks'] });
+  q('.cap-buy.all').click();
+  assert.deepEqual([credits(), all('.cap-buy').length, q('.cap-buy').textContent], [3400, 1, 'Improve 5,000']);
+  assert.ok(states().every((s) => s.endsWith('Whole')));
+});
+
+test('an improvement is bought from the line under the ship, fills a bar and keeps the focus; the second waits for a war won', () => {
+  const { q, all, states, told, credits } = openCapital({ credits: 16000, side: 'hegemony' }), bars = () => all('.cap-part')[2].querySelector('.cap-levels').children.map((b) => b.className);
+  all('.cap-part')[2].click();
+  assert.equal(told().textContent, 'EnginesIt joins four attack sectors in five, not three.Improve 5,000');
+  assert.deepEqual(bars(), ['', '']);
+  q('.cap-buy').click();
+  assert.deepEqual([credits(), states()[2], bars()], [11000, 'EnginesImproved once', ['on', '']]);
+  assert.equal(document.activeElement.dataset.part, 'engines', 'the focus is lost with the button');
+  assert.equal(told().textContent, 'EnginesIt joins every squadron sector.Opens when you win a war for the Hegemony.Improve 10,000');
+  assert.equal(q('.cap-buy').disabled, true);
+  const won = openCapital({ credits: 10000, levels: { engines: 1 }, won: 1 });
+  won.all('.cap-part')[2].click();
+  won.q('.cap-buy').click();
+  assert.deepEqual([won.credits(), won.states()[2], won.all('.cap-buy').length], [0, 'EnginesFinished', 0]);
+  const short = openCapital({ credits: 4000 });
+  assert.deepEqual([short.q('.cap-buy').getAttribute('aria-disabled'), short.q('.cap-buy').title], ['true', 'Not enough credits']);
+});
+
+test("with no side the tab offers one; the Bloom's ark needs nothing; mid-run the tab is closed", () => {
+  const none = openCapital({ side: null });
+  assert.equal(none.q('.cap').textContent, 'Choose a side to have a capital ship.Choose a side');
+  none.q('.cap').querySelector('button').click();
+  assert.equal(none.q('.side-dialog').hidden, false);
+  const ark = openCapital({ side: 'bloom' });
+  assert.equal(ark.q('.cap').textContent.includes('It heals itself: nothing to fix.'), true);
+  assert.equal(ark.all('.cap-part').length, 0);
+  const { root } = openDock({ side: 'compact', midRun: true, tab: 'loadout' });
+  const tab = root.querySelectorAll('.dock-tab').find((b) => b.dataset.tab === 'capital');
+  assert.equal(tab.getAttribute('aria-disabled'), 'true');
+  tab.click();
+  assert.equal(root.querySelector('.dock-box').dataset.tab, 'loadout');
 });

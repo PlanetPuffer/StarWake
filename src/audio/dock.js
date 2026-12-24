@@ -79,11 +79,12 @@ export const DOCK_SOUNDS = Object.freeze({
     for (const d of [0, 0.13, 0.26]) { k.clang(520, t + d, 0.06, 0.04, out); k.tone('thump', 150, 74, t + d, 0.08, 0.2, out); } } },
 });
 
-/** What buying `purchase` in the Shop sounds like on `audio`: a level by the one reached, as `after`, your progress with it, has it. */
+/** What buying `purchase` in the Shop, or for your capital (`part`), sounds like on `audio`: a level by the one reached, as `after`, your progress with it, has it. */
 export function soundPurchase(audio, { kind, id, ship }, after) {
   if (kind === 'track') audio.levelUp(after.fleet[ship].tracks[id]);
   else if (kind === 'level') audio.levelUp(after.items[id]);
   else if (kind === 'ship') audio.shipBought();
+  else if (kind === 'part') audio.levelUp(after.capitals[after.side].levels[id] + 3); // a part of your capital's two are as a ship's last two: the second rings on
   else audio.buy();
 }
 

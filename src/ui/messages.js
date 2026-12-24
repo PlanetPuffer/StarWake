@@ -18,7 +18,7 @@ import { BAY, ENGINE, NODE, STEPS, sectionOf, sectionWord, stepsOf } from '../si
 import { isSquadron } from '../sim/sectormix.js';
 import { homeGround } from '../sim/territory.js';
 import { NEMESIS, TRUST } from '../sim/story.js';
-import { CALLS, nameOf } from '../sim/radio.js';
+import { CALLS, URGENT, nameOf } from '../sim/radio.js';
 import { HAIL_TIME, RIVAL_CALLS } from '../sim/voices/rivals.js';
 import { DEFEND_TIME } from '../sim/defend.js';
 import { INTERCEPT_TIME } from '../sim/intercept.js';
@@ -356,7 +356,7 @@ function callout(ev) {
   const callsign = ev.name.toUpperCase();
   const voice = {
     name: callsign, text: ev.text, foe, rival: ev.rival === true, css: mark.css, shape: mark.shape,
-    talk: ev.talk?.id ?? null, weight: (CALLS[ev.what] ?? RIVAL_CALLS[ev.what])?.priority ?? 1, ...(ev.echo ? { echo: true } : {}),
+    talk: ev.talk?.id ?? null, weight: ev.what === 'space' ? URGENT : (CALLS[ev.what] ?? RIVAL_CALLS[ev.what])?.priority ?? 1, ...(ev.echo ? { echo: true } : {}),
   };
   if (!ev.hail) return { voice };
   return {
@@ -368,7 +368,7 @@ function callout(ev) {
 }
 
 /**
- * A named pilot shot down, and how: 'POD ADRIFT' one the shuttle may fetch (see rescue.js), 'GOT OUT' one a duel spared (see duelfight.js downed). A nemesis by their title, and
+ * A named pilot shot down, and how: 'POD ADRIFT' one the shuttle may fetch (see rescue.js), 'GOT OUT' one a duel spared (see duelfight.js downed) or your capital's ward had home. A nemesis by their title, and
  * by which of your victories over them it is (`falls`), the last the end of them (story.js).
  */
 function downText(ev) {
@@ -583,6 +583,7 @@ export function messageFor(ev, sim) {
       const text = wakeText(ev);
       return text === null ? null : { news: news(ev.type === 'wakeStop' ? 'good' : 'bad', text) };
     }
+    case 'gunTaken': return ev.place < 0 ? null : { news: news('good', ev.kind.toUpperCase()) }; // a Grafter's new gun, by name
     case 'targetDown': return ev.left > 0 ? { news: news('good', `${LANDING_DOWN[ev.role] ?? 'TARGET DESTROYED'} · ${ev.left} LEFT`, { key: 'target' }) } : null;
     case 'dropship': return { news: news('bad', 'DROPSHIP COMING DOWN', { key: 'dropship' }) };
     case 'beachhead': return { news: news('bad', 'BEACHHEAD SET DOWN · KILL ITS BURNER', { key: 'beachhead' }) };
@@ -716,6 +717,7 @@ export function createBoard() {
     const last = board.voices.at(-1);
     if (!last || last.talk === null || last.age >= VOICE_HOLD) pushBlock(next);
     else if (held && line.talk !== null && held.talk === line.talk) held.lines.push(line);
+    else if (held?.weight >= URGENT && line.weight >= URGENT) held.lines.push(line); // neither is ever lost
     else if (!held || line.weight >= held.weight) held = next;
   }
 

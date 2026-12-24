@@ -1,10 +1,10 @@
 // The flight deck (the HUD design §2, "one deck"): one strip under your ship holding your shield, hull and boost and
 // everything you can use, with the line over it (the mouse lock's notice, else your kit's notes) and, beside the aim
 // ring, a tick for each shot of the picked secondary. A tile is built when the kit or a binding changes and written only
-// when what it says does; its box is measured when it or the window changes size, never per frame.
+// when what it says does.
 import {
   CONSUMABLE_ICONS, LOW_SHARE, MODULE_ICONS, SECONDARY_ICONS, SUPPLY_FLASH, capText, darkMark, gaugeText, gunTiles, moduleTiles, packPips,
-  secsText, supplyTiles, volleyPips, warmthOf,
+  rackMarks, secsText, supplyTiles, volleyPips, warmthOf,
 } from './deckmodel.js';
 import { keyText } from '../input/bindings.js';
 import { setAttr, setHidden, setText } from './write.js';
@@ -100,10 +100,11 @@ export function createDeck(root) {
   const line = el('div', 'deck-line', deck);
   const notice = el('div', 'lock-notice', line), kitNotes = el('div', 'kit-notes', line);
   const pips = el('div', 'deck-pips', deck);
-  const packBar = el('div', 'pack', pips), volleyBar = el('div', 'volley', pips);
+  const packBar = el('div', 'pack', pips), volleyBar = el('div', 'volley', pips), rackBar = el('div', 'rack', pips);
   packBar.title = 'DRONES';
   volleyBar.title = 'BROADSIDE';
-  let packUi = [];
+  rackBar.title = 'STOLEN GUNS';
+  let packUi = [], rackUi = [];
   const volleyUi = [el('i', 'volley-pip', volleyBar), el('i', 'volley-pip', volleyBar)];
 
   const vitals = el('div', 'vitals', deck);
@@ -123,8 +124,6 @@ export function createDeck(root) {
   supplies.addEventListener?.('animationend', () => supplies.classList.remove(SUPPLY_FLASH));
 
   let layout = '', gunUi = [], modUi = [], supplyUi = [], next = null, shotCount = '';
-  let box = null, stale = true, width = 0, height = 0;
-  if (globalThis.ResizeObserver) new ResizeObserver(() => { stale = true; }).observe(deck);
 
   /** The tiles, built afresh: only when the kit or a key on it changed. */
   function build(gunRows, modRows, supplyRows) {
@@ -141,18 +140,26 @@ export function createDeck(root) {
       el('span', '', next, '›');
     }
     supplies.classList.toggle('one', supplyRows.length === 1);
-    stale = true;
   }
 
   function updatePips(sim) {
-    const pack = packPips(sim), loads = volleyPips(sim);
-    setHidden(pips, !pack && !loads);
+    const pack = packPips(sim), loads = volleyPips(sim), rack = rackMarks(sim);
+    setHidden(pips, !pack && !loads && !rack);
     setHidden(packBar, !pack);
     setHidden(volleyBar, !loads);
     loads?.forEach((load, i) => {
       volleyUi[i].classList.toggle('on', load >= 1);
       volleyUi[i].style.setProperty('--built', load.toFixed(2));
     });
+    setHidden(rackBar, !rack);
+    if (rack) {
+      if (rackUi.length !== rack.guns.length) {
+        rackBar.replaceChildren();
+        rackUi = rack.guns.map(() => el('i', 'rack-mark', rackBar));
+      }
+      rackBar.classList.toggle('eating', rack.eating);
+      rack.guns.forEach((kind, i) => setAttr(rackUi[i], 'data-gun', kind ?? ''));
+    }
     if (!pack) return;
     if (packUi.length !== pack.out.length) {
       packBar.replaceChildren();
@@ -175,8 +182,8 @@ export function createDeck(root) {
   }
 
   return {
-    /** Where the line over the deck's two homes are: the lock notice and the kit notes. */
-    notice, kitNotes,
+    /** The deck itself, the pips on its top edge, and the two homes in the line over it: the lock notice's and the kit notes'. */
+    el: deck, pips, notice, kitNotes,
     update(sim) {
       const p = sim.player;
       set(shield, p.dmg.shield, p.dmg.shieldMax, true);
@@ -211,17 +218,6 @@ export function createDeck(root) {
       }
       updatePips(sim);
       updateShots(p);
-    },
-    /** The deck's box in a `w` × `h` window, `{ x, y, w, h }`, or null before it is laid out. */
-    box(w, h) {
-      if (w !== width || h !== height) [width, height, stale] = [w, h, true];
-      if (stale) {
-        stale = false;
-        const r = deck.getBoundingClientRect?.();
-        box = r && r.width > 0 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
-        if (!box) stale = true;
-      }
-      return box;
     },
     /** A consumable was used: their tiles flash. */
     used() {

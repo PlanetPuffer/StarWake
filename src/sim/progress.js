@@ -9,14 +9,15 @@ import { mergeBrood, unboughtBrood } from './brood.js';
 import { ABILITY_IDS, CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites, mergeSideDefeats } from './encounters.js';
-import { PLAYABLE_SIDES, SIDES, SIM_SIDES, standingRank } from './sides.js';
+import { PLAYABLE_SIDES, SIDES, SIDE_IDS, SIM_SIDES, standingRank } from './sides.js';
 import { rankPerks } from './ranks.js';
 import { KINDS } from './matchups.js';
 import { mergeWar, newWar } from './campaign.js';
 import { unbought } from './pilots.js';
 import { mergeHeard } from './voices/heard.js';
+import { mergeCapitals } from './capitalstate.js';
 
-export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad'];
+export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad', 'grafter'];
 
 /** The mastery points at which a ship reaches its ranks 1, 2 and 3. */
 export const RANKS = [10, 30, 60];
@@ -33,7 +34,7 @@ function perk(id, name, rule, gain, cost) {
  * Each ship: its name, role and blurb; its multipliers on flight (speed, turn, boost), hull and shield, and on its
  * primary's fire rate, range and damage; its slots (`[open at purchase, most]` of each); its signature track; its
  * traits, each a passive rule with its numbers, read through shipStats (and traitOf); its perks, two for each mastery
- * rank (see RANKS and perk); and the boss (`milestone`) that must be down before it is sold, or null. A side ship (the
+ * rank (see RANKS and perk; none on the Grafter yet); and the boss (`milestone`) that must be down before it is sold, or null. A side ship (the
  * side ships design) has a `side`, the only one that flies it (see flyable), and the `rank` with that side from which
  * it is sold; the others have neither.
  */
@@ -155,6 +156,14 @@ export const SHIPS = {
         perk('quickreload', 'Quick reload', 'A flank loads in 9 s; two shells a turret.', [['turrets.volley.reload', 'set', 9]], [['turrets.volley.shells', 'set', 2]])],
     ],
   },
+  grafter: { // the Bloom's: its tendril and stolen guns are sim/rack.js
+    name: 'Grafter', role: 'Gun thief', blurb: 'An overgrown hull that tears the guns off hurt enemies and wears them.',
+    side: 'bloom', rank: 3,
+    speed: 1, turn: 1.05, boost: 1.05, hull: 1, shield: 1, fireRate: 1, range: 1, damage: 0.75,
+    slots: { secondary: [1, 2], module: [1, 2] }, signature: 'sap', milestone: null,
+    traits: [{ id: 'tendril', name: 'Tendril', rule: 'Tears the gun off a hurt enemy close by, and wears up to three. They fire by themselves and last the run.', count: 3 }],
+    perks: [], // its three ranks come with the second PR of its design
+  },
 };
 
 /** The ships either side flies: the only ones a wingman, a squadron mate or the other side's pilots are given. */
@@ -181,6 +190,7 @@ export const TRACKS = {
   baffles: { name: 'Baffles', blurb: '+1.25 s of cloak and −1 s of its cooldown per level.', step: 1.25, cooldown: -1 },
   loaders: { name: 'Loaders', blurb: '−5% secondary recharge time per level.', step: -0.05 },
   hangar: { name: 'Hangar', blurb: '+30% drone damage per level.', step: 0.3 },
+  sap: { name: 'Sap', blurb: '+30% stolen gun damage per level.', step: 0.3 },
   mounts: { name: 'Mounts', blurb: "+30% turret damage per level, broadsides too.", step: 0.3 },
 };
 export const GUN_TRACKS = ['rate', 'range', 'damage'];
@@ -216,7 +226,7 @@ export const PRICES = {
     regrow: 900, acidspit: 1100, shed: 1300,
   },
   slot: { secondary: [600, 1400, 2200], module: [1000, 1800] }, // by the slots the ship has open: index 0 buys its second
-  ship: { interceptor: 1200, gunship: 1200, tendership: 1800, nightjar: 2200, mattock: 2600, shepherd: 3000, ironclad: 3000 },
+  ship: { interceptor: 1200, gunship: 1200, tendership: 1800, nightjar: 2200, mattock: 2600, shepherd: 3000, ironclad: 3000, grafter: 3000 },
   consumable: { repairkit: 150, shieldcell: 100, overcharge: 150, beacon: 250, decoy: 120, scanner: 120 }, // one, into the stock
 };
 
@@ -251,6 +261,8 @@ export function startingProgress(shipSeed) {
     items: { ...STARTING_ITEMS }, stock: {}, defeated: {}, elites: {}, sideDefeats: {}, // sideDefeats: of the defeats, the shared types' by side (see encounters.js)
     battlesWon: {}, // the fleet battles won, by the rival side beaten (see run.js endRun, and the Encounters tab)
     heard: '', // the lines you have heard on the radio, run by run (see voices/heard.js)
+    capitals: {}, // `{ [side]: { broken, levels } }`: the broken parts of each navy's capital you have hurt, and the levels of those you have improved (see capitalstate.js); one not here is as built
+    warsWon: {}, // `{ [side]: n }`: the wars won flying for each navy
   };
 }
 
@@ -259,14 +271,14 @@ export function startingProgress(shipSeed) {
  * the mastery your ships earned, the side you fly for with every side's standing, and the war as it stands, and what you have
  * heard on the radio, none of which was bought; the consumables in stock go with the rest, and so does what you bought your squadron's pilots
  * (their `upgrades`; experience trained stays, as their experience), and your creatures' hide and regrowth; the creatures
- * stay.
+ * stay. Every capital is whole again, with nothing improved; the wars won stay.
  */
 export function resetProgress(progress, shipSeed) {
   return {
     ...startingProgress(shipSeed), mastery: structuredClone(progress.mastery),
     side: progress.side, standing: structuredClone(progress.standing), war: unboughtWar(structuredClone(progress.war)),
     defeated: { ...progress.defeated }, elites: { ...progress.elites }, sideDefeats: structuredClone(progress.sideDefeats),
-    battlesWon: { ...progress.battlesWon }, heard: progress.heard,
+    battlesWon: { ...progress.battlesWon }, warsWon: { ...progress.warsWon }, heard: progress.heard,
     ...(progress.brood && { brood: unboughtBrood(progress.brood) }), // a Bloom pilot's creatures (see brood.js)
   };
 }
@@ -415,7 +427,7 @@ export function mergeProgress(saved, shipSeed) {
     for (const id of LEVELLED_IDS) if (isLevel(src.items[id])) items[id] = cleanLevel(src.items[id]);
   }
   const fleet = mergeFleet(src);
-  const seed = isU32(src.shipSeed) ? src.shipSeed : shipSeed;
+  const seed = isU32(src.shipSeed) ? src.shipSeed : shipSeed, war = mergeWar(src.war, seed);
   const merged = {
     credits: cleanAmount(src.credits),
     best: cleanAmount(src.best),
@@ -425,14 +437,16 @@ export function mergeProgress(saved, shipSeed) {
     mastery: mergeMastery(src.mastery),
     side: PLAYABLE_SIDES.includes(src.side) ? src.side : null,
     standing: mergeStanding(src.standing),
-    war: mergeWar(src.war, seed),
+    war,
     items,
     stock: mergeStock(src.stock),
     defeated: mergeDefeats(src.defeated),
     elites: mergeElites(src.elites),
     sideDefeats: mergeSideDefeats(src.sideDefeats),
-    battlesWon: mergeBattlesWon(src.battlesWon),
+    battlesWon: mergeSideCounts(src.battlesWon, SIM_SIDES),
     heard: mergeHeard(src.heard),
+    capitals: mergeCapitals(src.capitals),
+    warsWon: mergeWarsWon(src.warsWon, war.history),
   };
   const brood = mergeBrood(src.brood, seed); // none until a Bloom pilot has flown or picked one
   if (brood) merged.brood = brood;
@@ -440,16 +454,19 @@ export function mergeProgress(saved, shipSeed) {
   return merged;
 }
 
-/** The fleet battles won from whatever was saved: by a known side, whole counts above 0, else none. */
-function mergeBattlesWon(saved) {
-  const won = {};
-  if (!isRecord(saved)) return won;
-  for (const side of SIM_SIDES) {
+/** Counts by side from whatever was saved: those of `sides`, whole and above 0, else none. */
+function mergeSideCounts(saved, sides) {
+  const counts = {};
+  if (!isRecord(saved)) return counts;
+  for (const side of sides) {
     const n = Object.hasOwn(saved, side) ? cleanAmount(saved[side]) : 0;
-    if (n > 0) won[side] = n;
+    if (n > 0) counts[side] = n;
   }
-  return won;
+  return counts;
 }
+
+/** The wars won for each navy from whatever was saved; a save from before they were counted has those its `history` still holds. */
+const mergeWarsWon = (saved, history) => mergeSideCounts(isRecord(saved) ? saved : Object.fromEntries(SIDE_IDS.map((side) => [side, history.filter((h) => h.won && h.side === side).length])), SIDE_IDS);
 
 /**
  * A loadout per owned ship (`{ [shipId]: loadout }`, in catalogue order) from whatever was saved, each through
@@ -678,7 +695,7 @@ export function shipStats(progress, id = progress.ship) {
   const lift = (track) => 1 + gain(track);
   const trait = (traitId) => traitOf(id, traitId);
   const reach = trait('longreach')?.reach ?? 1;
-  const relay = trait('relay'), shade = trait('shade'), quartermaster = trait('quartermaster'), bay = trait('dronebay'), guns = trait('batteries');
+  const relay = trait('relay'), shade = trait('shade'), quartermaster = trait('quartermaster'), bay = trait('dronebay'), guns = trait('batteries'), tendril = trait('tendril');
   const record = {
     id, seed: progress.shipSeed, side: progress.side,
     bars: progress.war?.beaten?.length ?? 0, // the nemeses you have finished, a bar each on the hull (story.js; see playerlook.js)
@@ -714,6 +731,8 @@ export function shipStats(progress, id = progress.ship) {
     // The flank turrets (sim/batteries.js), no gun track raising them: `damage` of a slug and a shell, `bore` a slug's alone,
     // `arc` the degrees they stop short of your nose and tail, `traverse` degrees a second, and each flank's volley.
     turrets: guns ? { count: guns.count, damage: lift('mounts'), bore: 1, rate: 1, arc: 20, traverse: 120, volley: { shells: 3, reload: 15 } } : null,
+    // The stolen guns (sim/rack.js), no gun track raising them: how many it wears, and their `damage` (Sap).
+    rack: tendril ? { count: tendril.count, damage: lift('sap') } : null,
   };
   for (const p of chosenPerks(progress, id)) for (const edit of [...p.gain, ...p.cost]) applyEdit(record, edit);
   if (progress.side) for (const edit of SIDES[progress.side].refit) applyEdit(record, edit);

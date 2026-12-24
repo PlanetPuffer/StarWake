@@ -1773,9 +1773,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Capital raid PR 2 (the scramble)
 
-- A raid's marks allocate a few arrays and closures a frame (`raidMarks`, `stepsOf`, `markKeepOuts`, `layoutMarks`).
-- The marks' keep-out boxes are estimates of where the HUD's words stand; only the goal line, steps and card are held to
-  the real styles (`tests/capitalraidlayout.test.js`).
+- A raid's marks allocate a few arrays and closures a frame (`raidMarks`, `stepsOf`, `layoutMarks`).
 
 ## City life (city look PR 2), deferred from review
 
@@ -2118,7 +2116,12 @@ it), and add new deferred findings here in the PR that defers them.
 - `docs/mockups/ship-looks/` (and the enemy and Switchblade mockups that import it) still draws with its own copy of the
   kit, which now lives in `src/gen/shipkit/` and `src/render/kit*.js`. Point them at the game's once no build is editing them.
 - A part's `pose` returns a new turn and slide every frame. With step 3, measure what nine ships' worth costs the frame
-  loop, and have poses write into given arrays if it shows.
+  loop, and have poses write into given arrays if it shows. Measured at step 3: about 1 to 3 KB a kit ship a frame; `gpuframe` and `heat` showed no cost.
+
+## Kit ships (ship looks step 3)
+
+- A wreck is cut with the ship's parts at rest: an Ironclad's turned turrets snap back as it breaks up.
+- A build slice can run to about 15 ms against the 3 ms a frame gives (`kitbuild.js` `build`): finer yields inside `arm()`, the hardware and the first creases.
 
 ## Sound: weapons and hits (`sound-weapons`)
 
@@ -2139,7 +2142,32 @@ it), and add new deferred findings here in the PR that defers them.
   You are pushed out unhurt in half a second. Older than the wreck; `roomAt` should count those hulls, before step 4 turns it on.
 - **A beacon's wing and called fighters** arrive 60 behind you with no look at what is there: the same.
 
-## The flight deck (hud-deck)
+## Arrows, labels and warnings (hud-warnings)
 
-- With the fullest kit (more than any ship carries today) the comms can meet the deck and its line in windows outside
-  the three required sizes, such as 1280×1024 and 1600×1200.
+- The log still measures itself when a line joins or leaves it (`fit` in `src/ui/hud.js`, as it always has), which makes the
+  browser lay the page out within that one frame. It could go by the measured panels once step 3 redraws the log.
+- The names over ships stay 11 and 12 px on a 2K monitor, where the panels' words grow to 15. If they read small there,
+  scale them, and the widths `src/ui/hud.js` reckons them at (`LABEL_CHAR`), with the window as the panels are.
+- With reduced motion asked for, the battle bars' blink when a part is lost, their broadside's change and the ion storm's
+  crawl still run (`src/index.template.html`): for step 3, which redraws the top of the screen.
+- In a window much taller than it is wide (1200×1600) the fullest deck covers the radar. No screen the owner names is one.
+
+## New clouds and signs of war (planet-clouds)
+
+- `npm run gpuframe -- --scenes clouds,smoke,rocky,city --html before=…,after=…` once on a quiet machine: the figures in the
+  spec were taken beside other builds. No heat run was made.
+- From inside a cloud over a desert, a wall of dust or a tornado further off keeps its clear-air haze (`storm.js` sets `uFog`
+  before `surface.js` closes the fog), so it can stand out where the ground beside it is lost.
+- From above the clouds, see-through things under one (a city's lamps, a wall of dust) are drawn over it: the clouds are one
+  draw and cannot be sorted among them.
+- On Low the ground's far edge shows as a line against the sky, on lava most of all, as it did before: the clear fog is laid
+  on unfilmed while the sky is filmed. `filmed` (`fog.js`) on the clear fog's colour there would join them, a change to how
+  every planet looks on Low.
+
+## The capital's improvements (`capital-tab-two`)
+
+- **Bought orders take a flying pilot far over the battle's limits**, on any ship: an average one wins 84 to 89% with three
+  (64% with none, the limit 62%), a weak one 52 to 61%. `tests/battlemodel.test.js` holds battles without orders only.
+- Bays improved twice sell three orders for under half of what the battle pays from sector 11, at the highest rank's discount
+  (0.41 at sector 16; `tests/battleorders.test.js`), against the hangar command design's §4.3.
+- An improved ship has 19 to 20% more triangles at low quality: its landing decks and gantries could be plainer there.

@@ -8,6 +8,7 @@ import {
   slotAnchors, stepVariant, tabStep, variantBar, viewAfter,
   shipChoices, shipSheet,
 } from '../src/ui/dockmodel.js';
+import { KIT_DESIGNS } from '../src/gen/shipkit/fit.js';
 import { shopCategories } from '../src/ui/hangar.js';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { ENCOUNTER_PAGES, pageOf } from '../src/sim/encounterpages.js';
@@ -64,14 +65,15 @@ test('a shop card keeps the focus when its button changes what it does', () => {
   assert.notEqual(focusKey({ act: 'launch' }), focusKey({ act: 'resume' }));
 });
 
-test('the shop is closed mid-run; the encounters and the war never close', () => {
+test('the shop and the capital are closed mid-run; the encounters and the war never close', () => {
   assert.deepEqual(dockTabs({ midRun: false }), [
     { id: 'shop', label: 'Shop', disabled: false },
     { id: 'loadout', label: 'Loadout', disabled: false },
+    { id: 'capital', label: 'Capital', disabled: false },
     { id: 'encounters', label: 'Encounters', disabled: false },
     { id: 'war', label: 'War', disabled: false },
   ]);
-  assert.deepEqual(dockTabs({ midRun: true }).map((t) => [t.id, t.disabled]), [['shop', true], ['loadout', false], ['encounters', false], ['war', false]]);
+  assert.deepEqual(dockTabs({ midRun: true }).map((t) => [t.id, t.disabled]), [['shop', true], ['loadout', false], ['capital', true], ['encounters', false], ['war', false]]);
 });
 
 test('the tab keys step through the open tabs, Home and End to the ends, and skip the closed shop', () => {
@@ -169,6 +171,7 @@ test('every open slot has an anchor on its own hardware', () => {
     for (const [slot, at] of Object.entries(a)) assert.ok(at.length === 3 && at.every(Number.isFinite), `${id} ${slot}`);
     assert.ok(a['module-1'][0] < 0 && a['module-2'][0] > 0, `${id}: modules on the wrong sides`);
     assert.ok(a['secondary-2'][1] > a['secondary-1'][1], `${id}: the spine slot is not above the wing slot`);
+    if (KIT_DESIGNS.includes(id)) continue; // drawn from the kit, whose seats are its labels' places (kitgame.test.js)
     const onBarrel = plan.parts.some((p) => (p.kind === 'gun' || p.kind === 'hw-gun') && Math.hypot(p.pos[0] - a.primary[0], p.pos[1] - a.primary[1]) < 0.3);
     assert.ok(onBarrel, `${id}: the primary's label points at no gun`); // in line with a barrel, seen from ahead
     const shield = plan.parts.filter((p) => p.slot === 'shield');

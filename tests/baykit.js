@@ -22,11 +22,11 @@ export function shipAt(side, rank, seed = 7) {
   return shipStats({ ...start, side, standing: points ? { ...start.standing, [side]: { points } } : start.standing });
 }
 
-/** A squadron defence with your capital, `wing` places, `mates` of your squadron (or `squad`, the pilots themselves) and `hires` to hire, you in `ship`, invincible; its waves held off while `calm`. */
-export function squadron({ side = 'compact', wing = 2, mates = 0, rank = 3, seed = 2, sector = 8, calm = true, hires = [], squad = matesAt(side, 'regular', mates, seed), ship = shipAt(side, rank, seed) } = {}) {
+/** A squadron defence with your capital, `wing` places, `mates` of your squadron (or `squad`, the pilots themselves) and `hires` to hire, you in `ship`, invincible; its waves held off while `calm`; `broken`, the parts of your capital that are, `levels` those improved. */
+export function squadron({ side = 'compact', wing = 2, mates = 0, rank = 3, seed = 2, sector = 8, calm = true, hires = [], broken = [], levels = {}, squad = matesAt(side, 'regular', mates, seed), ship = shipAt(side, rank, seed) } = {}) {
   const mix = { kind: 'squadron', role: 'defence', wing, capital: DESIGN[side] };
   const run0 = {
-    ...createRun(seed, [], 'wayfarer', side, {}, 0, [], squad, '', null, null, hires),
+    ...createRun(seed, [], 'wayfarer', side, {}, 0, [], squad, '', null, null, hires, { broken, levels }),
     sector, planet: false, twist: null, territory: { kind: 'yours', sides: [HELD[side]] }, mix,
   };
   const sim = createSim({ ...sectorOptions(run0), ship }); // seed 2's card brings its wing plain
@@ -37,9 +37,9 @@ export function squadron({ side = 'compact', wing = 2, mates = 0, rank = 3, seed
   return sim;
 }
 
-/** A fleet battle flown past its opening, `mates` of your squadron with you, you invincible. */
-export function battle({ side = 'compact', mates = 0, rank = 3, number = 8, seed = 3, hires = [], repairs } = {}) {
-  const sim = launched(battleSector({ side, rival: HELD[side], rank, number, seed, squadron: matesAt(side, 'regular', mates, 8), hires, repairs }));
+/** A fleet battle flown past its opening, `mates` of your squadron with you, you invincible, `broken` parts of your capital so and `levels` improved. */
+export function battle({ side = 'compact', mates = 0, rank = 3, number = 8, seed = 3, hires = [], repairs, broken, levels } = {}) {
+  const sim = launched(battleSector({ broken, levels, side, rival: HELD[side], rank, number, seed, squadron: matesAt(side, 'regular', mates, 8), hires, repairs }));
   sim.drainEvents();
   return sim;
 }

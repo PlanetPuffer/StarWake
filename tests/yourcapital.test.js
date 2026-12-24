@@ -9,7 +9,8 @@ import { CAPITAL_FIELD, MAX_FIELD_ROOM, SOLO, SQUADRON_FIELD, WING_ROOM, drawMix
 import { CAPITALS } from '../src/sim/capitalraid.js';
 import { isObjective } from '../src/sim/objectives.js';
 import { isBattle } from '../src/sim/battleroute.js';
-import { YOUR_CAPITAL_ODDS, capitalOf, yourCapital } from '../src/sim/yourcapital.js';
+import { YOUR_CAPITAL_ODDS } from '../src/sim/capitalstate.js';
+import { capitalOf, yourCapital } from '../src/sim/yourcapital.js';
 import { cardLines } from '../src/ui/routemodel.js';
 
 const DEFENCE = Object.freeze({ kind: 'squadron', role: 'defence', wing: 3 });

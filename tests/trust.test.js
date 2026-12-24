@@ -52,7 +52,7 @@ test('a saved trust comes back, junk does not, and a save from before it reads u
   assert.equal(mergePilot({ ...p, trust: 40 }, 'compact').trust, 3);
   for (const trust of [undefined, 0, -1, 1.5, 'x', null]) assert.ok(!('trust' in mergePilot({ ...p, trust }, 'compact')), String(trust));
   const saved = JSON.parse(readFileSync(new URL('./fixtures/save-before-memory.json', import.meta.url)));
-  assert.deepEqual(JSON.parse(JSON.stringify(mergeProgress(structuredClone(saved), 11))), saved);
+  assert.deepEqual(JSON.parse(JSON.stringify(mergeProgress(structuredClone(saved), 11))), { ...saved, capitals: {}, warsWon: { compact: 1 } }); // every capital whole, and the war its history holds, from before those were kept
 });
 
 test('it launches with them, is kept for the next sector, and goes down to a planet and back with what was used up', () => {

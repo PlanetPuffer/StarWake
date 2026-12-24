@@ -22,6 +22,7 @@ import { BROOD_STAKES, broodFile, broodUpgrades } from './broodmodel.js';
 import { CONSUMABLE_IDS, ITEMS, itemFor } from '../sim/arsenal.js';
 import { keyText } from '../input/bindings.js';
 import { armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
+import { shipIn } from '../sim/capitalstate.js';
 import { SIDES } from '../sim/sides.js';
 import { AUTOSAVE_ID, MAX_NAME } from '../platform/savefmt.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
@@ -31,6 +32,7 @@ import { entrySide, pageOf } from '../sim/encounterpages.js';
 import { playerLook } from '../gen/playerlook.js';
 import { createPreview } from '../render/preview.js';
 import { createShowView } from '../render/show.js';
+import { VIEWS, createCapitalView } from '../render/capitalview.js';
 import { encounterVariants } from '../sim/encountervariants.js';
 import { rankTrack, shopCategories, sideBadge, switchCards } from './hangar.js';
 import { SLOTTED, consumableSlots, loadoutRows, pickLoadout, row as itemRow } from './loadout.js';
@@ -39,6 +41,7 @@ import {
   masteryPanel, pinLayout, shipChoices, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
 } from './dockmodel.js';
 import { scoreText } from './hud.js';
+import { capitalTab } from './capitalmodel.js';
 import { dossier, pilotShown, pilotTiles, rosterTiles, shownPilot } from './pilotsmodel.js';
 import { MATE_STAKES, mateUpgrades, squadPicker, warPages } from './squadmodel.js';
 import { warTabView } from './frontmapmodel.js';
@@ -141,9 +144,10 @@ function drawSheet(parent, sheet, compact, pick = null) {
 /**
  * Ship `ship`'s mastery panel (see dockmodel.js masteryPanel) into `parent`, its toggles told apart from another
  * copy's by `where`: the bar toward the next rank with its line, then each rank with its two perks as toggles, the
- * chosen one pressed, a rank not reached greyed with the mastery it comes at.
+ * chosen one pressed, a rank not reached greyed with the mastery it comes at. Nothing for a ship with no perks.
  */
 function drawMastery(parent, panel, ship, where) {
+  if (!panel.ranks.length) return; // a ship with no perks yet has no ranks to show
   const box = el('div', 'mastery', parent);
   el('div', 'mastery-head', box, 'Mastery');
   const bar = el('div', 'mastery-bar', box);
@@ -175,7 +179,7 @@ function drawMastery(parent, panel, ship, where) {
  * in another slot is kept; `draft` shows it armed. `onLaunch()` starts a run and `onResume()` flies on mid-run (aboard,
  * back to the bay). `rate(idle)` is the frames a second its preview draws at (see preview.js). Esc is main.js's: mid-run it goes back to the pause screen, or aboard to the bay.
  */
-export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onReset, onLaunch, onResume, onLoadout, rate, saves = null }) {
+export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onFix = () => {}, onImprove = () => {}, onReset, onLaunch, onResume, onLoadout, rate, saves = null }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
   let aboard = false;    // mid-run, landed on your capital: a pick is a refit at once, and the consumable kinds are open
   let inMaw = false;     // …and that capital the Hive-ark, whose maw the way back is named for
@@ -214,6 +218,9 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
   let warPick = null;    // the War tab's chosen pilot (`pilot:<id>`), whose dossier it draws under the rosters, or null
   let warSlid = false;   // whether the War tab's line has slid from where it stood since the dock opened
   let warPage = 'front'; // the War tab's page shown (see squadmodel.js warPages)
+  let capital = null;    // the Capital tab as this redraw has it (see capitalmodel.js capitalTab)
+  let capitalPick = null; // its chosen part (an id), or null: the first broken
+  let capitalShown = null; // the view of the ship it plays (see capitalview.js), while shownKey says it is played
   let squadPick = null;  // the Squadron page's chosen pilot (an id), whose detail it draws beside the rows; null: the first picked
 
   // The frame is built once; the tabs, body and foot are redrawn on each change, keeping scroll and focus.
@@ -639,7 +646,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
   function drawRankDetail(r) {
     el('h3', 'shop-detail-name', detailBox, `${r.title} · ${r.at} standing`);
     el('span', 'card-level', detailBox, r.earned ? 'Earned' : 'Not yet');
-    for (const p of r.perks) el('p', 'card-blurb', detailBox, p.coming ? `${p.text} Coming with ${p.coming}.` : p.text);
+    for (const text of r.perks) el('p', 'card-blurb', detailBox, text);
     if (r.unlocks.length) el('span', 'card-effect', detailBox, `Unlocks ${r.unlocks.join(', ')}`);
   }
 
@@ -1108,6 +1115,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
         : 'Pick your ship, or a slot on it, to change it. Buy and level up in the Shop.');
     drawSheet(el('div', 'dock-band', mainCol), shipSheet(progress, flown), true, ships && { pressed: selected.group === 'ship' });
     const blueprint = el('div', 'dock-blueprint', mainCol);
+    blueprint.dataset.preview = '';
     svg('svg', blueprint, { class: 'dock-leads', 'aria-hidden': 'true' });
     if (unavailable()) el('p', 'dock-blueprint-note', blueprint, unavailable());
     pins = blueprintSlots(draft, look.plan, tuning, ship).map((s) => {
@@ -1121,6 +1129,88 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     if (selected.group === 'ship') drawShips(sideCol, ships);
     else if (selected.group === 'consumable') drawKind(sideCol, kinds[selected.index]);
     else drawSlot(sideCol, rows.find((r) => r.group === selected.group && r.slot === selected.index));
+  }
+
+  /**
+   * The Capital tab's ship in the preview, with what is broken of it burning and what is improved built on it: a fix goes
+   * out on the ship shown, and anything else is a new view of it.
+   */
+  function updateCapital() {
+    capital = capitalTab(progress, capitalPick);
+    const { broken, levels } = shipIn(progress.capitals, progress.side), { design } = capital;
+    const key = JSON.stringify(['capital', design, levels]);
+    if (key === shownKey && (!design || preview.status !== 'ready' || capitalShown.mend(broken))) return;
+    shownKey = key;
+    if (design) preview.play((compile) => (capitalShown = createCapitalView({ design, broken, levels, compile })));
+    else preview.clear();
+  }
+
+  /** A button that does `act` ('fix' or 'improve') to `part` ('all': everything broken) for its price (see capitalTab), called `label`; `locked`, not yet. */
+  function capButton(parent, label, act, part, { price, afford, locked = false }) {
+    const b = button(parent, 'cap-buy', `${label} ${scoreText(price)}`, { act, part }, { disabled: locked });
+    if (!locked && !afford) {
+      fallShort(b);
+      b.title = 'Not enough credits';
+    }
+    return b;
+  }
+
+  /** The Capital tab: your side's ship filling it, its parts' names round it, and the chosen one's line with its fix. */
+  function drawCapital() {
+    const lay = el('div', 'cap', body), m = capital;
+    if (!m.design) {
+      const none = el('div', 'cap-none', lay);
+      el('p', null, none, m.note);
+      button(none, null, 'Choose a side', { act: 'switch' }).setAttribute('aria-haspopup', 'dialog');
+      return;
+    }
+    const view = el('div', 'cap-stage', lay);
+    view.dataset.preview = '';
+    svg('svg', view, { class: 'cap-leads', 'aria-hidden': 'true' });
+    if (unavailable()) el('p', 'dock-blueprint-note', view, unavailable());
+    const title = el('div', 'cap-title', view);
+    el('h3', null, title, m.name);
+    if (m.sub ?? m.note) el('p', null, title, m.sub ?? m.note);
+    if (!m.parts) return;
+    if (m.fixAll) capButton(view, 'Fix all', 'fix', 'all', m.fixAll).classList.add('all');
+    const names = el('div', 'cap-parts', lay);
+    for (const p of m.parts) {
+      const b = button(names, `cap-part ${p.id}${p.broken ? ' broken' : ''}`, '', { act: 'capital-part', part: p.id }, { pressed: p.id === m.chosen.id });
+      el('strong', null, b, p.name);
+      el('span', null, b, p.state);
+      if (p.most > 0) {
+        const bars = el('i', 'cap-levels', b); // the word says it too
+        bars.setAttribute('aria-hidden', 'true');
+        for (let n = 1; n <= p.most; n++) el('i', n <= p.level ? 'on' : '', bars);
+      }
+      if (p.id === m.chosen.id) b.setAttribute('aria-describedby', 'cap-line'); // read out with it as the redraw gives it the focus back
+    }
+    const told = el('div', 'cap-told', lay);
+    el('h4', null, told, m.chosen.name);
+    const line = el('p', null, told, m.chosen.line);
+    line.id = 'cap-line';
+    if (m.chosen.then) el('small', null, line, m.chosen.then);
+    if (m.chosen.fix) capButton(told, 'Fix', 'fix', m.chosen.id, m.chosen.fix);
+    if (m.chosen.improve) capButton(told, 'Improve', 'improve', m.chosen.id, m.chosen.improve);
+  }
+
+  /** A mark at each part's place on the ship, with a line to it from its name where the names lie round it (a phone has them under it). */
+  function placeParts() {
+    const lay = body.querySelector('.cap'), leads = lay?.querySelector('.cap-leads');
+    if (!leads || !capital.parts) return;
+    leads.replaceChildren();
+    const { at } = VIEWS[capital.design], frame = leads.getBoundingClientRect();
+    preview.project(capital.parts.map((p) => at[p.id])).forEach((to, i) => {
+      const p = capital.parts[i], b = lay.querySelector(`.cap-part.${p.id}`).getBoundingClientRect();
+      if (!to) return;
+      const [x, y] = to, cls = `${p.broken ? 'broken' : ''}${p.id === capital.chosen.id ? ' on' : ''}`;
+      svg('circle', leads, { cx: x, cy: y, r: 5, class: cls });
+      if (b.top >= frame.bottom) return;
+      const above = b.bottom - frame.top < y;
+      const x0 = Math.min(Math.max(x, b.left - frame.left + 12), b.right - frame.left - 12), y0 = above ? b.bottom - frame.top : b.top - frame.top;
+      const turn = above ? Math.min(y, y0 + 18) : Math.max(y, y0 - 18); // straight off its name, then across to its place
+      svg('polyline', leads, { points: `${x0},${y0} ${x0},${turn} ${x},${y}`, class: cls });
+    });
   }
 
   /** Pin the blueprint's labels where pinLayout puts them, with a lead line from each to its hardware. */
@@ -1150,16 +1240,19 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     if (!preview?.canvas.parentElement || root.hidden) return;
     preview.resize(preview.canvas.clientWidth, preview.canvas.clientHeight);
     if (tab === 'loadout') placePins();
+    if (tab === 'capital') placeParts();
   }
 
   /**
-   * Each tab: what it draws in the body, whether the preview is in the side pane (else in the body's blueprint), how
-   * the preview draws, what it shows (your ship, or the chosen entry), and what it is called when it can't draw.
+   * Each tab: what it draws in the body, whether the preview is in the side pane (else in the body, where it is marked
+   * `data-preview`), how the preview draws, what it shows (your ship, the chosen entry, or your capital), and what it is
+   * called when it can't draw.
    */
   const TABS = {
     shop: { draw: drawShop, pane: true, view: 'turn', update: updateLook, subject: 'Ship view' },
     loadout: { draw: drawLoadout, pane: false, view: 'blueprint', update: updateLook, subject: 'Ship view' },
     encounters: { draw: drawEncounters, pane: true, view: 'turn', update: updateShow, subject: 'Encounter view' },
+    capital: { draw: drawCapital, pane: false, view: 'turn', update: updateCapital, subject: 'Ship view' },
     war: { draw: drawWar, pane: false, view: null, update: () => {}, subject: 'Front map' }, // its map is SVG: no preview
   };
 
@@ -1170,18 +1263,17 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
   }
 
   /**
-   * Put the preview in this tab's box, turning in the side pane or drawn in the Loadout tab's blueprint; a tab with
-   * no preview (the War tab) takes it out and stops it.
+   * Put the preview in this tab's box, in the side pane or in the body; with none (the War tab, or no capital ship) it is
+   * taken out and stopped.
    */
   function placePreview() {
-    const t = TABS[tab];
-    if (!t.view) {
+    const host = TABS[tab].pane ? stage : body.querySelector('[data-preview]');
+    if (!host) {
       sizes.disconnect();
       preview.canvas.remove();
       preview.stop();
       return;
     }
-    const host = t.pane ? stage : body.querySelector('.dock-blueprint');
     host.prepend(preview.canvas);
     sizes.disconnect();
     sizes.observe(host);
@@ -1364,6 +1456,22 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
         warPick = d.id;
         render();
         break;
+      case 'capital-part':
+        capitalPick = d.part;
+        render();
+        break;
+      case 'fix':
+        if (d.part !== 'all') capitalPick = d.part; // the one fixed stays chosen, and takes the focus its button had
+        refocus = `.cap-part.${d.part === 'all' ? capital.chosen.id : d.part}`;
+        onFix(d.part);
+        if (refocus) render(); // no refresh came: nothing was fixed
+        break;
+      case 'improve':
+        capitalPick = d.part; // likewise
+        refocus = `.cap-part.${d.part}`;
+        onImprove(d.part);
+        if (refocus) render();
+        break;
       case 'page':
         page = d.page;
         render(); // the entry chosen stays in the pane, but on a Pilots page, which shows a pilot (see pilotOnShow)
@@ -1492,6 +1600,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       savesOpen = false;
       savesBusy = false;
       warSlid = false;
+      capitalPick = null;
       selected = { group: 'primary', index: 0 };
       preview ??= createPreview({ rate, onChange: () => { if (!root.hidden) render(); } }); // a lost or restored context redraws the notes and labels
       root.hidden = false; // shown before drawing, so the preview has a size
@@ -1528,6 +1637,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       clock.hidden = true;
       preview?.stop();
       preview?.clear(); // a show is disposed of, not left waiting; the next open draws afresh
+      capitalShown = null;
       shownKey = '';
       sizes.disconnect();
     },

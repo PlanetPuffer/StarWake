@@ -6,6 +6,7 @@ import { RANK_TITLES, SIDES, SIDE_IDS, STANDING_RANKS } from '../sim/sides.js';
 import { markKey } from './sidemarks.js';
 import { scoreText, signedText } from './hud.js';
 import { lineText } from './warmodel.js';
+import { capitalLine } from './capitalmodel.js';
 
 /** The wake has a mark for each sector passed: smaller past WAKE_MANY sectors, at most WAKE_MAX (the last ringed). */
 export const WAKE_MANY = 18;
@@ -204,8 +205,9 @@ function detailsOf(s, news) {
   return sections;
 }
 
-/** The run-over screen for summary `s` (see run.js endRun and mergeSummary). */
-export function summaryModel(s) {
+/** The run-over screen for the run's `summary` (see run.js endRun and mergeSummary). A ship with no perks yet keeps its mastery unsaid. */
+export function summaryModel(summary) {
+  const s = { ...summary, mastery: summary.mastery.filter((m) => SHIPS[m.ship].perks.length > 0) };
   const news = pilotNews(s.war);
   return {
     wake: { passed: Math.min(s.sector, WAKE_MAX) - 1, many: s.sector > WAKE_MANY },
@@ -213,6 +215,7 @@ export function summaryModel(s) {
     hero: hero(s),
     kills: s.kills,
     credits: s.credits,
+    capital: capitalLine(s.capital), // what is broken of your capital ship, or null
     word: wordOf(s),
     brought: [rankPart(s.standing), masteryPart(s.mastery), frontPart(s.war)].filter(Boolean),
     crew: crewCards(s.war?.squadron ?? []),

@@ -3,6 +3,7 @@
 // its hull), how its allies come and go, and when your Bastion's bay doors stand open. The world flies it (see world.js); the run draws the cards (see run.js).
 // Pure: every draw is from the stream it is handed.
 import { RAIDED } from './capitalraid.js';
+import { YOUR_CAPITAL_ODDS } from './capitalstate.js';
 import { hullGap, nearHull } from './boss.js';
 import { arriving } from './hyperspace.js';
 import { hostile } from './sides.js';
@@ -10,22 +11,15 @@ import { MAX_WING } from './wing.js';
 import { isSquadron } from './sectormix.js';
 
 /**
- * A squadron card holds your side's capital with these odds, by its role: a defence of your own space more often than
- * an attack into the rival's (it holds your line; an attack goes out ahead of it). With the line in the middle about
- * 72% of squadron sectors (the hangar command design, §5: the bay is the one place for orders).
- */
-export const YOUR_CAPITAL_ODDS = Object.freeze({ defence: 0.85, attack: 0.6 });
-
-/**
  * Whether a route card of `mix` (see sectormix.js) for a pilot of `side` holds your side's capital, and whose: its
  * design (see capitalraid.js RAIDED: a Bloom pilot's is the Hive-ark), or null. Only a squadron's, never a planet's (a planet sector's legs are
- * separate sims, and its space leg is one wave), only for a side with a capital, with YOUR_CAPITAL_ODDS of its role,
- * from `rng`, always one draw, so one card's never shifts another's.
+ * separate sims, and its space leg is one wave), only for a side with a capital, with the `odds` of its role (as it
+ * stands: capitalstate.js; null while it is lost to the run), from `rng`, always one draw, so one card's never shifts another's.
  */
-export function yourCapital(rng, { side, mix, planet }) {
+export function yourCapital(rng, { side, mix, planet, odds = YOUR_CAPITAL_ODDS }) {
   const roll = rng.next();
-  if (!isSquadron(mix) || planet || !RAIDED[side]) return null;
-  return roll < YOUR_CAPITAL_ODDS[mix.role] ? RAIDED[side] : null;
+  if (!isSquadron(mix) || planet || !RAIDED[side] || !odds) return null;
+  return roll < odds[mix.role] ? RAIDED[side] : null;
 }
 
 /** Your capital lies broadside this far ahead of you as the sector opens, already there: it holds the line you jump to. */
@@ -74,7 +68,7 @@ export const capitalOf = (mix) => (isSquadron(mix) ? mix.capital ?? null : null)
 
 /** The call for every hurt ship takes each under this share of its hull (the hangar command design, §2). */
 export const CALL_HOME = 0.7;
-/** A repair aboard with the crews hurried (in place of capitalraid.js REPAIR_TIME). */
+/** A repair aboard with the crews hurried, or its bays improved (in place of capitalraid.js REPAIR_TIME). */
 export const HURRIED_REPAIR = 4;
 
 /** The bay lists so many of your wing: a whole one, and a downed pilot's pod. */

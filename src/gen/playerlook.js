@@ -89,7 +89,8 @@ export function playerLook(ship, loadout) {
   const built = planShip(rng, ship.id, null, ship.turrets ? { ...loadout, turrets: ship.turrets } : loadout); // the Ironclad's mounts are its turrets'
   const { dress } = ship.perks;
   if (dress) markHull(built, createRng(ship.seed).fork('marking'));
-  const plan = ship.side === 'bloom' ? overgrow(built, createRng(ship.seed).fork('overgrowth')) : built;
+  if (built.fitted) built.fitted.extra = ship.secondaries?.charges ?? 0; // Deep racks' rounds, or the fewer of Spare parts
+  const plan = ship.side === 'bloom' && ship.id !== 'grafter' ? overgrow(built, createRng(ship.seed).fork('overgrowth')) : built;
   if (ship.bars > 0) tally(plan, ship.bars);
   return { plan, palette: wornPalette(rng, ship.side, false, dress) };
 }

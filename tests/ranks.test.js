@@ -1,8 +1,9 @@
 // Rank perks (the rank perks design): one table of what each titled rank brings while you fly for its side, the
-// parts built now live, the parts waiting on a system listed as coming, and the ship record carrying them.
+// and the ship record carrying them.
+import { WHOLE_PERKS } from '../src/sim/capitalstate.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALLY_ELITE_LIFT, NO_PERKS, RANKS, SYSTEMS, comingWith, rankPerks } from '../src/sim/ranks.js';
+import { ALLY_ELITE_LIFT, NO_PERKS, RANKS, rankPerks } from '../src/sim/ranks.js';
 import { eliteOdds, planWing } from '../src/sim/wing.js';
 import { createRng } from '../src/core/rng.js';
 import { createSim } from '../src/sim/world.js';
@@ -27,21 +28,17 @@ test('one row a rank, 1 to 10, with its title, threshold and a perk of one or mo
     assert.ok(r.parts.length > 0, `rank ${r.rank}`);
     for (const p of r.parts) {
       assert.ok(typeof p.text === 'string' && p.text.length > 10, `rank ${r.rank}`);
-      assert.ok(p.needs === null || Object.hasOwn(SYSTEMS, p.needs), `rank ${r.rank}: ${p.needs}`);
       assert.ok(Object.keys(p.effect).length > 0, `rank ${r.rank}`);
     }
   });
 });
 
-test("the parts built now: ranks 1 to 7, and the fleet battle's and the squadron's at 8, 9 and 10; only the rivals' waits", () => {
-  const live = RANKS.flatMap((r) => r.parts.filter((p) => comingWith(p) === null).map((p) => `${r.rank}:${Object.keys(p.effect).join()}`));
-  assert.deepEqual(live, ['1:allyElites', '2:aboard', '3:squadSlots', '4:recovery,rookies', '5:aboard', '5:changeFee', '6:squadTier', '6:dress', '7:routeExtra', '8:extraSquads', '9:squadSlots', '9:bomberHull', '10:mates', '10:squadLeader']);
-  for (const r of RANKS) for (const p of r.parts) if (comingWith(p)) assert.equal(SYSTEMS[p.needs].built, false);
-  assert.equal(comingWith(RANKS[2].parts[0]), null, 'the squadron is built');
-  assert.equal(comingWith(RANKS[9].parts[2]), 'rival pilots');
+test("what each part of each rank sets", () => {
+  const set = RANKS.flatMap((r) => r.parts.map((p) => `${r.rank}:${Object.keys(p.effect).join()}`));
+  assert.deepEqual(set, ['1:allyElites', '2:aboard', '3:squadSlots', '4:recovery,rookies', '5:aboard', '5:changeFee', '6:squadTier', '6:dress', '7:routeExtra', '8:extraSquads', '9:squadSlots', '9:bomberHull', '10:mates', '10:squadLeader', '10:known']);
 });
 
-test('a rank brings every live perk up to it; a later value replaces an earlier one; none before rank 1', () => {
+test('a rank brings every perk up to it; a later value replaces an earlier one; none before rank 1', () => {
   assert.deepEqual(rankPerks(0), NO_PERKS);
   assert.ok(rankPerks(1).allyElites > 0);
   assert.equal(rankPerks(1).aboard, 0);
@@ -66,12 +63,8 @@ test('a rank brings every live perk up to it; a later value replaces an earlier 
   for (const [rank, slots] of [[0, 2], [2, 2], [3, 3], [8, 3], [9, 4], [10, 4]]) assert.equal(rankPerks(rank).squadSlots, slots, `rank ${rank}'s squadron slots`);
   assert.equal(rankPerks(9).mates, 'rookie', 'below Grand Marshal a mate flies at their own tier');
   assert.equal(rankPerks(10).mates, 'veteran');
-  assert.ok(!Object.hasOwn(rankPerks(10), 'known'), 'the rivals wait');
-});
-
-test('a waiting part brings nothing until its system is built', () => {
-  const keys = new Set(RANKS.flatMap((r) => r.parts.filter((p) => comingWith(p)).flatMap((p) => Object.keys(p.effect))));
-  for (const k of keys) assert.ok(!Object.hasOwn(rankPerks(10), k), k);
+  assert.equal(rankPerks(9).known, false);
+  assert.equal(rankPerks(10).known, true, 'rivals speak of a Grand Marshal\'s rank');
 });
 
 test('no perk touches your own ship: no part edits its damage, hull or shield', () => {
@@ -168,7 +161,7 @@ test("a squadron's wing and a beacon's roll at your rank's odds flying for your 
 // ---- Ranks 2 and 5: costs aboard ----
 
 test('Sergeant takes 10% off repair and rearm aboard, Major 20% in all', () => {
-  const sim = (points) => ({ sector: 5, landings: 2, ship: shipStats(flying('compact', points)), player: { dmg: { hullMax: 120 } } });
+  const sim = (points) => ({ sector: 5, landings: 2, yours: WHOLE_PERKS, ship: shipStats(flying('compact', points)), player: { dmg: { hullMax: 120 } } });
   const factor = landingFactor(5, 2);
   for (const [points, off] of [[0, 0], [10, 0], [30, 0.1], [149, 0.1], [150, 0.2], [400, 0.2]]) {
     assert.equal(rearmPrice(sim(points)), Math.round(REARM_PRICE * factor * (1 - off)), `${points}`);

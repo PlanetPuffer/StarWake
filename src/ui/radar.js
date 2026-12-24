@@ -59,7 +59,8 @@ const node = (tag, attrs, parent) => {
 /**
  * The radar, built at the start of `parent`: `update(blips, count, sides, yours, links, linkCount)` draws the model's
  * first `count` blips, the legend of `sides` (sidesPresent's mask) for a pilot of side `yours`, and the first
- * `linkCount` of `links` (radarLinks').
+ * `linkCount` of `links` (radarLinks'); `place(p)` the band of a space event (radarPlace's; null for none), dashed at its
+ * edges while it is coming, filled once it is there.
  */
 export function createRadar(parent) {
   const box = document.createElementNS(HTML_NS, 'div');
@@ -71,6 +72,8 @@ export function createRadar(parent) {
   node('path', { class: 'radar-ring', d: `M0 ${-RIM}V${RIM}M${-RIM} 0H${RIM}` }, root);
   node('path', { class: 'radar-ship', d: 'M0 -8L6 6.5L0 3.5L-6 6.5Z' }, root);
   node('circle', { r: RIM }, node('clipPath', { id: 'radar-rim' }, root));
+  const band = node('g', { class: 'radar-place', 'clip-path': 'url(#radar-rim)', style: 'display:none' }, root), bandFill = node('path', {}, band), bandEdge = node('path', {}, band);
+  let bandShown = false;
   const linkGroup = node('g', { 'clip-path': 'url(#radar-rim)' }, root);
   const linkLines = Array.from({ length: RADAR_LINKS }, () => ({ line: node('line', { class: 'radar-link', style: 'display:none' }, linkGroup), shown: false }));
   const slots = Array.from({ length: RADAR_BLIPS }, () => ({
@@ -98,6 +101,21 @@ export function createRadar(parent) {
   }
 
   return {
+    /** What it stands in: the disc and the key. */
+    parts: [root, legend],
+    place(p) {
+      if (Boolean(p) !== bandShown) {
+        bandShown = Boolean(p);
+        band.style.display = bandShown ? '' : 'none';
+      }
+      if (!p) return;
+      const dx = p.x2 - p.x1, dy = p.y2 - p.y1, l = Math.hypot(dx, dy) || 1, ox = (-dy / l) * p.half, oy = (dx / l) * p.half;
+      const at = (x, y) => `${(x * RIM).toFixed(1)} ${(-y * RIM).toFixed(1)}`;
+      const a = at(p.x1 + ox, p.y1 + oy), b = at(p.x2 + ox, p.y2 + oy), c = at(p.x2 - ox, p.y2 - oy), d = at(p.x1 - ox, p.y1 - oy);
+      setAttr(bandFill, 'd', `M${a}L${b}L${c}L${d}Z`);
+      setAttr(bandEdge, 'd', `M${a}L${b}M${d}L${c}`);
+      setAttr(band, 'class', p.lit ? 'radar-place lit' : 'radar-place');
+    },
     update(blips, count, sides, yours, links = null, linkCount = 0) {
       if (sides !== shownSides || yours !== shownYours) drawLegend(sides, yours);
       for (let i = 0; i < linkLines.length; i++) {

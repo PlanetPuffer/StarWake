@@ -7,6 +7,7 @@ import { createAudio } from '../src/audio/audio.js';
 import { DOCK_SOUNDS, soundGains, soundPurchase } from '../src/audio/dock.js';
 import { BUSES } from '../src/audio/mix.js';
 import { RANKS, SHIPS, buy, startingProgress } from '../src/sim/progress.js';
+import { improveCapital } from '../src/sim/capitalstate.js';
 import { MAX_LEVEL } from '../src/sim/arsenal.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
 
@@ -29,6 +30,16 @@ test('what you buy is heard as what it is: a level by the one reached, a ship, o
   }
   soundPurchase(audio, { kind: 'seed', id: 'mimic' }, progress); // a Bloom pilot's, sold elsewhere (broodshop.js)
   assert.deepEqual(asked, [['levelUp', 2], ['levelUp', 3], ['levelUp', 4], ['levelUp', MAX_LEVEL], ['levelUp', 2], ['buy'], ['buy'], ['shipBought'], ['buy'], ['buy']]);
+});
+
+test("improving a part of your capital is heard as a high level reached, the second and last ringing on", () => {
+  let progress = { ...startingProgress(1), side: 'hegemony', credits: 1e6, warsWon: { hegemony: 1 } };
+  const { audio, asked } = asking();
+  for (let i = 0; i < 2; i++) {
+    progress = improveCapital(progress, 'engines').progress;
+    soundPurchase(audio, { kind: 'part', id: 'engines' }, progress);
+  }
+  assert.deepEqual(asked, [['levelUp', MAX_LEVEL - 1], ['levelUp', MAX_LEVEL]]);
 });
 
 test("a run's summary sounds the rank it reached: your side's before a ship's, and nothing for a run that reached none", () => {
@@ -77,7 +88,7 @@ test('each thing main.js does in the dock, the bay, the warp shop and a trap ask
   const does = {
     repairInBay: ['mend'], rearmInBay: ['arm'], sendInBay: ['order'], mendInBay: ['mend'], fetchInBay: ['order'], hurryInBay: ['mend'], swapInBay: ['shipBought'],
     buyInWarp: ['buy'], callInBay: [], stayInBay: [], finishRun: ['soundGains'], arrive: ['snared'],
-    onBuy: ['soundPurchase'], onChooseShip: ['fit'], onChooseSide: [], onChoosePerk: ['fit'], onPickMate: ['fit'], onBuyMate: ['levelUp'], onLoadout: ['fit'],
+    onBuy: ['soundPurchase'], onChooseShip: ['fit'], onChooseSide: [], onChoosePerk: ['fit'], onPickMate: ['fit'], onBuyMate: ['levelUp'], onFix: ['mend'], onImprove: ['soundPurchase'], onLoadout: ['fit'],
   };
   for (const [name, sounds] of Object.entries(does)) {
     const body = main.match(new RegExp(`\\n( *)(?:function )?${name}\\(.*\\) \\{.*(\\n[^]*?)\\n\\1\\}`))?.[2];

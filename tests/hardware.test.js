@@ -59,7 +59,7 @@ test('with no loadout, a player ship plans exactly as it did before hardpoints',
 });
 
 test('a player design gives its guns as hardpoints and no gun parts', () => {
-  const count = { wayfarer: 1, interceptor: 1, gunship: 2, tendership: 1, nightjar: 1, mattock: 1, shepherd: 1, ironclad: 1 };
+  const count = { wayfarer: 1, interceptor: 1, gunship: 2, tendership: 1, nightjar: 1, mattock: 1, shepherd: 1, ironclad: 1, grafter: 1 };
   for (const ship of SHIPS) for (let seed = 0; seed < 10; seed++) {
     for (const design of designsOf(ship)) {
       const d = design(createRng(seed));
@@ -168,9 +168,9 @@ test('every item puts its part on its slot', () => {
           for (const p of mine) assert.ok(slot === 'module-1' ? p.pos[0] < 0 : p.pos[0] > 0, `${ship} ${label}: ${id} on the wrong side`);
         }
       }
-      // Slot 2 sits on top of the ship and slots 1 and 3 hang underneath: compare with the hull's own middle.
+      // Slot 2 sits on top of the ship and slots 1 and 3 hang underneath (the Grafter's 2 too: its stolen guns have its back): compare with the hull's own middle.
       const hullMid = pulse.parts.find((p) => p.kind === 'hull').pos[1];
-      for (const [slot, below] of [['secondary-1', true], ['secondary-2', false], ['secondary-3', true], ['secondary-4', false]]) {
+      for (const [slot, below] of [['secondary-1', true], ['secondary-2', ship === 'grafter'], ['secondary-3', true], ['secondary-4', false]]) {
         const mine = plan.parts.filter((p) => p.slot === slot);
         if (!mine.length) continue;
         const centre = mine.reduce((a, p) => a + p.pos[1], 0) / mine.length;
@@ -309,7 +309,7 @@ test('the docked drone hides while the drone is out, and the overdrive fins glow
   const { buildShipMesh } = await import('../src/render/ships.js');
   const { wornPalette } = await import('../src/gen/palettes.js');
   const kit = { ...fullKit(), modules: [item('drone'), item('overdrive')] };
-  const plan = planShip(createRng(6), 'wayfarer', null, kit);
+  const plan = planShip(createRng(6), 'interceptor', null, kit);
   const palette = { ...wornPalette(createRng(6), null), finish: 'flesh' }; // flesh: no panel texture to paint
   const mesh = buildShipMesh(plan, palette);
   const drone = mesh.children.filter((m) => m.material?.name === 'droneHull' || m.material?.name === 'droneGlow');
@@ -325,7 +325,7 @@ test('the docked drone hides while the drone is out, and the overdrive fins glow
   assert.equal(heat.material.emissiveIntensity, 0);
   mesh.userData.setCloak(0.1);
   for (const m of [...drone, heat]) assert.ok(m.material.transparent && m.material.opacity === 0.1, `${m.material.name} does not cloak`);
-  const bare = buildShipMesh(planShip(createRng(6), 'wayfarer'), palette);
+  const bare = buildShipMesh(planShip(createRng(6), 'interceptor'), palette);
   assert.doesNotThrow(() => { bare.userData.setDocked(false); bare.userData.setHeat(1); }, 'a ship without the pieces throws');
 });
 

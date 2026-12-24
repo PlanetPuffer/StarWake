@@ -1,0 +1,155 @@
+// Your capital ship in the hangar's Capital tab (docs/superpowers/specs/2026-12-23-capital-tab-design.md, §8), as a show
+// for the dock's preview to play (see preview.js): the game's own model of it lying still, seen from above its left side
+// with its nose to the left. What is broken is gone, dark and burning as a battle leaves it (see breach.js), on the side
+// seen; what is fixed is worked on for a moment by its crew, and its fire goes out. What is improved is built on it (see
+// capitallook.js), its lights out while its part is broken.
+import * as THREE from 'three';
+import { CAPITAL_PLANS } from '../gen/capitalplan.js';
+import { RAIDER_FINISH } from '../gen/palettes.js';
+import { createCapital } from '../sim/capital.js';
+import { bossParts, mountOn } from '../sim/bossparts.js';
+import { createMount, pin } from '../sim/boss.js';
+import { works } from '../sim/capitalraid.js';
+import { partOf } from '../sim/capitalstate.js';
+import { BURNING, BURN_OUT, CATCH, CREW_AFTER, CREW_IN } from './breach.js';
+import { createCapitals } from './capital.js';
+import { outlineOf } from './show.js';
+import { FOV, disposeTree, fitPoints, previewLights } from './preview.js';
+import { buildShipMesh } from './ships.js';
+
+/** Where the camera looks from: above the ship's left side, a little ahead of it. */
+const FROM = new THREE.Vector3(-0.832, 0.444, -0.332).normalize();
+/** Its names lie round it (dock.js): it is seen from this much farther off than would fill the view, on a wide one and a narrow one. */
+const ROOM = 1.22, ROOM_NARROW = 1.05;
+/** Narrower than this (width / height) its names are under it, not round it. */
+const NARROW = 1.6;
+/** A part fixed is worked on this long before its fire goes out (seconds). */
+const FIXING = 2.5;
+/** The ship's look, the same each time: its parts' own shapes are drawn from it (see bossParts). */
+const LOOK = 7;
+
+/**
+ * Each navy's ship as it is seen here. `at`: the place on it each part's name points to. `fires`: where each part burns
+ * once broken, the first of each before the second (BURNING are drawn at most): by its part's place in the plan's
+ * partMounts, or, for what has no working part on the side seen, a place on its hull `[pos, normal]`.
+ */
+export const VIEWS = Object.freeze({
+  meridian: {
+    at: { bays: [-74, 0, -135], defences: [0, 216, -270], engines: [-110, 30, 405], decks: [0, 114, 340] },
+    fires: { bays: [19, 21], defences: [[[0, 204, -270], [0, 1, 0]], 10], engines: [[[-110, 0, 400], [-1, 0, 0]]], decks: [[[-45, 70, 395], [0, 1, 0]], [[-40, 50, 30], [0, 1, 0]]] },
+  },
+  bastion: {
+    at: { bays: [-196, -20, -205], defences: [0, 124, -220], engines: [-115, 0, 385], decks: [0, 165, 230] },
+    fires: { bays: [17, 19], defences: [0, 13], engines: [[[-115, 0, 385], [-1, 0, 0]]], decks: [[[-30, 140, 215], [-1, 0, 0]], [[-40, 108, 120], [0, 1, 0]]] },
+  },
+  hiveark: { at: {}, fires: {} },
+});
+
+/** The parts of a ship in the tab's design by what they are: `kind` of the tab's four, burning where it breaks or not. */
+const partFrom = (kind, role, plan, burns) => ({ kind, role, plan, burns, alive: true, mending: false, radius: plan?.radius ?? 0, flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), velocity: new THREE.Vector3() } });
+
+/** The ship of `design`, whole, with its working parts pinned on it and the places its hull burns at (`role` null). */
+function shipOf(design) {
+  const plan = CAPITAL_PLANS[design], { fires } = VIEWS[design];
+  const cap = createCapital(0, plan, new THREE.Vector3(), new THREE.Quaternion());
+  cap.arrival = 0;
+  const burning = new Set(Object.values(fires).flat().filter((f) => typeof f === 'number'));
+  cap.parts = [];
+  bossParts(plan, LOOK).forEach((p, i) => {
+    const part = partFrom(partOf(p), p.role, p.plan, burning.has(i));
+    part.mount = createMount(cap, mountOn(p.mount, cap.parts));
+    pin(part);
+    cap.parts.push(part);
+  });
+  for (const [kind, places] of Object.entries(fires)) {
+    for (const place of places) {
+      if (typeof place === 'number') continue;
+      const part = partFrom(kind, null, null, true), [pos, normal] = place;
+      part.mount = createMount(cap, { kind: null, pos, normal });
+      cap.parts.push(part);
+    }
+  }
+  return cap;
+}
+
+/** The parts of `cap` that burn with `broken` parts, at most BURNING: a fire to each broken part before any has two. */
+export function burningOf(cap, broken) {
+  const each = broken.map((kind) => cap.parts.filter((p) => p.burns && p.kind === kind)), out = [];
+  for (let n = 0; out.length < BURNING && each.some((list) => list.length > n); n++) out.push(...each.map((list) => list[n]).filter(Boolean));
+  return out.slice(0, BURNING);
+}
+
+/**
+ * The ship of `design` with its `broken` parts, improved to `levels`, on screen: a show (`{ scene, camera, model, frame(dt, width, height),
+ * dispose() }`, see preview.js), `model` what its places are measured on; and `mend(broken)`, those left broken now:
+ * what was fixed is worked on and goes out. A part newly broken needs a new view: `mend` is false.
+ * `compile(scene, camera)` readies its shaders.
+ */
+export function createCapitalView({ design, broken, levels = {}, compile = () => {} }) {
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 1, 10000), model = new THREE.Group();
+  scene.add(...previewLights(), model);
+  const cap = shipOf(design), outline = outlineOf(cap.hull);
+  cap.improved = { levels, dark: broken };
+  // What the ship's own drawing reads of a sector: this one ship, nobody by it, and the time.
+  const sim = { time: 0, capitals: [cap], enemies: [], wing: [], finisher: null, ship: { side: cap.side }, player: { alive: false, side: cap.side, flight: { position: new THREE.Vector3(1e6, 0, 0) } } };
+  const capitals = createCapitals(sim, model, null), palette = { ...cap.plan.partColors, ...(cap.plan.living ? { finish: 'flesh', glare: 0.4 } : RAIDER_FINISH) };
+  const meshes = cap.parts.filter((p) => p.plan).map((part) => {
+    const mesh = buildShipMesh(part.plan, palette);
+    mesh.position.copy(part.flight.position);
+    mesh.quaternion.copy(part.flight.quaternion);
+    model.add(mesh);
+    return { part, mesh };
+  });
+  let down = [...broken], fixedAt = null; // when the last fix was made, while its crew is at it
+  const centre = new THREE.Vector3(), still = new THREE.Quaternion();
+
+  const draw = () => {
+    capitals.sync(1, 'high', sim.time);
+    for (const { part, mesh } of meshes) mesh.visible = part.alive;
+  };
+
+  // It opens burning: what broke out of sight first and burnt out long since, then the fires seen, each caught and its crew out.
+  const seen = new Set(burningOf(cap, down));
+  for (const part of cap.parts) if (down.includes(part.kind) && !seen.has(part)) part.alive = false;
+  draw();
+  for (const part of seen) part.alive = false;
+  for (const wait of [BURN_OUT, CATCH + CREW_AFTER + CREW_IN]) {
+    sim.time += wait;
+    draw();
+  }
+  compile(scene, camera);
+
+  return {
+    scene, camera, model,
+    mend(left) {
+      if (left.some((id) => !down.includes(id))) return false;
+      const fixed = down.filter((id) => !left.includes(id));
+      down = [...left];
+      if (fixed.length === 0) return true;
+      for (const part of cap.parts) if (fixed.includes(part.kind)) Object.assign(part, { alive: true, mending: part.burns });
+      fixedAt = sim.time;
+      return true;
+    },
+    frame(dt, width, height) {
+      sim.time += dt;
+      if (fixedAt !== null && sim.time - fixedAt >= FIXING) {
+        for (const part of cap.parts) part.mending = false;
+        capitals.setDark(cap.id, down);
+        fixedAt = null;
+      }
+      draw();
+      const aspect = width / height;
+      const d = fitPoints(outline, still, FROM, aspect, centre.set(0, 0, 0)) * (aspect < NARROW ? ROOM_NARROW : ROOM);
+      camera.aspect = aspect;
+      camera.position.copy(centre).addScaledVector(FROM, d);
+      camera.lookAt(centre);
+      camera.near = d / 10;
+      camera.far = d * 4;
+      camera.updateProjectionMatrix();
+    },
+    dispose() {
+      capitals.dispose();
+      for (const { mesh } of meshes) disposeTree(mesh);
+    },
+  };
+}

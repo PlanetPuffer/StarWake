@@ -7,12 +7,14 @@
 // dust softly where it meets the ground, and, the first time, the billows' noise into a small 3D texture.
 import * as THREE from 'three';
 import { STORM_SHAPE, STORM_TOP, TORNADO, stormGap } from '../sim/hazards.js';
+import { filmed } from './fog.js';
 import { DUST, sunDirection } from './surface.js';
 
 export const STORM_FOG = [20, 160];  // the fog's near and far inside a wall…
 export const EDGE = [25, -35];       // …closing in from this far outside its edge to this far in
 const MAP = 160, MAP_HALF = 2100;    // the ground map: this many texels over this far each way
 const NOISE = 64, CELLS = 8;         // the noise: a cube this many texels a side, of this many cells
+const STEP = 2 ** 14;                // its texels baked at a time (see bakeStormNoise)
 const TILE = 640;                    // a wall's billows repeat this far apart
 const PUFFS = { high: 22, low: 8 };  // dust blowing past the camera in a wall…
 const PUFF_BOX = 200;                // …wrapped in a box this wide round it…
@@ -25,17 +27,6 @@ const f = (v) => v.toFixed(5);
  * and the puffs go by.
  */
 export const dustDepth = (gap) => 1 - THREE.MathUtils.smoothstep(gap, EDGE[1], EDGE[0]);
-
-/**
- * `color` as the film curve shows it (three's ACES, at an exposure of 1). On High the whole picture goes through the curve;
- * on Low each material does and three then lays its fog over the result, so there the fog must be given its colour as seen
- * to meet a sky that is not.
- */
-export function filmed({ r, g, b }) {
-  const k = 1 / 0.6, curve = (v) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
-  const x = curve(k * (0.59719 * r + 0.35458 * g + 0.04823 * b)), y = curve(k * (0.07600 * r + 0.90834 * g + 0.01566 * b)), z = curve(k * (0.02840 * r + 0.13383 * g + 0.83777 * b));
-  return new THREE.Color(1.60475 * x - 0.53108 * y - 0.07367 * z, -0.10208 * x + 1.10813 * y - 0.00605 * z, -0.00327 * x - 0.07276 * y + 1.07602 * z);
-}
 
 /** `funnel`'s radius (see sim/hazards.js funnelRadius) as GLSL, a share of its scale at the share of its height `k` names. */
 export const funnelRadiusGLSL = ({ waist, foot, footTo, flare, flareFrom }, k) =>
@@ -75,7 +66,13 @@ let noise = null;
  * tiling; 16 bits, so nothing bands.
  */
 export function stormNoise() {
-  if (noise) return noise;
+  for (const step of bakeStormNoise()) void step;
+  return noise;
+}
+
+/** `stormNoise` baked in steps, for who has frames to draw meanwhile: a generator, done at once if it is there. */
+export function* bakeStormNoise() {
+  if (noise) return;
   const n = NOISE, P = CELLS, base = new Float32Array(n * n * n), grads = new Float32Array(P * P * P * 3);
   let seed = 12345;
   const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 2 - 1;
@@ -89,7 +86,9 @@ export function stormNoise() {
     const g = ((iz % P) * P * P + (iy % P) * P + (ix % P)) * 3;
     return grads[g] * x + grads[g + 1] * y + grads[g + 2] * z;
   };
-  for (let z = 0, at = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, at++) {
+  for (let at = 0; at < base.length; at++) {
+    if (at % STEP === 0) yield;
+    const x = at % n, y = Math.floor(at / n) % n, z = Math.floor(at / (n * n));
     const ix = Math.floor(x / S), iy = Math.floor(y / S), iz = Math.floor(z / S), fx = x / S - ix, fy = y / S - iy, fz = z / S - iz;
     const u = fade[x % S], v = fade[y % S], w = fade[z % S];
     const row = (j, k) => { const a = corner(ix, iy + j, iz + k, fx, fy - j, fz - k); return a + (corner(ix + 1, iy + j, iz + k, fx - 1, fy - j, fz - k) - a) * u; };
@@ -100,7 +99,9 @@ export function stormNoise() {
   // An octave of it is it read at twice the stride.
   const m = n - 1, puff = (x, y, z, o, by) => base[(((z * o + by) & m) * n + ((y * o + by) & m)) * n + ((x * o + by) & m)];
   const out = new Uint16Array(n * n * n * 2), half = THREE.DataUtils.toHalfFloat;
-  for (let z = 0, at = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, at += 2) {
+  for (let i = 0, at = 0; i < base.length; i++, at += 2) {
+    if (i % STEP === 0) yield;
+    const x = i % n, y = Math.floor(i / n) % n, z = Math.floor(i / (n * n));
     out[at] = half(0.7 * puff(x, y, z, 1, 0) + 0.3 * puff(x, y, z, 2, 11));
     out[at + 1] = half(0.65 * puff(x, y, z, 2, 23) + 0.35 * puff(x, y, z, 4, 5));
   }
@@ -111,7 +112,6 @@ export function stormNoise() {
   tex.minFilter = tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
   noise = tex;
-  return tex;
 }
 
 /** The ground's heights over the mean, MAP texels a side, for the shaders. */
