@@ -54,6 +54,7 @@ import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, M
 import { createProjectiles } from './projectiles.js';
 import { reflectBolt } from './reflect.js';
 import { createArc } from './arc.js';
+import { createMineHunt, hunting } from './minehunt.js';
 import { createPasses } from './passes.js';
 import { createRicochet } from './ricochet.js';
 import { cancelBeam } from './beam.js';
@@ -97,13 +98,14 @@ import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
 import { sectionDrift } from './capitalbreak.js';
 import {
-  APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, HIVE_FOLLOWER, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf,
+  APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, HIVE_FOLLOWER, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf, works,
   shielded,
 } from './capitalraid.js';
 import { FORGE, isFinisherPart, openFinisher } from './finisher.js';
 import { createHive, mendPlace } from './hiveark.js';
 import { createHiveHome } from './hivehome.js';
 import { doorShut, jamDoor, openDoor, stepDoors } from './capitaldoors.js';
+import { SHELL_DAMAGE, SHELL_THROW, shellStrike } from './broadside.js';
 import { BROADSIDE_DAMAGE, MAX_CAPITALS, armHull, fightHeading, fightPace, stepCapitalFight } from './capitalfight.js';
 import {
   BATTLE_APART, BATTLE_BESIDE, BATTLE_ESCORT, BATTLE_ESCORT_OUT, BATTLE_ESCORT_SPREAD, FLEET_FIRE,
@@ -129,6 +131,7 @@ import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './ra
 import { createOnAir } from './voices/onair.js';
 import { NO_AID, createAid } from './aid.js';
 import { answeredRoom, createOrders, extraShips, liftControls } from './bayorders.js';
+import { createRepairs } from './battlerepairs.js';
 import { createRescue } from './rescue.js';
 import { NO_PARLEY, createParley, yoursToAnswer } from './parley.js';
 import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
@@ -152,13 +155,13 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
-  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'orderAway', 'orderRefunded', 'enemyAnswers', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -403,13 +406,14 @@ const PD_RANGE = 250;          // point defense brings down a shot of the player
 const PD_GAP = 0.35;           // …one this often…
 export const PD_TURN = 0.25;   // …once it has been turned to it this long (its tell)
 const DOME_SKIN = 0.5;         // what of the player's stops at a dome stops this far out of its surface, so its burst stays outside
-export const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
+/** Every enemy's mine; what it hunts by: see minehunt.js. Not frozen, so tests/tools/mines.mjs can tune it. */
+export const ENEMY_MINE = { damage: 22, blast: 18, fuse: 12, arm: 1, life: 25, reach: 100, speed: 85, accel: 60, chase: 5 };
 /**
  * A ringfort's own mine (its last phase's: see sowMines): an enemy's, half as large again in body, trigger and blast,
- * at its place in half the time (`drag`: see ordnance.js) and, at rest, creeping at `creep` (see fuseMine).
+ * at its place in half the time (`drag`: see ordnance.js). It wakes nearer than another's: up to 18 lie together, and at
+ * their reach a pilot inside the shell woke so many that it took twice what it had (tests/tools/fightsectors.mjs ring:150).
  */
-export const FORT_MINE = Object.freeze({ ...ENEMY_MINE, blast: ENEMY_MINE.blast * 1.5, fuse: ENEMY_MINE.fuse * 1.5, size: 1.5, drag: MINE_DRAG ** 2, creep: 12 });
-const CREEP_REACH = 3; // a creeping mine makes for a ship within this many times its trigger reach
+export const FORT_MINE = Object.freeze({ ...ENEMY_MINE, blast: ENEMY_MINE.blast * 1.5, fuse: ENEMY_MINE.fuse * 1.5, size: 1.5, drag: MINE_DRAG ** 2, reach: 70 });
 const ENEMY_MINES = 6;         // live minelayers' mines at most: the oldest goes
 const MORTAR_HANG = [30, 120]; // a mortar's mine comes to rest this high over the ground…
 const MORTAR_SPREAD = 50;      // …within this of the mortar,
@@ -596,6 +600,7 @@ const _w = new Vector3();
 const _n = new Vector3();
 const _g = new Vector3();
 const _near = [];
+const _own = new Vector3(); // pushOutOfHull's: the ship in its host's frame
 const _lo = new Vector3();
 const _hi = new Vector3();
 const _home = new Vector3();
@@ -883,6 +888,34 @@ export function createSim({
       taken: null,
       flying: null, // how whoever flies it flies: a rival's, a mate's or a bounty ace's (see wing.js createFlying)
       stolen: null, // a Reaver's stolen turret's kind of damage (see addEnemy and stepStrips); null: its side's (fireKind)
+      // What only some ships are given, later: each named here, undefined till then, so that they are all laid out alike.
+      // The step reads a few fields of a hundred ships of every kind many times over, and an engine reads them several
+      // times faster off one layout than off many (tests/shipshape.test.js). A new field goes in this list, unless only a
+      // ship there is one of has it (you, a sector's boss, its freighter, a station): from 128 fields here V8 no longer
+      // shares the layout, and it is all undone.
+      // An enemy's, as it is spawned:
+      wave: undefined, place: undefined, slot: undefined, parent: undefined, hidden: undefined, woken: undefined,
+      scrambled: undefined, raid: undefined, finaleLead: undefined, erratic: undefined, haunt: undefined,
+      up: undefined, relay: undefined, counts: undefined,
+      // Its make:
+      look: undefined, draws: undefined, elite: undefined, kit: undefined, fusion: undefined, sockets: undefined,
+      spec: undefined, shipId: undefined, built: undefined, gun: undefined, bolted: undefined, trail: undefined,
+      aegis: undefined, burn: undefined,
+      // A host's:
+      parts: undefined, phase: undefined, debris: undefined,
+      // A fleet's and a bay's:
+      carrier: undefined, berth: undefined, dock: undefined, task: undefined, post: undefined, bomber: undefined,
+      bought: undefined, lift: undefined, order: undefined, stayOut: undefined,
+      // A capital's part's:
+      burnt: undefined, growing: undefined, mending: undefined,
+      // A husk's:
+      claim: undefined,
+      // Whoever flies it:
+      pilot: undefined, mate: undefined, mind: undefined, turn: undefined, job: undefined, called: undefined,
+      callsign: undefined, temper: undefined, beacon: undefined, wing: undefined, brood: undefined, spore: undefined,
+      leaving: undefined, escaped: undefined, ace: undefined, nature: undefined, terms: undefined,
+      holdUntil: undefined, asked: undefined, arrivedAt: undefined, rally: undefined, rallyAt: undefined,
+      attacker: undefined, attackedAt: undefined, keeps: undefined, quarry: undefined, screenT: undefined, escorts: undefined,
     };
   }
 
@@ -989,6 +1022,7 @@ export function createSim({
   // fleet's ships still to warp out, each `{ ship, at }`), or null.
   let battle = null;
   let orders = null; // what you send out from your capital's bay (see bayorders.js)
+  let repairs = null; // what its crews mend of it in a fleet battle (see battlerepairs.js)
   let roomGrown = 0; // what the ships you bought have added to the field (see answerWing)
   let answeredMates = flying; // the named mates the sector is sized for: your squadron's here, and a pilot hired (see answerWing)
   const battleRng = createRng(seed).fork('battle fleets'); // the fleets' looks, so a battle shifts no other draw
@@ -1304,9 +1338,17 @@ export function createSim({
     send(id, way, price, who) {
       return orders?.send(id, way, price, who) ?? false;
     },
-    /** What was paid for orders still inside your capital, owed back if the run ends now (see bayorders.js). */
+    /** What was paid for orders still inside your capital and repairs not done, owed back if the run ends now (see bayorders.js and battlerepairs.js). */
     ordersOwed() {
-      return orders?.owed() ?? 0;
+      return (orders?.owed() ?? 0) + (repairs?.owed() ?? 0);
+    },
+    /** What of your capital may be repaired from the bay (see battlerepairs.js), or null. */
+    repairStatus() {
+      return repairs?.status() ?? null;
+    },
+    /** Your capital's crews start on repair `id`, `price` paid (see battlerepairs.js): whether they did. */
+    mend(id, price) {
+      return repairs?.begin(id, price) ?? false;
     },
     /** Send the rescue shuttle for the pod of ship `id`, `price` paid (see rescue.js): whether it was. */
     fetchPod(id, price) {
@@ -1628,6 +1670,7 @@ export function createSim({
       sells, fallen: () => brood?.fallen() ?? null, dock: () => docksOf(sim.home.cap.plan).indexOf(player.landing.bay), bayStanding: (bay) => bayOpen(sim.home.cap, bay), holdDoor,
     },
   });
+  if (battleRival) repairs = createRepairs(sim, { terms: sector.battle.repairs, hooks: { open: berthOpen, emit } });
   const rescue = createRescue(sim, {
     emit, bringIn, open: fetches, arena: plan.arena, gone(f) {
       f.alive = false;
@@ -2384,7 +2427,7 @@ export function createSim({
   }
 
   /**
-   * The flank of carrier `ship` its nearest threat is on (1 its right, -1 its left), 0 with none: a missile of the other
+   * The flank of carrier `ship` its nearest threat is on (1 its right, -1 its left), 0 with none: a missile or a mine of the other
    * side's homing on it or a part of it, or an enemy of its, within SIDE_FLARES.leash of its hull.
    */
   function threatSide(ship) {
@@ -2396,7 +2439,7 @@ export function createSim({
       near = gap;
       side = rightOf(ship.flight.quaternion, _right).dot(_v.copy(at).sub(ship.flight.position)) >= 0 ? 1 : -1;
     };
-    sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && rivals(o.owner, owner) && homesOn(o, ship)) weigh(o.pos); });
+    sim.ordnance.forEachActive((o) => { if (homes(o) && rivals(o.owner, owner) && homesOn(o, ship)) weigh(o.pos); });
     for (const t of foesOf(owner)) if (fairMark(t)) weigh(t.flight.position);
     return side;
   }
@@ -2457,8 +2500,10 @@ export function createSim({
   const yours = (s) => s !== null && (s === player || sim.wing.includes(s) || sim.freighters.includes(s) || s === sim.station);
   /** Is missile `o` homing on `ship` or a part of it. */
   const homesOn = (o, ship) => o.target !== null && o.targetId === o.target.id && (o.target === ship || o.target.mount?.host === ship);
-  /** Is `o` a missile of the other side's (see rivals) homing on flare `fl`'s thrower (or, for one on a leash, on a part of it). */
-  const missileThreat = (o, fl) => o.active && o.kind === 'missile' && rivals(o.owner, fl.owner) && fl.from !== null
+  /** Is `o` after a ship: a missile that homes on one, or a mine that hunts one (see minehunt.js). */
+  const homes = (o) => (o.kind === 'missile' || o.kind === 'mine') && o.target !== null;
+  /** Is `o` a missile (or a hunting mine) of the other side's (see rivals) homing on flare `fl`'s thrower (or, for one on a leash, on a part of it). */
+  const missileThreat = (o, fl) => o.active && homes(o) && rivals(o.owner, fl.owner) && fl.from !== null
     && (fl.leash > 0 ? homesOn(o, fl.from) : o.target === fl.from && o.targetId === fl.fromId);
   /** Is `t`, of your side, one an enemy's flare may strike: the player while seen, or a live wingman. */
   const fairMark = (t) => (t === player ? player.alive && !player.unseen : t.alive);
@@ -2495,7 +2540,7 @@ export function createSim({
     countHeld(fl);
   }
 
-  const _missiles = []; // this step's live homing missiles, for the flares
+  const _missiles = []; // this step's live homing missiles and hunting mines, for the flares
   /**
    * The flares pick what to fly at, before they move. A flare keeps a threat it holds. Else it takes the threat in its
    * seek range (a missile of the other side's on its thrower; for the player's, a creature that threatens it) that the
@@ -2512,7 +2557,7 @@ export function createSim({
     sim.flares.forEachAlive(aimFlare);
   }
   function gatherMissile(o) {
-    if (o.kind === 'missile' && o.target) _missiles.push(o);
+    if (homes(o)) _missiles.push(o);
   }
   /** A flare that no longer holds its target lets it go; one that holds a threat is counted. */
   function dropLost(fl) {
@@ -2589,13 +2634,13 @@ export function createSim({
   }
 
   /**
-   * A missile that touches a flare of the other side's goes off on it harmlessly, as does an enemy mine that touches one
-   * of your side's (with its blast as usual), and the flare goes.
+   * A missile that touches a flare of the other side's goes off on it harmlessly, as does a mine (with its blast as
+   * usual), and the flare goes.
    */
   function soakOrdnance() {
     if (sim.flares.activeCount === 0) return;
     sim.ordnance.forEachActive((o) => {
-      if (o.kind !== 'missile' && !(o.kind === 'mine' && o.owner === 'enemy')) return;
+      if (o.kind !== 'missile' && o.kind !== 'mine') return;
       const fl = flareOn(o.prev, o.pos, FLARE_TOUCH, o.owner);
       if (!fl) return;
       if (o.kind === 'mine') burst(o, fl.flight.position, 'mine');
@@ -2777,12 +2822,12 @@ export function createSim({
     if (v.y < 0) v.y = 0;
   }
 
-  /** Every enemy homing missile within the decoy's pull turns for it, whatever it was homing on. */
+  /** Every enemy homing missile, or mine after a ship, within the decoy's pull turns for it, whatever it was after. */
   function pullMissiles() {
     const d = sim.decoy;
     if (!d) return;
     sim.ordnance.forEachActive((o) => {
-      if (o.kind !== 'missile' || o.owner !== 'enemy' || !o.target || o.target === d) return;
+      if (!homes(o) || o.owner !== 'enemy' || o.target === d) return;
       if (o.pos.distanceTo(d.flight.position) < d.pull) [o.target, o.targetId] = [d, d.id];
     });
   }
@@ -3722,6 +3767,15 @@ export function createSim({
     for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
   }
 
+  /** A broadside's shell passing you (see broadside.js) hurts you and throws you off its lane. */
+  function stepShellfire() {
+    const p = player.flight, met = player.alive && !unhit() && !arriving(player) ? shellStrike(sim.capitals, p.position) : null;
+    if (!met) return;
+    p.velocity.addScaledVector(met.off, SHELL_THROW);
+    emit({ type: 'shellStrike', pos: p.position.clone() });
+    hurt(player, SHELL_DAMAGE, p.position, met.way.negate(), null);
+  }
+
   /**
    * Where the segment p0 → p1 first comes within `pad` of a capital ship's hull (one that has arrived) or a solid
    * section of one broken up, or null: `t` (0–1) along it and the capital or section, `cap`, in a holder reused by
@@ -4038,6 +4092,7 @@ export function createSim({
       const part = addPart(cap, p.plan, mountOn(p.mount, cap.parts));
       part.arrival = cap.arrival;
       part.idle = IDLE_PARTS.has(part.role);
+      part.mending = false;
       if (battle) part.dmg.regenDelay = PART_REGEN_DELAY; // its shield slower back under a battle's fire (see battle.js)
     }
     const pay = (battle ? battlePay : capitalPay)(sim.sector ?? 1) * incursionPay; // a battle's capital its share of the battle's pay
@@ -4544,7 +4599,7 @@ export function createSim({
     cap.hive?.down(part);
     for (const door of part.mount.doors ?? []) jamDoor(cap, door);
     const fleet = fleetOf(cap);
-    if (part.role === BAY && fleet) bayLost(fleet, part);
+    if (part.role === BAY && fleet && !part.mending) bayLost(fleet, part); // one under repair held nobody
     if (by === 'player' && fleet?.commander) broke(fleet.commander, sim.time);
     if (part.burnt) return; // a twin's: the part it burnt with does the rest
     if (part.mount.twin !== null) {
@@ -4584,13 +4639,14 @@ export function createSim({
    * and its cells, each `{ seed, center, hulk }` in its own frame. A big wreck keeps its cells of largest reach as
    * hulks, each a sphere of HULK_FILL of its reach, drifting with HULK_MOMENTUM of the ship's velocity plus HULK_KICK
    * outward; one that would be born on a living ship (which it would crash into) stays a chunk, though a boss's own
-   * parts, which go down with it (see bossDown), never stop it. Past MAX_WRECK_HULKS the oldest start their fade.
+   * parts, which go down with it (see bossDown), never stop it. Past MAX_WRECK_HULKS the oldest start their fade. In a
+   * fleet battle it keeps none: a big ship's wreck `stays`, scenery nothing meets, burning where it fell (see render/wreckage.js).
    */
   function breakUp(ship) {
     const f = ship.flight, velocity = (ship.mount?.host ?? ship).flight.velocity.clone();
-    const kind = wreckClass(ship, !terrain);
+    const kind = wreckClass(ship, !terrain), stays = battle !== null && kind === 'big';
     const cells = cutPlan(ship.plan, wreckRng, WRECK_CHUNKS[kind]).map((c) => ({ ...c, hulk: null }));
-    const keep = [...cells].sort((a, b) => b.reach - a.reach).slice(0, WRECK_HULKS[kind]);
+    const keep = [...cells].sort((a, b) => b.reach - a.reach).slice(0, stays ? 0 : WRECK_HULKS[kind]);
     const ships = keep.length ? shipsHere().filter((s) => s.alive && s.mount?.host !== ship) : [];
     for (const cell of keep) {
       const pos = cell.center.clone().applyQuaternion(f.quaternion).add(f.position);
@@ -4605,7 +4661,7 @@ export function createSim({
     const over = wreckHulks.length - MAX_WRECK_HULKS;
     for (let i = 0; i < Math.min(over, fading.length); i++) fading[i].life = Math.min(fading[i].life, HULK_FADE);
     if (keep.length) rebuildObstacleGrid();
-    return { quaternion: f.quaternion.clone(), velocity, cells };
+    return { quaternion: f.quaternion.clone(), velocity, cells, stays };
   }
 
   // Wrecks waking (the creature expansion, §1; see wake.js). A ship that dies where the Bloom is, while a wave is
@@ -5492,7 +5548,7 @@ export function createSim({
   }
 
   /**
-   * An elite's flares: once one of the other side's homing missiles has been within FLARE_WARN of it for FLARE_REACT, it
+   * An elite's flares: once one of the other side's homing missiles (or a mine after it) has been within FLARE_WARN of it for FLARE_REACT, it
    * throws FLARE_COUNT flares, if it has a throw left, is past FLARE_GAP since its last and is not stunned (a stun starts
    * its reaction over). A throw the pool refuses spends nothing.
    */
@@ -5508,13 +5564,13 @@ export function createSim({
   }
 
   /**
-   * Is one of the other side's homing missiles (yours or the wing's on an enemy, an enemy's on a wingman) on `e`, within `reach(missile)` of it.
+   * Is one of the other side's homing missiles or hunting mines (yours or the wing's on an enemy, an enemy's on a wingman) on `e`, within `reach(it)` of it.
    */
   function missileOn(e, reach) {
     const side = ownerOf(e);
     let on = false;
     sim.ordnance.forEachActive((o) => {
-      if (!on && rivals(o.owner, side) && o.kind === 'missile' && o.target === e) on = o.pos.distanceTo(e.flight.position) <= reach(o);
+      if (!on && rivals(o.owner, side) && homes(o) && o.target === e) on = o.pos.distanceTo(e.flight.position) <= reach(o);
     });
     return on;
   }
@@ -6643,7 +6699,7 @@ export function createSim({
       }
       return {
         design: c.design, side: c.side, hp: c.hullBar.hp, max: c.hullBar.max, core: c.core && !c.fall?.over ? c.core.left : null,
-        breaking: Boolean(c.fall?.over), crippled: c.crippled, out, bombers, broadside: c.guns.scale, standing: c.parts.reduce((n, q) => n + q.alive, 0),
+        breaking: Boolean(c.fall?.over), crippled: c.crippled, out, bombers, broadside: c.guns.scale, standing: c.parts.reduce((n, q) => n + works(q), 0), repair: fleet === battle.ours ? repairs.under() : null,
         aboard: fleet.hangar.reduce((n, g) => n + g.ships.length, 0) + fleet.stowed.length + leaving(fleet),
       };
     };
@@ -6691,7 +6747,7 @@ export function createSim({
       rejoin(fleet.hangar, fleet.stowed.splice(i, 1)[0]);
       return;
     }
-    const bay = s.bay?.part?.alive ? s.bay.part.mount.bay : standingBays()[0];
+    const bay = s.bay?.part && works(s.bay.part) ? s.bay.part.mount.bay : standingBays()[0];
     if (bay === undefined || !holdDoor(bay)) return;
     const { bay: _bay, repair: _repair, bought: _bought, ...spec } = fleet.stowed.splice(i, 1)[0];
     launchBomber(spec, bay);
@@ -6724,7 +6780,7 @@ export function createSim({
   function nearestBay(fleet, pos) {
     let best = null, bestD = Infinity;
     for (const b of fleet.bays) {
-      const d = b.part.alive ? b.part.flight.position.distanceTo(pos) : Infinity;
+      const d = works(b.part) ? b.part.flight.position.distanceTo(pos) : Infinity;
       if (d < bestD) [best, bestD] = [b, d];
     }
     return best;
@@ -6770,7 +6826,7 @@ export function createSim({
     }
     if ((fleet.gap -= dt) > 1e-9) return;
     fleet.gap = 0;
-    const standing = fleet.bays.filter((b) => b.part.alive), room = Math.min(fleet.most - fleet.out, fieldMax - freeEnemies() - fleets.reduce((n, f) => n + leaving(f), 0));
+    const standing = fleet.bays.filter((b) => works(b.part)), room = Math.min(fleet.most - fleet.out, fieldMax - freeEnemies() - fleets.reduce((n, f) => n + leaving(f), 0));
     if (standing.length === 0) return;
     const out = outFor(fleet), { commander, cap } = fleet;
     const sent = order(commander, sim.time, fleet.hangar, out, room, standing.length);
@@ -6935,7 +6991,7 @@ export function createSim({
       }
       fleet.calls = fleet.calls.filter((c) => c.bay !== b);
     }
-    else aboard += loseShare(fleet.hangar, fleet.bays.filter((x) => x === b || x.part.alive).length);
+    else aboard += loseShare(fleet.hangar, fleet.bays.filter((x) => x === b || works(x.part)).length);
     fleet.lost += aboard;
     if (sim.home?.fleet === fleet) wingBayLost(part.mount.bay);
     for (const e of sim.enemies) {
@@ -7420,7 +7476,7 @@ export function createSim({
     _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
     const m = ENEMY_MINE;
     if (sim.ordnance.spawn({
-      kind: 'mine', pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: m.arm, life: m.life, owner: 'enemy',
+      kind: 'mine', ...hunting(m), pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: m.arm, life: m.life, owner: 'enemy',
       damageKind: fireOf(ship), side: firesFor(ship), dropped: true,
     })) {
       emit({ type: 'mineDrop', pos: _from.clone(), owner: 'enemy' });
@@ -7473,7 +7529,7 @@ export function createSim({
     _to.set(x, terrain.surfaceAt(x, z) + rng.range(...MORTAR_HANG), z);
     _w.copy(_to).sub(_from).multiplyScalar(-Math.log(MINE_DRAG));
     const m = ENEMY_MINE;
-    if (sim.ordnance.spawn({ kind: 'mine', pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: m.life, owner: 'enemy', source: ship.id })) {
+    if (sim.ordnance.spawn({ kind: 'mine', ...hunting(m), pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: m.life, owner: 'enemy', source: ship.id })) {
       ship.ai.flash = MORTAR_FLASH;
       ship.pivots[0].fired = sim.time; // its tube kicks
       emit({ type: 'mineDrop', pos: _from.clone(), owner: 'enemy' });
@@ -7489,7 +7545,7 @@ export function createSim({
     const from = ship.flight.position.clone();
     const rest = randomUnit(stream, new Vector3()).multiplyScalar(stream.range(...shell)).add(from);
     const vel = rest.sub(from).multiplyScalar(-Math.log(m.drag ?? MINE_DRAG));
-    return sim.ordnance.spawn({ kind: 'mine', pos: from, vel, damage: m.damage * damageScale(ship), blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: TENDER_MINE_LIFE, owner: 'enemy', source: ship.id, drag: m.drag, creep: m.creep, size: m.size });
+    return sim.ordnance.spawn({ kind: 'mine', ...hunting(m), pos: from, vel, damage: m.damage * damageScale(ship), blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: TENDER_MINE_LIFE, owner: 'enemy', source: ship.id, drag: m.drag, size: m.size });
   }
 
   /** A mine tender's mine, TENDER_SHELL out in a direction from the hostile satellites' stream. */
@@ -8772,12 +8828,15 @@ export function createSim({
   function pushOutOfHull(ship, host) {
     const minD = ship.radius * COLLIDE_SCALE, pos = ship.flight.position;
     if (!nearHull(host, pos, minD)) return;
+    toLocal(host, pos, _own); // once, and again once it has been pushed
     for (const solid of host.hull.solids) {
+      if (_own.distanceTo(solid.center) - solid.extent >= minD) continue;
       const gap = solidContact(host, solid, pos, _n, minD);
       if (gap >= minD) continue;
       const impact = shove(ship, minD - gap);
       if (ship.parent !== host.id && !softBay(ship, host, minD)) crash(ship, impact);
       if (host.dmg && !host.friendly && ship === player && impact > CRASH_SPEED && sim.ship.ram.dealt > 0) hurt(host, crashHurt(impact) * sim.ship.ram.dealt, null, _w.copy(_n), 'player'); // Ram plate
+      toLocal(host, pos, _own);
     }
   }
 
@@ -10203,7 +10262,7 @@ export function createSim({
     _from.copy(_fwd).multiplyScalar(-shooter.radius * LAUNCH_AHEAD).add(f.position);
     _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
     const mine = sim.ordnance.spawn({
-      kind: 'mine', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, arm: st.armTime, life: st.mineLife, owner, damageKind: kind,
+      kind: 'mine', ...hunting(owner === 'enemy' ? ENEMY_MINE : st), pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, arm: st.armTime, life: st.mineLife, owner, damageKind: kind,
       side: firesFor(shooter), dropped: true, source: duel && shooter.role === 'rival' ? shooter.id : -1, // in a duel a rival's is theirs: DUEL.fire
     });
     if (!mine) return false;
@@ -10491,29 +10550,7 @@ export function createSim({
     });
   }
 
-  /**
-   * An armed mine blows for a foe within its fuse. One that creeps (a ringfort's), once its launch is down to its
-   * `creep`, makes for the nearest foe it can see within CREEP_REACH fuses at that speed, saying so (`mineArm`) the
-   * first time; with none, its drag brings it to rest again.
-   */
-  function fuseMine(o) {
-    if (o.justArmed) emit({ type: 'mineArm', pos: o.pos.clone() });
-    if (o.arm > 0) return;
-    let near = null, gap = o.fuse * CREEP_REACH;
-    for (const e of foesOf(o.owner, o.side)) {
-      if (!e.alive) continue;
-      const d = shipGap(e, o.pos, HIT_SCALE);
-      if (d < o.fuse) {
-        burst(o, o.pos, 'mine');
-        return;
-      }
-      if (d < gap && !e.unseen) { near = e; gap = d; }
-    }
-    if (!near || o.creep === 0 || o.vel.length() > o.creep + 1e-6) return;
-    o.vel.copy(near.flight.position).sub(o.pos).setLength(o.creep);
-    if (!o.woke) emit({ type: 'mineArm', pos: o.pos.clone() });
-    o.woke = true;
-  }
+  const meetMine = createMineHunt(sim, { foesFor, passes, hitsTerrain, burst, emit, scale: HIT_SCALE });
 
   // The ordnance being collided, where a dome stops it (or null), and whether it has met its end (see metOrdnance).
   let _shot = null, _shotStop = null, _shotDone = false;
@@ -10539,7 +10576,7 @@ export function createSim({
    * Ordnance hunts the other side from its owner (see foesOf: the player's hunts enemies, the wing's those off the
    * ground, an enemy's the player, the wing and the freighter). Missiles hit the first foe they pass within its radius
    * plus MISSILE_FUSE; flak shells burst beside the first foe they pass within their fuse; armed mines blow for a foe
-   * within their fuse. Rocks, hulks, props, structures and big bodies stop missiles and shells without being hurt by
+   * within their fuse and go after one within their reach (see minehunt.js). Rocks, hulks, props, structures and big bodies stop missiles and shells without being hurt by
    * them, but for the player's missile on a structure or a derelict satellite (the scenery is yours to break). Your
    * side's (yours and the wing's) stops at a standing dome, as its bolts do.
    * An acid glob, flying straight, bursts on the first foe it passes within its fuse (see splashAcid); no flare takes
@@ -10557,7 +10594,7 @@ export function createSim({
           o.pos.copy(o.prev).lerp(o.pos, stop.t).sub(stop.dome.center).setLength(stop.dome.radius + DOME_SKIN).add(stop.dome.center);
           o.vel.set(0, 0, 0);
         }
-        fuseMine(o);
+        meetMine(o);
         return;
       }
       const td = stop ? stop.t : null;
@@ -10675,6 +10712,7 @@ export function createSim({
     stepBattle(dt); // so does a bomber on its run
     stepHome(dt); // and an ally of your capital's for its bay
     orders.step(); // what you sent out lifts off
+    repairs?.step(dt);
     rescue.step(dt);
     stepStation(dt);
     openForYou(); // before you fly, so the door of the bay you are heading for is open as you reach it
@@ -10816,6 +10854,7 @@ export function createSim({
     stepBarrier(sim.ordnance);
     soakOrdnance();
     collideOrdnance();
+    if (sim.capitals.length) stepShellfire();
     detonateRammers();
     if (sim.domes.length) stepDomes(dt); // before the push off them: one back this step stands round no one of yours
     if (player.alive && !player.landing) collideTerrain(player, dt);

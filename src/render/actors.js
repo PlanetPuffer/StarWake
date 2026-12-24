@@ -371,7 +371,7 @@ export function createActors(sim, root) {
   const thrusters = createThrusters(group);
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
   const damage = createDamageLook(effects);
-  const wreckage = createWreckage(group, effects);
+  const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos));
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
   let fumes = 0; // until the acid on you next fumes
   const cloud = createCloudView(group, sim.cloud.max);
@@ -653,6 +653,7 @@ export function createActors(sim, root) {
         else if (ev.kind === 'flak' && ships.get(ev.by)?.ship.role === 'carrier') ordnance.markedBurst(ev.pos, ev.radius);
         else ordnance.burst(ev.pos, ev.radius);
         break;
+      case 'mineWake': effects.sparks(ev.pos, false, 'strong'); break; // a mine wakes and goes after a ship
       case 'mineArm': case 'scramble': case 'clutch': effects.sparks(ev.pos, false); break;
       case 'birth': effects.debris(ev.pos, 8); ordnance.shockwave(ev.pos, 16); break; // the sac bursts
       case 'acid': case 'spit': effects.acid(ev.pos, ev.dir, SPIT_FLING, SPIT_CONE); break; // a fling at the jaws or maw: a leviathan's spit, an ovarch's lob or stream leaving
@@ -671,7 +672,7 @@ export function createActors(sim, root) {
       case 'screenShot': ordnance.beam(ev.from, ev.to, 'wing'); break; // a Needle shoots one down, in the ally colour
       case 'siegeLock': ordnance.shockwave(ev.pos, 20); break; // locked down
       case 'riderLaunch': ordnance.beam(ev.from, ev.to, 'wing'); effects.debris(ev.to, 3); break; // your rider leaps onto its ship, in the ally colour
-      case 'wreckRaised': effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // your Wake: a wreck tears free, risen for you
+      case 'wreckRaised': wreckage.raise(ev.of); effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // your Wake: a wreck tears free, risen for you
       case 'shoalCall': effects.debris(ev.pos, 5); break; // your Shoal bursts from your hull
       case 'calledGone': effects.debris(ev.pos, 2); break; // a skimmer of yours scatters, a rider lets go
       case 'regrow': ordnance.acidBurst(ev.pos, 14); break; // your Regrow: a ring of the Bloom's green, flesh knitting over you
@@ -817,7 +818,7 @@ export function createActors(sim, root) {
       lines.end();
       effects.syncBolts(sim.projectiles);
       drawStrikes();
-      wreckage.update(dt, sim.terrain?.surfaceAt ?? null); // on a surface the chunks fall to the ground
+      wreckage.update(dt, sim.terrain?.surfaceAt ?? null, sim.capitals, quality); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
       cloud.sync(sim.cloud, time);
       spores.sync(sim.spores, time);

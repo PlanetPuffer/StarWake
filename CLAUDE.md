@@ -64,7 +64,7 @@ when the way of working changes (edit it in a PR like any other file).
   ship, for tuning its `knee`, `free` share or hull (see that file); name a boss to run only it (`--taken`: what the
   pilot took; `--mortal`: flown with its own hull, and how often it won; `--share 0.5`: only that part of every hit
   lands, for a pilot who dodges the rest). The limits: `tests/bosstime.test.js`.
-- `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--root <checkout>]`: what a boss's fight pilots lose
+- `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,ring:150:heed] [--root <checkout>]`: what a boss's fight pilots lose
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
 - `node tests/tools/bossflight.mjs [<boss> …] [--src <folder>] [--track file.svg] [--phase n] [--seed n]`: how a boss
   moves and what its lance and batteries do, phase by phase (time side-on, speeds, degrees round you, hits, hull lost),
@@ -72,6 +72,10 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/missiles.mjs <waves|squadron|boss|fleet> [--missiles seeker,swarm,penetrator] [--levels 1,5]
   [--sectors 4,8,12] [--bosses carrier,dreadnought] [--seeds n]`: the lock missiles side by side in the sim (kills, damage
   taken, breaches a missile), for a change to one (see that file); raid.mjs takes `--missile <id>`.
+- `node tests/tools/mines.mjs yours|theirs [<src folder>] [--hands average,good] [--level n] [--sectors 4,8,12] [--seeds n]
+  [--by minelayer,courier] [--heed] [--set '<json>']`: what a mine of yours is worth beside the seeker, flak and
+  penetrator, and what a minelayer's and a courier's land on you (`curvekit.js` LANDS), for a change to how mines hunt or
+  their numbers (see that file).
 - `node tests/tools/radiorepeat.mjs [careers]`: how often the squad's radio says a line you have heard, in a run and over
   ten, in seconds, for a change to its lines or odds (see that file); `tests/radiorepeat.test.js` holds the targets.
 - `node tests/tools/flightfight.mjs [--sizes 1,2,3,4,5] [--sectors 5,8,12] [--wings 0,3] [--sworn]`, `--log`, `--meet [--runs n]`: how
@@ -93,21 +97,24 @@ when the way of working changes (edit it in a PR like any other file).
   war's model, and what they do to a war's length, for tuning `src/sim/story.js` (see that file); `tests/warpace.test.js`
   holds them.
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
-  screenshots of a game state (title, dock, flight, reaver, needle, arc, ricochet, beam, boss, braced, carrier, dreadnought, leviathan,
+  screenshots of a game state (title, dock, pause, flight, flight-hud, reaver, needle, arc, ricochet, beam, boss, braced, carrier, dreadnought, leviathan,
   ironmaw-dark, ironmaw-red, ironmaw-bright, prism-dark, prism-red, prism-bright, route, planet, planet-down,
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion,
   bastion-hull, ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, battle-finisher, readfight,
-  fleetwar, warrivals, targeting, ground-lit, citylook, citylife, ovarch, ovarchburst, ovarchline, minefield, messages,
+  fleetwar, warrivals, targeting, ground-lit, citylook, citylife, ovarch, ovarchburst, ovarchline, mines, minefield, messages,
   radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, shepherd-perks,
   ironclad, nightjar, scatter,
   capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic,
-  capital-doors, batteries, capital-guns, capital-compare, hive-ark, ark-home, ark-regrow, home-ground, flights, duel, brood, hangar, incursion,
-  jump)
+  capital-doors, capital-repair, batteries, capital-guns, capital-compare, hive-ark, ark-home, ark-regrow, home-ground, flights, duel, brood, hangar, incursion,
+  jump, broadsides, battle-wrecks, loadout-ships, chain, convoy, courier-marks, escort-marks)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
   (another run's `--out`) puts before beside after on it: look at the sheet, not the PNGs.
+- `node tests/tools/arsenal.mjs <out.jpg> [--side s] [--far]`: every weapon of the ship kit (`src/gen/shipkit`,
+  `src/render/kit*.js`) on a plain test hull, on one sheet, on the GPU, for a change to the kit or a weapon's model; the
+  approved look is `docs/mockups/ship-looks/arsenal.jpg`.
 - `node scripts/picture-sheet.mjs <out.jpg> [--cols n] [--width px] <label=file.png> ...`: any shots side by side, labelled,
   when what to compare is not one scenario's before and after (another ship from the same distance; see that file).
 - `npm run heat` (`-- --scenes a,b --hz 120 --limit 60,display --html before=x.html,after=y.html`): what the running
@@ -143,15 +150,19 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/readfight.mjs [--seeds n] [--side s] [--pilot still,follows,circles]`: whole fleet battles flown,
   how long `NEXT` stays on a part and why it leaves, news lines a minute and the centre's cards (see that file).
 - `node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side s] [--seeds n] [--from n] [--sector n]
-  [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers] [--way with,attack,cover]
+  [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--dodge] [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers,repairs,fix-open] [--way with,attack,cover]
   [--ours '{"hull":0.75,"only":["bay"]}'] [--theirs '<json>'] [--hurt]`: whole fleet battles flown by nobody or by the fleet war's three
   scripted pilots: won, margin, length, score, ships out by half minute, wrecks by minute and what each side's commander sent
-  when, with ships bought aboard your capital (`--buy`) or a capital that comes hurt (`--ours`, `--theirs`), for tuning a battle or an order's price (see that file);
+  when, with ships and repairs bought aboard your capital (`--buy`) or a capital that comes hurt (`--ours`, `--theirs`), for tuning a battle or an order's price (see that file);
   `tests/battlemodel.test.js` stays the authority.
-- `node tests/tools/soundcheck.mjs [<id> ...] [--group weapons,dock] [--takes] [--layers] [--pictures <dir>] [--budget] [--press]`: every
-  sound of the sound design's page measured in headless Chrome (peak, loudness, spectrum, length, clicks), with spectrogram
-  sheets, what a battle of them costs, and the page pressed through live, for a change to a sound (see that file). After a
-  change under `docs/mockups/sound/src/`, first `node docs/mockups/sound/build.mjs`.
+- `node tests/tools/soundcheck.mjs [<id> ...] [--only game|page] [--group weapons,dock] [--against <checkout>] [--takes] [--layers]
+  [--pictures <dir>] [--budget] [--press] [--live]`: every sound of the game, and of the sound design's page, measured in
+  headless Chrome (peak, loudness, spectrum, length, clicks), beside another checkout's, with spectrogram sheets and what a
+  battle of them costs; the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
+  change to a sound or the mix (see that file). After a change under `src/audio/` or `docs/mockups/sound/src/`, first
+  `node docs/mockups/sound/build.mjs`.
+- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle] [--seconds 25] [--html before=x.html,after=y.html]`: the built
+  game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to (see that file).
 - `node tests/tools/siteclear.mjs [<src folder>] [biome,...]`: planet surfaces' sites, how far a tour of their targets is, the
   guards round them and the seconds on the trigger to clear them, by biome (see that file); pass another checkout's
   `src` to compare.
@@ -178,6 +189,10 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s]`: the same fights flown here
   and in a checkout of the base, compared step for step to the last bit, for a change meant to leave the sim's behaviour
   alone (a cheaper step, a refactor); see that file.
+- `node tests/tools/stepcost.mjs [--fight bought|battle|prism] [--seeds 7,1] [--steps n] [--top n]`, `--against <checkout or
+  sha>`: what a fleet battle's step goes on (its dearest functions, what allocates, how much there is of each thing), or
+  the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper (see that file).
+  The times are for GitHub (`npm run remote -- stepcost`) or a quiet machine; run `simtrace.mjs` first.
 - `node scripts/check-pr.mjs <n>`: a PR in 40 lines before merging it: files by area, authors, attribution lines,
   band and perf limit changes, tests and the related ones run, what it did not check (see that file).
 - `scripts/merge-pr.sh <n> [title] [--dry]`: squash, pull, rebuild, remove the worktree and branches, after its

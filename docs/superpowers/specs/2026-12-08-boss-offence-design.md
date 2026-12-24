@@ -156,7 +156,8 @@ In phase 3 only:
   changed.
 - **Faster** *(Ruling on "faster")*: a mine reaches its place in half the time; and, new for these mines only, a
   mine at rest **creeps** toward the nearest enemy ship within three times its trigger reach, slowly (about 12,
-  *measure*), so a field closes in on a pilot who lingers. No other mine moves once it rests.
+  *measure*), so a field closes in on a pilot who lingers. No other mine moves once it rests. *(Replaced on 2026-12-23:
+  every mine hunts, `src/sim/minehunt.js`; these wake at 70, others at 100.)*
 
 The perf tests are run with 18 live and the result said in the PR.
 

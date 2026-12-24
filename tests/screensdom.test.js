@@ -30,7 +30,7 @@ function screenMarkup() {
         else e.setAttribute(k, v ?? '');
       }
       at.appendChild(e);
-      at = e;
+      if (tag !== 'input') at = e; // which has no end tag
     }
   }
   return root.children[0];

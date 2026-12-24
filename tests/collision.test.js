@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { createSpatialGrid, segmentSphereHit } from '../src/sim/collision.js';
+import { createRng } from '../src/core/rng.js';
+import { createSpatialGrid, reachesSphere, segmentSphereHit } from '../src/sim/collision.js';
 
 const v = (x, y, z) => new Vector3(x, y, z);
 
@@ -52,4 +53,16 @@ test('a box query finds what overlaps the box and nothing far from it', () => {
   const found = g.queryBox(v(-40, -10, -10), v(96, 10, 220));
   assert.ok(found.includes(a) && found.includes(b), 'a reaches into it; b is inside');
   assert.ok(!found.includes(c));
+});
+
+test('reachesSphere says whether segmentSphereHit finds a hit', () => {
+  const rng = createRng(5).fork('reaches');
+  const at = (r) => new Vector3(rng.range(-r, r), rng.range(-r, r), rng.range(-r, r));
+  let hits = 0;
+  for (let i = 0; i < 20000; i++) {
+    const p0 = at(20), p1 = rng.chance(0.05) ? p0.clone() : at(20), c = at(10), r = rng.range(0, 12), hit = segmentSphereHit(p0, p1, c, r) !== null;
+    assert.equal(reachesSphere(p0, p1, c, r), hit);
+    if (hit) hits++;
+  }
+  assert.ok(hits > 2000 && hits < 18000, `${hits} hits`);
 });

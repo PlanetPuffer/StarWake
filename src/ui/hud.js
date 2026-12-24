@@ -11,7 +11,7 @@
 // Consumables get a row beside the modules: an icon per kind carried with its count, greyed at 0,
 // the selected one keyed with the use key (the next key switches, when another kind has one left). A scanner pulse sweeps a ring out and marks
 // every enemy while it runs, hidden ones dashed. An enemy lock on you blinks LOCK with a chevron on the locker; a
-// missile homing on you blinks MISSILE with its time to impact, a diamond on it and an edge arrow, until it is gone.
+// missile homing on you, or a mine hunting you, blinks MISSILE or MINE with its time to impact, a diamond on it and an edge arrow, until it is gone.
 // The wing gets an azure chevron with its callsign over each wingman, an ally edge arrow off screen, and a roster at
 // the left edge: a card a ship, its kit as chips. The enemy's elites and named pilots get a roster of their own at the
 // right edge, in their side's mark. Over a ship goes its name alone, outlined, dimmed far and decluttered.
@@ -52,8 +52,10 @@ import { createRadar } from './radar.js';
 import { setAttr, setHidden, setText } from './write.js';
 import { markOf, sidesPresent } from './sidemarks.js';
 import { approachOf } from '../sim/landing.js';
+import { repairName } from '../sim/battlerepairs.js';
 import { ENGINE, TRAIL_TIME, jobOf, raidMarks, sectionOf, sectionWord, stepsOf } from '../sim/capitalraid.js';
 import { nextPart } from '../sim/battlenext.js';
+import { inLane } from '../sim/broadside.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
 import { drifting } from '../sim/rescue.js';
@@ -688,6 +690,12 @@ export function tractorWarning(sim) {
   return '';
 }
 
+/** The warning under the reticle while you are in the way of a capital's broadside (see broadside.js): its lane glows round you, or its shell is on its way. '' otherwise. */
+export function broadsideWarning(sim) {
+  const p = sim.player;
+  return p.alive && !p.landing && inLane(sim.capitals, p.flight.position, p.radius) ? 'BROADSIDE' : '';
+}
+
 /** Seconds to impact inside which a missile homing on the player is urgent: its marker and the warning quicken. */
 export const MISSILE_URGENT = 1;
 /** The most missiles homing on the player that get a marker or an edge arrow, the soonest first. */
@@ -695,8 +703,8 @@ export const MISSILE_MARKS = 8;
 
 const homing = [];
 /**
- * The missiles homing on the player now, the soonest first: `{ missile, eta, urgent }`, `eta` the seconds to impact
- * (Infinity while it is not closing, or when it would burn out first). None once the player is gone. A missile a
+ * The missiles homing on the player now, and the mines hunting them (see sim/minehunt.js), the soonest first: `{ missile, eta, urgent }`, `eta` the seconds to impact
+ * (Infinity while it is not closing, or when it would burn out, or a mine's chase end, first). None once the player is gone. A missile a
  * flare took, one that lost the player, and one homing on another ship are not homing on the player.
  */
 export function incomingMissiles(sim) {
@@ -706,18 +714,18 @@ export function incomingMissiles(sim) {
   return sim.ordnance.homingOn(p, homing)
     .map((missile) => {
       const reach = timeToImpact(missile.pos, missile.vel, f.position, f.velocity);
-      const eta = reach <= missile.life ? reach : Infinity;
+      const eta = reach <= (missile.kind === 'mine' ? missile.chase : missile.life) ? reach : Infinity;
       return { missile, eta, urgent: eta <= MISSILE_URGENT };
     })
     .sort((a, b) => a.eta - b.eta);
 }
 
-/** The missile warning under LOCK for `incoming` (see incomingMissiles): MISSILE, ×n with several, the soonest one's time to impact; '' with none. */
+/** The missile warning under LOCK for `incoming` (see incomingMissiles): MISSILE, or MINE where the soonest is a mine hunting you, ×n with several of either, the soonest one's time to impact; '' with none. */
 export function missileWarning(incoming) {
   if (incoming.length === 0) return '';
   const count = incoming.length > 1 ? ` ×${incoming.length}` : '';
-  const eta = incoming[0].eta;
-  return `MISSILE${count}${eta === Infinity ? '' : ` ${eta.toFixed(1)}s`}`;
+  const { missile, eta } = incoming[0];
+  return `${missile.kind === 'mine' ? 'MINE' : 'MISSILE'}${count}${eta === Infinity ? '' : ` ${eta.toFixed(1)}s`}`;
 }
 
 /** How far kit secondary `s`'s hold on the player has come, 0 to 1: a lock's time, or a paint's (ready at 1). */
@@ -1210,7 +1218,7 @@ export function bossTags(bar) {
  * A fleet battle's two hull bars (see the sim's battleStatus), or null with none: `ours` and `theirs`, each its
  * capital's name (its side's and its design's), its `hull` share, its `state`: its hull's percent (never 0% while
  * the bar stands), CRIPPLED, its exposed core's seconds left, or BREAKING UP, its `guns`' strength (times their base,
- * see battle.js gunScale) and how many of its parts are `standing`.
+ * see battle.js gunScale), how many of its parts are `standing`, and the `repair` its crews are at ('' with none).
  */
 export function battleBars(sim, s = sim.battleStatus?.()) {
   if (!s) return null;
@@ -1218,7 +1226,7 @@ export function battleBars(sim, s = sim.battleStatus?.()) {
     const state = c.breaking ? 'BREAKING UP'
       : c.core !== null ? `CORE EXPOSED · ${Math.ceil(c.core)}s`
         : `${c.crippled ? 'CRIPPLED · ' : ''}${Math.max(c.hp > 0 ? 1 : 0, Math.round((100 * c.hp) / c.max))}%`;
-    return { name: `${(SIDES[c.side]?.short ?? c.side).toUpperCase()} ${CAPITAL_NAMES[c.design] ?? c.design.toUpperCase()}`, hull: c.hp / c.max, state, broadside: c.broadside, standing: c.standing };
+    return { name: `${(SIDES[c.side]?.short ?? c.side).toUpperCase()} ${CAPITAL_NAMES[c.design] ?? c.design.toUpperCase()}`, hull: c.hp / c.max, state, broadside: c.broadside, standing: c.standing, repair: c.repair ? `REPAIR · ${repairName(c.repair).toUpperCase()} ${Math.ceil(c.repair.left)} S` : '' };
   };
   return { ours: bar(s.ours), theirs: bar(s.theirs) };
 }
@@ -1702,7 +1710,7 @@ export function createHud(root) {
     const track = el('div', 'battle-track', box);
     const fill = el('div', 'battle-hull', track);
     const mark = el('div', 'duel-break', track); // where a duel's side breaks
-    return { box, name, state, fill, mark, who: el('div', 'duel-who', box), broadside: el('div', 'battle-broadside', box), count: broadsideCounter(), standing: 0 };
+    return { box, name, state, fill, mark, who: el('div', 'duel-who', box), broadside: el('div', 'battle-broadside', box), repair: el('div', 'battle-repair', box), count: broadsideCounter(), standing: 0 };
   };
   const battleOurs = battleSide('ours'), battleTheirs = battleSide('theirs');
   let next = null; // the part a fleet battle marks NEXT (see battlenext.js)
@@ -1748,10 +1756,11 @@ export function createHud(root) {
   live.setAttribute('aria-live', 'polite');
   const noticeEl = el('div', 'lock-notice', root);
   const hintEl = el('div', 'steer-hint', root);
-  const warnings = el('div', 'warnings', root); // under the reticle: LOCK, MISSILE under it, and a Tether's TRACTOR LOCK
+  const warnings = el('div', 'warnings', root); // under the reticle: LOCK, MISSILE under it, a Tether's TRACTOR LOCK and BROADSIDE
   const lockWarnEl = el('div', 'lock-warn', warnings);
   const missileWarnEl = el('div', 'missile-warn', warnings);
   const tractorWarnEl = el('div', 'lock-warn', warnings);
+  const broadsideWarnEl = el('div', 'lock-warn', warnings);
   const latchWarnEl = el('div', 'lock-warn', warnings);
   const launchWarnEl = el('div', 'launch-warn', warnings);
   const noteWarns = el('div', 'reticle-notes', warnings); // the timed ones: shields, a dome's first hit, a refusal
@@ -2124,6 +2133,7 @@ export function createHud(root) {
       setText(missileWarnEl, missileWarning(incoming));
       missileWarnEl.classList.toggle('urgent', incoming[0]?.urgent === true);
       setText(tractorWarnEl, tractorWarning(sim));
+      setText(broadsideWarnEl, broadsideWarning(sim));
       setText(latchWarnEl, p.alive ? latchWarning(sim) : '');
       setText(launchWarnEl, p.alive ? launchWarning(sim) : '');
       setText(fpsEl, `${Math.round(fps)} FPS`);
@@ -2157,6 +2167,7 @@ export function createHud(root) {
             if (side.at !== at) side.mark.style.left = `${(100 * (side.at = at)).toFixed(1)}%`;
             setHidden(side.mark, b.mark === 0); // a side of four or fewer fights till nobody is left: no point to mark
             setText(side.broadside, '');
+            setText(side.repair, '');
             const key = b.pilots.map((q) => `${q.name} ${q.state}`).join();
             if (side.shown === key) continue; // rebuilt only as someone leaves
             side.shown = key;
@@ -2166,6 +2177,7 @@ export function createHud(root) {
           }
           if (side.count.step(b.broadside, dt)) restart(side.broadside, 'changed'); // a part's fall, felt in the broadsides
           setText(side.broadside, side.count.text);
+          setText(side.repair, b.repair);
           if (b.standing < side.standing) restart(side.box, 'hit'); // a part of its own gone
           side.standing = b.standing;
         }

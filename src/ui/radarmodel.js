@@ -41,12 +41,12 @@ const _rel = new Vector3();
 
 /**
  * Fill `out` (createBlips') with what the radar shows round `me` (the player's drawn pose: `position`, `quaternion`)
- * and return how many. `incoming` is the HUD's missiles homing on the player (incomingMissiles' `{ missile }`, the
+ * and return how many. `incoming` is the HUD's missiles homing on the player and mines hunting them (incomingMissiles' `{ missile }`, the
  * soonest first). Filled by what matters most, so the cap cuts from the least: the boss, missiles homing on you,
  * an intercept's courier (a diamond in its glow, as the boss), every other ship (its side's mark, ringed for a kit; a ground target a square and a boss's free part or shard a dot,
  * in their flame; its riding parts and hidden ones off, unless a scan runs), wingmen (the ally's mark), a distress
  * call's freighter and a defend's station (a square in its ally glow), a thrown decoy (a ring in the ally colour), a downed mate's pod (a cross in it), drops, other missiles (no
- * mines, flak or eggs). Past the range the boss, the courier, homing missiles, the freighter, the station and the pods stay, faded and held in at the rim;
+ * other mines, no flak or eggs). Past the range the boss, the courier, homing missiles, the freighter, the station and the pods stay, faded and held in at the rim;
  * everything else drops off. Nothing while the player is destroyed.
  */
 export function radarBlips(sim, me, incoming, out) {

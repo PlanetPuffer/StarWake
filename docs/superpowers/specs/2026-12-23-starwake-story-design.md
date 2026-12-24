@@ -377,7 +377,9 @@ handling and its wake can be judged first. What PR 7 must not miss:
 - **Its sound** ships with the sound design's work. PR 7 only gives it the ship's speed and does not wait for it.
 - **"Wake" to "Raise"** changes `tests/abilities.test.js`, which checks the names.
 
-## Part 8. For the owner
+## Settled with the owner (2026-12-24)
+
+*(Owner)* "Agreed on the story": every pick below stands.
 
 1. Is 2.3 "a bit over powered", where the strongest ship today is 1.8? *Pick: yes; raise it after flying it if it does not feel so.*
 2. Should its runs move the war's front in full? *Pick: yes, with a ceiling if it can end a war in under five runs.*

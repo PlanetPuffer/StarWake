@@ -189,12 +189,20 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   a **relay** (`RELAY ACTIVE`) speeds the enemy's reinforcements until you
   kill it, and from sector 5 a **mine tender** keeps a shell of mines round
   itself in belts and wreck fields.
+- **Mines**, theirs and yours, lie asleep once armed until an enemy of whoever
+  laid them comes near (about 100 for theirs, 70 for a ringfort's). Then one wakes with a flash and
+  a double pip and flies after that ship for a few seconds, blinking fast and
+  trailing a flame, and blows beside it. One after you is warned of where a
+  missile is: `MINE` with its time to impact, a diamond or an edge arrow, and a red
+  blip on the radar. Boost and it cannot catch you; or turn inside it, lead it
+  into a rock, shoot it, or throw flares or a decoy. It does not see a cloaked
+  ship. Yours (the mine dropper) do the same to whoever is on your tail.
 - The **radar** above the gauges shows what is round you, flat on your ship's
   plane, forward up, out to 800: enemies as dots in their engine colour (ringed
   for an elite or ace, square on the ground, a large diamond for the boss),
   drops as a +, wingmen in the ally colour (a distress call's freighter a
   square in it, at any range), other missiles as small dots and a
-  missile homing on you blinking red. A tick on a blip means it is well above
+  missile homing on you, or a mine after you, blinking red. A tick on a blip means it is well above
   or below you.
 - When the run ends (destroyed, or **End run** on the pause screen), the
   summary shows your score, your best, and the credits earned: a tenth of the
@@ -264,6 +272,13 @@ Bloom, both navies'): each pilot's ship by name, and the chosen one flying it,
 with their dossier. **Reset progress** asks before it clears
 everything but your encounters and your ships' mastery and perks. Progress
 and each ship's loadout are saved in the browser.
+
+In a fleet battle you can also pay for repairs to your capital. Land on it once something of it is broken, and the bay
+panel puts forward the repair worth most: `0` buys it, `-` shows the next. What shields a section (its emitters, its
+batteries or its coolant), fire control, a pair of bays or an engine takes its crews 25 to 40 seconds, goes on after you
+launch, and comes back at half its hull; a patch gives 2% of the hull bar at once. Until they are done the part stands
+weak and does nothing, and if the enemy breaks it again the repair is lost and half its price comes back. Three a battle,
+one at a time, the second at half as much again and the third at twice the price. The rival never repairs.
 
 Each sector is one of five environments, picked from its seed: an asteroid
 belt, a ringed giant, a star corona, a nebula or a wreck field. The status line

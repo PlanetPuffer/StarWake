@@ -14,6 +14,7 @@
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
 import { Quaternion, Vector3 } from 'three';
+import { hypot2 } from './hypot.js';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, createFlightState, forwardOf, rightOf, stepAtmosphere, stepFlight, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
 import { arriving } from './hyperspace.js';
@@ -24,7 +25,7 @@ import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, j
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
 import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
-import { open, silenced } from './capitalraid.js';
+import { open, silenced, works } from './capitalraid.js';
 import { ridersOn } from './latch.js';
 import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
@@ -118,7 +119,7 @@ export const ROLE_STATS = {
   // point (its `bound`, set by the world), slowing onto it to hold there as it charges its jump, and drops a mine astern
   // every `mines.gap` while you are within `mines.reach` of it. A light hull for a ship, a good shield.
   courier: {
-    class: 'light', hull: 150, shield: 90, fireInterval: Infinity, mines: Object.freeze({ reach: 350, gap: 2.5 }),
+    class: 'light', hull: 150, shield: 90, fireInterval: Infinity, mines: Object.freeze({ reach: 350, gap: 8 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 55, minSpeed: 0, accel: 30, pitchRate: 1.2, yawRate: 1.1, rollRate: 1.6, alignRate: 2.0 },
   },
   frigate: {
@@ -756,7 +757,7 @@ export function steerToward(flight, worldDir) {
   _local.copy(worldDir).applyQuaternion(_inv);
   const ahead = -_local.z;
   const yaw = clamp1(Math.atan2(_local.x, ahead) * STEER_GAIN);
-  const pitch = clamp1(Math.atan2(_local.y, Math.hypot(_local.x, ahead)) * STEER_GAIN);
+  const pitch = clamp1(Math.atan2(_local.y, hypot2(_local.x, ahead)) * STEER_GAIN);
   const rightY = rightOf(flight.quaternion, _right).y;
   const roll = clamp1((rightY + Math.sin(yaw * BANK)) * 3);
   return { pitch, yaw, roll };
@@ -1907,10 +1908,10 @@ function lance(ship, sim, dt, pattern) {
   return false;
 }
 
-/** A capital's gun: silent once it is crippled, its core lies exposed, or its section's node or its section is down. */
+/** A capital's gun: silent once it is crippled, its core lies exposed, or its section's node or its section is down, and while it is under repair. */
 function capitalGun(ship, sim, dt) {
   const cap = ship.mount.host;
-  return cap.crippled || cap.core || silenced(ship) ? HOLD : turret(ship, sim, dt);
+  return cap.crippled || cap.core || !works(ship) || silenced(ship) ? HOLD : turret(ship, sim, dt);
 }
 
 /**

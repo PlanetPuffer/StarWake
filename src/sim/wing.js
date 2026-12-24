@@ -13,7 +13,7 @@ import {
 } from './ai.js';
 import { FACING_AWAY, facing, sound } from './targeting.js';
 import { forwardOf } from './flight.js';
-import { bodily } from './boss.js';
+import { bodily, hullPoint } from './boss.js';
 import { planKit } from './kits.js';
 import { inSquad, leading } from './pairs.js';
 import { AMBUSH_REACH } from './brood.js';
@@ -47,6 +47,7 @@ export const TEMPER = Object.freeze({ roam: [500, 1000], repick: [0.4, 1], linge
 const SPOTS = Object.freeze({ ahead: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0], behind: [0, 0, 1], above: [0, 1, 0] });
 const SPOT_IDS = Object.freeze(Object.keys(SPOTS));
 const SPOT_RANGE = [40, 90];   // a spot is this far from you…
+const MAW_STANDOFF = 220;             // with you in the Hive-ark's maw, the wing keeps its spots this far out of it, clear of its prows
 const SPOT_LEAD = 0.6;                // …led by this many seconds of your velocity, so it banks and lags like a ship
 const FAVOURITE = 0.5;                // the share of spot picks that take its favourite
 const CALLSIGNS = Object.freeze(['WREN', 'DUSK', 'HALYARD', 'TEAL', 'KESTREL', 'EMBER', 'SLATE', 'MOTH', 'TALLOW', 'BRINE', 'FLINT', 'SORREL']);
@@ -596,12 +597,18 @@ function capitalFoe(w, sim) {
 /**
  * Where `w`'s spot on the wing of whom it flies with (see homeOf) is now, into `out`: in that ship's frame, `range` out
  * (and a freighter's radius more off a convoy's), led by its velocity. On a surface a spot that would lie in the
- * ground (beside you on a slope) is lifted to LOW_CLEARANCE over it.
+ * ground (beside you on a slope) is lifted to LOW_CLEARANCE over it. While you are in the Hive-ark's maw (between its
+ * prows, no room to fly) their spots are round a point MAW_STANDOFF out of it instead.
  */
 function spotPoint(w, sim, out) {
   const home = homeOf(sim), f = home.flight, s = SPOTS[w.mind.spot];
   const range = w.mind.range + (home === sim.player ? 0 : home.radius);
-  out.set(s[0], s[1], s[2]).applyQuaternion(f.quaternion).multiplyScalar(range).add(f.position).addScaledVector(f.velocity, SPOT_LEAD);
+  const host = home === sim.player && sim.player.landing?.cap.plan.maw ? sim.player.landing.cap : null;
+  if (host) {
+    const { center, open } = host.plan.maw;
+    hullPoint(host, _b.set(...center).addScaledVector(_a.set(...open), MAW_STANDOFF), _b);
+    out.set(s[0], s[1], s[2]).applyQuaternion(host.flight.quaternion).multiplyScalar(range).add(_b).addScaledVector(host.flight.velocity, SPOT_LEAD);
+  } else out.set(s[0], s[1], s[2]).applyQuaternion(f.quaternion).multiplyScalar(range).add(f.position).addScaledVector(f.velocity, SPOT_LEAD);
   if (sim.terrain) out.y = Math.max(out.y, sim.terrain.surfaceAt(out.x, out.z) + w.radius + LOW_CLEARANCE);
   return out;
 }

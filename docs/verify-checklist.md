@@ -412,8 +412,8 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] A capital falling (a battle, wear its bar down; a raid's finisher): the power going section by section, the
       pods streaming off both flanks and flying on after the split. Are pods ever taken for missiles or enemy fire? Fly
       through them: they slide aside. The same at Low.
-- [ ] The Hive-ark in motion (`npm run shot` shows stills only): raid it and watch 200 off. Do its flesh, sacs,
-  bladders and tendrils breathe slowly without swimming or flickering, and do the veins stay on the skin?
+- [ ] The Hive-ark in motion (`npm run shot` shows stills only): raid it and watch 200 off. Do its seams of
+  light swell slowly, without swimming or flickering on the plates?
 - [ ] The Hive-ark (a raid card from sector 8 flying for the Compact or Hegemony; `npm run shot -- hive-ark`): does it
       look alive and readable, the membrane thin enough; do the sacs' roots read and is 8 s fair; do they grow back
       noticeably; the maw's breath (is it dodgeable); its sounds (all reused); how long the raid takes a person.
@@ -1186,7 +1186,7 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 
 - [ ] The minefield in a real fight: do the pale, red-lamped mines read from station distance in every sector, and are the
   faster blink and the arming sound enough to tell that one has woken behind you?
-- [ ] Whether the creeping mines ever reach a pilot who circles at gun range (they cannot from beyond about 225).
+- [ ] Whether its waking mines ever reach a pilot who circles at gun range.
 - [ ] The ringfort at a first meeting with its harder flak.
 - [ ] A deep sector (14 up): the bosses' harder hits, the Ironmaw's among them.
 
@@ -1309,7 +1309,7 @@ its states.
 
 - [ ] The route's home card: does it read as your space and your capital?
 - [ ] The ark beside you: alive, stately, its spitters turning to what they shoot, its skimmers about it.
-- [ ] Fly into the maw: the HUD's `MAW` line, the glide, the view out past its teeth, the launch.
+- [ ] Fly into the maw: the HUD's `MAW` line, the glide, the view out past its claws, the launch.
 - [ ] The maw panel: repair, rearm, change ship, call your brood home, hurry the mending.
 - [ ] A hurt brood creature breaks off to the maw and comes out again.
 - [ ] In a thick nebula from far off: is the ark still found?
@@ -1329,6 +1329,17 @@ its states.
 - [ ] Dock, Loadout, pick your ship's name at the top: does it read as pickable, and is picking a ship (and the Shop's
       Choose in Loadout) where you would look for it? On a narrow window the list is under the ship, as a slot's is.
 
+## Mines that hunt
+
+`npm run shot -- mines --sheet` and `-- minefield --sheet` show them staged. Seen as stills, not flown or heard.
+
+- [ ] A minelayer crosses ahead of you: do you see and hear a mine wake in time to boost, shoot it or turn inside it?
+- [ ] One that wakes behind you: do the arrow, `MINE` with its time and the red blip tell you what it is and where?
+- [ ] The courier's chase: is a mine every 8 seconds that comes for you more fun than one every 2.5 that lay still?
+- [ ] Fly the mine dropper with someone on your tail: is it worth a slot beside the seeker now?
+- [ ] Every enemy's mine is pale with red lamps now, not only the ringfort's: do they read against rocks and dark sky?
+- [ ] The double pip as one wakes, when several do at once in the ringfort's last phase: too much?
+
 ## Regrow, in the Hive-ark's maw
 
 `npm run shot -- ark-regrow --gpu --sheet` shows it staged. Seen as stills, not flown by hand or heard.
@@ -1337,6 +1348,33 @@ its states.
 - [ ] The price (470 at sector 8, before your discount): ever worth it, for a hatchling where an elder was?
 - [ ] `None fallen`, most of the times you land: useful to know the shop is there, or clutter?
 - [ ] Do creatures fall often enough beside the ark for this to matter at all?
+
+## Fleet war build 6: the spectacle
+
+`npm run shot -- broadsides --gpu` and `npm run shot -- battle-wrecks --gpu` show it staged. Seen as stills, not flown by hand or heard.
+
+- [ ] Fly between the two capitals: do you see the lanes light, and know at once what they mean?
+- [ ] In one, is two seconds enough to get out without boost? With a slow ship?
+- [ ] `BROADSIDE` under the reticle: seen in time, and never when you are clear?
+- [ ] Take a shell on purpose: does 60 and the throw feel like a capital's gun, and fair?
+- [ ] The lanes' colour, amber edges and a dark red haze: serious enough? Do they ever hide a ship you are after?
+- [ ] The burning wrecks, near and from across the field: burning ships at a glance, and never one still flying, a pickup
+      or a target? Do they make the middle of the field feel fought over? Do you mind flying through them?
+- [ ] Their smoke: does it ever hide a ship you are after? On Low, are the shorter trails enough?
+- [ ] A long battle on your Mac: no hotter than before?
+
+## Repairs to your capital in a fleet battle (battle-repairs)
+
+`npm run shot -- capital-repair --gpu --sheet` shows it staged. Seen as stills, not flown by hand or heard.
+
+- [ ] Land in a battle after your capital has lost something: do you see the repair, and know what it does, without help?
+- [ ] `0` to buy and `-` for the next: do your fingers find them?
+- [ ] The repair put forward: the one you would have picked, most times?
+- [ ] After you launch, `REPAIR · FORE SHIELD 18 S` under your bar: enough to know it goes on, and easy to read?
+- [ ] Fly past the part: the crew, the welding and the damped fire; a bay's lights stuttering. Do you see them in a fight?
+- [ ] `OUR FORE SHIELD REPAIRED`, and `REPAIR LOST · … CREDITS BACK`: both seen, and clear?
+- [ ] The repair sound as it is bought and as it is done.
+- [ ] Is it worth its price to you? It should be very little for a lot.
 
 ## A smoother jump between sectors (smooth-jump)
 
@@ -1351,3 +1389,23 @@ its states.
 - [ ] With wingmen: do they drop in beside you as you do?
 - [ ] With "reduce motion" on in the system's settings: a plain dark fade, nothing rushing?
 - [ ] On a slower machine and on Low: still smooth?
+
+## The sound's mix (sound-mix)
+
+The owner has heard the recordings of a dogfight and a fleet battle ("good to go in"); not yet flown with it.
+
+- [ ] Headphones, a dogfight: do you turn towards a shot by ear alone? Is anything too far to one side?
+- [ ] A fleet battle: is it clearer, or has it gone thin? Do you still feel in the middle of it?
+- [ ] A missile on you, a boss's tell, a capital arriving, a boss breaking up: does the rest stepping back help, or do you hear it pump?
+- [ ] The two volumes on the pause screen (`Esc`): found at once? Does moving one tell you enough about how loud it now is?
+- [ ] Any one sound too loud or lost beside the others: its number is in `src/audio/sheet.js`.
+- [ ] Safari and Firefox: is there sound, does it stop on a hidden tab, and come back?
+
+## The Hive-ark's three prows (ark-look-build)
+
+`npm run shot -- hive-ark ark-home raid-finisher` steps through it. Seen as stills; the motion was not felt.
+
+- [ ] Coming in to land in its maw: do the iris blades open in good time, and close again without drawing the eye?
+- [ ] Its finisher: is the heart plain to see and hit once the blades are back?
+- [ ] Flying between its prows and under its stays: does anything catch you that you cannot see?
+- [ ] Its break-up: do three ships and the growth read as such, at their speeds?

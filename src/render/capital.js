@@ -19,22 +19,23 @@
 // draws it has.
 import * as THREE from 'three';
 import { inOneGo } from '../core/steps.js';
-import { HIVE_DETAIL, breathing, buildTendrils, createBreath, fleshMaterial, fleshPieces, lipsPieces, tendrilMaterial } from './hiveark.js';
-import { oldHullPieces } from './hivewreck.js';
+import { HIVE_DETAIL, createBreath, createIris, growthMaterial, hulkPieces } from './hiveark.js';
 import { addFill, FILL_FACING } from './fill.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../sim/capital.js';
-import { hullGap, hullOf } from '../sim/boss.js';
+import { hullGap, hullOf, hullPoint } from '../sim/boss.js';
+import { APPROACH_RANGE } from '../sim/landing.js';
 import { basis } from '../gen/capitalplan.js';
 import { slideShare } from './arrival.js';
 import { BREACH, EMBER, FIRE_LIGHT, firePoints } from './breach.js';
 import { FLAME, FLAME_WIDTH, easeFlame, flameLength, flameStretch } from './flames.js';
 import { flameGeometry, flameMaterial } from './ships.js';
 import { createShield, ripplePoint, shieldMaterial, OWN_SHARE } from './shield.js';
-import { shielded } from '../sim/capitalraid.js';
+import { shielded, works } from '../sim/capitalraid.js';
 import { BAY_FAR, DEAD, LAYER, bayMaterial, boxBatch, buildBays, buildLamps, buildWindows, createLife, lampList, lifeUniforms, scatter as hash, sectionLit, windowMaterial, LAMP } from './capitallife.js';
 import { craftLamps, layTraffic } from './capitaltraffic.js';
-import { MOUNT_HEAD, MOUNT_NORMAL, MOUNT_PAINT, MOUNT_POSITION, barrelCode, createBatteries, houseCode, mainGuns, poseSolid } from './batteries.js';
+import { MOUNT_HEAD, MOUNT_NORMAL, MOUNT_PAINT, MOUNT_POSITION, barrelCode, createBatteries, houseCode, poseSolid } from './batteries.js';
+import { mainGuns } from '../sim/mainguns.js';
 import { GUN_HEIGHT, MOUNT_RISE, createBeacons, createPointGuns } from './pointguns.js';
 
 const GLOW_BOOST = 2.2;
@@ -152,9 +153,6 @@ const spokeEnd = (spec) => spec.half[2] - LAYER;
 function solidPieces(spec, sides, colors) {
   const color = { core: colors.bay, spoke: colors.trim, engine: colors.trim, nozzle: colors.trim, bridge: colors.trim, turret: colors.gun, keel: colors.trim, forge: colors.forge }[spec.part] ?? colors.hull;
   if (spec.part === 'barrels') return barrelPieces(spec, sides, colors);
-  if (spec.part === 'flesh') return fleshPieces(spec, sides, colors);
-  if (spec.part === 'lips') return lipsPieces(spec, sides, colors);
-  if (spec.part === 'oldhull') return oldHullPieces(spec, colors, sides > SIDES.low);
   if (spec.part === 'spoke') return [seat(paint(block(spec.half[0], spec.half[1], spokeEnd(spec)), color), spec)];
   if (spec.part === 'core') return [seat(paint(block(spec.half[0], spec.half[1] - LAYER, spec.half[2] - LAYER), color), spec)];
   if (spec.type === 'box') return [seat(paint(block(...spec.half), color), spec)];
@@ -550,10 +548,8 @@ export function capitalSwatches() {
   const windows = new THREE.Mesh(box, windowMaterial('meridian', { window: 0xffffff }, 0, uniforms)), bays = new THREE.Mesh(box, bayMaterial(uniforms));
   const lamps = buildLamps([{ pos: [0, 0, 0], color: 0xffffff, size: 1, kind: 0, phase: 0, bay: -1 }], uniforms, 0);
   const flames = new THREE.InstancedMesh(flameGeometry(), flameMaterial(new THREE.Color(1, 1, 1)), 1);
-  const trailing = new THREE.BufferGeometry().copy(box).setAttribute('aAlong', new THREE.BufferAttribute(new Float32Array(box.attributes.position.count * 3), 3));
-  const grown = ['high', 'low'].map((quality) => new THREE.Mesh(box, fleshMaterial(hullMaterial(0, 'hiveark', uniforms), { value: 0 }, quality)));
-  const veins = new THREE.Mesh(box, breathing(sectionLit(lightsMaterial(), uniforms), { value: 0 }));
-  object.add(hull, doors, lights, windows, bays, lamps, flames, sleeve, new THREE.Mesh(trailing, tendrilMaterial()), ...grown, veins);
+  const grown = ['high', 'low'].map((quality) => new THREE.Mesh(box, growthMaterial(hullMaterial(0, 'hiveark', uniforms), quality)));
+  object.add(hull, doors, lights, windows, bays, lamps, flames, sleeve, ...grown);
   return {
     object,
     dispose() {
@@ -584,12 +580,12 @@ function flameMesh(plan) {
 
 /**
  * A capital mesh's flames at flame `length` (see flames.js), on a ship of `radius`; a mouth whose engine part (in
- * `engines`, in the plan's order; none: it carries no parts) is broken burns nothing.
+ * `engines`, in the plan's order; none: it carries no parts) is broken, or under repair, burns nothing.
  */
 export function setFlames(group, length, radius, engines = null) {
   const mesh = group.userData.flames, stretch = flameStretch(radius);
   mesh.userData.specs.forEach((e, i) => {
-    const on = engines?.[i]?.alive !== false, wide = on ? 2 * e.radius : 0;
+    const on = !engines?.[i] || works(engines[i]), wide = on ? 2 * e.radius : 0;
     _size.set(wide, wide, (wide / FLAME_WIDTH) * length * stretch);
     mesh.setMatrixAt(i, _m.compose(_p.set(e.pos[0], e.pos[1], e.pos[2] + LAYER), _unturned, _size));
   });
@@ -614,16 +610,15 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true) {
   const sides = SIDES[quality] ?? SIDES.high, high = quality === 'high', colors = plan.colors, detail = DETAIL[plan.design];
   const ship = { hull: hullOf(plan), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } }; // its own frame
   const skin = quadBatch(), uniforms = lifeUniforms(plan, ship.hull);
-  // A living one is a wreck's skin and its growth, not a navy's plating: its bridge is drawn with its structure, its
-  // flesh and lips apart (they breathe).
+  if (detail.prepare) yield* detail.prepare(quality);
+  // A living one is not a navy's plating: its whole hull is its own to draw (see hiveship.js), none of it from its solids.
   const plates = high && !plan.living ? plating(plan, ship, skin, colors) : 0;
-  const grown = (s) => plan.living && (s.part === 'flesh' || s.part === 'lips');
   // Which main battery a solid is of, and what a piece of it is to the shader that poses them (see batteries.js).
   const mains = plan.mounts.filter((m) => m.kind === 'main').map((m) => m.name);
   // A living one without its parts wears them all the same, its spitters' heads posed as a navy's mounts are.
   const bare = pd && plan.living ? detail.grown(plan, (i) => barrelCode(mains.length + i)) : null;
   yield;
-  const hullPieces = plan.solids.filter((s) => !grown(s) && !(plan.living && s.part === 'bridge')).flatMap((s) => {
+  const hullPieces = (plan.living ? [] : plan.solids).flatMap((s) => {
     const pieces = solidPieces(s, sides, colors);
     return s.part === 'barrels' ? pieces.map((g) => aGun(g, barrelCode(mains.indexOf(s.mount)))) : pieces;
   });
@@ -651,8 +646,7 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true) {
   const glow = lightsMaterial();
   const glows = [...detail.lights(plan, sides, colors), ...(bare?.lights ?? [])];
   for (const g of glows) g.setAttribute('aKeep', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(g.userData.keep ? 1 : 0), 1));
-  const breath = { value: 0 }; // a living one's time (see createCapitals)
-  const lights = new THREE.Mesh(mergeGeometries(glows), plan.living ? breathing(sectionLit(glow, uniforms), breath) : sectionLit(glow, uniforms));
+  const lights = new THREE.Mesh(mergeGeometries(glows), sectionLit(glow, uniforms));
   lights.name = 'lights';
   yield;
   const panes = buildWindows(plan, ship);
@@ -661,31 +655,25 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true) {
   windows.renderOrder = -2; // after all that is solid, before any smoke (-1, see effects.js) or glow, which lie over it
   yield;
   // Without parts, what moves round it rides in the same mesh (see capitaltraffic.js), posed far from where it is built.
-  // A living one has no bays' insides, craft, crews or running lights (see gen/hiveplan.js): its tendrils instead.
+  // A living one has no bays' insides, craft, crews or running lights (see gen/hiveplan.js).
   const marks = detail.lamps(plan);
   const running = plan.living ? marks.map((pos) => ({ pos, kind: LAMP.marker, color: colors.marker, size: 2.4, phase: 0, bay: -1 })) : lampList(plan, ship.hull, marks, quality);
   const lamps = buildLamps([...(!pd ? firePoints(quality, hash) : plan.living ? [] : craftLamps(plan, high, hash)), ...running], uniforms, ship.hull.reach);
   yield;
-  group.add(hull, lights, windows, plan.living ? tendrils(plan, quality, breath) : bayInsides(plan, pd, high, uniforms, ship.hull.reach), lamps);
+  group.add(hull, lights, windows, ...(plan.living ? [] : [bayInsides(plan, pd, high, uniforms, ship.hull.reach)]), lamps);
   yield;
   if (plan.living) {
-    const pieces = [];
-    for (const s of plan.solids.filter(grown)) {
-      pieces.push(...solidPieces(s, sides, colors));
-      yield;
-    }
-    pieces.push(...detail.growth(plan, quality, colors));
+    const growth = new THREE.Mesh(mergeGeometries(detail.growth(plan, quality)), growthMaterial(hullMaterial(plan.fill, plan.design, uniforms), quality));
+    growth.name = 'growth';
+    group.add(growth);
     yield;
-    const flesh = new THREE.Mesh(mergeGeometries(pieces), fleshMaterial(hullMaterial(plan.fill, plan.design, uniforms), breath, quality));
-    flesh.name = 'flesh';
-    group.add(flesh);
   }
   const doors = plan.doors.length ? doorMesh(plan, uniforms) : null;
   if (doors) group.add(doors);
   const flames = flameMesh(plan);
   flames.userData.specs = plan.engines;
   group.add(flames);
-  group.userData = { windows: panes.windows, plates, mounts: plan.mounts.length, uniforms, lights: glow, doors, flames, breath };
+  group.userData = { windows: panes.windows, plates, mounts: plan.mounts.length, uniforms, lights: glow, doors, flames };
   if (doors) setDoors(group, plan.doors.map(() => 0));
   setFlames(group, FLAME.top, ship.hull.reach); // at its cruise until the view reads its speed
   return group;
@@ -702,13 +690,6 @@ function bayInsides(plan, pd, high, uniforms, reach) {
   near.addLevel(inside, 0);
   near.addLevel(new THREE.Object3D(), BAY_FAR);
   return near;
-}
-
-/** A living capital's tendrils, swaying to `time` (see hiveark.js). */
-function tendrils(plan, quality, time) {
-  const mesh = new THREE.Mesh(mergeGeometries(buildTendrils(plan, quality)), tendrilMaterial(time));
-  mesh.name = 'tendrils';
-  return mesh;
 }
 
 /**
@@ -743,15 +724,26 @@ export function setDoors(group, shares) {
   mesh.instanceMatrix.needsUpdate = true;
 }
 
+/** A broken Hive-ark's hull `piece`, scorched, its middle `mid` (in the whole ship's frame) at the mesh's own. */
+function scorchedHulk(piece, quality, mid) {
+  return hulkPieces(piece, quality).map((g) => {
+    const color = g.attributes.color;
+    for (let i = 0; i < color.array.length; i++) color.array[i] *= SECTION_SCORCH;
+    return g.translate(-mid[0], -mid[1], -mid[2]);
+  });
+}
+
 /**
  * A broken capital's section (see sim/capitalbreak.js) from its `solids` (about its own middle) at `quality`: those
  * solids drawn as on the whole ship, in `colors` darkened by fire, its fittings and lights gone, in `material` (a
- * vertex-coloured one). Its batteries stay as they lay when it broke (`lay`: see createCapitals' layOf). One mesh.
+ * vertex-coloured one). Its batteries stay as they lay when it broke (`lay`: see createCapitals' layOf). A section
+ * that is a whole hull of the Hive-ark (its solids name it) is drawn as that hull was, `mid` where it sat on the ship.
+ * One mesh.
  */
-export function buildSectionMesh(solids, colors, material, quality = 'high', lay = null) {
+export function buildSectionMesh(solids, colors, material, quality = 'high', lay = null, mid = [0, 0, 0]) {
   const sides = SIDES[quality] ?? SIDES.high;
   const burnt = Object.fromEntries(Object.entries(colors).map(([k, c]) => [k, new THREE.Color(c).multiplyScalar(SECTION_SCORCH).getHex()]));
-  const pieces = solids.flatMap((s) => {
+  const pieces = solids[0].piece ? scorchedHulk(solids[0].piece, quality, mid) : solids.flatMap((s) => {
     const drawn = solidPieces(s, sides, burnt);
     return lay ? drawn.map((g) => poseSolid(g, s, lay.plan, lay.pose)) : drawn;
   });
@@ -804,6 +796,24 @@ export function stripRing(group, plan, i) {
   });
 }
 
+const _maw = new THREE.Vector3();
+/**
+ * Whether the Hive-ark's iris stands open: its heart laid bare for its finisher, or a friend of it within landing range
+ * of its maw: you, when it is your side's, or a ship of its own on its way in.
+ */
+function irisOpen(sim, cap) {
+  if (sim.finisher?.cap === cap) return true;
+  hullPoint(cap, _maw.fromArray(cap.plan.maw.center), _maw);
+  if (cap.side === sim.ship?.side && sim.player.flight.position.distanceTo(_maw) < APPROACH_RANGE) return true;
+  return comesIn(sim.wing, cap) || comesIn(sim.enemies, cap);
+}
+
+/** Whether one of `ships` is on its way into the maw of `cap`, within landing range of it (at `_maw`). */
+function comesIn(ships, cap) {
+  for (const ship of ships) if (ship.alive && ship.dock?.cap === cap && ship.flight.position.distanceTo(_maw) < APPROACH_RANGE) return true;
+  return false;
+}
+
 /** A capital jumping away takes this long to go (seconds), its whole length and more ahead. */
 const LEAVE_TIME = 1.4;
 
@@ -824,8 +834,10 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
     root.add(mesh);
     yield;
     const shield = !atRest && cap.parts && (cap.plan.rings.length || cap.plan.veil) ? createShield(cap) : null;
-    const breath = !atRest && cap.plan.maw ? createBreath(cap.plan.colors.vein) : null;
+    const breath = !atRest && cap.plan.maw ? createBreath(cap.plan.colors.breath) : null;
     if (breath) mesh.add(breath.mesh);
+    const iris = cap.plan.living ? createIris(mesh.getObjectByName('growth').material) : null;
+    if (iris) mesh.add(iris.mesh);
     if (shield) mesh.add(shield.mesh);
     yield;
     const life = createLife(cap, mesh.userData.uniforms, { atRest });
@@ -834,7 +846,7 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
     yield;
     lays.set(cap.id, { plan: cap.plan, pose: mesh.userData.uniforms.uGunPose.value });
     drawn.set(cap.id, {
-      shield, breath, sway: cap.plan.living ? mesh.userData.breath : null,
+      shield, breath, iris,
       cap, mesh, life, guns,
       small: atRest || cap.parts ? null : createPointGuns(cap, mesh.userData.uniforms, mainGuns(cap.plan).length),
       beacons: atRest || !cap.parts || cap.plan.living ? null : createBeacons(cap, mesh.getObjectByName('lamps'), LAMP.beacon), flame: flameLength(cap.flight.velocity.length(), 0, CRUISE), seen: null, engines: null, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
@@ -898,9 +910,9 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
         d.beacons?.step();
         d.shield?.step(dt, time, cap.side === sim.ship?.side ? OWN_SHARE : 1);
         if (cap.plan.living) {
-          if (!cap.crippled) d.sway.value = time; // crippled, it drifts, limp
-          mesh.userData.lights.color.setScalar(GLOW_BOOST * (cap.crippled ? 0.35 : 0.85 + 0.25 * Math.sin(time * 1.3))); // its veins pulse, slowly, and dim
+          mesh.userData.lights.color.setScalar(GLOW_BOOST * (cap.crippled ? 0.35 : 0.85 + 0.25 * Math.sin(time * 1.3))); // its seams' light swells slowly, and dims
           d.breath?.set(sim.finisher?.cap === cap && sim.finisher.flown && !sim.finisher.over ? sim.finisher.time : null);
+          d.iris.step(irisOpen(sim, cap), dt);
         }
         mesh.position.lerpVectors(d.prevPos, cap.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(d.prevQuat, cap.flight.quaternion, alpha);

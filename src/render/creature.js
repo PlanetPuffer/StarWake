@@ -1,8 +1,8 @@
 // The Brood's kinds drawn as animals (skimmer, veilwing, needlefin, mimic, jelly: yours; and wild ones of the first
 // three, as the spore call brings and, for the first two, as a sector's waves do; a wild needlefin of a shoal is a fin,
 // see needlefins.js, and a wild mimic or jelly is its plan's parts): a body of muscle, membrane wings or fins on bone
-// ribs, a stone-crusted shell or a bell, lit veins and eyes, one mesh and one draw call a creature, in the flesh the Hive-ark is
-// grown of (see flesh.js). It moves on the GPU: wingbeats rippling back along the membrane, a tail that follows the turn,
+// ribs, a stone-crusted shell or a bell, lit veins and eyes, one mesh and one draw call a creature, in the Bloom's flesh (see
+// flesh.js). It moves on the GPU: wingbeats rippling back along the membrane, a tail that follows the turn,
 // a flinch, a swallow. A brood's creature shows its stage: a hatchling slight and plain, a grown one marked, an elder
 // horned, scarred and trailing tendrils. Drawn within its plan's radius; its hit shape is the sim's. Show only.
 import * as THREE from 'three';

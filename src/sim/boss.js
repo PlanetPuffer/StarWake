@@ -9,7 +9,7 @@
 import { drawnUp } from './lunge.js';
 import { OVARCH_GROWN } from '../gen/shipplan.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { segmentSphereHit } from './collision.js';
+import { reachesSphere, segmentSphereHit } from './collision.js';
 import { boundsEntry, makeSolid, solidBounds, solidEntry, solidGap, solidOut, solidSpread } from './solids.js';
 import { work } from './work.js';
 
@@ -370,7 +370,7 @@ export function along(trail, head, dist, out, dir) {
 export function shipHit(ship, p0, p1, pad, scale) {
   if (!ship.hull) return segmentSphereHit(p0, p1, ship.flight.position, ship.radius * scale + pad);
   const h = ship.hull;
-  if (segmentSphereHit(p0, p1, ship.flight.position, h.reach + pad * SQRT3) === null) return null;
+  if (!reachesSphere(p0, p1, ship.flight.position, h.reach + pad * SQRT3)) return null;
   toLocal(ship, p0, _a);
   toLocal(ship, p1, _b);
   if (!boundsEntry(h.min, h.max, _a, _b, pad * h.spread)) return null;
@@ -378,11 +378,14 @@ export function shipHit(ship, p0, p1, pad, scale) {
   const grow = pad * SQRT3;
   const { leaves } = clustersOf(h);
   work.solids += leaves.length;
-  for (const leaf of leaves) {
-    if (segmentSphereHit(_a, _b, leaf.center, leaf.radius + grow + CLUSTER_SLACK) === null) continue; // nowhere near these
-    work.solids += leaf.solids.length;
-    for (const s of leaf.solids) {
-      if (segmentSphereHit(_a, _b, s.center, s.extent + grow) === null) continue; // nowhere near this one
+  for (let k = 0; k < leaves.length; k++) {
+    const leaf = leaves[k];
+    if (!reachesSphere(_a, _b, leaf.center, leaf.radius + grow + CLUSTER_SLACK)) continue; // nowhere near these
+    const { solids } = leaf;
+    work.solids += solids.length;
+    for (let i = 0; i < solids.length; i++) {
+      const s = solids[i];
+      if (!reachesSphere(_a, _b, s.center, s.extent + grow)) continue; // nowhere near this one
       const t = solidEntry(s, _a, _b, pad);
       if (t !== null && (best === null || t < best)) best = t;
     }

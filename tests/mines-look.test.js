@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { MINE_LOOKS, createOrdnanceView, fortBlink, fortMineGeometry, mineFlash, mineGeometry } from '../src/render/ordnance.js';
+import { MINE_LOOKS, createOrdnanceView, enemyMineGeometry, lampBlink, mineFlash, mineGeometry } from '../src/render/ordnance.js';
 import { PICKUP_COLORS } from '../src/render/pickups.js';
 
 const vertices = (geometry) => {
@@ -91,7 +91,7 @@ test("every owner's mine is at least 30° of hue from every drop colour", () => 
 
 const near = (a, b) => Math.abs(a.r - b.r) < 1e-5 && Math.abs(a.g - b.g) < 1e-5 && Math.abs(a.b - b.b) < 1e-5;
 
-test('the ordnance view draws mines as one solid instanced mesh, held at the mine (no bob, no pulse)', () => {
+test('the ordnance view draws your mines as one solid instanced mesh, held at the mine (no bob, no pulse)', () => {
   const scene = new THREE.Group();
   const view = createOrdnanceView(scene, {}, 4);
   const meshes = scene.children.filter((c) => c.name === 'mine');
@@ -100,7 +100,7 @@ test('the ordnance view draws mines as one solid instanced mesh, held at the min
   assert.ok(mesh.isInstancedMesh);
   assert.equal(mesh.material.blending, THREE.NormalBlending, 'no additive halo');
   assert.equal(mesh.material.vertexColors, true);
-  const o = { kind: 'mine', pos: new THREE.Vector3(10, 20, 30), arm: 0, owner: 'enemy', index: 0, size: 1, creep: 0 };
+  const o = { kind: 'mine', pos: new THREE.Vector3(10, 20, 30), arm: 0, owner: 'player', index: 0, size: 1, target: null };
   const ordnance = { forEachActive: (fn) => fn(o) };
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
   const c = new THREE.Color();
@@ -112,30 +112,30 @@ test('the ordnance view draws mines as one solid instanced mesh, held at the min
     assert.ok(p.distanceTo(o.pos) < 1e-5, `at ${time}: held at the mine`); // the instance buffers are float32
     assert.ok(Math.abs(s.x - 1) < 1e-5 && Math.abs(s.y - 1) < 1e-5 && Math.abs(s.z - 1) < 1e-5, `at ${time}: full size`);
     mesh.getColorAt(0, c);
-    assert.ok(near(c, MINE_LOOKS.enemy.armed.clone().multiplyScalar(mineFlash(time, 0))), `at ${time}: the armed flash`);
+    assert.ok(near(c, MINE_LOOKS.player.armed.clone().multiplyScalar(mineFlash(time, 0))), `at ${time}: the armed flash`);
   }
   o.arm = 1;
   view.sync(ordnance, 0.5);
   mesh.getColorAt(0, c);
-  assert.ok(near(c, MINE_LOOKS.enemy.arming), 'arming: the steady dim glow');
+  assert.ok(near(c, MINE_LOOKS.player.arming), 'arming: the steady dim glow');
   view.dispose();
 });
 
-test("a ringfort's mine wears a pale casing and lamps in the danger colour, where another's body is dark", () => {
-  const g = fortMineGeometry(), col = g.attributes.color, lamp = g.attributes.lamp;
+test("an enemy's mine wears a pale casing and lamps in the danger colour, where yours has a dark body", () => {
+  const g = enemyMineGeometry(), col = g.attributes.color, lamp = g.attributes.lamp;
   const casing = [], lit = [];
   for (let i = 0; i < col.count; i++) (lamp.getX(i) === 1 ? lit : casing).push(Math.max(col.getX(i), col.getY(i), col.getZ(i)));
   assert.ok(lit.length > 6 * 3, 'lamps beyond the six tips');
-  assert.ok(Math.max(...casing) >= 0.55, 'its lit facets are pale, twice an ordinary mine’s brightest');
+  assert.ok(Math.max(...casing) >= 0.55, 'its lit facets are pale, twice your mine’s brightest');
   assert.ok(Math.max(...casing) < 0.72, 'and under the bloom');
   g.dispose();
 });
 
-test("its lamps are always lit, blinking slowly at rest and fast once woken", () => {
-  const changes = (woken) => {
-    let n = 0, was = fortBlink(0, 2, woken);
+test("its lamps are always lit, blinking slowly at rest and fast while it hunts", () => {
+  const changes = (hunting) => {
+    let n = 0, was = lampBlink(0, 2, hunting);
     for (let k = 1; k <= 8000; k++) {
-      const now = fortBlink(k * 0.001, 2, woken);
+      const now = lampBlink(k * 0.001, 2, hunting);
       assert.ok(now > 0.3, 'never dark');
       if (now !== was) n++;
       was = now;
@@ -143,36 +143,55 @@ test("its lamps are always lit, blinking slowly at rest and fast once woken", ()
     return n / 2 / 8; // blinks a second
   };
   assert.ok(changes(false) < 1, `${changes(false)} at rest`);
-  assert.ok(changes(true) > 2.5, `${changes(true)} woken`);
+  assert.ok(changes(true) > 2.5, `${changes(true)} hunting`);
 });
 
-test("a ringfort's mine is drawn in a mesh of its own at its size, with no halo; another's stays where it was", () => {
+test("an enemy's mine is drawn in a mesh of its own at its size, with no halo; yours and the wing's stay where they were", () => {
   const scene = new THREE.Group();
-  const view = createOrdnanceView(scene, {}, 4);
+  const view = createOrdnanceView(scene, { flame() {} }, 4);
   const [mines] = scene.children.filter((c) => c.name === 'mine');
-  const [fort] = scene.children.filter((c) => c.name === 'fortMine');
-  assert.equal(fort.material.blending, THREE.NormalBlending);
-  const at = (creep, woke, index) => ({ kind: 'mine', pos: new THREE.Vector3(index, 0, 0), arm: 0, owner: 'enemy', index, size: creep ? 1.5 : 1, creep, woke });
-  const list = [at(12, false, 0), at(0, false, 1)];
+  const [theirs] = scene.children.filter((c) => c.name === 'enemyMine');
+  assert.equal(theirs.material.blending, THREE.NormalBlending);
+  const at = (owner, size, index) => ({ kind: 'mine', pos: new THREE.Vector3(index, 0, 0), prev: new THREE.Vector3(index, 0, 0), arm: 0, owner, index, serial: 1, size, target: null });
+  const list = [at('enemy', 1.5, 0), at('enemy', 1, 1), at('player', 1, 2), at('wing', 1, 3)];
   view.sync({ forEachActive: (fn) => list.forEach(fn) }, 0);
-  assert.deepEqual([mines.count, fort.count], [1, 1]);
+  assert.deepEqual([mines.count, theirs.count], [2, 2]);
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), c = new THREE.Color();
-  fort.getMatrixAt(0, m);
+  theirs.getMatrixAt(0, m);
   m.decompose(p, q, s);
-  assert.ok(Math.abs(s.x - 1.5) < 1e-5, 'half as large again');
-  fort.getColorAt(0, c);
-  assert.ok(near(c, MINE_LOOKS.enemy.armed.clone().multiplyScalar(0.4 * fortBlink(0, 0, false))));
-  list[0].woke = true;
-  view.sync({ forEachActive: (fn) => list.forEach(fn) }, 0.2);
-  fort.getColorAt(0, c);
-  assert.ok(near(c, MINE_LOOKS.enemy.armed.clone().multiplyScalar(0.4 * fortBlink(0.2, 0, true))), 'the quicker blink');
+  assert.ok(Math.abs(s.x - 1.5) < 1e-5, "a ringfort's half as large again");
+  theirs.getColorAt(0, c);
+  assert.ok(near(c, MINE_LOOKS.enemy.armed.clone().multiplyScalar(0.4 * lampBlink(0, 0, false))));
   view.dispose();
 });
 
-test("a ringfort mine's shader takes the casing's own colour, the instance's only on the lamps, and grows far off", () => {
+test('a mine that hunts blinks fast and trails a flame in its owner’s colour, yours and theirs; one at rest trails none', () => {
+  const scene = new THREE.Group(), flames = [];
+  const view = createOrdnanceView(scene, { flame: (p, colour) => flames.push([p.clone(), colour.clone()]) }, 4);
+  const [mines] = scene.children.filter((c) => c.name === 'mine');
+  const [theirs] = scene.children.filter((c) => c.name === 'enemyMine');
+  const at = (owner, index, target) => ({ kind: 'mine', pos: new THREE.Vector3(index * 100, 0, 0), prev: new THREE.Vector3(index * 100, 0, 0), arm: 0, owner, index, serial: 1, size: 1, target });
+  const list = [at('enemy', 0, {}), at('player', 1, {}), at('enemy', 2, null)];
+  const ordnance = { forEachActive: (fn) => list.forEach(fn) };
+  for (let k = 0; k < 10; k++) {
+    for (const o of list) if (o.target) o.pos.z += 2;
+    view.sync(ordnance, 0.2);
+  }
+  assert.ok(flames.filter(([p]) => p.x === 0).length >= 5 && flames.filter(([p]) => p.x === 100).length >= 5, `${flames.length} puffs`);
+  assert.equal(flames.filter(([p]) => p.x === 200).length, 0);
+  for (const [p, colour] of flames) assert.ok(near(colour, MINE_LOOKS[p.x === 0 ? 'enemy' : 'player'].armed));
+  const c = new THREE.Color();
+  theirs.getColorAt(0, c);
+  assert.ok(near(c, MINE_LOOKS.enemy.armed.clone().multiplyScalar(0.4 * lampBlink(0.2, 0, true))));
+  mines.getColorAt(0, c);
+  assert.ok(near(c, MINE_LOOKS.player.armed.clone().multiplyScalar(mineFlash(0.2, 1, true))));
+  view.dispose();
+});
+
+test("an enemy mine's shader takes the casing's own colour, the instance's only on the lamps, and grows far off", () => {
   const scene = new THREE.Group();
   const view = createOrdnanceView(scene, {}, 4);
-  const [fort] = scene.children.filter((c) => c.name === 'fortMine');
+  const [fort] = scene.children.filter((c) => c.name === 'enemyMine');
   const shader = { vertexShader: THREE.ShaderLib.basic.vertexShader };
   fort.material.onBeforeCompile(shader);
   // three renaming a chunk would drop a patch in silence, and the casing would be tinted dark red again
