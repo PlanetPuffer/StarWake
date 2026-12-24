@@ -6,7 +6,7 @@ import { MOVES } from './kitmoves.js';
 import { restState } from '../gen/shipkit/motion.js';
 
 export const WIDEST_HALO = 2.5;       // the most a far-off ship's glow is widened (uHalo)
-export const LONGEST = FLAME.boost * (1 + FLAME.effort); // the longest flameLength gives: the boost, still gaining
+const LONGEST = FLAME.boost * (1 + FLAME.effort); // the longest flameLength gives: the boost, still gaining
 const GLOW_WIDE = 1.5, GLOW_BOOSTED = 0.35, GLOW_NEARER = 0.8; // a glow's half width over its mouth's, how much more at a boost, and how far it is drawn toward you, in mouths
 const ALONG = [0, 0.12, 0.3, 0.6, 1]; // where along a flame its rings of corners are
 /** A flame's half width over its mouth's, `t` along it (0 to 1): as the shader's `r`, of its outer cone. */
