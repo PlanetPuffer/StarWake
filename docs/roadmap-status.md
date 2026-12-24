@@ -45,7 +45,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 |---|---|
 | Radar and HUD by side (`2026-11-26-radar-sides-design.md`) | merged #167 |
 | Key rebinding (`2026-11-26-key-rebinding-design.md`) | merged #168 |
-| The flight HUD redrawn (`2026-12-23-hud-redesign-design.md`): step 1, the deck under your ship (`hud-deck`) | open #396 |
+| The flight HUD redrawn (`2026-12-23-hud-redesign-design.md`): step 1, the deck under your ship; step 2 | merged #396, #398 |
 
 ### Creature expansion: the Bloom (`2026-11-26-creature-expansion-design.md`)
 
@@ -189,7 +189,8 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | Piece | State |
 |---|---|
 | Steps 1 and 2: the ship kit and the weapon models | merged #377 |
-| Step 3: the Wayfarer and the Ironclad in the game | built on `ship-hulls`, awaiting the owner |
+| Step 3: the Wayfarer and the Ironclad in the game | merged #393 |
+| Step 4: the other six ships | open #402; the Hegemony's paint being turned orange |
 
 ## Next
 
@@ -229,6 +230,18 @@ radio lines more than jokes; "Keep them deadly".
 | Design pictures | Kept in one folder outside the repository and brought up to date whenever a design changes | |
 | A fleet battle ending 0.16 to 0.165 past even, once in a set, where 0.15 is the limit | "Sure that's fine" | #363 |
 
+**Decided by the owner on 2026-12-24, later that day**
+
+| What | The owner's word | Where |
+|---|---|---|
+| Every design drawn that day | "I've agreed with all the rest of your designs" | the five specs of 2026-12-24 |
+| The Ghost's attacks | "4 torpedoes. 12 shells good. No sweeping beams we've seen too many of that. And deck turrets yes." | `ghost-boss-design` |
+| Fights against the Bloom's capital | "Can we have fights against the bloom capital in the bloom sector?": a Bloom solo sector from 8 on always holds it | `bloom-capital`, being built |
+| All the sounds of sound PRs 3, 4 and 5 | "Yes sounds are good for the rest" | #384, #395, #400 |
+| How often: the dead ship in about half of runs, the solar flare in about a quarter | yes, in the same answer | the dead ship's step 4; the comet's PR |
+| Leaving a fleet battle you are losing counts as a loss | yes, in the same answer | `battle-leaving`, being built |
+| The Hegemony's paint on the eight ships | "I want it to look more orange than brown for the colors" | #402 |
+
 **Bosses and capital ships** (the owner, 2026-12-24)
 
 - **Bosses are warships and war machines.** "I like the carrier and dreadnoughts, only that they were too weak and simple. But they work
@@ -248,25 +261,33 @@ The Lodestone, the Scythe and the Longbow (new ships) were offered and not taken
 
 | Branch | What | State |
 |---|---|---|
-| `hud-deck` | The flight HUD's step 1, the deck (#369) | building |
-| `planet-fights-design` (#383) | Planets worth landing on: spec and drawings | drawn; being changed as the owner asked |
-| `close-calls` | Space events PR 1: close calls you can feel | building |
-| `sound-three` | Sound PR 3; the owner listens before it merges | building |
-| `sound-library` | A tool that writes every sound to its own named file | building |
-| `cruisers-design` | A cruiser for each side: spec and drawings | being drawn |
-| `warship-bosses-design` | The Carrier and the Dreadnought as bigger, layered bosses | being drawn |
-| `arsenal-ghost-design` | Two new bosses, a missile ship and a stealth warship | being drawn |
-| `swarm-design` | A new boss, the Swarm | being drawn |
-| `ship-hulls` | Ship looks step 3: the new Wayfarer and Ironclad in the game | building |
+| `boss-stages` (#408) | Warship bosses PR 1: guards by stage | done, **held open**: it leaves the Dreadnought quiet after its first stage until its new attacks are in (PR 5) |
+| `ship-hulls-two` (#402) | Ship looks step 4: the other six ships | done but for the paint |
+| `sound-five` (#400) | Sound PRs 3, 4 and 5 as one | approved; main being merged in |
+| `hud-top` | The flight HUD's step 3, the top and the left | in its last tests |
+| `dead-ship-three` | The dead ship's look and light | building |
+| `arsenal-hull` | Bosses on the ship kit, and the Arsenal's hull | building |
+| `comet` | Space events PR 3, and how often both come | building |
+| `story-one` | The story's recordings and log | building |
+| `cruisers-two` | The cruisers in the fleet battle, and its balance | building |
+| `landmarks` | Landmarks on the first two or three planets | building |
+| `enemy-looks-one` | The kit's glow, and the common fighters redrawn | building |
+| `bloom-capital`, `battle-leaving` | The two small builds of the answers above | building |
 
-**To build next**, three to five at once, never two on the same files: the HUD's steps 2 and 3; the
-other six ships, damage in steps and the measuring (#367's steps 4 to 6); then on the kit the Grafter's two PRs, the Switchblade and the enemy ships; the capital tab's
-four PRs, now `jump-trap` is in; sound PRs 4 to 6; space events' other two PRs (#370); skipping the ship pieces out of view (lighter battles, PR 2); the story's nine PRs; the enemies' seven (#375); the dead ship's four; the Switchblade's two, after ship looks step 4; the square glow
-round big blasts (`docs/backlog.md`).
+**To build next**, never two on the same files: the Dreadnought's hull and fight (warship bosses PRs 4 and 5, on `boss-stages`), then the
+Carrier's (2 and 3); the dead ship's step 4; the Grafter's and the Switchblade's second PRs, after #402; ship looks steps 5 and 6; the
+capital tab's PRs 3 and 4; cruisers PRs 3 and 4; the Arsenal's PRs 3 to 6, then the Ghost and the Swarm; the walkers and the rest of the
+planets' plan; sound PR 6; the story's PRs 3 to 9; the enemies' steps 3 to 7; the square glow round big blasts and a blink that ends
+inside a hull (`docs/backlog.md`); `npm run shot -- targeting` fails on main.
 
 **Waiting for the owner**
 
 - *Your own capital's shells* hurt you in their lanes (as now).
+
+**Merged on 2026-12-24**: #385, #386, #389, #396 and #398 (the flight HUD's steps 1 and 2), #391 and #410 (the capital tab: damage that stays, then
+improvements), #393 (the new Wayfarer and Ironclad), #394 (ships out of view are not drawn), #397 (the solar flare), #399 (the Grafter), #401 (enemies fly
+through the dead ship), #403 (how often each boss comes), #404 (rivals speak of a Grand Marshal's rank), #405 (new clouds and signs of war), #406 (the cruisers'
+hulls), #407 (a checklist file for each PR), and the designs #383, #387, #388, #390, #392.
 
 **Merged since the lists below**: #359 (the brood shop), #363 (fleet war build 6: lanes that light before a broadside, wrecks that
 burn and stay), #364 (the smooth jump), #365 (mines that hunt), #368 (sound PR 1, the mix), #372 (fleet war build 5, repairs in a battle: the fleet war is complete), #378 (lighter battles PR 1: a battle's step a quarter to a third cheaper), #377 (the ship kit and the weapon models), #379 (the Hive-ark's new look), and #380 (the hyperspace trap), #382 (sound PR 2, which the owner listened to), and the designs #358, #360, #366, #367, #369, #370, #371, #373, #375 and #376.

@@ -98,7 +98,8 @@ Each pick stands.
 
 1. **Is this the reading you meant:** a wreck in an ordinary sector that you may ignore? My pick: yes.
 2. **What should be inside?** My pick: one consumable. The other way is a rare part for the dock, worth more but slower to feel.
-3. **How often?** My pick: about one in six ordinary sectors, so it stays an event.
+3. **How often?** My pick: about one in six ordinary sectors, so it stays an event. As that came to 12% of a navy pilot's runs (see "Built"
+   below), the owner was asked again and agreed to **about half of runs to sector 10**, for step 4 to reach.
 
 ## Built: the plan and the solids (step 1, `dead-ship-one`, 2026-12-24)
 
