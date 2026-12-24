@@ -1,6 +1,6 @@
 # The Snare: pulled out of hyperspace
 
-Status: design only, for the owner to read. Nothing is in the game. Pictures: `docs/mockups/jump-trap/`.
+Status: **approved by the owner, 2026-12-23** ("I like the hyperspace trap design! Looks good."). Not built yet. Pictures: `docs/mockups/jump-trap/`.
 Marks: *(Owner)* said so, *(Proposal)* mine to be changed.
 
 The owner's flow, 2026-12-23: "It can happen after user selects a sector and then it gets pulled before arriving there.
@@ -126,8 +126,10 @@ game's own renderer: the machine is a mock-up, and the words and the shots in fr
 Not measured: anything a person flew; the band that holds a boss-less sector beside its boss sector (step 1 runs it);
 survivors joining the next wave; the frame rate with the machine there; the second jump's smoothness.
 
-## Questions for the owner
+## Settled with the owner
 
-1. **How often?** My pick: as above, about one a run. The other way is rarer, one in three runs.
-2. **May you leave with its fighters still alive?** My pick: yes, and they are waiting in the sector. It rewards going for the machine.
-3. **Should the Bloom have its own later,** a living one? My pick: yes, once this one is liked.
+The first two were put to the owner with these picks before they approved the design.
+
+1. **How often?** Settled: as above, about one a run. The other way is rarer, one in three runs.
+2. **May you leave with its fighters still alive?** Settled: yes, and they are waiting in the sector. It rewards going for the machine.
+3. **Should the Bloom have its own later,** a living one? Not put to the owner yet; pick: yes, once this one is liked.

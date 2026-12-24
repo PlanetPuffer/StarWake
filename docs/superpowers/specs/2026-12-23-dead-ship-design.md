@@ -1,11 +1,11 @@
 # The dead ship: a huge wreck adrift that you can fly and fight inside
 
-Status: design only, for the owner to read. Nothing is in the game. Pictures: `docs/mockups/dead-ship/`.
+Status: **waiting for the owner's yes**, design only. Nothing is in the game. Pictures: `docs/mockups/dead-ship/`.
 Marks: *(Owner)* said so, *(Proposal)* mine to be changed.
 
-**How I read the owner.** Offered "fight inside a giant dead ship", he answered (2026-12-23): "can be something floating
+**How I read the owner.** Offered "fight inside a giant dead ship", they answered (2026-12-23): "can be something floating
 in space?" I take that as **yes, but not a place of its own**: a huge wreck drifting in an ordinary sector, which you may
-fly into, fight in and leave as you like, or never enter. No loading, no door, no mission. If he meant something else,
+fly into, fight in and leave as you like, or never enter. No loading, no door, no mission. If they meant something else,
 this is the line to correct.
 
 ## What it is
