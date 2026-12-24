@@ -254,3 +254,35 @@ keeps when any of it exists and runs, the band and the held sounds. The page pla
 - `soundcheck --live`: no context made while the sound is off; asleep paused, on a hidden tab, and 2 s after a slider's sound.
 
 **Not**: heard by anyone in flight, only the recordings by the owner; Safari, Firefox or Edge; headphones or speakers.
+
+## Built: PR 2, weapons and hits
+
+`src/audio/`: `weapons.js` (your weapons and powers, and which an arsenal id is heard as), `fight.js` (others' fire, hits,
+blasts, kills, warnings), `silent.js` (broadsides, a capital breaking, one of yours lost, and `QUIET`), `dock.js` (`refused`;
+the rest is PR 3), `tunes.js`, `tells.js`. The page imports them. In `world.js` only what events say changed: `shot.kind`,
+`hit.cls`, `missile.weapon`, `bossWarning.side`, `lastStand.side`, and 11 types the list had missed.
+
+**Rulings**
+- **A weapon's level** is heard from the arsenal's own: more below and longer, the sheet holding level 1 and level 5.
+- **A capital breaking up** is `capitalBreak` (not in §7's table): the blast and then the rest of her, turning the rest down.
+  `coreExposed`, `capitalDown` and `capitalFinished` are a section breaking; `capitalBlast` is its own blast by size.
+- **`sectionGone` is silent**: it is a wreck's last fade, long after the break.
+- **A nest lost is one of yours lost**, not your kill's knocks: the nests are what you guard.
+- **A capital's core laid open** (`finisherOpen`) is the last stand's tune, in its side's; **ground lost** is `lost`.
+- **A blast smaller than a dart's** (a rock, a small burst) is the quieter for it. A boss's blast is now 3 s, in place of
+  PR 1's 4 s.
+- **Allies' guns stay the pulse bolt**, quieter and placed; only the enemy's are by kind.
+- **A leviathan's charge** has no tell of its own, so its growl is 1.2 s.
+- **A boss's tune holds its notes a little longer** than the page first had them: the Hegemony's left a hole the meter
+  took for a cut.
+- **Silent on purpose**: each event without a sound is in `QUIET` with why, and `tests/soundevents.test.js` holds every
+  event to one or the other.
+
+**Measured**
+- `simtrace.mjs` against the base, the new fields left out: 95 of 95 scenarios the same.
+- The battle rendered off line (`--budget`): 1.3 yardsticks against 1.1 before, of 3.5.
+- Level 1 to 5: each weapon 2 to 3.5 dB louder, its spectrum's middle lower.
+- No bus over its limit in a fleet battle flown in the sim (`tests/mix.test.js`).
+
+**Not**: heard by anyone in flight; Safari, Firefox or Edge; headphones or speakers; the laptop's heat in a fight
+(`heat.mjs --sound`).

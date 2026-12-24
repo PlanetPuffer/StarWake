@@ -32,8 +32,8 @@ export function sing(k, t, out, side, { root, step, peak }) {
   const notes = opening(side);
   for (const { at, length, from, to } of notes) {
     const f = root * 2 ** (from / 12), g = root * 2 ** (to / 12), len = held(length, step);
-    for (const x of [-6, 6]) k.tone('sawtooth', f, g, t + at * step, len, peak, out, { a: Math.min(0.06, len * 0.3), hold: len * 0.45, detune: x });
-    k.tone('triangle', f, g, t + at * step, len, peak * 1.4, out, { a: Math.min(0.06, len * 0.3), hold: len * 0.45 });
+    for (const x of [-6, 6]) k.tone('sawtooth', f, g, t + at * step, len, peak, out, { a: Math.min(0.06, len * 0.3), hold: len * 0.6, detune: x });
+    k.tone('triangle', f, g, t + at * step, len, peak * 1.4, out, { a: Math.min(0.06, len * 0.3), hold: len * 0.6 });
   }
   const last = notes.at(-1);
   return (last.at + last.length) * step; // seconds it takes

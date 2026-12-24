@@ -68,12 +68,14 @@ const NOW_FIRE = {
   pulse: 'blaster', scatter: 'scatter', rail: 'rail', needlegun: 'needle', arccaster: 'arc', ricochet: 'ricochetFire', massdriver: 'massdriver', acidsprayer: 'spray',
   flak: 'flak', emp: 'emp', siegemortar: 'mortar', sporepod: 'pod', turret: 'turretShot', seeker: 'seeker', penetrator: 'penetrator', swarm: 'swarm',
 };
+/** Weapons the game plays in more than one call, or holds: the page plays them through the game in every column. */
+const GAMES_OWN = ['beamcarbine', 'lance', 'mines'];
 const weaponRow = (id, w) => ({
   id: `gun-${id}`, name: w.name, group: 'weapons', kind: w.kind, levels: id !== 'turret', takes: id === 'pulse' ? ['bolt', 'crack', 'thrum'] : null,
   build(h, which, o) {
     const x = which === 'l5' ? 1 : 0, rate = w.rate?.[x], shots = w.hold ? 1 : rate ? Math.max(3, Math.round(rate * 1.7)) : 2, gap = rate ? 1 / rate : w.gap ?? 2;
     const length = (shots - 1) * gap + w.dur + 0.3;
-    if (which === 'now') {
+    if (which === 'now' || GAMES_OWN.includes(id)) {
       if (id === 'beamcarbine') return { length: 2, cues: [...every(32, 0.05, (t, i) => h.now.call(t, 'setCarbine', Math.min(1, i * 0.05 / 0.6), x)), [1.6, (t) => h.now.call(t, 'setCarbine', null)]] };
       if (id === 'lance') return { length: 3, cues: [...every(24, 0.05, (t, i) => h.now.call(t, 'setCharge', Math.min(1, i / 24), x)), [1.2, (t) => { h.now.call(t, 'setCharge', 0); h.now.call(t, 'beam', x); }]] };
       if (id === 'mines') return { length, cues: every(shots, gap, (t) => h.now.call(t, 'mineDrop', x)).concat(every(shots, gap, (t) => h.now.call(t, 'mineArm')).map(([a, f]) => [a + 0.5, f])).sort((a, b) => a[0] - b[0]) };
