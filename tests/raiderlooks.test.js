@@ -210,6 +210,19 @@ test('the raiders a sector brings are built before they come: near and far, a gu
   })) for (const fine of [true, false]) assert.ok(peek(spec, fine), `${name}: not built ${fine ? 'near' : 'far'}`);
 });
 
+test('a jump out of time builds what is there, and leaves the raiders on their way to be built in play', () => {
+  const sim = arena(), actors = createActors(sim, new THREE.Group()), read = actors.read('high');
+  sim.waves = [[{ role: 'dropship', side: 'rogue', count: 1 }]]; // no other test here has its far one built
+  sim.spawnEnemy('rammer', new THREE.Vector3(0, 0, -90), undefined, 5, { side: 'compact' });
+  let steps = 0;
+  for (; steps < 5000 && !read.next(true).done; steps++);
+  assert.ok(actors.meshOf(sim.enemies[0]).userData.version, 'one that is here can be seen');
+  assert.ok(pending() > 0, 'nothing is left for play');
+  for (let i = 0; i < 5000 && pending() > 0; i++) actors.draw(DT, new THREE.PerspectiveCamera(), 900);
+  assert.equal(pending(), 0);
+  actors.dispose();
+});
+
 test('a battle’s fleets, a raided capital’s scramble and a boss’s fighters are known from the first step', () => {
   const sim = { waves: [], raiders: 'rogue', ship: { side: 'compact' } }, of = (...events) => raidersAhead(sim, events).map((g) => `${g.host ?? g.side ?? sim.raiders} ${g.role}${g.host ? ' grown' : ''}`);
   assert.deepEqual(of(), ['rogue dart']);

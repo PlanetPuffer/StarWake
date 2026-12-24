@@ -818,7 +818,7 @@ export function createActors(sim, root) {
     ships,
     poseOf,
     meshOf: (ship) => ships.get(ship.id)?.mesh ?? null,
-    /** The events waiting in the sim handled in steps, as `sync` would at once: a generator that yields after each, for the ships that come with them, and as their kit hulls are built. Asked to hurry (`next(true)`, jump.js), it leaves the near ones to be built in play. */
+    /** The events waiting in the sim handled in steps, as `sync` would at once: a generator that yields after each, for the ships that come with them, and as their kit hulls are built. Asked to hurry (`next(true)`, jump.js), it leaves the near ones, and the raiders still on their way, to be built in play. */
     *read(quality) {
       for (const ev of sim.drainEvents()) {
         handle(ev, quality);
@@ -827,11 +827,10 @@ export function createActors(sim, root) {
       }
       // Who is known to be coming too, so its arrival mid-fight finds its ship built.
       for (const pilot of [...(sim.flight?.pilots ?? []), ...(sim.duel?.foes ?? [])]) wantPilot(pilot);
+      let hurry = false;
+      for (; pending(hurry) > 0; hurry = yield) buildSlices(BUILD_MS);
       wantRaiders(raidersAhead(sim, read), sim.raiders);
-      for (let hurry = false; pending(hurry) > 0;) {
-        buildSlices(BUILD_MS);
-        hurry = yield;
-      }
+      for (; !hurry && pending() > 0; hurry = yield) buildSlices(BUILD_MS);
     },
     beforeStep() {
       for (const entry of ships.values()) {
