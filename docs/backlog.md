@@ -2143,10 +2143,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The dead ship (`dead-ship-one`)
 
-- **A phase blink does not see big hulls**: `blink` in `src/sim/world.js` asks `roomAt`, which knows rocks, hulks and props but
-  not `solidHulls`, so it can end in a capital's hull, or, far likelier, a dead ship's wall (13 of 90 blinks along its line).
-  You are pushed out unhurt in half a second. Older than the wreck; `roomAt` should count those hulls, before step 4 turns it on.
-- **A beacon's wing and called fighters** arrive 60 behind you with no look at what is there: the same.
+- **A beacon's wing and called fighters** arrive 60 behind you with no look at what is there, so in a
+  dead ship they can come out in its wall, and are pushed out of it.
 - Its light stops being worked out while the game is paused, so a pause as you arrive shows the first guess until you go on.
 
 ## Arrows, labels and warnings (hud-warnings)

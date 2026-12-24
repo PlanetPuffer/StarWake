@@ -156,7 +156,7 @@ test("the sun's map holds all of it, whichever way the sun is", () => {
 });
 
 test('its view is made in small steps, its sun drawn once, its fine parts left out on Low and far off, and all of it let go', () => {
-  const root = new Group(), ship = standing(deadShip(6)), baked = [];
+  const root = new Group(), ship = { ...standing(deadShip(6)), guns: [], crates: [] }, baked = [];
   let clock = 0; // a millisecond on each time it is asked
   const view = createDeadShipView(ship, root, { pos: SUN.clone().multiplyScalar(4000).toArray() }, () => clock++);
   const gfx = { bake: (draw) => { baked.push(draw); return () => baked.splice(baked.indexOf(draw), 1); } };
@@ -165,7 +165,7 @@ test('its view is made in small steps, its sun drawn once, its fine parts left o
   assert.ok(steps > 120, `${steps} steps`);
   assert.equal(baked.length, 1);
   const meshes = [];
-  root.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  root.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) meshes.push(o); }); // its hull's: what is inside it is tests/wreckinside.test.js's
   assert.ok(meshes.length <= 27, `${meshes.length} meshes`);
   const triangles = meshes.reduce((n, m) => n + m.geometry.attributes.position.count / 3, 0);
   assert.ok(triangles < 135000, `${triangles} triangles`);

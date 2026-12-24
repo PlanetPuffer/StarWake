@@ -27,7 +27,7 @@ import { bankVoyage, launchVoyage, voyageAfter, voyageHere } from './voyage.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
-import { DEAD_SHIPS_OUT, DEAD_SHIP_FROM, FIELD_ODDS, ODDS } from './deadship.js';
+import { DEAD_SHIP_FROM, FIELD_TIMES, ODDS } from './deadship.js';
 
 /** Darts fly in packs of this many. */
 export const DART_PACK = 3;
@@ -903,14 +903,14 @@ export function snared(run, card) {
 
 /**
  * Whether the sector `card` (one of routeCards(run)) names has a dead ship adrift in it (see deadship.js): from
- * DEAD_SHIP_FROM, an ordinary solo sector with no boss, no planet and no Snare on the way, that no Bloom holds; then by
- * its odds, on the run's own seed. None while `out` is off, the one switch for them all.
+ * DEAD_SHIP_FROM, an ordinary solo sector with no boss and no planet, that no Bloom holds; then by its odds, on the run's
+ * own seed. Snared on the way there, you find it once you are out.
  */
-export function deadShipAt(run, card, out = DEAD_SHIPS_OUT) {
+export function deadShipAt(run, card) {
   const k = run.sector + 1;
-  if (!out || k < DEAD_SHIP_FROM || !isOrdinary(card) || card.mix?.kind !== SOLO.kind) return false;
-  if (card.boss || card.planet || bloomHeld(card.territory) || snared(run, card)) return false;
-  return createRng(hashSeed(run.seed, 'dead ship', k)).chance(environmentOf(card.sectorSeed) === 'wrecks' ? FIELD_ODDS : ODDS);
+  if (k < DEAD_SHIP_FROM || !isOrdinary(card) || card.mix?.kind !== SOLO.kind || card.boss || card.planet || bloomHeld(card.territory)) return false;
+  const odds = run.side === 'bloom' ? ODDS.bloom : run.side ? ODDS.navy : ODDS.none;
+  return createRng(hashSeed(run.seed, 'dead ship', k)).chance(odds * (environmentOf(card.sectorSeed) === 'wrecks' ? FIELD_TIMES : 1));
 }
 
 /**
@@ -1081,7 +1081,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       capital: run.capital, battle: run.battle, yours: run.home ? capitalPerks(run.home) : null,
       planet: run.planet, stage: run.leg === 'trap' ? 'trap' : run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       ...(run.snared && run.leg !== 'trap' && { snared: true }), // its first wave met in the trap
-      ...(run.deadShip && { deadShip: true }),
+      ...(run.deadShip && run.leg !== 'trap' && { deadShip: true }),
       ...(run.afterEvent && { afterEvent: true }),
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war) ?? (run.battle ? { cast: [], due: [], forced: false } : null), // a battle's rival squadron comes even with nobody left to fill it (see enemysquad.js)

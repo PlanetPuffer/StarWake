@@ -49,7 +49,7 @@ test('a fighter outside it finds its way in to you, unhurt, and by it fires only
     for (let i = 0; i < 40 / DT && came === null; i++) {
       step();
       if (shipHit(ship, foe.flight.position, at, 0, 1) === null) saw = sim.time;
-      for (const e of sim.drainEvents()) if (e.type === 'shot' && e.owner === 'enemy' && foe.led && sim.time - saw > 0.3) blind++;
+      for (const e of sim.drainEvents()) if (e.type === 'shot' && e.id === foe.id && foe.led && sim.time - saw > 0.3) blind++;
       if (foe.flight.position.distanceTo(at) < 60 && saw === sim.time) came = sim.time;
     }
     assert.ok(came !== null, `seed ${seed}: it never came (${foe.flight.position.distanceTo(at).toFixed(0)} off)`);

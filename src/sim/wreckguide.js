@@ -4,10 +4,11 @@
 // sight it flies as it likes; else it is led from point to point (the plan's `points`, which can fly to which worked out
 // once) toward it; and it is never let fly faster than it can turn away from the wall ahead of it.
 import { Vector3 } from 'three';
-import { hullGap, nearHull, shipHit } from './boss.js';
+import { hullGap, nearHull, shipHit, toLocal } from './boss.js';
 import { hullAvoidance } from './capital.js';
 import { ROLE_STATS, dormant, flightOf, quarry, steerToward } from './ai.js';
 import { forwardOf } from './flight.js';
+import { withinWreck } from './wreckinside.js';
 
 /** Two points are joined where a ball this big can fly straight between them. */
 const PAD = 8;
@@ -31,45 +32,65 @@ const REACT = 0.65, FASTEST = 72;
 const CRAWL = 14;
 /** How far ahead of it the wall on its course is looked for. */
 const SIGHT = 260;
-const _to = new Vector3(), _dir = new Vector3(), _course = new Vector3();
+/** A ship of this radius or more (a gunboat, a tether, a reaver) stays out of its halls: it waits at the hole nearest what it is after, this near a point outside it. */
+const TOO_BIG = 5.5, WAITING = 40;
+const _to = new Vector3(), _local = new Vector3(), _dir = new Vector3(), _course = new Vector3();
 
 export function createWreckGuide(wreck) {
   const world = wreck.plan.points.map((p) => p.clone().applyQuaternion(wreck.flight.quaternion).add(wreck.flight.position)), n = world.length;
   const clear = (a, b, pad) => shipHit(wreck, a, b, pad, 1) === null;
-  const far = world.map(() => new Float64Array(n).fill(Infinity));
+  const joined = world.map(() => new Float64Array(n).fill(Infinity));
   for (let i = 0; i < n; i++) {
-    far[i][i] = 0;
-    for (let j = 0; j < i; j++) if (clear(world[i], world[j], PAD)) far[i][j] = far[j][i] = world[i].distanceTo(world[j]);
+    joined[i][i] = 0;
+    for (let j = 0; j < i; j++) if (clear(world[i], world[j], PAD)) joined[i][j] = joined[j][i] = world[i].distanceTo(world[j]);
   }
-  for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) far[i][j] = Math.min(far[i][j], far[i][k] + far[k][j]);
+  /** How far each point is from each, by the points that `may` be passed. */
+  function shortest(may) {
+    const far = joined.map((row) => row.slice());
+    for (let k = 0; k < n; k++) if (may(k)) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) far[i][j] = Math.min(far[i][j], far[i][k] + far[k][j]);
+    return far;
+  }
+  const outside = wreck.plan.points.map((p) => !withinWreck(wreck.plan, p));
+  const far = shortest(() => true), round = shortest((k) => outside[k]); // the last, for those too big to go in
+  const within = (p) => withinWreck(wreck.plan, toLocal(wreck, p, _local));
 
-  /** What each quarry is reached from: how far each point is from it, by the way there. */
-  const reached = new WeakMap();
-  function reach(goal, time) {
-    let r = reached.get(goal);
-    if (!r) reached.set(goal, (r = { at: -Infinity, far: new Float64Array(n) }));
+  /** What each quarry is reached from: how far each point is from it, by the way there (the way `round` the wreck, for a big one). */
+  const reached = new WeakMap(), reachedRound = new WeakMap();
+  function reach(goal, time, big) {
+    const known = big ? reachedRound : reached, ways = big ? round : far;
+    let r = known.get(goal);
+    if (!r) known.set(goal, (r = { at: -Infinity, far: new Float64Array(n) }));
     if (time - r.at < LOOK) return r.far;
     r.at = time;
     r.far.fill(Infinity);
     for (let b = 0; b < n; b++) {
-      if (!clear(goal, world[b], TIGHT)) continue;
+      if ((big && !outside[b]) || !clear(goal, world[b], TIGHT)) continue;
       const d = world[b].distanceTo(goal);
-      for (let a = 0; a < n; a++) r.far[a] = Math.min(r.far[a], far[a][b] + d);
+      for (let a = 0; a < n; a++) r.far[a] = Math.min(r.far[a], ways[a][b] + d);
     }
     return r.far;
   }
 
   /** The point `ship` should make for to reach `goal`, or null: of those it can fly straight to, the one on the shortest way. */
-  function next(ship, goal, time) {
-    const p = ship.flight.position, left = goal ? reach(goal, time) : null, pad = Math.max(TIGHT, Math.min(ship.radius + 2, hullGap(wreck, p) - 0.5));
+  function next(ship, goal, time, big) {
+    const p = ship.flight.position, left = goal ? reach(goal, time, big) : null, pad = Math.max(TIGHT, Math.min(ship.radius + 2, hullGap(wreck, p) - 0.5));
     const order = [];
     for (let i = 0; i < n; i++) {
       const d = world[i].distanceTo(p);
+      if (big && !outside[i]) continue;
       if (d > PASSED) order.push([d + (left ? left[i] : 0) + TURN * _to.copy(world[i]).sub(p).angleTo(ship.flight.velocity), i]);
     }
     order.sort((a, b) => a[0] - b[0]);
     for (const wide of [pad, TIGHT]) for (const [d, i] of order) if (d < Infinity && clear(p, world[i], wide)) return world[i];
     return null;
+  }
+
+  /** The point outside it that is nearest to `goal`, in its halls, by the ways in. */
+  function wait(goal, time) {
+    const left = reach(goal, time, false);
+    let best = -1;
+    for (let i = 0; i < n; i++) if (outside[i] && (best < 0 || left[i] < left[best])) best = i;
+    return world[best];
   }
 
   return {
@@ -82,12 +103,19 @@ export function createWreckGuide(wreck) {
         ship.led = null;
         return c;
       }
-      const led = (ship.led ??= { at: -Infinity, seen: true, to: null });
+      const led = (ship.led ??= { at: -Infinity, seen: true, to: null, hold: null }), big = !ship.mind && ship.radius >= TOO_BIG;
       if (sim.time - led.at >= LOOK) {
         led.at = sim.time;
         led.seen = goal === null || clear(f.position, goal, ship.radius * 0.8);
-        const free = clear(f.position, _to.copy(f.velocity).multiplyScalar(AHEAD).add(f.position), ship.radius + SPARE);
-        led.to = free && led.seen ? null : next(ship, goal, sim.time);
+        led.hold = big && goal !== null && within(goal) ? wait(goal, sim.time) : null;
+        const course = _to.copy(f.velocity).multiplyScalar(AHEAD).add(f.position), into = big && (within(course) || within(f.position));
+        const free = !into && clear(f.position, course, ship.radius + SPARE);
+        led.to = free && led.seen && !led.hold ? null : next(ship, led.hold ?? goal, sim.time, big);
+      }
+      if (led.hold && f.position.distanceTo(led.hold) < WAITING) { // at the hole: it turns its guns on what is in there, and stands
+        led.to = null;
+        _dir.copy(goal).sub(f.position).normalize();
+        return { ...c, ...steerToward(f, _dir), fire: c.fire && led.seen, boost: false, throttle: -1, brake: true };
       }
       const out = { ...c, fire: c.fire && (led.seen || ship.mind?.foe === null) }; // a pilot with no foe fires at what crosses its nose
       const params = ship.params ?? flightOf(ship);
