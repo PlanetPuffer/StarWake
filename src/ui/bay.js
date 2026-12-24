@@ -3,7 +3,8 @@
 // the fight (the enemies left and your allies out, or in a fleet battle both capitals' hull bars); your ship (Repair,
 // Rearm, Loadout for the dock's Loadout tab, and Change ship, which opens a card per other ship you own); Send out (the
 // way the next ships fly, a button per order, and a named pilot to hire with the next of them; from the Hive-ark's maw, a fallen
-// creature regrown and no more: see sim/bayorders.js); Call home (a
+// creature regrown and no more: see sim/bayorders.js); in a fleet battle, once something of your capital is broken, one repair of
+// it with the next of them (sim/battlerepairs.js); Call home (a
 // row per wingman, with the shuttle for a downed one's pod, the call for every hurt one, a battle's fleet in a line, and hurrying the crews); the credits and
 // Launch. Closing it launches too, and so does its clock running out (landing.js BAY_TIME). It is built once and updated
 // in place every frame from landing.js bayModel, so a button keeps its focus. Its number keys are read only while it is
@@ -56,11 +57,11 @@ const percent = (hull) => Math.max(hull > 0 ? 1 : 0, Math.round(100 * hull));
 
 const ORDER_KEYS = Object.freeze({ fighters: '4', elite: '5', bombers: '7', regrow: '7' });
 /** The keys, by what they press (of two on one key, the one the panel shows): read only while the panel is up, when the flight's number keys are asleep. */
-const KEYS = Object.freeze(Object.entries({ repair: '1', rearm: '2', all: '3', ...ORDER_KEYS, pilot: '6', next: '8', way: '9' })
+const KEYS = Object.freeze(Object.entries({ repair: '1', rearm: '2', all: '3', ...ORDER_KEYS, pilot: '6', next: '8', way: '9', mend: '0' })
   .reduce((keys, [act, n]) => {
     for (const code of [`Digit${n}`, `Numpad${n}`]) keys[code] = [...(keys[code] ?? []), act];
     return keys;
-  }, {}));
+  }, { Minus: ['other'], NumpadSubtract: ['other'] }));
 /** The ways the next ships sent out may fly (the last only in a capital fight). */
 const WAYS = Object.freeze([['with', 'With me'], ['attack', 'Attack'], ['cover', 'Cover the capital']]);
 /** What a pilot's hiring risks (sim/pilots.js RECOVERY). */
@@ -73,12 +74,12 @@ const capitalised = (word) => (word ? word[0].toUpperCase() + word.slice(1) : ''
 const stateText = ({ state, seconds }) => (state === 'aboard' ? `aboard ${seconds} s` : state);
 
 /**
- * `onSend(id, way, who)` sends order `id` out flying `way` (`who` the named pilot's id, for 'pilot'); `onFetch(id)` the
+ * `onSend(id, way, who)` sends order `id` out flying `way` (`who` the named pilot's id, for 'pilot'); `onMend(id)` has your capital's crews on repair `id`; `onFetch(id)` the
  * shuttle for the pod of ship `id`; `onRepair()`, `onRearm()`, `onSwap(id)` (change to ship `id`), `onCall(id)` and `onStay(id)` (call wingman `id` home,
  * or take it back), `onCallHurt()`, `onHurry()` and `onLaunch()` ask main.js to act; it then hands the panel the new
  * model with `update`. `onLoadout()` asks for the dock's Loadout tab, where a refit is made.
  */
-export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, onFetch, onCall, onStay, onCallHurt, onHurry, onLaunch }) {
+export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, onMend, onFetch, onCall, onStay, onCallHurt, onHurry, onLaunch }) {
   const box = el('div', 'dock-box bay-box', root);
   box.dataset.tab = 'bay';
   box.setAttribute('role', 'dialog');
@@ -160,6 +161,30 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, 
     showPilot();
   }
 
+  const mend = el('div', 'bay-mend', body);
+  el('h3', 'bay-h', mend, 'Your capital');
+  const mendRow = el('div', 'bay-hire', mend);
+  const mending = jobButton(mendRow, '0', 'mend', '');
+  const other = button(mendRow, 'bay-small', undefined, 'other');
+  el('kbd', null, other, '-');
+  el('span', null, other, '›');
+  other.setAttribute('aria-label', 'Next repair');
+  let picked = null, jobs = [], best = null; // the repair stepped to, by id, while it can be had; those there are, and the one put forward
+  const onCard = () => jobs.find((j) => j.id === picked) ?? jobs.find((j) => j.id === best) ?? jobs[0];
+  /** The repair on the card: the one stepped to, else the one worth most now. */
+  function showMend(model) {
+    mend.hidden = !model;
+    jobs = model?.jobs ?? [];
+    best = model?.best ?? null;
+    if (!jobs.some((j) => j.id === picked)) picked = null;
+    other.hidden = jobs.length < 2;
+    if (model) mending.show(onCard());
+  }
+  function nextMend() {
+    picked = jobs[(jobs.indexOf(onCard()) + 1) % jobs.length].id;
+    mending.show(onCard());
+  }
+
   const home = el('div', 'bay-home', body);
   const homeHead = el('div', 'bay-head', home);
   el('h3', 'bay-h', homeHead, 'Call home');
@@ -197,6 +222,11 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, 
     } else if (ORDER_KEYS[act]) onSend(act, way);
     else if (act === 'pilot') onSend(act, way, shown);
     else if (act === 'next') nextPilot();
+    else if (act === 'mend') {
+      const { id } = onCard();
+      picked = null; // the next one put forward is the one worth most then
+      onMend(id);
+    } else if (act === 'other') nextMend();
     else if (act === 'fetch') onFetch(Number(b.dataset.id));
     else if (act === 'call') onCall(Number(b.dataset.id));
     else if (act === 'stay') onStay(Number(b.dataset.id));
@@ -305,6 +335,7 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, 
       cards[i].disabled = s.disabled;
     });
     showSend(model.send);
+    showMend(model.mend);
     showHome(model.home, model.maw);
     if (held && (!box.contains(held) || held.disabled || held.hidden)) launch.focus();
     say(wallet, `${scoreText(model.wallet)} credits`);
@@ -315,6 +346,7 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, 
     /** Show the panel with `model`, Launch focused, the other ships' cards closed. */
     open(model) {
       openShips(false);
+      picked = null;
       update(model);
       root.hidden = false;
       launch.focus();
@@ -336,7 +368,7 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, 
         return true;
       }
       const b = acts.map((act) => box.querySelector(`[data-act="${act}"]`)).find((x) => x && !x.hidden);
-      if (b && !(b === all && home.hidden) && !(send.contains(b) && send.hidden)) b.click();
+      if (b && ![home, send, mend].some((part) => part.hidden && part.contains(b))) b.click();
       return true;
     },
     close() {

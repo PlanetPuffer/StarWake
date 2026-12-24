@@ -27,6 +27,7 @@ const MODEL = {
     { id: 'elite', name: 'Elite', price: 'Already sent', disabled: false },
     { id: 'bombers', name: 'Bombers', price: 'At Lieutenant', disabled: false },
   ], pilots: ['NIGHTHERON', 'LARK'].map((name) => ({ who: name, name, tier: 'veteran', price: '2,340, short', disabled: false })) },
+  mend: { best: 'control 1', jobs: ['Repair midship fire control', 'Repair midship shield'].map((name, i) => ({ id: `control ${1 - i}`, name, tier: '30 s', price: '2,190, short', note: 'If the enemy stops it, half comes back', disabled: false })) },
   home: {
     rows: [
       row(0, 'SPARROW', 'veteran', 'coming home', 'stay'),
@@ -38,10 +39,10 @@ const MODEL = {
     hurt: 2, fleet: { out: 18, repair: 12, aboard: 30 }, hurried: false, crews: { price: '1,190, short', done: false, disabled: false },
   },
 };
-/** Buttons on it with the other ships open: close, Repair, Rearm, Loadout, Change ship, four ships, three ways, three orders, a named pilot and the next, All hurt, four rows' (one has none to show), Hurry and Launch. */
-const BUTTONS = 24;
+/** Buttons on it with the other ships open: close, Repair, Rearm, Loadout, Change ship, four ships, three ways, three orders, a named pilot and the next, a repair and the next, All hurt, four rows' (one has none to show), Hurry and Launch. */
+const BUTTONS = 26;
 /** The Hive-ark's maw: one order, no ways and nobody to hire. */
-const MAW = { ...MODEL, maw: true, send: { ways: false, cover: false, pilots: [], orders: [{ id: 'regrow', name: 'Regrow Cankerjaw', price: '1,220, short', disabled: false }] } };
+const MAW = { ...MODEL, maw: true, mend: null, send: { ways: false, cover: false, pilots: [], orders: [{ id: 'regrow', name: 'Regrow Cankerjaw', price: '1,220, short', disabled: false }] } };
 const MAW_BUTTONS = 17;
 
 const meets = (a, b) => a.x < b.x + b.width - 0.5 && a.x + a.width > b.x + 0.5 && a.y < b.y + b.height - 0.5 && a.y + a.height > b.y + 0.5;
@@ -57,7 +58,7 @@ test('aboard, and in the dock, every button has its own place and takes a click,
     await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
     // The owner's screens and the usual ones, and the smallest the design fits without scrolling.
     // Then the smallest again in a wide font, for a computer without the game's own.
-    for (const [width, height, font] of [[1024, 600], [1280, 720], [1512, 982], [1728, 1117], [2560, 1440], [1024, 600, 'Verdana, "DejaVu Sans"']]) for (const [model, buttons] of [[MODEL, BUTTONS], [MAW, MAW_BUTTONS]]) {
+    for (const [width, height, font] of [[1024, 600], [1280, 700], [1280, 720], [1512, 982], [1728, 1117], [2560, 1440], [1024, 600, 'Verdana, "DejaVu Sans"']]) for (const [model, buttons] of [[MODEL, BUTTONS], [MAW, MAW_BUTTONS]]) {
       const at = `${width}x${height}${font ? ' in a wide font' : ''}${model.maw ? ', in the maw' : ''}`;
       await page.setViewportSize({ width, height });
       await page.setContent(template);

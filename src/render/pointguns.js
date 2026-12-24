@@ -8,7 +8,7 @@ import { COVER_CONE, COVER_REACH } from '../sim/yourcapital.js';
 import { arriving } from '../sim/hyperspace.js';
 import { hostile } from '../sim/sides.js';
 import { toLocal } from '../sim/boss.js';
-import { silenced } from '../sim/capitalraid.js';
+import { silenced, works } from '../sim/capitalraid.js';
 import { shipGeometries } from './ships.js';
 
 /** A mount is as tall as its size gives it, but no taller than one this size (a terrace battery): its dome's top is 1.22 times this. */
@@ -163,8 +163,8 @@ function topOf(plan) {
 
 /**
  * The beacons of `cap`'s turrets, one over each: its lamps' points, those of `kind`, one a mount in pointMounts' order
- * (see capitallife.js lampList). Each is stood over its own turret's top, and is out while that turret is broken or
- * dark (see sim/capitalraid.js silenced). `step()` each frame.
+ * (see capitallife.js lampList). Each is stood over its own turret's top, and is out while that turret is broken,
+ * under repair or dark (see sim/capitalraid.js works and silenced). `step()` each frame.
  */
 export function createBeacons(cap, lamps, kind) {
   const { position, aKind, aSize } = lamps.geometry.attributes;
@@ -186,7 +186,7 @@ export function createBeacons(cap, lamps, kind) {
       for (let i = 0; i < at.length; i++) {
         const p = turrets[i];
         if (!p) continue;
-        const want = p.alive && !silenced(p) ? size : 0;
+        const want = works(p) && !silenced(p) ? size : 0;
         if (aSize.getX(at[i]) === want) continue;
         aSize.setX(at[i], want);
         aSize.needsUpdate = true;

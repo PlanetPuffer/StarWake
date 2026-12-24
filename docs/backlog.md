@@ -2099,3 +2099,10 @@ it), and add new deferred findings here in the PR that defers them.
   every enemy each step, and the step's own loops pass over the capitals' idle parts some 25 times.
 - **`tests/shipshape.test.js` flies six kinds of sector.** A field given late to a ship met only in others is not seen; it
   makes those sectors a little dearer and nothing else.
+
+## Fleet war build 5: repairs in a battle (battle-repairs)
+
+- **A shield repair is nearly always stopped** (about 1 in 20 finished, by the scripted pilots) as the rival's strikers go
+  there first; more hull while the crews work barely helps. A repair that is worth fighting for wants its own idea.
+- **A pair of bays repaired moves nothing** measurable (0 to 0.003 of a bar) at 940 in sector 8: price, or what it sends.
+- **A bay under repair shows no crew**, only low fire and stuttering lights: there is nowhere at its mouth to stand one.
