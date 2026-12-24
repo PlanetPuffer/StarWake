@@ -110,14 +110,20 @@ async function record({ seconds, opens, cues = [], film, gain }) {
   sw.sim.step = function (dt, controls) {
     const me = f(), at = me.position;
     let on = null, best = Infinity;
-    const raided = cues.length && sw.sim.phase === 'raid' ? sw.sim.raidStatus().cap : null; // a show is about its capital
-    for (const e of raided ? (raided.fall ?? raided).parts : sw.sim.enemies) {
-      if (!e.alive || (!raided && (e.friendly || e.arrival > 0 || e.mount))) continue;
-      const d = e.flight.position.distanceTo(at) - (raided ? 60 : 0);
+    for (const e of sw.sim.enemies) {
+      if (!e.alive || e.friendly || e.arrival > 0 || e.mount) continue;
+      const d = e.flight.position.distanceTo(at);
       if (d < best) [on, best] = [e, d];
     }
     const { boss } = sw.sim;
     if (cues.length && boss?.alive) [on, best] = [boss, boss.flight.position.distanceTo(at) - 1.5 * boss.radius]; // a show is about it
+    const raided = cues.length ? sw.sim.raidStatus()?.cap : null;
+    if (raided?.alive) { // or about its capital: held off its side, going slowly round, all of it in sight
+      const turn = sw.sim.time * 0.03;
+      at.set(Math.cos(turn) * 560, 190, Math.sin(turn) * 560).applyQuaternion(raided.flight.quaternion).add(raided.flight.position);
+      me.velocity.set(0, 0, 0);
+      [on, best, away] = [raided, 400, 0];
+    }
     if (on) {
       if (best < 35) away = on === boss ? 2.5 : 1.2;
       away -= dt;
@@ -127,7 +133,7 @@ async function record({ seconds, opens, cues = [], film, gain }) {
       sw.aim.quaternion.rotateTowards(want, 2.2 * dt);
       const nose = new V(0, 0, -1).applyQuaternion(me.quaternion);
       controls.throttle = best > 150 || away > 0 ? 1 : 0.4;
-      controls.boost = best > (raided ? 900 : 350); // on in, to where there is something to see
+      controls.boost = best > 350 && !raided;
       controls.fire = away <= 0 && best < 420 && nose.angleTo(lead) < 0.1 && sw.sim.time % 3 < 2.4;
     }
     return step.call(this, dt, controls);
