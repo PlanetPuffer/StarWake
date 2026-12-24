@@ -2191,3 +2191,8 @@ it), and add new deferred findings here in the PR that defers them.
 - The needles take 40 to 60 ms to plan, the longest of any landmark: each of the dozen or so spots tried has its 1,400 solids laid out
   before the spots are compared. Comparing first should cut most of it (not tried).
 - A dead walker must not stand on a planet with a live one. Step 1 of the planet fights holds that when it plans a live one.
+
+## The Dreadnought (dreadnought-hull)
+
+- The mockup `docs/mockups/warship-bosses/` stays until the Carrier's hull is built: the two share its stage, paint and parts. That PR deletes its code; `trial.mjs` no longer runs.
+- The first Dreadnought of a session can cost one 33 ms frame a second or two after the jump.
