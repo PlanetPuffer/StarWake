@@ -167,18 +167,18 @@ export const SHIPS = {
   },
   switchblade: { // its wings are sim/swing.js
     name: 'Switchblade', role: 'Swing-wing', blurb: 'Boost, and its wings snap back. Brake, and they swing open on heavier guns.',
-    speed: 1.05, turn: 1.05, boost: 1.1, hull: 0.92, shield: 0.78, fireRate: 1, range: 1, damage: 1,
+    speed: 1.05, turn: 1.05, boost: 1.1, hull: 0.94, shield: 0.94, fireRate: 1, range: 1, damage: 1,
     slots: { secondary: [1, 2], module: [1, 2] }, signature: 'hinges', milestone: 'prism',
     // Folded and open: what each multiplies its speed, all its weapons' damage, the damage it takes and its brake by, and the share of its radius shots meet; the seconds a swing takes.
     traits: [{ id: 'swingwing', name: 'Swing wing', rule: 'Folded: faster and harder to hit, lighter guns. Open: heavier guns and a tougher hull, but slower and bigger.', toOpen: 0.45, toFold: 0.35,
       folded: { speed: 1.12, damage: 0.8, taken: 1, size: 0.59, brake: 1 }, open: { speed: 0.95, damage: 1.15, taken: 0.72, size: 0.81, brake: 1 } }],
     perks: [
-      [perk('springhinges', 'Spring hinges', 'The wings swing in half the time; −5% hull.', [['wings.toOpen', 'mul', 0.5], ['wings.toFold', 'mul', 0.5]], [['hull', 'mul', 0.95]]),
+      [perk('springhinges', 'Spring hinges', 'The wings swing in half the time; −5% turn.', [['wings.toOpen', 'mul', 0.5], ['wings.toFold', 'mul', 0.5]], [['turn', 'mul', 0.95]]),
         perk('airbrake', 'Air brake', 'Open, the brake bites 50% harder; −10% boost.', [['wings.open.brake', 'mul', 1.5]], [['boost', 'mul', 0.9]])],
-      [perk('thinedge', 'Thin edge', 'Folded, a smaller target still; −7% shield.', [['wings.folded.size', 'mul', 0.7 / 0.8]], [['shield', 'mul', 0.93]]),
-        perk('shutters', 'Shutters', 'Open, 10% less damage taken; −10% hull.', [['wings.open.taken', 'mul', 0.9]], [['hull', 'mul', 0.9]])],
+      [perk('thinedge', 'Thin edge', 'Folded, a smaller target still; −5% shield.', [['wings.folded.size', 'mul', 0.7 / 0.8]], [['shield', 'mul', 0.95]]),
+        perk('shutters', 'Shutters', 'Open, 10% less damage taken; −12% hull.', [['wings.open.taken', 'mul', 0.9]], [['hull', 'mul', 0.88]])],
       [perk('cleaver', 'Cleaver', 'Open guns gain half as much again, folded guns lose half as much again; −5% hull and shield.', [['wings.open.damage', 'set', 1.225]], [['wings.folded.damage', 'set', 0.7], ['hull', 'mul', 0.95], ['shield', 'mul', 0.95]]),
-        perk('evenblades', 'Even blades', '+5% damage, folded or open; −5% hull and shield.', [['wings.open.damage', 'mul', 1.05], ['wings.folded.damage', 'mul', 1.05]], [['hull', 'mul', 0.95], ['shield', 'mul', 0.95]])],
+        perk('evenblades', 'Even blades', '+5% damage, folded or open; −6% hull and shield.', [['wings.open.damage', 'mul', 1.05], ['wings.folded.damage', 'mul', 1.05]], [['hull', 'mul', 0.94], ['shield', 'mul', 0.94]])],
     ],
   },
 };

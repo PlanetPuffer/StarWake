@@ -14,7 +14,7 @@
 // share of the time open; `fire` and `hits`, the open share of what it lands and of what lands on it, each before the wings'
 // own multipliers; and `cost`, what lands for what it deals over its hull and shield, against the Wayfarer's (under 1 is
 // better), its error by seed. Then each against `none`: `landed`, the fire that lands on it before the wings' cut, and
-// `held`, what the wings are worth in all (1 less cost beside `none`'s). `fire`, `hits` and `landed` are what
+// `held`, what the wings are worth in all (1 less cost beside `none`'s). `fire`, `hits` and `held` are what
 // curvekit.js WINGS takes.
 import { SHIPS } from '../../src/sim/progress.js';
 import { flySector } from '../wingskit.js';

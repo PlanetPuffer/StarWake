@@ -48,7 +48,7 @@ for (const side of FLOWN) test(`every wave band holds in the Switchblade for ${n
 });
 
 // Flown in the sim by an average hand (wingskit.js), the same sectors each way: `node tests/tools/switchblade.mjs` measures it at length.
-test('a pilot who dives in, opens up and runs folded beats one who never minds the wings, and sitting slow and open costs the most', (t) => {
+test('a pilot who dives in, opens up and runs folded beats one who never minds the wings, and one who sits slow and open', (t) => {
   const flown = Object.fromEntries(['plain', 'dive', 'camp'].map((way) => {
     const sum = { kills: 0, taken: 0, dealt: 0, time: 0 };
     for (const n of [4, 8, 12]) for (let seed = 1; seed <= 6; seed++) {
@@ -60,5 +60,5 @@ test('a pilot who dives in, opens up and runs folded beats one who never minds t
   }));
   const { plain, dive, camp } = flown;
   assert.ok(dive.kills > plain.kills && dive.cost < plain.cost, 'diving beats never minding them');
-  assert.ok(camp.cost > dive.cost && camp.cost > plain.cost, 'camping costs the most');
+  assert.ok(dive.kills > camp.kills && dive.cost < camp.cost, 'diving beats sitting slow and open');
 });

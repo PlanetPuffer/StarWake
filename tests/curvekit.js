@@ -632,9 +632,15 @@ export const SPREAD_LANDED = 0.5;
 export const DARK_HELD = Object.freeze({ l1: 0.091, l5: 0.139 });
 /**
  * What the Switchblade's wings are worth, as the cloak's fire kept off is: a share (`held`) off what a sector's fire costs
- * it, since in the sim they are damage for damage taken. WINGS_MEASURED
+ * it, since in the sim they are damage for damage taken. Measured, not tuned (`node tests/tools/switchblade.mjs --seeds 48`:
+ * its `held`, against the same ship with wings that do nothing), at levels 1 and 5, no perks: the mean of the three ways
+ * that use them (easing the throttle on a target, braking on it, and diving in and running folded), by average and good
+ * hands, in sectors 4, 8 and 12. Average: -0.068, 0.149 and 0.244 at level 1; 0.124, 0.109 and 0.112 at level 5. Good:
+ * 0.047, 0.106 and 0.206; 0.069, -0.063 and 0.025. Each is good to about 0.07. `fire` and `hits` are the shares of its
+ * damage dealt and of the shots that landed on it with the wings open, by the same six. Measure it again if a stance's
+ * numbers or the rule that opens and folds them change.
  */
-export const WINGS = Object.freeze({ l1: { held: 0.13, fire: 0.84, hits: 0.73 }, l5: { held: 0.16, fire: 0.85, hits: 0.73 } });
+export const WINGS = Object.freeze({ l1: { held: 0.114, fire: 0.87, hits: 0.84 }, l5: { held: 0.063, fire: 0.845, hits: 0.77 } });
 const { folded: FOLDED, open: OPEN } = traitOf('switchblade', 'swingwing');
 /** The share the wings `w` (a shipStats record's) hold off at `level`: as measured, moved by what its perks and Hinges make of each stance (measured with neither, but for the Hinges at that level). */
 export function wingsHeld(w, level) {
