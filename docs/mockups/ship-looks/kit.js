@@ -152,7 +152,7 @@ export function createKit({ fine = true } = {}) {
   function box([w, h, l], [x, y, z], { paint = 'body', nose = [1, 1], tail = [1, 1], cut = Math.min(w, h, l) * 0.16, rot = null, both = x > 0, section = 'block', drop = [0, 0], cuts, ends } = {}) {
     const c = Math.min(cut, l * 0.3), [a, b] = [-l / 2, l / 2], k = (t) => [nose[0] + (tail[0] - nose[0]) * t, nose[1] + (tail[1] - nose[1]) * t, drop[0] + (drop[1] - drop[0]) * t];
     const row = (zz, t, inset) => { const [kw, kh, dy] = k(t); const hw = Math.max(0.004, (w * kw) / 2 - inset), hh = Math.max(0.004, (h * kh) / 2 - inset); return [z + zz, hw, hh, hh, x, y + dy]; };
-    return hull([row(a, 0, c), row(a + c, c / l, 0), row(b - c, 1 - c / l, 0), row(b, 1, c)], { section, paint, both, rot, pivot: [x, y, z], cuts, ends });
+    return hull(fine ? [row(a, 0, c), row(a + c, c / l, 0), row(b - c, 1 - c / l, 0), row(b, 1, c)] : [row(a, 0, 0), row(b, 1, 0)], { section, paint, both, rot, pivot: [x, y, z], cuts, ends });
   }
 
   /** A flat outline of [x, z] points at height y, `thick`, its edges cut. */

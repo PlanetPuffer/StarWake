@@ -12,8 +12,8 @@ const WOUNDS = 3; // as render/damagelook.js
 /** The colours of `palette` (gen/palettes.js wornPalette) by paint; `night`: a ship painted mostly in the side's dark. */
 export function paintsOf(palette, { night = false } = {}) {
   const c = (hex) => new THREE.Color(hex), dark = c(palette.dark).lerp(c(0x59616c), 0.3), engine = c(palette.engine ?? palette.glow);
-  const body = night ? c(palette.dark).lerp(c(palette.body), 0.09).lerp(c(0x40464e), 0.5) : c(palette.body);
-  return { body, accent: c(palette.accent).multiplyScalar(night ? 0.7 : 1), patch: night ? body.clone().multiplyScalar(1.7) : c(palette.patch), dark, metal: dark.clone().lerp(c(0x9aa3ae), 0.45), glass: c(0x0a1118), soot: c(0x07080a), fire: engine.clone().lerp(c(0xffffff), 0.12), lamp: engine, flesh: c(0x4a2a5e), vein: c(0x46b8a4) };
+  const body = night ? c(palette.dark).lerp(c(palette.body), 0.09).lerp(c(0x5c636c), 0.55) : c(palette.body);
+  return { body, accent: c(palette.accent).multiplyScalar(night ? 0.7 : 1), patch: night ? body.clone().multiplyScalar(1.45) : c(palette.patch), dark, metal: dark.clone().lerp(c(0x9aa3ae), 0.45), glass: c(0x0a1118), soot: c(0x07080a), fire: engine.clone().lerp(c(0xffffff), 0.12), lamp: engine, flesh: c(0x4a2a5e), vein: c(0x46b8a4) };
 }
 
 let panels = null;
@@ -107,7 +107,7 @@ function patch(shader) {
         bare = uHurt > 1.5 ? 1.0 - smoothstep(-0.03, 0.0, near + 0.06) : 0.0;
         vec3 rib = abs(fract(vAt * vec3(2.3, 2.3, 2.6)) - 0.5);
         float frame = smoothstep(0.42, 0.45, max(rib.x, rib.z));
-        paint = mix(paint, mix(vec3(0.004), vec3(0.2, 0.2, 0.21), frame), bare);
+        paint = mix(paint, mix(vec3(0.012, 0.01, 0.009) + 0.05 * noise3(vAt * 14.0) * vec3(1.0, 0.8, 0.65), vec3(0.11, 0.1, 0.1), frame * smoothstep(0.3, 0.5, noise3(vAt * 3.3 + 3.0))), bare);
         ember = uHurt > 2.5 ? smoothstep(0.02, 0.0, abs(near + 0.055)) * smoothstep(0.42, 0.75, noise3(vAt * 9.0)) : 0.0;
       }
       diffuseColor.rgb = vFire > 0.5 ? vec3(0.0) : paint;`)
@@ -210,18 +210,21 @@ export function flameMesh(geometry, color, radius, base, moves) {
   return mesh;
 }
 
-/** Where a ship of `geometry` is wounded: `rng`'s pick of its painted plates that face up or aft, apart from each other, so the hurt is seen as it is flown. */
-export function woundsOf(geometry, rng) {
+/** `rng`'s pick of `count` painted plates of `geometry`, a broad one the likelier, that `faces(normal)` allows and stand `apart` from each other: the middle of each. */
+export function spotsOn(geometry, rng, { count, faces, apart }) {
   const { position: p, normal: n, slot } = geometry.attributes, open = [], out = [];
   const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
   for (let v = 0; v < p.count; v += 3) {
-    if (slot.getX(v) > 2.5 || n.getY(v) * 0.45 + n.getZ(v) * 0.9 < 0.4) continue;
+    if (slot.getX(v) > 2.5 || !faces(a.fromBufferAttribute(n, v))) continue;
     const area = b.fromBufferAttribute(p, v + 1).sub(a.fromBufferAttribute(p, v)).cross(c.fromBufferAttribute(p, v + 2).sub(a)).length();
-    for (let i = Math.min(20, Math.ceil(area * 20)); i > 0; i--) open.push(v); // a broad plate the likelier
+    for (let i = Math.min(20, Math.floor(area * 16)); i > 0; i--) open.push(v); // none on a sliver, such as a fin's edge
   }
-  for (let tries = 0; out.length < WOUNDS; tries++) {
-    const v = rng.pick(open), at = new THREE.Vector3(p.getX(v) + p.getX(v + 1) + p.getX(v + 2), p.getY(v) + p.getY(v + 1) + p.getY(v + 2), p.getZ(v) + p.getZ(v + 1) + p.getZ(v + 2)).divideScalar(3);
-    if (tries > 60 || out.every((o) => o.distanceTo(at) > 1.3)) out.push(at);
+  for (let tries = 0; out.length < count; tries++) {
+    const v = rng.pick(open), at = [0, 1, 2].reduce((sum, i) => sum.add(a.fromBufferAttribute(p, v + i)), new THREE.Vector3()).divideScalar(3);
+    if (tries > 60 || out.every((o) => o.distanceTo(at) > apart)) out.push(at);
   }
   return out;
 }
+
+/** Where a ship of `geometry` is wounded: on plates that face up or aft, so the hurt is seen as it is flown. */
+export const woundsOf = (geometry, rng) => spotsOn(geometry, rng, { count: WOUNDS, apart: 1.3, faces: (n) => n.y * 0.45 + n.z * 0.9 >= 0.4 });

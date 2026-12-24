@@ -22,6 +22,15 @@ function flap(k, keys, answer, { paint = 'body', both = true } = {}) {
   k.move([(x + m[0]) / 2, (y + m[1]) / 2, (z + m[2]) / 2 + 0.02], (s) => ({ turn: [answer(s), 0, 0] }), () => k.wing(keys, { paint, both }));
 }
 
+/** The Bloom's flesh grown over a side's ship (as gen/fusion.js overgrow does today): low lumps at `spots`, a lit vein over each, their size drawn from `rng`. */
+export function overgrow(k, spots, rng) {
+  for (const { x, y, z } of spots) {
+    const r = rng.range(0.24, 0.4), lean = rng.range(-0.12, 0.12);
+    k.hull([[-1.3, 0.05, 0.03], [-0.8, 0.7, 0.34], [0, 1, 0.5], [0.7, 0.8, 0.36], [1.2, 0.06, 0.03]].map(([t, w, h]) => [z + t * r, w * r, h * r, h * r, x, y]), { section: 'round', smooth: true, steps: 2, paint: 'flesh', both: false });
+    k.hull([-1.1, -0.4, 0.3, 1].map((t, i) => [z + t * r, 0.06 * r, 0.1 * r, 0.1 * r, x + lean * r * (i % 2 ? 2 : -1), y + r * (0.5 - 0.3 * t * t)]), { section: 'round', smooth: true, steps: 2, paint: 'vein', both: false });
+  }
+}
+
 /**
  * The Wayfarer, the ship you start in: a pod slung between two engine booms, the booms' fins joined over its tail by a
  * tailplane in the side's colour, so from behind it is a goalpost round two fires. A bush plane's shape: honest, easy
@@ -334,7 +343,7 @@ function nightjar(k) {
   k.bell([0.6, 0.12, 0.8], 0.27, 0.08, { ring: 'slot', long: 2.4, depth: 1.5, lean: 0.06, open: 0.2, collar: 'dark' });
   k.move([0.6, 0.23, 0.5], (s) => ({ turn: [0.6 * s.act - 0.08 * s.boost, 0, 0] }), () => k.box([0.66, 0.035, 0.44], [0.6, 0.235, 0.72], { paint: 'patch', cut: 0.012 }));
   // The teeth of its back edge answer the stick; split flaps at the tips are its brakes.
-  flap(k, [[0.76, 0.0, 1.0, 1.24, 0.05], [1.06, 0.0, 0.76, 0.98, 0.05]], (s) => -0.5 * s.pitch - 0.3 * s.roll, { paint: 'dark' });
+  flap(k, [[0.76, 0.0, 1.0, 1.24, 0.05], [1.06, 0.0, 0.76, 0.98, 0.05]], (s) => -0.5 * s.pitch - 0.3 * s.roll, { paint: 'accent' });
   for (const up of [1, -1]) flap(k, [[1.24, -0.005 + up * 0.012, 0.72, 0.98, 0.03], [1.62, -0.02 + up * 0.012, 0.92, 1.14, 0.03]], (s) => -0.45 * s.roll - up * 0.8 * s.brake, { paint: up > 0 ? 'patch' : 'dark' });
   return {
     flame: 0.91, guns: [{ at: [0.78, 0.13, -1.2], u: 0.5 }],
@@ -408,7 +417,8 @@ function shepherd(k) {
   // The hangar's mouth at the stern: a frame, dark inside, two lines of lights leading in.
   k.box([1.5, 0.12, 0.5], [0, 0.3, 2.1], { both: false, paint: 'accent' });
   k.box([1.5, 0.12, 0.7], [0, -0.42, 2.0], { both: false });
-  k.box([1.4, 0.56, 0.1], [0, -0.06, 1.82], { both: false, paint: 'soot' });
+  k.box([1.4, 0.56, 0.1], [0, -0.06, 1.82], { both: false, paint: 'dark' });
+  k.detail(() => { for (const x of [0.22, 0.6]) k.box([0.07, 0.52, 0.06], [x, -0.06, 1.89], { paint: 'metal' }); k.box([0.4, 0.03, 0.04], [0.32, 0.2, 1.92], { paint: 'lamp', cut: 0 }); });
   k.box([0.1, 0.66, 0.6], [0.72, -0.06, 2.08]);
   k.detail(() => { for (const dz of [0, 1, 2]) k.box([0.03, 0.015, 0.09], [0.28, -0.345, 1.92 + dz * 0.17], { paint: 'lamp', cut: 0 }); });
   k.move([0, -0.36, 2.34], (s) => ({ turn: [0.5 * s.act + 0.7 * s.brake, 0, 0] }), () => k.box([1.3, 0.05, 0.4], [0, -0.38, 2.52], { both: false, paint: 'dark', cut: 0.015 })); // its sill, let down
@@ -418,6 +428,7 @@ function shepherd(k) {
     k.box([0.3, 0.02, 0.16], [x, y, z + 0.08], { paint: 'accent', nose: [0.5, 1], cut: 0.006 });
   };
   for (const z of [-0.86, -0.14, 0.58]) { k.box([0.4, 0.05, 0.62], [0.56, 0.27, z], { paint: 'metal', cut: 0.012 }); hound(0.56, 0.36, z); }
+  hound(0.4, -0.27, 2.08); // two waiting in the mouth
   // The lift and its two doors, amidships aft; under them two more hounds ride up.
   k.box([0.92, 0.03, 0.8], [0, 0.252, 1.35], { both: false, paint: 'soot', cut: 0 });
   k.move([0, 0.2, 1.35], (s) => ({ slide: [0, 0.2 * s.act, 0] }), () => { k.box([0.8, 0.04, 0.7], [0, 0.17, 1.35], { both: false, paint: 'metal' }); hound(0.2, 0.235, 1.36); });

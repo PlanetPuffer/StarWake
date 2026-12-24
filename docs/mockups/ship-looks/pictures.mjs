@@ -1,4 +1,4 @@
-// The pictures and films of the redrawn ships: node docs/mockups/ship-looks/pictures.mjs <out dir> [all|ship,ship] [pictures|films|arsenal|hurts|lineup|outlines|bare]
+// The pictures and films of the redrawn ships: node docs/mockups/ship-looks/pictures.mjs <out dir> [all|ship,ship] [pictures|films|arsenal|sides|hurts|lineup|far|outlines|bare]
 // Drawn on the GPU with the game's own renderer code. `bare`: the pictures with no words on them, for a fresh eye.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -74,6 +74,14 @@ function hurts(bare) {
   return layout([...rows, [off([], 'Whole'), off(['wing-left'], 'Its left wing off, and what it carried')]], 1200, bare);
 }
 
+/** Each ship you can fly for any side in each side's colours, and every ship flown at the sun. */
+function sides(bare) {
+  const names = { compact: 'Compact', hegemony: 'Hegemony', bloom: 'Bloom', none: 'On your own' }, all = Object.keys(LOADOUTS), near = (id) => (id === 'nightjar' || id === 'interceptor' ? 0.95 : 1.15);
+  const rows = all.filter((id) => id !== 'ironclad' && id !== 'shepherd').map((id) => Object.entries(names).map(([side, label]) => ({ h: 240, size: 20, label: `${NAME[id] ?? id[0].toUpperCase() + id.slice(1)}, ${label}`, ...quarter(near(id)), ships: shipOf(id, { side, length: 0.9 }) })));
+  const against = [0, 4].map((i) => all.slice(i, i + 4).map((id) => ({ h: 240, size: 20, label: 'The sun ahead', ...chase(30), sunAt: [0.3, 0.35, -0.9], ships: shipOf(id) })));
+  return layout([...rows, ...against], 1200, bare);
+}
+
 /** The Starwake as its own design has it (docs/mockups/starwake/ship.js, on the branch `ref`), as a script that lets the page draw it as `starwake`. */
 async function starwake(ref) {
   const text = execFileSync('git', ['show', `${ref}:docs/mockups/starwake/ship.js`], { encoding: 'utf8', maxBuffer: 1 << 24 }), resolveDir = fileURLToPath(new URL('.', import.meta.url));
@@ -86,6 +94,11 @@ function lineup(bare) {
   const ships = Object.entries(spots).map(([id, [x, z]]) => ({ ...shipOf(id, { length: 1 })[0], at: [x, 0, z] }));
   ships.push({ id: 'starwake', at: [0, 0, -11.5] });
   return layout([[{ h: 1200, ratio: 2, eye: [0, 27, 27], aim: [0, 0, -0.6], fov: 38, ships }]], 1200, bare);
+}
+/** Each ship near and in its far version, big, then both at the size where one gives way to the other. */
+function far() {
+  const pair = (id, o) => [true, false].map((fine) => ({ size: 18, label: o.h > 99 && !fine ? 'Far version' : undefined, ...quarter(0.95), ...o, ships: shipOf(id, { fine, length: 1 }) }));
+  return layout([0, 2, 4, 6].flatMap((i) => [270, 90].map((h) => Object.keys(LOADOUTS).slice(i, i + 2).flatMap((id) => pair(id, { h, ...(h < 99 && { ...chase(33), ratio: 1 }) })))), 1200, false);
 }
 const outlines = (from) => layout([0, 4].map((i) => Object.keys(LOADOUTS).slice(i, i + 4).map((id) => ({ h: 60, flat: true, label: undefined, ratio: 1, ...(from === 'top' ? { eye: [0, 13, 0.01], aim: [0, 0, 0], fov: 36 } : chase(30)), ships: shipOf(id) }))), 4 * 60 + 3 * GAP, true);
 
@@ -111,9 +124,11 @@ try {
   const ids = only && only !== 'all' ? only.split(',') : await page.evaluate(() => window.shipLooks.drawn);
   const save = async (name, o) => writeFileSync(join(out, `${name}${what === 'bare' ? '-bare' : ''}.jpg`), bytes(await page.evaluate((s) => window.shipLooks.sheet({ ...s, type: 'image/jpeg' }), o)));
   if (what === 'arsenal' || what === 'bare') await save('arsenal', arsenal(what === 'bare'));
+  if (what === 'sides') await save('sides', sides(false));
   if (what === 'hurts') await save('hurts', hurts(false));
   if (what === 'lineup' || what === 'bare') await page.addScriptTag({ content: await starwake('origin/starwake-story') });
   if (what === 'lineup' || what === 'bare') await save('lineup', lineup(what === 'bare'));
+  if (what === 'far') await save('far', far());
   if (what === 'outlines') { await save('outlines', outlines()); await save('outlines-top', outlines('top')); }
   for (const id of ids) {
     if (what === 'films') await film(page, id, join(out, `${id}.mp4`));

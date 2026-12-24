@@ -89,8 +89,8 @@ export const PRIMARIES = {
 };
 
 /** A missile with its nose at -Z, its tail at `z`. */
-function missile(k, [x, y, z], len, r, { nose = 'accent', fins = 1.9, spike = 0 } = {}) {
-  k.drum([x, y], [[z - len - spike, 0.001, 0.001, spike ? 'metal' : nose], [z - len * 0.98, r * (spike ? 0.35 : 0.55), r * (spike ? 0.35 : 0.55), nose], [z - len * 0.8, r, r, 'body'], [z - len * 0.24, r, r, 'accent'], [z - len * 0.14, r, r, 'body'], [z, r * 0.86, r * 0.86, 'dark'], [z, r * 0.6, r * 0.6, 'soot'], [z - 0.06, 0.001, 0.001, 'soot']], { both: false, seg: 10 });
+function missile(k, [x, y, z], len, r, { nose = 'accent', skin = 'body', fins = 1.9, spike = 0 } = {}) {
+  k.drum([x, y], [[z - len - spike, 0.001, 0.001, spike ? 'metal' : nose], [z - len * 0.98, r * (spike ? 0.35 : 0.55), r * (spike ? 0.35 : 0.55), nose], [z - len * 0.8, r, r, skin], [z - len * 0.24, r, r, 'accent'], [z - len * 0.14, r, r, skin], [z, r * 0.86, r * 0.86, 'dark'], [z, r * 0.6, r * 0.6, 'soot'], [z - 0.06, 0.001, 0.001, 'soot']], { both: false, seg: 10 });
   k.box([r * 2 * fins, 0.025, len * 0.22], [x, y, z - len * 0.12], { paint: 'accent', both: false, nose: [0.55, 1], cut: 0 });
   k.box([0.025, r * 2 * fins, len * 0.22], [x, y, z - len * 0.12], { paint: 'accent', both: false, nose: [1, 0.55], cut: 0 });
 }
@@ -107,7 +107,7 @@ export const SECONDARIES = {
   /** One or two long darts, a steel spike for a nose, broad fins. */
   penetrator(k, { rounds, one }) {
     k.box([0.18, 0.18, 1.0], [0, 0.09, 0], { paint: 'dark', both: false });
-    for (let i = 0; i < rounds; i++) { const x = rounds === 1 ? 0 : (i - 0.5) * 0.62; k.box([rounds === 1 ? 0.1 : 0.36, 0.08, 0.5], [x / 2, 0.16, 0], { paint: 'metal', both: false }); one(i, () => missile(k, [x, 0.38, 0.8], 1.3, 0.14, { fins: 2.6, spike: 0.5, nose: 'metal' })); }
+    for (let i = 0; i < rounds; i++) { const x = rounds === 1 ? 0 : (i - 0.5) * 0.62; k.box([rounds === 1 ? 0.1 : 0.36, 0.08, 0.5], [x / 2, 0.16, 0], { paint: 'metal', both: false }); one(i, () => missile(k, [x, 0.38, 0.8], 1.3, 0.16, { fins: 2.6, spike: 0.6, nose: 'metal', skin: 'dark' })); }
   },
   /** A square pod of twelve tubes; a volley spent leaves its tubes dark. */
   swarm(k, { rounds, one }) {

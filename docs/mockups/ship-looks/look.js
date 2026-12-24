@@ -14,8 +14,8 @@ import { createFilm } from './film.js';
 import { arm } from './arsenal.js';
 import { createKit } from './kit.js';
 import { createMoves, restState } from './motion.js';
-import { flameMesh, flamesOf, paintsOf, shipMaterial, woundsOf } from './paint.js';
-import { DRAW } from './ships.js';
+import { flameMesh, flamesOf, paintsOf, shipMaterial, spotsOn, woundsOf } from './paint.js';
+import { DRAW, overgrow } from './ships.js';
 
 const GUNS = { primary: { id: 'pulse', level: 1 } };
 const mid = (id) => (ROLE_RADIUS[id][0] + ROLE_RADIUS[id][1]) / 2;
@@ -26,6 +26,7 @@ const SLOT_OF = { glow: 'lamp', heat: 'dark', droneHull: 'body', droneGlow: 'lam
 /** Ship `id` as the game would put it together: its hull, its fires and what is fitted; `pose(state, flame length)` stands it as it flies. */
 function redrawn(id, { side = 'compact', shade = 3, loadout = STOCK, fine = true, turrets = 2, ally = false, hurt = 0, spent = [], hidden = [] } = {}) {
   const k = createKit({ fine }), made = DRAW[id](k, { turrets });
+  if (side === 'bloom') { const rng = createRng(shade + 5); overgrow(k, spotsOn(k.finish({ shade: false }), rng, { count: 7, apart: 0.8, faces: (n) => n.y > 0.5 }), rng); }
   arm(k, made, loadout);
   if (loadout.shield || loadout.modules) {
     const { parts } = hardwareParts({ ...made.hardpoints, guns: [], secondary: [] }, { shield: loadout.shield && { id: loadout.shield }, modules: loadout.modules?.map((m) => m && { id: m }), moduleSlots: loadout.modules?.length ?? 0 });
