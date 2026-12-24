@@ -42,7 +42,7 @@ export const FLEET_LAST = Object.freeze(['bombing', 'breakers', 'raiders', 'inte
 export const GROUP_EVERY = 14;
 /** …with room for all of it among this many of its fleet's ships out, this many from the turning point (the budget: see tests/fleetperf.test.js). */
 export const FLEET_OUT = 14;
-export const FLEET_OUT_MOST = 18;
+export const FLEET_OUT_MOST = 17;
 
 /** A ship going for something turns on whoever hits it from within this… */
 export const TURN_REACH = 350;
