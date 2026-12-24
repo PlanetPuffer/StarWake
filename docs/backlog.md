@@ -2118,7 +2118,12 @@ it), and add new deferred findings here in the PR that defers them.
 - `docs/mockups/ship-looks/` (and the enemy and Switchblade mockups that import it) still draws with its own copy of the
   kit, which now lives in `src/gen/shipkit/` and `src/render/kit*.js`. Point them at the game's once no build is editing them.
 - A part's `pose` returns a new turn and slide every frame. With step 3, measure what nine ships' worth costs the frame
-  loop, and have poses write into given arrays if it shows.
+  loop, and have poses write into given arrays if it shows. Measured at step 3: about 1 to 3 KB a kit ship a frame; `gpuframe` and `heat` showed no cost.
+
+## Kit ships (ship looks step 3)
+
+- A wreck is cut with the ship's parts at rest: an Ironclad's turned turrets snap back as it breaks up.
+- A build slice can run to about 15 ms against the 3 ms a frame gives (`kitbuild.js` `build`): finer yields inside `arm()`, the hardware and the first creases.
 
 ## Sound: weapons and hits (`sound-weapons`)
 

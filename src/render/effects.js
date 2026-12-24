@@ -403,7 +403,7 @@ export function createEffects(scene) {
   const bq = new THREE.Quaternion();
   const bs = new THREE.Vector3();
   const tint = new THREE.Color();
-  const bd = new THREE.Vector3();
+  const bd = new THREE.Vector3(), boltOff = new THREE.Vector3();
   const zAxis = new THREE.Vector3(0, 0, 1);
   // A slug's wake, per projectile slot: where it was drawn last, how far since its last spark, which occupant that was.
   let wake = null;
@@ -686,7 +686,8 @@ export function createEffects(scene) {
       f.mesh.material.color.copy(color).multiplyScalar(2.5);
       f.mesh.visible = true;
     },
-    syncBolts(projectiles) {
+    /** `offset(bolt, out)`: whether `bolt` is drawn off its place, and by how much (a kit ship's, leaving its drawn gun). */
+    syncBolts(projectiles, offset = null) {
       if (!wake || wake.serials.length !== projectiles.max) {
         wake = { last: Array.from({ length: projectiles.max }, () => new THREE.Vector3()), carry: new Float32Array(projectiles.max), serials: new Uint32Array(projectiles.max) };
       }
@@ -698,7 +699,8 @@ export function createEffects(scene) {
         bq.setFromUnitVectors(zAxis, bd);
         const shape = boltShape(b.kind, b.owner);
         const weight = boltWeight(b); // your scatter pellet: big and bright up close, thin and dim far off
-        bm.compose(b.pos, bq, bs.fromArray(shape.scale).multiplyScalar(weight));
+        const at = offset?.(b, boltOff) ? boltOff.add(b.pos) : b.pos;
+        bm.compose(at, bq, bs.fromArray(shape.scale).multiplyScalar(weight));
         glows.setMatrixAt(n, bm);
         glows.setColorAt(n, tint.copy(shape.glow).multiplyScalar(weight));
         cores.setMatrixAt(n, bm);

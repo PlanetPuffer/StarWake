@@ -9,6 +9,7 @@
 
 import { SINK, cannon, pair, part, shell, tube } from './parts.js';
 import { hardwareParts } from './hardware.js';
+import { KIT_DESIGNS, fittedOf } from './shipkit/fit.js';
 import { planThrusters } from './thrusters.js';
 
 /**
@@ -3009,7 +3010,7 @@ const scale3 = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
  * `emitter` (where its beam starts); a leviathan's, `body` and `nodes` (see leviathanDesign); a ground target's, `foot` (how
  * far its base sits under its centre); a convoy vehicle's, `deck` (how far over its centre what it carries rides); an ovarch's, `sac` (where its sac swells from) and `tendrils` (where each of its tendrils is rooted); an Ironmaw's, `maw` (the point between its
  * jaws, where its intake pulls, its shrapnel leaves and its jaws slam); a burner's, `sears` (where its fire leaves, and which way); a hinged one's, `hinge`; a plan with gun mounts, `pivots`
- * (see sim/pivots.js). `radius`, if given, is the ship's radius in place of one from the role's range (a leviathan's segments
+ * (see sim/pivots.js); a ship drawn from the kit, `fitted` (what it carries: gen/shipkit/fit.js). `radius`, if given, is the ship's radius in place of one from the role's range (a leviathan's segments
  * taper). `grow` scales the radius drawn from the role's range (a surface's required ground targets stand bigger than
  * its guards: see sim/world.js spawnGround), from the same draws, so a grown plan is its ungrown one scaled. `loadout` (armed; the player's ships only) adds the hardware for what is equipped, and null gives the
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
@@ -3058,6 +3059,7 @@ export function finishPlan(rng, role, built, radius = null, loadout = null, grow
     design,
     radius,
     parts: parts.map(scale),
+    ...(KIT_DESIGNS.includes(design) && { fitted: fittedOf(loadout) }),
     ...(lifted && { lifted }),
     engines: engines.map(([x, y, z, nozzle]) => [x * s, y * s, z * s, nozzle * s]),
     // An engined ship's manoeuvring jets, placed on what it is sized by, so nothing fitted moves them.

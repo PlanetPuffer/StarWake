@@ -1410,6 +1410,17 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] Flying between its prows and under its stays: does anything catch you that you cannot see?
 - [ ] Its break-up: do three ships and the growth read as such, at their speeds?
 
+## The new Wayfarer and Ironclad (ship-hulls)
+
+`npm run shot -- hulls` steps through them. Checked in headless Chrome on one Mac; not flown by hand.
+
+- [ ] Flying the Wayfarer: is it plain what moves (canards, lips, tail), and does any of it draw the eye from the fight?
+- [ ] A boost: is the fire strong enough now it is soft, and does it hide nothing you aim at?
+- [ ] Braking: does the flap under its fire read as a brake?
+- [ ] Do the bolts look like they leave your guns, at close range and when turning hard?
+- [ ] A rival or wingman arriving mid-fight: any hitch, or a ship seen to appear late out of its jump?
+- [ ] On the MacBook Pro: no warmer than before in a long fight?
+
 ## Weapons and hits sounds (sound-weapons)
 
 - [ ] Your guns: can you tell which you are firing with your eyes shut, and is any tiring held down?
