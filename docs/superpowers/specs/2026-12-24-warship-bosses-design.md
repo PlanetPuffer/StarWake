@@ -394,3 +394,39 @@ space, with a runway, lit side bays and a burning bridge; the other as a battles
 serious machines", and the view along the deck and the broadside were the best. It read the fights in the right order. It found the
 first drawings' gun mounts stuck on, the shells like lamp tubes, the bays too bright, the bare bow like a hole, the fires like lace and
 two squares hovering over the deck; all were redrawn. It still could not tell from the film alone that the falling wedges were the prow.
+
+# Built
+
+## PR 1: guards by stage
+
+- **`BOSS_FORMS`** (`src/sim/boss.js`): each boss's list of forms, `{ from, hull, knee, free, parts }`; `parts` names, by role, the
+  `stage` a part guards in and its own `hull`. `bossForm(role, sector)` picks the last one from that sector or before. The two ships have
+  one form each today; their hull and `knee` are no longer in `ROLE_STATS`. A boss with no forms reads `ROLE_STATS`, as before.
+- **A stage is the phase of that number.** Who guards is asked in one place, `src/sim/stages.js`: `guardsNow(boss)`, `isGuarded(boss)`.
+- *(My call)* **A shot on a shut part lands on the hull**, as one on a gland lands on its plate, so nothing you fire is lost: acid
+  there burns the hull, a ram prow strikes the two once, and an EMP passes the part by.
+- *(My call)* **The hull you hold gives way to a part shut into it that your aim has rested on** for 0.25 s, as a held part does; no
+  other ship does. Without it the hull held the bracket and `SHUT` was hardly ever seen.
+- *(My call)* **Both ships' first mark moves from 60% to 65% now**, as §4 has it, since the stages hang on it.
+- *(My call, from the harness)* **The guards' hulls, and the Dreadnought's `knee`, are retuned to keep today's bands.** With today's numbers
+  a stock ship took 93 to 98 s over the Dreadnought at sector 1 (90 allowed), and a full kit up to 64 s at sector 12 (60 allowed). Now a turret
+  has 55 (was 70), a bay 120 (160) and a battery 100 (170). That let the quickest kits kill a Dreadnought at sector 1 in about 31 s (30 is the
+  least allowed), so its `knee` is 0.012 (0.014), which makes it 34. No limit in `bosstime` moved.
+- **The boss bar** says `ITS BAYS ARE OPEN` at the Carrier's 65%, and `ITS HULL IS BARE` at both ships' 30%: `LAUNCH BAYS SURGING` and
+  `ALL GUNS` were no longer true. PRs 3 and 5 bring §8's words.
+- **The Carrier's last stand** begins as its bays go: at 30%, or sooner if you break both.
+- **What falls at a mark is your kill**: it pays its share and counts to your combo, and the whole fight still pays what `bosspay.js` says.
+- **Left for later PRs**: the new hulls, sizes, attacks and weak points; the ship turning its guards toward you; the stage's words at the start.
+
+**Seconds to kill**, as in §11 (ten full kits / half upgraded / stock, three seeds, the middle one):
+
+| Sector | Carrier before | Carrier now | Dreadnought before | Dreadnought now |
+|---|---|---|---|---|
+| 1 | 35 to 45 / 42 / 63 | 36 to 50 / 44 / 68 | 34 to 43 / 40 / 69 | 34 to 48 / 45 / 79 |
+| 4 | 38 to 46 / 44 / 81 | 38 to 53 / 55 / 78 | 36 to 44 / 42 / 81 | 36 to 50 / 47 / 92 |
+| 8 | 39 to 48 / 46 / 92 | 40 to 53 / 50 / 97 | 36 to 47 / 44 / 89 | 37 to 52 / 54 / 115 |
+| 12 | 39 to 49 / 48 / 97 | 41 to 53 / 49 / 90 | 37 to 48 / 46 / 80 | 39 to 52 / 53 / 116 |
+
+**Hull lost a minute by a pilot who never dodges**, by stage: the Carrier 120, 261, 342 (before 204, 262, 358); the Dreadnought
+47, 27, 100 (before 47, 413, 490), as its batteries are gone after the first: **it is much quieter from 65% on until PR 5
+brings its new attacks**. The limits (150 and 40, the mean of the three) hold. An ace still loses none.

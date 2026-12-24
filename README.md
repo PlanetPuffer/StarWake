@@ -66,8 +66,8 @@ then a boss, then a warp gate. Sectors get harder, add elites and aces, and
 start throwing in twists: ion storms, ambushes, bounty hunters, salvage
 fields. Your hull carries over between jumps. There is no respawn.
 
-**Eight bosses, each a puzzle.** Strip the carrier's hangar bays before its
-fighters swarm you. Hide behind a rock when the dreadnought sweeps its beam.
+**Eight bosses, each a puzzle.** Shoot off the carrier's
+turrets, then its hangar bays as they open. Hide behind a rock when the dreadnought sweeps its beam.
 Wait for the ringfort's two rings to line up their gaps, then fly through.
 Break the ovarch's plates, shoot its eggs before they hatch, and get behind
 it when its maw lights up.

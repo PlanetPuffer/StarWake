@@ -6,7 +6,8 @@ import { ROLE_STATS, WARD_FACTOR } from '../src/sim/ai.js';
 import { STRUCTURES } from '../src/gen/sites.js';
 import { applyDamage, createDamageable } from '../src/sim/damage.js';
 import { statsFor } from '../src/sim/arsenal.js';
-import { BOSS_ARMOR } from '../src/sim/boss.js';
+import { BOSS_ARMOR, BOSS_FORMS } from '../src/sim/boss.js';
+import { bossStats } from '../src/sim/stages.js';
 import { Vector3 } from 'three';
 import { DT, arena, controls, high, inRun, placeAhead, run, settle, shoot, topOf, landed, openRun, openStructures } from './simkit.js';
 
@@ -68,10 +69,13 @@ test('the starting loadout meets nothing below ×1 on a required target, a boss 
   }
 });
 
+/** The hull a guard has from its boss's form alone (see boss.js BOSS_FORMS). */
+const guardHull = (role) => Object.values(BOSS_FORMS).flat().find((f) => f.parts[role])?.parts[role].hull;
+
 test('the report: raw damage to kill each role, today and by kind, and the starter never needs more', (t) => {
   const required = new Set(['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'node']);
   const toKill = (role, kind) => {
-    const { shield, hull } = ROLE_STATS[role];
+    const { shield, hull = guardHull(role) } = bossStats(role, 1);
     return shield / multiplier(kind, 'shield') + hull / multiplier(kind, ROLE_STATS[role].class);
   };
   const lines = [`role        today  ${KINDS.map((k) => k.padStart(11)).join('')}`];

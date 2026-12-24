@@ -13,7 +13,7 @@ import { createSim } from '../src/sim/world.js';
 import { bentLead } from '../src/sim/wells.js';
 import { zonesDps } from '../src/sim/zones.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
-import { DT, controls, landed } from './simkit.js';
+import { DT, controls, inPhase, landed } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
 export const FIGHT_SECTORS = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, ringfort: 4, maelstrom: 5, ovarch: 6, prism: 7, ironmaw: 8 });
@@ -378,7 +378,7 @@ function fight(role, phase, name, seed, setup = () => {}) {
   let lastWall = null; // the last wall that struck them
   for (let i = 0; i < Math.round(FIGHT_TIME / DT); i++) {
     boss.dmg.hull = Math.min(boss.dmg.hull, boss.dmg.hullMax * top);
-    boss.phase = phase;
+    inPhase(boss, phase);
     const before = d.hull + d.shield, hullBefore = d.hull, nipped = finsOf(sim, boss);
     const wall = boss.ai?.wave; // held, as it is gone in the step it reaches its reach
     sim.step(DT, pilot.fly(sim, boss, mind));

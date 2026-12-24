@@ -12,7 +12,7 @@ import {
 import { ROLE_STATS, SALVO_FIRST, SALVO_REACH } from '../src/sim/ai.js';
 import { bossBar, incomingMissiles } from '../src/ui/hud.js';
 import { barrel, gunPoint } from '../src/sim/pivots.js';
-import { DT, arena, controls, landed } from './simkit.js';
+import { DT, arena, controls, inPhase, landed } from './simkit.js';
 import { STRUCTURE, checkBoxes, pilot } from './bosskit.js';
 
 const { charge: BEAM_CHARGE, damage: BEAM_DAMAGE, range: BEAM_RANGE, sweep: BEAM_SWEEP, track: BEAM_TRACK, width: BEAM_WIDTH } = BEAMS.dreadnought;
@@ -420,6 +420,7 @@ test('a salvo due on the step a charge starts goes the step after', () => {
 
 test('while a vent stands the hull takes 40% of the damage; each vent destroyed tears its half of 12% off it; the bar shows ARMORED until both are gone', () => {
   const { sim, boss } = beamArena();
+  inPhase(boss, 2);
   boss.dmg.shield = 0;
   boss.dmg.regenTimer = Infinity; // no shield comes back to soak a hit
   const vents = boss.parts.filter((p) => p.role === 'vent');
@@ -433,8 +434,8 @@ test('while a vent stands the hull takes 40% of the damage; each vent destroyed 
   };
   const max = boss.dmg.hullMax;
   let before = total(boss.dmg);
-  shoot(boss.flight.position, 30); // light enough to land in full (see staying.js)
-  assert.ok(Math.abs(before - total(boss.dmg) - 30 * BOSS_ARMOR) < 1e-6, `took ${before - total(boss.dmg)}`);
+  shoot(boss.flight.position, 10); // light enough to land in full (see staying.js)
+  assert.ok(Math.abs(before - total(boss.dmg) - 10 * BOSS_ARMOR) < 1e-6, `took ${before - total(boss.dmg)}`);
   for (const [i, v] of vents.entries()) {
     before = boss.dmg.hull;
     v.dmg.shield = 0;

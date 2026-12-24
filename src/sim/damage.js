@@ -33,9 +33,11 @@ function soakLayer(left, amount, m) {
 /**
  * Deal `amount` of raw damage to `d`: the shield takes it at `mult.shield`, then its flesh at `mult.flesh` (1 unless
  * given), and what is left once both are gone (the raw remainder, not a layer-scaled amount) reaches the hull at
- * `mult.hull` (see matchups.js), up to `d`'s hit cap, a boss's hardened first (see staying.js).
+ * `mult.hull` (see matchups.js), up to `d`'s hit cap, a boss's hardened first (see staying.js). `armour`: the share of
+ * it the hull then takes, for a boss whose guards armour its hull alone (see stages.js): counted after the hardening,
+ * so shooting straight at the armour wears the hull's hardness up as fast as it would bare.
  */
-export function applyDamage(d, amount, mult = NO_MATCHUP) {
+export function applyDamage(d, amount, mult = NO_MATCHUP, armour = 1) {
   if (d.dead || amount <= 0) return { shieldDamage: 0, fleshDamage: 0, hullDamage: 0, destroyed: false, shieldBroken: false };
   const hadShield = d.shield > 0;
   const shield = soakLayer(d.shield, amount, mult.shield);
@@ -43,7 +45,7 @@ export function applyDamage(d, amount, mult = NO_MATCHUP) {
   const flesh = soakLayer(d.flesh, shield.rest, mult.flesh ?? 1);
   d.flesh -= flesh.taken;
   const shieldDamage = shield.taken, rest = flesh.rest;
-  const hit = (d.staying && rest > 0 ? harden(d.staying, rest) : rest) * mult.hull;
+  const hit = (d.staying && rest > 0 ? harden(d.staying, rest) : rest) * mult.hull * armour;
   const hullDamage = loseHull(d, hit === Infinity ? hit : Math.min(hit, d.hitCap * d.hullMax));
   d.regenTimer = Math.max(d.regenTimer, d.regenDelay); // a hit restarts the wait, but never cuts short a longer hold (an EMP)
   return { shieldDamage, fleshDamage: flesh.taken, hullDamage, destroyed: d.dead, shieldBroken: hadShield && d.shield <= 0 };

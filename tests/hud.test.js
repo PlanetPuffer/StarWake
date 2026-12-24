@@ -8,6 +8,7 @@ import { arrivalSaid, cardSaid, newsSaid } from './messagekit.js';
 /** A wave's card, as it starts. */
 const wave = (ev) => cardSaid({ type: 'waveStart', ...ev });
 import { createSim } from '../src/sim/world.js';
+import { BOSS_FORMS } from '../src/sim/boss.js';
 import { SEAL_TIME, createStaying, seal } from '../src/sim/staying.js';
 import { STEER_DEAD_ZONE } from '../src/input/input.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -116,13 +117,15 @@ test('a leviathan in its frenzy says so on its bar, and its edge arrow warns thr
   for (const [mode, warns] of [['weave', false], ['charge', true], ['poise', true], ['lunge', true], ['coil', false]]) assert.equal(dangerous({ ...boss, ai: { mode } }), warns, mode);
 });
 
-test('the boss bar shows while a boss lives: its hull and shield shares, ARMORED while a bay stands, and the phase marks', () => {
+test('the boss bar shows while a boss lives: its hull and shield shares, ARMORED while one of its stage\'s guards stands, and the phase marks', () => {
   assert.equal(bossBar({ boss: null }), null);
-  const bay = { alive: true, role: 'hangar' }, turret = { alive: true, role: 'turret' };
-  const boss = { alive: true, role: 'carrier', dmg: { hull: 600, hullMax: 1200, shield: 30, shieldMax: 150, staying: createStaying(1200, 0.02, [0.6, 0.3]) }, parts: [turret, bay] };
-  assert.deepEqual(bossBar({ boss }), { name: 'CARRIER', hull: 0.5, shield: 0.2, armored: true, hardened: false, sealed: 0, frenzied: false, marks: [0.6, 0.3], fuse: null });
-  bay.alive = false;
-  assert.equal(bossBar({ boss }).armored, false, 'turrets alone do not armour it');
+  const bay = { alive: true, role: 'hangar', mount: { stage: 2 } }, turret = { alive: true, role: 'turret', mount: { stage: 1 } };
+  const boss = { alive: true, role: 'carrier', phase: 1, form: BOSS_FORMS.carrier[0], dmg: { hull: 600, hullMax: 1200, shield: 30, shieldMax: 150, staying: createStaying(1200, 0.02, [0.6, 0.3]) }, parts: [turret, bay] };
+  assert.deepEqual(bossBar({ boss }), { name: 'CARRIER', hull: 0.5, shield: 0.2, armored: true, hardened: false, sealed: 0, frenzied: false, marks: [0.65, 0.3], fuse: null });
+  turret.alive = false;
+  assert.equal(bossBar({ boss }).armored, false, 'bays still shut do not armour it');
+  boss.phase = 2;
+  assert.equal(bossBar({ boss }).armored, true, 'open, they do');
   boss.dmg.staying.hard = true;
   assert.equal(bossBar({ boss }).hardened, true);
   const split = { ...boss, role: 'prism', split: { timer: 1 } };

@@ -158,6 +158,7 @@ test('the words: a few each, the raid marks\' own for a capital\'s hidden part',
   const { part } = meridian();
   assert.equal(closedWord('shield', part), 'SHIELDED');
   assert.equal(closedWord('door', part), 'DOOR SHUT');
+  assert.equal(closedWord('shut', part), 'SHUT');
   assert.equal(closedWord('jammed', part), 'JAMMED');
   assert.equal(closedWord('domed', part), 'DOMED');
   assert.equal(closedWord('own', part), 'UNDERNEATH');

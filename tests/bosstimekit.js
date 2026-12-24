@@ -62,8 +62,10 @@ const _aim = new Vector3(), _to = new Vector3(), _rel = new Vector3(), _fwd = ne
  * The fights over one checkout's `src`, whose modules `m` holds (the tool compares two). `fight(role, name, options)`
  * flies one and `quickest` the better of the two ways: straight at the hull, and its guards first.
  */
-export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns, flight, tuning }) {
+export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns, flight, tuning, stages }) {
   const { TUNING_DEFAULTS } = tuning;
+  /** The guards of `boss` standing now; those of its roles, in a checkout from before the fights had stages. */
+  const guardsNow = stages?.guardsNow ?? ((boss) => boss.parts.filter((p) => p.alive && ai.ROLE_STATS[p.role].guard));
 
   /** The Wayfarer at `level` on every track, flying for `side`. */
   const shipAt = (level, side) => {
@@ -87,8 +89,8 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
   function targetOf(sim, boss, guards) {
     const from = sim.player.flight.position;
     let best = null, near = Infinity;
-    for (const p of boss.parts) {
-      if (!p.alive || p.hidden || !(boss.split ? boss.split.shards.includes(p) : guards && ai.ROLE_STATS[p.role].guard)) continue;
+    for (const p of boss.split ? boss.split.shards : guards ? guardsNow(boss) : []) {
+      if (!p.alive || p.hidden) continue;
       const d = p.flight.position.distanceTo(from);
       if (d < near) { near = d; best = p; }
     }
@@ -170,7 +172,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     if (!mortal) d.hull = d.hullMax = DEEP;
     const shot = guns.primaryShot(me.primary, TUNING_DEFAULTS, null, sim.ship), reach = shot.speed * shot.life;
     const hold = Math.min(HOLD, STAND * reach), near = Math.min(NEAR, 0.6 * hold), clear = Math.min(CLEAR, 0.9 * hold);
-    const guarded = boss.parts.some((p) => ai.ROLE_STATS[p.role].guard);
+    const guarded = guardsNow(boss).length > 0;
     const mind = { slot: 0, held: false, heldFor: 0, away: 0, press: 0, stale: 0, left: Infinity, on: null, side: 1, come: false };
     let first = -1, taken = 0;
     for (let i = 0; ; i++) {
@@ -227,7 +229,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
 
 /** The modules bossFights reads, by the path of each in `src`, and `load(path)` to import one. */
 export async function loadFights(load) {
-  const paths = { world: 'sim/world.js', boss: 'sim/boss.js', ai: 'sim/ai.js', run: 'sim/run.js', loadout: 'sim/loadout.js', progress: 'sim/progress.js', guns: 'sim/guns.js', flight: 'sim/flight.js', tuning: 'sim/tuning.js' };
-  const mods = await Promise.all(Object.entries(paths).map(async ([k, p]) => [k, await load(p)]));
+  const paths = { world: 'sim/world.js', boss: 'sim/boss.js', ai: 'sim/ai.js', run: 'sim/run.js', loadout: 'sim/loadout.js', progress: 'sim/progress.js', guns: 'sim/guns.js', flight: 'sim/flight.js', tuning: 'sim/tuning.js', stages: 'sim/stages.js' };
+  const mods = await Promise.all(Object.entries(paths).map(async ([k, p]) => [k, await (k === 'stages' ? load(p).catch(() => null) : load(p))]));
   return bossFights(Object.fromEntries(mods));
 }

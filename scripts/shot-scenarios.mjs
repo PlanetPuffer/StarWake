@@ -1487,7 +1487,7 @@ const OVARCH_IN = ({ side, sector }) => [
 
 /**
  * `seconds` of a duel with the sector's boss, held still, you a few of its radii off its flank and looking at it, its
- * guards gone and its shield down, `dps` of your bolts striking it all the while; with `to`, its hull put there first.
+ * guards and guns gone and its shield down, `dps` of your bolts striking it all the while; with `to`, its hull put there first.
  */
 const DUEL = (seconds, dps, to = null) => `(() => {
   const sw = starwake, sim = sw.sim, boss = sim.boss, f = sim.player.flight;
@@ -1498,7 +1498,7 @@ const DUEL = (seconds, dps, to = null) => `(() => {
     boss.stun = 1;
     boss.dmg.shield = 0;
     boss.flight.velocity.set(0, 0, 0);
-    for (const p of boss.parts) { p.stun = 1; if (['hangar', 'vent', 'gland', 'node', 'pylon', 'clamp'].includes(p.role)) p.alive = false; }
+    for (const p of boss.parts) { p.stun = 1; if (['turret', 'broadside', 'hangar', 'vent', 'gland', 'node', 'pylon', 'clamp'].includes(p.role)) p.alive = false; }
     const at = boss.flight.position, eye = new V(0.75, 0.35, -0.8).normalize().multiplyScalar(boss.radius * 3.2).applyQuaternion(boss.flight.quaternion).add(at);
     f.position.copy(eye);
     f.velocity.set(0, 0, 0);
@@ -1553,6 +1553,9 @@ const PARADE = ({ until = 'true', more = 0, off = 330, how = 'still', first = ''
   }
   return 'FAIL: not in a minute: ${until.replace(/'/g, '"')}';
 })()`;
+/** For PARADE's `first`: a hit of yours brings the boss's hull to its mark at `share`, so its next stage starts as it does in a fight. */
+const TO_MARK = (share) => `boss.dmg.shield = 0; boss.dmg.hull = ${share + 0.001} * boss.dmg.hullMax;
+  sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new V(0, 0, 0.5)), vel: new V(0, 0, -60), damage: 500, owner: 'player', life: 1, radius: 0.6 })`;
 const SIDE_ON = 'Math.abs(new V(0, 0, -1).applyQuaternion(boss.flight.quaternion).dot(f.position.clone().sub(boss.flight.position).normalize())) < 0.35';
 const MID_LEG = `ai.course.run && boss.flight.velocity.length() > 38 && ${SIDE_ON}`;
 
@@ -1594,12 +1597,12 @@ const SERPENT = ({ until = 'true', more = 0, off = 220, how = 'still', first = '
 const GLOBS_OUT = `(() => { let n = 0; sim.ordnance.forEachActive((o) => { if (o.kind === 'glob') n++; }); return n; })()`;
 
 /** A boss as built, hardened under heavy fire, sealing at its phase mark (as it flares, and a second on), then let go. */
-const BRACED = (n, boss) => [
+const BRACED = (n, boss, mark) => [
   { call: JUMP(n, JSON.stringify({ boss, planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === '${boss}'`) },
   { call: BOSS_IN },
   { call: DUEL(1, 10) }, { shot: `${boss}-soft` },
   { call: DUEL(2.5, 1200, 1) }, { shot: `${boss}-hardened` },
-  { call: DUEL(0.35, 1200, 0.602) }, { shot: `${boss}-sealing` },
+  { call: DUEL(0.35, 1200, mark + 0.002) }, { shot: `${boss}-sealing` },
   { call: DUEL(1.5, 1200) }, { shot: `${boss}-sealed` },
   { call: DUEL(12, 0) }, { shot: `${boss}-cooled` },
 ];
@@ -4516,7 +4519,7 @@ export const SCENARIOS = {
     ],
   },
   carrier: {
-    describe: 'the carrier on its course: on a leg, the same leg 4 s on from where you were looking, turning, its guns and its hatches close up, launching, its flak ring ahead of you and its burst, its side flares, and its last stand',
+    describe: 'the carrier on its course: on a leg, the same leg 4 s on from where you were looking, turning, its guns and its hatches close up, a shut bay pointed at, its guns blown off at its first mark, launching, its flak ring ahead of you and its burst, its side flares, and its last stand',
     steps: ({ side, sector }) => [
       ...launchRun(side, sector), ...invincible,
       { call: JUMP(sector, JSON.stringify({ boss: 'carrier', planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === 'carrier'`) },
@@ -4526,11 +4529,13 @@ export const SCENARIOS = {
       { call: PARADE({ until: '!ai.course.run && ai.course.age > 1.5' }) }, { shot: 'turn' },
       { call: PARADE({ until: SIDE_ON, more: 0.5, off: 130, high: 0.7 }) }, { shot: 'guns' },
       { call: PARADE({ until: SIDE_ON, more: 0.5, off: 130, high: -0.8 }) }, { shot: 'hatches' },
+      { call: POINT_AT(`sim.boss.parts.find((e) => e.role === 'hangar')`, 'part.mount.up.clone().add(new V(0, 0.6, 0)).multiplyScalar(110)') }, { shot: 'shut' },
+      { call: PARADE({ first: TO_MARK(BOSS_PHASES.carrier[1].at), until: 'boss.phase === 2', more: 0.7, off: 200, high: 0.5 }) }, { shot: 'guns-gone' },
       { call: PARADE({ until: 'boss.fighters >= 2', more: 1.1, off: 260, fighters: true }) }, { shot: 'launch' },
       { call: PARADE({ until: 'ai.flak > (ai.was ?? 9) || (ai.was = ai.flak, false)', more: 0.4, off: 300, how: 'fly', flak: true }) }, { shot: 'flak-ring' },
       { call: PARADE({ more: 0.55, off: 300, how: 'fly', flak: true }) }, { shot: 'flak-burst' },
       { call: PARADE({ until: `(() => { let n = 0; sim.flares.forEachAlive((x) => { if (x.from === boss) n++; }); return n > 0; })()`, more: 0.6, off: 200 }) }, { shot: 'side-flares' },
-      { call: PARADE({ first: `for (const p of boss.parts) if (p.role === 'hangar') p.alive = false`, until: 'ai.stood', more: 1.3, off: 300, fighters: true }) }, { shot: 'last-stand' },
+      { call: PARADE({ first: TO_MARK(BOSS_PHASES.carrier[2].at), until: 'ai.stood', more: 1.3, off: 300, fighters: true }) }, { shot: 'last-stand' },
     ],
   },
   dreadnought: {
@@ -4543,7 +4548,7 @@ export const SCENARIOS = {
       { call: PARADE({ how: 'stare', more: 4 }) }, { shot: 'leg-4s-on' },
       { call: PARADE({ until: `ai.beam.mode === 'charge'`, more: 1.4 }) }, { shot: 'steadied' },
       { call: PARADE({ until: `ai.beam.mode === 'sweep'`, more: 1.2 }) }, { shot: 'sweep' },
-      { call: PARADE({ first: 'boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3', until: `boss.phase === 3 && ai.beam.mode === 'charge'`, more: 1.6, off: 500 }) }, { shot: 'bearing-in' },
+      { call: PARADE({ first: TO_MARK(BOSS_PHASES.dreadnought[2].at), until: `boss.phase === 3 && ai.beam.mode === 'charge'`, more: 1.6, off: 500 }) }, { shot: 'bearing-in' },
     ],
   },
   leviathan: {
@@ -4624,10 +4629,10 @@ export const SCENARIOS = {
   },
   braced: {
     describe: 'a carrier and an ovarch (sector 8 up): as built, hardened under heavy fire, sealing at a phase mark, sealed, and cooled',
-    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...['carrier', 'ovarch'].flatMap((boss) => BRACED(Math.max(8, sector), boss))],
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...['carrier', 'ovarch'].flatMap((boss) => BRACED(Math.max(8, sector), boss, BOSS_PHASES[boss][1].at))],
   },
   targeting: {
-    describe: 'what the target bracket says: a part in the open, a shielded one, one behind the hull, a dreadnought from a flank, and a city target under its dome',
+    describe: 'what the target bracket says: a part in the open, a shielded one, one behind the hull, a shut vent of a dreadnought, and a city target under its dome',
     steps: ({ side, sector }) => [
       ...launchRun(side, sector), ...invincible,
       ...ENEMY_CAPITAL(side),

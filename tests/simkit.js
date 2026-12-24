@@ -142,3 +142,9 @@ export function landed(ships) {
   }
   return ships;
 }
+
+/** Hold `boss` in `phase` as its mark would leave it: what guarded the stages before gone (see boss.js BOSS_FORMS). */
+export function inPhase(boss, phase) {
+  boss.phase = phase;
+  for (const p of boss.parts) if (p.mount.stage && p.mount.stage < phase) p.alive = false;
+}

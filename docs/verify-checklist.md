@@ -1579,3 +1579,13 @@ headless Chrome; not flown by a person.
 - [ ] A city at night: do the clouds show enough, and is the war round it too much with the lights?
 - [ ] An alien world's veils: right for it?
 - [ ] On the MacBook, a few minutes over the sea on High: any hotter than before?
+
+## The Carrier and the Dreadnought in stages (boss-stages)
+
+`npm run shot -- carrier` shows a shut bay (`shut`) and the turrets going at the mark (`guns-gone`). Seen as stills and in scripted fights; not flown by a person.
+
+- [ ] A Carrier at sector 1: is it plain that the turrets come first and the bays next?
+- [ ] `SHUT` in the bracket on a bay or a vent: do you understand it without being told?
+- [ ] At 65% the turrets or batteries you missed blow off: does it read as the ship losing them, and as your doing?
+- [ ] `ITS BAYS ARE OPEN` and `ITS HULL IS BARE` on the boss bar: seen in the fight?
+- [ ] The Dreadnought once its batteries are gone: too quiet, until its new attacks come?

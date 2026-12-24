@@ -456,12 +456,12 @@ test('what rides you and the bay you wait in are warned of while true', () => {
   assert.equal(launchWarning(simOf({ opening: { phase: 'warp' } })), '');
 });
 
-test('a carrier with no bays left says its last stand, and no phase of it says its bays are surging', () => {
+test('a carrier with no bays left says its last stand, and each of its marks what now guards it', () => {
   const { head, over, under, style } = messageFor({ type: 'lastStand', role: 'carrier' }, {}).centre;
   assert.deepEqual([over, head, under, style], ['CARRIER', 'LAST STAND', 'Reserve scrambling', 'danger']);
-  const note = (stands) => messageFor({ type: 'bossPhase', role: 'carrier', phase: 2, stands }, {}).boss.text;
-  assert.equal(note(false), 'LAUNCH BAYS SURGING');
-  assert.equal(note(true), 'ALL GUNS');
+  const note = (role, phase) => messageFor({ type: 'bossPhase', role, phase }, {}).boss.text;
+  assert.deepEqual([note('carrier', 2), note('carrier', 3)], ['ITS BAYS ARE OPEN', 'ITS HULL IS BARE']);
+  assert.deepEqual([note('dreadnought', 2), note('dreadnought', 3)], ['MISSILES ARMED', 'ITS HULL IS BARE']);
 });
 
 test("a slot's hint is a kit note, a boss phase a tag for 3 seconds", () => {

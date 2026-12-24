@@ -9,7 +9,7 @@ import { ROLE_STATS } from '../src/sim/ai.js';
 import { createSim } from '../src/sim/world.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { forwardOf, upOf } from '../src/sim/flight.js';
-import { DT, controls, landed } from './simkit.js';
+import { DT, controls, inPhase, landed } from './simkit.js';
 
 const BOSSES = Object.keys(BOSS_PHASES);
 const GROWN = 1.8 / 1.3; // the cap over sector 6's scale
@@ -37,7 +37,7 @@ function fight(role, phase, curve, ring, seconds = 40) {
   const own = (id) => id === boss.id || boss.parts.some((p) => p.id === id);
   for (let i = 0; i < Math.round(seconds / DT); i++) {
     boss.dmg.hull = Math.min(boss.dmg.hull, boss.dmg.hullMax * BOSS_PHASES[role][phase - 1].at);
-    boss.phase = phase;
+    inPhase(boss, phase);
     const p = sim.player.flight, off = p.position.clone().sub(boss.flight.position), r = off.length();
     off.divideScalar(r);
     const aimDir = new Vector3(0.3, 1, 0.2).cross(off).normalize().addScaledVector(off, (ring - r) / 100).normalize();
