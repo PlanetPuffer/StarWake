@@ -54,6 +54,7 @@ import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_KICK, HULK_LIFE, HULK_MOMENTUM, M
 import { createProjectiles } from './projectiles.js';
 import { reflectBolt } from './reflect.js';
 import { createArc } from './arc.js';
+import { createMineHunt, hunting } from './minehunt.js';
 import { createPasses } from './passes.js';
 import { createRicochet } from './ricochet.js';
 import { cancelBeam } from './beam.js';
@@ -153,7 +154,7 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
-  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
+  'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'orderAway', 'orderRefunded', 'enemyAnswers', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
@@ -404,13 +405,14 @@ const PD_RANGE = 250;          // point defense brings down a shot of the player
 const PD_GAP = 0.35;           // …one this often…
 export const PD_TURN = 0.25;   // …once it has been turned to it this long (its tell)
 const DOME_SKIN = 0.5;         // what of the player's stops at a dome stops this far out of its surface, so its burst stays outside
-export const ENEMY_MINE = Object.freeze({ damage: 22, blast: 18, fuse: 12, arm: 1, life: 25 });
+/** Every enemy's mine; what it hunts by: see minehunt.js. Not frozen, so tests/tools/mines.mjs can tune it. */
+export const ENEMY_MINE = { damage: 22, blast: 18, fuse: 12, arm: 1, life: 25, reach: 100, speed: 85, accel: 60, chase: 5 };
 /**
  * A ringfort's own mine (its last phase's: see sowMines): an enemy's, half as large again in body, trigger and blast,
- * at its place in half the time (`drag`: see ordnance.js) and, at rest, creeping at `creep` (see fuseMine).
+ * at its place in half the time (`drag`: see ordnance.js). It wakes nearer than another's: up to 18 lie together, and at
+ * their reach a pilot inside the shell woke so many that it took twice what it had (tests/tools/fightsectors.mjs ring:150).
  */
-export const FORT_MINE = Object.freeze({ ...ENEMY_MINE, blast: ENEMY_MINE.blast * 1.5, fuse: ENEMY_MINE.fuse * 1.5, size: 1.5, drag: MINE_DRAG ** 2, creep: 12 });
-const CREEP_REACH = 3; // a creeping mine makes for a ship within this many times its trigger reach
+export const FORT_MINE = Object.freeze({ ...ENEMY_MINE, blast: ENEMY_MINE.blast * 1.5, fuse: ENEMY_MINE.fuse * 1.5, size: 1.5, drag: MINE_DRAG ** 2, reach: 70 });
 const ENEMY_MINES = 6;         // live minelayers' mines at most: the oldest goes
 const MORTAR_HANG = [30, 120]; // a mortar's mine comes to rest this high over the ground…
 const MORTAR_SPREAD = 50;      // …within this of the mortar,
@@ -2385,7 +2387,7 @@ export function createSim({
   }
 
   /**
-   * The flank of carrier `ship` its nearest threat is on (1 its right, -1 its left), 0 with none: a missile of the other
+   * The flank of carrier `ship` its nearest threat is on (1 its right, -1 its left), 0 with none: a missile or a mine of the other
    * side's homing on it or a part of it, or an enemy of its, within SIDE_FLARES.leash of its hull.
    */
   function threatSide(ship) {
@@ -2397,7 +2399,7 @@ export function createSim({
       near = gap;
       side = rightOf(ship.flight.quaternion, _right).dot(_v.copy(at).sub(ship.flight.position)) >= 0 ? 1 : -1;
     };
-    sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && rivals(o.owner, owner) && homesOn(o, ship)) weigh(o.pos); });
+    sim.ordnance.forEachActive((o) => { if (homes(o) && rivals(o.owner, owner) && homesOn(o, ship)) weigh(o.pos); });
     for (const t of foesOf(owner)) if (fairMark(t)) weigh(t.flight.position);
     return side;
   }
@@ -2458,8 +2460,10 @@ export function createSim({
   const yours = (s) => s !== null && (s === player || sim.wing.includes(s) || sim.freighters.includes(s) || s === sim.station);
   /** Is missile `o` homing on `ship` or a part of it. */
   const homesOn = (o, ship) => o.target !== null && o.targetId === o.target.id && (o.target === ship || o.target.mount?.host === ship);
-  /** Is `o` a missile of the other side's (see rivals) homing on flare `fl`'s thrower (or, for one on a leash, on a part of it). */
-  const missileThreat = (o, fl) => o.active && o.kind === 'missile' && rivals(o.owner, fl.owner) && fl.from !== null
+  /** Is `o` after a ship: a missile that homes on one, or a mine that hunts one (see minehunt.js). */
+  const homes = (o) => (o.kind === 'missile' || o.kind === 'mine') && o.target !== null;
+  /** Is `o` a missile (or a hunting mine) of the other side's (see rivals) homing on flare `fl`'s thrower (or, for one on a leash, on a part of it). */
+  const missileThreat = (o, fl) => o.active && homes(o) && rivals(o.owner, fl.owner) && fl.from !== null
     && (fl.leash > 0 ? homesOn(o, fl.from) : o.target === fl.from && o.targetId === fl.fromId);
   /** Is `t`, of your side, one an enemy's flare may strike: the player while seen, or a live wingman. */
   const fairMark = (t) => (t === player ? player.alive && !player.unseen : t.alive);
@@ -2496,7 +2500,7 @@ export function createSim({
     countHeld(fl);
   }
 
-  const _missiles = []; // this step's live homing missiles, for the flares
+  const _missiles = []; // this step's live homing missiles and hunting mines, for the flares
   /**
    * The flares pick what to fly at, before they move. A flare keeps a threat it holds. Else it takes the threat in its
    * seek range (a missile of the other side's on its thrower; for the player's, a creature that threatens it) that the
@@ -2513,7 +2517,7 @@ export function createSim({
     sim.flares.forEachAlive(aimFlare);
   }
   function gatherMissile(o) {
-    if (o.kind === 'missile' && o.target) _missiles.push(o);
+    if (homes(o)) _missiles.push(o);
   }
   /** A flare that no longer holds its target lets it go; one that holds a threat is counted. */
   function dropLost(fl) {
@@ -2590,13 +2594,13 @@ export function createSim({
   }
 
   /**
-   * A missile that touches a flare of the other side's goes off on it harmlessly, as does an enemy mine that touches one
-   * of your side's (with its blast as usual), and the flare goes.
+   * A missile that touches a flare of the other side's goes off on it harmlessly, as does a mine (with its blast as
+   * usual), and the flare goes.
    */
   function soakOrdnance() {
     if (sim.flares.activeCount === 0) return;
     sim.ordnance.forEachActive((o) => {
-      if (o.kind !== 'missile' && !(o.kind === 'mine' && o.owner === 'enemy')) return;
+      if (o.kind !== 'missile' && o.kind !== 'mine') return;
       const fl = flareOn(o.prev, o.pos, FLARE_TOUCH, o.owner);
       if (!fl) return;
       if (o.kind === 'mine') burst(o, fl.flight.position, 'mine');
@@ -2778,12 +2782,12 @@ export function createSim({
     if (v.y < 0) v.y = 0;
   }
 
-  /** Every enemy homing missile within the decoy's pull turns for it, whatever it was homing on. */
+  /** Every enemy homing missile, or mine after a ship, within the decoy's pull turns for it, whatever it was after. */
   function pullMissiles() {
     const d = sim.decoy;
     if (!d) return;
     sim.ordnance.forEachActive((o) => {
-      if (o.kind !== 'missile' || o.owner !== 'enemy' || !o.target || o.target === d) return;
+      if (!homes(o) || o.owner !== 'enemy' || o.target === d) return;
       if (o.pos.distanceTo(d.flight.position) < d.pull) [o.target, o.targetId] = [d, d.id];
     });
   }
@@ -5503,7 +5507,7 @@ export function createSim({
   }
 
   /**
-   * An elite's flares: once one of the other side's homing missiles has been within FLARE_WARN of it for FLARE_REACT, it
+   * An elite's flares: once one of the other side's homing missiles (or a mine after it) has been within FLARE_WARN of it for FLARE_REACT, it
    * throws FLARE_COUNT flares, if it has a throw left, is past FLARE_GAP since its last and is not stunned (a stun starts
    * its reaction over). A throw the pool refuses spends nothing.
    */
@@ -5519,13 +5523,13 @@ export function createSim({
   }
 
   /**
-   * Is one of the other side's homing missiles (yours or the wing's on an enemy, an enemy's on a wingman) on `e`, within `reach(missile)` of it.
+   * Is one of the other side's homing missiles or hunting mines (yours or the wing's on an enemy, an enemy's on a wingman) on `e`, within `reach(it)` of it.
    */
   function missileOn(e, reach) {
     const side = ownerOf(e);
     let on = false;
     sim.ordnance.forEachActive((o) => {
-      if (!on && rivals(o.owner, side) && o.kind === 'missile' && o.target === e) on = o.pos.distanceTo(e.flight.position) <= reach(o);
+      if (!on && rivals(o.owner, side) && homes(o) && o.target === e) on = o.pos.distanceTo(e.flight.position) <= reach(o);
     });
     return on;
   }
@@ -7431,7 +7435,7 @@ export function createSim({
     _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
     const m = ENEMY_MINE;
     if (sim.ordnance.spawn({
-      kind: 'mine', pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: m.arm, life: m.life, owner: 'enemy',
+      kind: 'mine', ...hunting(m), pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: m.arm, life: m.life, owner: 'enemy',
       damageKind: fireOf(ship), side: firesFor(ship), dropped: true,
     })) {
       emit({ type: 'mineDrop', pos: _from.clone(), owner: 'enemy' });
@@ -7484,7 +7488,7 @@ export function createSim({
     _to.set(x, terrain.surfaceAt(x, z) + rng.range(...MORTAR_HANG), z);
     _w.copy(_to).sub(_from).multiplyScalar(-Math.log(MINE_DRAG));
     const m = ENEMY_MINE;
-    if (sim.ordnance.spawn({ kind: 'mine', pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: m.life, owner: 'enemy', source: ship.id })) {
+    if (sim.ordnance.spawn({ kind: 'mine', ...hunting(m), pos: _from, vel: _w, damage: m.damage * sim.difficulty.damage, blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: m.life, owner: 'enemy', source: ship.id })) {
       ship.ai.flash = MORTAR_FLASH;
       ship.pivots[0].fired = sim.time; // its tube kicks
       emit({ type: 'mineDrop', pos: _from.clone(), owner: 'enemy' });
@@ -7500,7 +7504,7 @@ export function createSim({
     const from = ship.flight.position.clone();
     const rest = randomUnit(stream, new Vector3()).multiplyScalar(stream.range(...shell)).add(from);
     const vel = rest.sub(from).multiplyScalar(-Math.log(m.drag ?? MINE_DRAG));
-    return sim.ordnance.spawn({ kind: 'mine', pos: from, vel, damage: m.damage * damageScale(ship), blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: TENDER_MINE_LIFE, owner: 'enemy', source: ship.id, drag: m.drag, creep: m.creep, size: m.size });
+    return sim.ordnance.spawn({ kind: 'mine', ...hunting(m), pos: from, vel, damage: m.damage * damageScale(ship), blast: m.blast, fuse: m.fuse, arm: MORTAR_ARM, life: TENDER_MINE_LIFE, owner: 'enemy', source: ship.id, drag: m.drag, size: m.size });
   }
 
   /** A mine tender's mine, TENDER_SHELL out in a direction from the hostile satellites' stream. */
@@ -10214,7 +10218,7 @@ export function createSim({
     _from.copy(_fwd).multiplyScalar(-shooter.radius * LAUNCH_AHEAD).add(f.position);
     _w.copy(f.velocity).multiplyScalar(MINE_DROP_SPEED);
     const mine = sim.ordnance.spawn({
-      kind: 'mine', pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, arm: st.armTime, life: st.mineLife, owner, damageKind: kind,
+      kind: 'mine', ...hunting(owner === 'enemy' ? ENEMY_MINE : st), pos: _from, vel: _w, damage: st.damage, blast: st.blast, fuse: st.fuse, arm: st.armTime, life: st.mineLife, owner, damageKind: kind,
       side: firesFor(shooter), dropped: true, source: duel && shooter.role === 'rival' ? shooter.id : -1, // in a duel a rival's is theirs: DUEL.fire
     });
     if (!mine) return false;
@@ -10502,29 +10506,7 @@ export function createSim({
     });
   }
 
-  /**
-   * An armed mine blows for a foe within its fuse. One that creeps (a ringfort's), once its launch is down to its
-   * `creep`, makes for the nearest foe it can see within CREEP_REACH fuses at that speed, saying so (`mineArm`) the
-   * first time; with none, its drag brings it to rest again.
-   */
-  function fuseMine(o) {
-    if (o.justArmed) emit({ type: 'mineArm', pos: o.pos.clone() });
-    if (o.arm > 0) return;
-    let near = null, gap = o.fuse * CREEP_REACH;
-    for (const e of foesOf(o.owner, o.side)) {
-      if (!e.alive) continue;
-      const d = shipGap(e, o.pos, HIT_SCALE);
-      if (d < o.fuse) {
-        burst(o, o.pos, 'mine');
-        return;
-      }
-      if (d < gap && !e.unseen) { near = e; gap = d; }
-    }
-    if (!near || o.creep === 0 || o.vel.length() > o.creep + 1e-6) return;
-    o.vel.copy(near.flight.position).sub(o.pos).setLength(o.creep);
-    if (!o.woke) emit({ type: 'mineArm', pos: o.pos.clone() });
-    o.woke = true;
-  }
+  const meetMine = createMineHunt(sim, { foesFor, passes, hitsTerrain, burst, emit, scale: HIT_SCALE });
 
   // The ordnance being collided, where a dome stops it (or null), and whether it has met its end (see metOrdnance).
   let _shot = null, _shotStop = null, _shotDone = false;
@@ -10550,7 +10532,7 @@ export function createSim({
    * Ordnance hunts the other side from its owner (see foesOf: the player's hunts enemies, the wing's those off the
    * ground, an enemy's the player, the wing and the freighter). Missiles hit the first foe they pass within its radius
    * plus MISSILE_FUSE; flak shells burst beside the first foe they pass within their fuse; armed mines blow for a foe
-   * within their fuse. Rocks, hulks, props, structures and big bodies stop missiles and shells without being hurt by
+   * within their fuse and go after one within their reach (see minehunt.js). Rocks, hulks, props, structures and big bodies stop missiles and shells without being hurt by
    * them, but for the player's missile on a structure or a derelict satellite (the scenery is yours to break). Your
    * side's (yours and the wing's) stops at a standing dome, as its bolts do.
    * An acid glob, flying straight, bursts on the first foe it passes within its fuse (see splashAcid); no flare takes
@@ -10568,7 +10550,7 @@ export function createSim({
           o.pos.copy(o.prev).lerp(o.pos, stop.t).sub(stop.dome.center).setLength(stop.dome.radius + DOME_SKIN).add(stop.dome.center);
           o.vel.set(0, 0, 0);
         }
-        fuseMine(o);
+        meetMine(o);
         return;
       }
       const td = stop ? stop.t : null;

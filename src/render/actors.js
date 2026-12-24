@@ -653,6 +653,7 @@ export function createActors(sim, root) {
         else if (ev.kind === 'flak' && ships.get(ev.by)?.ship.role === 'carrier') ordnance.markedBurst(ev.pos, ev.radius);
         else ordnance.burst(ev.pos, ev.radius);
         break;
+      case 'mineWake': effects.sparks(ev.pos, false, 'strong'); break; // a mine wakes and goes after a ship
       case 'mineArm': case 'scramble': case 'clutch': effects.sparks(ev.pos, false); break;
       case 'birth': effects.debris(ev.pos, 8); ordnance.shockwave(ev.pos, 16); break; // the sac bursts
       case 'acid': case 'spit': effects.acid(ev.pos, ev.dir, SPIT_FLING, SPIT_CONE); break; // a fling at the jaws or maw: a leviathan's spit, an ovarch's lob or stream leaving
