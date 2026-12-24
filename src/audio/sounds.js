@@ -117,6 +117,11 @@ export const SOUNDS = Object.freeze({
     k.tone('sawtooth', 55, 38, t, 0.91, 0.3, f, { a: 0.01 });
     k.burst(t, 0.9, 0.14, 'bandpass', 3500, 180, out); } },
 
+  /** Something just off your hull as you pass it: air torn past, swelling and gone, on the side it went by. */
+  closeCall: { bus: 'yours', takes: 0, dur: 0.42, play(k, t, out) {
+    k.burst(t, 0.42, 0.16, 'bandpass', 420, 2600, out, { a: 0.11, q: 1.4, slide: 0.16 });
+    k.burst(t + 0.08, 0.3, 0.1, 'lowpass', 1400, 180, out, { a: 0.04, deep: true }); } },
+
   // ---- modules and abilities
   boost: { bus: 'yours', takes: 1, dur: 0.6, play(k, t, out, on) {
     if (on) k.burst(t, 0.6, 0.12, 'bandpass', 300, 2400, out);

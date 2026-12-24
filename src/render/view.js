@@ -29,6 +29,8 @@ import { createHazards } from './hazards.js';
 import { createWeather } from './weather.js';
 import { overTunnel } from './warptunnel.js';
 import { forwardOf } from '../sim/flight.js';
+import { CONVERGE_RANGE } from '../sim/world.js';
+import { createCloseRoll } from './closeroll.js';
 
 const BOOST_SMOOTH = 6;
 const AT_REST = Object.freeze({ cover: 0, rush: 0, pull: 0, back: 0 }); // no jump under way (see jump.js jumpLook)
@@ -141,6 +143,7 @@ export function* buildView(sim, gfx) {
   const heading = forwardOf(sim.player.flight.quaternion, new THREE.Vector3()); // the way your ship came in, and then the way it goes out
 
   const rig = createChaseRig();
+  const closeRoll = createCloseRoll(), sight = new THREE.Vector3();
   let boostT = 0;
   let time = 0;
 
@@ -152,6 +155,7 @@ export function* buildView(sim, gfx) {
     finisher.handle(ev);
     switch (ev.type) {
       case 'gateOpen': gate.show(sim.gate); break;
+      case 'closeCall': closeRoll.kick(ev.side); break;
       case 'pickup': {
         const p = actors.meshOf(sim.player);
         if (p) effects.sparks(p.position, ev.kind === 'hull');
@@ -171,7 +175,7 @@ export function* buildView(sim, gfx) {
   let early = []; // the events of `settle`, for the first frame to return
 
   /** Everything placed as the sim stands, `alpha` of the way through its step, and the camera; returns the sim's events. */
-  function place(dt, alpha, aimQuaternion, shake, jump) {
+  function place(dt, alpha, aimQuaternion, shake, jump, steady) {
     const events = actors.sync(dt, alpha, time, gfx.quality);
     capitals.sync(alpha, gfx.quality, time); // before its arrival's flash is handled below
     for (const ev of events) handle(ev);
@@ -192,6 +196,9 @@ export function* buildView(sim, gfx) {
       }
       updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
       shakeCamera(camera, shake, time);
+      const range = player.target?.alive && player.hasLead ? player.lead.distanceTo(player.flight.position) : CONVERGE_RANGE; // as the crosshair is placed (hud.js)
+      forwardOf(p.quaternion, sight).multiplyScalar(range).add(p.position);
+      closeRoll.apply(camera, sight, dt, steady);
     }
 
     scramble.sync(dt, camera);
@@ -246,7 +253,7 @@ export function* buildView(sim, gfx) {
     *settle() {
       yield* capitals.build(gfx.quality);
       yield* actors.read(gfx.quality);
-      early = place(0, 1, sim.player.flight.quaternion, 0, AT_REST);
+      early = place(0, 1, sim.player.flight.quaternion, 0, AT_REST, true);
     },
     /** A city surface redrawn in the next palette (a debug key); nothing elsewhere. */
     nextLook() {
@@ -269,12 +276,13 @@ export function* buildView(sim, gfx) {
     },
     /**
      * `aimQuaternion` is the player's aim frame: the camera looks along it, shaken by `shake` (0 to 1). `jump` is how a
-     * jump into this sector, or out of it, stands (see jump.js jumpLook).
+     * jump into this sector, or out of it, stands (see jump.js jumpLook). `steady` keeps the view from rolling at a close
+     * call: you fire, or want less motion.
      */
-    frame(dt, alpha, aimQuaternion, shake = 0, jump = AT_REST) {
+    frame(dt, alpha, aimQuaternion, shake = 0, jump = AT_REST, steady = false) {
       time += dt;
       if (warping) return warpFrame(dt, aimQuaternion, jump);
-      let events = place(dt, alpha, aimQuaternion, shake, jump);
+      let events = place(dt, alpha, aimQuaternion, shake, jump, steady);
       if (early.length > 0) events = early.concat(events);
       early = [];
       gfx.render();
