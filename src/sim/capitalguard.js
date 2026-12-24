@@ -11,7 +11,7 @@ import { segmentSphereHit } from './collision.js';
 import { arriving } from './hyperspace.js';
 import { hostile } from './sides.js';
 
-/** Its plates stand this far out from its keel line toward its foe, abreast of its bow and its stern: clear of its bays' ways, and under the line of its own main guns, whose shells pass over them; the enemy's come in across them. */
+/** Its plates stand this far out from its keel line toward its foe, abreast of its bow and its stern: clear of its bays' ways, where most of the enemy's shells cross. Its own guns' cross there too, and are let by. */
 export const PLATE_POSTS = Object.freeze([-305, 305].map((z) => Object.freeze([285, 0, z])));
 /** A plate takes this much before it breaks: a broadside is 100, all its shells together. */
 export const PLATE_HULL = 220;
@@ -31,6 +31,8 @@ const KICK = 0.15;         // seconds a barrel runs back as it fires
 export const OUT_TIME = 5;
 const FROM = 0.15;         // from this share of the way out
 
+/** Where its launchers of decoys stand on each design, a pair at each of `zs` on the roof `y` high (drawn by render/capitallook.js). */
+export const LAUNCHERS = Object.freeze({ meridian: { x: 38, y: 50, zs: [-34, 34] }, bastion: { x: 40, y: 64, zs: [-62, 58] } });
 /** It throws decoys this many times a battle, so many at once… */
 export const DECOY_THROWS = 3;
 export const DECOYS = 3;
@@ -156,17 +158,18 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
   function throwDecoys(raider) {
     toLocal(cap, raider.flight.position, _a);
     const s = Math.sign(_a.x) || 1, way = new Vector3(s, 0.25, Math.max(-0.7, Math.min(0.7, _a.z / Math.max(1, Math.abs(_a.x))))).normalize();
+    const { x, y, zs } = LAUNCHERS[cap.design], mouth = (i, into) => hullPoint(cap, _a.set(s * (x + 24), y + 14, zs[i % zs.length]), into);
     for (let i = 0; i < DECOYS; i++) {
       const g = { id: newId(), kind: 'decoy', alive: true, left: DECOY_TIME, radius: DECOY_SIZE, flight: pose() }, turned = (i - (DECOYS - 1) / 2) * FAN;
       const dir = way.clone().applyAxisAngle(UP, turned).applyQuaternion(cap.flight.quaternion);
-      hullPoint(cap, _a.set(s * 60, 110, 30 * (i - (DECOYS - 1) / 2)), g.flight.position);
+      mouth(i, g.flight.position);
       g.flight.velocity.copy(dir).multiplyScalar(DECOY_SPEED).add(cap.flight.velocity);
       g.flight.quaternion.setFromUnitVectors(AHEAD, dir);
       guards.push(g);
     }
     throws--;
     wait = DECOY_GAP;
-    emit({ type: 'decoysOut', id: cap.id, pos: hullPoint(cap, _a.set(s * 60, 110, 0), new Vector3()), first: first('decoys') });
+    emit({ type: 'decoysOut', id: cap.id, pos: mouth(0, new Vector3()), first: first('decoys') });
   }
 
   /** The burning decoy nearest `pos` within `reach`, or null. */

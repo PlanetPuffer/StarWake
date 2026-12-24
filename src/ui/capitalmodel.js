@@ -17,11 +17,11 @@ const PARTS = Object.freeze({
   },
   defences: {
     name: 'Defences', broken: 'Its shields and guns start your next battle damaged.',
-    levels: ['Its guns and shields have a fifth more hit points.', 'What you repair in a battle comes back whole, not at half.'],
+    levels: ['In a battle two shield plates stand out toward the enemy capital and stop its fire until they break.', 'Two gun platforms stand by it and fire on enemies that come near.'],
   },
   engines: {
     name: 'Engines', broken: 'It joins you less often.',
-    levels: ['Its engines and bays have a fifth more hit points.', 'However a battle ends, at least two of its parts come home whole.'],
+    levels: ['The whole ship has a tenth more hit points in a battle.', 'It throws decoys that draw bombers and missiles off, three times a battle.'],
   },
   decks: {
     name: 'Decks', broken: 'Repair and rearm aboard cost half as much again.',

@@ -220,7 +220,7 @@ export function* buildView(sim, gfx) {
 
     scramble.sync(dt, camera);
     finisher.sync(dt, camera.position);
-    guards.sync(sim.capitals);
+    guards.sync(sim.capitals, alpha);
     cruiserShow.update(dt);
     cruisers.update(dt, time, gfx.quality, camera.position);
     hazards?.update(dt, time, camera, gfx.quality);
@@ -288,6 +288,7 @@ export function* buildView(sim, gfx) {
     beforeStep() {
       actors.beforeStep();
       capitals.beforeStep();
+      guards.beforeStep();
     },
     /**
      * Out of this sector by a jump, for good (the next sector builds a new view): the sim stands still and is read no

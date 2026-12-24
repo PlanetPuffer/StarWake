@@ -852,7 +852,7 @@ test('the Capital tab names the ship and its four parts; the chosen one says wha
   assert.deepEqual(all('.cap-part').map((b) => b.querySelectorAll('.cap-levels').length), [1, 1, 1, 1]);
   all('.cap-part')[1].click();
   assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-pressed')), ['false', 'true', 'false', 'false']);
-  assert.equal(told().textContent, 'DefencesIts guns and shields have a fifth more hit points.Improve 5,000');
+  assert.equal(told().textContent, 'DefencesIn a battle two shield plates stand out toward the enemy capital and stop its fire until they break.Improve 5,000');
   assert.equal(all('.cap-buy').length, 1);
   all('.cap-part')[3].click();
   assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-describedby')), [null, null, null, told().querySelector('p').id], 'its line is not read out with it');
@@ -883,12 +883,12 @@ test('Fix all fixes everything at once', () => {
 test('an improvement is bought from the line under the ship, fills a bar and keeps the focus; the second waits for a war won', () => {
   const { q, all, states, told, credits } = openCapital({ credits: 16000, side: 'hegemony' }), bars = () => all('.cap-part')[2].querySelector('.cap-levels').children.map((b) => b.className);
   all('.cap-part')[2].click();
-  assert.equal(told().textContent, 'EnginesIts engines and bays have a fifth more hit points.Improve 5,000');
+  assert.equal(told().textContent, 'EnginesThe whole ship has a tenth more hit points in a battle.Improve 5,000');
   assert.deepEqual(bars(), ['', '']);
   q('.cap-buy').click();
   assert.deepEqual([credits(), states()[2], bars()], [11000, 'EnginesImproved once', ['on', '']]);
   assert.equal(document.activeElement.dataset.part, 'engines', 'the focus is lost with the button');
-  assert.equal(told().textContent, 'EnginesHowever a battle ends, at least two of its parts come home whole.Opens when you win a war for the Hegemony.Improve 10,000');
+  assert.equal(told().textContent, 'EnginesIt throws decoys that draw bombers and missiles off, three times a battle.Opens when you win a war for the Hegemony.Improve 10,000');
   assert.equal(q('.cap-buy').disabled, true);
   const won = openCapital({ credits: 10000, levels: { engines: 1 }, won: 1 });
   won.all('.cap-part')[2].click();

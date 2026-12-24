@@ -17,7 +17,7 @@ const LOOKS = {
 };
 /** Its flames' length (flames.js) and drawn size, by kind: a decoy's are what it is thrown for. */
 const FLAMES = { plate: [0.35, 1.2, 8], platform: [0.35, 1, 8], decoy: [1, 8, 8] };
-const LURE = 3.4; // a decoy's fire is seen from far off: its glow this many times a drive's
+const LURE = 8; // a decoy's fire is seen from far off: its glow this many times a drive's
 
 const shapes = new Map();
 function shapeOf(side, kind) {
@@ -59,19 +59,28 @@ export function createGuard(side, kind) {
   };
 }
 
-/** What every capital of the sector has out, under `root`: `sync(capitals)` each frame stands each of its `guards` (`{ kind, alive, flight, guns }`) where it is. */
+/**
+ * What every capital of the sector has out, under `root`: `beforeStep()` before each sim step, and `sync(capitals, alpha)`
+ * each frame stands each of its `guards` (`{ kind, alive, flight, guns }`) where it is, `alpha` of the way through that step.
+ */
 export function createCapitalGuards(root) {
   const drawn = new Map(); // by the sim's own object
   return {
-    sync(capitals) {
+    beforeStep() {
+      for (const [g, { from }] of drawn) from.position.copy(g.flight.position), from.quaternion.copy(g.flight.quaternion);
+    },
+    sync(capitals, alpha = 1) {
       const seen = new Set();
       for (const cap of capitals) for (const g of cap.guards ?? []) {
         if (!g.alive) continue;
         seen.add(g);
-        if (!drawn.has(g)) { drawn.set(g, createGuard(cap.side, g.kind)); root.add(drawn.get(g).object); }
+        if (!drawn.has(g)) {
+          drawn.set(g, { ...createGuard(cap.side, g.kind), from: { position: g.flight.position.clone(), quaternion: g.flight.quaternion.clone() } });
+          root.add(drawn.get(g).object);
+        }
         const guard = drawn.get(g);
-        guard.object.position.copy(g.flight.position);
-        guard.object.quaternion.copy(g.flight.quaternion);
+        guard.object.position.lerpVectors(guard.from.position, g.flight.position, alpha);
+        guard.object.quaternion.slerpQuaternions(guard.from.quaternion, g.flight.quaternion, alpha);
         if (g.guns) { g.guns.forEach((gun, i) => Object.assign(guard.state.guns[i], gun)); guard.pose(); }
       }
       for (const [g, guard] of drawn) if (!seen.has(g)) { guard.dispose(); drawn.delete(g); }

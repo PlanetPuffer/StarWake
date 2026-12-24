@@ -1,0 +1,170 @@
+// What your capital puts out round itself once its defences and engines are improved (src/sim/capitalguard.js; the capital
+// tab's design, §4): plates in the way of the enemy's shells, platforms that fire on what comes near, decoys that draw its
+// bombers and missiles; each breaks for the rest of the battle, and none of it is there as built.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { hullPoint, shipHit, toLocal } from '../src/sim/boss.js';
+import { lanePoint } from '../src/sim/broadside.js';
+import { DECOYS, DECOY_GAP, DECOY_THROWS, DECOY_TIME, OUT_TIME, PLATE_HULL, PLATFORM_HULL } from '../src/sim/capitalguard.js';
+import { DT } from './simkit.js';
+import { battleSector, capitalsOf, fly, launched } from './battlekit.js';
+
+const BOTH = ['compact', 'hegemony'], ALL = { defences: 2, engines: 2 };
+const other = (side) => (side === 'compact' ? 'hegemony' : 'compact');
+const open = (side, over = {}) => launched(battleSector({ side, rival: other(side), levels: ALL, ...over }));
+const kinds = (cap) => cap.guards.map((g) => g.kind);
+const of = (cap, kind) => cap.guards.filter((g) => g.kind === kind);
+/** `sim` with everything out and nobody of the rival's fleet flying. */
+function quiet(side, over) {
+  const sim = open(side, over);
+  fly(sim, OUT_TIME + 0.1);
+  for (const e of sim.enemies) if (e.side !== side) e.alive = false;
+  return sim;
+}
+
+test('as built, or with the part broken, nothing is put out; improved, two plates, then two platforms with them; the rival has none', () => {
+  for (const side of BOTH) {
+    for (const [over, out] of [
+      [{ levels: {} }, []], [{ levels: { defences: 2, engines: 2 }, broken: ['defences', 'engines'] }, []], [{ levels: { engines: 2 } }, []],
+      [{ levels: { defences: 1 } }, ['plate', 'plate']], [{ levels: { defences: 2 } }, ['plate', 'plate', 'platform', 'platform']],
+    ]) {
+      const { ours, theirs } = capitalsOf(open(side, over));
+      assert.deepEqual([kinds(ours), kinds(theirs)], [out, []], `${side} ${JSON.stringify(over)}`);
+    }
+  }
+});
+
+test('they come out of the hull, solid once there: the plates toward the enemy, all clear of its hull and of the ways to its bays', () => {
+  for (const side of BOTH) {
+    const sim = open(side), { ours, theirs } = capitalsOf(sim);
+    assert.ok(ours.guards.every((g) => !g.solid), 'not yet');
+    fly(sim, OUT_TIME);
+    assert.ok(ours.guards.every((g) => g.solid && sim.solidHulls.includes(g)));
+    const foe = toLocal(ours, theirs.flight.position, new Vector3()).setZ(0).normalize();
+    for (const g of of(ours, 'plate')) assert.ok(toLocal(ours, g.flight.position, new Vector3()).setZ(0).normalize().dot(foe) > 0.98, `${side}: a plate is not between them`);
+    for (const g of ours.guards) {
+      const { min, max } = g.hull, corner = (i) => hullPoint(g, new Vector3(i & 1 ? min.x : max.x, i & 2 ? min.y : max.y, i & 4 ? min.z : max.z), new Vector3());
+      for (let i = 0; i < 8; i++) assert.equal(shipHit(ours, corner(i), corner(i ^ 7), 10, 1), null, `${side}: a ${g.kind} is in the hull`);
+      for (const b of ours.plan.bays) { // 500 straight out of its mouth
+        const at = (out) => hullPoint(ours, new Vector3(b.center[0] + b.open[0] * (b.half[0] + out), b.center[1], b.center[2]), new Vector3());
+        assert.equal(shipHit(g, at(0), at(500), Math.min(b.half[1], b.half[2]), 1), null, `${side}: a ${g.kind} is in the way of a bay`);
+      }
+    }
+  }
+});
+
+test("a shell of the enemy's that meets a plate stops there and hurts it, not the ship; the plate breaks once it has had enough, and says so once", () => {
+  for (const side of BOTH) {
+    const sim = quiet(side), { ours, theirs } = capitalsOf(sim), [plate, second] = of(ours, 'plate'), before = ours.hullBar.hp;
+    /** One shell of 100, alone in a volley, across `g`: the events until it is done. */
+    const shell = (g) => {
+      const events = [], out = new Vector3(1, 0, 0).applyQuaternion(g.flight.quaternion), from = out.clone().multiplyScalar(300).add(g.flight.position), to = out.clone().multiplyScalar(-150).add(g.flight.position);
+      const s = { gun: 0, from, mid: from.clone().lerp(to, 0.5), to, local: toLocal(ours, to, new Vector3()), at: 0, travel: 1, state: 'laid', damage: 100 };
+      theirs.volley = { foe: ours, shells: [s], last: false, t: 0, step: 0, fired: 0, struck: false };
+      fly(sim, 1.2, (e) => { events.push(e); });
+      assert.equal(s.state, 'done');
+      assert.ok(lanePoint(s, 1, new Vector3()).distanceTo(g.flight.position) < g.radius, 'its lane ends there');
+      return events;
+    };
+    const hit = shell(plate).filter((e) => e.type === 'broadsideHit');
+    assert.deepEqual(hit.map((e) => [e.id, e.damage]), [[plate.id, 100]]);
+    assert.equal(plate.hp, PLATE_HULL - 100);
+    assert.equal(ours.hullBar.hp, before);
+    const down = [];
+    while (plate.alive) down.push(...shell(plate).filter((e) => e.type === 'explode' && e.role === 'shieldplate'));
+    while (second.alive) down.push(...shell(second).filter((e) => e.type === 'explode' && e.role === 'shieldplate'));
+    assert.deepEqual(down.map((e) => e.first), [true, false]);
+    assert.deepEqual([kinds(ours).includes('plate'), sim.solidHulls.includes(plate), ours.hullBar.hp], [false, false, before]);
+  }
+});
+
+test("bolts stop on them as on the hull: the enemy's hurt them, yours do not, nor do the fleet's own", () => {
+  const sim = quiet('compact'), { ours } = capitalsOf(sim), [plate] = of(ours, 'plate'), [platform] = of(ours, 'platform');
+  const shoot = (g, shot) => {
+    const out = new Vector3(0, 1, 0).applyQuaternion(g.flight.quaternion), from = out.clone().multiplyScalar(g.radius + 20).add(g.flight.position);
+    let flying = 0;
+    sim.projectiles.spawn({ radius: 0.5, pos: from, vel: out.clone().multiplyScalar(-400), damage: 30 * sim.difficulty.damage, life: 2, ...shot });
+    fly(sim, 0.6);
+    sim.projectiles.forEachActive((b) => { if (b.damage === 30 * sim.difficulty.damage) flying++; });
+    assert.equal(flying, 0, 'it went by');
+  };
+  for (const g of [plate, platform]) {
+    const whole = g.hp;
+    shoot(g, { owner: 'player' });
+    shoot(g, { owner: 'enemy', side: 'compact' });
+    assert.equal(g.hp, whole);
+    shoot(g, { owner: 'enemy', side: 'hegemony' });
+    assert.ok(Math.abs(g.hp - (whole - 30)) < 1e-6, `${g.kind}: ${g.hp} of ${whole}`);
+  }
+});
+
+test('its platforms fire on an enemy that comes near one, look at it, and cease once broken', () => {
+  const near = (sim, g) => {
+    const e = sim.spawnEnemy('dart', hullPoint({ flight: g.flight }, new Vector3(0, 90, 0), new Vector3()), undefined, 5, { side: 'hegemony' });
+    e.arrival = 0;
+    let shots = 0;
+    for (let i = 0; i < 3 / DT; i++) {
+      e.flight.position.copy(hullPoint({ flight: g.flight }, new Vector3(0, 90, 0), new Vector3()));
+      e.flight.velocity.set(0, 0, 0);
+      e.dmg.hull = e.dmg.hullMax;
+      fly(sim, DT, (ev) => { if (ev.type === 'shot' && ev.owner === 'cover' && ev.pos.distanceTo(g.flight.position) < 60) shots++; });
+    }
+    e.alive = false;
+    return shots;
+  };
+  const sim = quiet('compact'), { ours } = capitalsOf(sim), [g] = of(ours, 'platform');
+  assert.ok(near(sim, g) >= 3);
+  assert.ok(g.guns[0].pitch > 1, 'its upper gun looks up at it');
+  g.struck({ owner: 'enemy', side: 'hegemony', damage: PLATFORM_HULL * sim.difficulty.damage });
+  assert.ok(!g.alive);
+  assert.equal(near(sim, g), 0);
+});
+
+/** A bomber of the rival's on its way to a part of `ours`, held `off` it. */
+function raider(sim, ours, off = 200) {
+  const mark = ours.parts.find((p) => p.alive), e = sim.enemies.find((x) => x.task?.kind === 'bomb' && x.side !== ours.side) ?? sim.enemies.find((x) => x.side !== ours.side && x.task);
+  e.alive = true;
+  e.arrival = 0;
+  e.bomber = ours;
+  Object.assign(e.task, { kind: 'bomb', mark });
+  e.flight.position.copy(mark.flight.position).add(new Vector3(0, off, 0));
+  return e;
+}
+
+test('it throws its decoys as a bomber closes in, a few times a battle with a wait between, and the bomber goes for them while they burn', () => {
+  const sim = open('compact'), { ours } = capitalsOf(sim), throws = [];
+  let lured = 0;
+  for (let t = 0; t < (DECOY_THROWS + 1) * DECOY_GAP + 10; t += 0.5) {
+    fly(sim, 0.5, (e) => { if (e.type === 'decoysOut') { throws.push([sim.time, e.first]); assert.equal(of(ours, 'decoy').length, DECOYS); } });
+    for (const e of sim.enemies) if (e.alive && e.bomber === ours && e.task?.lure?.alive) lured += e.ai.quarry === e.task.lure;
+  }
+  assert.deepEqual(throws.map(([, first]) => first), [true, ...Array(DECOY_THROWS - 1).fill(false)]);
+  for (let i = 1; i < throws.length; i++) assert.ok(throws[i][0] - throws[i - 1][0] >= DECOY_GAP - DT);
+  assert.ok(lured > 0, 'none went for them');
+  assert.equal(of(ours, 'decoy').length, 0, `each burns out in ${DECOY_TIME} s`);
+});
+
+test('a missile on its way to a part of it turns to a decoy near it, and goes off there with it', () => {
+  const sim = quiet('compact'), { ours } = capitalsOf(sim), e = raider(sim, ours), mark = e.task.mark;
+  fly(sim, 0.2);
+  const decoys = of(ours, 'decoy');
+  assert.equal(decoys.length, DECOYS);
+  const d = decoys[0], from = d.flight.position.clone().add(new Vector3(0, 120, 0));
+  e.alive = false;
+  const o = sim.ordnance.spawn({ kind: 'missile', owner: 'enemy', side: 'hegemony', pos: from, vel: new Vector3(0, -90, 0), damage: 20, life: 6, target: mark, targetId: mark.id, turnRate: 4, speed: 90 });
+  const hull = mark.dmg.hull;
+  fly(sim, 3);
+  assert.ok(!o.active);
+  assert.ok(of(ours, 'decoy').length < DECOYS, 'one went with it');
+  assert.equal(mark.dmg.hull, hull);
+});
+
+test('all it has out goes with it when it falls, and nothing is said of it', () => {
+  const sim = quiet('compact'), { ours, theirs } = capitalsOf(sim), gone = [], [from, to] = [500, 0].map((y) => hullPoint(ours, new Vector3(0, y, 100), new Vector3()));
+  ours.hullBar.hp = 1;
+  theirs.volley = { foe: ours, shells: [{ gun: 0, from, mid: from.clone().lerp(to, 0.5), to, local: toLocal(ours, to, new Vector3()), at: 0, travel: 0.5, state: 'laid', damage: 100 }], last: false, t: 0, step: 0, fired: 0, struck: false };
+  fly(sim, 2, (e) => { if (e.type === 'explode' && /plate|platform/.test(e.role)) gone.push(e.first); });
+  assert.deepEqual(gone, [false, false, false, false]);
+  assert.equal(ours.guards.length, 0);
+});

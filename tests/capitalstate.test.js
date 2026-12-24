@@ -60,22 +60,6 @@ test('a battle decided leaves what it left; one left undecided the defences and 
   assert.deepEqual(home, launched(['engines'], { bays: 1 }), 'the run before is not touched');
 });
 
-test('with its engines improved twice a battle, however it ends, leaves at least two of its parts whole; one more hurt than that is no better off', () => {
-  const battle = { rival: 'hegemony' }, home = (broken = [], engines = 2) => launched(broken, { engines });
-  const left = (ship, sim) => { const after = homeAfter(ship, battle, sim); return [after.broken, after.hit, after.lost]; };
-  const lost = { battleOver: 'lost', battleLeft: ALL }, won = (...parts) => ({ battleOver: 'won', battleLeft: parts });
-  assert.deepEqual(left(home(), lost), [['defences', 'decks'], ['defences', 'decks'], true], 'its engines and bays come home whole');
-  assert.deepEqual(left(home([], 1), lost), [ALL, ALL, true], 'improved once they do not');
-  assert.deepEqual(left(home(['bays']), lost), [['bays', 'decks'], ['bays', 'decks'], true], 'the next one in place of one already broken');
-  assert.deepEqual(left(home(['bays', 'defences', 'decks']), lost), [['bays', 'defences', 'decks'], ['bays', 'defences', 'decks'], true], 'nothing broken before it is mended');
-  assert.deepEqual(left(home(['engines']), lost), [ALL, ALL, true], 'asleep while they are broken');
-  assert.deepEqual(left(home(), won(...ALL)), [['defences', 'decks'], ['defences', 'decks'], false], 'a win never costs more than a loss');
-  assert.deepEqual(left(home(), won('bays', 'defences', 'decks')), [['defences', 'decks'], ['defences', 'decks'], false]);
-  assert.deepEqual(left(home(), won('bays', 'defences')), [['bays', 'defences'], ['bays', 'defences'], false], 'two are whole already');
-  const gone = { battleOver: null, battleLeft: null, home: { cap: capital({ ...WHOLE, [BAY]: [0, 4], [ENGINE]: [0, 4] }) } };
-  assert.deepEqual(left(home(), gone), [['defences', 'decks'], ['defences', 'decks'], false], 'nor does one you did not see to its end');
-});
-
 test('a run that ends beside it breaks one part still whole, drawn from the run', () => {
   const seen = new Set();
   for (let seed = 1; seed <= 40; seed++) {
@@ -101,7 +85,7 @@ test('its crews mend one part a run, the first in order that was broken before i
 test('a broken part changes the numbers it should and no other', () => {
   assert.deepEqual(WHOLE_PERKS, {
     odds: YOUR_CAPITAL_ODDS, orders: null, flatOrders: false, quick: false, ward: false, service: 1,
-    tough: { bays: 1, defences: 1, engines: 1 }, hulls: { bays: 1, defences: 1, engines: 1 }, repaired: 0.5, kept: 0, improved: { levels: {}, dark: [] },
+    tough: 1, hulls: { bays: 1, defences: 1, engines: 1 }, guards: { plates: false, platforms: false, decoys: false }, improved: { levels: {}, dark: [] },
   });
   const but = (id, over) => assert.deepEqual(capitalPerks({ broken: [id], levels: {} }), { ...WHOLE_PERKS, ...over }, id);
   but('bays', { orders: { battle: 2, sector: 1 }, hulls: { ...WHOLE_PERKS.hulls, bays: PART_FLOOR } });
@@ -127,17 +111,16 @@ test('an improvement changes the numbers it should and no other, and sleeps whil
   const but = (levels, over, broken = []) => assert.deepEqual(capitalPerks({ broken, levels }), { ...WHOLE_PERKS, improved: { levels, dark: broken }, ...over }, JSON.stringify(levels));
   but({ bays: 1 }, { quick: true });
   but({ bays: 2 }, { quick: true, flatOrders: true, orders: { battle: 4, sector: 3 } });
-  const more = 1 + TOUGHER;
-  but({ defences: 1 }, { tough: { bays: 1, defences: more, engines: 1 } });
-  but({ defences: 2 }, { tough: { bays: 1, defences: more, engines: 1 }, repaired: 1 });
-  but({ engines: 1 }, { tough: { bays: more, defences: 1, engines: more } });
-  but({ engines: 2 }, { tough: { bays: more, defences: 1, engines: more }, kept: 2 });
+  but({ defences: 1 }, { guards: { plates: true, platforms: false, decoys: false } });
+  but({ defences: 2 }, { guards: { plates: true, platforms: true, decoys: false } });
+  but({ engines: 1 }, { tough: 1 + TOUGHER });
+  but({ engines: 2 }, { tough: 1 + TOUGHER, guards: { plates: false, platforms: false, decoys: true } });
   but({ decks: 1 }, { ward: true });
   but({ decks: 2 }, { ward: true, service: 0.5 });
   for (const id of ALL) assert.deepEqual(capitalPerks({ broken: [id], levels: { [id]: 2 } }), { ...capitalPerks({ broken: [id], levels: {} }), improved: { levels: { [id]: 2 }, dark: [id] } });
   assert.deepEqual(capitalPerks({ broken: ['defences'], levels: { bays: 1 } }).improved.dark, [], 'only its own go dark');
   const bays = capitalPerks({ broken: ['bays'], levels: { engines: 1 } });
-  assert.deepEqual([bays.tough.bays, bays.hulls.bays], [more, PART_FLOOR], "the engines' armour stands over broken bays: three quarters of the more");
+  assert.deepEqual([bays.tough, bays.hulls.bays], [1 + TOUGHER, PART_FLOOR], "a part broken is no less of the ship its engines' improvement is for: three quarters of the more");
 });
 
 const RICH = { ...startingProgress(1), side: 'compact', credits: 60000, warsWon: { compact: 1 } };

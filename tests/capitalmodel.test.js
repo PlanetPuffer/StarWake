@@ -7,6 +7,7 @@ import { capitalLine, capitalTab } from '../src/ui/capitalmodel.js';
 import { summaryModel } from '../src/ui/summarymodel.js';
 import { mergeSummary } from '../src/sim/run.js';
 import { startingProgress } from '../src/sim/progress.js';
+import { DECOY_THROWS } from '../src/sim/capitalguard.js';
 import { TOUGHER } from '../src/sim/capitalstate.js';
 
 const flying = (side, broken = [], credits = 5000, levels = {}) => ({ ...startingProgress(1), side, credits, capitals: { [side]: { broken, levels } } });
@@ -51,8 +52,8 @@ test('improvements: the first on offer, the second once a war is won for that si
   const won = { warsWon: { hegemony: 1 } };
   for (const [id, first, second] of [
     ['bays', 'Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a fourth.'],
-    ['defences', 'Its guns and shields have a fifth more hit points.', 'What you repair in a battle comes back whole, not at half.'],
-    ['engines', 'Its engines and bays have a fifth more hit points.', 'However a battle ends, at least two of its parts come home whole.'],
+    ['defences', 'In a battle two shield plates stand out toward the enemy capital and stop its fire until they break.', 'Two gun platforms stand by it and fire on enemies that come near.'],
+    ['engines', 'The whole ship has a tenth more hit points in a battle.', 'It throws decoys that draw bombers and missiles off, three times a battle.'],
     ['decks', 'Pilots shot down where it flies always live, and miss one run at most.', 'Repair and rearm aboard cost half.'],
   ]) {
     assert.deepEqual([chosen(id, 0).line, chosen(id, 0).improve], [first, { price: 5000, afford: true, locked: false }]);
@@ -60,7 +61,7 @@ test('improvements: the first on offer, the second once a war is won for that si
     assert.deepEqual([chosen(id, 1, won).line, chosen(id, 1, won).then, chosen(id, 1, won).improve], [second, null, { price: 10000, afford: true, locked: false }]);
     assert.deepEqual([chosen(id, 2).line, chosen(id, 2).then, chosen(id, 2).improve], [second, first, null]);
   }
-  assert.equal(TOUGHER, 0.2, 'the fifth they speak of');
+  assert.deepEqual([TOUGHER, DECOY_THROWS], [0.1, 3], 'the tenth and the three they speak of');
   assert.equal(chosen('bays', 0, { credits: 4999 }).improve.afford, false);
   assert.deepEqual(capitalTab(flying('compact', [], 0, { bays: 1, decks: 2 }), null).parts.map((p) => [p.state, p.level]), [['Improved once', 1], ['Whole', 0], ['Whole', 0], ['Finished', 2]]);
 });

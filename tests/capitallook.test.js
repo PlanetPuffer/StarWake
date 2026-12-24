@@ -5,23 +5,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { buildCapitalMesh, setDark } from '../src/render/capital.js';
-import { barrelCode } from '../src/render/batteries.js';
 import { lookOf } from '../src/render/capitallook.js';
 import { hullOf } from '../src/sim/boss.js';
 import { LEVELS_MOST } from '../src/sim/capitalstate.js';
 import { squadron, battle } from './baykit.js';
 import { capitalsOf } from './battlekit.js';
 
-const NAVY = ['meridian', 'bastion'], SOLD = ['bays', 'defences', 'engines', 'decks'], ALL = { bays: 2, defences: 2, engines: 2, decks: 2 };
-const half = (p) => (p.radius ? [p.radius, p.radius, p.half] : p.half);
-/** Each box's (or round piece's) two corners. */
-const spans = (p) => half(p).map((h, i) => [p.at[i] - h, p.at[i] + h]);
+const NAVY = ['meridian', 'bastion'], SOLD = ['bays', 'engines', 'decks'], ALL = { bays: 2, defences: 2, engines: 2, decks: 2 };
+/** Each box's two corners. */
+const spans = (p) => p.half.map((h, i) => [p.at[i] - h, p.at[i] + h]);
 const meets = (a, b) => a.every(([lo, hi], i) => lo < b[i][1] && hi > b[i][0]);
 const vertices = (mesh, name) => mesh.getObjectByName(name).geometry.attributes.position.count;
-const mainsOf = (plan) => plan.mounts.filter((m) => m.kind === 'main');
 const draws = (mesh) => { let n = 0; mesh.traverse((o) => { if (o.isMesh || o.isPoints) n++; }); return n; };
 
-test('every improvement sold shows, each level something more, and none sold shows nothing', () => {
+test('every improvement sold shows on the hull but those of its defences, which stand round it; each level something more, and none sold shows nothing', () => {
   for (const design of NAVY) {
     const count = (levels) => { const l = lookOf(design, levels); return l.hull.length + l.lit.length; };
     assert.equal(count({}), 0);
@@ -30,6 +27,7 @@ test('every improvement sold shows, each level something more, and none sold sho
       assert.ok(count({ [id]: 1 }) > 0 && count({ [id]: 2 }) > count({ [id]: 1 }), `${design}: ${id}`);
       for (const list of Object.values(lookOf(design, { [id]: 2 }))) assert.ok(list.every((p) => p.of === id));
     }
+    assert.equal(count({ defences: 2 }), 0, 'see capitalguards.js');
   }
   assert.equal(lookOf('hiveark', ALL).hull.length, 0);
 });
@@ -45,15 +43,14 @@ test('the way in and out of every bay is clear, 80 out from its mouth and as wid
   }
 });
 
-test('they are no part of a ring, stand clear of every gun but the barrels on it, and make the ship no longer', () => {
+test('they are no part of a ring, stand clear of every gun, and make the ship no longer', () => {
   for (const design of NAVY) {
     const plan = CAPITAL_PLANS[design], { hull, lit } = lookOf(design, ALL), { min, max } = hullOf(plan);
     for (const p of [...hull, ...lit]) {
       const [x, y, z] = spans(p);
-      if (p.gun === undefined) for (const r of plan.rings) assert.ok(z[0] > r.z + 20 || z[1] < r.z - 20, `${design}: ${p.of} at ${p.at} goes with the ring at ${r.z}`);
+      for (const r of plan.rings) assert.ok(z[0] > r.z + 20 || z[1] < r.z - 20, `${design}: ${p.of} at ${p.at} goes with the ring at ${r.z}`);
       assert.ok(z[0] > min.z && z[1] < max.z);
       for (const m of plan.mounts) {
-        if (p.gun !== undefined && m === mainsOf(plan)[p.gun]) continue;
         const reach = m.pos.map((v, i) => { const e = m.size * (1 - Math.abs(m.up[i])); const o = 1.5 * m.size * m.up[i]; return [v - e + Math.min(0, o), v + e + Math.max(0, o)]; });
         assert.ok(!meets([x, y, z], reach), `${design}: ${p.of} at ${p.at} is in the gun ${m.kind} at ${m.pos}`);
       }
@@ -68,28 +65,6 @@ test('improved, a ship is as many draws as plain, and plain it is as it was', ()
     for (const name of ['hull', 'lights']) assert.ok(vertices(none, name) === vertices(plain, name) && vertices(all, name) > vertices(plain, name), `${design} ${name}`);
     assert.ok(vertices(all, 'hull') < 1.4 * vertices(plain, 'hull'), `${design} at ${quality}: ${vertices(all, 'hull')} against ${vertices(plain, 'hull')}`);
     assert.equal(all.userData.flames.count, plan.engines.length, 'no engine more');
-  }
-});
-
-test('with its defences improved twice every main gun has one barrel more, no longer than its own, that turns and runs back with them', () => {
-  for (const design of NAVY) {
-    const plan = CAPITAL_PLANS[design], mains = mainsOf(plan), { hull, lit } = lookOf(design, { defences: 2 }), codes = (mesh) => {
-      const n = new Map();
-      for (const c of mesh.getObjectByName('hull').geometry.attributes.aGun.array) n.set(c, (n.get(c) ?? 0) + 1);
-      return n;
-    };
-    assert.ok(lit.every((p) => p.gun === undefined), 'the lights do not turn');
-    const [once, twice] = [1, 2].map((n) => codes(buildCapitalMesh(plan, 'high', false, { levels: { defences: n }, dark: [] })));
-    mains.forEach((m, i) => {
-      const own = plan.solids.find((s) => s.part === 'barrels' && s.mount === m.name), added = hull.filter((p) => p.gun === i);
-      assert.ok(added.length > 0 && twice.get(barrelCode(i)) > once.get(barrelCode(i)), `${design}: ${m.name}`);
-      for (const p of added) {
-        const [x, y, z] = spans(p);
-        assert.ok(z[0] >= own.center[2] - own.half[2] && Math.max(...x.map((v) => Math.abs(v - m.pos[0]))) <= own.half[0], 'inside what its own swing through');
-        assert.ok(m.up[1] > 0 ? y[0] > m.pos[1] : y[1] < m.pos[1], 'out from the hull');
-      }
-    });
-    assert.equal(twice.get(0), once.get(0), 'nothing more on the hull itself');
   }
 });
 

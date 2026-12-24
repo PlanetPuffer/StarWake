@@ -388,6 +388,7 @@ function route(ev, cleared = false) {
       if (cap) audio.broadside(heard(cap.flight.position, FULL));
       break;
     }
+    case 'decoysOut': audio.flares(heard(ev.pos)); break;
     case 'broadsideHit': audio.broadsideHit(heard(ev.pos)); break;
     case 'coreExposed': case 'capitalDown': case 'capitalFinished': audio.section(heard(ev.pos, FULL)); break;
     case 'capitalBlast': audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); break; // ten of them: none turns the rest down (capitalBreaks does)

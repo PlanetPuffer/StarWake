@@ -97,14 +97,6 @@ test('lost in a battle, no card of the run brings it and no battle is offered, t
   assert.ok(battles > 100 && held > 50, `${battles} ${held}`);
 });
 
-test('its engines improved twice, a battle lost costs it two parts at the bank, not four, and it is towed home all the same', () => {
-  const levels = { engines: 2 }, run = launch(4, 'compact', [], { sector: 8, battle: BATTLE, levels }), progress = { ...save(), capitals: { compact: { broken: [], levels } } };
-  const lost = flownIn({ cleared: false, battleOver: 'lost', battleLeft: [...CAPITAL_PARTS] }), r = endRun(run, lost, progress);
-  assert.deepEqual(r.progress.capitals, { compact: { broken: ['defences', 'decks'], levels } });
-  assert.deepEqual(r.summary.capital, { design: 'meridian', broken: ['defences', 'decks'] });
-  assert.equal(advanceRun(run, lost, routeCards(run)[0]).home.lost, true);
-});
-
 test('the cards after a sector are drawn for the ship as that sector left it', () => {
   const run = launch(2, 'compact', [], { sector: 8, battle: BATTLE }), sim = flownIn({ battleOver: 'lost', battleLeft: [...CAPITAL_PARTS] });
   const cards = routeCards(run, NO_PERKS, {}, homeAfter(run.home, run.battle, sim)), next = advanceRun(run, sim, cards[0]);

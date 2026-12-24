@@ -4589,12 +4589,12 @@ export const SCENARIOS = {
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...OWN_CAPITAL(side), ...STATE_SHOTS('rest', MINE, 'sim.killAllEnemies();')],
   },
   'capital-improved': {
-    describe: "your own capital in flight plain, improved once and improved twice in each part (--side compact: the Meridian, hegemony: the Bastion): 600, 220 and 55 off its lit flank, 450 off its shaded one, and close by its fore guns and its engines",
+    describe: "your own capital in flight plain, improved once and improved twice in each part (--side compact: the Meridian, hegemony: the Bastion): 600, 220 and 55 off its lit flank, 450 off its shaded one, and close by its decoy launchers and its engines",
     steps: ({ side, sector }) => [
       ...launchRun(side, sector), ...invincible,
       ...[['plain', {}], ['once', { bays: 1, defences: 1, engines: 1, decks: 1 }], ['all', { bays: 2, defences: 2, engines: 2, decks: 2 }]].flatMap(([name, levels]) => [
         { call: `(starwake.run.home.levels = ${JSON.stringify(levels)}, 'ok')` }, ...OWN_CAPITAL(side), { settle: 2 }, { wait: 4000 }, ...STATE_SHOTS(name, MINE, 'sim.killAllEnemies();'),
-        ...[['guns', -270], ['engines', 370]].flatMap(([at, z]) => [{ call: CAPITAL_LOOK_AT(MINE, 130, 'lit', z, 'sim.killAllEnemies();') }, { shot: `${name}-${at}` }]),
+        ...[['launchers', 45], ['engines', 370]].flatMap(([at, z]) => [{ call: CAPITAL_LOOK_AT(MINE, 130, 'lit', z, 'sim.killAllEnemies();') }, { shot: `${name}-${at}` }]),
       ]),
     ],
   },

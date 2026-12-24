@@ -51,7 +51,7 @@ function slabPlate(k) {
     k.detail(() => { for (const y of [0.3, 0.8]) for (const e of [-0.78, 0.78]) brick(k, [0.18, 0.26, 0.26], [0.95, s * h1 * y, mid + e * w * (y > 0.5 ? 0.7 : 1)], 'metal'); });
   }
   for (const s of [-1, 1]) for (const dz of [0, 1.35]) { // two chevrons, pointing out to its ends
-    for (const v of [-1, 1]) lay([[v * 0.1, s * (1.0 + dz)], [v * (H - 0.8), s * (0.1 + dz)], [v * (H - 0.8), s * (0.75 + dz)], [v * 0.1, s * (1.65 + dz)]], 1.0, 0.16, { paint: 'accent', cut: 0.04 });
+    for (const v of [-1, 1]) lay([[v * 0.1, s * (1.0 + dz)], [v * (H - 0.8), s * (0.1 + dz)], [v * (H - 0.8), s * (0.75 + dz)], [v * 0.1, s * (1.65 + dz)]], 1.08, 0.24, { paint: 'accent', cut: 0.04 });
   }
   for (const y of [-2.4, 2.4]) k.box([0.8, 0.7, 2 * L - 2.6], [-0.85, y, 0], { paint: 'dark', both: false, cut: 0.15 });
   for (const z of [-0.6 * L, 0, 0.6 * L]) k.box([0.7, 5.8, 0.8], [-1.25, 0, z], { paint: 'metal', both: false, cut: 0.12 });

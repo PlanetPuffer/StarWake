@@ -607,11 +607,8 @@ const DETAIL = { meridian: MERIDIAN_DETAIL, bastion: BASTION_DETAIL, hiveark: HI
  */
 export const buildCapitalMesh = (plan, quality, pd, improved) => inOneGo(capitalMeshSteps(plan, quality, pd, improved));
 
-/** An improvement's piece (see capitallook.js), painted: small, a round one has as many of the ship's `sides` as its own barrels. */
-function lookPiece({ color, at, half, radius, gun }, sides, colors) {
-  const g = paint(radius ? tube(radius, half, Math.max(8, sides >> 2)) : block(...half), colors[color] ?? color).translate(...at);
-  return gun === undefined ? g : aGun(g, barrelCode(gun));
-}
+/** An improvement's piece (see capitallook.js), painted. */
+const lookPiece = ({ color, at, half }, colors) => paint(block(...half), colors[color] ?? color).translate(...at);
 
 /** An unlit light keeps this share of its colour. */
 const UNLIT = 0.05;
@@ -654,7 +651,7 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   hullPieces.push(
     ...detail.markings(plan, sides, skin, colors),
     ...detail.structure(plan, quality, sides, colors),
-    ...pieces.hull.map((p) => lookPiece(p, sides, colors)),
+    ...pieces.hull.map((p) => lookPiece(p, colors)),
     skin.geometry(),
   );
   yield;
@@ -668,7 +665,7 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   const glows = [...detail.lights(plan, sides, colors), ...(bare?.lights ?? [])], added = [];
   let at = glows.reduce((n, g) => n + g.attributes.color.array.length, 0); // where each of what is added lies in the merged colours
   for (const p of pieces.lit) {
-    const g = lookPiece(p, sides, colors);
+    const g = lookPiece(p, colors);
     glows.push(g);
     added.push({ of: p.of, start: at, own: g.attributes.color.array });
     at += g.attributes.color.array.length;
