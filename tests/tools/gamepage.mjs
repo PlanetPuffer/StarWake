@@ -4,11 +4,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { build } from 'esbuild';
 import { isStale, seededRandomSource } from '../../scripts/shot-lib.mjs';
 import { STAR_HEAT_RANGE, seedFor } from '../../src/gen/scene.js';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const SEED = 7, SECTOR = 9;
+export const SEED = 7, SECTOR = 9;
 
 /** Page code: sector `n` again with `changes` (no planet, twist or battle unless they say so), then `seconds` of play. */
 const SPACE = (environment, seconds, then = '') => `
@@ -60,12 +61,20 @@ const WRECK = (eye, to) => `
     const { plan, flight: w } = sw.sim.deadShip, V = w.position.constructor, at = (p) => p.clone().applyQuaternion(w.quaternion).add(w.position);
     ${FACE(`at(${eye})`, `at(${to})`)}
   }`;
-/** Page code: down to a surface of `biome`, your ship held `up` over its ground looking out across it, or as `then` has it. */
-const SURFACE = (biome, up, then = FACE(`{ x: 0, y: sw.sim.terrain.surfaceAt(0, 0) + ${up}, z: 0 }`, `{ x: 400, y: sw.sim.terrain.surfaceAt(0, 0) + ${up - 30}, z: 60 }`)) => `
-  if (!sw.jumpToSector(${SECTOR}, { twist: null, battle: null, capital: null, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
+/** Page code: down to a surface of `biome` in a sector of seed `seed`. */
+const DOWN = (biome, seed) => `
+  if (!sw.jumpToSector(${SECTOR}, { twist: null, battle: null, capital: null, sectorSeed: ${seed} })) throw new Error('no sector');
   for (let i = 0; i < 12 && sw.sim.terrain?.plan.biome !== '${biome}'; i++) key('KeyL');
   if (sw.sim.terrain?.plan.biome !== '${biome}') throw new Error('no ${biome} surface');
-  sw.sim.invincible = true; sw.advance(2); ${then}`;
+  sw.sim.invincible = true; sw.advance(2);`;
+/** Page code: near by the landmark of `seed`'s `biome` surface, `far` off it and `up` over the ground, facing `high` up it. It must be a `kind`, or the biome's first (a build from before there were more). */
+const LANDMARK = (biome, kind, seed, far, up, high) => `${DOWN(biome, seed)} {
+  const l = sw.sim.landmark, g = sw.sim.terrain.surfaceAt(l.x, l.z);
+  if (!['${kind}', 'obelisks', 'platform'].includes(l.kind)) throw new Error('its landmark is a ' + l.kind);
+  ${FACE(`{ x: l.x + ${far * 0.8}, y: g + ${up}, z: l.z + ${far * 0.6} }`, `{ x: l.x, y: g + ${high}, z: l.z }`)}
+}`;
+/** Page code: down to a surface of `biome`, your ship held `up` over its ground looking out across it, or as `then` has it. */
+const SURFACE = (biome, up, then = FACE(`{ x: 0, y: sw.sim.terrain.surfaceAt(0, 0) + ${up}, z: 0 }`, `{ x: 400, y: sw.sim.terrain.surfaceAt(0, 0) + ${up - 30}, z: 60 }`)) => `${DOWN(biome, seedFor('belt', 4242))} ${then}`;
 /** Page code: by the first of a desert's `kind` ('storms', its walls of dust; 'spouts', its tornadoes), `s` in the expressions `at` and `to`. */
 const STORM = (kind, at, to) => SURFACE('desert', 0, `{
   const s = sw.sim.hazards.${kind}[0], { mean } = sw.sim.terrain, c = Math.cos(s.heading), n = Math.sin(s.heading), out = s.radius * 0.625 + 60;
@@ -108,6 +117,18 @@ const YOURS = (design, far) => `
   sw.sim.killAllEnemies(); sw.advance(12);
   if (!sw.sim.home) throw new Error('no capital of yours');
   ${BY_CAPITAL('(c) => c === sw.sim.home.cap', far)}`;
+
+/** You and eight player ships ahead of you, as many as a fight holds (a squadron's wing and a rival flight): those pilots of `seeds` fly (squadron.js mateShip). */
+const PILOTS = (seeds) => SPACE('belt', 1, `{
+  const s = sw.sim, f = s.player.flight, V = f.position.constructor, pilot = sw.run.war.pilots[0];
+  if (!pilot) throw new Error('no pilot to fly them');
+  s.killAllEnemies();
+  const pose = ${JSON.stringify(seeds)}.map((seed, i) => {
+    const at = new V((i % 4) * 12 - 18, i < 4 ? 4 : 11, -34 - (i % 4) * 4 - (i < 4 ? 0 : 14)).applyQuaternion(f.quaternion).add(f.position);
+    const e = s.spawnRival({ ...pilot, id: 'ship' + i, seed }, at.clone(), f.quaternion.clone());
+    return [e, at];
+  });
+  for (let step = 0; step < 90; step++) { for (const [e, at] of pose) { e.arrival = 0; e.stun = 100; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion); } f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`);
 
 /** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
@@ -266,16 +287,8 @@ export const SCENES = {
     for (let k = 0; k < 24; k++) s.cloud.lay(f.position.clone().addScaledVector(ahead, 14 + 6 * k).add(new V(12 * Math.sin(k * 2), 8 * Math.cos(k * 3), 0)), 18);
     sw.advance(0.1);
   }`),
-  ships: SPACE('belt', 1, `{ // you and eight Wayfarers ahead of you, as many player ships as a fight holds (a squadron's wing and a rival flight)
-    const s = sw.sim, f = s.player.flight, V = f.position.constructor, pilot = sw.run.war.pilots[0];
-    if (!pilot) throw new Error('no pilot to fly them');
-    s.killAllEnemies();
-    const pose = [2, 20, 25, 37, 48, 50, 51, 52].map((seed, i) => {
-      const at = new V((i % 4) * 12 - 18, i < 4 ? 4 : 11, -34 - (i % 4) * 4 - (i < 4 ? 0 : 14)).applyQuaternion(f.quaternion).add(f.position);
-      const e = s.spawnRival({ ...pilot, id: 'ship' + i, seed }, at.clone(), f.quaternion.clone());
-      return [e, at];
-    });
-    for (let step = 0; step < 90; step++) { for (const [e, at] of pose) { e.arrival = 0; e.stun = 100; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion); } f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`),
+  ships: PILOTS([2, 20, 25, 37, 48, 50, 51, 52]), // Wayfarers
+  shipsmix: PILOTS([1, 3, 6, 9, 7, 14, 0, 4]), // two Gunships, two Tenders, two Mattocks, a Nightjar, an Interceptor
   ovarch: OVARCH(290),
   ovarchnear: OVARCH(130), // close by: its sac's see-through skin at its largest on screen
   ovarchburst: `${OVARCH(290)} { // its burst's wall about to reach you: a see-through shell over the whole screen
@@ -380,6 +393,10 @@ export const SCENES = {
   ocean: SURFACE('ocean', 60),
   clouds: SURFACE('ocean', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 430, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 430, z: 60 }')), // level with the clouds, their dearest
   smoke: SURFACE('lava', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 820, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 420, z: 60 }')), // over a planet's most clouds, looking down through them
+  ring: LANDMARK('desert', 'ring', 31676, 200, 110, 110), // by each landmark drawn with the ship kit, filling the view
+  walker: LANDMARK('desert', 'walker', 23757, 120, 50, 20),
+  warship: LANDMARK('ocean', 'warship', 31676, 150, 55, 45),
+  needles: LANDMARK('ocean', 'needles', 23757, 170, 120, 130),
   city: SURFACE('city', 60),
   cityhigh: SURFACE('city', 0, FACE('{ x: -450, y: sw.sim.terrain.surfaceAt(-450, 300) + 320, z: 300 }', '{ x: 40, y: sw.sim.terrain.surfaceAt(40, -140) + 40, z: -140 }')), // over downtown
   cityport: SURFACE('city', 0, FACE('{ x: -330, y: sw.sim.terrain.surfaceAt(-330, 1330) + 120, z: 1330 }', '{ x: -534, y: sw.sim.terrain.surfaceAt(-534, 1532) + 20, z: 1532 }')), // at its spaceport
@@ -401,6 +418,35 @@ export const SCENES = {
     }`,
   warp: `${SPACE('belt', 2)} sw.warpToRoute(); sw.advance(2);`, // last: its keys are the route screen's
 };
+
+/** Page code: an empty sector under the sky of `seed`, the stage of warshipstage.js stood in it with the star `bearing` round from its bow. */
+export const STAGE = (seed, bearing) => `
+  if (!starwake.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seed} })) throw new Error('no sector');
+  starwake.sim.invincible = true; warships.stand(${bearing});`;
+export const SKIES = { rose: 5290, blue: 6562, dark: seedFor('belt', 4248) };
+/** Page code: `put` stood on the stage, its broadside filling much of the view. */
+const BROADSIDE = (put) => `${STAGE(SKIES.blue, 1.0)} ${put} warships.hold([230, 40, -60], [0, 0, 0], 20); warships.view({ eye: [250, 60, -110], look: [0, 4, 0], fov: 50 });`;
+/** Page code: from near enough that the ship fills the screen. */
+const NEAR = `warships.view({ eye: [90, 34, -40], look: [10, 6, -10], fov: 60 });`;
+/** The scenes of stagePage: a warship no run meets yet, whole, open and hurt, beside the same view of today's Dreadnought and of nothing. */
+export const STAGED = {
+  nothing: BROADSIDE(''),
+  dreadnought: BROADSIDE("warships.boss('dreadnought');"),
+  dreadnoughtnear: `${BROADSIDE("warships.boss('dreadnought');")} ${NEAR}`,
+  arsenal: BROADSIDE("warships.put('arsenal');"),
+  arsenalopen: BROADSIDE("warships.put('arsenal'); warships.set(['frame-1', 'frame-2', 'frame-3', 'hatch-1', 'hatch-2', 'reload'], { open: 1, heat: 1 });"),
+  arsenalhurt: BROADSIDE("{ const s = warships.put('arsenal'); for (const f of [...s.design.fittings, ...s.design.scars]) if (f.wound) s.hurt(f.name); s.update(9); }"),
+  arsenalnear: `${BROADSIDE("{ const s = warships.put('arsenal'); for (const n of ['frame-1', 'frame-2', 'hatch-2', 'belt', 'stern', 'turret-3']) s.hurt(n); s.update(9); }")} ${NEAR}`, // it fills the screen, burning
+};
+
+/** This checkout's dist/warships.html: the game with the stage of warshipstage.js in it, built afresh. */
+export async function stagePage() {
+  const { outputFiles: [{ text }] } = await build({ entryPoints: [join(root, 'tests/tools/warshipstage.js')], bundle: true, format: 'esm', minify: true, write: false, target: 'es2022', external: ['three', 'three/addons/*'], logLevel: 'error' });
+  const file = join(root, 'dist', 'warships.html');
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, readFileSync(join(root, 'src', 'index.template.html'), 'utf8').replace('/*BUNDLE*/', () => text.replace(/<\/script/gi, '<\\/script')));
+  return file;
+}
 
 /** This checkout's dist/starwake.html, built afresh if the source is newer. */
 export function builtPage() {

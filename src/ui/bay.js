@@ -31,6 +31,11 @@ function button(parent, cls, text, act) {
   return b;
 }
 
+/** Whether button `b` is not to be had now. */
+const isOff = (b) => b.getAttribute('aria-disabled') === 'true';
+/** Mark it so, or not: aria-disabled, not disabled, so its press is refused aloud. */
+const setOff = (b, off) => { if (isOff(b) !== off) b.setAttribute('aria-disabled', String(off)); };
+
 /** Write `text` to `node` only when it says something else (a live region is read out on every write). */
 const say = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
@@ -45,7 +50,7 @@ function jobButton(parent, key, act, name) {
     say(price, job.price);
     say(note, job.note ?? '');
     note.hidden = !job.note;
-    b.disabled = job.disabled;
+    setOff(b, job.disabled);
   } };
 }
 
@@ -77,9 +82,9 @@ const stateText = ({ state, seconds }) => (state === 'aboard' ? `aboard ${second
  * `onSend(id, way, who)` sends order `id` out flying `way` (`who` the named pilot's id, for 'pilot'); `onMend(id)` has your capital's crews on repair `id`; `onFetch(id)` the
  * shuttle for the pod of ship `id`; `onRepair()`, `onRearm()`, `onSwap(id)` (change to ship `id`), `onCall(id)` and `onStay(id)` (call wingman `id` home,
  * or take it back), `onCallHurt()`, `onHurry()` and `onLaunch()` ask main.js to act; it then hands the panel the new
- * model with `update`. `onLoadout()` asks for the dock's Loadout tab, where a refit is made.
+ * model with `update`. `onRefused()` says a button not to be had now was pressed. `onLoadout()` asks for the dock's Loadout tab, where a refit is made.
  */
-export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, onMend, onFetch, onCall, onStay, onCallHurt, onHurry, onLaunch }) {
+export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, onMend, onFetch, onCall, onStay, onCallHurt, onHurry, onLaunch, onRefused }) {
   const box = el('div', 'dock-box bay-box', root);
   box.dataset.tab = 'bay';
   box.setAttribute('role', 'dialog');
@@ -209,8 +214,12 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, 
 
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
-    if (!b || !root.contains(b) || b.disabled) return;
+    if (!b || !root.contains(b)) return;
     if (e.detail > 0) launch.focus(); // a mouse's click: Launch keeps the focus (a key's stays where it was)
+    if (isOff(b)) {
+      onRefused();
+      return;
+    }
     const act = b.dataset.act;
     if (act === 'repair') onRepair();
     else if (act === 'rearm') onRearm();
@@ -273,7 +282,7 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, 
       b.dataset.id = String(row.id);
       if (row.act) b.dataset.act = row.act;
       say(b, { stay: 'Stay out', call: 'Call', fetch: row.disabled ? row.price : `Fetch ${row.price}` }[row.act] ?? ''); // short of it, the price says so
-      b.disabled = !row.act || row.disabled === true;
+      setOff(b, !row.act || row.disabled === true);
       b.classList.toggle('none', !row.act);
     };
   }
@@ -290,24 +299,24 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, 
       drawn = model.rows.map((r) => newRow(r.key));
     }
     model.rows.forEach((r, i) => drawn[i](r));
-    all.disabled = model.hurt === 0;
+    setOff(all, model.hurt === 0);
     const f = model.fleet;
     fleet.hidden = !f;
     if (f) say(fleet, `Fleet: ${f.out} out, ${f.repair} in repair, ${f.aboard} aboard`);
     const { done, price, disabled } = model.crews;
     say(crewLine, done ? `${maw ? 'Quick mending' : 'Fast crews'}: repairs take ${HURRIED_REPAIR} s, not ${REPAIR_TIME}` : `Repairs aboard take ${REPAIR_TIME} s`);
     hurry.hidden = done;
-    hurry.disabled = disabled;
+    setOff(hurry, disabled);
     say(hurry, disabled ? price : `Hurry ${price}`); // disabled and not done: short of it, and the price says so
   }
 
   /**
    * Put `model` (landing.js bayModel) on the panel, in place. The ship cards and the wing's rows are made again only when
-   * the ships or places named change, so a button keeps its focus; a focus on one made again, hidden or disabled goes to
+   * the ships or places named change, so a button keeps its focus; a focus on one made again, hidden or just gone off goes to
    * Launch.
    */
   function update(model) {
-    const held = box.contains(document.activeElement) ? document.activeElement : null;
+    const held = box.contains(document.activeElement) ? document.activeElement : null, wasOff = held !== null && isOff(held);
     const name = model.maw ? 'The maw' : 'Hangar bay';
     say(title, name);
     time.title = `The ${model.maw ? 'maw' : 'bay'} launches you at 0:00`;
@@ -332,12 +341,12 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, 
       const [name, price] = cards[i].children;
       say(name, s.name);
       say(price, s.price);
-      cards[i].disabled = s.disabled;
+      setOff(cards[i], s.disabled);
     });
     showSend(model.send);
     showMend(model.mend);
     showHome(model.home, model.maw);
-    if (held && (!box.contains(held) || held.disabled || held.hidden)) launch.focus();
+    if (held && (!box.contains(held) || held.hidden || (isOff(held) && !wasOff))) launch.focus();
     say(wallet, `${scoreText(model.wallet)} credits`);
   }
 

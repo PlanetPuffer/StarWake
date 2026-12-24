@@ -605,7 +605,7 @@ function shepherdDesign(r) {
 }
 
 /**
- * The Ironclad: a long slab-sided battleship, bronze trim along its flanks and a squat bridge aft, with a sponson on
+ * The Ironclad: a long slab-sided battleship, accent trim along its flanks and a squat bridge aft, with a sponson on
  * each flank carrying a dome turret with twin short barrels (two sponsons a flank with Twin mounts). Each turret is a
  * gun mount of its own that carries none of your guns: its yaw and pitch limits are its arc and its rate its traverse
  * (sim/batteries.js fires from it), facing straight out from its flank at rest, fore mounts first, left before right.
@@ -2102,9 +2102,9 @@ function compactStationDesign(r) {
 }
 
 /**
- * The Hegemony's station, in its kit's shape language (angular, layered armour, terraced decks trimmed in bronze,
+ * The Hegemony's station, in its kit's shape language (angular, layered armour, terraced decks trimmed in its accent,
  * forward prongs): a square armoured keep under two terraced decks, four armoured arms out from it in a cross, each
- * ending in a blockhouse with a bronze lip and a square frame emitter, and a spire of prongs on top. Its eight light
+ * ending in a blockhouse with an accent lip and a square frame emitter, and a spire of prongs on top. Its eight light
  * turrets sit on the blockhouses, over and under each, facing out and up or down. Hit by its boxes: the keep, the decks,
  * the arms and the blockhouses.
  */

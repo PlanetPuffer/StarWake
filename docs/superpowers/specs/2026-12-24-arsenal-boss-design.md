@@ -285,6 +285,33 @@ A reader told nothing of what the pictures show (a fresh reviewing session, not 
 
 # Built
 
+## PR 1: the hull (§2, §9)
+
+In no run, and not among the bosses yet.
+
+- **`src/gen/warships/arsenal.js`**: shape A, as approved: its plan (every fitting's name, place, way and size, and where it
+  burns) and its drawing. **`fittings.js`** beside it: what the other three warships can take up: a bank of doors, a hatch, a twin
+  gun, a rocket box, torn plate, windows, armour.
+- **`src/render/warship.js`**: `createWarship(design)`, two draws whatever the ship carries. Each fitting has one dial (open, hot,
+  spent, gone) that its doors, slides, rounds, lamps and wreck follow; what is aimed is a moving part of the kit. `hurt(name)` takes a
+  fitting off for good, or opens one of the hull's own six scars (bow, stern and belt, each side), for the phases to use.
+- **Wounds cost only where they are**: each triangle carries the names of the few places near it that could burn, and a long one is cut up
+  till every point of it shows the wound nearest it. Room for 32 fittings and 40 places to burn: the Dreadnought, the fullest of the
+  four, has 28 with its core. Tried on the Carrier's and the Dreadnought's approved hulls with all their parts hurt: both fit.
+- **For the other three**: a fitting's lamps light in turn as they are told (the core's rings, the Carrier's deck), and each form of a
+  ship is a design of its own. The Dreadnought's guns use up the kit's 28 moving parts, so what falls off it (slabs, cheeks, prow) has
+  to be a fitting's piece, cut out of the shape by it, which its own PR must add.
+- **Drawn here for the first time**, since the approved pictures had none: the reload hatch in the stern (four doors in a box over the engines),
+  and what is left of a rocket box and of a turret. A shut hatch now hides its torpedo, which is lifted out as the leaves open.
+- **The glow in the bottom of a wound is half what it was** in the approved pictures, so a ship hurt all over is less orange.
+- **Triangles**: 37,300 with its flames, against §9's 33,000: the wrecks, the hatch and the guns that turn.
+- **Cost**, High, 1728 by 1000 at ratio 2, best of five, broadside from 280 off: an empty sector 5.7 ms, today's Dreadnought 5.7, the Arsenal 5.9,
+  with everything on it blown out 6.6. From 100 off, filling the screen with six places burning, 8.4 against today's Dreadnought's 5.8 there
+  (2.5 to 3.2 more over several runs: the warships' ruling allows 3, so the Dreadnought must measure its own). Budget 12.
+- **Lightness**: half its pixels over 32 under two skies and over 25 under the dimmest star, the rule of §1.
+- **Left for later PRs**: breaking in two (PR 5), the Ghost's veil (its PR 1), a simpler ship for far off (none is needed for the
+  cost), leaving its flames undrawn out of sight (`flameReach`, with the other ships' new hulls). Making its shape takes about a third of a second on a quiet machine (twice that on a busy one), once, and it is kept: PR 3 must do it a slice at a time behind the jump, as `kitbuild.js` does.
+
 ## PR 2: the boss weights (§10)
 
 `src/sim/run.js`: `BOSS_DRAW` (today's eight), `drawBoss` (one number of the stream the plain draw used) and `bossMean`.
@@ -315,4 +342,3 @@ Rulings:
 - The encounters guide's Found line is left as it was (`The boss of about half the sectors from N`): it was never a
   share of the bosses, and reads less true of a rare one. New words are the owner's.
 - For PR 3: the guide would give a boss at weight 0 the same Found line, though it is never drawn.
-

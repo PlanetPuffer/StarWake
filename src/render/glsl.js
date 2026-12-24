@@ -1,4 +1,4 @@
-// Shared GLSL: 3D simplex noise (Ashima Arts / Stefan Gustavson, MIT) and fbm, whole or in parts.
+// Shared GLSL: 3D simplex noise (Ashima Arts / Stefan Gustavson, MIT) and fbm, whole or in parts; and a cheap value noise.
 export const NOISE_GLSL = /* glsl */ `
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
 vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -57,3 +57,9 @@ float octaves(vec3 p, int from, int to) {
 float fbmNorm(int count) { return 1.0 / (1.0 - exp2(-float(count))); }
 float fbm(vec3 p, int count) { return octaves(p, 0, count) * fbmNorm(count); }
 `;
+
+/** The value noise a ship's paint wears and burns by: `noise3`, 0 to 1, far cheaper than the simplex above. */
+export const WEAR_GLSL = `float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+    mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }`;

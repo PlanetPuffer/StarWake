@@ -30,7 +30,7 @@ const runAt = (seed, side, sector) => ({ ...createRun(seed, [], 'wayfarer', side
 /** What advanceRun reads of a sim left: cleared unless `over` says. */
 const left = (over = {}) => ({
   score: 0, kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, bounty: 0, rescue: 0, cleared: true,
-  ship: { warpRepair: 0 }, plan: { environment: 'belt' }, player: { alive: true, dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0 }, ...over,
+  ship: { warpRepair: 0 }, plan: { environment: 'belt' }, battleStatus: () => null, player: { alive: true, dmg: { hull: 100, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0 }, ...over,
 });
 
 test("a navy pilot's second rival slot is the Bloom's own space from BLOOM_FROM; a Bloom pilot never meets it", () => {

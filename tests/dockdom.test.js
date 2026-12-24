@@ -258,7 +258,8 @@ test("the Shop pane's mastery panel: three ranks of two perk toggles, the chosen
   assert.deepEqual(toggles(1).map((b) => b.disabled), [true, true], 'rank 2 not reached');
   assert.match(ranks[1].querySelector('.mastery-rank-name').textContent, /At 30 mastery/);
   toggles(0)[1].click();
-  assert.deepEqual(chosen, [['wayfarer', 1, 'b']]);
+  toggles(0)[0].click();
+  assert.deepEqual(chosen, [['wayfarer', 1, 'b']], 'the one chosen already asks nothing');
   assert.ok(root.querySelector('.shop-band').querySelector('.mastery'), "the narrow window's band has it too");
 });
 
@@ -353,6 +354,8 @@ test("the Loadout tab has the flown side's ability slot: its pin, its owned abil
   assert.deepEqual(cards.map((c) => c.dataset.id), ['armoursurge', ''], "the Hegemony's owned one and Empty; not the Compact's");
   cards[0].click();
   assert.deepEqual(saved.at(-1).abilities, { compact: { id: 'arcburst', level: 1 }, hegemony: { id: 'armoursurge', level: 1 }, bloom: null });
+  root.querySelectorAll('.choice').find((c) => c.dataset.id === 'armoursurge').click();
+  assert.equal(saved.length, 1, 'fitted already: nothing asked');
 });
 
 // The War tab (the war design, §4): the one home for the war.
@@ -807,6 +810,25 @@ test("the Shop sells only: an owned ship's button opens the Loadout with the shi
   assert.equal(document.activeElement, side().querySelectorAll('.choice').find((c) => c.dataset.id === 'gunship'));
 });
 
+test("a Shop button short of its price is refused as it is pressed, and keeps the focus; one at its most says nothing", () => {
+  const root = new FakeElement('aside'), asked = [];
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: ({ id }) => { asked.push(id); progress = { ...progress, credits: 0 }; dock.refresh(progress, loadouts); }, onRefused: () => asked.push('refused'), onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+  let progress = { ...startingProgress(1), credits: 1e6 };
+  const loadouts = mergeLoadouts(null, null, progress);
+  dock.open({ progress, loadouts, midRun: false, tab: 'shop' });
+  root.querySelectorAll('.shop-cat').find((c) => c.dataset.cat === 'upgrades').click();
+  const buy = () => root.querySelectorAll('.shop-row').map((r) => r.querySelector('.hcard-buy')).find((b) => b.dataset.key === 'track:hull');
+  buy().focus();
+  buy().click();
+  assert.equal(document.activeElement, buy(), 'the focus was dropped as the credits ran out');
+  buy().click();
+  assert.deepEqual(asked, ['hull', 'refused']);
+  progress = { ...progress, credits: 1e6, fleet: { ...progress.fleet, [progress.ship]: { ...progress.fleet[progress.ship], tracks: { ...progress.fleet[progress.ship].tracks, hull: 5 } } } };
+  dock.refresh(progress, loadouts);
+  buy().click();
+  assert.equal(asked.length, 2);
+});
+
 test("the side column keeps its scroll while what it lists is the same, and starts at its top for another", () => {
   const { root, head, side, ship } = openShips();
   head().click();
@@ -825,7 +847,7 @@ function openCapital({ side = 'compact', broken = [], levels = {}, won = 0, cred
   let progress = mergeProgress({ ...startingProgress(1), side, credits, ...(side ? { capitals: { [side]: { broken, levels } }, warsWon: { [side]: won } } : {}) });
   const loadouts = mergeLoadouts(null, null, progress);
   const dock = createDock(root, {
-    tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChooseSide: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop,
+    tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChooseSide: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop, onRefused: () => fixed.push('refused'),
     onFix(part) {
       fixed.push(part);
       const r = fixCapital(progress, part);
@@ -863,7 +885,10 @@ test('a broken part is fixed for its price from the line under the ship, and kee
   assert.equal(q('.cap-title').textContent, 'MeridianClear two sectors and crews mend the bays.');
   assert.deepEqual(states(), ['BaysBroken', 'DefencesBroken', 'EnginesWhole', 'DecksBroken']);
   const every = q('.cap-buy.all');
-  assert.deepEqual([every.textContent, every.disabled], ['Fix all 2,400', true], 'short of credits');
+  assert.deepEqual([every.textContent, every.getAttribute('aria-disabled')], ['Fix all 2,400', 'true'], 'short of credits');
+  every.click();
+  assert.deepEqual(fixed, ['refused'], 'pressed while short of it, it is refused aloud');
+  fixed.length = 0;
   all('.cap-part')[1].click();
   assert.match(told().textContent, /^Defences.*Fix 800$/);
   told().querySelector('button').click();
@@ -895,7 +920,7 @@ test('an improvement is bought from the line under the ship, fills a bar and kee
   won.q('.cap-buy').click();
   assert.deepEqual([won.credits(), won.states()[2], won.all('.cap-buy').length], [0, 'EnginesFinished', 0]);
   const short = openCapital({ credits: 4000 });
-  assert.deepEqual([short.q('.cap-buy').disabled, short.q('.cap-buy').title], [true, 'Not enough credits']);
+  assert.deepEqual([short.q('.cap-buy').getAttribute('aria-disabled'), short.q('.cap-buy').title], ['true', 'Not enough credits']);
 });
 
 test("with no side the tab offers one; the Bloom's ark needs nothing; mid-run the tab is closed", () => {

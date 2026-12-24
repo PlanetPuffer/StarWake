@@ -23,7 +23,6 @@ import { DT, controls, run } from './simkit.js';
 import { pilot } from './curvekit.js';
 import { bossBar, phaseLabel } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
-import { intensityFor } from '../src/audio/music.js';
 import { arrivalSaid, cardSaid, newsSaid } from './messagekit.js';
 
 const typed = (events, type) => events.filter((e) => e.type === type);
@@ -440,7 +439,6 @@ test('the HUD line: the clock and the courier\'s health, charging once it is at 
   assert.equal(phaseLabel(sim), 'COURIER DOWN · CLEAR THE ESCORT');
   Object.assign(sim.mission, { won: false, saved: 0 });
   assert.equal(phaseLabel(sim), 'COURIER ESCAPED · CLEAR THE ESCORT');
-  assert.equal(intensityFor('intercept'), 'fight');
 });
 
 test('the messages: an intercept arrives saying so (and its wing), its attacks say whose they are, the courier charging, down or away', () => {

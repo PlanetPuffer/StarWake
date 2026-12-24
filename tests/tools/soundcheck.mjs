@@ -15,7 +15,8 @@
 // second of it costs the main thread to plan and the audio thread to render, the game's and the proposed one's; over
 // BUDGET times the yardstick (what the battle cost before the mix: render.js) is a failure.
 // --press: the page used live, every button pressed until it is heard, and its keys. --live: the built game's sound
-// through its screens: none made while it is off, and asleep in a menu, on a hidden tab and paused.
+// through its screens: none made while it is off, and asleep in a menu (but for a menu's own, over 2 s after
+// it), on a hidden tab and paused.
 //
 // CHROME names the browser when it is not in the usual place. Build the page first (docs/mockups/sound/build.mjs).
 import { chromium } from 'playwright-core';
@@ -97,7 +98,7 @@ async function check(page, of) {
       const sides = i.sided && opt.takes && which !== 'now' ? ['compact', 'hegemony', 'bloom', 'rogue'] : [undefined];
       for (const take of takes) for (const stage of stages) for (const side of sides) {
         const options = { ...(take && { take }), ...(stage !== undefined && { stage }), ...(side && { side }) };
-        jobs.push({ id: i.id, group: i.group, which, options, seconds: i.music ? 24 : i.held ? 3 : 0, label: [i.id, which, take, side, stage !== undefined && i.stages[stage]].filter(Boolean).join(' ') });
+        jobs.push({ id: i.id, group: i.group, which, options, seconds: i.seconds ?? (i.music ? 24 : i.held ? 3 : 0), label: [i.id, which, take, side, stage !== undefined && i.stages[stage]].filter(Boolean).join(' ') });
       }
     }
   }
@@ -107,7 +108,7 @@ async function check(page, of) {
     const m = await page.evaluate((j) => measure(j), job);
     results.push({ of, ...job, ...m });
     if (opt.layers && job.group === 'music' && job.which !== 'now') {
-      const names = ['drone', 'pad', 'choir', 'brass', 'tune', 'strings', 'arp', 'bass', 'kick', 'hat', 'taiko', 'tick', 'heart', 'swarm'], parts = [];
+      const names = ['drone', 'pad', 'choir', 'brass', 'tune', 'strings', 'arp', 'bass', 'kick', 'hat', 'taiko', 'tick', 'heart'], parts = [];
       for (const only of names) { const one = await page.evaluate((j) => measure(j), { ...job, only, seconds: 12 }); if (one.loud > -60) parts.push(`${only} ${one.loud.toFixed(0)}`); }
       console.log(`    ${parts.join('  ')}`);
     }
@@ -186,9 +187,18 @@ async function live() {
       if (!ok) problems.push(`${where}: wanted ${made} made, ${runs ? 'running' : 'still'}, ${ticks ? 'ticking' : 'no ticks'}`);
     };
     const slide = (name, to) => tab.evaluate(([n, v]) => { const s = document.querySelector(`#volume [name=${n}]`); s.value = v; s.dispatchEvent(new Event('input')); }, [name, to]);
+    /** A level of the hull bought in the Shop, with the credits for it or without. */
+    const buyHull = (credits) => tab.evaluate((c) => {
+      starwake.progress.credits = c;
+      document.querySelector('.dock-tab[data-tab="shop"]').click();
+      document.querySelector('.shop-cat[data-cat="upgrades"]').click();
+      document.querySelector('.hcard-buy[data-key="track:hull"]').click();
+      return starwake.progress.credits;
+    }, credits);
     await want('sound off, title', 0, false, false);
     await toDock(tab);
-    await want('sound off, dock', 0, false, false);
+    await buyHull(1e5);
+    await want('sound off, dock, a level bought', 0, false, false);
     await launch(tab);
     await tab.evaluate(() => starwake.loop.setPaused(false));
     await want('sound off, flying', 0, false, false);
@@ -221,8 +231,32 @@ async function live() {
     await tab.reload();
     await tab.waitForFunction(() => window.starwake?.sim);
     await want('loaded with the sound on', 0, false, false);
+    await tab.click('#btn-continue');
+    await want('the dock', 0, false, false);
+    if (await buyHull(1e5) === 1e5) problems.push('the dock sold no hull');
+    await want('a level bought', 1, true, false);
+    await tab.waitForTimeout(3000);
+    await want('and 3 s on', 1, false, false);
+    if (await buyHull(0) !== 0) problems.push('the dock sold a hull for nothing');
+    await want('a level not to be paid for', 1, true, false);
+    await tab.waitForTimeout(2200);
+    await want('and 2 s on', 1, false, false);
     const kept = await tab.evaluate(() => JSON.stringify(starwake.audio.volume));
     if (kept !== '{"music":0.6,"effects":0.6,"off":false}') problems.push(`the volume was not kept: ${kept}`);
+    await launch(tab);
+    await setScene(tab, SCENES.space);
+    await tab.evaluate(() => { starwake.loop.setPaused(false); });
+    await tab.waitForTimeout(1500);
+    await tab.evaluate(() => { // a shot that ends you, in a wave
+      const { sim } = starwake, p = sim.player, up = p.flight.position.clone().set(0, 1, 0);
+      sim.invincible = false;
+      Object.assign(p.dmg, { shield: 0, hull: 1 });
+      sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.multiplyScalar(-400).add(p.flight.velocity), damage: 1e6, owner: 'enemy', life: 1, radius: 1 });
+    });
+    await tab.waitForTimeout(3300); // the summary is up at 2.5 s, the ending out at 7
+    await want('you fell: its ending over the summary', 1, true, false);
+    await tab.waitForTimeout(5000);
+    await want('and once it is out', 1, false, false);
   } finally {
     await browser.close();
   }
@@ -327,12 +361,13 @@ function measurer() {
     let start = 0, end = 0;
     for (let i = 0; i < 4; i++) start = Math.max(start, Math.abs(l[i]), Math.abs(r[i]));
     if (!job.seconds && job.id !== 'mixed') for (let i = n - w; i < n; i++) end = Math.max(end, Math.abs(l[i]), Math.abs(r[i]));
-    // Stopped dead: loud one millisecond (within 26 dB of the loudest), and 26 dB down for the four after the next.
+    // Stopped dead: loud one millisecond (within 26 dB of the loudest), and 26 dB down for the twenty after the next: a
+    // low drum's own wave is as quiet for four between its beats, fifty a second.
     const ms = Math.floor(rate / 1000), rms = new Float32Array(Math.floor(n / ms));
     for (let i = 0; i < rms.length; i++) { let e = 0; for (let j = i * ms; j < (i + 1) * ms; j++) e += l[j] * l[j] + r[j] * r[j]; rms[i] = Math.sqrt(e / ms); }
     const loudMs = rms.reduce((m, v) => Math.max(m, v), 0) * 0.05;
     let stops = 0;
-    for (let i = 0; i + 6 < rms.length && !stops; i++) if (rms[i] > loudMs && Math.max(rms[i + 2], rms[i + 3], rms[i + 4], rms[i + 5]) < rms[i] * 0.05) stops = i / 1000;
+    for (let i = 0; i + 22 < rms.length && !stops; i++) if (rms[i] > loudMs && Math.max(...rms.subarray(i + 2, i + 22)) < rms[i] * 0.05) stops = i / 1000;
     return { peak: db(peak), loud: loudest(secs, wl, wr), small: loudest(secs, thin(thin(wl)), thin(thin(wr))), whole: loudest(seconds - 0.05, wl, wr), centre: up / Math.max(down, 1e-12), length: (last - first) / rate, dc: sum / (2 * n), start, end, stops };
   };
   globalThis.picture = async (jobs) => {

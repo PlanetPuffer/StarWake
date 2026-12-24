@@ -549,11 +549,12 @@ body:not([data-mode="playing"]):not([data-mode="paused"]):not([data-mode="tuning
 .bay-job { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; padding: 9px 10px; text-align: left; letter-spacing: 0.06em; }
 .bay-job .bay-name { margin-right: auto; }
 .bay-job em { font: 600 13px var(--font-mono); font-style: normal; letter-spacing: 0; color: var(--hud); }
-.bay-job:disabled em { font-size: 11px; font-weight: 400; }
+.bay-job[aria-disabled="true"] em { font-size: 11px; font-weight: 400; }
 .bay-note { flex-basis: 100%; font: 11px var(--font-mono); letter-spacing: 0; text-transform: none; color: var(--hud-dim); }
 .bay-note[hidden] { display: none; }
 .bay-box kbd { width: 16px; flex: none; text-align: center; font: 600 11px var(--font-mono); line-height: 15px; color: var(--void); background: var(--hud); }
-.bay-box button:disabled kbd { background: var(--hud-dim); }
+.bay-box button[aria-disabled="true"] { cursor: not-allowed; }
+.bay-box button[aria-disabled="true"] kbd { background: var(--hud-dim); }
 .bay-plain { display: flex; gap: 8px; margin-top: 8px; }
 .bay-plain > button { flex: 1; }
 .bay-plain > button[hidden] { display: none; }
@@ -951,7 +952,7 @@ body:not([data-mode="playing"]):not([data-mode="paused"]):not([data-mode="tuning
 .hcard-buy { flex: none; padding: 6px 10px; font-size: 11px; color: var(--accent); border-color: var(--accent-dim); background: none; }
 .hcard-buy:hover { border-color: var(--accent); background: var(--accent-wash); }
 .hcard-buy:disabled { opacity: 0.45; cursor: not-allowed; }
-.hcard-buy[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; } /* a mate upgrade not to be bought now: still focusable */
+.hcard-buy[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; } /* short of credits, or a mate upgrade not to be bought now: still focusable, and refused aloud if short */
 .hcard.chosen .hcard-buy { opacity: 1; color: var(--void); background: var(--accent); border-color: var(--accent); }
 
 /* Loadout: the blueprint of your ship on a cyan grid, a label pinned to each open slot, then that slot's cards. */
@@ -1000,8 +1001,8 @@ button.card:disabled { opacity: 0.35; cursor: not-allowed; }
 .cap-title h3 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
 .cap-title p { margin: 4px 0 0; font-size: 14px; line-height: 1.35; opacity: 0.75; }
 .cap-buy { flex: none; font: 500 14px var(--font-mono); letter-spacing: 0.04em; text-transform: none; color: var(--accent); background: rgba(6, 12, 22, 0.72); border-color: var(--accent); }
-.cap-buy:hover:not(:disabled) { color: var(--void); background: var(--accent); border-color: var(--accent); }
-.cap-buy:disabled { opacity: 0.45; cursor: not-allowed; }
+.cap-buy:hover:not(:disabled, [aria-disabled="true"]) { color: var(--void); background: var(--accent); border-color: var(--accent); }
+.cap-buy:disabled, .cap-buy[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 .cap-buy.all { position: absolute; right: 20px; top: 16px; z-index: 2; }
 .cap-parts { grid-area: 1 / 1; position: relative; pointer-events: none; }
 .cap-part { position: absolute; display: grid; gap: 3px; min-width: 132px; padding: 8px 12px; text-align: left; letter-spacing: normal; text-transform: none; color: var(--ink); background: rgba(6, 12, 22, 0.8); border: 0; border-left: 2px solid var(--hud-dim); pointer-events: auto; }
