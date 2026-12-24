@@ -2,7 +2,7 @@
 
 The owner, 2026-12-23: "Can we also redesign the overall HUD during flight? The right hand corner feels confusing to see and use."
 
-**Status: waiting for the owner to pick A, B or C.** C is the recommendation. Part 1 holds for any choice; only part 2 is C's own, so another choice replaces part 2 and the first build step.
+**Status: the owner picked C, 2026-12-23:** "For the HUD, let's try Option C. Keep the other design screenshots on the design doc, in case we revisit it." A and B are kept, with their pictures, under "Not chosen" at the end. Part 1 holds for any of the three; only part 2 is C's own, so going back to A or B replaces part 2 and the first build step. Not built yet.
 Pictures: `docs/mockups/flight-hud/pictures/` (`sheet-today`, `sheet-a`, `sheet-b`, `sheet-c`, and C at other sizes and sides).
 
 ## What is wrong today
@@ -83,7 +83,7 @@ At 720 high the words on tiles and cards are small. The icon, key, count and sec
 | Battle repairs' line (coming) | Under the bar, in place of `BROADSIDE` while repairs run | |
 | Score and combo | Merged into one line, smaller | Nice to know, not needed to live |
 | Low flight | Kept under the score, only while it counts | |
-| FPS | Shown only with the frame probe (P) | Question 2 |
+| FPS | Shown only with the frame probe (P) | Settled below |
 | Enemy roster | Kept top right, moved up under the score; kit, name and health all stay | The owner asked for all three |
 | Wing's roster, Bloom's brood | Kept bottom left over the radar, same card | |
 | Radar and its key | Kept, on a backing | |
@@ -180,8 +180,22 @@ In `src/ui/hud.js` and `src/index.template.html`, with their CSS: the `bay` with
 
 Each is its own reviewed PR with a heat run and a `flight-hud` sheet before and after. Steps 2 and 3 are the same for A and B. Together they are a minor version: players will notice.
 
-## Questions for the owner
+## Settled with the owner
 
-1. **Which layout: A, B or C?** Pick: C.
-2. **Hide the FPS counter unless the frame probe (P) is on?** Pick: yes.
-3. **Should 1 to 4 keep selecting, with the right mouse button firing?** Pick: yes, leave the controls; the mouse mark now says so.
+1. **The layout:** C.
+2. **The FPS counter** is hidden unless the frame probe (P) is on. Told to the owner with the pick; no objection.
+3. **Controls stay:** 1 to 4 select, the right mouse button fires; the mouse mark now says so. Told in the same way.
+
+## Not chosen, kept in case we revisit it
+
+A, solid corners: everything stays where it is, grouped, bigger and on a dark backing.
+
+![Layout A, solid corners](../../mockups/flight-hud/pictures/sheet-a.jpg)
+
+B, round the sight: health left of the sight, weapons right of it.
+
+![Layout B, round the sight](../../mockups/flight-hud/pictures/sheet-b.jpg)
+
+For comparison, the HUD before the redesign:
+
+![The HUD before the redesign](../../mockups/flight-hud/pictures/sheet-today.jpg)
