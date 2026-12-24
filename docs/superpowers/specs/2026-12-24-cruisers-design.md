@@ -11,13 +11,17 @@ capital's size, beside it in fleet battles, about 30 seconds to destroy, at most
 
 # For the owner
 
-1. **Which shape for each side, A or B?** *My pick: A for all three.* Each A is built round its job, so you can tell what it does
-   from its outline: shown the pictures and told nothing, a fresh reader named the job of each A, and could not name Vigil B's.
+1. **Which shape for each side, A or B?** *My pick: A for all three.* Each A is built round its job. Someone shown the
+   pictures and told nothing knew the Bombard for a great gun and the Trawler for a salvager at sight, took Vigil A for a gunship
+   until they saw it stop missiles, and could not say what Vigil B was for.
 2. **Should the Vigil leave your own missiles alone?** It shoots down missiles. On 21 December you agreed an enemy capital should
    never shoot down yours, because it would spoil the missiles made for that target. *My pick: yes, it leaves yours alone* and
    burns only the fleets' missiles.
 3. **Should the navies' cruisers also turn up outside fleet battles?** Fleet battles are about one sector in ten, so you would not
    meet them often. *My pick: yes, but later*: once you have fought them, as the last wave of a rival's sector that has no boss.
+4. **May the big ships get a little tougher against you?** You asked that an average pilot win about half of fleet battles; today it is nearer
+   two in three, and cruisers alone do not change that. Today a capital's parts take half your damage. At two fifths, with cruisers in, the
+   average pilot wins 51%. *My pick: yes, in the same build as the cruisers.*
 
 # 1. The three
 
@@ -27,7 +31,7 @@ Each is about a third of its capital's length, and each does **one job that chan
 |---|---|---|---|
 | What it is | A picket ship | A siege gun with a ship built round it | A salvage hauler, long taken over |
 | Its job | Burns down the missiles fired at its capital | Fires one great shot at your capital every 20 s | Hauls in wrecks and sends them back out as raiders |
-| Against you | Your bombers' missiles do nothing till it is gone | It wears your capital down till you stop it | Kills you make near it come back |
+| Against you | Most of your frigates' missiles never land till it is gone; your gunboats' shells still do | It wears your capital down till you stop it | Kills you make near it come back |
 | With you | Fly to it with a missile on your tail | Keep their raiders off it while it charges | (yours in no battle: §6) |
 | Length | 320 | 330 | 330 |
 | Its capital | Meridian, 900 | Bastion, 900 | Hive-ark, 880 |
@@ -53,14 +57,18 @@ Each is about a third of its capital's length, and each does **one job that chan
 A cruiser has a few parts and no hull bar of its own: **break the ones that matter and it breaks up** *(Ruling)*. No steps, no
 shields, no doors, no bay to land in, nothing mended: it is a target, not a second capital.
 
-| | Break these | Hull each, ×sector | Also there |
+| | Break these | Hull each, before the sector's scale | Also there |
 |---|---|---|---|
-| Vigil | 6 lamp guns | 125 | the same guns fire on you when nothing else needs burning |
+| Vigil | 6 lamp guns | 125 | the same guns fire on you between missiles |
 | Bombard | the breech, 2 recoil rams | 525, 260 | 4 twin guns that only shoot back, 45 each |
 | Trawler | 4 winches | 190 *(not flown)* | 2 spitters, 45 each |
 
-- **Your fire counts in full on it.** A battle capital's parts take half; a cruiser's do not, or it would last a minute.
-- **It answers.** Three parts broken within 30 s send its commander's next interceptors after you, as its capital's parts do now.
+- **Its small guns are its capital's small guns** *(Ruling)*: the same bolt, damage, reach and rate as one of the Meridian's or the Bastion's
+  turrets, or the Hive-ark's spitters. Nothing new to learn, and fewer of them than one side of a capital.
+- **Who can hurt it** *(Ruling)*: whoever can hurt a battle capital's parts, and at the same rates (your fleet's gunboats and frigates, named
+  pilots of either side, you), but for one thing:
+  **your fire counts in full on it.** A battle capital's parts take half; a cruiser's do not, or it would last a minute.
+- **It answers.** Three parts broken within 30 s send its commander's next interceptors after you, as its capital's parts do now. The small guns of the Bombard and the Trawler do not count.
 - **Each part gone weakens the job at once**: a lamp fewer, a slower charge without a ram, a winch's line dropped.
 
 **Measured**, first hit to destroyed, sector 8, three seeds, a scripted pilot who goes straight for it:
@@ -75,20 +83,24 @@ The owner was told "about 30 seconds": an average kit takes 21 to 27 from its fi
 # 3. The jobs, exactly
 
 **Vigil.** A lamp gun lights the missile it has chosen for 0.4 s with a thin beam, then burns it: one missile a lamp every 3 s,
-within 600 of the ship. It never touches yours, your mates' or a named pilot's *(question 2)*. Nothing in it harms you but its
-guns' ordinary bolts, as a capital's turrets do. Yours burns what is after **you** too when you come within 600: a place to run to.
+within 600 of the ship. It never touches yours or your mates' *(question 2)*. Nothing in it harms you but its small guns' bolts.
+**Your own Vigil burns what is after you too** when you come within 600: a place to run to *(Proposal)*. Such guns on your *capital* were turned
+down before (living capitals §5.3: missiles seldom come near it; capital tab §4: a difficulty limit). Neither reason holds here: a
+battle is full of missiles, and no difficulty limit reads a battle but its own win rates, which were flown with this in.
 
-**Bombard.** Every 20 s its breech opens and glows for **6 s** and a thin lane lights from muzzle to target; then one shot takes
+**Bombard.** Every 20 s, the first time 20 s after it arrives, its breech opens and glows for **6 s** and a thin lane lights from muzzle to target; then one shot takes
 **30** off the enemy capital's bar of 7,000 (a broadside is 100 every 6 s). Three answers:
 - hurt the breech by a quarter of its hull while it glows and **the shot is spoiled**, the 20 s start again;
-- break it for good;
+- break its rams, and each adds 5 s to the wait *(not flown)*; break the breech and it fires no more;
 - stay out of the lane: a shot that passes within 10 of you does 60, as a broadside's shell does, and says `BROADSIDE` the same way.
 
 It never takes the last of a bar: a capital falls to its rival or to you.
 
-**Trawler.** It throws a line to a wreck within 700, one a winch, and reels it in over 12 s. A wreck that reaches the cage leaves
-as a **raider the Bloom has woken** (the ones an incursion has now) 4 s later. Answers: cut the winch, and the line drops; shoot the
-wreck on the line; or kill ships away from it. At most two of its raiders are alive at once and it wakes six in all.
+**Trawler.** It throws a line to a wreck within 700, one a winch, and reels it in over 12 s. A wreck that reaches the cage leaves 4 s later as a
+**raider the Bloom has woken**, one of the game's own. Answers: cut the winch and the line drops; shoot the wreck on the line; or
+kill ships away from it. At most two of its raiders are alive at once, and it wakes six in all. Where it is, it does the
+waking: the growth that claims wrecks in Bloom space today (`wake.js`, three a sector) claims none in that wave, and the rest of its rules
+stand (a ship wakes once; it pays a quarter).
 
 # 4. Where it stands, and how it moves
 
@@ -99,27 +111,36 @@ wreck on the line; or kill ships away from it. At most two of its raiders are al
 - **The Vigil lies as its capital lies; the Bombard points at its target**, since it is the gun. So the two navies look different
   from across the battle.
 - **What the commander orders** *(Ruling)*: nothing of the cruiser, which holds its place and does its job. It orders ships **at**
-  one: while the enemy's cruiser stands, its breakers and raiders go for that first, then the capital as today. So yours can be
-  lost, and you can save it.
+  one: while the enemy's cruiser stands, its breakers and raiders go for the nearest part that keeps it alive, then for the capital as
+  today; bombing runs go for the capital as now. (`fleetjobs.js` knows one capital's parts, so this is code.) So yours can be lost, and
+  you can save it.
+- **The Trawler** drops out of warp with the last wave, 1,200 out on the side the wave comes from, and moves at the same crawl to 700 from
+  the sector's middle, bow on. It stays there. Bodies and rocks are kept 400 clear of its way.
 
 # 5. What losing one changes
 
 - **The job stops.** Nothing else: no bite off a hull bar *(settled in the fleet war: "early luck snowballs")*, no bonus to the fleet.
 - **In the comms**, one line each: `THEIR VIGIL IS GONE`, `WE LOST THE BOMBARD`, and `BOMBARD CHARGING` the first time only.
-- **Score and pay** *(Ruling)*: its parts pay like a capital's, a tenth of the battle's pay, **taken from the capital's parts' share**,
-  so a battle pays what it pays now and no price in the dock moves.
+- **Score and pay** *(Ruling)*: its parts pay like a capital's, a tenth of the battle's pay, **taken from the capital's parts' share** and counted
+  into what those have paid (`partsPaid`, which a win tops up), so a battle won pays what it pays now. Lose, and you keep what you
+  broke, as now. The Trawler pays what the lead and the heavy ships it replaces would have.
 - **Yours costs you nothing afterwards**: the next battle brings a new one.
 - **How it dies**: three small blasts run along it for 3 s, then it breaks into three, a larger blast at each break. Harm: 40 within
-  60 of a blast, and the three small ones are the warning. The pieces drift apart, burning, dark, solid, till the battle ends.
-  They count as three of the twelve wrecks a battle keeps. No finisher, no core.
+  60 of a large blast, and the three small ones are the warning.
+- **Its wreck** *(Ruling)*: three pieces drift apart, burning, dark, till the battle ends. Like every wreck in a battle they are **scenery**: you,
+  shots and ships pass through them (fleet war, build 6). They stand apart from the twelve wrecks kept, which fade oldest first.
+- **When a capital falls** *(Ruling)*: as either bar empties, both cruisers stop their jobs and their guns, so the 30 s of the finisher are as
+  today; they stand off its runs (§4). The beaten side's cruiser then jumps out with its fleet, unpaid. If it was yours and you
+  stay on, theirs keeps its small guns only, and you need not break it for the fight to end.
+- **A battle entered or left early** changes nothing: both are there when it opens and go when it does.
 
 # 6. Where they appear
 
 | Place | Cruiser | Why |
 |---|---|---|
 | A fleet battle | The Vigil and the Bombard, one a side, there from the start | What the owner liked |
-| A Bloom incursion with no boss | The Trawler leads the last wave | The Bloom fights in no fleet battle; without this it has nowhere to be |
-| A capital raid's guard | None | Raids are at their limit (attrition 0.910 and 0.918 where 0.9 is the least): anything added breaks a band |
+| A Bloom incursion that ends on a last wave: no boss, no Hive-ark raid, not on a planet | The Trawler leads that wave, in place of the elite that leads it now (boss odds §2) and its heavy ships | The Bloom fights in no fleet battle; without this it has nowhere to be |
+| A capital raid's guard | None | It would have no job: your capital is not there to shell, and your missiles are left alone. A second big target would only blur the raid's steps |
 | A rival's sector with no boss | Later *(question 3)* | It must take the wave's elite lead and heavy ships out to fit |
 | A Bloom pilot's own sectors | None | The Hegemony's attack on a Bloom home reads 1.499 of 1.5: no room |
 
@@ -131,29 +152,32 @@ wreck on the line; or kill ships away from it. At most two of its raiders are al
 
 - **The bracket** treats its parts as a capital's: the nearest one your gun can hurt that faces you. Nothing on it is ever shut, so it is
   never marked `SHIELDED`. The Bombard's twin guns come after its breech and rams.
-- **`NEXT`** may name it: `VIGIL · BURNS YOUR BOMBERS' MISSILES`, `BOMBARD · SHELLS YOUR CAPITAL`. It competes as one more section of the
+- **`NEXT`** may name it: `VIGIL · BURNS OUR MISSILES`, `BOMBARD · SHELLS OUR CAPITAL`. It competes as one more section of the
   enemy capital, by the same rule: nearest to you, and left only for something 600 nearer. A charging Bombard counts as 600 nearer.
+  (`battlenext.js` takes only the enemy capital's own parts today, so this is code.) An incursion has no `NEXT`: there the bracket and one line in the
+  comms, `A TRAWLER IS HAULING IN THE WRECKS`, do it, and the wave is over when it and its ships are down.
 - **On the map and edge arrows**: one mark, between a ship's and a capital's in size. No bar on the HUD: the bars are the capitals'.
 - **No new button.**
 
 # 8. The balance
 
-Whole fleet battles flown in the sim (`fleetwar`, sector 8), without cruisers and with the ones above:
+Whole fleet battles flown in the sim (`fleetwar`, sector 8), without cruisers and with the two navies' above, 17 ships a side at most (§9):
 
-| Pilot | The band | Without | With both |
-|---|---|---|---|
-| Nobody (is the battle even?) | within 0.15 each, mean under 0.1, 6 to 9 min | +0.04 and -0.03, one past 0.15 | **-0.01 and 0.00, none past 0.06**, 6.9 to 7.2 min |
-| Average, battles won | 42 to 62% *(Owner)* | WITHOUT_AVG | WITH_AVG |
-| Average, mean margin | | WITHOUT_MARGIN | +0.07 |
-| Weak | 20 to 40% *(Owner)* | 42% of 48 | 33% of 48 |
-| Strong | 60 to 80% (100% accepted) | 100% | 100% |
+| Pilot | The band | Without | With both | With both, and your fire at two fifths |
+|---|---|---|---|---|
+| Nobody (is the battle even?) | within 0.15 each, mean under 0.1, 6 to 9 min | +0.04 and -0.03, one past 0.15 (at 18 ships) | **-0.01 and 0.00, none past 0.06**, 6.9 to 7.2 min | the same: nobody fires |
+| Average, of 192 battles | 42 to 62% *(Owner)* | 63% | 67% | **51%** |
+| Average, mean margin | | +0.09 | +0.07 | +0.01 |
+| Weak, of 48 | 20 to 40% *(Owner)* | 42% (at 18 ships) | 33% | 23% |
+| Strong, of 48 | 60 to 80% (100% accepted) | 100% | 100% | not flown |
 
 - **The two jobs balance each other**: with only the Vigil the Compact won 48 of 48 unaided battles, with only the Bombard the Hegemony did.
   The Bombard's 30 a shot is the number that evens them (at 40 the Hegemony is ahead, at 60 it wins every one).
-- **They do not bring the average pilot down to 62%, and do not push them up**: the difference is inside the noise (about 7 points either way
-  at this many battles). The margins are closer. LEVER_LINE
-- **Build 2's gate** *(Ruling)*: 96 battles a side, and the average pilot wins no more than the same seeds without cruisers. If it cannot be
-  held, the cruisers' hull and the hunters they call are turned first, no band is loosened, and the build stops and asks.
+- **Cruisers alone do not make battles harder for you.** 67% against 63% can be luck (two runs this size may differ by 10 points), but it is
+  no pass: they must never push it up. What brings it back is question 4: `YOUR_FIRE` from 0.5 to 0.4. That half was the owner's own number
+  (2026-12-21), so it is theirs to change. Your fire on a cruiser stays whole. Raids are untouched: there your fire on parts is whole now.
+- **Build 2's gate** *(Ruling)*: 192 battles, and the average pilot inside 42 to 62%. If the answer to question 4 is no, the cruisers' hull and the
+  hunters they call are turned instead; no band is loosened, and if that does not hold it the build stops and asks.
 - **The difficulty model** has no term for a fleet battle (it is measured by flying), so build 2 adds none. **The Trawler needs one** (build 4):
   its winches' hull as time on the trigger, its spitters' landed fire, six woken raiders at a dart's and a strafer's weight; and the last
   wave gives up its elite lead and heavy ships till the wave weighs what it does now. Incursions sit under a 1.8 ceiling: if it cannot fit, the
@@ -165,15 +189,18 @@ Whole fleet battles flown in the sim (`fleetwar`, sector 8), without cruisers an
 mockup in a real fleet battle: **8.8 to 9.6 ms from your capital, 9.2 to 9.9 ms from theirs**. Budget 12. Four more draws and 46,000 more triangles. On this
 reading the capitals' battle was slower than its own 5.5 to 6 ms, for the machine was busy: the difference, about **0.7 ms**, is what to trust.
 
-**The step**: `stepcost` on GitHub, against the busiest boss's fight, whose limit is 2.0 times:
+**The step**: `stepcost` on GitHub, against the busiest boss's fight; the limit is 2.0 times that:
 
-| | Today | With both | With both, one ship fewer a side |
+| (three or four battles each) | Today | With both | With both, one ship fewer a side |
 |---|---|---|---|
-| A fleet battle (three seeds) | 1.22 to 1.38 | 1.32 to 1.40 | |
-| The same, everything bought | 1.28 to 1.48 | 1.45 to 1.72 | **1.35 to 1.59** |
+| A fleet battle | 1.22 to 1.40 | 1.32 to 1.40 | 1.21 to 1.28 |
+| The same, everything bought | 1.28 to 1.54 | 1.45 to 1.72 | **1.35 to 1.67** |
 
-- **What is taken out to pay** *(Ruling)*: at the turning point a side has at most **17** ships out in place of 18. That gives back more than half
-  of the cost. GitHub has read today's battle as high as 1.87, so without it a slow run could pass 2.0.
+- **What is taken out to pay** *(Ruling)*: at the turning point a side has at most **17** ships out in place of 18. An ordinary battle then costs
+  no more than today; one with everything bought still costs up to 16% more.
+- **That is close**: GitHub has once read today's bought-out battle at 1.87, and 1.81 on the seed that rose most here; a slow run with that rise would
+  pass 2.0. The timing tests run on the owner's kind of Mac, where today's reads 1.07 to 1.24, so about 1.45 with cruisers. Build 2 measures all
+  six seeds, and goes to 16 ships before it asks for anything else. The limit is not raised.
 - **And in the drawing**: the build cuts the Vigil (31,000 triangles here) and the Trawler (35,000) to about 15,000 each, one mesh and one
   material a ship; a far cruiser drops its fittings. On Low, no steam, half the flames.
 - The lamps look for a missile four times a second, not every step.
@@ -191,7 +218,7 @@ reading the capitals' battle was slower than its own 5.5 to 6 ms, for the machin
 
 - `cruiser.test.js`: each breaks when its parts do; the Vigil never burns your missile; a spoiled shot takes nothing; the Bombard never takes a
   bar's last point; a cut line drops its wreck; at most two raised raiders alive; none stands in a broadside lane; both hold their
-  place for eight minutes without touching a hull.
+  place for eight minutes without touching a hull; both fall silent as a bar empties, and neither stands in a finisher's run; the Trawler's wave ends.
 - `battlemodel.test.js` as it stands, no number loosened, with cruisers in. `battlenext.test.js`: `NEXT` with a cruiser.
   `fleetperf.test.js`: its bounds unchanged. `capitalfight.test.js`: still two capitals.
 - `curve.test.js`: incursions, whose last wave gains a term for the Trawler (build 4).
@@ -201,15 +228,16 @@ reading the capitals' battle was slower than its own 5.5 to 6 ms, for the machin
 | PR | What | `world.js`? | Tier |
 |---|---|---|---|
 | 1 | The two navies' plans and looks: hulls, wounds, break-up, a debug key and a `shot` scenario. In no sector yet | no | small |
-| 2 | In the battle: `sim.cruisers`, station, parts, both jobs, the commander's orders, the balance | **yes** | full |
-| 3 | Reading it: `NEXT`, the map mark, comms lines, pay, the charge and the beams, sounds from the library | **yes**, a little | small |
+| 2 | In the battle: `sim.cruisers`, station, parts, both jobs with their warnings (the lane, the glow, the beams), the commander's orders, the balance | **yes** | full |
+| 3 | Reading it: `NEXT`, the map mark, comms lines, pay, sounds from the library | **yes**, a little | small |
 | 4 | The Trawler in incursions, with the curve's new term | **yes** | full |
 | 5 | Later, if question 3 is yes: a rival's boss-less last wave | **yes** | full |
 
-PRs 2 and 4 must not run beside another build that edits `world.js`'s battle or waves. Each is a **minor** version.
+PRs 2 to 5 edit `world.js`: one at a time, and none beside another build in its battle or waves. Each is a **minor** version.
 
 # 13. Not checked
 
+- **The battle pictures** stand the ships further forward than §4 (by 80 to 270), to get both in one shot.
 - **The Trawler has not been flown**: its winches, its six raiders and the incursion's curve are numbers on paper until build 4.
 - Nobody has flown against any of them by hand; the pilots are scripted and fire guns, no missiles.
 - The spoiled shot was never seen in the scripted battles: those pilots rarely hit the breech in its six seconds. Build 2 tests it by itself.
