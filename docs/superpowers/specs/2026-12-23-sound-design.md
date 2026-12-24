@@ -325,3 +325,32 @@ owner of your own nova's `burst`, and 11 types the list had missed.
 - `--budget`: 1.3 yardsticks, as before. Nothing in `src/sim/` changed.
 
 **Not**: heard by anyone; Safari, Firefox or Edge; whether the bay's sounds carry over a fight.
+
+## Built: PR 4, arrivals and your jump
+
+`src/audio/arrivals.js`: take A of §5, your jump in its parts, which of a frame's ships are heard (`comingIn`) and when each part
+of the jump is (`createJumpEar`). `src/render/jumpbeats.js`: the jump's timings, for the picture and the sound both. The page
+plays the game's.
+
+**Rulings**
+- **All that comes in at once is one sound** for theirs and one for yours, the biggest ship's, from where it is. A boss or a
+  capital is heard alone. The wave's horn is gone; only a dropship coming down keeps its falling notes.
+- **Heard from afar at 65%, not 30%.** A wave comes in some 500 off, where 30% was lost; a boss and a capital stay at full.
+- **What did not jump in is not announced**: a ship hatched, woken from a wreck, or lying hidden or disguised.
+- **A ship leaving is turned round from the page's**: the snap, then the air drawn after it. The sim says it has gone as it
+  goes, so the page's half second of gathering would come after the ship. Your wing's, a freighter you brought through, a rescued pilot,
+  a courier and a beaten fleet's ships are heard; those that go within 0.4 s of each other are one.
+- **What only flies off stays silent**: ships called by an ability letting go, a wing turning for home, a dart pack's
+  end, and a fleet's fighters docking. `shoalRun` (§7) is a shoal turning in to attack, not leaving: silent, with its reason.
+- **Your jump is sounded part by part as it is drawn**, so a sector slow to make keeps the two together. The tunnel's hum is
+  held until the light takes it, your engine shut out with the sector. Less motion is no less sound. A fleet battle opens on your own
+  capital's arrival in place of your drop out; a jump trap's crack is as it was.
+- **A breach's chain is heard now.** No gap dropped it: all its pings played, 13 dB under the hit they start from. They are
+  9.5 dB louder.
+
+**Measured**
+- Loudness (loudest 100 ms): small −27, an ally −25, an elite −22, a boss −16.5, a capital −13.7; leaving −25 and −14.6. Your
+  jump: in −17.4, the tunnel −26, quickening −20, out −16.8.
+- `--budget`: 1.3 yardsticks, as before; no more than 6 ships' sounds at once however many come. Nothing in `src/sim/` changed.
+
+**Not**: heard by anyone; Safari, Firefox or Edge.

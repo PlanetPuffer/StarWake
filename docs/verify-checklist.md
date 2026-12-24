@@ -1436,3 +1436,12 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] In the bay with the fight going on: are the repair, the rearming and an order heard?
 - [ ] A rank gained at the end of a run: your side's tune, and a good length?
 - [ ] The Snare: do the lines biting and the klaxon say "caught", and not "a boss is coming"?
+
+## Ships arriving and leaving, and your jump (sound-four)
+
+- [ ] The gate, the tunnel, a card, the next sector: one movement now? Is the hum pleasant while you read the map?
+- [ ] The moment of silence in the white: a breath, or a dropout?
+- [ ] Waves arriving: told from each other by size and by side, and heard from where they come?
+- [ ] A squadmate's two rising notes: a friend, at once?
+- [ ] Your wing jumping away, and a beaten fleet: heard, and not too much?
+- [ ] A penetration missile's chain: the pings heard in a busy fight, and not tiring?
