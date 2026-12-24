@@ -101,7 +101,7 @@ when the way of working changes (edit it in a PR like any other file).
   war's model, and what they do to a war's length, for tuning `src/sim/story.js` (see that file); `tests/warpace.test.js`
   holds them.
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
-  screenshots of a game state (title, dock, pause, flight, flight-hud, hud-warnings, reaver, needle, arc, ricochet, beam, boss, braced, carrier, dreadnought, leviathan,
+  screenshots of a game state (title, dock, pause, flight, flight-hud, hud-warnings, hud-top, reaver, needle, arc, ricochet, beam, boss, braced, carrier, dreadnought, leviathan,
   ironmaw-dark, ironmaw-red, ironmaw-bright, prism-dark, prism-red, prism-bright, route, planet, planet-down,
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion,
   bastion-hull, ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, battle-finisher, readfight,
@@ -124,6 +124,10 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/raiderlooks.mjs <out folder> [--before <checkout, or origin's branch or commit>] [--roles a,b] [--away 250] [--act 0-1] [--squad]`:
   the common enemy fighters by every side that builds them, close by and at fighting distance, against dark space and a bright sky,
   another checkout's beside them, on the GPU, for a change to their drawings, paint or light (see that file).
+- `node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [film] [tones]`: a boss drawn as a warship (`src/gen/warships`,
+  `src/render/warship.js`) stood in the real game on the GPU, met in a run or not: from three sides, its fittings working,
+  hurt, a film of its parts moving, and how light it reads, for a change to a warship's hull or its shader (see that file);
+  `npm run gpuframe -- --stage` says what it costs beside today's Dreadnought.
 - `node scripts/picture-sheet.mjs <out.jpg> [--cols n] [--width px] <label=file.png> ...`: any shots side by side, labelled,
   when what to compare is not one scenario's before and after (another ship from the same distance; see that file).
 - `npm run heat` (`-- --scenes a,b --hz 120 --limit 60,display --html before=x.html,after=y.html`): what the running
@@ -139,7 +143,7 @@ when the way of working changes (edit it in a PR like any other file).
   out, facing a scene and turned away from it, for a change meant to draw the same for less (see that file; on GitHub with
   `--software --size 480x270 --ratio 1`, for the time).
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
-  [--ground] [--launch] [--trap]`: the frames that come late in the jump between sectors, or the launch, how late and in which part of it, for
+  [--ground] [--launch] [--trap] [--wreck]`: the frames that come late in the jump between sectors, or the launch, how late and in which part of it, for
   a change to the jump, to how a sector's view is made or to what a sector draws (see that file).
 - `node tests/tools/jumpbreaks.mjs [dist/starwake.html]`: that jump broken off in the built game (Esc, the window or the
   mouse lost, the page left, keys, a change of quality or size) and what jumps leave on the GPU, for a change to the jump
