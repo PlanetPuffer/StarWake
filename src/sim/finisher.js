@@ -12,7 +12,7 @@ import { chaseBlasts, cutSection } from './capitalbreak.js';
 import { FLANK_GUNS, VOLLEY_STAGGER, layLast } from './broadside.js';
 import { coreOf } from './capitalfight.js';
 import { MERIDIAN } from '../gen/capitalplan.js';
-import { HEART } from '../gen/hiveplan.js';
+import { BREATH_FROM, HEART } from '../gen/hiveplan.js';
 import { ENGINE, TURRET } from './capitalraid.js';
 import { FINISH_SHARE, capitalPay } from './bosspay.js';
 import { fireKind } from './sides.js';
@@ -58,7 +58,7 @@ export function columnAt(local, radius) {
 }
 
 /** The Hive-ark's: its heart down its gaping maw, breathing out on the forge's beat this far ahead of its lips. */
-export const BREATH = Object.freeze({ long: 150, radius: 34, lips: -435 });
+export const BREATH = Object.freeze({ long: 150, radius: 34, lips: BREATH_FROM });
 /** Whether a ship of `radius` at `local` (the capital's frame) is in the way of the maw's breath. */
 export function inBreath(local, radius) {
   return local.z < BREATH.lips && local.z > BREATH.lips - BREATH.long && Math.hypot(local.x, local.y - HEART[1]) < BREATH.radius + radius;
@@ -154,7 +154,7 @@ export function openFinisher(cap, world, { flown = true } = {}) {
     sim.capitalWrecks.push(section);
     emit({
       type: 'ringTorn', id: cap.id, ring: i, pos: hullPoint(cap, _local.set(0, 0, z), new Vector3()),
-      sections: [{ id: section.id, solids: section.solids, colors: section.colors, position: section.flight.position.clone(), quaternion: section.flight.quaternion.clone() }],
+      sections: [{ id: section.id, solids: section.solids, mid: section.mid, colors: section.colors, position: section.flight.position.clone(), quaternion: section.flight.quaternion.clone() }],
     });
   }
 
