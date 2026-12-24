@@ -19,6 +19,7 @@ import { barrel, createPivots } from '../src/sim/pivots.js';
 import { ROGUE_RINGS } from '../src/sim/sides.js';
 import { createActors } from '../src/render/actors.js';
 import { buildShipMesh } from '../src/render/ships.js';
+import { STROBE_EVERY, STROBE_ON } from '../src/render/tells.js';
 import { get, isKitPlan, kitScale, peek, pending, raiderSpec, specOf } from '../src/render/kitbuild.js';
 import { raiderLook, raiderPaints } from '../src/render/raiderlook.js';
 import { raidersAhead } from '../src/render/raidersahead.js';
@@ -129,7 +130,22 @@ test('its paint is its builder’s, its lamps its type’s; a dark one is lifted
     if (dark) for (const [slot, least] of [['body', 1.05], ['dark', 1.5]]) assert.ok(luminance(paints[slot]) > luminance(new THREE.Color(palette[slot])) * least, `${side} ${role}: its ${slot} no lighter than its paint`);
     assert.equal(shipOf(planOf(role, side), palette, { builder: side }).children[0].children[0].children[0].material.userData.u.uFill.value, { dark: 0.3, light: 0.12, moored: 0.2 }[tone], 'the share of its paint it gives off');
     if (!dark) assert.deepEqual(paints.accent.toArray(), new THREE.Color(palette.accent).toArray());
+    assert.equal(paints.fire.getHex(), new THREE.Color(palette.engine ?? palette.glow).lerp(new THREE.Color(0xffffff), 0.12).getHex(), `${side} ${role}: its engines burn its builder’s colour`);
+    if (side === 'rogue' && role !== 'tender') for (const slot of ['mark', 'patch']) assert.equal(paints[slot].getHex(), palette[slot], `${role}: its ${slot}`);
   }
+});
+
+test('an elite flashes its wingtip strobes in turn and its edge pulses, or flickers as its nova nears; a plain one has none', () => {
+  const plan = planOf('courier', 'hegemony'), palette = pickSidePalette(createRng(1), 'hegemony', 'courier'), strobes = (m) => m.children.filter((c) => c.name === 'strobe');
+  assert.equal(strobes(shipOf(plan, palette)).length, 0);
+  const mesh = shipOf(plan, palette, { elite: true }), { uRim } = mesh.children[0].children.find((o) => o.visible).children[0].material.userData.u, [left, right] = strobes(mesh);
+  const lit = (t) => (mesh.userData.setElite(t), [left.visible, right.visible]);
+  assert.deepEqual([STROBE_ON / 2, STROBE_EVERY / 2 + STROBE_ON / 2, STROBE_EVERY / 4, STROBE_EVERY * 3 + STROBE_ON / 2].map(lit), [[true, false], [false, true], [false, false], [true, false]]);
+  const edge = (t, flicker) => (mesh.userData.setElite(t, flicker), mesh.userData.setEngines(1), uRim.value.r), over = (flicker) => Array.from({ length: 60 }, (_, i) => edge(i / 30, flicker));
+  mesh.userData.setEngines(1);
+  const pulse = over(false), flicker = over(true), rest = Math.min(...pulse);
+  assert.ok(Math.max(...pulse) > rest * 1.5, 'its edge never brightens');
+  assert.ok(Math.min(...flicker) < rest * 0.5, 'a flicker never drops out');
 });
 
 test('no marking is painted over it: every triangle its own paint', () => {
