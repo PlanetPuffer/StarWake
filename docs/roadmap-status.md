@@ -75,6 +75,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 4 your side's capital in squadron sectors | merged #188 (a Colonel's regulars and a General's extra squad switched on there) |
 | Their hulls no longer flicker as you fly past | merged #201 |
 | PR 5 the Hive-ark (Bloom): its PR 1, the ship and the raid | built on `hive-ark`; PR 2 (a Bloom pilot's own capital) built in PR #347 |
+| The Hive-ark's new look, the three prows (`2026-12-23-ark-look-design.md`) | built, open for review (branch `ark-look-build`) |
 
 ### Landing (`2026-11-26-landing-design.md`)
 
@@ -181,6 +182,12 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 2 the Shepherd's perks (Finish the job or Picket; Guard or Hunt; Wingman's mind or Pack tactics) | built in PR #351 |
 | PR 3 the Ironclad (Hegemony turret ship, its automatic broadside, its six perks) | merged #337, with energy batteries (the owner's word, 2026-12-23) |
 | The Bloom's side ship, the Grafter (it steals guns): `2026-12-23-bloom-ship-design.md`, two PRs | approved by the owner 2026-12-23; its first PR waits for the ship kit (#367) |
+
+### The ships you fly, redrawn (`2026-12-23-ship-looks-design.md`)
+
+| Piece | State |
+|---|---|
+| Steps 1 and 2: the ship kit and the weapon models (unused until a hull is drawn with them) | built in PR #377, awaiting the owner |
 
 ## Next
 

@@ -65,7 +65,7 @@ No band moves. Every figure below is today's ship against the new one.
 | Places near it no spitter can hit | 14% | 25% |
 
 - **The spitters had to move once.** Set on the hulls' backs they landed twice the damage on a stock ship (507 against 250).
-  High on one flank and low on the other, turn about, as today, they do not (a half-upgraded ship takes a tenth more, a maxed one a tenth less). The build keeps the places in `ark.js`.
+  High on one flank and low on the other, turn about, as today, they do not (a half-upgraded ship takes a tenth more, a maxed one a tenth less). The build keeps these places (`gen/hiveplan.js`).
 - **The finisher's breath moves with the maw** (`BREATH.lips` from -435 to -335), so it starts at the mouth, not in empty space
   between the prows. The way in is as wide as today's (34 clear), with nothing in it: the prows stand 90 or more off the
   line. Ships line up from further out, so runs take a second or two longer. The heavy ones may need a second pass, as the Ironclad does today;
@@ -130,7 +130,7 @@ milliseconds than today in any scene, measured on a quiet machine.
 # 8. The build: one PR
 
 Full tier (it moves what a raid was tuned on). The improvements' looks (§5) are built by the Capital tab's own PR 4
-(`render/capitallook.js`), whose spec says to show them; the pieces are in `ark.js`, under `improved`.
+(`render/capitallook.js`), whose spec says to show them; the pieces are listed under Built. The files named below from the mock (`plan.js`, `parts.js`, `kit.js`, `fittings.js`, `ark.js`, `look.js`) went with the build.
 
 - `src/gen/hiveplan.js`: the solids, part places, maw, heart, bays, nozzles and colours (`plan.js` in the mockup has every field that
   changes). `src/sim/finisher.js`: the breath's place, read from the plan.
@@ -152,22 +152,47 @@ All bands stay as they are. Run before the PR: `raid`, `finisher`, `picks`, `gpu
 
 **Version**: minor (a new look and wreck; saves are untouched).
 
+# Built
+
+One PR (`ark-look-build`). The ship is `gen/hivehull.js` (the four hulls, shared by what is solid and what is drawn),
+`gen/hiveplan.js`, `render/hivekit.js`, `hivefittings.js`, `hiveship.js` and `hiveark.js`; its parts are in `gen/hiveparts.js`.
+
+**Against the targets.**
+- **Fit (§4):** 71 solids, about 65% of shots within 8 units at High and about 60% at Low. The 75% aimed for was not reached.
+- **Raid**, seconds to cripple at sector 8, middle of 3, today to built: stock 107 to 114, half 59 to 62, maxed 49 to 53,
+  missiles 48 to 45, scatter gun 65 to 74. `tests/curve.test.js` holds the bands.
+- **Finisher:** every ship and loadout out ahead (8 of 8 each). It takes longer (Wayfarer stock 19 to 21 s, Ironclad stock
+  32 to 37 s) and the breath lands more on the scripted pilot, who never dodges (Wayfarer stock 64 to 82, at sector 15
+  114 to 190, maxed 18 to 38).
+- **Frames**, best of 3, High / Low ms, today to built: beside it 9.2 / 2.1 to 8.6 / 1.5, the whole ship 9.9 / 2.3 to
+  9.5 / 1.8, at its maw 9.5 / 2.0 to 7.0 / 1.6, a Bloom pilot's own 7.3 / 1.5 to 7.1 / 1.2. Draws at High 132 to 105,
+  174 to 155, 125 to 119, 74 to 72. The machine was shared with other builds.
+
+**What the build added to the design** (rulings):
+- While you are in its maw (or gliding in), your wing keeps its places round a point 220 out of it (`sim/wing.js`): between
+  the prows there is no room, and a Bloom pilot's creatures flew into them.
+- A bladder's outer hoop is painted the parts' accent, as every breakable part wears the parts' paint.
+- When it breaks up, the middle goes dark with the rest.
+
+**For the Capital tab's improvements (§5)**, the pieces the design pictures used, from `render/hivefittings.js`:
+sacs, `sacBay(k, [±52, 104, ±90], ±1, { size: 15, deep: 7 })` with a lit ball of radius 7 at x ±58; bladders,
+`nozzle(k, [0, 0, 360], 22, 44)` with a lit disc of radius 20 at z 354; gut, `maw`'s claw length 1.5 in place of 1.25
+and more seams along the waist (`hiveship.js`'s `dash`, share 0.6, at u 0.13, 0.87, 0.38 and 0.62).
+
+**Not checked:** the motion and feel (the iris, landing, flying between the prows, the break-up in play); blind places
+round the hull were not counted again.
+
 # 9. How the pictures were made
 
-`docs/mockups/ark-look/`: `ark.js` is the ship (its solids and places first, then what is drawn), `kit.js` and `fittings.js` what it is
-built from, `plan.js`, `parts.js` and `look.js` stand in for the game's modules in the mock build.
-`node docs/mockups/ark-look/build.mjs <out.html>` makes a whole game with it, `pictures.mjs` the picture, `fit.mjs` the drawn-against-solid figure.
-The raid, finisher and frame figures are from `tests/tools` (`raid`, `finisher`, `raidband`, `gpuframe`), run on a copy of the sim with `plan.js` in
-place of the plan. The blocked shots, blind places and held ships were counted by one-off scripts; the tests in §8 take their place.
+The design pictures (`docs/mockups/ark-look/*.jpg`) were made with a mock of the game's modules, deleted once the build
+carried it into them. The raid, finisher and frame figures here are the mock's; the build's own are under Built.
 
 A fresh reader, shown the final pictures without words, read "two old warships clamped round a giant armoured shellfish", the front
 with about 90% certainty, "stately and grim, not funny", and could tell old from grown. It found the side view crowded, the port
 prow's torn frames "stuck on", and glands and knots a little alike: the build should part those two further (the gland's claws taller,
 the knot flatter).
 
-# 10. Questions for the owner
+# 10. Settled with the owner
 
-1. **Should the three hulls be known ships?** They could be old hulls of the Compact, the Hegemony and the Starwake's own class. My
-   pick: **no names, only hints** (each its own tone and stripe), so the story can still say whose they were.
-2. **When it breaks up, should the middle piece live on a moment**, its seams flickering before they go dark? My pick: **yes, three
-   seconds**. It costs nothing and gives the end a last beat.
+1. **The three hulls have no names, only hints**: each its own tone and stripe, so the story can still say whose they were.
+2. **No flicker when it breaks up**: the middle goes dark with the rest.

@@ -15,7 +15,6 @@ import { BROADSIDE_EVERY, CORE_WINDOW } from '../sim/capitalfight.js';
 import { mountUniforms } from './batteries.js';
 import { BEACON_OVER, pointMounts } from './pointguns.js';
 import { FILL_FACING, addFill } from './fill.js';
-import { HIVE_DETAIL } from './hiveark.js';
 import { BREACH, CREW_FROM, CREW_VERTEX, FIRE, FIRE_LIGHT, FIRE_VERTEX, breachUniforms, createBreaches, layCrews } from './breach.js';
 import { CRAFT_LAMP_DECLARE, CRAFT_LAMP_MAIN, CRAFT_VERTEX, craftUniforms, createTraffic } from './capitaltraffic.js';
 
@@ -61,7 +60,7 @@ const FLICKER_RATE = 11; // a damaged section's flicker, steps a second
 export const LOOKS = Object.freeze({
   meridian: Object.freeze({ rows: 4.8, pitch: 2.3, rooms: 0.74, glass: 0.22, shutter: 0.6, tint: 0xcfe2ff, share: 0.3, glow: 1.05, shutting: 2 }),
   bastion: Object.freeze({ rows: 5.4, pitch: 2.4, rooms: 0.8, glass: 0.4, shutter: 0.9, tint: 0xff9a62, share: 0.09, glow: 1.5, shutting: 3 }),
-  hiveark: Object.freeze({ rows: 6, pitch: 3, rooms: 0.12, glass: 0.18, shutter: 0.6, tint: 0x9fe8c8, share: 0.4, glow: 0.7, shutting: 3 }), // a few, on the old hull
+  hiveark: Object.freeze({ rows: 6, pitch: 3, rooms: 0.12, glass: 0.18, shutter: 0.6, tint: 0x9fe8c8, share: 0.4, glow: 0.7, shutting: 3 }), // none laid: its windows are its hull's
 });
 
 /** A fixed scatter in [0, 1) for `i`: no stream, the same every build. */
@@ -285,7 +284,7 @@ const WINDOWS = Object.freeze({
     }
   },
 
-  hiveark: HIVE_DETAIL.windows,
+  hiveark() {}, // its few windows are drawn in its hull (see hiveship.js)
 
   bastion(plan, flat) {
     const bridge = plan.solids.find((s) => s.part === 'bridge'), [, by, bz] = bridge.center, [bx, bh, bd] = bridge.half;

@@ -16,6 +16,7 @@ import { cardLines } from '../src/ui/routemodel.js';
 import { destinationTag } from '../src/ui/frontmapmodel.js';
 import { Vector3 } from 'three';
 import { hullPoint } from '../src/sim/boss.js';
+import { BREATH } from '../src/sim/finisher.js';
 import { typed, watch } from './capitalkit.js';
 import { DT, controls } from './simkit.js';
 
@@ -150,7 +151,7 @@ test("an incursion's capital pays INCURSION_PAY times: its parts, its clear shar
     sim.skipWave();
     run(0.2);
     // A shot down the maw's throat into its heart (see hiveark.test.js).
-    const heart = sim.finisher.parts[0], from = hullPoint(cap, new Vector3(0, -30, -460), new Vector3());
+    const heart = sim.finisher.parts[0], from = hullPoint(cap, new Vector3(0, -30, BREATH.lips - 25), new Vector3());
     sim.player.flight.position.copy(from);
     sim.projectiles.spawn({ pos: from.clone(), vel: heart.flight.position.clone().sub(from).setLength(400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
     run(0.5);
