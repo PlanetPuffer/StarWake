@@ -6,7 +6,7 @@
 // on it have it. It draws from no stream.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { hullPoint, shipHit } from './boss.js';
-import { REPAIR_TERMS, atWork, raise } from './battlerepairs.js';
+import { atWork, raise } from './battlerepairs.js';
 import { BATTERY, BAY, TURRET, dark, silenced } from './capitalraid.js';
 import { segmentSphereHit } from './collision.js';
 import { bayOpen, depthOf } from './landing.js';
@@ -17,6 +17,9 @@ export const DRONES = 3;
 export const CRAWL = 16;
 /** …and all three mend a part in this long. */
 export const MEND_TIME = 45;
+/** It stands again at this share of its hull, and they have the parts for so many a battle. */
+export const MEND_SHARE = 0.5;
+export const MENDS = 99;
 /** They start on a part this long after it broke, once its fire has died down. */
 export const COOLED = 8;
 /** What they mend: its guns, its batteries and its bays. */
@@ -77,6 +80,7 @@ export function createDrones(cap, { sim, emit, newId }) {
 
   /** The part they go for next: down, cooled, nobody on it, not one that would stand there dark, the nearest to them. */
   function next() {
+    if (mended >= MENDS) return null;
     const from = drones ? drones.find((d) => d.alive).at : null;
     let best = null, near = Infinity;
     for (const [p, time] of down) {
@@ -173,7 +177,7 @@ export function createDrones(cap, { sim, emit, newId }) {
         if (d.working) left -= dt;
       }
       if (!at || left > 0) return;
-      raise(sim, at, REPAIR_TERMS.share, false, emit);
+      raise(sim, at, MEND_SHARE, false, emit);
       atWork(cap, [at]);
       emit({ type: 'dronesMended', id: at.id, role: at.role, pos: at.flight.position.clone(), first: ++mended === 1 });
       down.delete(at);
