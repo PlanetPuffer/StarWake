@@ -1431,3 +1431,15 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] The joints: easy to find by following the lines, and fair to hit without flying into the arms?
 - [ ] The fighters come all at once: deadly, or too deadly?
 - [ ] After the gate: does it feel like carrying on to the sector you picked?
+
+## The solar flare (space-events-two)
+
+`npm run shot -- flare` steps through it, and `Tab+P` in flight brings one now. Seen as stills and a film from headless
+Chrome; not flown by a person.
+
+- [ ] The comms line: do you notice it in a fight, and is the side it names the side you look to?
+- [ ] Its faint course: plain enough to steer clear of, without being taken for the fire itself?
+- [ ] Inside it: do the shimmer and the hiss tell you at once, and can you still see who you are fighting?
+- [ ] Cutting across it with a raider behind you: does it follow, and does it burn?
+- [ ] The hiss: loud enough under the guns and the music, and gone the moment you are out?
+- [ ] Is it worth flying near at all, at 2.5% a second?
