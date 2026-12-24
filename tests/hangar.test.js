@@ -88,7 +88,7 @@ test('owned and maxed cards offer no purchase', () => {
   const seeker = card(sections, 'Secondaries', 'Seeker missile');
   assert.deepEqual([seeker.label, seeker.purchase, seeker.action], ['Max', null, null]);
   const gunship = card(sections, 'Ships', 'Gunship');
-  assert.deepEqual([gunship.label, gunship.action, gunship.purchase, gunship.owned, gunship.chosen], ['Fly this', 'choose', null, true, false]);
+  assert.deepEqual([gunship.label, gunship.action, gunship.purchase, gunship.owned, gunship.chosen], ['Choose in Loadout', 'loadout-ships', null, true, false]);
   const slot2 = card(sections, SLOTS, 'Secondary slot 2');
   assert.deepEqual([slot2.label, slot2.owned, slot2.purchase, slot2.action], ['Owned', true, null, null]);
   const slot3 = card(sections, SLOTS, 'Secondary slot 3');
@@ -107,7 +107,7 @@ test('the Upgrades and Slots follow the viewed ship', () => {
   assert.deepEqual(card(sections, 'Slots · Gunship', 'Secondary slot 3').purchase, { kind: 'slot', ship: 'gunship', group: 'secondary' });
   const gunship = card(sections, 'Ships', 'Gunship');
   const wayfarer = card(sections, 'Ships', 'Wayfarer');
-  assert.deepEqual([gunship.viewed, gunship.label, wayfarer.viewed, wayfarer.label], [true, 'Fly this', false, 'Flying'], 'viewing is not flying');
+  assert.deepEqual([gunship.viewed, gunship.label, wayfarer.viewed, wayfarer.label], [true, 'Choose in Loadout', false, 'Flying'], 'viewing is not flying');
   assert.equal(card(hangarSections(p, 'wayfarer'), 'Upgrades · Wayfarer', 'Hull').level, 1, "the Wayfarer's own level");
 });
 

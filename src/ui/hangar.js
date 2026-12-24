@@ -8,7 +8,7 @@ import { KIND_TEXT } from './broodmodel.js';
 import { PRICES, SHIPS, TRACKS, flyable, listedShips, milestoneMet, ownsShip, priceOf, refusalOf, shipRecord, standingOf, trackIds } from '../sim/progress.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
-import { trackEffect } from './dockmodel.js';
+import { sideShipReason, trackEffect } from './dockmodel.js';
 import { PLAYABLE_SIDES, RANK_TITLES, SIDES, STANDING_RANKS, standingRank, standingText } from '../sim/sides.js';
 import { wornPaints } from '../gen/palettes.js';
 import { RANKS, comingWith } from '../sim/ranks.js';
@@ -84,9 +84,9 @@ function shipCard(progress, id, viewed) {
   if (chosen) return { ...base, purchase: null, price: null, affordable: false, action: null, label: 'Flying' };
   const { side, rank } = SHIPS[id];
   if (owned && !flyable(progress, id)) { // a side ship of a side you have left
-    return { ...base, effect: `Fly for the ${SIDES[side].short} to fly it`, purchase: null, price: null, affordable: false, action: null, label: `${SIDES[side].short} only` };
+    return { ...base, effect: sideShipReason(id), purchase: null, price: null, affordable: false, action: null, label: `${SIDES[side].short} only` };
   }
-  if (owned) return { ...base, purchase: null, price: null, affordable: false, action: 'choose', label: 'Fly this' };
+  if (owned) return { ...base, purchase: null, price: null, affordable: false, action: 'loadout-ships', label: 'Choose in Loadout' };
   if (refusalOf(progress, { kind: 'ship', id }) === 'rank') { // its price and rank shown before it is sold
     const price = PRICES.ship[id];
     return { ...base, effect: `${RANK_TITLES[rank]} with the ${SIDES[side].short}`, purchase: null, price, affordable: false, action: null, label: `Buy ${price}` };
