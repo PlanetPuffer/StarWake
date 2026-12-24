@@ -1539,3 +1539,15 @@ headless Chrome; not flown round by a person.
 - [ ] Flying round each: does any side look bare or unfinished?
 - [ ] The break-up as it moves: three small blasts, two big ones, three pieces drifting apart. Too quick, too slow?
 - [ ] The Bombard without the fifth gun under its chin: a fair side to come in from, or a hole?
+
+## New clouds and signs of war (planet-clouds)
+
+`npm run shot -- skies --gpu` shows every planet's, and `L` in flight goes round the planets. Seen as stills and a film from
+headless Chrome; not flown by a person.
+
+- [ ] Fly down through a cloud: does it feel like one, and does the air clear soon enough to pick a target?
+- [ ] Fighting level with the clouds: do they ever hide a raider so long that it annoys?
+- [ ] The smoke, flashes and tracer: do you notice them, and do you ever take them for something to go and shoot?
+- [ ] A city at night: do the clouds show enough, and is the war round it too much with the lights?
+- [ ] An alien world's veils: right for it?
+- [ ] On the MacBook, a few minutes over the sea on High: any hotter than before?

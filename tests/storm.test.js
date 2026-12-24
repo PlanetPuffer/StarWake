@@ -10,8 +10,9 @@ const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t,
 const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
-const { FUNNEL_GAP, STORM_FOG, WALL_GAP, createStorms, dustDepth, filmed, stormNoise } = await import('../src/render/storm.js');
+const { FUNNEL_GAP, STORM_FOG, WALL_GAP, createStorms, dustDepth, stormNoise } = await import('../src/render/storm.js');
 const { DUST } = await import('../src/render/surface.js');
+const { filmed } = await import('../src/render/fog.js');
 const { createView } = await import('../src/render/view.js');
 const { STORM_TOP, TORNADO, funnelLean, funnelRadius, inSpout, inStorm, stormGap } = await import('../src/sim/hazards.js');
 const { createSim } = await import('../src/sim/world.js');
@@ -212,7 +213,7 @@ test('the view hands the storms its quality and the sky how deep in the dust it 
   const sim = desert();
   for (const s of sim.hazards.storms) Object.assign(s, { x: sim.player.flight.position.x, z: sim.player.flight.position.z, vx: 0, vz: 0 });
   sim.player.flight.position.y = sim.terrain.mean + 60;
-  const gfx = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer: { domElement: { height: 400 } }, quality: 'high', compile() {}, render() {} };
+  const gfx = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer: { domElement: { height: 400 } }, quality: 'high', compile() {}, render() {}, bake: () => () => {} };
   const view = createView(sim, gfx);
   view.beforeStep();
   view.frame(1 / 60, 1, new THREE.Quaternion());

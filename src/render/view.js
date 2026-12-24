@@ -121,7 +121,7 @@ export function* buildView(sim, gfx) {
   const root = new THREE.Group();
   scene.add(root);
 
-  const world = sim.terrain ? createSurfaceWorld(sim, root, scene) : yield* buildSpaceWorld(sim, root, scene, gfx);
+  const world = sim.terrain ? createSurfaceWorld(sim, root, scene, gfx.bake) : yield* buildSpaceWorld(sim, root, scene, gfx);
   yield;
   const landmark = sim.landmark ? createLandmark(sim, root, world.look) : null;
   const hazards = sim.hazards ? createHazards(sim, root, scene) : null;
