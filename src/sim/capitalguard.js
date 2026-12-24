@@ -1,9 +1,9 @@
 // What a navy's capital puts out round itself once it is improved (docs/superpowers/specs/2026-12-23-capital-tab-design.md,
 // §4), working by itself: two shield plates off the flank that faces the enemy's capital, in the way of its shells and its
 // bombers' fire; two gun platforms that fire on the enemies near them; and decoys, thrown as its bombers close in, that they
-// and their missiles go for. Plates and platforms are solid as a hull is, so nothing passes them, your own shots too, which
-// do them no harm; each breaks, for the rest of the battle. `cap.guards` lists them for the view (render/capitalguards.js,
-// which draws them) and the world's solid hulls. It draws from no stream.
+// and their missiles go for (they draw them off and shoot nothing down). Plates and platforms are solid as a hull is, so
+// nothing passes them, your own shots too, which do them no harm; each breaks, for the rest of the battle. `cap.guards` lists
+// them for the view (render/capitalguards.js, which draws them) and the world's solid hulls. It draws from no stream.
 import { Quaternion, Vector3 } from 'three';
 import { hullOf, hullPoint, shipHit, toLocal } from './boss.js';
 import { lanePoint, shellAt, stopShell } from './broadside.js';

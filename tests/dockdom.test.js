@@ -908,7 +908,7 @@ test('Fix all fixes everything at once', () => {
 test('an improvement is bought from the line under the ship, fills a bar and keeps the focus; the second waits for a war won', () => {
   const { q, all, states, told, credits } = openCapital({ credits: 16000, side: 'hegemony' }), bars = () => all('.cap-part')[2].querySelector('.cap-levels').children.map((b) => b.className);
   all('.cap-part')[2].click();
-  assert.equal(told().textContent, 'EnginesThe whole ship has a tenth more hit points in a battle.Improve 5,000');
+  assert.equal(told().textContent, 'EnginesIts guns, shields, bays and engines have a tenth more hit points in a battle.Improve 5,000');
   assert.deepEqual(bars(), ['', '']);
   q('.cap-buy').click();
   assert.deepEqual([credits(), states()[2], bars()], [11000, 'EnginesImproved once', ['on', '']]);
