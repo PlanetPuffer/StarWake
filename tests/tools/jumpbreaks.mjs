@@ -1,11 +1,13 @@
 // The jump between sectors broken off, in the built game in a headless Chrome with its own loop running and the mouse
 // really locked: `node tests/tools/jumpbreaks.mjs [dist/starwake.html]`. Esc, the window left, the mouse lost, the page
 // left, keys pressed, the quality and the window's size changed on the way; and eight jumps in a row for what they leave
-// on the GPU. A line a case; it exits 1 if any fails.
+// on the GPU; then the same on the way into a jump trap and out of it (see src/sim/snare.js). A line a case; it exits 1
+// if any fails.
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { builtPage, openPage, toDock } from './gamepage.mjs';
+import { snareAhead, throughGate } from './snarepage.mjs';
 
 const file = resolve(process.argv[2] ?? builtPage());
 const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: chromeArgs({ gpu: true }) });
@@ -90,6 +92,55 @@ try {
   await other.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await until(other, 'playing');
   await is(other, 'the page left on the way out of the dock, and come back to', { sector: 1, over: false });
+  await other.context().close();
+
+  // The jump trap: a sector jumped to whose next jump a Snare takes, flown from a fresh launch each time.
+  const trapTab = async () => {
+    const t = await openPage(browser, file, { size: [1200, 700], ratio: 1, scripts: [] });
+    await toDock(t);
+    await t.click('.dock-launch');
+    await until(t, 'playing');
+    return t;
+  };
+  /** Picks the card the trap lies on, `ms` into the way out. */
+  const taken = async (t, ms) => {
+    const { sector, key } = await snareAhead(t);
+    await t.keyboard.press(key);
+    await t.waitForTimeout(ms);
+    return sector;
+  };
+  let t = await trapTab();
+  let n = await taken(t, 1300);
+  await is(t, 'torn: the run is still the sector left', { mode: 'jump', sector: n, phase: 'torn' });
+  await t.keyboard.press('Escape');
+  await until(t, 'paused');
+  await is(t, 'Esc as it tears: paused in the trap', { ...PAUSED, sector: n + 1, flown: n + 1 });
+  await resume(t);
+  await throughGate(t);
+  await t.waitForTimeout(700);
+  await t.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await t.waitForTimeout(500);
+  await t.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await until(t, 'paused');
+  await is(t, 'the window left on the way out of the trap: paused in the sector picked', { ...PAUSED, sector: n + 1 });
+  if (await t.evaluate(() => Boolean(starwake.sim.snare))) { failed++; console.log('FAIL still in the trap'); }
+  await t.context().close();
+
+  t = await trapTab();
+  n = await taken(t, 1300);
+  await t.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await is(t, 'the page left as it tears: the sector left is banked', { mode: 'summary', sector: n, over: true, locked: false });
+  await t.context().close();
+
+  t = await trapTab();
+  n = await taken(t, 100);
+  await until(t, 'playing');
+  await throughGate(t);
+  await t.waitForTimeout(900);
+  await is(t, 'out through the gate: the tunnel, with no route to choose', { mode: 'jump', sector: n + 1, tunnel: true });
+  await t.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await is(t, 'the page left on the way out of the trap: banked at the sector picked', { mode: 'summary', sector: n + 1, over: true, locked: false });
+  await t.context().close();
 } finally {
   await browser.close();
 }
