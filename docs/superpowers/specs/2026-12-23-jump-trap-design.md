@@ -152,6 +152,8 @@ for a navy (58% of runs meet one) and 1.23 unaligned (90%).
   its boss sector's wall of 23%. No claw hull holds them all (the tightest row has room for under 1). So the sector
   reached through a trap leaves out ships as tough as the three claws (`lighten` in `src/sim/snare.js`), which keeps 60 a
   claw, leaves every band and limit as it was, and makes a snared sector cost in shooting what any other does.
+- **What is left of a ship you killed stays behind:** a Bloom husk, or the wreck risen from one, is not carried on.
+- **A beacon or a call still works with the gate open** while fighters are alive, since you may stay and fight them.
 - **The gate is flown through from either side,** as every gate is.
 - **Less motion:** the tear is a plain fade.
 

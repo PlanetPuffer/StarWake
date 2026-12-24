@@ -49,13 +49,14 @@ export function createSnare(id, side) {
   return {
     id, design: 'snare', side, palette: snarePaint(side), fenced: true, alive: true, arrival: 0, hull, radius: hull.reach,
     flight: { position, quaternion, velocity: new Vector3() },
-    parts: [], broken: [false, false, false],
+    parts: [], broken: [false, false, false], whole: 3,
   };
 }
 
 /** Claw `i`'s joint is broken: the talon past it is gone, from its hull too. */
 export function snapClaw(snare, i) {
   snare.broken[i] = true;
+  snare.whole--;
   snare.hull = hullOf({ solids: snareSolids(snare.broken) });
   snare.radius = snare.hull.reach;
 }
@@ -65,10 +66,11 @@ export const tearPoint = (snare, out = new Vector3()) => out.set(0, 0, TEAR_Z).a
 
 /**
  * The fighters you left behind, as wave groups for the sector (see run.js planWaves): each of `enemies` still alive that
- * is no part of anything and is yours to fight, and the groups of `queue` that never came.
+ * is no part of anything and is yours to fight, and the groups of `queue` that never came. A Bloom husk and the wreck
+ * risen from one (see world.js rise) are what is left of a ship you killed, and stay where they are.
  */
 export function survivorsOf(enemies, queue) {
-  const flown = enemies.filter((e) => e.alive && !e.mount && !e.friendly).map((e) => ({
+  const flown = enemies.filter((e) => e.alive && !e.mount && !e.friendly && e.role !== 'husk' && !e.woken).map((e) => ({
     role: e.role, count: 1, side: e.side, elite: e.elite === true, ace: Boolean(e.ace), kit: e.kit?.plan ?? null, host: e.fusion ?? undefined,
   }));
   return [...flown, ...queue.filter((g) => g.count > 0).map(({ clump, flight, raid, ...g }) => ({ ...g }))];

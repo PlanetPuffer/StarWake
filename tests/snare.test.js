@@ -61,7 +61,6 @@ test('a claw broken loses its talon; with the third the tear is the warp gate, w
   step();
   assert.equal(sim.phase, 'gate');
   assert.ok(sim.gate.pos.distanceTo(tearPoint(sim.snare)) < 1e-6);
-  assert.equal(events.filter((e) => e.type === 'clawDown').length, 3);
   assert.ok(events.some((e) => e.type === 'gateOpen' && e.snare));
   sim.player.flight.position.copy(sim.gate.pos).addScaledVector(sim.gate.normal, 30);
   sim.player.flight.velocity.copy(sim.gate.normal).multiplyScalar(-90);

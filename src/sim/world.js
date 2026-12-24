@@ -1158,11 +1158,11 @@ export function createSim({
     parley: NO_PARLEY(), // a rival's call to fight one on one (see parley.js)
     aid: NO_AID(),      // a mate's call for help, the one who has come for you and the one on your tail (see aid.js)
     rescue: 0,          // credits paid for a freighter saved in this leg (see distress.js)
-    /** A bounty's ace is yet to come in this leg: its group still queued, or in a wave yet to start. */
     /** A jump trap's fighters left alive, as wave groups for its sector (see snare.js survivorsOf). */
     survivors() {
       return survivorsOf(sim.enemies, queue);
     },
+    /** A bounty's ace is yet to come in this leg: its group still queued, or in a wave yet to start. */
     get aceDue() {
       const started = sim.phase === 'arrive' ? -1 : sim.waveIndex;
       return queue.some((g) => g.ace) || waves.some((w, i) => i > started && w.some((g) => g.ace));
@@ -1591,6 +1591,7 @@ export function createSim({
         return;
       }
       if (sim.phase !== 'wave') return;
+      if (sim.snare) for (const part of sim.snare.parts) part.alive = false; // a jump trap ends with its claws
       queue.length = 0;
       raze((e) => e.wave === sim.waveIndex);
       compactEnemies();
@@ -1869,12 +1870,8 @@ export function createSim({
    */
   function holdSnare() {
     const snare = sim.snare;
-    snare.parts.forEach((part, i) => {
-      if (part.alive || snare.broken[i]) return;
-      snapClaw(snare, i);
-      emit({ type: 'clawDown', left: snare.broken.filter((b) => !b).length });
-    });
-    if (snare.broken.includes(false)) return false;
+    for (let i = 0; i < snare.parts.length; i++) if (!snare.parts[i].alive && !snare.broken[i]) snapClaw(snare, i);
+    if (snare.whole > 0) return false;
     const pos = tearPoint(snare), normal = new Vector3(0, 0, -1).applyQuaternion(snare.flight.quaternion); // facing as the claws open
     sim.gate = { pos, normal, radius: GATE_RADIUS, hole: false };
     sim.phase = 'gate';
@@ -2730,6 +2727,9 @@ export function createSim({
 
   /** The phases with no fight left for a wing: the gate is open, or you are leaving a leg (on the way down to the surface, or climbing out of it). */
   const CALM = new Set(['gate', 'descend', 'leaving']);
+  const foe = (e) => e.alive && !e.friendly;
+  /** Whether the fight is over: a calm phase, unless a jump trap's gate is open with its fighters still on you. */
+  const calm = () => CALM.has(sim.phase) && !(sim.snare && sim.enemies.some(foe));
 
   /**
    * Each consumable: why a use now would change nothing (`refused`, a reason, or null when it would work), and its
@@ -2770,7 +2770,7 @@ export function createSim({
       use: ({ duration }) => (sim.scan = duration),
     },
     beacon: {
-      refused: () => (sim.wing.some((w) => w.alive && w.beacon) ? 'wing' : CALM.has(sim.phase) ? 'phase' : wingRoom() === 0 ? 'full' : null),
+      refused: () => (sim.wing.some((w) => w.alive && w.beacon) ? 'wing' : calm() ? 'phase' : wingRoom() === 0 ? 'full' : null),
       use({ duration }) {
         if (ship.side === 'bloom') sporeCall(duration); // a Bloom pilot's beacon is a spore call
         else beaconWing(duration);
@@ -2886,10 +2886,10 @@ export function createSim({
     if (a.id === 'tractorclamp') return clampRefusal(a, t, far, t !== null && (anchored(t) || tetherOf(t) !== null)); // a ship a Tether holds is held fast
     if (a.id === 'launchrider') return riderRefusal(a, t, far, t !== null && !rideable(t, sim, null));
     if (a.id === 'wakewreck') return wreckNear(a) ? null : 'none';
-    if (a.id === 'callshoal') return CALM.has(sim.phase) ? 'phase' : null;
+    if (a.id === 'callshoal') return calm() ? 'phase' : null;
     if (a.id === 'regrow') return regrowRefusal(player.dmg);
     if (!CALLS[a.id]) return null;
-    return CALM.has(sim.phase) ? 'phase' : wingRoom() === 0 ? 'wing' : null;
+    return calm() ? 'phase' : wingRoom() === 0 ? 'wing' : null;
   }
 
   /** How many more wingmen the wing has room for (see MAX_WING): a beacon's or a call's, as many as come. */

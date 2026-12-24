@@ -6,7 +6,7 @@ import { createSim } from '../src/sim/world.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { bloomHeld } from '../src/sim/territory.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
-import { CLAW_HULL } from '../src/sim/snare.js';
+import { CLAW_HULL, survivorsOf } from '../src/sim/snare.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { DT, controls } from './simkit.js';
@@ -133,4 +133,29 @@ test('the sector behind a trap leaves out ships as tough as the three claws, so 
     if (seen >= 40) break;
   }
   assert.ok(seen >= 40);
+});
+
+test('a husk and a risen wreck are not fighters you left: the sector takes neither', () => {
+  const ship = (more) => ({ alive: true, role: 'dart', side: 'hegemony', ...more });
+  const left = survivorsOf([ship(), ship({ role: 'husk', side: 'bloom' }), ship({ woken: true }), ship({ friendly: true }), ship({ alive: false })], []);
+  assert.deepEqual(left.map((g) => g.role), ['dart']);
+});
+
+test('the sector steps on with the survivors in it, a Bloom border among them', () => {
+  let flownSectors = 0;
+  for (let seed = 1; seed < 400 && flownSectors < 6; seed++) {
+    for (const { run } of flown(seed, 9)) {
+      if (run.leg !== 'trap' || !run.territory?.sides.includes('bloom')) continue;
+      const trap = simOf(run);
+      trap.invincible = true;
+      for (let t = 0; t < 8; t += DT) trap.step(DT, controls(trap));
+      const next = foldLeg(run, trap, 'space'), sector = simOf(next);
+      sector.invincible = true;
+      for (let t = 0; t < 30; t += DT) sector.step(DT, controls(sector));
+      assert.ok(next.carry.survivors.length > 0 && next.carry.survivors.every((g) => g.role !== 'husk'));
+      flownSectors++;
+      break;
+    }
+  }
+  assert.equal(flownSectors, 6);
 });

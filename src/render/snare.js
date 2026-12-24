@@ -220,13 +220,13 @@ export function createSnareView(sim, root) {
     sync(time, ship) {
       tear.uTime.value = time;
       tear.mesh.visible = !sim.gate; // the gate takes its place (see gate.js)
-      claws.forEach((claw, i) => {
-        const broken = snare.broken[i];
+      for (let i = 0; i < claws.length; i++) {
+        const claw = claws[i], broken = snare.broken[i];
         claw.talon.visible = !broken;
         claw.stub.visible = broken;
         claw.line.visible = !broken && sim.player.alive;
         if (claw.line.visible) stretch(claw.line, end.copy(ship), tips[i]);
-      });
+      }
     },
   };
 }
