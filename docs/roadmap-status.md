@@ -228,6 +228,8 @@ to #254, #256, #259, #261, #263.
 *(Owner: layout A, 60,000 credits, the second improvements after a war won, a run that ends beside your ship breaks a part, your old ship
 fights at ordinary strength)*
 
+**Awaiting the owner**: space events and close calls, spec `2026-12-23-space-events-design.md`, pictures in `docs/mockups/space-events/`; four PRs, close calls first.
+
 | Waiting for the owner | What | The coordinating session's pick |
 |---|---|---|
 | The Bloom's ship, the Grafter (#360) | Spec, two PRs: it steals guns | build as designed |
