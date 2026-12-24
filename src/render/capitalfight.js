@@ -34,7 +34,8 @@ const MUZZLE_GLOW = 24;         // …and a warm glow this wide, a moment longer
 const GLOW_LIFE = 0.22;
 const MUZZLE_FIRE = new THREE.Color(1.8, 0.95, 0.35);
 const IMPACT_SIZE = 5;          // a shell's blast on a hull (effects.explosion)
-const GREAT = 2.2;              // a cruiser's great shot, its flash and its blast, this much bigger than a broadside's (see cruiser.js)
+const GREAT = 2.2;              // a cruiser's great shot, its smoke and its blast, this much bigger than a broadside's (see cruiser.js)…
+const GREAT_FLASH = 1.3;        // …and its flash
 const JOIN = 0.15;              // a shell leaves the muzzle as drawn and is on its lane this share of the way along it…
 const STRAY = 25;               // …if the muzzle is no further than this from the lane: one still swinging on fires from the lane's own end
 export const CORE_GLOW = 100;   // an exposed core's glow, round its core and past the hub it sits in (96 to its corners)…
@@ -149,7 +150,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
     s.shell = shell;
     s.volley = volley;
     s.off.set(0, 0, 0);
-    const far = seen ? shell.from.distanceTo(eyeAt) : 0, flash = farGrow(far, FLASH_FAR) * (volley.great ? GREAT : 1), smoke = farGrow(far, SMOKE_FAR) * (volley.great ? GREAT : 1);
+    const far = seen ? shell.from.distanceTo(eyeAt) : 0, flash = farGrow(far, FLASH_FAR) * (volley.great ? GREAT_FLASH : 1), smoke = farGrow(far, SMOKE_FAR) * (volley.great ? GREAT : 1);
     const battery = shell.gun < 0 ? null : capitals?.batteriesOf(id);
     if (battery) {
       const { guns, mesh } = battery;

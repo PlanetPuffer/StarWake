@@ -15,9 +15,9 @@ const RUN_BACK = 1.6;            // its great barrel runs home this long after a
 const COOL = 0.6;                // a spoiled breech goes dark over this
 const TURN = 5;                  // a lamp swings to its missile this fast (radians a second)
 const BURN_LIFE = 0.2;           // the bright beam that burns a missile stays this long
-const LIT_WIDTH = 0.35, BURN_WIDTH = 1.4; // the beams' widths (units), and the least share of their distance off they are drawn at
-const LIT_FAR = 0.0012, BURN_FAR = 0.004;
-const BEAM = new THREE.Color(0.7, 1.7, 2.6), LIT_SHARE = 0.45;
+const LIT_WIDTH = 0.35, BURN_WIDTH = 0.8; // the beams' widths (units), and the least share of their distance off they are drawn at
+const LIT_FAR = 0.0012, BURN_FAR = 0.002;
+const BEAM = new THREE.Color(0.7, 1.7, 2.6), LIT_SHARE = 0.45, BURN_SHARE = 0.8;
 const MOST = 24;                 // beams drawn at once
 const STREAK = 9, FLASH = 60;    // as it drops out of warp: its streak's width, and its flash
 const SPOIL = 4;                 // the blast in a breech whose shot is spoiled (effects.explosion)
@@ -113,7 +113,7 @@ export function createCruiserFight(sim, root, effects, cruisers) {
     }
     for (const b of burns) {
       if (b.left <= 0) continue;
-      lay(b.from, b.to, BURN_WIDTH, BURN_FAR, b.left / BURN_LIFE);
+      lay(b.from, b.to, BURN_WIDTH, BURN_FAR, (BURN_SHARE * b.left) / BURN_LIFE);
       b.left -= dt;
     }
     beams.count = n;
