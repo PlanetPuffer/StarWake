@@ -516,17 +516,21 @@ the 0.20 aimed for (the capital tab needs the rest of the 0.25). The other numbe
 
 | Pilot | Asked | None | Repairs |
 |---|---|---|---|
-| average | 42 to 62% | 56% | @AVG |
-| weak | 20 to 40% | 30% | @WEAK |
-| strong | 60 to 80% | @S0 | @S1 |
+| average | 42 to 62% | 56% | **71%** |
+| weak | 20 to 40% | 30% | 39% |
+| strong | 60 to 80% | 100% (24 a side) | 100% |
 
-@NOTE
+**The average pilot is over the 62% asked, by 9 points, for three repairs in every battle** (4,910
+credits for three patches in sector 8). What is bought hardly matters: a shield, a fire control and a pair of bays gave
+72%, and three patches of 1% still 66%. The weak pilot stays within. *Pick: leave it, as it is paid for each time.*
+These figures, and the tables above, were taken before the hunting mines (PR #365).
 
 **The crews are stopped more than they finish.** With both squadrons out, the rival's strikers go for a section's shield
 first. Flown by the average scripted pilot, a shield, battery or coolant repair was finished about 1 time in 20, fire
 control 2 in 5, a pair of bays 1 in 4. Standing it at half or all of its hull while they work changed that little (12 battles each).
 
-**The step** (§10): `fleetperf` passes at its limit, unchanged. With nothing under way a repair costs one check for null a step.
+**The step** (§10): no dearer: with every ship bought, 1.76 to 1.88 times the prism's fight against 1.79 to 1.87 on `main`, five runs of each in turn.
+With nothing under way a repair costs one check for null a step.
 
 Rulings, and where it leaves the design:
 
