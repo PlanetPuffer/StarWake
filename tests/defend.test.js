@@ -22,7 +22,6 @@ import { pilot } from './curvekit.js';
 import { phaseLabel, rosterRows } from '../src/ui/hud.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { MARK_BIT, SIDE_MARKS, sidesPresent } from '../src/ui/sidemarks.js';
-import { intensityFor } from '../src/audio/music.js';
 import { arrivalSaid, cardSaid, newsSaid } from './messagekit.js';
 
 const typed = (events, type) => events.filter((e) => e.type === type);
@@ -480,7 +479,6 @@ test('the radar shows the station as a square in its glow, held in at the rim wh
   sim.station.alive = false;
   assert.equal(sidesPresent(sim) & ally, 0, 'and only by it');
   sim.station.alive = true;
-  assert.equal(intensityFor('defend'), 'fight');
 });
 
 test('the roster: a line for the station, its health and the time left', () => {

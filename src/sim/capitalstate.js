@@ -43,6 +43,17 @@ const DECKS_SERVICE = 1.5;
 /** …and with them improved twice, this many. */
 const HALF_SERVICE = 0.5;
 
+/**
+ * How the fleet battle in `sim` stands as it is settled, 'won' or 'lost', else null. Undecided, you are leaving it: that
+ * loses it where your capital's hull bar is further down than the rival's, each as a share of its own. Even or ahead, it
+ * is left undecided, as one is whose capitals are not yet standing. Dying is not leaving, however the bars stand.
+ */
+export function battleEnd(sim) {
+  if (sim.battleOver || !sim.player.alive) return sim.battleOver;
+  const bars = sim.battleStatus(); // null before the sector's first step stands them
+  return bars && bars.ours.hp / bars.ours.max < bars.theirs.hp / bars.theirs.max ? 'lost' : null;
+}
+
 /** The part of the ship that working part `p` of a capital belongs to: the decks have none of their own. */
 export const partOf = (p) => (p.role === BAY ? 'bays' : p.role === ENGINE ? 'engines' : 'defences');
 
@@ -69,14 +80,15 @@ export const AS_BUILT = Object.freeze({ broken: Object.freeze([]), levels: Objec
 export const launchHome = ({ broken, levels }) => ({ broken: [...broken], hit: [], lost: false, levels: { ...levels } });
 
 /**
- * The run's capital `home` after `sim`'s sector: with a fleet battle in it (`battle`) decided, what that left; left
- * undecided, the ship fights on without you (ABANDONED, and what is down). The ship in any other sector is not hurt.
+ * The run's capital `home` after `sim`'s sector: with a fleet battle in it (`battle`) lost, or left while losing it (see
+ * battleEnd), all of it broken and towed home; won, what the battle left; else it fights on without you (ABANDONED, and
+ * what is down). The ship in any other sector is not hurt.
  */
 export function homeAfter(home, battle, sim) {
   if (!home || !battle) return home;
-  const cap = sim.home?.cap ?? null;
-  const left = sim.battleLeft ?? partsIn(ABANDONED, cap ? brokenBy(cap) : []);
-  return { ...home, broken: partsIn(home.broken, left), hit: partsIn(home.hit, left), lost: home.lost || sim.battleOver === 'lost' };
+  const cap = sim.home?.cap ?? null, lost = battleEnd(sim) === 'lost';
+  const left = lost ? CAPITAL_PARTS : sim.battleLeft ?? partsIn(ABANDONED, cap ? brokenBy(cap) : []);
+  return { ...home, broken: partsIn(home.broken, left), hit: partsIn(home.hit, left), lost: home.lost || lost };
 }
 
 /** `home` after a run ends in an uncleared sector beside it: one part still whole breaks, drawn from `rng`. */

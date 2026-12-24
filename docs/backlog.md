@@ -2151,12 +2151,6 @@ it), and add new deferred findings here in the PR that defers them.
 - **A beacon's wing and called fighters** arrive 60 behind you with no look at what is there: the same.
 - Its light stops being worked out while the game is paused, so a pause as you arrive shows the first guess until you go on.
 
-## The sound library (2026-12-24)
-
-- A penetration missile's breach chaining on is never heard: the sim sends every link in one step and `breach`'s `gap`
-  (`src/audio/sounds.js`) drops all but the first call, so the rising pings of `breach(link)` do not play. The library
-  leaves them out for that reason; add their file when this is fixed.
-
 ## Arrows, labels and warnings (hud-warnings)
 
 - The log still measures itself when a line joins or leaves it (`fit` in `src/ui/hud.js`, as it always has), which makes the

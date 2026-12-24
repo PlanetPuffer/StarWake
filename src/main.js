@@ -15,7 +15,7 @@ import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { buildView, createView } from './render/view.js';
-import { JUMP, createJump } from './render/jump.js';
+import { createJump } from './render/jump.js';
 import { warmUp } from './render/warmup.js';
 import { burnerRoar } from './render/burners.js';
 import { burnsAt } from './sim/spaceevents.js';
@@ -28,9 +28,9 @@ import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
 import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
-import { buyBrood, buySeed } from './sim/broodshop.js';
+import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
 import { fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
-import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
+import { advanceRun, bossPool, createRun, endRun, foldLeg, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
@@ -46,11 +46,13 @@ import { createStorage, defaultBacking } from './platform/storage.js';
 import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, writeAll } from './platform/savefmt.js';
 import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
+import { createArrivalEar, createJumpEar } from './audio/arrivals.js';
 import { createAudio } from './audio/audio.js';
+import { createConductor } from './audio/conductor.js';
+import { soundGains, soundPurchase } from './audio/dock.js';
 import { createHearing } from './audio/hearing.js';
 import { tellSeconds } from './audio/tells.js';
 import { SOUND_OF } from './audio/weapons.js';
-import { intensityFor } from './audio/music.js';
 import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
 import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, scoreText, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, incomingMissiles } from './ui/hud.js';
 import { arrivalMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
@@ -63,7 +65,7 @@ import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
 import { pastFor } from './sim/warpast.js';
-import { buyMate, hiresFor, squadronFor } from './sim/squadron.js';
+import { buyMate, hiresFor, mateQuote, squadronFor } from './sim/squadron.js';
 import { routeKey, routeMapView, sectorSpot, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
 import { createSoundSliders } from './ui/soundsliders.js';
@@ -74,10 +76,9 @@ import { createRouteScreen } from './ui/route.js';
 import { createBay } from './ui/bay.js';
 import { createFrameStats, probeText } from './ui/perf.js';
 
-const AFAR = { least: 0.3 }; // a jump in from hyperspace, or what a boss or a capital does, is heard at least this loud however far
+const AFAR = { least: 0.3 }; // a jump away, or what a boss or a capital does, is heard at least this loud however far
 const TELL = { least: 0.5 }; // a creature's warning, at least this
-const FULL = { least: 1 }; // at full however far, from its side: a big attack's warning, a boss or a capital jumping in
-const DROP = { level: 0.6 }; // your own drop out of a jump, beside a boss's
+const FULL = { least: 1 }; // at full however far, from its side: a big attack's warning, a capital breaking up or jumping away
 const SPAWN_AHEAD = 150;
 const RIDER_PREY = 60; // the gunboat Tab+E stages for its rider stands this far beyond it
 const BOSS_AHEAD_DEBUG = 350;
@@ -111,6 +112,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio);
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. */
@@ -284,10 +286,7 @@ function* makeSector(r) {
  */
 function jumpTo(r, from) {
   const torn = from === 'leave' && r.leg === 'trap'; // a jump trap takes you out of the tunnel on the way (see snare.js)
-  if (torn) {
-    from = 'torn';
-    audio.snareTear();
-  }
+  if (torn) from = 'torn';
   setMode('jump');
   pauseOnArrival = false;
   input.requestLock(); // now, while the click counts as the player's asking…
@@ -308,9 +307,8 @@ function arrive(made) {
     return null;
   }
   play();
-  if (sim.snare) audio.inbound(sim.snare.side); // its builder's alarm, as a boss of theirs has
+  if (sim.snare) audio.snared(sim.snare.side); // its lines bite, and its builder's klaxon
   if (sim.opening) return 'fade'; // a fleet battle opens on its own drop out of warp, and is heard doing it
-  audio.arrival(JUMP.drop, false, DROP); // the drop out of the jump, as long as it is seen
   return lessMotion.matches ? 'fade' : 'drop';
 }
 
@@ -326,8 +324,8 @@ function runTimers() {
   for (const t of due) t.fn();
 }
 
-/** `cleared`: the wave was cleared in the same frame, so a kill of yours in it was its last. */
-function route(ev, cleared = false) {
+/** `cleared`: the wave was cleared in the same frame, so a kill of yours in it was its last. `arrivals`: that frame's, as they are heard (see createArrivalEar). */
+function route(ev, cleared, arrivals) {
   if (ev.type !== 'domeHit') hud.show(messageFor(ev, sim)); // its words, in their homes (the dome's once a run, below)
   switch (ev.type) {
     case 'shot':
@@ -350,7 +348,8 @@ function route(ev, cleared = false) {
     case 'kill': if (ev.by === 'player') audio.killed(cleared); break; // its knocks, under its blast
     case 'targetDown': audio.killed(false); break;
     case 'wingDown': case 'freighterLost': case 'convoyLost': case 'shuttleLost': case 'stationLost': case 'nestLost': audio.lost(); break;
-    case 'consumableRefused': case 'abilityRefused': audio.refused(); break;
+    case 'consumableRefused': case 'abilityRefused': case 'bayRefused': audio.refused(); break;
+    case 'allyLaunched': case 'allyDocked': audio.order(heard(ev.pos)); break; // out of its bay, or in
     case 'strikeMark': audio.tell(ev.delay, { level: 0.6 }); break; // your own mortars' mark
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
@@ -363,20 +362,21 @@ function route(ev, cleared = false) {
       passage = null;
       after(SUMMARY_DELAY, finishRun);
       break;
-    case 'waveStart': audio.waveHorn(); break;
     case 'stripped': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break; // a wreck torn apart
-    case 'capitalIn': audio.arrival(CAPITAL_ARRIVAL, true, heard(ev.pos, FULL)); break; // at full, whatever the distance: it is that big
+    case 'spawn': case 'warpIn': case 'capitalIn': case 'bossFuse': { // ships coming in: all at once are heard as one
+      const came = arrivals.get(ev);
+      if (came) audio.arrival(came.kind, came.side, heard(came.pos, came));
+      break;
+    }
+    case 'wingOut': case 'freighterSafe': case 'convoySafe': case 'courierJump': case 'pilotOut': audio.departure('ship', heard(ev.pos, AFAR)); break;
+    case 'fleetOut': audio.departure('ship', heard(ev.pos)); break; // a beaten fleet goes ship by ship: those near you are enough
+    case 'capitalJumpOut': audio.departure('capital', heard(ev.pos, FULL)); break;
     case 'landed': enterBay(); break;
     case 'launch': if (ev.forced) leaveBay(); break; // thrown out by the capital breaking up (see world.js flingOut)
     case 'orderRefunded': run = pay(run, -ev.amount); break; // ships that never left the bay (see bayorders.js)
-    case 'repairDone': audio.repair(); break;
+    case 'repairDone': audio.mend(); break;
     case 'repairLost': case 'repairStopped': run = pay(run, -ev.amount); break; // work never done (see battlerepairs.js)
     case 'bayClear': leaveBay(); break; // its clock ran out (see landing.js BAY_TIME): launched as Launch does, a refit kept
-    case 'warpIn': { // a boss, an elite or an ally jumping in
-      const boss = ev.id === sim.boss?.id;
-      audio.arrival(undefined, boss, heard(ev.pos, boss ? FULL : AFAR));
-      break;
-    }
     case 'capitalCrippled': audio.explosion(3, heard(ev.pos)); break;
     case 'finisherOpen': audio.stand(sim.capitals.find((c) => c.id === ev.id)?.side); break; // its core laid open
     case 'ringTorn': audio.explosion(2, heard(ev.pos)); break;
@@ -393,7 +393,6 @@ function route(ev, cleared = false) {
     case 'capitalBlast': audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); break; // ten of them: none turns the rest down (capitalBreaks does)
     case 'capitalBreak': audio.capitalBreaks(heard(ev.sections[0].position, FULL)); break; // she comes apart
     case 'shellStrike': audio.explosion(1.5); break; // a capital's shell, passing you: on you, so in the middle
-    case 'capitalJumpOut': audio.warp(heard(ev.pos, FULL)); break;
     case 'bossWarning': audio.inbound(ev.side); break;
     case 'lastStand': audio.stand(ev.side); break;
     case 'bossSeal': audio.bossSeal(heard(ev.pos, AFAR)); break; // its hull takes nothing for a while: the bar says SEALED and for how long
@@ -404,7 +403,6 @@ function route(ev, cleared = false) {
       if (ev.friendly) break; // your fleet's own Aegis taking aim is no warning of yours
       audio.tell(tellSeconds(ev, sim.enemies.find((e) => e.id === ev.id)), heard(ev.pos, FULL)); break;
     case 'bossShatter': audio.explosion(2, heard(ev.pos)); break;
-    case 'bossFuse': audio.arrival(undefined, true, heard(ev.pos, FULL)); break; // as a boss jumping in is heard
     case 'debrisFling': audio.droneLaunch(heard(ev.pos, AFAR)); break; // a piece of its debris leaves its orbit
     case 'debrisBreak': case 'hulkCrush': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
     case 'spew': audio.flak(0, heard(ev.pos, AFAR)); break; // an Ironmaw's shrapnel
@@ -452,7 +450,7 @@ function route(ev, cleared = false) {
     case 'domeBack': audio.hit('shield', null, heard(ev.center)); break;
     case 'domeDown': if (!ev.broken) audio.explosion(1.2, heard(ev.center)); break; // a broken one is already gone
     case 'objectiveDone': audio.gateChime(); break;
-    case 'dropship': audio.waveHorn(); break;
+    case 'dropship': audio.dropship(); break;
     case 'nestBurning': audio.sacTell(0.8, heard(ev.pos, TELL)); break;
     case 'groundLost': audio.lost(); break;
     case 'atmosphere':
@@ -467,7 +465,6 @@ function route(ev, cleared = false) {
       break;
     case 'gateOpen': audio.gateChime(); break;
     case 'warp':
-      audio.warp(); // the pull into the tunnel lasts JUMP.enter (see render/jump.js)
       if (sim.snare) leaveTrap();
       else enterRoute();
       break;
@@ -537,21 +534,23 @@ function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
   if (dt > 0 && mode !== 'route') fps += (1 / dt - fps) * 0.08; // the route's own pace is not the flight's
   jump.update(dt);
+  hearJump(jump.phase, sim.opening !== null);
   const wash = passage === null ? 0 : entryLevel(passage);
   const events = view.frame(dt, alpha, aim.quaternion, wash, jump.look, input.fire || input.secondary || lessMotion.matches);
   if (mode === 'route') routeScreen.update(dt);
-  const cleared = events.some((e) => e.type === 'waveClear');
-  for (const ev of events) route(ev, cleared);
+  const cleared = events.some((e) => e.type === 'waveClear'), arrivals = hearArrivals(events, sim);
+  for (const ev of events) route(ev, cleared, arrivals);
   runTimers();
   const p = sim.player;
   const boosting = p.alive && p.flight.boosting;
   if (boosting !== wasBoosting) audio.boost(boosting);
   wasBoosting = boosting;
-  audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) : 0, boosting);
+  const { cover } = jump.look; // the tunnel shuts your engines out with the sector
+  audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) * (1 - cover) : 0, boosting && cover < 0.5);
   audio.setWind(sim.terrain && p.alive ? Math.max(Math.min(1, p.flight.velocity.length() / sim.playerParams.boostSpeed), gustStrength(sim.hazards)) : 0); // its gusts rise on the same wind
   audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);
   audio.setFlare(mode === 'playing' && p.alive && burnsAt(sim.space, p.flight.position));
-  audio.setIntensity(intensityFor(sim.phase));
+  conduct(events, sim);
   const sec = p.alive ? p.secondaries[p.selected] : null;
   const charge = chargeState(sec);
   audio.setCharge(charge ? charge.charge + charge.over : 0, gunLevel('lance'));
@@ -626,10 +625,10 @@ function releaseControls() {
   sim.cancelHolds();
 }
 
-function stopPlaying() {
+function stopPlaying(hush = audio.suspend) {
   loop.setPaused(true);
   releaseControls();
-  audio.suspend();
+  hush();
 }
 
 /** Pause, in flight or aboard (the bay panel, or the dock over it, closes under the pause screen; Resume opens the bay panel again). */
@@ -640,7 +639,7 @@ function pause() {
   if (dock.isOpen) dock.close();
   setMode('paused');
   stopPlaying();
-  screens.showPause(sim.seed);
+  screens.showPause(sim.seed, leavingLoses(run, sim));
   if (document.pointerLockElement) document.exitPointerLock(); // Esc lets go of it itself; a rebound pause key does not
 }
 
@@ -695,7 +694,7 @@ function repairInBay() {
   if (!r.ok) return;
   run = r.run;
   sim.player.dmg.hull = r.hull;
-  audio.repair();
+  audio.mend();
   bay.update(bayModel(run, sim, progress));
 }
 
@@ -704,7 +703,7 @@ function rearmInBay() {
   const r = rearmAboard(run, sim, progress);
   if (!r.ok || !sim.rearm(r.consumables)) return;
   run = r.run;
-  audio.pickup('consumable');
+  audio.arm();
   bay.update(bayModel(run, sim, progress));
 }
 
@@ -716,7 +715,7 @@ function sendInBay(id, way, who) {
   const r = orderAboard(run, sim, progress, id, way, who);
   if (!r.ok) return;
   run = r.run;
-  audio.pickup('consumable');
+  audio.order();
   redrawBay();
 }
 
@@ -725,7 +724,7 @@ function mendInBay(id) {
   const r = mendAboard(run, sim, progress, id);
   if (!r.ok) return;
   run = r.run;
-  audio.repair();
+  audio.mend();
   redrawBay();
 }
 
@@ -734,7 +733,7 @@ function fetchInBay(id) {
   const r = fetchAboard(run, sim, progress, id);
   if (!r.ok) return;
   run = r.run;
-  audio.pickup('consumable');
+  audio.order();
   redrawBay();
 }
 
@@ -757,7 +756,7 @@ function hurryInBay() {
   const r = hurryAboard(run, sim, progress);
   if (!r.ok || !sim.hurryCrews()) return;
   run = r.run;
-  audio.repair();
+  audio.mend();
   redrawBay();
 }
 
@@ -795,7 +794,7 @@ function swapInBay(id) {
   if (!r.ok || !sim.changeShip(r.ship, r.loadout, r.consumables)) return;
   run = r.run;
   hud.show(swapMessage(id));
-  audio.repair();
+  audio.shipBought();
   bay.update(bayModel(run, sim, progress));
 }
 
@@ -853,7 +852,7 @@ function finishRun() {
   saveProgress();
   storage.set('lastRun', r.summary);
   autosave();
-  if (mode === 'playing' || mode === 'aboard' || mode === 'route' || mode === 'jump') stopPlaying();
+  if (mode === 'playing' || mode === 'aboard' || mode === 'route' || mode === 'jump') stopPlaying(audio.finish);
   jump.drop((made) => made.view.dispose()); // pagehide can come during a jump: the sector it was off to is never reached
   routeScreen.hide(); // …and on the route screen
   panel.close(); // pagehide can come with the tuning panel or the dock open
@@ -861,6 +860,7 @@ function finishRun() {
   bay.close();
   setMode('summary');
   screens.showSummary(r.summary);
+  soundGains(audio, r.summary);
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
@@ -887,7 +887,7 @@ function buyInWarp(id) {
   if (!r.ok) return;
   run = r.run;
   sim.player.consumables = r.consumables;
-  audio.pickup('consumable');
+  audio.buy();
   routeScreen.setShop(warpShop(run, sim, progress));
 }
 
@@ -1245,12 +1245,15 @@ const DEBUG_COMMANDS = {
   probe: toggleProbe,
 };
 
+/** What was pressed cannot be had. */
+const soundRefused = () => audio.refused();
+
 const bay = createBay(document.getElementById('landing-bay'), {
   onRepair: repairInBay, onRearm: rearmInBay, onLoadout: openBayLoadout, onSwap: swapInBay,
-  onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onMend: mendInBay, onFetch: fetchInBay, onLaunch: launchFromBay,
+  onRefused: soundRefused, onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onMend: mendInBay, onFetch: fetchInBay, onLaunch: launchFromBay,
 });
 
-const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp });
+const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp, onRefused: soundRefused });
 
 const screens = createScreens(document.getElementById('screen'), {
   onStart: () => openHangar(),
@@ -1289,10 +1292,12 @@ const dock = createDock(document.getElementById('dock'), {
   tuning,
   saves,
   rate,
+  onRefused: soundRefused,
   onBuy(purchase) {
     const r = purchase.kind === 'seed' ? buySeed(progress, purchase.id) : buy(progress, purchase);
     if (!r.ok) return;
     progress = r.progress;
+    soundPurchase(audio, purchase, progress);
     saveProgress();
     saveLoadouts();
     dock.refresh(progress, loadouts);
@@ -1300,6 +1305,7 @@ const dock = createDock(document.getElementById('dock'), {
   },
   onChooseShip(id) {
     progress = chooseShip(progress, id);
+    audio.fit();
     saveProgress();
     dock.refresh(progress, loadouts);
     showBackdrop(); // the ship behind the dock is the one you fly
@@ -1310,6 +1316,7 @@ const dock = createDock(document.getElementById('dock'), {
   },
   onChoosePerk(ship, rank, choice) {
     progress = choosePerk(progress, ship, rank, choice);
+    audio.fit();
     saveProgress();
     dock.refresh(progress, loadouts);
   },
@@ -1317,13 +1324,16 @@ const dock = createDock(document.getElementById('dock'), {
     const slots = shipStats(progress).perks.squadSlots;
     if (progress.side === 'bloom') progress = { ...progress, brood: togglePick(broodOf(progress), id, slots) };
     else progress = { ...progress, war: { ...progress.war, campaign: toggleMate(progress.war.campaign, progress.side, id, slots) } };
+    audio.fit();
     saveProgress();
     dock.refresh(progress, loadouts);
   },
   onBuyMate(id, track) { // a squadron upgrade for a pilot of your side: between runs only, as the Shop
     if (liveRun()) return;
-    const r = progress.side === 'bloom' ? buyBrood(progress, id, track) : buyMate(progress, id, track);
+    const bloom = progress.side === 'bloom', { next } = (bloom ? broodQuote : mateQuote)(progress, id, track);
+    const r = (bloom ? buyBrood : buyMate)(progress, id, track);
     if (!r.ok) return;
+    audio.levelUp(next);
     progress = r.progress;
     saveProgress();
     dock.refresh(progress, loadouts);
@@ -1333,6 +1343,7 @@ const dock = createDock(document.getElementById('dock'), {
     const r = fixCapital(progress, part);
     if (!r.ok) return;
     progress = r.progress;
+    audio.mend();
     saveProgress();
     dock.refresh(progress, loadouts);
   },
@@ -1341,10 +1352,12 @@ const dock = createDock(document.getElementById('dock'), {
     const r = improveCapital(progress, part);
     if (!r.ok) return;
     progress = r.progress;
+    soundPurchase(audio, { kind: 'part', id: part }, progress);
     saveProgress();
     dock.refresh(progress, loadouts);
   },
   onLoadout(next) {
+    audio.fit();
     if (landed()) refitInBay(next);
     else if (liveRun()) run = { ...run, loadouts: { ...run.loadouts, [run.ship]: next } }; // the run's own; it waits for the next sector
     else {
@@ -1423,7 +1436,7 @@ window.addEventListener('keydown', (e) => {
     if (mode === 'tuning') {
       panel.close();
       setMode('paused');
-      screens.showPause(sim.seed);
+      screens.showPause(sim.seed, leavingLoses(run, sim));
     } else pause();
     return;
   }

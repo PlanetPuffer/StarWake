@@ -73,7 +73,7 @@ test('aboard, and in the dock, every button has its own place and takes a click,
         document.body.dataset.mode = 'aboard';
         const root = document.getElementById('landing-bay');
         const noop = () => {};
-        const bay = Bay.createBay(root, { onRepair: noop, onRearm: noop, onLoadout: noop, onSwap: noop, onCall: noop, onStay: noop, onCallHurt: noop, onHurry: noop, onLaunch: noop });
+        const bay = Bay.createBay(root, { onRepair: noop, onRearm: noop, onLoadout: noop, onSwap: noop, onCall: noop, onStay: noop, onCallHurt: noop, onHurry: noop, onLaunch: noop, onRefused: noop });
         bay.open(model);
         root.querySelector('[data-act="ships"]').click();
         const body = root.querySelector('.bay-body');
