@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { get, specOf } from '../src/render/kitbuild.js';
 
 // Enough of a 2D canvas for the engine glow texture (see preview.test.js); there is no WebGL in node.
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
@@ -193,7 +194,7 @@ test('an EMP wind-up called off (the elite stunned) takes its ring with it', () 
 function spy(mesh, name) {
   const calls = [];
   const real = mesh.userData[name];
-  mesh.userData[name] = (...args) => { calls.push(args); return real(...args); };
+  mesh.userData[name] = (...args) => { calls.push(args.map((a) => (a?.constructor === Object ? { ...a } : a))); return real(...args); }; // as they were: a frame's `asked` is one object for every ship
   return calls;
 }
 
@@ -418,13 +419,14 @@ test('every engined ship’s flame is read against its own flight: it grows with
   const sim = arena();
   const root = new THREE.Group();
   const actors = createActors(sim, root);
+  for (const read = actors.read('high'); !read.next().done;); // its ship built, as in the jump
   const [dart] = sim.spawnGroup('dart', new THREE.Vector3(0, 0, -200), 1);
   frame(actors, DT);
-  // A kit ship (yours) burns by a dial on its one flame mesh; every other by its flame meshes' scale.
-  const flame = (ship) => actors.meshOf(ship).getObjectByName('flame');
+  // A kit ship (yours, and every common raider) burns by a dial on its one flame mesh; every other by its flame meshes' scale.
+  const flame = (ship) => actors.meshOf(ship).getObjectsByProperty('name', 'flame').find((o) => o.parent.visible); // of the version shown
   const flameOf = (ship) => flame(ship).material.uniforms?.uLong.value ?? flame(ship).scale.z;
   const sizeOf = (ship) => {
-    const drawn = actors.meshOf(ship).userData.kit ? 1.13 : flame(ship).scale.x / 0.65; // the Wayfarer's engine, as its hull gives it
+    const drawn = actors.meshOf(ship).userData.kit ? get(specOf(ship.plan, ship.side), true).flame : flame(ship).scale.x / 0.65;
     return flameOf(ship) / drawn / (ship.radius / 2.7) ** 0.2;
   };
   for (const ship of [sim.player, dart]) {

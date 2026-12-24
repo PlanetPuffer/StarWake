@@ -260,7 +260,7 @@ The owner was told that the rival's capital comes back at full strength, showing
 8. "I like repair drones. Launch rails sure. Salvage tug sure, but it has to be small - ensure there are actually wrecks for it to
    collect. Can also upgrade so it sends out flares to preemptively detonate missiles." The design is the next section.
 
-# A third improvement for each part (designed 2026-12-24; drawn, not built)
+# A third improvement for each part (designed 2026-12-24; built, see PR 5)
 
 *(Proposal)* **Each part gets a third improvement, 10,000**, open after a war won as the second is. The whole ship then costs
 **100,000**, not 60,000. New parts would each need a way to be broken, a price to fix and a place in what a battle breaks; a third
@@ -299,7 +299,7 @@ average scripted pilot, five minutes at most. "Near" is within 900 of the ship. 
 - **It takes nothing from anyone.** No ship a player flies uses wrecks: the Grafter tears guns off hurt enemies, and the Mattock carries
   missiles. The enemy's Reaver and Scavenger and the Bloom's waking do, and the tug leaves any wreck one of them is at. It leaves the
   drifting satellites too, which are yours to shoot.
-- **Pay** is set in the build, small beside what the sector pays.
+- **Pay** is set in the build, small beside what the sector pays: about a tenth of it, never over a fifth.
 
 # Built
 
@@ -462,3 +462,27 @@ often the ship comes is as built for everyone. **A save that bought engine level
 
 **Not checked**: any of it in motion, by a person; what it costs a real graphics card; whether 5,000 and 10,000 feel fair; a real
 screen reader.
+
+## PR 5, a third improvement for each part (2026-12-24)
+Row 5 of §10. The rules are in files of their own, `src/sim/capitalflares.js`, `menddrones.js` and `salvagetug.js`, run by
+`capitalcrew.js`; `src/gen/shipkit/crew.js` has the shapes, `src/render/capitalguards.js` draws them and `src/render/capitalcrew.js`
+adds their light. The third price is a number of its own, `IMPROVE_PRICES[2]` in `capitalstate.js`.
+
+**Rulings while building**
+- **Launch rails**: your ship's boost speed, straight off the deck, where a launch without them is 110. Not when the bay throws you out.
+- **Few lights** (the owner). The rails are dark metal with seven small lamps each, which shine only as you launch, running out ahead of you.
+  The lamps along the landing decks and their walls, from PR 2, burned a whole bay mouth yellow on the Hegemony: they are thinner and dimmer, on both ships.
+- **Flares** go out when three or more missiles are on their way to the ship and one is within 220 of its mark: six, four times a battle, at least 25 s
+  apart. Each burns 2.5 s and sets off one missile that passes within 16. Missiles alone: there is no torpedo in the game.
+- **Drones** set out 8 s after a gun or a bay breaks, from the nearest bay. All three mend a part in 45 s, two in 68, one in 135; the nearest
+  broken part is next. From a ring of the Compact's ship to its spine they hop. A shell that lands within 45 of one ends it. A part
+  a paid crew is on is theirs.
+- **The tug** takes only the pieces that wait for it. This is less than the design, which had it take big wrecks first: those are what the Reaver,
+  the Scavenger and the Bloom live on, and with the pieces it is seldom idle. A big ship leaves it a piece too. Nothing hurts it, and it falls with the ship.
+- **A small fighter's piece is drawn up to twice its size**, or it could not be seen in the claws.
+- **Pay**: 30 credits a wreck, and never more in a sector than a fifth of what the sector has paid by itself so far.
+- **The comms** say the first flares, the first part mended, the last drone lost and the first wreck home. Later wrecks show as a chip does.
+
+@CREWMEASURED@
+
+**Not checked**: any of it in motion, by a person; what it costs a real graphics card; whether 10,000 more a part feels fair.

@@ -10,6 +10,7 @@ const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addE
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const { createActors } = await import('../src/render/actors.js');
+const { buildSlices, pending, wantRaiders } = await import('../src/render/kitbuild.js');
 const { MAX_FALLEN } = await import('../src/render/fallen.js');
 const { forwardOf } = await import('../src/sim/flight.js');
 const { HULK_FADE } = await import('../src/sim/wreck.js');
@@ -23,6 +24,8 @@ function drawn() {
   const sim = battleSector({ seed: 3, side: 'compact', rival: 'hegemony' });
   launched(sim);
   fly(sim, 5);
+  wantRaiders(['dart', 'frigate', 'gunboat'].map((role) => ({ role })), sim.raiders); // built, as they are in the jump
+  while (pending() > 0) buildSlices(100);
   const root = new Group(), actors = createActors(sim, root);
   let time = 0;
   const draw = (s) => { for (let t = 0; t < s; t += 1 / 30) actors.sync(1 / 30, 1, (time += 1 / 30)); };

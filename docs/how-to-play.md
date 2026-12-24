@@ -81,7 +81,9 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   unaligned) is the Bloom's own space: more bodies, in clumps, its skimmers,
   fusions and creatures. You are never made to fly one (some other card is
   always offered), its card says it is dangerous, and it pays half again on the
-  clear bonus, a capital ship's pay and your standing. From sector 2 about one sector in four (three in five in
+  clear bonus, a capital ship's pay and your standing. Flying for a navy, from
+  sector 8 each one without a planet is a raid on the Bloom's capital ship, the
+  **Hive-ark**, and its card says so. From sector 2 about one sector in four (three in five in
   open space) has a **rogue
   raid**: four rogues warp in mid-sector and go for everyone. Every rogue you
   or your wing shoot down pays a small bounty, shown by the red rings on its
@@ -290,13 +292,14 @@ does the lot. Bays, defences and engines left broken start your next fleet battl
 mend one part for free after a run that clears two sectors, but not one hit in that run. A battle lost breaks all four, and
 the ship does not come back in that run. The Bloom's Hive-ark heals itself.
 
-Each part can also be improved, twice and for good, from the same tab: 5,000 credits, then 10,000 once you have won a war
-for that side. Bays: ships taken aboard are ready in 4 seconds, not 9; then a further order costs no more than the first,
-and a battle takes a fourth. Defences: two shield plates stand out toward the enemy's capital and stop its fire until they break;
-then two gun platforms stand by it and fire on enemies that come near. Engines: its guns, shields, bays and engines have a tenth more hit points in a
-battle; then it throws decoys that draw bombers off, three times a battle. Your own shots stop on the plates and
+Each part can also be improved, three times and for good, from the same tab: 5,000 credits, then 10,000 twice more once you
+have won a war for that side. Bays: ships taken aboard are ready in 4 seconds, not 9; then a further order costs no more than the first,
+and a battle takes a fourth; then you launch at full speed with a full boost gauge. Defences: two shield plates stand out toward the enemy's capital and stop its fire until they break;
+then two gun platforms stand by it and fire on enemies that come near; then it throws flares that blow up missiles on their way in, four times a battle. Engines: its guns, shields, bays and engines have a tenth more hit points in a
+battle; then it throws decoys that draw bombers off, three times a battle; then three small drones crawl over it and mend one broken gun or bay at a time, back
+to half its hull. They can be shot, and are back at the next battle. Your own shots stop on the plates and
 platforms, and do them no harm. Decks: pilots shot down where it flies always live, and miss one run at most; then
-repair and rearm aboard cost half. An improvement sleeps while its part is broken. Each navy's ship has its own.
+repair and rearm aboard cost half; then a small tug brings wrecks near the ship home for credits. An improvement sleeps while its part is broken. Each navy's ship has its own.
 
 Each sector is one of five environments, picked from its seed: an asteroid
 belt, a ringed giant, a star corona, a nebula or a wreck field. The status line

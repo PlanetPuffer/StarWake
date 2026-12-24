@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { stubCanvas } from './kithull.js';
+import { anyState, carried } from './kitpose.js';
 import { createRng } from '../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { createMoves, restState } from '../src/gen/shipkit/motion.js';
@@ -87,26 +88,6 @@ test('each kit ship is two draws, inside its triangle budgets with the heaviest 
     assert.equal(meshes, 2, design);
   }
 });
-
-const _turn = new THREE.Quaternion();
-/** Where the shader (render/kitmoves.js `carry`) takes `p` on part `k`, the parts stood by `u`. */
-function carried(u, p, k) {
-  for (; k >= 0; k = u.uAt.value[k].w) {
-    const at = u.uAt.value[k], slide = u.uSlide.value[k];
-    p.sub(at);
-    const wide = 1 + slide.w * Math.max(0, p.z);
-    p.x *= wide;
-    p.y *= wide;
-    p.add(slide).applyQuaternion(_turn.copy(u.uTurn.value[k])).add(at);
-  }
-  return p;
-}
-
-/** A state of a ship's motion drawn by `rng`: all over (`ends` false), or each stick and dial at one end. */
-function anyState(rng, ends) {
-  const way = () => (ends ? rng.pick([-1, 1]) : rng.range(-1, 1)), dial = () => (ends ? rng.pick([0, 1]) : rng.range(0, 1));
-  return { ...restState(), pitch: way(), yaw: way(), roll: way(), speed: dial(), boost: dial(), brake: dial(), act: dial(), hurt: dial() };
-}
 
 test('a kit ship, weapons, shield, modules and growth and all, stays inside its sphere, however its parts stand', () => {
   const rng = createRng(5);

@@ -1,12 +1,10 @@
-// The enemy ships, redrawn (docs/superpowers/specs/2026-12-23-enemy-looks-design.md) with the ships' kit
-// (../ship-looks/kit.js). Each is `DRAW[role](k, side)`, at the middle of its ROLE_RADIUS, its muzzles where the sim has
-// them today. A role is told by its outline; a builder by how it is put together:
-// the Compact turns and tapers (round bells, blades, hoops), the Hegemony cuts slabs (square bells, lapped armour, forks),
-// a rogue bolts what it found to a frame (girders, one of each, nothing matching left to right).
-// `state.act`: how near it is to attacking, 0 to 1 (its tell). A part with a `name` can be shot off.
-
-import { accentBand, ball, mine, hoop, truss, spar, wanted, engine, turret } from './builders.js';
-import { ODD } from './odd.js';
+// The common fighters the raiders fly (docs/superpowers/specs/2026-12-23-enemy-looks-design.md), drawn with the ships' kit
+// (kit.js): each role as each of its three builders makes it, at the middle of its ROLE_RADIUS. A role is told by its
+// outline; a builder by how it is put together: the Compact turns and tapers (round bells, blades, hoops), the Hegemony
+// cuts slabs (square bells, lapped armour, forks), a rogue bolts what it found to a frame (girders, one of each, nothing
+// matching left to right). `state.act` is how near it is to attacking, 0 to 1 (its tell: render/raidertells.js). A part
+// with a `name` can come off.
+import { accentBand, ball, bounty, engine, hoop, mine, spar, truss, turret, wanted } from './raiderparts.js';
 
 // ---------- the dart: a small arrowhead ----------
 // Its wings stand out wide as it breaks off and lie back along it as it comes at you.
@@ -44,7 +42,7 @@ function dart(k, side) {
     k.hull([[-1.9, 0.05, 0.04, 0.06], [-1.7, 0.13, 0.1, 0.12], [-1.1, 0.17, 0.14, 0.13]], { section: 'block', paint: 'patch', ends: ['dark', 'dark'] });
     k.box([0.18, 0.07, 0.05], [0, 0.05, -1.72], { paint: 'lamp', cut: 0 });
     truss(k, [0, 0], -1.15, -0.1, 0.13, { bars: 4, t: 0.025, n: 3 });
-    wanted(k, h, [[0.15, 0.07], [0.3, 0.07]], 0.62);
+    wanted(k, h, [[0.15, 0.07], [0.3, 0.07]], 0.62, 0.17);
     k.move([0.25, 0, 0.35], fold, () => k.wing([[0.22, 0, -0.1, 0.95, 0.09], [1.2, -0.2, 0.85, 1.25, 0.05], [1.42, -0.25, 1.15, 1.35, 0.03]], { both: false, paint: (i) => (i ? 'dark' : 'patch') }), { far: true });
     k.move([-0.25, 0, 0.35], (s) => ({ turn: [0.25 * s.roll, -0.3 + 0.55 * s.act, 0] }), () => {
       k.sheet([[-0.25, 0.1], [-1.25, 0.75], [-1.25, 1.15], [-0.25, 0.95]], -0.02, 0.07, { paint: 'body', edge: 'dark' });
@@ -106,7 +104,7 @@ function strafer(k, side) {
     k.box([0.5, 0.12, 0.08], [0, 0.16, -1.58], { paint: 'lamp', rot: [0.5, 0, 0] });
     const e = k.hull([[0.35, 0.36, 0.36, 0.36], [0.55, 0.46, 0.46, 0.46], [1.5, 0.44, 0.44, 0.44]], { section: 'facet', ends: ['dark', 'dark'] });
     truss(k, [0, 0], -0.2, 0.45, 0.28, { bars: 4, t: 0.05, n: 1 });
-    wanted(k, e, [[0.66, 0.09], [0.84, 0.09]], 1.16);
+    wanted(k, e, [[0.66, 0.09], [0.84, 0.09]], 1.08, 0.15);
     for (const s of [1, -1]) spar(k, [0.3 * s, 0.05, 0.15], [2.75 * s, 0, 0.25], 0.32, 0.05, { n: 5 });
     k.sheet([[0.5, -0.2], [1.5, -0.12], [1.5, 0.6], [0.5, 0.5]], 0.08, 0.05, { paint: 'body', edge: 'dark' });
     k.sheet([[-1.3, -0.15], [-2.3, -0.08], [-2.3, 0.55], [-1.3, 0.55]], 0.08, 0.05, { paint: 'patch', edge: 'dark' });
@@ -143,7 +141,7 @@ function rammer(k, side) {
     }, { far: true });
     engine(k, [0.27, 0, 1.68], 0.27, 0.27, 0.8, { long: 1.2 });
   } else if (side === 'hegemony') {
-    // A pair of jaws like an anvil, a bronze edge on each, standing open until it closes on you.
+    // A pair of jaws like an anvil, an edge of trim on each, standing open until it closes on you.
     const core = k.hull([[-1.0, 0.7, 0.4, 0.4], [0.2, 0.8, 0.5, 0.48], [1.05, 0.68, 0.4, 0.4]], { section: 'belt', paint: (z, s) => (s > 4 ? 'dark' : 'body'), ends: ['lamp', 'dark'] });
     for (const up of [1, -1]) k.move([0, up * 0.42, -0.1], (s) => ({ turn: [up * 0.26 * (1 - s.act), 0, 0] }), () => {
       const t = (a, b) => (up > 0 ? [a, b] : [b, a]);
@@ -157,7 +155,7 @@ function rammer(k, side) {
   } else {
     // A tug pushing a slab of somebody's hull with spikes welded on, on two pistons.
     const h = k.hull([[-0.1, 0.42, 0.4, 0.4], [0.2, 0.52, 0.5, 0.46], [1.05, 0.42, 0.4, 0.4]], { section: 'block', ends: ['lamp', 'dark'] });
-    wanted(k, h, [[0.3, 0.08], [0.46, 0.08]], 0.72);
+    wanted(k, h, [[0.3, 0.08], [0.46, 0.08]], 0.66, 0.13);
     k.box([0.3, 0.26, 0.42], [-0.3, 0.58, 0.45], { both: false, paint: 'patch' });
     k.rod([0.34, 0.0, 0.1], [0.34, 0.0, -0.7], 0.11, { paint: 'dark', both: true });
     k.move([0, 0, -0.8], (s) => ({ slide: [0, 0, 0.36 * (1 - s.act)] }), () => {
@@ -192,7 +190,7 @@ function sniper(k, side) {
     k.move([0.2, 0, 0.7], (s) => ({ turn: [0, 0.95 * (1 - s.act), 0] }), () => k.wing([[0.2, 0, 0.55, 1.05, 0.07], [0.95, 0, 0.75, 1.0, 0.03]], { paint: 'accent' }), { far: true });
     engine(k, [0, 0, 1.95], 0.25, 0.25, 1.2, { long: 1.3 });
   } else if (side === 'hegemony') {
-    k.move([0, y, 0], runs, () => { // two rails, bronze clamps, the charge in the slot between them
+    k.move([0, y, 0], runs, () => { // two rails, clamps in its trim, the charge in the slot between them
       for (const dy of [0.15, -0.15]) k.box([0.17, 0.13, 3.2], [0, y + dy, -1.28], { cut: 0.03, paint: 'metal' });
       k.box([0.06, 0.12, 2.9], [0, y, -1.3], { paint: 'lamp', cut: 0 });
       for (const z of [-2.55, -1.85, -1.15]) k.box([0.3, 0.5, 0.17], [0, y, z], { paint: 'accent', cut: 0.04 });
@@ -215,9 +213,9 @@ function sniper(k, side) {
       k.box([0.44, 0.1, 0.1], [0, y, -2.66], { paint: 'lamp', cut: 0 });
       for (const z of [-1.9, -1.7]) k.drum([0, y], [[z, 0.15, 0.15, 'accent'], [z, 0.175, 0.175, 'accent'], [z + 0.1, 0.175, 0.175, 'accent'], [z + 0.1, 0.15, 0.15]], { seg: 9 });
     }, { far: true });
-    truss(k, [0, y], -1.0, 1.4, 0.3, { bars: 4, t: 0.045, n: 4 });
+    truss(k, [0, y], -1.0, 1.4, 0.3, { bars: 4, t: 0.045, n: 3 });
     const cab = k.hull([[-0.35, 0.16, 0.06, 0.2, -0.52, 0.1], [0.0, 0.24, 0.26, 0.26, -0.52, 0.1], [0.9, 0.24, 0.26, 0.26, -0.52, 0.1]], { section: 'block', paint: 'patch', ends: ['dark', 'dark'] });
-    k.plate(cab, [0.45, 0.54], [-9, 9], { rise: 0.02, paint: 'flesh' });
+    bounty(k, cab, 0.4, 0.16, { rise: 0.02 });
     k.box([0.26, 0.1, 0.05], [-0.52, 0.22, -0.24], { paint: 'lamp', both: false, rot: [0.5, 0, 0] });
     k.hull([[0.1, 0.1, 0.1, 0.1, 0.48, -0.15], [0.25, 0.21, 0.21, 0.21, 0.48, -0.15], [1.15, 0.21, 0.21, 0.21, 0.48, -0.15], [1.3, 0.1, 0.1, 0.1, 0.48, -0.15]], { section: 'round', paint: (z) => (z < 0.5 ? 'body' : 'dark') });
     k.fin([[0, 0], [1.5, 0.35], [1.5, 0.75], [0, 0.95]], 0.06, [0.05, 0.0, 0.5], 0.12, { both: false, paint: 'patch', edge: 'dark' });
@@ -270,7 +268,7 @@ function minelayer(k, side) {
     const h = k.hull([[-2.9, 0.24, 0.1, 0.24, -0.35, 0], [-2.4, 0.5, 0.42, 0.4, -0.35, 0], [-1.3, 0.54, 0.46, 0.42, -0.35, 0], [-1.0, 0.4, 0.34, 0.34, -0.35, 0]], { section: 'block', paint: 'patch', ends: ['dark', 'dark'] });
     k.box([0.6, 0.13, 0.08], [-0.35, 0.2, -2.74], { paint: 'lamp', both: false, rot: [0.5, 0, 0] });
     const e = k.hull([[0.1, 0.42, 0.42, 0.42, -0.6, 0], [0.4, 0.58, 0.58, 0.58, -0.6, 0], [1.7, 0.52, 0.52, 0.52, -0.6, 0]], { section: 'facet', ends: ['dark', 'dark'] });
-    wanted(k, e, [[0.5, 0.11], [0.72, 0.11]], 1.2);
+    wanted(k, e, [[0.5, 0.11], [0.72, 0.11]], 1.1, 0.2);
     k.hull([[-0.9, 0.12, 0.12, 0.12, -1.35, -0.1], [-0.7, 0.3, 0.3, 0.3, -1.35, -0.1], [0.9, 0.3, 0.3, 0.3, -1.35, -0.1], [1.1, 0.12, 0.12, 0.12, -1.35, -0.1]], { section: 'round', paint: (z) => (z < 0 ? 'body' : 'dark') });
     k.move([0.2, 0, 0.2], () => ({}), () => {
       for (const z of [-1.5, 0.2, 1.9]) hoop(k, [1.15, 0], z, z + 0.1, 1.02, 1.12, z > 1 ? 'accent' : 'metal', { both: false, seg: 12 });
@@ -334,7 +332,7 @@ function frigate(k, side) {
     k.box([0.64, 0.13, 0.08], [0, 0.22, -3.7], { paint: 'lamp', rot: [0.55, 0, 0] });
     truss(k, [0, 0], -1.8, 2.2, 0.4, { bars: 4, t: 0.07, n: 5 });
     const e = k.hull([[1.7, 0.5, 0.5, 0.5], [1.95, 0.66, 0.66, 0.66], [3.3, 0.6, 0.6, 0.6]], { section: 'facet', ends: ['dark', 'dark'] });
-    wanted(k, e, [[2.05, 0.12], [2.29, 0.12]], 2.8);
+    wanted(k, e, [[2.05, 0.12], [2.29, 0.12]], 2.62, 0.22);
     k.box([0.6, 0.4, 1.0], [-0.1, 0.55, 0.9], { both: false, paint: 'body' });
     spar(k, [0.3, 0, 0.4], [1.3, 0, 0.4], 0.5, 0.07, { n: 2 });
     spar(k, [-0.3, 0, 0.4], [-1.4, 0, 0.4], 0.5, 0.07, { n: 2 });
@@ -357,19 +355,20 @@ function frigate(k, side) {
 
 // ---------- the gunboat: a slab with turrets on it ----------
 // Two turrets on its deck and one under it, each a gun of its own; an engine stands out on either side, to be shot off.
-// The sim's plan sets the deck's two in line or side by side, by its look, for any builder; one way each is drawn here.
+// The sim's plan sets the deck's two in line or side by side, by its look, for any builder, so each builder's is drawn both
+// ways (`abreast`: side by side), its turrets where the plan has its pivots (MOUNTS).
 
-function gunboat(k, side) {
+function gunboat(k, side, { abreast = false } = {}) {
+  const mounts = MOUNTS.gunboat[abreast ? 'abreast' : 'line'][side];
+  const turrets = (o = {}) => mounts.forEach((at, n) => turret(k, side, at, n, { u: 1.3, out: at[1] > 0 ? 1 : -1, ...o[n] }));
   if (side === 'compact') {
-    const h = k.hull([[-5.0, 0.3, 0.1, 0.16], [-4.2, 1.2, 0.44, 0.5], [-2.4, 2.0, 0.8, 0.8], [1.2, 2.25, 0.86, 0.86], [3.2, 1.7, 0.7, 0.7]], { section: 'fold', smooth: true, steps: 3, paint: (z, s) => (s > 4 ? 'dark' : 'body'), ends: ['accent', 'dark'] });
+    const h = k.hull([[-5.0, 0.3, 0.1, 0.16], [-4.2, 1.2, 0.44, 0.5], [-2.4, 2.0, 0.8, 0.8], ...(abreast ? [[-0.9, 2.62, 0.84, 0.84]] : []), [1.2, 2.25, 0.86, 0.86], [3.2, 1.7, 0.7, 0.7]], { section: 'fold', smooth: true, steps: 3, paint: (z, s) => (s > 4 ? 'dark' : 'body'), ends: ['accent', 'dark'] });
     accentBand(k, h, -4.0, 0.3); accentBand(k, h, 2.5, 0.2);
     k.box([1.2, 0.14, 0.3], [0, 0.5, -3.95], { paint: 'lamp', both: false, rot: [0.4, 0, 0] });
     k.hull([[0.75, 0.5, 0.3, 0.2, 0, 0.9], [1.1, 0.66, 0.66, 0.2, 0, 0.9], [2.0, 0.6, 0.6, 0.2, 0, 0.9], [2.9, 0.3, 0.1, 0.2, 0, 0.8]], { section: 'fold', smooth: true, steps: 2 });
     k.box([0.8, 0.12, 0.1], [0, 1.4, 0.95], { paint: 'lamp', both: false, rot: [0.3, 0, 0] });
     k.fin([[0, 0], [1.1, 0.8], [1.1, 1.15], [0, 1.2]], 0.1, [0, 1.4, 1.5], 0, { both: false, paint: 'accent' });
-    turret(k, side, [0, 1.32, -2.1], 0, { u: 1.3 });
-    turret(k, side, [0, 1.36, -0.27], 1, { u: 1.3 });
-    turret(k, side, [0, -1.32, 0], 2, { u: 1.3, out: -1 });
+    turrets();
     k.box([1.0, 0.5, 2.2], [2.1, -0.3, 1.9], { paint: 'dark' });
     k.move([1.9, 0, 1.8], (s) => ({ turn: [0, 0.16 * s.yaw, 0] }), () => {
       const n = k.hull([[0.3, 0.6, 0.6, 0.6, 2.72, -0.4], [0.6, 0.78, 0.78, 0.78, 2.72, -0.4], [2.9, 0.76, 0.76, 0.76, 2.72, -0.4], [3.4, 0.68, 0.68, 0.68, 2.72, -0.4]], { section: 'round', both: true, ends: ['soot', 'dark'] });
@@ -386,8 +385,8 @@ function gunboat(k, side) {
     k.box([1.3, 0.5, 1.3], [0, 1.55, 2.0], { both: false, nose: [0.8, 0.8] });
     k.box([1.4, 0.08, 1.1], [0, 1.83, 2.05], { both: false, paint: 'accent' });
     k.box([1.0, 0.12, 0.08], [0, 1.55, 1.32], { both: false, paint: 'lamp' });
-    turret(k, side, [1.05, 1.28, -0.85], 0, { u: 1.3 }); turret(k, side, [-1.05, 1.28, -0.85], 1, { u: 1.3 }); turret(k, side, [0, -1.3, 0], 2, { u: 1.3, out: -1 });
-        k.move([2.0, 0, 2.2], (s) => ({ turn: [0, 0.12 * s.yaw, 0] }), () => {
+    turrets();
+    k.move([2.0, 0, 2.2], (s) => ({ turn: [0, 0.12 * s.yaw, 0] }), () => {
       k.box([1.3, 1.5, 2.6], [2.72, -0.3, 2.2], { cut: 0.16, nose: [0.8, 0.8] });
       k.box([1.38, 1.58, 0.34], [2.72, -0.3, 1.6], { paint: 'accent', cut: 0.14 });
       k.box([0.8, 0.8, 0.06], [2.72, -0.3, 0.88], { paint: 'soot' });
@@ -398,12 +397,12 @@ function gunboat(k, side) {
     k.hull([[-4.9, 0.9, 0.2, 0.44], [-4.2, 1.7, 0.72, 0.76], [-1.4, 2.15, 0.86, 0.86], [-1.0, 1.9, 0.76, 0.76]], { section: 'fold', paint: (z, s) => (s > 4 ? 'dark' : 'patch'), ends: ['dark', 'dark'] });
     const a = k.hull([[-0.5, 1.5, 0.76, 0.76], [-0.2, 1.75, 0.88, 0.86], [2.8, 1.7, 0.84, 0.82], [3.3, 1.4, 0.64, 0.64]], { section: 'block', ends: ['dark', 'dark'] });
     for (const [x, y] of [[0.9, 0.5], [0.9, -0.5]]) k.rod([x, y, -1.2], [x, y, -0.4], 0.12, { paint: 'metal', both: true });
-    k.box([2.8, 1.2, 0.7], [0, 0, -0.75], { both: false, paint: 'dark' });
+    k.box([abreast ? 4.4 : 2.8, abreast ? 1.5 : 1.2, abreast ? 1.3 : 0.7], [0, 0, -0.75], { both: false, paint: 'dark' });
     k.box([0.9, 0.15, 0.1], [0, 0.42, -4.62], { paint: 'lamp', both: false, rot: [0.7, 0, 0] });
-    wanted(k, a, [[0.05, 0.16], [0.37, 0.16]], 1.7);
+    wanted(k, a, [[0.05, 0.16], [0.37, 0.16]], 1.7, 0.4);
     k.box([0.8, 0.8, 1.0], [-0.55, 1.15, 1.7], { both: false, paint: 'patch', nose: [0.8, 0.8] });
     k.rod([0.5, 0.8, 2.2], [0.5, 2.1, 2.6], 0.05, { paint: 'metal' });
-    turret(k, side, [0, 1.32, -2.1], 0, { u: 1.3, paint: 'body' }); turret(k, side, [0, 1.36, -0.27], 1, { u: 1.3, paint: 'patch' }); turret(k, side, [0, -1.32, 0], 2, { u: 1.3, out: -1 });
+    turrets([{}, { paint: 'patch' }, {}]);
     k.box([1.2, 0.5, 1.6], [1.9, -0.2, 1.9], { paint: 'dark' });
     k.move([2.0, 0, 2.0], (s) => ({ turn: [0, 0.12 * s.yaw, 0] }), () => {
       k.box([1.35, 1.5, 2.4], [2.72, -0.3, 2.2], { both: false, cut: 0.16, nose: [0.8, 0.8] });
@@ -425,13 +424,14 @@ function gunboat(k, side) {
 
 function dropship(k, side) {
   const lift = (x, y, z, w, draw) => k.move([x - w * 0.6, y, z], (s) => ({ turn: [(Math.PI / 2) * s.act - 0.1 * s.pitch, 0, 0] }), draw, { far: true, name: z < 0 ? 'fore' : 'aft' });
+  const mounts = MOUNTS.dropship[side], turrets = (chin = 'body') => mounts.forEach((at, n) => turret(k, side, at, n, { u: 1.9, out: at[1] > 0 ? 1 : -1, paint: n ? chin : 'body' }));
   const foot = -4.95, leg = (x, z, both = true) => k.move([x, -2.6, z], (s) => ({ slide: [0, 1.7 * (1 - s.act), 0] }), () => { k.rod([x, -2.0, z], [x, foot + 0.3, z], 0.26, { paint: 'metal', both, seg: 6 }); k.box([1.1, 0.34, 2.0], [x, foot + 0.17, z], { paint: 'dark', both }); });
   const ramp = (y, z0, z1, w, paint) => k.move([0, y, z0], (s) => ({ turn: [0.5 * s.act, 0, 0] }), () => k.box([w, 0.36, z1 - z0], [0, y, (z0 + z1) / 2], { both: false, paint }), { far: true });
   if (side === 'compact') {
     const h = k.hull([[-16.6, 0.5, 0.2, 0.4, 0, -0.5], [-14.6, 2.4, 1.2, 1.7, 0, -0.3], [-9, 4.2, 2.0, 3.0, 0, 0], [9, 4.5, 2.2, 3.2, 0, 0], [18.3, 3.0, 1.6, 1.4, 0, 0.3]], { section: 'fold', smooth: true, steps: 3, paint: (z, s) => (s > 4 ? 'dark' : 'body'), ends: ['accent', 'dark'] });
     accentBand(k, h, -13.2, 0.7); accentBand(k, h, 14.6, 0.5);
     k.box([1.9, 0.4, 1.0], [0, 1.3, -12.6], { paint: 'glass', both: false, rot: [0.3, 0, 0] });
-    turret(k, side, [0, 3.0, -3.6], 0, { u: 1.9 }); turret(k, side, [0, -2.9, -10.6], 1, { out: -1, u: 1.9 });
+    turrets();
     k.fin([[0, 0], [4.2, 3.4], [4.2, 4.8], [0, 5.6]], 0.36, [0, 1.8, 11.2], 0, { both: false, paint: 'accent' });
     for (const [z, y] of [[-6.4, 2.3], [8.2, 2.3]]) {
       k.wing([[2.2, y - 0.9, z - 1.9, z + 2.1, 0.9], [6.4, y, z - 1.2, z + 1.5, 0.7]], { paint: (i, c) => (c < 0.2 ? 'accent' : 'body') });
@@ -450,7 +450,7 @@ function dropship(k, side) {
     k.box([3.0, 0.4, 0.3], [0, 1.2, -12.75], { paint: 'glass', both: false, rot: [0.7, 0, 0] });
     for (let z = -11.2; z < 14; z += 3.2) k.plate(h, [z, z + 3.0], [1.2, 3], { rise: 0.18, lift: 0.4, both: true });
     k.box([3.6, 1.2, 5.6], [0, 2.4, 7.2], { both: false, nose: [0.8, 0.8] }); k.box([2.4, 1.0, 3.0], [0, 3.3, 7.6], { both: false, nose: [0.8, 0.8] }); k.box([2.6, 0.16, 2.4], [0, 3.85, 7.7], { both: false, paint: 'accent' });
-    turret(k, side, [0, 3.0, -3.6], 0, { u: 1.9 }); turret(k, side, [0, -2.9, -10.6], 1, { out: -1, u: 1.9 });
+    turrets();
     for (const z of [-6.4, 7.6]) {
       k.box([4.6, 1.2, 3.0], [4.8, 1.8, z], { paint: 'dark', rot: [0, 0, 0.12] });
       lift(7.6, 2.3, z, 2, () => {
@@ -469,8 +469,8 @@ function dropship(k, side) {
     k.box([2.8, 0.6, 0.3], [0, 0.9, -15.2], { paint: 'glass', both: false, rot: [0.8, 0, 0] });
     [['body', -5.9], ['patch', 0.1], ['body', 6.1]].forEach(([paint, z]) => { k.box([8.0, 4.0, 5.7], [0, -0.95, z], { both: false, paint, cut: 0.3 }); for (const dz of [-1.7, 0, 1.7]) k.detail(() => k.box([8.1, 4.1, 0.22], [0, -0.95, z + dz], { both: false, paint: 'dark', cut: 0.3 })); });
     const e = k.hull([[13, 1.9, 1.9, 1.9], [13.8, 2.5, 2.4, 2.4], [18, 2.3, 2.1, 2.1]], { section: 'facet', ends: ['dark', 'dark'] });
-    wanted(k, e, [[14.2, 0.45], [15.1, 0.45]], undefined); k.plate(e, [16.6, 17.0], [-9, 9], { rise: 0.08, paint: 'flesh' });
-    turret(k, side, [0, 3.0, -3.6], 0, { u: 1.9 }); turret(k, side, [0, -3.2, -10.6], 1, { out: -1, u: 1.9, paint: 'patch' });
+    accentBand(k, e, 14.2, 0.45); accentBand(k, e, 15.1, 0.45); k.plate(e, [16.6, 17.0], [-9, 9], { rise: 0.08, paint: 'mark' });
+    turrets('patch');
     k.box([1.6, 1.4, 2], [0, -1.9, -10.4], { both: false, paint: 'dark' });
     [[1, -6.2, 0], [1, 7.8, 1], [-1, -6.2, 1], [-1, 7.8, 0]].forEach(([s, z, round]) => {
       const x = 7.9 * s, name = `${z < 0 ? 'fore' : 'aft'}${s < 0 ? '-left' : ''}`;
@@ -483,7 +483,40 @@ function dropship(k, side) {
     ramp(-3.1, -3.0, 3.0, 5.6, 'dark'); leg(2.6, -8.2); leg(2.6, 9.4);
     engine(k, [0, 0, 21.4], 1.8, 1.8, 17, { long: 1.0 });
   }
-  return { flame: 5 };
 }
 
-export const DRAW = { dart, strafer, rammer, sniper, minelayer, frigate, gunboat, dropship, ...ODD };
+// ---------- what a view needs of each beside its drawing ----------
+
+const DECK_ABREAST = [[1.05, 1.28, -0.85], [-1.05, 1.28, -0.85], [0, -1.3, 0]];
+/** Where each turret stands, in the order of its plan's pivots. */
+const MOUNTS = {
+  gunboat: {
+    line: { compact: [[0, 1.32, -2.1], [0, 1.36, -0.27], [0, -1.32, 0]], hegemony: [[0, 1.22, -2.0], [0, 1.24, -0.26], [0, -1.3, 0]], rogue: [[0, 1.32, -2.1], [0, 1.36, -0.27], [0, -1.32, 0]] },
+    abreast: { compact: DECK_ABREAST, hegemony: DECK_ABREAST, rogue: DECK_ABREAST },
+  },
+  dropship: { compact: [[0, 3.0, -3.6], [0, -2.9, -10.6]], hegemony: [[0, 3.0, -3.6], [0, -2.9, -10.6]], rogue: [[0, 3.0, -3.6], [0, -3.2, -10.6]] },
+};
+/** Its guns' mouths, on the right (one on the middle line is alone), run out as they are when it fires. */
+const GUNS = {
+  dart: { compact: [[0.15, -0.18, -0.6]], hegemony: [[0.16, -0.2, -0.65]], rogue: [[0.15, -0.2, -0.62]] },
+  strafer: { compact: [[3.05, 0, -0.7]], hegemony: [[3.05, 0, -0.7]], rogue: [[3.05, 0, -0.7]] },
+  sniper: { compact: [[0, -0.26, -2.9]], hegemony: [[0, -0.26, -2.9]], rogue: [[0, -0.26, -2.9]] },
+};
+/** How strong its engines' glow stands far off, a share of the rest's: less for a narrow ship, or one that burns several small fires. */
+const LIGHT = { strafer: 0.6, sniper: 0.5, minelayer: 0.7 };
+const FLAME = { dropship: 5 }; // its engines' drawn size, where a share of its radius does not suit
+
+const DRAW = { dart, strafer, rammer, sniper, minelayer, frigate, gunboat, dropship };
+/** The roles drawn here. */
+export const RAIDER_ROLES = Object.freeze(Object.keys(DRAW));
+
+/**
+ * `role` as `side` (compact, hegemony or rogue) builds it, drawn into `k`; `abreast`, a gunboat's deck turrets side by side.
+ * Returns `{ guns, mounts, light, flame }`: its guns' mouths, where its turrets stand (null with none), its glow's share
+ * far off and its engines' drawn size (undefined: by its radius).
+ */
+export function drawRaider(k, { role, side, abreast = false }) {
+  DRAW[role](k, side, { abreast });
+  const mounts = role === 'gunboat' ? MOUNTS.gunboat[abreast ? 'abreast' : 'line'][side] : MOUNTS[role]?.[side] ?? null;
+  return { guns: GUNS[role]?.[side] ?? [], mounts, light: LIGHT[role] ?? 1, flame: FLAME[role] };
+}
