@@ -1,25 +1,19 @@
 // The consumables on the HUD: the panel, the messages a use and a refusal show, and what a scan marks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CONSUMABLE_ICONS, consumableLayout, consumableRows, scanMark } from '../src/ui/hud.js';
+import { CONSUMABLE_ICONS, supplyTiles } from '../src/ui/deckmodel.js';
+import { scanMark } from '../src/ui/hud.js';
 import { consumableText, supplyText } from '../src/ui/messages.js';
 import { CONSUMABLE_IDS } from '../src/sim/arsenal.js';
 import { pickupNote } from '../src/ui/messages.js';
 
-test('the panel: one row per kind carried with its count, out at 0, the selected one keyed F; R shows only with a choice', () => {
+test('one small tile per kind carried with its count, out at 0, the chosen one picked', () => {
   const player = { consumables: [{ id: 'repairkit', count: 0 }, { id: 'scanner', count: 1 }], pick: 1 };
-  assert.deepEqual(consumableRows(player), [
-    { id: 'repairkit', name: 'REPAIR KIT', count: 0, out: true, selected: false },
-    { id: 'scanner', name: 'SCANNER PULSE', count: 1, out: false, selected: true },
+  assert.deepEqual(supplyTiles(player), [
+    { id: 'repairkit', word: 'KIT', name: 'REPAIR KIT', count: 0, picked: false, state: 'out' },
+    { id: 'scanner', word: 'SCAN', name: 'SCANNER PULSE', count: 1, picked: true, state: 'ready' },
   ]);
-  assert.deepEqual(consumableRows({ consumables: [], pick: 0 }), []);
-});
-
-test('the panel is rebuilt only when the kinds carried change, not their counts or the selection', () => {
-  const rows = (consumables, pick) => consumableLayout(consumableRows({ consumables, pick }));
-  const before = rows([{ id: 'repairkit', count: 2 }, { id: 'scanner', count: 1 }], 0);
-  assert.equal(rows([{ id: 'repairkit', count: 1 }, { id: 'scanner', count: 1 }], 1), before);
-  assert.notEqual(rows([{ id: 'repairkit', count: 1 }], 0), before);
+  assert.deepEqual(supplyTiles({ consumables: [], pick: 0 }), []);
 });
 
 test('every consumable has an icon', () => {
