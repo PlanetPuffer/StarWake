@@ -390,6 +390,33 @@ Answered: the story *(Owner: "I like the story")*, its theme (beacons, not lamps
 
 ## Built
 
+### PR 1: the recordings, the amber light, the comms and the log
+
+**What it shows on its own.** Chapter 1's four recordings, found in ordinary runs, and the log with chapter 1 alone in it. Its
+closing line, "We all came here on one ship. The gates are the road it left.", shows once all four are heard, so the chapter
+comes to an end of its own. Nothing hints at a sector, a page, a relic or a later chapter.
+
+**The switch.** `CHAPTERS_OUT` in `src/sim/voyage.js`: how many chapters are out, 1 today. A chapter not out has no recordings
+and is not in the log at all, whatever your rank. PRs 4, 5, 6 and 8 each raise it by one. PR 3 leaves it, and sets
+`voyage.done` as its sector is won: that alone brings chapter 1's page and relic into the log.
+
+- **What is saved** is `progress.voyage`, `{ heard, done }`: two counts, since they always come in order. An old save starts at
+  none. A reset keeps it.
+- **Your rank** is read as a run launches, as standing is banked as one ends.
+- **Counted as you open it**, so dying a second later loses nothing. One broken by anybody but you comes again.
+- **Hearing it** waits for 3 s with nobody on the radio, or 20 s at most; if they were quiet already it plays at once. Small
+  talk waits from the moment you open it until its 7 s are over. One the sector ends on plays as the next begins, from the start.
+- **Its row** is over the pilots' lines and takes none of their three. Its two lines run on as one paragraph, the column
+  being narrow; the log keeps the break.
+- **The light** swells and dies over 1.8 s, once every 3.6 s, with a soft glow that holds its size far off. It is one small mesh
+  more, only in a sector that has one. The bracket shows within 800, your guns' reach. There is no edge arrow and no mark on the
+  radar *(Ruling)*, so a pilot who does not care is told nothing.
+- **The words** are the approved ones, but for the head on the girl's: the words document's "A girl, six years old", not the
+  "A GIRL, SIX" of Part 3's example. Titles for the pages, which PR 3 on shows, are the build's own.
+- **Encounters**: the derelict satellite says "Some are relays the Starwake left along its road, and still hold a voice." once you
+  have heard one.
+- **The log** in the hangar opens mid-run too, with what the run has found.
+
 ### PR 2: rank 10's words
 
 - The perk reads "Rivals speak of your rank when they meet you", and is on. The Shop no longer says it is coming.
