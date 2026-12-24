@@ -12,7 +12,7 @@ capital's size, beside it in fleet battles, about 30 seconds to destroy, at most
 # For the owner
 
 1. **Which shape for each side, A or B?** *My pick: A for all three.* Each A is built round its job, so you can tell what it does
-   from its outline.
+   from its outline: shown the pictures and told nothing, a fresh reader named the job of each A, and could not name Vigil B's.
 2. **Should the Vigil leave your own missiles alone?** It shoots down missiles. On 21 December you agreed an enemy capital should
    never shoot down yours, because it would spoil the missiles made for that target. *My pick: yes, it leaves yours alone* and
    burns only the fleets' missiles.
@@ -36,8 +36,8 @@ Each is about a third of its capital's length, and each does **one job that chan
 
 | | A (my pick) | B |
 |---|---|---|
-| Vigil | A tall ivory hull with one great swept crescent, six lamp guns along it, a stepped bridge aft | A long slim keel, a tall raked mast above and below, a caged lamp burning in the prow |
-| Bombard | A barrel half the ship long, an open breech you can see into, armour laid down both sides | A forked bow, the gun short between two horns |
+| Vigil | A tall ivory hull with one great crescent swept forward and up, six lamp guns along it, a stepped bridge | A long slim keel, a tall raked mast above and below, a caged lamp burning in the prow |
+| Bombard | One great barrel, an open breech you can see down into, a hull built round them | A forked bow, the gun short between two horns |
 | Trawler | A blunt fore block, a ribbed cage amidships holding a wreck, four jointed booms with winches and hooks | Two hulls abreast, a pair of jaws ahead, a crane between |
 
 - **Not small copies of the capitals** *(Ruling)*: the Meridian is a spine in rings, the Vigil has none; the Bastion is stepped
@@ -55,21 +55,22 @@ shields, no doors, no bay to land in, nothing mended: it is a target, not a seco
 
 | | Break these | Hull each, ×sector | Also there |
 |---|---|---|---|
-| Vigil | 6 lamp guns | 100 | the same guns fire on you when nothing else needs burning |
-| Bombard | the breech, 2 recoil rams | 420, 210 | 4 twin guns that only shoot back, 45 each |
-| Trawler | 4 winches | 105 *(not flown)* | 2 spitters, 45 each |
+| Vigil | 6 lamp guns | 125 | the same guns fire on you when nothing else needs burning |
+| Bombard | the breech, 2 recoil rams | 525, 260 | 4 twin guns that only shoot back, 45 each |
+| Trawler | 4 winches | 190 *(not flown)* | 2 spitters, 45 each |
 
 - **Your fire counts in full on it.** A battle capital's parts take half; a cruiser's do not, or it would last a minute.
+- **It answers.** Three parts broken within 30 s send its commander's next interceptors after you, as its capital's parts do now.
 - **Each part gone weakens the job at once**: a lamp fewer, a slower charge without a ram, a winch's line dropped.
 
 **Measured**, first hit to destroyed, sector 8, three seeds, a scripted pilot who goes straight for it:
 
 | Seconds | Weak kit | Average | Strong |
 |---|---|---|---|
-| Vigil | 32 to 36 | 23 to 27 | 21 to 25 |
-| Bombard | 32 to 37 | 20 to 21 | 13 to 17 |
+| Vigil | 29 to 36 | 26 to 27 | 21 to 25 |
+| Bombard | 37 to 38 | 21 to 24 | 15 to 19 |
 
-The owner was told "about 30 seconds". An average kit takes 20 to 27 on the trigger's end of it; with the flight in, about 30.
+The owner was told "about 30 seconds": an average kit takes 21 to 27 from its first hit, about 30 with the last of the flight in.
 
 # 3. The jobs, exactly
 
@@ -78,7 +79,7 @@ within 600 of the ship. It never touches yours, your mates' or a named pilot's *
 guns' ordinary bolts, as a capital's turrets do. Yours burns what is after **you** too when you come within 600: a place to run to.
 
 **Bombard.** Every 20 s its breech opens and glows for **6 s** and a thin lane lights from muzzle to target; then one shot takes
-SHOT_TAKES off the enemy capital's bar. Three answers:
+**30** off the enemy capital's bar of 7,000 (a broadside is 100 every 6 s). Three answers:
 - hurt the breech by a quarter of its hull while it glows and **the shot is spoiled**, the 20 s start again;
 - break it for good;
 - stay out of the lane: a shot that passes within 10 of you does 60, as a broadside's shell does, and says `BROADSIDE` the same way.
@@ -137,11 +138,45 @@ wreck on the line; or kill ships away from it. At most two of its raiders are al
 
 # 8. The balance
 
-BALANCE_SECTION
+Whole fleet battles flown in the sim (`fleetwar`, sector 8), without cruisers and with the ones above:
+
+| Pilot | The band | Without | With both |
+|---|---|---|---|
+| Nobody (is the battle even?) | within 0.15 each, mean under 0.1, 6 to 9 min | +0.04 and -0.03, one past 0.15 | **-0.01 and 0.00, none past 0.06**, 6.9 to 7.2 min |
+| Average, battles won | 42 to 62% *(Owner)* | WITHOUT_AVG | WITH_AVG |
+| Average, mean margin | | WITHOUT_MARGIN | +0.07 |
+| Weak | 20 to 40% *(Owner)* | 42% of 48 | 33% of 48 |
+| Strong | 60 to 80% (100% accepted) | 100% | 100% |
+
+- **The two jobs balance each other**: with only the Vigil the Compact won 48 of 48 unaided battles, with only the Bombard the Hegemony did.
+  The Bombard's 30 a shot is the number that evens them (at 40 the Hegemony is ahead, at 60 it wins every one).
+- **They do not bring the average pilot down to 62%, and do not push them up**: the difference is inside the noise (about 7 points either way
+  at this many battles). The margins are closer. LEVER_LINE
+- **Build 2's gate** *(Ruling)*: 96 battles a side, and the average pilot wins no more than the same seeds without cruisers. If it cannot be
+  held, the cruisers' hull and the hunters they call are turned first, no band is loosened, and the build stops and asks.
+- **The difficulty model** has no term for a fleet battle (it is measured by flying), so build 2 adds none. **The Trawler needs one** (build 4):
+  its winches' hull as time on the trigger, its spitters' landed fire, six woken raiders at a dart's and a strafer's weight; and the last
+  wave gives up its elite lead and heavy ships till the wave weighs what it does now. Incursions sit under a 1.8 ceiling: if it cannot fit, the
+  raiders go from six to four before anything else.
 
 # 9. What it costs to run
 
-COST_SECTION
+**The picture**: `gpuframe`'s way of timing (1728x1000 at 2x, High, best of 8 rounds, other work running), both cruisers of this
+mockup in a real fleet battle: **8.8 to 9.6 ms from your capital, 9.2 to 9.9 ms from theirs**. Budget 12. Four more draws and 46,000 more triangles. On this
+reading the capitals' battle was slower than its own 5.5 to 6 ms, for the machine was busy: the difference, about **0.7 ms**, is what to trust.
+
+**The step**: `stepcost` on GitHub, against the busiest boss's fight, whose limit is 2.0 times:
+
+| | Today | With both | With both, one ship fewer a side |
+|---|---|---|---|
+| A fleet battle (three seeds) | 1.22 to 1.38 | 1.32 to 1.40 | |
+| The same, everything bought | 1.28 to 1.48 | 1.45 to 1.72 | **1.35 to 1.59** |
+
+- **What is taken out to pay** *(Ruling)*: at the turning point a side has at most **17** ships out in place of 18. That gives back more than half
+  of the cost. GitHub has read today's battle as high as 1.87, so without it a slow run could pass 2.0.
+- **And in the drawing**: the build cuts the Vigil (31,000 triangles here) and the Trawler (35,000) to about 15,000 each, one mesh and one
+  material a ship; a far cruiser drops its fittings. On Low, no steam, half the flames.
+- The lamps look for a missile four times a second, not every step.
 
 # 10. Under the hood
 
@@ -175,4 +210,9 @@ PRs 2 and 4 must not run beside another build that edits `world.js`'s battle or 
 
 # 13. Not checked
 
-NOTCHECKED_SECTION
+- **The Trawler has not been flown**: its winches, its six raiders and the incursion's curve are numbers on paper until build 4.
+- Nobody has flown against any of them by hand; the pilots are scripted and fire guns, no missiles.
+- The spoiled shot was never seen in the scripted battles: those pilots rarely hit the breech in its six seconds. Build 2 tests it by itself.
+- The throwaway build draws no cruiser and breaks none into pieces: the pieces' cost in the step is not measured.
+- Frame times on a quiet machine, on Low, and on a real 2K or 120 Hz screen.
+- Sounds: build 3 picks them from the library.
