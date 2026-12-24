@@ -1387,3 +1387,12 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] The two volumes on the pause screen (`Esc`): found at once? Does moving one tell you enough about how loud it now is?
 - [ ] Any one sound too loud or lost beside the others: its number is in `src/audio/sheet.js`.
 - [ ] Safari and Firefox: is there sound, does it stop on a hidden tab, and come back?
+
+## The Hive-ark's three prows (ark-look-build)
+
+`npm run shot -- hive-ark ark-home raid-finisher` steps through it. Seen as stills; the motion was not felt.
+
+- [ ] Coming in to land in its maw: do the iris blades open in good time, and close again without drawing the eye?
+- [ ] Its finisher: is the heart plain to see and hit once the blades are back?
+- [ ] Flying between its prows and under its stays: does anything catch you that you cannot see?
+- [ ] Its break-up: do three ships and the growth read as such, at their speeds?

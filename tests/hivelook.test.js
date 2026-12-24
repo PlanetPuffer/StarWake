@@ -16,7 +16,10 @@ import { shieldMaterial } from '../src/render/shield.js';
 import { createCapital } from '../src/sim/capital.js';
 import { splitCapital } from '../src/sim/capitalbreak.js';
 import { hullOf } from '../src/sim/boss.js';
+import { hullGap, hullPoint } from '../src/sim/boss.js';
 import { solidGap } from '../src/sim/solids.js';
+import { raidSector } from './capitalkit.js';
+import { DT, controls } from './simkit.js';
 
 const PIECES = ['core', 'over', 'port', 'starboard'];
 /** Everything drawn of its hull: the old warships' and what grew. */
@@ -126,6 +129,44 @@ test('its parts are drawn within their size, and its spitters keep the muzzle an
     assert.equal(grown.radius, plain.radius);
     assert.deepEqual(grown.guns, plain.guns);
     assert.deepEqual(grown.pivots, plain.pivots);
+  }
+});
+
+test('its own hull hides no more of its spitters\' sky than the old body did: a tenth', () => {
+  const solid = meshOf(HIVE.solids.map(solidGeometry)), rng = createRng(1).fork('arcs'), ray = new Raycaster(), way = new Vector3(), up = new Vector3();
+  let blocked = 0, shots = 0;
+  for (const m of HIVE.mounts) {
+    up.fromArray(m.up);
+    const muzzle = new Vector3(...m.pos).addScaledVector(up, 8);
+    for (let n = 0; n < 200;) {
+      way.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1));
+      const length = way.length();
+      if (length > 1 || length < 0.1 || way.divideScalar(length).dot(up) < Math.sin(Math.PI / 12)) continue; // its cone
+      n++, shots++;
+      ray.set(muzzle, way);
+      ray.far = 500;
+      if (ray.intersectObject(solid).length) blocked++;
+    }
+  }
+  assert.ok(blocked / shots <= 0.1, `${(100 * blocked / shots).toFixed(1)}% blocked`);
+});
+
+test('no ship is held against it for 6 seconds in ten flights through the gaps between its hulls', () => {
+  for (let n = 0; n < 10; n++) {
+    const sim = raidSector(3 + n, 8, 'bloom'), cap = sim.capitals[0] ?? (() => { for (let i = 0; i < 600 && !sim.capitals[0]; i++) sim.step(DT, controls(sim)); return sim.capitals[0]; })();
+    sim.killAllEnemies();
+    const a = (n / 10) * Math.PI * 2 + 0.3, z = -330 + 14 * n, at = (r, back) => hullPoint(cap, new Vector3(Math.cos(a) * r * back, MOUTH_Y + Math.sin(a) * r * back, z), new Vector3());
+    sim.player.flight.position.copy(at(330, -1));
+    const ship = sim.spawnEnemy('dart', at(330, 1), new Quaternion().setFromUnitVectors(new Vector3(0, 0, -1), at(330, -1).sub(at(330, 1)).normalize()));
+    let held = 0, worst = 0;
+    for (let i = 0; i < 20 / DT && ship.alive; i++) {
+      sim.player.flight.position.copy(at(330, -1));
+      sim.player.flight.velocity.set(0, 0, 0);
+      sim.step(DT, controls(sim));
+      held = hullGap(cap, ship.flight.position) < ship.radius + 1 ? held + DT : 0;
+      worst = Math.max(worst, held);
+    }
+    assert.ok(worst < 6, `flight ${n}: held ${worst.toFixed(1)} s`);
   }
 });
 
