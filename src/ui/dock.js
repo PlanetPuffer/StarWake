@@ -1166,11 +1166,9 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       const b = button(names, `cap-part ${p.id}${p.broken ? ' broken' : ''}`, '', { act: 'capital-part', part: p.id }, { pressed: p.id === m.chosen.id });
       el('strong', null, b, p.name);
       el('span', null, b, p.state);
-      if (p.most > 0) {
-        const bars = el('i', 'cap-levels', b); // the word says it too
-        bars.setAttribute('aria-hidden', 'true');
-        for (let n = 1; n <= p.most; n++) el('i', n <= p.level ? 'on' : '', bars);
-      }
+      const bars = el('i', 'cap-levels', b); // the word says it too
+      bars.setAttribute('aria-hidden', 'true');
+      for (let n = 1; n <= p.most; n++) el('i', n <= p.level ? 'on' : '', bars);
       if (p.id === m.chosen.id) b.setAttribute('aria-describedby', 'cap-line'); // read out with it as the redraw gives it the focus back
     }
     const told = el('div', 'cap-told', lay);

@@ -33,7 +33,7 @@ for (const [buy, way] of BUYS) for (const side of ['compact', 'hegemony']) {
 // The capital improved in every part (the capital tab design, §4) sells a battle a fourth order, and its crews are quick.
 for (const [side, way] of [['compact', 'attack'], ['hegemony', 'cover']]) {
   test(`four orders from an improved capital and nobody flying, flying for the ${side}, the ships flying ${way}: no walkover either`, (t) => {
-    const buy = ['elite', 'veteran', 'fighters', 'bombers'], levels = { bays: 2, engines: 2, decks: 2 };
+    const buy = ['elite', 'veteran', 'fighters', 'bombers'], levels = { bays: 2, defences: 2, engines: 2, decks: 2 };
     const runs = SEEDS.map((seed) => flyBattle({ side, seed, rank: RANK, buy, way, levels }));
     t.diagnostic(runs.map(said).join('; '));
     const margin = mean(runs.map((r) => r.margin));

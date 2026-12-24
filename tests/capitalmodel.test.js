@@ -7,22 +7,22 @@ import { capitalLine, capitalTab } from '../src/ui/capitalmodel.js';
 import { summaryModel } from '../src/ui/summarymodel.js';
 import { mergeSummary } from '../src/sim/run.js';
 import { startingProgress } from '../src/sim/progress.js';
+import { TOUGHER } from '../src/sim/capitalstate.js';
 
 const flying = (side, broken = [], credits = 5000, levels = {}) => ({ ...startingProgress(1), side, credits, capitals: { [side]: { broken, levels } } });
-const DEFENCES = { id: 'defences', name: 'Defences', line: 'Nothing to fix.', then: null, fix: null, improve: null }; // none sold yet
 
 test("flying for no side there is no capital ship, and the tab says how to have one", () => {
   assert.deepEqual(capitalTab(flying(null), null), { design: null, note: 'Choose a side to have a capital ship.' });
 });
 
-test('a whole ship: its name, four whole parts, an improvement on offer for three of them, and no word of crews', () => {
+test('a whole ship: its name, four whole parts, an improvement on offer for each, and no word of crews', () => {
   for (const [side, design, name] of [['compact', 'meridian', 'Meridian'], ['hegemony', 'bastion', 'Bastion']]) {
     const m = capitalTab(flying(side), null);
     assert.deepEqual([m.design, m.name, m.sub, m.fixAll], [design, name, null, null]);
     assert.deepEqual(m.parts.map((p) => [p.id, p.name, p.state]), [['bays', 'Bays', 'Whole'], ['defences', 'Defences', 'Whole'], ['engines', 'Engines', 'Whole'], ['decks', 'Decks', 'Whole']]);
-    assert.deepEqual(m.parts.map((p) => [p.level, p.most]), [[0, 2], [0, 0], [0, 2], [0, 2]]);
+    assert.deepEqual(m.parts.map((p) => [p.level, p.most]), [[0, 2], [0, 2], [0, 2], [0, 2]]);
     assert.deepEqual(m.chosen, { id: 'bays', name: 'Bays', line: 'Ships taken aboard are ready in 4 seconds, not 9.', then: null, fix: null, improve: { price: 5000, afford: true, locked: false } });
-    assert.deepEqual(capitalTab(flying(side), 'defences').chosen, DEFENCES);
+    for (const id of ['defences', 'engines', 'decks']) assert.deepEqual(capitalTab(flying(side), id).chosen.improve, { price: 5000, afford: true, locked: false }, id);
   }
 });
 
@@ -51,7 +51,8 @@ test('improvements: the first on offer, the second once a war is won for that si
   const won = { warsWon: { hegemony: 1 } };
   for (const [id, first, second] of [
     ['bays', 'Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a fourth.'],
-    ['engines', 'It joins four attack sectors in five, not three.', 'It joins every squadron sector.'],
+    ['defences', 'Its guns and shields have a fifth more hit points.', 'What you repair in a battle comes back whole, not at half.'],
+    ['engines', 'Its engines and bays have a fifth more hit points.', 'However a battle ends, at least two of its parts come home whole.'],
     ['decks', 'Pilots shot down where it flies always live, and miss one run at most.', 'Repair and rearm aboard cost half.'],
   ]) {
     assert.deepEqual([chosen(id, 0).line, chosen(id, 0).improve], [first, { price: 5000, afford: true, locked: false }]);
@@ -59,6 +60,7 @@ test('improvements: the first on offer, the second once a war is won for that si
     assert.deepEqual([chosen(id, 1, won).line, chosen(id, 1, won).then, chosen(id, 1, won).improve], [second, null, { price: 10000, afford: true, locked: false }]);
     assert.deepEqual([chosen(id, 2).line, chosen(id, 2).then, chosen(id, 2).improve], [second, first, null]);
   }
+  assert.equal(TOUGHER, 0.2, 'the fifth they speak of');
   assert.equal(chosen('bays', 0, { credits: 4999 }).improve.afford, false);
   assert.deepEqual(capitalTab(flying('compact', [], 0, { bays: 1, decks: 2 }), null).parts.map((p) => [p.state, p.level]), [['Improved once', 1], ['Whole', 0], ['Whole', 0], ['Finished', 2]]);
 });

@@ -107,7 +107,7 @@ import {
   APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, HIVE_FOLLOWER, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf, works,
   shielded,
 } from './capitalraid.js';
-import { WHOLE_PERKS, brokenBy, partOf } from './capitalstate.js';
+import { WHOLE_PERKS, brokenBy, readyPart } from './capitalstate.js';
 import { FORGE, isFinisherPart, openFinisher } from './finisher.js';
 import { createHive, mendPlace } from './hiveark.js';
 import { createHiveHome } from './hivehome.js';
@@ -1711,7 +1711,7 @@ export function createSim({
       sells, fallen: () => brood?.fallen() ?? null, dock: () => docksOf(sim.home.cap.plan).indexOf(player.landing.bay), bayStanding: (bay) => bayOpen(sim.home.cap, bay), holdDoor,
     },
   });
-  if (battleRival) repairs = createRepairs(sim, { terms: sector.battle.repairs, hooks: { open: berthOpen, emit } });
+  if (battleRival) repairs = createRepairs(sim, { share: sim.yours.repaired, hooks: { open: berthOpen, emit } });
   const rescue = createRescue(sim, {
     emit, bringIn, open: fetches, arena: plan.arena, gone(f) {
       f.alive = false;
@@ -6181,7 +6181,7 @@ export function createSim({
       { distance: BATTLE_APART - BATTLE_BESIDE, hull: capitalHull(CAPITAL_PLANS[battleDesign(rival)]) },
     ], bodies);
     const ours = sim.warpCapital(a.position, a.quaternion, battleDesign(side), { side, hull: 1, parts: 'battle' });
-    for (const p of ours.parts) p.dmg.hull *= sim.yours.hulls[partOf(p)]; // what an earlier battle broke of it
+    for (const p of ours.parts) readyPart(p, sim.yours); // what an earlier battle broke of it, and what of it is improved
     ours.improved = sim.yours.improved;
     const theirs = sim.warpCapital(b.position, b.quaternion, battleDesign(rival), { side: rival, hull: 1, parts: 'battle' });
     const perks = sim.ship.perks ?? null;

@@ -308,17 +308,23 @@ test('nothing is bought in flight, nor in a squadron sector, a raid or from the 
   assert.equal(ark.mend('hull', 1), false);
 });
 
-test('a battle\'s own terms: how much of its hull a repaired part comes back with, and the first repair\'s price', () => {
-  const sim = battle({ repairs: { share: 1, first: 0 } });
-  wreck(sim, (p) => FORE_SHIELD(p) || p.role === 'engine');
-  land(sim);
-  assert.equal(priceOf(sim, 'shield 0'), 0);
-  assert.equal(bayModel(...bankOf(sim)).mend.jobs[0].price, 'Free');
-  assert.ok(mend(sim, 'shield 0'));
-  calm(sim, 30.1);
-  for (const p of sim.home.cap.parts.filter(FORE_SHIELD)) assert.equal(p.dmg.hull, p.dmg.hullMax);
-  if (!sim.player.landing) land(sim);
-  assert.ok(priceOf(sim, 'engine') > 0, 'only the first');
+test('with its defences improved twice what is repaired comes back whole, whatever it is; once, at half; the price is the same', () => {
+  const prices = new Set();
+  for (const [levels, share] of [[{ defences: 1 }, 0.5], [{ defences: 2 }, 1], [{ defences: 2, engines: 1 }, 1]]) {
+    const sim = battle({ levels });
+    wreck(sim, (p) => FORE_SHIELD(p) || p.role === 'engine');
+    land(sim);
+    prices.add(priceOf(sim, 'shield 0'));
+    assert.ok(mend(sim, 'shield 0'));
+    calm(sim, 30.1);
+    for (const p of sim.home.cap.parts.filter(FORE_SHIELD)) assert.ok(p.alive && p.dmg.hull === share * p.dmg.hullMax);
+    if (!sim.player.landing) land(sim);
+    assert.ok(mend(sim, 'engine'));
+    calm(sim, 25.1);
+    const back = sim.home.cap.parts.filter((p) => p.role === 'engine' && p.alive);
+    assert.ok(back.length === 1 && back[0].dmg.hull === share * back[0].dmg.hullMax);
+  }
+  assert.equal(prices.size, 1);
 });
 const bankOf = (sim) => { const [r, progress] = bank(sim); return [r, sim, progress]; };
 

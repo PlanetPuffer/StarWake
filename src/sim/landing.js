@@ -145,9 +145,9 @@ export function orderAboard(run, sim, progress, id, way, who = null) {
 
 /**
  * What `status` (the sim's repairStatus) asks for `job` in `sim` now, to the ten: as an order's, half as much again each
- * repair placed here (counted apart from the orders), and the first one times the battle's own `first`.
+ * repair placed here (counted apart from the orders).
  */
-export const mendPrice = (sim, { placed, first }, job) => Math.round((job.price * landingFactor(sim.sector ?? 1, 1) * (1 - sim.ship.perks.aboard) * (placed === 0 ? first : 1 + ORDER_STEP * placed)) / 10) * 10;
+export const mendPrice = (sim, { placed }, job) => Math.round((job.price * landingFactor(sim.sector ?? 1, 1) * (1 - sim.ship.perks.aboard) * (1 + ORDER_STEP * placed)) / 10) * 10;
 
 /**
  * Have your capital's crews repair `id` of it (see battlerepairs.js), the run's part (the sim's is sim.mend): `{ ok: true,
@@ -380,7 +380,7 @@ function mendModel(run, sim, progress) {
   if (reason) return { best: null, jobs: [{ id: null, name: 'Repairs', tier: '', price: 'Three done', disabled: true }] };
   return { best, jobs: status.jobs.map((j) => {
     const price = mendPrice(sim, status, j), card = { id: j.id, name: named('Repair', j), tier: j.time ? `${j.time} s` : '', note: j.time ? STOPPED : '' };
-    return { ...card, ...(price > 0 ? asked(run, sim, progress, price) : { price: 'Free', disabled: false }) };
+    return { ...card, ...asked(run, sim, progress, price) };
   }) };
 }
 

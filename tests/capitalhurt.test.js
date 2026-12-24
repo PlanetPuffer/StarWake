@@ -2,7 +2,7 @@
 // a battle opens with it at the floor, one order fewer goes out, the decks charge more, and what a battle leaves is kept.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PART_FLOOR, brokenBy, partOf } from '../src/sim/capitalstate.js';
+import { PART_FLOOR, TOUGHER, brokenBy, partOf } from '../src/sim/capitalstate.js';
 import { BAY } from '../src/sim/capitalraid.js';
 import { bayModel, hullPointPrice, hurryPrice, orderPrice, rearmPrice } from '../src/sim/landing.js';
 import { DT } from './simkit.js';
@@ -19,6 +19,27 @@ test("a battle opens with a broken part's own at three quarters of their hull, t
     for (const p of ours.parts) assert.equal(p.dmg.hull, p.dmg.hullMax * (broken.includes(partOf(p)) ? PART_FLOOR : 1), `${side} ${broken}: ${p.role}`);
     for (const p of theirs.parts) assert.equal(p.dmg.hull, p.dmg.hullMax);
     assert.equal(ours.hullBar.hp, ours.hullBar.max);
+  }
+});
+
+test("its defences improved, its guns and shields have more hit points, its engines improved, its engines and bays; none while broken, and not the rival's", () => {
+  const more = 1 + TOUGHER, whole = (sim) => capitalsOf(sim).ours.parts.map((p) => p.dmg.hullMax);
+  for (const side of ['compact', 'hegemony']) {
+    const open = (over) => { const sim = battleSector({ side, rival: side === 'compact' ? 'hegemony' : 'compact', ...over }); fly(sim, 2 * DT); return sim; };
+    const built = whole(open({}));
+    for (const [over, grown, hurt] of [
+      [{ levels: { defences: 1 } }, ['defences'], []], [{ levels: { engines: 1 } }, ['bays', 'engines'], []], [{ levels: { defences: 2, engines: 2 } }, ['bays', 'defences', 'engines'], []],
+      [{ levels: { defences: 2 }, broken: ['defences'] }, [], ['defences']], [{ levels: { engines: 2 }, broken: ['bays'] }, ['bays', 'engines'], ['bays']],
+    ]) {
+      const { ours, theirs } = capitalsOf(open(over));
+      ours.parts.forEach((p, i) => {
+        assert.ok(Math.abs(p.dmg.hullMax - built[i] * (grown.includes(partOf(p)) ? more : 1)) < 1e-9, `${side} ${JSON.stringify(over)}: ${p.role} has ${p.dmg.hullMax} of ${built[i]}`);
+        assert.equal(p.dmg.hull, p.dmg.hullMax * (hurt.includes(partOf(p)) ? PART_FLOOR : 1));
+      });
+      for (const p of theirs.parts) assert.ok(p.dmg.hull === p.dmg.hullMax && !p.dmg.dead);
+      assert.equal(ours.hullBar.hp, ours.hullBar.max);
+      assert.equal(ours.hullBar.max, theirs.hullBar.max, 'the bar itself is no longer');
+    }
   }
 });
 

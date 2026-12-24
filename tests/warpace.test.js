@@ -85,11 +85,10 @@ test('a roster with everything bought from the first run still takes at least fo
   assert.ok(mean >= 6, `mean ${mean}`);
 });
 
-// Your capital improved (the capital tab, §4) is there in every squadron sector and its ward has every mate shot down there
-// back after one run: more of your side fit to fly push the line. The weak pilot of the test above flies alone, where no
-// improvement acts; with a full squadron they lose fewer wars than that however the ship is, and the ship must not move it.
+// Your capital improved (the capital tab, §4): its ward has every mate shot down where it stands back after one run, and
+// more of your side fit to fly push the line. The weak pilot of the test above flies alone, where no improvement acts; with a full squadron they lose fewer wars than that however the ship is, and the ship must not move it.
 test('with a full squadron and your capital improved in every part a war still takes six to ten runs, and weak play still wins none and loses about as many', (t) => {
-  const every = { bays: 2, engines: 2, decks: 2 };
+  const every = { bays: 2, defences: 2, engines: 2, decks: 2 };
   const fought = (play, squadron, levels, seeds, from = 0) => Array.from({ length: seeds }, (_, seed) => campaign(from + seed, play, 40, undefined, squadron, levels));
   const [built, improved] = [{}, every].map((levels) => fought(ORDINARY, mates, levels, CAMPAIGNS).map((c) => c.runs)), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   t.diagnostic(`runs to resolve with a full squadron: mean ${mean(built).toFixed(2)} as built, ${mean(improved).toFixed(2)} improved, least ${Math.min(...improved)}`);
