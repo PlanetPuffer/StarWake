@@ -1,6 +1,7 @@
 // What moves on a kit ship. A ship's `state` is what it is doing, eased: `pitch`, `yaw`, `roll` (-1 to 1, nose up, right,
 // right wing down), `speed`, `boost`, `brake` (0 to 1), `kick` (its guns' recoil, 1 as a shot leaves), `spin` (how far
-// round its barrels have turned), `act` (its own motion, by ship: 0 at rest), `time` (the seconds that has been asked of it) and `turrets` ({ yaw, pitch, kick, load } each). Every
+// round its barrels have turned), `act` (its own motion, by ship: 0 at rest), `hurt` (how badly it is, 0 to 1: a grown ship's flesh
+// splits), `time` (the seconds that has been asked of it) and `turrets` ({ yaw, pitch, kick, load } each). Every
 // moving part (kit.js `move`) stands where its `pose` puts it for that state; the vertex shader (render/kitmoves.js)
 // does the rest.
 import { Quaternion, Vector3, Vector4 } from 'three';
@@ -8,11 +9,11 @@ import { MAX_SECONDARY_SLOTS } from '../../sim/loadout.js';
 import { DEEP, PARTS } from './kit.js';
 
 /** Seconds for each to come most of the way to what is asked of it: quick controls, slower doors. */
-const EASE = Object.entries({ pitch: 0.07, yaw: 0.07, roll: 0.07, speed: 0.25, boost: 0.14, brake: 0.09, act: 0.2 });
+const EASE = Object.entries({ pitch: 0.07, yaw: 0.07, roll: 0.07, speed: 0.25, boost: 0.14, brake: 0.09, act: 0.12, hurt: 0.5 });
 const STICK = new Set(['pitch', 'yaw', 'roll']);
 const CALM = 0.4; // with less motion asked for, controls move this share of their travel
 
-export const restState = () => ({ pitch: 0, yaw: 0, roll: 0, speed: 0.5, boost: 0, brake: 0, kick: 0, spin: 0, act: 0, time: 0, turrets: Array.from({ length: 4 }, () => ({ yaw: 0, pitch: 0, kick: 0, load: 0 })) });
+export const restState = () => ({ pitch: 0, yaw: 0, roll: 0, speed: 0.5, boost: 0, brake: 0, kick: 0, spin: 0, act: 0, hurt: 0, time: 0, turrets: Array.from({ length: 4 }, () => ({ yaw: 0, pitch: 0, kick: 0, load: 0 })) });
 
 /** `state` eased toward `want` over `dt` seconds, the same whatever the frame rate. */
 export function easeState(state, want, dt, calm = false) {

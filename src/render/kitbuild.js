@@ -30,10 +30,10 @@ export function specOf(plan) {
     id: plan.design, primary, shield, modules, turrets: plan.design === 'ironclad' ? turrets : 0,
     secondaries: secondaries.map((s) => s && { id: s.id, charges: Math.max(1, statsFor(s.id, s.level).charges + extra) }),
     // Grown over (a Bloom wing's, or a fusion): where is drawn from the hull, the same for every such ship of a design.
-    growth: plan.parts.some((p) => p.material === 'flesh'),
+    growth: plan.design !== 'grafter' && plan.parts.some((p) => p.material === 'flesh'), // (a Grafter's is its own, drawn with it)
     bars: plan.parts.filter((p) => p.material === 'bar').length,
-    // The Ironclad's turrets stand at the plan's pivots, in the kit ship's own units.
-    mounts: plan.design === 'ironclad' ? plan.pivots.map((p) => p.at.map((v) => Math.round((v / kitScale(plan)) * 50) / 50)) : null,
+    // The Ironclad's turrets and the Grafter's knots stand at the plan's pivots, in the kit ship's own units.
+    mounts: plan.pivots ? plan.pivots.map((p) => p.at.map((v) => Math.round((v / kitScale(plan)) * 50) / 50)) : null,
   };
 }
 

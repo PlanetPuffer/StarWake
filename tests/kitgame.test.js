@@ -58,7 +58,7 @@ function heaviest(design, fine) {
   return [guns.reduce((x, y) => (y[0] > x[0] ? y : x))[1], pick(0, [])[1]];
 }
 /** How far across the ship a drawn gun is from the sim's line, at the middle of its size (the spec's "Shots"). */
-const OFF_LINE = { wayfarer: 0.5, ironclad: 0.75, interceptor: 0.75, gunship: 0.45, tendership: 1.65, nightjar: 0.25, mattock: 0.95, shepherd: 0.55 };
+const OFF_LINE = { wayfarer: 0.5, ironclad: 0.75, interceptor: 0.75, gunship: 0.45, tendership: 1.65, nightjar: 0.25, mattock: 0.95, shepherd: 0.55, grafter: 0.75 };
 
 test('a plan says what a kit ship carries, and only a kit ship’s does', () => {
   assert.deepEqual([...KIT_DESIGNS].sort(), [...SHIP_IDS].sort(), 'every ship you can fly is one');
@@ -105,7 +105,7 @@ function carried(u, p, k) {
 /** A state of a ship's motion drawn by `rng`: all over (`ends` false), or each stick and dial at one end. */
 function anyState(rng, ends) {
   const way = () => (ends ? rng.pick([-1, 1]) : rng.range(-1, 1)), dial = () => (ends ? rng.pick([0, 1]) : rng.range(0, 1));
-  return { ...restState(), pitch: way(), yaw: way(), roll: way(), speed: dial(), boost: dial(), brake: dial(), act: dial() };
+  return { ...restState(), pitch: way(), yaw: way(), roll: way(), speed: dial(), boost: dial(), brake: dial(), act: dial(), hurt: dial() };
 }
 
 test('a kit ship, weapons, shield, modules and growth and all, stays inside its sphere, however its parts stand', () => {
@@ -206,9 +206,10 @@ test('a cloaked kit ship is see-through, its fires out, and comes back', () => {
 test('a shot from one of the plan’s guns is seen at the drawn gun, and any other where it is', () => {
   for (const design of KIT_DESIGNS) {
     const p = plan(design), mesh = buildShipMesh(p, PALETTE);
+    const one = get(specOf(p), true).muzzles.length === 1; // a gun on the middle line, which both barrels' shots leave
     for (const [x, y, z] of p.guns) {
       const seen = mesh.userData.muzzle({ x, y, z }, new THREE.Vector3());
-      assert.ok(Math.sign(seen.x) === Math.sign(x), `${design}: ${seen.x} for ${x}`);
+      assert.ok(one ? seen.x === 0 : Math.sign(seen.x) === Math.sign(x), `${design}: ${seen.x} for ${x}`);
       assert.ok(Math.hypot(seen.x - x, seen.y - y) <= OFF_LINE[design] * Math.max(1, kitScale(p)), `${design}: ${Math.hypot(seen.x - x, seen.y - y).toFixed(2)} from the sim’s line`);
     }
     const elsewhere = new THREE.Vector3(0, 3, 1);

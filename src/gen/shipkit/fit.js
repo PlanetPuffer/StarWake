@@ -4,7 +4,7 @@ import { PRIMARIES, SECONDARIES } from './arsenal.js';
 import { MODULES, SHIELDS } from '../hardware.js';
 
 /** The designs drawn from the kit: every ship you can fly. */
-export const KIT_DESIGNS = Object.freeze(['wayfarer', 'ironclad', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd']);
+export const KIT_DESIGNS = Object.freeze(['wayfarer', 'ironclad', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'grafter']);
 
 const known = (table, id) => (Object.hasOwn(table, id) ? id : null);
 

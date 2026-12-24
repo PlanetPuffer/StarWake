@@ -4,6 +4,8 @@
 // engines' drawn size, `band` where a marking's bands go round its hull ({ z, len }: their middle and the stretch they
 // keep to) and `bar(n)` which draws its n-th kill bar. Turrets stand where the sim has them. `night`: painted dark.
 
+import { grafter } from './grafter.js';
+
 /** A kill bar's width, height and depth, and the most there are (as gen/playerlook.js puts in the plan). */
 const BAR = [0.34, 0.03, 0.08];
 
@@ -468,4 +470,4 @@ function shepherd(k) {
   };
 }
 
-export const DRAW = { wayfarer, ironclad, interceptor, gunship, tendership, nightjar, mattock, shepherd };
+export const DRAW = { wayfarer, ironclad, interceptor, gunship, tendership, nightjar, mattock, shepherd, grafter };

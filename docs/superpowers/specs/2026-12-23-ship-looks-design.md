@@ -242,6 +242,9 @@ Rulings:
 
 All eight ships you fly are drawn from the kit wherever they are drawn (`KIT_DESIGNS` is every ship), the Interceptor as version A, the blade. `src/sim` is untouched and `simtrace` is the same. Each design's own motion is asked for in `src/render/actors.js` (`OWN`):
 
+The Grafter (the Bloom's side ship, its own design) came into the kit from main meanwhile, and is as it was there; its flames
+have the same true sphere as the rest. Every ship's own motion now eases in 0.12 s, as its bow's lids do (it was 0.2).
+
 | Ship | Its motion runs while |
 |---|---|
 | Interceptor | it gains speed (its wings bend: the `speed` and `boost` every ship has) |
