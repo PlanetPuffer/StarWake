@@ -1,6 +1,6 @@
 // The built game opened and put into a scene for the tools that measure it (gpuframe.mjs, heat.mjs): the same sector, seed
 // and steps every time, the page served to the browser from this process, so no port is used and no save is touched.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -41,6 +41,14 @@ const FACE = (at, to) => `{
     sw.advance(1 / 60);
   }
 }`;
+/** Page code: a dead ship adrift, your ship held at `eye` facing `to`, each an expression for a point in the wreck's own frame, of its `plan`, `V` a vector. */
+const WRECK = (eye, to) => `
+  if (!sw.jumpToSector(${SECTOR}, { deadShip: true, planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: { kind: 'rival', sides: ['hegemony'] }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
+  sw.sim.invincible = true; sw.advance(3);
+  {
+    const { plan, flight: w } = sw.sim.deadShip, V = w.position.constructor, at = (p) => p.clone().applyQuaternion(w.quaternion).add(w.position);
+    ${FACE(`at(${eye})`, `at(${to})`)}
+  }`;
 /** Page code: down to a surface of `biome`, your ship held `up` over its ground looking out across it, or as `then` has it. */
 const SURFACE = (biome, up, then = FACE(`{ x: 0, y: sw.sim.terrain.surfaceAt(0, 0) + ${up}, z: 0 }`, `{ x: 400, y: sw.sim.terrain.surfaceAt(0, 0) + ${up - 30}, z: 60 }`)) => `
   if (!sw.jumpToSector(${SECTOR}, { twist: null, battle: null, capital: null, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
@@ -119,6 +127,9 @@ export const SCENES = {
   wrecks: SPACE('wrecks', 8),
   snare: SNARED(450), // a jump trap: the Snare where you drop in, its tear, lines and first wave
   snarenear: SNARED(130), // by one of its joints: the machine filling the view
+  wreck: WRECK('new V(330, 300, -520)', 'new V(0, 0, 0)'), // the dead ship, the whole of it in view
+  wrecknear: WRECK('new V(150, 120, -150)', 'new V(0, 0, 60)'), // close by, its hull across the view
+  wreckin: WRECK('plan.pieces[3].middles[0]', 'plan.pieces[6].middles[0]'), // in it, down its length
   incursion: `if (!sw.jumpToSector(12, { planet: false, twist: null, battle: null, capital: null, territory: { kind: 'rival', sides: ['bloom'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
     { // a full field of a Bloom incursion's last wave close ahead of you (those clamped to a rock stay on theirs)
       const s = sw.sim, f = s.player.flight, V = f.position.constructor;
@@ -387,6 +398,25 @@ export function builtPage() {
   if (isStale(dist, [join(root, 'src'), join(root, 'build.mjs'), join(root, 'package.json')])
     && spawnSync(process.execPath, [join(root, 'build.mjs')], { cwd: root, stdio: 'inherit' }).status !== 0) throw new Error('the build failed: nothing measured');
   return dist;
+}
+
+/** The build again with a dead ship adrift in every space sector picked from a card but a raid's and a battle's, in `shots/`; its path. */
+export async function wreckedPage() {
+  const { build } = await import('esbuild');
+  const { outputFiles: [bundle] } = await build({
+    entryPoints: [join(root, 'src', 'main.js')], bundle: true, format: 'esm', minify: true, write: false, target: 'es2022', external: ['three', 'three/addons/*'],
+    plugins: [{ name: 'wrecks', setup(b) {
+      b.onLoad({ filter: /src.sim.run\.js$/ }, ({ path }) => {
+        const was = readFileSync(path, 'utf8'), contents = was.replace(/(export function deadShipAt\(run, card[^{]*\{)/, '$1 return !(card.planet || card.capital || card.battle || card.mix?.duel);');
+        if (contents === was) throw new Error('no deadShipAt in run.js');
+        return { contents };
+      });
+    } }],
+  });
+  const file = join(root, 'shots', 'wrecked.html');
+  mkdirSync(join(root, 'shots'), { recursive: true });
+  writeFileSync(file, readFileSync(join(root, 'src', 'index.template.html'), 'utf8').replace('/*BUNDLE*/', () => bundle.text.replace(/<\/script/gi, '<\\/script')));
+  return file;
 }
 
 /**

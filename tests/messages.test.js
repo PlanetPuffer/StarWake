@@ -79,7 +79,7 @@ const HOMES = [
   [{ type: 'pickup', kind: 'hull' }, ['kit']],
   [{ type: 'pickup', kind: 'consumable', item: 'repairkit', stowed: true }, ['kit']],
   [{ type: 'supply', id: 'repairkit' }, ['kit']],
-  [{ type: 'distress' }, ['centre', 'news']],
+  [{ type: 'distress' }, ['news']],
   [{ type: 'freighterLost', left: null }, ['news']],
   [{ type: 'freighterLost', left: 2 }, ['news']],
   [{ type: 'freighterSafe', credits: 400 }, ['news']],
