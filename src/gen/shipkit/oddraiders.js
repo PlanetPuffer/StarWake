@@ -358,7 +358,7 @@ function scrap(k, side, { alt: square }) {
 function tender(k) {
   k.drum([0, 0], [[-9, 0.4, 0.4, 'dark'], [-8.4, 1.6, 1.6, 'dark'], [-5.4, 2, 2, 'body'], [-3.4, 5.4, 5.4, 'body'], [-1.3, 6.8, 6.8, 'dark'], [1.3, 6.8, 6.8, 'accent'], [1.9, 6.6, 6.6, 'body'], [3.4, 5.6, 5.6, 'body'], [3.6, 3.2, 3.2, 'dark'], [5.4, 2.8, 2.8, 'body'], [6, 1.6, 1.6, 'dark'], [6.2, 2.1, 2.1, 'lamp'], [8.9, 1.9, 1.9, 'dark'], [9.2, 2.4, 2.4, 'dark'], [9.7, 0.001, 0.001, 'dark']], { seg: 20, both: false, stand: [0, 0] });
   k.drum([0, 0], [[-3.0, 5.9, 5.9, 'lamp'], [-1.9, 6.95, 6.95, 'lamp'], [-1.85, 6.7, 6.7]], { seg: 24, both: false, stand: [0, 0] });
-  k.drum([0, 0], [[2.3, 6.75, 6.75, 'lamp'], [2.75, 6.5, 6.5, 'lamp'], [2.8, 6, 6]], { seg: 24, both: false, stand: [0, 0] }); // the lit line round its hub: what you find it by, with its beacon
+  k.drum([0, 0], [[2.3, 6.75, 6.75, 'lamp'], [2.75, 6.5, 6.5, 'lamp'], [2.8, 6, 6]], { seg: 24, both: false, stand: [0, 0] }); // the lit line round its hub: what you find it by
   k.move([0, 0, 0], (s) => ({ turn: [0, (TAU / 8) * s.spin, 0] }), () => {
     k.drum([0, 0], [[-0.6, 10.6, 10.6, 'dark'], [-0.6, 11.6, 11.6, 'body'], [0.6, 11.6, 11.6, 'dark'], [0.6, 10.6, 10.6, 'dark'], [-0.6, 10.6, 10.6]], { seg: 32, both: false, stand: [0, 0] });
     for (let i = 0; i < 8; i++) {

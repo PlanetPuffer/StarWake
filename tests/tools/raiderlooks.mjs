@@ -71,10 +71,10 @@ const stand = ({ ships, away, act }) => {
     host.rotation.set(...turn, 'YXZ');
     stage.add(host);
     /** A ship of \`plan\` on the host, as the game would draw it that far off, its tell at \`act\`. */
-    const add = (plan) => {
-      let ship = buildShipMesh(plan, palette, { builder: side, far: false });
+    const add = (plan, mirrored = false) => {
+      let ship = buildShipMesh(plan, palette, { builder: side, far: false, mirrored });
       if (ship.userData.kit && away && plan.radius * 1080 / (away * Math.tan(35 * Math.PI / 180)) < 80) {
-        ship = buildShipMesh(plan, palette, { builder: side, far: true });
+        ship = buildShipMesh(plan, palette, { builder: side, far: true, mirrored });
         for (let i = 0; i < 2000 && ship.userData.version !== 'far'; i++) { window.slices?.(); ship.position.set(0, 0, -away); ship.updateMatrixWorld(true); ship.userData.lod(seen, 1080); }
         ship.position.set(0, 0, 0);
       }
@@ -83,10 +83,9 @@ const stand = ({ ships, away, act }) => {
     };
     const body = add(plan), carried = plan.mounts ? bossParts(plan, 1) : (plan.slots ?? []).filter((_, i) => i % 3 === 0).map((mount, i) => ({ role: 'scrap', plan: planShip(createRng(i), 'scrap', mount.size * plan.radius), mount })); // a Reaver with two of its plates on
     const all = [body, ...carried.map(({ role, plan, mount }) => {
-      const part = add(plan), on = createMount(null, mount);
+      const on = createMount(null, mount), part = add(plan, on.offset.x < 0);
       part.position.copy(on.offset).addScaledVector(on.normal, plan.radius * SEAT[role]);
       part.quaternion.copy(on.rest);
-      if (part.userData.raider && on.offset.x < 0) part.scale.x = -1;
       return part;
     })];
     host.updateMatrixWorld(true);

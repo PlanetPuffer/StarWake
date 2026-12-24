@@ -245,8 +245,8 @@ Approved with the design; each pick below stands.
 | Module | What it holds |
 |---|---|
 | `src/render/kitflames.js` | `flameMesh(...).userData.glow(wide, back)`: how wide the glow is, and how far it stands behind the ship (0 at its nozzles, 1 a radius behind); `flameReach` takes both into its sphere |
-| `src/gen/shipkit/raiderparts.js`, `raiders.js` | the mockup's drawings, moved: `drawRaider(kit, { role, side, abreast })`, `RAIDER_ROLES` |
-| `src/render/kitbuild.js` | `raiderOf(plan, builder)`, `raiderSpec(role, side, { abreast, growth })`, `wantRaiders(groups, holder)`: a shape is built once, near and far, and shared |
+| `src/gen/shipkit/raiderparts.js`, `raiders.js` | the mockup's drawings, moved: `drawRaider(kit, { role, side, alt })`, `RAIDER_ROLES` |
+| `src/render/kitbuild.js` | `raiderOf(plan, builder)`, `raiderSpec(role, side, { alt, growth })`, `wantRaiders(groups, holder)`: a shape is built once, near and far, and shared |
 | `src/render/raiderlook.js` | paint, fill, rings, and how the edge, lamps and glow rise with distance |
 | `src/render/raidersahead.js` | `raidersAhead(sim, opened)`: every raider a sector is known to bring |
 | `src/render/raidertells.js` | what each role's moving parts show, read off its `ai` |
@@ -291,10 +291,11 @@ What differs from the design:
   one of the two. Its saw's hub is lit, so its wind-up still shows from ahead.
 - **A Tether's arms reach further ahead** than drawn in the design: they are where they are hit.
 - **A Reaver's claw folds back along its keel** at rest; as drawn in the design it stood through its nose.
-- **A courier's load and a tender's wheel come round one place for each mine**, in the second before it drops.
+- **A Compact's or a rogue courier's load and a tender's wheel come round one place for each mine**, in the second before it drops.
 - **A scavenger's mouth glows with what it has chewed**, as it did, not with its engines.
 - **The Aegis's, the Tether's and the courier's glow far off is a little stronger** than in the design, which had measured today's
   Aegis and Tether without the parts they carry.
+- **Your capital's rescue shuttle** is a Compact or Hegemony courier in your own paint, as it was, so it has the new look too.
 - The saw, ring, arms and plates are not grown over by the Bloom.
 
 The old raider frames' drawing is gone: their nozzle, plate and ring paints, their engine colour and their elite tells in

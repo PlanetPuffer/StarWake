@@ -1,6 +1,6 @@
 // The raiders a sector is known to bring, so their ships are built in the jump and not as they come (kitbuild.js
-// wantRaiders): its waves, an escort's attackers, a landing's dropships, a raided capital's scramble and a battle's
-// fleets.
+// wantRaiders): its waves, an escort's attackers, a landing's dropships, a raided capital's scramble, a battle's
+// fleets and your capital's rescue shuttle.
 import { BATTLE_ESCORT } from '../sim/battle.js';
 import { FOLLOWER, HIVE_FOLLOWER, HIVE_SCRAMBLE, NAVY, SCRAMBLE } from '../sim/capitalraid.js';
 import { FLEET, JOBS } from '../sim/fleetjobs.js';
@@ -13,6 +13,7 @@ const roleOf = (role, side) => (role === 'navy' ? NAVY[side] : role);
 export function raidersAhead(sim, opened) {
   const groups = [...sim.waves.flat(), ...(sim.mission?.attacks ?? []).flatMap((a) => a.groups)];
   groups.push({ role: 'dart' }); // a carrier's fighters, and what a relay calls
+  if (sim.home) groups.push({ role: 'courier', side: sim.ship.side }); // your capital's rescue shuttle
   if (sim.landing) groups.push({ role: 'dropship' });
   for (const ev of opened) {
     if (ev.type === 'battleOpen') {

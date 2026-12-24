@@ -19,6 +19,7 @@ import { barrel, createPivots } from '../src/sim/pivots.js';
 import { ROGUE_RINGS } from '../src/sim/sides.js';
 import { createActors } from '../src/render/actors.js';
 import { buildShipMesh } from '../src/render/ships.js';
+import { cutMesh } from '../src/render/wreckage.js';
 import { STROBE_EVERY, STROBE_ON } from '../src/render/tells.js';
 import { get, isKitPlan, kitScale, peek, pending, raiderSpec, specOf } from '../src/render/kitbuild.js';
 import { raiderLook, raiderPaints } from '../src/render/raiderlook.js';
@@ -249,6 +250,7 @@ test('a jump out of time builds what is there, and leaves the raiders on their w
 test('a battle’s fleets, a raided capital’s scramble and a boss’s fighters are known from the first step', () => {
   const sim = { waves: [], raiders: 'rogue', ship: { side: 'compact' } }, of = (...events) => raidersAhead(sim, events).map((g) => `${g.host ?? g.side ?? sim.raiders} ${g.role}${g.host ? ' grown' : ''}`);
   assert.deepEqual(of(), ['rogue dart']);
+  assert.ok(raidersAhead({ ...sim, home: {} }, []).some((g) => g.role === 'courier' && g.side === 'compact'), 'your capital’s rescue shuttle');
   const battle = of({ type: 'battleOpen' });
   for (const side of ['compact', 'hegemony']) for (const role of ['dart', 'strafer', 'frigate', 'gunboat', side === 'compact' ? 'aegis' : 'tether']) assert.ok(battle.includes(`${side} ${role}`), `${side} ${role}`);
   const raid = of({ type: 'capitalRaid', side: 'hegemony' });
@@ -310,11 +312,31 @@ test('what the sim breaks off a ship is drawn where it is hit, by its host’s b
       for (let i = 0; i < position.count; i++) if (v.fromBufferAttribute(position, i).multiplyScalar(kitScale(p.plan)).length() <= p.radius * 1.05) inside++;
       assert.ok(inside > position.count * 0.9, `${side} ${part}: ${inside} of ${position.count} in its sphere`);
       assert.equal(actors.meshOf(p).userData.raider, part);
-      assert.equal(actors.meshOf(p).scale.x, p.mount.offset.x < 0 ? -1 : 1, 'the left arm is the right one’s mirror image');
     }
     assert.equal(specOf(ship.plan).alt, host === 'buzzsaw' && parts[0].mount.normal.x !== 0, 'its fork stands as its saw does');
     sim.enemies.length = 0;
   }
+  actors.dispose();
+});
+
+test('a Tether’s left arm is its right one’s mirror image, and breaks up as it is drawn', () => {
+  const root = new THREE.Group(), sim = arena(), actors = createActors(sim, root);
+  sim.spawnEnemy('tether', new THREE.Vector3(0, 0, -90), undefined, 1, { side: 'hegemony' });
+  actors.sync(DT, 1, 0);
+  const arms = sim.enemies.filter((e) => e.mount), span = (x) => { x.computeBoundingBox?.(); const { min, max } = x.boundingBox; return [min.x, max.x]; };
+  const [right, left] = [1, -1].map((hand) => {
+    const mesh = actors.meshOf(arms.find((p) => Math.sign(p.mount.offset.x) === hand)), [wreck] = cutMesh(mesh, [{ seed: new THREE.Vector3(), center: new THREE.Vector3() }]);
+    const { position, normal } = wreck.attributes, [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3()), n = new THREE.Vector3();
+    let out = 0;
+    for (let i = 0; i < position.count; i += 3) {
+      for (const [k, at] of [a, b, c].entries()) at.fromBufferAttribute(position, i + k);
+      if (b.sub(a).cross(c.sub(a)).dot(n.fromBufferAttribute(normal, i)) >= 0) out++;
+    }
+    assert.ok(out > (position.count / 3) * 0.99, 'its faces turned inside out');
+    return span(wreck);
+  });
+  assert.ok(Math.abs(right[0] + right[1]) > 0.5, 'an arm has no left or right of its own');
+  assert.ok(Math.abs(left[0] + right[1]) < 1e-4 && Math.abs(left[1] + right[0]) < 1e-4, `${left} is not ${right} mirrored`);
   actors.dispose();
 });
 
