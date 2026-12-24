@@ -21,7 +21,7 @@ const PARTS = Object.freeze({
   },
   engines: {
     name: 'Engines', broken: 'It joins you less often.',
-    levels: ['The whole ship has a tenth more hit points in a battle.', 'It throws decoys that draw bombers and missiles off, three times a battle.'],
+    levels: ['Its guns, shields, bays and engines have a tenth more hit points in a battle.', 'It throws decoys that draw bombers and missiles off, three times a battle.'],
   },
   decks: {
     name: 'Decks', broken: 'Repair and rearm aboard cost half as much again.',

@@ -5,6 +5,6 @@
   improvements, you keep them, and they do what is below.
 - **Defences.** Two shield plates stand out toward the enemy's capital and stop its fire until they break. Then two gun
   platforms stand by it and fire on enemies that come near.
-- **Engines.** The whole ship has a tenth more hit points in a battle. Then it throws decoys that draw bombers and missiles
-  off, three times a battle.
+- **Engines.** Its guns, shields, bays and engines have a tenth more hit points in a battle. Then it throws decoys that
+  draw bombers and missiles off, three times a battle.
 - **They work by themselves**, can be shot down, and are whole again at the next battle. You see them in the tab too.

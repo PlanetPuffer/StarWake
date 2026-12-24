@@ -53,7 +53,7 @@ test('improvements: the first on offer, the second once a war is won for that si
   for (const [id, first, second] of [
     ['bays', 'Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a fourth.'],
     ['defences', 'In a battle two shield plates stand out toward the enemy capital and stop its fire until they break.', 'Two gun platforms stand by it and fire on enemies that come near.'],
-    ['engines', 'The whole ship has a tenth more hit points in a battle.', 'It throws decoys that draw bombers and missiles off, three times a battle.'],
+    ['engines', 'Its guns, shields, bays and engines have a tenth more hit points in a battle.', 'It throws decoys that draw bombers and missiles off, three times a battle.'],
     ['decks', 'Pilots shot down where it flies always live, and miss one run at most.', 'Repair and rearm aboard cost half.'],
   ]) {
     assert.deepEqual([chosen(id, 0).line, chosen(id, 0).improve], [first, { price: 5000, afford: true, locked: false }]);
