@@ -129,7 +129,7 @@ test("the sector built from a card, flown to its boss stage, brings the card's b
     const run = { ...createRun(seed), sector: 3, route: [0, 1] };
     for (const card of routeCards(run)) {
       const key = card.planet ? card.boss && 'planet' : card.boss; // a boss-less planet card ends on its surface (see planetflow.test.js)
-      if (key && !wanted.has(key)) wanted.set(key, { next: advanceRun(run, leaving(run), card), card }); // a boss-less card has none to bring
+      if (key && !wanted.has(key)) wanted.set(key, { next: { ...advanceRun(run, leaving(run), card), leg: 'space', snared: false }, card }); // no jump trap on the way; a boss-less card has no boss to bring
     }
   }
   assert.deepEqual([...wanted.keys()].sort(), [...bossPool(4), 'planet'].sort());
@@ -320,7 +320,7 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
   assert.deepEqual(run, {
     seed: 42, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     over: false, squadronsCleared: 0, incursionStanding: 0, objectivesWon: 0, defeated: {}, elites: {}, sideDefeats: {}, planet: false, spaceWaves: null, leg: 'space', carry: null,
-    sectorSeed: run.sectorSeed, boss: run.boss, bossless: 0, route: [], lastPlanet: 0, twist: null, capital: null, capitalRaids: 0, battle: null, lastBattle: 0, lastDuel: 0, battlesWon: {}, mix: SOLO, territory: run.territory, arena: 1600, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
+    sectorSeed: run.sectorSeed, boss: run.boss, bossless: 0, route: [], lastPlanet: 0, twist: null, capital: null, capitalRaids: 0, battle: null, lastBattle: 0, snared: false, lastTrap: 0, lastDuel: 0, battlesWon: {}, mix: SOLO, territory: run.territory, arena: 1600, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
     consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, ship: 'wayfarer', side: null, loadouts: {}, mastery: {},
     war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], hires: [], met: {}, forced: false },
     radio: { heard: '', said: '', turns: {} },
@@ -633,7 +633,7 @@ test('a chosen card starts its sector in space, a planet sector or not', () => {
     const card = routeCards(run).at(-1);
     const next = advanceRun({ ...run, leg: 'orbit', carry: { combo: 3 } }, sectorSim(), card);
     assert.equal(next.planet, card.planet);
-    assert.equal(next.leg, 'space');
+    assert.equal(next.leg, next.snared ? 'trap' : 'space'); // or first the jump trap, on the way there
     assert.equal(next.carry, null);
     run = next;
   }

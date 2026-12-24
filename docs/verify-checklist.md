@@ -1428,3 +1428,13 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] Hits: shield, hull, flesh and "armour shrugs it off" told apart in a busy fight?
 - [ ] A boss's growl: does its end fall where the attack lands?
 - [ ] A fleet battle: a broadside, a capital breaking up, a squadmate lost: heard over everything else?
+
+## The Snare (jump-trap)
+
+`npm run shot -- snare` steps through it. Seen as stills and a film from headless Chrome; not flown by a person.
+
+- [ ] The tear: does the lean and the crack read as being pulled out, and is two seconds the right length?
+- [ ] The sound: the hum bending down, the crack, the quiet, the alarm; a taut hum a claw, too loud or too quiet?
+- [ ] The joints: easy to find by following the lines, and fair to hit without flying into the arms?
+- [ ] The fighters come all at once: deadly, or too deadly?
+- [ ] After the gate: does it feel like carrying on to the sector you picked?

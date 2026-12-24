@@ -11,6 +11,7 @@
 //   sure    heard though its bus is full, in place of the quietest there
 //   play    `(kit, t, out, ...arguments)` on the makers of kit.js
 // How loud each one is stands in sheet.js.
+import { TORN } from '../render/jump.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
 import { DOCK_SOUNDS } from './dock.js';
 import { FIGHT_SOUNDS } from './fight.js';
@@ -152,6 +153,12 @@ export const SOUNDS = Object.freeze({
   warp: { bus: 'ships', takes: 0, dur: 1.1, play(k, t, out) {
     k.burst(t, 1.1, 0.22, 'bandpass', 300, 5200, out);
     k.tone('sine', 880, 55, t, 1.1, 0.16, out); } },
+  /** A jump trap takes you (render/jump.js TORN): the tunnel's hum bends down as it leans, then a crack, then quiet. */
+  snareTear: { bus: 'ships', takes: 0, dur: TORN.crack + 0.2, play(k, t, out) {
+    k.tone('sawtooth', 165, 49, t, TORN.crack, 0.05, out);
+    k.tone('sine', 110, 33, t, TORN.crack, 0.14, out);
+    k.burst(t + TORN.crack, 0.14, 0.4, 'highpass', 2600, 700, out);
+    k.tone('square', 96, 38, t + TORN.crack, 0.18, 0.09, out); } },
   /** Through a planet's atmosphere: a low roar swelling and dying away under the hiss of the air. */
   heatRoar: { bus: 'ships', takes: 0, dur: 2.2, play(k, t, out) {
     k.burst(t, 2.2, 0.32, 'lowpass', 160, 700, out);

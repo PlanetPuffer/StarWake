@@ -229,7 +229,7 @@ The Lodestone, the Scythe and the Longbow (new ships) were offered and not taken
 
 | Branch | What | State |
 |---|---|---|
-| `jump-trap` | The hyperspace trap | building |
+| `jump-trap` | The hyperspace trap | built, PR #380, waits to be checked and merged |
 | `ark-look-build` | The Hive-ark's new look | building |
 | `lighter-battles` | Four savings in the sim's step for big battles, the same fights to the last shot; then a second PR that skips drawing what is out of view | PR 1 (#378) checked, merging |
 | `hud-deck` | The flight HUD's step 1, the deck (#369) | building |

@@ -10,6 +10,7 @@ import { Vector3 } from 'three';
 import { ACE_HULL, ACE_NAMES, ELITE_HULL, EVENT_TYPES, ION_REGEN, MAGNET, SALVAGE_DROPS, createSim } from '../src/sim/world.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { DT, controls } from './simkit.js';
+import { SOLO } from '../src/sim/sectormix.js';
 
 /** A stand-in for a finished sector's (or leg's) sim: only the fields the run reads. */
 const left = (over = {}) => ({
@@ -20,7 +21,7 @@ const left = (over = {}) => ({
   },
   ...over,
 });
-const card = { index: 0, sectorSeed: 9, environment: 'nebula', planet: false, biome: null, boss: 'carrier', twist: 'ambush' };
+const card = { index: 0, sectorSeed: 9, environment: 'nebula', planet: false, biome: null, boss: 'carrier', twist: 'ambush', mix: SOLO, territory: null };
 
 // ---- The twists and what they pay ----
 

@@ -1,6 +1,6 @@
 # The Snare: pulled out of hyperspace
 
-Status: **approved by the owner, 2026-12-23** ("I like the hyperspace trap design! Looks good."). Not built yet. Pictures: `docs/mockups/jump-trap/`.
+Status: **approved by the owner, 2026-12-23** ("I like the hyperspace trap design! Looks good."). Built 2026-12-24 (see "Built" at the end). Pictures: `docs/mockups/jump-trap/`.
 Marks: *(Owner)* said so, *(Proposal)* mine to be changed.
 
 The owner's flow, 2026-12-23: "It can happen after user selects a sector and then it gets pulled before arriving there.
@@ -133,3 +133,33 @@ The first two were put to the owner with these picks before they approved the de
 1. **How often?** Settled: as above, about one a run. The other way is rarer, one in three runs.
 2. **May you leave with its fighters still alive?** Settled: yes, and they are waiting in the sector. It rewards going for the machine.
 3. **Should the Bloom have its own later,** a living one? Not put to the owner yet; pick: yes, once this one is liked.
+
+## Built
+
+Branch `jump-trap`, all four steps in one PR.
+
+**As designed:** when it happens, the leg, what carries over, the machine and its three joints, the gate where the tear
+was, the second hyperspace with no map or shop, the sound. By the built rules a run to sector 10 meets 0.66 traps flying
+for a navy (58% of runs meet one) and 1.23 unaligned (90%).
+
+**Changed, and why:**
+
+- **No card across the middle of the screen.** The owner wants messages in the comms: `SNARED · BREAK ITS THREE CLAWS`
+  and `WARP GATE OPEN` come there, the status line counts `CLAWS 0/3`, and no wave card is dealt in the trap.
+- **The claws are paid for out of the sector behind.** The design left them extra, against bands that held on the bare
+  sector with little to spare. On every holding the difficulty harness runs they did not: 93 of 266 checks failed, kill
+  time up to 2.06 of 2 (2.20 of 2.2 at sector 15), attrition up to 1.54 of 1.5, and a snared boss-less sector 25.1% over
+  its boss sector's wall of 23%. No claw hull holds them all (the tightest row has room for under 1). So the sector
+  reached through a trap leaves out ships as tough as the three claws (`lighten` in `src/sim/snare.js`), which keeps 60 a
+  claw, leaves every band and limit as it was, and makes a snared sector cost in shooting what any other does.
+- **What is left of a ship you killed stays behind:** a Bloom husk, or the wreck risen from one, is not carried on.
+- **A beacon or a call still works with the gate open** while fighters are alive, since you may stay and fight them.
+- **The gate is flown through from either side,** as every gate is.
+- **Less motion:** the tear is a plain fade.
+
+**Checked:** `gpuframe` on High, 6.2 ms where you drop in and 7.3 by a joint (limit 12); `jumpframes --trap`, one frame
+lost in eight jumps (33 ms, in play); `jumpbreaks`, the trap's cases included, all pass.
+
+**Still not measured:** anything a person flew; the sound by ear; the ambush itself, which the difficulty model does not
+see (scripted average hands, Compact, sectors 6, 8 and 12: died in 13 of 108 flights, against 5 of 108 with the same wave
+and no machine; with 1-hull claws 11, so it is the wave come all at once, not the claws).
