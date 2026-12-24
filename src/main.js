@@ -44,7 +44,7 @@ import { createStorage, defaultBacking } from './platform/storage.js';
 import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, writeAll } from './platform/savefmt.js';
 import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
-import { comingIn, createJumpEar } from './audio/arrivals.js';
+import { createArrivalEar, createJumpEar } from './audio/arrivals.js';
 import { createAudio } from './audio/audio.js';
 import { soundGains, soundPurchase } from './audio/dock.js';
 import { createHearing } from './audio/hearing.js';
@@ -109,7 +109,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio);
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar();
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. */
@@ -320,7 +320,7 @@ function runTimers() {
   for (const t of due) t.fn();
 }
 
-/** `cleared`: the wave was cleared in the same frame, so a kill of yours in it was its last. `arrivals`: that frame's, as they are heard (see comingIn). */
+/** `cleared`: the wave was cleared in the same frame, so a kill of yours in it was its last. `arrivals`: that frame's, as they are heard (see createArrivalEar). */
 function route(ev, cleared, arrivals) {
   if (ev.type !== 'domeHit') hud.show(messageFor(ev, sim)); // its words, in their homes (the dome's once a run, below)
   switch (ev.type) {
@@ -530,7 +530,7 @@ function frame(dt, alpha, interval = null) {
   const wash = passage === null ? 0 : entryLevel(passage);
   const events = view.frame(dt, alpha, aim.quaternion, wash, jump.look, input.fire || input.secondary || lessMotion.matches);
   if (mode === 'route') routeScreen.update(dt);
-  const cleared = events.some((e) => e.type === 'waveClear'), arrivals = comingIn(events, sim);
+  const cleared = events.some((e) => e.type === 'waveClear'), arrivals = hearArrivals(events, sim);
   for (const ev of events) route(ev, cleared, arrivals);
   runTimers();
   const p = sim.player;

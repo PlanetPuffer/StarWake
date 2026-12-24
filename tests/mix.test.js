@@ -229,7 +229,7 @@ test("a penetration missile's breach is heard on every ship it chains to, all se
   for (let i = 0; i < 12; i++) audio.hit('light', null, { near: 0.5, side: 0, level: 1, theirs: true });
   const full = fake.nodes.length;
   for (const link of [undefined, 1, 2, 3, 4, 5]) audio.breach(link, { near: 0.4, side: 0, level: 1, theirs: true });
-  assert.equal(fake.nodes.slice(full).filter((n) => n.type === 'square').length, 6, 'lost in a busy fight');
+  assert.equal(fake.nodes.slice(full).filter((n) => n.type === 'square').length, 5, 'a link lost in a busy fight, or the hit it starts from in place of another');
   assert.ok(audio.playing('hits') <= BUSES.hits.cap + 2);
   for (let i = 1; i < pings.length; i++) {
     assert.ok(pings[i].at > pings[i - 1].at, `link ${i} is heard with the one before it`);

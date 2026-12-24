@@ -1,7 +1,7 @@
 // Ships coming in from hyperspace and leaving, and your own jump (see the sound design, §5), entries of sounds.js. All of
 // one shape: space draws in, a tenth of a second of nothing, and it is there; longer and lower the bigger, its side in the
-// landing (glass, iron or flesh). Also what makes them sound: comingIn, which of a frame's events are ships coming in, and
-// createJumpEar, the jump's parts.
+// landing (glass, iron or flesh). Also what makes them sound: comingIn, which of a frame's events are ships coming in,
+// createArrivalEar, which of those are heard, and createJumpEar, the jump's parts.
 import { JUMP, LIGHT } from '../render/jumpbeats.js';
 import { HYPERSPACE_TIME, arriving } from '../sim/hyperspace.js';
 
@@ -70,8 +70,8 @@ export function leave(k, t, out, kind) {
 export const TUNNEL = Object.freeze({ notes: Object.freeze([82.5, 83.2, 124]), note: 0.055, air: 0.16, dull: 320 });
 
 export const ARRIVAL_SOUNDS = Object.freeze({
-  /** Ships in from hyperspace, by their `kind` (see KINDS) and the side they fly for. Small ones on the heels of others share their sound: an incursion sends them all sector long. */
-  arrival: { bus: 'ships', takes: 2, dur: arriveTime, gap: (kind) => (KINDS[kind].size < 0.2 ? 1 : 0),
+  /** Ships in from hyperspace, by their `kind` (see KINDS) and the side they fly for. */
+  arrival: { bus: 'ships', takes: 2, dur: arriveTime,
     duck: (kind) => (KINDS[kind].big ? { kind: 'big', wait: KINDS[kind].time * 0.6, hold: 1.4 } : null), play: (k, t, out, kind, side) => arrive(k, t, out, kind, side) },
   /** A ship or a capital jumps away. Ships that go together, a wing or a beaten fleet one after another, share it; a capital never does. */
   departure: { bus: 'ships', takes: 1, dur: (kind) => gone(LEAVING[kind]), gap: (kind) => (kind === 'ship' ? 0.4 : 0), sure: (kind) => kind === 'capital', play: leave },
@@ -150,4 +150,19 @@ export function comingIn(events, sim) {
   }
   if (!first) return NOBODY;
   return new Map((first.big ? [first.big] : Object.values(first)).map(({ ev, came }) => [ev, came]));
+}
+
+const TOGETHER = 1; // seconds
+/** comingIn, asked every frame: small ships within TOGETHER of others share their sound, as an incursion sends them all sector long. */
+export function createArrivalEar() {
+  let small = null; // when small ships were last heard, in the sim's time
+  return (events, sim) => {
+    const heard = comingIn(events, sim);
+    for (const [ev, { kind }] of heard) {
+      if (kind !== 'small' && kind !== 'pack') continue;
+      if (small !== null && sim.time >= small && sim.time - small < TOGETHER) heard.delete(ev); // an earlier time: a new sector
+      else small = sim.time;
+    }
+    return heard;
+  };
 }

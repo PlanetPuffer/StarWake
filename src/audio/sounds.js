@@ -52,9 +52,9 @@ export const SOUNDS = Object.freeze({
   // ---- hits and blasts
   /**
    * A breaching hit: a metallic punch, a falling square ping over a low thud. `link` (1 up): the breach chaining to
-   * another ship, a short ping as its arc lands (see render/chainarc.js), each a step higher than the last. All of them are asked for at once, in the thick of the hits, so each is `sure`.
+   * another ship, a short ping as its arc lands (see render/chainarc.js), each a step higher than the last. The links are asked for all at once, in the thick of the hits, so they are `sure`.
    */
-  breach: { bus: 'hits', takes: 1, sure: true, dur: (link = 0) => (link > 0 ? link * 0.08 + 0.07 : 0.22), play(k, t, out, link = 0) {
+  breach: { bus: 'hits', takes: 1, sure: (link) => link > 0, dur: (link = 0) => (link > 0 ? link * 0.08 + 0.07 : 0.22), play(k, t, out, link = 0) {
     if (link > 0) {
       const at = t + link * 0.08, f = 900 + link * 140; // the arcs' STEP
       k.tone('square', f * 1.5, f, at, 0.07, 0.035, out);

@@ -334,7 +334,7 @@ plays the game's.
 
 **Rulings**
 - **All that comes in at once is one sound** for theirs and one for yours, the biggest ship's, from where it is. A boss or a
-  capital is heard alone, and small ships within a second of others share their sound. The wave's horn is gone; only a dropship coming down keeps its falling notes.
+  capital is heard alone, and small ships within a second of other small ones share their sound. The wave's horn is gone; only a dropship coming down keeps its falling notes.
 - **Heard from afar at 65%, not 30%.** A wave comes in some 500 off, where 30% was lost; a boss and a capital stay at full.
 - **What did not jump in is not announced**: a ship hatched, woken from a wreck, or lying hidden or disguised.
 - **A ship leaving is turned round from the page's**: the snap, then the air drawn after it. The sim says it has gone as it
@@ -346,12 +346,12 @@ plays the game's.
   held until the light takes it, your engine shut out with the sector. Less motion is no less sound. A fleet battle opens on your own
   capital's arrival in place of your drop out; a jump trap's tear is as it was, bending down a hum of its own.
 - **A breach's chain is heard now.** No gap dropped it: all its pings played, 13 dB under the hit they start from. They are
-  9.5 dB louder, and take the place of quieter hits when there are too many at once.
+  9.5 dB louder, and when there are too many hits at once the faintest give way to them.
 - **A capital's groan** (§5) is its landing ringing on: 2 s of iron, glass or flesh, as on the page.
 
 **Measured**
-- Loudness (loudest 100 ms), from where they come in: small −28, an ally −26, an elite −23, a boss −16.5, a capital −13.7 (right
-  beside you, the first three 6 dB more); leaving, beside you, −25 and −14.6. Your
+- Loudness (loudest 100 ms), from where they come in: small −26.5, an ally −24.6, an elite −21.7, a boss −16.5, a capital −13.7 (right
+  beside you, the first three 3.7 dB more); leaving, beside you, −25 and −14.6. Your
   jump: in −17.4, the tunnel −26, quickening −20, out −16.8.
 - `--budget`: 1.3 yardsticks, as before; no more than 6 ships' sounds at once however many come. Nothing in `src/sim/` changed.
 

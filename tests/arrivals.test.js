@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera } from 'three';
-import { KINDS, arriveTime, comingIn, createJumpEar } from '../src/audio/arrivals.js';
+import { KINDS, arriveTime, comingIn, createArrivalEar, createJumpEar } from '../src/audio/arrivals.js';
 import { createAudio } from '../src/audio/audio.js';
 import { BUSES } from '../src/audio/mix.js';
 import { SOUNDS } from '../src/audio/sounds.js';
@@ -74,6 +74,18 @@ test('of all that comes at once the biggest is heard, one for theirs and one for
   assert.deepEqual(came({ type: 'shot' }), []);
 });
 
+test('small ships on the heels of others share their sound, and nothing else is lost to it', () => {
+  const at = { clone() { return this; } }, ship = (id, over) => ({ id, side: 'rogue', wave: 0, arrival: HYPERSPACE_TIME, flight: { position: at }, ...over });
+  const sim = { time: 50, enemies: [ship(1), ship(2, { elite: true }), ship(4, { friendly: true, side: 'compact' })], wing: [], freighters: [], capitals: [], boss: null };
+  const hear = createArrivalEar(), jumps = (...ids) => ids.map((id) => ({ type: 'warpIn', id, pos: at }));
+  const came = (time, ...ids) => { sim.time = time; return [...hear(jumps(...ids), sim).values()].map((c) => c.kind); };
+  assert.deepEqual(came(50, 4, 1), ['ally', 'pack'], 'a freighter and the raid behind it');
+  assert.deepEqual(came(50.5, 1), []);
+  assert.deepEqual(came(50.9, 2), ['elite']);
+  assert.deepEqual(came(51, 1), ['pack'], 'neither what came between nor what was not heard puts it off');
+  assert.deepEqual(came(0.2, 1), ['pack'], 'a new sector, its time begun again');
+});
+
 test('a fleet battle opens on your own capital alone', () => {
   const opening = [];
   watch(battleSector(), 1, (events, heard) => opening.push(...heard.values()));
@@ -92,9 +104,6 @@ test('however many come and go at once, few are heard, a boss or a capital alway
   assert.ok(most <= BUSES.ships.cap + 2, `${most} at once`);
   const open = () => { const were = fake.nodes.length; return () => fake.nodes.length > were; };
   let heard = open();
-  audio.arrival('small', 'hegemony', place);
-  assert.ok(!heard(), 'small ships on the heels of others share their sound');
-  heard = open();
   audio.departure('ship', place);
   assert.ok(!heard(), 'one that goes on the heels of another shares its sound');
   heard = open();
