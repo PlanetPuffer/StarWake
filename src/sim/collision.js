@@ -75,3 +75,17 @@ export function segmentSphereHit(p0, p1, center, r) {
   const t = (-b - Math.sqrt(disc)) / (2 * a);
   return t >= 0 && t <= 1 ? t : null;
 }
+
+/** Whether segment p0→p1 meets the sphere: segmentSphereHit's answer, without where. */
+export function reachesSphere(p0, p1, center, r) {
+  const fx = p0.x - center.x, fy = p0.y - center.y, fz = p0.z - center.z;
+  const c = fx * fx + fy * fy + fz * fz - r * r;
+  if (c <= 0) return true;
+  const dx = p1.x - p0.x, dy = p1.y - p0.y, dz = p1.z - p0.z;
+  const b = 2 * (fx * dx + fy * dy + fz * dz);
+  if (b >= 0) return false; // leaving it
+  const a = dx * dx + dy * dy + dz * dz;
+  if (a < 1e-12) return false;
+  const disc = b * b - 4 * a * c;
+  return disc >= 0 && (-b - Math.sqrt(disc)) / (2 * a) <= 1;
+}

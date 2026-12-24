@@ -8,6 +8,7 @@
 // `{ yaw, pitch, fired }` each (`fired`: the sim time of its last shot). Its frame is the ship's, turned to its rest
 // frame, then by its yaw about its up and its pitch about its right. Pure: nothing here draws random numbers.
 import { Matrix4, Quaternion, Vector3 } from 'three';
+import { hypot2 } from './hypot.js';
 
 export const ON_AIM = (3 * Math.PI) / 180; // a mounted gun fires only with its barrel this near its aim
 
@@ -85,7 +86,7 @@ const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)); // into [-p
 function anglesFor(ship, k, want, out) {
   const spec = ship.plan.pivots[k], p = ship.pivots[k];
   const l = _v.copy(want).applyQuaternion(_q.copy(ship.flight.quaternion).multiply(restOf(spec)).invert());
-  const flat = Math.hypot(l.x, l.z);
+  const flat = hypot2(l.x, l.z);
   const yaw = flat < 1e-6 ? p.yaw : Math.atan2(-l.x, -l.z);
   out[0] = spec.yaw ? clamp(yaw, spec.yaw) : yaw;
   out[1] = clamp(Math.atan2(l.y, flat), spec.pitch);
