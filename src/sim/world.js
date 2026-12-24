@@ -811,11 +811,18 @@ export function createSim({
   const rebuildObstacleGrid = () => {
     obstacleGrid.clear();
     for (const a of asteroids) if (a.alive) obstacleGrid.insert(a, a.pos, a.radius);
-    for (const h of [...hulks, ...propSpheres, ...siteSpheres, ...wreckHulks]) if (h.alive) obstacleGrid.insert(h, h.pos, h.radius);
-    for (const p of debris.pieces) if (p.alive && p.mode !== 'flung') obstacleGrid.insert(p, p.pos, p.radius);
+    for (const list of [hulks, propSpheres, siteSpheres]) for (const h of list) if (h.alive) obstacleGrid.insert(h, h.pos, h.radius);
+    placeLoose();
   };
+  /** The grid's drifting things (wreck hulks, held debris), after the ones that stand: moved alone while only they move. */
+  function placeLoose() {
+    for (const h of wreckHulks) if (h.alive) obstacleGrid.insert(h, h.pos, h.radius, true);
+    for (const p of debris.pieces) if (p.alive && p.mode !== 'flung') obstacleGrid.insert(p, p.pos, p.radius, true);
+  }
   rebuildObstacleGrid();
-  let gridMoved = false; // something in the grid moved this step: it is rebuilt once, before the shots move (see step)
+  // Something in the grid moved this step: it is put right once, before the shots move (see step), all of it (a rock was
+  // dragged) or only what drifts.
+  let gridMoved = false, looseMoved = false;
 
   // Each body's `harm`: how far from its centre it hurts a ship, a planet at its surface, a star through its heat. The
   // pilots steer off it (see ai.js avoidance) and a capital keeps its hull clear of it (see capital.js).
@@ -4742,7 +4749,7 @@ export function createSim({
       h.vel.multiplyScalar(drag);
       h.radius = hulkRadius(h);
     }
-    gridMoved = true;
+    looseMoved = true;
   }
 
   /**
@@ -8357,7 +8364,7 @@ export function createSim({
         flyPiece(p);
         continue;
       }
-      gridMoved = true;
+      looseMoved = true;
       if (p.mode === 'tell' && p.tell <= 0) launchPiece(p);
     }
   }
@@ -8404,7 +8411,7 @@ export function createSim({
   /** A piece of debris breaks to dust where it is (no score). */
   function breakPiece(p) {
     p.alive = false;
-    gridMoved = true;
+    looseMoved = true;
     emit({ type: 'debrisBreak', pos: p.pos.clone(), radius: p.radius });
   }
 
@@ -10783,10 +10790,12 @@ export function createSim({
     for (const e of sim.enemies) if (e.alive && clamped(e)) e.flight.position.addVectors(e.ai.perch.pos, e.ai.seat); // a barbshell rides its perch where these moved it
     holdClamped(dt); // and a tractor clamp's ship hangs before the nose
     stepTethers(dt); // and a Tether's tractor reels in what it holds
-    if (gridMoved) {
-      rebuildObstacleGrid();
-      gridMoved = false;
+    if (gridMoved) rebuildObstacleGrid();
+    else if (looseMoved) {
+      obstacleGrid.lift();
+      placeLoose();
     }
+    gridMoved = looseMoved = false;
     bendShots(dt);
     sim.projectiles.step(dt);
     stepBarrier(sim.projectiles); // a barrier stops what met it, before it can land

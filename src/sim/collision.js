@@ -4,6 +4,7 @@
 export function createSpatialGrid(cellSize) {
   const cells = new Map();
   const used = [];
+  const loose = []; // the cells the loose things are in, one entry a thing and cell, in the order they went in
   const inv = 1 / cellSize;
   const key = (x, y, z) => ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) | 0;
   /**
@@ -23,12 +24,21 @@ export function createSpatialGrid(cellSize) {
     return out;
   }
 
+  /** Take out what was put in loose, leaving the rest as it is: in each cell those are the last. */
+  function lift() {
+    for (let i = loose.length - 1; i >= 0; i--) loose[i].pop();
+    loose.length = 0;
+  }
+
   return {
+    lift,
     clear() {
+      lift();
       for (const arr of used) arr.length = 0;
       used.length = 0;
     },
-    insert(item, pos, radius) {
+    /** Put `item` in. What moves goes in `loose`, after everything that stands, so it can be lifted out by itself. */
+    insert(item, pos, radius, isLoose = false) {
       const x0 = Math.floor((pos.x - radius) * inv), x1 = Math.floor((pos.x + radius) * inv);
       const y0 = Math.floor((pos.y - radius) * inv), y1 = Math.floor((pos.y + radius) * inv);
       const z0 = Math.floor((pos.z - radius) * inv), z1 = Math.floor((pos.z + radius) * inv);
@@ -36,7 +46,8 @@ export function createSpatialGrid(cellSize) {
         const k = key(x, y, z);
         let arr = cells.get(k);
         if (!arr) { arr = []; cells.set(k, arr); }
-        if (arr.length === 0) used.push(arr);
+        if (isLoose) loose.push(arr);
+        else if (arr.length === 0) used.push(arr);
         arr.push(item);
       }
     },
