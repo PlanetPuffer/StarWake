@@ -421,10 +421,12 @@ test('every engined ship’s flame is read against its own flight: it grows with
   const actors = createActors(sim, root);
   const [dart] = sim.spawnGroup('dart', new THREE.Vector3(0, 0, -200), 1);
   frame(actors, DT);
-  const flameOf = (ship) => actors.meshOf(ship).getObjectByName('flame').scale.z;
+  // A kit ship (yours, the Wayfarer) burns by a dial on its one flame mesh; every other by its flame meshes' scale.
+  const flame = (ship) => actors.meshOf(ship).getObjectByName('flame');
+  const flameOf = (ship) => flame(ship).material.uniforms?.uLong.value ?? flame(ship).scale.z;
   const sizeOf = (ship) => {
-    const f = ship.flight, mesh = actors.meshOf(ship), flame = mesh.getObjectByName('flame');
-    return flame.scale.z / (flame.scale.x / 0.65) / (ship.radius / 2.7) ** 0.2;
+    const drawn = actors.meshOf(ship).userData.kit ? 1.13 : flame(ship).scale.x / 0.65; // the Wayfarer's engine, as its hull gives it
+    return flameOf(ship) / drawn / (ship.radius / 2.7) ** 0.2;
   };
   for (const ship of [sim.player, dart]) {
     assert.ok(ship.params.maxSpeed > 0, `${ship.role} knows its flight numbers`);
@@ -446,7 +448,7 @@ test('every engined ship’s flame is read against its own flight: it grows with
 test('a knock that takes a ship’s speed in one step dims its glow as gently as its flame: no flash', () => {
   const sim = arena();
   const actors = createActors(sim, new THREE.Group());
-  const glow = () => actors.meshOf(sim.player).getObjectByName('glow').scale.x;
+  const glow = () => actors.meshOf(sim.player).getObjectByName('flame').material.uniforms.uGlow.value; // the Wayfarer's glow is in its flame's mesh
   sim.player.flight.velocity.set(0, 0, -sim.playerParams.boostSpeed);
   actors.beforeStep();
   actors.sync(DT, 1, DT);
@@ -456,7 +458,7 @@ test('a knock that takes a ship’s speed in one step dims its glow as gently as
   actors.sync(DT, 1, 2 * DT);
   assert.ok(glow() > full * 0.9, `${glow()} from ${full}`);
   for (let i = 0; i < 120; i++) actors.sync(DT, 1, 2 * DT);
-  assert.ok(glow() < full * 0.6);
+  assert.ok(glow() < full * 0.6, `${glow()} from ${full}`);
   actors.dispose();
 });
 
@@ -577,4 +579,57 @@ test("your carbine's ticks are not drawn as bolts, and one a mirror turns back i
   const none = drawn([]);
   assert.deepEqual(drawn([tick(false)]), none);
   assert.notDeepEqual(drawn([tick(true)]), none);
+});
+
+/** `emit(event)` puts `event` among those `sim` next hands its view. */
+function emitting(sim) {
+  const extra = [], real = sim.drainEvents;
+  sim.drainEvents = () => [...real(), ...extra.splice(0)];
+  return (event) => extra.push(event);
+}
+
+test('a turret’s or a drone’s shot does not recoil your guns or spin their barrels; your own shot does', () => {
+  const sim = arena();
+  const actors = createActors(sim, new THREE.Group());
+  frame(actors, 0);
+  const calls = spy(actors.meshOf(sim.player), 'recoil');
+  const emit = emitting(sim);
+  const shot = (extra) => {
+    calls.length = 0;
+    emit({ type: 'shot', owner: 'player', id: sim.player.id, pos: new THREE.Vector3(0, 0, -5), dir: new THREE.Vector3(0, 0, -1), ...extra });
+    frame(actors, DT);
+    for (let i = 0; i < 4; i++) {
+      step(sim, actors);
+      frame(actors, DT);
+    }
+    return calls.some(([share]) => share > 0);
+  };
+  assert.ok(!shot({ turret: true }), 'a turret');
+  assert.ok(!shot({ drone: true }), 'the drone');
+  assert.ok(shot({}), 'your own guns');
+  actors.dispose();
+});
+
+test('a wingman refitted mid-fight is drawn as they were until their new ship is built', async () => {
+  const { planShip } = await import('../src/gen/shipplan.js');
+  const { createRng } = await import('../src/core/rng.js');
+  const sim = arena();
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  const e = sim.spawnEnemy('strafer', new THREE.Vector3(0, 0, -100));
+  const fitted = (primary) => planShip(createRng(9), 'wayfarer', null, { primary: { id: primary, level: 1 }, secondaries: [], shield: null, modules: [] });
+  e.plan = fitted('pulse');
+  const emit = emitting(sim);
+  frame(actors, 0);
+  for (let i = 0; i < 200 && !actors.meshOf(e).userData.version; i++) frame(actors, i * DT);
+  const old = actors.meshOf(e);
+  e.plan = fitted('ricochet');
+  emit({ type: 'refit', id: e.id });
+  frame(actors, DT);
+  assert.equal(actors.meshOf(e), old, 'still the old one');
+  assert.ok(under(root, old));
+  for (let i = 0; i < 200 && actors.meshOf(e) === old; i++) frame(actors, DT);
+  assert.ok(actors.meshOf(e) !== old && actors.meshOf(e).userData.version, 'the new one, built');
+  assert.ok(under(root, actors.meshOf(e)) && !under(root, old));
+  actors.dispose();
 });

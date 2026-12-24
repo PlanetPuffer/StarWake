@@ -209,11 +209,14 @@ export const SEATS = {
  * pair, seat }: `pair` the same weapon both sides, sharing its charges out; `on`, for either, the moving part it rides; `seat`
  * which of SEATS holds it, `none` where the ship itself has a bay for it, `foot` how deep that reaches, `flare` how far a well's flanks slope out, `low` the share of their height its walls keep, and `run` how far they run out before and behind).
  * `hold(k, id, side or rack)`, on a gun or a slot, draws the weapon and what holds it instead, for a ship that takes it in in a way of its own.
+ * `run(slot, draw)` is called round each group of them, 'primary' and then 'secondary-1' on, for whoever keeps each one's triangles.
  */
-export function arm(k, { guns, secondary }, loadout) {
+export function arm(k, { guns, secondary }, loadout, run = (slot, draw) => draw()) {
   const seated = (on, left, put) => (on === undefined ? put() : k.ride(on, left, put));
-  for (const { at: [x, y, z], u, on, seat = 'nacelle', foot, hold } of guns) for (const s of x ? [1, -1] : [1]) seated(on, x * s < 0, () => k.place([x * s, y, z], u, () => { if (hold) return hold(k, loadout.primary, s); SEATS[seat]?.(k, COWL[loadout.primary], { foot }); PRIMARIES[loadout.primary](k, s); }));
-  loadout.secondaries.forEach((item, slot) => {
+  run('primary', () => {
+    for (const { at: [x, y, z], u, on, seat = 'nacelle', foot, hold } of guns) for (const s of x ? [1, -1] : [1]) seated(on, x * s < 0, () => k.place([x * s, y, z], u, () => { if (hold) return hold(k, loadout.primary, s); SEATS[seat]?.(k, COWL[loadout.primary], { foot }); PRIMARIES[loadout.primary](k, s); }));
+  });
+  loadout.secondaries.forEach((item, slot) => run(`secondary-${slot + 1}`, () => {
     const seat = secondary[slot], sides = seat.pair ? [1, -1] : [1];
     sides.forEach((s, side) => {
       const [x, y, z] = seat.at, mine = item ? Array.from({ length: item.charges }, (_, n) => n).filter((n) => n % sides.length === side || item.charges === 1) : [];
@@ -225,5 +228,5 @@ export function arm(k, { guns, secondary }, loadout) {
       }, seat.dir ?? 1);
       seated(seat.on, x * s < 0, put);
     });
-  });
+  }));
 }
