@@ -64,7 +64,21 @@ test('you fall: the tune of the boss, or of whoever hurt you last, and then noth
   assert.deepEqual(fall(sector({ boss: { id: 5, alive: true, side: 'bloom', phase: 1 } })), [['endMusic', false, 'bloom'], ['setScene', null]]);
   assert.deepEqual(fall(sector({ enemies: [{ id: 9, side: 'rogue' }], hurtYou: { by: 9 } })), [['endMusic', false, 'rogue'], ['setScene', null]]);
   assert.deepEqual(fall(sector()), [['endMusic', false, null], ['setScene', null]], 'into a rock');
+  assert.deepEqual(fall(sector({ phase: 'surface', enemies: [{ id: 9, side: 'bloom' }], hurtYou: { by: 9 } })), [['endMusic', false, 'bloom'], ['setScene', null]], "on a planet's ground, calm as its music is");
   assert.deepEqual(fall(sector({ phase: 'gate' })), [['setScene', null]], 'no fight, no ending');
+});
+
+test('a rammer that blows itself up on you is gone by then, and its side still wins', () => {
+  const sim = arena(), { look } = follow(), p = sim.player;
+  const rammer = sim.spawnEnemy('rammer', p.flight.position.clone());
+  sim.phase = 'wave';
+  rammer.arrival = 0;
+  look(sim);
+  sim.invincible = false;
+  Object.assign(p.dmg, { shield: 0, hull: 1 });
+  sim.step(DT, controls(sim));
+  assert.ok(!p.alive && !sim.enemies.includes(rammer));
+  assert.deepEqual(look(sim), [['endMusic', false, rammer.side], ['setScene', null]]);
 });
 
 test("the last wave cleared, or an objective, ends the band's fight; a raid and a duel wait for their own", () => {
@@ -72,6 +86,7 @@ test("the last wave cleared, or an objective, ends the band's fight; a raid and 
   assert.deepEqual(clear({ waveIndex: 3 }), [['endMusic', true, null]]);
   assert.deepEqual(clear({ phase: 'escort', mission: { won: true } }), [['endMusic', true, null]]);
   assert.deepEqual(clear({ phase: 'escort', mission: { won: false } }), [['endMusic', false, null]]);
+  assert.deepEqual(clear({ phase: 'surface' }), [['endMusic', true, null]]);
   assert.deepEqual(clear({ phase: 'raid' }, { phase: 'raid' }), []);
   assert.deepEqual(clear({ phase: 'duel' }), []);
 });
@@ -133,8 +148,7 @@ test('your hull at a quarter is heard in a fight, and not between them', () => {
   assert.deepEqual(hull(20), []);
   sim.phase = 'breather';
   assert.deepEqual(hull(20), [['setHurt', false]]);
-  sim.phase = 'wave';
-  assert.deepEqual(hull(20), [['setHurt', true]]);
+  for (const phase of ['wave', 'gate', 'surface']) { sim.phase = phase; assert.deepEqual(hull(20), [['setHurt', phase !== 'gate']], phase); }
   assert.deepEqual(hull(50), [['setHurt', false]]);
   Object.assign(sim.player.dmg, { flesh: 30, fleshMax: 50 });
   assert.deepEqual(hull(20), [], "a Bloom pilot's flesh is hull");

@@ -153,6 +153,8 @@ test('the music plays every voice it plans, never in the past, on one timer howe
   for (const s of fake.starts) assert.ok(s.t >= s.now - 1e-9, `a note at ${s.t} scheduled at ${s.now}`);
 });
 
+/** The mix's music bus: what a band's muffle, the only filter so wide open, leads into. */
+const musicBus = (fake) => fake.nodes.find((n) => n.kind === 'filter' && n.frequency.value === 15000).to[0];
 /** The great drums and heartbeats queued so far. */
 const drums = (fake) => fake.nodes.filter((n) => n.type === 'wave' && n.ends !== undefined).length;
 
@@ -179,6 +181,7 @@ test('no scene, no music', () => {
 test('an ending or a fill asked for with the music at nothing is not kept for when it is turned up', () => {
   const fake = fakeContext(), timer = fakeTimer(), audio = live(fake.Ctx, { every: timer.every });
   audio.setMusic(3, 'belt');
+  playFor(fake, timer, 2);
   audio.setVolume({ ...ON, music: 0 });
   audio.drumFill();
   audio.endMusic(true, null);
@@ -198,13 +201,18 @@ test('a run lost: its ending is heard out on the summary with the sounds of what
   audio.finish();
   await heardFrom();
   assert.equal(ctx.state, 'running');
+  assert.ok(musicBus(fake).gain.events.at(-1).v > 0, 'the music is heard');
   assert.equal(timer.timers.length, 0, 'nothing more is queued');
   const left = timer.due.at(-1).ms;
   assert.ok(left > 2000 && left < 6000, `${left} ms`);
+  audio.setMusic(9, 'corona'); // on to the dock: the title's own sector behind it
+  audio.setScene({ scene: 'sector', stage: SECTOR.calm });
   fake.starts.length = 0;
   audio.rankUp('compact');
   assert.ok(fake.starts.length > 0, 'a new rank is heard over it');
+  assert.ok(musicBus(fake).gain.events.at(-1).v > 0, 'and the music still');
   assert.equal(timer.due.length, 1);
+  assert.ok(Math.abs(timer.due[0].ms - left) < 1, 'as long as it was');
   timer.pass();
   await heardFrom();
   assert.equal(ctx.state, 'suspended');

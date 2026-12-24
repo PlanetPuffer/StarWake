@@ -11,6 +11,7 @@ const CLEAR = 15000, MUFFLED = 750; // Hz: the band as it is, and with your hull
 const HEARTBEAT = 1.05, SECOND = 0.24; // s: from a beat of your heart to the next, and to its second knock
 const STEPPED = 1.6, LEFT = 1.6, ENDED = 0.8; // s of a fade: a stage's change; a scene left for another; one left for its ending
 const SOON = 0.05; // s from being asked for to the first note, so it is never late
+const LATE = 1; // s unplayed (the music turned to nothing) after which an ending or a fill asked for is let go
 
 const same = (a, b) => a === b || (Boolean(a && b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]));
 
@@ -150,9 +151,12 @@ export function createBand(kit, out, score = SCORE) {
   let bar = 0, step = 0, at = Infinity; // where the players are, and the clock time of their next step (never, until it starts)
   let ends = 0; // the clock time the last ending is out
 
+  /** Whether what is asked for is a stage that does not wait for the bar (score.js `now`), not a change within it. */
+  const urgent = () => next !== null && score.partOf(next).now && !(state?.scene === next.scene && state.stage === next.stage);
   /** What is asked for comes in at this step. */
   function enter() {
     const layers = next ? score.partOf(next).layers : {};
+    if (next) ends = 0; // it plays over whatever is left of an ending
     if (state && next && next.scene === state.scene && step === 0) level(layers, at, STEPPED);
     else {
       turnOver(layers, at, LEFT);
@@ -189,7 +193,7 @@ export function createBand(kit, out, score = SCORE) {
       plan = planMusic(seed, environment);
       if (next === undefined) next = state;
       state = last = fill = null;
-      step = ends = 0;
+      step = 0;
       at = t + SOON;
     },
     /** What to play from the next bar line, or the next beat if its stage does not wait (score.js `now`). Null: nothing. */
@@ -207,13 +211,16 @@ export function createBand(kit, out, score = SCORE) {
     /** Queue every note due before `until`. After a stall it goes on from `clock` rather than playing what it missed. */
     run(until, clock) {
       unplug(clock);
-      if (at < clock) at = clock + SOON;
+      if (at < clock) {
+        if (at < clock - LATE) last = fill = null;
+        at = clock + SOON;
+      }
       while (at < until) {
         if (last && step % 4 === 0) {
           end();
           continue;
         }
-        const entering = next !== undefined && (step === 0 || (next !== null && score.partOf(next).now && step % 4 === 0));
+        const entering = next !== undefined && (step === 0 || (step % 4 === 0 && urgent()));
         if (entering) enter();
         if (!state) {
           at += SOON;

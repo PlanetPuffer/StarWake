@@ -7,23 +7,20 @@ const CLASH = 60;               // s into a fleet battle that its lines have met
 const AHEAD = 0.2, LEVEL = 0.1; // of a hull bar: the capitals this far apart, one is winning; back within this, neither is
 const HURT = 0.25;              // your hull at this share or less is heard
 const MISSION = 'middle';
-/** What the sector's own band plays in a phase; a wave's is by how far through them it is, and any other phase's calm. */
-const BY_PHASE = Object.freeze({ gate: 'gate', raid: MISSION, escort: MISSION, defend: MISSION, intercept: MISSION, formup: MISSION, duel: MISSION });
+/** What the sector's own band plays in the phases that are a fight; a wave's is by how far through them it is, and a planet's ground keeps its calm. */
+const FIGHTS = Object.freeze({ wave: null, surface: 'calm', raid: MISSION, escort: MISSION, defend: MISSION, intercept: MISSION, formup: MISSION, duel: MISSION });
 const ENDS_LATER = Object.freeze(['raid', 'formup', 'duel']); // their endings come with their own music (PR 6 of the sound design)
 
 const share = (cap) => Math.max(0, cap.hullBar.hp / cap.hullBar.max);
 const nearlyGone = ({ hull, hullMax, flesh = 0, fleshMax = 0 }) => hull + flesh <= HURT * (hullMax + fleshMax);
-/** Whether `state` is a fight's, not the calm between or the open gate. */
-const fought = (state) => state !== null && !(state.scene === 'sector' && (state.stage === SECTOR.calm || state.stage === SECTOR.gate));
+/** Whether `state`, in `phase`, is a fight's, not the calm between them or the open gate. */
+const fought = (state, phase) => state !== null && (state.scene !== 'sector' || phase in FIGHTS);
 
 /** The stage of the sector's own band `sim` is at. */
 function sectorStage({ phase, waveIndex, waveTotal }) {
-  if (phase !== 'wave') return SECTOR[BY_PHASE[phase] ?? 'calm'];
+  if (phase !== 'wave') return SECTOR[phase === 'gate' ? 'gate' : FIGHTS[phase] ?? 'calm'];
   return waveIndex >= waveTotal - 1 ? SECTOR.last : waveIndex < waveTotal / 3 ? SECTOR.first : SECTOR.middle;
 }
-
-/** Whose tune is heard when the fight `was` is lost: the boss's, the rival fleet's, or whoever hurt you last; null, nobody's. */
-const winner = (sim, was) => was.theirs ?? sim.enemies.find((e) => e.id === sim.hurtYou.by)?.side ?? null;
 
 /** `conduct(events, sim)`, asked every frame with that frame's events, telling `audio` what has changed. */
 export function createConductor(audio) {
@@ -32,6 +29,7 @@ export function createConductor(audio) {
     phase: null, cleared: false, over: false, // the phase last seen, and whether the sector was cleared and a battle decided
     stand: null,                 // the boss making its last stand, by id
     act: 0, mood: 'even',        // a battle's; an act never goes back
+    sides: new Map(),            // whose every ship seen was, by id: one may be gone as what it dealt lands
   });
   let of = null, m = fresh(), hurt = false; // `of`: the sim followed
 
@@ -65,6 +63,8 @@ export function createConductor(audio) {
     const stage = sectorStage(sim);
     return state?.scene === 'sector' && state.stage === stage ? state : { scene: 'sector', stage };
   }
+  /** Whose tune is heard when the fight `was` is lost: the boss's, the rival fleet's, or whoever hurt you last; null, nobody's. */
+  const winner = (sim, was) => was.theirs ?? m.sides.get(sim.hurtYou.by) ?? null;
   /** Tell `audio` how the fight `was` ended, if it has: you fell, or the battle, the boss, the last wave or the objective is done. */
   function endingOf(sim, was) {
     if (!sim.player.alive) audio.endMusic(false, winner(sim, was));
@@ -85,13 +85,14 @@ export function createConductor(audio) {
       else if (ev.type === 'waveClear' || ev.type === 'reservesOut') audio.drumFill();
     }
     const was = m.state;
-    if (fought(was)) endingOf(sim, was);
+    for (const e of sim.enemies) m.sides.set(e.id, e.side);
+    if (fought(was, m.phase)) endingOf(sim, was);
     m.state = sim.player.alive ? stateOf(sim) : null;
     m.phase = sim.phase;
     m.cleared = sim.cleared;
     m.over = Boolean(sim.battleOver);
     if (m.state !== was) audio.setScene(m.state);
-    const low = fought(m.state) && nearlyGone(sim.player.dmg);
+    const low = fought(m.state, m.phase) && nearlyGone(sim.player.dmg);
     if (low !== hurt) audio.setHurt(hurt = low);
   };
 }

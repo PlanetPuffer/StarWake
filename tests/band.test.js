@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBand } from '../src/audio/band.js';
 import { createKit } from '../src/audio/kit.js';
-import { ENDING, SECTOR, partOf } from '../src/audio/score.js';
+import { planMusic } from '../src/audio/music.js';
+import { ENDING, SECTOR, partOf, scoreAt } from '../src/audio/score.js';
 import { fakeContext } from './audiokit.js';
 
 const MIDDLE = { scene: 'sector', stage: SECTOR.middle }, CALM = { scene: 'sector', stage: SECTOR.calm };
@@ -79,6 +80,16 @@ test('the drums fill from the next beat to the bar line and strike on it', () =>
   assert.ok(onGrid(at[0], 4 * dur) && Math.abs(at.at(-1) - (0.05 + 16 * dur)) < 1e-6, at.join());
 });
 
+test("under a fill the scene's own drums wait, and none is struck twice", () => {
+  const { fake, band, go } = playing(boss(2));
+  go(0.7);
+  band.fill();
+  go(3);
+  const at = fake.nodes.filter((n) => n.type === 'wave').map((n) => Math.round(n.began * 1000)).sort((a, b) => a - b);
+  assert.ok(at.length > 12);
+  assert.deepEqual(at.filter((t, i) => t === at[i - 1] && t !== Math.round(1000 * (0.05 + bar(boss(2))))), []);
+});
+
 test('an ending is played whole from the next beat, and what comes after waits for it', () => {
   const { fake, band, go, ctx } = playing(boss(3));
   go(2);
@@ -136,6 +147,28 @@ test('after a stall the band goes on from now, rather than playing a pile of lat
   assert.ok(fake.starts.every((s) => s.t >= s.now));
 });
 
+test('an ending asked for while nothing is played for a while is let go; one within a short stall is not', () => {
+  for (const [stall, kept] of [[0.6, true], [30, false]]) {
+    const { ctx, band, go } = playing(boss(1));
+    go(1);
+    band.end(true, null);
+    ctx.currentTime += stall;
+    go(1);
+    assert.equal(band.ending(ctx.currentTime) > 0, kept, `${stall} s`);
+  }
+});
+
+test('the mood turning in the last stage waits for the bar, though the stage itself did not', () => {
+  const kill = (mood) => ({ scene: 'march', stage: 3, mood, mine: 'compact', theirs: 'hegemony' }), { band, go, moves } = playing(kill('losing'));
+  go(1);
+  const before = moves('drone', 0).length + moves('drone', 1).length;
+  band.set(kill('even'));
+  go(1);
+  assert.equal(moves('drone', 0).length + moves('drone', 1).length, before);
+  go(1.5);
+  assert.ok(moves('drone', 0).length + moves('drone', 1).length > before);
+});
+
 test("a new sector's music starts at once, in its own key, and plays what was asked for", () => {
   const { fake, ctx, band, go } = playing(CALM);
   go(1.1);
@@ -144,6 +177,10 @@ test("a new sector's music starts at once, in its own key, and plays what was as
   fake.starts.length = 0;
   go(0.2);
   assert.ok(Math.abs(Math.min(...fake.starts.map((s) => s.t)) - (t + 0.05)) < 1e-6);
+  const pad = (seed, env) => scoreAt(planMusic(seed, env), CALM, 0, 0).find((n) => n.layer === 'pad').midi.map((m) => Math.round(440 * 2 ** ((m - 69) / 12)));
+  const sung = new Set(fake.nodes.filter((n) => n.began > t && n.type === 'sawtooth').map((n) => Math.round(n.frequency.events[0].v)));
+  assert.deepEqual([...sung].sort((a, b) => a - b), pad(8, 'corona'));
+  assert.notDeepEqual(pad(8, 'corona'), pad(7, 'belt'));
 });
 
 test('a note over is unplugged: a long fight costs no more than a short one', () => {
@@ -153,4 +190,20 @@ test('a note over is unplugged: a long fight costs no more than a short one', ()
   const early = plugged();
   go(60);
   assert.ok(plugged() < early * 1.3, `${early} after 20 s, ${plugged()} after 80`);
+});
+
+test("a new sector lets go of the last one's ending: not begun, it is not played; begun, it is over once the new music is in", () => {
+  const { ctx, band, go } = playing(boss(1));
+  go(1);
+  band.end(true, null);
+  band.start(8, 'corona', ctx.currentTime);
+  go(1);
+  assert.equal(band.ending(ctx.currentTime), 0);
+  band.end(true, null);
+  go(1);
+  assert.ok(band.ending(ctx.currentTime) > 0);
+  band.start(9, 'belt', ctx.currentTime);
+  assert.ok(band.ending(ctx.currentTime) > 0, 'still ringing');
+  go(1);
+  assert.equal(band.ending(ctx.currentTime), 0);
 });

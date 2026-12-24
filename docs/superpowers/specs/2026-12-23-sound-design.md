@@ -376,6 +376,7 @@ what PR 6 builds and the tide.
 - **Endings** come on the next beat and are played whole before anything follows. Won: a boss, a battle, the last wave, a
   mission. Lost: you fall, a battle or a mission is lost; the tune is the boss's, the rival fleet's, or else of whoever hurt you
   last, and there is none when nobody did.
+- **On a planet's ground** the music stays calm as it was, but it is a fight: its endings and your heart are heard there.
 - **Hull at a quarter or less**, in a fight only (a Bloom pilot's flesh counts as hull).
 
 **Rulings**
