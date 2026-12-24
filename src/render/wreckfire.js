@@ -51,11 +51,12 @@ float noise( vec2 p ) {
 void main() {
   // Clamped: a multisampled edge reads it a hair past its end, and pow of a negative is no number, a black speck.
   float x = vUv.x, k = clamp( vUv.y, 0.0, 1.0 ), seed = vLook.y * 97.0;
+  float left = clamp( 1.0 - k, 0.0, 1.0 );
   vec3 color;
   float alpha, cover; // how strong it is, and how much of what is behind it that hides
   if ( vLook.x < 0.5 ) {
     // A tongue: full near its foot, drawn to a point, its edges torn by noise running up it.
-    float wide = 0.85 * pow( 1.0 - k, 0.75 ) * smoothstep( -0.12, 0.2, k );
+    float wide = 0.85 * pow( left, 0.75 ) * smoothstep( -0.12, 0.2, k );
     if ( abs( x ) > wide + 0.45 * k ) discard; // no noise bends it this far
     float n = noise( vec2( x * 1.8 + seed, k * 3.2 - uTime * 3.4 ) ), fine = noise( vec2( x * 5.0 - seed, k * 7.0 - uTime * 5.5 ) );
     float bent = x + ( n - 0.5 ) * 0.9 * k;
@@ -68,7 +69,7 @@ void main() {
   } else {
     // The trail: billows running down it, thin at its foot, torn and fading at its end.
     float wide = mix( 0.45, 0.95, smoothstep( 0.0, 0.7, k ) );
-    float faint = smoothstep( 0.0, 0.03, k ) * pow( 1.0 - k, 0.65 ) * 0.85 * smoothstep( 4.0, 40.0, vNear ); // flown through, it does not blind you
+    float faint = smoothstep( 0.0, 0.03, k ) * pow( left, 0.65 ) * 0.85 * smoothstep( 4.0, 40.0, vNear ); // flown through, it does not blind you
     if ( abs( x ) > wide + 0.475 || faint < 0.004 ) discard;
     float flow = k * vLong * 0.62 - uTime * 0.55;
     float n = 0.6 * noise( vec2( x * 1.4 + seed, flow ) ) + 0.4 * noise( vec2( x * 3.6 - seed, flow * 2.9 ) );
