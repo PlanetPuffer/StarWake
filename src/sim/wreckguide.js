@@ -77,7 +77,7 @@ export function createWreckGuide(wreck) {
     /** The controls `ship` flies by near the wreck in place of `c`, its own; `goal`, where what it is after is (null: nothing). */
     lead(ship, goal, sim, c) {
       const f = ship.flight, v = f.velocity.length();
-      if (ship.stun > 0 || ship.dock || ship.latch || ship.mount || ROLE_STATS[ship.role].moored || dormant(ship)) return c;
+      if (ship.stun > 0 || ship.dock || ship.latch || ship.mount || ROLE_STATS[ship.role]?.moored || dormant(ship)) return c;
       if (!nearHull(wreck, f.position, NEAR) && clear(f.position, _to.copy(f.velocity).multiplyScalar(COMING).add(f.position), ship.radius + SPARE)) {
         ship.led = null;
         return c;

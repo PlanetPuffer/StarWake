@@ -66,6 +66,16 @@ test('the same flight is flown the same way twice', () => {
   assert.deepEqual(trace(), trace());
 });
 
+test('pilots are led through it too: your wing, and a rival flight', () => {
+  const wing = flyWreck({ side: 'compact', slot: 'rival1', number: 4, seconds: 150, wing: true }), led = flyWreck({ side: 'compact', slot: 'rival1', number: 8, seconds: 60, flight: 4 });
+  assert.ok(wing.mates >= 3, `${wing.mates} flew with you`);
+  assert.deepEqual(wing.matesOnWalls, []);
+  assert.equal(led.spawned, 4);
+  assert.deepEqual(led.walls, []);
+  assert.ok(led.stuck < STUCK, `one stood ${led.stuck.toFixed(1)} s`);
+  assert.ok(led.inside > 0.2, `in its halls ${(100 * led.inside).toFixed(0)}% of the time`);
+});
+
 const flown = new Map();
 /** Two flights summed (flown once a set of `options`): `{ spawned, walls, stuck, stuckBy, taken (a second) }`. */
 function flights(options) {
