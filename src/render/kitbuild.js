@@ -32,6 +32,12 @@ export function specOf(plan) {
   };
 }
 
+/** Where each of `plan`'s kit ship's slots is, for its labels (`{ primary, 'secondary-1', shield, 'module-1'… }`), in the plan's units. */
+export function anchorsOf(plan) {
+  const scale = kitScale(plan);
+  return Object.fromEntries(Object.entries(get(specOf(plan), true).anchors).map(([slot, at]) => [slot, at.map((v) => v * scale)]));
+}
+
 /** Where a marking's bands go on `plan`'s kit ship, as the shader reads them (kitship.js uBand): [z, half width, z, half width]. */
 export function bandsOf(plan, band) {
   const hull = plan.parts.find((p) => p.kind === 'hull');
@@ -80,7 +86,8 @@ function* build(spec, fine) {
   yield;
   const geometry = yield* k.finishSteps();
   const { hardpoints } = made;
-  const anchors = { primary: mouthsOf(made)[0] };
+  const [{ at: [x, y, z], u }] = made.guns;
+  const anchors = { primary: [x, y, z + u] }; // along the gun, behind its mouth
   made.secondary.slice(0, spec.secondaries.length).forEach((seat, i) => { anchors[`secondary-${i + 1}`] = seat.at; });
   if (spec.shield) anchors.shield = hardpoints.shield.tip;
   spec.modules.forEach((_, i) => { anchors[`module-${i + 1}`] = hardpoints.module[i].at; });

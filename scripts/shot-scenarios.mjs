@@ -3285,7 +3285,56 @@ const FALLEN_SHOTS = ({ side, sector }, sky, quality) => {
     LOOK_AT_FALLEN(0, 90, sky === 'bright'), { shot: `${sky}-${quality}-frigate` },
   ];
 };
+/** The kit ships' pictures: what you own and fly, written to the saved game (the page is loaded again to take it up). */
+const FITTED = (ship, primary, secondaries, modules = []) => `(() => {
+  const p = starwake.progress, at = (id) => ({ id, level: 5 });
+  for (const id of ${JSON.stringify([primary, ...secondaries, ...modules])}) p.items[id] = 5;
+  p.items.bulwark = 5;
+  p.fleet['${ship}'] = { tracks: { hull: 3, engines: 3, boost: 3, tractor: 1, rate: 3, range: 3, damage: 3, mounts: 3 }, secondarySlots: ${secondaries.length}, moduleSlots: ${Math.max(1, modules.length)} };
+  p.ship = '${ship}';
+  localStorage.setItem('starwake:progress', JSON.stringify(p));
+  localStorage.setItem('starwake:loadouts', JSON.stringify({ '${ship}': { primary: at('${primary}'), secondarySlots: ${secondaries.length}, secondaries: ${JSON.stringify(secondaries)}.map(at), shield: at('bulwark'), moduleSlots: ${Math.max(1, modules.length)}, modules: ${JSON.stringify(modules)}.map(at) } }));
+  Storage.prototype.setItem = () => {}; // what the page saves as it goes would write over this
+  setTimeout(() => location.reload(), 0);
+  return '${ship} fitted';
+})()`;
+const KEEP_YOU = `(() => { const f = starwake.sim.player.flight; window.__you = { at: f.position.clone(), facing: f.quaternion.clone() }; return 'kept'; })()`;
+/** Your ship at `at` ('top', 'boost', or 'brake': slowed under its cruise), flown a moment so every moving part stands as it would. */
+const POSED = (at) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight;
+  f.position.copy(window.__you.at);
+  f.quaternion.copy(window.__you.facing);
+  sw.aim.reset(f.quaternion);
+  (${AT_SPEED})(sim.player, sim.playerParams, '${at === 'brake' ? 'top' : at}');
+  if ('${at}' === 'brake') f.velocity.setLength(sim.playerParams.minSpeed);
+  for (let k = 0; k < 90; k++) { starwake.view.beforeStep(); starwake.view.frame(1 / 60, 1, starwake.aim.quaternion, 0); }
+  return '${at}';
+})()`;
+const HULLS = [
+  { ship: 'wayfarer', name: 'wayfarer-a', primary: 'pulse', secondaries: ['seeker', 'mines', 'swarm'], modules: ['drone'] },
+  { ship: 'wayfarer', name: 'wayfarer-b', primary: 'rail', secondaries: ['penetrator', 'flak', 'lance'], modules: ['overdrive'] },
+  { ship: 'ironclad', name: 'ironclad', side: 'hegemony', primary: 'scatter', secondaries: ['siegemortar', 'emp', 'seeker'], modules: ['repair'] },
+];
+const hullShots = (chosen, sector) => HULLS.flatMap(({ side = chosen, ...h }) => [
+  { click: '#screen' }, { call: `(() => { document.querySelector('#sides button[data-side="${side}"]')?.click(); return 'side'; })()` }, { wait: 400 },
+  { call: FITTED(h.ship, h.primary, h.secondaries, h.modules) }, { wait: 2500 },
+  { click: '#screen' }, { call: `(() => { document.querySelector('#sides button[data-side="${side}"]')?.click(); return 'side'; })()` }, { wait: 900 },
+  { click: '#dock-tab-loadout' }, { wait: 900 }, { shot: `${h.name}-dock` },
+  ...launchFromDock(sector), ...invincible,
+  { settle: 1 }, { call: KEEP_YOU },
+  { call: POSED('top') }, { wait: 300 }, { shot: `${h.name}-cruise` },
+  { call: POSED('boost') }, { wait: 300 }, { shot: `${h.name}-boost` },
+  { call: POSED('brake') }, { wait: 300 }, { shot: `${h.name}-brake` },
+  { call: FLY_UNTIL(`sim.phase === 'wave' && sim.enemies.some((e) => e.alive && !e.arrival)`) },
+  { call: `(() => { const sim = starwake.sim, f = sim.player.flight, V = f.position.constructor; const e = sim.enemies.filter((x) => x.alive && !x.arrival)[0]; const dir = e.flight.position.clone().sub(f.position).normalize(); f.quaternion.setFromUnitVectors(new V(0, 0, -1), dir); f.position.copy(e.flight.position).addScaledVector(dir, -110); starwake.aim.reset(f.quaternion); const at = f.position.clone(); for (let i = 0; i < 24; i++) { starwake.input.fire = true; f.position.copy(at); starwake.advance(1 / 60); } return sim.enemies.length + ' enemies'; })()` }, { wait: 300 }, { shot: `${h.name}-fight` },
+  { call: `(() => { Storage.prototype.setItem = () => {}; setTimeout(() => { localStorage.clear(); location.reload(); }, 0); return 'again'; })()` }, { wait: 2500 },
+]);
+
 export const SCENARIOS = {
+  hulls: {
+    describe: 'the Wayfarer with two loadouts and the Ironclad: the dock, and in flight at cruise, boost, braking and in a fight',
+    steps: ({ side, sector }) => hullShots(side, sector),
+  },
   'battle-wrecks': {
     describe: 'the big ships a fleet battle leaves burning where they fell, near, from the usual distance and far, on a dark sky and with the star behind them, High and Low (--side compact|hegemony; --sector 8)',
     steps: (o) => [...launchRun(o.side, o.sector), ...invincible, ...FALLEN_SHOTS(o, 'dark', 'high'), ...FALLEN_SHOTS(o, 'bright', 'high'), ...FALLEN_SHOTS(o, 'dark', 'low'), ...FALLEN_SHOTS(o, 'bright', 'low')],

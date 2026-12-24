@@ -33,9 +33,9 @@ export function flameMesh(geometry, color, radius, base, moves) {
   const material = new THREE.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
     vertexShader: `attribute vec3 centre, size;${MOVES}
-       uniform float uLong, uBoost, uHalo; varying float vAlong, vKind, vFace; varying vec2 vAt;
+       uniform float uLong, uBoost, uHalo; varying float vAlong, vKind, vFace, vSoft, vShow; varying vec2 vAt;
       void main() {
-        vKind = size.z; vAlong = position.z; vAt = position.xy;
+        vKind = size.z; vAlong = position.z; vAt = position.xy; vSoft = 0.0; vShow = 1.0;
         if (size.z > 1.5) { // the glow: a square that faces you, a little wider than the mouth
           vec3 mid = centre, none = vec3(0.0); if (part > -0.5) if (!carry(mid, none)) { gl_Position = vec4(0.0); return; } // gone with its engine
           vec4 c = modelViewMatrix * vec4(mid, 1.0); vFace = 1.0;
@@ -44,7 +44,11 @@ export function flameMesh(geometry, color, radius, base, moves) {
           gl_Position = projectionMatrix * c; return;
         }
         float t = position.z, hot = size.z, r = mix(0.9, 0.6, hot) * (1.0 + 0.16 * sin(3.14159 * min(1.0, t * 2.6))) * pow(max(0.0, 1.0 - t), 0.75);
-        float slim = mix(1.0, min(size.x, size.y) / max(size.x, size.y), 0.35 * t); // a wide flame draws in as it runs
+        // A wide, flat flame draws in as it runs, further on a boost, and thins the more toward its edges; a short one of
+        // those reads as a pane hung under the ship, so it fades out as it is drawn in.
+        float flat_ = 1.0 - min(size.x, size.y) / max(size.x, size.y);
+        float slim = 1.0 - flat_ * (0.35 + 0.5 * uBoost) * t;
+        vSoft = flat_; vShow = mix(1.0, smoothstep(0.6, 2.6, uLong / max(size.x, size.y)) * (1.0 + 0.5 * uBoost), flat_);
         vec2 wide = size.x > size.y ? vec2(size.x * slim, size.y) : vec2(size.x, size.y * slim);
         vec3 p = centre + vec3(position.xy * wide * r, t * uLong * mix(1.0, 0.55, hot));
         vec3 n = vec3(position.xy, 0.0); if (part > -0.5) { // a flat flame thins toward its edges as a round one does; with its bell
@@ -53,12 +57,12 @@ export function flameMesh(geometry, color, radius, base, moves) {
         vFace = abs(dot(n, normalize(-mv.xyz)));
         gl_Position = projectionMatrix * mv;
       }`,
-    fragmentShader: `uniform vec3 uTone; uniform float uGlow, uHalo; varying float vAlong, vKind, vFace; varying vec2 vAt;
+    fragmentShader: `uniform vec3 uTone; uniform float uGlow, uHalo; varying float vAlong, vKind, vFace, vSoft, vShow; varying vec2 vAt;
       void main() {
         if (vKind > 1.5) { float d = length(vAt); float a = pow(max(0.0, 1.0 - d), 2.2); gl_FragColor = vec4(uTone * a * 0.17 * uGlow * uHalo, 1.0); return; }
-        float fade = pow(max(0.0, 1.0 - vAlong), 1.7) * smoothstep(0.0, 0.05, vAlong + 0.02), body = vFace * vFace;
+        float fade = pow(max(0.0, 1.0 - vAlong), 1.7) * smoothstep(0.0, 0.05, vAlong + 0.02), body = pow(clamp(vFace, 0.0, 1.0), 2.0 + vSoft); // clamped: at a triangle's edge it can be read a hair below 0
         vec3 c = vKind > 0.5 ? mix(uTone, vec3(1.0), 0.5) * 0.36 : uTone * 0.3;
-        gl_FragColor = vec4(c * body * fade * uGlow, 1.0);
+        gl_FragColor = vec4(c * body * fade * uGlow * vShow, 1.0);
       }`,
   });
   const mesh = new THREE.Mesh(geometry, material);

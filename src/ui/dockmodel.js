@@ -12,6 +12,7 @@ import { WEAPON_KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
 import { BASE_SHIP, RANKS, SHARED_SHIPS, SHIPS, SHIP_IDS, TRACKS, chosenPerks, flyable, listedShips, ownsShip, perksOf, rankOf, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
 import { PLAYABLE_SIDES, SIDES, sideCopy } from '../sim/sides.js';
+import { anchorsOf, isKitPlan } from '../render/kitbuild.js';
 
 /** The bay clock as the panels read it (see landing.js BAY_TIME): whole seconds, rounded up, so it never reads 0 s while aboard. */
 export const clockText = (seconds) => `Bay clears you out in ${Math.max(1, Math.ceil(seconds))} s`;
@@ -260,6 +261,7 @@ const mean = (points) => [0, 1, 2].map((k) => points.reduce((s, p) => s + p[k], 
  * side), and the primary's at its first muzzle (its first gun hardpoint's, on the +x side, where a barrel is).
  */
 export function slotAnchors(plan) {
+  if (isKitPlan(plan)) return anchorsOf(plan); // drawn from the kit, its hardware is where its hull seats it
   const bySlot = {};
   for (const p of plan.parts) if (p.slot) (bySlot[p.slot] ??= []).push(p.pos);
   const anchors = Object.fromEntries(Object.entries(bySlot).map(([slot, points]) => [slot, mean(points)]));

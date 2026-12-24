@@ -55,7 +55,13 @@ function wayfarer(k) {
   flap(k, [[1.12, 0, 1.68, 2.02, 0.16], [1.68, -0.02, 1.74, 2.04, 0.12]], (s) => -0.5 * s.roll - 0.2 * s.pitch, { paint: 'dark' });
   k.hull([[0.8, 0.96, 0.12, 0.12, 0, 0], [1.3, 0.98, 0.19, 0.18, 0, 0], [1.78, 0.95, 0.175, 0.165, 0, 0]], { section: 'block', paint: 'dark', ends: [null, 'soot'] });
   k.bell([0, 0, 2.08], 0.86, 0.155, { ring: 'slot', both: false, long: 2.2, depth: 1.6, collar: 'dark', lean: 0.1, open: 0.25 });
-  for (const up of [1, -1]) k.move([0, up * 0.2, 1.36], (s) => ({ turn: [-up * ((up > 0 ? 0.2 : 0.9) * s.brake + 0.1 * s.boost) - 0.2 * s.pitch, 0, 0] }), () => k.box([1.84, 0.05, 0.58], [0, up * 0.205, 1.65], { both: false, paint: up > 0 ? 'body' : 'dark', cut: 0.018, tail: [0.94, 1] }));
+  // The lips round the fire. The lower one stands down as a brake flap: in the hull's paint, ribbed and edged, so it reads as one.
+  for (const up of [1, -1]) k.move([0, up * 0.2, 1.36], (s) => ({ turn: [-up * ((up > 0 ? 0.2 : 0.9) * s.brake + 0.1 * s.boost) - 0.2 * s.pitch, 0, 0] }), () => {
+    k.box([1.84, 0.05, 0.58], [0, up * 0.205, 1.65], { both: false, paint: 'body', cut: 0.018, tail: [0.94, 1] });
+    if (up > 0) return;
+    k.box([1.66, 0.06, 0.09], [0, -0.205, 1.86], { both: false, paint: 'accent', cut: 0 });
+    for (const x of [-0.5, 0, 0.5]) k.box([0.12, 0.066, 0.3], [x, -0.205, 1.62], { both: false, paint: 'soot', cut: 0 });
+  });
   k.fin([[0, 0], [0.5, 0.5], [0.5, 0.84], [0, 0.76]], 0.09, [0.92, 0.12, 0.9], 0.24, { paint: 'body' });
   k.move([0.98, 0.3, 1.64], (s) => ({ turn: [0, 0.4 * s.yaw, 0] }), () => k.fin([[0.05, 0.76], [0.49, 0.85], [0.49, 1.04], [0.05, 0.98]], 0.07, [0.92, 0.12, 0.9], 0.24, { paint: 'accent' }));
   k.move([0.38, -0.14, -1.5], (s) => ({ turn: [-0.3 * s.pitch + 0.5 * s.brake, 0.4 - 0.8 * Math.max(0, s.speed * 0.5 + s.boost * 0.5 - s.brake), 0] }), () => k.wing([[0.26, -0.13, -1.8, -1.22, 0.12], [1.08, -0.18, -1.38, -1.08, 0.05]], { paint: (i, c) => (c > 0.7 ? 'accent' : 'body') }), { name: 'canard', far: true });
