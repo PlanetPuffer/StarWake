@@ -3075,7 +3075,8 @@ const ROUTE_ARK = (from) => `(() => {
     starwake.warpToRoute();
     for (const card of document.querySelectorAll('.route-dest[data-incursion]')) {
       card.focus();
-      if (!document.querySelector('.route-detail').textContent.includes('HIVE-ARK')) continue;
+      const says = document.querySelector('.route-detail').textContent;
+      if (!says.includes('HIVE-ARK') || says.includes('NEBULA')) continue; // a nebula hides it
       window.__card = [...document.querySelectorAll('.route-dest')].indexOf(card);
       return 'the ark offered after sector ' + n;
     }
@@ -3091,11 +3092,12 @@ const TAKE_ARK = `(() => {
 const FACE_ARK = (seconds) => `(() => {
   const sw = starwake, sim = sw.sim, cap = sim.capitals[0], f = sim.player.flight, M = sw.gfx.camera.matrix.constructor;
   if (cap?.design !== 'hiveark') return 'FAIL: no Hive-ark';
-  for (let i = 0; i < ${seconds} * 60; i++) {
+  for (const dt of [${seconds}, 1 / 60, 1 / 60]) { // few frames drawn: a software GPU falls behind
+    sw.advance(dt);
     f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, cap.flight.position, f.position.clone().set(0, 1, 0)));
     sw.aim.reset(f.quaternion);
-    sw.advance(1 / 60);
   }
+  sw.advance(1 / 60);
   return Math.round(f.position.distanceTo(cap.flight.position)) + ' off';
 })()`;
 /**
