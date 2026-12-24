@@ -188,9 +188,9 @@ when the way of working changes (edit it in a PR like any other file).
   fallen creature back does in a Bloom pilot's home sector, paired flight by flight (time its creatures are out, falls, kills).
 - `node tests/tools/broodmargins.mjs [--held a,b] [--each] [--regrow same|late|never]`: how near each difficulty band every brood comes, in seconds
   (`--regrow`: one fallen and bought back, in minutes, with an 8 GB heap), for tuning its numbers (see that file); `tests/broodbands-*.test.js` (and `broodregrow-*`) stay the authority.
-- `node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s]`: the same fights flown here
+- `node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,...]`: the same fights flown here
   and in a checkout of the base, compared step for step to the last bit, for a change meant to leave the sim's behaviour
-  alone (a cheaper step, a refactor); see that file.
+  alone (a cheaper step, a refactor); `--ignore` for event fields a change adds; see that file.
 - `node tests/tools/stepcost.mjs [--fight bought|battle|prism] [--seeds 7,1] [--steps n] [--top n]`, `--against <checkout or
   sha>`: what a fleet battle's step goes on (its dearest functions, what allocates, how much there is of each thing), or
   the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper (see that file).

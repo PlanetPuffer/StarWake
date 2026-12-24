@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Starwake</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0b0e14; color: #d8dde6; font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 20px 48px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  p { margin: 0 0 14px; color: #a4adbb; max-width: 78ch; }
+  canvas { display: block; width: 100%; height: min(62vh, 640px); border-radius: 6px; touch-action: none; cursor: grab; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0; }
+  .bar > div { display: flex; align-items: center; gap: 4px; }
+  .bar span { color: #8c96a6; margin-right: 6px; font-size: 13px; }
+  button { font: inherit; font-size: 14px; color: #d8dde6; background: #171c26; border: 1px solid #2a3240; border-radius: 4px; padding: 4px 11px; cursor: pointer; }
+  button[aria-pressed="true"] { background: #e9d3a4; border-color: #e9d3a4; color: #14161b; }
+  button:focus-visible { outline: 2px solid #e9d3a4; outline-offset: 2px; }
+</style>
+<main>
+  <h1>The Starwake</h1>
+  <p>Drag to turn, scroll to come closer. Beside it, at the same scale: the Ironclad, the largest of today's side ships, and the Wayfarer.</p>
+  <canvas></canvas>
+  <div class="bar">
+    <div data-set="view"><span>Seen</span><button value="beside">Beside</button><button value="fly">As you fly it</button><button value="far">From 800 away</button></div>
+    <div data-set="side"><span>Flown for</span><button value="none">No one</button><button value="compact">Compact</button><button value="hegemony">Hegemony</button><button value="bloom">Bloom</button></div>
+    <div data-set="sky"><span>Sky</span><button value="dark">Dark</button><button value="bright">Bright</button></div>
+    <div data-set="quality"><span>Quality</span><button value="high">High</button><button value="low">Low</button></div>
+    <div data-set="act"><span>Doing</span><button value="all">Each in turn</button><button value="cruise">Cruise</button><button value="turn">Turn</button><button value="boost">Boost</button><button value="brake">Brake</button><button value="fire">Fire</button><button value="mend">Mend</button></div>
+    <div data-set="run"><button value="run">Hold still</button></div>
+  </div>
+  <p>The wake lasts six seconds: about 500 long at cruise, up to 870 after a full boost in play (here it is cut short, and mending is many times faster than in play). Each band leaves its slot narrow and is 9 wide where it fades. On Low it is one thin line a side. The page has no glow pass, so High in the game will look a little brighter.</p>
+</main>
+<script>/*SCRIPT*/</script>
+</html>

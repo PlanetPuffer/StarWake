@@ -1413,3 +1413,11 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] Its finisher: is the heart plain to see and hit once the blades are back?
 - [ ] Flying between its prows and under its stays: does anything catch you that you cannot see?
 - [ ] Its break-up: do three ships and the growth read as such, at their speeds?
+
+## Weapons and hits sounds (sound-weapons)
+
+- [ ] Your guns: can you tell which you are firing with your eyes shut, and is any tiring held down?
+- [ ] A weapon at level 5 against level 1: heavier, without being harsher?
+- [ ] Hits: shield, hull, flesh and "armour shrugs it off" told apart in a busy fight?
+- [ ] A boss's growl: does its end fall where the attack lands?
+- [ ] A fleet battle: a broadside, a capital breaking up, a squadmate lost: heard over everything else?
