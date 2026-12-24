@@ -70,8 +70,8 @@ export function leave(k, t, out, kind) {
 export const TUNNEL = Object.freeze({ notes: Object.freeze([82.5, 83.2, 124]), note: 0.055, air: 0.16, dull: 320 });
 
 export const ARRIVAL_SOUNDS = Object.freeze({
-  /** Ships in from hyperspace, by their `kind` (see KINDS) and the side they fly for. */
-  arrival: { bus: 'ships', takes: 2, dur: arriveTime,
+  /** Ships in from hyperspace, by their `kind` (see KINDS) and the side they fly for. Small ones on the heels of others share their sound: an incursion sends them all sector long. */
+  arrival: { bus: 'ships', takes: 2, dur: arriveTime, gap: (kind) => (KINDS[kind].size < 0.2 ? 1 : 0),
     duck: (kind) => (KINDS[kind].big ? { kind: 'big', wait: KINDS[kind].time * 0.6, hold: 1.4 } : null), play: (k, t, out, kind, side) => arrive(k, t, out, kind, side) },
   /** A ship or a capital jumps away. Ships that go together, a wing or a beaten fleet one after another, share it; a capital never does. */
   departure: { bus: 'ships', takes: 1, dur: (kind) => gone(LEAVING[kind]), gap: (kind) => (kind === 'ship' ? 0.4 : 0), sure: (kind) => kind === 'capital', play: leave },

@@ -92,6 +92,9 @@ test('however many come and go at once, few are heard, a boss or a capital alway
   assert.ok(most <= BUSES.ships.cap + 2, `${most} at once`);
   const open = () => { const were = fake.nodes.length; return () => fake.nodes.length > were; };
   let heard = open();
+  audio.arrival('small', 'hegemony', place);
+  assert.ok(!heard(), 'small ships on the heels of others share their sound');
+  heard = open();
   audio.departure('ship', place);
   assert.ok(!heard(), 'one that goes on the heels of another shares its sound');
   heard = open();
