@@ -222,6 +222,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 | **2. Improvements** | Bays, Engines, Decks, both levels, and their looks | full | new `render/capitallook.js`; `capitalstate.js`, `yourcapital.js`, `bayorders.js`, `landing.js`, `rescue.js`, `run.js` and `progress.js` (wars won), `ui/capital.js`, **`world.js`** (little) | each effect; `warpace`; `battlemodel` with four orders; draw calls | 900 |
 | **3. Defences and engines** | Both improvements of each, as changed in §4, and their looks | full | new `capitalguard.js`, `gen/shipkit/guards.js`, `render/capitalguards.js`; `capitalstate.js`, `broadside.js`, `render/capitallook.js`, **`world.js`** (little) | each effect; the battle's limits; the sector bands | 900 |
 | **4. The other side and the Bloom** | Your old ship met in battle, its crew's lines; the rival's scars; the Hive-ark | full | `hangar.js` (the side screen), `voices/lines.js`, `campaign.js` (scars), `yourcapital.js`, `brood.js`, `bayorders.js`, `landing.js`, `render/capitallook.js` | a switch there and back; no exploit; the Bloom's bands | 600 |
+| **5. A third improvement each** | Launch rails, flares, repair drones, the salvage tug | full | new `gen/shipkit/crew.js` and the rules' own files; `capitalstate.js`, `capitalguard.js`, `landing.js`, `render/capitallook.js`, `render/capitalguards.js`, **`world.js`** (little) | each effect; the battle's limits; the sector bands; pay | 900 |
 
 - PR 3 needs the battle repairs (fleet war build 5) merged.
 - `src/sim/world.js` is edited by one build at a time: 1 and 2 wait for `ark-regrow` and for fleet war builds 5 and 6.
@@ -254,6 +255,51 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
    weak pilot's share of battles won by at most 5 points over the same ship as built, in either navy.
 
 The owner was told that the rival's capital comes back at full strength, showing only its scars, and raised nothing against it.
+
+**2026-12-24, on four more things for the ship:**
+8. "I like repair drones. Launch rails sure. Salvage tug sure, but it has to be small - ensure there are actually wrecks for it to
+   collect. Can also upgrade so it sends out flares to preemptively detonate missiles." The design is the next section.
+
+# A third improvement for each part (designed 2026-12-24; drawn, not built)
+
+*(Proposal)* **Each part gets a third improvement, 10,000**, open after a war won as the second is. The whole ship then costs
+**100,000**, not 60,000. New parts would each need a way to be broken, a price to fix and a place in what a battle breaks; a third
+step needs none of it. The tab is as it was, with three bars to a part. The Hive-ark keeps its own list.
+
+| Part | Third | What the tab says |
+|---|---|---|
+| Bays | **Launch rails**: two lit rails run out of each mouth | You launch at full speed with a full boost gauge. |
+| Defences | **Flares**: thrown ahead of missiles and torpedoes coming at the ship, and set them off early | It throws flares that blow up missiles on their way in, four times a battle. |
+| Engines | **Repair drones**: three crawl over the hull to one broken gun or bay at a time, a welding light where they work | Small drones mend one broken gun or bay at a time in a battle. |
+| Decks | **Salvage tug**: about twice your ship's length, it takes hold of a wreck and brings it to a bay | A small tug brings wrecks home for credits. |
+
+- **Decoys are for bombers, flares for missiles.** Built, decoys draw missiles too; with flares beside them few would land. So decoys
+  stop drawing missiles, for everyone, and their line says "bombers" alone. Decoys burn in the navy's colour and fly on; flares are
+  small, white and gone at once.
+- **Drones** can be shot, and one lost is lost for the battle. What they mend comes back at half its hull, as a paid repair does.
+- **Balance**: the 5 points of 7, above, are for all twelve improvements together, shared with PR 3's. What each gives alone is
+  measured in the build.
+
+**Are there wrecks for the tug?** Counted by `tests/tools/wreckcount.mjs`: squadron sectors 4, 8 and 12, both navies, 24 flights a sky, an
+average scripted pilot, five minutes at most. "Near" is within 900 of the ship. A trip is one the tug would have had time for.
+
+| Sky | Ships killed | Big ones | Flights with a big wreck near | Trips, big wrecks only | Trips, with fighters' wrecks (fewest) |
+|---|---|---|---|---|---|
+| Belt | 51 | 8.1 | 100% | 1.9 | 5.3 (3) |
+| Corona | 63 | 3.0 | 83% | 1.3 | 6.1 (3) |
+| Nebula | 70 | 2.1 | 58% | 0.7 | 7.0 (5) |
+| Ringed planet | 62 | 2.7 | 54% | 0.6 | 5.4 (2) |
+| Wreck field | 48 | 6.2 | 75% | 1.5 | 5.7 (2) |
+| *Fleet battle, belt, 12 flights* | 52 | 16.6 | 100% | 7.8 | 10.8 (7) |
+
+- **Too few as it stands**: only a big ship leaves a wreck, for 20 seconds, and in one flight of four none was near. Keeping them longer
+  hardly helps (0.0 to 0.3 trips more): there are too few big ships.
+- So, once the tug is bought, **up to three fighters' wrecks near the ship wait for it**, 60 seconds each. Every flight measured then had at
+  least two trips. They are drawn, not solid, and nothing else in the game knows of them: three draws at most.
+- **It takes nothing from anyone.** No ship a player flies uses wrecks: the Grafter tears guns off hurt enemies, and the Mattock carries
+  missiles. The enemy's Reaver and Scavenger and the Bloom's waking do, and the tug leaves any wreck one of them is at. It leaves the
+  drifting satellites too, which are yours to shoot.
+- **Pay** is set in the build, small beside what the sector pays.
 
 # Built
 
