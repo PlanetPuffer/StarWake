@@ -61,6 +61,7 @@ import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { eachMet, shotChunks } from './broadphase.js';
+import { guided } from './wreckguide.js'; // scratch
 import { ACID_LOB, ACID_STREAM, CORE_FLAK, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, FORT_MINES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, lastStand, rideable, STUNNED } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
@@ -3720,6 +3721,7 @@ export function createSim({
     sim.solidHulls.length = 0;
     for (const cap of sim.capitals) if (!arriving(cap)) sim.solidHulls.push(cap);
     for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
+    if (sim.derelict) sim.solidHulls.push(sim.derelict); // scratch: a dead ship adrift
   }
 
   /**
@@ -4879,7 +4881,13 @@ export function createSim({
    * shielded), and a bay behind its door anything but open (behindDoor), takes none. A jammed gear takes none, and one a
    * hit would break jams what it drives instead (see jamGear).
    */
-  function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1) {
+  function hurt(ship, amount, ...rest) {
+    const was = ship.alive;
+    const r = hurt0(ship, amount, ...rest);
+    if (sim.crashLog && was && !ship.alive && ship !== player) (sim.why ??= new Map()).set(ship.id, `by ${rest[1] && typeof rest[2] === 'string' ? rest[2] : rest[2]} ${rest[3]?.role ?? ''} ${Math.round(amount)}`);
+    return r;
+  }
+  function hurt0(ship, amount, hitPos, fromDir, by, kind = null, source = -1) {
     if (!ship.alive || arriving(ship)) return; // nothing hurts a ship still jumping in
     if ((source === PACK_SOURCE || source === TURRET_SOURCE) && !pack.mayHit(ship)) return; // nothing that fires by itself takes a challenge, quarter or one on one from you
     if (ship === player && source >= 0 && by === null) { // who is shooting at you, whatever it takes (a guardian's charge)
@@ -8775,8 +8783,11 @@ export function createSim({
     for (const solid of host.hull.solids) {
       const gap = solidContact(host, solid, pos, _n, minD);
       if (gap >= minD) continue;
-      const impact = shove(ship, minD - gap);
+      const v0 = ship.flight.velocity.length(), impact = shove(ship, minD - gap);
+      if (sim.crashLog && ship !== player && impact > CRASH_SPEED) sim.crashLog.push([ship.role, Math.round(impact), Math.round(v0), solid.part ?? '?', ship.ai?.toward ? 'led' : 'free', Math.round(ship.dmg.hull)]);
+      const wasUp = ship.alive;
       if (ship.parent !== host.id && !softBay(ship, host, minD)) crash(ship, impact);
+      if (sim.crashLog && wasUp && !ship.alive) (sim.crashLog.lastDead ??= new Set()).add(ship.id);
       if (host.dmg && !host.friendly && ship === player && impact > CRASH_SPEED && sim.ship.ram.dealt > 0) hurt(host, crashHurt(impact) * sim.ship.ram.dealt, null, _w.copy(_n), 'player'); // Ram plate
     }
   }
@@ -8840,7 +8851,7 @@ export function createSim({
       }
       _near.length = 0;
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
-      for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
+      for (const a of _near) if (a.alive) { const was = ship.alive; crash(ship, pushOut(ship, a.pos, a.radius)); if (sim.crashLog && was && !ship.alive) (sim.why ??= new Map()).set(ship.id, `rock ${a.radius > 30 ? 'hulk' : 'small'} ${Math.round(a.pos.distanceTo(sim.derelict?.flight.position ?? a.pos))}`); }
       if (boss?.hull && bodily(boss)) pushOutOfHull(ship, boss);
       if (boss) for (const b of boss.parts) if (b.alive && b.hull) pushOutOfHull(ship, b); // a ringfort's rings, a prism's shards
       for (const cap of sim.solidHulls) pushOutOfHull(ship, cap); // a crash as into rock
@@ -10688,7 +10699,7 @@ export function createSim({
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
     stepSquads(dt);
     const crew = sim.capitals.length > 0 ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step
-    const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : e.lift ? liftControls(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt, e.flying?.dodge ? dodgeControls : null))));
+    const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : e.lift ? liftControls(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : sim.guide ? guided(sim.guide, e, sim, aiControls(e, sim, dt, e.flying?.dodge ? dodgeControls : null)) : aiControls(e, sim, dt, e.flying?.dodge ? dodgeControls : null))));
     if (sim.lead) stepTurns(sim, dt, hasPrey);
     const wingmenControls = sim.wing.map((w) => {
       if (arriving(w)) return holdCourse(w);

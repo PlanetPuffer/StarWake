@@ -12,6 +12,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { ROLE_RADIUS } from './shipplan.js';
 import { HIVE } from './hiveplan.js';
+import { SNARE } from './snareplan.js';
 
 const Z = new Vector3(0, 0, 1);
 
@@ -378,4 +379,4 @@ export const BASTION = freeze({
 });
 
 /** Every capital ship's plan by its design. */
-export const CAPITAL_PLANS = Object.freeze({ meridian: MERIDIAN, bastion: BASTION, hiveark: HIVE });
+export const CAPITAL_PLANS = Object.freeze({ meridian: MERIDIAN, bastion: BASTION, hiveark: HIVE, snare: SNARE });

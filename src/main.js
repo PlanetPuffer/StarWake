@@ -16,6 +16,7 @@ import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
 import { buildView, createView } from './render/view.js';
 import { JUMP, createJump } from './render/jump.js';
+import { mock } from './render/try/mock.js';
 import { warmUp } from './render/warmup.js';
 import { burnerRoar } from './render/burners.js';
 import { ROLE_STATS } from './sim/ai.js';
@@ -1368,6 +1369,7 @@ function held(fn) {
 }
 
 window.starwake = {
+  mock,
   get sim() { return sim; },
   get view() { return view; },
   get run() { return run; },

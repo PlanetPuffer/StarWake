@@ -234,6 +234,7 @@ export function* buildView(sim, gfx) {
 
   return {
     scene,
+    playerMesh: () => actors.meshOf(sim.player), // scratch
     effects,
     poseOf,
     /** On screen from now on, in place of the view that was. */
