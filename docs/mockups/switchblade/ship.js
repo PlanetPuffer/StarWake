@@ -2,6 +2,8 @@
 // docs/mockups/ship-looks (kit.js) as its other ships are: `draw(k)` puts it in at its size in the game and returns where
 // its guns and fittings sit. `state.act` is how far open its wings stand: 0 folded, 1 open.
 
+import { gunIn, hungIn } from './weapons.js';
+
 const lerp = (a, b, t) => a + (b - a) * t;
 const part = (t, a, b) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
 
@@ -27,8 +29,9 @@ function ram(a) {
 const TABLE = [1.12, -0.2];    // the gun's socket, out along the blade from its bolt, and forward
 const REACH = 0.92;            // how far ahead of its socket the gun's mouth stands, open
 const GUN_IN = 0.28;           // how far the gun is drawn back, folded, clear of the bolt
+const GUN_OUT = 0.03;          // and moved out, clear of the hull's side
 const SUNK = 0.13;             // the gun's line over the blade's middle
-const HUNG = [2.08, -0.16];    // the first secondary's foot, out along the blade and forward
+const BELLY = 0.115;           // the blade's underside there, under its middle
 const WELL = 1.36;             // the middle of the well in the spine
 const swung = (s) => FOLD * (1 - SWING.wing(s.act));
 
@@ -82,17 +85,19 @@ export function switchblade(k) {
     // The gun's socket, through the blade: the skin swells round it over and under, and the nacelle in it turns back as far
     // as the blade turns, running forward as the wings open. The slot it lies in, folded, runs in along the blade.
     const x = px + TABLE[0], z = pz + TABLE[1], y = down(x), back = (s) => { const a = -swung(s); return [a * Math.sin(LEAN), a * Math.cos(LEAN), 0]; };
-    for (const d of [1, -1]) k.drum([x, 0], [[y + 0.02 * d, 0.38, 0.38, 'body'], [y + 0.1 * d, 0.36, 0.36, 'body'], [y + 0.125 * d, 0.29, 0.29, 'body'], [y + 0.125 * d, 0.001, 0.001, 'dark']], { seg: 20, stand: [0, z] });
+    k.drum([x, 0], [[y + 0.02, 0.38, 0.38, 'body'], [y + 0.1, 0.36, 0.36, 'body'], [y + 0.125, 0.29, 0.29, 'body'], [y + 0.125, 0.001, 0.001, 'dark']], { seg: 20, stand: [0, z] });
     k.detail(() => {
-      const m = 1.14, tilt = { rot: [0, 0, -LEAN], cut: 0 };
-      k.box([1.5, 0.194, 0.3], [px + m, down(px + m), z], { ...tilt, paint: 'dark' });
-      for (const d of [-1, 1]) k.box([1.56, 0.212, 0.045], [px + m, down(px + m), z + 0.17 * d], tilt);
-      for (const d of [-1, 1]) k.box([0.045, 0.212, 0.38], [px + m + 0.76 * d, down(px + m + 0.76 * d), z], tilt);
+      const m = 1.14, tilt = { rot: [0, 0, -LEAN], cut: 0 }, up = 0.045; // in its upper face only
+      k.box([1.5, 0.104, 0.3], [px + m, down(px + m) + up, z], { ...tilt, paint: 'dark' });
+      for (const d of [-1, 1]) k.box([1.56, 0.122, 0.045], [px + m, down(px + m) + up, z + 0.17 * d], tilt);
+      for (const d of [-1, 1]) k.box([0.045, 0.122, 0.38], [px + m + 0.76 * d, down(px + m + 0.76 * d) + up, z], tilt);
     });
-    k.move([x, y, z], (s) => ({ turn: back(s), slide: [0, 0, GUN_IN * (1 - SWING.gun(s.act))] }), (on) => { gun = on; }, { far: true });
-    // The first secondary's foot further out, under the blade, turned back the same way.
-    const hx = px + HUNG[0], hz = pz + HUNG[1];
-    k.move([hx, down(hx), hz], (s) => ({ turn: back(s) }), (on) => { hung = on; }, { far: true });
+    k.move([x, y, z], (s) => ({ turn: back(s), slide: [GUN_OUT * (1 - SWING.gun(s.act)), 0, GUN_IN * (1 - SWING.gun(s.act))] }), (on) => { gun = on; }, { far: true });
+    // The first secondary in the same socket from below, turned back the same way.
+    k.move([x, y, z], (s) => ({ turn: back(s) }), (on) => {
+      hung = on;
+      k.drum([x, 0], [[y - 0.115, 0.001, 0.001, 'body'], [y - 0.115, 0.25, 0.25, 'body'], [y - 0.09, 0.3, 0.3, 'body'], [y - 0.02, 0.33, 0.33, 'body']], { seg: 20, stand: [0, z] });
+    }, { far: true });
     // The bolt's head, standing over the lug, and the crank the ram pushes.
     k.drum([px, 0], [[0.3, 0.3, 0.3, 'dark'], [0.36, 0.3, 0.3, 'dark'], [0.36, 0.23, 0.23, 'metal'], [0.41, 0.2, 0.2, 'metal'], [0.41, 0.001, 0.001, 'metal']], { seg: 16, stand: [0, pz] });
     k.box([0.09, 0.03, 0.32], [px, 0.42, pz], { paint: 'dark' }); // its slot
@@ -124,12 +129,12 @@ export function switchblade(k) {
   k.bell([0.27, 0, 2.86], 0.25, 0.33, { ring: 'square', long: 1.0, depth: 1.05, lean: 0.12 });
   const out = (d) => -Math.tan(LEAN) * d;
   return {
-    flame: 1.2, guns: [{ at: [PIN[0] + TABLE[0], out(TABLE[0]) + SUNK, PIN[2] + TABLE[1] - REACH], u: 0.66, on: gun, seat: 'nacelle' }],
-    secondary: [{ at: [PIN[0] + HUNG[0], out(HUNG[0]) - 0.06, PIN[2] + HUNG[1]], u: 0.68, dir: -1, pair: true, on: hung, seat: 'pylon', foot: 0.03 }, { at: [0, 0.42, WELL], u: 0.58, seat: 'well', flare: 0 }],
+    flame: 1.2, guns: [{ at: [PIN[0] + TABLE[0], out(TABLE[0]) + SUNK, PIN[2] + TABLE[1] - REACH], u: 0.66, on: gun, hold: gunIn(SUNK) }],
+    secondary: [{ at: [PIN[0] + TABLE[0], out(TABLE[0]) - BELLY, PIN[2] + TABLE[1]], u: 0.68, dir: -1, pair: true, on: hung, hold: hungIn }, { at: [0, 0.42, WELL], u: 0.58, seat: 'well', flare: 0 }],
     /** Where its shots leave, on the right, with its wings `t` of the way open. */
     muzzle: (t) => {
       const a = FOLD * (1 - SWING.wing(t)), [along, fore] = TABLE;
-      return [PIN[0] + along * Math.cos(a) + fore * Math.sin(a), out(along) * Math.cos(a) + SUNK, PIN[2] - along * Math.sin(a) + fore * Math.cos(a) - REACH + GUN_IN * (1 - SWING.gun(t))];
+      return [PIN[0] + along * Math.cos(a) + fore * Math.sin(a) + GUN_OUT * (1 - SWING.gun(t)), out(along) * Math.cos(a) + SUNK, PIN[2] - along * Math.sin(a) + fore * Math.cos(a) - REACH + GUN_IN * (1 - SWING.gun(t))];
     },
     hardpoints: {
       unit: 0.75, shield: { tip: [0.6, 0.41, 0.2], edge: [[0.5, 0.41, -0.2], [0.5, 0.41, 1.0]], flank: { at: [0.44, 0, 2.2], h: 0.3, d: 0.4, yaw: 0 }, collar: { at: [0, 0, 1.95], hw: 0.55, hh: 0.36 } },

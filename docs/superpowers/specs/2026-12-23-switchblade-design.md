@@ -149,11 +149,13 @@ wings are the blades, each on a bolt through the shoulder as thick as a manhole 
 - **The swing.** A ram pinned to the spine drives a crank on each bolt. Folded, the blade lies along the flank with its edge
   outward; open, it stands square to the hull and droops a little to its tip.
 - **The equipped weapons are built into it.** *(Owner: "The switch blade itself looks good. Tho the weapons on it looks glued on.")* The
-  primary lies in the blade's own plane, in a nacelle of hull paint through a round socket where the wing thickens: barrels out ahead of the
-  leading edge, breech behind. It turns in the socket as far as the blade turns, so it always looks ahead, and folded it lies in a slot
-  down the blade, along the flank. The first secondary hangs further out, on a faired foot under the blade, and turns the same way. The
-  second stands in a rimmed well in the spine. The seats are hull paint; only the weapon has metal and a little accent. All
-  are seen from behind in both stances and through the swing.
+  primary lies flat in the blade under a hood of hull paint, about half sunk: barrels out over the leading edge, only its back showing
+  behind. Tall guns are drawn lying down or pressed flat for this ship (the rail driver on its side, its rails abreast; the mass driver's
+  slug box flat beside it; the scatter gun's drum an oval). It turns in a socket as far as the blade turns, so it always looks ahead, and
+  folded it lies in a slot down the blade, along the flank. The first secondary goes into the same socket from below, inboard of the
+  coloured band: missiles abreast in troughs, the skin closed over their middles, noses in front and tails behind; other weapons sunk
+  in a shallow swelling. Folded, they lie along the belly side of the flank. The second stands in a rimmed well in the spine. Only the
+  weapon has metal and a little accent. `weapons.js` has each one's height and flatness.
 - **The fins** lean out over the guns as it folds and stand up as it opens.
 - **In order,** in 0.45 s: fins up, wings round (a hair past, then home), guns forward. Folding is the same backwards.
 - **From behind** the two read apart by width alone: folded it is less than half as wide as open, a wedge over two long fires;
@@ -163,13 +165,14 @@ wings are the blades, each on a bolt through the shoulder as thick as a manhole 
   as the wings lock. The guns a shade lower and fuller open than folded. Nothing plays while it stays as it is.
 - **Paint.** The side's hull colour, the stripe on the wings and spine in its accent, bare metal along the blades' edge.
 
-**Declared as `ship-looks` declares it, nothing new invented:** moving parts by `move(hinge, pose, draw)`, posed from the ship's own
-motion `state.act` (0 folded, 1 open); weapons by seats that `arm()` draws and fills, each naming the moving part it rides (`on`) and its kind (`nacelle`, `pylon`, `well`); rounds by `load`; damage
-by its one number, 0 to 3. The mockup is drawn with that kit unchanged. Still to add when it moves in: its blocks (`parts`), its far
+**Declared as `ship-looks` declares it:** moving parts by `move(hinge, pose, draw)`, posed from the ship's own
+motion `state.act` (0 folded, 1 open); weapons by seats that `arm()` draws and fills, each naming the moving part it rides (`on`) and its kind; rounds by `load`; damage
+by its one number, 0 to 3. The wing's two seats draw their own (`hold`), for which that kit now has `hold` in `arm()`, `place` with a length
+for each axis and a shallow `nacelle` that is shorter too. Still to add when it moves in: its blocks (`parts`), its far
 version and its wing as a piece that can come off.
 
-Its budget is that design's (16,000 triangles near, 2 draws). The hull with a pulse gun, seekers and a flak turret takes 9,500, flames aside, in
-two draws, with 18 moving parts of the 28 the kit allows.
+Its budget is that design's (16,000 triangles near, 2 draws). The hull with a pulse gun, seekers and a flak turret takes 10,600, the heaviest
+loadout of all 13,800, flames aside, in two draws, with 18 moving parts of the 28 the kit allows.
 
 **Beside the new Interceptor**, whose small wings also sweep a little with speed: that is trim on a needle with one engine. Here the
 whole wing folds away, guns and all, and the outline goes from a cross to a blade.
@@ -214,8 +217,9 @@ calls; reduced motion.
 - Nobody has flown it: every figure is scripted hands or the model, and the feel is from the film.
 - The final numbers with any gun but the pulse blasters; its perks; bosses, squadron sectors, raids, duels; a full test suite.
 - The bigger fixed radius (§6) against solids: the trial flew with 3.0, not 4.0.
-- Every gun was drawn open, half folded, folded and from behind, and four of them from below, by eye; no test yet that nothing touches.
-  The rail driver, the longest, stands half off the back of the wing.
+- Every gun was drawn open, half folded, folded and from behind, and every secondary from below open and folded, by eye; no test yet that
+  nothing touches. From behind at the size it is flown, the guns are small: a fresh viewer told the scatter gun and the swarm apart easily
+  and the rail driver from the pulse blasters only barely.
 - Frame time in the game, a phone, the far version, and the sounds (words only).
 
 ## 9. Questions for the owner
