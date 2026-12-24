@@ -1631,6 +1631,34 @@ const PUT_STORMS = (at, walls, tornadoes = []) => `(() => {
 const LOOK_AT_STORM = (at, eye, to) => LOOK(...[eye, to].map(([x, y, z]) => `{ x: window.__P.${at}.x + window.__P.${at}.sg * ${x}, y: starwake.sim.terrain.mean + ${y}, z: window.__P.${at}.z + ${z} }`));
 const QUALITY = (q) => ({ call: `(() => { starwake.gfx.setQuality('${q}'); starwake.view.redraw(); return '${q}'; })()` });
 
+/** Down to a `biome` surface whose landmark is a `kind`, the first of 40 seeds that has one. */
+const FIND_LANDMARK = (biome, kind) => ({ call: `(() => {
+  const L = () => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyL' })); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyL' })); };
+  const n = starwake.run.sector;
+  for (let i = 1; i <= 40; i++) {
+    if (!starwake.jumpToSector(n, { twist: null, battle: null, capital: null, sectorSeed: i * 7919 })) return 'FAIL: jumpToSector refused';
+    for (let k = 0; k < 14 && starwake.sim.terrain?.plan.biome !== '${biome}'; k++) L();
+    if (starwake.sim.landmark?.kind === '${kind}') return '${kind} at try ' + i;
+  }
+  return 'FAIL: no ${kind} in 40 seeds';
+})()` });
+/** Your ship held `far` from the landmark and `up` over the ground, `turn` degrees round it from the sun, facing `high` up it. */
+const BY_LANDMARK = (turn, far, up, high) => ({ call: `(() => {
+  const sw = starwake, { sim, gfx } = sw, l = sim.landmark, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
+  const a = sim.terrain.plan.sunAzimuth + (${turn} * Math.PI) / 180, x = l.x + Math.sin(a) * ${far}, z = l.z + Math.cos(a) * ${far}, foot = sim.terrain.surfaceAt(l.x, l.z);
+  for (let k = 0; k < 40; k++) {
+    for (const e of sim.enemies) if (e.alive && !e.grounded) e.alive = false;
+    f.position.set(x, Math.max(foot, sim.terrain.surfaceAt(x, z)) + ${up}, z);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, new V(l.x, foot + ${high}, l.z), new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  sw.view.redraw();
+  gfx.render();
+  return l.kind + ' from ' + ${far};
+})()` });
+
 /**
  * Stored run summaries for the run-over screen, one per kind of run it has to lay out. Test data.
  */
@@ -4860,6 +4888,21 @@ export const SCENARIOS = {
       const only = process.env.VIEWS && process.env.VIEWS.split(',');
       const shots = (as) => views.filter(([name]) => !only || only.includes(name)).flatMap(([name, put, look]) => [{ call: put }, { call: look }, { shot: `${name}${as}` }]);
       return [...launchRun(side, sector ?? 9), ...invincible, ...SURFACE('desert'), { settle: 1 }, { call: STORM_PLACES }, ...shots(''), QUALITY('low'), ...shots('-low')];
+    },
+  },
+  landmarks: {
+    describe: "the landmarks drawn with the ship kit, each from afar, near by and from its other side, your ship beside it for size (KINDS=ring,needles for some of them; add --gpu)",
+    steps: ({ side, sector }) => {
+      const kinds = { ring: ['desert', [60, 460, 100, 110], [330, 200, 150, 100], [150, 330, 60, 120]], walker: ['desert', [60, 270, 80, 30], [20, 150, 60, 20], [180, 130, 55, 20]],
+        warship: ['ocean', [110, 270, 60, 40], [0, 170, 50, 45], [200, 260, 50, 40]], needles: ['ocean', [60, 520, 110, 130], [20, 170, 120, 130], [180, 300, 120, 150]] };
+      const only = process.env.KINDS?.split(',') ?? Object.keys(kinds);
+      return [
+        ...launchRun(side, Math.max(sector, 9)), ...invincible,
+        ...only.flatMap((kind) => {
+          const [biome, ...views] = kinds[kind];
+          return [FIND_LANDMARK(biome, kind), CALM, { settle: 1 }, ...views.flatMap((v, i) => [BY_LANDMARK(...v), { shot: `${kind}-${['afar', 'near', 'behind'][i]}` }])];
+        }),
+      ];
     },
   },
   skies: {

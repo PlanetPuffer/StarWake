@@ -2179,3 +2179,10 @@ it), and add new deferred findings here in the PR that defers them.
 - Bays improved twice sell three orders for under half of what the battle pays from sector 11, at the highest rank's discount
   (0.41 at sector 16; `tests/battleorders.test.js`), against the hangar command design's §4.3.
 - An improved ship has 19 to 20% more triangles at low quality: its landing decks and gantries could be plainer there.
+
+## Landmarks (landmarks)
+
+- Three landmarks out of three on a desert and an ocean, one on the other five planets: the rest of the spec's table is still to build.
+- The needles take 40 to 60 ms to plan, the longest of any landmark: each of the dozen or so spots tried has its 1,400 solids laid out
+  before the spots are compared. Comparing first should cut most of it (not tried).
+- A dead walker must not stand on a planet with a live one. Step 1 of the planet fights holds that when it plans a live one.

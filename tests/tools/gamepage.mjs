@@ -50,12 +50,20 @@ const WRECK = (eye, to) => `
     const { plan, flight: w } = sw.sim.deadShip, V = w.position.constructor, at = (p) => p.clone().applyQuaternion(w.quaternion).add(w.position);
     ${FACE(`at(${eye})`, `at(${to})`)}
   }`;
-/** Page code: down to a surface of `biome`, your ship held `up` over its ground looking out across it, or as `then` has it. */
-const SURFACE = (biome, up, then = FACE(`{ x: 0, y: sw.sim.terrain.surfaceAt(0, 0) + ${up}, z: 0 }`, `{ x: 400, y: sw.sim.terrain.surfaceAt(0, 0) + ${up - 30}, z: 60 }`)) => `
-  if (!sw.jumpToSector(${SECTOR}, { twist: null, battle: null, capital: null, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
+/** Page code: down to a surface of `biome` in a sector of seed `seed`. */
+const DOWN = (biome, seed) => `
+  if (!sw.jumpToSector(${SECTOR}, { twist: null, battle: null, capital: null, sectorSeed: ${seed} })) throw new Error('no sector');
   for (let i = 0; i < 12 && sw.sim.terrain?.plan.biome !== '${biome}'; i++) key('KeyL');
   if (sw.sim.terrain?.plan.biome !== '${biome}') throw new Error('no ${biome} surface');
-  sw.sim.invincible = true; sw.advance(2); ${then}`;
+  sw.sim.invincible = true; sw.advance(2);`;
+/** Page code: near by the landmark of `seed`'s `biome` surface, `far` off it and `up` over the ground, facing `high` up it. It must be a `kind`, or the biome's first (a build from before there were more). */
+const LANDMARK = (biome, kind, seed, far, up, high) => `${DOWN(biome, seed)} {
+  const l = sw.sim.landmark, g = sw.sim.terrain.surfaceAt(l.x, l.z);
+  if (!['${kind}', 'obelisks', 'platform'].includes(l.kind)) throw new Error('its landmark is a ' + l.kind);
+  ${FACE(`{ x: l.x + ${far * 0.8}, y: g + ${up}, z: l.z + ${far * 0.6} }`, `{ x: l.x, y: g + ${high}, z: l.z }`)}
+}`;
+/** Page code: down to a surface of `biome`, your ship held `up` over its ground looking out across it, or as `then` has it. */
+const SURFACE = (biome, up, then = FACE(`{ x: 0, y: sw.sim.terrain.surfaceAt(0, 0) + ${up}, z: 0 }`, `{ x: 400, y: sw.sim.terrain.surfaceAt(0, 0) + ${up - 30}, z: 60 }`)) => `${DOWN(biome, seedFor('belt', 4242))} ${then}`;
 /** Page code: by the first of a desert's `kind` ('storms', its walls of dust; 'spouts', its tornadoes), `s` in the expressions `at` and `to`. */
 const STORM = (kind, at, to) => SURFACE('desert', 0, `{
   const s = sw.sim.hazards.${kind}[0], { mean } = sw.sim.terrain, c = Math.cos(s.heading), n = Math.sin(s.heading), out = s.radius * 0.625 + 60;
@@ -372,6 +380,10 @@ export const SCENES = {
   ocean: SURFACE('ocean', 60),
   clouds: SURFACE('ocean', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 430, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 430, z: 60 }')), // level with the clouds, their dearest
   smoke: SURFACE('lava', 0, FACE('{ x: 0, y: sw.sim.terrain.mean + 820, z: 0 }', '{ x: 400, y: sw.sim.terrain.mean + 420, z: 60 }')), // over a planet's most clouds, looking down through them
+  ring: LANDMARK('desert', 'ring', 31676, 200, 110, 110), // by each landmark drawn with the ship kit, filling the view
+  walker: LANDMARK('desert', 'walker', 23757, 120, 50, 20),
+  warship: LANDMARK('ocean', 'warship', 31676, 150, 55, 45),
+  needles: LANDMARK('ocean', 'needles', 23757, 170, 120, 130),
   city: SURFACE('city', 60),
   cityhigh: SURFACE('city', 0, FACE('{ x: -450, y: sw.sim.terrain.surfaceAt(-450, 300) + 320, z: 300 }', '{ x: 40, y: sw.sim.terrain.surfaceAt(40, -140) + 40, z: -140 }')), // over downtown
   cityport: SURFACE('city', 0, FACE('{ x: -330, y: sw.sim.terrain.surfaceAt(-330, 1330) + 120, z: 1330 }', '{ x: -534, y: sw.sim.terrain.surfaceAt(-534, 1532) + 20, z: 1532 }')), // at its spaceport
