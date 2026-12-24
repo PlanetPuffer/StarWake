@@ -86,7 +86,6 @@ export function flyer(id, { side = 'hegemony', flame = 2, fill = 0.26, fine = tr
   fire.userData.set(flame);
   out.add(body, fire);
   out.scale.setScalar(SIZE[id]);
-  out.userData.tris = g.attributes.position.count / 3;
   return out;
 }
 

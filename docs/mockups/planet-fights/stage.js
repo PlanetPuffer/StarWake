@@ -14,8 +14,8 @@ const V = (a) => new THREE.Vector3(...a);
 
 let open = null;
 /** The surface of `biome` for `seed`, in the run's sector `sector` (its sites and guns) or bare (none), its sky and all. */
-export function surface({ biome, seed = 7, sector = null, edit = null }) {
-  const key = JSON.stringify([biome, seed, sector, edit?.name ?? null]);
+export function surface({ biome, seed = 7, sector = null }) {
+  const key = JSON.stringify([biome, seed, sector]);
   if (open?.key === key) return open;
   open?.view.dispose();
   const sim = createSim({ seed, environment: 'belt', surface: { biome }, sector: sector ? { number: sector, boss: 'carrier', hull: null, score: 0, slot: 0 } : null });
@@ -25,7 +25,6 @@ export function surface({ biome, seed = 7, sector = null, edit = null }) {
   open.yours = wayfarer();
   view.scene.add(open.extra, open.yours);
   view.poseOf(sim.player).traverse((o) => o.layers.set(5)); // today's ship, out of the camera's sight
-  edit?.(open);
   return open;
 }
 

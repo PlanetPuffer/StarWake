@@ -37,7 +37,7 @@ export const LANDMARKS = {
   dead(s, { at, yaw = 0 }) {
     const w = walker('siege', s.terrain, { side: 'rogue' });
     w.pose({ at, yaw, kneel: 1, broken: [0, 1, 2, 3, 4, 5], still: true, open: 1, pitch: -0.16, lean: -0.09 });
-    w.group.position.y = -22;
+    w.group.position.y = -12;
     return old(w.group);
   },
   /** Ocean: a warship run onto the shallows and broken in two. */
@@ -47,9 +47,9 @@ export const LANDMARKS = {
       const keys = [[-20, 0.2, 2.6, 2.6, 0, 1.2], [-16, 1.7, 2.1, 2.6, 0, 0.8], [-9, 3.1, 1.8, 2.8, 0, 0.3], [4, 3.5, 1.7, 2.9], [14, 3.0, 1.8, 2.6, 0, 0.1], [18, 2.2, 1.9, 1.8, 0, 0.3]].filter((q) => q[0] >= z0 && q[0] <= z1);
       const h = k.hull(keys, { section: 'block', paint: (z, q) => (Math.abs(q) > 2.6 ? 'accent' : Math.abs(q) > 1.2 ? 'body' : 'dark'), ends: ['soot', 'soot'] });
       for (let z = z0 + 1; z < z1 - 2; z += 2.3) k.plate(h, [z, z + 1.9], [1.25, 2.5], { rise: 0.07, lift: 0.12, both: true, paint: (z * 7) % 3 > 2 ? 'patch' : 'body' });
-      if (z0 > -5) { // the after part: its house, a funnel, a mast
+      if (z0 > -5) { // the after part: its house, a raked tower, a mast
         for (const [a, b, w, yy, t] of [[2, 11, 2.3, 1.6, 1.4], [3, 9, 1.8, 2.9, 1.4], [3.5, 7, 1.3, 4.2, 1.3]]) { k.hull([[a, w * 0.9, t, 0.1, 0, yy], [b, w * 0.9, t, 0.1, 0, yy]], { section: 'block', paint: 'body', ends: ['dark', 'dark'] }); slits(k, [w * 0.9, yy + t * 0.55, a + 0.6], [w * 0.9, yy + t * 0.55, b - 0.6], 8, { w: 0.34, h: 0.2, both: true, paint: 'soot' }); }
-        k.drum([0, 0], [[4.4, 0.95, 1.2, 'dark'], [7.8, 0.8, 1.0, 'accent'], [8.3, 0.8, 1.0, 'dark'], [8.3, 0.6, 0.8, 'soot'], [7.6, 0.01, 0.01, 'soot']], { both: false, seg: 16, stand: [0, 9.6] });
+        k.hull([[7.4, 0.9, 3.4, 0.1, 0, 5.4], [8.6, 1.15, 4.4, 0.1, 0, 4.2], [10.6, 1.0, 2.2, 0.1, 0, 2.9], [11.6, 0.6, 1.2, 0.1, 0, 2.9]], { section: 'block', paint: (z) => (z < 8 ? 'dark' : 'body'), ends: ['dark', 'dark'] }); k.box([2.6, 0.35, 0.7], [0, 8.2, 8.1], { paint: 'accent', both: false }); k.drum([0, 0], [[8.4, 0.7, 0.7, 'dark'], [9.2, 0.9, 0.9, 'patch'], [9.6, 0.3, 0.3, 'dark']], { both: false, seg: 14, stand: [0, 8.4] });
         k.rod([0, 5.4, 4.6], [0.3, 10.5, 5.2], 0.16, { seg: 8, paint: 'metal' }); k.rod([-1.3, 8.4, 4.9], [1.7, 8.7, 4.9], 0.09, { seg: 6, paint: 'metal' }); k.rod([-0.8, 9.6, 5], [1.2, 9.8, 5], 0.07, { seg: 6, paint: 'metal' });
       } else { k.rod([0, 2.6, -15], [0, 5.0, -15.4], 0.1, { seg: 6, paint: 'metal' }); rail(k, [[2.4, 2.35, -12.5], [2.95, 2.1, -9.5]], { both: true, h: 0.5, r: 0.04 }); }
       const z = z0 > -5 ? z0 : z1, d = z0 > -5 ? -1 : 1; // torn ribs at the break
@@ -93,7 +93,7 @@ export const LANDMARKS = {
 
 /** The gas giant: every solid thing of the borrowed world put away, its own sky, sea of cloud and floating works. */
 const BANDS = [0xe9d3ae, 0xd3a877, 0xb98560, 0xe2c59c, 0x9c6a50, 0xdcb68a];
-export function gasGiant(s, { storm = 0.6, rigs = [], bolts = true } = {}) {
+export function gasGiant(s, { storm = 0.6, rigs = [] } = {}) {
   const g = new THREE.Group(), T = s.terrain, base = T.mean, r = createRng(5);
   s.view.scene.traverse((o) => { if ((o.isMesh || o.isInstancedMesh || o.isPoints || o.isLine) && !within(o, s.yours) && !within(o, s.extra) && !(o.material?.uniforms?.uZenith)) { o.userData.kept ??= o.layers.mask; o.layers.set(5); } });
   const sky = []; s.view.scene.traverse((o) => { if (o.material?.uniforms?.uZenith) sky.push(o); });
@@ -121,12 +121,9 @@ export function gasGiant(s, { storm = 0.6, rigs = [], bolts = true } = {}) {
   // Loose cloud over the crests, so its edge is never a hard one, and the great storm heads.
   s.sim.player.flight.position.y ||= base + 200;
   const near = newSky(s, 'gas', { seed: 12 }); near.children[0].visible = false; g.add(near);
-  const heads = newSky({ ...s, terrain: { ...T, mean: base + 130 } }, 'gas', { seed: 31 }); heads.children.slice(1).forEach((m, i) => { if (i > 11) m.visible = false; else { m.scale.multiplyScalar(1.5); m.scale.y *= 1.5; m.position.multiplyScalar(1); } }); heads.children[0].visible = false; g.add(heads);
-  s.gasHeight = (x, z) => base - 40 + H(x, z);
-  if (bolts) {
-    const at = [[-520, 90, -1050], [760, 60, -1250]];
-    for (const [x, y, z] of at) { const R = createRng(x + 900); g.add(flare(new THREE.Vector3(x, base + y, z), 620, 0xbfc8ff, 0.55 * storm)); let a = new THREE.Vector3(x, base + 360, z); sum(11, () => { const b = a.clone().add(new THREE.Vector3(R.range(-34, 34), -34, R.range(-20, 20))); g.add(streak(a, b, 1.5, 0xaab8ff, 1.8)); if (R.chance(0.35)) g.add(streak(b, b.clone().add(new THREE.Vector3(R.range(-60, 60), -40, 0)), 0.7, 0xaab8ff, 1.2)); a = b; }); }
-  }
+  const heads = newSky({ ...s, terrain: { ...T, mean: base + 130 } }, 'gas', { seed: 31 }); heads.children.slice(1).forEach((m, i) => { if (i > 11) m.visible = false; else { m.scale.multiplyScalar(1.5); m.scale.y *= 1.5; } }); heads.children[0].visible = false; g.add(heads);
+  const at = [[-520, 90, -1050], [760, 60, -1250]];
+  for (const [x, y, z] of at) { const R = createRng(x + 900); g.add(flare(new THREE.Vector3(x, base + y, z), 620, 0xbfc8ff, 0.55 * storm)); let a = new THREE.Vector3(x, base + 360, z); sum(11, () => { const b = a.clone().add(new THREE.Vector3(R.range(-34, 34), -34, R.range(-20, 20))); g.add(streak(a, b, 1.5, 0xaab8ff, 1.8)); if (R.chance(0.35)) g.add(streak(b, b.clone().add(new THREE.Vector3(R.range(-60, 60), -40, 0)), 0.7, 0xaab8ff, 1.2)); a = b; }); }
   for (const [i, [x, z, k]] of rigs.entries()) { const f = rig(); f.position.set(x, base + 175, z); f.rotation.y = 1.3 + i * 1.3; f.scale.setScalar(10 * k); g.add(f); }
   return g;
 }
@@ -152,7 +149,7 @@ export function rig({ side = 'hegemony' } = {}) {
     // Tanks, a house, a landing pad.
     for (const [x, z] of [[-3.6, -2.2], [-3.6, -0.1], [-3.6, 2.0]]) k.drum([x, 0], [[0.4, 0.92, 0.92, 'body'], [2.0, 0.92, 0.92, 'accent'], [2.3, 0.92, 0.92, 'body'], [2.6, 0.6, 0.6, 'dark'], [2.6, 0.01, 0.01, 'dark']], { both: false, seg: 18, stand: [0, z] });
     k.box([2.4, 1.5, 3.2], [3.7, 1.2, 1.8], { paint: 'body', both: false }); k.box([1.8, 0.9, 2.2], [3.8, 2.3, 2.0], { paint: 'patch', both: false }); k.box([2.0, 0.15, 2.4], [3.8, 2.8, 2.0], { paint: 'accent', both: false });
-    for (const y of [1.3]) { slits(k, [2.49, y, 0.6], [2.49, y, 3.0], 6, { w: 0.26, h: 0.18 }); slits(k, [4.92, y, 0.6], [4.92, y, 3.0], 6, { w: 0.26, h: 0.18 }); }
+    for (const x of [2.49, 4.92]) slits(k, [x, 1.3, 0.6], [x, 1.3, 3.0], 6, { w: 0.26, h: 0.18 });
     k.drum([3.5, 0], [[0.3, 1.5, 1.5, 'dark'], [0.62, 1.5, 1.5, 'accent'], [0.62, 1.2, 1.2, 'dark'], [0.62, 0.01, 0.01, 'dark']], { both: false, seg: 24, stand: [0, -2.7] });
     rail(k, [[-6.3, 0.45, 3.2], [-6.3, 0.45, -3.2]], { h: 0.4, r: 0.03 }); rail(k, [[6.3, 0.45, 3.2], [6.3, 0.45, -3.2]], { h: 0.4, r: 0.03 });
     sum(6, (i) => k.box([0.16, 0.16, 0.16], [-5 + i * 2, 0.5, -4.95], { paint: 'lamp', cut: 0, both: false }));

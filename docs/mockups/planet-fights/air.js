@@ -89,7 +89,7 @@ function high(sky, sunDir) {
   return m;
 }
 /** Takes today's clouds out of `s`'s scene and hangs these. */
-export function newSky(s, id = s.terrain.plan.biome, { seed = 4, clear = null } = {}) {
+export function newSky(s, id = s.terrain.plan.biome, { seed = 4 } = {}) {
   const sky = SKIES[id], r = createRng(seed), g = new THREE.Group(), p = s.sim.player.flight.position;
   oldClouds(s, false);
   g.add(high(sky, new THREE.Vector3(0.5, 0.5, 0.3).normalize()));
@@ -97,7 +97,6 @@ export function newSky(s, id = s.terrain.plan.biome, { seed = 4, clear = null } 
     const a = r.range(0, 6.283), d = 500 + 2000 * Math.sqrt(r.next()), w = r.range(...sky.size) * (0.7 + d / 3200);
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: sheet(sky.kind, sky, 20 + (i % 4)), transparent: true, depthWrite: false, opacity: 0.96 }));
     const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
-    if (clear && clear(x, z)) continue;
     m.position.set(x, s.terrain.mean + r.range(...sky.up), z);
     m.scale.set(w * (r.chance(0.5) ? 1 : -1), w * 0.5, 1);
     g.add(m);
@@ -113,4 +112,4 @@ export function war(s, { spot, dir = 0, smokes = 4, fires = 5, seed = 1 }) {
   for (let i = 0; i < fires; i++) { const a = dir + r.range(-0.9, 0.9), d = r.range(900, 1300), p = new THREE.Vector3(spot[0] - Math.sin(a) * d, 0, spot[1] - Math.cos(a) * d); p.y = T.surfaceAt(p.x, p.z) + r.range(10, 160); g.add(flare(p, r.range(60, 130), 0xffb060, 0.7)); if (i % 2) for (let j = 0; j < 4; j++) { const q = p.clone().add(new THREE.Vector3(j * 16, 40 + j * 34, 0)); g.add(streak(q, q.clone().add(new THREE.Vector3(5, 12, 0)), 0.9, 0xff8040, 1.6)); } }
   return g;
 }
-export { noise, fbm };
+export { fbm };

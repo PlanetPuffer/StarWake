@@ -1,4 +1,4 @@
-import { THREE, V, drawFrame, flyTo, gfx, surface } from './stage.js';
+import { THREE, drawFrame, flyTo, gfx, surface } from './stage.js';
 import { UNIT, walker } from './walkers.js';
 import { SECONDS, next } from './film.js';
 import { newSky, oldClouds, war } from './air.js';

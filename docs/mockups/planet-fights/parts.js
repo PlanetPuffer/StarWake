@@ -27,7 +27,6 @@ export function machinePaint(side, { fill = 0.24, fire = 1, lamp = 1.4, rim = 0x
   m.userData.u.uRim.value.multiplyScalar(0.5);
   return m;
 }
-export const count = { tris: 0 };
 /** `draw(kit)` as a mesh in `material`; `fine` false its far version. */
 export function made(draw, material, { fine = true } = {}) {
   const k = createKit({ fine }), { hull } = k;
@@ -35,8 +34,6 @@ export function made(draw, material, { fine = true } = {}) {
   draw(k);
   const g = k.finish(), mesh = new THREE.Mesh(g, material);
   if (g.attributes.position.array.some(Number.isNaN)) throw new Error(`a shape with no numbers: ${draw}`.slice(0, 900));
-  mesh.userData.tris = g.attributes.position.count / 3;
-  count.tris += mesh.userData.tris;
   mesh.frustumCulled = false;
   return mesh;
 }

@@ -1,5 +1,6 @@
 // The pictures and the film of the planet fights, drawn by the game's own renderer on its own ground (GPU):
 //   node docs/mockups/planet-fights/pictures.mjs <out dir> [all|<sheet>,<sheet>|film|bare] ; `bare`: every picture by itself, no words
+//   node docs/mockups/planet-fights/pictures.mjs x cost    (what each thing costs a frame)
 //   node docs/mockups/planet-fights/pictures.mjs <out.jpg> try '<shot>' ... ; or eval '<expression>'
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -28,13 +29,13 @@ const SHEETS = {
   ],
   'walker-fight': [
     ['It plants its feet and fires', { ...DUST, dist: 230, aside: 40, models: [w('siege', { yaw: 4.75, kneel: 0.12, pitch: 0.1, fire: 1, recoil: 0.6, dust: 0xc09468 })] }],
-    ['Its legs broken, on its knees', { ...ICE, dist: 185, up: 110, lookUp: 32, aside: -34, models: [w('siege', { yaw: 4.2, kneel: 1, broken: [1, 2, 3, 5], open: 1, pitch: -0.1 })] }],
-    ['The core, open behind', { ...DUST, dist: 150, up: 105, lookUp: 45, aside: 22, models: [w('siege', { yaw: 2.6, kneel: 1, broken: [1, 2, 4, 5], open: 1, pitch: -0.1 })] }],
+    ['Its legs broken, on its knees', { ...ICE, dist: 185, up: 110, lookUp: 32, aside: -34, models: [w('siege', { yaw: 4.2, kneel: 1, broken: [2, 3, 4, 5], open: 1, pitch: -0.1 })] }],
+    ['The core, open behind', { ...DUST, dist: 150, up: 105, lookUp: 45, aside: 22, models: [w('siege', { yaw: 2.6, kneel: 1, broken: [2, 3, 4], open: 1, pitch: -0.1 })] }],
   ],
   'diving-warship': [
     ['Up to fire, its vents open', { ...SEA, dist: 200, up: 62, lookUp: 22, aside: 25, models: [{ make: 'diver', yaw: 2.3, fire: 1 }] }],
     ['The vents, from behind', { ...SEA, dist: 170, up: 85, lookUp: 0, aside: -20, models: [{ make: 'diver', yaw: 0.75 }] }],
-    ['Under water', { ...SEA, dist: 230, up: 95, lookUp: 20, aside: 75, models: [{ make: 'diver', yaw: 2.3, under: true }] }],
+    ['Under water', { ...SEA, dist: 230, up: 95, lookUp: 20, aside: 50, models: [{ make: 'diver', yaw: 1.9, under: true }] }],
   ],
   'sky-fortress': [
     ['Over a city, sending up fighters', { biome: 'city', seed: 7, spot: [0, -300], dist: 330, up: 290, lookUp: 250, aside: 20, models: [{ make: 'fortress', yaw: 2.7, up: 260, launch: 3 }] }],
@@ -42,9 +43,9 @@ const SHEETS = {
   ],
   'planet-ships': [
     ['Grazers', { ...SAND, dist: 32, up: 15, lookUp: 11, aside: 4, models: [flyer('grazer', { up: 9, yaw: 2.4, wake: 0xb08050 }), flyer('grazer', { at: [-998, 270], up: 9, yaw: 2.4, wake: 0xb08050 })] }],
-    ['Grazers at fighting distance', { ...SAND, dist: 85, up: 20, lookUp: 13, aside: 8, models: [flyer('grazer', { up: 9, yaw: 2.9, wake: 0xb08050 }), flyer('grazer', { at: [-1012, 262], up: 9, yaw: 2.9, wake: 0xb08050 })] }],
+    ['Grazers at fighting distance', { ...SAND, from: 3.3, dist: 46, up: 17, lookUp: 11, aside: 5, models: [flyer('grazer', { up: 9, yaw: 2.9, wake: 0xb08050 }), flyer('grazer', { at: [-1012, 262], up: 9, yaw: 2.9, wake: 0xb08050 })] }],
     ['The warden', { ...ICE, spot: [-200, 660], sector: 5, dist: 44, up: 40, lookUp: 36, aside: 10, models: [flyer('warden', { up: 36, yaw: 4.5 })] }],
-    ['At fighting distance, over its site', { ...ICE, spot: [-232, 500], from: 0.3, sector: 5, dist: 150, up: 52, lookUp: 36, models: [flyer('warden', { up: 46, yaw: 3.0 })] }],
+    ['A rogue warden, at fighting distance', { ...ICE, spot: [-200, 660], from: 0.6, dist: 72, up: 30, lookUp: 30, aside: 12, models: [flyer('warden', { up: 30, yaw: 3.9, side: 'rogue' })] }],
   ],
   airfield: [
     ['An airfield, from far off', { ...SAND, from: 0.4, dist: 480, up: 95, lookUp: 40, models: [{ make: 'airfield', yaw: -2.2 }, flyer('fighter', { at: [-880, 420], up: 70, yaw: 2.6, flame: 4 })] }],
