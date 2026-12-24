@@ -1,6 +1,6 @@
 # The dead ship: a huge wreck adrift that you can fly and fight inside
 
-Status: **approved by the owner on 2026-12-24** ("Sure to dead ship"), steps 1 to 3 built (see the "Built" sections), in no run yet. Pictures: `docs/mockups/dead-ship/`.
+Status: **approved by the owner on 2026-12-24** ("Sure to dead ship"), all four steps built (see the "Built" sections); the owner's words of the same day on what is inside are in the last. Pictures: `docs/mockups/dead-ship/`.
 Marks: *(Owner)* said so, *(Proposal)* mine to be changed.
 
 **How I read the owner.** Offered "fight inside a giant dead ship", they answered (2026-12-23): "can be something floating
@@ -25,11 +25,11 @@ you never feel lost.
 | **Ways in** | Bow, stern, the gap where its back broke, a torn roof, an open side, bare ribs: at least six. |
 | **Never two the same** | Nine pieces in a drawn order, some flipped, the break before or after the middle, the tight way at a drawn height and side. Two tight pieces never touch. 40 seeds gave 40 different ships. |
 | **Light** | Sun through the holes, falling in patches, worked out once as the sector is built. It is laid so its torn roof faces the sun. Grey throughout: amber means one thing only, the find. |
-| **What is worth finding** | A strongbox on the dead reactor in the middle hall. Shoot it open and it gives one consumable, as a supply drop does. Once a ship, and it does not wait on the waves. |
+| **What is worth finding** | *(The owner's floating crates took its place: see step 4's "Built")* A strongbox on the dead reactor in the middle hall. Shoot it open and it gives one consumable, as a supply drop does. Once a ship, and it does not wait on the waves. |
 | **Why go in during a fight** | Walls stop shots and break locks and missiles, and a pack has to follow you in a line through the tight way. |
 | **Why not stay** | Your shield recharges at half speed inside (as in an ion storm), and enemies come in from both ends and through the roof. |
 | **Do they follow you?** | Fighters do. Gunboats and anything larger wait outside at the holes. |
-| **Where** | From sector 3, about one in six ordinary solo sectors, one in three of the wreck fields; one a sector at most. Not in boss, squadron, raid, battle, duel or planet sectors, or with a Snare. |
+| **Where** | *(Now about half of runs, and past a Snare too: see step 4's "Built")* From sector 3, about one in six ordinary solo sectors, one in three of the wreck fields; one a sector at most. Not in boss, squadron, raid, battle, duel or planet sectors, or with a Snare. |
 | **Its place** | At least 300 clear of where you arrive, the rocks kept out of it and 80 round it. It does not move or break. |
 
 No new button, and one line on screen, once a run, as you first go in: **DEAD SHIP · SHIELD RECHARGE HALVED**.
@@ -103,8 +103,7 @@ Each pick stands.
 
 ## Built: the plan and the solids (step 1, `dead-ship-one`, 2026-12-24)
 
-The wreck stands in the sim and can be flown through. **No run has one yet.** `DEAD_SHIPS_OUT` in `src/sim/deadship.js` is
-the one switch, for step 4 to turn; until then it comes by the debug key **Tab+D** (this sector again with one, and again
+The wreck stands in the sim and can be flown through. No run had one until step 4; it also comes by the debug key **Tab+D** (this sector again with one, and again
 without), `starwake.jumpToSector(n, { deadShip: true, ... })` or `npm run shot -- dead-ship`.
 
 **As designed:** `deadShip(seed)` (`src/gen/deadshipplan.js`) gives nine pieces in a drawn order, 111 boxes, about
@@ -230,3 +229,74 @@ through it. Only thin torn struts, cables and the mast stand farther out, and sh
 
 **Known:** the camera still passes into a wall near it (step 4). Ships in there take the sun as if there were no walls, so
 a fighter stays bright in the shade: kept, since you have to see it.
+
+## Built: its guns and crates, and into runs (step 4, `dead-ship-four`, 2026-12-24)
+
+**The owner, 2026-12-24,** in place of the strongbox: "For the dead ship, throw some internal defended in there so it's not a
+safe flight. We can have some consumable floating in there for the user to fly in, shoot, and drop for us to touch and collect."
+And on how often: about half of runs.
+
+What is in it is `src/sim/wreckinside.js`, by the wreck's seed; drawn by `src/render/wreckinside.js`.
+
+- **Its guns:** five to seven, on the walls, floor and roof of its four kinds of hall, one at least in nearly every one. None within 40 of a way
+  in, nor within 26 of the line through it (its radius is 4, so 22 stay clear). One sleeps until someone is within 170 and in sight;
+  then a growl, and its red eye flickers on as it turns: 1.1 s at least. It fires five bolts in half a second, its barrel still
+  from a third of a second before the first, so a ship that turns as the eye brightens is missed; then it rests 1.4 s. After 6 s with nobody it goes
+  dark. It fires at whoever is nearest: you, your wing, your pursuers. Shot, it stays broken; nobody is paid for it, nor for what it kills.
+- **Its crates:** two or three, one always in the middle hall, by a wall and off the line, each with a small amber lamp. They
+  break to your fire alone and let go of one consumable, drawn as every found one is (`supplyKind`), which is a pickup like any other. With
+  full racks a pickup does what it always did.
+- **Your shield recharges at half speed inside it;** yours only. The comms say so once a sector, as you come within 260: "Dead
+  warship near. Its guns still work, and your shield recharges at half speed inside."
+- **Big ships stay out:** a ship of radius 5.5 or more (a Gunboat, a Tether, a Reaver) goes round by the points outside to the
+  hole nearest you, stands there and fires in when it sees you. Pilots go in whatever they fly.
+- **The camera** is drawn in at once where a wall stands between it and your ship, and let back out slowly. Within 4.5 of the ship
+  it would be in it, so the ship is not drawn (under 1% of a flight through).
+- **A phase blink** counts big hulls as walls, a capital's too.
+
+| One flight through, nobody else there, 60 seeds | Past the guns: shield and hull lost (worst) | Shooting them (worst) | Guns broken, of 6 | Consumables, of 2.6 |
+|---|---|---|---|---|
+| Weak, a stock ship, sector 4 | 60% (100%), 1 of 60 died | 45% (101%), 1 died | 3.5 | 1.4 |
+| Average, sector 4 | 22% (46%) | 22% (80%) | 4.3 | 1.9 |
+| Good, sector 4 | 13% (26%) | 15% (54%) | 4.5 | 2.1 |
+| Weak, a stock ship, sector 8 | 66% (103%), 2 died | 62% (138%), 3 died | 3.0 | 1.4 |
+| Average, sector 8 | 24% (51%) | 25% (60%) | 4.2 | 1.8 |
+| Good, sector 8 | 14% (29%) | 16% (57%) | 4.5 | 2.1 |
+
+An average or a good pilot loses shield and hardly ever hull. In a real sector whoever follows you in adds to it, and is shot at too.
+
+**Camping in it does not pay.** A whole sector fought from its middle hall, never leaving, with its guns broken beforehand (the best it could be),
+beside the same hands fighting out round it, and with no wreck there; 12 seeds, 400 s at most, hull made good all the while:
+
+| | No wreck: cleared, lost (full ships a wave) | Out round it | From its middle hall |
+|---|---|---|---|
+| Average, sector 4 | 5 of 12, 1.44 | 7 of 12, 1.52 | 0 of 12, 1.98 |
+| Good, sector 4 | 8 of 12, 0.94 | 9 of 12, 0.67 | 0 of 12, 1.33 |
+| Average, sector 8 | 2 of 12, 1.81 | 3 of 12, 1.57 | 0 of 12, 4.49 |
+
+So who stays out of it is as well off as today.
+
+**How often:** `deadShipAt` draws by whose pilot flies: 60% of the sectors that may have one for a navy's, 25% with no side, 26%
+for the Bloom's, and 1.6 times that in a wreck field. A Snare on the way no longer rules one out: you find it once you are out. That lets
+in sectors no event can come to. The events' odds rise a little to make up for the sectors a wreck takes.
+
+| Of 400 runs to sector 10 | A dead ship | A flare, before and now | A comet, before and now |
+|---|---|---|---|
+| A navy's pilot | 50.3% | 22.0%, 22.8% | 26.8%, 26.5% |
+| No side | 49.3% | 26.3%, 25.8% | 24.3%, 25.0% |
+| The Bloom's | 49.8% | 25.0%, 25.5% | 27.3%, 26.8% |
+
+**Chased through it** (compact, sectors 4, 8 and 12, three spaces, belt and wreck field, 5 seeds each): 0 to 1.1% of a sector's enemies die on its walls (limit 5%),
+the longest any is stuck is 1.4 s (limit 3 s), and a step costs 0.08 to 0.13 ms with the fight in it.
+
+**Rulings:**
+
+- **The one switch, `DEAD_SHIPS_OUT`, is gone** now that it has nothing left to hold back.
+- **The line is said once a sector, not once a run,** in the comms and not as a card, as events are. It is the warning.
+- **The amber light on the reactor stays,** and amber still means the find: the crates' lamps are amber, so the guns' eyes are red.
+- **A crate cannot be hidden from every hole** of a wreck with nine. It drifts where the fewest look onto it: from well outside, it is in view down
+  0.7 of them on average, as a point of light.
+- **An enemy's bolts break the guns too,** but its missiles only stop on them, as on any derelict.
+
+**Known:** its walls do not break locks (the table above says they do); a beacon's wing can still arrive in a wall (see the backlog). Nobody has
+flown it.

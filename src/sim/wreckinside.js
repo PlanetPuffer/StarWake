@@ -38,8 +38,8 @@ const OFF_LINE = 26, CRATE_OFF_LINE = 17;
 const OFF_WAYS = 40, APART = 45;
 /** The halls that have them (a tight way has neither: they would fill it), and of those the ones a crate drifts in. */
 const HALLS = ['roofless', 'hall', 'heart', 'sideless'], DEEP = ['heart', 'hall', 'sideless'];
-/** A crate drifts this near a wall, where the least sky is seen of so many places tried. */
-const BY_WALL = Object.freeze([8, 22]), PLACES = 14;
+/** A crate drifts this near a wall, at the place of so many tried that the fewest ways in look onto (from as far out as VIEWS past each), and there with the least sky. */
+const BY_WALL = Object.freeze([8, 22]), PLACES = 24, VIEWS = Object.freeze([0, 60, 180]);
 /** The ways out looked along for sky, evenly round. */
 const WAYS = Array.from({ length: 40 }, (_, j) => {
   const u = -1 + (2 * (j + 0.5)) / 40, a = j * 2.39996, s = Math.sqrt(1 - u * u);
@@ -102,17 +102,20 @@ export function fittings(plan, hull) {
   const count = rng.int(...GUN.count);
   for (let k = 0; k < 24 && guns.length < count; k++) mount(rng.pick(halls));
 
-  /** The place in hall `piece` near a wall from which the least sky is seen. */
+  const views = plan.ways.map(({ inside, outside }) => VIEWS.map((out) => _to.copy(outside).sub(inside).setLength(out).add(outside).clone()));
+  /** The place in hall `piece` near a wall that is least seen from outside. */
   function drift({ i, center, turn, size: [x, y] }) {
     let best = null, least = Infinity;
-    for (let k = 0, tried = 0; k < 400 && tried < PLACES; k++) {
+    for (let k = 0, tried = 0; k < 600 && tried < PLACES; k++) {
       const p = new Vector3(rng.range(-1, 1) * (x - 20), rng.range(-1, 1) * (y - 20), rng.range(-30, 30));
       if (turn) p.applyQuaternion(turn);
       p.add(center);
       const gap = hullGap(still, p);
       if (gap < BY_WALL[0] || gap > BY_WALL[1] || offLine(p) < CRATE_OFF_LINE || offPoints(p) < CRATE_OFF_LINE || guns.some((g) => g.pos.distanceTo(p) < 24)) continue;
       tried++;
-      const sky = WAYS.filter((d) => hit(p, d, SKY) === null).length;
+      const seen = WAYS.length * views.filter((from) => from.some((q) => shipHit(still, q, p, 0, 1) === null)).length;
+      if (seen >= least) continue;
+      const sky = seen + WAYS.filter((d) => hit(p, d, SKY) === null).length;
       if (sky < least) [best, least] = [p, sky];
     }
     return best && { pos: best, piece: i };

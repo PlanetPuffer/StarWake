@@ -34,7 +34,7 @@ function once() {
 function camp() {
   for (const number of list('sectors', '4,8').map(Number)) for (const hands of list('hands', 'average,good')) for (const where of ['none', 'out', 'hall']) {
     const a = Array.from({ length: +opt('seeds', 8) }, (_, i) => fightThere({ where, hands, number, seed: i + 1 }));
-    console.log(`s${number} ${hands} ${where}: cleared ${a.filter((r) => r.clear).length} of ${a.length} within 400 s, mean ${mean(a, (r) => r.clear ?? 400).toFixed(0)} s, at wave ${mean(a, (r) => r.wave + 1).toFixed(1)}, lost ${mean(a, (r) => r.taken).toFixed(2)} full ships`);
+    console.log(`s${number} ${hands} ${where}: cleared ${a.filter((r) => r.clear).length} of ${a.length} within 400 s, mean ${mean(a, (r) => r.clear ?? 400).toFixed(0)} s, at wave ${mean(a, (r) => r.wave + 1).toFixed(1)}, lost ${mean(a, (r) => r.taken).toFixed(2)} full ships, ${(sum(a, (r) => r.taken) / sum(a, (r) => r.wave + 1)).toFixed(2)} a wave`);
   }
 }
 
