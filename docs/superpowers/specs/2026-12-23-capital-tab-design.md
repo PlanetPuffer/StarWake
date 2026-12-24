@@ -266,11 +266,11 @@ Row 1 of §10, layout A. `src/sim/capitalstate.js` holds the state and its numbe
 | | Whole | All four broken | Limit |
 |---|---|---|---|
 | Average pilot wins | 61 of 96 (64%) | 47 of 96 (49%) | 42 to 62% |
-| Weak pilot wins | WEAKWHOLE | WEAKFLOOR | 20 to 40% |
+| Weak pilot wins | 53 of 128 (41%) | 38 of 144 (26%) | 20 to 40% |
 | Nobody flying, mean margin (Compact, Hegemony) | not measured again | +0.015, −0.058 | 0.1 |
 | Nobody flying, length | not measured again | 6.5 to 7.3 min | 6 to 9 min |
 
-- The average pilot's 64% with a whole ship is the main branch's own figure, 2 points over the limit since the hunting mines and
+- A whole ship's 64% and 41% are the main branch's own figures, 2 points and 1 over the limits, the first known since the hunting mines and
   the broadside lanes (`2026-12-21-fleet-war-design.md`): route draws, a fleet battle and a squadron sector with a whole ship
   come out the same here as there.
 - `tests/battlemodel.test.js` holds a whole ship's battles, eight a pilot, unchanged. No test holds the other column.
