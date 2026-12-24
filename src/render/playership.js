@@ -1,20 +1,23 @@
 // A kit ship as the game draws it (yours, a wingman's, a rival's, a raider's: see kitbuild.js): the same handle render/ships.js
 // buildShipMesh gives any ship, and its own motion, its racks' rounds, its far version and where its guns are seen.
 import * as THREE from 'three';
+import { createRng } from '../core/rng.js';
 import { easeState, restState } from '../gen/shipkit/motion.js';
-import { assembleKitShip, paintsOf } from './kitship.js';
+import { woundsFrom } from '../gen/shipkit/spots.js';
+import { assembleKitShip, hurtHull, paintsOf } from './kitship.js';
 import { bandsOf, get, kitScale, peek, raiderOf, specOf, use, want } from './kitbuild.js';
 import { raiderLook } from './raiderlook.js';
 import { glowTexture } from './textures.js';
 import { BRAKE } from '../sim/flight.js';
 import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE } from './tells.js';
 
-export const FAR_UNDER = 80; // pixels across: a ship smaller on screen than this is drawn in its far version
+export const FAR_UNDER = 80; // pixels across: a ship smaller on screen than this is drawn in its far version (measured: the ship looks design, "Step 6")
 const NEAR_AT = 90;          // …and takes its near one again at this, so one at the line does not flicker between them
 const HALO_FULL = 20;        // a ship's glow stands at its widest and brightest (kitbuild.js `halo`) once it is this many pixels across or less; a raider's by its distance (raiderlook.js)
 const RECOIL = 1;            // the kit's `kick` at the top of a gun's recoil
 const SPIN_RATE = 25;        // a mass driver's barrels turn this fast while it fires (radians a second)
 const SAME_GUN = 0.5;        // a shot this near a muzzle across the ship left that gun
+const TEARS = 0.2, MENDS = 1.2; // seconds for a new hurt to come most of the way, and for one mended to close
 const IDLE_FLAME = 1.2;      // a ship's flame as it is built, before it is read
 
 const share = (v, a, b) => (b > a ? Math.min(1, Math.max(0, (v - a) / (b - a))) : 0);
@@ -47,9 +50,10 @@ export function flightWant(out, flight, prevQuat, dt, change, p) {
  * The plan's ship as the game draws it. One that may be small on screen (`far`: any but your own, and those in the dock)
  * has a far version too, and is never built all at once: what is not kept yet is asked for, and it takes each version up
  * as it is built (`lod`), drawn as nothing until its first. `builder`: who built a raider whose plan does not say;
- * `mirrored`: a part on its host's left, its right one's mirror image.
+ * `mirrored`: a part on its host's left, its right one's mirror image; `seed`: which
+ * ship of its design it is, for where it is wounded.
  */
-export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false, builder = null, mirrored = false } = {}) {
+export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false, builder = null, mirrored = false, seed = 0 } = {}) {
   const spec = specOf(plan, builder), scale = kitScale(plan);
   const role = raiderOf(plan)?.role ?? null, raider = role && raiderLook(plan, palette);
   let risen = 0; // how far a raider's edge and lamps have risen, for how far off it was last seen
@@ -62,14 +66,18 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   group.add(model);
   const variants = {}; // 'near' and 'far', once built
   let shown = null, bands = null;
+  let worldWounds = null, wounds = null; // where it is wounded, in the kit's units, once a version is built
+  let hurt = null, smoulder = 0; // how badly it is drawn hurt (kitship.js uHurt; null before it is first told), and for how long
 
   function assemble(built) {
     use(built);
     paints ??= paintsOf(palette, { night: built.night });
-    const v = assembleKitShip(built, { palette, paints, radius: plan.radius, flame: built.flame });
+    wounds ??= woundsFrom(built.wounds, createRng(seed).fork('wounds'), built.woundUnit);
+    const v = assembleKitShip(built, { palette, paints, radius: plan.radius, flame: built.flame, wounds });
     v.built = built;
     v.hull.frustumCulled = true; // by its geometry's sphere (see kitbuild.js); its flames by theirs
     const u = v.hull.material.userData.u;
+    u.uUnit.value = built.woundUnit;
     if (raider) raider.dress(v);
     else u.uBand.value.fromArray(bands ??= bandsOf(plan, built.band));
     v.rim = u.uRim.value.clone();
@@ -86,6 +94,8 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     const u = v.hull.material.userData.u;
     u.uLamp.value = raider ? raider.lamps(state.act, lamps, risen) : lamps;
     u.uHeat.value = heat;
+    hurtHull(u, hurt ?? 0);
+    u.uGlow.value = 1 + 0.6 * share(hurt, 3, 4) + (calm() ? 0 : 0.18 * Math.sin(smoulder * 6.1) + 0.12 * Math.sin(smoulder * 15.7));
     u.uVein.value = 1 - 0.85 * state.hurt; // a Grafter's veins dim as it is hurt
     u.uRim.value.copy(v.rim).multiplyScalar(raider ? rim * raider.edge(risen) : rim);
     v.pose(state, length, steady);
@@ -174,6 +184,19 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       t.yaw = yaw;
       t.pitch = pitch;
       t.kick = full > 0 ? kick / full : 0;
+    },
+    /** Where it is wounded, in the plan's units, or null while no version of it is built. */
+    get wounds() { return wounds && (worldWounds ??= wounds.map((w) => w.clone().multiply(model.scale))); },
+    /** Its hull as badly hurt as `want` (damagelook.js hurtOf), `dt` on: a new hurt tears open and one mended closes; the first time it is told, at once. */
+    setHurt(want, dt) {
+      if (hurt === null) {
+        hurt = want;
+        apply(); // it may already have been stood this frame
+        return;
+      }
+      const by = (want - hurt) * (1 - Math.exp(-dt / (want > hurt ? TEARS : MENDS)));
+      hurt = Math.abs(want - hurt - by) < 0.01 ? want : hurt + by;
+      if (hurt > 0) smoulder += dt;
     },
     /** A loaded flank's hoist stands up with its shell. */
     setPivotGlow(k, level) {

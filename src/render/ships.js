@@ -392,12 +392,12 @@ const animal = (plan, own) => (own ? BROOD_CREATURES : CREATURES).includes(plan.
 
 /**
  * A ship's mesh (a ship drawn from the kit comes from playership.js, with the same handle, `mirrored` or not; `far`: it may be small on
- * screen; `builder`: who built a raider whose plan does not say, a dropship's; an `elite` (or ace) wears wingtip strobes
+ * screen; `builder`: who built a raider whose plan does not say, a dropship's; `seed`: whose wounds it has; an `elite` (or ace) wears wingtip strobes
  * in `strobe`, see strobeColor), and with a `beacon` colour (see beaconColor) its beacon over its top, driven by
  * `userData.setBeacon`. A `ground` target is lit to be seen on a surface (see `lightGround`).
  */
-export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false, far = false, builder, mirrored } = {}) {
-  if (isKitPlan(plan)) return buildPlayerShip(plan, palette, { elite, strobe, far, builder, mirrored }); // yours, a wingman's, a rival's or a raider's
+export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false, far = false, builder, mirrored, seed } = {}) {
+  if (isKitPlan(plan)) return buildPlayerShip(plan, palette, { elite, strobe, far, builder, mirrored, seed }); // yours, a wingman's, a rival's or a raider's
   const group = new THREE.Group();
   const materials = ground || plan.lifted ? lightGround(materialsFor(palette), palette.finish) : materialsFor(palette);
   const lamps = GLOW_BOOST * (palette.lamps ?? 1);
