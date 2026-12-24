@@ -261,7 +261,7 @@ Players meet it only at PR 6. `tests/bosspay.test.js` names today's eight bosses
 
 # The blind reader
 
-Someone told nothing of what the pictures show described each one.
+A reader told nothing of what the pictures show (a fresh reviewing session, not a player) described each one.
 
 - **Shape A** was read as an armoured missile carrier, "the most solid-looking picture" of the set from the front; from the side, at rest, as a
   freighter until the doors, turrets and tubes are seen. **Shape B** was read as a freighter with container pods, which is why A is the pick.

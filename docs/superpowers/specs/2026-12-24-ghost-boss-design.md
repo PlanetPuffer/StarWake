@@ -227,7 +227,8 @@ the fight. For the release that carries it: a **minor** version. Its `world.js` 
 
 # The blind reader
 
-Someone told nothing of what the pictures show described each one, and a second person four that were redone.
+Someone told nothing of what the pictures show described each one, and a second reader four that were redone. Both were fresh
+reviewing sessions, not players.
 
 - The Ghost was read as a warship every time, "a fast destroyer or cruiser". Shape A was taken for the same ship without its side hulls.
 - **Fading was read as a cloak by one, and as a drawing fault by both**: the band of half-gone plates looks like broken texture in a still. It was
