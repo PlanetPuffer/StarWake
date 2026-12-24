@@ -10,6 +10,8 @@
 //                       busy machine slows them alike; build the other with `npm run build` in its own checkout
 //   --shots dir         also save each scene's canvas as a PNG, with (for two builds) how far their pixels differ and an
 //                       image of the difference, ten times as bright; the PNGs are of the first quality given
+//   --turns N           (two builds) and N frames more, the fight going on and the ship thrown a new way round before
+//                       each, compared pixel for pixel: for a change to what is left undrawn out of sight
 //
 // The budget: at most 12 ms on High in every scene on an M2 Pro with nothing else running, never past 16.6. The `best` of
 // the rounds is the reading to trust; the `median` shows how busy the machine was. It is wall time with the GPU waited
@@ -22,7 +24,7 @@ import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { IDS_APART, SCENES, builtPage, openGame, setScene } from './gamepage.mjs';
 
 function options(argv) {
-  const o = { scenes: Object.keys(SCENES), quality: ['high', 'low'], rounds: 5, frames: 6, ratio: 2, size: [1728, 1000], html: null, shots: null, draws: false, scripts: [IDS_APART] };
+  const o = { scenes: Object.keys(SCENES), quality: ['high', 'low'], rounds: 5, frames: 6, ratio: 2, size: [1728, 1000], html: null, shots: null, turns: 0, draws: false, scripts: [IDS_APART] };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--list') { console.log(Object.keys(SCENES).join('\n')); process.exit(0); }
@@ -34,6 +36,7 @@ function options(argv) {
     else if (flag === '--ratio') o.ratio = Number(value());
     else if (flag === '--size') o.size = value().split('x').map(Number);
     else if (flag === '--html') o.html = value().split(',').map((s) => s.split('='));
+    else if (flag === '--turns') o.turns = Number(value());
     else if (flag === '--shots') o.shots = resolve(value());
     else throw new Error(`unknown option ${flag}`);
   }
@@ -71,6 +74,19 @@ const shoot = (tab, quality) => tab.evaluate((quality) => {
   view.redraw();
   return gfx.renderer.domElement.toDataURL('image/png');
 }, quality);
+
+/** The canvas after the ship is thrown its `i`th way round and the fight has gone on a frame, and every third time a quarter of a second. */
+const turned = (tab, i) => tab.evaluate((i) => {
+  const { sim, aim, gfx } = starwake, { position, quaternion, velocity } = sim.player.flight;
+  const axis = position.clone().set(0.6 * Math.sin(i), 1, 0).normalize();
+  quaternion.premultiply(quaternion.clone().setFromAxisAngle(axis, [0.6, 1.3, 2.4, -0.5][i % 4]));
+  velocity.set(0, 0, 0);
+  aim.reset(quaternion);
+  if (i % 3 === 0) starwake.advance(0.25);
+  starwake.advance(1 / 60);
+  gfx.render(); // the drawing is gone from the canvas once the page has shown it
+  return gfx.renderer.domElement.toDataURL('image/png');
+}, i);
 
 /** Two PNGs compared: the mean and largest step (of 255) a channel is off, the share of pixels off by more than 2 and 8 steps, and the difference as a PNG, ten times as bright. */
 const compare = (tab, a, b) => tab.evaluate(async ([a, b]) => {
@@ -126,6 +142,17 @@ try {
         save(`${scene}-diff.png`, d.url);
         console.log(`${scene.padEnd(10)} differs by ${d.mean.toFixed(3)} of 255 on average, ${d.max} at most; ${d.over2.toFixed(2)}% of pixels by over 2, ${d.over8.toFixed(3)}% by over 8`);
       }
+    }
+    if (o.turns && tabs.length === 2) {
+      let same = 0;
+      for (let i = 0; i < o.turns; i++) {
+        const urls = [await turned(tabs[0].tab, i), await turned(tabs[1].tab, i)];
+        if (urls[0] === urls[1]) { same++; continue; }
+        const d = await compare(tabs[0].tab, ...urls);
+        console.log(`${scene.padEnd(10)} turn ${i} differs by ${d.mean.toFixed(3)} of 255 on average, ${d.max} at most`);
+        if (o.shots) urls.forEach((url, k) => save(`${scene}-turn${i}-${tabs[k].name}.png`, url));
+      }
+      console.log(`${scene.padEnd(10)} turning: ${same} of ${o.turns} frames the same to the last bit`);
     }
     if (o.draws) {
       const counts = [];

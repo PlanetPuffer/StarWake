@@ -1,11 +1,14 @@
-// What drawing a frame costs the page's own code, two builds in turn: `node tests/tools/drawcost.mjs --html
-// before=x.html,after=y.html`. For a change meant to spare the processor in drawing with nothing drawn differently (the
-// graphics chip's side is gpuframe.mjs's, a whole second of play heat.mjs's).
+// What drawing a frame costs the page's own code, two builds in turn: `node tests/tools/drawcost.mjs --against <a
+// checkout, or origin's branch or commit>`, or `--html before=x.html,after=y.html`. For a change meant to spare the
+// processor in drawing, with nothing drawn differently (the graphics chip's side is gpuframe.mjs's, a whole second of
+// play heat.mjs's).
 //
 //   --scenes a,b     gamepage.mjs's (default fullbattle,battle,space); each is measured as it stands and again turned
 //                    `away`, the way it faces behind it          --html a=x.html,...   (default: this checkout's build)
 //   --rounds N       rounds, the builds in turn (default 6)      --frames N            frames a reading (default 120)
-//   --software       draw with no graphics chip, as a machine without one must (GitHub's)
+//   --size WxH       the window (default 1728x1000)              --ratio N             the device pixel ratio (default 2)
+//   --software       draw with no graphics chip, as a machine without one must: on GitHub (`npm run remote -- drawcost
+//                    --branch b -- --against main --software --size 480x270 --ratio 1`)
 //
 // Each build stands in the same scene, its fight held still, and draws it over and over at the screen's pace. For each:
 //   million          processor instructions a frame of the page's process, all its threads (macOS; the least of the rounds)
@@ -14,33 +17,47 @@
 //   whole            the first two for a whole frame of play (the sim, the ships, the HUD and the drawing), as a yardstick
 // Another program running hardly moves the instructions, and moves the milliseconds a lot.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
+import { checkout } from './checkout.mjs';
 import { SCENES, builtPage, openGame, root, setScene } from './gamepage.mjs';
 
-const o = { scenes: ['fullbattle', 'battle', 'space'], html: null, rounds: 6, frames: 120, software: false, size: [1728, 1000], ratio: 2 };
+const o = { scenes: ['fullbattle', 'battle', 'space'], html: null, against: null, rounds: 6, frames: 120, software: false, size: [1728, 1000], ratio: 2 };
 for (let argv = process.argv.slice(2); argv.length;) {
   const flag = argv.shift(), value = () => argv.shift() ?? (() => { throw new Error(`${flag} needs a value`); })();
   if (flag === '--scenes') o.scenes = value().split(',');
   else if (flag === '--html') o.html = value().split(',').map((s) => s.split('='));
+  else if (flag === '--against') o.against = value();
+  else if (flag === '--size') o.size = value().split('x').map(Number);
+  else if (flag === '--ratio') o.ratio = Number(value());
   else if (flag === '--rounds') o.rounds = Number(value());
   else if (flag === '--frames') o.frames = Number(value());
   else if (flag === '--software') o.software = true;
   else throw new Error(`unknown option ${flag}`);
 }
 for (const s of o.scenes) if (!SCENES[s]) throw new Error(`no scene "${s}"; there are: ${Object.keys(SCENES).join(', ')}`);
-o.html ??= [['now', builtPage()]];
-
 const dir = mkdtempSync(join(tmpdir(), 'starwake-drawcost-')), counter = join(dir, 'cpuwork');
 process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
+if (o.against) {
+  const base = checkout(o.against);
+  try {
+    execFileSync(process.execPath, [join(base.root, 'build.mjs')], { cwd: base.root, stdio: 'ignore' });
+    copyFileSync(join(base.root, 'dist', 'starwake.html'), join(dir, 'before.html'));
+  } finally {
+    base.gone();
+  }
+  o.html = [['before', join(dir, 'before.html')], ['now', builtPage()]];
+}
+o.html ??= [['now', builtPage()]];
+
 const counts = process.platform === 'darwin' && spawnSync('cc', [join(root, 'tests/tools/cpuwork.c'), '-o', counter]).status === 0;
 /** The instructions process `pid` has run, in millions; NaN where they cannot be read. */
 const instructions = (pid) => (counts ? Number(execFileSync(counter, [String(pid)], { encoding: 'utf8' }).split(' ')[0]) / 1e6 : NaN);
 
-/** Page code: \`frames\` animation frames, each doing \`what\`. */
+/** Page code: `frames` animation frames, each doing `what`. */
 const run = (tab, what, frames) => tab.evaluate(`(async () => {
   const sw = starwake;
   for (let i = 0; i < ${frames}; i++) { await new Promise(requestAnimationFrame); ${what}; }
