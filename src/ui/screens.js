@@ -50,6 +50,7 @@ export function sideCards(progress) {
 }
 
 const PAUSE_SUB = 'Loadout changes apply at the next sector, or when you land';
+const LOSING_SUB = 'Ending the run now loses this battle';
 
 export function createScreens(root, { onStart, onResume, onQuality, onFrameRate, onLoadout, onEndRun, onContinue, onCapital, onChooseSide, onBindings }) {
   const title = root.querySelector('#screen-title');
@@ -67,13 +68,14 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
   const quality = root.querySelector('#btn-quality');
   const frameRate = root.querySelector('#btn-framerate');
   let onTitle = true;
+  let pauseSub = PAUSE_SUB;
   // The pause screen's Controls section: a rebind refreshes the controls list under it and goes to main.js to be saved.
   const controls = createControls(root.querySelector('#controls'), {
     onChange(bindings) {
       fillKeys();
       onBindings(bindings);
     },
-    onClose: () => face('pause', 'PAUSED', PAUSE_SUB),
+    onClose: () => face('pause', 'PAUSED', pauseSub),
   });
 
   root.addEventListener('click', () => {
@@ -144,8 +146,10 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
       }
       face('sides', 'CHOOSE A SIDE', 'Free to switch in the dock between runs · everything you own is shared');
     },
-    showPause() {
-      face('pause', 'PAUSED', PAUSE_SUB);
+    /** The pause screen; `losing` while ending the run would lose a fleet battle (see run.js leavingLoses). */
+    showPause(losing = false) {
+      pauseSub = losing ? LOSING_SUB : PAUSE_SUB;
+      face('pause', 'PAUSED', pauseSub);
     },
     /** The run-over screen for summary `s`; `how.still` when it is a saved one shown on opening the page. */
     showSummary(s, how) {

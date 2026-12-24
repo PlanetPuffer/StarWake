@@ -248,3 +248,12 @@ test('the pause screen has the frame rate beside the quality, named as it is set
   screens.setFrameRate('60');
   assert.equal(button.textContent, 'Frame rate: 60');
 });
+
+test('the pause screen says when ending the run would lose the battle', () => {
+  const { root, screens } = chooser();
+  const sub = () => root.querySelector('.screen-sub').textContent;
+  screens.showPause(true);
+  assert.equal(sub(), 'Ending the run now loses this battle');
+  screens.showPause();
+  assert.match(sub(), /Loadout changes apply/);
+});

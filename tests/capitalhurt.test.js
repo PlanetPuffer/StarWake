@@ -2,7 +2,7 @@
 // a battle opens with it at the floor, one order fewer goes out, the decks charge more, and what a battle leaves is kept.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PART_FLOOR, brokenBy, partOf } from '../src/sim/capitalstate.js';
+import { PART_FLOOR, battleEnd, brokenBy, homeAfter, launchHome, partOf } from '../src/sim/capitalstate.js';
 import { BAY } from '../src/sim/capitalraid.js';
 import { bayModel, hullPointPrice, hurryPrice, orderPrice, rearmPrice } from '../src/sim/landing.js';
 import { DT } from './simkit.js';
@@ -75,4 +75,14 @@ test('what a battle leaves is read as a bar falls, not as you leave', () => {
   fly(lost, 60, (e) => e.type === 'battleOver');
   assert.deepEqual([lost.battleOver, lost.battleLeft], ['lost', ALL]);
   assert.deepEqual(brokenBy(capitalsOf(lost).ours), ALL);
+});
+
+test('a battle left with your bar the further down is settled as a lost one, read from the sim as it flies', () => {
+  assert.equal(battleEnd(battleSector()), null, 'left before the capitals stand');
+  const sim = launched(battleSector()), { ours } = capitalsOf(sim), home = launchHome({ broken: [], levels: {} });
+  assert.equal(battleEnd(sim), null, 'both bars full');
+  ours.hullBar.hp = 0.5 * ours.hullBar.max;
+  assert.equal(battleEnd(sim), 'lost');
+  assert.deepEqual(homeAfter(home, { rival: 'hegemony' }, sim), { broken: ALL, hit: ALL, lost: true, levels: {} });
+  assert.equal(sim.battleOver, null, 'the sim itself is not told');
 });
