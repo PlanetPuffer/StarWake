@@ -59,7 +59,7 @@ test('with no loadout, a player ship plans exactly as it did before hardpoints',
 });
 
 test('a player design gives its guns as hardpoints and no gun parts', () => {
-  const count = { wayfarer: 1, interceptor: 1, gunship: 2, tendership: 1, nightjar: 1, mattock: 1, shepherd: 1, ironclad: 1 };
+  const count = { wayfarer: 1, interceptor: 1, gunship: 2, tendership: 1, nightjar: 1, mattock: 1, shepherd: 1, ironclad: 1, grafter: 1 };
   for (const ship of SHIPS) for (let seed = 0; seed < 10; seed++) {
     for (const design of designsOf(ship)) {
       const d = design(createRng(seed));
@@ -168,9 +168,9 @@ test('every item puts its part on its slot', () => {
           for (const p of mine) assert.ok(slot === 'module-1' ? p.pos[0] < 0 : p.pos[0] > 0, `${ship} ${label}: ${id} on the wrong side`);
         }
       }
-      // Slot 2 sits on top of the ship and slots 1 and 3 hang underneath: compare with the hull's own middle.
+      // Slot 2 sits on top of the ship and slots 1 and 3 hang underneath (the Grafter's 2 too: its stolen guns have its back): compare with the hull's own middle.
       const hullMid = pulse.parts.find((p) => p.kind === 'hull').pos[1];
-      for (const [slot, below] of [['secondary-1', true], ['secondary-2', false], ['secondary-3', true], ['secondary-4', false]]) {
+      for (const [slot, below] of [['secondary-1', true], ['secondary-2', ship === 'grafter'], ['secondary-3', true], ['secondary-4', false]]) {
         const mine = plan.parts.filter((p) => p.slot === slot);
         if (!mine.length) continue;
         const centre = mine.reduce((a, p) => a + p.pos[1], 0) / mine.length;

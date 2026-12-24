@@ -324,8 +324,8 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
     consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, ship: 'wayfarer', side: null, loadouts: {}, mastery: {},
     war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], hires: [], met: {}, forced: false },
     radio: { heard: '', said: '', turns: {} },
-    brood: null, seeds: [],
-    entry: { brood: null, seeds: [], kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], hires: [], met: {}, forced: false } },
+    brood: null, seeds: [], rack: null,
+    entry: { brood: null, seeds: [], rack: null, kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], hires: [], met: {}, forced: false } },
   });
   const card = routeCards(run)[1];
   const next = advanceRun(run, sectorSim(), card);
@@ -699,7 +699,7 @@ test("sectorOptions builds a sector's legs from the run, on the sector's seed: a
     spaceWaves: 1, // a planet run made without its flow flies one wave
     consumables: [], pick: 0, pilots: null, squadron: [], hires: [],
     radio: { heard: '', said: '', turns: {}, line: null, met: {}, squadron: [], lost: 0 },
-      brood: null, seeded: false,
+      brood: null, seeded: false, rack: null,
   });
   assert.deepEqual(sectorOptions(run, { biome: 'lava' }).surface, { biome: 'lava', ground: null });
   assert.equal(sectorOptions({ ...run, leg: 'orbit' }).surface, null);

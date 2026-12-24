@@ -707,9 +707,9 @@ function grafterDesign(r) {
     part('keel', 'chamfer', [w * 0.5, h * 0.26, len * 0.6], [0, -h * 0.52, len * 0.06], { material: 'dark', taper: [0.5, 0.5] }),
     part('prow', 'chamfer', [w * 0.36, h * 0.44, len * 0.16], [0, -h * 0.04, -len * 0.5], { material: 'accent', taper: [0.5, 0.6] }),
   ];
-  const knots = [[-w * 0.62, h * 0.52, len * 0.04], [w * 0.62, h * 0.52, len * 0.04], [0, h * 0.78, len * 0.2]];
-  const pivots = knots.map(([x, y, z], k) => {
-    parts.push(part('knot', 'sphere', [w * 0.32, h * 0.34, w * 0.36], [x, y - h * 0.1, z], { material: 'patch' }));
+  const knots = [[-w * 0.62, h * 0.54, len * 0.04], [w * 0.62, h * 0.54, len * 0.04], [0, topAt(hull, 0, len * 0.16) + h * 0.2, len * 0.16]];
+  const pivots = knots.map(([x, y, z]) => {
+    parts.push(part('knot', 'sphere', [w * 0.32, h * 0.4, w * 0.36], [x, y - h * 0.16, z], { material: 'patch' }));
     const lean = Math.sign(x) * 35 * DEG;
     return { at: [x, y, z], up: [Math.sin(lean), Math.cos(lean), 0], guns: [], yaw: null, pitch: [-45 * DEG, 90 * DEG], rate: [300 * DEG, 300 * DEG], kick: 0.12 };
   });
@@ -728,8 +728,8 @@ function grafterDesign(r) {
       shield: {
         tip: [w * 0.7, h * 0.1, len * 0.24],
         edge: [[w * 0.62, h * 0.12, len * 0.16], [w * 0.64, h * 0.12, len * 0.27]],
-        flank: flankAt(hull, -len * 0.22, 0, h * 0.4, len * 0.16),
-        collar: collarAt(hull, len * 0.34),
+        flank: flankAt(hull, -len * 0.3, 0, h * 0.4, len * 0.14),
+        collar: collarAt(hull, -len * 0.3),
       },
       module: [-1, 1].map((side) => ({ at: [side * w * 0.2, topAt(hull, w * 0.2, len * 0.36) - SINK, len * 0.36], dir: 1 })),
     },

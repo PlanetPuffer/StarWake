@@ -41,7 +41,7 @@ test('the Ironclad is the Hegemony\'s, rank 3, 3,000 credits, sold and flown onl
 });
 
 test('the Shepherd is a seventh ship, the Compact rank 3, 3,000 credits; the shared ships are the six', () => {
-  assert.deepEqual(SHIP_IDS, ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad']);
+  assert.deepEqual(SHIP_IDS, ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad', 'grafter']);
   assert.deepEqual(SHARED_SHIPS, SHIP_IDS.slice(0, 6));
   for (const id of SHARED_SHIPS) assert.equal(SHIPS[id].side, undefined, id);
   const s = SHIPS.shepherd;
@@ -162,7 +162,7 @@ test("the Shop's Your side category offers the side's ship beside its gear", () 
   assert.deepEqual(side(pilot()).sections.map((s) => s.title), ['Gear', 'Abilities', 'Ship']);
   assert.deepEqual(side(pilot()).sections.at(-1).cards.map((c) => c.key), ['ship:shepherd']);
   assert.deepEqual(side(pilot('hegemony')).sections.at(-1).cards.map((c) => c.key), ['ship:ironclad']);
-  assert.deepEqual(side(pilot('bloom')).sections.map((s) => s.title), ['Gear', 'Abilities', 'Seeds']);
+  assert.deepEqual(side(pilot('bloom')).sections.at(-2).cards.map((c) => c.key), ['ship:grafter']);
 });
 
 test('its sheet shows the trait and the Hangar track; a view of an unlisted ship falls back to the flown one', () => {
