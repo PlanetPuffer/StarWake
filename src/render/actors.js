@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { createSlugTrails } from './slugtrails.js';
 import { createCarbineBeam } from './carbinebeam.js';
 import { createFins } from './needlefins.js';
-import { gaitOf } from './creature.js';
+import { beatOf } from './creature.js';
 import { shielded } from '../sim/capitalraid.js';
 import { TURRET_ROLE, createTurrets, turretPose } from './turrets.js';
 import { capitalSlide } from './capital.js';
@@ -66,6 +66,8 @@ const HIVE_TELL = 1;   // a hive's pores swell over the last second before it se
 const DISH_TURN = 0.8; // a radar dish turns this fast (radians a second)
 const DISC_TURN = 0.6;  // a maelstrom's captive disc whirls this fast (radians a second), the way its well swirls…
 const DISC_SURGE = 2;   // …and this many times faster again at the peak of a surge
+const JELLY_SWELL = 0.4;  // a jelly's bell swells this much wider before it bursts
+const MAW_OPEN = 0.31;    // a leviathan's jaws part this far each way as it lunges (radians)
 const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radians)
 const JAW_OPEN = 0.5;  // an Ironmaw's upper jaw swings this far open through its jaws' tell (radians)
 const VOLLEY_TELL = 0.5; // a dreadnought's battery's eye flares over the last half second before each volley
@@ -161,15 +163,15 @@ const LOOKS = {
     mesh.userData.setGlow(charge * (0.6 + 0.4 * Math.sin(t * (8 + charge * 20))));
   },
   jelly(ship, mesh, t) {
-    const beat = Math.sin(t * 2.6);
-    mesh.scale.set(1 + 0.07 * beat, 1 + 0.07 * beat, 1 - 0.09 * beat);
-    mesh.userData.setGlow(Math.max(0, 1 - ship.ai.timer / JELLY_TELL) + 0.15 * (1 + beat));
+    const tell = Math.max(0, 1 - ship.ai.timer / JELLY_TELL); // its bell swells and lights before it bursts
+    mesh.userData.setSwell(JELLY_SWELL * tell);
+    mesh.userData.setGlow(tell + 0.05 * (1 + Math.sin(t * 2.6)));
   },
   leech(ship, mesh, t) {
-    mesh.userData.setGlow(ship.latch ? 0.5 + 0.5 * Math.sin(t * 14) : 0.2 + 0.1 * Math.sin(t * 4));
+    mesh.userData.setGlow(ship.latch ? 0.5 + 0.5 * Math.sin(t * 14) : 0.05 + 0.05 * Math.sin(t * 4));
   },
   rider(ship, mesh, t) { // a slow, deep throb while it holds a ship, unlike a leech's quick flicker
-    mesh.userData.setGlow(ship.latch ? 0.6 + 0.4 * Math.sin(t * 5) : 0.25 + 0.1 * Math.sin(t * 3));
+    mesh.userData.setGlow(ship.latch ? 0.6 + 0.4 * Math.sin(t * 5) : 0.05 + 0.05 * Math.sin(t * 3));
   },
   husk(ship, mesh, t) { // the Bloom's growth on a wreck swells as it creeps over it, its veins beating faster as it nears rising
     const creep = ship.ai.creep, from = ship.claim.hulk ? HUSK_ON_HULK : HUSK_FROM;
@@ -181,8 +183,8 @@ const LOOKS = {
   },
   leviathan(ship, mesh, t) {
     const tell = lungeTell(ship.ai);
-    if (tell > 0) mesh.userData.setGlow(0.4 + 2.6 * tell); // its jaws light through its tell, and burn through the strike
-    else mesh.userData.setGlow(ship.ai.mode === 'charge' ? 0.7 + 0.3 * Math.sin(t * 16) : 0.3 + 0.1 * Math.sin(t * 2));
+    mesh.userData.setLid(MAW_OPEN * tell); // its jaws part and light through its tell, and stay so through the strike
+    mesh.userData.setGlow(tell > 0 ? 0.3 + 0.9 * tell : ship.ai.mode === 'charge' ? 0.7 + 0.3 * Math.sin(t * 16) : 0.1 + 0.1 * Math.sin(t * 2));
   },
   coil(ship, mesh, t) {
     dimmed(mesh, ship, 0.08 + 0.06 * Math.sin(t * 2 - ship.mount.dist * 0.05)); // a slow wave of light down the body
@@ -265,7 +267,7 @@ const LOOKS = {
   barbshell(ship, mesh, t) {
     const open = shellOpen(ship);
     mesh.userData.setLid(open * LID_OPEN); // its upper valve swings up on its hinge…
-    mesh.userData.setGlow(ship.ai.mode === 'tell' ? 0.8 + 0.2 * Math.sin(t * 20) : 0.35 * open, 0.1); // …glowing within as it opens
+    mesh.userData.setGlow(ship.ai.mode === 'tell' ? 0.8 + 0.2 * Math.sin(t * 20) : 0.35 * open); // …glowing within as it opens
   },
   generator(ship, mesh, t) {
     mesh.userData.setGlow(0.15 + 0.15 * Math.sin(t * 2.2)); // the core's slow pulse
@@ -333,7 +335,7 @@ export function liveCreature(entry, now, stepDt, seed, kills = 0) {
   const dt = Math.max(0, now - life.at);
   life.at = now;
   const pace = Math.min(2, ship.flight.velocity.length() / CRUISE);
-  life.phase = (life.phase + dt * gaitOf(ship.plan.role).beat * (1 + pace)) % (Math.PI * 2);
+  life.phase = (life.phase + dt * beatOf(ship.plan.role) * (1 + pace)) % (Math.PI * 2);
   if (dt > 0 && stepDt > 0) {
     _turn.copy(prevQuat).invert().multiply(ship.flight.quaternion);
     const yaw = (2 * _turn.y * Math.sign(_turn.w || 1)) / stepDt;

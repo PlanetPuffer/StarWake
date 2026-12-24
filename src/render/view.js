@@ -183,7 +183,7 @@ export function* buildView(sim, gfx) {
 
   // What the first enemy, shot, hit, missile or blast of the sector will need is made now, not mid-fight: the wild
   // creatures' shapes, and a hull of each kind for its materials to be compiled with the rest (see createView, warmUp).
-  warmCreatures();
+  for (const _ of warmCreatures()) yield;
   const swatches = rimSwatches(), kit = kitSwatch();
   root.add(swatches.object, kit);
   yield;

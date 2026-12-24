@@ -8,7 +8,8 @@ import { glowTexture, hullTexture } from './textures.js';
 import { FLAME, FLAME_WIDTH, flameBase, flameStretch, glowBright, glowSize, nozzleBright } from './flames.js';
 import { addFill, FILL_FACING, FILL_SKYWARD } from './fill.js';
 import { ROCK_LOOKS } from './asteroids.js';
-import { BROOD_CREATURES, CREATURES, creatureGeometry, creatureMaterial, gaitOf } from './creature.js';
+import { BROOD_CREATURES, CREATURES, animalHandle, creatureGeometry, creatureMaterial } from './creature.js';
+import { BLANCH } from './flesh.js';
 import { ALLY_COLOR, RIMMED_FINISHES } from '../gen/palettes.js';
 import { ACID_LOB, ACID_TELL, SAC_TELL, SHELL_TELL } from '../sim/ai.js';
 import { BURST } from '../sim/ovarch.js';
@@ -84,12 +85,9 @@ function rimPatch(shader) {
 	#ifdef USE_MAP
 		if ( uBrace.g > 0.0 ) totalEmissiveRadiance += uBrace * ( BRACE_FLUSH + 1.0 - smoothstep( 0.1, 0.6, texture2D( map, vMapUv, - 2.0 ).g ) );
 	#else
-		float blanch = saturate( uBrace.g );
-		diffuseColor.rgb = mix( diffuseColor.rgb, BLANCHED, blanch );
-		totalEmissiveRadiance = mix( totalEmissiveRadiance, BLANCHED * min( uBrace.g, 2.5 ) * 0.2, blanch );
+		${BLANCH}
 	#endif`)
     .replace('void main() {', `#define BRACE_FLUSH 0.06
-#define BLANCHED vec3( 0.75, 0.72, 0.66 )
 void main() {`);
 }
 
@@ -404,7 +402,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
   for (const [key, mat] of Object.entries(materials)) mat.name = key;
   const meshes = {};
   const head = new THREE.Group(); // the parts that turn (a radar's dish), about the ship's upright axis
-  const lid = new THREE.Group(); // the hinged parts (a barbshell's upper valve), about the sideways axis through its hinge
+  const lid = new THREE.Group(); // the hinged parts (an ovarch's jaw), about the sideways axis through its hinge
   lid.name = 'lid';
   if (plan.hinge) lid.position.fromArray(plan.hinge);
   const sac = new THREE.Group(); // the swelling parts (an ovarch's egg sac and its veins), about the sac's centre
@@ -524,25 +522,12 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     /** The glow parts at `level` over a `base` brightness (0.6 as built; 0 and 0 is dark). */
     setGlow(level, base = 0.6) {
       materials.glow.color.setHex(palette.glow).multiplyScalar(lamps * (base + level * 2.4));
-      if (beast) beast.userData.creature.uShine.value.y = base + level * 2.4;
     },
-    /**
-     * A creature's movement (see creature.js): its beat's `phase` (radians), its wings' and tail's swing as a share of
-     * its gait's (`drive`), the `turn` it is in (-1 to 1), how hard it `flinch`es (0 to 1), how far down it a
-     * swallow has run (`gulp`, 0 to 1; below 0, none) and how far a shell is `open` (0 shut to 1).
-     */
-    setLife: beast && ((phase, drive, turn, flinch, gulp, open = 1) => {
-      const { uGait, uLife, uShape, uShine } = beast.userData.creature, gait = gaitOf(plan.role);
-      uGait.value.set(phase, gait.flap * drive, gait.wave * drive, gait.ripple);
-      uLife.value.set(turn, flinch, gulp, gait.root);
-      uShape.value.set(gait.pulse ?? 0, open, gait.shrink ?? 0, 0);
-      if (plan.role === 'mimic') uShine.value.y = 0.1 + 0.9 * open; // shut, its seams are dark
-    }),
     /** Turn the ship's turning head (a radar's dish) to `angle` about its upright axis. */
     setTurn(angle) {
       head.rotation.y = angle;
     },
-    /** Swing the ship's lid (a barbshell's upper valve) `angle` open on its hinge: its front lifts. */
+    /** Swing the ship's lid (an ovarch's jaw) `angle` open on its hinge: its front lifts. */
     setLid(angle) {
       lid.rotation.x = angle;
     },
@@ -628,6 +613,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
       beacon?.material.dispose();
     },
   };
+  if (beast) Object.assign(group.userData, animalHandle(beast, plan.role, { own, rim: palette.rim ?? 0, group }));
   group.userData.setEngines(IDLE_FLAME);
   return group;
 }
