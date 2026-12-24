@@ -6,6 +6,7 @@
   missile is, with its time to impact, an arrow and a red blip on the radar. This goes for minelayers, couriers, mine
   tenders, mine mortars, the ringfort's last phase, and every elite, ace, rival and wingman whose kit has mines.
 - **The mine dropper is worth its slot.** Its mines find an enemy far more often (nine in ten at level 1, up from three)
-  for a little less damage each: 50 at level 1 and 80 at level 5, down from 60 and 110.
-- **Couriers drop fewer mines**, one every 6.5 seconds instead of 2.5, now that each comes for you.
+  for a little less damage each: 50 at level 1 and 70 at level 5, down from 60 and 110.
+- **Couriers drop fewer mines**, one every 7 seconds instead of 2.5, now that each comes for you. An elite's, an ace's, a
+  rival's and a wingman's come half as often and hit softer, for the same reason.
 - **Every enemy mine is pale with red lamps**, as the ringfort's were, so it reads against rock and dark sky.

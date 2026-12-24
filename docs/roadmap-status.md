@@ -239,8 +239,8 @@ stand as built, over the limits their PRs name (the figures are in "Open with th
 **Mines hunt** (the owner, 2026-12-23: "the mine laying … is rather weak. Also I rarely hit a mine", then "yes agreed on the
 mines. Much better. Ensure the bosses or anything that uses the mines get the same upgrade"): built on `hunting-mines`. One
 rule for every mine (`src/sim/minehunt.js`): asleep until a foe comes near, then after it for a few seconds. Yours hit
-three times as often for less damage each; a minelayer's landed under 1% of their damage and land 14%, about what the
-difficulty model had always assumed; a courier drops one every 6.5 s, not 2.5. No limit moved.
+three times as often for less damage each; a minelayer's landed under 1% of their damage and land 16%, about what the
+difficulty model had always assumed; a courier drops one every 7 s, not 2.5. No limit moved.
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital

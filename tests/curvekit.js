@@ -403,7 +403,7 @@ export const ACE_LIGHT = Object.freeze([
  * a courier's (`astern`, dropped before a ship that chases it) are measured: `node tests/tools/mines.mjs theirs --seeds 16`,
  * the mean of its average and good hands, who take no heed of a mine after them (boosting away, 1% and 10% land).
  */
-export const LANDS = { bolt: 0.25, beam: 0.5, missile: 0.4, mine: 0.14, astern: 0.37, blast: 0.3, latch: 0.3, contact: 0.5, ring: 0.6, barb: 0.2 };
+export const LANDS = { bolt: 0.25, beam: 0.5, missile: 0.4, mine: 0.157, astern: 0.4, blast: 0.3, latch: 0.3, contact: 0.5, ring: 0.6, barb: 0.2 };
 const BOLT = TUNING_DEFAULTS.enemyBoltDamage;
 const at = (damage, every, lands) => (damage / every) * LANDS[lands];
 const mid = ([lo, hi]) => (lo + hi) / 2;

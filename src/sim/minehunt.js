@@ -33,8 +33,11 @@ export function pursue(o, dt) {
 export function createMineHunt(sim, { foesFor, passes, hitsTerrain, burst, emit, scale }) {
   const at = new Vector3();
   let mine = null, near = null, gap = 0, kept = false; // the mine being asked about, the nearest foe it may chase, and whether it still may its target
-  /** A ship the mine leaves alone: one there is nothing to see of, and for your side's, one its owner would not fire on. */
-  const spares = (e) => (mine.owner === 'enemy' ? !targetable(e) || Boolean(e.unseen) : passes(mine, mine.pos, e));
+  /**
+   * A ship the mine leaves alone: one there is nothing to see of; for your side's, one its owner would not fire on; and
+   * for an ally's, one fenced off (a boss, its parts and adds: yours to fight).
+   */
+  const spares = (e) => (mine.owner === 'enemy' ? !targetable(e) || Boolean(e.unseen) : passes(mine, mine.pos, e) || (mine.owner === 'wing' && Boolean(e.fenced)));
   const within = (e, d) => {
     if (d < mine.fuse) return true;
     if (mine.chase <= 0 || d > (e === mine.target ? mine.reach * LOSE : mine.reach) || spares(e)) return false;
