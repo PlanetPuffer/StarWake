@@ -282,3 +282,25 @@ A reader told nothing of what the pictures show (a fresh reviewing session, not 
   frame blowing up was read as the ship being hit from outside or blowing up.
 - **Changed after it**: the missiles looked like batteries, so they have long noses; the rocket box looked stuck on, so it sits in a sloping well.
 - **Left**: the flames, the square plates and the lattice inside a hole were called flat. They are the game's own damage effects, used as they are.
+
+# Built
+
+**PR 1, the hull** (`arsenal-hull`, 2026-12-24). In no run, and not among the bosses yet.
+
+- **`src/gen/warships/arsenal.js`**: shape A, as approved: its plan (every fitting's name, place, way and size, and where it
+  burns) and its drawing. **`fittings.js`** beside it: what the other three warships can take up: a bank of doors, a hatch, a twin
+  gun, a rocket box, torn plate, windows, armour.
+- **`src/render/warship.js`**: `createWarship(design)`, two draws whatever the ship carries. Each fitting has one dial (open, hot,
+  spent, gone) that its doors, slides, rounds, lamps and wreck follow; what is aimed is a moving part of the kit. `hurt(name)` takes a
+  fitting off for good, or opens one of the hull's own six scars (bow, stern and belt, each side), for the phases to use.
+- **Wounds cost only where they are**: each triangle carries the names of the few places near it that could burn. Room for 28 fittings and
+  34 places to burn: the Dreadnought, the fullest of the four, has 27 fittings.
+- **Drawn here for the first time**, since the approved pictures had none: the reload hatch in the stern (four doors in a box over the engines),
+  and what is left of a rocket box and of a turret. A shut hatch now hides its torpedo, which is lifted out as the leaves open.
+- **The glow in the bottom of a wound is half what it was** in the approved pictures, so a ship hurt all over is less orange.
+- **Triangles**: 37,600, against §9's 33,000: the wrecks, the hatch and the guns that turn.
+- **Cost**, High, 1728 by 1000 at ratio 2, best of five, broadside from 280 off: an empty sector 5.5 ms, today's Dreadnought 5.5, the Arsenal 6.1,
+  with everything on it blown out 6.9; filling the screen and burning, from 100 off, 9.7. Budget 12.
+- **Lightness**: half its pixels over 32 under two skies and over 25 under the dimmest star, the rule of §1.
+- **Left for later PRs**: breaking in two (PR 5), the Ghost's veil (its PR 1), a simpler ship for far off (none is needed for the
+  cost). Making its shape takes about a third of a second, once: PR 3 must do it a slice at a time behind the jump, as `kitbuild.js` does.
