@@ -109,12 +109,12 @@ export function createRadar(parent) {
         band.style.display = bandShown ? '' : 'none';
       }
       if (!p) return;
-      const dx = p.x2 - p.x1, dy = p.y2 - p.y1, l = Math.hypot(dx, dy) || 1, ox = (-dy / l) * p.half, oy = (dx / l) * p.half;
+      const dx = p.x2 - p.x1, dy = p.y2 - p.y1, l = Math.hypot(dx, dy) || 1, ox = -dy / l, oy = dx / l;
       const at = (x, y) => `${(x * RIM).toFixed(1)} ${(-y * RIM).toFixed(1)}`;
-      const a = at(p.x1 + ox, p.y1 + oy), b = at(p.x2 + ox, p.y2 + oy), c = at(p.x2 - ox, p.y2 - oy), d = at(p.x1 - ox, p.y1 - oy);
+      const a = at(p.x1 + ox * p.half1, p.y1 + oy * p.half1), b = at(p.x2 + ox * p.half2, p.y2 + oy * p.half2), c = at(p.x2 - ox * p.half2, p.y2 - oy * p.half2), d = at(p.x1 - ox * p.half1, p.y1 - oy * p.half1);
       setAttr(bandFill, 'd', `M${a}L${b}L${c}L${d}Z`);
       setAttr(bandEdge, 'd', `M${a}L${b}M${d}L${c}`);
-      setAttr(band, 'class', p.lit ? 'radar-place lit' : 'radar-place');
+      setAttr(band, 'class', `radar-place ${p.kind}${p.lit ? ' lit' : ''}`);
     },
     update(blips, count, sides, yours, links = null, linkCount = 0) {
       if (sides !== shownSides || yours !== shownYours) drawLegend(sides, yours);

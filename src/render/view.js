@@ -219,7 +219,7 @@ export function* buildView(sim, gfx) {
     hazards?.update(dt, time, camera, gfx.quality);
     burners?.update(time);
     world.update(time, camera, gfx.quality, hazards?.dust);
-    spaceEvents.update(time, gfx.quality);
+    spaceEvents.update(time, gfx.quality, alpha);
     gate.update(time);
     weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
     pickups.sync(sim.pickups, time);

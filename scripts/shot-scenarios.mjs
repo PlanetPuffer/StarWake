@@ -512,6 +512,24 @@ const BY_FLARE = (eye, at, seconds, burning = false) => `(() => {
 })()`;
 
 /**
+ * Your ship held at `eye` looking to `at` for `seconds` as the comet flies, each a point given by [back along its trail
+ * from its lump, out from its middle line towards where you called it, up]; boosting if `boosting`.
+ */
+const BY_COMET = (eye, at, seconds, boosting = false) => `(() => {
+  const { sim, gfx, aim } = starwake, f = sim.player.flight, e = sim.space, V = f.position.constructor, M = gfx.camera.matrix.constructor, up = new V(0, 1, 0);
+  const from = (window.__cometFrom ??= f.position.clone()), out = from.clone().sub(e.from).addScaledVector(e.dir, -from.clone().sub(e.from).dot(e.dir)).normalize();
+  const P = ([a, o, u]) => e.from.clone().addScaledVector(e.dir, a).addScaledVector(out, o).addScaledVector(up, u);
+  for (let k = 0; k < ${Math.round(60 * seconds)}; k++) {
+    f.position.copy(P(${JSON.stringify(eye)})); f.velocity.copy(e.rock.velocity);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, P(${JSON.stringify(at)}), up));
+    aim.reset(f.quaternion);
+    f.boosting = ${boosting};
+    starwake.advance(1 / 60);
+  }
+  return e.phase === 'over' ? 'FAIL: the comet is gone' : e.phase + ' ' + e.t.toFixed(1);
+})()`;
+
+/**
  * Your ship at `from`, facing `to`, its top to the dead ship's (each an expression for a point in that ship's own frame,
  * of its `plan`, `V` a vector and `tight` the middle of its tight way), the fighters gone.
  */
@@ -4585,6 +4603,25 @@ export const SCENARIOS = {
       { call: BY_FLARE([0, 90, 0], [300, 60, 0], 3, true) }, { shot: 'inside' },
       { call: `(starwake.gfx.setQuality('low'), 'low')` }, { call: BY_FLARE([0, 90, 0], [300, 60, 0], 0.2, true) }, { shot: 'inside-low' },
       { call: BY_FLARE([0, 340, 40], [420, 40, 0], 0.2) }, { shot: 'beside-low' },
+      { call: `(starwake.gfx.setQuality('high'), 'high')` },
+    ],
+  },
+  comet: {
+    describe: 'a comet: coming from afar, passing close by, its trail from beside it and from inside it, its lump from its trail, High then Low (--seed: another belt)',
+    steps: ({ side, sector, seed }) => [
+      ...launchRun(side, 1),
+      ...invincible,
+      { call: JUMP(Math.max(sector, 6), JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedFor('belt', seed ?? 5) }), `starwake.sim.phase !== 'cleared'`) },
+      { settle: 7 },
+      { key: 'Tab+KeyP' },
+      { call: `starwake.sim.space?.kind === 'comet' || 'FAIL: no comet'` },
+      { call: BY_COMET([-560, 330, 60], [0, 0, 0], 4) }, { shot: 'coming' },
+      { call: BY_COMET([-60, 190, 40], [40, 0, 0], 5) }, { shot: 'lump' },
+      { call: BY_COMET([600, 420, 60], [300, 0, 0], 2) }, { shot: 'beside' },
+      { call: BY_COMET([700, 40, 20], [0, -20, 0], 2, true) }, { shot: 'inside' },
+      { call: BY_COMET([260, 60, 40], [0, 0, 0], 1, true) }, { shot: 'inside-near' },
+      { call: `(starwake.gfx.setQuality('low'), 'low')` }, { call: BY_COMET([700, 40, 20], [0, -20, 0], 0.2, true) }, { shot: 'inside-low' },
+      { call: BY_COMET([600, 420, 60], [300, 0, 0], 0.2) }, { shot: 'beside-low' },
       { call: `(starwake.gfx.setQuality('high'), 'high')` },
     ],
   },

@@ -779,7 +779,7 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
   sim.obstacleGrid.query(_a, travel * 0.5 + ship.radius + AVOID_MARGIN, _near);
   for (const o of _near) push(ship, o, out);
   for (const o of sim.bodies) bodyPush(ship, o, out);
-  if (shows(sim.space)) flarePush(ship, sim, out);
+  if (sim.space?.kind === 'flare' && shows(sim.space)) flarePush(ship, sim, out); // a comet's lump is among the rocks
   for (const o of also) push(ship, o, out);
   for (const cap of sim.solidHulls) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
   return out;

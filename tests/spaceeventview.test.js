@@ -11,7 +11,7 @@ globalThis.document ??= { createElement: () => ({ getContext: () => pen }) };
 const ship = (x, shield = 50) => ({ alive: true, mount: null, radius: 3, flight: { position: new Vector3(x, 0, -500) }, dmg: { shield } });
 
 /** A flare along -z from the origin, lit all along, and what is drawn of it. */
-function scene(space = { phase: 'on', t: 10, from: new Vector3(), dir: new Vector3(0, 0, -1), length: 2000, front: 2000 }) {
+function scene(space = { kind: 'flare', phase: 'on', t: 10, from: new Vector3(), dir: new Vector3(0, 0, -1), length: 2000, front: 2000 }) {
   const root = new Group(), sim = { space, player: ship(400), enemies: [], wing: [], freighters: [] }, view = createSpaceEvents(sim, root, (s) => s.flight);
   const group = root.getObjectByName('flare'), at = (type) => group.children.filter((c) => c.isMesh && c.geometry.type === type)[0];
   return { root, sim, view, group, shell: group && at('SphereGeometry'), flames: () => group.children.filter((c) => c.isSprite && c.visible) };

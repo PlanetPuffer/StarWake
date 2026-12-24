@@ -11,7 +11,7 @@ import { createRun, sectorOptions } from '../src/sim/run.js';
 import { FLARE, burnsAt, createSpaceEvents, drawSpaceEvent, offCourse, shows, spaceEvent } from '../src/sim/spaceevents.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { createSim } from '../src/sim/world.js';
-import { corona, fly, pilot } from './flarekit.js';
+import { fly, pilot, stage } from './spacekit.js';
 import { matesAt } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
@@ -45,7 +45,7 @@ function foretold(sim = sector(1)) {
   sim.phase = 'held';
   sim.step(DT, controls(sim));
   sim.drainEvents();
-  assert.equal(sim.callFlare(), true);
+  assert.equal(sim.callSpaceEvent(), true);
   return sim;
 }
 
@@ -215,7 +215,7 @@ test('one line, once, in the comms: the side it names is the side it is on', () 
     const sim = sector(seed), f = sim.player.flight, r = createRng(seed);
     sim.space = null;
     f.quaternion.set(r.range(-1, 1), r.range(-1, 1), r.range(-1, 1), r.range(-1, 1)).normalize();
-    sim.callFlare();
+    sim.callSpaceEvent();
     const events = sim.drainEvents();
     const said = line(events);
     assert.equal(said.length, 1);
@@ -236,7 +236,7 @@ test('a squadmate says it if you have one; else your side\'s control where your 
     sim.space = null;
     for (let i = 0; i < seconds / DT; i++) sim.step(DT, controls(sim));
     sim.drainEvents();
-    assert.equal(sim.callFlare(), true);
+    assert.equal(sim.callSpaceEvent(), true);
     return line(sim.drainEvents())[0].name;
   };
   assert.equal(said(sector(2)), 'Wayfarer');
@@ -256,7 +256,7 @@ test('it is laid clear of your side\'s capital ship', () => {
     if (!sim.home) continue;
     for (let i = 0; i < 2; i++) sim.step(DT, controls(sim));
     sim.space = null;
-    if (!sim.callFlare()) continue;
+    if (!sim.callSpaceEvent()) continue;
     stood++;
     const { cap } = sim.home;
     for (const s of cap.hull.solids) {
@@ -286,11 +286,11 @@ test('a raider steers round it from the moment it shows, and follows you in', ()
 test('over 30 seeds the flare takes under 2% of a full ship from a pilot who fights on as if it were not there', () => {
   let burned = 0, met = 0;
   for (let seed = 1; met < 30; seed++) {
-    const o = { seed, number: 4 + (seed % 3) * 4, hands: seed % 2 ? 'average' : 'good' }, sim = corona(o);
+    const o = { seed, number: 4 + (seed % 3) * 4, hands: seed % 2 ? 'average' : 'good' }, sim = stage(o);
     if (!sim.space) continue;
     met++;
     sim.space.wave = 0; // in its first wave, to be done sooner
-    burned += fly(sim, pilot('on', o.hands, seed), { flareOnly: true }).burned;
+    burned += fly(sim, pilot('on', o.hands, seed), { eventOnly: true }).burned;
     assert.equal(shows(sim.space), false);
   }
   assert.ok(burned / met < 0.02, `${(100 * burned / met).toFixed(1)}%`);

@@ -823,6 +823,7 @@ export function createSim({
   // A big wreck's hulks (see breakUp), oldest first: unbreakable rocks as a field hulk's spheres are, but drifting,
   // and gone after a while.
   const wreckHulks = [];
+  const underWay = []; // rocks that fly: a comet's lump, while it crosses (see spaceevents.js)
   // Every host's debris (see debris.js): a held piece (orbiting or telling) is a breakable rock in the grid; a flung
   // one is not, striking what it reaches instead (see stepDebrisField).
   const debris = createDebris(MAX_DEBRIS);
@@ -831,7 +832,7 @@ export function createSim({
   const rebuildObstacleGrid = () => {
     obstacleGrid.clear();
     for (const a of asteroids) if (a.alive) obstacleGrid.insert(a, a.pos, a.radius);
-    for (const h of [...hulks, ...propSpheres, ...siteSpheres, ...wreckHulks]) if (h.alive) obstacleGrid.insert(h, h.pos, h.radius);
+    for (const h of [...hulks, ...propSpheres, ...siteSpheres, ...wreckHulks, ...underWay]) if (h.alive) obstacleGrid.insert(h, h.pos, h.radius);
     for (const p of debris.pieces) if (p.alive && p.mode !== 'flung') obstacleGrid.insert(p, p.pos, p.radius);
   };
   rebuildObstacleGrid();
@@ -1108,7 +1109,7 @@ export function createSim({
     freighters: [], // and the rescue shuttle, while one flies (see rescue.js)
     pods: [], // the escape pods of your squadron's downed, while your capital could fetch them (see rescue.js)
     distress,     // the sector's distress call as planned (see planDistress), or null; read only
-    space: spaceDrawn && spaceEvent(spaceDrawn), // the sector's space event, a solar flare, from before it shows till after it is over (see spaceevents.js), or null
+    space: spaceDrawn && spaceEvent(spaceDrawn), // the sector's space event, a solar flare or a comet, from before it shows till after it is over (see spaceevents.js), or null
     // An objective sector's objective (see objectives.js), or null: an escort's `{ kind, total, saved, lost, done,
     // won (null until done), route, progress (the convoy's lead's, 0 to 1), attacks (as planned; read only) }`; a
     // defend's `{ kind, total (the station's steps, see defend.js STATION_STEPS), saved (those it held, once done),
@@ -1697,8 +1698,8 @@ export function createSim({
       const call = planCall(createRng(seed).fork('distress debug'), curve, plan.environment);
       return arriveDistress(call, sim.phase === 'wave' ? sim.waveIndex : null);
     },
-    /** A solar flare now, its course laid beside you (debug), in a sector's space. Returns whether one comes. */
-    callFlare: () => Boolean(star && sector) && player.alive && spaceEvents.call(),
+    /** A space event now, laid beside you (debug), in a sector's space: a corona's flare, a comet anywhere else. Returns whether one comes. */
+    callSpaceEvent: () => Boolean(star && sector) && player.alive && spaceEvents.call(),
     step,
   };
   onAir = createOnAir({ sim, air, rng: createRng(seed).fork('radio rivals'), emit, voices });
@@ -1850,7 +1851,19 @@ export function createSim({
       const d = ship.dmg;
       hurt(ship, (d.shieldMax + d.fleshMax + d.hullMax) * share, null, null, null);
     },
+    rocks: underWay,
+    plough(rock) {
+      gridMoved = true;
+      _near.length = 0;
+      obstacleGrid.query(rock.pos, rock.radius, _near);
+      for (const a of _near) {
+        if (!a.alive || a.pos.distanceTo(rock.pos) >= a.radius + rock.radius) continue;
+        if (wreckHulks.includes(a)) crushHulk(a);
+        else if (a.hp !== Infinity) crumble(a);
+      }
+    },
     solids(each) {
+      for (const h of hulks) each(h.pos, h.radius);
       for (const cap of sim.solidHulls) for (const { center, extent } of cap.hull.solids) each(_v.copy(center).applyQuaternion(cap.flight.quaternion).add(cap.flight.position), extent);
     },
   });
@@ -8759,8 +8772,8 @@ export function createSim({
     }
   }
 
-  /** Push a ship out of a sphere; returns what shove does (-1 if it wasn't touching). */
-  function pushOut(ship, center, radius) {
+  /** Push a ship out of a sphere, one flying at `velocity` if given; returns what shove does (-1 if it wasn't touching). */
+  function pushOut(ship, center, radius, velocity = null) {
     const f = ship.flight;
     _n.copy(f.position).sub(center);
     const d = _n.length();
@@ -8768,7 +8781,11 @@ export function createSim({
     if (d >= minD) return -1;
     if (d < 1e-6) forwardOf(f.quaternion, _n).negate();
     else _n.divideScalar(d);
-    return shove(ship, minD - d);
+    if (!velocity) return shove(ship, minD - d);
+    f.velocity.sub(velocity); // they meet as fast as they close
+    const impact = shove(ship, minD - d);
+    f.velocity.add(velocity);
+    return impact;
   }
 
   /**
@@ -9030,7 +9047,7 @@ export function createSim({
       }
       _near.length = 0;
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
-      for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
+      for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius, a.velocity));
       if (boss?.hull && bodily(boss)) pushOutOfHull(ship, boss);
       if (boss) for (const b of boss.parts) if (b.alive && b.hull) pushOutOfHull(ship, b); // a ringfort's rings, a prism's shards
       for (const cap of sim.solidHulls) pushOutOfHull(ship, cap); // a crash as into rock
