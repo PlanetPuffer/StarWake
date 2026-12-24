@@ -1013,7 +1013,7 @@ function debugBattle() {
 function debugSurface() {
   if (!sim.player.alive) return;
   const biome = sim.terrain ? nextBiome(sim.terrain.plan.biome, run.sector) : null;
-  run = foldLeg({ ...run, planet: true, snared: false }, sim, 'surface');
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, sim, 'surface');
   buildSector({ biome });
 }
 
@@ -1045,6 +1045,18 @@ function debugTwist() {
   run = restartSector(run, { twist: order[(order.indexOf(run.twist) + 1) % order.length] });
   buildSector();
   if (!run.twist) hud.debug('NO TWIST');
+}
+
+/**
+ * Debug: this sector again from its space leg, as the run entered it, as an ordinary solo sector with a dead ship adrift
+ * in it (see src/sim/deadship.js), no boss and no twist; or, from one, without it; says which. Once the ship is
+ * destroyed it does nothing (see debugRebuild).
+ */
+function debugDeadShip() {
+  if (!sim.player.alive) return;
+  run = restartSector(run, run.deadShip ? {} : { deadShip: true, boss: null, capital: null, battle: null, arena: ARENA_RADIUS, twist: null, planet: false, mix: SOLO });
+  buildSector();
+  hud.debug(run.deadShip ? 'DEAD SHIP' : 'NO DEAD SHIP');
 }
 
 /**
@@ -1187,6 +1199,7 @@ const DEBUG_COMMANDS = {
   raid: debugCapitalRaid,
   battle: debugBattle,
   objective: debugObjective,
+  deadShip: debugDeadShip,
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),

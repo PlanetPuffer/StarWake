@@ -321,3 +321,11 @@ export function planSector(seed, environment = null, { descent = false, sector =
 
   return { seed, environment: env, arena, shape, material, asteroids, wrecks, planets, star, nebula, fog, clouds, satellites, descent: descentIndex };
 }
+
+/** A sector's `plan` with only the rocks, derelicts and hulks `kept({ pos, radius })` keeps: a hulk goes whole. */
+export const thinned = (plan, kept) => ({
+  ...plan,
+  asteroids: plan.asteroids.filter(kept),
+  satellites: plan.satellites.filter(kept),
+  wrecks: plan.wrecks.filter((w) => hulkSpheres([w]).every(kept)),
+});

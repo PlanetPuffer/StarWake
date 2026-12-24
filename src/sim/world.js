@@ -19,6 +19,7 @@ import { addSideCounts, isEncounter } from './encounters.js';
 import { bossParts, hostsParts, mountOn, trailLength } from './bossparts.js';
 import { CLAW_HULL, clearField, createSnare, lighten, snapClaw, survivorsOf, tearPoint } from './snare.js';
 import { SNARE_MOUNTS } from '../gen/snareplan.js';
+import { FIELD_ROOM, clearRound, layDeadShip } from './deadship.js';
 import { BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from './bosspay.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
@@ -729,7 +730,8 @@ export function createSim({
     descent: sector?.planet === true, sector: sector?.number ?? 0, salvage: sector?.twist === 'salvage', arena: sector?.arena,
     alien: alienWorld(sector?.territory ?? null, ship.side),
   });
-  const plan = trapped ? clearField(planned0) : planned0;
+  const deadShip = sector?.deadShip ? layDeadShip(seed, planned0) : null; // a dead ship adrift in it (see deadship.js)
+  const plan = trapped ? clearField(planned0) : deadShip ? clearRound(planned0, deadShip) : planned0;
   const stage = sector?.stage ?? null; // the leg of a planet sector, or null
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
   // ground as it is (round the start at the centre); then the ground with their pads levelled.
@@ -1169,8 +1171,9 @@ export function createSim({
     capitalWrecks: [],  // the sections of a capital broken up (see capitalbreak.js), solid as its hull while they last
     finisher: null,     // a capital's finisher once open, a raid's or a fleet battle's (see finisher.js)
     snare: null,        // a jump trap's Snare (see snare.js), with its joints `parts` and its claws `broken`, or null
+    deadShip,           // a dead ship adrift in the sector (see deadship.js), or null
     firstWave,          // the wave the sector opens at: 1 after a jump trap, else 0
-    solidHulls: [],     // what ships are pushed out of, shots stop on and NPCs steer round as hulls: the capitals arrived, the solid sections
+    solidHulls: [],     // what ships are pushed out of, shots stop on and NPCs steer round as hulls: the capitals arrived, the solid sections, the Snare, the dead ship
     landings: 0,        // the times the player has landed on one in this sector (see landing.js), which its price climbs by
     leftAboard: {},     // `{ [ship id]: hull }`: the ships left aboard a capital in this sector, as they were left (see changeShip)
     difficulty: sector ? difficulty(curve) : NO_SCALING,
@@ -1843,6 +1846,10 @@ export function createSim({
   else if (ground) placeGround(groundRng);
   if (terrain && !bare) placeHazards();
   if (terrain && !bare) placeProps();
+  if (deadShip) {
+    deadShip.id = nextId++;
+    sim.solidHulls.push(deadShip);
+  }
   if (!trapped) placeHostile();
   if (stage === 'orbit') enterOrbit();
   else if (straightDown) openStraightDown();
@@ -3830,6 +3837,7 @@ export function createSim({
     for (const cap of sim.capitals) if (!arriving(cap)) sim.solidHulls.push(cap);
     for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
     if (sim.snare) sim.solidHulls.push(sim.snare);
+    if (deadShip) sim.solidHulls.push(deadShip);
   }
 
   /** A broadside's shell passing you (see broadside.js) hurts you and throws you off its lane. */
@@ -4278,6 +4286,7 @@ export function createSim({
     if (_near.some((a) => a.alive && a.pos.distanceTo(p) < a.radius + size + 20)) return false;
     if (sim.domes.some((d) => d.up && d.center.distanceTo(p) < d.radius + size + 20)) return false; // nor under a dome
     if (sim.snare && hullGap(sim.snare, p) < size + 20) return false; // nor inside the Snare
+    if (deadShip && hullGap(deadShip, p) < size + FIELD_ROOM) return false; // nor in the dead ship
     if (terrain) return !outsideArena(p, 100 + size) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT + size;
     if (p.length() > plan.arena - 100 - size) return false;
     return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50 + size);
@@ -9958,7 +9967,7 @@ export function createSim({
   /**
    * How much room a gate at `p` has: the smallest margin by which it stays inside the boundary with room to spare,
    * clear of rocks, hulks (a wreck's too: they barely drift, see wreck.js HULK_DRAG), a standing moored enemy (a
-   * hostile satellite), every capital's hull and the sections of one broken up by GATE_CLEAR, and away from the
+   * hostile satellite), every capital's hull, the dead ship's and the sections of one broken up by GATE_CLEAR, and away from the
    * bodies' heat. A capital or a section is measured with as far as it may yet drift, so none drifts into the gate
    * after it opens: a capital downed spreads as it breaks up or drifts crippled (see capital.js capitalDrift), and a
    * section, tumbling, is the sphere of its reach (see capitalbreak.js sectionDrift). It fits where this is 0 or more.
@@ -9973,6 +9982,7 @@ export function createSim({
     obstacleGrid.query(p, reach, _near);
     for (const a of _near) if (a.alive) room = Math.min(room, a.pos.distanceTo(p) - a.radius - reach);
     for (const cap of sim.capitals) room = Math.min(room, hullGap(cap, p) - capitalDrift(cap) - reach);
+    if (deadShip) room = Math.min(room, hullGap(deadShip, p) - reach); // which puts it outside: no hall is that wide
     for (const s of sim.capitalWrecks) room = Math.min(room, s.flight.position.distanceTo(p) - s.radius - sectionDrift(s) - reach);
     for (const e of sim.enemies) {
       if (e.alive && ROLE_STATS[e.role].moored === true) room = Math.min(room, e.flight.position.distanceTo(p) - e.radius - reach);

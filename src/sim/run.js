@@ -25,6 +25,7 @@ import { foldMet } from './pilots.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
+import { DEAD_SHIPS_OUT, DEAD_SHIP_FROM, FIELD_ODDS, ODDS } from './deadship.js';
 
 /** Darts fly in packs of this many. */
 export const DART_PACK = 3;
@@ -809,6 +810,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     battle: null,  // this sector's fleet battle (see battle.js): `{ rival }`, the side whose capital yours fights, or null
     lastBattle: 0, // the last sector whose route offered a fleet battle (0: none), which the next is due by (see battleroute.js)
     snared: false, // this sector was reached through a jump trap (see snared), which pays as an ambush does
+    deadShip: false, // a dead ship is adrift in this sector (see deadShipAt)
     lastTrap: 0,   // the last sector with a jump trap (0: none), which the next waits on
     lastDuel: 0,   // the last squadron duel flown (its sector's number; 0: none), which the next waits on (see duel.js duelDue)
     battlesWon: {}, // fleet battles won and cleared, by the rival side beaten (see battlesWon)
@@ -853,7 +855,7 @@ const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) =>
  * The run back at the start of its sector, on its space leg, with `changes` (a twist, a seed: debug): what its legs
  * since banked (see foldLeg) is dropped, so a sector flown again counts once.
  */
-export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: 'space', carry: null, snared: false, ...changes });
+export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: 'space', carry: null, snared: false, deadShip: false, ...changes });
 
 /** A jump trap (the jump trap design) comes only from this sector… */
 export const TRAP_FROM = 4;
@@ -873,6 +875,18 @@ export function snared(run, card) {
   if (run.capital || run.battle || run.mix?.duel) return false;
   if (card.mix?.kind !== SOLO.kind || card.capital || card.battle || card.planet || card.twist === 'ambush' || bloomHeld(card.territory)) return false;
   return createRng(hashSeed(run.seed, 'trap', k)).chance(TRAP_ODDS);
+}
+
+/**
+ * Whether the sector `card` (one of routeCards(run)) names has a dead ship adrift in it (see deadship.js): from
+ * DEAD_SHIP_FROM, an ordinary solo sector with no boss, no planet and no Snare on the way, that no Bloom holds; then by
+ * its odds, on the run's own seed. None while `out` is off, the one switch for them all.
+ */
+export function deadShipAt(run, card, out = DEAD_SHIPS_OUT) {
+  const k = run.sector + 1;
+  if (!out || k < DEAD_SHIP_FROM || !isOrdinary(card) || card.mix?.kind !== SOLO.kind) return false;
+  if (card.boss || card.planet || bloomHeld(card.territory) || snared(run, card)) return false;
+  return createRng(hashSeed(run.seed, 'dead ship', k)).chance(environmentOf(card.sectorSeed) === 'wrecks' ? FIELD_ODDS : ODDS);
 }
 
 /**
@@ -921,6 +935,7 @@ export function advanceRun(run, sim, card) {
     leg: trap ? 'trap' : 'space',
     carry: null,
     snared: trap,
+    deadShip: deadShipAt(run, card),
     lastTrap: trap ? run.sector + 1 : run.lastTrap ?? 0,
     sector: run.sector + 1,
     curveLag: (run.curveLag ?? 0) + (run.battle ? 1 : 0), // a battle holds the curve (see curveAfter)
@@ -1038,6 +1053,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       capital: run.capital, battle: run.battle,
       planet: run.planet, stage: run.leg === 'trap' ? 'trap' : run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       ...(run.snared && run.leg !== 'trap' && { snared: true }), // its first wave met in the trap
+      ...(run.deadShip && { deadShip: true }),
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war) ?? (run.battle ? { cast: [], due: [], forced: false } : null), // a battle's rival squadron comes even with nobody left to fill it (see enemysquad.js)
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed).map((m) => trusting(m, run.war.met)),
