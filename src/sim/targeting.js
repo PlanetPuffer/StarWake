@@ -34,7 +34,10 @@ function domed(sim, e) {
   return false;
 }
 
-/** The rule that keeps `e` from being hurt now, or null: 'shield', 'door', 'shut' (a boss's part whose stage has not come), 'jammed' or 'domed'. */
+/**
+ * The rule that keeps `e` from being hurt now, or null: 'shield', 'door', 'shut' (a boss's part whose stage has not
+ * come), 'jammed' or 'domed'.
+ */
 export function closedBy(sim, e) {
   if (e.mount?.host.capital) {
     if (shielded(e)) return 'shield';
@@ -46,8 +49,8 @@ export function closedBy(sim, e) {
 }
 
 /**
- * Targetable (see ai.js; a capital's closed part and a boss's shut one are not) and not a jammed gear: what may be asked of a thing in the air,
- * which no dome holds (your wing's question, see wing.js).
+ * Targetable (see ai.js; a capital's closed part and a boss's shut one are not) and not a jammed gear: what may be
+ * asked of a thing in the air, which no dome holds (your wing's question, see wing.js).
  */
 export const sound = (e) => targetable(e) && !(e.jam > 0);
 
@@ -244,9 +247,9 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
       const seen = m.ok || (pointed === wasClosed && sim.time - m.seen < SIGHT_HOLD)
         || (rule === 'door' && facing(pointed, pos)); // its door is what stands before it, seen from its mouth's side
       // A ship in flight you hold is aimed at ahead of it, so a closed thing your aim crosses there never takes it; a
-      // held part gives way once your aim has rested.
+      // held part gives way once your aim has rested, and so does a boss's hull to a part shut into it.
       const holds = current !== null && current === was
-        && (fixed(current) ? sim.time - restSince < REST : currentAngle < TARGET_CONE * TARGET_SWITCH);
+        && (fixed(current) || rule === 'shut' ? sim.time - restSince < REST : currentAngle < TARGET_CONE * TARGET_SWITCH);
       if (rule !== null && seen && pointedAngle < currentAngle && !holds) [player.closed, player.why, current] = [pointed, rule, null];
       else if (!current && !seen && m.by !== null) [player.closed, player.why] = [pointed, m.by];
     }

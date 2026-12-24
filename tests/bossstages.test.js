@@ -146,18 +146,28 @@ for (const [role, kinds] of Object.entries(STAGED)) {
   });
 }
 
-test('a shut bay under your aim is not picked, and its bracket says SHUT', () => {
-  const { sim, second: [bay] } = staged('carrier');
-  const f = sim.player.flight;
-  run(sim, 0.5, () => {
-    f.position.copy(bay.flight.position).addScaledVector(bay.mount.up, 90);
+test('a shut bay your aim rests on is not picked and says SHUT; the hull you held gives way to it', () => {
+  const { sim, boss, second: [bay] } = staged('carrier');
+  const f = sim.player.flight, out = bay.mount.up.clone().add(new Vector3(0, 0.6, 0)).normalize(); // from over its flank
+  const point = (at, seconds) => run(sim, seconds, () => {
+    f.position.copy(bay.flight.position).addScaledVector(out, 150);
     f.velocity.set(0, 0, 0);
-    f.quaternion.setFromUnitVectors(FORWARD, bay.mount.up.clone().negate());
+    f.quaternion.setFromUnitVectors(FORWARD, at.clone().sub(f.position).normalize());
     return controls(sim);
   });
-  assert.notEqual(sim.player.target, bay);
-  if (sim.player.closed === bay) assert.equal(sim.player.why, 'shut');
-  assert.equal(closedWord('shut', bay), 'SHUT');
+  const beside = boss.flight.position.clone().lerp(bay.flight.position, -0.2);
+  point(beside, 0.5);
+  assert.equal(sim.player.target, boss, 'its hull, held');
+  point(bay.flight.position, 1);
+  assert.equal(sim.player.target, null);
+  assert.equal(sim.player.closed, bay);
+  assert.equal(closedWord(sim.player.why, bay), 'SHUT');
+  point(beside, 0.5);
+  assert.equal(sim.player.closed, null);
+  assert.ok(sim.player.target, 'looking away, something open again');
+  bringTo(sim, boss, 0.65);
+  point(bay.flight.position, 1);
+  assert.equal(sim.player.target, bay, 'open, it is picked');
 });
 
 test('every other boss is guarded by the same parts from first to last, and armoured before its shield', () => {

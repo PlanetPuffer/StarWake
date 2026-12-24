@@ -404,6 +404,8 @@ two squares hovering over the deck; all were redrawn. It still could not tell fr
   one form each today; their hull and `knee` are no longer in `ROLE_STATS`. A boss with no forms reads `ROLE_STATS`, as before.
 - **A stage is the phase of that number.** Who guards is asked in one place, `src/sim/stages.js`: `guardsNow(boss)`, `isGuarded(boss)`.
 - *(My call)* **A shot on a shut part lands on the hull**, as one on a gland lands on its plate, so nothing you fire is lost.
+- *(My call)* **The hull you hold gives way to a shut part your aim has rested on** for 0.25 s, as a held part does. Without it the
+  hull held the bracket and `SHUT` was hardly ever seen.
 - *(My call)* **Both ships' first mark moves from 60% to 65% now**, as §4 has it, since the stages hang on it.
 - *(My call, from the harness)* **The guards' hulls, and the Dreadnought's `knee`, are retuned to keep today's bands.** With today's numbers
   a stock ship took 93 to 98 s over the Dreadnought at sector 1 (90 allowed), and a full kit up to 64 s at sector 12 (60 allowed). Now a turret
