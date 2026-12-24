@@ -8,7 +8,7 @@ import { isStale, seededRandomSource } from '../../scripts/shot-lib.mjs';
 import { STAR_HEAT_RANGE, seedFor } from '../../src/gen/scene.js';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const SEED = 7, SECTOR = 9;
+export const SEED = 7, SECTOR = 9;
 
 /** Page code: sector `n` again with `changes` (no planet, twist or battle unless they say so), then `seconds` of play. */
 const SPACE = (environment, seconds, then = '') => `
