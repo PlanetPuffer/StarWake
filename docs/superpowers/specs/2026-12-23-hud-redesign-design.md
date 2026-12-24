@@ -226,23 +226,27 @@ The deck as drawn: `src/ui/deck.js` (DOM) over `src/ui/deckmodel.js` (pure), `te
 ### Step 2, arrows, labels and warnings (`hud-warnings`)
 
 `src/ui/panels.js` holds the panels' boxes and the rules for keeping off them; `tests/hudpanels.test.js` (pure) and
-`tests/hudpanelslayout.test.js` (Chrome: the real HUD over a real fleet battle, 36 ways to look, six window sizes, and no
+`tests/hudpanelslayout.test.js` (Chrome: the real HUD over a real fleet battle, 36 ways to look, seven window sizes, and no
 measuring over forty steady frames). `npm run shot -- hud-warnings` for pictures. Rulings made in the build:
 
 - **Measuring.** One `ResizeObserver` watches the window and every panel. The browser calls it after its own layout, so
   a box is read without making it lay anything out, and the next frame's arrows go by it. A line that a counting number
   widens by up to 4 px is not measured again. The deck's own measuring moved here; `markKeepOuts` and its estimates are gone.
-- **An arrow** comes in along its own line from the centre to 20 px off the panel, so it still points the right way. The
-  raid's arrows use the same rule, then stand apart as before.
+- **An arrow** comes in along its own line from the centre to 20 px off the panel, so it still points the right way. Where
+  that would bring it within 90 px of the centre (a short window, with the warnings, the kit notes and the deck one over
+  another), it stands on the nearest line to its own that has room. The raid's arrows use the same rule, then stand
+  apart as before.
 - **A label** goes over or under a panel, whichever is nearer, up to 48 px. Farther than that its mark is behind the panel
-  too, and the label is left off. An edge arrow's label always shows. The warnings count as a panel.
-- **Warnings** are one row in the order `LOCK`, missile or mine, `BROADSIDE`; what holds you (a tractor, a leech) takes the
-  next line, the timed notes the one under. `BROADSIDE` is filled, as in flight at you. They no longer blink, but for a
+  too, and the label is left off. An edge arrow's label always shows. The warnings count as a panel. The lines
+  under one ship keep off one another as well, and your target's own line may move up to 90 px, since the warnings stand
+  where your target is. The steer hint goes under the warnings while they are up; it is no panel itself.
+- **Warnings** are one row in the order `LOCK`, missile or mine, `BROADSIDE`; what holds you (a tractor, a leech) takes a
+  line of its own, the timed notes the one under. `BROADSIDE` is filled, as in flight at you. They no longer blink, but for a
   missile's last second, which has a white edge as well; that blink is half as fast as it was.
 - **Words** over the scene are 11 px at least, bold and outlined, by one rule. The blue and red ones wear the lifted
   shades of the chosen picture (the comms' names had that blue already). A docking or bombing ship's word now hides where
   a nearer ship's name covers it; its mark stays.
-- **With reduced motion** no mark, blip or warning blinks.
+- **With reduced motion** no mark, blip or warning blinks. The bars at the top still do, until step 3.
 - **The comms and the deck:** where the fullest deck (57 em) would reach under the left column, which is any window under
   102 em wide, everything over the radar stands above the deck's line, whatever kit you carry. The radar's key goes where
   that deck would cover it, in place of the fixed 1100 px.

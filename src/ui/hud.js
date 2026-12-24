@@ -21,7 +21,7 @@ import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs, spitTell } fr
 import { ITEMS } from '../sim/arsenal.js';
 import { overcharge } from '../sim/weapons.js';
 import { createDeck, restart } from './deck.js';
-import { LABEL_HIGH, LABEL_RISE, clearLine, createPanels, inward, meets } from './panels.js';
+import { LABEL_HIGH, LABEL_RISE, clearLine, createPanels, meets, standArrow } from './panels.js';
 import { MODULE_ICONS } from './deckmodel.js';
 import { SHIPS } from '../sim/progress.js';
 import { MAX_FLIGHT } from '../sim/sectormix.js';
@@ -132,11 +132,11 @@ const cursorSteers = ({ locked, lockPending }) => !locked && !lockPending;
 /** The hint while cursor steering waits for the cursor to come to the centre, or ''. */
 export const steerHint = (input) => (cursorSteers(input) && !input.steerArmed ? CENTRE_HINT : '');
 
-const HINT_UNDER = 84; // px: the steer hint stands at least this far under the centre, below the warnings…
-const HINT_GAP = 12;   // …and this far below the dead zone's ring
+const HINT_UNDER = 84; // px: the steer hint stands at least this far under the centre…
+const HINT_GAP = 12;   // …and this far below the dead zone's ring and the warnings
 
-/** Where the steer hint's top stands, in px from the top of a `width` × `height` window: clear of the ring. */
-export const steerHintTop = (width, height) => height / 2 + Math.max(HINT_UNDER, (STEER_DEAD_ZONE * Math.min(width, height)) / 2 + HINT_GAP);
+/** Where the steer hint's top stands, in px from the top of a `width` × `height` window: clear of the ring, and of the warnings while they are up (`warned`, their foot). */
+export const steerHintTop = (width, height, warned = 0) => Math.max(height / 2 + Math.max(HINT_UNDER, (STEER_DEAD_ZONE * Math.min(width, height)) / 2 + HINT_GAP), warned + HINT_GAP);
 
 /** Which steering marks show: the ring only while it calls the cursor in, the cursor's dot while the cursor steers. */
 export function steerMarks(input) {
@@ -376,6 +376,10 @@ const ACE_LABEL_Y = 28; // an ace's name sits this far under its marker (and its
 const UNDER_LABEL = 14; // what a named pilot is to you (pilotMarks `under`), this far under their name
 /** Every other mark's words stand this far under its middle. */
 const GATE_LABEL_Y = 26, PLANET_LABEL_Y = 28, TARGET_LABEL_Y = 23, JOB_LABEL_Y = 18, WAKE_LABEL_Y = 25, POD_LABEL_Y = 24;
+/** A line of a ship's own words, in height, as its next stands off it: just under UNDER_LABEL, so they stand as they always do where no panel is. */
+const OWN_LINE = 13;
+/** Your target's line moves this far off a panel at most, farther than a name: the warnings stand where your target is. */
+const TARGET_LINE_MOST = 90;
 /** The word under a fighter making for its bay. */
 const DOCKING = 'DOCKING';
 
@@ -930,6 +934,8 @@ const labelHigh = (m) => LABEL_HIGH + (m.sub ? SUB_LINE : 0);
 const ARROW_APART = 24;
 /** An arrow stands this far in from the window's edge. */
 const EDGE_INSET = 40;
+/** Where a raid's arrow stands (standArrow), as it is laid out. */
+const raidAt = {};
 
 /**
  * Lay the first `n` of `marks` out in a `width` × `height` window, clear of the boxes `keep` (see panels.js) and of one another. Each is `{ x, y,
@@ -944,12 +950,10 @@ export function layoutMarks(marks, n, width, height, keep) {
     const m = marks[i], w = labelWide(m), high = labelHigh(m);
     let x = m.x, y = m.y + m.half + 14, other = m.y - m.half - 8 - (high - LABEL_HIGH), step = RAID_STEP;
     if (!m.seen) {
-      const angle = Math.atan2(m.y - cy, m.x - cx), cos = Math.cos(angle), sin = Math.sin(angle);
-      const side = (cx - EDGE_INSET) / Math.abs(cos || 1e-6), end = (cy - EDGE_INSET) / Math.abs(sin || 1e-6);
-      const out = inward(keep, cx, cy, cos, sin, Math.min(side, end));
-      m.ax = cx + cos * out;
-      m.ay = cy + sin * out;
-      const upright = side < end; // bound for a side edge: it steps up or down to stand apart, else along
+      const angle = Math.atan2(m.y - cy, m.x - cx);
+      const { x: ox, y: oy, cos, sin, upright } = standArrow(keep, cx, cy, angle, EDGE_INSET, raidAt); // upright: it steps up or down to stand apart, else along
+      m.ax = ox;
+      m.ay = oy;
       const free = (ax, ay) => keep.every((r) => !meets(ax - 10, ay - 10, 20, 20, r))
         && marks.every((o, j) => j >= i || o.seen || Math.hypot(ax - o.ax, ay - o.ay) >= ARROW_APART);
       for (let k = 1; !free(m.ax, m.ay) && k <= RAID_TRIES; k++) {
@@ -1213,7 +1217,7 @@ export const GENERATOR_BLINK = 4;
 /** The descent planet marker's label: the distance to its atmosphere in whole units. */
 export const planetText = (distance) => `PLANET ${Math.round(distance)}`;
 
-/** Where edgeArrow last put an arrow, and the unit direction it points out from the screen centre (for a label beside it); `boxes`, the panels its arrows stand off. */
+/** Where edgeArrow last put an arrow, and the unit direction it stands in from the screen centre (for a label beside it); `boxes`, the panels its arrows stand off. */
 const edgeAt = { x: 0, y: 0, cos: 0, sin: 0, boxes: [] };
 
 /** Point `arrow` from the screen centre at screen point `s` (mirrored when behind), pinned inside the edge and off the panels. */
@@ -1221,11 +1225,7 @@ function edgeArrow(arrow, s, cx, cy) {
   let dx = s.x - cx, dy = s.y - cy;
   if (!s.inFront) { dx = -dx; dy = -dy; }
   const ang = Math.atan2(dy, dx);
-  const rx = cx - EDGE_INSET, ry = cy - EDGE_INSET;
-  edgeAt.cos = Math.cos(ang); edgeAt.sin = Math.sin(ang);
-  const edge = Math.min(rx / Math.abs(edgeAt.cos || 1e-6), ry / Math.abs(edgeAt.sin || 1e-6));
-  const k = inward(edgeAt.boxes, cx, cy, edgeAt.cos, edgeAt.sin, edge);
-  edgeAt.x = cx + edgeAt.cos * k; edgeAt.y = cy + edgeAt.sin * k;
+  standArrow(edgeAt.boxes, cx, cy, ang, EDGE_INSET, edgeAt);
   setAttr(arrow, 'transform', `translate(${edgeAt.x},${edgeAt.y}) rotate(${(ang * 180) / Math.PI + 90})`);
 }
 
@@ -1422,12 +1422,24 @@ export function createHud(root) {
     svg('path', { d: 'M-9 0A9 9 0 1 0 9 0A9 9 0 1 0 -9 0M-4 0H4M0 -4V4' }, mark);
     return { mark, label: svg('text', {}, mark) };
   });
+  // The names over ships (and the words under the ships at work) drawn this frame, for declutter: each its text element,
+  // screen box, distance from you, and the enemy ship it is over.
+  const names = [], around = [];
+  /** What a line under `ship`'s mark stands off: the panels, and what is already said there. */
+  const boxesFor = (ship) => {
+    around.length = 0;
+    for (const { ship: of, box } of names) if (ship && of === ship) around.push({ x: box.x - box.w / 2, y: box.y - LABEL_RISE, w: box.w, h: OWN_LINE });
+    if (around.length === 0) return panels.boxes;
+    for (const b of panels.boxes) around.push(b);
+    return around;
+  };
   /**
    * Stand the line `label`, saying `words`, `base` under its mark at (`x`, `y`), or over or under a panel that is there
-   * (see panels.js). Returns its baseline in the window, or null where its mark is behind the panel: it is to be hidden.
+   * (see panels.js), clear of what is already said of its `ship`. Returns its baseline in the window, or null where its
+   * mark is behind the panel: it is to be hidden.
    */
-  const standLine = (label, words, x, y, base) => {
-    const at = clearLine(panels.boxes, x, y + base, wideOf(words), panels.height);
+  const standLine = (label, words, x, y, base, ship = null) => {
+    const at = clearLine(boxesFor(ship), x, y + base, wideOf(words), panels.height);
     if (at !== null) setAttr(label, 'y', at === y + base ? base : at - y); // where it always stands but for a panel: written once
     return at;
   };
@@ -1437,18 +1449,17 @@ export function createHud(root) {
     label.style.display = at === null ? 'none' : '';
     return at;
   };
-  // The names over ships (and the words under the ships at work) drawn this frame, for declutter: each its text element,
-  // screen box and distance from you.
-  const names = [];
-  const named = (label, words, x, y, base, distance) => {
-    const at = standLine(label, words, x, y, base);
+  /** The same, for a name put up for declutter; whether there was a place for it. */
+  const named = (label, words, x, y, base, distance, ship = null) => {
+    const at = standLine(label, words, x, y, base, ship);
     if (at === null) label.style.display = 'none';
-    else names.push({ label, box: labelBox(words, x, at), distance });
+    else names.push({ label, box: labelBox(words, x, at), distance, ship });
+    return at !== null;
   };
-  /** An enemy's name under its marker, `distance` from you: dimmed far (labelAlpha), and put up for declutter. */
-  const foeName = (label, words, x, y, base, distance) => {
+  /** The name of the enemy `ship` under its marker, `distance` from you: dimmed far (labelAlpha), and put up for declutter. */
+  const foeName = (label, words, x, y, base, distance, ship) => {
     label.style.opacity = labelAlpha(distance).toFixed(2);
-    named(label, words, x, y, base, distance);
+    return named(label, words, x, y, base, distance, ship);
   };
   // The objective ships (see objectiveShips), each one mark with its name and distance: in view a mark on the ship, out
   // of it an edge arrow at any range with the same label beside it. A courier's is a red ring with four ticks and a
@@ -1563,14 +1574,14 @@ export function createHud(root) {
   const deck = createDeck(root), noticeEl = deck.notice;
   const hintEl = el('div', 'steer-hint', root);
   // Under the sight, a row of small panels: LOCK (outlined), what is in flight at you (filled red: a missile or a mine,
-  // a broadside), then what holds you and the launch, and under the row the timed notes.
+  // a broadside); under it what holds you, the launch and the timed notes, a line each.
   const warnings = el('div', 'warnings', root), warnRow = el('div', 'warn-row', warnings);
   const lockWarnEl = el('div', 'warn lock-warn', warnRow);
   const missileWarnEl = el('div', 'warn flying missile-warn', warnRow);
   const broadsideWarnEl = el('div', 'warn flying broadside-warn', warnRow);
-  const tractorWarnEl = el('div', 'warn hold-warn', warnRow);
-  const latchWarnEl = el('div', 'warn hold-warn', warnRow);
-  const launchWarnEl = el('div', 'warn calm launch-warn', warnRow);
+  const tractorWarnEl = el('div', 'warn hold-warn', warnings);
+  const latchWarnEl = el('div', 'warn hold-warn', warnings);
+  const launchWarnEl = el('div', 'warn calm launch-warn', warnings);
   const noteWarns = el('div', 'reticle-notes', warnings); // shields down, a dome's first hit, a refusal
   const cloakTint = el('div', 'cloak-tint', root);
   const scanRing = el('div', 'scan-ring', root); // a scanner pulse's sweep, replayed on each use
@@ -1710,8 +1721,8 @@ export function createHud(root) {
 
   // Everything an arrow or a label must not lie on, measured as it changes size (see panels.js).
   const panels = createPanels(root, [
-    sector, phase, stepsEl, twist, callsEl, bayEl, battleEl, bossEl, board, foes, card, log, roster, ...radar.parts, deck.el, noticeEl, deck.kitNotes, warnings,
-  ], card);
+    sector, phase, stepsEl, twist, callsEl, bayEl, battleEl, bossEl, board, foes, card, log, roster, ...radar.parts, deck.el, deck.pips, noticeEl, deck.kitNotes, warnings,
+  ], { card, warnings });
 
   const w = new THREE.Vector3();
   const rel = new THREE.Vector3();
@@ -1882,7 +1893,7 @@ export function createHud(root) {
       const hint = steerHint(input);
       setText(hintEl, hint);
       hintEl.classList.toggle('show', hint !== '');
-      hintEl.style.top = `${steerHintTop(width, height)}px`;
+      hintEl.style.top = `${steerHintTop(width, height, panels.warnings ? panels.warnings.y + panels.warnings.h : 0)}px`;
       const dz = STEER_DEAD_ZONE * Math.min(width, height) / 2;
       setAttr(deadZone, 'cx', cx); setAttr(deadZone, 'cy', cy); setAttr(deadZone, 'r', dz);
       deadZone.style.display = marks.ring ? '' : 'none';
@@ -2001,7 +2012,7 @@ export function createHud(root) {
       });
 
       drawRaid(sim, raid, nextUp, view, camera, width, height);
-      ovarchMarks(sim, view, camera, width, height);
+      ovarchMarks(sim, view, camera, width, height, standLine);
 
       // A battle's ships on their jobs: each one's mark in view, or its arrow.
       const jobs = p.alive && battle ? jobMarks(sim) : NO_MARKS;
@@ -2042,7 +2053,7 @@ export function createHud(root) {
         setAttr(aceMark, 'transform', `translate(${as.x},${as.y})`);
         setText(aceLabel, aceName(ace, sim));
         tint(aceLabel, markOf(ace, sim));
-        foeName(aceLabel, aceLabel.textContent, as.x, as.y, ACE_LABEL_Y, view.poseOf(ace).position.distanceTo(me.position));
+        foeName(aceLabel, aceLabel.textContent, as.x, as.y, ACE_LABEL_Y, view.poseOf(ace).position.distanceTo(me.position), ace);
       } else if (ace) edgeArrow(aceArrow, as, cx, cy);
 
       // Each named pilot flying: their marker and callsign in view, an edge arrow out of it, at any range.
@@ -2058,10 +2069,10 @@ export function createHud(root) {
           setText(label, m.label);
           tint(label, markOf(m.ship, sim));
           const far = view.poseOf(m.ship).position.distanceTo(me.position);
-          foeName(label, m.label, ps.x, ps.y, ACE_LABEL_Y, far);
-          setText(under, m.under);
+          const placed = foeName(label, m.label, ps.x, ps.y, ACE_LABEL_Y, far, m.ship);
+          setText(under, placed ? m.under : ''); // nothing under a name that is left off
           tint(under, markOf(m.ship, sim));
-          if (m.under) foeName(under, m.under, ps.x, ps.y, ACE_LABEL_Y + UNDER_LABEL, far);
+          if (placed && m.under) foeName(under, m.under, ps.x, ps.y, ACE_LABEL_Y + UNDER_LABEL, far, m.ship);
         } else if (m) {
           edgeArrow(arrow, ps, cx, cy);
           arrow.classList.toggle('arrow-warned', m.ship === warned);
@@ -2076,7 +2087,7 @@ export function createHud(root) {
         setAttr(helpMark, 'transform', `translate(${hs.x},${hs.y})`);
         setText(helpLabel, on.label);
         tint(helpLabel, markOf(on.ship, sim));
-        foeName(helpLabel, on.label, hs.x, hs.y, ACE_LABEL_Y, view.poseOf(on.ship).position.distanceTo(me.position));
+        foeName(helpLabel, on.label, hs.x, hs.y, ACE_LABEL_Y, view.poseOf(on.ship).position.distanceTo(me.position), on.ship);
       } else if (on) edgeArrow(helpArrow, hs, cx, cy);
 
       // Each wingman: its chevron and callsign in view, its edge arrow out of view within ALLY_ARROW_RANGE.
@@ -2206,7 +2217,7 @@ export function createHud(root) {
         setText(plateText, shut ? closedWord(p.why, shut) : raidMarked.includes(target) ? '' : targetLine(target, sim));
         tint(plateText, markOf(held, sim));
         const under = s.y + Math.max(size / 2, held.ace || held.pilot ? ACE_LABEL_Y : 0) + (underMark(held, sim) ? UNDER_LABEL : 0) + 14; // under an ace's or a pilot's name
-        const line = clearLine(panels.boxes, s.x, under, wideOf(plateText.textContent), height);
+        const line = clearLine(boxesFor(held), s.x, under, wideOf(plateText.textContent), height, TARGET_LINE_MOST);
         plateText.style.display = line === null ? 'none' : '';
         if (line !== null) { setAttr(plateText, 'x', s.x); setAttr(plateText, 'y', line); }
         // as the sim aims the guns

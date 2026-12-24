@@ -50,7 +50,43 @@ function stage() {
     camera.updateMatrixWorld(true);
     draw();
   };
+  /** Your target a named pilot too far to hurt, seen (`dx`, `dy`) px from the sight, locking you, `notes` timed notes up. */
+  globalThis.aimAt = (dx, dy, notes) => {
+    const foe = sim.enemies.find((e) => e.alive && !e.hidden);
+    foe.pilot ??= { callsign: 'VEX', tier: 'veteran', rival: false, id: 'vex' };
+    foe.ace = null;
+    const from = new G.Vector3(0, 0, 0);
+    camera.position.copy(foe.flight.position).add(from.set(0, 0, 900));
+    camera.rotation.set(0, 0, 0);
+    const px = (2 * 900 * Math.tan((35 * Math.PI) / 180)) / innerHeight;
+    camera.position.x -= dx * px;
+    camera.position.y += dy * px;
+    camera.updateMatrixWorld(true);
+    sim.player.flight.position.copy(foe.flight.position).add(from.set(0, 0, 900));
+    sim.player.target = foe;
+    for (let i = 0; i < notes; i++) hud.show({ reticle: { key: i ? 'charges' : 'shields', text: i ? 'NO CHARGES' : 'SHIELDS DOWN', seconds: 99 } });
+    hud.update(sim, view, camera, 60, 0, { locked: false, lockPending: false, lockFailed: false, lockWorked: true, cursor: { x: 0, y: 0 }, steerArmed: false }, { lock: { from: foe, t: 0.5 }, incoming });
+  };
   globalThis.frame = () => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+}
+
+/** In the page: the words of the ship you aim at that lie on one another, on its bracket's middle or on a warning, and a steer hint on the warnings, with it at many places about the sight. */
+async function muddles() {
+  const box = (e) => { const { left, top, right, bottom } = e.getBoundingClientRect(); return { left, top, right, bottom }; };
+  const on = (a, b) => a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 2 && a.bottom > b.top + 2; // the boxes hold a line's empty top and foot
+  const up = (q) => [...document.querySelectorAll(q)].filter((e) => e.textContent && e.getClientRects().length > 0);
+  const out = [];
+  let lines = 0;
+  for (let notes = 0; notes <= 2; notes++) for (let dy = -60; dy <= 90; dy += 10) {
+    aimAt(0, dy, notes);
+    await frame();
+    aimAt(0, dy, notes);
+    const words = up('.pilot-mark text, .target-line'), warns = up('.warn'), hint = up('.steer-hint.show');
+    if (words.some((e) => e.classList.contains('target-line')) && words.length > 1) lines++;
+    words.forEach((e, i) => { for (const o of [...words.slice(i + 1), ...warns]) if (on(box(e), box(o))) out.push(`${e.textContent} on ${o.textContent} at ${dy}, ${notes} notes: ${JSON.stringify([box(e), box(o)])}`); });
+    for (const h of hint) for (const o of warns) if (on(box(h), box(o))) out.push(`the hint on ${o.textContent}`);
+  }
+  return { out, lines, hint: up('.steer-hint.show').length };
 }
 
 /** In the page: every arrow and word over the scene that lies on a panel, for `looks` ways to look. */
@@ -86,7 +122,7 @@ test('looking every way round a fleet battle, no arrow and no word over the scen
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
-    for (const [width, height] of [[1280, 720], [1728, 1117], [2560, 1440], [1280, 1024], [1600, 1200], [1024, 768]]) {
+    for (const [width, height] of [[1280, 720], [1728, 1117], [2560, 1440], [1280, 1024], [1600, 1200], [1024, 768], [1280, 620]]) {
       const at = `${width}x${height}`;
       await page.setViewportSize({ width, height });
       await page.setContent(template);
@@ -95,13 +131,16 @@ test('looking every way round a fleet battle, no arrow and no word over the scen
       const got = await page.evaluate(strays, 36);
       assert.ok(got.arrows > 200 && got.words > 60 && got.panels >= 12, `${at}: enough to go by: ${got.arrows} arrows, ${got.words} words, ${got.panels} panels`);
       assert.deepEqual(got.out, [], at);
+      const mud = await page.evaluate(muddles);
+      assert.ok(mud.lines > 20 && mud.hint === 1, `${at}: enough to go by: ${JSON.stringify(mud).slice(0, 300)}`);
+      assert.deepEqual(mud.out, [], `${at}: your target's words are clear of one another and of the warnings`);
       await t.test(`${at}: the warnings are a row of panels under the sight, clear of it, of the ship's deck and of one another`, async () => {
         const warns = await page.evaluate(() => {
-          for (const [q, words] of [['.lock-warn', 'LOCK'], ['.missile-warn', 'MISSILE ×12 11.4s'], ['.broadside-warn', 'BROADSIDE'], ['.hold-warn', 'TRACTOR LOCK · BOOST TO BREAK FREE']]) document.querySelector(q).textContent = words;
+          for (const [q, words] of [['.lock-warn', 'LOCK'], ['.missile-warn', 'MISSILE ×12 11.4s'], ['.broadside-warn', 'BROADSIDE'], ['.hold-warn', 'LEECHED']]) document.querySelector(q).textContent = words;
           return { deck: document.querySelector('.deck').getBoundingClientRect().top, boxes: [...document.querySelectorAll('.warn')].filter((e) => e.textContent).map((e) => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { words: e.textContent, left, right, top, bottom }; }) };
         });
         const [lock, missile, broadside, hold, note] = warns.boxes;
-        assert.equal(warns.boxes.length, 5);
+        assert.equal(warns.boxes.length, 6);
         assert.ok(lock.top === missile.top && missile.top === broadside.top, 'one row');
         assert.ok(hold.top > missile.bottom && note.top > hold.bottom, 'then what holds you, then the note');
         assert.ok(lock.top >= height / 2 + 24 && note.bottom < warns.deck, JSON.stringify(warns));

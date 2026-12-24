@@ -5,6 +5,9 @@
 
 /** An arrow's middle stands this far off a panel. */
 export const ARROW_GAP = 20;
+/** No arrow stands nearer the centre than this, where the warnings are: it turns along the panel instead, this much at a time. */
+export const ARROW_NEAREST = 90;
+const TURN = Math.PI / 36, TURNS = 18;
 /** A label's panels are this far off it, up or down… */
 const LABEL_GAP = 3;
 /** …and it moves at most this far: farther, its mark is behind the panel too, and it is left off. */
@@ -38,6 +41,28 @@ export function inward(boxes, cx, cy, cos, sin, k) {
   return k;
 }
 
+/**
+ * Where the arrow for something `angle` round from the centre (`cx`, `cy`) stands, written into `out`: `inset` in from the
+ * window's edge and off every one of `boxes`, on its own line, or on the nearest line to it with room where its own has
+ * none ARROW_NEAREST out. `x`, `y`; the unit direction it stands in, `cos`, `sin`; `upright`, whether a side edge is its own.
+ */
+export function standArrow(boxes, cx, cy, angle, inset, out) {
+  let best = -1;
+  for (let i = 0; i <= 2 * TURNS && best < ARROW_NEAREST; i++) {
+    const a = angle + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * TURN, cos = Math.cos(a), sin = Math.sin(a);
+    const side = (cx - inset) / Math.abs(cos || 1e-6), end = (cy - inset) / Math.abs(sin || 1e-6);
+    const k = inward(boxes, cx, cy, cos, sin, Math.min(side, end));
+    if (k <= best) continue;
+    best = k;
+    out.x = cx + cos * k;
+    out.y = cy + sin * k;
+    out.cos = cos;
+    out.sin = sin;
+    out.upright = side < end;
+  }
+  return out;
+}
+
 /** The first baseline from `y` on, going up (`way` -1) or down (1), at which a label `w` wide centred at `x` is on none of `boxes`. */
 function past(boxes, x, y, w, way) {
   for (let again = true; again;) {
@@ -67,11 +92,13 @@ export function clearLine(boxes, x, y, w, height, most = LABEL_MOST) {
 
 /**
  * The boxes of the elements `parts` in `root` (the HUD, as big as the window): `boxes`, one `{ x, y, w, h }` a part with
- * anything in it; `card`, the box of `card` (one of the parts) or null; `keep`, the boxes and the sight's; and the
- * window's `height`. All empty until the page is first laid out. The lists stay the same ones.
+ * anything in it; for each of `named` (parts by name) its box or null, under that name; `keep`, the boxes and the
+ * sight's; and the window's `height`. All empty until the page is first laid out. The lists stay the same ones.
  */
-export function createPanels(root, parts, card) {
-  const panels = { boxes: [], keep: [], card: null, height: 0 };
+export function createPanels(root, parts, named) {
+  const names = Object.keys(named);
+  const panels = { boxes: [], keep: [], height: 0 };
+  for (const name of names) panels[name] = null;
   if (!globalThis.ResizeObserver) return panels;
   const sizes = new Map(); // each as last measured
   const measure = (e) => {
@@ -83,13 +110,13 @@ export function createPanels(root, parts, card) {
     const all = measure(root);
     panels.height = all.height;
     panels.boxes.length = 0;
-    panels.card = null;
+    for (const name of names) panels[name] = null;
     for (const e of parts) {
       const r = measure(e);
       if (!(r.width > 0 && r.height > 0)) continue;
       const box = { x: r.left, y: r.top, w: r.width, h: r.height };
       panels.boxes.push(box);
-      if (e === card) panels.card = box;
+      for (const name of names) if (named[name] === e) panels[name] = box;
     }
     panels.keep.length = 0;
     panels.keep.push(...panels.boxes, { x: all.width / 2 - SIGHT.left, y: all.height / 2 - SIGHT.up, w: SIGHT.w, h: SIGHT.h });

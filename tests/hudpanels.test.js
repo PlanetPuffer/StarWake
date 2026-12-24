@@ -3,7 +3,7 @@
 // size, never per frame.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARROW_GAP, LABEL_MOST, clearLine, createPanels, inward, meets } from '../src/ui/panels.js';
+import { ARROW_GAP, ARROW_NEAREST, LABEL_MOST, clearLine, createPanels, inward, meets, standArrow } from '../src/ui/panels.js';
 
 const deck = { x: 284, y: 578, w: 712, h: 123 }, radar = { x: 19, y: 592, w: 110, h: 110 }, comms = { x: 19, y: 420, w: 262, h: 160 };
 const boxes = [deck, radar, comms];
@@ -23,6 +23,21 @@ test('an edge arrow steps inward off every panel, on its own line from the centr
   assert.ok(moved > 100 && moved < 600, `${moved} of 720 moved`);
   assert.equal(at(inward(boxes, 640, 360, 0, 1, 320), Math.PI / 2).y, 578 - ARROW_GAP, 'straight down: just over the deck');
   assert.equal(inward([], 640, 360, 0, 1, 320), 320);
+});
+
+test('an arrow with no room on its own line, the warnings over the kit notes over the deck, turns along them and never comes to the sight', () => {
+  // As measured at 1280x620 with two lines of warnings and two kit notes.
+  const low = [{ x: 284, y: 479, w: 712, h: 122 }, { x: 520, y: 424, w: 240, h: 50 }, { x: 540, y: 336, w: 200, h: 51 }], out = {};
+  assert.ok(inward(low, 640, 310, 0, 1, 270) < 10, 'on its line it would lie on the sight');
+  for (let i = 0; i < 720; i++) {
+    const a = (i / 720) * 2 * Math.PI;
+    standArrow(low, 640, 310, a, 40, out);
+    assert.ok(Math.hypot(out.x - 640, out.y - 310) >= ARROW_NEAREST, `${i}: ${JSON.stringify(out)}`);
+    for (const b of low) assert.ok(!inside(out, b, ARROW_GAP - 0.01), `${i}: clear of the panel at ${b.x},${b.y}`);
+    assert.ok(Math.cos(Math.atan2(out.sin, out.cos) - a) > 0.4, `${i}: still about the way it points`);
+  }
+  standArrow([], 640, 310, 0.3, 40, out);
+  assert.ok(Math.abs(Math.atan2(out.y - 310, out.x - 640) - 0.3) < 1e-9 && out.upright, 'on its own line where there is room');
 });
 
 test('a panel over the centre itself does not pull an arrow into it', () => {
@@ -56,7 +71,7 @@ function panelled(t) {
   let reads = 0;
   const el = (x, y, w, h) => ({ r: { x, y, w, h }, getBoundingClientRect() { reads++; return { left: this.r.x, top: this.r.y, width: this.r.w, height: this.r.h }; } });
   const root = el(0, 0, 1280, 720), a = el(284, 578, 712, 123), empty = el(19, 580, 0, 0), card = el(500, 100, 0, 0);
-  const panels = createPanels(root, [a, empty, card], card);
+  const panels = createPanels(root, [a, empty, card], { card });
   const fire = (...els) => made[0].fire(els.map((e) => ({ target: e, borderBoxSize: [{ inlineSize: e.r.w, blockSize: e.r.h }] })));
   return { panels, root, a, empty, card, fire, reads: () => reads, on: made[0].on };
 }
@@ -95,5 +110,5 @@ test('without a ResizeObserver there are no boxes and nothing fails', (t) => {
   const before = globalThis.ResizeObserver;
   t.after(() => { globalThis.ResizeObserver = before; });
   globalThis.ResizeObserver = undefined;
-  assert.deepEqual(createPanels({}, [], null).boxes, []);
+  assert.deepEqual(createPanels({}, [], {}).boxes, []);
 });

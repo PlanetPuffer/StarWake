@@ -172,8 +172,8 @@ export function createDeck(root) {
   }
 
   return {
-    /** The deck itself, and the two homes in the line over it: the lock notice's and the kit notes'. */
-    el: deck, notice, kitNotes,
+    /** The deck itself, the pips on its top edge, and the two homes in the line over it: the lock notice's and the kit notes'. */
+    el: deck, pips, notice, kitNotes,
     update(sim) {
       const p = sim.player;
       set(shield, p.dmg.shield, p.dmg.shieldMax, true);

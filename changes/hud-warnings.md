@@ -5,7 +5,7 @@
 - **Arrows and labels no longer lie on the panels.** An arrow at the edge steps in beside the panel in its way; a label
   goes over or under it.
 - **The smallest words over ships are larger, and all are outlined,** with the blue and the red lifted to read on black.
-- **Nothing on the flight display blinks if your system asks for less motion.**
+- **No mark, radar blip or warning blinks if your system asks for less motion.**
 
 ### Fixed
 
