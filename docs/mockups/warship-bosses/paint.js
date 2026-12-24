@@ -103,7 +103,7 @@ function patch(shader) {
         vec3 rib = abs(fract(vAt * vec3(0.12, 0.12, 0.09)) - 0.5);
         float frame = smoothstep(0.38, 0.41, max(rib.y, rib.z));
         paint = mix(paint, mix(vec3(0.006), vec3(0.13, 0.12, 0.115), frame), bare);
-        ember = max((1.0 - smoothstep(0.0, 1.1, abs(near + 4.4))) * smoothstep(0.42, 0.7, noise3(vAt * 0.4)), torn * smoothstep(0.3, 0.7, noise3(vAt * 0.35 + 3.0)));
+        ember = max((1.0 - smoothstep(0.0, 2.6, abs(near + 4.4))) * smoothstep(0.4, 0.8, noise3(vAt * 0.17)), torn * smoothstep(0.35, 0.8, noise3(vAt * 0.16 + 3.0)));
         ember += 0.35 * bare * (1.0 - frame) * smoothstep(0.55, 0.8, noise3(vAt * 0.12 + vec3(0.0, 0.0, uTime * 0.3)));
       }
       if (!gl_FrontFacing && uKeep.x > -900.0 || !gl_FrontFacing && uKeep.y < 900.0) paint = vec3(0.02, 0.018, 0.017) * (0.5 + noise3(vAt * 0.2));
@@ -113,7 +113,7 @@ function patch(shader) {
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vFinish.y, 0.6, worn * (1.0 - burnt));')
     .replace('#include <emissivemap_fragment>', `
       float facing = saturate(dot(normal, normalize(vViewPosition)));
-      totalEmissiveRadiance += vec3(1.5, 0.42, 0.06) * ember * (0.75 + 0.25 * sin(uTime * 3.0 + vAt.x * 0.2));
+      totalEmissiveRadiance += vec3(1.15, 0.3, 0.045) * ember * (0.75 + 0.25 * sin(uTime * 3.0 + vAt.x * 0.2));
       if (vGlow > 2.5) totalEmissiveRadiance += vColor * uWindow;
       else if (vGlow > 1.5) totalEmissiveRadiance += vColor * uLamp;
       else if (vGlow > 0.5) totalEmissiveRadiance += mix(vColor, vec3(1.0), 0.5 * vLit * vLit) * (0.04 + 0.96 * vLit * vLit) * uFire;

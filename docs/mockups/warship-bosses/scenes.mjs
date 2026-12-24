@@ -155,7 +155,7 @@ const stripped = scene('dreadnought-2-stripped', () => {
   w.hurt('dreadnought', [[44, 20, -38, 14], [44, 20, 16, 13], [30, -26, -90, 9], [32, -10, 40, 10]]);
   w.piece('dreadnought', 'slab11', [96, -34, -20], [0.5, 0.3, 0.9]); w.piece('dreadnought', 'slab12', [120, -70, 60], [1.1, 0.8, 0.3]); w.piece('dreadnought', 'slab10', [78, -6, -110], [0.2, -0.25, -0.5]);
   w.burn([{ key: 'dreadnought', wind: [0.15, 0.4, 1], k: 2.2, tongues: [[44, 24, -38, 24], [44, 24, 16, 24], [36, -10, 40, 14]], trails: [[44, 26, -36, 300], [44, 26, 18, 260]] }]);
-  [[0, -62], [0, -26], [0, 10]].forEach(([x, z], i) => { const from = [x, 40, z], top = [40 + i * 16, 128 + i * 12, z - 40]; w.line(from, top, 1.4, 0xffa050, 0.14); w.line([top[0] - 6, top[1] - 12, top[2] + 6], top, 2, 0xffd8a0, 0.9); });
+  [[0, -62], [0, -26], [0, 10]].forEach(([x, z], i) => { const from = [x, 40, z], top = [40 + i * 16, 128 + i * 12, z - 40]; w.line(from, top, 2.6, 0x9a9088, 0.06); w.line([top[0] - 6, top[1] - 12, top[2] + 6], top, 2, 0xffd8a0, 0.9); });
   w.you(me, look, 14);
   return w.seat({ me, look, fov: 64 });
 });

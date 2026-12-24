@@ -58,9 +58,16 @@ export function carrierHull(k, { form = 3, fore = true, bridge = 'shut' } = {}) 
   CARRIER.guns.forEach(([x, , z], i) => {
     if (!fore && z / 10 < BREAK) return;
     const live = i < CARRIER.forms[form].guns;
-    k.drum([x / 10, 0], [[-0.1, 0.2, 0.2, 'dark'], [0.9, 0.7, 0.7, 'dark'], [1.5, 1.24, 1.24, 'patch'], [2.12, 1.3, 1.3, 'patch'], [2.26, 1.28, 1.28, 'patch'], [2.26, 1.08, 1.08, 'dark'], [2.02, 1.06, 1.06, 'soot'], [2.02, 0.01, 0.01, 'soot']], { stand: [0, z / 10], seg: 18, both: false });
+    k.drum([x / 10, 0], [[0.55, 0.75, 0.75, 'body'], [1.05, 1.24, 1.24, 'body'], [1.5, 1.3, 1.3, 'patch'], [2.12, 1.3, 1.3, 'patch'], [2.26, 1.28, 1.28, 'patch'], [2.26, 1.08, 1.08, 'dark'], [2.02, 1.06, 1.06, 'soot'], [2.02, 0.01, 0.01, 'soot']], { stand: [0, z / 10], seg: 18, both: false });
     if (!live) k.drum([x / 10, 0], [[2.0, 1.02, 1.02, 'patch'], [2.3, 1.02, 1.02, 'patch'], [2.42, 0.7, 0.7, 'body'], [2.42, 0.01, 0.01, 'body']], { stand: [0, z / 10], seg: 14, both: false });
   });
+  // Each tub's foot: a housing built out from the hull's side under it, on two raked girders.
+  for (const [x, , z] of CARRIER.guns) {
+    if (!fore && z / 10 < BREAK) continue;
+    const s = Math.sign(x), Z = z / 10, X = x / 10;
+    k.box([2.3, 1.15, 2.0], [X - s * 0.95, 1.12, Z], { paint: 'body', both: false, nose: [0.9, 0.6], tail: [0.9, 0.6], cut: 0.14 });
+    for (const dz of [-0.62, 0.62]) k.rod([s * 2.9, -1.0, Z + dz], [X - s * 0.1, 0.75, Z + dz], 0.24, { r1: 0.2, seg: 6, paint: 'patch' });
+  }
   // The flank's sponsons: a housing at each bay, whether it has one or is plated over.
   CARRIER.bays.forEach(([x, y, z], i) => {
     const s = Math.sign(x), Z = z / 10, Y = y / 10;
@@ -122,8 +129,8 @@ function deck(k, fore) {
     for (const d of [-0.3, 0.3]) k.box([0.09, 0.12, 13.2], [x + d, DECK + 0.06, -14.2], { paint: 'metal', both: false, cut: 0 });
     k.box([0.14, 0.03, 13], [x, DECK + 0.065, -14.2], { paint: 'soot', both: false, cut: 0 });
     for (let z = -20.4; z < -8; z += 0.9) for (const d of [-0.56, 0.56]) lamp(k, [0.05, 0.04, 0.26], [x + d, DECK + 0.07, z]);
-    k.box([1.5, 0.95, 0.1], [x, DECK + 0.4, -6.7], { paint: 'metal', both: false, rot: [0.7, 0, 0], cut: 0.03 });
-    for (const d of [-0.5, 0, 0.5]) k.rod([x + d, DECK, -6.1], [x + d, DECK + 0.6, -6.55], 0.05, { seg: 5, paint: 'dark' });
+    k.box([1.5, 0.95, 0.1], [x, DECK + 0.26, -6.7], { paint: 'dark', both: false, rot: [0.95, 0, 0], cut: 0.03 });
+    for (const d of [-0.5, 0, 0.5]) k.rod([x + d, DECK, -6.1], [x + d, DECK + 0.4, -6.5], 0.05, { seg: 5, paint: 'dark' });
     k.box([1.7, 0.3, 0.5], [x, 1.8, -21.0], { paint: 'dark', both: false });
   }
   // Two lifts, one down with a craft on it, hazard-edged; craft parked and stores.
@@ -147,6 +154,7 @@ function tornDeck(k) {
     k.rod([x, 1.75, BREAK + 0.3], [x + 0.5 * (hash(i, 3) - 0.5), 1.75 + b, BREAK - l], 0.13, { r1: 0.05, seg: 5, paint: i % 3 ? 'dark' : 'metal' });
   }
   for (let i = 0; i < 7; i++) { const x = -3.7 + i * 1.2; k.box([0.95, 0.09, 0.9 + hash(i, 6)], [x, 1.8 - 0.25 * hash(i, 7), BREAK - 0.4], { paint: i % 2 ? 'patch' : 'body', both: false, rot: [0.5 * (hash(i, 8) - 0.7), 0.3 * (hash(i, 9) - 0.5), 0.3 * (hash(i, 5) - 0.5)] }); }
+  for (let z = -16.2, i = 0; z < BREAK - 0.4; z += 1.15, i++) k.box([4.5, 0.1, 1.02], [0, 1.72, z], { paint: ['metal', 'patch', 'body', 'patch'][i % 4], both: false, cut: 0.02 }); // its floor, laid bare
   // The fore end of the gallery stands roofless: frames, and what was in it.
   for (let z = -16; z < BREAK; z += 1.5) { k.rod([-2.4, 0.5, z], [-2.5, 1.2 + 0.8 * hash(z, 1), z - 0.3], 0.11, { seg: 5, paint: 'dark' }); k.rod([2.4, 0.5, z], [2.5, 1.1 + 0.9 * hash(z, 2), z + 0.2], 0.11, { seg: 5, paint: 'dark' }); }
 }
@@ -183,11 +191,11 @@ export function carrierBay(k, { open = false, dead = false } = {}) {
   for (const y of [H / 2 + 0.06, -H / 2 - 0.06]) k.box([W + 0.7, 0.34, 0.7], [0, y, -0.1], { paint: 'body', both: false, nose: [0.96, 0.7] });
   k.box([0.42, H + 0.4, 0.7], [W / 2 + 0.16, 0, -0.1], { paint: 'body', both: true, nose: [0.8, 0.96] });
   for (let i = 0; i < 9; i++) k.box([0.26, 0.12, 0.04], [-2.2 + i * 0.55, H / 2 + 0.07, -0.47], { paint: 'accent', both: false, cut: 0 });
-  k.box([W, H, 0.1], [0, 0, 0.42], { paint: 'soot', both: false, cut: 0 });
+  k.box([W, H, 0.1], [0, 0, 0.42], { paint: open ? 'metal' : 'soot', both: false, cut: 0 });
   if (open || dead) {
     for (const x of [-1.6, -0.55, 0.55, 1.6]) k.box([0.12, H, 0.3], [x, 0, 0.26], { paint: 'dark', both: false, cut: 0 });
     if (!dead) {
-      quads(k, [[[W / 2 - 0.1, -H / 2 + 0.7, 0.34], [-W / 2 + 0.1, -H / 2 + 0.7, 0.34], [-W / 2 + 0.1, H / 2 - 0.15, 0.34], [W / 2 - 0.1, H / 2 - 0.15, 0.34]]], 'vein');
+      quads(k, [[[W / 2 - 0.1, H / 2 - 0.75, 0.34], [-W / 2 + 0.1, H / 2 - 0.75, 0.34], [-W / 2 + 0.1, H / 2 - 0.15, 0.34], [W / 2 - 0.1, H / 2 - 0.15, 0.34]]], 'vein');
       for (let i = 0; i < 8; i++) lamp(k, [0.2, 0.08, 0.1], [-2 + (i * 4) / 7, -H / 2 + 0.2, -0.38]);
       parked(k, [-1.05, -H / 2 + 0.2, 0.0], 1.0, 0); parked(k, [1.05, -H / 2 + 0.2, 0.0], 1.0, 0);
     }

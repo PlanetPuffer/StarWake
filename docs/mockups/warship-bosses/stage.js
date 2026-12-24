@@ -155,9 +155,9 @@ function line(a, b, wide, color, k = 2) {
 }
 const beam = (a, b, wide, glow, core = 0xffffff) => { line(a, b, wide * 2.4, glow, 0.07); line(a, b, wide, glow, 0.3); line(a, b, wide * 0.35, core, 0.7); };
 /** A gun's bolt from `a` toward `b`, `t` of the way, `long` behind it. */
-function bolt(a, b, t, { long = 26, wide = 1.6, color = 0xffb060 } = {}) {
+function bolt(a, b, t, { long = 26, wide = 1.6, color = 0xffa040, core = 0xffb868 } = {}) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A).normalize(), p = A.lerp(B, t), q = p.clone().addScaledVector(d, -long);
-  line(q.toArray(), p.toArray(), wide * 2.2, color, 0.16); line(q.toArray(), p.toArray(), wide, 0xffe8c8, 0.8);
+  line(q.toArray(), p.toArray(), wide * 2, color, 0.1); line(q.toArray(), p.toArray(), wide * 0.7, core, 0.6);
 }
 
 /** The picture as the camera at `eye` sees it, looking at `look`, `fov` high: a JPEG. */

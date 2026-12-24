@@ -23,8 +23,9 @@ Before that: they should "feel like a proper boss that moves stately", and "Keep
 **Two things that are not as the brief had them**
 - **There were no approved new looks for these two to start from.** The enemy looks design leaves both alone, and no branch draws them.
   They are today's two shapes (a flat deck with an island; a long gun with a ship round it) redrawn in that design's language.
-- **"About 90 s" holds from sector 8 only** (question 1). No other boss's band moves. The band's top for these two goes from 60 to
-  80 s at sectors 4 to 7 and to 110 from 8; sectors 1 to 3 keep 30 to 60. A stock ship's 90 s at sector 1 and 150 later both hold.
+- **"About 90 s" holds from sector 8 only** (question 1). No other boss's band moves. For these two the band
+  of 30 to 60 s for a full kit stays at sectors 1 to 3, becomes 45 to 80 at 4 to 7, and 65 to 110 from 8. A stock ship's most, 90 s at
+  sector 1 and 150 later, holds.
 
 # 1. The two fights in short
 
@@ -45,7 +46,7 @@ spine. Last its prow falls open, and the great beam it hid sweeps across you: it
 
 | Long | You | Boss today | Cruiser | **These two** | Capital |
 |---|---|---|---|---|---|
-| Units | 12 | 135 to 160 | 320 to 330 | **420 and 425** | 880 to 900 |
+| Units | about 6 | 135 to 160 | 320 to 330 | **420 and 425** | 880 to 900 |
 
 *(Proposal)* Half a capital, and three to four times today. Picture `11-sizes.jpg`.
 
@@ -133,7 +134,7 @@ Damage is before the sector's growth; a bolt is 6. "Slower" is how much longer b
 | Deck guns, twin bolts | 1 | 0.9 s a gun; ×1.3 slower at 4 to 7, ×2 from 8 | 6 a bolt | Barrels follow you, a glow before each shot | Keep moving across them; fly low, where the far row cannot see you |
 | Strike off the deck | 1 | A pair every 9 s, at most 6 flying | Theirs | The deck lights run forward for 2 s, then two fighters roll | Shoot them on the catapults: they fly straight |
 | Strike from a bay | 2 | A pair every 6 s, at most 6 | Theirs | That bay brightens for 2 s | Hit the bay while it is lit |
-| Flak from the hull | all | 2.5, 2, 1.5 s by stage; ×1.3 and ×1.8 slower | 10 within 22 | Today's ring, 0.8 s ahead of the burst | Turn off the ring |
+| Flak from the hull | all | 2.5, 2, 1.5 s by stage; ×1.15 and ×1.35 slower | 10 within 22 | Today's ring, 0.8 s ahead of the burst | Turn off the ring |
 | Side flares | 1, 2 | 4 every 8 s, only within 250 | 15 each | Four bright flares climb off that side, 3 s | Shoot them, boost off, or stay out of 250 |
 | Mines from the keel, sector 4 on | 2, 3 | 3 every 14 s, only if you are under it | The game's mines | A hatch opens, the mines drop with their usual warning | Climb out from under, or shoot them |
 | Last reserve | 3 | At once, then every 6 s, at most 6, the first an elite | Theirs | Belly hatches light | Clear them, or ignore them for the bridge |
@@ -249,14 +250,34 @@ No new buttons, no step list. The Encounters entries are rewritten to match.
 
 | Sector | Carrier today | Carrier new | Dreadnought today | Dreadnought new |
 |---|---|---|---|---|
-| 1 | 35 to 46 / 42 / 63 | 34 to 47 / 40 / 80 | 34 to 43 / 40 / 69 | 34 to 46 / 44 / 67 |
+| 1 | 35 to 45 / 42 / 63 | 34 to 47 / 40 / 80 | 34 to 43 / 40 / 69 | 34 to 46 / 44 / 67 |
 | 4 | 38 to 46 / 44 / 81 | 54 to 75 / 67 / 106 | 36 to 44 / 42 / 81 | 51 to 72 / 64 / 89 |
 | 8 | 39 to 48 / 46 / 92 | 75 to 97 / 88 / 130 | 36 to 47 / 44 / 89 | 69 to 96 / 84 / 116 |
 | 12 | 39 to 49 / 48 / 97 | 76 to 106 / 89 / 134 | 37 to 48 / 46 / 80 | 71 to 99 / 85 / 120 |
 
-The least spread between kits is @SPREAD (at least 1.2 is asked).
+The spread between kits is 1.29 to 1.42 (at least 1.2 is asked).
 
-@DEADLY
+**How deadly.** A scripted pilot flies the whole fight on its own hull, and half of every hit lands, as if it dodged the rest. Fights won
+of three:
+
+| Sector | Carrier today, half upgraded / stock | New | Dreadnought today | New |
+|---|---|---|---|---|
+| 1 | 3 / 0 | 3 / 0 | 3 / 1 | 3 / 1 |
+| 4 | 3 / 0 | 3 / 0 | 3 / 1 | 3 / 0 |
+| 8 | 3 / 0 | 2 / 0 | 2 / 1 | 2 / 0 |
+| 12 | 3 / 0 | 2 / 0 | 1 / 0 | 0 / 0 |
+
+So a longer fight stays about as hard to win as today's; the Dreadnought from sector 4 is a little harder, and three fights each is few, so
+the build repeats it with more. The two full kits flown won all of theirs. Hull lost a minute by a pilot who never dodges / by an ace who does,
+the mean of the three stages:
+
+| Sector | Carrier today | New | Dreadnought today | New |
+|---|---|---|---|---|
+| 1 | 275 / 0 | 202 / 0 | 317 / 0 | 114 / 0 |
+| 8 | 411 / 0 | 314 / 0 | 522 / 0 | 258 / 0 |
+| 12 | 457 / 0 | 358 / 0 | 610 / 1 | 325 / 1 |
+
+Less a minute, because the fight is longer. The least that `carrierfight` and `dreadnoughtfight` ask still holds.
 
 **Cost.** The step takes the same time as today's bosses', within what the machine's noise allows: 0.06 to 0.08 ms a step in the middle of a
 fight at sector 12, 0.13 at its worst five seconds, where today's prism is 0.13. Frames, milliseconds, best of four on a busy machine,
@@ -273,8 +294,8 @@ fight at sector 12, 0.13 at its worst five seconds, where today's prism is 0.13.
   in any view.
 - About 57,000 more triangles than today's Carrier at most (the hull, all parts and doors), and as many draws (60 against 65).
 
-**Not measured or tried in the trial**: escorts, keel mines, the roll, the weak point's extra, riveted slabs, the break-up's harm.
-The first three add danger and the fourth shortens stage 3; the PR that builds each measures it. Nothing here has been played.
+**Not in the trial**: escorts, keel mines, the roll, the weak point's extra, the break-up's harm; and in it
+the last stage's missiles still fly. The first three add danger and the fourth shortens stage 3; the PR that builds each measures it. Nothing here has been played.
 
 # 12. The build
 
@@ -300,11 +321,12 @@ Seven PRs in this order; each keeps every test's band. Full tier but 6.
   makes the shared piece. The Arsenal, the Ghost and the Swarm can use PR 1's stages.
 
 **Tests**
-- `tests/bosstime.test.js`: the top of the band by role and sector: 60 s; for these two 80 at sectors 4 to 7 and 110 from 8. Stock limits,
-  the least of 30 s and the spread are not touched. Sector 8 joins what it flies.
+- `tests/bosstime.test.js`: for these two the band by sector: 30 to 60 s, 45 to 80 from 4, 65 to 110 from 8. Stock limits, the spread and
+  every other boss are not touched. Sectors 4 and 8 join what it flies for these two.
 - `tests/curve.test.js`, `tests/curvekit.js`: the terms of §10.
-- `carrierfight` and `dreadnoughtfight`: today's limits kept (a pilot who never dodges loses at least 150 and 40 a minute, an ace at
-  most 15 and 10), one row a form. The Dreadnought's ace learns the broadside's stop. New: a pilot who turns at the stop is missed by
+- `carrierfight` and `dreadnoughtfight`: today's limits on hull lost kept (a pilot who never dodges loses at least 150 and 40 a
+  minute, an ace at most 15 and 10), one row a form. The Dreadnought's tests of its beam read stage 3 only, and of its missiles stages 1
+  and 2, where each now is. Its ace learns the broadside's stop. New: a pilot who turns at the stop is missed by
   every shell, and one who holds the line is hit by most.
 - `carrier`, `carrierweapons`, `dreadnought`, `bosscourse`, `partsfit`, `bossparts`, `bossstaying`, `bosspresence`: rewritten where they
   state today's parts. New: a shut part takes nothing and is never picked; what is left at a mark goes and tears nothing; no more
@@ -321,4 +343,8 @@ them. `cost.mjs` times the frames, `trial.mjs` makes the trial of the fights. In
 mockup's; your ship, the fighters, the Meridian, the sky and the blasts are the game's. The blasts look a little square: that is the
 game's known square glow, which has its own fix coming.
 
-@BLIND
+A fresh reader, shown the pictures without words, told the two ships apart in all but the smallest pictures: one as an aircraft carrier in
+space, with a runway, lit side bays and a burning bridge; the other as a battleship with a hidden giant cannon in its bow. "They read as
+serious machines", and the view along the deck and the broadside were the best. It read the fights in the right order. It found the
+first drawings' gun mounts stuck on, the shells like lamp tubes, the bays too bright, the bare bow like a hole, the fires like lace and
+two squares hovering over the deck; all were redrawn. It still could not tell from the film alone that the falling wedges were the prow.

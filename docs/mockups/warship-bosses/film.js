@@ -12,7 +12,7 @@ function along(keys, t) {
 const once = {}; // what a shot has set up or let off already
 const at = (key, due, fn) => { if (due && !once[key]) { once[key] = true; fn(); } };
 /** Your guns: a pair of bolts every tenth of a second from `me` to `mark`. */
-function fire(w, me, mark, t) { for (let k = 0; k < 4; k++) { const u = ((t * 2.2 + k / 4) % 1); for (const x of [-2.4, 2.4]) w.bolt([me[0] + x, me[1] - 0.6, me[2]], mark, u, { long: 12, wide: 0.5, color: 0x58f0e0 }); } }
+function fire(w, me, mark, t) { for (let k = 0; k < 4; k++) { const u = ((t * 2.2 + k / 4) % 1); for (const x of [-2.4, 2.4]) w.bolt([me[0] + x, me[1] - 0.6, me[2]], mark, u, { long: 9, wide: 0.42, color: 0x30c8c0, core: 0x58f0e0 }); } }
 /** Their guns: bolts from `gun` at `me`, one every `every` seconds. */
 function shots(w, gun, me, t, every = 0.45, o = {}) { const u = (t % every) / every; for (let k = 0; k < 2; k++) w.bolt(gun, [me[0] + 7 * Math.sin(k * 9 + Math.floor(t / every) * 5), me[1] + 5, me[2]], Math.min(1.05, (u + k) / 2), { long: 14, wide: 0.8, ...o }); }
 
@@ -89,7 +89,7 @@ const FILMS = {
       w.S.ships.dreadnought.quaternion.copy(w.S.turn).multiply(new w.THREE.Quaternion().setFromEuler(new w.THREE.Euler(0, 0, 0.34 * ease(clamp(t / 3.4)), 'YXZ')));
       const me = along([[0, 190, 60, -210], [1.6, 90, 104, -150], [3, 20, 92, -96], [4.4, -30, 78, -10]], t), look = along([[0, 10, 20, -30], [1.6, 0, 36, -20], [3, -6, 34, 10], [4.4, -10, 40, 90]], t);
       w.burn([{ key: 'dreadnought', wind: [0.15, 0.4, 1], k: 2.2, tongues: [[44, 24, -38, 24], [44, 24, 16, 24], [36, -10, 40, 14]], trails: [[44, 26, -36, 300], [44, 26, 18, 260]] }], t);
-      [-46, -16, 14].forEach((z, i) => { const s = t - 0.5 - i * 0.2; if (s > 0 && s < 2.2) { const h = 40 + 95 * s, x = 34 * s * s; w.line([x * 0.3, 40, z], [x, h, z - 12 * s], 1.3, 0xffa050, 0.12); w.line([x - 3, h - 10, z - 12 * s], [x, h, z - 12 * s], 2, 0xffd8a0, 0.9); } });
+      [-46, -16, 14].forEach((z, i) => { const s = t - 0.5 - i * 0.2; if (s > 0 && s < 2.2) { const h = 40 + 95 * s, x = 34 * s * s; w.line([x * 0.3, 40, z], [x, h, z - 12 * s], 2.2, 0x9a9088, 0.05); w.line([x - 3, h - 10, z - 12 * s], [x, h, z - 12 * s], 2, 0xffd8a0, 0.9); } });
       if (t > 1.6 && t < 3.6) fire(w, me, [-6, 38, -16], t);
       for (const [k, z] of [[2.2, -46], [2.9, -16], [3.6, 14]]) at(`d2${k}`, t > k, () => w.boom([-8, 40, z], 0.8));
       return { me, look, fov: 64 };
