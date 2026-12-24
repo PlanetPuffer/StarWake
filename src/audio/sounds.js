@@ -4,7 +4,8 @@
 //   dur     how long it lasts, or a function of its arguments
 //   gap     seconds at least between two of it, or a function of its first argument
 //   duck    what it turns down (mix.js DUCKS), for as long as it lasts or `hold` seconds: longer than its gap, so what
-//           gives way to a run of them does not pump; or a function `(mix, t, ...arguments)`
+//           gives way to a run of them does not pump; or a function of its arguments, `{ kind, wait, hold }` (`wait` seconds
+//           from its start) or null. One that turns others down is heard though its bus is full
 //   play    `(kit, t, out, ...arguments)` on the makers of kit.js
 // How loud each one is stands in sheet.js.
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
@@ -12,7 +13,7 @@ import { playHail } from './hail.js';
 
 const STEP = 1 / 60; // s; what comes of one shot in one step of the game is one sound, however many there were
 const between = (a, b) => (x) => a + (b - a) * x;
-const BIG = 20; // the radius of ship (a boss, a capital) whose end turns the rest down
+const BIG = 20; // the radius of ship (most bosses) whose end turns the rest down
 /** How long a blast lasts by its ship's radius: 2 s for a frigate's, and little more for the biggest. */
 const blastTime = (size) => (size <= 6 ? 0.5 + size * 0.25 : 2 + 0.6 * Math.log2(size / 6));
 
@@ -196,7 +197,7 @@ export const SOUNDS = Object.freeze({
     k.tone('sine', 80, 40, t, 0.2, 0.2, out);
     k.burst(t, 0.05, 0.08, 'highpass', 3500, 2000, out); } },
   /** A boom over a sub drop, with a crackle of debris in its tail; `size` the radius of what blew up. */
-  explosion: { bus: 'blasts', takes: 1, dur: blastTime, duck(mix, t, size) { if (size > BIG) mix.duck('big', t, 1.2); }, play(k, t, out, size) {
+  explosion: { bus: 'blasts', takes: 1, dur: blastTime, duck: (size) => (size > BIG ? { kind: 'big', wait: 0, hold: 1.2 } : null), play(k, t, out, size) {
     const dur = blastTime(size), loud = Math.min(1, 0.4 + size / 3);
     k.burst(t, dur, 0.35 * loud, 'lowpass', 1800, 160, out);
     k.tone('sine', 90, 32, t, 0.45, 0.4 * loud, out);
@@ -292,7 +293,7 @@ export const SOUNDS = Object.freeze({
    * capital ship's longer, deeper and heavier. `big` (a boss or a capital): the rest gives way as it lands.
    */
   arrival: { bus: 'ships', takes: 2, dur: (time = HYPERSPACE_TIME) => time + 0.35 * Math.sqrt(time / HYPERSPACE_TIME),
-    duck(mix, t, time = HYPERSPACE_TIME, big = false) { if (big) mix.duck('big', t + time * 0.6, 1.4); },
+    duck: (time = HYPERSPACE_TIME, big = false) => (big ? { kind: 'big', wait: time * 0.6, hold: 1.4 } : null),
     play(k, t, out, time = HYPERSPACE_TIME) {
       const heavy = time / HYPERSPACE_TIME;
       k.burst(t, time, 0.16, 'bandpass', 4200 / heavy, 260 / Math.sqrt(heavy), out);

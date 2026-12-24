@@ -12,7 +12,7 @@ const share = (v) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1);
  */
 export function mergeVolume(saved, muted) {
   if (saved === null || typeof saved !== 'object') return { ...FULL, off: muted !== false };
-  return { music: share(saved.music), effects: share(saved.effects), off: saved.off === true };
+  return { music: share(saved.music), effects: share(saved.effects), off: saved.off !== false };
 }
 
 const LOUDNESS = 2; // a gain is the slider's square, so its low half is not all loud

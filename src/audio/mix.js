@@ -98,7 +98,7 @@ export function createMix(ctx, destination) {
       send.gain.value = b.room;
       duck.connect(send).connect(room);
     }
-    buses[name] = { input, heard: b.level, duck: duck.gain, cap: b.cap, places: new Map(), playing: [], down: { to: 1, until: 0 } };
+    buses[name] = { input, heard: b.level, duck: duck.gain, cap: b.cap, places: new Map(), playing: [], downs: [], back: 0 };
   }
 
   /** The place of `bus` nearest to `side` and `near`, made the first time a sound comes from there. */
@@ -116,25 +116,52 @@ export function createMix(ctx, destination) {
     }
     return place;
   };
-  /** Sounds on `bus` at `t`; those over are unplugged, or the audio thread goes on asking them for their silence till they are collected. */
+  /** Sounds on `bus` at `t`; those over are to be unplugged. */
   const count = (bus, t) => {
     let n = 0;
     for (const sound of bus.playing) {
       if (sound.end > t) bus.playing[n++] = sound;
       else over.push(sound);
     }
-    bus.playing.length = n;
+    return (bus.playing.length = n);
+  };
+  /** Every sound that is over by `t` unplugged, or the audio thread goes on asking it for its silence till it is collected. */
+  const sweep = (t) => {
+    for (const bus of Object.values(buses)) count(bus, t);
     while (over.length > 0 && over[0].end + SPENT < t) over.shift().out.disconnect();
-    return n;
+  };
+  /** The quietest sound of `bus` that gives way, faded out; whether there was one. */
+  const makeRoom = (bus, t) => {
+    let least = null;
+    for (const sound of bus.playing) if (!sound.sure && !(sound.loud >= least?.loud)) least = sound;
+    if (!least) return false;
+    bus.playing.splice(bus.playing.indexOf(least), 1);
+    least.out.gain.setTargetAtTime(0, t, TURN);
+    over.push({ end: t, out: least.out });
+    return true;
+  };
+  /** Turn `bus` down, and up again, as its `downs` ask from `t` on, `at` being where it is turned to now: at each of their beginnings and ends, to the deepest there is then. */
+  const turn = (bus, t, at) => {
+    bus.duck.cancelScheduledValues(t);
+    const times = new Set([t]);
+    for (const { from, until } of bus.downs) times.add(Math.max(t, from)).add(until);
+    for (const time of [...times].sort((a, b) => a - b)) {
+      const live = bus.downs.filter(({ from, until }) => from <= time && time < until), to = Math.min(1, ...live.map((d) => d.to));
+      const ended = bus.downs.find(({ until }) => until === time);
+      if (ended) bus.back = ended.after;
+      if (to !== at) bus.duck.setTargetAtTime(to, time, to < at ? 0.02 : bus.back);
+      at = to;
+    }
   };
   return {
-    /** Where a sound of bus `name` plays, `dur` long from `t`, `level` loud (see sheet.js), or null when its bus is full or turned off. `near` 0 (out of hearing) to 1, `side` -1 (left) to 1. */
-    open(name, t, dur, { near = 1, side = 0, level = 1 } = {}) {
+    /** Where a sound of bus `name` plays, `dur` long from `t`, `level` loud (see sheet.js), or null when its bus is full or turned off; one that is `sure` takes the place of the quietest instead. `near` 0 (out of hearing) to 1, `side` -1 (left) to 1. */
+    open(name, t, dur, { near = 1, side = 0, level = 1, sure = false } = {}) {
       const bus = buses[name];
       if (near < 0.02 || (effects === 0 && name !== 'music')) return null;
-      if (count(bus, t) >= bus.cap + (near >= LOUD ? LOUD_SPARE : 0)) return null;
+      sweep(t);
+      if (bus.playing.length >= bus.cap + (near >= LOUD ? LOUD_SPARE : 0) && !(sure && makeRoom(bus, t))) return null;
       const g = ctx.createGain();
-      bus.playing.push({ end: t + dur, out: g });
+      bus.playing.push({ end: t + dur, out: g, loud: near * level, sure });
       const here = near >= 0.98 && Math.abs(side) < 0.05;
       g.gain.value = near * level * (here ? 1 : EVEN);
       g.connect(here ? bus.input : placeOf(bus, near, side));
@@ -142,26 +169,30 @@ export function createMix(ctx, destination) {
     },
     /** Turn down what gives way to `kind` (see DUCKS) from `t` for `dur`. */
     duck(kind, t, dur) {
-      const { after, ...turn } = DUCKS[kind];
-      for (const [name, share] of Object.entries(turn)) {
-        const { duck, down } = buses[name], live = down.until > t;
-        down.to = live ? Math.min(down.to, share) : share;
-        down.until = Math.max(live ? down.until : 0, t + dur);
-        duck.cancelScheduledValues(t);
-        duck.setTargetAtTime(down.to, t, 0.02);
-        duck.setTargetAtTime(1, down.until, after);
+      const { after, ...shares } = DUCKS[kind], now = ctx.currentTime;
+      for (const [name, to] of Object.entries(shares)) {
+        const bus = buses[name];
+        bus.downs = bus.downs.filter((d) => d.until >= now);
+        const at = Math.min(1, ...bus.downs.filter((d) => d.from < now).map((d) => d.to));
+        const same = bus.downs.find((d) => d.kind === kind && d.from <= t && t <= d.until);
+        if (same) same.until = Math.max(same.until, t + dur);
+        else bus.downs.push({ kind, to, after, from: t, until: t + dur });
+        turn(bus, now, at);
       }
     },
     /**
      * The player's volumes (gains, 0 to 1), and what is heard of the buses: all of them in `play`; in a menu the `dock`'s
-     * alone, or the `music`'s alone; or, with null, none.
+     * alone, or the `music`'s alone; or, with null, none. `atOnce`, waking: with no fade, or what was playing as it fell asleep is heard.
      */
-    hear(volume, what) {
+    hear(volume, what, atOnce = false) {
       effects = volume.effects;
       const open = { music: what === 'play' || what === 'music', dock: what === 'play' || what === 'dock' };
       for (const [name, bus] of Object.entries(buses)) {
         const to = (open[name] ?? what === 'play') ? BUSES[name].level * (name === 'music' ? volume.music : effects) : 0;
-        if (to !== bus.heard) bus.input.gain.setTargetAtTime(bus.heard = to, ctx.currentTime, TURN);
+        if (atOnce) {
+          bus.input.gain.cancelScheduledValues(0);
+          bus.input.gain.setValueAtTime(bus.heard = to, ctx.currentTime);
+        } else if (to !== bus.heard) bus.input.gain.setTargetAtTime(bus.heard = to, ctx.currentTime, TURN);
       }
     },
     /** Sounds playing at `t` on bus `name`, or over every bus but the music's. */

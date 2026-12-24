@@ -18,8 +18,8 @@ test('a saved volume is kept as it is, and mended where it is not one', () => {
   const kept = { music: 0.3, effects: 0.85, off: false };
   assert.deepEqual(mergeVolume(kept, true), kept);
   assert.deepEqual(mergeVolume({ ...kept, off: true }, false), { ...kept, off: true });
-  assert.deepEqual(mergeVolume({ music: 7, effects: -1 }), { music: 1, effects: 0, off: false });
-  assert.deepEqual(mergeVolume({ music: 'loud', effects: null }), FULL);
+  assert.deepEqual(mergeVolume({ music: 7, effects: -1, off: false }), { music: 1, effects: 0, off: false });
+  assert.deepEqual(mergeVolume({ music: 'loud', effects: null, off: 'no' }), { ...FULL, off: true });
 });
 
 test('off and on again comes back to the sliders as they were; from both at nothing, to both full', () => {

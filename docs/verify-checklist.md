@@ -1344,7 +1344,7 @@ Measured, not heard: nobody has listened to it. Two builds flying the same fight
 
 - [ ] Headphones, a dogfight: do you turn towards a shot by ear alone? Is anything too far to one side?
 - [ ] A fleet battle: is it clearer, or has it gone thin? Do you still feel in the middle of it?
-- [ ] A missile on you, a boss's tell, a capital breaking up: does the rest stepping back help, or do you hear it pump?
+- [ ] A missile on you, a boss's tell, a capital arriving, a boss breaking up: does the rest stepping back help, or do you hear it pump?
 - [ ] The two volumes on the pause screen (`Esc`): found at once? Does moving one tell you enough about how loud it now is?
 - [ ] Any one sound too loud or lost beside the others: its number is in `src/audio/sheet.js`.
 - [ ] Safari and Firefox: is there sound, does it stop on a hidden tab, and come back?

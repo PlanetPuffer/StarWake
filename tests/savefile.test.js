@@ -1,5 +1,6 @@
 // The save slots: the file format and its validation, name sanitising, the merge-checked load, the autosave guard
 // and the game's client. Nothing here touches a real browser or the network.
+import { VOLUME_KEY } from '../src/audio/volume.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SAVE_FORMAT, SAVE_VERSION, buildSave, checkSave, cleanName, describeSave, isSaveId, parseSave, readAll, slugify, writeAll } from '../src/platform/savefmt.js';
@@ -130,7 +131,7 @@ test('a load goes through the merge functions: junk and old saves repair to a va
   assert.ok(keys.loadouts.wayfarer);
   assert.equal(keys.quality, 'high');
   assert.equal(keys.frameRate, '60');
-  assert.deepEqual(keys.volume, { music: 1, effects: 1, off: false });
+  assert.deepEqual(keys.volume, { music: 1, effects: 1, off: true }, 'it starts silent');
   assert.equal(keys.lastRun, null);
   assert.equal('mystery' in keys, false);
   assert.ok(keys.tuning && typeof keys.tuning === 'object');
@@ -214,8 +215,8 @@ test('the client lists, reads (checked), writes, and survives a server that is g
 test('every key the game writes to storage survives a load (a new key must be added to sanitizeSave)', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  const written = new Set([...src.matchAll(/storage\.set\('(\w+)'/g)].map((m) => m[1]));
-  written.add('volume'); // written through VOLUME_KEY
+  const written = new Set([...src.matchAll(/storage\.set\((?:'(\w+)'|VOLUME_KEY)/g)].map((m) => m[1] ?? VOLUME_KEY));
+  assert.ok(written.has(VOLUME_KEY), 'the volume is not kept');
   const { keys } = sanitizeSave(buildSave('k', { progress: {} }, 1), 1);
   for (const k of written) assert.ok(k in keys, `storage key "${k}" is dropped by a Load`);
 });

@@ -40,6 +40,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
   let hidden = false;
   let menu = null; // what a menu is making heard, 'dock' (its own sounds) or 'music', until it has lingered
   let forget = NOOP; // cancels the timer that ends it
+  let awake = false; // whether the sound was, when last settled
   let music = null; // this sector's music, played again by a sound built mid-sector
   function start() {
     if (sound || silent(audio.volume) || typeof Ctx !== 'function') return;
@@ -56,8 +57,10 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
   function settle() {
     if (inPlay || menu) start();
     const heard = inPlay ? 'play' : menu;
-    sound?.hear(gainsOf(audio.volume), heard);
-    if (heard && !hidden) sound?.wake(audio.volume.music > 0 && heard !== 'dock');
+    const wakes = Boolean(sound && heard && !hidden);
+    sound?.hear(gainsOf(audio.volume), heard, wakes && !awake);
+    awake = wakes;
+    if (wakes) sound.wake(audio.volume.music > 0 && heard !== 'dock');
     else sound?.sleep();
   }
   /** Awake in a menu for `what`, `seconds` long, and a little after. */
@@ -94,6 +97,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
         menu = null;
         sound?.close();
         sound = null;
+        awake = false;
         return;
       }
       start(); // on the click that turned it on, as a browser wants
@@ -109,7 +113,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
   /** Sounds playing now on bus `bus` (mix.js), or on all of them: for the tests and the tools. */
   audio.playing = (bus) => sound?.playing(bus) ?? 0;
   for (const name of SETTERS) audio[name] = (a, b) => sound?.[name](a, b);
-  // Four arguments at most, passed as they are: no array a call, as the warnings are called every frame.
+  // Three arguments at most, passed as they are: no array a call, as the warnings are called every frame.
   for (const [name, recipe] of Object.entries(SOUNDS)) {
     audio[name] = (a, b, c) => {
       if (hidden) return;
@@ -349,11 +353,11 @@ function buildSound(ctx, every) {
       const apart = Math.max(gap, typeof recipe.gap === 'function' ? recipe.gap(a) : recipe.gap ?? 0);
       if (t - last[name] < apart) return;
       const bus = recipe.bus === 'yours' && place?.theirs ? 'guns' : recipe.bus, dur = lasts(recipe, a, b);
-      const out = mix.open(bus, t, dur, { near: place?.near, side: place?.side, level: SHEET[name] * (place?.level ?? 1) });
+      const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? dur } : null;
+      const out = mix.open(bus, t, dur, { near: place?.near, side: place?.side, level: SHEET[name] * (place?.level ?? 1), sure: duck !== null });
       if (!out) return;
       last[name] = t;
-      if (typeof recipe.duck === 'function') recipe.duck(mix, t, a, b);
-      else if (recipe.duck) mix.duck(recipe.duck, t, recipe.hold ?? dur);
+      if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold);
       recipe.play(kit, t, out, a, b);
     },
     setEngine(speed, boosting) {

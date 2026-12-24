@@ -229,6 +229,10 @@ keeps when any of it exists and runs, the band and the held sounds. The page pla
   pulses too. Boss and beam tells come from their side but at full loudness, and duck.
 - **Within 40 of you a sound slides to the middle**, so it does not leap across as it passes.
 - **A placed sound is raised 3 dB**, what a panner's middle takes off, so nothing jumps as it leaves the middle.
+- **On a full bus, a sound that others give way to still plays**: it takes the place of the quietest that does not, so no alarm or
+  boss's end is lost and the limit holds. Of two such moments at once the deeper turns the rest down, each for its own time.
+- **Enemy shots are held to their bus's limit**, not to one each 45 ms as before, and each differs a little in pitch (4%).
+- **A capital breaking up turns nothing down yet**: its events are silent until PR 2, which gives them their sound and their duck.
 - **What is not heard costs nothing**: a sound that is over is unplugged from its bus (left in, the audio thread asked every dead one
   for its silence, 14 ms of each second of battle), and a held sound (wind, burner, charge, carbine) runs only while heard.
 - **The room is four short delays in a ring**, not the convolver the page had: the same size, width and loudness by measure (99% of it

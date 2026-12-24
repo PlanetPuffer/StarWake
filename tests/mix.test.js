@@ -77,6 +77,8 @@ test('a sound that is over is unplugged once its last fade is out, and one still
   mix.open('guns', 1, 1);
   assert.equal(short.to.length, 0, 'the audio thread still asks it for its silence');
   assert.equal(long.to.length, 1);
+  mix.open('hits', 9, 1); // on whatever bus the next one is
+  assert.equal(long.to.length, 0);
 });
 
 test('each kind of moment turns down what gives way to it, and that comes back', () => {
@@ -91,11 +93,45 @@ test('each kind of moment turns down what gives way to it, and that comes back',
   }
 });
 
-test('of two at once the deeper wins, till the later ends', () => {
+/** Where bus `name` is being turned to at `t`: the last event begun by then. */
+const turnedTo = (mix, name, t) => turned(mix, name).events.filter((e) => e.at <= t).at(-1)?.v ?? 1;
+
+test('of two at once the deeper wins while it lasts, then the other for the rest of its own time', () => {
   const { mix } = mixed();
   mix.duck('alarm', 0, 1);
   mix.duck('warn', 0.5, 2);
-  assert.deepEqual(turned(mix, 'music').events.slice(-2).map(({ v, at }) => [v, at]), [[DUCKS.alarm.music, 0.5], [1, 2.5]]);
+  assert.deepEqual([0.6, 1.1, 2.4, 2.6].map((t) => turnedTo(mix, 'music', t)), [DUCKS.alarm.music, DUCKS.warn.music, DUCKS.warn.music, 1]);
+});
+
+test('an alarm is not held down by the warnings that come after it, however many', () => {
+  const { mix, ctx } = mixed();
+  mix.duck('alarm', 0, 1.2);
+  for (let t = 0; t < 20; t += 0.22) {
+    ctx.currentTime = t;
+    mix.duck('warn', t, 0.3);
+  }
+  assert.deepEqual([1, 1.5, 19, 21].map((t) => turnedTo(mix, 'guns', t)), [DUCKS.alarm.guns, DUCKS.warn.guns, DUCKS.warn.guns, 1]);
+  assert.deepEqual(turned(mix, 'guns').events.map(({ v, over }) => [v, over]), [[DUCKS.alarm.guns, 0.02], [DUCKS.warn.guns, DUCKS.alarm.after], [1, DUCKS.warn.after]], 'a run of them pumps');
+});
+
+test('what is to be turned down later is, whatever is before it', () => {
+  const { mix } = mixed();
+  mix.duck('big', 1.5, 1.4); // a capital on its way: its landing
+  mix.duck('warn', 0.1, 0.3);
+  assert.deepEqual([0.2, 1, 1.6, 3].map((t) => turnedTo(mix, 'guns', t)), [DUCKS.warn.guns, 1, DUCKS.big.guns, 1]);
+});
+
+test('on a full bus what others give way to takes the place of the quietest, never of its own kind', () => {
+  const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: ON, ...fakeTimer() });
+  audio.resume();
+  const far = { near: 0.3, side: 0.5, level: 1, theirs: true }, asked = (play) => { const n = fake.log.length; play(); return fake.log.length > n; };
+  for (let i = 0; i < 12; i++) audio.explosion(3 + i / 10, far);
+  assert.ok(!asked(() => audio.explosion(3, far)), 'the bus is not full');
+  assert.ok(asked(() => audio.explosion(66, { ...far, near: 0.4 })), 'a boss broke up in silence');
+  assert.equal(audio.playing('blasts'), BUSES.blasts.cap);
+  for (let i = 0; i < 12; i++) { fake.clock().currentTime += 0.02; audio.shellWarn({ near: 1, side: 0.5, level: 1, theirs: true }); }
+  for (const name of ['bossAlarm', 'shieldDown', 'siren']) assert.ok(asked(() => audio[name]()), `${name} was not heard`);
+  assert.ok(audio.playing('warn') <= BUSES.warn.cap + 2);
 });
 
 test('warnings never give way, and nothing turns up', () => {
@@ -118,6 +154,24 @@ test("each slider turns its own; a menu hears its own sounds or the music, never
   for (const name of Object.keys(BUSES)) assert.equal(at(name), 0, name);
   mix.hear({ music: 1, effects: 0 }, 'play');
   assert.equal(mix.open('yours', 0, 1), null, 'a sound was made with the effects off');
+});
+
+test('the fight is not heard for a moment as a menu wakes the sound: what it wakes to is set at once', () => {
+  const { mix } = mixed();
+  mix.hear({ music: 1, effects: 1 }, 'play');
+  mix.hear({ music: 1, effects: 1 }, null); // paused, and asleep before its fade is out
+  mix.hear({ music: 1, effects: 1 }, 'dock', true);
+  for (const name of Object.keys(BUSES)) assert.deepEqual(mix.bus(name).gain.events.map(({ kind, v }) => [kind, v]), [['set', name === 'dock' ? 1 : 0]], name);
+});
+
+test("the room's echo dies away: every pass round the ring is quieter, at every pitch", () => {
+  const { nodes } = mixed(), delays = nodes.filter((n) => n.kind === 'delay');
+  assert.ok(delays.length > 1);
+  for (const d of delays) {
+    const [dull] = d.to, [fade] = dull.to;
+    assert.ok(dull.Q.value <= -3 && fade.gain.value < 1, 'it would sing');
+    assert.ok(fade.to.some((n) => delays.includes(n)) && d.delayTime.value > 128 / 44100);
+  }
 });
 
 test("where a sound comes from follows the camera's right, and it does not leap across as it passes you", () => {

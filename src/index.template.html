@@ -1303,7 +1303,7 @@ body:has(.ro-details:not([hidden])) #btn-sound { display: none; } /* it would si
       <button type="button" id="btn-quality">Quality: High</button>
       <button type="button" id="btn-framerate">Frame rate: 60</button>
       <button type="button" id="btn-endrun">End run</button>
-      <div id="volume">
+      <div id="volume" role="group" aria-label="Volume">
         <label>Music <input type="range" name="music" min="0" max="100" step="5"></label>
         <label>Effects <input type="range" name="effects" min="0" max="100" step="5"></label>
       </div>
