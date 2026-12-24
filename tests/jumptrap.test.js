@@ -5,6 +5,8 @@ import { TRAP_FROM, TRAP_GAP, advanceRun, createRun, endRun, foldLeg, restartSec
 import { createSim } from '../src/sim/world.js';
 import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { bloomHeld } from '../src/sim/territory.js';
+import { ROLE_STATS } from '../src/sim/ai.js';
+import { CLAW_HULL } from '../src/sim/snare.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { DT, controls } from './simkit.js';
@@ -87,8 +89,7 @@ test('the trap flies the sector\'s first wave on you at once, round the Snare, w
   const after = simOf(next);
   assert.equal(after.snare, null);
   assert.equal(after.waveTotal, plain.waveTotal);
-  assert.deepEqual(groups(after.waves).slice(2), groups(plain.waves).slice(2));
-  assert.equal(groups(after.waves)[1], groups(plain.waves)[1] + groups(plain.waves)[0]);
+  assert.ok(groups(after.waves)[1] >= groups(plain.waves)[0], 'the survivors are in the second');
   for (let i = 0; after.phase === 'arrive'; i++) after.step(DT, controls(after));
   assert.equal(after.waveIndex, 1);
 });
@@ -114,4 +115,22 @@ test('a snared sector pays as an ambush more; dying or restarting it there banks
   assert.ok(paid.credits > plain.credits, `${paid.credits} over ${plain.credits}`);
   assert.equal(endRun(run, { ...done, cleared: false }, startingProgress(1)).summary.sector, run.sector);
   assert.equal(restartSector(run).snared, false);
+});
+
+test('the sector behind a trap leaves out ships as tough as the three claws, so it costs what any other does', () => {
+  const tough = (waves) => waves.reduce((n, w) => n + w.reduce((m, g) => m + g.count * (ROLE_STATS[g.role].hull + ROLE_STATS[g.role].shield), 0), 0);
+  let seen = 0;
+  for (let seed = 1; seed < 200; seed++) {
+    for (const { run } of flown(seed, 14)) {
+      if (run.leg !== 'trap') continue;
+      const next = { ...run, leg: 'space', carry: null };
+      const plain = simOf({ ...next, snared: false }), after = simOf(next);
+      assert.ok(tough(plain.waves) - tough(after.waves) >= 3 * CLAW_HULL, `run ${seed}, sector ${run.sector}: ${tough(plain.waves)} to ${tough(after.waves)}`);
+      assert.deepEqual(after.waves[0], plain.waves[0], 'the trap\'s own wave is untouched');
+      assert.ok(after.waves.every((w) => w.length > 0));
+      seen++;
+    }
+    if (seen >= 40) break;
+  }
+  assert.ok(seen >= 40);
 });

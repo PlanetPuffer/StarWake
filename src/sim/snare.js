@@ -8,6 +8,7 @@ import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { RAIDER_FINISH } from '../gen/palettes.js';
 import { hullOf } from './boss.js';
+import { ROLE_STATS } from './ai.js';
 
 /** How far ahead of you it lies as you drop in. */
 export const SNARE_AHEAD = 450;
@@ -71,4 +72,27 @@ export function survivorsOf(enemies, queue) {
     role: e.role, count: 1, side: e.side, elite: e.elite === true, ace: Boolean(e.ace), kit: e.kit?.plan ?? null, host: e.fusion ?? undefined,
   }));
   return [...flown, ...queue.filter((g) => g.count > 0).map(({ clump, flight, raid, ...g }) => ({ ...g }))];
+}
+
+/** What a ship of group `g` takes to kill, of its role's own hull and shield (before the sector's multiplier). */
+const toughness = (g) => ROLE_STATS[g.role].hull + ROLE_STATS[g.role].shield;
+/** A group a ship may be left out of: plain ships, none of them anyone in particular. */
+const spare = (g) => g.count > 0 && !g.elite && !g.ace && !g.lead && !g.finale && !g.raid && !g.flight && !g.kit;
+
+/**
+ * The waves of a sector reached through a jump trap: from wave `from`, ships as tough as the three claws left out, one at
+ * a time from whichever wave has the most to spare, its weakest. The claws' work so comes out of the sector's own, and
+ * the sector costs what any other does (the difficulty bands).
+ */
+export function lighten(waves, from) {
+  const out = waves.map((w) => w.map((g) => ({ ...g })));
+  const spares = (w) => w.filter(spare).reduce((n, g) => n + g.count, 0);
+  for (let left = 3 * CLAW_HULL; left > 0;) {
+    const wave = out.slice(from).sort((a, b) => spares(b) - spares(a))[0];
+    const g = wave.filter(spare).sort((a, b) => toughness(a) - toughness(b))[0];
+    if (!g) break;
+    g.count--;
+    left -= toughness(g);
+  }
+  return out.map((w) => w.filter((g) => g.count > 0));
 }

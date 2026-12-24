@@ -17,7 +17,7 @@ import { markHull, playerLook } from '../gen/playerlook.js';
 import { DRONE_RADIUS } from '../gen/droneplan.js';
 import { addSideCounts, isEncounter } from './encounters.js';
 import { bossParts, hostsParts, mountOn, trailLength } from './bossparts.js';
-import { CLAW_HULL, clearField, createSnare, snapClaw, survivorsOf, tearPoint } from './snare.js';
+import { CLAW_HULL, clearField, createSnare, lighten, snapClaw, survivorsOf, tearPoint } from './snare.js';
 import { SNARE_MOUNTS } from '../gen/snareplan.js';
 import { BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from './bosspay.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
@@ -961,7 +961,8 @@ export function createSim({
   const firstWave = sector?.snared ? 1 : 0;
   const flown = sector?.pilots && !terrain && !dueling && !trapped ? drawFlight(createRng(seed).fork('flight'), sector.number, planned.slice(firstWave), sector.pilots) : null;
   const flownWaves = flown && [...planned.slice(0, firstWave), ...flown.waves];
-  const waves = dueling ? [halfWave(planned[0])] : [...(flownWaves ?? planned)];
+  const whole = dueling ? [halfWave(planned[0])] : flownWaves ?? planned;
+  const waves = firstWave ? lighten(whole, firstWave) : [...whole];
   if (firstWave && sector.carry?.survivors?.length) waves[firstWave] = [...sector.carry.survivors, ...waves[firstWave]];
   // The enemies that fly at once: more in a squadron sector (more again with your squadron's mates flying) or a border,
   // and a place for each rival of a flight (the rival flights design, §6); in a fleet battle both fleets' (see fleetjobs.js FLEET_OUT_MOST).
