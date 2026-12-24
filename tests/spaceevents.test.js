@@ -116,6 +116,18 @@ test('about one run in four to sector 10 draws a flare, and as many a comet, who
   }
 });
 
+test('the debug key brings the kind the sector drew, else its environment\'s', () => {
+  const drew = eventful(12, { environment: 'belt' }).map((sim) => {
+    const { kind } = sim.space;
+    sim.phase = 'held';
+    sim.step(DT, controls(sim));
+    if (sim.callSpaceEvent()) assert.equal(sim.space.kind, kind);
+    return kind;
+  });
+  assert.ok(drew.includes('flare') && drew.includes('comet'));
+  assert.deepEqual([foretold(sector(1)), comet(1)].map((sim) => sim.space.kind), ['flare', 'comet']);
+});
+
 test('a boss waits for it to pass, and comes once it has', () => {
   const sim = sector(5, { boss: 'carrier', environment: 'belt' });
   sim.space = null;
@@ -123,15 +135,19 @@ test('a boss waits for it to pass, and comes once it has', () => {
   sim.step(DT, controls(sim));
   assert.equal(sim.callSpaceEvent(), true);
   sim.invincible = true;
-  sim.phase = 'boss';
-  sim.phaseTimer = 0;
-  held(sim, 5);
-  assert.equal(sim.boss, null);
+  sim.phase = 'wave'; // its last wave, all down
+  sim.waveIndex = sim.waveTotal - 1;
+  const told = (events) => events.some((e) => e.type === 'bossWarning');
+  assert.equal(told(held(sim, 10)), false);
+  let said = false;
   for (let t = 0; shows(sim.space); t++) {
-    assert.ok(t < 70);
-    held(sim, 1);
+    assert.ok(t < 140);
+    said = told(held(sim, DT * 30));
   }
-  held(sim, 1);
+  said ||= told(held(sim, 0.5));
+  assert.equal(said, true, 'said once it has passed');
+  assert.equal(sim.boss, null);
+  held(sim, 5);
   assert.equal(sim.boss?.role, 'carrier');
 });
 
@@ -342,11 +358,11 @@ test('over 30 seeds the flare takes under 2% of a full ship from a pilot who fig
 });
 
 /** The event's own part, with no world round it: a star 1,500 off, you at the middle, the `burned` ships and what is `said`. */
-function alone({ bodies = [], hulls = [], hand = 1, starAt = new Vector3(0, 0, -1500) } = {}) {
+function alone({ bodies = [], hulls = [], hulks = [], hand = 1, starAt = new Vector3(0, 0, -1500) } = {}) {
   const star = { kind: 'star', pos: starAt, radius: 200, harm: 500 }, burned = [], said = [];
   const flight = { position: new Vector3(), quaternion: new Quaternion() };
   const sim = { space: spaceEvent({ kind: 'flare', wave: 1, hand }), phase: 'wave', waveIndex: 1, player: { alive: true, landing: null, flight }, enemies: [], wing: [], freighters: [] };
-  const events = createSpaceEvents({ sim, star, bodies: [star, ...bodies], solids: (each) => hulls.forEach((h) => each(h.pos, h.radius, h.velocity)), rocks: [], plough() {}, burn: (s, share) => burned.push([s, share]), say: (t) => said.push(t) });
+  const events = createSpaceEvents({ sim, star, bodies: [star, ...bodies], solids: (each) => hulls.forEach((h) => each(h.pos, h.radius, h.velocity ?? new Vector3())), hulks, rocks: [], plough() {}, burn: (s, share) => burned.push([s, share]), say: (t) => said.push(t) });
   return { sim, e: sim.space, burned, said, run: (seconds) => { for (let i = 0; i < Math.round(seconds / DT); i++) events.step(DT); } };
 }
 
@@ -371,6 +387,9 @@ test('it waits while you land, are too near the star for a course beside you, or
   const other = alone({ hulls: [hull] });
   other.run(6.1);
   assert.equal(Math.sign(other.e.dir.x), -Math.sign(free.e.dir.x));
+  const wreck = alone({ hulks: [hull] });
+  wreck.run(6.1);
+  assert.deepEqual(wreck.e.dir, free.e.dir, 'fire crosses a dead wreck');
   const shut = alone({ hulls: [hull, { pos: mid.clone().setX(-mid.x), radius: 50 }] });
   shut.run(20);
   assert.deepEqual([shut.e.phase, shut.said.length], ['idle', 0]);
@@ -605,8 +624,8 @@ test('its line, once, names the side it passes on; it never burns, and a flare n
 const OFF = new Vector3(0, 3000, 0); // a star well out of a comet's way
 
 test('with something in its way beside you it comes at a slant, else on your other side; with no room at all it does not come', () => {
-  const round = (hulls) => {
-    const s = alone({ hulls, starAt: OFF });
+  const round = (hulls, hulks = []) => {
+    const s = alone({ hulls, hulks, starAt: OFF });
     Object.assign(s.sim, { plan: { arena: 1600 }, space: spaceEvent({ kind: 'comet', wave: 1, hand: 1, climb: 0 }) });
     s.run(6.1);
     return s;
@@ -617,6 +636,7 @@ test('with something in its way beside you it comes at a slant, else on your oth
   assert.ok(free.sim.space.dir.distanceTo(new Vector3(0, 0, -1)) < 1e-9, 'towards you');
   const slanted = round([{ pos: new Vector3(230, 0, 600), radius: 30 }]);
   assert.equal(words(slanted), 'right side');
+  assert.ok(round([], [{ pos: new Vector3(230, 0, 600), radius: 30 }]).sim.space.dir.z > -0.99, 'clear of a wreck too');
   assert.ok(slanted.sim.space.dir.z > -0.99);
   assert.equal(words(round([{ pos: new Vector3(260, 0, 0), radius: 200 }])), 'left side');
   assert.equal(round([{ pos: new Vector3(), radius: 460 }]).said.length, 0);

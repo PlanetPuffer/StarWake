@@ -118,11 +118,12 @@ export function sideWord(flight, at) {
 
 /**
  * The event's life in the world. `star` (`{ pos, radius }`) and `bodies` are the sector's; `solids(each)` calls
- * `each(center, extent, velocity)` for every solid that stands here (capital ships, under way, and derelict hulks); `burn(ship, share)` takes a
+ * `each(center, extent, velocity)` for every solid of the capital ships here, under way; `hulks` are the derelicts'
+ * (`{ pos, radius }`), which a comet keeps clear of and a flare harms nothing by crossing; `burn(ship, share)` takes a
  * `share` of all it has off a ship; `rocks` is the world's list of what is solid as a rock is and under way, `plough(rock)`
  * has it break what it meets and find its new place; `say(text)` puts its line in the comms.
  */
-export function createSpaceEvents({ sim, star, bodies, solids, burn, rocks, plough, say }) {
+export function createSpaceEvents({ sim, star, bodies, solids, hulks, burn, rocks, plough, say }) {
   /** Lay flare `e`'s course past `at`, its near edge FLARE.beside to its `hand`; false with no room for it there. */
   function layFlare(e, at, hand) {
     const off = FLARE.radius + FLARE.beside;
@@ -164,7 +165,9 @@ export function createSpaceEvents({ sim, star, bodies, solids, burn, rocks, plou
       const way = past + start + COMET.tail;
       let free = bodies.every((b) => offCourse(e, b.pos, way) > b.harm + COMET.far);
       e.from.addScaledVector(e.dir, past + start); // where it shows
-      solids((center, extent, velocity = STILL) => { free &&= nearest(e, center, velocity, (past + start) / COMET.speed) > COMET.radius + CLEAR_OF_HULL + extent; });
+      const clear = (center, extent, velocity) => { free &&= nearest(e, center, velocity, (past + start) / COMET.speed) > COMET.radius + CLEAR_OF_HULL + extent; };
+      solids(clear);
+      for (const h of hulks) clear(h.pos, h.radius, STILL);
       if (free) return true;
     }
     return false;

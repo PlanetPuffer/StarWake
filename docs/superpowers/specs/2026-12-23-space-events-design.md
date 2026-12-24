@@ -41,7 +41,7 @@ So: an event is now **a place in the sector**, seen in space and on the radar. Y
 - **When**: from sector 3, one a sector at most, 6 s into a middle wave, in two of every three sectors that can have one: 0.7 in a run to sector 9 for a
   side's pilot, one for a pilot with no side. A surprise: the route card does not show it. Drawn on its own stream from the sector's seed,
   so no other draw moves *(Ruling)*.
-- **Never with** a boss, a duel, a rival flight, a fleet battle, a capital raid, a Bloom incursion, something to protect, a twist, or a planet below.
+- **Never with** *(PR 3 let in boss sectors and three twists, and lowered the odds: see "Built")* a boss, a duel, a rival flight, a fleet battle, a capital raid, a Bloom incursion, something to protect, a twist, or a planet below.
 
 **The words** are one line, once, in the comms at the bottom left:
 
@@ -182,8 +182,8 @@ PRs 2 and 3 add their scenes to `npm run gpuframe` and keep to §4's budget. The
 - **It comes far less often than §1 says.** Ordinary runs to sector 9, routed at random (`tests/tools/spaceevents.mjs
   --meet`, 400 of each): 0.04 a run for a side's pilot, 0.09 for one with no side, 0.11 for a Bloom pilot. §1's 0.7 and 1
   were for both events together and count sectors that end in a boss: with those let in, both events would come to about
-  0.6 and 1 a run; as §1's list and §6's tests have it, about 0.3 and 0.4. Built as the list says. Open for the owner:
-  whether a boss sector's middle wave may have one.
+  0.6 and 1 a run; as §1's list and §6's tests have it, about 0.3 and 0.4. Built as the list says. Answered since:
+  see PR 3.
 - **Its near edge is 160 from you exactly**; its course ends short of a planet it would touch and is laid clear of a capital ship by
   40. With no room on its own side it takes the other, and with none on either it looks again each second.
 - **Capital ships do not burn**, nor parts mounted on a hull. What dies in it pays nobody, as in a star's heat.
@@ -205,7 +205,7 @@ PRs 2 and 3 add their scenes to `npm run gpuframe` and keep to §4's budget. The
 
 A second kind on the flare's code: `src/sim/spaceevents.js` (its course, its trail, the gauge), `src/render/spaceevents.js`
 (the gas and streaks shared, its lump), the band in `src/ui/radarmodel.js` and `radar.js`. Tests beside the flare's. `Tab+P`
-brings one anywhere but a corona; `npm run shot -- comet` steps through it. Rulings:
+brings the sector's own event, or with none a comet anywhere but a corona; `npm run shot -- comet` steps through it. Rulings:
 
 - **The gift was not worth it as designed, for one reason: the trail came too late.** It started 1,740 units off and
   passed about 22 s after its line, when the fight had moved on. Its speed, its lump and the 230 stand; what changed:
@@ -225,6 +225,7 @@ brings one anywhere but a corona; `npm run shot -- comet` steps through it. Ruli
   boost never runs out as it is, and most raiders' hardly does, so the gift is mostly yours.
 - **The lump is a rock under way** to everything: shots stop on it, a crash hurts by how fast you and it meet, passing it
   close pays as any rock does, and everyone steers round it. It breaks rocks and big wrecks' hulks in its way.
+- **A flare no longer minds derelict hulks**, which its fire does not harm: in a wreck field they left it no room.
 - **Its course is laid clear** of planets and the star's heat by its whole trail, and of derelict hulks and capital ships,
   where they will be, by 40. With no room it looks again each second.
 - **It makes no sound of its own.** §2 gives it none.
@@ -235,7 +236,7 @@ brings one anywhere but a corona; `npm run shot -- comet` steps through it. Ruli
   | | §1, and as PR 2 built it | Now |
   |---|---|---|
   | Flare | star corona | star corona; and 28% of the events in a belt, a wreck field or beside a ringed giant, off their own star |
-  | Boss sector | never | yes, in a middle wave. The boss waits for it to pass, so no boss is ever fought in one |
+  | Boss sector | never | yes, in a middle wave. The boss waits for it to pass, its warning too, so no boss is ever fought in one |
   | Twist | never | an ambush, an elite wave or a salvage field, which leave the middle waves alone; never an ion storm or a bounty |
   | Odds in a sector that may have one | 2 in 3 | 47% for a navy's pilot, 33% with no side, 20% for the Bloom's |
   | Two sectors running | could | never (`run.afterEvent`) |
@@ -244,7 +245,7 @@ brings one anywhere but a corona; `npm run shot -- comet` steps through it. Ruli
   of §1's list stands, and a nebula still has none: its fog would cover either until it was on you.
 - **What that gives**, 2,000 modelled runs to sector 10 for each (`spaceevents.mjs --meet`):
 
-  | Met in a run | Navy | No side | Bloom |
+  | Drawn in a run | Navy | No side | Bloom |
   |---|---|---|---|
   | A solar flare | 24% | 25% | 25% |
   | A comet | 26% | 27% | 26% |

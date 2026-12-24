@@ -1853,6 +1853,7 @@ export function createSim({
       const d = ship.dmg;
       hurt(ship, (d.shieldMax + d.fleshMax + d.hullMax) * share, null, null, null);
     },
+    hulks,
     rocks: underWay,
     plough(rock) {
       gridMoved = true;
@@ -1865,7 +1866,6 @@ export function createSim({
       }
     },
     solids(each) {
-      for (const h of hulks) each(h.pos, h.radius);
       for (const cap of sim.solidHulls) for (const { center, extent } of cap.hull.solids) each(_v.copy(center).applyQuaternion(cap.flight.quaternion).add(cap.flight.position), extent, cap.flight.velocity);
     },
   });
@@ -9507,9 +9507,19 @@ export function createSim({
       openGate();
       return;
     }
-    sim.phase = sim.waveIndex + 1 < sim.waveTotal ? 'breather' : 'boss';
-    sim.phaseTimer = sim.phase === 'boss' ? BOSS_DELAY : BREATHER;
-    if (sim.phase === 'boss') emit({ type: 'bossWarning', role: sector.boss, side: sideOfRole(sector.boss) });
+    if (sim.waveIndex + 1 === sim.waveTotal && !shows(sim.space)) {
+      bossDue();
+      return;
+    }
+    sim.phase = 'breather'; // after the last wave, till a space event still here has passed
+    sim.phaseTimer = BREATHER;
+  }
+
+  /** The sector's boss is on its way: said now, here BOSS_DELAY later. */
+  function bossDue() {
+    sim.phase = 'boss';
+    sim.phaseTimer = BOSS_DELAY;
+    emit({ type: 'bossWarning', role: sector.boss, side: sideOfRole(sector.boss) });
   }
 
   /**
@@ -9621,6 +9631,10 @@ export function createSim({
       } else if (!raid.finisher.step(dt)) openGate(); // the gate once it has broken up or jumped
       return;
     }
+    if (sim.phase === 'breather' && sim.waveIndex + 1 === sim.waveTotal) {
+      if (!shows(sim.space)) bossDue();
+      return;
+    }
     if (sim.phase === 'arrive' || sim.phase === 'breather') {
       sim.phaseTimer -= sim.phase === 'breather' && sim.calls ? (dt * BREATHER) / RELAY_BREATHER : dt; // a relay hurries the breather
       if (sim.phaseTimer <= 0) startWave(sim.phase === 'arrive' ? firstWave : sim.waveIndex + 1);
@@ -9634,7 +9648,7 @@ export function createSim({
         payClear(Math.round(10 * bossPay(stageBoss.role, sim.sector) * BOSS_CLEAR_SHARE), stageBoss.role);
         deliver(supplyKind(), 'boss');
         openGate();
-      } else if (sim.phaseTimer <= 0 && !shows(sim.space)) stageBoss = sim.spawnBoss(undefined, sector.boss); // once a space event is past; null while another boss flies or there is no room: it tries again next step
+      } else if (sim.phaseTimer <= 0) stageBoss = sim.spawnBoss(undefined, sector.boss); // null while another boss flies or there is no room: it tries again next step
       return;
     }
     if (sim.phase !== 'wave') return;
