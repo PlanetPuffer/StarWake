@@ -713,7 +713,7 @@ function grafterDesign(r) {
   const pivots = knots.map(([x, y, z]) => {
     parts.push(part('knot', 'sphere', [w * 0.32, h * 0.4, w * 0.36], [x, y - h * 0.16, z], { material: 'patch' }));
     const shoulder = Math.abs(x) > w * 0.5, lean = shoulder ? Math.sign(x) * 74 * DEG : 0;
-    return { at: [x, y, z], up: [Math.sin(lean), Math.cos(lean), 0], guns: [], yaw: null, pitch: [(shoulder ? -16 : -5) * DEG, 90 * DEG], rate: [300 * DEG, 300 * DEG], kick: 0.12 };
+    return { at: [x, y, z], up: [Math.sin(lean), Math.cos(lean), 0], guns: [], yaw: null, pitch: [(shoulder ? -14 : -5) * DEG, 90 * DEG], rate: [300 * DEG, 300 * DEG], kick: 0.12 };
   });
   const engine = nacelle(parts, [w * 0.3, -h * 0.02, len * 0.44], 0.4, 1.3, { ring: 'accent' });
   const chin = { at: [w * 0.13, -h * 0.02, -len * 0.5], len: 1.3, r: 0.07, rings: 3 };

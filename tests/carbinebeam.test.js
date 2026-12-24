@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Quaternion, Scene, Vector3 } from 'three';
 import { createCarbineBeam } from '../src/render/carbinebeam.js';
 import { createPrimary, stepPrimary } from '../src/sim/guns.js';
-import { warmthOf } from '../src/ui/hud.js';
+import { warmthOf } from '../src/ui/deckmodel.js';
 
 const NOSE = 3, RANGE = 450, DT = 1 / 60;
 const made = () => {

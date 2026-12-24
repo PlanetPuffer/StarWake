@@ -14,7 +14,7 @@ import { aboard } from './landingkit.js';
 import { hangarSections, shopCategories } from '../src/ui/hangar.js';
 import { PERK_CHOICES, figures } from './sidebands.js';
 import { racksOf } from './curvekit.js';
-import { packPips } from '../src/ui/hud.js';
+import { packPips } from '../src/ui/deckmodel.js';
 import { masteryPanel, shipSheet, trackEffect, viewAfter } from '../src/ui/dockmodel.js';
 
 const LIEUTENANT = 60;

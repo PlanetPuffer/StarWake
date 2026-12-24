@@ -22,6 +22,8 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run remote -- <tool> --branch <b> -- <args set 1> -- <args set 2>`: **long measurements go here**, not on this
   machine: one of `tests/tools` on a pushed branch, a GitHub job for each argument set, printed back here
   (`scripts/remote.mjs`). The figures are the same as here. Not for `heat`, `gpuframe`, `groundlit` or `simtrace`.
+- `node tests/tools/closecalls.mjs [--hands average,good] [--sectors 4,8,12] [--wing 0,3] [--seeds n]`: how often close
+  calls happen in ordinary sectors and what they change, with their boost and without (see that file).
 - `node tests/tools/squadmix.mjs`: checks every reachable squad mix against the wave-sizing rule (see that file).
 - `node tests/tools/bloomgear.mjs ['<overrides>']`: the Bloom's gear against its bands and parity in seconds, for tuning
   its numbers (see that file); `tests/curve.test.js` stays the authority.

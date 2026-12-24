@@ -7,7 +7,7 @@ import { arena, controls, placeAhead, run } from './simkit.js';
 import { SHIPS, buy, shipStats, startingProgress } from '../src/sim/progress.js';
 import { TENDRIL } from '../src/sim/rack.js';
 import { createLash } from '../src/render/lash.js';
-import { rackMarks } from '../src/ui/hud.js';
+import { rackMarks } from '../src/ui/deckmodel.js';
 import { messageFor } from '../src/ui/messages.js';
 
 stubCanvas();
