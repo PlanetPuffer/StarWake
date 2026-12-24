@@ -44,7 +44,7 @@ for (const plan of Object.values(CRUISER_PLANS)) {
     assert.ok(fine.k.size() <= 18000, `${fine.k.size()} triangles`);
     assert.ok(far.k.size() <= 9000, `${far.k.size()} triangles far off`);
     assert.deepEqual(far.k.parts.map((p) => p.name), fine.k.parts.slice(0, far.k.parts.length).map((p) => p.name));
-    for (const p of plan.parts) assert.ok(fine.k.parts.some((q) => q.name === p.name) || p.kind === 'breech', `${p.name} is drawn`);
+    for (const p of plan.parts) assert.ok(fine.k.parts.some((q) => q.name === p.name), `${p.name} is drawn`);
   });
 
   test(`the ${plan.name}'s guns are set into its hull`, () => {
@@ -116,6 +116,18 @@ for (const plan of Object.values(CRUISER_PLANS)) {
   });
 }
 
+test('the Bombard\'s barrel ends where the plan says its shot leaves, its chamber glows as it charges, and is cold once broken', () => {
+  const at = DRAWN.bombard.fine.geometry.attributes.position, [x, y, z] = BOMBARD.muzzle;
+  let mouth = Infinity;
+  for (let i = 0; i < at.count; i++) if (Math.hypot(at.getX(i) * UNIT - x, at.getY(i) * UNIT - y) < 14) mouth = Math.min(mouth, at.getZ(i) * UNIT);
+  assert.ok(Math.abs(mouth - z) < 1, `its mouth is at ${mouth}`);
+  const ship = createCruiser('bombard'), glow = (charge) => { ship.state.charge = charge; ship.pose(); return ship.u.uGun.value; };
+  assert.ok(glow(1) > glow(0.5) && glow(0.5) > glow(0) && glow(0) > 0);
+  ship.hurt('breech');
+  assert.equal(glow(1), 0);
+  ship.dispose();
+});
+
 test('the debug key steps through both, whole, hurt and breaking up, and then none', () => {
   const root = new THREE.Group(), cruisers = createCruisers(root, { explosion() {} }, new THREE.Vector3(0, 0, -5000)), show = createCruiserShow(cruisers);
   const flight = { position: new THREE.Vector3(10, 20, 30), quaternion: new THREE.Quaternion() }, said = [];
@@ -123,7 +135,13 @@ test('the debug key steps through both, whole, hurt and breaking up, and then no
     said.push(show.next(flight));
     show.update(0.1);
     cruisers.update(0.1, i, 'high', flight.position);
-    assert.equal(cruisers.ships.length, said.at(-1) === 'NO CRUISER' ? 0 : 1);
+    const [ship] = cruisers.ships, wounds = ship?.u.uWound.value.filter((w) => w.w > 0).length;
+    if (said.at(-1) === 'NO CRUISER') assert.equal(ship, undefined);
+    else if (said.at(-1).endsWith('HURT')) assert.ok(wounds > 0 && wounds < ship.plan.parts.length, said.at(-1));
+    else if (said.at(-1).endsWith('UP')) {
+      for (let t = 0; t < DYING; t += 0.1) cruisers.update(0.1, i, 'high', flight.position);
+      assert.ok(ship.apart, said.at(-1));
+    } else assert.equal(wounds, 0, said.at(-1));
   }
   assert.deepEqual(said, ['VIGIL', 'VIGIL HURT', 'VIGIL BREAKING UP', 'BOMBARD', 'BOMBARD HURT', 'BOMBARD BREAKING UP', 'NO CRUISER', 'VIGIL']);
   cruisers.dispose();

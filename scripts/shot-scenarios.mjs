@@ -3507,6 +3507,7 @@ export const SCENARIOS = {
       ...launchRun(side, 1), ...invincible,
       ...CRUISER_SHOTS('VIGIL', 'meridian', [[[70, 60, -190], [10, 10, -70], 40], [[90, 70, 210], [0, 10, 80], 40], [[90, -80, -160], [0, -5, -60], 40]]),
       ...CRUISER_SHOTS('BOMBARD', 'bastion', [[[90, 60, -110], [10, 10, -40], 40], [[20, 150, 30], [0, 0, 20], 45], [[120, 60, 220], [0, 5, 90], 45]]),
+      ...CRUISER('bombard-charged', 'BOMBARD', [[60, 110, 90], [0, 10, 0], 45], { seconds: 6.9 }),
     ],
   },
   'battle-wrecks': {

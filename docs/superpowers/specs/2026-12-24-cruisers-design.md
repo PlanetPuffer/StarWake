@@ -264,12 +264,12 @@ same, then none. `npm run shot -- cruisers` (`--gpu` where the machine is busy) 
 
 | File | What it holds |
 |---|---|
-| `src/gen/cruiserplan.js` | `CRUISER_PLANS`, `CRUISER_OF` (by side): solids, mounts, parts with their hull before the sector's scale, engines, where each breaks and how its pieces drift |
+| `src/gen/cruiserplan.js` | `CRUISER_PLANS`, `CRUISER_OF` (by side): solids, mounts, parts with their hull before the sector's scale, the Bombard's muzzle, where each breaks and how its pieces drift |
 | `src/gen/shipkit/cruisers.js` | `DRAW_CRUISER`: the two drawn with the ship kit, 10 world units to one of the kit's |
 | `src/render/cruiser.js` | `createCruiser(design)`: `state` and `pose()` (guns, lamps, the breech's charge and recoil), `hurt(part)`, `breakUp()`; `createCruisers` for a sector's |
 | `src/render/cruisershow.js` | the debug key's show, to go when build 2 brings them |
 
-**As approved:** shape A, its proportions and its paints. A whole ship is one mesh and one of flames. The Vigil is 17,900 triangles, the
+**As approved:** shape A, its proportions and its paints. The Bombard's block draws back and its chamber brightens as `charge` rises, and its barrel runs back by `recoil`; the debug key's fires every 10 s. A whole ship is one mesh and one of flames. The Vigil is 17,900 triangles, the
 Bombard 11,600 (5,600 to 8,400 past 1,500 units, without fittings): the Vigil is over §9's "about 15,000", its six lamps and four
 guns being a third of it; the pair together keep to it.
 
@@ -281,10 +281,10 @@ guns being a third of it; the pair together keep to it.
 - The lamps are balls in lit sockets let into the crescent, no longer balls on stalks. The Vigil's engines stand in a bay, where they were open.
 - The Bombard's rams lie further apart, so you see down into the breech between them.
 
-**How it breaks:** a broken part is gone, and the plate round it burns away to the frames with soot, embers, fire and smoke. Dying, three small
+**How it breaks:** a broken part is gone (of the breech, its block, and the chamber goes cold), and the plate round it burns away to the frames with soot, embers, fire and smoke. Dying, three small
 blasts run along the hull for 3 seconds; then it parts at two places into bow, middle and stern, torn ragged with the decks laid bare, each
 drifting and turning slowly. The three pieces are three draws in the same shader; all the fire is one more.
 
 **For build 2:** the shapes take about a quarter of a second to make the first time (on a busy machine), so make them with the sector and not in the fight (`finishSteps`
-does it in slices); `solids` follow the drawing to within 12 units; the pieces are pictures only and have no solids;
+does it in slices); `solids` follow the drawing to within 12 units, the masts apart; the pieces are pictures only and have no solids;
 the frame time in a battle is still the mockup's (§9), to be measured with them in one.

@@ -42,7 +42,7 @@ const freeze = (o) => {
  * A cruiser: its `design`, `side`, `name` and `length`; its `solids`, each naming what it is; its `mounts` (a gun or a
  * lamp each: `pos` on the hull, `up` out of it, the way it looks at `rest`, `size` its ring's radius); its `parts`
  * (`hull` before the sector's scale, `vital`: break them all and the ship breaks up, `wound` how far round it the
- * plate burns when it goes, `mount` the mount it is); its `engines`; `breaks`, where it comes apart along its length; and
+ * plate burns when it goes, `mount` the mount it is); `breaks`, where it comes apart along its length; and
  * `drift`, how each piece so made goes, bow first (`way` units a second, `spin` radians a second about its own middle, `at`).
  */
 export const VIGIL = freeze({
@@ -59,7 +59,6 @@ export const VIGIL = freeze({
   ],
   mounts: [...LAMPS, ...VIGIL_GUNS],
   parts: [...LAMPS.map(partOf(true, 125)), ...VIGIL_GUNS.map(partOf(false, TWIN.hull))],
-  engines: [[0, -3.5, 159], [18, -3.5, 159], [-18, -3.5, 159]].map((pos) => ({ pos, radius: 5 })),
   breaks: [-28, 62],
   drift: [{ at: [0, 4, -100], way: [4.2, 3.36, -9.8], spin: [0.03, 0.024, 0.045] }, { at: [0, 6, 16], way: [-1.12, -2.24, 0.56], spin: [-0.02, 0.014, -0.04] }, { at: [0, 0, 110], way: [-4.2, 3.36, 9.8], spin: [0.032, -0.036, 0.03] }],
 });
@@ -89,7 +88,6 @@ export const BOMBARD = freeze({
   ],
   /** Where its great shot leaves it, and the lane it lights starts. */
   muzzle: [0, 3.5, -183],
-  engines: [[12.5, 7.5, 154], [-12.5, 7.5, 154], [12.5, -13.5, 154], [-12.5, -13.5, 154]].map((pos) => ({ pos, radius: 9 })),
   breaks: [-40, 58],
   drift: [{ at: [0, 3, -110], way: [4.2, 3.08, -9.8], spin: [0.034, 0.022, 0.05] }, { at: [0, 0, 8], way: [-1.26, -2.1, 0.42], spin: [-0.02, 0.012, -0.035] }, { at: [0, 6, 100], way: [-3.92, 3.5, 8.96], spin: [0.03, -0.035, 0.034] }],
 });

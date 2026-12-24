@@ -23,6 +23,7 @@ export const DYING = 3;
 const SMALL = [[0.25, -0.55, 4], [1.2, 0.5, 4.5], [2.15, -0.1, 5.5]]; // each: when, where along it (of half its length), how big (effects.explosion)
 const LARGE = 9;               // the blast at each break
 const CRAWL = 0.5;             // its flames at its crawl (flames.js)
+const GUN_IDLE = 0.8, GUN_CHARGED = 1; // how hot the great gun's chamber glows at rest, and how much hotter charged
 const FLAME_BASE = 3.4, FLAME_RADIUS = 15; // its engines' drawn size, and its own, in the kit's units
 /** Fire is drawn this much bigger than a fallen gunboat's. */
 const FIRE = 2;
@@ -154,11 +155,10 @@ function stretch(geometry, [from, to]) {
 }
 
 /** What a cruiser of `plan` is doing, at rest: where its lamps and guns look (radians, about the way each stands), how its great gun is charged and how far it has run back. */
-export const restOf = (plan) => {
+const restOf = (plan) => {
   const kind = (k) => plan.mounts.filter((m) => m.kind === k).map((m) => ({ yaw: m.rest, pitch: 0.12, kick: 0 }));
   return { ...restState(), lamps: kind('lamp'), guns: kind('twin'), charge: 0, recoil: 0 };
 };
-
 
 /**
  * Cruiser `design` as an `object` to place in the world. `state` (restOf) says how its moving parts stand, `pose()` stands
@@ -173,7 +173,7 @@ export function createCruiser(design) {
   const u = {
     ...moves.uniforms,
     uPaint: { value: SLOTS.map((s) => c(look.paints[s] ?? look.paints.body)) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...(FINISH[s] ?? [1, 0, 0, 0]))) }, uGlow: { value: SLOTS.map((s) => LIT[s] ?? 0) },
-    uFill: { value: look.fill }, uFire: { value: 1.3 }, uLamp: { value: 1.6 }, uWindow: { value: 0.95 }, uGun: { value: 0.8 }, uTime: { value: 0 }, uDead: { value: 0 }, uHurt: { value: 0 },
+    uFill: { value: look.fill }, uFire: { value: 1.3 }, uLamp: { value: 1.6 }, uWindow: { value: 0.95 }, uGun: { value: GUN_IDLE }, uTime: { value: 0 }, uDead: { value: 0 }, uHurt: { value: 0 },
     uRim: { value: c(0x10141a) }, uWound: { value: Array.from({ length: WOUNDS }, () => new THREE.Vector4(0, 0, 0, 0)) }, // w its reach: none yet
   };
   const keep = (from, to) => ({ ...u, uKeep: { value: new THREE.Vector2(from, to) } });
@@ -186,7 +186,7 @@ export function createCruiser(design) {
   const pieces = [], fires = [], broken = new Set();
   let dying = -1, wounds = 0;
 
-  /** Fire at `at` (the ship's own frame, units) on `mesh`: `long` its flames' length, `trail` its smoke's. */
+  /** Fire at `at` (the ship's own frame, units) at the hearth `on`: `long` its flames' length, `trail` its smoke's. */
   function burn(on, at, out, long, trail, seed) {
     const foot = new THREE.Vector3(...at).divideScalar(FIRE), way = new THREE.Vector3(...out).normalize();
     on.tongues.push(...[[0, 0, 0, 1], [0.35, 0, 0.3, 0.7], [-0.3, 0, -0.35, 0.55]].map(([x, y, z, k], i) => ({ at: foot.clone().add(new THREE.Vector3(x, y, z).multiplyScalar(long / FIRE)), out: way, long: (long * k) / FIRE, seed: (seed + i * 0.37) % 1 })));
@@ -197,7 +197,10 @@ export function createCruiser(design) {
   const whole = hearth(stand());
 
   function wound([x, y, z], r) { if (wounds < WOUNDS) u.uWound.value[wounds++].set(x, y, z, r); u.uHurt.value = 1; }
-  const pose = () => moves.set(state);
+  const pose = () => {
+    moves.set(state);
+    u.uGun.value = broken.has('breech') || pieces.length ? 0 : GUN_IDLE + GUN_CHARGED * state.charge;
+  };
   pose();
 
   /** It comes apart: its hull gives way to three pieces of it. */
@@ -228,7 +231,7 @@ export function createCruiser(design) {
       broken.add(name);
       moves.hide(name);
       wound(p.pos, p.wound);
-      if (p.kind === 'breech') u.uGun.value = 0;
+      if (!whole.tongues.length) whole.age = 0; // its fire stands up from now
       burn(whole, p.pos, p.normal, p.vital ? 20 : 12, p.vital && broken.size % 2 ? 260 : 0, broken.size * 0.23);
     },
     breakUp() { if (dying < 0) dying = 0; },

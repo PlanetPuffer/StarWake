@@ -232,7 +232,7 @@ function bombard(k) {
   // The breech: an open pit between the cheeks, the chamber hot in it, and its block, which draws back as the gun loads.
   k.channel([[-0.4, 1.0, 1.25, 1.5, 0.35, 1.7, -0.4], [4.6, 1.0, 1.25, 1.5, 0.35, 1.7, -0.4]]);
   k.drum([0, y0 + 0.25], [[-0.6, 1.05, 1.05, 'metal'], [0.4, 1.05, 1.05, 'heat', 0.5], [0.9, 0.86, 0.86, 'heat', 1], [3.1, 0.86, 0.86, 'heat', 0.7], [3.9, 0.8, 0.8, 'dark'], [3.9, 0.01, 0.01, 'dark']], { seg: 18, both: false });
-  k.move([0, y0 + 0.25, 3], (s) => ({ slide: [0, 0, 0.9 * s.charge] }), () => k.drum([0, y0 + 0.25], [[2.2, 0.88, 0.88, 'dark'], [2.2, 1.06, 1.06, 'metal'], [2.6, 1.06, 1.06, 'dark'], [3.4, 1.1, 1.1, 'accent'], [3.9, 0.8, 0.8, 'dark'], [3.9, 0.01, 0.01, 'dark']], { seg: 18, both: false }), { far: true });
+  k.move([0, y0 + 0.25, 3], (s) => ({ slide: [0, 0, 0.9 * s.charge] }), () => k.drum([0, y0 + 0.25], [[2.2, 0.88, 0.88, 'dark'], [2.2, 1.06, 1.06, 'metal'], [2.6, 1.06, 1.06, 'dark'], [3.4, 1.1, 1.1, 'accent'], [3.9, 0.8, 0.8, 'dark'], [3.9, 0.01, 0.01, 'dark']], { seg: 18, both: false }), { far: true, name: 'breech' });
   round(8, (a) => k.rod([Math.sin(a) * 1.0, y0 + 0.25 + Math.cos(a) * 1.0, 0.2], [Math.sin(a) * 1.0, y0 + 0.25 + Math.cos(a) * 1.0, 3.0], 0.1, { seg: 6, paint: 'dark' }), Math.PI / 8);
   // The recoil rams: a rod from the barrel's yoke into a cylinder over each cheek, in a cradle.
   k.move([RAM, 2.3, 3.4], () => ({}), () => {
