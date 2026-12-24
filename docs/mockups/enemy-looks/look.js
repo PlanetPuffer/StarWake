@@ -28,6 +28,17 @@ function enemyPaints(palette) {
   return { ...p, lamp: new THREE.Color(palette.glow), flesh: new THREE.Color(palette.mark ?? palette.dark) };
 }
 
+/**
+ * The halo (paint.js `uHalo`) of a ship of radius `r` with these `engines`, `dist` off: none up close, where you see the
+ * hull; far off, where the glow is what you see first, enough that all its mouths' glow together is in step with the
+ * ship's size, whatever the bells are (a glow's light goes by its mouth's area and by the halo's cube).
+ */
+const HALO = { near: 90, far: 280, light: 3.2 };
+function haloAt(dist, r, engines) {
+  const t = Math.min(1, Math.max(0, (dist - HALO.near) / (HALO.far - HALO.near))), mouths = engines.reduce((n, [, , , w, h]) => n + Math.max(w, h) ** 2, 0);
+  return 1 + t * Math.max(0, Math.cbrt((HALO.light * r * r) / mouths) - 1);
+}
+
 /** Role `id` redrawn as `side` builds it. `userData.pose(state, flame length)` stands it. */
 export function redrawn(id, { side = 'compact', shade = 3, fine = true, hurt = 0, hidden = [], lamp = 1, scale = 1, dist = 40 } = {}) {
   const k = createKit({ fine }), made = DRAW[id](k, side) ?? {};
@@ -42,7 +53,7 @@ export function redrawn(id, { side = 'compact', shade = 3, fine = true, hurt = 0
   object.add(hull);
   let flame = null;
   if (k.engines.length) object.add((flame = flameMesh(flamesOf(k.engines, { fine }), palette.engine ?? palette.glow, mid(id), made.flame ?? mid(id) * 0.35, moves)));
-  if (flame) flame.material.uniforms.uHalo.value = 1 + 2.2 * far;
+  if (flame) flame.material.uniforms.uHalo.value = haloAt(dist, mid(id), k.engines);
   object.scale.setScalar(scale);
   object.userData = {
     made, palette, moves, material, geometry, parts: k.parts,
@@ -145,6 +156,37 @@ function count(id, side) {
   const ms = +(performance.now() - t0).toFixed(0);
   return { id, side, today: old.userData.count, todayBox: [oldBox.min, oldBox.max].map((v) => v.toArray().map((n) => +n.toFixed(1))), fresh: n.userData.count, afar: redrawn(id, { side, fine: false }).userData.count, ms, radius: mid(id), reach: +far.toFixed(2), min: box.min.toArray().map((v) => +v.toFixed(1)), max: box.max.toArray().map((v) => +v.toFixed(1)) };
 }
+const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(70, 3), new THREE.MeshStandardMaterial({ color: 0x6d655c, roughness: 1, flatShading: true }));
+rock.position.set(0, 0, -90);
+const nebula = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x2c3f63) })); // a nebula's brightest wash
+nebula.position.set(0, 0, -900);
+/**
+ * How far a ship stands out in the game's own pixels (70 degrees over a screen 1080 high, two a point) from `dist` off,
+ * over four ways it may face: the picture with it less the picture without it. `light` the sum of that, `spot` how many
+ * pixels change by a twentieth of white or more, `peak` the most one changes. `behind`: 'sky', 'nebula' or 'rock'.
+ */
+function standsOut(id, { side, old, dist, behind = 'sky' }) {
+  const n = 120, fov = (2 * Math.atan((n * 2 * Math.tan((35 * Math.PI) / 180)) / 2160 / 1) * 180) / Math.PI, ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  ctx.canvas.width = ctx.canvas.height = 2 * n;
+  const read = () => { ctx.drawImage(canvas, 0, 0); return ctx.getImageData(0, 0, 2 * n, 2 * n).data; };
+  const out = { light: 0, spot: 0, peak: 0 };
+  for (const turn of [[0.1, 2.6, 0.2], [0, 1.4, 0], [0.2, 0.4, -0.3], [-0.3, -2.0, 0.4]]) {
+    const shown = { eye: [0, 0, dist], aim: [0, 0, 0], fov, w: n, h: n, ratio: 2 }, prop = behind === 'rock' ? rock : behind === 'nebula' ? nebula : null;
+    if (prop) scene.add(prop);
+    draw({ ...shown, ships: [] });
+    const bare = read();
+    draw({ ...shown, ships: [{ id, side, old, dist, turn, length: 2 }] });
+    const with_ = read();
+    if (prop) scene.remove(prop);
+    for (let i = 0; i < bare.length; i += 4) {
+      const d = Math.abs(0.2126 * (with_[i] - bare[i]) + 0.7152 * (with_[i + 1] - bare[i + 1]) + 0.0722 * (with_[i + 2] - bare[i + 2])) / 255;
+      out.light += d / 4;
+      if (d >= 0.05) out.spot += 0.25;
+      out.peak = Math.max(out.peak, d);
+    }
+  }
+  return out;
+}
 let reel = null;
 /** The film's frame at `t` seconds, `w` by `h`. */
 function filmAt(t, w, h) {
@@ -158,4 +200,4 @@ function filmAt(t, w, h) {
   frame.render(renderer, scene, camera);
   return canvas.toDataURL('image/jpeg', 0.95);
 }
-window.enemyLooks = { SECONDS, filmAt, sheet, count, mid, drawn: Object.keys(DRAW), stage, scene, camera, sun, sky, renderer, frame, canvas, size, redrawn, today, pieceOf, restState, THREE };
+window.enemyLooks = { SECONDS, filmAt, standsOut, sheet, count, mid, drawn: Object.keys(DRAW), stage, scene, camera, sun, sky, renderer, frame, canvas, size, redrawn, today, pieceOf, restState, THREE };

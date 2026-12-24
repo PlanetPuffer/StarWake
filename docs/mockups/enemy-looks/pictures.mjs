@@ -3,6 +3,7 @@
 // `sheet`: a group's roles, new beside today. `roles`: each once large. `builders`: the three builders of two roles.
 // `film`: a gunboat losing an engine, then a gun (needs ffmpeg; `stills`: six of its frames instead).
 // `fight`: one squad 300 off as you see it, today and new. `outlines`: every role's cut-out at 40 px, unnamed.
+// `seen`: how far each stands out at 300 and 600 off, today and new (look.js standsOut).
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,6 +41,11 @@ await withPage(out, async (page) => {
     await save(`group-${group}-outlines-40px.png`, tiles, 12 * 48 + 28, roles.length * 48, { type: 'image/png' });
   }
   if (which.includes('cost')) for (const id of roles) for (const side of SIDES) console.log(JSON.stringify(await page.evaluate(([i, s]) => window.enemyLooks.count(i, s), [id, side])));
+  if (which.includes('seen')) for (const behind of ['sky', 'nebula', 'rock']) for (const dist of [300, 600]) for (const id of roles) {
+    const at = async (old) => { const all = await page.evaluate(([i, sides, o]) => sides.map((side) => window.enemyLooks.standsOut(i, { side, ...o })), [id, SIDES, { old, dist, behind }]); return Object.fromEntries(Object.keys(all[0]).map((k) => [k, all.reduce((n, r) => n + r[k], 0) / all.length])); };
+    const was = await at(true), now = await at(false), pair = (k, d) => `${k} ${was[k].toFixed(d)} -> ${now[k].toFixed(d)}`.padEnd(24);
+    console.log(`${behind.padEnd(7)} ${dist} ${id.padEnd(10)} ${pair('light', 1)}${pair('spot', 0)}${pair('peak', 2)}${now.light < was.light * 0.95 || now.spot < was.spot * 0.95 ? 'LESS' : ''}`);
+  }
   if (which.includes('stills')) for (const t of [1, 2.4, 3.15, 4.6, 6.2, 8]) writeFileSync(join(out, `film-${t}.jpg`), bytes(await page.evaluate((n) => window.enemyLooks.filmAt(n, 810, 1080), t)));
   if (which.includes('film')) {
     const RATE = 30, encoder = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(RATE), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-crf', '20', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(out, 'gunboat-loses-pieces.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
