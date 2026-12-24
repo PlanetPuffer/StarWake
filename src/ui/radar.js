@@ -13,7 +13,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const HTML_NS = 'http://www.w3.org/1999/xhtml';
 const RIM = 90; // the disc's radius in its 200-unit view box; nothing is drawn past it
 const RINGED = 0.7; // a shape inside an elite's ring is drawn this much smaller, clear of the ring
-const LEGEND_ROW = 14; // px: a legend row's height
+const LEGEND_ROW = 14, LEGEND_WIDE = 84; // a legend row's height, and the legend's width, in its own units (its size is the CSS's)
 
 const circle = (r) => `M${-r} 0a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 const poly = (points, k) => `M${points.map(([x, y]) => `${+(x * k).toFixed(2)} ${+(y * k).toFixed(2)}`).join('L')}Z`;
@@ -79,7 +79,7 @@ export function createRadar(parent) {
   const slots = Array.from({ length: RADAR_BLIPS }, () => ({
     path: node('path', { class: 'blip', style: 'display:none' }, root), key: -1, color: null, look: -1, shown: false,
   }));
-  const legend = node('svg', { class: 'radar-legend', width: 84, height: 0 }, box);
+  const legend = node('svg', { class: 'radar-legend' }, box);
   const rows = MARK_ORDER.map((_, i) => {
     const g = node('g', { transform: `translate(7 ${i * LEGEND_ROW + LEGEND_ROW / 2})`, style: 'display:none' }, legend);
     return { g, glyph: node('path', { class: 'legend-glyph', transform: 'scale(0.9)' }, g), label: node('text', { x: 10, y: 3.5 }, g) };
@@ -97,7 +97,7 @@ export function createRadar(parent) {
       g.style.color = css(r.color);
       label.textContent = r.label;
     });
-    legend.setAttribute('height', said.length * LEGEND_ROW);
+    legend.setAttribute('viewBox', `0 0 ${LEGEND_WIDE} ${said.length * LEGEND_ROW}`);
   }
 
   return {
