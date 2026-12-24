@@ -155,6 +155,21 @@ export function createKit({ fine = true } = {}) {
     return hull(fine ? [row(a, 0, c), row(a + c, c / l, 0), row(b - c, 1 - c / l, 0), row(b, 1, c)] : [row(a, 0, 0), row(b, 1, 0)], { section, paint, both, rot, pivot: [x, y, z], cuts, ends });
   }
 
+  /**
+   * An open channel along Z, what a weapon is let into: a floor between two walls, their rims, and flanks that slope out
+   * into whatever it stands in. `rows` ([z, half width inside, half width at the rim, half width at the foot, floor y, rim y,
+   * foot y], z rising); `shut`: with a keel under it, for one that hangs free.
+   */
+  function channel(rows, { shut = false } = {}) {
+    const ring = ([z, a, b, c, f, r, d]) => { const h = [...(shut ? [[0, d]] : []), [c, d], [b, r], [a, r], [a, f]]; return [...h.map(([px, py]) => [-px, py, z]), ...h.reverse().map(([px, py]) => [px, py, z])]; };
+    const pts = rows.map(ring), m = pts[0].length - 1, k = shut ? 1 : 0;
+    const name = (_, j) => { const i = Math.min(j, m - 1 - j) - k; return i < 0 || i === 0 || i === 1 ? 'body' : 'dark'; };
+    const uvs = pts.map((r) => r.map((p, j) => [j * 0.3, p[2]]));
+    // Its ends: a flank, and what lies under the floor, either side.
+    const end = (r) => { const q = (a, b, c) => [r[a], r[b], r[c], 'body', [r[a], r[b], r[c]].flatMap((p) => [p[0], p[1]])]; return [[k, k + 1, k + 2], [k, k + 2, k + 3], [m - k, m - k - 2, m - k - 1], [m - k, m - k - 3, m - k - 2], [k, k + 3, m - k - 3], [k, m - k - 3, m - k]].map((t) => q(...t)); };
+    put(skin(pts, uvs, name), false, undefined, [...end(pts[0]), ...end(pts.at(-1))], -1);
+  }
+
   /** A flat outline of [x, z] points at height y, `thick`, its edges cut. */
   function sheet(outline, y, thick, { paint = 'body', edge = paint, both = false, rot = null, pivot = [0, 0, 0], cut = thick * 0.35 } = {}) {
     let area = 0;
@@ -251,10 +266,10 @@ export function createKit({ fine = true } = {}) {
     return out;
   }
 
-  /** `draw()` with its origin put at `at`, its unit `u` long, and stood on its head if `dir` is -1 (hung under a hull). */
+  /** `draw()` with its origin put at `at`, its unit `u` long ([x, y, z]: a length for each axis, to press it flat), and stood on its head if `dir` is -1 (hung under a hull). */
   function place(at, u, draw, dir = 1) {
-    const out = here;
-    here = ([x, y, z]) => { const p = [at[0] + dir * x * u, at[1] + dir * y * u, at[2] + z * u]; return out ? out(p) : p; };
+    const out = here, [ux, uy, uz] = Array.isArray(u) ? u : [u, u, u];
+    here = ([x, y, z]) => { const p = [at[0] + dir * x * ux, at[1] + dir * y * uy, at[2] + z * uz]; return out ? out(p) : p; };
     draw();
     here = out;
   }
@@ -303,7 +318,7 @@ export function createKit({ fine = true } = {}) {
 
   /** `draw()` only on the fine ship: what is too small to see from far off. */
   const detail = (draw) => { if (fine) draw(); };
-  return { fine, hull, plate, wing, box, sheet, fin, drum, bell, rod, place, load, move, ride, other, detail, engines, parts, finish };
+  return { fine, hull, plate, wing, box, channel, sheet, fin, drum, bell, rod, place, load, move, ride, other, detail, engines, parts, finish };
 }
 
 /** Part `k` of a ship's `geometry`, with all that rides on it (`parts`: kit.parts), as a geometry about its hinge. */

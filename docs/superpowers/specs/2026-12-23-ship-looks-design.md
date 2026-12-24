@@ -8,18 +8,22 @@ The owner liked the Starwake's detail and asked for the ships we fly to be redra
 
 > Yes I like the look. Ensure that the previous points do apply to the ships (properly showing the primary and secondary on the ship)
 
-So the look is settled for all eight, the softer engine glow included. On every one of the eight: the primary and each secondary can be read from the chase camera, damage shows in steps, and parts move.
+Later the same day, of all eight:
+
+> I like the ships too, just the interceptor looks a bit mediocre now.
+
+So seven are approved, the softer engine glow included, and the Interceptor is drawn again: three designs in `interceptors.jpg`, waiting for the owner's pick (see "The Interceptor"). And of the Switchblade, whose weapons are drawn with this kit, that they look "glued on", which is now a rule for every ship (see "Weapons on the ship"). On every one of the eight: the primary and each secondary can be read from the chase camera, damage shows in steps, and parts move.
 
 Today, from behind, a ship is mostly its own engine glow (row 3 of any sheet). That, more than the hulls, is why they look alike.
 
 ## Who each ship is
 
-One picture a ship, `<id>.jpg`: the ship; the view you fly, cruising and boosting, over today's; two loadouts; today's, its front, and a quarter of its hull left.
+One picture a ship, `<id>.jpg` (the Interceptor's shows my pick until the owner chooses): the ship; the view you fly, cruising and boosting, over today's; two loadouts; today's, its front, and a quarter of its hull left.
 
 | Ship | What it is, from its outline | Its own motion, and what sets it off |
 |---|---|---|
 | Wayfarer | A pod between two engine booms under one tail bar | The tail bar tilts with the stick; the pod's stern splits open to brake |
-| Interceptor | One big engine with a needle nose and a small wing | Wings swing back with speed, spread to brake |
+| Interceptor | Not settled: see the next section | |
 | Gunship | Two armoured shoulders with a low body between | Shoulder plates stand open in flight, clamp shut when it brakes or is hit |
 | Tender | A tall cab, four tanks in an open frame, a crane | The crane unfolds and works while a module runs |
 | Nightjar | A thin dark flying wing with a notched edge | Covers close over its engine slits while its cloak is on |
@@ -31,13 +35,25 @@ All of them lean their nozzles with the stick, and most open them to boost. All 
 
 Each side keeps its colours from today's palettes, and the Bloom keeps its growths over the hull (`sides.jpg`). The Colonel's dress, kill bars and wingmen's glow stay; each new hull names the plates they go on (build step 3).
 
+## The Interceptor
+
+`interceptors.jpg` shows three, each long, low and sharp, in an independent's grey and rust. All three keep one engine as the ship's heart, fit the same sphere, and carry their guns and racks in the hull.
+
+| | What it is | From behind | Its own motion |
+|---|---|---|---|
+| A, the blade | A flat knife of a hull with wings swept forward, its engine sunk in the back | A wide shallow V over one fire | The wings' outer halves bend down as it gathers speed |
+| B, the fork | Two long spars either side of one great engine, the pilot in the gap, the guns in the spars' points | A round fire between two rust blades | The spars close in at speed and stand open to brake |
+| C, the swallow | A needle with canards at its nose and all its width in a forked tail | One wide bar of fire under down-turned tips | The canards fold back at speed and stand up to brake |
+
+My pick: B. It is the clearest from behind, no other ship has its shape, and its guns sit in it best. A is the most classic fast fighter, and the nearest to the enemy darts. When the owner picks, the other two are deleted and its row above is filled in.
+
 ## What must not change, and where that binds
 
 - **Hit size.** The game treats your ship as one sphere, its plan's `radius`, drawn from `ROLE_RADIUS`. The mesh plays no part. The new model is drawn at `radius` over the middle of that range, so everything on it, weapons included, stays inside the sphere of any ship.
 - **The old recipes stay, as what the sim knows.** The plan `shipplan.js` makes also gives the sim its muzzles, turret pivots and the cells a wreck breaks into, and one random stream gives the radius, those points and the paint of a ship already in somebody's save. So the plan stays exactly as it is and only stops being drawn. That leaves recipes full of detail nobody sees, which is a debt: the proper end is a small table of radius, muzzles and pivots by ship. It would shift those numbers for ships already owned, so it is its own change, not part of this one.
-- **Shots.** They leave from where the sim has them. On the Wayfarer and Gunship the drawn gun is within 0.25 of that line. The Nightjar's is 0.2 above it, the Shepherd's 0.3. On four ships the point is hidden from behind, so the gun is drawn higher and further out: Interceptor 0.4 away, Ironclad 0.8, Mattock 0.9, Tender 1.1. The flash and the first few metres of a bolt are drawn from the gun you see and join the sim's line.
+- **Shots.** They leave from where the sim has them. The drawn gun is within 0.15 of that line on the Wayfarer, 0.2 on the Nightjar, 0.3 on the Gunship and 0.5 on the Shepherd. On the others the point is hidden from behind, so the gun is drawn higher or further out: Ironclad up to 0.7 away, Mattock 0.9, Tender 1.6; of the Interceptors, swallow 0.4, blade 0.7, fork 0.9. The flash and the first few metres of a bolt are drawn from the gun you see and join the sim's line (told to the owner on 2026-12-23, no objection).
 - **Turrets** (Ironclad) are within 0.05 of the sim's pivots here; the build draws them at the pivots.
-- **Size.** Lengths are within 10% of today's. Widths are close except the Mattock, 3.7 for 2.0, so its weapon bays can be seen, and the Tender, 3.6 for 4.5. Neither changes what hits you.
+- **Size.** Today's ships differ a little by seed; against their average, lengths are within 13%, the Gunship being shorter by the most. Widths are within 11% except the Mattock, 3.7 for 1.9, so its weapon bays can be seen; the Tender, 3.6 for 4.3; and of the Interceptors the blade, 4.2 for 3.0, and the swallow, 3.6. None of it changes what hits you.
 
 ## The engine glow
 
@@ -47,9 +63,9 @@ Today a white disc and a halo about as wide as the ship. New: the fire burns at 
 
 One kit is to draw these ships, the Starwake (its mockup still has an older one of its own) and later the ships you meet. It moves to `src/gen/shipkit/` once. A ship is a function that draws into it.
 
-- **Shapes.** `hull` (a skin through cross-sections), `plate` (a panel laid on a hull), `wing`, `box`, `sheet`, `fin`, `drum`, `rod`, `bell` (an engine). Every triangle has a paint from a list of eleven. Edges, corner shade and wear are worked out from the shape.
+- **Shapes.** `hull` (a skin through cross-sections), `plate` (a panel laid on a hull), `channel` (a hollow between two walls, for weapons), `wing`, `box`, `sheet`, `fin`, `drum`, `rod`, `bell` (an engine). Every triangle has a paint from a list of eleven. Edges, corner shade and wear are worked out from the shape.
 - **Moving parts.** `move(hinge, pose, draw)`: `pose(state)` gives a turn and a slide for what the ship is doing. Mirrored sides and parts riding on parts come free. The vertex shader does the work, so a moving part costs no draw call. The state is eased by time, not by frame, so 60 and 120 Hz match; at rest nothing moves; with reduced motion, stick movement is cut to 40%.
-- **Mounts.** A ship returns `guns` and `secondary`: each seat has a place, a size and, if it needs one, the moving part it rides. `arm()` puts the loadout on the seats, one for each open slot. Each slot's triangles are one run of the ship's geometry, so the dock's blueprint can draw them alone, and its labels point at the seats.
+- **Mounts.** A ship returns `guns` and `secondary`: each seat has a place, a size, what holds the weapon there and, if it needs one, the moving part it rides. `arm()` puts the loadout on the seats, one for each open slot. Each slot's triangles are one run of the ship's geometry, so the dock's blueprint can draw them alone, and its labels point at the seats.
 - **Rounds.** `load(slot, n, draw)`: round `n` of that slot's rack, drawn only while the rack holds it.
 - **Parts that come off.** `move(..., { name: 'wing' })`. `hide('wing')` takes it off with whatever it carries; `pieceOf` gives it as a piece to throw. No extra cost while whole (`hurts.jpg`, last row). Nothing uses this on your own ship yet.
 - **Damage.** One number, 0 to 3.
@@ -59,33 +75,42 @@ One kit is to draw these ships, the Starwake (its mockup still has an older one 
 
 ## Weapons on the ship
 
-`arsenal.jpg` shows all eighteen on a Wayfarer. Today only 3 of 9 primaries and 7 of 9 secondaries have a model of their own; the rest fall back to pulse barrels or an empty mount, and most hang under the ship, out of sight. Size is in the seat's unit, 0.4 to 0.95 of a world unit by ship; triangles are for one mount with its rack full.
+`arsenal.jpg` shows all eighteen on a Wayfarer. Today only 3 of 9 primaries and 7 of 9 secondaries have a model of their own; the rest fall back to pulse barrels or an empty mount, and most hang under the ship, out of sight. Size is in the seat's unit, 0.3 to 0.9 of a world unit by ship; triangles are for one mount with its seat, its rack loaded (four seekers, two penetrators, five mines, three of the others that count).
 
 | Primary | From behind | Length | Triangles |
 |---|---|---|---|
-| Pulse blasters | Two short ringed barrels, two lights | 1.7 | 900 |
-| Scatter gun | A fat drum, three bores | 1.4 | 950 |
-| Rail driver | A tall block with three lights, two long rails | 2.5 | 750 |
-| Needle gun | A flat box, a row of needles | 1.6 | 600 |
-| Arc caster | A coil with a lit ball | 1.8 | 1,200 |
-| Ricochet gun | A round pan lying on a short barrel | 1.7 | 400 |
-| Beam carbine | A lit rod in three hoops | 1.9 | 500 |
-| Mass driver | Six spinning barrels, an ammunition box outboard | 1.6 | 800 |
-| Acid sprayer | A growth with two lit sacs | 1.9 | 1,250 |
+| Pulse blasters | Two short ringed barrels, two lights | 1.7 | 1,100 |
+| Scatter gun | A fat drum, three bores | 1.4 | 1,150 |
+| Rail driver | A tall block with three lights, two long rails | 2.5 | 900 |
+| Needle gun | A flat box, a row of needles | 1.6 | 750 |
+| Arc caster | A coil with a lit ball | 1.8 | 1,400 |
+| Ricochet gun | A round pan lying on a short barrel | 1.7 | 600 |
+| Beam carbine | A lit rod in three hoops | 1.9 | 650 |
+| Mass driver | Six spinning barrels, an ammunition box outboard | 1.6 | 950 |
+| Acid sprayer | A growth with two lit sacs | 1.9 | 1,450 |
 
 | Secondary | Shape | What shows its charges | Triangles |
 |---|---|---|---|
-| Seekers | Finned missiles on a rail | A missile each | 1,700 |
+| Seekers | Finned missiles on a rail | A missile each | 1,450 |
 | Penetrators | Dark spiked darts, wide fins | A dart each | 700 |
-| Swarm pod | A box of twelve tubes | A share of the tubes | 1,600 |
-| Lance | A long spar with a bright bar | The bar goes dark | 1,100 |
-| Flak cannon | A stubby cannon on a turntable | A shell each | 400 |
-| Mines | A sloped rack of round mines | A mine each | 2,250 |
-| EMP | A hoop with a light in it | The light goes out | 1,100 |
-| Siege mortar | A fat tube cocked up, shells behind | A shell each | 550 |
-| Spore pod | A growth with lit sacs | A sac each | 1,500 |
+| Swarm pod | A box of twelve tubes | A share of the tubes | 1,300 |
+| Lance | A long spar with a bright bar | The bar goes dark | 1,150 |
+| Flak cannon | A stubby cannon on a turntable | A shell each | 450 |
+| Mines | A sloped rack of round mines | A mine each | 2,300 |
+| EMP | A hoop with a light in it | The light goes out | 1,200 |
+| Siege mortar | A fat tube cocked up, shells behind | A shell each | 650 |
+| Spore pod | A growth with lit sacs | A sac each | 1,600 |
 
 Where a ship's own guns would compete with the equipped one they are gone. Only the Ironclad's turrets remain.
+
+**A weapon is seated in the ship, never stood on it.** No pedestals, no flat plates. `arm()` draws what holds it in the hull's own paint, sized to the weapon, and the seat names which. A ship may instead draw its own way of taking a weapon in (`hold`), as the Switchblade does.
+
+
+- `nacelle`, for guns: a cowl round the gun's middle, its line in the wing or the hull's flank. The barrels come out of a dark lip; the back, which is what you see, stays open.
+- `well`, for secondaries: a dark hollow between two walls that rise out of the skin and run out before and behind.
+- `none`: the ship has a bay of its own, as the Mattock does.
+
+`mounts.jpg` shows the seven before and after; it was made once, with the old drawings, which are gone. A gun must still be seen from behind: the Gunship's lies in a shelf out of each fist, and the Tender's stand beside its cab roof. Two are still weak there: the Shepherd's guns, far forward, and the Tender's flat guns behind two full swarm pods.
 
 ## Damage
 
@@ -97,20 +122,20 @@ Measured with the mockup page on one Mac, GPU, 1600 by 900. Triangles include fl
 
 | Ship | Today, no secondaries | New, pulse only | New, a heavy loadout | The same, far version |
 |---|---|---|---|---|
-| Wayfarer | 6,272 in 10 draws | 7,580 in 2 | 12,732 in 2 | 7,224 in 2 |
-| Interceptor | 3,890 in 8 | 4,546 in 2 | 11,298 in 2 | 7,050 in 2 |
-| Gunship | 6,684 in 14 | 8,856 in 2 | 13,720 in 2 | 7,656 in 2 |
-| Tender | 5,836 in 10 | 8,084 in 2 | 11,636 in 2 | 6,112 in 2 |
-| Nightjar | 3,652 in 10 | 3,604 in 2 | 8,116 in 2 | 4,528 in 2 |
-| Mattock | 5,064 in 10 | 6,480 in 2 | 12,992 in 2 | 7,824 in 2 |
-| Shepherd | 6,616 in 10 | 8,108 in 2 | 11,660 in 2 | 6,496 in 2 |
-| Ironclad | 7,796 in 18 | 8,216 in 2 | 13,368 in 2 | 6,956 in 2 |
+| Wayfarer | 6,272 in 10 draws | 7,976 in 2 | 13,072 in 2 | 7,532 in 2 |
+| Interceptor, the fork | 3,890 in 8 | 5,166 in 2 | 11,560 in 2 | 7,116 in 2 |
+| Gunship | 6,684 in 14 | 9,488 in 2 | 14,296 in 2 | 8,232 in 2 |
+| Tender | 5,836 in 10 | 8,320 in 2 | 12,200 in 2 | 6,628 in 2 |
+| Nightjar | 3,652 in 10 | 4,000 in 2 | 8,758 in 2 | 5,042 in 2 |
+| Mattock | 5,064 in 10 | 6,876 in 2 | 13,004 in 2 | 7,804 in 2 |
+| Shepherd | 6,616 in 10 | 8,504 in 2 | 12,302 in 2 | 7,010 in 2 |
+| Ironclad | 7,796 in 18 | 8,612 in 2 | 13,708 in 2 | 7,264 in 2 |
 
-**A full fight** (you, four wingmen, four rivals; two secondaries each): today 100 draws and 52,000 triangles. New: 18 draws, 88,000 triangles all in full, 51,000 all in the far version. A frame took 2.1 to 3.0 ms in every case, against 1.6 to 2.1 for an empty sky: too close to call a winner on this machine. A phone has not been measured.
+**A full fight** (you, four wingmen, four rivals; two secondaries each): today 100 draws and 52,000 triangles. New: 18 draws, 90,000 triangles all in full, 52,000 all in the far version. A frame took 1.6 to 2.8 ms in every case, against 2.1 for an empty sky: too close to call a winner on this machine. A phone has not been measured.
 
-**Budgets, to be held by a test:** 2 draws a ship; at most 17,500 triangles near and 9,500 far with the heaviest weapons there are (the worst of every combination is the Gunship's 17,136 and 9,184), shields and modules on top as today; the nine-ship fight at most 20 draws. The far version drops small detail, rounded edges and most moving parts, and takes over when a ship is under about 80 pixels (a first guess, set in step 6). Your own ship is never the far one.
+**Budgets, to be held by a test:** 2 draws a ship; at most 17,500 triangles near and 9,500 far with the heaviest weapons there are (the worst of every combination is the Gunship's 17,328 and 9,472), shields and modules on top as today; the nine-ship fight at most 20 draws. The far version drops small detail, rounded edges and most moving parts, and takes over when a ship is under about 80 pixels (a first guess, set in step 6). Your own ship is never the far one.
 
-**Building is the real cost.** A full ship takes 20 to 60 ms to build, against 2 to 6 today; a far one 9 to 22. In the dock that is fine: a new weapon shows at once. In flight it would hitch, so wingmen's and rivals' ships are built during the jump and kept by hull and loadout, and a ship arriving mid-fight starts as its far version.
+**Building is the real cost.** A full ship takes 30 to 60 ms to build, against 4 to 22 today; a far one 13 to 22; the first ship of a session about double. In the dock that is fine: a new weapon shows at once. In flight it would hitch, so wingmen's and rivals' ships are built during the jump and kept by hull and loadout, and a ship arriving mid-fight starts as its far version.
 
 ## What is deleted
 
@@ -145,5 +170,5 @@ Hit sizes stay there too. **Budget for a common fighter: 2 draws and no more tri
 
 ## For the owner
 
-1. **Bolts start at the gun you see, then join the true line.** My pick: yes. The other choice is moving the guns back out of sight.
+1. **The Interceptor: A, B or C?** My pick: B, the fork.
 2. **At a quarter of your hull, should your own ship lose a piece, such as a tail bar or a wing tip?** The kit can do it, for looks only. My pick: not yet; see the damage steps in play first.
