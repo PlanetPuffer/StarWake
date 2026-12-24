@@ -715,6 +715,7 @@ export function createBoard() {
     const last = board.voices.at(-1);
     if (!last || last.talk === null || last.age >= VOICE_HOLD) pushBlock(next);
     else if (held && line.talk !== null && held.talk === line.talk) held.lines.push(line);
+    else if (held?.weight >= URGENT && line.weight >= URGENT) held.lines.push(line); // neither is ever lost
     else if (!held || line.weight >= held.weight) held = next;
   }
 

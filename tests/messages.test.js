@@ -276,6 +276,11 @@ test("a space event's one line is not lost behind an exchange: it waits, and not
   b.show(line('K'));
   run(b, 2.6);
   assert.deepEqual(voices(b), ['A', 'SPACE']);
+  b.show(line('B', { talk: { id: 'u' } }));
+  b.show(line('SPACE', { what: 'space' }));
+  b.show(line('DOWN', { what: 'down' }));
+  run(b, 2.6);
+  assert.deepEqual(voices(b).slice(-3), ['B', 'SPACE', 'DOWN'], 'a mate down waits beside it');
 });
 
 test('a line says whose it is: a friend, or a foe with its side and a rival starred', () => {

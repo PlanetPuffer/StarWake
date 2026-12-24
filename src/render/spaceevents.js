@@ -61,7 +61,7 @@ void main() {
     float x = length(q) / uRadius + (n - 0.45) * 0.16;
     float skin = smoothstep(1.02, 0.95, x) * (0.2 + 0.8 * smoothstep(0.4, 0.92, x)), thread = smoothstep(0.28, 0.75, n);
     float on = mix(uFaint, 1.0, smoothstep(uFront, uFront - 160.0, a)) * uOn;
-    float k = skin * (0.22 + 1.1 * thread) * on * smoothstep(0.0, 60.0, a) * (1.0 - smoothstep(uLength * 0.8, uLength, a));
+    float k = skin * (0.22 + 1.1 * thread) * on * smoothstep(0.0, 60.0, a) * (1.0 - smoothstep(uLength - 90.0, uLength, a));
     float cover = 1.0 - exp(-k * stride * 0.0105);
     glow += clear * cover * mix(DIM, LIT, clamp(thread * 0.9 + smoothstep(uFront - 320.0, uFront, a) * step(a, uFront) * 0.6, 0.0, 1.0));
     clear *= 1.0 - cover * 0.75;
@@ -190,18 +190,15 @@ function createFlare(sim, root, poseOf) {
     const { player } = sim;
     let k = 0;
     if (player.alive && player.dmg.shield <= 0 && burnsAt(e, player.flight.position)) trail(player, k++, e, time, OWN); // your hull, once the shield is gone
-    const each = (ships) => {
+    for (const ships of [sim.enemies, sim.wing, sim.freighters]) {
       for (const s of ships) if (k < BURNING && s.alive && !s.mount && burnsAt(e, s.flight.position)) trail(s, k++, e, time);
-    };
-    each(sim.enemies);
-    each(sim.wing);
+    }
     for (let i = k * LICKS; i < flames.length; i++) flames[i].visible = false;
   }
 
   /** Your shield's shimmer. */
-  function shimmerOn(e, time) {
-    const { player } = sim, dt = before === null ? 0 : Math.max(0, time - before);
-    before = time;
+  function shimmerOn(e, time, dt) {
+    const { player } = sim;
     lit = player.alive && player.dmg.shield > 0 && burnsAt(e, player.flight.position) ? 1 : Math.max(0, lit - dt / LET_GO);
     shell.visible = lit > 0;
     if (!shell.visible) return;
@@ -224,12 +221,14 @@ function createFlare(sim, root, poseOf) {
       u.uFront.value = e.front;
       u.uFaint.value = on ? FAINT : FAINT * ease(0, SHOWING, e.t) * (0.85 + 0.15 * Math.sin(time * 5));
       u.uOn.value = on ? 1 - ease(FLARE.last - FLARE.fade, FLARE.last, e.t) : 1;
-      u.uRun.value = time * FLARE.speed * (on ? 1 : 0.5);
+      const dt = before === null ? 0 : Math.max(0, time - before);
+      before = time;
+      u.uRun.value += dt * FLARE.speed * (on ? 1 : 0.5);
       gas.scale.z = e.length;
       gas.position.copy(e.from).addScaledVector(e.dir, e.length / 2);
       gas.quaternion.setFromUnitVectors(ALONG, e.dir);
       burnShips(e, time);
-      shimmerOn(e, time);
+      shimmerOn(e, time, dt);
     },
   };
 }

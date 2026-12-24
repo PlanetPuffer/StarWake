@@ -838,7 +838,7 @@ function flarePush(ship, sim, out) {
   const now = offCourse(e, position, e.length, _b), soon = offCourse(e, _a.copy(velocity).multiplyScalar(LOOKAHEAD).add(position));
   const off = Math.min(now, soon);
   if (off >= clearance || now === Infinity) return;
-  const prey = ship.mind ? ship.mind.foe : ship.freighter ? null : sideQuarry(ship, sim) ?? (ship.friendly ? null : sim.player);
+  const prey = ship.mind ? ship.mind.foe : ship.freighter ? null : preyShip(ship, sim);
   if (prey?.alive && offCourse(e, prey.flight.position) < FLARE.radius) return;
   if (now < 1e-6) upOf(ship.flight.quaternion, _b);
   else _b.divideScalar(now);

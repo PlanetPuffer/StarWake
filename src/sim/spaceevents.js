@@ -69,8 +69,8 @@ export function sideWord(flight, at) {
 
 /**
  * The event's life in the world. `star` (`{ pos, radius }`) and `bodies` are the sector's; `solids(each)` calls
- * `each(center, extent)` for every solid of the capital ships here; `burn(ship, share, dir)` takes a `share` of all it
- * has off a ship, the heat blowing along `dir`; `say(text)` puts its line in the comms.
+ * `each(center, extent)` for every solid of the capital ships here; `burn(ship, share)` takes a `share` of all it has
+ * off a ship; `say(text)` puts its line in the comms.
  */
 export function createSpaceEvents({ sim, star, bodies, solids, burn, say }) {
   /** Lay `e`'s course past `at`, its near edge FLARE.beside to its `hand`; false with no room for it there. */
@@ -87,8 +87,8 @@ export function createSpaceEvents({ sim, star, bodies, solids, burn, say }) {
     e.length = FLARE.past - e.from.dot(e.dir);
     for (const b of bodies) { // it ends at a planet in its way
       if (b.kind === 'star') continue;
-      const along = _to.copy(b.pos).sub(e.from).dot(e.dir), out = offCourse(e, b.pos, Infinity);
-      if (out < b.radius) e.length = Math.min(e.length, along - Math.sqrt(b.radius ** 2 - out ** 2));
+      const along = _to.copy(b.pos).sub(e.from).dot(e.dir), out = offCourse(e, b.pos, Infinity), reach = b.radius + FLARE.radius;
+      if (out < reach) e.length = Math.min(e.length, along - Math.sqrt(reach ** 2 - out ** 2));
     }
     if (e.length < _to.copy(at).sub(e.from).dot(e.dir) + REACH_PAST) return false;
     let free = true;
@@ -107,7 +107,7 @@ export function createSpaceEvents({ sim, star, bodies, solids, burn, say }) {
   }
 
   const singe = (ships, e, dt) => {
-    for (const s of ships) if (s.alive && !s.mount && burnsAt(e, s.flight.position)) burn(s, FLARE.burn * dt, e.dir);
+    for (const s of ships) if (s.alive && !s.mount && burnsAt(e, s.flight.position)) burn(s, FLARE.burn * dt);
   };
 
   return {
@@ -131,7 +131,7 @@ export function createSpaceEvents({ sim, star, bodies, solids, burn, say }) {
         return;
       }
       e.front = Math.min(e.length, e.front + FLARE.speed * dt);
-      if (burnsAt(e, sim.player.flight.position) && sim.player.alive) burn(sim.player, FLARE.burn * dt, e.dir);
+      if (burnsAt(e, sim.player.flight.position) && sim.player.alive) burn(sim.player, FLARE.burn * dt);
       singe(sim.enemies, e, dt);
       singe(sim.wing, e, dt);
       singe(sim.freighters, e, dt);

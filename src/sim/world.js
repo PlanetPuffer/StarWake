@@ -1831,9 +1831,9 @@ export function createSim({
   const closeCalls = createCloseCalls({ sim, player, obstacleGrid, params: playerParams, ride: COLLIDE_SCALE, emit });
   const spaceEvents = createSpaceEvents({
     sim, star, bodies, say: saySpace,
-    burn(ship, share, dir) {
+    burn(ship, share) {
       const d = ship.dmg;
-      hurt(ship, (d.shieldMax + d.fleshMax + d.hullMax) * share, null, ship === player ? null : dir, null);
+      hurt(ship, (d.shieldMax + d.fleshMax + d.hullMax) * share, null, null, null);
     },
     solids(each) {
       for (const cap of sim.solidHulls) for (const { center, extent } of cap.hull.solids) each(_v.copy(center).applyQuaternion(cap.flight.quaternion).add(cap.flight.position), extent);

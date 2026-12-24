@@ -1,14 +1,14 @@
 // Space events (docs/superpowers/specs/2026-12-23-space-events-design.md): the solar flare, and what every event shares.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { seedFor } from '../src/gen/scene.js';
 import { createRng } from '../src/core/rng.js';
 import { avoidance } from '../src/sim/ai.js';
 import { castFor, newWar } from '../src/sim/campaign.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
-import { FLARE, burnsAt, drawSpaceEvent, offCourse, shows } from '../src/sim/spaceevents.js';
+import { FLARE, burnsAt, createSpaceEvents, drawSpaceEvent, offCourse, shows, spaceEvent } from '../src/sim/spaceevents.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { createSim } from '../src/sim/world.js';
 import { corona, fly, pilot } from './flarekit.js';
@@ -96,6 +96,7 @@ test('none with a boss, a twist, a planet, a raid, a battle, a duel, an objectiv
     boss: { boss: 'carrier' }, twist: { twist: 'ion' }, planet: { planet: true, leg: 'space' }, raid: { capital: 'bastion' },
     battle: { mix: { kind: 'battle', wing: 4 }, battle: { rival: 'hegemony' }, ...squad }, duel: { mix: { kind: 'squadron', role: 'attack', wing: 3, duel: { theirs: 3 } }, ...squad },
     escort: { mix: { kind: 'escort', wing: 0 } }, defend: { mix: { kind: 'defend', wing: 0 }, territory: fillTerritory('yours', 'compact', 'hegemony') }, intercept: { mix: { kind: 'intercept', wing: 0 } },
+    trap: { leg: 'trap', snared: true }, 'past a trap': { snared: true },
     incursion: { territory: fillTerritory('rival2', 'compact', 'hegemony') },
   };
   for (const [name, changes] of Object.entries(refused)) for (let seed = 1; seed <= 6; seed++) assert.equal(sector(seed, changes).space, null, name);
@@ -240,6 +241,9 @@ test('a squadmate says it if you have one; else your side\'s control where your 
   };
   assert.equal(said(sector(2)), 'Wayfarer');
   assert.equal(said(sector(2, { territory: fillTerritory('yours', 'compact', 'hegemony') })), 'Compact control');
+  let home = null;
+  for (let seed = 1; !home?.home && seed < 20; seed++) home = sector(seed, { mix: { kind: 'squadron', role: 'attack', wing: 0, capital: 'meridian' } });
+  assert.equal(said(home), 'Compact control');
   assert.equal(said(sector(2, { side: 'bloom', territory: fillTerritory('yours', 'bloom', 'hegemony') })), 'Wayfarer');
   const squad = sector(2, { mates: matesAt('compact', 'regular', 2), mix: { kind: 'squadron', role: 'attack', wing: 2 } });
   assert.equal(said(squad, 3), squad.wing.find((w) => w.mate).callsign);
@@ -290,4 +294,91 @@ test('over 30 seeds the flare takes under 2% of a full ship from a pilot who fig
     assert.equal(shows(sim.space), false);
   }
   assert.ok(burned / met < 0.02, `${(100 * burned / met).toFixed(1)}%`);
+});
+
+/** The event's own part, with no world round it: a star 1,500 off, you at the middle, the `burned` ships and what is `said`. */
+function alone({ bodies = [], hulls = [], hand = 1 } = {}) {
+  const star = { kind: 'star', pos: new Vector3(0, 0, -1500), radius: 200 }, burned = [], said = [];
+  const flight = { position: new Vector3(), quaternion: new Quaternion() };
+  const sim = { space: spaceEvent({ kind: 'flare', wave: 1, hand }), phase: 'wave', waveIndex: 1, player: { alive: true, landing: null, flight }, enemies: [], wing: [], freighters: [] };
+  const events = createSpaceEvents({ sim, star, bodies: [star, ...bodies], solids: (each) => hulls.forEach((h) => each(h.pos, h.radius)), burn: (s, share) => burned.push([s, share]), say: (t) => said.push(t) });
+  return { sim, e: sim.space, burned, said, run: (seconds) => { for (let i = 0; i < Math.round(seconds / DT); i++) events.step(DT); } };
+}
+
+test('it waits while you land, are too near the star for a course beside you, or have no room; its other side is taken first', () => {
+  const landing = alone();
+  landing.sim.player.landing = {};
+  landing.run(8);
+  assert.equal(landing.e.phase, 'idle');
+  landing.sim.player.landing = null;
+  landing.run(6.1);
+  assert.equal(landing.e.phase, 'warn');
+  const near = alone();
+  near.sim.player.flight.position.set(0, 0, -1200);
+  near.run(8);
+  assert.equal(near.e.phase, 'idle');
+  near.sim.player.flight.position.set(0, 0, 0);
+  near.run(1.1);
+  assert.deepEqual([near.e.phase, near.said.length], ['warn', 1]);
+  const free = alone();
+  free.run(6.1);
+  const mid = free.e.from.clone().addScaledVector(free.e.dir, free.e.from.length()), hull = { pos: mid, radius: 50 };
+  const other = alone({ hulls: [hull] });
+  other.run(6.1);
+  assert.equal(Math.sign(other.e.dir.x), -Math.sign(free.e.dir.x));
+  const shut = alone({ hulls: [hull, { pos: mid.clone().setX(-mid.x), radius: 50 }] });
+  shut.run(20);
+  assert.deepEqual([shut.e.phase, shut.said.length], ['idle', 0]);
+});
+
+test('it ends at a planet in its way, clear of its side too', () => {
+  const free = alone();
+  free.run(6.1);
+  const { from, dir, length } = free.e, across = new Vector3(0, 1, 0);
+  for (const off of [0, 250]) {
+    const planet = { kind: 'planet', pos: from.clone().addScaledVector(dir, length - 100).addScaledVector(across, off), radius: 100 }, met = alone({ bodies: [planet] });
+    met.run(6.1);
+    assert.equal(met.e.phase, 'warn');
+    assert.ok(met.e.length < length - 100, `${met.e.length} of ${length}`);
+    for (let a = 0; a < met.e.length; a += 10) assert.ok(from.clone().addScaledVector(dir, a).distanceTo(planet.pos) >= planet.radius + FLARE.radius - 1e-6, `${off}: ${a}`);
+  }
+});
+
+test('it burns whoever is in it, a freighter too, and no part mounted on a hull', () => {
+  const { sim, e, burned, run } = alone();
+  run(6 + FLARE.warn + 10);
+  const at = (out) => ({ position: e.from.clone().addScaledVector(e.dir, 900).add(new Vector3(0, out, 0)) });
+  const ship = (more) => ({ alive: true, mount: null, flight: at(0), ...more });
+  const raider = ship(), mate = ship(), freighter = ship(), part = ship({ mount: {} }), wreck = ship({ alive: false }), beside = ship({ flight: at(FLARE.radius + 1) });
+  sim.enemies.push(raider, part, wreck, beside);
+  sim.wing.push(mate);
+  sim.freighters.push(freighter);
+  run(DT);
+  assert.deepEqual(burned.map(([s]) => s), [raider, mate, freighter]);
+  assert.ok(burned.every(([, share]) => share === FLARE.burn * DT));
+});
+
+test('a pilot follows their foe in and else stays out; a raider after another ship follows that one; a freighter follows nobody', () => {
+  const sim = foretold(), along = alongOf(sim), edge = onCourse(sim, along, FLARE.radius + 10), push = new Vector3();
+  sim.bodies.length = 0;
+  sim.obstacleGrid.clear();
+  const raider = sim.spawnEnemy('dart', edge), mate = sim.callBeacon()[0], prey = sim.spawnEnemy('dart', onCourse(sim, along, 0));
+  for (const s of [raider, mate, prey]) s.arrival = 0;
+  const pushed = (ship, velocity = sim.space.dir) => {
+    ship.flight.position.copy(edge);
+    ship.flight.velocity.copy(velocity);
+    return avoidance(ship, sim, push).length() > 0;
+  };
+  mate.mind.foe = null;
+  assert.equal(pushed(mate), true);
+  mate.mind.foe = prey;
+  assert.equal(pushed(mate), false);
+  assert.equal(pushed(raider), true);
+  raider.ai.quarry = prey;
+  assert.equal(pushed(raider), false);
+  assert.equal(pushed({ ...mate, mind: undefined, freighter: true }), true);
+  raider.ai.quarry = null;
+  edge.copy(onCourse(sim, along, FLARE.radius + 120));
+  assert.equal(pushed(raider), false, 'well clear of it');
+  assert.equal(pushed(raider, onCourse(sim, along, 0).sub(edge).setLength(90)), true, 'bound for it');
 });
