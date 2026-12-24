@@ -11,6 +11,8 @@ import { createBackdrop } from '../../../src/render/backdrop.js';
 import { createHighFrame } from '../../../src/render/highframe.js';
 import { FLAME } from '../../../src/render/flames.js';
 import { buildShipMesh } from '../../../src/render/ships.js';
+import { buildCapitalMesh } from '../../../src/render/capital.js';
+import { BASTION } from '../../../src/gen/capitalplan.js';
 import { createMount } from '../../../src/sim/boss.js';
 import { bossParts } from '../../../src/sim/bossparts.js';
 import { createKit, pieceOf } from '../ship-looks/kit.js';
@@ -21,6 +23,7 @@ import { DRAW } from './enemies.js';
 import { HULKS } from './hulks.js';
 import { SECONDS, createFilm } from './film.js';
 
+const lerp = (a, b, t) => a + (b - a) * t;
 const mid = (id) => (ROLE_RADIUS[id][0] + ROLE_RADIUS[id][1]) / 2;
 const sided = (id) => SIDE_ROLES.has(id) || ownSide(id) || id === 'dropship';
 const paletteOf = (id, side, shade) => (sided(id) ? pickSidePalette(createRng(shade), side, id) : pickPalette(createRng(shade), BEASTS.includes(id) ? 'creature' : 'raider', id));
@@ -36,11 +39,23 @@ function enemyPaints(palette) {
 }
 
 /**
+ * A boss's hull against black space, as the Bastion's was made to read (capitalplan.js BASTION `fill`): its raider's paint
+ * lifted toward a mid grey, plates, recesses and bare metal in even steps apart, a bigger share of it given off as light
+ * (`fill`), and more of its edge light near (`edge`).
+ */
+const LIFT = { fill: 0.2, edge: 0.5, to: { body: [0x8b9199, 0.62], patch: [0xa4a7a8, 0.6], dark: [0x5d646d, 0.6], metal: [0x9aa3ae, 0.5], soot: [0x23272c, 1] } };
+function lifted(paints) {
+  const p = { ...paints };
+  for (const [slot, [grey, share]] of Object.entries(LIFT.to)) p[slot] = p[slot].clone().lerp(new THREE.Color(grey), share);
+  return p;
+}
+
+/**
  * The halo (paint.js `uHalo`) of a ship of role `id` with these `engines`, `dist` off: none up close, where you see the
  * hull; far off, where the glow is what you see first, enough that all its mouths' glow together is in step with the
  * ship's size, whatever the bells are (a glow's light goes by its mouth's area and by the halo's cube).
  */
-const HALO = { near: 90, far: 280, light: 5, less: { strafer: 0.6, sniper: 0.5, minelayer: 0.7, aegis: 0.45, courier: 0.65, reaver: 0.6, tether: 0.8 } }; // `less`: narrow ships, and those that burn several small fires
+const HALO = { near: 90, far: 280, light: 5, less: { ironmaw: 0.6, strafer: 0.6, sniper: 0.5, minelayer: 0.7, aegis: 0.45, courier: 0.65, reaver: 0.6, tether: 0.8 } }; // `less`: narrow ships, and those that burn several small fires
 function haloAt(dist, id, engines) {
   const r = mid(id), light = HALO.light * (HALO.less[id] ?? 1);
   const t = Math.min(1, Math.max(0, (dist - HALO.near) / (HALO.far - HALO.near))), mouths = engines.reduce((n, [, , , w, h]) => n + Math.max(w, h) ** 2, 0);
@@ -52,10 +67,11 @@ export function redrawn(id, { side = 'compact', shade = 3, fine = true, hurt = 0
   const far = Math.min(1, Math.max(0, (dist - 80) / 170)); // near, its paint says who built it; far off, its rim, its lamps and its engines' glow say where and what it is
   if (BEASTS.includes(id)) { const o = beast(id, paletteOf(id, side, shade), mid(id), { parts: partsOf(midPlan(id)), far }); o.scale.setScalar(scale); return o; }
   const k = createKit({ fine }), made = (DRAW[id] ?? HULKS[id])(k, side) ?? {};
-  const palette = ally ? wornPalette(createRng(shade), side, true) : paletteOf(id, side, shade), geometry = k.finish(), moves = createMoves(k.parts);
-  const material = shipMaterial(enemyPaints(palette), { moves, rim: palette.rim ?? null, wounds: woundsOf(geometry, createRng(shade + 11)) });
+  const palette = ally ? wornPalette(createRng(shade), side, true) : paletteOf(id, side, shade), geometry = k.finish(), moves = createMoves(k.parts), hulk = Boolean(HULKS[id]), paints = enemyPaints(palette);
+  const material = shipMaterial(hulk ? lifted(paints) : paints, { moves, rim: palette.rim ?? null, wounds: woundsOf(geometry, createRng(shade + 11)) });
   material.userData.u.uHurt.value = hurt;
-  material.userData.u.uRim.value.multiplyScalar(0.22 + (id === 'tender' ? 2.6 : 0.98) * far); // a tender has no engines to be seen by
+  if (hulk) material.userData.u.uFill.value = LIFT.fill;
+  material.userData.u.uRim.value.multiplyScalar(lerp(hulk ? LIFT.edge : 0.22, id === 'tender' ? 2.82 : 1.2, far)); // a tender has no engines to be seen by
   hidden.forEach((name) => moves.hide(name));
   const object = new THREE.Group(), hull = new THREE.Mesh(geometry, material);
   hull.frustumCulled = false;
@@ -115,16 +131,22 @@ scene.add(sun, sun.target, new THREE.AmbientLight(0x2a3550, 0.9), new THREE.Hemi
 const stage = new THREE.Group();
 scene.add(stage);
 
+/** The Hegemony's capital, whose hull was made readable against black space: what a dark hull is measured by (see `tones`). */
+function bastion() {
+  const o = buildCapitalMesh(BASTION, 'high', true);
+  o.userData.pose = () => {};
+  return o;
+}
 const FLAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
 /** One picture: `ships` ({ id, side, old, at, turn, state, length, hidden, ... }) from `eye` toward `aim`; `flat` their cut-outs, white on black. */
 function draw({ ships, eye, aim, fov = 40, w, h, ratio = 2, sunAt = [-0.55, 0.7, 0.45], up = [0, 1, 0], flat = false }) {
   stage.clear();
   for (const s of ships) {
-    const o = s.old ? today(s.id, s) : redrawn(s.id, s);
+    const o = s.id === 'bastion' ? bastion() : s.old ? today(s.id, s) : redrawn(s.id, s);
     o.position.set(...(s.at ?? [0, 0, 0]));
     o.rotation.set(...(s.turn ?? [0, 0, 0]), 'YXZ');
     o.userData.pose({ ...restState(), ...s.state }, s.length ?? 1.4);
-    if (flat) o.traverse((m) => { if (m.name === 'flame' || m.isSprite) m.visible = false; else if (m.isMesh) m.material = cutout(m.material); });
+    if (flat) o.traverse((m) => { if (/flame|windows|lamps|lights/.test(m.name) || m.isSprite) m.visible = false; else if (m.isMesh) m.material = cutout(m.material); });
     stage.add(o);
   }
   sky.object.visible = !flat;
@@ -212,6 +234,29 @@ function standsOut(id, { side, old, dist, behind = 'sky' }) {
   }
   return out;
 }
+const lstar = (r, g, b) => { // CIE L* of a screen colour (0 to 255 each)
+  const lin = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), y = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y;
+};
+/**
+ * How light a hull is on screen, `dist` off against black space, over four ways it may face: the CIE L* that a tenth, a
+ * quarter, half and three quarters of its pixels lie under, and the share under 10 (black to the eye).
+ */
+function tones(id, { side = 'rogue', shade = 3, old = false, dist, tall }) {
+  const n = 240, ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), all = [];
+  ctx.canvas.width = ctx.canvas.height = n;
+  const read = () => { ctx.drawImage(canvas, 0, 0); return ctx.getImageData(0, 0, n, n).data; };
+  for (const turn of [[0.1, 2.6, 0.2], [0, 1.4, 0], [0.2, 0.4, -0.3], [-0.3, -2.0, 0.4]]) {
+    const shown = { eye: [0, 0, dist], aim: [0, 0, 0], fov: (2 * Math.atan(tall / 2 / dist) * 180) / Math.PI, w: n, h: n, ratio: 1, ships: [{ id, side, shade, old, dist, turn, length: 1 }] };
+    draw(shown);
+    const lit = read();
+    draw({ ...shown, flat: true });
+    const mask = read();
+    for (let i = 0; i < mask.length; i += 4) if (mask[i] > 100) all.push(lstar(lit[i], lit[i + 1], lit[i + 2]));
+  }
+  all.sort((a, b) => a - b);
+  return [0.1, 0.25, 0.5, 0.75].map((q) => +all[Math.floor(q * all.length)].toFixed(1)).concat(+(all.filter((v) => v < 10).length / all.length).toFixed(2));
+}
 let reel = null;
 /** The film's frame at `t` seconds, `w` by `h`. */
 function filmAt(t, w, h) {
@@ -225,4 +270,4 @@ function filmAt(t, w, h) {
   frame.render(renderer, scene, camera);
   return canvas.toDataURL('image/jpeg', 0.95);
 }
-window.enemyLooks = { SECONDS, filmAt, standsOut, sheet, count, mid, drawn: Object.keys(DRAW), stage, scene, camera, sun, sky, renderer, frame, canvas, size, redrawn, today, pieceOf, restState, THREE };
+window.enemyLooks = { SECONDS, filmAt, standsOut, tones, sheet, count, mid, drawn: Object.keys(DRAW), stage, scene, camera, sun, sky, renderer, frame, canvas, size, redrawn, today, pieceOf, restState, THREE };

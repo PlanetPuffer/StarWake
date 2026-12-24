@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { bytes, withPage } from './pagelib.mjs';
 
 const [out, group = '1', which = 'sheet,roles,builders,fight,outlines,cost'] = process.argv.slice(2), W = 1200, GAP = 6;
+const SHADES = [0, 1, 4, 6, 7]; // a draw of each of the raiders' five paints
 const GROUPS = {
   1: { roles: ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'gunboat', 'dropship'], builders: ['gunboat', 'sniper'] },
   2: { roles: ['shielder', 'pulsedrone', 'scavenger', 'buzzsaw', 'courier', 'tender', 'reaver', 'tether', 'aegis'], builders: ['shielder', 'scavenger'] },
@@ -40,6 +41,10 @@ await withPage(out, async (page) => {
     const view = (old) => ({ eye: [0, 0, 0], aim: [0, 0, -300], fov, h, ratio: 2 / 3, ships: spots.map((s) => ship(s.id, { ...s, old })) });
     await save(`group-${group}-fight-300-off.jpg`, ...rows([0, 1], (n) => [{ ...view(Boolean(n)), label: n ? 'Today, the same places' : 'New, 300 off, enlarged three times' }]));
   }
+  if (which.includes('bosses')) { // as you meet them: the game's own 70 degrees, 300 off; and 900 off, enlarged three times
+    const view = (id, dist, old) => ({ h: 420, label: `${name(id)}, ${dist} off: ${old ? 'today' : 'new'}`, eye: [0, 0, dist], aim: [0, 0, 0], fov: dist > 300 ? 21 : 42, ratio: dist > 300 ? 1 : 2, ships: [ship(id, { dist, old, turn: [0.2, id === 'ironmaw' ? 0.9 : 2.6, 0.1] })] });
+    await save('bosses-300-and-900-off.jpg', ...rows(['ringfort', 'ironmaw'].flatMap((id) => [[id, 300], [id, 900]]), ([id, dist]) => [view(id, dist, false), view(id, dist, true)]));
+  }
   if (which.includes('friend')) { // the same hull in your wing's paint and in a rival's, near and 150 off
     const row = (side, dist) => [true, false].map((ally) => ({ h: 400, label: `${ally ? 'Your wing' : 'Theirs'}${dist ? ', 150 off, enlarged' : `, both built by the ${NAMES[side]}`}`, ...(dist ? { eye: [0, 0, 150], aim: [0, 0, 0], fov: 3.2, ratio: 0.5 } : see('dart', quarter, 1.1)), ships: [ship('dart', { side, ally, dist: dist || 40, turn: dist ? [0.2, 2.6, 0.2] : undefined })] }));
     await save('friend-and-foe.jpg', ...rows([['compact', 0], ['compact', 150], ['hegemony', 0], ['hegemony', 150]], ([side, dist]) => row(side, dist)));
@@ -50,6 +55,9 @@ await withPage(out, async (page) => {
     await save(`group-${group}-outlines-40px.png`, tiles, 12 * 48 + 28, roles.length * 48, { type: 'image/png' });
   }
   if (which.includes('cost')) for (const id of roles) for (const side of sidesOf(id)) console.log(JSON.stringify(await page.evaluate(([i, s]) => window.enemyLooks.count(i, s), [id, side])));
+  if (which.includes('tones')) for (const [id, dist, tall] of [['bastion', 1200, 1000], ...['ringfort', 'ironmaw'].flatMap((h) => [[h, 160, 260], [h, 300, 260], [h, 900, 260]])]) for (const old of id === 'bastion' ? [false] : [true, false]) for (const shade of id === 'ringfort' ? SHADES : [3]) {
+    console.log(`${id} ${dist} ${old ? 'today' : 'new'} paint ${shade}: L* ${(await page.evaluate(([i, o]) => window.enemyLooks.tones(i, o), [id, { shade, old, dist, tall }])).join(' ')}`);
+  }
   if (which.includes('seen')) for (const behind of ['sky', 'nebula', 'rock']) for (const dist of [300, 600]) for (const id of roles) {
     const at = async (old) => { const all = await page.evaluate(([i, sides, o]) => sides.map((side) => window.enemyLooks.standsOut(i, { side, ...o })), [id, sidesOf(id), { old, dist, behind }]); return Object.fromEntries(Object.keys(all[0]).map((k) => [k, all.reduce((n, r) => n + r[k], 0) / all.length])); };
     const was = await at(true), now = await at(false), pair = (k, d) => `${k} ${was[k].toFixed(d)} -> ${now[k].toFixed(d)}`.padEnd(24);
