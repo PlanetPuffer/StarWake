@@ -26,6 +26,8 @@ const WAYS = {
   sacTell: { tell: [1.6] }, lungeTell: { tell: [1.1] },
   hail: { compact: ['compact'], hegemony: ['hegemony'] },
   pickup: { hull: ['hull'], credits: ['credits'] },
+  levelUp: { 'to 2': [2], 'to 3': [3], 'to 4': [4], 'to 5': [5] },
+  rankUp: { compact: ['compact'], hegemony: ['hegemony'], bloom: ['bloom'] },
 };
 const frames = (seconds, name, ...args) => Array.from({ length: seconds * 60 }, (_, i) => [i / 60, (h, t) => h.call(t, name, ...args)]);
 const HELD = { engine: ['setEngine', 0.6, false], boosting: ['setEngine', 1, true], wind: ['setWind', 0.8], burner: ['setBurner', 1], charge: ['setCharge', 1], carbine: ['setCarbine', 1], 'carbine level 5': ['setCarbine', 1, 1] };

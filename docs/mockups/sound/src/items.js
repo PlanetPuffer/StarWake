@@ -166,12 +166,14 @@ const jumpRow = {
 };
 
 // ---- the dock
+/** What the game calls the rows it has another name for. */
+const NOW_DOCK = { ship: 'shipBought', rank: 'rankUp' };
 const dockRow = (id) => ({
-  id: `dock-${id}`, name: DOCK[id].name, group: 'dock', silent: !['refused', 'order', 'mend', 'arm'].includes(id), sided: id === 'rank',
+  id: `dock-${id}`, name: DOCK[id].name, group: 'dock', sided: id === 'rank',
   build(h, which, o) {
-    if (which === 'now') return { length: id === 'mend' ? 3.4 : 1, cues: [[0, (t) => h.now.call(t, ...(id === 'mend' ? ['repair'] : id === 'refused' ? ['refused'] : ['pickup', 'consumable']))]] };
     const take = o.take ?? 'fit';
-    if (id === 'level') return { length: 4.6, cues: [2, 3, 4, 5].map((lv, i) => [i * 0.95, (t) => put(h, 'dock', `level-${take}`, t, 0.9, (k, at, out) => DOCK.level[take](k, at, out, lv))]) };
+    if (id === 'level') return { length: 4.6, cues: [2, 3, 4, 5].map((lv, i) => [i * 0.95, (t) => (which === 'now' ? h.now.call(t, 'levelUp', lv) : put(h, 'dock', take === 'fit' ? `level-fit-${lv}` : 'level-chord', t, 0.9, (k, at, out) => DOCK.level[take](k, at, out, lv)))]) };
+    if (which === 'now') return { length: DOCK[id].dur + 0.6, cues: [[0, (t) => h.now.call(t, NOW_DOCK[id] ?? id, ...(id === 'rank' ? [o.side ?? 'compact'] : []))]] };
     return { length: DOCK[id].dur + 0.6, cues: [[0, (t) => put(h, 'dock', `${id}-${take}`, t, DOCK[id].dur, id === 'rank' ? (k, at, out) => DOCK.rank[take](k, at, out, o.side ?? 'compact') : DOCK[id][take])]] };
   },
 });

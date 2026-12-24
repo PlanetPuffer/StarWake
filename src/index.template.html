@@ -528,11 +528,12 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .bay-job { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; padding: 9px 10px; text-align: left; letter-spacing: 0.06em; }
 .bay-job .bay-name { margin-right: auto; }
 .bay-job em { font: 600 13px var(--font-mono); font-style: normal; letter-spacing: 0; color: var(--hud); }
-.bay-job:disabled em { font-size: 11px; font-weight: 400; }
+.bay-job[aria-disabled="true"] em { font-size: 11px; font-weight: 400; }
 .bay-note { flex-basis: 100%; font: 11px var(--font-mono); letter-spacing: 0; text-transform: none; color: var(--hud-dim); }
 .bay-note[hidden] { display: none; }
 .bay-box kbd { width: 16px; flex: none; text-align: center; font: 600 11px var(--font-mono); line-height: 15px; color: var(--void); background: var(--hud); }
-.bay-box button:disabled kbd { background: var(--hud-dim); }
+.bay-box button[aria-disabled="true"] { cursor: not-allowed; }
+.bay-box button[aria-disabled="true"] kbd { background: var(--hud-dim); }
 .bay-plain { display: flex; gap: 8px; margin-top: 8px; }
 .bay-plain > button { flex: 1; }
 .bay-plain > button[hidden] { display: none; }

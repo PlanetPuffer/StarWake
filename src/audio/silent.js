@@ -42,7 +42,6 @@ const MUSIC = 'the music takes its step or ends on it (PR 5 of the sound design)
 const DUEL_MUSIC = "the duel's music takes it (PR 6 of the sound design)";
 const STORM = "the storm's tells are PR 6 of the sound design";
 const ARRIVALS = 'ships arriving and leaving are PR 4 of the sound design';
-const BAY = 'the bay is PR 3 of the sound design';
 const ASKED = 'what asked for it is heard (its ability, sounded as it starts)';
 const SPOKEN = 'the radio and the HUD say it';
 const SHOWN = 'seen, and said on the HUD';
@@ -63,8 +62,9 @@ export const QUIET = Object.freeze({
   arrived: 'its jump in is heard (warpIn)', capitalArrived: 'its jump in is heard (capitalIn)', bossArrive: 'its jump in is heard (warpIn), its tune before (bossWarning)',
   eliteArrive: 'its jump in is heard (warpIn)', aceArrive: 'its jump in is heard (warpIn)', pilotArrive: 'its jump in is heard (warpIn)',
   reaverArrive: 'its jump in is heard (warpIn)', rogueRaid: 'their jumps in are heard (warpIn)', courierArrive: 'its jump in is heard (warpIn)', convoyArrive: 'its jump in is heard (warpIn)',
-  allyLaunched: BAY, allyDocked: BAY, bayRefused: BAY, refit: BAY, orderAway: BAY, podAboard: BAY, fighterDocked: BAY, fightersLost: 'the bay they were in is heard blowing up; the HUD says how many', repairLost: BAY, repairStopped: BAY,
-  landing: BAY, landed: BAY, launch: BAY, bayClear: BAY, orderRefunded: BAY, reservesOut: MUSIC, enemyAnswers: SPOKEN,
+  refit: "a refit is heard as you pick it (fit), a change of ship as you make it (shipBought); another ship's is its fusing", orderAway: 'the order was heard as you gave it, and the HUD says it', podAboard: SPOKEN,
+  fighterDocked: "one of the fleet's, all battle long: only your wing's docking is heard", fightersLost: 'the bay they were in is heard blowing up; the HUD says how many', repairLost: SHOWN, repairStopped: SHOWN,
+  landing: NONE, landed: NONE, launch: NONE, bayClear: SHOWN, orderRefunded: SHOWN, reservesOut: MUSIC, enemyAnswers: SPOKEN,
   podFetched: SPOKEN, pilotDown: 'its explosion is heard; the radio says who', pilotPulls: SPOKEN, pilotOut: SPOKEN, flightBreaks: SPOKEN, oath: SPOKEN,
   helped: SPOKEN, helpCall: SPOKEN, rescue: SPOKEN, tailWarned: SPOKEN, distress: SPOKEN,
   quarterAsked: SPOKEN, quarterGiven: SPOKEN, quarterRefused: SPOKEN, calledOut: SPOKEN, challengeTaken: SPOKEN, challengePassed: SPOKEN, challengeOff: SPOKEN, challengeWon: SPOKEN, rivalHolds: SPOKEN,

@@ -31,12 +31,15 @@ function openBay(first = model()) {
     onLoadout: () => calls.push('loadout'), onSwap: (id) => calls.push(`swap:${id}`), onCall: (id) => calls.push(`call:${id}`),
     onStay: (id) => calls.push(`stay:${id}`), onCallHurt: () => calls.push('all'), onHurry: () => calls.push('hurry'),
     onSend: (id, way, who) => calls.push(`send:${id}:${way}${who ? `:${who}` : ''}`), onMend: (id) => calls.push(`mend:${id}`), onFetch: (id) => calls.push(`fetch:${id}`),
+    onRefused: () => calls.push('refused'),
   });
   bay.open(first);
   const act = (a) => root.querySelector(`[data-act="${a}"]`);
   const text = (cls) => root.querySelector(cls).textContent;
   return { root, bay, calls, act, text };
 }
+/** Whether button `b` is marked as not to be had now. */
+const off = (b) => b.getAttribute('aria-disabled') === 'true';
 
 const key = (code, over = {}) => ({ code, ctrlKey: false, metaKey: false, altKey: false, ...over });
 
@@ -54,7 +57,7 @@ test('it opens on your ship: Repair and Rearm under their keys, the fight\'s lin
   assert.equal(act('ships').hidden, true, 'no other ship');
 });
 
-test('its buttons ask main.js to repair, rearm and launch; closing it launches; a disabled one asks nothing', () => {
+test('its buttons ask main.js to repair, rearm and launch; closing it launches; one not to be had is refused', () => {
   const { bay, calls, act } = openBay();
   act('repair').click();
   act('rearm').click();
@@ -64,12 +67,12 @@ test('its buttons ask main.js to repair, rearm and launch; closing it launches; 
   bay.update(model({ repair: job('Hull full', { disabled: true }), rearm: job('Fully armed', { disabled: true }) }));
   act('repair').click();
   act('rearm').click();
-  assert.equal(calls.length, 4);
-  assert.equal(act('rearm').disabled, true);
+  assert.deepEqual(calls.slice(4), ['refused', 'refused']);
+  assert.deepEqual([off(act('rearm')), act('rearm').disabled], [true, false], 'marked, and still pressed');
   assert.equal(act('rearm').textContent, '2RearmFully armed');
 });
 
-test('Change ship opens a card per other ship you own; each asks to change to it, unless it is disabled', () => {
+test('Change ship opens a card per other ship you own; each asks to change to it, unless it is not to be had', () => {
   const ships = [{ id: 'gunship', name: 'Mattock', price: '300', disabled: false }, { id: 'nightjar', name: 'Nightjar', price: '300, short', disabled: true }];
   const { root, bay, calls, act } = openBay(model({ ships }));
   const list = root.querySelector('.bay-ships');
@@ -79,14 +82,14 @@ test('Change ship opens a card per other ship you own; each asks to change to it
   act('ships').click();
   assert.equal(list.hidden, false);
   const cards = root.querySelectorAll('[data-act="swap"]');
-  assert.deepEqual(cards.map((c) => [c.textContent, c.disabled]), [['Mattock300', false], ['Nightjar300, short', true]]);
+  assert.deepEqual(cards.map((c) => [c.textContent, off(c)]), [['Mattock300', false], ['Nightjar300, short', true]]);
   cards[0].click();
   cards[1].click();
-  assert.deepEqual(calls, ['loadout', 'swap:gunship']);
+  assert.deepEqual(calls, ['loadout', 'swap:gunship', 'refused']);
   cards[0].focus();
   bay.update(model({ ships: [{ ...ships[0], price: 'Changed', disabled: true }, ships[1]] }));
   assert.equal(root.querySelectorAll('[data-act="swap"]')[0], cards[0], 'the same cards, updated in place');
-  assert.equal(document.activeElement, act('launch'), 'a disabled card holds no focus');
+  assert.equal(document.activeElement, act('launch'), 'a card not to be had holds no focus');
   bay.open(model({ ships }));
   assert.equal(list.hidden, true, 'closed again on the next landing');
 });
@@ -110,21 +113,21 @@ test('call home: a row a wingman with its tier, hull and state, each asking to b
   bay.update(model({ home: home({ rows: [row(0, { id: 40, state: 'aboard', seconds: 6, act: null }), row(1, { state: 'down', hull: 0, act: null })], hurt: 0, hurried: true, crews: { price: '120', done: true, disabled: true }, fleet: { out: 6, repair: 1, aboard: 23 } }) }));
   assert.equal(root.querySelectorAll('.bay-row')[0].querySelector('button'), button, 'the same rows, in place');
   assert.equal(root.querySelectorAll('.bay-state')[0].textContent, 'aboard 6 s');
-  assert.equal(button.disabled, true);
+  assert.equal(off(button), true);
   assert.ok(button.classList.contains('none'), 'no button to press');
-  assert.equal(act('all').disabled, true);
+  assert.equal(off(act('all')), true);
   assert.equal(text('.bay-fleet'), 'Fleet: 6 out, 1 in repair, 23 aboard');
   assert.equal(text('.bay-crew-line'), 'Fast crews: repairs take 4 s, not 9');
   assert.equal(act('hurry').hidden, true);
   bay.update(model({ home: home({ crews: { price: '120, short', done: false, disabled: true } }) }));
   assert.equal(act('hurry').textContent, '120, short');
-  assert.equal(act('hurry').disabled, true);
+  assert.equal(off(act('hurry')), true);
 });
 
-test('keys 1 to 3 press repair, rearm and all hurt while the panel is up, never a disabled one nor a browser\'s chord', () => {
+test('keys 1 to 3 press repair, rearm and all hurt while the panel is up, one not to be had refused, never a browser\'s chord', () => {
   const { bay, calls } = openBay(model({ home: home(), rearm: job('Fully armed', { disabled: true }) }));
   for (const code of ['Digit1', 'Digit2', 'Numpad3']) assert.equal(bay.key(key(code)), true);
-  assert.deepEqual(calls, ['repair', 'all']);
+  assert.deepEqual(calls, ['repair', 'refused', 'all']);
   assert.equal(bay.key(key('Digit1', { metaKey: true })), false);
   assert.equal(bay.key(key('Digit0')), true, 'the panel’s own, with nothing to repair');
   assert.equal(bay.key(key('KeyW')), false);
@@ -132,7 +135,7 @@ test('keys 1 to 3 press repair, rearm and all hurt while the panel is up, never 
   bay.key(key('Digit3'));
   bay.close();
   assert.equal(bay.key(key('Digit1')), false, 'closed: the flight\'s again');
-  assert.deepEqual(calls, ['repair', 'all']);
+  assert.deepEqual(calls, ['repair', 'refused', 'all']);
 });
 
 test('Enter and Space launch wherever a click left the focus, unless a button holds it', () => {
@@ -238,7 +241,7 @@ test('Send out: a button per order under its key, sent the way chosen; 9 and a c
   bay.key(key('Digit7'));
   ways[2].click();
   act('fighters').click();
-  assert.deepEqual(calls, ['send:fighters:with', 'send:bombers:attack', 'send:fighters:cover']);
+  assert.deepEqual(calls, ['send:fighters:with', 'refused', 'send:bombers:attack', 'send:fighters:cover']);
   bay.update(model({ send: sending(false) }));
   assert.equal(ways[2].hidden, true);
   assert.equal(chosen(), 'With me', 'no capital to cover');
@@ -248,7 +251,7 @@ test('Send out: a button per order under its key, sent the way chosen; 9 and a c
   bay.update(model({ send: null }));
   assert.equal(root.querySelector('.bay-send').hidden, true);
   bay.key(key('Digit4'));
-  assert.equal(calls.length, 3, 'nothing to send from');
+  assert.equal(calls.length, 4, 'nothing to send from');
 });
 
 test('a named pilot: one on the card under key 6, the arrow or 8 the next, their risk said, sent by name the way chosen', () => {
@@ -265,12 +268,12 @@ test('a named pilot: one on the card under key 6, the arrow or 8 the next, their
   bay.update(model({ send: sending(true, { pilots }) }));
   assert.match(act('pilot').textContent, /^6WREN/, 'the same one, the panel redrawn');
   act('pilot').click();
-  assert.deepEqual(calls, ['send:pilot:with:lark', 'send:pilot:attack:wren']);
+  assert.deepEqual(calls, ['send:pilot:with:lark', 'refused', 'send:pilot:attack:wren']);
   bay.key(key('Digit8'));
   assert.match(act('pilot').textContent, /^6LARK/, 'round again');
   bay.update(model({ send: sending(true) }));
   assert.equal(act('pilot').textContent, '6Named pilotAt Sergeant');
-  assert.equal(act('pilot').disabled, true);
+  assert.equal(off(act('pilot')), true);
   assert.equal(act('next').hidden, true);
   bay.key(key('Digit8'));
   assert.equal(act('pilot').textContent, '6Named pilotAt Sergeant');
@@ -293,7 +296,7 @@ test("the maw's Send out: Regrow alone under key 7, with no way to fly and nobod
   bay.update(model({ maw: true, send: { ...maw, orders: [order('regrow', 'Regrow', 'None fallen', true)] } }));
   assert.equal(act('regrow').textContent, '7RegrowNone fallen');
   bay.key(key('Digit7'));
-  assert.equal(calls.length, 2);
+  assert.deepEqual(calls.slice(2), ['refused']);
   bay.update(model({ send: sending(false) }));
   bay.key(key('Digit7'));
   assert.equal(act('regrow').hidden, true, 'a navy bay sells none');
@@ -309,7 +312,7 @@ test('a downed pilot\'s pod: their row has the shuttle and its price; short of i
   assert.deepEqual(calls, ['fetch:10']);
   bay.update(model({ home: home({ rows: [row(0, { state: 'pod adrift', hull: 0, act: 'fetch', price: '420, short', disabled: true })] }) }));
   assert.equal(button().textContent, '420, short');
-  assert.equal(button().disabled, true);
+  assert.equal(off(button()), true);
   bay.update(model({ home: home({ rows: [row(0, { state: 'fetching', hull: 0, act: null })] }) }));
   assert.ok(button().classList.contains('none'));
 });
@@ -332,12 +335,12 @@ test('repairs to your capital: one card under key 0, the job put forward on it; 
   bay.update(model({ mend: { best: null, jobs: [repair(null, { name: 'Repairing a', tier: '', price: '18 s', disabled: true })] } }));
   assert.equal(act('other').hidden, true);
   bay.key(key('Digit0'));
-  assert.deepEqual(calls, ['mend:a'], 'one at a time');
+  assert.deepEqual(calls, ['mend:a', 'refused'], 'one at a time');
   bay.update(model({ mend }));
   assert.match(act('mend').textContent, /Repair b/, 'bought, the next put forward is on it');
   bay.update(model({ mend: null }));
   assert.equal(root.querySelector('.bay-mend').hidden, true);
   bay.key(key('Digit0'));
   bay.key(key('Minus'));
-  assert.deepEqual(calls, ['mend:a']);
+  assert.deepEqual(calls, ['mend:a', 'refused']);
 });

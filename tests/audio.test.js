@@ -14,7 +14,7 @@ const METHODS = [
   'resume', 'suspend', 'blaster', 'foe', 'hit', 'hitYou', 'killed', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setVolume', 'setHidden', 'sample', 'tell',
   'lockTick', 'lockTone', 'lockWarn', 'paint', 'seeker', 'penetrator', 'swarm', 'setCharge', 'beam', 'setCarbine', 'flak', 'mortar', 'pod', 'mineDrop', 'mineArm', 'emp',
   'scatter', 'rail', 'massdriver', 'cloak', 'uncloak', 'repair', 'overdrive', 'droneLaunch', 'waveHorn', 'inbound', 'stand', 'gateChime', 'warp', 'heatRoar', 'pickup',
-  'broadside', 'broadsideHit', 'section', 'capitalBreaks', 'lost', 'refused',
+  'broadside', 'broadsideHit', 'section', 'capitalBreaks', 'lost', 'refused', 'buy', 'fit', 'levelUp', 'shipBought', 'rankUp', 'order', 'mend', 'arm',
   'setMusic', 'setIntensity', 'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'hail',
 ];
 
@@ -179,6 +179,7 @@ test('every weapon, hit, blast and passage has a sound of its own', () => {
     strongShieldHit: () => audio.hit('shield', 'strong'), weakHit: () => audio.hit('light', 'weak'), strongHullHit: () => audio.hit('light', 'strong'),
     sealedHullHit: () => audio.hit('armoured', 'sealed'), youShield: () => audio.hitYou(true), youHull: () => audio.hitYou(false), kill: () => audio.killed(false), bossSeal: () => audio.bossSeal(),
     broadside: () => audio.broadside(), shells: () => audio.broadsideHit(), section: () => audio.section(), capital: () => audio.capitalBreaks(), lost: () => audio.lost(), refused: () => audio.refused(),
+    buy: () => audio.buy(), fit: () => audio.fit(), level2: () => audio.levelUp(2), level5: () => audio.levelUp(5), ship: () => audio.shipBought(), rank: () => audio.rankUp('compact'), order: () => audio.order(), mend: () => audio.mend(), arm: () => audio.arm(),
     inbound: () => audio.inbound('compact'), stand: () => audio.stand('compact'), tell: () => audio.tell(1),
     warp: () => audio.warp(), heatRoar: () => audio.heatRoar(),
     flares: () => audio.flares(), breach: () => audio.breach(), lockWarn: () => audio.lockWarn(0),
@@ -431,7 +432,7 @@ test('noise lasts as long as its sound, however long that is, and a big ship is 
 
 test('every sound has its number on the mix sheet, and the sheet has no other', () => {
   assert.deepEqual(Object.keys(SHEET).sort(), Object.keys(SOUNDS).sort());
-  const asked = { foe: ['energy', 'kinetic', 'explosive', 'acid'].map((k) => [k]), hit: [['shield'], ['light'], ['creature', 'strong'], ['light', 'weak'], ['light', 'sealed']], hitYou: [[true], [false]] };
+  const asked = { foe: ['energy', 'kinetic', 'explosive', 'acid'].map((k) => [k]), hit: [['shield'], ['light'], ['creature', 'strong'], ['light', 'weak'], ['light', 'sealed']], hitYou: [[true], [false]], levelUp: [[2], [3], [4], [5]] };
   for (const name of Object.keys(SOUNDS)) for (const args of asked[name] ?? [[0], [1]]) assert.ok(levelOf(name, ...args) > 0, `${name} ${args}`);
 });
 

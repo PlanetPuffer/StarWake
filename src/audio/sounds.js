@@ -158,7 +158,7 @@ export const SOUNDS = Object.freeze({
     k.burst(t + 0.15, 1.6, 0.1, 'bandpass', 2600, 800, out); } },
 
   // ---- what you gain
-  /** A drop collected, or something bought: a short bright blip, higher for a credit chip. */
+  /** A drop collected: a short bright blip, higher for a credit chip. */
   pickup: { bus: 'dock', takes: 1, dur: 0.15, play(k, t, out, kind) {
     const f = kind === 'credits' ? 1320 : 880;
     k.tone('triangle', f, f * 1.5, t, 0.08, 0.07, out);

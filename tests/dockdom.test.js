@@ -806,6 +806,25 @@ test("the Shop sells only: an owned ship's button opens the Loadout with the shi
   assert.equal(document.activeElement, side().querySelectorAll('.choice').find((c) => c.dataset.id === 'gunship'));
 });
 
+test("a Shop button short of its price is refused as it is pressed, and keeps the focus; one at its most says nothing", () => {
+  const root = new FakeElement('aside'), asked = [];
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: ({ id }) => { asked.push(id); progress = { ...progress, credits: 0 }; dock.refresh(progress, loadouts); }, onRefused: () => asked.push('refused'), onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+  let progress = { ...startingProgress(1), credits: 1e6 };
+  const loadouts = mergeLoadouts(null, null, progress);
+  dock.open({ progress, loadouts, midRun: false, tab: 'shop' });
+  root.querySelectorAll('.shop-cat').find((c) => c.dataset.cat === 'upgrades').click();
+  const buy = () => root.querySelectorAll('.shop-row').map((r) => r.querySelector('.hcard-buy')).find((b) => b.dataset.key === 'track:hull');
+  buy().focus();
+  buy().click();
+  assert.equal(document.activeElement, buy(), 'the focus was dropped as the credits ran out');
+  buy().click();
+  assert.deepEqual(asked, ['hull', 'refused']);
+  progress = { ...progress, credits: 1e6, fleet: { ...progress.fleet, [progress.ship]: { ...progress.fleet[progress.ship], tracks: { ...progress.fleet[progress.ship].tracks, hull: 5 } } } };
+  dock.refresh(progress, loadouts);
+  buy().click();
+  assert.equal(asked.length, 2);
+});
+
 test("the side column keeps its scroll while what it lists is the same, and starts at its top for another", () => {
   const { root, head, side, ship } = openShips();
   head().click();

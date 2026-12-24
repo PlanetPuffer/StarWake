@@ -7,6 +7,8 @@ const hit = (surface, effect) => {
   const base = surface === 'shield' ? 1.22 : surface === 'creature' ? 1.07 : 1.37;
   return effect === 'strong' ? base * 0.81 : base;
 };
+/** By the level reached: the two low knocks under it meet differently in each, and so want their own. */
+const LEVEL_UP = { 2: 0.727, 3: 0.52, 4: 0.47, 5: 0.413 };
 const FOE = { energy: 1.49, kinetic: 1.5, explosive: 0.827, acid: 1.13 };
 export const SHEET = Object.freeze({
   blaster: [0.656, 0.634],
@@ -92,6 +94,14 @@ export const SHEET = Object.freeze({
   capitalBreaks: 1,
   lost: 0.741,
   refused: 1.34,
+  buy: 1.17,
+  fit: 0.971,
+  levelUp: (level) => LEVEL_UP[level],
+  shipBought: 0.52,
+  rankUp: 0.604,
+  order: 0.916,
+  mend: 1.14,
+  arm: 1.42,
   pickup: 1,
 });
 /** The held sounds that change with a weapon's level: the beam carbine's hum (the lance's charge is at the lance's). */
