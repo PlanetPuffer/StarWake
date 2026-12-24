@@ -61,7 +61,8 @@ export function skin(h, paint, off = 0, caps = true) {
  * An old warship's skin on hull `h`: flat plates `long` by one of `strips` round it, each its own tone, over the dark
  * inside and its frames; `gone(z, u, seed)` true where a plate has been torn away. `paint(z, u, seed)` a plate's colour.
  */
-export function oldSkin(h, { from = h.z0, to = h.z1, long = 22, strips = 26, gone = () => false, paint, inside, frame, deep = 6 }) {
+export function oldSkin(h, { long = 22, strips = 26, gone = () => false, paint, inside, frame }) {
+  const from = h.z0, to = h.z1, deep = 6;
   const count = Math.max(1, Math.round((to - from) / long)), step = (to - from) / count, out = [];
   out.push(...skin(h, () => colour(inside), -deep));
   const pos = [], col = [];
@@ -114,7 +115,7 @@ function hoop(h, z, wide, tall, color, off) {
  * lies close at its nose and stands `lift` off the skin at its tail, `swell` higher along its ridge, its after corners
  * cut; dark at its root, pale at its lip. Straight edges and flats: armour that grew, not a scale of a fish.
  */
-export function scale(h, z, long, u, wide, { lift = 7, swell = 1.6, root, lip, blunt = 0.92, point = 0.03 }) {
+function scale(h, z, long, u, wide, { lift = 7, swell = 1.6, root, lip, blunt = 0.92, point = 0.03 }) {
   const rows = [], a = colour(root), b = colour(lip), tone = 0.72 + 0.42 * hash(z + u * 99, 3), steps = [0, 0.45, 0.93, 1];
   const width = (t) => (t <= 0.93 ? 1 : mix(1, blunt, (t - 0.93) / 0.07));
   const at = (t, v, off) => h.point(Math.min(h.z1, z + long * t * (1 - point * Math.abs(v))), u + (width(t) * wide * v) / 2, off);

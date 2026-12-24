@@ -1,5 +1,6 @@
 // The Hive-ark's paint, and the places its working parts stand in. A part itself is small (a
 // sac 13 across its middle, a gland 8): these are what makes each a place on a ship, told from the others at 350 off.
+import { MOUTH_Y } from '../gen/hivehull.js';
 import * as THREE from 'three';
 import { beam, blend, box, cable, collar, drum, grid, hash, mix, painted, shade } from './hivekit.js';
 
@@ -100,7 +101,7 @@ export function nozzle({ add }, [x, y, z], r, long = 46) {
 
 /** The maw: the ring it collides as (inner 40, outer 82, 40 long): the old hangar's mouth, three jaw plates in it, its lit throat (its iris is hiveark.js's, which opens), and six prow plates grown past it, each `claw(angle, i)` long. */
 export function maw({ add }, z, claw) {
-  const y = -30, claws = 6, turn = Math.PI / 6, lobes = 3, at = (a, r, dz) => [Math.cos(a) * r, y + Math.sin(a) * r, z + dz];
+  const y = MOUTH_Y, claws = 6, turn = Math.PI / 6, lobes = 3, at = (a, r, dz) => [Math.cos(a) * r, y + Math.sin(a) * r, z + dz];
   const ring = (r0, z0, r1, z1, c, sides = 36, outside = false) => {
     const g = new THREE.CylinderGeometry(r1, r0, Math.hypot(z1 - z0, 0.01), sides, 1, true).rotateX(Math.PI / 2).translate(0, y, z + (z0 + z1) / 2);
     if (!outside) {
@@ -155,9 +156,9 @@ export function bridge({ add }, [x, y, z], { k = 1, lean = 0 } = {}) {
 }
 
 /** A dead gun turret of the old ship's on its deck. */
-export function deadGun({ add }, [x, y, z], turn, up = 1) {
+export function deadGun({ add }, [x, y, z], turn) {
   const m = new THREE.Matrix4().makeRotationY(turn);
-  const put = (size, p) => { const q = V(p).applyMatrix4(m); return box(size, [x + q.x, y + q.y * up, z + q.z], PAINT.gun, [0, turn, 0]); };
-  add('old', drum([x, y - 2 * up, z], [0, up, 0], 17, 16, 4, PAINT.frame, 14), put([22, 8, 24], [0, 6, 2]), put([18, 4, 16], [0, 11, 3]));
+  const put = (size, p) => { const q = V(p).applyMatrix4(m); return box(size, [x + q.x, y + q.y, z + q.z], PAINT.gun, [0, turn, 0]); };
+  add('old', drum([x, y - 2, z], [0, 1, 0], 17, 16, 4, PAINT.frame, 14), put([22, 8, 24], [0, 6, 2]), put([18, 4, 16], [0, 11, 3]));
   for (const s of [-5.5, 5.5]) add('old', put([2.6, 2.6, 34], [s, 6, -26]), put([3.6, 3.6, 5], [s, 6, -42]));
 }

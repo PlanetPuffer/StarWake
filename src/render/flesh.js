@@ -1,4 +1,4 @@
-// The Bloom's flesh, shared by what is grown of it (the Hive-ark, see hiveark.js, and the creatures, see creature.js):
+// The Bloom's flesh, the creatures' (see creature.js), its noise the Hive-ark's plates too (see hiveark.js):
 // its folds' noise and cells, and the fine grain of its skin in the shader. Show only.
 import * as THREE from 'three';
 import { hash } from './hivekit.js';

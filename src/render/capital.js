@@ -802,11 +802,16 @@ const _maw = new THREE.Vector3();
  * of its maw: you, when it is your side's, or a ship of its own on its way in.
  */
 function irisOpen(sim, cap) {
-  if (sim.finisher?.cap === cap && sim.finisher.over !== 'jumped') return true;
+  if (sim.finisher?.cap === cap) return true;
   hullPoint(cap, _maw.fromArray(cap.plan.maw.center), _maw);
-  const near = (ship) => ship.flight.position.distanceTo(_maw) < APPROACH_RANGE;
-  const comes = (ship) => ship.alive && ship.dock?.cap === cap && near(ship);
-  return (cap.side === sim.ship?.side && near(sim.player)) || sim.wing.some(comes) || sim.enemies.some(comes);
+  if (cap.side === sim.ship?.side && sim.player.flight.position.distanceTo(_maw) < APPROACH_RANGE) return true;
+  return comesIn(sim.wing, cap) || comesIn(sim.enemies, cap);
+}
+
+/** Whether one of `ships` is on its way into the maw of `cap`, within landing range of it (at `_maw`). */
+function comesIn(ships, cap) {
+  for (const ship of ships) if (ship.alive && ship.dock?.cap === cap && ship.flight.position.distanceTo(_maw) < APPROACH_RANGE) return true;
+  return false;
 }
 
 /** A capital jumping away takes this long to go (seconds), its whole length and more ahead. */

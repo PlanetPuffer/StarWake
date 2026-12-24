@@ -17,7 +17,7 @@ const SLOT = 18;
 const SECTION_Z = Object.freeze([-230, 0, 230]);
 const PD_CONE = Math.sin(15 * (Math.PI / 180));
 /** An engine mouth's radius. */
-export const NOZZLE_RADIUS = 27;
+const NOZZLE_RADIUS = 27;
 
 /** The maw: the slot, inside the ring of an old hangar's mouth, that a skimmer mends in. */
 export const MAW = Object.freeze({ center: Object.freeze([0, MOUTH_Y, MAW_Z + 10]), half: Object.freeze([28, 28, 25]), open: Object.freeze([0, 0, -1]) });

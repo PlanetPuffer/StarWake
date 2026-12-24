@@ -110,7 +110,7 @@ export function growthMaterial(material, quality) {
 // --- The iris --------------------------------------------------------------------------------------------------------
 
 /** Its blades slide this far out into the ring's wall as it opens, over this long (s). */
-const IRIS_SLIDE = 36, IRIS_TIME = 1.2;
+const IRIS_SLIDE = 31, IRIS_TIME = 1.2;
 
 /** One blade of the iris before the light, the one at `a` round the throat's axis: a cap of the ring's hole, its inner edge straight, its face and its back. */
 function blade(a) {
