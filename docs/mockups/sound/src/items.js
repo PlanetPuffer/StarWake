@@ -3,11 +3,14 @@
 import { createRng } from '../../../../src/core/rng.js';
 import { createKit } from '../../../../src/audio/kit.js';
 import { createMix } from '../../../../src/audio/mix.js';
-import { createBand } from './band.js';
-import { SCENES } from './score.js';
+import { createBand } from '../../../../src/audio/band.js';
+import { BOSS_SCENES } from '../../../../src/audio/score.js';
+import * as SCORE from './score.js';
 import { POWERS, PULSE_TAKES, WEAPONS } from './weapons.js';
 import { FOES, HITS, WARNINGS, blast, killed } from './fight.js';
-import { KINDS, arrive, arriveTime, intoTunnel, leave, outOfTunnel, tunnel, BEATS, LIGHT } from './arrivals.js';
+import { createJumpEar } from '../../../../src/audio/arrivals.js';
+import { JUMP, LIGHT } from '../../../../src/render/jumpbeats.js';
+import { KINDS, arrive, arriveTime, dropOut, jumpIn, jumpOut, leave, tunnel } from './arrivals.js';
 import { DOCK } from './dock.js';
 import { SILENT } from './silent.js';
 import { levelOf } from './sheet.js';
@@ -24,7 +27,7 @@ export function createHost(ctx, destination, { rnd = Math.random } = {}) {
     get fresh() {
       if (!fresh) {
         const kit = createKit(ctx, rnd), mix = createMix(ctx, destination);
-        fresh = { kit, mix, band: createBand(kit, mix.bus('music')) };
+        fresh = { kit, mix, band: createBand(kit, mix.bus('music'), SCORE) };
       }
       return fresh;
     },
@@ -39,26 +42,22 @@ const place = (near, side = 0, level = 1) => ({ near, side, level, theirs: true 
 const every = (n, gap, fn) => Array.from({ length: n }, (_, i) => [i * gap, (t) => fn(t, i)]);
 
 // ---- music
-const URGENT = { boss: 3, raid: 3 }; // a last stand and a finisher do not wait for the bar
-const musicRow = (id, name, scene, more = {}) => ({
-  id, name, group: 'music', music: true, stages: SCENES[scene].stages, ...more,
+/** A row of music: its `stages` by name, `at(stage, take)` its scene and stage, and `today(stage, side)` the game's own: a wave's middle where it has none of its own yet. */
+const musicRow = (id, name, stages, at, { today = () => ({ scene: 'sector', stage: 2 }), ...more } = {}) => ({
+  id, name, group: 'music', music: true, stages, ...more,
   build(h, which, o) {
-    const state = () => ({ scene, stage: o.stage ?? 0, take: o.take, mood: o.mood ?? 'even', mine: 'compact', theirs: o.side ?? (scene === 'incursion' ? 'bloom' : 'hegemony'), lead: o.mood === 'winning' ? 'mine' : 'theirs' });
-    if (which === 'now') return { length: Infinity, cues: [[0, (t) => { h.now.call(t, 'setMusic', SEED, o.place ?? 'belt'); h.now.call(t, 'setIntensity', 'fight'); }]], run: (until) => h.now.music(until) };
-    const { band } = h.fresh;
-    let heart = Infinity;
-    band.setPlan(SEED, o.place ?? 'belt');
-    band.set(state());
+    const theirs = () => o.side ?? (id === 'incursion' ? 'bloom' : 'hegemony'), fight = () => ({ mood: o.mood ?? 'even', mine: 'compact', theirs: theirs() });
+    const state = () => ({ ...at(o.stage ?? 0, o.take ?? more.takes?.[0]), ...fight() });
+    if (which === 'now') {
+      return { length: Infinity, run: (until) => h.now.music(until), cues: [[0, (t) => { h.now.call(t, 'setMusic', SEED, o.place ?? 'belt'); h.now.call(t, 'setScene', { ...today(o.stage ?? 0, theirs()), ...fight() }); }]] };
+    }
+    const { band } = h.fresh, tell = () => { band.set(state()); band.hurt(Boolean(o.hurt)); };
     return {
       length: Infinity,
-      cues: [[0, (t) => { band.start(t); band.hurt(Boolean(o.hurt), t); heart = t; }]],
-      run(until, clock) {
-        band.run(until, clock);
-        if (o.hurt) while (heart < until) { if (heart >= clock) band.heart(heart); heart += 1.05; }
-        else if (heart < until) heart = until;
-      },
-      change(t) { band.set(state(), URGENT[scene] === o.stage); band.hurt(Boolean(o.hurt), t); }, // the page's own switches, while it plays
-      end: (t, won) => { band.ending(t, won, o.side ?? 'hegemony'); },
+      cues: [[0, (t) => { tell(); band.start(SEED, o.place ?? 'belt', t); }]],
+      run: band.run,
+      change: tell, // the page's own switches, while it plays
+      end(won) { band.end(won, theirs()); band.set(null); },
     };
   },
 });
@@ -141,37 +140,45 @@ const missileRow = {
 const arrivalRow = (kind) => ({
   id: `in-${kind}`, name: KINDS[kind].name, group: 'arrivals', placed: true,
   build(h, which, o) {
-    const near = NEAR[o.near ?? 'near'], side = SIDE[o.side2 ?? 'middle'];
-    if (which === 'now') {
-      const call = kind === 'small' ? ['waveHorn'] : ['arrival', kind === 'capital' ? 2.5 : undefined, kind === 'capital' || kind === 'boss', place(kind === 'capital' || kind === 'boss' ? 1 : Math.max(0.3, near), side)];
-      return { length: kind === 'capital' ? 4 : 2, cues: [[0, (t) => h.now.call(t, ...call)]] };
-    }
-    const big = kind === 'boss' || kind === 'capital', heard = big ? 1 : Math.max(0.3, near);
-    return { length: arriveTime(kind) + 0.4, cues: [[0, (t) => { if (big) h.fresh.mix.duck('big', t + KINDS[kind].time * 0.6, 1.4); put(h, 'ships', `in-${kind}`, t, arriveTime(kind), (k, at, out) => arrive(k, at, out, kind, o.flies ?? 'hegemony', o.take), { near: heard, side: side * (big ? 0.5 : 1) }); }]] };
+    const { big, least, time } = KINDS[kind], near = Math.max(least, NEAR[o.near ?? 'near']), side = SIDE[o.side2 ?? 'middle'], flies = o.flies ?? 'hegemony';
+    const length = arriveTime(kind) + 0.4;
+    if (which === 'now') return { length, cues: [[0, (t) => h.now.call(t, 'arrival', kind, flies, place(near, side))]] };
+    return { length, cues: [[0, (t) => { if (big) h.fresh.mix.duck('big', t + time * 0.6, 1.4); put(h, 'ships', `in-${kind}`, t, arriveTime(kind), (k, at, out) => arrive(k, at, out, kind, flies, o.take), { near, side: side * (big ? 0.5 : 1) }); }]] };
   },
 });
-const leaveRow = (id, name, size, call) => ({
-  id, name, group: 'arrivals', placed: true, silent: !call,
-  build: (h, which, o) => (which === 'now' ? { length: 1.8, cues: [[0, (t) => h.now.call(t, ...call)]] }
-    : { length: 1.4 + size * 1.6, cues: [[0, (t) => put(h, 'ships', id, t, 1 + size, (k, at, out) => leave(k, at, out, size), { near: Math.max(0.3, NEAR[o.near ?? 'near']), side: SIDE[o.side2 ?? 'middle'] })]] }),
+const leaveRow = (id, name, kind) => ({
+  id, name, group: 'arrivals', placed: true,
+  build(h, which, o) {
+    const near = kind === 'capital' ? 1 : NEAR[o.near ?? 'near'], side = SIDE[o.side2 ?? 'middle'];
+    return { length: 2.4, cues: [[0, (t) => (which === 'now' ? h.now.call(t, 'departure', kind, place(near, side)) : put(h, 'ships', id, t, 2, (k, at, out) => leave(k, at, out, kind), { near, side }))]] };
+  },
 });
+/** Two seconds and more in the tunnel, and out: in at 0, a card chosen at 4. */
 const jumpRow = {
   id: 'jump', name: 'Through the gate, and out', group: 'jump',
-  build: (h, which) => (which === 'now'
-    ? { length: 7, cues: [[0, (t) => { h.now.call(t, 'setEngine', 1, true); h.now.call(t, 'warp'); }], [4, (t) => h.now.call(t, 'setEngine', 0.5, false)]] }
-    : { length: 7, cues: [
-      [0, (t) => put(h, 'ships', 'jump', t, 1.7, (k, at, out) => intoTunnel(k, at, out))],
-      [0.6, (t) => put(h, 'ships', 'jump', t, 3.8, (k, at, out) => tunnel(k, at, out, 3.7))],
-      [4, (t) => { h.fresh.mix.duck('light', t + BEATS.leave * LIGHT, BEATS.leave * (1 - LIGHT)); put(h, 'ships', 'jump', t, 2.4, (k, at, out) => outOfTunnel(k, at, out)); }]] }),
+  build(h, which) {
+    if (which === 'now') {
+      const hear = createJumpEar(new Proxy({}, { get: (_, name) => (...args) => h.now.call(at, name, ...args) }));
+      let at = 0;
+      return { length: 7, cues: [[0, 'enter'], [JUMP.enter, 'tunnel'], [4, 'leave'], [4 + JUMP.leave, 'drop'], [4 + JUMP.leave + JUMP.drop, null]].map(([from, phase]) => [from, (t) => { at = t; hear(phase); }]) };
+    }
+    return { length: 7, cues: [
+      [0, (t) => put(h, 'ships', 'jump', t, 1.7, jumpIn.play)],
+      [JUMP.enter, (t) => put(h, 'ships', 'jump', t, 3.8, (k, at, out) => tunnel(k, at, out, 4 + JUMP.leave * LIGHT.leave - JUMP.enter))],
+      [4, (t) => { const { kind, wait, hold } = jumpOut.duck('leave'); h.fresh.mix.duck(kind, t + wait, hold); put(h, 'ships', 'jump', t, 0.4, (k, at, out) => jumpOut.play(k, at, out, 'leave')); }],
+      [4 + JUMP.leave, (t) => put(h, 'ships', 'jump', t, 2, dropOut.play)]] };
+  },
 };
 
 // ---- the dock
+/** What the game calls the rows it has another name for. */
+const NOW_DOCK = { ship: 'shipBought', rank: 'rankUp' };
 const dockRow = (id) => ({
-  id: `dock-${id}`, name: DOCK[id].name, group: 'dock', silent: !['refused', 'order', 'mend', 'arm'].includes(id), sided: id === 'rank',
+  id: `dock-${id}`, name: DOCK[id].name, group: 'dock', sided: id === 'rank',
   build(h, which, o) {
-    if (which === 'now') return { length: id === 'mend' ? 3.4 : 1, cues: [[0, (t) => h.now.call(t, ...(id === 'mend' ? ['repair'] : id === 'refused' ? ['refused'] : ['pickup', 'consumable']))]] };
     const take = o.take ?? 'fit';
-    if (id === 'level') return { length: 4.6, cues: [2, 3, 4, 5].map((lv, i) => [i * 0.95, (t) => put(h, 'dock', `level-${take}`, t, 0.9, (k, at, out) => DOCK.level[take](k, at, out, lv))]) };
+    if (id === 'level') return { length: 4.6, cues: [2, 3, 4, 5].map((lv, i) => [i * 0.95, (t) => (which === 'now' ? h.now.call(t, 'levelUp', lv) : put(h, 'dock', take === 'fit' ? `level-fit-${lv}` : 'level-chord', t, 0.9, (k, at, out) => DOCK.level[take](k, at, out, lv)))]) };
+    if (which === 'now') return { length: DOCK[id].dur + 0.6, cues: [[0, (t) => h.now.call(t, NOW_DOCK[id] ?? id, ...(id === 'rank' ? [o.side ?? 'compact'] : []))]] };
     return { length: DOCK[id].dur + 0.6, cues: [[0, (t) => put(h, 'dock', `${id}-${take}`, t, DOCK[id].dur, id === 'rank' ? (k, at, out) => DOCK.rank[take](k, at, out, o.side ?? 'compact') : DOCK[id][take])]] };
   },
 });
@@ -192,7 +199,7 @@ export function battleCues(h, which) {
   for (let t = 1.7; t < 22; t += rng.range(0.7, 1.9)) { const n = 0.1 + near(), s = side(), size = rng.range(3, 7); add(t, (at) => (fresh ? put(h, 'blasts', 'blast', at, 1, (k, q, out) => blast(k, q, out, size), { near: n, side: s }) : h.now.call(at, 'explosion', size, place(n, s)))); }
   for (const t of [5, 5.3, 12, 16.2]) add(t, (at) => (fresh ? put(h, 'hits', 'hit-you', at, 0.3, HITS.you.play) : h.now.call(at, 'hitYou', true)));
   add(7, (at) => { // a capital jumps in
-    if (!fresh) return h.now.call(at, 'arrival', 2.5, true, place(1, 0.4));
+    if (!fresh) return h.now.call(at, 'arrival', 'capital', 'hegemony', place(1, 0.4));
     h.fresh.mix.duck('big', at + 1.4, 1.6);
     return put(h, 'ships', 'in-capital', at, 5, (k, q, out) => arrive(k, q, out, 'capital', 'hegemony'), { side: 0.4 });
   });
@@ -213,14 +220,14 @@ export function battleCues(h, which) {
   });
   return cues.sort((a, b) => a[0] - b[0]);
 }
+/** The music of it: a battle's turning point, and you are winning. */
+export const TURNING = Object.freeze({ scene: 'march', stage: 2, mood: 'winning', mine: 'compact', theirs: 'hegemony' });
 const mixedRow = {
   id: 'mixed', name: 'A fleet battle, everything at once', group: 'mixed',
   build(h, which) {
-    if (which === 'now') return { length: 24.5, cues: [[0, (t) => { h.now.call(t, 'setMusic', SEED, 'belt'); h.now.call(t, 'setIntensity', 'fight'); }], ...battleCues(h, which)], run: (until) => h.now.music(until) };
+    if (which === 'now') return { length: 24.5, cues: [[0, (t) => { h.now.call(t, 'setMusic', SEED, 'belt'); h.now.call(t, 'setScene', TURNING); }], ...battleCues(h, which)], run: (until) => h.now.music(until) };
     const { band } = h.fresh;
-    band.setPlan(SEED, 'belt');
-    band.set({ scene: 'battle', stage: 2, take: 'march', mine: 'compact', theirs: 'hegemony', lead: 'mine' });
-    return { length: 24.5, cues: [[0, (t) => band.start(t)], ...battleCues(h, which)], run: (until, clock) => band.run(until, clock) };
+    return { length: 24.5, run: band.run, cues: [[0, (t) => { band.set(TURNING); band.start(SEED, 'belt', t); }], ...battleCues(h, which)] };
   },
 };
 
@@ -229,7 +236,7 @@ export const GROUPS = [
   { id: 'music', title: 'Music', note: 'Change a step while it plays: it comes in at the next bar.' },
   { id: 'weapons', title: 'Your weapons' },
   { id: 'arrivals', title: 'Ships arriving and leaving' },
-  { id: 'jump', title: 'Your jump', note: 'Two seconds and more in the tunnel, then out. Now is silent on the way out.' },
+  { id: 'jump', title: 'Your jump', note: 'Two seconds and more in the tunnel, then out.' },
   { id: 'dock', title: 'Upgrades and the bay' },
   { id: 'hits', title: 'Hits and kills' },
   { id: 'foes', title: 'Who is shooting' },
@@ -238,18 +245,19 @@ export const GROUPS = [
   { id: 'powers', title: 'Modules and abilities' },
 ];
 
+const afterCalm = (stage) => ({ scene: 'sector', stage: stage + 1 });
 export const ITEMS = [
   mixedRow,
-  musicRow('wave', 'A wave', 'wave'),
-  musicRow('boss', 'A boss', 'boss', { takes: ['iron', 'choir', 'engine'], sides: true }),
-  musicRow('raid', 'A capital raid', 'raid'),
-  musicRow('battle', 'A fleet battle', 'battle', { takes: ['march', 'tide'], moods: true }),
-  musicRow('duel', 'A squadron duel', 'duel'),
-  musicRow('incursion', 'A Bloom incursion', 'incursion'),
+  musicRow('wave', 'A wave', ['First', 'Middle', 'Last'], afterCalm, { today: afterCalm }),
+  musicRow('boss', 'A boss', ['Phase 1', 'Phase 2', 'Phase 3', 'Last stand'], (stage, scene) => ({ scene, stage }), { today: (stage, side) => ({ scene: BOSS_SCENES[side], stage }), takes: ['iron', 'voices', 'machine'], sides: true }),
+  musicRow('raid', 'A capital raid', ['1st section', '2nd section', '3rd section', 'Finisher'], (stage) => ({ scene: 'raid', stage })),
+  musicRow('battle', 'A fleet battle', ['Approach', 'Clash', 'Turning point', 'The kill'], (stage, scene) => ({ scene, stage }), { today: (stage) => ({ scene: 'march', stage }), takes: ['march', 'tide'], moods: true }),
+  musicRow('duel', 'A squadron duel', ['Two sides', 'Last pair'], (stage) => ({ scene: 'duel', stage })),
+  musicRow('incursion', 'A Bloom incursion', ['Quiet', 'Roused'], (stage) => ({ scene: 'incursion', stage })),
   ...Object.entries(WEAPONS).map(([id, w]) => weaponRow(id, w)),
   ...Object.keys(KINDS).map(arrivalRow),
-  leaveRow('out-small', 'A ship jumps away', 0.25, null),
-  leaveRow('out-capital', 'A capital jumps away', 1, ['warp']),
+  leaveRow('out-small', 'A ship jumps away', 'ship'),
+  leaveRow('out-capital', 'A capital jumps away', 'capital'),
   jumpRow,
   ...Object.keys(DOCK).map(dockRow),
   ...Object.keys(HITS).map(hitRow),

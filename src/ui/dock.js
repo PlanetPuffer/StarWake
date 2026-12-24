@@ -87,6 +87,12 @@ function button(parent, cls, text, data, { pressed = null, disabled = false } = 
   return b;
 }
 
+/** Button `b` asks more than you have: aria-disabled, not disabled, so it keeps the focus and its press is refused aloud. */
+function fallShort(b) {
+  b.setAttribute('aria-disabled', 'true');
+  b.classList.add('short');
+}
+
 /**
  * A ship sheet (see dockmodel.js shipSheet) into `parent`. In full, its slots and carry, its traits as callouts and its
  * signature track over the bars, each with an outline to what level 5 gives; `compact` (the Loadout tab's band), its
@@ -173,7 +179,7 @@ function drawMastery(parent, panel, ship, where) {
  * in another slot is kept; `draft` shows it armed. `onLaunch()` starts a run and `onResume()` flies on mid-run (aboard,
  * back to the bay). `rate(idle)` is the frames a second its preview draws at (see preview.js). Esc is main.js's: mid-run it goes back to the pause screen, or aboard to the bay.
  */
-export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onFix = () => {}, onImprove = () => {}, onReset, onLaunch, onResume, onLoadout, rate, saves = null }) {
+export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onFix = () => {}, onImprove = () => {}, onReset, onLaunch, onResume, onLoadout, rate, saves = null }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
   let aboard = false;    // mid-run, landed on your capital: a pick is a refit at once, and the consumable kinds are open
   let inMaw = false;     // …and that capital the Hive-ark, whose maw the way back is named for
@@ -612,7 +618,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       for (let i = 1; i <= c.maxLevel; i++) el('i', i <= c.level ? 'pip on' : 'pip', lv);
     } else if (c.held !== undefined) lv.textContent = `Held ${c.held}`;
     const b = button(row, 'hcard-buy', c.label, { act: c.action ?? 'none', key: c.key });
-    b.disabled = c.action === null || (c.action === 'buy' && !c.affordable);
+    b.disabled = c.action === null;
+    if (c.action === 'buy' && !c.affordable) fallShort(b);
   }
 
   /**
@@ -661,7 +668,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     if (c.effect) el('span', 'card-effect', detailBox, c.effect);
     if (c.matchup) el('span', 'card-matchup', detailBox, c.matchup);
     const b = button(detailBox, 'hcard-buy shop-detail-buy', c.label, { act: c.action ?? 'none', key: c.key, at: 'detail' });
-    b.disabled = c.action === null || (c.action === 'buy' && !c.affordable);
+    b.disabled = c.action === null;
+    if (c.action === 'buy' && !c.affordable) fallShort(b);
   }
 
   /**
@@ -769,7 +777,8 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
       // aria-disabled, not disabled: a disabled button drops the focus, as the last level bought or the credits run out
       const b = button(row, 'hcard-buy', u.label, { act, id, track: u.track });
       b.setAttribute('aria-label', u.spoken);
-      if (u.action === null || !u.affordable) b.setAttribute('aria-disabled', 'true');
+      if (u.action === null) b.setAttribute('aria-disabled', 'true');
+      else if (!u.affordable) fallShort(b);
     }
     el('p', 'dock-note squad-stakes', box, stakes);
   }
@@ -1138,8 +1147,11 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
 
   /** A button that does `act` ('fix' or 'improve') to `part` ('all': everything broken) for its price (see capitalTab), called `label`; `locked`, not yet. */
   function capButton(parent, label, act, part, { price, afford, locked = false }) {
-    const b = button(parent, 'cap-buy', `${label} ${scoreText(price)}`, { act, part }, { disabled: locked || !afford });
-    if (!locked && !afford) b.title = 'Not enough credits';
+    const b = button(parent, 'cap-buy', `${label} ${scoreText(price)}`, { act, part }, { disabled: locked });
+    if (!locked && !afford) {
+      fallShort(b);
+      b.title = 'Not enough credits';
+    }
     return b;
   }
 
@@ -1330,8 +1342,12 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
 
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
-    if (!b || !root.contains(b) || b.disabled || b.getAttribute('aria-disabled') === 'true') return;
-    const d = b.dataset;
+    if (!b || !root.contains(b) || b.disabled) return;
+    if (b.getAttribute('aria-disabled') === 'true') {
+      if (b.classList.contains('short')) onRefused();
+      return;
+    }
+    const d = b.dataset, chosen = b.getAttribute('aria-pressed') === 'true';
     switch (d.act) {
       case 'tab':
         if (d.tab === tab) break;
@@ -1340,7 +1356,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         render();
         break;
       case 'buy': onBuy(cards.get(d.key).purchase); break;
-      case 'perk': onChoosePerk(d.ship, Number(d.rank), d.choice); break;
+      case 'perk': if (!chosen) onChoosePerk(d.ship, Number(d.rank), d.choice); break;
       case 'side':
         switching = false; // the dialog closes on the side chosen; the refresh that follows redraws, and focuses Switch side
         refocus = '.dock-switch';
@@ -1487,6 +1503,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         render();
         break;
       case 'pick': {
+        if (chosen) break; // fitted there already
         const saved = pickLoadout(loadouts[flown] ?? null, { group: d.group, slot: Number(d.slot), id: d.id });
         loadouts = { ...loadouts, [flown]: saved };
         draft = armedLoadout(progress, saved, flown);

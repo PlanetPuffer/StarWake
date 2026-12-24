@@ -10,13 +10,13 @@ export const createRender = (items, createHost) => async (id, which, options = {
   const long = seconds || Math.min(40, item.build(createHost(probe, probe.destination), which, options).length), ask = long + SETTLE;
   const off = new OfflineAudioContext(2, Math.ceil(ask * rate), rate), host = createHost(off, off.destination, { rnd });
   const piece = item.build(host, which, options);
-  if (only) for (const [name, g] of Object.entries(host.fresh.band.layers)) if (name !== only) g.disconnect(); // one layer of the band alone
+  if (only) for (const [name, gains] of Object.entries(host.fresh.band.layers)) if (name !== only) for (const g of gains) g.disconnect(); // one layer of the band alone
   const cues = piece.cues.map(([at, fn]) => [at + SETTLE, fn]).sort((a, b) => a[0] - b[0]), fresh = which !== 'now' && host.fresh;
   let most = 0, planMs = 0;
   const plan = (t) => { // everything due in the next CHUNK, as the game queues it: a little ahead, never the whole piece
     const t0 = performance.now();
     while (cues.length && cues[0][0] < t + CHUNK) { const [at, fn] = cues.shift(); fn(at); }
-    piece.run?.(t + CHUNK, 0);
+    piece.run?.(t + CHUNK, t);
     if (fresh) most = Math.max(most, fresh.mix.playing(t));
     planMs += performance.now() - t0;
   };
