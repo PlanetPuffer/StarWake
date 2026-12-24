@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
+import { RADAR_RANGE, createBlips, createPlace, radarBlips, radarPlace } from '../src/ui/radarmodel.js';
 import { createRadar } from '../src/ui/radar.js';
+import { FLARE } from '../src/sim/spaceevents.js';
 import { SIDE_MARKS, sidesPresent } from '../src/ui/sidemarks.js';
 
 /** Just enough of an SVG element for the drawer: its attributes, its style, its children in order. */
@@ -177,4 +178,27 @@ test('the links are drawn under the blips, clipped at the rim; the slots left ov
   assert.ok(lines.slice(1).every((l) => l.style.display === 'none'));
   radar.update(createBlips(), 0, 0, null, [], 0);
   assert.equal(lines[0].style.display, 'none');
+});
+
+test("a solar flare's place is a band at its true size: dashed while it is coming, filled once it is there, gone with it", () => {
+  const parent = new FakeElement(), radar = createRadar(parent), place = createPlace();
+  const band = find(parent, 'radar-place'), [fill, edge] = band.children;
+  const space = { phase: 'idle', from: new Vector3(-400, 90, 1000), dir: new Vector3(0, 0, -1), length: 2000 }, sim = { player: { alive: true }, space };
+  const draw = (me = level) => radar.place(radarPlace(sim, me, place));
+  draw();
+  assert.equal(band.style.display, 'none');
+  space.phase = 'warn';
+  draw();
+  assert.equal(band.style.display, '');
+  assert.equal(band.attrs.class, 'radar-place');
+  const xs = [...fill.attrs.d.matchAll(/[ML](-?[\d.]+) /g)].map((m) => Number(m[1]));
+  assert.ok(Math.max(...xs) < 0, 'it lies on your left');
+  assert.ok(Math.abs(Math.max(...xs) - Math.min(...xs) - (2 * FLARE.radius * 92) / RADAR_RANGE) < 6, `${xs}`);
+  space.phase = 'on';
+  draw({ position: new Vector3(), quaternion: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI) }); // you turn round
+  assert.equal(band.attrs.class, 'radar-place lit');
+  assert.ok([...edge.attrs.d.matchAll(/[ML](-?[\d.]+) /g)].every((m) => Number(m[1]) > 0), 'now on your right');
+  space.phase = 'over';
+  draw();
+  assert.equal(band.style.display, 'none');
 });

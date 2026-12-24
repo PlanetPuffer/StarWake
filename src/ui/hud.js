@@ -45,7 +45,7 @@ import { encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
 import { BROOD_SIZE } from '../sim/brood.js';
 import { MAX_WING } from '../sim/wing.js';
-import { createBlips, createLinks, radarBlips, radarLinks } from './radarmodel.js';
+import { createBlips, createLinks, createPlace, radarBlips, radarLinks, radarPlace } from './radarmodel.js';
 import { createRadar } from './radar.js';
 import { setAttr, setHidden, setText } from './write.js';
 import { markOf, sidesPresent } from './sidemarks.js';
@@ -1498,7 +1498,7 @@ export function createHud(root) {
   const leftColumn = el('div', 'left-column', root);
   const radar = createRadar(leftColumn); // at its foot, the roster and the log over it
   const blips = createBlips();
-  const links = createLinks();
+  const links = createLinks(), place = createPlace();
   let blinkIds = [], blinkUntil = -Infinity; // the ships whose objective markers blink, until this sim time (see blinkTarget)
 
   // Top centre while a boss lives: its name, its tags (see bossTags), the hull bar with a shield line and the phase marks, and
@@ -1907,6 +1907,7 @@ export function createHud(root) {
       // can take the field past that). While a scan runs, every enemy it marks (see scanMark) gets an arrow at any
       // range, ground guns and hidden ones too, and a ring while it is in view.
       const me = view.poseOf(p);
+      radar.place(radarPlace(sim, me, place));
       radar.update(blips, radarBlips(sim, me, incoming, blips), sidesPresent(sim), p.side, links, radarLinks(sim, me, links));
       const scanning = sim.scan > 0 && p.alive, warned = sim.aid?.warned?.ship ?? null;
       let shown = 0, scanned = 0;

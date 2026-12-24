@@ -1,5 +1,5 @@
 // The game's sound, all of it synthesized with Web Audio: the music (planned in music.js), the held sounds (the engine, the
-// wind, a burner's fire, the lance's charge, the beam carbine) and every sound made once and let go (sounds.js), played
+// wind, a burner's fire, a solar flare round you, the lance's charge, the beam carbine) and every sound made once and let go (sounds.js), played
 // through the mix (mix.js).
 //
 // createAudio owns whether any of it exists, and whether it is awake. While the sound is off there is no AudioContext at
@@ -24,7 +24,7 @@ const TRY_GAP = 0.15;           // s between two sounds of a slider being dragge
 const FADED = 8;                // a fade's time constants to nothing
 const NOOP = () => {};
 /** The sounds told what to do every frame, rather than made once. */
-const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setCharge', 'setCarbine', 'setSnare', 'setIntensity'];
+const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setFlare', 'setCharge', 'setCarbine', 'setSnare', 'setIntensity'];
 
 /**
  * The game's sound. `volume` is the player's setting (volume.js; off by default); `resume()` and `suspend()` say whether
@@ -294,6 +294,24 @@ function buildSound(ctx, every) {
   fireNoise.connect(fireFilter);
   fireNoise.start();
 
+  // A solar flare round you: the same noise hissing over your hull, spitting unevenly, over a little of its roar.
+  const flareGain = ctx.createGain(), spit = ctx.createGain();
+  for (const [type, freq, peak] of [['highpass', 3400, 0.5], ['bandpass', 210, 1.1]]) {
+    const f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = type;
+    f.frequency.value = freq;
+    g.gain.value = peak;
+    fireNoise.connect(f).connect(g).connect(type === 'highpass' ? spit : flareGain);
+  }
+  spit.connect(flareGain);
+  for (const [freq, depth] of [[5.3, 0.22], [13.7, 0.2]]) {
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.frequency.value = freq;
+    g.gain.value = depth;
+    osc.connect(g).connect(spit.gain);
+    osc.start();
+  }
+
   // The lance's charge: it gathers, two saws climbing a fifth apart over a narrow band of air, till the lance speaks
   // (sounds.js `beam`) and they are cut; held on past the charge they climb a little further.
   const chargeGain = ctx.createGain();
@@ -358,7 +376,7 @@ function buildSound(ctx, every) {
 
   const engine = { gain: follow(engGain.gain), dull: follow(engFilter.frequency), note: follow(engTone.frequency) };
   const wind = { gain: heldBy(windGain), pitch: follow(windFilter.frequency) };
-  const fire = heldBy(fireGain);
+  const fire = heldBy(fireGain), flare = heldBy(flareGain);
   const charging = { gain: heldBy(chargeGain), bright: follow(chargeAir.frequency), notes: chargeSaws.map(({ osc, ratio }) => ({ to: follow(osc.frequency), ratio })) };
   const carbine = { gain: heldBy(beamGain), bright: follow(beamAir.frequency), low: follow(beamLow.frequency), depth: follow(beamLowGain.gain), notes: beamTones.map(({ osc, ratio }) => ({ to: follow(osc.frequency), ratio })) };
 
@@ -408,6 +426,8 @@ function buildSound(ctx, every) {
     },
     /** How loud a burner's fire is near you, 0 (none) to 1 (on top of it). */
     setBurner(level) { fire(level * 0.5, 0.2); },
+    /** Whether a solar flare burns you: its hiss. */
+    setFlare(inside) { flare(inside ? 0.2 : 0, 0.08); },
     /** The lance's charge, 0 (silent) to 1 (charged), then on to 2 at full overcharge, `x` its level, 0 (1) to 1 (5). */
     setCharge(level, x = 0) {
       const full = Math.min(1, level), over = Math.max(0, level - 1);
