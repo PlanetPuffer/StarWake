@@ -2934,6 +2934,31 @@ const ARK_HOME_SHOTS = [['dark', seedFor('belt', 4248)], ['bright', seedFor('bel
   { shot: `${sky}-${quality}-6-launch` },
   { call: ARK_FIRES }, { shot: `${sky}-${quality}-7-fire` },
 ]));
+/** Page code: the first of your brood out with you shot down, by an enemy's round. */
+const BROOD_FALLS = `(() => {
+  const sim = starwake.sim, w = sim.wing.find((s) => s.alive && s.brood);
+  if (!w) return 'FAIL: no brood out';
+  const V = w.flight.position.constructor, by = sim.spawnEnemy('dart', w.flight.position.clone().add(new V(900, 0, 0)), undefined, 5, { side: 'compact' });
+  w.dmg.shield = 0;
+  w.dmg.hull = 1;
+  sim.projectiles.spawn({ pos: w.flight.position.clone(), vel: w.flight.velocity.clone(), damage: 3, owner: 'enemy', life: 1, radius: 0.6, source: by.id, side: by.side });
+  starwake.advance(0.1);
+  return sim.brood.fell.length === 1 ? w.callsign + ' fell' : 'FAIL: ' + sim.brood.fell.length + ' fell';
+})()`;
+/** The creature bought back, `off` from it, on its way out of the maw. */
+const REGROWN_LOOK = (off) => BOUGHT_LOOK(off, false, 'sim.wing.filter((s) => s.alive && s.brood).at(-1)');
+/** Regrow in the maw's panel (bayorders.js SOLD.maw): each word it has, then the creature leaving, over a dark and a bright sky. */
+const ARK_REGROW_SHOTS = [['dark', seedFor('belt', 4248)], ['bright', seedFor('belt', 4242)]].flatMap(([sky, seed]) => {
+  const home = [{ call: BROOD_FED(4) }, HOME_ARK(seed), { call: `(() => { starwake.sim.invincible = true; starwake.advance(3); return starwake.sim.phase; })()` }];
+  return [
+    PURSE('bloom', 60, 6000), ...home, INTO_MAW, { wait: 500 }, { shot: `${sky}-1-none-fallen` },
+    ...home, { call: BROOD_FALLS }, INTO_MAW, { wait: 500 }, { shot: `${sky}-2-one-fallen` },
+    PRESS('regrow'), QUIET(0.3), { shot: `${sky}-3-sold` },
+    QUIET(2.5), { shot: `${sky}-4-past-you` }, QUIET(0.3), { shot: `${sky}-5-to-the-teeth` },
+    PRESS('launch'), QUIET(3), { call: REGROWN_LOOK(16) }, { shot: `${sky}-6-flying` },
+    PURSE('bloom', 60, 40), ...home, { call: BROOD_FALLS }, INTO_MAW, { wait: 500 }, { shot: `${sky}-7-short` },
+  ];
+});
 /**
  * A Bloom pilot's own ground: down from their home sector to its surface leg, a landing force of `attacker`'s on it.
  * Then looks at it: `at` and `eye` page expressions over its `sim` and first landing's ships, the pilot held high and
@@ -3035,6 +3060,10 @@ export const SCENARIOS = {
         ]),
       ]),
     ],
+  },
+  'ark-regrow': {
+    describe: "Regrow in the Hive-ark's maw: its panel with none fallen, one fallen, sold and short of credits, then the creature leaving between the teeth and flying, over a dark and a bright sky",
+    steps: (o) => [...launchRun('bloom', o.sector), ...invincible, ...ARK_REGROW_SHOTS],
   },
   minefield: {
     describe: "the ringfort's mines over a red, a dark and a bright sky: the field at rest from your range, one asleep 125 off, and one woken and coming in",

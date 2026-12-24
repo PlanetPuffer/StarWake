@@ -167,8 +167,8 @@ Your capital at home, for a Bloom pilot.
 | — (the brood came later) | — | Your brood docks in the maw as a wing does: it breaks off when hurt, can be called home, and comes out again as the same creature |
 | Tab+H warps it in | Refused for the Bloom | Warps it in. The sector debug key offers `HOME DEFENCE · HIVE-ARK` to a Bloom pilot |
 
-Buying ships for the maw (the hangar command design's second PR, building now) is not built here: a follow-up, **the
-Hive-ark's brood shop**.
+Buying for the maw is not built here: a follow-up, **the Hive-ark's brood shop** (`2026-12-23-brood-shop-design.md`: the
+owner chose Regrow alone, built).
 
 ### The harness
 

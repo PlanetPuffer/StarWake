@@ -15,7 +15,7 @@
 // against the same sectors with none. `--set` changes the mine's item (`<part>.<stat>`), in memory only.
 //
 // `theirs`: the same sectors with a minelayer always about (`--by courier`: an intercept's courier, chased), the hull
-// refilled. Columns: mines laid; the share that went off on you; the share of their damage that landed on you (what
+// refilled. Only that ship's own mines are counted (an intercept's escort lays some too). Columns: mines laid; the share that went off on you; the share of their damage that landed on you (what
 // curvekit.js LANDS.mine stands for); that damage a second for each layer alive, before the sector's multiplier (its
 // THREAT's); how long you had between a mine waking after you and its blast. `--heed`: hands that boost away from a mine
 // after them, as a person warned does. `--set` changes ENEMY_MINE.
@@ -45,7 +45,7 @@ const { shipGap } = await load('sim/boss.js');
 const { fillTerritory } = await load('sim/territory.js');
 const list = (name, all) => (opts[name] ?? all).split(',');
 const seeds = Array.from({ length: Number(opts.seeds ?? 4) }, (_, i) => i + 1), sectors = list('sectors', '4,8,12').map(Number);
-const LIMIT = 300, BEHIND = 250, CLOSE = 150, HIT = 0.9; // HIT: the world's HIT_SCALE
+const LIMIT = 300, BEHIND = 250, CLOSE = 150, DROPPED = 40, HIT = 0.9; // HIT: the world's HIT_SCALE
 const fix = (v, d = 0) => (Number.isFinite(v) ? v.toFixed(d) : '-');
 
 function stage(n, seed, level, secondary, mix = SOLO) {
@@ -125,7 +125,7 @@ function heeded(sim, c) {
 function flyTheirs(by, hands, out) {
   for (const n of sectors) for (const seed of seeds) {
     const sim = stage(n, seed, HANDS[hands].level, 'seeker', by === 'courier' ? { kind: 'intercept', wing: 0 } : SOLO);
-    const p = sim.player, pilot = shooter(HANDS[hands], seed), woke = new Map(), mines = new Map();
+    const p = sim.player, pilot = shooter(HANDS[hands], seed), woke = new Map(), mines = new Map(), seen = new Map();
     let t = 0, last = 0;
     while (t < (by === 'courier' ? 75 : 150) && !(sim.cleared && by === 'courier')) {
       let layer = sim.enemies.find((e) => e.alive && e.role === by);
@@ -143,21 +143,28 @@ function flyTheirs(by, hands, out) {
       mines.clear();
       sim.ordnance.forEachActive((o) => {
         if (o.kind !== 'mine' || o.owner !== 'enemy') return;
-        mines.set(o.serial * 1000 + o.index, o);
-        if (o.target === p && !woke.has(o.serial * 1000 + o.index)) woke.set(o.serial * 1000 + o.index, t);
+        const key = o.serial * 1000 + o.index;
+        mines.set(key, o);
+        if (!seen.has(key)) { // new since the last step, so still beside the ship that dropped it
+          const own = Boolean(layer) && o.pos.distanceTo(layer.flight.position) < DROPPED;
+          seen.set(key, own);
+          if (own) out.laid++;
+        }
+        if (o.target === p && !woke.has(key)) woke.set(key, t);
       });
       if (layer) out.alive += DT;
       sim.step(DT, c);
       t += DT;
       p.dmg.hull = p.dmg.hullMax;
       for (const ev of sim.drainEvents()) {
-        if (ev.type === 'mineDrop' && ev.owner === 'enemy') out.laid++;
         if (ev.type !== 'burst' || ev.kind !== 'mine') continue;
+        const [key] = [...mines].filter(([, o]) => !o.active).sort(([, a], [, b]) => a.pos.distanceTo(ev.pos) - b.pos.distanceTo(ev.pos))[0] ?? [];
+        if (!seen.get(key)) continue;
         const gap = Math.max(0, shipGap(p, ev.pos, HIT));
         if (gap >= ev.radius) continue;
         out.hit++;
         out.share += 1 - (0.5 * gap) / ev.radius;
-        for (const [key, o] of mines) if (!o.active && woke.has(key)) out.warned.push(t - woke.get(key));
+        if (woke.has(key)) out.warned.push(t - woke.get(key));
       }
     }
   }

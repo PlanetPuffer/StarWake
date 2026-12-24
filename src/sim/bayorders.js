@@ -1,32 +1,60 @@
-// Sending ships out from your capital's bay (the hangar command design, §3 and §4): what may be bought now and why not,
-// the pilots who may be asked for, the lift-off queue and its refunds (the rescue shuttle lifts off by it too, see
-// rescue.js), and the places a squadron sector answers. The world flies the ships; the price is
-// the run's (see landing.js orderAboard).
+// Sending ships out from your capital (the hangar command design, §3 and §4; the brood shop design for the Hive-ark's maw):
+// what each side's sells, what may be bought now and why not, the pilots who may be asked for, the lift-off queue and
+// its refunds (the rescue shuttle lifts off by it too, see rescue.js), and the places a squadron sector answers. The
+// world flies the ships; the price is the run's (see landing.js orderAboard).
 import { steerToward } from './ai.js';
 import { planKit, gunsAtRank } from './kits.js';
 import { MAX_WING, planArrival } from './wing.js';
 import { mateSpec } from './squadron.js';
 import { SQUADRON_WING, wingOf } from './sectormix.js';
 
-/** The orders with a button of their own, in the panel's order; `pilot`, a named one hired, has a line of its own. */
-export const ORDERS = Object.freeze(['fighters', 'elite', 'bombers']);
 /** So many orders a sector, over all your landings (neither the shuttle nor hurrying the crews is one). */
 const ORDERS_MOST = 3;
 /** A ship lifts off this long after its order, and this long after the one before, at the soonest. */
 export const LIFT_AFTER = 2;
 export const LIFT_EVERY = 5;
-/** The rank an order opens at (ranks.js): the elite from Corporal, a named pilot from Sergeant, the bomber flight from Lieutenant. */
-const RANK_NEEDED = Object.freeze({ fighters: 0, elite: 1, pilot: 2, bombers: 3 });
-/** The orders whose ships fly in your wing, taking its places. */
-const WINGED = new Set(['fighters', 'elite', 'pilot']);
-/** In a squadron sector one of these two, not both (a band's rule: the design's §4.2). */
-const EITHER = Object.freeze({ elite: 'pilot', pilot: 'elite' });
 /** A bomber flight: your fleet's own gunboat and frigate, on a bombing run (see fleetjobs.js). */
 const BOMBERS = Object.freeze([{ role: 'gunboat', kind: 'break', flank: -1 }, { role: 'frigate', kind: 'bomb', flank: 1 }]);
 /** A lifting ship is free of the bay this far out past its mouth, its own radius more. */
 const CLEAR = 12;
 /** A wingman's job for a way to fly (wing.js): With me is its own judgement. */
 const JOBS = Object.freeze({ with: null, attack: 'strike', cover: 'cover' });
+
+/** `count` wingmen for an order placed `at` (see SOLD), `kitted` each with a full kit. */
+const wingmen = (at, count, kitted) => planArrival(at.rng, count, at.taken()).map((s) => ({
+  ...s, ...at.marks, kit: kitted ? planKit(at.rng.fork('kit'), 'wingman', null, gunsAtRank(at.rank)) : null,
+}));
+
+/**
+ * What each side's capital sells, an entry an order in the panel's order: a navy's `bay`, and the Hive-ark's `maw`.
+ * - What it costs: `price`, before the scaling (landing.js orderPrice); null for one priced by who is asked for.
+ * - What it needs: the `rank` it opens at (ranks.js); a `battle`; `wing`, places in your wing; `not`, the order it may not
+ *   go beside in a squadron sector (a band's rule: the hangar command design, §4.2); and `refused(now)`, a reason of its own or null.
+ * - What it sends: `count(now)` ships, `ships(at, count)` their specs, and `lift`, the hook that sends one off. `named`: it
+ *   goes by the name of the one it sends.
+ * `now` is what the sector offers (see createOrders `offers`) and `at` one order as it is placed (see its `specsOf`).
+ */
+export const SOLD = Object.freeze({
+  bay: Object.freeze({
+    fighters: Object.freeze({ price: 250, rank: 0, wing: true, count: (now) => Math.max(1, Math.min(2, now.allowed)), ships: (at, count) => wingmen(at, count, false), lift: 'launchWing' }),
+    elite: Object.freeze({ price: 250, rank: 1, wing: true, not: 'pilot', count: () => 1, ships: (at, count) => wingmen(at, count, true), lift: 'launchWing' }), // from Corporal
+    pilot: Object.freeze({ // from Sergeant
+      price: null, rank: 2, wing: true, not: 'elite', named: true, refused: (now) => (now.pilots.length === 0 ? 'none' : null),
+      count: () => 1, ships: (at) => [{ ...mateSpec(at.mate), ...at.marks }], lift: 'launchWing',
+    }),
+    bombers: Object.freeze({ // from Lieutenant
+      price: 400, rank: 3, battle: true, count: () => BOMBERS.length, lift: 'launchBomber',
+      ships: (at) => BOMBERS.map((s) => ({ ...s, job: 'bombing', lead: false, elite: false, look: at.rng.int(0, 0xffffffff) })),
+    }),
+  }),
+  maw: Object.freeze({
+    /** The first of your brood to fall in this sector, back at once: the same creature, a hatchling (see broodwing.js regrow). */
+    regrow: Object.freeze({
+      price: 300, rank: 0, named: true, refused: (now) => (now.fallen ? null : 'fallen'),
+      count: () => 1, ships: (at) => [{ id: at.fallen.id, callsign: at.fallen.name }], lift: 'launchBrood',
+    }),
+  }),
+});
 
 /** A lifting ship's controls: straight out of the bay, no gun; `lift.mouth` is the bay's mouth now, `lift.out` the way it opens. */
 export function liftControls(ship) {
@@ -75,9 +103,10 @@ export function answeredRoom(roomOf, card, to) {
 
 /**
  * A sector's orders, `sim`'s, drawing from `rng` alone; `hires`, the named pilots who may be asked for (squadron.js
- * hiresFor's, less those hired this run). `hooks`: `takesIn()` your capital takes ships in; `wingHeld()`
- * the wing's places taken, those still inside included; `taken()` the callsigns and spots held; `bayStanding(bay)`;
- * `holdDoor(bay)`; `launchWing(spec, bay)`, `launchBomber(spec, bay)` and `launchShuttle(pod, bay)`, which lift one off;
+ * hiresFor's, less those hired this run). `hooks`: `sells()` whether your capital sells anything now; `dock()` which of its
+ * mouths you are aboard at; `wingHeld()` the wing's places taken, those still inside included; `taken()` the callsigns and
+ * spots held; `fallen()` the first of your brood to fall here, or null; `bayStanding(bay)`; `holdDoor(bay)`;
+ * `launchWing(spec, bay)`, `launchBomber(spec, bay)`, `launchBrood(spec, bay)` and `launchShuttle(pod, bay)`, which lift one off;
  * `answer(from, to, mate)` the enemy's answer to a wing grown from `from` places to `to`, by `mate` when a named pilot
  * takes the last; `shuttleBack(pod)`, a shuttle that never left; `emit`.
  */
@@ -88,7 +117,7 @@ export function createOrders(sim, { mix, rng, hires = [], hooks }) {
   let answered = 0;       // the places past the card's wing the sector has answered
   let filled = 0;         // the most places of the wing that stay ever held: past what are held now, a refill
 
-  const waiting = () => queue.filter((q) => WINGED.has(q.order.id));
+  const waiting = () => queue.filter((q) => q.order.wing);
   /** Who may still be asked for: whoever has not lifted off here (their log says so for the rest of the run, see step). */
   const free = () => hires.filter((m) => !sim.pilotLog[m.id]?.hired);
   /** The places of the wing that stay: none on a timer. */
@@ -96,43 +125,43 @@ export function createOrders(sim, { mix, rng, hires = [], hooks }) {
   /** The places someone has died in. */
   const dead = () => Math.max(0, Math.max(filled, sim.home.count) - lasting());
   const waveToCome = () => !sim.cleared && (sim.phase === 'arrive' ? -1 : sim.waveIndex) < sim.waves.length - 1;
+  /** Your capital's side of SOLD. */
+  const shop = () => (sim.home.cap.plan.maw ? SOLD.maw : SOLD.bay);
+
+  /** What the sector offers an order now: whether it is a `battle`, the wing's `room`, the places of it `allowed`, the `pilots` free and the brood's `fallen`. */
+  function offers() {
+    const battle = sim.home.fleet !== null, room = MAX_WING - hooks.wingHeld();
+    // A new place in a squadron sector is sold only while a wave is still to come; a dead one's refill to the end.
+    return { battle, room, allowed: battle || waveToCome() ? room : Math.min(room, dead()), pilots: free(), fallen: hooks.fallen() };
+  }
+
+  /** Why order `id`, `o` of SOLD, is refused `now`, or null. */
+  function refusal(id, o, now) {
+    if (o.battle && !now.battle) return 'battle';
+    if (sim.ship.perks.rank < o.rank) return 'rank';
+    if (sent.has(id)) return 'sent';
+    if (sim.battleOver || sim.cleared || (o.battle && sim.finisher)) return 'late'; // a capital already beaten is nothing to bomb
+    if (sent.size >= ORDERS_MOST) return 'limit';
+    if (!now.battle && sent.has(o.not)) return 'other';
+    if (o.wing && now.allowed <= 0) return now.room <= 0 ? 'full' : 'late';
+    return o.refused?.(now) ?? null;
+  }
 
   function status() {
-    if (!hooks.takesIn()) return null;
-    const battle = sim.home.fleet !== null, rank = sim.ship.perks.rank;
-    const room = MAX_WING - hooks.wingHeld(), pilots = free();
-    // A new place in a squadron sector is sold only while a wave is still to come; a dead one's refill to the end.
-    const allowed = battle || waveToCome() ? room : Math.min(room, dead());
-    const order = (id, count) => {
-      let reason = null;
-      if (id === 'bombers' && !battle) reason = 'battle';
-      else if (rank < RANK_NEEDED[id]) reason = 'rank';
-      else if (sent.has(id)) reason = 'sent';
-      else if (sim.battleOver || sim.cleared || (id === 'bombers' && sim.finisher)) reason = 'late'; // a capital already beaten is nothing to bomb
-      else if (sent.size >= ORDERS_MOST) reason = 'limit';
-      else if (!battle && sent.has(EITHER[id])) reason = 'other';
-      else if (WINGED.has(id) && allowed <= 0) reason = room <= 0 ? 'full' : 'late';
-      else if (id === 'pilot' && pilots.length === 0) reason = 'none';
-      return { count, reason };
-    };
+    if (!hooks.sells()) return null;
+    const now = offers(), sold = shop();
     return {
-      cover: battle, placed: sent.size, hires: pilots,
-      orders: {
-        fighters: order('fighters', Math.max(1, Math.min(2, allowed))), elite: order('elite', 1), pilot: order('pilot', 1), bombers: order('bombers', BOMBERS.length),
-      },
+      cover: now.battle, maw: sold === SOLD.maw, placed: sent.size, hires: now.pilots, fallen: now.fallen,
+      orders: Object.fromEntries(Object.entries(sold).map(([id, o]) => [id, { price: o.price, count: o.count(now), reason: refusal(id, o, now) }])),
     };
   }
 
   /** The ships of order `id`, `count` of them, flying `way`; `mate` the named pilot asked for. */
   function specsOf(id, count, way, mate) {
-    const r = rng.fork(`${id} ${sim.time}`);
-    if (id === 'bombers') return BOMBERS.map((s) => ({ ...s, job: 'bombing', lead: false, elite: false, look: r.int(0, 0xffffffff) }));
-    const job = way === 'cover' && sim.home.fleet === null ? null : JOBS[way], marks = { bought: true, job, carrier: sim.home.cap.id };
-    if (mate) return [{ ...mateSpec(mate), ...marks }];
-    return planArrival(r, count, hooks.taken()).map((s) => ({
-      ...s, ...marks,
-      kit: id === 'elite' ? planKit(r.fork('kit'), 'wingman', null, gunsAtRank(sim.ship.perks.rank)) : null,
-    }));
+    const job = way === 'cover' && sim.home.fleet === null ? null : JOBS[way];
+    return shop()[id].ships({
+      rng: rng.fork(`${id} ${sim.time}`), marks: { bought: true, job, carrier: sim.home.cap.id }, rank: sim.ship.perks.rank, taken: hooks.taken, mate, fallen: hooks.fallen(),
+    }, count);
   }
 
   /** When the next ship ordered lifts off. */
@@ -148,14 +177,14 @@ export function createOrders(sim, { mix, rng, hires = [], hooks }) {
     send(id, way, price, who = null) {
       const l = sim.player.landing, now = status()?.orders[id], mate = id === 'pilot' ? free().find((m) => m.id === who) : null;
       if (l?.phase !== 'aboard' || !now || now.reason || mate === undefined) return false;
-      const bay = sim.home.cap.plan.bays.indexOf(l.bay), stayed = lasting();
-      const specs = specsOf(id, now.count, way, mate), order = { id, ships: specs.length, refunded: 0, away: false };
+      const { wing = false, lift, named = false } = shop()[id], bay = hooks.dock(), stayed = lasting();
+      const specs = specsOf(id, now.count, way, mate), order = { id, wing, lift, named, ships: specs.length, refunded: 0, away: false };
       const share = Math.floor(price / specs.length);
       specs.forEach((spec, i) => {
         queue.push({ order, spec, bay, share: i === specs.length - 1 ? price - share * i : share, at: due() });
       });
       sent.add(id);
-      if (WINGED.has(id) && sim.home.fleet === null) {
+      if (wing && sim.home.fleet === null) {
         filled = Math.max(filled, stayed + specs.length);
         const card = wingOf(mix), more = stayed + specs.length - (card + answered);
         if (more > 0) {
@@ -169,9 +198,8 @@ export function createOrders(sim, { mix, rng, hires = [], hooks }) {
 
     /** The rescue shuttle for `pod` (see rescue.js), `price` paid, lifts off from the bay you are aboard in its turn: whether it will. */
     sendShuttle(pod, price) {
-      const l = sim.player.landing;
-      if (l?.phase !== 'aboard' || !hooks.takesIn()) return false;
-      queue.push({ order: { id: 'shuttle', ships: 1, refunded: 0, away: false }, spec: pod, bay: sim.home.cap.plan.bays.indexOf(l.bay), share: price, at: due() });
+      if (sim.player.landing?.phase !== 'aboard' || !hooks.sells()) return false;
+      queue.push({ order: { id: 'shuttle', lift: 'launchShuttle', ships: 1, refunded: 0, away: false }, spec: pod, bay: hooks.dock(), share: price, at: due() });
       return true;
     },
 
@@ -181,7 +209,7 @@ export function createOrders(sim, { mix, rng, hires = [], hooks }) {
       const cap = sim.home.cap, gone = !cap.alive || Boolean(cap.core), over = Boolean(sim.battleOver) || sim.cleared;
       let refund = 0;
       queue = queue.filter((q) => {
-        const { id } = q.order;
+        const { id, lift, named } = q.order;
         if (gone || (over && id !== 'shuttle') || !hooks.bayStanding(q.bay)) {
           refund += q.share;
           if (++q.order.refunded === q.order.ships) sent.delete(id);
@@ -189,16 +217,17 @@ export function createOrders(sim, { mix, rng, hires = [], hooks }) {
           return false;
         }
         if (!hooks.holdDoor(q.bay) || sim.time < q.at - 1e-9) return true;
-        if (id === 'bombers') hooks.launchBomber(q.spec, q.bay);
-        else if (id === 'shuttle') hooks.launchShuttle(q.spec, q.bay);
-        else hooks.launchWing(q.spec, q.bay);
+        hooks[lift](q.spec, q.bay);
         if (id === 'pilot') sim.pilotLog[q.spec.pilot.id].hired = true; // for the run: never asked again, and the bank's to settle
-        if (!q.order.away) hooks.emit({ type: 'orderAway', order: id, ...(id === 'pilot' ? { callsign: q.spec.callsign } : {}) });
+        if (!q.order.away) hooks.emit({ type: 'orderAway', order: id, ...(named ? { callsign: q.spec.callsign } : {}) });
         q.order.away = true;
         return false;
       });
       if (refund > 0) hooks.emit({ type: 'orderRefunded', amount: refund });
     },
+
+    /** What was paid for the ships still inside, owed back should the run end now (a won fight's shuttle has still done its work: see rescue.js). */
+    owed: () => queue.reduce((n, q) => n + (sim.cleared && q.order.id === 'shuttle' ? 0 : q.share), 0),
 
     /** The wing's places the ships still inside hold, and their callsigns and spots. */
     waiting: () => waiting().map((q) => q.spec),

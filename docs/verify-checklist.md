@@ -1335,7 +1335,16 @@ its states.
 
 - [ ] A minelayer crosses ahead of you: do you see and hear a mine wake in time to boost, shoot it or turn inside it?
 - [ ] One that wakes behind you: do the arrow, the word and the red blip tell you where it is?
-- [ ] The courier's chase: is a mine every 7 seconds that comes for you more fun than one every 2.5 that lay still?
+- [ ] The courier's chase: is a mine every 8 seconds that comes for you more fun than one every 2.5 that lay still?
 - [ ] Fly the mine dropper with someone on your tail: is it worth a slot beside the seeker now?
 - [ ] Every enemy's mine is pale with red lamps now, not only the ringfort's: do they read against rocks and dark sky?
 - [ ] The double pip as one wakes, when several do at once in the ringfort's last phase: too much?
+
+## Regrow, in the Hive-ark's maw
+
+`npm run shot -- ark-regrow --gpu --sheet` shows it staged. Seen as stills, not flown by hand or heard.
+
+- [ ] Lose a creature at home, land, press `7`: do you see it come out over you, and know it for the one you lost?
+- [ ] The price (470 at sector 8, before your discount): ever worth it, for a hatchling where an elder was?
+- [ ] `None fallen`, most of the times you land: useful to know the shop is there, or clutter?
+- [ ] Do creatures fall often enough beside the ark for this to matter at all?

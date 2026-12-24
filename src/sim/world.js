@@ -1306,6 +1306,10 @@ export function createSim({
     send(id, way, price, who) {
       return orders?.send(id, way, price, who) ?? false;
     },
+    /** What was paid for orders still inside your capital, owed back if the run ends now (see bayorders.js). */
+    ordersOwed() {
+      return orders?.owed() ?? 0;
+    },
     /** Send the rescue shuttle for the pod of ship `id`, `price` paid (see rescue.js): whether it was. */
     fetchPod(id, price) {
       const pod = rescue.canFetch(id), sent = Boolean(pod) && orders.sendShuttle(pod, price);
@@ -1622,8 +1626,8 @@ export function createSim({
   orders = createOrders(sim, {
     mix, rng: createRng(seed).fork('orders'), hires: sector?.hires,
     hooks: {
-      emit, wingHeld, taken: takenByWing, launchWing, launchBomber, launchShuttle, answer: answerWing, shuttleBack: (pod) => rescue.back(pod),
-      takesIn: fetches, bayStanding: (bay) => bayOpen(sim.home.cap, bay), holdDoor,
+      emit, wingHeld, taken: takenByWing, launchWing, launchBomber, launchShuttle, launchBrood, answer: answerWing, shuttleBack: (pod) => rescue.back(pod),
+      sells, fallen: () => brood?.fallen() ?? null, dock: () => docksOf(sim.home.cap.plan).indexOf(player.landing.bay), bayStanding: (bay) => bayOpen(sim.home.cap, bay), holdDoor,
     },
   });
   const rescue = createRescue(sim, {
@@ -2382,7 +2386,7 @@ export function createSim({
   }
 
   /**
-   * The flank of carrier `ship` its nearest threat is on (1 its right, -1 its left), 0 with none: a missile of the other
+   * The flank of carrier `ship` its nearest threat is on (1 its right, -1 its left), 0 with none: a missile or a mine of the other
    * side's homing on it or a part of it, or an enemy of its, within SIDE_FLARES.leash of its hull.
    */
   function threatSide(ship) {
@@ -2394,7 +2398,7 @@ export function createSim({
       near = gap;
       side = rightOf(ship.flight.quaternion, _right).dot(_v.copy(at).sub(ship.flight.position)) >= 0 ? 1 : -1;
     };
-    sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && rivals(o.owner, owner) && homesOn(o, ship)) weigh(o.pos); });
+    sim.ordnance.forEachActive((o) => { if (homes(o) && rivals(o.owner, owner) && homesOn(o, ship)) weigh(o.pos); });
     for (const t of foesOf(owner)) if (fairMark(t)) weigh(t.flight.position);
     return side;
   }
@@ -5492,7 +5496,7 @@ export function createSim({
   }
 
   /**
-   * An elite's flares: once one of the other side's homing missiles has been within FLARE_WARN of it for FLARE_REACT, it
+   * An elite's flares: once one of the other side's homing missiles (or a mine after it) has been within FLARE_WARN of it for FLARE_REACT, it
    * throws FLARE_COUNT flares, if it has a throw left, is past FLARE_GAP since its last and is not stunned (a stun starts
    * its reaction over). A throw the pool refuses spends nothing.
    */
@@ -5508,13 +5512,13 @@ export function createSim({
   }
 
   /**
-   * Is one of the other side's homing missiles (yours or the wing's on an enemy, an enemy's on a wingman) on `e`, within `reach(missile)` of it.
+   * Is one of the other side's homing missiles or hunting mines (yours or the wing's on an enemy, an enemy's on a wingman) on `e`, within `reach(it)` of it.
    */
   function missileOn(e, reach) {
     const side = ownerOf(e);
     let on = false;
     sim.ordnance.forEachActive((o) => {
-      if (!on && rivals(o.owner, side) && o.kind === 'missile' && o.target === e) on = o.pos.distanceTo(e.flight.position) <= reach(o);
+      if (!on && rivals(o.owner, side) && homes(o) && o.target === e) on = o.pos.distanceTo(e.flight.position) <= reach(o);
     });
     return on;
   }
@@ -6120,9 +6124,14 @@ export function createSim({
     return Boolean(sim.home) && takesIn(sim.home.cap, player.side);
   }
 
-  /** Whether your capital sends ships out and fetches pods now: one that takes ships in, and not the Hive-ark. */
+  /** Whether your capital fetches pods now: one that takes ships in, and not the Hive-ark. */
   function fetches() {
     return berthOpen() && !sim.home.cap.plan.maw;
+  }
+
+  /** Whether your capital sells anything now (see bayorders.js SOLD): the Hive-ark only to one who came with a brood. */
+  function sells() {
+    return berthOpen() && (!sim.home.cap.plan.maw || Boolean(brood));
   }
 
   /** The plan bays of your capital that stand: all of them in a squadron sector, in a battle those whose part is alive. */
@@ -6852,7 +6861,7 @@ export function createSim({
 
   /** Where a ship lifting off from your capital's bay `bay` starts (at its back, above the deck), and its way out. */
   function liftStart(bay, radius) {
-    const cap = sim.home.cap, slot = cap.plan.bays[bay];
+    const cap = sim.home.cap, slot = docksOf(cap.plan)[bay];
     const out = new Vector3().fromArray(slot.open).applyQuaternion(cap.flight.quaternion);
     const pos = mouthPoint(cap, slot, radius + 2 - 2 * depthOf(slot), new Vector3()).addScaledVector(upOf(cap.flight.quaternion, _w), LIFT_UP);
     return { pos, out, lift: { out, mouth: mouthPoint(cap, slot, 0, new Vector3()) } };
@@ -6865,6 +6874,17 @@ export function createSim({
     w.lift = lift;
     sim.home.allies.add(w.id);
     return w;
+  }
+
+  /** Creature `spec.id` of your brood, fallen here, lifts off regrown inside your Hive-ark's maw (see broodwing.js), in its old place in the bay's list. */
+  function launchBrood(spec, bay) {
+    const { pos, out, lift } = liftStart(bay, WING_LIFT_RADIUS), w = brood.regrow(spec.id, pos);
+    lookRotation(pos, pos.clone().add(out), w.flight.quaternion);
+    w.flight.velocity.copy(out).multiplyScalar(LAUNCH_SPEED).add(sim.home.cap.flight.velocity);
+    w.flight.throttle = 1;
+    w.lift = lift;
+    sim.roll[sim.roll.findIndex((o) => o.brood?.id === spec.id)] = w;
+    emit({ type: 'spawn', ship: w });
   }
 
   /** The rescue shuttle for `pod` lifts off inside your capital's bay `bay` (see rescue.js): a plain wingman's hull and speed, and no gun. */

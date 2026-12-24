@@ -164,10 +164,13 @@ const boughtCount = (bought) => (bought?.plain ?? 0) + (bought?.elite ?? 0);
 export const BROOD_FIRE = Object.freeze(Object.fromEntries(Object.entries(STAGE_FIRE).map(([stage, fire]) => [stage, fire * 1.05])));
 /** PAIRS_FIRE for a brood, which never hunts fewer than two: three land more each than a squadron's three. */
 export const BROOD_PAIRS = Object.freeze([0, 0.86, 0.86, 0.68, 0.56]);
-/** A brood (the stages flying) as squadronWing gives a wing. */
-const broodWing = (stages) => ({
-  wingmen: BROOD_HEED[stages.length] / BROOD_SHY, // as the guard is counted (QUARRY_GUARD): enemies pay them little heed
-  fire: stages.reduce((n, stage) => n + BROOD_FIRE[stage] * BROOD_PAIRS[stages.length] * BROOD_VOLLEY[stages.length], 0),
+/**
+ * A brood (the `stages` flying, of a brood of `size` that arrived) as squadronWing gives a wing, landing `presence` times
+ * what was measured. Its volley and how it draws fire go by `size`, as the world fixes them (broodwing.js); its turns by who flies.
+ */
+const broodWing = (stages, size = stages.length, presence = 1) => ({
+  wingmen: (stages.length * BROOD_HEED[size]) / size / BROOD_SHY, // as the guard is counted (QUARRY_GUARD): enemies pay them little heed
+  fire: presence * stages.reduce((n, stage) => n + BROOD_FIRE[stage] * BROOD_PAIRS[stages.length] * BROOD_VOLLEY[size], 0),
 });
 
 /**
@@ -400,10 +403,10 @@ export const ACE_LIGHT = Object.freeze([
 ].map(Object.freeze));
 /**
  * Of what an attack deals, the share that lands on a player who keeps moving, by how it is dealt. A minelayer's mines and
- * a courier's (`astern`, dropped before a ship that chases it) are measured: `node tests/tools/mines.mjs theirs --seeds 16`,
+ * a courier's (`astern`, dropped before a ship that chases it) are measured: `node tests/tools/mines.mjs theirs --seeds 24`,
  * the mean of its average and good hands, who take no heed of a mine after them (boosting away, 1% and 10% land).
  */
-export const LANDS = { bolt: 0.25, beam: 0.5, missile: 0.4, mine: 0.157, astern: 0.4, blast: 0.3, latch: 0.3, contact: 0.5, ring: 0.6, barb: 0.2 };
+export const LANDS = { bolt: 0.25, beam: 0.5, missile: 0.4, mine: 0.15, astern: 0.48, blast: 0.3, latch: 0.3, contact: 0.5, ring: 0.6, barb: 0.2 };
 const BOLT = TUNING_DEFAULTS.enemyBoltDamage;
 const at = (damage, every, lands) => (damage / every) * LANDS[lands];
 const mid = ([lo, hi]) => (lo + hi) / 2;
@@ -887,6 +890,40 @@ export function boughtCost(s, player, { territory, card, buys, finale = false },
   return { ...last, killTime, attrition };
 }
 
+/**
+ * A Bloom pilot's home sector `s` with the Hive-ark (`held`), as armedCost has a sector, where one creature of `brood`, of
+ * stage `lost`, falls and is regrown in the maw (the brood shop design): a function of `fell` and `back`, how far through
+ * its waves, in waves (1.5: half way through the second; Infinity: never). The waves are the brood's as it arrived; the
+ * one back is a hatchling; and all of it lands `presence` times what was measured. Each stretch is its share of the work
+ * and the fire of the sector flown so throughout.
+ */
+export function regrownIn(s, player, held, { brood, lost, presence = 1 }, lift = 0) {
+  const rest = brood.filter((_, i) => i !== brood.indexOf(lost)), as = { ...held, sized: brood, presence };
+  const [whole, short, regrown] = [brood, rest, [...rest, 'hatchling']].map((flown) => ({
+    cost: armedCost(s, player, as, lift, false, [], flown),
+    ...wavesOf(s, player.kind, as, lift, false, [], player.side, edgeOf(player.side), flown),
+  }));
+  return (fell, back) => {
+    let last = null, killTime = 0, attrition = 0;
+    for (const [{ cost: c, waves, field }, from, to] of [[whole, 0, fell], [short, fell, back], [regrown, back, Infinity]]) {
+      if (from === to) continue;
+      let work = 0, fire = 0, ofWork = 0, ofFire = 0;
+      for (const w of waves) {
+        const share = Math.max(0, Math.min(w.at + 1, to) - Math.max(w.at, from)), all = w.soak * Math.min(w.slots, field);
+        work += w.soak;
+        fire += all;
+        ofWork += w.soak * share;
+        ofFire += all * share;
+      }
+      if (ofWork === 0) continue;
+      last = c;
+      killTime += (c.killTime * ofWork) / work;
+      attrition += (c.attrition * ofFire) / fire;
+    }
+    return { ...last, killTime, attrition };
+  };
+}
+
 /** What a breaching missile (see pilot's `breach`) multiplies your gun by, on the waves and on a boss (see BREACH_GAIN). */
 export function breachGain(breach) {
   if (!breach) return { waves: 1, boss: 1 };
@@ -1047,13 +1084,13 @@ function rivalsOf(groups, raiders, wing, field) {
  */
 export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0, regulars = false, mates = [], brood = [], woken = true, you = null, edge = edgeOf(you), finale = held?.finale === true, keep = true } = {}) {
   const territory = held?.territory ?? null, mix = held?.mix ?? null;
-  const bought = held?.bought ?? null, flying = mates.slice(0, wingOf(mix) - boughtCount(bought)), veterans = worthOf(flying);
+  const bought = held?.bought ?? null, sized = held?.sized ?? brood, flying = mates.slice(0, wingOf(mix) - boughtCount(bought)), veterans = worthOf(flying);
   // The plans are kept once for every pilot but a Bloom one, whose own waves differ (see run.js planWaves `you`), and
   // but where the Bloom is, sized by who flies there (INCURSION_WAVES, UNALIGNED_BLOOM_BORDER): the memo holds many,
   // and a heap holds only so many.
   const plansOf = (of, worth) => ENVIRONMENTS.flatMap((env) => Array.from({ length: SEEDS }, (_, seed) => {
     const forks = territory ? { territory, mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'), reaverRng: createRng(seed).fork('reaver'), veterans: worth } : {};
-    return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you, finale, spaceWaves: held?.spaceWaves ?? null, weight: 1 + broodWave(brood) }) };
+    return { env, seed, waves: planWaves(createRng(seed).fork('waves'), s, env, { eliteRng: createRng(seed).fork('elites'), ...forks, ...(shift ? { shift } : {}), you, finale, spaceWaves: held?.spaceWaves ?? null, weight: 1 + broodWave(sized) }) };
   }));
   const grows = held?.grows ?? null; // bought into (see boughtCost): the card's waves, each after an order with what it brings
   const plan = () => {
@@ -1066,8 +1103,8 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
   };
   // `keep` false plans afresh and keeps nothing (a check over many one-off shapes, as the planet space check's: kept,
   // they ran the heap out).
-  const planned = keep ? remember(`plans ${s} ${grows ? JSON.stringify([territory, grows]) : `${JSON.stringify(held)} ${veterans}`} ${JSON.stringify(shift)} ${bloomIn(territory) ? you : you === 'bloom'} ${finale} ${broodWave(brood)}`, plan) : plan();
-  return measureWaves(s, planned, { kind, territory, mix, room: held?.room, wingmen: isSquadron(mix) ? mix.wing : 0, bought, lift, regulars, mates: flying, brood, woken, you, edge });
+  const planned = keep ? remember(`plans ${s} ${grows ? JSON.stringify([territory, grows]) : `${JSON.stringify(held?.sized ? { territory, mix } : held)} ${veterans}`} ${JSON.stringify(shift)} ${bloomIn(territory) ? you : you === 'bloom'} ${finale} ${broodWave(sized)}`, plan) : plan();
+  return measureWaves(s, planned, { kind, territory, mix, room: held?.room, wingmen: isSquadron(mix) ? mix.wing : 0, bought, lift, regulars, mates: flying, brood, size: held?.sized?.length, presence: held?.presence, woken, you, edge });
 }
 
 /**
@@ -1080,9 +1117,9 @@ export function sectorWaves(s, { kind = STOCK.kind, shift, held = null, lift = 0
  * whose defend's station stands, its turrets' as the cover (STATION_LANDED bolts a second of TURRET_DAMAGE, in that
  * side's kind by the work it has).
  */
-function measureWaves(s, plans, { kind, territory, mix, room = null, wingmen, bought = null, lift, regulars = false, mates = [], brood = [], charge = 0, station = null, defended = null, woken = false, you = null, edge = edgeOf(you) }) {
+function measureWaves(s, plans, { kind, territory, mix, room = null, wingmen, bought = null, lift, regulars = false, mates = [], brood = [], size = brood.length, presence = 1, charge = 0, station = null, defended = null, woken = false, you = null, edge = edgeOf(you) }) {
   const home = capitalOf(mix), coverSide = home ? CAPITAL_PLANS[home].side : station, coverKind = coverSide ? fireKind(coverSide, 'pdturret') : null;
-  const raiders = raiderSide(territory), squad = brood.length ? broodWing(brood) : squadronWing(s, wingmen - boughtCount(bought), lift, regulars && home !== null, mates, isSquadron(mix), bought), wing = squad.wingmen;
+  const raiders = raiderSide(territory), squad = brood.length ? broodWing(brood, size, presence) : squadronWing(s, wingmen - boughtCount(bought), lift, regulars && home !== null, mates, isSquadron(mix), bought), wing = squad.wingmen;
   const beside = charge > 0 ? wing / QUARRY_GUARD + charge : wing;
   const field = MAX_ENEMIES + (room ?? fieldRoom(territory, mix, mates.length)), wakes = woken && bloomIn(territory);
   const { waves, total: soaked } = soaksOf(plans, kind, raiders, wakes, you, edge), { by, threat, bolts, ordnance, quarry, slots, ridden } = threatsOf(plans, raiders, wakes, beside, field, you);

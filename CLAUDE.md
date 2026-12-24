@@ -105,7 +105,7 @@ when the way of working changes (edit it in a PR like any other file).
   radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, shepherd-perks,
   ironclad, nightjar, scatter,
   capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic,
-  capital-doors, batteries, capital-guns, capital-compare, hive-ark, ark-home, home-ground, flights, duel, brood, hangar, incursion)
+  capital-doors, batteries, capital-guns, capital-compare, hive-ark, ark-home, ark-regrow, home-ground, flights, duel, brood, hangar, incursion)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
@@ -140,10 +140,15 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/readfight.mjs [--seeds n] [--side s] [--pilot still,follows,circles]`: whole fleet battles flown,
   how long `NEXT` stays on a part and why it leaves, news lines a minute and the centre's cards (see that file).
 - `node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side s] [--seeds n] [--from n] [--sector n]
-  [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers] [--way with,attack,cover]`: whole fleet battles flown by nobody or by the fleet war's three
+  [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers] [--way with,attack,cover]
+  [--ours '{"hull":0.75,"only":["bay"]}'] [--theirs '<json>'] [--hurt]`: whole fleet battles flown by nobody or by the fleet war's three
   scripted pilots: won, margin, length, score, ships out by half minute, wrecks by minute and what each side's commander sent
-  when, with ships bought aboard your capital (`--buy`), for tuning a battle or an order's price (see that file);
+  when, with ships bought aboard your capital (`--buy`) or a capital that comes hurt (`--ours`, `--theirs`), for tuning a battle or an order's price (see that file);
   `tests/battlemodel.test.js` stays the authority.
+- `node tests/tools/soundcheck.mjs [<id> ...] [--group weapons,dock] [--takes] [--layers] [--pictures <dir>] [--budget] [--press]`: every
+  sound of the sound design's page measured in headless Chrome (peak, loudness, spectrum, length, clicks), with spectrogram
+  sheets, what a battle of them costs, and the page pressed through live, for a change to a sound (see that file). After a
+  change under `docs/mockups/sound/src/`, first `node docs/mockups/sound/build.mjs`.
 - `node tests/tools/siteclear.mjs [<src folder>] [biome,...]`: planet surfaces' sites, how far a tour of their targets is, the
   guards round them and the seconds on the trigger to clear them, by biome (see that file); pass another checkout's
   `src` to compare.
@@ -163,8 +168,10 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/broodfeed.mjs [--broods h,g,e,hh,...] [--hands average,good] [--seeds n] [--from n]`, `--report <files>`:
   what feeding a creature does to a Bloom pilot's sector, by stage and number, paired flight by flight (clear time,
   falls, share of kills, hull lost), for a change to the brood's numbers (see that file).
-- `node tests/tools/broodmargins.mjs [--held a,b] [--each]`: how near each difficulty band every brood comes, in seconds,
-  for tuning its numbers (see that file); `tests/broodbands-*.test.js` stay the authority.
+- `node tests/tools/regrowth.mjs [--broods h,hh,...] [--hands average,good] [--sectors 5,8,12] [--seeds n]`: what buying a
+  fallen creature back does in a Bloom pilot's home sector, paired flight by flight (time its creatures are out, falls, kills).
+- `node tests/tools/broodmargins.mjs [--held a,b] [--each] [--regrow same|late|never]`: how near each difficulty band every brood comes, in seconds
+  (`--regrow`: one fallen and bought back, in minutes, with an 8 GB heap), for tuning its numbers (see that file); `tests/broodbands-*.test.js` (and `broodregrow-*`) stay the authority.
 - `node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s]`: the same fights flown here
   and in a checkout of the base, compared step for step to the last bit, for a change meant to leave the sim's behaviour
   alone (a cheaper step, a refactor); see that file.

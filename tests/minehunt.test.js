@@ -193,6 +193,46 @@ test('your mine hunts what comes near it, and not a hidden ship, one of your own
   assert.equal(make((d) => { d.flight.position.z += 40; }).woke, 0, 'too far');
 });
 
+/** An armed mine of `owner`'s 60 off a stilled dart (`setup` it first), a third of a second on: whether it woke for it. */
+function wokeFor(owner, setup = () => {}) {
+  const sim = arena();
+  sim.player.flight.position.set(0, 0, 900);
+  const dart = sim.spawnEnemy('dart', new Vector3());
+  dart.stun = 1e9;
+  setup(dart, sim);
+  const m = ITEMS.mines.base;
+  sim.ordnance.spawn({ kind: 'mine', ...hunting(m), pos: new Vector3(0, 0, 60), vel: new Vector3(), damage: 1, blast: m.blast, fuse: m.fuse, life: 30, owner });
+  return ofType(run(sim, 0.3, () => { hold(dart, ORIGIN); return controls(sim); }), 'mineWake').some((e) => e.on === dart.id);
+}
+
+test('an ally’s mine leaves alone what an ally would not fire on: a fenced ship, an ace left to you, one with terms; yours goes after the first two', () => {
+  assert.ok(wokeFor('wing') && wokeFor('player'));
+  for (const [who, setup] of [['fenced', (d) => { d.fenced = true; }], ['an ace', (d) => { d.ace = true; }], ['with terms', (d) => { d.terms = {}; }]]) assert.equal(wokeFor('wing', setup), false, who);
+  assert.ok(wokeFor('player', (d) => { d.fenced = true; }));
+  assert.ok(wokeFor('player', (d) => { d.ace = true; }));
+});
+
+test('a mine that loses one ship for another says so again', () => {
+  const { sim, mine, still } = near(ENEMY_MINE.reach - 10);
+  assert.equal(ofType(run(sim, 0.2, still), 'mineWake').length, 1);
+  mine.targetId = -2; // its ship gone, its slot another's
+  assert.equal(ofType(run(sim, DT, still), 'mineWake').length, 1);
+  assert.equal(ofType(run(sim, 0.2, still), 'mineWake').length, 0);
+});
+
+test('an elite with flares throws them at your mine that hunts it, and the mine goes off on one', () => {
+  const sim = arena();
+  sim.player.flight.position.set(0, 0, 900);
+  const e = sim.spawnEnemy('strafer', new Vector3());
+  sim.armKit(e, { primary: null, secondaries: [], module: 'flares', shield: null, level: 1 });
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  const m = ITEMS.mines.base;
+  const mine = sim.ordnance.spawn({ kind: 'mine', ...hunting(m), pos: new Vector3(0, 0, 110), vel: new Vector3(), damage: 1, blast: m.blast, fuse: 1, life: 30, owner: 'player' });
+  const events = run(sim, 3, () => { hold(e, ORIGIN); return controls(sim); });
+  assert.ok(ofType(events, 'flares').length > 0, 'thrown');
+  assert.ok(!mine.active && ofType(events, 'flareOut').some((f) => f.soaked), 'spent on one');
+});
+
 test('every hand that lays a mine lays one that hunts', () => {
   const huntsBy = (o, m, who) => assert.deepEqual([o.reach, o.speed, o.accel, o.chase], [m.reach, m.speed, m.accel, m.chase], who);
   const laid = (sim, seconds, test, make = () => controls(sim)) => {
@@ -209,6 +249,15 @@ test('every hand that lays a mine lays one that hunts', () => {
   const layer = arena();
   layer.spawnEnemy('minelayer', new Vector3(0, 0, -200));
   huntsBy(laid(layer, 30, (o) => o.owner === 'enemy'), ENEMY_MINE, "a minelayer's");
+  const courier = arena();
+  courier.spawnEnemy('courier', new Vector3(0, 0, -200));
+  huntsBy(laid(courier, 5, (o) => o.owner === 'enemy'), ENEMY_MINE, "a courier's");
+  const wing = arena();
+  const [w] = wing.callWing({ kit: { primary: 'pulse', secondaries: ['mines'], module: 'repair', shield: 'standard', level: 1 } });
+  w.arrival = 0;
+  const chaser = wing.spawnEnemy('dart', new Vector3(0, 0, 100), new Quaternion());
+  chaser.stun = 1e9;
+  huntsBy(laid(wing, 5, (o) => o.owner === 'wing', () => { hold(wing.player, new Vector3(0, 0, 900)); hold(w, ORIGIN); w.flight.quaternion.identity(); hold(chaser, new Vector3(0, 0, 80)); return controls(wing); }), ITEMS.mines.base, "a wingman's");
   const tender = arena();
   tender.spawnEnemy('tender', new Vector3(0, 0, -600));
   huntsBy(laid(tender, 20, () => true), ENEMY_MINE, "a tender's");
@@ -231,6 +280,9 @@ test('a mine after you is warned of as a missile is, with its time and one mark 
   const incoming = incomingMissiles(sim);
   assert.equal(incoming.length, 1);
   assert.match(missileWarning(incoming), /^MISSILE \d\.\ds$/);
+  const [mine] = minesOf(sim, (o) => o.target);
+  mine.chase = 0.01; // it cannot reach you on what thrust it has left
+  assert.equal(incomingMissiles(sim)[0].eta, Infinity);
   const blips = createBlips(), n = radarBlips(sim, sim.player.flight, incoming, blips);
   assert.equal(blips.slice(0, n).filter((b) => b.shape === 'homing').length, 1);
 });

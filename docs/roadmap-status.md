@@ -214,12 +214,26 @@ live more often), #310 (the radio's PR 5, help, trust and the warning), #311 (fl
 buttons, piled up since #276), #316 (the radio's PR 6, one on one and quarter), and the specs #245, #249
 to #254, #256, #259, #261, #263.
 
-**Building now**: nothing. What is left waits for the owner's word (two answers, asked on 2026-12-23):
+**Building now** (2026-12-23, evening):
 
-| Waiting | What | The coordinating session's pick |
+| Build | What |
+|---|---|
+| `war-spectacle` (#363) | Fleet war build 6: broadside lanes and burning wrecks |
+| `battle-repairs` | Fleet war build 5: paying for repairs in a battle |
+| `hunting-mines` | Mines wake and chase, yours and everyone's. *(Owner: "agreed on the mines. Much better. Ensure the bosses or anything that uses the mines get the same upgrade")* |
+| `smooth-jump` | A smooth jump from one sector to the next *(Owner: "the transition doesn't feel very smooth")* |
+| Sound and music, PR 1 of 6 | Spec `2026-12-23-sound-design.md`. *(Owner, having listened: "yes I like the music")*; built with the picks (a style for each side's bosses, the march, take A of the rest, two sliders), and the owner listens before each PR merges |
+
+**Approved, to build next**: the capital ship tab, spec `2026-12-23-capital-tab-design.md`, four PRs, the first after fleet war builds 5 and 6.
+*(Owner: layout A, 60,000 credits, the second improvements after a war won, a run that ends beside your ship breaks a part, your old ship
+fights at ordinary strength)*
+
+| Waiting for the owner | What | The coordinating session's pick |
 |---|---|---|
-| The brood shop's build | The Hive-ark's shop, spec `2026-12-23-brood-shop-design.md`: one PR, alone in `world.js` | sell only Regrow; the spec's three orders otherwise |
-| Fleet war builds 5 and 6 | Paying for repairs; broadside lanes and burning wrecks | build now, before the owner has played build 4 |
+| The Bloom's ship, the Grafter (#360) | Spec, two PRs: it steals guns | build as designed |
+| The story and the Starwake (#358) | The story and shape E, the heavy, are chosen; its places and machines are being made plainly of space (beacons, not lamps). Open: its strength, the last chapter at rank 10, the Bloom's Wake renamed Raise | yes to each |
+
+**Passed on**: the Quiet, an unseen threat that silences the radio *(Owner: "Pass this idea. Disliked.")*. Do not offer it again.
 
 **Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
 #334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil), #340 (living capitals PR 2, guns that turn: all
@@ -239,8 +253,8 @@ stand as built, over the limits their PRs name (the figures are in "Open with th
 **Mines hunt** (the owner, 2026-12-23: "the mine laying … is rather weak. Also I rarely hit a mine", then "yes agreed on the
 mines. Much better. Ensure the bosses or anything that uses the mines get the same upgrade"): built on `hunting-mines`. One
 rule for every mine (`src/sim/minehunt.js`): asleep until a foe comes near, then after it for a few seconds. Yours hit
-three times as often for less damage each; a minelayer's landed under 1% of their damage and land 16%, about what the
-difficulty model had always assumed; a courier drops one every 7 s, not 2.5. No limit moved.
+three times as often for less damage each; a minelayer's landed under 1% of their damage and land 15%, about what the
+difficulty model had always assumed; a courier drops one every 8 s, not 2.5. No limit moved.
 
 **Decided on 2026-12-22**: big rival flights stay as dangerous to a pilot flying alone ("Keep them deadly"); the ceiling *K* on
 what a flight adds to a sector is 7 from sector 4 (the coordinating session's pick, the owner told and free to change it); capital
@@ -269,8 +283,8 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships (the Shepherd is built, #330).
 
-**Left: 3 PRs** (counted 2026-12-23, with #350 to land), all waiting for the owner: the brood shop's build, and fleet war
-builds 5 and 6. After those the approved
+**Left: 3 PRs** (counted 2026-12-23, after #350): Regrow in the Hive-ark's maw (#359, built) and fleet war builds 5 and 6.
+After those the approved
 backlog is empty: new work needs a spec first. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
 four rosters together: 75 to 76%); the maelstrom, near unwinnable for a pilot who dodges half its fire.
 
@@ -298,8 +312,10 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   unchanged. Maxed, in sector 12, it takes less than that floor lets it: 0.847 of the floor for the Compact, 0.902 for the
   Hegemony (the cloak module it replaces: 0.797 and 0.849, which the model had never counted). The dark alone could not
   mend it: the Compact's is at 0.984 with no dark at all. Fire rate 1.15 to 0.97 would have held every band for both.
-- *The brood shop (spec, 2026-12-23)*: a bought creature that is answered eases nothing (4% either way); bringing a fallen one
-  back does (8% less damage taken, from one to two). Sell only Regrow (the pick), or all three orders.
+- *The brood shop (`2026-12-23-brood-shop-design.md`)*: decided, "Sure sell only regrow", and built in PR #359, not merged: the maw sells
+  Regrow, 300 base; the skimmers and the elder are dropped. Found while measuring it: with the Hegemony attacking your home, one
+  creature of a small brood lost early and not bought back already takes attrition to 110% of its ceiling in the model (a refill
+  lowers it). Accept it, as a fall is meant to hurt (the pick), or size those waves for a brood that loses one.
 - *Hired pilots and the shuttle (#355, merged)*: 350, 500 and 800 by tier, the shuttle 300. One pilot does not show in a fleet
   battle's margin, and the shuttle came home in 89 of 89 probe flights: is it too safe, and are the prices right.
 - *A Bloom pilot's own ground (#354, merged)*: undefended, the first nest burns at about 70 s and the last at about 153: does

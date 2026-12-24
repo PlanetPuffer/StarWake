@@ -42,7 +42,10 @@ export function createMineHunt(sim, { foesFor, passes, hitsTerrain, burst, emit,
     if (d < mine.fuse) return true;
     if (mine.chase <= 0 || d > (e === mine.target ? mine.reach * LOSE : mine.reach) || spares(e)) return false;
     if (e === mine.target && e.id === mine.targetId) kept = true;
-    if (d < gap) [near, gap] = [e, d];
+    if (d < gap) {
+      near = e;
+      gap = d;
+    }
     return false;
   };
   const letGo = (o) => {
@@ -56,11 +59,14 @@ export function createMineHunt(sim, { foesFor, passes, hitsTerrain, burst, emit,
     if (o.target && hitsTerrain(o.prev, o.pos, at)) return burst(o, at, 'mine'); // led into a rock
     const decoy = o.target !== null && o.target === sim.decoy && o.chase > 0; // pulled to it (see the world's pullMissiles)
     if (decoy && o.pos.distanceTo(o.target.flight.position) < o.fuse) return burst(o, o.pos, 'mine');
-    [mine, near, gap, kept] = [o, null, Infinity, false];
+    mine = o;
+    near = null;
+    gap = Infinity;
+    kept = false;
     if (eachNear(foesFor(o.owner, o.side), o.pos, Math.max(o.fuse, o.chase > 0 ? o.reach * LOSE : 0), scale, within)) return burst(o, o.pos, 'mine');
     if (decoy || kept) return;
     if (!near) return letGo(o);
-    if (!o.target) emit({ type: 'mineWake', pos: o.pos.clone(), owner: o.owner, on: near.id });
+    emit({ type: 'mineWake', pos: o.pos.clone(), owner: o.owner, on: near.id });
     o.target = near;
     o.targetId = near.id;
   };
