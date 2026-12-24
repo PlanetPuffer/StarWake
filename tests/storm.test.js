@@ -10,8 +10,9 @@ const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t,
 const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
-const { FUNNEL_GAP, STORM_FOG, WALL_GAP, createStorms, dustDepth, filmed, stormNoise } = await import('../src/render/storm.js');
+const { FUNNEL_GAP, STORM_FOG, WALL_GAP, createStorms, dustDepth, stormNoise } = await import('../src/render/storm.js');
 const { DUST } = await import('../src/render/surface.js');
+const { filmed } = await import('../src/render/fog.js');
 const { createView } = await import('../src/render/view.js');
 const { STORM_TOP, TORNADO, funnelLean, funnelRadius, inSpout, inStorm, stormGap } = await import('../src/sim/hazards.js');
 const { createSim } = await import('../src/sim/world.js');

@@ -1,0 +1,153 @@
+// The war further off: over any planet with targets on it, two or three columns of smoke, flashes low in the haze and now
+// and then a line of tracer going up. All of it stands past the edge of the ground that can be flown over, so nothing here
+// is ever a target or taken for one. One draw, moved by its shader; it draws from a stream of its own seed.
+import * as THREE from 'three';
+import { createRng } from '../core/rng.js';
+import { SURFACE } from '../gen/terrain.js';
+import { TILE_GLSL } from './skybake.js';
+import { SKY_GLSL } from './skyclouds.js';
+
+export const PAST = [450, 900]; // how far past the arena's edge it stands
+const PUFFS = 30;     // puffs in a column of smoke…
+const RISE = 80;      // …each this many seconds going up it
+const FLASHES = 7, LINES = 3, ROUNDS = 7; // flashes, and lines of tracer of this many rounds each
+const WIND = 0.55;    // how far a column leans, a share of its height
+const SMOKE = 0, FLASH = 1, TRACER = 2;
+
+/** `past` beyond the arena's edge, the way `angle`: the arena is a square, so its edge is nearer at the sides than the corners. */
+export function beyond(angle, past) {
+  const x = Math.cos(angle), z = Math.sin(angle), edge = SURFACE.half / Math.max(Math.abs(x), Math.abs(z));
+  return { x: x * (edge + past), z: z * (edge + past) };
+}
+
+/** Where the war off `terrain`'s arena stands: its `smokes`, `flashes` and `lines` of tracer, each { x, y, z, … }. */
+export function planFarWar(terrain) {
+  const r = createRng(terrain.plan.seed).fork('far war'), front = r.range(0, Math.PI * 2);
+  const spot = (angle) => {
+    const at = beyond(angle, r.range(...PAST));
+    return { x: at.x, y: Math.max(terrain.surfaceAt(at.x, at.z), terrain.mean - 40), z: at.z };
+  };
+  // Most of it one way, the front's, and a column of smoke behind you: a war has a side to it.
+  const smokes = Array.from({ length: r.int(2, 3) }, (_, i) => ({ ...spot(front + [-0.5, 2.6, 0.45][i] + r.range(-0.3, 0.3)), high: r.range(620, 940), wide: r.range(75, 115) }));
+  const flashes = Array.from({ length: FLASHES }, (_, i) => ({ ...spot(front + (i - (FLASHES - 1) / 2) * 0.3 + r.range(-0.15, 0.15)), wide: r.range(420, 760) }));
+  const lines = Array.from({ length: LINES }, (_, i) => ({ ...spot(front + (i - 1) * 0.6 + r.range(-0.2, 0.2)), lean: r.range(-0.35, 0.35) }));
+  return { smokes, flashes, lines };
+}
+
+const VERTEX = /* glsl */ `
+attribute vec4 aAt; // its foot, and which it is: smoke, flash or tracer
+attribute vec4 aHow; // smoke: how high, how wide, its place in the column, its tile and spin; flash: its width; tracer: its lean, its place in the line, its line
+uniform float uTime;
+uniform vec2 uWind;
+varying vec2 vUv, vAcross;
+varying vec3 vWorld;
+varying vec3 vDo; // which it is, how much of it is there, how high over its foot
+uniform vec3 uSunDir;
+${TILE_GLSL}
+float hash(float x) { return fract(sin(x * 127.1 + 31.7) * 43758.5453); }
+void main() {
+  vec3 at = aAt.xyz, right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  vec2 p = position.xy, size = vec2(1.0);
+  float share = 0.0, high = 0.0;
+  vAcross = p * 2.0;
+  vUv = p + 0.5;
+  if (aAt.w < 0.5) {
+    float t = fract(aHow.z + uTime / ${RISE.toFixed(1)}), seed = aHow.w, s = aHow.y * (0.55 + 2.3 * t) * (0.8 + 0.4 * hash(seed)), turn = (hash(seed + 3.0) - 0.5) * (2.0 + 1.6 * t);
+    high = t * aHow.x;
+    at += vec3(uWind.x, 0.0, uWind.y) * t * t * aHow.x * ${WIND.toFixed(2)} + vec3(0.0, high, 0.0) + vec3(hash(seed + 5.0) - 0.5, 0.0, hash(seed + 7.0) - 0.5) * s * 0.7;
+    size = vec2(s);
+    p = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * p;
+    share = pow(1.0 - t, 0.8) * smoothstep(0.0, 0.06, t);
+    vUv = puffTile(vUv, floor(hash(seed + 9.0) * 3.99));
+    vAcross.x = 0.5 + 0.5 * dot(uSunDir, right);
+  } else if (aAt.w < 1.5) { // each goes off when its own clock comes round, now and then, a little to one side
+    float clock = uTime / (2.6 + 2.2 * hash(aHow.y)) + hash(aHow.y + 2.0) * 9.0, beat = floor(clock), t = clock - beat;
+    size = vec2(aHow.x, aHow.x * 0.55) * (0.6 + 0.6 * hash(beat + aHow.y));
+    vUv = puffTile(vUv, floor(hash(beat + aHow.y * 3.0) * 3.99)); // what it lights is smoke
+    at += right * (hash(beat * 1.7 + aHow.y) - 0.5) * 240.0 + vec3(0.0, 24.0, 0.0);
+    share = step(0.45, hash(beat * 2.3 + aHow.y)) * (exp(-t * 16.0) + 0.6 * exp(-pow((t - 0.16) * 22.0, 2.0))) * smoothstep(0.0, 0.012, t);
+  } else { // rounds one after another up the same path, every so often
+    float clock = uTime / 13.0 + hash(aHow.z + 1.0), beat = floor(clock), t = (clock - beat) * 13.0 - aHow.y * 0.16, lean = aHow.x + (hash(beat + aHow.z) - 0.5) * 0.5;
+    vec3 along = normalize(vec3(right.x * lean, 1.0, right.z * lean));
+    high = t * 210.0 - t * t * 16.0;
+    at += along * high;
+    vec3 seen = along;
+    right = normalize(cross(seen, cameraPosition - at));
+    up = seen;
+    size = vec2(5.0, 46.0);
+    share = step(0.0, t) * (1.0 - smoothstep(2.2, 3.6, t)) * step(0.3, hash(beat * 3.1 + aHow.z));
+  }
+  at += right * p.x * size.x + up * p.y * size.y;
+  vWorld = at;
+  vDo = vec3(aAt.w, share, high);
+  gl_Position = share > 0.002 ? projectionMatrix * viewMatrix * vec4(at, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+
+// Light goes over what is behind it and smoke covers it: both in one draw, the colour weighed by its cover once it is as the screen shows it.
+const FRAGMENT = /* glsl */ `
+uniform sampler2D uSheet;
+uniform vec3 uSmoke;
+uniform float uClear;
+varying vec2 vUv, vAcross;
+varying vec3 vWorld;
+varying vec3 vDo;
+${SKY_GLSL}
+void main() {
+  vec3 to = vWorld - cameraPosition;
+  float far = length(to), haze = 0.62 * smoothstep(200.0, 3200.0, far), weight, cover = 0.0;
+  if (vDo.x < 0.5) {
+    vec4 t = texture2D(uSheet, vUv);
+    gl_FragColor = vec4(mix(uSmoke * (0.55 + 1.1 * mix(t.r, t.g, vAcross.x)), skyAt(to / far), haze), 1.0);
+    weight = cover = t.a * vDo.y * 0.7 * smoothstep(0.0, 130.0, vDo.z) * uClear; // its foot is lost in the haze along the ground
+  } else {
+    float r = dot(vAcross, vAcross), glow = vDo.x < 1.5 ? (exp(-r * 2.6) - 0.074) * (0.25 + 0.75 * texture2D(uSheet, vUv).a) : exp(-vAcross.x * vAcross.x * 4.0) * max(0.0, 1.0 - vAcross.y * vAcross.y);
+    gl_FragColor = vec4(vDo.x < 1.5 ? vec3(0.3, 0.13, 0.045) : vec3(0.95, 0.5, 0.2), 1.0);
+    weight = max(0.0, glow) * vDo.y * (1.0 - 0.5 * haze) * uClear;
+  }
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * weight, cover);
+}`;
+
+/**
+ * The war past the edge of `terrain`, its smoke off `sheet` and lost in the distance in the colours of `sky` (the
+ * uniforms of the surface's sky). `update(time, clear)` moves it, `clear` (1 to 0) how much of it the air lets through.
+ */
+export function createFarWar(terrain, sheet, sky) {
+  const { smokes, flashes, lines } = planFarWar(terrain), at = [], how = [];
+  smokes.forEach((s, k) => {
+    for (let i = 0; i < PUFFS; i++) { at.push(s.x, s.y, s.z, SMOKE); how.push(s.high, s.wide, i / PUFFS, k * PUFFS + i); }
+  });
+  flashes.forEach((f, k) => { at.push(f.x, f.y, f.z, FLASH); how.push(f.wide, k + 1, 0, 0); });
+  lines.forEach((l, k) => { for (let i = 0; i < ROUNDS; i++) { at.push(l.x, l.y, l.z, TRACER); how.push(l.lean, i, k + 1, 0); } });
+  const quad = new THREE.PlaneGeometry(1, 1), geometry = new THREE.InstancedBufferGeometry();
+  geometry.index = quad.index;
+  geometry.setAttribute('position', quad.attributes.position);
+  geometry.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 4));
+  geometry.setAttribute('aHow', new THREE.InstancedBufferAttribute(new Float32Array(how), 4));
+  geometry.instanceCount = at.length / 4;
+  const uniforms = {
+    uSheet: { value: sheet }, uTime: { value: 0 }, uClear: { value: 1 }, uSmoke: { value: new THREE.Color(0x3a3532) },
+    uWind: { value: new THREE.Vector2(Math.cos(terrain.plan.wind), Math.sin(terrain.plan.wind)) },
+    uSunDir: sky.uSunDir, uZenith: sky.uZenith, uHorizon: sky.uHorizon,
+  };
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  }));
+  mesh.name = 'far war';
+  mesh.frustumCulled = false; // it is all round the arena
+  mesh.renderOrder = -0.6;    // behind the clouds
+  return {
+    mesh,
+    update(time, clear) {
+      uniforms.uTime.value = time;
+      uniforms.uClear.value = clear;
+      mesh.visible = clear > 0;
+    },
+    dispose() {
+      geometry.dispose();
+      mesh.material.dispose();
+    },
+  };
+}
