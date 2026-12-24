@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { build } from 'esbuild';
 import { isStale, seededRandomSource } from '../../scripts/shot-lib.mjs';
 import { STAR_HEAT_RANGE, seedFor } from '../../src/gen/scene.js';
 
@@ -388,6 +389,35 @@ export const SCENES = {
     }`,
   warp: `${SPACE('belt', 2)} sw.warpToRoute(); sw.advance(2);`, // last: its keys are the route screen's
 };
+
+/** Page code: an empty sector under the sky of `seed`, the stage of warshipstage.js stood in it with the star `bearing` round from its bow. */
+export const STAGE = (seed, bearing) => `
+  if (!starwake.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seed} })) throw new Error('no sector');
+  starwake.sim.invincible = true; warships.stand(${bearing});`;
+export const SKIES = { rose: 5290, blue: 6562, dark: seedFor('belt', 4248) };
+/** Page code: `put` stood on the stage, its broadside filling much of the view. */
+const BROADSIDE = (put) => `${STAGE(SKIES.blue, 1.0)} ${put} warships.hold([230, 40, -60], [0, 0, 0], 20); warships.view({ eye: [250, 60, -110], look: [0, 4, 0], fov: 50 });`;
+/** Page code: from near enough that the ship fills the screen. */
+const NEAR = `warships.view({ eye: [90, 34, -40], look: [10, 6, -10], fov: 60 });`;
+/** The scenes of stagePage: a warship no run meets yet, whole, open and hurt, beside the same view of today's Dreadnought and of nothing. */
+export const STAGED = {
+  nothing: BROADSIDE(''),
+  dreadnought: BROADSIDE("warships.boss('dreadnought');"),
+  dreadnoughtnear: `${BROADSIDE("warships.boss('dreadnought');")} ${NEAR}`,
+  arsenal: BROADSIDE("warships.put('arsenal');"),
+  arsenalopen: BROADSIDE("warships.put('arsenal'); warships.set(['frame-1', 'frame-2', 'frame-3', 'hatch-1', 'hatch-2', 'reload'], { open: 1, heat: 1 });"),
+  arsenalhurt: BROADSIDE("{ const s = warships.put('arsenal'); for (const f of [...s.design.fittings, ...s.design.scars]) if (f.wound) s.hurt(f.name); s.update(9); }"),
+  arsenalnear: `${BROADSIDE("{ const s = warships.put('arsenal'); for (const n of ['frame-1', 'frame-2', 'hatch-2', 'belt', 'stern', 'turret-3']) s.hurt(n); s.update(9); }")} ${NEAR}`, // it fills the screen, burning
+};
+
+/** This checkout's dist/warships.html: the game with the stage of warshipstage.js in it, built afresh. */
+export async function stagePage() {
+  const { outputFiles: [{ text }] } = await build({ entryPoints: [join(root, 'tests/tools/warshipstage.js')], bundle: true, format: 'esm', minify: true, write: false, target: 'es2022', external: ['three', 'three/addons/*'], logLevel: 'error' });
+  const file = join(root, 'dist', 'warships.html');
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, readFileSync(join(root, 'src', 'index.template.html'), 'utf8').replace('/*BUNDLE*/', () => text.replace(/<\/script/gi, '<\\/script')));
+  return file;
+}
 
 /** This checkout's dist/starwake.html, built afresh if the source is newer. */
 export function builtPage() {

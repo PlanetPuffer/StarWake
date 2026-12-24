@@ -38,11 +38,9 @@ export const SILENT_SOUNDS = Object.freeze({
     k.tone('thump', 88, 44, t + 0.42, 0.5, 0.22, out); } },
 });
 
-const MUSIC = 'the music takes its step or ends on it (PR 5 of the sound design)';
+const MUSIC = 'the music takes its step or ends on it (conductor.js)', FILL = 'the drums fill to the bar line (conductor.js)';
 const DUEL_MUSIC = "the duel's music takes it (PR 6 of the sound design)";
 const STORM = "the storm's tells are PR 6 of the sound design";
-const ARRIVALS = 'ships arriving and leaving are PR 4 of the sound design';
-const BAY = 'the bay is PR 3 of the sound design';
 const ASKED = 'what asked for it is heard (its ability, sounded as it starts)';
 const SPOKEN = 'the radio and the HUD say it';
 const SHOWN = 'seen, and said on the HUD';
@@ -52,23 +50,27 @@ const HEARD = 'what it does is heard: the shots, hits and blasts of it';
 
 /** Event type to why it makes no sound. */
 export const QUIET = Object.freeze({
-  spawn: 'a ship that jumps in is heard by its warpIn; the rest appear unannounced', despawn: BOOKKEEPING, asteroidSpawn: BOOKKEEPING, boundary: SHOWN,
-  waveClear: "the kill that clears it has its third knock; the drums' fill is PR 5 of the sound design", sectorClear: MUSIC, bossPhase: MUSIC,
+  despawn: BOOKKEEPING, asteroidSpawn: BOOKKEEPING, boundary: SHOWN,
+  waveStart: 'its ships are heard as they come (arrivals.js)', warp: 'your jump is heard part by part, as it is seen (arrivals.js createJumpEar)',
+  waveClear: FILL, sectorClear: MUSIC, bossPhase: MUSIC,
   battleOpen: MUSIC, battleOver: MUSIC, duelOver: DUEL_MUSIC, formUp: DUEL_MUSIC,
   playerHit: 'the screen flashes; a shot that did it is heard as a hit on you; a scrape, heat or a blast has no hit sound of its own',
   bladeHit: 'the hurt it does is heard as a hit on you', playerDestroyed: 'its explosion is heard', contact: HEARD, boostRefill: 'the kill that refills it is heard; the HUD shows the bar',
   drop: 'heard when it is picked up', bounty: 'the kill that paid it is heard',
   arcBurst: ASKED, blink: ASKED, clamp: ASKED, aegis: ASKED, siegeLock: ASKED, riderLaunch: ASKED, wreckRaised: ASKED, shoalCall: ASKED, regrow: ASKED, acidGout: ASKED, shedSkin: ASKED,
-  calledGone: ARRIVALS, wingOut: ARRIVALS, fleetOut: ARRIVALS, courierJump: ARRIVALS, shoalRun: ARRIVALS, groupAway: ARRIVALS, wingLeaving: ARRIVALS, allyRetreat: ARRIVALS, fighterRetreat: ARRIVALS, vehicleEscaped: ARRIVALS,
+  calledGone: 'what your ability brought scatters or lets go: it jumps nowhere', shoalRun: "a shoal turning in on its prey, seen; it jumps nowhere",
+  wingLeaving: 'the HUD says it; its jump away is heard (wingOut)', allyRetreat: 'the radio says it; its docking is heard (allyDocked)', vehicleEscaped: SHOWN,
+  groupAway: "a fleet's bays send ships all battle long: only your wing's are heard", fighterRetreat: "one of a fleet's, all battle long",
   arrived: 'its jump in is heard (warpIn)', capitalArrived: 'its jump in is heard (capitalIn)', bossArrive: 'its jump in is heard (warpIn), its tune before (bossWarning)',
   eliteArrive: 'its jump in is heard (warpIn)', aceArrive: 'its jump in is heard (warpIn)', pilotArrive: 'its jump in is heard (warpIn)',
   reaverArrive: 'its jump in is heard (warpIn)', rogueRaid: 'their jumps in are heard (warpIn)', courierArrive: 'its jump in is heard (warpIn)', convoyArrive: 'its jump in is heard (warpIn)',
-  allyLaunched: BAY, allyDocked: BAY, bayRefused: BAY, refit: BAY, orderAway: BAY, podAboard: BAY, fighterDocked: BAY, fightersLost: 'the bay they were in is heard blowing up; the HUD says how many', repairLost: BAY, repairStopped: BAY,
-  landing: BAY, landed: BAY, launch: BAY, bayClear: BAY, orderRefunded: BAY, reservesOut: MUSIC, enemyAnswers: SPOKEN,
-  podFetched: SPOKEN, pilotDown: 'its explosion is heard; the radio says who', pilotPulls: SPOKEN, pilotOut: SPOKEN, flightBreaks: SPOKEN, oath: SPOKEN,
+  refit: "a refit is heard as you pick it (fit), a change of ship as you make it (shipBought); another ship's is its fusing", orderAway: 'the order was heard as you gave it, and the HUD says it', podAboard: SPOKEN,
+  fighterDocked: "one of the fleet's, all battle long: only your wing's docking is heard", fightersLost: 'the bay they were in is heard blowing up; the HUD says how many', repairLost: SHOWN, repairStopped: SHOWN,
+  landing: NONE, landed: NONE, launch: NONE, bayClear: SHOWN, orderRefunded: SHOWN, reservesOut: FILL, enemyAnswers: SPOKEN,
+  podFetched: SPOKEN, pilotDown: 'its explosion is heard; the radio says who', pilotPulls: SPOKEN, flightBreaks: SPOKEN, oath: SPOKEN,
   helped: SPOKEN, helpCall: SPOKEN, rescue: SPOKEN, tailWarned: SPOKEN, distress: SPOKEN,
   quarterAsked: SPOKEN, quarterGiven: SPOKEN, quarterRefused: SPOKEN, calledOut: SPOKEN, challengeTaken: SPOKEN, challengePassed: SPOKEN, challengeOff: SPOKEN, challengeWon: SPOKEN, rivalHolds: SPOKEN,
-  freighterSafe: SPOKEN, convoySafe: SPOKEN, convoyThrough: SPOKEN, courierCharge: SHOWN, courierDown: 'its explosion is heard',
+  convoyThrough: "its freighters' jumps are heard (convoySafe)", courierCharge: SHOWN, courierDown: 'its explosion is heard',
   ringFlash: SHOWN, relight: SHOWN, shellAway: "its broadside is heard as it opens (broadside)", sectionShield: SHOWN, sectionDark: SHOWN, alarm: SHOWN,
   sectionGone: "a wreck's last fade, long after the break was heard",
   bossUnseal: SHOWN, shardsFusing: 'the fused boss is heard arriving (bossFuse)', debrisStrike: HEARD, acidStream: 'its start is heard (acid)',

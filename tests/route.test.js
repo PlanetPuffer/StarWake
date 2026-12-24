@@ -46,7 +46,7 @@ const MAP = { name: 'Ostrel Narrows', campaign: 1, run: 2, near: 'compact', far:
 function shown(cards, reasons, map = MAP) {
   const root = new FakeElement('div');
   const bought = [], chosen = [];
-  const screen = createRouteScreen(root, { onChoose: (c) => chosen.push(c.index), onBuy: (id) => bought.push(id) });
+  const screen = createRouteScreen(root, { onChoose: (c) => chosen.push(c.index), onBuy: (id) => bought.push(id), onRefused: () => bought.push('refused') });
   screen.show(cards, 3, shop(reasons), map);
   screen.update(ROUTE_DELAY);
   return { root, screen, bought, chosen, offers: root.all('route-offer'), dests: root.all('route-dest') };
@@ -143,17 +143,17 @@ test("an offer that can't be bought is marked aria-disabled, not disabled, so a 
   assert.deepEqual(offers.map((o) => [o.disabled, o.getAttribute('aria-disabled')]), [[false, 'false'], [false, 'true']]);
 });
 
-test('a click on a refused offer buys nothing; the offer bought last keeps its focus and turns refused in place', () => {
+test('a click on a refused offer buys nothing and says so; the offer bought last keeps its focus and turns refused in place', () => {
   const { screen, offers, bought } = shown([card(0), card(1)], { repairkit: null, scanner: 'full' });
   offers[1].dispatch('click');
-  assert.deepEqual(bought, [], 'a full kind buys nothing');
+  assert.deepEqual(bought, ['refused'], 'a full kind buys nothing');
   offers[0].dispatch('click');
-  assert.deepEqual(bought, ['repairkit']);
+  assert.deepEqual(bought, ['refused', 'repairkit']);
   screen.setShop(shop({ repairkit: 'full', scanner: 'full' }));
   assert.equal(offers[0].disabled, false, 'still focusable');
   assert.equal(offers[0].getAttribute('aria-disabled'), 'true');
   offers[0].dispatch('click');
-  assert.deepEqual(bought, ['repairkit'], 'and a second click buys nothing');
+  assert.deepEqual(bought, ['refused', 'repairkit', 'refused'], 'and a second click buys nothing');
 });
 
 test('a held Enter on an offer buys once: its repeats are stopped', () => {
