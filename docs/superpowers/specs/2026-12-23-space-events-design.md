@@ -218,6 +218,15 @@ brings the sector's own event, or with none a comet anywhere but a corona; `npm 
   | Trail, long | 1,000 | 1,600 |
   | Where it passes | across the sector, any way | towards you, 230 to one side of the way you fly |
 
+  Its worth, a pilot who fights on alone in sectors 4, 8 and 12 (belts, wreck fields, ringed giants):
+
+  | | As designed | As built |
+  |---|---|---|
+  | Trail within 250 of the pilot at some time | 15 of 31 sectors | 115 of 123 |
+  | For how long | 5.9 s | 14.1 s |
+  | First, after its line | 21 s | 3 s |
+  | In it, without trying | 0.46 s | 1.4 s |
+
 - **Flown straight on, you never meet it**, lump or trail, at any speed: its course lies in the plane 230 to your side. With
   something in its way there it comes at another slant, else on another side.
 - **It comes up out of the dark** over 2.5 s, 640 units back along its course, not in from the sector's edge. Its trail
@@ -251,3 +260,5 @@ brings the sector's own event, or with none a comet anywhere but a corona; `npm 
   | A solar flare | 24% | 25% | 25% |
   | A comet | 26% | 27% | 26% |
   | Either | 45% | 47% | 47% |
+- **What it costs to draw**, from inside the trail just behind the lump (`gpuframe`): High 5.7 → 8.1 ms (+2.4), Low 1.3 →
+  2.0 (+0.7), inside §4's budget though the trail is larger than the one §4 measured.
