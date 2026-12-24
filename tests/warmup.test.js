@@ -121,6 +121,20 @@ test('a view settled before it is seen hands the events it read to its first fra
   assert.deepEqual(settled, plain);
 });
 
+test('a sector is drawn with the ships out of sight passed over, and shows them all again', () => {
+  const gfx = stubGfx(), sim = createSim({ seed: 5 }), view = createView(sim, gfx), { flight } = sim.player, { scene, camera } = gfx;
+  sim.spawnGroup('dart', new THREE.Vector3(0, 0, -200).applyQuaternion(flight.quaternion).add(flight.position));
+  view.frame(1 / 60, 1, flight.quaternion);
+  const shown = () => { let n = 0; scene.traverseVisible(() => { n++; }); return n; }, all = shown();
+  camera.quaternion.multiply(new THREE.Quaternion(0, 1, 0, 0)); // looking back, away from them
+  scene.updateMatrixWorld();
+  scene.onBeforeRender(gfx.renderer, scene, camera, null);
+  assert.ok(shown() < all, 'none was passed over');
+  scene.onAfterRender(gfx.renderer, scene, camera);
+  assert.equal(shown(), all);
+  view.dispose();
+});
+
 test('dropping out of the jump, the ship is drawn short of its spot along the way it came, the camera behind it; the sim knows nothing of it', () => {
   const gfx = stubGfx(), sim = createSim({ seed: 5 }), view = createView(sim, gfx), { flight } = sim.player;
   const at = flight.position.clone(), ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(flight.quaternion);

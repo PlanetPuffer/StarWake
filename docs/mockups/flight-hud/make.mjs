@@ -13,7 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { findChrome } from '../../../scripts/shot-lib.mjs';
-import { CONSUMABLE_ICONS, MODULE_ICONS } from '../../../src/ui/hud.js';
+import { CONSUMABLE_ICONS, MODULE_ICONS } from '../../../src/ui/deckmodel.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const [what, dir, filter = ''] = process.argv.slice(2);

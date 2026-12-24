@@ -1405,6 +1405,16 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] Any one sound too loud or lost beside the others: its number is in `src/audio/sheet.js`.
 - [ ] Safari and Firefox: is there sound, does it stop on a hidden tab, and come back?
 
+## The flight deck (hud-deck)
+
+Seen by the builder in headless shots at 1280×720, 1728×1117 and 2560×1440, not flown by hand:
+
+- [ ] In a fight, do you find shield, hull and the next thing to press without looking away from your ship for long?
+- [ ] Do the short words and icons on the tiles (SEEKER, PIERCER, CLAMP, RIDER...), and the consumables' bare icons, read at once on your screen?
+- [ ] Do the ticks beside the sight tell you the missiles left without getting in the way of aiming?
+- [ ] A tile counting down and one running: told apart at a glance?
+- [ ] Aboard your capital: the deck shows your health only, left of the bay panel. Do you miss your tiles there?
+
 ## The Hive-ark's three prows (ark-look-build)
 
 `npm run shot -- hive-ark ark-home raid-finisher` steps through it. Seen as stills; the motion was not felt.
@@ -1454,6 +1464,13 @@ Chrome on one Mac; not flown by hand.
 - [ ] The joints: easy to find by following the lines, and fair to hit without flying into the arms?
 - [ ] The fighters come all at once: deadly, or too deadly?
 - [ ] After the gate: does it feel like carrying on to the sector you picked?
+
+## Ships out of view, drawn for less (lighter battles, PR 2)
+
+The pictures were compared with the build before by machine and are the same; how it feels, and the heat, were not.
+
+- [ ] Tab+X, then turn about quickly in the thick of the battle: no ship, flame, beacon or wreck piece appears late or goes missing at the edge of the view.
+- [ ] On a quiet machine, `npm run heat -- --scenes space,fullbattle --html before=...,after=...`: the watts and the main thread's time, before and after.
 
 ## The dead ship, step 1 (dead-ship-one)
 
