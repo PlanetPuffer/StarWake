@@ -7,7 +7,7 @@ import { hullGap, hullPoint, shipHit, toLocal } from '../src/sim/boss.js';
 import { FLARES, FLARES_FOR, FLARE_GAP, FLARE_NEAR, FLARE_THROWS, FLARE_TIME } from '../src/sim/capitalflares.js';
 import { CRAWL, COOLED, DRONES, MEND_TIME, createDrones } from '../src/sim/menddrones.js';
 import { SECTOR_CREDITS } from '../src/sim/run.js';
-import { CLEARING, SALVAGE_MOST, SALVAGE_PAY, WRECKS_MOST, WRECK_NEAR, WRECK_WAIT } from '../src/sim/salvagetug.js';
+import { CLEARING, GIVE_UP, SALVAGE_MOST, SALVAGE_PAY, WRECKS_MOST, WRECK_NEAR, WRECK_WAIT } from '../src/sim/salvagetug.js';
 import { HULK_FADE } from '../src/sim/wreck.js';
 import { works } from '../src/sim/capitalraid.js';
 import { FLING_SPEED } from '../src/sim/landing.js';
@@ -388,6 +388,41 @@ test('a hull comes upon a piece that waits: it fades, and a tug on its way to it
     } else if (put && !tug) home++;
   }
   assert.deepEqual([put, piece.alive, home, sold], [true, false, 1, 0]);
+});
+
+test('what it cannot come to it gives up', () => {
+  const sim = squadron({ levels: { decks: 3 } }), cap = sim.home.cap, piece = kill(sim, cap, [420, 60, 100]);
+  let sold = 0, reached = 0, home = 0;
+  const step = () => { fly(sim, DT, (e) => { if (e.type === 'salvaged') sold++; }); return cap.crew.find((c) => c.kind === 'tug'); };
+  for (let t = 0; t < 90 && !home; t += DT) {
+    const tug = step();
+    if (tug?.phase === 'reach') {
+      reached += DT;
+      piece.pos.copy(hullPoint(cap, new Vector3(700, 60, 100), new Vector3())); // it keeps its distance
+      tug.flight.position.copy(hullPoint(cap, new Vector3(420, 60, 100), new Vector3()));
+    } else if (reached && !tug) home++;
+  }
+  assert.ok(reached > GIVE_UP - 1 && reached < GIVE_UP + 1, `${reached} s after it`);
+  assert.deepEqual([home, sold, piece.alive], [1, 0, false]);
+});
+
+test('a bay broken as it comes in sends it to another', () => {
+  const { sim, ours, calm } = quiet('compact', { decks: 3 }), phases = [];
+  kill(sim, ours, [420, 60, 100]);
+  let sold = 0, gone = null, last = null;
+  for (let t = 0; t < 90 && !sold; t += DT) {
+    sold += calm(DT).filter((e) => e.type === 'salvaged').length;
+    const tug = ours.crew.find((c) => c.kind === 'tug');
+    if (!tug) continue;
+    if (gone === null && tug.phase === 'in') {
+      gone = tug.bay;
+      for (const part of ours.parts) if (part.mount.bay === gone) part.alive = false;
+    }
+    last = tug.bay;
+    if (tug.phase !== phases.at(-1)) phases.push(tug.phase);
+  }
+  assert.equal(sold, 1);
+  assert.ok(phases.includes('away') && last !== gone, `${phases}`);
 });
 
 test('the ship lost, its tug goes with it and what waited for it fades away', () => {
