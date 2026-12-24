@@ -49,7 +49,7 @@ const today = (name) => async (p, save) => {
 const sizes = scene('sizes', () => {
   const w = warships;
   w.put('carrier', [0, 270, -245]); w.put('dreadnought', [0, 270, 245]);
-  w.block([34, 40, 300], [0, 130, 290]); w.today('carrier', [0, 130, -250]); w.capital('meridian', [0, -160, 0], 0);
+  w.block([34, 40, 320], [0, 130, 290]); w.today('carrier', [0, 130, -250]); w.capital('meridian', [0, -160, 0], 0);
   w.you([0, 130, 20], [0, 130, -900], 400);
   return w.snap({ eye: [2300, 30, 0], look: [0, 30, 0], fov: 26 });
 });
@@ -95,7 +95,7 @@ const TORN = { wounds: [[-20, 20, -92, 14], [26, 18, -92, 12], [46, 18, -20, 13]
 const phase2 = scene('carrier-2-bays', (t) => {
   const w = warships, me = [255, 40, 60], look = [10, 0, 10];
   w.put('carrier', [0, 0, 0], [0, 0, 0], { fore: false });
-  w.hurt('carrier', t.wounds); w.hide('carrier', 'gun0', 'gun1', 'gun2', 'bay0', 'bay2'); w.show('carrier', 'bayopen0', 'bayopen2');
+  w.hurt('carrier', t.wounds); w.hide('carrier', 'gun0', 'gun1', 'gun2', 'gun3', 'gun4', 'gun5', 'gun6', 'gun7', 'bay0', 'bay2'); w.show('carrier', 'bayopen0', 'bayopen2');
   for (const [x, y, z, yaw, roll] of [[74, -6, 50, -1.5, 0], [74, -6, 72, -1.5, 0], [178, 16, 34, -1.4, 0.5], [96, -8, -62, -1.5, 0], [186, 34, 84, -1.8, -0.5]]) w.cast('strafer', [x, y, z], [yaw, 0, roll]);
   w.cast('gunboat', [130, 52, 120], [-2.2, 0, 0]);
   w.burn([{ key: 'carrier', wind: [0.15, 0.35, 1], k: 2.2, tongues: [[-18, 22, -94, 24], [22, 20, -92, 20], [46, 22, -20, 18]], trails: [[0, 22, -92, 300], [46, 24, -18, 220]] }]);
@@ -105,7 +105,7 @@ const phase2 = scene('carrier-2-bays', (t) => {
 const phase3 = scene('carrier-3-bridge', (t) => {
   const w = warships, me = [196, 134, -120], look = [26, 30, 10];
   w.put('carrier', [0, 0, 0], [0, 0, 0], { fore: false, bridge: 'bare' });
-  w.hurt('carrier', [...t.wounds, [44, -4, 62, 17], [44, -4, -62, 17]]); w.hide('carrier', 'gun0', 'gun1', 'gun2', 'bay0', 'bay2', 'bay1', 'bay3'); w.show('carrier', 'baydead0', 'baydead2', 'baydead1', 'baydead3');
+  w.hurt('carrier', [...t.wounds, [44, -4, 62, 17], [44, -4, -62, 17]]); w.hide('carrier', 'gun0', 'gun1', 'gun2', 'gun3', 'gun4', 'gun5', 'gun6', 'gun7', 'bay0', 'bay2', 'bay1', 'bay3'); w.show('carrier', 'baydead0', 'baydead2', 'baydead1', 'baydead3');
   w.dial('carrier', { uWindow: 1.7 });
   w.burn([{ key: 'carrier', wind: [0.15, 0.35, 1], k: 2.2, tongues: [[-18, 22, -94, 24], [46, 22, -20, 20], [50, 4, 62, 24], [50, 4, -62, 22]], trails: [[0, 22, -92, 300], [48, 6, 60, 320], [48, 6, -60, 260]] }]);
   for (const [x, y, z, yaw] of [[128, 76, -74, -1.6], [140, 112, -42, -1.2]]) w.cast('strafer', [x, y, z], [yaw, 0.3, 0.3]);
@@ -117,11 +117,11 @@ const carrierBreaks = async (p, save) => {
   const W = [...TORN.wounds, [44, -4, 62, 20], [44, -4, -62, 20]];
   await empty(p, { bearing: 0.7 });
   save('carrier-breaks', await p.evaluate((W) => {
-    const w = warships, me = [290, 80, -110], look = [0, 10, -10], fires = [];
-    [[-1e3, -34, [30, -14, -44], [0.22, 0.2, 0.34]], [-34, 82, [-6, 6, 4], [-0.1, 0.06, -0.24]], [82, 1e3, [-22, -10, 50], [0.16, -0.26, 0.3]]].forEach(([z0, z1, pos, rot], i) => {
+    const w = warships, me = [350, 78, 14], look = [0, 4, 14], fires = [];
+    [[-1e3, -34, [22, -12, -52], [0.22, 0.2, 0.34]], [-34, 82, [-6, 6, 4], [-0.1, 0.06, -0.24]], [82, 1e3, [4, -16, 84], [0.24, -0.18, 0.32]]].forEach(([z0, z1, pos, rot], i) => {
       const key = `c${i}`;
       w.put('carrier', pos, rot, { fore: false, bridge: 'bare' }, key);
-      for (const [n, m] of Object.entries(w.S.ships[key].userData.parts)) { const z = m.position.z; m.visible = m.visible && z > z0 + 14 && z < z1 - 14 && !/^bay[0-9]/.test(n); }
+      for (const [n, m] of Object.entries(w.S.ships[key].userData.parts)) { const z = m.position.z; m.visible = m.visible && z > z0 + 14 && z < z1 - 14 && !/^(bay[0-9]|gun)/.test(n); }
       w.hurt(key, W); w.dial(key, { uKeep: [z0, z1], uWindow: 0, uLamp: 0, uDead: 0.4 }); w.flame(key, i === 2 ? 0.15 : 0);
       const cut = [z0, z1].filter((z) => Math.abs(z) < 900);
       fires.push({ key, wind: [0.2, 0.5, 0.7], k: 2.6, tongues: cut.flatMap((z) => [[12, 8, z, 26], [-16, -4, z, 22], [2, 16, z, 30]]), trails: cut.map((z) => [0, 14, z, 300]) });
@@ -151,7 +151,7 @@ const broadside = scene('dreadnought-1-broadside', () => {
 const stripped = scene('dreadnought-2-stripped', () => {
   const w = warships, me = [255, 44, -120], look = [6, -4, -20];
   w.put('dreadnought', [0, 0, 0], [0, 0, 0.16]);
-  w.hide('dreadnought', 'slab10', 'slab11', 'slab12', 'gun11', 'gun12');
+  w.hide('dreadnought', 'slab10', 'slab11', 'slab12', 'slab13', 'slab-10', 'slab-11', 'slab-12', 'slab-13', 'gun11', 'gun12');
   w.hurt('dreadnought', [[44, 20, -38, 14], [44, 20, 16, 13], [30, -26, -90, 9], [32, -10, 40, 10]]);
   w.piece('dreadnought', 'slab11', [96, -34, -20], [0.5, 0.3, 0.9]); w.piece('dreadnought', 'slab12', [120, -70, 60], [1.1, 0.8, 0.3]); w.piece('dreadnought', 'slab10', [78, -6, -110], [0.2, -0.25, -0.5]);
   w.burn([{ key: 'dreadnought', wind: [0.15, 0.4, 1], k: 2.2, tongues: [[44, 24, -38, 24], [44, 24, 16, 24], [36, -10, 40, 14]], trails: [[44, 26, -36, 300], [44, 26, 18, 260]] }]);
@@ -162,7 +162,7 @@ const stripped = scene('dreadnought-2-stripped', () => {
 const lance = scene('dreadnought-3-beam', () => {
   const w = warships, me = [86, 50, -330], look = [14, 6, -120];
   w.put('dreadnought', [0, 0, 0], [0, -0.1, 0], { bare: true });
-  w.hide('dreadnought', 'slab10', 'slab11', 'slab12', 'slab13', 'slab-10', 'slab-11', 'gun11', 'gun12', 'gun-10', 'gun-13');
+  w.hide('dreadnought', 'slab10', 'slab11', 'slab12', 'slab13', 'slab-10', 'slab-11', 'slab-12', 'slab-13', 'gun11', 'gun12', 'gun-10', 'gun-13');
   w.hurt('dreadnought', [[44, 20, -38, 14], [44, 20, 16, 13], [-44, 20, -92, 14], [20, 14, -128, 10]]);
   w.dial('dreadnought', { uLamp: 2 });
   w.piece('dreadnought', 'cheek1', [104, -44, -196], [0.5, -0.5, 0.7]); w.piece('dreadnought', 'cheek-1', [-88, 10, -230], [-0.3, 0.5, -0.6]);
@@ -174,11 +174,11 @@ const lance = scene('dreadnought-3-beam', () => {
 const dreadBreaks = async (p, save) => {
   await empty(p, { bearing: 0.7 });
   save('dreadnought-breaks', await p.evaluate(() => {
-    const w = warships, me = [290, 76, -130], look = [0, 4, -20], fires = [], W = [[44, 20, -38, 18], [44, 20, 16, 17], [-44, 20, -92, 14], [30, -10, 60, 16], [10, 30, 30, 14]];
-    [[-1e3, -50, [34, -12, -50], [0.24, 0.16, 0.4]], [-50, 60, [-4, 4, 0], [-0.08, 0.05, -0.2]], [60, 1e3, [-26, 12, 54], [-0.2, -0.24, 0.26]]].forEach(([z0, z1, pos, rot], i) => {
+    const w = warships, me = [356, 78, 4], look = [0, 2, 6], fires = [], W = [[44, 20, -38, 18], [44, 20, 16, 17], [-44, 20, -92, 14], [30, -10, 60, 16], [10, 30, 30, 14]];
+    [[-1e3, -50, [24, -12, -54], [0.24, 0.16, 0.4]], [-50, 60, [-4, 4, 0], [-0.08, 0.05, -0.2]], [60, 1e3, [2, 16, 86], [-0.24, -0.18, 0.28]]].forEach(([z0, z1, pos, rot], i) => {
       const key = `d${i}`;
       w.put('dreadnought', pos, rot, { bare: true }, key);
-      for (const [n, m] of Object.entries(w.S.ships[key].userData.parts)) { const z = m.position.z; m.visible = m.visible && z > z0 + 16 && z < z1 - 16 && !/^(slab1|cheek|gun1[12])/.test(n); }
+      for (const [n, m] of Object.entries(w.S.ships[key].userData.parts)) { const z = m.position.z; m.visible = m.visible && z > z0 + 16 && z < z1 - 16 && !/^(slab|cheek|gun1[12])/.test(n); }
       w.hurt(key, W); w.dial(key, { uKeep: [z0, z1], uWindow: 0, uLamp: 0, uDead: 0.4 }); w.flame(key, i === 2 ? 0.15 : 0);
       const cut = [z0, z1].filter((z) => Math.abs(z) < 900);
       fires.push({ key, wind: [0.2, 0.5, 0.7], k: 2.6, tongues: cut.flatMap((z) => [[12, 8, z, 26], [-16, -8, z, 22], [2, 20, z, 32]]), trails: cut.map((z) => [0, 16, z, 300]) });

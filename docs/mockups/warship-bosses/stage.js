@@ -100,7 +100,7 @@ function piece(key, part, pos, rot) {
   m.frustumCulled = false; scene().add(m); S.extras.push(m);
   return m;
 }
-const hide = (key, ...parts) => { for (const p of parts) S.ships[key].userData.parts[p].visible = false; };
+const hide = (key, ...parts) => { for (const p of parts) if (S.ships[key].userData.parts[p]) S.ships[key].userData.parts[p].visible = false; }; // one gone with the fore deck is not there to hide
 const show = (key, ...parts) => { for (const p of parts) S.ships[key].userData.parts[p].visible = true; };
 
 /** A side's capital at `pos`, turned `yaw`: the game's. */

@@ -34,7 +34,7 @@ const FILMS = {
       at('c2', true, () => { w.clear(); w.S.cast = null; w.put('carrier'); w.hide('carrier', 'gun0', 'gun1', 'gun4'); w.hurt('carrier', [[46, 18, -20, 13], [48, 20, -95, 12]]); for (let i = 0; i < 4; i++) w.cast('strafer', [0, -9000, 0]); });
       const me = along([[0, 270, 92, -190], [4.4, 285, 30, 20]], t), look = along([[0, 0, 10, -60], [1.4, 0, 10, -80], [3, 10, 0, 10], [4.4, 20, 0, 0]], t);
       at('c2a', t > 0.5, () => w.boom([20, 22, -110], 1.6)); at('c2b', t > 0.75, () => w.boom([-14, 24, -150], 1.3)); at('c2c', t > 1.0, () => {
-        w.boom([10, 24, -96], 1.8); const keep = w.S.cast; w.put('carrier', [0, 0, 0], [0, 0, 0], { fore: false }); w.S.cast = keep; w.hurt('carrier', TORN); w.hide('carrier', 'gun0', 'gun1', 'gun2');
+        w.boom([10, 24, -96], 1.8); const keep = w.S.cast; w.put('carrier', [0, 0, 0], [0, 0, 0], { fore: false }); w.S.cast = keep; w.hurt('carrier', TORN); w.hide('carrier', 'gun0', 'gun1', 'gun2', 'gun3', 'gun4', 'gun5', 'gun6', 'gun7');
       });
       if (t > 1) w.burn([{ key: 'carrier', wind: [0.15, 0.35, 1], k: 2.2, tongues: [[-18, 22, -94, 24], [22, 20, -92, 20], [46, 22, -20, 18]], trails: [[0, 22, -92, 260 * clamp((t - 1) / 2) + 20], [46, 24, -18, 200]] }], t);
       at('c2d', t > 2, () => { w.hide('carrier', 'bay0', 'bay2'); w.show('carrier', 'bayopen0', 'bayopen2'); });
@@ -42,7 +42,7 @@ const FILMS = {
       return { me, look, fov: 62 };
     } },
     { long: 4, draw(w, t) { // the bridge
-      at('c3', true, () => { w.clear(); w.S.cast = null; w.put('carrier', [0, 0, 0], [0, 0, 0], { fore: false, bridge: 'bare' }); w.hurt('carrier', [...TORN, [44, -4, 62, 17], [44, -4, -62, 17]]); w.hide('carrier', 'gun0', 'gun1', 'gun2', 'bay0', 'bay1', 'bay2', 'bay3'); w.show('carrier', 'baydead0', 'baydead1', 'baydead2', 'baydead3'); });
+      at('c3', true, () => { w.clear(); w.S.cast = null; w.put('carrier', [0, 0, 0], [0, 0, 0], { fore: false, bridge: 'bare' }); w.hurt('carrier', [...TORN, [44, -4, 62, 17], [44, -4, -62, 17]]); w.hide('carrier', 'gun0', 'gun1', 'gun2', 'gun3', 'gun4', 'gun5', 'gun6', 'gun7', 'bay0', 'bay1', 'bay2', 'bay3'); w.show('carrier', 'baydead0', 'baydead1', 'baydead2', 'baydead3'); });
       w.dial('carrier', { uWindow: 1.5 + 0.3 * Math.sin(t * 8) });
       const me = along([[0, 190, 140, -170], [2, 130, 104, -80], [4, 86, 74, 10]], t), look = along([[0, 30, 40, 20], [2, 40, 52, 58], [4, 42, 54, 58]], t);
       w.burn([{ key: 'carrier', wind: [0.15, 0.35, 1], k: 2.2, tongues: [[-18, 22, -94, 24], [46, 22, -20, 20], [50, 4, 62, 24], [50, 4, -62, 22]], trails: [[0, 22, -92, 300], [48, 6, 60, 320], [48, 6, -60, 260]] }], t);
@@ -53,10 +53,10 @@ const FILMS = {
     { long: 5, draw(w, t) { // it breaks
       at('c4', true, () => {
         w.clear(); w.S.cast = null;
-        [[-1e3, -34], [-34, 82], [82, 1e3]].forEach(([z0, z1], i) => { const key = `c${i}`; w.put('carrier', [0, 0, 0], [0, 0, 0], { fore: false, bridge: 'bare' }, key); for (const [n, m] of Object.entries(w.S.ships[key].userData.parts)) m.visible = m.visible && m.position.z > z0 + 14 && m.position.z < z1 - 14 && !/^bay[0-9]/.test(n); w.hurt(key, [...TORN, [44, -4, 62, 20], [44, -4, -62, 20]]); });
+        [[-1e3, -34], [-34, 82], [82, 1e3]].forEach(([z0, z1], i) => { const key = `c${i}`; w.put('carrier', [0, 0, 0], [0, 0, 0], { fore: false, bridge: 'bare' }, key); for (const [n, m] of Object.entries(w.S.ships[key].userData.parts)) m.visible = m.visible && m.position.z > z0 + 14 && m.position.z < z1 - 14 && !/^(bay[0-9]|gun)/.test(n); w.hurt(key, [...TORN, [44, -4, 62, 20], [44, -4, -62, 20]]); });
       });
       const g = 1.7 * ease(clamp((t - 0.8) / 5.2)), fires = [];
-      [[-1e3, -34, [34, -18, -60], [0.26, 0.24, 0.4]], [-34, 82, [-8, 8, 4], [-0.12, 0.07, -0.28]], [82, 1e3, [-26, -12, 64], [0.2, -0.3, 0.36]]].forEach(([z0, z1, pos, rot], i) => {
+      [[-1e3, -34, [26, -14, -66], [0.26, 0.24, 0.4]], [-34, 82, [-8, 8, 4], [-0.12, 0.07, -0.28]], [82, 1e3, [4, -20, 112], [0.26, -0.2, 0.36]]].forEach(([z0, z1, pos, rot], i) => {
         const key = `c${i}`, s = w.S.ships[key], open = clamp((t - 0.7) * 4);
         s.position.copy(w.at(pos.map((v) => v * g))); s.quaternion.copy(w.S.turn).multiply(new w.THREE.Quaternion().setFromEuler(new w.THREE.Euler(rot[0] * g, rot[1] * g, rot[2] * g, 'YXZ')));
         w.dial(key, { uKeep: open ? [z0, z1] : [-1e3, 1e3], uWindow: 0.9 * (1 - open), uLamp: 0.8 * (1 - open), uDead: 0.4 * open }); w.flame(key, i === 2 ? 0.4 * (1 - clamp(t / 3)) : 0);
@@ -65,7 +65,7 @@ const FILMS = {
       });
       w.burn(fires, t);
       for (const [k, p, s] of [[0.2, [62, 10, 40], 1.0], [0.4, [62, 4, -60], 1.2], [0.6, [64, 10, -34], 2.4], [0.72, [64, 8, 82], 2.2], [1.5, [62, 24, -20], 1.4], [2.4, [60, 6, 70], 1.2]]) at(`c4${k}`, t > k, () => w.boom(p, s));
-      return { me: along([[0, 250, 80, -150], [5, 330, 96, -90]], t), look: along([[0, 0, 14, -10], [5, 0, 0, -10]], t), fov: 60 };
+      return { me: along([[0, 270, 80, -120], [5, 372, 84, 24]], t), look: along([[0, 0, 14, -10], [5, 0, 0, 24]], t), fov: 60 };
     } },
   ],
   dreadnought: [
@@ -85,7 +85,7 @@ const FILMS = {
       return { me, look, fov: 62 };
     } },
     { long: 4.4, draw(w, t) { // over the top, at the racks
-      at('d2', true, () => { w.clear(); w.S.cast = null; w.put('dreadnought'); w.hide('dreadnought', 'slab10', 'slab11', 'slab12', 'slab13', 'gun11', 'gun12'); w.hurt('dreadnought', [[44, 20, -38, 14], [44, 20, 16, 13], [32, -10, 40, 10]]); });
+      at('d2', true, () => { w.clear(); w.S.cast = null; w.put('dreadnought'); w.hide('dreadnought', 'slab10', 'slab11', 'slab12', 'slab13', 'slab-10', 'slab-11', 'slab-12', 'slab-13', 'gun11', 'gun12'); w.hurt('dreadnought', [[44, 20, -38, 14], [44, 20, 16, 13], [32, -10, 40, 10]]); });
       w.S.ships.dreadnought.quaternion.copy(w.S.turn).multiply(new w.THREE.Quaternion().setFromEuler(new w.THREE.Euler(0, 0, 0.34 * ease(clamp(t / 3.4)), 'YXZ')));
       const me = along([[0, 190, 60, -210], [1.6, 90, 104, -150], [3, 20, 92, -96], [4.4, -30, 78, -10]], t), look = along([[0, 10, 20, -30], [1.6, 0, 36, -20], [3, -6, 34, 10], [4.4, -10, 40, 90]], t);
       w.burn([{ key: 'dreadnought', wind: [0.15, 0.4, 1], k: 2.2, tongues: [[44, 24, -38, 24], [44, 24, 16, 24], [36, -10, 40, 14]], trails: [[44, 26, -36, 300], [44, 26, 18, 260]] }], t);
@@ -95,7 +95,7 @@ const FILMS = {
       return { me, look, fov: 64 };
     } },
     { long: 4.8, draw(w, t) { // the cheeks fall; the beam
-      at('d3', true, () => { w.clear(); w.S.cast = null; w.put('dreadnought', [0, 0, 0], [0, -0.1, 0], { bare: true }); w.hide('dreadnought', 'slab10', 'slab11', 'slab12', 'slab13', 'slab-10', 'slab-11', 'gun11', 'gun12', 'gun-10', 'gun-13'); w.hurt('dreadnought', [[44, 20, -38, 14], [44, 20, 16, 13], [-44, 20, -92, 14]]); w.boom([10, 0, -190], 1.4); w.boom([24, 8, -150], 1); });
+      at('d3', true, () => { w.clear(); w.S.cast = null; w.put('dreadnought', [0, 0, 0], [0, -0.1, 0], { bare: true }); w.hide('dreadnought', 'slab10', 'slab11', 'slab12', 'slab13', 'slab-10', 'slab-11', 'slab-12', 'slab-13', 'gun11', 'gun12', 'gun-10', 'gun-13'); w.hurt('dreadnought', [[44, 20, -38, 14], [44, 20, 16, 13], [-44, 20, -92, 14]]); w.boom([10, 0, -190], 1.4); w.boom([24, 8, -150], 1); });
       const me = along([[0, 120, 60, -420], [2, 110, 64, -372], [3.4, 60, 96, -330], [4.8, 20, 84, -270]], t), look = along([[0, 10, 4, -150], [3.4, 12, 6, -160], [4.8, 16, 0, -150]], t);
       const g = 0.2 + t * 0.9;
       w.piece('dreadnought', 'cheek1', [20 + 60 * g, -4 - 22 * g, -174 - 14 * g], [0.3 * g, -0.1 - 0.3 * g, 0.4 * g]); w.piece('dreadnought', 'cheek-1', [-20 - 60 * g, -4 + 12 * g, -170 - 22 * g], [-0.2 * g, -0.1 + 0.3 * g, -0.4 * g]);
@@ -111,10 +111,10 @@ const FILMS = {
     { long: 4.8, draw(w, t) { // it breaks
       at('d4', true, () => {
         w.clear(); w.S.cast = null;
-        [[-1e3, -50], [-50, 60], [60, 1e3]].forEach(([z0, z1], i) => { const key = `d${i}`; w.put('dreadnought', [0, 0, 0], [0, 0, 0], { bare: true }, key); for (const [n, m] of Object.entries(w.S.ships[key].userData.parts)) m.visible = m.visible && m.position.z > z0 + 16 && m.position.z < z1 - 16 && !/^(slab1|cheek|gun1[12])/.test(n); w.hurt(key, [[44, 20, -38, 18], [44, 20, 16, 17], [-44, 20, -92, 14], [30, -10, 60, 16]]); });
+        [[-1e3, -50], [-50, 60], [60, 1e3]].forEach(([z0, z1], i) => { const key = `d${i}`; w.put('dreadnought', [0, 0, 0], [0, 0, 0], { bare: true }, key); for (const [n, m] of Object.entries(w.S.ships[key].userData.parts)) m.visible = m.visible && m.position.z > z0 + 16 && m.position.z < z1 - 16 && !/^(slab|cheek|gun1[12])/.test(n); w.hurt(key, [[44, 20, -38, 18], [44, 20, 16, 17], [-44, 20, -92, 14], [30, -10, 60, 16]]); });
       });
       const g = 1.7 * ease(clamp((t - 0.8) / 5.2)), fires = [];
-      [[-1e3, -50, [40, -16, -66], [0.3, 0.2, 0.5]], [-50, 60, [-6, 6, 0], [-0.1, 0.06, -0.26]], [60, 1e3, [-32, 14, 70], [-0.24, -0.3, 0.32]]].forEach(([z0, z1, pos, rot], i) => {
+      [[-1e3, -50, [28, -14, -70], [0.3, 0.2, 0.5]], [-50, 60, [-6, 6, 0], [-0.1, 0.06, -0.26]], [60, 1e3, [2, 20, 116], [-0.28, -0.2, 0.32]]].forEach(([z0, z1, pos, rot], i) => {
         const key = `d${i}`, s = w.S.ships[key], open = clamp((t - 0.7) * 4);
         s.position.copy(w.at(pos.map((v) => v * g))); s.quaternion.copy(w.S.turn).multiply(new w.THREE.Quaternion().setFromEuler(new w.THREE.Euler(rot[0] * g, rot[1] * g, rot[2] * g, 'YXZ')));
         w.dial(key, { uKeep: open ? [z0, z1] : [-1e3, 1e3], uWindow: 0.9 * (1 - open), uLamp: 1.6 * (1 - open), uDead: 0.4 * open }); w.flame(key, i === 2 ? 0.4 * (1 - clamp(t / 3)) : 0);
@@ -123,7 +123,7 @@ const FILMS = {
       });
       w.burn(fires, t);
       for (const [k, p, s] of [[0.15, [26, 0, -160], 1.1], [0.4, [58, 10, -90], 1.2], [0.6, [64, 6, -50], 2.4], [0.72, [64, 4, 60], 2.2], [1.5, [62, 24, 0], 1.4], [2.4, [60, 0, 90], 1.2]]) at(`d4${k}`, t > k, () => w.boom(p, s));
-      return { me: along([[0, 240, 84, -190], [4.8, 330, 90, -120]], t), look: along([[0, 0, 10, -20], [4.8, 0, 0, -10]], t), fov: 60 };
+      return { me: along([[0, 260, 84, -160], [4.8, 380, 84, 10]], t), look: along([[0, 0, 10, -20], [4.8, 0, 0, 14]], t), fov: 60 };
     } },
   ],
 };
