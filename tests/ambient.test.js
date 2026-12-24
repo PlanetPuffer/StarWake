@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { createGroaning, windOn } from '../src/audio/ambient.js';
+import { RUSH, createGroaning, windOn } from '../src/audio/ambient.js';
 import { COMET, freeAt } from '../src/sim/spaceevents.js';
 import { groundSim } from './groundkit.js';
 import { DT, controls } from './simkit.js';
@@ -30,13 +30,13 @@ test('in space there is no wind but a comet\'s trail: it rises as the trail near
   const e = sim.space, levels = [];
   for (let t = 0; t < 60; t += DT) { sim.step(DT, controls(sim)); levels.push(windOn(sim)); }
   const most = Math.max(...levels), jump = Math.max(...levels.map((l, i) => Math.abs(l - (levels[i - 1] ?? 0))));
-  assert.ok(levels[0] === 0 && most > 0 && most <= 0.3, `${levels[0]} to ${most}`);
+  assert.ok(levels[0] === 0 && most > 0 && most <= RUSH, `${levels[0]} to ${most}`);
   assert.ok(jump < 0.02, `a step of ${jump} in one frame`); // the lump and the trail's end pass without a cut
   e.phase = 'on'; // it has left by now
   const across = new Vector3(0, 1, 0).cross(e.dir).normalize(), at = (off) => { p.copy(e.from).addScaledVector(e.dir, e.length / 2).addScaledVector(across, off); return windOn(sim); };
   assert.ok(freeAt(e, (at(0), p)));
-  assert.equal(at(0), 0.3);
-  assert.ok(at(COMET.far) < 0.3 && at(COMET.far) > at(COMET.far + 100) && at(COMET.far + 100) > 0);
+  assert.equal(at(0), RUSH);
+  assert.ok(at(COMET.far) < RUSH && at(COMET.far) > at(COMET.far + 100) && at(COMET.far + 100) > 0);
   assert.equal(at(COMET.far + 300), 0);
   at(0);
   e.phase = 'over';

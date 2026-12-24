@@ -2,14 +2,14 @@
 // sound rendered off line beside it, so a slow machine leaves no gap and nothing is played aloud. The same sector, seed
 // and hand every time: two builds fly the same fight, and only their sound differs.
 //
-//   node tests/tools/soundrecord.mjs [--scenes dogfight,battle] [--seconds 25] [--out shots] [--html before=x.html,after=y.html]
+//   node tests/tools/soundrecord.mjs [--scenes dogfight,battle,raid] [--seconds 25] [--out shots] [--html before=x.html,after=y.html]
 //                                    [--film] [--gain 6]
 //
 // Writes `<out>/sound-<scene>-<build>.m4a` and prints for each its peak (dBFS), its loudness (LUFS), its longest silence
 // and the sounds asked for. It fails if one is silent for a second or its peak is at or over -0.1 dBFS. Needs ffmpeg.
 //
-// The scenes `bossmusic` and `battlemusic` are shows of their own length: a fight taken through its stages by the tool,
-// which sets the hulls, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
+// The scenes `bossmusic`, `battlemusic`, `raid`, `duel` and `incursion` are shows of their own length: a fight taken through
+// its stages by the tool, which sets the hulls, breaks the parts and downs the pilots, while the game plays what it makes of them. --film: the picture too, as an .mp4, with what the
 // music has just been told to do in big words (and when, printed). --gain: turned up evenly by so many dB, for a phone.
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
@@ -17,6 +17,8 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
+import { castFor, newWar } from '../../src/sim/campaign.js';
+import { matesAt } from '../handskit.js';
 import { SCENES, builtPage, launch, openPage, root, setScene, toDock } from './gamepage.mjs';
 
 const args = process.argv.slice(2), opt = { scenes: 'dogfight,battle', seconds: 25, out: join(root, 'shots'), gain: 0 };
@@ -24,6 +26,13 @@ for (let i = 0; i < args.length; i++) opt[args[i].slice(2)] = args[i] === '--fil
 const FILM_RATE = 30, builds = opt.html ? opt.html.split(',').map((s) => s.split('=')) : [['now', builtPage()]];
 /** Page code, in a show: the boss's hull down to `share` of it; the last of it down to there, shot off (a phase, or its end); and a capital's bar, `ours` or `theirs`. */
 const HULL = (share) => `boss.dmg.hull = ${share} * boss.dmg.hullMax;`, BREAK = (share) => `Object.assign(boss.dmg, { shield: 0, hull: ${share} * boss.dmg.hullMax + 1 }); boss.dmg.staying.seal = 0; strike(boss, 1e6);`, BAR = (whose, share) => `${whose}.hullBar.hp = ${share} * ${whose}.hullBar.max;`;
+/** Page code, cues of a raid: section `s` of its capital broken from second `from` on, two of the parts it still asks for at a time. */
+const FELL = (s, from) => Array.from({ length: 16 }, (_, i) => [from + i * 0.4, `const cap = sw.sim.raidStatus().cap;
+  for (const p of cap.parts.filter((p) => p.alive && (p.mount.section ?? p.mount.shields) === ${s} && ['emitter', 'terracegun', 'coolant', 'firenode', 'bay'].includes(p.role)).slice(0, 2)) strike(p, 1e6);`]);
+/** Page code: one of theirs in a duel shot down. */
+const DOWN = "const foe = sw.sim.duel.squad.ships.find((e) => e.alive); if (foe) { Object.assign(foe.dmg, { shield: 0, hull: 1 }); strike(foe, 1e6); }";
+/** Page code: the sector of a show, with `changes` (page code), you unhurt in it. */
+const SECTOR = (n, changes) => `if (!sw.jumpToSector(${n}, { boss: null, planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 }, ${changes} })) throw new Error('no sector'); sw.sim.invincible = true;`;
 /** Each scene: page code to set it, and for a show its length, what is playing as it opens, and its `cues`, `[second, page code]`. */
 const FIGHTS = {
   dogfight: { set: SCENES.space },
@@ -41,6 +50,31 @@ const FIGHTS = {
     seconds: 73, opens: ['FLEET BATTLE: THE APPROACH', 'slow drums, both sides’ tunes'],
     set: `${SCENES.battle} sw.advance(51 - sw.sim.time);`,
     cues: [[17, BAR('ours', 0.68)], [32, `${BAR('ours', 0.68)} ${BAR('theirs', 0.72)}`], [41, `${BAR('ours', 0.68)} ${BAR('theirs', 0.44)}`], [55, BAR('theirs', 0.001)], [63, 'theirs.fall?.finish();']],
+  },
+  raid: {
+    seconds: 58, opens: ['CAPITAL RAID', 'her side’s tune over one held note'],
+    set: `${SECTOR(8, "capital: 'bastion', territory: { kind: 'rival', sides: ['hegemony'] }")} sw.advance(8);`,
+    cues: [...FELL(0, 9), ...FELL(1, 19), [31, 'sw.sim.skipWave(); // crippled: her finisher opens'], [45, 'sw.sim.skipWave(); // and is flown']].sort((a, b) => a[0] - b[0]),
+  },
+  duel: {
+    seconds: 56, opens: ['THE CALM', 'their first wave is down'],
+    set: `${SECTOR(8, `mix: { kind: 'squadron', role: 'attack', wing: 4, duel: { theirs: 5 } }, territory: { kind: 'rival', sides: ['hegemony'] }, war: { ...sw.run.war, pilots: ${JSON.stringify(castFor(newWar(1).campaign, 'compact'))}, squadron: ${JSON.stringify(matesAt('compact', 'veteran', 4))} }`)}
+      for (let i = 0; i < 60 && sw.sim.phase !== 'wave'; i++) sw.advance(0.5);
+      sw.advance(4);`,
+    cues: [[2, 'sw.sim.killAllEnemies(); sw.sim.skipWave();'], [10, 'sw.sim.skipWave(); // formed up'], [23, DOWN], [26, DOWN], [30, DOWN], [47, 'sw.sim.skipWave(); // the rest break off']],
+  },
+  incursion: {
+    seconds: 51, opens: ['BLOOM INCURSION', 'a slow heart, clicks, sliding voices'],
+    set: `${SECTOR(12, "territory: { kind: 'rival', sides: ['bloom'] }")}
+      const s = sw.sim, quiet = () => s.phase === 'wave' && s.waveIndex === Math.ceil(s.waveTotal / 2) - 1; // the last of its quiet waves
+      for (let i = 0; i < 80 && !quiet(); i++) { if (s.phase === 'wave') { s.killAllEnemies(); s.skipWave(); } sw.advance(0.5); }
+      if (!quiet()) throw new Error('no such wave');
+      sw.advance(8);`,
+    cues: [[15, 'sw.sim.killAllEnemies(); sw.sim.skipWave();'], [45, `const { sim } = sw, p = sim.player, by = sim.enemies.find((e) => e.alive && e.side === 'bloom'); // you fall to it
+      sim.invincible = false;
+      Object.assign(p.dmg, { shield: 0, hull: 1, flesh: 0 });
+      const up = p.flight.position.clone().set(0, 1, 0);
+      sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.multiplyScalar(-400).add(p.flight.velocity), damage: 1e6, owner: 'enemy', life: 1, radius: 1, source: by.id });`]],
   },
 };
 for (const [name, { seconds }] of Object.entries(FIGHTS)) if (opt.film && !seconds && opt.scenes.split(',').includes(name)) throw new Error(`${name} is no show: --film is for ${Object.keys(FIGHTS).filter((n) => FIGHTS[n].seconds)}`);
@@ -76,9 +110,10 @@ async function record({ seconds, opens, cues = [], film, gain }) {
   sw.sim.step = function (dt, controls) {
     const me = f(), at = me.position;
     let on = null, best = Infinity;
-    for (const e of sw.sim.enemies) {
-      if (!e.alive || e.friendly || e.arrival > 0 || e.mount) continue;
-      const d = e.flight.position.distanceTo(at);
+    const raided = cues.length && sw.sim.phase === 'raid' ? sw.sim.raidStatus().cap : null; // a show is about its capital
+    for (const e of raided ? (raided.fall ?? raided).parts : sw.sim.enemies) {
+      if (!e.alive || (!raided && (e.friendly || e.arrival > 0 || e.mount))) continue;
+      const d = e.flight.position.distanceTo(at) - (raided ? 60 : 0);
       if (d < best) [on, best] = [e, d];
     }
     const { boss } = sw.sim;
@@ -92,7 +127,7 @@ async function record({ seconds, opens, cues = [], film, gain }) {
       sw.aim.quaternion.rotateTowards(want, 2.2 * dt);
       const nose = new V(0, 0, -1).applyQuaternion(me.quaternion);
       controls.throttle = best > 150 || away > 0 ? 1 : 0.4;
-      controls.boost = best > 350;
+      controls.boost = best > (raided ? 900 : 350); // on in, to where there is something to see
       controls.fire = away <= 0 && best < 420 && nose.angleTo(lead) < 0.1 && sw.sim.time % 3 < 2.4;
     }
     return step.call(this, dt, controls);
@@ -136,6 +171,9 @@ function words(opens) {
     sector: [['THE CALM', 'quiet chords'], ['FIRST WAVES', 'the band, no hats yet'], ['A WAVE', 'the whole band'], ['LAST WAVE', 'low drums come in'], ['GATE OPEN', 'lighter, an octave up']],
     boss: [['BOSS: PHASE 1', 'its side’s own tune, over great drums'], ['PHASE 2', 'faster, brass joins'], ['PHASE 3', 'faster again, strings run'], ['LAST STAND', 'at once: a heartbeat under everything']],
     march: [['THE APPROACH', 'slow drums'], ['THE CLASH', 'all the drums'], ['TURNING POINT', 'faster, brass and voices'], ['THE KILL', 'nearly bare, a heartbeat']],
+    raid: [['CAPITAL RAID', 'her side’s tune over one held note'], ['A SECTION DOWN', 'the drums join'], ['TWO SECTIONS DOWN', 'faster: brass and voices join'], ['THE FINISHER', 'at once: a heartbeat and strings, climbing']],
+    duel: [['THE DUEL', 'your side’s tune asks, theirs answers'], ['THE LAST PAIR', 'a heartbeat and strings join']],
+    incursion: [['BLOOM INCURSION', 'a slow heart, clicks, sliding voices'], ['ROUSED', 'faster: drums that never quite land']],
     mood: { losing: ['LOSING', 'their tune, darker'], even: ['', 'their tune, then yours'], winning: ['WINNING', 'your tune, brighter'] },
   };
   const { audio } = starwake, { setScene, endMusic } = audio;

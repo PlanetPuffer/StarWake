@@ -10,4 +10,3 @@ and a film from headless Chrome; not flown by a person.
 - [ ] Its colour: calm enough beside a flare?
 - [ ] A flare in a belt or a wreck field, from a star far off: as plain as a corona's?
 - [ ] How often: a flare in about one run in four to sector 10, and a comet as often. Right?
-- [ ] It makes no sound of its own. Is one missed?

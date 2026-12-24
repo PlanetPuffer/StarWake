@@ -6,7 +6,7 @@ import { gustStrength } from '../sim/hazards.js';
 import { halfWidth, shows } from '../sim/spaceevents.js';
 
 /** The rush of a comet's trail: how strong in it, of the wind a planet's air makes at full boost, and how far outside it (units) it is out of hearing. */
-export const RUSH = 0.3;
+export const RUSH = 0.4;
 const FAINT = 300;
 const _to = new Vector3();
 

@@ -111,7 +111,7 @@ export const SHEET = Object.freeze({
   lost: 0.741,
   gustTell: 0.938,
   groundTell: 0.452,
-  hullGroan: 0.5,
+  hullGroan: 0.8,
   refused: 1.34,
   buy: 1.17,
   fit: 0.971,
