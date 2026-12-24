@@ -9,6 +9,16 @@ throwaway build of the two navies' cruisers in the real sim (§9).
 *(Owner)* "Should we design up more bosses too? Or any other capital ships?" Offered a **cruiser** for each side (a third of the
 capital's size, beside it in fleet battles, about 30 seconds to destroy, at most one a side): **"I like the cruisers."**
 
+# Decided (2026-12-24)
+
+- **Shape A for all three**, and `YOUR_FIRE` from 0.5 to 0.4 in the same build: *(Owner)* "yes shape A for all three. And yes can cut".
+- The Vigil leaves your missiles alone, and cruisers outside fleet battles come later: my picks, not objected to.
+- *(Owner)* **"Vigil - make it have a few turrets for self defense."** It gets **four twin guns**, the Bombard's (45 hull each, its capital's own
+  turret), two above and two below, so no side of it is bare. They fire on you and on raiders near it all the time, and they do not count towards
+  breaking it. The six lamps then burn missiles only: a gun does one thing. This replaces "the same guns fire on you between missiles" in §2.
+  Build 2's gate (§8) is flown with them in; if the average pilot falls under 42%, the lamps' hull gives way, not the band.
+- **A cruiser is not part of a capital's hangar**: it is too big for a bay, is not bought or sent for, and comes with the battle (§6).
+
 # For the owner
 
 1. **Which shape for each side, A or B?** *My pick: A for all three.* Each A is built round its job. Someone shown the
