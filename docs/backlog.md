@@ -2181,7 +2181,7 @@ it), and add new deferred findings here in the PR that defers them.
 - An improved ship has 21 to 23% more triangles at low quality, and 1.31 times the hull's vertices (`tests/capitallook.test.js` allows
   1.4): its landing decks could be plainer there. What it puts out is drawn as finely on Low as on High (`capitalguards.js`).
 - `sector.battle.repairs` (`battlerepairs.js` `terms`: the first repair's price, the hull a part comes back with) is set by nothing in
-  the game: it was for the defences' improvements as first planned. Use it for the capital's drones, or delete it.
+  the game: it was for the defences' improvements as first planned. Delete it, with `first` in `landing.js` `mendPrice`.
 - Shells of your capital's own pass through its shield plates while they stand, about one in three (`capitalguard.js`): a plate
   could draw in as its ship fires.
 
