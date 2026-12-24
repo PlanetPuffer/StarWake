@@ -145,7 +145,8 @@ export function* buildView(sim, gfx) {
   root.add(gate.object);
   const snare = sim.snare ? createSnareView(sim, root) : null;
   if (snare) yield* snare.build();
-  if (sim.deadShip) root.add(createDeadShipView(sim.deadShip));
+  const deadShip = sim.deadShip ? createDeadShipView(sim.deadShip, root, sim.plan.star) : null;
+  if (deadShip) yield* deadShip.build(gfx);
   const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserShow = createCruiserShow(cruisers);
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
@@ -226,6 +227,7 @@ export function* buildView(sim, gfx) {
     hazards?.update(dt, time, camera, gfx.quality);
     burners?.update(time);
     world.update(time, camera, gfx.quality, hazards?.dust);
+    deadShip?.sync(camera, gfx.quality);
     spaceEvents.update(time, gfx.quality);
     gate.update(time);
     weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
@@ -323,6 +325,7 @@ export function* buildView(sim, gfx) {
         hazards?.update(0, time, camera, gfx.quality);
         burners?.update(time);
         world.update(time, camera, gfx.quality, hazards?.dust);
+        deadShip?.sync(camera, gfx.quality);
         spaceEvents.update(time, gfx.quality);
         weather?.update(0, camera, gfx.renderer.domElement.height, gfx.quality);
       }
@@ -337,6 +340,7 @@ export function* buildView(sim, gfx) {
       guards.dispose();
       world.dispose();
       landmark?.dispose();
+      deadShip?.dispose();
       hazards?.dispose();
       burners?.dispose();
       weather?.dispose();

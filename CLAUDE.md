@@ -136,7 +136,7 @@ when the way of working changes (edit it in a PR like any other file).
   out, facing a scene and turned away from it, for a change meant to draw the same for less (see that file; on GitHub with
   `--software --size 480x270 --ratio 1`, for the time).
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
-  [--ground] [--launch] [--trap]`: the frames that come late in the jump between sectors, or the launch, how late and in which part of it, for
+  [--ground] [--launch] [--trap] [--wreck]`: the frames that come late in the jump between sectors, or the launch, how late and in which part of it, for
   a change to the jump, to how a sector's view is made or to what a sector draws (see that file).
 - `node tests/tools/jumpbreaks.mjs [dist/starwake.html]`: that jump broken off in the built game (Esc, the window or the
   mouse lost, the page left, keys, a change of quality or size) and what jumps leave on the GPU, for a change to the jump

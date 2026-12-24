@@ -1465,7 +1465,7 @@ The pictures were compared with the build before by machine and are the same; ho
 
 ## The dead ship, step 1 (dead-ship-one)
 
-Tab+D in flight puts one in this sector. A plain grey picture for now; not flown by a person.
+Tab+D in flight puts one in this sector. Not flown by a person.
 
 - [ ] Fly bow to stern: do you ever feel lost, and is the tight way thrilling or just annoying?
 - [ ] Do you hit anything that looks open, or fly through anything that looks solid?
@@ -1473,7 +1473,7 @@ Tab+D in flight puts one in this sector. A plain grey picture for now; not flown
 
 ## The dead ship, step 2: the guide (dead-ship-two)
 
-Tab+D in flight puts one in this sector. Still the plain grey picture; not flown by a person.
+Tab+D in flight puts one in this sector. Not flown by a person.
 
 - [ ] Fly bow to stern with a wave on your tail: do they follow you through, and does it feel like a chase or like a queue?
 - [ ] Hold in the middle hall for a minute: do they come at you in there from more than one side, and does it feel too safe?
