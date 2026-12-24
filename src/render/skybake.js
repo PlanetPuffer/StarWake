@@ -76,7 +76,7 @@ float patchOf(vec2 p, float n) {
   if (uKind == 0) return max(0.0, edge * 1.9 - 0.25 - (0.5 - lumps(p * 2.3, n + 8.0)) * 1.5 + at(p * 1.6, n, 3) * 0.7) * min(1.0, edge * 4.0);
   if (uKind == 1) return max(0.0, at(p * vec2(1.0, 2.1), n + 8.0, 6) * 0.5 - 0.2 + edge * 0.56) * 2.8 * min(1.0, edge * 3.0);
   if (uKind == 2) return max(0.0, at(p * vec2(0.7, 5.0) + vec2(0.0, 0.5 * p.x * p.x), n + 8.0, 6) * 0.5 - 0.16 + edge * 0.34) * 2.0 * min(1.0, edge * 2.6);
-  float bend = p.y + 0.35 * at(p * 0.9, n, 3), ribbon = exp(-pow(abs(bend) * 3.2, 2.0)) + 0.6 * exp(-pow(abs(bend - 0.45) * 5.0, 2.0));
+  float bend = p.y + 0.35 * at(p * 0.9, n, 3), ribbon = exp(-bend * bend * 10.24) + 0.6 * exp(-(bend - 0.45) * (bend - 0.45) * 25.0);
   return ribbon * (0.55 + 0.45 * at(vec2(p.x * 2.2, bend * 9.0), n, 4)) * min(1.0, edge * 2.0) * 0.9;
 }
 float puff(vec2 p, float n) {

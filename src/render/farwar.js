@@ -58,7 +58,7 @@ void main() {
     at += vec3(uWind.x, 0.0, uWind.y) * t * t * aHow.x * ${LEAN.toFixed(2)} + vec3(0.0, high, 0.0) + vec3(hash(seed + 5.0) - 0.5, 0.0, hash(seed + 7.0) - 0.5) * s * ${ASTRAY};
     size = vec2(s);
     p = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * p;
-    share = pow(1.0 - t, 0.8) * smoothstep(0.0, 0.06, t);
+    share = pow(max(1.0 - t, 0.0), 0.8) * smoothstep(0.0, 0.06, t);
     vUv = puffTile(vUv, floor(hash(seed + 9.0) * 3.99));
     vAcross.x = 0.5 + 0.5 * dot(uSunDir, right);
   } else if (aAt.w < 1.5) { // each goes off when its own clock comes round, now and then, a little to one side
