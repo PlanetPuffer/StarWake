@@ -9,11 +9,12 @@
 // music's timer stopped: nothing runs. Without an AudioContext (or if it refuses to start) the sound stays silent behind
 // the same interface, so the game never has to check.
 
+import { TUNNEL } from './arrivals.js';
 import { LINES } from './fight.js';
 import { createKit } from './kit.js';
 import { createMix } from './mix.js';
 import { STEPS, STEP_DUR, createScheduler, layerGains, notesAt, planMusic } from './music.js';
-import { BAND, BEAM_CARBINE, HELD, at, levelOf } from './sheet.js';
+import { BAND, BEAM_CARBINE, HELD, JUMP, at, levelOf } from './sheet.js';
 import { SOUNDS } from './sounds.js';
 import { gainsOf, silent } from './volume.js';
 
@@ -25,7 +26,7 @@ const TRY_GAP = 0.15;           // s between two sounds of a slider being dragge
 const FADED = 8;                // a fade's time constants to nothing
 const NOOP = () => {};
 /** The sounds told what to do every frame, rather than made once. */
-const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setCharge', 'setCarbine', 'setSnare', 'setIntensity'];
+const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'setIntensity'];
 
 /**
  * The game's sound. `volume` is the player's setting (volume.js; off by default); `resume()` and `suspend()` say whether
@@ -357,6 +358,25 @@ function buildSound(ctx, every) {
     return heldBy(gain);
   });
 
+  // The tunnel of your own jump: its notes over a low air (see setTunnel).
+  const tunnelGain = ctx.createGain(), tunnelAir = ctx.createBiquadFilter(), tunnelNoise = ctx.createBufferSource(), tunnelWind = ctx.createGain();
+  for (const freq of TUNNEL.notes) {
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.value = TUNNEL.note;
+    osc.connect(gain).connect(tunnelGain);
+    osc.start();
+  }
+  tunnelAir.type = 'lowpass';
+  tunnelAir.frequency.value = TUNNEL.dull;
+  tunnelNoise.buffer = kit.brown;
+  tunnelNoise.loop = true;
+  tunnelWind.gain.value = TUNNEL.air;
+  tunnelNoise.connect(tunnelAir).connect(tunnelWind).connect(tunnelGain);
+  tunnelNoise.start();
+  const tunnel = heldBy(tunnelGain);
+
   const engine = { gain: follow(engGain.gain), dull: follow(engFilter.frequency), note: follow(engTone.frequency) };
   const wind = { gain: heldBy(windGain), pitch: follow(windFilter.frequency) };
   const fire = heldBy(fireGain);
@@ -418,6 +438,8 @@ function buildSound(ctx, every) {
     },
     /** The Snare's lines held on you, a taut hum for each of `whole` not yet cut (0: none). */
     setSnare(whole) { lines.forEach((line, i) => line(i < whole ? 0.012 : 0, 0.08)); },
+    /** The tunnel of your own jump, while you are in it: it swells as it closes round you and stops behind the light. */
+    setTunnel(on) { tunnel(on ? JUMP / HELD : 0, on ? 0.2 : 0.05); },
     /** The beam carbine's hum: `warmth` 0 (just opened) to 1 (warm) while its beam is up, `x` its level; null lets it fall away. */
     setCarbine(warmth, x = 0) {
       const on = warmth !== null;

@@ -9,6 +9,9 @@ const hit = (surface, effect) => {
 };
 /** By the level reached: the two low knocks under it meet differently in each, and so want their own. */
 const LEVEL_UP = { 2: 0.727, 3: 0.52, 4: 0.47, 5: 0.413 };
+const IN = { small: 0.415, pack: 0.415, ally: 0.416, elite: 0.491, boss: 0.661, capital: 1.05 };
+const OUT = { ship: 0.37, capital: 0.727 };
+export const JUMP = 0.619; // your own jump's sounds, and its tunnel's
 const FOE = { energy: 1.49, kinetic: 1.5, explosive: 0.827, acid: 1.13 };
 export const SHEET = Object.freeze({
   blaster: [0.656, 0.634],
@@ -85,9 +88,12 @@ export const SHEET = Object.freeze({
   siren: 1.2,
   hail: 1.1,
   gateChime: 1.15,
-  waveHorn: 0.8,
-  arrival: 1,
-  warp: 1,
+  dropship: 0.8,
+  arrival: (kind) => IN[kind],
+  departure: (kind) => OUT[kind],
+  jumpIn: JUMP,
+  jumpOut: JUMP,
+  dropOut: JUMP,
   snareTear: 1,
   heatRoar: 1.1,
   broadside: 1.47,

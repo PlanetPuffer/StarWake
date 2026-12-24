@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
+import { KINDS, comingIn } from '../src/audio/arrivals.js';
 import { createAudio } from '../src/audio/audio.js';
 import { createRng } from '../src/core/rng.js';
 import { createHearing } from '../src/audio/hearing.js';
@@ -214,7 +215,7 @@ test("the same gun is on your bus when it is yours, and on everyone's when it is
 });
 
 test('every sound is over when it says it is, so its bus counts it right', () => {
-  const ways = { foe: Object.keys(FOES).map((kind) => [kind]), hit: [['shield', 'strong'], ['light'], ['creature'], ['light', 'weak'], ['armoured', 'sealed'], ['creature', 'strong']], hitYou: [[true], [false]], explosion: [[0.5], [4], [12], [30], [66]], killed: [[false], [true]], tell: [[0.5], [1.6], [6]], inbound: [['compact'], ['hegemony'], ['bloom'], ['rogue']], stand: [['compact'], ['bloom']], snared: [['compact'], ['hegemony'], ['rogue']], breach: [[0], [2]], boost: [[true]], arrival: [[], [2.5, true]], lockTick: [[1]], lockWarn: [[1]], missileWarn: [[true]], sacTell: [[1.6]], lungeTell: [[1.1]], hail: [['compact'], ['hegemony']], pickup: [['hull']], levelUp: [[2], [3], [4], [5]], rankUp: [['compact'], ['hegemony'], ['bloom']] };
+  const ways = { foe: Object.keys(FOES).map((kind) => [kind]), hit: [['shield', 'strong'], ['light'], ['creature'], ['light', 'weak'], ['armoured', 'sealed'], ['creature', 'strong']], hitYou: [[true], [false]], explosion: [[0.5], [4], [12], [30], [66]], killed: [[false], [true]], tell: [[0.5], [1.6], [6]], inbound: [['compact'], ['hegemony'], ['bloom'], ['rogue']], stand: [['compact'], ['bloom']], snared: [['compact'], ['hegemony'], ['rogue']], breach: [[0], [2]], boost: [[true]], arrival: Object.keys(KINDS).flatMap((kind) => ['compact', 'hegemony', 'rogue', 'bloom'].map((side) => [kind, side])), departure: [['ship'], ['capital']], jumpOut: [['leave'], ['launch']], lockTick: [[1]], lockWarn: [[1]], missileWarn: [[true]], sacTell: [[1.6]], lungeTell: [[1.1]], hail: [['compact'], ['hegemony']], pickup: [['hull']], levelUp: [[2], [3], [4], [5]], rankUp: [['compact'], ['hegemony'], ['bloom']] };
   for (const [name, { takes }] of Object.entries(WEAPON_SOUNDS)) if (takes) ways[name] = [[0], [1]];
   for (const [name, { dur, takes }] of Object.entries(SOUNDS)) {
     assert.equal(ways[name] !== undefined, takes > 0, `${name}: a sound with arguments wants them here`);
@@ -241,10 +242,10 @@ test('no bus is over its limit in a fleet battle flown in the sim, heard from th
     if (fleet.length) camera.position.copy(fleet[0].flight.position); // heard from the thick of it
     ships = Math.max(ships, fleet.length + sim.wing.length + 1);
     // As main.js routes them.
+    for (const came of comingIn([ev], sim).values()) audio.arrival(came.kind, came.side, heard(came.pos, came));
     if (ev.type === 'shot') { asked++; if (ev.owner === 'enemy') audio.foe(ev.kind, heard(ev.pos)); else audio.blaster(0, ev.owner === 'player' ? undefined : heard(ev.pos, { level: 0.4 })); }
     else if (ev.type === 'hit') audio.hit(ev.shield ? 'shield' : ev.cls, ev.effect, heard(ev.pos));
     else if (ev.type === 'explode') audio.explosion(ev.size, heard(ev.pos));
-    else if (ev.type === 'warpIn') audio.arrival(undefined, false, heard(ev.pos, { least: 0.3 }));
     else if (ev.type === 'missile') { if (ev.owner === 'enemy') audio.foe('explosive', heard(ev.pos)); else audio[SOUND_OF[ev.weapon]](0, heard(ev.pos)); }
     else if (ev.type === 'broadsideHit') audio.broadsideHit(heard(ev.pos));
     else if (ev.type === 'capitalBlast') audio.explosion(ev.size, heard(ev.pos));

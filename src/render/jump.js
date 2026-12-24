@@ -18,6 +18,8 @@ export const JUMP = Object.freeze({
 });
 /** When in 'torn' (seconds) the tunnel leans, then cracks; near silence; and you are pulled through the rent. */
 export const TORN = Object.freeze({ crack: 1.1, rip: 1.6 });
+/** When the light starts to take the screen, in shares of the phase it comes in: the jump's sound is gone by then. */
+export const LIGHT = Object.freeze({ leave: 0.65, launch: 0.5 });
 const LIGHT_GONE = 0.45;
 const PULL = 500;  // units the ship is drawn ahead of its spot as the tunnel closes
 const SLIDE = 280; // units short of its spot it is drawn as it drops out
@@ -82,14 +84,14 @@ export function jumpLook(phase, t, calm, out = {}) {
     out.mouth = 1 - (1 - p) ** 2 * (1 - 0.3 * p);
     out.rush = 0.9 * p * p;
     out.pull = PULL;
-    out.light = calm ? smooth(p, 0, 0.92) : smooth(p, 0.65, 0.92);
+    out.light = calm ? smooth(p, 0, 0.92) : smooth(p, LIGHT.leave, 0.92);
   } else if (phase === 'launch') {
     out.stars = Math.min(1, p * 6);
     out.stretch = p * p;
     out.speed = 300 + 1500 * p * p;
     out.rush = 1.2 * p * p;
     out.pull = PULL * p ** 3;
-    out.light = calm ? smooth(p, 0, 0.92) : smooth(p, 0.5, 0.92);
+    out.light = calm ? smooth(p, 0, 0.92) : smooth(p, LIGHT.launch, 0.92);
   } else if (phase === 'drop' || phase === 'fade') {
     const q = clamp(t / JUMP.drop), left = 1 - q;
     out.light = (1 - clamp(q / LIGHT_GONE)) ** 2; // quickest at first: the sector is what there is to see

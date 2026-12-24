@@ -76,7 +76,7 @@ test('each thing main.js does in the dock, the bay, the warp shop and a trap ask
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   const does = {
     repairInBay: ['mend'], rearmInBay: ['arm'], sendInBay: ['order'], mendInBay: ['mend'], fetchInBay: ['order'], hurryInBay: ['mend'], swapInBay: ['shipBought'],
-    buyInWarp: ['buy'], callInBay: [], stayInBay: [], finishRun: ['soundGains'], arrive: ['snared', 'arrival'],
+    buyInWarp: ['buy'], callInBay: [], stayInBay: [], finishRun: ['soundGains'], arrive: ['snared'],
     onBuy: ['soundPurchase'], onChooseShip: ['fit'], onChooseSide: [], onChoosePerk: ['fit'], onPickMate: ['fit'], onBuyMate: ['levelUp'], onLoadout: ['fit'],
   };
   for (const [name, sounds] of Object.entries(does)) {
