@@ -1,6 +1,6 @@
 # The dead ship: a huge wreck adrift that you can fly and fight inside
 
-Status: **approved by the owner on 2026-12-24** ("Sure to dead ship"), design only. Nothing is in the game. Pictures: `docs/mockups/dead-ship/`.
+Status: **approved by the owner on 2026-12-24** ("Sure to dead ship"), step 1 built (see "Built: the plan and the solids"), in no run yet. Pictures: `docs/mockups/dead-ship/`.
 Marks: *(Owner)* said so, *(Proposal)* mine to be changed.
 
 **How I read the owner.** Offered "fight inside a giant dead ship", they answered (2026-12-23): "can be something floating
@@ -99,3 +99,40 @@ Each pick stands.
 1. **Is this the reading you meant:** a wreck in an ordinary sector that you may ignore? My pick: yes.
 2. **What should be inside?** My pick: one consumable. The other way is a rare part for the dock, worth more but slower to feel.
 3. **How often?** My pick: about one in six ordinary sectors, so it stays an event.
+
+## Built: the plan and the solids (step 1, `dead-ship-one`, 2026-12-24)
+
+The wreck stands in the sim and can be flown through. **No run has one yet.** `DEAD_SHIPS_OUT` in `src/sim/deadship.js` is
+the one switch, for step 4 to turn; until then it comes by the debug key **Tab+D** (this sector again with one, and again
+without), `starwake.jumpToSector(n, { deadShip: true, ... })` or `npm run shot -- dead-ship`.
+
+**As designed:** `deadShip(seed)` (`src/gen/deadshipplan.js`) gives nine pieces in a drawn order, 111 boxes, 802 long,
+with the line through it and its ways in; the picture is those boxes, painted. It is one more of `sim.solidHulls`, as the
+capitals and the Snare are, so ships, shots, beams and missiles meet it by the code there was. It holds still.
+
+| Over 1,000 seeds | |
+|---|---|
+| Least room on the line through it | 21.6 (the test holds 20) |
+| Ways in | 9: bow, stern, the break, two roofs and the hall's, a side, two through the ribs; the narrowest lets a ball 21 in radius through |
+| Sky in view from the middle of any way (150 seeds) | 2.5% of all round, at least, in the tight pieces |
+| Different orders | 963, and no two with the same tight ways |
+
+**Rulings:**
+
+- **Where it lies:** ahead of you if it can, 300 to 600 from where you arrive to its hull, 150 clear of a planet or a
+  star's heat. It had a place in all of 1,500 sectors, 300 of each kind, and was ahead of you in nine of ten.
+- **Its torn roof faces the sun,** so it often lies tilted to you.
+- **The field:** a rock, derelict or hulk in it or within 80 is left out (a twentieth of a field, on average); a hulk goes whole.
+- **Nothing spawns within 80 of its walls,** which puts every spawn outside it, and no gate opens in it.
+- **Which sectors** (`deadShipAt` in `src/sim/run.js`): read as the table has it, one in six (one in three of the wreck
+  fields) *of the sectors that may have one*: no boss, no Snare on the way, and none the Bloom holds, which I added.
+
+**For step 4, the owner's to settle: how often.** Those exclusions leave few sectors. Over 300 modelled runs to sector 10 with the
+switch on, a run meets 0.13 wrecks flying for a navy (12% of runs) and 0.27 unaligned (24%): one in 30 to 50 ordinary
+sectors, squadron ones counted, not one in six. Sectors with a boss would have to allow it, or its odds rise a good deal.
+
+**Checked:** its cost is about 0.02 ms a step, sector 12's fight round you as you sit in the middle hall (a rough figure:
+the machine was very busy).
+
+**Not built, for the later steps:** enemies still fly on today's steering and will crash in it (step 2); no light, plates or
+strongbox; locks are not broken by its walls; the camera passes into a wall near it; the shield recharges as anywhere.

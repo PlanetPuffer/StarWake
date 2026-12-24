@@ -506,7 +506,7 @@ const AT_DEAD_SHIP = (from, to) => `(() => {
   const top = new V(0, 1, 0).applyQuaternion(flight.quaternion).applyQuaternion(f.quaternion.clone().invert());
   f.quaternion.multiply(new Q().setFromAxisAngle(new V(0, 0, 1), Math.atan2(-top.x, top.y)));
   const turn = f.quaternion.clone();
-  for (let i = 0; i < 60; i++) { // held there while the camera comes round
+  for (let i = 0; i < 24; i++) { // held there while the camera comes round
     f.position.copy(a);
     f.quaternion.copy(turn);
     f.velocity.set(0, 0, 0);
