@@ -6,6 +6,9 @@ import * as THREE from 'three';
 import { buildShipMesh, shipGeometries } from './ships.js';
 import { PREVIEW_FLAME } from './flames.js';
 import { splitHardware } from '../gen/hardware.js';
+import { get, isKitPlan, kitScale, specOf } from './kitbuild.js';
+import { assembleKitShip } from './kitship.js';
+import { restState } from '../gen/shipkit/motion.js';
 import { createPacer } from '../platform/loop.js';
 
 export const FOV = 30;       // degrees, vertical
@@ -103,27 +106,54 @@ export function previewLights() {
  * it last; in the opaque list it would be drawn first, and the hull's edges over it.
  */
 export function blueprintGroup(plan, palette) {
-  const { hull, hardware } = splitHardware(plan);
+  const { hull, hardware, scale } = isKitPlan(plan) ? splitKit(plan, palette) : splitMesh(plan, palette);
   const group = new THREE.Group();
   const fillMaterial = new THREE.MeshBasicMaterial({ color: BLUEPRINT, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide });
   const lineMaterial = new THREE.LineBasicMaterial({ color: BLUEPRINT, transparent: true, opacity: 0.8, depthWrite: false });
-  for (const geometry of Object.values(shipGeometries(hull))) {
+  for (const geometry of hull) {
     const fill = new THREE.Mesh(geometry, fillMaterial);
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, EDGE_ANGLE), lineMaterial);
     fill.userData.blueprint = 'fill';
     edges.userData.blueprint = 'edges';
     edges.renderOrder = 1;
+    fill.scale.setScalar(scale);
+    edges.scale.setScalar(scale);
     group.add(fill, edges);
   }
-  const parts = buildShipMesh(hardware, palette);
-  parts.traverse((o) => {
+  hardware.traverse((o) => {
     if (!o.isMesh) return;
     o.userData.blueprint = 'hardware';
     for (const m of [o.material].flat()) m.transparent = true; // its own materials (see buildShipMesh)
     o.renderOrder = 2; // after the hull, which wrote no depth, so nothing of the hull covers it
   });
-  group.add(parts);
+  group.add(hardware);
   return group;
+}
+
+/** A ship of parts split for its blueprint: its hull's geometries, and its hardware's mesh. */
+function splitMesh(plan, palette) {
+  const { hull, hardware } = splitHardware(plan);
+  return { hull: Object.values(shipGeometries(hull)), hardware: buildShipMesh(hardware, palette), scale: 1 };
+}
+
+/** A kit ship split the same way, from its ranges of triangles; the geometries are the blueprint's own, freed with it. */
+function splitKit(plan, palette) {
+  const built = get(specOf(plan), true), { geometry, ranges } = built;
+  const slice = (spans, names) => {
+    const out = new THREE.BufferGeometry();
+    for (const name of names) {
+      const { array, itemSize } = geometry.attributes[name], each = 3 * itemSize;
+      const data = new array.constructor(spans.reduce((n, [from, to]) => n + (to - from) * each, 0));
+      spans.reduce((at, [from, to]) => { data.set(array.subarray(from * each, to * each), at); return at + (to - from) * each; }, 0);
+      out.setAttribute(name, new THREE.BufferAttribute(data, itemSize));
+    }
+    return out;
+  };
+  const rest = Object.entries(ranges).filter(([slot]) => slot !== 'hull').flatMap(([, spans]) => spans);
+  const carried = assembleKitShip({ geometry: slice(rest, Object.keys(geometry.attributes)), flames: null, parts: built.parts }, { palette, radius: plan.radius, flame: built.flame });
+  carried.pose(restState(), 0);
+  carried.object.scale.setScalar(kitScale(plan));
+  return { hull: [slice(ranges.hull, ['position'])], hardware: carried.object, scale: kitScale(plan) };
 }
 
 /**

@@ -7,11 +7,13 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
-/** The paints by number: hull, the side's colour, second paint, gunmetal, bare metal, glass, soot, an engine's fire, a lamp, a Bloom ship's flesh and its lit veins. */
-export const SLOTS = ['body', 'accent', 'patch', 'dark', 'metal', 'glass', 'soot', 'fire', 'lamp', 'flesh', 'vein'];
+/** The paints by number: hull, the side's colour, second paint, gunmetal, bare metal, glass, soot, an engine's fire, a lamp, a Bloom ship's flesh and its lit veins, a marking's paint, a kill bar's and the overdrive's fins. */
+export const SLOTS = ['body', 'accent', 'patch', 'dark', 'metal', 'glass', 'soot', 'fire', 'lamp', 'flesh', 'vein', 'mark', 'bar', 'heat'];
 export const PARTS = 28; // the most moving parts a ship has
 export const DEEP = 4;   // the most parts that ride one on another, that one included: as far as render/kitmoves.js follows them
 const CREASE = 0.5; // faces that meet at more than this (radians) meet in an edge
+const CHUNK = 2500; // the triangles creased between two of finishSteps's yields
+const SLICE = 3 * 1500; // the corners shaded between two of finishSteps's yields, in numbers of `position`
 
 /** Half sections from the top round the right side to the keel, [x, y] of the half width and of the height over or under the middle. */
 const SECTIONS = {
@@ -46,6 +48,7 @@ const norm = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / 
 /** A ship being put together. `finish()` gives its geometry; `engines` ([x, y, z, half width, half height, moving part]) where its fires burn; `parts` what moves. */
 export function createKit({ fine = true } = {}) {
   const tris = []; // { p: 9 numbers, uv: 6, slot, hot, part, round }
+  const cuts = []; // where each piece drawn ends, in triangles
   const engines = [], parts = [];
   let on = -1; // the moving part what is drawn now belongs to, -1 the hull's own (see `move`)
   let here = null; // where what is drawn now is put (see `place`)
@@ -56,7 +59,7 @@ export function createKit({ fine = true } = {}) {
     if (Math.hypot(...cross(sub(b, a), sub(c, a))) < 1e-9) return;
     tris.push({ p: here ? [...here(a), ...here(b), ...here(c)] : [...a, ...b, ...c], uv, slot: slotOf(slot), hot, part, round });
   };
-  /** A shape's triangles: `list` its skin, all wound one way, and `ends` its flat ends. Each is turned to face out (`wound` -1: the skin is wound the wrong way, whatever its shape); its mirror image too, if `both` ('left': only that). */
+  /** A shape's triangles: `list` its skin, all wound one way, and `ends` its flat ends. Each is turned to face out (`wound` -1: the skin is wound the wrong way, whatever its shape); its mirror image too, if `both`. */
   const put = (list, both, map = (p) => p, ends = [], wound = 0) => {
     const mid = [0, 1, 2].map((k) => list.reduce((s, t) => s + t[0][k] + t[1][k] + t[2][k], 0) / (3 * list.length));
     const out = ([a, b, c]) => { const [u, v, w] = [sub(a, mid), sub(b, mid), sub(c, mid)], n = cross(v, w); return u[0] * n[0] + u[1] * n[1] + u[2] * n[2]; };
@@ -64,7 +67,7 @@ export function createKit({ fine = true } = {}) {
     const faced = (wound || list.reduce((s, t) => s + out(t), 0)) < 0 ? list.map(turned) : list;
     for (const [a, b, c, slot, uv, hot] of [...faced, ...ends.map((t) => (out(t) < 0 ? turned(t) : t))]) {
       const [A, B, C] = [map(a), map(b), map(c)];
-      if (both !== 'left') tri(A, B, C, slot, uv, hot);
+      tri(A, B, C, slot, uv, hot);
       if (both) { const m = ([x, y, z]) => [-x, y, z]; tri(m(A), m(C), m(B), slot, [uv[0], uv[1], uv[4], uv[5], uv[2], uv[3]], hot && [hot[0], hot[2], hot[1]], here ? on : twin(on)); }
     }
   };
@@ -216,7 +219,7 @@ export function createKit({ fine = true } = {}) {
    * An engine's bell whose mouth is at `z`: a collar, petals drawn in to a lip, and a throat you look down with its fire
    * at the bottom. `w`, `h` its half width and height; `ring` its shape. Its flame leaves from just inside the lip.
    */
-  function bell([x, y, z], w, h = w, { ring = 'round', seg = 20, collar = 'dark', depth = 0.9, both = x > 0, petals = 'metal', long = 1.1, lean = 0.2, open = 0.16, vanes = [0.5, 2.59, 4.71] } = {}) {
+  function bell([x, y, z], w, h = w, { ring = 'round', seg = 20, collar = 'dark', depth = 0.9, both = x > 0, petals = 'metal', long = 1.1, lean = 0.2, open = 0.16 } = {}) {
     const m = Math.min(w, h), l = m * long, lip = ring === 'round' ? 0.86 : 0.9, wall = m * 0.12;
     const at = (zz, k, paint, hot) => [zz, w * k, h * k, paint, hot], inn = (zz, k, paint, hot) => [zz, Math.max(0.001, w * k - wall), Math.max(0.001, h * k - wall), paint, hot];
     drum([x, y], [at(z - l * 1.25, 0.8, collar), at(z - l * 1.25, 1.04, collar), at(z - l * 0.78, 1.04, collar), at(z - l * 0.72, 0.9, collar)], { ring, seg, both });
@@ -238,7 +241,7 @@ export function createKit({ fine = true } = {}) {
         const f = z - m * depth * 0.62, pw = w * lip - wall, ph = h * lip - wall;
         if (ring !== 'round') for (const dy of [-0.34, 0.34]) box([pw * 1.96, m * 0.09, m * 0.24], [x, y + ph * dy, f], { paint: 'soot', both, cut: 0 }); // or slats, across a flat mouth
         else drum([x, y], [[f - m * 0.3, pw * 0.3, ph * 0.3, 'soot'], [f, pw * 0.3, ph * 0.3, 'soot'], [f + m * 0.16, 0.001, 0.001, 'soot']], { ring, seg: 10, both });
-        for (const a of ring === 'round' ? vanes : []) box([pw * 0.72, m * 0.07, m * 0.1], [x + Math.cos(a) * pw * 0.62, y + Math.sin(a) * ph * 0.62, f], { paint: 'soot', rot: [0, 0, a], both, cut: 0 });
+        for (const a of ring === 'round' ? [0.5, 2.59, 4.71] : []) box([pw * 0.72, m * 0.07, m * 0.1], [x + Math.cos(a) * pw * 0.62, y + Math.sin(a) * ph * 0.62, f], { paint: 'soot', rot: [0, 0, a], both, cut: 0 });
       });
     });
   }
@@ -258,7 +261,12 @@ export function createKit({ fine = true } = {}) {
   }
 
   /** The whole ship as one geometry: normals creased, worn edges marked, corners shaded. */
-  function finish({ shade = fine } = {}) {
+  function finish(o) {
+    const steps = finishSteps(o);
+    for (;;) { const { done, value } = steps.next(); if (done) return value; }
+  }
+  /** `finish` a slice at a time: a generator that yields between slices of a few milliseconds and returns the geometry. */
+  function* finishSteps({ shade = fine } = {}) {
     const n = tris.length, g = new THREE.BufferGeometry(), position = new Float32Array(n * 9), uv = new Float32Array(n * 6), slot = new Float32Array(n * 3), part = new Float32Array(n * 3), rounds = new Float32Array(n * 3), hot = new Float32Array(n * 3).fill(1);
     tris.forEach((t, i) => { position.set(t.p, i * 9); uv.set(t.uv, i * 6); slot.fill(t.slot, i * 3, i * 3 + 3); part.fill(t.part, i * 3, i * 3 + 3); rounds.fill(t.round, i * 3, i * 3 + 3); if (t.hot) hot.set(t.hot, i * 3); });
     g.setAttribute('position', new THREE.BufferAttribute(position, 3));
@@ -266,12 +274,25 @@ export function createKit({ fine = true } = {}) {
     g.setAttribute('slot', new THREE.BufferAttribute(slot, 1));
     g.setAttribute('part', new THREE.BufferAttribute(part, 1));
     g.setAttribute('round', new THREE.BufferAttribute(rounds, 1));
-    const out = toCreasedNormals(g, CREASE);
-    out.setAttribute('edge', new THREE.BufferAttribute(edges(position), 3));
-    const lit = shade ? corners(position, out.attributes.normal.array) : new Float32Array(n * 3).fill(1);
+    yield;
+    // Creases and worn edges a few pieces at a time, cut where one piece ends and the next begins.
+    const normals = new Float32Array(n * 9), worn = new Float32Array(n * 9);
+    for (let from = 0, c = 0; from < n;) {
+      let to = from;
+      for (; c < cuts.length && (to === from || cuts[c] - from <= CHUNK); c++) to = Math.max(to, cuts[c]);
+      if (c === cuts.length) to = n;
+      const piece = position.subarray(from * 9, to * 9), sub = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(piece, 3));
+      normals.set(toCreasedNormals(sub, CREASE).attributes.normal.array, from * 9);
+      worn.set(edges(piece), from * 9);
+      from = to;
+      yield;
+    }
+    g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    g.setAttribute('edge', new THREE.BufferAttribute(worn, 3));
+    const lit = shade ? yield* corners(position, normals) : new Float32Array(n * 3).fill(1);
     tris.forEach((t, i) => { if (t.hot) lit.set(hot.subarray(i * 3, i * 3 + 3), i * 3); }); // a fire's own brightness in place of its shade
-    out.setAttribute('lit', new THREE.BufferAttribute(lit, 1));
-    return out;
+    g.setAttribute('lit', new THREE.BufferAttribute(lit, 1));
+    return g;
   }
 
   /** `draw()` with its origin put at `at`, its unit `u` long ([x, y, z]: a length for each axis, to press it flat), and stood on its head if `dir` is -1 (hung under a hull). */
@@ -329,7 +350,9 @@ export function createKit({ fine = true } = {}) {
 
   /** `draw()` only on the fine ship: what is too small to see from far off. */
   const detail = (draw) => { if (fine) draw(); };
-  return { fine, hull, plate, wing, box, channel, sheet, fin, drum, bell, rod, place, load, move, ride, other, detail, engines, parts, finish };
+  const piece = (draw) => (...args) => { const got = draw(...args); cuts.push(tris.length); return got; };
+  const pieces = Object.fromEntries(Object.entries({ hull, plate, wing, box, channel, sheet, fin, drum, bell, rod, other }).map(([name, draw]) => [name, piece(draw)]));
+  return { fine, ...pieces, place, load, move, ride, detail, engines, parts, finish, finishSteps, size: () => tris.length };
 }
 
 /** Part `k` of a ship's `geometry`, with all that rides on it (`parts`: kit.parts), as a geometry about its hinge. */
@@ -378,7 +401,7 @@ function edges(p) {
 }
 
 /** How open each point is to the sky round it (1 open, less in a corner), from the ship's own shape on a coarse grid. */
-function corners(p, normals) {
+function* corners(p, normals) {
   let r = 0;
   for (let i = 0; i < p.length; i++) r = Math.max(r, Math.abs(p[i]));
   const N = 72, cell = (2.1 * r) / N, half = N / 2, grid = new Uint8Array(N * N * N), id = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= N || y >= N || z >= N ? -1 : (x * N + y) * N + z);
@@ -390,6 +413,7 @@ function corners(p, normals) {
   const DIRS = Array.from({ length: 22 }, (_, i) => { const y = 1 - (2 * (i + 0.5)) / 22, a = i * 2.39996, s = Math.sqrt(1 - y * y); return [Math.cos(a) * s, y, Math.sin(a) * s]; });
   const out = new Float32Array(p.length / 3), seen = new Map();
   for (let i = 0; i < p.length; i += 3) {
+    if (i && i % SLICE === 0) yield;
     const n = [normals[i], normals[i + 1], normals[i + 2]], key = `${Math.round(p[i] * 60)},${Math.round(p[i + 1] * 60)},${Math.round(p[i + 2] * 60)},${Math.round(n[0] * 3)},${Math.round(n[1] * 3)},${Math.round(n[2] * 3)}`;
     let v = seen.get(key);
     if (v === undefined) {

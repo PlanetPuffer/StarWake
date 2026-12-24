@@ -11,6 +11,7 @@ import { createWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
 import { warmCreatures } from './creature.js';
 import { rimSwatches } from './ships.js';
+import { kitSwatch } from './playership.js';
 import { FLAME } from './flames.js';
 import { createActors } from './actors.js';
 import { createCapitals } from './capital.js';
@@ -164,8 +165,8 @@ export function* buildView(sim, gfx) {
   // What the first enemy, shot, hit, missile or blast of the sector will need is made now, not mid-fight: the wild
   // creatures' shapes, and a hull of each kind for its materials to be compiled with the rest (see createView, warmUp).
   warmCreatures();
-  const swatches = rimSwatches();
-  root.add(swatches.object);
+  const swatches = rimSwatches(), kit = kitSwatch();
+  root.add(swatches.object, kit);
   yield;
 
   let early = []; // the events of `settle`, for the first frame to return
@@ -304,6 +305,8 @@ export function* buildView(sim, gfx) {
       burners?.dispose();
       weather?.dispose();
       swatches.dispose();
+      kit.userData.dispose();
+      kit.removeFromParent(); // its geometry is kept for the next
       streaks.object.removeFromParent();
       streaks.dispose();
       root.traverse((o) => {

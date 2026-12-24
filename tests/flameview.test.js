@@ -7,6 +7,7 @@ import { Group, Matrix4, Vector3, Quaternion } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { planDrone } from '../src/gen/droneplan.js';
+import { KIT_DESIGNS } from '../src/gen/shipkit/fit.js';
 import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 import { flameBase, flameLength, flameStretch, FLAME_WIDTH, GLOW_FLOOR } from '../src/render/flames.js';
 import { FLIGHT_DEFAULTS } from '../src/sim/flight.js';
@@ -20,6 +21,7 @@ const { CAPITAL_SPEED } = await import('../src/sim/capital.js');
 const SHIP_PALETTE = Object.freeze({ finish: 'clean', glare: 0.45, body: 0x808890, accent: 0x445566, dark: 0x16191d, glow: 0x8ff0ff });
 const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 const plan = (role, seed = 3) => planShip(createRng(seed).fork(role), role);
+const PARTS_SHIPS = SHIPS.filter((role) => !KIT_DESIGNS.includes(role)); // the kit's ships have a mesh of their own: kitgame.test.js
 const enginesOf = (group) => {
   const flames = [], sprites = [];
   group.traverse((o) => {
@@ -41,7 +43,7 @@ test('every engine’s point carries its nozzle’s width, scaled with the ship'
 });
 
 test('a flame is as wide as its nozzle and radius say, and as long as its level, stretched by the radius', () => {
-  for (const role of SHIPS) {
+  for (const role of PARTS_SHIPS) {
     const p = plan(role), mesh = buildShipMesh(p, SHIP_PALETTE);
     const { flames } = enginesOf(mesh);
     assert.equal(flames.length, p.engines.length, role);
@@ -147,7 +149,7 @@ test('its flames shorten as it slows, go dark once crippled, and a broken engine
 
 test('the lit nozzle faces dim with the glow, and nothing else that glows does: no new material or mesh', () => {
   let others = 0;
-  for (const p of [...SHIPS.map((role) => plan(role)), planDrone()]) { // the drone's eye and lines are other lights
+  for (const p of [...PARTS_SHIPS.map((role) => plan(role)), planDrone()]) { // the drone's eye and lines are other lights
     const role = p.role, mesh = buildShipMesh(p, SHIP_PALETTE);
     const lit = [];
     mesh.traverse((o) => { if (o.isMesh && o.geometry.attributes.nozzle) lit.push(o); });

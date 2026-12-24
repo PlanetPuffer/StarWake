@@ -18,8 +18,10 @@ import { ACID } from './effects.js';
 import { phaseOf } from '../sim/boss.js';
 import { litCount } from '../sim/charge.js';
 import { restOf } from '../sim/pivots.js';
+import { isKitPlan } from './kitbuild.js';
+import { buildPlayerShip } from './playership.js';
 
-const GLOW_BOOST = 2.4;  // HDR multiplier so glow parts catch the bloom
+export const GLOW_BOOST = 2.4;  // HDR multiplier so glow parts catch the bloom
 const HEAT_COLOR = new THREE.Color(0xff3a1a); // the overdrive fins' glow while it runs
 /** The Bloom's veins (a skimmer's): a soft aqua glow of their own, whatever the ship's type colour. */
 export const VEIN_COLOR = 0x40ffd8;
@@ -39,11 +41,11 @@ export const RIM_STRENGTH = 0.35; // an enemy's rim at the hull's very edge, as 
 // (or flickering, a nova about to burst).
 export const STROBE_EVERY = 1;     // each strobe flashes once this often (s), the right half a beat after the left…
 export const STROBE_ON = 0.08;     // …for this long
-const STROBE_SIZE = 0.45;          // a strobe's glow, as a share of the ship's radius
-const RIM_PULSE = 0.8;             // the rim pulses up to this much over its own…
-const RIM_RATE = 0.6;              // …this many times a second
-const FLICKER_RATE = 7;            // a flickering rim drops out this many times a second…
-const FLICKER_LOW = 0.2;           // …to this share of its own
+export const STROBE_SIZE = 0.45;   // a strobe's glow, as a share of the ship's radius
+export const RIM_PULSE = 0.8;      // the rim pulses up to this much over its own…
+export const RIM_RATE = 0.6;       // …this many times a second
+export const FLICKER_RATE = 7;     // a flickering rim drops out this many times a second…
+export const FLICKER_LOW = 0.2;    // …to this share of its own
 // A surface's required ground target's beacon: a soft glow on its top in the HUD's enemy colour (--danger), pulsing
 // slowly, so it stands out from scenery, props and its optional guards at a distance (the ground sites design, §1).
 // The radar (the guard that calls reinforcements) wears one in the HUD's ground-marker amber (--hull): worth taking,
@@ -542,11 +544,13 @@ const CREATURE_VEIN = 0.95; // …and its veins, of their colour
 const animal = (plan, own) => (own ? BROOD_CREATURES : CREATURES).includes(plan.role) && !plan.parts.some((p) => p.material === 'flesh');
 
 /**
- * A ship's mesh; an `elite` (or ace) also carries its wingtip strobes in `strobe` (see strobeColor), driven by
+ * A ship's mesh (a ship drawn from the kit comes from playership.js, with the same handle; `far`: it may be small on
+ * screen); an `elite` (or ace) also carries its wingtip strobes in `strobe` (see strobeColor), driven by
  * `userData.setElite`, and a `beacon` colour (see beaconColor) its beacon over its top, driven by
  * `userData.setBeacon`. A `ground` target is lit to be seen on a surface (see `lightGround`).
  */
-export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false } = {}) {
+export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false, far = false } = {}) {
+  if (isKitPlan(plan)) return buildPlayerShip(plan, palette, { elite, strobe, far }); // the Wayfarer and the Ironclad
   const group = new THREE.Group();
   const materials = ground || plan.lifted ? lightGround(materialsFor(palette), palette.finish) : materialsFor(palette);
   const lamps = GLOW_BOOST * (palette.lamps ?? 1);

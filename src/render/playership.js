@@ -1,0 +1,236 @@
+// A kit ship as the game draws it (the Wayfarer and the Ironclad: see kitbuild.js): the same handle render/ships.js
+// buildShipMesh gives any ship, and its own motion, its racks' rounds, its far version and where its guns are seen.
+import * as THREE from 'three';
+import { easeState, restState } from '../gen/shipkit/motion.js';
+import { assembleKitShip, paintsOf } from './kitship.js';
+import { bandsOf, get, kitScale, peek, specOf, want } from './kitbuild.js';
+import { glowTexture } from './textures.js';
+import { BRAKE } from '../sim/flight.js';
+import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE } from './ships.js';
+
+export const FAR_UNDER = 80; // pixels across: a ship smaller on screen than this is drawn in its far version
+const NEAR_AT = 90;          // …and takes its near one again at this, so one at the line does not flicker between them
+const RECOIL = 1;            // the kit's `kick` at the top of a gun's recoil
+const SPIN_RATE = 25;        // a mass driver's barrels turn this fast while it fires (radians a second)
+const SAME_GUN = 0.5;        // a shot this near a muzzle across the ship left that gun
+const IDLE_FLAME = 1.2;      // a ship's flame as it is built, before it is read
+
+const share = (v, a, b) => (b > a ? Math.min(1, Math.max(0, (v - a) / (b - a))) : 0);
+const unit = (v) => Math.min(1, Math.max(-1, v));
+const _q = new THREE.Quaternion(), _at = new THREE.Vector3();
+let lessMotion; // the player's own setting, asked for once
+const calm = () => (lessMotion ??= globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: false }).matches;
+
+/**
+ * What a ship flying as `flight`, turned from `prevQuat` over a step of `dt` seconds by the numbers `p`, asks of its
+ * moving parts (into `out`): its turn about each axis as a share of its rate, its speed and boost as shares, and how
+ * hard it brakes. A brake is told by what it does: speed lost faster than the throttle or a boost's end would lose it,
+ * or held under the throttle's cruise.
+ */
+export function flightWant(out, flight, prevQuat, dt, change, p) {
+  _q.copy(prevQuat).invert().multiply(flight.quaternion);
+  const k = dt > 0 ? (2 * Math.sign(_q.w || 1)) / dt : 0;
+  out.pitch = unit((_q.x * k) / p.pitchRate);
+  out.yaw = unit((-_q.y * k) / p.yawRate);
+  out.roll = unit((-_q.z * k) / p.rollRate);
+  const speed = flight.velocity.length(), cruise = p.minSpeed + (p.maxSpeed - p.minSpeed) * flight.throttle;
+  out.speed = share(speed, p.minSpeed, p.maxSpeed);
+  out.boost = share(speed, p.maxSpeed, p.boostSpeed);
+  const slowing = p.accel > 0 ? share(-change / p.accel, 1.2, BRAKE.rate * 0.9) : 0;
+  out.brake = !flight.boosting && speed < cruise - 2 && change <= 0.5 ? 1 : slowing;
+  return out;
+}
+
+/** The plan's ship as the game draws it: `far` for one that may be small on screen, which then has its far version. */
+export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false } = {}) {
+  const spec = specOf(plan), scale = kitScale(plan);
+  const paints = paintsOf(palette);
+  const state = restState();
+  let length = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
+  const stocks = []; // by slot, the rounds its rack holds
+  const group = new THREE.Group(), model = new THREE.Group();
+  model.scale.setScalar(scale);
+  group.add(model);
+  const variants = {}; // 'near' and 'far', once built
+  let shown = null, bands = null;
+
+  function assemble(built) {
+    const v = assembleKitShip(built, { palette, paints, radius: plan.radius, flame: built.flame });
+    v.built = built;
+    bands ??= bandsOf(plan, built.band);
+    const u = v.hull.material.userData.u;
+    u.uBand.value.fromArray(bands);
+    v.rim = u.uRim.value.clone();
+    for (let slot = 0; slot < stocks.length; slot++) if (stocks[slot] !== undefined) v.moves.stock(slot, stocks[slot]);
+    v.moves.hide('drone', !docked);
+    model.add(v.object);
+    return v;
+  }
+
+  /** Stand the shown version as the ship is now. */
+  function apply() {
+    const v = variants[shown];
+    const u = v.hull.material.userData.u;
+    u.uLamp.value = lamps;
+    u.uHeat.value = heat;
+    u.uRim.value.copy(v.rim).multiplyScalar(rim);
+    v.pose(state, length);
+  }
+
+  function cloak(v) {
+    const see = opacity < 1, m = v.hull.material;
+    if (m.transparent !== see) {
+      m.transparent = see;
+      m.depthWrite = !see;
+      m.needsUpdate = true;
+    }
+    m.opacity = opacity;
+    if (v.flame) v.flame.visible = !see;
+  }
+
+  function show(name) {
+    if (shown === name) return;
+    if (shown) variants[shown].object.visible = false;
+    shown = name;
+    variants[name].object.visible = true;
+    cloak(variants[name]);
+    apply();
+  }
+
+  if (far) {
+    variants.far = assemble(get(spec, false));
+    const near = peek(spec, true);
+    if (near) variants.near = assemble(near);
+    else want(spec, true); // by and by: until then it is drawn far, however near it is
+  } else variants.near = assemble(get(spec, true));
+  for (const v of Object.values(variants)) v.object.visible = false;
+  show(variants.near ? 'near' : 'far');
+
+  const half = Math.max(...[variants.near ?? variants.far].map((v) => { v.built.geometry.computeBoundingBox(); return v.built.geometry.boundingBox.max.x; }));
+  const strobes = elite ? [-1, 1].map((side) => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTexture(), color: new THREE.Color(strobe).multiplyScalar(GLOW_BOOST),
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false,
+    }));
+    sprite.name = 'strobe';
+    sprite.position.set(side * half * scale, 0, 0);
+    sprite.scale.setScalar(plan.radius * STROBE_SIZE);
+    sprite.visible = false;
+    group.add(sprite);
+    return sprite;
+  }) : [];
+
+  group.userData = {
+    kit: true,
+    state,
+    get version() { return shown; },
+    /** Its moving parts eased over `dt` toward what `asked` of it (see flightWant; kick and spin as they are). */
+    fly(dt, asked) {
+      const turrets = state.turrets;
+      easeState(state, asked, dt, calm());
+      state.turrets = turrets; // stood by setPivot and setPivotGlow
+    },
+    /** Its recoil (0 to 1, a share of a gun's full kick) and, while `firing`, its barrels' turn over `dt`. */
+    recoil(share_, firing, dt) {
+      state.kick = share_ * RECOIL;
+      if (firing) state.spin = (state.spin + SPIN_RATE * dt) % (Math.PI * 2);
+    },
+    setEngines(l) {
+      length = l;
+      apply();
+    },
+    /** As buildShipMesh's: its lamps at `level` over a `base` brightness (0.6 as built). */
+    setGlow(level, base = 0.6) {
+      lamps = (base + level * 2.4) / 0.6;
+    },
+    setPivot(k, yaw, pitch, kick) {
+      const t = state.turrets[k], full = plan.pivots[k].kick;
+      t.yaw = yaw;
+      t.pitch = pitch;
+      t.kick = full > 0 ? kick / full : 0;
+    },
+    /** A loaded flank's hoist stands up with its shell. */
+    setPivotGlow(k, level) {
+      state.turrets[k].load = level > 0 ? 1 : 0;
+    },
+    setHeat(level) {
+      heat = level;
+    },
+    setDocked(is) {
+      if (is === docked) return;
+      docked = is;
+      for (const v of Object.values(variants)) v.moves.hide('drone', !is);
+    },
+    /** The rack of secondary slot `slot` holds `count` rounds. */
+    stock(slot, count) {
+      stocks[slot] = count;
+      for (const v of Object.values(variants)) v.moves.stock(slot, count);
+    },
+    setElite(time, flicker = false) {
+      const beat = ((time % STROBE_EVERY) + STROBE_EVERY) % STROBE_EVERY;
+      if (strobes.length) {
+        strobes[0].visible = beat < STROBE_ON;
+        strobes[1].visible = beat >= STROBE_EVERY / 2 && beat < STROBE_EVERY / 2 + STROBE_ON;
+      }
+      rim = flicker
+        ? (Math.sin(time * FLICKER_RATE * 2 * Math.PI) > 0 ? 1 + RIM_PULSE : FLICKER_LOW)
+        : 1 + RIM_PULSE * (0.5 + 0.5 * Math.sin(time * RIM_RATE * 2 * Math.PI));
+    },
+    setBrace() {},
+    setBeacon() {},
+    setCloak(o) {
+      if (o === opacity) return;
+      opacity = o;
+      for (const v of Object.values(variants)) cloak(v);
+    },
+    /**
+     * Where a shot that leaves the sim's `local` point (ship frame, world units) is seen to leave (into `out`): the
+     * mouth of the drawn gun nearest it across the ship, if it left one of the plan's guns (a turret's, or anything
+     * else, is seen where it is). Told across the ship only: it has flown on since the shot, which moves it along it.
+     */
+    muzzle(local, out) {
+      if (!plan.guns.some((g) => Math.hypot(g[0] - local.x, g[1] - local.y) < SAME_GUN)) return out.copy(local);
+      let best = null, least = Infinity;
+      for (const m of variants[shown].built.muzzles) {
+        const d = (m[0] * scale - local.x) ** 2 + (m[1] * scale - local.y) ** 2;
+        if (d < least) { least = d; best = m; }
+      }
+      return out.fromArray(best).multiplyScalar(scale);
+    },
+    /**
+     * Take the version that suits its size on screen: seen from `camera` on a canvas `heightPx` high. One with no near
+     * version yet takes it up once it is built.
+     */
+    lod(camera, heightPx) {
+      if (!far) return;
+      if (!variants.near) {
+        const built = peek(spec, true);
+        if (built) {
+          variants.near = assemble(built);
+          variants.near.object.visible = false;
+        } else want(spec, true);
+      }
+      const away = camera.position.distanceTo(_at.setFromMatrixPosition(group.matrixWorld));
+      const px = (plan.radius * heightPx) / (away * Math.tan((camera.fov * Math.PI) / 360));
+      if (px < FAR_UNDER) show('far');
+      else if (px > NEAR_AT && variants.near) show('near');
+    },
+    /** Frees this ship's materials; its geometry is kit-built, shared and kept (kitbuild.js). */
+    dispose() {
+      for (const v of Object.values(variants)) {
+        v.hull.material.dispose();
+        v.flame?.material.dispose();
+      }
+      for (const s of strobes) s.material.dispose();
+    },
+  };
+  return group;
+}
+
+/** A hidden kit ship, so the view compiles the hull's and the flames' programs before one first arrives. */
+export function kitSwatch() {
+  const plan = { design: 'wayfarer', radius: 2.9, parts: [], fitted: { primary: 'pulse', secondaries: [], shield: null, modules: [], turrets: 2 } };
+  const ship = buildPlayerShip(plan, { body: 0xffffff, accent: 0xffffff, patch: 0xffffff, dark: 0, glow: 0xffffff }, { far: true });
+  ship.visible = false;
+  return ship;
+}
