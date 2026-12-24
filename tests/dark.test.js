@@ -16,7 +16,7 @@ import { RANKS } from '../src/sim/ranks.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { rearmAboard } from '../src/sim/landing.js';
-import { darkMark } from '../src/ui/hud.js';
+import { darkMark } from '../src/ui/deckmodel.js';
 import { calm, land, squadron, toHire } from './baykit.js';
 import { groundSim } from './groundkit.js';
 import { approach, flyIn, quiet, withCarrier } from './landingkit.js';

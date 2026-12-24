@@ -197,7 +197,7 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   blip on the radar. Boost and it cannot catch you; or turn inside it, lead it
   into a rock, shoot it, or throw flares or a decoy. It does not see a cloaked
   ship. Yours (the mine dropper) do the same to whoever is on your tail.
-- The **radar** above the gauges shows what is round you, flat on your ship's
+- The **radar** at the bottom left shows what is round you, flat on your ship's
   plane, forward up, out to 800: enemies as dots in their engine colour (ringed
   for an elite or ace, square on the ground, a large diamond for the boss),
   drops as a +, wingmen in the ally colour (a distress call's freighter a
@@ -259,7 +259,7 @@ you equip shows on the ship, in flight too. Changes apply at launch, or at the
 next sector once you are flying. Under the blueprint, **Consumables** picks the
 three kinds a run carries (the Tender four): each launch takes up to 3 of each (the Tender 4) from your stock,
 and whatever is left when the run ends goes back to it, even if you were
-destroyed. On the HUD they sit beside the modules, the selected one keyed F;
+destroyed. On the HUD they sit at the right end of the deck under your ship, the selected one keyed F;
 using the last of a kind frees its place. Mid-run the row only shows what you
 carry. Its **Encounters** tab (also on the pause screen, where it counts what
 the run has destroyed so far) lists every enemy and breakable
@@ -352,7 +352,7 @@ carry (what is left banks with the run), `Tab+B` call a beacon wing without
 spending a beacon, `Tab+V` an elite one, `Tab+G` bring a distress call now, `Tab+P` a solar flare. Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,
 **New seed** rolls a random one), changes nothing about what a run earns:
-a run that used them banks its best score, mastery, standing and war shift as any other. `P` toggles a frame probe under the FPS
+a run that used them banks its best score, mastery, standing and war shift as any other. `P` toggles a frame probe with the frame counter
 (the worst recent frame split into sim, scene, draw, GPU and browser time,
 which includes idle time until the next vsync).
 

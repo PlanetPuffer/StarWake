@@ -9,7 +9,7 @@ import { launchCarry, shipStats, startingProgress } from '../src/sim/progress.js
 import { advanceRun, createRun, endRun, routeCards, sectorOptions } from '../src/sim/run.js';
 import { addOne, carryRefusal, cleanPick, nextPick, spendOne } from '../src/sim/consumables.js';
 import { buyOffer, warpOffers } from '../src/sim/warpshop.js';
-import { SUPPLY_FLASH, consumableRows } from '../src/ui/hud.js';
+import { SUPPLY_FLASH, supplyTiles } from '../src/ui/deckmodel.js';
 import { consumableText } from '../src/ui/messages.js';
 import { DT, controls, run } from './simkit.js';
 
@@ -41,7 +41,7 @@ test('the bug: a kind used up in one sector is still on the bar, at 0, in the ne
   useOne(sim); // the scanner
   assert.deepEqual(counts(sim), [['repairkit', 0], ['scanner', 0]], 'used up, each kind keeps its place');
   const next = sectorSim(advanceRun(r, sim, routeCards(r)[0]), progress);
-  assert.deepEqual(consumableRows(next.player).map(({ id, count }) => [id, count]), [['repairkit', 0], ['scanner', 0]]);
+  assert.deepEqual(supplyTiles(next.player).map(({ id, count }) => [id, count]), [['repairkit', 0], ['scanner', 0]]);
 });
 
 test('the carry at launch takes every chosen kind, one you hold none of at 0', () => {
@@ -53,7 +53,7 @@ test('the carry at launch takes every chosen kind, one you hold none of at 0', (
 });
 
 test('a row says when its kind is out', () => {
-  assert.deepEqual(consumableRows({ consumables: carry(['repairkit', 0], ['scanner', 2]), pick: 1 }).map((r) => r.out), [true, false]);
+  assert.deepEqual(supplyTiles({ consumables: carry(['repairkit', 0], ['scanner', 2]), pick: 1 }).map((r) => r.state), ['out', 'ready']);
 });
 
 test('R skips the kinds that are out, and stays put when every kind is out', () => {

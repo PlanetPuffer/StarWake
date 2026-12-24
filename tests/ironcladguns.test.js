@@ -9,7 +9,7 @@ import { createDome } from '../src/sim/domes.js';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
-import { volleyPips } from '../src/ui/hud.js';
+import { volleyPips } from '../src/ui/deckmodel.js';
 import { DT, arena, controls, run } from './simkit.js';
 
 const progress = (perks = [], tracks = {}) => ({
