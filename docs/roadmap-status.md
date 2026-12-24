@@ -199,17 +199,19 @@ radio lines more than jokes; "Keep them deadly".
 
 | What | The owner's word | Where |
 |---|---|---|
-| The ships you fly, redrawn, with moving parts, the fitted weapons shown and damage on the hull | "I like the ships too, just the interceptor looks a bit mediocre now": seven approved, three new Interceptors to choose from | #367 |
-| The Switchblade, a ship that folds, for every side | "The switch blade itself looks good. Tho the weapons on it looks glued on": the body approved, the mounts redrawn | #373 |
+| The ships you fly, redrawn, with moving parts, the fitted weapons shown and damage on the hull | "I like the ships too, just the interceptor looks a bit mediocre now": seven approved; the Interceptor is A, the blade ("I like A"); every weapon mount too ("Yes I like the weapons now") | #367 |
+| The Switchblade, a ship that folds, for every side | "The switch blade itself looks good. Tho the weapons on it looks glued on": the body approved, then the redrawn mounts | #373 |
 | The common enemy fighters, redrawn | "I like the common enemy fighters." Then the odd ones, then bosses and older creatures; pieces can be shot off them | `enemy-looks-design` |
 | The flight HUD | "let's try Option C. Keep the other design screenshots on the design doc, in case we revisit it": the one deck; the frame counter hidden unless debugging | #369 |
 | The hyperspace trap | "I like the hyperspace trap design! Looks good." About one a run; you may leave with its fighters alive | #366 |
 | Space events | "I don't like needing to hide for any aspect … make it damage less overall and make it an area of the sector … so user can avoid … shouldn't it be in the chat/comms?" | #370, being redone |
-| The Hive-ark | C, the three prows | #371 |
+| The Hive-ark | C, the three prows; "no flickers" as it dies | #371 |
 | The Grafter | As designed; the Starwake has four secondary slots | #360 |
 | The story and the Starwake | "I do like it"; its shape, the heavy: "It looks so good" | #358 |
 | The capital ship tab | Layout A, 60,000 credits, the second improvements after a war won, a broken part after a run that ends beside your ship, the old ship at ordinary strength | its spec |
-| Sound and music | "yes I like the music"; the owner listens before each PR merges | `2026-12-23-sound-design.md` |
+| Sound and music | "yes I like the music"; PR 1: "New sound good to go in". The owner listens before each PR merges | `2026-12-23-sound-design.md` |
+| Repairs in a fleet battle, though the average scripted pilot wins 71% with three where 42 to 62% was asked | "Fleet battle repairs keep as they are" | #372 |
+| Design pictures | Kept in one folder outside the repository and brought up to date whenever a design changes | |
 | A fleet battle ending 0.16 to 0.165 past even, once in a set, where 0.15 is the limit | "Sure that's fine" | #363 |
 
 **Passed on**: the Quiet (never offer it again), a slow-motion last kill, trophies, controller support, weapon combinations.
@@ -222,8 +224,8 @@ The Lodestone, the Scythe and the Longbow (new ships) were offered and not taken
 | `jump-trap` | The hyperspace trap | building |
 | `ark-look-build` | The Hive-ark's new look | building |
 | `lighter-battles` | Four savings in the sim's step for big battles, the same fights to the last shot; then a second PR that skips drawing what is out of view | PR 1 in review |
-| `battle-repairs` (#372) | Fleet war build 5, paying for repairs in a battle | built, waits for the owner (below) |
-| `sound-mix` (#368) | Sound PR 1 of 6 | built, waits for the owner's ears |
+| `battle-repairs` (#372) | Fleet war build 5, paying for repairs in a battle | approved, merging |
+| `sound-mix` (#368) | Sound PR 1 of 6 | approved, merging |
 | `enemy-looks-design` | Every enemy redrawn, and the rule for pieces shot off | design being finished |
 | `space-events-spec` (#370) | Space events as areas you can see and avoid | design being redone |
 
@@ -234,17 +236,13 @@ round big blasts (`docs/backlog.md`).
 
 **Waiting for the owner** (the coordinating session's pick first)
 
-- *Repairs in a fleet battle (#372)*: keep them (the pick): the average scripted pilot wins 71% with three repairs, where 42 to
-  62% was asked (weak 39%, in band; strong 100% either way). Or weaker, or dearer.
 - *The dead ship*, a drifting wreck you may search (`2026-12-23-dead-ship-design.md`): yes; one consumable, in one ordinary sector
   of six, and it needs a new way for enemies to steer first.
-- *The new sound (#368)*: good to go in?
-- *The Interceptor*: A the blade (the pick), B the fork, or C the swallow. And do the re-seated weapons on the other ships and the
-  Switchblade look right.
+- *Does the swallow or the fork replace another ship?* The owner: "I feel like we can use the fork or swallow as a replacement." The swallow
+  for the Wayfarer (the pick); being drawn in its colours to compare.
 - *The Switchblade*: boost folds it and the brake opens it; the Prism unlocks it, 2,800 credits; wingmen and rivals do not fly it
   at first.
 - *The odd enemies, the bosses and the creatures, redrawn*: liked or not.
-- *The Hive-ark's middle* flickers three seconds as it dies (yes).
 - *The story*: beacons and a living hull in place of lamps (yes); strength 2.3 where 1.81 is the most of any ship today (yes); the
   last chapter at rank 10, about 32 runs (yes); story runs move the war in full (yes); the Bloom's Wake renamed Raise (yes).
 - *Your own capital's shells* hurt you in their lanes (as now).
@@ -321,7 +319,7 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 6. Living capitals: PRs 1, 3 and 4 are built (#282, #283, #306, #322; the Bastion's doors, design §5.4, built in PR #326). PR 2, guns that turn,
    is built in PR #340. *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (all built, #297, #302, #311 and #324; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
-   let me know the results"; build 4 is built, #324, its win rates below), and build 6, the spectacle (#363); build 5 is built (#372) and waits for the owner; **then the owner plays**.
+   let me know the results"; build 4 is built, #324, its win rates below), and build 6, the spectacle (#363); build 5, paying for repairs (#372), is approved; **then the owner plays**.
 8. Hangar command *(complete: PRs 1 to 3, #318, #345 and PR #355)*; the radio's PR 6 (built, #316: the radio is complete); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
