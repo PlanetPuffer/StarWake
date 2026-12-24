@@ -4255,7 +4255,7 @@ export const SCENARIOS = {
     ],
   },
   carrier: {
-    describe: 'the carrier on its course: on a leg, the same leg 4 s on from where you were looking, turning, its guns and its hatches close up, launching, its flak ring ahead of you and its burst, its side flares, and its last stand',
+    describe: 'the carrier on its course: on a leg, the same leg 4 s on from where you were looking, turning, its guns and its hatches close up, a shut bay pointed at, its guns blown off at its first mark, launching, its flak ring ahead of you and its burst, its side flares, and its last stand',
     steps: ({ side, sector }) => [
       ...launchRun(side, sector), ...invincible,
       { call: JUMP(sector, JSON.stringify({ boss: 'carrier', planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === 'carrier'`) },
@@ -4265,7 +4265,9 @@ export const SCENARIOS = {
       { call: PARADE({ until: '!ai.course.run && ai.course.age > 1.5' }) }, { shot: 'turn' },
       { call: PARADE({ until: SIDE_ON, more: 0.5, off: 130, high: 0.7 }) }, { shot: 'guns' },
       { call: PARADE({ until: SIDE_ON, more: 0.5, off: 130, high: -0.8 }) }, { shot: 'hatches' },
-      { call: PARADE({ first: TO_MARK(BOSS_PHASES.carrier[1].at), until: 'boss.fighters >= 2', more: 1.1, off: 260, fighters: true }) }, { shot: 'launch' },
+      { call: POINT_AT(`sim.boss.parts.find((e) => e.role === 'hangar')`, 'part.mount.up.clone().add(new V(0, 0.6, 0)).multiplyScalar(110)') }, { shot: 'shut' },
+      { call: PARADE({ first: TO_MARK(BOSS_PHASES.carrier[1].at), until: 'boss.phase === 2', more: 0.7, off: 200, high: 0.5 }) }, { shot: 'guns-gone' },
+      { call: PARADE({ until: 'boss.fighters >= 2', more: 1.1, off: 260, fighters: true }) }, { shot: 'launch' },
       { call: PARADE({ until: 'ai.flak > (ai.was ?? 9) || (ai.was = ai.flak, false)', more: 0.4, off: 300, how: 'fly', flak: true }) }, { shot: 'flak-ring' },
       { call: PARADE({ more: 0.55, off: 300, how: 'fly', flak: true }) }, { shot: 'flak-burst' },
       { call: PARADE({ until: `(() => { let n = 0; sim.flares.forEachAlive((x) => { if (x.from === boss) n++; }); return n > 0; })()`, more: 0.6, off: 200 }) }, { shot: 'side-flares' },

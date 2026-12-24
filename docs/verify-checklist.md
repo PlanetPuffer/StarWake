@@ -1503,7 +1503,7 @@ Chrome; not flown by a person.
 
 ## The Carrier and the Dreadnought in stages (boss-stages)
 
-`npm run shot -- targeting` shows a Dreadnought's shut vent. Seen as stills and in scripted fights; not flown by a person.
+`npm run shot -- carrier` shows a shut bay (`shut`) and the turrets going at the mark (`guns-gone`). Seen as stills and in scripted fights; not flown by a person.
 
 - [ ] A Carrier at sector 1: is it plain that the turrets come first and the bays next?
 - [ ] `SHUT` in the bracket on a bay or a vent: do you understand it without being told?
