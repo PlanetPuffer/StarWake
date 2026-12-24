@@ -18,7 +18,7 @@ for (const way of ['attack', 'cover']) for (const side of ['compact', 'hegemony'
     const margin = mean(runs.map((r) => r.margin));
     assert.ok(margin <= 0.25, `mean margin ${margin.toFixed(3)}`);
     for (const r of runs) assert.equal(r.away, 3, 'all three got out');
-    for (const r of runs) assert.ok(r.mended >= 1, 'patches bought'); // three, but where your last bay went first
+    assert.ok(mean(runs.map((r) => r.mended)) >= 2, 'patches bought'); // none where nothing of yours breaks (seed 3, the Hegemony's)
     for (const r of runs) assert.ok(r.length >= 5.5 * 60, said(r));
   });
 }
