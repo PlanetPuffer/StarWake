@@ -180,7 +180,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 1 the side-only ship rule, the Shepherd (Compact drone carrier) | merged #330 |
 | PR 2 the Shepherd's perks (Finish the job or Picket; Guard or Hunt; Wingman's mind or Pack tactics) | built in PR #351 |
 | PR 3 the Ironclad (Hegemony turret ship, its automatic broadside, its six perks) | merged #337, with energy batteries (the owner's word, 2026-12-23) |
-| The Bloom's side ship | later; not designed |
+| The Bloom's side ship, the Grafter (it steals guns): `2026-12-23-bloom-ship-design.md`, two PRs | approved by the owner 2026-12-23; its first PR waits for the ship kit (`ship-looks`) |
 
 ## Next
 
@@ -218,7 +218,7 @@ to #254, #256, #259, #261, #263.
 
 | Build | What |
 |---|---|
-| `war-spectacle` (#363) | Fleet war build 6: broadside lanes and burning wrecks |
+| `war-spectacle` (#363) | Fleet war build 6: broadside lanes and burning wrecks: built, a PR to merge |
 | `battle-repairs` | Fleet war build 5: paying for repairs in a battle |
 | `hunting-mines` | Mines wake and chase, yours and everyone's. *(Owner: "agreed on the mines. Much better. Ensure the bosses or anything that uses the mines get the same upgrade")* |
 | `smooth-jump` | A smooth jump from one sector to the next *(Owner: "the transition doesn't feel very smooth")* |
@@ -276,15 +276,15 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 6. Living capitals: PRs 1, 3 and 4 are built (#282, #283, #306, #322; the Bastion's doors, design §5.4, built in PR #326). PR 2, guns that turn,
    is built in PR #340. *(Engine flames are built, #274.)*
 7. Fleet war builds 1 to 4 (all built, #297, #302, #311 and #324; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
-   let me know the results"; build 4 is built, #324, its win rates below); **then the owner plays** before 5 and 6.
+   let me know the results"; build 4 is built, #324, its win rates below), and build 6, the spectacle (`war-spectacle`); build 5 is left; **then the owner plays**.
 8. Hangar command *(complete: PRs 1 to 3, #318, #345 and PR #355)*; the radio's PR 6 (built, #316: the radio is complete); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships (the Shepherd is built, #330).
 
-**Left: 3 PRs** (counted 2026-12-23, after #350): Regrow in the Hive-ark's maw (#359, built) and fleet war builds 5 and 6.
-After those the approved
+**Left: 1 PR** (counted 2026-12-23, with #359 in and `war-spectacle` to land): fleet war build 5.
+After that the approved
 backlog is empty: new work needs a spec first. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
 four rosters together: 75 to 76%); the maelstrom, near unwinnable for a pilot who dodges half its fire.
 

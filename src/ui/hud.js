@@ -54,6 +54,7 @@ import { markOf, sidesPresent } from './sidemarks.js';
 import { approachOf } from '../sim/landing.js';
 import { ENGINE, TRAIL_TIME, jobOf, raidMarks, sectionOf, sectionWord, stepsOf } from '../sim/capitalraid.js';
 import { nextPart } from '../sim/battlenext.js';
+import { inLane } from '../sim/broadside.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
 import { drifting } from '../sim/rescue.js';
@@ -686,6 +687,12 @@ export function lockWarning(sim) {
 export function tractorWarning(sim) {
   for (const e of sim.enemies) if (e.alive && e.ai?.held === sim.player) return 'TRACTOR LOCK · BOOST TO BREAK FREE';
   return '';
+}
+
+/** The warning under the reticle while you are in the way of a capital's broadside (see broadside.js): its lane glows round you, or its shell is on its way. '' otherwise. */
+export function broadsideWarning(sim) {
+  const p = sim.player;
+  return p.alive && !p.landing && inLane(sim.capitals, p.flight.position, p.radius) ? 'BROADSIDE' : '';
 }
 
 /** Seconds to impact inside which a missile homing on the player is urgent: its marker and the warning quicken. */
@@ -1748,10 +1755,11 @@ export function createHud(root) {
   live.setAttribute('aria-live', 'polite');
   const noticeEl = el('div', 'lock-notice', root);
   const hintEl = el('div', 'steer-hint', root);
-  const warnings = el('div', 'warnings', root); // under the reticle: LOCK, MISSILE under it, and a Tether's TRACTOR LOCK
+  const warnings = el('div', 'warnings', root); // under the reticle: LOCK, MISSILE under it, a Tether's TRACTOR LOCK and BROADSIDE
   const lockWarnEl = el('div', 'lock-warn', warnings);
   const missileWarnEl = el('div', 'missile-warn', warnings);
   const tractorWarnEl = el('div', 'lock-warn', warnings);
+  const broadsideWarnEl = el('div', 'lock-warn', warnings);
   const latchWarnEl = el('div', 'lock-warn', warnings);
   const launchWarnEl = el('div', 'launch-warn', warnings);
   const noteWarns = el('div', 'reticle-notes', warnings); // the timed ones: shields, a dome's first hit, a refusal
@@ -2124,6 +2132,7 @@ export function createHud(root) {
       setText(missileWarnEl, missileWarning(incoming));
       missileWarnEl.classList.toggle('urgent', incoming[0]?.urgent === true);
       setText(tractorWarnEl, tractorWarning(sim));
+      setText(broadsideWarnEl, broadsideWarning(sim));
       setText(latchWarnEl, p.alive ? latchWarning(sim) : '');
       setText(launchWarnEl, p.alive ? launchWarning(sim) : '');
       setText(fpsEl, `${Math.round(fps)} FPS`);

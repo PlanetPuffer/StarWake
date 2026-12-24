@@ -9,7 +9,8 @@ import { Quaternion, Vector3 } from 'three';
 import { hullPoint, toLocal } from './boss.js';
 import { mountOn, bossParts } from './bossparts.js';
 import { chaseBlasts, cutSection } from './capitalbreak.js';
-import { BROADSIDE_GUNS, VOLLEY_STAGGER, coreOf, finishingShots } from './capitalfight.js';
+import { FLANK_GUNS, VOLLEY_STAGGER, layLast } from './broadside.js';
+import { coreOf } from './capitalfight.js';
 import { MERIDIAN } from '../gen/capitalplan.js';
 import { HEART } from '../gen/hiveplan.js';
 import { ENGINE, TURRET } from './capitalraid.js';
@@ -32,8 +33,8 @@ export const FLASH_EVERY = 4, FLASH_GLOW = 1;
 /** …hurting and shoving (a jelly's numbers) anyone inside it this near its plane. */
 export const FLASH_DAMAGE = 12, FLASH_SHOVE = 35, FLASH_DEEP = 15;
 
-/** A battle's foe fires its last shells this long before the window closes, the first to land as it does, those on the couplings this far apart (s). */
-export const LAST_SHELLS = 3, STRIKE_GAP = 1;
+/** A battle's foe lays its last shells this long before the window closes (their lanes glow first: see broadside.js), the first to land as it does, those on the couplings this far apart (s). */
+export const LAST_SHELLS = 5, STRIKE_GAP = 1;
 
 /** The blasts that chase you out stop this far short of where you were as you finished it. */
 export const BLAST_TAIL = 40;
@@ -135,7 +136,7 @@ export function openFinisher(cap, world, { flown = true } = {}) {
     return down;
   };
   let knocked = engines(), bite = 0, was = null;
-  let strikes = null; // its foe's last shells once fired, the first to land first: `{ i (of `mounts`), pos, at (the window left as it lands) }`
+  let strikes = null; // its foe's last shells once laid, the first to land first: `{ i (of `mounts`), pos, at (the window left as it lands) }`
 
   /** Ring `i` tears loose: what stands on it blows, its solids leave the hull for a section sliding `back` along the ship. */
   function tear(i, back) {
@@ -188,13 +189,13 @@ export function openFinisher(cap, world, { flown = true } = {}) {
     emit({ type: 'capitalJumpOut', id: cap.id, design: cap.design, pos: cap.flight.position.clone() });
   }
 
-  /** Its foe's guns fire their last shells: one at each coupling still whole, bow to stern, or a broadside into its forge. */
+  /** Its foe's guns lay their last shells: one at each coupling still whole, bow to stern, or a broadside into its forge. */
   function fireLast() {
     strikes = kind === 'rings'
       ? mounts.flatMap(({ pos }, i) => (f.broken[i] ? [] : [{ i, pos }])).map((s, k) => ({ ...s, at: -k * STRIKE_GAP }))
-      : Array.from({ length: BROADSIDE_GUNS }, (_, k) => ({ i: 0, pos: mounts[0].pos, at: -k * VOLLEY_STAGGER }));
+      : Array.from({ length: FLANK_GUNS }, (_, k) => ({ i: 0, pos: mounts[0].pos, at: -k * VOLLEY_STAGGER }));
     const foe = sim.capitals.find((c) => c.id === core.foe);
-    if (foe) emit({ type: 'broadside', id: foe.id, target: cap.id, last: true, shots: finishingShots(foe, cap, strikes.map((s) => ({ pos: s.pos, at: core.left - s.at }))) });
+    if (foe) foe.volley = layLast(foe, cap, strikes.map((s) => ({ pos: s.pos, at: core.left - s.at })));
   }
 
   /** One of them, `s`, lands: its coupling's ring tears loose; the last of them ends it. */

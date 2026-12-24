@@ -8,7 +8,9 @@ import * as THREE from 'three';
 import { Quaternion, Vector3 } from 'three';
 import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 import { buildCapitalMesh, buildSectionMesh, createCapitals } from '../src/render/capital.js';
-import { CORE_GLOW, MAX_SHELLS, createCapitalFight } from '../src/render/capitalfight.js';
+import { CORE_GLOW, createCapitalFight } from '../src/render/capitalfight.js';
+import { MAX_LANES } from '../src/render/lanes.js';
+import { LANE_TIME } from '../src/sim/broadside.js';
 import { hullOf, shipHit } from '../src/sim/boss.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { BREAKUP_TIME, BROADSIDE_DAMAGE } from '../src/sim/capitalfight.js';
@@ -92,18 +94,23 @@ test("an exposed core's glow is bigger than the hub it sits in, so it shows past
 test('a broadside is a few shells crossing between them, a flash at each gun and a blast where each lands', () => {
   const { root, effects, fight, frame } = fightView();
   frame(CAPITAL_ARRIVAL);
-  frame(0.3); // both fire as this starts
-  assert.ok(fight.shellsInFlight > 0 && fight.shellsInFlight <= MAX_SHELLS, `${fight.shellsInFlight} shells drawn`);
+  frame(0.3); // both lay their lanes as this starts
+  assert.ok(fight.lanesLit >= 8 && fight.lanesLit <= MAX_LANES, `${fight.lanesLit} lanes lit`);
+  assert.ok(named(root, 'lanes').length === 1, 'in one draw');
+  assert.equal(fight.shellsInFlight, 0, 'no shell yet');
+  frame(LANE_TIME);
+  assert.ok(fight.shellsInFlight > 0 && fight.shellsInFlight <= MAX_LANES, `${fight.shellsInFlight} shells drawn`);
   assert.ok(named(root, 'shells').length === 1, 'in one draw');
   for (let i = 0; i < 40; i++) frame(0.1);
   assert.equal(fight.shellsInFlight, 0, 'all landed');
+  assert.equal(fight.lanesLit, 0, 'their lanes dark');
   assert.ok(effects.calls.pop.length >= 8, 'a flash at each gun of both broadsides');
   assert.ok(effects.calls.explosion.length >= 8, 'a blast where each shell landed');
 });
 
 test('an exposed core glows; once broken up the capital\'s mesh gives way to its sections, which go when the sim\'s do', () => {
   const { sim, a, root, fight, frame } = fightView();
-  frame(CAPITAL_ARRIVAL + 3);
+  frame(CAPITAL_ARRIVAL + LANE_TIME + 3);
   assert.ok(a.core);
   assert.equal(fight.coresGlowing, 1);
   frame(2);
