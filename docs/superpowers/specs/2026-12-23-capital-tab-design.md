@@ -311,3 +311,29 @@ side, `src/render/capitallook.js` what shows.
   edges of the Meridian's back, and along the Bastion's upper terraces.
 - **Broken**, what was built stays on the ship with its lights out and its engines cold, and is lit again as the part is fixed.
 - **The rival's capital** never shows any of it: that is PR 4.
+
+**Measured** (`fleetwar.mjs --levels`, sector 8, both navies, the same battles for each column; bays, engines and decks at two)
+
+| | As built | Fully improved | Limit |
+|---|---|---|---|
+| Average pilot wins, no orders | 61 of 96 (64%) | 61 of 96 (64%) | 42 to 62% |
+| Weak pilot wins, no orders | 42 of 96 (44%) | 41 of 96 (43%) | 20 to 40% |
+| Strong pilot wins, no orders | 48 of 48 | 48 of 48 | 60 to 80% |
+| Nobody flying, mean margin (Compact, Hegemony) | +0.046, −0.024 | +0.046, −0.021 | 0.1 |
+| Nobody flying, length | 6.3 to 7.4 min | 6.3 to 7.4 min | 6 to 9 min |
+| Nobody flying, every order | | four: +0.126, +0.114 | 0.25 |
+| …and three repairs of the hull | | +0.185, +0.172; 6.3 min at least | 0.25 (aim 0.20), 5.5 min |
+| Average pilot wins, the best orders | three: 85 of 96 (89%) | four: 86 of 96 (90%) | none set |
+| Weak pilot wins, the best orders | three: 59 of 96 (61%) | four: 60 of 96 (63%) | none set |
+
+- **The improvements make no battle easier**, as §4 has it; the average and weak pilots were over their limits before them.
+- **Orders do, on any ship.** The limits are held without orders. With three bought, an average pilot wins 81 to 85 of 96 as built, a weak
+  one 50 to 59, the veteran pilot being the best of them. That is older than this build, and was not measured before.
+- One of the strong pilot's 48 battles, improved, was still being fought, and won, at the tool's 12 minutes; as built they run to 11.5.
+- **The war's pace** (`tests/warpace.test.js`): with a full squadron 8.55 runs as built, 8.43 improved, never under 4. Battles won
+  90% of the time in place of 65%: 8.4 in place of 8.6. **Weak play** with a full squadron loses 8 wars of 30 as built, 6 improved,
+  and wins none; alone it loses 17 either way. How often mates are shot down is assumed there, not measured.
+- No draw call is added. The ship has 17 to 19% more triangles at high quality, 28 to 30% more at low.
+
+**Not checked**: the improved ship in motion, and its lights beside the bay you fly into, by a person; whether 5,000 and 10,000
+feel fair; what it costs a real graphics card; a real screen reader.

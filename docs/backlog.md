@@ -2157,3 +2157,11 @@ it), and add new deferred findings here in the PR that defers them.
 - With reduced motion asked for, the battle bars' blink when a part is lost, their broadside's change and the ion storm's
   crawl still run (`src/index.template.html`): for step 3, which redraws the top of the screen.
 - In a window much taller than it is wide (1200×1600) the fullest deck covers the radar. No screen the owner names is one.
+
+## The capital's improvements (`capital-tab-two`)
+
+- **Bought orders take a flying pilot far over the battle's limits**, on any ship: an average one wins 84 to 89% with three
+  (64% with none, the limit 62%), a weak one 52 to 61%. `tests/battlemodel.test.js` holds battles without orders only.
+- Bays improved twice sell three orders for under half of what the battle pays from sector 11, at the highest rank's discount
+  (0.41 at sector 16; `tests/battleorders.test.js`), against the hangar command design's §4.3.
+- An improved ship has 28 to 30% more triangles at low quality: its landing decks and gantries could be plainer there.
