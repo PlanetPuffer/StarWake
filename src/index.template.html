@@ -20,6 +20,8 @@
   --danger: #ff5547;
   --gate: #6ff3ff;
   --ally: #3d8bff; /* ALLY_COLOR in src/gen/palettes.js: the wing's glow, bolts, marks and roster */
+  --ally-word: #7cb2ff; /* the azure and the red lifted, for words: they read on black and over a hull */
+  --danger-word: #ff8074;
   --elite: #ffffff; /* an elite's badge in the Encounters: white, its strobes' colour, apart from the bosses' gold */
   --elite-dim: rgba(255, 255, 255, 0.6);
   --panel: rgba(6, 12, 22, 0.82);
@@ -73,9 +75,11 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .target-mark text { fill: var(--hull); }
 /* On a Bloom pilot's own ground: the nests in the ally's azure, the landing force in the enemy's red. */
 .hud-svg .target-mark.ours polygon { stroke: var(--ally); }
-.hud-svg .target-mark.ours text, .hud-svg .arrow-target.ours { fill: var(--ally); }
+.hud-svg .target-mark.ours text { fill: var(--ally-word); }
+.hud-svg .arrow-target.ours { fill: var(--ally); }
 .hud-svg .target-mark.foe polygon { stroke: var(--danger); }
-.hud-svg .target-mark.foe text, .hud-svg .arrow-target.foe { fill: var(--danger); }
+.hud-svg .target-mark.foe text { fill: var(--danger-word); }
+.hud-svg .arrow-target.foe { fill: var(--danger); }
 .hud-svg .target-mark.blink, .hud-svg .arrow-target.blink { animation: lock-blink 0.4s steps(2, jump-none) infinite; } /* a dome's generator, when its dome is first hit */
 /* The planet to descend to: an amber ring with the distance to its atmosphere in view, an amber edge arrow out of it;
    both at half strength, labelled shut, until the wave is down. */
@@ -86,10 +90,10 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
    bold and outlined (the dark stroke painted under the fill), so they read against a bright cloud or a capital's lights. */
 .hud-svg .arrow-ally { fill: var(--ally); opacity: 0.9; }
 .hud-svg .wing-mark polyline { fill: none; stroke: var(--ally); stroke-width: 1.5; }
-.hud-svg .wing-mark text { fill: var(--ally); }
+.hud-svg .wing-mark text { fill: var(--ally-word); }
 /* A downed mate's pod, for the rescue shuttle: a ring with a cross in it, their callsign and its distance. */
 .hud-svg .pod-mark path { fill: none; stroke: var(--ally); stroke-width: 1.5; }
-.hud-svg .pod-mark text { fill: var(--ally); }
+.hud-svg .pod-mark text { fill: var(--ally-word); }
 /* A distress call's freighter: an open azure box with its hull bar under it in view, an azure edge arrow out of it. */
 .hud-svg .freighter-mark path { fill: none; stroke: var(--ally); stroke-width: 1.5; }
 .hud-svg .freighter-track { fill: rgba(61, 139, 255, 0.18); }
@@ -97,8 +101,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 /* The objective ships' names and distances (see objectiveShips): bold and outlined as the names over ships are, azure for
    the convoy and the station (beside their edge arrows too), red for an intercept's courier, whose mark is a ring with
    four ticks and a larger edge arrow. HUD, not scene, so they read through a nebula. */
-.hud-svg .freighter-mark text, .hud-svg .courier-mark text, .hud-svg .objective-label { fill: var(--ally); }
-.hud-svg .courier-mark text, .hud-svg .objective-label.courier { fill: var(--danger); }
+.hud-svg .freighter-mark text, .hud-svg .courier-mark text, .hud-svg .objective-label { fill: var(--ally-word); }
+.hud-svg .courier-mark text, .hud-svg .objective-label.courier { fill: var(--danger-word); }
 .hud-svg .courier-mark circle, .hud-svg .courier-mark path { fill: none; stroke: var(--danger); stroke-width: 2.5; filter: drop-shadow(0 0 3px var(--danger)); }
 .hud-svg .arrow-courier { fill: var(--danger); stroke: var(--ink); stroke-width: 2; opacity: 1; filter: drop-shadow(0 0 3px var(--danger)); }
 .hud-svg .wing-mark.taken polyline { stroke: #00d0b0; } /* a rider holds it: the Bloom's mark colour (SIDE_MARKS.bloom) */
@@ -114,12 +118,12 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .dock-mark polyline { fill: none; stroke: var(--hull); stroke-width: 1.5; }
 .hud-svg .dock-mark text { fill: var(--hull); }
 .hud-svg .job-mark polygon { fill: none; stroke: var(--danger); stroke-width: 1.5; }
-.hud-svg .job-mark text { fill: var(--danger); }
+.hud-svg .job-mark text { fill: var(--danger-word); }
 .hud-svg .arrow-job { fill: none; stroke: var(--danger); stroke-width: 1.5; }
 .hud-svg .job-mark.ours polygon { stroke: var(--ally); }
-.hud-svg .job-mark.ours text { fill: var(--ally); }
+.hud-svg .job-mark.ours text { fill: var(--ally-word); }
 .hud-svg .wake-mark circle { fill: none; stroke: var(--danger); stroke-width: 1.5; stroke-dasharray: 4 3; }
-.hud-svg .wake-mark text { fill: var(--danger); }
+.hud-svg .wake-mark text { fill: var(--danger-word); }
 .hud-svg .ace-mark text { color: var(--danger); fill: currentColor; }
 .hud-svg .pilot-mark polygon { fill: none; stroke: var(--danger); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .hud-svg .pilot-mark text { color: var(--danger); fill: currentColor; }
@@ -226,7 +230,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .voice { box-sizing: border-box; width: 100%; padding: 3px 8px; border-left: 3px solid var(--ally); background: rgba(4, 12, 26, 0.82); font: 500 15px/1.35 var(--font-display); color: var(--ink); overflow-wrap: anywhere; }
 .voice.foe { border-left: 3px dashed var(--danger); background: rgba(34, 9, 14, 0.86); }
 .voice-mark, .voice-name, .voice-star { color: var(--mark); }
-.voice.friend .voice-mark, .voice.friend .voice-name { color: #7cb2ff; } /* the ally azure, lifted to read on the strip */
+.voice.friend .voice-mark, .voice.friend .voice-name { color: var(--ally-word); }
 .voice-name { font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .voice.friend.echo { border-left: 3px dotted var(--mark); font-style: italic; letter-spacing: 0.08em; }
 .voice.friend.echo .voice-mark, .voice.friend.echo .voice-name { color: var(--mark); }
@@ -249,7 +253,8 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .radar .blip.pinned { opacity: 0.45; }
 .radar .blip.hollow { fill: none; stroke: currentColor; stroke-width: 1.2; }
 .radar .radar-link { stroke: #5fd0ff; stroke-opacity: 0.4; stroke-width: 1.2; } /* a generator to its shield dome, in the dome's colour (render/domes.js DOME_COLOR) */
-.radar-legend { flex: none; overflow: visible; }
+/* Its key goes, by the same trick, where the fullest deck would reach it: 38.75em and 92px are half the deck, the radar and the key. */
+.radar-legend { flex: none; overflow: hidden; width: clamp(0px, (50vw - 38.75 * var(--em) - 92px) * 1000, 84px); }
 .radar-legend .legend-glyph { fill: currentColor; }
 .radar-legend text { fill: currentColor; font: 600 9px var(--font-mono); letter-spacing: 0.14em; }
 
@@ -356,8 +361,8 @@ body[data-mode="playing"] .lock-notice.show ~ .kit-notes { visibility: hidden; }
 body[data-mode="aboard"] .deck .use { display: none; }
 body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-width: 36em; margin-inline: auto; transform: none; }
 @media (max-width: 1150px) { body[data-mode="aboard"] .vitals { grid-template-columns: 1fr; } }
-/* A narrow window: the tiles drop their words and the radar its key. */
-@media (max-width: 1100px) { .tile { grid-template-rows: 1.45em 2.2em; height: 4.4em; } .tile-name, .radar-legend { display: none; } }
+/* A narrow window: the tiles drop their words. */
+@media (max-width: 1100px) { .tile { grid-template-rows: 1.45em 2.2em; height: 4.4em; } .tile-name { display: none; } }
 
 /* Status, top left: the sector and its wave. Top right: the score, the combo and its draining bar, FPS. */
 /* The boss health bar, top centre: the hull in danger red under a thin shield line, the phase marks cut across it;
@@ -453,7 +458,7 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
    filled red; steady, but for a missile in its last second. A long one takes a line of its own. */
 .warnings { position: absolute; left: 50%; top: calc(50% + 2.1 * var(--em)); transform: translateX(-50%); display: grid; justify-items: center; gap: 0.4em; width: max-content; max-width: min(34em, 94vw); font-size: var(--em); pointer-events: none; }
 .warn-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4em; }
-.warn { padding: 0.15em 0.6em; border-radius: 0.15em; background: var(--plate); box-shadow: inset 0 0 0 2px var(--danger); font: 700 1em/1.35 var(--font-mono); letter-spacing: 0.04em; color: #ff8074; white-space: nowrap; }
+.warn { padding: 0.15em 0.6em; border-radius: 0.15em; background: var(--plate); box-shadow: inset 0 0 0 2px var(--danger); font: 700 1em/1.35 var(--font-mono); letter-spacing: 0.04em; color: var(--danger-word); white-space: nowrap; }
 .warn.flying { background: var(--danger); box-shadow: none; color: #12060a; }
 .warn.calm { box-shadow: none; color: var(--ink); }
 .warn.urgent { box-shadow: 0 0 0 2px var(--ink); animation: lock-blink 0.36s steps(2, jump-none) infinite; }

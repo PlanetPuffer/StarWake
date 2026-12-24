@@ -1,5 +1,5 @@
 // The flight deck fits its window (the HUD design §2): measured in Chrome, from the game's own deck, radar, cards and
-// styles, at five sizes with the fullest kit, with a wing out and without, under the longest radio line. Skipped
+// styles, at six sizes with the fullest kit, with a wing out and without, under the longest radio line. Skipped
 // where there is no Chrome.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,18 +17,19 @@ const ENTRY = `
   export { createDeck } from './src/ui/deck.js';
   export { rosterCard } from './src/ui/hud.js';
   export { createRadar } from './src/ui/radar.js';
+  export { createBlips } from './src/ui/radarmodel.js';
   export { createSecondary } from './src/sim/weapons.js';
   export { createModule } from './src/sim/modules.js';
   export { createAbility } from './src/sim/abilities.js';
   export { defaultBindings, rebind, setBindings } from './src/input/bindings.js';
 `;
-/** The three the design names, and two where the fullest deck reaches under the comms. */
-const SIZES = [[1280, 720], [1728, 1117], [2560, 1440], [1280, 1024], [1600, 1200]];
+/** The three the design names, and three where the fullest deck reaches under the comms. */
+const SIZES = [[1280, 720], [1728, 1117], [2560, 1440], [1280, 1024], [1600, 1200], [1120, 720]];
 const LINE = 'HAWSER Keep your heading, Wayfarer, and count your missiles: the next pass takes your shield off and the one after takes the rest.';
 
 const meets = (a, b) => a.x < b.x + b.w - 0.5 && a.x + a.w > b.x + 0.5 && a.y < b.y + b.h - 0.5 && a.y + a.h > b.y + 0.5;
 
-test('the fullest deck is inside the window and clear of the left column and its own line, at five sizes', { skip: !chrome && 'no Chrome here' }, async () => {
+test('the fullest deck is inside the window and clear of the left column and its own line, at six sizes', { skip: !chrome && 'no Chrome here' }, async () => {
   const { outputFiles: [{ text }] } = await build({
     stdin: { contents: ENTRY, resolveDir: fileURLToPath(new URL('..', import.meta.url)) }, bundle: true, format: 'iife', globalName: 'Game', write: false,
   });
@@ -54,7 +55,7 @@ test('the fullest deck is inside the window and clear of the left column and its
         for (const [action, code] of [['module1', 'Space'], ['useConsumable', 'PageDown'], ['secondary1', 'Numpad0']]) keys = G.rebind(keys, action, code).bindings ?? keys;
         G.setBindings(keys);
         const column = el('left-column', hud);
-        G.createRadar(column);
+        G.createRadar(column).update(G.createBlips(), 0, 31, 'compact'); // its key at its fullest
         const log = el('log', column);
         el('log-news', log).append(el('news', log, 'HAWSER ARRIVES · THE NEMESIS OF THE ASTEROID BELT · VETERAN · SQUADRON OF 4'));
         el('log-voices', log).append(el('voice foe', log, line));
@@ -93,6 +94,7 @@ test('the fullest deck is inside the window and clear of the left column and its
         };
       }, { wing, line: LINE });
       assert.equal(got.parts.filter((p) => p.name.startsWith('tile')).length, 8, at);
+      if (width === 1280 && height === 720) assert.ok(got.column.some((c) => c.name.startsWith('radar-legend') && c.w > 0 && c.h > 0), 'the radar keeps its key');
       for (const p of [got.deck, ...got.parts, ...got.line]) assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= width + 0.5 && p.y + p.h <= height + 0.5, `${p.name} is inside the window: ${at}`);
       for (const c of got.column) for (const p of [got.deck, ...got.line]) assert.ok(!meets(c, p), `${c.name} is clear of ${p.name}: ${at} ${JSON.stringify([c, p])}`);
       for (const p of got.line) assert.ok(p.y + p.h <= got.deck.y + 0.5, `the line over the deck is clear of it: ${at} ${JSON.stringify([p, got.deck])}`);
