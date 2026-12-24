@@ -72,7 +72,7 @@ float noise3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
     mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }
 void main() {
   // Broken: only what stands between uKeep's two torn edges (z) is of this piece.
-  float ragged = (noise3(vAt * 0.09) - 0.5) * 26.0 + (floor(noise3(vAt * vec3(0.3, 0.3, 0.05)) * 5.0) - 2.0) * 3.4;
+  float ragged = (noise3(vAt * 0.09) - 0.5) * 26.0 + (floor(noise3(vAt * vec3(0.3, 0.3, 0.05)) * 5.0) - 2.0) * 1.8;
   float tear = min(vAt.z + ragged - uKeep.x, uKeep.y - vAt.z - ragged);
   if (tear < 0.0) discard;`;
 
@@ -95,12 +95,12 @@ function patch(shader) {
         near += (rough - 0.5) * 16.0;
         burnt = max(1.0 - smoothstep(-2.0, 14.0, near), 1.0 - smoothstep(0.0, 26.0, tear + (rough - 0.5) * 20.0));
         bare = 1.0 - smoothstep(-5.0, -4.0, near);
-        torn = 1.0 - smoothstep(0.0, 2.2, tear);
+        torn = 1.0 - smoothstep(0.0, 1.5, tear);
         paint = mix(paint, vec3(0.016, 0.014, 0.013), 0.9 * burnt);
         vec3 rib = abs(fract(vAt * vec3(0.12, 0.12, 0.09)) - 0.5);
         float frame = smoothstep(0.38, 0.41, max(rib.y, rib.z));
         paint = mix(paint, mix(vec3(0.006), vec3(0.13, 0.12, 0.115), frame), bare);
-        ember = max((1.0 - smoothstep(0.0, 1.1, abs(near + 4.4))) * smoothstep(0.42, 0.7, noise3(vAt * 0.4)), torn * smoothstep(0.3, 0.7, noise3(vAt * 0.35 + 3.0)));
+        ember = max((1.0 - smoothstep(0.0, 1.1, abs(near + 4.4))) * smoothstep(0.52, 0.78, noise3(vAt * 0.4)), torn * smoothstep(0.5, 0.8, noise3(vAt * 0.35 + 3.0)));
         ember += 0.35 * bare * (1.0 - frame) * smoothstep(0.55, 0.8, noise3(vAt * 0.12 + vec3(0.0, 0.0, uTime * 0.3)));
       }
       if (!gl_FrontFacing && uKeep.x > -900.0 || !gl_FrontFacing && uKeep.y < 900.0) paint = vec3(0.02, 0.018, 0.017) * (0.5 + noise3(vAt * 0.2));
@@ -110,7 +110,7 @@ function patch(shader) {
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vFinish.y, 0.6, worn * (1.0 - burnt));')
     .replace('#include <emissivemap_fragment>', `
       float facing = saturate(dot(normal, normalize(vViewPosition)));
-      totalEmissiveRadiance += vec3(1.5, 0.42, 0.06) * ember * (0.75 + 0.25 * sin(uTime * 3.0 + vAt.x * 0.2));
+      totalEmissiveRadiance += vec3(1.05, 0.27, 0.035) * ember * (0.75 + 0.25 * sin(uTime * 3.0 + vAt.x * 0.2));
       if (vGlow > 2.5) totalEmissiveRadiance += vColor * uWindow;
       else if (vGlow > 1.5) totalEmissiveRadiance += vColor * uLamp;
       else if (vGlow > 0.5) totalEmissiveRadiance += mix(vColor, vec3(1.0), 0.5 * vLit * vLit) * (0.04 + 0.96 * vLit * vLit) * uFire;

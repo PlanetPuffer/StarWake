@@ -85,8 +85,8 @@ export function trawlerA() {
   const tips = [], heels = [];
   for (const [sx, sy, reach] of [[1, 1, 1], [-1, 1, 0.9], [1, -1, 0.92], [-1, -1, 1]]) {
     const heel = [sx * 33, sy * 25, -48], elbow = [sx * 96 * reach, sy * 66 * reach, -52], tip = [sx * 118 * reach, sy * 80 * reach, -118 * reach];
-    girder(k, heel, elbow, 15, 10, 7, PAINT.frame, 3);
-    girder(k, elbow, tip, 10, 5, 6, PAINT.frame, 2.6);
+    girder(k, heel, elbow, 18, 13, 7, PAINT.frame, 3.6);
+    girder(k, elbow, tip, 13, 7, 6, PAINT.frame, 3.2);
     add('old', box([15, 13, 16], elbow, PAINT.hullDark, [0, 0, sx * sy * 0.6]), box([9, 8, 11], tip, PAINT.gun));
     add('old', box([20, 17, 26], heel, PAINT.hullDark, [0, 0, sx * sy * 0.62]));
     // The winch, seated in the heel, its lit brake turned out: what a line runs back to, and what to shoot.
@@ -131,7 +131,7 @@ export function trawlerB() {
   }
   for (const s of [1, -1]) { // its jaws
     const x0 = s > 0 ? 56 : -52;
-    add('grown', beam([[x0 - s * 10, 0, -96], [x0 + s * 8, 0, -140], [x0 - s * 4, 0, -176], [x0 - s * 32, 0, -196]], (t) => 24 * (1 - 0.75 * t), 13, PAINT.root, PAINT.lip, { side: [0, 1, 0], n: 9 }));
+    add('grown', beam([[x0 - s * 10, 0, -96], [x0 + s * 8, 0, -140], [x0 - s * 4, 0, -176], [x0 - s * 32, 0, -196]], (t) => 24 * (1 - 0.93 * t), 13, PAINT.root, PAINT.lip, { side: [0, 1, 0], n: 9 }));
     const h = s > 0 ? S : P;
     add('grown', carapace(h, { z0: -100, z1: 116, rows: 7, count: 5, arc: s > 0 ? [0.4, 0.68] : [0.32, 0.6], ...GROWN, lift: 5 }));
     for (const [a, b] of [[-70, -40], [20, 60]]) add('lights', cable(h.line(a, b, s > 0 ? 0.27 : 0.73, 5, 14), 1.8, 1, lit(0.5), 4, 2));

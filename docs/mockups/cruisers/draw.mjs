@@ -29,6 +29,7 @@ export async function open({ side = 'compact', width = 1280, height = 720, seed 
   });
   await context.addInitScript(seededRandomSource(seed));
   const p = await context.newPage();
+  p.on('console', (m) => { if (m.type() === 'log' && process.env.SAY) console.log(m.text()); });
   p.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await p.goto(ADDRESS, { waitUntil: 'load' });
   await p.waitForFunction(() => window.starwake?.sim, null, { timeout: 20000 });

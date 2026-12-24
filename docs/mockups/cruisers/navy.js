@@ -69,9 +69,9 @@ const round = (n, f, turn = 0) => { for (let i = 0; i < n; i++) f(turn + (i / n)
 
 /** A: a tall-stemmed ivory hull that carries a great crescent across its foreparts, tips swept ahead, a lamp gun at every joint of it. */
 export function vigilA(k) {
-  const H = k.hull([[-14.6, 0.34, 1.0, 1.5], [-13.4, 0.62, 1.12, 1.6], [-9, 1.3, 1.35, 1.7], [-3, 1.85, 1.5, 1.75], [4, 2.05, 1.6, 1.8], [10, 1.95, 1.5, 1.65], [13.2, 1.7, 1.25, 1.4]], {
-    section: 'fold', smooth: true, cuts: [-14.2, -9.6, -9.1, 11, 11.4], ends: ['accent', 'dark'],
-    paint: (z, s) => (z < -14.2 || (z > -9.6 && z < -9.1) || (z > 11 && z < 11.4) ? 'accent' : Math.abs(s) > 3 && Math.abs(s) < 4 ? 'patch' : 'body'),
+  const H = k.hull([[-18.0, 0.05, 0.04, 0.12, 0, -0.55], [-15.8, 0.34, 0.5, 0.75, 0, -0.35], [-13.0, 0.74, 1.05, 1.45, 0, -0.1], [-9, 1.3, 1.35, 1.7, 0, 0], [-3, 1.85, 1.5, 1.75, 0, 0], [4, 2.05, 1.6, 1.8, 0, 0], [10, 1.95, 1.5, 1.65, 0, 0], [13.2, 1.7, 1.25, 1.4, 0, 0]], {
+    section: 'fold', smooth: true, cuts: [-15.7, -9.6, -9.1, 11, 11.4], ends: ['accent', 'dark'],
+    paint: (z, s) => (z < -15.7 || (z > -9.6 && z < -9.1) || (z > 11 && z < 11.4) ? 'accent' : Math.abs(s) > 3 && Math.abs(s) < 4 ? 'patch' : 'body'),
   });
   armour(k, H, [-13.6, -9.8], 3, [1.15, 2.9], { rise: 0.07, slant: 0.2 });
   armour(k, H, [-13.6, -9.8], 3, [3.1, 4.8], { rise: 0.07, slant: -0.2 });
@@ -135,43 +135,55 @@ function arcAt(keys, x, g) {
   return [y, mid - half, mid + half, th * g];
 }
 
-/** B: a tall ship, a blade on edge, sails over and under it, a caged lamp burning in its prow. */
+/** B: a long slim keel, two tall raked masts over and under it, a caged lamp burning in its prow. */
 export function vigilB(k) {
-  const H = k.hull([[-9.4, 0.7, 1.0, 1.2], [-7, 1.15, 1.9, 2.3], [-1, 1.5, 2.9, 3.5], [5, 1.45, 2.7, 3.3], [10, 1.15, 1.9, 2.3], [13, 0.85, 1.4, 1.7]], {
-    section: 'fold', smooth: true, cuts: [-3.4, -2.7], ends: ['dark', 'dark'], paint: (z, s) => (z > -3.4 && z < -2.7 ? 'accent' : 'body'),
+  const H = k.hull([[-9.4, 0.62, 0.7, 0.8], [-7, 0.95, 1.15, 1.35], [-1, 1.25, 1.6, 1.9], [6, 1.3, 1.6, 1.9], [12, 1.1, 1.3, 1.5], [15.4, 0.9, 1.0, 1.2]], {
+    section: 'fold', smooth: true, cuts: [-3.4, -2.9, 12.4, 12.8], ends: ['dark', 'dark'], paint: (z, s) => ((z > -3.4 && z < -2.9) || (z > 12.4 && z < 12.8) ? 'accent' : Math.abs(s) > 3 && Math.abs(s) < 4 ? 'patch' : 'body'),
   });
-  armour(k, H, [-8, 12], 8, [2.08, 2.92], { rise: 0.08, slant: 0.16 });
-  armour(k, H, [-8, 12], 7, [3.08, 3.92], { rise: 0.08, slant: -0.16, paint: (i) => (i % 3 === 1 ? 'patch' : 'body') });
-  armour(k, H, [-6.6, 11], 6, [1.1, 1.9], { rise: 0.06 });
-  armour(k, H, [-6.6, 11], 6, [4.1, 4.9], { rise: 0.06, paint: 'patch' });
-  windows(k, H, -6, 11, 3.0, { tall: 0.05, gap: 0.3, on: 0.5 });
-  windows(k, H, -4, 9, 2.0, { tall: 0.05, gap: 0.32, on: 0.35, salt: 3 });
+  armour(k, H, [-8.4, 12.2], 12, [2.3, 2.92], { rise: 0.09, slant: 0.12 });
+  armour(k, H, [-8.4, 12.2], 10, [1.15, 1.95], { rise: 0.07, slant: -0.1, paint: (i) => (i % 4 === 1 ? 'patch' : 'body') });
+  armour(k, H, [-8.4, 12.2], 11, [3.1, 3.88], { rise: 0.08 });
+  armour(k, H, [-8.4, 12.2], 8, [4.1, 4.9], { rise: 0.06, paint: 'patch' });
+  for (const [s, on, salt] of [[2.1, 0.5, 1], [2.22, 0.35, 4], [3.02, 0.45, 8]]) windows(k, H, -7.4, 12, s, { tall: 0.035, gap: 0.19, on, salt });
   // The lamp in its cage: six ribs from the prow that meet ahead of it.
-  const at = (a, r, z) => [Math.sin(a) * r, -0.1 + Math.cos(a) * r * 1.2, z];
+  const at = (a, r, z) => [Math.sin(a) * r, -0.1 + Math.cos(a) * r * 1.1, z];
   round(6, (a) => {
-    k.rod(at(a, 1.05, -9.0), at(a, 2.0, -11.4), 0.2, { r1: 0.17, seg: 8, paint: 'body' });
-    k.rod(at(a, 2.0, -11.4), at(a, 1.75, -13.6), 0.17, { r1: 0.14, seg: 8, paint: 'body' });
-    k.rod(at(a, 1.75, -13.6), at(a, 0.42, -15.6), 0.14, { r1: 0.08, seg: 8, paint: 'accent' });
+    k.rod(at(a, 0.72, -9.0), at(a, 1.35, -11.2), 0.15, { r1: 0.13, seg: 8, paint: 'body' });
+    k.rod(at(a, 1.35, -11.2), at(a, 1.15, -13.2), 0.13, { r1: 0.1, seg: 8, paint: 'body' });
+    k.rod(at(a, 1.15, -13.2), at(a, 0.2, -15.6), 0.1, { r1: 0.06, seg: 8, paint: 'accent' });
   }, Math.PI / 6);
-  k.drum([0, -0.1], [[-15.9, 0.02, 0.02, 'accent'], [-15.4, 0.55, 0.62, 'accent'], [-15.1, 0.5, 0.56, 'dark'], [-15.1, 0.01, 0.01, 'dark']].reverse().reverse(), { seg: 14, both: false });
-  const ball = Array.from({ length: 11 }, (_, i) => { const t = (Math.PI * i) / 10; return [-11.9 - 1.25 * Math.cos(t), 1.12 * Math.sin(t) + 0.001, 1.25 * Math.sin(t) + 0.001, i > 2 && i < 6 ? 'lamp' : 'glass']; });
+  for (const [z, r] of [[-11.2, 1.35], [-13.2, 1.15]]) k.drum([0, -0.1], [[z - 0.1, r - 0.06, (r - 0.06) * 1.1, 'metal'], [z - 0.1, r + 0.08, (r + 0.08) * 1.1, 'metal'], [z + 0.1, r + 0.08, (r + 0.08) * 1.1, 'metal'], [z + 0.1, r - 0.06, (r - 0.06) * 1.1, 'metal']], { seg: 24, both: false });
+  const ball = Array.from({ length: 11 }, (_, i) => { const t = (Math.PI * i) / 10; return [-11.8 - 0.8 * Math.cos(t), 0.74 * Math.sin(t) + 0.001, 0.8 * Math.sin(t) + 0.001, i === 4 || i === 5 ? 'lamp' : 'glass']; });
   k.drum([0, -0.1], ball, { seg: 22, both: false });
-  k.drum([0, -0.1], [[-11.2, 0.5, 0.5, 'metal'], [-9.2, 0.7, 0.8, 'dark']], { seg: 14, both: false });
-  // Sails: a tall one over, a deep one under, two short ones out to the sides.
-  const sail = (h, out) => [[0, -2.6], [h * 0.55, out * 0.35 - 0.6], [h, out], [h * 0.97, out + 1.9], [h * 0.4, 4.4], [0, 5]];
-  k.fin(sail(7.6, 3.4), 0.5, [0, 2.3, 1.6], 0, { paint: 'body', both: false });
-  k.fin(sail(6.2, 3.2), 0.5, [0, -2.8, 2.4], Math.PI, { paint: 'body', both: false });
-  k.fin([[0, -2.0], [3.2, 1.8], [3.3, 3.2], [0, 3.4]], 0.36, [1.2, 0, 5.4], Math.PI / 2, { paint: 'body' });
-  for (const [y, z, l, dir] of [[4.2, 3.0, 4.6, 1], [6.2, 4.2, 3.8, 1], [8.1, 5.0, 3.0, 1], [-4.5, 3.6, 4.4, -1], [-6.6, 4.8, 3.6, -1]]) k.box([0.72, 0.2, l], [0, y, z], { paint: 'accent', both: false, nose: [0.4, 1] });
-  for (const [y, z] of [[9.9, 6.2], [-9.0, 6.6]]) k.box([0.6, 0.5, 2.6], [0, y, z], { paint: 'dark', both: false, nose: [0.4, 0.6] });
-  k.detail(() => { for (const [y, z] of [[3.3, 1.6], [5.2, 3.2], [7.2, 4.4], [-3.9, 2.2], [-5.6, 3.6]]) for (let i = 0; i < 7; i++) if (hash(i, y) > 0.4) k.box([0.54, 0.11, 0.18], [0, y, z + i * 0.42], { paint: 'vein', both: false, cut: 0 }); });
-  // Lamp guns at the sails' feet and on the flanks.
-  for (const s of [1, -1]) k.place([0, 0, 0], 1, () => {});
-  lampGun(k, [0, 2.6, -3.9], 0.62, 1, { aim: [0, 0.3] });
-  lampGun(k, [0, -3.1, -3.7], 0.62, -1, { aim: [0, 0.3] });
-  for (const s of [1, -1]) { k.box([1.5, 0.5, 2.6], [s * 1.9, 0, -1.4], { paint: 'patch', both: false, nose: [0.7, 0.5], tail: [0.7, 0.5] }); lampGun(k, [s * 2.3, 0.2, -1.6], 0.55, 1, { aim: [-s * 0.7, 0.2] }); lampGun(k, [s * 2.3, -0.2, -1.6], 0.55, -1, { aim: [s * 0.7, 0.2] }); }
-  for (const y of [1.0, -1.25]) k.bell([0, y, 14.4], 0.72, 0.9, { both: false });
-  k.bell([1.35, -0.1, 13.4], 0.5, 0.5, { both: true });
+  k.drum([0, -0.1], [[-11.3, 0.36, 0.36, 'metal'], [-9.2, 0.55, 0.6, 'dark']], { seg: 14, both: false });
+  // Masts: tall, raked aft, stepped as they rise, a finder at the head of each.
+  const mast = (up, foot, h, z) => {
+    let y = foot;
+    for (const [i, [half, chord, tall]] of [[0.5, 3.2, 0.42], [0.36, 2.3, 0.33], [0.22, 1.5, 0.25]].entries()) {
+      const rise = h * tall, lean = rise * 0.42;
+      k.fin([[0, z - chord], [rise, z - chord * 0.72 + lean], [rise, z + chord * 0.5 + lean], [0, z + chord * 0.6]], half * 2, [0, up * y, 0], up > 0 ? 0 : Math.PI, { paint: i === 1 ? 'patch' : 'body', both: false });
+      k.box([half * 2.5, 0.14, chord * 1.5], [0, up * (y + rise), z + lean], { paint: i ? 'accent' : 'body', both: false, nose: [0.5, 1] });
+      k.detail(() => { for (let j = 0; j < 9; j++) if (hash(j, i + up) > 0.4) k.box([half * 2.06, 0.05, 0.09], [0, up * (y + rise * 0.55), z - chord * 0.55 + lean * 0.5 + j * chord * 0.11], { paint: 'vein', both: false, cut: 0 }); });
+      y += rise; z += lean;
+    }
+    k.box([1.5, 0.12, 0.3], [0, up * (y + 0.3), z], { paint: 'metal', both: false });
+    k.rod([0, up * y, z], [0, up * (y + 1.7), z + 0.6], 0.06, { r1: 0.02, paint: 'metal' });
+  };
+  mast(1, 1.4, 6.4, 3.2);
+  mast(-1, 1.7, 5.4, 3.8);
+  // A low deckhouse at the mast's foot, the bridge ahead of it.
+  const D = k.hull([[-2.6, 0.5, 0.2, 0.4, 0, 1.75], [-1.6, 0.8, 0.45, 0.4, 0, 1.75], [7.4, 0.8, 0.45, 0.4, 0, 1.75], [8.6, 0.6, 0.25, 0.4, 0, 1.75]], { section: 'belt', paint: 'body' });
+  windows(k, D, -1.4, 7.4, 2.35, { tall: 0.2, gap: 0.2, on: 0.45, salt: 6 });
+  k.box([1.1, 0.14, 0.7], [0, 2.3, -1.3], { paint: 'glass', both: false, nose: [0.75, 1], cut: 0.03 });
+  // Lamp guns: two over the back, two under, one out on each flank.
+  lampGun(k, [0, 1.55, -4.6], 0.55, 1, { aim: [0, 0.3] });
+  lampGun(k, [0, 1.6, 10.4], 0.5, 1, { aim: [0.4, 0.3] });
+  lampGun(k, [0, -1.85, -4.4], 0.55, -1, { aim: [0, 0.3] });
+  lampGun(k, [0, -1.75, 10.2], 0.5, -1, { aim: [0.4, 0.3] });
+  for (const s of [1, -1]) { k.box([1.5, 0.4, 2.4], [s * 1.7, 0, 1.4], { paint: 'patch', both: false, nose: [0.7, 0.5], tail: [0.7, 0.5] }); lampGun(k, [s * 2.0, 0.16, 1.2], 0.46, 1, { aim: [-s * 0.7, 0.2] }); }
+  fittings(k, [0.2, 0.6], (x, z) => H.at(z, 0.5, 0)[1], [-8.4, -5.4], 9, 5);
+  k.box([2.5, 2.5, 0.9], [0, -0.1, 15.4], { paint: 'dark', both: false });
+  for (const y of [0.55, -0.75]) k.bell([0.62, y, 16.3], 0.42, 0.42, { both: true });
 }
 
 // --- The Hegemony's ------------------------------------------------------------------------------------------------
