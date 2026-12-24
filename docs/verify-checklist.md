@@ -467,6 +467,10 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 ## Sector environments
 
+- [ ] Close calls (close-calls): boost past a big rock or along a capital ship, a few units off. Is the whoosh loud enough
+  over the engine, on the right side, and is the view's small roll felt but not noticed while aiming? With wingmen and
+  raiders about, do the whooshes from passing ships come too often?
+
 - [ ] Pilots and a star's heat (Tab+N to a corona; fly along the edge of the star's heat with enemies on you, then
       with a squadron): enemies and your wing turn off the heat rather than chase you through it, at most grazing it,
       and none burns up in it; one turned back at the arena's edge beyond the star goes round the heat, and so does
