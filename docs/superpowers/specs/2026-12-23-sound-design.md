@@ -240,12 +240,12 @@ keeps when any of it exists and runs, the band and the held sounds. The page pla
 - **A third fault, fixed**: turning the sound on in a menu left the audio running there until the next pause.
 
 **Measured**
-- The audio thread, the same battle rendered off line: 27 ms for each second, against 23 before the mix. `--budget` holds it to 3.5
+- The audio thread, the same battle rendered off line: 28 ms for each second, against 24 before the mix. `--budget` holds it to 3.5
   times a fixed load that costs what the old battle did, so later PRs have the room §7 gave them.
-- `npm run heat -- --sound`, a fleet battle, 15 pairs of readings: the page's process 338 ms a second against 328, each reading
-  50 either way, all at 60 frames. In two earlier runs of 6 rounds one of the new build's drew fewer frames; none of these 30 did.
+- `npm run heat -- --sound`, a fleet battle, 21 pairs of readings: the page's process 357 ms a second against 345, each reading
+  50 either way, all at 60 frames. In two earlier runs of 6 rounds one of the new build's drew fewer frames; none of these 42 did.
   The dock (the least of 6): 22 against 24.
-- The same dogfight and fleet battle flown in both builds (`soundrecord.mjs`): loudness within 0.3 dB, peaks −8.7 and −8.2 dBFS.
+- The same dogfight and fleet battle flown in both builds (`soundrecord.mjs`): loudness within 0.2 dB, peaks −8.9 and −8 dBFS.
 - `soundcheck --live`: no context made while the sound is off; asleep paused, on a hidden tab, and 2 s after a slider's sound.
 
 **Not**: heard by anyone; Safari, Firefox or Edge; headphones or speakers.
