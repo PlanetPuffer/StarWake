@@ -98,7 +98,7 @@ import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
 import { sectionDrift } from './capitalbreak.js';
 import {
-  APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, HIVE_FOLLOWER, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf,
+  APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, HIVE_FOLLOWER, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf, works,
   shielded,
 } from './capitalraid.js';
 import { FORGE, isFinisherPart, openFinisher } from './finisher.js';
@@ -131,6 +131,7 @@ import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './ra
 import { createOnAir } from './voices/onair.js';
 import { NO_AID, createAid } from './aid.js';
 import { answeredRoom, createOrders, extraShips, liftControls } from './bayorders.js';
+import { createRepairs } from './battlerepairs.js';
 import { createRescue } from './rescue.js';
 import { NO_PARLEY, createParley, yoursToAnswer } from './parley.js';
 import { DRONE, PACK_SOURCE, createPack, createPackState } from './pack.js';
@@ -160,7 +161,7 @@ export const EVENT_TYPES = [
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
-  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
+  'snipe', 'bossWarning', 'bossArrive', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'finisherOpen', 'ringTorn', 'ringFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'shardsFusing', 'bossFuse', 'wellSurge', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'birth', 'clutch', 'acid', 'acidStream', 'sacTell', 'sacBurst',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
@@ -599,6 +600,7 @@ const _w = new Vector3();
 const _n = new Vector3();
 const _g = new Vector3();
 const _near = [];
+const _own = new Vector3(); // pushOutOfHull's: the ship in its host's frame
 const _lo = new Vector3();
 const _hi = new Vector3();
 const _home = new Vector3();
@@ -886,6 +888,34 @@ export function createSim({
       taken: null,
       flying: null, // how whoever flies it flies: a rival's, a mate's or a bounty ace's (see wing.js createFlying)
       stolen: null, // a Reaver's stolen turret's kind of damage (see addEnemy and stepStrips); null: its side's (fireKind)
+      // What only some ships are given, later: each named here, undefined till then, so that they are all laid out alike.
+      // The step reads a few fields of a hundred ships of every kind many times over, and an engine reads them several
+      // times faster off one layout than off many (tests/shipshape.test.js). A new field goes in this list, unless only a
+      // ship there is one of has it (you, a sector's boss, its freighter, a station): from 128 fields here V8 no longer
+      // shares the layout, and it is all undone.
+      // An enemy's, as it is spawned:
+      wave: undefined, place: undefined, slot: undefined, parent: undefined, hidden: undefined, woken: undefined,
+      scrambled: undefined, raid: undefined, finaleLead: undefined, erratic: undefined, haunt: undefined,
+      up: undefined, relay: undefined, counts: undefined,
+      // Its make:
+      look: undefined, draws: undefined, elite: undefined, kit: undefined, fusion: undefined, sockets: undefined,
+      spec: undefined, shipId: undefined, built: undefined, gun: undefined, bolted: undefined, trail: undefined,
+      aegis: undefined, burn: undefined,
+      // A host's:
+      parts: undefined, phase: undefined, debris: undefined,
+      // A fleet's and a bay's:
+      carrier: undefined, berth: undefined, dock: undefined, task: undefined, post: undefined, bomber: undefined,
+      bought: undefined, lift: undefined, order: undefined, stayOut: undefined,
+      // A capital's part's:
+      burnt: undefined, growing: undefined, mending: undefined,
+      // A husk's:
+      claim: undefined,
+      // Whoever flies it:
+      pilot: undefined, mate: undefined, mind: undefined, turn: undefined, job: undefined, called: undefined,
+      callsign: undefined, temper: undefined, beacon: undefined, wing: undefined, brood: undefined, spore: undefined,
+      leaving: undefined, escaped: undefined, ace: undefined, nature: undefined, terms: undefined,
+      holdUntil: undefined, asked: undefined, arrivedAt: undefined, rally: undefined, rallyAt: undefined,
+      attacker: undefined, attackedAt: undefined, keeps: undefined, quarry: undefined, screenT: undefined, escorts: undefined,
     };
   }
 
@@ -992,6 +1022,7 @@ export function createSim({
   // fleet's ships still to warp out, each `{ ship, at }`), or null.
   let battle = null;
   let orders = null; // what you send out from your capital's bay (see bayorders.js)
+  let repairs = null; // what its crews mend of it in a fleet battle (see battlerepairs.js)
   let roomGrown = 0; // what the ships you bought have added to the field (see answerWing)
   let answeredMates = flying; // the named mates the sector is sized for: your squadron's here, and a pilot hired (see answerWing)
   const battleRng = createRng(seed).fork('battle fleets'); // the fleets' looks, so a battle shifts no other draw
@@ -1307,9 +1338,17 @@ export function createSim({
     send(id, way, price, who) {
       return orders?.send(id, way, price, who) ?? false;
     },
-    /** What was paid for orders still inside your capital, owed back if the run ends now (see bayorders.js). */
+    /** What was paid for orders still inside your capital and repairs not done, owed back if the run ends now (see bayorders.js and battlerepairs.js). */
     ordersOwed() {
-      return orders?.owed() ?? 0;
+      return (orders?.owed() ?? 0) + (repairs?.owed() ?? 0);
+    },
+    /** What of your capital may be repaired from the bay (see battlerepairs.js), or null. */
+    repairStatus() {
+      return repairs?.status() ?? null;
+    },
+    /** Your capital's crews start on repair `id`, `price` paid (see battlerepairs.js): whether they did. */
+    mend(id, price) {
+      return repairs?.begin(id, price) ?? false;
     },
     /** Send the rescue shuttle for the pod of ship `id`, `price` paid (see rescue.js): whether it was. */
     fetchPod(id, price) {
@@ -1631,6 +1670,7 @@ export function createSim({
       sells, fallen: () => brood?.fallen() ?? null, dock: () => docksOf(sim.home.cap.plan).indexOf(player.landing.bay), bayStanding: (bay) => bayOpen(sim.home.cap, bay), holdDoor,
     },
   });
+  if (battleRival) repairs = createRepairs(sim, { terms: sector.battle.repairs, hooks: { open: berthOpen, emit } });
   const rescue = createRescue(sim, {
     emit, bringIn, open: fetches, arena: plan.arena, gone(f) {
       f.alive = false;
@@ -4052,6 +4092,7 @@ export function createSim({
       const part = addPart(cap, p.plan, mountOn(p.mount, cap.parts));
       part.arrival = cap.arrival;
       part.idle = IDLE_PARTS.has(part.role);
+      part.mending = false;
       if (battle) part.dmg.regenDelay = PART_REGEN_DELAY; // its shield slower back under a battle's fire (see battle.js)
     }
     const pay = (battle ? battlePay : capitalPay)(sim.sector ?? 1) * incursionPay; // a battle's capital its share of the battle's pay
@@ -4558,7 +4599,7 @@ export function createSim({
     cap.hive?.down(part);
     for (const door of part.mount.doors ?? []) jamDoor(cap, door);
     const fleet = fleetOf(cap);
-    if (part.role === BAY && fleet) bayLost(fleet, part);
+    if (part.role === BAY && fleet && !part.mending) bayLost(fleet, part); // one under repair held nobody
     if (by === 'player' && fleet?.commander) broke(fleet.commander, sim.time);
     if (part.burnt) return; // a twin's: the part it burnt with does the rest
     if (part.mount.twin !== null) {
@@ -6658,7 +6699,7 @@ export function createSim({
       }
       return {
         design: c.design, side: c.side, hp: c.hullBar.hp, max: c.hullBar.max, core: c.core && !c.fall?.over ? c.core.left : null,
-        breaking: Boolean(c.fall?.over), crippled: c.crippled, out, bombers, broadside: c.guns.scale, standing: c.parts.reduce((n, q) => n + q.alive, 0),
+        breaking: Boolean(c.fall?.over), crippled: c.crippled, out, bombers, broadside: c.guns.scale, standing: c.parts.reduce((n, q) => n + works(q), 0), repair: fleet === battle.ours ? repairs.under() : null,
         aboard: fleet.hangar.reduce((n, g) => n + g.ships.length, 0) + fleet.stowed.length + leaving(fleet),
       };
     };
@@ -6706,7 +6747,7 @@ export function createSim({
       rejoin(fleet.hangar, fleet.stowed.splice(i, 1)[0]);
       return;
     }
-    const bay = s.bay?.part?.alive ? s.bay.part.mount.bay : standingBays()[0];
+    const bay = s.bay?.part && works(s.bay.part) ? s.bay.part.mount.bay : standingBays()[0];
     if (bay === undefined || !holdDoor(bay)) return;
     const { bay: _bay, repair: _repair, bought: _bought, ...spec } = fleet.stowed.splice(i, 1)[0];
     launchBomber(spec, bay);
@@ -6739,7 +6780,7 @@ export function createSim({
   function nearestBay(fleet, pos) {
     let best = null, bestD = Infinity;
     for (const b of fleet.bays) {
-      const d = b.part.alive ? b.part.flight.position.distanceTo(pos) : Infinity;
+      const d = works(b.part) ? b.part.flight.position.distanceTo(pos) : Infinity;
       if (d < bestD) [best, bestD] = [b, d];
     }
     return best;
@@ -6785,7 +6826,7 @@ export function createSim({
     }
     if ((fleet.gap -= dt) > 1e-9) return;
     fleet.gap = 0;
-    const standing = fleet.bays.filter((b) => b.part.alive), room = Math.min(fleet.most - fleet.out, fieldMax - freeEnemies() - fleets.reduce((n, f) => n + leaving(f), 0));
+    const standing = fleet.bays.filter((b) => works(b.part)), room = Math.min(fleet.most - fleet.out, fieldMax - freeEnemies() - fleets.reduce((n, f) => n + leaving(f), 0));
     if (standing.length === 0) return;
     const out = outFor(fleet), { commander, cap } = fleet;
     const sent = order(commander, sim.time, fleet.hangar, out, room, standing.length);
@@ -6950,7 +6991,7 @@ export function createSim({
       }
       fleet.calls = fleet.calls.filter((c) => c.bay !== b);
     }
-    else aboard += loseShare(fleet.hangar, fleet.bays.filter((x) => x === b || x.part.alive).length);
+    else aboard += loseShare(fleet.hangar, fleet.bays.filter((x) => x === b || works(x.part)).length);
     fleet.lost += aboard;
     if (sim.home?.fleet === fleet) wingBayLost(part.mount.bay);
     for (const e of sim.enemies) {
@@ -8787,12 +8828,15 @@ export function createSim({
   function pushOutOfHull(ship, host) {
     const minD = ship.radius * COLLIDE_SCALE, pos = ship.flight.position;
     if (!nearHull(host, pos, minD)) return;
+    toLocal(host, pos, _own); // once, and again once it has been pushed
     for (const solid of host.hull.solids) {
+      if (_own.distanceTo(solid.center) - solid.extent >= minD) continue;
       const gap = solidContact(host, solid, pos, _n, minD);
       if (gap >= minD) continue;
       const impact = shove(ship, minD - gap);
       if (ship.parent !== host.id && !softBay(ship, host, minD)) crash(ship, impact);
       if (host.dmg && !host.friendly && ship === player && impact > CRASH_SPEED && sim.ship.ram.dealt > 0) hurt(host, crashHurt(impact) * sim.ship.ram.dealt, null, _w.copy(_n), 'player'); // Ram plate
+      toLocal(host, pos, _own);
     }
   }
 
@@ -10668,6 +10712,7 @@ export function createSim({
     stepBattle(dt); // so does a bomber on its run
     stepHome(dt); // and an ally of your capital's for its bay
     orders.step(); // what you sent out lifts off
+    repairs?.step(dt);
     rescue.step(dt);
     stepStation(dt);
     openForYou(); // before you fly, so the door of the bay you are heading for is open as you reach it

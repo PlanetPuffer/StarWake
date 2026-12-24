@@ -13,7 +13,7 @@ export const SHEET = Object.freeze({
   'rank-fit': 0.604, 'rank-chord': 1.07, 'order-fit': 0.916, 'order-chord': 1.39, 'mend-fit': 1.14,
   'mend-chord': 1.25, 'arm-fit': 1.42, 'arm-chord': 2.07, 'hit-shield': 1.22, 'hit-hull': 1.37, 'hit-flesh': 1.07,
   'hit-strong': 1.11, 'hit-weak': 1.42, 'hit-sealed': 0.713, 'hit-you': 1.15, 'hit-yourHull': 0.855,
-  'foe-energy': 2.11, 'foe-kinetic': 2.12, 'foe-explosive': 1.17, 'foe-acid': 1.6, 'warn-lock': 1.09,
+  'foe-energy': 1.49, 'foe-kinetic': 1.5, 'foe-explosive': 0.827, 'foe-acid': 1.13, 'warn-lock': 1.09,
   'warn-tell': 0.685, 'warn-inbound': 0.847, 'warn-stand': 0.959, 'power-cloak': 0.545, 'power-uncloak': 0.732,
   'power-repair': 0.444, 'power-overdrive': 0.679, 'power-drone': 1.79, 'power-flares': 1.16, 'power-nova': 0.685,
   'power-refract': 1.05, 'power-arcburst': 0.855, 'power-phaseblink': 0.873, 'power-beamsurge': 1.16,

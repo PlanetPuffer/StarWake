@@ -1,0 +1,224 @@
+/* The HUD's own colours, as in the game (src/index.template.html). */
+:root {
+  --void: #04060c; --ink: #e6edf7; --hud: #9fe2ff; --shield: #5fb2ff; --hull: #ffb24a; --boost: #c4a2ff; --danger: #ff5547; --ally: #3d8bff;
+  --mute: #a3b4c6;                    /* words that are not the point: 7:1 on the plate */
+  --plate: rgba(5, 10, 18, 0.86);     /* what everything stands on: over a white sun it is still #26 dark */
+  --line: rgba(159, 226, 255, 0.28);
+  --display: "Chakra Petch", "Segoe UI", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--void); color: var(--ink); font-family: var(--display); }
+#frame { position: fixed; inset: 0; background-size: 100% 100%; }
+/* One size for the lot: 1em is 16 px at 1117 high, never under 12.5 nor over 20. */
+#hud { position: fixed; inset: 0; font-size: clamp(12.5px, 1.4325vh, 20px); --edge: 1.5em; }
+[hidden] { display: none !important; }
+svg.i { flex: none; width: 1em; height: 1em; fill: currentColor; fill-rule: evenodd; display: block; }
+.plate { background: var(--plate); border-radius: 0.25em; }
+
+/* The game's own marks on the ships, their smallest words up to 11 px and outlined. */
+.marks { position: absolute; inset: 0; width: 100%; height: 100%; font-size: 16px; }
+.marks .aim { fill: none; stroke: var(--hud); stroke-width: 1.5; opacity: 0.75; }
+.marks .sight { fill: none; stroke: var(--ink); stroke-width: 2; }
+.marks .sight.hot { stroke: var(--hull); }
+.marks .bracket { fill: none; stroke: currentColor; color: var(--danger); stroke-width: 1.5; }
+.marks .lead { fill: none; stroke: var(--hud); stroke-width: 1.5; }
+.marks .arrow { fill: currentColor; color: var(--hull); }
+.marks .arrow-danger { stroke: var(--danger); stroke-width: 2.5; }
+.marks .arrow-target { fill: var(--hull); }
+.marks .arrow-ally { fill: var(--ally); }
+.marks .arrow-ace, .marks .arrow-lock, .marks .arrow-missile, .marks .arrow-boss { fill: var(--danger); stroke: var(--ink); stroke-width: 1; }
+.marks .arrow-job { fill: none; stroke: var(--danger); stroke-width: 1.5; }
+.marks text { font: 700 12px var(--mono); letter-spacing: 0.1em; text-anchor: middle; paint-order: stroke; stroke: rgba(4, 8, 16, 0.92); stroke-width: 4px; stroke-linejoin: round; fill: var(--ink); }
+.marks .raid-mark { fill: none; stroke: var(--hull); stroke-width: 2.5; }
+.marks .raid-mark.behind { stroke-dasharray: 5 4; }
+.marks .raid-label { fill: var(--hull); }
+.marks .job-mark polygon, .marks .dock-mark polyline { fill: none; stroke: var(--danger); stroke-width: 1.5; }
+.marks .job-mark text { fill: #ff8074; font-size: 11px; }
+.marks .job-mark.ours polygon { stroke: var(--ally); }
+.marks .job-mark.ours text { fill: #7cb2ff; }
+.marks .dock-mark polyline { stroke: var(--hull); }
+.marks .dock-mark text { fill: var(--hull); font-size: 11px; }
+.marks .wing-mark polyline { fill: none; stroke: var(--ally); stroke-width: 1.5; }
+.marks .wing-mark text { fill: #7cb2ff; }
+.marks .pilot-mark polygon, .marks .ace-mark polygon { fill: none; stroke: var(--danger); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.marks .pilot-mark text { fill: currentColor; }
+.marks .target-line { fill: currentColor; }
+.marks .lock-chevron, .marks .missile-mark { fill: none; stroke: var(--danger); stroke-width: 2; }
+.marks .lock-chevron { fill: var(--danger); }
+.marks .lock, .marks .paint { fill: none; stroke: var(--hull); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+
+/* A key: a solid cap when pressing it does something now, a hollow one when it would not. */
+.key { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 1.55em; height: 1.5em; padding: 0 0.3em; border-radius: 0.2em; font: 700 0.95em/1 var(--mono); }
+.on > .key, .run > .key, .key.solid { background: var(--ink); color: #07101c; }
+.off > .key { border: 1px solid var(--mute); color: var(--mute); }
+
+/* A thing you can use: its key and how many over its mark, its name under. */
+.tile { position: relative; box-sizing: border-box; display: grid; grid-template-rows: 1.45em 2.2em 1fr; justify-items: center; width: 4.9em; height: 5.7em; padding: 0.3em 0.3em 0.45em; border: 2px solid transparent; border-radius: 0.3em; background: var(--plate); overflow: hidden; }
+.tile > .key { justify-self: start; font-size: 0.92em; }
+/* The one the right mouse button fires says so: a mouse beside its mark or its seconds. */
+.tile > .rmb { position: absolute; left: 0.35em; top: 2.1em; }
+.tile.picked > .pic, .tile.picked > .wait { margin-left: 0.7em; }
+.tile > .left { position: absolute; right: 0.3em; top: 0.25em; font: 700 1.12em/1.3 var(--mono); }
+.tile > .pic, .tile > .wait { grid-row: 2; align-self: center; }
+.tile > .pic svg.i { font-size: 1.95em; }
+.tile > .wait { font: 700 1.5em/1 var(--mono); }
+.tile.off > .wait { color: var(--ink); }
+.tile.off > .left { font-weight: 500; }
+.tile > .name { grid-row: 3; align-self: end; font-size: 0.75em; font-weight: 600; letter-spacing: 0; line-height: 1.1; }
+.tile.on { border-color: rgba(159, 226, 255, 0.55); }
+/* Not ready: no frame, a hollow key, hatched, seconds where the mark was, and a level that rises as it comes. */
+.tile.off { color: var(--mute); background: repeating-linear-gradient(135deg, rgba(5, 10, 18, 0.88) 0 5px, rgba(26, 36, 50, 0.88) 5px 10px); }
+.tile.off > .level { position: absolute; left: 0; right: 0; bottom: 0; height: 0.28em; background: rgba(163, 180, 198, 0.25); }
+.tile.off > .level i { display: block; height: 100%; background: var(--mute); }
+/* Running: the whole tile filled, draining as its time does. */
+.tile.run { color: #07101c; background: linear-gradient(90deg, var(--hud) var(--gone), #6fa6bf var(--gone)); border-color: var(--ink); }
+/* The one the right mouse button fires. */
+.tile.picked { border-color: #fff; box-shadow: 0 0 0 1px #07101c; }
+.rmb { display: grid; place-items: center; }
+.rmb svg { width: 0.95em; height: 1.35em; }
+
+/* Bars: thick, a number beside each, a notch at a third, where they turn low. */
+.bar { position: relative; height: 0.95em; background: rgba(163, 180, 198, 0.22); overflow: hidden; }
+.bar i { position: absolute; inset: 0; transform-origin: left; }
+.bar::after { content: ""; position: absolute; left: 33.3%; top: 0; bottom: 0; width: 2px; background: rgba(4, 6, 12, 0.8); }
+.bar.boost::after { display: none; }
+.vital { display: grid; align-items: center; }
+.vital b { font: 700 1.45em/1 var(--mono); }
+.vital span { font-size: 0.78em; font-weight: 600; letter-spacing: 0.1em; color: var(--mute); }
+.vital.hull.low b { color: #ff7c70; }
+.vital b { white-space: nowrap; }
+.vital.low b::before { content: "!"; margin-right: 0.15em; }
+/* A low shield is a mark; red is for the hull and for what is flying at you. */
+.vital.low .bar { outline: 2px solid var(--shield); outline-offset: 1px; }
+.vital.hull.low .bar { outline-color: var(--danger); }
+
+/* Top left: the goal. */
+.goal { position: absolute; left: var(--edge); top: var(--edge); display: grid; gap: 0.2em; justify-items: start; padding: 0.45em 0.8em 0.5em; }
+.goal .where { font: 500 0.78em var(--mono); color: var(--mute); }
+.goal .do { font-size: 1.2em; font-weight: 600; letter-spacing: 0.06em; color: var(--ink); }
+.goal .steps { display: flex; gap: 0.9em; font: 600 0.78em var(--mono); color: var(--mute); }
+.goal .steps .now { color: var(--hull); }
+.goal .steps .done { color: #6fbf8a; }
+
+/* Top centre: the hull bars of a battle, or a boss's. */
+.duel { position: absolute; left: 50%; top: var(--edge); transform: translateX(-50%); display: grid; grid-template-columns: 1fr 1fr; gap: 1em; width: min(37em, 44vw); padding: 0.45em 0.8em 0.55em; }
+.duel .head { display: flex; justify-content: space-between; font-size: 0.82em; font-weight: 700; letter-spacing: 0.06em; margin-bottom: 0.3em; }
+.duel .bar { height: 0.7em; }
+.duel .bar::after { display: none; }
+.duel .ours { color: #7cb2ff; } .duel .ours .bar i { background: var(--ally); }
+.duel .theirs { color: #ff8074; } .duel .theirs .bar i { background: var(--danger); transform-origin: right; }
+.duel .guns { font: 600 0.72em var(--mono); color: var(--mute); margin-top: 0.25em; }
+
+/* Top right: the score, and the enemies worth a name under it. */
+.right { position: absolute; right: var(--edge); top: var(--edge); display: grid; justify-items: end; gap: 0.4em; }
+.score { display: flex; align-items: center; gap: 0.6em; padding: 0.3em 0.7em; font: 600 1.15em var(--mono); }
+.score .combo { color: var(--hull); }
+.score .combo em { display: block; height: 0.15em; background: var(--hull); }
+.card { box-sizing: border-box; width: 13.5em; padding: 0.3em 0.6em 0.4em; border-left: 3px solid var(--mark); display: grid; gap: 0.25em; }
+.right .card { border-left: 0; border-right: 3px solid var(--mark); }
+.card .top { display: flex; align-items: baseline; gap: 0.5em; font-size: 0.86em; }
+.card .top b { color: var(--mark); letter-spacing: 0.04em; }
+.card .top small { font: 500 0.86em var(--mono); color: var(--mute); }
+.card .top .says { margin-left: auto; color: var(--hull); font: 700 0.86em var(--mono); }
+.card .bars i { display: block; height: 0.32em; background: var(--mark); transform-origin: left; }
+.card .bars i.sh { height: 0.16em; background: var(--shield); margin-bottom: 1px; }
+.card .kit { display: flex; gap: 0.7em; align-items: center; font: 600 0.72em var(--mono); color: #c9d5e2; }
+.card .kit svg { font-size: 1.1em; }
+
+/* Bottom left: what was said, who flies with you, what is round you. */
+.log { display: grid; gap: 0.2em; justify-items: start; }
+.log div { padding: 0.15em 0.6em; background: var(--plate); border-left: 3px solid var(--c, var(--hud)); font-size: 0.95em; }
+.log .news { font: 600 0.78em/1.6 var(--mono); }
+.log .foe { border-left-style: dashed; border-color: var(--danger); }
+.log b { color: var(--c); }
+.lefty { position: absolute; left: var(--edge); bottom: var(--edge); display: grid; gap: 0.45em; justify-items: start; }
+.scope { display: flex; align-items: end; gap: 0.5em; }
+.radar { width: 8.75em; height: 8.75em; overflow: visible; flex: none; }
+.radar-disc { fill: var(--plate); stroke: rgba(163, 180, 198, 0.7); stroke-width: 1.5; }
+.radar-ring { fill: none; stroke: rgba(159, 226, 255, 0.2); }
+.radar-ship { fill: var(--hud); }
+.radar .blip { fill: currentColor; fill-rule: evenodd; }
+.radar .blip.homing { color: var(--danger); }
+.radar .blip.pinned { opacity: 0.45; }
+.radar .blip.hollow { fill: none; stroke: currentColor; }
+.radar .radar-link { stroke: #5fd0ff; stroke-opacity: 0.4; }
+.radar-legend { overflow: visible; }
+.radar-legend .legend-glyph { fill: currentColor; }
+.radar-legend text { fill: currentColor; font: 600 10px var(--mono); letter-spacing: 0.08em; paint-order: stroke; stroke: rgba(4, 8, 16, 0.92); stroke-width: 3px; }
+
+/* Under the sight: what is after you. */
+.after { position: absolute; left: 50%; top: calc(50% + 2.1em); transform: translateX(-50%); display: flex; gap: 0.4em; }
+.after div { padding: 0.15em 0.6em; background: var(--danger); color: #12060a; font: 700 1em var(--mono); letter-spacing: 0.04em; border-radius: 0.15em; white-space: nowrap; }
+.after .lockon { background: var(--plate); color: #ff8074; box-shadow: inset 0 0 0 2px var(--danger); }
+.say { position: absolute; left: 50%; top: 15vh; transform: translateX(-50%); text-align: center; padding: 0.4em 1.2em; background: var(--plate); }
+.say b { display: block; font-size: 1.8em; letter-spacing: 0.1em; }
+
+/* A: the corners, grouped and solid. */
+.a .kitbox { position: absolute; right: var(--edge); bottom: var(--edge); display: grid; gap: 0.4em; width: 21em; }
+.a .rows { display: grid; gap: 0.2em; }
+.row { box-sizing: border-box; position: relative; display: grid; grid-template-columns: 1.7em 1.7em 1fr auto; align-items: center; gap: 0.5em; height: 2.35em; padding: 0 0.6em 0 0.4em; background: var(--plate); border: 2px solid transparent; border-radius: 0.25em; overflow: hidden; }
+.row svg.i { font-size: 1.4em; }
+.row .name { font-size: 0.95em; font-weight: 600; letter-spacing: 0.04em; }
+.row .left { font: 700 1.2em var(--mono); }
+.row.off { color: var(--mute); background: repeating-linear-gradient(135deg, rgba(5, 10, 18, 0.86) 0 5px, rgba(24, 33, 46, 0.86) 5px 10px); }
+.row.off .left { color: var(--ink); font-weight: 500; }
+.row .level { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--mute); }
+.row.picked { border-color: #fff; }
+.row .rmb { display: inline-grid; vertical-align: middle; margin-left: 0.5em; }
+.row .rmb svg { width: 0.85em; height: 1.15em; }
+.a .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.2em; }
+.a .tile { width: auto; }
+.a .vitals { display: grid; gap: 0.35em; padding: 0.55em 0.7em; width: 18em; }
+.a .vital { grid-template-columns: 4.1em 1fr 4em; gap: 0.5em; }
+.a .vital b { text-align: right; }
+.a .vital.thin b { font-size: 1em; font-weight: 500; }
+.a .vital.thin .bar { height: 0.45em; }
+.sup { box-sizing: border-box; position: relative; display: flex; align-items: center; justify-content: center; gap: 0.35em; height: 2.3em; padding: 0 0.45em; background: var(--plate); border: 2px solid transparent; border-radius: 0.25em; font: 700 1em var(--mono); }
+.sup svg.i { font-size: 1.35em; }
+.sup .key { font-size: 0.86em; }
+.sup.off { color: var(--mute); opacity: 1; background: repeating-linear-gradient(135deg, rgba(5, 10, 18, 0.86) 0 5px, rgba(24, 33, 46, 0.86) 5px 10px); }
+.sup.picked { border-color: rgba(159, 226, 255, 0.55); }
+.sups { display: flex; gap: 0.2em; }
+.a .sups .sup { flex: 1; padding: 0 0.25em; gap: 0.25em; }
+
+/* B: round the sight. */
+.b .arcs { position: absolute; inset: 0; width: 100%; height: 100%; }
+.b .arcs path { fill: none; }
+.b .num { position: absolute; transform: translate(-50%, -50%); padding: 0.05em 0.35em; background: var(--plate); border-radius: 0.2em; font: 700 1.25em var(--mono); white-space: nowrap; }
+.b .num small { font: 600 0.55em var(--display); color: var(--mute); letter-spacing: 0.06em; }
+.b .num.hull.low { color: #ff7c70; }
+.b .num.low::before { content: "! "; }
+.b .chip { position: absolute; transform: translate(0, -50%); display: flex; align-items: center; gap: 0.35em; height: 2.1em; padding: 0 0.5em 0 0.35em; box-sizing: border-box; background: var(--plate); border: 2px solid transparent; border-radius: 0.25em; font: 700 1em var(--mono); white-space: nowrap; }
+.b .chip svg.i { font-size: 1.4em; }
+.b .chip.on { border-color: rgba(159, 226, 255, 0.55); }
+.b .chip.off { color: var(--mute); background: repeating-linear-gradient(135deg, rgba(5, 10, 18, 0.86) 0 5px, rgba(24, 33, 46, 0.86) 5px 10px); }
+.b .chip.run { background: var(--hud); color: #07101c; border-color: var(--ink); }
+.b .chip.picked { border-color: #fff; }
+.b .chip .rmb svg { width: 0.85em; height: 1.15em; }
+.b .kitbox { position: absolute; right: var(--edge); bottom: var(--edge); }
+
+/* C: one deck at the bottom centre. */
+.c .deck { position: absolute; left: 50%; bottom: var(--edge); transform: translateX(-50%); min-width: 36em; display: grid; gap: 0.4em; }
+.c .vitals { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35em 1em; padding: 0.4em 0.7em 0.5em; }
+.c .vital { grid-template-columns: auto 1fr 2.9em; gap: 0.6em; }
+.c .vital b { text-align: right; }
+.c .vital .bar { height: 1.1em; }
+.c .vital.boost { grid-column: 1 / -1; }
+.c .vital.boost .bar { height: 0.4em; }
+.c .vital.boost b { font-size: 0.86em; font-weight: 500; }
+.c .use { display: flex; gap: 1.5em; justify-content: center; }
+.c .group { display: flex; gap: 0.2em; }
+.c .sups { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2em; }
+.c .sup { height: auto; min-width: 5.6em; justify-content: start; }
+.c .shots { position: absolute; left: calc(50% + 1.9em); top: 50%; transform: translateY(-50%); display: grid; gap: 0.18em; }
+.c .shots i { width: 0.75em; height: 0.3em; background: var(--ink); box-shadow: 0 0 0 1px rgba(4, 8, 16, 0.85); }
+.c .shots i.no { background: transparent; box-shadow: inset 0 0 0 1px var(--mute), 0 0 0 1px rgba(4, 8, 16, 0.85); }
+
+/* A battle's bars need the top: under 1500 wide the goal stands below them, as today. */
+@media (max-width: 1500px) { .battle .goal { top: calc(var(--edge) + 4.6em); } .battle .duel { width: 60vw; } }
+/* The key that moves to the next consumable: a cap and an arrow, no box of its own. */
+.next { display: grid; justify-items: center; align-content: center; padding: 0 0.3em; background: var(--plate); border-radius: 0.25em; font: 700 1em/0.9 var(--mono); }
+.next .key { font-size: 0.86em; border: 1px solid var(--ink); }
+.a .next, .b .next { grid-auto-flow: column; align-items: center; gap: 0.2em; }
+.c .sups { grid-template-columns: 1fr 1fr auto; }
+.c .next { grid-area: 1 / 3 / 3 / 4; }
+.c .sups:has(> .sup:only-child) { grid-template-columns: 1fr; }
