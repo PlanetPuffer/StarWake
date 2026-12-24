@@ -15,7 +15,8 @@
 // second of it costs the main thread to plan and the audio thread to render, the game's and the proposed one's; over
 // BUDGET times the yardstick (what the battle cost before the mix: render.js) is a failure.
 // --press: the page used live, every button pressed until it is heard, and its keys. --live: the built game's sound
-// through its screens: none made while it is off, and asleep in a menu, on a hidden tab and paused.
+// through its screens: none made while it is off, and asleep in a menu (but for a menu's own, over 2 s after
+// it), on a hidden tab and paused.
 //
 // CHROME names the browser when it is not in the usual place. Build the page first (docs/mockups/sound/build.mjs).
 import { build } from 'esbuild';
@@ -194,9 +195,18 @@ async function live() {
       if (!ok) problems.push(`${where}: wanted ${made} made, ${runs ? 'running' : 'still'}, ${ticks ? 'ticking' : 'no ticks'}`);
     };
     const slide = (name, to) => tab.evaluate(([n, v]) => { const s = document.querySelector(`#volume [name=${n}]`); s.value = v; s.dispatchEvent(new Event('input')); }, [name, to]);
+    /** A level of the hull bought in the Shop, with the credits for it or without. */
+    const buyHull = (credits) => tab.evaluate((c) => {
+      starwake.progress.credits = c;
+      document.querySelector('.dock-tab[data-tab="shop"]').click();
+      document.querySelector('.shop-cat[data-cat="upgrades"]').click();
+      document.querySelector('.hcard-buy[data-key="track:hull"]').click();
+      return starwake.progress.credits;
+    }, credits);
     await want('sound off, title', 0, false, false);
     await toDock(tab);
-    await want('sound off, dock', 0, false, false);
+    await buyHull(1e5);
+    await want('sound off, dock, a level bought', 0, false, false);
     await launch(tab);
     await tab.evaluate(() => starwake.loop.setPaused(false));
     await want('sound off, flying', 0, false, false);
@@ -229,6 +239,16 @@ async function live() {
     await tab.reload();
     await tab.waitForFunction(() => window.starwake?.sim);
     await want('loaded with the sound on', 0, false, false);
+    await tab.click('#btn-continue');
+    await want('the dock', 0, false, false);
+    if (await buyHull(1e5) === 1e5) problems.push('the dock sold no hull');
+    await want('a level bought', 1, true, false);
+    await tab.waitForTimeout(3000);
+    await want('and 3 s on', 1, false, false);
+    if (await buyHull(0) !== 0) problems.push('the dock sold a hull for nothing');
+    await want('a level not to be paid for', 1, true, false);
+    await tab.waitForTimeout(2200);
+    await want('and 2 s on', 1, false, false);
     const kept = await tab.evaluate(() => JSON.stringify(starwake.audio.volume));
     if (kept !== '{"music":0.6,"effects":0.6,"off":false}') problems.push(`the volume was not kept: ${kept}`);
   } finally {

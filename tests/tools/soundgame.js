@@ -18,6 +18,7 @@ const WAYS = {
   killed: { one: [false], last: [true] },
   tell: { short: [0.8], boss: [1.6] },
   inbound: { compact: ['compact'], hegemony: ['hegemony'], bloom: ['bloom'], rogue: ['rogue'] },
+  snared: { compact: ['compact'], hegemony: ['hegemony'], rogue: ['rogue'] },
   stand: { compact: ['compact'], hegemony: ['hegemony'], bloom: ['bloom'], rogue: ['rogue'] },
   breach: { first: [0], link: [2] },
   boost: { on: [true], off: [false] },

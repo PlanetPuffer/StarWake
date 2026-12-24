@@ -1427,3 +1427,12 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] The joints: easy to find by following the lines, and fair to hit without flying into the arms?
 - [ ] The fighters come all at once: deadly, or too deadly?
 - [ ] After the gate: does it feel like carrying on to the sector you picked?
+
+## The dock and the bay sounds (sound-three)
+
+- [ ] Buying several things in a row: still pleasant at the tenth?
+- [ ] Levels 2 to 5: does each sound like more than the one before?
+- [ ] Two dull knocks when you are short of credits: clear, without scolding?
+- [ ] In the bay with the fight going on: are the repair, the rearming and an order heard?
+- [ ] A rank gained at the end of a run: your side's tune, and a good length?
+- [ ] The Snare: do the lines biting and the klaxon say "caught", and not "a boss is coming"?

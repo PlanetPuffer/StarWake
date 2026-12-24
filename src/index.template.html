@@ -928,7 +928,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .hcard-buy { flex: none; padding: 6px 10px; font-size: 11px; color: var(--accent); border-color: var(--accent-dim); background: none; }
 .hcard-buy:hover { border-color: var(--accent); background: var(--accent-wash); }
 .hcard-buy:disabled { opacity: 0.45; cursor: not-allowed; }
-.hcard-buy[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; } /* a mate upgrade not to be bought now: still focusable */
+.hcard-buy[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; } /* short of credits, or a mate upgrade not to be bought now: still focusable, and refused aloud if short */
 .hcard.chosen .hcard-buy { opacity: 1; color: var(--void); background: var(--accent); border-color: var(--accent); }
 
 /* Loadout: the blueprint of your ship on a cyan grid, a label pinned to each open slot, then that slot's cards. */

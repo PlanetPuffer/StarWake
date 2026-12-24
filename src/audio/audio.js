@@ -9,6 +9,7 @@
 // music's timer stopped: nothing runs. Without an AudioContext (or if it refuses to start) the sound stays silent behind
 // the same interface, so the game never has to check.
 
+import { LINES } from './fight.js';
 import { createKit } from './kit.js';
 import { createMix } from './mix.js';
 import { STEPS, STEP_DUR, createScheduler, layerGains, notesAt, planMusic } from './music.js';
@@ -346,8 +347,8 @@ function buildSound(ctx, every) {
   beamLow.start();
   let lit = false; // whether the carbine's beam is up
 
-  // The Snare's lines on you: a taut note each, close enough to beat against one another (see setSnare).
-  const lines = [220, 277.2, 331].map((freq) => {
+  // The Snare's lines on you: a taut note each (see setSnare).
+  const lines = LINES.map((freq) => {
     const osc = ctx.createOscillator(), gain = ctx.createGain();
     osc.type = 'triangle';
     osc.frequency.value = freq;

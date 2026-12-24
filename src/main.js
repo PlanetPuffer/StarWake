@@ -305,7 +305,7 @@ function arrive(made) {
     return null;
   }
   play();
-  if (sim.snare) audio.inbound(sim.snare.side); // its builder's alarm, as a boss of theirs has
+  if (sim.snare) audio.snared(sim.snare.side); // its lines bite, and its builder's klaxon
   if (sim.opening) return 'fade'; // a fleet battle opens on its own drop out of warp, and is heard doing it
   audio.arrival(JUMP.drop, false, DROP); // the drop out of the jump, as long as it is seen
   return lessMotion.matches ? 'fade' : 'drop';

@@ -74,6 +74,7 @@ export const SHEET = Object.freeze({
   tell: 0.685,
   inbound: 0.847,
   stand: 0.959,
+  snared: 1,
   lockWarn: 1,
   missileWarn: 1,
   paint: 1,

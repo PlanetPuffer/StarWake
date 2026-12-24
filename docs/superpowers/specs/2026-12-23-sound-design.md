@@ -291,3 +291,36 @@ owner of your own nova's `burst`, and 11 types the list had missed.
 
 **Not**: heard by anyone in flight; Safari, Firefox or Edge; headphones or speakers; the laptop's heat in a fight
 (`heat.mjs --sound`).
+
+## Built: PR 3, the dock and the bay
+
+`src/audio/dock.js`: take A, the nine sounds of §6 (`refused` was PR 2's) and which one a purchase or a run's gain asks for;
+`fight.js`: `snared`. The page plays the game's.
+
+**Rulings**
+- **A level is heard by the level reached**, 2 to 5, and a wingman's or a brood ship's as yours. An unlock, a slot, a consumable
+  or a seed is Buy.
+- **Fit** is a loadout, a ship chosen, a perk, or who flies with you.
+- **A ship changed to in the bay** is a ship bought: the clamps let go and its engine wakes.
+- **A ship's mastery rank** has no row in §6. It sounds as a level on the run's summary, its third ringing on; a rank with
+  your side is heard in its place when both come. The summary shown again on opening the page is silent.
+- **What you cannot afford is refused aloud**, in the Shop, the Squadron page, the warp shop and the bay, by click or by key. A
+  disabled button hears no press, so those buttons are now marked `aria-disabled`: they look as they did and keep the focus.
+  In the bay, that holds for anything not to be had now, a full hull too. In the Shop, what is at its most or locked
+  stays silent.
+- **A ship of your side leaving or entering its bay** is the order's sound, from where it is; a flight of them is one, and so are
+  an order and the first ship out on it. The fleet's own fighters docking stay silent: they do it all battle.
+- **Your capital's repair done** is the bay's repair, as is its order.
+- **Silent**: calling a wingman home or telling them to stay out (the radio answers), landing and launching (§6 gives them none).
+- **The Snare has its own alarm.** Built after this design, it borrowed the boss inbound; §4 gives a warning one meaning, and
+  a trap is not a boss. Its three lines bite and pull taut to the notes they then hold on you, and its builder's
+  klaxon calls twice, pitched by side. It turns the rest down as that alarm does.
+
+**Measured**
+- Loudness (loudest 100 ms): refused, buy, fit, mend, arm and an order −29 to −25; levels 2 to 5, −27.5 to −25; a ship −22.6, a
+  rank −21.7; the Snare −18.9, under a boss inbound's −16 to −17.
+- `soundcheck --live`: a level bought with the sound off makes no context; with it on, the audio runs with no music, and
+  is asleep again within 3 s.
+- `--budget`: 1.3 yardsticks, as before. Nothing in `src/sim/` changed.
+
+**Not**: heard by anyone; Safari, Firefox or Edge; whether the bay's sounds carry over a fight.
