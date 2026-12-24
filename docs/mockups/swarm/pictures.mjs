@@ -47,7 +47,7 @@ const SHEETS = {
   ],
   '8-cage': [
     { o: { order: ['cage'], hands: 'still', sector: 8 }, at: 7.75, label: 'CAGE: shutting round you' },
-    { o: { order: ['cage'], hands: 'still', cam: 'wide', sector: 8 }, at: 8, label: 'The same from outside' },
+    { o: { order: ['cage'], hands: 'still', cam: 'cage', sector: 8 }, at: 7.6, label: 'The same from outside' },
   ],
   '9-defend': [
     { o: { order: ['wall'], sector: 8, guard: true }, defend: 4, at: 4.75, label: 'DEFEND: the rest rush back' },
@@ -98,7 +98,7 @@ if (what === 'sheets') {
 
 if (what === 'film') {
   await withPage(tmpdir(), async (page) => {
-    const encoder = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(RATE), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-crf', '23', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(out, 'swarm.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
+    const encoder = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(RATE), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-crf', '30', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(out, 'swarm.mp4')], { stdio: ['pipe', 'inherit', 'inherit'] });
     const done = new Promise((ok, no) => encoder.on('exit', (code) => (code ? no(new Error(`ffmpeg ${code}`)) : ok())));
     for (const clip of CLIPS) {
       await setUp(page, { ...clip, o: { ...clip.o, shape: flag('--shape', 'B') } }, clip.from);

@@ -148,6 +148,8 @@ const CAMS = {
   /** Your own view, from farther back: the ship small in the middle, more of what is round it. */
   wide: (s, cam) => { const f = s.sim.player.flight, ahead = forwardOf(f.quaternion, V()); cam.position.copy(f.position).addScaledVector(ahead, -46).add(V(0, 17, 0)); cam.up.set(0, 1, 0); cam.lookAt(f.position.clone().addScaledVector(ahead, 60)); },
   /** Outside the whole shape, you in the middle of it. */
+  /** Outside a shut cage, all of it in the picture and you in the middle. */
+  cage: (s, cam) => { const p = s.sim.player.flight.position; cam.position.copy(p).add(V(45, 62, 112)); cam.up.set(0, 1, 0); cam.lookAt(p); },
   out: (s, cam) => { const p = s.sim.player.flight.position; cam.position.copy(p).add(V(60, 95, 215)); cam.up.set(0, 1, 0); cam.lookAt(p); },
 };
 
