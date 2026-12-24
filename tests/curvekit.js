@@ -401,8 +401,12 @@ export const ACE_LIGHT = Object.freeze([
   { sector: 4, level: 1, median: 45, long: 0.25 },
   { sector: 6, level: 3, median: 35, long: 0.25 },
 ].map(Object.freeze));
-/** Of what an attack deals, the share that lands on a player who keeps moving, by how it is dealt. */
-export const LANDS = { bolt: 0.25, beam: 0.5, missile: 0.4, mine: 0.15, blast: 0.3, latch: 0.3, contact: 0.5, ring: 0.6, barb: 0.2 };
+/**
+ * Of what an attack deals, the share that lands on a player who keeps moving, by how it is dealt. A minelayer's mines and
+ * a courier's (`astern`, dropped before a ship that chases it) are measured: `node tests/tools/mines.mjs theirs --seeds 24`,
+ * the mean of its average and good hands, who take no heed of a mine after them (boosting away, 1% and 10% land).
+ */
+export const LANDS = { bolt: 0.25, beam: 0.5, missile: 0.4, mine: 0.15, astern: 0.48, blast: 0.3, latch: 0.3, contact: 0.5, ring: 0.6, barb: 0.2 };
 const BOLT = TUNING_DEFAULTS.enemyBoltDamage;
 const at = (damage, every, lands) => (damage / every) * LANDS[lands];
 const mid = ([lo, hi]) => (lo + hi) / 2;
@@ -423,7 +427,7 @@ export const THREAT = Object.freeze({
   rammer: at(RAMMER_BLAST_DAMAGE, RUN_UP, 'blast'),                              // one blast a run-up
   sniper: at(SNIPE_DAMAGE, AIM_TIME + mid(SNIPER_REST), 'beam'),                 // aims, then moves
   minelayer: at(ENEMY_MINE.damage * Math.ceil(LAY_TIME / MINE_GAP), LAY_TIME + RUN_UP, 'mine'), // a lay's mines, the first as it starts, then the run-up
-  courier: at(ENEMY_MINE.damage, ROLE_STATS.courier.mines.gap, 'mine'), // an intercept's: a mine astern each gap, as if you were always within its reach
+  courier: at(ENEMY_MINE.damage, ROLE_STATS.courier.mines.gap, 'astern'), // an intercept's: a mine astern each gap, as if you were always within its reach
   frigate: at(2 * ENEMY_MISSILE.damage, mid(FRIGATE_RELOAD), 'missile'),        // a pair of missiles a reload
   shielder: 0,                                                                  // it wards; it never fires
   pulsedrone: at(ROLE_STATS.pulsedrone.wave.damage, ROLE_STATS.pulsedrone.pulse.every, 'ring'), // a wave a pulse (its missiles popped are the player's loss, not its damage)

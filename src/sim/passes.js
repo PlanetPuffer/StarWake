@@ -1,5 +1,6 @@
 // What a shot's follow-on may not take: the next ship of an Arc caster's chain (arc.js) and of a Ricochet gun's bounce
-// (ricochet.js) is picked by the gun, not by its shooter's aim, so it is held to what that shooter would fire on.
+// (ricochet.js) is picked by the gun, not by its shooter's aim, so it is held to what that shooter would fire on. So is
+// what a mine goes after (minehunt.js).
 import { leftToYou, targetable } from './ai.js';
 import { yoursToAnswer } from './parley.js';
 
@@ -14,7 +15,7 @@ import { yoursToAnswer } from './parley.js';
  */
 export function createPasses(sim, { domeStop, oneBody, wall, unhit }) {
   return function passes(shot, from, e) {
-    if (shot.hits.includes(oneBody(e).id) || !targetable(e) || e.unseen || e.jam > 0 || wall(e)) return true;
+    if (shot.hits?.includes(oneBody(e).id) || !targetable(e) || e.unseen || e.jam > 0 || wall(e)) return true;
     if (e.dmg.shield <= 0 && e.dmg.staying?.seal > 0) return true;
     if (shot.owner === 'enemy') return e === sim.player && unhit();
     if (shot.owner === 'player') {

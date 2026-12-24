@@ -92,15 +92,18 @@ export const KIT_ALLY_LANDS = Object.freeze({ arccaster: 1.5, ricochet: 1.37 });
  * A kit secondary's damage, as a share of the item's at its level (before the difficulty's, or for a wingman the
  * wing's growth). Only an elite wingman carries the penetrator. The flak cannon's is lower since its retune (the new
  * primaries design, §4): a kit fires it when its enemy is dead ahead, not on its recharge, so its bigger, wider shells
- * landed 1.65 times what they did on a still player at 0.5; at 0.3 an elite's lands as before.
+ * landed 1.65 times what they did on a still player at 0.5; at 0.3 an elite's lands as before. The mines' is lower, and
+ * they come half as often (KIT_RECHARGE), since they hunt (minehunt.js): at 0.4 and the item's recharge an elite dart that
+ * lays them landed 2.4 times a plain one's fire, over its budget, and at 0.26 a wingman's held a defend's station for you.
  */
-export const KIT_SCALE = Object.freeze({ seeker: 0.8, penetrator: 0.8, swarm: 0.75, lance: 0.125, flak: 0.3, mines: 0.4 });
+export const KIT_SCALE = Object.freeze({ seeker: 0.8, penetrator: 0.8, swarm: 0.75, lance: 0.125, flak: 0.3, mines: 0.2 });
 /**
  * A kit secondary's recharge where it is not the item's, at levels 1 and 5 (between, linearly): the lance keeps the
  * one from before the player's was reworked (docs/superpowers/specs/2026-11-25-lance-rework-design.md), so a sniper,
- * an ace and a wingman fire theirs as often as they did. (Its damage stays too, by KIT_SCALE.)
+ * an ace and a wingman fire theirs as often as they did. (Its damage stays too, by KIT_SCALE.) The mines' is twice the
+ * player's: few of them, each worth heeding.
  */
-export const KIT_RECHARGE = Object.freeze({ lance: Object.freeze([10, 6]) });
+export const KIT_RECHARGE = Object.freeze({ lance: Object.freeze([10, 6]), mines: Object.freeze([8, 5]) });
 const KIT_SLOW = 1.5; // an enemy's lock and paint take this many times the player's
 
 /** The modules a kit may carry (overdrive only with a roster primary to drive); the cloak and the drone stay the player's. */
