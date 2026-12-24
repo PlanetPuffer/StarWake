@@ -11,6 +11,9 @@ import { QUIET } from '../src/audio/silent.js';
 import { levelOf } from '../src/audio/sheet.js';
 import { tellSeconds } from '../src/audio/tells.js';
 import { battleSector, fly } from './battlekit.js';
+import { DT, arena, controls, dartAhead } from './simkit.js';
+import { BUZZ_TELL, ROLE_STATS, TOWER_AIM } from '../src/sim/ai.js';
+import { BEAMS } from '../src/sim/boss.js';
 
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const route = main.slice(main.indexOf('\nfunction route('), main.indexOf('\n}\n', main.indexOf('\nfunction route(')));
@@ -62,7 +65,40 @@ test('a tell is as long as what it warns of', () => {
   assert.equal(tellSeconds({ type: 'snipe' }), 1.6);
   assert.equal(tellSeconds({ type: 'railCharge' }), 6);
   assert.equal(tellSeconds({ type: 'railLock' }), 0.8);
-  for (const type of ['beamCharge', 'wellSurge', 'jawsOpen', 'sawRev', 'tractorCue', 'leviathanCharge']) assert.ok(tellSeconds({ type }) > 0.3, type);
+  assert.equal(tellSeconds({ type: 'snipe' }, { role: 'beamtower' }), TOWER_AIM);
+  assert.equal(tellSeconds({ type: 'sawRev' }), BUZZ_TELL);
+  assert.equal(tellSeconds({ type: 'jawsOpen' }), ROLE_STATS.ironmaw.jaws.tell);
+  assert.equal(tellSeconds({ type: 'tractorCue' }), ROLE_STATS.tether.tractor.aim);
+  assert.equal(tellSeconds({ type: 'wellSurge' }), ROLE_STATS.maelstrom.well.pulse.rise);
+  for (const [role, beam] of Object.entries(BEAMS)) if (beam.charge) assert.equal(tellSeconds({ type: 'beamCharge', role }), beam.charge, role);
+});
+
+test("in a fleet battle your own side's fire and aim are told apart from the enemy's", () => {
+  const sim = battleSector(), seen = { friend: 0, foe: 0 }, wrong = [];
+  fly(sim, 90, (ev) => {
+    if (ev.type !== 'shot' && ev.type !== 'missile') return;
+    const ship = sim.enemies.find((e) => e.id === ev.id);
+    if (ev.type === 'shot' && ev.owner === 'enemy' && ship) {
+      seen[ev.friendly ? 'friend' : 'foe']++;
+      if (Boolean(ev.friendly) !== Boolean(ship.friendly)) wrong.push(ship.role);
+    }
+  });
+  assert.ok(seen.friend > 20 && seen.foe > 20, JSON.stringify(seen));
+  assert.deepEqual(wrong, []);
+});
+
+test('your own nova shield breaking is yours', () => {
+  const sim = arena({ shield: { id: 'nova', level: 1 } });
+  sim.invincible = false;
+  sim.player.dmg.shield = 1;
+  dartAhead(sim, 30);
+  const events = [];
+  for (let i = 0; i < 1200 && !events.some((e) => e.kind === 'nova'); i++) {
+    sim.projectiles.spawn({ pos: sim.player.flight.position.clone(), vel: sim.player.flight.velocity.clone(), damage: 5, owner: 'enemy', life: 0.1, radius: 2 });
+    sim.step(DT, controls(sim));
+    events.push(...sim.drainEvents());
+  }
+  assert.equal(events.find((e) => e.kind === 'nova')?.owner, 'player');
 });
 
 test("a fight's events say what its sounds need: a shot its kind, a hit what it lands on, a missile its weapon", () => {

@@ -5409,7 +5409,7 @@ export function createSim({
   function novaBlast() {
     const { novaRadius, novaDamage } = player.shield;
     player.novaArmed = false;
-    emit({ type: 'burst', kind: 'nova', pos: player.flight.position.clone(), radius: novaRadius });
+    emit({ type: 'burst', kind: 'nova', owner: 'player', pos: player.flight.position.clone(), radius: novaRadius });
     blast(player.flight.position, novaRadius, novaDamage, 'player', kindOf('nova'));
   }
 
@@ -7238,7 +7238,7 @@ export function createSim({
         pos: _v, vel: _w, damage: tuning.enemyBoltDamage * damageScale(ship), owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS,
         damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), burst: stats.burst ?? 0, clearOf: flownClear(ship, _v, _w, ENEMY_BOLT_LIFE),
       });
-      if (fired) emit({ type: 'shot', owner: 'enemy', id: ship.id, kind: voiceOf(ship), pos: _v.clone(), dir: _n.clone() });
+      if (fired) emit({ type: 'shot', owner: 'enemy', friendly: ship.friendly, id: ship.id, kind: voiceOf(ship), pos: _v.clone(), dir: _n.clone() });
     }
     if (fired && k >= 0) ship.pivots[k].fired = sim.time;
   }
@@ -7261,7 +7261,7 @@ export function createSim({
         if (spawnKitBolt(ship, from, _dir, shot, owner)) fired = true;
       }
     }
-    if (fired) emit({ type: 'shot', owner, id: ship.id, kind: voiceOf(ship), weapon: ship.kit.primary.id, pos: from.clone(), dir: dir.clone() });
+    if (fired) emit({ type: 'shot', owner, friendly: ship.friendly, id: ship.id, kind: voiceOf(ship), weapon: ship.kit.primary.id, pos: from.clone(), dir: dir.clone() });
     return fired;
   }
 
@@ -7288,7 +7288,7 @@ export function createSim({
         damageKind: fireOf(ship), source: ship.id, side: firesFor(ship),
       });
     }
-    emit({ type: 'shot', owner: 'enemy', id: ship.id, kind: voiceOf(ship), pos: from.clone(), dir: aim.clone() });
+    emit({ type: 'shot', owner: 'enemy', friendly: ship.friendly, id: ship.id, kind: voiceOf(ship), pos: from.clone(), dir: aim.clone() });
   }
 
   /**
@@ -7520,7 +7520,7 @@ export function createSim({
         damageKind: fireOf(ship), side: firesFor(ship),
       });
     }
-    emit({ type: 'missile', pos: ship.flight.position.clone(), mouths, count: guns, homing: true, owner: 'enemy' });
+    emit({ type: 'missile', pos: ship.flight.position.clone(), mouths, count: guns, homing: true, owner: 'enemy', friendly: ship.friendly });
   }
 
   /**
@@ -7792,7 +7792,7 @@ export function createSim({
 
   /** The one-off actions an enemy's controls can ask for (`act`), each given the ship and the step's `dt`. */
   const ACTS = {
-    cue: (ship) => emit({ type: 'snipe', id: ship.id, pos: ship.flight.position.clone() }),
+    cue: (ship) => emit({ type: 'snipe', id: ship.id, friendly: ship.friendly, pos: ship.flight.position.clone() }),
     tractorCue: (ship) => emit({ type: 'tractorCue', id: ship.id, target: ship.ai.mark.id, you: ship.ai.mark === player, pos: ship.flight.position.clone() }),
     tractor: grabTractor,
     shoalRun: (ship) => emit({ type: 'shoalRun', id: ship.id, pos: ship.flight.position.clone() }),

@@ -379,7 +379,7 @@ function buildSound(ctx, every) {
       if (t - last[name] < apart) return;
       const bus = recipe.bus === 'yours' && place?.theirs ? 'guns' : recipe.bus, dur = lasts(recipe, a, b);
       const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? dur } : null;
-      const out = mix.open(bus, t, dur, { near: place?.near, side: place?.side, level: levelOf(name, a, b) * (place?.level ?? 1), sure: duck !== null });
+      const out = mix.open(bus, t, dur, { near: place?.near, side: place?.side, level: levelOf(name, a, b) * (place?.level ?? 1), sure: duck !== null || Boolean(recipe.sure) });
       if (!out) return;
       last[name] = t;
       if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold);
@@ -409,7 +409,10 @@ function buildSound(ctx, every) {
     setCarbine(warmth, x = 0) {
       const on = warmth !== null;
       carbine.gain(on ? at(BEAM_CARBINE, x) / HELD : 0, on ? 0.03 : 0.1); // gone by the time the gun is cold
-      if (on && !lit) kit.burst(ctx.currentTime, 0.03, 0.09 * at(BEAM_CARBINE, x) / HELD, 'highpass', 3800, 2600, held); // it strikes
+      if (on && !lit) { // it strikes: through the mix, which unplugs it when it is over
+        const out = mix.open('yours', ctx.currentTime, 0.03, { level: at(BEAM_CARBINE, x) });
+        if (out) kit.burst(ctx.currentTime, 0.03, 0.09, 'highpass', 3800, 2600, out);
+      }
       lit = on;
       if (!on) return;
       const f = (174 - 28 * x) * (0.82 + 0.18 * warmth);

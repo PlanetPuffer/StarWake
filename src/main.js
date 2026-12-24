@@ -321,8 +321,8 @@ function route(ev, cleared = false) {
   if (ev.type !== 'domeHit') hud.show(messageFor(ev, sim)); // its words, in their homes (the dome's once a run, below)
   switch (ev.type) {
     case 'shot':
-      if (ev.owner === 'enemy') audio.foe(ev.kind, heard(ev.pos));
-      else if (ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(0, heard(ev.pos, WING_SHOT)); // an ally's, or your capital's turrets'
+      if (ev.friendly || ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(0, heard(ev.pos, WING_SHOT)); // an ally's, your fleet's, or your capital's turrets'
+      else if (ev.owner === 'enemy') audio.foe(ev.kind, heard(ev.pos));
       else if (ev.drone) { if (!ev.quiet) audio.blaster(0, heard(ev.pos, WING_SHOT)); } // of a pack, one drone is heard
       else if (ev.turret) audio.turretShot();
       else if (ev.weapon !== 'beamcarbine') audio[SOUND_OF[ev.weapon]](gunLevel(ev.weapon)); // the carbine's hum says it (see setCarbine)
@@ -378,7 +378,7 @@ function route(ev, cleared = false) {
     }
     case 'broadsideHit': audio.broadsideHit(heard(ev.pos)); break;
     case 'coreExposed': case 'capitalDown': case 'capitalFinished': audio.section(heard(ev.pos, FULL)); break;
-    case 'capitalBlast': audio.explosion(ev.size, heard(ev.pos)); break;
+    case 'capitalBlast': audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); break; // ten of them: none turns the rest down (capitalBreaks does)
     case 'capitalBreak': audio.capitalBreaks(heard(ev.sections[0].position, FULL)); break; // she comes apart
     case 'shellStrike': audio.explosion(1.5); break; // a capital's shell, passing you: on you, so in the middle
     case 'capitalJumpOut': audio.warp(heard(ev.pos, FULL)); break;
@@ -389,6 +389,7 @@ function route(ev, cleared = false) {
     case 'wellSurge': // a maelstrom's pull starts to surge
     case 'jawsOpen': case 'sawRev': // its jaws' tell; a buzzsaw's: its dash comes next
     case 'leviathanCharge': case 'snipe':
+      if (ev.friendly) break; // your fleet's own Aegis taking aim is no warning of yours
       audio.tell(tellSeconds(ev, sim.enemies.find((e) => e.id === ev.id)), heard(ev.pos, FULL)); break;
     case 'bossShatter': audio.explosion(2, heard(ev.pos)); break;
     case 'bossFuse': audio.arrival(undefined, true, heard(ev.pos, FULL)); break; // as a boss jumping in is heard
@@ -398,7 +399,6 @@ function route(ev, cleared = false) {
     case 'spewGather': audio.lungeTell(ROLE_STATS.ironmaw.spew.tell, heard(ev.pos)); break; // its spit's tell
     case 'haul': audio.heatRoar(heard(ev.pos, AFAR)); break; // an Ironmaw's engines roar
     case 'bladeThrow': audio.droneLaunch(heard(ev.pos, AFAR)); break;
-    case 'bladeHit': audio.hitYou(false); break;
     case 'gearJam': audio.hit('armoured', null, heard(ev.pos, { level: 0.6 })); break;
     case 'jawsSlam': audio.explosion(1, heard(ev.pos)); break;
     case 'scramble': case 'clutch': audio.droneLaunch(heard(ev.pos, AFAR)); break;
@@ -409,7 +409,10 @@ function route(ev, cleared = false) {
       if (ev.you) audio.hitYou(true);
       break;
     case 'leechShed': if (ev.you) audio.hitYou(false, { level: 0.6 }); break;
-    case 'riderLatch': if (ev.you || ev.callsign) audio.hitYou(true); break; // on you, or on a wingman: a rival's is no warning of yours
+    case 'riderLatch': // on you, or on a wingman (lower): a rival's is no warning of yours
+      if (ev.you) audio.hitYou(true);
+      else if (ev.callsign) audio.hit('shield', null, { level: 0.6 });
+      break;
     case 'riderShed': if (ev.you) audio.hitYou(false, { level: 0.6 }); break;
     case 'wakeClaim': audio.breach(0, heard(ev.pos)); break; // the Bloom claiming a wreck
     case 'wakeRise': audio.explosion(0.6, heard(ev.pos)); break;
@@ -460,7 +463,8 @@ function route(ev, cleared = false) {
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
     case 'missile': // one homing on you is warned of for its whole flight (hud.js)
-      if (ev.owner === 'enemy') audio.foe('explosive', heard(ev.pos));
+      if (ev.friendly) audio.seeker(0, heard(ev.pos, WING_SHOT)); // your fleet's
+      else if (ev.owner === 'enemy') audio.foe('explosive', heard(ev.pos));
       else audio[SOUND_OF[ev.weapon]](ev.owner === 'player' ? gunLevel(ev.weapon) : 0, from(ev));
       break;
     case 'ordnanceHit': audio.explosion(0.8, heard(ev.pos)); break;

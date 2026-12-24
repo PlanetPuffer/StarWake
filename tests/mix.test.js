@@ -136,6 +136,17 @@ test('on a full bus what others give way to takes the place of the quietest, nev
   assert.ok(audio.playing('warn') <= BUSES.warn.cap + 2);
 });
 
+test('a hit on you and your kill are heard though the hits are full', () => {
+  const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: ON, ...fakeTimer() });
+  audio.resume();
+  for (let i = 0; i < 12; i++) { fake.clock().currentTime += 0.001; audio.hit('light', null, { near: 1, side: 0.5, level: 1, theirs: true }); }
+  for (const [name, arg] of [['hitYou', false], ['killed', false]]) {
+    const n = fake.log.length;
+    audio[name](arg);
+    assert.ok(fake.log.length > n, `${name} was not heard`);
+  }
+});
+
 test('warnings never give way, and nothing turns up', () => {
   for (const { after, ...turn } of Object.values(DUCKS)) {
     assert.ok(!('warn' in turn) && after > 0);

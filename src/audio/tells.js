@@ -1,5 +1,5 @@
 // How long each tell the sim sends lasts, so its growl (fight.js) is as long: read from the numbers the ship flies by.
-import { BUZZ_TELL, RAIL, ROLE_STATS } from '../sim/ai.js';
+import { BUZZ_TELL, RAIL, ROLE_STATS, TOWER_AIM } from '../sim/ai.js';
 import { BEAMS } from '../sim/boss.js';
 
 const CHARGE = 1.2; // s; a leviathan's charge has no tell of its own: the growl that opens it
@@ -7,7 +7,7 @@ const CHARGE = 1.2; // s; a leviathan's charge has no tell of its own: the growl
 /** Seconds from tell event `ev` to what it warns of; `ship` the one that sent it, if it still flies. */
 export function tellSeconds(ev, ship) {
   switch (ev.type) {
-    case 'snipe': return ROLE_STATS[ship?.role]?.lance?.aim ?? ROLE_STATS.sniper.lance.aim;
+    case 'snipe': return ship?.role === 'beamtower' ? TOWER_AIM : ROLE_STATS[ship?.role]?.lance?.aim ?? ROLE_STATS.sniper.lance.aim;
     case 'beamCharge': return BEAMS[ev.role]?.charge ?? ROLE_STATS[ev.role]?.lance?.aim ?? BEAMS.dreadnought.charge;
     case 'railCharge': return RAIL.time;
     case 'railLock': return RAIL.lock;

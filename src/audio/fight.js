@@ -110,10 +110,10 @@ export const FIGHT_SOUNDS = Object.freeze({
     struck(surface, effect).play(k, t, out);
     if (effect === 'strong') HITS.strong.play(k, t, out);
   } },
-  hitYou: { bus: 'hits', takes: 1, dur: (shield) => (shield ? HITS.you : HITS.yourHull).dur, play: (k, t, out, shield) => (shield ? HITS.you : HITS.yourHull).play(k, t, out) },
+  hitYou: { bus: 'hits', takes: 1, sure: true, dur: (shield) => (shield ? HITS.you : HITS.yourHull).dur, play: (k, t, out, shield) => (shield ? HITS.you : HITS.yourHull).play(k, t, out) },
   /** A boom and a crackle of debris; `size` the radius of what blew up. */
   explosion: { bus: 'blasts', takes: 1, dur: blastTime, duck: (size) => (size > BIG ? { kind: 'big', wait: 0, hold: 1.2 } : null), play: blast },
-  killed: { bus: 'hits', takes: 1, dur: (last) => (last ? 0.7 : 0.25), gap: STEP, play: killed },
+  killed: { bus: 'hits', takes: 1, sure: true, dur: (last) => (last ? 0.7 : 0.25), gap: STEP, play: killed },
   /** A boss's tell, or a sniper's aim: as long as the tell. */
   tell: { bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', play: growl },
   inbound: { bus: 'warn', takes: 1, dur: (side = 'hegemony') => Math.max(sungFor(side, CALLED), 0.6 * sungFor(side, CALLED) + 0.8), duck: 'alarm', play: inbound },

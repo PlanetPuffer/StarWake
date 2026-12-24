@@ -260,7 +260,8 @@ keeps when any of it exists and runs, the band and the held sounds. The page pla
 `src/audio/`: `weapons.js` (your weapons and powers, and which an arsenal id is heard as), `fight.js` (others' fire, hits,
 blasts, kills, warnings), `silent.js` (broadsides, a capital breaking, one of yours lost, and `QUIET`), `dock.js` (`refused`;
 the rest is PR 3), `tunes.js`, `tells.js`. The page imports them. In `world.js` only what events say changed: `shot.kind`,
-`hit.cls`, `missile.weapon`, `bossWarning.side`, `lastStand.side`, and 11 types the list had missed.
+`hit.cls`, `missile.weapon`, `bossWarning.side`, `lastStand.side`, `friendly` on a ship's `shot`, `missile` and `snipe`, the
+owner of your own nova's `burst`, and 11 types the list had missed.
 
 **Rulings**
 - **A weapon's level** is heard from the arsenal's own: more below and longer, the sheet holding level 1 and level 5.
@@ -271,7 +272,11 @@ the rest is PR 3), `tunes.js`, `tells.js`. The page imports them. In `world.js` 
 - **A capital's core laid open** (`finisherOpen`) is the last stand's tune, in its side's; **ground lost** is `lost`.
 - **A blast smaller than a dart's** (a rock, a small burst) is the quieter for it. A boss's blast is now 3 s, in place of
   PR 1's 4 s.
-- **Allies' guns stay the pulse bolt**, quieter and placed; only the enemy's are by kind.
+- **Allies' guns stay the pulse bolt**, quieter and placed; only the enemy's are by kind. Your fleet's ships in a fleet
+  battle are allies: their missiles are the seeker's voice, and their Aegis taking aim is no warning.
+- **A capital's ten blasts turn nothing down**, each at most a boss-sized 20; `capitalBreak` does the turning down.
+- **A hit on you and your kill are always heard**, in place of the quietest hit when the bus is full.
+- **A blade's hit is the hurt it does** (`hit` on you, shield or hull); a rider on a wingman is a lower shield hit.
 - **A leviathan's charge** has no tell of its own, so its growl is 1.2 s.
 - **A boss's tune holds its notes a little longer** than the page first had them: the Hegemony's left a hole the meter
   took for a cut.

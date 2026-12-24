@@ -438,10 +438,8 @@ test('every sound has its number on the mix sheet, and the sheet has no other', 
 test('a held sound leads to the speaker only while it is heard, its fade heard out', () => {
   const fake = fakeContext();
   const audio = live(fake.Ctx, fakeTimer());
-  const heard = () => { // the running sources that lead out
-    const leads = (n) => n.kind === 'out' || n.to.some((next) => next.kind && leads(next));
-    return fake.nodes.filter((n) => n.began !== undefined && !(n.ends <= fake.clock().currentTime) && leads(n)).length;
-  };
+  const leads = (n) => n.kind === 'out' || n.to.some((next) => next.kind && leads(next));
+  const heard = () => fake.nodes.filter((n) => n.began !== undefined && n.ends === undefined && leads(n)).length; // the held sources that lead out
   const engine = heard();
   assert.equal(engine, 2, 'the engine alone, of what is always there');
   for (const [name, on, off] of [['setWind', 0.5, 0], ['setBurner', 1, 0], ['setCharge', 0.5, 0], ['setCarbine', 0.2, null]]) {
@@ -460,6 +458,16 @@ test('a held sound leads to the speaker only while it is heard, its fade heard o
     fake.clock().currentTime += 3;
     audio[name](off);
   }
+});
+
+test("the carbine's strike is unplugged once it is over, however often the trigger is pulled", () => {
+  const fake = fakeContext(), audio = live(fake.Ctx, fakeTimer());
+  for (let i = 0; i < 50; i++) { fake.clock().currentTime += 1; audio.setCarbine(0.2); audio.setCarbine(null); }
+  fake.clock().currentTime += 1;
+  audio.blaster(); // any sound: the mix sweeps as it opens
+  const leads = (n) => n.kind === 'out' || n.to.some((next) => next.kind && leads(next));
+  const spent = fake.nodes.filter((n) => n.ends <= fake.clock().currentTime && leads(n)).length;
+  assert.equal(spent, 0);
 });
 
 test('what is asked for every frame is moved only when it changes', () => {

@@ -8,6 +8,7 @@
 //   duck    what it turns down (mix.js DUCKS), for as long as it lasts or `hold` seconds: longer than its gap, so what
 //           gives way to a run of them does not pump; or a function of its arguments, `{ kind, wait, hold }` (`wait` seconds
 //           from its start) or null. One that turns others down is heard though its bus is full
+//   sure    heard though its bus is full, in place of the quietest there
 //   play    `(kit, t, out, ...arguments)` on the makers of kit.js
 // How loud each one is stands in sheet.js.
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
