@@ -48,7 +48,7 @@ function onto(pilot, does) {
   };
 }
 
-const RULE = { ...PIECES }, BARE = { ...PIECES, limp: 1, turn: 1, adrift: 1, assist: false, silent: false };
+const RULE = { ...PIECES }, BARE = { ...PIECES, limp: 1, turn: 1, adrift: 1, silent: false };
 function fly(hands, aim, what, seed, rule) {
   Object.assign(PIECES, rule ? RULE : BARE);
   const sim = stage(hands, mode === 'sector' ? what : 8, seed), p = sim.player, base = shooter(HANDS[hands], seed), pilot = aim === 'gun' || aim === 'engine' ? onto(base, aim) : base;
@@ -77,10 +77,10 @@ function fly(hands, aim, what, seed, rule) {
 
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const err = (a) => { const m = mean(a); return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, a.length - 1) / a.length); };
-console.log(`${mode}, seeds ${FROM} to ${FROM + SEEDS - 1}, ${JSON.stringify({ limp: PIECES.limp, turn: PIECES.turn, assist: PIECES.assist })}`);
+console.log(`${mode}, seeds ${FROM} to ${FROM + SEEDS - 1}, ${JSON.stringify({ limp: PIECES.limp, turn: PIECES.turn })}`);
 console.log(`${'hands what aim'.padEnd(28)}${'seconds'.padStart(9)}${'change'.padStart(16)}${'you lost'.padStart(10)}${'change'.padStart(18)}${'a second'.padStart(10)}${'off/ship'.padStart(10)}${'stuck'.padStart(7)}`);
 let none = null;
-for (const hands of list('hands', 'average,good')) for (const what of mode === 'duel' ? list('roles', 'gunboat,frigate,strafer,minelayer') : list('sectors', '4,8,12').map(Number)) {
+for (const hands of list('hands', 'average,good')) for (const what of mode === 'duel' ? list('roles', 'gunboat,frigate,dropship') : list('sectors', '4,8,12').map(Number)) {
   for (const aim of list('aim', 'middle,gun,engine')) for (const rule of [false, true]) {
     if (!rule) none = null;
     if (aim === 'engine' && mode === 'duel' && what !== 'gunboat') continue;

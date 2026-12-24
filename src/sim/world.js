@@ -62,7 +62,7 @@ import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { eachMet, shotChunks } from './broadphase.js';
-import { createPieces, hurtPiece, pieceUnderNose } from './pieces.js';
+import { createPieces, hurtPiece } from './pieces.js';
 import { ACID_LOB, ACID_STREAM, CORE_FLAK, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, FORT_MINES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, lastStand, rideable, STUNNED } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
@@ -7426,7 +7426,6 @@ export function createSim({
 
   /** A minelayer's mine, dropped behind it; past ENEMY_MINES of the enemies' dropped mines live, the oldest goes. */
   function layEnemyMine(ship) {
-    if (ship.pieces && ship.pieces.mines < 1 && (ship.pieces.laid = (ship.pieces.laid ?? 0) + 1) % 2) return; // one rack left: every other mine
     roomForMine('enemy', ENEMY_MINES);
     const f = ship.flight;
     _from.copy(forwardOf(f.quaternion, _fwd)).multiplyScalar(-ship.radius * LAUNCH_AHEAD).add(f.position);
@@ -8254,7 +8253,6 @@ export function createSim({
    * and work out its lead point (for `shot`, through the wells' bend: see bentLead) and whether a shot fired now would
    * be on target.
    */
-  const _pieceAt = new Vector3(); // where on your target your nose is, from its middle
   function aimAtTarget(aimDir, shot) {
     player.onTarget = false;
     player.hasLead = false;
@@ -8270,9 +8268,7 @@ export function createSim({
     if (!bentLead(sim.wells, { from: pos, carry: player.flight.velocity, speed: shot.speed, life: shot.life }, current.flight.position, current.flight.velocity, player.lead)) return;
     player.hasLead = true;
     _v.copy(player.lead).sub(pos);
-    forwardOf(player.flight.quaternion, _n);
-    player.leadAngle = _n.angleTo(_v);
-    pieceUnderNose(current, pos, _n, player.lead, _pieceAt); // the cone is its middle's; inside it a bolt leans to the piece your nose is on
+    player.leadAngle = forwardOf(player.flight.quaternion, _n).angleTo(_v);
     const hitAngle = Math.atan2(current.radius * HIT_SCALE + BOLT_RADIUS, _v.length());
     player.onTarget = player.leadAngle <= Math.max(tuning.aimAssist * DEG, hitAngle);
   }
@@ -8287,7 +8283,6 @@ export function createSim({
     if (player.hasLead && tuning.aimAssist > 0 && player.leadAngle <= tuning.aimAssist * DEG && !riderOnYou()) {
       const t = player.target.flight;
       if (bentLead(sim.wells, { from: gun, carry: f.velocity, speed: shot.speed, life: shot.life }, t.position, t.velocity, _gunLead)) {
-        if (player.target.pieces) _gunLead.add(_pieceAt);
         out.copy(_gunLead).sub(gun).normalize();
         return;
       }
