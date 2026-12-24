@@ -1,4 +1,4 @@
-// What the enemy ships share, drawn with the ships' kit (see enemies.js): bands, mines, girders, engines, turrets.
+// What the ships the raiders fly share, drawn with the ships' kit (see raiders.js): bands, mines, girders, engines, turrets.
 
 export const accentBand = (k, h, z, w, s = 9) => k.plate(h, [z, z + w], [-s, s], { rise: 0.014, paint: 'accent' });
 
@@ -29,10 +29,15 @@ export function spar(k, a, b, w, t, { n = 4, both = false, paint = 'metal' } = {
   for (const s of [-1, 1]) k.rod(at(0, s), at(1, s), t, { seg: 5, paint, both });
   k.detail(() => { for (let j = 0; j < n; j++) k.rod(at(j / n, j % 2 ? 1 : -1), at((j + 1) / n, j % 2 ? -1 : 1), t * 0.7, { seg: 4, paint, both }); });
 }
-/** Two hazard bars across hull `h`, and `rings` of its bounty round it. */
-export function wanted(k, h, bars, ring) {
-  for (const [z, w] of bars) accentBand(k, h, z, w);
-  if (ring !== undefined) k.plate(h, [ring, ring + 0.09], [-9, 9], { rise: 0.03, paint: 'flesh' });
+export const RINGS = 3; // the most rings of a bounty a rogue wears (sim/sides.js ROGUE_RINGS)
+/** The rings of a bounty round a rogue's hull `h`, the first at `z`, `gap` apart: each a part of its own, so a ship shows as many as its bounty has (render/raiderlook.js); far off, where they run together, one. */
+export function bounty(k, h, z, gap, { w = 0.09, rise = 0.03 } = {}) {
+  for (let i = 0; i < (k.fine ? RINGS : 1); i++) k.move([0, 0, z + i * gap], () => ({}), () => k.plate(h, [z + i * gap, z + i * gap + w], [-9, 9], { rise, paint: 'mark' }), { far: true, name: `bounty${i + 1}` });
+}
+/** A rogue's engine block: two hazard bars across hull `h`, and its bounty's rings from `z`, `gap` apart. */
+export function wanted(k, h, bars, z, gap) {
+  for (const [at, w] of bars) accentBand(k, h, at, w);
+  bounty(k, h, z, gap);
 }
 /** An engine: its bell at `at`, and the dark block that seats it, from `from` (inside the hull) to its collar. */
 export function engine(k, [x, y, z], w, h, from, o = {}) {
@@ -53,7 +58,7 @@ export function turret(k, side, [x, y, z], n, { out = 1, u = 1, name = `turret${
   else if (side === 'hegemony') k.hull([seat(0.02, 0.8, -1.35), seat(0.2, 0.95, -1.0), seat(0.2, 1.0, 0.95), seat(0.02, 0.85, 1.4)], { section: 'block', both: false, paint });
   else { k.box([2.0 * u, 0.62 * u, 2.0 * u], [x, base - out * 0.11 * u, z + 0.05 * u], { both: false, paint: 'dark', cut: 0.2 * u }); k.box([0.5 * u, 0.5 * u, 1.3 * u], [x + 0.95 * u, base - out * 0.12 * u, z + 0.2 * u], { both: false, paint: 'patch', cut: 0.08 * u }); }
   k.drum([x, 0], [[-0.02 * u, 0.86 * u, 0.86 * u, 'dark'], [0.03 * u, 0.84 * u, 0.84 * u, 'soot'], [0.03 * u, 0.001, 0.001, 'soot']], { seg: 14, both: false, stand: [out > 0 ? lip : lip - 0.03 * u, z] });
-  k.move([x, y, z], (s) => ({ turn: [0, t(s).yaw, 0] }), () => {
+  k.move([x, y, z], (s) => ({ turn: [0, out * t(s).yaw, 0] }), () => { // hung under the belly, it turns about its own up (sim/pivots.js)
     if (side === 'compact') { // a round dome, a hoop at its foot
       k.drum([x, 0], (out > 0 ? [[0, 0.66, 'accent'], [0.12, 0.68, 'body'], [0.42, 0.58, 'body'], [0.66, 0.34, 'body'], [0.72, 0.001, 'body']] : [[-0.72, 0.001, 'body'], [-0.66, 0.34, 'body'], [-0.42, 0.58, 'body'], [-0.12, 0.68, 'accent'], [0, 0.66, 'accent']]).map(([h, r, p]) => [h * u, Math.max(r * u, 0.001), Math.max(r * u, 0.001), p]), { seg: 14, both: false, stand: [base + out * 0.14 * u, z] });
     } else if (side === 'hegemony') { // a slab-sided house, its roof edged in bronze

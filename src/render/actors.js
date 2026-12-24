@@ -14,7 +14,8 @@ import { capitalSlide } from './capital.js';
 import { bankLit, beaconColor, buildShipMesh, burstSwell, cloakOpacity, easeShut, mawGape, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { flightWant } from './playership.js';
-import { buildSlices, pending, wantPilot } from './kitbuild.js';
+import { raiderTell } from './raidertells.js';
+import { buildSlices, pending, wantPilot, wantRaiders } from './kitbuild.js';
 import { createPackView } from './pack.js';
 import { createLash } from './lash.js';
 import { flankOf } from '../sim/batteries.js';
@@ -528,6 +529,7 @@ export function createActors(sim, root) {
     asked.spin = mesh.userData.state.spin;
     asked.act = OWN[ship.plan.design]?.(entry) ? 1 : 0;
     asked.hurt = ship.plan.design === 'grafter' ? Math.min(1, Math.max(0, (HURT_FROM - ship.dmg.hull / ship.dmg.hullMax) / HURT_FROM)) : 0; // a Grafter's flesh splits and dims as it smokes
+    raiderTell(asked, entry, sim, since, dt, recoil);
     mesh.userData.fly(dt, asked);
   }
 
@@ -596,7 +598,7 @@ export function createActors(sim, root) {
   const turrets = createTurrets(); // a capital's turret's entry holds only its pose and aim; the turrets draw together
   group.add(turrets.object);
   /** `ship`'s mesh: a kitted elite's, ace's or wingman's with its tell, a required ground target's or a radar's with its beacon; any but yours may be small on screen. */
-  const meshFor = (ship) => buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded, far: ship !== sim.player, ...broodLook(ship) });
+  const meshFor = (ship) => buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded, far: ship !== sim.player, builder: ship.fusion ?? ship.side, ...broodLook(ship) });
   const FIN_LOOKS = { setEngines() {}, setGlow() {}, dispose() {} };
   function addShip(ship) {
     if (ship.role === 'needlefin') {
@@ -824,6 +826,7 @@ export function createActors(sim, root) {
       }
       // Who is known to be coming too, so its arrival mid-fight finds its ship built.
       for (const pilot of [...(sim.flight?.pilots ?? []), ...(sim.duel?.foes ?? [])]) wantPilot(pilot);
+      wantRaiders([...sim.waves.flat(), ...(sim.mission?.attacks ?? []).flatMap((a) => a.groups), ...(sim.landing ? [{ role: 'dropship' }] : [])], sim.raiders);
       for (let hurry = false; pending(hurry) > 0;) {
         buildSlices(BUILD_MS);
         hurry = yield;

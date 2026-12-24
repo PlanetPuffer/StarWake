@@ -158,7 +158,7 @@ const paintOf = (geometry, u, moves) => (t, out) => {
  * bare hull to keep them where they are whatever it carries.
  * `pose(state, length)` stands its moving parts as `state` says (motion.js) and burns its flames `length` long
  * (flames.js flameLength). The hull's dials are `hull.material.userData.u` (uHurt 0 to 3, uLamp, uFill, uRim), the
- * glow's `flame.material.uniforms.uHalo`; `moves.stock` and `moves.hide` spend a rack's rounds and take a part off.
+ * glow's `flame.userData.glow`; `moves.stock` and `moves.hide` spend a rack's rounds and take a part off.
  * A finished ship's geometry and materials are its own: dispose of them with it.
  */
 export function buildKitShip(kit, { seed = 0, wounds, ...look }) {
