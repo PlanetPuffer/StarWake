@@ -53,20 +53,20 @@ export function gunOn(ship) {
 }
 
 /** What the Hive-ark grows on a Grafter first boarded in mid-run, at sector `sector`, as `guns` are kept. */
-export const grownSet = (sector) => (sector >= 7 ? ['repeater', 'lance', 'cannon'] : ['repeater', 'repeater', 'repeater']).map((kind) => ({ kind, paint: null }));
+export const grownSet = (sector, count) => Array.from({ length: count }, (_, k) => ({ kind: (sector >= 7 && ['repeater', 'lance', 'cannon'][k]) || 'repeater', paint: null }));
 
 /**
  * Where a gun of `kind` goes among the `count` places of `worn`: an empty one; else, if none like it is worn, the
  * weakest's, when it is better than that; else -1 (it is eaten).
  */
 export function placeFor(worn, count, kind) {
-  let weakest = -1, like = false;
+  let weakest = -1;
   for (let k = 0; k < count; k++) {
     if (!worn[k]) return k;
-    like ||= worn[k].kind === kind;
     if (weakest < 0 || STOLEN[worn[k].kind].worth < STOLEN[worn[weakest].kind].worth) weakest = k;
   }
-  return !like && STOLEN[kind].worth > STOLEN[worn[weakest].kind].worth ? weakest : -1;
+  if (worn.some((g) => g?.kind === kind)) return -1;
+  return STOLEN[kind].worth > STOLEN[worn[weakest].kind].worth ? weakest : -1;
 }
 
 const newMount = () => ({ target: null, think: 0, cool: 0 });
@@ -226,10 +226,10 @@ export function createRack(sim, { rng, spread, hidden, reaches, boltRadius, stri
   }
 
   return {
-    /** `ship` has just died: within the tendril's reach it gives its gun at once, whoever killed it; not a part that goes down with its ship. */
+    /** `ship` has just died: within the tendril's reach it gives its gun at once, whoever killed it; not a part that goes with its ship, or a piece of it, its hull not shot away. */
     died(ship) {
       if (state.prey === ship) state.prey = null, state.pull = 0;
-      if (out() && gunOn(ship) !== null && (!riding(ship) || ship.mount.host.alive) && gap(ship) <= sim.ship.rack.reach) take(ship);
+      if (out() && gunOn(ship) !== null && (!riding(ship) || ship.dmg.hull <= 0) && gap(ship) <= sim.ship.rack.reach) take(ship);
     },
     /** A step: the tendril reaches and pulls, then each stolen gun picks, turns and fires. */
     step(dt) {

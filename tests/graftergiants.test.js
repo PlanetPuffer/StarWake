@@ -51,7 +51,7 @@ for (const role of [...GUNNED, ...CAPITALS]) test(`a gun of the ${role}'s, at ha
   run(sim, 1.4, over(sim, gun, 40));
   assert.equal(sim.rack.prey, gun);
   assert.ok(gun.alive);
-  const { kills, score } = sim, events = run(sim, 0.2, over(sim, gun, 40));
+  const { kills } = sim, events = run(sim, 0.2, over(sim, gun, 40));
   assert.deepEqual(kinds(sim), ['cannon']);
   assert.equal(sim.rack.guns[0].paint, host.palette);
   assert.equal(gun.alive, false);
@@ -59,13 +59,16 @@ for (const role of [...GUNNED, ...CAPITALS]) test(`a gun of the ${role}'s, at ha
   assert.equal(events.filter((ev) => ev.type === 'gunTaken').length, 1, 'given once');
   assert.deepEqual(events.filter((ev) => ev.type === 'explode' && ev.id === gun.id).map((ev) => ev.torn), [true], 'drawn as torn off, not blown up');
   assert.equal(sim.kills, kills + 1);
-  assert.ok(sim.score > score, 'and it pays');
+  const shot = facing(role), same = openGun(shot.sim, shot.host);
+  breakPart(shot.sim, same);
+  assert.ok(!same.alive && same.role === gun.role);
+  assert.equal(sim.score, shot.sim.score, 'it pays what one shot off does');
 });
 
 test("of a big ship's parts only its small guns have a gun to give", () => {
   for (const role of [...GUNNED, 'leviathan', 'prism', 'ironmaw', 'ovarch', ...CAPITALS]) {
     const { host } = facing(role);
-    for (const p of host.parts) assert.equal(gunOn(p), p.plan.guns.length > 0 && p.role !== BATTERY ? 'cannon' : null, `${role}'s ${p.role}`);
+    for (const p of host.parts) assert.equal(gunOn(p), ['turret', 'broadside', TURRET].includes(p.role) ? 'cannon' : null, `${role}'s ${p.role}`);
     assert.equal(gunOn(host), null, `${role}: its hull's own guns stay`);
   }
   assert.ok(facing('bastion').host.parts.some((p) => p.role === BATTERY));
@@ -95,6 +98,38 @@ test("not a capital's gun while its section's shield stands, nor one gone dark; 
     return controls(boss.sim);
   });
   assert.deepEqual(kinds(boss.sim), [], 'from under it');
+});
+
+test('a gun that goes with its ship or a piece of it, not shot off, gives none, though the ship lives on a moment', () => {
+  const { sim, host } = facing('maelstrom'), gun = openGun(sim, host);
+  over(sim, gun, 30)();
+  sim.enemies.sort((a, b) => (a === host) - (b === host)); // its parts are taken first
+  sim.killAllEnemies();
+  assert.deepEqual([gun.alive, kinds(sim), sim.rack.feast], [false, [], 0]);
+});
+
+test('one torn off feeds your brood, as one shot off does', () => {
+  const mate = { id: 1, kind: 'needlefin', look: 5, stage: 'grown', name: 'Rook', temperament: 'hunter', hide: 1 };
+  const fed = (tear) => {
+    const sim = openSpace(arena({}, {}, 5, { ship: shipStats(owned, 'grafter'), sector: { number: 4, brood: [mate], raiders: 'rogue' } }));
+    const host = sim.spawnBoss(new Vector3(0, 0, -700), 'maelstrom');
+    sim.invincible = true;
+    run(sim, 4, () => controls(sim));
+    const gun = openGun(sim, host), creature = sim.wing.find((w) => w.brood), beside = () => {
+      const c = over(sim, gun, 40)();
+      creature.flight.position.copy(sim.player.flight.position).addScaledVector(gun.mount.up, 20);
+      return c;
+    };
+    hurtTo(gun, 0.4);
+    run(sim, 1.3, beside); // the creature goes for something by now
+    assert.ok(gun.alive && creature.mind.foe);
+    if (tear) run(sim, 0.3, beside);
+    else breakPart(sim, gun);
+    assert.equal(gun.alive, false);
+    return sim.brood.fed;
+  };
+  assert.deepEqual(fed(true), fed(false));
+  assert.equal(fed(true).length, 1);
 });
 
 test('one shot off close by gives its gun; those that go down with their ship give none', () => {

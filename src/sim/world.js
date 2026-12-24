@@ -7404,7 +7404,10 @@ export function createSim({
    */
   function disarm(ship) {
     ship.disarmed = true;
-    if (riding(ship)) return destroy(ship, 'player');
+    if (riding(ship)) {
+      brood?.wreck(ship.flight.position, -1);
+      return destroy(ship, 'player');
+    }
     if (ROLE_STATS[ship.role].lance) interrupt(ship);
     if (ship.kit?.glint > 0) ship.kit.glint = 0;
   }
@@ -8935,7 +8938,7 @@ export function createSim({
     endModules();
     sim.leftAboard[ship.id] = player.dmg.hull;
     armAboard(next, loadout, consumables, Object.hasOwn(sim.leftAboard, next.id) ? sim.leftAboard[next.id] : null);
-    if (next.rack) sim.rack.guns ??= grownSet(sim.sector ?? 1); // first boarded in mid-run, the ark grows it a set
+    if (next.rack) sim.rack.guns ??= grownSet(sim.sector ?? 1, next.rack.count); // first boarded in mid-run, the ark grows it a set
     player.flight.boost = playerParams.boostMax;
     l.swapped = true;
     return true;

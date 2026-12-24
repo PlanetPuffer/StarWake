@@ -355,15 +355,6 @@ test('Fourth slot wears four, all of them firing; Deep roots hit harder, your ow
   assert.ok(out.every((o) => Math.abs(o.damage - STOLEN.repeater.damage * 0.8) < 1e-9));
 });
 
-test('with three places again, the fourth gun is kept but neither fires nor counts', () => {
-  assert.equal(placeFor(['cannon', 'repeater', 'repeater', 'lance'].map((kind) => ({ kind })), 3, 'lance'), 1);
-  const sim = grafter({}, {}, ['b', 'b', 'b']);
-  wear(sim, null, null, null, 'cannon');
-  const e = prey(sim, 'gunboat', 150, 1), out = fired(sim);
-  run(sim, 4, hold(sim, e));
-  assert.deepEqual([out.length, kinds(sim)[3]], [0, 'cannon']);
-});
-
 // ---- the run ----
 
 const flying = () => {
@@ -389,9 +380,11 @@ test("a run starts with three empty places; its guns come along over a warp, a p
   assert.equal(createRun(12, [], 'wayfarer', 'bloom').rack, null);
 });
 
-test('the ark grows a set on a Grafter first boarded in mid-run', () => {
-  assert.deepEqual(grownSet(3).map((g) => g.kind), ['repeater', 'repeater', 'repeater']);
-  assert.deepEqual(grownSet(7).map((g) => g.kind), ['repeater', 'lance', 'cannon']);
+test('the ark grows a set on a Grafter first boarded in mid-run, one gun more with Fourth slot', () => {
+  assert.deepEqual(grownSet(3, 3).map((g) => g.kind), ['repeater', 'repeater', 'repeater']);
+  assert.deepEqual(grownSet(7, 3).map((g) => g.kind), ['repeater', 'lance', 'cannon']);
+  assert.deepEqual(grownSet(3, 4).map((g) => g.kind), ['repeater', 'repeater', 'repeater', 'repeater']);
+  assert.deepEqual(grownSet(7, 4).map((g) => g.kind), ['repeater', 'lance', 'cannon', 'repeater']);
 });
 
 test('the same seed flies the same fight', () => {

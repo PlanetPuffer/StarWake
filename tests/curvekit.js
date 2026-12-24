@@ -747,7 +747,8 @@ export const RACK = {
 }; // an object so tests/tools/sideships.mjs can try others
 /** The stolen guns' damage a second in sector `s` with `worn` guns (RACK.worn): acid, with the ship's lean. */
 export function rackDps(ship, worn, s) {
-  const { count, reach, feast } = ship.rack, fed = RACK.fed * (RACK.fedAt.reach[reach] ?? 1) * (RACK.fedAt.feast[feast] ?? 1);
+  const { count, reach, feast } = ship.rack, fed = RACK.fed * RACK.fedAt.reach[reach] * RACK.fedAt.feast[feast];
+  if (!(fed > 0)) throw new Error(`the model has no share of the time fed for a reach of ${reach} and a meal of ${feast} s: measure it (tests/tools/sideships.mjs sim)`);
   const own = RACK.worn[worn](s, count).reduce((n, kind) => n + (RACK.worth[kind] * STOLEN_GUNS[kind].damage * (STOLEN_GUNS[kind].missiles ?? 1)) / STOLEN_GUNS[kind].every, 0);
   return own * (1 + (TENDRIL.fed - 1) * fed) * ship.rack.damage * ship.kinds.acid;
 }

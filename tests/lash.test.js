@@ -122,17 +122,14 @@ test('what it wears as a sector starts is grown already, turns as the sim turns 
   assert.ok(!v.ship.children.includes(left));
 });
 
-test('the fourth gun of Fourth slot stands on its tail, with a mark of its own; without the perk it is kept, not worn', () => {
+test('the fourth gun of Fourth slot stands on its tail, with a mark of its own', () => {
   const guns = ['repeater', 'lance', 'cannon', 'launcher'].map((kind) => ({ kind, paint: null }));
-  for (const [perks, worn] of [[['a', 'a', 'a'], 4], [['a', 'a', 'b'], 3]]) {
-    const sim = grafter(perks), v = view(sim);
-    sim.rack.guns = [...guns];
-    v.lash.sync(v.ship, DT, 'high');
-    assert.equal(v.ship.children.length, worn);
-    assert.deepEqual(v.ship.children.map((o) => o.position.toArray()), sim.player.plan.pivots.map((p) => p.at));
-    assert.deepEqual(rackMarks(sim).guns, guns.slice(0, worn).map((g) => g.kind));
-    assert.equal(sim.rack.guns.length, 4);
-  }
+  const sim = grafter(['a', 'a', 'a']), v = view(sim);
+  sim.rack.guns = [...guns];
+  v.lash.sync(v.ship, DT, 'high');
+  assert.equal(v.ship.children.length, 4);
+  assert.deepEqual(v.ship.children.map((o) => o.position.toArray()), sim.player.plan.pivots.map((p) => p.at));
+  assert.deepEqual(rackMarks(sim).guns, guns.map((g) => g.kind));
 });
 
 test('every other ship draws nothing of it', () => {

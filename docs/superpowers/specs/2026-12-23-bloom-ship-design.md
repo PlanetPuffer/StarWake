@@ -1,6 +1,6 @@
 # The Bloom's ship: the Grafter
 
-Designed 2026-12-23, **approved by the owner the same day** ("Sure looks good"); PR 1 of §9 is built (see Built). The third side ship, after the Shepherd and the Ironclad. What
+Designed 2026-12-23, **approved by the owner the same day** ("Sure looks good"); both PRs of §9 are built (see Built). The third side ship, after the Shepherd and the Ironclad. What
 `2026-12-07-side-ships-design.md` rules holds here and is not repeated: the side-only rule (§1), who flies one (§5), the
 dock (§6), saves (§7), the harness and parity rule (§10). Marks: *(Owner)*, *(Approved)* a proposal the owner took,
 *(Ruling)* settled here. Figures are from a throwaway copy of the sim and of `curvekit.js`'s model, kept outside the
@@ -167,7 +167,7 @@ sixth more guns from living ships. The model does not see that, nor Rush's boost
   (so through a planet) and in `BANKED`, so a sector flown again starts with what you brought. They end with the run. A
   run is not kept over a reload, so saves gain only the ship.
 - **Changing ship** (only in the Hive-ark's maw): a Grafter you leave keeps its guns for its return this run. One first
-  boarded in mid-run is grown a set by the ark: three repeaters, or from sector 7 a repeater, a lance and a cannon.
+  boarded in mid-run is grown a set by the ark: three repeaters, or from sector 7 a repeater, a lance and a cannon (with Fourth slot, one more repeater).
 
 ### Its own weapons, its moving parts and its damage *(Owner, 2026-12-23: every ship you fly shows all three)*
 
@@ -294,8 +294,8 @@ Rulings:
   of the hull) closes it to the tendril.
 - **The Bastion's terrace batteries stay.** §2 does not list them, they are a step of the raid (breaking them is what opens
   the next), and they are twice the size of any other gun.
-- **A big ship's gun shot off within reach gives its gun too**, as any ship that dies there does, but not when its ship goes
-  down: a boss's death would hand you four at once.
+- **A big ship's gun shot off within reach gives its gun too**, as any ship that dies there does. One that goes with its
+  ship, or with a piece of it (a Meridian's ring torn loose), gives none: a boss's death would hand you four at once.
 - **A torn gun does not blow up.** The blast of a turret 45 away whites out the screen and hid the gun flying to you.
 - **The tail is an arch, in the fin's place.** Low on the stern the fourth gun covered the second module, and as a low hump it
   covered your bow gun from the chase camera. With three places the fin is as it was.
@@ -303,7 +303,8 @@ Rulings:
   the gunned floor's 0.9, which the design did not measure; now 0.903. Raising Fourth slot's cost instead took an ordinary
   sector over its ceiling (1.002).
 - **Mastery already flown counts**: a Grafter past a rank has that rank's first perk at once, as every ship does.
-- **Swapping Fourth slot away keeps the fourth gun**, not worn; it is there again if you swap back in the same run.
+- **The ark grows a Fourth slot Grafter four guns**, the fourth a repeater: with three it would stand 4 to 6% over the
+  attrition ceiling until it took one.
 
 Checked: every wave band with the usual and the best guns, no perks and all eight choices (attrition at most 0.997 of its
 band), the Compact raid's floor with all eight (0.903 to 0.929); once by hand, every band with every brood in every kind of
