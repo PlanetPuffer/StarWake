@@ -155,9 +155,9 @@ sixth more guns from living ships. The model does not see that, nor Rush's boost
 
 ## 7. What you see, and carrying it
 
-- **The ship** (`ROLE_RADIUS` [2.8, 3.4]): an old lopsided hull half grown over (`gen/fusion.js` `overgrow`), its veins
-  teal, with a knot of flesh on each shoulder and the spine where guns grow; the fourth is under the chin.
-- **The guns** are plainly different: a twin barrel, a long needle, a fat tube, a four-hole box. Each turns to what it
+- **The ship** (`ROLE_RADIUS` [2.8, 3.4]): an old lopsided hull half grown over, its veins teal, with a knot of flesh on
+  each shoulder and the spine where guns grow; the fourth is on the tail. How it is drawn: below.
+- **The stolen guns** are plainly different: a twin barrel, a long needle, a fat tube, a four-hole box. Each turns to what it
   fires at (`pivots.js`), so you can tell what a Grafter carries by looking.
 - **The tendril**: one thin veined cord that lashes out, goes taut and reels the gun in; the gun swells out of the flesh.
   **Sound**: a wet snap as it lands, a creak while it pulls, a soft pulse when it eats.
@@ -168,6 +168,25 @@ sixth more guns from living ships. The model does not see that, nor Rush's boost
   run is not kept over a reload, so saves gain only the ship.
 - **Changing ship** (only in the Hive-ark's maw): a Grafter you leave keeps its guns for its return this run. One first
   boarded in mid-run is grown a set by the ark: three repeaters, or from sector 7 a repeater, a lance and a cannon.
+
+### Its own weapons, its moving parts and its damage *(Owner, 2026-12-23: every ship you fly shows all three)*
+
+- **Drawn with the ship looks kit** (`2026-12-23-ship-looks-design.md`, branch `ship-looks`; look approved): one more
+  `draw(k)` beside the other ships', its growth modelled in the kit and not laid on by `overgrow`. Build it after that kit.
+- **Its primary and secondaries are seen on it, as growths** *(Ruling)*, declared as that kit's ships do, by the
+  `hardpoints` it returns (`guns`, `secondary`, `shield`, `module`), so `gen/hardware.js` fits what is equipped. The
+  primary sits in the bow; the first secondary is a pair under the flanks, the second is under the belly. Each keeps its
+  item's own shape, set in a collar of flesh. A secondary's doors are lids of flesh; an open empty slot is a closed lid.
+- **Stolen guns never hide or pass for them** *(Ruling)*: stolen ones stand only on top (shoulders, spine, tail), yours only
+  in the bow and below. Yours are dark, neat and point ahead, the flank pair matched. Stolen ones are single, crooked, in
+  the paint of the ship they came from, and turn. No stolen gun may cover a module, or your guns seen from the chase camera.
+- **Its own motion: the maw** *(Ruling)*. Lids along the bow, round the primary, peel back when an enemy it can tear is in
+  reach; the tendril lashes out from between them, and they close on the gun it brings back. So it also tells you when you
+  are near enough. Fins, recoil and lids otherwise move as the kit's ships' do, and less with less motion asked for.
+- **Its damage** shows as on every ship (`damagelook.js`: smoke from half its hull, fire from a quarter). On it the growth
+  also splits and its veins dim, and both mend as the hull does. A stolen gun never looks broken: none is ever lost.
+- **Tests**: every primary and secondary shows on it with none, three and four stolen guns, from the chase camera and in the
+  dock; no stolen gun's mount overlaps a hardpoint, turned any way; equipping anything leaves its size and hit area alone.
 
 ## 8. Cost, and what was not measured
 
@@ -180,7 +199,7 @@ sixth more guns from living ships. The model does not see that, nor Rush's boost
 
 ## 9. The build: two PRs, full tier, Opus
 
-1. **The ship, the tear and the guns.** New `src/sim/rack.js` (with `batteries.js`'s checks on what may be shot, moved out
+1. **The ship, the tear and the guns**, after the ship looks kit is merged. New `src/sim/rack.js` (with `batteries.js`'s checks on what may be shot, moved out
    of its closure to share) and `src/render/lash.js` (`tendril` already names creature parts in ship plans);
    `progress.js`, `world.js` (its step, deaths, a disarmed ship's trigger and `ACTS`, a change of ship), `run.js`,
    `landing.js`, `gen/shipplan.js`, `hud.js`, `audio.js`; the model's term, measured by `sideships.mjs sim`.
