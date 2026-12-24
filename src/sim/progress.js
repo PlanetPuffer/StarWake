@@ -15,6 +15,7 @@ import { KINDS } from './matchups.js';
 import { mergeWar, newWar } from './campaign.js';
 import { unbought } from './pilots.js';
 import { mergeHeard } from './voices/heard.js';
+import { mergeCapitals } from './capitalstate.js';
 
 export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad'];
 
@@ -251,6 +252,7 @@ export function startingProgress(shipSeed) {
     items: { ...STARTING_ITEMS }, stock: {}, defeated: {}, elites: {}, sideDefeats: {}, // sideDefeats: of the defeats, the shared types' by side (see encounters.js)
     battlesWon: {}, // the fleet battles won, by the rival side beaten (see run.js endRun, and the Encounters tab)
     heard: '', // the lines you have heard on the radio, run by run (see voices/heard.js)
+    capitals: {}, // `{ [side]: { broken } }`: the broken parts of each navy's capital you have hurt (see capitalstate.js); one not here is whole
   };
 }
 
@@ -259,7 +261,7 @@ export function startingProgress(shipSeed) {
  * the mastery your ships earned, the side you fly for with every side's standing, and the war as it stands, and what you have
  * heard on the radio, none of which was bought; the consumables in stock go with the rest, and so does what you bought your squadron's pilots
  * (their `upgrades`; experience trained stays, as their experience), and your creatures' hide and regrowth; the creatures
- * stay.
+ * stay. Every capital is whole again.
  */
 export function resetProgress(progress, shipSeed) {
   return {
@@ -433,6 +435,7 @@ export function mergeProgress(saved, shipSeed) {
     sideDefeats: mergeSideDefeats(src.sideDefeats),
     battlesWon: mergeBattlesWon(src.battlesWon),
     heard: mergeHeard(src.heard),
+    capitals: mergeCapitals(src.capitals),
   };
   const brood = mergeBrood(src.brood, seed); // none until a Bloom pilot has flown or picked one
   if (brood) merged.brood = brood;

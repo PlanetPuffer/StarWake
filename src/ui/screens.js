@@ -51,7 +51,7 @@ export function sideCards(progress) {
 
 const PAUSE_SUB = 'Loadout changes apply at the next sector, or when you land';
 
-export function createScreens(root, { onStart, onResume, onQuality, onFrameRate, onLoadout, onEndRun, onContinue, onChooseSide, onBindings }) {
+export function createScreens(root, { onStart, onResume, onQuality, onFrameRate, onLoadout, onEndRun, onContinue, onCapital, onChooseSide, onBindings }) {
   const title = root.querySelector('#screen-title');
   const sub = root.querySelector('.screen-sub');
   const keys = root.querySelector('.keys');
@@ -92,7 +92,7 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
     const b = e.target.closest('button[data-side]');
     if (b) onChooseSide(b.dataset.side);
   });
-  const runOver = createRunOver(summary, { onContinue });
+  const runOver = createRunOver(summary, { onContinue, onCapital });
   const inner = root.querySelector('.screen-inner');
 
   /** Lay the screen out as one of its five faces. */

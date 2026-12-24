@@ -181,8 +181,8 @@ function blankPreview(canvas) {
  * canvas's size in device pixels, disposes of it when it is replaced, and stages it afresh when a lost context comes
  * back); `clear()` nothing; `setView('turn' | 'blueprint')` how a ship is drawn (a show has its own camera);
  * `resize(w, h)` its size in CSS pixels (none: not shown); `start()` / `stop()` its animation frames (a ship's
- * turning, a show's running); and `project(points)` where points of the ship's plan land on the canvas, in CSS pixels
- * ([x, y], or null when it cannot draw). `status` is 'ready', 'lost' (the context, until it comes back) or 'none' (no
+ * turning, a show's running); and `project(points)` where points of the ship's plan (a show's: of its `model`, if it has
+ * one) land on the canvas, in CSS pixels ([x, y], or null when it cannot draw). `status` is 'ready', 'lost' (the context, until it comes back) or 'none' (no
  * WebGL); `onChange()` hears it change. `rate(idle)` is the frames a second to draw at (see platform/loop.js; every refresh unless told), a ship
  * turning being idle and a show not. `makeRenderer(canvas)` makes its renderer (a WebGL one; a test's stand-in).
  */
@@ -324,11 +324,12 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
       cancelAnimationFrame(frameId);
     },
     project(points) {
-      if (context.lost || !model || !width) return points.map(() => null);
-      pivot.updateMatrixWorld();
-      camera.updateMatrixWorld();
+      const on = playing ? playing.model : model && pivot, through = playing ? playing.camera : camera;
+      if (context.lost || !on || !width) return points.map(() => null);
+      on.updateMatrixWorld();
+      through.updateMatrixWorld();
       return points.map((p) => {
-        _v.fromArray(p).applyMatrix4(pivot.matrixWorld).project(camera);
+        _v.fromArray(p).applyMatrix4(on.matrixWorld).project(through);
         return [(_v.x + 1) / 2 * width, (1 - _v.y) / 2 * height];
       });
     },
