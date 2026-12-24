@@ -199,6 +199,7 @@ const TUG_HOME = `(() => {
     e.stun = 1;
     e.dmg.hull = e.dmg.hullMax;
     e.flight.position.copy(local([420, 40, 60]));
+    e.flight.velocity.copy(cap.flight.velocity);
     sw.advance(1 / 60);
   }
   sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new V(), damage: 1e6, owner: 'player', life: 1, radius: 3 });

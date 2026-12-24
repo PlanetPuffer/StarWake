@@ -4,7 +4,7 @@
 // render/wreckage.js), solid to nothing and known to nothing else, so no ship that lives on wrecks goes short. Nothing hurts
 // the tug. It is listed in `cap.crew` for the view (render/capitalguards.js) while it is out. It draws from no stream.
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { hullPoint, shipHit } from './boss.js';
+import { hullPoint, shipHit, toLocal } from './boss.js';
 import { openDoor } from './capitaldoors.js';
 import { segmentSphereHit } from './collision.js';
 import { bayOpen, depthOf } from './landing.js';
@@ -32,9 +32,11 @@ export const CLEARING = 100;
 const CLAWS = 8.5;         // a wreck's edge is held this far ahead of its middle
 const PAD = 9;             // its way keeps this clear of a hull
 const OUT = 150;           // it goes this far straight out of a bay before it turns
+const BESIDE = 260;        // …or this far to one side of the ship, to come round it
 const TURN = 2.2;          // how fast it comes round to its way (per second)
 const NEAR = 4;            // it is there, this near
 const LEAST = 1.8;         // the smallest a piece waits as: a small fighter's is drawn `grown` to it, to be seen
+const MOST = 4.5;          // …and the largest it takes hold of
 
 const _to = new Vector3(), _a = new Vector3(), _b = new Vector3(), _m = new Matrix4(), _q = new Quaternion(), ORIGIN = new Vector3(), UP = new Vector3(0, 1, 0);
 
@@ -50,18 +52,28 @@ export function createTug(cap, { sim, emit, newId }) {
   };
   const open = (bay) => bayOpen(cap, bay) && sim.player.landing?.bay !== cap.plan.bays[bay]; // you have the one you are in to yourself
   const spheres = sim.derelictHulks.flatMap((d) => d.spheres), rocks = () => [sim.asteroids, sim.wreckHulks, spheres];
-  /** Whether it may fly straight from `from` to `to`: no hull and no rock in its way. */
-  const clear = (from, to) => sim.solidHulls.every((h) => shipHit(h, from, to, PAD, 1) === null)
-    && rocks().every((list) => list.every((r) => !r.alive || segmentSphereHit(from, to, r.pos, r.radius + PAD) === null));
-  /** The standing bay nearest `pos` whose mouth it can fly to straight from there, or -1. */
-  function bayFor(pos) {
+  const hullIn = (from, to, pad = PAD) => sim.solidHulls.some((h) => shipHit(h, from, to, pad, 1) !== null);
+  /** Whether it may fly straight from `from` to `to`: no hull (within `pad`) and no rock in its way. */
+  const clear = (from, to, pad) => !hullIn(from, to, pad) && rocks().every((list) => list.every((r) => !r.alive || segmentSphereHit(from, to, r.pos, r.radius + PAD) === null));
+  /** The standing bay nearest `pos` whose mouth it can fly to straight from there, `pad` clear of a hull, or -1. */
+  function bayFor(pos, pad) {
     let best = -1, near = Infinity;
     cap.plan.bays.forEach((_, i) => {
       if (!open(i)) return;
       const d = mouth(i, OUT, _a).distanceTo(pos);
-      if (d < near && clear(_a, pos)) [best, near] = [i, d];
+      if (d < near && clear(_a, pos, pad)) [best, near] = [i, d];
     });
     return best;
+  }
+
+  /** A point of the ship's own space beside it, from which it can fly straight to a bay, when none can be reached from `pos`; or null. */
+  function besideFrom(pos) {
+    const at = toLocal(cap, pos, new Vector3());
+    for (const flank of at.x < 0 ? [-1, 1] : [1, -1]) {
+      const beside = at.clone().setX(flank * BESIDE), there = hullPoint(cap, beside, new Vector3());
+      if (clear(pos, there, 0) && bayFor(there) >= 0) return beside;
+    }
+    return null;
   }
 
   /** Out of rock `r`, which came in its way since it set out: it slides round it. */
@@ -105,23 +117,31 @@ export function createTug(cap, { sim, emit, newId }) {
       const { pos, radius } = tug.wreck, off = _a.copy(tug.flight.position).sub(pos).setLength(CLAWS + radius).add(pos);
       if (fly(off, dt)) Object.assign(tug, { phase: 'take', t: 0 });
       face(_to.copy(pos).sub(tug.flight.position), dt);
-      if ((tug.t += dt) < GIVE_UP) return; // something is in the way there: home without it
-      tug.wreck.life = HULK_FADE;
-      tug.phase = 'back';
+      if ((tug.t += dt) >= GIVE_UP) tug.wreck.life = HULK_FADE; // something is in the way there
+      if (tug.wreck.life < Infinity) tug.phase = 'choose'; // home without it
     },
     take: (dt) => {
       const { pos, radius, vel } = tug.wreck, off = _a.copy(tug.flight.position).sub(pos).setLength(CLAWS + radius).add(pos);
       vel.lerp(cap.flight.velocity, 0.1);
       fly(off, dt, 0.4);
       face(_to.copy(pos).sub(tug.flight.position), dt);
-      if ((tug.t += dt) < TAKE_TIME) return;
-      const back = bayFor(tug.flight.position);
-      if (back < 0) return; // none it can come home to now: it waits
-      Object.assign(tug, { bay: back, phase: 'back', held: tug.wreck.alive }); // or empty, having given it up
+      if ((tug.t += dt) >= TAKE_TIME) Object.assign(tug, { phase: 'choose', held: tug.wreck.life === Infinity });
+    },
+    choose: (dt) => { // its way home from here: straight to a bay, or, the ship itself being between, out to one side of it first
+      const { position, velocity } = tug.flight;
+      let bay = bayFor(position);
+      if (bay < 0) bay = bayFor(position, 0); // it may stand close to the hull
+      const beside = bay < 0 ? besideFrom(position) : null;
+      if (bay >= 0 || beside) Object.assign(tug, { bay, beside, phase: beside ? 'round' : 'back' });
+      else position.addScaledVector(velocity.copy(cap.flight.velocity), dt); // none now: it waits
+    },
+    round: (dt) => { // the ship is between it and every bay: out to one side first
+      if (fly(hullPoint(cap, tug.beside, _a), dt)) tug.phase = 'choose';
+      face(tug.go, dt);
     },
     back: (dt) => {
-      if (!open(tug.bay)) tug.phase = 'take'; // that bay is gone, or yours now: another
-      if (fly(mouth(tug.bay, OUT, _a), dt)) tug.phase = 'in';
+      if (!open(tug.bay)) tug.phase = 'choose'; // that bay is gone, or yours now: another
+      else if (fly(mouth(tug.bay, OUT, _a), dt)) tug.phase = 'in';
       face(tug.go, dt);
     },
     in: (dt) => {
@@ -132,7 +152,7 @@ export function createTug(cap, { sim, emit, newId }) {
       if (there) land();
     },
     away: (dt) => { // the bay went as it was coming in: out again, for another
-      if (fly(mouth(tug.bay, OUT, _a), dt)) tug.phase = 'take';
+      if (fly(mouth(tug.bay, OUT, _a), dt)) tug.phase = 'choose';
       face(tug.go, dt);
     },
   };
@@ -159,12 +179,12 @@ export function createTug(cap, { sim, emit, newId }) {
   }
 
   return {
-    /** Ship `ship` fell, breaking up as `wreck` (see the world's breakUp): the largest loose piece of a machine near enough waits. */
+    /** Ship `ship` fell, breaking up as `wreck` (see the world's breakUp): the largest loose piece of a machine near enough that the tug can hold waits. */
     fell(ship, wreck) {
-      const loose = (wreck?.stays ? [] : wreck?.cells ?? []).filter((c) => !c.hulk && c.reach > 0);
+      const loose = (wreck?.stays ? [] : wreck?.cells ?? []).filter((c) => !c.hulk && c.reach > 0 && c.reach * HULK_FILL <= MOST);
       if (loose.length === 0 || ship.mount || ship.palette?.finish === 'flesh') return;
       const cell = loose.reduce((a, b) => (b.reach > a.reach ? b : a)), pos = cell.center.clone().applyQuaternion(wreck.quaternion).add(ship.flight.position);
-      if (pos.distanceTo(cap.flight.position) > WRECK_NEAR || sim.solidHulls.some((h) => shipHit(h, pos, pos, PAD, 1) !== null)) return;
+      if (pos.distanceTo(cap.flight.position) > WRECK_NEAR || hullIn(pos, pos)) return;
       const own = cell.reach * HULK_FILL, radius = Math.max(LEAST, own);
       cell.salvage = Object.assign(createHulk({ pos, vel: wreck.velocity.clone().multiplyScalar(HULK_MOMENTUM), radius, life: WRECK_WAIT, side: ship.side }), { grown: radius / own });
       waiting.push(cell.salvage);
@@ -178,6 +198,7 @@ export function createTug(cap, { sim, emit, newId }) {
         if ((w.life -= dt) <= 0) { drop(w); continue; }
         w.pos.addScaledVector(w.vel, dt);
         w.vel.multiplyScalar(drag);
+        if (!(tug?.held && w === tug.wreck) && hullIn(w.pos, w.pos)) w.life = Math.min(w.life, HULK_FADE); // a hull is upon it
         w.radius = hulkRadius(w);
       }
       if (!tug) {

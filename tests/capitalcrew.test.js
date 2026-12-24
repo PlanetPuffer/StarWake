@@ -353,6 +353,43 @@ test('its way round a rock that drifts across it, and home again', () => {
   assert.deepEqual([put, home, inside], [true, 1, 0]);
 });
 
+test('with the ship itself between it and every bay it comes round, never through the hull', () => {
+  for (const [side, over] of [['compact', [0, 250, 400]], ['compact', [0, -300, -500]], ['hegemony', [0, 100, 300]]]) {
+    const sim = squadron({ side, levels: { decks: 3 } }), cap = sim.home.cap, phases = new Set();
+    kill(sim, cap, [420, 60, 100]);
+    let home = 0, through = 0, put = false;
+    for (let t = 0; t < 90 && !home; t += DT) {
+      fly(sim, DT, (e) => { if (e.type === 'salvaged') home++; });
+      const tug = cap.crew.find((c) => c.kind === 'tug');
+      if (!tug) continue;
+      if (!put && tug.phase === 'take') {
+        for (const a of sim.asteroids) a.alive = false; // the hull alone is in its way
+        const by = hullPoint(cap, new Vector3(...over), new Vector3()).sub(tug.flight.position);
+        tug.flight.position.add(by);
+        tug.wreck.pos.add(by);
+        put = true;
+      }
+      if (put) phases.add(tug.phase);
+      if (['round', 'back'].includes(tug.phase) && shipHit(cap, tug.flight.position, tug.flight.position, 0, 1) !== null) through++;
+    }
+    assert.deepEqual([put, home, through, side === 'hegemony' || phases.has('round')], [true, 1, 0, true], `${side} from ${over}: ${[...phases]}`);
+  }
+});
+
+test('a hull comes upon a piece that waits: it fades, and a tug on its way to it goes home without', () => {
+  const sim = squadron({ levels: { decks: 3 } }), cap = sim.home.cap, piece = kill(sim, cap, [420, 60, 100]);
+  let put = false, home = 0, sold = 0;
+  for (let t = 0; t < 60 && !(put && home); t += DT) {
+    fly(sim, DT, (e) => { if (e.type === 'salvaged') sold++; });
+    const tug = cap.crew.find((c) => c.kind === 'tug');
+    if (!put && tug?.phase === 'reach') {
+      hullPoint(cap, new Vector3(...cap.plan.bays[0].center), piece.pos);
+      put = true;
+    } else if (put && !tug) home++;
+  }
+  assert.deepEqual([put, piece.alive, home, sold], [true, false, 1, 0]);
+});
+
 test('the ship lost, its tug goes with it and what waited for it fades away', () => {
   const { sim, ours, calm } = quiet('compact', { decks: 3 }), piece = kill(sim, ours, [420, 60, 100]);
   calm(8);
