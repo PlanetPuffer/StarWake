@@ -237,6 +237,20 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 4. **A run that ends beside your ship breaks a part of it.**
 5. **Your old ship fights at ordinary strength**, showing what you bought.
 
+**2026-12-24, on what the defences and engines do:**
+6. **No improvement makes the ship come more often**: "For the capital ship upgrades, can we not have it so it comes more
+   frequently as an upgrade? But rather other things such as its defenses(more hit points etc)."
+7. **Things it puts out, and only a little easier**: "It shouldn't be thaaat much more easier to clear. Just helps with the game a
+   bit more is the goal. Can we have more like defense items that it can prop up when we buy/upgrade it?" So, for the same prices:
+
+| Part | First | Second |
+|---|---|---|
+| Defences | **Shield plates**: two armoured plates float out on the side that faces the enemy's capital and take its shells and torpedoes until they break | **Gun platforms**: two small armed platforms float out beside it and fire on enemy fighters and bombers that come close |
+| Engines | The whole ship has a tenth more hit points | **Decoys**: as bombers or torpedoes come at it, it throws out decoys that draw them off, a few times a battle |
+
+   They work by themselves, can be shot, and are whole again at the next battle. A fully improved ship may raise an average or a
+   weak pilot's share of battles won by at most 5 points over the same ship as built, in either navy.
+
 The owner was told that the rival's capital comes back at full strength, showing only its scars, and raised nothing against it.
 
 # Built

@@ -176,6 +176,33 @@ const OWN_CAPITAL = (side) => [
   { call: `(() => { starwake.sim.invincible = true; for (let i = 0; i < 90; i++) { starwake.sim.killAllEnemies(); starwake.advance(1); } starwake.sim.killAllEnemies(); starwake.advance(5); starwake.__intruder = null; return starwake.sim.enemies.filter((e) => e.alive).length + ' enemies left, phase ' + starwake.sim.phase; })()` },
 ];
 const MINE = 'sim.home.cap';
+/** Your capital's plates, platforms and decoys stood where they go, on its lit flank (sim/capitalguard.js), and `LOOK_FROM`: from `eye` at `at`, both in its own frame, the lit flank as starboard. */
+const LIT_FLANK = `const V = sim.player.flight.position.constructor, Q = sim.player.flight.quaternion.constructor, M = sw.gfx.camera.matrix.constructor, cap = sim.home.cap;
+  const flank = new V(...sim.plan.star.pos).sub(cap.flight.position).dot(new V(1, 0, 0).applyQuaternion(cap.flight.quaternion)) > 0 ? 1 : -1;
+  const local = ([x, y, z]) => new V(x * flank, y, z).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);`;
+const GUARDS_OUT = `(() => {
+  const sw = starwake, sim = sw.sim; ${LIT_FLANK}
+  const stand = (kind, pos, yaw, guns) => ({ kind, alive: true, guns, flight: { position: local(pos), quaternion: cap.flight.quaternion.clone().multiply(new Q().setFromAxisAngle(new V(0, 1, 0), yaw)) } });
+  const aim = [{ yaw: -0.9 * flank, pitch: 0.2 }, { yaw: -0.7 * flank, pitch: 0.1 }], out = flank > 0 ? 0 : Math.PI;
+  cap.guards = [
+    ...[-305, 305].map((z) => stand('plate', [285, 0, z], out)), ...[1, -1].map((s) => stand('platform', [s * 245, 118, 0], 0, aim)),
+    ...[[430, 60, 60, -1.2], [520, 20, 170, -1.7], [470, 110, 210, -2.1], [560, 65, 100, -1.4]].map(([x, y, z, yaw]) => stand('decoy', [x, y, z], yaw * flank)),
+  ];
+  return cap.guards.length + ' out';
+})()`;
+const LOOK_FROM = (eye, at) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight; ${LIT_FLANK}
+  for (let k = 0; k < 30; k++) {
+    sim.killAllEnemies();
+    f.position.copy(local(${JSON.stringify(eye)}));
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, local(${JSON.stringify(at)}), new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
+  return 'looking';
+})()`;
 /** A dart held `off` from your capital's starboard flank (its hull), far enough aft to stay out of the pictures. */
 const INTRUDER = (off) => `if (!sw.__intruder?.alive) sw.__intruder = sim.spawnEnemy('dart', cap.flight.position.clone(), undefined, 5, { side: sim.ship.side === 'compact' ? 'hegemony' : 'compact' });
     if (sw.__intruder) { sw.__intruder.arrival = 0; sw.__intruder.flight.velocity.set(0, 0, 0); sw.__intruder.flight.position.set((cap.plan.design === 'meridian' ? 80 : 194) + ${off}, 60, 330).applyQuaternion(cap.flight.quaternion).add(cap.flight.position); }`;
@@ -4546,6 +4573,14 @@ export const SCENARIOS = {
         { call: `(starwake.run.home.levels = ${JSON.stringify(levels)}, 'ok')` }, ...OWN_CAPITAL(side), { settle: 2 }, { wait: 4000 }, ...STATE_SHOTS(name, MINE, 'sim.killAllEnemies();'),
         ...[['guns', -270], ['engines', 370]].flatMap(([at, z]) => [{ call: CAPITAL_LOOK_AT(MINE, 130, 'lit', z, 'sim.killAllEnemies();') }, { shot: `${name}-${at}` }]),
       ]),
+    ],
+  },
+  'capital-guards': {
+    describe: "what your own capital puts out once improved (--side compact: the Meridian, hegemony: the Bastion): its shield plates, gun platforms and decoys, the whole ship, then each close by",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible, ...OWN_CAPITAL(side), { settle: 2 }, { wait: 3000 }, { call: GUARDS_OUT },
+      ...[['all', [760, 210, -560], [60, 20, 0]], ['plates', [560, 60, -470], [230, 0, -250]], ['behind-a-plate', [130, 70, -520], [280, 5, -300]], ['platforms', [330, 160, -90], [240, 112, 10]], ['decoys', [500, 130, 420], [440, 55, 90]]]
+        .flatMap(([name, eye, at]) => [{ call: LOOK_FROM(eye, at) }, { shot: name }]),
     ],
   },
   'capital-stations': {

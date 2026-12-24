@@ -16,6 +16,7 @@ import { FLAME } from './flames.js';
 import { createActors } from './actors.js';
 import { passOver } from './outofsight.js';
 import { createCapitals } from './capital.js';
+import { createCapitalGuards } from './capitalguards.js';
 import { createCapitalFight } from './capitalfight.js';
 import { createScramble } from './scramble.js';
 import { createFinisherView } from './finisher.js';
@@ -135,7 +136,7 @@ export function* buildView(sim, gfx) {
   const spaceEvents = createSpaceEvents(sim, root, poseOf);
   passOver(scene, actors.ships);
   yield;
-  const capitals = createCapitals(sim, root, effects);
+  const capitals = createCapitals(sim, root, effects), guards = createCapitalGuards(root);
   const capitalFight = createCapitalFight(sim, root, effects, capitals);
   const scramble = createScramble(sim, root, poseOf);
   const finisher = createFinisherView(sim, root);
@@ -219,6 +220,7 @@ export function* buildView(sim, gfx) {
 
     scramble.sync(dt, camera);
     finisher.sync(dt, camera.position);
+    guards.sync(sim.capitals);
     cruiserShow.update(dt);
     cruisers.update(dt, time, gfx.quality, camera.position);
     hazards?.update(dt, time, camera, gfx.quality);
@@ -331,6 +333,7 @@ export function* buildView(sim, gfx) {
       capitals.dispose();
       capitalFight.dispose();
       cruisers.dispose();
+      guards.dispose();
       world.dispose();
       landmark?.dispose();
       hazards?.dispose();
