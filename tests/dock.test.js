@@ -151,6 +151,7 @@ test('every open slot has an anchor on its own hardware', () => {
     assert.deepEqual(Object.keys(a).sort(), ['module-1', 'module-2', 'primary', 'secondary-1', 'secondary-2', 'secondary-3', 'shield'], id);
     for (const [slot, at] of Object.entries(a)) assert.ok(at.length === 3 && at.every(Number.isFinite), `${id} ${slot}`);
     assert.ok(a['module-1'][0] < 0 && a['module-2'][0] > 0, `${id}: modules on the wrong sides`);
+    assert.ok(a['secondary-2'][1] > a['secondary-1'][1], `${id}: the spine slot is not above the wing slot`);
   }
 });
 

@@ -13,9 +13,9 @@ const ALONG = [0, 0.12, 0.3, 0.6, 1]; // where along a flame its rings of corner
 const widthAt = (t) => 0.9 * (1 + 0.16 * Math.sin(Math.PI * Math.min(1, t * 2.6))) * (1 - t) ** 0.75;
 
 /** Every way a ship's state can stand at its ends: all sticks and all dials either way over. */
-const ENDS = Array.from({ length: 128 }, (_, i) => {
+const ENDS = Array.from({ length: 256 }, (_, i) => {
   const at = (bit, least) => (i & (1 << bit) ? 1 : least);
-  return { ...restState(), pitch: at(0, -1), yaw: at(1, -1), roll: at(2, -1), speed: at(3, 0), boost: at(4, 0), brake: at(5, 0), act: at(6, 0) };
+  return { ...restState(), pitch: at(0, -1), yaw: at(1, -1), roll: at(2, -1), speed: at(3, 0), boost: at(4, 0), brake: at(5, 0), act: at(6, 0), hurt: at(7, 0) };
 });
 
 /**

@@ -240,7 +240,7 @@ Rulings:
 
 ### Step 4: the other six ships (branch `ship-hulls-two`)
 
-All eight ships you fly are drawn from the kit wherever they are drawn (`KIT_DESIGNS` is every ship), the Interceptor as version A, the blade. `src/sim` is untouched and `simtrace` is the same. Each design's own motion is asked for in `src/render/actors.js` (`OWN`):
+All eight ships of this design are drawn from the kit wherever they are drawn, and with the Grafter `KIT_DESIGNS` is every ship you fly, the Interceptor as version A, the blade. `src/sim` is untouched and `simtrace` is the same. Each design's own motion is asked for in `src/render/actors.js` (`OWN`):
 
 | Ship | Its motion runs while |
 |---|---|
@@ -250,13 +250,14 @@ All eight ships you fly are drawn from the kit wherever they are drawn (`KIT_DES
 | Nightjar | it is cloaked |
 | Mattock | a secondary is aimed or loaded, and 0.9 s after one leaves |
 | Shepherd | its pack launches, 2.2 s (not the Drone module's drone, which has a cradle of its own) |
+| Grafter | its tendril is out (its flesh also splits as its hull falls under 60%) |
 
 The Grafter (the Bloom's side ship, its own design) came into the kit from main meanwhile, and is as it was there; its flames
 have the same true sphere as the rest. Every ship's own motion now eases in 0.12 s, as its bow's lids do (it was 0.2).
 
 Figures with the heaviest weapons, near and far (`tests/kitgame.test.js`; the limits are 17,500 and 9,500): Interceptor 12,236 and 7,584, Gunship 17,328 and 9,472, Tender 14,872 and 7,908, Nightjar 9,590 and 6,010, Mattock 14,952 and 8,312, Shepherd 14,094 and 8,090. The Bloom's growths add 3,584 and 1,008 on top, as in step 3: grown over with the heaviest weapons, the Gunship (20,912 and 10,480), Tender (18,456), Mattock (18,536) and Shepherd (17,678) are over. Two draws a ship, near or far.
 
-A ship's flames have a true sphere (`flameReach`, `src/render/kitflames.js`): the longest flame a speed can give, on the largest ship of its design, and the widest far-off glow, however its bells lean. So a kit ship out of sight is passed over whole (`src/render/outofsight.js`) with its engines burning.
+A ship's flames have a true sphere (`flameReach`, `src/render/kitflames.js`): the longest flame a speed can give, on the largest ship of its design, and the widest far-off glow, however its bells lean. So a kit ship out of sight is passed over whole (`src/render/outofsight.js`) with its engines burning (but for a Grafter wearing a stolen gun, whose moving parts have no sphere of their own: only ever your own ship, always in view).
 
 Differs from the approved drawings:
 
