@@ -94,8 +94,8 @@ const MUZZLE = {
   pulse: new THREE.Color(0x9ff0ff), scatter: new THREE.Color(0xffe2a0), rail: new THREE.Color(0xe0d0ff),
   massdriver: new THREE.Color(0xffc070), acidsprayer: new THREE.Color(0xb8ff80),
   needlegun: new THREE.Color(0xf4fff8), turret: new THREE.Color(0xffc070),
-  arccaster: new THREE.Color(0xc8a0ff), stolen: new THREE.Color(0xb8ff80).multiplyScalar(0.35), // small, under your own gun's
- 
+  arccaster: new THREE.Color(0xc8a0ff),
+  stolen: new THREE.Color(0xb8ff80).multiplyScalar(0.35), // a Grafter's stolen guns': dim, under your own gun's
   ricochet: new THREE.Color(0xffb080),
   enemy: new THREE.Color(0xff8a5a), wing: new THREE.Color(ALLY_COLOR).lerp(new THREE.Color(0xffffff), 0.35),
 };
