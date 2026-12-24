@@ -18,6 +18,8 @@ import { affords, pay, spendable, warpPrice } from './warpshop.js';
 import { copyCarry } from './consumables.js';
 import { darkReady } from './dark.js';
 import { SHIPS, SHIP_IDS, armedLoadout, flyable, shipStats } from './progress.js';
+import { works } from './capitalraid.js';
+import { repairName } from './battlerepairs.js';
 
 /**
  * The fastest a mouth can be crossed to land, against the capital: above the fastest full cruise of any ship with its
@@ -139,6 +141,24 @@ export function orderAboard(run, sim, progress, id, way, who = null) {
   if (reason) return { ok: false, reason };
   if (price === null || !affords(run, sim, progress, price)) return { ok: false, reason: price === null ? 'late' : 'credits' };
   return sim.send(id, way, price, who) ? { ok: true, run: pay(run, price) } : { ok: false, reason: 'late' };
+}
+
+/**
+ * What `status` (the sim's repairStatus) asks for `job` in `sim` now, to the ten: as an order's, half as much again each
+ * repair placed here (counted apart from the orders), and the first one times the battle's own `first`.
+ */
+export const mendPrice = (sim, { placed, first }, job) => Math.round((job.price * landingFactor(sim.sector ?? 1, 1) * (1 - sim.ship.perks.aboard) * (placed === 0 ? first : 1 + ORDER_STEP * placed)) / 10) * 10;
+
+/**
+ * Have your capital's crews repair `id` of it (see battlerepairs.js), the run's part (the sim's is sim.mend): `{ ok: true,
+ * run }`, the run with its price paid, or `{ ok: false, reason }`: its status's, 'late' with no such job now, or 'credits'.
+ */
+export function mendAboard(run, sim, progress, id) {
+  const status = sim.repairStatus(), job = status?.jobs.find((j) => j.id === id);
+  if (!job || status.reason) return { ok: false, reason: status?.reason ?? 'late' };
+  const price = mendPrice(sim, status, job);
+  if (!affords(run, sim, progress, price)) return { ok: false, reason: 'credits' };
+  return sim.mend(id, price) ? { ok: true, run: pay(run, price) } : { ok: false, reason: 'late' };
 }
 
 /**
@@ -344,10 +364,31 @@ function sendModel(run, sim, progress) {
   };
 }
 
+/** What a repair risks (battlerepairs.js LOST_BACK). */
+const STOPPED = 'If the enemy stops it, half comes back';
+
+/**
+ * What of your capital can be repaired (see the sim's repairStatus), or null with nothing broken or no fleet battle: a
+ * card per job (`jobs`: its `id`, `name`, how long it takes in its `tier`'s place and the rest as an order's), or one that
+ * says why there is none (`id` null: the work under way with its seconds left, or that all are used); and the `best`'s id.
+ */
+function mendModel(run, sim, progress) {
+  const status = sim.repairStatus();
+  if (!status) return null;
+  const { work, reason, best } = status, named = (verb, j) => `${verb} ${repairName(j)}`;
+  if (work) return { best: null, jobs: [{ id: null, name: named('Repairing', work), tier: '', price: `${Math.ceil(work.left)} s`, note: STOPPED, disabled: true }] };
+  if (reason) return { best: null, jobs: [{ id: null, name: 'Repairs', tier: '', price: 'Three done', disabled: true }] };
+  return { best, jobs: status.jobs.map((j) => {
+    const price = mendPrice(sim, status, j), card = { id: j.id, name: named('Repair', j), tier: j.time ? `${j.time} s` : '', note: j.time ? STOPPED : '' };
+    return { ...card, ...(price > 0 ? asked(run, sim, progress, price) : { price: 'Free', disabled: false }) };
+  }) };
+}
+
 /**
  * The bay panel as it stands (see ui/bay.js): what the `wallet` can spend (see spendable); `repair` and `rearm`, each
  * with what goes in its `price`'s place (a price, or the few words that refuse it), a `note` and whether it is
- * `disabled`; a card for each other ship you can fly (`ships`: its `id`, `name`, `price` and `disabled`, see swapQuote), in
+ * `disabled`; what of your capital can be repaired (`mend`, see mendModel);
+ * a card for each other ship you can fly (`ships`: its `id`, `name`, `price` and `disabled`, see swapQuote), in
  * the fleet's order; your wing and fleet to call home (`home`, see homeModel); the fight's `strip`: the `enemies` left
  * (a host's parts counted with it), your `allies` out (the wing, a distress call's freighter and your side's fleet
  * ships), and in a fleet battle both hull bars (`battle`: `ours` and `theirs`, each its capital's `side` and its `hull`
@@ -365,6 +406,7 @@ export function bayModel(run, sim, progress) {
     ships: SHIP_IDS.filter((id) => id !== sim.ship.id && flyable(progress, id)).map((id) => swapCard(id, swapQuote(run, sim, progress, id))),
     home: homeModel(run, sim, progress),
     send: sendModel(run, sim, progress),
+    mend: mendModel(run, sim, progress),
     strip: {
       enemies: sim.enemies.filter((e) => e.alive && !riding(e) && !e.friendly).length,
       allies: sim.wing.filter((w) => w.alive).length + sim.freighters.filter((f) => f.alive).length + sim.enemies.filter((e) => e.alive && e.friendly).length,
@@ -415,7 +457,7 @@ export const takesIn = (cap, side) => holdsAboard(cap, side) && !arriving(cap);
  * armParts) and the bay's part is down, when its mouth is only an opening in the hull, for a fighter or for you. A bay
  * is one thing: its plan's slot, its part at the back of it; fighters and you use the same mouth and deck.
  */
-export const bayOpen = (cap, i) => !cap.parts || cap.parts.some((p) => p.alive && p.mount.bay === i);
+export const bayOpen = (cap, i) => !cap.parts || cap.parts.some((p) => works(p) && p.mount.bay === i);
 
 /**
  * The mouths of capital plan `plan` you and your side's ships dock in: its bays, or a living one's maw alone (its bays

@@ -43,6 +43,12 @@ export function jamDoor(cap, bay) {
   if (d) d.jammed = true;
 }
 
+/** `cap`'s door to bay `bay` works again (the battery above it repaired): it swings shut unless held. */
+export function freeDoor(cap, bay) {
+  const d = cap.doors?.[bay];
+  if (d) d.jammed = false;
+}
+
 /**
  * `cap`'s doors a step on: one held (or jammed) swings open, its solid leaving the hull once it is open all the way,
  * then runs down its hold; one not held swings shut, its solid back in the hull as it starts.

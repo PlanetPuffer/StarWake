@@ -2222,6 +2222,71 @@ const HANGAR = ({ side, sector }) => {
   ];
 };
 
+/** Page code: the parts of your capital that `match` (a page expression of `p`) picks bombed, whatever shelters them. */
+const WRECK_OURS = (match) => `(() => {
+  const sw = starwake, sim = sw.sim, cap = sim.home.cap, by = sim.enemies.find((e) => e.alive && e.bomber && e.side !== sim.ship.side);
+  if (!by) return 'FAIL: no bomber of theirs is out';
+  for (const p of cap.parts.filter((p) => ${match})) {
+    if (!p.alive) continue;
+    cap.shields.clear();
+    for (const d of cap.doors) Object.assign(d, { swing: 1, hold: 1, inHull: false });
+    sim.projectiles.spawn({ pos: p.flight.position.clone(), vel: cap.flight.velocity.clone(), damage: 1e6, owner: 'enemy', life: 1, radius: 0.6, source: by.id, side: by.side });
+    sw.advance(1 / 60);
+    if (p.alive) return 'FAIL: ' + p.role + ' stands';
+  }
+  return 'broken';
+})()`;
+/** Page code: your ship held `off` from the first part of your capital `match` picks, outward and `ahead` of it by so much of that again, facing it. */
+const PART_LOOK = (match, off, ahead = 0.7) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, cap = sim.home.cap;
+  const p = cap.parts.find((p) => ${match});
+  if (!p) return 'FAIL: no such part';
+  for (let k = 0; k < 30; k++) {
+    const at = p.mount.offset.clone().applyQuaternion(cap.flight.quaternion).add(cap.flight.position), out = p.mount.normal.clone().applyQuaternion(cap.flight.quaternion);
+    const eye = at.clone().addScaledVector(out, ${off}).add(new V(0, 0, ${-off * ahead}).applyQuaternion(cap.flight.quaternion)).add(new V(0, ${off} * 0.25, 0));
+    f.position.copy(eye);
+    f.velocity.copy(cap.flight.velocity);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(eye, at, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  return 'looking at ' + p.role + ', mending ' + p.mending;
+})()`;
+/**
+ * Repairs to your capital in a fleet battle (sim/battlerepairs.js): the panel's block as it opens, stepped on and under
+ * way; then what is under repair, seen from outside, and done; a bay, an engine and one the enemy breaks again.
+ */
+const CAPITAL_REPAIR = ({ side, sector }) => {
+  const n = Math.max(sector, 8), rival = side === 'compact' ? 'hegemony' : 'compact', opener = side === 'compact' ? 'emitter' : 'terracegun';
+  const fore = `p.role === '${opener}' && (p.mount.shields ?? p.mount.section) === 0`, bay = `p.role === 'bay' && p.mount.bay === cap.plan.bays.length - 1`, engine = `p.role === 'engine'`;
+  const battle = (sky) => JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival }, sectorSeed: SKIES[sky] });
+  const leave = { call: `(() => { if (starwake.mode === 'aboard') document.querySelector('#landing-bay [data-act="launch"]').click(); starwake.advance(0.1); return starwake.mode; })()` };
+  const fight = (sky) => [leave, { call: JUMP(n, battle(sky), 'true') }, PASS(40, '!sim.opening'), PASS(90, `sim.enemies.some((e) => e.alive && e.bomber && e.side !== sim.ship.side)`)];
+  const buy = (kind) => ({ call: `(() => {
+    const said = () => document.querySelector('#landing-bay [data-act="mend"]').textContent, step = document.querySelector('#landing-bay [data-act="other"]');
+    for (let k = 0; k < 8 && !/${kind}/.test(said()); k++) step.click();
+    if (!/${kind}/.test(said())) return 'FAIL: no ${kind}: ' + said();
+    const what = said();
+    document.querySelector('#landing-bay [data-act="mend"]').click();
+    return what;
+  })()` });
+  return [
+    ...launchRun(side, n), ...invincible,
+    ...['dark', 'bright'].flatMap((sky) => [
+      ...fight(sky), { call: WRECK_OURS(`${fore} || (p.role === 'firenode' && p.mount.section === 1)`) }, { call: HURT_WING(0) },
+      PURSE(side, 60, 200000), { call: LAND }, { wait: 400 }, ...(sky === 'dark' ? [{ shot: 'panel-1-put-forward' }, PRESS('other'), { shot: 'panel-2-the-next' }] : []),
+      buy(side === 'compact' ? 'shield' : 'batteries'), QUIET(2), ...(sky === 'dark' ? [{ shot: 'panel-3-under-way' }] : []),
+      PRESS('launch'), QUIET(3), { call: PART_LOOK(fore, 85) }, { shot: `${sky}-1-under-repair` },
+      QUIET(30), { call: PART_LOOK(fore, 85) }, { shot: `${sky}-2-repaired` },
+      ...fight(sky), { call: WRECK_OURS(bay) }, PURSE(side, 60, 200000), { call: LAND }, { wait: 400 }, buy('bays|hangars'), QUIET(1), PRESS('launch'), QUIET(3),
+      { call: PART_LOOK(`${bay} && p.mending`, 120) }, { shot: `${sky}-3-bay-under-repair` },
+      ...fight(sky), { call: WRECK_OURS(engine) }, PURSE(side, 60, 200000), { call: LAND }, { wait: 400 }, buy('engine'), QUIET(1), PRESS('launch'), QUIET(3),
+      { call: PART_LOOK(`${engine} && p.mending`, 130, -0.8) }, { shot: `${sky}-4-engine-under-repair` },
+      { call: WRECK_OURS(`${engine} && p.mending`) }, QUIET(0.5), { shot: `${sky}-5-lost` },
+    ]),
+  ];
+};
+
 /**
  * Your ship held \`off\` from item \`i\` of your capital's traffic (see capitaltraffic.js craftItems), outward of it, so it
  * stands just over your ship, once it is out.
@@ -3256,6 +3321,10 @@ export const SCENARIOS = {
   hangar: {
     describe: 'sending ships out from your capital (--side compact|hegemony): the bay panel with nothing bought, bought and each refusal, then the ships leaving the bay and fighting, over a dark and a bright sky',
     steps: HANGAR,
+  },
+  'capital-repair': {
+    describe: "repairs to your capital in a fleet battle (--side compact|hegemony): the panel's block put forward, stepped on and under way; a ring or a battery, a bay and an engine under repair from outside, done, and lost, over a dark and a bright sky",
+    steps: CAPITAL_REPAIR,
   },
   'capital-traffic': {
     describe: "your own capital's traffic (--side compact: the Meridian, hegemony: the Bastion): at rest a second and a half apart from 220 and 600, from 1,200 and in shade, each thing that moves close by, on watch, clearing off, at battle stations and at Low",
