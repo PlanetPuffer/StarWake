@@ -1,0 +1,146 @@
+# Space events and close calls
+
+Designed 2026-12-23, changed the same day after the owner saw the first version, **approved by the owner on 2026-12-24**. Pictures:
+`docs/mockups/space-events/` (`flare.mp4`, two stills), made in the game with a prototype. Marks: *(Owner)* said by the owner;
+*(Proposal)* proposed here and approved with the spec; *(Ruling)* a detail settled here; "measured" means scripted pilots flown in the sim, the same
+sectors with and without the event (§5).
+
+*(Owner)* "I also like your point 1, 2, 4, 5": 4 is **space that does things**, 5 is **close calls you can feel**. Not approved, so
+not here: slow motion at a kill.
+
+*(Owner, on the first version)* "I don't like needing to hide for any aspect of the space events ie the solar flare. Just make it damage less
+overall and make it an area of the sector that has this so user can avoid. Just don't like the hide word, also shouldn't it be in
+the chat/comms?"
+
+So: an event is now **a place in the sector**, seen in space and on the radar. You choose to go in or stay out. The words are one line in the comms.
+
+# Decided by the owner (2026-12-24)
+
+*(Owner)* "And yes I like the flare and comet. Ok to drop ice storm." So:
+
+1. **The flare's harm**: 2.5% of your full shield and hull a second, shield first. Boosting across costs about 6%, cruising across 15%, sitting in it
+   from start to end about 40%.
+2. **The comet is in, the ice storm is out.** The comet has one plain gift, free boost, and takes the ice storm's place at ringed giants. Our scripted
+   pilots hardly used it (§5), so watch in play whether anyone does.
+
+# The design
+
+## 1. Rules for both *(Proposal)*
+
+| | Solar flare | Comet |
+|---|---|---|
+| **Where** | Star corona | Asteroid belt, wreck field, ringed giant |
+| **What it is** | A river of burning gas, 360 units across, from the star right across the sector | A lump of ice, with a trail 1,000 units long behind it |
+| **Seen before it matters** | 8 s: its course shows faintly | 8 s: it is seen coming |
+| **Lasts** | 22 s, the last 3 dying down | about 45 s |
+| **Does** | Burns what is in it, slowly | Boost is free in its trail. The lump is a rock: do not hit it |
+| **The rest of the sector** | Safe. The fight goes on | Safe. The fight goes on |
+
+- **The same for everyone**: you, wingmen, raiders, creatures.
+- **You are never in it when it starts.** The flare's near edge passes 160 units to one side of you, the comet 230 *(Ruling)*.
+- **When**: from sector 3, one a sector at most, 6 s into a middle wave, in two of every three sectors that can have one: 0.7 in a run to sector 9 for a
+  side's pilot, one for a pilot with no side. A surprise: the route card does not show it. Drawn on its own stream from the sector's seed,
+  so no other draw moves *(Ruling)*.
+- **Never with** a boss, a duel, a rival flight, a fleet battle, a capital raid, a Bloom incursion, something to protect, a twist, or a planet below.
+
+**The words** are one line, once, in the comms at the bottom left:
+
+> **WAYFARER** Flare coming off the star, left side. Stay clear of it.
+>
+> **WAYFARER** Comet passing, left side. Boost is free in its trail.
+
+- The side is the one you see from your cockpit: left, right, ahead, behind, above or below.
+- Who says it: a squadmate if you have one; else your side's control, when your side is in the sector; flying alone, your own ship.
+- No centre card, no count by the crosshair, no line at the top.
+- **On the radar** the place is a band at its true size: dashed while it is coming, filled once it is there.
+
+## 2. The two events
+
+### Solar flare (`flare.mp4`, `solar-flare.jpg`)
+- **It shows first**: a faint river on the course it will take, with an edge you can see from far off. After 8 s it lights at the star and the fire runs out along it at 420
+  units a second. Then it burns, and dies down.
+- **In it** the shield falls, then the hull, and the shield does not come back until you leave. No words tell you: the bars fall, the shield shimmers
+  and it hisses. The shimmer and the hiss are not in the prototype, and are needed: a cold reader of the film asked "am I inside it?".
+- **Everyone's own steering keeps out of it**, from the moment it shows, unless they are chasing someone who is in it.
+- **The clever pilot** cuts across it: whoever follows burns too.
+
+### Comet (`comet.jpg`)
+- It crosses at 80 units a second, 45 units in radius, breaking the rocks in its way. Its trail is 120 units across at the head and 260 at the end. You see through it.
+- **In the trail the boost gauge fills, even while you boost.** For everyone: a raider in it can boost too.
+- Everyone steers round the lump.
+
+### Dropped
+- **Shade, cover, being unseen**, and every word about it: the owner's call.
+- **The ice storm**: an ice storm that does not stop anyone seeing has nothing left to do; slowing ships is not fun, and hurting them is the flare again.
+
+## 3. Close calls *(Proposal)*
+- **What counts**: passing within **8 units** of a hull and not touching it for 0.35 s after.
+
+  | You pass | Only if |
+  |---|---|
+  | A rock (radius 6 or more), a hulk, a capital ship | You fly at 1.3 times your cruising speed or more: boosting |
+  | A ship | You close at 100 units a second or more |
+  | A missile | It was after you, and missed |
+
+- **What you feel**: a whoosh on the side it passed, a small roll of the view, and the boost gauge ticks up by **15**. No words, no score,
+  no credits.
+- **It cannot be farmed.** The same thing pays once in 20 s, and nothing pays within 0.8 s of the last. At the very best
+  that is 19 a second, and boosting burns 40.
+- **It never interrupts aim.** The view only rolls about the crosshair, so what you aim at stays under it, and it does not
+  roll at all while you fire. The ship itself is never moved.
+- **Reduced motion**: no roll. The whoosh and the gauge stay.
+- **Yours only**: enemies and wingmen get nothing *(Ruling)*.
+
+## 4. What it costs to draw
+Measured on an M2 Pro with `npm run gpuframe`, 1728x1000 at ratio 2, from **inside** the river and the trail, the dearest view there is.
+Other work ran on the machine, so read these as close, not exact.
+
+| ms a frame | High: without → with | Budget, High | Low: without → with | Budget, Low |
+|---|---|---|---|---|
+| Solar flare | 5.5 → 8.9 | +3.5 | 1.8 → 2.2 | +0.6 |
+| Comet | 5.5 → 8.8 | +3.5 | 1.0 → 1.7 | +0.8 |
+
+Both stay under the 12 ms limit, but this is not free. The gas is 16 steps through the sandstorm's own noise on High and 9 on Low; fewer steps on High is the first
+thing to try if a real sector comes near the limit. Nothing is drawn or worked out when there is no event. A close call costs nothing to draw.
+
+## 5. Is it fair?
+Measured on GitHub: sectors 4, 5, 8 and 12, an average and a good scripted pilot, alone and with three wingmen, 30 or 40 sectors a figure.
+"Fights on" ignores the event. "Uses it" keeps out of the flare, or boosts in the trail when it is near. "Stays in it" is the worst a pilot can do.
+
+| | Events met | Damage taken in the sector, against no event | Its range | Time to clear | The flare's own share of a full ship |
+|---|---|---|---|---|---|
+| **Flare**, fights on | 364 | ×1.07 | 0.97 to 1.26 | ×1.00 | 0.4% |
+| **Flare**, uses it | 364 | ×1.05 | 0.78 to 1.29 | ×0.98 | 0% |
+| **Flare**, stays in it | 244 | ×1.13 | 0.95 to 1.34 | ×0.99 | 39% |
+| **Comet**, fights on | 409 | ×1.01 | 0.95 to 1.16 | ×1.00 | |
+| **Comet**, uses it | 409 | ×0.98 | 0.89 to 1.13 | ×1.00 | |
+| **Comet**, rides it all along | 231 | ×1.06 | 0.96 to 2.12 | ×1.18 | |
+
+- **The flare hardly touches a pilot who fights on**: 0.2 s in it on average, under half a percent of a full ship. That is what was asked for, and also its risk: many
+  pilots will only ever watch it. The ×1.05 to ×1.07 is there even when the flare took nothing, so it is the fight going another way, not the fire.
+- **Staying in it** cost 39% in the 15 s our pilot managed. It is a mistake, not a death sentence.
+- **Raiders keep out**: 0% to 1% of their time in the flare while you are out of it, and 60% to 64% when you sit in it, because they follow you.
+- **Lives**: of 80 pilots who could die, 71 lived with no flare, 75 fighting on, 73 keeping out, 64 staying in it. Comet: 69, then 68, 67 and 62.
+- **The comet's gift is unproved.** Pilots who used the trail when it was near were in it 0.2 s on average, and riding it all along was no gain (the ×2.12 is the good pilot in sector 4, who is hardly hurt there otherwise). It is a gift for a person who
+  wants it, not a thing that wins fights.
+- **Close calls** (not changed, measured with the first version): 0.3 to 3.5 a minute; at most one point more of the time boosting (38% to 39%).
+- **The bands do not move.** The difficulty curve's tests (three of its files), and those of steering, radar, HUD and radio, passed on the prototype. They fly sectors with no event in them, so PR 2
+  adds its own (§6). The full suite was not run.
+
+**Not measured**: a sector with your side's ships in it; events on a slower Mac; and whether any of it is fun.
+
+**One cold reader** (a fresh Sonnet) said of each picture where the danger or the gift was, which side was free, and what the radar's band meant. It
+found raiders hard to see against the orange, and asked for the "inside it" cue above.
+
+## 6. Building it
+Three small PRs, each with its changelog entry. The prototype is branch `space-events-try`: never to be merged, but its sim rules (`src/sim/spaceevents.js`),
+look (`src/render/spaceevents.js`), measuring (`tests/tools/spaceevents.mjs`) and picture tools are there to take from. Delete it after PR 3.
+
+1. **Close calls**, on their own. Tests: each kind counts at 8 units and not at 9; a touch pays nothing; the same rock pays once in 20 s; circling
+   one rock for two minutes never adds up to endless boost; no roll while firing or under reduced motion.
+2. **The solar flare**, with what both events share: the draw, the comms line and who says it, the radar's band, the steering. Tests: the same seed gives the same event;
+   none in any sector of §1's list; you are outside it when it starts, in 200 seeded coronas; a second in it costs 2.5% and one beside it nothing; the line's side is the
+   side it is on; a raider steers round it, and follows you in; over 30 seeds the flare itself takes under 2% of a full ship from a pilot who fights on (measured: 1.2% at most); no difficulty band moves.
+3. **The comet.** Tests: the gauge fills in the trail while boosting, and not beside it; its path passes 230 units to one side of you; everyone steers round the head.
+
+PRs 2 and 3 add their scenes to `npm run gpuframe` and keep to §4's budget. The whoosh and the flare's hiss are made with the sound builds' own tools.

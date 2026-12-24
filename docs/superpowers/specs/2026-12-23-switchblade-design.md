@@ -1,6 +1,6 @@
 # The Switchblade
 
-Designed 2026-12-23. A ninth ship, one every side can fly. Not built: a picture, a film and this spec. Builds on
+Designed 2026-12-23, **approved by the owner on 2026-12-24**. A ninth ship, one every side can fly. Not built: a picture, a film and this spec. Builds on
 `2026-11-12-ships-design.md` (ships, traits, perks), `2026-12-21-brake-and-flames-design.md` (the brake) and
 `2026-12-23-ship-looks-design.md` (branch `ship-looks`: the hull kit, moving parts, weapons and damage). Look at `docs/mockups/switchblade/switchblade.jpg`
 and `switchblade.mp4` first; `mounts.jpg` has the weapons before and after.
@@ -222,7 +222,13 @@ calls; reduced motion.
   and the rail driver from the pulse blasters only barely.
 - Frame time in the game, a phone, the far version, and the sounds (words only).
 
-## 9. Questions for the owner
+## 9. Settled with the owner (2026-12-24)
+
+*(Owner)* "Yes to switch blade. Ensure that it does have an actual difference between the 2 modes in terms of stats." So the two stances of §1 are a
+promise, not a starting point: open deals 1.44 times folded's damage and takes 28% less from each hit, folded is 18% faster and a smaller target. If a
+band forces a number to move, the builder moves both stances together or the hull and shield, and **never lets open deal less than 1.4 times folded's
+damage, nor folded fly less than 15% faster**; a test holds both. The ship's card in the shop and the loadout shows the two stances side by side
+(speed, damage, damage taken), so the difference can be read as well as felt. The picks below stand.
 
 1. **Are boost and brake the right switch?** *Pick: yes.* No button, and the hand already knows them. The wings answer the
    moment you ask, not when the speed gets there.

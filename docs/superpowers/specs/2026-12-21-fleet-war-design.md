@@ -171,7 +171,7 @@ lands inside the bands it stops and asks:
 ## 9. From the bay: repairs, and what changes in hangar command
 ### 9.1 Repairs *(Owner: "very little for a lot"; the menu a Proposal)*
 In a battle, once something is broken, a fourth block under `Call home`: **your capital**, one suggested job, an arrow
-for the others, one key, **`8`**; one line on a window 680 high or less. The minute in the bay is for choosing; the work
+for the others, one key, **`8`** (built as `0`, with `-` for the arrow: `8` had become the next pilot); one line on a window 680 high or less. The minute in the bay is for choosing; the work
 goes on after you launch.
 
 | Repair | Base | Sector 8 | What you get | Crews |
@@ -180,7 +180,7 @@ goes on after you launch.
 | **Fire control**: a section's node | 600 | 940 | its guns still standing fire again | 30 s |
 | **A bay** and its twin | 600 | 940 | they launch again; their losses stay lost | 40 s |
 | **An engine** | 500 | 780 | your guns get its share back | 25 s |
-| **Patch the hull** | 700 | 1,090 | 3% of the bar | at once |
+| **Patch the hull** | 700 | 1,090 | 3% of the bar (built as 2%) | at once |
 
 - **Three a battle, one at a time**, at ×1, ×1.5, ×2, counted apart from the three orders. **The rival never repairs**.
 - **A part comes back at half its hull. The enemy can stop it**: while crews work the part stands at a quarter of its
@@ -482,3 +482,150 @@ Rulings, and where it leaves the design:
   to bear for the rest of the fight.
 - **Fleet fighters line up again** when they miss a bay's mouth, by the routine your wing and the rivals use.
 - **"Attack" sending your mates at your `NEXT`** is not built: hangar command PR 2 brings it.
+
+### Build 5: repairs (branch `battle-repairs`)
+
+§9.1. `src/sim/battlerepairs.js` holds the menu, what each job is worth now and the work under way; `landing.js` the price,
+the wallet and the panel's block; `capitalraid.js` `works` is the one question "is this part up and doing its job", asked
+wherever a part's work counts. Checks: `tests/battlerepairs.test.js`, `battlemends.test.js` (the band), `baydom`,
+`baylayout`, `battlehud`, `capitaldamage`; `node tests/tools/fleetwar.mjs --buy repairs` (or `fix-open`, `fix-control`,
+`fix-bay`, `fix-engine`, `fix-hull`); `npm run shot -- capital-repair --gpu`.
+
+**The patch is 2% of the bar, not 3%.** At 3%, everything bought with three patches came to +0.208 for the Compact, over
+the 0.20 aimed for (the capital tab needs the rest of the 0.25). The other numbers are §9.1's.
+
+**Everything bought, nobody flying** (48 battles a figure, rank 3; the limit is a mean of 0.25 and 5.5 minutes):
+
+| Bought | Compact | Hegemony | Shortest |
+|---|---|---|---|
+| Three orders, no repair (cover) | +0.125 | +0.088 | 6.2 min |
+| and three patches: with you / attack / cover | +0.160 / +0.178 / +0.185 | +0.079 / +0.120 / +0.145 | 6.2 min |
+| Elite, veteran, bombers and three patches (cover), **the most** | **+0.190** | +0.142 | 6.2 min |
+
+**What each repair is worth**, nobody flying, in shares of a bar (Compact / Hegemony, 48 battles a figure; a mean is good to about 0.01):
+
+| Repair | An ordinary battle | Where those parts come to it nearly broken |
+|---|---|---|
+| A section's shield, batteries or coolant | +0.002 / +0.011 | +0.023 / +0.011 |
+| Fire control | +0.001 / +0.013 | +0.035 / +0.033 |
+| A pair of bays | +0.001 / 0 | 0 / +0.003 |
+| An engine | 0 / 0 (none broke) | +0.005 / +0.002 (0.1 to 0.2 done a battle) |
+| A patch | +0.019 / +0.019 | |
+
+**Win rates with three repairs bought** (rank 0, two regular mates; the one put forward each time):
+
+| Pilot | Asked | As the owner was told: none, three (192 battles) | With the hunting mines and the broadside lanes (#365, #363): none, three (384 battles) |
+|---|---|---|---|
+| average | 42 to 62% | 56%, 71% | **64%, 76%** |
+| weak | 20 to 40% | 30%, 39% | 34%, 40% |
+| strong | 60 to 80% | 100%, 100% (48) | not run again |
+
+**Decided by the owner, told 56% and 71%: *"Fleet battle repairs keep as they are"*.** So three repairs stand, at these prices and
+a patch of 2%. Three patches in sector 8 cost 4,910 credits; its clear pays 1,850 and an average pilot's score about 1,600 more.
+What is bought hardly matters: a shield, a fire control and a pair of bays gave 72% where three patches gave 71%.
+
+**Measured since: the average pilot wins 64% with nothing bought, 2 points over the 62% asked.** Repairs have no part in that:
+with none bought, twelve battles flown here and on `main` came out identical.
+The other tables here were taken before those two builds; `battlemends` holds the band with them in.
+
+**The crews are stopped more than they finish.** With both squadrons out, the rival's strikers go for a section's shield
+first. Flown by the average scripted pilot, a shield, battery or coolant repair was finished about 1 time in 20, fire
+control 2 in 5, a pair of bays 1 in 4. Standing it at half or all of its hull while they work changed that little (12 battles each).
+
+**The step** (§10): no dearer: with every ship bought, 1.76 to 1.88 times the prism's fight against 1.79 to 1.87 on `main`, five runs of each in turn.
+With nothing under way a repair costs one check for null a step.
+
+Rulings, and where it leaves the design:
+
+- **The keys are `0` and `-`.** `8` became "next pilot" in the bay (PR #355). `0` was the one number left, and the block is
+  the last on the panel, so the numbers end where the panel does; `-` is the key beside it, and `›` does the same.
+- **The job put forward is the one worth most now**: the broadsides it spares you and adds to yours over the time left, by
+  the chance its crews finish (`REPAIRS` `odds`, from the figures above); it holds until another is worth a quarter more.
+  In most battles that is the patch, and `-` steps to the rest.
+- **A module of its own, not a line of `SOLD`** (`bayorders.js`): a repair sends no ship, is bought three times, names a
+  part, takes time and can be lost.
+- **A part under repair counts as broken** for your guns, bays, engines and the way into its section, stands where it can be
+  shot, and shows no news as it is broken again but the repair's own line. A bay's doors ease free as it is bought.
+- **A repair stopped still counts** towards the three. The patch counts too, and is done at once.
+- **All of the price comes back** if the battle ends first: either bar down, a finisher under way, your capital lost, you
+  dead aboard or in flight. Nothing is sold from then on. A squadron sector, a raid and the Hive-ark sell none.
+- **A crippled capital repaired** past the mark is crippled no more, and may be again.
+- **Two hooks for the capital tab**: `sector.battle.repairs = { share, first }`, the share of its hull a part comes back
+  with (0.5) and what the first repair's price is multiplied by (1; at 0 it reads `Free`).
+- **The panel under 760 high drops its small notes** while the block shows, and under 620 its fleet line too.
+- **What you see**: the breach's fire damped, a crew and welding at it at once, a bay's lights stuttering, an engine
+  unlit; `REPAIR · FORE SHIELD 18 S` under your capital's bar. A bay shows no crew: its mouth has nowhere for one to stand.
+
+### Build 6: the spectacle (branch `war-spectacle`)
+
+§3's broadsides and wrecks, in fleet battles only. `src/sim/broadside.js` holds the lanes, the shells and what they do to
+you; `src/sim/mainguns.js` the main batteries' geometry, moved out of `src/render/batteries.js` so that the sim fires from
+the barrels you see; `src/render/lanes.js` and `src/render/fallen.js` draw the two, and `src/render/wreckfire.js` the wrecks'
+flames and smoke. `world.js` gained the check on your
+ship and two events. Checks: `tests/broadsidelanes.test.js`, `tests/fallen.test.js`, `npm run shot -- broadsides`,
+`npm run shot -- battle-wrecks`, the `spectacle` scene of `npm run gpuframe`.
+
+**A lane never moves.** Two seconds before a broadside, each battery that will bear lays its shell: the arc from where
+its muzzle will be to where the mark will be as it fires, worked out from how both ships move and turn. The lane is drawn
+there, the shell flies there, and the hit test measures from that same arc, whatever the ship does meanwhile. So nothing
+strikes you where no lane glowed for two seconds, and a lane never sweeps over you. The price: the drawn barrel may stand a little
+off its lane's end when it fires (half a unit in the median, 33 at worst over a whole battle); past 25 the flash shows at
+the lane's end and the barrel does not recoil.
+
+Rulings, and where it leaves the design:
+
+- **Once a broadside at most** you are struck, however many of its shells pass: 60 and a throw, away from the shell's path.
+  Your own capital's shells do it too. No other ship is touched, a mate or a rival included.
+- **The drawn lane is the danger**: two amber edges at the 10 units, dark lines beside them so they hold against a pale
+  planet or the star, and between them a dark red haze faint enough to see a ship through. `BROADSIDE` shows from your
+  hull's edge in, a little before a shell could reach you.
+- **Every main battery that bears fires a shell of the sim's**, where four did and the view added others for show. The
+  broadside's damage is the same, shared among them. A battery whose section breaks before the first shell leaves goes
+  dark, and the rest carry its share; from then on all of them fly.
+- **With no main battery left** (all three sections broken, common late in a battle you fly in), the broadside is four
+  shells from the hull's flank, as before, with lanes of their own.
+- **The lanes go dark unfired** if either capital falls before the first shell leaves.
+- **The last shells at a beaten capital** glow for two seconds as well: laid 5 s before the window closes, not 3, and
+  landing when they did.
+- **The wrecks are scenery**: you, shots and ships pass through them. Twelve solid ones that never go would lie across
+  the bombers' and fighters' lines for the whole battle, for ships to steer round or crash into, and you too. The sim
+  keeps no hulks in a battle. The one your Wake raises goes; the one a capital flies into shrinks away. Creatures' wrecks
+  do not stay.
+- **A wreck burns with shapes of its own**, not the shared sparks and smoke, which were too small to read as a fire past
+  30 units: tongues of flame leaning down its wind and a long, thin, dark trail lit on the star's side, one draw for
+  every wreck. It is in pieces, burning at each break, and tumbles until it lies across the way it flew, then only rolls: whole and nose on, it
+  was read as a ship under power. Three or four pieces, five to seven fires and one or two trails 150 to 230 long, by the ship's
+  own size rather than its role's name (a gunboat is bigger than a frigate). On Low the trails are 0.6 as long.
+- **Raids get neither**: a raided capital fires no broadsides, and its wrecks are the solid hulks they were.
+- **§10's cuts were not needed.**
+
+**Cost.** The step in the everything-bought battle against the prism's, same machine, two runs each: 1.98 and 1.91 on
+`main`, 1.74 and 1.68 here; the limit stays 2.0. The graphics card: in the `spectacle` scene (both broadsides lit,
+twelve wrecks burning) the wrecks and their fire take 0.2 ms on High (6.2 against 6.0, best of 41) and nothing it can
+measure on Low (1.9 both), in 13 draws. The lanes, measured before with plainer wrecks, took nothing on High and at most
+0.1 ms on Low.
+
+**What it does to you**, 24 battles a pilot and side, the tool's pilots, flying as before, and leaving a lane 0.35 s
+after it lights: the strong and average pilots are struck 0 to 0.3 times a battle, the weak 0 to 0.4, 0 to 2%
+of all they take. The dodge moves nothing past noise: they seldom fly between the capitals.
+
+**Win rates**, the same seeds on `main` and here (24 battles a side for the strong pilot, 96 for the average, 144 for the
+weak), are where build 4 left them:
+
+| Pilot | `main` | Here | Seeds 1 to 24 a side: not dodging, dodging |
+|---|---|---|---|
+| strong | 48 of 48 | 48 of 48 | 48, 48 of 48 |
+| average | 113 of 192 (59%) | 111 of 192 (58%) | 27, 29 of 48 |
+| weak | 94 of 288 (33%) | 98 of 288 (34%) | 22, 20 of 48 |
+
+**Unaided**, 288 battles a side, mean margin and spread (sd) for the Compact and the Hegemony: +0.034, 0.041 and -0.024,
+0.042 here; +0.032, 0.040 and -0.021, 0.042 on `main`. The same fight.
+
+**One unaided battle may pass 0.15, by the owner's word.** One of those 576 does, at 0.160 (the most on `main` is
+0.137), and it is one of the twelve the suite flies: the Hegemony's seed 3. In it the Meridian is crippled at 5.5
+minutes, where on `main` it was at 6.3, and a crippled capital's guns fall to half at a stroke. With the solid wrecks
+put back, one in 576 passes it too, another seed at 0.155: with this spread, a battle in some hundreds does, and any
+change to a battle deals the seeds again. The owner, on 2026-12-23, told that "1 battle in 576 ended at 16%" against the
+15% limit: *"Sure that's fine."* So `tests/battlemodel.test.js` keeps 0.15 and lets at most one of its twelve past it,
+and none past 0.165. Measured again with the hunting mines (#365) merged in, all 576: still one, at 0.160, and the same
+means.

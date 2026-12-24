@@ -57,3 +57,6 @@ is a second source of the mark there, used when there is no rival.
 As above, in one PR. `src/render/batteries.js` (arcs, posing, the shader's GLSL), wired in `capital.js`,
 `capitallife.js`, `capitalfight.js` and `view.js`. No file under `src/sim/` or `src/gen/` changes.
 `tests/batteries.test.js`; `npm run shot -- batteries`.
+
+**Since fleet war build 6** (branch `war-spectacle`) the batteries' geometry is `src/sim/mainguns.js` and a broadside's
+shells are the sim's, one from each battery that bears, along a lane laid two seconds before: see that spec's "Built".

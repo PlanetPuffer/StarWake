@@ -238,6 +238,20 @@ export const SCENES = {
     for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
     sw.advance(60);
     ${FACE('sw.sim.capitals[0].flight.position.clone().lerp(sw.sim.capitals[1].flight.position, 0.25).add({ x: 0, y: 140, z: 0 })', 'sw.sim.capitals[1].flight.position')}`,
+  spectacle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // a full battle's last twelve big wrecks burning between the capitals, and both broadsides' lanes about to fire, from among them
+    { const s = sw.sim, [a, b] = s.capitals, V = a.flight.position.constructor;
+      for (let i = 0; i < 12; i++) {
+        const e = s.spawnEnemy(i % 2 ? 'gunboat' : 'frigate', a.flight.position.clone().lerp(b.flight.position, 0.3 + 0.04 * i).add(new V(0, 40 + 25 * (i % 3), 70 * ((i % 4) - 1.5))));
+        if (!e) throw new Error('no room for a wreck');
+        sw.advance(1 / 60);
+        for (let k = 0; k < 30 && e.alive; k++) { s.projectiles.spawn({ pos: e.flight.position.clone(), vel: new V(0, 0, 1), damage: 1e7, owner: 'player', life: 1, radius: 5 }); sw.advance(1 / 60); }
+      }
+      sw.advance(4);
+      for (const c of s.capitals) { c.volley = null; c.guns.reload = 2; }
+      sw.advance(1.8);
+      if (s.capitals.some((c) => !c.volley)) throw new Error('no lanes');
+    }
+    ${FACE('sw.sim.capitals[0].flight.position.clone().lerp(sw.sim.capitals[1].flight.position, 0.2).add({ x: 0, y: 90, z: 0 })', 'sw.sim.capitals[1].flight.position')}`,
   capital: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 420)}`,
   bastion: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side !== sw.sim.player.side', 420)}`,
   flank: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 130)}`,
@@ -280,7 +294,7 @@ export const SCENES = {
     ${BY_CAPITAL('(c) => !c.battle', 240)}`,
   hivemaw: `${RAIDED('hiveark', 'bloom')} sw.sim.skipWave(); sw.advance(3); // its finisher: out ahead of the maw
     { const cap = sw.sim.finisher.cap, at = (x, y, z) => cap.flight.position.clone().add(cap.flight.position.clone().set(x, y, z).applyQuaternion(cap.flight.quaternion));
-      ${FACE('at(90, 30, -640)', 'at(0, -30, -400)')} }`,
+      ${FACE('at(90, 30, -540)', 'at(0, -30, -300)')} }`,
   ringrun: `${RAIDED('meridian', 'compact')} sw.sim.skipWave(); sw.advance(2); // a raid's finisher: on the lane, its arcs and couplings ahead
     { const cap = sw.sim.finisher.cap, at = (x, y, z) => cap.flight.position.clone().add(cap.flight.position.clone().set(x, y, z).applyQuaternion(cap.flight.quaternion));
       ${FACE('at(-19, 111, -440)', 'at(20, 130, -270)')} }`,

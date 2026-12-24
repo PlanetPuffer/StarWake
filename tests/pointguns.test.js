@@ -9,7 +9,8 @@ import { buildCapitalMesh, createCapitals } from '../src/render/capital.js';
 import { createCapitalFight } from '../src/render/capitalfight.js';
 import { buildShipMesh } from '../src/render/ships.js';
 import { LAMP, lampList } from '../src/render/capitallife.js';
-import { IDLE_RANGE, IDLE_TRAVERSE, barrelCode, createBatteries, mainGuns, mountUniforms } from '../src/render/batteries.js';
+import { IDLE_RANGE, IDLE_TRAVERSE, barrelCode, createBatteries, mountUniforms } from '../src/render/batteries.js';
+import { mainGuns } from '../src/sim/mainguns.js';
 import { FOLLOW, HOLD, TURN_IN, createPointGuns, pointMounts } from '../src/render/pointguns.js';
 import { COVER_REACH } from '../src/sim/yourcapital.js';
 import { hullOf, toLocal } from '../src/sim/boss.js';
@@ -154,7 +155,6 @@ test('with no rival capital the main batteries swing slowly to the nearest enemy
     const names = mainGuns(plan);
     const on = guns.guns.filter((g, i) => Math.abs(g.yaw - (names[i].right.x > 0 ? 90 : -90) * DEG) < 40 * DEG);
     assert.ok(on.length >= 3, `${plan.name}: ${on.length} on it`);
-    assert.equal(guns.bearing().length, 0, 'and none fires');
     far.alive = false;
     step(guns, sim, 30);
     assert.ok(rest(), 'back fore and aft');
@@ -298,10 +298,12 @@ function volleyFrom(off) {
   const effects = { room: () => true, pop: (p, s) => asked.pop.push(s), flame: (p, c, s) => asked.flame.push(s), smoke: (p, s) => asked.smoke.push(s), explosion() {}, damageSmoke: (p, s) => asked.billow.push(s) };
   const root = new THREE.Group(), capitals = createCapitals(sim, root, effects), fight = createCapitalFight(sim, root, effects, capitals);
   for (let t = 0; t <= 20; t += 0.25) capitals.sync(1, 'low', t); // its guns on the rival
-  const shots = [{ from: a.flight.position.clone(), to: b.flight.position.clone(), delay: 0, travel: 4 }];
-  const eye = a.flight.position.clone().add(new Vector3(0, off, 0));
-  fight.handle({ type: 'broadside', id: a.id, target: b.id, shots });
-  fight.sync(0.05, 'high', eye);
+  const from = a.flight.position.clone(), to = b.flight.position.clone(), eye = from.clone().add(new Vector3(0, off, 0));
+  const shell = { gun: 0, from, mid: from.clone().lerp(to, 0.5), to, at: 2, travel: 4, state: 'away' };
+  a.volley = { foe: b, shells: [shell], t: 2, step: 0, fired: true };
+  fight.sync(0, 'high', eye);
+  fight.handle({ type: 'shellAway', id: a.id, shell, volley: a.volley });
+  a.volley.t = 3;
   fight.sync(1, 'high', eye);
   const shells = root.getObjectByName('shells'), m = new THREE.Matrix4(), size = new Vector3();
   shells.getMatrixAt(0, m);
