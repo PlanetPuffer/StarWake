@@ -3,7 +3,8 @@
 // when they change, and unused paths are hidden. Each blip of the list keeps its own path, the first blips the
 // last paths, so the boss and the missiles homing on you sit on top of what they overlap and keep their element
 // (and the red blip its blink) as the blips after them come and go. Beside the disc, its legend: a row per side in the
-// sector (see sidemarks.js), its shape and short name in its mark's colour, rewritten only when the sides change.
+// sector (see sidemarks.js), its shape and short name in its mark's colour, rewritten only when the sides change; none
+// about, no legend.
 // Under the blips, a pool of RADAR_LINKS faint lines (generator to dome, see radarLinks), clipped at the rim.
 import { RADAR_BLIPS, RADAR_LINKS } from './radarmodel.js';
 import { MARK_ORDER, legendRows } from './sidemarks.js';
@@ -89,6 +90,7 @@ export function createRadar(parent) {
   function drawLegend(sides, yours) {
     shownSides = sides; shownYours = yours;
     const said = legendRows(sides, yours);
+    legend.style.display = said.length ? '' : 'none'; // nothing to say: no plate
     rows.forEach(({ g, glyph, label }, i) => {
       const r = said[i];
       g.style.display = r ? '' : 'none';
