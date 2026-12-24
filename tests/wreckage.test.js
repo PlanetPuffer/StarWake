@@ -110,7 +110,9 @@ test("a hulk's chunk rides its sim hulk, scales with its sphere and goes with it
 test("a destroyed ship breaks in the actors' scene before it is taken away; the player's own mesh stays whole", () => {
   const sim = arena();
   const root = new THREE.Group();
-  const actors = createActors(sim, root);
+  const actors = createActors(sim, root), read = actors.read('high');
+  sim.waves = [[{ role: 'frigate', count: 1 }]]; // known, so built in the jump
+  while (!read.next().done);
   sim.spawnGroup('frigate', new THREE.Vector3(0, 0, -300), 1);
   const events = actors.sync(DT, 1, 0); // its spawn, never drawn before it dies
   assert.ok(events.some((e) => e.type === 'spawn'));

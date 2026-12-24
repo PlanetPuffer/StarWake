@@ -1,8 +1,8 @@
-// The odd ones, redrawn (see enemies.js): drones, the buzzsaw, the mine tender, the courier and the three a side builds
+// The odd ones, redrawn (group 1's are the game's own: src/gen/shipkit/raiders.js): drones, the buzzsaw, the mine tender, the courier and the three a side builds
 // for itself alone. What the sim already breaks off a ship (a buzzsaw's saw, an Aegis's ring, a Tether's arms, a
 // Reaver's plates) is a named part here, in its place and at its size.
 import { Euler, Matrix4 } from 'three';
-import { accentBand, ball, engine, hoop, mine, spar, truss, turret, wanted } from './builders.js';
+import { accentBand, ball, engine, hoop, mine, spar, truss, turret, wanted } from '../../../src/gen/shipkit/raiderparts.js';
 
 const TAU = 2 * Math.PI;
 /** The turn of a leaf that stands at `a` round the nose, its face outward, tipped `tilt` so its front end opens out. */
@@ -39,7 +39,7 @@ function shielder(k, side) {
     engine(k, [0, 0, 1.45], 0.34, 0.26, 0.5, { ring: 'square', long: 1.2, both: false });
   } else { // a dish off a station with a bite out of it, on a tank and a motor
     const h = k.hull([[-0.35, 0.3, 0.3, 0.3], [-0.2, 0.42, 0.42, 0.42], [0.7, 0.42, 0.42, 0.42], [0.95, 0.25, 0.25, 0.25]], { section: 'facet', ends: ['dark', 'dark'] });
-    wanted(k, h, [[0.0, 0.08], [0.18, 0.08]], 0.5);
+    wanted(k, h, [[0.0, 0.08], [0.18, 0.08]], 0.5, 0.15);
     k.move([0, 0, -0.3], (s) => ({ turn: [0, 0, s.spin * 0.12] }), () => {
       for (let i = 0; i < 8; i++) { // eight leaves, one gone and one patched
         const a = (i * TAU) / 8, at = (d, z) => [Math.sin(a) * d, Math.cos(a) * d, z];
@@ -86,7 +86,7 @@ function pulsedrone(k, side) {
     engine(k, [0, 0, 2.25], 0.42, 0.3, 1.2, { ring: 'square', long: 1.2, both: false });
   } else { // a dish of odd plates on a pole, a coil wound down it
     const h = k.hull([[0.5, 0.36, 0.36, 0.36], [0.7, 0.54, 0.54, 0.54], [1.4, 0.5, 0.5, 0.5], [1.65, 0.34, 0.34, 0.34]], { section: 'facet', ends: ['dark', 'dark'] });
-    wanted(k, h, [[0.78, 0.09], [0.97, 0.09]], 1.22);
+    wanted(k, h, [[0.78, 0.09], [0.97, 0.09]], 1.22, 0.15);
     k.rod([0, 0, 0.6], [0, 0, -1.3], 0.16, { paint: 'dark', seg: 8 });
     ball(k, [0, 0, -1.4], 0.32, 'lamp', { both: false });
     k.move([0, 0, 0], (s) => ({ turn: [0, 0, s.spin * 0.6] }), () => coil(-0.95, 0.5, 0.46, 3.5, 0.085, 'metal'));
@@ -135,7 +135,7 @@ function scavenger(k, side) {
     engine(k, [0.7, 0, 3.2], 0.5, 0.42, 2.0, { ring: 'square', long: 1.1 });
   } else { // a tug's cab under two jaws that do not match, a cage of what it has eaten behind
     const h = k.hull([[-1.1, 1.0, 0.8, 0.85], [-0.7, 1.25, 1.05, 0.95], [0.2, 1.25, 1.05, 0.95], [0.4, 1.0, 0.8, 0.8]], { section: 'block', ends: ['soot', 'dark'] });
-    wanted(k, h, [[-0.5, 0.13], [-0.25, 0.13]], 0.05);
+    wanted(k, h, [[-0.5, 0.13], [-0.25, 0.13]], 0.05, 0.15);
     furnace(1.7, 1.1, -1.1);
     jaw(1, 0.7, () => { k.box([2.5, 0.24, 2.0], [0, 0.85, -1.85], { both: false, paint: 'patch', cut: 0.06, nose: [0.85, 0.7] }); for (const x of [0.25, 0.85]) k.box([0.26, 0.6, 0.4], [x, 0.6, -2.65], { paint: 'metal', nose: [0.4, 0.3], cut: 0.03 }); });
     jaw(-1, -0.7, () => { // the lower one is a grab off a crane: four tines
@@ -187,7 +187,7 @@ function buzzsaw(k, side) {
     engine(k, [0.45, 0, 2.8], 0.4, 0.28, 1.8, { ring: 'square', long: 1.2 });
   } else { // a saw on edge in a fork, a drive belt to the motor that turns it
     const h = k.hull([[-0.4, 0.36, 0.36, 0.36], [-0.1, 0.54, 0.54, 0.54], [1.6, 0.54, 0.54, 0.54], [2.0, 0.4, 0.4, 0.4]], { section: 'facet', ends: ['dark', 'dark'] });
-    wanted(k, h, [[0.2, 0.1], [0.42, 0.1]], 1.3);
+    wanted(k, h, [[0.2, 0.1], [0.42, 0.1]], 1.3, 0.15);
     k.box([0.26, 0.14, 0.05], [0, 0.45, -0.3], { both: false, paint: 'lamp', cut: 0 });
     k.box([0.14, 0.4, 2.4], [0.36, 0, -1.25], { cut: 0.03, nose: [1, 0.6], paint: 'patch' });
     k.box([0.18, 0.5, 0.5], [0.37, 0, -2.2], { paint: 'dark', cut: 0.05 });
@@ -228,7 +228,7 @@ function courier(k, side) {
     tail({ ring: 'square' });
   } else { // a racer's nose, a rack of whatever it was paid to carry, three engines and a fourth
     const h = k.hull([[-3.8, 0.05, 0.05, 0.05], [-3.0, 0.3, 0.26, 0.24], [-1.5, 0.42, 0.36, 0.32], [-1.1, 0.3, 0.26, 0.26]], { section: 'facet', ends: [null, 'dark'] });
-    wanted(k, h, [[-2.4, 0.12], [-2.15, 0.12]], -1.6);
+    wanted(k, h, [[-2.4, 0.12], [-2.15, 0.12]], -1.6, 0.15);
     k.box([0.3, 0.1, 0.24], [0, 0.32, -2.8], { both: false, paint: 'lamp', rot: [0.2, 0, 0] });
     truss(k, [0, 0], -1.3, 2.1, 0.3, { bars: 4, t: 0.06, n: 4 });
     k.move([0, 0, 0.4], (s) => ({ turn: [0, 0, 0.5 * s.act] }), () => {
@@ -296,7 +296,7 @@ function tether(k) {
 
 function reaver(k) {
   const h = k.hull([[-6.9, 0.1, 0.1, 0.1], [-5.4, 0.55, 0.5, 0.45], [-2.6, 0.95, 0.85, 0.75], [1.6, 1.15, 0.95, 0.85], [4.6, 1.05, 0.85, 0.8], [5.6, 0.8, 0.65, 0.6]], { section: 'fold', smooth: true, steps: 4, paint: (z, s) => (s > 4 ? 'dark' : z > -1.4 && z < 0.6 ? 'patch' : 'body'), ends: ['dark', 'dark'] });
-  wanted(k, h, [[-4.4, 0.24], [-3.9, 0.24]], -3.2);
+  wanted(k, h, [[-4.4, 0.24], [-3.9, 0.24]], -3.2, 0.15);
   k.box([0.5, 0.16, 0.4], [0, 0.6, -5.0], { both: false, paint: 'lamp', rot: [0.2, 0, 0] });
   for (const z of [1.5, 3.4]) k.box([2.7, 2.1, 0.5], [0, 0.04, z], { both: false, cut: 0.5, paint: 'patch' }); // two armour collars off a Hegemony ship
   for (const [x, y, z] of [[0.42, 0.42, -5.9], [-0.46, 0.3, -5.8], [0.3, -0.4, -5.7]]) k.box([0.16, 0.3, 0.2], [x, y, z], { both: false, paint: 'dark', rot: [0, 0, -Math.atan2(x, y)] }); // stubs of its ring

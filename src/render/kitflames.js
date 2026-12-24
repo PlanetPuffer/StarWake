@@ -5,7 +5,7 @@ import { FLAME, flameStretch } from './flames.js';
 import { MOVES } from './kitmoves.js';
 import { restState } from '../gen/shipkit/motion.js';
 
-export const WIDEST_HALO = 2.5;       // the most a far-off ship's glow is widened (uHalo)
+export const WIDEST_HALO = 2.5;       // the most a far-off ship of yours has its glow widened (see flameMesh's `glow`)
 const LONGEST = FLAME.boost * (1 + FLAME.effort); // the longest flameLength gives: the boost, still gaining
 const GLOW_WIDE = 1.5, GLOW_BOOSTED = 0.35, GLOW_NEARER = 0.8; // a glow's half width over its mouth's, how much more at a boost, and how far it is drawn toward you, in mouths
 const ALONG = [0, 0.12, 0.3, 0.6, 1]; // where along a flame its rings of corners are
@@ -21,9 +21,10 @@ const ENDS = Array.from({ length: 256 }, (_, i) => {
 /**
  * How far from its ship's middle, in the ship's units, anything of its flames can be drawn: the longest flame and the
  * widest glow of any of its `engines`, however its `parts` stand (motion.js). `flame` is its engines' drawn size, `radius`
- * the largest it is built, `scale` the least a unit of it is in the world (a glow is widened in the world's).
+ * the largest it is built, `scale` the least a unit of it is in the world (a glow is widened in the world's); `halo` the
+ * widest its glow is ever set, and `back` how far behind its mouths, in the ship's units.
  */
-export function flameReach(engines, parts, { flame, radius, scale }) {
+export function flameReach(engines, parts, { flame, radius, scale, halo = WIDEST_HALO, back = 0 }) {
   const long = flame * LONGEST * flameStretch(radius);
   const most = parts.map((p) => {
     const poses = ENDS.map((s) => p.pose(s));
@@ -40,8 +41,8 @@ export function flameReach(engines, parts, { flame, radius, scale }) {
     return far === null ? Math.hypot(Math.hypot(from[0], from[1]) + wide, Math.abs(from[2]) + along) : Math.hypot(...from) + far;
   };
   return Math.max(0, ...engines.map(([x, y, z, w, h, on]) => {
-    const mouth = Math.max(w, h), glow = Math.hypot(Math.SQRT2 * (GLOW_WIDE + GLOW_BOOSTED) * WIDEST_HALO, GLOW_NEARER) * mouth;
-    return Math.max(carried(on, [x, y, z], 0, 0) + glow / scale, ...ALONG.map((t) => carried(on, [x, y, z], mouth * widthAt(t), t * long)));
+    const mouth = Math.max(w, h), glow = Math.hypot((Math.SQRT2 * (GLOW_WIDE + GLOW_BOOSTED) * halo * mouth) / scale, Math.max((GLOW_NEARER * mouth) / scale, back));
+    return Math.max(carried(on, [x, y, z], 0, 0) + glow, ...ALONG.map((t) => carried(on, [x, y, z], mouth * widthAt(t), t * long)));
   }));
 }
 
@@ -72,20 +73,20 @@ export function flamesOf(engines, { fine = true, reach = null } = {}) {
 
 const share = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a)));
 
-/** The flames' mesh, burning `color`: `set(length, steady)` with flames.js flameLength's numbers (the glow and the fire down the throat are no brighter than at `steady`, the speed's own, so gaining speed does not hide what is ahead); `base` the engine's drawn size (flames.js flameBase). Its uniform `uHalo` widens and brightens the glow alone, for a ship far off. */
+/** The flames' mesh, burning `color`: `set(length, steady)` with flames.js flameLength's numbers (the glow and the fire down the throat are no brighter than at `steady`, the speed's own, so gaining speed does not hide what is ahead); `base` the engine's drawn size (flames.js flameBase). `glow(wide, back)` is the glow's alone, for a ship far off: `wide` times as wide and as bright, and `back` of the way (0 to 1) from just before its mouth to a ship's radius behind it, where the hull stands out against it. */
 export function flameMesh(geometry, color, radius, base, moves) {
-  const u = { ...moves.uniforms, uTone: { value: new THREE.Color(color) }, uLong: { value: 1 }, uGlow: { value: 1 }, uHalo: { value: 1 }, uBoost: { value: 0 } };
+  const u = { ...moves.uniforms, uTone: { value: new THREE.Color(color) }, uLong: { value: 1 }, uGlow: { value: 1 }, uHalo: { value: 1 }, uStand: { value: new THREE.Vector2(GLOW_NEARER, 0) }, uBoost: { value: 0 } };
   const material = new THREE.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
     vertexShader: `attribute vec3 centre, size;${MOVES}
-       uniform float uLong, uBoost, uHalo; varying float vAlong, vKind, vFace, vSoft, vShow; varying vec2 vAt;
+       uniform float uLong, uBoost, uHalo; uniform vec2 uStand; varying float vAlong, vKind, vFace, vSoft, vShow; varying vec2 vAt;
       void main() {
         vKind = size.z; vAlong = position.z; vAt = position.xy; vSoft = 0.0; vShow = 1.0;
         if (size.z > 1.5) { // the glow: a square that faces you, a little wider than the mouth
           vec3 mid = centre, none = vec3(0.0); if (part > -0.5) if (!carry(mid, none)) { gl_Position = vec4(0.0); return; } // gone with its engine
           vec4 c = modelViewMatrix * vec4(mid, 1.0); vFace = 1.0;
           c.xy += position.xy * (size.xy * 0.55 + 0.45 * max(size.x, size.y)) * (${GLOW_WIDE.toFixed(2)} + ${GLOW_BOOSTED.toFixed(2)} * uBoost) * uHalo;
-          c.z += max(size.x, size.y) * ${GLOW_NEARER.toFixed(2)};
+          c.z += max(size.x, size.y) * uStand.x + uStand.y; // toward you, by its mouth and by the ship
           gl_Position = projectionMatrix * c; return;
         }
         float t = position.z, hot = size.z, r = mix(0.9, 0.6, hot) * (1.0 + 0.16 * sin(3.14159 * min(1.0, t * 2.6))) * pow(max(0.0, 1.0 - t), 0.75);
@@ -113,6 +114,10 @@ export function flameMesh(geometry, color, radius, base, moves) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = geometry.boundingSphere !== null;
   mesh.name = 'flame';
+  mesh.userData.glow = (wide, back = 0) => {
+    u.uHalo.value = wide;
+    u.uStand.value.set(GLOW_NEARER * (1 - back), -radius * back);
+  };
   mesh.userData.set = (length, steady = length) => {
     const held = Math.min(length, steady), up = share(held, FLAME.least, FLAME.top), boost = share(held, FLAME.top, FLAME.boost);
     u.uLong.value = base * length * flameStretch(radius);

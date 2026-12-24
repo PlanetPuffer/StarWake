@@ -7,7 +7,7 @@ import { createRng } from '../src/core/rng.js';
 import { planBuilt } from './shipkit.js';
 import { pickPalette } from '../src/gen/palettes.js';
 import { barrel, createPivots, gunPoint } from '../src/sim/pivots.js';
-import { PIVOT_ROLES as ROLES, fixedMount } from './pivotkit.js';
+import { PIVOT_ROLES, fixedMount } from './pivotkit.js';
 
 // Enough of a 2D canvas for the engine glow texture (see actors.test.js); there is no WebGL in node.
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
@@ -16,6 +16,8 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const { buildShipMesh, shipGeometries } = await import('../src/render/ships.js');
 const { recoil, RECOIL_IN, RECOIL_OUT } = await import('../src/render/actors.js');
+
+const ROLES = PIVOT_ROLES.filter((role) => role !== 'gunboat' && role !== 'frigate'); // the kit's: raiderlooks.test.js
 
 /** A ship of `role` at rest at the origin, its mounts turned at random within their limits; and its mesh. */
 function posed(role, seed) {
