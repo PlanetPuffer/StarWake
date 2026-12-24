@@ -860,8 +860,10 @@ export function createSim({
   const refreshPlayerParams = (cloaked, wings = null) => {
     scaledParams(tuning, ship, playerParams);
     if (cloaked && ship.cloak) playerParams.boostSpeed *= ship.cloak.boost;
-    for (const key of WING_SPEEDS) playerParams[key] *= wingsMul(wings, 'speed');
-    playerParams.brake = wingsMul(wings, 'brake');
+    if (wings) {
+      for (const key of WING_SPEEDS) playerParams[key] *= wingsMul(wings, 'speed');
+      playerParams.brake = wingsMul(wings, 'brake');
+    } else delete playerParams.brake; // a ship with none, taken up aboard a capital in its place
   };
   refreshPlayerParams(false);
 
