@@ -2120,6 +2120,12 @@ it), and add new deferred findings here in the PR that defers them.
 - A part's `pose` returns a new turn and slide every frame. With step 3, measure what nine ships' worth costs the frame
   loop, and have poses write into given arrays if it shows.
 
+## Sound: weapons and hits (`sound-weapons`)
+
+- **A tell's growl does not follow its ship**: it plays out if the ship dies or drops its aim (up to 6 s for the rail),
+  and a rail charging with capacitors shot off (up to some 7 s) outlasts its 6 s growl. Wants a held growl.
+- **A rail elite's glint has no sound** (0.4 s before its slug), and a scrape, heat or a blast's hurt has no hit sound.
+
 ## The Snare (`jump-trap`)
 
 - The ambush in the trap is in no part of the difficulty model (see the spec's "Built").

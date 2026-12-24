@@ -6,6 +6,8 @@ import { createRng } from '../src/core/rng.js';
 import { createHearing } from '../src/audio/hearing.js';
 import { BUSES, DUCKS, createMix } from '../src/audio/mix.js';
 import { SOUNDS } from '../src/audio/sounds.js';
+import { FOES } from '../src/audio/fight.js';
+import { SOUND_OF, WEAPON_SOUNDS } from '../src/audio/weapons.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
 import { battleSector, fly, launched } from './battlekit.js';
 
@@ -130,8 +132,19 @@ test('on a full bus what others give way to takes the place of the quietest, nev
   assert.ok(asked(() => audio.explosion(66, { ...far, near: 0.4 })), 'a boss broke up in silence');
   assert.equal(audio.playing('blasts'), BUSES.blasts.cap);
   for (let i = 0; i < 12; i++) { fake.clock().currentTime += 0.02; audio.shellWarn({ near: 1, side: 0.5, level: 1, theirs: true }); }
-  for (const name of ['bossAlarm', 'shieldDown', 'siren']) assert.ok(asked(() => audio[name]()), `${name} was not heard`);
+  for (const name of ['inbound', 'shieldDown', 'siren']) assert.ok(asked(() => audio[name]()), `${name} was not heard`);
   assert.ok(audio.playing('warn') <= BUSES.warn.cap + 2);
+});
+
+test('a hit on you and your kill are heard though the hits are full', () => {
+  const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: ON, ...fakeTimer() });
+  audio.resume();
+  for (let i = 0; i < 12; i++) { fake.clock().currentTime += 0.001; audio.hit('light', null, { near: 1, side: 0.5, level: 1, theirs: true }); }
+  for (const [name, arg] of [['hitYou', false], ['killed', false]]) {
+    const n = fake.log.length;
+    audio[name](arg);
+    assert.ok(fake.log.length > n, `${name} was not heard`);
+  }
 });
 
 test('warnings never give way, and nothing turns up', () => {
@@ -194,14 +207,15 @@ test("the same gun is on your bus when it is yours, and on everyone's when it is
   audio.resume();
   audio.blaster();
   assert.deepEqual([audio.playing('yours'), audio.playing('guns')], [1, 0]);
-  audio.blaster({ near: 0.5, side: 0.3, level: 1, theirs: true });
+  audio.blaster(0, { near: 0.5, side: 0.3, level: 1, theirs: true });
   assert.deepEqual([audio.playing('yours'), audio.playing('guns')], [1, 1]);
-  audio.hit(false, null, { level: 0.6 });
+  audio.hit('light', null, { level: 0.6 });
   assert.equal(audio.playing('hits'), 1);
 });
 
 test('every sound is over when it says it is, so its bus counts it right', () => {
-  const ways = { hit: [[true, 'strong'], [false]], explosion: [[0.5], [12], [66]], missile: [[6]], breach: [[0], [2]], boost: [[true]], cloak: [[true]], arrival: [[], [2.5, true]], lockTick: [[1]], lockWarn: [[1]], missileWarn: [[true]], sacTell: [[1.6]], lungeTell: [[1.1]], hail: [['compact'], ['hegemony']], pickup: [['hull']] };
+  const ways = { foe: Object.keys(FOES).map((kind) => [kind]), hit: [['shield', 'strong'], ['light'], ['creature'], ['light', 'weak'], ['armoured', 'sealed'], ['creature', 'strong']], hitYou: [[true], [false]], explosion: [[0.5], [4], [12], [30], [66]], killed: [[false], [true]], tell: [[0.5], [1.6], [6]], inbound: [['compact'], ['hegemony'], ['bloom'], ['rogue']], stand: [['compact'], ['bloom']], breach: [[0], [2]], boost: [[true]], arrival: [[], [2.5, true]], lockTick: [[1]], lockWarn: [[1]], missileWarn: [[true]], sacTell: [[1.6]], lungeTell: [[1.1]], hail: [['compact'], ['hegemony']], pickup: [['hull']] };
+  for (const [name, { takes }] of Object.entries(WEAPON_SOUNDS)) if (takes) ways[name] = [[0], [1]];
   for (const [name, { dur, takes }] of Object.entries(SOUNDS)) {
     assert.equal(ways[name] !== undefined, takes > 0, `${name}: a sound with arguments wants them here`);
     for (const args of ways[name] ?? [[]]) {
@@ -227,11 +241,13 @@ test('no bus is over its limit in a fleet battle flown in the sim, heard from th
     if (fleet.length) camera.position.copy(fleet[0].flight.position); // heard from the thick of it
     ships = Math.max(ships, fleet.length + sim.wing.length + 1);
     // As main.js routes them.
-    if (ev.type === 'shot') { asked++; if (ev.owner === 'enemy') audio.enemyBlaster(heard(ev.pos)); else audio.blaster(ev.owner === 'player' ? undefined : heard(ev.pos, { level: 0.4 })); }
-    else if (ev.type === 'hit') audio.hit(ev.shield, ev.effect, heard(ev.pos));
+    if (ev.type === 'shot') { asked++; if (ev.owner === 'enemy') audio.foe(ev.kind, heard(ev.pos)); else audio.blaster(0, ev.owner === 'player' ? undefined : heard(ev.pos, { level: 0.4 })); }
+    else if (ev.type === 'hit') audio.hit(ev.shield ? 'shield' : ev.cls, ev.effect, heard(ev.pos));
     else if (ev.type === 'explode') audio.explosion(ev.size, heard(ev.pos));
     else if (ev.type === 'warpIn') audio.arrival(undefined, false, heard(ev.pos, { least: 0.3 }));
-    else if (ev.type === 'missile') audio.missile(ev.count, heard(ev.pos));
+    else if (ev.type === 'missile') { if (ev.owner === 'enemy') audio.foe('explosive', heard(ev.pos)); else audio[SOUND_OF[ev.weapon]](0, heard(ev.pos)); }
+    else if (ev.type === 'broadsideHit') audio.broadsideHit(heard(ev.pos));
+    else if (ev.type === 'capitalBlast') audio.explosion(ev.size, heard(ev.pos));
     for (const name of Object.keys(BUSES)) most[name] = Math.max(most[name] ?? 0, audio.playing(name));
   });
   assert.ok(ships >= 25, `${ships} ships`);
@@ -247,7 +263,7 @@ test('thirty-six ships firing at once fill the guns to their limit and no furthe
   for (let t = 0; t < 10; t += rng.range(0.004, 0.012)) { // over a hundred shots a second: three times what a battle asks for
     fake.clock().currentTime = t;
     const close = rng.chance(0.05), before = audio.playing('guns');
-    audio.enemyBlaster({ near: close ? 0.8 : rng.range(0.05, 0.5), side: rng.range(-1, 1), level: 1, theirs: true });
+    audio.foe('kinetic', { near: close ? 0.8 : rng.range(0.05, 0.5), side: rng.range(-1, 1), level: 1, theirs: true });
     if (close) { near++; if (audio.playing('guns') > before) letIn++; }
     most = Math.max(most, audio.playing('guns'));
   }

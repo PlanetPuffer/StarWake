@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { playHail } from '../src/audio/hail.js';
 import { createAudio } from '../src/audio/audio.js';
 import { SOUNDS } from '../src/audio/sounds.js';
-import { SHEET } from '../src/audio/sheet.js';
+import { SHEET, levelOf } from '../src/audio/sheet.js';
 import { fakeContext, fakeTimer, heardFrom } from './audiokit.js';
 
 const ON = Object.freeze({ music: 1, effects: 1, off: false }), OFF = Object.freeze({ music: 1, effects: 1, off: true });
@@ -11,9 +11,10 @@ const ON = Object.freeze({ music: 1, effects: 1, off: false }), OFF = Object.fre
 const at = (near, side = 0) => ({ near, side, level: 1, theirs: true });
 
 const METHODS = [
-  'resume', 'suspend', 'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setVolume', 'setHidden', 'sample', 'tell',
-  'lockTick', 'lockTone', 'lockWarn', 'paint', 'missile', 'setCharge', 'beam', 'setCarbine', 'flak', 'mineDrop', 'mineArm', 'emp',
-  'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'waveHorn', 'bossAlarm', 'gateChime', 'warp', 'heatRoar', 'pickup',
+  'resume', 'suspend', 'blaster', 'foe', 'hit', 'hitYou', 'killed', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setVolume', 'setHidden', 'sample', 'tell',
+  'lockTick', 'lockTone', 'lockWarn', 'paint', 'seeker', 'penetrator', 'swarm', 'setCharge', 'beam', 'setCarbine', 'flak', 'mortar', 'pod', 'mineDrop', 'mineArm', 'emp',
+  'scatter', 'rail', 'massdriver', 'cloak', 'uncloak', 'repair', 'overdrive', 'droneLaunch', 'waveHorn', 'inbound', 'stand', 'gateChime', 'warp', 'heatRoar', 'pickup',
+  'broadside', 'broadsideHit', 'section', 'capitalBreaks', 'lost', 'refused',
   'setMusic', 'setIntensity', 'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'hail',
 ];
 
@@ -23,9 +24,10 @@ function exercise(audio) {
     audio.resume();
     audio.suspend();
     audio.blaster();
-    audio.enemyBlaster(at(0.5));
-    audio.hit(true);
-    audio.hit(false);
+    audio.foe('energy', at(0.5));
+    audio.hit('shield');
+    audio.hit('light');
+    audio.hitYou(true);
     audio.explosion(3, at(0.8));
     audio.boost(true);
     audio.boost(false);
@@ -39,7 +41,7 @@ function exercise(audio) {
     audio.missileWarn(false);
     audio.missileWarn(true);
     audio.paint();
-    audio.missile(6);
+    audio.swarm(0.5);
     audio.setCharge(0.8);
     audio.setCharge(0);
     audio.setCarbine(0.4);
@@ -50,11 +52,11 @@ function exercise(audio) {
     audio.lungeTell(1, at(0.6));
     audio.mineArm(at(0.5));
     audio.emp();
-    audio.blaster(at(0.4));
+    audio.blaster(0, at(0.4));
     audio.scatter();
     audio.rail();
-    audio.cloak(true);
-    audio.cloak(false);
+    audio.cloak();
+    audio.uncloak();
     audio.repair();
     audio.overdrive();
     audio.droneLaunch();
@@ -163,26 +165,32 @@ test('the layers start at their calm levels rather than fading down to them', ()
 });
 
 test('every weapon, hit, blast and passage has a sound of its own', () => {
-  const { Ctx, log, clock } = fakeContext();
+  const fake = fakeContext(), { Ctx, log, clock } = fake;
   const audio = live(Ctx, { every: fakeTimer().every });
+  // Where its filters sit, to the half octave: what tells two sounds of one make apart.
+  const pitches = (nodes) => nodes.filter((n) => n.kind === 'filter').flatMap((n) => n.frequency.events.filter((e) => e.kind === 'set').map((e) => Math.round(2 * Math.log2(e.v)))).sort().join(',');
   const sounds = {
-    pulse: () => audio.blaster(), scatter: () => audio.scatter(), rail: () => audio.rail(),
-    enemy: () => audio.enemyBlaster(at(1)), missile: () => audio.missile(1), lance: () => audio.beam(), overcharged: () => audio.overcharged(),
-    flak: () => audio.flak(), shellWarn: () => audio.shellWarn(), mine: () => audio.mineDrop(), emp: () => audio.emp(),
-    shieldHit: () => audio.hit(true), hullHit: () => audio.hit(false), explosion: () => audio.explosion(1),
-    strongShieldHit: () => audio.hit(true, 'strong'), weakShieldHit: () => audio.hit(true, 'weak'),
-    strongHullHit: () => audio.hit(false, 'strong'), weakHullHit: () => audio.hit(false, 'weak'),
-    sealedHullHit: () => audio.hit(false, 'sealed'), bossSeal: () => audio.bossSeal(),
+    pulse: () => audio.blaster(), scatter: () => audio.scatter(), rail: () => audio.rail(), needle: () => audio.needle(), arc: () => audio.arc(),
+    ricochetFire: () => audio.ricochetFire(), massdriver: () => audio.massdriver(), spray: () => audio.spray(), seeker: () => audio.seeker(), penetrator: () => audio.penetrator(), swarm: () => audio.swarm(),
+    energyFoe: () => audio.foe('energy', at(1)), kineticFoe: () => audio.foe('kinetic', at(1)), explosiveFoe: () => audio.foe('explosive', at(1)), acidFoe: () => audio.foe('acid', at(1)),
+    lance: () => audio.beam(), overcharged: () => audio.overcharged(), mortar: () => audio.mortar(), pod: () => audio.pod(), turret: () => audio.turretShot(),
+    flak: () => audio.flak(), shellWarn: () => audio.shellWarn(), mine: () => audio.mineDrop(), wake: () => audio.mineArm(), emp: () => audio.emp(),
+    shieldHit: () => audio.hit('shield'), hullHit: () => audio.hit('light'), fleshHit: () => audio.hit('creature'), explosion: () => audio.explosion(1),
+    strongShieldHit: () => audio.hit('shield', 'strong'), weakHit: () => audio.hit('light', 'weak'), strongHullHit: () => audio.hit('light', 'strong'),
+    sealedHullHit: () => audio.hit('armoured', 'sealed'), youShield: () => audio.hitYou(true), youHull: () => audio.hitYou(false), kill: () => audio.killed(false), bossSeal: () => audio.bossSeal(),
+    broadside: () => audio.broadside(), shells: () => audio.broadsideHit(), section: () => audio.section(), capital: () => audio.capitalBreaks(), lost: () => audio.lost(), refused: () => audio.refused(),
+    inbound: () => audio.inbound('compact'), stand: () => audio.stand('compact'), tell: () => audio.tell(1),
     warp: () => audio.warp(), heatRoar: () => audio.heatRoar(),
     flares: () => audio.flares(), breach: () => audio.breach(), lockWarn: () => audio.lockWarn(0),
-    spray: () => audio.spray(), spores: () => audio.spores(), needle: () => audio.needle(), arc: () => audio.arc(), arcLeap: () => audio.arcLeap(), ricochetFire: () => audio.ricochetFire(), ricochet: () => audio.ricochet(),
+    spores: () => audio.spores(), arcLeap: () => audio.arcLeap(), ricochet: () => audio.ricochet(),
   };
   const prints = {};
   for (const [name, play] of Object.entries(sounds)) {
     clock().currentTime += 5; // the last one over: a bus has only so much room
     log.length = 0;
+    fake.nodes.length = 0;
     play();
-    prints[name] = [...log].sort().join(' ');
+    prints[name] = `${[...log].sort().join(' ')} ${Math.max(0, ...fake.nodes.filter((n) => n.ends !== undefined).map((n) => n.ends - clock().currentTime)).toFixed(1)} ${pitches(fake.nodes)}`;
   }
   const seen = new Map();
   for (const [name, print] of Object.entries(prints)) {
@@ -192,13 +200,16 @@ test('every weapon, hit, blast and passage has a sound of its own', () => {
   }
 });
 
-test("the enemy's blaster is never built from the same waveforms as yours", () => {
-  const { Ctx, log } = fakeContext();
-  const audio = live(Ctx);
-  const waves = (play) => { log.length = 0; play(); return new Set(log.filter((l) => l.startsWith('osc:'))); };
-  const mine = waves(() => audio.blaster());
-  const theirs = waves(() => audio.enemyBlaster(at(1)));
-  for (const w of theirs) assert.ok(!mine.has(w), `both use ${w}`);
+test("every other ship's guns have a rasp, and sit under 900 Hz, where yours are above it", () => {
+  const fake = fakeContext(), audio = live(fake.Ctx, fakeTimer());
+  for (const kind of ['energy', 'kinetic', 'explosive', 'acid']) {
+    fake.clock().currentTime += 5;
+    fake.nodes.length = 0;
+    audio.foe(kind, at(1));
+    const first = fake.nodes.filter((n) => n.kind === 'osc' || n.kind === 'noise');
+    const rates = fake.nodes.filter((n) => n.kind === 'filter' || n.kind === 'osc').flatMap((n) => n.frequency.events.filter((e) => e.kind === 'set').map((e) => e.v));
+    assert.ok(first.length > 0 && rates.every((hz) => hz < 900), `${kind}: ${rates}`);
+  }
 });
 
 test("the same sector's music asked for again plays on instead of starting over (a planet sector's legs)", () => {
@@ -405,7 +416,7 @@ test('a slider dragged is not a sound a step', () => {
 test('noise lasts as long as its sound, however long that is, and a big ship is not heard breaking up for ever', () => {
   const fake = fakeContext();
   const audio = live(fake.Ctx, fakeTimer());
-  for (const [name, ...args] of [['explosion', 6], ['explosion', 12], ['explosion', 66], ['heatRoar']]) {
+  for (const [name, ...args] of [['explosion', 6], ['explosion', 12], ['explosion', 66], ['heatRoar'], ['section'], ['capitalBreaks']]) {
     fake.nodes.length = 0;
     audio[name](...args);
     const { dur } = SOUNDS[name], lasts = typeof dur === 'function' ? dur(...args) : dur;
@@ -420,16 +431,15 @@ test('noise lasts as long as its sound, however long that is, and a big ship is 
 
 test('every sound has its number on the mix sheet, and the sheet has no other', () => {
   assert.deepEqual(Object.keys(SHEET).sort(), Object.keys(SOUNDS).sort());
-  for (const [name, level] of Object.entries(SHEET)) assert.ok(level > 0, name);
+  const asked = { foe: ['energy', 'kinetic', 'explosive', 'acid'].map((k) => [k]), hit: [['shield'], ['light'], ['creature', 'strong'], ['light', 'weak'], ['light', 'sealed']], hitYou: [[true], [false]] };
+  for (const name of Object.keys(SOUNDS)) for (const args of asked[name] ?? [[0], [1]]) assert.ok(levelOf(name, ...args) > 0, `${name} ${args}`);
 });
 
 test('a held sound leads to the speaker only while it is heard, its fade heard out', () => {
   const fake = fakeContext();
   const audio = live(fake.Ctx, fakeTimer());
-  const heard = () => { // the running sources that lead out
-    const leads = (n) => n.kind === 'out' || n.to.some((next) => next.kind && leads(next));
-    return fake.nodes.filter((n) => n.began !== undefined && leads(n)).length;
-  };
+  const leads = (n) => n.kind === 'out' || n.to.some((next) => next.kind && leads(next));
+  const heard = () => fake.nodes.filter((n) => n.began !== undefined && n.ends === undefined && leads(n)).length; // the held sources that lead out
   const engine = heard();
   assert.equal(engine, 2, 'the engine alone, of what is always there');
   for (const [name, on, off] of [['setWind', 0.5, 0], ['setBurner', 1, 0], ['setCharge', 0.5, 0], ['setCarbine', 0.2, null], ['setSnare', 3, 0]]) {
@@ -448,6 +458,16 @@ test('a held sound leads to the speaker only while it is heard, its fade heard o
     fake.clock().currentTime += 3;
     audio[name](off);
   }
+});
+
+test("the carbine's strike is unplugged once it is over, however often the trigger is pulled", () => {
+  const fake = fakeContext(), audio = live(fake.Ctx, fakeTimer());
+  for (let i = 0; i < 50; i++) { fake.clock().currentTime += 1; audio.setCarbine(0.2); audio.setCarbine(null); }
+  fake.clock().currentTime += 1;
+  audio.blaster(); // any sound: the mix sweeps as it opens
+  const leads = (n) => n.kind === 'out' || n.to.some((next) => next.kind && leads(next));
+  const spent = fake.nodes.filter((n) => n.ends <= fake.clock().currentTime && leads(n)).length;
+  assert.equal(spent, 0);
 });
 
 test('what is asked for every frame is moved only when it changes', () => {
