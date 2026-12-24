@@ -59,7 +59,7 @@ const STYLES = {
     const to = new Vector3();
     return (sim, c) => {
       const e = sim.space, f = sim.player.flight;
-      if (freeAt(e, f.position)) return { ...c, boost: true };
+      if (freeAt(e, f.position)) return { ...c, boost: press(f) };
       return f.boost < 60 && toTrail(e, f.position, to) < REACH ? controls(sim, { aimDir: to.normalize().clone(), throttle: 1 }) : c;
     };
   },
@@ -72,7 +72,7 @@ const STYLES = {
       if (dmg.shield < 0.25 * dmg.shieldMax && off < REACH) away = true;
       if (dmg.shield > 0.8 * dmg.shieldMax || off > REACH) away = false;
       if (!away) return c;
-      return controls(sim, { aimDir: off > -30 ? to.normalize().clone() : alongTrail(e, f, to), throttle: 1, boost: true });
+      return controls(sim, { aimDir: off > -30 ? to.normalize().clone() : alongTrail(e, f, to), throttle: 1, boost: press(f) });
     };
   },
   /** Rides a comet's trail from end to end for as long as it is there. */
@@ -80,13 +80,19 @@ const STYLES = {
     const to = new Vector3();
     return (sim) => {
       const e = sim.space, f = sim.player.flight, off = toTrail(e, f.position, to);
-      return controls(sim, { aimDir: off > -30 ? to.normalize().clone() : alongTrail(e, f, to), throttle: 1, boost: true });
+      return controls(sim, { aimDir: off > -30 ? to.normalize().clone() : alongTrail(e, f, to), throttle: 1, boost: press(f) });
     };
   },
 };
 
-/** The way the lump flies, or back down the trail once near it. */
-const alongTrail = (e, f, out) => out.copy(e.dir).multiplyScalar(f.position.clone().sub(e.from).dot(e.dir) < 5 * COMET.radius || (f.velocity.dot(e.dir) > 0 && f.position.clone().sub(e.from).dot(e.dir) < e.length - 300) ? 1 : -1).clone();
+/** Holds the boost, let go once it has run dry so it can be pressed again. */
+const press = (f) => !f.boostLatch;
+
+/** The way along comet `e`'s trail a rider goes: the way it goes already, turned round short of the lump and of the trail's end. */
+function alongTrail(e, f, out) {
+  const along = out.copy(f.position).sub(e.from).dot(e.dir), back = along < 5 * COMET.radius || (f.velocity.dot(e.dir) > 0 && along < e.length - 300);
+  return out.copy(e.dir).multiplyScalar(back ? 1 : -1).clone();
+}
 
 /** A pilot who fights on as if there were no event (`on`), or does about it what STYLES[style] says while it shows. */
 export function pilot(style, hands, seed) {

@@ -1,4 +1,4 @@
-// Space events (docs/superpowers/specs/2026-12-23-space-events-design.md): the solar flare, and what every event shares.
+// Space events (docs/superpowers/specs/2026-12-23-space-events-design.md): the solar flare, the comet, and what they share.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
@@ -8,7 +8,7 @@ import { avoidance } from '../src/sim/ai.js';
 import { castFor, newWar } from '../src/sim/campaign.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
-import { FLARE, burnsAt, createSpaceEvents, drawSpaceEvent, offCourse, shows, spaceEvent } from '../src/sim/spaceevents.js';
+import { COMET, FLARE, burnsAt, createSpaceEvents, drawSpaceEvent, freeAt, halfWidth, offCourse, shows, sideWord, spaceEvent } from '../src/sim/spaceevents.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { createSim } from '../src/sim/world.js';
 import { fly, pilot, stage } from './spacekit.js';
@@ -26,7 +26,7 @@ function sector(seed, { environment = 'corona', number = 6, side = 'compact', ma
   return createSim({ ...sectorOptions(run), ship: shipStats({ ...startingProgress(seed), side }, 'wayfarer') });
 }
 
-/** The first `count` coronas with an event drawn. */
+/** The first `count` coronas (or what `opts` have) with an event drawn. */
 function eventful(count, opts) {
   const out = [];
   for (let seed = 1; out.length < count; seed++) {
@@ -39,7 +39,7 @@ function eventful(count, opts) {
 
 const line = (events) => events.filter((e) => e.type === 'callout' && e.what === 'space');
 
-/** `sim` with a flare showing now, and no fight in it: its waves never come. */
+/** `sim` with an event showing now (a corona's a flare, any other's a comet), and no fight in it: its waves never come. */
 function foretold(sim = sector(1)) {
   sim.space = null;
   sim.phase = 'held';
@@ -69,24 +69,25 @@ function onCourse(sim, along, out) {
 const alongOf = (sim) => sim.player.flight.position.clone().sub(sim.space.from).dot(sim.space.dir);
 
 test('the same seed gives the same event', () => {
-  for (const sim of eventful(6)) {
+  for (const sim of [...eventful(6), ...eventful(6, { environment: 'belt' })]) {
     const again = createSim({ seed: sim.seed, sector: { number: 6, boss: null, mix: SOLO, territory: sim.territory }, ship: sim.ship });
     assert.deepEqual({ ...again.space }, { ...sim.space });
   }
 });
 
-test('two coronas in three have one, in a wave between the first and the last; none before sector 3, nor anywhere else', () => {
-  let n = 0;
-  for (let seed = 0; seed < 600; seed++) {
-    const e = drawSpaceEvent(createRng(seed), { number: 6, environment: 'corona', waves: 4 });
-    if (!e) continue;
-    n++;
-    assert.ok(e.wave === 1 || e.wave === 2);
-  }
-  assert.ok(Math.abs(n / 600 - 2 / 3) < 0.06, `${n} of 600`);
-  for (let seed = 0; seed < 60; seed++) {
-    assert.equal(drawSpaceEvent(createRng(seed), { number: 2, environment: 'corona', waves: 3 }), null);
-    for (const environment of ['belt', 'ringed', 'nebula', 'wrecks']) assert.equal(drawSpaceEvent(createRng(seed), { number: 6, environment, waves: 4 }), null);
+test('two sectors in three have one, a corona a flare, a belt, a wreck field or a ringed giant a comet, in a wave between the first and the last; none before sector 3, nor in a nebula', () => {
+  for (const [environment, kind] of Object.entries({ corona: 'flare', belt: 'comet', wrecks: 'comet', ringed: 'comet' })) {
+    let n = 0;
+    for (let seed = 0; seed < 600; seed++) {
+      assert.equal(drawSpaceEvent(createRng(seed), { number: 2, environment, waves: 3 }), null);
+      assert.equal(drawSpaceEvent(createRng(seed), { number: 6, environment: 'nebula', waves: 4 }), null);
+      const e = drawSpaceEvent(createRng(seed), { number: 6, environment, waves: 4 });
+      if (!e) continue;
+      n++;
+      assert.equal(e.kind, kind);
+      assert.ok(e.wave === 1 || e.wave === 2);
+    }
+    assert.ok(Math.abs(n / 600 - 2 / 3) < 0.06, `${environment}: ${n} of 600`);
   }
 });
 
@@ -298,10 +299,10 @@ test('over 30 seeds the flare takes under 2% of a full ship from a pilot who fig
 
 /** The event's own part, with no world round it: a star 1,500 off, you at the middle, the `burned` ships and what is `said`. */
 function alone({ bodies = [], hulls = [], hand = 1 } = {}) {
-  const star = { kind: 'star', pos: new Vector3(0, 0, -1500), radius: 200 }, burned = [], said = [];
+  const star = { kind: 'star', pos: new Vector3(0, 0, -1500), radius: 200, harm: 500 }, burned = [], said = [];
   const flight = { position: new Vector3(), quaternion: new Quaternion() };
   const sim = { space: spaceEvent({ kind: 'flare', wave: 1, hand }), phase: 'wave', waveIndex: 1, player: { alive: true, landing: null, flight }, enemies: [], wing: [], freighters: [] };
-  const events = createSpaceEvents({ sim, star, bodies: [star, ...bodies], solids: (each) => hulls.forEach((h) => each(h.pos, h.radius)), burn: (s, share) => burned.push([s, share]), say: (t) => said.push(t) });
+  const events = createSpaceEvents({ sim, star, bodies: [star, ...bodies], solids: (each) => hulls.forEach((h) => each(h.pos, h.radius)), rocks: [], plough() {}, burn: (s, share) => burned.push([s, share]), say: (t) => said.push(t) });
   return { sim, e: sim.space, burned, said, run: (seconds) => { for (let i = 0; i < Math.round(seconds / DT); i++) events.step(DT); } };
 }
 
@@ -381,4 +382,190 @@ test('a pilot follows their foe in and else stays out; a raider after another sh
   edge.copy(onCourse(sim, along, FLARE.radius + 120));
   assert.equal(pushed(raider), false, 'well clear of it');
   assert.equal(pushed(raider, onCourse(sim, along, 0).sub(edge).setLength(90)), true, 'bound for it');
+});
+
+// ---- the comet ----
+
+const ICE = ['belt', 'wrecks', 'ringed'];
+const comet = (seed = 1, opts = {}) => foretold(sector(seed, { environment: ICE[seed % 3], ...opts }));
+
+/** `sim` for `seconds`, you held at `at()` (nowhere: left to drift), `press` your controls; everything that happened. */
+function held(sim, seconds, at = null, press = {}) {
+  const events = [], f = sim.player.flight;
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    if (at) f.position.copy(at());
+    sim.step(DT, controls(sim, press));
+    events.push(...sim.drainEvents());
+  }
+  return events;
+}
+
+/** The point of comet `e`'s trail `along` it and `out` from its middle line. */
+function inTrail(e, along, out = 0) {
+  const side = new Vector3(0, 1, 0).cross(e.dir).normalize();
+  return e.from.clone().addScaledVector(e.dir, along).addScaledVector(side, out);
+}
+
+test('a comet comes from out of the dark, 230 ahead of you 8 s on at 80 a second, you never in its trail as it shows, in 200 sectors', () => {
+  let ahead = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const sim = comet(seed), e = sim.space, at = sim.player.flight.position;
+    assert.equal(e.phase, 'warn');
+    assert.equal(e.kind, 'comet');
+    assert.equal(freeAt(e, at), false);
+    const by = e.from.clone().addScaledVector(e.rock.velocity, COMET.warn);
+    assert.ok(Math.abs(by.distanceTo(at) - COMET.beside) < 1e-6, `seed ${seed}: ${by.distanceTo(at)} off`);
+    if (sideWord(sim.player.flight, by) === 'ahead') ahead++;
+    assert.ok(Math.abs(by.sub(at).dot(e.dir)) < 1e-6, 'its nearest');
+    assert.ok(Math.abs(e.rock.velocity.length() - COMET.speed) < 1e-9);
+  }
+  assert.ok(ahead >= 180, `ahead of you in ${ahead} of 200`);
+});
+
+test('it is laid clear of planets, the star\'s heat and derelict hulks, all the way it goes', () => {
+  let hulks = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const sim = comet(seed), e = sim.space;
+    for (let i = 0; e.phase !== 'over'; i++) {
+      assert.ok(i < 80 / DT, 'it never leaves');
+      if (i % 30 === 0) {
+        for (const b of sim.bodies) assert.ok(offCourse(e, b.pos) > b.harm + COMET.far, `seed ${seed}: ${b.kind}`);
+        for (const h of sim.hulks) assert.ok(h.pos.distanceTo(e.from) > h.radius + COMET.radius, `seed ${seed}: a hulk`);
+      }
+      e.t += DT;
+      e.from.addScaledVector(e.rock.velocity, DT);
+      if (e.from.dot(e.dir) < -(sim.plan.arena + COMET.tail)) e.phase = 'over';
+    }
+    hulks += sim.hulks.length;
+  }
+  assert.ok(hulks > 0);
+});
+
+test('it is there once it is beside you, crosses in under a minute, and is gone with the last of its trail', () => {
+  const sim = comet(1), e = sim.space, near = [];
+  sim.invincible = true;
+  held(sim, COMET.warn - 0.1);
+  assert.equal(e.phase, 'warn');
+  held(sim, 0.2);
+  assert.equal(e.phase, 'on');
+  let t = COMET.warn;
+  for (; e.phase === 'on' && t < 70; t += 1) held(sim, 1);
+  assert.equal(e.phase, 'over');
+  assert.ok(t > 40 && t < 60, `${t} s`);
+  assert.ok(inTrail(e, COMET.tail).length() >= sim.plan.arena - 2);
+  held(sim, DT);
+  sim.obstacleGrid.query(e.from, 1, near);
+  assert.equal(near.includes(e.rock), false);
+  assert.equal(freeAt(e, inTrail(e, 300)), false);
+});
+
+test('in its trail your gauge fills while you boost, and at once when you stop; beside it, it drains', () => {
+  for (const [out, inside] of [[-5, true], [5, false]]) {
+    const sim = comet(2), e = sim.space, f = sim.player.flight, rate = sim.playerParams;
+    sim.invincible = true;
+    f.boost = 40;
+    const at = () => inTrail(e, 500, halfWidth(e, 500 / e.length) + out);
+    held(sim, 1, at, { boost: true });
+    assert.equal(f.boosting, true);
+    const gained = f.boost - 40;
+    assert.ok(Math.abs(gained - (inside ? rate.boostRefill : -rate.boostDrain)) < 2, `${gained} in a second, ${out} off its edge`);
+    const was = f.boost;
+    held(sim, 0.5, at);
+    assert.equal(f.boost > was + 5, inside, 'no wait to fill in it');
+  }
+});
+
+test('a raider fills in it as you do', () => {
+  const sim = comet(2), e = sim.space, raider = sim.spawnEnemy('dart', inTrail(e, 600));
+  raider.arrival = 0;
+  raider.flight.boost = 10;
+  raider.flight.boosting = true;
+  const was = raider.flight.boost;
+  raider.flight.position.copy(inTrail(e, 600));
+  sim.step(DT, controls(sim));
+  assert.ok(raider.flight.boost > was - raider.params.boostDrain * DT, `${raider.flight.boost}`);
+});
+
+test('everyone steers round its lump', () => {
+  for (const role of ['dart', 'frigate']) {
+    const sim = comet(1), e = sim.space, push = new Vector3(), s = sim.spawnEnemy(role, new Vector3());
+    s.arrival = 0;
+    sim.bodies.length = 0;
+    sim.asteroids.forEach((a) => { a.alive = false; });
+    held(sim, DT); // the lump in its place among the rocks
+    s.flight.position.copy(e.from).addScaledVector(e.dir, -COMET.radius - 70).add(new Vector3(0, 5, 0));
+    s.flight.velocity.set(0, 0, 0).addScaledVector(e.dir, 40); // head on, and a little over its middle
+    assert.ok(avoidance(s, sim, push).y > 0.2, `${role} pushed ${push.toArray()}`);
+    s.flight.position.y += 300;
+    assert.equal(avoidance(s, sim, push).length(), 0);
+  }
+});
+
+test('its lump is a rock: it breaks the rocks it meets, stops shots, and flown into it hurts by how fast you close', () => {
+  const sim = comet(1), e = sim.space, p = sim.player;
+  sim.invincible = false;
+  const rock = sim.asteroids.find((a) => a.alive && a.radius > 6);
+  rock.pos.copy(e.from).addScaledVector(e.dir, -60);
+  held(sim, 1);
+  assert.equal(rock.alive && rock.pos.distanceTo(e.from) < 60, false, 'ploughed through');
+  const bolt = sim.projectiles.spawn({ pos: e.from.clone().addScaledVector(e.dir, -100), vel: e.dir.clone().multiplyScalar(400), damage: 1, owner: 'player', life: 1, radius: 0.6 });
+  const hits = held(sim, 0.3).filter((x) => x.type === 'hit');
+  assert.ok(hits.some((h) => h.pos.distanceTo(e.from) < COMET.radius + 40), 'a shot stops on it');
+  assert.equal(bolt?.active ?? false, false);
+  /** What a ship at `v` along the comet's way loses as the lump runs into it from behind. */
+  const struck = (v) => {
+    p.dmg.shield = p.dmg.shieldMax;
+    p.flight.position.copy(e.from).addScaledVector(e.dir, -(COMET.radius + 1));
+    p.flight.velocity.copy(e.dir).multiplyScalar(-v);
+    p.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), e.dir.clone().negate());
+    held(sim, 0.1);
+    return p.dmg.shieldMax - p.dmg.shield;
+  };
+  const still = struck(10), along = struck(COMET.speed - 5);
+  assert.ok(still > 20, `standing in its way: ${still}`);
+  assert.ok(along <= 5, `keeping pace: ${along}`);
+});
+
+test('its line, once, names the side it passes on; it never burns, and a flare never frees', () => {
+  const sim = sector(1, { environment: 'belt' });
+  sim.space = null;
+  sim.callSpaceEvent();
+  assert.deepEqual(line(sim.drainEvents()).map((l) => l.text), ['Comet passing, ahead. Boost is free in its trail.']);
+  assert.equal(line(held(sim, 3)).length, 0);
+  assert.equal(burnsAt(sim.space, inTrail(sim.space, 300)), false);
+  const flare = burning(foretold());
+  assert.equal(freeAt(flare.space, onCourse(flare, alongOf(flare), 0)), false);
+});
+
+test('with something in its way ahead of you it passes at a slant, else farther round you; with no room at all it does not come', () => {
+  const round = (hulls) => {
+    const s = alone({ hulls });
+    Object.assign(s.sim, { plan: { arena: 1600 }, space: spaceEvent({ kind: 'comet', wave: 1, hand: 1, climb: 0 }) });
+    s.run(6.1);
+    return s;
+  };
+  const words = (s) => s.said[0]?.match(/passing, (.+)\./)[1].split('.')[0];
+  const free = round([]);
+  assert.equal(words(free), 'ahead');
+  assert.ok(Math.abs(free.sim.space.dir.y) < 1e-9, 'level');
+  const slanted = round([{ pos: new Vector3(600, 0, -230), radius: 30 }]);
+  assert.equal(words(slanted), 'ahead');
+  assert.ok(Math.abs(slanted.sim.space.dir.y) > 0.2);
+  assert.equal(words(round([{ pos: new Vector3(0, 0, -260), radius: 200 }])), 'left side');
+  assert.equal(round([{ pos: new Vector3(0, 0, -230), radius: 460 }]).said.length, 0);
+});
+
+test('a pilot who fights on is over a second in its trail, over 24 seeds, and one who rides it boosts for nothing for most of its crossing', () => {
+  const seconds = { on: [], ride: [] };
+  for (const style of Object.keys(seconds)) for (let seed = 1, met = 0; met < (style === 'on' ? 24 : 6); seed++) {
+    const hands = seed % 2 ? 'average' : 'good', sim = stage({ seed, number: 4 + (seed % 3) * 4, hands, environment: ICE[seed % 3] });
+    if (!sim.space) continue;
+    met++;
+    sim.space.wave = 0; // in its first wave, to be done sooner
+    const r = fly(sim, pilot(style, hands, seed), { eventOnly: true });
+    seconds[style].push(style === 'on' ? r.inside : r.free);
+  }
+  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  assert.ok(mean(seconds.on) > 1, `${mean(seconds.on).toFixed(1)} s in it, fighting on`);
+  assert.ok(mean(seconds.ride) > 20, `${mean(seconds.ride).toFixed(1)} s of free boost riding it`);
 });

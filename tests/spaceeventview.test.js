@@ -1,9 +1,11 @@
-// How a solar flare is drawn (src/render/spaceevents.js): when anything is, and what tells you that you are in it.
+// How a space event is drawn (src/render/spaceevents.js): when anything is, what tells you that you are in a flare, and
+// a comet where it has got to.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Vector3 } from 'three';
 import { createSpaceEvents } from '../src/render/spaceevents.js';
-import { FLARE } from '../src/sim/spaceevents.js';
+import { FIXED_DT } from '../src/platform/loop.js';
+import { COMET, FLARE } from '../src/sim/spaceevents.js';
 
 const pen = new Proxy({}, { get: (_, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
 globalThis.document ??= { createElement: () => ({ getContext: () => pen }) };
@@ -61,4 +63,40 @@ test('a raider and a wingman in it trail flame; one beside it, a mounted part an
   sim.enemies.push(ship(FLARE.radius + 1), { ...ship(0), mount: {} }, { ...ship(0), alive: false });
   view.update(1, 'high');
   assert.equal(flames().length, two);
+});
+
+/** A comet flying along -x from the origin, its trail behind it, and its lump as drawn. */
+function comet(phase, t) {
+  const rock = { velocity: new Vector3(-COMET.speed, 0, 0), alive: true }, space = { kind: 'comet', phase, t, from: new Vector3(), dir: new Vector3(1, 0, 0), length: COMET.tail, rock };
+  const s = scene(space), group = s.root.getObjectByName('comet');
+  return { ...s, group, lump: group.getObjectByName('lump') };
+}
+
+test('a comet is drawn once, dark, as the sector is made ready, comes up out of the dark, and is gone when it is over', () => {
+  const { sim, view, group, lump } = comet('idle', 0);
+  view.update(0, 'high');
+  assert.equal(group.visible, true, 'compiled before it comes');
+  assert.equal(lump.material.opacity, 0);
+  view.update(0.1, 'high');
+  assert.equal(group.visible, false);
+  Object.assign(sim.space, { phase: 'warn', t: 0.5 });
+  view.update(1, 'high');
+  const dim = lump.material.opacity;
+  assert.ok(group.visible && dim > 0 && dim < 0.5, `${dim}`);
+  sim.space.t = 7;
+  view.update(2, 'low');
+  assert.equal(lump.material.opacity, 1);
+  sim.space.phase = 'over';
+  view.update(3, 'high');
+  assert.equal(group.visible, false);
+});
+
+test('its lump is drawn between the steps of the sim, not in jumps', () => {
+  const { view, lump } = comet('on', 1), step = COMET.speed * FIXED_DT;
+  for (const alpha of [0, 0.5, 1]) {
+    view.update(0, 'high', alpha);
+    assert.ok(Math.abs(lump.position.x - step * (1 - alpha)) < 1e-9, `${alpha}: ${lump.position.x}`);
+  }
+  view.update(0, 'high'); // a frame again as it stood
+  assert.equal(lump.position.x, 0);
 });

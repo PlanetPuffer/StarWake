@@ -9,7 +9,7 @@
 // The world draws whether its sector has one from a stream of its own and steps it; `sim.space` is what stands, read by
 // the steering (ai.js), the view (render/spaceevents.js), the radar and the sound.
 import { Quaternion, Vector3 } from 'three';
-import { forwardOf } from './flight.js';
+import { forwardOf, upOf } from './flight.js';
 
 export const FLARE = Object.freeze({
   warn: 8,       // seconds its course shows, faint, before it lights
@@ -40,7 +40,8 @@ const INTO = 6;       // seconds into its wave it comes
 const AGAIN = 1;      // seconds before it looks for a course again, with none to be had
 const CLEAR_OF_HULL = 40; // its edge stays this far off a capital ship
 const REACH_PAST = 300;   // with a planet in its way it must still run this far on past you
-const COURSES = 12;       // the ways a comet may cross ahead of you that are tried for room, and as many behind you
+const ROUND = [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1]; // where round you a comet may pass, tried in turn for room: half turns from ahead, to the left first…
+const SLANTS = 12;        // …each at this many slants
 const CLIMB = 0.2;        // how far off level it would rather cross, either way (radians)
 
 const _up = new Vector3(0, 1, 0);
@@ -135,18 +136,19 @@ export function createSpaceEvents({ sim, star, bodies, solids, burn, rocks, plou
 
   /**
    * Lay comet `e` across your nose, COMET.beside ahead of `at`, where you see it and may fly into its trail; with
-   * something in its way there, slanted another way, else behind you. False with no room for it.
+   * something in its way there it passes at another slant, else farther round you. False with no room for it.
    */
   function layComet(e, at) {
-    const { arena } = sim.plan, past = arena + COMET.tail; // its trail's end leaves the arena with its lump this far on
-    const ahead = forwardOf(sim.player.flight.quaternion, new Vector3()), side = new Vector3().crossVectors(ahead, _up), by = new Vector3();
-    if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
-    side.normalize();
-    const over = new Vector3().crossVectors(side, ahead);
+    const { quaternion } = sim.player.flight, past = sim.plan.arena + COMET.tail; // its trail's end leaves the arena with its lump this far on
+    const up = upOf(quaternion, new Vector3()), toward = new Vector3(), side = new Vector3(), over = new Vector3(), by = new Vector3();
     e.length = COMET.tail;
-    for (let k = 0; k < 2 * COURSES; k++) {
-      const slant = e.climb + ((k % COURSES) * Math.PI) / COURSES;
-      by.copy(at).addScaledVector(ahead, k < COURSES ? COMET.beside : -COMET.beside);
+    for (let k = 0; k < ROUND.length * SLANTS; k++) {
+      forwardOf(quaternion, toward).applyAxisAngle(up, ROUND[Math.floor(k / SLANTS)] * Math.PI);
+      side.crossVectors(toward, _up);
+      if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+      over.crossVectors(side.normalize(), toward);
+      by.copy(at).addScaledVector(toward, COMET.beside);
+      const slant = e.climb + ((k % SLANTS) * Math.PI) / SLANTS;
       e.dir.copy(side).multiplyScalar(-e.hand * Math.cos(slant)).addScaledVector(over, -Math.sin(slant)); // against the way it flies
       const start = by.dot(e.dir) + COMET.warn * COMET.speed;
       e.from.copy(by).addScaledVector(e.dir, -past - by.dot(e.dir)); // looked over from its last place back to its trail's end as it shows

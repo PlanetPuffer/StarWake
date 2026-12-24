@@ -4614,7 +4614,7 @@ export const SCENARIOS = {
       { call: JUMP(Math.max(sector, 6), JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedFor('belt', seed ?? 5) }), `starwake.sim.phase !== 'cleared'`) },
       { settle: 7 },
       { key: 'Tab+KeyP' },
-      { call: `starwake.sim.space?.kind === 'comet' || 'FAIL: no comet'` },
+      { call: `(starwake.sim.invincible = true, starwake.sim.space?.kind === 'comet' || 'FAIL: no comet')` },
       { call: BY_COMET([-560, 330, 60], [0, 0, 0], 4) }, { shot: 'coming' },
       { call: BY_COMET([-60, 190, 40], [40, 0, 0], 5) }, { shot: 'lump' },
       { call: BY_COMET([600, 420, 60], [300, 0, 0], 2) }, { shot: 'beside' },

@@ -19,7 +19,7 @@ import { glowTexture } from './textures.js';
 /** How each one's gas and streaks are drawn: its dark and its light, how thick it is and how much it hides, the streaks' light, length, width and number. */
 const LOOKS = {
   flare: { dim: [0.75, 0.15, 0.015], lit: [1.0, 0.5, 0.13], thick: 0.0105, haze: 0.75, taper: 90, spark: [1.0, 0.68, 0.34], span: 1800, long: 60, wide: 0.7, streaks: { high: 1100, low: 400 } },
-  comet: { dim: [0.07, 0.16, 0.22], lit: [0.4, 0.6, 0.7], thick: 0.0065, haze: 0.5, taper: 500, spark: [0.6, 0.76, 0.85], span: 1100, long: 34, wide: 0.45, streaks: { high: 800, low: 300 } },
+  comet: { dim: [0.07, 0.16, 0.22], lit: [0.4, 0.6, 0.7], thick: 0.0065, haze: 0.5, taper: 500, spark: [0.6, 0.76, 0.85], span: 1100, long: 34, wide: 0.45, streaks: { high: 800, low: 200 } },
 };
 const TRAIL_RUN = 190;     // units a second the comet's trail streams back from it
 const GLOW = 7;            // the glow round the lump, of its radius
@@ -268,7 +268,7 @@ function createFlare(sim, root, poseOf) {
 
 /** The comet's lump, about 1 in radius: craggy, its ice white where it is bare and dark where dust lies on it. */
 function lumpGeometry(seed) {
-  const g = mergeVertices(new THREE.IcosahedronGeometry(1, 22).deleteAttribute('uv').deleteAttribute('normal')), noise = createNoise3D(createRng(seed)), pos = g.attributes.position;
+  const g = mergeVertices(new THREE.IcosahedronGeometry(1, 16).deleteAttribute('uv').deleteAttribute('normal')), noise = createNoise3D(createRng(seed)), pos = g.attributes.position;
   const colors = new Float32Array(pos.count * 3), v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
     const { x, y, z } = v.fromBufferAttribute(pos, i).normalize();
