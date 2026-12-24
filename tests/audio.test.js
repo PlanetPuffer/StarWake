@@ -191,6 +191,7 @@ test('every weapon, hit, blast and passage has a sound of its own', () => {
     flesh: () => audio.arrival('small', 'bloom'), ally: () => audio.arrival('ally', 'compact'), cap: () => audio.arrival('capital', 'hegemony'), away: () => audio.departure('ship'), heatRoar: () => audio.heatRoar(),
     flares: () => audio.flares(), breach: () => audio.breach(), lockWarn: () => audio.lockWarn(0),
     spores: () => audio.spores(), arcLeap: () => audio.arcLeap(), ricochet: () => audio.ricochet(),
+    closeCall: () => audio.closeCall({ near: 1, side: 1, level: 1 }),
   };
   const prints = {};
   for (const [name, play] of Object.entries(sounds)) {
