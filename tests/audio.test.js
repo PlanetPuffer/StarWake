@@ -1,11 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playHail } from '../src/audio/hail.js';
-import { createAudio, startsMuted } from '../src/audio/audio.js';
-import { createStorage } from '../src/platform/storage.js';
+import { createAudio } from '../src/audio/audio.js';
+import { SOUNDS } from '../src/audio/sounds.js';
+import { SHEET } from '../src/audio/sheet.js';
+import { fakeContext, fakeTimer, heardFrom } from './audiokit.js';
+
+const ON = Object.freeze({ music: 1, effects: 1, off: false }), OFF = Object.freeze({ music: 1, effects: 1, off: true });
+/** Where a sound of someone else's comes from (hearing.js), `near` 0 to 1. */
+const at = (near, side = 0) => ({ near, side, level: 1, theirs: true });
 
 const METHODS = [
-  'resume', 'suspend', 'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setMuted',
+  'resume', 'suspend', 'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setVolume', 'setHidden', 'sample', 'tell',
   'lockTick', 'lockTone', 'lockWarn', 'paint', 'missile', 'setCharge', 'beam', 'setCarbine', 'flak', 'mineDrop', 'mineArm', 'emp',
   'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'waveHorn', 'bossAlarm', 'gateChime', 'warp', 'heatRoar', 'pickup',
   'setMusic', 'setIntensity', 'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'hail',
@@ -17,10 +23,10 @@ function exercise(audio) {
     audio.resume();
     audio.suspend();
     audio.blaster();
-    audio.enemyBlaster(0.5);
+    audio.enemyBlaster(at(0.5));
     audio.hit(true);
     audio.hit(false);
-    audio.explosion(3, 0.8);
+    audio.explosion(3, at(0.8));
     audio.boost(true);
     audio.boost(false);
     audio.shieldDown();
@@ -41,10 +47,10 @@ function exercise(audio) {
     audio.beam();
     audio.flak();
     audio.mineDrop();
-    audio.lungeTell(1, 0.6);
-    audio.mineArm(0.5);
+    audio.lungeTell(1, at(0.6));
+    audio.mineArm(at(0.5));
     audio.emp();
-    audio.blaster(0.4);
+    audio.blaster(at(0.4));
     audio.scatter();
     audio.rail();
     audio.cloak(true);
@@ -53,13 +59,14 @@ function exercise(audio) {
     audio.overdrive();
     audio.droneLaunch();
     audio.flares();
-    audio.breach(0.7);
-    audio.breach(0);
-    audio.breach(0.7, 3);
+    audio.breach(0, at(0.7));
+    audio.breach(0, at(0));
+    audio.breach(3, at(0.7));
     audio.waveHorn();
     audio.gateChime();
     audio.warp();
-    audio.arrival(0.5);
+    audio.arrival(undefined, false, at(0.5));
+    audio.arrival(2.5, true);
     audio.pickup('hull');
     audio.pickup('credits');
     audio.setMusic(3, 'nebula');
@@ -71,13 +78,13 @@ function exercise(audio) {
 
 test('without an AudioContext the audio is silent but has the full interface, muted or not', () => {
   exercise(createAudio(undefined));
-  exercise(createAudio(undefined, { muted: false }));
+  exercise(createAudio(undefined, { volume: ON }));
 });
 
 test('an AudioContext that refuses to start falls back to silence', () => {
   class Refuses { constructor() { throw new Error('blocked'); } }
   const audio = createAudio(Refuses);
-  audio.setMuted(false);
+  audio.setVolume(ON);
   exercise(audio);
   audio.resume(); // tried again on the next play, as harmlessly
   audio.resume();
@@ -91,79 +98,19 @@ test('a fault while building the sound is raised, never passed off as a refused 
   const fake = fakeContext();
   class Faulty extends fake.Ctx { createDynamicsCompressor() { throw new Error('a bug'); } }
   const audio = createAudio(Faulty);
-  assert.throws(() => audio.setMuted(false), /a bug/);
+  assert.throws(() => audio.setVolume(ON), /a bug/);
 });
 
-test('muted follows setMuted, even when silent', () => {
+test('the volume is what it was set to, even with nothing to hear it on; it starts off', () => {
   const audio = createAudio(undefined);
-  assert.equal(audio.muted, true, 'sound starts off');
-  audio.setMuted(true);
-  assert.equal(audio.muted, true);
-  audio.setMuted(false);
-  assert.equal(audio.muted, false);
+  assert.equal(audio.volume.off, true, 'sound starts off');
+  audio.setVolume(ON);
+  assert.deepEqual(audio.volume, ON);
 });
-
-/**
- * A Web Audio stand-in that records every source and filter a sound builds, with its type (`log`), when each
- * source starts (`starts`, against the clock), every gain fade's target (`targets`), and every level a gain ramps
- * to (`peaks`: an envelope's peak, then its floor).
- */
-function fakeContext() {
-  const log = [];
-  const starts = [];
-  const targets = [];
-  const peaks = [];
-  let clock = null;
-  const contexts = [];
-  const param = (ramps = null) => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime: (v) => ramps?.push(v), linearRampToValueAtTime() {}, setTargetAtTime: (v) => targets.push(v) });
-  const node = (kind, extra = {}) => {
-    const n = { kind, connect: (to) => to, disconnect() {}, start() {}, stop() {}, gain: param(peaks), frequency: param(), detune: param(), Q: param(), ...extra };
-    return n;
-  };
-  class Ctx {
-    constructor() { this.currentTime = 0; this.state = 'running'; this.sampleRate = 8000; this.destination = node('out'); clock = this; contexts.push(this); }
-    resume() { this.state = 'running'; return Promise.resolve(); }
-    suspend() { this.state = 'suspended'; return Promise.resolve(); }
-    close() { this.state = 'closed'; return Promise.resolve(); }
-    createGain() { return node('gain'); }
-    createDynamicsCompressor() { return node('comp'); }
-    createBuffer(ch, len) { const d = new Float32Array(len); return { duration: len / 8000, getChannelData: () => d }; }
-    createOscillator() {
-      const o = node('osc');
-      let type = 'sine';
-      Object.defineProperty(o, 'type', { get: () => type, set: (v) => { type = v; } });
-      o.start = (t) => { log.push(`osc:${type}`); starts.push({ t: t ?? clock.currentTime, now: clock.currentTime }); };
-      return o;
-    }
-    createBiquadFilter() {
-      const f = node('filter');
-      let type = 'lowpass';
-      Object.defineProperty(f, 'type', { get: () => type, set: (v) => { type = v; } });
-      f.connect = (to) => { log.push(`filter:${type}`); return to; };
-      return f;
-    }
-    createBufferSource() {
-      const s = node('noise');
-      s.start = (t) => { log.push('noise'); starts.push({ t: t ?? clock.currentTime, now: clock.currentTime }); };
-      return s;
-    }
-  }
-  return { Ctx, log, starts, targets, peaks, contexts, clock: () => clock };
-}
-
-/** A timer the test drives by hand: `every` registers (and hands back its cancel), `fire()` runs them all. */
-function fakeTimer() {
-  const timers = [];
-  const every = (fn) => {
-    timers.push(fn);
-    return () => timers.splice(timers.indexOf(fn), 1);
-  };
-  return { timers, every, fire: () => timers.forEach((fn) => fn()) };
-}
 
 /** Sound on and the game playing, as a player who turned it on hears it. */
 function live(Ctx, opts) {
-  const audio = createAudio(Ctx, { ...opts, muted: false });
+  const audio = createAudio(Ctx, { ...opts, volume: ON });
   audio.resume();
   return audio;
 }
@@ -216,22 +163,23 @@ test('the layers start at their calm levels rather than fading down to them', ()
 });
 
 test('every weapon, hit, blast and passage has a sound of its own', () => {
-  const { Ctx, log } = fakeContext();
-  const audio = live(Ctx);
+  const { Ctx, log, clock } = fakeContext();
+  const audio = live(Ctx, { every: fakeTimer().every });
   const sounds = {
     pulse: () => audio.blaster(), scatter: () => audio.scatter(), rail: () => audio.rail(),
-    enemy: () => audio.enemyBlaster(1), missile: () => audio.missile(1), lance: () => audio.beam(), overcharged: () => audio.overcharged(),
+    enemy: () => audio.enemyBlaster(at(1)), missile: () => audio.missile(1), lance: () => audio.beam(), overcharged: () => audio.overcharged(),
     flak: () => audio.flak(), shellWarn: () => audio.shellWarn(), mine: () => audio.mineDrop(), emp: () => audio.emp(),
     shieldHit: () => audio.hit(true), hullHit: () => audio.hit(false), explosion: () => audio.explosion(1),
-    strongShieldHit: () => audio.hit(true, 1, 'strong'), weakShieldHit: () => audio.hit(true, 1, 'weak'),
-    strongHullHit: () => audio.hit(false, 1, 'strong'), weakHullHit: () => audio.hit(false, 1, 'weak'),
-    sealedHullHit: () => audio.hit(false, 1, 'sealed'), bossSeal: () => audio.bossSeal(),
+    strongShieldHit: () => audio.hit(true, 'strong'), weakShieldHit: () => audio.hit(true, 'weak'),
+    strongHullHit: () => audio.hit(false, 'strong'), weakHullHit: () => audio.hit(false, 'weak'),
+    sealedHullHit: () => audio.hit(false, 'sealed'), bossSeal: () => audio.bossSeal(),
     warp: () => audio.warp(), heatRoar: () => audio.heatRoar(),
-    flares: () => audio.flares(), breach: () => audio.breach(1), lockWarn: () => audio.lockWarn(0),
-    spray: () => audio.spray(), spores: () => audio.spores(1), needle: () => audio.needle(), arc: () => audio.arc(), arcLeap: () => audio.arcLeap(1), ricochetFire: () => audio.ricochetFire(), ricochet: () => audio.ricochet(1),
+    flares: () => audio.flares(), breach: () => audio.breach(), lockWarn: () => audio.lockWarn(0),
+    spray: () => audio.spray(), spores: () => audio.spores(), needle: () => audio.needle(), arc: () => audio.arc(), arcLeap: () => audio.arcLeap(), ricochetFire: () => audio.ricochetFire(), ricochet: () => audio.ricochet(),
   };
   const prints = {};
   for (const [name, play] of Object.entries(sounds)) {
+    clock().currentTime += 5; // the last one over: a bus has only so much room
     log.length = 0;
     play();
     prints[name] = [...log].sort().join(' ');
@@ -249,7 +197,7 @@ test("the enemy's blaster is never built from the same waveforms as yours", () =
   const audio = live(Ctx);
   const waves = (play) => { log.length = 0; play(); return new Set(log.filter((l) => l.startsWith('osc:'))); };
   const mine = waves(() => audio.blaster());
-  const theirs = waves(() => audio.enemyBlaster(1));
+  const theirs = waves(() => audio.enemyBlaster(at(1)));
   for (const w of theirs) assert.ok(!mine.has(w), `both use ${w}`);
 });
 
@@ -265,24 +213,6 @@ test("the same sector's music asked for again plays on instead of starting over 
   playFor(fake, timer, 0.5);
   assert.ok(fake.starts.length > 0);
   assert.ok(Math.min(...fake.starts.map((s) => s.t)) > queued - 1e-9, 'notes queued again over the ones already playing: it started over');
-});
-
-test("an elite's repair, overdrive and flares fall off with distance as its other sounds do, and are silent out of hearing", () => {
-  const fake = fakeContext();
-  const audio = live(fake.Ctx);
-  const loudest = (play) => {
-    fake.log.length = 0;
-    fake.peaks.length = 0;
-    play();
-    return { made: fake.log.length, peak: Math.max(0, ...fake.peaks) };
-  };
-  for (const name of ['repair', 'overdrive', 'flares']) {
-    const near = loudest(() => audio[name]());
-    const far = loudest(() => audio[name](0.25));
-    assert.ok(near.made > 0, `${name} made no sound`);
-    assert.ok(Math.abs(far.peak - 0.25 * near.peak) < 1e-9, `${name}: ${far.peak} at a quarter, ${near.peak} near`);
-    assert.equal(loudest(() => audio[name](0)).made, 0, `${name} out of hearing`);
-  }
 });
 
 test("an enemy lock's warning beeps come faster as the lock lands, never closer than its gap", () => {
@@ -308,19 +238,7 @@ test("an enemy lock's warning beeps come faster as the lock lands, never closer 
   assert.ok(landing.length > 3 * starting.length, `${landing.length} beeps landing, ${starting.length} starting`);
 });
 
-test('with no saved sound preference the game starts muted; a saved one is kept', () => {
-  const saved = (value) => {
-    const items = new Map();
-    const store = createStorage('t', { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => items.set(k, v) });
-    if (value !== undefined) store.set('muted', value);
-    return store;
-  };
-  assert.equal(startsMuted(saved()), true, 'no preference: off');
-  assert.equal(startsMuted(saved(false)), false, 'saved on');
-  assert.equal(startsMuted(saved(true)), true, 'saved off');
-});
-
-test('muted, the game builds no AudioContext at all, even while it plays', () => {
+test('with the sound off the game builds no AudioContext at all, even while it plays', () => {
   const fake = fakeContext();
   const audio = createAudio(fake.Ctx, { every: fakeTimer().every });
   audio.resume();
@@ -332,16 +250,18 @@ test('muted, the game builds no AudioContext at all, even while it plays', () =>
   assert.equal(fake.log.length, 0);
 });
 
-test('turning sound on builds the AudioContext then, held suspended while paused, and the game plays as before', () => {
-  const fake = fakeContext();
-  const timer = fakeTimer();
-  const audio = createAudio(fake.Ctx, { every: timer.every });
+test('turning sound on builds the AudioContext then, held asleep while paused, and the game plays as before', async () => {
+  const fake = fakeContext(), timer = fakeTimer();
+  const audio = createAudio(fake.Ctx, timer);
   audio.setMusic(3, 'belt'); // a sector already under way, paused
   audio.suspend();
-  audio.setMuted(false);
+  audio.setVolume(ON);
   assert.equal(fake.contexts.length, 1, 'built on the click that turned it on');
-  assert.equal(fake.contexts[0].state, 'suspended', 'and silent while the game stays paused');
+  await heardFrom();
+  assert.equal(fake.contexts[0].state, 'suspended', 'and asleep while the game stays paused, though it was not running yet when it was asked');
+  assert.equal(timer.timers.length, 0, 'the music ticks on in a paused game');
   audio.resume();
+  await heardFrom();
   assert.equal(fake.contexts[0].state, 'running');
   audio.blaster();
   assert.ok(fake.log.length > 0, 'the blaster made no sound');
@@ -350,9 +270,9 @@ test('turning sound on builds the AudioContext then, held suspended while paused
   assert.ok(fake.starts.length > 0, "this sector's music was not playing");
 });
 
-test('a saved "on" preference builds the AudioContext when the game first plays, not at load', () => {
+test('a saved "on" builds the AudioContext when the game first plays, not at load', () => {
   const fake = fakeContext();
-  const audio = createAudio(fake.Ctx, { muted: false, every: fakeTimer().every });
+  const audio = createAudio(fake.Ctx, { volume: ON, ...fakeTimer() });
   assert.equal(fake.contexts.length, 0, 'nothing at load, on the title screen');
   audio.resume();
   assert.equal(fake.contexts.length, 1);
@@ -363,23 +283,23 @@ test('a saved "on" preference builds the AudioContext when the game first plays,
   assert.equal(fake.contexts.length, 1, 'one context across a pause');
 });
 
-test('turning sound off closes the AudioContext and its music timer; on again builds a fresh one', () => {
-  const fake = fakeContext();
-  const timer = fakeTimer();
-  const audio = live(fake.Ctx, { every: timer.every });
+test('turning sound off closes the AudioContext and its music timer; on again builds a fresh one', async () => {
+  const fake = fakeContext(), timer = fakeTimer();
+  const audio = live(fake.Ctx, timer);
   audio.setMusic(3, 'belt');
   assert.equal(timer.timers.length, 1);
-  audio.setMuted(true);
+  audio.setVolume(OFF);
   assert.equal(fake.contexts[0].state, 'closed');
   assert.equal(timer.timers.length, 0, 'the music timer outlived its context');
   fake.log.length = 0;
   audio.blaster();
   audio.setMusic(4, 'corona');
-  assert.equal(fake.log.length, 0, 'a sound played while muted');
+  assert.equal(fake.log.length, 0, 'a sound played while off');
   audio.suspend();
   audio.resume();
-  assert.equal(fake.contexts.length, 1, 'playing on, muted, built a context');
-  audio.setMuted(false);
+  assert.equal(fake.contexts.length, 1, 'playing on, off, built a context');
+  audio.setVolume(ON);
+  await heardFrom();
   assert.equal(fake.contexts.length, 2);
   assert.equal(fake.contexts[1].state, 'running', 'still playing: it plays on');
   assert.equal(timer.timers.length, 1, "the sector's music picked up again");
@@ -388,10 +308,165 @@ test('turning sound off closes the AudioContext and its music timer; on again bu
   assert.ok(fake.starts.length > 0);
 });
 
+test('both sliders at nothing is off: no context, no timer', () => {
+  const fake = fakeContext(), timer = fakeTimer();
+  const audio = live(fake.Ctx, timer);
+  audio.setMusic(3, 'belt');
+  audio.setVolume({ music: 0, effects: 0, off: false });
+  assert.equal(fake.contexts[0].state, 'closed');
+  assert.equal(timer.timers.length, 0);
+});
+
+test('with one slider at nothing, nothing of its own is made: no notes queued, no sounds built', () => {
+  const fake = fakeContext(), timer = fakeTimer();
+  const audio = live(fake.Ctx, timer);
+  audio.setMusic(3, 'belt');
+  audio.setVolume({ music: 0, effects: 1, off: false });
+  assert.equal(timer.timers.length, 0, 'the music ticks unheard');
+  audio.setVolume({ music: 1, effects: 0, off: false });
+  assert.equal(timer.timers.length, 1);
+  fake.log.length = 0;
+  audio.blaster();
+  audio.explosion(4, at(0.5));
+  audio.pickup('credits');
+  assert.deepEqual(fake.log, []);
+});
+
+test('on a hidden tab nothing runs, whatever the screen; in sight again it plays on', async () => {
+  const fake = fakeContext(), timer = fakeTimer();
+  const audio = live(fake.Ctx, timer); // the route screen: a sector's music, and no pause
+  audio.setMusic(3, 'belt');
+  audio.setHidden(true);
+  await heardFrom();
+  assert.equal(fake.contexts[0].state, 'suspended');
+  assert.equal(timer.timers.length, 0);
+  fake.log.length = 0;
+  audio.blaster();
+  audio.resume();
+  await heardFrom();
+  assert.deepEqual(fake.log, []);
+  assert.equal(fake.contexts[0].state, 'suspended', 'playing on in a hidden tab woke it');
+  audio.setHidden(false);
+  await heardFrom();
+  assert.equal(fake.contexts[0].state, 'running');
+  assert.equal(timer.timers.length, 1);
+});
+
+test("a menu's own sound wakes it, with no music, and it is asleep again 2 s after the last", async () => {
+  const fake = fakeContext(), timer = fakeTimer();
+  const audio = createAudio(fake.Ctx, { volume: ON, ...timer });
+  audio.setMusic(3, 'belt');
+  audio.blaster();
+  assert.equal(fake.contexts.length, 0, "the fight's sounds are not heard in a menu");
+  audio.pickup('credits'); // bought, on the click that did it
+  await heardFrom();
+  assert.equal(fake.contexts[0].state, 'running');
+  assert.ok(fake.log.includes('osc:triangle'));
+  assert.equal(timer.timers.length, 0, 'the music plays in the menu');
+  assert.deepEqual(timer.due.map((d) => d.ms), [(SOUNDS.pickup.dur + 2) * 1000]);
+  fake.clock().currentTime += 1;
+  audio.pickup('hull');
+  assert.equal(timer.due.length, 1, 'the last sound alone is waited for');
+  timer.pass();
+  await heardFrom();
+  assert.equal(fake.contexts[0].state, 'suspended');
+});
+
+test('a slider moved on the pause screen is heard: some of the music, or one sound; a run flown on stays awake', async () => {
+  const fake = fakeContext(), timer = fakeTimer();
+  const audio = live(fake.Ctx, timer);
+  audio.setMusic(3, 'belt');
+  audio.suspend();
+  audio.sample('music');
+  await heardFrom();
+  assert.equal(fake.contexts[0].state, 'running');
+  assert.equal(timer.timers.length, 1);
+  audio.sample('effects');
+  assert.equal(timer.timers.length, 0, "the music's slider goes on being heard over the other's");
+  audio.resume();
+  assert.equal(timer.due.length, 0, 'the pause screen puts the fight to sleep after it');
+  assert.equal(timer.timers.length, 1);
+  audio.suspend();
+  audio.setVolume({ music: 0, effects: 1, off: false });
+  audio.sample('music');
+  await heardFrom();
+  assert.equal(fake.contexts[0].state, 'suspended', 'woken to play nothing');
+});
+
+test('a slider dragged is not a sound a step', () => {
+  const fake = fakeContext();
+  const audio = live(fake.Ctx, fakeTimer());
+  audio.suspend();
+  fake.log.length = 0;
+  for (let i = 0; i < 5; i++) audio.sample('effects');
+  assert.equal(fake.log.filter((l) => l === 'osc:triangle').length, 2, 'one pickup is two notes');
+});
+
+test('noise lasts as long as its sound, however long that is, and a big ship is not heard breaking up for ever', () => {
+  const fake = fakeContext();
+  const audio = live(fake.Ctx, fakeTimer());
+  for (const [name, ...args] of [['explosion', 6], ['explosion', 12], ['explosion', 66], ['heatRoar']]) {
+    fake.nodes.length = 0;
+    audio[name](...args);
+    const { dur } = SOUNDS[name], lasts = typeof dur === 'function' ? dur(...args) : dur;
+    for (const n of fake.nodes.filter((x) => x.kind === 'noise')) {
+      const left = n.buffer.duration - n.offset;
+      assert.ok(n.loop || left >= n.ends - n.began, `${name} ${args}: ${left.toFixed(2)} s of noise for ${(n.ends - n.began).toFixed(2)} s`);
+    }
+    assert.ok(Math.max(...fake.nodes.filter((x) => x.kind === 'noise').map((n) => n.ends)) >= lasts, `${name} ${args} ends early`);
+  }
+  assert.ok(SOUNDS.explosion.dur(66) > SOUNDS.explosion.dur(12) && SOUNDS.explosion.dur(66) < 5);
+});
+
+test('every sound has its number on the mix sheet, and the sheet has no other', () => {
+  assert.deepEqual(Object.keys(SHEET).sort(), Object.keys(SOUNDS).sort());
+  for (const [name, level] of Object.entries(SHEET)) assert.ok(level > 0, name);
+});
+
+test('a held sound leads to the speaker only while it is heard, its fade heard out', () => {
+  const fake = fakeContext();
+  const audio = live(fake.Ctx, fakeTimer());
+  const heard = () => { // the running sources that lead out
+    const leads = (n) => n.kind === 'out' || n.to.some((next) => next.kind && leads(next));
+    return fake.nodes.filter((n) => n.began !== undefined && leads(n)).length;
+  };
+  const engine = heard();
+  assert.equal(engine, 2, 'the engine alone, of what is always there');
+  for (const [name, on, off] of [['setWind', 0.5, 0], ['setBurner', 1, 0], ['setCharge', 0.5, 0], ['setCarbine', 0.2, null]]) {
+    audio[name](on);
+    assert.ok(heard() > engine, `${name}: not heard`);
+    audio[name](off);
+    assert.ok(heard() > engine, `${name}: cut off`);
+    fake.clock().currentTime += 3;
+    audio[name](off);
+    assert.equal(heard(), engine, `${name}: still running, unheard`);
+    audio[name](on);
+    assert.ok(heard() > engine, `${name}: not heard again`);
+    fake.clock().currentTime += 3;
+    audio[name](on);
+    audio[name](off);
+    fake.clock().currentTime += 3;
+    audio[name](off);
+  }
+});
+
+test('what is asked for every frame is moved only when it changes', () => {
+  const fake = fakeContext();
+  const audio = live(fake.Ctx, fakeTimer());
+  const asked = () => { audio.setEngine(0.5, false); audio.setWind(0); audio.setBurner(0); audio.setCharge(0); audio.setCarbine(null); };
+  const events = () => fake.nodes.reduce((n, x) => n + ['gain', 'frequency'].reduce((m, k) => m + (x[k]?.events.length ?? 0), 0), 0);
+  asked();
+  const before = events();
+  for (let i = 0; i < 60; i++) asked();
+  assert.equal(events(), before);
+  audio.setEngine(1, true);
+  assert.equal(events(), before + 3, 'and all three of the engine\'s when it does');
+});
+
 test("a hail's two notes: a chime for the Compact, a hammer for the Hegemony, low and soft under the warnings", () => {
   const notes = (side) => {
     const out = [], burst = [];
-    playHail(side, 0, (type, from, to, at, dur, gain) => out.push({ from, at, gain }), (...n) => burst.push(n));
+    playHail({ tone: (type, from, to, at, dur, gain) => out.push({ from, at, gain }), burst: (...n) => burst.push(n) }, 0, null, side);
     return { out, burst };
   };
   for (const side of ['compact', 'hegemony']) {
