@@ -378,6 +378,19 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
 /* A narrow window: the tiles drop their words. */
 @media (max-width: 1100px) { .tile { grid-template-rows: 1.45em 2.2em; height: 4.4em; } .tile-name { display: none; } }
 
+/* A phone lying down: no height for all of the column over the deck. The deck is drawn smaller, at the right; the radar
+   stays in the corner with your wing beside it (names and bars: no rank or kit, and no key to the sides) and the comms over them, narrow enough to
+   stand beside the card. */
+@media (max-height: 500px) and (max-width: 1000px) {
+  .deck { font-size: 10px; left: auto; right: 1.5em; transform: none; }
+  .left-column { bottom: 1.5em; grid-auto-flow: column; justify-content: start; align-items: end; }
+  .left-column .roster { order: 1; width: 11em; }
+  .left-column .roster-tag, .left-column .roster-kit, .radar-legend { display: none; }
+  .radar { width: 6em; }
+  .log { width: 19em; }
+  .top .flight-card { max-width: min(40em, 100vw - 44em); }
+}
+
 /* Across the top: the goal at the left, a boss's bar or both capitals' (or a duel's squadrons') in the middle, the score at
    the right with the enemy's cards under it. The sides are as wide as each other, so the bars stand in the middle. Under
    1500 wide the goal stands below a battle's bars. */

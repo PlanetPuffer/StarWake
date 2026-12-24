@@ -297,3 +297,18 @@ Rulings:
 - **A card with a total** (SECTOR CLEAR, CAPITAL CRIPPLED, TARGETS DOWN) cut short or never shown says it as news.
 - **The log is 42% of a window 860 px wide or less** (not §2.4's 372 px), so it stays clear of the reticle.
 
+
+### HUD tidy-ups (branch `hud-tidy`)
+
+The owner, 2026-12-24, on "WAVE 1/4" at the centre of the screen: "Yes drop the middle one". No wave start puts up a
+card now (§2.3 and §2.6 are superseded for waves); the goal line counts them, and a screen reader is still told, once
+(`say` in a message: read out, not shown).
+
+Rulings:
+
+- **What the goal line does not say goes to the comms:** AMBUSH, and a mission's `ATTACK 2/4 · FROM THE LEFT`, whose
+  goal line shows the mission instead of a wave count.
+- **A phone lying down** (500 px high and 1000 wide or less): the deck is drawn at 10 px at the right, the radar stays in
+  the corner with the wing beside it (names and bars; no rank, kit or side key), and the card is narrower so the comms
+  stand beside it. The HUD redesign (#414) had lifted the whole left column over the deck, off the top of so low a window.
+- **No sides about, no radar key,** rather than an empty plate.
