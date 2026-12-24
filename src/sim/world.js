@@ -1864,7 +1864,7 @@ export function createSim({
     },
     solids(each) {
       for (const h of hulks) each(h.pos, h.radius);
-      for (const cap of sim.solidHulls) for (const { center, extent } of cap.hull.solids) each(_v.copy(center).applyQuaternion(cap.flight.quaternion).add(cap.flight.position), extent);
+      for (const cap of sim.solidHulls) for (const { center, extent } of cap.hull.solids) each(_v.copy(center).applyQuaternion(cap.flight.quaternion).add(cap.flight.position), extent, cap.flight.velocity);
     },
   });
   // Cloaked, in a storm or landing, the player is unseen: the enemies fly to sim.lastSeen and hold fire.

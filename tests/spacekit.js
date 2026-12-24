@@ -107,10 +107,10 @@ export function pilot(style, hands, seed) {
  * `sim` flown by `hand`, your hull made good each step so it goes to its end, until it is cleared, `limit` seconds are up
  * or, with `eventOnly`, its event is over. `taken`: what you lost, `burned`: to a flare itself, both of your full ship;
  * `inside`: the seconds you were in it (a flare, or a comet's trail); `free`: the seconds of those you boosted for
- * nothing; `foes`: the share of the raiders' time while it was on that they were in it; `clear`: seconds, or null.
+ * nothing; `foes`: the share of the raiders' time while it was on that they were in it; `met`: whether it came before the end; `clear`: seconds, or null.
  */
 export function fly(sim, hand, { limit = 420, eventOnly = false } = {}) {
-  const p = sim.player, full = p.dmg.shieldMax + p.dmg.hullMax, r = { taken: 0, burned: 0, inside: 0, free: 0, foes: 0, clear: null };
+  const p = sim.player, full = p.dmg.shieldMax + p.dmg.hullMax, r = { taken: 0, burned: 0, inside: 0, free: 0, foes: 0, met: false, clear: null };
   const within = (s) => burnsAt(sim.space, s.flight.position) || freeAt(sim.space, s.flight.position);
   let all = 0, inIt = 0;
   for (let i = 0; i < limit / DT && !sim.cleared && p.alive && !(eventOnly && sim.space.phase === 'over'); i++) {
@@ -129,6 +129,7 @@ export function fly(sim, hand, { limit = 420, eventOnly = false } = {}) {
     if (p.alive) p.dmg.hull = p.dmg.hullMax;
     sim.drainEvents();
   }
+  r.met = Boolean(sim.space) && sim.space.phase !== 'idle';
   r.foes = all ? inIt / all : 0;
   r.clear = sim.cleared ? sim.time : null;
   return r;

@@ -23,7 +23,7 @@ export const FLARE = Object.freeze({
   clear: 45,     // a pilot steers this far off its edge
 });
 
-export const COMET = {
+export const COMET = { // not frozen: tests/tools/spaceevents.mjs sets its numbers to try others
   warn: 8,      // seconds it is seen coming before it is beside you
   speed: 80,    // units a second
   radius: 45,   // of the lump
@@ -44,7 +44,7 @@ const ROUND = [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1]; // where round you a 
 const SLANTS = 12;        // …each at this many slants
 const CLIMB = 0.2;        // how far off level it would rather cross, either way (radians)
 
-const _up = new Vector3(0, 1, 0);
+const _up = new Vector3(0, 1, 0), STILL = new Vector3();
 const _to = new Vector3(), _at = new Vector3(), _side = new Vector3();
 const _in = new Quaternion();
 
@@ -89,6 +89,13 @@ export function freeAt(e, pos) {
 /** Whether event `e` (or null) burns at `pos`. */
 export const burnsAt = (e, pos) => e?.kind === 'flare' && e.phase === 'on' && e.t < FLARE.last - FLARE.fade && offCourse(e, pos, e.front) < FLARE.radius;
 
+/** How near the lump of comet `e`, where it shows, comes in `seconds` to what is at `center` and goes on at `velocity`. */
+function nearest(e, center, velocity, seconds) {
+  _side.copy(e.dir).multiplyScalar(-COMET.speed).sub(velocity); // as that sees it come
+  _to.copy(center).sub(e.from);
+  return _to.addScaledVector(_side, -Math.min(seconds, Math.max(0, _to.dot(_side) / _side.lengthSq()))).length();
+}
+
 /** The boost of ship `s` in a trail for `dt`: its gauge fills at its own rate at once, and as fast while it boosts. */
 function refill({ flight: f, params: p }, dt) {
   f.refillTimer = 0;
@@ -106,7 +113,7 @@ export function sideWord(flight, at) {
 
 /**
  * The event's life in the world. `star` (`{ pos, radius }`) and `bodies` are the sector's; `solids(each)` calls
- * `each(center, extent)` for every solid that stands here (capital ships, derelict hulks); `burn(ship, share)` takes a
+ * `each(center, extent, velocity)` for every solid that stands here (capital ships, under way, and derelict hulks); `burn(ship, share)` takes a
  * `share` of all it has off a ship; `rocks` is the world's list of what is solid as a rock is and under way, `plough(rock)`
  * has it break what it meets and find its new place; `say(text)` puts its line in the comms.
  */
@@ -154,10 +161,9 @@ export function createSpaceEvents({ sim, star, bodies, solids, burn, rocks, plou
       e.from.copy(by).addScaledVector(e.dir, -past - by.dot(e.dir)); // looked over from its last place back to its trail's end as it shows
       const way = past + start + COMET.tail;
       let free = bodies.every((b) => offCourse(e, b.pos, way) > b.harm + COMET.far);
-      solids((center, extent) => { free &&= offCourse(e, center, way) > COMET.radius + CLEAR_OF_HULL + extent; });
-      if (!free) continue;
-      e.from.addScaledVector(e.dir, past + start);
-      return true;
+      e.from.addScaledVector(e.dir, past + start); // where it shows
+      solids((center, extent, velocity = STILL) => { free &&= nearest(e, center, velocity, (past + start) / COMET.speed) > COMET.radius + CLEAR_OF_HULL + extent; });
+      if (free) return true;
     }
     return false;
   }

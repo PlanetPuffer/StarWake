@@ -302,7 +302,7 @@ function alone({ bodies = [], hulls = [], hand = 1 } = {}) {
   const star = { kind: 'star', pos: new Vector3(0, 0, -1500), radius: 200, harm: 500 }, burned = [], said = [];
   const flight = { position: new Vector3(), quaternion: new Quaternion() };
   const sim = { space: spaceEvent({ kind: 'flare', wave: 1, hand }), phase: 'wave', waveIndex: 1, player: { alive: true, landing: null, flight }, enemies: [], wing: [], freighters: [] };
-  const events = createSpaceEvents({ sim, star, bodies: [star, ...bodies], solids: (each) => hulls.forEach((h) => each(h.pos, h.radius)), rocks: [], plough() {}, burn: (s, share) => burned.push([s, share]), say: (t) => said.push(t) });
+  const events = createSpaceEvents({ sim, star, bodies: [star, ...bodies], solids: (each) => hulls.forEach((h) => each(h.pos, h.radius, h.velocity)), rocks: [], plough() {}, burn: (s, share) => burned.push([s, share]), say: (t) => said.push(t) });
   return { sim, e: sim.space, burned, said, run: (seconds) => { for (let i = 0; i < Math.round(seconds / DT); i++) events.step(DT); } };
 }
 
@@ -553,6 +553,26 @@ test('with something in its way ahead of you it passes at a slant, else farther 
   assert.ok(Math.abs(slanted.sim.space.dir.y) > 0.2);
   assert.equal(words(round([{ pos: new Vector3(0, 0, -260), radius: 200 }])), 'left side');
   assert.equal(round([{ pos: new Vector3(0, 0, -230), radius: 460 }]).said.length, 0);
+});
+
+test('a capital ship under way is allowed for where it will be, not where it is', () => {
+  /** The nearest the lump comes to a hull at `pos` sailing at `velocity`, of a comet laid with it there. */
+  const nearest = (pos, velocity) => {
+    const hull = { pos: pos.clone(), radius: 60, velocity }, s = alone({ hulls: [hull] });
+    let least = Infinity;
+    Object.assign(s.sim, { plan: { arena: 1600 }, space: spaceEvent({ kind: 'comet', wave: 1, hand: 1, climb: 0 }) });
+    s.run(6.1);
+    for (let t = 0; t < 30; t += DT) {
+      s.run(DT);
+      hull.pos.addScaledVector(velocity, DT);
+      least = Math.min(least, hull.pos.distanceTo(s.sim.space.from));
+    }
+    return least;
+  };
+  const still = nearest(new Vector3(800, 0, -60), new Vector3());
+  assert.ok(Math.abs(still - 170) < 1, `${still}: as laid beside it`);
+  const sailing = nearest(new Vector3(800, 0, -60), new Vector3(0, 0, -7)); // into the way of that very course
+  assert.ok(sailing > COMET.radius + 60 + 30, `${sailing}`);
 });
 
 test('a pilot who fights on is over a second in its trail, over 24 seeds, and one who rides it boosts for nothing for most of its crossing', () => {

@@ -2,7 +2,7 @@
 // meets one. Sectors that drew one, flown by scripted hands (tests/spacekit.js) with it and without it, paired seed by
 // seed: a pilot who fights on (`on`); with a flare, one who keeps out of it (`out`) and one who sits in it from start to
 // end (`in`); with a comet, one who boosts in its trail when it is near (`use`), one who runs along it with the shield
-// gone (`run`) and one who rides it all along (`ride`).
+// gone (`run`) and one who rides it all along (`ride`). Only flights that met it count.
 //   node tests/tools/spaceevents.mjs [--kind flare|comet] [--hands average,good] [--sectors 4,8,12] [--styles on,out,in] [--wing 0,3] [--seeds 12] [--set '{"tail":1000}']
 //   node tests/tools/spaceevents.mjs --meet [--runs 400] [--seed 1]     ordinary runs to sector 9, routed at random
 import { createRng } from '../../src/core/rng.js';
@@ -38,12 +38,13 @@ function table(kind, count) {
     };
     const without = seeds.map((seed) => flown(seed, 'on', false));
     for (const style of list('styles', styles)) {
-      const withIt = seeds.map((seed) => flown(seed, style, true)), both = withIt.map((w, i) => [without[i], w]).filter(([a, b]) => a.clear && b.clear);
+      const pairs = seeds.map((seed, i) => [without[i], flown(seed, style, true)]).filter(([, w]) => w.met); // a slow pilot's flight may end before its wave
+      const withIt = pairs.map(([, w]) => w), both = pairs.filter(([a, b]) => a.clear && b.clear);
       const max = Math.max(...withIt.map((r) => r.burned)), of = (k) => mean(withIt.map((r) => r[k]));
       console.log(`${hands.padEnd(8)}wing ${wing} s${String(number).padEnd(3)}${style.padEnd(5)}`
         + (kind === 'flare' ? ` the flare took ${(100 * of('burned')).toFixed(1)}% (worst ${(100 * max).toFixed(1)}%),` : ` boosting free ${of('free').toFixed(1)} s,`)
         + ` in it ${of('inside').toFixed(1)} s (never: ${withIt.filter((r) => !r.inside).length}), raiders ${(100 * of('foes')).toFixed(0)}% of their time;`
-        + ` taken ${mean(without.map((r) => r.taken)).toFixed(2)} -> ${of('taken').toFixed(2)}, clear ${mean(both.map(([a]) => a.clear)).toFixed(0)} -> ${mean(both.map(([, b]) => b.clear)).toFixed(0)} s (${both.length} of ${count})`);
+        + ` taken ${mean(pairs.map(([a]) => a.taken)).toFixed(2)} -> ${of('taken').toFixed(2)}, clear ${mean(both.map(([a]) => a.clear)).toFixed(0)} -> ${mean(both.map(([, b]) => b.clear)).toFixed(0)} s (${both.length}), met in ${pairs.length} of ${count}`);
     }
   }
 }
