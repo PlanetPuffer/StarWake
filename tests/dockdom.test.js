@@ -913,7 +913,7 @@ test('an improvement is bought from the line under the ship, fills a bar and kee
   q('.cap-buy').click();
   assert.deepEqual([credits(), states()[2], bars()], [11000, 'EnginesImproved once', ['on', '']]);
   assert.equal(document.activeElement.dataset.part, 'engines', 'the focus is lost with the button');
-  assert.equal(told().textContent, 'EnginesIt throws decoys that draw bombers and missiles off, three times a battle.Opens when you win a war for the Hegemony.Improve 10,000');
+  assert.equal(told().textContent, 'EnginesIt throws decoys that draw bombers off, three times a battle.Opens when you win a war for the Hegemony.Improve 10,000');
   assert.equal(q('.cap-buy').disabled, true);
   const won = openCapital({ credits: 10000, levels: { engines: 1 }, won: 1 });
   won.all('.cap-part')[2].click();

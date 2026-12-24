@@ -86,7 +86,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 |---|---|---|---|
 | **Bays** | Ships taken aboard are ready in 4 seconds, not 9 | A further order costs no more than the first, and a battle takes a fourth | Lit landing decks under each bay; a crane wall at each |
 | **Defences** | **Shield plates**: two armoured plates stand out toward the enemy's capital and stop its fire until they break | **Gun platforms**: two small platforms stand by it and fire on enemies that come near | What it puts out, round it |
-| **Engines** | Its guns, shields, bays and engines have a tenth more hit points | **Decoys**: thrown as bombers close in, they draw them and their missiles off, three times a battle | Armour over its bays and engines; four launchers on its back |
+| **Engines** | Its guns, shields, bays and engines have a tenth more hit points | **Decoys**: thrown as bombers close in, they draw them off, three times a battle | Armour over its bays and engines; four launchers on its back |
 | **Decks** | Pilots shot down where it flies always live, and miss one run at most | Repair and rearm aboard cost half | A lit ward along the hull; two gantries on its back |
 
 - **Changed by the owner, 2026-12-24**: "For the capital ship upgrades, can we not have it so it comes more frequently as an
@@ -398,8 +398,8 @@ often the ship comes is as built for everyone. **A save that bought engine level
   enemy does not hunt them: they are hurt by what meets them on its way to something else.
 - **Solid, as the ship's own hull is.** Your shots stop on them too and do them no harm; ships steer round them and are pushed out.
 - **Decoys**: three at a time, three times a battle, at least 45 s apart, as a bomber comes within 450 of the part it is after. Each
-  burns 9 s. Bombers within 700 go for it, and a missile within 260 turns to it and goes off there. The flares' own code was not used:
-  a flare draws missiles, not bombers.
+  burns 9 s. Bombers within 700 go for it, and shoot at it. A missile is not drawn off its mark, but goes off on a decoy in its way:
+  decoys are for bombers, and the flares designed next are for missiles. This changes 7's "or torpedoes".
 - **A tenth more hit points** is on every working part, shields' emitters included, and **not on the hull bar**. A battle is a race
   between two hull bars: a tenth on one alone won the average pilot 23 to 25 more battles in a hundred, and a weak one 11 to 15,
   against the 5 allowed. The words say its guns, shields, bays and engines.
