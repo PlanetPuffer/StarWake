@@ -307,7 +307,7 @@ In no run, and not among the bosses yet.
 - **Triangles**: 37,300 with its flames, against §9's 33,000: the wrecks, the hatch and the guns that turn.
 - **Cost**, High, 1728 by 1000 at ratio 2, best of five, broadside from 280 off: an empty sector 5.7 ms, today's Dreadnought 5.7, the Arsenal 5.9,
   with everything on it blown out 6.6. From 100 off, filling the screen with six places burning, 8.4 against today's Dreadnought's 5.8 there
-  (2.5 to 3.1 more over several runs: the warships' ruling allows 3). Budget 12.
+  (2.5 to 3.2 more over several runs: the warships' ruling allows 3, so the Dreadnought must measure its own). Budget 12.
 - **Lightness**: half its pixels over 32 under two skies and over 25 under the dimmest star, the rule of §1.
 - **Left for later PRs**: breaking in two (PR 5), the Ghost's veil (its PR 1), a simpler ship for far off (none is needed for the
   cost), leaving its flames undrawn out of sight (`flameReach`, with the other ships' new hulls). Making its shape takes about a third of a second on a quiet machine (twice that on a busy one), once, and it is kept: PR 3 must do it a slice at a time behind the jump, as `kitbuild.js` does.
