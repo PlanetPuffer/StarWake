@@ -1,5 +1,5 @@
 // Close calls (space events design §3): passing just off a hull without touching it gives back a little boost. Only
-// yours: nothing else gets one. The world makes this once and steps it after every ship has flown and been pushed out
+// yours: nothing else gets one, and your own wing flying about you is none. The world makes this once and steps it after every ship has flown and been pushed out
 // of what it met, so contact reads as contact.
 //
 // A thing is one record however much of it is near: a derelict's spheres (`whole`), a site's (`structure`), a capital
@@ -10,7 +10,7 @@ import { bodily, nearHull, riding, shipGap, solidContact } from './boss.js';
 import { rightOf } from './flight.js';
 import { arriving } from './hyperspace.js';
 
-export const CLOSE = Object.freeze({
+export const CLOSE = { // not frozen: tests/tools/closecalls.mjs turns the reward off to compare
   gap: 8,       // units off a hull, at most
   clean: 0.35,  // seconds after passing in which a touch still undoes it
   rock: 6,      // the smallest rock that counts (by radius)
@@ -19,7 +19,7 @@ export const CLOSE = Object.freeze({
   back: 15,     // boost given back
   again: 20,    // seconds before the same thing pays again
   apart: 0.8,   // seconds between any two
-});
+};
 const REACH = 30;   // units out from your hull a thing is watched
 const AWAY = 0.5;   // units past its closest before it counts as drawing away
 const TOUCH = 0.1;  // a gap this small is contact: the push out of a hull leaves none
@@ -100,7 +100,6 @@ export function createCloseCalls({ sim, player, obstacleGrid, params, ride, emit
       const host = riding(e) ? e.mount.host : e; // a part on its mount is part of what carries it
       ship(e, host, host.capital ? 'hull' : 'ship');
     }
-    for (const w of sim.wing) if (w.alive && !arriving(w)) ship(w, w, 'ship');
     for (const f of sim.freighters) if (f.alive && !arriving(f)) ship(f, f, 'ship');
     for (const cap of sim.solidHulls) ship(cap, cap, 'hull');
     if (sim.station?.alive) ship(sim.station, sim.station, 'hull');

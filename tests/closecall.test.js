@@ -190,6 +190,17 @@ test("a capital ship's whole hull, its guns with it, is one thing", () => {
   assert.ok(calls[0].side < -0.3, `on the left: ${calls[0].side}`);
 });
 
+test('your own wingman flying past you is no close call', () => {
+  const sim = flying();
+  const [w] = sim.callWing({ elite: false });
+  const at = off(sim, 60, 4 + (w.radius + sim.player.radius) * RIDE);
+  assert.equal(fly(sim, 1, { each: () => {
+    w.arrival = 0;
+    w.flight.position.copy(at);
+    w.flight.velocity.set(0, 0, 0);
+  } }).length, 0);
+});
+
 test('a missile after you that misses pays; one that hits does not', () => {
   const shot = (right) => {
     const sim = flying();
