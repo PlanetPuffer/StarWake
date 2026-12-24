@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { raidMarks, sectionOf } from '../src/sim/capitalraid.js';
-import { layoutMarks, markKeepOuts, markLabel, markSide } from '../src/ui/hud.js';
+import { layoutMarks, markLabel, markSide } from '../src/ui/hud.js';
 import { DANGER_MAX, HEAD_MAX, UNDER_MAX, messageFor } from '../src/ui/messages.js';
 import { breakPart, opener, partsOf, raidSector, watch } from './capitalkit.js';
 
@@ -55,6 +55,17 @@ test('a label says what it is and how far, with its section before you engage', 
   assert.equal(markLabel(p, 412.4, true, true), `EMITTER 412 · ${markSide(p)}`);
 });
 
+/** Panels as the HUD's are measured in a `w` × `h` window (see src/ui/panels.js): the goal and its steps, the score, the sight, the left column, the deck, and what else is up. */
+function panels(w, h, { card = false, foes = 0, bars = false } = {}) {
+  const em = Math.max(12.5, Math.min(20, 0.014325 * h)), deck = 57 * em;
+  return [
+    { x: 22, y: bars ? 76 : 24, w: 520, h: 60 }, { x: w - 140, y: 20, w: 112, h: 66 }, { x: w / 2 - 60, y: h / 2 - 40, w: 120, h: 90 },
+    { x: 1.5 * em, y: h - 330, w: 21 * em, h: 330 - 1.5 * em }, { x: (w - deck) / 2, y: h - 11.3 * em, w: deck, h: 9.8 * em },
+    ...(foes ? [{ x: w - 258, y: 150, w: 230, h: foes * 40 }] : []), ...(bars ? [{ x: w / 2 - 360, y: 22, w: 720, h: 46 }] : []),
+    ...(card ? [{ x: w / 2 - 230, y: bars ? Math.max(0.15 * h, 140) : 0.15 * h, w: 460, h: 100 }] : []),
+  ];
+}
+
 const wide = (text) => text.length * 8.6 + 8;
 const boxOf = (m) => ({ x: m.lx - wide(m.text) / 2, y: m.ly - 12, w: wide(m.text), h: 16 });
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -64,7 +75,7 @@ for (const [width, height] of [[1280, 720], [1512, 982], [2560, 1440]]) {
     const spots = [];
     for (const fx of [-0.6, 0.02, 0.2, 0.5, 0.98, 1.6]) for (const fy of [-0.5, 0.03, 0.1, 0.2, 0.5, 0.9, 1.5]) spots.push([fx * width, fy * height]);
     for (const [card, foes] of [[false, 0], [true, 0], [false, 5], [true, 3]]) {
-      const keep = markKeepOuts(width, height, card, foes);
+      const keep = panels(width, height, { card, foes });
       for (const [x, y] of spots) {
         const seen = x >= 0 && x <= width && y >= 0 && y <= height;
         const list = ['AFT · FIRE CONTROL 1234', 'MIDSHIP · EMITTER 997', 'FORE · EMITTER 412', 'CANYON · BATTERY 80'].map((text, i) => ({ x: x + i * 7, y: y + i * 3, seen, half: 30, text }));
@@ -85,7 +96,7 @@ const text = (m) => m.text;
 
 test('a fleet battle\'s two-line NEXT mark stays on screen and off the hull bars, the status and the card', () => {
   for (const [width, height] of [[1280, 720], [1512, 982], [2560, 1440]]) {
-    const keep = markKeepOuts(width, height, true, 0, true);
+    const keep = panels(width, height, { card: true, bars: true });
     for (const fx of [-0.6, 0.02, 0.2, 0.5, 0.98, 1.6]) for (const fy of [-0.5, 0.03, 0.1, 0.2, 0.5, 0.9, 1.5]) {
       const x = fx * width, y = fy * height;
       const [m] = layoutMarks([{ x, y, seen: x >= 0 && x <= width && y >= 0 && y <= height, half: 30, text: 'NEXT 1106 · UNDERNEATH', sub: 'COOLANT LINE · OPENS THIS SECTION' }], 1, width, height, keep);

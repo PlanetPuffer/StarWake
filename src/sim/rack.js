@@ -22,9 +22,9 @@ export const TENDRIL = { reach: 80, hold: 100, hurt: 0.5, light: 0.6, heavy: 1.5
  * tests/tools/sideships.mjs sim --ship grafter`), for what they do beside your own gun.
  */
 export const STOLEN = {
-  repeater: { from: ['dart', 'strafer'], worth: 1, every: 0.5, damage: 1.25, reach: 300, speed: 600, spread: 4 },
+  repeater: { from: ['dart', 'strafer'], worth: 1, every: 0.5, damage: 1.25, reach: 300, speed: 600, spread: 6 },
   lance: { from: ['sniper', 'aegis'], worth: 2, every: 5, damage: 6.2, near: 200, reach: 600 },
-  cannon: { from: ['gunboat', 'tether', 'reaver'], worth: 3, every: 2.5, damage: 11.5, reach: 450, speed: 450, spread: 4 },
+  cannon: { from: ['gunboat', 'tether', 'reaver'], worth: 3, every: 2.5, damage: 11.5, reach: 450, speed: 450, spread: 6 },
   launcher: { from: ['frigate'], worth: 3, every: 8, damage: 8, reach: 600, speed: 190, missiles: 2, turnRate: 2.6, life: 5 },
 };
 export const STOLEN_KINDS = Object.freeze(Object.keys(STOLEN));
@@ -126,7 +126,7 @@ export function createRack(sim, { rng, spread, hidden, reaches, boltRadius, stri
         state.prey = e;
       }
       if (!state.prey) return;
-      emit({ type: 'tendril', id: state.prey.id, seconds: pullTime(state.prey), pos: state.prey.flight.position.clone() });
+      emit({ type: 'tendril', id: state.prey.id, pos: state.prey.flight.position.clone() });
     }
     state.pull += dt / pullTime(state.prey);
     if (state.pull < 1 - 1e-9) return;

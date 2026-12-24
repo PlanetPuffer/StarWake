@@ -3210,7 +3210,7 @@ const HUD_STATE = (name) => ({ call: `(() => {
     score: text('.score'), combo: sim.combo > 1 ? text('.combo-text') : '', comboLeft: share($('.combo-fill')), wing: cards('.roster:not(.foes)'), foes: cards('.foes'),
     battle: shown($('.battle')) ? { ours: bars('.battle-side.ours'), theirs: bars('.battle-side.theirs') } : null, boss: shown($('.boss')) ? { name: text('.boss-name'), tag: text('.boss-tag'), hull: share($('.boss-hull')), shield: share($('.boss-shield')) } : null,
     news: all('.log .news').map((e) => ({ text: e.textContent, tone: e.dataset.tone })), voices: all('.log .voice').map((e) => ({ foe: e.classList.contains('foe'), css: e.style.getPropertyValue('--mark'), mark: text('.voice-mark', e), name: text('.voice-name', e), text: text('.voice-text', e) })),
-    card: shown($('.flight-card')) ? { over: text('.flight-card-over'), head: text('.flight-card-head'), under: text('.flight-card-under') } : null, lock: all('.warnings > .lock-warn').map((e) => e.textContent).filter(Boolean), missile: text('.missile-warn') });
+    card: shown($('.flight-card')) ? { over: text('.flight-card-over'), head: text('.flight-card-head'), under: text('.flight-card-under') } : null, lock: all('.warn:not(.missile-warn, .reticle-note)').map((e) => e.textContent).filter(Boolean), missile: text('.missile-warn') });
 })()` });
 /** The frame as it is, then with no HUD at all, and what the HUD said: one state of the HUD's shots. */
 const HUD_PAIR = (name) => {
@@ -3246,6 +3246,46 @@ const HUD_FLIGHT = ({ side, sector }) => {
   ];
 };
 
+/** Your ship held `off` units from the boss, else from the first of what flies against you, looking at it: a fight as you see it. */
+const FACE_FIGHT = (off) => ({ call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  for (let k = 0; k < 40; k++) {
+    const foes = sim.boss?.alive ? [sim.boss] : sim.enemies.filter((e) => e.alive && !e.friendly && !e.hidden && !(e.arrival > 0));
+    if (!foes.length) return 'FAIL: nobody to face';
+    const mid = foes[0].flight.position, way = f.position.clone().sub(mid);
+    if (way.length() < 1) way.set(0, 0, 1);
+    f.position.copy(mid).addScaledVector(way.normalize(), ${off}); f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, mid, new V(0, 1, 0.001).normalize()));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 30);
+  }
+  return 'ok';
+})()` });
+/** The warnings and the arrows held lit, not caught mid-blink; then the page laid out and a frame drawn over what it measured. */
+const HUD_LIT = [
+  { call: `(() => { if (!document.getElementById('lit')) document.head.append(Object.assign(document.createElement('style'), { id: 'lit', textContent: '.warnings *, .hud-svg * { animation: none !important; }' })); return 'ok'; })()` },
+  { wait: 300 }, { call: `(() => { starwake.advance(0); return 'ok'; })()` },
+];
+/** What the warnings say at their fullest, put there by hand: a lock, two missiles, a broadside and a tractor's hold. */
+const EVERY_WARNING = { call: `(() => {
+  const say = (q, text) => { document.querySelector(q).textContent = text; };
+  say('.lock-warn', 'LOCK'); say('.missile-warn', 'MISSILE ×2 1.4s'); say('.broadside-warn', 'BROADSIDE'); say('.hold-warn', 'TRACTOR LOCK · BOOST TO BREAK FREE');
+  return 'ok';
+})()` };
+/** The HUD's arrows, labels and warnings: a wave with a missile coming, a fleet battle and a boss, then every warning at once. */
+const HUD_WARNED = ({ side, sector }) => {
+  const rival = side === 'hegemony' ? 'compact' : 'hegemony', n = Math.max(sector, 8);
+  const plain = (boss) => JSON.stringify({ boss, planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: SKIES.dark });
+  return [
+    ...launchRun(side, 1), ...invincible, HUD_KIT(side, true),
+    { call: JUMP(6, plain(null), 'true') }, QUIET(7), FACE_FIGHT(70), HUD_WORN, ...HUD_LIT, { shot: 'fight' },
+    { call: JUMP(n, JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival }, sectorSeed: seedFor('wrecks', 4260) }), 'true') },
+    PASS(20, '!sim.opening'), PASS(66), STAND('ours.clone().lerp(theirs, 0.3).add(new V(0, 120, 0))', 'theirs'), HUD_WORN, ...HUD_LIT, { shot: 'battle' },
+    { call: JUMP(n, plain('carrier'), 'true') }, { call: BOSS_IN }, FACE_FIGHT(330), HUD_WORN, ...HUD_LIT, { shot: 'boss' },
+    EVERY_WARNING, { shot: 'every' },
+  ];
+};
+
 /**
  * A broadside as you meet it (the fleet war design, §3): the two capitals 900 apart, the first's lanes laid and held at
  * `t` seconds of their glow (its shells leave at 2), your ship at `eye` looking at `at`, each a point in terms of its
@@ -3269,7 +3309,7 @@ const IN_LANES = (t, eye, at, hud = false) => ({ call: `(() => {
     sw.advance(v.t >= ${t} - 1e-6 ? 0 : 1 / 60);
   }
   for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', ${hud} ? '' : 'none');
-  for (const el of document.querySelectorAll('.lock-warn')) el.style.animation = 'none'; // held lit, not caught mid-blink
+  for (const el of document.querySelectorAll('.warn')) el.style.animation = 'none'; // held lit, not caught mid-blink
   return 'lanes at ' + v.t.toFixed(2);
 })()` });
 const LANE_EYES = {
@@ -3444,6 +3484,10 @@ export const SCENARIOS = {
   'flight-hud': {
     describe: 'the whole flight HUD, and the same frames with none of it, with what it says as JSON: a quiet sector, a full Tender, then a fleet battle with every slot full, a missile and a lock on you, in the dark and against a star',
     steps: HUD_FLIGHT,
+  },
+  'hud-warnings': {
+    describe: "the HUD's arrows, labels and warnings: a wave with a missile and a lock on you, a fleet battle, a boss, and every warning at once (--side compact|hegemony)",
+    steps: HUD_WARNED,
   },
   ...Object.fromEntries(Object.entries(SKIES).flatMap(([sky, seed]) => [
     [`ironmaw-${sky}`, {

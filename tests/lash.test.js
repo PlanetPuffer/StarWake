@@ -70,11 +70,35 @@ test('nothing is drawn until it holds something; then one cord, the gun on its w
 test('its cord ends on the ship it holds, and is as many corners on Low, only stiller', () => {
   const sim = grafter(), v = view(sim), e = dying(sim, 'dart', 60);
   for (let i = 0; i < 20; i++) v.frame('low');
-  const cord = v.root.children.find((o) => o.name === 'tendril'), at = cord.geometry.attributes.position, tip = new THREE.Vector3();
-  for (let i = at.count - 7; i < at.count; i++) tip.add(new THREE.Vector3().fromBufferAttribute(at, i).divideScalar(7));
+  const cord = v.root.children.find((o) => o.name === 'tendril'), at = cord.geometry.attributes.position, tip = tipOf(v);
   assert.ok(tip.distanceTo(e.flight.position) < 0.5, `${tip.distanceTo(e.flight.position)} from it`);
   const middle = new THREE.Vector3().fromBufferAttribute(at, Math.floor(at.count / 2)), line = new THREE.Line3(v.ship.position, e.flight.position);
   assert.ok(line.closestPointToPoint(middle, true, new THREE.Vector3()).distanceTo(middle) < 1.5, 'straight on Low');
+});
+
+/** Where the cord of `v` ends. */
+const tipOf = (v) => {
+  const at = v.root.children.find((o) => o.name === 'tendril').geometry.attributes.position, tip = new THREE.Vector3();
+  for (let i = at.count - 7; i < at.count; i++) tip.add(new THREE.Vector3().fromBufferAttribute(at, i).divideScalar(7));
+  return tip;
+};
+test('it takes hold of the next ship while the last gun is still on its way in, which comes in without it', () => {
+  const sim = grafter(), v = view(sim), e = dying(sim, 'dart');
+  let taken = null;
+  for (let i = 0; i < 90 && !taken; i++) taken = v.frame().find((ev) => ev.type === 'gunTaken');
+  assert.ok(taken);
+  const next = dying(sim, 'gunboat', 60);
+  for (let i = 0; i < 14; i++) v.frame();
+  assert.equal(sim.rack.prey, next);
+  assert.deepEqual(v.names(), ['stolen', 'tendril']);
+  assert.ok(tipOf(v).distanceTo(next.flight.position) < 0.5, `${tipOf(v).distanceTo(next.flight.position)} from it`);
+  for (let i = 0; i < 25; i++) v.frame();
+  assert.equal(sim.rack.prey, next, 'pulling yet');
+  assert.equal(v.ship.children.length, 1, 'the first gun is on its knot');
+  e.alive = false;
+  next.alive = false;
+  for (let i = 0; i < 60; i++) v.frame();
+  assert.equal(v.lash.out, false);
 });
 
 test('what it wears as a sector starts is grown already, turns as the sim turns it, and fades with the cloak', () => {

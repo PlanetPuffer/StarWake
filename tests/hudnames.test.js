@@ -190,11 +190,10 @@ test('a whole rival flight has its cards, past aces and elites out before it, an
 
 test("the CSS: names outlined against bright backgrounds; the right roster under the score, the game's message over it", () => {
   const css = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8');
-  for (const sel of ['.hud-svg .wing-mark text', '.hud-svg .ace-mark text', '.hud-svg .pilot-mark text', '.hud-svg .target-line']) {
-    const rule = css.match(new RegExp(`^${sel.replace(/\./g, '\\.')} \\{([^}]*)\\}`, 'm'))?.[1] ?? '';
-    assert.match(rule, /paint-order: stroke/, `${sel} outlined`);
-    assert.match(rule, /font: 700 1[12]px/, `${sel} bold and larger`);
-  }
+  const words = css.match(/^\.hud-svg text \{([^}]*)\}/m)?.[1] ?? '';
+  assert.match(words, /paint-order: stroke/, 'every word over the scene outlined');
+  assert.match(words, /font: 700 11px/, 'and bold, at the smallest size there is');
+  for (const [rule, px] of css.matchAll(/^\.hud-svg [^{]*\{[^}]*?(\d+)px var\(--font|^\.hud-svg [^{]*\{[^}]*font-size: (\d+)px/gm).map((m) => [m[0], Number(m[1] ?? m[2])])) assert.ok(px >= 11, `${px} px: ${rule}`);
   assert.doesNotMatch(css, /wing-kit/, 'no kit line over a wingman');
   const foes = css.match(/^\.foes \{([^}]*)\}/m)?.[1] ?? '';
   assert.match(foes, /position: absolute/);

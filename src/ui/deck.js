@@ -1,7 +1,7 @@
 // The flight deck (the HUD design §2, "one deck"): one strip under your ship holding your shield, hull and boost and
 // everything you can use, with the line over it (the mouse lock's notice, else your kit's notes) and, beside the aim
 // ring, a tick for each shot of the picked secondary. A tile is built when the kit or a binding changes and written only
-// when what it says does; its box is measured when it or the window changes size, never per frame.
+// when what it says does.
 import {
   CONSUMABLE_ICONS, LOW_SHARE, MODULE_ICONS, SECONDARY_ICONS, SUPPLY_FLASH, capText, darkMark, gaugeText, gunTiles, moduleTiles, packPips,
   rackMarks, secsText, supplyTiles, volleyPips, warmthOf,
@@ -124,8 +124,6 @@ export function createDeck(root) {
   supplies.addEventListener?.('animationend', () => supplies.classList.remove(SUPPLY_FLASH));
 
   let layout = '', gunUi = [], modUi = [], supplyUi = [], next = null, shotCount = '';
-  let box = null, stale = true, width = 0, height = 0;
-  if (globalThis.ResizeObserver) new ResizeObserver(() => { stale = true; }).observe(deck);
 
   /** The tiles, built afresh: only when the kit or a key on it changed. */
   function build(gunRows, modRows, supplyRows) {
@@ -142,7 +140,6 @@ export function createDeck(root) {
       el('span', '', next, '›');
     }
     supplies.classList.toggle('one', supplyRows.length === 1);
-    stale = true;
   }
 
   function updatePips(sim) {
@@ -185,8 +182,8 @@ export function createDeck(root) {
   }
 
   return {
-    /** Where the line over the deck's two homes are: the lock notice and the kit notes. */
-    notice, kitNotes,
+    /** The deck itself, the pips on its top edge, and the two homes in the line over it: the lock notice's and the kit notes'. */
+    el: deck, pips, notice, kitNotes,
     update(sim) {
       const p = sim.player;
       set(shield, p.dmg.shield, p.dmg.shieldMax, true);
@@ -221,17 +218,6 @@ export function createDeck(root) {
       }
       updatePips(sim);
       updateShots(p);
-    },
-    /** The deck's box in a `w` × `h` window, `{ x, y, w, h }`, or null before it is laid out. */
-    box(w, h) {
-      if (w !== width || h !== height) [width, height, stale] = [w, h, true];
-      if (stale) {
-        stale = false;
-        const r = deck.getBoundingClientRect?.();
-        box = r && r.width > 0 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
-        if (!box) stale = true;
-      }
-      return box;
     },
     /** A consumable was used: their tiles flash. */
     used() {

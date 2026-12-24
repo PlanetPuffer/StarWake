@@ -1479,3 +1479,13 @@ Checked in headless Chrome on one Mac; not flown by hand, and its sounds measure
 - [ ] Do the stolen guns' green shots read as yours? Are they too quiet, or too much, beside your own gun?
 - [ ] The three marks over your shield and hull: do you know which guns you wear without looking at the ship?
 - [ ] Are your own secondaries plain from the chase camera, under three stolen guns?
+
+## Arrows, labels and warnings (hud-warnings)
+
+`npm run shot -- hud-warnings --gpu --fonts` shows a wave, a fleet battle, a boss and every warning at once. Seen as
+stills; not flown by a person.
+
+- [ ] A missile coming: do you see it at once, and is the steady red panel enough without the blinking?
+- [ ] LOCK coming and going beside MISSILE shifts the row a little: does that bother you?
+- [ ] A crowded battle: does an arrow beside the comms or the cards still say plainly which way to turn?
+- [ ] On the 2K monitor: are the names over ships large enough?

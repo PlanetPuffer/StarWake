@@ -111,17 +111,19 @@ export function createLash(sim, root, poseOf) {
     worn[k]?.gun.dispose();
     worn[k] = null;
   }
-  /** The gun on its way has arrived. */
+  /** The gun on its way has arrived (`carried`: its event, its gun, and how far it has come, `t`). */
   function land() {
     carried?.gun.dispose();
     carried = null;
   }
+  /** Whether a gun for place `k` waits its turn to come in. */
+  function awaited(k) {
+    for (const ev of later) if (ev.place === k) return true;
+    return false;
+  }
   function reel(ev) {
-    carried = { ev, gun: stolenGun(ev.kind, paintOf(ev.paint), sim.player.radius) };
+    carried = { ev, t: 0, gun: stolenGun(ev.kind, paintOf(ev.paint), sim.player.radius) };
     root.add(carried.gun.object);
-    cord.mode = 'reel';
-    cord.t = 0;
-    cord.from.copy(ev.pos);
   }
 
   if (sim.ship.rack) { // made ready with the sector, not in the fight
@@ -141,19 +143,16 @@ export function createLash(sim, root, poseOf) {
       const p = sim.player, guns = sim.ship.rack && p.alive && ship ? state.guns : null;
       if (!guns && cord.mode === 'none' && !worn.some(Boolean)) return;
       clock += dt;
-      // The cord: out to its prey, back with nothing, or in with a gun.
+      if (carried && guns && (carried.t += dt / (later.length ? REEL_TIME / 2 : REEL_TIME)) >= 1) {
+        land();
+        if (later.length) reel(later.shift());
+      }
+      // The cord: out to its prey (a gun still on its way comes in without it), in with a gun, or back with nothing.
       const prey = guns && state.prey;
       if (!guns) {
         land();
         later.length = 0;
         cord.mode = 'none';
-      } else if (cord.mode === 'reel') {
-        cord.t += dt / (later.length ? REEL_TIME / 2 : REEL_TIME);
-        if (cord.t >= 1) {
-          land();
-          cord.mode = 'none';
-          if (later.length) reel(later.shift());
-        }
       } else if (prey) {
         if (cord.mode !== 'hold') {
           cord.mode = 'hold';
@@ -161,15 +160,16 @@ export function createLash(sim, root, poseOf) {
         }
         cord.t = Math.min(1, cord.t + dt / REACH_TIME);
         cord.from.copy(poseOf(prey).position);
-      } else if (cord.mode === 'hold') {
+      } else if (carried) cord.mode = 'reel';
+      else if (cord.mode === 'hold') {
         cord.mode = 'slip';
         cord.t = 0;
-      } else if (cord.mode === 'slip' && (cord.t += dt / SLIP_TIME) >= 1) cord.mode = 'none';
+      } else if (cord.mode === 'reel' || (cord.mode === 'slip' && (cord.t += dt / SLIP_TIME) >= 1)) cord.mode = 'none';
 
       const opacity = p.cloaked ? cloakOpacity(sim.time) : 1;
       for (let k = 0; k < WORN_MOST; k++) {
         const g = guns?.[k] ?? null, w = worn[k];
-        const coming = g && ((carried?.ev.place === k) || later.some((ev) => ev.place === k));
+        const coming = g && (carried?.ev.place === k || awaited(k));
         if (w && (!g || (w.of !== g && !coming))) drop(k);
         if (g && !worn[k] && !coming) worn[k] = { of: g, gun: stolenGun(g.kind, paintOf(g.paint), p.radius), t: begun ? 0 : 1 };
         const now = worn[k];
@@ -189,20 +189,18 @@ export function createLash(sim, root, poseOf) {
         return;
       }
       mouthAt(ship, _mouth);
-      if (cord.mode === 'hold') cord.tip.copy(_mouth).lerp(cord.from, ease(cord.t));
-      else {
-        const place = cord.mode === 'reel' ? carried.ev.place : -1;
+      if (carried) {
+        const { place, pos } = carried.ev, { t, gun: { object: o, size } } = carried;
         if (place >= 0) _end.fromArray(p.plan.pivots[place].at).applyQuaternion(ship.quaternion).add(ship.position).lerp(_mouth, 0.3);
         else _end.copy(_mouth);
-        cord.tip.copy(cord.from).lerp(_end, ease(Math.min(1, cord.t)));
-        if (carried) {
-          const o = carried.gun.object;
-          o.position.copy(cord.tip);
-          o.quaternion.copy(ship.quaternion).multiply(_q.setFromAxisAngle(_d.set(0.4, 0.8, 0.45).normalize(), (1 - cord.t) * 5));
-          o.scale.setScalar(carried.gun.size * (place < 0 ? 1.1 - 0.9 * cord.t * cord.t : 1.1 - 0.6 * cord.t * cord.t));
-          carried.gun.fade(opacity);
-        }
+        o.position.copy(pos).lerp(_end, ease(t));
+        o.quaternion.copy(ship.quaternion).multiply(_q.setFromAxisAngle(_d.set(0.4, 0.8, 0.45).normalize(), (1 - t) * 5));
+        o.scale.setScalar(size * (1.1 - (place < 0 ? 0.9 : 0.6) * t * t));
+        carried.gun.fade(opacity);
       }
+      if (cord.mode === 'hold') cord.tip.copy(_mouth).lerp(cord.from, ease(cord.t));
+      else if (cord.mode === 'reel') cord.tip.copy(carried.gun.object.position);
+      else cord.tip.copy(cord.from).lerp(_mouth, ease(cord.t));
       cord.sway = quality === 'low' ? 0 : SWAY * cord.tip.distanceTo(_mouth) * (cord.mode === 'hold' ? Math.max(0.1, 1 - cord.t) : 0.5);
       cordOf().visible = true;
       mesh.material.opacity = opacity;

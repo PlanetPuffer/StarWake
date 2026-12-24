@@ -61,6 +61,7 @@ export const SHEET = Object.freeze({
   acidspit: 0.937,
   shed: 0.853,
   tendril: 0.7,
+  tendrilCreak: 0.7,
   gunGrown: 0.8,
   gunEaten: 0.8,
   foe: (kind) => FOE[kind],

@@ -158,7 +158,7 @@ test("the bounty's ace gives a cannon only as it dies; what has no gun, or is yo
 });
 
 test('a disarmed gunboat, sniper and frigate fire nothing, fly on, and still count', () => {
-  for (const role of ['dart', 'gunboat', 'sniper', 'frigate', 'aegis']) {
+  for (const role of ['dart', 'strafer', 'gunboat', 'tether', 'reaver', 'sniper', 'frigate', 'aegis']) {
     const shots = (torn) => {
       const sim = grafter(), e = sim.spawnEnemy(role, new Vector3(0, 0, -260));
       e.dmg.hull = e.dmg.hullMax = 1e6;
@@ -180,6 +180,23 @@ test('a disarmed gunboat, sniper and frigate fire nothing, fly on, and still cou
     assert.ok(shots(false) > 0, `${role} fires`);
     assert.equal(shots(true), 0, `${role} torn`);
   }
+});
+
+test('one torn first pays as it would whole', () => {
+  const paid = (torn) => {
+    const sim = grafter(), e = prey(sim, 'gunboat', 60, torn ? 0.4 : 1);
+    run(sim, 1.6, hold(sim, e));
+    assert.equal(Boolean(e.disarmed), torn);
+    const score = sim.score;
+    e.dmg.hull = 1;
+    e.dmg.hullMax = 100;
+    const at = e.flight.position.clone().add(new Vector3(0, 0, 20));
+    sim.projectiles.spawn({ pos: at, vel: new Vector3(0, 0, -400), damage: 50, owner: 'player', life: 1, radius: 0.6 });
+    run(sim, 0.3, hold(sim, e));
+    assert.equal(e.alive, false);
+    return [sim.score - score, sim.kills];
+  };
+  assert.deepEqual(paid(true), paid(false));
 });
 
 test("an empty place takes any gun; with three worn a better one takes the weakest's, never a second of its kind", () => {

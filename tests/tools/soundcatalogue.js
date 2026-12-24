@@ -13,7 +13,7 @@ import { FLANK } from '../../src/sim/batteries.js';
 import { CAPITAL_ARRIVAL } from '../../src/sim/capital.js';
 import { LUNGE } from '../../src/sim/lunge.js';
 import { BURST } from '../../src/sim/ovarch.js';
-import { STOLEN, TENDRIL } from '../../src/sim/rack.js';
+import { STOLEN } from '../../src/sim/rack.js';
 import { WING_GUN } from '../../src/sim/wing.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
@@ -166,8 +166,8 @@ export function catalogue() {
     run('Your guns', 'Ironclad turrets', 'An Ironclad’s turrets fire', 4, 1 / (2 * FLANK.rate), 'turretShot'),
     run('Your guns', 'Grafter, a stolen Repeater', 'A gun your Grafter has stolen fires', 4, STOLEN.repeater.every, 'stolenShot', false),
     run('Your guns', 'Grafter, a stolen Cannon', 'A cannon your Grafter has stolen fires', 5, STOLEN.cannon.every, 'stolenShot', true),
-    twice('Your guns', 'Grafter’s tendril, on a fighter', 'Your Grafter takes hold of a gun', 'tendril', TENDRIL.light),
-    twice('Your guns', 'Grafter’s tendril, on a bigger ship', 'Your Grafter takes hold of a bigger ship’s gun', 'tendril', TENDRIL.heavy),
+    twice('Your guns', 'Grafter’s tendril, taking hold', 'Your Grafter takes hold of a gun', 'tendril'),
+    entry('Your guns', 'Grafter’s tendril, pulling', 'It pulls at a bigger ship’s gun', 2, Array.from({ length: 11 }, (_, i) => [i * 0.13, 'tendrilCreak', i / 11])),
     twice('Your guns', 'Grafter, a stolen gun takes root', 'The gun it tore off grows on it', 'gunGrown'),
     twice('Your guns', 'Grafter, a gun eaten', 'It has no place left for the gun and eats it', 'gunEaten'),
     run('Your guns', 'Squadmates’ and drones’ guns', 'Your wingmates, your fleet or a drone fire: quieter than yours', WING_GUN.rate * BURST_TIME, 1 / WING_GUN.rate, 'blaster', 0, { level: 0.4, theirs: true }),

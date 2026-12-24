@@ -494,7 +494,7 @@ export function createActors(sim, root) {
     asked.kick = mesh.userData.state.kick;
     asked.spin = mesh.userData.state.spin;
     asked.act = ship === sim.player && lash.out ? 1 : 0; // a Grafter's bow stands open while its tendril is out…
-    asked.hurt = Math.min(1, Math.max(0, (HURT_FROM - ship.dmg.hull / ship.dmg.hullMax) / HURT_FROM)); // …and its flesh splits as it smokes
+    asked.hurt = ship.plan.design === 'grafter' ? Math.min(1, Math.max(0, (HURT_FROM - ship.dmg.hull / ship.dmg.hullMax) / HURT_FROM)) : 0; // …and its flesh splits and dims as it smokes
     mesh.userData.fly(dt, asked);
   }
 

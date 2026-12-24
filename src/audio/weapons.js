@@ -287,11 +287,13 @@ export const POWER_SOUNDS = Object.freeze({
     k.tone('thump', 140, 50, t, 0.25, 0.32, out, { a: 0.01 });
     k.burst(t + 0.16, 0.8, 0.09, 'highpass', 2800, 4600, out, { a: 0.1 });
     bubbles(k, t + 0.1, 0.5, 7, 0.06, out); }),
-  /** A Grafter's tendril: a wet snap as it lands, then it creaks for as long as it pulls. */
-  tendril: { bus: 'yours', takes: 1, dur: (seconds) => seconds + 0.1, play(k, t, out, seconds) {
+  /** A Grafter's tendril: a wet snap as it lands. */
+  tendril: power(0.14, (k, t, out) => {
     k.burst(t, 0.09, 0.3, 'bandpass', 2300, 520, out, { q: 1.3, a: 0.003 });
-    k.tone('thump', 170, 62, t, 0.12, 0.22, out);
-    for (let i = 0, n = Math.round(seconds / 0.13); i < n; i++) k.buzz('sawtooth', (74 + 60 * (i / n)) * k.about(0.05), 92 + 70 * (i / n), 1.41, 1.1, t + 0.1 + i * 0.13, 0.11, 0.05 + 0.04 * (i / n), out, { a: 0.03 });
+    k.tone('thump', 170, 62, t, 0.12, 0.22, out); }),
+  /** It creaks while it pulls, again and again (main.js), higher the nearer (`pull`, 0 to 1) the gun is to coming off. */
+  tendrilCreak: { bus: 'yours', takes: 1, dur: 0.12, play(k, t, out, pull) {
+    k.buzz('sawtooth', (74 + 60 * pull) * k.about(0.05), 92 + 70 * pull, 1.41, 1.1, t, 0.11, 0.05 + 0.04 * pull, out, { a: 0.03 });
   } },
   /** The gun it tore off takes root. */
   gunGrown: power(0.62, (k, t, out) => {

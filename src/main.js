@@ -82,6 +82,7 @@ const BOSS_AHEAD_DEBUG = 350;
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const WING_SHOT = { level: 0.4 }; // a wingman's shot, and a drone's, beside your own
+const CREAK_EVERY = 0.13; // seconds between the creaks of a Grafter's tendril while it pulls
 const STOLEN_SHOT = { level: 0.4 }; // a Grafter's stolen Lance and Launcher, under your own
 const SKY_UP = new Vector3(0, 1, 0);
 const AIM_LEVEL_RATE = 1.5; // rad/s: on a surface the aim frame rolls back to a level horizon this fast
@@ -131,6 +132,7 @@ let mode;
 setMode('title');
 let hadLock = false;
 let wasBoosting = false;
+let creakedAt = 0; // when (sim.time) a Grafter's tendril last creaked
 let fps = 60;
 let probe = null; // the frame probe's state while it is on (debug key P)
 let timers = []; // [{ at, fn }]: calls due at a sim time of the current sector
@@ -483,7 +485,7 @@ function route(ev, cleared = false) {
     case 'flares': audio.flares(from(ev)); break; // another ship's, by how far off it is
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, heard(ev.pos)); break;
     case 'beam': audio.beam(ev.owner === 'player' && !ev.stolen ? gunLevel('lance') : 0, ev.stolen ? STOLEN_SHOT : from(ev, ev.from)); break;
-    case 'tendril': audio.tendril(ev.seconds); break;
+    case 'tendril': audio.tendril(); break;
     case 'gunTaken': if (ev.place < 0) audio.gunEaten(); else audio.gunGrown(); break;
     case 'overcharged': audio.overcharged(); break;
     case 'mortarFire': if (ev.turret) audio.turretShot(); else audio.mortar(ev.owner === 'player' ? gunLevel('siegemortar') : 0, from(ev)); break;
@@ -551,6 +553,10 @@ function frame(dt, alpha, interval = null) {
   const sec = p.alive ? p.secondaries[p.selected] : null;
   const charge = chargeState(sec);
   audio.setCharge(charge ? charge.charge + charge.over : 0, gunLevel('lance'));
+  if (sim.rack.prey && Math.abs(sim.time - creakedAt) >= CREAK_EVERY) {
+    audio.tendrilCreak(sim.rack.pull);
+    creakedAt = sim.time;
+  }
   audio.setSnare(mode === 'playing' && p.alive && sim.snare && !sim.gate ? sim.snare.whole : 0);
   audio.setCarbine(mode === 'playing' && p.alive && p.primary.id === 'beamcarbine' && p.primary.held ? p.primary.ramp : null, gunLevel('beamcarbine'));
   if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
