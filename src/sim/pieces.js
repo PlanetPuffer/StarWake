@@ -6,7 +6,7 @@ import { Quaternion, Vector3 } from 'three';
 
 /** What may come off each role: at its middle radius, in its own frame; `r` how near a shot's line must pass; `share` of the hull. */
 export const PIECES = {
-  on: true, silent: true, rams: true, limp: 0.6, turn: 0.75, adrift: 0.35, assist: true, lean: 0.35,
+  on: true, silent: true, limp: 1, turn: 0.5, adrift: 0.35, assist: true, lean: 0.35,
   roles: {
     gunboat: { mid: 5.5, body: [2.0, 0.85, 4.2], list: [
       { name: 'engine', does: 'engine', at: [2.72, -0.35, 2.4], r: 1.6, share: 0.35 }, { name: 'engine-left', does: 'engine', at: [-2.72, -0.35, 2.4], r: 1.6, share: 0.35 },
@@ -31,7 +31,7 @@ export function createPieces(ship) {
     const guns = p.does !== 'gun' ? [] : plan.guns.flatMap((g, i) => ((p.pivot !== undefined ? (plan.pivots?.length ? (plan.gunPivots?.[i] ?? pivotNear(plan, g)) === p.pivot : false) : Math.sign(g[0]) === p.side) ? [i] : []));
     return { ...p, at, r: p.r * k, guns, left: p.share * ship.dmg.hullMax, off: false };
   });
-  return { list, body: kind.body.map((v) => v * k), lost: 0, engines: list.filter((p) => p.does === 'engine').length, enginesLost: 0, guns: new Set(), mines: 1, disarmed: false, flight: null };
+  return { list, body: kind.body.map((v) => v * k), lost: 0, engines: list.filter((p) => p.does === 'engine').length, enginesLost: 0, guns: new Set(), mines: 1, flight: null };
 }
 const pivotNear = (plan, g) => { let best = 0, d = Infinity; plan.pivots.forEach((p, k) => { const e = Math.hypot(g[0] - p.at[0], g[1] - p.at[1], g[2] - p.at[2]); if (e < d) [best, d] = [k, e]; }); return best; };
 
@@ -74,8 +74,6 @@ export function hurtPiece(ship, amount, from, hit) {
   if (!PIECES.silent) return p;
   for (const g of p.guns) all.guns.add(g);
   if (p.does === 'mines') all.mines = all.list.filter((q) => q.does === 'mines' && !q.off).length / all.list.filter((q) => q.does === 'mines').length;
-  const arms = all.list.filter((q) => q.does !== 'engine');
-  all.disarmed = arms.length > 0 && arms.every((q) => q.off);
   return p;
 }
 
