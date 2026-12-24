@@ -16,6 +16,10 @@ const LOFTED = ['tower', 'pod', 'prow'];
 /** Its eight long edges round, from the top right: which of the sides between each two are open, by the kind of piece. */
 const OPEN = { roofless: (f) => (f > 0 ? [2, 1] : [0, 1]), heart: () => [1], sideless: (f) => (f > 0 ? [3] : [7]) };
 
+/** Nothing torn or hung comes this near the line through it. */
+const LINE = 18;
+const STRETCH = new THREE.Line3(), NEAREST = new THREE.Vector3();
+
 /** How far its lamps' light goes. */
 const REACH = 66, MARK = 110;
 
@@ -46,6 +50,7 @@ export function* drawPiece(plan, i, sight, lamps) {
   const seed = createRng(plan.seed).fork(`dead ship piece ${i}`), k = createKit(seed.int(0, 1e9)), fine = createKit(seed.int(0, 1e9)), { rng } = k;
   const way = (x, y, z) => V(x, y, z).applyQuaternion(q), at = (x, y, z) => way(x, y, z).add(center), Z = way(0, 0, 1);
 
+  const inLine = (p) => plan.line.some((a, j) => j > 0 && STRETCH.set(plan.line[j - 1], a).closestPointToPoint(p, true, NEAREST).distanceTo(p) < LINE);
   const buried = (p) => sight.within(p.x, p.y, p.z);
 
   for (const s of plan.solids) {
@@ -110,7 +115,7 @@ export function* drawPiece(plan, i, sight, lamps) {
         for (let j = 0; j < h[long] / 5; j++) {
           const foot = c.clone().addScaledVector(ax[e], sg * (h[e] - 1)).addScaledVector(ax[long], rng.range(-1, 1) * h[long]).addScaledVector(ax[thin], rng.range(-0.8, 0.8) * h[thin]);
           const tip = foot.clone().addScaledVector(ax[e], sg * rng.range(3, 13)).addScaledVector(ax[thin], rng.range(-3, 3)).addScaledVector(ax[long], rng.range(-3, 3));
-          if (buried(tip)) continue;
+          if (buried(tip) || inLine(tip)) continue;
           if (rng.chance(0.86)) fine.bar(foot, tip, rng.range(0.7, 1.6), rng.range(0.7, 1.6), DARK, { up: ax[long] });
           else {
             const w = ax[long].clone().multiplyScalar(rng.range(2, 5));
@@ -207,7 +212,8 @@ export function* drawPiece(plan, i, sight, lamps) {
     for (let j = 0; j < 3; j++) {
       const { center: c, half: h } = rng.pick(roofs), foot = V(...c).add(way(rng.range(-0.9, 0.9) * h[0], -h[1] - 0.2, rng.range(-34, 26)));
       const drop = rng.range(14, 26), lean = rng.range(-9, 9);
-      fine.pipe([foot, foot.clone().add(way(lean * 0.3, -drop * 0.45, 4)), foot.clone().add(way(lean, -drop, 8))], 0.45, DARK, 3);
+      const hung = [foot, foot.clone().add(way(lean * 0.3, -drop * 0.45, 4)), foot.clone().add(way(lean, -drop, 8))];
+      if (!hung.some(inLine)) fine.pipe(hung, 0.45, DARK, 3);
     }
   }
   for (const lamp of lamps) if (lamp.piece === i && !lamp.amber) k.lamp(lamp.at, lamp.u, lamp.v, LAMP, 1.5);

@@ -8,7 +8,7 @@ import { hullGap, hullOf, shipHit } from '../src/sim/boss.js';
 import { createRng } from '../src/core/rng.js';
 import { inOneGo } from '../src/core/steps.js';
 import { drawPiece, lampsOf } from '../src/render/deadshiphull.js';
-import { createLight, createSight, createSunMap } from '../src/render/deadshiplight.js';
+import { createLight, createSight, createSunMap, firstLight } from '../src/render/deadshiplight.js';
 import { createDeadShipView } from '../src/render/deadship.js';
 
 const SUN = new Vector3(0.45, 0.78, -0.42).normalize();
@@ -88,7 +88,7 @@ test('nothing drawn stands far off a solid, and the line through it is clear to 
 
 test('its light: open sky on its back, dim in its ways but never less than some, amber by the reactor alone', () => {
   const { plan, sight, lamps, hull } = drawn(3), light = createLight(sight, SUN, lamps, plan.seed);
-  for (const g of hull) inOneGo(light.light(g));
+  hull.forEach((g, i) => { firstLight(g, plan.pieces[i].center); inOneGo(light.light(g)); });
   /** The mean of channel `c` over the corners that `pick(position, normal)` takes. */
   const mean = (c, pick) => {
     let sum = 0, n = 0;
@@ -125,11 +125,12 @@ test("the sun's map holds all of it, whichever way the sun is", () => {
 
 test('its view is made in small steps, its sun drawn once, its fine parts left out on Low and far off, and all of it let go', () => {
   const root = new Group(), ship = standing(deadShip(6)), baked = [];
-  const view = createDeadShipView(ship, root, { pos: SUN.clone().multiplyScalar(4000).toArray() });
+  let clock = 0; // a millisecond on each time it is asked
+  const view = createDeadShipView(ship, root, { pos: SUN.clone().multiplyScalar(4000).toArray() }, () => clock++);
   const gfx = { bake: (draw) => { baked.push(draw); return () => baked.splice(baked.indexOf(draw), 1); } };
   let steps = 1;
   for (const work = view.build(gfx); !work.next().done;) steps++;
-  assert.ok(steps > 250, `${steps} steps`);
+  assert.ok(steps > 120, `${steps} steps`);
   assert.equal(baked.length, 1);
   const meshes = [];
   root.traverse((o) => { if (o.isMesh) meshes.push(o); });
@@ -137,7 +138,16 @@ test('its view is made in small steps, its sun drawn once, its fine parts left o
   const triangles = meshes.reduce((n, m) => n + m.geometry.attributes.position.count / 3, 0);
   assert.ok(triangles < 135000, `${triangles} triangles`);
   const shown = (quality, at) => { view.sync({ position: new Vector3(...at) }, quality); return meshes.filter((m) => m.visible).length; };
+  const lit = () => meshes.filter((m) => m.geometry.attributes.aLight?.version > 0).length;
   const near = shown('high', [0, 0, 0]);
+  assert.equal(lit(), 0, 'its light is not all done in the first frame');
+  let frames = 1;
+  for (; lit() < 18 && frames < 5000; frames++) shown('high', [0, 0, 0]);
+  assert.equal(lit(), 18);
+  shown('high', [0, 0, 0]);
+  const asked = clock;
+  shown('high', [0, 0, 0]);
+  assert.ok(clock - asked <= 2, 'and once it is, there is no more to do');
   assert.equal(near, meshes.length);
   assert.equal(shown('low', [0, 0, 0]), near - 9);
   assert.equal(shown('high', [0, 1500, 0]), near - 9);

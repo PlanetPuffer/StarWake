@@ -1462,7 +1462,7 @@ The pictures were compared with the build before by machine and are the same; ho
 
 ## The dead ship, step 1 (dead-ship-one)
 
-Tab+D in flight puts one in this sector. A plain grey picture for now; not flown by a person.
+Tab+D in flight puts one in this sector. Not flown by a person.
 
 - [ ] Fly bow to stern: do you ever feel lost, and is the tight way thrilling or just annoying?
 - [ ] Do you hit anything that looks open, or fly through anything that looks solid?
@@ -1470,12 +1470,22 @@ Tab+D in flight puts one in this sector. A plain grey picture for now; not flown
 
 ## The dead ship, step 2: the guide (dead-ship-two)
 
-Tab+D in flight puts one in this sector. Still the plain grey picture; not flown by a person.
+Tab+D in flight puts one in this sector. Not flown by a person.
 
 - [ ] Fly bow to stern with a wave on your tail: do they follow you through, and does it feel like a chase or like a queue?
 - [ ] Hold in the middle hall for a minute: do they come at you in there from more than one side, and does it feel too safe?
 - [ ] Watch one come round a corner: does it turn as a pilot would, or does it brake and wander?
 - [ ] Your wing in there with you: do they keep up and fight, or do they only find their way?
+
+## The dead ship, step 3: the picture and the light (dead-ship-three)
+
+Tab+D in flight puts one in this sector. Seen as stills and a film; not flown by a person.
+
+- [ ] From where you drop in: does it read as a huge old warship, and does the amber light through its roof make you want to go in?
+- [ ] In its tight way and halls, on both your screens: is any of it too dark to see the way, or a fighter?
+- [ ] Fly close along a wall: does anything flicker, or do the sun's edges crawl?
+- [ ] As you drop in near one, on Low as well: does its light visibly change in the first second?
+- [ ] On the MacBook: a few minutes inside it, does it run hotter than an ordinary sector?
 
 ## Arrows, labels and warnings (hud-warnings)
 

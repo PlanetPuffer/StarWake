@@ -100,13 +100,24 @@ export function createSight(solids) {
   };
 }
 
+/** `geometry`'s `aLight` until its own is worked out (see createLight): a guess, by whether a face looks out from the ship's middle, `centre`, and no lamp. */
+export function firstLight(geometry, centre) {
+  const p = geometry.attributes.position.array, n = geometry.attributes.normal.array, out = new Uint8Array((p.length / 3) * 4);
+  for (let v = 0; v < p.length / 3; v++) {
+    const o = v * 3;
+    out[v * 4] = (p[o] - centre.x) * n[o] + (p[o + 1] - centre.y) * n[o + 1] > 0 ? 230 : 80;
+    out[v * 4 + 3] = 128;
+  }
+  geometry.setAttribute('aLight', new THREE.BufferAttribute(out, 4, true));
+}
+
 /** What of a light `reach` far, (dx, dy, dz) off, `r` away, falls on a face that looks along (nx, ny, nz). */
 const falls = (dx, dy, dz, r, nx, ny, nz, reach) => (1 - r / reach) ** 2 * (0.3 + 0.7 * Math.max(0, (dx * nx + dy * ny + dz * nz) / (r + 1e-6)));
 
 /**
  * The light of a dead ship, `sun` the unit way to the sun in its own frame, `lamps` its lights (`{ at, reach, amber }`), `seed` its own,
- * by what `sight` (see createSight) says is hidden. `light(geometry)`, a generator (as buildView's steps), gives a
- * geometry its `aLight`, a byte each: the sky and what sunlit walls throw back, the pale lamps', the amber mark's, and how
+ * by what `sight` (see createSight) says is hidden. `light(geometry)`, a generator (as buildView's steps), writes a
+ * geometry's `aLight` (see firstLight), a byte each: the sky and what sunlit walls throw back, the pale lamps', the amber mark's, and how
  * clean it is (patches of old grime).
  */
 export function createLight(sight, sun, lamps, seed) {
@@ -136,7 +147,7 @@ export function createLight(sight, sun, lamps, seed) {
 
   return {
     *light(geometry) {
-      const p = geometry.attributes.position.array, n = geometry.attributes.normal.array, count = p.length / 3, out = new Uint8Array(count * 4);
+      const p = geometry.attributes.position.array, n = geometry.attributes.normal.array, count = p.length / 3, out = geometry.attributes.aLight.array;
       const seen = new Float32Array(lamps.length);
       let since = points;
       /** Whether corner `v` is corner `u` again, as two of a quad's are. */
@@ -174,7 +185,7 @@ export function createLight(sight, sun, lamps, seed) {
         out[v * 4 + 3] = 255 * Math.min(1, bright);
         if (points - since >= POINTS || v % CORNERS === CORNERS - 1) { since = points; yield; }
       }
-      geometry.setAttribute('aLight', new THREE.BufferAttribute(out, 4, true));
+      geometry.attributes.aLight.needsUpdate = true;
     },
     /** How many points of its grid it was worked out for. */
     get points() { return points; },

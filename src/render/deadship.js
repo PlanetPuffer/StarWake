@@ -1,8 +1,9 @@
 // The dead ship drawn (see src/sim/deadship.js): its hull (deadshiphull.js), and its light (deadshiplight.js), which is
-// worked out once, for it and the sun hold still: no lamp in here is a light of the scene's. Made in steps, as buildView is.
+// worked out once, for it and the sun hold still: no lamp in here is a light of the scene's. The hull is made in steps with
+// the rest of the sector (see buildView), its light as you drop in.
 import * as THREE from 'three';
 import { drawPiece, lampsOf } from './deadshiphull.js';
-import { createLight, createSight, createSunMap } from './deadshiplight.js';
+import { createLight, createSight, createSunMap, firstLight } from './deadshiplight.js';
 
 /** The colours of what `aLight` holds: the sky's, by its share, over the least any face has, so that nothing in there is black; the pale lamps'; the amber mark's. */
 const SKY = [0.56, 0.68, 0.84], LEAST = 0.23, OPEN = 0.4, PALE = [0.8, 0.92, 1.04], AMBER = [2.6, 1.25, 0.34];
@@ -10,6 +11,9 @@ const SKY = [0.56, 0.68, 0.84], LEAST = 0.23, OPEN = 0.4, PALE = [0.8, 0.92, 1.0
 const CLEAN = [0.6, 0.52];
 /** Past this far from a piece its fine parts are too thin to see. */
 const FINE_FAR = 650;
+
+/** Its light is worked out as you drop in, for this many ms a frame: about as long as the drop. */
+const LIGHTING = 3;
 
 /** The hull's paint: three's own light where the sun reaches (`map`, see createSunMap), and what `aLight` holds everywhere. */
 function hullMaterial(map) {
@@ -35,19 +39,20 @@ function hullMaterial(map) {
 
 /**
  * The view of dead ship `ship` (the sim's) under `root`, the sun at `star` (a sector's plan's): `build(gfx)`, a generator, makes it;
- * `sync(camera, quality)` each frame; `dispose()` what its geometries and materials do not take with them.
+ * `sync(camera, quality)` each frame, which first finishes its light; `dispose()` what its geometries and materials do not
+ * take with them. `now()` is the clock that work is held to.
  */
-export function createDeadShipView(ship, root, star) {
+export function createDeadShipView(ship, root, star, now = () => performance.now()) {
   const { plan, flight } = ship, object = new THREE.Group(), pieces = [];
   object.name = 'dead ship';
   object.position.copy(flight.position);
   object.quaternion.copy(flight.quaternion);
   object.updateMatrixWorld();
   const sun = new THREE.Vector3(...star.pos).normalize().applyQuaternion(flight.quaternion.clone().invert());
-  let forget = null, map = null;
+  let forget = null, map = null, lighting = null; // the last, what is left of its light to work out
   return {
     *build(gfx) {
-      const sight = createSight(plan.solids), lamps = lampsOf(plan), light = createLight(sight, sun, lamps, plan.seed);
+      const sight = createSight(plan.solids), lamps = lampsOf(plan);
       map = createSunMap(plan.solids, sun);
       const material = hullMaterial(map), geometries = [];
       for (let i = 0; i < plan.pieces.length; i++) {
@@ -55,7 +60,7 @@ export function createDeadShipView(ship, root, star) {
         const put = function* (kit) {
           const g = kit.geometry();
           yield;
-          yield* light.light(g);
+          firstLight(g, plan.pieces[i].center);
           g.deleteAttribute('aGlow');
           geometries.push(g);
           const mesh = new THREE.Mesh(g, material);
@@ -65,15 +70,24 @@ export function createDeadShipView(ship, root, star) {
         yield* put(hull);
         const piece = { fine: yield* put(fine), centre: plan.pieces[i].center.clone().applyMatrix4(object.matrixWorld) };
         const glass = hull.lamps();
-        if (glass) group.add(glass);
+        if (glass) {
+          glass.material.toneMapped = true; // on Low as on High, or its amber would clip to yellow
+          group.add(glass);
+        }
         object.add(group);
         pieces.push(piece);
         yield;
       }
       forget = gfx.bake((renderer) => map.draw(renderer, geometries));
       root.add(object);
+      lighting = (function* () {
+        const light = createLight(sight, sun, lamps, plan.seed);
+        yield;
+        for (const g of geometries) yield* light.light(g);
+      })();
     },
     sync(camera, quality) {
+      for (const until = now() + LIGHTING; lighting && now() < until;) if (lighting.next().done) lighting = null;
       for (const { fine, centre } of pieces) fine.visible = quality !== 'low' && camera.position.distanceTo(centre) < FINE_FAR;
     },
     dispose() {
