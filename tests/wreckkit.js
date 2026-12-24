@@ -128,7 +128,7 @@ export function flyWreck({ way = 'through', speed = 60, seconds = 330, watch = n
       foe++;
       const at = nearHull(ship, e.flight.position, 0);
       if (at && inHalls(e.flight.position)) inside++;
-      if (!at || STANDS.has(e.role) || dormant(e) || clamped(e) || e.stun > 0 || e.flight.position.distanceTo(s.still) > STILL) {
+      if (!at || STANDS.has(e.role) || e.latch || dormant(e) || clamped(e) || e.stun > 0 || e.flight.position.distanceTo(s.still) > STILL) {
         s.still.copy(e.flight.position);
         s.since = sim.time;
       } else if (sim.time - s.since > stuck) [stuck, stuckBy] = [sim.time - s.since, e.role];

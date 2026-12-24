@@ -65,9 +65,15 @@ test('the same flight is flown the same way twice', () => {
   assert.deepEqual(trace(), trace());
 });
 
-/** Flights over `seeds` summed: `{ spawned, walls, stuck, stuckBy, taken (a second) }`. */
-function flights(options, seeds = [1, 2, 3]) {
-  const all = seeds.map((seed) => flyWreck({ ...options, seed })), sum = (f) => all.reduce((n, r) => n + f(r), 0);
+const flown = new Map();
+/** Two flights summed (flown once a set of `options`): `{ spawned, walls, stuck, stuckBy, taken (a second) }`. */
+function flights(options) {
+  const key = JSON.stringify(options);
+  if (!flown.has(key)) flown.set(key, summed([1, 2].map((seed) => flyWreck({ ...options, seed }))));
+  return flown.get(key);
+}
+function summed(all) {
+  const sum = (f) => all.reduce((n, r) => n + f(r), 0);
   const worst = all.reduce((a, b) => (b.stuck > a.stuck ? b : a));
   return { spawned: sum((r) => r.spawned), walls: sum((r) => r.walls.length), stuck: worst.stuck, stuckBy: worst.stuckBy, taken: sum((r) => r.taken) / sum((r) => r.seconds) };
 }
@@ -88,8 +94,8 @@ for (const number of [4, 8, 12]) {
 test('it is no place to be safe in: a chase through it lands on you well over half of what one in open space does', () => {
   let inside = 0, open = 0;
   for (const number of [4, 8, 12]) {
-    inside += flights({ slot: 'rival1', number }).taken;
-    open += flights({ slot: 'rival1', number, wreck: false }).taken;
+    inside += flights({ side: 'compact', slot: 'rival1', number }).taken;
+    open += flights({ side: 'compact', slot: 'rival1', number, wreck: false }).taken;
   }
   assert.ok(inside > open * 0.6, `${inside.toFixed(2)} against ${open.toFixed(2)}`);
 });

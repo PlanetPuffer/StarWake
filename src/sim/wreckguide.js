@@ -22,7 +22,7 @@ const FEEL = 0.8, PUSH = 1.2;
 /** The point it is led to is passed at this distance, and the next is then its mark. */
 const PASSED = 18;
 /** A point off to its side counts as this much farther a radian: it would rather go on than come about. */
-const TURN = 25;
+const TURN = 50;
 /** One hard by a wall takes any point it can see past it by this. */
 const TIGHT = 0.5;
 /** It needs this long to answer, and flies no faster near the walls than this. */
@@ -31,7 +31,7 @@ const REACT = 0.65, FASTEST = 72;
 const CRAWL = 14;
 /** How far ahead of it the wall on its course is looked for. */
 const SIGHT = 220;
-const _to = new Vector3(), _dir = new Vector3(), _nose = new Vector3();
+const _to = new Vector3(), _dir = new Vector3(), _course = new Vector3();
 
 export function createWreckGuide(wreck) {
   const world = wreck.plan.points.map((p) => p.clone().applyQuaternion(wreck.flight.quaternion).add(wreck.flight.position)), n = world.length;
@@ -52,8 +52,8 @@ export function createWreckGuide(wreck) {
     r.at = time;
     r.far.fill(Infinity);
     for (let b = 0; b < n; b++) {
+      if (!clear(goal, world[b], TIGHT)) continue;
       const d = world[b].distanceTo(goal);
-      if (d > 400 || !clear(goal, world[b], 2)) continue;
       for (let a = 0; a < n; a++) r.far[a] = Math.min(r.far[a], far[a][b] + d);
     }
     return r.far;
@@ -65,7 +65,7 @@ export function createWreckGuide(wreck) {
     const order = [];
     for (let i = 0; i < n; i++) {
       const d = world[i].distanceTo(p);
-      if (d > PASSED && d < 700) order.push([d + (left ? left[i] : 0) + TURN * _to.copy(world[i]).sub(p).angleTo(ship.flight.velocity), i]);
+      if (d > PASSED) order.push([d + (left ? left[i] : 0) + TURN * _to.copy(world[i]).sub(p).angleTo(ship.flight.velocity), i]);
     }
     order.sort((a, b) => a[0] - b[0]);
     for (const wide of [pad, TIGHT]) for (const [d, i] of order) if (d < Infinity && clear(p, world[i], wide)) return world[i];
@@ -98,7 +98,7 @@ export function createWreckGuide(wreck) {
         Object.assign(out, steerToward(f, _dir.normalize()));
       }
       // as fast as it can still turn off the wall its course meets
-      const off = _nose.copy(f.velocity).angleTo(_dir);
+      const off = _course.copy(f.velocity).angleTo(_dir);
       const room = v > 1e-6 ? (shipHit(wreck, f.position, _to.copy(f.velocity).multiplyScalar(SIGHT / v).add(f.position), ship.radius + 1, 1) ?? 1) * SIGHT : SIGHT;
       if (c.boost && !led.to && room >= SIGHT) return out; // a charge with all of it clear
       out.boost = false;
