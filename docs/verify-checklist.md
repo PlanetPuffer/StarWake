@@ -1456,3 +1456,13 @@ Tab+D in flight puts one in this sector. A plain grey picture for now; not flown
 - [ ] Fly bow to stern: do you ever feel lost, and is the tight way thrilling or just annoying?
 - [ ] Do you hit anything that looks open, or fly through anything that looks solid?
 - [ ] From where you drop in: does its size read, and do you want to go and look?
+
+## Arrows, labels and warnings (hud-warnings)
+
+`npm run shot -- hud-warnings --gpu --fonts` shows a wave, a fleet battle, a boss and every warning at once. Seen as
+stills; not flown by a person.
+
+- [ ] A missile coming: do you see it at once, and is the steady red panel enough without the blinking?
+- [ ] LOCK coming and going beside MISSILE shifts the row a little: does that bother you?
+- [ ] A crowded battle: does an arrow beside the comms or the cards still say plainly which way to turn?
+- [ ] On the 2K monitor: are the names over ships large enough?
