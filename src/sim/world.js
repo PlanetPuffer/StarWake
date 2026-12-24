@@ -95,7 +95,9 @@ import { createRivalSquad, squadLost, squadScored, stepRivalSquad } from './riva
 import { ACE_DODGE, ACE_FLYING, aceDodgeAt, fullName, pilotFlying, rivalFlying } from './pilots.js';
 import { MATE_HULL, flyingMates, mateArmour, mateShip, mateSpec, rivalToughness, waveWorth } from './squadron.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
-import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
+import { BOMBARD, VIGIL } from '../gen/cruiserplan.js';
+import * as CR from './cruiser.js';
+import { CAPITAL_GRIND, CAPITAL_SPEED, capitalDrift, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
 import { sectionDrift } from './capitalbreak.js';
 import {
   APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, HIVE_FOLLOWER, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf, works,
@@ -1152,6 +1154,7 @@ export function createSim({
     capitals: [],       // the capital ships in the sector (see capital.js): not enemies; only a fleet battle's fight hurts one (see capitalfight.js)
     capitalWrecks: [],  // the sections of a capital broken up (see capitalbreak.js), solid as its hull while they last
     finisher: null,     // a capital's finisher once open, a raid's or a fleet battle's (see finisher.js)
+    cruisers: [],
     solidHulls: [],     // what ships are pushed out of, shots stop on and NPCs steer round as hulls: the capitals arrived, the solid sections
     landings: 0,        // the times the player has landed on one in this sector (see landing.js), which its price climbs by
     leftAboard: {},     // `{ [ship id]: hull }`: the ships left aboard a capital in this sector, as they were left (see changeShip)
@@ -3764,6 +3767,7 @@ export function createSim({
     }
     sim.solidHulls.length = 0;
     for (const cap of sim.capitals) if (!arriving(cap)) sim.solidHulls.push(cap);
+    for (const c of sim.cruisers) if (!arriving(c)) sim.solidHulls.push(c);
     for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
   }
 
@@ -4594,6 +4598,7 @@ export function createSim({
    * cripples it (see capitalraid.js crippled) says so, and counts it defeated if it was yours (as a boss's kill does).
    */
   function capitalPartDown(cap, part, by) {
+    if (cap.cruiser) return cruiserPartDown(cap, by);
     if (!cap.alive) return; // broken up: its parts went down with it
     cap.drive = driveOf(cap);
     cap.hive?.down(part);
@@ -4961,7 +4966,7 @@ export function createSim({
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' });
       return;
     }
-    if (ship.mount?.host.battle && by === 'player' && !finisher) amount *= YOUR_FIRE;
+    if (ship.mount?.host.battle && by === 'player' && !finisher && !ship.mount.host.cruiser) amount *= YOUR_FIRE;
     if (ship.mount?.host.battle && battle.squad?.strikers.has(source)) amount *= STRIKER_FIRE;
     const { task } = ship.mount?.host ?? ship; // a fleet ship's own part (an Aegis's ring) is hit as it is
     if (task) {
@@ -6079,6 +6084,7 @@ export function createSim({
     battle.ours = createFleet(ours, looked(fleetGroups(ours.side, perks?.extraSquads ?? 0)), { most: FLEET_OUT, fit: fitFor(ours, theirs, perks), commander: createCommander(ours.side) });
     battle.theirs = createFleet(theirs, looked(fleetGroups(theirs.side)), { most: FLEET_OUT, fit: fitFor(theirs, ours, null), commander: createCommander(theirs.side) });
     battle.war = createWar(battle.ours, battle.theirs);
+    if (CR.CRUISERS_ON) sim.cruisers = [cruiserFor(ours, theirs), cruiserFor(theirs, ours)];
     lookAcross();
     escortFor(battle.ours, theirs);
     escortFor(battle.theirs, ours);
@@ -6087,6 +6093,79 @@ export function createSim({
     boardForOpening(ours, theirs);
     emit({ type: 'battleOpen', ours: ours.id, theirs: theirs.id, rival });
     return battle;
+  }
+
+  /** PROTOTYPE: `cap`'s cruiser, off it toward `foe`. */
+  function cruiserFor(cap, foe) {
+    const plan = cap.side === 'compact' ? VIGIL : BOMBARD, at = CR.stationOf(cap, foe, plan.design, new Vector3());
+    const c = createCapital(nextId++, plan, at, lookRotation(at, foe.flight.position, new Quaternion()), cap.side);
+    if (plan.design === 'vigil') c.flight.quaternion.copy(cap.flight.quaternion);
+    Object.assign(c, { cruiser: true, battle: true, fenced: false, payScale: 1e-9, cap, foe, arrival: cap.arrival, look: 7, parts: [], t: CR.SHOT_EVERY, charge: 0, spoil: 0, shots: 0, stopped: 0, spoilt: 0, downAt: null, fire: new Map() });
+    c.palette = { ...plan.partColors, ...RAIDER_FINISH };
+    for (const p of bossParts(plan, c.look)) {
+      const part = addPart(c, p.plan, mountOn(p.mount, c.parts));
+      part.arrival = c.arrival;
+      part.idle = IDLE_PARTS.has(part.role);
+      part.mending = false;
+      const h = { firenode: CR.BREECH_HULL, coolant: CR.RAM_HULL, pdturret: plan.design === 'vigil' ? CR.LAMP_HULL : CR.TWIN_HULL }[part.role] * sim.difficulty.hull;
+      part.dmg.hull = part.dmg.hullMax = h;
+    }
+    return c;
+  }
+  const mainOf = (c) => c.parts.filter((p) => c.design === 'vigil' || p.role !== TURRET);
+  function cruiserPartDown(c, by) {
+    if (!c.alive || mainOf(c).some((p) => p.alive)) return;
+    c.alive = false;
+    c.downAt = sim.time;
+    c.by = by;
+    for (const p of c.parts) if (p.alive) { p.alive = false; emit({ type: 'despawn', id: p.id }); }
+    emit({ type: 'cruiserDown', id: c.id, design: c.design, by });
+  }
+  const _st = new Vector3(), _want2 = new Quaternion();
+  function stepCruisers(dt) {
+    sim.cruisers = sim.cruisers.filter((c) => c.alive);
+    for (const c of sim.cruisers) {
+      if (arriving(c)) { c.arrival = Math.max(0, c.arrival - dt); continue; }
+      const { cap, foe } = c, f = c.flight, on = cap.alive && foe.alive && cap.hullBar.hp > 0 && foe.hullBar.hp > 0;
+      CR.stationOf(cap, foe, c.design, _st).sub(f.position);
+      const d = _st.length(), most = CAPITAL_SPEED * CR.CRUISER_SPEED;
+      if (d > 1) f.velocity.lerp(_st.multiplyScalar(Math.min(most, d * 0.2) / d), Math.min(1, dt * 0.5));
+      f.position.addScaledVector(f.velocity, dt);
+      if (c.design === 'vigil') _want2.copy(cap.flight.quaternion); else lookRotation(f.position, foe.flight.position, _want2);
+      f.quaternion.rotateTowards(_want2, CR.CRUISER_TURN * dt);
+      if ((c.grind -= dt) <= 0) { c.grind = CAPITAL_GRIND; grind(c); }
+      if (!on) continue;
+      if (c.design === 'vigil' && CR.PD_ON) for (const p of c.parts) {
+        if (!p.alive) continue;
+        const left = (c.fire.get(p) ?? CR.LAMP_EVERY) - dt;
+        c.fire.set(p, left);
+        if (left > 0) continue;
+        let best = null, bestD = CR.LAMP_REACH;
+        sim.ordnance.forEachActive((o) => {
+          if (o.kind !== 'missile' || !hostile(c.side, o.owner === 'player' ? player.side : o.side)) return;
+          const k = o.pos.distanceTo(f.position);
+          if (k < bestD) { best = o; bestD = k; }
+        });
+        if (!best) continue;
+        emit({ type: 'intercept', id: p.id, from: p.flight.position.clone(), to: best.pos.clone() });
+        sim.ordnance.kill(best);
+        c.stopped++;
+        c.fire.set(p, CR.LAMP_EVERY);
+      }
+      if (c.design !== 'vigil' && CR.SHOT_ON) {
+        const breech = c.parts.find((p) => p.role === 'firenode');
+        if (!breech.alive) continue;
+        c.t -= dt;
+        if (c.t <= CR.SHOT_CHARGE && !c.charge) { c.charge = 1; c.spoil = breech.dmg.hull; }
+        if (c.charge && c.spoil - breech.dmg.hull >= CR.SHOT_SPOIL * breech.dmg.hullMax) { c.spoilt++; c.charge = 0; c.t = CR.SHOT_EVERY; }
+        if (c.t > 0) continue;
+        c.t = CR.SHOT_EVERY;
+        c.charge = 0;
+        c.shots++;
+        foe.hullBar.hp = Math.max(1, foe.hullBar.hp - CR.SHOT_DAMAGE);
+        emit({ type: 'broadsideHit', id: foe.id, from: cap.id, pos: foe.flight.position.clone(), damage: CR.SHOT_DAMAGE });
+      }
+    }
   }
 
   /**
@@ -6501,6 +6580,7 @@ export function createSim({
       }
     }
     if ([a, b].some((cap) => cap.hullBar.hp <= TURNING_POINT * cap.hullBar.max)) battle.ours.most = battle.theirs.most = FLEET_OUT_MOST;
+    stepCruisers(dt);
     muster();
     stepTasks(battle.war, sim.time, player, openPart);
     stepRivals(dt);
