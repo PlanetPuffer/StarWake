@@ -33,6 +33,7 @@ export const SHEET = Object.freeze({
   emp: [0.655, 0.767],
   mortar: [0.643, 0.776],
   pod: [1.21, 0.991],
+  closeCall: 1.6,
   boost: 1,
   cloak: 0.545,
   uncloak: 0.732,

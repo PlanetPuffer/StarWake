@@ -352,6 +352,7 @@ function route(ev, cleared = false) {
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
     case 'boostRefill': hud.boostRefill(); break;
+    case 'closeCall': if (ev.back > 0) hud.boostRefill(); audio.closeCall({ level: 1, near: 1, side: ev.side }); break;
     case 'callout': if (ev.hail) audio.hail(ev.side); break;
     case 'shieldDown': audio.shieldDown(); break;
     case 'playerDestroyed':
@@ -531,7 +532,7 @@ function frame(dt, alpha, interval = null) {
   if (dt > 0 && mode !== 'route') fps += (1 / dt - fps) * 0.08; // the route's own pace is not the flight's
   jump.update(dt);
   const wash = passage === null ? 0 : entryLevel(passage);
-  const events = view.frame(dt, alpha, aim.quaternion, wash, jump.look);
+  const events = view.frame(dt, alpha, aim.quaternion, wash, jump.look, input.fire || input.secondary || lessMotion.matches);
   if (mode === 'route') routeScreen.update(dt);
   const cleared = events.some((e) => e.type === 'waveClear');
   for (const ev of events) route(ev, cleared);
@@ -1016,7 +1017,7 @@ function debugBattle() {
 function debugSurface() {
   if (!sim.player.alive) return;
   const biome = sim.terrain ? nextBiome(sim.terrain.plan.biome, run.sector) : null;
-  run = foldLeg({ ...run, planet: true, snared: false }, sim, 'surface');
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, sim, 'surface');
   buildSector({ biome });
 }
 
@@ -1048,6 +1049,18 @@ function debugTwist() {
   run = restartSector(run, { twist: order[(order.indexOf(run.twist) + 1) % order.length] });
   buildSector();
   if (!run.twist) hud.debug('NO TWIST');
+}
+
+/**
+ * Debug: this sector again from its space leg, as the run entered it, as an ordinary solo sector with a dead ship adrift
+ * in it (see src/sim/deadship.js), no boss and no twist; or, from one, without it; says which. Once the ship is
+ * destroyed it does nothing (see debugRebuild).
+ */
+function debugDeadShip() {
+  if (!sim.player.alive) return;
+  run = restartSector(run, run.deadShip ? {} : { deadShip: true, boss: null, capital: null, battle: null, arena: ARENA_RADIUS, twist: null, planet: false, mix: SOLO });
+  buildSector();
+  hud.debug(run.deadShip ? 'DEAD SHIP' : 'NO DEAD SHIP');
 }
 
 /**
@@ -1190,6 +1203,7 @@ const DEBUG_COMMANDS = {
   raid: debugCapitalRaid,
   battle: debugBattle,
   objective: debugObjective,
+  deadShip: debugDeadShip,
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),

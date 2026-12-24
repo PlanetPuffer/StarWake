@@ -467,6 +467,10 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 ## Sector environments
 
+- [ ] Close calls (close-calls): boost past a big rock or along a capital ship, a few units off. Is the whoosh loud enough
+  over the engine, on the right side, and is the view's small roll felt but not noticed while aiming? With wingmen and
+  raiders about, do the whooshes from passing ships come too often?
+
 - [ ] Pilots and a star's heat (Tab+N to a corona; fly along the edge of the star's heat with enemies on you, then
       with a squadron): enemies and your wing turn off the heat rather than chase you through it, at most grazing it,
       and none burns up in it; one turned back at the arena's edge beyond the star goes round the heat, and so does
@@ -1436,3 +1440,11 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] In the bay with the fight going on: are the repair, the rearming and an order heard?
 - [ ] A rank gained at the end of a run: your side's tune, and a good length?
 - [ ] The Snare: do the lines biting and the klaxon say "caught", and not "a boss is coming"?
+
+## The dead ship, step 1 (dead-ship-one)
+
+Tab+D in flight puts one in this sector. A plain grey picture for now; not flown by a person.
+
+- [ ] Fly bow to stern: do you ever feel lost, and is the tight way thrilling or just annoying?
+- [ ] Do you hit anything that looks open, or fly through anything that looks solid?
+- [ ] From where you drop in: does its size read, and do you want to go and look?
