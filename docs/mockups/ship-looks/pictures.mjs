@@ -1,4 +1,4 @@
-// The pictures and films of the redrawn ships: node docs/mockups/ship-looks/pictures.mjs <out dir> [all|ship,ship] [pictures|films|arsenal|sides|hurts|lineup|far|outlines|bare]
+// The pictures and films of the redrawn ships: node docs/mockups/ship-looks/pictures.mjs <out dir> [all|ship,ship] [pictures|films|arsenal|sides|hurts|lineup|far|outlines|cost|bare]
 // Drawn on the GPU with the game's own renderer code. `bare`: the pictures with no words on them, for a fresh eye.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -128,6 +128,13 @@ try {
   if (what === 'hurts') await save('hurts', hurts(false));
   if (what === 'lineup' || what === 'bare') await page.addScriptTag({ content: await starwake('origin/starwake-story') });
   if (what === 'lineup' || what === 'bare') await save('lineup', lineup(what === 'bare'));
+  if (what === 'cost') { // each ship with the most it can carry, then you, four wingmen and four rivals: today's, new, and all in the far version
+    const slots = { tendership: 2, nightjar: 2, shepherd: 2, mattock: 4 }, more = (id) => (id === 'mattock' ? 1 : 0), typical = load('rail', ['seeker', 4], ['swarm', 2]);
+    const most = (id) => ({ primary: id === 'nightjar' ? 'acidsprayer' : 'massdriver', secondaries: load('', ['mines', 5 + more(id)], ['seeker', 4 + more(id)], ['swarm', 2], ['penetrator', 2 + more(id)]).secondaries.slice(0, slots[id] ?? 3) });
+    const nine = (o) => [...ids, ids[0]].map((id, i) => ({ id, side: 'compact', at: [((i % 3) - 1) * 9, Math.floor(i / 3) * 4 - 4, -i * 2], length: 2.1, ...o }));
+    const jobs = Object.fromEntries([...ids.flatMap((id) => [[id, { loadout: most(id) }], [`${id}, far`, { loadout: most(id), fine: false }], [`${id}, today`, { old: true }]].map(([name, o]) => [name, [{ id, side: 'compact', ...o }]])), ['nine today', nine({ old: true })], ['nine new', nine({ loadout: typical })], ['nine far', nine({ loadout: typical, fine: false })], ['empty sky', []]]);
+    for (const [name, ships] of Object.entries(jobs)) console.log(name, JSON.stringify(await page.evaluate((s) => window.shipLooks.cost(s), ships)));
+  }
   if (what === 'far') await save('far', far());
   if (what === 'outlines') { await save('outlines', outlines()); await save('outlines-top', outlines('top')); }
   for (const id of ids) {

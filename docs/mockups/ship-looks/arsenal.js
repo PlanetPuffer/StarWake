@@ -52,7 +52,7 @@ export const PRIMARIES = {
     for (const z of [0.6, 0.78, 0.96, 1.14]) k.drum([0, 0], [[z, 0.2, 0.2, 'accent'], [z, 0.32, 0.32, 'accent'], [z + 0.09, 0.32, 0.32, 'accent'], [z + 0.09, 0.2, 0.2, 'accent']], { both: false, seg: 14 });
     k.box([0.3, 0.3, 0.2], [0, 0, 1.36], { paint: 'dark', both: false });
     ball(k, [0, 0.08, 1.6], 0.16, 'lamp', { both: false });
-    for (const x of [0.24]) k.rod([x, -0.12, 1.36], [x, 0.3, 1.66], 0.04, { paint: 'metal', both: true });
+    k.rod([0.24, -0.12, 1.36], [0.24, 0.3, 1.66], 0.04, { paint: 'metal', both: true });
   },
   /** One heavy six-sided barrel under a round pan of slugs. */
   ricochet(k) {
@@ -104,10 +104,13 @@ export const SECONDARIES = {
     if (rounds > 2) k.box([0.1, 0.5, 0.7], [0, 0.3, 0], { paint: 'dark', both: false });
     for (let i = 0; i < rounds; i++) { const [x, y] = at[i]; k.box([0.08, 0.06, 0.5], [x, y - 0.12, 0], { paint: 'metal', both: false }); one(i, () => missile(k, [x, y, 0.55], 1.1, 0.135)); }
   },
-  /** One or two long darts, a steel spike for a nose, broad fins. */
+  /** Up to three long darts, a steel spike for a nose, broad fins. */
   penetrator(k, { rounds, one }) {
     k.box([0.18, 0.18, 1.0], [0, 0.09, 0], { paint: 'dark', both: false });
-    for (let i = 0; i < rounds; i++) { const x = rounds === 1 ? 0 : (i - 0.5) * 0.62; k.box([rounds === 1 ? 0.1 : 0.36, 0.08, 0.5], [x / 2, 0.16, 0], { paint: 'metal', both: false }); one(i, () => missile(k, [x, 0.38, 0.8], 1.3, 0.16, { fins: 2.6, spike: 0.6, nose: 'metal', skin: 'dark' })); }
+    if (rounds > 1) k.box([0.64, 0.08, 0.5], [0, 0.18, 0], { paint: 'metal', both: false });
+    if (rounds > 2) k.box([0.1, 0.44, 0.5], [0, 0.36, 0], { paint: 'dark', both: false });
+    const at = rounds === 1 ? [[0, 0.38]] : [[-0.27, 0.38], [0.27, 0.38], [0, 0.72]];
+    for (let i = 0; i < rounds; i++) { const [x, y] = at[i]; one(i, () => missile(k, [x, y, 0.8], 1.3, 0.16, { fins: rounds > 1 ? 1.6 : 2.6, spike: 0.6, nose: 'metal', skin: 'dark' })); }
   },
   /** A square pod of twelve tubes; a volley spent leaves its tubes dark. */
   swarm(k, { rounds, one }) {
@@ -172,19 +175,19 @@ export const SECONDARIES = {
 const bare = (k) => { k.box([0.5, 0.07, 0.7], [0, 0.035, 0], { paint: 'dark', both: false }); k.box([0.14, 0.05, 0.4], [0, 0.09, 0], { paint: 'metal', both: false }); };
 
 /**
- * Puts `loadout` ({ primary, secondaries: [{ id, charges } or null, …] }) on a ship drawn in `k`: its primary at every
+ * Puts `loadout` ({ primary, secondaries: [{ id, charges } or null, …] }, its open slots only) on a ship drawn in `k`: its primary at every
  * gun seat (`guns`: { at: its mouth, u, on }), each open slot's secondary at that slot's seat (`secondary`: { at, u, dir, on,
  * pair }: `pair` the same weapon both sides, sharing its charges out; `on`, for either, the moving part it rides).
  */
 export function arm(k, { guns, secondary }, loadout) {
   const seated = (on, left, put) => (on === undefined ? put() : k.ride(on, left, put));
-  for (const { at: [x, y, z], u, on } of guns) for (const s of [1, -1]) seated(on, s < 0, () => k.place([x * s, y, z], u, () => PRIMARIES[loadout.primary](k, s)));
+  for (const { at: [x, y, z], u, on } of guns) for (const s of [1, -1]) seated(on, x * s < 0, () => k.place([x * s, y, z], u, () => PRIMARIES[loadout.primary](k, s)));
   loadout.secondaries.forEach((item, slot) => {
     const seat = secondary[slot], sides = seat.pair ? [1, -1] : [1];
     sides.forEach((s, side) => {
       const [x, y, z] = seat.at, mine = item ? Array.from({ length: item.charges }, (_, n) => n).filter((n) => n % sides.length === side || item.charges === 1) : [];
       const put = () => k.place([x * s, y, z], seat.u, () => (item ? SECONDARIES[item.id](k, { rounds: Math.max(1, mine.length), one: (i, draw) => { if (i < mine.length) k.load(slot, mine[i], draw); } }) : bare(k)), seat.dir ?? 1);
-      seated(seat.on, s < 0, put);
+      seated(seat.on, x * s < 0, put);
     });
   });
 }

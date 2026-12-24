@@ -16,28 +16,28 @@ Today, from behind, a ship is mostly its own engine glow (row 3 of any sheet). T
 
 One picture a ship, `<id>.jpg`: the ship; the view you fly, cruising and boosting, over today's; two loadouts; today's, its front, and a quarter of its hull left.
 
-| Ship | What it is, from its outline | Its own motion |
+| Ship | What it is, from its outline | Its own motion, and what sets it off |
 |---|---|---|
-| Wayfarer | A pod between two engine booms under one tail bar | The tail bar tilts with the stick; the brake opens clamshells round the bells and a ramp under the pod |
+| Wayfarer | A pod between two engine booms under one tail bar | The tail bar tilts with the stick; the pod's stern splits open to brake |
 | Interceptor | One big engine with a needle nose and a small wing | Wings swing back with speed, spread to brake |
-| Gunship | Two armoured shoulders with a low body between | Shoulder plates stand open in flight, clamp shut to brace |
-| Tender | A tall cab, four tanks in an open frame, a crane | The crane unfolds and works |
-| Nightjar | A thin dark flying wing with notched edge | Covers close over its engine slits as it goes dark |
-| Mattock | A pick: a crosswise head on a long shaft with four weapon bays | The bays swing out and their doors drop |
-| Shepherd | Two hulls with a flight deck between, a bridge on one side | Deck doors open, a drone rides up, the dish turns |
+| Gunship | Two armoured shoulders with a low body between | Shoulder plates stand open in flight, clamp shut when it brakes or is hit |
+| Tender | A tall cab, four tanks in an open frame, a crane | The crane unfolds and works while a module runs |
+| Nightjar | A thin dark flying wing with a notched edge | Covers close over its engine slits while its cloak is on |
+| Mattock | A pick: a crosswise head on a long shaft with four weapon bays | The bays swing out and their doors drop as a secondary is locked or fired |
+| Shepherd | Two hulls with a flight deck between, a bridge on one side | Deck doors open, two hounds ride up and the dish turns as the pack launches |
 | Ironclad | A long armoured slab, four engines, two turrets | The turrets track, recoil and reload |
 
-All of them also move their control surfaces with the stick, lean and open their nozzles, brake with flaps, and recoil as they fire. The Starwake keeps its living seams and its trail to itself.
+All of them lean their nozzles with the stick, and most open them to boost. All but the Gunship move flaps or tail surfaces. Most guns recoil; the mass driver's barrels spin. The Starwake keeps its living seams and its trail to itself.
 
-Each side keeps its colours from today's palettes, and the Bloom keeps its growths over the hull (`sides.jpg`). The Colonel's dress, kill bars and wingmen's glow stay; they need a named place on each new hull (build step 2).
+Each side keeps its colours from today's palettes, and the Bloom keeps its growths over the hull (`sides.jpg`). The Colonel's dress, kill bars and wingmen's glow stay; each new hull names the plates they go on (build step 3).
 
 ## What must not change, and where that binds
 
-- **Hit size.** The game treats your ship as one sphere, its plan's `radius`, drawn from `ROLE_RADIUS`. The mesh plays no part. The ranges stay as they are and nothing drawn, weapons included, leaves its sphere at the middle of its range.
-- **One catch.** The radius comes from the same random stream as the old recipe's shape. With the old recipe gone, a ship you already own would draw a different size within its range (Wayfarer 2.6 to 3.2). To avoid that, build step 2 stores nothing new but keeps the old draw order as a small function that returns only the radius and the paint. That is the one piece of the old recipes that survives.
-- **Shots.** They leave from where the sim has them. On four ships that point is hidden from behind, so the gun is drawn higher: Interceptor 0.4 units away, Ironclad 0.8, Mattock 0.9, Tender 1.1. The Shepherd's and Nightjar's are drawn up to 0.3 above it; the Wayfarer's and Gunship's sit on it. The flash and the first few metres of a bolt are drawn from the gun you see and join the sim's line.
-- **Turrets** (Ironclad) stand exactly on the sim's pivots.
-- **Size.** Lengths are within 8% of today's except the Gunship (4.8 for 5.2). Widths are close except the Mattock, 3.7 for 2.0, so its weapon bays can be seen, and the Tender, 3.6 for 4.5. Neither changes what hits you.
+- **Hit size.** The game treats your ship as one sphere, its plan's `radius`, drawn from `ROLE_RADIUS`. The mesh plays no part. The new model is drawn at `radius` over the middle of that range, so everything on it, weapons included, stays inside the sphere of any ship.
+- **The old recipes stay, as what the sim knows.** The plan `shipplan.js` makes also gives the sim its muzzles, turret pivots and the cells a wreck breaks into, and one random stream gives the radius, those points and the paint of a ship already in somebody's save. So the plan stays exactly as it is and only stops being drawn. That leaves recipes full of detail nobody sees, which is a debt: the proper end is a small table of radius, muzzles and pivots by ship. It would shift those numbers for ships already owned, so it is its own change, not part of this one.
+- **Shots.** They leave from where the sim has them. On the Wayfarer and Gunship the drawn gun is within 0.25 of that line. The Nightjar's is 0.2 above it, the Shepherd's 0.3. On four ships the point is hidden from behind, so the gun is drawn higher and further out: Interceptor 0.4 away, Ironclad 0.8, Mattock 0.9, Tender 1.1. The flash and the first few metres of a bolt are drawn from the gun you see and join the sim's line.
+- **Turrets** (Ironclad) are within 0.05 of the sim's pivots here; the build draws them at the pivots.
+- **Size.** Lengths are within 10% of today's. Widths are close except the Mattock, 3.7 for 2.0, so its weapon bays can be seen, and the Tender, 3.6 for 4.5. Neither changes what hits you.
 
 ## The engine glow
 
@@ -45,15 +45,17 @@ Today a white disc and a halo about as wide as the ship. New: the fire burns at 
 
 ## The kit
 
-One kit draws the Starwake, these ships, and later the ships you meet. It moves to `src/gen/shipkit/` once. A ship is a function that draws into it.
+One kit is to draw these ships, the Starwake (its mockup still has an older one of its own) and later the ships you meet. It moves to `src/gen/shipkit/` once. A ship is a function that draws into it.
 
 - **Shapes.** `hull` (a skin through cross-sections), `plate` (a panel laid on a hull), `wing`, `box`, `sheet`, `fin`, `drum`, `rod`, `bell` (an engine). Every triangle has a paint from a list of eleven. Edges, corner shade and wear are worked out from the shape.
 - **Moving parts.** `move(hinge, pose, draw)`: `pose(state)` gives a turn and a slide for what the ship is doing. Mirrored sides and parts riding on parts come free. The vertex shader does the work, so a moving part costs no draw call. The state is eased by time, not by frame, so 60 and 120 Hz match; at rest nothing moves; with reduced motion, stick movement is cut to 40%.
-- **Mounts.** A ship returns `guns` and `secondary`: each seat has a place, a size and, if it needs one, the moving part it rides. `arm()` puts the loadout on the seats.
+- **Mounts.** A ship returns `guns` and `secondary`: each seat has a place, a size and, if it needs one, the moving part it rides. `arm()` puts the loadout on the seats, one for each open slot. Each slot's triangles are one run of the ship's geometry, so the dock's blueprint can draw them alone, and its labels point at the seats.
 - **Rounds.** `load(slot, n, draw)`: round `n` of that slot's rack, drawn only while the rack holds it.
 - **Parts that come off.** `move(..., { name: 'wing' })`. `hide('wing')` takes it off with whatever it carries; `pieceOf` gives it as a piece to throw. No extra cost while whole (`hurts.jpg`, last row). Nothing uses this on your own ship yet.
 - **Damage.** One number, 0 to 3.
-- **Blocks.** Each ship also names 6 to 10 plain boxes, its `parts`. Wreck cutting, damage smoke, thruster puffs and the dock's blueprint read those as they do today.
+- **Lamps and halo.** `uLamp` brightens a ship's lamps, `uHalo` its engines' halo. The overdrive's hot fins get a dial of the same kind, and a drone that leaves its cradle is a part that comes off.
+- **Cloak.** One opacity for hull and flames, as today.
+- **Wrecks.** Nothing new: `wreckage.js` already cuts whatever is drawn by the sim's cells. It must read a triangle's colour from its paint number.
 
 ## Weapons on the ship
 
@@ -87,46 +89,46 @@ Where a ship's own guns would compete with the equipped one they are gone. Only 
 
 ## Damage
 
-At three quarters of the hull, scorches; at half, burnt plates and the first torn open; at a quarter, the frame shows with hot edges. It centres on the wounds the smoke and flame already come from, and mends clean. `hurts.jpg` shows it without that smoke and flame, which stay as they are. It costs no triangles and no draw calls, so wingmen and rivals get it too.
+At three quarters of the hull, scorches, which is a new step; at half, where the smoke starts today, burnt plates and the first torn open; at a quarter, where the flames start, the frame shows with hot edges. At a tenth the black smoke stays as it is. It mends clean. The burnt plates and the smoke must be in the same places, so the ship picks its wounds once from its new hull and `damagelook.js` uses them; today it picks from the old plan. `hurts.jpg` shows the hull without smoke and flame. It costs no triangles and no draw calls, so wingmen and rivals get it too.
 
 ## Cost
 
 Measured with the mockup page on one Mac, GPU, 1600 by 900. Triangles include flames.
 
-| Ship | Today, no secondaries | New, pulse only | New, every slot full | Far version, full |
+| Ship | Today, no secondaries | New, pulse only | New, a heavy loadout | The same, far version |
 |---|---|---|---|---|
-| Wayfarer | 6,272 in 10 draws | 7,580 in 2 | 12,492 in 2 | 7,104 in 2 |
-| Interceptor | 3,890 in 8 | 4,546 in 2 | 9,698 in 2 | 5,818 in 2 |
-| Gunship | 6,684 in 14 | 8,856 in 2 | 13,480 in 2 | 7,536 in 2 |
-| Tender | 5,836 in 10 | 8,084 in 2 | 12,356 in 2 | 7,236 in 2 |
-| Nightjar | 3,652 in 10 | 3,604 in 2 | 6,276 in 2 | 4,308 in 2 |
-| Mattock | 5,064 in 10 | 6,480 in 2 | 13,072 in 2 | 7,864 in 2 |
-| Shepherd | 6,616 in 10 | 8,108 in 2 | 10,780 in 2 | 6,388 in 2 |
-| Ironclad | 7,796 in 18 | 8,216 in 2 | 13,128 in 2 | 6,836 in 2 |
+| Wayfarer | 6,272 in 10 draws | 7,580 in 2 | 12,732 in 2 | 7,224 in 2 |
+| Interceptor | 3,890 in 8 | 4,546 in 2 | 11,298 in 2 | 7,050 in 2 |
+| Gunship | 6,684 in 14 | 8,856 in 2 | 13,720 in 2 | 7,656 in 2 |
+| Tender | 5,836 in 10 | 8,084 in 2 | 11,636 in 2 | 6,112 in 2 |
+| Nightjar | 3,652 in 10 | 3,604 in 2 | 8,116 in 2 | 4,528 in 2 |
+| Mattock | 5,064 in 10 | 6,480 in 2 | 12,992 in 2 | 7,824 in 2 |
+| Shepherd | 6,616 in 10 | 8,108 in 2 | 11,660 in 2 | 6,496 in 2 |
+| Ironclad | 7,796 in 18 | 8,216 in 2 | 13,368 in 2 | 6,956 in 2 |
 
-**A full fight** (you, four wingmen, four rivals; two secondaries each): today 100 draws and 52,000 triangles. New: 18 draws, 88,000 triangles all in full, 51,000 all in the far version. A frame took 2.2 to 3.0 ms in every case, against 1.6 to 2.1 for an empty sky: too close to call a winner on this machine. A phone has not been measured.
+**A full fight** (you, four wingmen, four rivals; two secondaries each): today 100 draws and 52,000 triangles. New: 18 draws, 88,000 triangles all in full, 51,000 all in the far version. A frame took 2.1 to 3.0 ms in every case, against 1.6 to 2.1 for an empty sky: too close to call a winner on this machine. A phone has not been measured.
 
-**Budgets, to be held by a test:** 2 draws a ship; a ship with the heaviest weapons it can carry at most 16,000 triangles near and 8,500 far (the worst drawn here: the Gunship's 15,640, the Mattock's 8,236); the nine-ship fight at most 20 draws. The far version drops small detail, rounded edges and most moving parts, and takes over when a ship is under about 80 pixels (a first guess, set in step 6). Your own ship is never the far one.
+**Budgets, to be held by a test:** 2 draws a ship; at most 17,500 triangles near and 9,500 far with the heaviest weapons there are (the worst of every combination is the Gunship's 17,136 and 9,184), shields and modules on top as today; the nine-ship fight at most 20 draws. The far version drops small detail, rounded edges and most moving parts, and takes over when a ship is under about 80 pixels (a first guess, set in step 6). Your own ship is never the far one.
 
 **Building is the real cost.** A full ship takes 20 to 60 ms to build, against 2 to 6 today; a far one 9 to 22. In the dock that is fine: a new weapon shows at once. In flight it would hitch, so wingmen's and rivals' ships are built during the jump and kept by hull and loadout, and a ship arriving mid-fight starts as its far version.
 
 ## What is deleted
 
-In `src/gen/shipplan.js`, the eight player recipes, bar the size and paint draw above. `src/gen/hardware.js`'s gun and secondary models, for `arsenal.js`; its shields and modules stay and go through the kit. The three old hull fingerprints in `tests/hardware.test.js`. Player ships stop using the sprite glow and nozzle discs; enemies keep them until they are redrawn.
+`src/gen/hardware.js`'s gun and secondary models, for the arsenal; its muzzle table stays, since the sim reads it, and its shields and modules stay and go through the kit. For your ships, wingmen and rivals: the sprite glow and nozzle discs, and the drawing of the old plan. Enemies keep all of that until they are redrawn. The old recipes stay for the reason above. In `tests/hardware.test.js` and `tests/dock.test.js`, what checks the deleted models moves to the new ones.
 
 ## Tests
 
-Each hull, for every side and both versions: inside its budget, inside its sphere, muzzles and pivots where the sim has them. Every weapon fits every seat, and its round count matches its charges. The same radius and paint as before for a list of saved seeds. Motion: at rest nothing moves; 60 and 120 Hz end in the same place; reduced motion travels less. Each blocks list still cuts into wreck pieces. One GPU smoke test that both shaders compile. `git diff src/sim` is empty in every step.
+Each hull, for every side and both versions: inside its budget and its sphere. Every weapon fits every seat, and its rounds match its charges. The old plan's fingerprints stay as they are, which proves radius, muzzles, pivots and wreck cells did not move. Motion: at rest nothing moves; 60 and 120 Hz end in the same place; reduced motion travels less; a left-hand seat moves the left-hand way. A wreck keeps the hull's colours. One GPU smoke test that both shaders compile. `git diff src/sim` is empty in every step.
 
 ## Build plan
 
 Small PRs, none touching the sim:
 
-1. **The kit**: shapes, paint, motion, flames, in `src/gen/shipkit/` and `src/render/`, with tests. Nothing uses it yet.
-2. **Wayfarer and Ironclad** in the game: hull, motion, blocks, dress and bars, dock and hangar, build cache.
-3. **The other six.** Old recipes deleted.
-4. **Weapons**: the arsenal, seats, rounds, the dock changing the ship as you fit, the flash from the drawn gun.
-5. **Damage in steps.**
+1. **The kit**: shapes, paint, motion, flames, with tests. Nothing uses it yet.
+2. **The weapon models** on the kit, with tests. Still unused. They come before the hulls, since a hull in the game with old weapon models would carry them in the wrong places.
+3. **Wayfarer and Ironclad** in the game, whole: hull, motion, weapons, rounds, dress and bars, the dock, its blueprint and the hangar, wrecks, cloak, build cache, the flash from the drawn gun.
+4. **The other six**, and the old models deleted.
+5. **Damage in steps**, with the smoke moved to the same wounds.
 6. **Measure** the nine-ship fight on a phone, then set where the far version takes over.
 
 ## Next: the ships you meet

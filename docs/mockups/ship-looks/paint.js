@@ -108,7 +108,7 @@ function patch(shader) {
         vec3 rib = abs(fract(vAt * vec3(2.3, 2.3, 2.6)) - 0.5);
         float frame = smoothstep(0.42, 0.45, max(rib.x, rib.z));
         paint = mix(paint, mix(vec3(0.012, 0.01, 0.009) + 0.05 * noise3(vAt * 14.0) * vec3(1.0, 0.8, 0.65), vec3(0.11, 0.1, 0.1), frame * smoothstep(0.3, 0.5, noise3(vAt * 3.3 + 3.0))), bare);
-        ember = uHurt > 2.5 ? smoothstep(0.02, 0.0, abs(near + 0.055)) * smoothstep(0.42, 0.75, noise3(vAt * 9.0)) : 0.0;
+        ember = uHurt > 2.5 ? (1.0 - smoothstep(0.0, 0.02, abs(near + 0.055))) * smoothstep(0.42, 0.75, noise3(vAt * 9.0)) : 0.0;
       }
       diffuseColor.rgb = vFire > 0.5 ? vec3(0.0) : paint;`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;')
@@ -128,13 +128,14 @@ function patch(shader) {
 }
 
 const SKYLIGHT = 0xa3a8b0, luma = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-/** The one material of a ship in `paints`. `fill`: the share of its paint it gives off, so a hull flown at the sun still reads. */
-export function shipMaterial(paints, { fill = 0.12, rim = null, moves, wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector3()) } = {}) {
+const FILL = 0.12; // the share of its paint a hull gives off, so one flown at the sun still reads
+/** The one material of a ship in `paints`. */
+export function shipMaterial(paints, { rim = null, moves, wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector3()) } = {}) {
   const m = new THREE.MeshStandardMaterial({ map: panelMap() });
   m.userData.u = {
     uPaint: { value: SLOTS.map((s) => paints[s]) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...FINISH[s])) },
     ...moves.uniforms,
-    uFill: { value: fill }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
+    uFill: { value: FILL }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
   };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'ship-kit';

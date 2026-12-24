@@ -1,7 +1,7 @@
 // The kit the ships are built with (docs/superpowers/specs/2026-12-23-ship-looks-design.md): hulls lofted through
 // stations with hard folds, wings with a real section, engine bells you can see into, armour plates that lie over a hull.
 // Everything a ship is painted in goes into one geometry, each triangle carrying the number of its paint (SLOTS), so a
-// whole hull is one draw call whatever its colours. Grown from the Starwake's kit (docs/mockups/starwake/ship.js).
+// whole hull is one draw call whatever its colours.
 // Axes: forward = -Z, up = +Y, right = +X. `fine` false draws the same ship cheap, for far off and for crowds.
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -228,7 +228,7 @@ export function createKit({ fine = true } = {}) {
     put(list, both, undefined, [...cap(rows[0], paint), ...cap(rows[1], paint)]);
   }
 
-  /** Any other geometry in one paint: the game's own parts (its guns and what is fitted). */
+  /** Any other geometry in one paint: the game's own parts (a shield's and a module's, gen/hardware.js). */
   function other(geometry, paint) {
     const g = geometry.index ? geometry.toNonIndexed() : geometry, p = g.attributes.position.array, uv = g.attributes.uv?.array;
     for (let t = 0; t < p.length / 9; t++) tri([...p.slice(t * 9, t * 9 + 3)], [...p.slice(t * 9 + 3, t * 9 + 6)], [...p.slice(t * 9 + 6, t * 9 + 9)], paint, uv ? [...uv.slice(t * 6, t * 6 + 6)] : [0, 0, 0, 0, 0, 0]);
@@ -285,10 +285,11 @@ export function createKit({ fine = true } = {}) {
     if (parts.length >= PARTS) throw new Error('too many moving parts');
     return parts.push({ at, pose, on: over, mirror, name, twin: null }) - 1;
   }
-  /** The mirror image of part `k`, made when something is first drawn on it. */
+  /** The mirror image of part `k`, made when something is first drawn on it: the part itself if it hangs on the middle line. */
   function twin(k) {
     if (k < 0) return k;
     const p = parts[k];
+    if (p.at[0] === 0 && twin(p.on) === p.on) return k;
     return (p.twin ??= addPart([-p.at[0], p.at[1], p.at[2]], p.pose, twin(p.on), true, p.name && `${p.name}-left`));
   }
 
