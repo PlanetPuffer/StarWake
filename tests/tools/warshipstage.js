@@ -1,0 +1,85 @@
+// The page warshiplook.mjs and `gpuframe --stage` open: the whole game (src/main.js), and `window.warships`, which stands
+// a warship of src/gen/warships in the sector it is flying, in that sector's light, though no run of the game meets one.
+import '../../src/main.js';
+import * as THREE from 'three';
+import { ARSENAL } from '../../src/gen/warships/arsenal.js';
+import { createWarship } from '../../src/render/warship.js';
+import { createWreckFire } from '../../src/render/wreckfire.js';
+
+const DESIGNS = { arsenal: ARSENAL };
+const S = { ship: null, fire: null, time: 0, turn: new THREE.Quaternion() };
+const scene = () => starwake.gfx.scene;
+/** A point of the stage in the world: its middle is the world's, the star `bearing` round from its -z (stand). */
+const at = (p) => new THREE.Vector3(...p).applyQuaternion(S.turn);
+
+/** The sector's rocks and hulks out of the picture: they lie anywhere, and across anything. */
+function bare() { const all = scene().children[0].children, i = all.findIndex((o) => o.isHemisphereLight); for (const o of all.slice(i + 1, i + 4)) o.visible = false; }
+
+/** The stage stood empty so the star lies `bearing` radians round from its -z toward +x. */
+function stand(bearing) {
+  S.ship?.dispose();
+  S.fire?.dispose();
+  S.ship = S.fire = null;
+  const { pos } = starwake.sim.plan.star;
+  S.turn.setFromAxisAngle(new THREE.Vector3(0, 1, 0), bearing - Math.atan2(pos[0], -pos[2]));
+  bare();
+}
+
+/** Warship `name` on the stage at its middle, leaning `roll`: the ship (render/warship.js), its fittings and its wounds the caller's to set. */
+function put(name, roll = 0) {
+  S.ship?.dispose();
+  S.ship = createWarship(DESIGNS[name]);
+  S.ship.object.quaternion.copy(S.turn).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), roll));
+  scene().add(S.ship.object);
+  S.fire ??= createWreckFire(scene(), 200, new THREE.Vector3(...starwake.sim.plan.star.pos));
+  return S.ship;
+}
+
+/** Today's boss `name` on the stage, at rest where a warship would stand. */
+function boss(name) {
+  const { sim } = starwake, b = sim.spawnBoss(at([0, 0, 0]), name);
+  b.arrival = 0;
+  for (const part of b.parts) part.arrival = 0;
+  b.flight.quaternion.copy(S.turn);
+  b.flight.velocity.set(0, 0, 0);
+}
+
+/** Fittings `names` of the ship set to `to` ({ open, heat, spent, yaw, pitch, kick }). */
+function set(names, to) { for (const n of [names].flat()) Object.assign(S.ship.fittings[n], to); S.ship.pose(); }
+
+/** Your ship held at `me` looking at `look`, nobody else about, for `n` steps of `dt` seconds; the warship's fire with it. */
+function hold(me, look, n = 3, dt = 1 / 60) {
+  const { sim, aim } = starwake, f = sim.player.flight, p = at(me);
+  for (let i = 0; i < n; i++) {
+    for (const e of sim.enemies) if (e !== sim.boss) e.alive = false;
+    f.position.copy(p);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(p, at(look), new THREE.Vector3(0, 1, 0)));
+    aim.reset(f.quaternion);
+    starwake.advance(dt);
+    S.time += dt;
+    S.ship?.update(dt);
+  }
+  S.fire?.sync(S.ship?.fires ?? [], S.time, starwake.gfx.quality);
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
+}
+
+/** The camera at `eye` looking at `look`, `fov` high. */
+function view({ eye, look, fov = 42 }) {
+  const { camera } = starwake.gfx;
+  camera.position.copy(at(eye));
+  camera.up.set(0, 1, 0);
+  camera.lookAt(at(look));
+  camera.fov = fov;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld(true);
+}
+
+/** The picture from `eye` (view), as a JPEG. */
+function snap(from) {
+  view(from);
+  starwake.view.redraw();
+  return starwake.gfx.renderer.domElement.toDataURL('image/jpeg', 0.94);
+}
+
+window.warships = { THREE, S, stand, put, boss, set, hold, view, snap };
