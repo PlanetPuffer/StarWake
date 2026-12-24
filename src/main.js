@@ -354,6 +354,7 @@ function route(ev, cleared, arrivals) {
     case 'wingDown': case 'freighterLost': case 'convoyLost': case 'shuttleLost': case 'stationLost': case 'nestLost': audio.lost(); break;
     case 'consumableRefused': case 'abilityRefused': case 'bayRefused': audio.refused(); break;
     case 'allyLaunched': case 'allyDocked': audio.order(heard(ev.pos)); break; // out of its bay, or in
+    case 'wreckGunWakes': audio.tell(ev.delay, heard(ev.pos)); break; // one of the dead ship's guns turns to someone
     case 'strikeMark': audio.tell(ev.delay, { level: 0.6 }); break; // your own mortars' mark
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;

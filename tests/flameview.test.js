@@ -7,7 +7,6 @@ import { Group, Matrix4, Vector3, Quaternion } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { planDrone } from '../src/gen/droneplan.js';
-import { planBuilt } from './shipkit.js';
 import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 import { flameBase, flameLength, flameStretch, FLAME_WIDTH, GLOW_FLOOR } from '../src/render/flames.js';
 import { FLIGHT_DEFAULTS } from '../src/sim/flight.js';
@@ -21,7 +20,7 @@ const { CAPITAL_SPEED } = await import('../src/sim/capital.js');
 const SHIP_PALETTE = Object.freeze({ finish: 'clean', glare: 0.45, body: 0x808890, accent: 0x445566, dark: 0x16191d, glow: 0x8ff0ff });
 const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 const plan = (role, seed = 3) => planShip(createRng(seed).fork(role), role);
-const PARTS_SHIPS = ['freighter', 'carrier', 'shielder', 'courier'].map((role) => planBuilt(createRng(3).fork(role), role)); // drawn from their parts (yours and the common fighters are the kit's: kitgame.test.js, raiderlooks.test.js)
+const PARTS_SHIPS = ['carrier', 'freighter'].map((role) => plan(role)); // drawn from their parts (yours and the raiders are the kit's: kitgame.test.js, raiderlooks.test.js)
 const enginesOf = (group) => {
   const flames = [], sprites = [];
   group.traverse((o) => {
@@ -153,12 +152,12 @@ test('the lit nozzle faces dim with the glow, and nothing else that glows does: 
     const role = p.role, mesh = buildShipMesh(p, SHIP_PALETTE);
     const lit = [];
     mesh.traverse((o) => { if (o.isMesh && o.geometry.attributes.nozzle) lit.push(o); });
-    assert.ok(lit.length > 0 && lit.every((o) => ['glow', 'engine'].includes(o.material.name)), role);
+    assert.ok(lit.length > 0 && lit.every((o) => o.material.name === 'glow'), role);
     const marks = lit.flatMap((o) => [...o.geometry.attributes.nozzle.array]);
     assert.ok(marks.includes(1), `${role} has nozzle faces`);
     // Each mark is its part's: every other light stays 0 and is left alone.
     const count = (parts) => parts.reduce((n, x) => n + partGeometries(x).reduce((m, g) => m + g.attributes.position.count, 0), 0);
-    const lights = p.parts.filter((x) => x.material === 'glow' || x.material === 'engine');
+    const lights = p.parts.filter((x) => x.material === 'glow');
     assert.equal(marks.filter((v) => v === 1).length, count(lights.filter((x) => x.kind === 'nozzle')), `${role} marks its nozzles`);
     assert.equal(marks.filter((v) => v === 0).length, count(lights.filter((x) => x.kind !== 'nozzle')), `${role} leaves the rest`);
     others += marks.filter((v) => v === 0).length;

@@ -46,9 +46,10 @@ export function flightWant(out, flight, prevQuat, dt, change, p) {
 /**
  * The plan's ship as the game draws it. One that may be small on screen (`far`: any but your own, and those in the dock)
  * has a far version too, and is never built all at once: what is not kept yet is asked for, and it takes each version up
- * as it is built (`lod`), drawn as nothing until its first. `builder`: who built a raider whose plan does not say.
+ * as it is built (`lod`), drawn as nothing until its first. `builder`: who built a raider whose plan does not say;
+ * `mirrored`: a part on its host's left, its right one's mirror image.
  */
-export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false, builder = null } = {}) {
+export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false, builder = null, mirrored = false } = {}) {
   const spec = specOf(plan, builder), scale = kitScale(plan);
   const role = raiderOf(plan)?.role ?? null, raider = role && raiderLook(plan, palette);
   let risen = 0; // how far a raider's edge and lamps have risen, for how far off it was last seen
@@ -57,7 +58,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
   const stocks = []; // by slot, the rounds its rack holds
   const group = new THREE.Group(), model = new THREE.Group();
-  model.scale.setScalar(scale);
+  model.scale.set(mirrored ? -scale : scale, scale, scale);
   group.add(model);
   const variants = {}; // 'near' and 'far', once built
   let shown = null, bands = null;

@@ -7,13 +7,16 @@ import { WAY, deadShip } from '../src/gen/deadshipplan.js';
 import { ENVIRONMENTS, STAR_HEAT_RANGE, planSector, seedFor } from '../src/gen/scene.js';
 import { hulkSpheres } from '../src/gen/hulks.js';
 import { hullGap, hullOf, shipHit } from '../src/sim/boss.js';
-import { BODY_ROOM, DEAD_SHIP_FROM, DEAD_SHIPS_OUT, FIELD_ROOM, FIELD_ODDS, ODDS, START_ROOM, clearRound, layDeadShip } from '../src/sim/deadship.js';
-import { advanceRun, createRun, deadShipAt, restartSector, routeCards, sectorOptions, snared } from '../src/sim/run.js';
+import { BODY_ROOM, DEAD_SHIP_FROM, FIELD_ROOM, FIELD_TIMES, ODDS, START_ROOM, clearRound, layDeadShip } from '../src/sim/deadship.js';
+import { advanceRun, createRun, deadShipAt, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { GATE_RADIUS, createSim } from '../src/sim/world.js';
+import { castFor, lineFor, newWar } from '../src/sim/campaign.js';
+import { createRng } from '../src/core/rng.js';
+import { quiet } from './flightkit.js';
 import { DT, controls } from './simkit.js';
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => i + 1);
@@ -216,41 +219,59 @@ test('nothing spawns in it and no gate opens in it, though you are inside', () =
   assert.ok(hullGap(sim.deadShip, sim.gate.pos) > GATE_RADIUS + 60);
 });
 
-test('which sectors have one: ordinary solo ones without a boss from sector 3, one in six, one in three of the wreck fields', () => {
+test('which sectors have one: ordinary solo ones without a boss from sector 3, by the odds of whose pilot flies there, more in the wreck fields', () => {
   const card = { mix: SOLO, boss: null, planet: false, twist: null, capital: null, battle: null, territory: fillTerritory('open', 'compact', 'hegemony') };
   const share = (environment, over = {}, from = {}) => {
     let n = 0;
-    for (let seed = 1; seed <= 900; seed++) if (deadShipAt({ ...runAt({ sector: 6, lastTrap: 6, deadShip: false, ...from }), seed }, { ...card, sectorSeed: seedFor(environment, seed * 31), ...over }, true)) n++;
+    for (let seed = 1; seed <= 900; seed++) if (deadShipAt({ ...runAt({ sector: 6, lastTrap: 6, deadShip: false, ...from }), seed }, { ...card, sectorSeed: seedFor(environment, seed * 31), ...over })) n++;
     return n / 900;
   };
-  assert.ok(Math.abs(share('belt') - ODDS) < 0.04 && ODDS === 1 / 6);
-  assert.ok(Math.abs(share('wrecks') - FIELD_ODDS) < 0.05 && FIELD_ODDS === 1 / 3);
+  for (const [side, odds] of [['compact', ODDS.navy], [null, ODDS.none], ['bloom', ODDS.bloom]]) {
+    assert.ok(Math.abs(share('belt', {}, { side }) - odds) < 0.05, `${side}`);
+    assert.ok(Math.abs(share('wrecks', {}, { side }) - Math.min(1, odds * FIELD_TIMES)) < 0.05, `${side}, a wreck field`);
+  }
   assert.ok(share('wrecks', {}, { sector: DEAD_SHIP_FROM - 1 - 1 }) === 0 && share('wrecks', {}, { sector: DEAD_SHIP_FROM - 1 }) > 0);
   const never = [
     { boss: 'carrier' }, { planet: true }, { capital: 'bastion' }, { battle: { rival: 'hegemony' } }, { mix: { kind: 'squadron', role: 'attack', wing: 3 } },
     { mix: { kind: 'escort', wing: 0 } }, { mix: { kind: 'solo', wing: 0, duel: true } }, { territory: { kind: 'rival', sides: ['bloom'] } },
   ];
-  let trapped = 0;
-  for (let seed = 1; seed <= 900; seed++) { // the Snare on the way there comes first
-    const run = { ...runAt({ sector: 8, lastTrap: 0, deadShip: false }), seed }, to = { ...card, sectorSeed: seedFor('wrecks', seed * 31) };
-    if (snared(run, to)) { trapped++; assert.equal(deadShipAt(run, to, true), false); }
-  }
-  assert.ok(trapped > 50);
   for (const over of never) assert.equal(share('wrecks', over), 0, JSON.stringify(over));
 });
 
-test('no real run has one until its switch is turned; one brought by hand goes with its sector', () => {
-  assert.equal(DEAD_SHIPS_OUT, false);
-  const over = { player: { dmg: { hull: 1, hullMax: 1 }, secondaries: [], selected: 0, consumables: [], pick: 0 }, ship: { warpRepair: 0, id: 'wayfarer' }, score: 0, plan: { environment: 'belt' }, bounty: 0, chips: 0, kills: 0, rescue: 0, stowed: {}, defeated: {}, elites: {}, sideDefeats: {} };
-  let run = createRun(5, [], 'wayfarer', 'compact');
-  assert.equal(run.deadShip, false);
-  run = { ...run, deadShip: true };
-  for (let i = 0; i < 12; i++) {
-    const card = routeCards(run)[0], due = deadShipAt(run, card);
-    run = advanceRun(run, over, card);
-    assert.equal(run.deadShip, due); // and with the switch turned, the run does as deadShipAt says
+test('a run has the ones deadShipAt says, a sector a Snare waits before too, once you are out of it; each goes with its sector', () => {
+  let had = 0, trapped = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    let run = createRun(seed, [], 'wayfarer', 'compact');
     assert.equal(run.deadShip, false);
-    assert.equal(sectorOptions(run).sector.deadShip, undefined);
+    for (let i = 0; i < 9; i++) {
+      const card = routeCards(run)[0], due = deadShipAt(run, card);
+      run = advanceRun(run, { cleared: true, pilotLog: {}, flight: null, space: null, ...quiet() }, card);
+      assert.equal(run.deadShip, due);
+      assert.equal(sectorOptions(run).sector.deadShip, due && run.leg !== 'trap' ? true : undefined);
+      if (due) had++;
+      if (due && run.leg === 'trap') {
+        trapped++;
+        assert.equal(sectorOptions({ ...run, leg: 'space' }).sector.deadShip, true);
+      }
+      assert.equal(restartSector(run).deadShip, false);
+    }
   }
-  assert.equal(restartSector({ ...run, deadShip: true }).deadShip, false);
+  assert.ok(had > 15 && trapped > 3, `${had}, ${trapped} past a Snare`);
+});
+
+test('about half of all runs meet one by sector 10, whoever flies', () => {
+  for (const side of ['compact', null, 'bloom']) {
+    const rng = createRng(3).fork('half of runs'), wars = Array.from({ length: 10 }, (_, i) => newWar(i + 1).campaign), n = 300;
+    let met = 0;
+    for (let r = 0; r < n; r++) {
+      const campaign = wars[r % wars.length];
+      let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', side, {}, side ? lineFor(campaign, side) : 0, castFor(campaign, side)), any = false;
+      while (run.sector < 10) {
+        run = advanceRun(run, { cleared: true, pilotLog: {}, flight: null, space: null, ...quiet() }, rng.pick(routeCards(run)));
+        any ||= run.deadShip;
+      }
+      if (any) met++;
+    }
+    assert.ok(met / n > 0.41 && met / n < 0.59, `${side}: ${(100 * met / n).toFixed(0)}% of runs`);
+  }
 });

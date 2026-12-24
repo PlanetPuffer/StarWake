@@ -7,7 +7,7 @@ import { RAIDER_FINISH, typeColor, wornPaints } from './palettes.js';
 const SIDE_PAINTS = Object.freeze({
   compact: [{ body: 0xdcd8cc, accent: 0x2f6db5, dark: 0x3b4350, engine: 0x9fd8ff }], // ivory, azure stripes, pale blue engines
   hegemony: wornPaints('hegemony').filter((_, i) => i !== 1).map(({ body, accent, dark, glow }) => ({ body, accent, dark, engine: glow })), // as your own Hegemony ships wear, but the darkest: graphite and steel, orange, amber engines
-  rogue: [{ body: 0x1c1d21, accent: 0xffd23a, dark: 0x0e0e10, patch: 0xdcd8cc, scrap: 0x565d68, mark: 0xe0242c }], // black, hazard yellow, red rings
+  rogue: [{ body: 0x1c1d21, accent: 0xffd23a, dark: 0x0e0e10, patch: 0xdcd8cc, mark: 0xe0242c }], // black, hazard yellow, red rings
 });
 
 /** A paint of `side`'s for `role` (one of the shared raider roles, all of which have a type colour), picked by `rng`. */

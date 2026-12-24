@@ -1,6 +1,6 @@
 // The enemy ships' design page: the new ships and today's in the game's own light, sky, bloom and tone mapping.
 // Built from the game's ship kit (src/gen/shipkit); pictures.mjs bundles it and takes the pictures. The common fighters
-// (group 1) are in the game, so their `today` is the new ship.
+// (group 1) and the odd ones (group 2) are in the game, so their `today` is the new ship.
 import * as THREE from 'three';
 import { createRng } from '../../../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../../../src/gen/shipplan.js';
@@ -14,14 +14,13 @@ import { FLAME } from '../../../src/render/flames.js';
 import { buildShipMesh } from '../../../src/render/ships.js';
 import { buildCapitalMesh } from '../../../src/render/capital.js';
 import { BASTION } from '../../../src/gen/capitalplan.js';
-import { createMount } from '../../../src/sim/boss.js';
+import { SEAT, createMount } from '../../../src/sim/boss.js';
 import { bossParts } from '../../../src/sim/bossparts.js';
 import { createKit, pieceOf } from '../../../src/gen/shipkit/kit.js';
 import { restState } from '../../../src/gen/shipkit/motion.js';
-import { RAIDER_ROLES, drawRaider } from '../../../src/gen/shipkit/raiders.js';
+import { CARRIED, RAIDER_ROLES, altOf, drawRaider } from '../../../src/gen/shipkit/raiders.js';
 import { buildKitShip, paintsOf } from '../../../src/render/kitship.js';
 import { BEASTS, beast, onTrail } from './beasts.js';
-import { ODD } from './odd.js';
 import { HULKS } from './hulks.js';
 import { SECONDS, createFilm } from './film.js';
 
@@ -32,6 +31,17 @@ const paletteOf = (id, side, shade) => (sided(id) ? pickSidePalette(createRng(sh
 /** The parts a boss of role `id` carries, planned for one of the middle size. */
 const partsOf = (plan) => (plan.mounts || plan.body ? bossParts(plan, 5) : []);
 const midPlan = (id) => { for (let i = 0; ; i++) { const plan = planShip(createRng(i), id); if (Math.abs(plan.radius / mid(id) - 1) < 0.02) return plan; } };
+
+/** `make(part, i)`'s mesh of each of `parts` stood on its mount on `object`, as sim/boss.js pins them, `size` the host's scale. */
+function placeParts(object, parts, size, make) {
+  parts.forEach((p, i) => {
+    const m = make(p, i), mount = createMount(null, p.mount);
+    m.quaternion.copy(mount.rest);
+    m.position.copy(mount.offset).addScaledVector(mount.normal, p.plan.radius * SEAT[p.role]).multiplyScalar(size);
+    if (mount.offset.x < 0) m.scale.x *= -1;
+    object.add(m);
+  });
+}
 
 /** An enemy's paints: its side's, its lamps its type's colour, `flesh` the red of a rogue's bounty ring. */
 function enemyPaints(palette) {
@@ -70,17 +80,22 @@ function haloAt(dist, id, engines) {
 }
 
 /** Role `id` redrawn as `side` builds it, or (`ally`) as one of your own wing wears it. `userData.pose(state, flame length)` stands it. */
-function redrawn(id, { side = 'compact', shade = 3, fine = true, hurt = 0, hidden = [], lamp = 1, scale = 1, dist = 40, ally = false } = {}) {
+function redrawn(id, { side = 'compact', shade = 3, fine = true, hurt = 0, hidden = [], lamp = 1, scale = 1, dist = 40, ally = false, alt = id === 'buzzsaw' && side === 'rogue', palette = ally ? wornPalette(createRng(shade), side, true) : paletteOf(id, side, shade) } = {}) {
   const far = Math.min(1, Math.max(0, (dist - 80) / 170)); // near, its paint says who built it; far off, its rim, its lamps and its engines' glow say where and what it is
   if (BEASTS.includes(id)) { const o = beast(id, paletteOf(id, side, shade), mid(id), { parts: partsOf(midPlan(id)), far }); o.scale.setScalar(scale); return o; }
-  const k = createKit({ fine }), made = (RAIDER_ROLES.includes(id) ? drawRaider(k, { role: id, side }) : (ODD[id] ?? HULKS[id])(k, side)) ?? {};
-  const palette = ally ? wornPalette(createRng(shade), side, true) : paletteOf(id, side, shade), paints = enemyPaints(palette), lift = liftOf(id, paints);
+  const k = createKit({ fine }), made = (RAIDER_ROLES.includes(id) ? drawRaider(k, { role: id, side, alt }) : HULKS[id](k, side)) ?? {};
+  const paints = enemyPaints(palette), lift = liftOf(id, paints);
   const { object, hull, flame, moves } = buildKitShip(k, { seed: shade + 11, palette, radius: mid(id), flame: made.flame ?? mid(id) * 0.35, paints: lifted(paints, lift) }), { geometry, material } = hull;
   material.userData.u.uHurt.value = hurt;
   if (lift) material.userData.u.uFill.value = lift.fill;
   material.userData.u.uRim.value.multiplyScalar(lerp(lift?.edge ?? 0.22, id === 'tender' ? 2.82 : 1.2, far)); // a tender has no engines to be seen by
   hidden.forEach((name) => moves.hide(name));
   if (flame) flame.userData.glow(haloAt(dist, id, k.engines), far); // far off it stands behind the ship, so its outline shows against it
+  if (CARRIED[id] && id !== 'reaver') { // the parts it carries on its mounts, each a ship of its own
+    let plan;
+    for (let i = 0; !plan || altOf(id, plan) !== alt; i++) plan = planRole(createRng(i), id, side);
+    placeParts(object, partsOf(plan), mid(id) / plan.radius, () => redrawn(CARRIED[id], { side, fine, lamp, dist, palette }));
+  }
   object.scale.setScalar(scale);
   object.userData = {
     made, palette, moves, material, geometry, parts: k.parts,
