@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { BIOMES, SURFACE, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { LOOKS } from '../src/render/palettes.js';
 import { CLOUDS, REACH, cloudTones, createSkyClouds } from '../src/render/skyclouds.js';
-import { PAST, planFarWar } from '../src/render/farwar.js';
+import { LEAN, planFarWar } from '../src/render/farwar.js';
 import { filmed } from '../src/render/fog.js';
 import { createSim } from '../src/sim/world.js';
 
@@ -116,13 +116,17 @@ test("a city's clouds take each palette's sky, and are always lighter lit than i
 test('the war further off stands past the edge of the ground you can fly over, all of it, on every planet', () => {
   for (const biome of BIOMES) {
     for (let seed = 1; seed <= 40; seed++) {
-      const { smokes, flashes, lines } = planFarWar(createTerrain(planSurface(seed, biome)));
+      const plan = planSurface(seed, biome), { smokes, flashes, lines } = planFarWar(createTerrain(plan));
       assert.ok(smokes.length >= 2 && smokes.length <= 3, `${smokes.length} columns of smoke`);
       assert.ok(flashes.length > 0 && lines.length > 0);
-      for (const { x, y, z } of [...smokes, ...flashes, ...lines]) {
-        const out = Math.max(Math.abs(x), Math.abs(z)) - SURFACE.half;
-        assert.ok(out >= PAST[0] * Math.SQRT1_2 && Number.isFinite(y), `${biome} ${seed}: ${out.toFixed(0)} past the edge`);
-      }
+      // How far each reaches from its foot: a column's widest puff, off to a side and turned; a flash where it wanders to; a line's lean.
+      const wind = [Math.cos(plan.wind), Math.sin(plan.wind)], past = (x, z) => Math.max(Math.abs(x), Math.abs(z)) - SURFACE.half;
+      const parts = [
+        ...smokes.flatMap((s) => [[0, 160], [1, 400]].map(([k, reach]) => ({ x: s.x + wind[0] * s.high * LEAN * k, z: s.z + wind[1] * s.high * LEAN * k, reach }))),
+        ...flashes.map((f) => ({ ...f, reach: 120 + 0.6 * f.wide })), ...lines.map((l) => ({ ...l, reach: 400 })),
+      ];
+      for (const { x, z, reach } of parts) assert.ok(past(x, z) > reach, `${biome} ${seed}: ${past(x, z).toFixed(0)} past the edge, and ${reach.toFixed(0)} wide`);
+      assert.ok([...smokes, ...flashes, ...lines].every(({ y }) => Number.isFinite(y)));
     }
   }
 });

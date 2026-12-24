@@ -316,3 +316,20 @@ Version: a minor bump when the first step ships.
 ## Not settled by this
 
 Anything a person has flown; every damage and hull number above, until step 2's, 3's and steps 5 to 7's hands have flown them; whether a fight that is right for scripted hands feels right to a person; how the walkers sound; how it reads on a 2K monitor.
+
+## Built: steps 8 and 9, new clouds and signs of war
+
+Drawing only: nothing in the sim changed. `src/render/skybake.js` draws the clouds' pictures on the GPU as a surface loads, `skyclouds.js` hangs them, `farwar.js` is the war, `surface.js` puts both over the ground. `npm run shot -- skies --gpu` shows every planet's from low down, among them and above them, and its war, on High and Low.
+
+**Clouds.** 20 to 46 by planet (rock 30, ice 28, desert 20, lava 46, ocean 40, city 36, alien 26), half on Low, all in one draw where there were 120. Each has a flat base, a torn top, a lit side and a shaded one, and from above or below shows its top or its underside. Rulings:
+
+- **The thin high cloud** is worked out once onto a picture and read by the sky itself, so it adds no layer to draw.
+- **An alien world's veils** (not drawn for the owner before) are thin curtains that hang in threads, lit in the colour of its own sky and ending in teal, or in violet where the sky is green.
+- **A city's clouds take its palette's sky**, by day and by dusk, with a little of its lamps on their undersides.
+- **In a cloud the air closes in**, to about 600 in the middle of one, so flying down through one feels like it. This is the picture alone: it hides you from nobody, as a wall of dust does. It is never darker than the air outside, and a wall of dust overrules it.
+- **They cast no shade on the ground**, so nothing darkens a target. `groundlit`'s limits hold on every ground.
+- **Their feet are 350 to 680 over the plain**, over every target and most fights, under the ceiling of 900.
+
+**Signs of war**, on any surface with targets (a Bloom pilot's own ground is one): two or three columns of smoke, seven places where flashes go off in the haze, three from which tracer goes up now and then, one draw. Most stand one way, the front's, with a column behind you. Every part of it stays outside the arena however wide it is, a column leaning in on the wind stands further out for it, and a test holds that on forty seeds a planet. It is drawn behind the clouds, and goes with them in a wall of dust. A city gets these and nothing more.
+
+**Frame cost**, M2 Pro, 1728 by 1000 at double density, best of 7 with other builds running, so read the differences only. High: 0.1 fewer to 0.3 more on the seven planets, 0.4 more looking down through a planet's whole field of clouds, the most of any scene being 7.2 of the 12 allowed. Low: 0.1 fewer to the same. Loading a planet took from 20 to 40 ms more in a page's first few, within the spread of the rest. Not measured: heat.

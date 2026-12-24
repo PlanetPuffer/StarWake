@@ -7,28 +7,25 @@ import { SURFACE } from '../gen/terrain.js';
 import { TILE_GLSL } from './skybake.js';
 import { SKY_GLSL } from './skyclouds.js';
 
-export const PAST = [450, 900]; // how far past the arena's edge it stands
+const PAST = [600, 950]; // how far past the arena's edge it stands: more than anything in it is wide
 const PUFFS = 30;     // puffs in a column of smoke…
 const RISE = 80;      // …each this many seconds going up it
 const FLASHES = 7, LINES = 3, ROUNDS = 9; // flashes, and lines of tracer of this many rounds each
-const WIND = 0.55;    // how far a column leans, a share of its height
+export const LEAN = 0.55; // how far a column leans on the wind at its top, a share of its height
 const SMOKE = 0, FLASH = 1, TRACER = 2;
-
-/** `past` beyond the arena's edge, the way `angle`: the arena is a square, so its edge is nearer at the sides than the corners. */
-export function beyond(angle, past) {
-  const x = Math.cos(angle), z = Math.sin(angle), edge = SURFACE.half / Math.max(Math.abs(x), Math.abs(z));
-  return { x: x * (edge + past), z: z * (edge + past) };
-}
 
 /** Where the war off `terrain`'s arena stands: its `smokes`, `flashes` and `lines` of tracer, each { x, y, z, … }. */
 export function planFarWar(terrain) {
-  const r = createRng(terrain.plan.seed).fork('far war'), front = r.range(0, Math.PI * 2);
-  const spot = (angle) => {
-    const at = beyond(angle, r.range(...PAST));
-    return { x: at.x, y: Math.max(terrain.surfaceAt(at.x, at.z), terrain.mean - 40), z: at.z };
+  const { seed, wind } = terrain.plan, r = createRng(seed).fork('far war'), front = r.range(0, Math.PI * 2);
+  /** A place the way `angle`, past the arena's edge (a square), and further where a wind blowing in would lean its smoke, `high`, over it. */
+  const spot = (angle, high = 0) => {
+    const cx = Math.cos(angle), cz = Math.sin(angle), long = Math.max(Math.abs(cx), Math.abs(cz));
+    const inward = -(long === Math.abs(cx) ? Math.sign(cx) * Math.cos(wind) : Math.sign(cz) * Math.sin(wind));
+    const far = (SURFACE.half + r.range(...PAST) + Math.max(0, inward) * LEAN * high) / long, x = cx * far, z = cz * far;
+    return { x, y: Math.max(terrain.surfaceAt(x, z), terrain.mean - 40), z, high };
   };
   // Most of it one way, the front's, and a column of smoke behind you: a war has a side to it.
-  const smokes = Array.from({ length: r.int(2, 3) }, (_, i) => ({ ...spot(front + [-0.5, 2.6, 0.45][i] + r.range(-0.3, 0.3)), high: r.range(620, 940), wide: r.range(75, 115) }));
+  const smokes = Array.from({ length: r.int(2, 3) }, (_, i) => ({ ...spot(front + [-0.5, 2.6, 0.45][i] + r.range(-0.3, 0.3), r.range(620, 940)), wide: r.range(75, 115) }));
   const flashes = Array.from({ length: FLASHES }, (_, i) => ({ ...spot(front + (i - (FLASHES - 1) / 2) * 0.3 + r.range(-0.15, 0.15)), wide: r.range(420, 760) }));
   const lines = Array.from({ length: LINES }, (_, i) => ({ ...spot(front + (i - 1) * 0.6 + r.range(-0.2, 0.2)), lean: r.range(0.25, 0.7) * (i % 2 ? 1 : -1) }));
   return { smokes, flashes, lines };
@@ -54,7 +51,7 @@ void main() {
   if (aAt.w < 0.5) {
     float t = fract(aHow.z + uTime / ${RISE.toFixed(1)}), seed = aHow.w, s = aHow.y * (0.55 + 2.3 * t) * (0.8 + 0.4 * hash(seed)), turn = (hash(seed + 3.0) - 0.5) * (2.0 + 1.6 * t);
     high = t * aHow.x;
-    at += vec3(uWind.x, 0.0, uWind.y) * t * t * aHow.x * ${WIND.toFixed(2)} + vec3(0.0, high, 0.0) + vec3(hash(seed + 5.0) - 0.5, 0.0, hash(seed + 7.0) - 0.5) * s * 0.7;
+    at += vec3(uWind.x, 0.0, uWind.y) * t * t * aHow.x * ${LEAN.toFixed(2)} + vec3(0.0, high, 0.0) + vec3(hash(seed + 5.0) - 0.5, 0.0, hash(seed + 7.0) - 0.5) * s * 0.7;
     size = vec2(s);
     p = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * p;
     share = pow(1.0 - t, 0.8) * smoothstep(0.0, 0.06, t);
