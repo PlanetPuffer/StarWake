@@ -648,9 +648,10 @@ test('each ship’s own motion runs while what sets it off does, and stops after
       frame(actors, DT);
       return calls.at(-1)[1].act;
     };
+    const hurt = () => { act(); return calls.at(-1)[1].hurt; };
     if (id === 'nightjar') sim.player.cloaked = false;
     assert.equal(act(), 0, `${id} at rest`);
-    return { p: sim.player, sim, emit: emitting(sim), act, later: (s) => { for (let i = 0; i < s / DT; i++) step(sim, actors); } };
+    return { p: sim.player, sim, emit: emitting(sim), act, hurt, later: (s) => { for (let i = 0; i < s / DT; i++) step(sim, actors); } };
   };
   const arms = { secondarySlots: 2, secondaries: [{ id: 'swarm', level: 1 }, { id: 'mines', level: 1 }], moduleSlots: 1, modules: [{ id: 'repair', level: 1 }] };
 
@@ -700,6 +701,19 @@ test('each ship’s own motion runs while what sets it off does, and stops after
   assert.equal(shepherd.act(), 0, 'aboard a capital');
   shepherd.p.landing = null;
   assert.equal(shepherd.act(), 1, 'launched from its bay, the pack with it');
+
+  const grafter = flying('grafter', arms), { rack } = grafter.sim, { dmg } = grafter.p;
+  rack.prey = grafter.sim.spawnEnemy('dart', new THREE.Vector3(0, 0, -60));
+  grafter.act();
+  assert.equal(grafter.act(), 1, 'its tendril is out: its bow stands open');
+  rack.prey = null;
+  for (let i = 0; i < 30; i++) grafter.act();
+  assert.equal(grafter.act(), 0, 'and shuts once it is back');
+  assert.equal(grafter.hurt(), 0, 'whole');
+  dmg.hull = dmg.hullMax * 0.3;
+  assert.ok(Math.abs(grafter.hurt() - 0.5) < 1e-9, 'half way from where its flesh starts to split');
+  gunship.p.dmg.hull = gunship.p.dmg.hullMax * 0.3;
+  assert.equal(gunship.hurt(), 0, 'only a Grafter has flesh to split');
 });
 
 test('made ready in steps, a rival flight’s ships are all built; asked to hurry, their near versions are left for play', async () => {
