@@ -1427,3 +1427,14 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] The joints: easy to find by following the lines, and fair to hit without flying into the arms?
 - [ ] The fighters come all at once: deadly, or too deadly?
 - [ ] After the gate: does it feel like carrying on to the sector you picked?
+
+## Your capital ship's damage, and its tab (capital-tab-one)
+
+`npm run shot -- capital-tab --side compact` (or `hegemony`, `bloom`) steps through it. Seen as stills from headless Chrome.
+
+- [ ] The tab: plain at a glance what is broken, what it costs you and what to press?
+- [ ] A fix: the crew at work, then the fire going out. Too quick, too slow?
+- [ ] 800 a part: fair, against what your runs bank?
+- [ ] After a fleet battle: is what the run's end calls broken what you saw broken?
+- [ ] With the bays broken, `Bays broken` in the bay panel once you have sent all you may: clear enough?
+- [ ] On your phone: the five tabs in one row, easy to press?

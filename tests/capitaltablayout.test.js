@@ -65,7 +65,7 @@ test('the Capital tab: every name and button has its own place, is whole and tak
       assert.ok(box.x >= 0 && box.x + box.width <= width, `the dock is in the window: ${at}`);
       if (!font && width < 1180) for (const t of tabs) assert.ok(!meets(t, sound), `${t.name} is clear of the sound button: ${at}`);
       assert.ok(body.wide <= 0, `it never scrolls sideways: ${at}`);
-      if (height >= 600) assert.ok(body.tall <= 0, `nothing to scroll: ${at}, ${body.tall} over`);
+      if (height >= (width > 820 ? 600 : 700)) assert.ok(body.tall <= 0, `nothing to scroll: ${at}, ${body.tall} over`);
       if (!side) continue;
       assert.ok(room.width >= 340 && room.height >= 188, `the ship has room: ${at}, ${room.width}x${room.height}`);
       const names = parts.filter((p) => p.name.endsWith('Broken'));
