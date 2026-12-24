@@ -167,7 +167,7 @@ test("a few seeds' route cards, pinned, so a change to routeCards shows here and
     [2439374863, 'ringed', false, null, null, null],
   ]);
   assert.deepEqual(cards(7, 3), [
-    [1753659813, 'nebula', false, null, 'ringfort', 'salvage'],
+    [1753659813, 'nebula', false, null, 'leviathan', 'salvage'], // the ringfort's before the boss weights: the same draw, weighted
     [449163200, 'wrecks', false, null, 'dreadnought', 'ambush'], // the carrier's until planet cards drew their boss odds (PR 2): sector 3's went boss-less, so the next draw's pool no longer left its boss out
   ]);
   assert.deepEqual(cards(42, 5), [
