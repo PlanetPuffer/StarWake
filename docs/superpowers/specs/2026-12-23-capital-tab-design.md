@@ -62,7 +62,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 
 | Part | On the Meridian and the Bastion | A battle breaks it when | Broken, until fixed |
 |---|---|---|---|
-| **Bays** | Its hangar bays | half or more are down at the end | One order fewer a sector: two in a battle, one elsewhere |
+| **Bays** | Its hangar bays | half or more are down at the end | One order fewer a sector: one in a battle (two until 2026-12-24), one elsewhere |
 | **Defences** | Shields, guns, coolant, fire control | the same | In battles only: they start at three quarters |
 | **Engines** | Its engines | the same | It joins you less: 60% of defences, 30% of attacks |
 | **Decks** | The bridge and the workshops | the hull bar ends under a quarter | Repair and rearm aboard cost half as much again |
@@ -84,7 +84,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 
 | Part | First, 5,000 | Second, 10,000 | Seen on the ship |
 |---|---|---|---|
-| **Bays** | Ships taken aboard are ready in 4 seconds, not 9 | A further order costs no more than the first, and a battle takes a fourth | Lit landing decks under each bay; a crane wall at each |
+| **Bays** | Ships taken aboard are ready in 4 seconds, not 9 | A further order costs no more than the first, and a battle takes a third (a fourth until 2026-12-24) | Lit landing decks under each bay; a crane wall at each |
 | **Defences** | Your first repair in each battle is free | What you repair in a battle comes back whole, not at half | Racks of spare plates; a third barrel on every main gun |
 | **Engines** | It joins 80% of attacks, not 60% | It joins every squadron sector | Two more engines; two more above |
 | **Decks** | Pilots shot down where it flies always live, and miss one run at most | Repair and rearm aboard cost half | A lit ward along the hull; two gantries on its back |
@@ -292,7 +292,7 @@ side, `src/render/capitallook.js` what shows.
 - **Bought between runs only**, and a run keeps the ship it launched with, so an improvement is bought in the tab and flown next run.
 - **Quick crews** are `Hurry`, always on: ready in 4 seconds in a battle too, your wing's ships and your fleet's, and `Hurry` is
   not sold (the bay panel says "Fast crews: repairs take 4 s, not 9").
-- **A fourth order** is a battle's. A squadron sector sells two at most, as today (an elite or a named pilot, and the
+- **The extra order** (a third; a fourth until 2026-12-24, see the cruisers design) is a battle's. A squadron sector sells two at most, as today (an elite or a named pilot, and the
   fighters), now at the same price as one.
 - **The flat price goes under another design's check.** The bombers and two orders more are to cost at least half of what the battle
   pays (hangar command design, §4.3). With the bays improved twice, and only at the highest rank's 20% off, they are 0.53 of it at sector 10, just

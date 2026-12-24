@@ -286,6 +286,9 @@ shot takes a bite of its hull bar. Hurt the breech while it glows and the shot i
 rams and the ship breaks up. Stay out of the lane, as of a broadside's. The small guns on both shoot at you and need not be
 broken. The enemy's gunboats go for your cruiser before your capital. A new one comes with your next battle.
 
+In a fleet battle you can place two paid orders from the bay (Fighters, Elite, a named pilot or Bombers, each once); one
+with your capital's bays broken, three with them improved twice.
+
 In a fleet battle you can also pay for repairs to your capital. Land on it once something of it is broken, and the bay
 panel puts forward the repair worth most: `0` buys it, `-` shows the next. What shields a section (its emitters, its
 batteries or its coolant), fire control, a pair of bays or an engine takes its crews 25 to 40 seconds, goes on after you
@@ -302,7 +305,7 @@ the ship does not come back in that run. The Bloom's Hive-ark heals itself.
 
 Its bays, engines and decks can also be improved, twice each and for good, from the same tab: 5,000 credits, then 10,000
 once you have won a war for that side. Bays: ships taken aboard are ready in 4 seconds, not 9; then a further order costs no
-more than the first, and a battle takes a fourth. Engines: it joins four attack sectors in five, not three; then every
+more than the first, and a battle takes a third. Engines: it joins four attack sectors in five, not three; then every
 squadron sector but a duel or a planet's. Decks: pilots shot down where it flies always live, and miss one run at most; then repair and rearm aboard
 cost half. An improvement sleeps while its part is broken. Each navy's ship has its own.
 
