@@ -20,7 +20,7 @@ import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBat
 import { SOLO, drawMix, homeMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
 import { CAPITALS, RAIDED, raidCard } from './capitalraid.js';
-import { capitalPerks, homeAfter, launchHome, leftBeside, mended, partsIn, withBroken } from './capitalstate.js';
+import { AS_BUILT, capitalPerks, homeAfter, launchHome, leftBeside, mended, partsIn, withBroken } from './capitalstate.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
@@ -55,6 +55,11 @@ const NONE = Object.freeze([]);
 export const OPENING = Object.freeze(['belt', 'ringed', 'wrecks']);
 /** Each boss and the sector it joins the pool from: sectors 1 and 2 draw from the gentler two. */
 const BOSS_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, ringfort: 4, maelstrom: 5, ovarch: 6, prism: 7, ironmaw: 8 });
+/**
+ * How often each boss comes up beside the others in its sector's pool (the Arsenal design, §10): the warships most, the
+ * odd ones a third as often. 0: known but never drawn (a boss still being built). Every boss has one.
+ */
+export const BOSS_DRAW = Object.freeze({ carrier: 3, dreadnought: 3, leviathan: 1, ringfort: 2, maelstrom: 1, ovarch: 1, prism: 1, ironmaw: 2 });
 const THIRD_CARD_FROM = 3; // from this sector a route has 3 cards…
 const THIRD_CARD_ODDS = 1 / 3; // …with these odds
 const PLANET_DUE = 3; // sectors flown from PLANET_FROM on with no planet, after which a route offers one at least
@@ -91,8 +96,16 @@ export const isOrdinary = (x) => !x.capital && !x.battle && !isObjective(x.mix) 
 /** Whether a card or a run's sector is an ordinary one with a boss to end it (see isOrdinary). */
 export const bossSector = (x) => isOrdinary(x) && Boolean(x.boss);
 
-/** The bosses sector `s` can be drawn from. */
+/** The bosses sector `s` knows, each drawn as often as its weight (BOSS_DRAW). */
 export const bossPool = (s) => Object.keys(BOSS_FROM).filter((b) => BOSS_FROM[b] <= s);
+/** One of `bosses` by their `weights`, from one number of `rng`, as a plain pick takes, so nothing drawn after shifts. */
+export function drawBoss(rng, bosses, weights = BOSS_DRAW) {
+  let left = rng.next() * bosses.reduce((n, b) => n + weights[b], 0);
+  return bosses.find((b) => (left -= weights[b]) < 0);
+}
+/** The mean of `value(boss, i)` over `bosses`, each as often as it is drawn: what the difficulty model averages by. */
+export const bossMean = (bosses, value, weights = BOSS_DRAW) =>
+  bosses.reduce((n, b, i) => n + (weights[b] ? weights[b] * value(b, i) : 0), 0) / bosses.reduce((n, b) => n + weights[b], 0);
 
 /** The type of the planet a planet sector from `seed`, as sector `sector` held by `territory`, descends to, for a pilot of `side`. */
 const descentBiome = (seed, sector, territory, side) => {
@@ -101,7 +114,7 @@ const descentBiome = (seed, sector, territory, side) => {
 };
 
 /** The odds your capital `home` (see homeAfter) joins a squadron sector with: null once lost, a whole one's where none is kept. */
-const joining = (home) => (home?.lost ? null : capitalPerks(home?.broken ?? NONE).odds);
+const joining = (home) => (home?.lost ? null : capitalPerks(home ?? AS_BUILT).odds);
 
 /** A drawn card's territory as a solo sector from the same draw (see territoryFor), kept off the card the route returns. */
 const SOLO_AT = Symbol('solo territory');
@@ -172,7 +185,7 @@ export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home) 
     const solo = territoryFor(draw, run.side, k, SOLO); // where it falls back to, an objective the card rules turn away (see keepObjectives)
     return {
       index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k, isObjective(mix) ? solo : territory, run.side) : null, // an objective is never a planet's: such a card falls back to solo
-      boss: rng.pick(bosses), twist: capital || fight ? null : twist, mix, territory, capital, battle: fight ? { rival: territory.sides[0] } : null, [SOLO_AT]: solo, [TWIST_AT]: twist,
+      boss: drawBoss(rng, bosses), twist: capital || fight ? null : twist, mix, territory, capital, battle: fight ? { rival: territory.sides[0] } : null, [SOLO_AT]: solo, [TWIST_AT]: twist,
     };
   });
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
@@ -303,7 +316,7 @@ function extraCard(run, k, route, index, environment, allowed, bosses, odds) {
   const sectorSeed = seedFor(environment, hashSeed(run.seed, 'card', k, route, index));
   const planet = allowed && rng.chance(PLANET_ODDS);
   const twist = k >= TWIST_FROM && rng.chance(TWIST_ODDS) ? rng.pick(TWIST_IDS) : null;
-  const boss = rng.pick(bosses), mixed = drawMix(rng, run.side, k, run.war.line ?? 0);
+  const boss = drawBoss(rng, bosses), mixed = drawMix(rng, run.side, k, run.war.line ?? 0);
   const drawnMix = isBattle(mixed) ? SOLO : mixed; // never a fleet battle's: the route's own cards offer those
   const draw = drawSlot(rng, run.side), territory = territoryFor(draw, run.side, k, drawnMix);
   const solo = territoryFor(draw, run.side, k, SOLO);
@@ -782,11 +795,11 @@ export function planWaves(rng, s, environment = null, {
  * kept (`war.met`, see foldMet) for the bank to settle. `squadron` is your side's pilots who fly with it (squadron.js
  * squadronFor; none when not at war), fixed at launch; what becomes of them in its sectors is kept in `war.met` too.
  * `hires` is who else of your side's roster may be hired for a sector from your capital's bay (squadron.js hiresFor).
- * `broken` is what is broken of your side's capital (capitalstate.js), a navy's: the run holds its state from here (`home`).
+ * `capital` is your side's capital as it was left (capitalstate.js shipIn), a navy's: the run holds its state from here (`home`).
  * `heard` is what you have heard on the radio in the runs before (progress.js `heard`): what is said in this one is added as
  * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE, broken = NONE) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE, capital = AS_BUILT) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return entering({
@@ -806,7 +819,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     leg: 'space',  // the part of a planet sector being flown: space (to the descent), surface, orbit (the boss)
     carry: null,   // what crosses from one leg to the next (see foldLeg)
     sectorSeed: seedFor(opening, hashSeed(seed, 'sector', 1)), // the seed every leg of this sector is built from
-    boss: rng.pick(bossPool(1)), // the boss this sector was planned with (null: none, it ends on a final wave): sector 1 always has one
+    boss: drawBoss(rng, bossPool(1)), // the boss this sector was planned with (null: none, it ends on a final wave): sector 1 always has one
     bossless: 0,   // the boss-less ordinary sectors flown in a row (see BOSSLESS_MAX)
     route: [],     // the card chosen at each warp so far
     lastPlanet: 0, // the last planet sector flown (0: none)
@@ -835,7 +848,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
     loadouts: structuredClone(loadouts), // the run's own loadout of each ship, as saved at launch
     mastery: {},   // `{ [ship]: points }`: what the sectors behind have credited, each to the ship flying as it ended
-    home: SIDE_IDS.includes(side) ? launchHome(broken) : null, // your side's capital as this run has it (see capitalstate.js homeAfter); the Bloom's is not kept
+    home: SIDE_IDS.includes(side) ? launchHome(capital) : null, // your side's capital as this run has it (see capitalstate.js homeAfter); the Bloom's is not kept
     war: { line, ...NO_TALLY, pilots: cast, squadron, hires, met: {}, forced: false, ...(past ? { past } : {}) }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js), and what the radio takes of the war's memory (warpast.js pastFor)
     radio: { heard, said: '', turns: {} }, // what you had heard on the radio at launch, what you have heard since, and how often each mate has spoken (see radio.js createRadio)
   });
@@ -1059,7 +1072,7 @@ export function sectorOptions(run, { biome = null } = {}) {
     seed,
     sector: {
       number: run.sector, curve: curveOf(run), boss: run.boss, twist: run.twist, mix: run.mix, territory: run.territory, hull: run.hull, score: run.score, slot: run.slot,
-      capital: run.capital, battle: run.battle, yours: run.home ? capitalPerks(run.home.broken) : null,
+      capital: run.capital, battle: run.battle, yours: run.home ? capitalPerks(run.home) : null,
       planet: run.planet, stage: run.leg === 'trap' ? 'trap' : run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       ...(run.snared && run.leg !== 'trap' && { snared: true }), // its first wave met in the trap
       ...(run.deadShip && { deadShip: true }),
@@ -1320,7 +1333,7 @@ function masteryLine(mastery, ship, gained) {
  * sides design, a side earns standing as a ship earns mastery) and a point more for each squadron sector cleared. The
  * war's front line moves (see campaign.js bankWar, and warReport); what was heard on the radio joins what you have
  * heard before (voices/heard.js); and a campaign it ends pays its credits
- * (`fromWar`) and standing; what was sent for from your capital and never left it is paid back; and your capital is kept
+ * (`fromWar`) and standing, a war won counted for its side; what was sent for from your capital and never left it is paid back; and your capital is kept
  * as the run leaves it, a part mended by its crews (capitalstate.js mended). Null when the run was already banked.
  */
 export function endRun(flown, sim, progress) {
@@ -1350,6 +1363,7 @@ export function endRun(flown, sim, progress) {
       sideDefeats: addSideCounts(progress.sideDefeats, addSideCounts(run.sideDefeats, sim.sideDefeats)),
       battlesWon: addCounts(progress.battlesWon, battlesWon(run, sim)),
       capitals: run.home ? withBroken(progress.capitals, run.side, broken) : progress.capitals,
+      warsWon: war.line?.resolved?.won ? { ...progress.warsWon, [run.side]: (progress.warsWon[run.side] ?? 0) + 1 } : progress.warsWon,
       heard: bankHeard(progress.heard ?? '', (sim.radio?.carried ?? run.radio)?.said),
       mastery,
       standing,

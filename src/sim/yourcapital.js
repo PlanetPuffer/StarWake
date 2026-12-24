@@ -68,7 +68,7 @@ export const capitalOf = (mix) => (isSquadron(mix) ? mix.capital ?? null : null)
 
 /** The call for every hurt ship takes each under this share of its hull (the hangar command design, §2). */
 export const CALL_HOME = 0.7;
-/** A repair aboard with the crews hurried (in place of capitalraid.js REPAIR_TIME). */
+/** A repair aboard with the crews hurried, or its bays improved (in place of capitalraid.js REPAIR_TIME). */
 export const HURRIED_REPAIR = 4;
 
 /** The bay lists so many of your wing: a whole one, and a downed pilot's pod. */

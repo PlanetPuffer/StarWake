@@ -28,15 +28,14 @@ test("the Shop's side card lists every rank: its title, threshold and perk, what
   const names = (rank) => Object.values(ITEMS).filter((i) => (i.side ?? 'compact') === 'compact' && i.rank === rank).map((i) => i.name); // its own, and the common guns (the new primaries)
   for (let r = 1; r <= 10; r++) assert.deepEqual(unlocked(r), names(r), `rank ${r}`);
   assert.ok(unlocked(1).includes('Arc burst') && unlocked(2).includes('Beam carbine'));
-  assert.deepEqual(card.ranks[0].perks, [{ text: 'Your wingmen are more often elites.', coming: null }]);
-  assert.deepEqual(card.ranks[2].perks, [{ text: 'A third squadron slot.', coming: null }]);
-  assert.deepEqual(card.ranks[5].perks.map((p) => p.coming), [null, null], "Colonel: the squads and the dress are in");
-  assert.deepEqual(card.ranks[8].perks.map((p) => p.coming), [null, null], 'Marshal: the fourth slot and the bombers are in');
+  assert.deepEqual(card.ranks[0].perks, ['Your wingmen are more often elites.']);
+  assert.deepEqual(card.ranks[2].perks, ['A third squadron slot.']);
+  assert.equal(card.ranks[5].perks.length, 2, 'a line a part');
   const other = sideCard(flying('compact', { compact: { points: 104 } }), 'hegemony');
   assert.ok(other.ranks.every((r) => !r.earned), 'a side you hold no standing with has earned none');
 });
 
-test("your side's rank track: a dot a rank, the earned marked; a dot tells its perks (a waiting one said to be coming) and unlocks; the foot says your title", () => {
+test("your side's rank track: a dot a rank, the earned marked; a dot tells its perks and unlocks; the foot says your title", () => {
   const root = new FakeElement('aside');
   const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChooseSide: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
   const progress = flying('hegemony', { hegemony: { points: 260 } });
@@ -48,10 +47,8 @@ test("your side's rank track: a dot a rank, the earned marked; a dot tells its p
   const dot = (i) => root.querySelectorAll('.rank-dot')[i]; // each click redraws the track
   dot(6).click();
   assert.ok(detail().includes('Brigadier') && detail().includes('250'), detail());
-  dot(2).click();
-  assert.ok(!detail().includes('Coming with'), 'the squadron is built');
   dot(9).click();
-  assert.ok(detail().includes('Coming with rival pilots'), detail());
+  assert.ok(detail().includes('Rivals speak of your rank when they meet you.'), detail());
   dot(0).click();
   assert.ok(detail().includes('Tractor clamp'), 'what the rank unlocks');
   assert.equal(root.querySelector('.dock-side-rank').textContent, 'Brigadier · 260 standing · General at 300');
