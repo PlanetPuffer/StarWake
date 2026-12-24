@@ -326,7 +326,7 @@ owner of your own nova's `burst`, and 11 types the list had missed.
 
 **Not**: heard by anyone; Safari, Firefox or Edge; whether the bay's sounds carry over a fight.
 
-*(The Owner, having listened to PRs 3 to 5, 2026-12-24)*: "Yes sounds are good for the rest". The three went into `main` as one.
+*(Owner, having listened to PRs 3 to 5, 2026-12-24)*: "Yes sounds are good for the rest". The three went into `main` as one.
 With them the Capital tab, built meanwhile, took its sounds from here: a fix is `mend`, an improvement a level's bell (the
 first as level 4, the second as 5, ringing on), and a price you are short of the two knocks.
 
