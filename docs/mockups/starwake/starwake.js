@@ -7,9 +7,10 @@ import { wornPalette } from '../../../src/gen/palettes.js';
 import { createRng } from '../../../src/core/rng.js';
 import { buildShipMesh } from '../../../src/render/ships.js';
 import { previewLights } from '../../../src/render/preview.js';
-import { SHIP, hullGroup } from './ship.js';
+import { flameLength } from '../../../src/render/flames.js';
+import { MOVES, SHIP, hullGroup } from './ship.js';
 
-const CRUISE = 83, BOOST = 207; // 60 and 150 times its speed, 1.38
+const CRUISE = 83, BOOST = 207, SLOW = 30; // 60 and 150 times its speed, 1.38, and braking
 const WAKE = { life: 6, every: 0.05, near: [2.4, 6], width: 3.4, spread: 1.7 };
 
 /** Each side's paint: its hull, its trim, its grown skin, and the light in its seams. */
@@ -22,10 +23,64 @@ const PAINTS = {
 /** The wake's light: the side's own. */
 const WAKES = { compact: 0xcfe6ff, hegemony: 0xffc878, bloom: 0x8ff0a8, none: 0xffdca0 };
 
+/** The loop the page and the film play: what you are doing, and for how long. Ten seconds, and all that turns does so in tenths of it, so it ends as it began. */
+const ACTS = [['cruise', 1.0], ['turn', 2.6], ['boost', 2.2], ['brake', 1.2], ['fire', 1.2], ['mend', 1.8]];
+const LOOP = ACTS.reduce((n, [, t]) => n + t, 0);
+/** The act at `t` into the loop, and how far into it that is, in seconds. */
+function actAt(t) {
+  let at = ((t % LOOP) + LOOP) % LOOP;
+  for (const [name, long] of ACTS) { if (at < long) return { name, at, long }; at -= long; }
+  return { name: 'cruise', at: 0, long: 1 };
+}
+
+const GUNS = ['gunInR', 'gunOutL', 'gunInL', 'gunOutR'], MUZZLES = ['gunInR', 'gunInL', 'gunOutR', 'gunOutL'], SHOT = 0.15; // one after another; SHIP.muzzles' order
+const SCALES = 6;
+/** The order a side's plates close in over a wound: from both ends to the middle. */
+const CLOSING = [0, 5, 1, 4, 2, 3];
+const near = (v, to, rate, dt) => to + (v - to) * Math.exp(-dt * rate);
+const rise = (t, from, to) => { const k = Math.max(0, Math.min(1, (t - from) / (to - from))); return k * k * (3 - 2 * k); };
+
+/** How the ship's parts stand: eased toward what you do, and written into its `pose`. */
+function createMotion() {
+  const now = { roll: 0, pitch: 0, yaw: 0, boost: 0, brake: 0, breath: 0 }, kick = Object.fromEntries(GUNS.map((g) => [g, 0]));
+  let since = 0;
+  return {
+    now, kick,
+    /** `c`: { roll, pitch, yaw (each -1 to 1), boost, brake, shots (guns that fired this step), open (0 to 1 a scale, by name), glint (light a scale) }. */
+    step(c, dt, pose, ship) {
+      for (const k of ['roll', 'pitch', 'yaw']) now[k] = near(now[k], c[k], 9, dt);
+      now.boost = near(now.boost, c.boost, c.boost > now.boost ? 7 : 4, dt);
+      now.brake = near(now.brake, c.brake, 9, dt);
+      since += dt;
+      const set = (name, angle, light = 0) => pose[MOVES[name]].set(angle, light);
+      for (const [s, k] of [['R', 1], ['L', -1]]) {
+        const turn = 0.42 * Math.max(-1, Math.min(1, now.pitch + now.roll * k)), split = 0.95 * now.brake;
+        set(`flapTop${s}`, turn + split);
+        set(`flapLow${s}`, turn - split);
+        set(`fin${s}`, -0.3 * now.yaw * k);
+      }
+      set('nozzle', -0.16 + 0.62 * now.boost - 0.14 * now.brake);
+      for (const g of c.shots) kick[g] = 1;
+      for (const g of GUNS) { kick[g] = near(kick[g], 0, 9, dt); set(g, 0.62 * kick[g]); set(g.replace('gun', 'vent'), 0.6 * kick[g], 5 * kick[g]); }
+      // The breath: a wave from the spine out along both wings as it boosts, held a little open, then let go in turn.
+      const wave = (order) => rise(now.boost, order * 0.09, order * 0.09 + 0.45) * (0.85 + 0.15 * Math.sin(since * 4.398 - order * 0.8));
+      for (let i = 0; i < 3; i++) set(`spine${i}`, 0.21 * wave(i), 1.6 * wave(i));
+      for (const s of ['R', 'L']) for (let i = 0; i < SCALES; i++) {
+        const name = `scale${i}${s}`, open = c.open[name] ?? 0;
+        set(name, 0.2 * wave(2 + i * 0.6) * (1 - open) + 0.75 * open, 1.2 * wave(2 + i * 0.6) + (c.glint[name] ?? 0));
+      }
+      ship.userData.under.color.set(PAINTS[state.side].light).multiplyScalar(0.25 + 0.95 * Math.max(now.boost, now.brake));
+      ship.userData.core.color.set(PAINTS[state.side].light).multiplyScalar(0.68 + 0.85 * now.boost - 0.25 * now.brake);
+    },
+  };
+}
+
 function starwake(side) {
   const paint = PAINTS[side], ship = hullGroup(paint);
-  const metal = { ...wornPalette(createRng(3), 'compact', false, true), body: paint.body, accent: paint.accent, dark: 0x8a93a0, glow: paint.light, engine: new THREE.Color(paint.light).multiplyScalar(0.26).getHex(), glare: 0.07 };
-  ship.add(buildShipMesh({ role: 'ironclad', design: 'starwake', radius: 6, parts: SHIP.fittings, engines: SHIP.engines, guns: [], pivots: [] }, metal));
+  const metal = { ...wornPalette(createRng(3), 'compact', false, true), glow: paint.light, engine: new THREE.Color(paint.light).multiplyScalar(0.26).getHex(), glare: 0.03 };
+  const flames = buildShipMesh({ role: 'ironclad', design: 'starwake', radius: 6, parts: [], engines: SHIP.engines, guns: [], pivots: [] }, metal);
+  ship.add(flames);
+  ship.userData.setEngines = flames.userData.setEngines;
   return ship;
 }
 const other = (role, side) => buildShipMesh(planShip(createRng(4), role, null, { primary: { id: 'pulse' }, turrets: { count: 2, arc: 20, traverse: 120 } }), wornPalette(createRng(3), side, false, true));
@@ -50,7 +105,7 @@ function createWake() {
         float fade = pow(1.0 - at.x, 1.2) * smoothstep(${WAKE.near[0].toFixed(1)}, ${WAKE.near[1].toFixed(1)}, far);
         if (low > 0.5) { gl_FragColor = vec4(tone * 0.9, 0.85) * fade; return; }
         // Two strands that cross as they run, in a haze: light, not a surface. A thin dark lip holds it on a bright sky.
-        float run = at.x * 34.0 - time * 0.5, mid = 0.55 + 0.2 * sin(run), low2 = 0.55 - 0.2 * sin(run + 0.7);
+        float run = at.x * 34.0 - time * 0.6283, mid = 0.55 + 0.2 * sin(run), low2 = 0.55 - 0.2 * sin(run + 0.7);
         float haze = smoothstep(0.0, 0.5, at.y) * (1.0 - smoothstep(0.62, 1.0, at.y));
         float one = 1.0 - smoothstep(0.0, 0.13, abs(at.y - mid)), two = 1.0 - smoothstep(0.0, 0.09, abs(at.y - low2));
         float a = min(1.0, haze * 0.34 + one * 0.75 + two * 0.5);
@@ -99,7 +154,7 @@ function skyTexture(kind) {
 }
 
 // ---------- the page ----------
-const state = { side: 'none', sky: 'dark', quality: 'high', view: 'beside', speed: 'cruise', run: true };
+const state = { side: 'none', sky: 'dark', quality: 'high', view: 'beside', act: 'all', run: true };
 const canvas = document.querySelector('canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -108,12 +163,21 @@ const skies = { dark: skyTexture('dark'), bright: skyTexture('bright') };
 scene.add(...previewLights(), new THREE.HemisphereLight(0xc4cee6, 0x5a4c40, 0.7));
 const rocks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x6b6259, roughness: 1, flatShading: true }), 140);
 const spots = (() => { const r = createRng(4); return Array.from({ length: 140 }, () => ({ at: [r.range(-1, 1), r.range(-0.6, 0.6), r.range(-1, 1)].map((k) => k * 900), size: r.range(3, 16) })); })();
+rocks.frustumCulled = false; // they move with you, far from where they first stood
 scene.add(rocks);
 const wake = createWake();
 scene.add(wake.mesh);
 const ships = { ironclad: other('ironclad', 'hegemony'), wayfarer: other('wayfarer', 'compact') };
 scene.add(ships.ironclad, ships.wayfarer);
-const flight = { p: new THREE.Vector3(), q: new THREE.Quaternion(), turn: 0, eye: new THREE.Quaternion() };
+const flight = { p: new THREE.Vector3(), q: new THREE.Quaternion(), eye: new THREE.Quaternion(), speed: CRUISE, fov: 70, wrap: 1800, flash: 0 };
+const motion = createMotion();
+/** The shots in flight, and the light at each muzzle as it fires. */
+const bolts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 5, 8).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ toneMapped: false }), 40), shots = [];
+bolts.frustumCulled = false;
+scene.add(bolts);
+const spark = (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 64; const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(0.3, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const flash = (color) => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: spark, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); scene.add(o); return o; };
+const flashes = SHIP.muzzles.map(() => flash(0xffffff)), hit = flash(0xffa050);
 const orbit = { turn: 0.62, tilt: 0.42, away: 34 };
 let time = 0, own = null;
 
@@ -124,17 +188,50 @@ function rebuild() {
   wake.uniforms.low.value = state.quality === 'low' ? 1 : 0;
   scene.background = skies[state.sky];
 }
-const euler = new THREE.Euler(), a = new THREE.Vector3(), b = new THREE.Vector3(), m = new THREE.Matrix4();
+const euler = new THREE.Euler(), a = new THREE.Vector3(), b = new THREE.Vector3(), m = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
+/** A turn one way and back the other: how far over it is, -1 to 1, at `u` (0 to 1) of it. */
+const swing = (u) => Math.sin(2 * Math.PI * u) * Math.sin(Math.PI * u) ** 2;
+let clock = 0, shot = -1;
 function step(dt) {
   time += dt;
-  const weave = state.view === 'beside' ? 0 : 1;
-  // Slow bends, as you fly between targets: about 25 degrees a second at the most.
-  const heading = weave * 1.1 * Math.sin(time * 0.38), pitch = weave * 0.22 * Math.sin(time * 0.27 + 1), bank = -weave * 0.75 * Math.cos(time * 0.38);
+  clock += dt;
+  let act = actAt(clock);
+  if (state.act !== 'all') { const long = ACTS.find(([n]) => n === state.act)[1]; act = { name: state.act, at: clock % long, long }; }
+  const { name, at, long } = act, u = at / long, h = 1e-3;
+  const heading = name === 'turn' ? 0.62 * swing(u) : 0, rate = name === 'turn' ? (swing(u + h) - swing(u - h)) / (2 * h) / 5 : 0; // -1 to 1
+  const pitch = name === 'turn' ? 0.12 * Math.sin(4 * Math.PI * u) * Math.sin(Math.PI * u) ** 2 : 0;
+  const bank = 0.85 * rate, rolling = name === 'turn' ? (swing(u + 0.05) - 2 * swing(u) + swing(u - 0.05)) / 0.05 : 0;
   flight.q.setFromEuler(euler.set(pitch, heading, bank, 'YXZ'));
-  flight.p.addScaledVector(a.set(0, 0, -1).applyQuaternion(flight.q), (state.speed === 'boost' ? BOOST : CRUISE) * dt);
+  flight.speed = near(flight.speed, name === 'boost' ? BOOST : name === 'brake' ? SLOW : CRUISE, name === 'boost' ? 3 : 4, dt);
+  flight.fov = near(flight.fov, name === 'boost' ? 88 : 70, 5, dt);
+  flight.p.addScaledVector(a.set(0, 0, -1).applyQuaternion(flight.q), flight.speed * dt);
+  const c = { roll: Math.max(-1, Math.min(1, -rolling * 0.55 + rate * 0.35)), pitch: name === 'turn' ? Math.abs(rate) * 0.45 : 0, yaw: rate, boost: name === 'boost' ? 1 : 0, brake: name === 'brake' ? 1 : 0, shots: [], open: {}, glint: {} };
+  // The guns, one after another.
+  const beat = name === 'fire' ? Math.floor(at / SHOT) : -1;
+  if (beat >= 0 && beat !== shot) {
+    const gun = GUNS[beat % GUNS.length], from = SHIP.muzzles.find((_, i) => MUZZLES[i] === gun);
+    c.shots.push(gun);
+    shots.push({ at: a.fromArray(from).applyQuaternion(flight.q).add(flight.p).clone(), q: flight.q.clone(), t: time });
+  }
+  shot = beat;
+  while (shots.length && time - shots[0].t > 1.2) shots.shift();
+  for (const s of shots) s.at.addScaledVector(b.set(0, 0, -1).applyQuaternion(s.q), 620 * dt);
+  // A hit on the left wing, then its plates close over it, from both ends to the middle, light running along each lip.
+  flight.flash = 0;
+  if (name === 'mend') {
+    flight.flash = Math.max(0, 1 - at / 0.22);
+    CLOSING.forEach((i, k) => {
+      const shut = 0.55 + k * 0.17, scale = `scale${i}L`;
+      c.open[scale] = rise(at, 0, 0.08) * (0.7 + 0.3 * Math.sin(i * 2.4 + 1)) * (1 - rise(at, shut, shut + 0.22));
+      c.glint[scale] = 5 * Math.max(0, 1 - Math.abs(at - shut - 0.2) / 0.22);
+    });
+  }
+  motion.step(c, dt, own.userData.pose, own);
+  const params = { minSpeed: 11, maxSpeed: CRUISE, boostSpeed: BOOST, accel: 55 }, steady = flameLength(flight.speed * 0.72, 0, params);
+  own.userData.setEngines(flameLength(flight.speed * 0.72, name === 'brake' && at < 0.5 ? -55 : 0, params), steady);
   wake.step(flight.p, flight.q, time, SHIP.tip);
 }
-const wrap = (v, c) => ((((v - c + 900) % 1800) + 1800) % 1800) - 900 + c;
+const wrap = (v, c, by = 1800) => ((((v - c + by / 2) % by) + by) % by) - by / 2 + c;
 function draw() {
   const { p, q } = flight, w = canvas.clientWidth, h = canvas.clientHeight;
   if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
@@ -147,7 +244,7 @@ function draw() {
     ships.ironclad.visible = ships.wayfarer.visible = false;
     euler.setFromQuaternion(q, 'YXZ');
     flight.eye.setFromEuler(euler.set(euler.x, euler.y, euler.z * 0.55, 'YXZ'));
-    camera.fov = state.speed === 'boost' ? 88 : 70;
+    camera.fov = flight.fov;
     camera.position.copy(a.set(0, 3.84, 13.2).applyQuaternion(flight.eye)).add(p);
     camera.up.copy(a.set(0, 1, 0).applyQuaternion(flight.eye));
     camera.lookAt(a.set(0, 0, -40).applyQuaternion(flight.eye).add(p));
@@ -164,12 +261,27 @@ function draw() {
     camera.lookAt(b);
   }
   camera.updateProjectionMatrix();
-  spots.forEach(({ at, size }, i) => rocks.setMatrixAt(i, m.makeScale(size, size * 0.8, size).setPosition(wrap(at[0], p.x), wrap(at[1], p.y), wrap(at[2], p.z))));
+  spots.forEach(({ at, size }, i) => rocks.setMatrixAt(i, m.makeScale(size, size * 0.8, size).setPosition(wrap(at[0], p.x), wrap(at[1], p.y), wrap(at[2], p.z, flight.wrap))));
   rocks.visible = state.view === 'fly';
   rocks.instanceMatrix.needsUpdate = true;
+  bolts.count = shots.length;
+  bolts.material.color.set(WAKES[state.side]).multiplyScalar(1.5);
+  shots.forEach((s, i) => bolts.setMatrixAt(i, m.compose(s.at, s.q, one)));
+  bolts.instanceMatrix.needsUpdate = true;
+  SHIP.muzzles.forEach((at, i) => {
+    const level = motion.kick[MUZZLES[i]] ** 2;
+    flashes[i].visible = level > 0.02;
+    flashes[i].material.color.set(WAKES[state.side]).multiplyScalar(level * 1.6);
+    flashes[i].scale.setScalar(2.6);
+    flashes[i].position.fromArray(at).applyQuaternion(q).add(p);
+  });
+  hit.visible = flight.flash > 0;
+  hit.material.opacity = flight.flash;
+  hit.scale.setScalar(3 + 4 * (1 - flight.flash));
+  hit.position.set(-5.2, 0.5, 4).applyQuaternion(q).add(p);
   renderer.render(scene, camera);
 }
-function restart() { rebuild(); wake.clear(); for (let i = 0; i < 160; i++) step(0.05); draw(); }
+function restart() { rebuild(); wake.clear(); clock = 0; for (let i = 0; i < Math.round(LOOP * 30); i++) step(1 / 30); draw(); }
 for (const group of document.querySelectorAll('[data-set]')) group.addEventListener('click', (e) => {
   const value = e.target.closest('button')?.value;
   if (!value) return;
@@ -205,7 +317,7 @@ window.addEventListener('resize', draw);
 show();
 restart();
 requestAnimationFrame(loop);
-window.starwakePage = { state, orbit, restart, show, draw, renderer, wake, scene, camera, ships, rocks, flight, size: () => {
+window.starwakePage = { state, orbit, restart, show, draw, step, LOOP, actAt: () => actAt(clock).name, motion, renderer, wake, scene, camera, ships, rocks, flight, size: () => {
   const g = new THREE.Box3(), ship = hullGroup(PAINTS.none);
   ship.updateMatrixWorld(true);
   g.setFromObject(ship);

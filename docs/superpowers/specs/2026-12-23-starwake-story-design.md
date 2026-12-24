@@ -5,7 +5,7 @@ be well integrated within the game")*, **and so is the ship: the heavy** *(Owner
 coordinating session's, *(Ruling)* this document's.
 
 - **The story, every word of it:** `2026-12-23-starwake-story-words.md`. Read that one first; it needs nothing from here.
-- **The ship:** `docs/mockups/starwake/starwake.html` to turn it with the mouse, or the pictures beside it for a phone.
+- **The ship:** `docs/mockups/starwake/starwake.html` to turn it with the mouse, or the pictures and the film (`starwake.mp4`) beside it for a phone.
 
 ## Part 1. The story in short
 
@@ -184,7 +184,34 @@ down as "too organic. Balance it between organic and mechanical"; this one is a 
 - **What was grown:** a smooth skin without joints that swells between the plates and runs out over the wings, fine glowing
   fibres in it, plates that lap over one another down its back, light along the seams.
 
-Nothing on it moves. Its engines glow from the heart out and stay dim at the rim, so they do not hide the ship you see from behind.
+Its engines glow from the heart out, so they do not hide the ship you see from behind.
+
+### How it moves
+
+*(Owner)* "Can we have any moving parts of sorts for those ships? Same for Starwake ship. Right now they are all static ships."
+*(Ruling)* Each motion answers something you do and reads from the chase camera. `starwake.mp4` shows them all in ten seconds.
+
+| You | It moves | How far, how fast |
+|---|---|---|
+| Turn, climb, roll | The flaps along the wing's back edge, one up and one down, together to climb; the tails swing with the turn | 24 degrees, 17 for the tails; there in a quarter of a second |
+| Boost | The nozzles open, 14 plates round each engine | 9 degrees closed to 26 open, in 0.3 s |
+| Brake | Each flap splits into two leaves, up and down, lit inside | 54 degrees each way, in 0.2 s |
+| Fire | The barrel that fired slides back; a vent on its housing's back snaps open, which is what you see from behind | 0.6 back, home in 0.3 s |
+
+**Its own, that no other ship has: the hull is alive.** *(Proposal)* It has 15 overlapping plates: three down the spine and six across
+each wing. They are hull plates that hinge at their front edge, never flesh.
+
+- **It breathes.** As you boost they lift in turn, from the spine out along both wings, light showing under each. They stand a
+  little open while the boost lasts, then settle in the same order. In the hangar it does so once every 10 seconds or so.
+- **It closes its wounds.** The twelve wing plates are the hull's twelfths. Hurt, they stand open over scorched metal, the side
+  last hit first. As the hull mends they shut one by one, from both ends to the middle, light running along each lip: one about
+  every 33 seconds, and several at once after a warp. So you can read your hull off your own wings. The living hull in chapter 2
+  closes the same way.
+
+**View only:** no number, hit size or muzzle changes, and shots leave from where they leave today. **Cheap:** every part turns in the
+vertex shader from one short list of angles, so it adds no mesh and no draw, on Low as on High. **How a part is declared** (its
+hinge, its axis, what drives it) **is settled by the `ship-looks` design, for every ship you fly; the Starwake uses that and no second
+way.** The mockup's own (`hinged` in `ship.js`) is a stand-in until then.
 
 **From far away no hull reads.** At 800 it is a few pixels. The wake is what everyone knows it by, so it never draws
 thinner than a few pixels.
@@ -231,8 +258,8 @@ to whole takes 6 minutes 40.**
 - **It stays beatable.** Under steady fire the healing adds nothing: the ship is 500 points of hull and shield, against the Ironclad's 271, on a
   target half as big again. A Bloom pilot has about 610 with the flesh.
 - **For a Bloom pilot** the flesh heals first, at its own rate; the hull starts only once the flesh is whole. Never both at once.
-- You see it: the scorch marks close as the hull comes back, since damage is already drawn from the hull's share, and the light
-  in the seams runs brighter while it mends.
+- You see it: its wing plates shut over the wound one by one (*How it moves*, above), and the scorch marks close as the hull comes
+  back, since damage is already drawn from the hull's share.
 
 ### The wake
 
@@ -307,7 +334,7 @@ optional, so old saves load. All of it is a minor version.
 | 4 | Chapter 2: the living hull and its wound, the drones in wreck fields, its lines and relic | medium, 750 | `defend.js`, `world.js`, `run.js`, `ui/routemodel.js`, `voices/lines.js`, new `render/drones.js` | won about as often as a defend, for every side; drones are never a target |
 | 5 | Chapter 3: the two couriers, the two oldest wrecks, its lines and relic | small, 500 | `intercept.js`, `gen/hulks.js`, `render/wrecks.js`, `world.js`, `run.js`, `ui/routemodel.js`, `voices/lines.js` | one courier is enough; both can be stopped |
 | 6 | Chapter 4: the old guard, the last beacon, the lone ship, its lines and relic | medium, 750 | `parley.js`, `world.js`, `run.js`, `gen/shipplan.js`, `ui/routemodel.js`, `voices/lines.js`, `voices/rivals.js` | he yields and does not die; the lone ship is never a target, nor in the way |
-| 7 | The ship, the healing hull, the wake, its own best | large, 1,200 | `progress.js`, `damage.js`, new `sim/trail.js`, `gen/starwake.js`, `render/trail.js`, `render/camera.js`, `world.js`, `run.js` | the exempt band; no other pilot flies one; missiles; mending; the 8 s wait; `gpuframe` on High and Low |
+| 7 | The ship, its moving parts, the healing hull, the wake, its own best | large, 1,200 | `progress.js`, `damage.js`, new `sim/trail.js`, `gen/starwake.js`, `render/trail.js`, `render/camera.js`, `world.js`, `run.js` | the exempt band; no other pilot flies one; missiles; mending; the 8 s wait; `gpuframe` on High and Low |
 | 8 | Chapter 5: the last sector, the four endings, the berth, the shape in the sky, the title, its lines | large, 1,400 | new `sim/voyageend.js`, new `render/greatwreck.js`; `render/backdrop.js`, `render/view.js`, `world.js`, `run.js`, `progress.js`, `voices/lines.js`, `main.js` | every side reaches its end; 6 to 8 minutes; the run goes on in the Starwake |
 | 9 | The radio's words for the ship | small, 200 | `voices/lines.js`, `voices/rivals.js`, `voices/onair.js`, `world.js` | one a sector, two a run |
 
@@ -323,6 +350,7 @@ handling and its wake can be judged first. What PR 7 must not miss:
 - **Its hull is smoother than the game's ship kit can draw** (boxes, cylinders and spheres). The mockup's kit (`ship.js`: hulls
   drawn through stations, thick wings, lapped plates) is where to start; it stays the Starwake's own.
 - **The healing hull needs a timer of its own.** Today's one is the shield's, and it stops once the shield is full.
+- **`ship-looks` comes first**: it settles how a moving part is declared, and which kit draws a smooth hull.
 - **Its sound** ships with the sound design's work. PR 7 only gives it the ship's speed and does not wait for it.
 - **"Wake" to "Raise"** changes `tests/abilities.test.js`, which checks the names.
 

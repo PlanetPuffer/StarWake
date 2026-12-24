@@ -44,7 +44,8 @@ const skyShader = /* glsl */ `
 uniform samplerCube uNebula;
 #ifdef USE_FOG
 uniform vec3 fogColor; // three fills this in the colour space of whatever it is drawing into
-const float SKY_FOG = 0.7; // how far the sky mixes toward the fog: some of the gas's structure still shows
+uniform float fogDensity; // none in a clear sector
+const float SKY_FOG = 0.7; // how far the sky mixes toward a fog: some of the gas's structure still shows
 #endif
 varying vec3 vDir;
 float hash(vec3 p) {
@@ -70,7 +71,8 @@ void main() {
   vec3 stars = starLayer(dir, 140.0, 0.93, 2.2) * 1.4 + starLayer(dir, 320.0, 0.965, 2.6) + starLayer(dir, 60.0, 0.985, 2.0) * 3.0;
   stars *= 1.0 - clamp(nebula.a * 0.8, 0.0, 0.7);
 #ifdef USE_FOG
-  stars *= 1.0 - 0.75 * SKY_FOG;
+  float fogged = fogDensity > 0.0 ? SKY_FOG : 0.0;
+  stars *= 1.0 - 0.75 * fogged;
 #endif
   gl_FragColor = vec4(nebula.rgb + stars, 1.0);
   #include <tonemapping_fragment>
@@ -78,7 +80,7 @@ void main() {
 #ifdef USE_FOG
   // Built-in fog mixes after the output transform, so the sky does too: drawn straight to the screen (Low quality)
   // the two would otherwise disagree, and fogged rocks would stand out against the sky as flat silhouettes.
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, SKY_FOG);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogged);
 #endif
 }`;
 

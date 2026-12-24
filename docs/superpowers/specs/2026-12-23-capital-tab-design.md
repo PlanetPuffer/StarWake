@@ -1,0 +1,236 @@
+# The capital ship tab
+
+Designed 2026-12-23, **approved the same day** (the answers are at the end). Builds on `2026-11-26-fleet-battles-design.md`, `2026-12-21-fleet-war-design.md` (§9, repairs inside
+a battle) and `2026-12-21-hangar-command-design.md`. Mockup: `docs/mockups/capital-tab/capital-tab.html`, layouts A and B.
+Marks: *(Owner)* said by the owner; *(Proposal)* awaits approval; *(Ruling)* a detail settled here; "measured" means
+fleet battles flown for this spec, 48 a figure unless said (24 a side, sector 8, `tests/tools/fleetwar.mjs`).
+
+*(Owner)* "At the end of each run, we have a tab for the capital ship, to fix it, improve it, etc? It will be an
+expensive bit." Your capital is your side's: the Meridian (Compact), the Bastion (Hegemony), the Hive-ark (Bloom).
+
+# The owner's three questions
+
+## Between battles: does damage stay?
+**Yes** *(Proposal)*. What the enemy broke is still broken in your next battle, in this run or a later one. Each run you fly
+gives your crews time to mend one part of the ship for free. If you will not wait, you pay in the tab and it is whole at once. The ship
+is never lost for good, and you never lose what you improved.
+
+Battles are rare: about one sector in ten, from sector 7. A run to sector 10 meets 0.44 of them, so most damage is carried
+from run to run, not from battle to battle.
+
+## How is it balanced?
+1. **A floor.** However badly it was hurt, your capital enters a battle with every part at **three quarters** of its hull and
+   a full bar. That is as bad as it gets, so losing never leads to losing more. At half, an average pilot fell from 52% of
+   battles won to 35%, under the 42% you set; at three quarters, 50%.
+2. **The rival's capital comes back at full strength, with its scars.** It shows the burns of what you broke in this war, but
+   its crews have made it fight again. Keeping its damage as you keep yours sounded fair and was not: an average pilot then
+   won 83% of battles, against 52% today, far over your 62% (§6). Hurt, your ship costs you little; hurt, theirs hands you the fight.
+3. **Improvements change what you can do**: quicker crews, cheaper work, a ship that is there more often. Only two touch a
+   battle's strength, and both need you to land and pay for a repair. They are held to your limit.
+4. **Your limits do not move** (§6 has every figure).
+
+## What if you switch sides?
+- **Each side's capital is its own**, with its own damage and improvements. The one you leave waits exactly as you left it.
+  Its crews mend nothing while you fly for someone else.
+- **You will meet your old ship.** In the other navy, the capital you fight is the one you improved: it shows what you
+  bought, and its crew know you. One plain line on the radio as it arrives, such as "That pilot flew from our deck."
+- **It fights at ordinary strength**, whole and without your improvements. Nothing you do to it comes back to yours. So
+  nobody can leave it broken and then attack it, or fear facing what they paid for.
+- **The Bloom** is not in the war. The Hive-ark heals on its own; the navies' two ships wait, unchanged.
+- **The side screen says so before you switch**: "Your Meridian waits as you left it, two parts broken. You will meet it in
+  battle at ordinary strength."
+
+# The design
+
+## 1. Today
+- Your capital is new in every sector, and nothing of its damage is kept (`world.js` `openBattle`, `standYourCapital`).
+- **In a fleet battle** its parts can be broken and its bar falls. If it is lost you may fly on through a warp hole.
+- **In a squadron sector** (`yourcapital.js`: 85% of defences, 60% of attacks) you can land and send ships; its guns cover
+  you. It has no parts there and cannot be hurt.
+- **A Bloom pilot** has the Hive-ark in 85% of home defences and never fights a fleet battle.
+
+## 2. Approaches
+
+| | What | Why, or why not |
+|---|---|---|
+| **1. Damage that stays, and improvements** *(Proposal)* | This spec | Both halves of what the owner asked: to fix and to improve |
+| 2. Improvements only | No damage | Simpler, but the tab is dead once all is bought, and nothing at a run's end sends you to it |
+| 3. A ship you must keep alive all war | Lost, it is gone until the next front | The most tension, but a pilot who loses is punished twice: the war's line falls and the next battle is harder |
+
+## 3. Four parts, whole or broken *(Proposal)*
+One list serves both fixing and improving, so there is one thing to learn. Each part is a place on the ship you can click.
+
+| Part | On the Meridian and the Bastion | A battle breaks it when | Broken, until fixed |
+|---|---|---|---|
+| **Bays** | Its hangar bays | half or more are down at the end | One order fewer a sector: two in a battle, one elsewhere |
+| **Defences** | Shields, guns, coolant, fire control | the same | In battles only: they start at three quarters |
+| **Engines** | Its engines | the same | It joins you less: 60% of defences, 30% of attacks |
+| **Decks** | The bridge and the workshops | the hull bar ends under a quarter | Repair and rearm aboard cost half as much again |
+
+- **In your next battle** a broken part's own guns, bays or engines start at three quarters of their hull. The bar always
+  starts full. Decks have nothing of their own to shoot at.
+- **An improvement sleeps** while its part is broken. It is never lost.
+- **What a battle leaves**, measured with the average pilot: a battle won breaks 2.5 of the four (defences nearly always,
+  bays in 7 of 10, engines in 3); a battle lost breaks all four.
+- **Outside battles** *(Proposal)*: if your run ends in an uncleared sector where your capital stands, one part of it
+  breaks (drawn from the run's seed). Without this a pilot who stops at sector 6 would never see damage; so would every
+  Bloom pilot. It happens in about one run in seven.
+- **Crews mend one part a run**, free, in the order Bays, Defences, Engines, Decks *(Ruling)*: one that was already broken as
+  the run began, and was not hit again in it. So new damage is always seen, and waits for your next run. The run must have
+  cleared two sectors, so that quick starts fix nothing. The tab names the next one.
+- **A broken part is fixed before it is improved.**
+
+## 4. Improvements: two for each part, for good *(Proposal)*
+
+| Part | First, 5,000 | Second, 10,000 | Seen on the ship |
+|---|---|---|---|
+| **Bays** | Ships taken aboard are ready in 4 seconds, not 9 | A further order costs no more than the first, and a battle takes a fourth | Lit landing decks under each bay; a crane wall at each |
+| **Defences** | Your first repair in each battle is free | What you repair in a battle comes back whole, not at half | Racks of spare plates; a third barrel on every main gun |
+| **Engines** | It joins 80% of attacks, not 60% | It joins every squadron sector | Two more engines; two more above |
+| **Decks** | Pilots shot down where it flies always live, and miss one run at most | Repair and rearm aboard cost half | A lit ward along the hull; two gantries on its back |
+
+- **None adds hull, guns or fire.** The two in Defences are the only ones that make a battle easier, and only if you land
+  and repair.
+- **Quick crews** are what `Hurry` sells today for 100 a landing. **The ward** does what the rescue shuttle does for 300: the
+  pilot always lives and misses one run, not up to three.
+- **How often it is there**, in a run to sector 10: 0.70 squadron sectors with broken engines, 1.13 today, 1.28 with the
+  first improvement, 1.53 with both.
+- **The second of each opens once you have won a war for that side** *(Proposal)*. A war takes about nine runs. Each side
+  counts its own.
+- Dropped: **guns that shoot down missiles after you** (less damage taken, where a fully gunned Compact pilot already
+  stands at 0.912 of a 0.9 floor); and, measured, **calling the capital into any sector** (0.876 of the same 0.9 for the Compact), and a **ward that halves every
+  pilot's recovery** (a weak pilot then loses 7 of 30 wars, not 17; the test asks for more than half).
+
+## 5. Prices
+
+| | Credits | In runs |
+|---|---|---|
+| Fix one part | 800 | a tenth of an ordinary run |
+| Fix all four | 3,200 | 0.4 |
+| One part improved twice | 15,000 | 1.8 ordinary, 0.7 long |
+| **All eight improvements** | **60,000** | **7.4 ordinary, 2.8 long** |
+| Both navies' ships | 120,000 | 15 ordinary, 5.6 long |
+
+- An ordinary run (six sectors, combo 1.5) banks 8,139; a long one (ten sectors, combo 2) 21,514 (`tests/economykit.js`).
+  A pilot who has bought everything else flies long ones. The dearest single buys today are ships, 2,200 to 3,000.
+- **Always fixing everything costs about 1,200 a run** for a pilot who reaches sector 10 and wins half their battles: 6% of
+  what it banks. One who stops at sector 6 pays about 100.
+- **Never paying** leaves 2.6 parts broken at launch, on average, for the pilot who reaches sector 10, and 3.4 for one who
+  reaches sector 12 and loses every battle. It never gets worse than the floor (50% of battles won, not 52%), so nobody is
+  stuck. (A sum over 100,000 runs, from the battles met and what they break.)
+
+## 6. Beside repairs inside a battle (fleet war §9)
+
+| | In the battle | In the tab |
+|---|---|---|
+| Price at sector 8 | 780 to 1,090, then ×1.5 and ×2 | 800 a part, always |
+| What you get | One set of guns, a bay or an engine, at half its hull, in this fight | The whole part of the ship, whole, from the next run |
+| Why pay | To win now | To start the next one well |
+
+- **The battle costs about the same or more, for less**: one thing, at half its hull. It buys the fight. The tab buys the
+  whole part, and has to wait for the run's end.
+- **A repair in a battle can save the tab's price**: if what you repaired still stands at the end, it counts as standing.
+- **What that build changes** *(Proposal)*: nothing it sells. (1) The hull a repaired part comes back with, and the price of
+  the first repair, are read from the battle's options instead of being written in, so this tab can set them. (2) It aims to
+  keep its "everything bought, nobody flying" result at **0.20**, not 0.25, and reports the figure: what is left is all that
+  Defences' second improvement may use. Your limit stays 0.25.
+
+### The limits, measured
+
+| What | Limit | Today | Floor (all broken) | At best |
+|---|---|---|---|---|
+| Nobody flying, Compact and Hegemony, mean margin | 0.1 | +0.033, −0.013 | +0.015, −0.048 | the same as today |
+| Nobody flying, longest and shortest | 6 to 9 min | 6.4 to 7.3 | 6.45 to 7.16 | |
+| **Everything bought, nobody flying** | 0.25, 5.5 min | +0.122, +0.085 | | four orders: +0.127, +0.085; 6.4 min |
+| Average pilot wins | 42 to 62% | 52% | 50% | |
+| Weak pilot wins | 20 to 40% | 35% | 23% | |
+| Strong pilot wins | 60 to 80% | 100% | 100% | |
+
+- The strong pilot is over the limit today, before any of this. It is not this spec's to fix, and nothing here adds to it.
+- **Room left** under 0.25: 0.12. A pair of emitters and a patch were worth 0.08 in the fleet war's own measure, which would
+  make 0.20 to 0.21. That leaves 0.04 for a part that comes back whole: tight, and **not measured**, as repairs are not
+  built. If it does not fit, it comes back at three quarters.
+- **The fourth order adds almost nothing** (+0.005): the wing is full at four. It fills the places of ships you lose.
+- **A squadron sector** holds its limits with your capital and without it, and for every order it sells
+  (`tests/squadbands.js`), so being there more or less often, or selling one order fewer, moves none of them.
+- **Its cover guns never go dark.** With half of them out, a Hegemony pilot takes 1.51 times the damage at sector 12, over
+  the 1.5 allowed.
+
+**Could the rival keep its damage?** Average pilot, 72 battles a figure (48 for the first), the rival's parts hurt:
+
+| All, at three quarters | All, at nine tenths | Its defences | Its bays | Its engines | None (today) |
+|---|---|---|---|---|---|
+| 83% | 69% | 81% | 63% | 61% | 56% (52% in the first 48) |
+
+- Your fire goes where it opens the ship, so weak defences fall early. Its bays or its engines alone sit on
+  the 62% line itself. So *(Proposal)* none does: the scars are a look alone, kept for the war and gone with the next front.
+
+## 7. Every other case *(Ruling)*
+- **You die in a battle, leave it, or close the page before it is decided**: the ship fights on without you. Defences and
+  Decks are broken, which is what a battle with nobody flying leaves, and whatever else is down. So leaving saves nothing.
+- **Your capital is lost**: all four are broken. For the rest of that run it is towed home: no card brings it, and no
+  second battle is offered.
+- **You win**: read as the rival falls. What crews were still working on counts as broken.
+- **No side chosen**: the tab says "Choose a side to have a capital ship", with the way to do it.
+- **An old save**: no record means whole, with nothing improved. It plays exactly as today.
+- **Reset progress** makes every ship whole and takes its improvements, as it does everything bought. Wars won stay.
+- **During a run**: the tab is closed, like the Shop. In the bay, an order that is refused says `Bays broken`.
+- **The Hive-ark** has three parts and **five improvements, 35,000**. It is broken only by a run that ends beside it.
+  Its buttons are `Heal 800` and `Grow 5,000` (Regrow is already an order in its maw). Each shows on it too: more sacs, more
+  bladders, lights along its back, feelers round its mouth.
+
+| Part | Broken | First, 5,000 | Second, 10,000 (a Captain of the Bloom) |
+|---|---|---|---|
+| **Sacs** | No Regrow in the maw | Creatures taken in are ready in 4 seconds, not 9 | Regrow is free |
+| **Bladders** | 60% of home defences, not 85% | It joins every home defence | |
+| **Gut** | Repair and rearm cost half as much again | A fallen creature is back a sector sooner | Repair and rearm cost half |
+
+- The story being written on `starwake-story` does not depend on this tab; its crews may use the same radio lines.
+
+## 8. The page
+- **A new tab, Capital**, after Loadout. The ship fills it, turned as in the mockup, drawn by the game's own model.
+- **A (picked)**: the four parts are named round the ship, each with a line to its place. One line below says what the
+  chosen part does, with one button and its price. On a phone the names go under the ship, which stays large.
+- **B**: the ship on the left, the parts in a list on the right. A larger ship on a desktop, a small one on a phone.
+- A broken part is dark and burning where it is, with a red mark. Two short bars show how far a part is improved.
+- **Buttons**: one for the chosen part, `Fix 800` or `Improve 5,000`; and `Fix all 1,600` only when two or more are broken.
+- **The run's end**: one line under the numbers, "Meridian: bays and defences broken", which opens the tab. Nothing when it
+  is whole. Continue still opens the Shop.
+
+## 9. Under the hood
+- `src/sim/capitalstate.js` (new, pure): the parts, `brokenBy(cap)`, `mend`, `fix`, `improve`, prices, and
+  `capitalPerks(state)`, the one place that turns a state into numbers: orders, odds, prices, repair time, part hulls.
+- `progress.capitals = { [side]: { broken: [ids], levels: { [id]: 0..2 } } }`, merged field by field (`progress.js`
+  `mergeProgress`, `platform/savemerge.js`). `warsWon` by side is counted when a campaign ends (`run.js` `endRun`); an old save starts it
+  from the wars its history still holds (the last five).
+- The rival's scars are `campaign.scars = { side, broken }`, for the look alone; they are dropped if you switch sides.
+- **During a run** the run holds the ship's state. `advanceRun` and `endRun` read what a sector broke, so the next sector
+  already feels it. Improvements are fixed at launch, as a rank's perks are. The sim gets numbers, never the save.
+- What the ship shows (levels) is drawn in `src/render/` from extra pieces merged into the hull's mesh, with no solids and no
+  draw calls added. The rival's ship takes the same list when it is one you improved.
+
+## 10. Build plan
+
+| PR | What the player gets | Tier | Files | Tests | Rough size |
+|---|---|---|---|---|---|
+| **1. Damage and the tab** | Damage stays; fix it in the tab; the run's end says so | full | new `capitalstate.js` and `ui/capital.js`; `progress.js`, `savemerge.js`, `run.js`, `yourcapital.js`, `bayorders.js`, `landing.js`, **`world.js`** (part hulls, orders, the state at the end), `dock.js`, `dockmodel.js`, `summarymodel.js` | the state; a save from before; `battlemodel` at the floor; the dock's layout tests | 1,300 lines |
+| **2. Improvements** | Bays, Engines, Decks, both levels, and their looks | full | new `render/capitallook.js`; `capitalstate.js`, `yourcapital.js`, `bayorders.js`, `landing.js`, `rescue.js`, `run.js` and `progress.js` (wars won), `ui/capital.js`, **`world.js`** (little) | each effect; `warpace`; `battlemodel` with four orders; draw calls | 900 |
+| **3. Defences** | Both of its improvements | small | the battle repairs' own files | `battlemodel`, everything bought | 200 |
+| **4. The other side and the Bloom** | Your old ship met in battle, its crew's lines; the rival's scars; the Hive-ark | full | `hangar.js` (the side screen), `voices/lines.js`, `campaign.js` (scars), `yourcapital.js`, `brood.js`, `bayorders.js`, `landing.js`, `render/capitallook.js` | a switch there and back; no exploit; the Bloom's bands | 600 |
+
+- PR 3 needs the battle repairs (fleet war build 5) merged.
+- `src/sim/world.js` is edited by one build at a time: 1 and 2 wait for `ark-regrow` and for fleet war builds 5 and 6.
+
+## 11. Not checked
+- Anything in play: there is no game code. The mockup's ships are drawn from the plan's numbers by its own small renderer.
+- A repaired part that comes back whole, and the ward's effect on a war where you fly a full squadron.
+- Whether 800 feels fair. It is set from what runs bank, not from play.
+
+# Decided by the owner (2026-12-23)
+1. **Layout A.**
+2. **60,000 for all eight improvements.**
+3. **The second improvements open after a war won** for that side (a Captain, for the Bloom).
+4. **A run that ends beside your ship breaks a part of it.**
+5. **Your old ship fights at ordinary strength**, showing what you bought.
+
+The owner was told that the rival's capital comes back at full strength, showing only its scars, and raised nothing against it.

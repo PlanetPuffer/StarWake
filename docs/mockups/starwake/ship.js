@@ -1,10 +1,15 @@
 // The Starwake, a broad heavy fighter (the shape the owner chose, 2026-12-23), and the kit that builds it: a hull drawn through stations along
 // its length with hard edges where it is folded, thick wings with a real section, engine housings with nozzles, plates that
-// lie over the skin like tiles, and seams of light along the joints. Guns and small fittings are the game's own parts.
+// lie over the skin like tiles, and seams of light along the joints. Its moving parts are hinged in the vertex shader (MOVES).
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { cannon, part } from '../../../src/gen/parts.js';
 import { createRng } from '../../../src/core/rng.js';
+
+/** What moves, by name, each its own angle or slide (`pose`): a flap is two leaves, and a plate stands at its front edge. */
+const NAMES = ['flapTopR', 'flapLowR', 'flapTopL', 'flapLowL', 'finR', 'finL', 'nozzle', 'gunInR', 'gunOutR', 'gunInL', 'gunOutL', 'ventInR', 'ventOutR', 'ventInL', 'ventOutL', 'spine0', 'spine1', 'spine2',
+  ...['R', 'L'].flatMap((s) => [0, 1, 2, 3, 4, 5].map((i) => `scale${i}${s}`))];
+export const MOVES = Object.freeze(Object.fromEntries(NAMES.map((n, i) => [n, i])));
+const across = (name) => MOVES[name.replace(/R$/, 'L')]; // the same part on the other side
 
 const CREASE = 0.5; // faces that meet at more than this (radians) meet in an edge
 
@@ -142,49 +147,82 @@ const seam = (points, wide = 0.05, end = 0.35) => {
 };
 const turned = (g, rot, pos) => g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(1, 1, 1)));
 const mirrored = (g) => {
-  const m = g.clone().toNonIndexed();
+  const m = g.clone();
   m.scale(-1, 1, 1);
   for (const { array, itemSize } of Object.values(m.attributes)) for (let t = 0; t < array.length; t += itemSize * 3) for (let k = 0; k < itemSize; k++) { const a = t + itemSize + k, b = a + itemSize; [array[a], array[b]] = [array[b], array[a]]; }
   return m;
 };
 
-/** Everything of one shape as it is put together, by material. */
-function kit() {
-  const by = {}, fittings = [], engines = [];
-  const add = (material, geometry, both = false) => { (by[material] ??= []).push(geometry.index ? geometry.toNonIndexed() : geometry); if (both) by[material].push(mirrored(geometry)); };
-  /**
-   * An engine: a housing that swells and narrows, a lip and a dark mouth at its front if `mouth`, a ringed nozzle of dark
-   * metal with the fire set back inside it.
-   */
-  const engine = ([x, y, z], r, length, { mouth = true, both = x > 0, material = 'body', flat = 1 } = {}) => {
-    const f = z - length;
-    const can = hull([[f, r * 0.84, r * 0.84 * flat, r * 0.84 * flat, x, y], [f + length * 0.12, r * 0.98, r * 0.98 * flat, r * 0.98 * flat, x, y], [f + length * 0.5, r * 1.06, r * 1.06 * flat, r * 1.06 * flat, x, y], [z, r * 0.9, r * 0.9 * flat, r * 0.9 * flat, x, y]], 'round');
-    add(material, can.geometry, both);
-    const ring = (at, wide, thick, m) => add(m, new THREE.TorusGeometry(wide, thick, 8, 28).scale(1, flat, 1).translate(x, y, at), both);
-    if (mouth) {
-      ring(f + 0.03, r * 0.8, r * 0.09, 'accent');
-      add('dark', new THREE.CylinderGeometry(r * 0.76, r * 0.3, r * 0.5, 24).rotateX(-Math.PI / 2).scale(1, flat, 1).translate(x, y, f + r * 0.2), both);
-    }
-    add('dark', new THREE.CylinderGeometry(r * 0.74, r * 0.92, r * 0.7, 24, 1, true).rotateX(Math.PI / 2).scale(1, flat, 1).translate(x, y, z + r * 0.3), both);
-    add('inner', new THREE.CylinderGeometry(r * 0.7, r * 0.88, r * 0.7, 24, 1, true).rotateX(Math.PI / 2).scale(1, flat, 1).translate(x, y, z + r * 0.3), both);
-    ring(z + r * 0.02, r * 0.93, r * 0.07, 'accent');
-    ring(z + r * 0.36, r * 0.84, r * 0.05, 'dark');
-    ring(z + r * 0.64, r * 0.75, r * 0.05, 'dark');
-    add('core', new THREE.CircleGeometry(r * 0.68, 28).scale(1, flat, 1).translate(x, y, z + r * 0.18), both);
-    for (const s of both ? [1, -1] : [1]) engines.push([s * x, y, z + r * 0.55, r * 0.3]);
-    return can;
-  };
-  return { by, fittings, engines, add, engine };
+/** `g` marked as moving part `name`, turning about `axis` at `at` (or, `slide`, moving along it); unmarked, it stays. */
+function hinged(g, move, left = false) {
+  const n = g.attributes.position.count, id = new Float32Array(n), at = new Float32Array(n * 3), axis = new Float32Array(n * 3), slide = new Float32Array(n);
+  id.fill(move ? (left ? across(move.name) : MOVES[move.name]) : -1);
+  if (move) for (let i = 0; i < n; i++) {
+    at.set([left ? -move.at[0] : move.at[0], move.at[1], move.at[2]], i * 3);
+    const [x, y, z] = move.axis; // a turn's axis mirrors the other way about from a slide's
+    axis.set(left ? (move.slide ? [-x, y, z] : [x, -y, -z]) : [x, y, z], i * 3);
+    slide[i] = move.slide ? 1 : 0;
+  }
+  g.setAttribute('aMove', new THREE.BufferAttribute(id, 1));
+  g.setAttribute('aAt', new THREE.BufferAttribute(at, 3));
+  g.setAttribute('aAxis', new THREE.BufferAttribute(axis, 3));
+  g.setAttribute('aSlide', new THREE.BufferAttribute(slide, 1));
+  return g;
 }
 
-/** Grown skin over wing `keys` from x0 to x1, light along its back edge, and a seam that runs on from it. */
-function grow(k, keys, [x0, x1], front, back, branches = true) {
-  const at = (t, c, off = 0.03) => onWing(keys, mix(x0, x1, t), c, off), steps = [0, 0.15, 0.3, 0.45, 0.6, 0.8, 1];
+/** The ship as it is put together: its pieces by material, each with the part it moves with. */
+function kit() {
+  const by = {}, engines = [];
+  const add = (material, geometry, both = false, move = null) => {
+    const g = geometry.index ? geometry.toNonIndexed() : geometry;
+    (by[material] ??= []).push(hinged(g, move));
+    if (both) by[material].push(hinged(mirrored(g), move, true));
+  };
+  /**
+   * An engine: a housing that swells and narrows, a lip and a dark mouth at its front, the fire set back inside it, and
+   * a nozzle of hinged plates that stand open or closed round it.
+   */
+  const engine = ([x, y, z], r, length, flat) => {
+    const f = z - length;
+    const can = hull([[f, r * 0.84, r * 0.84 * flat, r * 0.84 * flat, x, y], [f + length * 0.12, r * 0.98, r * 0.98 * flat, r * 0.98 * flat, x, y], [f + length * 0.5, r * 1.06, r * 1.06 * flat, r * 1.06 * flat, x, y], [z, r * 0.9, r * 0.9 * flat, r * 0.9 * flat, x, y]], 'round');
+    add('body', can.geometry, true);
+    const ring = (at, wide, thick, m) => add(m, new THREE.TorusGeometry(wide, thick, 8, 28).scale(1, flat, 1).translate(x, y, at), true);
+    ring(f + 0.03, r * 0.8, r * 0.09, 'accent');
+    add('dark', new THREE.CylinderGeometry(r * 0.76, r * 0.3, r * 0.5, 24).rotateX(-Math.PI / 2).scale(1, flat, 1).translate(x, y, f + r * 0.2), true);
+    ring(z + r * 0.02, r * 0.93, r * 0.07, 'accent');
+    const plates = 14, long = r * 0.86, step = (Math.PI * 2) / plates;
+    for (let k = 0; k < plates; k++) { // each hinged on the housing's end, a hair wider than its share so none gapes when they open
+      const a = k * step, at = [x + Math.sin(a) * r * 0.9, y + Math.cos(a) * r * 0.9 * flat, z + r * 0.05], axis = [-Math.cos(a), Math.sin(a), 0], w = r * 0.225;
+      const leaf = (m, thick, off) => {
+        const g = new THREE.BoxGeometry(w * 2, thick, long).translate(0, off, long / 2), p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) if (p.getZ(i) > long / 2) p.setX(i, p.getX(i) * 0.8);
+        g.computeVertexNormals();
+        add(m, g.applyMatrix4(new THREE.Matrix4().makeRotationZ(-a)).translate(...at), true, { name: 'nozzle', at, axis });
+      };
+      leaf(k % 2 ? 'dark' : 'accent', r * 0.05, k % 2 ? 0 : r * 0.02);
+      leaf('inner', r * 0.02, -r * 0.05);
+    }
+    add('core', new THREE.CircleGeometry(r * 0.72, 28).scale(1, flat, 1).translate(x, y, z + r * 0.12), true);
+    for (const s of [1, -1]) engines.push([s * x, y, z + r * 0.35, r * 0.3]);
+    return can;
+  };
+  /** A gun at `[x, y]`, its barrel from `z` forward: a tube, its muzzle and three rings, all sliding back as `name`; `muzzles` gains its end. */
+  const muzzles = [];
+  const gun = ([x, y, z], long, r, name) => {
+    const move = name && { name, at: [0, 0, 0], axis: [0, 0, 1], slide: true };
+    const tube = (from, to, wide, m = 'gun') => add(m, new THREE.CylinderGeometry(wide, wide, to - from, 16).rotateX(Math.PI / 2).translate(x, y, z - (from + to) / 2), true, move);
+    tube(-0.7, long, r * 0.62);
+    tube(long * 0.86, long + 0.06, r);
+    for (const k of [0.16, 0.3, 0.44]) tube(long * k, long * k + 0.09, r * 0.95);
+    if (name) for (const s of [1, -1]) muzzles.push([s * x, y, z - long - 0.1]);
+  };
+  return { by, engines, muzzles, add, engine, gun };
+}
+
+/** Grown skin over wing `keys` from x0 to x1, light along its back edge. */
+function grow(k, keys, [x0, x1], front, back) {
   k.add('grown', layer(keys, [x0, x1], front, back), true);
-  k.add('light', seam(steps.map((t) => at(t, back(t), 0.05)), 0.075, 0.5), true);
-  if (!branches) return;
-  // One seam that leaves the skin and runs on straight along the panels' joint to the wing's end.
-  k.add('light', seam([[0.3, 0], [0.42, 0.1], [0.56, 0.16], [0.76, 0.16], [1, 0.16]].map(([t, more]) => at(t, Math.min(0.94, back(t) + more))), 0.055, 0.6), true);
+  k.add('light', seam([0, 0.15, 0.3, 0.45, 0.6, 0.8, 1].map((t) => onWing(keys, mix(x0, x1, t), back(t), 0.05)), 0.075, 0.5), true);
 }
 
 /** The ship: swept wings with a break in them, two great engines set through the wing, two tails. */
@@ -201,28 +239,57 @@ function heavy() {
   k.add('glass', canopy.geometry);
   for (const z of [-3.9, -2.7]) k.add('dark', tile(canopy, [z, z + 0.09], [-0.27, 0.27], 0.03, 0.03));
   k.add('dark', seam([-4.6, -3.8, -2.6, -1.2].map((z) => canopy.point(z, 0, 0.01)), 0.07));
-  // The spine behind it: plates lapped to the tail, light at each lip.
+  // The spine behind it: plates lapped to the tail, light at each lip and more of it under them, shown as they lift.
   for (const [i, z] of [-1.1, 0.5, 2.1].entries()) {
-    k.add(i === 1 ? 'accent' : 'body', tile(body, [z, z + 1.75], [-0.12, 0.12], 0.05, 0.19));
-    k.add('light', seam([0, 0.12, 0.25, 0.38, 0.5, 0.62, 0.75, 0.88, 1].map((t) => body.point(z + 1.79, -0.12 + 0.24 * t, 0.11)), 0.06, 1));
+    const at = body.point(z, 0, 0), move = { name: `spine${i}`, at: [0, at[1], z], axis: [-1, 0, 0] };
+    k.add(i === 1 ? 'accent' : 'body', tile(body, [z, z + 1.75], [-0.12, 0.12], 0.05, 0.19), false, move);
+    k.add('light', seam([0, 0.12, 0.25, 0.38, 0.5, 0.62, 0.75, 0.88, 1].map((t) => body.point(z + 1.79, -0.12 + 0.24 * t, 0.11)), 0.06, 1), false, move);
+    k.add('under', tile(body, [z + 0.9, z + 1.72], [-0.1, 0.1], 0.015, 0.02));
   }
   // Engines through the wing, their mouths ahead of its edge.
-  const can = k.engine([2.55, 0.02, 5.0], 0.88, 6.2, { flat: 0.86 });
+  const can = k.engine([2.55, 0.02, 5.0], 0.88, 6.2, 0.86);
   k.add('grown', tile(can, [-0.2, 4.6], [(t) => mix(-0.03, -0.24, ease(t)), (t) => mix(0.03, 0.12, ease(t))], 0.04, 0.08, 0.12), true);
   k.add('light', seam([-0.7, 0.8, 2.4, 4.7].map((z) => can.point(z, 0.03, 0.02)), 0.05), true);
-  k.add('body', turned(wing([[0, 0, 0, 2.3, 0.2], [2.1, 0, 1.8, 2.9, 0.08]]), [0, 0, 1.2], [2.75, 0.62, 2.7]), true);
-  k.add('accent', turned(wing([[1.62, 0, 1.4, 2.82, 0.125], [2.12, 0, 1.82, 2.95, 0.1]]), [0, 0, 1.2], [2.75, 0.62, 2.7]), true);
+  const fin = { name: 'finR', at: [2.75, 0.62, 4.1], axis: [Math.cos(1.2), Math.sin(1.2), 0] };
+  k.add('body', turned(wing([[0, 0, 0, 2.3, 0.2], [2.1, 0, 1.8, 2.9, 0.08]]), [0, 0, 1.2], [2.75, 0.62, 2.7]), true, fin);
+  k.add('accent', turned(wing([[1.62, 0, 1.4, 2.82, 0.125], [2.12, 0, 1.82, 2.95, 0.1]]), [0, 0, 1.2], [2.75, 0.62, 2.7]), true, fin);
   // Seams that run out along the wing's joints from the root.
-  grow(k, w, [0.95, 1.85], (t) => mix(0.16, 0.2, t), (t) => mix(0.8, 0.62, ease(t)), false);
-  grow(k, w, [3.3, 6.6], (t) => mix(0.14, 0.3, ease(t)), (t) => mix(0.8, 0.5, ease(Math.min(1, t * 1.25))));
+  grow(k, w, [0.95, 1.85], (t) => mix(0.16, 0.2, t), (t) => mix(0.8, 0.62, ease(t)));
+  grow(k, w, [3.3, 6.6], (t) => mix(0.14, 0.3, ease(t)), (t) => mix(0.7, 0.42, ease(Math.min(1, t * 1.25))));
+  // The flaps, along the wing's back edge from the engine to the tip: two leaves each, that turn as one or split to brake.
+  const near = [3.62, -0.1, 4.62], far = [6.95, -0.1, 4.95], hinge = { at: near, axis: new THREE.Vector3(near[0] - far[0], 0, near[2] - far[2]).normalize().toArray() };
+  for (const [name, s] of [['flapTopR', 1], ['flapLowR', -1]]) {
+    const leaf = new THREE.BufferGeometry(), edge = (p, back, y) => [p[0], p[1] + y * s, p[2] + back];
+    const [a, b, c, d] = [edge(near, 0, 0.1), edge(far, 0, 0.08), edge(far, 0.85, 0.025), edge(near, 1.1, 0.03)], [e, f, g, h] = [edge(near, 0, 0.004), edge(far, 0, 0.004), edge(far, 0.85, 0.004), edge(near, 1.1, 0.004)];
+    const faces = [[a, d, c, b], [e, f, g, h], [d, h, g, c], [a, e, h, d], [b, c, g, f]].flatMap(([p, q, u, v]) => (s > 0 ? [p, q, u, p, u, v] : [p, u, q, p, v, u]));
+    leaf.setAttribute('position', new THREE.Float32BufferAttribute(faces.flat(), 3));
+    leaf.setAttribute('uv', new THREE.Float32BufferAttribute(faces.flatMap((p) => [p[0] * 0.9, p[2]]), 2));
+    leaf.computeVertexNormals();
+    k.add('accent', leaf, true, { name, ...hinge });
+  }
+  k.add('under', new THREE.CylinderGeometry(0.05, 0.05, Math.hypot(far[0] - near[0], far[2] - near[2]), 8).rotateZ(Math.PI / 2).rotateY(-Math.atan2(far[2] - near[2], far[0] - near[0])).translate((near[0] + far[0]) / 2, -0.1, (near[2] + far[2]) / 2 + 0.12), true); // lit inside, seen when they split
+  // The scales: six plates a side, lapped in a row ahead of the flaps, that lift, and stand open over a wound until it closes.
+  for (let i = 0; i < 6; i++) {
+    const x0 = 3.55 + i * 0.56, x1 = x0 + 0.56, chord = (x, z) => { const f = onWing(w, x, 0)[2]; return (z - f) / (onWing(w, x, 1)[2] - f); };
+    const front = (t) => chord(mix(x0, x1, t), 3.5 + i * 0.05), rear = (t) => chord(mix(x0, x1, t), 4.5 + i * 0.05), lift = i % 2 ? 0.12 : 0.08;
+    const from = onWing(w, x0, front(0), 0.04), to = onWing(w, x1, front(1), 0.04), lap = i % 2 ? 0.05 : 0;
+    const move = { name: `scale${i}R`, at: from, axis: new THREE.Vector3(from[0] - to[0], from[1] - to[1], from[2] - to[2]).normalize().toArray() };
+    k.add('body', layer(w, [x0 - lap, x1 + lap], front, rear, 0.04, lift), true, move);
+    k.add('light', seam([0.04, 0.33, 0.66, 0.96].map((t) => onWing(w, mix(x0, x1, t), rear(t), lift + 0.01)), 0.055, 1), true, move);
+    k.add('scorch', layer(w, [x0 + 0.03, x1 - 0.03], (t) => front(t) + 0.03, (t) => rear(t) - 0.03, 0, 0.03), true);
+  }
   // The guns: two long ones set into each wing, in housings that swell out of its leading edge, and a pair in the chin.
-  for (const [x, z] of [[4.35, 0.0], [5.6, 1.2]]) {
-    const pod = hull([[z - 1.5, 0.2, 0.2, 0.2, x, -0.1], [z - 1.2, 0.27, 0.27, 0.27, x, -0.1], [z + 0.6, 0.36, 0.42, 0.42, x, -0.1], [z + 2.2, 0.27, 0.32, 0.36, x, -0.1], [z + 3.4, 0.08, 0.08, 0.12, x, -0.1]], 'round');
+  for (const [x, z, name] of [[4.35, 0.0, 'gunInR'], [5.6, 1.2, 'gunOutR']]) {
+    const tail = 3.4 - z, pod = hull([[z - 1.5, 0.2, 0.2, 0.2, x, -0.1], [z - 1.2, 0.27, 0.27, 0.27, x, -0.1], [z + 0.2 * tail, 0.36, 0.42, 0.42, x, -0.1], [z + 0.65 * tail, 0.29, 0.34, 0.36, x, -0.1], [3.4, 0.08, 0.08, 0.12, x, -0.1]], 'round');
     k.add('body', pod.geometry, true);
     k.add('accent', tile(pod, [z - 1.48, z - 0.95], [0, 1], 0.03, 0.04), true); // the collar the barrel runs through
-    cannon(k.fittings, [x, -0.1, z - 1.9], 1.7, 0.16, { mirror: true });
+    // The vent on its back, that snaps open as the gun fires: what you see of it from behind.
+    const top = z + 0.2 * tail - 0.35, end = top + 1.0, vent = { name: name.replace('gun', 'vent'), at: pod.point(top, 0), axis: [-1, 0, 0] };
+    k.add('accent', tile(pod, [top, end], [-0.13, 0.13], 0.03, 0.06), true, vent);
+    k.add('light', seam([-0.12, -0.06, 0, 0.06, 0.12].map((u) => pod.point(end, u, 0.05)), 0.05, 1), true, vent);
+    k.gun([x, -0.1, z - 1.3], 1.5, 0.17, name);
   }
-  cannon(k.fittings, [0.36, -0.42, -4.9], 1.6, 0.1, { mirror: true });
+  k.gun([0.36, -0.42, -4.7], 1.0, 0.1, null);
   // The wingtips: a rail, the wake's slot at its end.
   const rail = hull([[1.6, 0.08, 0.08, 0.08, 7.4, -0.1], [2.8, 0.28, 0.26, 0.26, 7.4, -0.1], [4.8, 0.3, 0.28, 0.28, 7.4, -0.1], [6.0, 0.22, 0.2, 0.2, 7.4, -0.1]], 'slab');
   k.add('accent', tile(rail, [3.0, 3.9], [-0.34, 0.34], 0.03, 0.06), true);
@@ -300,7 +367,24 @@ function embers() {
 export const SHIP = heavy();
 let map = null, grain = null, ember = null;
 
-/** The ship's meshes in `paint` ({ body, accent, grown, light }), without its guns and flames (the game's own parts). */
+const HEAD = `attribute float aMove, aSlide; attribute vec3 aAt, aAxis; uniform vec2 uMove[${NAMES.length}]; varying float vLit;
+  vec3 turnedBy(vec3 v, float a) { return v * cos(a) + cross(aAxis, v) * sin(a) + aAxis * dot(aAxis, v) * (1.0 - cos(a)); }`;
+/** `m`, its vertices posed by `pose`: each moving part's angle (or slide), and how much brighter its light burns. */
+function posed(m, pose) {
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uMove = pose;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}`)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (aMove > -0.5 && aSlide < 0.5) objectNormal = turnedBy(objectNormal, uMove[int(aMove + 0.5)].x);')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vLit = 1.0;
+        if (aMove > -0.5) { vec2 by = uMove[int(aMove + 0.5)]; vLit += by.y; transformed = aSlide > 0.5 ? transformed + aAxis * by.x : aAt + turnedBy(transformed - aAt, by.x); }`);
+    if (m.name === 'light') shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLit;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vLit;');
+  };
+  m.customProgramCacheKey = () => `posed-${m.name}`;
+  return m;
+}
+
+/** The ship's meshes in `paint` ({ body, accent, grown, light }), without its flames (the game's own); `userData.pose` holds each part's [angle, light]. */
 export function hullGroup(paint) {
   map ??= skin();
   grain ??= fibres();
@@ -310,18 +394,24 @@ export function hullGroup(paint) {
     body: new THREE.MeshStandardMaterial({ color: paint.body, map, roughness: 0.42, metalness: 0.18 }),
     accent: new THREE.MeshStandardMaterial({ color: paint.accent, map, roughness: 0.4, metalness: 0.22 }),
     dark: new THREE.MeshStandardMaterial({ color: 0x2b2f37, roughness: 0.5, metalness: 0.45 }),
-    inner: new THREE.MeshBasicMaterial({ color: new THREE.Color(paint.light).multiplyScalar(0.3), side: THREE.BackSide }),
+    gun: new THREE.MeshStandardMaterial({ color: 0x5d6673, roughness: 0.42, metalness: 0.5 }),
+    scorch: new THREE.MeshStandardMaterial({ color: 0x0b0a0a, roughness: 1, emissive: 0xff5a1c, emissiveMap: grain, emissiveIntensity: 1.6 }),
+    under: lit(paint.light, 1.0),
+    inner: new THREE.MeshBasicMaterial({ color: new THREE.Color(paint.light).multiplyScalar(0.3) }),
     glass: new THREE.MeshStandardMaterial({ color: 0x0a1018, roughness: 0.06, metalness: 0.5 }),
     grown: new THREE.MeshStandardMaterial({ color: paint.grown, roughness: 0.28, metalness: 0.2, emissive: paint.light, emissiveMap: grain, emissiveIntensity: 0.55 }),
     light: lit(paint.light, 1.25), fire: lit(paint.light, 1.15),
     core: new THREE.MeshBasicMaterial({ color: new THREE.Color(paint.light).multiplyScalar(0.95), map: ember, toneMapped: false }),
   };
-  const group = new THREE.Group();
+  const group = new THREE.Group(), pose = { value: NAMES.map(() => new THREE.Vector2()) };
+  for (const [name, m] of Object.entries(materials)) { m.name = name; posed(m, pose); }
   for (const [key, list] of Object.entries(SHIP.by)) {
-    const flat = list.map((g) => { const h = g.clone(); for (const a of Object.keys(h.attributes)) if (!['position', 'normal', 'uv'].includes(a)) h.deleteAttribute(a); return h; });
+    const flat = list.map((g) => { const h = g.clone(); for (const a of Object.keys(h.attributes)) if (!['position', 'normal', 'uv', 'aMove', 'aAt', 'aAxis', 'aSlide'].includes(a)) h.deleteAttribute(a); return h; });
     const m = new THREE.Mesh(mergeGeometries(flat), materials[key]);
     m.name = key;
+    m.frustumCulled = false; // its parts move outside its bounds
     group.add(m);
   }
+  group.userData = { pose: pose.value, core: materials.core, under: materials.under };
   return group;
 }

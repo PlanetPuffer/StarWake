@@ -11,7 +11,7 @@ try {
   await page.goto(new URL('starwake.html', here).href);
   /** One picture: the page's scene from `eye` at `aim`, both from the ship; `row` stands the two others beside it. */
   const shoot = (o) => page.evaluate(({ set, w, h, eye, aim, fov, row, wake }) => {
-    const p = window.starwakePage, { x, y, z } = (Object.assign(p.state, { view: 'beside', sky: 'dark', quality: 'high', speed: 'cruise', run: false }, set), p.restart(), p.flight.p);
+    const p = window.starwakePage, { x, y, z } = (Object.assign(p.state, { view: 'beside', sky: 'dark', quality: 'high', act: 'cruise', run: false }, set), p.restart(), p.flight.p);
     p.renderer.setPixelRatio(1);
     p.renderer.setSize(w * 2, h * 2, false);
     p.ships.ironclad.visible = p.ships.wayfarer.visible = Boolean(row);
