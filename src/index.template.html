@@ -30,7 +30,7 @@
 }
 html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void); color: var(--ink); font-family: var(--font-display); }
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-/* The deck's one size (the HUD design): 16 px at 1117 high, never under 12.5 nor over 20. --plate is what a panel stands on,
+/* The HUD's one size (the HUD design): 16 px at 1117 high, never under 12.5 nor over 20. --plate is what a panel stands on,
    --mute the words that are not the point. */
 #hud { position: fixed; inset: 0; pointer-events: none; --em: clamp(12.5px, 1.4325vh, 20px); --plate: rgba(5, 10, 18, 0.86); --mute: #a3b4c6; }
 [hidden] { display: none !important; }
@@ -150,7 +150,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
    notes show aboard too. */
 body:not([data-mode="playing"]) .hud-svg, body:not([data-mode="playing"]) .radar-box, body:not([data-mode="playing"]) .foes, body:not([data-mode="playing"]):not([data-mode="aboard"]) .flight-card, body:not([data-mode="playing"]):not([data-mode="aboard"]) .log, body:not([data-mode="playing"]):not([data-mode="aboard"]) .kit-notes, body:not([data-mode="playing"]) .shots, body:not([data-mode="playing"]) .lock-notice, body:not([data-mode="playing"]) .steer-hint, body:not([data-mode="playing"]) .warnings, body:not([data-mode="playing"]) .ion-static { visibility: hidden; }
 body:not([data-mode="playing"]) :is(.hud-svg *, .radar-box *, .warnings *, .ion-static) { animation: none !important; } /* unseen, a blink would still be worked out every frame */
-@media (prefers-reduced-motion: reduce) { .hud-svg *, .radar-box *, .warnings * { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { :is(.hud-svg, .radar-box, .warnings, .top) *, .ion-static { animation: none !important; } }
 /* The title, the hangar and the run summary have no flight HUD at all. */
 body[data-mode="title"] #hud, body[data-mode="sides"] #hud, body[data-mode="hangar"] #hud, body[data-mode="summary"] #hud, body[data-mode="route"] #hud, body[data-mode="jump"] #hud { visibility: hidden; }
 body[data-mode="jump"] .jump-light { visibility: visible; }
@@ -181,71 +181,63 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .flash-top { top: 0; background: linear-gradient(to bottom, rgba(255, 85, 71, 0.45), transparent); }
 .flash-bottom { bottom: 0; background: linear-gradient(to top, rgba(255, 85, 71, 0.45), transparent); }
 
-/* The roster, left edge while a wing is out, atop the left column (over the radar): a card a ship, in
-   its side's mark (--mark; yours the ally azure). Its callsign, a hull bar under a thin shield line and a beacon's
-   seconds left (or GOING IN, as a squadron mate's turn to hunt comes) on one line; under them an elite's tag (a mate's tier) and its kit as chips: a gun's, a secondary's and a
-   shield's short name, a module's icon (a flares module's throws as dots). A plain ship's card is its one line. */
-.roster { order: -1; display: grid; gap: 4px; width: min(230px, 40vw); margin-bottom: 6px; } /* ends left of the fullest deck */
-.roster-card { --mark: var(--ally); display: grid; grid-template-columns: minmax(0, 72px) minmax(0, 1fr) minmax(30px, auto); align-items: center; gap: 3px 6px; padding: 3px 6px; border-left: 2px solid var(--mark); background: rgba(4, 12, 24, 0.68); }
-.roster-card.taken { --mark: #00d0b0; } /* taken by a rider, or lost to the Bloom: the Bloom's mark colour */
+/* The rosters: your wing's atop the left column (over the radar), the enemy's under the score, the same card a ship: its
+   name in its side's mark (--mark; yours the ally azure), its rank and what it says on one line, its shield and hull bars
+   the card's width, then its kit as plain words, a module's icon among them (a flares module's throws as dots). A plain
+   ship's card has no kit. The enemy's are five at most, three or two in a short window (see foeCap). */
+.roster { display: grid; gap: 0.25em; width: min(13.5em, 40vw); }
+.left-column .roster { order: -1; } /* ends left of the fullest deck */
+.roster-card { --mark: var(--ally); --word: var(--ally-word); box-sizing: border-box; display: grid; gap: 0.25em; min-width: 0; padding: 0.3em 0.6em 0.4em; border-left: 3px solid var(--mark); border-radius: 0.15em; background: var(--plate); }
+.roster-card.taken { --mark: #00d0b0; --word: #00d0b0; } /* taken by a rider, or lost to the Bloom: the Bloom's mark colour */
 .roster-card.targeted { box-shadow: inset 0 0 0 1px var(--mark); } /* your target, on the enemy's roster */
-.roster-name { grid-column: 1; font: 700 11px var(--font-mono); letter-spacing: 0.1em; color: var(--mark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.roster-track { grid-column: 2; position: relative; height: 6px; background: rgba(159, 226, 255, 0.1); }
-.roster-hull { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--mark); transform-origin: left; transition: transform 0.15s linear; }
-.roster-shield { position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }
-.roster-left { grid-column: 3; font: 500 10px var(--font-mono); text-align: right; white-space: nowrap; color: var(--hud-dim); }
+.roster-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5em; min-width: 0; }
+.roster-name { font-size: 0.86em; font-weight: 700; letter-spacing: 0.04em; color: var(--word); }
+.roster-tag, .roster-left { flex: none; font: 500 0.74em var(--font-mono); color: var(--mute); white-space: nowrap; }
+.roster-left { margin-left: auto; }
 .roster-card.going .roster-left { color: var(--ink); font-weight: 700; }
-.roster-card.calling .roster-left { color: var(--hull); font-weight: 700; } /* a mate's call for help: seconds to answer it */
-.roster-tag { grid-column: 1; grid-row: 2; justify-self: start; padding: 0 3px; font: 700 8px/12px var(--font-mono); letter-spacing: 0.1em; color: var(--void); background: var(--mark); }
-.roster-kit { grid-column: 2 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 3px; }
-.chip { display: inline-flex; align-items: center; gap: 2px; height: 12px; padding: 0 3px; border: 1px solid rgba(159, 226, 255, 0.3); font: 600 8px/1 var(--font-mono); letter-spacing: 0.06em; color: var(--ink); }
-.chip[data-kind="module"] { border-radius: 6px; }
-.chip[data-kind="shield"] { color: var(--shield); border-color: rgba(95, 178, 255, 0.55); }
-.chip-icon { width: 9px; height: 9px; fill: var(--ink); fill-rule: evenodd; }
-.chip-pips { font-size: 6px; letter-spacing: 0; color: var(--hull); }
-/* The enemy's roster, right edge under the score, mirrored: a card for each of its elites and named
-   pilots in the sector (five at most, three or two in a short window: see foeCap), in its side's mark. The game's
-   message, centred at 24vh, may cross it a moment: it is drawn over the cards (its z-index). Low enough to clear the longest
-   status lines at the left (a capital raid's goal line) in a narrow window. */
-.foes { position: absolute; right: 28px; top: 150px; margin: 0; width: min(230px, 34vw); }
-.foes .roster-card { grid-template-columns: minmax(0, 1fr) minmax(0, 76px); border-left: 0; border-right: 2px solid var(--mark); }
-.foes .roster-name { grid-column: 2; text-align: right; }
-.foes .roster-track { grid-column: 1; grid-row: 1; }
-.foes .roster-hull, .foes .roster-shield { transform-origin: right; }
-.foes .roster-left { display: none; }
-.foes .roster-tag { grid-column: 2; justify-self: end; }
-.foes .roster-kit { grid-column: 1; justify-content: flex-end; }
-@media (max-height: 560px) { .foes { top: 140px; } } /* fewer cards there: foeRows' cap is foeCap's */
+.roster-card.calling .roster-left { color: var(--hull); font-weight: 700; } /* a mate's call for help */
+.roster-card:is(.going, .calling) .roster-tag { display: none; } /* room for what it says */
+.roster-track { height: 0.32em; background: rgba(163, 180, 198, 0.22); }
+.roster-track.thin { height: 0.16em; margin-bottom: -0.17em; }
+.roster-track i { display: block; height: 100%; transform-origin: left; transition: transform 0.15s linear; }
+.roster-hull { background: var(--mark); }
+.roster-shield { background: var(--shield); }
+.roster-kit { display: flex; flex-wrap: wrap; gap: 0 0.7em; font: 600 0.72em var(--font-mono); color: #c9d5e2; }
+.chip { display: inline-flex; align-items: center; gap: 0.2em; }
+.chip-icon { width: 1.1em; height: 1.1em; fill: currentColor; fill-rule: evenodd; }
+.chip-pips { font-size: 0.8em; color: var(--hull); }
+.foes .roster-card { --word: var(--mark); border-left: 0; border-right: 3px solid var(--mark); }
 
 /* The log (see ui/messages.js): what happened, standing on the left column over the roster without widening it. News
-   (short capitals, a coloured edge) over the pilots' voices (a side's mark and callsign on a dark strip: a friend's with
-   a solid azure edge, a foe's red-brown with a dashed red one). */
-.log { position: absolute; left: 0; bottom: calc(100% + 6px); display: grid; gap: 6px; justify-items: start; width: min(calc(21 * var(--em)), 42vw); } /* ends left of the fullest deck */
-.log-news, .log-voices { display: grid; gap: 3px; justify-items: start; width: 100%; }
+   (short capitals, a coloured edge) over the pilots' voices (a side's mark and callsign: a friend's with a solid azure
+   edge, a foe's with a dashed red one), each line on the plate. */
+.log { position: absolute; left: 0; bottom: calc(100% + 6px); display: grid; gap: 0.35em; justify-items: start; width: min(21em, 42vw); } /* ends left of the fullest deck */
+.log-news, .log-voices { display: grid; gap: 0.2em; justify-items: start; width: 100%; }
 .log-news:empty, .log-voices:empty { display: none; }
-.news { --edge: var(--hud); padding: 3px 8px; border-left: 3px solid var(--edge); background: rgba(4, 10, 20, 0.74); font: 600 12px/1.4 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
+.news { --edge: var(--hud); padding: 0.15em 0.6em; border-left: 3px solid var(--edge); background: var(--plate); font: 600 max(11px, 0.8em)/1.5 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
 .news[data-tone="good"] { --edge: var(--strong); }
 .news[data-tone="bad"] { --edge: var(--danger); }
 .news[data-tone="money"] { --edge: var(--hull); }
-.voice { box-sizing: border-box; width: 100%; padding: 3px 8px; border-left: 3px solid var(--ally); background: rgba(4, 12, 26, 0.82); font: 500 15px/1.35 var(--font-display); color: var(--ink); overflow-wrap: anywhere; }
-.voice.foe { border-left: 3px dashed var(--danger); background: rgba(34, 9, 14, 0.86); }
+.voice { box-sizing: border-box; max-width: 100%; padding: 0.15em 0.6em; border-left: 3px solid var(--ally); background: var(--plate); font: 500 max(13px, 0.95em)/1.35 var(--font-display); color: var(--ink); overflow-wrap: anywhere; }
+.voice.foe { border-left: 3px dashed var(--danger); }
 .voice-mark, .voice-name, .voice-star { color: var(--mark); }
 .voice.friend .voice-mark, .voice.friend .voice-name { color: var(--ally-word); }
 .voice-name { font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .voice.friend.echo { border-left: 3px dotted var(--mark); font-style: italic; letter-spacing: 0.08em; }
 .voice.friend.echo .voice-mark, .voice.friend.echo .voice-name { color: var(--mark); }
-@media (max-width: 580px) { .voice { font-size: 14px; } }
 
-/* The left column, bottom left: the radar and, while a wing is out, the roster atop. */
-.left-column { position: absolute; left: calc(1.5 * var(--em)); bottom: calc(1.5 * var(--em)); display: grid; gap: 8px; }
+/* The left column, bottom left: the radar and, while a wing is out, the roster atop. Where the fullest deck (57em wide)
+   would reach the radar itself (28.5em is half that deck, 10.75em the radar, its inset and a gap), in a window under
+   78.5em wide, all of the column stands over the deck and the line on it; the clamps here are all or nothing. */
+.left-column { position: absolute; left: 1.5em; bottom: calc(1.5em + clamp(0px, (39.25em - 50vw) * 1000, 10.8em + 56px)); display: grid; gap: 0.45em; font-size: var(--em); }
 /* The radar, at the foot of the left column: your ship's plane, forward up; each ship in its side's mark (see
-   sidemarks.js), its legend beside the disc, bottom-aligned with it. */
-/* Where the fullest deck (57em wide) would reach under the comms, all that stands over the radar stands over the deck's line
-   too: 51em is half that deck, the comms and their inset, and the clamp is all or nothing either side of it. */
-.radar-box { display: flex; align-items: flex-end; gap: 8px; justify-self: start; margin-top: clamp(0px, (51 * var(--em) - 50vw) * 1000, 4.2 * var(--em) + 56px); }
-.radar { flex: none; width: min(calc(8.75 * var(--em)), 36vw); height: auto; aspect-ratio: 1; overflow: visible; }
-.radar-disc { fill: rgba(4, 12, 24, 0.55); stroke: var(--hud-dim); stroke-width: 1.5; }
-.radar-ring { fill: none; stroke: rgba(159, 226, 255, 0.14); stroke-width: 1; }
+   sidemarks.js), its key beside the disc, bottom-aligned with it. */
+/* Where that deck would reach only under the comms, all that stands over the radar stands over the deck's line:
+   51em is half that deck, the comms and their inset. */
+.radar-box { --over: calc((39.25em - 50vw) * 1000); display: flex; align-items: flex-end; gap: 0.5em; justify-self: start; margin-top: clamp(0px, min((51em - 50vw) * 1000, -1 * var(--over)), 4.2em + 56px); }
+.radar { flex: none; width: min(8.75em, 36vw); height: auto; aspect-ratio: 1; overflow: visible; }
+.radar-disc { fill: var(--plate); stroke: rgba(163, 180, 198, 0.7); stroke-width: 1.5; }
+.radar-ring { fill: none; stroke: rgba(159, 226, 255, 0.2); stroke-width: 1; }
 .radar-ship { fill: var(--hud); }
 .radar .blip { fill: currentColor; fill-rule: evenodd; }
 .radar .blip.homing { color: var(--danger); filter: drop-shadow(0 0 3px var(--danger)); animation: lock-blink 0.5s steps(2, jump-none) infinite; }
@@ -258,10 +250,11 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .radar-place path { fill: none; }
 .radar-place path:first-child { fill: #ff8a3c; fill-opacity: 0.1; stroke: none; }
 .radar-place.lit path:first-child { fill-opacity: 0.42; }
-/* Its key goes, by the same trick, where the fullest deck would reach it: 38.75em and 92px are half the deck, the radar and the key. */
-.radar-legend { flex: none; overflow: hidden; width: clamp(0px, (50vw - 38.75 * var(--em) - 92px) * 1000, 84px); }
+/* Its key goes where the fullest deck would reach it (39.5em and its own width are half the deck, the radar and the
+   key), and comes back where the column stands over the deck. Its drawing is 84 wide. */
+.radar-legend { --wide: max(92px, 6.3em); --shown: clamp(0px, max((50vw - 39.5em - var(--wide)) * 1000, var(--over)), var(--wide)); flex: none; box-sizing: border-box; width: var(--shown); height: auto; padding: calc(0.05 * var(--shown)); overflow: hidden; border-radius: 0.25em; background: var(--plate); }
 .radar-legend .legend-glyph { fill: currentColor; }
-.radar-legend text { fill: currentColor; font: 600 9px var(--font-mono); letter-spacing: 0.14em; }
+.radar-legend text { fill: currentColor; font: 600 10px var(--font-mono); letter-spacing: 0.08em; }
 
 /* The flight deck (see ui/deck.js; the HUD design): one strip under your ship, only as wide as the kit. Its top row is
    shield and hull, boost under both; then the secondaries, the modules and ability, and the consumables in two small
@@ -377,84 +370,79 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
 /* A narrow window: the tiles drop their words. */
 @media (max-width: 1100px) { .tile { grid-template-rows: 1.45em 2.2em; height: 4.4em; } .tile-name { display: none; } }
 
-/* Status, top left: the sector and its wave. Top right: the score, the combo and its draining bar, FPS. */
-/* The boss health bar, top centre: the hull in danger red under a thin shield line, the phase marks cut across it;
-   split into shards, a thin violet strip under it empties as their fuse runs down. */
-.boss { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); width: min(480px, 44vw); display: grid; gap: 5px; }
-.boss[hidden] { display: none; }
-.boss-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 700; letter-spacing: 0.28em; color: var(--danger); }
-.boss-tag, .boss-note { font: 500 10px var(--font-mono); letter-spacing: 0.16em; color: var(--hud); }
-.boss-tags { display: flex; gap: 10px; }
+/* Across the top: the goal at the left, a boss's bar or both capitals' (or a duel's squadrons') in the middle, the score at
+   the right with the enemy's cards under it. The sides are as wide as each other, so the bars stand in the middle. Under
+   1500 wide the goal stands below a battle's bars. */
+.top { position: absolute; left: 1.5em; right: 1.5em; top: 1.5em; display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) auto minmax(0, 1fr); gap: 0.6em 1em; align-items: start; font-size: var(--em); }
+.top::before { content: ""; grid-area: 1 / 1 / 3 / 2; height: calc(max(15vh, 8.6em) - 2.1em); } /* the centre's card, in the last row, stands 15% down, or lower under a tall goal */
+.boss, .battle { grid-area: 1 / 2; box-sizing: border-box; padding: 0.45em 0.8em 0.55em; background: var(--plate); border-radius: 0.25em; }
+.status { grid-area: 1 / 1; justify-self: start; }
+.board { grid-area: 1 / 3; justify-self: end; height: 0; } /* no height of its own: a long roster moves nothing */
+@media (max-width: 1499px) { .battle:not([hidden]) ~ .status { grid-area: 2 / 1 / 3 / 3; } }
+/* The boss's bar: the hull in danger red under a thin shield line, the phase marks cut across it; split into shards, a
+   thin violet strip under it empties as their fuse runs down. */
+.boss { width: min(30em, 44vw); display: grid; gap: 0.35em; }
+.boss-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 0.8em; font-weight: 700; letter-spacing: 0.1em; color: var(--danger-word); }
+.boss-tag, .boss-note { font: 600 0.78em var(--font-mono); letter-spacing: 0.04em; color: var(--ink); }
+.boss-tags { display: flex; flex-wrap: wrap; gap: 0 0.8em; }
 .boss-note { color: var(--hull); }
-.boss-track { position: relative; height: 10px; background: rgba(255, 85, 71, 0.12); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
-.boss-hull { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: var(--danger); transform-origin: left; transition: transform 0.15s linear, background 0.3s; }
+.boss-track { position: relative; height: 0.8em; background: rgba(163, 180, 198, 0.22); }
+.boss-hull { position: absolute; left: 0; right: 0; bottom: 0; height: 70%; background: var(--danger); transform-origin: left; transition: transform 0.15s linear, background 0.3s; }
 .boss.sealed .boss-hull { background: var(--hud); } /* nothing gets through: it stops reading as damage to do */
-.boss-shield { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }
+.boss-shield { position: absolute; left: 0; right: 0; top: 0; height: 20%; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }
 .boss-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--void); opacity: 0.85; }
-.battle { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); width: min(720px, 70vw); display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-.battle[hidden] { display: none; }
-.battle-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.22em; white-space: nowrap; overflow: hidden; }
-.battle-state { font: 500 10px var(--font-mono); letter-spacing: 0.14em; color: var(--hud); }
-.battle-track { position: relative; height: 8px; margin-top: 5px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.battle { width: min(38em, 44vw); display: grid; grid-template-rows: repeat(3, auto); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 1em; }
+@media (max-width: 1499px) { .battle { width: min(63em, 100vw - 34em); } }
+.battle-side { display: grid; grid-row: span 3; grid-template-rows: subgrid; min-width: 0; } /* names, bar and line under it: the two bars level whatever wraps */
+.battle-head { display: flex; flex-wrap: wrap; align-content: end; justify-content: space-between; align-items: baseline; gap: 0 0.8em; font-size: 0.82em; font-weight: 700; letter-spacing: 0.04em; }
+.battle-state { font: 600 0.9em var(--font-mono); letter-spacing: 0; color: var(--ink); }
+.battle-track { position: relative; height: 0.7em; margin-top: 0.3em; background: rgba(163, 180, 198, 0.22); }
 .battle-hull { position: absolute; inset: 0; transform-origin: left; transition: transform 0.15s linear; }
-.battle-side.ours .battle-head { color: var(--ally); }
-.battle-side.ours .battle-track { background: rgba(61, 139, 255, 0.14); }
+.battle-side.ours .battle-head { color: var(--ally-word); }
 .battle-side.ours .battle-hull { background: var(--ally); }
-.battle-side.theirs .battle-head { color: var(--danger); }
-.battle-side.theirs .battle-track { background: rgba(255, 85, 71, 0.12); }
+.battle-side.theirs .battle-head { color: var(--danger-word); }
 .battle-side.theirs .battle-hull { background: var(--danger); transform-origin: right; }
 .duel-break, .duel-who { display: none; }
-.battle.duel .battle-head { padding: 1px 4px; background: rgba(4, 10, 20, 0.74); } /* read over a bright planet, as the names are */
-.battle.duel .battle-track { clip-path: none; }
-.battle.duel .duel-break { display: block; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--hud); }
-.battle.duel .duel-who { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 5px; font: 500 11px var(--font-mono); letter-spacing: 0.08em; color: var(--hud); }
-.battle.duel .battle-side.theirs .duel-who { justify-content: flex-end; }
+.battle.duel .duel-break { display: block; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
+.battle.duel .duel-who { display: flex; flex-wrap: wrap; gap: 0.1em 0.8em; margin-top: 0.3em; font: 600 0.74em var(--font-mono); color: var(--ink); }
 .battle.duel .duel-break[hidden] { display: none; }
-.duel-pilot { padding: 0 3px; background: rgba(4, 10, 20, 0.74); }
 .duel-pilot.back { font-style: italic; text-decoration: underline dotted; } /* fallen back, and coming in again */
-.duel-pilot.leaving { opacity: 0.6; font-style: italic; }
-.duel-pilot.gone { opacity: 0.4; text-decoration: line-through; }
-/* Each capital's broadside weight, at the bars' inner ends so the two read side by side; a change flashes, a part lost blinks its bar. */
-.battle-broadside { margin-top: 4px; font: 700 11px var(--font-mono); letter-spacing: 0.14em; color: var(--hud); text-align: right; }
-.battle-side.theirs .battle-broadside { text-align: left; }
+.duel-pilot.leaving { color: var(--mute); font-style: italic; }
+.duel-pilot.gone { color: var(--mute); text-decoration: line-through; }
+/* Under each capital's bar one line: its broadside's weight, or what the crews are repairing of yours while they do. A
+   change of weight flashes, a part lost blinks its bar. */
+.battle-broadside, .battle-repair { margin-top: 0.25em; font: 600 0.74em var(--font-mono); color: var(--mute); }
+.battle-repair { color: var(--ink); }
+:is(.battle-broadside, .battle-repair):empty { display: none; }
 .battle-broadside.changed { animation: broadside-changed 1.2s ease-out; }
-/* What the crews are repairing of your capital, across from its broadside's weight. */
-.battle-side { position: relative; }
-.battle-repair { position: absolute; left: 0; bottom: 0; font: 500 10px var(--font-mono); color: var(--hud); }
 .battle-side.hit .battle-track { animation: part-lost 0.6s ease-out; }
-@keyframes broadside-changed { 0%, 40% { color: var(--hull); text-shadow: 0 0 8px currentColor; } }
+@keyframes broadside-changed { 0%, 40% { color: var(--hull); } }
 @keyframes part-lost { 0%, 30% { filter: brightness(2.6); } }
-.boss-fuse { height: 3px; background: rgba(196, 162, 255, 0.14); }
-.boss-fuse[hidden] { display: none; }
+.boss-fuse { height: 3px; background: rgba(196, 162, 255, 0.2); }
 .boss-fuse-fill { height: 100%; background: var(--boost); transform-origin: left; }
-.status { position: absolute; left: 28px; top: 24px; display: grid; gap: 4px; justify-items: start; }
-.status.under-bars { top: 76px; } /* a fleet battle's two hull bars run across the top, their guns' strength under them */
-.status.under-duel { top: 88px; } /* a duel's bars carry names under them */
-.status > :not(:empty) { padding: 0 6px; margin-left: -6px; background: rgba(4, 10, 20, 0.74); }
-.status-sector { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; color: var(--hud-dim); }
-.status-phase { min-height: 24px; font-size: 20px; font-weight: 600; letter-spacing: 0.14em; color: var(--hud); }
-.status-steps { display: flex; gap: 0; font: 600 12px var(--font-mono); letter-spacing: 0.14em; color: var(--hud-dim); }
-.status-steps[hidden] { display: none; }
-.status-step[hidden] { display: none; }
-.status-step + .status-step::before { content: "›"; padding: 0 8px; color: var(--hud-dim); }
+/* The goal: where you are, what to do, a raid's steps, and only while they say something the twist, the enemy's calls and
+   the bay you are heading for. */
+.status { display: grid; gap: 0.2em; justify-items: start; padding: 0.45em 0.8em 0.5em; background: var(--plate); border-radius: 0.25em; }
+.status > :empty { display: none; }
+.status-sector { font: 500 0.78em var(--font-mono); color: var(--mute); }
+.status-phase { font-size: 1.2em; font-weight: 600; line-height: 1.25; letter-spacing: 0.06em; text-wrap: balance; color: var(--ink); }
+.status-steps { display: flex; flex-wrap: wrap; gap: 0 0.9em; font: 600 0.78em var(--font-mono); color: var(--mute); }
 .status-step[data-state="done"] { color: #6fbf8a; }
 .status-step[data-state="now"] { color: var(--hull); }
-.status-twist { min-height: 14px; font: 500 12px var(--font-mono); letter-spacing: 0.12em; color: var(--boost); }
-.status-calls { min-height: 14px; font: 500 12px var(--font-mono); letter-spacing: 0.12em; color: var(--danger); }
-.status-bay { min-height: 14px; font: 500 12px var(--font-mono); letter-spacing: 0.12em; color: var(--hud); }
-.status-bay.fast { color: var(--danger); }
-.board { position: absolute; right: 28px; top: 20px; display: grid; justify-items: end; gap: 4px; }
-.score { font: 500 24px var(--font-mono); color: var(--ink); text-shadow: 0 0 12px rgba(159, 226, 255, 0.35); }
-.combo { display: flex; align-items: center; gap: 8px; height: 16px; opacity: 0; }
-.combo.on { opacity: 1; }
-.combo-text { font-size: 14px; font-weight: 700; letter-spacing: 0.1em; color: var(--hull); }
-.combo-bar { width: 72px; height: 3px; background: rgba(159, 226, 255, 0.1); }
-.combo-fill { display: block; height: 100%; background: var(--hull); transform-origin: right; }
-.low-flight { font-size: 11px; font-weight: 600; letter-spacing: 0.16em; color: var(--gate); opacity: 0; }
-.low-flight.on { opacity: 1; }
-.fps { font-family: var(--font-mono); font-size: 11px; color: var(--hud-dim); }
-.probe, .debug-note { font-family: var(--font-mono); font-size: 11px; color: var(--ink); max-width: 46vw; text-align: right; }
-.debug-note { color: var(--hud-dim); }
+.status-step[data-state="now"]::before { content: "› "; }
+.status-twist, .status-calls, .status-bay { font: 600 0.78em var(--font-mono); color: var(--ink); }
+.status-calls, .status-bay.fast { color: var(--danger-word); }
+/* The score's one line, a combo before it over the bar that drains with its window; low flight beside it, so the cards
+   under it stand still as it comes and goes. */
+.board { display: grid; justify-items: end; gap: 0.4em; }
+.score-line { display: flex; align-items: stretch; gap: 0.4em; }
+.points { display: flex; align-items: center; gap: 0.6em; padding: 0.3em 0.7em; font: 600 1.15em var(--font-mono); background: var(--plate); border-radius: 0.2em; }
+.combo { display: grid; gap: 0.1em; color: var(--hull); }
+.combo-fill { height: 0.15em; background: var(--hull); transform-origin: left; }
+.low-flight { display: grid; align-items: center; padding: 0 0.7em; font-size: 0.86em; font-weight: 600; letter-spacing: 0.06em; color: var(--gate); background: var(--plate); border-radius: 0.25em; }
+.fps, .probe, .debug-note { padding: 0 0.5em; font: 500 max(11px, 0.72em)/1.5 var(--font-mono); color: var(--ink); background: var(--plate); }
+.probe, .debug-note { max-width: 46vw; text-align: right; }
+.debug-note:empty { display: none; }
 
 /* Through a planet's atmosphere: cloud in the middle, heat at the edges, covering the screen while the leg swaps. */
 .entry-wash { position: absolute; inset: 0; background: radial-gradient(circle, rgba(255, 250, 242, 0.97) 0%, rgba(255, 232, 204, 0.95) 45%, rgba(255, 128, 48, 0.92) 100%); opacity: 0; pointer-events: none; }
@@ -479,23 +467,17 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
 @keyframes lock-blink { 50% { opacity: 0.25; } }
 
 /* The centre's card (see ui/messages.js): a chapter in white, a danger in red between two arrowheads, a rival's hail in
-   their mark, on a soft dark backing 15% down, under the boss bar and clear of your aim. Under 1200 wide the log stands
-   under it (hud.js measures); from there it is narrow enough to stand beside. */
-.flight-card { --mark: var(--ink); position: absolute; z-index: 1; left: 50%; top: 15vh; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; width: max-content; max-width: min(640px, calc(100vw - 56px)); padding: 8px 28px; text-align: center; background: radial-gradient(closest-side, rgba(4, 8, 16, 0.8) 55%, rgba(4, 8, 16, 0)); pointer-events: none; }
-.flight-card[hidden] { display: none; }
-.flight-card.under-bars { top: max(15vh, 140px); } /* clear of a fleet battle's status lines, which sit under its hull bars */
-.flight-card-over { font: 600 12px var(--font-mono); letter-spacing: 0.22em; color: var(--ink); }
+   their mark, on the plate 15% down, under the bars and the goal (see .top), clear of your aim and between the enemy's cards and their like on the left. Where the window is too narrow for the log to
+   stand beside it, the log stands under it (hud.js measures). */
+.flight-card { --mark: var(--ink); grid-area: 3 / 1 / 4 / 4; justify-self: center; z-index: 1; box-sizing: border-box; display: grid; justify-items: center; gap: 0.1em; width: max-content; max-width: min(40em, 100vw - 32em); padding: 0.4em 1.4em; text-align: center; background: var(--plate); border-radius: 0.25em; pointer-events: none; }
+.flight-card-over { font: 600 0.78em var(--font-mono); letter-spacing: 0.08em; color: var(--mute); }
 .flight-card-over:empty, .flight-card-under:empty { display: none; }
-.flight-card-head { font-size: 30px; font-weight: 700; letter-spacing: 0.14em; color: var(--ink); }
-.flight-card-under { font-size: 16px; font-weight: 500; letter-spacing: 0.04em; color: var(--ink); }
-.flight-card[data-style="danger"] .flight-card-head { color: var(--danger); }
+.flight-card-head { font-size: 1.5em; font-weight: 700; line-height: 1.25; letter-spacing: 0.1em; color: var(--ink); }
+.flight-card-under { font-size: 1em; font-weight: 500; letter-spacing: 0.02em; color: var(--ink); }
+.flight-card[data-style="danger"] .flight-card-head { color: var(--danger-word); }
 .flight-card[data-style="danger"] .flight-card-head::before { content: "▸ "; }
 .flight-card[data-style="danger"] .flight-card-head::after { content: " ◂"; }
 .flight-card[data-style="hail"] .flight-card-head { color: var(--mark); }
-@media (min-width: 1200px) {
-  .flight-card { max-width: min(640px, calc(100vw - 824px)); }
-  .flight-card-head { font-size: min(30px, calc((100vw - 824px) / 15)); }
-}
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Your own gear and what you picked up: notes on the line over the deck, the newest lowest. */
 .kit-notes { justify-self: start; display: grid; gap: 3px; justify-items: start; max-width: 100%; }
@@ -507,13 +489,14 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
 #screen { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(4, 6, 12, 0.35), rgba(4, 6, 12, 0.85)); cursor: pointer; user-select: none; }
 .screen-inner { display: grid; justify-items: center; gap: 28px; text-align: center; padding: 24px; }
 #screen-title { margin: 0; font-size: clamp(40px, 8vw, 96px); font-weight: 700; letter-spacing: 0.3em; margin-right: -0.3em; color: var(--ink); text-shadow: 0 0 30px rgba(159, 226, 255, 0.35); }
-.screen-sub { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.2em; color: var(--hud-dim); text-transform: uppercase; }
+.screen-sub { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.2em; color: var(--hud-dim); text-transform: uppercase; white-space: pre-line; }
 .keys { display: grid; grid-template-columns: auto auto; gap: 6px 18px; font-size: 13px; text-align: left; }
 .keys dt { font-family: var(--font-mono); color: var(--hud); text-align: right; }
 .keys dd { margin: 0; color: var(--ink); opacity: 0.8; }
 #screen-action { font-size: 15px; font-weight: 600; letter-spacing: 0.3em; color: var(--hud); animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.45; } }
 #screen.paused { cursor: default; }
+#screen.paused .screen-sub { line-height: 1.6; color: #a3b4c6; } /* the sector's seed is there to be read */
 .screen-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 button { font: 600 13px/1 var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--hud); background: rgba(159, 226, 255, 0.06); border: 1px solid var(--hud-dim); padding: 11px 18px; cursor: pointer; }
 button:hover { background: rgba(159, 226, 255, 0.16); border-color: var(--hud); }
@@ -536,6 +519,7 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 #btn-sound:not(:hover) { background: rgba(4, 6, 12, 0.7); }
 @media (max-width: 640px) { #btn-sound { gap: 0; padding: 9px 11px; font-size: 0; } } /* its icon alone, clear of the dock's tabs */
 body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[data-mode="tuning"] #btn-sound { display: none; }
+body:not([data-mode="playing"]):not([data-mode="paused"]):not([data-mode="tuning"]) .score-line { display: none; } /* the corner is the sound button's there */
 
 /* The dock: one framed screen with a tab bar, a body, the preview pane and a foot. Each tab has its own accent on
    its tab, headings and card borders: Shop amber, Loadout cyan, Encounters violet. */

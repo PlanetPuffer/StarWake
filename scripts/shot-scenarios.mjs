@@ -3261,28 +3261,28 @@ const GROUND_SHOTS = (q) => [
   })()` }, { shot: `${q}-8-marks` },
 ];
 
-/** The fullest kit any ship can be given, or an everyday one, on the flown ship: for the HUD's shots (its slots stretched to the most there are). */
-const HUD_KIT = (side, full, guns = 4) => ({ call: `(() => {
+/** The fullest kit the Wayfarer can own (its model has seats for no more; `tests/decklayout.test.js` has the fullest deck there is), or an everyday one, on the flown ship: for the HUD's shots. */
+const HUD_KIT = (side, full, guns = 3) => ({ call: `(() => {
   const p = starwake.progress, run = starwake.run, full = ${full};
-  const secondaries = (full ? ['seeker', 'flak', 'mines', 'emp'] : ['seeker', 'flak']).slice(0, ${guns}), modules = full ? ['cloak', 'repair', 'overdrive'] : ['cloak'];
+  const secondaries = (full ? ['seeker', 'flak', 'mines'] : ['seeker', 'flak']).slice(0, ${guns}), modules = full ? ['cloak', 'overdrive'] : ['cloak'];
   const ability = { compact: 'arcburst', hegemony: 'mortarstrike', bloom: 'callshoal' }['${side}'];
   for (const id of [...secondaries, ...modules, ability]) p.items[id] = 3;
-  Object.assign(p.fleet[run.ship], { secondarySlots: 4, moduleSlots: 3 });
+  Object.assign(p.fleet[run.ship], { secondarySlots: 3, moduleSlots: 2 });
   p.standing = { ...p.standing, ${side}: { points: Math.max(60, p.standing?.${side}?.points ?? 0) } };
   const item = (id) => (id ? { id, level: 3 } : null), slots = (ids, n) => Array.from({ length: n }, (_, i) => item(ids[i]));
-  run.loadouts[run.ship] = { primary: item('pulse'), secondarySlots: 4, secondaries: slots(secondaries, 4), shield: item('standard'), moduleSlots: 3, modules: slots(modules, 3),
+  run.loadouts[run.ship] = { primary: item('pulse'), secondarySlots: 3, secondaries: slots(secondaries, 3), shield: item('standard'), moduleSlots: 2, modules: slots(modules, 2),
     consumables: ['repairkit', null, null, null], abilities: { '${side}': item(ability) } };
   return 'ok';
 })()` });
-/** The kit caught mid-fight: a hurt ship, one secondary ready, one empty, one full, one long in coming; a module cooling, one ready, one running; a missile on you and a lock. */
+/** The kit caught mid-fight: a hurt ship, one secondary ready, one empty, one full; a module cooling, one running; a missile on you and a lock. */
 const HUD_WORN = { call: `(() => {
   const sw = starwake, sim = sw.sim, p = sim.player, V = p.flight.position.constructor;
   p.dmg.shield = p.dmg.shieldMax * 0.18; p.dmg.hull = p.dmg.hullMax * 0.38; p.flight.boost *= 0.6;
   const put = (i, charges, share) => { const s = p.secondaries[i]; if (s) { s.charges = Math.min(charges, s.stats.charges); s.rechargeT = share * s.stats.recharge; } };
-  put(0, 2, 0.4); put(1, 0, 0.55); put(2, 9, 0); put(3, 0, 0.25);
+  put(0, 2, 0.4); put(1, 0, 0.55); put(2, 9, 0);
   p.selected = 0;
   const cool = (m, active, cooldown) => { if (m) { m.active = active; m.cooldown = cooldown; } };
-  cool(p.modules[0], 0, p.modules[0].stats.cooldown * 0.6); cool(p.modules[1], 0, 0); cool(p.modules[2], 3.2, 0); cool(p.ability, 0, 0);
+  cool(p.modules[0], 0, p.modules[0].stats.cooldown * 0.6); cool(p.modules[1], 3.2, 0); cool(p.ability, 0, 0);
   p.consumables = ([['repairkit', 2], ['shieldcell', 1], ['overcharge', 0], ['scanner', 3]]).map(([id, count]) => ({ id, count }));
   sim.combo = 4; sim.comboTimer = 2.6;
   const locker = sim.enemies.find((e) => e.alive && !e.friendly && e.kit?.secondaries.length);
@@ -3383,6 +3383,25 @@ const HUD_WARNED = ({ side, sector }) => {
     PASS(20, '!sim.opening'), PASS(66), STAND('ours.clone().lerp(theirs, 0.3).add(new V(0, 120, 0))', 'theirs'), HUD_WORN, ...HUD_LIT, { shot: 'battle' },
     { call: JUMP(n, plain('carrier'), 'true') }, { call: BOSS_IN }, FACE_FIGHT(330), HUD_WORN, ...HUD_LIT, { shot: 'boss' },
     EVERY_WARNING, { shot: 'every' },
+  ];
+};
+/** The top and the left of the HUD: a wave with your wing out and its card up, a fleet battle, a boss, a duel, a planet, and the pause screen. */
+const HUD_TOP = ({ side, sector }) => {
+  const rival = side === 'hegemony' ? 'compact' : 'hegemony', n = Math.max(sector, 8);
+  const inSpace = (more) => JSON.stringify({ boss: null, planet: false, twist: null, capital: null, battle: null, sectorSeed: SKIES.dark, ...more });
+  const squadron = { territory: fillTerritory('rival1', side, rival), mix: { kind: 'squadron', role: 'attack', wing: 3 } };
+  const chat = { call: INJECT(`[{ type: 'waveStart', index: sim.waveIndex, total: sim.waveTotal }, { type: 'aceArrive', name: 'VEX', role: 'strafer' }, ${JSON.stringify(LINE('Hawser', 'I see you, Wayfarer.', { side: rival, foe: true }))}]`) };
+  return [
+    ...launchRun(side, 1), ...invincible, HUD_KIT(side, true),
+    { call: JUMP(n, inSpace(squadron), 'true') }, QUIET(9), FACE_FIGHT(70), HUD_WORN, chat, ...HUD_LIT, { shot: 'wave' },
+    { call: JUMP(n, inSpace({ ...squadron, mix: { kind: 'battle', wing: 0 }, territory: fillTerritory('rival1', side, rival), battle: { rival }, sectorSeed: seedFor('wrecks', 4260) }), 'true') },
+    PASS(20, '!sim.opening'), PASS(66), STAND('ours.clone().lerp(theirs, 0.3).add(new V(0, 120, 0))', 'theirs'), HUD_WORN, ...HUD_LIT, { shot: 'battle' },
+    { call: JUMP(n, inSpace({ boss: 'carrier', mix: { kind: 'solo', wing: 0 } }), 'true') }, { call: BOSS_IN }, FACE_FIGHT(330), HUD_WORN, ...HUD_LIT, { shot: 'boss' },
+    { call: JUMP(n, inSpace({ ...squadron, mix: { kind: 'squadron', role: 'attack', wing: 3, duel: { theirs: 4 } } }), 'true') },
+    { call: FLY_UNTIL(`sim.phase === 'wave' && sim.enemies.length > 0`) }, { call: `(starwake.sim.skipWave(), 'ok')` }, { call: FLY_UNTIL(`sim.phase === 'formup'`) }, { call: `(starwake.sim.skipWave(), 'ok')` },
+    { call: FLY_UNTIL(`sim.phase === 'duel' && sim.enemies.some((e) => e.role === 'rival' && !(e.arrival > 0))`) }, QUIET(6), HUD_WORN, ...HUD_LIT, { shot: 'duel' },
+    { call: JUMP(n, inSpace({ mix: { kind: 'solo', wing: 0 } }), 'true') }, ...SURFACE('desert'), QUIET(6), HUD_WORN, ...HUD_LIT, { shot: 'planet' },
+    { call: `(() => { document.getElementById('screen').style.display = ''; return 'ok'; })()` }, { key: 'Escape' }, { wait: 500 }, { shot: 'pause' },
   ];
 };
 
@@ -3597,6 +3616,10 @@ export const SCENARIOS = {
   'hud-warnings': {
     describe: "the HUD's arrows, labels and warnings: a wave with a missile and a lock on you, a fleet battle, a boss, and every warning at once (--side compact|hegemony)",
     steps: HUD_WARNED,
+  },
+  'hud-top': {
+    describe: "the top and the left of the HUD: a wave with its card, your wing and the comms, a fleet battle, a boss, a duel, a planet, and the pause screen (--side compact|hegemony)",
+    steps: HUD_TOP,
   },
   ...Object.fromEntries(Object.entries(SKIES).flatMap(([sky, seed]) => [
     [`ironmaw-${sky}`, {

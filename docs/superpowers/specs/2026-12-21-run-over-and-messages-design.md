@@ -145,8 +145,8 @@ bounty lands between a taunt and its answer, and three pickups push out a farewe
 
 **Where it must not go** *(Ruling)*: it stands on the roster, as the chat does, so it cannot cover the roster, radar or
 gauges, and being wider than they are it must not widen them. Its top stays under the status lines and, on a window
-under 1200 wide, under the centre card; from 1200 the card is narrow enough to stand beside it (the window less 824 px,
-640 at most). When a line joins, a card or the roster changes, or the window does (never each frame), it is measured,
+where the centre card reaches over it, under the card (since the HUD redesign's step 3 the card is as wide as the room
+between the columns, 40 em at most). When a line joins, a card or the roster changes, or the window does (never each frame), it is measured,
 and lines leave until it fits: news first, then the oldest voice, never the last. At 1280x720 and 1000x742 with four
 wingmen all five lines fit; at 800x600 one voice does. 580 wide or less, it takes half the width. **Aboard,** voices and
 news show (today the chat hides there), as the bay's panel is on the other side.
@@ -173,7 +173,7 @@ pilots arrive as news, and the enemy roster shows them.
 | Fleet battle opens, is lost; capital raid opens | 77 | Centre: FLEET BATTLE, "Compact against Hegemony"; BATTLE LOST, "Your capital is down"; CAPITAL RAID, its ship under. Reticle: FIRE TO LAUNCH while you wait in the bay. Goal: DOWN ITS GUNS AND EVERY BAY |
 | Named pilot arrives | 49 | A rival: the hail (§2.5). Others: news, VESPER ARRIVES · VETERAN |
 | Pilot, mate or wingman down; wing leaving; elite, Reaver, rogue raid; bounties; relay or tender down; first fighter docks; fighters lost in a bay | 67 | News, joined for the unnamed and the rogues' bounties: 3 WINGMEN DOWN, FIGHTER DOCKING · IT RETURNS REPAIRED |
-| Distress; freighter through, safe or lost; convoy through or lost | 40 | News. DISTRESS CALL: centre too, "Protect the freighter" |
+| Distress; freighter through, safe or lost; convoy through or lost | 40 | News alone, `DISTRESS CALL · PROTECT THE FREIGHTER` (at the centre too until the HUD redesign's step 3) |
 | Station health; held or lost; courier charging; down or away | 40 | Station health: news. COURIER CHARGING: centre, danger. The rest: news, and the goal line says what is next |
 | Target down; an escape; all down | 48 | News, joined; all down, centre: TARGETS DOWN with its pay under |
 | Dome: first hit; broken; back; down | 73 | First hit: reticle, SHIELDED · FIND ITS GENERATOR, 4 s, with the generator's blink. The rest: news |
@@ -198,7 +198,7 @@ like) go where the queue now does it.
   ship swap). The goal is still `phaseText`. `hud.message` goes; `hud.debug(text)` is debug's.
 - `pilotArrive` gains `side`. A `callout` today is `{ what, id, name, text }`; the voices read five more, each optional
   until the chat build sends it: `side`, `foe`, `rival`, `talk: { id, last }`, and `hail` (true: the centre first).
-- Strips: voices rgba(4,12,26,.82), foes rgba(34,9,14,.86), news rgba(4,10,20,.74), the centre's middle rgba(4,8,16,.8).
+- Strips: every line and the centre card on the HUD's one plate, rgba(5,10,18,.86), since the HUD redesign's step 3.
 
 # Both parts
 

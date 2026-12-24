@@ -2,7 +2,7 @@
 
 The owner, 2026-12-23: "Can we also redesign the overall HUD during flight? The right hand corner feels confusing to see and use."
 
-**Status: the owner picked C, 2026-12-23:** "For the HUD, let's try Option C. Keep the other design screenshots on the design doc, in case we revisit it." A and B are kept, with their pictures, under "Not chosen" at the end. Part 1 holds for any of the three; only part 2 is C's own, so going back to A or B replaces part 2 and the first build step. Steps 1 and 2 are built (see "Built").
+**Status: the owner picked C, 2026-12-23:** "For the HUD, let's try Option C. Keep the other design screenshots on the design doc, in case we revisit it." A and B are kept, with their pictures, under "Not chosen" at the end. Part 1 holds for any of the three; only part 2 is C's own, so going back to A or B replaces part 2 and the first build step. All three steps are built (see "Built").
 Pictures: `docs/mockups/flight-hud/pictures/` (`sheet-today`, `sheet-a`, `sheet-b`, `sheet-c`, and C at other sizes and sides).
 
 ## What is wrong today
@@ -82,7 +82,7 @@ At 720 high the words on tiles and cards are small. The icon, key, count and sec
 | Both capitals' bars; a boss's bar with its tags, notes, marks and fuse; a duel's pilots | Kept top centre, on a backing, one of the three at a time as now | |
 | Battle repairs' line (coming) | Under the bar, in place of `BROADSIDE` while repairs run | |
 | Score and combo | Merged into one line, smaller | Nice to know, not needed to live |
-| Low flight | Kept under the score, only while it counts | |
+| Low flight | Kept, beside the score, only while it counts | |
 | FPS | Shown only with the frame probe (P) | Settled below |
 | Enemy roster | Kept top right, moved up under the score; kit, name and health all stay | The owner asked for all three |
 | Wing's roster, Bloom's brood | Kept bottom left over the radar, same card | |
@@ -252,3 +252,27 @@ measuring over forty steady frames). `npm run shot -- hud-warnings` for pictures
   that deck would cover it, in place of the fixed 1100 px.
 - The smallest words in the panels themselves (the cards' chips, the radar's key) are step 3's, with their panels.
 - Not measured: heat (the machine was busy).
+
+### Step 3, top and left (`hud-top`)
+
+One grid across the top of the screen (`.top` in `src/index.template.html`): the goal, the bars, the score with the enemy's
+cards under it. `tests/hudtoplayout.test.js` (Chrome: the real HUD with the longest words, four kinds of fight, seven window
+sizes). `npm run shot -- hud-top` for pictures. Rulings made in the build:
+
+- **The goal** is one panel: the sector, what to do, a raid's steps with `›` at the current one. An empty line takes no room.
+- **The cards** are one card for both rosters, no longer mirrored: name and rank, the bars the card's width, then the kit as
+  short words and icons without boxes. A name too long for its rank beside it has it on the next line; none is cut. While a ship says what it is doing, that stands in its rank's place.
+- **The score** is one line, the combo before it over the bar that drains; no combo shows at ×1.
+- **`LOW FLIGHT` stands beside the score,** not under it: there it would push the enemy's cards down as it comes and goes.
+- **The score is not shown** where the sound button has its corner: aboard your capital, in a jump, on the other screens.
+- **Bars:** a capital's state is one short thing: its hull's percent, `CRIPPLED`, `CORE 12s` or `BREAKING UP` (it was
+  `CRIPPLED · 45%`, `CORE EXPOSED · 12s`), so a carrier's name fits beside it. The repair's line takes `BROADSIDE`'s place.
+- **The centre card's** heading is 19 to 30 px by the window (it was 30 in all), and the card stands between the two columns, so the comms stand beside it in every window but
+  the narrowest.
+  It is a row of the grid: 15% down, or lower where a tall goal or a battle's bars need the room.
+- **The distress call** is in the comms alone (`DISTRESS CALL · PROTECT THE FREIGHTER`): it was said there and at the centre.
+- **The seed** is on the pause screen, under its first line.
+- **A window too narrow for the fullest deck beside the radar** (under 78.5 em wide: 1200×1600, or less than 980 px at any
+  height) has the whole left column over the deck. At 960×600 three wing cards then reach the goal; see the backlog.
+- **With reduced motion** the bars at the top and the ion storm hold still too: nothing in the HUD moves by itself.
+- Not measured: heat (the machine was shared), the gate above for all three steps.

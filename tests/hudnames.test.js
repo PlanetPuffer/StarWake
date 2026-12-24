@@ -106,7 +106,7 @@ test("the roster's rows carry a small tag (a mate's tier, an anonymous elite's E
   assert.equal(rows[0].name, 'ANWEN SOLL', 'a mate’s full name, for the card’s title');
 });
 
-test('a card on the page: the name, its tag, the bars and the seconds left on one line, the kit as chips under it with their names to hover or read', () => {
+test('a card on the page: the name, its tag and the seconds left on one line, the bars under it, then the kit as chips with their names to hover or read', () => {
   installDom();
   const box = document.createElement('div');
   const row = {
@@ -132,7 +132,7 @@ test('a card on the page: the name, its tag, the bars and the seconds left on on
 
   const plain = document.createElement('div');
   rosterCard(plain, { id: 2, callsign: 'WREN', name: null, tag: null, hull: 1, shield: 1, left: null, kit: '', chips: [] });
-  assert.equal(find(plain.children[0], 'roster-kit'), undefined, 'a plain wingman: one line');
+  assert.equal(find(plain.children[0], 'roster-kit'), undefined, 'a plain wingman: no kit');
   assert.equal(find(plain.children[0], 'roster-tag'), undefined);
   assert.equal(plain.children[0].getAttribute('title'), 'WREN');
 });
@@ -188,17 +188,13 @@ test('a whole rival flight has its cards, past aces and elites out before it, an
 
 // ---- The page ----
 
-test("the CSS: names outlined against bright backgrounds; the right roster under the score, the game's message over it", () => {
+test("the CSS: names outlined against bright backgrounds; the game's message over the right roster", () => {
   const css = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8');
   const words = css.match(/^\.hud-svg text \{([^}]*)\}/m)?.[1] ?? '';
   assert.match(words, /paint-order: stroke/, 'every word over the scene outlined');
   assert.match(words, /font: 700 11px/, 'and bold, at the smallest size there is');
   for (const [rule, px] of css.matchAll(/^\.hud-svg [^{]*\{[^}]*?(\d+)px var\(--font|^\.hud-svg [^{]*\{[^}]*font-size: (\d+)px/gm).map((m) => [m[0], Number(m[1] ?? m[2])])) assert.ok(px >= 11, `${px} px: ${rule}`);
   assert.doesNotMatch(css, /wing-kit/, 'no kit line over a wingman');
-  const foes = css.match(/^\.foes \{([^}]*)\}/m)?.[1] ?? '';
-  assert.match(foes, /position: absolute/);
-  assert.match(foes, /right: 28px/);
-  assert.match(foes, /top: \d+px/);
   assert.doesNotMatch(css, /\.foes \.roster-card:nth-child/, 'the cap is foeRows\' (foeCap), so the target is never cut by the CSS');
   assert.match(css.match(/^\.flight-card \{([^}]*)\}/m)?.[1] ?? '', /z-index: 1/, "the game's card over the rosters");
   assert.doesNotMatch(css, /^\.card \{/m, "`card` is the dock's and the bay's buttons': the centre's card never lends them its place");
