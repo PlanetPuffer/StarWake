@@ -300,18 +300,19 @@ wave, `BOSS` or `GATE OPEN` beneath; the score and combo sit at the top right,
 and the boss's health bar at the top centre.
 
 From sector 3, the star may throw a **solar flare** across the sector in the
-middle of a fight, in a star corona most of all. The comms say which side it is on, its course
-shows faintly for eight seconds, and the radar draws it as a band. Then it burns
-for about twenty seconds, taking 2.5% of your full shield and hull for each second
-you are in it, and holding your shield down. It burns everyone alike, so a raider
-that follows you across it burns too; the rest of the sector is clear.
+middle of a fight, in a star corona most of all. The comms say which side it is
+on, its course shows faintly for eight seconds, and the radar draws it as a band.
+Then it burns for about twenty seconds, taking 2.5% of your full shield and hull
+for each second you are in it, and holding your shield down. It burns everyone
+alike, so a raider that follows you across it burns too; the rest of the sector is
+clear.
 
-In an asteroid belt, a wreck field or beside a ringed giant, a **comet** may
-cross instead. The comms say which side it passes
-on, and the radar draws its trail. **Boost is free in the trail**: the gauge fills
-while you boost, for raiders too. The lump of ice at its head is solid, and it
-breaks the rocks in its way. About one run in four to sector 10 meets a flare, and
-as many a comet, never in two sectors running.
+In an asteroid belt, a wreck field or beside a ringed giant, a **comet** may cross
+instead. The comms say which side it passes on, and the radar draws its trail.
+**Boost is free in the trail**: the gauge fills while you boost, for raiders too.
+The lump of ice at its head is solid, and it breaks the rocks in its way. About
+one run in four to sector 10 meets a flare, and as many a comet, never in two
+sectors running.
 
 From sector 3, about one route card in three is a planet sector: after one wave,
 dive into the marked planet's atmosphere to fight on its surface, then climb past

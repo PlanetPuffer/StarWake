@@ -231,8 +231,8 @@ brings the sector's own event, or with none a comet anywhere but a corona; `npm 
   something in its way there it comes at another slant, else on another side.
 - **It comes up out of the dark** over 2.5 s, 640 units back along its course, not in from the sector's edge. Its trail
   works from then on, and it is gone once the trail's end has left the sector, about 48 s in all.
-- **In the trail** the gauge fills at your ship's own rate while you boost, and at once when you stop, with no wait. A raider's does too. A wingman's
-  boost never runs out as it is, and most raiders' hardly does, so the gift is mostly yours.
+- **In the trail** the gauge fills at your ship's own rate while you boost, and at once when you stop, with no wait. A
+  raider's does too. A wingman's boost never runs out as it is, and most raiders' hardly does, so the gift is mostly yours.
 - **The lump is a rock under way** to everything: shots stop on it, a crash hurts by how fast you and it meet, passing it
   close pays as any rock does, and everyone steers round it. It breaks rocks and big wrecks' hulks in its way.
 - **A flare no longer minds derelict hulks**, which its fire does not harm: in a wreck field they left it no room.
@@ -260,5 +260,13 @@ brings the sector's own event, or with none a comet anywhere but a corona; `npm 
   | A solar flare | 24% | 25% | 25% |
   | A comet | 26% | 27% | 26% |
   | Either | 45% | 47% | 47% |
+- **What a comet does to a sector**, the same sectors flown with and without it (`spaceevents.mjs --kind comet`, sectors 4,
+  8 and 12, alone and with a wing of three; good hands 14 a row, average up to 16). A pilot who fights on is in the trail 1
+  to 3 s of each fight and takes what it took before (within 0.16 of a full shield and hull). One who rides it has free
+  boost for 37 to 42 s: with a wing it clears about 35 s later, and alone good hands took up to 0.9 more, for raiders are in
+  the trail with it over half their time. A gift, with no free win in it.
+- **In a boss sector** (sectors 4 and 8, 12 a row, good hands) it is the same: riding the comet cost at most 0.2 more, the
+  flare took nothing from a pilot who kept out and about 37% from one who sat in it, which §5 asks. In 60 such sectors
+  the boss had to wait in one, for a second.
 - **What it costs to draw**, from inside the trail just behind the lump (`gpuframe`): High 5.7 → 8.1 ms (+2.4), Low 1.3 →
   2.0 (+0.7), inside §4's budget though the trail is larger than the one §4 measured.
