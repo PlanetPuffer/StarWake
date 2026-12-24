@@ -3519,12 +3519,15 @@ const grafterViews = (name) => [
 ];
 
 /**
- * You held `off` from the satellite that holds a recording, on the star's side of it, looking just past it, until its light is `lit` seconds into its
+ * You held `off` from the satellite that holds a recording, its lit side partly toward you, looking just past it, until its light is `lit` seconds into its
  * beat (render/satellites.js); nothing else flies.
  */
 const AT_RECORDING = (off, lit = 0.9) => `(() => {
   const { sim } = starwake, { amber } = sim.voyage, f = sim.player.flight, V = f.position.constructor;
-  const { star } = sim.plan, back = (star ? new V(...star.pos).sub(amber.pos) : amber.pos.clone().negate()).normalize(), side = new V(0, 1, 0).cross(back).normalize();
+  sim.invincible = true;
+  sim.phaseTimer = Infinity;
+  const sun = new V(...(sim.plan.star?.pos ?? [0, 1e4, 0])).sub(amber.pos).normalize(), home = amber.pos.clone().negate();
+  const back = home.addScaledVector(sun, -home.dot(sun)).normalize().addScaledVector(sun, 0.4).normalize(), side = new V(0, 1, 0).cross(back).normalize();
   const at = amber.pos.clone().addScaledVector(back, ${off}), to = amber.pos.clone().addScaledVector(side, ${off} * 0.12).addScaledVector(new V(0, 1, 0), -${off} * 0.06);
   const M = starwake.gfx.camera.matrix.constructor, turn = f.quaternion.clone().setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0)));
   for (let i = 0; i < 480 && (i < 90 || Math.abs((sim.time % 3.6) - ${lit}) > 0.02); i++) {

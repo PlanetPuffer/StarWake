@@ -96,7 +96,7 @@ export function bankVoyage(saved = newVoyage(), voyage) {
 export function createVoyage(sim, { story, satellites, rng, emit }) {
   const { holds } = story, waiting = [...story.waiting];
   const amber = holds !== null && satellites.length > 0 ? rng.pick(satellites) : null;
-  let opened = false, spokeAt = sim.time, talking = false, since = sim.time, until = null;
+  let opened = false, spokeAt = sim.time, talk = null, since = sim.time, until = null;
   const held = () => sim.radio.holdSmall(waiting.length > 0);
   held();
   return {
@@ -115,12 +115,13 @@ export function createVoyage(sim, { story, satellites, rng, emit }) {
     saw(ev) {
       if (ev.type !== 'callout') return;
       spokeAt = sim.time;
-      talking = ev.talk?.last === false;
+      if (ev.talk?.last === false) talk = ev.talk.id;
+      else if (ev.talk?.id === talk) talk = null; // another's line in the middle of it does not end it
     },
     step() {
       if (waiting.length === 0 || !sim.player.alive) return;
       if (until === null) {
-        const quiet = sim.time - spokeAt >= (talking ? TALK_MOST : CLEAR_AIR);
+        const quiet = sim.time - spokeAt >= (talk !== null ? TALK_MOST : CLEAR_AIR);
         if (!quiet && sim.time - since < WAIT_MOST) return;
         until = sim.time + PLAY_TIME;
         emit({ type: 'recording', index: waiting[0] });

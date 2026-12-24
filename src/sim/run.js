@@ -1321,7 +1321,7 @@ function masteryLine(mastery, ship, gained) {
 /**
  * End the run in `sim`'s sector and bank it: the bank gains runCredits (or pays, when the run spent more than it
  * earned); the best score rises when it is beaten; what the run defeated is added to the record; the
- * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock), and so are the recordings it opened kept; each sector's
+ * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock); the recordings it opened are kept (voyage.js); each sector's
  * mastery goes to the ship that was flying as it ended, this one's to the ship flying now (see creditMastery); and the side it was launched for gains as much standing as all its ships (masteryGained: the
  * sides design, a side earns standing as a ship earns mastery) and a point more for each squadron sector cleared. The
  * war's front line moves (see campaign.js bankWar, and warReport); what was heard on the radio joins what you have

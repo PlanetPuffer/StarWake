@@ -9,7 +9,10 @@ import {
   CHAPTERS_OUT, CLEAR_AIR, EACH, HOLD_SURE, PLAY_TIME, RUN_MOST, WAIT_MOST, chapterOpen, launchVoyage, mergeVoyage, nextRecording, recordingHere, voyageFor, voyageRank,
 } from '../src/sim/voyage.js';
 import { CHAPTERS, RECORDINGS, headOf } from '../src/sim/voyagewords.js';
-import { DT, breakRock, controls } from './simkit.js';
+import { newWar, toggleMate } from '../src/sim/campaign.js';
+import { rankPerks } from '../src/sim/ranks.js';
+import { squadronFor } from '../src/sim/squadron.js';
+import { DT, breakRock, controls, landed } from './simkit.js';
 
 const ALL = CHAPTERS.length;
 /** Progress at standing `points` for the Compact, `heard` recordings opened and `done` chapters done. */
@@ -31,6 +34,7 @@ function heardIn(sim, seconds) {
   }
   return out;
 }
+const KITE = { pilot: { id: 'p', callsign: 'KITE', habit: 'stubborn', traits: { accuracy: 0.5, aggression: 0.5, nerve: 0.5, reflexes: 0.5 }, background: 'choir' } };
 /** A finished sector's sim as advanceRun and endRun read it, its story `voyage`. */
 const leaving = (run, voyage) => {
   const sim = createSim({ ship: shipStats(progressAt(30)), ...sectorOptions(run) });
@@ -132,6 +136,9 @@ test('it waits for the comms, and never past its longest', () => {
   const talk = (last) => story.saw({ type: 'callout', talk: { id: 1, last } });
   talk(false);
   assert.deepEqual(heardIn(sim, CLEAR_AIR + 1), [], 'the exchange has a line to come');
+  talk(false);
+  story.saw({ type: 'callout' });
+  assert.deepEqual(heardIn(sim, CLEAR_AIR + 1), [], "another's line in the middle does not end it");
   talk(true);
   const [[at]] = heardIn(sim, 10);
   assert.ok(Math.abs(at - CLEAR_AIR) < 0.1, `${at}`);
@@ -144,6 +151,52 @@ test('it waits for the comms, and never past its longest', () => {
     if (first) heard = t + first[0];
   }
   assert.ok(Math.abs(heard - WAIT_MOST) < 0.2, `${heard}`);
+});
+
+test("the 20 s are counted from your opening it, and from the last one's end", () => {
+  const late = sectorWith({ holds: 0, waiting: [] });
+  heardIn(late, WAIT_MOST + 5);
+  late.voyage.saw({ type: 'callout' });
+  breakRock(late, late.voyage.amber);
+  assert.equal(late.voyage.waiting.length, 1);
+  const [[at]] = heardIn(late, 10);
+  assert.ok(Math.abs(at - CLEAR_AIR) < 0.1, `${at}: opened late in the sector, it still waits for the air`);
+  const two = sectorWith({ holds: null, waiting: [0, 1] });
+  const said = [];
+  for (let t = 0; t < 60; t++) {
+    if (t >= CLEAR_AIR) two.voyage.saw({ type: 'callout' }); // talk without end once the first has begun
+    said.push(...heardIn(two, 1).map(([s, i]) => [Math.round(t + s), i]));
+  }
+  assert.deepEqual(said, [[CLEAR_AIR, 0], [CLEAR_AIR + PLAY_TIME + WAIT_MOST, 1]]);
+});
+
+test("the pilots' own lines hold it: a mate goes down as you open it, and is heard first", () => {
+  let c = newWar(8).campaign;
+  c = { ...c, squadron: { ...c.squadron, compact: [] } };
+  for (const p of c.rosters.compact.slice(0, 2)) c = toggleMate(c, 'compact', p.id, 4);
+  const mates = squadronFor(c, 'compact', rankPerks(9));
+  const run = { ...createRun(7, [], 'wayfarer', 'compact', {}, 0, [], mates), ...runAt(5), territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'squadron', role: 'attack', wing: 2 }, planet: false, twist: null };
+  const sim = createSim({ ...sectorOptions(run), ship: shipStats(progressAt(30)) });
+  sim.invincible = true;
+  landed(sim.wing);
+  const step = () => {
+    for (const e of sim.enemies) e.alive = false;
+    sim.step(DT, controls(sim));
+    return [...sim.drainEvents()];
+  };
+  for (let i = 0; i < 600; i++) step();
+  const [mate] = sim.wing, above = mate.flight.position.clone();
+  above.y += mate.radius + 3;
+  mate.dmg.shield = 0;
+  sim.projectiles.spawn({ pos: above, vel: above.clone().set(0, -420, 0), damage: 1e6, owner: 'enemy', life: 1, radius: 0.6 });
+  let spoke = null, played = null;
+  const hear = (events) => { for (const ev of events) { if (ev.type === 'callout') spoke = sim.time; if (ev.type === 'recording') played = sim.time; } };
+  for (let i = 0; i < 60 && spoke === null; i++) hear(step());
+  assert.notEqual(spoke, null, 'the other says it');
+  hear(breakRock(sim, sim.voyage.amber));
+  assert.deepEqual([sim.voyage.opened, played], [true, null]);
+  for (let i = 0; i < 30 / DT && played === null; i++) hear(step());
+  assert.ok(played - spoke >= CLEAR_AIR - DT, `${played - spoke}`);
 });
 
 test("one an enemy or a planet breaks holds nothing: it comes again; any other satellite is a satellite", () => {
@@ -161,7 +214,10 @@ test("one an enemy or a planet breaks holds nothing: it comes again; any other s
 
 test('one the sector ended on is heard first in the next, and small talk waits from the start', () => {
   const sim = sectorWith({ holds: 1, waiting: [0] });
-  assert.equal(sim.radio.say({ what: 'kill', from: [{ pilot: { id: 'p', callsign: 'KITE', habit: 'stubborn', traits: { accuracy: 0.5, aggression: 0.5, nerve: 0.5, reflexes: 0.5 }, background: 'choir' } }] }, 0), null);
+  const asked = () => Array.from({ length: 200 }, (_, i) => sim.radio.say({ what: 'kill', from: [KITE] }, 1000 + i * 100)).filter(Boolean).length;
+  assert.equal(asked(), 0);
+  sim.radio.holdSmall(false);
+  assert.ok(asked() > 5, 'it would have been said');
   breakRock(sim, sim.voyage.amber);
   assert.deepEqual(heardIn(sim, 40).map(([, i]) => i), [0, 1]);
 });

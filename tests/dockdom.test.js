@@ -262,10 +262,10 @@ test("the Shop pane's mastery panel: three ranks of two perk toggles, the chosen
   assert.ok(root.querySelector('.shop-band').querySelector('.mastery'), "the narrow window's band has it too");
 });
 
-test('the reset prompt says the encounters and mastery are kept', () => {
+test('the reset prompt says the encounters, the log and mastery are kept', () => {
   const { root } = openDock({ tab: 'shop' });
   root.querySelector('[data-act="reset"]').click();
-  assert.equal(root.querySelector('.dock-confirm').textContent, "Really reset? Credits, ships and upgrades (your squadron's too) all go. Encounters, mastery, your side and standing, and your pilots' experience, are kept.");
+  assert.equal(root.querySelector('.dock-confirm').textContent, "Really reset? Credits, ships and upgrades (your squadron's too) all go. Encounters, the log, mastery, your side and standing, and your pilots' experience, are kept.");
 });
 
 test("a sheet bar shows a cut only where a perk takes the number below the ship's base", () => {

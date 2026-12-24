@@ -289,14 +289,20 @@ test("a recording is a voice of its own: its year and speaker, its words, 7 s, a
   assert.deepEqual(voices(b), []);
 });
 
-test('the log gives up news, then the oldest voice, never a recording', () => {
+test("short of room the log gives up news, then the older voices, a recording for the pilots' newest line, never the last", () => {
   const b = createBoard();
   b.show(line('1'));
   b.show(recording());
   b.show(line('2'));
   say(b, { type: 'rogueRaid' });
-  while (b.trim()) { /* until it will not */ }
-  assert.deepEqual([news(b), b.voices.map((v) => Boolean(v.recording))], [[], [true]]);
+  const left = [];
+  while (b.trim()) left.push([news(b).length, ...b.voices.map((v) => (v.recording ? 'recording' : v.lines[0].name))]);
+  assert.deepEqual(left, [[0, '1', 'recording', '2'], [0, 'recording', '2'], [0, '2']], 'what a mate says now is never lost to one');
+  const older = createBoard();
+  older.show(line('1'));
+  older.show(recording());
+  while (older.trim()) { /* until it will not */ }
+  assert.deepEqual(older.voices.map((v) => Boolean(v.recording)), [true], 'the newest of the two');
 });
 
 test("a space event's one line is not lost behind an exchange: it waits, and nothing lighter takes its place", () => {

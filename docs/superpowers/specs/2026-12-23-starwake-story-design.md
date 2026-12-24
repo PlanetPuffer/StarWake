@@ -405,8 +405,10 @@ and is not in the log at all, whatever your rank. PRs 4, 5, 6 and 8 each raise i
 - **Your rank** is read as a run launches, as standing is banked as one ends.
 - **Counted as you open it**, so dying a second later loses nothing. One broken by anybody but you comes again.
 - **Hearing it** waits for 3 s with nobody on the radio, or 20 s at most; if they were quiet already it plays at once. Small
-  talk waits from the moment you open it until its 7 s are over. One the sector ends on plays as the next begins, from the start.
-- **Its row** is over the pilots' lines and takes none of their three. Its two lines run on as one paragraph, the column
+  talk asked for between your opening it and the end of its 7 s goes unsaid, your wing's arrival line too where one comes over
+  from the sector before. One the sector ends on plays as the next begins, from the start.
+- **Its row** stands among the pilots' lines and takes none of their three. On a short window, where the comms have no room for
+  both, the newest pilot's line stays and the recording goes: the log has it. Its two lines run on as one paragraph, the column
   being narrow; the log keeps the break.
 - **The light** swells and dies over 1.8 s, once every 3.6 s, with a soft glow that holds its size far off. It is one small mesh
   more, only in a sector that has one. The bracket shows within 800, your guns' reach. There is no edge arrow and no mark on the

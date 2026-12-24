@@ -154,7 +154,7 @@ export function createRadio(rng, { heard = '', said = '', turns = {}, ...air } =
   const own = new Map(); // a pilot's id: `{ what, at, priority }` of their last line in this sector
   const times = [];      // when each line of the last minute was said
   let quietUntil = -Infinity; // an exchange's turns, and the quiet after it
-  let smallHeld = false; // small talk waits (see holdSmall)
+  let smallHeld = false; // no small talk (see holdSmall)
   // Kept over the run (see NOTES): the ward's call made, the sector (its number) of the centre hail and of the exchange,
   // the sectors whose hail spoke of your rank, each mate's last line, what may be quoted as the run ends, and a rival's word on your death.
   const notes = Object.fromEntries(NOTES.filter((k) => air[k] !== undefined).map((k) => [k, structuredClone(air[k])]));
@@ -289,7 +289,7 @@ export function createRadio(rng, { heard = '', said = '', turns = {}, ...air } =
     hush(time) {
       quietUntil = Math.max(quietUntil, time + QUIET_AFTER);
     },
-    /** Small talk stays unsaid while `on`: a recording has the air, or is waiting for it (voyage.js). */
+    /** Small talk asked for while `on` goes unsaid: a recording has the air, or is waiting for it (voyage.js). */
     holdSmall(on) {
       smallHeld = on;
     },

@@ -882,11 +882,12 @@ export function createBoard() {
         pending = null;
       }
     },
-    /** The log gives up a line: the oldest news, else the oldest voice, never a recording nor the last. Whether one went. */
+    /** The log gives up a line: the oldest news, else the oldest pilot's line, a recording only for the newest of those (the dock's Log has it), never the last. Whether one went. */
     trim() {
       if (board.news.length + board.voices.reduce((n, b) => n + b.lines.length, 0) <= 1) return false;
       if (board.news.length > 0) board.news.shift();
-      else if (!dropOldest()) return false;
+      else if (lineCount() > 1) dropOldest();
+      else board.voices.shift();
       changed();
       return true;
     },
