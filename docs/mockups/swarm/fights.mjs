@@ -71,19 +71,23 @@ if (what === 'times') {
   const names = o.loadout ? o.loadout.split(',') : [...Object.keys(LOADOUTS), ...Object.keys(LIGHTER)];
   console.log(['sector'.padEnd(8), ...names.map((n) => n.padStart(13))].join(''));
   for (sector of sectors) {
-    const cells = [], more = [];
+    const cells = [], more = [], seen = [];
     for (const name of names) {
-      const times = [], fell = [], taken = [];
+      const times = [], fell = [], taken = [], flown = [], kinds = [];
       for (seed = 1; seed <= seeds; seed++) {
         const r = fight('prism', name, { sector, seed, limit: 240 }), s = sims.at(-1).swarm;
         times.push(r.time); fell.push(s.killed); taken.push(r.taken);
+        const attacks = s.log.map(([, shape]) => shape).filter((x) => x !== 'defend' && x !== 'loose');
+        flown.push(attacks.length); kinds.push(new Set(attacks).size);
         sims = [];
       }
       cells.push(mid(times).toFixed(0).padStart(13));
+      seen.push(`${mid(flown)} · ${mid(kinds)}`.padStart(13));
       more.push(`${mid(fell)} · ${mid(taken).toFixed(0)}`.padStart(13));
     }
     console.log([String(sector).padEnd(8), ...cells].join(''));
     console.log(['shot·hurt', ...more].join(''));
+    console.log(['seen·of 5', ...seen].join(''));
   }
 }
 
