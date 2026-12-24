@@ -2,12 +2,15 @@
 // and renders at 1x (lowframe.js).
 import * as THREE from 'three';
 import { createBakes } from './cubebake.js';
+import { createReadiness, unculled } from './warmup.js';
 import { createHighFrame } from './highframe.js';
 import { createLowFrame } from './lowframe.js';
 import { createGpuTimer } from './gputimer.js';
 
 /** The view's near plane: with a 24-bit depth buffer, it sets how far apart two surfaces must be to tell which is in front (see capital.js LAYER). */
 export const VIEW_NEAR = 0.5;
+
+const WARM = 32; // pixels a side of what a warming draw fills (see gfx.warm)
 
 export function computePixelRatio(dpr, quality) {
   return quality === 'low' ? 1 : Math.min(dpr, 2);
@@ -21,19 +24,28 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.debug.checkShaderErrors = true;
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x000000);
   const camera = new THREE.PerspectiveCamera(70, 1, VIEW_NEAR, 20000);
 
   const frames = { high: createHighFrame(), low: createLowFrame() };
 
   const bakes = createBakes(canvas, renderer); // after the renderer, whose own listener readies it for them
 
+  const tried = new WeakSet(); // the programs a warming draw has drawn with
+  /** The programs that what shows in `part` was last compiled to. */
+  const programsOf = (part) => {
+    const programs = [];
+    part.traverseVisible((o) => { for (const m of [o.material ?? []].flat()) programs.push(renderer.properties.get(m).currentProgram); });
+    return programs.filter(Boolean);
+  };
+
+  const readiness = createReadiness(renderer.getContext(), () => renderer.info.programs);
   let sized = false; // set once a resize has applied a real window size
   let renders = 0;
   let gpuTimer = null; // only while the frame probe is on
   const gfx = {
-    renderer, scene, camera, quality,
+    renderer, camera, quality,
+    /** The scene on screen: the view's that entered last (see view.js). */
+    scene: new THREE.Scene(),
     /** The CPU time of the last render, in ms. */
     drawMs: 0,
     /** How many frames have been rendered; the last one's id is `renders - 1`. */
@@ -49,15 +61,34 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       return gpuTimer ? gpuTimer.poll() : [];
     },
     /**
-     * Compile every material in the scene, hidden ones included, for the target `render` draws into (the
-     * quality's own buffer): a shader compiled for another target is a different program, and would compile
-     * again on first use.
+     * Compile every material in `part` of `scene` (all of it, unless told), hidden ones included, for the target
+     * `render` draws into (the quality's own buffer): a shader compiled for another target is a different program, and
+     * would compile again on first use.
      */
-    compile() {
+    compile(scene = gfx.scene, part = scene) {
       const target = renderer.getRenderTarget();
       renderer.setRenderTarget(frames[gfx.quality].target);
-      renderer.compile(scene, camera);
+      renderer.compile(part, camera, scene);
       renderer.setRenderTarget(target);
+      readiness.sent();
+    },
+    /** Whether the GPU has every program asked for so far, asked once a frame; one not ready yet would hold up the frame that draws with it. */
+    compiled: readiness.now,
+    /** Whether every program `part` draws with, compiled, has been drawn with before (by `warm`). */
+    tried: (part) => programsOf(part).every((p) => tried.has(p)),
+    /**
+     * Draw `scene`, of which only `parts` show, into a corner of the frame to come, which covers it, so that what they
+     * draw with is on the GPU before it is first seen: wherever it is, for the camera is still another view's.
+     */
+    warm(scene, parts) {
+      const { target } = frames[gfx.quality];
+      target.scissor.set(0, 0, WARM, WARM);
+      target.scissorTest = true;
+      renderer.setRenderTarget(target);
+      unculled(parts, () => renderer.render(scene, camera));
+      target.scissorTest = false;
+      renderer.setRenderTarget(null);
+      for (const part of parts) for (const p of programsOf(part)) tried.add(p);
     },
     /** Draw something kept in a texture, now and whenever it is lost (see createBakes). */
     bake: bakes.add,
@@ -86,7 +117,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       const t0 = performance.now();
       gpuTimer?.begin(renders++);
       try {
-        frames[gfx.quality].render(renderer, scene, camera);
+        frames[gfx.quality].render(renderer, gfx.scene, camera);
       } finally {
         gpuTimer?.end(); // a throwing render must not leave the query open, or every later begin is refused
       }

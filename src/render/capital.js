@@ -18,6 +18,7 @@
 // shields wears a sleeve (see shield.js), a draw of its own. Where its last parts broke it burns (see breach.js), in the
 // draws it has.
 import * as THREE from 'three';
+import { inOneGo } from '../core/steps.js';
 import { HIVE_DETAIL, breathing, buildTendrils, createBreath, fleshMaterial, fleshPieces, lipsPieces, tendrilMaterial } from './hiveark.js';
 import { oldHullPieces } from './hivewreck.js';
 import { addFill, FILL_FACING } from './fill.js';
@@ -607,7 +608,10 @@ const DETAIL = { meridian: MERIDIAN_DETAIL, bastion: BASTION_DETAIL, hiveark: HI
  * it carries its parts (see sim/capitalraid.js): its point-defence and terrace mounts are left bare, live turrets drawn
  * apart there, and its bays hold no craft.
  */
-export function buildCapitalMesh(plan, quality = 'high', pd = true) {
+export const buildCapitalMesh = (plan, quality, pd) => inOneGo(capitalMeshSteps(plan, quality, pd));
+
+/** buildCapitalMesh in steps (see core/steps.js): it takes too long for one frame. */
+function* capitalMeshSteps(plan, quality = 'high', pd = true) {
   const sides = SIDES[quality] ?? SIDES.high, high = quality === 'high', colors = plan.colors, detail = DETAIL[plan.design];
   const ship = { hull: hullOf(plan), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } }; // its own frame
   const skin = quadBatch(), uniforms = lifeUniforms(plan, ship.hull);
@@ -619,43 +623,60 @@ export function buildCapitalMesh(plan, quality = 'high', pd = true) {
   const mains = plan.mounts.filter((m) => m.kind === 'main').map((m) => m.name);
   // A living one without its parts wears them all the same, its spitters' heads posed as a navy's mounts are.
   const bare = pd && plan.living ? detail.grown(plan, (i) => barrelCode(mains.length + i)) : null;
-  const hullPieces = [
-    ...plan.solids.filter((s) => !grown(s) && !(plan.living && s.part === 'bridge')).flatMap((s) => {
-      const pieces = solidPieces(s, sides, colors);
-      return s.part === 'barrels' ? pieces.map((g) => aGun(g, barrelCode(mains.indexOf(s.mount)))) : pieces;
-    }),
+  yield;
+  const hullPieces = plan.solids.filter((s) => !grown(s) && !(plan.living && s.part === 'bridge')).flatMap((s) => {
+    const pieces = solidPieces(s, sides, colors);
+    return s.part === 'barrels' ? pieces.map((g) => aGun(g, barrelCode(mains.indexOf(s.mount)))) : pieces;
+  });
+  yield;
+  hullPieces.push(
     ...plan.solids.filter((s) => s.part === 'turret').flatMap((s) => {
       const [barbette, rangefinder] = turretFittings(s, sides, colors); // the ring stays with the hull; the rest turns
       return [barbette, aGun(rangefinder, houseCode(mains.indexOf(s.mount)))];
     }),
     ...(bare ? bare.hull : pd ? plan.mounts.filter((m) => m.kind !== 'main').flatMap((m, i) => mountPieces(m, plan.partColors, barrelCode(mains.length + i))) : []),
+  );
+  yield;
+  hullPieces.push(
     ...detail.markings(plan, sides, skin, colors),
     ...detail.structure(plan, quality, sides, colors),
     skin.geometry(),
-  ];
+  );
+  yield;
   for (const g of hullPieces) if (!g.attributes.aGun) aGun(g, 0); // every piece alike, to merge
   const group = new THREE.Group();
   group.name = 'capital';
   const hull = new THREE.Mesh(mergeGeometries(hullPieces), hullMaterial(plan.fill, plan.design, uniforms));
   hull.name = 'hull';
+  yield;
   const glow = lightsMaterial();
   const glows = [...detail.lights(plan, sides, colors), ...(bare?.lights ?? [])];
   for (const g of glows) g.setAttribute('aKeep', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(g.userData.keep ? 1 : 0), 1));
   const breath = { value: 0 }; // a living one's time (see createCapitals)
   const lights = new THREE.Mesh(mergeGeometries(glows), plan.living ? breathing(sectionLit(glow, uniforms), breath) : sectionLit(glow, uniforms));
   lights.name = 'lights';
+  yield;
   const panes = buildWindows(plan, ship);
   const windows = new THREE.Mesh(panes.geometry, windowMaterial(plan.design, colors, plan.fill, uniforms));
   windows.name = 'windows';
   windows.renderOrder = -2; // after all that is solid, before any smoke (-1, see effects.js) or glow, which lie over it
+  yield;
   // Without parts, what moves round it rides in the same mesh (see capitaltraffic.js), posed far from where it is built.
   // A living one has no bays' insides, craft, crews or running lights (see gen/hiveplan.js): its tendrils instead.
   const marks = detail.lamps(plan);
   const running = plan.living ? marks.map((pos) => ({ pos, kind: LAMP.marker, color: colors.marker, size: 2.4, phase: 0, bay: -1 })) : lampList(plan, ship.hull, marks, quality);
   const lamps = buildLamps([...(!pd ? firePoints(quality, hash) : plan.living ? [] : craftLamps(plan, high, hash)), ...running], uniforms, ship.hull.reach);
+  yield;
   group.add(hull, lights, windows, plan.living ? tendrils(plan, quality, breath) : bayInsides(plan, pd, high, uniforms, ship.hull.reach), lamps);
+  yield;
   if (plan.living) {
-    const pieces = [...plan.solids.filter(grown).flatMap((s) => solidPieces(s, sides, colors)), ...detail.growth(plan, quality, colors)];
+    const pieces = [];
+    for (const s of plan.solids.filter(grown)) {
+      pieces.push(...solidPieces(s, sides, colors));
+      yield;
+    }
+    pieces.push(...detail.growth(plan, quality, colors));
+    yield;
     const flesh = new THREE.Mesh(mergeGeometries(pieces), fleshMaterial(hullMaterial(plan.fill, plan.design, uniforms), breath, quality));
     flesh.name = 'flesh';
     group.add(flesh);
@@ -791,23 +812,31 @@ const LEAVE_TIME = 1.4;
  * The sector's capital ships under `root`, interpolated between steps as the actors are. `effects` lays their
  * arrivals' streaks and flashes. `beforeStep()` before each sim step; `sync(alpha, quality, time)` each frame (`time`
  * the view's clock, for its lamps and what goes on behind its windows); `handle(ev)` for the sim's events; `dispose()`.
+ * A capital is a lot to make: `build(quality)` makes those the sector starts with in steps, a generator that yields
+ * between them; `sync` makes whatever is not made yet at once.
  * With `atRest` every ship is shown at rest (the Encounters preview).
  */
 export function createCapitals(sim, root, effects, { atRest = false } = {}) {
   const drawn = new Map(), lays = new Map(); // by id: a capital's plan and pose, kept after its mesh is gone
   const _hit = new THREE.Vector3(), _eye = new THREE.Vector3(), _back2 = new THREE.Quaternion();
   let seenAt = null; // the view's time last frame
-  function add(cap, quality) {
-    const mesh = buildCapitalMesh(cap.plan, quality, !cap.parts);
+  function* add(cap, quality) {
+    const mesh = yield* capitalMeshSteps(cap.plan, quality, !cap.parts);
     root.add(mesh);
+    yield;
     const shield = !atRest && cap.parts && (cap.plan.rings.length || cap.plan.veil) ? createShield(cap) : null;
     const breath = !atRest && cap.plan.maw ? createBreath(cap.plan.colors.vein) : null;
     if (breath) mesh.add(breath.mesh);
     if (shield) mesh.add(shield.mesh);
+    yield;
+    const life = createLife(cap, mesh.userData.uniforms, { atRest });
+    yield;
+    const guns = atRest ? null : createBatteries(cap, mesh.userData.uniforms);
+    yield;
     lays.set(cap.id, { plan: cap.plan, pose: mesh.userData.uniforms.uGunPose.value });
     drawn.set(cap.id, {
       shield, breath, sway: cap.plan.living ? mesh.userData.breath : null,
-      cap, mesh, life: createLife(cap, mesh.userData.uniforms, { atRest }), guns: atRest ? null : createBatteries(cap, mesh.userData.uniforms),
+      cap, mesh, life, guns,
       small: atRest || cap.parts ? null : createPointGuns(cap, mesh.userData.uniforms, mainGuns(cap.plan).length),
       beacons: atRest || !cap.parts || cap.plan.living ? null : createBeacons(cap, mesh.getObjectByName('lamps'), LAMP.beacon), flame: flameLength(cap.flight.velocity.length(), 0, CRUISE), seen: null, engines: null, prevPos: cap.flight.position.clone(), prevQuat: cap.flight.quaternion.clone(), prevArrival: cap.arrival,
       streaks: null, carry: [0, 0, 0], left: null, // the view's time it jumped away (see sim/finisher.js)
@@ -825,6 +854,13 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
   /** Where its streaks are laid: its stern, and its widest flanks port and starboard. */
   const tails = (cap) => [[0, 0, cap.hull.max.z], [cap.hull.max.x, 0, 0], [cap.hull.min.x, 0, 0]];
   return {
+    *build(quality) {
+      for (const cap of sim.capitals) {
+        if (drawn.has(cap.id)) continue;
+        yield* add(cap, quality);
+        yield;
+      }
+    },
     /** The main batteries of capital `id` and the mesh they stand on (see batteries.js), or null. */
     batteriesOf(id) {
       const d = drawn.get(id);
@@ -840,7 +876,7 @@ export function createCapitals(sim, root, effects, { atRest = false } = {}) {
       }
     },
     sync(alpha, quality, time) {
-      for (const cap of sim.capitals) if (!drawn.has(cap.id)) add(cap, quality);
+      for (const cap of sim.capitals) if (!drawn.has(cap.id)) inOneGo(add(cap, quality));
       for (const d of drawn.values()) {
         if (d.cap.alive) continue;
         if (sim.finisher?.cap !== d.cap || sim.finisher.over !== 'jumped') remove(d); // broken up: its sections are drawn in its place (see capitalfight.js)

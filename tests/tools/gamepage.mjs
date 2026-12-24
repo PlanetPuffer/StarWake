@@ -382,6 +382,7 @@ export async function toDock(tab) {
 export const launch = (tab) => tab.evaluate(() => {
   document.querySelector('.dock-launch').click();
   starwake.loop.setPaused(true);
+  starwake.settleJump?.(); // a build from before the jump had steps (--html before=…) is there already
 });
 
 /** A page playing the build in `file`, in a run, paused. */

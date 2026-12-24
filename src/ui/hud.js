@@ -91,7 +91,6 @@ export const ARROWS = MAX_FIELD + MAX_SHOALS * (SHOAL_SIZE - SHOAL_SIZE / FINS_P
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ARROW_RANGE = 800;
 const FLASH_FADE = 1.6; // per second
-const WARP_FADE = 0.8;  // seconds for the warp flash to fade out
 const MAX_PAINTS = 6;   // the swarm's most targets, at level 5
 const LOCK_OPEN = 2.6;  // the lock diamond starts this many bracket sizes wide and closes to 0.9
 const CHARGE_RING = 18; // px: the lance's charge ring around the aim circle…
@@ -1661,8 +1660,7 @@ export function createHud(root) {
     top: el('div', 'flash flash-top', root), bottom: el('div', 'flash flash-bottom', root),
   };
   const flashLevel = { left: 0, right: 0, top: 0, bottom: 0 };
-  const warp = el('div', 'warp-flash', root);
-  let warpLevel = 0;
+  const jumpLight = el('div', 'jump-light', root);
   const entry = el('div', 'entry-wash', root);
 
   const gauges = el('div', 'gauges', root);
@@ -2075,9 +2073,10 @@ export function createHud(root) {
       restart(supplyBar, SUPPLY_FLASH);
       if (id === 'scanner') restart(scanRing, 'sweep');
     },
-    /** The jump to the next sector: the screen flashes cyan-white and fades back over WARP_FADE. */
-    warpFlash() {
-      warpLevel = 1;
+    /** The light the jump between sectors goes through, over the whole screen, `level` 0 (none) to 1 (covered); `calm`: a dark veil in its place. */
+    setJumpLight(level, calm) {
+      jumpLight.style.opacity = level.toFixed(3);
+      jumpLight.classList.toggle('calm', calm);
     },
     hitFlash(fromDir, camera) {
       w.copy(fromDir).applyQuaternion(inv.copy(camera.quaternion).invert());
@@ -2541,8 +2540,6 @@ export function createHud(root) {
         flashLevel[side] = Math.max(0, flashLevel[side] - FLASH_FADE * dt);
         flash[side].style.opacity = flashLevel[side].toFixed(3);
       }
-      warpLevel = Math.max(0, warpLevel - dt / WARP_FADE);
-      warp.style.opacity = warpLevel.toFixed(3);
       messages.step(dt);
       // The log is measured when something above or in it can have moved: a line, the card, the status lines (which
       // of them say anything), the roster or the window.

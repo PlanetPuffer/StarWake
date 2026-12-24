@@ -1351,3 +1351,17 @@ its states.
       or a target? Do they make the middle of the field feel fought over? Do you mind flying through them?
 - [ ] Their smoke: does it ever hide a ship you are after? On Low, are the shorter trails enough?
 - [ ] A long battle on your Mac: no hotter than before?
+
+## A smoother jump between sectors (smooth-jump)
+
+`npm run shot -- jump --gpu` steps through it. Seen as stills and measured in headless Chrome; the motion was not felt.
+
+- [ ] Fly through a gate: do the stars pull you in, or does it still feel like a cut?
+- [ ] Pick a course: is the answer immediate, and is a second from the card to flying the right length?
+- [ ] The light: bright enough to be the way out, not a flash that hurts in a dark room?
+- [ ] The drop: does the ship seem to brake into its place, and do the controls answer as soon as you see the sector?
+- [ ] The way in and out with the sound on: do the rush at the gate and the one at the drop fit what is seen?
+- [ ] A jump into a fleet battle and into a raid: any hitch as it opens?
+- [ ] With wingmen: do they drop in beside you as you do?
+- [ ] With "reduce motion" on in the system's settings: a plain dark fade, nothing rushing?
+- [ ] On a slower machine and on Low: still smooth?

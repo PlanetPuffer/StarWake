@@ -567,7 +567,8 @@ export function createActors(sim, root) {
   }
   addShip(sim.player);
   // Every enemy arrives through its `spawn` event, those placed as the sim is built (ground targets, a hostile
-  // satellite, an orbit's boss) included: the first frame drains them.
+  // satellite, an orbit's boss) included: the first frame drains them, or `read` before it.
+  const read = []; // the events `read` has handled, for the next sync to return
 
   function handle(ev, quality) {
     switch (ev.type) {
@@ -716,6 +717,14 @@ export function createActors(sim, root) {
     effects,
     poseOf,
     meshOf: (ship) => ships.get(ship.id)?.mesh ?? null,
+    /** The events waiting in the sim handled in steps, as `sync` would at once: a generator that yields after each, for the ships that come with them. */
+    *read(quality) {
+      for (const ev of sim.drainEvents()) {
+        handle(ev, quality);
+        read.push(ev);
+        yield;
+      }
+    },
     beforeStep() {
       for (const entry of ships.values()) {
         entry.prevPos.copy(entry.ship.flight.position);
@@ -730,6 +739,7 @@ export function createActors(sim, root) {
     sync(dt, alpha, time, quality = 'high') {
       const events = sim.drainEvents();
       for (const ev of events) handle(ev, quality);
+      events.unshift(...read.splice(0));
       sites?.sync();
 
       const stepDt = sim.time - stepFrom;
