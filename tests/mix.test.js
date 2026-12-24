@@ -214,7 +214,7 @@ test("the same gun is on your bus when it is yours, and on everyone's when it is
 });
 
 test('every sound is over when it says it is, so its bus counts it right', () => {
-  const ways = { foe: Object.keys(FOES).map((kind) => [kind]), hit: [['shield', 'strong'], ['light'], ['creature'], ['light', 'weak'], ['armoured', 'sealed'], ['creature', 'strong']], hitYou: [[true], [false]], explosion: [[0.5], [4], [12], [30], [66]], killed: [[false], [true]], tell: [[0.5], [1.6], [6]], inbound: [['compact'], ['hegemony'], ['bloom'], ['rogue']], stand: [['compact'], ['bloom']], breach: [[0], [2]], boost: [[true]], arrival: [[], [2.5, true]], lockTick: [[1]], lockWarn: [[1]], missileWarn: [[true]], sacTell: [[1.6]], lungeTell: [[1.1]], hail: [['compact'], ['hegemony']], pickup: [['hull']] };
+  const ways = { foe: Object.keys(FOES).map((kind) => [kind]), hit: [['shield', 'strong'], ['light'], ['creature'], ['light', 'weak'], ['armoured', 'sealed'], ['creature', 'strong']], hitYou: [[true], [false]], explosion: [[0.5], [4], [12], [30], [66]], killed: [[false], [true]], tell: [[0.5], [1.6], [6]], inbound: [['compact'], ['hegemony'], ['bloom'], ['rogue']], stand: [['compact'], ['bloom']], breach: [[0], [2]], boost: [[true]], arrival: [[], [2.5, true]], lockTick: [[1]], lockWarn: [[1]], missileWarn: [[true]], sacTell: [[1.6]], lungeTell: [[1.1]], hail: [['compact'], ['hegemony']], pickup: [['hull']], tendrilCreak: [[0], [1]] };
   for (const [name, { takes }] of Object.entries(WEAPON_SOUNDS)) if (takes) ways[name] = [[0], [1]];
   for (const [name, { dur, takes }] of Object.entries(SOUNDS)) {
     assert.equal(ways[name] !== undefined, takes > 0, `${name}: a sound with arguments wants them here`);

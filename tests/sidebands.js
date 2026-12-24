@@ -27,10 +27,10 @@ const territoriesOf = (side) => {
 };
 const name = (h) => `${h.mix.kind === 'squadron' ? `${h.mix.role} ${h.mix.wing}${h.mix.capital ? ' +capital' : ''}` : 'solo'} ${bloomHeld(h.territory) ? 'incursion' : h.territory.kind}`;
 const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
-/** The worst of each wave band figure for `ship` flown for `side` at `rank`, over every kind of sector the side meets, its pilots at `held` (level => curvekit.js pilot's `held`) if given. */
-export function figures(side, ship, rank, perks = [], held = () => null) {
+/** The worst of each wave band figure for `ship` flown for `side` at `rank`, over every kind of sector the side meets, its pilots at `held` (level => curvekit.js pilot's `held`) and in `rack`'s stolen guns if given. */
+export function figures(side, ship, rank, perks = [], held = () => null, rack = 'usual') {
   const lift = rankPerks(rank).allyElites;
-  const at = (level, guns) => flying(ship, level, guns, side, perks, { held: held(level) });
+  const at = (level, guns) => flying(ship, level, guns, side, perks, { held: held(level), rack });
   const stock = at(1, 1), maxed = at(5, 1), gunned = at(5, 5);
   const worst = { attrition: [0], killTime: [0], step: [0], into: [0], back: [0], clear: [0] }, least = { upgrades: [Infinity], gunned: [Infinity] };
   const up = (k, v, where) => { if (v > worst[k][0]) worst[k] = [v, where]; };

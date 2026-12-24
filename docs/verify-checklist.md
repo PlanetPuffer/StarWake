@@ -1468,6 +1468,27 @@ Tab+D in flight puts one in this sector. A plain grey picture for now; not flown
 - [ ] Do you hit anything that looks open, or fly through anything that looks solid?
 - [ ] From where you drop in: does its size read, and do you want to go and look?
 
+## The dead ship, step 2: the guide (dead-ship-two)
+
+Tab+D in flight puts one in this sector. Still the plain grey picture; not flown by a person.
+
+- [ ] Fly bow to stern with a wave on your tail: do they follow you through, and does it feel like a chase or like a queue?
+- [ ] Hold in the middle hall for a minute: do they come at you in there from more than one side, and does it feel too safe?
+- [ ] Watch one come round a corner: does it turn as a pilot would, or does it brake and wander?
+- [ ] Your wing in there with you: do they keep up and fight, or do they only find their way?
+
+## The Grafter (grafter-one)
+
+The Bloom's ship: 3,000 credits at rank 3 (Shift+C in the dock gives credits). `npm run shot -- grafter` steps through it.
+Checked in headless Chrome on one Mac; not flown by hand, and its sounds measured, not listened to.
+
+- [ ] Close on a hurt ship: do the lids opening tell you that you are near enough, and is the tear plain at full speed?
+- [ ] Does going in for a gun feel worth the risk, once all three places are full too?
+- [ ] An enemy without its gun: do you notice that it no longer fires?
+- [ ] Do the stolen guns' green shots read as yours? Are they too quiet, or too much, beside your own gun?
+- [ ] The three marks over your shield and hull: do you know which guns you wear without looking at the ship?
+- [ ] Are your own secondaries plain from the chase camera, under three stolen guns?
+
 ## Arrows, labels and warnings (hud-warnings)
 
 `npm run shot -- hud-warnings --gpu --fonts` shows a wave, a fleet battle, a boss and every warning at once. Seen as

@@ -138,9 +138,10 @@ function drawSheet(parent, sheet, compact, pick = null) {
 /**
  * Ship `ship`'s mastery panel (see dockmodel.js masteryPanel) into `parent`, its toggles told apart from another
  * copy's by `where`: the bar toward the next rank with its line, then each rank with its two perks as toggles, the
- * chosen one pressed, a rank not reached greyed with the mastery it comes at.
+ * chosen one pressed, a rank not reached greyed with the mastery it comes at. Nothing for a ship with no perks.
  */
 function drawMastery(parent, panel, ship, where) {
+  if (!panel.ranks.length) return; // a ship with no perks yet has no ranks to show
   const box = el('div', 'mastery', parent);
   el('div', 'mastery-head', box, 'Mastery');
   const bar = el('div', 'mastery-bar', box);

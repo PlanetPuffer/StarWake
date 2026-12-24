@@ -8,6 +8,7 @@ import { flying } from './battlekit.js';
 import { sendOrders } from './battlepilots.js';
 import { DT } from './simkit.js';
 import { pilot } from './bosskit.js';
+import { wreckSim } from './wreckkit.js';
 
 const fly = (sim, seconds) => {
   for (let i = 0; i < seconds / DT; i++) {
@@ -28,6 +29,12 @@ const SECTORS = {
   'a capital raid': () => capitalRaid(),
   'a squadron with its capital': () => yourSquadron(),
   "a city's surface": () => citySurface(),
+  'a dead ship': () => {
+    const { sim } = wreckSim({ slot: 'rival1' });
+    sim.invincible = true;
+    sim.player.flight.position.copy(sim.deadShip.flight.position);
+    return fly(sim, 20);
+  },
 };
 
 /** At this many fields V8 gives up sharing a layout between the objects of one literal. */

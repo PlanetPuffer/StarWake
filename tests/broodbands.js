@@ -10,7 +10,7 @@ import { BROOD_SIZE, STAGES } from '../src/sim/brood.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { fillTerritory } from '../src/sim/territory.js';
-import { BANDS, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, forget, holdsBands, holdsShapes, pilot, rankFor, regrownIn, sectorWaves } from './curvekit.js';
+import { BANDS, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, forget, racksOf, holdsBands, holdsShapes, pilot, rankFor, regrownIn, sectorWaves } from './curvekit.js';
 
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
 const boss = sectors.map((s) => bossSoak(s));
@@ -34,9 +34,12 @@ export function broodBands(slot) {
   for (const held of heldAt(slot)) bandsIn(held);
 }
 
+/** The Bloom's ships, a Grafter with its usual stolen guns and with the best: `[name, (level, guns) => pilot]`. */
+const shipFits = () => flownBy('bloom').flatMap((ship) => racksOf(ship).map((rack, k) => [k ? `${ship} with its ${rack} guns` : ship, (level, guns) => flying(ship, level, guns, 'bloom', [], { rack })]));
+
 /** Every fit the bands are held in for a Bloom pilot: `[name, lift, stock, maxed, gunned]`, their ships, then their abilities, gear and primaries. */
 export const fits = () => [
-  ...flownBy('bloom').map((ship) => [`the ${ship}`, 0, flying(ship, 1, 1, 'bloom'), flying(ship, 5, 1, 'bloom'), flying(ship, 5, 5, 'bloom')]),
+  ...shipFits().map(([label, at]) => [`the ${label}`, 0, at(1, 1), at(5, 1), at(5, 5)]),
   ...[...abilitiesOf('bloom').map((ability) => ['pulse', { ability }]), ...GEAR_FITS.bloom, ...PRIMARY_FITS.bloom.map((id) => [id, {}])].map(([primary, fit]) => {
     const ids = [primary, fit.shield, fit.secondary, fit.ability].filter(Boolean);
     return [ids.join(' + '), rankPerks(rankFor(ids)).allyElites, pilot(1, 1, 'bloom', primary, fit), pilot(5, 1, 'bloom', primary, fit), pilot(5, 5, 'bloom', primary, fit)];
@@ -72,9 +75,9 @@ export function groundBands(attacker) {
 }
 
 function bandsIn(held) {
-  for (const ship of flownBy('bloom')) {
-    test(`the bands hold flying the ${ship} for the Bloom with any brood in ${name(held)}`, () => {
-      const stock = flying(ship, 1, 1, 'bloom'), maxed = flying(ship, 5, 1, 'bloom'), gunned = flying(ship, 5, 5, 'bloom');
+  for (const [label, at] of shipFits()) {
+    test(`the bands hold flying the ${label} for the Bloom with any brood in ${name(held)}`, () => {
+      const stock = at(1, 1), maxed = at(5, 1), gunned = at(5, 5);
       for (const brood of MIXES) {
         const shaped = (h) => sectors.map((s) => ({ s, stock: armedCost(s, stock, h, 0, false, [], brood), maxed: armedCost(s, maxed, h, 0, false, [], brood) }));
         const of = shaped(held), fin = shaped(finaleOf(held));

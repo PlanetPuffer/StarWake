@@ -353,6 +353,14 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .pack-pip { width: 0.45em; height: 0.7em; border: 1px solid var(--mute); border-radius: 3px 3px 1px 1px; background: linear-gradient(to top, var(--hud-dim) calc(var(--built, 0) * 100%), transparent 0); }
 .volley-pip { width: 0.6em; height: 0.9em; border: 1px solid var(--mute); border-radius: 2px; background: linear-gradient(to top, var(--hud-dim) calc(var(--built, 0) * 100%), transparent 0); }
 .pack-pip.on, .volley-pip.on { background: var(--hud); border-color: var(--hud); }
+/* A Grafter's stolen guns: a mark a place, its gun's shape once it wears one (a twin barrel, a needle, a fat tube, a four-hole box), brighter while it eats. */
+.rack { display: flex; gap: 0.5em; font-size: 14px; }
+.rack-mark { width: 1em; height: 1em; color: var(--hud); background: no-repeat center / 0.3em 0.3em linear-gradient(var(--hud-dim), var(--hud-dim)); }
+.rack-mark[data-gun="repeater"] { background: no-repeat linear-gradient(90deg, currentColor 0.22em, transparent 0 0.5em, currentColor 0) center / 0.72em 100%; }
+.rack-mark[data-gun="lance"] { background: no-repeat linear-gradient(currentColor, currentColor) center / 0.15em 100%; }
+.rack-mark[data-gun="cannon"] { background: no-repeat linear-gradient(currentColor, currentColor) center / 0.6em 100%; }
+.rack-mark[data-gun="launcher"] { background: conic-gradient(from 90deg at 0.36em 0.36em, transparent 270deg, currentColor 0) 0.07em 0.07em / 0.5em 0.5em; }
+.rack.eating .rack-mark { color: var(--ink); filter: drop-shadow(0 0 4px var(--hud)); }
 /* The picked secondary's shots, a tick each, beside the aim ring and outside the lance's charge ring. */
 .shots { position: absolute; left: calc(50% + max(1.9em, 29px)); top: 50%; transform: translateY(-50%); display: grid; gap: 0.18em; }
 .shot { width: 0.75em; height: 0.3em; background: var(--ink); box-shadow: 0 0 0 1px rgba(4, 8, 16, 0.85); }

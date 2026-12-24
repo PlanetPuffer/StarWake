@@ -45,6 +45,8 @@ const SHAPES = {
   spray: [1.2, 1.2, 3],      // the acid sprayer's: fat little droplets, a stream of them
   needle: [0.5, 0.5, 8],     // the Needle gun's: thin bright darts
   turret: [2, 2, 6],         // the Ironclad's turrets': one fat charge at a time
+  acidbolt: [0.9, 0.9, 6],   // a stolen Repeater's: small and quick
+  acidslug: [2.4, 2.4, 6],   // a stolen Cannon's: one fat slug
   arc: [1.5, 1.5, 34],       // the Arc caster's: a short, fat spark, gone in a few frames
   ricochet: [2.4, 2.4, 10],  // the Ricochet gun's: a chunky slug, short and round beside the rail driver's
 };
@@ -69,13 +71,15 @@ const LOOKS = {
   beamlet: { player: look(SHAPES.beamlet, BEAMLET), enemy: look(SHAPES.beamlet, BEAMLET), wing: look(SHAPES.beamlet, BEAMLET) },
   driver: { player: look(SHAPES.driver, DRIVER), enemy: look(SHAPES.driver, DRIVER), wing: look(SHAPES.driver, DRIVER) },
   spray: { player: look(SHAPES.spray, SPRAY), enemy: look(SHAPES.spray, SPRAY), wing: look(SHAPES.spray, SPRAY) },
+  acidbolt: { player: look(SHAPES.acidbolt, SPRAY), enemy: look(SHAPES.acidbolt, ENEMY_BOLT), wing: look(SHAPES.acidbolt, WING_BOLT) }, // a Grafter's stolen guns' (sim/rack.js), its own acid
+  acidslug: { player: look(SHAPES.acidslug, SPRAY), enemy: look(SHAPES.acidslug, ENEMY_BOLT), wing: look(SHAPES.acidslug, WING_BOLT) },
   needle: { player: look(SHAPES.needle, NEEDLE), enemy: look(SHAPES.needle, ENEMY_BOLT), wing: look(SHAPES.needle, WING_BOLT) }, // a kit's in its side's colour
   arc: { player: look(SHAPES.arc, ARC), enemy: look(SHAPES.arc, ENEMY_BOLT), wing: look(SHAPES.arc, WING_BOLT) },
   ricochet: { player: look(SHAPES.ricochet, COPPER), enemy: look(SHAPES.ricochet, ENEMY_BOLT), wing: look(SHAPES.ricochet, WING_BOLT) },
 };
 
 /**
- * How a projectile of `kind` (bolt, pellet, slug, barb, beamlet, driver, spray, needle, arc, ricochet or turret) fired by `owner` (the player, the enemies, the wing, or
+ * How a projectile of `kind` (bolt, pellet, slug, barb, beamlet, driver, spray, needle, arc, ricochet, turret, acidbolt or acidslug) fired by `owner` (the player, the enemies, the wing, or
  * your capital's turrets, `cover`, whose bolts only are, in the ally colour as the wing's) is
  * drawn: its scale and colour, shared, never built per bolt.
  */
@@ -91,6 +95,7 @@ const MUZZLE = {
   massdriver: new THREE.Color(0xffc070), acidsprayer: new THREE.Color(0xb8ff80),
   needlegun: new THREE.Color(0xf4fff8), turret: new THREE.Color(0xffc070),
   arccaster: new THREE.Color(0xc8a0ff),
+  stolen: new THREE.Color(0xb8ff80).multiplyScalar(0.35), // a Grafter's stolen guns': dim, under your own gun's
   ricochet: new THREE.Color(0xffb080),
   enemy: new THREE.Color(0xff8a5a), wing: new THREE.Color(ALLY_COLOR).lerp(new THREE.Color(0xffffff), 0.35),
 };
