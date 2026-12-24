@@ -9,7 +9,7 @@
 The owner agreed the order (common fighters, the odd ones, then the big ones and the animals) and, offered "shoot pieces off ordinary enemies: hit an engine and it limps, hit a gun and it stops firing", said "I like point 1".
 
 - **Group 1 is approved** (2026-12-23): "I like the common enemy fighters."
-- **Groups 2 and 3 are with the owner**; no answer yet.
+- **Groups 2 and 3 are approved** (2026-12-24): "The other enemies bosses and creatures - approved".
 - **Weapons are seated, not glued on.** Said of the Switchblade; it holds here too. Every gun, rack and turret sits in a well, a fairing or a wing root.
 - **A dark hull must show its details.** Said twice of dark ships. The Ringfort and Ironmaw were lightened for it (see "Dark hulls").
 - Left alone: skimmer, veilwing, needlefin, ovarch, mimic, capital ships, carrier, dreadnought, Maelstrom, Prism.
@@ -229,7 +229,9 @@ Small PRs, in order. The first waits for the kit's own first PR.
 
 New looks and a new rule of the fight, nothing broken: a minor version, step 3 the one that a player notices in play.
 
-## For the owner
+## Settled with the owner (2026-12-24)
+
+Approved with the design; each pick below stands.
 
 1. **A gunboat with an engine gone turns at half its rate but is as fast as before.** You asked for a limp; slower made it easier. My pick: as here. It leans and trails smoke, so it reads as hurt.
 2. **Pieces only come off the gunboat and the missile frigate.** My pick: yes. Smaller ones die before it shows, and the dropship got too easy.
