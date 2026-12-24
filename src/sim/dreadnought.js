@@ -5,8 +5,8 @@
 // the player would be as the shells reach them, had they flown on as they were; then each gun fires GAP after the one
 // before. So a turn made as the barrels stop is a turn out of every shell's way. Its racks throw missiles in its second
 // stage, and its beam comes out in its last. Its numbers: boss.js BOSS_FORMS, BOSS_PHASES and BEAMS, ai.js ROLE_STATS.
+// What any ship flies and aims by is ai.js's, which hands it to each (its HELM): that file imports this one.
 import { Quaternion, Vector3 } from 'three';
-import { FIRE, HOLD, ROLE_STATS, boltSpeed, curveAhead, flyCourse, lance, readTurn, steer, target, track, visible } from './ai.js';
 import { carryBeam } from './beam.js';
 import { emitterOf, phaseOf, stageOf } from './boss.js';
 import { BEHIND, aboard, inWay, roomAlong } from './course.js';
@@ -18,6 +18,7 @@ export const WARN = 1.2;  // …this long after their lamps light…
 export const LOCK = 0.5;  // …their barrels still for the last this long of it…
 export const GAP = 0.3;   // …each gun this long after the one before it, bow to stern…
 export const SHELLS = 3;  // …this many shells each
+export const SHELL_GAP = 0.12; // …this long apart
 const FIRST = 2;       // the first warning comes this long after it arrives
 const AFRESH = 0.5;    // a player who gets away before the barrels stop is warned afresh no sooner than this after they are back
 const LAST = 2.5;      // a broadside is over this long after its first shot, whatever held a gun up
@@ -44,7 +45,7 @@ const broadsideOf = (part) => part.mount.host.ai.broadsides[part.mount.offset.x 
  */
 export function gunWarning(part, time) {
   const { from } = broadsideOf(part), mine = from + GAP * part.mount.order;
-  if (time < from - WARN || time > mine + SHELLS * ROLE_STATS.broadside.fireInterval) return 0;
+  if (time < from - WARN || time > mine + SHELLS * SHELL_GAP) return 0;
   return Math.min(1, (time - from + WARN) / (mine - from + WARN));
 }
 
@@ -52,7 +53,7 @@ export function gunWarning(part, time) {
 export const broadsideWarns = (ship, time) => ['right', 'left'].some((side) => { const { from } = ship.ai.broadsides[side]; return time >= from - WARN && time < from; });
 
 /** One side's guns a step on (see the top of this file), with `standing` those of them that stand; whether they start to warn the player. */
-function stepBroadside(b, ship, sim, dt, standing) {
+function stepBroadside(b, ship, sim, dt, standing, { readTurn, target, visible }) {
   const t = target(sim), { time } = sim;
   readTurn(b, t, dt);
   b.rest = Math.max(0, b.rest - dt);
@@ -83,7 +84,7 @@ const everyOf = (ship) => ship.form.parts.broadside.every + phaseOf(ship).reload
 const bears = (part, at) => _to.copy(at).sub(part.flight.position).normalize().dot(part.mount.up) > part.mount.cone;
 
 /** Great gun `ship`'s controls: its barrels after the player until its side's stop, then laid for its own shells, each barrel's own way to where they will be, which it fires in its turn. */
-export function greatGun(ship, sim, dt) {
+export function greatGun(ship, sim, dt, { FIRE, HOLD, boltSpeed, curveAhead, track }) {
   const b = broadsideOf(ship), host = ship.mount.host, { time } = sim;
   if (!b.locked) {
     track(ship, sim, dt);
@@ -98,14 +99,14 @@ export function greatGun(ship, sim, dt) {
   }
   _aim.addScaledVector(host.flight.velocity, -flies - wait).sub(muzzle).normalize(); // a shell keeps the ship's own way, and so will the gun until it fires
   const off = turnPivot(ship, 0, _aim, dt);
-  return into >= 0 && into < SHELLS * ROLE_STATS.broadside.fireInterval && off < ON_AIM ? FIRE : HOLD;
+  return into >= 0 && into < SHELLS * SHELL_GAP && off < ON_AIM ? FIRE : HOLD;
 }
 
 /** Its missile tubes whose racks stand, by their places in its plan's `guns`. */
 export const openTubes = (ship) => ship.parts.filter((p) => p.role === 'rack' && p.alive).map((p) => p.mount.order);
 
 /** Whether its racks' missiles go now. Their clock runs only while they could, and holds their lids' whole glow back while they could not. */
-function racksDue(ship, sim, dt, every) {
+function racksDue(ship, sim, dt, every, { target, visible }) {
   const ai = ship.ai;
   if (!visible(sim, ship) || ship.flight.position.distanceTo(target(sim).position) > SALVO_REACH || openTubes(ship).length === 0) {
     ai.salvo = Math.max(ai.salvo, RACK_TELL);
@@ -118,19 +119,19 @@ function racksDue(ship, sim, dt, every) {
 }
 
 /** Its controls this step, one `act` at most: 'charge' as its beam starts to charge (see ai.js lance), 'warn' as a side's guns start to warn the player, 'launch' as its racks fire (they wait for the others). */
-export function dreadnought(ship, sim, dt) {
+export function dreadnought(ship, sim, dt, helm) {
   const phase = phaseOf(ship), { broadsides } = ship.ai;
   let warns = false;
   for (const side of ['right', 'left']) {
     const x = side === 'right' ? 1 : -1;
-    if (stepBroadside(broadsides[side], ship, sim, dt, ship.parts.filter((p) => p.alive && p.role === 'broadside' && p.mount.offset.x * x > 0))) warns = true;
+    if (stepBroadside(broadsides[side], ship, sim, dt, ship.parts.filter((p) => p.alive && p.role === 'broadside' && p.mount.offset.x * x > 0), helm)) warns = true;
   }
   const { beam, emitter } = ship.ai, from = emitterOf(ship, _from);
-  if (beam.mode !== 'idle') carryBeam(beam, emitter, from, target(sim).position);
+  if (beam.mode !== 'idle') carryBeam(beam, emitter, from, helm.target(sim).position);
   emitter.copy(from);
-  const charging = beamOut(phase) && lance(ship, sim, dt, phase), c = sail(ship, sim, dt, phase);
+  const charging = beamOut(phase) && helm.lance(ship, sim, dt, phase), c = sail(ship, sim, dt, phase, helm);
   if (charging || warns) return { ...c, act: charging ? 'charge' : 'warn' };
-  return Number.isFinite(phase.salvo) && racksDue(ship, sim, dt, phase.salvo) ? { ...c, act: 'launch' } : c;
+  return Number.isFinite(phase.salvo) && racksDue(ship, sim, dt, phase.salvo, helm) ? { ...c, act: 'launch' } : c;
 }
 
 /** Whether its beam is out: in its last stage alone. */
@@ -144,7 +145,7 @@ const beamOut = (phase) => Number.isFinite(phase.cooldown);
  * phase `closes` to, bearing down on them. It steadies the same way for a player in its path, not one low over its deck.
  * It leaves its leg to lie or to close only with room to (see course.js roomAlong), and takes a new leg when it is done.
  */
-function sail(ship, sim, dt, phase) {
+function sail(ship, sim, dt, phase, { ROLE_STATS, flyCourse, steer, target, visible }) {
   const ai = ship.ai, f = ship.flight, t = target(sim), { course, steady, flight } = ROLE_STATS.dreadnought, { beam } = ai;
   const far = f.position.distanceTo(t.position), out = beamOut(phase);
   const lancing = out && (beam.mode !== 'idle' || (beam.timer <= steady.lead && visible(sim, ship) && far <= course.reach + BEHIND));

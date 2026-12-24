@@ -49,7 +49,7 @@ export const ROLE_RADIUS = {
   // The ovarch and its parts by the one dial; its plates and glands a little under it, so a bared gland stays clear of
   // the other plates.
   ovarch: dialled([28, 32]), plate: dialled([6.5, 7.5], 0.8), gland: dialled([3.6, 4], 0.85),
-  ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], // the biggest boss, twice the ringfort; a saw is planned at its share of its host's radius
+  ironmaw: [115, 125], capacitor: [6, 7], pulser: [3.6, 4.2], saw: [30, 36], gear: [5, 6], // the biggest boss but the Dreadnought, twice the ringfort; a saw is planned at its share of its host's radius
   maelstrom: [95, 105], clamp: [6, 7], // its turrets are planned at their share of its radius (MAEL_TURRET)
   reflector: [18, 22], // a mirror plate; on a boss, planned at its mount's share of the host's radius
   prism: [74, 82], shard: [32, 38], // a prism's shard: broken off it, flying free (see shatter.js)

@@ -32,7 +32,7 @@ import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
 import { LUNGE, clearRun, leaveLunge, lunging, stopsAt } from './lunge.js';
 import { createCourse, stepCourse } from './course.js';
-import { SALVO_FIRST, createBroadsides, dreadnought, greatGun } from './dreadnought.js';
+import { SALVO_FIRST, SHELL_GAP, createBroadsides, dreadnought, greatGun } from './dreadnought.js';
 
 /**
  * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
@@ -265,7 +265,7 @@ export const ROLE_STATS = {
   // The Dreadnought's (see dreadnought.js): its great guns, whose fire interval is the gap between one's three shells
   // whatever the phase (`volleys`), its slabs of armour, its missile racks, and the heart of its beam, bared with its
   // prow gone, which has no hull of its own: a hit on it is a hit on the ship, `weak` times as hard.
-  broadside: { class: 'armoured', big: true, hull: 170, shield: 0, fireInterval: 0.12, volleys: true, boltSpeed: 640, boltRadius: 3, spread: 0.4, flight: FLIGHT_DEFAULTS },
+  broadside: { class: 'armoured', big: true, hull: 170, shield: 0, fireInterval: SHELL_GAP, volleys: true, boltSpeed: 640, boltRadius: 3, spread: 0.4, flight: FLIGHT_DEFAULTS },
   slab: { class: 'armoured', big: true, shield: 40, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   rack: { class: 'armoured', big: true, shield: 40, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   core: { class: 'armoured', big: true, hull: 1, shield: 0, fireInterval: Infinity, relay: 1, weak: 1.5, flight: FLIGHT_DEFAULTS },
@@ -676,7 +676,7 @@ const _off = new Vector3();
 const _near = [];
 
 /** How fast `ship`'s shots fly: its kit primary's (see kits.js), else its role's bolt, else an enemy bolt's. */
-export const boltSpeed = (ship, sim) => ship.kit?.primary?.shot.speed ?? ROLE_STATS[ship.role].boltSpeed ?? sim.tuning.enemyBoltSpeed;
+const boltSpeed = (ship, sim) => ship.kit?.primary?.shot.speed ?? ROLE_STATS[ship.role].boltSpeed ?? sim.tuning.enemyBoltSpeed;
 
 /** Where to aim so a projectile at `speed` meets the target; null if it can't. `targetVel` is relative to the shooter. */
 export function leadTarget(shooterPos, targetPos, targetVel, speed, out) {
@@ -1102,7 +1102,7 @@ export const visible = (sim, ship) => {
   return !inStorm(sim.hazards, sim.terrain, q.x, q.y, q.z);
 };
 
-export function steer(ship, sim, seekDir, avoidWeight, also = NO_OBSTACLES) {
+function steer(ship, sim, seekDir, avoidWeight, also = NO_OBSTACLES) {
   _steer.copy(seekDir).addScaledVector(avoidance(ship, sim, _avoid, also), avoidWeight);
   if (_steer.lengthSq() < 1e-12) _steer.copy(seekDir); // avoidance cancelled the seek exactly: just seek
   return steerToward(ship.flight, _steer.normalize());
@@ -1627,8 +1627,8 @@ export function aiGuns(ship, sim, dt) {
 }
 
 /** A pinned part's controls when it does nothing: it never flies, so only `fire` and `act` matter. */
-export const HOLD = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
-export const FIRE = Object.freeze({ ...HOLD, fire: true }); // a pinned part firing its mounted guns: each along its own barrel
+const HOLD = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
+const FIRE = Object.freeze({ ...HOLD, fire: true }); // a pinned part firing its mounted guns: each along its own barrel
 const SCRAMBLE = Object.freeze({ ...HOLD, act: 'scramble' });
 
 /**
@@ -1649,7 +1649,7 @@ function circle(ship, sim, sway = 0, range = phaseOf(ship).range) {
 }
 
 /** A great ship flies a course (see course.js): its role's, or `spec`'s. */
-export function flyCourse(ship, sim, dt, spec = ROLE_STATS[ship.role].course) {
+function flyCourse(ship, sim, dt, spec = ROLE_STATS[ship.role].course) {
   const { flight } = ROLE_STATS[ship.role], c = ship.ai.course, t = target(sim);
   stepCourse(c, ship, t.position, t.velocity, spec, flight, sim, dt);
   return { ...steer(ship, sim, c.dir, 0.5), throttle: throttleFor(ship.flight, flight, Math.min(c.speed, flight.maxSpeed)), boost: false, fire: false };
@@ -1802,7 +1802,7 @@ function stepLunge(ship, sim, dt, near) {
  * player it can't see, or a dead one, isn't turning, and it forgets their rotation (`ai.seen`), so how they turned
  * unseen isn't read as a step's spin once it sees them again.
  */
-export function readTurn(ai, t, dt) {
+function readTurn(ai, t, dt) {
   _turn.set(0, 0, 0);
   if (t.quaternion) {
     ai.seen ??= t.quaternion.clone();
@@ -1867,7 +1867,7 @@ function strike(ship, sim) {
  * rests; rested, it charges at a visible player inside its range of the emitter, centred on them; charging and
  * sweeping, its arc's centre tracks where the enemies see the player. True as a charge starts.
  */
-export function lance(ship, sim, dt, pattern) {
+function lance(ship, sim, dt, pattern) {
   const beam = ship.ai.beam, spec = BEAMS[ship.role], from = emitterOf(ship, _aim);
   if (beam.mode === 'idle') {
     beam.timer -= dt;
@@ -2612,7 +2612,7 @@ const _left = []; // track's angle left on each mount, this step
  * hull) never holds back one that can. Returns the angle left between the barrel of its next gun's mount and that
  * mount's aim (Infinity if that gun is on none).
  */
-export function track(ship, sim, dt, t = target(sim)) {
+function track(ship, sim, dt, t = target(sim)) {
   _rel.copy(t.velocity).sub(ship.flight.velocity);
   for (let k = 0; k < ship.pivots.length; k++) {
     const from = pivotPoint(ship, k, _c);
@@ -3099,8 +3099,10 @@ function roleState(role, rng) {
   return { charge: 0 };
 }
 
+/** What a ship whose fight is in a file of its own flies and aims by, handed to it: that file imports nothing of this one, which imports it. */
+const HELM = Object.freeze({ FIRE, HOLD, ROLE_STATS, boltSpeed, curveAhead, flyCourse, lance, readTurn, steer, target, track, visible });
 const BEHAVIOURS = {
-  dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought, turret, hangar, vent: () => HOLD, broadside: greatGun, slab: () => HOLD, rack: () => HOLD, core: () => HOLD,
+  dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD,
   pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,

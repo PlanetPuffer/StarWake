@@ -51,10 +51,11 @@ const hiding = (off) => {
 };
 
 /** `seconds` of a `role` boss unhurt about `pilot`, in open space or, with `sector`, among a real one's bodies, arriving where it would: what it did. */
-function fly(role, pilot, { seed, seconds = 90, options = { environment: 'belt', bare: {} } }) {
+function fly(role, pilot, { seed, seconds = 90, options = { environment: 'belt', bare: {} }, first = () => {}, at = options.sector ? undefined : START[seed % START.length].clone() }) {
   const sim = createSim({ seed, ...options });
   sim.invincible = true;
-  const boss = landed(sim.spawnBoss(options.sector ? undefined : START[seed % START.length].clone(), role)), f = boss.flight, me = sim.player.flight;
+  first(sim); // what is there before it comes, `at`, or where it would
+  const boss = landed(sim.spawnBoss(at, role)), f = boss.flight, me = sim.player.flight;
   const to = new Vector3(), was = me.position.clone().sub(f.position).normalize(), nose = new Vector3();
   const out = { sim, boss, round: 0, sideOn: 0, legs: [], near: Infinity, body: Infinity, edge: Infinity, speeds: [], turning: 0 };
   let leg = null;
@@ -279,9 +280,9 @@ test('the dreadnought never rams and keeps out of bodies and the arena in its la
 
 test('with a capital ship in the sector the dreadnought never flies into its hull', () => {
   for (const design of ['meridian', 'bastion']) for (const seed of SEEDS) {
-    let inside = 0, opened = false, checked = 0;
+    let inside = 0, checked = 0;
+    const [x, y, z] = START[seed % START.length], at = new Vector3(x, y, Math.abs(z)); // the capital lies the other way
     fly('dreadnought', (sim, boss) => {
-      if (!opened) opened = Boolean(sim.openCapitalRaid(design));
       for (const hull of sim.solidHulls) {
         checked++;
         for (const z of [-0.8, -0.4, 0, 0.4, 0.8]) {
@@ -290,8 +291,11 @@ test('with a capital ship in the sector the dreadnought never flies into its hul
         }
       }
       return circling(sim, boss);
-    }, { seed, seconds: 90, options: { environment: 'belt', sector: { number: 5, boss: 'dreadnought' } } });
-    assert.ok(opened && checked > 0, 'no capital came');
+    }, { seed, seconds: 90, options: { environment: 'belt', sector: { number: 5, boss: 'dreadnought' } }, at, first(sim) {
+      assert.ok(sim.openCapitalRaid(design));
+      for (let i = 0; i < 20 / DT && sim.solidHulls.length === 0; i++) sim.step(DT, still(sim));
+    } });
+    assert.ok(checked > 0, 'no capital came');
     assert.equal(inside, 0, `${design}, seed ${seed}: ${inside.toFixed(1)} s inside it`);
   }
 });
