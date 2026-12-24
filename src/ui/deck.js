@@ -74,7 +74,7 @@ function supplyTile(parent, t) {
   const count = el('span', 'sup-count', tile);
   let said = '';
   return (now) => {
-    const use = now.picked ? capText(keyText('useConsumable')) : '';
+    const use = now.picked && now.count > 0 ? capText(keyText('useConsumable')) : ''; // a used-up kind has no key
     const next = `${now.state} ${now.count} ${use}`;
     if (next === said) return;
     said = next;

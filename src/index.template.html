@@ -345,6 +345,10 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .deck-line { position: absolute; left: 0; right: 0; bottom: calc(100% + 1em); display: grid; align-items: end; pointer-events: none; }
 .deck-line > * { grid-area: 1 / 1; }
 body[data-mode="playing"] .lock-notice.show ~ .kit-notes { visibility: hidden; }
+/* Aboard: the number keys are the bay panel's, so the deck keeps to your health, centred between the comms on the left
+   and the panel (464px of the right edge). */
+body[data-mode="aboard"] .deck .use { display: none; }
+@media (min-width: 1100px) { body[data-mode="aboard"] .deck { left: calc(50% + (22.5em - 464px) / 2); } }
 /* A narrow window: the tiles drop their words and the radar its key. */
 @media (max-width: 1100px) { .tile { grid-template-rows: 1.45em 2.2em; height: 4.4em; } .tile-name, .radar-legend { display: none; } }
 
@@ -434,8 +438,8 @@ body[data-mode="playing"] .lock-notice.show ~ .kit-notes { visibility: hidden; }
 .jump-light.calm { background: #05080f; }
 
 /* Shown in flight when the page refused pointer lock */
-.lock-notice { justify-self: center; max-width: 100%; padding: 3px 8px; background: var(--plate); text-align: center; font-family: var(--font-mono); font-size: 11px; line-height: 1.6; letter-spacing: 0.12em; color: var(--ink); opacity: 0; transition: opacity 1s; }
-.lock-notice.show { opacity: 1; transition-duration: 0.2s; }
+.lock-notice { justify-self: center; max-width: 100%; padding: 3px 8px; background: var(--plate); text-align: center; font-family: var(--font-mono); font-size: 11px; line-height: 1.6; letter-spacing: 0.12em; color: var(--ink); opacity: 0; }
+.lock-notice.show { opacity: 1; transition: opacity 0.2s; }
 .steer-hint { position: absolute; left: 50%; transform: translateX(-50%); width: min(480px, calc(100% - 56px)); text-align: center; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; color: var(--hud); display: none; }
 .steer-hint.show { display: block; }
 /* An elite locking or painting you: LOCK, blinking red, just under the reticle. */

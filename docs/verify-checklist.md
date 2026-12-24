@@ -1406,10 +1406,10 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 Seen by the builder in headless shots at 1280×720, 1728×1117 and 2560×1440, not flown by hand:
 
 - [ ] In a fight, do you find shield, hull and the next thing to press without looking away from your ship for long?
-- [ ] Do the short words and icons on the tiles (SEEKER, PIERCER, CLAMP, RIDER, KIT, CELL...) read at once on your screen?
+- [ ] Do the short words and icons on the tiles (SEEKER, PIERCER, CLAMP, RIDER...), and the consumables' bare icons, read at once on your screen?
 - [ ] Do the ticks beside the sight tell you the missiles left without getting in the way of aiming?
 - [ ] A tile counting down and one running: told apart at a glance?
-- [ ] Aboard your capital: is the deck under the bay panel still comfortable?
+- [ ] Aboard your capital: the deck shows your health only, left of the bay panel. Do you miss your tiles there?
 
 ## The Hive-ark's three prows (ark-look-build)
 

@@ -94,6 +94,14 @@ test('the fullest deck is inside the window and clear of the left column and its
       for (const c of got.column) for (const p of [got.deck, ...got.line]) assert.ok(!meets(c, p), `${c.name} is clear of ${p.name}: ${at} ${JSON.stringify([c, p])}`);
       for (const p of got.line) assert.ok(p.y + p.h <= got.deck.y + 0.5, `the line over the deck is clear of it: ${at} ${JSON.stringify([p, got.deck])}`);
       assert.deepEqual(got.spilt, [], `no word spills its box: ${at}`);
+      const aboard = await page.evaluate(() => {
+        document.body.dataset.mode = 'aboard';
+        const box = (q) => { const { x, y, width: w, height: h } = document.querySelector(q).getBoundingClientRect(); return { x, y, w, h }; };
+        return { deck: box('.deck'), tiles: document.querySelector('.deck .use').getClientRects().length };
+      });
+      assert.equal(aboard.tiles, 0, `no tiles aboard: ${at}`);
+      assert.ok(aboard.deck.x + aboard.deck.w <= width - 464, `left of the bay panel: ${at} ${JSON.stringify(aboard.deck)}`);
+      for (const c of got.column) assert.ok(!meets(c, aboard.deck), `${c.name} is clear of the deck aboard: ${at} ${JSON.stringify([c, aboard.deck])}`);
     }
   } finally {
     await browser.close();

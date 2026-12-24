@@ -10,8 +10,8 @@ import { pickupNote } from '../src/ui/messages.js';
 test('one small tile per kind carried with its count, out at 0, the chosen one picked', () => {
   const player = { consumables: [{ id: 'repairkit', count: 0 }, { id: 'scanner', count: 1 }], pick: 1 };
   assert.deepEqual(supplyTiles(player), [
-    { id: 'repairkit', word: 'KIT', name: 'REPAIR KIT', count: 0, picked: false, state: 'out' },
-    { id: 'scanner', word: 'SCAN', name: 'SCANNER PULSE', count: 1, picked: true, state: 'ready' },
+    { id: 'repairkit', name: 'REPAIR KIT', count: 0, picked: false, state: 'out' },
+    { id: 'scanner', name: 'SCANNER PULSE', count: 1, picked: true, state: 'ready' },
   ]);
   assert.deepEqual(supplyTiles({ consumables: [], pick: 0 }), []);
 });

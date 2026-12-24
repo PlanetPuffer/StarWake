@@ -15,18 +15,20 @@ export function secsText(t) {
 const shownSeconds = (left) => Number.parseFloat(secsText(left));
 const share = (v) => Math.max(0, Math.min(1, v));
 
-/** A key as its cap holds it: a name longer than four letters shortened to them. */
-export const capText = (key) => (key.length > 4 ? key.slice(0, 4).trim().toUpperCase() : key);
+/** A key as its cap holds it: a name longer than four letters shortened to them, a number pad's to N and what it says. */
+export function capText(key) {
+  if (key.length <= 4) return key;
+  return key.replace(/^Num (?=.)/, 'N').slice(0, 4).trim().toUpperCase();
+}
 const capOf = (action) => capText(keyText(action));
 
-/** Each secondary's, module's, ability's and consumable's short word. */
+/** Each secondary's, module's and ability's short word (a consumable's small tile has none). */
 export const TILE_WORDS = Object.freeze({
   seeker: 'SEEKER', penetrator: 'PIERCER', swarm: 'SWARM', lance: 'LANCE', flak: 'FLAK', mines: 'MINES', emp: 'EMP', siegemortar: 'MORTAR', sporepod: 'SPORES',
   cloak: 'CLOAK', repair: 'REPAIR', overdrive: 'OVERDRIVE', drone: 'DRONE', flares: 'FLARES',
   arcburst: 'ARC', phaseblink: 'BLINK', beamsurge: 'BEAM', tractorclamp: 'CLAMP', armoursurge: 'ARMOUR', mortarstrike: 'STRIKE', aegisbubble: 'AEGIS',
   needles: 'NEEDLES', barrier: 'BARRIER', ramprow: 'RAM', talons: 'TALONS', siegelock: 'SIEGE', launchrider: 'RIDER', wakewreck: 'WAKE', callshoal: 'SHOAL',
   regrow: 'REGROW', acidspit: 'SPIT', shed: 'SHED',
-  repairkit: 'KIT', shieldcell: 'CELL', overcharge: 'CHARGE', beacon: 'BEACON', decoy: 'DECOY', scanner: 'SCAN',
 });
 
 /**
@@ -63,7 +65,7 @@ export function moduleTiles(player) {
 /** One small tile per consumable kind carried, in carry order: its count, whether F uses it, and 'out' at none. */
 export function supplyTiles(player, side = null) {
   return player.consumables.map((c, i) => ({
-    id: c.id, word: TILE_WORDS[c.id], name: itemFor(c.id, side).name.toUpperCase(), count: c.count, picked: i === player.pick, state: c.count > 0 ? 'ready' : 'out',
+    id: c.id, name: itemFor(c.id, side).name.toUpperCase(), count: c.count, picked: i === player.pick, state: c.count > 0 ? 'ready' : 'out',
   }));
 }
 

@@ -10,10 +10,8 @@ const wave = (ev) => cardSaid({ type: 'waveStart', ...ev });
 import { createSim } from '../src/sim/world.js';
 import { SEAL_TIME, createStaying, seal } from '../src/sim/staying.js';
 import { STEER_DEAD_ZONE } from '../src/input/input.js';
-import { MODULE_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
-import { createModule } from '../src/sim/modules.js';
-import { createSecondary, spendCharge } from '../src/sim/weapons.js';
+import { createSecondary } from '../src/sim/weapons.js';
 
 const state = (over = {}) => ({ locked: false, lockPending: false, lockFailed: true, lockWorked: false, steerArmed: true, ...over });
 

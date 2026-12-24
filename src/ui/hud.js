@@ -927,6 +927,12 @@ const ARROW_APART = 24;
 /** A raid's arrow stands this far in from the window's edge. */
 const EDGE_INSET = 40;
 
+/** How far in the left column (radar, roster, log) reaches: its inset and the log's width, as index.template.html sizes them. */
+function leftColumn(width, height) {
+  const em = Math.max(12.5, Math.min(20, 0.014325 * height));
+  return 1.5 * em + Math.min(21 * em, 0.42 * width);
+}
+
 /**
  * Where the HUD's own words and panels stand in a `width` × `height` window, which the marks' labels and arrows stay
  * clear of: the goal line and its steps, the radar and the left column, the `deck` (its measured box, or null), and,
@@ -937,7 +943,7 @@ export function markKeepOuts(width, height, card, foes = 0, bars = false, deck =
     { x: 0, y: 0, w: Math.min(width, 700), h: bars ? STATUS_UNDER_BARS : 100 },
     { x: width - 200, y: 0, w: 200, h: 90 }, // the score and combo
     { x: width / 2 - 60, y: height / 2 - 40, w: 120, h: 90 }, // the reticle and your heading
-    { x: 0, y: height - 290, w: 420, h: 290 },
+    { x: 0, y: height - 290, w: leftColumn(width, height), h: 290 },
   ];
   if (deck) out.push(deck);
   if (foes) out.push({ x: width - 270, y: 150, w: 270, h: foes * FOE_CARD_HIGH }); // the enemy's roster
@@ -1356,7 +1362,7 @@ export function createHud(root) {
       else [m.text, m.sub] = [markLabel(part, at.distanceTo(me), engaged, m.hidden), ''];
     }
     const keep = n > 0 ? markKeepOuts(width, height, messages.centre !== null, foeState.ui.length, next !== null, edgeAt.deck) : null, card = keep && messages.centre !== null ? keep.find((r) => r.card) : null;
-    if (keep && logTop < height) keep.push({ x: 0, y: logTop, w: 420, h: height - logTop });
+    if (keep && logTop < height) keep.push({ x: 0, y: logTop, w: leftColumn(width, height), h: height - logTop });
     if (keep) layoutMarks(laid, n, width, height, keep);
     raidEls.forEach(({ corners: box, label, sub, arrow }, i) => {
       const m = laid[i], on = i < n;

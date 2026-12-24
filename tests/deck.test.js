@@ -19,7 +19,7 @@ test('seconds are whole, with tenths only under one second, and end in s', () =>
 test('a key longer than four letters shortens to four in its cap', () => {
   assert.equal(capText('Q'), 'Q');
   assert.equal(capText('Space'), 'SPAC');
-  assert.equal(capText('Num 1'), 'NUM');
+  assert.deepEqual(['Num 1', 'Num +', 'Num Enter'].map(capText), ['N1', 'N+', 'NENT'], 'the number pad keeps its keys apart');
 });
 
 test('a secondary with a shot is ready; with none it waits, and says how long', () => {
@@ -58,12 +58,10 @@ test('consumables: a count each, the chosen one picked, out at none', () => {
   assert.deepEqual(tiles.map((t) => [t.id, t.count, t.picked, t.state]), [['repairkit', 2, true, 'ready'], ['overcharge', 0, false, 'out']]);
 });
 
-test('every secondary, module, ability and consumable has an icon and a short word', () => {
+test('every secondary, module, ability and consumable has an icon, and each but a consumable a short word', () => {
   const icons = { ...SECONDARY_ICONS, ...MODULE_ICONS, ...CONSUMABLE_ICONS };
-  for (const id of [...SECONDARY_IDS, ...MODULE_IDS, ...ABILITY_IDS, ...CONSUMABLE_IDS]) {
-    assert.match(icons[id] ?? '', /^M/, `${id} has an icon`);
-    assert.match(TILE_WORDS[id] ?? '', /^[A-Z]{2,9}$/, `${id} has a short word`);
-  }
+  for (const id of [...SECONDARY_IDS, ...MODULE_IDS, ...ABILITY_IDS, ...CONSUMABLE_IDS]) assert.match(icons[id] ?? '', /^M/, `${id} has an icon`);
+  for (const id of [...SECONDARY_IDS, ...MODULE_IDS, ...ABILITY_IDS]) assert.match(TILE_WORDS[id] ?? '', /^[A-Z]{2,9}$/, `${id} has a short word`);
 });
 
 // The deck as drawn, over a stand-in DOM.
@@ -172,4 +170,44 @@ test("an edge arrow that would lie on the deck stands above it; one beside or ov
   const corner = Math.hypot(600, 320);
   assert.equal(aboveDeck(640, 360, 600 / corner, 320 / corner, corner, deck), corner, 'past its end');
   assert.equal(aboveDeck(640, 360, 0, 1, 320, null), 320);
+});
+
+test('the tiles are built again when a key on them is rebound, and when the kit changes', async () => {
+  const sim = await fitted(), { draw, all } = await drawn(sim);
+  const keys = () => all('.tile').map((t) => t.querySelector('.key').textContent);
+  draw();
+  assert.deepEqual(keys(), ['1', '2', 'Q']);
+  try {
+    setBindings(rebind(defaultBindings(), 'module1', 'KeyG').bindings);
+    draw();
+    assert.deepEqual(keys(), ['1', '2', 'G']);
+  } finally {
+    setBindings(defaultBindings());
+  }
+  sim.player.modules.push(createModule('repair', 1, 1));
+  draw();
+  assert.deepEqual(keys(), ['1', '2', 'Q', 'E']);
+});
+
+test('the next-consumable key shows only with a kind to move to, and a used-up kind has no use key', async () => {
+  const sim = await fitted(), { draw, all } = await drawn(sim);
+  const next = () => all('.sup-next')[0];
+  draw();
+  assert.equal(next().hidden, false);
+  assert.equal(all('.sup')[0].querySelector('.key').hidden, false, 'F on the chosen one');
+  sim.player.consumables.forEach((c) => { c.count = 0; });
+  draw();
+  assert.equal(next().hidden, true);
+  assert.equal(all('.sup')[0].querySelector('.key').hidden, true);
+});
+
+test('the frame counter is hidden until the probe is on', async () => {
+  const sim = await fitted(), { root, hud, draw } = await drawn(sim);
+  const fps = () => root.querySelector('.fps');
+  draw();
+  assert.equal(fps().hidden, true);
+  hud.setProbe('sim 2 ms');
+  assert.equal(fps().hidden, false);
+  hud.setProbe(null);
+  assert.equal(fps().hidden, true);
 });
