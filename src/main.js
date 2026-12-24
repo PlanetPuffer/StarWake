@@ -33,7 +33,7 @@ import { buyOffer, pay, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, RAIDED, raidCapital } from './sim/capitalraid.js';
-import { bayModel, fetchAboard, hurryAboard, orderAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
+import { bayModel, fetchAboard, hurryAboard, mendAboard, orderAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput, handsOff } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
@@ -44,8 +44,10 @@ import { createStorage, defaultBacking } from './platform/storage.js';
 import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, writeAll } from './platform/savefmt.js';
 import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
-import { MUTED_KEY, createAudio, startsMuted } from './audio/audio.js';
+import { createAudio } from './audio/audio.js';
+import { createHearing } from './audio/hearing.js';
 import { intensityFor } from './audio/music.js';
+import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
 import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, scoreText, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, incomingMissiles } from './ui/hud.js';
 import { arrivalMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
@@ -60,6 +62,7 @@ import { pastFor } from './sim/warpast.js';
 import { buyMate, hiresFor, squadronFor } from './sim/squadron.js';
 import { routeKey, routeMapView, sectorSpot, sightingsAfter } from './ui/frontmapmodel.js';
 import { createScreens } from './ui/screens.js';
+import { createSoundSliders } from './ui/soundsliders.js';
 import { createSoundToggle } from './ui/soundtoggle.js';
 import { createTuningPanel } from './ui/tuning.js';
 import { createDock } from './ui/dock.js';
@@ -67,15 +70,16 @@ import { createRouteScreen } from './ui/route.js';
 import { createBay } from './ui/bay.js';
 import { createFrameStats, probeText } from './ui/perf.js';
 
-const HEARING_RANGE = 650; // units at which distant shots and explosions fade out
-const ARRIVAL_HEARD = 0.3; // a jump in from hyperspace is heard at least this loud however far (a boss's at full)
-const DROP_HEARD = 0.6; // how loud your own drop out of a jump is, of a boss's
+const AFAR = { least: 0.3 }; // a jump in from hyperspace, or what a boss or a capital does, is heard at least this loud however far
+const TELL = { least: 0.5 }; // a creature's warning, at least this
+const FULL = { least: 1 }; // at full however far, from its side: a big attack's warning, a boss or a capital jumping in
+const DROP = { level: 0.6 }; // your own drop out of a jump, beside a boss's
 const SPAWN_AHEAD = 150;
 const RIDER_PREY = 60; // the gunboat Tab+E stages for its rider stands this far beyond it
 const BOSS_AHEAD_DEBUG = 350;
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
-const WING_SHOT = 0.4; // a wingman's shot sounds as loud as the drone's, close by, and fades with distance
+const WING_SHOT = { level: 0.4 }; // a wingman's shot, and a drone's, beside your own
 const SKY_UP = new Vector3(0, 1, 0);
 const AIM_LEVEL_RATE = 1.5; // rad/s: on a surface the aim frame rolls back to a level horizon this fast
 /** The tuning panel's key list: the debug keys, then the two bound keys it is handy to see there. */
@@ -100,7 +104,10 @@ const gfx = createRenderer(canvas, { quality: storage.get('quality', 'high') ===
 let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display'
 /** The frames a second to draw at: every refresh of the display when asked for, else 60, a screen that waits for you (`idle`) at half that. */
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
-const audio = createAudio(globalThis.AudioContext, { muted: startsMuted(storage) });
+const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
+const heard = createHearing(gfx.camera);
+/** The place an event's sound comes from: none for your own, which are here. */
+const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 const aim = createAimFrame(); // where the player tells the ship to fly; the camera follows it
 const input = createInput(canvas, { tuning, aim });
 const hud = createHud(document.getElementById('hud'));
@@ -285,7 +292,7 @@ function arrive(made) {
   }
   play();
   if (sim.opening) return 'fade'; // a fleet battle opens on its own drop out of warp, and is heard doing it
-  audio.arrival(DROP_HEARD, JUMP.drop); // the drop out of the jump, as long as it is seen
+  audio.arrival(JUMP.drop, false, DROP); // the drop out of the jump, as long as it is seen
   return lessMotion.matches ? 'fade' : 'drop';
 }
 
@@ -301,18 +308,13 @@ function runTimers() {
   for (const t of due) t.fn();
 }
 
-function falloff(pos) {
-  const t = 1 - pos.distanceTo(gfx.camera.position) / HEARING_RANGE;
-  return t > 0 ? t * t : 0;
-}
-
 function route(ev) {
   if (ev.type !== 'domeHit') hud.show(messageFor(ev, sim)); // its words, in their homes (the dome's once a run, below)
   switch (ev.type) {
     case 'shot':
-      if (ev.owner === 'enemy') audio.enemyBlaster(falloff(ev.pos));
-      else if (ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(WING_SHOT * falloff(ev.pos)); // an ally's, or your capital's turrets'
-      else if (ev.drone) { if (!ev.quiet) audio.blaster(0.4); } // of a pack, one drone is heard
+      if (ev.owner === 'enemy') audio.enemyBlaster(heard(ev.pos));
+      else if (ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(heard(ev.pos, WING_SHOT)); // an ally's, or your capital's turrets'
+      else if (ev.drone) { if (!ev.quiet) audio.blaster(heard(ev.pos, WING_SHOT)); } // of a pack, one drone is heard
       else if (ev.turret) audio.turretShot();
       else if (ev.weapon === 'scatter') audio.scatter();
       else if (ev.weapon === 'rail') audio.rail();
@@ -324,13 +326,13 @@ function route(ev) {
       else if (ev.weapon === 'ricochet') audio.ricochetFire();
       else audio.blaster();
       break;
-    case 'arc': audio.arcLeap(falloff(ev.from)); break;
-    case 'ricochet': audio.ricochet(falloff(ev.pos)); break;
-    case 'hit': audio.hit(ev.shield, falloff(ev.pos), ev.effect); break;
+    case 'arc': audio.arcLeap(heard(ev.from)); break;
+    case 'ricochet': audio.ricochet(heard(ev.pos)); break;
+    case 'hit': audio.hit(ev.shield, ev.effect, heard(ev.pos)); break;
     case 'explode':
-      audio.explosion(ev.size, falloff(ev.pos));
+      audio.explosion(ev.size, heard(ev.pos));
       break;
-    case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
+    case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
     case 'boostRefill': hud.boostRefill(); break;
     case 'callout': if (ev.hail) audio.hail(ev.side); break;
@@ -341,67 +343,73 @@ function route(ev) {
       after(SUMMARY_DELAY, finishRun);
       break;
     case 'waveStart': audio.waveHorn(); break;
-    case 'stripped': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break; // a wreck torn apart
-    case 'capitalIn': audio.arrival(1, CAPITAL_ARRIVAL); break; // at full, whatever the distance: it is that big
+    case 'stripped': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break; // a wreck torn apart
+    case 'capitalIn': audio.arrival(CAPITAL_ARRIVAL, true, heard(ev.pos, FULL)); break; // at full, whatever the distance: it is that big
     case 'landed': enterBay(); break;
     case 'launch': if (ev.forced) leaveBay(); break; // thrown out by the capital breaking up (see world.js flingOut)
     case 'orderRefunded': run = pay(run, -ev.amount); break; // ships that never left the bay (see bayorders.js)
+    case 'repairDone': audio.repair(); break;
+    case 'repairLost': case 'repairStopped': run = pay(run, -ev.amount); break; // work never done (see battlerepairs.js)
     case 'bayClear': leaveBay(); break; // its clock ran out (see landing.js BAY_TIME): launched as Launch does, a refit kept
-    case 'warpIn': audio.arrival(ev.id === sim.boss?.id ? 1 : Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // a boss, an elite or an ally jumping in
-    case 'capitalCrippled': audio.explosion(3, falloff(ev.pos)); break;
+    case 'warpIn': { // a boss, an elite or an ally jumping in
+      const boss = ev.id === sim.boss?.id;
+      audio.arrival(undefined, boss, heard(ev.pos, boss ? FULL : AFAR));
+      break;
+    }
+    case 'capitalCrippled': audio.explosion(3, heard(ev.pos)); break;
     case 'finisherOpen': audio.bossAlarm(); break;
-    case 'ringTorn': audio.explosion(2, falloff(ev.pos)); break;
+    case 'ringTorn': audio.explosion(2, heard(ev.pos)); break;
     case 'capitalRaid': if (ev.design === 'hiveark') audio.lungeTell(CAPITAL_ARRIVAL); break; // the Hive-ark groans as it comes
-    case 'rootExposed': audio.sacBurst(falloff(ev.pos)); break;
-    case 'rootBurned': case 'sacRegrown': audio.spray(); break;
-    case 'capitalFinished': audio.explosion(3); break;
-    case 'shellStrike': audio.explosion(1.5); break; // a capital's shell, passing you
-    case 'capitalJumpOut': audio.warp(); break;
+    case 'rootExposed': audio.sacBurst(heard(ev.pos)); break;
+    case 'rootBurned': case 'sacRegrown': audio.spray(heard(ev.pos, AFAR)); break;
+    case 'capitalFinished': audio.explosion(3, heard(ev.pos, FULL)); break;
+    case 'shellStrike': audio.explosion(1.5); break; // a capital's shell, passing you: on you, so in the middle
+    case 'capitalJumpOut': audio.warp(heard(ev.pos, FULL)); break;
     case 'bossWarning': audio.bossAlarm(); break;
     case 'lastStand': audio.bossAlarm(); break;
-    case 'bossSeal': audio.bossSeal(Math.max(ARRIVAL_HEARD, falloff(ev.pos))); break; // its hull takes nothing for a while: the bar says SEALED and for how long
-    case 'beamCharge': case 'railCharge': audio.lockTone(); break;
-    case 'bossShatter': audio.explosion(2, falloff(ev.pos)); break;
-    case 'bossFuse': audio.arrival(1); break; // as a boss jumping in is heard
-    case 'railLock': audio.lockTone(); break;
-    case 'wellSurge': audio.lockTone(); break; // a maelstrom's pull starts to surge (its tell)
-    case 'debrisFling': audio.droneLaunch(); break; // a piece of its debris leaves its orbit
-    case 'debrisBreak': case 'hulkCrush': audio.explosion(Math.min(3, ev.radius / 8), falloff(ev.pos)); break;
-    case 'spew': audio.flak(); break; // an Ironmaw's shrapnel
-    case 'spewGather': audio.lungeTell(ROLE_STATS.ironmaw.spew.tell, falloff(ev.pos)); break; // its spit's tell
-    case 'haul': audio.heatRoar(); break; // an Ironmaw's engines roar
-    case 'bladeThrow': audio.droneLaunch(); break;
+    case 'bossSeal': audio.bossSeal(heard(ev.pos, AFAR)); break; // its hull takes nothing for a while: the bar says SEALED and for how long
+    case 'beamCharge': case 'railCharge': audio.tell(heard(ev.pos, FULL)); break;
+    case 'bossShatter': audio.explosion(2, heard(ev.pos)); break;
+    case 'bossFuse': audio.arrival(undefined, true, heard(ev.pos, FULL)); break; // as a boss jumping in is heard
+    case 'railLock': audio.tell(heard(ev.pos, FULL)); break;
+    case 'wellSurge': audio.tell(heard(ev.pos, FULL)); break; // a maelstrom's pull starts to surge (its tell)
+    case 'debrisFling': audio.droneLaunch(heard(ev.pos, AFAR)); break; // a piece of its debris leaves its orbit
+    case 'debrisBreak': case 'hulkCrush': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
+    case 'spew': audio.flak(heard(ev.pos, AFAR)); break; // an Ironmaw's shrapnel
+    case 'spewGather': audio.lungeTell(ROLE_STATS.ironmaw.spew.tell, heard(ev.pos)); break; // its spit's tell
+    case 'haul': audio.heatRoar(heard(ev.pos, AFAR)); break; // an Ironmaw's engines roar
+    case 'bladeThrow': audio.droneLaunch(heard(ev.pos, AFAR)); break;
     case 'bladeHit': audio.hit(false); break;
-    case 'gearJam': audio.hit(false, 0.6 * falloff(ev.pos)); break;
-    case 'jawsOpen': audio.lockTone(); break; // its jaws' tell
-    case 'sawRev': audio.lockTone(); break; // a buzzsaw's tell: its dash comes next
-    case 'jawsSlam': audio.explosion(1, falloff(ev.pos)); break;
-    case 'scramble': case 'clutch': audio.droneLaunch(); break;
-    case 'bayFlare': audio.siren(); break;
-    case 'birth': audio.explosion(0.4, falloff(ev.pos)); break; // its sac bursts
-    case 'acid': case 'spit': audio.breach(falloff(ev.pos)); break; // an ovarch's stream starting, a leviathan's spit or an ovarch's lob
+    case 'gearJam': audio.hit(false, null, heard(ev.pos, { level: 0.6 })); break;
+    case 'jawsOpen': audio.tell(heard(ev.pos, FULL)); break; // its jaws' tell
+    case 'sawRev': audio.tell(heard(ev.pos, FULL)); break; // a buzzsaw's tell: its dash comes next
+    case 'jawsSlam': audio.explosion(1, heard(ev.pos)); break;
+    case 'scramble': case 'clutch': audio.droneLaunch(heard(ev.pos, AFAR)); break;
+    case 'bayFlare': audio.siren(heard(ev.pos, FULL)); break;
+    case 'birth': audio.explosion(0.4, heard(ev.pos)); break; // its sac bursts
+    case 'acid': case 'spit': audio.breach(0, heard(ev.pos)); break; // an ovarch's stream starting, a leviathan's spit or an ovarch's lob
     case 'leechLatch': // a leech on another ship (a rival, a wingman) is no warning of yours
       if (ev.you) audio.hit(true);
       break;
-    case 'leechShed': if (ev.you) audio.hit(false, 0.6); break;
+    case 'leechShed': if (ev.you) audio.hit(false, null, { level: 0.6 }); break;
     case 'riderLatch': if (ev.you || ev.callsign) audio.hit(true); break; // on you, or on a wingman: a rival's is no warning of yours
-    case 'riderShed': if (ev.you) audio.hit(false, 0.6); break;
-    case 'wakeClaim': audio.breach(falloff(ev.pos)); break; // the Bloom claiming a wreck
-    case 'wakeRise': audio.explosion(0.6, falloff(ev.pos)); break;
-    case 'misfire': audio.hit(false, 0.3, 'weak'); break; // a rider on you jammed the shot: a dull clunk where it would have fired
-    case 'tractorCue': if (ev.you) audio.lockTone(); break; // a Tether aims its tractor at you
+    case 'riderShed': if (ev.you) audio.hit(false, null, { level: 0.6 }); break;
+    case 'wakeClaim': audio.breach(0, heard(ev.pos)); break; // the Bloom claiming a wreck
+    case 'wakeRise': audio.explosion(0.6, heard(ev.pos)); break;
+    case 'misfire': audio.hit(false, 'weak', { level: 0.3 }); break; // a rider on you jammed the shot: a dull clunk where it would have fired
+    case 'tractorCue': if (ev.you) audio.tell(heard(ev.pos, FULL)); break; // a Tether aims its tractor at you
     case 'tractor': if (ev.you) audio.hit(true); break; // and takes hold (the HUD's warning says how to break it)
-    case 'tractorBreak': if (ev.you) audio.hit(false, 0.6); break;
-    case 'shockRing': audio.explosion(0.25, falloff(ev.pos) * 0.6); break;
-    case 'mimicWake': audio.explosion(0.4, falloff(ev.pos)); break;
-    case 'leviathanCharge': audio.lockTone(); break;
-    case 'sacTell': audio.sacTell(BURST.tell, Math.max(0.5, falloff(ev.pos))); break;
-    case 'sacBurst': audio.sacBurst(Math.max(0.5, falloff(ev.pos))); break;
-    case 'lungeTell': audio.lungeTell(LUNGE.tell, Math.max(0.5, falloff(ev.pos))); break;
-    case 'leviathanLunge': audio.explosion(0.5, falloff(ev.pos)); break;
-    case 'leviathanBite': audio.explosion(0.35, falloff(ev.pos)); break;
+    case 'tractorBreak': if (ev.you) audio.hit(false, null, { level: 0.6 }); break;
+    case 'shockRing': audio.explosion(0.25, heard(ev.pos, { level: 0.6 })); break;
+    case 'mimicWake': audio.explosion(0.4, heard(ev.pos)); break;
+    case 'leviathanCharge': audio.tell(heard(ev.pos, FULL)); break;
+    case 'sacTell': audio.sacTell(BURST.tell, heard(ev.pos, TELL)); break;
+    case 'sacBurst': audio.sacBurst(heard(ev.pos, TELL)); break;
+    case 'lungeTell': audio.lungeTell(LUNGE.tell, heard(ev.pos, TELL)); break;
+    case 'leviathanLunge': audio.explosion(0.5, heard(ev.pos)); break;
+    case 'leviathanBite': audio.explosion(0.35, heard(ev.pos)); break;
     case 'domeHit':
-      audio.hit(true, falloff(ev.pos) * 0.5);
+      audio.hit(true, null, heard(ev.pos, { level: 0.5 }));
       if (ev.owner === 'player' && !domeTaught) { // once a run: the two ways through, and where its generator is
         domeTaught = true;
         const relays = ev.sources.filter((id) => sim.enemies.some((e) => e.id === id && e.relay)).length; // once a run
@@ -409,12 +417,12 @@ function route(ev) {
         hud.blinkTarget(ev.sources, GENERATOR_BLINK, sim.time);
       }
       break;
-    case 'domeBreak': audio.explosion(1, falloff(ev.pos)); break;
-    case 'domeBack': audio.hit(true, falloff(ev.center)); break;
-    case 'domeDown': if (!ev.broken) audio.explosion(1.2, falloff(ev.center)); break; // a broken one is already gone
+    case 'domeBreak': audio.explosion(1, heard(ev.pos)); break;
+    case 'domeBack': audio.hit(true, null, heard(ev.center)); break;
+    case 'domeDown': if (!ev.broken) audio.explosion(1.2, heard(ev.center)); break; // a broken one is already gone
     case 'objectiveDone': audio.gateChime(); break;
     case 'dropship': audio.waveHorn(); break;
-    case 'nestBurning': audio.sacTell(0.8, Math.max(0.5, falloff(ev.pos))); break;
+    case 'nestBurning': audio.sacTell(0.8, heard(ev.pos, TELL)); break;
     case 'groundLost': audio.bossAlarm(); break;
     case 'atmosphere':
       // Heat, shake and cloud, and under full cover the next leg: the surface going down, the orbit coming up.
@@ -435,34 +443,35 @@ function route(ev) {
     case 'supply': audio.pickup('consumable'); break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
-    case 'missile': audio.missile(ev.count); break; // one homing on you is warned of for its whole flight (hud.js)
-    case 'snipe': audio.lockTone(); break;
-    case 'ordnanceHit': audio.explosion(0.8, falloff(ev.pos)); break;
-    case 'breach': audio.breach(falloff(ev.pos), ev.link); break;
-    case 'flares': audio.flares(ev.owner === 'player' ? 1 : falloff(ev.pos)); break; // another ship's, by how far off it is
-    case 'flareOut': if (ev.soaked) audio.explosion(0.2, falloff(ev.pos)); break;
-    case 'beam': audio.beam(); break;
+    case 'missile': audio.missile(ev.count, from(ev)); break; // one homing on you is warned of for its whole flight (hud.js)
+    case 'snipe': audio.tell(heard(ev.pos, FULL)); break;
+    case 'ordnanceHit': audio.explosion(0.8, heard(ev.pos)); break;
+    case 'breach': audio.breach(ev.link, heard(ev.pos)); break;
+    case 'flares': audio.flares(from(ev)); break; // another ship's, by how far off it is
+    case 'flareOut': if (ev.soaked) audio.explosion(0.2, heard(ev.pos)); break;
+    case 'beam': audio.beam(from(ev, ev.from)); break;
     case 'overcharged': audio.overcharged(); break;
-    case 'mortarFire': if (ev.turret) audio.turretShot(); else audio.flak(); break;
-    case 'flakFire': case 'podFire': case 'intercept': case 'screenShot': audio.flak(); break;
-    case 'flakMark': audio.shellWarn(falloff(ev.pos)); break; // its ring is drawn as it is heard
-    case 'spores': case 'sporeBurst': audio.spores(falloff(ev.pos)); break;
+    case 'mortarFire': if (ev.turret) audio.turretShot(); else audio.flak(from(ev)); break;
+    case 'flakFire': case 'podFire': audio.flak(from(ev)); break;
+    case 'intercept': case 'screenShot': audio.flak(heard(ev.from)); break;
+    case 'flakMark': audio.shellWarn(heard(ev.pos)); break; // its ring is drawn as it is heard
+    case 'spores': case 'sporeBurst': audio.spores(heard(ev.pos)); break;
     case 'ram': audio.explosion(0.5); break; // your ram prow strikes
-    case 'barrierStop': audio.hit(true, 0.6); break;
-    case 'refract': audio.hit(true, 1, 'strong'); break;
+    case 'barrierStop': audio.hit(true, null, { level: 0.6 }); break;
+    case 'refract': audio.hit(true, 'strong'); break;
     case 'burst':
-      audio.explosion(ev.radius / 15, falloff(ev.pos));
+      audio.explosion(ev.radius / 15, heard(ev.pos));
       break;
-    case 'mineDrop': if (ev.owner !== 'enemy') audio.mineDrop(); break; // a minelayer's are seen, not heard
-    case 'mineArm': case 'mineWake': audio.mineArm(falloff(ev.pos)); break; // one after you is then warned of where a missile is, as MINE
-    case 'emp': audio.emp(); break;
-    case 'geyser': audio.explosion(0.7, falloff(ev.pos)); break;
-    case 'rockfall': case 'rockLand': audio.explosion(0.35, falloff(ev.pos)); break; // boulders loosed and landing
+    case 'mineDrop': if (ev.owner !== 'enemy') audio.mineDrop(from(ev)); break; // a minelayer's are seen, not heard
+    case 'mineArm': case 'mineWake': audio.mineArm(heard(ev.pos)); break; // one after you is then warned of where a missile is, as MINE
+    case 'emp': audio.emp(from(ev)); break;
+    case 'geyser': audio.explosion(0.7, heard(ev.pos)); break;
+    case 'rockfall': case 'rockLand': audio.explosion(0.35, heard(ev.pos)); break; // boulders loosed and landing
     case 'cloak': audio.cloak(ev.on); break;
     case 'kitModule': // an elite's repair or overdrive starting, heard by how far off it is
       if (!ev.on) break;
-      if (ev.item === 'repair') audio.repair(falloff(ev.pos));
-      else audio.overdrive(falloff(ev.pos));
+      if (ev.item === 'repair') audio.repair(heard(ev.pos));
+      else audio.overdrive(heard(ev.pos));
       break;
     case 'consumable':
       hud.consumableUsed(ev.id);
@@ -486,7 +495,7 @@ function route(ev) {
       else if (ev.id === 'wakewreck') audio.explosion(0.6); // the wreck tears free of its growth, as a woken one does
       else if (ev.id === 'callshoal') audio.droneLaunch(); // the shoal bursts out
       else if (ev.id === 'regrow') audio.repair(); // flesh knits, as a repair patches
-      else if (ev.id === 'acidspit') audio.breach(1.3); // the acid's hiss, as an ovarch's stream
+      else if (ev.id === 'acidspit') audio.breach(0, { level: 1.3 }); // the acid's hiss, as an ovarch's stream
       else if (ev.id === 'shed') audio.explosion(0.3); // a skin torn away
       break;
     case 'module':
@@ -680,6 +689,15 @@ function sendInBay(id, way, who) {
   redrawBay();
 }
 
+/** Have your capital's crews repair `id` of it: the run pays (when it banks) and they start (see landing.js mendAboard). */
+function mendInBay(id) {
+  const r = mendAboard(run, sim, progress, id);
+  if (!r.ok) return;
+  run = r.run;
+  audio.repair();
+  redrawBay();
+}
+
 /** Send the rescue shuttle for the pod of ship `id`: the run pays (when it banks) and it lifts off (see landing.js fetchAboard). */
 function fetchInBay(id) {
   const r = fetchAboard(run, sim, progress, id);
@@ -862,11 +880,17 @@ function redrawIfStill() {
   if (mode !== 'playing') view.redraw();
 }
 
-function setMuted(m) {
-  audio.setMuted(m);
-  storage.set(MUTED_KEY, audio.muted);
-  soundToggle.set(audio.muted);
+/** The player's volume as the sliders, M or the corner button now have it (see volume.js), kept. */
+function setVolume(next) {
+  audio.setVolume(next);
+  storage.set(VOLUME_KEY, next);
+  showVolume();
 }
+function showVolume() {
+  soundToggle.set(silent(audio.volume));
+  soundSliders.set(shown(audio.volume));
+}
+const toggleSound = () => setVolume(toggled(audio.volume));
 
 function spawnAhead(role) {
   const p = sim.player;
@@ -1158,7 +1182,7 @@ const DEBUG_COMMANDS = {
 
 const bay = createBay(document.getElementById('landing-bay'), {
   onRepair: repairInBay, onRearm: rearmInBay, onLoadout: openBayLoadout, onSwap: swapInBay,
-  onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onFetch: fetchInBay, onLaunch: launchFromBay,
+  onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onMend: mendInBay, onFetch: fetchInBay, onLaunch: launchFromBay,
 });
 
 const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp });
@@ -1190,7 +1214,7 @@ const screens = createScreens(document.getElementById('screen'), {
   },
   onBindings(bindings) {
     storage.set('bindings', bindings);
-    soundToggle.set(audio.muted); // they name the sound key
+    showVolume(); // the button names the sound key
   },
 });
 
@@ -1281,8 +1305,12 @@ function openLoadout() {
 }
 screens.setQuality(gfx.quality);
 screens.setFrameRate(frameRate);
-const soundToggle = createSoundToggle([...document.querySelectorAll('.sound-toggle')], () => setMuted(!audio.muted));
-soundToggle.set(audio.muted);
+const soundToggle = createSoundToggle(document.getElementById('btn-sound'), toggleSound);
+const soundSliders = createSoundSliders(document.getElementById('volume'), (which, to) => {
+  setVolume(moved(audio.volume, which, to));
+  audio.sample(which);
+});
+showVolume();
 
 const panel = createTuningPanel(document.getElementById('tuning'), {
   tuning,
@@ -1330,7 +1358,7 @@ window.addEventListener('keydown', (e) => {
     if (mode === 'tuning') play();
     else openTuning();
   } else if (action === 'sound') {
-    setMuted(!audio.muted);
+    toggleSound();
   } else if (debug) {
     const [command, arg] = debug;
     DEBUG_COMMANDS[command](arg);
@@ -1348,6 +1376,7 @@ window.addEventListener('blur', () => {
 window.addEventListener('focus', () => setWatched(true));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause();
+  audio.setHidden(document.hidden); // the route's screen plays on through a pause: its sound does not
 });
 // Closing or leaving the page mid-run banks it, as End run does.
 window.addEventListener('pagehide', finishRun);

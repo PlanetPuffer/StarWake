@@ -10,6 +10,7 @@
 //   --ratio N           the device pixel ratio (default 2)        --size WxH           the window (default 1728x1000)
 //   --html a=x.html,b=y.html   compare builds (each a dist/starwake.html) instead of this checkout's; one from before the
 //                       setting ignores --limit
+//   --sound             with the sound on (`page` has its thread), to a speaker that is only a timer
 //
 // Each reading is the least of the rounds, the watts their middle one (what else runs sets the chip's clock, up or down),
 // and the load is the machine's highest one-minute average beside them: past the number of cores, trust the frames before
@@ -88,7 +89,7 @@ const SCREENS = {
 };
 
 function options(argv) {
-  const o = { scenes: ['space', 'battle', 'city', 'route', 'paused', 'title', 'shop', 'encounters'], quality: ['high'], limit: ['60'], hz: 120, rounds: 3, seconds: 4, ratio: 2, size: [1728, 1000], html: null };
+  const o = { scenes: ['space', 'battle', 'city', 'route', 'paused', 'title', 'shop', 'encounters'], quality: ['high'], limit: ['60'], hz: 120, rounds: 3, seconds: 4, ratio: 2, size: [1728, 1000], html: null, sound: false };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--list') { console.log(Object.keys(SCREENS).join('\n')); process.exit(0); }
@@ -100,6 +101,7 @@ function options(argv) {
     else if (flag === '--seconds') o.seconds = Number(value());
     else if (flag === '--ratio') o.ratio = Number(value());
     else if (flag === '--size') o.size = value().split('x').map(Number);
+    else if (flag === '--sound') o.sound = true;
     else if (flag === '--html') o.html = value().split(',').map((s) => s.split('='));
     else throw new Error(`unknown option ${flag}`);
   }
@@ -135,9 +137,9 @@ let watts; // the built reader; null: it would not build
 /** One screen of the build in `file`, `{ frames, asked, gpu, watts, main, page, chrome }` a second, in a browser of its own. */
 async function read(file, name, quality, limit, o) {
   const screen = SCREENS[name];
-  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: chromeArgs({ gpu: true }) });
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: [...chromeArgs({ gpu: true }), ...(o.sound ? ['--disable-audio-output'] : [])] });
   try {
-    const saved = { ...screen.saved, frameRate: limit };
+    const saved = { ...screen.saved, frameRate: limit, ...(o.sound && { volume: { music: 1, effects: 1, off: false }, muted: false }) }; // `muted`: a build from before the two volumes
     const scripts = [DISPLAY(o.hz), COUNT, `for (const [k, v] of Object.entries(${JSON.stringify(saved)})) localStorage.setItem('starwake:' + k, JSON.stringify(v));`];
     const tab = await openPage(browser, file, { ...o, scripts });
     await screen.open(tab);

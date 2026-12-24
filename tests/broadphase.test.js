@@ -40,6 +40,29 @@ test('shots meet the foes a chunked list holds exactly as testing every one does
   }
 });
 
+test('a shot aimed at a ship, or just past its edge, meets what testing every ship finds, however long it is and however its foes are scaled', () => {
+  const rng = createRng(13).fork('grazes');
+  let met = 0, missed = 0;
+  for (let round = 0; round < 60; round++) {
+    const ships = Array.from({ length: 30 }, () => ({ alive: true, radius: rng.range(3, 18), hull: null, flight: { position: point(rng, 200) } }));
+    const foes = { before: [], ships, chunks: shotChunks(ships), takes: ships.map(() => true), after: [] };
+    for (let k = 0; k < 100; k++) {
+      const pad = rng.range(0, 3), scale = rng.pick([0.9, 1, 1.6, 2.5]), aim = rng.pick(ships), reach = aim.radius * scale + pad;
+      const along = point(rng, 1).normalize(), side = point(rng, 1).cross(along).normalize();
+      // A shot whose nearest point to its ship is just within or just past reach of it, anywhere along it; or one that has not moved.
+      const near = side.multiplyScalar(reach * rng.pick([0, 0.6, 0.98, 0.9999, 1.0001, 1.02])).add(aim.flight.position), long = rng.pick([0, 5, 40, 400]), t = rng.next();
+      const p0 = near.clone().addScaledVector(along, -long * t), p1 = near.clone().addScaledVector(along, long * (1 - t));
+      const found = [];
+      eachMet(foes, p0, p1, pad, scale, (ship, at) => { found.push([ship, at]); });
+      const all = ships.map((s) => [s, shipHit(s, p0, p1, pad, scale)]).filter(([, at]) => at !== null);
+      assert.deepEqual(found, all);
+      if (all.some(([s]) => s === aim)) met++;
+      else missed++;
+    }
+  }
+  assert.ok(met > 2000 && missed > 1000, `${met} met the ship they were aimed at, ${missed} passed it`);
+});
+
 test(`a hull's clusters (no more than ${CLUSTER_MOST} solids each) hold every solid once, and a path meets the hull where testing every solid finds`, () => {
   const rng = createRng(12).fork('clusters');
   for (const plan of [MERIDIAN, BASTION]) {

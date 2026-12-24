@@ -52,6 +52,7 @@ import { createRadar } from './radar.js';
 import { setAttr, setHidden, setText } from './write.js';
 import { markOf, sidesPresent } from './sidemarks.js';
 import { approachOf } from '../sim/landing.js';
+import { repairName } from '../sim/battlerepairs.js';
 import { ENGINE, TRAIL_TIME, jobOf, raidMarks, sectionOf, sectionWord, stepsOf } from '../sim/capitalraid.js';
 import { nextPart } from '../sim/battlenext.js';
 import { inLane } from '../sim/broadside.js';
@@ -1217,7 +1218,7 @@ export function bossTags(bar) {
  * A fleet battle's two hull bars (see the sim's battleStatus), or null with none: `ours` and `theirs`, each its
  * capital's name (its side's and its design's), its `hull` share, its `state`: its hull's percent (never 0% while
  * the bar stands), CRIPPLED, its exposed core's seconds left, or BREAKING UP, its `guns`' strength (times their base,
- * see battle.js gunScale) and how many of its parts are `standing`.
+ * see battle.js gunScale), how many of its parts are `standing`, and the `repair` its crews are at ('' with none).
  */
 export function battleBars(sim, s = sim.battleStatus?.()) {
   if (!s) return null;
@@ -1225,7 +1226,7 @@ export function battleBars(sim, s = sim.battleStatus?.()) {
     const state = c.breaking ? 'BREAKING UP'
       : c.core !== null ? `CORE EXPOSED · ${Math.ceil(c.core)}s`
         : `${c.crippled ? 'CRIPPLED · ' : ''}${Math.max(c.hp > 0 ? 1 : 0, Math.round((100 * c.hp) / c.max))}%`;
-    return { name: `${(SIDES[c.side]?.short ?? c.side).toUpperCase()} ${CAPITAL_NAMES[c.design] ?? c.design.toUpperCase()}`, hull: c.hp / c.max, state, broadside: c.broadside, standing: c.standing };
+    return { name: `${(SIDES[c.side]?.short ?? c.side).toUpperCase()} ${CAPITAL_NAMES[c.design] ?? c.design.toUpperCase()}`, hull: c.hp / c.max, state, broadside: c.broadside, standing: c.standing, repair: c.repair ? `REPAIR · ${repairName(c.repair).toUpperCase()} ${Math.ceil(c.repair.left)} S` : '' };
   };
   return { ours: bar(s.ours), theirs: bar(s.theirs) };
 }
@@ -1709,7 +1710,7 @@ export function createHud(root) {
     const track = el('div', 'battle-track', box);
     const fill = el('div', 'battle-hull', track);
     const mark = el('div', 'duel-break', track); // where a duel's side breaks
-    return { box, name, state, fill, mark, who: el('div', 'duel-who', box), broadside: el('div', 'battle-broadside', box), count: broadsideCounter(), standing: 0 };
+    return { box, name, state, fill, mark, who: el('div', 'duel-who', box), broadside: el('div', 'battle-broadside', box), repair: el('div', 'battle-repair', box), count: broadsideCounter(), standing: 0 };
   };
   const battleOurs = battleSide('ours'), battleTheirs = battleSide('theirs');
   let next = null; // the part a fleet battle marks NEXT (see battlenext.js)
@@ -2166,6 +2167,7 @@ export function createHud(root) {
             if (side.at !== at) side.mark.style.left = `${(100 * (side.at = at)).toFixed(1)}%`;
             setHidden(side.mark, b.mark === 0); // a side of four or fewer fights till nobody is left: no point to mark
             setText(side.broadside, '');
+            setText(side.repair, '');
             const key = b.pilots.map((q) => `${q.name} ${q.state}`).join();
             if (side.shown === key) continue; // rebuilt only as someone leaves
             side.shown = key;
@@ -2175,6 +2177,7 @@ export function createHud(root) {
           }
           if (side.count.step(b.broadside, dt)) restart(side.broadside, 'changed'); // a part's fall, felt in the broadsides
           setText(side.broadside, side.count.text);
+          setText(side.repair, b.repair);
           if (b.standing < side.standing) restart(side.box, 'hit'); // a part of its own gone
           side.standing = b.standing;
         }

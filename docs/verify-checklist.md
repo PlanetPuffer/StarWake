@@ -1363,6 +1363,19 @@ its states.
 - [ ] Their smoke: does it ever hide a ship you are after? On Low, are the shorter trails enough?
 - [ ] A long battle on your Mac: no hotter than before?
 
+## Repairs to your capital in a fleet battle (battle-repairs)
+
+`npm run shot -- capital-repair --gpu --sheet` shows it staged. Seen as stills, not flown by hand or heard.
+
+- [ ] Land in a battle after your capital has lost something: do you see the repair, and know what it does, without help?
+- [ ] `0` to buy and `-` for the next: do your fingers find them?
+- [ ] The repair put forward: the one you would have picked, most times?
+- [ ] After you launch, `REPAIR · FORE SHIELD 18 S` under your bar: enough to know it goes on, and easy to read?
+- [ ] Fly past the part: the crew, the welding and the damped fire; a bay's lights stuttering. Do you see them in a fight?
+- [ ] `OUR FORE SHIELD REPAIRED`, and `REPAIR LOST · … CREDITS BACK`: both seen, and clear?
+- [ ] The repair sound as it is bought and as it is done.
+- [ ] Is it worth its price to you? It should be very little for a lot.
+
 ## A smoother jump between sectors (smooth-jump)
 
 `npm run shot -- jump --gpu` steps through it. Seen as stills and measured in headless Chrome; the motion was not felt.
@@ -1376,3 +1389,14 @@ its states.
 - [ ] With wingmen: do they drop in beside you as you do?
 - [ ] With "reduce motion" on in the system's settings: a plain dark fade, nothing rushing?
 - [ ] On a slower machine and on Low: still smooth?
+
+## The sound's mix (sound-mix)
+
+The owner has heard the recordings of a dogfight and a fleet battle ("good to go in"); not yet flown with it.
+
+- [ ] Headphones, a dogfight: do you turn towards a shot by ear alone? Is anything too far to one side?
+- [ ] A fleet battle: is it clearer, or has it gone thin? Do you still feel in the middle of it?
+- [ ] A missile on you, a boss's tell, a capital arriving, a boss breaking up: does the rest stepping back help, or do you hear it pump?
+- [ ] The two volumes on the pause screen (`Esc`): found at once? Does moving one tell you enough about how loud it now is?
+- [ ] Any one sound too loud or lost beside the others: its number is in `src/audio/sheet.js`.
+- [ ] Safari and Firefox: is there sound, does it stop on a hidden tab, and come back?

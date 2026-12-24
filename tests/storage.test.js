@@ -5,8 +5,8 @@ import { createStorage } from '../src/platform/storage.js';
 test('a backing store that throws falls back to defaults without throwing', () => {
   const broken = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
   const s = createStorage('sw', broken);
-  assert.equal(s.get('muted', false), false);
-  assert.doesNotThrow(() => s.set('muted', true));
+  assert.equal(s.get('quality', 'high'), 'high');
+  assert.doesNotThrow(() => s.set('quality', 'low'));
 });
 
 test('no backing store at all behaves the same', () => {

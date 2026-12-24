@@ -9,6 +9,7 @@
 // So a breach adds no draw. Show only: it reads the sim and never writes to it.
 import * as THREE from 'three';
 import { hullGap } from '../sim/boss.js';
+import { works } from '../sim/capitalraid.js';
 
 /** This many breaches burn at once: where the last parts broke… */
 export const BURNING = 5;
@@ -18,6 +19,8 @@ export const SLOTS = BURNING + 1;
 export const CATCH = 0.8, BURN_OUT = 2;
 /** Its crew comes out this long after it opens, and are all there in a moment more. */
 export const CREW_AFTER = 7, CREW_IN = 1.5;
+/** The fire at a part its crews have been set to repair is down to this much of itself. */
+export const DAMPED = 0.35;
 /** So many to a crew, standing this far from the middle of the breach. */
 export const CREW = 3;
 const CREW_OUT = 19;
@@ -193,7 +196,8 @@ const sectionOf = (p) => p.mount.section ?? p.mount.shields ?? null;
 
 /**
  * The breaches of `cap`, drawn from `uniforms` (see breachUniforms). `step(time, dt, crews)` each frame (sim time; with
- * `crews` false those at work leave) opens one where each part has broken since and puts out one whose part is
+ * `crews` false those at work leave, but for the crew of a part under repair, sent out at once whatever the ship's state,
+ * its fire damped) opens one where each part has broken since and puts out one whose part is
  * repaired; `tear(z, near)` drops those off the spine within `near` of `z` (a ring torn loose). The last BURNING burn;
  * the oldest makes room, but the last one burning in a fallen section stays while another can go, so a dead section
  * always shows a fire.
@@ -263,20 +267,22 @@ export function createBreaches(cap, uniforms) {
       if (!parts.length) return;
       for (let i = 0; i < parts.length; i++) {
         if (parts[i].regrownAs) parts[i] = parts[i].regrownAs; // a Hive-ark's sac grown back in its place
-        const part = parts[i], dead = part.alive ? 0 : 1;
+        const part = parts[i], dead = works(part) ? 0 : 1;
+        if (part.mending && part.alive && !slots.some((s) => s.on && s.part === i)) open(i, time);
         if (dead === down[i] || part.growing) continue; // a Hive-ark's sac that may grow back leaves its root to be seen, no fire
         down[i] = dead;
         if (!part.mount) continue;
-        if (dead) open(i, time);
-        else for (const s of slots) if (s.part === i) s.on = false; // repaired
+        if (dead && !part.mending) open(i, time);
+        else if (!dead) for (const s of slots) if (s.part === i) s.on = false; // repaired
       }
       let burning = 0;
       for (let k = 0; k < SLOTS; k++) {
-        const s = slots[k];
-        s.heat = s.on ? Math.min(1, s.heat + dt / CATCH) : Math.max(0, s.heat - dt / BURN_OUT);
+        const s = slots[k], mending = s.on && parts[s.part].alive && parts[s.part].mending, most = mending ? DAMPED : 1;
+        if (mending) s.at = Math.min(s.at, time - CREW_AFTER);
+        s.heat = s.on && s.heat < most ? Math.min(most, s.heat + dt / CATCH) : Math.max(s.on ? most : 0, s.heat - dt / BURN_OUT);
         uniforms.uBreach.value[k].w = s.heat;
         if (s.heat > 0) burning++;
-        const out = crews && s.on ? Math.min(1, Math.max(0, (time - s.at - CREW_AFTER) / CREW_IN)) : 0;
+        const out = (crews || mending) && s.on ? Math.min(1, Math.max(0, (time - s.at - CREW_AFTER) / CREW_IN)) : 0;
         for (let c = 0; c < CREW; c++) uniforms.uCrew.value[k * CREW + c].w = s.ground[c] ? out : 0;
       }
       uniforms.uBurning.value = burning;

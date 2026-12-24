@@ -218,11 +218,10 @@ to #254, #256, #259, #261, #263.
 
 | Build | What |
 |---|---|
-| `war-spectacle` (#363) | Fleet war build 6: broadside lanes and burning wrecks: built, a PR to merge |
-| `battle-repairs` | Fleet war build 5: paying for repairs in a battle |
+| `battle-repairs` (#372) | Fleet war build 5: paying for repairs in a battle: built, a PR to merge |
 | `hunting-mines` | Mines wake and chase, yours and everyone's. *(Owner: "agreed on the mines. Much better. Ensure the bosses or anything that uses the mines get the same upgrade")* |
 | `smooth-jump` | A smooth jump from one sector to the next *(Owner: "the transition doesn't feel very smooth")* |
-| Sound and music, PR 1 of 6 | Spec `2026-12-23-sound-design.md`. *(Owner, having listened: "yes I like the music")*; built with the picks (a style for each side's bosses, the march, take A of the rest, two sliders), and the owner listens before each PR merges |
+| Sound and music, PR 1 of 6 (the mix) | Built in PR #368; the owner listened: "New sound good to go in". Spec `2026-12-23-sound-design.md`. *(Owner, having listened: "yes I like the music")*; built with the picks (a style for each side's bosses, the march, take A of the rest, two sliders), and the owner listens before each PR merges |
 
 **Approved, to build next**: the capital ship tab, spec `2026-12-23-capital-tab-design.md`, four PRs, the first after fleet war builds 5 and 6.
 *(Owner: layout A, 60,000 credits, the second improvements after a war won, a run that ends beside your ship breaks a part, your old ship
@@ -242,7 +241,7 @@ Compact's guns measures it first), #344 (the Brood PRs 2 and 3: the Brood is com
 #337 (the Ironclad), #335 (the scatter gun), #329 (the penetration missile), #324 (fleet war build 4, the enemy squadron) and
 #345 (hangar command PR 2, sending ships), #347 (Hive-ark PR 2, the Bloom pilot's own capital, landing in its maw), #348 (fed
 creatures hit harder), #349 (the finishers in the fleet battle), #351 (the Shepherd's perks), #346 (Bloom incursions), #354 (a
-Bloom pilot defends their own ground) and #355 (hangar command PR 3, named pilots for hire and the rescue shuttle; it also
+Bloom pilot defends their own ground), #359 (Regrow in the Hive-ark's maw), #363 (fleet war build 6, broadside lanes and wrecks) and #355 (hangar command PR 3, named pilots for hire and the rescue shuttle; it also
 cures an elite bought mid-wave, 1.52 of attrition's 1.5 since #345).
 
 **Decided on 2026-12-23** (the owner: "Yes merge all. Do public so you have automatic testing (we can also make it private
@@ -275,15 +274,15 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 5. *(Rival flights are built, PRs 1 to 3; the squadron duel, #299.)*
 6. Living capitals: PRs 1, 3 and 4 are built (#282, #283, #306, #322; the Bastion's doors, design §5.4, built in PR #326). PR 2, guns that turn,
    is built in PR #340. *(Engine flames are built, #274.)*
-7. Fleet war builds 1 to 4 (all built, #297, #302, #311 and #324; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
-   let me know the results"; build 4 is built, #324, its win rates below), and build 6, the spectacle (`war-spectacle`); build 5 is left; **then the owner plays**.
+7. Fleet war builds 1 to 6 (all built, #297, #302, #311, #324, #372 and #363; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
+   let me know the results"; build 4 is built, #324, its win rates below); **then the owner plays**.
 8. Hangar command *(complete: PRs 1 to 3, #318, #345 and PR #355)*; the radio's PR 6 (built, #316: the radio is complete); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships (the Shepherd is built, #330).
 
-**Left: 1 PR** (counted 2026-12-23, with #359 in and `war-spectacle` to land): fleet war build 5.
+**Left: 1 PR** (counted 2026-12-23): fleet war build 5, `battle-repairs` (#372), built and to land.
 After that the approved
 backlog is empty: new work needs a spec first. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
 four rosters together: 75 to 76%); the maelstrom, near unwinnable for a pilot who dodges half its fire.
@@ -312,7 +311,7 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   unchanged. Maxed, in sector 12, it takes less than that floor lets it: 0.847 of the floor for the Compact, 0.902 for the
   Hegemony (the cloak module it replaces: 0.797 and 0.849, which the model had never counted). The dark alone could not
   mend it: the Compact's is at 0.984 with no dark at all. Fire rate 1.15 to 0.97 would have held every band for both.
-- *The brood shop (`2026-12-23-brood-shop-design.md`)*: decided, "Sure sell only regrow", and built in PR #359, not merged: the maw sells
+- *The brood shop (`2026-12-23-brood-shop-design.md`)*: decided, "Sure sell only regrow", and built in PR #359: the maw sells
   Regrow, 300 base; the skimmers and the elder are dropped. Found while measuring it: with the Hegemony attacking your home, one
   creature of a small brood lost early and not bought back already takes attrition to 110% of its ceiling in the model (a refill
   lowers it). Accept it, as a fall is meant to hurt (the pick), or size those waves for a brood that loses one.
