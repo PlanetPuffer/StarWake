@@ -142,7 +142,7 @@ const FINISH = {
   creature: { finish: 'flesh', glare: 0.4 },
   crystal: { finish: 'clean', glare: 0.55 },
 };
-/** The finishes a rimmed hull can wear (a wingman's worn paint, and every enemy faction's): the view keeps a rimmed hull of each ready. */
+/** The finishes a rimmed hull can wear (the worn paint of your station and freighters, and every enemy faction's): the view keeps a rimmed hull of each ready. */
 export const RIMMED_FINISHES = Object.freeze([...new Set([WORN_FINISH.finish, ...Object.values(FINISH).map((v) => v.finish)])]);
 
 /** The enemy types' light colours, grouped by what the type does: its name and that, for the Encounters tab. */
