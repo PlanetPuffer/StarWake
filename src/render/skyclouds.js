@@ -26,6 +26,9 @@ export const CLOUDS = Object.freeze({
   city: { kind: 'bank', count: 36, foot: [470, 640], wide: [900, 1600], tall: 0.34, deep: 0.66, opacity: 0.95, high: 0.3 },
   alien: { kind: 'veil', count: 26, foot: [380, 620], wide: [900, 1700], tall: 0.46, deep: 0.5, opacity: 1, high: 0.3 },
 });
+const ORDER = -2; // when they are drawn: over the sea and the far war, under all smoke (-1, see effects.js) and what else is see-through, which is nearly always nearer
+/** The render order of what stands on `terrain`'s ground, lower than its clouds and see-through, for a camera `up`: over their feet no cloud is behind it, under them none is before it. */
+export const standingOrder = (terrain, up) => (up > terrain.mean + CLOUDS[terrain.plan.biome].foot[0] ? ORDER - 0.5 : 0);
 /** The share of its clouds Low quality draws. */
 export const LOW_SHARE = 0.5;
 
@@ -162,7 +165,7 @@ export function createSkyClouds(terrain, sheet, sky) {
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: u, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }));
   mesh.name = 'sky clouds';
   mesh.frustumCulled = false; // it is all round the camera
-  mesh.renderOrder = -2; // over the sea and the far war, under all smoke (-1, see effects.js) and what else is see-through, which is nearly always nearer
+  mesh.renderOrder = ORDER;
   const wrap = (v) => v - 2 * REACH * Math.floor((v + REACH) / (2 * REACH));
 
   return {

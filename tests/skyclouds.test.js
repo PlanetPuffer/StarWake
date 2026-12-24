@@ -15,6 +15,7 @@ const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t,
 const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const { createSurfaceWorld } = await import('../src/render/surface.js');
+const { createHazards } = await import('../src/render/hazards.js');
 
 const sky = () => ({ uSun: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() } });
 const cloudsOver = (biome, seed = 3) => { const terrain = createTerrain(planSurface(seed, biome)); return { terrain, clouds: createSkyClouds(terrain, null, sky()) }; };
@@ -153,6 +154,21 @@ test('the clouds are drawn over the sea and under all smoke, and what was baked 
   t.mock.method(THREE.WebGLRenderTarget.prototype, 'dispose', () => { freed++; }); // the sheet and the high cloud's map
   world.dispose();
   assert.deepEqual([baked.size, freed], [0, 4]);
+});
+
+test('seen from over the clouds, a waterspout and a vent\'s fire under one are drawn before it; from below, after it', () => {
+  for (const biome of ['ocean', 'lava']) {
+    const sim = inSector(biome), { world, root, named } = worldOf(sim), old = new Set(root.children), hazards = createHazards(sim, root, new THREE.Scene());
+    hazards.update(0, 0, eyeAt(0, sim.terrain.mean + 100, 0), 'high');
+    const standing = root.children.filter((o) => !old.has(o) && o.material?.transparent && o.position.lengthSq() > 0);
+    assert.ok(standing.length > 0, biome);
+    for (const [up, before] of [[800, true], [100, false]]) {
+      hazards.update(0, 1, eyeAt(0, sim.terrain.mean + up, 0), 'high');
+      for (const o of standing) assert.equal(o.renderOrder < named('sky clouds').renderOrder, before, `${biome}, from ${up} up`);
+    }
+    hazards.dispose();
+    world.dispose();
+  }
 });
 
 test('the sim cannot tell: a planet flown with its clouds and its war drawn runs as one without', () => {
