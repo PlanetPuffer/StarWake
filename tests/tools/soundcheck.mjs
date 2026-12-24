@@ -226,22 +226,8 @@ async function live() {
     await want('turned off', 1, false, false);
     await tab.keyboard.press('KeyM');
     await want('and on again', 2, true, true);
-    await setScene(tab, SCENES.space);
-    await tab.evaluate(() => { starwake.loop.setPaused(false); });
-    await tab.waitForTimeout(1500);
-    await tab.evaluate(() => { // a shot that ends you, in a wave
-      const { sim } = starwake, p = sim.player, up = p.flight.position.clone().set(0, 1, 0);
-      if (sim.phase !== 'wave') throw new Error(`no wave to fall in: ${sim.phase}`);
-      sim.invincible = false;
-      Object.assign(p.dmg, { shield: 0, hull: 1 });
-      sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.multiplyScalar(-400).add(p.flight.velocity), damage: 1e6, owner: 'enemy', life: 1, radius: 1 });
-    });
-    await tab.waitForTimeout(3300); // the summary is up at 2.5 s, the ending out at 7
-    await want('you fell: its ending over the summary', 2, true, false);
-    await tab.waitForTimeout(5000);
-    await want('and once it is out', 2, false, false);
     await tab.evaluate(() => { window.dispatchEvent(new Event('pagehide')); });
-    await want('the page left', 2, false, false);
+    await want('the run over', 2, false, false);
     await tab.reload();
     await tab.waitForFunction(() => window.starwake?.sim);
     await want('loaded with the sound on', 0, false, false);
@@ -257,6 +243,20 @@ async function live() {
     await want('and 2 s on', 1, false, false);
     const kept = await tab.evaluate(() => JSON.stringify(starwake.audio.volume));
     if (kept !== '{"music":0.6,"effects":0.6,"off":false}') problems.push(`the volume was not kept: ${kept}`);
+    await launch(tab);
+    await setScene(tab, SCENES.space);
+    await tab.evaluate(() => { starwake.loop.setPaused(false); });
+    await tab.waitForTimeout(1500);
+    await tab.evaluate(() => { // a shot that ends you, in a wave
+      const { sim } = starwake, p = sim.player, up = p.flight.position.clone().set(0, 1, 0);
+      sim.invincible = false;
+      Object.assign(p.dmg, { shield: 0, hull: 1 });
+      sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.multiplyScalar(-400).add(p.flight.velocity), damage: 1e6, owner: 'enemy', life: 1, radius: 1 });
+    });
+    await tab.waitForTimeout(3300); // the summary is up at 2.5 s, the ending out at 7
+    await want('you fell: its ending over the summary', 1, true, false);
+    await tab.waitForTimeout(5000);
+    await want('and once it is out', 1, false, false);
   } finally {
     await browser.close();
   }

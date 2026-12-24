@@ -12,4 +12,4 @@ Spec: `docs/superpowers/specs/2026-12-23-sound-design.md` §3, "Decided", row 5 
 - [x] The page plays the game's band and score; its own keep only what PR 6 brings and the take not chosen.
 - [x] Catalogue names, `soundcheck` rows, the reasons in `silent.js`, spec, changelog, checklist.
 - [x] Measure: loudness beside the page's samples, every hand-over for gaps and clicks, the budget, `--live`.
-- [ ] Two films; review; the suite on GitHub.
+- [x] Two films; review; the suite on GitHub.

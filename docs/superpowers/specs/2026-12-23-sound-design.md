@@ -399,7 +399,7 @@ what PR 6 builds and the tide.
 - **Every note is unplugged once it is over.** Left to be collected, they cost the audio thread twice as much after four minutes;
   now a minute of the march costs the same whenever it comes, 27 ms a second.
 - `--budget`: 1.8 yardsticks for the turning point of a battle with every sound in it (the most allowed is 3.5; it was 1.3), 3 ms
-  a second of the main thread. `--live`: asleep everywhere it was. Nothing in `src/sim/` changed.
+  a second of the main thread. `--live`: asleep everywhere it was, and once a lost run's ending is out. Nothing in `src/sim/` changed.
 
 **Not**: heard by anyone; Safari, Firefox or Edge; heat on a Mac; a real six-minute battle. `soundrecord.mjs --film` shows a boss's
 and a battle's stages in 72 s each, their hulls set by the tool.
