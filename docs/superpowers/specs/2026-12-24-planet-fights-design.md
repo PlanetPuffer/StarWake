@@ -359,3 +359,34 @@ The desert and the ocean, whose four new landmarks are the ones drawn for the ow
 | Needles | 7.0 / 6.0 | 1.5 / 1.4 |
 
 The limit is 12. Each is one draw (the needles two) of 3,500 to 18,000 triangles. Loading a planet takes about a second on a desert and 0.4 on an ocean, as before; with the ring, the walker or the needles, 50 to 140 ms more than the same planet with its old landmark (once 250, the first ring), the warship none that could be told. Since then the needles' solids were made denser, which adds about 20 more there (timed outside the game). That time is one pause as the ground appears. No heat run was made.
+
+## Built: step 10, the second landmarks (rocky, ice and lava)
+
+Rock, ice and lava now draw one of three evenly, as the desert and the ocean do, each with the two the table above plans for it. **Left for the next PR:** city (the bowl, the split tower) and alien (the empty shell, the stalk of bells).
+
+`src/gen/relicsland.js` says where the six stand and what they are solid with, `src/gen/shipkit/relicsland.js` draws them; what both this and `relics.js` lay solids with moved to `src/gen/relickit.js`. `world.js` did not change. A planet that keeps its old landmark has it exactly where it was. `npm run shot -- landmarks --gpu` shows them (`KINDS=dish,dam` for some). None of the six was drawn for the owner before; these are the rulings:
+
+- **The listening dish** (rock) is 220 across and lies as its hillside does, between 20 and 45 degrees; where the hill falls away under its low rim it stands on piers. Three masts hold its receiver over it, and four of its panels are gone. It is not sunk into the hill: raising it until no rock shows in the bowl leaves a gap under it, which the piers fill, and it needs no hole cut in the ground. 107 to 228 high, by its hill.
+- **The digging wheel** (rock) is 206 high and 350 long: three tracks each lying as the ground does, a house, a mast, and a boom that comes down until the wheel's buckets are in the ground. You can fly between the spokes and under the boom.
+- **The frozen ship** (ice) is a freighter 335 long, heeled a little, the ice at her deck and slabs of it heaped along her sides. The ice has deep cracks, and where one runs up to her or under her it shows her side, usually along 2 or 3 parts in 100 of her length; she takes the spot with the fewest. Snow lies on her decks, her house and her hatches.
+- **The drill tower** (ice) stands on six stilts, its pipe still down the hole, 234 to 245 high. You can fly under its deck.
+- **The foundry** (lava) is three towers in the lava, one broken off short, 211 high. The chain bridge hangs between the two whole ones, and three of its twelve lengths have lost their deck.
+- **The dam** (lava) is a curved wall 130 high with a gate between two towers, 172 to their tops. The gate has gone, and the lava comes over the sill and down the wall. Behind the wall it is a crust with fire in its cracks, 110 high and sloping back to the ground. A lava lake lies level, so the lava held back is part of the landmark, solid like the rest: it hurts as a wall does, not as lava does.
+- **Colours** are worn and dull as before, nothing on them is lit but the lava, and their shaded sides keep their detail.
+- **Solids** hold the distances of the first four: nothing drawn more than 4 units outside them, nothing solid more than 8 from what is drawn. A helper that dropped solids just under the ground is gone: at the brink of a crack in the ice it dropped some that could be reached.
+- **Ruins:** the digging wheel is wide, and the ruins keep clear of a landmark. Of 42 rocky surfaces that should have ruins, 39 have them from sector 6, where 40 had. The test's floor is 95 in 100 over the four planets that have any.
+
+**Placing them.** The spots for a landmark are now compared by their ground first and the solids laid only where it comes to stand. The needles took 60 ms to place and take 8 or less, in the same places. The new ones take 1 to 6 as a rule, the dish 40 on the worst of a hundred planets: it has to look for a hill.
+
+**Frame cost**, M2 Pro, 1728 by 1000 at double density, close by each, best of 5 with and without it, other builds running, so read the differences only:
+
+| | High, without / with | Low, without / with |
+|---|---|---|
+| Dish | 6.7 / 6.3 | 1.5 / 1.7 |
+| Digging wheel | 6.5 / 6.5 | 1.4 / 1.7 |
+| Frozen ship | 6.1 / 6.1 | 1.4 / 1.5 |
+| Drill tower | 6.0 / 5.9 | 1.3 / 1.3 |
+| Foundry | 6.3 / 6.2 | 1.4 / 1.4 |
+| Dam | 5.8 / 5.9 | 1.3 / 1.4 |
+
+The limit is 12. Each is one draw (the dam two). Landing, timed by `tests/tools/planetload.mjs` on twelve planets of each kind on a busy machine: by landmark, the new ones' medians ran from 55 ms less than the old one's to 33 more, the most on any planet 77 more. Planets whose landmark had not changed moved by as much (80), so no difference can be told. An ocean with the needles landed about 100 ms sooner. No heat run was made.
