@@ -166,7 +166,7 @@ export const WEAPON_SOUNDS = Object.freeze({
   stolenShot: { bus: 'yours', takes: 1, dur: (heavy) => (heavy ? 0.26 : 0.1), play(k, t, out, heavy) {
     if (heavy) k.tone('thump', 118, 44, t, 0.24, 0.3, out);
     k.burst(t, heavy ? 0.14 : 0.07, 0.2, 'bandpass', heavy ? 760 : 1250, heavy ? 260 : 560, out, { q: 1.5, a: 0.004 });
-    k.tone('triangle', heavy ? 210 : 420, heavy ? 110 : 230, t, heavy ? 0.12 : 0.06, 0.07, out);
+    k.tone('sine', heavy ? 210 : 420, heavy ? 110 : 230, t, heavy ? 0.12 : 0.06, 0.07, out);
   } },
 });
 
