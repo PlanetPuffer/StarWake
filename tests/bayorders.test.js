@@ -10,6 +10,7 @@ import { FLEET_OUT } from '../src/sim/fleetjobs.js';
 import { inSquad } from '../src/sim/pairs.js';
 import { createBoard, messageFor } from '../src/ui/messages.js';
 import { DT, controls, run } from './simkit.js';
+import { endRun } from '../src/sim/run.js';
 import { capitalsOf, fly } from './battlekit.js';
 import { bank, battle, bombed, bought, boughtShips, calm, land, send, squadron, status, typed, unshield } from './baykit.js';
 
@@ -34,6 +35,18 @@ test('two fighters lift off from the bay you stand in: 2 s after the press, then
     assert.equal(w.dmg.hull, w.dmg.hullMax, 'nothing scraped on the way out');
     assert.ok(!w.kit, 'a plain wingman');
   }
+});
+
+test('what is still inside as the run ends is paid back, by the ship', () => {
+  const sim = squadron({ wing: 1 }), [r, progress] = bank(sim);
+  land(sim);
+  const unsold = endRun(r, sim, progress).progress.credits, price = orderPrice(sim, 'fighters');
+  const sold = orderAboard(r, sim, progress, 'fighters', 'with');
+  assert.ok(sold.ok);
+  assert.equal(endRun(sold.run, sim, progress).progress.credits, unsold);
+  calm(sim, LIFT_AFTER + 0.1);
+  assert.equal(bought(sim).length, 1);
+  assert.equal(endRun(sold.run, sim, progress).progress.credits, unsold - Math.floor(price / 2), 'one is out');
 });
 
 test('the elite is one wingman with a full kit, from Corporal', () => {

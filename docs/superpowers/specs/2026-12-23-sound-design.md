@@ -1,12 +1,12 @@
 # Sound and music worth a war
 
 Designed 2026-12-23. *(Owner)*: "Let's design better sounds and music, for boss battles, fleet battles. Upgrades. sounds for
-when ships phase in, etc. Better sounds for diff weapons?" *(Proposal)*: awaits approval with this spec; *(Ruling)*: a
-detail settled here.
+when ships phase in, etc. Better sounds for diff weapons?" *(Proposal)*: approved with this spec
+on 2026-12-23 (see the end); *(Ruling)*: a detail settled here.
 
 **Listen first**: open `docs/mockups/sound/sound.html` in a browser. Every sound has **Now** (today's game code) beside
 **Proposed**, with takes A, B, C where there is a real choice. It starts quiet; Esc stops it.
-**Nobody has listened to any of it.** It was made and checked by measuring and by looking at spectrograms, which find a
+**It has been heard only as recordings on a phone.** It was made and checked by measuring and by looking at spectrograms, which find a
 click, a clipped peak or a sound drowned by its neighbour, but not an ugly one. Your ears decide.
 
 Read as *(correct these if wrong)*: **"upgrades"** is the sound of buying, fitting and levelling in the dock and the bay, and
@@ -199,11 +199,13 @@ Measured on the page, in Chrome: every sound, take and side, 24 s of every stage
 carries DC; all 271 buttons were pressed live and heard by the tool, and Stop stops. **Not**: heard by anyone; Safari, Firefox or
 Edge; a real six-minute battle; heat on your Mac (PR 1 measures it with `tests/tools/heat.mjs`).
 
-## For the owner
-1. **Boss music**: A iron, B voices or C machine? *Pick: one for each side: iron for the Hegemony's and rogues', voices for the
-   Bloom's, machine for the Compact's.*
-2. **Fleet battle**: A march or B tide? *Pick: A.*
-3. **Pulse blasters**, the sound you hear most: A bolt, B crack or C thrum? *Pick: A.*
-4. **Ships arriving**: A drop or B crack? *Pick: A.*
-5. **The dock**: A tools or B notes? *Pick: A.*
-6. **Two sliders**, music and effects, or on and off as now? *Pick: sliders.*
+## Decided (2026-12-23)
+*(Owner, after five recordings from the page)*: "yes I like the music". They named no takes, so it is built with the picks
+below, and **the owner listens to each sound PR before it merges**; a take is changed then if they say so.
+
+1. **Boss music**: one for each side: iron for the Hegemony's and rogues', voices for the Bloom's, machine for the Compact's.
+2. **Fleet battle**: A, the march.
+3. **Pulse blasters**: A, bolt.
+4. **Ships arriving**: A, drop.
+5. **The dock**: A, tools.
+6. **Two sliders**, music and effects.
