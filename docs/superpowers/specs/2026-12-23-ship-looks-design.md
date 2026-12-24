@@ -138,7 +138,7 @@ Measured with the mockup page on one Mac, GPU, 1600 by 900. Triangles include fl
 
 **A full fight** (you, four wingmen, four rivals; two secondaries each): today 100 draws and 52,000 triangles. New: 18 draws, 82,000 triangles all in full, 50,000 all in the far version. A frame took 1.6 to 2.8 ms in every case, against 2.1 for an empty sky: too close to call a winner on this machine. A phone has not been measured.
 
-**Budgets, to be held by a test:** 2 draws a ship; at most 17,500 triangles near and 9,500 far with the heaviest weapons there are (the worst of every combination is the Gunship's 17,328 and 9,472), shields and modules on top as today; the nine-ship fight at most 20 draws. The far version drops small detail, rounded edges and most moving parts, and takes over when a ship is under about 80 pixels (a first guess, set in step 6). Your own ship is never the far one.
+**Budgets, to be held by a test:** 2 draws a ship; at most 17,500 triangles near and 9,500 far with the heaviest weapons there are (the worst of every combination is the Gunship's 17,328 and 9,472), shields and modules on top as today; the nine-ship fight at most 20 draws. The far version drops small detail, rounded edges and most moving parts, and takes over when a ship is under 80 pixels (measured in step 6: see "Built"). Your own ship is never the far one.
 
 **Building is the real cost.** A full ship takes 30 to 60 ms to build, against 4 to 22 today; a far one 13 to 22; the first ship of a session about double. In the dock that is fine: a new weapon shows at once. In flight it would hitch, so wingmen's and rivals' ships are built during the jump and kept by hull and loadout, and a ship arriving mid-fight starts as its far version.
 
@@ -270,3 +270,57 @@ Rulings:
 - A jump that has to hurry builds only the far versions of the ships still waiting (a rival flight's, mostly); their near ones are finished in play, a slice a frame as step 3 has it. A flight's near builds at once held a frame for up to 450 ms, under the jump's full light.
 - Deleted: the docked drone's materials and `setDocked`, the kill bars' material, `splitHardware`, `splitMesh` and the dock labels' path through a plan's parts. The old recipes in `gen/shipplan.js` stay, as step 3 ruled.
 - The old gun and secondary parts in `gen/hardware.js` stay too, and the plan's kill bars, drawn by nothing. The sim measures a wreck's pieces from every part of the plan: without them 7 of 95 `simtrace` scenarios differ. See `docs/backlog.md`, "Kit ships".
+
+### Steps 5 and 6: damage in steps, and the measuring (branch `ship-damage`)
+
+| File | What it does |
+|---|---|
+| `src/gen/shipkit/spots.js` | `placesOn`: the places a hull may be wounded, six at most; `woundsFrom`: a ship's own three of them |
+| `src/render/kitbuild.js` | picks a hull's places once, from its bare near version, and gives them to every version of it |
+| `src/render/kitship.js` | what a wound looks like: soot, the torn plate, the frame under it, the fire inside, the hot edge |
+| `src/render/playership.js` | `wounds` and `setHurt`: how far each wound is open, eased |
+| `src/render/damagelook.js`, `effects.js` | the steps by hull share (`hurtOf`), and the smoke, flames and sparks from the same wounds |
+
+No triangle and no draw call is added, and nothing under `src/sim` is touched. It works for whatever is on the kit: all nine flown ships,
+wingmen, rivals, and every raider, the odd ones too. A ship not yet on the kit smokes as before.
+
+| Hull left | What shows |
+|---|---|
+| under 75% | plates scorched |
+| under 50% | the first wound torn open, and smoke from it |
+| under 25% | two torn, the frame showing, hot edges, a fire deep inside, flames, sparks |
+| under 10% | three torn, black smoke, loose panels |
+
+Rulings on step 5:
+
+- **Where.** Places are on painted plates that hardly move and cannot come off, clear of the weapons' seats, and on a ship you fly in
+  sight of the camera behind it, those nearest the camera first: so little of the smoke crosses the hull. A raider's are anywhere that faces up or
+  aft. Which three a ship has, and in what order they open, goes by its id.
+- **Weapons and flesh are only blackened**, never torn: a gun must still be told, and a Grafter's flesh already splits by itself. So a Grafter
+  is torn mostly on its left, where its metal is.
+- **A new hurt opens in about 0.2 s and a mended one closes in about 1.2 s**, and a wound is a little wider or narrower within each step, so a
+  hull that mends slowly is seen to close.
+- **Your own smoke goes with your ship.** It was left where it was laid, in the camera's way, as pale puffs wider than the ship.
+  Now it is small and dark and streams back below you, and a loose panel of yours is gone before it can pass the camera. The Wayfarer's third slot's racks stay in sight.
+- With reduced motion the fire inside does not flicker.
+- A hull's places are picked in build slices of their own, so the longest slice is as it was (about 6 ms here); the first far version of a hull takes 5 to 15 ms longer in all, once a session.
+
+Step 6, on one Mac (GPU, `npm run gpuframe`), you and eight ships of five other designs. **No phone was at hand: neither a full fight nor the Wayfarer's
+boost flame has been timed on one.**
+
+Milliseconds a frame, the best of 5 to 9 rounds; compare within a row, since the machine was busier for the last three. The last column is a phone's screen (844 by 390 at three pixels to one) drawn by the Mac, on Low.
+
+| Scene (`gamepage.mjs`) | High | Low | Phone's size, Low |
+|---|---|---|---|
+| `shipsmix`, before this branch and after | 5.3 and 5.3 | 1.1 and 1.1 | 0.5 and 0.4 |
+| `shipshurt`, the same nearly gone, before and after | 5.5 and 5.6 | 1.4 and 1.4 | 0.5 and 0.5 |
+| `shipsmix`, all near and all far | 6.1 and 6.1 | 1.0 and 1.0 | 0.6 and 0.4 |
+| `shipsfar`, all near and all far | 6.1 and 6.0 | 1.0 and 1.0 | 0.5 and 0.4 |
+| `space` and `boost`, the Wayfarer boosting | 6.2 and 6.3 | 1.1 and 1.1 | 0.3 and 0.5 |
+
+Draw calls are the same before and after in every scene (50 on High in `shipsmix`, the whole frame's); the nine ships stay under 20 (`tests/kitgame.test.js`).
+
+**The far version keeps its line at 80 pixels** (and the near one comes back at 90). Drawn alone at ten sizes from 30 to 240 pixels, the two
+differ by about the same at every one (9 to 11 of 255 a pixel, over the nine ships), so there is no size at which the change starts to show:
+at 60, 80 and 120 they read as the same ship, whole or hurt. And the far version saves 0.2 ms at most here, so there is nothing to gain from a
+higher line. If a phone proves short of time, raise `FAR_UNDER` (`playership.js`) first: at 120 the far ships still look right.
