@@ -3015,26 +3015,54 @@ const BROADSIDE_SHOTS = (design, sky, quality = 'high') => [
   ])),
 ];
 const HUD_OFF = { call: `(() => { for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none'); return 'ok'; })()` };
-/** The big ships a fleet battle leaves burning (the fleet war design, §3): four of them downed some 60 apart over your capital, from three distances. */
+/**
+ * The camera alone, your ship out of the picture, `d` from burning wreck `n` (oldest first), from the first of some
+ * angles with no rock and no capital between or by it: with the star behind the wreck (`bright`), or off to a side.
+ */
+const LOOK_AT_FALLEN = (n, d, bright) => ({ call: `(() => {
+  const sw = starwake, sim = sw.sim, cam = sw.gfx.camera, V = cam.position.constructor, all = [];
+  sw.gfx.scene.traverse((o) => { if (o.name === 'fallen') all.push(o); });
+  const at = all[${n}]?.position;
+  if (!at) return 'FAIL: no wreck';
+  const star = new V(...sim.plan.star.pos).sub(at).normalize(), side = new V(0, 1, 0).cross(star).normalize(), up = star.clone().cross(side), eye = new V(), p = new V();
+  const clear = () => {
+    const near = (pos, r) => { const k = Math.min(1, Math.max(0, p.copy(pos).sub(eye).dot(at.clone().sub(eye)) / ${d * d})); return p.copy(at).sub(eye).multiplyScalar(k).add(eye).distanceTo(pos) < r; };
+    return !sim.asteroids.some((a) => a.alive && near(a.pos, a.radius * 1.4 + 8)) && !sim.capitals.some((c) => near(c.flight.position, 330));
+  };
+  let found = false;
+  for (let i = 0; i < 400 && !found; i++) {
+    const turn = i * 2.4, off = ${bright ? '0.1 + 0.001 * i' : '1.2 + 0.0015 * i'}; // off the star, round it
+    eye.copy(star).multiplyScalar(-Math.cos(off)).addScaledVector(side, Math.sin(off) * Math.cos(turn)).addScaledVector(up, Math.sin(off) * Math.sin(turn)).multiplyScalar(${d}).add(at);
+    found = clear();
+  }
+  if (!found) return 'FAIL: rocks all round it';
+  sw.view.poseOf(sim.player).visible = false;
+  cam.position.copy(eye); cam.up.set(0, 1, 0); cam.lookAt(at); cam.updateMatrixWorld();
+  sw.view.redraw();
+  return 'wreck ' + ${n} + ' of ' + all.length + ' at ' + ${d};
+})()` });
+/** The big ships a fleet battle leaves burning (the fleet war design, §3): four of them downed at a battle's speed over your capital, from three distances. */
 const FALLEN_SHOTS = ({ side, sector }, sky, quality) => {
-  const rival = side === 'compact' ? 'hegemony' : 'compact', at = `(() => { const all = []; sw.gfx.scene.traverse((o) => { if (o.name === 'fallen') all.push(o.position); }); return all[1]?.clone(); })()`; // one of the gunboats
+  const rival = side === 'compact' ? 'hegemony' : 'compact';
   const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival }, sectorSeed: sky === 'bright' ? GUN_SKY : SKIES[sky] });
-  const from = (d) => (sky === 'bright' ? `${at}?.addScaledVector(new V(...sim.plan.star.pos).normalize(), -${d})` : `${at}?.add(new V(0.3, 0.25, 0.9).normalize().multiplyScalar(${d}))`);
   return [
     { call: JUMP(sector, changes, 'true') }, QUALITY(quality), PASS(30, 'sim.capitals.length === 2 && !sim.opening'),
     { call: `(() => {
       const sw = starwake, sim = sw.sim, V = sim.player.flight.position.constructor, ours = sim.capitals.find((c) => c.side === sim.ship.side).flight.position;
       for (const [i, role] of ['frigate', 'gunboat', 'gunboat', 'frigate'].entries()) {
-        const e = sim.spawnEnemy(role, ours.clone().add(new V((i - 1) * 60, 420 + 12 * (i % 2), 40 * (i % 3))));
+        const e = sim.spawnEnemy(role, ours.clone().add(new V((i - 1) * 90, 420 + 12 * (i % 2), 60 * (i % 3))));
         if (!e) return 'FAIL: no room for the ' + role;
         sw.advance(1 / 60);
+        e.flight.velocity.set(i % 2 ? 50 : -55, 12, i < 2 ? 30 : -30); // as fast as they fly in a battle
         for (let k = 0; k < 30 && e.alive; k++) { sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new V(0, 0, 1), damage: 1e7, owner: 'player', life: 1, radius: 5 }); sw.advance(1 / 60); }
         if (e.alive) return 'FAIL: the ' + role + ' stands';
       }
+      for (let k = 0; k < 240; k++) sw.advance(1 / 30); // drawn on until the blasts have cleared and the smoke has streamed out
       return 'down';
     })()` },
-    ...Array.from({ length: 4 }, () => STAND(from(30), at)), // drawn on until the blasts have cleared
-    ...[['near', 30], ['usual', 90], ['far', 400]].flatMap(([name, d]) => [STAND(from(d), at), HUD_OFF, { shot: `${sky}-${quality}-${name}` }]),
+    HUD_OFF,
+    ...[['near', 30], ['usual', 90], ['far', 400]].flatMap(([name, d]) => [LOOK_AT_FALLEN(1, d, sky === 'bright'), { shot: `${sky}-${quality}-${name}` }]),
+    LOOK_AT_FALLEN(0, 90, sky === 'bright'), { shot: `${sky}-${quality}-frigate` },
   ];
 };
 export const SCENARIOS = {

@@ -105,13 +105,13 @@ export function cutMesh(root, cells, scorch = SCORCH) {
 }
 
 /**
- * The wrecks under `group`, smoking through `effects`. `break(entry, ev)` cuts drawn ship `entry` (its mesh) by an
- * `explode` event's `wreck`, a machine's throwing embers; `update(dt, ground)` flies every chunk a frame on
+ * The wrecks under `group`, smoking through `effects`, lit by the star at `sun`. `break(entry, ev)` cuts drawn ship `entry` (its mesh) by an
+ * `explode` event's `wreck`, a machine's throwing embers; `update(dt, ground, capitals, quality)` flies every chunk a frame on
  * (`ground(x, z)`: the surface's height there, on which chunks fall and come to rest; null in space), the burning
  * wrecks clear of `capitals`; `raise(id)` takes a burning wreck away; `visual`, `hulks` and `fallen` count the chunks of
  * each kind and the wrecks burning; `dispose()` frees them all.
  */
-export function createWreckage(group, effects) {
+export function createWreckage(group, effects, sun) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.35 });
   // Shown to the view's compile from the start (hidden), so the first wreck compiles nothing mid-fight.
   const swatch = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
@@ -120,7 +120,7 @@ export function createWreckage(group, effects) {
   group.add(swatch);
   const visual = []; // oldest first
   const hulks = [];
-  const fallen = createFallen(group, effects);
+  const fallen = createFallen(group, sun);
 
   function drop(list, i) {
     const [chunk] = list.splice(i, 1);
@@ -161,8 +161,8 @@ export function createWreckage(group, effects) {
         visual.push({ mesh, vel, flesh, axis: spinAxis(), spin: range(SPIN), life, age: 0, carry: 0, puff: Math.max(0.8, ev.size * 0.3) });
       });
     },
-    update(dt, ground, capitals = []) {
-      fallen.update(dt, capitals);
+    update(dt, ground, capitals = [], quality = 'high') {
+      fallen.update(dt, capitals, quality);
       for (let i = visual.length - 1; i >= 0; i--) {
         const c = visual[i];
         c.life -= dt;

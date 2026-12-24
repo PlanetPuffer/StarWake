@@ -371,7 +371,7 @@ export function createActors(sim, root) {
   const thrusters = createThrusters(group);
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
   const damage = createDamageLook(effects);
-  const wreckage = createWreckage(group, effects);
+  const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos));
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
   let fumes = 0; // until the acid on you next fumes
   const cloud = createCloudView(group, sim.cloud.max);
@@ -807,7 +807,7 @@ export function createActors(sim, root) {
       lines.end();
       effects.syncBolts(sim.projectiles);
       drawStrikes();
-      wreckage.update(dt, sim.terrain?.surfaceAt ?? null, sim.capitals); // on a surface the chunks fall to the ground
+      wreckage.update(dt, sim.terrain?.surfaceAt ?? null, sim.capitals, quality); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
       cloud.sync(sim.cloud, time);
       spores.sync(sim.spores, time);

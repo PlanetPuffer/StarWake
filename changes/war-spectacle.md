@@ -5,7 +5,8 @@
   passes within 10 of you does 60 damage and throws you clear, once a broadside. Yours do it too. They never hit
   another ship, and no shell flies where no lane was lit first: a lane stays where it lit even as the ship turns.
 - **The fallen stay.** In a fleet battle the last twelve gunboats, frigates and larger to go down burn on where they
-  fell. You can fly through them.
+  fell, broken up and trailing smoke you can see from across the field; the bigger the ship, the more. You can fly
+  through them.
 
 ### Changed
 

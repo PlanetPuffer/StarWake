@@ -28,9 +28,10 @@ function drawn() {
   draw(0.1);
   return { sim, root, actors, draw };
 }
-/** A rival `role` at `pos`, drawn, then destroyed and drawn again. */
-function fell({ sim, draw }, role, pos) {
+/** A rival `role` at `pos`, flying at `speed` if given, drawn, then destroyed and drawn again. */
+function fell({ sim, draw }, role, pos, speed = 0) {
   const e = sim.spawnEnemy(role, pos);
+  if (speed) e.flight.velocity.set(0, 0, speed);
   draw(1 / 30);
   sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new Vector3(0, 0, 1), damage: 1e7, owner: 'player', life: 1, radius: 5 });
   for (let i = 0; i < 6 && e.alive; i++) sim.step(DT, controls(sim));
@@ -52,6 +53,49 @@ test('a gunboat or a frigate down in a fleet battle burns on where it fell, soli
   assert.equal(sim.wreckHulks.length, 0, 'the sim keeps no hulk of them');
   draw(60);
   assert.equal(named(root, 'fallen').length, 2, 'a minute on');
+});
+
+test('it burns with flames and smoke of its own, one draw for all, whatever the effects have room for; the bigger the ship the more, and on Low the trails are shorter', () => {
+  const b = drawn(), { sim, root, actors, draw } = b;
+  const fire = () => root.getObjectByName('wreckfire'), g = () => fire().geometry;
+  /** What burns now: each instance's kind (0 a flame, 1 a trail) and how long it is. */
+  const burning = () => Array.from({ length: g().instanceCount }, (_, i) => ({ kind: g().attributes.iLook.getY(i), long: new Vector3().fromBufferAttribute(g().attributes.iWay, i).length() }));
+  assert.equal(fire().visible, false, 'nothing yet');
+  actors.effects.room = () => false;
+  fell(b, 'frigate', new Vector3(200, 900, 300));
+  draw(8);
+  const small = burning();
+  assert.ok(small.filter((p) => p.kind === 0).length >= 8 && small.some((p) => p.kind === 1));
+  const long = Math.max(...small.map((p) => p.long));
+  assert.ok(long > 100, `its smoke ${long.toFixed(0)} long`);
+  actors.sync(1 / 30, 1, 0, 'low');
+  const low = Math.max(...burning().map((p) => p.long));
+  assert.ok(low > 60 && low < 0.8 * long, `${low.toFixed(0)} on Low`);
+  fell(b, 'gunboat', new Vector3(-200, 900, 300)); // the bigger of the two (see gen/shipplan.js ROLE_RADIUS)
+  draw(8);
+  const more = burning();
+  assert.ok(more.length - small.length > small.length, `${small.length}, then ${more.length - small.length} more`);
+  let count = 0;
+  root.traverse((o) => { if (o.name === 'wreckfire') count++; });
+  assert.equal(count, 1);
+  for (const w of named(root, 'fallen')) assert.ok(w.geometry.attributes.heat.array.some((h) => h > 0.9), 'its plate lit by its fire');
+  assert.ok([...g().attributes.iAt.array].every(Number.isFinite));
+  sim.drainEvents();
+});
+
+test('it comes to rest across the way it flew, never nose on, so its fire does not pass for an engine\'s', () => {
+  const b = drawn(), { root, draw } = b;
+  for (let i = 0; i < 6; i++) fell(b, i % 2 ? 'gunboat' : 'frigate', new Vector3(200 * i, 900, 300), 60);
+  const fallen = named(root, 'fallen');
+  const ways = fallen.map((m) => ({ m, from: m.position.clone(), turned: m.quaternion.clone().invert() }));
+  draw(6);
+  for (const { m, from, turned } of ways) {
+    const way = m.position.clone().sub(from);
+    assert.ok(way.length() > 5, 'it fell on');
+    way.normalize();
+    const now = way.clone().applyQuaternion(turned).applyQuaternion(m.quaternion).angleTo(way);
+    assert.ok(now > 1.1 && now < 2.5, `${now.toFixed(2)} rad off the way it flew`);
+  }
 });
 
 test('the last twelve stay: the oldest shrinks away as another falls', () => {

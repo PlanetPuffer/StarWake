@@ -1347,5 +1347,7 @@ its states.
 - [ ] `BROADSIDE` under the reticle: seen in time, and never when you are clear?
 - [ ] Take a shell on purpose: does 60 and the throw feel like a capital's gun, and fair?
 - [ ] The lanes' colour, amber edges and a dark red haze: serious enough? Do they ever hide a ship you are after?
-- [ ] The burning wrecks: do they make the middle of the field feel fought over? Do you mind flying through them?
+- [ ] The burning wrecks, near and from across the field: burning ships at a glance, and never one still flying, a pickup
+      or a target? Do they make the middle of the field feel fought over? Do you mind flying through them?
+- [ ] Their smoke: does it ever hide a ship you are after? On Low, are the shorter trails enough?
 - [ ] A long battle on your Mac: no hotter than before?

@@ -487,7 +487,8 @@ Rulings, and where it leaves the design:
 
 §3's broadsides and wrecks, in fleet battles only. `src/sim/broadside.js` holds the lanes, the shells and what they do to
 you; `src/sim/mainguns.js` the main batteries' geometry, moved out of `src/render/batteries.js` so that the sim fires from
-the barrels you see; `src/render/lanes.js` and `src/render/fallen.js` draw the two. `world.js` gained the check on your
+the barrels you see; `src/render/lanes.js` and `src/render/fallen.js` draw the two, and `src/render/wreckfire.js` the wrecks'
+flames and smoke. `world.js` gained the check on your
 ship and two events. Checks: `tests/broadsidelanes.test.js`, `tests/fallen.test.js`, `npm run shot -- broadsides`,
 `npm run shot -- battle-wrecks`, the `spectacle` scene of `npm run gpuframe`.
 
@@ -517,12 +518,19 @@ Rulings, and where it leaves the design:
   the bombers' and fighters' lines for the whole battle, for ships to steer round or crash into, and you too. The sim
   keeps no hulks in a battle. The one your Wake raises goes; the one a capital flies into shrinks away. Creatures' wrecks
   do not stay.
+- **A wreck burns with shapes of its own**, not the shared sparks and smoke, which were too small to read as a fire past
+  30 units: tongues of flame leaning down its wind and a long, thin, dark trail lit on the star's side, one draw for
+  every wreck. It is in pieces, burning at each break, and tumbles to rest across the way it flew: whole and nose on, it
+  was read as a ship under power. Three or four pieces, five to seven fires and one or two trails 150 to 230 long, by the ship's
+  own size rather than its role's name (a gunboat is bigger than a frigate). On Low the trails are 0.6 as long.
 - **Raids get neither**: a raided capital fires no broadsides, and its wrecks are the solid hulks they were.
 - **§10's cuts were not needed.**
 
 **Cost.** The step in the everything-bought battle against the prism's, same machine, two runs each: 1.98 and 1.91 on
-`main`, 1.74 and 1.68 here; the limit stays 2.0. The graphics card: with both broadsides lit and twelve wrecks burning (the `spectacle`
-scene), 6.9 ms High both with the two drawn and without, 1.7 ms Low against 1.6; 15 more draws.
+`main`, 1.74 and 1.68 here; the limit stays 2.0. The graphics card: in the `spectacle` scene (both broadsides lit, twelve
+wrecks burning) the wrecks and their fire take 0.2 ms on High (6.2 against 6.0, best of 41) and nothing it can measure
+on Low (1.9 both), and 15 of its 344 draws. The lanes, measured before with plainer wrecks, took nothing on High and at most 0.1 ms on
+Low.
 
 **What it does to you**, 24 battles a pilot and side, the tool's pilots, flying as before, and leaving a lane 0.35 s
 after it lights: the strong and average pilots are struck 0 to 0.3 times a battle, the weak 0 to 0.4, 0 to 2%
