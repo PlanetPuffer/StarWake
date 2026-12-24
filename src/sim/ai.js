@@ -1239,7 +1239,7 @@ function closeOn(ship, sim, point, velocity, params, avoidWeight) {
  * A lancer (a role with a `lance`: a sniper, an Aegis) aims and fires its lance at the player, else flies its
  * `station`: aiming, its aim swings after the player with a lag, locks for the lance's last `lock`, and the beam fires
  * along it (`act`: `cue` when a charge starts, `snipe` when it fires); then it moves its lance's `rest` before the
- * next. The world traces where the aim line stops (`ai.reach`). It never aims at a pilot of its own side. A battle
+ * next. One whose lance is torn off it (`disarmed`, see the world's disarm) only keeps its station. The world traces where the aim line stops (`ai.reach`). It never aims at a pilot of its own side. A battle
  * fleet's (an Aegis) aims at whom its task says, on either side (see fleetjobs.js).
  */
 function lancer(ship, sim, dt, station) {
@@ -1263,7 +1263,7 @@ function lancer(ship, sim, dt, station) {
     }
   }
   ai.timer -= dt;
-  if (ai.timer <= 0 && (duty || hostile(ship.side, sim.player.side)) && visible(sim, ship) && dist < lance.reach) { // never at a pilot of its own side
+  if (ai.timer <= 0 && !ship.disarmed && (duty || hostile(ship.side, sim.player.side)) && visible(sim, ship) && dist < lance.reach) { // never at a pilot of its own side
     ai.mode = 'aim';
     ai.charge = 0;
     ai.aim.copy(_b).divideScalar(Math.max(dist, 1e-6));

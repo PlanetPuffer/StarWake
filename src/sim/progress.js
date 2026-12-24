@@ -16,7 +16,7 @@ import { mergeWar, newWar } from './campaign.js';
 import { unbought } from './pilots.js';
 import { mergeHeard } from './voices/heard.js';
 
-export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad'];
+export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad', 'grafter'];
 
 /** The mastery points at which a ship reaches its ranks 1, 2 and 3. */
 export const RANKS = [10, 30, 60];
@@ -33,7 +33,7 @@ function perk(id, name, rule, gain, cost) {
  * Each ship: its name, role and blurb; its multipliers on flight (speed, turn, boost), hull and shield, and on its
  * primary's fire rate, range and damage; its slots (`[open at purchase, most]` of each); its signature track; its
  * traits, each a passive rule with its numbers, read through shipStats (and traitOf); its perks, two for each mastery
- * rank (see RANKS and perk); and the boss (`milestone`) that must be down before it is sold, or null. A side ship (the
+ * rank (see RANKS and perk; none on the Grafter yet); and the boss (`milestone`) that must be down before it is sold, or null. A side ship (the
  * side ships design) has a `side`, the only one that flies it (see flyable), and the `rank` with that side from which
  * it is sold; the others have neither.
  */
@@ -155,6 +155,14 @@ export const SHIPS = {
         perk('quickreload', 'Quick reload', 'A flank loads in 9 s; two shells a turret.', [['turrets.volley.reload', 'set', 9]], [['turrets.volley.shells', 'set', 2]])],
     ],
   },
+  grafter: { // the Bloom's: its tendril and stolen guns are sim/rack.js
+    name: 'Grafter', role: 'Gun thief', blurb: 'An overgrown hull that tears the guns off hurt enemies and wears them.',
+    side: 'bloom', rank: 3,
+    speed: 1, turn: 1.05, boost: 1.05, hull: 1, shield: 1, fireRate: 1, range: 1, damage: 0.75,
+    slots: { secondary: [1, 2], module: [1, 2] }, signature: 'sap', milestone: null,
+    traits: [{ id: 'tendril', name: 'Tendril', rule: 'Tears the gun off a hurt enemy close by, and wears up to three. They fire by themselves and last the run.', count: 3 }],
+    perks: [], // its three ranks come with the second PR of its design
+  },
 };
 
 /** The ships either side flies: the only ones a wingman, a squadron mate or the other side's pilots are given. */
@@ -181,6 +189,7 @@ export const TRACKS = {
   baffles: { name: 'Baffles', blurb: '+1.25 s of cloak and −1 s of its cooldown per level.', step: 1.25, cooldown: -1 },
   loaders: { name: 'Loaders', blurb: '−5% secondary recharge time per level.', step: -0.05 },
   hangar: { name: 'Hangar', blurb: '+30% drone damage per level.', step: 0.3 },
+  sap: { name: 'Sap', blurb: '+30% stolen gun damage per level.', step: 0.3 },
   mounts: { name: 'Mounts', blurb: "+30% turret damage per level, broadsides too.", step: 0.3 },
 };
 export const GUN_TRACKS = ['rate', 'range', 'damage'];
@@ -216,7 +225,7 @@ export const PRICES = {
     regrow: 900, acidspit: 1100, shed: 1300,
   },
   slot: { secondary: [600, 1400, 2200], module: [1000, 1800] }, // by the slots the ship has open: index 0 buys its second
-  ship: { interceptor: 1200, gunship: 1200, tendership: 1800, nightjar: 2200, mattock: 2600, shepherd: 3000, ironclad: 3000 },
+  ship: { interceptor: 1200, gunship: 1200, tendership: 1800, nightjar: 2200, mattock: 2600, shepherd: 3000, ironclad: 3000, grafter: 3000 },
   consumable: { repairkit: 150, shieldcell: 100, overcharge: 150, beacon: 250, decoy: 120, scanner: 120 }, // one, into the stock
 };
 
@@ -678,7 +687,7 @@ export function shipStats(progress, id = progress.ship) {
   const lift = (track) => 1 + gain(track);
   const trait = (traitId) => traitOf(id, traitId);
   const reach = trait('longreach')?.reach ?? 1;
-  const relay = trait('relay'), shade = trait('shade'), quartermaster = trait('quartermaster'), bay = trait('dronebay'), guns = trait('batteries');
+  const relay = trait('relay'), shade = trait('shade'), quartermaster = trait('quartermaster'), bay = trait('dronebay'), guns = trait('batteries'), tendril = trait('tendril');
   const record = {
     id, seed: progress.shipSeed, side: progress.side,
     bars: progress.war?.beaten?.length ?? 0, // the nemeses you have finished, a bar each on the hull (story.js; see playerlook.js)
@@ -714,6 +723,8 @@ export function shipStats(progress, id = progress.ship) {
     // The flank turrets (sim/batteries.js), no gun track raising them: `damage` of a slug and a shell, `bore` a slug's alone,
     // `arc` the degrees they stop short of your nose and tail, `traverse` degrees a second, and each flank's volley.
     turrets: guns ? { count: guns.count, damage: lift('mounts'), bore: 1, rate: 1, arc: 20, traverse: 120, volley: { shells: 3, reload: 15 } } : null,
+    // The stolen guns (sim/rack.js), no gun track raising them: how many it wears, and their `damage` (Sap).
+    rack: tendril ? { count: tendril.count, damage: lift('sap') } : null,
   };
   for (const p of chosenPerks(progress, id)) for (const edit of [...p.gain, ...p.cost]) applyEdit(record, edit);
   if (progress.side) for (const edit of SIDES[progress.side].refit) applyEdit(record, edit);

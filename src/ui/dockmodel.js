@@ -88,6 +88,7 @@ const SIGNATURE_MEASURES = {
   baffles: { label: 'Cloak / recharge', of: (s) => s.cloak, text: (c) => `${Number(c.time.toFixed(2))} s / ${Number(c.cooldown.toFixed(2))} s` },
   hangar: { label: 'Drone damage', of: (s) => s.pack.damage, text: percent },
   mounts: { label: 'Turret damage', of: (s) => s.turrets.damage, text: percent },
+  sap: { label: 'Stolen gun damage', of: (s) => s.rack.damage, text: percent },
   loaders: { label: 'Secondary recharge', of: (s) => s.secondaries.recharge, text: percent },
 };
 
