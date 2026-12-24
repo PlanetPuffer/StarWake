@@ -212,7 +212,7 @@ through it. Only thin torn struts, cables and the mast stand farther out, and sh
 | Drawing | about 117,000 triangles, 9 pieces that are each left out when out of view |
 | Building it, in the jump | about 0.1 s of work in steps of a few ms, on a busy machine; 0.76 s in the try-out |
 | Its light, as you drop in | about 0.15 s of work, 3 ms a frame, done as the drop ends |
-| The jump | no frame lost in eight jumps to a sector with one, four on High and four on Low |
+| The jump | 18 jumps to a sector with one, nine on High and nine on Low: one frame lost in all, and the build without it loses one in the same jump |
 
 **Rulings:**
 
