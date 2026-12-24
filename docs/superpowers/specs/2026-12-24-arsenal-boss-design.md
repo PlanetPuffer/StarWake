@@ -12,6 +12,19 @@ as every boss's do.
 *(Owner, 2026-12-24)* Offered "a missile ship covered in launch doors. It fires huge waves of missiles, and you shoot the doors while
 they're open to blow up what's inside": **"I like the Arsenal and the Ghost."**
 
+# Decided (2026-12-24)
+
+- **Shape A**, 30 to 60 seconds, the odd bosses a third as likely as a warship: *(Owner)* "I've agreed with all the rest of your designs".
+- *(Owner)* **"Make sure it does frequent launches, ensure the turrets cover in terms of attack when the missiles are/aren't shooting."**
+  - **Launches**: a wave about every **5 s**, not 7.5: the next frame starts to open as the last one shuts (6 s with two together, in phase 2).
+    The reload hatch fires four every 4 s. The cap of 24 homing missiles stays.
+  - **Turrets**: all four fire through the whole fight. While a wave is out they fire singly, to keep you moving; from the last missile's launch
+    to the next klaxon the ones that bear fire a **heavy burst**, 2 s long, with a glow at the muzzle half a second before. So there is never a quiet
+    spell, and the two never peak together. A turret gone leaves its quarter quiet, as in §3.
+  - **What the build must hold**: a boost's bar no longer refills between waves, so every other wave must be beatable without one, by shooting it or by
+    blowing its frame. It is flown for a stock ship with no flares, in the bands of §9; if it cannot hold, a wave carries six missiles rather than eight,
+    and they stay frequent.
+
 # For the owner
 
 1. **Which shape, A or B?** *My pick: A.* One armoured hull with its doors in its sides, so it reads as a warship. B carries its

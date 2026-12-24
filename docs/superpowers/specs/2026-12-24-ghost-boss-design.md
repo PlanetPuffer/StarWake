@@ -12,6 +12,20 @@ as every boss's do.
 *(Owner, 2026-12-24)* Offered "a stealth warship. It fades out, moves and strikes from a new angle. You follow its engine trail and hit
 it hard when it appears": **"I like the Arsenal and the Ghost."**
 
+# Decided (2026-12-24)
+
+- **Shape B**, and six seconds of dark at the longest: *(Owner)* "I've agreed with all the rest of your designs".
+- *(Owner)* **"Make the trail dimmer for the ghost."** The three lines are half as bright, and fade in 4 s, not 7. Only the
+  bright ends at the engines keep enough light to be followed under the dimmest star: the promise of §3 (it never stops and never lies) stands.
+  The owner flies build 2 to judge it.
+- *(Owner)* **"The attacks it has seems rather weak, anything we can do to cover for it?"** *(Proposal, put to the owner the same day)*:
+  - **The ambush**: as it strikes, the whole flank fires at once, a wall of twelve shells with one gap in it, where it fired three. Then its volleys.
+  - **The cutting beam**: while seen, the spine gun's second shot in each pass is a violet beam held for 2 s that sweeps across you. The line shows its
+    sweep for a second first. The answer is to cross it early or go over it.
+  - **Four torpedoes at each fade**, not two, from two sides.
+  - **Deck turrets**, two, that fire whenever it is seen, so a pass is never quiet after the ambush.
+  - The rule stands: nothing fires from the dark, and every attack has its warning. The bands of §9 set the numbers.
+
 # For the owner
 
 1. **Which shape, A or B?** *My pick: B, three slim hulls joined by swept decks.* Nothing else in the game has that outline, and its three
