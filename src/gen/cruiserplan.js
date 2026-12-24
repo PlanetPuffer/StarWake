@@ -87,8 +87,8 @@ export const BOMBARD = freeze({
   ],
   mounts: BOMBARD_GUNS,
   parts: [
-    { name: 'breech', kind: 'breech', mount: null, pos: BREECH.pos, normal: [0, 1, 0], hull: 525, vital: true, wound: 24 },
-    ...[1, -1].map((s) => ({ name: s > 0 ? 'ram' : 'ram-left', kind: 'ram', mount: null, pos: [s * RAM.pos[0], RAM.pos[1], RAM.pos[2]], normal: [0, 1, 0], hull: 260, vital: true, wound: 12 })),
+    { name: 'breech', kind: 'breech', mount: null, pos: BREECH.pos, normal: [0, 1, 0], hull: 630, vital: true, wound: 24 },
+    ...[1, -1].map((s) => ({ name: s > 0 ? 'ram' : 'ram-left', kind: 'ram', mount: null, pos: [s * RAM.pos[0], RAM.pos[1], RAM.pos[2]], normal: [0, 1, 0], hull: 310, vital: true, wound: 12 })),
     ...BOMBARD_GUNS.map(partOf(false, TWIN.hull)),
   ],
   /** Where its great shot leaves it, and the lane it lights starts. */
