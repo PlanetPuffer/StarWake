@@ -11,6 +11,7 @@ import { createRender, yardstick } from '../../docs/mockups/sound/src/render.js'
 const LEVELS = { 'level 1': [0], 'level 5': [1] };
 const WAYS = {
   ...Object.fromEntries(Object.entries(WEAPON_SOUNDS).filter(([, { takes }]) => takes).map(([name]) => [name, LEVELS])),
+  stolenShot: { bolt: [false], slug: [true] }, tendrilCreak: { 'taking hold': [0], 'coming off': [0.95] },
   foe: { energy: ['energy'], kinetic: ['kinetic'], explosive: ['explosive'], acid: ['acid'] },
   hit: { shield: ['shield'], hull: ['light'], flesh: ['creature'], 'strong shield': ['shield', 'strong'], 'strong hull': ['light', 'strong'], weak: ['light', 'weak'], sealed: ['light', 'sealed'] },
   hitYou: { shield: [true], hull: [false] },

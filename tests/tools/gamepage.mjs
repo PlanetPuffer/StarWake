@@ -144,6 +144,21 @@ export const SCENES = {
     sw.advance(1.2);
     sw.input.fire = false;
   }`),
+  grafter: SPACE('belt', 4, `{ // the Grafter with three stolen guns firing and its tendril on a ship ahead
+    sw.progress.fleet.grafter = { tracks: { hull: 5, engines: 5, boost: 5, tractor: 1, rate: 5, range: 5, damage: 5, sap: 5 }, secondarySlots: 1, moduleSlots: 1 };
+    sw.run.ship = 'grafter';
+    if (!sw.jumpToSector(sw.run.sector)) throw new Error('jumpToSector refused');
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    s.invincible = true;
+    const at = f.position.clone(), off = [[0, 0, -60], [40, 10, -180], [-50, 5, -200]].map((o) => at.clone().add(new V(...o).applyQuaternion(f.quaternion)));
+    const held = off.map((p) => { const e = s.spawnEnemy('dart', p); e.stun = 100; e.dmg.hull = e.dmg.hullMax = 1e6; return [e, p]; });
+    s.rack.guns = ['repeater', 'cannon', 'lance'].map((kind) => ({ kind, paint: held[0][0].palette }));
+    const hold = (n) => { for (let k = 0; k < n; k++) { f.position.copy(at); f.velocity.set(0, 0, 0); for (const [e, p] of held) { e.flight.position.copy(p); e.flight.velocity.set(0, 0, 0); } sw.advance(1 / 60); } };
+    hold(150);
+    held[0][0].dmg.shield = 0; held[0][0].dmg.hull = 4e5;
+    hold(20);
+    if (!s.rack.prey) throw new Error('the tendril holds nothing');
+  }`),
   turrets: SPACE('belt', 4, `{ // the Ironclad with four turrets firing and both broadsides in the air
     sw.progress.fleet.ironclad = { tracks: { hull: 5, engines: 5, boost: 5, tractor: 1, rate: 5, range: 5, damage: 5, mounts: 5 }, secondarySlots: 1, moduleSlots: 1 };
     sw.progress.mastery.ironclad = { points: 100, perks: ['a', 'a', 'a'] };
