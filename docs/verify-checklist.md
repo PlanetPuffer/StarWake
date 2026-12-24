@@ -1528,3 +1528,14 @@ Read and tested only, not flown. Needs Grand Marshal (400 standing) with the sid
 
 - [ ] Do the rivals' words about your rank read plainly, and not too often (at most twice a run)?
 - [ ] In the dock, rank 10 in the Shop's ladder: "Rivals speak of your rank when they meet you", with nothing coming.
+
+## The cruisers' looks (cruisers-one)
+
+`Tab+M` in flight steps through both, whole, hurt and breaking up; `npm run shot -- cruisers` takes the pictures. Seen as stills from
+headless Chrome; not flown round by a person.
+
+- [ ] The Vigil's four guns: do they look built into the hull, and is it plain which are guns and which are lamps?
+- [ ] The Bombard's guns on its cheeks and shoulders: the same?
+- [ ] Flying round each: does any side look bare or unfinished?
+- [ ] The break-up as it moves: three small blasts, two big ones, three pieces drifting apart. Too quick, too slow?
+- [ ] The Bombard without the fifth gun under its chin: a fair side to come in from, or a hole?
