@@ -91,7 +91,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
       backdrop.object.position.copy(camera.position);
       star.update(time);
       asteroids.update(time);
-      satellites.update(time);
+      satellites.update(time, camera);
       wrecks.update();
       clouds.update(time);
       dust.update(camera);

@@ -7,7 +7,8 @@
 // The one way in is `hud.show(message)`: a message is `{ centre?, news?, kit?, reticle?, boss?, voice? }`. A pilot's
 // line on the radio is a `callout` event through `messageFor` like any other: `{ what, id, name, text }`, and optionally
 // `side`, `foe`, `rival`, `talk: { id, last }`, `hail` (the centre first, then the voices) and `echo` (the Bloom's, under
-// the lost pilot's name).
+// the lost pilot's name). A recording out of a satellite (the story's, sim/voyage.js) is in the voices too, with a mark of
+// its own.
 import { ITEMS, itemFor } from '../sim/arsenal.js';
 import { SHIPS } from '../sim/progress.js';
 import { SIDES } from '../sim/sides.js';
@@ -22,6 +23,8 @@ import { CALLS, URGENT, nameOf } from '../sim/radio.js';
 import { HAIL_TIME, RIVAL_CALLS } from '../sim/voices/rivals.js';
 import { DEFEND_TIME } from '../sim/defend.js';
 import { INTERCEPT_TIME } from '../sim/intercept.js';
+import { PLAY_TIME } from '../sim/voyage.js';
+import { RECORDINGS, headOf } from '../sim/voyagewords.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { SIDE_MARKS, markKey } from './sidemarks.js';
 
@@ -629,6 +632,7 @@ export function messageFor(ev, sim) {
       return { news: ev.name ? news('bad', downText(ev))
         : news('bad', wingmenDown([ev.callsign]), { key: 'wingmen', value: ev.callsign, join: wingmenDown }) };
     case 'callout': return callout(ev);
+    case 'recording': return { voice: { name: `Recording · ${headOf(RECORDINGS[ev.index])}`.toUpperCase(), text: RECORDINGS[ev.index].text, recording: true, talk: null, weight: 1, seconds: PLAY_TIME } };
     case 'brood': return { news: news(ev.what === 'down' ? 'bad' : 'plain', ev.text) }; // your creatures do not speak: what they do is news
     default: return null;
   }
@@ -650,7 +654,7 @@ export const launchWarning = (sim) => (sim.opening?.phase === 'bay' ? 'FIRE TO L
 
 /** News and kit notes on screen at most, and how long each stays. */
 export const NEWS_MAX = 2, NEWS_TIME = 4, KIT_MAX = 2, KIT_TIME = 1.6;
-/** Voice lines on screen at most; a block's seconds after its last line; and how long after an exchange's the next waits. */
+/** Voice lines on screen at most, a recording aside; a block's seconds after its last line (a recording has its own); and how long after an exchange's the next waits. */
 export const VOICE_MAX = 3, VOICE_TIME = 5, VOICE_HOLD = 2.5;
 /** A card waiting this long for the centre is dropped. */
 const WAIT_MAX = 4;
@@ -689,13 +693,20 @@ export function createBoard() {
   }
   const addNews = (item) => addLine(board.news, item, NEWS_MAX, NEWS_TIME, true);
 
-  const lineCount = () => board.voices.reduce((n, b) => n + b.lines.length, 0);
+  // The pilots' blocks: a recording makes room for nobody, and takes nobody's.
+  const spokenBlocks = () => board.voices.filter((b) => !b.recording);
+  const lineCount = () => spokenBlocks().reduce((n, b) => n + b.lines.length, 0);
+  /** The oldest line goes, or with `whole` the oldest block; whether there was one. */
+  function dropOldest(whole = false) {
+    const [block] = spokenBlocks();
+    if (!block) return false;
+    if (!whole) block.lines.shift();
+    if (whole || block.lines.length === 0) board.voices.splice(board.voices.indexOf(block), 1);
+    return true;
+  }
   function pushBlock(block) {
     board.voices.push(block);
-    while (lineCount() > VOICE_MAX) {
-      if (board.voices.length > 1) board.voices.shift();
-      else board.voices[0].lines.shift();
-    }
+    while (lineCount() > VOICE_MAX) dropOldest(spokenBlocks().length > 1);
     for (const l of block.lines) speak(`${l.name}: ${l.text}`, 2);
     changed();
   }
@@ -708,12 +719,13 @@ export function createBoard() {
       if (block.lines.length > VOICE_MAX) block.lines.shift();
       board.voices.splice(board.voices.indexOf(block), 1); // last again: a late line goes under what was said meanwhile
       board.voices.push(block);
-      while (lineCount() > VOICE_MAX && board.voices.length > 1) board.voices.shift();
+      while (lineCount() > VOICE_MAX && spokenBlocks().length > 1) dropOldest(true);
       speak(`${line.name}: ${line.text}`, 2);
       changed();
       return;
     }
     const next = { talk: line.talk, lines: [line], age: 0, weight: line.weight };
+    if (line.recording) return pushBlock({ ...next, recording: true, seconds: line.seconds }); // the sim waited for clear air
     const last = board.voices.at(-1);
     if (!last || last.talk === null || last.age >= VOICE_HOLD) pushBlock(next);
     else if (held && line.talk !== null && held.talk === line.talk) held.lines.push(line);
@@ -845,7 +857,7 @@ export function createBoard() {
       for (let i = board.voices.length - 1; i >= 0; i--) {
         const block = board.voices[i];
         block.age += dt;
-        if (block.age < VOICE_TIME) continue;
+        if (block.age < (block.seconds ?? VOICE_TIME)) continue;
         board.voices.splice(i, 1);
         changed();
       }
@@ -870,15 +882,11 @@ export function createBoard() {
         pending = null;
       }
     },
-    /** The log gives up a line: the oldest news, else the oldest voice, never the last. Whether one went. */
+    /** The log gives up a line: the oldest news, else the oldest voice, never a recording nor the last. Whether one went. */
     trim() {
-      const voiced = lineCount();
-      if (board.news.length + voiced <= 1) return false;
+      if (board.news.length + board.voices.reduce((n, b) => n + b.lines.length, 0) <= 1) return false;
       if (board.news.length > 0) board.news.shift();
-      else {
-        board.voices[0].lines.shift();
-        if (board.voices[0].lines.length === 0) board.voices.shift();
-      }
+      else if (!dropOldest()) return false;
       changed();
       return true;
     },

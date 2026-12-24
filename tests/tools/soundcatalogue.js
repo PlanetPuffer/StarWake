@@ -213,6 +213,7 @@ export function catalogue() {
     twice('Pickups and the bay', 'Cannot afford it, or cannot use it', 'Something is refused', 'refused'),
     twice('Radio', 'A hail from the Compact', 'A Compact rival hails you', 'hail', 'compact'),
     twice('Radio', 'A hail from the Hegemony', 'A Hegemony rival hails you', 'hail', 'hegemony'),
+    twice('Radio', 'A recording', 'A recording from a satellite you shot open begins', 'recording'),
     ...music(),
   ];
 }

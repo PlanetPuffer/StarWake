@@ -136,6 +136,7 @@ import { createBroodWing, sporeWing } from './broodwing.js';
 import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from './pairs.js';
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { createOnAir } from './voices/onair.js';
+import { createVoyage } from './voyage.js';
 import { NO_AID, createAid } from './aid.js';
 import { answeredRoom, createOrders, extraShips, liftControls } from './bayorders.js';
 import { createRepairs } from './battlerepairs.js';
@@ -178,7 +179,7 @@ export const EVENT_TYPES = [
   'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'helpCall', 'helped', 'rescue', 'tailWarned',
   'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds',
-  'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout',
+  'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout', 'recording',
   'distress', 'freighterSafe', 'freighterLost',
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
   'courierArrive', 'courierCharge', 'courierDown', 'courierJump',
@@ -777,9 +778,11 @@ export function createSim({
   let events = [];
   let nextId = 0;
   let onAir = null; // the other side on the radio (voices/onair.js), which hears every event
+  let voyage = null; // the story's recording here (voyage.js), likewise, or null
   const emit = (ev) => {
     events.push(ev);
     onAir?.saw(ev);
+    voyage?.saw(ev);
   };
   const air = { ...NO_AIR, ...sector?.radio }; // what the run brings the radio (run.js airOf)
 
@@ -1702,6 +1705,7 @@ export function createSim({
     step,
   };
   onAir = createOnAir({ sim, air, rng: createRng(seed).fork('radio rivals'), emit, voices });
+  if (sector?.voyage) voyage = sim.voyage = createVoyage(sim, { story: sector.voyage, satellites: asteroids.filter((a) => a.satellite), rng: createRng(seed).fork('recording'), emit });
   const player = sim.player;
   const aid = createAid(sim, { emit, callout, voices });
   orders = createOrders(sim, {
@@ -9222,8 +9226,9 @@ export function createSim({
     a.alive = false;
     emit({ type: 'asteroidBreak', index: a.index, pos: a.pos.clone(), radius: a.radius, satellite: Boolean(a.satellite) });
     if (a.satellite) {
-      if (byPlayer) defeat('derelict');
       if (byPlayer) {
+        defeat('derelict');
+        voyage?.open(a);
         const hull = derelictRng.chance(1 / DERELICT_HULL);
         const item = hull ? null : supplied(DERELICT_SUPPLY * salvaged());
         addPickup(hull ? 'hull' : item ? 'consumable' : 'credits', a.pos, sim.zero, false, item);
@@ -11047,6 +11052,7 @@ export function createSim({
     aid.step();
     parley.step(dt);
     onAir.step(); // the other side answers what this step brought
+    voyage?.step();
   }
 
   if (trapped) standSnare(); // last: its fighters come as any wave does, with the whole sim standing

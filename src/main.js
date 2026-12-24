@@ -32,6 +32,7 @@ import { buyBrood, buySeed } from './sim/broodshop.js';
 import { brokenOf, fixCapital, homeAfter } from './sim/capitalstate.js';
 import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, warpShop } from './sim/warpshop.js';
+import { voyageFor } from './sim/voyage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, RAIDED, raidCapital } from './sim/capitalraid.js';
@@ -357,6 +358,7 @@ function route(ev, cleared = false) {
     case 'boostRefill': hud.boostRefill(); break;
     case 'closeCall': if (ev.back > 0) hud.boostRefill(); audio.closeCall({ level: 1, near: 1, side: ev.side }); break;
     case 'callout': if (ev.hail) audio.hail(ev.side); break;
+    case 'recording': audio.recording(); break;
     case 'shieldDown': audio.shieldDown(); break;
     case 'playerDestroyed':
       timers = []; // nothing still waiting (the gate's message, a leg's swap) talks over the death
@@ -834,7 +836,7 @@ function launch() {
   dock.close();
   const { campaign } = progress.war, { perks } = shipStats(progress);
   const next = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, perks), progress.heard, pastFor(progress.war, progress.side, perks.squadSlots),
-    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), brokenOf(progress.capitals, progress.side));
+    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), brokenOf(progress.capitals, progress.side), voyageFor(progress));
   sightings = {};
   domeTaught = false;
   view.setWarp(); // out of the still sector behind the dock
