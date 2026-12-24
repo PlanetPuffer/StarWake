@@ -159,7 +159,8 @@ export function bakeNear(geometry, sites, unit) {
     return past.some((d, w) => d < reach && (w >= NEAR || (w >= HEARD && past.filter((e, u) => u < w && e > d + 1 / unit).length >= HEARD)));
   };
   const sides = () => [t.a.distanceTo(t.b), t.b.distanceTo(t.c), t.c.distanceTo(t.a)];
-  const tooLong = (names) => names.length > HEARD && Math.max(...sides()) > shortest && [t.a, t.b, t.c, t.getMidpoint(mid)].some((p) => missed(p, names));
+  const halves = [0, 1, 2].map(() => new THREE.Vector3());
+  const tooLong = (names) => names.length > HEARD && Math.max(...sides()) > shortest && [t.a, t.b, t.c, t.getMidpoint(mid), halves[0].lerpVectors(t.a, t.b, 0.5), halves[1].lerpVectors(t.b, t.c, 0.5), halves[2].lerpVectors(t.c, t.a, 0.5)].some((p) => missed(p, names));
 
   const all = []; // each triangle: its `names`, and the first of its corners in the shape as it came (`first`), or its `corners` where it was cut
   /** The triangle of `corners` (each its numbers by attribute), cut up as it needs. */
@@ -242,10 +243,10 @@ const TONGUES = [[0, 0, 1], [0.3, -0.3, 0.7], [-0.35, 0.25, 0.5]]; // a wound's 
 
 /**
  * A warship of `design` as an `object` to place in the world, `paints` over its own (its holder's stripe and engines).
- * `fittings` holds each fitting's state by name: `open` (0 to 1), `heat` (0 to 1, how hot its lamps), `spent` (the share of its
- * rounds gone), a gun's `yaw`, `pitch` and `kick` (0 to 1); set them and `pose()`. `hurt(name)`: that fitting is lost, or
- * that scar of the hull opens, for good: its wreck stands there and the plate round it burns. `update(dt)` each frame;
- * `fires` is what of it burns, as wreckfire.js reads it.
+ * `fittings` holds each fitting's state by name: `open` (0 to 1), `heat` (0 to 1: its lamps light in turn as it rises, one
+ * with no delay at its full by about half), `spent` (the share of its rounds gone), a gun's `yaw`, `pitch` and `kick` (0 to
+ * 1); set them and `pose()`. `hurt(name)`: that fitting is lost, or that scar of the hull opens, for good: its wreck stands
+ * there and the plate round it burns. `update(dt)` each frame; `fires` is what of it burns, as wreckfire.js reads it.
  */
 export function createWarship(design, { paints = {} } = {}) {
   const shape = shapeOf(design), { look, unit } = design, moves = createMoves(shape.parts), all = { ...look.paints, ...paints };

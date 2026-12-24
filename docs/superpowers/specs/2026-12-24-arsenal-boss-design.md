@@ -310,7 +310,7 @@ In no run, and not among the bosses yet.
   (2.5 to 3.1 more over several runs: the warships' ruling allows 3). Budget 12.
 - **Lightness**: half its pixels over 32 under two skies and over 25 under the dimmest star, the rule of §1.
 - **Left for later PRs**: breaking in two (PR 5), the Ghost's veil (its PR 1), a simpler ship for far off (none is needed for the
-  cost), leaving its flames undrawn out of sight (`flameReach`, with the other ships' new hulls). Making its shape takes about a third of a second, once: PR 3 must do it a slice at a time behind the jump, as `kitbuild.js` does.
+  cost), leaving its flames undrawn out of sight (`flameReach`, with the other ships' new hulls). Making its shape takes about a third of a second on a quiet machine (twice that on a busy one), once, and it is kept: PR 3 must do it a slice at a time behind the jump, as `kitbuild.js` does.
 
 ## PR 2: the boss weights (§10)
 
