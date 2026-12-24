@@ -176,9 +176,10 @@ when the way of working changes (edit it in a PR like any other file).
   battle of them costs; the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
   change to a sound or the mix (see that file). After a change under `src/audio/` or `docs/mockups/sound/src/`, first
   `node docs/mockups/sound/build.mjs`.
-- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic] [--seconds 25] [--html before=x.html,after=y.html]
+- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic,raid,duel,incursion] [--seconds 25] [--html before=x.html,after=y.html]
   [--film]`: the built game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to;
-  the two `music` shows take a boss and a battle through every stage, with `--film` as a video that says what the music does (see that file).
+  the other five are shows that take a boss, a battle, a raid, a duel and an incursion through every stage, with `--film` as a video that says
+  what the music does (see that file).
 - `node tests/tools/soundlibrary.mjs <folder>`: every sound of the game as its own file to listen to, in folders, under
   plain names, with `List of sounds.md` (see that file); a new sound needs its name in `tests/tools/soundcatalogue.js`
   (`tests/soundlibrary.test.js` holds that).

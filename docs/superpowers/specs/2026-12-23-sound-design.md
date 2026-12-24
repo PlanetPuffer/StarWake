@@ -392,7 +392,7 @@ what PR 6 builds and the tide.
 - **The calm and the open gate are as quiet as they were**: the page never had them, and with its players they came out 3 to 4 dB louder.
 - **A battle lost fights on** at the kill's stage, in the losing scale, after its ending.
 - **The leading tune is the winning side's**; even, it is the enemy's.
-- **Raids, missions, duels and the rest** keep a wave's band, as they did, until PR 6. A raid's and a duel's end gets no ending yet.
+- **Raids, missions, duels and the rest** keep a wave's band, as they did, until PR 6 (now built, below). A raid's and a duel's end gets no ending yet.
 - **The rogues' pluck keeps to its tune's layer**; on the page half of it went through the strings', silent where none played.
 
 **Measured**
@@ -407,3 +407,46 @@ what PR 6 builds and the tide.
 
 **Not**: heard by anyone; Safari, Firefox or Edge; heat on a Mac; a real six-minute battle. `soundrecord.mjs --film` shows a boss's
 and a battle's stages in 72 s each, their hulls set by the tool.
+
+## Built: PR 6, raids, duels, incursions and the weather's tells
+
+`score.js`: three more scenes, `raid`, `duel` and `incursion`, as rows of data, note for note the page's approved samples (a script
+compared 1.7 million steps of every scene, side, mood, place and four seeds). `band.js`: a duel's wood block and the Bloom's clicks.
+`conductor.js`: when each plays and how it ends. `silent.js`: `gustTell` and `groundTell`, off the page. `ambient.js`, new: the wind
+of a planet and of a comet's trail, and a dead ship's groans. The page plays the game's, and of its own keeps only the tide.
+
+**What plays when**
+- **A raid**, from the moment she is there: her side's tune; a section fallen, the drums; two, the brass and voices; crippled, the
+  finisher on the next beat, climbing from its own first bar. It holds until she has broken up, blasts and all, and then it is won.
+- **A duel**, from the seconds to form up: your tune asks and theirs answers. *The last pair* is a side, either one, that has lost
+  someone and has two or fewer left. It ends as it is decided, not when its pay comes.
+- **An incursion**: every wave in the Bloom's own space (a border with it is not), roused from the second half of them; its boss
+  has the Bloom's own scene. Between waves, the calm. A navy's pilot hears it up to sector 7 or so: from there every such sector
+  holds the Hive-ark (2026-12-24), whose music is the raid's, with the Bloom's tune. An unaligned pilot hears it all the way.
+- **An objective's attacks are its waves**: first, middle and last play as a wave's do, and it is calm while no
+  attacker is there and no courier is left to catch.
+- **The weather**: a gust's tell is all round you; a fire vent's and a rockfall's come from where they will open, by distance, so of
+  the 40 or so vents a lava field opens in a minute and a half, two or three are heard. Each is as long as the sim's own warning.
+
+**Rulings**
+- **A capital that jumps away gives no chords**, only the open gate's calm: the raid is won and paid, but she got away.
+- **A duel drawn, or left by the way out, has no ending**: nobody's tune.
+- **A stage that does not wait for the bar always starts at its own first bar.** One that came in on a bar line used to go on from the
+  old count, and the finisher would have begun up to a fifth high.
+- **`spout`** (a waterspout throwing you) stays silent: the hurt it does is heard as a hit.
+
+**New since the design**
+- **A comet's trail** *(for the owner to hear)*: a low cold rush, louder as you near it, quiet even inside (5 dB under your engine).
+  It is the planet's wind, turned low: nothing new runs. The tunnel shuts it out, as it does your engines. Nothing else of the comet sounds.
+- **A dead ship** groans as you come within 120 of its hull, a section's groan slowed and with no blast, and once more if you are by it
+  40 s later; never a third time.
+- **The story's recordings** keep their one soft tone.
+
+**Measured**
+- Loudness (loudest 3 s): a raid −33.9 to −27.5, its finisher −33.5; a duel −31.7 and −30.4; an incursion −33.2 and −31.9; as on the
+  page. The finisher is 6 dB under the stage before it, as designed: it clears the air for the climb.
+- `--budget`: 1.8 yardsticks for the battle, 1.9 with a raid's fullest stage under the same guns (at most 3.5). `--live`: asleep
+  everywhere it was. Every hand-over and ending rendered: no silence, no click. Nothing in `src/sim/` changed.
+
+**Not**: heard by anyone; Safari, Firefox or Edge; a raid or a duel flown by a person. `soundrecord.mjs --film` shows each in under a
+minute, its parts broken and its pilots downed by the tool.
