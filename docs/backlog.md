@@ -2083,6 +2083,12 @@ it), and add new deferred findings here in the PR that defers them.
 
 - A capital's broadside makes no sound of its own as it fires; only a shell that strikes you does.
 
+## Seen on 2026-12-23
+
+- **Big blasts glow square.** The game's own bloom leaves a square edge round a large, very bright blast; it shows in films taken
+  close by. Small, in the bloom pass.
+- **`npm run shot -- jump` fails on its default seed** (the scenario, not the game); `--seed 7` works.
+
 ## Mines that hunt (`hunting-mines`)
 
 - **No band holds a ringfort's last phase flown close in.** The fight harness's pilots keep 400 and 500 off, where no mine
@@ -2091,6 +2097,14 @@ it), and add new deferred findings here in the PR that defers them.
 - `mines.mjs theirs` flies hands who never boost away and hands who always do; a person is between. The model takes the first.
 - A mine tender's shell and a mortar's mines are in no part of the difficulty model (no satellite or ground gun is). Circled
   120 to 300 out for a minute at sector 5, a tender's took 3 hull at most (none before); a mortar's were not measured.
+
+## Lighter battles, PR 1 (the step)
+
+- **On GitHub's machines two of six bought-out battles still step at 1.81 and 1.87 times the prism's**, over the 1.6 aimed
+  for (the limit is 2; no test times it there). Nothing large is left in the step: `ward` and the wing's `strikeFoe` measure
+  every enemy each step, and the step's own loops pass over the capitals' idle parts some 25 times.
+- **`tests/shipshape.test.js` flies six kinds of sector.** A field given late to a ship met only in others is not seen; it
+  makes those sectors a little dearer and nothing else.
 
 ## Fleet war build 5: repairs in a battle (battle-repairs)
 
