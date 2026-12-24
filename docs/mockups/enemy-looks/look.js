@@ -47,7 +47,7 @@ export function redrawn(id, { side = 'compact', shade = 3, fine = true, hurt = 0
   const material = shipMaterial(enemyPaints(palette), { moves, rim: palette.rim ?? null, wounds: woundsOf(geometry, createRng(shade + 11)) });
   material.userData.u.uHurt.value = hurt;
   const far = Math.min(1, Math.max(0, (dist - 80) / 170)); // near, its paint says who built it; far off, its rim, its lamps and its engines' glow say where and what it is
-  material.userData.u.uRim.value.multiplyScalar(0.22 + 0.98 * far);
+  material.userData.u.uRim.value.multiplyScalar(0.22 + (id === 'tender' ? 2.6 : 0.98) * far); // a tender has no engines to be seen by
   hidden.forEach((name) => moves.hide(name));
   const object = new THREE.Group(), hull = new THREE.Mesh(geometry, material);
   hull.frustumCulled = false;

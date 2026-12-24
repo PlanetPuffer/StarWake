@@ -58,39 +58,47 @@ function shielder(k, side) {
 // Its mouth opens as its pulse winds up, and stands shut between pulses.
 
 function pulsedrone(k, side) {
-  if (side === 'compact') {
-    k.hull([[-0.9, 0.5, 0.5, 0.5], [0.2, 0.6, 0.6, 0.6], [1.5, 0.34, 0.34, 0.34]], { section: 'round', smooth: true, steps: 3, paint: 'body', ends: ['soot', 'dark'] });
-    hoop(k, [0, 0], -0.75, -0.55, 0.5, 0.66, 'accent', { both: false });
-    ball(k, [0, 0, -1.2], 0.42, 'lamp', { both: false });
-    for (let i = 0; i < 4; i++) { // four petals of a trumpet
-      const a = (i * TAU) / 4 + TAU / 8, dir = [Math.sin(a), Math.cos(a)];
-      k.move([dir[0] * 0.55, dir[1] * 0.55, -0.8], (s) => ({ turn: [dir[1] * (0.45 * s.act - 0.12), -dir[0] * (0.45 * s.act - 0.12), 0] }), () => {
-        k.box([0.98, 0.1, 1.5], [dir[0] * 0.78, dir[1] * 0.78, -1.42], { rot: leaf(a, 0.3), both: false, nose: [1.55, 0.6], tail: [0.75, 1], cut: 0.03 });
-        k.box([1.5, 0.12, 0.16], [dir[0] * 1.0, dir[1] * 1.0, -2.1], { rot: leaf(a, 0.3), both: false, paint: 'accent', cut: 0.03 });
-      }, { far: true });
-    }
-    k.wing([[0.5, 0, 0.3, 1.2, 0.12], [1.5, 0, 1.1, 1.6, 0.06]], { paint: (i, c) => (c < 0.2 ? 'accent' : 'body') });
-    engine(k, [0, 0, 2.2], 0.36, 0.36, 1.1, { long: 1.2, both: false });
-  } else if (side === 'hegemony') { // a square horn, its four flaps slabs
-    k.box([1.3, 1.1, 2.2], [0, 0, 0.45], { both: false, cut: 0.16, tail: [0.75, 0.7] });
-    for (const z of [0.0, 0.5, 1.0]) k.box([1.42, 1.2, 0.16], [0, 0, z], { both: false, paint: 'accent', cut: 0.16 });
-    k.box([0.7, 0.6, 0.4], [0, 0, -0.85], { both: false, paint: 'lamp', cut: 0.06 });
-    k.move([0.6, 0, -0.6], (s) => ({ turn: [0, -(0.05 + 0.5 * s.act), 0] }), () => { k.box([0.2, 1.25, 1.6], [0.72, 0, -1.35], { cut: 0.05, nose: [1, 1.25] }); k.box([0.24, 1.6, 0.18], [0.73, 0, -2.1], { paint: 'accent', cut: 0.04 }); }, { far: true });
-    for (const y of [1, -1]) k.move([0, 0.5 * y, -0.6], (s) => ({ turn: [y * (0.05 + 0.5 * s.act), 0, 0] }), () => { k.box([1.05, 0.2, 1.6], [0, 0.62 * y, -1.35], { both: false, cut: 0.05, nose: [1.25, 1] }); k.box([1.3, 0.24, 0.18], [0, 0.63 * y, -2.1], { both: false, paint: 'accent', cut: 0.04 }); }, { far: true });
-    k.box([0.8, 0.24, 1.2], [1.0, 0, 0.9], { cut: 0.06, tail: [0.8, 0.8] });
+  /** A horn blown forward: `flare` [z, radius] from the throat to the lip, `t` thick at the lip; drawn round or `square`, `tall` of its width high. */
+  const horn = (flare, t, { ring = 'round', seg = 24, tall = 1, body = 'body' } = {}) => {
+    const [z1, r1] = flare.at(-1), at = (z, r, paint) => [z, r, r * tall, paint], back = [...flare].reverse();
+    k.drum([0, 0], [...flare.map(([z, r]) => at(z, r * 0.94, 'dark')), at(z1, r1, 'accent'), at(z1 + t, r1 + t * 0.3, 'accent'), at(z1 + t * 2.4, r1 + t * 0.1, body), ...back.filter(([z]) => z > z1 + t * 2.5).map(([z, r]) => at(z, r + t * 0.3, body)), at(flare[0][0] + 0.02, flare[0][1] * 0.94, 'dark')], { ring, seg, both: false });
+    k.drum([0, 0], [at(z1 + (flare.at(-2)[0] - z1) * 1.0, flare.at(-2)[1] * 0.93, 'lamp'), at(z1 + (flare.at(-2)[0] - z1) * 0.82, flare.at(-2)[1] * 0.93 + (r1 - flare.at(-2)[1]) * 0.1, 'lamp')], { ring, seg, both: false }); // the lit ring in its mouth
+  };
+  /** `n` turns of a coil from z0 to z1, `r` out. */
+  const coil = (z0, z1, r, n, t, paint) => { const m = n * (k.fine ? 10 : 6), at = (i) => { const a = (i / m) * n * TAU; return [Math.sin(a) * r, Math.cos(a) * r, z0 + ((z1 - z0) * i) / m]; }; for (let i = 0; i < m; i++) k.rod(at(i), at(i + 1), t, { seg: 5, paint }); };
+  const out = (s) => ({ slide: [0, 0, 0.42 - 0.5 * s.act] }); // the horn runs out over the tell, off the lit coil it covers
+  if (side === 'compact') { // a trumpet
+    ball(k, [0, 0, -0.95], 0.36, 'lamp', { both: false });
+    k.hull([[-0.9, 0.3, 0.3, 0.3], [0.3, 0.34, 0.34, 0.34], [0.7, 0.62, 0.62, 0.62], [1.2, 0.6, 0.6, 0.6], [1.7, 0.34, 0.34, 0.34]], { section: 'round', smooth: true, steps: 3, paint: (z) => (z < 0.45 ? 'dark' : 'body'), ends: ['dark', 'dark'] });
+    for (const z of [-0.5, -0.18, 0.14]) hoop(k, [0, 0], z, z + 0.14, 0.3, 0.47, 'lamp', { both: false, seg: 16 });
+    k.move([0, 0, 0], out, () => horn([[-0.75, 0.44], [-1.1, 0.52], [-1.45, 0.72], [-1.75, 1.1], [-1.95, 1.62], [-2.02, 1.95]], 0.07), { far: true });
+    k.wing([[0.45, 0, 0.6, 1.5, 0.12], [1.35, 0, 1.35, 1.9, 0.05]], { paint: (i, c) => (c < 0.2 ? 'accent' : 'body') });
+    engine(k, [0, 0, 2.2], 0.34, 0.34, 1.2, { long: 1.2, both: false });
+  } else if (side === 'hegemony') { // a siren: a square horn in two steps, ribs down it
+    k.box([0.62, 0.5, 0.5], [0, 0, -0.95], { both: false, paint: 'lamp', cut: 0.1, nose: [0.6, 0.6] });
+    k.hull([[-0.8, 0.34, 0.28, 0.28], [0.2, 0.34, 0.28, 0.28], [0.35, 0.72, 0.5, 0.5], [1.3, 0.72, 0.5, 0.5], [1.75, 0.46, 0.34, 0.34]], { section: 'block', paint: (z) => (z < 0.3 ? 'dark' : 'body'), ends: ['dark', 'dark'] });
+    for (const z of [-0.45, -0.15]) k.box([0.9, 0.76, 0.14], [0, 0, z], { both: false, paint: 'lamp', cut: 0.05 });
+    k.move([0, 0, 0], out, () => {
+      horn([[-0.6, 0.62], [-1.0, 0.7], [-1.05, 1.0], [-1.45, 1.12], [-2.0, 1.9]], 0.09, { ring: 'square', tall: 0.78 });
+      for (const x of [0.38, 1.0]) for (const y of [1, -1]) k.box([0.1, 0.34, 0.95], [x, y * 1.0, -1.42], { paint: 'dark', rot: [y * 0.62, 0, 0], cut: 0.03 });
+    }, { far: true });
+    k.box([0.5, 0.42, 1.3], [0.82, 0, 0.85], { paint: 'accent', cut: 0.1, tail: [0.6, 0.7], nose: [0.7, 0.7] });
     engine(k, [0, 0, 2.25], 0.42, 0.3, 1.2, { ring: 'square', long: 1.2, both: false });
-  } else { // a coil on a pole: three rings of three sizes, and the ball they feed
-    const h = k.hull([[0.3, 0.4, 0.4, 0.4], [0.5, 0.52, 0.52, 0.52], [1.4, 0.5, 0.5, 0.5], [1.6, 0.36, 0.36, 0.36]], { section: 'facet', ends: ['dark', 'dark'] });
-    wanted(k, h, [[0.6, 0.09], [0.8, 0.09]], 1.15);
-    k.rod([0, 0, 0.4], [0, 0, -1.7], 0.16, { paint: 'dark', seg: 8 });
-    ball(k, [0, 0, -1.95], 0.42, 'lamp', { both: false });
-    [[-0.1, 1.15, 'body'], [-0.7, 0.92, 'patch'], [-1.25, 0.66, 'body']].forEach(([z, r, paint], i) => k.move([0, 0, z], (s) => ({ slide: [0, 0, -0.16 * i * s.act], turn: [0, 0, s.spin * (i % 2 ? -0.2 : 0.2)] }), () => {
-      hoop(k, [0, 0], z - 0.13, z + 0.13, r - 0.2, r, paint, { both: false, seg: 16 });
-      for (let j = 0; j < 3; j++) { const a = (j * TAU) / 3 + i; k.rod([Math.sin(a) * 0.1, Math.cos(a) * 0.1, z], [Math.sin(a) * (r - 0.1), Math.cos(a) * (r - 0.1), z], 0.05, { paint: 'metal', seg: 5 }); }
-    }, { far: true }));
-    for (const [x, y] of [[0.5, 0.5], [-0.62, 0.1], [0.2, -0.6]]) k.rod([x * 0.8, y * 0.8, 0.7], [x * 1.5, y * 1.5, -0.1], 0.05, { paint: 'accent', seg: 5 });
-    k.sheet([[0.4, 0.6], [1.5, 1.0], [1.5, 1.5], [0.4, 1.4]], 0, 0.06, { paint: 'patch', edge: 'dark' });
-    k.sheet([[-0.4, 0.6], [-1.2, 0.8], [-1.2, 1.4], [-0.4, 1.4]], 0.1, 0.06, { paint: 'body', edge: 'dark' });
+  } else { // a dish of odd plates on a pole, a coil wound down it
+    const h = k.hull([[0.5, 0.36, 0.36, 0.36], [0.7, 0.54, 0.54, 0.54], [1.4, 0.5, 0.5, 0.5], [1.65, 0.34, 0.34, 0.34]], { section: 'facet', ends: ['dark', 'dark'] });
+    wanted(k, h, [[0.78, 0.09], [0.97, 0.09]], 1.22);
+    k.rod([0, 0, 0.6], [0, 0, -1.3], 0.16, { paint: 'dark', seg: 8 });
+    ball(k, [0, 0, -1.4], 0.32, 'lamp', { both: false });
+    k.move([0, 0, 0], (s) => ({ turn: [0, 0, s.spin * 0.6] }), () => coil(-0.95, 0.5, 0.46, 3.5, 0.085, 'metal'));
+    [[1.5, 'body'], [1.25, 'patch'], [1.6, 'body'], [1.05, 'accent'], [1.5, 'patch'], [1.35, 'body'], [1.55, 'body']].forEach(([l, paint], i) => {
+      const a = (i * TAU) / 7, dir = [Math.sin(a), Math.cos(a)], tip = 0.75, at = (d) => [dir[0] * (0.3 + d * Math.sin(tip)), dir[1] * (0.3 + d * Math.sin(tip)), -0.95 - d * Math.cos(tip)];
+      k.move([dir[0] * 0.3, dir[1] * 0.3, -0.95], (s) => ({ turn: [dir[1] * (0.34 * s.act - 0.2), -dir[0] * (0.34 * s.act - 0.2), 0] }), () => {
+        k.box([0.62, 0.07, l], at(l / 2), { rot: leaf(a, tip), both: false, paint, nose: [1.7, 1], tail: [0.55, 1], cut: 0.02 });
+        k.detail(() => k.box([0.07, 0.12, l], at(l / 2), { rot: leaf(a, tip), both: false, paint: 'dark', cut: 0.02 }));
+      }, { far: true });
+    });
+    k.sheet([[0.4, 0.8], [1.4, 1.2], [1.4, 1.7], [0.4, 1.5]], 0, 0.06, { paint: 'patch', edge: 'dark' });
+    k.sheet([[-0.4, 0.8], [-1.1, 1.0], [-1.1, 1.5], [-0.4, 1.5]], 0.1, 0.06, { paint: 'body', edge: 'dark' });
     engine(k, [0, 0, 2.2], 0.38, 0.38, 1.3, { long: 1.2, both: false });
   }
 }
@@ -209,8 +217,12 @@ function courier(k, side) {
   } else if (side === 'hegemony') {
     k.hull([[-3.9, 0.14, 0.08, 0.1], [-3.2, 0.4, 0.26, 0.24], [-1.6, 0.46, 0.32, 0.28], [-1.4, 0.3, 0.22, 0.22], [1.6, 0.3, 0.22, 0.22], [1.8, 0.62, 0.5, 0.46], [2.8, 0.58, 0.46, 0.44]], { section: 'belt', paint: (z, s) => (s > 4 ? 'dark' : 'body'), ends: ['dark', 'dark'] });
     k.box([0.4, 0.1, 0.08], [0, 0.2, -3.3], { both: false, paint: 'lamp', rot: [0.3, 0, 0] });
-    for (const z of [-0.85, 0.15, 1.15]) for (const y of [0.24, -0.24]) k.box([0.95, 0.66, 0.9], [0.76, y * 1.5, z], { paint: 'patch', cut: 0.06 }); // crates in two rows
-    for (const z of [-0.35, 0.65]) k.box([2.6, 1.5, 0.14], [0, 0, z], { both: false, paint: 'accent', cut: 0.1 });
+    // Its load, no two alike: a ribbed container and a tank a side, a crate behind each, in clamps off the spine.
+    k.hull([[-1.45, 0.34, 0.26, 0.3, 0.78, -0.4], [-1.25, 0.46, 0.34, 0.4, 0.78, -0.4], [0.75, 0.46, 0.34, 0.4, 0.78, -0.4], [0.9, 0.4, 0.3, 0.34, 0.78, -0.4]], { section: 'block', both: true, paint: 'patch', ends: ['accent', 'accent'] });
+    for (let i = 0; i < 5; i++) k.detail(() => k.box([1.0, 0.8, 0.1], [0.78, -0.43, -1.0 + i * 0.38], { paint: 'body', cut: 0.05 }));
+    k.drum([0.74, 0.42], [[-0.95, 0.001, 0.001, 'body'], [-0.85, 0.24, 0.24, 'body'], [-0.62, 0.38, 0.38, 'body'], [1.0, 0.38, 0.38, 'accent'], [1.14, 0.38, 0.38, 'body'], [1.38, 0.22, 0.22, 'dark'], [1.45, 0.001, 0.001]], { seg: 14 });
+    k.box([0.84, 0.6, 0.62], [0.74, -0.42, 1.32], { paint: 'body', cut: 0.1 });
+    for (const z of [-0.3, 0.45]) { k.box([0.12, 1.36, 0.14], [1.27, 0, z], { paint: 'dark', cut: 0.04 }); k.box([1.2, 0.14, 0.14], [0.7, 0, z], { paint: 'dark', cut: 0.04 }); }
     k.move([0.5, 0, 2.2], (s) => ({ turn: [0, 0.3 - 0.5 * s.speed, 0] }), () => k.box([0.8, 0.18, 0.8], [1.0, 0, 2.4], { cut: 0.05, nose: [1, 0.4], tail: [0.8, 0.8] }), { far: true });
     k.box([0.3, 0.5, 0.8], [0, 0.65, 2.2], { both: false, cut: 0.06, nose: [0.6, 0.6] });
     tail({ ring: 'square' });
@@ -312,8 +324,9 @@ function reaver(k) {
 // adrift from its open slip.
 
 function tender(k) {
-  k.drum([0, 0], [[-9, 0.4, 0.4, 'dark'], [-8.4, 1.6, 1.6, 'dark'], [-5.4, 2, 2, 'body'], [-3.4, 5.4, 5.4, 'body'], [-1.3, 6.8, 6.8, 'dark'], [1.3, 6.8, 6.8, 'accent'], [1.9, 6.6, 6.6, 'body'], [3.4, 5.6, 5.6, 'body'], [3.6, 3.2, 3.2, 'dark'], [5.4, 2.8, 2.8, 'body'], [6, 1.6, 1.6, 'dark'], [8.6, 0.8, 0.8, 'dark'], [9, 0.001, 0.001, 'dark']], { seg: 20, both: false, stand: [0, 0] });
-  for (const a of [0.4, 2.5, 4.6]) k.box([1.8, 0.6, 0.4], [Math.sin(a) * 2.95, 4.5, Math.cos(a) * 2.95], { both: false, paint: 'lamp', rot: [0, a, 0], cut: 0.05 });
+  k.drum([0, 0], [[-9, 0.4, 0.4, 'dark'], [-8.4, 1.6, 1.6, 'dark'], [-5.4, 2, 2, 'body'], [-3.4, 5.4, 5.4, 'body'], [-1.3, 6.8, 6.8, 'dark'], [1.3, 6.8, 6.8, 'accent'], [1.9, 6.6, 6.6, 'body'], [3.4, 5.6, 5.6, 'body'], [3.6, 3.2, 3.2, 'dark'], [5.4, 2.8, 2.8, 'body'], [6, 1.6, 1.6, 'dark'], [6.2, 2.1, 2.1, 'lamp'], [8.9, 1.9, 1.9, 'dark'], [9.2, 2.4, 2.4, 'dark'], [9.7, 0.001, 0.001, 'dark']], { seg: 20, both: false, stand: [0, 0] });
+  k.drum([0, 0], [[-3.0, 5.9, 5.9, 'lamp'], [-1.9, 6.95, 6.95, 'lamp'], [-1.85, 6.7, 6.7]], { seg: 24, both: false, stand: [0, 0] });
+  k.drum([0, 0], [[2.3, 6.75, 6.75, 'lamp'], [2.75, 6.5, 6.5, 'lamp'], [2.8, 6, 6]], { seg: 24, both: false, stand: [0, 0] }); // the lit line round its hub: what you find it by, with its beacon
   k.move([0, 0, 0], (s) => ({ turn: [0, (TAU / 8) * s.act + s.spin * 0.02, 0] }), () => {
     k.drum([0, 0], [[-0.6, 10.6, 10.6, 'dark'], [-0.6, 11.6, 11.6, 'body'], [0.6, 11.6, 11.6, 'dark'], [0.6, 10.6, 10.6, 'dark'], [-0.6, 10.6, 10.6]], { seg: 32, both: false, stand: [0, 0] });
     for (let i = 0; i < 8; i++) {
