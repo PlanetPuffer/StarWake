@@ -184,7 +184,7 @@ export function flameMesh(geometry, color, radius, base, moves) {
         float slim = mix(1.0, min(size.x, size.y) / max(size.x, size.y), 0.35 * t); // a wide flame draws in as it runs
         vec2 wide = size.x > size.y ? vec2(size.x * slim, size.y) : vec2(size.x, size.y * slim);
         vec3 p = centre + vec3(position.xy * wide * r, t * uLong * mix(1.0, 0.55, hot));
-        vec3 n = vec3(position.xy / wide, 0.0); if (part > -0.5) { // with its bell, as if the bell did not flare
+        vec3 n = vec3(position.xy, 0.0); if (part > -0.5) { // a flat flame thins toward its edges as a round one does; it moves with its bell, as if the bell did not flare
           carry(p, n); }
         n = normalize(normalMatrix * n); vec4 mv = modelViewMatrix * vec4(p, 1.0);
         vFace = abs(dot(n, normalize(-mv.xyz)));
@@ -211,17 +211,18 @@ export function flameMesh(geometry, color, radius, base, moves) {
   return mesh;
 }
 
-/** `rng`'s pick of `count` painted plates of `geometry`, a broad one the likelier, that `faces(normal)` allows and stand `apart` from each other: the middle of each. */
-export function spotsOn(geometry, rng, { count, faces, apart }) {
+/** `rng`'s pick of `count` painted plates of `geometry`, a broad one the likelier, that `faces(normal)` allows and stand `apart` from each other and off the seats in `clear` (arsenal.js), either side: the middle of each. */
+export function spotsOn(geometry, rng, { count, faces, apart, clear = [] }) {
   const { position: p, normal: n, slot } = geometry.attributes, open = [], out = [];
-  const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
+  const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3()), middle = (v) => [0, 1, 2].reduce((sum, i) => sum.add(a.fromBufferAttribute(p, v + i)), new THREE.Vector3()).divideScalar(3);
+  const seated = (at) => clear.some(({ at: [x, , z], u }) => Math.hypot(Math.abs(at.x) - Math.abs(x), at.z - z) < 0.85 * u);
   for (let v = 0; v < p.count; v += 3) {
-    if (slot.getX(v) > 2.5 || !faces(a.fromBufferAttribute(n, v))) continue;
+    if (slot.getX(v) > 2.5 || !faces(a.fromBufferAttribute(n, v)) || seated(middle(v))) continue;
     const area = b.fromBufferAttribute(p, v + 1).sub(a.fromBufferAttribute(p, v)).cross(c.fromBufferAttribute(p, v + 2).sub(a)).length();
     for (let i = Math.min(20, Math.floor(area * 16)); i > 0; i--) open.push(v); // none on a sliver, such as a fin's edge
   }
   for (let tries = 0; out.length < count; tries++) {
-    const v = rng.pick(open), at = [0, 1, 2].reduce((sum, i) => sum.add(a.fromBufferAttribute(p, v + i)), new THREE.Vector3()).divideScalar(3);
+    const v = rng.pick(open), at = middle(v);
     if (tries > 60 || out.every((o) => o.distanceTo(at) > apart)) out.push(at);
   }
   return out;
