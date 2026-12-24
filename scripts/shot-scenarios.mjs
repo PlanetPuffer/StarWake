@@ -3246,6 +3246,47 @@ const HUD_FLIGHT = ({ side, sector }) => {
   ];
 };
 
+/** Your ship held `off` units from the boss, else from the first of what flies against you, looking at it: a fight as you see it. */
+const FACE_FIGHT = (off) => ({ call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  for (let k = 0; k < 40; k++) {
+    const foes = sim.boss?.alive ? [sim.boss] : sim.enemies.filter((e) => e.alive && !e.friendly && !e.hidden && !(e.arrival > 0));
+    if (!foes.length) return 'FAIL: nobody to face';
+    const mid = foes[0].flight.position, way = f.position.clone().sub(mid);
+    if (way.length() < 1) way.set(0, 0, 1);
+    f.position.copy(mid).addScaledVector(way.normalize(), ${off}); f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, mid, new V(0, 1, 0.001).normalize()));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 30);
+  }
+  return 'ok';
+})()` });
+/** The warnings and the arrows held lit, not caught mid-blink; then the page laid out and a frame drawn over what it measured. */
+const HUD_LIT = [
+  { call: `(() => { if (!document.getElementById('lit')) document.head.append(Object.assign(document.createElement('style'), { id: 'lit', textContent: '.warnings *, .hud-svg * { animation: none !important; }' })); return 'ok'; })()` },
+  { wait: 300 }, { call: `(() => { starwake.advance(0); return 'ok'; })()` },
+];
+/** What the warnings say at their fullest, put there by hand: a lock, two missiles, a broadside and a tractor's hold. */
+const EVERY_WARNING = { call: `(() => {
+  const [lock, tractor, broadside] = document.querySelectorAll('.warnings .lock-warn');
+  lock.textContent = 'LOCK'; tractor.textContent = 'TRACTOR LOCK · BOOST TO BREAK FREE'; broadside.textContent = 'BROADSIDE';
+  document.querySelector('.missile-warn').textContent = 'MISSILE ×2 1.4s';
+  return 'ok';
+})()` };
+/** The HUD's arrows, labels and warnings: a wave with a missile coming, a fleet battle and a boss, then every warning at once. */
+const HUD_WARNED = ({ side, sector }) => {
+  const rival = side === 'hegemony' ? 'compact' : 'hegemony', n = Math.max(sector, 8);
+  const plain = (boss) => JSON.stringify({ boss, planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: SKIES.dark });
+  return [
+    ...launchRun(side, 1), ...invincible, HUD_KIT(side, true),
+    { call: JUMP(6, plain(null), 'true') }, QUIET(7), FACE_FIGHT(70), HUD_WORN, ...HUD_LIT, { shot: 'fight' },
+    { call: JUMP(n, JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival }, sectorSeed: seedFor('wrecks', 4260) }), 'true') },
+    PASS(20, '!sim.opening'), PASS(66), STAND('ours.clone().lerp(theirs, 0.3).add(new V(0, 120, 0))', 'theirs'), HUD_WORN, ...HUD_LIT, { shot: 'battle' },
+    { call: JUMP(n, plain('carrier'), 'true') }, { call: BOSS_IN }, FACE_FIGHT(330), HUD_WORN, ...HUD_LIT, { shot: 'boss' },
+    EVERY_WARNING, { shot: 'every' },
+  ];
+};
+
 /**
  * A broadside as you meet it (the fleet war design, §3): the two capitals 900 apart, the first's lanes laid and held at
  * `t` seconds of their glow (its shells leave at 2), your ship at `eye` looking at `at`, each a point in terms of its
@@ -3350,6 +3391,10 @@ export const SCENARIOS = {
   'flight-hud': {
     describe: 'the whole flight HUD, and the same frames with none of it, with what it says as JSON: a quiet sector, a full Tender, then a fleet battle with every slot full, a missile and a lock on you, in the dark and against a star',
     steps: HUD_FLIGHT,
+  },
+  'hud-warnings': {
+    describe: "the HUD's arrows, labels and warnings: a wave with a missile and a lock on you, a fleet battle, a boss, and every warning at once (--side compact|hegemony)",
+    steps: HUD_WARNED,
   },
   ...Object.fromEntries(Object.entries(SKIES).flatMap(([sky, seed]) => [
     [`ironmaw-${sky}`, {
