@@ -7,7 +7,7 @@ import { ARRIVE_TIME, BOSS_DELAY, BREATHER, createSim, MAX_ENEMIES } from '../sr
 import { GUARD_TEARS, BOSS_ARMOR, CARRIER_FIGHTERS, BOSS_PHASES, bossPhase, hullPoint, shipGap, shipHit } from '../src/sim/boss.js';
 import { SEAL_TIME } from '../src/sim/staying.js';
 import { rightOf, upOf } from '../src/sim/flight.js';
-import { DT, arena, controls, killPlayer, run, landed } from './simkit.js';
+import { DT, arena, controls, inPhase, killPlayer, run, landed } from './simkit.js';
 import { checkBoxes, halfAt, pilot, structure, samples } from './bosskit.js';
 
 // ---------- the plans ----------
@@ -198,14 +198,18 @@ test('a bolt dropped onto any structural part of the carrier hits it, and one 2 
 
 test('while a bay stands the hull takes 40% of the damage; a bay destroyed tears its half of 12% of the hull, past the shield', () => {
   const { sim, boss, parts } = bossArena();
+  inPhase(boss, 2);
+  boss.dmg.shield = 0;
+  boss.dmg.regenTimer = Infinity; // no shield comes back to soak a hit
   let before = total(boss.dmg);
-  intoBow(sim, boss, 100);
+  intoBow(sim, boss, 10); // light enough to land in full (see staying.js)
   run(sim, 0.3, hold(sim));
-  assert.ok(Math.abs(before - total(boss.dmg) - 100 * BOSS_ARMOR) < 1e-9, `took ${before - total(boss.dmg)}`);
+  assert.ok(Math.abs(before - total(boss.dmg) - 10 * BOSS_ARMOR) < 1e-9, `took ${before - total(boss.dmg)}`);
 
   const [bay, other] = parts.filter((p) => p.role === 'hangar');
   bay.dmg.shield = 0;
   bay.dmg.hull = 1;
+  boss.dmg.shield = 50;
   const { hull, shield, hullMax } = boss.dmg;
   intoPart(sim, bay, 10);
   const ev = run(sim, 0.3, hold(sim));
@@ -229,6 +233,7 @@ test('while a bay stands the hull takes 40% of the damage; a bay destroyed tears
 
 test('bays launch pairs of fighters out of their mouths, never more than six at once', () => {
   const { sim, boss, parts } = bossArena();
+  inPhase(boss, 2);
   const bays = parts.filter((p) => p.role === 'hangar');
   for (const b of bays) { b.stun = 0; b.ai.timer = 0; }
   boss.ai.course.run = true; // stunned, on the straight
@@ -271,24 +276,20 @@ test('a turret fires only at a player on its side of the hull', () => {
   for (const id of below) assert.ok(!top.has(id), 'from below, the belly turrets');
 });
 
-test('at 60% and 30% of its hull the carrier enters a new phase, and its turrets fire faster', () => {
+test('at 65% and 30% of its hull the carrier enters a new phase: its turrets go at the first, its bays at the second', () => {
   const { sim, boss, parts } = bossArena();
-  for (const t of parts) if (t.role === 'turret') t.stun = 0;
-  const keep = over(sim, boss, 150);
-  const shots = () => { run(sim, 3, keep); return ofType(run(sim, 9, keep), 'shot').filter((s) => s.owner === 'enemy').length; }; // counted once the turrets are round on the player
-  const slow = shots();
-  const nudge = () => { intoBow(sim, boss, 10); return run(sim, 0.3, keep); };
-  boss.dmg.shield = 0;
-  boss.dmg.hull = boss.dmg.hullMax * 0.6 + 1;
+  const keep = over(sim, boss, 150), standing = () => [...new Set(parts.filter((p) => p.alive).map((p) => p.role))];
+  const nudge = () => { boss.dmg.shield = 0; intoBow(sim, boss, 10); return run(sim, 0.3, keep); };
+  boss.dmg.hull = boss.dmg.hullMax * 0.65 + 1;
+  assert.deepEqual(standing(), ['turret', 'hangar']);
   assert.deepEqual(ofType(nudge(), 'bossPhase').map((e) => e.phase), [2]);
-  run(sim, SEAL_TIME, keep); // sealed at its mark, its shield coming back meanwhile
-  boss.dmg.shield = 0;
+  assert.deepEqual(standing(), ['hangar']);
+  run(sim, SEAL_TIME, keep); // sealed at its mark
   boss.dmg.hull = boss.dmg.hullMax * 0.3 + 1;
   assert.deepEqual(ofType(nudge(), 'bossPhase').map((e) => e.phase), [3]);
   assert.equal(boss.phase, 3);
-  const fast = shots();
-  assert.ok(fast / slow > 1.7 && fast / slow < 2.3, `${slow} shots, then ${fast}`);
-  assert.deepEqual([bossPhase('carrier', 0.61), bossPhase('carrier', 0.6), bossPhase('carrier', 0.31), bossPhase('carrier', 0.3)], [1, 2, 2, 3]);
+  assert.deepEqual(standing(), []);
+  assert.deepEqual([bossPhase('carrier', 0.66), bossPhase('carrier', 0.65), bossPhase('carrier', 0.31), bossPhase('carrier', 0.3)], [1, 2, 2, 3]);
   assert.deepEqual(BOSS_PHASES.carrier.map((p) => p.launch), [9, 6, 4]);
 });
 

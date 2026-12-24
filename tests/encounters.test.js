@@ -13,6 +13,7 @@ import { targetKinds } from '../src/sim/world.js';
 import { WEAPON_KINDS, effectOf, layerHits, multiplier } from '../src/sim/matchups.js';
 import { BASE_SHIP, mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
 import { advanceRun, createRun, endRun, foldLeg, routeCards } from '../src/sim/run.js';
+import { BOSS_FORMS } from '../src/sim/boss.js';
 import { arena, dartAhead, high, inRun, settle, shoot, topOf, openRun, openStructures } from './simkit.js';
 
 const ids = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
@@ -343,7 +344,7 @@ test("a boss's page says its hull hardens, how that shows, and where it seals; n
     assert.match(staying, /hull hardens/, id);
     assert.match(staying, /Past sector 6 its own attacks hit harder/, id);
     assert.match(staying, cls === 'creature' ? /hide pales/ : /seams glow/, id);
-    assert.match(staying, id === 'prism' ? /At 60% of its hull it seals/ : /At 60% and again at 30% of its hull it seals/, id);
+    assert.match(staying, id === 'prism' ? /At 60% of its hull it seals/ : BOSS_FORMS[id] ? /At 65% and again at 30% of its hull it seals/ : /At 60% and again at 30% of its hull it seals/, id);
     assert.ok(staying.includes(`${SEAL_TIME} s`), id);
     assert.doesNotMatch(staying, /parts never harden/, `${id}: a part that never breaks passes its hits to the hull`);
   }

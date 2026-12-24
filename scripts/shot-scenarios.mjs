@@ -4314,7 +4314,7 @@ export const SCENARIOS = {
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...['carrier', 'ovarch'].flatMap((boss) => BRACED(Math.max(8, sector), boss))],
   },
   targeting: {
-    describe: 'what the target bracket says: a part in the open, a shielded one, one behind the hull, a dreadnought from a flank, and a city target under its dome',
+    describe: 'what the target bracket says: a part in the open, a shielded one, one behind the hull, a shut vent of a dreadnought, and a city target under its dome',
     steps: ({ side, sector }) => [
       ...launchRun(side, sector), ...invincible,
       ...ENEMY_CAPITAL(side),

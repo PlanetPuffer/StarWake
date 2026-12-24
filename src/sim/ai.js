@@ -22,7 +22,7 @@ import { arriving } from './hyperspace.js';
 import { createCharge, stepCharge } from './charge.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import { BURST } from './ovarch.js';
-import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, jammed, mawOf, phaseOf, shipGap } from './boss.js';
+import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap } from './boss.js';
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
 import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
@@ -151,12 +151,12 @@ export const ROLE_STATS = {
   },
   tetherarm: { class: 'armoured', hull: 50, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   carrier: {
-    class: 'armoured', big: true, hull: 1380, shield: 150, fireInterval: Infinity, knee: 0.014,
+    class: 'armoured', big: true, shield: 150, fireInterval: Infinity, // its hull and knee: boss.js BOSS_FORMS
     course: Object.freeze({ reach: 470, round: (80 * Math.PI) / 180, moved: 450, run: 40, turn: 20 }), // see course.js
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 44, minSpeed: 4, accel: 8, pitchRate: 0.2, yawRate: 0.2, rollRate: 0.3, alignRate: 0.4 },
   },
   dreadnought: {
-    class: 'armoured', big: true, hull: 1400, shield: 150, fireInterval: Infinity, knee: 0.014,
+    class: 'armoured', big: true, shield: 150, fireInterval: Infinity, // its hull and knee: boss.js BOSS_FORMS
     holds: true, // its engines hold it against the bodies' pull, which would stall a hull that follows its nose so late
     // its legs (see course.js), and `steady`: this long before its lance is ready it throttles down to this speed
     course: Object.freeze({ reach: 440, round: (80 * Math.PI) / 180, moved: 450, run: 40, turn: 38, swing: 160, steady: Object.freeze({ lead: 1, speed: 12 }) }),
@@ -177,9 +177,10 @@ export const ROLE_STATS = {
     jaws: Object.freeze({ reach: 200, cone: (40 * Math.PI) / 180, tell: 1.2, damage: 40, shove: 80 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 25, minSpeed: 0, accel: 10, pitchRate: 0.13, yawRate: 0.13, rollRate: 0.2, alignRate: 0.5 },
   },
-  // A boss's parts never fly (the world pins them to their mounts) unless one detaches. A guard armours its boss while
-  // it stands. An Ironmaw's capacitor bank feeds its railgun (see charge.js); its shock machine rides a socket until
-  // it is launched, pulsing its `wave` on its `pulse` clock, and a socket rebuilds one `rebuild` after its own dies.
+  // A boss's parts never fly (the world pins them to their mounts) unless one detaches. A `guard` armours its boss while
+  // it stands; in a fight in stages boss.js BOSS_FORMS says which parts do, and when, and their hulls. An Ironmaw's
+  // capacitor bank feeds its railgun (see charge.js); its shock machine rides a socket until it is launched,
+  // pulsing its `wave` on its `pulse` clock, and a socket rebuilds one `rebuild` after its own dies.
   capacitor: { class: 'armoured', big: true, hull: 110, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   pulser: {
     class: 'light', hull: 45, shield: 15, fireInterval: Infinity, wave: PULSER_WAVE, pulse: Object.freeze({ every: 4.5, tell: 1 }), rebuild: 15,
@@ -254,10 +255,10 @@ export const ROLE_STATS = {
   bay: { class: 'armoured', big: true, hull: 140, shield: 30, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   engine: { class: 'armoured', big: true, hull: 260, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   emitter: { class: 'structure', big: true, hull: 100, shield: 30, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
-  hangar: { class: 'armoured', big: true, hull: 160, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
+  // A carrier's hangar bay and a dreadnought's broadside battery, its fire interval the gap between a volley's bolts.
+  hangar: { class: 'armoured', big: true, shield: 40, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   vent: { class: 'armoured', big: true, hull: 140, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
-  // A dreadnought's broadside battery: armoured, and no guard. Its fire interval is the gap between a volley's bolts.
-  broadside: { class: 'armoured', big: true, hull: 170, shield: 0, fireInterval: 0.12, boltSpeed: 420, spread: 1, flight: FLIGHT_DEFAULTS },
+  broadside: { class: 'armoured', big: true, shield: 0, fireInterval: 0.12, boltSpeed: 420, spread: 1, flight: FLIGHT_DEFAULTS },
   // The leviathan: a head that flies, its body segments laid on its trail (a hit on one passes `relay` of it to the
   // head; they never die, and hurt a player who flies into them by `contact`) and glowing nodes riding them (its guards).
   leviathan: {
@@ -2986,7 +2987,7 @@ function endRake(ai) {
 }
 
 /** A ship guns, locks, paint and missiles may take as their target: alive, not hiding, not still jumping in, and not a boss split into shards (its shards are its bodies). */
-export const targetable = (ship) => markable(ship) && (!ship.mount?.host.capital || open(ship)); // a capital's closed part is nothing to lock
+export const targetable = (ship) => markable(ship) && !isShut(ship) && (!ship.mount?.host.capital || open(ship)); // a capital's closed part is nothing to lock, nor a boss's shut one
 /** A ship there to be seen and pointed at, open or not (see targeting.js). */
 export const markable = (ship) => ship.alive && !ship.hidden && !arriving(ship) && bodily(ship) && !ROLE_STATS[ship.role]?.untargeted;
 
@@ -3251,6 +3252,7 @@ export function aiControls(ship, sim, dt, dodge = null) {
     INTERRUPTS[ship.role]?.(ship.ai, ship);
     return STUNNED;
   }
+  if (isShut(ship)) return HOLD;
   if (ship.dock) return docking(ship, sim);
   if (takesQuarry(ship)) stepQuarry(ship, sim, dt);
   // Your Hive-ark's skimmers circle it while there is no one near it to take (see hivehome.js).

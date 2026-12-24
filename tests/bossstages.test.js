@@ -1,0 +1,193 @@
+// A boss fought in stages (the warship bosses design, §4): the Carrier's turrets guard its hull first and its bays next,
+// the Dreadnought's batteries and then its vents. Every other boss is guarded by its roles' guards from first to last.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { ROLE_STATS, targetable } from '../src/sim/ai.js';
+import { BOSS_ARMOR, BOSS_FORMS, BOSS_PHASES, GUARD_TEARS, bossForm, isShut } from '../src/sim/boss.js';
+import { SEAL_TIME } from '../src/sim/staying.js';
+import { bossStats, guardsNow, isGuarded } from '../src/sim/stages.js';
+import { closedWord } from '../src/ui/hud.js';
+import { bossSoak } from './curvekit.js';
+import { DT, arena, controls, landed, openSpace, run } from './simkit.js';
+
+const STAGED = { carrier: ['turret', 'hangar'], dreadnought: ['broadside', 'vent'] };
+const FORWARD = new Vector3(0, 0, -1);
+const ofType = (events, type) => events.filter((e) => e.type === type);
+
+/** `role` alone in open space and all of it asleep, the player far off beside it. */
+function staged(role) {
+  const sim = openSpace(arena({ seed: 3 }));
+  const boss = landed(sim.spawnBoss(new Vector3(0, 0, -250), role));
+  for (const e of sim.enemies) e.stun = 1000;
+  sim.step(DT, controls(sim));
+  sim.drainEvents();
+  const [first, second] = (STAGED[role] ?? []).map((kind) => boss.parts.filter((p) => p.role === kind));
+  return { sim, boss, first, second };
+}
+
+/** One shot of the player's, `damage`, landing on `ship` where it is, and what it brought. */
+function hit(sim, ship, damage) {
+  const at = ship.flight.position.clone();
+  sim.projectiles.spawn({ pos: at.clone().addScaledVector(FORWARD, -0.5), vel: FORWARD.clone().multiplyScalar(60), damage, owner: 'player', life: 1, radius: 0.6 });
+  return run(sim, 2 * DT, () => controls(sim));
+}
+
+/** Break `part` as the player: a last hit on a hull of 1. */
+function breakPart(sim, part) {
+  part.dmg.shield = 0;
+  part.dmg.hull = 1;
+  return hit(sim, part, 50);
+}
+
+/** Bring `boss` to its hull's `share` by the player's fire. */
+function bringTo(sim, boss, share) {
+  boss.dmg.shield = 0;
+  boss.dmg.hull = share * boss.dmg.hullMax + 0.01;
+  return hit(sim, boss, 10);
+}
+
+const near = (a, b, label) => assert.ok(Math.abs(a - b) < 1e-6, `${label}: ${a}, not ${b}`);
+
+test('a boss flies the last of its forms from its sector or before; one without any has none', () => {
+  const forms = { carrier: [{ from: 1, hull: 1 }, { from: 4, hull: 2 }, { from: 8, hull: 3 }] };
+  assert.deepEqual([0, 1, 3, 4, 7, 8, 40].map((s) => bossForm('carrier', s, forms).hull), [1, 1, 1, 2, 2, 3, 3]);
+  for (const role of Object.keys(BOSS_PHASES)) assert.equal(bossForm(role, 5) !== null, role in STAGED, role);
+  for (const [role, forms] of Object.entries(BOSS_FORMS)) {
+    assert.equal(forms[0].from, 1, role);
+    for (const key of ['hull', 'knee', 'free']) assert.equal(ROLE_STATS[role][key], undefined, `${role}'s ${key} is its form's alone`);
+    assert.equal(bossStats(role, 1).hull, forms[0].hull);
+  }
+});
+
+for (const [role, kinds] of Object.entries(STAGED)) {
+  test(`the ${role}'s ${kinds[0]}s guard its first stage, its ${kinds[1]}s its second, and nothing its last`, () => {
+    const { sim, boss, first, second } = staged(role);
+    assert.deepEqual(BOSS_PHASES[role].map((p) => p.at), [1, 0.65, 0.3]);
+    assert.ok(first.length > 1 && second.length > 1);
+    assert.deepEqual(guardsNow(boss), first);
+    bringTo(sim, boss, 0.65);
+    assert.equal(boss.phase, 2);
+    assert.deepEqual(guardsNow(boss), second);
+    run(sim, SEAL_TIME + 0.1, () => controls(sim));
+    bringTo(sim, boss, 0.3);
+    assert.equal(boss.phase, 3);
+    assert.equal(isGuarded(boss), false);
+  });
+
+  test(`the ${role}'s ${kinds[1]}s are shut until its second stage: they take nothing, do nothing and are nothing to go for`, () => {
+    const { sim, boss, second } = staged(role);
+    const [part] = second;
+    for (const p of second) { p.stun = 0; p.ai.timer = 0; }
+    boss.ai.course.run = true;
+    assert.ok(isShut(part) && !targetable(part));
+    const was = { hull: part.dmg.hull, shield: part.dmg.shield }, before = boss.dmg.shield;
+    hit(sim, part, 20);
+    assert.deepEqual({ hull: part.dmg.hull, shield: part.dmg.shield }, was);
+    near(before - boss.dmg.shield, 20, 'the shot landed on the hull it is shut into');
+    const ev = run(sim, 2, () => controls(sim));
+    assert.equal(ofType(ev, 'scramble').length, 0);
+    assert.equal(sim.enemies.some((e) => e.carrier === boss.id), false);
+    bringTo(sim, boss, 0.65);
+    assert.ok(!isShut(part) && targetable(part));
+    hit(sim, part, 20);
+    assert.ok(part.dmg.shield < was.shield, 'open, it takes what hits it');
+  });
+
+  test(`what is left of the ${role}'s ${kinds[0]}s goes at the mark: it tears nothing off the hull and pays`, () => {
+    const { sim, boss, first, second } = staged(role);
+    breakPart(sim, first[0]);
+    run(sim, SEAL_TIME, () => controls(sim));
+    const score = sim.score;
+    const ev = bringTo(sim, boss, 0.65);
+    assert.ok(first.every((p) => !p.alive) && second.every((p) => p.alive));
+    const kills = ofType(ev, 'kill').filter((k) => k.role === kinds[0]);
+    assert.equal(kills.length, first.length - 1);
+    assert.ok(kills.every((k) => k.points > 0));
+    assert.ok(sim.score > score);
+    near(boss.dmg.hull, 0.65 * boss.dmg.hullMax, 'held at its mark');
+    assert.equal(boss.dmg.staying.torn, 0);
+  });
+
+  test(`each stage's guards of the ${role} tear 12% of the hull between them`, () => {
+    const { sim, boss, first, second } = staged(role);
+    boss.dmg.shield = 0;
+    for (const p of first) {
+      const was = boss.dmg.hull;
+      breakPart(sim, p);
+      near(was - boss.dmg.hull, (GUARD_TEARS / first.length) * boss.dmg.hullMax, `a ${p.role}`);
+    }
+    assert.equal(isGuarded(boss), false, 'all broken before the mark, nothing guards it');
+    bringTo(sim, boss, 0.65);
+    run(sim, SEAL_TIME + 0.1, () => controls(sim));
+    for (const p of second) {
+      const was = boss.dmg.hull;
+      breakPart(sim, p);
+      near(was - boss.dmg.hull, (GUARD_TEARS / second.length) * boss.dmg.hullMax, `a ${p.role}`);
+    }
+  });
+
+  test(`the ${role}'s armour is counted after the hardening, and not on its shield`, () => {
+    const { sim, boss, first } = staged(role);
+    const shield = boss.dmg.shield;
+    hit(sim, boss, 20);
+    near(shield - boss.dmg.shield, 20, 'its shield takes it whole');
+    const lose = (guards) => {
+      for (const p of first) p.alive = guards;
+      boss.dmg.shield = 0;
+      boss.dmg.hull = boss.dmg.hullMax;
+      Object.assign(boss.dmg.staying, { heat: 0, spare: 0 });
+      hit(sim, boss, 200); // far past its knee
+      return boss.dmg.hullMax - boss.dmg.hull;
+    };
+    const guarded = lose(true), bare = lose(false);
+    assert.ok(bare < 199, `hardened: ${bare}`);
+    near(guarded, BOSS_ARMOR * bare, 'the hardened hit, then the armour');
+  });
+}
+
+test('a shut bay under your aim is not picked, and its bracket says SHUT', () => {
+  const { sim, second: [bay] } = staged('carrier');
+  const f = sim.player.flight;
+  run(sim, 0.5, () => {
+    f.position.copy(bay.flight.position).addScaledVector(bay.mount.up, 90);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromUnitVectors(FORWARD, bay.mount.up.clone().negate());
+    return controls(sim);
+  });
+  assert.notEqual(sim.player.target, bay);
+  if (sim.player.closed === bay) assert.equal(sim.player.why, 'shut');
+  assert.equal(closedWord('shut', bay), 'SHUT');
+});
+
+test('every other boss is guarded by the same parts from first to last, and armoured before its shield', () => {
+  for (const role of Object.keys(BOSS_PHASES)) {
+    if (role in STAGED) continue;
+    const { sim, boss } = staged(role), guards = boss.parts.filter((p) => ROLE_STATS[p.role].guard);
+    assert.equal(boss.form, undefined, role);
+    assert.ok(boss.parts.every((p) => !isShut(p)), role);
+    for (const phase of [1, 2, 3]) {
+      boss.phase = phase;
+      assert.deepEqual(guardsNow(boss), guards, `${role}, phase ${phase}`);
+    }
+    if (role === 'ringfort') {
+      boss.phase = 1;
+      const was = boss.dmg.shield;
+      hit(sim, boss, 20);
+      near(was - boss.dmg.shield, 20 * BOSS_ARMOR, 'its shield too');
+    }
+  }
+});
+
+test("the model reads a staged boss's hull and knee from its form at the sector", () => {
+  const was = BOSS_FORMS.carrier;
+  const before = [1, 6].map((s) => bossSoak(s).work);
+  try {
+    BOSS_FORMS.carrier = [was[0], { ...was[0], from: 6, hull: was[0].hull * 3 }];
+    const after = [1, 6].map((s) => bossSoak(s).work);
+    near(after[0], before[0], 'sector 1');
+    assert.ok(after[1] > before[1] * 1.05, `sector 6: ${before[1]}, then ${after[1]}`);
+  } finally {
+    BOSS_FORMS.carrier = was;
+  }
+});

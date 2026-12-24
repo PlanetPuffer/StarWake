@@ -1489,3 +1489,13 @@ Chrome; not flown by a person.
 - [ ] Cutting across it with a raider behind you: does it follow, and does it burn?
 - [ ] The hiss: loud enough under the guns and the music, and gone the moment you are out?
 - [ ] Is it worth flying near at all, at 2.5% a second?
+
+## The Carrier and the Dreadnought in stages (boss-stages)
+
+`npm run shot -- targeting` shows a Dreadnought's shut vent. Seen as stills and in scripted fights; not flown by a person.
+
+- [ ] A Carrier at sector 1: is it plain that the turrets come first and the bays next?
+- [ ] `SHUT` in the bracket on a bay or a vent: do you understand it without being told?
+- [ ] At 65% the turrets or batteries you missed blow off: does it read as the ship losing them, and as your doing?
+- [ ] `ITS BAYS ARE OPEN` and `ITS HULL IS BARE` on the boss bar: seen in the fight?
+- [ ] The Dreadnought once its batteries are gone: too quiet, until its new attacks come?

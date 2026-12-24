@@ -6,7 +6,7 @@ import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { designsOf, planShip } from '../src/gen/shipplan.js';
 import { ROLE_STATS, VOLLEY_REST, VOLLEY_SHOTS } from '../src/sim/ai.js';
-import { BOSS_ARMOR, BOSS_PHASES } from '../src/sim/boss.js';
+import { BOSS_PHASES, GUARD_TEARS } from '../src/sim/boss.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { POINTS } from '../src/sim/world.js';
 import { bossBar } from '../src/ui/hud.js';
@@ -19,9 +19,7 @@ test('a battery is an armoured part, not a guard, in a casemate or a sponson wit
   const s = ROLE_STATS.broadside;
   assert.equal(s.class, 'armoured');
   assert.equal(s.big, true);
-  assert.ok(!s.guard, 'not a guard');
   assert.equal(s.shield, 0);
-  assert.ok(s.hull >= 140 && s.hull <= 180);
   assert.ok(POINTS.broadside > 0);
   assert.equal(designsOf('broadside').length, 1);
   const designs = new Set();
@@ -176,17 +174,17 @@ test("a dreadnought's batteries sit clear of its turrets, its vents and each oth
   }
 });
 
-test('destroying a battery tears nothing off the hull, and the hull stays armoured while a vent stands', () => {
+test('destroying a battery tears its quarter of 12% off the hull, which stays armoured while another stands', () => {
   const { sim, boss, battery } = batteryArena();
-  const before = total(boss.dmg);
+  const { shield, hull, hullMax } = boss.dmg;
   battery.dmg.hull = 1;
   const up = battery.mount.up;
   sim.projectiles.spawn({ pos: battery.flight.position.clone().addScaledVector(up, 40), vel: up.clone().multiplyScalar(-500), damage: 10, owner: 'player', life: 1, radius: 0.6 });
   for (let i = 0; i < 20; i++) { sim.step(DT, controls(sim)); sim.drainEvents(); }
   assert.equal(battery.alive, false);
-  assert.equal(total(boss.dmg), before);
+  assert.equal(boss.dmg.shield, shield);
+  assert.ok(Math.abs(hull - boss.dmg.hull - (GUARD_TEARS / 4) * hullMax) < 1e-6);
   assert.equal(bossBar(sim).armored, true);
-  assert.ok(BOSS_ARMOR < 1);
 });
 
 test("a battery's bolts fly at its own speed, and group truer than an enemy bolt's", () => {

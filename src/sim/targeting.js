@@ -3,7 +3,7 @@
 // can reach it, and your pick itself. Pure: no stream is drawn from, and time is the sim's.
 import { Vector3 } from 'three';
 import { markable, targetable, ROLE_STATS } from './ai.js';
-import { riding, shipHit } from './boss.js';
+import { isShut, riding, shipHit } from './boss.js';
 import { segmentSphereHit } from './collision.js';
 import { behindDoor, shielded } from './capitalraid.js';
 import { FORGE, FORGE_REACH } from './finisher.js';
@@ -34,18 +34,19 @@ function domed(sim, e) {
   return false;
 }
 
-/** The rule that keeps `e` from being hurt now, or null: 'shield', 'door', 'jammed' or 'domed'. */
+/** The rule that keeps `e` from being hurt now, or null: 'shield', 'door', 'shut' (a boss's part whose stage has not come), 'jammed' or 'domed'. */
 export function closedBy(sim, e) {
   if (e.mount?.host.capital) {
     if (shielded(e)) return 'shield';
     if (behindDoor(e)) return 'door';
   }
+  if (isShut(e)) return 'shut';
   if (e.jam > 0) return 'jammed';
   return domed(sim, e) ? 'domed' : null;
 }
 
 /**
- * Targetable (see ai.js; a capital's closed part is not) and not a jammed gear: what may be asked of a thing in the air,
+ * Targetable (see ai.js; a capital's closed part and a boss's shut one are not) and not a jammed gear: what may be asked of a thing in the air,
  * which no dome holds (your wing's question, see wing.js).
  */
 export const sound = (e) => targetable(e) && !(e.jam > 0);
@@ -166,7 +167,7 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
   /**
    * Choose the player's target for an aim along `aimDir`, firing the primary's `shot`: `player.target`
    * (what the guns converge on), or `player.closed` (what you point at and cannot hurt), and `player.why`: the closed
-   * one's reason ('shield', 'door', 'jammed', 'domed', or what hides it: 'own', 'hull' or 'cover'), the target's
+   * one's reason ('shield', 'door', 'shut', 'jammed', 'domed', or what hides it: 'own', 'hull' or 'cover'), the target's
    * ('sealed' or 'far'), or null.
    * `wanted(e)` is whether `e` is a thing of the other side's to be seen at all.
    */

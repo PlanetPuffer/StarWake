@@ -10,11 +10,12 @@ import { drawnUp } from './lunge.js';
 import { OVARCH_GROWN } from '../gen/shipplan.js';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { reachesSphere, segmentSphereHit } from './collision.js';
+import { FREE } from './staying.js';
 import { boundsEntry, makeSolid, solidBounds, solidEntry, solidGap, solidOut, solidSpread } from './solids.js';
 import { work } from './work.js';
 
 export const BOSS_ARMOR = 0.4;     // a boss's hull takes this share of the damage while one of its guards stands
-export const GUARD_TEARS = 0.12;   // all of a boss's guards together tear this share of its maximum hull off it, each its even part
+export const GUARD_TEARS = 0.12;   // all of a boss's guards together tear this share of its maximum hull off it, each its even part; in a fight in stages (BOSS_FORMS) each stage's do
 export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many of its fighters fly
 /**
  * The swept beams (see beam.js) by the role that carries one: seconds it charges and sweeps a pass, how fast its arc's
@@ -55,12 +56,12 @@ export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * M
 export const BOSS_PHASES = Object.freeze({
   carrier: Object.freeze([
     Object.freeze({ at: 1, launch: 9, fire: 1, flak: 2.5, flares: 8 }),
-    Object.freeze({ at: 0.6, launch: 6, fire: 0.7, flak: 2, flares: 8 }),
+    Object.freeze({ at: 0.65, launch: 6, fire: 0.7, flak: 2, flares: 8 }),
     Object.freeze({ at: 0.3, launch: 4, fire: 0.5, flak: 1.5, flares: 5 }),
   ]),
   dreadnought: Object.freeze([
     Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: Infinity, fire: 1 }),
-    Object.freeze({ at: 0.6, cooldown: 4.5, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: 15, fire: 0.7 }),
+    Object.freeze({ at: 0.65, cooldown: 4.5, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: 15, fire: 0.7 }),
     Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: 12, fire: 0.5, closes: 250 }),
   ]),
   leviathan: Object.freeze([
@@ -94,6 +95,18 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, period: 7, fling: 3.5, collapse: Object.freeze({ drift: 25, reach: 1500, grow: 3, most: 2.4 }), fire: 0.5, range: 600 }),
   ]),
 });
+/**
+ * The bosses fought in stages (the warship bosses design, §4), each a list of its forms, in order: one is flown from
+ * sector `from` on, with its own `hull`, `knee` and `free` (see staying.js) and its `parts`: by role, the `stage` a
+ * part guards the hull in, which is the phase of that number, and its own `hull`. Until its stage comes a part is shut (see isShut); as the
+ * stage ends, what is left of it goes (see the world's updatePhase). A role not named stands open from first to last and
+ * guards nothing. Any other boss has no forms: its numbers are its role's, and so is who guards it (see stages.js).
+ * (Not frozen, as ai.js ROLE_STATS is not: tests/tools/bossfights.mjs --set tries other numbers.)
+ */
+export const BOSS_FORMS = {
+  carrier: [{ from: 1, hull: 1380, knee: 0.014, free: FREE, parts: { turret: { stage: 1, hull: 55 }, hangar: { stage: 2, hull: 120 } } }],
+  dreadnought: [{ from: 1, hull: 1400, knee: 0.012, free: FREE, parts: { broadside: { stage: 1, hull: 100 }, vent: { stage: 2, hull: 140 } } }],
+};
 export const SEAT = { pdturret: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
@@ -115,6 +128,18 @@ export function bossPhase(role, fraction) {
   BOSS_PHASES[role].forEach((p, i) => { if (fraction <= p.at) phase = i + 1; });
   return phase;
 }
+
+/** The form boss `role` flies at sector `s`: the last of its forms (`forms`) from there or before, or null with none. */
+export const bossForm = (role, s, forms = BOSS_FORMS) => (Object.hasOwn(forms, role) ? forms[role].findLast((f) => f.from <= s) ?? forms[role][0] : null);
+
+/** The stage the fight with `host` is in: its phase (its first while it has none, as phaseOf). */
+export const stageOf = (host) => host.phase ?? 1;
+
+/**
+ * Whether ship `e` is a boss's part whose stage has not come: shut away. It does nothing, nothing goes for it, and a
+ * shot on it lands on the hull it is shut into (see the world's hurt).
+ */
+export const isShut = (e) => Boolean(e.mount?.stage) && e.mount.stage > stageOf(e.mount.host);
 
 /**
  * The phase of a host whose role has none (a small machine's, see the world's mountParts): its parts fire at their own
@@ -273,6 +298,7 @@ const UPRIGHT = new Set(['turret', 'pdturret', 'terracegun', 'emitter', 'firenod
  * shatter.js) has a mount of its host alone, free from its start. A capital ship's parts but its engines and
  * emitters lie in a `section`, an emitter `shields` one, a bay names its hangar slot, `bay`, and its `twin` group (those
  * that burn together), and a Bastion's terrace battery the bays whose doors it guards, `doors` (see gen/capitalplan.js, capitalraid.js and capitaldoors.js).
+ * `stage`: the one a boss's part guards it in, as its form says (see BOSS_FORMS and the world's addPart), else null.
  */
 /**
  * Whether ship `e` rides a host: a boss's part on its mount, pinned and held there, and marked by its host's mark; not
@@ -295,7 +321,7 @@ export const jammed = (host, act) => host.parts.some((p) => p.alive && p.jam > 0
 export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, drives = null, dist = 0, spin = 0, turn = 0, cone = 0, order = 0, detach = false, section = null, shields = null, bay = null, doors = null, twin = null }) {
   const n = new Vector3(...normal);
   return {
-    host, kind, on, under, drives, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false, section, shields, bay, doors, twin,
+    host, kind, on, under, drives, dist, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false, section, shields, bay, doors, twin, stage: null,
     rest: new Quaternion().setFromUnitVectors(UPRIGHT.has(kind) ? Y : NOSE, n),
     up: new Vector3(), // the normal in the world, set by pin
   };

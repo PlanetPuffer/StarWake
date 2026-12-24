@@ -3,9 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { ROLE_STATS } from '../src/sim/ai.js';
 import { BOSS_PHASES, GUARD_TEARS } from '../src/sim/boss.js';
 import { SEAL_TIME } from '../src/sim/staying.js';
+import { guardsNow } from '../src/sim/stages.js';
 import { DT, arena, controls, landed, run } from './simkit.js';
 
 const BOSSES = Object.keys(BOSS_PHASES);
@@ -23,7 +23,7 @@ function stage(role) {
     sim.ordnance.spawn({ kind: 'flak', pos: ship.flight.position.clone(), vel: new Vector3(0, 0, -1), damage, blast: 0.5, fuse: 0, life: 0.001, owner: 'player', damageKind });
     return step(DT * 2);
   };
-  return { sim, boss, hit, wait: step, guards: boss.parts.filter((p) => ROLE_STATS[p.role].guard) };
+  return { sim, boss, hit, wait: step, guards: guardsNow(boss) };
 }
 const bare = (guards) => { for (const g of guards) g.alive = false; };
 const share = (boss) => boss.dmg.hull / boss.dmg.hullMax;
@@ -46,15 +46,16 @@ test('a burst that would have taken the carrier down stops at its mark, and the 
   const { sim, boss, hit, wait, guards } = stage('carrier');
   bare(guards);
   const ev = hit(boss, 1e9);
-  assert.equal(share(boss), 0.6);
+  assert.equal(share(boss), 0.65);
   assert.equal(boss.phase, 2);
   assert.deepEqual(ofType(ev, 'bossPhase').map((e) => e.phase), [2]);
   assert.deepEqual(ofType(ev, 'bossSeal').map((e) => [e.id, e.role]), [[boss.id, 'carrier']]);
   hit(boss, 1e9);
-  assert.equal(share(boss), 0.6, 'sealed');
+  assert.equal(share(boss), 0.65, 'sealed');
   const ended = ofType(wait(SEAL_TIME), 'bossUnseal');
   assert.deepEqual(ended.map((e) => [e.id, e.torn]), [[boss.id, false]]);
   boss.dmg.staying.heat = 0;
+  bare(guardsNow(boss));
   hit(boss, 1e9);
   assert.equal(share(boss), 0.3);
   assert.equal(boss.phase, 3);
@@ -66,9 +67,9 @@ test('a burst that would have taken the carrier down stops at its mark, and the 
 });
 
 test('while it is sealed its parts can still be hurt, and a guard lost then tears its share as the seal ends', () => {
-  const { sim, boss, hit, wait, guards } = stage('dreadnought');
-  const vent = guards[0];
-  boss.dmg.hull = 0.6 * boss.dmg.hullMax + 1;
+  const { sim, boss, hit, wait } = stage('dreadnought');
+  const vent = boss.parts.find((p) => p.role === 'vent');
+  boss.dmg.hull = 0.65 * boss.dmg.hullMax + 1;
   hit(boss, 100);
   assert.ok(boss.dmg.staying.seal > 0);
   const { hull } = boss.dmg;
@@ -85,7 +86,7 @@ test('while it is sealed its parts can still be hurt, and a guard lost then tear
   assert.equal(boss.dmg.staying.torn, 0);
 });
 
-test("all a boss's guards together tear 12% of its hull off it, none of it past a mark", () => {
+test("all a boss's guards together (its first stage's, in a fight in stages) tear 12% of its hull off it, none of it past a mark", () => {
   for (const role of BOSSES.filter((r) => r !== 'prism')) {
     const { sim, boss, wait, guards } = stage(role);
     assert.ok(guards.length > 0, role);
@@ -100,18 +101,18 @@ test("all a boss's guards together tear 12% of its hull off it, none of it past 
     }
     assert.ok(Math.abs(1 - share(boss) - GUARD_TEARS) < 1e-6, `${role}: ${1 - share(boss)}`);
   }
-  const { sim, boss, wait, guards } = stage('carrier'), bay = guards[0];
-  boss.dmg.hull = 0.61 * boss.dmg.hullMax;
-  bay.dmg.shield = 0;
-  bay.dmg.hull = 1;
-  sim.projectiles.spawn({ pos: bay.flight.position.clone().addScaledVector(bay.mount.up, 30), vel: bay.mount.up.clone().multiplyScalar(-500), damage: 10, owner: 'player', life: 1, radius: 0.6 });
+  const { sim, boss, wait, guards } = stage('carrier'), turret = guards[0];
+  boss.dmg.hull = 0.66 * boss.dmg.hullMax;
+  turret.dmg.shield = 0;
+  turret.dmg.hull = 1;
+  sim.projectiles.spawn({ pos: turret.flight.position.clone().addScaledVector(turret.mount.up, 30), vel: turret.mount.up.clone().multiplyScalar(-500), damage: 10, owner: 'player', life: 1, radius: 0.6 });
   wait(0.3);
-  assert.equal(share(boss), 0.6);
+  assert.equal(share(boss), 0.65);
   assert.equal(boss.phase, 2);
 });
 
 test('a strong or weak hit reads as one on a soft hull and a hardened one alike, and dull only on a sealed one', () => {
-  const { sim, boss, hit, guards } = stage('carrier');
+  const { sim, boss, hit } = stage('carrier');
   const on = (events, ship) => ofType(events, 'hit').filter((e) => e.targetId === ship.id).map((e) => e.effect);
   const kinds = { explosive: 'strong', energy: null, acid: 'weak' };
   const read = (hull, said) => { for (const kind of Object.keys(kinds)) assert.deepEqual(on(hit(boss, 1, kind), boss), [said(kind)], `${kind} on a ${hull} hull`); };
@@ -120,15 +121,16 @@ test('a strong or weak hit reads as one on a soft hull and a hardened one alike,
   assert.equal(boss.dmg.staying.hard, true);
   read('hardened', (kind) => kinds[kind]);
   assert.equal(boss.dmg.staying.hard, true);
-  boss.dmg.hull = 0.6 * boss.dmg.hullMax + 0.01;
+  boss.dmg.hull = 0.65 * boss.dmg.hullMax + 0.01;
   hit(boss, 1000);
   assert.ok(boss.dmg.staying.seal > 0);
   read('sealed', () => 'sealed');
   boss.dmg.shield = 100;
   sim.ordnance.spawn({ kind: 'flak', pos: boss.flight.position.clone(), vel: new Vector3(0, 0, -1), damage: 1, blast: 0.5, fuse: 0, life: 0.001, owner: 'player' });
   assert.deepEqual(on(run(sim, DT, () => controls(sim)), boss), [null], 'on its shield');
-  guards[0].dmg.shield = 0;
-  assert.equal(on(hit(guards[0], 1, 'explosive'), guards[0]).at(-1), 'strong', 'on a part');
+  const [bay] = guardsNow(boss);
+  bay.dmg.shield = 0;
+  assert.equal(on(hit(bay, 1, 'explosive'), bay).at(-1), 'strong', 'on a part');
 });
 
 test("a prism's last seal is its shattering: it breaks at once, and its shards are soft", () => {
@@ -148,14 +150,14 @@ test("a plain enemy of a boss's role, no boss, loses its guards' tears and chang
   const sim = arena();
   const ship = landed(sim.spawnEnemy('carrier', new Vector3(0, 0, -300)));
   assert.equal(ship.dmg.staying, null);
-  const bay = ship.parts.find((p) => ROLE_STATS[p.role].guard);
-  ship.dmg.hull = 0.61 * ship.dmg.hullMax;
-  bay.dmg.shield = 0;
-  bay.dmg.hull = 1;
-  sim.projectiles.spawn({ pos: bay.flight.position.clone().addScaledVector(bay.mount.up, 30), vel: bay.mount.up.clone().multiplyScalar(-500), damage: 10, owner: 'player', life: 1, radius: 0.6 });
+  const [turret] = guardsNow(ship);
+  ship.dmg.hull = 0.66 * ship.dmg.hullMax;
+  turret.dmg.shield = 0;
+  turret.dmg.hull = 1;
+  sim.projectiles.spawn({ pos: turret.flight.position.clone().addScaledVector(turret.mount.up, 30), vel: turret.mount.up.clone().multiplyScalar(-500), damage: 10, owner: 'player', life: 1, radius: 0.6 });
   run(sim, 0.3, () => controls(sim));
-  assert.equal(bay.alive, false);
-  assert.ok(Math.abs(ship.dmg.hull / ship.dmg.hullMax - (0.61 - GUARD_TEARS / 2)) < 1e-6);
+  assert.equal(turret.alive, false);
+  assert.ok(Math.abs(ship.dmg.hull / ship.dmg.hullMax - (0.66 - GUARD_TEARS / 4)) < 1e-6);
 });
 
 test('a boss staged into a phase (a show, a test) is not sealed there', () => {

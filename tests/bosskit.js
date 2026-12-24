@@ -1,7 +1,8 @@
 // Shared helpers for the boss tests (not a test file itself): a boss plan's drawn structure and its hit boxes,
 // and a crude pilot that fights a boss.
 import { Vector3 } from 'three';
-import { ROLE_STATS, leadTarget } from '../src/sim/ai.js';
+import { leadTarget } from '../src/sim/ai.js';
+import { guardsNow } from '../src/sim/stages.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { controls } from './simkit.js';
@@ -64,7 +65,7 @@ export function checkBoxes(assert, plan, label, slack = 1.12) {
 export function pilot(sim, { close = 0, lead = false } = {}) {
   const p = sim.player.flight;
   const fwd = forwardOf(p.quaternion, new Vector3());
-  const guard = sim.boss?.parts.find((x) => x.alive && ROLE_STATS[x.role].guard);
+  const guard = sim.boss && guardsNow(sim.boss)[0];
   const target = sim.boss ? (guard ?? sim.boss) : sim.enemies.filter((e) => e.alive)
     .reduce((a, e) => (a && a.flight.position.distanceTo(p.position) <= e.flight.position.distanceTo(p.position) ? a : e), null);
   const range = target ? target.flight.position.distanceTo(p.position) : Infinity;

@@ -38,6 +38,7 @@ import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.
 import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { breakDark, createDark, heldLit, stepDark, strikeMul } from './dark.js';
+import { guarding, isGuarded } from './stages.js';
 import { createStaying, seal, stepStaying } from './staying.js';
 import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
@@ -148,7 +149,7 @@ import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
 import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
 import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, clearOfEnemies, homeRows } from './yourcapital.js';
 import {
-  BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, awayFrom, bodily, bossPhase, solidContact, createMount,
+  BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, awayFrom, bodily, bossForm, bossPhase, isShut, solidContact, createMount,
   createTrail, emitterOf, follow, mawOf, hullBounds, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit,
   toLocal,
 } from './boss.js';
@@ -1282,7 +1283,8 @@ export function createSim({
       const host = sim.spawnEnemy(role, pos, undefined, look, { fenced: true }); // a boss fights only you (see makeShip)
       if (!host) return null;
       host.phase = 1;
-      host.dmg.staying = createStaying(host.dmg.hullMax, ROLE_STATS[role].knee, BOSS_PHASES[role].slice(1).map((p) => p.at), ROLE_STATS[role].free); // its hull hardens and seals
+      const { knee, free } = host.form ?? ROLE_STATS[role];
+      host.dmg.staying = createStaying(host.dmg.hullMax, knee, BOSS_PHASES[role].slice(1).map((p) => p.at), free); // its hull hardens and seals
       host.fighters = 0;
       host.fighterLook = rng.int(0, 0xffffffff); // its fighters share a design and livery
       host.split = null; // split into shards: `{ timer, fusing, shards }` (see stepSplit); null while whole
@@ -4150,13 +4152,14 @@ export function createSim({
    * its share of its boss's pay is paid, see pointsOf): a new one, or its socket's last part's when it is rebuilt.
    */
   function addPart(host, partPlan, mount, place = { paid: false }) {
-    const stats = ROLE_STATS[partPlan.role], tough = sim.difficulty.hull;
-    const dmg = createDamageable({ hull: stats.hull * tough, shield: stats.shield * tough });
+    const stats = ROLE_STATS[partPlan.role], tough = sim.difficulty.hull, staged = host.form?.parts[partPlan.role]; // how a boss fought in stages carries it (see boss.js BOSS_FORMS)
+    const dmg = createDamageable({ hull: (staged ?? stats).hull * tough, shield: stats.shield * tough });
     // its host's side, and fenced with it
     const part = makeShip(partPlan.role, partPlan, host.palette, stats.flight, dmg, new Vector3(), new Quaternion(), { side: host.side, class: stats.class, fenced: host.fenced });
     part.wave = null;
     part.place = place;
     part.mount = createMount(host, mount);
+    if (staged) part.mount.stage = staged.stage;
     part.hidden = covered(part); // a gland under its plate is never targeted or marked until the plate breaks
     pin(part);
     (host.parts ??= []).push(part); // any ship may host one (see mountParts)
@@ -4229,7 +4232,8 @@ export function createSim({
   function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings: rank = ROGUE_RINGS.plain, host = null, body = null, paint = null, draws = rng, grow = 1 } = {}) {
     const side = host ? 'bloom' : sideOfRole(role, given);
     const rings = ownSide(role) ? ROGUE_RINGS[role] ?? rank : rank;
-    const stats = { ...ROLE_STATS[role], ...(host ? fusionStats(role, host) : fenced ? {} : leanRole(side, ROLE_STATS[role])) };
+    const form = bossForm(role, sim.curve ?? 1), own = form ? { ...ROLE_STATS[role], ...form } : ROLE_STATS[role]; // see stages.js bossStats
+    const stats = { ...own, ...(host ? fusionStats(role, host) : fenced ? {} : leanRole(side, own)) };
     const aim = player.alive ? player.flight.position : startPoint;
     const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
     const tough = sim.difficulty.hull;
@@ -4258,6 +4262,7 @@ export function createSim({
     if (stats.plating) enemy.bolted = 0; // the plates it has bolted on (see plate)
     sim.enemies.push(enemy);
     emit({ type: 'spawn', ship: enemy });
+    if (form) enemy.form = form; // the numbers and the parts' stages of a boss fought in stages (see boss.js BOSS_FORMS)
     if (hostsParts(shipPlan)) mountParts(enemy);
     return enemy;
   }
@@ -4672,7 +4677,7 @@ export function createSim({
     if (ROLE_STATS[ship.role].brood) broods.push({ ship, role: ROLE_STATS[ship.role].brood, count: BROOD }); // it bursts at the next hatch
     const host = ship.mount?.host;
     if (host) for (const p of host.parts) if (p.mount.under === ship) p.hidden = false; // a plate's fall bares the gland under it
-    if (ROLE_STATS[ship.role].guard && host?.alive) tearHull(host, by, ship.flight.position);
+    if (host?.alive && guarding(host, ship)) tearHull(host, by, ship.flight.position);
     if (host?.split?.shards.includes(ship) && host.alive) shardDown(host, ship, by);
     for (const part of ship.parts ?? []) destroy(part, null); // a host's parts go down with it, unscored
     if (ship === sim.boss) bossDown(ship);
@@ -4952,11 +4957,12 @@ export function createSim({
   }
 
   /**
-   * A guard blew: its boss's hull loses that guard's share of GUARD_TEARS of its maximum, past the shield, the armour,
-   * any breach and the hardening (not its floor, nor its next phase mark); a sealed hull's comes off as the seal ends.
+   * A guard blew: its boss's hull loses that guard's share of GUARD_TEARS of its maximum (its part of those that guard
+   * with it, see stages.js), past the shield, the armour, any breach and the hardening (not its floor, nor its next
+   * phase mark); a sealed hull's comes off as the seal ends.
    */
   function tearHull(host, by, at) {
-    const d = host.dmg, tear = (GUARD_TEARS / host.parts.filter((p) => ROLE_STATS[p.role].guard).length) * d.hullMax; // the fallen among them
+    const d = host.dmg, tear = (GUARD_TEARS / host.parts.filter((p) => guarding(host, p)).length) * d.hullMax; // the fallen among them
     if (d.staying?.seal > 0) d.staying.torn += tear;
     else loseHull(d, tear);
     emit({ type: 'hit', targetId: host.id, pos: at.clone(), shield: false, effect: null, cls: host.class });
@@ -4967,13 +4973,14 @@ export function createSim({
   /**
    * The boss's phase follows its hull; each new one is announced, sheds (unscored) its parts of the role it `shed`s, and
    * seals a boss's hull (see staying.js; a plain enemy of its role has nothing to seal), unless it `shatters`, which it
-   * does in its seal's place, or it is only `staged` there (a show's).
+   * does in its seal's place, or it is only `staged` there (a show's). What is left of a stage that has ended (see
+   * boss.js BOSS_FORMS) goes with it: it tears nothing off the hull, as it guards no more, and pays you as your kill.
    */
   function updatePhase(boss, staged = false) {
     const phase = bossPhase(boss.role, boss.dmg.hull / boss.dmg.hullMax);
     if (phase <= boss.phase) return;
     boss.phase = phase;
-    emit({ type: 'bossPhase', role: boss.role, phase, stands: boss.role === 'carrier' && lastStand(boss) });
+    emit({ type: 'bossPhase', role: boss.role, phase });
     const { staying } = boss.dmg;
     if (staying && !staged && !phaseOf(boss).shatters) {
       seal(staying);
@@ -4981,6 +4988,7 @@ export function createSim({
     }
     const shed = phaseOf(boss).shed;
     if (shed) for (const p of boss.parts) if (p.role === shed) destroy(p, null);
+    for (const p of boss.parts) if (p.mount.stage && p.mount.stage < phase) destroy(p, staged ? null : 'player');
   }
 
   /** The boss's hull a step on (see staying.js): as its seal ends, what its guards tore meanwhile comes off, and may bring its next phase. */
@@ -5025,7 +5033,8 @@ export function createSim({
    * (-1: none), which a wingman remembers as its attacker. The player's damage to a breached enemy is multiplied by its
    * breach. A shut
    * barbshell's shell (see shut) takes SHELL_TAKES of any damage, and the hit reads weaker for it. A covered gland
-   * takes none: the hit lands on the plate over it. A capital's part under its ring's shield (see capitalraid.js
+   * takes none: the hit lands on the plate over it, as one on a boss's shut part (see boss.js isShut) lands on its
+   * hull. A capital's part under its ring's shield (see capitalraid.js
    * shielded), and a bay behind its door anything but open (behindDoor), takes none. A jammed gear takes none, and one a
    * hit would break jams what it drives instead (see jamGear).
    */
@@ -5042,6 +5051,10 @@ export function createSim({
     if (by === 'wing' && ship.fenced && sim.home?.allies.has(source)) return; // your capital's allies never hurt the boss or its adds, even with a shot still flying once they have gone
     if (covered(ship)) {
       hurt(ship.mount.under, amount, hitPos, fromDir, by, kind, source);
+      return;
+    }
+    if (isShut(ship)) { // shut away, it is hull
+      hurt(ship.mount.host, amount, hitPos, fromDir, by, kind, source);
       return;
     }
     const relay = ROLE_STATS[ship.role]?.relay;
@@ -5093,12 +5106,12 @@ export function createSim({
     const sealed = ship.dmg.shield <= 0 && ship.dmg.staying?.seal > 0; // a boss's hull that nothing gets through
     const effect = sealed ? 'sealed' : effectOf(first * shelled);
     const warded = ship.wardedBy !== null; // it takes its warder's `takes` (see ward)
-    const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);
+    const armour = ship === sim.boss && isGuarded(ship) ? BOSS_ARMOR : 1; // on its hull alone in a fight in stages, on the whole hit in any other
     const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) : 1; // the player is never breached
-    const dealt = amount * ship.wardTakes * (armoured ? BOSS_ARMOR : 1) * shelled * boost * plated(ship);
+    const dealt = amount * ship.wardTakes * (ship.form ? 1 : armour) * shelled * boost * plated(ship);
     const passed = soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
-    const r = applyDamage(ship.dmg, passed, mult);
+    const r = applyDamage(ship.dmg, passed, mult, ship.form ? armour : 1);
     const guarded = ship.escorts ? ship : ship.mount?.host; // a hit on a Reaver's plate is a hit on it
     if (guarded?.escorts) breakOff(guarded, by, source);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
@@ -10456,13 +10469,13 @@ export function createSim({
     strike(hits, by, kind, source);
   }
 
-  /** The ship a hit on `e` lands on: a leviathan's segment is its head's body, and a covered gland its plate. */
-  const bodyOf = (e) => (ROLE_STATS[e.role]?.relay ? e.mount.host : covered(e) ? e.mount.under : e);
+  /** The ship a hit on `e` lands on: a leviathan's segment is its head's body, a shut part its boss's, and a covered gland its plate. */
+  const bodyOf = (e) => (ROLE_STATS[e.role]?.relay || isShut(e) ? e.mount.host : covered(e) ? e.mount.under : e);
   /**
-   * The body one shot meets at most once: a leviathan's head for its segments, and a gland's plate for the gland,
+   * The body one shot meets at most once: a leviathan's head for its segments, a boss for its shut parts, and a gland's plate for the gland,
    * standing or not (a slug that breaks a plate does not go on into the gland it bares).
    */
-  const oneBody = (e) => (ROLE_STATS[e.role]?.relay ? e.mount.host : e.mount?.under ?? e);
+  const oneBody = (e) => (ROLE_STATS[e.role]?.relay || isShut(e) ? e.mount.host : e.mount?.under ?? e);
   /** A part that stops what meets it, passing nothing on: a ringfort's ring (`relay` 0). */
   const wall = (e) => ROLE_STATS[e.role]?.relay === 0;
   const passes = createPasses(sim, { domeStop, oneBody, wall, unhit });

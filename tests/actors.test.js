@@ -333,6 +333,7 @@ test("a boss's seams heat as it hardens, flare white as it seals and cool after;
   s.heat = 0;
   sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new THREE.Vector3(0, 0, 60)), vel: new THREE.Vector3(0, 0, -900), damage: 1e9, owner: 'player', life: 1, radius: 1, pierce: 4 });
   boss.dmg.shield = 0;
+  boss.dmg.hull = 0.7 * boss.dmg.hullMax;
   let sealed = false;
   while (t < 60 && !sealed) sealed = step().some((e) => e.type === 'bossSeal');
   assert.ok(sealed, 'it never sealed');

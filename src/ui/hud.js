@@ -57,6 +57,7 @@ import { inLane } from '../sim/broadside.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
 import { drifting } from '../sim/rescue.js';
+import { isGuarded } from '../sim/stages.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
 import { lunging } from '../sim/lunge.js';
 import { stationHealth } from '../sim/defend.js';
@@ -619,7 +620,7 @@ export function aceName(ace, sim) {
 }
 
 /** Why a thing cannot be hurt, or what to know of one that can, in a few words (see targeting.js). */
-const WHY_WORDS = Object.freeze({ shield: 'SHIELDED', door: 'DOOR SHUT', jammed: 'JAMMED', domed: 'DOMED', sealed: 'SEALED', far: 'TOO FAR',
+const WHY_WORDS = Object.freeze({ shield: 'SHIELDED', door: 'DOOR SHUT', shut: 'SHUT', jammed: 'JAMMED', domed: 'DOMED', sealed: 'SEALED', far: 'TOO FAR',
   own: 'BEHIND THE HULL', hull: 'BEHIND THE HULL', cover: 'BEHIND COVER' });
 
 /** What to break to open a fleet battle's shut part (the fleet war design §2). */
@@ -994,7 +995,7 @@ export const RAID_MARKS = 6, LAUNCH_MARKS = 8;
 
 /**
  * The boss health bar while a boss lives, or an intercept's courier (else null): its name, its hull and shield as shares of their maximums,
- * whether a guard (a hangar bay, a vent, a node, a pylon or a gland) still armours it, whether heavy fire has hardened
+ * whether a guard (see stages.js) still armours it, whether heavy fire has hardened
  * its hull and the seconds a phase mark has it sealed for (see staying.js; 0: it is not), whether it is a leviathan in its frenzy, the hull shares where its phases
  * change, and while it is split into shards (see shatter.js) the share of its fuse left (null while it is whole).
  */
@@ -1010,7 +1011,7 @@ export function bossBar(sim) {
     name: BOSS_NAMES[b.role],
     hull: d.hull / d.hullMax,
     shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0,
-    armored: b.parts.some((p) => p.alive && ROLE_STATS[p.role].guard),
+    armored: isGuarded(b),
     hardened: d.staying.hard && !b.split, // its shards, which never do, are all there is to hit
     sealed: d.staying.seal,
     frenzied: b.role === 'leviathan' && b.ai.frenzied,

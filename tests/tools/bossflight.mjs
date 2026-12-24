@@ -71,6 +71,7 @@ function fly(role, phase, pilot, seed, { noTurrets = false, each = null } = {}) 
   for (let i = 0; i < SECONDS / DT; i++) {
     boss.dmg.hull = Math.min(boss.dmg.hull, boss.dmg.hullMax * BOSS_PHASES[role][phase - 1].at);
     boss.phase = phase;
+    for (const p of boss.parts) if (p.mount.stage && p.mount.stage < phase) p.alive = false; // what guarded the stages before is gone
     sim.step(DT, PILOTS[pilot](sim, boss));
     const batteries = new Set(boss.parts.filter((p) => p.role === 'broadside').map((p) => p.id));
     for (const ev of sim.drainEvents()) {
