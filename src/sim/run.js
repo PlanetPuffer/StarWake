@@ -870,7 +870,7 @@ export function snared(run, card) {
   const k = run.sector + 1;
   if (k < TRAP_FROM || (run.lastTrap && k - run.lastTrap < TRAP_GAP)) return false;
   if (run.capital || run.battle || run.mix?.duel) return false;
-  if (card.mix.kind !== SOLO.kind || card.capital || card.battle || card.planet || card.twist === 'ambush' || bloomHeld(card.territory)) return false;
+  if (card.mix?.kind !== SOLO.kind || card.capital || card.battle || card.planet || card.twist === 'ambush' || bloomHeld(card.territory)) return false;
   return createRng(hashSeed(run.seed, 'trap', k)).chance(TRAP_ODDS);
 }
 

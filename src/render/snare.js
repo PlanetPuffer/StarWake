@@ -163,8 +163,8 @@ function createTear() {
         float inside = smoothstep(-px, px, s);
         float lane = floor(a * 14.0), ls = h(vec2(lane, 1.0));
         float run = fract(log(r + 0.02) * (1.2 + ls) - uTime * 0.4 + ls * 9.0);
-        float across = pow(1.0 - abs(fract(a * 14.0) - 0.5) * 2.0, 1.5);
-        vec3 streak = mix(vec3(0.5, 0.8, 1.0), vec3(0.5, 0.25, 1.0), h(vec2(lane, 5.0))) * smoothstep(0.0, 0.08, run) * pow(1.0 - run, 4.0) * across;
+        float across = pow(max(1.0 - abs(fract(a * 14.0) - 0.5) * 2.0, 0.0), 1.5);
+        vec3 streak = mix(vec3(0.5, 0.8, 1.0), vec3(0.5, 0.25, 1.0), h(vec2(lane, 5.0))) * smoothstep(0.0, 0.08, run) * pow(max(1.0 - run, 0.0), 4.0) * across;
         vec3 deep = vec3(0.02, 0.05, 0.12) + streak * 1.1 * smoothstep(0.02, 0.2, r);
         float rim = exp(-max(0.0, s) * 13.0), fray = exp(-max(0.0, -s) * 7.0) * (0.35 + 0.65 * fbm(vec2(a * 6.0, r * 14.0 - uTime)));
         vec3 c = inside * (deep + vec3(0.5, 0.85, 1.1) * rim) + (1.0 - inside) * vec3(0.25, 0.55, 0.95) * fray * 0.4;
