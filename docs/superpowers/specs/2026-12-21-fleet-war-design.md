@@ -180,7 +180,7 @@ goes on after you launch.
 | **Fire control**: a section's node | 600 | 940 | its guns still standing fire again | 30 s |
 | **A bay** and its twin | 600 | 940 | they launch again; their losses stay lost | 40 s |
 | **An engine** | 500 | 780 | your guns get its share back | 25 s |
-| **Patch the hull** | 700 | 1,090 | 3% of the bar | at once |
+| **Patch the hull** | 700 | 1,090 | 3% of the bar (built as 2%) | at once |
 
 - **Three a battle, one at a time**, at ×1, ×1.5, ×2, counted apart from the three orders. **The rival never repairs**.
 - **A part comes back at half its hull. The enemy can stop it**: while crews work the part stands at a quarter of its
@@ -482,3 +482,69 @@ Rulings, and where it leaves the design:
   to bear for the rest of the fight.
 - **Fleet fighters line up again** when they miss a bay's mouth, by the routine your wing and the rivals use.
 - **"Attack" sending your mates at your `NEXT`** is not built: hangar command PR 2 brings it.
+
+### Build 5: repairs (branch `battle-repairs`)
+
+§9.1. `src/sim/battlerepairs.js` holds the menu, what each job is worth now and the work under way; `landing.js` the price,
+the wallet and the panel's block; `capitalraid.js` `works` is the one question "is this part up and doing its job", asked
+wherever a part's work counts. Checks: `tests/battlerepairs.test.js`, `battlemends.test.js` (the band), `baydom`,
+`baylayout`, `battlehud`, `capitaldamage`; `node tests/tools/fleetwar.mjs --buy repairs` (or `fix-open`, `fix-control`,
+`fix-bay`, `fix-engine`, `fix-hull`); `npm run shot -- capital-repair --gpu`.
+
+**The patch is 2% of the bar, not 3%.** At 3%, everything bought with three patches came to +0.208 for the Compact, over
+the 0.20 aimed for (the capital tab needs the rest of the 0.25). The other numbers are §9.1's.
+
+**Everything bought, nobody flying** (48 battles a figure, rank 3; the limit is a mean of 0.25 and 5.5 minutes):
+
+| Bought | Compact | Hegemony | Shortest |
+|---|---|---|---|
+| Three orders, no repair (cover) | +0.125 | +0.088 | 6.2 min |
+| and three patches: with you / attack / cover | +0.160 / +0.178 / +0.185 | +0.079 / +0.120 / +0.145 | 6.2 min |
+| Elite, veteran, bombers and three patches (cover), **the most** | **+0.190** | +0.142 | 6.2 min |
+
+**What each repair is worth**, nobody flying, in shares of a bar (Compact / Hegemony, 48 battles a figure; a mean is good to about 0.01):
+
+| Repair | An ordinary battle | Where those parts come to it nearly broken |
+|---|---|---|
+| A section's shield, batteries or coolant | +0.002 / +0.011 | +0.023 / +0.011 |
+| Fire control | +0.001 / +0.013 | +0.035 / +0.033 |
+| A pair of bays | +0.001 / 0 | 0 / +0.003 |
+| An engine | 0 / 0 (none broke) | +0.005 / +0.002 (0.1 to 0.2 done a battle) |
+| A patch | +0.019 / +0.019 | |
+
+**Win rates with three repairs bought** (rank 0, two regular mates, 96 battles a side; before / the one put forward each time):
+
+| Pilot | Asked | None | Repairs |
+|---|---|---|---|
+| average | 42 to 62% | 56% | @AVG |
+| weak | 20 to 40% | 30% | @WEAK |
+| strong | 60 to 80% | @S0 | @S1 |
+
+@NOTE
+
+**The crews are stopped more than they finish.** With both squadrons out, the rival's strikers go for a section's shield
+first. Flown by the average scripted pilot, a shield, battery or coolant repair was finished about 1 time in 20, fire
+control 2 in 5, a pair of bays 1 in 4. Standing it at half or all of its hull while they work changed that little (12 battles each).
+
+**The step** (§10): `fleetperf` passes at its limit, unchanged. With nothing under way a repair costs one check for null a step.
+
+Rulings, and where it leaves the design:
+
+- **The keys are `0` and `-`.** `8` became "next pilot" in the bay (PR #355). `0` was the one number left, and the block is
+  the last on the panel, so the numbers end where the panel does; `-` is the key beside it, and `›` does the same.
+- **The job put forward is the one worth most now**: the broadsides it spares you and adds to yours over the time left, by
+  the chance its crews finish (`REPAIRS` `odds`, from the figures above); it holds until another is worth a quarter more.
+  In most battles that is the patch, and `-` steps to the rest.
+- **A module of its own, not a line of `SOLD`** (`bayorders.js`): a repair sends no ship, is bought three times, names a
+  part, takes time and can be lost.
+- **A part under repair counts as broken** for your guns, bays, engines and the way into its section, stands where it can be
+  shot, and shows no news as it is broken again but the repair's own line. A bay's doors ease free as it is bought.
+- **A repair stopped still counts** towards the three. The patch counts too, and is done at once.
+- **All of the price comes back** if the battle ends first: either bar down, a finisher under way, your capital lost, you
+  dead aboard or in flight. Nothing is sold from then on. A squadron sector, a raid and the Hive-ark sell none.
+- **A crippled capital repaired** past the mark is crippled no more, and may be again.
+- **Two hooks for the capital tab**: `sector.battle.repairs = { share, first }`, the share of its hull a part comes back
+  with (0.5) and what the first repair's price is multiplied by (1; at 0 it reads `Free`).
+- **The panel under 760 high drops its small notes** while the block shows, and under 620 its fleet line too.
+- **What you see**: the breach's fire damped, a crew and welding at it at once, a bay's lights stuttering, an engine
+  unlit; `REPAIR · FORE SHIELD 18 S` under your capital's bar. A bay shows no crew: its mouth has nowhere for one to stand.
