@@ -1,0 +1,202 @@
+// The mix: a bus for each kind of sound, what gives way to what, how many sounds of a kind play at once, the player's two
+// volumes, a room they all sit in, and a ceiling nothing passes. Nothing here knows the game: hearing.js says how near a
+// sound is and on which side.
+
+/**
+ * The buses. `level`; `cap`: sounds at once (a louder one may take one of `LOUD_SPARE` more); `room`: the share of it
+ * sent to the room's echo.
+ */
+export const BUSES = Object.freeze({
+  music: { level: 0.36, cap: Infinity, room: 0.22 },
+  yours: { level: 1, cap: 10, room: 0.05 },   // your guns, missiles, modules and abilities
+  guns: { level: 1, cap: 9, room: 0.08 },     // everyone else's
+  hits: { level: 1, cap: 8, room: 0.04 },
+  blasts: { level: 1, cap: 6, room: 0.25 },
+  ships: { level: 1, cap: 4, room: 0.3 },     // arrivals, departures, your own jump
+  warn: { level: 1, cap: 5, room: 0 },        // locks, missiles, a boss's tell, alarms, a hail
+  dock: { level: 1, cap: 5, room: 0.12 },     // what you gain, buy and fit: a menu's sounds
+});
+const LOUD_SPARE = 2, LOUD = 0.6;
+
+/** What each kind of moment turns down, to what share, for how long after it ends. The deeper wins when two overlap. */
+export const DUCKS = Object.freeze({
+  warn: { music: 0.6, guns: 0.5, hits: 0.7, blasts: 0.75, after: 0.25 },  // a lock or a missile on you, a boss's tell, your shield down
+  alarm: { music: 0.35, guns: 0.35, hits: 0.5, blasts: 0.6, yours: 0.8, after: 0.5 }, // a boss inbound, a last stand
+  hail: { music: 0.5, guns: 0.4, blasts: 0.6, after: 0.4 },               // a rival's hail, a call for help
+  big: { music: 0.5, guns: 0.3, hits: 0.4, yours: 0.7, after: 0.6 },      // a capital arriving or breaking up
+  light: { music: 0, guns: 0, hits: 0, blasts: 0, yours: 0, after: 0.35 }, // the white of your own jump
+});
+
+const FAR_DULL = 1300, NEAR_BRIGHT = 16000; // Hz: how dull the farthest sound heard is, and the nearest
+const SIDE = 0.8;                            // the most a sound sits to one side (1 would leave one ear empty)
+// A sound plays from the nearest of these places, and all sounds there share its filter and its panner: a pair for every
+// shot was nearly half of what a fleet battle cost the audio thread.
+const SIDES = 5, DEPTHS = 4;
+const EVEN = Math.SQRT2; // a panner's middle is 3 dB under the same sound unpanned: this takes it back
+const TURN = 0.015; // seconds a volume takes to turn, so it does not click
+const SPENT = 0.1; // seconds after a sound's end that its last fade is surely out
+// The room's echo: its delays (seconds, none a multiple of another), what each pass round keeps, how dull it gets (Hz), and its level.
+const ROOM = { delays: [0.0313, 0.0437, 0.0531, 0.0671], fade: 0.8, dull: 7000, level: 0.29 };
+
+/**
+ * The echo of a big dark room, on `ctx`, out to `out`: `ROOM`'s delays in a ring, each handing on a duller, quieter copy to
+ * the next, two heard in each ear. A convolver's echo sounded the same size and cost four times as much.
+ */
+function createRoom(ctx, out) {
+  const input = ctx.createGain(), ears = ctx.createChannelMerger(2), wet = ctx.createGain();
+  Object.assign(input, { channelCount: 1, channelCountMode: 'explicit' });
+  wet.gain.value = ROOM.level;
+  ears.connect(wet).connect(out);
+  const ring = ROOM.delays.map((seconds, i) => {
+    const delay = ctx.createDelay(0.1), dull = ctx.createBiquadFilter(), fade = ctx.createGain();
+    delay.delayTime.value = seconds;
+    dull.type = 'lowpass';
+    dull.frequency.value = ROOM.dull;
+    dull.Q.value = -3; // dB: no peak of its own, or the ring would sing
+    fade.gain.value = ROOM.fade;
+    input.connect(delay).connect(dull).connect(fade);
+    fade.connect(ears, 0, i % 2);
+    return { delay, fade };
+  });
+  ring.forEach(({ fade }, i) => fade.connect(ring[(i + 1) % ring.length].delay));
+  return input;
+}
+
+/** A curve straight up to `knee`, then bending to `top`: with no oversampling nothing leaves it above `top`. */
+function ceiling(knee = 0.7, top = 0.89) {
+  const n = 2048, c = new Float32Array(n), span = top - knee;
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x);
+    c[i] = Math.sign(x) * (a < knee ? a : knee + span * Math.tanh((a - knee) / span));
+  }
+  return c;
+}
+
+/** The mix on `ctx`, out to `destination`. */
+export function createMix(ctx, destination) {
+  const sum = ctx.createGain(), clear = ctx.createBiquadFilter(), limit = ctx.createDynamicsCompressor(), trim = ctx.createGain(), top = ctx.createWaveShaper();
+  clear.type = 'highpass'; // under what any speaker plays: it only eats headroom
+  clear.frequency.value = 28;
+  Object.assign(limit.threshold, { value: -10 });
+  Object.assign(limit.knee, { value: 8 });
+  Object.assign(limit.ratio, { value: 10 });
+  Object.assign(limit.attack, { value: 0.002 });
+  Object.assign(limit.release, { value: 0.14 });
+  trim.gain.value = 0.62; // takes back what the compressor adds of its own
+  top.curve = ceiling();
+  sum.connect(clear).connect(limit).connect(trim).connect(top).connect(destination);
+  const room = createRoom(ctx, sum);
+  let effects = 1;
+  const over = []; // sounds that have ended, still plugged in
+  const buses = {};
+  for (const [name, b] of Object.entries(BUSES)) {
+    const input = ctx.createGain(), duck = ctx.createGain();
+    input.gain.value = b.level;
+    input.connect(duck).connect(sum);
+    if (b.room > 0) {
+      const send = ctx.createGain();
+      send.gain.value = b.room;
+      duck.connect(send).connect(room);
+    }
+    buses[name] = { input, heard: b.level, duck: duck.gain, cap: b.cap, places: new Map(), playing: [], downs: [], back: 0 };
+  }
+
+  /** The place of `bus` nearest to `side` and `near`, made the first time a sound comes from there. */
+  const placeOf = (bus, near, side) => {
+    const across = Math.round((Math.max(-1, Math.min(1, side)) + 1) / 2 * (SIDES - 1)), depth = Math.round(Math.sqrt(Math.min(1, near)) * (DEPTHS - 1)), key = across * DEPTHS + depth;
+    let place = bus.places.get(key);
+    if (!place) {
+      place = ctx.createBiquadFilter();
+      place.type = 'lowpass';
+      place.frequency.value = FAR_DULL * (NEAR_BRIGHT / FAR_DULL) ** (depth / (DEPTHS - 1));
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = (across / (SIDES - 1) * 2 - 1) * SIDE;
+      place.connect(pan).connect(bus.input);
+      bus.places.set(key, place);
+    }
+    return place;
+  };
+  /** Sounds on `bus` at `t`; those over are to be unplugged. */
+  const count = (bus, t) => {
+    let n = 0;
+    for (const sound of bus.playing) {
+      if (sound.end > t) bus.playing[n++] = sound;
+      else over.push(sound);
+    }
+    return (bus.playing.length = n);
+  };
+  /** Every sound that is over by `t` unplugged, or the audio thread goes on asking it for its silence till it is collected. */
+  const sweep = (t) => {
+    for (const bus of Object.values(buses)) count(bus, t);
+    while (over.length > 0 && over[0].end + SPENT < t) over.shift().out.disconnect();
+  };
+  /** The quietest sound of `bus` that gives way, faded out; whether there was one. */
+  const makeRoom = (bus, t) => {
+    let least = null;
+    for (const sound of bus.playing) if (!sound.sure && !(sound.loud >= least?.loud)) least = sound;
+    if (!least) return false;
+    bus.playing.splice(bus.playing.indexOf(least), 1);
+    least.out.gain.setTargetAtTime(0, t, TURN);
+    over.push({ end: t, out: least.out });
+    return true;
+  };
+  /** Turn `bus` down, and up again, as its `downs` ask from `t` on, `at` being where it is turned to now: at each of their beginnings and ends, to the deepest there is then. */
+  const turn = (bus, t, at) => {
+    bus.duck.cancelScheduledValues(t);
+    const times = new Set([t]);
+    for (const { from, until } of bus.downs) times.add(Math.max(t, from)).add(until);
+    for (const time of [...times].sort((a, b) => a - b)) {
+      const live = bus.downs.filter(({ from, until }) => from <= time && time < until), to = Math.min(1, ...live.map((d) => d.to));
+      const ended = bus.downs.find(({ until }) => until === time);
+      if (ended) bus.back = ended.after;
+      if (to !== at) bus.duck.setTargetAtTime(to, time, to < at ? 0.02 : bus.back);
+      at = to;
+    }
+  };
+  return {
+    /** Where a sound of bus `name` plays, `dur` long from `t`, `level` loud (see sheet.js), or null when its bus is full or turned off; one that is `sure` takes the place of the quietest instead. `near` 0 (out of hearing) to 1, `side` -1 (left) to 1. */
+    open(name, t, dur, { near = 1, side = 0, level = 1, sure = false } = {}) {
+      const bus = buses[name];
+      if (near < 0.02 || (effects === 0 && name !== 'music')) return null;
+      sweep(t);
+      if (bus.playing.length >= bus.cap + (near >= LOUD ? LOUD_SPARE : 0) && !(sure && makeRoom(bus, t))) return null;
+      const g = ctx.createGain();
+      bus.playing.push({ end: t + dur, out: g, loud: near * level, sure });
+      const here = near >= 0.98 && Math.abs(side) < 0.05;
+      g.gain.value = near * level * (here ? 1 : EVEN);
+      g.connect(here ? bus.input : placeOf(bus, near, side));
+      return g;
+    },
+    /** Turn down what gives way to `kind` (see DUCKS) from `t` for `dur`. */
+    duck(kind, t, dur) {
+      const { after, ...shares } = DUCKS[kind], now = ctx.currentTime;
+      for (const [name, to] of Object.entries(shares)) {
+        const bus = buses[name];
+        bus.downs = bus.downs.filter((d) => d.until >= now);
+        const at = Math.min(1, ...bus.downs.filter((d) => d.from < now).map((d) => d.to));
+        const same = bus.downs.find((d) => d.kind === kind && d.from <= t && t <= d.until);
+        if (same) same.until = Math.max(same.until, t + dur);
+        else bus.downs.push({ kind, to, after, from: t, until: t + dur });
+        turn(bus, now, at);
+      }
+    },
+    /**
+     * The player's volumes (gains, 0 to 1), and what is heard of the buses: all of them in `play`; in a menu the `dock`'s
+     * alone, or the `music`'s alone; or, with null, none. `atOnce`, waking: with no fade, or what was playing as it fell asleep is heard.
+     */
+    hear(volume, what, atOnce = false) {
+      effects = volume.effects;
+      const open = { music: what === 'play' || what === 'music', dock: what === 'play' || what === 'dock' };
+      for (const [name, bus] of Object.entries(buses)) {
+        const to = (open[name] ?? what === 'play') ? BUSES[name].level * (name === 'music' ? volume.music : effects) : 0;
+        if (atOnce) {
+          bus.input.gain.cancelScheduledValues(0);
+          bus.input.gain.setValueAtTime(bus.heard = to, ctx.currentTime);
+        } else if (to !== bus.heard) bus.input.gain.setTargetAtTime(bus.heard = to, ctx.currentTime, TURN);
+      }
+    },
+    /** Sounds playing at `t` on bus `name`, or over every bus but the music's. */
+    playing: (t, name) => (name ? count(buses[name], t) : Object.entries(buses).reduce((n, [bus, b]) => (bus === 'music' ? n : n + count(b, t)), 0)),
+    bus: (name) => buses[name].input,
+  };
+}
