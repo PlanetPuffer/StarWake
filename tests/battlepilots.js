@@ -240,7 +240,7 @@ const shipsOf = (sim, cap) => sim.enemies.filter((e) => e.alive && !e.mount && e
 
 /**
  * A battle flown to the first bar down (or LONGEST): `{ length (seconds from the capitals' arrival), margin (your bar less the
- * rival's, a share of a full one), over (whether a bar fell), score (yours and your fleet's), hurt (the shares of your capital's bays, engines, defences and bar gone), out, wrecks, sent, bare }`, the last four by side
+ * rival's, a share of a full one), over (whether a bar fell), score (yours and your fleet's), hurt (the shares of your capital's bays, engines, defences and bar gone), broken (what the battle leaves broken of it: capitalstate.js), out, wrecks, sent, bare }`, the last four by side
  * (`ours`, `theirs`): the ships out in each half minute, the fleet ships lost in each minute, the groups sent (`{ t, job,
  * count, last, navy, hunts }`) and the seconds with none out that breaks parts; `each` is handed the sim every step.
  * `buy` is sent out from your capital at BUY_AT, flying `way` (see sendOrders); its repairs (see FIXES) are bought from
@@ -294,5 +294,5 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
     if (caps.ours.hullBar.hp <= 0 || caps.theirs.hullBar.hp <= 0) break;
   }
   const mine = caps.ours.hullBar, rival = caps.theirs.hullBar;
-  return { sim, length: sim.time - from, margin: (mine.hp - rival.hp) / mine.max, over: Math.min(mine.hp, rival.hp) <= 0, score: sim.score, hurt: { ...downBy(caps.ours), bar: 1 - mine.hp / mine.max }, away: away.size, out, wrecks, sent, bare, down, shells, taken, mended, lost };
+  return { sim, length: sim.time - from, margin: (mine.hp - rival.hp) / mine.max, over: Math.min(mine.hp, rival.hp) <= 0, score: sim.score, hurt: { ...downBy(caps.ours), bar: 1 - mine.hp / mine.max }, broken: sim.battleLeft ?? [], away: away.size, out, wrecks, sent, bare, down, shells, taken, mended, lost };
 }

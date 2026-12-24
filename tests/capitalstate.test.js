@@ -1,0 +1,114 @@
+// Your capital ship between battles (see docs/superpowers/specs/2026-12-23-capital-tab-design.md, §3, §5 and §7): what a
+// battle breaks of its four parts, what its crews mend, what a fix costs, what a broken part changes, and the save.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  CAPITAL_PARTS, FIX_PRICE, MEND_SECTORS, PART_FLOOR, WHOLE_PERKS, YOUR_CAPITAL_ODDS, brokenBy, brokenOf, capitalPerks, fixCapital, homeAfter, launchHome,
+  leftBeside, mended, mergeCapitals, partOf,
+} from '../src/sim/capitalstate.js';
+import { createRng } from '../src/core/rng.js';
+import { BATTERY, BAY, COOLANT, EMITTER, ENGINE, NODE, TURRET } from '../src/sim/capitalraid.js';
+import { chooseSide, mergeProgress, resetProgress, startingProgress } from '../src/sim/progress.js';
+
+const ALL = ['bays', 'defences', 'engines', 'decks'];
+/** A capital with `up` and `down` parts of each role, its bar at `bar` of full. */
+function capital(roles, bar = 1) {
+  const parts = Object.entries(roles).flatMap(([role, [up, down]]) => [
+    ...Array.from({ length: up }, () => ({ role, alive: true })), ...Array.from({ length: down }, () => ({ role, alive: false })),
+  ]);
+  return { alive: true, hullBar: { hp: bar * 1000, max: 1000 }, parts };
+}
+const WHOLE = { [BAY]: [4, 0], [ENGINE]: [4, 0], [EMITTER]: [3, 0], [NODE]: [3, 0] };
+
+test('every working part of a capital belongs to one of the four, the decks having none', () => {
+  assert.deepEqual([BAY, ENGINE, TURRET, BATTERY, EMITTER, NODE, COOLANT].map((role) => partOf({ role })), ['bays', 'engines', 'defences', 'defences', 'defences', 'defences', 'defences']);
+  assert.deepEqual(CAPITAL_PARTS, ALL);
+});
+
+test('a battle breaks what has half or more of it down at the end, and the decks under a quarter of the bar', () => {
+  assert.deepEqual(brokenBy(capital(WHOLE)), []);
+  assert.deepEqual(brokenBy(capital({ ...WHOLE, [BAY]: [3, 1] })), [], 'one bay of four is no broken part');
+  assert.deepEqual(brokenBy(capital({ ...WHOLE, [BAY]: [2, 2] })), ['bays']);
+  assert.deepEqual(brokenBy(capital({ ...WHOLE, [EMITTER]: [1, 2], [NODE]: [2, 1] })), ['defences'], 'its shields and fire control count together');
+  assert.deepEqual(brokenBy(capital(WHOLE, 0.25)), []);
+  assert.deepEqual(brokenBy(capital(WHOLE, 0.249)), ['decks']);
+  assert.deepEqual(brokenBy(capital(WHOLE, 0)), ALL, 'lost: all of it');
+  assert.deepEqual(brokenBy({ ...capital(WHOLE), alive: false }), ALL);
+});
+
+test('what its crews are still on counts as down, and a repair that stands as up', () => {
+  const cap = capital({ ...WHOLE, [ENGINE]: [2, 2] });
+  assert.deepEqual(brokenBy(cap), ['engines']);
+  cap.parts.filter((p) => p.role === ENGINE && !p.alive)[0].alive = true; // repaired
+  assert.deepEqual(brokenBy(cap), []);
+  cap.parts.filter((p) => p.role === ENGINE)[0].mending = true;
+  assert.deepEqual(brokenBy(cap), ['engines']);
+});
+
+test('a battle decided leaves what it left; one left undecided the defences and the decks, and whatever is down', () => {
+  const home = launchHome(['engines']), battle = { rival: 'hegemony' };
+  assert.deepEqual(homeAfter(home, null, { home: { cap: capital(WHOLE) } }), home, 'no battle, no harm');
+  assert.deepEqual(homeAfter(home, battle, { battleOver: 'won', battleLeft: ['bays'] }), { broken: ['bays', 'engines'], hit: ['bays'], lost: false });
+  assert.deepEqual(homeAfter(home, battle, { battleOver: 'lost', battleLeft: ALL }), { broken: ALL, hit: ALL, lost: true });
+  const left = { battleOver: null, battleLeft: null, home: { cap: capital({ ...WHOLE, [BAY]: [0, 4] }) } };
+  assert.deepEqual(homeAfter(home, battle, left), { broken: ALL, hit: ['bays', 'defences', 'decks'], lost: false });
+  assert.deepEqual(homeAfter(home, battle, { battleOver: null, battleLeft: null, home: null }).hit, ['defences', 'decks'], 'left before it had arrived');
+  assert.equal(homeAfter(null, battle, left), null, 'no ship of yours');
+  assert.deepEqual(home, launchHome(['engines']), 'the run before is not touched');
+});
+
+test('a run that ends beside it breaks one part still whole, drawn from the run', () => {
+  const seen = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    const home = leftBeside(launchHome(['bays']), createRng(seed));
+    assert.equal(home.broken.length, 2);
+    assert.deepEqual(home.hit, home.broken.filter((id) => id !== 'bays'));
+    seen.add(home.hit[0]);
+    assert.deepEqual(home, leftBeside(launchHome(['bays']), createRng(seed)));
+  }
+  assert.deepEqual([...seen].sort(), ['decks', 'defences', 'engines']);
+  const all = launchHome(ALL);
+  assert.equal(leftBeside(all, createRng(1)), all, 'nothing left to break');
+});
+
+test('its crews mend one part a run, the first in order that was broken before it and not hit in it, after two sectors', () => {
+  assert.deepEqual(mended(launchHome(ALL), MEND_SECTORS), ['defences', 'engines', 'decks']);
+  assert.deepEqual(mended(launchHome(ALL), MEND_SECTORS - 1), ALL, 'a quick start mends nothing');
+  assert.deepEqual(mended({ broken: ['bays', 'decks'], hit: ['bays'] }, 9), ['bays'], 'what this run broke is seen first');
+  assert.deepEqual(mended({ broken: ['bays'], hit: ['bays'] }, 9), ['bays']);
+  assert.deepEqual(mended(launchHome([]), 9), []);
+});
+
+test('a broken part changes the numbers it should and no other', () => {
+  assert.deepEqual(WHOLE_PERKS, { odds: YOUR_CAPITAL_ODDS, orders: null, service: 1, hulls: { bays: 1, defences: 1, engines: 1 } });
+  const but = (id, over) => assert.deepEqual(capitalPerks([id]), { ...WHOLE_PERKS, ...over }, id);
+  but('bays', { orders: { battle: 2, sector: 1 }, hulls: { ...WHOLE_PERKS.hulls, bays: PART_FLOOR } });
+  but('defences', { hulls: { ...WHOLE_PERKS.hulls, defences: PART_FLOOR } });
+  but('engines', { odds: { defence: 0.6, attack: 0.3 }, hulls: { ...WHOLE_PERKS.hulls, engines: PART_FLOOR } });
+  but('decks', { service: 1.5 });
+  assert.equal(PART_FLOOR, 0.75);
+});
+
+test('fixing: one part or all of them, 800 each, only what is broken and only what you can pay', () => {
+  const rich = { ...startingProgress(1), side: 'compact', credits: 2000, capitals: { compact: { broken: ['bays', 'decks'] }, hegemony: { broken: ['engines'] } } };
+  const one = fixCapital(rich, 'decks');
+  assert.deepEqual([one.ok, one.progress.credits, one.progress.capitals], [true, 2000 - FIX_PRICE, { compact: { broken: ['bays'] }, hegemony: { broken: ['engines'] } }]);
+  const all = fixCapital(rich, 'all');
+  assert.deepEqual([all.progress.credits, brokenOf(all.progress.capitals, 'compact'), brokenOf(all.progress.capitals, 'hegemony')], [400, [], ['engines']]);
+  assert.equal(FIX_PRICE, 800);
+  for (const [progress, part] of [[rich, 'engines'], [{ ...rich, credits: 799 }, 'bays'], [{ ...rich, credits: 1599 }, 'all'], [{ ...rich, side: 'bloom' }, 'all'], [{ ...rich, side: null }, 'bays']]) {
+    assert.deepEqual(fixCapital(progress, part), { ok: false });
+  }
+});
+
+test("the save: an old one's ship is whole, a bad one is repaired, a side's waits while you fly for another, a reset mends all", () => {
+  const { capitals: _, ...old } = startingProgress(1);
+  assert.deepEqual(mergeProgress(old, 1).capitals, {});
+  assert.deepEqual(brokenOf({}, 'compact'), []);
+  for (const bad of [null, 7, 'x', [], { compact: null }, { compact: { broken: 'bays' } }, { compact: { broken: ['nose', 4] } }, { bloom: { broken: ['bays'] } }, { rogue: { broken: ['bays'] } }]) assert.deepEqual(mergeCapitals(bad), {}, JSON.stringify(bad));
+  assert.deepEqual(mergeCapitals({ compact: { broken: ['decks', 'bays', 'bays', 'nose'] }, hegemony: { broken: [] } }), { compact: { broken: ['bays', 'decks'] } });
+  const hurt = { ...startingProgress(1), side: 'compact', capitals: { compact: { broken: ['bays'] } } };
+  assert.deepEqual(mergeProgress(JSON.parse(JSON.stringify(hurt)), 1).capitals, hurt.capitals);
+  assert.deepEqual(chooseSide(hurt, 'hegemony').capitals, hurt.capitals);
+  assert.deepEqual(resetProgress(hurt, 2).capitals, {});
+});

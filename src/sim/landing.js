@@ -64,8 +64,8 @@ export const landingFactor = (sector, visit) => (1 + SECTOR_STEP * (sector - 1))
 /** `sim`'s landing factor now: its sector (a free flight's as sector 1), on its latest landing. */
 const factorOf = (sim) => landingFactor(sim.sector ?? 1, Math.max(1, sim.landings));
 
-/** Repair's and rearm's factor in `sim` now: the landing factor less your rank's share off them (see ranks.js: Sergeant's, then Major's). */
-const serviceFactor = (sim) => factorOf(sim) * (1 - sim.ship.perks.aboard);
+/** Repair's and rearm's factor in `sim` now: the landing factor less your rank's share off them (see ranks.js: Sergeant's, then Major's), and dearer with your capital's decks broken (see capitalstate.js). */
+const serviceFactor = (sim) => factorOf(sim) * (1 - sim.ship.perks.aboard) * sim.yours.service;
 
 /**
  * What a hull point mended aboard costs in `sim` now: a warp-shop repair kit's price over the hull it restores on the
@@ -330,7 +330,7 @@ const ORDER_NAMES = Object.freeze({ fighters: 'Fighters', elite: 'Elite', bomber
 /** The ranks the orders open at, by name (bayorders.js SOLD). */
 const AT_RANK = Object.freeze({ elite: 'At Corporal', pilot: 'At Sergeant', bombers: 'At Lieutenant' });
 /** The few words that stand in a refused order's price's place. */
-const REFUSED = Object.freeze({ battle: 'Battles only', sent: 'Already sent', full: 'Wing full', late: 'Too late', limit: 'Three sent', none: 'No one free', fallen: 'None fallen' });
+const REFUSED = Object.freeze({ battle: 'Battles only', sent: 'Already sent', full: 'Wing full', late: 'Too late', limit: 'Three sent', bays: 'Bays broken', none: 'No one free', fallen: 'None fallen' });
 /** Where an elite and a pilot may not both go (a squadron sector), what went in place of each. */
 const INSTEAD = Object.freeze({ elite: 'Pilot sent', pilot: 'Elite sent' });
 

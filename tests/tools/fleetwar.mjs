@@ -18,7 +18,7 @@
 // `fix-control`, `fix-bay`, `fix-engine`, `fix-hull` or `fix-best` (whatever the panel puts forward), `repairs` three
 // `fix-best`; the line then says how many were done and stopped a battle. `--ours` and
 // `--theirs` are what each capital comes to the battle as (tests/battlepilots.js comesAs), `--hurt` what of
-// yours was gone at the end, battles won and lost apart. `--set` tries numbers: exported constants of `src/sim`
+// yours was gone at the end and which of its four parts that breaks (capitalstate.js), battles won and lost apart. `--set` tries numbers: exported constants of `src/sim`
 // by file, in a copy. `tests/battlemodel.test.js` holds the bands. Battles are flown `--jobs` at once (default 4); one
 // takes 5 to 15 seconds.
 import { spawn } from 'node:child_process';
@@ -27,6 +27,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { SHELL_DAMAGE } from '../../src/sim/broadside.js';
+import { CAPITAL_PARTS } from '../../src/sim/capitalstate.js';
 
 const args = process.argv.slice(2), opts = {};
 for (let i = 0; i < args.length; i++) opts[args[i].slice(2)] = args[i + 1] === undefined || args[i + 1].startsWith('--') ? true : args[++i];
@@ -81,7 +82,7 @@ function report({ hands, side, name, way }, all) {
   const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length), margins = all.map((r) => r.margin), minutes = all.map((r) => r.length / 60);
   const signed = (x) => `${x < 0 ? '' : '+'}${x.toFixed(3)}`;
   console.log(`${hands.padEnd(8)} for the ${side.padEnd(8)}${name === 'none' ? '' : ` with ${name} (${way})`} won ${all.filter((r) => r.margin > 0).length} of ${all.length}  margin ${signed(mean(margins))} (${signed(Math.min(...margins))} to ${signed(Math.max(...margins))})  ${margins.filter((m) => Math.abs(m) > 0.15).length} past 0.15  ${Math.min(...minutes).toFixed(2)} to ${Math.max(...minutes).toFixed(2)} min  score ${Math.round(mean(all.map((r) => r.score)))}  most out ${Math.max(...all.map((r) => r.most))}  pilots down ${mean(all.map((r) => r.down.ours)).toFixed(1)}/${mean(all.map((r) => r.down.theirs)).toFixed(1)}  shells on you ${mean(all.map((r) => r.shells)).toFixed(1)} (${Math.round((100 * mean(all.map((r) => r.shells)) * SHELL_DAMAGE) / Math.max(1, mean(all.map((r) => r.taken))))}% of ${Math.round(mean(all.map((r) => r.taken)))} taken)${all.some((r) => r.mended + r.lost) ? `  repairs ${mean(all.map((r) => r.mended)).toFixed(1)} done, ${mean(all.map((r) => r.lost)).toFixed(1)} stopped` : ''}${all.every((r) => r.over) ? '' : '  NOT ALL OVER'}`);
-  if (opts.hurt) for (const [what, rs] of [['won', all.filter((r) => r.margin > 0)], ['lost', all.filter((r) => r.margin <= 0)]]) console.log(`    your capital, ${what} (${rs.length}): ${['bay', 'engine', 'defence', 'bar'].map((k) => `${k} ${mean(rs.map((r) => r.hurt[k])).toFixed(2)} gone (half or more in ${rs.filter((r) => r.hurt[k] >= 0.5).length}, three quarters in ${rs.filter((r) => r.hurt[k] >= 0.75).length})`).join(', ')}`);
+  if (opts.hurt) for (const [what, rs] of [['won', all.filter((r) => r.margin > 0)], ['lost', all.filter((r) => r.margin <= 0)]]) console.log(`    your capital, ${what} (${rs.length}): ${['bay', 'engine', 'defence', 'bar'].map((k) => `${k} ${mean(rs.map((r) => r.hurt[k])).toFixed(2)} gone (half or more in ${rs.filter((r) => r.hurt[k] >= 0.5).length}, three quarters in ${rs.filter((r) => r.hurt[k] >= 0.75).length})`).join(', ')}; ${mean(rs.map((r) => r.broken.length)).toFixed(2)} of 4 broken (${CAPITAL_PARTS.map((id) => `${id} in ${rs.filter((r) => r.broken.includes(id)).length}`).join(', ')})`);
   if (opts.launches) for (const r of all) for (const who of ['ours', 'theirs']) console.log(`    seed ${r.seed} ${who.padEnd(6)} ${r.sent[who].map((g) => `${Math.round(g.t)} ${g.job}${g.last ? '*' : ''}${g.navy ? '+' : ''}${g.hunts ? '>you' : ''}`).join(', ')}  (${signed(r.margin)}, ${(r.length / 60).toFixed(1)} min)`);
   if (opts.short) return;
   const by = (key, who, i) => mean(all.filter((r) => r[key][who][i] !== undefined).map((r) => r[key][who][i]));
