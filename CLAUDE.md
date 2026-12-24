@@ -102,19 +102,9 @@ when the way of working changes (edit it in a PR like any other file).
   war's model, and what they do to a war's length, for tuning `src/sim/story.js` (see that file); `tests/warpace.test.js`
   holds them.
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
-  screenshots of a game state (title, dock, pause, flight, flight-hud, hud-warnings, hud-top, reaver, needle, arc, ricochet, beam, boss, braced, carrier, dreadnought, leviathan,
-  ironmaw-dark, ironmaw-red, ironmaw-bright, prism-dark, prism-red, prism-bright, route, planet, planet-down,
-  planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion,
-  bastion-hull, ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, battle-finisher, readfight,
-  fleetwar, warrivals, targeting, ground-lit, citylook, citylife, ovarch, ovarchburst, ovarchline, mines, minefield, messages,
-  radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, shepherd-perks,
-  ironclad, nightjar, scatter, hulls, hulls-more, cruisers,
-  capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic,
-  capital-doors, capital-repair, capital-tab, capital-improved, capital-guards, capital-crew, batteries, capital-guns, capital-compare, hive-ark, ark-home, ark-regrow, home-ground, flights, duel, brood, hangar, incursion,
-  jump, broadsides, battle-wrecks, loadout-ships, chain, convoy, courier-marks, escort-marks, snare, dead-ship, flare, comet, grafter, skies, landmarks, recordings, ark-route)
+  screenshots of a game state (`-- --list` names the scenarios, `scripts/shot-scenarios.mjs` holds them)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`
-  overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
-  `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
+  overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`. **Check a look with this first**, adding a scenario if yours is
   missing, before touching the shared browser. `--sheet` adds one small labelled JPEG of the shots; `--before <dir>`
   (another run's `--out`) puts before beside after on it: look at the sheet, not the PNGs.
 - `node tests/tools/arsenal.mjs <out.jpg> [--side s] [--far]`: every weapon of the ship kit (`src/gen/shipkit`,
@@ -187,9 +177,10 @@ when the way of working changes (edit it in a PR like any other file).
   battle of them costs; the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
   change to a sound or the mix (see that file). After a change under `src/audio/` or `docs/mockups/sound/src/`, first
   `node docs/mockups/sound/build.mjs`.
-- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic] [--seconds 25] [--html before=x.html,after=y.html]
+- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic,raid,duel,incursion] [--seconds 25] [--html before=x.html,after=y.html]
   [--film]`: the built game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to;
-  the two `music` shows take a boss and a battle through every stage, with `--film` as a video that says what the music does (see that file).
+  the other five are shows that take a boss, a battle, a raid, a duel and an incursion through every stage, with `--film` as a video that says
+  what the music does (see that file).
 - `node tests/tools/soundlibrary.mjs <folder>`: every sound of the game as its own file to listen to, in folders, under
   plain names, with `List of sounds.md` (see that file); a new sound needs its name in `tests/tools/soundcatalogue.js`
   (`tests/soundlibrary.test.js` holds that).

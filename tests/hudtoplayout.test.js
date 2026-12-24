@@ -1,5 +1,5 @@
 // The top and the left of the HUD fit (the HUD design, build step 3): the game's own HUD in Chrome with the longest words
-// each part can say, a wing and a rival flight out, at the three sizes the design names and four of other shapes: the goal,
+// each part can say, a wing and a rival flight out, at the three sizes the design names, four of other shapes and a phone lying down: the goal,
 // the bars at the top, the score, both rosters, the comms, the radar, the card and the deck are inside the window and
 // clear of one another. With reduced motion nothing in it moves by itself. Skipped where there is no Chrome.
 import { test } from 'node:test';
@@ -28,7 +28,10 @@ const noNode = { name: 'no-node', setup: (b) => {
   b.onLoad({ filter: /.*/, namespace: 'no-node' }, () => ({ contents: 'export default () => {};' }));
 } };
 
-/** In the page: the HUD over a battle a minute in, with the fullest deck; `say(top)` then puts the longest words in, `top` at the top centre. */
+/**
+ * In the page: the HUD over a battle a minute in, with the fullest deck; `say(top)` then puts the longest words in, `top`
+ * at the top centre, and `fit()` is what a frame does next: the comms give up what no longer fits.
+ */
 function stage() {
   const G = globalThis.Game, root = document.getElementById('hud'), $ = (q) => root.querySelector(q);
   document.body.dataset.mode = 'playing';
@@ -52,6 +55,7 @@ function stage() {
   });
   hud.show({ voice: { name: 'HAWSER', text: 'Keep your heading, Wayfarer, and count your missiles: the next pass takes your shield off.', foe: true, css: '#d99', shape: 'nabla', talk: null, weight: 1 } });
   hud.update(sim, view, camera, 60, 0, { locked: true, lockPending: false, lockFailed: false, lockWorked: true, cursor: { x: 0, y: 0 }, steerArmed: true }, { lock: null, incoming: [] });
+  globalThis.fit = () => hud.fit();
   const text = (q, words) => { $(q).textContent = words; };
   const show = (q, on) => { $(q).hidden = !on; };
   const chips = ['PULS', 'SWRM', 'FLAK', 'BULW'].map((abbr) => ({ abbr, name: abbr, kind: 'primary' }));
@@ -115,19 +119,23 @@ test('the top and the left of the HUD are inside the window and clear of one ano
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
-    for (const [width, height] of [[1280, 720], [1728, 1117], [2560, 1440], [1512, 982], [1280, 1024], [1600, 1200], [1200, 1600]]) {
+    for (const [width, height] of [[1280, 720], [1728, 1117], [2560, 1440], [1512, 982], [1280, 1024], [1600, 1200], [1200, 1600], [844, 390]]) {
       await page.setViewportSize({ width, height });
+      const lying = height <= 500; // a phone lying down: the comms give up lines there
       await page.setContent(template);
       await page.addScriptTag({ content: text });
       await page.evaluate(stage);
       for (const top of ['battle', 'duel', 'boss', 'none']) await t.test(`${width}x${height}, ${top}`, async () => {
         await page.evaluate((k) => { globalThis.say(k); return globalThis.frame(); }, top);
+        if (lying) await page.evaluate(() => { globalThis.fit(); return globalThis.frame(); });
         const { panels, spilt, small, tracks } = await page.evaluate(measure);
         assert.ok(panels.length >= (top === 'none' ? 9 : 10), `all there: ${panels.map((p) => p.name)}`);
         for (const p of panels) assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= width + 0.5 && p.y + p.h <= height + 0.5, `${p.name} is inside the window: ${JSON.stringify(p)}`);
         panels.forEach((a, i) => { for (const b of panels.slice(i + 1)) assert.ok(!meets(a, b), `${a.name} is clear of ${b.name}: ${JSON.stringify([a, b])}`); });
         assert.deepEqual(spilt, [], `no word spills its box: ${JSON.stringify(spilt)}`);
         assert.ok(tracks.length === 0 || Math.abs(tracks[0] - tracks[1]) < 0.5, `the two bars are level: ${tracks}`);
+        const lines = await page.evaluate(() => document.querySelectorAll('.log .news, .log .voice').length);
+        assert.ok(lying ? lines >= 1 : lines === 3, `the comms keep their lines: ${lines}`); // lying down, how many is the fonts' width
         for (const [name, px] of small) assert.ok(px >= 8.99, `${name} is ${px} px`);
       });
     }

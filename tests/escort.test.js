@@ -359,8 +359,8 @@ test('the messages: an escort arrives saying so (and its wing guarding it), an a
     assert.match(said.card, /^SECTOR \d+ · .+ \/ ESCORT$/);
     assert.deepEqual([said.goal, said.news], ['GET THE CONVOY THROUGH', []]);
   }
-  assert.equal(cardSaid({ type: 'waveStart', index: 1, total: 4, from: 'left' }), 'ATTACK 2/4 / From the left');
-  assert.equal(cardSaid({ type: 'waveStart', index: 0, total: 4, from: 'ahead' }), 'ATTACK 1/4 / From ahead');
+  assert.equal(newsSaid({ type: 'waveStart', index: 1, total: 4, from: 'left' }), 'ATTACK 2/4 · FROM THE LEFT');
+  assert.equal(newsSaid({ type: 'waveStart', index: 0, total: 4, from: 'ahead' }), 'ATTACK 1/4 · FROM AHEAD');
   assert.equal(escortText({ type: 'convoySafe', saved: 1, total: 3 }), 'FREIGHTER THROUGH · 1/3');
   assert.equal(escortText({ type: 'freighterLost', left: 2 }), 'FREIGHTER LOST · 2 LEFT');
   assert.equal(escortText({ type: 'convoyThrough', saved: 2, total: 3 }), 'CONVOY THROUGH · 2/3 SAVED');

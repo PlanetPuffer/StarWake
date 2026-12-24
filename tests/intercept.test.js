@@ -447,8 +447,8 @@ test('the messages: an intercept arrives saying so (and its wing), its attacks s
     assert.match(said.card, /^SECTOR \d+ · .+ \/ INTERCEPT$/);
     assert.deepEqual([said.goal, said.news], ['STOP THE COURIER · 1:15', []]);
   }
-  assert.equal(cardSaid({ type: 'waveStart', index: 0, total: 4, from: 'escort' }), 'ATTACK 1/4 / Its escort');
-  assert.equal(cardSaid({ type: 'waveStart', index: 2, total: 4, from: 'rearguard' }), 'ATTACK 3/4 / Its rearguard');
+  assert.equal(newsSaid({ type: 'waveStart', index: 0, total: 4, from: 'escort' }), 'ATTACK 1/4 · ITS ESCORT');
+  assert.equal(newsSaid({ type: 'waveStart', index: 2, total: 4, from: 'rearguard' }), 'ATTACK 3/4 · ITS REARGUARD');
   assert.equal(cardSaid({ type: 'courierCharge' }), 'COURIER CHARGING / Its jump');
   assert.equal(newsSaid({ type: 'courierDown' }), 'COURIER DOWN');
   assert.equal(newsSaid({ type: 'courierJump' }), 'COURIER ESCAPED · NO BONUS · KILL PAY HALVED');

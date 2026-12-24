@@ -12,7 +12,7 @@ import { createJumpEar } from '../../../../src/audio/arrivals.js';
 import { JUMP, LIGHT } from '../../../../src/render/jumpbeats.js';
 import { KINDS, arrive, arriveTime, dropOut, jumpIn, jumpOut, leave, tunnel } from './arrivals.js';
 import { DOCK } from './dock.js';
-import { SILENT } from './silent.js';
+import { SILENT, WAIT } from './silent.js';
 import { levelOf } from './sheet.js';
 import { createNow } from './now.js';
 
@@ -42,8 +42,8 @@ const place = (near, side = 0, level = 1) => ({ near, side, level, theirs: true 
 const every = (n, gap, fn) => Array.from({ length: n }, (_, i) => [i * gap, (t) => fn(t, i)]);
 
 // ---- music
-/** A row of music: its `stages` by name, `at(stage, take)` its scene and stage, and `today(stage, side)` the game's own: a wave's middle where it has none of its own yet. */
-const musicRow = (id, name, stages, at, { today = () => ({ scene: 'sector', stage: 2 }), ...more } = {}) => ({
+/** A row of music: its `stages` by name, `at(stage, take)` its scene and stage, and `today(stage, side)` the game's own, the same but where the page has takes. */
+const musicRow = (id, name, stages, at, { today = at, ...more } = {}) => ({
   id, name, group: 'music', music: true, stages, ...more,
   build(h, which, o) {
     const theirs = () => o.side ?? (id === 'incursion' ? 'bloom' : 'hegemony'), fight = () => ({ mood: o.mood ?? 'even', mine: 'compact', theirs: theirs() });
@@ -128,7 +128,7 @@ const killRow = (id, name, size, { last = false, capital = false } = {}) => ({
 });
 const NOW_WARN = { lock: ['lockTone'], tell: ['tell', 1.6], inbound: ['inbound', 'hegemony'], stand: ['stand', 'hegemony'] };
 
-const NOW_SILENT = { broadside: ['broadside'], shells: ['broadsideHit'], section: ['section'], lost: ['lost'] };
+const NOW_SILENT = { broadside: ['broadside'], shells: ['broadsideHit'], section: ['section'], lost: ['lost'], gust: ['gustTell', WAIT], ground: ['groundTell', WAIT] };
 
 const missileRow = {
   id: 'warn-missile', name: 'A missile on you', group: 'warnings',
@@ -248,7 +248,7 @@ export const GROUPS = [
 const afterCalm = (stage) => ({ scene: 'sector', stage: stage + 1 });
 export const ITEMS = [
   mixedRow,
-  musicRow('wave', 'A wave', ['First', 'Middle', 'Last'], afterCalm, { today: afterCalm }),
+  musicRow('wave', 'A wave', ['First', 'Middle', 'Last'], afterCalm),
   musicRow('boss', 'A boss', ['Phase 1', 'Phase 2', 'Phase 3', 'Last stand'], (stage, scene) => ({ scene, stage }), { today: (stage, side) => ({ scene: BOSS_SCENES[side], stage }), takes: ['iron', 'voices', 'machine'], sides: true }),
   musicRow('raid', 'A capital raid', ['1st section', '2nd section', '3rd section', 'Finisher'], (stage) => ({ scene: 'raid', stage })),
   musicRow('battle', 'A fleet battle', ['Approach', 'Clash', 'Turning point', 'The kill'], (stage, scene) => ({ scene, stage }), { today: (stage) => ({ scene: 'march', stage }), takes: ['march', 'tide'], moods: true }),

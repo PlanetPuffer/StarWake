@@ -3546,7 +3546,7 @@ const HUD_WARNED = ({ side, sector }) => {
     EVERY_WARNING, { shot: 'every' },
   ];
 };
-/** The top and the left of the HUD: a wave with your wing out and its card up, a fleet battle, a boss, a duel, a planet, and the pause screen. */
+/** The top and the left of the HUD: a wave starting with your wing out, a fleet battle, a boss, a duel, a planet, and the pause screen. */
 const HUD_TOP = ({ side, sector }) => {
   const rival = side === 'hegemony' ? 'compact' : 'hegemony', n = Math.max(sector, 8);
   const inSpace = (more) => JSON.stringify({ boss: null, planet: false, twist: null, capital: null, battle: null, sectorSeed: SKIES.dark, ...more });
@@ -3862,7 +3862,7 @@ export const SCENARIOS = {
     steps: HUD_WARNED,
   },
   'hud-top': {
-    describe: "the top and the left of the HUD: a wave with its card, your wing and the comms, a fleet battle, a boss, a duel, a planet, and the pause screen (--side compact|hegemony)",
+    describe: "the top and the left of the HUD: a wave starting with your wing and the comms, a fleet battle, a boss, a duel, a planet, and the pause screen (--side compact|hegemony)",
     steps: HUD_TOP,
   },
   ...Object.fromEntries(Object.entries(SKIES).flatMap(([sky, seed]) => [
@@ -4771,13 +4771,14 @@ export const SCENARIOS = {
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...['carrier', 'ovarch'].flatMap((boss) => BRACED(Math.max(8, sector), boss))],
   },
   targeting: {
-    describe: 'what the target bracket says: a part in the open, a shielded one, one behind the hull, a dreadnought from a flank, and a city target under its dome',
+    describe: 'what the target bracket says: a capital\'s turret (--side hegemony: a Meridian\'s, shielded; compact: a Bastion\'s, which has no shield), the part that opens a section, one behind the hull, a dreadnought from a flank, and a city target under its dome',
     steps: ({ side, sector }) => [
       ...launchRun(side, sector), ...invincible,
       ...ENEMY_CAPITAL(side),
       { call: CLEAR_FIELD.replace('for', '(() => { const sim = starwake.sim; for') + " return 'ok'; })()" },
-      { call: POINT_AT(PART('pdturret', 1, 0, 0), 'part.mount.up.clone().multiplyScalar(90)') }, { shot: 'shielded' },
-      { call: POINT_AT(PART('emitter', 0, 1, 0), 'part.mount.up.clone().multiplyScalar(200)') }, { shot: 'open' },
+      { call: POINT_AT(PART('pdturret', 1, 0, 0), 'part.mount.up.clone().multiplyScalar(90)') }, { shot: side === 'compact' ? 'turret' : 'shielded' },
+      // What opens a section: a Meridian's shield emitter, a Bastion's terrace battery.
+      { call: POINT_AT(side === 'compact' ? PART('terracegun', 0, 1, 0) : PART('emitter', 1, 0, 0), 'part.mount.up.clone().multiplyScalar(200)') }, { shot: 'open' },
       { call: `(() => { const cap = starwake.sim.capitals[0], keep = ${PART('pdturret', 0, -1, 0).replace('sim.', 'starwake.sim.')}; for (const p of cap.parts) if (p !== keep) p.alive = false; return 'ok'; })()` },
       { call: POINT_AT(PART('pdturret', 0, -1, 0), 'new V(0, 220, 0)') }, { shot: 'behind' },
       { call: JUMP(9, JSON.stringify({ boss: 'dreadnought', planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === 'dreadnought'`) },

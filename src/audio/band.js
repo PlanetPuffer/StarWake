@@ -15,9 +15,9 @@ const LATE = 1; // s unplayed (the music turned to nothing) after which an endin
 
 const same = (a, b) => a === b || (Boolean(a && b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]));
 
-/** The band on `kit`, out to `out`, playing from `score`. The sound design's page has one of its own, whose further voices are `moreVoices(kit, layer)`. */
+/** The band on `kit`, out to `out`, playing from `score`: the game's (score.js), or the sound design's page's. */
 export function createBand(kit, out, score = SCORE) {
-  const { ctx, tone, burst, about } = kit;
+  const { ctx, tone, burst, about, rnd } = kit;
   const gain = (level, to) => {
     const g = ctx.createGain();
     g.gain.value = level;
@@ -119,8 +119,15 @@ export function createBand(kit, out, score = SCORE) {
         for (const [f, p] of [[2130, 0.08], [3470, 0.05]]) tone('sine', f, f, t, 0.05, p * n.vel, to);
         burst(t, 0.03, 0.13 * n.vel, 'bandpass', 5200, 4200, to, { q: 2 });
       }],
+      wood: [layer.tick, (n, t, len, to) => { // a duel's block
+        tone('sine', 1040 * about(0.02), 880, t, 0.045, 0.09 * n.vel, to);
+        burst(t, 0.012, 0.06 * n.vel, 'bandpass', 2400, 1800, to);
+      }],
+      click: [layer.tick, (n, t, len, to) => { // something of the Bloom's, three quick clicks of its own pitch
+        const f = 1500 + 2600 * rnd();
+        for (let k = 0; k < 3; k++) burst(t + k * (0.022 + 0.01 * rnd()), 0.012, 0.05 * n.vel, 'bandpass', f * (1 + k * 0.12), f, to, { q: 6 });
+      }],
       heart: [layer.heart, (n, t, len, to) => heart(n.vel, t, to)],
-      ...score.moreVoices?.(kit, layer),
     } };
   }
   /** Note `n` played at the desk by its voice `v`. */
@@ -157,7 +164,7 @@ export function createBand(kit, out, score = SCORE) {
   function enter() {
     const layers = next ? score.partOf(next).layers : {};
     if (next) ends = 0; // it plays over whatever is left of an ending
-    if (state && next && next.scene === state.scene && step === 0) level(layers, at, STEPPED);
+    if (state && next && next.scene === state.scene && !urgent()) level(layers, at, STEPPED);
     else {
       turnOver(layers, at, LEFT);
       bar = step = 0;

@@ -15,7 +15,7 @@ import { ENCOUNTER_SECTIONS, mergeElites } from '../src/sim/encounters.js';
 import { EVENT_TYPES, createSim } from '../src/sim/world.js';
 import { eliteBadge, foundLine } from '../src/ui/dockmodel.js';
 import { DT, arena, controls, landed } from './simkit.js';
-import { cardSaid, newsSaid } from './messagekit.js';
+import { newsSaid, readOut } from './messagekit.js';
 
 const ENVS = ENVIRONMENTS;
 const lone = (waves) => waves.map((w) => w.filter((g) => g.lead));
@@ -183,7 +183,7 @@ test("the elite twist's wave says ELITE, with no arrival message per ship", () =
 test('the arrival and wave messages', () => {
   assert.equal(newsSaid({ type: 'eliteArrive', role: 'strafer' }), 'ELITE STRAFER');
   assert.equal(newsSaid({ type: 'eliteArrive', role: 'frigate' }), `ELITE ${encounterFacts('frigate').name.toUpperCase()}`);
-  assert.equal(cardSaid({ type: 'waveStart', index: 1, total: 4, ambush: false, elite: false }), 'WAVE 2/4');
+  assert.equal(readOut({ type: 'waveStart', index: 1, total: 4, ambush: false, elite: false }), 'WAVE 2/4');
 });
 
 /** A `role` held still ahead of the ship (an elite with a kit when `kitted`), shot down by a player bolt. */

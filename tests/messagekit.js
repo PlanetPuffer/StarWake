@@ -7,6 +7,9 @@ export const cardSaid = (ev, sim = {}) => {
   return under ? `${head} / ${under}` : head;
 };
 
+/** What event `ev` has read out without showing it. */
+export const readOut = (ev, sim = {}) => messageFor(ev, sim).say;
+
 /** The news line of event `ev`. */
 export const newsSaid = (ev, sim = {}) => messageFor(ev, sim).news.text;
 
