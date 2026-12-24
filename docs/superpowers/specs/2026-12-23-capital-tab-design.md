@@ -270,7 +270,7 @@ step needs none of it. The tab is as it was, with three bars to a part. The Hive
 |---|---|---|
 | Bays | **Launch rails**: two lit rails run out of each mouth | You launch at full speed with a full boost gauge. |
 | Defences | **Flares**: thrown ahead of missiles and torpedoes coming at the ship, and set them off early | It throws flares that blow up missiles on their way in, four times a battle. |
-| Engines | **Repair drones**: three crawl over the hull to one broken gun or bay at a time, a welding light where they work | Small drones mend one broken gun or bay at a time in a battle. |
+| Engines | **Repair drones**: three crawl over the hull to a broken gun or bay, one a battle, a welding light where they work | Small drones mend one broken gun or bay in each battle. |
 | Decks | **Salvage tug**: about twice your ship's length, it takes hold of a wreck and brings it to a bay | A small tug brings wrecks home for credits. |
 
 - **Decoys are for bombers, flares for missiles.** Built, decoys draw missiles too; with flares beside them few would land. So decoys
@@ -474,8 +474,9 @@ adds their light. The third price is a number of its own, `IMPROVE_PRICES[2]` in
   The lamps along the landing decks and their walls, from PR 2, burned a whole bay mouth yellow on the Hegemony: they are thinner and dimmer, on both ships.
 - **Flares** go out when three or more missiles are on their way to the ship and one is within 220 of its mark: six, four times a battle, at least 25 s
   apart. Each burns 2.5 s and sets off one missile that passes within 16. Missiles alone: there is no torpedo in the game.
-- **Drones** set out 8 s after a gun or a bay breaks, from the nearest bay. All three mend a part in 45 s, two in 68, one in 135; the nearest
-  broken part is next, but never one whose fire control or section is down: it would stand there dark. From a ring of the Compact's ship to its spine they hop. A shell that lands within 45 of one ends it. A part
+- **Drones mend one part a battle.** Without a limit they won a weak pilot up to 25 more battles in 100.
+- They set out 8 s after a gun or a bay breaks, from the nearest bay. All three mend a part in 45 s, two in 68, one in 135; they go to the nearest
+  broken part, but never one whose fire control or section is down: it would stand there dark. From a ring of the Compact's ship to its spine they hop. A shell that lands within 45 of one ends it. A part
   a paid crew is on is theirs.
 - **The tug** takes only the pieces that wait for it. This is less than the design, which had it take big wrecks first: those are what the Reaver,
   the Scavenger and the Bloom live on, and with the pieces it is seldom idle. A big ship leaves it a piece too, but not in a fleet battle, where its wreck stays whole. Nothing hurts it, and it falls with the ship.

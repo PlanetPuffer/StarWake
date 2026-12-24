@@ -1,6 +1,6 @@
 // The small drones that mend an improved capital in a battle (docs/superpowers/specs/2026-12-23-capital-tab-design.md, "A
 // third improvement for each part"): three come out of a bay once a gun or a bay is broken, crawl over the hull to it and
-// weld, one part at a time, until it stands again at half its hull; then to the next. A shot that meets one, or a shell
+// weld, until it stands again at half its hull: one part a battle, for that is all the spares they have. A shot that meets one, or a shell
 // that strikes beside it, ends it, for the rest of the battle, and those left take the longer. They are listed in
 // `cap.crew` for the view (render/capitalguards.js). What they are at is still down; paid crews (battlerepairs.js) who start
 // on it have it. It draws from no stream.
@@ -17,9 +17,10 @@ export const DRONES = 3;
 export const CRAWL = 16;
 /** …and all three mend a part in this long. */
 export const MEND_TIME = 45;
-/** It stands again at this share of its hull, and they have the parts for so many a battle. */
+/** It stands again at this share of its hull… */
 export const MEND_SHARE = 0.5;
-export const MENDS = 99;
+/** …and they have the spares for so many parts a battle. */
+export const MENDS = 1;
 /** They start on a part this long after it broke, once its fire has died down. */
 export const COOLED = 8;
 /** What they mend: its guns, its batteries and its bays. */
@@ -37,7 +38,7 @@ const AXIS = Object.freeze([new Vector3(0, 0, 1), new Vector3(1, 0, 0)]);
 const _a = new Vector3(), _b = new Vector3(), _n = new Vector3(), _spot = new Vector3(), _q = new Quaternion(), _m = new Matrix4(), ORIGIN = new Vector3();
 
 /** `cap`'s drones in `sim`, `emit` its events: `step(dt)` each step. */
-export function createDrones(cap, { sim, emit, newId }) {
+export function createDrones(cap, { sim, emit, newId, mends = MENDS }) {
   const down = new Map(); // by part: how long it has been down
   const felt = new WeakSet(); // the shells that have struck
   let drones = null, at = null, left = 0, mended = 0;
@@ -80,7 +81,7 @@ export function createDrones(cap, { sim, emit, newId }) {
 
   /** The part they go for next: down, cooled, nobody on it, not one that would stand there dark, the nearest to them. */
   function next() {
-    if (mended >= MENDS) return null;
+    if (mended >= mends) return null;
     const from = drones ? drones.find((d) => d.alive).at : null;
     let best = null, near = Infinity;
     for (const [p, time] of down) {

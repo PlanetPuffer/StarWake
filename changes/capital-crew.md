@@ -4,7 +4,7 @@
   have won a war for that side. They work by themselves.
 - **Bays: launch rails.** You launch at full speed with a full boost gauge.
 - **Defences: flares.** Four times a battle it throws flares that blow up missiles on their way in.
-- **Engines: repair drones.** Three small drones crawl over the hull and mend one broken gun or bay at a time in a battle.
+- **Engines: repair drones.** Three small drones crawl over the hull and mend one broken gun or bay in each battle.
   They can be shot, and do not come back until the next one.
 - **Decks: a salvage tug.** A small tug brings wrecks home for credits, wherever the ship is with you. Pieces of
   ships that fall near it wait for the tug, three at most, a minute each.

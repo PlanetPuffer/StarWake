@@ -125,7 +125,7 @@ test('flares go out ahead of a volley of missiles and set some off early, a few 
   }
 });
 
-test('drones crawl to a broken gun over the hull and it stands again at half its hull; then the next', () => {
+test('drones crawl to a broken gun over the hull and it stands again at half its hull; one part a battle', () => {
   for (const side of BOTH) {
     const { sim, ours, calm } = quiet(side, { engines: 3 });
     const [gun, bay] = [ours.parts.find((p) => p.role === 'pdturret'), ours.parts.find((p) => p.role === 'bay' && p.alive)];
@@ -141,7 +141,7 @@ test('drones crawl to a broken gun over the hull and it stands again at half its
     assert.equal(ours.crew.length, DRONES);
     breakPart(sim, bay);
     calm(COOLED + MEND_TIME + 1200 / CRAWL);
-    assert.ok(works(bay), `${side}: the bay too`);
+    assert.ok(!bay.alive, `${side}: no more this battle`);
   }
 });
 
@@ -149,7 +149,7 @@ test('drones reach every gun and bay from any other, over the hull and never thr
   for (const side of BOTH) {
     const { ours } = quiet(side, {}), bare = { enemies: [], capitals: [ours], projectiles: { forEachActive() {} } }; // the ship alone, nothing flown
     let id = 1e6, off = 0, inside = 0, steps = 0;
-    const drones = createDrones(ours, { sim: bare, emit() {}, newId: () => id++ });
+    const drones = createDrones(ours, { sim: bare, emit() {}, newId: () => id++, mends: Infinity });
     for (const p of ours.parts.filter((o) => ['pdturret', 'terracegun', 'bay'].includes(o.role))) {
       p.alive = false;
       for (let t = 0; !p.alive; t += DT) {
@@ -185,7 +185,7 @@ test('a part a paid crew starts on is theirs: the drones go on to the next', () 
 function alone(side, sim = {}) {
   const { ours } = quiet(side, {}), events = [];
   let id = 1e6;
-  const drones = createDrones(ours, { sim: { enemies: [], capitals: [ours], projectiles: { forEachActive() {} }, ...sim }, emit: (e) => events.push(e), newId: () => id++ });
+  const drones = createDrones(ours, { sim: { enemies: [], capitals: [ours], projectiles: { forEachActive() {} }, ...sim }, emit: (e) => events.push(e), newId: () => id++, mends: Infinity });
   return { ours, events, run: (s) => { for (let t = 0; t < s; t += DT) drones.step(DT); }, mended: () => events.filter((e) => e.type === 'dronesMended').map((e) => e.id) };
 }
 
