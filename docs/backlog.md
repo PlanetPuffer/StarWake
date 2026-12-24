@@ -9,6 +9,14 @@ it), and add new deferred findings here in the PR that defers them.
 - **No ring shows on it** (src/render/actors.js marks `sim.enemies` only, and a turned mate stays in `sim.wing`): the
   breach works, but the player cannot see it. It threw until Bloom incursions' PR, so it was never seen.
 
+## A smoother jump between sectors
+
+- **The picture sometimes stops for 0.2 to 1.1 s with the page idle**, about once in ten jumps in headless Chrome, in
+  the tunnel and in a sector's first seconds; main did it before the jump was changed. Not known whether a player's
+  Chrome does it, nor what the GPU is at. `node tests/tools/jumpframes.mjs --jumps 18 --late 90` shows it.
+- **If making the next sector throws, the game stays in the jump** (src/render/jump.js `land`, src/main.js `arrive`): no
+  key leads out of the mode. It takes another fault to get there.
+
 ## Aimed guns, part 1 (the pivots and the bosses)
 
 - `render/actors.js` poses each ship's mounts with `ship.pivots.forEach((p, k) => …)` in the frame loop: a closure

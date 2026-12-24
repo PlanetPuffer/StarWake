@@ -289,7 +289,7 @@ export function swapAboard(run, sim, progress, id) {
 }
 
 /** A price as its place in the bay shows it. */
-const priceText = (n) => (n === 0 ? 'Free' : n.toLocaleString('en-US'));
+const priceText = (n) => n.toLocaleString('en-US');
 
 /** A ship's card in the bay: its name, and in the price's place its price or why it can't be had. */
 function swapCard(id, { price, reason }) {
@@ -378,15 +378,17 @@ function mendModel(run, sim, progress) {
   const { work, reason, best } = status, named = (verb, j) => `${verb} ${repairName(j)}`;
   if (work) return { best: null, jobs: [{ id: null, name: named('Repairing', work), tier: '', price: `${Math.ceil(work.left)} s`, note: STOPPED, disabled: true }] };
   if (reason) return { best: null, jobs: [{ id: null, name: 'Repairs', tier: '', price: 'Three done', disabled: true }] };
-  return { best, jobs: status.jobs.map((j) => ({
-    id: j.id, name: named('Repair', j), tier: j.time ? `${j.time} s` : '', note: j.time ? STOPPED : '', ...asked(run, sim, progress, mendPrice(sim, status, j)),
-  })) };
+  return { best, jobs: status.jobs.map((j) => {
+    const price = mendPrice(sim, status, j), card = { id: j.id, name: named('Repair', j), tier: j.time ? `${j.time} s` : '', note: j.time ? STOPPED : '' };
+    return { ...card, ...(price > 0 ? asked(run, sim, progress, price) : { price: 'Free', disabled: false }) };
+  }) };
 }
 
 /**
  * The bay panel as it stands (see ui/bay.js): what the `wallet` can spend (see spendable); `repair` and `rearm`, each
  * with what goes in its `price`'s place (a price, or the few words that refuse it), a `note` and whether it is
- * `disabled`; what of your capital can be repaired (`mend`, see mendModel); a card for each other ship you can fly (`ships`: its `id`, `name`, `price` and `disabled`, see swapQuote), in
+ * `disabled`; what of your capital can be repaired (`mend`, see mendModel);
+ * a card for each other ship you can fly (`ships`: its `id`, `name`, `price` and `disabled`, see swapQuote), in
  * the fleet's order; your wing and fleet to call home (`home`, see homeModel); the fight's `strip`: the `enemies` left
  * (a host's parts counted with it), your `allies` out (the wing, a distress call's freighter and your side's fleet
  * ships), and in a fleet battle both hull bars (`battle`: `ours` and `theirs`, each its capital's `side` and its `hull`
