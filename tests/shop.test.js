@@ -22,11 +22,11 @@ test("your side's category lists your side's gear and abilities and nothing of a
     const [mine] = shopCategories(flying(side));
     const all = hangarSections(flying(side));
     const own = all.filter((s) => s.title.startsWith(`${SIDES[side].name} `));
-    // The side's own ship follows its gear and abilities (the side ships design, §6): the Compact's Shepherd, the Hegemony's Ironclad.
-    const ships = { compact: [['ship:shepherd']], hegemony: [['ship:ironclad']] }[side] ?? [];
-    assert.deepEqual(mine.sections.map((s) => s.cards.map((c) => c.key)), [...own.map((s) => s.cards.map((c) => c.key)), ...ships]);
+    // The side's own ship follows its gear and abilities (the side ships design, §6): the Compact's Shepherd, the Hegemony's Ironclad, the Bloom's Grafter.
+    const ships = { compact: [['ship:shepherd']], hegemony: [['ship:ironclad']], bloom: [['ship:grafter']] }[side];
+    assert.deepEqual(mine.sections.map((s) => s.cards.map((c) => c.key)), [...own.slice(0, 2).map((s) => s.cards.map((c) => c.key)), ...ships, ...own.slice(2).map((s) => s.cards.map((c) => c.key))]);
     const seeds = side === 'bloom' ? ['Seeds'] : [];
-    assert.deepEqual(mine.sections.map((s) => s.title), ['Gear', 'Abilities', ...seeds, ...ships.map(() => 'Ship')]);
+    assert.deepEqual(mine.sections.map((s) => s.title), ['Gear', 'Abilities', 'Ship', ...seeds]);
     const keys = shopCategories(flying(side)).flatMap((c) => c.sections.flatMap((s) => s.cards.map((x) => x.key)));
     const theirs = all.filter((s) => / (gear|abilities|seeds)$/.test(s.title) && !own.includes(s)).flatMap((s) => s.cards.map((c) => c.key));
     assert.ok(theirs.length > 0 && theirs.every((k) => !keys.includes(k)), `${side}: another side's item listed`);
@@ -40,7 +40,7 @@ test("the Bloom's side category is named for its gear, as the navies' are, and h
   const cats = Object.fromEntries(['compact', 'hegemony', 'bloom'].map((side) => [side, shopCategories(flying(side))[0]]));
   assert.deepEqual(Object.values(cats).map((c) => c.title), ['Compact gear', 'Hegemony gear', 'Bloom gear']);
   const bloom = cats.bloom;
-  assert.deepEqual([bloom.id, bloom.sections.map((s) => s.title)], ['side', ['Gear', 'Abilities', 'Seeds']]);
+  assert.deepEqual([bloom.id, bloom.sections.map((s) => s.title)], ['side', ['Gear', 'Abilities', 'Ship', 'Seeds']]);
   assert.deepEqual(bloom.sections[0].cards.map((c) => c.key), ['item:acidsprayer', 'item:sporepod']);
   assert.deepEqual(bloom.sections[1].cards.map((c) => c.key), ['item:launchrider', 'item:wakewreck', 'item:callshoal', 'item:regrow', 'item:acidspit', 'item:shed']);
   assert.deepEqual(ids(shopCategories(flying(null))), ['ships', 'upgrades', 'weapons', 'defence', 'consumables']);

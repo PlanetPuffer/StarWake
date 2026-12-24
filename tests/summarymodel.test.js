@@ -89,6 +89,12 @@ test("mastery is one ship's: the one that reached a rank, else the most gained, 
   assert.deepEqual([top.title, top.bar, top.note, top.more], ['Tender mastery 3', null, null, null]);
 });
 
+test('a ship with no perks yet has no mastery to show: neither on the face nor in the Details', () => {
+  const m = summaryModel(summary({ standing: null, mastery: [{ ship: 'grafter', gained: 9, points: 13, rank: 1, reached: true }, { ship: 'wayfarer', gained: 2, points: 2, rank: 0, reached: false }] }));
+  assert.equal(m.brought.find((b) => b.kind === 'mastery').title, 'Wayfarer mastery');
+  assert.ok(!JSON.stringify([m.brought, m.details]).includes('Grafter'));
+});
+
 test('the squadron as people, a card for each fate, a mate with no kills said without them', () => {
   const squadron = [
     { id: 'a', name: 'Ana Voss', callsign: 'KITE', kills: 11, fate: 'flew' },
