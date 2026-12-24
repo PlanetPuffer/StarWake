@@ -283,7 +283,8 @@ const shapes = new Map(), making = new Map(); // by design, kept: ships alike sh
 function* shapeSteps(design) {
   const k = createKit(), rig = createRig(k, design.fittings.map((f) => f.name));
   if (design.fittings.length > DIALS || design.fittings.length + design.scars.length > SITES) throw new Error(`the ${design.name} is fitted with too much`);
-  yield* design.draw(k, rig) ?? [];
+  const drawing = design.draw(k, rig);
+  if (drawing?.next) yield* drawing; // a design draws at once, or a section at a time
   yield;
   const geometry = yield* k.finishSteps();
   yield;
