@@ -11,6 +11,7 @@ import { createRun, sectorOptions } from '../src/sim/run.js';
 import { FLARE, burnsAt, drawSpaceEvent, offCourse, shows } from '../src/sim/spaceevents.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { createSim } from '../src/sim/world.js';
+import { corona, fly, pilot } from './flarekit.js';
 import { matesAt } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
@@ -276,4 +277,17 @@ test('a raider steers round it from the moment it shows, and follows you in', ()
   e.phase = 'over';
   p.flight.position.copy(onCourse(sim, along, -400));
   assert.equal(avoidance(raider, sim, push).length(), 0);
+});
+
+test('over 30 seeds the flare takes under 2% of a full ship from a pilot who fights on as if it were not there', () => {
+  let burned = 0, met = 0;
+  for (let seed = 1; met < 30; seed++) {
+    const o = { seed, number: 4 + (seed % 3) * 4, hands: seed % 2 ? 'average' : 'good' }, sim = corona(o);
+    if (!sim.space) continue;
+    met++;
+    sim.space.wave = 0; // in its first wave, to be done sooner
+    burned += fly(sim, pilot('on', o.hands, seed), { flareOnly: true }).burned;
+    assert.equal(shows(sim.space), false);
+  }
+  assert.ok(burned / met < 0.02, `${(100 * burned / met).toFixed(1)}%`);
 });

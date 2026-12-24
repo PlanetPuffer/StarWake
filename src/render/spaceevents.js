@@ -216,7 +216,7 @@ function createFlare(sim, root, poseOf) {
     group,
     update(time, quality) {
       const e = sim.space, on = e.phase === 'on';
-      u.uSteps.value = quality === 'low' ? 9 : 16;
+      u.uSteps.value = quality === 'low' ? 8 : 16;
       streaks.geometry.instanceCount = STREAKS[quality] ?? STREAKS.high;
       u.uFrom.value.copy(e.from);
       u.uDir.value.copy(e.dir);
