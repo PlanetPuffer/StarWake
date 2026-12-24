@@ -2185,6 +2185,13 @@ it), and add new deferred findings here in the PR that defers them.
 - Shells of your capital's own pass through its shield plates while they stand, about one in three (`capitalguard.js`): a plate
   could draw in as its ship fires.
 
+## The common enemy fighters (`enemy-looks-one`)
+
+- A kit ship's parts give new small arrays for their poses every frame (`shipkit/motion.js` `set`): 18 raiders make about
+  33 KB a frame, in 0.02 ms. Writing into kept vectors means changing every `move` of the kit, so it waits for a pass of its own.
+- A frigate's missiles leave the sim's racks, up to a unit from the drawn ones; joining them needs what bolts have (`joinOf`).
+- The snare's stripe (`src/render/snare.js`) is still the Hegemony's old bronze.
+
 ## Landmarks (landmarks)
 
 - Three landmarks out of three on a desert and an ocean, one on the other five planets: the rest of the spec's table is still to build.

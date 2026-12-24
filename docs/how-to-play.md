@@ -81,7 +81,9 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   unaligned) is the Bloom's own space: more bodies, in clumps, its skimmers,
   fusions and creatures. You are never made to fly one (some other card is
   always offered), its card says it is dangerous, and it pays half again on the
-  clear bonus, a capital ship's pay and your standing. From sector 2 about one sector in four (three in five in
+  clear bonus, a capital ship's pay and your standing. Flying for a navy, from
+  sector 8 each one without a planet is a raid on the Bloom's capital ship, the
+  **Hive-ark**, and its card says so. From sector 2 about one sector in four (three in five in
   open space) has a **rogue
   raid**: four rogues warp in mid-sector and go for everyone. Every rogue you
   or your wing shoot down pays a small bounty, shown by the red rings on its

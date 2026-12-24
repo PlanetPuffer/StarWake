@@ -237,3 +237,38 @@ Approved with the design; each pick below stands.
 2. **Pieces only come off the gunboat and the missile frigate.** My pick: yes. Smaller ones die before it shows, and the dropship got too easy.
 3. **The Ringfort in one grey paint**, in place of the raiders' five. My pick: yes; the five all came out dark.
 4. **The mine tender is a little harder to find against a nebula than today.** My pick: leave it, it stands still and its mines light up; the other choice is brighter lamps.
+
+## Built
+
+### Steps 1 and 2: the glow's dial and the common fighters
+
+| Module | What it holds |
+|---|---|
+| `src/render/kitflames.js` | `flameMesh(...).userData.glow(wide, back)`: how wide the glow is, and how far it stands behind the ship (0 at its nozzles, 1 a radius behind); `flameReach` takes both into its sphere |
+| `src/gen/shipkit/raiderparts.js`, `raiders.js` | the mockup's drawings, moved: `drawRaider(kit, { role, side, abreast })`, `RAIDER_ROLES` |
+| `src/render/kitbuild.js` | `raiderOf(plan, builder)`, `raiderSpec(role, side, { abreast, growth })`, `wantRaiders(groups, holder)`: a shape is built once, near and far, and shared |
+| `src/render/raiderlook.js` | paint, fill, rings, and how the edge, lamps and glow rise with distance |
+| `src/render/raidersahead.js` | `raidersAhead(sim, opened)`: every raider a sector is known to bring |
+| `src/render/raidertells.js` | what each role's moving parts show, read off its `ai` |
+
+`playership.js` draws them beside your ships, with the same handle. `actors.js` asks for every raider known to come as the sector is made (its waves, an escort's attackers, a landing's dropships, a battle's fleets, a raided capital's scramble, a boss's or a relay's darts), so they are built in the jump; whatever else comes starts as its far version.
+
+What differs from the design:
+
+- **The Hegemony's bands are orange**, not bronze: the owner's word on the ships you fly, for its raiders too. `sidepaints.js` takes two of the three paints your own Hegemony ships wear (`palettes.js` `wornPaints`). It is clear of the hostile red and the amber type colour; the orange of the lamps on what fires missiles and mines is nearer.
+- **A frigate's missiles leave the sim's racks**, up to about a unit from the drawn ones: every other gun is drawn where it fires.
+- **A rogue wears one to three rings**, by its bounty, as its plan has them; the drawings had one. Far off they are one, to stay in the budget.
+- **A gunboat with its deck turrets abreast** has a wider Compact deck; a belly turret turns the way the sim turns it, which the mockup had mirrored.
+- **The far version comes in by size on screen** (80 pixels across, as your ships'), not at 120 off: on a screen 1,440 pixels high a dart's from about 50 off, a gunboat's from about 140.
+- **A fusion has four lumps**, not your ships' seven, and none on a moving part.
+- The old raider frames' drawing stays for group 2, which still uses it.
+
+What it costs (16-inch MacBook Pro, 1728 by 1000 at ratio 2, before → after):
+
+| | High | Low | Draws, High |
+|---|---|---|---|
+| Eight raiders 45 to 75 off (`gpuframe` `raiders`) | 5.6 → 5.6 ms | 1.2 → 1.0 ms | 135 → 64 |
+| The same four times as far (`raidersfar`) | 5.6 → 5.4 ms | 1.2 → 1.0 ms | 135 → 64 |
+| A fleet battle (`battle`) | 5.9 → 5.6 ms | 1.8 → 1.4 ms | 252 → 160 |
+
+Drawing the battle takes the page 8.1 million instructions a frame, from 12.8 (`drawcost`). The jump loses no more frames than before (`jumpframes`); the jump into a run's first battle has one frame of about 85 ms under the flash, with these looks or without.

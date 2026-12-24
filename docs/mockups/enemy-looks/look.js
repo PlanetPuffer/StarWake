@@ -1,5 +1,6 @@
 // The enemy ships' design page: the new ships and today's in the game's own light, sky, bloom and tone mapping.
-// Built from the ships' kit (../ship-looks: kit.js, motion.js, paint.js); pictures.mjs bundles it and takes the pictures.
+// Built from the game's ship kit (src/gen/shipkit); pictures.mjs bundles it and takes the pictures. The common fighters
+// (group 1) are in the game, so their `today` is the new ship.
 import * as THREE from 'three';
 import { createRng } from '../../../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../../../src/gen/shipplan.js';
@@ -15,11 +16,12 @@ import { buildCapitalMesh } from '../../../src/render/capital.js';
 import { BASTION } from '../../../src/gen/capitalplan.js';
 import { createMount } from '../../../src/sim/boss.js';
 import { bossParts } from '../../../src/sim/bossparts.js';
-import { createKit, pieceOf } from '../ship-looks/kit.js';
-import { createMoves, restState } from '../ship-looks/motion.js';
-import { flameMesh, flamesOf, paintsOf, shipMaterial, woundsOf } from '../ship-looks/paint.js';
+import { createKit, pieceOf } from '../../../src/gen/shipkit/kit.js';
+import { restState } from '../../../src/gen/shipkit/motion.js';
+import { RAIDER_ROLES, drawRaider } from '../../../src/gen/shipkit/raiders.js';
+import { buildKitShip, paintsOf } from '../../../src/render/kitship.js';
 import { BEASTS, beast, onTrail } from './beasts.js';
-import { DRAW } from './enemies.js';
+import { ODD } from './odd.js';
 import { HULKS } from './hulks.js';
 import { SECONDS, createFilm } from './film.js';
 
@@ -71,25 +73,14 @@ function haloAt(dist, id, engines) {
 function redrawn(id, { side = 'compact', shade = 3, fine = true, hurt = 0, hidden = [], lamp = 1, scale = 1, dist = 40, ally = false } = {}) {
   const far = Math.min(1, Math.max(0, (dist - 80) / 170)); // near, its paint says who built it; far off, its rim, its lamps and its engines' glow say where and what it is
   if (BEASTS.includes(id)) { const o = beast(id, paletteOf(id, side, shade), mid(id), { parts: partsOf(midPlan(id)), far }); o.scale.setScalar(scale); return o; }
-  const k = createKit({ fine }), made = (DRAW[id] ?? HULKS[id])(k, side) ?? {};
-  const palette = ally ? wornPalette(createRng(shade), side, true) : paletteOf(id, side, shade), geometry = k.finish(), moves = createMoves(k.parts), paints = enemyPaints(palette), lift = liftOf(id, paints);
-  const material = shipMaterial(lifted(paints, lift), { moves, rim: palette.rim ?? null, wounds: woundsOf(geometry, createRng(shade + 11)) });
+  const k = createKit({ fine }), made = (RAIDER_ROLES.includes(id) ? drawRaider(k, { role: id, side }) : (ODD[id] ?? HULKS[id])(k, side)) ?? {};
+  const palette = ally ? wornPalette(createRng(shade), side, true) : paletteOf(id, side, shade), paints = enemyPaints(palette), lift = liftOf(id, paints);
+  const { object, hull, flame, moves } = buildKitShip(k, { seed: shade + 11, palette, radius: mid(id), flame: made.flame ?? mid(id) * 0.35, paints: lifted(paints, lift) }), { geometry, material } = hull;
   material.userData.u.uHurt.value = hurt;
   if (lift) material.userData.u.uFill.value = lift.fill;
   material.userData.u.uRim.value.multiplyScalar(lerp(lift?.edge ?? 0.22, id === 'tender' ? 2.82 : 1.2, far)); // a tender has no engines to be seen by
   hidden.forEach((name) => moves.hide(name));
-  const object = new THREE.Group(), hull = new THREE.Mesh(geometry, material);
-  hull.frustumCulled = false;
-  object.add(hull);
-  let flame = null;
-  if (k.engines.length) object.add((flame = flameMesh(flamesOf(k.engines, { fine }), palette.engine ?? palette.glow, mid(id), made.flame ?? mid(id) * 0.35, moves)));
-  if (flame) {
-    flame.material.uniforms.uHalo.value = haloAt(dist, id, k.engines);
-    // Far off the glow stands behind the ship, so its outline shows against it (the kit's flame wants a dial for this: see the design's build plan).
-    const front = 'c.z += max(size.x, size.y) * 0.8;';
-    if (!flame.material.vertexShader.includes(front)) throw new Error('the kit\'s glow has changed: see paint.js flameMesh');
-    flame.material.vertexShader = flame.material.vertexShader.replace(front, `c.z += mix(max(size.x, size.y) * 0.8, ${(-mid(id)).toFixed(2)}, ${far.toFixed(3)});`);
-  }
+  if (flame) flame.userData.glow(haloAt(dist, id, k.engines), far); // far off it stands behind the ship, so its outline shows against it
   object.scale.setScalar(scale);
   object.userData = {
     made, palette, moves, material, geometry, parts: k.parts,

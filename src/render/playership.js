@@ -1,17 +1,17 @@
-// A kit ship as the game draws it (yours, a wingman's, a rival's: see kitbuild.js): the same handle render/ships.js
+// A kit ship as the game draws it (yours, a wingman's, a rival's, a raider's: see kitbuild.js): the same handle render/ships.js
 // buildShipMesh gives any ship, and its own motion, its racks' rounds, its far version and where its guns are seen.
 import * as THREE from 'three';
 import { easeState, restState } from '../gen/shipkit/motion.js';
 import { assembleKitShip, paintsOf } from './kitship.js';
-import { WIDEST_HALO } from './kitflames.js';
-import { bandsOf, get, kitScale, peek, specOf, use, want } from './kitbuild.js';
+import { bandsOf, get, kitScale, peek, raiderOf, specOf, use, want } from './kitbuild.js';
+import { raiderLook } from './raiderlook.js';
 import { glowTexture } from './textures.js';
 import { BRAKE } from '../sim/flight.js';
 import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE } from './tells.js';
 
 export const FAR_UNDER = 80; // pixels across: a ship smaller on screen than this is drawn in its far version
 const NEAR_AT = 90;          // …and takes its near one again at this, so one at the line does not flicker between them
-const HALO_FULL = 20;        // a ship's glow stands at its widest and brightest (kitflames.js WIDEST_HALO) once it is this many pixels across or less
+const HALO_FULL = 20;        // a ship's glow stands at its widest and brightest (kitbuild.js `halo`) once it is this many pixels across or less; a raider's by its distance (raiderlook.js)
 const RECOIL = 1;            // the kit's `kick` at the top of a gun's recoil
 const SPIN_RATE = 25;        // a mass driver's barrels turn this fast while it fires (radians a second)
 const SAME_GUN = 0.5;        // a shot this near a muzzle across the ship left that gun
@@ -19,7 +19,7 @@ const IDLE_FLAME = 1.2;      // a ship's flame as it is built, before it is read
 
 const share = (v, a, b) => (b > a ? Math.min(1, Math.max(0, (v - a) / (b - a))) : 0);
 const unit = (v) => Math.min(1, Math.max(-1, v));
-const _q = new THREE.Quaternion(), _at = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _at = new THREE.Vector3(), _from = new THREE.Vector3();
 let lessMotion; // the player's own setting, asked for once
 const calm = () => (lessMotion ??= globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: false }).matches;
 
@@ -46,11 +46,13 @@ export function flightWant(out, flight, prevQuat, dt, change, p) {
 /**
  * The plan's ship as the game draws it. One that may be small on screen (`far`: any but your own, and those in the dock)
  * has a far version too, and is never built all at once: what is not kept yet is asked for, and it takes each version up
- * as it is built (`lod`), drawn as nothing until its first.
+ * as it is built (`lod`), drawn as nothing until its first. `builder`: who built a raider whose plan does not say.
  */
-export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false } = {}) {
-  const spec = specOf(plan), scale = kitScale(plan);
-  let paints = null; // as its hull asks (a dark ship's its own), once one is built
+export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false, builder = null } = {}) {
+  const spec = specOf(plan, builder), scale = kitScale(plan);
+  const role = raiderOf(plan)?.role ?? null, raider = role && raiderLook(plan, palette);
+  let risen = 0; // how far a raider's edge and lamps have risen, for how far off it was last seen
+  let paints = raider?.paints ?? null; // as its hull asks (a dark ship's its own), once one is built
   const state = restState();
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
   const stocks = []; // by slot, the rounds its rack holds
@@ -66,9 +68,9 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     const v = assembleKitShip(built, { palette, paints, radius: plan.radius, flame: built.flame });
     v.built = built;
     v.hull.frustumCulled = true; // by its geometry's sphere (see kitbuild.js); its flames by theirs
-    bands ??= bandsOf(plan, built.band);
     const u = v.hull.material.userData.u;
-    u.uBand.value.fromArray(bands);
+    if (raider) raider.dress(v);
+    else u.uBand.value.fromArray(bands ??= bandsOf(plan, built.band));
     v.rim = u.uRim.value.clone();
     for (let slot = 0; slot < stocks.length; slot++) if (stocks[slot] !== undefined) v.moves.stock(slot, stocks[slot]);
     v.moves.hide('drone', !docked);
@@ -81,10 +83,10 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     const v = variants[shown];
     if (!v) return;
     const u = v.hull.material.userData.u;
-    u.uLamp.value = lamps;
+    u.uLamp.value = raider ? raider.lamps(state.act, lamps, risen) : lamps;
     u.uHeat.value = heat;
     u.uVein.value = 1 - 0.85 * state.hurt; // a Grafter's veins dim as it is hurt
-    u.uRim.value.copy(v.rim).multiplyScalar(rim);
+    u.uRim.value.copy(v.rim).multiplyScalar(raider ? rim * raider.edge(risen) : rim);
     v.pose(state, length, steady);
   }
 
@@ -141,6 +143,8 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
 
   group.userData = {
     kit: true,
+    /** Which raider it is (gen/shipkit/raiders.js), or null. */
+    raider: role,
     state,
     get version() { return shown; },
     /** Its moving parts eased over `dt` toward what `asked` of it (see flightWant; kick and spin as they are). */
@@ -206,18 +210,24 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     },
     /**
      * Where a shot that leaves the sim's `local` point (ship frame, world units) is seen to leave (into `out`): the
-     * mouth of the drawn gun nearest it across the ship, if it left one of the plan's guns (a turret's, or anything
-     * else, is seen where it is). Told across the ship only: it has flown on since the shot, which moves it along it.
+     * mouth of the drawn gun nearest it across the ship, if it left one of the plan's guns, or as far from the drawn
+     * turret as it left the plan's (anything else, and your own turrets' shots, are seen where they are). Told across
+     * the ship only: it has flown on since the shot, which moves it along it.
      */
     muzzle(local, out) {
+      const mounts = shown && variants[shown].built.mounts;
+      if (mounts) {
+        let k = 0;
+        for (let i = 1; i < mounts.length; i++) if (_at.fromArray(plan.pivots[i].at).distanceToSquared(local) < _from.fromArray(plan.pivots[k].at).distanceToSquared(local)) k = i;
+        return out.fromArray(mounts[k]).multiplyScalar(scale).sub(_from.fromArray(plan.pivots[k].at)).add(local);
+      }
       if (!plan.guns.some((g) => Math.hypot(g[0] - local.x, g[1] - local.y) < SAME_GUN)) return out.copy(local);
       let best = null, least = Infinity;
-      if (!shown) return out.copy(local);
-      for (const m of variants[shown].built.muzzles) {
+      for (const m of variants[shown]?.built.muzzles ?? []) {
         const d = (m[0] * scale - local.x) ** 2 + (m[1] * scale - local.y) ** 2;
         if (d < least) { least = d; best = m; }
       }
-      return out.fromArray(best).multiplyScalar(scale);
+      return best ? out.fromArray(best).multiplyScalar(scale) : out.copy(local); // none drawn, or a frigate, whose missiles leave the sim's racks
     },
     /** Take the version that suits its size on screen: seen from `camera` on a canvas `heightPx` high. */
     lod(camera, heightPx) {
@@ -227,8 +237,9 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       const away = camera.position.distanceTo(_at.setFromMatrixPosition(group.matrixWorld));
       const px = (plan.radius * heightPx) / (away * Math.tan((camera.fov * Math.PI) / 360));
       // Far off, its engines' glow stands wider and brighter, so it can still be found.
-      const halo = 1 + (WIDEST_HALO - 1) * share(FAR_UNDER - px, 0, FAR_UNDER - HALO_FULL);
-      for (const v of Object.values(variants)) if (v.flame) v.flame.material.uniforms.uHalo.value = halo;
+      const grown = raider ? raider.glows(away) : share(FAR_UNDER - px, 0, FAR_UNDER - HALO_FULL);
+      if (raider) risen = raider.risen(away);
+      for (const v of Object.values(variants)) v.flame?.userData.glow(1 + (v.built.halo - 1) * grown, raider ? grown : 0);
       if (px < FAR_UNDER && variants.far) show('far');
       else if (px > NEAR_AT && variants.near) show('near');
     },

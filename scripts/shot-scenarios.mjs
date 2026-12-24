@@ -185,7 +185,7 @@ const GUARDS_OUT = `(() => {
   const stand = (kind, pos, yaw, guns) => ({ kind, alive: true, guns, flight: { position: local(pos), quaternion: cap.flight.quaternion.clone().multiply(new Q().setFromAxisAngle(new V(0, 1, 0), yaw)) } });
   const aim = [{ yaw: -0.9 * flank, pitch: 0.2 }, { yaw: -0.7 * flank, pitch: 0.1 }], out = flank > 0 ? 0 : Math.PI;
   cap.guards = [
-    ...[-305, 305].map((z) => stand('plate', [285, 0, z], out)), ...[1, -1].map((s) => stand('platform', [s * 245, 118, 0], 0, aim)),
+    ...[55, -55].map((y) => stand('plate', [285, y, -305], out)), ...[1, -1].map((s) => stand('platform', [s * 245, 118, 0], 0, aim)),
     ...[[430, 60, 60, -1.2], [520, 20, 170, -1.7], [470, 110, 210, -2.1], [560, 65, 100, -1.4]].map(([x, y, z, yaw]) => stand('decoy', [x, y, z], yaw * flank)),
   ];
   return cap.guards.length + ' out';
@@ -3139,6 +3139,41 @@ const ROUTE_INCURSION = (from, changes = '{}', none = false) => `(() => {
   return ${none} ? 'no incursion in sixty sectors' : 'FAIL: no incursion card';
 })()`;
 /**
+ * From sector n up, open the route cards until one of them holds the Hive-ark, and show its card (see sim/run.js
+ * drawRaids); then choose it, and come out of the jump as the ark does.
+ */
+const ROUTE_ARK = (from) => `(() => {
+  for (let n = ${from}; n < ${from} + 60; n++) {
+    starwake.jumpToSector(n, { lastBattle: n, lastPlanet: n }); // neither due, so the cards are as they fall
+    starwake.warpToRoute();
+    for (const card of document.querySelectorAll('.route-dest[data-incursion]')) {
+      card.focus();
+      const says = document.querySelector('.route-detail').textContent;
+      if (!says.includes('HIVE-ARK') || says.includes('NEBULA')) continue; // a nebula hides it
+      window.__card = [...document.querySelectorAll('.route-dest')].indexOf(card);
+      return 'the ark offered after sector ' + n;
+    }
+  }
+  return 'FAIL: no card with the Hive-ark';
+})()`;
+const TAKE_ARK = `(() => {
+  document.querySelectorAll('.route-dest')[window.__card].click();
+  starwake.settleJump();
+  return starwake.run.capital === 'hiveark' ? 'to the ark, sector ' + starwake.run.sector : 'FAIL: capital ' + starwake.run.capital;
+})()`;
+/** `seconds` on, your ship turned to face the ark where it is. */
+const FACE_ARK = (seconds) => `(() => {
+  const sw = starwake, sim = sw.sim, cap = sim.capitals[0], f = sim.player.flight, M = sw.gfx.camera.matrix.constructor;
+  if (cap?.design !== 'hiveark') return 'FAIL: no Hive-ark';
+  for (const dt of [${seconds}, 1 / 60, 1 / 60]) { // few frames drawn: a software GPU falls behind
+    sw.advance(dt);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, cap.flight.position, f.position.clone().set(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+  }
+  sw.advance(1 / 60);
+  return Math.round(f.position.distanceTo(cap.flight.position)) + ' off';
+})()`;
+/**
  * Into sector n as a Bloom incursion flown with `changes` over it, under `sky`, its Bloom's waves flown in: skip to the
  * second wave (a mixed one) and give it time to close.
  */
@@ -4915,6 +4950,16 @@ export const SCENARIOS = {
         ...flyers.flatMap(([who, changes]) => [{ call: ROUTE_INCURSION(s, changes, none) }, { settle: 4 }, { wait: 1500 }, { shot: `${who}-route` }]),
       ];
     },
+  },
+  'ark-route': {
+    describe: 'the Hive-ark as a run meets it (--side compact|hegemony): its route card from sector 8, then that card chosen and the ark seen coming, with the HUD',
+    steps: ({ side, sector }) => [
+      ...launchRun(side ?? 'compact', 1), ...invincible,
+      { call: ROUTE_ARK(Math.max(sector, 7)) }, { settle: 4 }, { wait: 1500 }, { shot: 'card' },
+      FRAMES(100), { wait: 300 }, // until the cards can be chosen, and the mouse has been let go
+      { call: TAKE_ARK },
+      ...[1, 2].flatMap((s, i) => [{ call: FACE_ARK(s) }, { settle: 1 }, { shot: `arrival-${i + 1}` }]),
+    ],
   },
   jump: {
     describe: 'the jump between sectors frame by frame: the launch from the dock, through a gate into the tunnel, then out to a dark sector, a bright one, a planet, and a bright one on Low (stills: the motion is not in them)',
