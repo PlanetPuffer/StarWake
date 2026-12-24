@@ -321,6 +321,9 @@ to break it was not taken again: by its hull, about 25 to 29 seconds.
 - **The debug key Tab+M is gone**, with `cruisershow.js`: the ships are in the battle.
 - **The scripted pilots of the tests** see the cruiser: the average and the weak one go for its parts as they come to them, the strong one
   flies past it for the capital as before. All keep off its hull.
+- **With nobody flying, the Meridian now loses no part**: its Vigil burns what is fired at it, so nothing of it can be repaired in such a
+  battle. Flown, its defences still break: all of them in a battle lost, about two thirds in one won (all, before). `battlemends.test.js` asked for patches bought by either
+  navy's unaided capital; it asks for them now wherever something broke. Its limits are as they were.
 - **It takes your fire whole, its small guns too.** §2 has them shoot as their capitals'; they fall in one pass.
 
 **The balance** (`fleetwar`, sector 8, both navies together, no orders bought):

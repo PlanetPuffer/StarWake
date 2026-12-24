@@ -930,7 +930,7 @@ export function createSim({
       carrier: undefined, berth: undefined, dock: undefined, task: undefined, post: undefined, bomber: undefined,
       bought: undefined, lift: undefined, order: undefined, stayOut: undefined,
       // A capital's part's:
-      burnt: undefined, growing: undefined, mending: undefined,
+      burnt: undefined, growing: undefined, mending: undefined, of: undefined,
       // A husk's:
       claim: undefined,
       // Whoever flies it:
