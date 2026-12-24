@@ -428,7 +428,7 @@ const copyPilot = (p) => ({ ...p, traits: { ...p.traits }, record: { ...p.record
  *   flying as you were shot down, the run ending so (`fell`)), which they speak of the next time out (voices/facts.js), unless they were fit and left behind since;
  * - each rival met, and each mate of yours with a sector's log: their kills (a rival's of your wing and you, a mate's
  *   of the enemy) and kills of you, and if downed (by you or not) the survival roll (see lives: a rival's is kinder), a survivor out
- *   RECOVERY runs (see SURVIVE for the others), one whose pod the shuttle brought home (`downed.fetched`, see rescue.js) with
+ *   RECOVERY runs (see SURVIVE for the others), one brought home by the shuttle or your capital's ward (`downed.fetched`, see rescue.js and world.js downPilot) with
  *   no roll and out one run, the dead replaced at once by a rookie with a fresh name; one who lived gains MET_XP;
  * - a rival you let go (story.js QUARTER: their log's `let`) is out QUARTER.out runs and owes you (`debt`) until the next
  *   time they meet you (`paid`);
@@ -454,7 +454,7 @@ export function settlePilots(rosters, { side, rival, met, squadron = [], rng, se
       if (p.out > 0) p.out--;
       else flew.add(p.id);
     }
-    /** `p`'s ship is lost `how`; `yours`: to you, `duel`: in one, whose fallen are out as your own are; `fetched`: their pod came home. */
+    /** `p`'s ship is lost `how`; `yours`: to you, `duel`: in one, whose fallen are out as your own are; `fetched`: they were brought home. */
     const lose = (p, how, { yours = false, duel = false, fetched = false } = {}) => {
       p.record.downed++;
       const u = s === side ? upgradesOf(p) : NO_UPGRADES; // what you put into them is theirs with you, never against you

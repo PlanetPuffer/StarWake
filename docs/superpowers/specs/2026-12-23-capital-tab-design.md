@@ -282,3 +282,58 @@ Row 1 of §10, layout A. `src/sim/capitalstate.js` holds the state and its numbe
 
 **Not checked**: whether 800 feels fair, and the fires and the crew's work in motion, by a person; what the tab costs the graphics
 card (it is drawn as the Encounters tab's ships are); a real screen reader.
+
+## PR 2, improvements (2026-12-24)
+Row 2 of §10: the bays, engines and decks, both levels of each. 45,000 credits' worth; the defences' 15,000 are PR 3.
+`src/sim/capitalstate.js` holds the levels, their prices and what they do (`capitalPerks`), `progress.js` the wars won for each
+side, `src/render/capitallook.js` what shows.
+
+**Rulings while building**
+- **The defences** offer nothing yet: whole, they say "Nothing to fix." and carry no bars.
+- **Bought between runs only**, and a run keeps the ship it launched with, so an improvement is bought in the tab and flown next run.
+- **Quick crews** are `Hurry`, always on: ready in 4 seconds in a battle too, your wing's ships and your fleet's, and `Hurry` is
+  not sold (the bay panel says "Fast crews: repairs take 4 s, not 9").
+- **A fourth order** is a battle's. A squadron sector sells two at most, as today (an elite or a named pilot, and the
+  fighters), now at the same price as one.
+- **The flat price goes under another design's check.** The bombers and two orders more are to cost at least half of what the battle
+  pays (hangar command design, §4.3). With the bays improved twice, and only at the highest rank's 20% off, they are 0.53 of it at sector 10, just
+  under half at 11 and 0.41 at 16. All four stay above half. Built as §4 has it; the check still holds a ship as built.
+- **"Every squadron sector"** is every one it can come to: a duel and a planet's have no capital, as before, and after it is lost
+  in a battle it comes to none of that run's.
+- **The ward** has a squadron mate however their ship went (burned, broken up, or aboard a bay that was destroyed) as long as
+  the capital still takes ships in. `GOT OUT` in the comms, no pod, no shuttle to pay for, one run missed. One the Bloom takes for good
+  is not shot down, and is lost as before; in a battle your ship is losing, the ward goes with its hull bar. A mate it has home costs no trust, though they had called and you did not come.
+- **Repair and rearm at half** is before your rank's share off them, and the repair in the price of changing ships is halved with it.
+- **Wars won** are counted from now on. An older save starts from the wars in its history, which holds the last five of either side.
+  A reset takes the improvements and leaves the wars won, as §9 has it.
+- **On the ship**, nothing added is solid, as §9 has it, so none of it is in the way: the decks lie under the mouths, and the crane's
+  wall stands at the after end of each, with its arm over it, not across the mouth as the mockup drew it. The ward runs along the
+  edges of the Meridian's back, and along the Bastion's upper terraces.
+- **Broken**, what was built stays on the ship with its lights out and its engines cold, and is lit again as the part is fixed.
+- **The rival's capital** never shows any of it: that is PR 4.
+
+**Measured** (`fleetwar.mjs --levels`, sector 8, both navies, the same battles for each column; bays, engines and decks at two)
+
+| | As built | Fully improved | Limit |
+|---|---|---|---|
+| Average pilot wins, no orders | 61 of 96 (64%) | 61 of 96 (64%) | 42 to 62% |
+| Weak pilot wins, no orders | 42 of 96 (44%) | 41 of 96 (43%) | 20 to 40% |
+| Strong pilot wins, no orders | 48 of 48 | 48 of 48 | 60 to 80% |
+| Nobody flying, mean margin (Compact, Hegemony) | +0.046, −0.024 | +0.046, −0.021 | 0.1 |
+| Nobody flying, length | 6.3 to 7.4 min | 6.3 to 7.4 min | 6 to 9 min |
+| Nobody flying, every order | | four: +0.126, +0.114 | 0.25 |
+| …and three repairs of the hull | | +0.185, +0.172; 6.3 min at least | 0.25 (aim 0.20), 5.5 min |
+| Average pilot wins, the best orders | three: 85 of 96 (89%) | four: 86 of 96 (90%) | none set |
+| Weak pilot wins, the best orders | three: 59 of 96 (61%) | four: 60 of 96 (63%) | none set |
+
+- **The improvements make no battle easier**, as §4 has it; the average and weak pilots were over their limits before them.
+- **Orders do, on any ship.** The limits are held without orders. With three bought, an average pilot wins 81 to 85 of 96 as built, a weak
+  one 50 to 59, the veteran pilot being the best of them. That is older than this build, and was not measured before.
+- One of the strong pilot's 48 battles, improved, was still being fought, and won, at the tool's 12 minutes; as built they run to 11.5.
+- **The war's pace** (`tests/warpace.test.js`): with a full squadron 8.55 runs as built, 8.43 improved, never under 4. Battles won
+  90% of the time in place of 65%: 8.4 in place of 8.6. **Weak play** with a full squadron loses 8 wars of 30 as built, 6 improved,
+  and wins none; alone it loses 17 either way. How often mates are shot down is assumed there, not measured.
+- No draw call is added. The ship has 15 to 16% more triangles at high quality, 19 to 20% more at low.
+
+**Not checked**: the improved ship in motion, and its lights beside the bay you fly into, by a person; whether 5,000 and 10,000
+feel fair; what it costs a real graphics card; a real screen reader.

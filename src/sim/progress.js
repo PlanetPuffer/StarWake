@@ -9,7 +9,7 @@ import { mergeBrood, unboughtBrood } from './brood.js';
 import { ABILITY_IDS, CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
 import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites, mergeSideDefeats } from './encounters.js';
-import { PLAYABLE_SIDES, SIDES, SIM_SIDES, standingRank } from './sides.js';
+import { PLAYABLE_SIDES, SIDES, SIDE_IDS, SIM_SIDES, standingRank } from './sides.js';
 import { rankPerks } from './ranks.js';
 import { KINDS } from './matchups.js';
 import { mergeWar, newWar } from './campaign.js';
@@ -261,7 +261,8 @@ export function startingProgress(shipSeed) {
     items: { ...STARTING_ITEMS }, stock: {}, defeated: {}, elites: {}, sideDefeats: {}, // sideDefeats: of the defeats, the shared types' by side (see encounters.js)
     battlesWon: {}, // the fleet battles won, by the rival side beaten (see run.js endRun, and the Encounters tab)
     heard: '', // the lines you have heard on the radio, run by run (see voices/heard.js)
-    capitals: {}, // `{ [side]: { broken } }`: the broken parts of each navy's capital you have hurt (see capitalstate.js); one not here is whole
+    capitals: {}, // `{ [side]: { broken, levels } }`: the broken parts of each navy's capital you have hurt, and the levels of those you have improved (see capitalstate.js); one not here is as built
+    warsWon: {}, // `{ [side]: n }`: the wars won flying for each navy
   };
 }
 
@@ -270,14 +271,14 @@ export function startingProgress(shipSeed) {
  * the mastery your ships earned, the side you fly for with every side's standing, and the war as it stands, and what you have
  * heard on the radio, none of which was bought; the consumables in stock go with the rest, and so does what you bought your squadron's pilots
  * (their `upgrades`; experience trained stays, as their experience), and your creatures' hide and regrowth; the creatures
- * stay. Every capital is whole again.
+ * stay. Every capital is whole again, with nothing improved; the wars won stay.
  */
 export function resetProgress(progress, shipSeed) {
   return {
     ...startingProgress(shipSeed), mastery: structuredClone(progress.mastery),
     side: progress.side, standing: structuredClone(progress.standing), war: unboughtWar(structuredClone(progress.war)),
     defeated: { ...progress.defeated }, elites: { ...progress.elites }, sideDefeats: structuredClone(progress.sideDefeats),
-    battlesWon: { ...progress.battlesWon }, heard: progress.heard,
+    battlesWon: { ...progress.battlesWon }, warsWon: { ...progress.warsWon }, heard: progress.heard,
     ...(progress.brood && { brood: unboughtBrood(progress.brood) }), // a Bloom pilot's creatures (see brood.js)
   };
 }
@@ -426,7 +427,7 @@ export function mergeProgress(saved, shipSeed) {
     for (const id of LEVELLED_IDS) if (isLevel(src.items[id])) items[id] = cleanLevel(src.items[id]);
   }
   const fleet = mergeFleet(src);
-  const seed = isU32(src.shipSeed) ? src.shipSeed : shipSeed;
+  const seed = isU32(src.shipSeed) ? src.shipSeed : shipSeed, war = mergeWar(src.war, seed);
   const merged = {
     credits: cleanAmount(src.credits),
     best: cleanAmount(src.best),
@@ -436,15 +437,16 @@ export function mergeProgress(saved, shipSeed) {
     mastery: mergeMastery(src.mastery),
     side: PLAYABLE_SIDES.includes(src.side) ? src.side : null,
     standing: mergeStanding(src.standing),
-    war: mergeWar(src.war, seed),
+    war,
     items,
     stock: mergeStock(src.stock),
     defeated: mergeDefeats(src.defeated),
     elites: mergeElites(src.elites),
     sideDefeats: mergeSideDefeats(src.sideDefeats),
-    battlesWon: mergeBattlesWon(src.battlesWon),
+    battlesWon: mergeSideCounts(src.battlesWon, SIM_SIDES),
     heard: mergeHeard(src.heard),
     capitals: mergeCapitals(src.capitals),
+    warsWon: mergeWarsWon(src.warsWon, war.history),
   };
   const brood = mergeBrood(src.brood, seed); // none until a Bloom pilot has flown or picked one
   if (brood) merged.brood = brood;
@@ -452,16 +454,19 @@ export function mergeProgress(saved, shipSeed) {
   return merged;
 }
 
-/** The fleet battles won from whatever was saved: by a known side, whole counts above 0, else none. */
-function mergeBattlesWon(saved) {
-  const won = {};
-  if (!isRecord(saved)) return won;
-  for (const side of SIM_SIDES) {
+/** Counts by side from whatever was saved: those of `sides`, whole and above 0, else none. */
+function mergeSideCounts(saved, sides) {
+  const counts = {};
+  if (!isRecord(saved)) return counts;
+  for (const side of sides) {
     const n = Object.hasOwn(saved, side) ? cleanAmount(saved[side]) : 0;
-    if (n > 0) won[side] = n;
+    if (n > 0) counts[side] = n;
   }
-  return won;
+  return counts;
 }
+
+/** The wars won for each navy from whatever was saved; a save from before they were counted has those its `history` still holds. */
+const mergeWarsWon = (saved, history) => mergeSideCounts(isRecord(saved) ? saved : Object.fromEntries(SIDE_IDS.map((side) => [side, history.filter((h) => h.won && h.side === side).length])), SIDE_IDS);
 
 /**
  * A loadout per owned ship (`{ [shipId]: loadout }`, in catalogue order) from whatever was saved, each through
