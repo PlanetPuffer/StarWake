@@ -6172,7 +6172,7 @@ export function createSim({
     ], bodies);
     const ours = sim.warpCapital(a.position, a.quaternion, battleDesign(side), { side, hull: 1, parts: 'battle' });
     for (const p of ours.parts) p.dmg.hull *= sim.yours.hulls[partOf(p)]; // what an earlier battle broke of it
-    ours.look = sim.yours.look;
+    ours.improved = sim.yours.improved;
     const theirs = sim.warpCapital(b.position, b.quaternion, battleDesign(rival), { side: rival, hull: 1, parts: 'battle' });
     const perks = sim.ship.perks ?? null;
     const looked = (groups) => groups.map((g) => {
@@ -6246,7 +6246,7 @@ export function createSim({
     const { position, quaternion } = sim.capitalSpot(YOURS_AHEAD, design);
     const cap = sim.warpCapital(position, quaternion, design, { side: ship.side, arrived: true });
     if (!cap) return null;
-    cap.look = sim.yours.look;
+    cap.improved = sim.yours.improved;
     const guns = [
       ...cap.plan.mounts.filter((m) => m.kind === 'pd' || m.kind === 'terrace').map((m) => ({ pos: new Vector3(...m.pos), up: new Vector3(...m.up) })),
       ...docksOf(cap.plan).map((slot) => ({ pos: new Vector3(...slot.center).addScaledVector(new Vector3(...slot.open), depthOf(slot)), up: new Vector3(...slot.open) })),

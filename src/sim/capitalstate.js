@@ -102,7 +102,7 @@ export function mended({ broken, hit }, cleared) {
  * sells, else the most `battle` and `sector`), and whether a further one costs no more than the first (`flatOrders`);
  * whether ships taken aboard are ready as soon as hurried crews have them (`quick`), and pilots shot down where it flies
  * always live (`ward`); what repair and rearm aboard are multiplied by (`service`); the share of their hull its parts
- * enter a battle with (`hulls`); and what it shows (`look`: the `levels` bought, and the parts of them that are `dark`).
+ * enter a battle with (`hulls`); and what it shows of them (`improved`: the `levels` bought, and the parts of them that are `dark`).
  */
 export function capitalPerks({ broken, levels }) {
   const has = (id) => broken.includes(id), hull = (id) => (has(id) ? PART_FLOOR : 1), at = (id) => (has(id) ? 0 : levels[id] ?? 0);
@@ -114,7 +114,7 @@ export function capitalPerks({ broken, levels }) {
     ward: at('decks') > 0,
     service: has('decks') ? DECKS_SERVICE : at('decks') > 1 ? HALF_SERVICE : 1,
     hulls: { bays: hull('bays'), defences: hull('defences'), engines: hull('engines') },
-    look: { levels, dark: broken.filter((id) => levels[id] > 0) },
+    improved: { levels, dark: broken.filter((id) => levels[id] > 0) },
   };
 }
 /** The numbers of a ship as it is built. */
