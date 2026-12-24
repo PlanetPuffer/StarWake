@@ -44,6 +44,13 @@ As planned. What was ruled on the way:
 - **A pause asked for on the way** (Esc, the window left, the mouse lost) holds as the sector is reached. Leaving the
   page on the way banks the run in the sector left; on the way out of the dock there is no run yet, and nothing to bank.
 - **Less motion** asked of the system: a dark fade in and out, a slow dim tunnel, the view neither widening nor moving.
-- **Sound** as it was: `audio.warp()` once at the gate, and the arrival's own rush, quieter, at the drop.
+- **Sound** as it was: `audio.warp()` once at the gate, and the arrival's own rush, quieter, at the drop (not in a fleet
+  battle, whose opening has its own). The next sector's music starts as its making does, a few tenths of a second
+  sooner, so that from the dock the click itself starts the sound.
+- **The tunnel covers the sector whatever its depth.** Drawn by depth, as it first was, a hillside the ship was pulled
+  into stood in the tunnel at full strength and went in one frame (found in review). The ship is drawn in the nearest
+  hundredth of the depth range, the whole tunnel just behind it.
+- **A bake's shader is kept for good**, one of each. It was thrown away after every bake and compiled again, in one
+  frame, at every sector.
 - **Measured**: see the PR. Headless Chrome on a busy machine now and then stops for 200 ms with the page idle, in either
   build, in the tunnel and in flight as well; those are not the jump's.

@@ -249,6 +249,7 @@ function announceSector() {
  */
 function* makeSector(r) {
   const next = sectorSim(r);
+  audio.setMusic(next.seed, next.plan.environment); // from here, for from the dock the sound starts with the click
   yield;
   const made = yield* buildView(next, gfx);
   made.beforeStep();
@@ -265,7 +266,8 @@ function* makeSector(r) {
 function jumpTo(r, from) {
   setMode('jump');
   pauseOnArrival = false;
-  input.requestLock(); // now, while the click counts as the player's asking
+  input.requestLock(); // now, while the click counts as the player's asking…
+  audio.resume(); // …and a browser lets sound start
   jump.leave(from, makeSector(r), arrive);
   loop.setPaused(false);
   loop.start();
@@ -282,8 +284,9 @@ function arrive(made) {
     return null;
   }
   play();
+  if (sim.opening) return 'fade'; // a fleet battle opens on its own drop out of warp, and is heard doing it
   audio.arrival(DROP_HEARD, JUMP.drop); // the drop out of the jump, as long as it is seen
-  return sim.opening || lessMotion.matches ? 'fade' : 'drop'; // a fleet battle opens on its own drop out of warp
+  return lessMotion.matches ? 'fade' : 'drop';
 }
 
 /** Call `fn` once `seconds` of this sector's sim time have passed; a new sector drops what is still waiting. */

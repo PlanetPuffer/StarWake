@@ -10,11 +10,16 @@ const COLUMNS = 72; // streak lanes round the tube
 const LIGHT = 'vec3(0.85, 1.1, 1.2)'; // at its far end, as the ship leaves
 const NEAREST = 2; // how near the camera its mouth comes, all the view by then
 
+// The tunnel shuts out all of the sector, however near, and none of the ship in it: the ship is drawn in the nearest part
+// of the depth range (see overTunnel), the whole tunnel just behind that, and everything else is farther.
+const SHIP_DEPTH = 0.01, TUNNEL_DEPTH = 0.015;
+
 const vertexShader = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vUv = vec2(uv.x, 1.0 - uv.y); // the geometry's uv.y is 1 at the camera's end
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    gl_Position.z = ${(2 * TUNNEL_DEPTH - 1).toFixed(3)} * gl_Position.w;
   }
 `;
 
@@ -46,11 +51,19 @@ const mouthShader = /* glsl */ `
   void main() { gl_FragColor = vec4(${LIGHT} * uOpen, uCover); }
 `;
 
-/**
- * The tunnel, hidden: parent `object` to the camera and `draw` it each frame of the jump. It is drawn over whatever is
- * drawn before COVER_ORDER; the ship in it has to come after.
- */
-export const COVER_ORDER = 40;
+const COVER_ORDER = 40; // after everything see-through in the sector
+const near = (renderer) => renderer.getContext().depthRange(0, SHIP_DEPTH), whole = (renderer) => renderer.getContext().depthRange(0, 1);
+
+/** Draw `ship` over the tunnel from now on, for good: the one thing it does not shut out. */
+export function overTunnel(ship) {
+  ship.traverse((o) => {
+    o.renderOrder += COVER_ORDER * 2;
+    o.onBeforeRender = near;
+    o.onAfterRender = whole;
+  });
+}
+
+/** The tunnel, hidden: parent `object` to the camera and `draw` it each frame of the jump. It covers all but the ship (see overTunnel). */
 export function createWarpTunnel() {
   const tube = new THREE.CylinderGeometry(RADIUS, RADIUS, LENGTH, 48, 1, true);
   tube.rotateX(Math.PI / 2); // the tube's top toward the camera, its far end down −Z

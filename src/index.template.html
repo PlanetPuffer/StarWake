@@ -410,8 +410,8 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 
 /* Through a planet's atmosphere: cloud in the middle, heat at the edges, covering the screen while the leg swaps. */
 .entry-wash { position: absolute; inset: 0; background: radial-gradient(circle, rgba(255, 250, 242, 0.97) 0%, rgba(255, 232, 204, 0.95) 45%, rgba(255, 128, 48, 0.92) 100%); opacity: 0; pointer-events: none; }
-/* The warp: the whole screen flashes cyan-white and fades back. */
-.jump-light { position: absolute; z-index: 2; inset: 0; background: radial-gradient(circle, #f2ffff, #a5ebfa); opacity: 0; } /* over the rest of the HUD, and whole at the full: the sectors change behind it */
+/* The light at the tunnel's far end, over the whole screen as the next sector takes the last one's place (see render/jump.js); dark for less motion. */
+.jump-light { position: absolute; z-index: 2; inset: 0; background: radial-gradient(circle, #f2ffff, #a5ebfa); opacity: 0; } /* over the rest of the HUD, and nothing shows through it at the full */
 .jump-light.calm { background: #05080f; }
 
 /* Shown in flight when the page refused pointer lock */

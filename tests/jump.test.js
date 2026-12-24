@@ -55,7 +55,7 @@ test('asked for less motion, it only fades', () => {
 function rig({ calm = false } = {}) {
   let ms = 0;
   const gfx = { camera: new PerspectiveCamera(), quality: 'high' };
-  const jump = createJump(gfx, { calm: () => calm, now: () => ms });
+  const after = [], jump = createJump(gfx, { calm: () => calm, now: () => ms, later: (fn) => after.push(fn) });
   const log = [];
   const work = function* (costs) {
     for (const cost of costs) {
@@ -71,7 +71,7 @@ function rig({ calm = false } = {}) {
     return 'the sector';
   };
   const frames = (seconds) => { for (let i = 0; i < Math.round(seconds / FRAME); i++) jump.update(FRAME); };
-  return { jump, log, work, frames };
+  return { jump, log, work, frames, after };
 }
 
 test('through the gate into the tunnel, which stays until a card is chosen', () => {
@@ -117,7 +117,7 @@ test('what has to wait waits a frame at a time, and no longer than the light', (
 });
 
 test('a jump can be over at once, or given up, and leaves nothing on screen', () => {
-  const { jump, log, work, frames } = rig();
+  const { jump, log, work, frames, after } = rig();
   let made = null, scrapped = null;
   jump.leave('leave', work([1, WAIT, 1]), (m) => { made = m; return 'drop'; });
   jump.finish();
@@ -128,7 +128,12 @@ test('a jump can be over at once, or given up, and leaves nothing on screen', ()
   jump.leave('leave', work([1, 1]), (m) => { made = m; return 'drop'; });
   jump.update(FRAME);
   jump.drop((m) => { scrapped = m; });
-  assert.deepEqual([made, scrapped, log.at(-1)], [null, 'the sector', 1]);
+  assert.deepEqual([scrapped, after.length], [null, 1], 'the page is held up as it is left');
+  jump.leave('leave', work([1]), (m) => { made = m; return 'drop'; }); // off again before then
+  after[0]();
+  assert.deepEqual([made, scrapped], [null, 'the sector']);
+  jump.stop();
+  jump.drop(() => {});
   frames(2);
   assert.equal(made, null, 'it arrived all the same');
 });

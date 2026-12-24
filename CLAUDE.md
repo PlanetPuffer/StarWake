@@ -120,6 +120,9 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
   [--launch]`: the frames that come late in the jump between sectors, or the launch, how late and in which part of it, for
   a change to the jump, to how a sector's view is made or to what a sector draws (see that file).
+- `node tests/tools/jumpbreaks.mjs [dist/starwake.html]`: that jump broken off in the built game (Esc, the window or the
+  mouse lost, the page left, keys, a change of quality or size) and what jumps leave on the GPU, for a change to the jump
+  or to how `src/main.js` pauses, launches or ends a run (see that file).
 - `node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion,hiveark] [--sector n]
   [--taken] [--fighters]`: seconds for a scripted pilot to cripple each capital in a raid, and what lands on it, for a
   change to a capital's parts, guns or steps (`--fighters`: its scramble, launches and how many are in view; see that

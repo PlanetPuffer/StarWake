@@ -30,10 +30,10 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
   const bakes = createBakes(canvas, renderer); // after the renderer, whose own listener readies it for them
 
   const tried = new WeakSet(); // the programs a warming draw has drawn with
-  /** The programs the materials in `part` were last compiled to. */
+  /** The programs that what shows in `part` was last compiled to. */
   const programsOf = (part) => {
     const programs = [];
-    part.traverse((o) => { for (const m of [o.material ?? []].flat()) programs.push(renderer.properties.get(m).currentProgram); });
+    part.traverseVisible((o) => { for (const m of [o.material ?? []].flat()) programs.push(renderer.properties.get(m).currentProgram); });
     return programs.filter(Boolean);
   };
 
@@ -75,9 +75,12 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
     tried: (part) => programsOf(part).every((p) => tried.has(p)),
     /**
      * Draw `scene`, of which only `parts` show, into a corner of the frame to come, which covers it, so that what they
-     * draw with is on the GPU before it is first seen.
+     * draw with is on the GPU before it is first seen: wherever it is, for the camera is still another view's.
      */
     warm(scene, parts) {
+      const culled = [];
+      for (const part of parts) part.traverseVisible((o) => { if (o.frustumCulled) culled.push(o); });
+      for (const o of culled) o.frustumCulled = false;
       const { target } = frames[gfx.quality];
       target.scissor.set(0, 0, WARM, WARM);
       target.scissorTest = true;
@@ -85,6 +88,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       renderer.render(scene, camera);
       target.scissorTest = false;
       renderer.setRenderTarget(null);
+      for (const o of culled) o.frustumCulled = true;
       for (const part of parts) for (const p of programsOf(part)) tried.add(p);
     },
     /** Draw something kept in a texture, now and whenever it is lost (see createBakes). */

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera } from 'three';
-import { COVER_ORDER, createWarpTunnel } from '../src/render/warptunnel.js';
+import { Box3, Group, Mesh, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera } from 'three';
+import { createWarpTunnel, overTunnel } from '../src/render/warptunnel.js';
 import { createStarStreaks } from '../src/render/starstreaks.js';
 
 const IN = { cover: 1, tunnel: 1, run: 2, mouth: 0 };
@@ -18,7 +18,7 @@ test("the warp tunnel is hidden until the warp, light round the camera's line of
   }
   const box = new Box3().setFromObject(walls);
   assert.ok(box.min.z < -400 && box.max.z > 0, 'from behind the camera to far ahead (−Z)');
-  assert.ok(walls.renderOrder >= COVER_ORDER && mouth.renderOrder > walls.renderOrder);
+  assert.ok(walls.renderOrder > 10 && mouth.renderOrder > walls.renderOrder);
   draw({ ...IN, cover: 0 });
   assert.equal(object.visible, false);
 });
@@ -50,4 +50,21 @@ test('the streaking stars keep off the line of sight, where the ship is, and Low
   assert.equal(object.geometry.instanceCount, star.count / 2);
   draw({ ...look, stars: 0 }, camera, 'low');
   assert.equal(object.visible, false);
+});
+
+test('it shuts out all of the sector, however near the camera, and only the ship is drawn before it', () => {
+  const { object } = createWarpTunnel(), ship = new Group(), hull = new Mesh(), calls = [];
+  ship.add(hull);
+  overTunnel(ship);
+  const renderer = { getContext: () => ({ depthRange: (...range) => calls.push(range) }) };
+  hull.onBeforeRender(renderer);
+  hull.onAfterRender(renderer);
+  const [[, shipFar], back] = calls;
+  assert.deepEqual(back, [0, 1], 'all that is drawn after the ship is as near as it');
+  for (const part of object.children) {
+    const z = /gl_Position\.z = (-?[\d.]+) \* gl_Position\.w/.exec(part.material.vertexShader);
+    const depth = (Number(z?.[1]) + 1) / 2;
+    assert.ok(depth > shipFar && depth < 0.02, `at depth ${depth}`); // 0.02 is a hundredth of a unit past the near plane
+    assert.ok(hull.renderOrder > part.renderOrder, 'its flames are under the tunnel');
+  }
 });

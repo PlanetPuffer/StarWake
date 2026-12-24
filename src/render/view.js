@@ -27,7 +27,7 @@ import { createLandmark } from './landmarks.js';
 import { createBurnerFlames } from './burners.js';
 import { createHazards } from './hazards.js';
 import { createWeather } from './weather.js';
-import { COVER_ORDER } from './warptunnel.js';
+import { overTunnel } from './warptunnel.js';
 import { forwardOf } from '../sim/flight.js';
 
 const BOOST_SMOOTH = 6;
@@ -265,7 +265,7 @@ export function* buildView(sim, gfx) {
     setWarp() {
       warping = true;
       forwardOf(sim.player.flight.quaternion, heading);
-      actors.meshOf(sim.player).traverse((o) => { o.renderOrder += COVER_ORDER * 2; }); // its flames over the tunnel's cover, not under
+      overTunnel(actors.meshOf(sim.player));
     },
     /**
      * `aimQuaternion` is the player's aim frame: the camera looks along it, shaken by `shake` (0 to 1). `jump` is how a

@@ -98,11 +98,11 @@ export function jumpLook(phase, t, calm, out = {}) {
  * leave the dock ('launch'): `work` is a generator that makes the next sector in steps, and `arrive(made)`, called once
  * under the whole light with what it returned, puts that on screen and says how it is seen: 'drop', 'fade' or null (at
  * once). `update(dt)` each frame, before the view draws with `look`; `finish()` puts the next sector on screen now, with no
- * more of the jump; `drop(scrap)` gives it up, handing what was being made to `scrap`; `stop()` leaves nothing of it on
+ * more of the jump; `drop(scrap)` gives it up at once; what was being made is made whole and handed to `scrap` after what is under way now, if the page is still there then; `stop()` leaves nothing of it on
  * screen.
- * `calm()` says whether the player asked for less motion; `now()` is the clock the work is held to.
+ * `calm()` says whether the player asked for less motion; `now()` is the clock the work is held to; `later(fn)` runs `fn` afterwards.
  */
-export function createJump(gfx, { calm = () => false, now = () => performance.now() } = {}) {
+export function createJump(gfx, { calm = () => false, now = () => performance.now(), later = (fn) => setTimeout(fn) } = {}) {
   const tunnel = createWarpTunnel(), stars = createStarStreaks();
   const look = { ...jumpLook(null, 0, false), calm: false, travel: 0, run: 0 };
   let phase = null, t = 0, still = false; // `still`: a jump begun by someone who asked for less motion
@@ -173,9 +173,13 @@ export function createJump(gfx, { calm = () => false, now = () => performance.no
     },
     drop(scrap) {
       if (!work) return;
-      make(0, true);
-      scrap(made.value);
+      const steps = work;
+      let step = made;
       work = arrive = made = null;
+      later(() => {
+        while (!step?.done) step = steps.next(true);
+        scrap(step.value);
+      });
     },
     stop() {
       phase = null;
