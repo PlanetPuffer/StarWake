@@ -20,15 +20,17 @@ export const PATCH = 0.02;
 /** A battle's own terms (`sector.battle.repairs` over these): the `share` of its hull a part comes back with, and what the `first` repair's price is times its own. */
 export const REPAIR_TERMS = Object.freeze({ share: 0.5, first: 1 });
 
-/** The menu: each kind's `price`, before the scaling (landing.js mendPrice), and the seconds it takes the crews. */
+/** The menu: each kind's `price`, before the scaling (landing.js mendPrice), the seconds it takes the crews, and the
+ * `odds` that they finish: what they had in battles with both squadrons, flown by the average scripted pilot (an
+ * engine's a guess: they seldom break). The rival's strikers go for a section's shield first. */
 export const REPAIRS = Object.freeze({
-  shield: Object.freeze({ price: 700, time: 30 }),
-  batteries: Object.freeze({ price: 700, time: 30 }),
-  coolant: Object.freeze({ price: 700, time: 30 }),
-  control: Object.freeze({ price: 600, time: 30 }),
-  bay: Object.freeze({ price: 600, time: 40 }),
-  engine: Object.freeze({ price: 500, time: 25 }),
-  hull: Object.freeze({ price: 700, time: 0 }),
+  shield: Object.freeze({ price: 700, time: 30, odds: 0.05 }),
+  batteries: Object.freeze({ price: 700, time: 30, odds: 0.05 }),
+  coolant: Object.freeze({ price: 700, time: 30, odds: 0.05 }),
+  control: Object.freeze({ price: 600, time: 30, odds: 0.4 }),
+  bay: Object.freeze({ price: 600, time: 40, odds: 0.25 }),
+  engine: Object.freeze({ price: 500, time: 25, odds: 0.4 }),
+  hull: Object.freeze({ price: 700, time: 0, odds: 1 }),
 });
 const KINDS = Object.keys(REPAIRS);
 /** What repairing a part of each role is; a small gun's is none. */
@@ -60,8 +62,8 @@ export function repairJobs(cap) {
 
 /** What stands behind a ring or its like is worth this share of what losing it would cost, once that is shut again. */
 const SHELTER = 0.5;
-/** A pair of bays launching again is worth this share of a full bar a minute. */
-const BAYS_A_MINUTE = 0.01;
+/** A pair of bays launching again is worth this share of a full bar a minute: next to nothing, as measured. */
+const BAYS_A_MINUTE = 0.002;
 
 /** `ask`'s answer as `cap` would stand with `parts` of its back, `cap` left as it was. */
 function asIf(cap, parts, ask) {
@@ -85,7 +87,7 @@ function readAgain(cap) {
 /**
  * What repair `job` is worth to `cap` against `foe` now, in shares of a full bar by the fight's end: the broadsides it
  * spares you and adds to yours (battle.js gunScale) over the time left once it is done, what it shelters, what its bays
- * send; or the patch.
+ * send, all by the chance it is done at all; or the patch.
  */
 export function worthOf(job, cap, foe) {
   const share = (c) => c.hullBar.hp / c.hullBar.max;
@@ -104,7 +106,7 @@ export function worthOf(job, cap, foe) {
     }
     gain += (SHELTER * DEFENCE_GAIN * behind) / all;
   }
-  return left * (gain * second + (job.kind === 'bay' ? BAYS_A_MINUTE / 60 : 0));
+  return REPAIRS[job.kind].odds * left * (gain * second + (job.kind === 'bay' ? BAYS_A_MINUTE / 60 : 0));
 }
 /** The jobs that shut a section again. */
 const OPENERS = new Set(['shield', 'batteries', 'coolant']);
