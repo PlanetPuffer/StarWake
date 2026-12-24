@@ -7,7 +7,7 @@
 //        [--away 250] [--act 0..1] [--squad] [--seen]
 //
 // A picture a role, `<role>.jpg`: a row for each side that builds it, close by, then `--away` off (the game's own 70
-// degrees and pixels, enlarged three times) against black space and against a bright sky; `--before`'s on the left.
+// degrees and pixels, enlarged three times; a boss not at all) against black space and against a bright sky; `--before`'s on the left.
 // `--squad`: instead, the first seven that every side builds at once that far off, a picture a side and background. `--act`: their tells at that height.
 // `--seen`: no pictures: how far each stands out at 300 and 600 off, over four ways it may face and every side that builds it, on black space,
 // a nebula and a rock: the light it adds to the picture and the pixels it changes by a twentieth of white or more; and how light its
@@ -135,16 +135,17 @@ const stand = ({ ships, away, act }) => {
   return { stage, radius };
 };
 window.draw = ({ ships, away, act, bright, w, h }) => {
-  const close = !away, { stage, radius } = stand({ ships, away, act });
+  const close = !away, times = BOSSES.has(ships[0].role) ? 1 : 3, // a boss is big enough as it is
+    { stage, radius } = stand({ ships, away, act });
   scene.add(stage);
   scene.background = new THREE.Color(bright ? 0x7f97a8 : 0x000000);
   sky.object.visible = !bright;
-  const ratio = close ? 2 : 2 / 3; // far off, one of the game's points is three of the picture's
+  const ratio = close ? 2 : 2 / times; // far off, one of the game's points is \`times\` of the picture's
   renderer.setPixelRatio(1);
   renderer.setSize(Math.round(w * ratio), Math.round(h * ratio), false);
   frame.setSize(Math.round(w * ratio), Math.round(h * ratio));
   camera.aspect = w / h;
-  camera.fov = close ? 27 : 2 * Math.atan((h / 3) * Math.tan(35 * Math.PI / 180) / 1080) * 180 / Math.PI;
+  camera.fov = close ? 27 : 2 * Math.atan((h / times) * Math.tan(35 * Math.PI / 180) / 1080) * 180 / Math.PI;
   const long = close && ships[0].role === 'leviathan'; // its body behind it in the picture too
   if (close) camera.position.set(...(long ? [-0.9, 0.4, -0.55] : BOSSES.has(ships[0].role) ? [-0.6, 0.42, -0.72] : [-0.6, 0.42, 0.72])).multiplyScalar(radius * (long ? 9 : BOSSES.has(ships[0].role) ? 4.4 : 3.7)); else camera.position.set(0, 0, 0);
   if (long) camera.position.z += radius * 2.5;
@@ -263,7 +264,7 @@ try {
       await sheet(`squad-${side}-${bright ? 'bright' : 'dark'}.jpg`, [{ h: 560, label: NAMES[side], ships, away: o.away, bright }]);
     }
   } else for (const role of o.roles) await sheet(`${role}.jpg`, (BUILDERS[role] ?? Object.keys(NAMES)).flatMap((side) => {
-    const off = { ships: [{ role, side, at: [0, 0, -o.away], turn: [0.25, 2.5, 0.2] }], away: o.away, h: 200 };
+    const off = { ships: [{ role, side, at: [0, 0, -o.away], turn: [0.25, 2.5, 0.2] }], away: o.away, h: [...BOSSES, 'leviathan'].includes(role) ? 400 : 200 };
     return [{ h: 400, label: nameOf(role, side), ships: [{ role, side }] }, { label: `${o.away} off`, ...off }, { label: `${o.away} off`, bright: true, ...off }];
   }));
 } finally {
