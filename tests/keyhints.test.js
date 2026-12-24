@@ -63,7 +63,7 @@ test("the dock's slot titles name the bound keys", () => {
 
 test('the sound toggle names the bound key', () => {
   const button = new FakeElement('button');
-  const toggle = createSoundToggle([button], () => {});
+  const toggle = createSoundToggle(button, () => {});
   withBound([['sound', 'KeyU']], () => {
     toggle.set(true);
     assert.equal(button.textContent, 'Sound off · U');

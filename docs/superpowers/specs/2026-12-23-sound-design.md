@@ -209,3 +209,48 @@ below, and **the owner listens to each sound PR before it merges**; a take is ch
 4. **Ships arriving**: A, drop.
 5. **The dock**: A, tools.
 6. **Two sliders**, music and effects.
+
+## Built: PR 1, the mix
+*(Owner, having listened to the recordings, 2026-12-23)*: "New sound good to go in".
+
+`src/audio/`: `kit.js` (makers), `mix.js` (buses, places, ducks, limits), `sounds.js` (the 49 sounds as recipes: bus, length, duck,
+gap), `sheet.js` (one number each), `hearing.js` (where a sound is from the camera), `volume.js` (the sliders' setting). `audio.js`
+keeps when any of it exists and runs, the band and the held sounds. The page plays the game's `kit` and `mix`; its own copies are gone.
+
+**Rulings**
+- **As loud as before** at a full slider: every number on the sheet was set by measuring each sound beside the build before
+  (`soundcheck --against`), to within 2 dB. A slider's gain is its square.
+- **A saved "on" is both sliders full; "off", or nothing saved, stays off** and comes back full. The game still starts silent.
+- **`M` and the corner button of the menus stay** as the quick off and on, and leave the sliders where they were. Only the pause
+  screen's button gave way. A slider moved while the sound is off brings that one on alone.
+- **A slider is heard as it moves**: 2 s of the sector's music, or the pickup's two notes, then asleep again.
+- **In a menu only the dock's bus wakes the sound**, with no music; the fight's sounds are dropped there.
+- **A boss's explosion lasts 4 s**, not the 17 its size asked for and not the 2 it got: past radius 6 its length grows with the
+  size's logarithm. Any noise longer than its buffer now loops.
+- **Your own sounds sit in the middle.** Everyone else's have a side and a distance, missiles, beams, flak, mortars, pods, mines and
+  pulses too. Boss and beam tells come from their side but at full loudness, and duck.
+- **Within 40 of you a sound slides to the middle**, so it does not leap across as it passes.
+- **A placed sound is raised 3 dB**, what a panner's middle takes off, so nothing jumps as it leaves the middle.
+- **On a full bus, a sound that others give way to still plays**: it takes the place of the quietest that does not, so no alarm or
+  boss's end is lost and the limit holds. Of two such moments at once the deeper turns the rest down, each for its own time.
+- **Enemy shots are held to their bus's limit**, not to one each 45 ms as before, and each differs a little in pitch (4%).
+- **A capital breaking up turns nothing down yet**: its events are silent until PR 2, which gives them their sound and their duck.
+- **What has come in since**: a shell of a broadside passing you is on you, in the middle; a mine waking to hunt is heard from its
+  side, and one after you warns, and turns the rest down, as a missile does. `broadside` and `broadsideHit` stay silent until PR 2
+  (§7).
+- **What is not heard costs nothing**: a sound that is over is unplugged from its bus (left in, the audio thread asked every dead one
+  for its silence, 14 ms of each second of battle), and a held sound (wind, burner, charge, carbine) runs only while heard.
+- **The room is four short delays in a ring**, not the convolver the page had: the same size, width and loudness by measure (99% of it
+  gone in 0.50 s against 0.51) for 3 ms a second, not 12.
+- **A third fault, fixed**: turning the sound on in a menu left the audio running there until the next pause.
+
+**Measured**
+- The audio thread, the same battle rendered off line: 28 ms for each second, against 24 before the mix. `--budget` holds it to 3.5
+  times a fixed load that costs what the old battle did, so later PRs have the room §7 gave them.
+- `npm run heat -- --sound`, a fleet battle, 21 pairs of readings: the page's process 357 ms a second against 345, each reading
+  50 either way, all at 60 frames. In two earlier runs of 6 rounds one of the new build's drew fewer frames; none of these 42 did.
+  The dock (the least of 6): 22 against 24.
+- The same dogfight and fleet battle flown in both builds (`soundrecord.mjs`): loudness within 0.2 dB, peaks −8.9 and −8 dBFS.
+- `soundcheck --live`: no context made while the sound is off; asleep paused, on a hidden tab, and 2 s after a slider's sound.
+
+**Not**: heard by anyone in flight, only the recordings by the owner; Safari, Firefox or Edge; headphones or speakers.

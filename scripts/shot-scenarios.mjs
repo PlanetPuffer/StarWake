@@ -3682,6 +3682,14 @@ export const SCENARIOS = {
       ...launchFromDock(sector), { key: 'Escape' }, { wait: 300 }, { click: '#btn-loadout' }, { wait: 800 }, { shot: 'paused' },
     ],
   },
+  pause: {
+    describe: 'the pause screen with its two volumes: the sound off, on, and turned down (take it narrow too, --size 390x800)',
+    steps: ({ side, sector }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 }, ...launchFromDock(sector),
+      { key: 'Escape' }, { wait: 400 }, { shot: 'off' }, { key: 'KeyM' }, { shot: 'on' },
+      { call: `(() => { for (const [name, to] of [['music', 35], ['effects', 70]]) { const s = document.querySelector('#volume [name=' + name + ']'); s.value = to; s.dispatchEvent(new Event('input')); } return JSON.stringify(starwake.audio.volume); })()` }, { shot: 'down' },
+    ],
+  },
   dock: {
     describe: 'the dock (the Shop) for the chosen side',
     steps: ({ side }) => [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { shot: 'dock' }],

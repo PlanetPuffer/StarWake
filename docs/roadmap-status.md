@@ -223,7 +223,7 @@ to #254, #256, #259, #261, #263.
 | `hunting-mines` | Mines wake and chase, yours and everyone's. *(Owner: "agreed on the mines. Much better. Ensure the bosses or anything that uses the mines get the same upgrade")* |
 | `smooth-jump` | A smooth jump from one sector to the next *(Owner: "the transition doesn't feel very smooth")* |
 | `jump-trap` | The Snare, a trap that pulls you out of hyperspace, spec `2026-12-23-jump-trap-design.md`, all four steps: built, a PR to merge *(Owner: "I like the hyperspace trap design! Looks good")* |
-| Sound and music, PR 1 of 6 | Spec `2026-12-23-sound-design.md`. *(Owner, having listened: "yes I like the music")*; built with the picks (a style for each side's bosses, the march, take A of the rest, two sliders), and the owner listens before each PR merges |
+| Sound and music, PR 1 of 6 (the mix) | Built in PR #368; the owner listened: "New sound good to go in". Spec `2026-12-23-sound-design.md`. *(Owner, having listened: "yes I like the music")*; built with the picks (a style for each side's bosses, the march, take A of the rest, two sliders), and the owner listens before each PR merges |
 
 **Approved, to build next**: the capital ship tab, spec `2026-12-23-capital-tab-design.md`, four PRs, the first after fleet war builds 5 and 6.
 *(Owner: layout A, 60,000 credits, the second improvements after a war won, a run that ends beside your ship breaks a part, your old ship

@@ -1,6 +1,6 @@
-// The makers every sound is built from: a tone, a burst of noise, a buzz (FM) and struck metal. `tone` and `burst` take
-// what src/audio/audio.js's own take, in the same order, so a recipe moves into the game as it is. Every sound starts
-// and ends at zero, so none of them clicks. `out` is the node a sound plays into (see mix.js `open`).
+// The makers every sound is built from: a tone, a burst of noise, a buzz (FM) and struck metal. Every sound starts and
+// ends at zero, so none of them clicks, and noise loops, so a long one is heard out. `out` is the node a sound plays into
+// (see mix.js `open`).
 
 const ATTACK = 0.003; // s; the quickest rise that does not click
 const TAIL = 0.012;   // s; from the end of a decay down to nothing

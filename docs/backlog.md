@@ -77,9 +77,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 - Left as its own piece of work (needs a main.js harness): no test covers closing the page on the route screen:
   `finishRun` banking the cleared sector on `pagehide` (src/main.js) is wiring the unit tests do not reach.
-- Left as its own piece of work (main.js audio wiring, no harness to test it first): on the route screen the engine
-  and boost sound stay at the values of the gate crossing while the picture is at full boost, and sound keeps playing
-  when the tab is hidden (the hangar does the same).
+- Left as its own piece of work (main.js audio wiring): on the route screen the engine and boost sound stay at the values
+  of the gate crossing while the picture is at full boost.
 
 ## Surfaces: ground detail and props (PRs #24, #25)
 

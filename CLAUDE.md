@@ -97,7 +97,7 @@ when the way of working changes (edit it in a PR like any other file).
   war's model, and what they do to a war's length, for tuning `src/sim/story.js` (see that file); `tests/warpace.test.js`
   holds them.
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
-  screenshots of a game state (title, dock, flight, reaver, needle, arc, ricochet, beam, boss, braced, carrier, dreadnought, leviathan,
+  screenshots of a game state (title, dock, pause, flight, reaver, needle, arc, ricochet, beam, boss, braced, carrier, dreadnought, leviathan,
   ironmaw-dark, ironmaw-red, ironmaw-bright, prism-dark, prism-red, prism-bright, route, planet, planet-down,
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion,
   bastion-hull, ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, battle-finisher, readfight,
@@ -154,10 +154,14 @@ when the way of working changes (edit it in a PR like any other file).
   scripted pilots: won, margin, length, score, ships out by half minute, wrecks by minute and what each side's commander sent
   when, with ships bought aboard your capital (`--buy`) or a capital that comes hurt (`--ours`, `--theirs`), for tuning a battle or an order's price (see that file);
   `tests/battlemodel.test.js` stays the authority.
-- `node tests/tools/soundcheck.mjs [<id> ...] [--group weapons,dock] [--takes] [--layers] [--pictures <dir>] [--budget] [--press]`: every
-  sound of the sound design's page measured in headless Chrome (peak, loudness, spectrum, length, clicks), with spectrogram
-  sheets, what a battle of them costs, and the page pressed through live, for a change to a sound (see that file). After a
-  change under `docs/mockups/sound/src/`, first `node docs/mockups/sound/build.mjs`.
+- `node tests/tools/soundcheck.mjs [<id> ...] [--only game|page] [--group weapons,dock] [--against <checkout>] [--takes] [--layers]
+  [--pictures <dir>] [--budget] [--press] [--live]`: every sound of the game, and of the sound design's page, measured in
+  headless Chrome (peak, loudness, spectrum, length, clicks), beside another checkout's, with spectrogram sheets and what a
+  battle of them costs; the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
+  change to a sound or the mix (see that file). After a change under `src/audio/` or `docs/mockups/sound/src/`, first
+  `node docs/mockups/sound/build.mjs`.
+- `node tests/tools/soundrecord.mjs [--scenes dogfight,battle] [--seconds 25] [--html before=x.html,after=y.html]`: the built
+  game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to (see that file).
 - `node tests/tools/siteclear.mjs [<src folder>] [biome,...]`: planet surfaces' sites, how far a tour of their targets is, the
   guards round them and the seconds on the trigger to clear them, by biome (see that file); pass another checkout's
   `src` to compare.
