@@ -159,7 +159,10 @@ test('a click hands the focus back to Launch, so Enter goes at any moment; a key
   act('repair').click();
   assert.equal(document.activeElement, act('repair'), 'pressed from the keyboard');
   bay.update(model({ repair: job('Hull full', { disabled: true }) }));
-  assert.equal(document.activeElement, act('launch'), 'never lost with a button that went dead');
+  assert.equal(document.activeElement, act('launch'), 'on from a button that went dead');
+  act('repair').focus();
+  bay.update(model({ repair: job('Hull full', { disabled: true }) }));
+  assert.equal(document.activeElement, act('repair'), 'Tab goes through one that is dead already');
 });
 
 test('the fight\'s line, read out as it changes, is written only when it changes; a fleet battle\'s is both capitals\' bars', () => {

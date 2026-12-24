@@ -31,8 +31,9 @@ function button(parent, cls, text, act) {
   return b;
 }
 
-/** Button `b` not to be had now (`off`): aria-disabled, not disabled, so its press is refused aloud. */
+/** Whether button `b` is not to be had now. */
 const isOff = (b) => b.getAttribute('aria-disabled') === 'true';
+/** Mark it so, or not: aria-disabled, not disabled, so its press is refused aloud. */
 const setOff = (b, off) => { if (isOff(b) !== off) b.setAttribute('aria-disabled', String(off)); };
 
 /** Write `text` to `node` only when it says something else (a live region is read out on every write). */
@@ -311,11 +312,11 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, 
 
   /**
    * Put `model` (landing.js bayModel) on the panel, in place. The ship cards and the wing's rows are made again only when
-   * the ships or places named change, so a button keeps its focus; a focus on one made again, hidden or disabled goes to
+   * the ships or places named change, so a button keeps its focus; a focus on one made again, hidden or just gone off goes to
    * Launch.
    */
   function update(model) {
-    const held = box.contains(document.activeElement) ? document.activeElement : null;
+    const held = box.contains(document.activeElement) ? document.activeElement : null, wasOff = held !== null && isOff(held);
     const name = model.maw ? 'The maw' : 'Hangar bay';
     say(title, name);
     time.title = `The ${model.maw ? 'maw' : 'bay'} launches you at 0:00`;
@@ -345,7 +346,7 @@ export function createBay(root, { onRepair, onRearm, onLoadout, onSwap, onSend, 
     showSend(model.send);
     showMend(model.mend);
     showHome(model.home, model.maw);
-    if (held && (!box.contains(held) || isOff(held) || held.hidden)) launch.focus();
+    if (held && (!box.contains(held) || held.hidden || (isOff(held) && !wasOff))) launch.focus();
     say(wallet, `${scoreText(model.wallet)} credits`);
   }
 
