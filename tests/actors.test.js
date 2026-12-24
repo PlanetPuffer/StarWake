@@ -642,8 +642,12 @@ test('each ship’s own motion runs while what sets it off does, and stops after
       step(sim, actors);
       frame(actors, i * DT);
     }
-    const calls = spy(actors.meshOf(sim.player), 'fly');
-    const act = () => { frame(actors, DT); return calls.at(-1)[1].act; };
+    let mesh = null, calls = null;
+    const act = () => {
+      if (actors.meshOf(sim.player) !== mesh) calls = spy(mesh = actors.meshOf(sim.player), 'fly');
+      frame(actors, DT);
+      return calls.at(-1)[1].act;
+    };
     if (id === 'nightjar') sim.player.cloaked = false;
     assert.equal(act(), 0, `${id} at rest`);
     return { p: sim.player, sim, emit: emitting(sim), act, later: (s) => { for (let i = 0; i < s / DT; i++) step(sim, actors); } };
@@ -678,6 +682,10 @@ test('each ship’s own motion runs while what sets it off does, and stops after
   assert.equal(mattock.act(), 1, 'one gone from its bay');
   mattock.later(1.2);
   assert.equal(mattock.act(), 0);
+  mines.charges = 0; // refitted aboard: a weapon newly fitted comes with none
+  mattock.emit({ type: 'refit', id: mattock.p.id });
+  mattock.act();
+  assert.equal(mattock.act(), 0, 'a refit is no shot');
 
   const shepherd = flying('shepherd', arms), drones = shepherd.sim.pack.drones;
   drones[0].alive = false;
@@ -686,6 +694,12 @@ test('each ship’s own motion runs while what sets it off does, and stops after
   assert.equal(shepherd.act(), 1, 'one launched: its deck opens');
   shepherd.later(2.5);
   assert.equal(shepherd.act(), 0);
+  drones.at(-1).alive = true;
+  assert.equal(shepherd.act(), 0, 'the module’s drone leaves its cradle, not the deck');
+  shepherd.p.landing = {};
+  assert.equal(shepherd.act(), 0, 'aboard a capital');
+  shepherd.p.landing = null;
+  assert.equal(shepherd.act(), 1, 'launched from its bay, the pack with it');
 });
 
 test('made ready in steps, a rival flight’s ships are all built; asked to hurry, their near versions are left for play', async () => {

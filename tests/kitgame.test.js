@@ -18,7 +18,7 @@ import { SHIPS, SHIP_IDS, shipStats, startingProgress } from '../src/sim/progres
 import { buildShipMesh } from '../src/render/ships.js';
 import { buildSlices, get, kitScale, peek, specOf, use, want } from '../src/render/kitbuild.js';
 import { flameLength, flameStretch } from '../src/render/flames.js';
-import { WIDEST_HALO } from '../src/render/kitflames.js';
+import { WIDEST_HALO, flameReach, flamesOf } from '../src/render/kitflames.js';
 import { flightWant } from '../src/render/playership.js';
 import { blueprintGroup } from '../src/render/preview.js';
 import { cutMesh } from '../src/render/wreckage.js';
@@ -315,18 +315,39 @@ function flamePoints(flames, u, long, scale) {
   return out;
 }
 
+/** How far `flames` are ever drawn from the middle of a ship of radius `least` to `most`, drawn at the middle of them, its engines `flame` wide on moving `parts`: over 120 ways it can stand, at the longest flame a speed gives. */
+function flamesReach(rng, flames, parts, flame, [least, most]) {
+  const moves = createMoves(parts), longest = flameLength(100, 50, { minSpeed: 10, maxSpeed: 50, boostSpeed: 100, accel: 50 });
+  let furthest = 0;
+  for (let i = 0; i < 120; i++) {
+    moves.set(anyState(rng, i % 3));
+    for (const radius of [least, most]) furthest = Math.max(furthest, ...flamePoints(flames, moves.uniforms, flame * longest * flameStretch(radius), radius / ((least + most) / 2)));
+  }
+  return furthest;
+}
+
 test('a ship’s flames and glow stay inside their sphere, the longest and the widest, however it flies, and it is no looser than it must be', () => {
-  const rng = createRng(8), longest = flameLength(100, 50, { minSpeed: 10, maxSpeed: 50, boostSpeed: 100, accel: 50 });
+  const rng = createRng(8);
   for (const design of KIT_DESIGNS) for (const fine of [true, false]) {
-    const built = get(spec(design, 'pulse', []), fine), [least, most] = ROLE_RADIUS[design], reach = built.flames.boundingSphere.radius;
-    const moves = createMoves(built.parts);
-    assert.deepEqual(built.flames.boundingSphere.center.toArray(), [0, 0, 0]);
-    let furthest = 0;
-    for (let i = 0; i < 120; i++) {
-      moves.set(anyState(rng, i % 3));
-      for (const radius of [least, most]) furthest = Math.max(furthest, ...flamePoints(built.flames, moves.uniforms, built.flame * longest * flameStretch(radius), radius / ((least + most) / 2)));
-    }
-    assert.ok(furthest <= reach + 1e-6, `${design}: ${furthest} past ${reach}`);
-    assert.ok(reach < furthest * 1.25, `${design}: ${reach} for ${furthest}`);
+    const built = get(spec(design, 'pulse', []), fine), { center, radius } = built.flames.boundingSphere;
+    const furthest = flamesReach(rng, built.flames, built.parts, built.flame, ROLE_RADIUS[design]);
+    assert.deepEqual(center.toArray(), [0, 0, 0]);
+    assert.ok(furthest <= radius + 1e-6, `${design}: ${furthest} past ${radius}`);
+    assert.ok(radius < furthest * 1.25, `${design}: ${radius} for ${furthest}`);
+  }
+});
+
+test('the reach of flames holds whatever decides it: the glow, a bell that opens, one that slides, one part on another', () => {
+  // On every ship so far the flame's tip is the furthest, so these engines are made up.
+  const rng = createRng(9), sizes = [2, 3], part = (at, on, pose) => ({ at, on, pose });
+  for (const [what, engines, parts, flame] of [
+    ['its glow', [[1, 0, 1, 1, 0.5, -1]], [], 0.05],
+    ['its width, on a bell that opens', [[0, 0, 0.2, 0.5, 0.5, 0]], [part([0, 0, 0], -1, (s) => ({ flare: 20 * s.boost }))], 0.5],
+    ['a bell that slides', [[0, 0, 1, 0.1, 0.1, 0]], [part([0, 0, 1], -1, (s) => ({ slide: [0, 0, 5 * s.act] }))], 0.3],
+    ['a bell on an arm', [[2, 0, 0, 0.1, 0.1, 1]], [part([0, 0, 0], -1, (s) => ({ turn: [0, -1.5 * s.act, 0] })), part([2, 0, 0], 0, (s) => ({ turn: [0, 1.5 * s.yaw, 0] }))], 0.3],
+  ]) {
+    const reach = flameReach(engines, parts, { flame, radius: sizes[1], scale: 0.8 }), furthest = flamesReach(rng, flamesOf(engines), parts, flame, sizes);
+    assert.ok(furthest <= reach + 1e-6, `${what}: ${furthest} past ${reach}`);
+    assert.ok(reach < furthest * 1.25, `${what}: ${reach} for ${furthest}`);
   }
 });

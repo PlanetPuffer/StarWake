@@ -249,7 +249,7 @@ All eight ships you fly are drawn from the kit wherever they are drawn (`KIT_DES
 | Tender | a module runs |
 | Nightjar | it is cloaked |
 | Mattock | a secondary is aimed or loaded, and 0.9 s after one leaves |
-| Shepherd | its pack launches, 2.2 s |
+| Shepherd | its pack launches, 2.2 s (not the Drone module's drone, which has a cradle of its own) |
 
 Figures with the heaviest weapons, near and far (`tests/kitgame.test.js`; the limits are 17,500 and 9,500): Interceptor 12,236 and 7,584, Gunship 17,328 and 9,472, Tender 14,872 and 7,908, Nightjar 9,590 and 6,010, Mattock 14,952 and 8,312, Shepherd 14,094 and 8,090. Two draws a ship, near or far.
 
@@ -262,6 +262,6 @@ Differs from the approved drawings:
 
 Rulings:
 
-- A jump that has to hurry builds only the far versions of a rival flight; the near ones are finished in play, a few milliseconds a frame. Four near builds at once held a frame for up to 450 ms.
+- A jump that has to hurry builds only the far versions of the ships still waiting (a rival flight's, mostly); their near ones are finished in play, a slice a frame as step 3 has it. A flight's near builds at once held a frame for up to 450 ms, under the jump's full light.
 - Deleted: the docked drone's materials and `setDocked`, the kill bars' material, `splitHardware`, `splitMesh` and the dock labels' path through a plan's parts. The old recipes in `gen/shipplan.js` stay, as step 3 ruled.
-- The old gun and secondary parts in `gen/hardware.js` stay too, drawn by nothing. The sim measures a wreck's pieces from every part of the plan: without them 7 of 95 `simtrace` scenarios differ. See `docs/backlog.md`, "Kit ships".
+- The old gun and secondary parts in `gen/hardware.js` stay too, and the plan's kill bars, drawn by nothing. The sim measures a wreck's pieces from every part of the plan: without them 7 of 95 `simtrace` scenarios differ. See `docs/backlog.md`, "Kit ships".

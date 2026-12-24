@@ -485,30 +485,31 @@ export function createActors(sim, root) {
     mesh.userData.setEngines(entry.flame, entry.steady);
   }
 
-  /** A kit ship's own motion, by its design (the spec's table): whether what sets it off is so. A design not here has none. */
+  /** A kit ship's own motion, by its design (the spec's table): whether what sets it off is so. A design not here has none. What it must remember is its entry's `own`, begun anew with each ship drawn. */
   const OWN = {
-    gunship: (entry) => sim.time - (entry.struck ?? -Infinity) < SHUT_FOR, // its shoulder plates clamp shut
+    gunship: ({ own }) => sim.time - (own.struck ?? -Infinity) < SHUT_FOR, // its shoulder plates clamp shut
     tendership: ({ ship }) => (ship === sim.player ? sim.player.modules.some(running) : ship.kit?.module?.active > 0), // its crane works
     nightjar: ({ ship }) => ship.cloaked, // its covers close over its slits
-    mattock(entry) { // its bays swing out
-      const racks = (entry.ship === sim.player ? sim.player : entry.ship.kit)?.secondaries;
+    mattock({ ship, own }) { // its bays swing out
+      const racks = (ship === sim.player ? sim.player : ship.kit)?.secondaries;
       if (!racks) return false;
       let left = 0, held = false;
       for (const s of racks) {
         left += s.charges;
         held ||= s.phase !== 'idle';
       }
-      if (left < entry.racks) entry.loosed = sim.time;
-      entry.racks = left;
-      return held || sim.time - (entry.loosed ?? -Infinity) < BAY_FOR;
+      if (left < own.racks) own.loosed = sim.time;
+      own.racks = left;
+      return held || sim.time - (own.loosed ?? -Infinity) < BAY_FOR;
     },
-    shepherd(entry) { // its deck opens, its lift comes up
-      if (entry.ship !== sim.player) return false;
-      let out = 0;
-      for (const d of sim.pack.drones) if (d.alive) out++;
-      if (out > (entry.out ?? 0)) entry.launched = sim.time;
-      entry.out = out;
-      return sim.time - (entry.launched ?? -Infinity) < DECK_FOR;
+    shepherd({ ship, own }) { // its deck opens, its lift comes up
+      if (ship !== sim.player) return false;
+      const { drones } = sim.pack;
+      let out = 0; // of the pack: not the module's drone, the last, which has a cradle; none while you are aboard a capital (pack.js)
+      if (!ship.landing) for (let i = 0; i < drones.length - 1; i++) if (drones[i].alive) out++;
+      if (out > (own.out ?? 0)) own.launched = sim.time;
+      own.out = out;
+      return sim.time - (own.launched ?? -Infinity) < DECK_FOR;
     },
   };
   const running = (m) => m.active > 0;
@@ -611,7 +612,7 @@ export function createActors(sim, root) {
       ship, mesh,
       prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(),
       prevArrival: ship.arrival, streak: null, carry: 0, // its hyperspace arrival as last stepped, and its streak's last point
-      jets: jetsOf(ship), prevSpeed: ship.flight.velocity.length(),
+      jets: jetsOf(ship), prevSpeed: ship.flight.velocity.length(), own: {},
     });
   }
   /**
@@ -633,6 +634,7 @@ export function createActors(sim, root) {
     group.remove(entry.mesh);
     entry.mesh.userData.dispose();
     entry.mesh = mesh;
+    entry.own = {};
     entry.mesh.position.copy(entry.ship.flight.position);
     entry.mesh.quaternion.copy(entry.ship.flight.quaternion);
     group.add(entry.mesh);
@@ -697,7 +699,7 @@ export function createActors(sim, root) {
       }
       case 'hit': {
         const entry = ev.targetId === null ? null : ships.get(ev.targetId);
-        if (entry) entry.struck = sim.time;
+        if (entry) entry.own.struck = sim.time;
         if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect);
         else if (ev.shield && entry && !(entry.ship.mount?.host.capital && shielded(entry.ship))) {
           effects.shieldFlash(entry.mesh, entry.ship.radius, toLocal(entry.ship.flight, ev.pos));

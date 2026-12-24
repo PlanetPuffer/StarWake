@@ -23,7 +23,7 @@ import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, RIM_PULSE, RIM_RATE, STROBE_EVER
 
 export { partGeometries, FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE };
 
-const HEAT_COLOR = new THREE.Color(0xff3a1a); // a leviathan's maws and stacks
+const HEAT_COLOR = new THREE.Color(0xff3a1a); // an Ironmaw's furnace and stacks, a scavenger's maw
 /** The Bloom's veins (a skimmer's): a soft aqua glow of their own, whatever the ship's type colour. */
 export const VEIN_COLOR = 0x40ffd8;
 const VEIN_GLOW = 1.2;
@@ -376,7 +376,7 @@ export function materialsFor(palette) {
     vein: new THREE.MeshBasicMaterial({ color: new THREE.Color(VEIN_COLOR).multiplyScalar(VEIN_GLOW), toneMapped: false }), // the Bloom's veins
     flesh: paintedMaterial('flesh', FLESH_COLOR, palette.rim), // a fusion's overgrowth
     membrane: membraneMaterial(palette.membrane ?? palette.body, palette.rim), // an ovarch's see-through skin
-    heat: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.5, metalness: 0.6, emissive: HEAT_COLOR, emissiveIntensity: 0 }), // a leviathan's maws and stacks
+    heat: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.5, metalness: 0.6, emissive: HEAT_COLOR, emissiveIntensity: 0 }), // an Ironmaw's furnace and stacks, a scavenger's maw
   };
 }
 
@@ -605,7 +605,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     setPivotGlow(k, level) {
       materials[`pivot${k}`]?.color.setHex(palette.glow).multiplyScalar(lamps * (0.3 + level * 2.7));
     },
-    /** The glow of what heats (a leviathan's maws) at `level` (0: cold). */
+    /** The glow of what heats (an Ironmaw's furnace) at `level` (0: cold). */
     setHeat(level) {
       materials.heat.emissiveIntensity = level * 2;
     },
