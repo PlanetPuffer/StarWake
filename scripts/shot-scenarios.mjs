@@ -3810,7 +3810,7 @@ export const SCENARIOS = {
       return [
         ...open, tab('capital'), { wait: 1200 }, { shot: 'whole' },
         ...again(['bays', 'defences'], 'hurt'),
-        { click: '.cap-told .cap-fix' }, { wait: 900 }, { shot: 'fixing' }, { wait: 5000 }, { shot: 'fixed' },
+        { click: '.cap-told .cap-buy' }, { wait: 900 }, { shot: 'fixing' }, { wait: 5000 }, { shot: 'fixed' },
         ...again(['bays', 'defences', 'engines', 'decks'], 'all-broken'),
         ...launchFromDock(1), left(['bays', 'defences']),
         { call: `starwake.showRunOver(${JSON.stringify({ ...RUN_OVERS.lost, credits: 480, war: null, word: null, capital: { design: side === 'compact' ? 'meridian' : 'bastion', broken: ['bays', 'defences'] } })}, { still: true }) ?? 'ok'` },

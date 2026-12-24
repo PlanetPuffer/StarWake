@@ -4629,7 +4629,6 @@ export function createSim({
         const unanswered = Boolean(gone) && aid.down(ship, shot && gone.how !== 'gotOut'); // they had called, and nobody came
         const pod = fetches() && gone?.how === 'burned';
         if (pod) rescue.drop(ship);
-        else if (gone && sim.pilotLog[ship.mate.id].downed?.fetched) rescue.took(ship);
         emit({ type: 'wingDown', id: ship.id, callsign: ship.callsign, ...gone, ...(pod ? { pod } : {}), ...(unanswered ? { unanswered } : {}) }); // a taken one too: lost, and it pays nothing
         sim.wingLost++;
         if (ship.mate) callout('down', voices(), { who: ship.callsign, lost: ship, shot, unanswered }); // said by another
@@ -5168,6 +5167,7 @@ export function createSim({
     // Your capital's ward (capitalstate.js) takes a mate in however their ship went: they got out, and are home already.
     const p = e.pilot, warded = Boolean(e.mate) && sim.yours.ward && fetches();
     const downed = { how: warded ? 'gotOut' : share >= BREAKUP_SHARE ? 'brokeUp' : 'burned', ...(warded ? { fetched: true } : {}), by: by === 'player' && !e.mate ? 'you' : 'other', ...(duel ? { duel: true } : {}), ...(battle && !e.mate ? { battle: true } : {}), ...last };
+    if (warded) rescue.took(e);
     squadLost(squads, e);
     settled(p.id);
     const single = !e.mate && parley.downed(e, by === 'player');
