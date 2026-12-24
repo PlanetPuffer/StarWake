@@ -41,7 +41,7 @@ try {
   const row = await shoot({ set, w: 1080, h: 380, eye: [-7.4, 38, 20], aim: [-7.4, 0, 1.2], fov: 25, row: [-14, -23], wake: false });
   await save('starwake.png', `<figure><img src="${large}"><b>The Starwake</b></figure><figure><img src="${fly}"><s>As you fly it</s></figure><figure><img src="${row}"><i style="left:15%">Wayfarer</i><i style="left:39%">Ironclad</i><i style="left:74%">Starwake</i></figure>`, 1580);
   const looks = [];
-  for (const [side, name] of [['compact', 'Compact'], ['hegemony', 'Hegemony'], ['bloom', 'Bloom'], ['none', 'No side']]) looks.push(`<figure><img src="${await shoot({ set: { side }, w: 537, h: 700, eye: [-11, 12, 20], aim: [-1.2, -1.4, 2.4], fov: 49, wake: true })}"><i>${name}</i></figure>`);
+  for (const [side, name] of [['compact', 'Compact'], ['hegemony', 'Hegemony'], ['bloom', 'Bloom'], ['none', 'No side']]) looks.push(`<figure><img src="${await shoot({ set: { side }, w: 537, h: 700, eye: [-11, 12, 20], aim: [0.3, -1.4, 1.6], fov: 53, wake: true })}"><i>${name}</i></figure>`);
   await save('looks.png', `<div class="two">${looks.join('')}</div>`, 1406);
 } finally {
   clearTimeout(stop);

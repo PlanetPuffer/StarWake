@@ -25,7 +25,7 @@ hull, the helpers are repair drones that grew, and the mountain is a great wreck
 
 | Chapter | Rank | What you learn | Its sector | Its relic |
 |---|---|---|---|---|
-| 1. The long road | 2 | One people, one ship, a gate a year behind it | The first beacon | The beacon key |
+| 1. The long road | 2 | One people, one ship, a gate a year behind it | The first beacon | The gate key |
 | 2. The living hull | 4 | The hull was grown, and taught to mend | The wound | The graft |
 | 3. The split | 6 | Both navies said the same words | Two halves | The shipwright's tag |
 | 4. The last watch | 8 | The war fed the hull, and it took us in | The last beacon | The old chart |
@@ -128,7 +128,7 @@ the difficulty limits do not see them.
 
 | Relic | Its rule | Why it is no stronger |
 |---|---|---|
-| The beacon key | Once a run, redraw your route cards | The new cards come from the same odds. The run saves that it redrew, or the seed would deal the same cards again |
+| The gate key | Once a run, redraw your route cards | The new cards come from the same odds. The run saves that it redrew, or the seed would deal the same cards again |
 | The graft | Once a run, move a card's twist to another card | Its danger and its pay move together. Only between plain sectors: never onto a planet, raid, battle, duel or objective, which have none today |
 | The shipwright's tag | Once a run, change ship on the route screen | Your share of damage goes with you, and the ship must be yours |
 | The old chart | Each card shows what kinds of sector lie behind it | It shows, it does not change; the seed has already fixed them. All but duels, which hang on who is left in your wing, so it leaves those out |
@@ -142,7 +142,7 @@ it; and finishing the chapter changes it for good.** None adds a word to the scr
 
 | Chapter | There from the first run | After the chapter | Made of | Where |
 |---|---|---|---|---|
-| 1 | A dead beacon beside every warp gate, 90 tall, half as tall again as the gate is wide | It is lit in every sector, and fires its column as the gate opens | One model and one column of light, drawn only, as the gate is; it comes with the gate, on the side clear of rocks | Every gate |
+| 1 | A dead gate beacon beside every warp gate, 90 tall, half as tall again as the gate is wide | It is lit in every sector, and fires its column as the gate opens | One model and one column of light, drawn only, as the gate is; it comes with the gate, on the side clear of rocks | Every gate |
 | 1 | | The old road, a faint line behind the front on the war map | One line in the map's drawing (`ui/frontmap.js`) | The route screen and the War tab |
 | 2 | Repair drones: up to 8 at work on one wreck, with sparks. They scatter when you come within 150 | They stay, and turn their lights to you | One instanced draw; they move by formula, not by a pilot. Shots pass through them | Wreck fields |
 | 3 | The two oldest wrecks of the war, one of each navy, locked nose to nose | A white marker light burns over them | Two of the game's own hulks, placed clear of the rocks and each in its navy's paint (hulks are all one grey today) | One sector in six in a navy's space, so in about half of all runs |
@@ -282,6 +282,7 @@ tool above. No limit moves for any other ship, and enemies do not get tougher to
 | A gate opens when a sector is cleared | The ship left them open | A gate stays shut while there is fighting near it: one line in Encounters |
 | The Bloom's creatures are animals | They were a hull | They are its repair drones, grown wild for a very long time (chapter 2) |
 | "The Bloom does not speak" | The ship does | It only has its crew's words (chapter 5). This explains the echo of a fused squadmate, which stays as it is |
+| You carry a **Wing beacon**, and a decoy is a beacon you throw | Two small things and a tower share a word | The tower is a **gate beacon** wherever a card, a goal or Encounters names it, and in the code. Its relic is the gate key |
 | The Hive-ark is an old human capital in the Bloom's flesh | Is it the Starwake? | No, one of the many it took in. Its text stands |
 | The Maelstrom, broken arcs round a black hole | Nobody says who made it | A gate engine still running: a line in Encounters once chapter 1 is done |
 | Rank 10's reward has a part that waits | It is off because "rival pilots" are not built, though they are | Not a switch: nothing in the code reads it, and your pilot has no name to call. Reword it to "Rivals speak of your rank when they meet you", give the radio a few lines for it, then turn it on (PR 2) |
@@ -302,7 +303,7 @@ optional, so old saves load. All of it is a minor version.
 |---|---|---|---|---|
 | 1 | The recordings, the amber light, the chat row, the log, what opens a chapter | medium, 900 lines | new `sim/voyage.js`, `sim/voyagewords.js`, `ui/log.js`; `world.js`, `run.js`, `progress.js`, `render/satellites.js`, `ui/messages.js`, `ui/dock.js` | order; none lost; two a run; dying keeps it; old saves, merge, reset; no other draw shifts |
 | 2 | Rank 10's words | small, 150 | `ranks.js`, `voices/facts.js`, `voices/onair.js`, `voices/rivals.js` | the fact, the lines, how rare; `tests/ranks.test.js` says today that "the rivals wait" |
-| 3 | Chapter 1: its sector, the beacons at the gates, the road on the map, its lines; the cards and the relic row, its relic | medium, 900 | `run.js`, `escort.js`, `world.js`, new `gen/beacon.js`, `render/gate.js`, `render/view.js`, `ui/frontmapmodel.js`, `ui/frontmap.js`, `ui/route.js`, `ui/loadout.js`, `voices/lines.js` | the card's odds; won about as often as an escort, for every side |
+| 3 | Chapter 1: its sector, the beacons at the gates, the road on the map, its lines; the cards and the relic row, its relic | medium, 900 | `run.js`, `escort.js`, `world.js`, new `gen/gatebeacon.js`, `render/gate.js`, `render/view.js`, `ui/frontmapmodel.js`, `ui/frontmap.js`, `ui/route.js`, `ui/loadout.js`, `voices/lines.js` | the card's odds; won about as often as an escort, for every side |
 | 4 | Chapter 2: the living hull and its wound, the drones in wreck fields, its lines and relic | medium, 750 | `defend.js`, `world.js`, `run.js`, `ui/routemodel.js`, `voices/lines.js`, new `render/drones.js` | won about as often as a defend, for every side; drones are never a target |
 | 5 | Chapter 3: the two couriers, the two oldest wrecks, its lines and relic | small, 500 | `intercept.js`, `gen/hulks.js`, `render/wrecks.js`, `world.js`, `run.js`, `ui/routemodel.js`, `voices/lines.js` | one courier is enough; both can be stopped |
 | 6 | Chapter 4: the old guard, the last beacon, the lone ship, its lines and relic | medium, 750 | `parley.js`, `world.js`, `run.js`, `gen/shipplan.js`, `ui/routemodel.js`, `voices/lines.js`, `voices/rivals.js` | he yields and does not die; the lone ship is never a target, nor in the way |
