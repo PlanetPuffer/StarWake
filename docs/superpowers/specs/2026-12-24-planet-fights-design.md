@@ -2,6 +2,11 @@
 
 2026-12-24. Design only: nothing in the game changes with this document. The pictures are real 3D, drawn by the game's own renderer on its own terrain: `docs/mockups/planet-fights/`. Each choice is marked *(Owner)* (said by the owner), *(Proposal)* (mine, open until the owner has seen it), *(Offered; no objection)* (the owner has seen it and said nothing against it, which is not a yes) or *(Ruling)* (follows from an earlier decision or from the code).
 
+## Decided (2026-12-24)
+
+*(Owner)* "I've agreed with all the rest of your designs": built as proposed here. Mini-bosses as hard as drawn, each side its own
+walker, the airfield with 10 to 20 ships in reserve. They stay optional, for extra pay.
+
 ## What was asked
 
 *(Owner)* "Another thing I want to spec, is the additional planets, more planet details, and minibosses on planets. Right now planets just have ground targets like defenses, and air that has the ships. Can we have some kind of mini bosses? As well as ships unique to when you fly into a planet (not only the ones chasing you down?)"
