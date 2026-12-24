@@ -1202,9 +1202,9 @@ function debugDistress() {
   if (!sim.callDistress()) hud.debug(sim.freighters.some((f) => f.alive && f.left !== undefined) ? 'A FREIGHTER IS ALREADY OUT' : 'NO DISTRESS CALL HERE');
 }
 
-/** Debug: a solar flare at once, or why not. */
-function debugFlare() {
-  if (sim.player.alive && !sim.callFlare()) hud.debug('NO FLARE HERE');
+/** Debug: a space event at once, a corona's flare or a comet, or why not. */
+function debugSpaceEvent() {
+  if (sim.player.alive && !sim.callSpaceEvent()) hud.debug('NO SPACE EVENT HERE');
 }
 
 function debugInvincible() {
@@ -1243,7 +1243,7 @@ const DEBUG_COMMANDS = {
   fill: debugFill,
   beacon: debugBeacon,
   distress: debugDistress,
-  flare: debugFlare,
+  spaceEvent: debugSpaceEvent,
   probe: toggleProbe,
 };
 

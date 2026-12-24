@@ -40,7 +40,7 @@ export const DEBUG_ROWS = Object.freeze([
   { tab: true, label: 'Tab+B', keys: { KeyB: ['beacon', {}] }, text: 'Call a beacon wing, spending no beacon (an elite one at its odds)' },
   { tab: true, label: 'Tab+V', keys: { KeyV: ['beacon', { elite: true }] }, text: 'Call an elite beacon wing, spending no beacon' },
   { tab: true, label: 'Tab+G', keys: { KeyG: ['distress'] }, text: 'Bring a distress call now: a freighter and its raid (in a sector, in space)' },
-  { tab: true, label: 'Tab+P', keys: { KeyP: ['flare'] }, text: 'Bring a solar flare now, its course beside you (in a sector, in space)' },
+  { tab: true, label: 'Tab+P', keys: { KeyP: ['spaceEvent'] }, text: 'Bring the space event of this sector now, a solar flare or a comet; with none, a flare in a star corona, a comet anywhere else (in space)' },
   { tab: true, label: 'Tab+L', keys: { KeyL: ['look'] }, text: 'On a city surface, redraw it in the next palette (the view only)' },
   { label: 'P', keys: { KeyP: ['probe'] }, text: 'Frame probe on / off: the worst recent frame, split by part' },
 ]);
