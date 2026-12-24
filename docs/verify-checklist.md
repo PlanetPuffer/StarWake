@@ -1521,3 +1521,10 @@ Chrome; not flown by a person.
 - [ ] Cutting across it with a raider behind you: does it follow, and does it burn?
 - [ ] The hiss: loud enough under the guns and the music, and gone the moment you are out?
 - [ ] Is it worth flying near at all, at 2.5% a second?
+
+## Rank 10's words (story-rank-ten)
+
+Read and tested only, not flown. Needs Grand Marshal (400 standing) with the side flown, and a rival met.
+
+- [ ] Do the rivals' words about your rank read plainly, and not too often (at most twice a run)?
+- [ ] In the dock, rank 10 in the Shop's ladder: "Rivals speak of your rank when they meet you", with nothing coming.
