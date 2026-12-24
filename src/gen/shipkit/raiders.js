@@ -507,7 +507,7 @@ const GUNS = {
   tether: { hegemony: [[0.36, -0.26, -4.85]] },
 };
 /** How strong its engines' glow stands far off, a share of the rest's: less for a narrow ship, or one that burns several small fires. */
-const LIGHT = { strafer: 0.6, sniper: 0.5, minelayer: 0.7, aegis: 0.45, courier: 0.65, reaver: 0.6, tether: 0.8 };
+const LIGHT = { strafer: 0.6, sniper: 0.5, minelayer: 0.7, aegis: 0.52, courier: 0.7, reaver: 0.6, tether: 0.9 };
 const FLAME = { dropship: 5 }; // its engines' drawn size, where a share of its radius does not suit
 
 const DRAW = { dart, strafer, rammer, sniper, minelayer, frigate, gunboat, dropship, ...ODD, ...ODD_PARTS };

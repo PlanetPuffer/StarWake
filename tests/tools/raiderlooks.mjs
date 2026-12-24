@@ -3,11 +3,14 @@
 // (render/raiderlook.js).
 //
 //   node tests/tools/raiderlooks.mjs <out folder> [--before <checkout, or origin's branch or commit>] [--roles dart,gunboat]
-//        [--away 250] [--act 0..1] [--squad]
+//        [--away 250] [--act 0..1] [--squad] [--seen]
 //
 // A picture a role, `<role>.jpg`: a row for each side that builds it, close by, then `--away` off (the game's own 70
 // degrees and pixels, enlarged three times) against black space and against a bright sky; `--before`'s on the left.
 // `--squad`: instead, the first seven that every side builds at once that far off, a picture a side and background. `--act`: their tells at that height.
+// `--seen`: no pictures: how far each stands out at 300 and 600 off, over four ways it may face and every side that builds it, on black space,
+// a nebula and a rock: the light it adds to the picture and the pixels it changes by a twentieth of white or more; and how light its
+// hull is at 300 on black, as half its pixels' CIE L* and the share of them near black (under 10).
 //
 // CHROME names the browser when it is not in the usual place.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -20,7 +23,7 @@ import { checkout } from './checkout.mjs';
 const BUILDERS = { aegis: ['compact'], tether: ['hegemony'], reaver: ['rogue'], tender: ['rogue'] }; // any other: all three
 const ROLES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'gunboat', 'dropship', 'shielder', 'pulsedrone', 'scavenger', 'buzzsaw', 'courier', ...Object.keys(BUILDERS)];
 const NAMES = { compact: 'Compact', hegemony: 'Hegemony', rogue: 'Rogue' };
-const o = { out: null, before: null, roles: ROLES, away: 250, act: 0, squad: false };
+const o = { out: null, before: null, roles: ROLES, away: 250, act: 0, squad: false, seen: false };
 for (let argv = process.argv.slice(2); argv.length;) {
   const a = argv.shift(), value = () => argv.shift() ?? (() => { throw new Error(`${a} needs a value`); })();
   if (a === '--before') o.before = value();
@@ -28,10 +31,11 @@ for (let argv = process.argv.slice(2); argv.length;) {
   else if (a === '--away') o.away = Number(value());
   else if (a === '--act') o.act = Number(value());
   else if (a === '--squad') o.squad = true;
+  else if (a === '--seen') o.seen = true;
   else if (a.startsWith('--') || o.out) throw new Error(`unknown option ${a}`);
   else o.out = resolve(a);
 }
-if (!o.out) throw new Error('usage: node tests/tools/raiderlooks.mjs <out folder> [--before <checkout>] [--roles a,b] [--away n] [--act n] [--squad]');
+if (!o.out && !o.seen) throw new Error('usage: node tests/tools/raiderlooks.mjs <out folder> [--before <checkout>] [--roles a,b] [--away n] [--act n] [--squad], or --seen');
 
 // Bundled in each checkout from its own sources. `draw({ ships, away, sky, w, h })` is a JPEG of `ships` ({ role, side, at, turn }).
 const PAGE = `
@@ -55,8 +59,9 @@ sky.bake(renderer);
 const sun = new THREE.DirectionalLight(0xfff1dd, 2.6);
 sun.position.set(-550, 700, 450);
 scene.add(sky.object, sun, sun.target, new THREE.AmbientLight(0x2a3550, 0.9), new THREE.HemisphereLight(0x3a4a70, 0x120c08, 0.6));
-window.draw = ({ ships, away, act, bright, w, h }) => {
-  const close = !away, stage = new THREE.Group();
+/** \`ships\` as they fly \`away\` off (0: close by), their tells at \`act\`, and the biggest's radius. */
+const stand = ({ ships, away, act }) => {
+  const stage = new THREE.Group();
   let radius = 1;
   for (const { role, side, at = [0, 0, 0], turn = [0, 0, 0] } of ships) {
     const host = new THREE.Group(), sided = SIDE_ROLES.has(role) || ownSide(role) !== null;
@@ -92,6 +97,10 @@ window.draw = ({ ships, away, act, bright, w, h }) => {
       ship.userData.setEngines?.(away ? 1.8 : 1.4);
     }
   }
+  return { stage, radius };
+};
+window.draw = ({ ships, away, act, bright, w, h }) => {
+  const close = !away, { stage, radius } = stand({ ships, away, act });
   scene.add(stage);
   scene.background = new THREE.Color(bright ? 0x7f97a8 : 0x000000);
   sky.object.visible = !bright;
@@ -114,6 +123,44 @@ window.draw = ({ ships, away, act, bright, w, h }) => {
   g.drawImage(renderer.domElement, 0, 0, w, h);
   return c.toDataURL('image/jpeg', 0.95);
 };
+const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(70, 3), new THREE.MeshStandardMaterial({ color: 0x6d655c, roughness: 1, flatShading: true }));
+const WAYS = [[0.1, 2.6, 0.2], [0, 1.4, 0], [0.2, 0.4, -0.3], [-0.3, -2.0, 0.4]], SEEN = 240;
+const lstar = (r, g, b) => { // CIE L* of a screen colour (0 to 255 each)
+  const lin = (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), y = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y;
+};
+/** What a raider adds to the picture \`away\` off \`behind\` it 'space', 'nebula' or 'rock': its light, the pixels it changes, its hull's pixels as L*. */
+window.seen = ({ role, side, away, behind }) => {
+  const g = new OffscreenCanvas(SEEN, SEEN).getContext('2d', { willReadFrequently: true }), out = { light: 0, lit: 0, hull: [] };
+  const read = (back) => { scene.background = new THREE.Color(back); frame.render(renderer, scene, camera); g.drawImage(renderer.domElement, 0, 0); return g.getImageData(0, 0, SEEN, SEEN).data; };
+  sky.object.visible = false;
+  renderer.setPixelRatio(1);
+  renderer.setSize(SEEN, SEEN, false);
+  frame.setSize(SEEN, SEEN);
+  camera.aspect = 1;
+  camera.fov = 2 * Math.atan(SEEN * Math.tan(35 * Math.PI / 180) / 2160) * 180 / Math.PI; // the game's own pixels, two to a point
+  camera.position.set(0, 0, 0);
+  camera.rotation.set(0, 0, 0);
+  camera.updateProjectionMatrix();
+  rock.position.set(0, 0, -away - 90);
+  const back = behind === 'nebula' ? 0x2c3f63 : 0x000000; // a nebula's brightest wash
+  if (behind === 'rock') scene.add(rock);
+  const DIM = 0x46505c, bare = read(back), dim = behind === 'space' ? read(DIM) : null; // under what the bloom spreads
+  for (const turn of WAYS) {
+    const { stage } = stand({ ships: [{ role, side, at: [0, 0, -away], turn }], away, act: 0 });
+    scene.add(stage);
+    const with_ = read(back), over = dim && read(DIM);
+    scene.remove(stage);
+    for (let i = 0; i < bare.length; i += 4) {
+      const d = Math.abs(0.2126 * (with_[i] - bare[i]) + 0.7152 * (with_[i + 1] - bare[i + 1]) + 0.0722 * (with_[i + 2] - bare[i + 2])) / 255;
+      out.light += d / WAYS.length;
+      if (d >= 0.05) out.lit += 1 / WAYS.length;
+      if (over && over[i + 1] - with_[i + 1] < 0.2 * (dim[i + 1] - bare[i + 1])) out.hull.push(lstar(with_[i], with_[i + 1], with_[i + 2])); // the same on black and on grey: hull
+    }
+  }
+  scene.remove(rock);
+  return out;
+};
 `;
 /** `root`'s page, with its kit's builder in reach (a ship's far version is only ever built by and by). */
 async function bundle(root) {
@@ -121,7 +168,7 @@ async function bundle(root) {
   return outputFiles[0].text;
 }
 const W = 1200, GAP = 6, here = resolve(import.meta.dirname, '../..');
-mkdirSync(o.out, { recursive: true });
+if (o.out) mkdirSync(o.out, { recursive: true });
 const base = o.before ? checkout(o.before) : null, browser = await chromium.launch({ executablePath: findChrome(), args: chromeArgs({ gpu: true }) });
 try {
   const open = async (root) => {
@@ -157,7 +204,22 @@ try {
     writeFileSync(join(o.out, file), Buffer.from(url.split(',')[1], 'base64'));
     console.log(`wrote ${join(o.out, file)}`);
   }
-  if (o.squad) {
+  if (o.seen) {
+    for (const role of o.roles) {
+      const sides = BUILDERS[role] ?? Object.keys(NAMES), hulls = pages.map(() => []);
+      for (const behind of ['space', 'nebula', 'rock']) for (const away of [300, 600]) {
+        const sums = [];
+        for (const [i, [, page]] of pages.entries()) {
+          const all = await page.evaluate((list) => list.map((s) => window.seen(s)), sides.map((side) => ({ role, side, away, behind })));
+          sums.push(Object.fromEntries(['light', 'lit'].map((k) => [k, all.reduce((n, s) => n + s[k], 0) / all.length])));
+          if (away === 300 && behind === 'space') hulls[i] = all.flatMap((s) => s.hull).sort((a, b) => a - b);
+        }
+        const last = sums.at(-1);
+        console.log(`${role.padEnd(10)} ${behind.padEnd(6)} ${away}  light ${sums.map((s) => s.light.toFixed(1)).join(' -> ').padEnd(16)} pixels ${sums.map((s) => s.lit.toFixed(0)).join(' -> ').padEnd(16)}${base ? `${(last.light / sums[0].light).toFixed(2)} times the light, ${(last.lit / sums[0].lit).toFixed(2)} the pixels` : ''}`);
+      }
+      console.log(`${role.padEnd(10)} hull at 300: half its pixels over L* ${hulls.map((h) => h[h.length >> 1].toFixed(0)).join(' -> ')}, near black ${hulls.map((h) => `${Math.round((100 * h.filter((v) => v < 10).length) / h.length)}%`).join(' -> ')}`);
+    }
+  } else if (o.squad) {
     const small = o.roles.filter((r) => r !== 'dropship' && !BUILDERS[r]).slice(0, 7);
     for (const side of Object.keys(NAMES)) for (const bright of [false, true]) {
       const ships = small.map((role, i) => ({ role, side, at: [...[[-0.08, 0.07], [0, 0.07], [0.08, 0.07], [-0.055, 0], [0.055, 0], [-0.055, -0.075], [0.055, -0.075]][i].map((v) => v * o.away), -o.away], turn: [[0.1, -0.35, 0.2, 0.15, -0.2, 0.25, -0.15][i], [2.6, -2.3, 2.9, 1.2, 2.3, -2.4, -0.8][i], [0.2, -0.3, 0.1, 0.15, -0.2, 0.25, 0.1][i]] }));
