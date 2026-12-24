@@ -17,12 +17,12 @@ import { FILMS } from './film.js';
 const c = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k);
 /** The Arsenal's: a navy's grey-green gone dull, ochre on its door edges, bone-white warheads. The Ghost's: slate, no colour at all. */
 const PAINTS = {
-  arsenal: { body: c(0x69756e), accent: c(0x96702f), patch: c(0x4b5852), dark: c(0x2b3230), metal: c(0x6f7678), glass: c(0x0a1118), soot: c(0x0b0b0c), fire: c(0xffa35c), lamp: c(0xff9a3a), flesh: c(0xd9d4c6), vein: c(0xffd9a4) },
-  ghost: { body: c(0x4a535f), accent: c(0x717d8c), patch: c(0x3a424d), dark: c(0x232930), metal: c(0x6b7580), glass: c(0x0a1118), soot: c(0x08090b), fire: c(0xe0936a), lamp: c(0xffa060), flesh: c(0xb9bdc4), vein: c(0x8f97cc) },
+  arsenal: { body: c(0x76837b), accent: c(0xa07a38), patch: c(0x59675f), dark: c(0x2b3230), metal: c(0x6f7678), glass: c(0x0a1118), soot: c(0x0b0b0c), fire: c(0xffa35c), lamp: c(0xff9a3a), flesh: c(0xd9d4c6), vein: c(0xffd9a4) },
+  ghost: { body: c(0x606b78), accent: c(0x8f9aa8), patch: c(0x4e5864), dark: c(0x232930), metal: c(0x6b7580), glass: c(0x0a1118), soot: c(0x08090b), fire: c(0xe0936a), lamp: c(0xffa060), flesh: c(0xb9bdc4), vein: c(0x8f97cc) },
 };
 const SHIPS = {
-  'arsenal-a': { paint: 'arsenal', draw: arsenalA, fill: 0.16, window: 0.9, flame: 0xffa35c }, 'arsenal-b': { paint: 'arsenal', draw: arsenalB, fill: 0.16, window: 0.9, flame: 0xffa35c },
-  'ghost-a': { paint: 'ghost', draw: ghostA, fill: 0.36, window: 0.5, flame: 0xe0936a, veiled: true }, 'ghost-b': { paint: 'ghost', draw: ghostB, fill: 0.36, window: 0.5, flame: 0xe0936a, veiled: true },
+  'arsenal-a': { paint: 'arsenal', draw: arsenalA, fill: 0.4, window: 0.9, flame: 0xffa35c }, 'arsenal-b': { paint: 'arsenal', draw: arsenalB, fill: 0.4, window: 0.9, flame: 0xffa35c },
+  'ghost-a': { paint: 'ghost', draw: ghostA, fill: 0.6, window: 0.5, flame: 0xe0936a, veiled: true }, 'ghost-b': { paint: 'ghost', draw: ghostB, fill: 0.6, window: 0.5, flame: 0xe0936a, veiled: true },
 };
 export const UNIT = 8;
 const still = createMoves([]);

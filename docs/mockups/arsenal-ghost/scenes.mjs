@@ -172,3 +172,16 @@ const hit = async (p, save) => {
 export const SCENES = Object.fromEntries([['arsenal-a', 'rose'], ['arsenal-b', 'rose'], ['ghost-a', 'blue'], ['ghost-b', 'blue']].map(([n, sky]) => [`look-${n}`, look(n, sky)]));
 Object.assign(SCENES, { 'fight-arsenal-opening': opening, 'fight-arsenal-wave': wave, 'fight-arsenal-blow': blow, 'fight-arsenal-late': late, 'fight-arsenal-dying': dying });
 Object.assign(SCENES, { 'fight-ghost-open': open_, 'fight-ghost-fading': fading, 'fight-ghost-dark': dark, 'fight-ghost-strike': strike, 'fight-ghost-hit': hit });
+
+/** Both beside today's Dreadnought and your ship, all side on. */
+SCENES['sizes'] = async (p, save) => {
+  await empty(p, { sky: 'rose', bearing: 1.1 });
+  await p.evaluate(() => {
+    const w = warships, { sim } = starwake;
+    w.put('arsenal-a', [0, 96, 0]); w.put('ghost-b', [0, 0, 0]); w.you([60, -92, -128], [60, -92, -400], 20);
+    const b = sim.spawnBoss(w.at([0, -92, 0]), 'dreadnought');
+    b.arrival = 0; for (const q of b.parts) q.arrival = 0;
+    b.flight.quaternion.copy(w.S.turn); b.flight.velocity.set(0, 0, 0); starwake.advance(1 / 60);
+  });
+  save('sizes', await snap(p, { eye: [440, 4, 0], look: [0, 4, 0], fov: 42 }));
+};
