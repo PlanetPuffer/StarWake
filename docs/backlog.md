@@ -2145,7 +2145,9 @@ it), and add new deferred findings here in the PR that defers them.
   (`src/audio/sounds.js`) drops all but the first call, so the rising pings of `breach(link)` do not play. The library
   leaves them out for that reason; add their file when this is fixed.
 
-## The flight deck (hud-deck)
+## Arrows, labels and warnings (hud-warnings)
 
-- With the fullest kit (more than any ship carries today) the comms can meet the deck and its line in windows outside
-  the three required sizes, such as 1280×1024 and 1600×1200.
+- The log still measures itself when a line joins or leaves it (`fit` in `src/ui/hud.js`, as it always has), which makes the
+  browser lay the page out within that one frame. It could go by the measured panels once step 3 redraws the log.
+- The names over ships stay 11 and 12 px on a 2K monitor, where the panels' words grow to 15. If they read small there,
+  scale them, and the widths `src/ui/hud.js` reckons them at (`LABEL_CHAR`), with the window as the panels are.

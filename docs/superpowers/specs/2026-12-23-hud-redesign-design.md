@@ -2,7 +2,7 @@
 
 The owner, 2026-12-23: "Can we also redesign the overall HUD during flight? The right hand corner feels confusing to see and use."
 
-**Status: the owner picked C, 2026-12-23:** "For the HUD, let's try Option C. Keep the other design screenshots on the design doc, in case we revisit it." A and B are kept, with their pictures, under "Not chosen" at the end. Part 1 holds for any of the three; only part 2 is C's own, so going back to A or B replaces part 2 and the first build step. Step 1 is built (see "Built").
+**Status: the owner picked C, 2026-12-23:** "For the HUD, let's try Option C. Keep the other design screenshots on the design doc, in case we revisit it." A and B are kept, with their pictures, under "Not chosen" at the end. Part 1 holds for any of the three; only part 2 is C's own, so going back to A or B replaces part 2 and the first build step. Steps 1 and 2 are built (see "Built").
 Pictures: `docs/mockups/flight-hud/pictures/` (`sheet-today`, `sheet-a`, `sheet-b`, `sheet-c`, and C at other sizes and sides).
 
 ## What is wrong today
@@ -222,3 +222,29 @@ The deck as drawn: `src/ui/deck.js` (DOM) over `src/ui/deckmodel.js` (pure), `te
 - A number pad key shows as N and what it says (`N1`), so four of them stay apart.
 - The lock notice no longer fades out: your kit's notes take its line at once.
 - Not measured: heat (the machine was busy); `npm run gpuframe` was run in its place.
+
+### Step 2, arrows, labels and warnings (`hud-warnings`)
+
+`src/ui/panels.js` holds the panels' boxes and the rules for keeping off them; `tests/hudpanels.test.js` (pure) and
+`tests/hudpanelslayout.test.js` (Chrome: the real HUD over a real fleet battle, 36 ways to look, six window sizes, and no
+measuring over forty steady frames). `npm run shot -- hud-warnings` for pictures. Rulings made in the build:
+
+- **Measuring.** One `ResizeObserver` watches the window and every panel. The browser calls it after its own layout, so
+  a box is read without making it lay anything out, and the next frame's arrows go by it. A line that a counting number
+  widens by up to 4 px is not measured again. The deck's own measuring moved here; `markKeepOuts` and its estimates are gone.
+- **An arrow** comes in along its own line from the centre to 20 px off the panel, so it still points the right way. The
+  raid's arrows use the same rule, then stand apart as before.
+- **A label** goes over or under a panel, whichever is nearer, up to 48 px. Farther than that its mark is behind the panel
+  too, and the label is left off. An edge arrow's label always shows. The warnings count as a panel.
+- **Warnings** are one row in the order `LOCK`, missile or mine, `BROADSIDE`; what holds you (a tractor, a leech) takes the
+  next line, the timed notes the one under. `BROADSIDE` is filled, as in flight at you. They no longer blink, but for a
+  missile's last second, which has a white edge as well; that blink is half as fast as it was.
+- **Words** over the scene are 11 px at least, bold and outlined, by one rule. The blue and red ones wear the lifted
+  shades of the chosen picture (the comms' names had that blue already). A docking or bombing ship's word now hides where
+  a nearer ship's name covers it; its mark stays.
+- **With reduced motion** no mark, blip or warning blinks.
+- **The comms and the deck:** where the fullest deck (57 em) would reach under the left column, which is any window under
+  102 em wide, everything over the radar stands above the deck's line, whatever kit you carry. The radar's key goes where
+  that deck would cover it, in place of the fixed 1100 px.
+- The smallest words in the panels themselves (the cards' chips, the radar's key) are step 3's, with their panels.
+- Not measured: heat (the machine was busy).
