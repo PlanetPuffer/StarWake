@@ -30,11 +30,11 @@ const boss = (stages) => ({ chords: [0, 0, 5, 5, 0, 0, 3, 4], tick: '..x...x...x
  */
 export const SCENES = Object.freeze({
   sector: { stages: [
-    { bpm: 96, layers: { pad: 1, arp: 0.6 } },
+    { bpm: 96, layers: { pad: 0.6, arp: 0.4 } }, // the calm and the open gate as quiet as they have always been
     { bpm: 96, layers: { pad: 1, arp: 0.8, bass: 0.9, kick: 0.8 } },
     { bpm: 96, layers: { pad: 1, arp: 0.9, bass: 1, kick: 1, hat: 0.9 } },
     { bpm: 96, layers: { pad: 1, arp: 1, bass: 1, kick: 1, hat: 1, taiko: 0.45, strings: 0.45 }, drums: 'x.......o..o....x.......o...o.o.' },
-    { bpm: 96, layers: { pad: 1, arp: 1, bass: 1, hat: 1 }, lift: true }, // the arpeggio an octave up
+    { bpm: 96, layers: { pad: 0.7, arp: 0.7, bass: 0.7, hat: 0.7 }, lift: true }, // the arpeggio an octave up
   ] },
   iron: boss([
     [{ drone: 1, taiko: 0.8, bass: 0.6, tune: 1 }, 'X.......x..x....X.......x...x.o.'],

@@ -4,6 +4,7 @@
 import { createAudio } from '../../src/audio/audio.js';
 import { KINDS } from '../../src/audio/arrivals.js';
 import { FOES, HITS } from '../../src/audio/fight.js';
+import { BOSS_SCENES, MOODS, SCENES, SECTOR } from '../../src/audio/score.js';
 import { TUNES } from '../../src/audio/tunes.js';
 import { SOUNDS } from '../../src/audio/sounds.js';
 import { SOUND_OF } from '../../src/audio/weapons.js';
@@ -18,7 +19,7 @@ import { PLAYABLE_SIDES, SIM_SIDES } from '../../src/sim/sides.js';
 import { WING_GUN } from '../../src/sim/wing.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
-const CONTROLS = ['volume', 'resume', 'suspend', 'setHidden', 'setVolume', 'sample', 'playing'];
+const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setVolume', 'sample', 'playing'];
 export const MUSIC_SEED = 7;
 const FPS = 60, PAUSE = 0.8, BURST_TIME = 2;
 
@@ -170,9 +171,35 @@ function yourJump() {
     twice(sector, 'Your jump, dropping out', 'You come out into the next sector', 'dropOut'),
   ];
 }
-const music = () => ENVIRONMENTS.flatMap((env) => [['calm', 'quiet', 'Between waves and on arrival'], ['fight', 'in a fight', 'While a wave or battle is on'], ['lift', 'gate open', 'Once the gate is open']].map(
-  ([intensity, label, when]) => entry('Music', `${named(ENVIRONMENT_NAMES, env, 'environment')}, ${label}`, `${when}, in this kind of sector (each sector varies the tune)`, 21,
-    [[0, 'setMusic', MUSIC_SEED, env], [0, 'setIntensity', intensity]], { music: true, fade: 1.5 })));
+/** The band's stages, as conductor.js asks for them: `[label, when]` by scene. */
+const STAGES = {
+  sector: [['quiet', 'Between waves and on arrival'], ['the first waves', 'In the first third of the waves'], ['a wave', 'In the waves after, and in a mission, a raid or a duel'], ['the last wave', 'In the last wave: low drums come in'], ['gate open', 'Once the gate is open']],
+  boss: [['its first phase', 'From its arrival'], ['its second phase', 'Its second phase: the drums step up'], ['its third phase', 'Its third phase'], ['its last stand', 'It makes its last stand: it comes in on the next beat, a heartbeat under it']],
+  battle: [['the approach', 'The two fleets close'], ['the clash', 'From a minute in: the lines have met'], ['the turning point', 'A capital ship is at half its hull'], ['the kill', 'A capital ship has no hull left: the finishing run']],
+};
+const MOOD_NAMES = { winning: 'you are winning', even: 'even', losing: 'you are losing' };
+/** Every boss's music and every battle's: `[name, when, state]`. */
+const bossMusic = () => SIM_SIDES.flatMap((side) => SCENES[named(BOSS_SCENES, side, 'boss music')].stages.map((_, stage) => {
+  const [label, when] = named(STAGES.boss, stage, 'stage of a boss');
+  return [`Boss, ${named(SIDE_NAMES, side, 'side')}, ${label}`, `A boss of this side. ${when}`, { scene: BOSS_SCENES[side], stage, theirs: side }];
+}));
+const battleMusic = () => SCENES.march.stages.flatMap((_, stage) => Object.keys(MOODS).map((mood) => {
+  const [label, when] = named(STAGES.battle, stage, 'stage of a battle');
+  return [`Fleet battle, ${label}, ${named(MOOD_NAMES, mood, 'mood')}`, `${when}. The winning side’s tune leads`, { scene: 'march', stage, mood, mine: 'compact', theirs: 'hegemony' }];
+}));
+const piece = (name, when, length, state, cues = [], from = 'belt') => entry('Music', name, when, length, [[0, 'setMusic', MUSIC_SEED, from], [0, 'setScene', state], ...cues], { music: true, fade: 1.5 });
+const music = () => [
+  ...ENVIRONMENTS.flatMap((env) => SCENES.sector.stages.map((_, stage) => {
+    const [label, when] = named(STAGES.sector, stage, 'stage of a sector');
+    return piece(`${named(ENVIRONMENT_NAMES, env, 'environment')}, ${label}`, `${when}, in this kind of sector (each sector varies the tune)`, 21, { scene: 'sector', stage }, [], env);
+  })),
+  ...[...bossMusic(), ...battleMusic()].map(([name, when, state]) => piece(name, when, 21, state)),
+  ...SIM_SIDES.map((side) => piece(`You fall to the ${named(SIDE_NAMES, side, 'side')}`, 'You are lost, or a battle is: the winner’s tune alone over one low note', 13, { scene: BOSS_SCENES[side], stage: 0, theirs: side }, [[5, 'endMusic', false, side], [5, 'setScene', null]])),
+  piece('You fall to nobody', 'You are lost with no enemy to blame, or an objective is: one low note, no tune', 13, { scene: 'sector', stage: SECTOR.middle }, [[5, 'endMusic', false, null], [5, 'setScene', null]]),
+  piece('Won', 'A boss, a battle, a last wave or a mission is won: the drums stop and three chords bring it home', 15, { scene: 'iron', stage: 2, theirs: 'hegemony' }, [[5, 'endMusic', true, null], [5, 'setScene', { scene: 'sector', stage: SECTOR.calm }]]),
+  piece('A wave cleared', 'The last of a wave falls: the drums fill to the bar line, and the quiet follows', 9, { scene: 'sector', stage: SECTOR.middle }, [[4, 'drumFill'], [4, 'setScene', { scene: 'sector', stage: SECTOR.calm }]]),
+  piece('Your hull nearly gone', 'Your hull is at a quarter or less in a fight: the music goes under water and your heart beats', 12, { scene: 'sector', stage: SECTOR.middle }, [[4, 'setHurt', true]]),
+];
 
 /** The held sounds of flight. */
 const flying = () => [

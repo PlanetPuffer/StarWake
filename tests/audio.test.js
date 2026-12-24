@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { playHail } from '../src/audio/hail.js';
 import { KINDS } from '../src/audio/arrivals.js';
 import { createAudio } from '../src/audio/audio.js';
+import { SECTOR } from '../src/audio/score.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { SHEET, levelOf } from '../src/audio/sheet.js';
 import { fakeContext, fakeTimer, heardFrom } from './audiokit.js';
@@ -16,7 +17,7 @@ const METHODS = [
   'lockTick', 'lockTone', 'lockWarn', 'paint', 'seeker', 'penetrator', 'swarm', 'setCharge', 'beam', 'setCarbine', 'flak', 'mortar', 'pod', 'mineDrop', 'mineArm', 'emp',
   'scatter', 'rail', 'massdriver', 'cloak', 'uncloak', 'repair', 'overdrive', 'droneLaunch', 'dropship', 'inbound', 'stand', 'snared', 'gateChime', 'arrival', 'departure', 'jumpIn', 'jumpOut', 'dropOut', 'setTunnel', 'heatRoar', 'pickup',
   'broadside', 'broadsideHit', 'section', 'capitalBreaks', 'lost', 'refused', 'buy', 'fit', 'levelUp', 'shipBought', 'rankUp', 'order', 'mend', 'arm',
-  'setMusic', 'setIntensity', 'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'hail',
+  'setMusic', 'setScene', 'setHurt', 'drumFill', 'endMusic', 'finish', 'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'hail',
 ];
 
 function exercise(audio) {
@@ -78,7 +79,11 @@ function exercise(audio) {
     audio.pickup('hull');
     audio.pickup('credits');
     audio.setMusic(3, 'nebula');
-    audio.setIntensity('fight');
+    audio.setScene({ scene: 'iron', stage: 0, theirs: 'hegemony' });
+    audio.setHurt(true);
+    audio.drumFill();
+    audio.endMusic(false, 'rogue');
+    audio.finish();
     audio.setWind(0.6);
     audio.setWind(0);
   });
@@ -141,33 +146,83 @@ test('the music plays every voice it plans, never in the past, on one timer howe
   audio.setMusic(3, 'belt');
   audio.setMusic(4, 'corona');
   assert.equal(timer.timers.length, 1);
-  audio.setIntensity('fight');
+  audio.setScene({ scene: 'sector', stage: SECTOR.middle });
   fake.starts.length = 0;
   playFor(fake, timer, 6);
   assert.ok(fake.starts.length > 40, `only ${fake.starts.length} notes in 6 s of a fight`);
   for (const s of fake.starts) assert.ok(s.t >= s.now - 1e-9, `a note at ${s.t} scheduled at ${s.now}`);
 });
 
-test('when a wave ends the band fades out instead of stopping dead', () => {
-  const fake = fakeContext();
-  const timer = fakeTimer();
-  const audio = live(fake.Ctx, { every: timer.every });
+/** The great drums and heartbeats queued so far. */
+const drums = (fake) => fake.nodes.filter((n) => n.type === 'wave' && n.ends !== undefined).length;
+
+test('a scene asked for with the sound off is there when it is turned on', () => {
+  const fake = fakeContext(), timer = fakeTimer(), audio = createAudio(fake.Ctx, { every: timer.every });
+  audio.resume();
   audio.setMusic(3, 'belt');
-  audio.setIntensity('fight');
-  playFor(fake, timer, 2);
-  fake.targets.length = 0;
-  audio.setIntensity('calm');
-  assert.deepEqual([...fake.targets].sort(), [0, 0, 0, 0.6, 1], 'each layer fades to its calm level');
-  fake.log.length = 0;
-  playFor(fake, timer, 0.6);
-  assert.ok(fake.log.includes('osc:sawtooth'), 'the bass stopped at once instead of fading with its layer');
-  assert.ok(fake.log.includes('noise'), 'the hats stopped at once instead of fading with their layer');
+  audio.setScene({ scene: 'iron', stage: 0, theirs: 'hegemony' });
+  audio.setHurt(true);
+  audio.setVolume(ON);
+  playFor(fake, timer, 3);
+  assert.ok(drums(fake) > 3, 'its great drums, and your heart');
 });
 
-test('the layers start at their calm levels rather than fading down to them', () => {
-  const fake = fakeContext();
-  live(fake.Ctx, { every: fakeTimer().every });
-  assert.equal(fake.targets.length, 0);
+test('no scene, no music', () => {
+  const fake = fakeContext(), timer = fakeTimer(), audio = live(fake.Ctx, { every: timer.every });
+  audio.setMusic(3, 'belt');
+  audio.setScene(null);
+  fake.starts.length = 0; // the engine's, held from the start
+  playFor(fake, timer, 3);
+  assert.equal(fake.starts.length, 0);
+});
+
+test('an ending or a fill asked for with the music at nothing is not kept for when it is turned up', () => {
+  const fake = fakeContext(), timer = fakeTimer(), audio = live(fake.Ctx, { every: timer.every });
+  audio.setMusic(3, 'belt');
+  audio.setVolume({ ...ON, music: 0 });
+  audio.drumFill();
+  audio.endMusic(true, null);
+  audio.setVolume(ON);
+  playFor(fake, timer, 3);
+  assert.equal(drums(fake), 0);
+});
+
+test('a run lost: its ending is heard out on the summary with the sounds of what was gained, and then it sleeps', async () => {
+  const fake = fakeContext(), timer = fakeTimer(), audio = live(fake.Ctx, timer), ctx = fake.clock();
+  audio.setMusic(3, 'belt');
+  audio.setScene({ scene: 'iron', stage: 1, theirs: 'hegemony' });
+  playFor(fake, timer, 2);
+  audio.endMusic(false, 'hegemony');
+  audio.setScene(null);
+  playFor(fake, timer, 2);
+  audio.finish();
+  await heardFrom();
+  assert.equal(ctx.state, 'running');
+  assert.equal(timer.timers.length, 0, 'nothing more is queued');
+  const left = timer.due.at(-1).ms;
+  assert.ok(left > 2000 && left < 6000, `${left} ms`);
+  fake.starts.length = 0;
+  audio.rankUp('compact');
+  assert.ok(fake.starts.length > 0, 'a new rank is heard over it');
+  assert.equal(timer.due.length, 1);
+  timer.pass();
+  await heardFrom();
+  assert.equal(ctx.state, 'suspended');
+});
+
+test('a run ended with nothing left to hear sleeps at once, and so does a pause in the middle of an ending', async () => {
+  for (const ended of [false, true]) {
+    const fake = fakeContext(), timer = fakeTimer(), audio = live(fake.Ctx, timer);
+    audio.setMusic(3, 'belt');
+    audio.setScene({ scene: 'iron', stage: 1, theirs: 'hegemony' });
+    playFor(fake, timer, 2);
+    if (ended) audio.endMusic(false, 'hegemony');
+    playFor(fake, timer, 1);
+    if (ended) audio.suspend();
+    else audio.finish();
+    await heardFrom();
+    assert.equal(fake.clock().state, 'suspended');
+  }
 });
 
 test('every weapon, hit, blast and passage has a sound of its own', () => {

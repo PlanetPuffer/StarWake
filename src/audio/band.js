@@ -14,7 +14,7 @@ const SOON = 0.05; // s from being asked for to the first note, so it is never l
 
 const same = (a, b) => a === b || (Boolean(a && b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k]));
 
-/** The band on `kit`, out to `out`, playing from `score` (score.js, or the sound design's page's own). */
+/** The band on `kit`, out to `out`, playing from `score`. The sound design's page has one of its own, whose further voices are `moreVoices(kit, layer)`. */
 export function createBand(kit, out, score = SCORE) {
   const { ctx, tone, burst, about } = kit;
   const gain = (level, to) => {
@@ -103,6 +103,7 @@ export function createBand(kit, out, score = SCORE) {
         burst(t, 0.03, 0.13 * n.vel, 'bandpass', 5200, 4200, layer.tick, { q: 2 });
       },
       heart(n, t) { heart(n.vel, t, layer.heart); },
+      ...score.moreVoices?.(kit, layer),
     } };
   }
   const desks = [createDesk(), createDesk()];

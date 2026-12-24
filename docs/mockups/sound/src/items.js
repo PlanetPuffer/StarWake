@@ -3,8 +3,9 @@
 import { createRng } from '../../../../src/core/rng.js';
 import { createKit } from '../../../../src/audio/kit.js';
 import { createMix } from '../../../../src/audio/mix.js';
-import { createBand } from './band.js';
-import { SCENES } from './score.js';
+import { createBand } from '../../../../src/audio/band.js';
+import { BOSS_SCENES } from '../../../../src/audio/score.js';
+import * as SCORE from './score.js';
 import { POWERS, PULSE_TAKES, WEAPONS } from './weapons.js';
 import { FOES, HITS, WARNINGS, blast, killed } from './fight.js';
 import { createJumpEar } from '../../../../src/audio/arrivals.js';
@@ -26,7 +27,7 @@ export function createHost(ctx, destination, { rnd = Math.random } = {}) {
     get fresh() {
       if (!fresh) {
         const kit = createKit(ctx, rnd), mix = createMix(ctx, destination);
-        fresh = { kit, mix, band: createBand(kit, mix.bus('music')) };
+        fresh = { kit, mix, band: createBand(kit, mix.bus('music'), SCORE) };
       }
       return fresh;
     },
@@ -41,26 +42,22 @@ const place = (near, side = 0, level = 1) => ({ near, side, level, theirs: true 
 const every = (n, gap, fn) => Array.from({ length: n }, (_, i) => [i * gap, (t) => fn(t, i)]);
 
 // ---- music
-const URGENT = { boss: 3, raid: 3 }; // a last stand and a finisher do not wait for the bar
-const musicRow = (id, name, scene, more = {}) => ({
-  id, name, group: 'music', music: true, stages: SCENES[scene].stages, ...more,
+/** A row of music: its `stages` by name, `at(stage, take)` its scene and stage, and `today(stage, side)` the game's own: a wave's middle where it has none of its own yet. */
+const musicRow = (id, name, stages, at, { today = () => ({ scene: 'sector', stage: 2 }), ...more } = {}) => ({
+  id, name, group: 'music', music: true, stages, ...more,
   build(h, which, o) {
-    const state = () => ({ scene, stage: o.stage ?? 0, take: o.take, mood: o.mood ?? 'even', mine: 'compact', theirs: o.side ?? (scene === 'incursion' ? 'bloom' : 'hegemony'), lead: o.mood === 'winning' ? 'mine' : 'theirs' });
-    if (which === 'now') return { length: Infinity, cues: [[0, (t) => { h.now.call(t, 'setMusic', SEED, o.place ?? 'belt'); h.now.call(t, 'setIntensity', 'fight'); }]], run: (until) => h.now.music(until) };
-    const { band } = h.fresh;
-    let heart = Infinity;
-    band.setPlan(SEED, o.place ?? 'belt');
-    band.set(state());
+    const theirs = () => o.side ?? (id === 'incursion' ? 'bloom' : 'hegemony'), fight = () => ({ mood: o.mood ?? 'even', mine: 'compact', theirs: theirs() });
+    const state = () => ({ ...at(o.stage ?? 0, o.take ?? more.takes?.[0]), ...fight() });
+    if (which === 'now') {
+      return { length: Infinity, run: (until) => h.now.music(until), cues: [[0, (t) => { h.now.call(t, 'setMusic', SEED, o.place ?? 'belt'); h.now.call(t, 'setScene', { ...today(o.stage ?? 0, theirs()), ...fight() }); }]] };
+    }
+    const { band } = h.fresh, tell = () => { band.set(state()); band.hurt(Boolean(o.hurt)); };
     return {
       length: Infinity,
-      cues: [[0, (t) => { band.start(t); band.hurt(Boolean(o.hurt), t); heart = t; }]],
-      run(until, clock) {
-        band.run(until, clock);
-        if (o.hurt) while (heart < until) { if (heart >= clock) band.heart(heart); heart += 1.05; }
-        else if (heart < until) heart = until;
-      },
-      change(t) { band.set(state(), URGENT[scene] === o.stage); band.hurt(Boolean(o.hurt), t); }, // the page's own switches, while it plays
-      end: (t, won) => { band.ending(t, won, o.side ?? 'hegemony'); },
+      cues: [[0, (t) => { tell(); band.start(SEED, o.place ?? 'belt', t); }]],
+      run: band.run,
+      change: tell, // the page's own switches, while it plays
+      end(won) { band.end(won, theirs()); band.set(null); },
     };
   },
 });
@@ -223,14 +220,14 @@ export function battleCues(h, which) {
   });
   return cues.sort((a, b) => a[0] - b[0]);
 }
+/** The music of it: a battle's turning point, and you are winning. */
+export const TURNING = Object.freeze({ scene: 'march', stage: 2, mood: 'winning', mine: 'compact', theirs: 'hegemony' });
 const mixedRow = {
   id: 'mixed', name: 'A fleet battle, everything at once', group: 'mixed',
   build(h, which) {
-    if (which === 'now') return { length: 24.5, cues: [[0, (t) => { h.now.call(t, 'setMusic', SEED, 'belt'); h.now.call(t, 'setIntensity', 'fight'); }], ...battleCues(h, which)], run: (until) => h.now.music(until) };
+    if (which === 'now') return { length: 24.5, cues: [[0, (t) => { h.now.call(t, 'setMusic', SEED, 'belt'); h.now.call(t, 'setScene', TURNING); }], ...battleCues(h, which)], run: (until) => h.now.music(until) };
     const { band } = h.fresh;
-    band.setPlan(SEED, 'belt');
-    band.set({ scene: 'battle', stage: 2, take: 'march', mine: 'compact', theirs: 'hegemony', lead: 'mine' });
-    return { length: 24.5, cues: [[0, (t) => band.start(t)], ...battleCues(h, which)], run: (until, clock) => band.run(until, clock) };
+    return { length: 24.5, run: band.run, cues: [[0, (t) => { band.set(TURNING); band.start(SEED, 'belt', t); }], ...battleCues(h, which)] };
   },
 };
 
@@ -248,14 +245,15 @@ export const GROUPS = [
   { id: 'powers', title: 'Modules and abilities' },
 ];
 
+const afterCalm = (stage) => ({ scene: 'sector', stage: stage + 1 });
 export const ITEMS = [
   mixedRow,
-  musicRow('wave', 'A wave', 'wave'),
-  musicRow('boss', 'A boss', 'boss', { takes: ['iron', 'choir', 'engine'], sides: true }),
-  musicRow('raid', 'A capital raid', 'raid'),
-  musicRow('battle', 'A fleet battle', 'battle', { takes: ['march', 'tide'], moods: true }),
-  musicRow('duel', 'A squadron duel', 'duel'),
-  musicRow('incursion', 'A Bloom incursion', 'incursion'),
+  musicRow('wave', 'A wave', ['First', 'Middle', 'Last'], afterCalm, { today: afterCalm }),
+  musicRow('boss', 'A boss', ['Phase 1', 'Phase 2', 'Phase 3', 'Last stand'], (stage, scene) => ({ scene, stage }), { today: (stage, side) => ({ scene: BOSS_SCENES[side], stage }), takes: ['iron', 'voices', 'machine'], sides: true }),
+  musicRow('raid', 'A capital raid', ['1st section', '2nd section', '3rd section', 'Finisher'], (stage) => ({ scene: 'raid', stage })),
+  musicRow('battle', 'A fleet battle', ['Approach', 'Clash', 'Turning point', 'The kill'], (stage, scene) => ({ scene, stage }), { today: (stage) => ({ scene: 'march', stage }), takes: ['march', 'tide'], moods: true }),
+  musicRow('duel', 'A squadron duel', ['Two sides', 'Last pair'], (stage) => ({ scene: 'duel', stage })),
+  musicRow('incursion', 'A Bloom incursion', ['Quiet', 'Roused'], (stage) => ({ scene: 'incursion', stage })),
   ...Object.entries(WEAPONS).map(([id, w]) => weaponRow(id, w)),
   ...Object.keys(KINDS).map(arrivalRow),
   leaveRow('out-small', 'A ship jumps away', 'ship'),

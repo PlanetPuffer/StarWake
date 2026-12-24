@@ -98,7 +98,7 @@ async function check(page, of) {
       const sides = i.sided && opt.takes && which !== 'now' ? ['compact', 'hegemony', 'bloom', 'rogue'] : [undefined];
       for (const take of takes) for (const stage of stages) for (const side of sides) {
         const options = { ...(take && { take }), ...(stage !== undefined && { stage }), ...(side && { side }) };
-        jobs.push({ id: i.id, group: i.group, which, options, seconds: i.music ? 24 : i.held ? 3 : 0, label: [i.id, which, take, side, stage !== undefined && i.stages[stage]].filter(Boolean).join(' ') });
+        jobs.push({ id: i.id, group: i.group, which, options, seconds: i.seconds ?? (i.music ? 24 : i.held ? 3 : 0), label: [i.id, which, take, side, stage !== undefined && i.stages[stage]].filter(Boolean).join(' ') });
       }
     }
   }
@@ -108,7 +108,7 @@ async function check(page, of) {
     const m = await page.evaluate((j) => measure(j), job);
     results.push({ of, ...job, ...m });
     if (opt.layers && job.group === 'music' && job.which !== 'now') {
-      const names = ['drone', 'pad', 'choir', 'brass', 'tune', 'strings', 'arp', 'bass', 'kick', 'hat', 'taiko', 'tick', 'heart', 'swarm'], parts = [];
+      const names = ['drone', 'pad', 'choir', 'brass', 'tune', 'strings', 'arp', 'bass', 'kick', 'hat', 'taiko', 'tick', 'heart'], parts = [];
       for (const only of names) { const one = await page.evaluate((j) => measure(j), { ...job, only, seconds: 12 }); if (one.loud > -60) parts.push(`${only} ${one.loud.toFixed(0)}`); }
       console.log(`    ${parts.join('  ')}`);
     }
