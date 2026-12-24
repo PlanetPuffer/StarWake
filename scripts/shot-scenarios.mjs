@@ -202,7 +202,7 @@ const TUG_HOME = `(() => {
     sw.advance(1 / 60);
   }
   sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new V(), damage: 1e6, owner: 'player', life: 1, radius: 3 });
-  for (let i = 0; i < 60 * 60; i++) {
+  for (let i = 0; i < 60 * 150; i++) {
     sim.player.flight.position.copy(local([700, 300, 0]));
     sw.advance(1 / 60);
     const tug = cap.crew.find((c) => c.kind === 'tug');

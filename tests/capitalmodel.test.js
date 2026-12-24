@@ -61,7 +61,7 @@ test('improvements: the first on offer, the second and third once a war is won f
     assert.deepEqual([chosen(id, 1).line, chosen(id, 1).then, chosen(id, 1).improve], [second, 'Opens when you win a war for the Hegemony.', { price: 10000, afford: true, locked: true }]);
     assert.deepEqual([chosen(id, 1, won).line, chosen(id, 1, won).then, chosen(id, 1, won).improve], [second, null, { price: 10000, afford: true, locked: false }]);
     assert.deepEqual([chosen(id, 2).line, chosen(id, 2).then, chosen(id, 2).improve], [third, 'Opens when you win a war for the Hegemony.', { price: 10000, afford: true, locked: true }]);
-    assert.deepEqual([chosen(id, 3).line, chosen(id, 3).then, chosen(id, 3).improve], [third, second, null]);
+    assert.deepEqual([chosen(id, 3).line, chosen(id, 3).then, chosen(id, 3).improve], [third, `${first} ${second}`, null]);
   }
   assert.deepEqual([TOUGHER, DECOY_THROWS, FLARE_THROWS], [0.1, 3, 4], 'the tenth, the three and the four they speak of');
   assert.equal(chosen('bays', 0, { credits: 4999 }).improve.afford, false);
