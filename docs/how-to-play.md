@@ -294,7 +294,7 @@ the ship does not come back in that run. The Bloom's Hive-ark heals itself.
 
 Each part can also be improved, three times and for good, from the same tab: 5,000 credits, then 10,000 twice more once you
 have won a war for that side. Bays: ships taken aboard are ready in 4 seconds, not 9; then a further order costs no more than the first,
-and a battle takes a fourth; then you launch at full speed with a full boost gauge. Defences: two shield plates stand out toward the enemy's capital and stop its fire until they break;
+and a battle takes a fourth; then you launch at full speed with a full boost gauge. Defences: two shield plates stand out beside it, in a battle toward the enemy's capital, and stop enemy fire until they break;
 then two gun platforms stand by it and fire on enemies that come near; then it throws flares that blow up missiles on their way in, four times a battle. Engines: its guns, shields, bays and engines have a tenth more hit points in a
 battle; then it throws decoys that draw bombers off, three times a battle; then three small drones crawl over it and mend one broken gun or bay at a time, back
 to half its hull. They can be shot, and are back at the next battle. Your own shots stop on the plates and

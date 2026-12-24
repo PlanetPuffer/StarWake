@@ -1,15 +1,15 @@
 // What a navy's capital puts out round itself, drawn (docs/superpowers/specs/2026-12-23-capital-tab-design.md, §4): shield
 // plates, gun platforms and decoys, each `draw(k)` put into a kit (kit.js) at UNIT world units to one of the kit's. A plate's
 // face is to +X, its length along Z; a platform's deck is up +Y; a decoy flies along -Z, burning behind.
+import { PLATE } from '../../sim/capitalguard.js';
 import { UNIT } from '../cruiserplan.js';
 import { brick, twinGun } from './cruisers.js';
 
 const TAU = Math.PI * 2;
-/** A plate's half height and half length, and a platform's radius (world units). */
-export const PLATE = Object.freeze({ high: 48, long: 80 });
-export const PLATFORM = 34;
+/** A platform's radius (world units). */
+const PLATFORM = 34;
 /** A platform's two twin guns, over its deck and under it. */
-export const PLATFORM_GUNS = Object.freeze([1, -1].map((y) => Object.freeze({ name: y > 0 ? 'gun' : 'gun-under', pos: [0, y * 9, 0], up: [0, y, 0], size: 9.5 })));
+const PLATFORM_GUNS = Object.freeze([1, -1].map((y) => Object.freeze({ name: y > 0 ? 'gun' : 'gun-under', pos: [0, y * 9, 0], up: [0, y, 0], size: 9.5 })));
 
 const H = PLATE.high / UNIT, L = PLATE.long / UNIT, R = PLATFORM / UNIT;
 

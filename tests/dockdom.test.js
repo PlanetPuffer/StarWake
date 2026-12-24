@@ -874,7 +874,7 @@ test('the Capital tab names the ship and its four parts; the chosen one says wha
   assert.deepEqual(all('.cap-part').map((b) => b.querySelectorAll('.cap-levels').length), [1, 1, 1, 1]);
   all('.cap-part')[1].click();
   assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-pressed')), ['false', 'true', 'false', 'false']);
-  assert.equal(told().textContent, 'DefencesIn a battle two shield plates stand out toward the enemy capital and stop its fire until they break.Improve 5,000');
+  assert.equal(told().textContent, 'DefencesTwo shield plates stand out beside it and stop enemy fire until they break.Improve 5,000');
   assert.equal(all('.cap-buy').length, 1);
   all('.cap-part')[3].click();
   assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-describedby')), [null, null, null, told().querySelector('p').id], 'its line is not read out with it');

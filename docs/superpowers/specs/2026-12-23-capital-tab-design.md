@@ -25,8 +25,8 @@ from run to run, not from battle to battle.
 2. **The rival's capital comes back at full strength, with its scars.** It shows the burns of what you broke in this war, but
    its crews have made it fight again. Keeping its damage as you keep yours sounded fair and was not: an average pilot then
    won 83% of battles, against 52% today, far over your 62% (§6). Hurt, your ship costs you little; hurt, theirs hands you the fight.
-3. **Improvements change what you can do**: quicker crews, cheaper work, a ship that is there more often. Only two touch a
-   battle's strength, and both need you to land and pay for a repair. They are held to your limit.
+3. **Improvements change what you can do**: quicker crews, cheaper work, things the ship puts out to defend itself. Those touch a
+   battle's strength, and are held to your limit ("Decided", 7).
 4. **Your limits do not move** (§6 has every figure).
 
 ## What if you switch sides?
@@ -133,7 +133,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 - **The battle costs about the same or more, for less**: one thing, at half its hull. It buys the fight. The tab buys the
   whole part, and has to wait for the run's end.
 - **A repair in a battle can save the tab's price**: if what you repaired still stands at the end, it counts as standing.
-- **What that build changes** *(Proposal)*: nothing it sells. (1) The hull a repaired part comes back with, and the price of
+- **What that build changes** *(Proposal; the defences no longer use it, see "Decided", 7)*: nothing it sells. (1) The hull a repaired part comes back with, and the price of
   the first repair, are read from the battle's options instead of being written in, so this tab can set them. (2) It aims to
   keep its "everything bought, nobody flying" result at **0.20**, not 0.25, and reports the figure: what is left is all that
   Defences' second improvement may use. Your limit stays 0.25.
@@ -150,7 +150,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 | Strong pilot wins | 60 to 80% | 100% | 100% | |
 
 - The strong pilot is over the limit today, before any of this. It is not this spec's to fix, and nothing here adds to it.
-- **Room left** under 0.25: 0.12. A pair of emitters and a patch were worth 0.08 in the fleet war's own measure, which would
+- **Room left** under 0.25 (for the improvements first planned; what is built is measured in "Built, PR 3"): 0.12. A pair of emitters and a patch were worth 0.08 in the fleet war's own measure, which would
   make 0.20 to 0.21. That leaves 0.04 for a part that comes back whole: tight, and **not measured**, as repairs are not
   built. If it does not fit, it comes back at three quarters.
 - **The fourth order adds almost nothing** (+0.005): the wing is full at four. It fills the places of ships you lose.

@@ -7,6 +7,7 @@ import { Group, Vector3 } from 'three';
 import { hullPoint, shipHit, toLocal } from '../src/sim/boss.js';
 import { lanePoint } from '../src/sim/broadside.js';
 import { DECOYS, DECOY_GAP, DECOY_THROWS, DECOY_TIME, OUT_TIME, PLATFORM_HULL } from '../src/sim/capitalguard.js';
+import { arriving } from '../src/sim/hyperspace.js';
 import { createCapitalGuards } from '../src/render/capitalguards.js';
 import { messageFor } from '../src/ui/messages.js';
 import { DT } from './simkit.js';
@@ -35,16 +36,54 @@ test('as built, or with the part broken, nothing is put out; improved, two plate
       [{ levels: {} }, []], [{ levels: { defences: 2, engines: 2 }, broken: ['defences', 'engines'] }, []], [{ levels: { engines: 2 } }, []],
       [{ levels: { defences: 1 } }, ['plate', 'plate']], [{ levels: { defences: 2 } }, ['plate', 'plate', 'platform', 'platform']],
     ]) {
-      const { ours, theirs } = capitalsOf(open(side, over));
+      const sim = open(side, over), { ours, theirs } = capitalsOf(sim);
+      fly(sim, OUT_TIME);
       assert.deepEqual([kinds(ours), kinds(theirs)], [out, []], `${side} ${JSON.stringify(over)}`);
     }
+  }
+});
+
+test('nothing is out while the ships warp in, and all of it is drawn from its hull as it comes out', () => {
+  for (const side of BOTH) {
+    const sim = battleSector({ side, rival: other(side), levels: ALL }), view = createCapitalGuards(new Group());
+    fly(sim, DT);
+    const { ours } = capitalsOf(sim);
+    let seen = 0;
+    assert.ok(arriving(ours));
+    assert.deepEqual(ours.guards, []);
+    for (let i = 0; i < 6 / DT && !seen; i++) {
+      view.beforeStep();
+      fly(sim, DT);
+      seen = ours.guards.length;
+    }
+    assert.equal(seen, 4);
+    for (const g of ours.guards) assert.ok(g.flight.position.distanceTo(ours.flight.position) < ours.radius && !g.solid);
+  }
+});
+
+test("in a real battle the plates stand where the enemy capital's shells cross: together they stop at least a quarter, each its share, while they last", () => {
+  for (const side of BOTH) {
+    const sim = open(side, { levels: { defences: 1 } }), { ours, theirs } = capitalsOf(sim), stopped = new Map();
+    fly(sim, OUT_TIME);
+    const plates = [...of(ours, 'plate')];
+    let landed = 0;
+    while (sim.time < 100) {
+      for (const g of plates) g.hp = 1e9;
+      fly(sim, DT, (e) => {
+        if (e.type !== 'broadsideHit' || e.from !== theirs.id) return;
+        if (e.id === ours.id) landed += e.damage;
+        else stopped.set(e.id, (stopped.get(e.id) ?? 0) + e.damage);
+      });
+    }
+    const each = plates.map((g) => stopped.get(g.id) ?? 0), all = each[0] + each[1] + landed;
+    assert.ok((each[0] + each[1]) / all >= 0.25, `${side}: ${each} of ${all}`);
+    assert.ok(Math.min(...each) / all >= 0.05, `${side}: ${each} of ${all}`);
   }
 });
 
 test('they come out of the hull, solid once there: the plates toward the enemy, all clear of its hull and of the ways to its bays', () => {
   for (const side of BOTH) {
     const sim = open(side), { ours, theirs } = capitalsOf(sim);
-    assert.ok(ours.guards.every((g) => !g.solid), 'not yet');
     fly(sim, OUT_TIME);
     assert.ok(ours.guards.every((g) => g.solid && sim.solidHulls.includes(g)));
     const foe = toLocal(ours, theirs.flight.position, new Vector3()).setZ(0).normalize();
@@ -215,5 +254,18 @@ test('in a squadron sector they are out from the start, a plate off each flank, 
     assert.deepEqual(kinds(cap), ['plate', 'plate', 'platform', 'platform']);
     assert.ok(cap.guards.every((g) => g.solid && sim.solidHulls.includes(g)));
     assert.deepEqual(of(cap, 'plate').map((g) => Math.sign(toLocal(cap, g.flight.position, new Vector3()).x)), [1, -1]);
+    let clear = 0, lost = 0; // of what its cover guns see 200 off, clear of its own hull
+    for (const { pos, up } of sim.home.cover) {
+      const from = hullPoint(cap, pos, new Vector3());
+      for (let i = 0; i < 400; i++) { // even over the sphere
+        const y = 1 - (2 * i + 1) / 400, a = i * 2.399963, way = new Vector3(Math.sqrt(1 - y * y) * Math.cos(a), y, Math.sqrt(1 - y * y) * Math.sin(a));
+        if (way.dot(up) < 0.2) continue;
+        const to = way.applyQuaternion(cap.flight.quaternion).multiplyScalar(200).add(from);
+        if (shipHit(cap, from, to, 0.5, 1) !== null) continue;
+        clear++;
+        lost += cap.guards.some((g) => shipHit(g, from, to, 0.5, 1) !== null);
+      }
+    }
+    assert.ok(clear > 1000 && lost / clear < 0.02, `${side}: its guns lose ${lost} of ${clear}`);
   }
 });

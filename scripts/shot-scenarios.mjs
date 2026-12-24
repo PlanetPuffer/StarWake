@@ -185,7 +185,7 @@ const GUARDS_OUT = `(() => {
   const stand = (kind, pos, yaw, guns) => ({ kind, alive: true, guns, flight: { position: local(pos), quaternion: cap.flight.quaternion.clone().multiply(new Q().setFromAxisAngle(new V(0, 1, 0), yaw)) } });
   const aim = [{ yaw: -0.9 * flank, pitch: 0.2 }, { yaw: -0.7 * flank, pitch: 0.1 }], out = flank > 0 ? 0 : Math.PI;
   cap.guards = [
-    ...[-305, 305].map((z) => stand('plate', [285, 0, z], out)), ...[1, -1].map((s) => stand('platform', [s * 245, 118, 0], 0, aim)),
+    ...[55, -55].map((y) => stand('plate', [285, y, -305], out)), ...[1, -1].map((s) => stand('platform', [s * 245, 118, 0], 0, aim)),
     ...[[430, 60, 60, -1.2], [520, 20, 170, -1.7], [470, 110, 210, -2.1], [560, 65, 100, -1.4]].map(([x, y, z, yaw]) => stand('decoy', [x, y, z], yaw * flank)),
   ];
   return cap.guards.length + ' out';
