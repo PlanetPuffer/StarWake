@@ -282,3 +282,35 @@ A reader told nothing of what the pictures show (a fresh reviewing session, not 
   frame blowing up was read as the ship being hit from outside or blowing up.
 - **Changed after it**: the missiles looked like batteries, so they have long noses; the rocket box looked stuck on, so it sits in a sloping well.
 - **Left**: the flames, the square plates and the lattice inside a hole were called flat. They are the game's own damage effects, used as they are.
+
+# Built
+
+## PR 2: the boss weights (§10)
+
+`src/sim/run.js`: `BOSS_DRAW` (today's eight), `drawBoss` (one number of the stream the plain draw used) and `bossMean`.
+The route's cards, a rank's extra card and a run's first sector draw through it; the difficulty model (`bossSoak`,
+`cost`) and both credit models average by it. `bossPool` still lists every boss a sector knows, weight 0 included.
+
+Measured: 30,000 runs flown to sector 8 by random card picks; the share of the bosses met.
+
+| Boss | Sector 4 before | Sector 4 after | Sector 8 before | Sector 8 after |
+|---|---|---|---|---|
+| Carrier | 24% | 30% | 12% | 20% |
+| Dreadnought | 25% | 32% | 12% | 21% |
+| Leviathan | 23% | 12% | 13% | 7% |
+| Ringfort | 29% | 26% | 13% | 15% |
+| Maelstrom | | | 13% | 8% |
+| Ovarch | | | 13% | 7% |
+| Prism | | | 13% | 8% |
+| Ironmaw | | | 12% | 14% |
+
+The model's boss time, stock and fully upgraded: sector 4, 72 to 74 s and 55 to 57 s; sector 8, 84 to 85 s and 58 to
+60 s.
+
+Rulings:
+- The table of weights is `BOSS_DRAW`, as `BOSS_WEIGHT` is already the pay's (`bosspay.js`).
+- "Never the same one twice running" is the rule as it was: a sector with no boss between two lets one come again.
+- With that rule the heavy bosses are met a little less than their bare weights say, more so where the pool is small.
+  The model averages by the bare weights.
+- The encounters guide's Found line is left as it was; it names no share.
+
