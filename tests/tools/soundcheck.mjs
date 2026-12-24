@@ -1,40 +1,77 @@
-// `node tests/tools/soundcheck.mjs [<id> ...] [--group weapons,dock] [--which now,new,l1,l5] [--takes] [--layers]
-//                                  [--pictures <dir>] [--budget] [--press] [--json <file>]`
+// `node tests/tools/soundcheck.mjs [<id> ...] [--only game|page] [--group weapons,dock] [--which now,new,l1,l5] [--takes] [--layers]
+//                                  [--against <checkout>] [--pictures <dir>] [--budget] [--press] [--live] [--json <file>]`
 //
-// The sounds of docs/mockups/sound/sound.html (the sound design, 2026-12-23) measured, as nobody here can hear them: every
-// row rendered off line in the installed Chrome, headless, and for each its peak (dBFS); its loudness, weighted as BS.1770
-// does (the loudest 100 ms; for music the loudest 3 s); the same as a laptop's speakers have it (nothing under 200 Hz);
+// The game's sounds measured, as nobody here can hear them: those it has (src/audio/sounds.js, the held ones, the band:
+// soundgame.js), then those the sound design proposes (docs/mockups/sound/sound.html, 2026-12-23). Every row is rendered off
+// line in the installed Chrome, headless, and for each its peak (dBFS); its loudness, weighted as BS.1770
+// does (the loudest 100 ms; for music and the held sounds the loudest 3 s); the same as a laptop's speakers have it (nothing under 200 Hz);
 // the mean over the whole; the middle of its spectrum (Hz, by energy); and how long it lasts to 30 dB under its peak.
 // A failure (it exits 1): silence, a peak at or over -0.5 dBFS, a sound that starts or stops dead, DC, a console error, any
-// request. A fault in one of today's own sounds is named on its line and is not a failure.
+// request. On the page, a fault in a sound of now is named on its line and is not a failure: the game's own rows have it.
 //
+// --against <checkout>: the game's sounds beside another checkout's (one with the mix), and how many dB louder each is.
 // --takes: every take and side, not the first alone (music always has every take). --pictures: a sheet of waveforms and spectrograms for
-// each group. --layers: how loud each layer of the band is alone. --budget: the mixed battle's sounds at once, and what a
-// second of it costs the main thread to plan and the audio thread to render; over BUDGET times today's is a failure.
-// --press: the page used live, every button pressed until it is heard, and its keys.
+// each group. --layers: how loud each layer of the band is alone. --budget: the battle's sounds at once, and what a
+// second of it costs the main thread to plan and the audio thread to render, the game's and the proposed one's; over
+// BUDGET times the yardstick (what the battle cost before the mix: render.js) is a failure.
+// --press: the page used live, every button pressed until it is heard, and its keys. --live: the built game's sound
+// through its screens: none made while it is off, and asleep in a menu, on a hidden tab and paused.
 //
 // CHROME names the browser when it is not in the usual place. Build the page first (docs/mockups/sound/build.mjs).
+import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { findChrome } from '../../scripts/shot-lib.mjs';
+import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
+import { builtPage, launch, openPage, setScene, toDock, SCENES } from './gamepage.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = process.argv.slice(2), ids = [], opt = {};
 for (let i = 0; i < args.length; i++) {
   if (!args[i].startsWith('--')) ids.push(args[i]);
-  else if (['--takes', '--budget', '--layers', '--press'].includes(args[i])) opt[args[i].slice(2)] = true;
+  else if (['--takes', '--budget', '--layers', '--press', '--live'].includes(args[i])) opt[args[i].slice(2)] = true;
   else opt[args[i].slice(2)] = args[++i];
 }
-const BUDGET = 3.5; // times what today's battle costs the audio thread (2.4 to 3.0 measured, on a busy machine)
-const problems = [];
-const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
-try {
+const BUDGET = 3.5;
+const LIKE = 2; // dB a sound may be off the one it stands beside (--against)
+const problems = [], results = [];
+if (opt.live) await live();
+else {
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
+  try {
+    if (opt.only !== 'page') await check(await gamePage(browser), 'game');
+    if (opt.only !== 'game' && !opt.against) await check(await designPage(browser), 'page');
+  } finally {
+    await browser.close();
+  }
+  if (opt.json) writeFileSync(opt.json, JSON.stringify(results, null, 1));
+}
+if (problems.length) {
+  console.log(`\n${problems.length} problem(s):\n${problems.map((p) => `  ${p}`).join('\n')}`);
+  process.exitCode = 1;
+} else console.log('\nno problems');
+
+/** A page of `browser` whose errors are problems. */
+async function watched(browser) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`console: ${m.text()}`); });
   page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
   page.on('request', (r) => { if (!r.url().startsWith('file:') && !r.url().startsWith('data:')) problems.push(`request: ${r.url()}`); });
+  return page;
+}
+/** The game's sounds, bundled from this checkout (and from `--against`). */
+async function gamePage(browser) {
+  const audioOf = (at) => JSON.stringify(join(resolve(at), 'src', 'audio', 'audio.js'));
+  const contents = `import { install } from './soundgame.js'; ${opt.against ? `import { createAudio } from ${audioOf(opt.against)};` : 'const createAudio = undefined;'} install(createAudio);`;
+  const { outputFiles } = await build({ stdin: { contents, resolveDir: join(root, 'tests', 'tools') }, bundle: true, format: 'iife', write: false, target: 'es2022', logLevel: 'error', nodePaths: [join(root, 'node_modules')] });
+  const page = await watched(browser);
+  await page.addScriptTag({ content: outputFiles[0].text });
+  await page.evaluate(measurer);
+  return page;
+}
+async function designPage(browser) {
+  const page = await watched(browser);
   await page.addInitScript(() => {
     globalThis.contexts = 0;
     globalThis.AudioContext = class extends AudioContext { constructor(...a) { super(...a); globalThis.contexts++; globalThis.liveContext = this; } };
@@ -51,62 +88,69 @@ try {
   });
   await page.goto(pathToFileURL(join(root, 'docs', 'mockups', 'sound', 'sound.html')).href);
   await page.evaluate(measurer);
+  return page;
+}
 
+/** Every row of `page` measured, and what the options ask for besides; `of` is `game` or `page`. */
+async function check(page, of) {
   const items = await page.evaluate(() => soundPage.items);
   const groups = opt.group?.split(',');
   const wanted = items.filter((i) => (ids.length ? ids.includes(i.id) : !groups || groups.includes(i.group)));
   const jobs = [];
   for (const i of wanted) {
-    const whiches = [...(i.silent ? [] : ['now']), ...(i.levels ? ['l1', 'l5'] : ['new'])].filter((w) => !opt.which || opt.which.split(',').includes(w));
+    const whiches = of === 'game' ? [...(opt.against ? ['before'] : []), 'now'] : [...(i.silent ? [] : ['now']), ...(i.levels ? ['l1', 'l5'] : ['new'])].filter((w) => !opt.which || opt.which.split(',').includes(w));
     for (const which of whiches) {
       const takes = which !== 'now' && i.takes && (opt.takes || i.music) ? i.takes : [i.takes?.[0]];
-      const stages = i.music && which !== 'now' ? i.stages.map((_, s) => s) : [undefined];
+      const stages = i.stages && which !== 'now' ? i.stages.map((_, s) => s) : [undefined];
       const sides = i.sided && opt.takes && which !== 'now' ? ['compact', 'hegemony', 'bloom', 'rogue'] : [undefined];
       for (const take of takes) for (const stage of stages) for (const side of sides) {
         const options = { ...(take && { take }), ...(stage !== undefined && { stage }), ...(side && { side }) };
-        jobs.push({ id: i.id, group: i.group, which, options, seconds: i.music ? 24 : 0, label: [i.id, which, take, side, stage !== undefined && i.stages[stage]].filter(Boolean).join(' ') });
+        jobs.push({ id: i.id, group: i.group, which, options, seconds: i.music ? 24 : i.held ? 3 : 0, label: [i.id, which, take, side, stage !== undefined && i.stages[stage]].filter(Boolean).join(' ') });
       }
     }
   }
-  const results = [];
-  console.log('sound'.padEnd(44), ' peak   loud laptop  whole  centre  length');
+  console.log(`${of === 'game' ? 'the game' : '\nthe page'}`.padEnd(of === 'game' ? 44 : 45), ' peak   loud laptop  whole  centre  length');
+  let before = null;
   for (const job of jobs) {
     const m = await page.evaluate((j) => measure(j), job);
-    results.push({ ...job, ...m });
+    results.push({ of, ...job, ...m });
     if (opt.layers && job.group === 'music' && job.which !== 'now') {
       const names = ['drone', 'pad', 'choir', 'brass', 'tune', 'strings', 'arp', 'bass', 'kick', 'hat', 'taiko', 'tick', 'heart', 'swarm'], parts = [];
       for (const only of names) { const one = await page.evaluate((j) => measure(j), { ...job, only, seconds: 12 }); if (one.loud > -60) parts.push(`${only} ${one.loud.toFixed(0)}`); }
       console.log(`    ${parts.join('  ')}`);
     }
-    const bad = [m.loud < -55 && 'silent', m.peak > -0.5 && 'near clipping', Math.abs(m.dc) > 0.002 && `DC ${m.dc.toFixed(4)}`, m.start > 0.02 && 'click at start', m.end > 0.004 && 'cut off at its end', m.stops > 0 && `stops dead at ${m.stops.toFixed(2)} s`].filter(Boolean);
-    if (job.which !== 'now') for (const b of bad) problems.push(`${job.label}: ${b}`);
-    console.log(job.label.padEnd(44), m.peak.toFixed(1).padStart(5), m.loud.toFixed(1).padStart(6), m.small.toFixed(1).padStart(6), m.whole.toFixed(1).padStart(6), `${Math.round(m.centre)}`.padStart(6), m.length.toFixed(2).padStart(7), bad.length ? `  ${bad.join(', ')}` : '');
+    const bad = [m.loud < -58 && 'silent', m.peak > -0.5 && 'near clipping', Math.abs(m.dc) > 0.002 && `DC ${m.dc.toFixed(4)}`, m.start > 0.02 && 'click at start', !job.seconds && m.end > 0.004 && 'cut off at its end', m.stops > 0 && `stops dead at ${m.stops.toFixed(2)} s`].filter(Boolean);
+    const louder = of === 'game' && job.which === 'now' && opt.against ? m.loud - before.loud : 0;
+    if (Math.abs(louder) > LIKE) bad.push('not as loud as before');
+    if (of === 'game' ? job.which === 'now' : job.which !== 'now') for (const b of bad) problems.push(`${job.label}: ${b}`);
+    if (job.which === 'before') before = m;
+    console.log(job.label.padEnd(44), m.peak.toFixed(1).padStart(5), m.loud.toFixed(1).padStart(6), m.small.toFixed(1).padStart(6), m.whole.toFixed(1).padStart(6), `${Math.round(m.centre)}`.padStart(6), m.length.toFixed(2).padStart(7), opt.against && job.which === 'now' ? `${louder > 0 ? '+' : ''}${louder.toFixed(1)}`.padStart(6) : '', bad.length ? `  ${bad.join(', ')}` : '');
   }
-  if (opt.json) writeFileSync(opt.json, JSON.stringify(results, null, 1));
   if (opt.pictures) {
     mkdirSync(opt.pictures, { recursive: true });
     for (const group of new Set(jobs.map((j) => j.group))) {
       const data = await page.evaluate((list) => picture(list), jobs.filter((j) => j.group === group));
-      writeFileSync(join(opt.pictures, `${group}.png`), Buffer.from(data, 'base64'));
-      console.log(join(opt.pictures, `${group}.png`));
+      writeFileSync(join(opt.pictures, `${of}-${group}.png`), Buffer.from(data, 'base64'));
+      console.log(join(opt.pictures, `${of}-${group}.png`));
     }
   }
   if (opt.budget) {
-    const kinds = [['now', 'now', {}], ['proposed', 'new', {}], ['proposed, no echo', 'new', { room: false }]], best = {};
+    const kinds = of === 'game' ? [['the battle now', 'battle', 'now'], ...(opt.against ? [['before', 'battle', 'before']] : [])] : [['proposed', 'mixed', 'new']], best = {};
+    let yard = Infinity;
     for (let i = 0; i < 5; i++) { // turn about, so a busy machine is as hard on each; the best of each
-      for (const [label, which, more] of kinds) {
-        const b = await page.evaluate(async ([w, m]) => { const { planMs, renderMs, made, most } = await soundPage.render('mixed', w, {}, 24, m); return { plan: planMs, render: renderMs, made, most }; }, [which, more]);
+      yard = Math.min(yard, await page.evaluate(() => soundPage.yardstick()));
+      for (const [label, ...how] of kinds) {
+        const b = await page.evaluate(async ([id, w]) => { const { planMs, renderMs, made, most } = await soundPage.render(id, w, {}, 24); return { plan: planMs, render: renderMs, made, most }; }, how);
         if (!best[label] || b.render < best[label].render) best[label] = b;
       }
     }
-    const times = best.proposed.render / best.now.render;
-    console.log(`the proposed battle costs the audio thread ${times.toFixed(1)} times today's (at most ${BUDGET})`);
-    if (times > BUDGET) problems.push(`over budget: ${times.toFixed(1)} times today's`);
     for (const [label, b] of Object.entries(best)) {
-      console.log(`${label.padEnd(20)} main thread ${(b.plan / 24).toFixed(1)} ms a second, audio thread ${(b.render / 24).toFixed(1)} ms a second${b.made ? `, ${Math.round(b.made.sources / 24)} sources and ${Math.round(b.made.nodes / 24)} nodes a second, ${b.most} sounds at once at most` : ''}`);
+      const times = b.render / yard;
+      console.log(`${label.padEnd(20)} main thread ${(b.plan / 24).toFixed(1)} ms a second, audio thread ${(b.render / 24).toFixed(1)} ms a second, ${times.toFixed(1)} yardsticks (at most ${BUDGET})${b.made ? `, ${Math.round(b.made.sources / 24)} sources and ${Math.round(b.made.nodes / 24)} nodes a second, ${b.most} sounds at once at most` : ''}`);
+      if (times > BUDGET) problems.push(`${label}: over budget, ${times.toFixed(1)} yardsticks`);
     }
   }
-  if (opt.press) {
+  if (opt.press && of === 'page') {
     const pressed = await page.evaluate(pressAll);
     problems.push(...pressed.wrong);
     console.log(`pressed ${pressed.n} buttons`);
@@ -122,13 +166,75 @@ try {
     await page.keyboard.press('-');
     if ((await now()).volume >= first.volume) problems.push('- does not turn it down');
   }
-} finally {
-  await browser.close();
 }
-if (problems.length) {
-  console.log(`\n${problems.length} problem(s):\n${problems.map((p) => `  ${p}`).join('\n')}`);
-  process.exitCode = 1;
-} else console.log('\nno problems');
+
+/** The built game through its screens, its sound counted: contexts made, whether one runs, and the music timer's ticks. */
+async function live() {
+  const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: [...chromeArgs({ gpu: true }), '--disable-audio-output'] }); // no speaker, whose clock may stand still: a timer's
+  try {
+    const counted = `(() => {
+      window.__sound = { made: [], ticks: 0 };
+      window.AudioContext = class extends AudioContext { constructor(...a) { super(...a); window.__sound.made.push(this); } };
+      const { setInterval } = window;
+      window.setInterval = (fn, ms, ...a) => setInterval(ms === 25 ? () => { window.__sound.ticks++; fn(); } : fn, ms, ...a);
+      window.__hide = (on) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => on }); document.dispatchEvent(new Event('visibilitychange')); };
+    })()`;
+    const tab = await openPage(browser, builtPage(), { size: [1280, 800], ratio: 1, scripts: [counted] });
+    /** What the sound does over the next half second. */
+    const now = async () => {
+      const read = () => tab.evaluate(() => ({ made: __sound.made.length, ticks: __sound.ticks, state: __sound.made.at(-1)?.state ?? 'none', at: __sound.made.at(-1)?.currentTime ?? 0 }));
+      const a = await read();
+      await tab.waitForTimeout(500);
+      const b = await read();
+      return { made: b.made, state: b.state, runs: b.at > a.at, ticks: b.ticks - a.ticks };
+    };
+    const want = async (where, made, runs, ticks) => {
+      const s = await now(), ok = s.made === made && s.runs === runs && (ticks ? s.ticks > 5 : s.ticks === 0);
+      console.log(`${where.padEnd(44)} ${s.made} made, ${s.state}, ${s.runs ? 'running' : 'still'}, ${s.ticks} ticks in half a second${ok ? '' : '   WRONG'}`);
+      if (!ok) problems.push(`${where}: wanted ${made} made, ${runs ? 'running' : 'still'}, ${ticks ? 'ticking' : 'no ticks'}`);
+    };
+    const slide = (name, to) => tab.evaluate(([n, v]) => { const s = document.querySelector(`#volume [name=${n}]`); s.value = v; s.dispatchEvent(new Event('input')); }, [name, to]);
+    await want('sound off, title', 0, false, false);
+    await toDock(tab);
+    await want('sound off, dock', 0, false, false);
+    await launch(tab);
+    await tab.evaluate(() => starwake.loop.setPaused(false));
+    await want('sound off, flying', 0, false, false);
+    await tab.keyboard.press('KeyM');
+    await want('turned on, flying', 1, true, true);
+    await tab.keyboard.press('Escape');
+    await want('paused', 1, false, false);
+    await slide('music', 60);
+    await want('paused, the music slider moved', 1, true, true);
+    await tab.waitForTimeout(2000);
+    await want('and 2 s on', 1, false, false);
+    await slide('effects', 60);
+    await want('paused, the effects slider moved', 1, true, false);
+    await tab.waitForTimeout(2200);
+    await want('and 2 s on', 1, false, false);
+    await tab.click('#btn-resume');
+    await want('flying again', 1, true, true);
+    await setScene(tab, SCENES.warp);
+    await want('the route', 1, true, true);
+    await tab.evaluate(() => __hide(true));
+    await want('the route, on a hidden tab', 1, false, false);
+    await tab.evaluate(() => __hide(false));
+    await want('and back', 1, true, true);
+    await tab.keyboard.press('KeyM');
+    await want('turned off', 1, false, false);
+    await tab.keyboard.press('KeyM');
+    await want('and on again', 2, true, true);
+    await tab.evaluate(() => { window.dispatchEvent(new Event('pagehide')); });
+    await want('the run over', 2, false, false);
+    await tab.reload();
+    await tab.waitForFunction(() => window.starwake?.sim);
+    await want('loaded with the sound on', 0, false, false);
+    const kept = await tab.evaluate(() => JSON.stringify(starwake.audio.volume));
+    if (kept !== '{"music":0.6,"effects":0.6,"off":false}') problems.push(`the volume was not kept: ${kept}`);
+  } finally {
+    await browser.close();
+  }
+}
 
 /** Runs in the page: every button pressed as a listener would; what went wrong. */
 async function pressAll() {

@@ -204,7 +204,7 @@ radio lines more than jokes; "Keep them deadly".
 | The common enemy fighters, redrawn | "I like the common enemy fighters." Then the odd ones, then bosses and older creatures; pieces can be shot off them | `enemy-looks-design` |
 | The flight HUD | "let's try Option C. Keep the other design screenshots on the design doc, in case we revisit it": the one deck; the frame counter hidden unless debugging | #369 |
 | The hyperspace trap | "I like the hyperspace trap design! Looks good." About one a run; you may leave with its fighters alive | #366 |
-| Space events | "I don't like needing to hide for any aspect … make it damage less overall and make it an area of the sector … so user can avoid … shouldn't it be in the chat/comms?" | #370, being redone |
+| Space events | "I don't like needing to hide for any aspect … make it damage less overall and make it an area of the sector … so user can avoid … shouldn't it be in the chat/comms?" | #370 |
 | The Hive-ark | C, the three prows; "no flickers" as it dies | #371 |
 | The Grafter | As designed; the Starwake has four secondary slots | #360 |
 | The story and the Starwake | "I do like it"; its shape, the heavy: "It looks so good" | #358 |
@@ -225,9 +225,9 @@ The Lodestone, the Scythe and the Longbow (new ships) were offered and not taken
 | `ark-look-build` | The Hive-ark's new look | building |
 | `lighter-battles` | Four savings in the sim's step for big battles, the same fights to the last shot; then a second PR that skips drawing what is out of view | PR 1 in review |
 | `battle-repairs` (#372) | Fleet war build 5, paying for repairs in a battle | approved, merging |
-| `sound-mix` (#368) | Sound PR 1 of 6 | approved, merging |
-| `enemy-looks-design` | Every enemy redrawn, and the rule for pieces shot off | design being finished |
-| `space-events-spec` (#370) | Space events as areas you can see and avoid | design being redone |
+| `ship-kit` | The ship kit and the weapon models (#367, steps 1 and 2) | building |
+| `enemy-looks-design` (#375) | Every enemy redrawn, and the rule for pieces shot off | design done, waits for the owner |
+| `space-events-spec` (#370) | Space events as areas you can see and avoid | redone, waits for the owner |
 
 **To build next**, three to five at once, never two on the same files: the HUD (#369); the ship kit, the weapon models and the
 eight ships (#367's six steps); then on the kit the Grafter's two PRs, the Switchblade and the enemy ships; the capital tab's
@@ -243,12 +243,17 @@ round big blasts (`docs/backlog.md`).
 - *The Switchblade*: boost folds it and the brake opens it; the Prism unlocks it, 2,800 credits; wingmen and rivals do not fly it
   at first.
 - *The odd enemies, the bosses and the creatures, redrawn*: liked or not.
+- *Space events (#370)*: the flare (2.5% of full shield and hull a second inside it) and the comet (free boost in its trail) as drawn, and the ice
+  storm dropped (yes to each).
 - *The story*: beacons and a living hull in place of lamps (yes); strength 2.3 where 1.81 is the most of any ship today (yes); the
   last chapter at rank 10, about 32 runs (yes); story runs move the war in full (yes); the Bloom's Wake renamed Raise (yes).
 - *Your own capital's shells* hurt you in their lanes (as now).
 
 **Merged since the lists below**: #359 (the brood shop), #363 (fleet war build 6: lanes that light before a broadside, wrecks that
-burn and stay), #364 (the smooth jump), #365 (mines that hunt), and the designs #360, #366 and #371.
+burn and stay), #364 (the smooth jump), #365 (mines that hunt), #368 (sound PR 1, the mix), and the designs #360, #366, #367 and #371.
+
+**To watch**: on main after #363 and #365 the average scripted pilot wins 64% of fleet battles with nothing bought (42 to 62% was asked) and
+76% with three repairs. The owner has been told. If battles feel easy in play, tune the battle, not the repairs.
 
 **Not checked by anyone**: nothing merged on 2026-12-23 has been flown by hand or heard; Safari and Firefox; a real 2K or 120 Hz screen.
 
