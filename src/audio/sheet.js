@@ -19,7 +19,7 @@ export const SHEET = Object.freeze({
   mineDrop: 0.9,
   mineArm: 0.9,
   emp: 1,
-  closeCall: 1,
+  closeCall: 1.6,
   boost: 1,
   cloak: 1,
   repair: 1,

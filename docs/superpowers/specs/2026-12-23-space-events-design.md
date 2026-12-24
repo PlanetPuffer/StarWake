@@ -144,3 +144,24 @@ look (`src/render/spaceevents.js`), measuring (`tests/tools/spaceevents.mjs`) an
 3. **The comet.** Tests: the gauge fills in the trail while boosting, and not beside it; its path passes 230 units to one side of you; everyone steers round the head.
 
 PRs 2 and 3 add their scenes to `npm run gpuframe` and keep to §4's budget. The whoosh and the flare's hiss are made with the sound builds' own tools.
+
+## Built
+
+### PR 1: close calls (`close-calls`)
+
+`src/sim/closecall.js` (the rules), `src/render/closeroll.js` (the roll), the whoosh in `src/audio/sounds.js`, tests in
+`tests/closecall.test.js` and `tests/closeroll.test.js`, `tests/tools/closecalls.mjs` to count them. Rulings:
+
+- **One thing** is a whole derelict, landmark, ruin, stand or site however many spheres it has; a capital ship with its
+  guns; a boss with its mounted parts. So a long hulk pays once, not sphere by sphere.
+- **What else is a hulk:** props, landmarks, ruins, ground sites and a boss's orbiting debris, which the sim already
+  treats as rock. A station counts as a capital ship does. The ground, domes, planets and stars count for nothing.
+- **Your own wing is no close call.** Formation flying beside you gave about 40% of the ship passes with three wingmen,
+  for nothing you did. Freighters you pass count. Parked ground units do not.
+- **A pass** is drawing away from the closest approach; it pays 0.35 s later. Something that only appears beside you and
+  leaves does not count, nor does one you shoot before you are past it.
+- **A ship's speed** is how fast you and it move past each other (not only your own flying); a rock's, a hulk's and a
+  capital's is your own speed, 1.3 times your ship's full speed without boost.
+- **A missile** is one that was after you (a mine is not one), watched on after it loses you.
+- **The roll** is 0.045 rad and 0.45 s, about the ray to the crosshair; firing either trigger or reduced motion drops it.
+- **The gauge** flashes as it does for any refill (Slipstream's).
