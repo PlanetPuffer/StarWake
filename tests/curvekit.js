@@ -23,7 +23,7 @@ import { bossParts } from '../src/sim/bossparts.js';
 import { bossStats } from '../src/sim/stages.js';
 import { SQUAD } from '../src/sim/squad.js';
 import { BROOD_HEED, BROOD_SHY, BROOD_VOLLEY, STAGE_FIRE, broodWave } from '../src/sim/brood.js';
-import { BOSS_PHASES } from '../src/sim/boss.js';
+import { BOSS_PHASES, bossForm } from '../src/sim/boss.js';
 import { FREE, SEAL_TIME } from '../src/sim/staying.js';
 import { SPRAY_BURN_KIND, createPrimary, followOn, primaryShot, taperAt } from '../src/sim/guns.js';
 import { kindOf, multiplier, sporeKind } from '../src/sim/matchups.js';
@@ -1524,7 +1524,7 @@ export function bossSoak(s, { kind = STOCK.kind, looks = 6 } = {}) {
     const { class: cls, hull, shield, knee, free = FREE, parts: staged = {} } = bossStats(role, s), phases = BOSS_PHASES[role].slice(1), mul = layerMul(kind, cls);
     const broken = phases.find((p) => p.shatters)?.at ?? 0; // its shards take the rest of its hull, and never harden
     let parts = 0;
-    for (let look = 1; look <= looks; look++) parts += bossParts(planShip(createRng(look), role), look).reduce((n, p) => n + soak(p.role, 1, kind, null, null, null, 1, staged[p.role]?.hull), 0) / looks;
+    for (let look = 1; look <= looks; look++) parts += bossParts(planShip(createRng(look), role, null, null, 1, bossForm(role, s)?.fit), look).reduce((n, p) => n + soak(p.role, 1, kind, null, null, null, 1, staged[p.role]?.hull), 0) / looks;
     const whole = shield / layerMul(kind, 'shield') + hull / mul, hard = ((1 - broken) * hull) / mul;
     return { role, work: whole + parts, soft: whole + parts - hard, hull, share: 1 - broken, mul, knee, free, seals: phases.filter((p) => !p.shatters).length };
   });
