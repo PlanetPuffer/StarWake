@@ -90,7 +90,7 @@ export const BEAM_LOOKS = {
   enemy: { core: new THREE.Color(2.2, 1.3, 1.1), glow: new THREE.Color(1.4, 0.15, 0.1), flare: new THREE.Color(2.2, 0.6, 0.4) },
   wing: { core: ALLY.clone().lerp(new THREE.Color(1, 1, 1), 0.5).multiplyScalar(2.2), glow: ALLY.clone().multiplyScalar(1.4), flare: ALLY.clone().multiplyScalar(2.2) },
 };
-BEAM_LOOKS.stolen = { core: new THREE.Color(1.5, 2.1, 1.1), glow: new THREE.Color(0.35, 1.2, 0.2), flare: new THREE.Color(0.6, 1.5, 0.4) }; // a Grafter's stolen Lance: its own acid, thin
+BEAM_LOOKS.stolen = { core: new THREE.Color(0.7, 1.2, 0.5), glow: new THREE.Color(0.08, 0.4, 0.05), flare: new THREE.Color(0.4, 1, 0.25) }; // a Grafter's stolen Lance: its own acid, thin
 const THIN_BEAM = 0.25;
 const WARN_RING = new THREE.Color(2.4, 0.45, 0.2); // where a carrier's flak will burst: danger red
 const BURST_RING = new THREE.Color(1.4, 0.8, 0.35);

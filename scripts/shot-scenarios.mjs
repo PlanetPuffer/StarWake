@@ -3389,6 +3389,7 @@ const WEARS = (guns) => `(() => {
   for (const e of sim.enemies) e.alive = false;
   const paints = (window.__paints ??= {}), paint = (side) => paints[side] ??= (() => { const e = sim.spawnEnemy('dart', sim.player.flight.position.clone().setY(5000), undefined, 7, { side }); e.alive = false; return e.palette; })();
   sim.rack.guns = ${JSON.stringify(guns)}.map((g) => g && { kind: g[0], paint: paint(g[1]) });
+  for (const m of sim.rack.mounts) m.cool = 3; // none fires in the first pictures
   starwake.advance(1 / 60);
   return 'wearing ' + sim.rack.guns.map((g) => g?.kind ?? 'none').join(', ');
 })()`;
