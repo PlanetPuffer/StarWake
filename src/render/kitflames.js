@@ -72,7 +72,7 @@ export function flameMesh(geometry, color, radius, base, moves) {
     const held = Math.min(length, steady), up = share(held, FLAME.least, FLAME.top), boost = share(held, FLAME.top, FLAME.boost);
     u.uLong.value = base * length * flameStretch(radius);
     u.uGlow.value = 0.45 + 0.55 * up + 0.25 * boost;
-    u.uBoost.value = boost;
+    u.uBoost.value = share(length, FLAME.top, FLAME.boost); // the flame's shape is its drawn length's
     return 0.35 + 0.65 * up + 0.3 * boost; // how bright the fire down the throat burns
   };
   return mesh;
