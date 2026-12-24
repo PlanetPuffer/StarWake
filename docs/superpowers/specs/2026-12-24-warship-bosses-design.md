@@ -12,20 +12,21 @@ Before that: they should "feel like a proper boss that moves stately", and "Keep
 
 # For the owner
 
-1. **May the 90 seconds come with the sector?** These two are the only bosses of sectors 1 and 2. If a good ship needed 90 s there, a
-   new player's would need three minutes. *My pick: yes.* The same two ships, with more guns fitted the further out you meet them:
-   a good ship takes about 40 s at sectors 1 to 3, about 60 at 4 to 7, and 65 to 100 from sector 8.
+1. **May the 90 seconds come with the sector?** These two are the only bosses of sectors 1 and 2. If a fully upgraded ship needed 90 s
+   there, a new one would need three minutes. *My pick: yes.* Meet the same two ships later and they carry more guns. A fully upgraded
+   ship takes about 40 s at sectors 1 to 3, about 60 at 4 to 7, and 65 to 100 from sector 8.
 2. **One steel for each ship, whoever flies it?** *My pick: yes.* The Carrier is blue-grey, the Dreadnought a warmer grey, and only
    the stripe and the engines are the side's. You then know the ship at a glance, and never take the Carrier for the ivory Meridian.
-3. **May what is left of a stage break away by itself?** When the ship is hurt enough to move to its next stage, the guns or armour you
-   did not finish go with it, and still pay you. *My pick: yes*, so nobody has to hunt the last gun.
+3. **When the ship reaches its next stage, should the guns or armour you missed blow off, and still pay you?** *My pick: yes*, so nobody
+   has to hunt the last gun.
 
-**Two things that are not as the brief had them**
+**Three things to know**
 - **There were no approved new looks for these two to start from.** The enemy looks design leaves both alone, and no branch draws them.
   They are today's two shapes (a flat deck with an island; a long gun with a ship round it) redrawn in that design's language.
-- **"About 90 s" holds from sector 8 only** (question 1). No other boss's band moves. For these two the band
-  of 30 to 60 s for a full kit stays at sectors 1 to 3, becomes 45 to 80 at 4 to 7, and 60 to 110 from 8. A stock ship's most, 90 s at
-  sector 1, holds. Later no test asks; a stock ship at sector 12 took 171 s at the Dreadnought, if it lived.
+- **A fight lasts "about 90 seconds" from sector 8 only** (question 1). No other boss changes. The exact limits are in §10.
+- **How deadly**: at sector 1 a new player's ship now has a fair chance (the test pilot won 5 of 5; today 0 against the Carrier, 2 against
+  the Dreadnought). From sector 4 a ship with no upgrades loses, as it nearly always does today. The Carrier hits harder than today; the
+  Dreadnought hits less each minute, over twice the minutes.
 
 # 1. The two fights in short
 
@@ -34,7 +35,7 @@ deck breaks away; now its bays open in its sides, launching with escorts beside 
 sends its last fighters, and you finish it there.
 
 **The Dreadnought.** It lies side-on and fires its great guns one after another, bow to stern, at where you are going. You turn as they
-settle, come in under them and shoot its armour off in slabs. Then you go over the top, between the gun rows, for the missile racks on
+stop swinging, come in under them and shoot its armour off in slabs. Then you go over the top, between the gun rows, for the missile racks on
 its spine. Last its prow falls open, and the great beam it hid sweeps across you. Its open core is where you hurt it most.
 
 | | Carrier | Dreadnought |
@@ -44,7 +45,7 @@ its spine. Last its prow falls open, and the great beam it hid sweeps across you
 
 # 2. Size
 
-| Long | You | Boss today | Cruiser | **These two** | Capital |
+| Long | You | Boss today | Cruiser (planned) | **These two** | Capital |
 |---|---|---|---|---|---|
 | Units | about 6 | 135 to 160 | 320 to 330 | **420 and 425** | 880 to 900 |
 
@@ -83,7 +84,8 @@ its spine. Last its prow falls open, and the great beam it hid sweeps across you
 | … rolls to bring its guns round | no | slowly | slowly |
 
 A riveted slab is hull: it does not come off and guards nothing. A new player meets every stage of the fight, and fewer things at once.
-The pictures of sectors 1 to 7 show all four slabs, since a riveted one looks the same but for its bolts.
+The loose slabs are the ones nearest the bow, and the guns and bays fitted first are the first in `plan.js`'s lists. The pictures of
+sectors 1 to 7 show all four slabs, since a riveted one looks the same but for its bolts.
 
 # 4. The rule both fights share
 
@@ -102,7 +104,7 @@ The pictures of sectors 1 to 7 show all four slabs, since a riveted one looks th
   belongs between you and the ribs.
 - **A pilot low over its deck or spine is not "in its way"**, so it holds its line under you *(today it would look for a new one every 3 s)*.
 
-Taking the guards first is the quicker way for every kit but the arc gun, whose jumps break guards by themselves (§11).
+Taking the guards first is the quicker way for nearly every full kit; the arc gun's jumps break guards by themselves (§11).
 
 Hardening stays: fire past a point is worth less, and that point (`knee`, and `free`, the part never cut) drops with the form. That is what
 makes the fight longer.
@@ -112,7 +114,7 @@ makes the fight longer.
 | Carrier | 1,300 at 1 to 3, then 1,380 | 0.0115 / 0.0085 | 0.008 / 0.0075 | 0.0044 / 0.0066 | gun 80, 70, 55; bay 130, 160, 120 |
 | Dreadnought | 1,400 | 0.014 / 0.010 | 0.008 / 0.0075 | 0.0044 / 0.0066 | slab and rack 110, 110, 85 |
 
-Bays, slabs and racks carry 40 of shield on top, as today's bays and batteries do. The form goes by `sim.curve`, as a boss's attacks do
+Bays, slabs and racks carry 40 of shield on top, as today's bays and vents do; the great guns (170) and small turrets (70) grow with the sector too. The form goes by `sim.curve`, as a boss's attacks do
 (the sector, where there is one). Encounters shows the third.
 
 # 5. The Carrier
@@ -134,7 +136,7 @@ Bays, slabs and racks carry 40 of shield on top, as today's bays and batteries d
 | A deck gun | One gun fewer over the deck: its corner is open | The house blown off, its ring burning |
 | The fore deck | Launch strikes | It drops away; the bare frames of the bow stand up |
 | A bay | Launch or throw flares from there | Doors twisted, dark inside, fire and smoke aft |
-| All the bays | Launch or throw flares at all, until its last reserve at 30% | Both sides dark |
+| All the bays | Launch or throw flares at all. Its reserve comes at 30%, no longer as the last bay falls | Both sides dark |
 | The bridge's shutters (they drop by themselves at 30%) | Hide its bridge | A bright band of windows |
 
 ## Its attacks
@@ -151,13 +153,15 @@ Damage is before the sector's growth; a bolt is 6. Three figures with bars are f
 | Mines from the keel, sector 4 on | 2, 3 | 3 every 14 s, only if you are under it | The game's mines | A hatch opens, the mines drop with their usual warning | Climb out from under, or shoot them |
 | Last reserve | 3 | At once, then every 6 s, at most 6, the first an elite | Theirs | Belly hatches light | Clear them, or ignore them for the bridge |
 
+The flares still take the missiles and mines you send at that side, as today, while a bay there stands.
 It never rams *(Owner, earlier)*. More guns, each slower, so that a fight twice as long does not hurt twice as much.
 
 **Escorts and fighters** *(Ruling)*: fighters are the holder's, as today. Never more than 6 fly at once, **escorts counted**. The
-escorts keep within 150 of a standing bay and turn on whoever shoots at it. When the last bay goes they join the rest.
+escorts keep within 150 of a standing bay and turn on whoever shoots at it. When the last bay goes they join the rest. They come
+once, as stage 2 begins, are not replaced, pay as their kind does, and are the sector's own strafers or gunboats.
 
 **How it moves** *(Ruling)*: today's course, wider and slower. It passes 600 off (today 470), at up to 40, turning 7° a second (today
-11°). You can sit over its deck: it does not throw you off, its guns do.
+11°): `reach` 600, `round` 70°, `moved` 560, `turn` 24. You can sit over its deck: it does not throw you off, its guns do.
 
 **A run along the deck**, bow to stern, was flown in the trial: 6 to 12 hull at sector 1 flown straight, 2 to 6 weaving; 20 to 30 and 6 to 18 at
 sector 8. The first trial had flares over the deck and lost 50 a run, which is why they now stay off it.
@@ -170,7 +174,7 @@ sector 8. The first trial had flares over the deck and lost 50 a run, which is w
 |---|---|---|---|
 | Guards | The armour slabs on its sides | The missile racks on its spine | None. Weak point: the open core of the beam |
 | You | Turn as the guns settle, then come in under them | Over the top, between the gun rows | Cross its bow, hit the core as it charges |
-| It moves | Lies side-on to you, a side with slabs left toward you, 330 to 580 off | The same, and from sector 4 rolls slowly to bring a gun row up | Turns its bow on you, closes to 420 |
+| It moves | Lies side-on to you, a side with slabs left toward you, 330 to 580 off | The same, and from sector 4 rolls slowly to bring a gun row up | Side-on between beams; turns its bow on you to charge and sweep, and closes to 420 |
 | Changes at the end | The slabs left fall; bare ribs | The racks left burn; the two halves of its prow fall away | It breaks up |
 
 ## What each loss changes
@@ -192,7 +196,8 @@ The one new attack, and the heart of this ship. *(Ruling)*
 3. The guns fire bow to stern, 0.3 s apart, three shells each, at **where you would be if you had flown on as you were**.
 
 It starts one only at a ship it can see, within 650, on that side. Lose it (a cloak, a rock, distance) before the barrels stop and it
-starts again; after that they fire where they were laid.
+starts again; after that they fire where they were laid. The first comes 2 s after it arrives. The shells are 3 round and stray 0.4° (today's bolts 1°),
+so a ship that turned is missed by all of them.
 
 So a pilot who holds the line is hit, and one who changes course is not. The other answers: leave its arc (75° either side of straight
 out: over the top, underneath, off the bow or the stern), or break guns. A side with a gun gone has a hole in its row to fly through.
@@ -212,7 +217,7 @@ out: over the top, underneath, off the bow or the stern), or break guns. A side 
 - **No spot is safe for long**: above and below are out of the great guns' arc, but in the small turrets', and from sector 4 it rolls
   up to 20° at 4° a second toward you.
 
-**How it moves**: up to 38, turning 6° a second (today 10°). No escorts: it needs none, and it keeps the two fights apart.
+**How it moves**: up to 38, turning 6° a second (today 10°): `reach` 580, `round` 70°, `moved` 560, `turn` 26, `swing` 200. No escorts: it needs none, and it keeps the two fights apart.
 
 # 7. How they die
 
@@ -261,8 +266,11 @@ No new buttons, no step list. The Encounters entries are rewritten to match.
 | 8 | 79 to 130 / 63 to 113 | 93 to 179 / 69 to 133 | 58 to 72 |
 | 12 | 84 to 134 / 64 to 114 | 99 to 189 / 71 to 138 | 60 to 75 |
 
-  The model's attrition is the waves' alone, so no curve band moves. A sector without a boss is measured against one with: its share of
-  the time falls (0.23 to 0.20 at sector 8, 0.26 to 0.22 at 12; at most 1.1 is allowed).
+  The model's attrition is the waves' alone, so no curve band moves. The harness also asks that a sector without a boss take
+  at most 1.1 times as long as one with; it takes a fifth as long at sector 8
+  (0.20, today 0.23) and at 12 (0.22, today 0.26).
+- **The limits in `bosstime.test.js`**, for these two alone, a fully upgraded ship: 30 to 60 s at sectors 1 to 3 as now, 45 to 80 at 4 to 7,
+  60 to 110 from 8. A stock ship's most, 90 s at sector 1, holds. No test limits a stock ship later; one took 171 s at sector 12.
 - **A sector with one of them lasts 30 to 50 s longer from 8 on.** That is the point, and only two bosses in eight there.
 
 # 11. Measured
@@ -313,9 +321,9 @@ fight at sector 12, 0.13 at its worst five seconds, where today's prism is 0.13.
 | Close | 6.0 (2.0) | 6.1 (1.2) | 7.4 (2.5) | 7.4 (2.5) |
 | Along the deck | 6.0 (2.2) | 6.0 (1.2) | 7.1 (2.2) | 7.9 (2.7) |
 
-- **Hurt, they cost up to 8.8 (Carrier) and 10.7 (Dreadnought)**, in the same views, when the shader for torn plate runs over all of it. The budget is 12 with the
+- **Hurt, they cost up to 8.8 (Carrier) and 10.7 (Dreadnought)** in the same views, if the shader for torn plate runs over all of it. The budget is 12 with the
   whole fight on top, so *(Ruling)* the build paints wounds only on the piece that is hurt, and may cost at most 3 ms more than today's
-  in any view.
+  in any view. That is a limit to meet, not a measurement.
 - About 57,000 more triangles than today's Carrier at most (the hull, all parts and doors), and as many draws (60 against 65).
 
 **Not in the trial**: escorts, keel mines, the roll, fewer missiles for a lost rack. The weak point is in it as half your fire landing on it.
@@ -327,7 +335,7 @@ Seven PRs in this order; each keeps every test's band. Full tier but 6.
 
 | PR | What | Edits `world.js` |
 |---|---|---|
-| 1 | **Guards by stage**: `boss.js` gives a boss its forms (`BOSS_FORMS`: from which sector, hull, `knee`, `free`, parts) and each part its stage; armour counted after the hardening (`damage.js`), shut parts, what falls at a mark, the model's terms. Used at once by today's two ships | yes |
+| 1 | **Guards by stage**: `boss.js` gives a boss its forms (`BOSS_FORMS`: from which sector, hull, `knee`, `free`, parts) and each part its stage; armour counted after the hardening (`damage.js`), shut parts, what falls at a mark, the model's terms. Used at once by today's two ships, hulls and bands as they are: the Carrier's turrets guard stage 1 and its bays 2, the Dreadnought's batteries 1 and its vents 2. Bosses without stages keep today's armour | yes |
 | 2 | **The Carrier's new hull** at its size, its parts and solids, its course, room to arrive: `findBossSpot` clears 230 round these two and sets them 750 to 1,000 off (today 500 to 750), so the whole ship is in view and off your nose | yes, the spot |
 | 3 | **The Carrier's fight**: strikes off the deck, the bays' launches, the weak point, what it says | yes |
 | 4 | **The Dreadnought's new hull**, parts, solids, course, lying side-on | no |
@@ -335,6 +343,7 @@ Seven PRs in this order; each keeps every test's band. Full tier but 6.
 | 6 | **Breaking**: wounds, slabs, deck and prow as falling pieces, the break-up | a little: it says what fell |
 | 7 | **From sector 4**: escorts, keel mines, the roll | yes, the escorts |
 
+- The bands of these two move in 3 and 5, with each fight; 2 and 4 keep today's fight, retuned to stay in today's band.
 - 1 before all. 2 and 3 can go beside 4, but 3 and 5 not at once.
 - **Files**: `src/gen/warships/` (from the mockup's `carrier.js`, `dreadnought.js`, `parts.js`, `plan.js`), `gen/shipplan.js`,
   `sim/boss.js`, `damage.js`, `ai.js`, `course.js`, `targeting.js` (`SHUT`), `encounterfacts.js`, `ui/hud.js` (it reads `BROADSIDE` off capitals only,
@@ -343,8 +352,9 @@ Seven PRs in this order; each keeps every test's band. Full tier but 6.
 - **`ROLE_STATS.guard` can no longer say who guards**, since a gun guards in stage 1 only: one function, `guardsNow(boss)`, takes its place
   for these two in `world.js`, `hud.js`, `showpilot.js`, `tests/bosskit.js` and `tests/bosstimekit.js`.
 - **New roles**: `deckgun`, `slab`, `rack`, `bridge`, `core`; the great gun and the bay keep `broadside` and `hangar`. Points as today's
-  `turret` for a gun, `hangar` for a bay, `vent` for a slab or rack; the weak points none. Places are `plan.js`'s; the bridge stands at
-  (41, 57, 50), 12 round, and the core at (0, -3, -205), 14 round.
+  `turret` for a gun, `hangar` for a bay, `vent` for a slab or rack; the weak points none. Places are `plan.js`'s (its `tubes` are the racks,
+  its `cheeks` the prow's halves), the great guns' barrels 6 above their rings. The bridge stands at (41, 57, 50), 12 round, the core at
+  (0, -3, -205), 14 round, and the beam leaves at (0, -3, -222).
 - **Of the enemy looks build plan it replaces nothing**: that plan leaves both ships alone, and only that line of it is now out of date.
   Its step 1 (the engine glow's dial) should land before PR 2, or PR 2 brings it.
 - **With other designs**: the cruisers use the same `BROADSIDE` word and break in three the same way; whichever is built first
@@ -358,7 +368,7 @@ Seven PRs in this order; each keeps every test's band. Full tier but 6.
 - `carrierfight` and `dreadnoughtfight`: today's limits on hull lost kept (a pilot who never dodges loses at least 150 and 40 a
   minute, an ace at most 15 and 10), one row a form. The Dreadnought's tests of its beam read stage 3 only, and of its missiles stages 1
   and 2, where each now is. Its ace learns the broadside's stop. New: a pilot who turns at the stop is missed by
-  every shell, and one who holds the line is hit by most; a pilot who weaves down the deck loses at most 12 hull a run at sector 1.
+  every shell, and one who holds the line is hit by most; a pilot who weaves down the deck at sector 1 loses at most 8 hull a run, and less than one who flies it straight.
 - `carrier`, `carrierweapons`, `dreadnought`, `bosscourse`, `bossspot`, `partsfit`, `bossparts`, `bossstaying`, `bosspresence`: rewritten where they
   state today's parts. New: a shut part takes nothing and is never picked; what is left at a mark goes, tears nothing and pays; no more
   than 6 fly, escorts counted; every part's mount is on the drawn hull; solids fit what is drawn within 8 on most shots.

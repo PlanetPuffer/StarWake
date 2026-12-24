@@ -5,7 +5,7 @@
 // and what they land: node tests/tools/fightsectors.mjs carrier --root <out dir> --sectors 1,8 --pilots strafer,ace
 // What it has: both hulls at their new size as solids, their parts by form where plan.js puts them, one kind of guard a
 // phase (the next phase's shut away and untouchable, the last one's gone at the mark), strikes off the deck, the rolling broadside with its warning, the
-// beam in the last phase alone. What it leaves out: the roll, keel charges, escorts, the weak point's extra, every look.
+// beam in the last phase alone. What it leaves out: the roll, keel mines, escorts, every look.
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
