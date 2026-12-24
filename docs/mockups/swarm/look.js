@@ -22,7 +22,7 @@ let gfx = null;
  * A scene: `order` the shapes to fly, `sector`, `shape` 'A' or 'B', `hands` one of HANDS, `cam` one of CAMS (else the
  * game's own chase camera), `launch` the launch ship and the drones coming out of it, `rocks` false for clear space.
  */
-function stage({ order = ['wall'], sector = 5, shape = 'B', hands = 'hold', cam = null, launch = false, seed = 3, bracket = true, quality = 'high', swarmed = true, gun = 'pulse', missiles = ['flak', 'seeker', 'lance'] } = {}) {
+function stage({ order = ['wall'], sector = 5, shape = 'B', hands = 'hold', cam = null, launch = false, seed = 3, bracket = true, guard = false, weak = 0, quality = 'high', swarmed = true, gun = 'pulse', missiles = ['flak', 'seeker', 'lance'] } = {}) {
   const random = createRng(3);
   Math.random = () => random.next(); // the same picture each time
   const canvas = document.querySelector('canvas');
@@ -36,7 +36,7 @@ function stage({ order = ['wall'], sector = 5, shape = 'B', hands = 'hold', cam 
   sim.curve = sector;
   const me = sim.player, f = me.flight;
   me.dmg.hull = me.dmg.hullMax = 1e7;
-  const launcher = launch ? { position: V(-60, 30, -560), quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.05, 0.42, 0.04)) } : null;
+  const launcher = launch ? { position: V(-30, 45, -430), quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -1.02, 0.05)) } : null;
   const mouths = [];
   if (launch) for (let c = 0; c < CELLS.cols; c++) for (let r = 0; r < CELLS.rows; r++) { const at = cellAt(c, r, 1); if (Math.abs(at[2]) < 136) mouths.push(V(...at).applyQuaternion(launcher.quaternion).add(launcher.position)); }
   const views = [], swarm = !swarmed ? null : createSwarm(sim, {
@@ -46,6 +46,8 @@ function stage({ order = ['wall'], sector = 5, shape = 'B', hands = 'hold', cam 
   const view = createView(sim, gfx), mine = swarm && createSwarmView(view.scene, swarm, me, view.effects, { shape, launcher });
   if (mine) views.push(mine);
   const state = { sim, swarm, view, mine, t: 0, launcher, mind: {}, aim: new THREE.Quaternion() };
+  if (guard) for (const c of swarm.commands) c.defended = true;
+  if (weak) for (const c of swarm.commands) { c.ship.dmg.hull *= weak; c.defended = weak < 0.5; }
   if (launch) { // out of their cells in ripples, straight out, then up and over into a cloud
     const out = V(1, 0, 0).applyQuaternion(launcher.quaternion);
     for (let i = 0; i < swarm.N; i++) { swarm.thrown[i] = 0; swarm.wait[i] = 0; const s = 30 + 90 * ((i * 7919) % 100) / 100; swarm.vx[i] = out.x * s; swarm.vy[i] = out.y * s; swarm.vz[i] = out.z * s; }
@@ -56,6 +58,9 @@ function stage({ order = ['wall'], sector = 5, shape = 'B', hands = 'hold', cam 
   state.render = render;
   gfx.render = () => { if (mine) mine.update(state.dt ?? DT); if (cam) CAMS[cam](state, gfx.camera); render(); };
   state.close = () => { gfx.render = render; view.dispose(); };
+
+  /** The rest come back to the command drone nearest you, now. */
+  state.defend = () => { const c = [...swarm.living()].sort((a, b) => a.pos.distanceTo(f.position) - b.pos.distanceTo(f.position))[0]; swarm.begin('defend', c); c.lit = 1.4; };
 
   /** `seconds` on, a frame each 1/60. */
   state.run = (seconds, each = null) => {
@@ -113,8 +118,16 @@ const HANDS = {
   hold: (s) => ({ aim: toward(s, s.swarm.shape === 'cage' || s.swarm.shape === 'guns' ? s.sim.player.flight.position.clone().add(V(0, 0.05, -1)) : s.swarm.bound), throttle: -1 }),
   watch: (s) => ({ aim: toward(s, s.launcher ? s.launcher.position : s.swarm.bound), throttle: -1 }),
   shoot: (s) => { const lit = nearLit(s), p = lit ? lit.pos : s.swarm.bound; return { aim: toward(s, p), throttle: -0.4, fire: s.t > 1 }; },
+  /** Flying on at a steady pace, looking where it goes. */
+  cruise: (s) => ({ aim: s.mind.way ??= V(0.25, 0.05, -1).normalize(), throttle: 0.4 }),
+  /** Aside from the spear as it comes. */
+  dodge: (s) => (s.swarm.act === 'hold' && s.swarm.t > 1.35 ? { aim: s.mind.out ??= toward(s, s.swarm.at).cross(V(0, 1, 0)).normalize().add(V(0, 0.1, 0)).addScaledVector(toward(s, s.swarm.at), 0.4).normalize(), throttle: 1, boost: true } : { aim: toward(s, s.swarm.at), throttle: -0.6 }),
+  /** Out through the side of the cage, guns first. */
+  burst: (s) => (s.swarm.act === 'hold' && s.swarm.t > 2.2 ? { aim: s.mind.out ??= V(0.5, 0.15, -1).normalize(), throttle: 1, boost: s.swarm.t > 3.4, fire: true } : { aim: V(0.5, 0.15, -1).normalize(), throttle: -1 }),
+  /** On one command drone till it is down, then the next. */
+  hunt: (s) => { const live = s.swarm.living(), lit = live.filter((c) => c.lit > 0), c = lit.includes(s.mind.on) ? s.mind.on : (s.mind.on = nearLit(s) ?? live[0]), f = s.sim.player.flight; if (!c) return { throttle: 0 }; const d = c.pos.distanceTo(f.position), lead = c.pos.clone().sub(f.position).addScaledVector(c.vel.clone().sub(f.velocity), d / 420); return { aim: lead.normalize(), throttle: d > 170 ? 1 : -0.6, fire: true }; },
   /** The lance let go into the thick of the wall. */
-  lance: (s) => ({ ...HANDS.bore(s), fire: false, select: 2, secondary: s.swarm.act !== 'hold' || s.swarm.t < 1.4 }),
+  lance: (s) => ({ ...HANDS.bore(s), fire: false, select: 2, secondary: s.t > 0.5 && (s.swarm.act !== 'hold' || s.swarm.t < 1.4) }),
   flak: (s) => ({ ...HANDS.bore(s), select: 0, secondary: s.swarm.act === 'hold' && s.t % 0.8 < 0.4 }),
   bore: (s) => { // guns held on one spot of the wall
     const w = s.swarm; s.mind.x ??= 8; s.mind.y ??= 6;
@@ -127,8 +140,8 @@ const HANDS = {
 const CAMS = {
   /** From behind and beside your ship, looking at the middle of the swarm: both in shot. */
   side: (s, cam) => { const p = s.sim.player.flight.position, to = s.swarm.bound.clone().sub(p).normalize(); cam.position.copy(p).addScaledVector(to, -26).add(V(12, 9, 0)); cam.up.set(0, 1, 0); cam.lookAt(p.clone().addScaledVector(to, 140)); },
-  /** Well outside it all: the whole shape and you in it. */
-  far: (s, cam) => { const p = s.sim.player.flight.position; cam.position.copy(p).add(V(330, 210, 430)); cam.up.set(0, 1, 0); cam.lookAt(p.clone().lerp(s.swarm.bound, 0.5)); },
+  /** Outside the whole shape, you in the middle of it. */
+  out: (s, cam) => { const p = s.sim.player.flight.position; cam.position.copy(p).add(V(60, 95, 215)); cam.up.set(0, 1, 0); cam.lookAt(p); },
 };
 
 /** The machines close up, in the game's light: `list` of { kind: 'drone' | 'command', shape, at, yaw, pitch, lit }, and your ship. */

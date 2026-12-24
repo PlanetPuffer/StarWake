@@ -12,13 +12,13 @@ export const SHAPES = Object.freeze(['wall', 'guns', 'run', 'spear', 'cage', 'de
 
 /** Every number of the fight. Damage is at sector 1's scale, times the sim's `difficulty.damage`. */
 export const SWARM = { // not frozen: fights.mjs tries other numbers
-  drones: [[5, 180], [8, 240], [12, 300]], // how many, by sector, evenly between
-  hull: 12, scale: 1.5, hit: 4.4,          // a drone's hull (times the sector's), its size over the model's, and how near a shot takes it
-  command: { hull: 500, scale: 1.35, radius: 8, knee: 0.043, free: 0.03, cover: 34, few: 3, speed: 125, bareSpeed: 48 }, // a command drone's; with `few` or fewer drones of any wing within `cover` of it, it stands in the open
+  drones: [[5, 180], [8, 225], [12, 270]], // how many, by sector, evenly between
+  hull: 12, scale: 1.5, hit: 5.2,          // a drone's hull (times the sector's), its size over the model's, and how near a shot takes it
+  command: { hull: 610, scale: 1.35, radius: 8, knee: 0.038, free: 0.03, cover: 34, few: 3, speed: 125, bareSpeed: 48 }, // a command drone's; with `few` or fewer drones of any wing within `cover` of it, it stands in the open
   share: 0.7,                              // of the boss bar, the command drones' part; the drones are the rest
-  carry: 0.8, reach: 24, most: 14,         // what a kill has left goes on to the next drone within `reach`, this share of it, at most so many
-  blastCarry: 0.9,
-  jolt: 30, thrown: 1.1,                   // a hit throws the drones this near it off their places, for so long
+  carry: 0.8, reach: 24, most: 9, cell: 0.5,         // what a kill has left goes on to the next drone within `reach`, this share of it, at most so many; and its power cell goes up on that next one, for `cell` of a drone's hull
+  blastCarry: 0.9, blastMost: 22,          // a blast breaks the nearest of those in it, at most so many, and throws the rest
+  jolt: 22, thrown: 1.1,                   // a hit throws the drones this near it off their places, for so long
   form: [2.2, 2.6, 3.1],                   // seconds to change shape with three, two and one command drones left
   ragged: [1.2, 4, 7],                     // how far off its place a drone strays, the same
   lit: 1,                                  // a command drone stays lit so long after a change
@@ -480,7 +480,7 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
     const x = px[i], y = py[i], z = pz[i];
     while (k >= 0 && left > 0.5 && n < S.most) {
       if (hp[k] <= left) {
-        left = (left - hp[k]) * carry;
+        left = (left - hp[k]) * carry + S.cell * S.hull * tough;
         const on = nearestTo(k, S.reach);
         kill(k, n * 0.035, on);
         k = on;
@@ -501,7 +501,8 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
   function blast(p, radius, damage) {
     const hit = [];
     near(p.x, p.y, p.z, radius, (k) => { if (state[k]) { const d = Math.hypot(px[k] - p.x, py[k] - p.y, pz[k] - p.z); if (d < radius) hit.push([k, d]); } });
-    for (const [k, d] of hit) {
+    hit.sort((a, b) => a[1] - b[1]);
+    for (const [k, d] of hit.slice(0, S.blastMost)) {
       const a = damage * (1 - (0.5 * d) / radius);
       if (hp[k] <= a) kill(k, d / 260, -1);
       else hp[k] -= a;
@@ -568,6 +569,10 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
           if (_a.addScaledVector(_b, -t).length() < S.hit + 7) hit.push([i, t]);
         }
         for (const [i, t] of hit) { kill(i, t * 0.25, -1); jolt(px[i], py[i], pz[i], 26, 30); }
+      } else if (e.type === 'burst' && e.by === player.id && e.kind !== 'nova') { // a flak shell or a mine that went off by its own fuse
+        const stats = player.secondaries.find((s) => s.id === e.kind)?.stats;
+        const n = blast(e.pos, e.radius, stats?.damage ?? 30);
+        onEvent({ type: 'boom', x: e.pos.x, y: e.pos.y, z: e.pos.z, n, radius: e.radius });
       } else if (e.type === 'emp' && e.owner !== 'enemy') {
         near(e.pos.x, e.pos.y, e.pos.z, e.radius, (i) => { if (Math.hypot(px[i] - e.pos.x, py[i] - e.pos.y, pz[i] - e.pos.z) < e.radius) thrown[i] = Math.max(thrown[i], 3); });
       }

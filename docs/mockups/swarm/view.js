@@ -11,14 +11,14 @@ const _p = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quatern
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
 /** One material for every machine of it: painted steel, and the parts marked `glow` lit by the instance's `aLight`: its gun's lamp, the order passing through it, its engine and whether it has power. */
-function steel(instanced) {
+function steel(instanced, root = instanced ? 1.2 : 3.4) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.28 });
   m.userData.light = { value: new THREE.Vector4(0, 0, 0.6, 1) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uLight: m.userData.light, uRed: { value: RED }, uPale: { value: PALE }, uFire: { value: FIRE } });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nattribute float glow; ${instanced ? 'attribute vec4 aLight;' : 'uniform vec4 uLight;'} varying float vGlow; varying vec4 vLight;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvGlow = glow; vLight = ${instanced ? 'aLight' : 'uLight'};\nif (glow > 1.5 && glow < 2.5) transformed.z += (transformed.z - ${instanced ? '1.2' : '3.4'}) * (vLight.z * 2.4 - 0.9) * vLight.w;`);
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvGlow = glow; vLight = ${instanced ? 'aLight' : 'uLight'};\nif (glow > 1.5 && glow < 2.5) transformed.z += (transformed.z - ${root.toFixed(1)}) * (vLight.z * 2.4 - 0.9) * vLight.w;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vGlow; varying vec4 vLight; uniform vec3 uRed; uniform vec3 uPale; uniform vec3 uFire;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -28,6 +28,7 @@ function steel(instanced) {
         else if (vGlow > 0.5) totalEmissiveRadiance += (uRed * (0.7 + 1.9 * vLight.x) + uPale * 1.7 * vLight.y) * power;
         else totalEmissiveRadiance += diffuseColor.rgb * (uPale * 0.4 * vLight.y + uRed * 0.08 * vLight.x) * power;`);
   };
+  m.customProgramCacheKey = () => `swarm ${instanced} ${root}`;
   return m;
 }
 
@@ -60,7 +61,7 @@ export function createSwarmView(scene, swarm, player, effects, { shape = 'B', mo
   let ship = null, time = 0;
   if (launcher) {
     ship = new THREE.Group();
-    const hull = new THREE.Mesh(launchShip(), steel(false)), spots = [];
+    const hull = new THREE.Mesh(launchShip(), steel(false, 185)), spots = [];
     for (const side of [1, -1]) for (let c = 0; c < CELLS.cols; c++) for (let r = 0; r < CELLS.rows; r++) { const at = cellAt(c, r, side); if (Math.abs(at[2]) < 140 && Math.min(...[-150, -76, 0, 76, 145].map((z) => Math.abs(at[2] - z + 6))) > 7) spots.push([at, side]); }
     const cells = new THREE.InstancedMesh(cellGeometry(), steel(true), spots.length), l = new Float32Array(spots.length * 4).fill(1);
     cells.geometry.setAttribute('aLight', new THREE.InstancedBufferAttribute(l, 4));
@@ -100,8 +101,9 @@ export function createSwarmView(scene, swarm, player, effects, { shape = 'B', mo
         const e = due[n];
         due.splice(n, 1);
         _p.set(e.x + e.vx * e.delay, e.y + e.vy * e.delay, e.z + e.vz * e.delay);
-        effects.pop(_p, 7);
-        if (n % 2 === 0) effects.explosion(_p, 0.3);
+        effects.pop(_p, 3.2);
+        effects.sparks(_p, true);
+        if (e.by === -1 && n % 3 === 0) effects.explosion(_p, 0.16);
         for (let k = 0; k < 3; k++) throwPiece(_p.x, _p.y, _p.z, e.vx, e.vy, e.vz, 1.3);
       }
       let n = 0;

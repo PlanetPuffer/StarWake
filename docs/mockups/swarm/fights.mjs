@@ -2,6 +2,7 @@
 //   node docs/mockups/swarm/fights.mjs times [--sectors 5,8,12] [--seeds n] [--loadout a,b] [--set '{"command":{"hull":300}}']
 //   node docs/mockups/swarm/fights.mjs taken [--sectors 5,8,12] [--seeds n]     what it lands a minute, shape by shape, on scripted hands
 //   node docs/mockups/swarm/fights.mjs cost  [--drones 180,240,300]             milliseconds a step, beside the prism's fight
+//   node docs/mockups/swarm/fights.mjs same                                    one seed twice: is it the same fight
 // `times` uses the boss tests' own scripted pilot and loadouts (tests/bosstimekit.js), the Swarm standing in for a boss.
 import { Vector3 } from 'three';
 import * as world from '../../../src/sim/world.js';
@@ -31,7 +32,6 @@ export function withSwarm(sim, { seed = 1, order = null } = {}) {
   sim.step = (dt, controls) => {
     step(dt, controls);
     const events = drain();
-    sim.firedN = (sim.firedN ?? 0) + events.filter((e) => e.type === 'shot' && e.owner === 'player').length;
     heard.push(...events);
     if (swarm) { swarm.hear(events); swarm.step(dt); sync(); }
   };
@@ -75,8 +75,7 @@ if (what === 'times') {
     for (const name of names) {
       const times = [], fell = [], taken = [];
       for (seed = 1; seed <= seeds; seed++) {
-        const log = o.log ? { at: 0, watch: (sim, _, t) => { if (t >= log.at) { log.at = t + 1; const s = sim.swarm, tg = s.living().filter((c) => c.lit > 0 && !c.ship.hidden).sort((a, b) => a.pos.distanceTo(sim.player.flight.position) - b.pos.distanceTo(sim.player.flight.position))[0]; const nose = flight.forwardOf(sim.player.flight.quaternion, new Vector3()); console.log('nose', tg ? (57.3 * nose.angleTo(tg.pos.clone().sub(sim.player.flight.position))).toFixed(0) : '-', 'fired', sim.firedN ?? 0, 'v', sim.player.flight.velocity.length().toFixed(0), t.toFixed(0).padStart(4), s.shape.padEnd(7), s.act, 'drones', s.alive, 'hulls', s.commands.map((c) => (100 * c.ship.dmg.hull / c.ship.dmg.hullMax).toFixed(0) + (c.lit > 0 ? '*' : '')).join(' '), 'off', s.commands.map((c) => c.pos.distanceTo(sim.player.flight.position).toFixed(0)).join(' '), 'mine', s.bound.distanceTo(sim.player.flight.position).toFixed(0)); } } } : {};
-        const r = fight('prism', name, { sector, seed, limit: 240, watch: log.watch ?? null }), s = sims.at(-1).swarm;
+        const r = fight('prism', name, { sector, seed, limit: 240 }), s = sims.at(-1).swarm;
         times.push(r.time); fell.push(s.killed); taken.push(r.taken);
         sims = [];
       }
@@ -152,9 +151,38 @@ if (what === 'taken') {
 }
 
 if (what === 'cost') {
-  const { bossFight } = await import('../../../tests/benchkit.js');
-  const { benchHeld } = await import('../../../tests/benchkit.js');
-  void benchHeld;
-  const base = bossFight('prism');
-  console.log('prism fight', base.ms?.toFixed?.(3) ?? base);
+  const { bossFight, benchInTurn } = await import('../../../tests/benchkit.js');
+  /** The same sort of sector as the prism's fight (benchkit.js), the Swarm in its place, `n` drones strong. */
+  const swarmFight = (n) => () => {
+    const sim = world.createSim({ seed: 7, environment: 'belt', bare: {}, raiders: 'rogue' });
+    sim.difficulty = run.difficulty(12); sim.curve = 12; sim.invincible = true;
+    const step = sim.step, swarm = createSwarm(sim, { seed: 7, sector: 12, count: n });
+    sim.step = (dt, c) => { step(dt, c); swarm.step(dt); };
+    sim.benchPilot = (x) => { // guns on the middle of it, and never still
+      const f = x.player.flight, aimDir = swarm.bound.clone().sub(f.position).normalize();
+      for (const c of swarm.commands) c.ship.dmg.hull = c.ship.dmg.hullMax; // it never ends
+      return { aimDir, aimUp: flight.upOf(f.quaternion, new Vector3()), throttle: 0.5, fire: true, modules: [], secondary: false, select: 0 };
+    };
+    for (let i = 0; i < 180; i++) { sim.step(DT, sim.benchPilot(sim)); sim.drainEvents(); }
+    return sim;
+  };
+  const counts = (o.drones ?? '180,240,300').split(',').map(Number), { ms: [base, ...ms] } = benchInTurn([() => bossFight('prism'), ...counts.map(swarmFight)]);
+  console.log(`the prism's fight (the busiest boss's today): ${base.toFixed(3)} ms a step`);
+  counts.forEach((n, i) => console.log(`the Swarm's, ${n} drones: ${ms[i].toFixed(3)} ms a step, ${(ms[i] / base).toFixed(2)} of it`));
+}
+
+if (what === 'same') { // one seed, one fight: every drone's place after 40 s, twice over
+  const flown = (seed) => {
+    const sim = withSwarm(world.createSim({ seed, environment: 'belt', bare: {}, raiders: 'rogue' }), { seed });
+    sim.difficulty = run.difficulty(8); sim.curve = 8; sim.invincible = true;
+    sim.spawnBoss();
+    const s = sim.swarm, f = sim.player.flight;
+    let sum = 0;
+    for (let i = 0; i < 40 / DT; i++) {
+      sim.step(DT, { aimDir: s.bound.clone().sub(f.position).normalize(), aimUp: new Vector3(0, 1, 0), throttle: 0.3, fire: true, modules: [], secondary: false, select: 0 });
+      for (let k = i % 7; k < s.N; k += 7) if (s.state[k]) sum = (sum * 31 + s.px[k] * 1000 + s.py[k] * 100 + s.pz[k]) % 1e12;
+    }
+    return `${sum} · ${s.killed} down · ${s.log.map((l) => l[1]).join(' ')}`;
+  };
+  for (const seed of [1, 2]) { const a = flown(seed), b = flown(seed); console.log(`seed ${seed}: ${a === b ? 'the same fight twice' : 'NOT the same'}: ${a}`); }
 }
