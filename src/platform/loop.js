@@ -4,7 +4,7 @@
 // factor.
 
 const MAX_ELAPSED = 0.25;
-const FIXED_DT = 1 / 60;
+export const FIXED_DT = 1 / 60;
 
 /** Frames a second the game draws, as near as the display divides, unless the player asks for the display's own rate. */
 export const FRAME_RATE = 60;
@@ -108,6 +108,7 @@ export function createLoop({ step, frame, rate }) {
       running = true;
       settle();
     },
+    get paused() { return paused; },
     setPaused(p) {
       paused = p;
       last = 0;

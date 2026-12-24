@@ -95,7 +95,7 @@ const launchRun = (side, sector) => [
 ];
 /** The launch itself, from the dock (see launchRun). */
 const launchFromDock = (sector) => [
-  { call: `(() => { window.__shotReseed(window.__shotSeed); document.querySelector('.dock-launch').click(); starwake.loop.setPaused(true); return 'launched'; })()` },
+  { call: `(() => { window.__shotReseed(window.__shotSeed); document.querySelector('.dock-launch').click(); starwake.loop.setPaused(true); starwake.settleJump(); return 'launched'; })()` },
   ...(sector > 1 ? [{ call: `starwake.jumpToSector(${sector}) || 'FAIL: jumpToSector refused'` }] : []),
   { settle: 1 },
 ];
@@ -2817,6 +2817,45 @@ const FAR_VOLLEY = (sky, quality = 'high') => [
   ...[['a', 3], ['b', 14], ['c', 30], ['d', 50], ['e', 70]].flatMap(([k, frames]) => [GUN_WATCH('meridian', sky, 'far', { frames, pick: 'sim.capitals[0]' }), { shot: `volley-${sky}${quality === 'low' ? '-low' : ''}-${k}` }]),
 ];
 
+/** `n` frames of the game, each its step and its drawing. */
+const FRAMES = (n) => ({ call: `(() => { for (let i = 0; i < ${n}; i++) starwake.advance(1 / 60); return 'ok'; })()` });
+/** A shot at each of the frames `at`, named by `name` and the frame. */
+const JUMP_STRIP = (name, at) => at.flatMap((frame, i) => [FRAMES(frame - (at[i - 1] ?? 0)), { shot: `${name}-${String(frame).padStart(2, '0')}` }]);
+/** The sector's waves skipped until its gate is open, and your ship flown at it from near by, until it is through. */
+const THROUGH_GATE = `(() => {
+  const sw = starwake, sim = sw.sim;
+  for (let i = 0; i < 60 && !sim.gate; i++) { sim.skipWave(); sim.killAllEnemies(); sw.advance(1); }
+  if (!sim.gate) return 'FAIL: no gate';
+  const f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
+  f.position.copy(sim.gate.pos).addScaledVector(sim.gate.normal, 260);
+  f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, sim.gate.pos, new V(0, 1, 0)));
+  f.velocity.set(0, 0, -90).applyQuaternion(f.quaternion);
+  sw.aim.reset(f.quaternion);
+  for (let i = 0; i < 600 && sw.mode === 'playing'; i++) sw.advance(1 / 60);
+  return sw.mode === 'route' ? 'ok' : 'FAIL: not through the gate';
+})()`;
+/** The jump out to a sector whose card `says` (a page test of its lines' texts), at `quality`: a shot at frames along it from the choice. */
+const JUMP_OUT = (name, says, { quality = 'high' } = {}) => [
+  { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` },
+  { call: `(() => {
+    const says = ${says};
+    for (let n = 3; n < 63; n++) {
+      starwake.jumpToSector(n, { planet: false, battle: null, capital: null, lastPlanet: 0 }); // so that any card may be a planet's
+      starwake.advance(1 / 60);
+      starwake.warpToRoute();
+      const at = [...document.querySelectorAll('.route-dest')].findIndex((b) => { b.focus(); return says([...document.querySelectorAll('.route-detail .route-line')].map((li) => li.textContent)); });
+      if (at < 0) continue;
+      window.__card = at;
+      return 'from sector ' + n;
+    }
+    return 'FAIL: no such card in sixty sectors';
+  })()` },
+  FRAMES(100), // until the cards can be chosen
+  { wait: 300 }, // and the mouse has been let go
+  { call: `(() => { document.querySelectorAll('.route-dest')[window.__card].click(); starwake.loop.setPaused(true); return starwake.mode === 'jump' ? 'ok' : 'FAIL: not chosen'; })()` },
+  ...JUMP_STRIP(`${name}-out`, [2, 9, 16, 21, 25, 28, 32, 36, 42, 50, 62, 80]),
+];
+
 /** A Bloom incursion's territory, as a route card holds it. */
 const INCURSION_SPACE = { kind: 'rival', sides: ['bloom'] };
 /**
@@ -4024,6 +4063,23 @@ export const SCENARIOS = {
         ...flyers.flatMap(([who, changes]) => [{ call: ROUTE_INCURSION(s, changes, none) }, { settle: 4 }, { wait: 1500 }, { shot: `${who}-route` }]),
       ];
     },
+  },
+  jump: {
+    describe: 'the jump between sectors frame by frame: the launch from the dock, through a gate into the tunnel, then out to a dark sector, a bright one, a planet, and a bright one on Low (stills: the motion is not in them)',
+    steps: ({ side }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 },
+      { call: `(() => { window.__shotReseed(window.__shotSeed); document.querySelector('.dock-launch').click(); starwake.loop.setPaused(true); return 'ok'; })()` },
+      ...JUMP_STRIP('launch', [2, 9, 16, 21, 25, 29, 32, 36, 42, 50, 62, 80]),
+      ...invincible,
+      { call: THROUGH_GATE },
+      { call: `(() => { document.getElementById('route').style.visibility = 'hidden'; return 'ok'; })()` }, // the cards come later: their fade runs by the clock on the wall
+      ...JUMP_STRIP('gate-in', [1, 5, 10, 15, 19, 23, 27, 34]),
+      { call: `(() => { document.getElementById('route').style.visibility = ''; return 'ok'; })()` },
+      ...JUMP_OUT('dark', `(lines) => lines.includes('WRECK FIELD') && lines.length < 6`),
+      ...JUMP_OUT('bright', `(lines) => lines.includes('STAR CORONA') && lines.length < 6`),
+      ...JUMP_OUT('planet', `(lines) => lines.some((t) => t.startsWith('PLANET'))`),
+      ...JUMP_OUT('low', `(lines) => lines.includes('STAR CORONA') && lines.length < 6`, { quality: 'low' }),
+    ],
   },
   route: {
     describe: "the warp tunnel's route screen: the map with its boss marks, a boss card and a boss-less (final wave) card",

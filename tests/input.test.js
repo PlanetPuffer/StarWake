@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { controlsFromInput, createInput, cursorSteer, AIM_LEASH, STEER_DEAD_ZONE, STEER_FULL, STEER_POWER } from '../src/input/input.js';
+import { controlsFromInput, createInput, cursorSteer, handsOff, AIM_LEASH, STEER_DEAD_ZONE, STEER_FULL, STEER_POWER } from '../src/input/input.js';
 import { defaultBindings, rebind, setBindings } from '../src/input/bindings.js';
 import { createAimFrame } from '../src/input/aimframe.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
@@ -637,4 +637,15 @@ test("a held Tab silences your actions, and a key pressed with it stays silent u
     down(code);
   }
   assert.deepEqual([c().modules, c().ability], [[true, false, false], true], 'pressed afresh');
+});
+
+test('hands off the controls is what is read with nothing held', () => {
+  const ship = shipFacing(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.7)), aim = createAimFrame();
+  aim.reset(ship.flight.quaternion);
+  const { modules, aimDir, aimUp, ...off } = handsOff(ship.flight), read = controlsFromInput(fakeInput(), aim, ship, TUNING_DEFAULTS, DT);
+  assert.ok(aimDir.distanceTo(read.aimDir) < 1e-9 && aimUp.distanceTo(read.aimUp) < 1e-9);
+  assert.deepEqual(modules, []);
+  assert.ok(read.modules.every((on) => !on));
+  for (const [key, value] of Object.entries(off)) assert.equal(read[key], value, key);
+  assert.deepEqual(Object.keys(handsOff(ship.flight)).sort(), Object.keys(read).sort());
 });

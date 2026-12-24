@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createBackdrop } from '../src/render/backdrop.js';
-import { createBakes } from '../src/render/cubebake.js';
+import { createBakes, createCubeBake } from '../src/render/cubebake.js';
 import { createView } from '../src/render/view.js';
 import { seedFor } from '../src/gen/scene.js';
 import { createSim } from '../src/sim/world.js';
@@ -25,6 +25,9 @@ test("the sky fogs with the scene's own fog colour, after the output transform l
   const tone = fs.indexOf('#include <tonemapping_fragment>', main), space = fs.indexOf('#include <colorspace_fragment>', main);
   assert.ok(tone > 0 && space > tone, 'the sky skips the tone mapping and colour space the others get');
   assert.ok(fs.indexOf('fogColor', main) > space, 'the fog is mixed before the output transform, unlike built-in fog');
+  // Every sector has a fog, of no density where it is clear (see view.js): the sky there must be as with none.
+  assert.match(fs, /fogged = fogDensity > 0\.0 \? SKY_FOG : 0\.0;/);
+  assert.equal(fs.slice(main).match(/SKY_FOG/g).length, 1, 'mixed without a look at the density');
 });
 
 /** A renderer that only writes down what is drawn into what, as a cube camera asks it to. */
@@ -54,6 +57,17 @@ test('the nebula is drawn into the six faces of a map, and the sky reads it and 
   map.addEventListener('dispose', () => freed++);
   sky.dispose();
   assert.equal(freed, 1, 'the map outlives its sector');
+});
+
+test("a bake's shader stays compiled when its sector is gone, one of each, so the next sector's bake waits for nothing", () => {
+  const gone = [];
+  for (let sector = 0; sector < 3; sector++) {
+    const renderer = recorder(), bake = createCubeBake(new THREE.SphereGeometry(1), { vertexShader: 'v', fragmentShader: 'only here', uniforms: {} });
+    renderer.render = ({ material }) => material.addEventListener('dispose', () => { if (!gone.includes(sector)) gone.push(sector); });
+    bake.bake(renderer);
+    bake.dispose();
+  }
+  assert.deepEqual(gone, [1, 2]);
 });
 
 test('the sky is drawn after everything solid, at the far plane, so only where nothing covers it', () => {

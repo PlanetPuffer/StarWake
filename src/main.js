@@ -1,19 +1,22 @@
 // Boot: wires the sim, the view, input, sound, HUD, screens, the dock and the
 // tuning panel to the fixed-step loop, and carries a run from sector to sector.
-// The game is in one of nine modes:
+// The game is in one of ten modes:
 //   title   → the start screen over a still of a sector
 //   sides   → a save with no side yet chooses one before the hangar
 //   hangar  → between runs, in the dock: buy, choose the ship and the loadout, launch
 //   playing → the loop runs
 //   aboard  → landed in a bay of your side's capital: the loop runs, the bay panel is open, the cursor free
 //   route   → through a warp gate: the warp tunnel and the route screen's cards (sim frozen, cursor free)
+//   jump    → on the way to a sector, from the route screen or the dock, while it is made (see render/jump.js)
 //   paused  → Esc, losing pointer lock, or leaving the window/tab
 //   tuning  → the tuning panel is open (sim frozen, cursor free)
 //   summary → the run is over and banked; Continue goes to the hangar
 import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
 import { createRenderer } from './render/renderer.js';
-import { createView } from './render/view.js';
+import { buildView, createView } from './render/view.js';
+import { JUMP, createJump } from './render/jump.js';
+import { warmUp } from './render/warmup.js';
 import { burnerRoar } from './render/burners.js';
 import { ROLE_STATS } from './sim/ai.js';
 import { BURST } from './sim/ovarch.js';
@@ -32,11 +35,11 @@ import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, RAIDED, raidCapital } from './sim/capitalraid.js';
 import { bayModel, fetchAboard, hurryAboard, orderAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
-import { createInput, controlsFromInput } from './input/input.js';
+import { createInput, controlsFromInput, handsOff } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
 import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
 import { createAimFrame } from './input/aimframe.js';
-import { FRAME_RATE, IDLE_RATE, createLoop, frameRateOf } from './platform/loop.js';
+import { FIXED_DT, FRAME_RATE, IDLE_RATE, createLoop, frameRateOf } from './platform/loop.js';
 import { createStorage, defaultBacking } from './platform/storage.js';
 import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, writeAll } from './platform/savefmt.js';
 import { sanitizeSave } from './platform/savemerge.js';
@@ -66,6 +69,7 @@ import { createFrameStats, probeText } from './ui/perf.js';
 
 const HEARING_RANGE = 650; // units at which distant shots and explosions fade out
 const ARRIVAL_HEARD = 0.3; // a jump in from hyperspace is heard at least this loud however far (a boss's at full)
+const DROP_HEARD = 0.6; // how loud your own drop out of a jump is, of a boss's
 const SPAWN_AHEAD = 150;
 const RIDER_PREY = 60; // the gunboat Tab+E stages for its rider stands this far beyond it
 const BOSS_AHEAD_DEBUG = 350;
@@ -100,6 +104,8 @@ const audio = createAudio(globalThis.AudioContext, { muted: startsMuted(storage)
 const aim = createAimFrame(); // where the player tells the ship to fly; the camera follows it
 const input = createInput(canvas, { tuning, aim });
 const hud = createHud(document.getElementById('hud'));
+const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const jump = createJump(gfx, { calm: () => lessMotion.matches });
 
 let sim = null;
 let view = null;
@@ -113,6 +119,7 @@ let fps = 60;
 let probe = null; // the frame probe's state while it is on (debug key P)
 let timers = []; // [{ at, fn }]: calls due at a sim time of the current sector
 let passage = null; // sim seconds into a passage through a planet's atmosphere (see ENTRY_TIME), or null
+let pauseOnArrival = false; // a pause asked for during a jump, which has nothing to pause: it holds as the sector is reached
 let domeTaught = false; // the run has shown shieldedText, on your first hit on a shield dome
 
 /** The page mirrors the mode so CSS can hide the flight-only HUD on the other screens. */
@@ -188,14 +195,21 @@ function saveLoadouts() {
   storage.set('loadouts', loadouts);
 }
 
-/** Put `next` on screen in place of the current sim. The tuning object is shared, so panel changes carry over. */
-function show(next) {
-  if (view) view.dispose();
+/**
+ * Put `next` on screen in place of the current sim, in the view made for it (`made`), or one made now. The tuning object
+ * is shared, so panel changes carry over. The last view goes only once the next is there: what both draw with is then
+ * compiled once.
+ */
+function show(next, made = null) {
+  const last = view;
   sim = next;
   timers = [];
   passage = null; // a new sector ends a passage; only the leg swap carries one on (see route)
   aim.reset(sim.player.flight.quaternion);
-  view = createView(sim, gfx);
+  if (made) made.enter();
+  else jump.stop(); // shown at once, whatever was under way
+  view = made ?? createView(sim, gfx);
+  last?.dispose();
   wasBoosting = false;
   audio.setMusic(sim.seed, sim.plan.environment);
 }
@@ -207,16 +221,72 @@ function showBackdrop(seed = randomSeed()) {
 }
 
 /**
- * Build the run's current sector (its leg, in a planet sector) in the run's ship with the run's own loadout of it,
+ * The current sector of `r`, a run (its leg, in a planet sector), in the run's ship with the run's own loadout of it,
  * armed from what you own, carrying what the run carries (see sectorOptions); `biome` replaces the descent planet's
- * (debug). The orbit leg arrives unannounced: its boss warning speaks for it.
+ * (debug).
  */
-function buildSector({ biome } = {}) {
-  const loadout = armedLoadout(progress, run.loadouts[run.ship] ?? null, run.ship);
-  show(createSim({ tuning, loadout, ship: shipStats(progress, run.ship), ...sectorOptions(run, { biome }) }));
+function sectorSim(r, { biome } = {}) {
+  const loadout = armedLoadout(progress, r.loadouts[r.ship] ?? null, r.ship);
+  return createSim({ tuning, loadout, ship: shipStats(progress, r.ship), ...sectorOptions(r, { biome }) });
+}
+
+/** Build the run's current sector and show it at once. */
+function buildSector(options) {
+  show(sectorSim(run, options));
+  announceSector();
+}
+
+/** The HUD made ready for the sector just shown. The orbit leg arrives unannounced: its boss warning speaks for it. */
+function announceSector() {
   hud.blinkTarget(null, 0, 0); // a blink is its sector's: ids and the clock start again in the next
   hud.clear(`${run.seed} ${sim.sector}`);
   if (sim.terrain || run.leg !== 'orbit') hud.show(arrivalMessage(sim, Boolean(run.battle || run.capital)));
+}
+
+/**
+ * The current sector of `r`, a run, made ready to be seen in steps while a jump is drawn (see jump.js). Its first step is
+ * taken here: what opens with it (a raid's capital ship, a battle's fleets) is made ready with the rest.
+ */
+function* makeSector(r) {
+  const next = sectorSim(r);
+  audio.setMusic(next.seed, next.plan.environment); // from here, for from the dock the sound starts with the click
+  yield;
+  const made = yield* buildView(next, gfx);
+  made.beforeStep();
+  next.step(FIXED_DT, handsOff(next.player.flight));
+  yield;
+  yield* warmUp(gfx, made);
+  return { run: r, sim: next, view: made };
+}
+
+/**
+ * Off to the current sector of `r` by a jump, from the tunnel ('leave') or the dock ('launch'). Until it is reached the
+ * run and the sim are still those of the sector left, so leaving the page banks that one, whole.
+ */
+function jumpTo(r, from) {
+  setMode('jump');
+  pauseOnArrival = false;
+  input.requestLock(); // now, while the click counts as the player's asking…
+  audio.resume(); // …and a browser lets sound start
+  jump.leave(from, makeSector(r), arrive);
+  loop.setPaused(false);
+  loop.start();
+}
+
+/** The next sector is ready behind the light: it takes the screen, and is flown from here. How it comes into sight: see createJump. */
+function arrive(made) {
+  run = made.run;
+  show(made.sim, made.view);
+  announceSector();
+  if (pauseOnArrival) {
+    setMode('playing'); // …for a moment, and not by play(), which would ask for the mouse the player has just let go of
+    pause();
+    return null;
+  }
+  play();
+  if (sim.opening) return 'fade'; // a fleet battle opens on its own drop out of warp, and is heard doing it
+  audio.arrival(DROP_HEARD, JUMP.drop); // the drop out of the jump, as long as it is seen
+  return lessMotion.matches ? 'fade' : 'drop';
 }
 
 /** Call `fn` once `seconds` of this sector's sim time have passed; a new sector drops what is still waiting. */
@@ -357,8 +427,7 @@ function route(ev) {
       break;
     case 'gateOpen': audio.gateChime(); break;
     case 'warp':
-      hud.warpFlash();
-      audio.warp();
+      audio.warp(); // the pull into the tunnel lasts JUMP.enter (see render/jump.js)
       enterRoute();
       break;
     case 'pickup': audio.pickup(ev.kind); break;
@@ -433,8 +502,9 @@ function route(ev) {
 function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
   if (dt > 0 && mode !== 'route') fps += (1 / dt - fps) * 0.08; // the route's own pace is not the flight's
+  jump.update(dt);
   const wash = passage === null ? 0 : entryLevel(passage);
-  const events = view.frame(dt, alpha, aim.quaternion, wash);
+  const events = view.frame(dt, alpha, aim.quaternion, wash, jump.look);
   if (mode === 'route') routeScreen.update(dt);
   for (const ev of events) route(ev);
   runTimers();
@@ -462,6 +532,7 @@ function frame(dt, alpha, interval = null) {
     if (dock.isOpen) dock.setClock(model.timeLeft);
   }
   hud.setEntry(wash);
+  hud.setJumpLight(jump.look.light, jump.look.calm);
   if (probe) recordFrame(interval, performance.now() - t0, events);
 }
 
@@ -492,7 +563,7 @@ function recordFrame(interval, frameMs, events) {
 }
 
 function step(dt) {
-  if (mode === 'route') return; // the sim waits in the warp while the route is chosen
+  if (mode === 'route' || mode === 'jump') return; // the sim waits in the warp while the route is chosen and the next sector made
   const t0 = probe ? performance.now() : 0;
   view.beforeStep();
   if (sim.terrain) aim.level(SKY_UP, AIM_LEVEL_RATE, dt);
@@ -504,7 +575,7 @@ function step(dt) {
   if (probe) probe.simMs += performance.now() - t0;
 }
 
-const loop = createLoop({ step, frame, rate: () => rate(mode === 'route') });
+const loop = createLoop({ step, frame, rate: () => rate(mode === 'route' && !jump.moving) });
 
 /** Let go of the controls: a lock or charge doesn't carry across a pause or the warp, so letting go of the button there fires nothing. */
 function releaseControls() {
@@ -522,6 +593,7 @@ function stopPlaying() {
 
 /** Pause, in flight or aboard (the bay panel, or the dock over it, closes under the pause screen; Resume opens the bay panel again). */
 function pause() {
+  if (mode === 'jump') pauseOnArrival = true;
   if (mode !== 'playing' && mode !== 'aboard') return;
   bay.close();
   if (dock.isOpen) dock.close();
@@ -542,7 +614,7 @@ function play() {
   screens.hide();
   audio.resume();
   if (aboard) bay.open(bayModel(run, sim, progress));
-  else input.requestLock();
+  else if (!input.locked) input.requestLock();
   loop.setPaused(false);
   loop.start();
 }
@@ -704,12 +776,12 @@ function takeSide(id) {
 function launch() {
   dock.close();
   const { campaign } = progress.war, { perks } = shipStats(progress);
-  run = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, perks), progress.heard, pastFor(progress.war, progress.side, perks.squadSlots),
+  const next = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, perks), progress.heard, pastFor(progress.war, progress.side, perks.squadSlots),
     progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks));
   sightings = {};
   domeTaught = false;
-  buildSector();
-  play();
+  view.setWarp(); // out of the still sector behind the dock
+  jumpTo(next, 'launch');
 }
 
 /**
@@ -724,8 +796,9 @@ function finishRun() {
   saveProgress();
   storage.set('lastRun', r.summary);
   autosave();
-  if (mode === 'playing' || mode === 'aboard' || mode === 'route') stopPlaying();
-  routeScreen.hide(); // pagehide can come on the route screen
+  if (mode === 'playing' || mode === 'aboard' || mode === 'route' || mode === 'jump') stopPlaying();
+  jump.drop((made) => made.view.dispose()); // pagehide can come during a jump: the sector it was off to is never reached
+  routeScreen.hide(); // …and on the route screen
   panel.close(); // pagehide can come with the tuning panel or the dock open
   dock.close();
   bay.close();
@@ -743,6 +816,7 @@ function enterRoute() {
   releaseControls();
   if (document.pointerLockElement) document.exitPointerLock();
   view.setWarp();
+  jump.enter();
   sightings = sightingsAfter(sightings, run.war.met ?? {}, sim.pilotLog ?? {}, sectorSpot(progress, run)); // met in the sector just flown
   routeScreen.show(routeCards(run, sim.ship.perks, sim.pilotLog), run.sector + 1, warpShop(run, sim, progress), routeMapView(progress, run, sim, sightings));
 }
@@ -762,11 +836,8 @@ function buyInWarp(id) {
 
 /** A card is chosen: the run goes the way it names. */
 function takeRoute(card) {
-  hud.warpFlash();
   routeScreen.hide();
-  run = advanceRun(run, sim, card);
-  buildSector();
-  play();
+  jumpTo(advanceRun(run, sim, card), 'leave');
 }
 
 function openTuning() {
@@ -780,7 +851,8 @@ function openTuning() {
 
 /** The window has the focus (`on`) or not: what moves on a screen that waits for you stands still while you are elsewhere. */
 function setWatched(on) {
-  if (mode === 'route') loop.setPaused(!on);
+  if (mode === 'route' || mode === 'jump') loop.setPaused(!on);
+  if (mode === 'jump') audio[on ? 'resume' : 'suspend'](); // the pause that would stop it comes as the sector is reached, once you are back
   dock.setWatched(on);
 }
 
@@ -1265,7 +1337,7 @@ window.addEventListener('keydown', (e) => {
 });
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
-  if (hadLock && !locked && mode === 'playing') pause(); // aboard, the mouse is let go on purpose
+  if (hadLock && !locked && (mode === 'playing' || mode === 'jump')) pause(); // aboard, the mouse is let go on purpose
   hadLock = locked;
 });
 window.addEventListener('blur', () => {
@@ -1288,6 +1360,13 @@ if (lastRun) {
   screens.showSummary(lastRun, { still: true });
 } else screens.showTitle(progress.best);
 
+/** Run `fn` (a hook's) and leave the loop as it was: reaching a sector starts it, and a tool may be holding it. */
+function held(fn) {
+  const { paused } = loop;
+  fn();
+  loop.setPaused(paused);
+}
+
 window.starwake = {
   get sim() { return sim; },
   get view() { return view; },
@@ -1295,6 +1374,10 @@ window.starwake = {
   get progress() { return progress; },
   tuning, gfx, input, aim, audio, loop,
   get mode() { return mode; },
+  /** The jump between sectors (see render/jump.js). */
+  jump,
+  /** Debug (the tools): a jump under way over at once, the sector it was off to on screen. */
+  settleJump: () => held(() => jump.finish()),
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */
   get probe() { return probe?.stats ?? null; },
   /** Debug (the screenshot tool): the run-over screen for summary `s`, as a saved one would be read, over this sector. */
@@ -1314,6 +1397,7 @@ window.starwake = {
    * boss-less one).
    */
   jumpToSector(n, changes = {}) {
+    this.settleJump();
     if (!liveRun() || !sim.player.alive || !Number.isInteger(n) || n < 1) return false;
     const pool = bossPool(n);
     run = restartSector(run, { sector: n, boss: pool[n % pool.length], twist: null, ...changes });
@@ -1322,8 +1406,11 @@ window.starwake = {
   },
   /** Debug: run `seconds` of fixed steps and draw one frame, for checks in a tab that gets no animation frames. */
   advance(seconds) {
-    const dt = 1 / 60;
-    for (let i = 0; i < Math.round(seconds / dt); i++) step(dt);
-    frame(dt, 1);
+    const dt = 1 / 60, steps = Math.round(seconds / dt);
+    held(() => {
+      for (let i = 1; i < steps; i++) jump.update(dt); // the last with the frame
+      for (let i = 0; i < steps; i++) step(dt);
+      frame(dt, 1);
+    });
   },
 };

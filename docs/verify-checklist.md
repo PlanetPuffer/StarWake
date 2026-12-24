@@ -1348,3 +1348,17 @@ its states.
 - [ ] The price (470 at sector 8, before your discount): ever worth it, for a hatchling where an elder was?
 - [ ] `None fallen`, most of the times you land: useful to know the shop is there, or clutter?
 - [ ] Do creatures fall often enough beside the ark for this to matter at all?
+
+## A smoother jump between sectors (smooth-jump)
+
+`npm run shot -- jump --gpu` steps through it. Seen as stills and measured in headless Chrome; the motion was not felt.
+
+- [ ] Fly through a gate: do the stars pull you in, or does it still feel like a cut?
+- [ ] Pick a course: is the answer immediate, and is a second from the card to flying the right length?
+- [ ] The light: bright enough to be the way out, not a flash that hurts in a dark room?
+- [ ] The drop: does the ship seem to brake into its place, and do the controls answer as soon as you see the sector?
+- [ ] The way in and out with the sound on: do the rush at the gate and the one at the drop fit what is seen?
+- [ ] A jump into a fleet battle and into a raid: any hitch as it opens?
+- [ ] With wingmen: do they drop in beside you as you do?
+- [ ] With "reduce motion" on in the system's settings: a plain dark fade, nothing rushing?
+- [ ] On a slower machine and on Low: still smooth?

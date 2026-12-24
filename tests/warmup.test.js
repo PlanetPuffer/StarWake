@@ -1,0 +1,213 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { WAIT, createReadiness, unculled, warmUp } from '../src/render/warmup.js';
+import { createSim } from '../src/sim/world.js';
+import { inOneGo } from '../src/core/steps.js';
+import { seedFor } from '../src/gen/scene.js';
+import { handsOff } from '../src/input/input.js';
+import { flying } from './battlekit.js';
+
+// Enough of a 2D canvas for the cloud and glow textures (see showview.test.js).
+const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
+globalThis.document ??= { createElement: canvas, createElementNS: canvas };
+const { buildView, createView } = await import('../src/render/view.js');
+
+/** A gfx with no GL that keeps what it was asked: `ready` is whether its programs are, `drawnWith` the parts it has drawn. */
+function stubGfx() {
+  const gfx = {
+    scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer: { domElement: { height: 400 } }, quality: 'high',
+    ready: true, compiled: () => gfx.ready, asked: [], draws: [], drawnWith: new Set(), renders: 0,
+    compile(scene = gfx.scene, part = scene) { gfx.asked.push([scene, part]); },
+    tried: (part) => gfx.drawnWith.has(part),
+    warm(scene, parts) {
+      const seen = [];
+      scene.traverseVisible((o) => { if (o.isMesh || o.isPoints || o.isLine) seen.push(o); });
+      gfx.draws.push({ parts, seen });
+      for (const part of parts) gfx.drawnWith.add(part);
+    },
+    render() { gfx.renders++; }, bake: () => () => {},
+  };
+  return gfx;
+}
+
+/** A scene as a view's: lights, things of its own and a group of actors. */
+function stage() {
+  const scene = new THREE.Scene(), root = new THREE.Group(), actors = new THREE.Group();
+  const thing = (name) => { const m = new THREE.Mesh(); m.name = name; return m; };
+  const hidden = thing('hidden');
+  hidden.visible = false;
+  for (let i = 0; i < 8; i++) actors.add(thing(`actor ${i}`));
+  root.add(new THREE.AmbientLight(), thing('sky'), hidden, actors);
+  scene.add(root);
+  let settled = false;
+  return { view: { scene, *settle() { settled = true; yield; } }, get settled() { return settled; }, all: [root.children[1], hidden, ...actors.children] };
+}
+
+test('everything is compiled for its own scene, part by part, the hidden and what rides the camera too, and no light', () => {
+  const gfx = stubGfx(), { view, all } = stage();
+  for (const steps = warmUp(gfx, view); !steps.next(true).done;);
+  assert.deepEqual(new Set(gfx.asked.map(([, part]) => part)), new Set([...all, gfx.camera]));
+  assert.ok(gfx.asked.every(([scene]) => scene === view.scene));
+});
+
+test('it draws once the programs are ready, each part once with the rest out of sight, and shows everything again', () => {
+  const gfx = stubGfx(), set = stage(), { view, all } = set, shown = all.filter((o) => o.visible);
+  for (const part of shown) gfx.drawnWith.add(part);
+  gfx.ready = false;
+  const steps = warmUp(gfx, view);
+  let step = steps.next();
+  while (step.value !== WAIT) step = steps.next();
+  assert.ok(set.settled, 'compiled before the ships were there');
+  assert.equal(steps.next().value, WAIT);
+  assert.equal(gfx.draws.length, 0, 'drawn with programs that are not ready: the frame would wait for them');
+  gfx.ready = true;
+  for (let k = 0; k < 20; k++) assert.equal(steps.next().done, false);
+  assert.ok(!gfx.asked.some(([, part]) => part === gfx.camera), 'what rides the camera is still being drawn by the view on screen, and would wait for its new program');
+  assert.equal(steps.next(true).done, true);
+  assert.equal(gfx.asked.at(-1)[1], gfx.camera);
+  assert.ok(gfx.draws.length > 1, 'all in one draw');
+  assert.deepEqual(gfx.draws.flatMap((d) => d.parts), shown);
+  for (const { parts, seen } of gfx.draws) assert.deepEqual(new Set(seen), new Set(parts));
+  assert.deepEqual(all.filter((o) => o.visible), shown);
+});
+
+test('what draws with a program never drawn with waits to be hurried: the first draw of one can stall', () => {
+  const gfx = stubGfx(), { view, all } = stage(), fresh = all[0];
+  for (const part of all.slice(1)) gfx.drawnWith.add(part);
+  const steps = warmUp(gfx, view);
+  let step = steps.next();
+  while (step.value !== WAIT) step = steps.next();
+  assert.ok(!gfx.draws.some((d) => d.parts.includes(fresh)));
+  assert.equal(steps.next().value, WAIT);
+  assert.equal(steps.next(true).done, true);
+  assert.deepEqual(gfx.draws.at(-1).parts, [fresh]);
+});
+
+test('a sector is made in steps while the last one is on screen, which it leaves alone until it enters', () => {
+  const gfx = stubGfx(), first = createView(createSim({ seed: seedFor('ringed', 1) }), gfx), { scene } = gfx;
+  assert.equal(scene, first.scene);
+  first.frame(1 / 60, 1, new THREE.Quaternion());
+  const sim = createSim({ seed: seedFor('nebula', 2) }), steps = buildView(sim, gfx), riders = gfx.camera.children.length;
+  let step, n = 0;
+  while (!(step = steps.next()).done) {
+    n++;
+    assert.deepEqual([gfx.scene, gfx.camera.parent, gfx.camera.children.length, scene.fog.density], [scene, scene, riders, 0], `step ${n} shows`);
+  }
+  assert.ok(n > 8, `only ${n} steps`);
+  const next = step.value;
+  assert.ok(next.scene.fog.density > 0, 'the nebula has no fog');
+  assert.equal(next.scene.fog.isFogExp2, scene.fog.isFogExp2, 'another kind of fog: every program is compiled again, the tunnel still on screen waiting for its own');
+  next.enter();
+  assert.deepEqual([gfx.scene, gfx.camera.parent], [next.scene, next.scene]);
+  first.dispose();
+  assert.ok(next.scene.fog, 'the last sector took the fog of the next with it');
+  next.dispose();
+});
+
+test('a view settled before it is seen hands the events it read to its first frame, once and in order', () => {
+  const seen = (settle) => {
+    const gfx = stubGfx(), sim = createSim({ seed: 5 });
+    sim.spawnGroup('dart', new THREE.Vector3(0, 0, -200));
+    const view = inOneGo(buildView(sim, gfx));
+    if (settle) inOneGo(view.settle());
+    view.enter();
+    const frame = () => view.frame(1 / 60, 1, new THREE.Quaternion()).map((e) => e.type);
+    return [frame(), frame(), sim.enemies.filter((e) => view.poseOf(e) !== e.flight).length];
+  };
+  const [plain, settled] = [seen(false), seen(true)];
+  assert.ok(plain[0].includes('spawn') && plain[2] > 0);
+  assert.deepEqual(settled, plain);
+});
+
+test('dropping out of the jump, the ship is drawn short of its spot along the way it came, the camera behind it; the sim knows nothing of it', () => {
+  const gfx = stubGfx(), sim = createSim({ seed: 5 }), view = createView(sim, gfx), { flight } = sim.player;
+  const at = flight.position.clone(), ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(flight.quaternion);
+  const frame = (back) => { view.frame(1 / 60, 1, flight.quaternion, 0, { cover: 0, rush: 0, pull: 0, back }); return [view.poseOf(sim.player).position, gfx.camera.position].map((p) => p.clone().sub(at).dot(ahead)); };
+  const [ship, camera] = frame(0), [back, cameraBack] = frame(120);
+  assert.ok(Math.abs(ship) < 1e-6);
+  assert.ok(Math.abs(back + 120) < 1e-6 && Math.abs(camera - cameraBack - 120) < 1e-3);
+  assert.deepEqual(flight.position, at);
+  view.dispose();
+});
+
+test('flown out of a sector, its sim stands still and the ship flies on, until the tunnel hides all but the ship and the lights', () => {
+  const gfx = stubGfx(), sim = createSim({ seed: 5 }), view = createView(sim, gfx), { flight } = sim.player, at = flight.position.clone();
+  view.frame(1 / 60, 1, flight.quaternion);
+  const drawn = () => { let n = 0; gfx.scene.traverseVisible((o) => { if (o.isMesh || o.isPoints) n++; }); return n; };
+  view.setWarp();
+  const all = drawn();
+  view.frame(1 / 60, 1, flight.quaternion, 0, { cover: 0.5, rush: 1, pull: 50, back: 0 });
+  assert.equal(drawn(), all, 'the sector went before the tunnel was there');
+  assert.ok(Math.abs(view.poseOf(sim.player).position.distanceTo(at) - 50) < 1e-6);
+  assert.deepEqual(flight.position, at);
+  view.frame(1 / 60, 1, flight.quaternion, 0, { cover: 1, rush: 1, pull: 500, back: 0 });
+  assert.ok(drawn() < all / 2 && view.poseOf(sim.player).visible, 'the sector is still drawn behind the tunnel');
+  view.dispose();
+});
+
+test('the view widens as the ship flies into the tunnel, and holds still for someone who asked for less motion', () => {
+  const widens = (calm) => {
+    const gfx = stubGfx(), sim = createSim({ seed: 5 }), view = createView(sim, gfx), aim = sim.player.flight.quaternion;
+    view.frame(1 / 60, 1, aim);
+    view.setWarp();
+    const from = gfx.camera.fov;
+    for (let i = 0; i < 30; i++) view.frame(1 / 60, 1, aim, 0, { calm, cover: 0.5, rush: 0, pull: 0, back: 0 });
+    view.dispose();
+    return gfx.camera.fov - from;
+  };
+  assert.ok(widens(false) > 5);
+  assert.ok(Math.abs(widens(true)) < 0.1, `by ${widens(true)} degrees`);
+});
+
+test('a fleet battle opens in its first step, and both its capital ships are made before it is seen, in steps', () => {
+  const gfx = stubGfx(), sim = createSim({ seed: 6, ship: flying('compact'), sector: { number: 9, battle: { rival: 'hegemony' }, hull: null, score: 0 } });
+  const view = inOneGo(buildView(sim, gfx));
+  const capitals = () => { let n = 0; view.scene.traverse((o) => { if (o.name === 'capital') n++; }); return n; };
+  view.beforeStep();
+  sim.step(1 / 60, handsOff(sim.player.flight));
+  let steps = 0;
+  for (const settling = view.settle(); !settling.next().done;) steps++;
+  assert.equal(capitals(), 2);
+  assert.ok(steps > 20, `in ${steps} steps`);
+  view.enter();
+  assert.ok(view.frame(1 / 60, 1, sim.player.flight.quaternion).some((e) => e.type === 'battleOpen'), 'its opening goes unannounced');
+  view.dispose();
+});
+
+test('what is in a hidden group is compiled, and is not taken for drawn', () => {
+  const gfx = stubGfx(), { view } = stage(), box = new THREE.Group(), inside = new THREE.Mesh();
+  box.add(inside);
+  box.visible = false;
+  view.scene.children[0].add(box);
+  for (const steps = warmUp(gfx, view); !steps.next(true).done;);
+  assert.ok(gfx.asked.some(([, part]) => part === inside));
+  assert.ok(!gfx.drawnWith.has(inside), 'its first real draw will be thought of as a second');
+  assert.deepEqual([box.visible, inside.visible], [false, true]);
+});
+
+test('a warming draw leaves nothing out for where the camera is, and puts back what may be', () => {
+  const group = new THREE.Group(), [far, always, hidden] = [new THREE.Mesh(), new THREE.Mesh(), new THREE.Mesh()];
+  group.add(far, always, hidden);
+  always.frustumCulled = false;
+  hidden.visible = false;
+  let drawn = null;
+  unculled([group], () => { drawn = [group, far, always].map((o) => o.frustumCulled); });
+  assert.deepEqual(drawn, [false, false, false]);
+  assert.deepEqual([group, far, always, hidden].map((o) => o.frustumCulled), [true, true, false, true]);
+});
+
+test('the programs are asked whether they are ready only once the GPU has taken in all it was sent, for the question waits', () => {
+  let signalled = false, questions = 0, fences = 0;
+  const gl = { SIGNALED: 1, fenceSync: () => ({ id: ++fences }), flush() {}, deleteSync() {}, getSyncParameter: () => (signalled ? 1 : 0) };
+  const ready = createReadiness(gl, () => [{ isReady() { questions++; return true; } }]);
+  assert.equal(ready.now(), true, 'nothing was sent');
+  questions = 0;
+  ready.sent();
+  assert.deepEqual([ready.now(), ready.now(), questions, fences], [false, false, 0, 1]);
+  ready.sent(); // more, before the first was taken in
+  signalled = true;
+  assert.deepEqual([ready.now(), questions, fences], [false, 0, 2]);
+  assert.deepEqual([ready.now(), questions], [true, 1]);
+});
