@@ -20,8 +20,8 @@ const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 50]; // 50: a rocky wreck whose stern onc
 /** Every biome's every kind, and `kind`'s landmark on a surface of `biome`, whichever one its seed draws. */
 const PLACES = BIOMES.flatMap((biome) => LANDMARKS[biome].map((kind) => [biome, kind]));
 const planOf = (kind, terrain, seed, sites) => planLandmark(terrain, seed, { start: START, sites, kinds: [kind] });
-/** How tall each kind may stand over the ground (or water) at its centre: a dead walker lies down, a warship lies on the bottom. */
-const TALL = { walker: [40, 90], warship: [90, 130] }, TALLEST = [150, 300];
+/** How tall each kind may stand over the ground (or water) at its centre: a dead walker lies down, a warship lies on the bottom, a dish lies on its hill, a freighter is frozen in to its deck. */
+const TALL = { walker: [40, 90], warship: [90, 130], dish: [100, 230], icebound: [90, 160] }, TALLEST = [150, 300];
 const flat = (a, x, z) => Math.hypot(a[0] - x, a[2] - z);
 
 test('the landmark is the same for the same surface', () => {
@@ -47,6 +47,17 @@ test("each biome's kinds each stand on it, tall, far from the start and inside t
       assert.ok(Math.max(Math.abs(s.pos[0]), Math.abs(s.pos[2])) + s.radius <= SURFACE.half - 100, `${where}: past the arena`);
       assert.ok(flat(s.pos, l.x, l.z) + s.radius <= l.reach + 1e-9, `${where}: a sphere past its reach`);
     }
+  }
+});
+
+test('a landmark from before there were more of its biome stands where it did', () => {
+  for (const [biome, kind, seed, x, z] of [
+    ['rocky', 'wreck', 4, -784, -190], ['ice', 'ribcage', 4, 1185, -257], ['lava', 'rig', 4, 902, 791], ['city', 'arcology', 4, 218, -1202], ['alien', 'swallowed', 4, 902, 791],
+    ['desert', 'obelisks', 4, 770, -352], ['desert', 'ring', 4, -1088, 40], ['desert', 'walker', 4, -1168, -182], ['ocean', 'platform', 4, -1088, 40], ['ocean', 'warship', 4, 460, 1265],
+    ['ocean', 'needles', 4, 451, 761], ['ocean', 'needles', 48, -793, 313], // 48: its beacon ends just under the tallest a landmark may stand
+  ]) {
+    const { terrain, sites } = surface(biome, seed), l = planOf(kind, terrain, seed, sites);
+    assert.deepEqual([Math.round(l.x), Math.round(l.z)], [x, z], `${biome} ${kind} seed ${seed}`);
   }
 });
 
@@ -97,8 +108,8 @@ test('nothing floats: every leg reaches under the floor, under any liquid', () =
   }
 });
 
-test("a rig, a platform, a warship and the needles stand in the liquid, every other kind on dry ground", () => {
-  const WET = ['rig', 'platform', 'warship', 'needles'];
+test("a rig, a platform, a warship, the needles, a foundry and a dam stand in the liquid, every other kind on dry ground", () => {
+  const WET = ['rig', 'platform', 'warship', 'needles', 'foundry', 'dam'];
   for (const [biome, kind] of PLACES) for (const seed of SEEDS) {
     const { terrain, sites } = surface(biome, seed);
     const l = planOf(kind, terrain, seed, sites);
@@ -121,7 +132,7 @@ test("a wreck's broken-off stern lies beside its bow, never through it", () => {
   let sterns = 0;
   for (let seed = 1; seed <= 150; seed++) {
     const { terrain, sites } = surface('rocky', seed, false);
-    const l = planLandmark(terrain, seed, { start: START, sites });
+    const l = planOf('wreck', terrain, seed, sites);
     if (l.wreck.pieces.length < 2) continue;
     sterns++;
     const [bow, stern] = l.wreck.pieces;
