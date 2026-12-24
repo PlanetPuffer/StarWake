@@ -27,7 +27,7 @@ function drawn(scene, camera) {
   const project = (o) => {
     if (!o.visible) return;
     const seen = o.isSprite ? !o.frustumCulled || sight.intersectsSprite(o) : (o.isMesh || o.isLine || o.isPoints) && (!o.frustumCulled || sight.intersectsObject(o));
-    if (seen || o.isLight) out.set(o, o.matrixWorld.toArray());
+    if (seen || o.isLight) out.set(o, o.matrixWorld.toArray().map((v) => v + 0)); // no −0;
     for (const child of o.children) project(child);
   };
   project(scene);
@@ -40,7 +40,7 @@ function drawnByThree(scene, camera) {
   const { onBeforeRender, onAfterRender } = scene, own = [];
   scene.onBeforeRender = scene.onAfterRender = () => {};
   scene.traverse((o) => {
-    if (!Object.hasOwn(o, 'updateMatrixWorld')) return;
+    if (!Object.hasOwn(o, 'updateMatrixWorld') || o.isMesh) return;
     own.push([o, o.updateMatrixWorld]);
     delete o.updateMatrixWorld;
   });
@@ -168,6 +168,30 @@ test('a ship out of sight is passed over whole, its pieces not placed, and is as
   assert.deepEqual(new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(drawn(scene, camera).get(piece))).toArray(), [0, 0, 100]);
 });
 
+test('with a squadron round you, turning about, not a third of the matrices three alone works out are worked out', (t) => {
+  const stage = staged(squadronSim({ number: 12, wing: 4, level: 5 })), { compose } = THREE.Matrix4.prototype;
+  for (let n = 0; n < 600; n++) stage.step();
+  let made = 0;
+  THREE.Matrix4.prototype.compose = function (...a) { made++; return compose.apply(this, a); };
+  const count = (draw) => {
+    made = 0;
+    for (let i = 0; i < TURNS; i++) {
+      stage.look((i / TURNS) * Math.PI * 2);
+      draw(stage.scene, stage.camera);
+    }
+    return made;
+  };
+  try {
+    const ours = count(drawn), threes = count(drawnByThree);
+    for (const { mesh } of stage.actors.ships.values()) mesh.removeFromParent();
+    const others = count(drawnByThree); // what is no ship's is placed either way
+    t.diagnostic(`${ours - others} of ${threes - others}`);
+    assert.ok(ours - others < (threes - others) / 3, `${ours - others} of ${threes - others}`);
+  } finally {
+    THREE.Matrix4.prototype.compose = compose;
+  }
+});
+
 test('a ship hidden by its owner stays hidden, and one hidden while out of sight is not brought back', () => {
   const piece = block(), { scene, mesh, camera } = lone(piece);
   mesh.position.set(0, 0, -100);
@@ -185,11 +209,13 @@ test('a piece that has never moved and then does is drawn where it has gone, the
   for (let i = 0; i < 3; i++) assert.ok(!drawn(scene, camera).has(flap), 'out of sight at rest');
   const moves = {
     'its place written': () => { flap.position.x = -40; },
-    'its group turned': () => { arm.rotation.y = Math.PI; flap.position.x = 40; },
+    'back at rest, its ship then moved': () => { flap.position.x = 0; mesh.position.x = EDGE - 1; },
+    'its group turned, its ship out again': () => { mesh.position.x = EDGE + 30; arm.rotation.y = Math.PI; flap.position.x = 40; },
     'grown': () => { flap.position.x = 0; flap.scale.setScalar(40); },
     'its group grown': () => { flap.scale.setScalar(1); arm.scale.set(40, 1, 1); },
     'a piece added': () => { arm.scale.setScalar(1); const late = block(); late.position.x = -40; mesh.add(late); },
     'a sprite flaring': () => { mesh.children.at(-1).position.x = 0; const flare = new THREE.Sprite(); flare.scale.setScalar(80); mesh.add(flare); },
+    'the whole ship grown': () => { mesh.children.at(-1).scale.setScalar(1); mesh.scale.setScalar(40); },
   };
   for (const [what, move] of Object.entries(moves)) {
     move();
@@ -198,16 +224,18 @@ test('a piece that has never moved and then does is drawn where it has gone, the
 });
 
 test('a piece three never leaves out, or that lights others, keeps its ship from being passed over', () => {
-  const shaped = block(), many = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2), lamp = new THREE.PointLight(), held = block();
+  const shaped = block(), many = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2), lamp = new THREE.PointLight(), held = block(), self = block();
   shaped.frustumCulled = false; // its shader moves it past its box, as a kit ship's flaps
   many.setMatrixAt(0, new THREE.Matrix4());
   many.setMatrixAt(1, new THREE.Matrix4().makeTranslation(-EDGE - 40, 0, 0));
   held.matrixAutoUpdate = false; // placed by a matrix of its own
   held.matrix.makeTranslation(-EDGE - 40, 0, 0);
-  for (const [what, piece] of Object.entries({ shaped, many, lamp, held })) {
+  self.updateMatrixWorld = function () { this.matrixWorld.makeTranslation(-10, 0, -100); }; // it places itself
+  for (const [what, piece] of Object.entries({ shaped, many, lamp, held, self })) {
     const { scene, mesh, camera } = lone(block(), new THREE.Group().add(piece));
-    mesh.position.set(EDGE + 40, 0, -100);
-    assert.ok(sameAsThree(scene, camera, what) > 0, `${what}: left out`);
+    mesh.position.set(EDGE + 30, 0, -100);
+    for (let i = 0; i < 2; i++) assert.ok(drawn(scene, camera).has(piece), `${what}: left out`); // the first frame three places all of a new ship itself
+    sameAsThree(scene, camera, what);
   }
 });
 

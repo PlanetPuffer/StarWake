@@ -5,7 +5,11 @@
 import * as THREE from 'three';
 
 const ROUNDING = 1.001; // a ship's reach is taken this much over, far more than the arithmetic can be off
+const { updateMatrixWorld } = THREE.Object3D.prototype;
 const _sight = new THREE.Frustum(), _view = new THREE.Matrix4(), _ball = new THREE.Sphere();
+
+/** Whether `piece` is placed by code or a matrix of its own, not by its position, turn and scale. */
+const placesItself = (piece) => !piece.matrixAutoUpdate || piece.updateMatrixWorld !== updateMatrixWorld;
 
 /**
  * How far from its parent's middle anything of `piece` and what it carries can be drawn as it stands, in its parent's
@@ -23,7 +27,7 @@ function reachOf(piece) {
       reach = piece.geometry.boundingSphere.center.length() + piece.geometry.boundingSphere.radius;
     }
   } else if (piece.isLight) return Infinity;
-  if (!piece.matrixAutoUpdate) return Infinity;
+  if (placesItself(piece)) return Infinity;
   const { x, y, z } = piece.scale;
   return piece.position.length() + Math.max(reach, reachIn(piece)) * Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
 }
@@ -51,6 +55,26 @@ function placeAlone(force) {
   this.matrixWorldNeedsUpdate = false;
 }
 
+/** Whether `piece` stands where what it is on does, neither moved, turned nor sized: most of a hull's do. Asked every frame, as nothing says when a piece starts to move. */
+function atRest({ position: p, quaternion: q, scale: s }) {
+  return p.x === 0 && p.y === 0 && p.z === 0 && q.x === 0 && q.y === 0 && q.z === 0 && q.w === 1 && s.x === 1 && s.y === 1 && s.z === 1;
+}
+
+/** `piece`, and what it carries, placed for this frame on what stands `on` the world so: as Object3D.updateMatrixWorld, less what is hidden and the sums for a piece at rest. */
+function place(piece, on) {
+  if (!piece.visible) return;
+  if (placesItself(piece)) {
+    piece.updateMatrixWorld(true);
+    return;
+  }
+  if (atRest(piece)) piece.matrixWorld.copy(on);
+  else {
+    piece.updateMatrix();
+    piece.matrixWorld.multiplyMatrices(on, piece.matrix);
+  }
+  for (const child of piece.children) place(child, piece.matrixWorld);
+}
+
 /**
  * From now on, whenever `scene` is drawn, those of `ships` (a Map whose values hold a ship's `mesh`) wholly out of the
  * camera's sight are passed over. The choice is made as the drawing starts, with the camera and the size of window it is
@@ -66,7 +90,7 @@ export function passOver(scene, ships) {
       if (mesh.children.length === 0) continue; // only a pose: what draws it is elsewhere
       mesh.updateMatrixWorld = placeAlone; // three has placed a new one whole already, this once
       if (!mesh.visible) continue;
-      if (inSight(mesh)) for (const piece of mesh.children) piece.updateMatrixWorld(true);
+      if (inSight(mesh)) for (const piece of mesh.children) place(piece, mesh.matrixWorld);
       else {
         mesh.visible = false;
         passed.push(mesh);
