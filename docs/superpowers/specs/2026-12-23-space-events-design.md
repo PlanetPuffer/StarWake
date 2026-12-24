@@ -215,8 +215,10 @@ brings one anywhere but a corona; `npm run shot -- comet` steps through it. Ruli
   | Passes you | about 22 s after its line | 8 s after it, the warning §1 gives |
   | Trail, across | 120 at the head, 260 at the end | 200 and 400 |
   | Trail, long | 1,000 | 1,600 |
-  | Where it passes | any side | ahead of you, where you see it; another way with something in its way there |
+  | Where it passes | across the sector, any way | towards you, 230 to one side of the way you fly |
 
+- **Flown straight on, you never meet it**, lump or trail, at any speed: its course lies in the plane 230 to your side. With
+  something in its way there it comes at another slant, else on another side.
 - **It comes up out of the dark** over 2.5 s, 640 units back along its course, not in from the sector's edge. Its trail
   works from then on, and it is gone once the trail's end has left the sector, about 48 s in all.
 - **In the trail** the gauge fills at your ship's own rate while you boost, and at once when you stop, with no wait. A raider's does too. A wingman's
@@ -227,3 +229,23 @@ brings one anywhere but a corona; `npm run shot -- comet` steps through it. Ruli
   where they will be, by 40. With no room it looks again each second.
 - **It makes no sound of its own.** §2 gives it none.
 - **It is pale, grey-blue**, its light its own, so it reads as ice under any star.
+- **How often: the owner's answer** ("a flare in about a quarter of runs"). §1's odds gave a flare in 4% to 11% of runs. An
+  event may now come to more kinds of sector, at lower odds in each:
+
+  | | §1, and as PR 2 built it | Now |
+  |---|---|---|
+  | Flare | star corona | star corona; and 28% of the events in a belt, a wreck field or beside a ringed giant, off their own star |
+  | Boss sector | never | yes, in a middle wave. The boss waits for it to pass, so no boss is ever fought in one |
+  | Twist | never | an ambush, an elite wave or a salvage field, which leave the middle waves alone; never an ion storm or a bounty |
+  | Odds in a sector that may have one | 2 in 3 | 47% for a navy's pilot, 33% with no side, 20% for the Bloom's |
+  | Two sectors running | could | never (`run.afterEvent`) |
+
+  The odds differ by side because the sectors do: a navy's pilot flies far fewer that nothing else has a claim on. The rest
+  of §1's list stands, and a nebula still has none: its fog would cover either until it was on you.
+- **What that gives**, 2,000 modelled runs to sector 10 for each (`spaceevents.mjs --meet`):
+
+  | Met in a run | Navy | No side | Bloom |
+  |---|---|---|---|
+  | A solar flare | 24% | 25% | 25% |
+  | A comet | 26% | 27% | 26% |
+  | Either | 45% | 47% | 47% |

@@ -818,6 +818,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     lastBattle: 0, // the last sector whose route offered a fleet battle (0: none), which the next is due by (see battleroute.js)
     snared: false, // this sector was reached through a jump trap (see snared), which pays as an ambush does
     deadShip: false, // a dead ship is adrift in this sector (see deadShipAt)
+    afterEvent: false, // the sector before drew a space event, so this one has none (see spaceevents.js)
     lastTrap: 0,   // the last sector with a jump trap (0: none), which the next waits on
     lastDuel: 0,   // the last squadron duel flown (its sector's number; 0: none), which the next waits on (see duel.js duelDue)
     battlesWon: {}, // fleet battles won and cleared, by the rival side beaten (see battlesWon)
@@ -944,6 +945,7 @@ export function advanceRun(run, sim, card) {
     carry: null,
     snared: trap,
     deadShip: deadShipAt(run, card),
+    afterEvent: Boolean(sim.space),
     lastTrap: trap ? run.sector + 1 : run.lastTrap ?? 0,
     sector: run.sector + 1,
     curveLag: (run.curveLag ?? 0) + (run.battle ? 1 : 0), // a battle holds the curve (see curveAfter)
@@ -1063,6 +1065,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       planet: run.planet, stage: run.leg === 'trap' ? 'trap' : run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       ...(run.snared && run.leg !== 'trap' && { snared: true }), // its first wave met in the trap
       ...(run.deadShip && { deadShip: true }),
+      ...(run.afterEvent && { afterEvent: true }),
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war) ?? (run.battle ? { cast: [], due: [], forced: false } : null), // a battle's rival squadron comes even with nobody left to fill it (see enemysquad.js)
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed).map((m) => trusting(m, run.war.met)),

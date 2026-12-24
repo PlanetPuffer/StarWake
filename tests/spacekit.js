@@ -11,11 +11,11 @@ import { createSim } from '../src/sim/world.js';
 import { HANDS, matesAt, shooter, squadronSim } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
-/** Sector `seed` in `environment` as sector `number`, flown by `hands` with `wing` mates: `sim.space` its event if it drew one. */
-export function stage({ seed, number, hands, wing = 0, environment = 'corona' }) {
+/** Sector `seed` in `environment` as sector `number`, flown by `hands` with `wing` mates, ending on `boss` if given: `sim.space` its event if it drew one. */
+export function stage({ seed, number, hands, wing = 0, environment = 'corona', boss = null }) {
   const { level } = HANDS[hands], side = 'compact', item = (id) => ({ id, level });
   const run = {
-    ...createRun(seed, [], 'wayfarer', side, {}, 0, [], wing ? matesAt(side, 'regular', wing, seed) : []), sector: number, boss: null, planet: false, twist: null, capital: null, battle: null,
+    ...createRun(seed, [], 'wayfarer', side, {}, 0, [], wing ? matesAt(side, 'regular', wing, seed) : []), sector: number, boss, planet: false, twist: null, capital: null, battle: null,
     territory: fillTerritory('rival1', side, 'hegemony'), mix: wing ? { kind: 'squadron', role: 'attack', wing } : { kind: 'solo' }, sectorSeed: seedFor(environment, seed * 1000),
   };
   return createSim({

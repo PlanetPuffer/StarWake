@@ -88,7 +88,7 @@ import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP, SHIPS } from './progress.js';
 import { bountyFor } from './twists.js';
 import { createCloseCalls } from './closecall.js';
-import { createSpaceEvents, drawSpaceEvent, spaceEvent } from './spaceevents.js';
+import { TWISTS_APART, createSpaceEvents, drawSpaceEvent, shows, spaceEvent } from './spaceevents.js';
 import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, funnelLean, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, FINALE_PAY, bossGrowth, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
@@ -982,7 +982,8 @@ export function createSim({
   // A boss-less ordinary sector (`sector.boss` null; the boss odds design, §2) ends on a bigger final wave led by an
   // elite (see run.js planWaves `finale`), and clears on it. A boss-less planet sector (§4) ends on its surface
   // instead: its last ground target down clears it, with no climb back to orbit (see clearSurface).
-  const finale = Boolean(sector) && !sector.boss && !dueling && sector.planet !== true && !raidDesign && !battleRival && !escort && !defend && !interception;
+  const ordinary = Boolean(sector) && !dueling && sector.planet !== true && !raidDesign && !battleRival && !escort && !defend && !interception;
+  const finale = ordinary && !sector.boss;
   const endsOnSurface = sector?.planet === true && !sector.boss;
   // A planet sector's space waves before its descent (its card's flow, see run.js planetFlow; one where none is
   // given, as before the flow was drawn): with none it opens in orbit, the descent open at once (see openStraightDown).
@@ -1037,9 +1038,10 @@ export function createSim({
     ? planDistress(createRng(seed).fork('distress'), curve, plan.environment, { planet: sector.planet === true })
     : null;
   if (distress && distress.wave < firstWave) distress.wave = firstWave;
-  // A space event (see spaceevents.js) comes only to a sector with nothing else going on, from its own stream.
-  const eventful = finale && !trapped && !deadShip && !firstWave && !twist && !flown?.flight && !distress && !bloomHeld(territory);
-  const spaceDrawn = eventful ? drawSpaceEvent(createRng(seed).fork('space event'), { number: sector.number, environment: plan.environment, waves: waves.length }) : null;
+  // A space event (see spaceevents.js) comes only to a sector with nothing else going on in its middle waves, from its
+  // own stream, and never to two sectors running.
+  const eventful = ordinary && !sector.afterEvent && !trapped && !deadShip && !firstWave && !TWISTS_APART.includes(twist) && !flown?.flight && !distress && !bloomHeld(territory);
+  const spaceDrawn = eventful ? drawSpaceEvent(createRng(seed).fork('space event'), { number: sector.number, environment: plan.environment, waves: waves.length, side: ship.side }) : null;
   let salvageTimer = SALVAGE_EVERY;
   let ambushSide = 1; // the side of the ship an ambush's next group comes from
   let raided = false; // a rogue raid has jumped in (see direct)
@@ -1698,7 +1700,7 @@ export function createSim({
       const call = planCall(createRng(seed).fork('distress debug'), curve, plan.environment);
       return arriveDistress(call, sim.phase === 'wave' ? sim.waveIndex : null);
     },
-    /** A space event now, laid beside you (debug), in a sector's space: a corona's flare, a comet anywhere else. Returns whether one comes. */
+    /** A space event now, laid beside you (debug), in a sector's space: of the kind it drew, else a corona's flare or a comet anywhere else. Returns whether one comes. */
     callSpaceEvent: () => Boolean(star && sector) && player.alive && spaceEvents.call(),
     step,
   };
@@ -9632,7 +9634,7 @@ export function createSim({
         payClear(Math.round(10 * bossPay(stageBoss.role, sim.sector) * BOSS_CLEAR_SHARE), stageBoss.role);
         deliver(supplyKind(), 'boss');
         openGate();
-      } else if (sim.phaseTimer <= 0) stageBoss = sim.spawnBoss(undefined, sector.boss); // null while another boss flies or there is no room: it tries again next step
+      } else if (sim.phaseTimer <= 0 && !shows(sim.space)) stageBoss = sim.spawnBoss(undefined, sector.boss); // once a space event is past; null while another boss flies or there is no room: it tries again next step
       return;
     }
     if (sim.phase !== 'wave') return;

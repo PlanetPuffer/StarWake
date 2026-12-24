@@ -3,8 +3,8 @@
 // seed: a pilot who fights on (`on`); with a flare, one who keeps out of it (`out`) and one who sits in it from start to
 // end (`in`); with a comet, one who boosts in its trail when it is near (`use`), one who runs along it with the shield
 // gone (`run`) and one who rides it all along (`ride`). Only flights that met it count.
-//   node tests/tools/spaceevents.mjs [--kind flare|comet] [--hands average,good] [--sectors 4,8,12] [--styles on,out,in] [--wing 0,3] [--seeds 12] [--set '{"tail":1000}']
-//   node tests/tools/spaceevents.mjs --meet [--runs 400] [--seed 1]     ordinary runs to sector 9, routed at random
+//   node tests/tools/spaceevents.mjs [--kind flare|comet] [--hands average,good] [--sectors 4,8,12] [--styles on,out,in] [--wing 0,3] [--seeds 12] [--boss carrier] [--set '{"tail":1000}']
+//   node tests/tools/spaceevents.mjs --meet [--runs 400] [--seed 1]     ordinary runs to sector 10, routed at random
 import { createRng } from '../../src/core/rng.js';
 import { castFor, lineFor, newWar } from '../../src/sim/campaign.js';
 import { shipStats, startingProgress } from '../../src/sim/progress.js';
@@ -19,7 +19,7 @@ const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0
 const list = (name, value) => opt(name, value).split(',');
 const mean = (a) => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
 
-const KINDS = { flare: { in: ['corona'], styles: 'on,out,in', numbers: FLARE }, comet: { in: ['belt', 'wrecks', 'ringed'], styles: 'on,use,run,ride', numbers: COMET } };
+const KINDS = { flare: { in: ['corona', 'belt', 'wrecks', 'ringed'], styles: 'on,out,in', numbers: FLARE }, comet: { in: ['belt', 'wrecks', 'ringed'], styles: 'on,use,run,ride', numbers: COMET } };
 
 if (args.includes('--meet')) meet(+opt('runs', 400), +opt('seed', 1));
 else table(opt('kind', 'flare'), +opt('seeds', 12));
@@ -29,8 +29,8 @@ function table(kind, count) {
   Object.assign(numbers, JSON.parse(opt('set', '{}')));
   console.log(`a ${kind}; shares of your full shield and hull; taken and clear: without it -> with it`);
   for (const hands of list('hands', 'average,good')) for (const wing of list('wing', '0,3').map(Number)) for (const number of list('sectors', '4,8,12').map(Number)) {
-    const seeds = [], open = (seed) => stage({ seed, number, hands, wing, environment: environments[seed % environments.length] });
-    for (let seed = 1; seeds.length < count; seed++) if (open(seed).space) seeds.push(seed);
+    const seeds = [], open = (seed) => stage({ seed, number, hands, wing, boss: opt('boss', null), environment: environments[seed % environments.length] });
+    for (let seed = 1; seeds.length < count; seed++) if (open(seed).space?.kind === kind) seeds.push(seed);
     const flown = (seed, style, there) => {
       const sim = open(seed);
       if (!there) sim.space = null;
@@ -49,27 +49,32 @@ function table(kind, count) {
   }
 }
 
-/** `runs` ordinary runs to sector 9 for each kind of pilot, nobody fighting: how many of their sectors drew an event. */
+/**
+ * `runs` ordinary runs to the end of sector 10 for each kind of pilot, over 20 wars, nobody fighting: how many of them drew
+ * a flare and a comet.
+ */
 function meet(runs, seed) {
-  for (const side of ['compact', null, 'bloom']) {
-    const rng = createRng(seed).fork('space event meet'), { campaign } = newWar(seed);
-    let able = 0, events = 0, met = 0;
-    const drew = { flare: 0, comet: 0 };
+  for (const side of ['compact', 'hegemony', null, 'bloom']) {
+    const rng = createRng(seed).fork('space event meet'), wars = Array.from({ length: 20 }, (_, i) => newWar(seed + i).campaign);
+    const drew = { flare: 0, comet: 0 }, met = { flare: 0, comet: 0, any: 0 };
+    let sectors = 0;
     for (let r = 0; r < runs; r++) {
-      let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', side, {}, side ? lineFor(campaign, side) : 0, castFor(campaign, side)), n = 0;
+      const campaign = wars[r % wars.length], seen = new Set();
+      let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', side, {}, side ? lineFor(campaign, side) : 0, castFor(campaign, side));
       for (;;) {
         const sim = createSim({ ...sectorOptions(run), ship: shipStats({ ...startingProgress(seed), side }, run.ship) });
-        if (run.sector >= 3 && sim.plan.environment !== 'nebula') able++;
+        if (run.sector >= 3) sectors++;
         if (sim.space) {
-          n++;
           drew[sim.space.kind]++;
+          seen.add(sim.space.kind);
         }
-        if (run.sector >= 9) break;
-        run = advanceRun(run, { cleared: true, pilotLog: {}, flight: sim.flight, ...quiet() }, rng.pick(routeCards(run)));
+        if (run.sector >= 10) break;
+        run = advanceRun(run, { cleared: true, pilotLog: {}, flight: sim.flight, space: sim.space, ...quiet() }, rng.pick(routeCards(run)));
       }
-      events += n;
-      if (n) met++;
+      for (const kind of seen) met[kind]++;
+      if (seen.size) met.any++;
     }
-    console.log(`${side ?? 'no side'}: ${drew.flare} flares and ${drew.comet} comets in ${runs} runs to sector 9, ${(drew.flare / runs).toFixed(3)} and ${(drew.comet / runs).toFixed(3)} a run, in ${met} of them; ${(100 * events / able).toFixed(0)}% of their coronas, belts, wreck fields and ringed giants from sector 3`);
+    const share = (n) => `${(100 * n / runs).toFixed(1)}%`;
+    console.log(`${(side ?? 'no side').padEnd(9)} of ${runs} runs to sector 10, ${share(met.flare)} met a flare, ${share(met.comet)} a comet, ${share(met.any)} either; ${((drew.flare + drew.comet) / runs).toFixed(2)} events a run, in ${(100 * (drew.flare + drew.comet) / sectors).toFixed(0)}% of the sectors from 3 on`);
   }
 }

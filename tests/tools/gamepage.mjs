@@ -30,7 +30,7 @@ const COMET = (there) => {
   const look = FACE('e.from.clone().addScaledVector(e.dir, 130).add(new V(0, 50, 0))', 'e.from.clone().addScaledVector(e.dir, 700)');
   return SPACE('belt', 3, `{
     const s = sw.sim, V = s.player.flight.position.constructor;
-    if (!s.callSpaceEvent()) throw new Error('no comet');
+    if (!s.callSpaceEvent() || s.space.kind !== 'comet') throw new Error('no comet');
     const e = s.space;
     ${look} sw.advance(12); ${there ? '' : "e.phase = 'over';"} ${look}
     if (e.phase !== '${there ? 'on' : 'over'}') throw new Error('the comet is ' + e.phase);
