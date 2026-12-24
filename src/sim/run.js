@@ -1260,10 +1260,11 @@ function masteryLine(mastery, ship, gained) {
  * sides design, a side earns standing as a ship earns mastery) and a point more for each squadron sector cleared. The
  * war's front line moves (see campaign.js bankWar, and warReport); what was heard on the radio joins what you have
  * heard before (voices/heard.js); and a campaign it ends pays its credits
- * (`fromWar`) and standing. Null when the run was already banked.
+ * (`fromWar`) and standing; what was sent for from your capital and never left it is paid back. Null when the run was already banked.
  */
-export function endRun(run, sim, progress) {
-  if (run.over) return null;
+export function endRun(flown, sim, progress) {
+  if (flown.over) return null;
+  const run = { ...flown, spent: flown.spent - (sim.ordersOwed?.() ?? 0) };
   const score = sim.score;
   const e = earnings(run, sim);
   const war = bankWar(progress.war, run, tallied(run, sim), metWith(run, sim), perksOf(progress, run.side), sim.player.alive === false);

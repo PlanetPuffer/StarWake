@@ -1993,7 +1993,7 @@ it), and add new deferred findings here in the PR that defers them.
 - **One creature brings the same waves at any stage**, and fed broods of more bring only a ship or two more: any more
   passes a ceiling in the bands.
 - Feeding was not measured in the Hive-ark's home sectors (their bands hold).
-- `scripts/test-times.json` has no times for the `broodbands-*` files yet, so GitHub shares them out as middling ones.
+- `scripts/test-times.json` has no times for the `broodbands-*` and `broodregrow-*` files yet, so GitHub shares them out as middling ones.
 
 ## Main batteries (branch `main-batteries`)
 
@@ -2062,7 +2062,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Hive-ark, PR 2
 
-- The Hive-ark's brood shop: what the hangar command's buying of ships is for a Bloom pilot, in the maw.
+- **A fall is outside the bands**: a home sector the Hegemony attacks, one of a brood of one or two lost early and never back,
+  models at up to 110% of the attrition ceiling (`broodmargins.mjs --regrow never`). Older than Regrow, which eases it.
+- **Regrow's bands know one fall**: two fallen with one bought, or a second fall after the refill, are not modelled.
 - The home ark's skimmers fire seldom: they fly as darts do, and break off before most shots at a slow mover.
 - The home ark's sacs do not show a skimmer budding before it leaves.
 

@@ -55,13 +55,13 @@ test('picking: out frees a place, in takes it, and a full brood takes no more', 
 test('a sector flown feeds (more if it killed), and it grows at 4 and 12', () => {
   let b = three(7);
   const id = b[0].id;
-  b = settleBrood(b, { flew: [id], fed: [id], fell: [], kills: { [id]: 3 } }, true);
+  b = settleBrood(b, { flew: [id], fed: [id], fell: [], regrown: [], kills: { [id]: 3 } }, true);
   assert.equal(b[0].xp, 2);
   assert.equal(b[0].kills, 3);
   assert.equal(b[0].sectors, 1);
-  b = settleBrood(b, { flew: [id], fed: [id], fell: [], kills: {} }, true);
+  b = settleBrood(b, { flew: [id], fed: [id], fell: [], regrown: [], kills: {} }, true);
   assert.equal(stageOf(b[0]), 'grown');
-  for (let i = 0; i < 4; i++) b = settleBrood(b, { flew: [id], fed: [id], fell: [], kills: {} }, true);
+  for (let i = 0; i < 4; i++) b = settleBrood(b, { flew: [id], fed: [id], fell: [], regrown: [], kills: {} }, true);
   assert.equal(stageOf(b[0]), 'elder');
   assert.equal(b[1].xp, 0, 'one that stayed home is not fed');
 });
@@ -70,7 +70,7 @@ test('a fallen creature regrows a hatchling after three sectors, the one it fell
   let b = three(7);
   const id = b[0].id;
   b = [{ ...b[0], xp: 12 }, ...b.slice(1)];
-  b = settleBrood(b, { flew: [id], fed: [], fell: [id], kills: {} }, false); // a leg
+  b = settleBrood(b, { flew: [id], fed: [], fell: [id], regrown: [], kills: {} }, false); // a leg
   b = settleBrood(b, null, true); // its sector's end
   assert.equal(b[0].regrow, REGROW_SECTORS);
   assert.equal(b[0].xp, 0);
@@ -103,7 +103,7 @@ test('regrowth bought brings a fallen one back sooner, and a fall keeps it and t
   let b = starterBrood(7);
   const id = b[0].id;
   b = [{ ...b[0], xp: 12, hide: 3, regrowth: 2 }];
-  b = settleBrood(b, { flew: [id], fed: [], fell: [id], kills: {} }, true);
+  b = settleBrood(b, { flew: [id], fed: [], fell: [id], regrown: [], kills: {} }, true);
   assert.deepEqual([b[0].regrow, b[0].xp, b[0].hide, b[0].regrowth], [REGROW_SECTORS - 1, 0, 3, 2]);
   assert.deepEqual(mergeBrood(JSON.parse(JSON.stringify(b)), 7), b);
 });

@@ -220,7 +220,7 @@ test('the dock aboard shows the same clock, set from outside and not lost to a r
 
 const order = (id, name, price, disabled = false) => ({ id, name, price, disabled });
 const sending = (cover, over = {}) => ({
-  cover, orders: [order('fighters', 'Fighters', '390'), order('elite', 'Elite', 'At Corporal', true), order('bombers', 'Bombers', '700')],
+  ways: true, cover, orders: [order('fighters', 'Fighters', '390'), order('elite', 'Elite', 'At Corporal', true), order('bombers', 'Bombers', '700')],
   pilots: [{ who: null, name: 'Named pilot', tier: '', price: 'At Sergeant', disabled: true }], ...over,
 });
 
@@ -275,6 +275,30 @@ test('a named pilot: one on the card under key 6, the arrow or 8 the next, their
   bay.key(key('Digit8'));
   assert.equal(act('pilot').textContent, '6Named pilotAt Sergeant');
   assert.equal(root.querySelector('.bay-hire').querySelector('.bay-note').hidden, true);
+});
+
+test("the maw's Send out: Regrow alone under key 7, with no way to fly and nobody to hire", () => {
+  const maw = { ways: false, cover: false, orders: [order('regrow', 'Regrow Thresh', '470')], pilots: [] };
+  const { root, bay, calls, act } = openBay(model({ maw: true, send: maw }));
+  assert.equal(act('regrow').textContent, '7Regrow Thresh470');
+  assert.deepEqual(['fighters', 'elite', 'bombers', 'pilot', 'next'].map((a) => act(a).hidden), [true, true, true, true, true]);
+  assert.equal(root.querySelector('.bay-ways').hidden, true);
+  assert.equal(root.querySelector('.bay-hire').hidden, true);
+  assert.ok(root.querySelector('.bay-orders').classList.contains('one'), 'the lone order takes the row');
+  for (const n of [4, 5, 6, 8, 9]) bay.key(key(`Digit${n}`));
+  assert.deepEqual(calls, [], 'the keys of what a maw does not sell do nothing');
+  bay.key(key('Digit7'));
+  bay.key(key('Numpad7'));
+  assert.deepEqual(calls, ['send:regrow:with', 'send:regrow:with']);
+  bay.update(model({ maw: true, send: { ...maw, orders: [order('regrow', 'Regrow', 'None fallen', true)] } }));
+  assert.equal(act('regrow').textContent, '7RegrowNone fallen');
+  bay.key(key('Digit7'));
+  assert.equal(calls.length, 2);
+  bay.update(model({ send: sending(false) }));
+  bay.key(key('Digit7'));
+  assert.equal(act('regrow').hidden, true, 'a navy bay sells none');
+  assert.ok(!root.querySelector('.bay-orders').classList.contains('one'));
+  assert.equal(calls.at(-1), 'send:bombers:with');
 });
 
 test('a downed pilot\'s pod: their row has the shuttle and its price; short of it, the price says so', () => {

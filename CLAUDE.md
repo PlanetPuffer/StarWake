@@ -101,7 +101,7 @@ when the way of working changes (edit it in a PR like any other file).
   radio, rivals, trust, memory, nemesis, parley, bars, run-over, flames, bay, shepherd, shepherd-perks,
   ironclad, nightjar, scatter,
   capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic,
-  capital-doors, batteries, capital-guns, capital-compare, hive-ark, ark-home, home-ground, flights, duel, brood, hangar, incursion)
+  capital-doors, batteries, capital-guns, capital-compare, hive-ark, ark-home, ark-regrow, home-ground, flights, duel, brood, hangar, incursion)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
@@ -159,8 +159,10 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/broodfeed.mjs [--broods h,g,e,hh,...] [--hands average,good] [--seeds n] [--from n]`, `--report <files>`:
   what feeding a creature does to a Bloom pilot's sector, by stage and number, paired flight by flight (clear time,
   falls, share of kills, hull lost), for a change to the brood's numbers (see that file).
-- `node tests/tools/broodmargins.mjs [--held a,b] [--each]`: how near each difficulty band every brood comes, in seconds,
-  for tuning its numbers (see that file); `tests/broodbands-*.test.js` stay the authority.
+- `node tests/tools/regrowth.mjs [--broods h,hh,...] [--hands average,good] [--sectors 5,8,12] [--seeds n]`: what buying a
+  fallen creature back does in a Bloom pilot's home sector, paired flight by flight (time its creatures are out, falls, kills).
+- `node tests/tools/broodmargins.mjs [--held a,b] [--each] [--regrow same|late|never]`: how near each difficulty band every brood comes, in seconds
+  (`--regrow`: one fallen and bought back, in minutes, with an 8 GB heap), for tuning its numbers (see that file); `tests/broodbands-*.test.js` (and `broodregrow-*`) stay the authority.
 - `node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s]`: the same fights flown here
   and in a checkout of the base, compared step for step to the last bit, for a change meant to leave the sim's behaviour
   alone (a cheaper step, a refactor); see that file.

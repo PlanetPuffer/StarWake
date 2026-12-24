@@ -10,7 +10,7 @@ import { BROOD_SIZE, STAGES } from '../src/sim/brood.js';
 import { SOLO } from '../src/sim/sectormix.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { fillTerritory } from '../src/sim/territory.js';
-import { BANDS, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, holdsBands, holdsShapes, pilot, rankFor, sectorWaves } from './curvekit.js';
+import { BANDS, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, forget, holdsBands, holdsShapes, pilot, rankFor, regrownIn, sectorWaves } from './curvekit.js';
 
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
 const boss = sectors.map((s) => bossSoak(s));
@@ -35,7 +35,7 @@ export function broodBands(slot) {
 }
 
 /** Every fit the bands are held in for a Bloom pilot: `[name, lift, stock, maxed, gunned]`, their ships, then their abilities, gear and primaries. */
-const fits = () => [
+export const fits = () => [
   ...flownBy('bloom').map((ship) => [`the ${ship}`, 0, flying(ship, 1, 1, 'bloom'), flying(ship, 5, 1, 'bloom'), flying(ship, 5, 5, 'bloom')]),
   ...[...abilitiesOf('bloom').map((ability) => ['pulse', { ability }]), ...GEAR_FITS.bloom, ...PRIMARY_FITS.bloom.map((id) => [id, {}])].map(([primary, fit]) => {
     const ids = [primary, fit.shield, fit.secondary, fit.ability].filter(Boolean);
@@ -113,6 +113,55 @@ function bandsIn(held) {
         } catch (e) {
           e.message = `${brood.join(' ')}: ${e.message}`;
           throw e;
+        }
+      }
+    });
+  }
+}
+
+/**
+ * The most a creature bought back (bayorders.js SOLD.maw) can lift what a brood lands over what was measured: a sector with
+ * a refill keeps it out so much more than the average sector does with nothing bought. By tests/tools/regrowth.mjs, bought
+ * the moment one falls, 1.01 to 1.05 for every brood of one stage but a lone elder's 1.09; the model takes 1.1 for all.
+ */
+export const REGROWN_PRESENCE = 1.1;
+/** When one falls and when it is back, `[fell, back]` in waves (see regrownIn): at each wave's start, back at once or by the wave's end. */
+export const REGROWN_AT = Object.freeze([0, 1, 2, 3].flatMap((w) => [[w, w], [w, w + 1]]));
+
+/**
+ * Every band in a home sector with the Hive-ark that `attacker`'s navy attacks, with every brood, whichever of it falls and is
+ * bought back in the wave it fell in, each wave, in every fit, the brood landing what was measured and REGROWN_PRESENCE of it.
+ * Back at once, every band holds. Back a wave later, the wave flown short is the fall's own doing: alone, never bought back,
+ * it takes a sector past the attrition ceiling with a small brood (the measured fire already counts the falls of an ordinary
+ * sector, so a fall on top is a worse one than most). There every other band holds, and each ceiling does or the refill
+ * leaves the sector no harder than the same fall without it.
+ */
+export function regrowBands(attacker) {
+  const held = heldAt(`home-${attacker}`).find((h) => h.mix.capital);
+  for (const brood of MIXES) {
+    test(`at home, ${attacker} attacking, a brood of ${brood.join(' ')}, one fallen: every band holds with it bought back at once, and a wave later all but the ceilings the fall alone breaks, which it eases`, () => {
+      forget(); // a brood's plans are its own, and a heap holds only so many
+      for (const [fit, lift, stock, maxed, gunned] of fits()) for (const lost of new Set(brood)) for (const presence of [1, REGROWN_PRESENCE]) {
+        const [boss, fin] = [held, finaleOf(held)].map((h) => {
+          const of = (s, player) => regrownIn(s, player, h, { brood, lost, presence }, lift);
+          return { of: sectors.map((s) => ({ s, stock: of(s, stock), maxed: of(s, maxed) })), gunned: of(12, gunned) };
+        });
+        for (const [fell, back] of REGROWN_AT) {
+          const when = ({ of }, till = back) => of.map((r) => ({ s: r.s, stock: r.stock(fell, till), maxed: r.maxed(fell, till) }));
+          const late = back > fell;
+          try {
+            holdsShapes(when(boss), boss.gunned(fell, back), when(fin), fin.gunned(fell, back), ref, 6, { ceilings: late ? false : BANDS });
+            if (late) {
+              const never = when(boss, Infinity);
+              for (const { s, maxed } of when(boss)) for (const of of ['attrition', 'killTime']) {
+                const ceiling = (s <= BANDS.clear.last ? BANDS.clear : BANDS.deep)[of] * ref[of];
+                assert.ok(maxed[of] <= Math.max(ceiling, never[s - 1].maxed[of]), `sector ${s}: ${of} past its ceiling, and past the fall's own without a refill`);
+              }
+            }
+          } catch (e) {
+            e.message = `${fit}, a ${lost} fallen ${fell} waves in, back at ${back}, landing ${presence}: ${e.message}`;
+            throw e;
+          }
         }
       }
     });
