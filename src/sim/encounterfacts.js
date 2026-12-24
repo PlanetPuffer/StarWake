@@ -72,7 +72,7 @@ const ENTRIES = {
   },
   minelayer: {
     name: 'Minelayer', description: 'Runs up beside your path and crosses it, sowing mines across the way ahead. A mine lies asleep until you come near, then wakes with a flash and flies after you for a few seconds.',
-    tip: 'Bring it down before it crosses. A mine after you is warned of as a missile is: boost away from it, or shoot it.',
+    tip: 'Bring it down before it crosses. MINE with its time to impact means one is after you: boost away from it, or shoot it.',
   },
   dropship: {
     name: 'Dropship', description: "A lander of the navy that attacks a Bloom pilot's home ground: a freighter's hull under armour, a gun on its back and one under its chin. It glides down, sets a flak gun and a burner on the ground, then climbs away to circle and fire.",

@@ -9,7 +9,7 @@ Much better. Ensure the bosses or anything that uses the mines get the same upgr
    (`world.js`), over the foes' index the bolts use (`broadphase.js eachNear`). The ringfort's creep goes.
    Tests: `tests/minehunt.test.js`, `tests/ringfort.test.js`.
 2. A hunting mine has a `target`, as a homing missile does: flares and a decoy draw it, `homingOn` lists it, so the
-   warning, its marks, its chirp and the radar's red blip take it with no code of their own.
+   warning, its marks, its chirp and the radar's red blip take it with no code of their own; the warning reads `MINE` when the soonest is one.
 3. The look: an enemy's mine wears the pale casing and red lamps the ringfort's had, a hunting one blinks fast and trails
    a flame. Scenario `minefield`. Tests: `tests/mines-look.test.js`.
 4. `tests/tools/mines.mjs`: yours beside the other secondaries, and theirs on you. Tune yours at levels 1 and 5; tune

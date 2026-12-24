@@ -272,14 +272,20 @@ test('every hand that lays a mine lays one that hunts', () => {
   assert.deepEqual(hunting(FORT_MINE), { ...hunting(ENEMY_MINE), reach: 70 }, "a ringfort's, that wakes nearer"); // laid: tests/ringfort.test.js
 });
 
-test('a mine after you is warned of as a missile is, with its time and one mark on the radar; one asleep is not', () => {
+test('a mine after you is warned of where a missile is, as MINE with its time, and has one mark on the radar; one asleep has neither', () => {
   const { sim, still } = near(ENEMY_MINE.reach - 5);
   sim.ordnance.spawn({ kind: 'mine', ...hunting(ENEMY_MINE), pos: new Vector3(0, 300, 0), vel: new Vector3(), damage: 1, blast: 18, fuse: 12, life: 25, owner: 'enemy' });
   assert.equal(incomingMissiles(sim).length, 0);
   run(sim, 1, still);
   const incoming = incomingMissiles(sim);
   assert.equal(incoming.length, 1);
-  assert.match(missileWarning(incoming), /^MISSILE \d\.\ds$/);
+  assert.match(missileWarning(incoming), /^MINE \d\.\ds$/);
+  const missile = (z) => sim.ordnance.spawn({ kind: 'missile', pos: new Vector3(0, 0, z), vel: new Vector3(0, 0, -95), damage: 1, life: 20, owner: 'enemy', target: sim.player, targetId: sim.player.id });
+  const far = missile(900);
+  assert.match(missileWarning(incomingMissiles(sim)), /^MINE ×2 \d\.\ds$/, 'the soonest names it');
+  const close = missile(20);
+  assert.match(missileWarning(incomingMissiles(sim)), /^MISSILE ×3 0\.\ds$/);
+  for (const m of [far, close]) sim.ordnance.kill(m);
   const [mine] = minesOf(sim, (o) => o.target);
   mine.chase = 0.01; // it cannot reach you on what thrust it has left
   assert.equal(incomingMissiles(sim)[0].eta, Infinity);

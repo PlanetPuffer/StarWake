@@ -192,8 +192,8 @@ sectors that get harder until your ship is destroyed. There is no respawn.
 - **Mines**, theirs and yours, lie asleep once armed until an enemy of whoever
   laid them comes near (about 100 for theirs, 70 for a ringfort's). Then one wakes with a flash and
   a double pip and flies after that ship for a few seconds, blinking fast and
-  trailing a flame, and blows beside it. One after you is warned of as a missile
-  is: `MISSILE` with its time to impact, a diamond or an edge arrow, and a red
+  trailing a flame, and blows beside it. One after you is warned of where a
+  missile is: `MINE` with its time to impact, a diamond or an edge arrow, and a red
   blip on the radar. Boost and it cannot catch you; or turn inside it, lead it
   into a rock, shoot it, or throw flares or a decoy. It does not see a cloaked
   ship. Yours (the mine dropper) do the same to whoever is on your tail.

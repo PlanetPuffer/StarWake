@@ -1334,7 +1334,7 @@ its states.
 `npm run shot -- mines --sheet` and `-- minefield --sheet` show them staged. Seen as stills, not flown or heard.
 
 - [ ] A minelayer crosses ahead of you: do you see and hear a mine wake in time to boost, shoot it or turn inside it?
-- [ ] One that wakes behind you: do the arrow, the word and the red blip tell you where it is?
+- [ ] One that wakes behind you: do the arrow, `MINE` with its time and the red blip tell you what it is and where?
 - [ ] The courier's chase: is a mine every 8 seconds that comes for you more fun than one every 2.5 that lay still?
 - [ ] Fly the mine dropper with someone on your tail: is it worth a slot beside the seeker now?
 - [ ] Every enemy's mine is pale with red lamps now, not only the ringfort's: do they read against rocks and dark sky?
