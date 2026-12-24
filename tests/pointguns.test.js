@@ -302,7 +302,7 @@ function volleyFrom(off) {
   const shell = { gun: 0, from, mid: from.clone().lerp(to, 0.5), to, at: 2, travel: 4, state: 'away' };
   a.volley = { foe: b, shells: [shell], t: 2, step: 0, fired: true };
   fight.sync(0, 'high', eye);
-  fight.handle({ type: 'shellAway', id: a.id, shell });
+  fight.handle({ type: 'shellAway', id: a.id, shell, volley: a.volley });
   a.volley.t = 3;
   fight.sync(1, 'high', eye);
   const shells = root.getObjectByName('shells'), m = new THREE.Matrix4(), size = new Vector3();
