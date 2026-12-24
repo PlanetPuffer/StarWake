@@ -39,6 +39,7 @@ import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 export { BOSS_NAMES, CAPITAL_NAMES, placeLabel, scoreText, signedText };
 import { TWISTS } from '../sim/twists.js';
 import { homeGround } from '../sim/territory.js';
+import { TARGET_RANGE } from '../sim/targeting.js';
 import { BOSS_NAMES, CAPITAL_NAMES, LANDING_GOAL, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, scoreText, signedText } from './messages.js';
 import { SIDES } from '../sim/sides.js';
 import { encounterName } from '../sim/encounterfacts.js';
@@ -455,9 +456,15 @@ export function showLines(box, list, shown, build, dress) {
 /** The radar's shapes as a voice line opens with them. */
 export const SHAPE_GLYPHS = Object.freeze({ dot: '●', delta: '▲', nabla: '▼', lozenge: '♦', cross: '✕' });
 
-/** A voice line's node: its speaker's side mark and callsign (a rival of yours starred), then the words. */
+/** A voice line's node: its speaker's side mark and callsign (a rival of yours starred), then the words; a recording's its own amber mark and its head over them. */
 function voiceNode(line) {
   const node = document.createElement('div');
+  if (line.recording) {
+    node.className = 'voice recording';
+    el('div', 'voice-name', node, line.name);
+    el('span', 'voice-text', node, line.text);
+    return node;
+  }
   node.className = `voice ${line.foe ? 'foe' : 'friend'}${line.echo ? ' echo' : ''}`;
   node.style.setProperty('--mark', line.css);
   el('span', 'voice-mark', node, `${SHAPE_GLYPHS[line.shape]} `);
@@ -1420,6 +1427,10 @@ export function createHud(root) {
     svg('path', { d: 'M-9 0A9 9 0 1 0 9 0A9 9 0 1 0 -9 0M-4 0H4M0 -4V4' }, mark);
     return { mark, label: svg('text', {}, mark) };
   });
+  // The satellite that holds a recording (see sim/voyage.js), in view within your guns' reach: a box in its light's amber.
+  const recordingMark = svg('g', { class: 'recording-mark' }, overlay);
+  const recordingBox = svg('path', {}, recordingMark), recordingLabel = svg('text', {}, recordingMark);
+  recordingLabel.textContent = 'RECORDING';
   // The names over ships (and the words under the ships at work) drawn this frame, for declutter: each its text element,
   // screen box, distance from you, and the enemy ship it is over.
   const names = [], around = [];
@@ -2130,6 +2141,16 @@ export function createHud(root) {
         named(label, label.textContent, ps.x, ps.y, POD_LABEL_Y, far);
       }
       for (let i = podded; i < podMarks.length; i++) podMarks[i].mark.style.display = 'none';
+      const amber = p.alive && sim.voyage?.amber?.alive ? sim.voyage.amber : null, amberFar = amber ? amber.pos.distanceTo(me.position) : Infinity;
+      const amberAt = amberFar <= TARGET_RANGE ? projectToScreen(amber.pos, camera, width, height) : null;
+      const amberSeen = amberAt !== null && onScreen(amberAt, width, height);
+      recordingMark.style.display = amberSeen ? '' : 'none';
+      if (amberSeen) {
+        const off = amber.pos.distanceTo(camera.position), half = Math.max(bracketSize(off) / 2, (amber.radius * camera.projectionMatrix.elements[5] * height) / 2 / off); // round it, near by
+        setAttr(recordingMark, 'transform', `translate(${amberAt.x},${amberAt.y})`);
+        setAttr(recordingBox, 'd', freighterBox(half));
+        named(recordingLabel, 'RECORDING', amberAt.x, amberAt.y, half + 16, amberFar);
+      }
       // The objective ships: a mark with their name and distance in view, an edge arrow with the same label out of it.
       let allied = 0, courierDrawn = false, placed = 0;
       for (let i = 0, n = p.alive ? objectiveShips(sim, objectives) : 0; i < n; i++) {

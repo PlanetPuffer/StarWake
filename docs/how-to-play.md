@@ -154,6 +154,9 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   your carry if it has room, or goes to your stock when the run ends. Every
   boss delivers one as it falls, straight into your carry (or, with no room,
   your stock).
+- From rank 2 with any side (or 30 mastery over all your ships), one of those satellites may blink slowly in amber: it
+  holds a **recording** from the ship that first came this way. Shoot it open to hear it in the comms, or leave it: it
+  comes again. The dock's **Log** tab, open mid-run too, keeps every one you have opened.
 - A **wing beacon** calls two **wingmen**, who warp in behind you ("WING ON
   STATION · 40 S") in an azure livery on your own ship designs, each with a
   callsign. They are not drones: each fights whatever shot at it first, then
@@ -270,7 +273,7 @@ bosses); a raider's entry gains an Elite badge once you shoot down one of its
 elites. Flying for a side, its rival's **pilots** have a page too (flying for the
 Bloom, both navies'): each pilot's ship by name, and the chosen one flying it,
 with their dossier. **Reset progress** asks before it clears
-everything but your encounters and your ships' mastery and perks. Progress
+everything but your encounters, your log and your ships' mastery and perks. Progress
 and each ship's loadout are saved in the browser.
 
 Each navy brings a cruiser to a fleet battle, a ship a third of its capital's length that holds a place over its capital's
@@ -307,12 +310,20 @@ at the top left names the sector's number, its environment and its seed, with th
 wave, `BOSS` or `GATE OPEN` beneath; the score and combo sit at the top right,
 and the boss's health bar at the top centre.
 
-In a star corona, from sector 3, the star may throw a **solar flare** across the
-sector in the middle of a fight. The comms say which side it is on, its course
-shows faintly for eight seconds, and the radar draws it as a band. Then it burns
-for about twenty seconds, taking 2.5% of your full shield and hull for each second
-you are in it, and holding your shield down. It burns everyone alike, so a raider
-that follows you across it burns too; the rest of the sector is clear.
+From sector 3, the star may throw a **solar flare** across the sector in the
+middle of a fight, in a star corona most of all. The comms say which side it is
+on, its course shows faintly for eight seconds, and the radar draws it as a band.
+Then it burns for about twenty seconds, taking 2.5% of your full shield and hull
+for each second you are in it, and holding your shield down. It burns everyone
+alike, so a raider that follows you across it burns too; the rest of the sector is
+clear.
+
+In an asteroid belt, a wreck field or beside a ringed giant, a **comet** may cross
+instead. The comms say which side it passes on, and the radar draws its trail.
+**Boost is free in the trail**: the gauge fills while you boost, for raiders too.
+The lump of ice at its head is solid, and it breaks the rocks in its way. About
+one run in four to sector 10 meets a flare, and as many a comet, never in two
+sectors running.
 
 From sector 3, about one route card in three is a planet sector: after one wave,
 dive into the marked planet's atmosphere to fight on its surface, then climb past
@@ -370,7 +381,8 @@ environment type, `T` rebuild this sector with the next twist (then none), `Y` r
 (again: the next biome; climbing out goes on to the boss),
 `Tab+C` +1,000 credits (between runs, in the hangar: `Shift+C`), `Tab+R` fill the consumables
 carry (what is left banks with the run), `Tab+B` call a beacon wing without
-spending a beacon, `Tab+V` an elite one, `Tab+G` bring a distress call now, `Tab+P` a solar flare. Using any of
+spending a beacon, `Tab+V` an elite one, `Tab+G` bring a distress call now, `Tab+P` the solar flare or
+comet of this sector (with neither, a flare in a star corona, a comet elsewhere). Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,
 **New seed** rolls a random one), changes nothing about what a run earns:
 a run that used them banks its best score, mastery, standing and war shift as any other. `P` toggles a frame probe with the frame counter

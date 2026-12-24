@@ -16,6 +16,7 @@ import { mergeWar, newWar } from './campaign.js';
 import { unbought } from './pilots.js';
 import { mergeHeard } from './voices/heard.js';
 import { mergeCapitals } from './capitalstate.js';
+import { mergeVoyage, newVoyage } from './voyage.js';
 
 export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad', 'grafter'];
 
@@ -261,6 +262,7 @@ export function startingProgress(shipSeed) {
     items: { ...STARTING_ITEMS }, stock: {}, defeated: {}, elites: {}, sideDefeats: {}, // sideDefeats: of the defeats, the shared types' by side (see encounters.js)
     battlesWon: {}, // the fleet battles won, by the rival side beaten (see run.js endRun, and the Encounters tab)
     heard: '', // the lines you have heard on the radio, run by run (see voices/heard.js)
+    voyage: newVoyage(), // how far you are in the Starwake's story (see voyage.js)
     capitals: {}, // `{ [side]: { broken, levels } }`: the broken parts of each navy's capital you have hurt, and the levels of those you have improved (see capitalstate.js); one not here is as built
     warsWon: {}, // `{ [side]: n }`: the wars won flying for each navy
   };
@@ -269,7 +271,7 @@ export function startingProgress(shipSeed) {
 /**
  * Progress reset to a fresh start in a new ship (`shipSeed`), keeping the encounters (and elites) you have defeated,
  * the mastery your ships earned, the side you fly for with every side's standing, and the war as it stands, and what you have
- * heard on the radio, none of which was bought; the consumables in stock go with the rest, and so does what you bought your squadron's pilots
+ * heard on the radio and of the Starwake's story, none of which was bought; the consumables in stock go with the rest, and so does what you bought your squadron's pilots
  * (their `upgrades`; experience trained stays, as their experience), and your creatures' hide and regrowth; the creatures
  * stay. Every capital is whole again, with nothing improved; the wars won stay.
  */
@@ -278,7 +280,7 @@ export function resetProgress(progress, shipSeed) {
     ...startingProgress(shipSeed), mastery: structuredClone(progress.mastery),
     side: progress.side, standing: structuredClone(progress.standing), war: unboughtWar(structuredClone(progress.war)),
     defeated: { ...progress.defeated }, elites: { ...progress.elites }, sideDefeats: structuredClone(progress.sideDefeats),
-    battlesWon: { ...progress.battlesWon }, warsWon: { ...progress.warsWon }, heard: progress.heard,
+    battlesWon: { ...progress.battlesWon }, warsWon: { ...progress.warsWon }, heard: progress.heard, voyage: { ...progress.voyage },
     ...(progress.brood && { brood: unboughtBrood(progress.brood) }), // a Bloom pilot's creatures (see brood.js)
   };
 }
@@ -445,6 +447,7 @@ export function mergeProgress(saved, shipSeed) {
     sideDefeats: mergeSideDefeats(src.sideDefeats),
     battlesWon: mergeSideCounts(src.battlesWon, SIM_SIDES),
     heard: mergeHeard(src.heard),
+    voyage: mergeVoyage(src.voyage),
     capitals: mergeCapitals(src.capitals),
     warsWon: mergeWarsWon(src.warsWon, war.history),
   };

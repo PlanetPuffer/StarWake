@@ -2185,3 +2185,10 @@ it), and add new deferred findings here in the PR that defers them.
 - **An average pilot does better for the Compact than for the Hegemony** with the cruisers in (69% against 49%; before them, 58% and 69%).
   The limit is on both together, and is held.
 - The Vigil has 17,900 triangles, against the design's "about 15,000": its six lamps are a third of it.
+
+## Landmarks (landmarks)
+
+- Three landmarks out of three on a desert and an ocean, one on the other five planets: the rest of the spec's table is still to build.
+- The needles take 40 to 60 ms to plan, the longest of any landmark: each of the dozen or so spots tried has its 1,400 solids laid out
+  before the spots are compared. Comparing first should cut most of it (not tried).
+- A dead walker must not stand on a planet with a live one. Step 1 of the planet fights holds that when it plans a live one.

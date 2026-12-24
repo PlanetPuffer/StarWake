@@ -23,6 +23,7 @@ import { CAPITALS, RAIDED, raidCard } from './capitalraid.js';
 import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, mended, partsIn, withBroken } from './capitalstate.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
+import { bankVoyage, launchVoyage, voyageAfter, voyageHere } from './voyage.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
@@ -797,9 +798,9 @@ export function planWaves(rng, s, environment = null, {
  * `hires` is who else of your side's roster may be hired for a sector from your capital's bay (squadron.js hiresFor).
  * `capital` is your side's capital as it was left (capitalstate.js shipIn), a navy's: the run holds its state from here (`home`).
  * `heard` is what you have heard on the radio in the runs before (progress.js `heard`): what is said in this one is added as
- * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). What it took is recorded, so the stock is settled only when the run banks (see endRun).
+ * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). `voyage` is the story as you have it (voyage.js voyageFor). What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE, capital = AS_BUILT) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE, capital = AS_BUILT, voyage = null) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return entering({
@@ -831,6 +832,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     lastBattle: 0, // the last sector whose route offered a fleet battle (0: none), which the next is due by (see battleroute.js)
     snared: false, // this sector was reached through a jump trap (see snared), which pays as an ambush does
     deadShip: false, // a dead ship is adrift in this sector (see deadShipAt)
+    afterEvent: false, // the sector before drew a space event, so this one has none (see spaceevents.js)
     lastTrap: 0,   // the last sector with a jump trap (0: none), which the next waits on
     lastDuel: 0,   // the last squadron duel flown (its sector's number; 0: none), which the next waits on (see duel.js duelDue)
     battlesWon: {}, // fleet battles won and cleared, by the rival side beaten (see battlesWon)
@@ -851,6 +853,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     home: SIDE_IDS.includes(side) ? launchHome(capital) : null, // your side's capital as this run has it (see capitalstate.js homeAfter); the Bloom's is not kept
     war: { line, ...NO_TALLY, pilots: cast, squadron, hires, met: {}, forced: false, ...(past ? { past } : {}) }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js), and what the radio takes of the war's memory (warpast.js pastFor)
     radio: { heard, said: '', turns: {} }, // what you had heard on the radio at launch, what you have heard since, and how often each mate has spoken (see radio.js createRadio)
+    voyage: launchVoyage(voyage), // the story as this run has it (see voyage.js), or null
   });
 }
 
@@ -867,7 +870,7 @@ export const curveOf = (run) => run.sector - (run.curveLag ?? 0);
 export const curveAfter = (run) => curveOf(run) + (run.battle ? 0 : 1);
 
 /** What a run banks across a sector's legs besides its score (that is `sectorScore`): see foldLeg. */
-const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war', 'brood', 'seeds', 'rack'];
+const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war', 'brood', 'seeds', 'rack', 'voyage'];
 
 /** `run` as it enters its sector, with `entry`: what it had banked then (BANKED), for restartSector. */
 const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) => [k, run[k]])) });
@@ -957,6 +960,7 @@ export function advanceRun(run, sim, card) {
     carry: null,
     snared: trap,
     deadShip: deadShipAt(run, card),
+    afterEvent: Boolean(sim.space),
     lastTrap: trap ? run.sector + 1 : run.lastTrap ?? 0,
     sector: run.sector + 1,
     curveLag: (run.curveLag ?? 0) + (run.battle ? 1 : 0), // a battle holds the curve (see curveAfter)
@@ -975,6 +979,7 @@ export function advanceRun(run, sim, card) {
     home: homeAfter(run.home, run.battle, sim),
     war: { ...tallied(run, sim), met: metWith(run, sim), forced: forcedWith(run, sim) },
     radio: { ...run.radio, ...sim.radio?.carried },
+    voyage: voyageAfter(run, sim),
     chips: run.chips + sim.chips,
     stowed: addCounts(run.stowed, sim.stowed),
     hull: Math.min(hullMax, hull + sim.ship.warpRepair * hullMax),
@@ -1020,6 +1025,7 @@ export function foldLeg(run, sim, leg) {
     rescueCredits: run.rescueCredits + sim.rescue, // …and so is a saved freighter's pay
     war: { ...run.war, met: metWith(run, sim), forced: forcedWith(run, sim) }, // …and what it met of the named pilots, and whether its forced flight has flown
     radio: { ...run.radio, ...sim.radio?.carried },
+    voyage: voyageAfter(run, sim),
     brood: settled(run.brood, sim, false),
     seeds: [...run.seeds, ...(sim.seeds ?? [])],
     rack: sim.rack?.guns ?? run.rack ?? null,
@@ -1058,10 +1064,10 @@ export function foldLeg(run, sim, leg) {
  * `biome` in its place, debug). Its `pilots` (see pilotsFor): the cast but those downed this run, the rivals
  * among them not met yet (`due`) and whether its forced flight has flown; null when the run meets none. Its `squadron`: the run's mates but those downed this
  * run (see squadron.js; the world flies them in a squadron sector), its `hires` those who may still be hired (see
- * createRun). Its `radio`: see airOf.
+ * createRun). Its `radio`: see airOf. Its `voyage`, where the story has something in it: see voyage.js voyageHere.
  */
 export function sectorOptions(run, { biome = null } = {}) {
-  const seed = run.sectorSeed;
+  const seed = run.sectorSeed, voyage = voyageHere(run);
   let surface = null;
   if (run.planet && run.leg === 'surface') {
     const plan = planSector(seed, null, { descent: true, sector: run.sector, arena: run.arena, alien: alienWorld(run.territory, run.side) });
@@ -1076,6 +1082,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       planet: run.planet, stage: run.leg === 'trap' ? 'trap' : run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       ...(run.snared && run.leg !== 'trap' && { snared: true }), // its first wave met in the trap
       ...(run.deadShip && { deadShip: true }),
+      ...(run.afterEvent && { afterEvent: true }),
       spaceWaves: run.planet ? run.spaceWaves ?? 1 : null, // a planet run made before its flow was drawn flies one wave
       consumables: run.consumables, pick: run.pick, pilots: pilotsFor(run.war) ?? (run.battle ? { cast: [], due: [], forced: false } : null), // a battle's rival squadron comes even with nobody left to fill it (see enemysquad.js)
       squadron: (run.war.squadron ?? NONE).filter((m) => !run.war.met?.[m.id]?.downed).map((m) => trusting(m, run.war.met)),
@@ -1085,6 +1092,7 @@ export function sectorOptions(run, { biome = null } = {}) {
       brood: run.brood && !run.capital ? sectorBrood(run.brood.members, run.brood.slots) : null,
       seeded: run.seeds.length > 0, // a run with a pod in hand finds no more
       rack: run.rack,
+      ...(voyage && { voyage }),
     },
     surface,
   };
@@ -1239,6 +1247,7 @@ export const runSoFar = (run, sim) => ({
   elites: addCounts(run.elites, sim.elites),
   sideDefeats: addSideCounts(run.sideDefeats, sim.sideDefeats),
   battlesWon: battlesWon(run, sim),
+  voyage: voyageAfter(run, sim),
 });
 
 /**
@@ -1332,7 +1341,7 @@ function masteryLine(mastery, ship, gained) {
 /**
  * End the run in `sim`'s sector and bank it: the bank gains runCredits (or pays, when the run spent more than it
  * earned); the best score rises when it is beaten; what the run defeated is added to the record; the
- * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock); each sector's
+ * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock); the recordings it opened are kept (voyage.js); each sector's
  * mastery goes to the ship that was flying as it ended, this one's to the ship flying now (see creditMastery); and the side it was launched for gains as much standing as all its ships (masteryGained: the
  * sides design, a side earns standing as a ship earns mastery) and a point more for each squadron sector cleared. The
  * war's front line moves (see campaign.js bankWar, and warReport); what was heard on the radio joins what you have
@@ -1369,6 +1378,7 @@ export function endRun(flown, sim, progress) {
       capitals: run.home ? withBroken(progress.capitals, run.side, broken) : progress.capitals,
       warsWon: war.line?.resolved?.won ? { ...progress.warsWon, [run.side]: (progress.warsWon[run.side] ?? 0) + 1 } : progress.warsWon,
       heard: bankHeard(progress.heard ?? '', (sim.radio?.carried ?? run.radio)?.said),
+      voyage: bankVoyage(progress.voyage, voyageAfter(run, sim)),
       mastery,
       standing,
     },

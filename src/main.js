@@ -32,6 +32,7 @@ import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
 import { fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
 import { advanceRun, bossPool, createRun, endRun, foldLeg, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, warpShop } from './sim/warpshop.js';
+import { voyageFor } from './sim/voyage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, RAIDED, raidCapital } from './sim/capitalraid.js';
@@ -356,6 +357,7 @@ function route(ev, cleared, arrivals) {
     case 'boostRefill': hud.boostRefill(); break;
     case 'closeCall': if (ev.back > 0) hud.boostRefill(); audio.closeCall({ level: 1, near: 1, side: ev.side }); break;
     case 'callout': if (ev.hail) audio.hail(ev.side); break;
+    case 'recording': audio.recording(); break;
     case 'shieldDown': audio.shieldDown(); break;
     case 'playerDestroyed':
       timers = []; // nothing still waiting (the gate's message, a leg's swap) talks over the death
@@ -833,7 +835,7 @@ function launch() {
   dock.close();
   const { campaign } = progress.war, { perks } = shipStats(progress);
   const next = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, perks), progress.heard, pastFor(progress.war, progress.side, perks.squadSlots),
-    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), shipIn(progress.capitals, progress.side));
+    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), shipIn(progress.capitals, progress.side), voyageFor(progress));
   sightings = {};
   domeTaught = false;
   view.setWarp(); // out of the still sector behind the dock
@@ -1200,9 +1202,9 @@ function debugDistress() {
   if (!sim.callDistress()) hud.debug(sim.freighters.some((f) => f.alive && f.left !== undefined) ? 'A FREIGHTER IS ALREADY OUT' : 'NO DISTRESS CALL HERE');
 }
 
-/** Debug: a solar flare at once, or why not. */
-function debugFlare() {
-  if (sim.player.alive && !sim.callFlare()) hud.debug('NO FLARE HERE');
+/** Debug: a space event at once, a corona's flare or a comet, or why not. */
+function debugSpaceEvent() {
+  if (sim.player.alive && !sim.callSpaceEvent()) hud.debug('NO SPACE EVENT HERE');
 }
 
 function debugInvincible() {
@@ -1240,7 +1242,7 @@ const DEBUG_COMMANDS = {
   fill: debugFill,
   beacon: debugBeacon,
   distress: debugDistress,
-  flare: debugFlare,
+  spaceEvent: debugSpaceEvent,
   probe: toggleProbe,
 };
 
