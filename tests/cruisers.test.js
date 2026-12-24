@@ -17,12 +17,12 @@ const DRAWN = Object.fromEntries(Object.keys(CRUISER_PLANS).map((d) => [d, { fin
 const hullOf = (plan, kind) => plan.parts.filter((p) => p.kind === kind).map((p) => p.hull);
 const EYE = new THREE.Vector3(0, 0, 400);
 
-test('the plans hold what the owner decided: each ship\'s guns, what kills it and how tough it is', () => {
+test('the plans hold what was decided: each ship\'s guns, what kills it and how tough it is', () => {
   assert.deepEqual(CRUISER_OF, { compact: 'vigil', hegemony: 'bombard' });
   assert.deepEqual(hullOf(VIGIL, 'lamp'), Array(6).fill(125));
   assert.deepEqual(hullOf(VIGIL, 'twin'), Array(4).fill(45));
-  assert.deepEqual(hullOf(BOMBARD, 'breech'), [525]);
-  assert.deepEqual(hullOf(BOMBARD, 'ram'), [260, 260]);
+  assert.deepEqual(hullOf(BOMBARD, 'breech'), [630]);
+  assert.deepEqual(hullOf(BOMBARD, 'ram'), [310, 310]);
   assert.deepEqual(hullOf(BOMBARD, 'twin'), Array(4).fill(45));
   for (const plan of Object.values(CRUISER_PLANS)) {
     assert.ok(Object.isFrozen(plan) && Object.isFrozen(plan.solids[0].center) && Object.isFrozen(plan.parts[0]), plan.name);

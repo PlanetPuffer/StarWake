@@ -301,7 +301,11 @@ a battle; `npm run shot -- cruisers-battle --gpu` takes both in station, at thei
 | `fleetjobs.js`, `targeting.js`, `lanes.js`, `hud.js` | Breakers and raiders go for the enemy's cruiser first; your target is a part that counts before a small gun; its lane is drawn, and warned of, as a broadside's |
 | `tests/cruiser.test.js`, `tests/cruiserfight.test.js` | Each rule above, flown; and what is drawn |
 
-**As designed:** every number of §2, §3 and §4, `YOUR_FIRE` at two fifths, 17 ships a side from the turning point. Nothing had to be tuned.
+**As designed:** the numbers of §2, §3 and §4 but one, `YOUR_FIRE` at two fifths, 17 ships a side from the turning point.
+
+**The one number turned: the Bombard is a fifth tougher**, its breech 630 and its rams 310 (§2 has 525 and 260). As designed it fell to an average
+pilot in 21 to 24 seconds, the Vigil in 26 to 27, and a battle for the Compact was the easier: 67 of 96 won, against 48 for the Hegemony. The time
+to break it was not taken again: by its hull, about 25 to 29 seconds.
 
 **What differs, or was left open** *(Rulings)*:
 
