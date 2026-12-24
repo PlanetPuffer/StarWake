@@ -1,9 +1,11 @@
 // The enemy looks' pictures, drawn on the GPU by the game's own renderer code:
-//   node docs/mockups/enemy-looks/pictures.mjs <out dir> <1|2|3> [sheet,roles,builders,fight,outlines,cost,film]
+//   node docs/mockups/enemy-looks/pictures.mjs <out dir> <1|2|3> [sheet,roles,builders,fight,outlines,cost,friend,bosses,seen,tones,film,stills]
 // `sheet`: a group's roles, new beside today. `roles`: each once large. `builders`: the three builders of two roles.
 // `film`: a gunboat losing an engine, then a gun (needs ffmpeg; `stills`: six of its frames instead).
 // `fight`: one squad 300 off as you see it, today and new. `outlines`: every role's cut-out at 40 px, unnamed.
 // `friend`: a ship of your wing beside the same one flown against you.
+// `bosses`: the Ringfort and the Ironmaw 300 and 900 off, new and today.
+// `tones`: how light each hull is on screen, against the Bastion's (look.js tones).
 // `seen`: how far each stands out at 300 and 600 off, today and new (look.js standsOut).
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -55,8 +57,8 @@ await withPage(out, async (page) => {
     await save(`group-${group}-outlines-40px.png`, tiles, 12 * 48 + 28, roles.length * 48, { type: 'image/png' });
   }
   if (which.includes('cost')) for (const id of roles) for (const side of sidesOf(id)) console.log(JSON.stringify(await page.evaluate(([i, s]) => window.enemyLooks.count(i, s), [id, side])));
-  if (which.includes('tones')) for (const [id, dist, tall] of [['bastion', 1200, 1000], ...['ringfort', 'ironmaw'].flatMap((h) => [[h, 160, 260], [h, 300, 260], [h, 900, 260]])]) for (const old of id === 'bastion' ? [false] : [true, false]) for (const shade of id === 'ringfort' ? SHADES : [3]) {
-    console.log(`${id} ${dist} ${old ? 'today' : 'new'} paint ${shade}: L* ${(await page.evaluate(([i, o]) => window.enemyLooks.tones(i, o), [id, { shade, old, dist, tall }])).join(' ')}`);
+  if (which.includes('tones')) for (const [id, dist, tall] of [['bastion', 1200, 1000], ...roles.flatMap((id) => [40, 300, 900].map((d) => [id, mid[id] < 30 ? d : Math.max(d, 160), mid[id] * 4.4]))]) for (const old of id === 'bastion' ? [false] : [true, false]) for (const side of id === 'bastion' ? ['hegemony'] : sidesOf(id)) for (const shade of id === 'ringfort' ? SHADES : [3]) {
+    console.log(`${id} ${side} ${dist} ${old ? 'today' : 'new'} paint ${shade}: L* ${(await page.evaluate(([i, o]) => window.enemyLooks.tones(i, o), [id, { side, shade, old, dist, tall }])).join(' ')}`);
   }
   if (which.includes('seen')) for (const behind of ['sky', 'nebula', 'rock']) for (const dist of [300, 600]) for (const id of roles) {
     const at = async (old) => { const all = await page.evaluate(([i, sides, o]) => sides.map((side) => window.enemyLooks.standsOut(i, { side, ...o })), [id, sidesOf(id), { old, dist, behind }]); return Object.fromEntries(Object.keys(all[0]).map((k) => [k, all.reduce((n, r) => n + r[k], 0) / all.length])); };

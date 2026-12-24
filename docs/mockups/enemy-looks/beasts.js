@@ -1,6 +1,7 @@
 // Group 3's animals, redrawn as the good ones are (src/render/creature.js): one skin of flesh a beast, its bone, teeth
 // and lights in its vertices, swimming on the GPU in creature.js's own hide. In the game these become builders in
-// creature.js beside the skimmer's; `sheet`, `cord` and `bead` below are its own three, which it does not hand out. The
+// creature.js beside the skimmer's; `sheet`, `cord`, `bead` and `grain` below are its own (its
+// `flesh` is this `grain`), which it does not hand out. The
 // wild spore jelly is creature.js's jelly as it stands: only a brood's is drawn so today.
 // Each is drawn at radius 1, nose along -Z, `aShell` marking what hinges: a jaw, a valve.
 import * as THREE from 'three';

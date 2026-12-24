@@ -35,11 +35,11 @@ Each is told by its outline, since what it is decides what you do. Most have a p
 
 | Role | Its outline | What moves | Built by |
 |---|---|---|---|
-| Shield drone | A ring with a small body in it | The ring turns, and opens as it shelters | all three |
+| Shield drone | A ring with a small body in it | The ring turns, its lamps rising as it shelters; the Hegemony's square frame runs forward | all three |
 | Pulse drone | A horn: a trumpet, a square siren, a dish of odd plates | It runs out off a lit coil before each pulse | all three |
 | Scavenger | A mouth with a belly behind it | The jaws gape | all three |
 | Buzzsaw | A saw with a motor behind it | The saw spins, its guard draws back | all three |
-| Courier | Tanks, containers and a crate on a needle | The load turns to drop a mine; fins close with speed | all three |
+| Courier | Tanks, containers and a crate on a needle | The Compact's and the rogue's load turns to drop a mine; fins close with speed | all three |
 | Mine tender | A carousel of mines | It turns to the next mine | rogue |
 | Reaver | A stolen frigate patched with what it took | Its claw swings down | rogue |
 | Tether | A pair of pincers | The arms open, then close | Hegemony |
@@ -52,10 +52,10 @@ Each is told by its outline, since what it is decides what you do. Most have a p
 | Ringfort | A round keep in two rings. A ring's open quarter is bare rails, so you see where to fly | Shutters part over its furnace before a pulse |
 | Ironmaw | A mining beast: jaws, a toothed roller in the mouth, hooked saws, lapped armour, a trench of capacitors down its back | The jaws open, the saws turn, lamps light with each tell |
 | Leviathan | A toothed skull, a plated body with fins | The jaws open before a lunge |
-| Leech | A sucker mouth full of hooks, a tapering body | The mouth clamps |
+| Leech | A sucker mouth full of hooks, a tapering body | Its body ripples; its lights rise as it latches on |
 | Spore jelly | A veined bell with tendrils (the brood's own) | It swells and lights before it bursts |
 | Barbshell | A spined clam | It opens on a lit rim to fire |
-| Rider | A plated louse with legs and claws | The claws grip |
+| Rider | A plated louse with legs and claws | It crawls in place; its lights rise as it holds on |
 
 The five animals are drawn as the good ones are, with `creature.js`'s hide, and not with the ship kit.
 
@@ -76,7 +76,7 @@ Measured in the game's own pixels at 300 and 600, on a dark sky, a nebula and in
 | Group 1, but the dropship | Easier: 1.1 to 16 times the light |
 | Dropship | 0.3 to 0.6 of the light, still over 4,000 lit pixels. Today's glow fills the screen; matching it is not the aim |
 | Group 2, but the tender | About as easy or easier: 0.9 to 2.9 times the light |
-| Mine tender | 1.05 to 1.15 times on a dark sky, 0.56 to 0.75 on a nebula or a rock, over 1,000 lit pixels at 600 |
+| Mine tender | 1.3 to 1.4 times on a dark sky, 0.6 to 0.75 on a nebula or a rock, over 1,100 lit pixels at 600 |
 | Leech, jelly, barbshell, rider | Easier: 1.4 to 7 times the light |
 | Ironmaw | Easier: 1.1 to 1.4 times |
 | Ringfort | 0.85 to 1, over 55,000 lit pixels |
@@ -89,12 +89,14 @@ The Bastion was once too dark to see, and was fixed with lighter graphite and a 
 | | Half its pixels are under | A quarter are under | Black |
 |---|---|---|---|
 | Bastion, as fixed | 46 | 23 | 10% |
-| Ringfort today, at 300 | 29 | 11 | 24% |
-| Ringfort new, at 300 and at 900 | 46 and 46 | 36 and 36 | 0% |
-| Ironmaw today, at 300 | 40 | 29 | 1% |
-| Ironmaw new, at 300 and at 900 | 49 and 50 | 35 and 36 | 1% and 0% |
+| Ringfort today, at 300 | 29 | 12 | 23% |
+| Ringfort new, at 300 and at 900 | 46 and 46 | 36 and 37 | 0% |
+| Ironmaw today, at 300 | 32 | 22 | 4% |
+| Ironmaw new, at 300 and at 900 | 44 and 44 | 31 and 31 | 2% and 1% |
 
-Both keep grey plates in even steps, with only the Ironmaw's rust and their lamps as colour (`bosses-300-and-900-off.jpg`). In the game this is a paint for each role, as the ovarch has (`palettes.js ROLE_PAINTS`), and the kit's fill at 0.2 for them. The Ringfort then stops taking its paint from the raiders' five.
+Both keep grey plates in even steps, with only the Ironmaw's rust and their lamps as colour (`bosses-300-and-900-off.jpg`). In the game this is a paint for each role, as the ovarch has (`palettes.js ROLE_PAINTS`), and the kit's fill at 0.2. The Ringfort then stops taking its paint from the raiders' five, and wears silver bands (`0x9aa3ad`, as pictured).
+
+**The same for the Hegemony's and the rogues' ships**, whose first pictures had 35 to 50% of their pixels black up close. Their darks are lifted a little and the fill is 0.3 in place of 0.12: now 3 to 21%, half their pixels over 20 up close and over 29 at 300. The colours are the same, so the approved look holds. The mine tender has the bosses' lift: 79% black today, 10% now.
 
 ## Pieces that come off
 
@@ -116,7 +118,7 @@ A strafer or minelayer was tried and left out: one in ten lost anything before i
 
 So where you come from decides what you take: from a gunboat's rear quarter the near engine, from above a turret, from a frigate's side the near rack. Aim-assist is untouched. A lean of the assist toward the piece under your nose was tried and dropped: in 80 sectors it made nothing easier or harder that held, and cost good hands up to 22% more hull in some.
 
-Beams' steady heat, burns and blasts carry no point, so they take no piece.
+A blast counts as a shot from whoever set it off. Beams' steady heat and burns carry no point, so they take no piece.
 
 **What losing it does.** You see it: the piece tumbles off, and the ship smokes where it was. No words on screen.
 
@@ -129,7 +131,7 @@ A cripple still calls, flees and rams as its role does. An ace and the rival pil
 
 **With what is there already.**
 
-- **The Grafter** tears one gun off a ship at half hull. A gun shot off is gone, so it cannot be torn. A ship with one gun left still gives it; one with none gives nothing. A ship torn by it keeps its engines.
+- **The Grafter** takes a ship's gun whole: once torn, every gun of it is silent, as its spec says. So a ship with any gun standing can be torn and gives one; one with all of them shot off has none to give. A torn ship's engines can still be shot off.
 - **Wreckage** is cut from what is drawn, so a lost piece is simply not in it. A piece shot off is one more piece of wreckage and counts toward the same limit.
 - **A fusion** (a creature on its hull) loses nothing.
 - **Smoke, fire and the critical step** stay at a half, a quarter and a tenth.
@@ -148,7 +150,8 @@ The film `gunboat-loses-pieces.mp4` (made by `pictures.mjs`, not kept here) show
 
 Every hit size, muzzle, mount and turret pivot stays. The plans that give them, and the wreck's cells, stay in `shipplan.js` and `sidekits.js` for the sim and stop being drawn, as with the ships you fly.
 
-- Most new bodies stay within 2% of their hit sphere. These reach further, in thin parts only: the buzzsaw's saw (3.98 for 3.1, as today's does), the pulse drone's horn (2.9 for 2.7), the barbshell's spines (4.13 for 3.6), the Ringfort's outer turrets (66.6 for 60; the ring's turrets are ships of their own there). None needs another hit size.
+- Most new bodies stay within 3% of their hit sphere. These reach further, in thin parts only: the Hegemony's shield drone (2.18 for 2.1), the buzzsaw's saw (3.98 for 3.1, as today's does), the pulse drone's horn (2.9 for 2.7), the barbshell's spines (4.13 for 3.6), the Ringfort's outer turrets (66.6 for 60; the ring's turrets are ships of their own there). None needs another hit size.
+- **Turrets are drawn at the plan's own pivots.** A gunboat's plan sets its deck turrets in line or side by side, by its look and for any builder, so each builder's gunboat is built in two shapes; the mockup draws one of the two for each, and the other has not been looked at. The dropship's belly turret is 0.7 off the sim's here, and a rogue strafer's guns, which its plan sets a little forward or back, are drawn one way.
 - A boss's parts stay ships of their own on their mounts. The Ringfort's rings and pylons and the Ironmaw's saws, vents and capacitors are drawn at the size and place the sim has them, so `partsfit.test.js` keeps holding.
 
 ## Cost
@@ -183,7 +186,7 @@ So a sixth to an eighth of the draws, and fewer triangles everywhere but one wav
 
 **Building is the real cost**: 6 to 28 ms a ship on this busy Mac, 60 to 82 for a boss. A builder's role in one paint is one shape, so each is built once during the jump and shared by all of its kind. One that arrives unplanned starts as its far version.
 
-**Budgets, held by a test**: 2 draws; near and far no more than the table plus 5%.
+**Budgets, held by a test**: the table's draws, and near and far no more than its triangles plus 5%.
 
 ## What is deleted
 
@@ -197,7 +200,7 @@ So a sixth to an eighth of the draws, and fewer triangles everywhere but one wav
 - Each role, builder and version: within its budget and its reach; every gun named in the plan is drawn within 0.3 of its muzzle; every piece the sim names is a part the drawing has.
 - The old plans' fingerprints stay as they are: radius, muzzles, pivots and wreck cells did not move.
 - Motion follows `act`, `spin` and `kick` only, and rests at rest. With reduced motion, tells still show.
-- Paint: every hull's middle L* against black at least 40 at 300. The mockup measures it (`pictures.mjs tones`); in the game the test holds each paint's lightness and fill.
+- Paint: the mockup measures L* (`pictures.mjs tones`): half of each ship's pixels are over 28 at 300, and half of the two bosses' over 43. In the game the test holds each paint's lightness and its fill to the values here.
 - Pieces: a hit takes the hull the same with and without them; a shot from the rear quarter finds the near engine, one from ahead the hull; an engine gone halves the turn; a gun gone is silent; a fusion, an ace and a rival have none; the same seed gives the same fight; a guest sees the same piece go.
 
 ## Build plan
@@ -208,7 +211,7 @@ Small PRs, in order. The first waits for the kit's own first PR.
 2. **Group 1's looks**, drawn, shared and built in the jump. Nothing in the sim.
 3. **Pieces** on gunboat, frigate and dropship, with their measurements.
 4. **Group 2's looks.**
-5. **The animals**, in `creature.js`.
+5. **The animals**, in `creature.js`, on its own `sheet`, `cord`, `bead` and `flesh`; the mockup's copies of those are not carried over.
 6. **The leviathan**, head, coil and node, each still its own ship.
 7. **The Ringfort and the Ironmaw**, a part at a time on their mounts, with their paints.
 

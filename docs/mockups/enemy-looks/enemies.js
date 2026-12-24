@@ -357,6 +357,7 @@ function frigate(k, side) {
 
 // ---------- the gunboat: a slab with turrets on it ----------
 // Two turrets on its deck and one under it, each a gun of its own; an engine stands out on either side, to be shot off.
+// The sim's plan sets the deck's two in line or side by side, by its look, for any builder; one way each is drawn here.
 
 function gunboat(k, side) {
   if (side === 'compact') {
@@ -368,7 +369,7 @@ function gunboat(k, side) {
     k.fin([[0, 0], [1.1, 0.8], [1.1, 1.15], [0, 1.2]], 0.1, [0, 1.4, 1.5], 0, { both: false, paint: 'accent' });
     turret(k, side, [0, 1.32, -2.1], 0, { u: 1.3 });
     turret(k, side, [0, 1.36, -0.27], 1, { u: 1.3 });
-    turret(k, side, [0, -1.32, -0.4], 2, { u: 1.3, out: -1 });
+    turret(k, side, [0, -1.32, 0], 2, { u: 1.3, out: -1 });
     k.box([1.0, 0.5, 2.2], [2.1, -0.3, 1.9], { paint: 'dark' });
     k.move([1.9, 0, 1.8], (s) => ({ turn: [0, 0.16 * s.yaw, 0] }), () => {
       const n = k.hull([[0.3, 0.6, 0.6, 0.6, 2.72, -0.4], [0.6, 0.78, 0.78, 0.78, 2.72, -0.4], [2.9, 0.76, 0.76, 0.76, 2.72, -0.4], [3.4, 0.68, 0.68, 0.68, 2.72, -0.4]], { section: 'round', both: true, ends: ['soot', 'dark'] });
@@ -385,7 +386,7 @@ function gunboat(k, side) {
     k.box([1.3, 0.5, 1.3], [0, 1.55, 2.0], { both: false, nose: [0.8, 0.8] });
     k.box([1.4, 0.08, 1.1], [0, 1.83, 2.05], { both: false, paint: 'accent' });
     k.box([1.0, 0.12, 0.08], [0, 1.55, 1.32], { both: false, paint: 'lamp' });
-    turret(k, side, [1.05, 1.28, -0.85], 0, { u: 1.3 }); turret(k, side, [-1.05, 1.28, -0.85], 1, { u: 1.3 }); turret(k, side, [0, -1.3, -0.4], 2, { u: 1.3, out: -1 });
+    turret(k, side, [1.05, 1.28, -0.85], 0, { u: 1.3 }); turret(k, side, [-1.05, 1.28, -0.85], 1, { u: 1.3 }); turret(k, side, [0, -1.3, 0], 2, { u: 1.3, out: -1 });
         k.move([2.0, 0, 2.2], (s) => ({ turn: [0, 0.12 * s.yaw, 0] }), () => {
       k.box([1.3, 1.5, 2.6], [2.72, -0.3, 2.2], { cut: 0.16, nose: [0.8, 0.8] });
       k.box([1.38, 1.58, 0.34], [2.72, -0.3, 1.6], { paint: 'accent', cut: 0.14 });
@@ -394,7 +395,7 @@ function gunboat(k, side) {
     }, { far: true, name: 'engine' });
   } else {
     // Two halves of two ships bolted at a waist of girders; its engines are one big and a pair of small.
-    const f = k.hull([[-4.9, 0.9, 0.2, 0.44], [-4.2, 1.7, 0.72, 0.76], [-1.4, 2.15, 0.86, 0.86], [-1.0, 1.9, 0.76, 0.76]], { section: 'fold', paint: (z, s) => (s > 4 ? 'dark' : 'patch'), ends: ['dark', 'dark'] });
+    k.hull([[-4.9, 0.9, 0.2, 0.44], [-4.2, 1.7, 0.72, 0.76], [-1.4, 2.15, 0.86, 0.86], [-1.0, 1.9, 0.76, 0.76]], { section: 'fold', paint: (z, s) => (s > 4 ? 'dark' : 'patch'), ends: ['dark', 'dark'] });
     const a = k.hull([[-0.5, 1.5, 0.76, 0.76], [-0.2, 1.75, 0.88, 0.86], [2.8, 1.7, 0.84, 0.82], [3.3, 1.4, 0.64, 0.64]], { section: 'block', ends: ['dark', 'dark'] });
     for (const [x, y] of [[0.9, 0.5], [0.9, -0.5]]) k.rod([x, y, -1.2], [x, y, -0.4], 0.12, { paint: 'metal', both: true });
     k.box([2.8, 1.2, 0.7], [0, 0, -0.75], { both: false, paint: 'dark' });
@@ -402,7 +403,7 @@ function gunboat(k, side) {
     wanted(k, a, [[0.05, 0.16], [0.37, 0.16]], 1.7);
     k.box([0.8, 0.8, 1.0], [-0.55, 1.15, 1.7], { both: false, paint: 'patch', nose: [0.8, 0.8] });
     k.rod([0.5, 0.8, 2.2], [0.5, 2.1, 2.6], 0.05, { paint: 'metal' });
-    turret(k, side, [0, 1.32, -2.1], 0, { u: 1.3, paint: 'body' }); turret(k, side, [0, 1.36, -0.27], 1, { u: 1.3, paint: 'patch' }); turret(k, side, [0, -1.32, -0.4], 2, { u: 1.3, out: -1 });
+    turret(k, side, [0, 1.32, -2.1], 0, { u: 1.3, paint: 'body' }); turret(k, side, [0, 1.36, -0.27], 1, { u: 1.3, paint: 'patch' }); turret(k, side, [0, -1.32, 0], 2, { u: 1.3, out: -1 });
     k.box([1.2, 0.5, 1.6], [1.9, -0.2, 1.9], { paint: 'dark' });
     k.move([2.0, 0, 2.0], (s) => ({ turn: [0, 0.12 * s.yaw, 0] }), () => {
       k.box([1.35, 1.5, 2.4], [2.72, -0.3, 2.2], { both: false, cut: 0.16, nose: [0.8, 0.8] });

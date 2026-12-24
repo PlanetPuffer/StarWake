@@ -39,14 +39,19 @@ function enemyPaints(palette) {
 }
 
 /**
- * A boss's hull against black space, as the Bastion's was made to read (capitalplan.js BASTION `fill`): its raider's paint
- * lifted toward a mid grey, plates, recesses and bare metal in even steps apart, a bigger share of it given off as light
- * (`fill`), and more of its edge light near (`edge`).
+ * Dark paint against black space, as the Bastion's was made to read (capitalplan.js BASTION `fill`): its darks lifted
+ * toward a mid grey and a bigger share of it given off as light (`fill`). A `boss`, seen whole and from far, and the
+ * tender, which no fire lights, more: plates, recesses and bare metal in even steps apart, and more edge light near (`edge`).
  */
-const LIFT = { fill: 0.2, edge: 0.5, to: { body: [0x8b9199, 0.62], patch: [0xa4a7a8, 0.6], dark: [0x5d646d, 0.6], metal: [0x9aa3ae, 0.5], soot: [0x23272c, 1] } };
-function lifted(paints) {
+const LIFT = {
+  dark: { fill: 0.3, edge: 0.3, to: { body: [0x8b9199, 0.12], dark: [0x5d646d, 0.35], soot: [0x23272c, 0.6] } },
+  boss: { fill: 0.2, edge: 0.5, to: { body: [0x8b9199, 0.62], patch: [0xa4a7a8, 0.6], dark: [0x5d646d, 0.6], metal: [0x9aa3ae, 0.5], soot: [0x23272c, 1] } },
+};
+const lightness = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+const liftOf = (id, paints) => (HULKS[id] || id === 'tender' ? LIFT.boss : lightness(paints.body) < 0.12 ? LIFT.dark : null);
+function lifted(paints, lift) {
   const p = { ...paints };
-  for (const [slot, [grey, share]] of Object.entries(LIFT.to)) p[slot] = p[slot].clone().lerp(new THREE.Color(grey), share);
+  for (const [slot, [grey, share]] of Object.entries(lift?.to ?? {})) p[slot] = p[slot].clone().lerp(new THREE.Color(grey), share);
   return p;
 }
 
@@ -63,15 +68,15 @@ function haloAt(dist, id, engines) {
 }
 
 /** Role `id` redrawn as `side` builds it, or (`ally`) as one of your own wing wears it. `userData.pose(state, flame length)` stands it. */
-export function redrawn(id, { side = 'compact', shade = 3, fine = true, hurt = 0, hidden = [], lamp = 1, scale = 1, dist = 40, ally = false } = {}) {
+function redrawn(id, { side = 'compact', shade = 3, fine = true, hurt = 0, hidden = [], lamp = 1, scale = 1, dist = 40, ally = false } = {}) {
   const far = Math.min(1, Math.max(0, (dist - 80) / 170)); // near, its paint says who built it; far off, its rim, its lamps and its engines' glow say where and what it is
   if (BEASTS.includes(id)) { const o = beast(id, paletteOf(id, side, shade), mid(id), { parts: partsOf(midPlan(id)), far }); o.scale.setScalar(scale); return o; }
   const k = createKit({ fine }), made = (DRAW[id] ?? HULKS[id])(k, side) ?? {};
-  const palette = ally ? wornPalette(createRng(shade), side, true) : paletteOf(id, side, shade), geometry = k.finish(), moves = createMoves(k.parts), hulk = Boolean(HULKS[id]), paints = enemyPaints(palette);
-  const material = shipMaterial(hulk ? lifted(paints) : paints, { moves, rim: palette.rim ?? null, wounds: woundsOf(geometry, createRng(shade + 11)) });
+  const palette = ally ? wornPalette(createRng(shade), side, true) : paletteOf(id, side, shade), geometry = k.finish(), moves = createMoves(k.parts), paints = enemyPaints(palette), lift = liftOf(id, paints);
+  const material = shipMaterial(lifted(paints, lift), { moves, rim: palette.rim ?? null, wounds: woundsOf(geometry, createRng(shade + 11)) });
   material.userData.u.uHurt.value = hurt;
-  if (hulk) material.userData.u.uFill.value = LIFT.fill;
-  material.userData.u.uRim.value.multiplyScalar(lerp(hulk ? LIFT.edge : 0.22, id === 'tender' ? 2.82 : 1.2, far)); // a tender has no engines to be seen by
+  if (lift) material.userData.u.uFill.value = lift.fill;
+  material.userData.u.uRim.value.multiplyScalar(lerp(lift?.edge ?? 0.22, id === 'tender' ? 2.82 : 1.2, far)); // a tender has no engines to be seen by
   hidden.forEach((name) => moves.hide(name));
   const object = new THREE.Group(), hull = new THREE.Mesh(geometry, material);
   hull.frustumCulled = false;
@@ -95,7 +100,7 @@ export function redrawn(id, { side = 'compact', shade = 3, fine = true, hurt = 0
 }
 
 /** Role `id` as it is in the game today. */
-export function today(id, { side = 'compact', shade = 3, seed = 2 } = {}) {
+function today(id, { side = 'compact', shade = 3, seed = 2 } = {}) {
   const plan = SIDE_ROLES.has(id) || ownSide(id) ? planRole(createRng(seed), id, side) : id === 'dropship' || BEASTS.includes(id) ? planShip(createRng(seed), id) : midPlan(id);
   const palette = paletteOf(id, side, shade), mesh = buildShipMesh(plan, palette), object = new THREE.Group(), parts = partsOf(plan), placed = [];
   parts.forEach((p, i) => { // its parts on their mounts, as sim/boss.js pins them
@@ -270,4 +275,4 @@ function filmAt(t, w, h) {
   frame.render(renderer, scene, camera);
   return canvas.toDataURL('image/jpeg', 0.95);
 }
-window.enemyLooks = { SECONDS, filmAt, standsOut, tones, sheet, count, mid, drawn: Object.keys(DRAW), stage, scene, camera, sun, sky, renderer, frame, canvas, size, redrawn, today, pieceOf, restState, THREE };
+window.enemyLooks = { SECONDS, filmAt, standsOut, tones, sheet, count, mid };

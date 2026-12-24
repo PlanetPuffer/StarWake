@@ -2,7 +2,7 @@
 // size (src/gen/shipplan.js ringfortDesign, ironmawDesign): its mounts, muzzles and hit boxes do not move. In the game
 // each stays a ship of its own on its mount; here they are named parts of one drawing.
 import { Euler, Matrix4 } from 'three';
-import { ball, hoop, spar } from './builders.js';
+import { ball } from './builders.js';
 
 const TAU = 2 * Math.PI, DEG = Math.PI / 180;
 const euler = (m) => { const e = new Euler().setFromRotationMatrix(m); return [e.x, e.y, e.z]; };
