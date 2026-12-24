@@ -3,23 +3,11 @@
 // takes the last one's place; the ship drops out of the jump into it, the streaks shortening to stars. The next sector is
 // made while the tunnel runs, a few milliseconds a frame, so nothing stops. All of it is what is seen: the sim of the
 // sector left stands still, and the next one's starts as it takes the screen.
+import { JUMP, LIGHT, TORN } from './jumpbeats.js';
 import { createWarpTunnel } from './warptunnel.js';
 import { createStarStreaks } from './starstreaks.js';
 import { WAIT } from './warmup.js';
 
-/** The jump's timings, in seconds: a sound that goes with it is fitted to these. */
-export const JUMP = Object.freeze({
-  enter: 0.5,  // from the gate until the tunnel has closed round the ship
-  leave: 0.45, // from the choice of a card until the light is whole and the next sector takes the screen
-  launch: 0.45, // the same from the dock, with no tunnel between
-  drop: 0.8,   // from then until the ship has settled at its spot, the light gone in the first LIGHT_GONE of it
-  torn: 2,     // a jump trap (see sim/snare.js): from the card until you are dragged out of the tunnel (see TORN)
-  through: 1.2, // after one, the tunnel on to the sector you picked, long enough to be seen, before it leaves
-});
-/** When in 'torn' (seconds) the tunnel leans, then cracks; near silence; and you are pulled through the rent. */
-export const TORN = Object.freeze({ crack: 1.1, rip: 1.6 });
-/** When the light starts to take the screen, in shares of the phase it comes in: the jump's sound is gone by then. */
-export const LIGHT = Object.freeze({ leave: 0.65, launch: 0.5 });
 const LIGHT_GONE = 0.45;
 const PULL = 500;  // units the ship is drawn ahead of its spot as the tunnel closes
 const SLIDE = 280; // units short of its spot it is drawn as it drops out

@@ -6,6 +6,7 @@ import { createAudio } from '../src/audio/audio.js';
 import { createRng } from '../src/core/rng.js';
 import { createHearing } from '../src/audio/hearing.js';
 import { BUSES, DUCKS, createMix } from '../src/audio/mix.js';
+import { levelOf } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { FOES } from '../src/audio/fight.js';
 import { SOUND_OF, WEAPON_SOUNDS } from '../src/audio/weapons.js';
@@ -212,6 +213,23 @@ test("the same gun is on your bus when it is yours, and on everyone's when it is
   assert.deepEqual([audio.playing('yours'), audio.playing('guns')], [1, 1]);
   audio.hit('light', null, { level: 0.6 });
   assert.equal(audio.playing('hits'), 1);
+});
+
+test("a penetration missile's breach is heard on every ship it chains to, all sent in one step, as plainly as on the first", () => {
+  const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: ON, ...fakeTimer() });
+  audio.resume();
+  const pings = [undefined, 1, 2, 3, 4, 5].map((link) => {
+    fake.nodes.length = 0;
+    audio.breach(link, { near: 0.4, side: 0, level: 1, theirs: true });
+    const ping = fake.nodes.find((n) => n.type === 'square');
+    return { at: ping.began, hz: ping.frequency.events[0].v, level: levelOf('breach', link) * Math.max(...ping.to[0].gain.events.map((e) => e.v)) };
+  });
+  assert.equal(audio.playing('hits'), 6);
+  for (let i = 1; i < pings.length; i++) {
+    assert.ok(pings[i].at > pings[i - 1].at, `link ${i} is heard with the one before it`);
+    if (i > 1) assert.ok(pings[i].hz > pings[i - 1].hz, `link ${i} is no higher`);
+    assert.ok(pings[i].level > pings[0].level, `link ${i} is lost under the hit it starts from`);
+  }
 });
 
 test('every sound is over when it says it is, so its bus counts it right', () => {

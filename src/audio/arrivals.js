@@ -2,13 +2,12 @@
 // one shape: space draws in, a tenth of a second of nothing, and it is there; longer and lower the bigger, its side in the
 // landing (glass, iron or flesh). Also what makes them sound: comingIn, which of a frame's events are ships coming in, and
 // createJumpEar, the jump's parts.
-import { JUMP, LIGHT } from '../render/jump.js';
-import { CAPITAL_ARRIVAL } from '../sim/capital.js';
+import { JUMP, LIGHT } from '../render/jumpbeats.js';
 import { HYPERSPACE_TIME, arriving } from '../sim/hyperspace.js';
 
 const FAR = 0.65; // a wave comes in some 500 off, out of most hearing: this much of it is always heard, from its side and a little dulled
 /**
- * Each kind of arrival: `time`, seconds from the first of it to the ship being there; `size`, how big it sounds, 0 to 1;
+ * Each kind of arrival: `time`, seconds from the first of it to the ship being there (the sim's: hyperspace.js, and capital.js CAPITAL_ARRIVAL); `size`, how big it sounds, 0 to 1;
  * `least`, how near it is heard as at the farthest (hearing.js); `friend`: one of yours; `big`: everything else gives way.
  */
 export const KINDS = Object.freeze({
@@ -19,7 +18,7 @@ export const KINDS = Object.freeze({
   ally: { time: HYPERSPACE_TIME, size: 0.25, least: FAR, friend: true },
   elite: { time: HYPERSPACE_TIME, size: 0.35, least: FAR },
   boss: { time: HYPERSPACE_TIME, size: 0.75, least: 1, big: true },
-  capital: { time: CAPITAL_ARRIVAL, size: 1, least: 1, big: true },
+  capital: { time: 2.5, size: 1, least: 1, big: true },
 });
 const mid = (a, b, x) => a + (b - a) * x;
 
@@ -76,7 +75,7 @@ export const ARRIVAL_SOUNDS = Object.freeze({
     duck: (kind) => (KINDS[kind].big ? { kind: 'big', wait: KINDS[kind].time * 0.6, hold: 1.4 } : null), play: (k, t, out, kind, side) => arrive(k, t, out, kind, side) },
   /** A ship or a capital jumps away. Those that go together, a wing or a beaten fleet one after another, share it. */
   departure: { bus: 'ships', takes: 1, dur: (kind) => gone(LEAVING[kind]), gap: 0.4, play: leave },
-  // Your own jump, on the beats it is drawn on (render/jump.js).
+  // Your own jump, on the beats it is drawn on (render/jumpbeats.js).
   /** The stars stretch and pull you in, and the tunnel closes round you. */
   jumpIn: { bus: 'ships', takes: 0, dur: JUMP.enter + 1.2, play(k, t, out) {
     k.tone('sine', 62, 250, t, JUMP.enter, 0.26, out, { a: JUMP.enter * 0.9 });

@@ -6,7 +6,8 @@ import { KINDS, arriveTime, comingIn, createJumpEar } from '../src/audio/arrival
 import { createAudio } from '../src/audio/audio.js';
 import { BUSES } from '../src/audio/mix.js';
 import { SOUNDS } from '../src/audio/sounds.js';
-import { JUMP, LIGHT, TORN, createJump, jumpLook } from '../src/render/jump.js';
+import { createJump, jumpLook } from '../src/render/jump.js';
+import { JUMP, LIGHT, TORN } from '../src/render/jumpbeats.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { HYPERSPACE_TIME } from '../src/sim/hyperspace.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
@@ -15,7 +16,7 @@ import { SIM_SIDES } from '../src/sim/sides.js';
 import { createSim } from '../src/sim/world.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
 import { battleSector } from './battlekit.js';
-import { DT, arena, controls } from './simkit.js';
+import { DT, controls } from './simkit.js';
 
 const FRAME = 1 / 60;
 const playing = () => {
@@ -152,13 +153,4 @@ test('the light takes every sound but the jump’s own, as it takes the screen',
     const { kind, wait, hold } = SOUNDS.jumpOut.duck(phase);
     assert.deepEqual([kind, wait, Math.round((wait + hold) * 1e6)], ['light', light, Math.round(JUMP[phase] * 1e6)]);
   }
-});
-
-test("a penetration missile's breach is heard on every ship it chains to, a step higher and later each", () => {
-  const sim = arena({ secondaries: [{ id: 'penetrator', level: 5 }] });
-  assert.ok(sim.player.secondaries.length > 0);
-  const { fake, audio } = playing(), place = { near: 0.4, side: 0, level: 1, theirs: true };
-  fake.nodes.length = 0;
-  for (const link of [undefined, 1, 2, 3, 4, 5]) audio.breach(link, place);
-  assert.equal(audio.playing('hits'), 6);
 });

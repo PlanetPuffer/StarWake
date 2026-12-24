@@ -19,6 +19,8 @@ const GAMES = {
 const ASKED = {
   'foe-energy': ['foe', 'energy'], 'foe-kinetic': ['foe', 'kinetic'], 'foe-explosive': ['foe', 'explosive'], 'foe-acid': ['foe', 'acid'],
   'level-fit-2': ['levelUp', 2], 'level-fit-3': ['levelUp', 3], 'level-fit-4': ['levelUp', 4], 'level-fit-5': ['levelUp', 5],
+  'in-small': ['arrival', 'small'], 'in-ally': ['arrival', 'ally'], 'in-elite': ['arrival', 'elite'], 'in-boss': ['arrival', 'boss'], 'in-capital': ['arrival', 'capital'],
+  'out-small': ['departure', 'ship'], 'out-capital': ['departure', 'capital'], jump: ['jumpIn'],
   'hit-shield': ['hit', 'shield'], 'hit-hull': ['hit', 'light'], 'hit-flesh': ['hit', 'creature'], 'hit-strong': ['hit', 'light', 'strong'],
   'hit-weak': ['hit', 'light', 'weak'], 'hit-sealed': ['hit', 'light', 'sealed'], 'hit-you': ['hitYou', true], 'hit-yourHull': ['hitYou', false],
 };
@@ -27,10 +29,9 @@ export const SHEET = Object.freeze({
   ...Object.fromEntries(Object.entries(GAMES).map(([row, name]) => [row, both(name)])),
   ...Object.fromEntries(Object.entries(ASKED).map(([row, asked]) => [row, game(...asked)])),
   beamcarbine: BEAM_CARBINE,
-  // the page's own: what the game does not sound yet, and the takes it did not choose
-  'pulse-crack': [1.06, 0.69], 'pulse-thrum': [0.709, 0.523], 'in-small': 0.415,
-  'in-ally': 0.416, 'in-elite': 0.491, 'in-boss': 0.661, 'in-capital': 1.05, 'out-small': 0.37, 'out-capital': 0.727,
-  jump: 0.619, 'buy-chord': 0.997, 'refused-chord': 1.13,
+  // the page's own: what the game does not sound, and the takes it did not choose
+  'pulse-crack': [1.06, 0.69], 'pulse-thrum': [0.709, 0.523],
+  'buy-chord': 0.997, 'refused-chord': 1.13,
   'fit-chord': 1.03, 'level-chord': 1.19, 'ship-chord': 0.767,
   'rank-chord': 1.07, 'order-chord': 1.39,
   'mend-chord': 1.25, 'arm-chord': 2.07, 'warn-lock': 1.09, 'warn-missile': 1.78,

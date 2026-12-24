@@ -11,7 +11,7 @@
 //   sure    heard though its bus is full, in place of the quietest there
 //   play    `(kit, t, out, ...arguments)` on the makers of kit.js
 // How loud each one is stands in sheet.js.
-import { TORN } from '../render/jump.js';
+import { TORN } from '../render/jumpbeats.js';
 import { ARRIVAL_SOUNDS } from './arrivals.js';
 import { DOCK_SOUNDS } from './dock.js';
 import { FIGHT_SOUNDS } from './fight.js';

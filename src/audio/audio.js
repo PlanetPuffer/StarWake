@@ -1,6 +1,6 @@
 // The game's sound, all of it synthesized with Web Audio: the music (planned in music.js), the held sounds (the engine, the
-// wind, a burner's fire, the lance's charge, the beam carbine) and every sound made once and let go (sounds.js), played
-// through the mix (mix.js).
+// wind, a burner's fire, the lance's charge, the beam carbine, the warp tunnel) and every sound made once and let go
+// (sounds.js), played through the mix (mix.js).
 //
 // createAudio owns whether any of it exists, and whether it is awake. While the sound is off there is no AudioContext at
 // all (so a silent tab is no source in the system's volume mixer), and every sound is a no-op. Turning it on builds the
