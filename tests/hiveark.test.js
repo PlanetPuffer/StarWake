@@ -36,14 +36,8 @@ function wait(sim, seconds) {
   return events;
 }
 
-test('a navy pilot meets the Hive-ark in an incursion, on the terms of any raid; nobody else does', () => {
-  const card = (side, held, k = 9) => {
-    for (let seed = 1; seed <= 60; seed++) {
-      const got = raidCard(createRng(seed), { k, mix: SOLO, side, territory: { kind: 'rival', sides: [held] }, planet: false, raids: 0 });
-      if (got) return got;
-    }
-    return null;
-  };
+test('a navy pilot meets the Hive-ark in an incursion from the first raid sector, whatever the roll; nobody else does', () => {
+  const card = (side, held, k = 9) => raidCard(createRng(1), { k, mix: SOLO, side, territory: { kind: 'rival', sides: [held] }, planet: false, raids: 0 });
   assert.equal(RAIDED.bloom, 'hiveark');
   assert.equal(card('compact', 'bloom'), 'hiveark');
   assert.equal(card('hegemony', 'bloom'), 'hiveark');
