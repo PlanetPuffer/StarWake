@@ -11,21 +11,28 @@ import { createBackdrop } from '../../../src/render/backdrop.js';
 import { createHighFrame } from '../../../src/render/highframe.js';
 import { FLAME } from '../../../src/render/flames.js';
 import { buildShipMesh } from '../../../src/render/ships.js';
+import { createMount } from '../../../src/sim/boss.js';
+import { bossParts } from '../../../src/sim/bossparts.js';
 import { createKit, pieceOf } from '../ship-looks/kit.js';
 import { createMoves, restState } from '../ship-looks/motion.js';
 import { flameMesh, flamesOf, paintsOf, shipMaterial, woundsOf } from '../ship-looks/paint.js';
+import { BEASTS, beast, onTrail } from './beasts.js';
 import { DRAW } from './enemies.js';
+import { HULKS } from './hulks.js';
 import { SECONDS, createFilm } from './film.js';
 
 const mid = (id) => (ROLE_RADIUS[id][0] + ROLE_RADIUS[id][1]) / 2;
 const sided = (id) => SIDE_ROLES.has(id) || ownSide(id) || id === 'dropship';
-const paletteOf = (id, side, shade) => (sided(id) ? pickSidePalette(createRng(shade), side, id) : pickPalette(createRng(shade), 'raider', id));
+const paletteOf = (id, side, shade) => (sided(id) ? pickSidePalette(createRng(shade), side, id) : pickPalette(createRng(shade), BEASTS.includes(id) ? 'creature' : 'raider', id));
+/** The parts a boss of role `id` carries, planned for one of the middle size. */
+const partsOf = (plan) => (plan.mounts || plan.body ? bossParts(plan, 5) : []);
+const midPlan = (id) => { for (let i = 0; ; i++) { const plan = planShip(createRng(i), id); if (Math.abs(plan.radius / mid(id) - 1) < 0.02) return plan; } };
 
 /** An enemy's paints: its side's, its lamps its type's colour, `flesh` the red of a rogue's bounty ring. */
 function enemyPaints(palette) {
   const p = paintsOf({ patch: 0x8d9094, ...palette });
   if (palette.mark !== undefined) p.body = p.body.clone().lerp(new THREE.Color(0x59616c), 0.14); // a rogue's black, just off it, so its shape is seen
-  return { ...p, lamp: new THREE.Color(palette.glow), flesh: new THREE.Color(palette.mark ?? palette.dark) };
+  return { ...p, lamp: new THREE.Color(palette.glow), flesh: new THREE.Color(palette.mark ?? palette.dark), vein: new THREE.Color(0xff5a20).multiplyScalar(2) }; // `vein`: a furnace
 }
 
 /**
@@ -42,11 +49,12 @@ function haloAt(dist, id, engines) {
 
 /** Role `id` redrawn as `side` builds it, or (`ally`) as one of your own wing wears it. `userData.pose(state, flame length)` stands it. */
 export function redrawn(id, { side = 'compact', shade = 3, fine = true, hurt = 0, hidden = [], lamp = 1, scale = 1, dist = 40, ally = false } = {}) {
-  const k = createKit({ fine }), made = DRAW[id](k, side) ?? {};
+  const far = Math.min(1, Math.max(0, (dist - 80) / 170)); // near, its paint says who built it; far off, its rim, its lamps and its engines' glow say where and what it is
+  if (BEASTS.includes(id)) { const o = beast(id, paletteOf(id, side, shade), mid(id), { parts: partsOf(midPlan(id)), far }); o.scale.setScalar(scale); return o; }
+  const k = createKit({ fine }), made = (DRAW[id] ?? HULKS[id])(k, side) ?? {};
   const palette = ally ? wornPalette(createRng(shade), side, true) : paletteOf(id, side, shade), geometry = k.finish(), moves = createMoves(k.parts);
   const material = shipMaterial(enemyPaints(palette), { moves, rim: palette.rim ?? null, wounds: woundsOf(geometry, createRng(shade + 11)) });
   material.userData.u.uHurt.value = hurt;
-  const far = Math.min(1, Math.max(0, (dist - 80) / 170)); // near, its paint says who built it; far off, its rim, its lamps and its engines' glow say where and what it is
   material.userData.u.uRim.value.multiplyScalar(0.22 + (id === 'tender' ? 2.6 : 0.98) * far); // a tender has no engines to be seen by
   hidden.forEach((name) => moves.hide(name));
   const object = new THREE.Group(), hull = new THREE.Mesh(geometry, material);
@@ -72,12 +80,22 @@ export function redrawn(id, { side = 'compact', shade = 3, fine = true, hurt = 0
 
 /** Role `id` as it is in the game today. */
 export function today(id, { side = 'compact', shade = 3, seed = 2 } = {}) {
-  const plan = SIDE_ROLES.has(id) || ownSide(id) ? planRole(createRng(seed), id, side) : planShip(createRng(seed), id);
-  const mesh = buildShipMesh(plan, paletteOf(id, side, shade)), object = new THREE.Group();
-  mesh.scale.setScalar(mid(id) / plan.radius);
-  object.add(mesh);
+  const plan = SIDE_ROLES.has(id) || ownSide(id) ? planRole(createRng(seed), id, side) : id === 'dropship' || BEASTS.includes(id) ? planShip(createRng(seed), id) : midPlan(id);
+  const palette = paletteOf(id, side, shade), mesh = buildShipMesh(plan, palette), object = new THREE.Group(), parts = partsOf(plan), placed = [];
+  parts.forEach((p, i) => { // its parts on their mounts, as sim/boss.js pins them
+    const m = buildShipMesh(p.plan, palette), on = p.mount.on === undefined ? null : placed[p.mount.on];
+    if (p.role === 'coil') onTrail(m, p.mount.dist);
+    else {
+      m.quaternion.copy(createMount(null, p.mount).rest);
+      m.position.fromArray(p.mount.pos ?? [0, 0, 0]);
+      if (on) { m.position.applyQuaternion(on.quaternion).add(on.position); m.quaternion.premultiply(on.quaternion); }
+    }
+    placed[i] = m;
+  });
+  object.add(mesh, ...placed);
+  object.scale.setScalar(mid(id) / plan.radius);
   let tris = 0, draws = 0;
-  mesh.traverse((o) => { if (o.isMesh || o.isSprite) { draws++; tris += o.isSprite ? 2 : (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; } });
+  object.traverse((o) => { if (o.isMesh || o.isSprite) { draws++; tris += o.isSprite ? 2 : (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; } });
   object.userData = { pose: (state, length) => mesh.userData.setEngines?.(length, Math.min(length, FLAME.top)), count: { tris, draws, flame: 0 } };
   return object;
 }
@@ -122,11 +140,11 @@ function draw({ ships, eye, aim, fov = 40, w, h, ratio = 2, sunAt = [-0.55, 0.7,
 }
 /** A ship's material as its bare outline: its moving parts still where they stand. */
 function cutout(m) {
-  if (!m.userData.u) return FLAT;
-  const c = new THREE.MeshStandardMaterial({ map: m.map });
-  c.userData.u = m.userData.u;
+  if (!m.userData.u && !m.userData.creature) return FLAT;
+  const c = new THREE.MeshStandardMaterial({ map: m.map, side: m.side });
+  Object.assign(c.userData, { u: m.userData.u, creature: m.userData.creature, rim: m.userData.rim });
   c.onBeforeCompile = function (shader) { m.onBeforeCompile.call(this, shader); shader.fragmentShader = shader.fragmentShader.replace(/}\s*$/, 'gl_FragColor = vec4(1.0); }'); };
-  c.customProgramCacheKey = () => 'ship-kit-cutout';
+  c.customProgramCacheKey = () => (m.userData.u ? 'ship-kit-cutout' : 'creature-cutout');
   return c;
 }
 /** Several pictures on one sheet `w` by `h`: `tiles` ({ x, y, w, h, label, ...what `draw` takes }), `ink` text on it. Its data URL. */
@@ -153,9 +171,9 @@ function size(w, h, ratio) {
 }
 /** What each builder's ship of role `id` costs, new (near and far off) and today's, and how far it reaches against its radius. */
 function count(id, side) {
-  const n = redrawn(id, { side }), p = n.userData.geometry.attributes.position, box = new THREE.Box3().setFromBufferAttribute(p);
+  const n = redrawn(id, { side }), hull = n.children[0], p = hull.geometry.attributes.position, box = new THREE.Box3().setFromBufferAttribute(p);
   let far = 0;
-  for (let i = 0; i < p.count; i++) far = Math.max(far, Math.hypot(p.getX(i), p.getY(i), p.getZ(i)));
+  for (let i = 0; i < p.count; i++) far = Math.max(far, Math.hypot(p.getX(i), p.getY(i), p.getZ(i)) * hull.scale.x);
   const old = today(id, { side }), oldBox = new THREE.Box3();
   old.traverse((o) => { if (o.isMesh && !/flame|glow/.test(o.name)) oldBox.expandByObject(o); });
   const t0 = performance.now();

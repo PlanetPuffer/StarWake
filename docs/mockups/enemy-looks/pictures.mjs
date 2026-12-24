@@ -14,22 +14,24 @@ const [out, group = '1', which = 'sheet,roles,builders,fight,outlines,cost'] = p
 const GROUPS = {
   1: { roles: ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'gunboat', 'dropship'], builders: ['gunboat', 'sniper'] },
   2: { roles: ['shielder', 'pulsedrone', 'scavenger', 'buzzsaw', 'courier', 'tender', 'reaver', 'tether', 'aegis'], builders: ['shielder', 'scavenger'] },
+  3: { roles: ['ringfort', 'ironmaw', 'leviathan', 'leech', 'jelly', 'barbshell', 'rider'], builders: [] }, // no side builds these
 };
-const { roles, builders } = GROUPS[group], SIDES = ['compact', 'hegemony', 'rogue'], NAMES = { compact: 'Compact', hegemony: 'Hegemony', rogue: 'Rogue', frigate: 'Missile frigate', shielder: 'Shield drone', pulsedrone: 'Pulse drone', tender: 'Mine tender' };
-const ONLY = { aegis: ['compact'], tether: ['hegemony'], reaver: ['rogue'], tender: ['rogue'] }, sidesOf = (id) => ONLY[id] ?? SIDES; // who builds it; a tender is no one's: one build in its own paints
+const { roles, builders } = GROUPS[group], SIDES = ['compact', 'hegemony', 'rogue'], NAMES = { compact: 'Compact', hegemony: 'Hegemony', rogue: 'Rogue', frigate: 'Missile frigate', shielder: 'Shield drone', pulsedrone: 'Pulse drone', jelly: 'Spore jelly', tender: 'Mine tender' };
+const ONLY = { aegis: ['compact'], tether: ['hegemony'], reaver: ['rogue'], tender: ['rogue'], ...Object.fromEntries(GROUPS[3].roles.map((id) => [id, ['rogue']])) }, sidesOf = (id) => ONLY[id] ?? SIDES; // who builds it; a tender is no one's: one build in its own paints
 const name = (id) => NAMES[id] ?? id[0].toUpperCase() + id.slice(1);
 const sideOf = (id) => ONLY[id]?.[0] ?? SIDES[roles.indexOf(id) % 3];
 const TURRETS = [-0.5, 0.35, -0.2, 0.2].map((yaw) => ({ yaw, pitch: 0.12, kick: 0, load: 0 }));
 
 await withPage(out, async (page) => {
   const mid = Object.fromEntries(await page.evaluate((ids) => ids.map((i) => [i, window.enemyLooks.mid(i)]), [...roles, 'dart']));
-  const ship = (id, o = {}) => ({ id, side: sideOf(id), ...o, state: { speed: 0.7, turrets: TURRETS, ...o.state } });
-  const see = (id, dir, zoom = 1, aim = [0, 0, 0]) => ({ eye: dir.map((v) => v * mid[id] * 4.6), aim: aim.map((v) => v * mid[id]), fov: 27 / zoom });
+  const ship = (id, o = {}) => ({ id, side: sideOf(id), ...o, shade: id === 'ringfort' ? 7 : 3, state: { speed: 0.7, turrets: TURRETS, ...o.state } });
+  const LONG = { leviathan: { from: 13, at: [0, 0, 3.2] } }; // a body behind it: seen from further off, about its middle
+  const see = (id, dir, zoom = 1, head = false) => { const { from = 4.6, at = [0, 0, 0] } = (!head && LONG[id]) || {}; return { eye: dir.map((v, k) => (v * from + at[k]) * mid[id]), aim: at.map((v) => v * mid[id]), fov: 27 / zoom }; };
   const save = async (file, tiles, w, h, o = {}) => writeFileSync(join(out, file), bytes(await page.evaluate((s) => window.enemyLooks.sheet(s), { tiles, w, h, type: 'image/jpeg', ...o })));
   const rows = (list, each) => { let y = 0; const tiles = list.flatMap((id) => { const row = each(id), h = row[0].h, w = Math.floor((W - GAP * (row.length - 1)) / row.length), at = y; y += h + GAP; return row.map((t, i) => ({ ...t, x: i * (w + GAP), y: at, w })); }); return [tiles, W, y - GAP]; };
   const quarter = [-0.6, 0.42, 0.72], ahead = [0.62, 0.32, -0.74], ahead_ = { sunAt: [0.55, 0.7, -0.45] };
   if (which.includes('sheet')) await save(`group-${group}-new-beside-today.jpg`, ...rows(roles, (id) => [{ h: 400, label: `${name(id)}: new`, ...see(id, quarter, 1.3), ships: [ship(id)] }, { h: 400, label: 'Today', ...see(id, quarter, 1.3), ships: [ship(id, { old: true })] }]));
-  if (which.includes('roles')) for (const id of roles) await save(`${id}.jpg`, ...rows([id, id], (() => { let n = 0; return () => (n++ ? [{ h: 560, label: { dropship: 'Setting down', shielder: 'Shielding a ship', tender: 'Turning to its next mine', courier: 'Dropping a mine', reaver: 'Stripping a ship' }[id] ?? 'About to attack', size: 24, ...see(id, ahead, 0.95), ...ahead_, ships: [ship(id, { state: { act: 1 } })] }, { h: 560, label: 'At rest', size: 24, ...see(id, ahead, 0.95), ...ahead_, ships: [ship(id)] }] : [{ h: 760, label: id === 'tender' ? name(id) : `${name(id)}, ${NAMES[sideOf(id)]}`, ...see(id, quarter, 1.15), ships: [ship(id)] }]); })()));
+  if (which.includes('roles')) for (const id of roles) await save(`${id}.jpg`, ...rows([id, id], (() => { let n = 0; return () => (n++ ? [{ h: 560, label: { dropship: 'Setting down', shielder: 'Shielding a ship', ringfort: 'About to pulse', leviathan: 'About to lunge', leech: 'Latched on', rider: 'Holding a ship', tender: 'Turning to its next mine', courier: 'Dropping a mine', reaver: 'Stripping a ship' }[id] ?? 'About to attack', size: 24, ...see(id, ahead, 0.95, true), ...ahead_, ships: [ship(id, { state: { act: 1 } })] }, { h: 560, label: 'At rest', size: 24, ...see(id, ahead, 0.95, true), ...ahead_, ships: [ship(id)] }] : [{ h: 760, label: id === 'tender' || group === '3' ? name(id) : `${name(id)}, ${NAMES[sideOf(id)]}`, ...see(id, quarter, 1.15), ships: [ship(id)] }]); })()));
   if (which.includes('builders')) await save(`group-${group}-three-builders.jpg`, ...rows(builders.flatMap((id) => SIDES.map((side) => [id, side])), ([id, side]) => [{ h: 400, label: `${name(id)}, ${NAMES[side]}`, ...see(id, quarter), ships: [ship(id, { side })] }, { h: 400, ...see(id, ahead), ...ahead_, ships: [ship(id, { side })] }]));
   if (which.includes('fight')) {
     // The game's own pixels (70 degrees over a screen 1080 high, two to a point) round a squad 300 off, enlarged three times.

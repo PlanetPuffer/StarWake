@@ -1,4 +1,5 @@
-// The film of the pieces: a gunboat under your guns loses its left engine, then its forward turret, and fights on.
+// The film of the pieces, by the rule tried in the sim: a gunboat under your guns loses its left engine and from then on
+// turns at half its rate, no slower along its line, then its forward turret, whose turn to fire stays silent.
 import * as THREE from 'three';
 import { restState } from '../ship-looks/motion.js';
 
@@ -52,8 +53,9 @@ export function createFilm({ group, camera, make, pieceOf }) {
   const state = restState();
   function stand(t) { // where the ship is, how it lies
     const since = t - ENGINE_OFF, limp = ease(since / 0.9), knock = since > 0 ? clamp01(1 - since / 1.4) : 0;
-    root.position.set(limp * -1.1 * Math.sin(since * 0.9), Math.sin(t * 0.8) * 0.25 - limp * 0.4, limp * 2.2);
-    root.rotation.set(0.03 * Math.sin(t * 1.1), 0.1 * Math.sin(t * 0.6) + limp * 0.2 + knock * 0.3 * Math.sin(since * 5), 0.08 * Math.sin(t * 0.9) + limp * (0.16 + 0.07 * Math.sin(t * 3.1)), 'YXZ');
+    const swing = Math.sin(1.7 * Math.min(t, ENGINE_OFF) + 0.85 * Math.max(0, since)); // it weaves as it fights: at half the rate once the engine is gone
+    root.position.set(0.8 * swing, Math.sin(t * 0.8) * 0.25 - limp * 0.4, 0);
+    root.rotation.set(0.03 * Math.sin(t * 1.1), 0.3 * swing + knock * 0.25 * Math.sin(since * 5), -0.2 * swing + limp * (0.1 + 0.03 * Math.sin(t * 3.1)), 'YXZ');
     root.updateMatrixWorld(true);
   }
   function hits(t, n, { off, from }) { // your bolts, onto the piece until it breaks
@@ -111,11 +113,11 @@ export function createFilm({ group, camera, make, pieceOf }) {
       camera.fov = 42;
       camera.lookAt(-0.6, 0.2, 0.6);
       stand(t);
-      Object.assign(state, { speed: 0.85 - 0.45 * limp, yaw: 0.6 * limp, act: 0.5 + 0.5 * Math.sin(t * 2) ** 2 });
+      Object.assign(state, { speed: 0.85, yaw: 0.6 * limp, act: 0.5 + 0.5 * Math.sin(t * 2) ** 2 });
       guns(t);
       material.userData.u.uHurt.value = 0.55 * clamp01((t - 1.4) / 1.6) + 0.3 * clamp01((t - 5) / 1.2);
       for (const p of pieces) moves.hide(p.name, t >= p.off);
-      ship.userData.pose(state, 1.5 - 0.7 * limp + limp * 0.35 * Math.sin(t * 23) * Math.sin(t * 7));
+      ship.userData.pose(state, 1.5 + limp * 0.25 * Math.sin(t * 23) * Math.sin(t * 7));
       for (const p of pieces) {
         const age = t - p.off, along = (s) => _b.set(...p.drift).multiplyScalar(s).add(p.from);
         p.mesh.visible = age >= 0;
