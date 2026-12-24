@@ -30,9 +30,9 @@ test('both hull bars through the battle, yours and the rival\'s, each with its n
   assert.equal(battleBars(sim).theirs.hull, 0.5);
   assert.equal(battleBars(sim).ours.state, '1%', 'never 0% while the bar stands');
   ours.crippled = true;
-  assert.equal(battleBars(sim).ours.state, 'CRIPPLED · 1%');
+  assert.equal(battleBars(sim).ours.state, 'CRIPPLED');
   theirs.core = { left: 12.2 };
-  assert.equal(battleBars(sim).theirs.state, 'CORE EXPOSED · 13s');
+  assert.equal(battleBars(sim).theirs.state, 'CORE 13s');
   theirs.fall = { over: 'finished' };
   assert.equal(battleBars(sim).theirs.state, 'BREAKING UP');
 });
@@ -278,7 +278,8 @@ test('the warp hole after a lost battle is read aloud', () => {
   assert.equal(messageFor({ type: 'gateOpen', hole: true }, sim).news.ends, true);
 });
 
-test('a part gone blinks its bar and broadside, and a new sector does not blink them again', async () => {
+/** The HUD on a page of its own, drawing `sim`; `one` its first element of a class, `has` whether any of a class has another. */
+async function drawn(sim) {
   const { installDom } = await import('./domkit.js');
   installDom();
   document.body.toggleAttribute = () => {};
@@ -291,9 +292,16 @@ test('a part gone blinks its bar and broadside, and a new sector does not blink 
   camera.updateMatrixWorld(true);
   const view = { poseOf: (x) => ({ position: x.flight.position, quaternion: x.flight.quaternion }) };
   const input = { locked: true, cursor: { x: 0, y: 0 }, steerArmed: true };
-  const sim = launched(battleSector());
-  const draw = () => hud.update(sim, view, camera, 60, 1 / 60, input, { lock: null, incoming: [] });
-  const has = (selector, cls) => root.querySelectorAll(selector).some((e) => e.classList.contains(cls));
+  return {
+    hud,
+    draw: () => hud.update(sim, view, camera, 60, 1 / 60, input, { lock: null, incoming: [] }),
+    one: (selector) => root.querySelector(selector),
+    has: (selector, cls) => root.querySelectorAll(selector).some((e) => e.classList.contains(cls)),
+  };
+}
+
+test('a part gone blinks its bar and broadside, and a new sector does not blink them again', async () => {
+  const sim = launched(battleSector()), { hud, draw, has } = await drawn(sim);
   draw();
   const theirs = capitalsOf(sim).theirs;
   breakPart(sim, theirs.parts.find((p) => p.role === 'engine'));
@@ -303,4 +311,34 @@ test('a part gone blinks its bar and broadside, and a new sector does not blink 
   assert.ok(has('.battle-broadside', 'changed'), 'the broadside blinks');
   hud.clear();
   assert.ok(!has('.battle-side', 'hit') && !has('.battle-broadside', 'changed'), 'nothing left to replay');
+});
+
+test('a repair under way takes its broadside line\'s place, and the line comes back without a blink', async () => {
+  const sim = launched(battleSector()), { draw, one, has } = await drawn(sim), status = sim.battleStatus;
+  let repair = null;
+  sim.battleStatus = () => { const s = status(); return { ...s, ours: { ...s.ours, repair } }; };
+  draw();
+  assert.match(one('.battle-broadside').textContent, /^BROADSIDE/);
+  one('.battle-broadside').classList.add('changed'); // it blinked a while ago
+  repair = { kind: 'hull', left: 12 };
+  draw();
+  assert.deepEqual([one('.battle-broadside').textContent, one('.battle-repair').textContent], ['', 'REPAIR · HULL 12 S']);
+  repair = null;
+  draw();
+  assert.match(one('.battle-broadside').textContent, /^BROADSIDE/);
+  assert.equal(one('.battle-repair').textContent, '');
+  assert.ok(!has('.battle-broadside', 'changed'), 'nothing changed: no blink');
+});
+
+test('the combo shows from ×2 while its window runs, and LOW FLIGHT only while it counts', async () => {
+  const sim = launched(battleSector()), { draw, one } = await drawn(sim), shown = (q) => !one(q).hidden;
+  Object.assign(sim, { combo: 1, comboTimer: 2 });
+  draw();
+  assert.deepEqual([shown('.combo'), shown('.low-flight')], [false, false]);
+  Object.assign(sim, { combo: 3, comboTimer: 2, low: { on: true } });
+  draw();
+  assert.deepEqual([shown('.combo'), shown('.low-flight')], [true, true]);
+  Object.assign(sim, { comboTimer: 0, low: { on: false } });
+  draw();
+  assert.deepEqual([shown('.combo'), shown('.low-flight')], [false, false]);
 });

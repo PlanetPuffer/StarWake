@@ -9,6 +9,7 @@
 //   --launch             the launch from the dock instead, once a page, --jumps times
 //   --card raid          only jumps by a card whose words hold this (raid, battle, nebula, planet…): the sector flown from goes up until one comes
 //   --ground             from a planet's ground, a biome further each jump, instead of from space
+//   --wreck              every plain space sector jumped to (no planet, raid, battle or duel) has a dead ship adrift (see src/sim/deadship.js), then the same jumps without
 //   --trap               jumps a Snare takes (see src/sim/snare.js): the card into the trap, then out through its gate
 //
 // A frame's length is the gap between two animation frames as the browser gave them. Headless Chrome runs at 60 a second,
@@ -17,11 +18,11 @@
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
-import { SEED, builtPage, launch, openPage, toDock } from './gamepage.mjs';
+import { SEED, builtPage, launch, openPage, toDock, wreckedPage } from './gamepage.mjs';
 import { snareAhead, throughGate } from './snarepage.mjs';
 
 function options(argv) {
-  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, card: '', ground: false, trap: false };
+  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, card: '', ground: false, trap: false, wreck: false };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--jumps') o.jumps = Number(value());
@@ -34,6 +35,7 @@ function options(argv) {
     else if (flag === '--launch') o.launch = true;
     else if (flag === '--ground') o.ground = true;
     else if (flag === '--trap') o.trap = true;
+    else if (flag === '--wreck') o.wreck = true;
     else if (flag === '--card') o.card = value().toLowerCase();
     else throw new Error(`unknown option ${flag}`);
   }
@@ -62,6 +64,7 @@ function report(label, frames, late) {
 
 const o = options(process.argv.slice(2));
 if (!o.html) o.html = [['now', builtPage()]];
+if (o.wreck) o.html.unshift(['with dead ships', await wreckedPage()]);
 const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: chromeArgs({ gpu: true }) });
 try {
   for (const quality of o.quality) for (const [name, file] of o.html) {
@@ -141,7 +144,7 @@ try {
       }
       await tab.waitForTimeout(2500);
       const frames = lengths(await taken(tab), card).filter((f) => f.at + f.ms > 0);
-      const to = await tab.evaluate(() => `${starwake.sim.terrain ? starwake.sim.terrain.plan.biome : starwake.sim.plan.environment}${starwake.run.battle ? ', battle' : starwake.run.capital ? ', raid' : ''}`);
+      const to = await tab.evaluate(() => `${starwake.sim.terrain ? starwake.sim.terrain.plan.biome : starwake.sim.plan.environment}${starwake.run.battle ? ', battle' : starwake.run.capital ? ', raid' : ''}${starwake.sim.deadShip ? ', dead ship' : ''}`);
       report(`   out, ${to}`, frames, o.late);
     }
     await tab.context().close();

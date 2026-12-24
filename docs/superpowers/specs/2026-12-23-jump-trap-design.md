@@ -58,8 +58,8 @@ Hull: **60 a claw**, times the sector's own hull multiplier. That number comes f
 
 ## Sound
 
-The tunnel's hum bends down for the second of leaning, a crack, half a second of near silence, then the alarm the game
-has. A taut hum for each line, one fewer with each claw. With "less motion" on, the tear is a fade.
+The tunnel's hum bends down for the second of leaning, a crack, half a second of near silence, then its three
+lines biting and its builder's klaxon (`snared`: the sound design's PR 3, in place of the alarm of a boss). A taut hum for each line, one fewer with each claw. With "less motion" on, the tear is a fade.
 
 ## Difficulty
 

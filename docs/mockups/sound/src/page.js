@@ -69,7 +69,7 @@ function strip(to, name, choices, value, pick) {
 }
 const SIDES = [['compact', 'Compact'], ['hegemony', 'Hegemony'], ['bloom', 'Bloom'], ['rogue', 'Rogues']];
 const LETTERS = ['A', 'B', 'C'];
-const TAKE_NAMES = { bolt: 'bolt', crack: 'crack', thrum: 'thrum', iron: 'iron', choir: 'voices', engine: 'machine', march: 'march', tide: 'tide', drop: 'drop', fit: 'tools', chord: 'notes' };
+const TAKE_NAMES = { bolt: 'bolt', crack: 'crack', thrum: 'thrum', iron: 'iron', voices: 'voices', machine: 'machine', march: 'march', tide: 'tide', drop: 'drop', fit: 'tools', chord: 'notes' };
 const lettered = (takes) => takes.map((t, i) => [t, `${LETTERS[i]} · ${TAKE_NAMES[t]}`]);
 
 function row(item, box, shared) {
@@ -113,7 +113,7 @@ function row(item, box, shared) {
       const b = el('button', 'end', last, text);
       b.type = 'button';
       b.disabled = true;
-      b.addEventListener('click', () => { if (playing?.item !== item) return; playing.piece.end?.(ctx.currentTime + 0.05, won); playing.piece.length = ctx.currentTime - playing.start + ENDING; });
+      b.addEventListener('click', () => { if (playing?.item !== item) return; playing.piece.end?.(won); playing.piece.length = ctx.currentTime - playing.start + ENDING; });
     }
   }
   if (!more.children.length) more.remove();
