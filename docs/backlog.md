@@ -2182,8 +2182,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The cruisers in the fleet battle (`cruisers-two`)
 
-- **An average pilot does better for the Compact than for the Hegemony** with the cruisers in (69% against 49%; before them, 58% and 69%).
+- **An average pilot does better for the Compact than for the Hegemony** with the cruisers in (64% against 51%; before them, 58% and 69%).
   The limit is on both together, and is held.
+- **Three bought orders** still take an average pilot to 78%, from 84 to 89%. Two in a battle would be about 73% (the design's "Build 2").
 - The Vigil has 17,900 triangles, against the design's "about 15,000": its six lamps are a third of it.
 
 ## Landmarks (landmarks)

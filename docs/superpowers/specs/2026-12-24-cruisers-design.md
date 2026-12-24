@@ -323,18 +323,29 @@ to break it was not taken again: by its hull, about 25 to 29 seconds.
   flies past it for the capital as before. All keep off its hull.
 - **It takes your fire whole, its small guns too.** §2 has them shoot as their capitals'; they fall in one pass.
 
-**The balance** (`fleetwar`, sector 8, on GitHub; both navies together):
+**The balance** (`fleetwar`, sector 8, both navies together, no orders bought):
 
-BALANCE
+| Pilot | Before | With both | Limit |
+|---|---|---|---|
+| Average | 61 of 96 (64%) | **110 of 192 (57%)** | 42 to 62% |
+| …for the Compact, for the Hegemony | 58%, 69% | 64%, 51% | held together |
+| Average, mean margin | +0.11 | +0.03 | |
+| Weak | 42 of 96 (44%) | **27 of 96 (28%)** | 20 to 40% |
+| Strong | 48 of 48 | 47 of 48 | 60 to 80% (100% accepted) |
+| Nobody flying, 24 battles each way, mean margin | +0.038, −0.027 | **0.000, −0.009** | 0.1 |
+| …past 0.15 | 1 | none (the most 0.10) | |
+| …length | 6.3 to 7.3 min | 6.6 to 7.3 min | 6 to 9 min |
 
 **With orders bought** (rank 3, sent to attack, 96 battles each; the elite, a veteran pilot and the bombers are the three best):
 
 | Pilot | Before | With both | Limit |
 |---|---|---|---|
-| Average, three orders | 84 to 89% | **79%** | none set (62% without) |
+| Average, three orders | 84 to 89% | **78%** (75 of 96) | none set (62% without) |
 | Average, two: a veteran and the bombers, or the elite and the bombers | | 73%, 72% | |
 | Average, one: a veteran, or the bombers | | 66%, 68% | |
-| Weak, three orders | 52 to 61% | **46%** | none set (40% without) |
+| Weak, three orders | 52 to 61% | **43%** (41 of 96) | none set (40% without) |
+
+The rows of one and two orders were flown before the Bombard was made tougher, when three gave 79%.
 
 - **Orders still win battles**, a little less than they did: about seven in a hundred for each one bought. The smallest change that moves it is
   **two orders a battle in place of three** (`ORDERS_MOST` in `bayorders.js`; a squadron sector sells two already;
@@ -349,6 +360,7 @@ BALANCE
 | A frame on High, from the middle with all four ships in view | 5.8 ms | 5.8 ms | 12 ms |
 | …the fullest battle, and one with twelve wrecks burning | 5.7, 5.8 ms | 5.8, 5.8 ms | 12 ms |
 | Draws in the fullest battle | 337 | 394 | |
-STEP
+| A step, against the busiest boss's: a battle, six seeds | 0.95 to 1.33 | 1.27 to 1.37 | 2.0 |
+| …the same with everything bought | 1.27 to 1.53 | 1.26 to 1.70 | 2.0 |
 
-`gpuframe`, 1728x1000 at 2x, the best of 12 to 30 rounds, other work running: `--scenes cruisers` is new.
+`gpuframe`, 1728x1000 at 2x, the best of 12 to 30 rounds, other work running: `--scenes cruisers` is new. `stepcost`, on GitHub. 17 ships a side stay: 16 were not needed.
