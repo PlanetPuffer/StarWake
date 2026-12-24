@@ -30,7 +30,7 @@ function openBay(first = model()) {
     onRepair: () => calls.push('repair'), onRearm: () => calls.push('rearm'), onLaunch: () => calls.push('launch'),
     onLoadout: () => calls.push('loadout'), onSwap: (id) => calls.push(`swap:${id}`), onCall: (id) => calls.push(`call:${id}`),
     onStay: (id) => calls.push(`stay:${id}`), onCallHurt: () => calls.push('all'), onHurry: () => calls.push('hurry'),
-    onSend: (id, way, who) => calls.push(`send:${id}:${way}${who ? `:${who}` : ''}`), onFetch: (id) => calls.push(`fetch:${id}`),
+    onSend: (id, way, who) => calls.push(`send:${id}:${way}${who ? `:${who}` : ''}`), onMend: (id) => calls.push(`mend:${id}`), onFetch: (id) => calls.push(`fetch:${id}`),
   });
   bay.open(first);
   const act = (a) => root.querySelector(`[data-act="${a}"]`);
@@ -126,7 +126,7 @@ test('keys 1 to 3 press repair, rearm and all hurt while the panel is up, never 
   for (const code of ['Digit1', 'Digit2', 'Numpad3']) assert.equal(bay.key(key(code)), true);
   assert.deepEqual(calls, ['repair', 'all']);
   assert.equal(bay.key(key('Digit1', { metaKey: true })), false);
-  assert.equal(bay.key(key('Digit0')), false);
+  assert.equal(bay.key(key('Digit0')), true, 'the panel’s own, with nothing to repair');
   assert.equal(bay.key(key('KeyW')), false);
   bay.update(model({ home: null }));
   bay.key(key('Digit3'));
@@ -312,4 +312,32 @@ test('a downed pilot\'s pod: their row has the shuttle and its price; short of i
   assert.equal(button().disabled, true);
   bay.update(model({ home: home({ rows: [row(0, { state: 'fetching', hull: 0, act: null })] }) }));
   assert.ok(button().classList.contains('none'));
+});
+
+const repair = (id, over = {}) => ({ id, name: `Repair ${id}`, tier: '30 s', price: '1,090', note: 'If the enemy stops it, half comes back', disabled: false, ...over });
+
+test('repairs to your capital: one card under key 0, the job put forward on it; the arrow or - the next, round again; hidden with nothing broken', () => {
+  const mend = { best: 'b', jobs: [repair('a'), repair('b'), repair('c')] };
+  const { root, bay, calls, act } = openBay(model({ mend }));
+  assert.equal(root.querySelector('.bay-mend').hidden, false);
+  assert.equal(act('mend').textContent, '0Repair b30 s1,090If the enemy stops it, half comes back');
+  bay.key(key('Minus'));
+  assert.match(act('mend').textContent, /Repair c/);
+  bay.update(model({ mend: { ...mend, best: 'a' } }));
+  assert.match(act('mend').textContent, /Repair c/, 'yours holds while the one put forward changes');
+  act('other').click();
+  assert.match(act('mend').textContent, /Repair a/);
+  assert.equal(bay.key(key('Digit0')), true);
+  assert.deepEqual(calls, ['mend:a']);
+  bay.update(model({ mend: { best: null, jobs: [repair(null, { name: 'Repairing a', tier: '', price: '18 s', disabled: true })] } }));
+  assert.equal(act('other').hidden, true);
+  bay.key(key('Digit0'));
+  assert.deepEqual(calls, ['mend:a'], 'one at a time');
+  bay.update(model({ mend }));
+  assert.match(act('mend').textContent, /Repair b/, 'bought, the next put forward is on it');
+  bay.update(model({ mend: null }));
+  assert.equal(root.querySelector('.bay-mend').hidden, true);
+  bay.key(key('Digit0'));
+  bay.key(key('Minus'));
+  assert.deepEqual(calls, ['mend:a']);
 });

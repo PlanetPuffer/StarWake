@@ -373,6 +373,9 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .battle-broadside { margin-top: 4px; font: 700 11px var(--font-mono); letter-spacing: 0.14em; color: var(--hud); text-align: right; }
 .battle-side.theirs .battle-broadside { text-align: left; }
 .battle-broadside.changed { animation: broadside-changed 1.2s ease-out; }
+/* What the crews are repairing of your capital, across from its broadside's weight. */
+.battle-side { position: relative; }
+.battle-repair { position: absolute; left: 0; bottom: 0; font: 500 11px var(--font-mono); letter-spacing: 0.08em; color: var(--ally); }
 .battle-side.hit .battle-track { animation: part-lost 0.6s ease-out; }
 @keyframes broadside-changed { 0%, 40% { color: var(--hull); text-shadow: 0 0 8px currentColor; } }
 @keyframes part-lost { 0%, 30% { filter: brightness(2.6); } }
@@ -533,7 +536,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .bay-ships { margin-top: 8px; }
 .bay-ships[hidden], .bay-ships:empty, .bay-home[hidden] { display: none; }
 .bay-all { display: flex; align-items: center; gap: 7px; padding: 5px 9px; font-size: 11px; }
-.bay-send[hidden] { display: none; }
+.bay-send[hidden], .bay-mend[hidden] { display: none; }
 .bay-ways { display: flex; align-items: center; gap: 4px; }
 .bay-send .bay-h { white-space: nowrap; }
 .bay-way { padding: 5px 6px; font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; opacity: 0.6; }
@@ -551,6 +554,7 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
 .bay-job small:empty { display: none; }
 .bay-hire .bay-job em { margin-left: auto; }
 .bay-hire .bay-job small { font: 11px var(--font-mono); letter-spacing: 0; text-transform: none; color: var(--hud-dim); }
+.bay-mend .bay-job { letter-spacing: 0.02em; column-gap: 6px; }
 .bay-hire .bay-small { display: flex; align-items: center; gap: 6px; }
 .bay-row { display: grid; grid-template-columns: minmax(0, 1fr) 36px 82px 96px; gap: 8px; align-items: center; min-height: 34px; border-top: 1px solid rgba(159, 226, 255, 0.12); font-size: 13px; }
 .bay-row b { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 600; letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; }
@@ -590,6 +594,19 @@ body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[
   .bay-row, .bay-crews { min-height: 25px; }
   .bay-small, .bay-way, .bay-all { padding-top: 3px; padding-bottom: 3px; }
   .bay-body > .bay-h:first-child { display: none; }
+}
+/* A repair to your capital on the panel too, in a window under 760 px high: its heading and every note go, for the room. */
+@media (max-height: 760px) {
+  .bay-mend .bay-h, .bay-body:has(.bay-mend:not([hidden])) .bay-note { display: none; }
+  .bay-mend .bay-job, .bay-mend .bay-job em { font-size: 11px; }
+  .bay-body:has(.bay-mend:not([hidden])) { padding-bottom: 2px; }
+  .bay-body:has(.bay-mend:not([hidden])) .bay-row { min-height: 26px; }
+}
+@media (max-height: 620px) {
+  .bay-body:has(.bay-mend:not([hidden])) .bay-fleet { display: none; }
+  .bay-body:has(.bay-mend:not([hidden])) .bay-row { min-height: 24px; }
+  .bay-body .bay-hire { margin-top: 4px; }
+  .bay-box .dock-foot { padding-top: 4px; padding-bottom: 4px; }
 }
 #dock { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(4, 6, 12, 0.72); } /* the column never grows past the window for what is in it */
 .dock-box {
