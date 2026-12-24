@@ -8,7 +8,7 @@
 // Hands: `plain` never thinks of its wings (full throttle, as every scripted hand flies); `brake` holds the brake while it
 // has a ship under its guns inside 350; `ease` taps the brake, holding about half its top speed there; `dive` does as
 // `ease` and, its shield gone, folds and runs for 2.5 s; `sprint` boosts at anything past 450 and
-// cruises under 300; `camp` sits slow and open; `blade` never lets it open.
+// cruises under 300; `mid` pulls its throttle back to half there instead of braking; `pass` boosts at what is past 380 and then does as `ease`; `camp` sits slow and open; `blade` never lets it open.
 // `cost`: what lands on it for what it deals, over its hull and shield, against the Wayfarer's (under 1 is better).
 import { SHIPS, shipStats, startingProgress, trackIds } from '../../src/sim/progress.js';
 import { STANCE } from '../../src/sim/stance.js';
@@ -53,6 +53,8 @@ function winged(pilot, way) {
       if (run <= 0 && spent <= 0 && p.dmg.shield <= 0 && f.boost > 45) [run, spent] = [2.5, 10];
       if (run > 0) { run -= DT; return { ...c, throttle: 1, boost: true, brake: false, fire: false, aimDir: foe && d < 200 ? _to.multiplyScalar(-1).normalize().add(forwardOf(f.quaternion, _fwd).multiplyScalar(1.2)).normalize().clone() : c.aimDir }; }
     }
+    if (way === 'pass' && !on) return { ...c, boost: c.boost || (foe && d > 380) };
+    if (way === 'mid') return { ...c, throttle: on ? (f.throttle > 0.5 ? -1 : 0) : 1 };
     if (!on) return c;
     return { ...c, boost: false, brake: way === 'brake' ? true : speed > 0.5 * top };
   };

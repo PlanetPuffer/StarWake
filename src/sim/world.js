@@ -10670,7 +10670,7 @@ export function createSim({
     if (opening) stepOpening(controls, dt);
     if (player.landing || opening) controls = stick(controls); // from the mouth on, the stick is the game's (and a press that skips the opening only skips it)
     if (wings) {
-      stepStance(wings, player.flight.velocity.length(), tuning.maxSpeed * ship.speed, dt);
+      stepStance(wings, player.flight.velocity.length(), tuning.maxSpeed * ship.speed, dt, { boosting: player.flight.boosting, braking: controls.brake === true, throttle: player.flight.throttle, most: playerParams.maxSpeed });
       player.radius = player.plan.radius * stanceMul(wings, 'size');
       player.wings = wings;
     }
