@@ -1,8 +1,9 @@
-// A kit ship as the game draws it (the Wayfarer and the Ironclad: see kitbuild.js): the same handle render/ships.js
+// A kit ship as the game draws it (yours, a wingman's, a rival's: see kitbuild.js): the same handle render/ships.js
 // buildShipMesh gives any ship, and its own motion, its racks' rounds, its far version and where its guns are seen.
 import * as THREE from 'three';
 import { easeState, restState } from '../gen/shipkit/motion.js';
 import { assembleKitShip, paintsOf } from './kitship.js';
+import { WIDEST_HALO } from './kitflames.js';
 import { bandsOf, get, kitScale, peek, specOf, use, want } from './kitbuild.js';
 import { glowTexture } from './textures.js';
 import { BRAKE } from '../sim/flight.js';
@@ -10,8 +11,7 @@ import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, RIM_PULSE, RIM_RATE, STROBE_EVER
 
 export const FAR_UNDER = 80; // pixels across: a ship smaller on screen than this is drawn in its far version
 const NEAR_AT = 90;          // …and takes its near one again at this, so one at the line does not flicker between them
-const HALO_FAR = 1.5;        // how much wider and brighter a ship's glow stands once it is HALO_FULL pixels across or less
-const HALO_FULL = 20;
+const HALO_FULL = 20;        // a ship's glow stands at its widest and brightest (kitflames.js WIDEST_HALO) once it is this many pixels across or less
 const RECOIL = 1;            // the kit's `kick` at the top of a gun's recoil
 const SPIN_RATE = 25;        // a mass driver's barrels turn this fast while it fires (radians a second)
 const SAME_GUN = 0.5;        // a shot this near a muzzle across the ship left that gun
@@ -50,7 +50,7 @@ export function flightWant(out, flight, prevQuat, dt, change, p) {
  */
 export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false } = {}) {
   const spec = specOf(plan), scale = kitScale(plan);
-  const paints = paintsOf(palette);
+  let paints = null; // as its hull asks (a dark ship's its own), once one is built
   const state = restState();
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
   const stocks = []; // by slot, the rounds its rack holds
@@ -62,9 +62,10 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
 
   function assemble(built) {
     use(built);
+    paints ??= paintsOf(palette, { night: built.night });
     const v = assembleKitShip(built, { palette, paints, radius: plan.radius, flame: built.flame });
     v.built = built;
-    v.hull.frustumCulled = true; // by its geometry's sphere (see kitbuild.js); its flames reach past it, and are not
+    v.hull.frustumCulled = true; // by its geometry's sphere (see kitbuild.js); its flames by theirs
     bands ??= bandsOf(plan, built.band);
     const u = v.hull.material.userData.u;
     u.uBand.value.fromArray(bands);
@@ -226,7 +227,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       const away = camera.position.distanceTo(_at.setFromMatrixPosition(group.matrixWorld));
       const px = (plan.radius * heightPx) / (away * Math.tan((camera.fov * Math.PI) / 360));
       // Far off, its engines' glow stands wider and brighter, so it can still be found.
-      const halo = 1 + HALO_FAR * share(FAR_UNDER - px, 0, FAR_UNDER - HALO_FULL);
+      const halo = 1 + (WIDEST_HALO - 1) * share(FAR_UNDER - px, 0, FAR_UNDER - HALO_FULL);
       for (const v of Object.values(variants)) if (v.flame) v.flame.material.uniforms.uHalo.value = halo;
       if (px < FAR_UNDER && variants.far) show('far');
       else if (px > NEAR_AT && variants.near) show('near');

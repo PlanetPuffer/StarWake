@@ -12,7 +12,7 @@ import { WEAPON_KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
 import { BASE_SHIP, RANKS, SHARED_SHIPS, SHIPS, SHIP_IDS, TRACKS, chosenPerks, flyable, listedShips, ownsShip, perksOf, rankOf, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
 import { PLAYABLE_SIDES, SIDES, sideCopy } from '../sim/sides.js';
-import { anchorsOf, isKitPlan } from '../render/kitbuild.js';
+import { anchorsOf } from '../render/kitbuild.js';
 
 /** The bay clock as the panels read it (see landing.js BAY_TIME): whole seconds, rounded up, so it never reads 0 s while aboard. */
 export const clockText = (seconds) => `Bay clears you out in ${Math.max(1, Math.ceil(seconds))} s`;
@@ -257,27 +257,12 @@ export const focusKey = (dataset) => (dataset.key === undefined ? JSON.stringify
 /** The slot tag a loadout row's hardware carries on the plan (see gen/hardware.js). */
 const slotTag = ({ group, slot }) => (group === 'secondary' || group === 'module' ? `${group}-${slot + 1}` : group);
 
-const mean = (points) => [0, 1, 2].map((k) => points.reduce((s, p) => s + p[k], 0) / points.length);
-
-/**
- * Where each slot's hardware sits on `plan`: the middle of its parts (as placed, so a mirrored pair counts on its +x
- * side), and the primary's at its first muzzle (its first gun hardpoint's, on the +x side, where a barrel is).
- */
-export function slotAnchors(plan) {
-  if (isKitPlan(plan)) return anchorsOf(plan); // drawn from the kit, its hardware is where its hull seats it
-  const bySlot = {};
-  for (const p of plan.parts) if (p.slot) (bySlot[p.slot] ??= []).push(p.pos);
-  const anchors = Object.fromEntries(Object.entries(bySlot).map(([slot, points]) => [slot, mean(points)]));
-  if (plan.guns.length) anchors.primary = [...plan.guns[0]];
-  return anchors;
-}
-
 /**
  * The blueprint's labels: one per open slot, in the loadout panel's order, with its slot tag, group and index, its
  * title, what is in it (or Empty), and where its hardware sits on `plan` (null if it has none).
  */
 export function blueprintSlots(loadout, plan, tuning, ship) {
-  const anchors = slotAnchors(plan);
+  const anchors = anchorsOf(plan);
   return loadoutRows(loadout, tuning, ship).map((row) => {
     const slot = slotTag(row);
     return { slot, group: row.group, index: row.slot, title: SLOT_GROUPS[row.group].title(row.slot), name: row.name, anchor: anchors[slot] ?? null };
