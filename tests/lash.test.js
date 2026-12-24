@@ -71,7 +71,7 @@ test('its cord ends on the ship it holds, and is as many corners on Low, only st
   const sim = grafter(), v = view(sim), e = dying(sim, 'dart', 60);
   for (let i = 0; i < 20; i++) v.frame('low');
   const cord = v.root.children.find((o) => o.name === 'tendril'), at = cord.geometry.attributes.position, tip = new THREE.Vector3();
-  for (let i = at.count - 5; i < at.count; i++) tip.add(new THREE.Vector3().fromBufferAttribute(at, i).divideScalar(5));
+  for (let i = at.count - 7; i < at.count; i++) tip.add(new THREE.Vector3().fromBufferAttribute(at, i).divideScalar(7));
   assert.ok(tip.distanceTo(e.flight.position) < 0.5, `${tip.distanceTo(e.flight.position)} from it`);
   const middle = new THREE.Vector3().fromBufferAttribute(at, Math.floor(at.count / 2)), line = new THREE.Line3(v.ship.position, e.flight.position);
   assert.ok(line.closestPointToPoint(middle, true, new THREE.Vector3()).distanceTo(middle) < 1.5, 'straight on Low');

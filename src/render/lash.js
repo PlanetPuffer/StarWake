@@ -17,12 +17,12 @@ const REEL_TIME = 0.5;    // …and with a gun
 const SWELL_TIME = 0.55;  // a gun swells out of its knot over this
 /** A stolen gun's unit, in ship radii. */
 export const GUN_SIZE = 0.31;
-const RINGS = 22, SIDES = 5;
+const RINGS = 28, SIDES = 7;
 const THICK = [0.17, 0.07]; // the cord's half width at the bow and the tip…
 const GRIP = 0.2;         // …where it swells to hold on
 const LEAST = 1.1;        // never thinner than this many pixels, so it is seen out where it holds
-const SWAY = 0.045;       // how far it bellies as it flies out, times its length, and as little as a tenth of that when taut
-const FLESH = new THREE.Color(0x7d4a9c), VEIN = new THREE.Color(0x5fe6cc);
+const SWAY = 0.03;       // how far it bellies as it flies out, times its length, and as little as a tenth of that when taut
+const FLESH = new THREE.Color(0x4b2a62), VEIN = new THREE.Color(0x35b39c);
 
 const models = new Map(); // by kind, shared by every gun of it and kept, as the kit's ships are (kitbuild.js)
 function modelOf(kind) {
@@ -219,7 +219,7 @@ export function createLash(sim, root, poseOf) {
       _v.crossVectors(_d, _u).normalize();
       for (let i = 0; i < RINGS; i++) {
         const t = i / (RINGS - 1), belly = Math.sin(Math.PI * t) * cord.sway;
-        _p.copy(cord.mouth).addScaledVector(_d, t).addScaledVector(_u, belly * Math.sin(t * 9 - clock * 22)).addScaledVector(_v, belly * Math.cos(t * 7 - clock * 17));
+        _p.copy(cord.mouth).addScaledVector(_d, t).addScaledVector(_u, belly * Math.sin(t * 6 - clock * 18)).addScaledVector(_v, belly * Math.cos(t * 5 - clock * 14));
         const grip = Math.max(0, 1 - Math.abs(t - 0.96) / 0.05) * (GRIP - THICK[1]);
         const r = Math.max(THICK[0] + (THICK[1] - THICK[0]) * t + grip, LEAST * wide * _p.distanceTo(camera.position));
         for (let j = 0; j < SIDES; j++) {

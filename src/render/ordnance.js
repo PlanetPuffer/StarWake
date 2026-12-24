@@ -91,7 +91,7 @@ export const BEAM_LOOKS = {
   wing: { core: ALLY.clone().lerp(new THREE.Color(1, 1, 1), 0.5).multiplyScalar(2.2), glow: ALLY.clone().multiplyScalar(1.4), flare: ALLY.clone().multiplyScalar(2.2) },
 };
 BEAM_LOOKS.stolen = { core: new THREE.Color(1.5, 2.1, 1.1), glow: new THREE.Color(0.35, 1.2, 0.2), flare: new THREE.Color(0.6, 1.5, 0.4) }; // a Grafter's stolen Lance: its own acid, thin
-const THIN_BEAM = 0.5;
+const THIN_BEAM = 0.25;
 const WARN_RING = new THREE.Color(2.4, 0.45, 0.2); // where a carrier's flak will burst: danger red
 const BURST_RING = new THREE.Color(1.4, 0.8, 0.35);
 const EMP_RING = new THREE.Color(0.35, 0.8, 1.8);
@@ -341,9 +341,9 @@ export function createOrdnanceView(scene, effects, max) {
       b.group.scale.set(1, 1, len);
       b.life = BEAM_LIFE;
       b.group.visible = true;
-      const flare = 1 + OVER_FLARE * over;
-      effects.flame(from, look.flare, 5 * flare, 0.2);
-      effects.flame(to, look.flare, 7 * flare, 0.25);
+      const flare = 1 + OVER_FLARE * over, spark = owner === 'stolen' ? THIN_BEAM : 1;
+      effects.flame(from, look.flare, 5 * flare * spark, 0.2);
+      effects.flame(to, look.flare, 7 * flare * spark, 0.25);
       effects.sparks(to, true);
     },
     burst(pos, radius) {
