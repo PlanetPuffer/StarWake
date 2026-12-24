@@ -2140,8 +2140,6 @@ it), and add new deferred findings here in the PR that defers them.
 - The ambush in the trap is in no part of the difficulty model (see the spec's "Built").
 - A Bloom Snare and the dead ship are separate designs.
 - Survivors come into the sector one at a time and mended, a dart pack as single darts; bring them back in their packs?
-- The plates on its reactor block's sides (`src/render/snare.js`, the `for (const s of [1, -1])` with two `k.plates`) face into the hull:
-  u and v are the wrong way round, as they were on the dead ship's flanks. Swap them and look at it again.
 
 ## The dead ship (`dead-ship-one`)
 
