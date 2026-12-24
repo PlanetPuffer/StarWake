@@ -186,7 +186,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 
 | Piece | State |
 |---|---|
-| Steps 1 and 2: the ship kit and the weapon models (unused until a hull is drawn with them) | built on `ship-kit`, PR open |
+| Steps 1 and 2: the ship kit and the weapon models (unused until a hull is drawn with them) | built in PR #377, awaiting the owner |
 
 ## Next
 

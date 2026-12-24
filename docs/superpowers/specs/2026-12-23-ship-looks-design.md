@@ -175,7 +175,7 @@ Hit sizes stay there too. **Budget for a common fighter: 2 draws and no more tri
 
 ## Built
 
-### Steps 1 and 2: the kit and the weapon models (branch `ship-kit`)
+### Steps 1 and 2: the kit and the weapon models (PR #377)
 
 Nothing in the game uses them yet: no existing source file changed, `simtrace` is the same, and `dist/starwake.html` does not include them. Once a ship is drawn with them they add about 40 KB minified (about 2%).
 
