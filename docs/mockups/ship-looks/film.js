@@ -40,7 +40,7 @@ export function createFilm({ canvas, renderer, frame, scene, camera, sky, sun, s
     if (want.fire && run.wait <= 0) {
       run.wait = 0.125;
       run.kicked = t;
-      const [x, y, z] = made.muzzles[0], side = (run.shots++ % 2) * 2 - 1, b = new THREE.Mesh(bolt, run.glow);
+      const [x, y, z] = made.guns[0].at, side = (run.shots++ % 2) * 2 - 1, b = new THREE.Mesh(bolt, run.glow);
       b.position.set(x * side, y, z).applyQuaternion(s.quaternion).add(s.position);
       b.quaternion.copy(s.quaternion);
       b.userData.velocity = forwardOf(s.quaternion, new THREE.Vector3()).multiplyScalar(420 + speed);
@@ -48,13 +48,14 @@ export function createFilm({ canvas, renderer, frame, scene, camera, sky, sun, s
       bolts.add(b);
     }
     for (const b of [...bolts.children]) { b.position.addScaledVector(b.userData.velocity, STEP); if (t > b.userData.until) bolts.remove(b); }
+    run.spin += (want.fire ? 22 : 0) * STEP;
     const kick = Math.exp(-(t - run.kicked) / 0.05), [a, z] = FLIGHT.act, u = Math.min(1, Math.max(0, (t - a) / (z - a)));
     // Its turrets track, fire in turn and load; a ship without them has none to show.
     const turrets = Array.from({ length: 4 }, (_, k) => {
       const left = k % 2 === 0, swing = bump(u, 0, 1), shot = (n) => { const d = u - 0.35 - 0.3 * n - (left ? 0 : 0.12); return d < 0 ? 0 : Math.exp(-d * 22); };
       return { yaw: (left ? -1 : 1) * 0.95 * swing, pitch: 0.22 * swing, kick: Math.max(shot(0), shot(1)), load: bump(u - (left ? 0 : 0.12), 0.4, 0.62) + bump(u - (left ? 0 : 0.12), 0.7, 0.9) };
     });
-    easeState(state, { pitch: stick.pitch, yaw: stick.yaw, roll: stick.roll, speed: speedShare(speed, p), boost: s.boosting ? 1 : 0, brake: want.brake ? 1 : 0, kick, act: want.act ? 1 : 0, rack: want.act ? 1 : 0, turrets }, STEP);
+    easeState(state, { pitch: stick.pitch, yaw: stick.yaw, roll: stick.roll, speed: speedShare(speed, p), boost: s.boosting ? 1 : 0, brake: want.brake ? 1 : 0, kick, act: want.act ? 1 : 0, spin: run.spin, turrets }, STEP);
     state.time = Math.max(0, t - a);
     ship.position.copy(s.position);
     ship.quaternion.copy(s.quaternion);
@@ -75,7 +76,7 @@ export function createFilm({ canvas, renderer, frame, scene, camera, sky, sun, s
       camera.add(streaks.object);
       size(w, h, 1);
       sun.position.set(...sunAt).multiplyScalar(1000);
-      run = { ship, s, p, w, h, zoom, made: ship.userData.made, state: restState(), aim: new THREE.Quaternion(), rig: createChaseRig(), flame: 1.7, boostT: 0, wait: 0, shots: 0, kicked: -9, t: -WARM, glow: new THREE.MeshBasicMaterial({ color: ship.userData.glow, transparent: true, blending: THREE.AdditiveBlending, toneMapped: false }) };
+      run = { ship, s, p, w, h, zoom, made: ship.userData.made, state: restState(), aim: new THREE.Quaternion(), rig: createChaseRig(), flame: 1.7, boostT: 0, wait: 0, shots: 0, spin: 0, kicked: -9, t: -WARM, glow: new THREE.MeshBasicMaterial({ color: ship.userData.glow, transparent: true, blending: THREE.AdditiveBlending, toneMapped: false }) };
       run.glow.color.multiplyScalar(2);
       while (run.t < -1e-6) { step(run.t); run.t += STEP; }
     },

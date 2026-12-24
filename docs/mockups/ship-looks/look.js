@@ -11,24 +11,31 @@ import { createHighFrame } from '../../../src/render/highframe.js';
 import { FLAME } from '../../../src/render/flames.js';
 import { buildShipMesh, partGeometries } from '../../../src/render/ships.js';
 import { createFilm } from './film.js';
+import { arm } from './arsenal.js';
 import { createKit } from './kit.js';
 import { createMoves, restState } from './motion.js';
-import { flameMesh, flamesOf, paintsOf, shipMaterial } from './paint.js';
+import { flameMesh, flamesOf, paintsOf, shipMaterial, woundsOf } from './paint.js';
 import { DRAW } from './ships.js';
 
 const GUNS = { primary: { id: 'pulse', level: 1 } };
 const mid = (id) => (ROLE_RADIUS[id][0] + ROLE_RADIUS[id][1]) / 2;
+/** What a ship carries unless told otherwise. */
+const STOCK = { primary: 'pulse', secondaries: [{ id: 'seeker', charges: 2 }] };
 const SLOT_OF = { glow: 'lamp', heat: 'dark', droneHull: 'body', droneGlow: 'lamp' };
 
 /** Ship `id` as the game would put it together: its hull, its fires and what is fitted; `pose(state, flame length)` stands it as it flies. */
-function redrawn(id, { side = 'compact', shade = 3, loadout = null, fine = true, turrets = 2, ally = false } = {}) {
+function redrawn(id, { side = 'compact', shade = 3, loadout = STOCK, fine = true, turrets = 2, ally = false, hurt = 0, spent = [], hidden = [] } = {}) {
   const k = createKit({ fine }), made = DRAW[id](k, { turrets });
-  if (loadout) {
-    const { parts } = hardwareParts({ ...made.hardpoints, guns: [] }, loadout);
+  arm(k, made, loadout);
+  if (loadout.shield || loadout.modules) {
+    const { parts } = hardwareParts({ ...made.hardpoints, guns: [], secondary: [] }, { shield: loadout.shield && { id: loadout.shield }, modules: loadout.modules?.map((m) => m && { id: m }), moduleSlots: loadout.modules?.length ?? 0 });
     for (const p of parts) for (const g of partGeometries(p)) k.other(g, SLOT_OF[p.material] ?? p.material);
   }
   const palette = wornPalette(createRng(shade), side === 'none' ? null : side, ally), geometry = k.finish(), moves = createMoves(k.parts);
-  const material = shipMaterial(paintsOf(palette, { night: id === 'nightjar' }), { moves, rim: palette.rim ?? null });
+  const material = shipMaterial(paintsOf(palette, { night: id === 'nightjar' }), { moves, rim: palette.rim ?? null, wounds: woundsOf(geometry, createRng(shade + 11)) });
+  material.userData.u.uHurt.value = hurt;
+  spent.forEach((n, slot) => moves.stock(slot, n));
+  hidden.forEach((name) => moves.hide(name));
   const object = new THREE.Group(), hull = new THREE.Mesh(geometry, material);
   const flame = flameMesh(flamesOf(k.engines, { fine }), palette.engine ?? palette.glow, mid(id), made.flame, moves);
   hull.frustumCulled = false;
@@ -80,10 +87,10 @@ const FLAT = new THREE.MeshBasicMaterial({ color: 0xffffff });
 function draw({ ships, eye, aim, fov = 70, w, h, ratio = 2, sunAt = [-0.55, 0.7, 0.45], up = [0, 1, 0], flat = false }) {
   stage.clear();
   for (const s of ships) {
-    const o = s.old ? today(s.id, s) : redrawn(s.id, s);
+    const o = window.guests?.[s.id]?.() ?? (s.old ? today(s.id, s) : redrawn(s.id, s));
     o.position.set(...(s.at ?? [0, 0, 0]));
     o.rotation.set(...(s.turn ?? [0, 0, 0]), 'YXZ');
-    o.userData.pose({ ...restState(), ...s.state }, s.length ?? FLAME.top);
+    if (!window.guests?.[s.id]) o.userData.pose({ ...restState(), ...s.state }, s.length ?? FLAME.top);
     if (flat) o.traverse((m) => { if (m.name === 'flame' || m.isSprite) m.visible = false; else if (m.isMesh) m.material = FLAT; });
     stage.add(o);
   }
@@ -96,7 +103,7 @@ function draw({ ships, eye, aim, fov = 70, w, h, ratio = 2, sunAt = [-0.55, 0.7,
   camera.lookAt(...aim);
   camera.updateProjectionMatrix();
   sky.object.position.copy(camera.position);
-  frame.render(renderer, scene, camera);
+  if (flat) renderer.render(scene, camera); else frame.render(renderer, scene, camera);
 }
 /** Several pictures on one sheet `w` by `h`: `tiles` ({ x, y, w, h, label, …what `draw` takes }). Its data URL. */
 function sheet({ tiles, w, h, ratio = 2, type = 'image/png' }) {
@@ -104,10 +111,10 @@ function sheet({ tiles, w, h, ratio = 2, type = 'image/png' }) {
   c.width = w;
   c.height = h;
   for (const t of tiles) {
-    draw({ ...t, ratio });
+    draw({ ratio, ...t });
     g.imageSmoothingQuality = 'high';
     g.drawImage(canvas, t.x, t.y, t.w, t.h);
-    if (t.label) { g.font = '500 26px -apple-system, sans-serif'; g.fillStyle = 'rgba(215,225,240,0.85)'; g.fillText(t.label, t.x + 22, t.y + 40); }
+    if (t.label) { g.font = `500 ${t.size ?? 26}px -apple-system, sans-serif`; g.fillStyle = 'rgba(215,225,240,0.85)'; g.fillText(t.label, t.x + 22, t.y + 40); }
   }
   return c.toDataURL(type, 0.92);
 }
@@ -118,4 +125,13 @@ function size(w, h, ratio) {
   frame.setSize(w * ratio, h * ratio);
   camera.aspect = w / h;
 }
-window.shipLooks = { sheet, film: createFilm({ canvas, renderer, frame, scene, camera, sky, sun, size, stage, redrawn }), redrawn, today, drawn: Object.keys(DRAW), FLAME, mid, THREE };
+/** What `ships` cost a frame, today's or redrawn: draws, triangles, and milliseconds to build them and to draw them (the median of 60 frames, the GPU waited for). */
+function cost(ships) {
+  const pixel = new Uint8Array(4), t0 = performance.now();
+  draw({ ships, eye: [0, 8, 34], aim: [0, 0, 0], fov: 50, w: 1600, h: 900, ratio: 1 });
+  const first = performance.now() - t0, gl = renderer.getContext(), times = [];
+  for (let i = 0; i < 90; i++) { const t = performance.now(); frame.render(renderer, scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); if (i >= 30) times.push(performance.now() - t); }
+  const all = stage.children.map((o) => o.userData.count);
+  return { draws: all.reduce((n, c) => n + c.draws, 0), tris: all.reduce((n, c) => n + c.tris + (c.flame ?? 0), 0), first: +first.toFixed(1), ms: +times.sort((a, b) => a - b)[30].toFixed(2) };
+}
+window.shipLooks = { cost, sheet, film: createFilm({ canvas, renderer, frame, scene, camera, sky, sun, size, stage, redrawn }), redrawn, today, drawn: Object.keys(DRAW), FLAME, mid, THREE };

@@ -6,8 +6,8 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-/** The paints by number: hull, the side's colour, second paint, gunmetal, bare metal, glass, soot, an engine's fire, a lamp. */
-export const SLOTS = ['body', 'accent', 'patch', 'dark', 'metal', 'glass', 'soot', 'fire', 'lamp'];
+/** The paints by number: hull, the side's colour, second paint, gunmetal, bare metal, glass, soot, an engine's fire, a lamp, a Bloom ship's flesh and its lit veins. */
+export const SLOTS = ['body', 'accent', 'patch', 'dark', 'metal', 'glass', 'soot', 'fire', 'lamp', 'flesh', 'vein'];
 export const PARTS = 28; // the most moving parts a ship has
 const CREASE = 0.5; // faces that meet at more than this (radians) meet in an edge
 
@@ -43,14 +43,16 @@ const norm = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / 
 
 /** A ship being put together. `finish()` gives its geometry; `engines` ([x, y, z, half width, half height, moving part]) where its fires burn; `parts` what moves. */
 export function createKit({ fine = true } = {}) {
-  const tris = []; // { p: 9 numbers, uv: 6, slot, hot, part }
+  const tris = []; // { p: 9 numbers, uv: 6, slot, hot, part, round }
   const engines = [], parts = [];
   let on = -1; // the moving part what is drawn now belongs to, -1 the hull's own (see `move`)
+  let here = null; // where what is drawn now is put (see `place`)
+  let round = 0; // the round of a rack what is drawn now is, 0 none (see `load`)
   const slotOf = (name) => { const n = SLOTS.indexOf(name); if (n < 0) throw new Error(`no paint "${name}"`); return n; };
 
   const tri = (a, b, c, slot, uv, hot = null, part = on) => {
     if (Math.hypot(...cross(sub(b, a), sub(c, a))) < 1e-9) return;
-    tris.push({ p: [...a, ...b, ...c], uv, slot: slotOf(slot), hot, part });
+    tris.push({ p: here ? [...here(a), ...here(b), ...here(c)] : [...a, ...b, ...c], uv, slot: slotOf(slot), hot, part, round });
   };
   /** A shape's triangles: `list` its skin, all wound one way, and `ends` its flat ends. Each is turned to face out (`wound` -1: the skin is wound the wrong way, whatever its shape); its mirror image too, if `both` ('left': only that). */
   const put = (list, both, map = (p) => p, ends = [], wound = 0) => {
@@ -61,7 +63,7 @@ export function createKit({ fine = true } = {}) {
     for (const [a, b, c, slot, uv, hot] of [...faced, ...ends.map((t) => (out(t) < 0 ? turned(t) : t))]) {
       const [A, B, C] = [map(a), map(b), map(c)];
       if (both !== 'left') tri(A, B, C, slot, uv, hot);
-      if (both) { const m = ([x, y, z]) => [-x, y, z]; tri(m(A), m(C), m(B), slot, [uv[0], uv[1], uv[4], uv[5], uv[2], uv[3]], hot && [hot[0], hot[2], hot[1]], twin(on)); }
+      if (both) { const m = ([x, y, z]) => [-x, y, z]; tri(m(A), m(C), m(B), slot, [uv[0], uv[1], uv[4], uv[5], uv[2], uv[3]], hot && [hot[0], hot[2], hot[1]], here ? on : twin(on)); }
     }
   };
   /** Quads between `rows` of points; `paint(i, j)` names each one's colour (null: a hole). */
@@ -234,12 +236,13 @@ export function createKit({ fine = true } = {}) {
 
   /** The whole ship as one geometry: normals creased, worn edges marked, corners shaded. */
   function finish({ shade = fine } = {}) {
-    const n = tris.length, g = new THREE.BufferGeometry(), position = new Float32Array(n * 9), uv = new Float32Array(n * 6), slot = new Float32Array(n * 3), part = new Float32Array(n * 3), hot = new Float32Array(n * 3).fill(1);
-    tris.forEach((t, i) => { position.set(t.p, i * 9); uv.set(t.uv, i * 6); slot.fill(t.slot, i * 3, i * 3 + 3); part.fill(t.part, i * 3, i * 3 + 3); if (t.hot) hot.set(t.hot, i * 3); });
+    const n = tris.length, g = new THREE.BufferGeometry(), position = new Float32Array(n * 9), uv = new Float32Array(n * 6), slot = new Float32Array(n * 3), part = new Float32Array(n * 3), rounds = new Float32Array(n * 3), hot = new Float32Array(n * 3).fill(1);
+    tris.forEach((t, i) => { position.set(t.p, i * 9); uv.set(t.uv, i * 6); slot.fill(t.slot, i * 3, i * 3 + 3); part.fill(t.part, i * 3, i * 3 + 3); rounds.fill(t.round, i * 3, i * 3 + 3); if (t.hot) hot.set(t.hot, i * 3); });
     g.setAttribute('position', new THREE.BufferAttribute(position, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setAttribute('slot', new THREE.BufferAttribute(slot, 1));
     g.setAttribute('part', new THREE.BufferAttribute(part, 1));
+    g.setAttribute('round', new THREE.BufferAttribute(rounds, 1));
     const out = toCreasedNormals(g, CREASE);
     out.setAttribute('edge', new THREE.BufferAttribute(edges(position), 3));
     const lit = shade ? corners(position, out.attributes.normal.array) : new Float32Array(n * 3).fill(1);
@@ -248,41 +251,71 @@ export function createKit({ fine = true } = {}) {
     return out;
   }
 
-  /** A gun, muzzle at `z`: a shroud at the back, cooling rings, the barrel and its muzzle, `len` long. Returns the muzzle point. */
-  function gun([x, y, z], len, r, { both = x > 0, sleeve = 'dark' } = {}) {
-    const b = z + len, rings = fine ? [0.36, 0.45, 0.54].flatMap((t) => [[z + len * t, r * 0.62, r * 0.62, 'metal'], [z + len * t + len * 0.012, r * 1.05, r * 1.05, 'metal'], [z + len * t + len * 0.045, r * 1.05, r * 1.05, 'metal'], [z + len * t + len * 0.057, r * 0.62, r * 0.62, 'metal']]) : [];
-    drum([x, y], [[z, 0.001, 0.001, 'soot'], [z, r * 0.6, r * 0.6, 'metal'], [z, r * 0.85, r * 0.85, 'metal'], [z + len * 0.1, r * 0.85, r * 0.85, 'metal'], [z + len * 0.11, r * 0.58, r * 0.58, 'metal'],
-      ...rings, [z + len * 0.64, r * 0.62, r * 0.62, sleeve], [z + len * 0.67, r * 1.25, r * 1.25, sleeve], [b, r * 1.35, r * 1.35, sleeve], [b, 0.001, 0.001, sleeve]], { seg: 10, both });
-    return [x, y, z];
+  /** `draw()` with its origin put at `at`, its unit `u` long, and stood on its head if `dir` is -1 (hung under a hull). */
+  function place(at, u, draw, dir = 1) {
+    const out = here;
+    here = ([x, y, z]) => { const p = [at[0] + dir * x * u, at[1] + dir * y * u, at[2] + z * u]; return out ? out(p) : p; };
+    draw();
+    here = out;
+  }
+
+  /** `draw()` as round `n` (from 0) of the rack in slot `slot` (from 0): drawn while the rack holds more than `n` (motion.js `stock`). */
+  function load(slot, n, draw) {
+    round = slot * 16 + n + 1;
+    draw();
+    round = 0;
   }
 
   /**
    * What `draw` puts down is a moving part, hinged at `at`; what it draws on both sides makes a mirrored part of its own.
    * `pose(s)` says where it stands for the ship's state `s` (motion.js): `{ turn: [x, y, z], slide: [x, y, z], flare }`, a
    * turn about the hinge (radians about each axis), a slide along its own axes, and how much wider it stands for each
-   * unit behind the hinge (petals opening). A part drawn inside another rides on it. Far off nothing moves but what is `far`.
+   * unit behind the hinge (petals opening). A part drawn inside another rides on it. Far off nothing moves but what is
+   * `far`. With a `name` it can also come off: `hide(name)` (motion.js) takes it from the ship, and `pieceOf` gives it as a
+   * geometry of its own to throw. Its mirror image is `name` with a `-left` on it.
    */
-  function move(at, pose, draw, { far = false } = {}) {
-    if (!fine && !far) { draw(on); return; }
+  function move(at, pose, draw, { far = false, name = null } = {}) {
+    if (!fine && !far && !name) { draw(on); return; }
     const over = on;
-    on = addPart(at, pose, over, false);
+    on = addPart(here ? here(at) : at, pose, over, false, name);
     draw(on);
     on = over;
   }
-  function addPart(at, pose, over, mirror) {
+  function addPart(at, pose, over, mirror, name) {
     if (parts.length >= PARTS) throw new Error('too many moving parts');
-    return parts.push({ at, pose, on: over, mirror, twin: null }) - 1;
+    return parts.push({ at, pose, on: over, mirror, name, twin: null }) - 1;
   }
   /** The mirror image of part `k`, made when something is first drawn on it. */
   function twin(k) {
     if (k < 0) return k;
     const p = parts[k];
-    return (p.twin ??= addPart([-p.at[0], p.at[1], p.at[2]], p.pose, twin(p.on), true));
+    return (p.twin ??= addPart([-p.at[0], p.at[1], p.at[2]], p.pose, twin(p.on), true, p.name && `${p.name}-left`));
+  }
+
+  /** `draw()` on moving part `k` (what `move` handed its own), or on its mirror image. */
+  function ride(k, left, draw) {
+    const over = on;
+    on = left ? twin(k) : k;
+    draw();
+    on = over;
   }
 
   /** `draw()` only on the fine ship: what is too small to see from far off. */
   const detail = (draw) => { if (fine) draw(); };
-  return { fine, hull, plate, wing, box, sheet, fin, drum, bell, rod, gun, move, other, detail, engines, parts, finish };
+  return { fine, hull, plate, wing, box, sheet, fin, drum, bell, rod, place, load, move, ride, other, detail, engines, parts, finish };
+}
+
+/** Part `k` of a ship's `geometry`, with all that rides on it (`parts`: kit.parts), as a geometry about its hinge. */
+export function pieceOf(geometry, parts, k) {
+  const rides = (p) => { for (let i = p; i >= 0; i = parts[i].on) if (i === k) return true; return false; };
+  const from = geometry.attributes, keep = [], out = new THREE.BufferGeometry();
+  for (let v = 0; v < from.part.count; v += 3) if (rides(from.part.getX(v))) keep.push(v, v + 1, v + 2);
+  for (const [name, a] of Object.entries(from)) {
+    const array = new Float32Array(keep.length * a.itemSize);
+    keep.forEach((v, i) => { for (let c = 0; c < a.itemSize; c++) array[i * a.itemSize + c] = name === 'part' ? -1 : a.array[v * a.itemSize + c]; });
+    out.setAttribute(name, new THREE.BufferAttribute(array, a.itemSize));
+  }
+  return out.translate(...parts[k].at.map((v) => -v));
 }
 
 function turner([rx, ry, rz], [px, py, pz]) {

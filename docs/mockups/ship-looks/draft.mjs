@@ -43,7 +43,7 @@ try {
       return { min: round(b.min), max: round(b.max), far: +far.toFixed(2) };
     };
     const n = redrawn(id, { side });
-    return { now: today(id, { side }).userData.count, fresh: n.userData.count, far: redrawn(id, { side, fine: false }).userData.count, ...size(n) };
+    return { now: today(id, { side }).userData.count, fresh: n.userData.count, afar: redrawn(id, { side, fine: false }).userData.count, ...size(n) };
   }, [id, side])));
 } finally {
   clearTimeout(stop);
