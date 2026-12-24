@@ -21,18 +21,19 @@ function fakeBacking(initial = {}) {
   };
 }
 
+const QUIET = { music: 0.4, effects: 0.75, off: false };
 const richProgress = () => ({ ...mergeProgress(null, 7), credits: 1234, best: 5678, side: 'terran' });
 const seeded = () => fakeBacking({
   'starwake:progress': JSON.stringify(richProgress()),
   'starwake:quality': JSON.stringify('low'),
-  'starwake:muted': 'false',
+  'starwake:volume': JSON.stringify(QUIET),
   'other:thing': '"not ours"',
 });
 
 test('the format round-trips every starwake key and nothing else', () => {
   const b = seeded();
   const keys = readAll(b, 'starwake');
-  assert.deepEqual(Object.keys(keys).sort(), ['muted', 'progress', 'quality']);
+  assert.deepEqual(Object.keys(keys).sort(), ['progress', 'quality', 'volume']);
   const parsed = parseSave(JSON.stringify(buildSave('Before the boss', keys, 1000)));
   assert.equal(parsed.ok, true);
   assert.equal(parsed.save.format, SAVE_FORMAT);
@@ -117,7 +118,7 @@ test('a load goes through the merge functions: junk and old saves repair to a va
     bindings: { fire: 42 },
     quality: 'ultra',
     frameRate: 'fastest',
-    muted: 'maybe',
+    volume: { music: 'loud', effects: 3, off: 'no' },
     lastRun: 17,
     mystery: { a: 1 },
   }, 5);
@@ -129,7 +130,7 @@ test('a load goes through the merge functions: junk and old saves repair to a va
   assert.ok(keys.loadouts.wayfarer);
   assert.equal(keys.quality, 'high');
   assert.equal(keys.frameRate, '60');
-  assert.equal(keys.muted, true);
+  assert.deepEqual(keys.volume, { music: 1, effects: 1, off: false });
   assert.equal(keys.lastRun, null);
   assert.equal('mystery' in keys, false);
   assert.ok(keys.tuning && typeof keys.tuning === 'object');
@@ -143,13 +144,22 @@ test('a save keeps its frame rate setting, and one from before it gets the defau
   assert.equal(kept({}), '60');
 });
 
+test('a save keeps its volume, and one from before the sliders comes back as loud as it was, or as silent', () => {
+  const kept = (keys) => sanitizeSave(buildSave('s', { progress: richProgress(), ...keys }, 5), 1).keys;
+  assert.deepEqual(kept({ volume: QUIET, muted: true }).volume, QUIET);
+  assert.deepEqual(kept({ muted: false }).volume, { music: 1, effects: 1, off: false });
+  assert.deepEqual(kept({ muted: true }).volume, { music: 1, effects: 1, off: true });
+  assert.deepEqual(kept({}).volume, { music: 1, effects: 1, off: true });
+  assert.ok(!('muted' in kept({ muted: false })));
+});
+
 test('a write that fails half way leaves the old save in place', () => {
   const b = seeded();
   const before = JSON.stringify([...b.map]);
   const realSet = b.setItem;
   let n = 0;
   b.setItem = (k, v) => { if (++n === 2) throw new Error('quota'); realSet(k, v); };
-  assert.equal(writeAll(b, 'starwake', { progress: { credits: 1 }, quality: 'low', muted: true }), false);
+  assert.equal(writeAll(b, 'starwake', { progress: { credits: 1 }, quality: 'low', volume: QUIET }), false);
   assert.equal(JSON.stringify([...b.map].sort()), JSON.stringify(JSON.parse(before).sort()));
 });
 
@@ -203,9 +213,9 @@ test('the client lists, reads (checked), writes, and survives a server that is g
 
 test('every key the game writes to storage survives a load (a new key must be added to sanitizeSave)', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8') + readFileSync(new URL('../src/audio/audio.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   const written = new Set([...src.matchAll(/storage\.set\('(\w+)'/g)].map((m) => m[1]));
-  written.add('muted'); // written through MUTED_KEY
+  written.add('volume'); // written through VOLUME_KEY
   const { keys } = sanitizeSave(buildSave('k', { progress: {} }, 1), 1);
   for (const k of written) assert.ok(k in keys, `storage key "${k}" is dropped by a Load`);
 });

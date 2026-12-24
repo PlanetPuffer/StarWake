@@ -273,7 +273,7 @@ export const SOUNDS = Object.freeze({
       k.tone('square', 465, 330, t + i * 0.42 + 0.2, 0.18, 0.05, out);
     } } },
   /** A rival's hail, by its `side`. */
-  hail: { bus: 'warn', takes: 1, dur: 0.63, duck: 'hail', play: playHail },
+  hail: { bus: 'warn', takes: 1, dur: (side) => (side === 'hegemony' ? 0.5 : 0.63), duck: 'hail', play: playHail },
   /** The gate opens: four rising sines. */
   gateChime: { bus: 'warn', takes: 0, dur: 0.91, play(k, t, out) {
     [523, 659, 784, 1047].forEach((f, i) => k.tone('sine', f, f, t + i * 0.12, 0.55, 0.07, out)); } },

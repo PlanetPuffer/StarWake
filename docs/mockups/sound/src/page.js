@@ -1,12 +1,11 @@
 // The listening page: its rows, and one thing playing at a time. Every press builds the sound afresh and hands it the
 // clock; Stop lets go of all of it.
 import { GROUPS, ITEMS, createHost } from './items.js';
-import { TAKES } from './score.js';
+import { SETTLE, createRender, yardstick } from './render.js';
 
 const $ = (s, at = document) => at.querySelector(s);
 const el = (tag, cls, to, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; to?.append(e); return e; };
 const AHEAD = 0.15, TICK = 25; // seconds queued ahead of the clock, milliseconds between looks
-const SETTLE = 0.3; // seconds a compressor just made takes to come up to its level: nothing plays before
 const ENDING = 8; // seconds a piece goes on once it is won or lost
 const START_VOLUME = 0.2;
 
@@ -174,31 +173,9 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-const CHUNK = 0.1; // seconds queued at a time in an offline render
-/** For tests/tools/soundcheck.mjs: row `id` rendered off line, `seconds` of it, as `[left, right]` and what it cost. */
+/** For tests/tools/soundcheck.mjs. */
 globalThis.soundPage = {
   items: ITEMS.map(({ id, name, group, levels, music, silent, sided, stages, takes, placed }) => ({ id, name, group, levels, music, silent, sided, stages, takes: takes ?? (group === 'arrivals' && placed ? ['drop', 'crack'] : group === 'dock' ? ['fit', 'chord'] : null) })),
-  takes: TAKES,
-  async render(id, which, options = {}, seconds = 0, { room = true, rnd = Math.random, then, only } = {}) {
-    const item = ITEMS.find((i) => i.id === id), rate = 44100;
-    const probe = new OfflineAudioContext(2, 1, rate); // its length is only known once built
-    const long = seconds || Math.min(40, item.build(createHost(probe, probe.destination, { room: false }), which, options).length), ask = long + SETTLE;
-    const off = new OfflineAudioContext(2, Math.ceil(ask * rate), rate), host = createHost(off, off.destination, { rnd, room });
-    const piece = item.build(host, which, options);
-    if (only) for (const [name, g] of Object.entries(host.fresh.band.layers)) if (name !== only) g.disconnect(); // one layer of the band alone
-    const cues = [...piece.cues, ...(then ?? []).map(([at, what, arg]) => [at, (t) => piece[what](t, arg)])].map(([at, fn]) => [at + SETTLE, fn]).sort((a, b) => a[0] - b[0]);
-    let most = 0, planMs = 0;
-    const plan = (t) => { // everything due in the next CHUNK, as the game queues it: a little ahead, never the whole piece
-      const t0 = performance.now();
-      while (cues.length && cues[0][0] < t + CHUNK) { const [at, fn] = cues.shift(); fn(at); }
-      piece.run?.(t + CHUNK, 0);
-      if (which !== 'now') most = Math.max(most, host.fresh.mix.playing(t));
-      planMs += performance.now() - t0;
-    };
-    plan(0);
-    for (let i = 1; i * CHUNK < ask; i++) off.suspend(i * CHUNK).then(() => { plan(i * CHUNK); off.resume(); });
-    const t1 = performance.now(), buf = await off.startRendering();
-    const from = Math.floor(SETTLE * rate);
-    return { seconds: long, rate, data: [buf.getChannelData(0).subarray(from), buf.getChannelData(1).subarray(from)], planMs, renderMs: performance.now() - t1 - planMs, made: which === 'now' ? null : { ...host.fresh.kit.made }, most };
-  },
+  render: createRender(ITEMS, createHost),
+  yardstick,
 };

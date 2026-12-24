@@ -1,8 +1,8 @@
 // What the listening page plays: every row, and what it plays for "now" (today's calls, as main.js route makes them) and
 // for the proposal. `cues` are `[seconds, fn(t)]`; a row with music also runs its band.
 import { createRng } from '../../../../src/core/rng.js';
-import { createKit } from './kit.js';
-import { createMix } from './mix.js';
+import { createKit } from '../../../../src/audio/kit.js';
+import { createMix } from '../../../../src/audio/mix.js';
 import { createBand } from './band.js';
 import { SCENES } from './score.js';
 import { POWERS, PULSE_TAKES, WEAPONS } from './weapons.js';
@@ -34,6 +34,8 @@ export function createHost(ctx, destination, { rnd = Math.random, room = true } 
 
 /** Play the sound `id` of the sheet (its loudness; `x` its level, 0 to 1) by `play` on bus `bus` at `t`, if there is room. */
 const put = (h, bus, id, t, dur, play, place, x = 0) => { const out = h.fresh.mix.open(bus, t, dur, { level: levelOf(id, x), ...place }); if (out) play(h.fresh.kit, t, out); };
+/** Where one of today's sounds comes from, as the game says it (src/audio/hearing.js). */
+const place = (near, side = 0, level = 1) => ({ near, side, level, theirs: true });
 const every = (n, gap, fn) => Array.from({ length: n }, (_, i) => [i * gap, (t) => fn(t, i)]);
 
 // ---- music
@@ -82,10 +84,10 @@ const weaponRow = (id, w) => ({
   },
 });
 const NOW_POWER = {
-  cloak: ['cloak', true], uncloak: ['cloak', false], repair: ['repair'], overdrive: ['overdrive'], drone: ['droneLaunch'], flares: ['flares'], nova: ['explosion', 40 / 15], refract: ['hit', true, 1, 'strong'],
+  cloak: ['cloak', true], uncloak: ['cloak', false], repair: ['repair'], overdrive: ['overdrive'], drone: ['droneLaunch'], flares: ['flares'], nova: ['explosion', 40 / 15], refract: ['hit', true, 'strong'],
   arcburst: ['emp'], phaseblink: ['cloak', true], beamsurge: ['overcharged'], aegisbubble: ['repair'], needles: ['lockTone'], barrier: ['repair'],
   tractorclamp: ['lockTone'], armoursurge: ['overdrive'], mortarstrike: ['flak'], ramprow: ['boost', true], talons: ['lockTone'], siegelock: ['mineArm'],
-  launchrider: ['breach'], wakewreck: ['explosion', 0.6], callshoal: ['droneLaunch'], regrow: ['repair'], acidspit: ['breach', 1.3], shed: ['explosion', 0.3],
+  launchrider: ['breach'], wakewreck: ['explosion', 0.6], callshoal: ['droneLaunch'], regrow: ['repair'], acidspit: ['breach', 0, { level: 1.3 }], shed: ['explosion', 0.3],
 };
 const nowLasts = ([name], dur) => (name === 'repair' ? 3.4 : Math.max(dur, 1.6) + 0.4); // seconds, so today's is heard out
 const simple = (id, name, group, bus, dur, play, call, extra = {}) => ({
@@ -100,11 +102,11 @@ const foeRow = (kind) => ({
   id: `foe-${kind}`, name: FOES[kind].name, group: 'foes',
   build(h, which) {
     const n = kind === 'explosive' ? 3 : 7, gap = kind === 'explosive' ? 0.5 : 0.24;
-    return which === 'now' ? { length: n * gap + 0.6, cues: every(n, gap, (t) => h.now.call(t, ...(kind === 'explosive' ? ['missile', 1] : ['enemyBlaster', 0.8]))) }
+    return which === 'now' ? { length: n * gap + 0.6, cues: every(n, gap, (t, i) => h.now.call(t, ...(kind === 'explosive' ? ['missile', 1] : ['enemyBlaster']), place(0.8, i % 2 ? 0.6 : -0.5))) }
       : { length: n * gap + 0.6, cues: every(n, gap, (t, i) => put(h, 'guns', `foe-${kind}`, t, FOES[kind].dur, FOES[kind].play, { near: 0.8, side: i % 2 ? 0.6 : -0.5 })) };
   },
 });
-const NOW_HIT = { shield: [true], hull: [false], flesh: [false], strong: [false, 1, 'strong'], weak: [false, 1, 'weak'], sealed: [false, 1, 'sealed'], you: [true], yourHull: [false] };
+const NOW_HIT = { shield: [true], hull: [false], flesh: [false], strong: [false, 'strong'], weak: [false, 'weak'], sealed: [false, 'sealed'], you: [true], yourHull: [false] };
 const hitRow = (id) => ({
   id: `hit-${id}`, name: HITS[id].name, group: 'hits',
   build: (h, which) => (which === 'now' ? { length: 1.4, cues: every(4, 0.24, (t) => h.now.call(t, 'hit', ...NOW_HIT[id])) }
@@ -123,7 +125,7 @@ const killRow = (id, name, size, { last = false, nowSize = size, capital = false
     return { length: size > 20 ? 5 : 2.4, cues };
   },
 });
-const NOW_WARN = { lock: 'lockTone', tell: 'lockTone', inbound: 'bossAlarm', stand: 'bossAlarm' };
+const NOW_WARN = { lock: 'lockTone', tell: 'tell', inbound: 'bossAlarm', stand: 'bossAlarm' };
 
 const missileRow = {
   id: 'warn-missile', name: 'A missile on you', group: 'warnings',
@@ -137,7 +139,7 @@ const arrivalRow = (kind) => ({
   build(h, which, o) {
     const near = NEAR[o.near ?? 'near'], side = SIDE[o.side2 ?? 'middle'];
     if (which === 'now') {
-      const call = kind === 'small' ? ['waveHorn'] : kind === 'capital' ? ['arrival', 1, 2.5] : ['arrival', kind === 'boss' ? 1 : Math.max(0.3, near)];
+      const call = kind === 'small' ? ['waveHorn'] : ['arrival', kind === 'capital' ? 2.5 : undefined, kind === 'capital' || kind === 'boss', place(kind === 'capital' || kind === 'boss' ? 1 : Math.max(0.3, near), side)];
       return { length: kind === 'capital' ? 4 : 2, cues: [[0, (t) => h.now.call(t, ...call)]] };
     }
     const big = kind === 'boss' || kind === 'capital', heard = big ? 1 : Math.max(0.3, near);
@@ -177,16 +179,16 @@ export function battleCues(h, which) {
   const KIND = ['energy', 'kinetic', 'energy', 'kinetic', 'explosive'];
   for (let t = 0.3; t < 23; t += rng.range(0.012, 0.045)) { // thirty-six ships: about 35 shots a second
     const n = near(), s = side(), kind = KIND[rng.int(0, 4)];
-    add(t, (at) => (fresh ? put(h, 'guns', `foe-${kind}`, at, FOES[kind].dur, FOES[kind].play, { near: n * 0.8, side: s }) : rng.chance(0.5) ? h.now.call(at, 'enemyBlaster', n) : h.now.call(at, 'blaster', 0.4 * n)));
+    add(t, (at) => (fresh ? put(h, 'guns', `foe-${kind}`, at, FOES[kind].dur, FOES[kind].play, { near: n * 0.8, side: s }) : rng.chance(0.5) ? h.now.call(at, 'enemyBlaster', place(n, s)) : h.now.call(at, 'blaster', place(n, s, 0.4))));
   }
   for (const [from, to] of [[1, 3.2], [4.4, 6.2], [9, 11.5], [13.6, 15.4], [18.5, 21]]) for (let t = from, i = 0; t < to; t += 0.1, i++) { // your guns, at level 3
     add(t, (at) => (fresh ? put(h, 'yours', 'pulse-bolt', at, 0.13, (k, q, out) => PULSE_TAKES.bolt(k, q, out, 0.5), {}, 0.5) : h.now.call(at, 'blaster')));
-    if (i % 3 === 0) add(t + 0.15, (at) => (fresh ? put(h, 'hits', i % 2 ? 'hit-hull' : 'hit-shield', at, 0.2, HITS[i % 2 ? 'hull' : 'shield'].play, { near: 0.5, side: 0.1 }) : h.now.call(at, 'hit', i % 2 === 0, 0.5)));
+    if (i % 3 === 0) add(t + 0.15, (at) => (fresh ? put(h, 'hits', i % 2 ? 'hit-hull' : 'hit-shield', at, 0.2, HITS[i % 2 ? 'hull' : 'shield'].play, { near: 0.5, side: 0.1 }) : h.now.call(at, 'hit', i % 2 === 0, null, place(0.5, 0.1))));
   }
-  for (let t = 1.7; t < 22; t += rng.range(0.7, 1.9)) { const n = 0.1 + near(), s = side(), size = rng.range(3, 7); add(t, (at) => (fresh ? put(h, 'blasts', 'blast', at, 1, (k, q, out) => blast(k, q, out, size), { near: n, side: s }) : h.now.call(at, 'explosion', size, n))); }
-  for (const t of [5, 5.3, 12, 16.2]) add(t, (at) => (fresh ? put(h, 'hits', 'hit-you', at, 0.3, HITS.you.play) : h.now.call(at, 'hit', true, 1)));
+  for (let t = 1.7; t < 22; t += rng.range(0.7, 1.9)) { const n = 0.1 + near(), s = side(), size = rng.range(3, 7); add(t, (at) => (fresh ? put(h, 'blasts', 'blast', at, 1, (k, q, out) => blast(k, q, out, size), { near: n, side: s }) : h.now.call(at, 'explosion', size, place(n, s)))); }
+  for (const t of [5, 5.3, 12, 16.2]) add(t, (at) => (fresh ? put(h, 'hits', 'hit-you', at, 0.3, HITS.you.play) : h.now.call(at, 'hit', true)));
   add(7, (at) => { // a capital jumps in
-    if (!fresh) return h.now.call(at, 'arrival', 1, 2.5);
+    if (!fresh) return h.now.call(at, 'arrival', 2.5, true, place(1, 0.4));
     h.fresh.mix.duck('big', at + 1.4, 1.6);
     return put(h, 'ships', 'in-capital', at, 5, (k, q, out) => arrive(k, q, out, 'capital', 'hegemony'), { side: 0.4 });
   });
@@ -196,7 +198,7 @@ export function battleCues(h, which) {
     return put(h, 'warn', 'warn-missile', at, 0.09, WARNINGS.missile.play);
   });
   add(16.6, (at) => { // a broadside about to fall across you
-    if (!fresh) return h.now.call(at, 'lockTone');
+    if (!fresh) return h.now.call(at, 'tell');
     h.fresh.mix.duck('warn', at, 1.6);
     return put(h, 'warn', 'warn-tell', at, 1.6, (k, q, out) => WARNINGS.tell.play(k, q, out, 1.6));
   });

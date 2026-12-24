@@ -91,7 +91,7 @@ export function createMix(ctx, destination, { rnd = Math.random, room = true } =
       send.gain.value = b.room;
       duck.connect(send).connect(echo);
     }
-    buses[name] = { input, duck: duck.gain, cap: b.cap, places: new Map(), playing: [], down: { to: 1, until: 0 } };
+    buses[name] = { input, heard: b.level, duck: duck.gain, cap: b.cap, places: new Map(), playing: [], down: { to: 1, until: 0 } };
   }
 
   /** The place of `bus` nearest to `side` and `near`, made the first time a sound comes from there. */
@@ -146,8 +146,9 @@ export function createMix(ctx, destination, { rnd = Math.random, room = true } =
     hear(volume, what) {
       effects = volume.effects;
       const open = { music: what === 'play' || what === 'music', dock: what === 'play' || what === 'dock' };
-      for (const [name, { input }] of Object.entries(buses)) {
-        input.gain.setTargetAtTime((open[name] ?? what === 'play') ? BUSES[name].level * (name === 'music' ? volume.music : effects) : 0, ctx.currentTime, TURN);
+      for (const [name, bus] of Object.entries(buses)) {
+        const to = (open[name] ?? what === 'play') ? BUSES[name].level * (name === 'music' ? volume.music : effects) : 0;
+        if (to !== bus.heard) bus.input.gain.setTargetAtTime(bus.heard = to, ctx.currentTime, TURN);
       }
     },
     /** Sounds playing at `t` on bus `name`, or over every bus but the music's. */

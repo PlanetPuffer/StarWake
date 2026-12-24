@@ -21,6 +21,7 @@ const MUSIC_TICK = 25;          // ms between scheduler ticks
 const LAYER_FADE = STEPS * STEP_DUR / 3; // layers fade over about a bar
 const LINGER = 2;               // s awake after a menu's last sound
 const TRY_GAP = 0.15;           // s between two sounds of a slider being dragged
+const FADED = 8;                // a fade's time constants to nothing
 const NOOP = () => {};
 /** The sounds told what to do every frame, rather than made once. */
 const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setCharge', 'setCarbine', 'setIntensity'];
@@ -84,6 +85,7 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
     setMusic(seed, environment) {
       music = { seed, environment };
       sound?.setMusic(seed, environment);
+      settle(); // its timer, had there been no music till now
     },
     setVolume(next) {
       audio.volume = next;
@@ -104,6 +106,8 @@ export function createAudio(Ctx = globalThis.AudioContext, { volume = { music: 1
       else audio.pickup('consumable');
     },
   };
+  /** Sounds playing now on bus `bus` (mix.js), or on all of them: for the tests and the tools. */
+  audio.playing = (bus) => sound?.playing(bus) ?? 0;
   for (const name of SETTERS) audio[name] = (a, b) => sound?.[name](a, b);
   // Four arguments at most, passed as they are: no array a call, as the warnings are called every frame.
   for (const [name, recipe] of Object.entries(SOUNDS)) {
@@ -214,6 +218,25 @@ function buildSound(ctx, every) {
     };
   };
 
+  /** The loudness of a held sound ending in `gain`, which leads on only while it is heard: what leads nowhere costs the audio thread nothing. */
+  const heldBy = (gain) => {
+    gain.gain.value = 0;
+    const to = follow(gain.gain);
+    let on = false, gone = 0; // `gone`: when its last fade is over
+    return (level, over) => {
+      const t = ctx.currentTime;
+      if (level > 0) {
+        if (!on) gain.connect(held);
+        [on, gone] = [true, Infinity];
+      } else if (gone === Infinity) gone = t + FADED * over;
+      else if (on && t > gone) {
+        gain.disconnect();
+        on = false;
+      }
+      to(level, over);
+    };
+  };
+
   // Engine: brown noise and a low saw through a lowpass that opens with speed.
   const engFilter = ctx.createBiquadFilter();
   engFilter.type = 'lowpass';
@@ -240,8 +263,7 @@ function buildSound(ctx, every) {
   windFilter.frequency.value = 400;
   windFilter.Q.value = 0.7;
   const windGain = ctx.createGain();
-  windGain.gain.value = 0;
-  windFilter.connect(windGain).connect(held);
+  windFilter.connect(windGain);
   const windNoise = ctx.createBufferSource();
   windNoise.buffer = kit.white;
   windNoise.loop = true;
@@ -261,8 +283,7 @@ function buildSound(ctx, every) {
   flutter.connect(flutterDepth).connect(gutter.gain);
   flutter.start();
   const fireGain = ctx.createGain();
-  fireGain.gain.value = 0;
-  fireFilter.connect(gutter).connect(fireGain).connect(held);
+  fireFilter.connect(gutter).connect(fireGain);
   const fireNoise = ctx.createBufferSource();
   fireNoise.buffer = kit.white;
   fireNoise.loop = true;
@@ -278,17 +299,15 @@ function buildSound(ctx, every) {
   chargeFilter.frequency.value = 900;
   chargeFilter.Q.value = 2;
   const chargeGain = ctx.createGain();
-  chargeGain.gain.value = 0;
-  chargeOsc.connect(chargeFilter).connect(chargeGain).connect(held);
+  chargeOsc.connect(chargeFilter).connect(chargeGain);
   chargeOsc.start();
 
   // The beam carbine: a soft two-note hum while its beam is up, rising as it warms (see setCarbine).
   const beamGain = ctx.createGain();
-  beamGain.gain.value = 0;
   const beamFilter = ctx.createBiquadFilter();
   beamFilter.type = 'lowpass';
   beamFilter.frequency.value = 600;
-  beamFilter.connect(beamGain).connect(held);
+  beamFilter.connect(beamGain);
   const beamTones = [['triangle', 1], ['sine', 1.5]].map(([type, ratio]) => {
     const osc = ctx.createOscillator();
     osc.type = type;
@@ -299,15 +318,16 @@ function buildSound(ctx, every) {
   });
 
   const engine = { gain: follow(engGain.gain), dull: follow(engFilter.frequency), note: follow(engTone.frequency) };
-  const wind = { gain: follow(windGain.gain), pitch: follow(windFilter.frequency) };
-  const fire = follow(fireGain.gain);
-  const charging = { gain: follow(chargeGain.gain), note: follow(chargeOsc.frequency), bright: follow(chargeFilter.frequency) };
-  const carbine = { gain: follow(beamGain.gain), bright: follow(beamFilter.frequency), notes: beamTones.map(({ osc, ratio }) => ({ to: follow(osc.frequency), ratio })) };
+  const wind = { gain: heldBy(windGain), pitch: follow(windFilter.frequency) };
+  const fire = heldBy(fireGain);
+  const charging = { gain: heldBy(chargeGain), note: follow(chargeOsc.frequency), bright: follow(chargeFilter.frequency) };
+  const carbine = { gain: heldBy(beamGain), bright: follow(beamFilter.frequency), notes: beamTones.map(({ osc, ratio }) => ({ to: follow(osc.frequency), ratio })) };
 
   const last = {}; // when each sound last began
   return {
     /** What is heard (mix.js `hear`). */
     hear: mix.hear,
+    playing: (bus) => mix.playing(ctx.currentTime, bus),
     /** Running; the music's timer too, if it `plays`. A timer rather than the game loop, so a slow frame never starves the queue. */
     wake(plays) {
       ctx.resume().catch(NOOP);
