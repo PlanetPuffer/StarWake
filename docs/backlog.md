@@ -2134,6 +2134,8 @@ it), and add new deferred findings here in the PR that defers them.
 - The ambush in the trap is in no part of the difficulty model (see the spec's "Built").
 - A Bloom Snare and the dead ship are separate designs.
 - Survivors come into the sector one at a time and mended, a dart pack as single darts; bring them back in their packs?
+- The plates on its reactor block's sides (`src/render/snare.js`, the `for (const s of [1, -1])` with two `k.plates`) face into the hull:
+  u and v are the wrong way round, as they were on the dead ship's flanks. Swap them and look at it again.
 
 ## The dead ship (`dead-ship-one`)
 
@@ -2141,6 +2143,7 @@ it), and add new deferred findings here in the PR that defers them.
   not `solidHulls`, so it can end in a capital's hull, or, far likelier, a dead ship's wall (13 of 90 blinks along its line).
   You are pushed out unhurt in half a second. Older than the wreck; `roomAt` should count those hulls, before step 4 turns it on.
 - **A beacon's wing and called fighters** arrive 60 behind you with no look at what is there: the same.
+- Its light stops being worked out while the game is paused, so a pause as you arrive shows the first guess until you go on.
 
 ## The sound library (2026-12-24)
 
@@ -2151,12 +2154,11 @@ it), and add new deferred findings here in the PR that defers them.
 ## Arrows, labels and warnings (hud-warnings)
 
 - The log still measures itself when a line joins or leaves it (`fit` in `src/ui/hud.js`, as it always has), which makes the
-  browser lay the page out within that one frame. It could go by the measured panels once step 3 redraws the log.
+  browser lay the page out within that one frame. It could go by the measured panels, a frame late.
+- In a window under 980 px wide and about 600 high, a fleet battle with three wing cards out lays the top card over the
+  goal's last line (hud-top). No screen the owner names is one; fewer cards, as the enemy's roster has there, would do.
 - The names over ships stay 11 and 12 px on a 2K monitor, where the panels' words grow to 15. If they read small there,
   scale them, and the widths `src/ui/hud.js` reckons them at (`LABEL_CHAR`), with the window as the panels are.
-- With reduced motion asked for, the battle bars' blink when a part is lost, their broadside's change and the ion storm's
-  crawl still run (`src/index.template.html`): for step 3, which redraws the top of the screen.
-- In a window much taller than it is wide (1200×1600) the fullest deck covers the radar. No screen the owner names is one.
 
 ## New clouds and signs of war (planet-clouds)
 

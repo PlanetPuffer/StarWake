@@ -93,7 +93,7 @@ async function muddles() {
 async function strays(looks) {
   const box = (e) => { const { left, top, right, bottom } = e.getBoundingClientRect(); return { left, top, right, bottom }; };
   const shown = (e) => e.getClientRects().length > 0 && box(e).right > box(e).left && getComputedStyle(e).visibility !== 'hidden';
-  const PANELS = '.status > :not(:empty), .battle, .score, .flight-card, .news, .voice, .roster, .radar, .radar-legend, .deck, .kit-note, .lock-notice, .warn';
+  const PANELS = '.status, .battle, .points, .flight-card, .news, .voice, .roster, .radar, .radar-legend, .deck, .kit-note, .lock-notice, .warn';
   const out = [];
   let arrows = 0, words = 0;
   for (let i = 0; i < looks; i++) {
