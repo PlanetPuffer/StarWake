@@ -181,8 +181,8 @@ export function createRack(sim, { rng, spread, hidden, reaches, boltRadius, stri
     } else {
       spread(_dir, gun.spread, rng, _want);
       _vel.copy(_want).multiplyScalar(gun.speed).add(p.flight.velocity);
-      if (!sim.projectiles.spawn({ pos: _muzzle, vel: _vel, damage, owner: 'player', life: (gun.reach * 1.3) / gun.speed, radius: boltRadius, kind: kind === 'cannon' ? 'gob' : 'spit', damageKind: 'acid', source: RACK_SOURCE })) return;
-      emit({ type: 'shot', owner: 'player', id: p.id, stolen: kind, pos: _muzzle.clone(), dir: _want.clone() });
+      if (!sim.projectiles.spawn({ pos: _muzzle, vel: _vel, damage, owner: 'player', life: (gun.reach * 1.3) / gun.speed, radius: boltRadius, kind: kind === 'cannon' ? 'acidslug' : 'acidbolt', damageKind: 'acid', source: RACK_SOURCE })) return;
+      emit({ type: 'shot', owner: 'player', id: p.id, turret: true, weapon: 'stolen', stolen: kind, pos: _muzzle.clone(), dir: _want.clone() });
     }
     p.pivots[k].fired = sim.time;
   }

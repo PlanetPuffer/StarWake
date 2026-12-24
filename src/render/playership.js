@@ -82,6 +82,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     const u = v.hull.material.userData.u;
     u.uLamp.value = lamps;
     u.uHeat.value = heat;
+    u.uVein.value = 1 - 0.85 * state.hurt; // a grown ship's veins dim as it is hurt
     u.uRim.value.copy(v.rim).multiplyScalar(rim);
     v.pose(state, length, steady);
   }

@@ -16,6 +16,7 @@ import { createDroneView } from './drone.js';
 import { flightWant } from './playership.js';
 import { buildSlices, pending, wantPilot } from './kitbuild.js';
 import { createPackView } from './pack.js';
+import { createLash } from './lash.js';
 import { flankOf } from '../sim/batteries.js';
 import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
@@ -311,6 +312,7 @@ const FEED_REACH = 300;    // as the sim's: a wreck this near a brood's creature
 const CRUISE = 70;         // a creature beats at its gait's own pace hanging still, twice as fast at this speed…
 const TURN_FULL = 1.4;     // …its tail swung all the way over turning this fast (radians a second)
 const BUILD_MS = 3;       // a frame's share for building the kit ships still wanted (see kitbuild.js)
+const HURT_FROM = 0.6;    // a grown ship's flesh starts to split at this share of its hull (it smokes from half)
 const FIRING = 0.2;       // a gun that fired this lately (s) is still firing
 const TURN_EASE = 6, FLINCH_FADE = 3.5, GULP_TIME = 0.9, OPEN_EASE = 7;
 const _turn = new THREE.Quaternion();
@@ -385,6 +387,7 @@ export function createActors(sim, root) {
   const debris = createDebrisView(group, sim.debris.pieces.length, ROCK_LOOKS[sim.plan.material] ?? ROCK_LOOKS.rock);
   const drone = createDroneView(group);
   const pack = createPackView(group, sim.pack.drones.length);
+  const lash = createLash(sim, group, (ship) => poseOf(ship)); // a Grafter's tendril and stolen guns
   const flares = createFlaresView(group, effects, sim.flares.max);
   const marks = createBreachMarks(group);
   const bursts = createBurstWalls(group);
@@ -490,6 +493,8 @@ export function createActors(sim, root) {
     flightWant(asked, ship.flight, entry.prevQuat, stepDt, change, ship.params);
     asked.kick = mesh.userData.state.kick;
     asked.spin = mesh.userData.state.spin;
+    asked.act = ship === sim.player && lash.out ? 1 : 0; // a Grafter's bow stands open while its tendril is out…
+    asked.hurt = Math.min(1, Math.max(0, (HURT_FROM - ship.dmg.hull / ship.dmg.hullMax) / HURT_FROM)); // …and its flesh splits as it smokes
     mesh.userData.fly(dt, asked);
   }
 
@@ -682,6 +687,8 @@ export function createActors(sim, root) {
       case 'hulkCrush': effects.debris(ev.pos, ev.radius); effects.explosion(ev.pos, ev.radius * 0.3); break; // crushed in a collapse
       case 'debrisFling': effects.sparks(ev.pos, false); break; // a piece leaves its orbit
       case 'stripped': effects.debris(ev.pos, ev.radius); effects.sparks(ev.pos, false); break; // a Reaver tears a wreck's plating off
+      case 'tendril': case 'tendrilSlip': break; // seen as they are (lash.js)
+      case 'gunTaken': lash.taken(ev); break;
       case 'wakeRise': effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // a woken wreck tears free of its growth
       case 'ordnanceHit': effects.explosion(ev.pos, 0.8); break;
       case 'breach':
@@ -699,7 +706,7 @@ export function createActors(sim, root) {
         trails.turned(ev.pos, ev.owner);
         effects.bounceSpark(ev.pos, muzzleColor(ev.owner, 'ricochet'));
         break;
-      case 'beam': ordnance.beam(ev.from, ev.to, ev.owner, { heavy: ev.heavy, over: ev.over }); break;
+      case 'beam': ordnance.beam(ev.from, ev.to, ev.stolen ? 'stolen' : ev.owner, { heavy: ev.heavy, over: ev.over }); break;
       case 'intercept': ordnance.beam(ev.from, ev.to, 'enemy'); effects.sparks(ev.to, false); break;
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
@@ -852,6 +859,7 @@ export function createActors(sim, root) {
       }
       drone.update(sim.drone, sim.player, alpha, time, dt, stepDt);
       pack.update(sim.pack, player, alpha, time, quality);
+      lash.sync(p?.mesh ?? null, dt, quality);
       flares.sync(sim.flares, dt, time);
       let n = 0;
       for (const e of sim.enemies) {
@@ -892,6 +900,7 @@ export function createActors(sim, root) {
       marks.sync(marked, markTime, camera);
       ordnance.update(dt, camera, muzzle);
       trails.draw(dt, camera.position, sim.projectiles);
+      lash.draw(camera, heightPx);
       const p = sim.player, you = ships.get(p.id);
       carbine.update(dt, you && p.alive && p.primary.id === 'beamcarbine' ? p.primary : null, you?.mesh, p.radius);
       effects.update(dt, heightPx, camera);
@@ -926,6 +935,7 @@ export function createActors(sim, root) {
       debris.dispose();
       lines.dispose();
       drone.dispose();
+      lash.dispose();
       pack.dispose();
       flares.dispose();
       marks.dispose();

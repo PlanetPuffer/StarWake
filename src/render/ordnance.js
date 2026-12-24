@@ -90,6 +90,8 @@ export const BEAM_LOOKS = {
   enemy: { core: new THREE.Color(2.2, 1.3, 1.1), glow: new THREE.Color(1.4, 0.15, 0.1), flare: new THREE.Color(2.2, 0.6, 0.4) },
   wing: { core: ALLY.clone().lerp(new THREE.Color(1, 1, 1), 0.5).multiplyScalar(2.2), glow: ALLY.clone().multiplyScalar(1.4), flare: ALLY.clone().multiplyScalar(2.2) },
 };
+BEAM_LOOKS.stolen = { core: new THREE.Color(1.5, 2.1, 1.1), glow: new THREE.Color(0.35, 1.2, 0.2), flare: new THREE.Color(0.6, 1.5, 0.4) }; // a Grafter's stolen Lance: its own acid, thin
+const THIN_BEAM = 0.5;
 const WARN_RING = new THREE.Color(2.4, 0.45, 0.2); // where a carrier's flak will burst: danger red
 const BURST_RING = new THREE.Color(1.4, 0.8, 0.35);
 const EMP_RING = new THREE.Color(0.35, 0.8, 1.8);
@@ -328,7 +330,7 @@ export function createOrdnanceView(scene, effects, max) {
     beam(from, to, owner, { heavy = false, over = 0 } = {}) {
       const look = BEAM_LOOKS[owner];
       const b = beams.reduce((a, c) => (c.life < a.life ? c : a));
-      b.width = heavy ? HEAVY_BEAM : 1;
+      b.width = heavy ? HEAVY_BEAM : owner === 'stolen' ? THIN_BEAM : 1;
       b.over = over;
       b.core.material.color.copy(look.core).multiplyScalar(1 + OVER_BRIGHT * over);
       b.glow.material.color.copy(look.glow).multiplyScalar(1 + OVER_BRIGHT * over);

@@ -708,10 +708,10 @@ function grafterDesign(r) {
     part('keel', 'chamfer', [w * 0.5, h * 0.26, len * 0.6], [0, -h * 0.52, len * 0.06], { material: 'dark', taper: [0.5, 0.5] }),
     part('prow', 'chamfer', [w * 0.36, h * 0.44, len * 0.16], [0, -h * 0.04, -len * 0.5], { material: 'accent', taper: [0.5, 0.6] }),
   ];
-  const knots = [[-w * 0.62, h * 0.54, len * 0.04], [w * 0.62, h * 0.54, len * 0.04], [0, topAt(hull, 0, len * 0.16) + h * 0.2, len * 0.16]];
+  const knots = [[-w * 0.62, h * 0.54, len * 0.04], [w * 0.62, h * 0.54, len * 0.04], [-w * 0.17, topAt(hull, 0, len * 0.16) + h * 0.2, len * 0.16]];
   const pivots = knots.map(([x, y, z]) => {
     parts.push(part('knot', 'sphere', [w * 0.32, h * 0.4, w * 0.36], [x, y - h * 0.16, z], { material: 'patch' }));
-    const lean = Math.sign(x) * 35 * DEG;
+    const lean = Math.abs(x) > w * 0.5 ? Math.sign(x) * 35 * DEG : 0;
     return { at: [x, y, z], up: [Math.sin(lean), Math.cos(lean), 0], guns: [], yaw: null, pitch: [-45 * DEG, 90 * DEG], rate: [300 * DEG, 300 * DEG], kick: 0.12 };
   });
   const engine = nacelle(parts, [w * 0.3, -h * 0.02, len * 0.44], 0.4, 1.3, { ring: 'accent' });
