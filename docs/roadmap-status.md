@@ -233,7 +233,7 @@ fights at ordinary strength)*
 | The Bloom's ship, the Grafter (#360) | Spec, two PRs: it steals guns | build as designed |
 | The story and the Starwake (#358) | The story and shape E, the heavy, are chosen; its places and machines are being made plainly of space (beacons, not lamps). Open: its strength, the last chapter at rank 10, the Bloom's Wake renamed Raise | yes to each |
 
-**Passed on**: the Quiet, a region with no sound or radio *(Owner: "Pass this idea. Disliked.")*. Do not offer it again.
+**Passed on**: the Quiet, an unseen threat that silences the radio *(Owner: "Pass this idea. Disliked.")*. Do not offer it again.
 
 **Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
 #334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil), #340 (living capitals PR 2, guns that turn: all
