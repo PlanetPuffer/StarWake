@@ -8,16 +8,19 @@ import { FLARES, FLARE_GAP, FLARE_THROWS, FLARE_TIME } from '../src/sim/capitalf
 import { CRAWL, COOLED, DRONES, MEND_TIME, createDrones } from '../src/sim/menddrones.js';
 import { SECTOR_CREDITS } from '../src/sim/run.js';
 import { CLEARING, SALVAGE_MOST, SALVAGE_PAY, WRECKS_MOST, WRECK_NEAR, WRECK_WAIT } from '../src/sim/salvagetug.js';
+import { HULK_FADE } from '../src/sim/wreck.js';
 import { works } from '../src/sim/capitalraid.js';
 import { FLING_SPEED } from '../src/sim/landing.js';
 import { createCapitalGuards } from '../src/render/capitalguards.js';
 import { messageFor } from '../src/ui/messages.js';
-import { DT } from './simkit.js';
+import { DT, controls } from './simkit.js';
 import { land, squadron } from './baykit.js';
 import { battleSector, capitalsOf, fly, launched } from './battlekit.js';
 
 const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true });
 globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) }; // the glow's texture is drawn on a canvas
+
+const { createActors } = await import('../src/render/actors.js'); // it draws on the canvas as it loads
 
 const BOTH = ['compact', 'hegemony'], other = (side) => (side === 'compact' ? 'hegemony' : 'compact');
 const ALL = { bays: 3, defences: 3, engines: 3, decks: 3 };
@@ -212,6 +215,42 @@ test('a fighter that falls near leaves a piece that waits a minute, three at mos
     assert.ok(pieces.every((p) => !p.alive), 'none waits for ever');
     assert.deepEqual(kinds(cap), []);
   }
+});
+
+test('the piece that waits for the tug is drawn, whatever fell', () => {
+  for (const side of BOTH) {
+    const sim = squadron({ side, levels: { decks: 3 }, calm: false }), root = new Group(), actors = createActors(sim, root), read = actors.read('high');
+    while (!read.next().done);
+    let seen = 0;
+    for (let i = 0; i < 120 / DT && seen < 12; i++) {
+      sim.step(DT, controls(sim));
+      const near = i % 60 === 0 && sim.enemies.find((e) => e.alive && !e.mount && e.arrival <= 0);
+      if (near) {
+        near.flight.position.copy(hullPoint(sim.home.cap, new Vector3(420, 60, 0), new Vector3()));
+        near.dmg.shield = 0;
+        sim.projectiles.spawn({ pos: near.flight.position.clone(), vel: new Vector3(), damage: 1e6, owner: 'player', life: 1, radius: 2 });
+        sim.step(DT, controls(sim));
+      }
+      const pieces = actors.sync(DT, 1, i * DT).filter((e) => e.type === 'explode' && e.wreck).flatMap((e) => e.wreck.cells.filter((c) => c.salvage));
+      for (const { salvage } of pieces) {
+        let drawn = false;
+        root.traverse((o) => { if (o.name === 'chunk' && o.position.distanceTo(salvage.pos) < 0.5) drawn = true; });
+        assert.ok(drawn, `${side}: piece ${seen} is not drawn`);
+        seen++;
+      }
+    }
+    assert.ok(seen >= 5, `${side}: ${seen} pieces`);
+    actors.dispose();
+  }
+});
+
+test('the ship lost, its tug goes with it and what waited for it fades away', () => {
+  const { sim, ours, calm } = quiet('compact', { decks: 3 }), piece = kill(sim, ours, [420, 60, 100]);
+  calm(8);
+  assert.deepEqual(kinds(ours), ['tug']);
+  fall(sim);
+  const gone = calm(HULK_FADE + 1);
+  assert.deepEqual([kinds(ours), piece.alive, gone.some((e) => e.type === 'salvaged')], [[], false, false]);
 });
 
 test('however many wrecks it brings, the tug pays no more than a fifth of what the sector does by itself', () => {

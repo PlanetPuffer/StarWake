@@ -10,13 +10,14 @@ const TRAIL = new THREE.Color(0xffe0b0);
 const WELD_EVERY = 0.35;   // a drone's welding throws sparks about this often (s)
 const RUN = 0.3;           // the lamps' light runs the length of the rails in this long (s), ahead of your ship…
 const AFTER = 0.45;        // …each fading over this
+const SHINE = 0.65;         // this bright
 const LAMP = { compact: new THREE.Color(0x7cc4ff), hegemony: new THREE.Color(0xffb45a) };
 
 const _p = new THREE.Vector3(), _m = new THREE.Matrix4(), _c = new THREE.Color(), ONE = new THREE.Vector3(1, 1, 1);
 
 /** Under `root`, with `effects`: `handle(ev)` each event, `sync(dt, capitals)` each frame. */
 export function createCrewLook(root, effects) {
-  const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 0.5, 0.9), new THREE.MeshBasicMaterial({ toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false }), RAIL_LAMPS.length * 2);
+  const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 0.5, 0.9), new THREE.MeshBasicMaterial({ toneMapped: false, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }), RAIL_LAMPS.length * 2);
   lamps.name = 'launch rails';
   lamps.frustumCulled = false;
   lamps.visible = false;
@@ -32,7 +33,7 @@ export function createCrewLook(root, effects) {
       const age = t - (RUN * out) / RAIL_OUT;
       hullPoint(cap, _p.set(open[0] * (x + out), center[1] - 18.9, center[2] + side * 9), _p);
       lamps.setMatrixAt(i, _m.compose(_p, cap.flight.quaternion, ONE));
-      lamps.setColorAt(i++, _c.copy(LAMP[cap.side]).multiplyScalar(age < 0 ? 0 : Math.max(0, 1 - age / AFTER)));
+      lamps.setColorAt(i++, _c.copy(LAMP[cap.side]).multiplyScalar(age < 0 ? 0 : SHINE * Math.max(0, 1 - age / AFTER)));
     }
     lamps.instanceMatrix.needsUpdate = lamps.instanceColor.needsUpdate = true;
     lamps.visible = t < RUN + AFTER;

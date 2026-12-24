@@ -195,13 +195,21 @@ const TUG_HOME = `(() => {
   const sw = starwake, sim = sw.sim; ${LIT_FLANK}
   const e = sim.spawnEnemy('reaver', local([420, 40, 60]), undefined, 5, { side: sim.ship.side === 'compact' ? 'hegemony' : 'compact' });
   e.arrival = 0;
+  for (let i = 0; i < 120; i++) { // built and drawn, before it breaks up
+    e.stun = 1;
+    e.dmg.hull = e.dmg.hullMax;
+    e.flight.position.copy(local([420, 40, 60]));
+    sw.advance(1 / 60);
+  }
   sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new V(), damage: 1e6, owner: 'player', life: 1, radius: 3 });
   for (let i = 0; i < 60 * 60; i++) {
     sim.player.flight.position.copy(local([700, 300, 0]));
     sw.advance(1 / 60);
     const tug = cap.crew.find((c) => c.kind === 'tug');
-    if (tug?.phase !== 'back' || tug.flight.position.distanceTo(cap.flight.position) > 480) continue;
-    sw.__tug = tug.flight.position.clone().sub(cap.flight.position).applyQuaternion(cap.flight.quaternion.clone().invert()).toArray();
+    if (tug?.phase !== 'back' || tug.wreck.radius < 2 || tug.flight.position.distanceTo(cap.flight.position) > 480) continue;
+    const back = cap.flight.quaternion.clone().invert(), way = tug.go.clone().normalize().applyQuaternion(back), at = tug.flight.position.clone().sub(cap.flight.position).applyQuaternion(back).addScaledVector(way, 38);
+    const eye = at.clone().addScaledVector(new V(0, 1, 0).cross(way).normalize(), 24 * Math.sign(way.z || 1)).addScaledVector(way, 8).add(new V(0, 8, 0));
+    sw.__tug = [eye, at].map((v) => [v.x * flank, v.y, v.z]); // beside it, and it, half a second on (see LOOK_FROM)
     return 'home with a piece of ' + tug.wreck.radius.toFixed(1);
   }
   return 'FAIL: the tug never came home';
@@ -4850,10 +4858,10 @@ export const SCENARIOS = {
       const battle = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival }, sectorSeed: SKIES.red });
       return [
         ...launchRun(side, n), ...invincible, { call: `(starwake.run.home.levels = { bays: 3, defences: 3, engines: 3, decks: 3 }, 'ok')` }, ...OWN_CAPITAL(side), { settle: 2 }, { wait: 3000 },
-        { call: LAND }, { wait: 400 }, { call: `(() => { document.querySelector('#landing-bay [data-act="launch"]').click(); for (let i = 0; i < 15; i++) starwake.advance(1 / 60); return 'away'; })()` }, { shot: 'launching' }, { settle: 2 },
+        { call: LAND }, { wait: 400 }, { call: `(() => { document.querySelector('#landing-bay [data-act="launch"]').click(); for (let i = 0; i < 15; i++) starwake.advance(1 / 60); const lamps = starwake.gfx.scene.getObjectByName('launch rails'); c = lamps.clone(), cap = starwake.sim.home.cap.flight.position, then = cap.clone(); c.onBeforeRender = () => c.matrixWorld.setPosition(cap.clone().sub(then)); lamps.parent.add(starwake.__lamps = c); return 'away'; })()` }, { shot: 'launching' }, { call: `(starwake.__lamps.removeFromParent(), 'on')` }, { settle: 2 },
         { call: LOOK_FROM([X + 190, Y + 60, Z - 90], [X + 30, Y - 10, Z]) }, { shot: 'rails' },
         { call: LOOK_FROM([X + 12, Y, B], [X + 400, Y, B]) }, { shot: 'rails-leaving' },
-        { call: TUG_HOME }, { call: NO_SHIP }, { call: `(() => { const [x, y, z] = starwake.__tug, off = Math.abs(x); return ${LOOK_FROM(['X0'], ['X1'])}; })()`.replace('["X0"]', '[off + 16, y + 9, z - 26]').replace('["X1"]', '[off - 13, y, z]') }, { shot: 'tug' }, { call: CREW_OUT },
+        { call: TUG_HOME }, { call: NO_SHIP }, { call: LOOK_FROM(['EYE'], ['AT']).replace('["EYE"]', 'sw.__tug[0]').replace('["AT"]', 'sw.__tug[1]') }, { shot: 'tug' }, { call: CREW_OUT },
         { call: LOOK_FROM([350, 85, -420], [220, 50, -280]) }, { call: MISSILES_IN }, { shot: 'flares' },
         { call: GUARDS_OUT }, { call: LOOK_FROM([620, 200, -520], [80, 20, 0]) }, { shot: 'all' },
         { call: JUMP(n, battle, 'true') }, PASS(40, '!sim.opening'), PASS(90, `sim.enemies.some((e) => e.alive && e.bomber && e.side !== sim.ship.side)`),

@@ -20,6 +20,7 @@ export function createCrew(cap, has, world) {
         if (!fallen) tug?.lost();
         fallen = true;
         cap.crew.length = 0;
+        tug?.step(dt); // its wrecks fade
         return;
       }
       flares?.step(dt);
