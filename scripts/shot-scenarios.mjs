@@ -3304,6 +3304,25 @@ const HUD_WARNED = ({ side, sector }) => {
     EVERY_WARNING, { shot: 'every' },
   ];
 };
+/** The top and the left of the HUD: a wave with your wing out and its card up, a fleet battle, a boss, a duel, a planet, and the pause screen. */
+const HUD_TOP = ({ side, sector }) => {
+  const rival = side === 'hegemony' ? 'compact' : 'hegemony', n = Math.max(sector, 8);
+  const inSpace = (more) => JSON.stringify({ boss: null, planet: false, twist: null, capital: null, battle: null, sectorSeed: SKIES.dark, ...more });
+  const squadron = { territory: fillTerritory('rival1', side, rival), mix: { kind: 'squadron', role: 'attack', wing: 3 } };
+  const chat = { call: INJECT(`[{ type: 'waveStart', index: sim.waveIndex, total: sim.waveTotal }, { type: 'aceArrive', name: 'VEX', role: 'strafer' }, ${JSON.stringify(LINE('Hawser', 'I see you, Wayfarer.', { side: rival, foe: true }))}]`) };
+  return [
+    ...launchRun(side, 1), ...invincible, HUD_KIT(side, true),
+    { call: JUMP(n, inSpace(squadron), 'true') }, QUIET(9), FACE_FIGHT(70), HUD_WORN, chat, ...HUD_LIT, { shot: 'wave' },
+    { call: JUMP(n, inSpace({ ...squadron, mix: { kind: 'battle', wing: 0 }, territory: fillTerritory('rival1', side, rival), battle: { rival }, sectorSeed: seedFor('wrecks', 4260) }), 'true') },
+    PASS(20, '!sim.opening'), PASS(66), STAND('ours.clone().lerp(theirs, 0.3).add(new V(0, 120, 0))', 'theirs'), HUD_WORN, ...HUD_LIT, { shot: 'battle' },
+    { call: JUMP(n, inSpace({ boss: 'carrier', mix: { kind: 'solo', wing: 0 } }), 'true') }, { call: BOSS_IN }, FACE_FIGHT(330), HUD_WORN, ...HUD_LIT, { shot: 'boss' },
+    { call: JUMP(n, inSpace({ ...squadron, mix: { kind: 'squadron', role: 'attack', wing: 3, duel: { theirs: 4 } } }), 'true') },
+    { call: FLY_UNTIL(`sim.phase === 'wave' && sim.enemies.length > 0`) }, { call: `(starwake.sim.skipWave(), 'ok')` }, { call: FLY_UNTIL(`sim.phase === 'formup'`) }, { call: `(starwake.sim.skipWave(), 'ok')` },
+    { call: FLY_UNTIL(`sim.phase === 'duel' && sim.enemies.some((e) => e.role === 'rival' && !(e.arrival > 0))`) }, QUIET(6), HUD_WORN, ...HUD_LIT, { shot: 'duel' },
+    { call: JUMP(n, inSpace({ mix: { kind: 'solo', wing: 0 } }), 'true') }, ...SURFACE('desert'), QUIET(6), HUD_WORN, ...HUD_LIT, { shot: 'planet' },
+    { call: `(() => { document.getElementById('screen').style.display = ''; return 'ok'; })()` }, { key: 'Escape' }, { wait: 500 }, { shot: 'pause' },
+  ];
+};
 
 /**
  * A broadside as you meet it (the fleet war design, §3): the two capitals 900 apart, the first's lanes laid and held at
@@ -3413,6 +3432,10 @@ export const SCENARIOS = {
   'hud-warnings': {
     describe: "the HUD's arrows, labels and warnings: a wave with a missile and a lock on you, a fleet battle, a boss, and every warning at once (--side compact|hegemony)",
     steps: HUD_WARNED,
+  },
+  'hud-top': {
+    describe: "the top and the left of the HUD: a wave with its card, your wing and the comms, a fleet battle, a boss, a duel, a planet, and the pause screen (--side compact|hegemony)",
+    steps: HUD_TOP,
   },
   ...Object.fromEntries(Object.entries(SKIES).flatMap(([sky, seed]) => [
     [`ironmaw-${sky}`, {

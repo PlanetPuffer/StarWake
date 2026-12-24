@@ -1467,6 +1467,17 @@ stills; not flown by a person.
 - [ ] A crowded battle: does an arrow beside the comms or the cards still say plainly which way to turn?
 - [ ] On the 2K monitor: are the names over ships large enough?
 
+## The top and the left (hud-top)
+
+`npm run shot -- hud-top --gpu --fonts` shows a wave, a fleet battle, a boss, a duel, a planet and the pause screen. Seen as
+stills; not flown by a person.
+
+- [ ] The right hand corner: is the score with the enemy's cards straight under it plain to read now?
+- [ ] The kit on the cards is short words with no boxes: enough to tell who carries what?
+- [ ] The goal, its steps and the card at the centre: large enough on the 2K monitor, small enough on the MacBook?
+- [ ] A distress call is in the comms only: do you notice it in a fight?
+- [ ] `LOW FLIGHT` comes and goes beside the score: does it catch the eye too much, or too little?
+
 ## Your capital ship's damage, and its tab (capital-tab-one)
 
 `npm run shot -- capital-tab --side compact` (or `hegemony`, `bloom`) steps through it. Seen as stills from headless Chrome.

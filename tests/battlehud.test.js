@@ -30,9 +30,9 @@ test('both hull bars through the battle, yours and the rival\'s, each with its n
   assert.equal(battleBars(sim).theirs.hull, 0.5);
   assert.equal(battleBars(sim).ours.state, '1%', 'never 0% while the bar stands');
   ours.crippled = true;
-  assert.equal(battleBars(sim).ours.state, 'CRIPPLED · 1%');
+  assert.equal(battleBars(sim).ours.state, 'CRIPPLED');
   theirs.core = { left: 12.2 };
-  assert.equal(battleBars(sim).theirs.state, 'CORE EXPOSED · 13s');
+  assert.equal(battleBars(sim).theirs.state, 'CORE 13s');
   theirs.fall = { over: 'finished' };
   assert.equal(battleBars(sim).theirs.state, 'BREAKING UP');
 });

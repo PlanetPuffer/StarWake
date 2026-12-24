@@ -101,7 +101,7 @@ when the way of working changes (edit it in a PR like any other file).
   war's model, and what they do to a war's length, for tuning `src/sim/story.js` (see that file); `tests/warpace.test.js`
   holds them.
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
-  screenshots of a game state (title, dock, pause, flight, flight-hud, hud-warnings, reaver, needle, arc, ricochet, beam, boss, braced, carrier, dreadnought, leviathan,
+  screenshots of a game state (title, dock, pause, flight, flight-hud, hud-warnings, hud-top, reaver, needle, arc, ricochet, beam, boss, braced, carrier, dreadnought, leviathan,
   ironmaw-dark, ironmaw-red, ironmaw-bright, prism-dark, prism-red, prism-bright, route, planet, planet-down,
   planet-waves, surface-gate, storms, sites, radar, network, citynetwork, city, encounters, meridian, bastion,
   bastion-hull, ace, raid-steps, raid-scramble, raid-look, raid-finisher, raid-jump, battle-finisher, readfight,

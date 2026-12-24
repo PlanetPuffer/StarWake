@@ -2146,9 +2146,6 @@ it), and add new deferred findings here in the PR that defers them.
 ## Arrows, labels and warnings (hud-warnings)
 
 - The log still measures itself when a line joins or leaves it (`fit` in `src/ui/hud.js`, as it always has), which makes the
-  browser lay the page out within that one frame. It could go by the measured panels once step 3 redraws the log.
+  browser lay the page out within that one frame. It could go by the measured panels, a frame late.
 - The names over ships stay 11 and 12 px on a 2K monitor, where the panels' words grow to 15. If they read small there,
   scale them, and the widths `src/ui/hud.js` reckons them at (`LABEL_CHAR`), with the window as the panels are.
-- With reduced motion asked for, the battle bars' blink when a part is lost, their broadside's change and the ion storm's
-  crawl still run (`src/index.template.html`): for step 3, which redraws the top of the screen.
-- In a window much taller than it is wide (1200×1600) the fullest deck covers the radar. No screen the owner names is one.

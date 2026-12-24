@@ -630,7 +630,7 @@ function pause() {
   if (dock.isOpen) dock.close();
   setMode('paused');
   stopPlaying();
-  screens.showPause();
+  screens.showPause(sim.seed);
   if (document.pointerLockElement) document.exitPointerLock(); // Esc lets go of it itself; a rebound pause key does not
 }
 
@@ -1404,7 +1404,7 @@ window.addEventListener('keydown', (e) => {
     if (mode === 'tuning') {
       panel.close();
       setMode('paused');
-      screens.showPause();
+      screens.showPause(sim.seed);
     } else pause();
     return;
   }
