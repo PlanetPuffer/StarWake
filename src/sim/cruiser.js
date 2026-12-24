@@ -27,3 +27,5 @@ export function stationOf(cap, foe, design, out) {
   const [a, b, c] = STATION[design];
   return out.copy(cap.flight.position).addScaledVector(_t, a).addScaledVector(_f, b).addScaledVector(_s, c);
 }
+export const HUNT_KIND = 2; // which ships go for a cruiser first: 0 none, 1 raiders, 2 raiders and breakers
+export const HUNTED = { raid: HUNT_KIND >= 1, break: HUNT_KIND >= 2 };

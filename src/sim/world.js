@@ -6084,7 +6084,7 @@ export function createSim({
     battle.ours = createFleet(ours, looked(fleetGroups(ours.side, perks?.extraSquads ?? 0)), { most: FLEET_OUT, fit: fitFor(ours, theirs, perks), commander: createCommander(ours.side) });
     battle.theirs = createFleet(theirs, looked(fleetGroups(theirs.side)), { most: FLEET_OUT, fit: fitFor(theirs, ours, null), commander: createCommander(theirs.side) });
     battle.war = createWar(battle.ours, battle.theirs);
-    if (CR.CRUISERS_ON) sim.cruisers = [cruiserFor(ours, theirs), cruiserFor(theirs, ours)];
+    if (CR.CRUISERS_ON) { sim.cruisers = [cruiserFor(ours, theirs), cruiserFor(theirs, ours)]; [ours.cruiserOf, theirs.cruiserOf] = sim.cruisers; }
     lookAcross();
     escortFor(battle.ours, theirs);
     escortFor(battle.theirs, ours);

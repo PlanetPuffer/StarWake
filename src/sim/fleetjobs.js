@@ -8,6 +8,7 @@
 import { Vector3 } from 'three';
 import { QUARRY_EVERY, onDuty } from './ai.js';
 import { BATTERY, BAY, COOLANT, EMITTER, ENGINE, NAVY } from './capitalraid.js';
+import * as CR from './cruiser.js';
 import { arriving } from './hyperspace.js';
 import { FACING_AWAY, facing } from './targeting.js';
 
@@ -147,6 +148,16 @@ export function wasHit(task, ship) {
 
 /** What opens a section (see capitalraid.js STEPS). */
 const opens = (p) => p.role === EMITTER || p.role === BATTERY || p.role === COOLANT;
+/** PROTOTYPE: the nearest standing part of cruiser `c` that keeps it alive. */
+function nearestPart(c, from) {
+  let best = null, bestD = Infinity;
+  for (const p of c.parts) {
+    if (!p.alive || (c.design !== 'vigil' && p.role === 'pdturret')) continue;
+    const d = p.flight.position.distanceToSquared(from);
+    if (d < bestD) [best, bestD] = [p, d];
+  }
+  return best;
+}
 /** What each heavy kind goes for first, lowest first: a bombing run the open guns and nodes, then the bays, then what opens a section; breakers what opens one, then as a bombing run; raiders the bays. */
 const ORDERS = Object.freeze({
   bomb: (p) => (p.role === ENGINE ? 3 : opens(p) && p.role !== BATTERY ? 2 : p.role === BAY ? 1 : 0),
@@ -262,6 +273,11 @@ const near = (e, s) => e.flight.position.distanceToSquared(s.flight.position) <=
 function part(e, t, you, open) {
   const cap = t.foe;
   if (!cap.alive || cap.hullBar.hp <= 0) return (t.mark = null);
+  const prey = CR.HUNTED[t.kind] && cap.cruiserOf; // PROTOTYPE: the raiders go for its cruiser first
+  if (prey?.alive) {
+    if (t.mark?.alive && t.mark.mount?.host === prey) return t.mark;
+    return (t.mark = nearestPart(prey, e.flight.position));
+  }
   const berth = t.kind === 'raid' && you?.landing?.cap === cap ? cap.parts.find((p) => p.role === BAY && p.alive && cap.plan.bays[p.mount.bay] === you.landing.bay) : null;
   if (berth && open(berth)) return (t.mark = berth);
   if (t.mark?.alive && open(t.mark)) return t.mark;
