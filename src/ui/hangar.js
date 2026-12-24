@@ -11,7 +11,7 @@ import { kindOf, matchupLine } from '../sim/matchups.js';
 import { sideShipReason, trackEffect } from './dockmodel.js';
 import { PLAYABLE_SIDES, RANK_TITLES, SIDES, STANDING_RANKS, standingRank, standingText } from '../sim/sides.js';
 import { wornPaints } from '../gen/palettes.js';
-import { RANKS, comingWith } from '../sim/ranks.js';
+import { RANKS } from '../sim/ranks.js';
 import { lineFor } from '../sim/campaign.js';
 import { standsText } from './warmodel.js';
 import { hasHistory } from '../sim/pilots.js';
@@ -28,14 +28,14 @@ const LOCKED = Object.freeze({ owned: false, purchase: null, price: null, afford
 
 /**
  * Side `id`'s ladder as its card lists it: each rank's `rank`, `title`, the standing it is reached `at`, whether you
- * have `earned` it, its perk's parts (`text`, and the system it is `coming` with, null when it is in) and the names of
+ * have `earned` it, the text of each of its perk's parts (`perks`) and the names of
  * the items it `unlocks` (the side's gear and abilities of that rank, and the common gun sold from it: the new primaries).
  */
 function ladderOf(progress, id) {
   const held = standingRank(standingOf(progress, id));
   return RANKS.map(({ rank, title, at, parts }) => ({
     rank, title, at, earned: rank <= held,
-    perks: parts.map((p) => ({ text: p.text, coming: comingWith(p) })),
+    perks: parts.map((p) => p.text),
     unlocks: Object.values(ITEMS).filter((i) => (i.side ?? id) === id && i.rank === rank).map((i) => i.name),
   }));
 }

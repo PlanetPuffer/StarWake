@@ -1522,6 +1522,13 @@ Chrome; not flown by a person.
 - [ ] The hiss: loud enough under the guns and the music, and gone the moment you are out?
 - [ ] Is it worth flying near at all, at 2.5% a second?
 
+## Rank 10's words (story-rank-ten)
+
+Read and tested only, not flown. Needs Grand Marshal (400 standing) with the side flown, and a rival met.
+
+- [ ] Do the rivals' words about your rank read plainly, and not too often (at most twice a run)?
+- [ ] In the dock, rank 10 in the Shop's ladder: "Rivals speak of your rank when they meet you", with nothing coming.
+
 ## New clouds and signs of war (planet-clouds)
 
 `npm run shot -- skies --gpu` shows every planet's, and `L` in flight goes round the planets. Seen as stills and a film from
