@@ -16,7 +16,7 @@ import { mergeWar, newWar } from './campaign.js';
 import { unbought } from './pilots.js';
 import { mergeHeard } from './voices/heard.js';
 
-export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad'];
+export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad', 'switchblade'];
 
 /** The mastery points at which a ship reaches its ranks 1, 2 and 3. */
 export const RANKS = [10, 30, 60];
@@ -125,6 +125,13 @@ export const SHIPS = {
         perk('hardlock', 'Hard lock', 'Lock-ons 25% faster; blasts 10% smaller.', [['secondaries.lock', 'mul', 0.75]], [['secondaries.blast', 'mul', 0.9]])],
     ],
   },
+  switchblade: { // SCRATCH
+    name: 'Switchblade', role: 'Swing-wing', blurb: 'Fast, its wings fold and it is hard to hit. Slow, they open on heavier guns.',
+    speed: 1.05, turn: 1.05, boost: 1.1, hull: 0.95, shield: 0.95, fireRate: 1, range: 1, damage: 1,
+    slots: { secondary: [1, 2], module: [1, 2] }, signature: 'afterburner', milestone: 'prism',
+    traits: [{ id: 'swingwing', name: 'Swing wing', rule: 'Fast, it folds. Slow, it opens.' }],
+    perks: [],
+  },
   shepherd: { // the Compact's: its pack is sim/pack.js
     name: 'Shepherd', role: 'Drone carrier', blurb: 'A broad ivory carrier with a pack of drones that go for whatever you fire at.',
     side: 'compact', rank: 3,
@@ -158,7 +165,7 @@ export const SHIPS = {
 };
 
 /** The ships either side flies: the only ones a wingman, a squadron mate or the other side's pilots are given. */
-export const SHARED_SHIPS = Object.freeze(SHIP_IDS.filter((id) => !SHIPS[id].side));
+export const SHARED_SHIPS = Object.freeze(SHIP_IDS.filter((id) => !SHIPS[id].side && id !== 'switchblade'));
 
 /** Ship `shipId`'s trait `traitId` (its rule and numbers), or null when it has none such. */
 export const traitOf = (shipId, traitId) => SHIPS[shipId].traits.find((t) => t.id === traitId) ?? null;
@@ -216,7 +223,7 @@ export const PRICES = {
     regrow: 900, acidspit: 1100, shed: 1300,
   },
   slot: { secondary: [600, 1400, 2200], module: [1000, 1800] }, // by the slots the ship has open: index 0 buys its second
-  ship: { interceptor: 1200, gunship: 1200, tendership: 1800, nightjar: 2200, mattock: 2600, shepherd: 3000, ironclad: 3000 },
+  ship: { interceptor: 1200, gunship: 1200, tendership: 1800, nightjar: 2200, mattock: 2600, switchblade: 2800, shepherd: 3000, ironclad: 3000 },
   consumable: { repairkit: 150, shieldcell: 100, overcharge: 150, beacon: 250, decoy: 120, scanner: 120 }, // one, into the stock
 };
 
@@ -680,7 +687,7 @@ export function shipStats(progress, id = progress.ship) {
   const reach = trait('longreach')?.reach ?? 1;
   const relay = trait('relay'), shade = trait('shade'), quartermaster = trait('quartermaster'), bay = trait('dronebay'), guns = trait('batteries');
   const record = {
-    id, seed: progress.shipSeed, side: progress.side,
+    id, seed: progress.shipSeed, side: progress.side, stance: Boolean(trait('swingwing')),
     bars: progress.war?.beaten?.length ?? 0, // the nemeses you have finished, a bar each on the hull (story.js; see playerlook.js)
     perks: rankPerks(standingRank(standingOf(progress, progress.side))), // the rank perks of the side flown (none unaligned: see ranks.js)
     speed: s.speed * lift('engines'), turn: s.turn * lift('engines'), boost: s.boost * lift('boost'), boostSpeed: lift('afterburner'),

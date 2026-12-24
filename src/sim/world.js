@@ -34,6 +34,7 @@ import { createZone, placeZone, zonesDps } from './zones.js';
 import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.js';
 import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
+import { createStance, stanceMul, stepStance } from './stance.js';
 import { breakDark, createDark, heldLit, stepDark, strikeMul } from './dark.js';
 import { createStaying, seal, stepStaying } from './staying.js';
 import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
@@ -827,9 +828,14 @@ export function createSim({
    * The tuning's numbers with the ship's multipliers on its flight keys, refreshed every step so the tuning panel
    * still reaches it; while `cloaked`, a Nightjar's Night run raises the boost's top speed.
    */
+  const wings = ship.stance ? createStance() : null;
   const playerParams = { ...tuning };
   const refreshPlayerParams = (cloaked) => {
     scaledParams(tuning, ship, playerParams);
+    if (wings) {
+      for (const k of ['maxSpeed', 'boostSpeed', 'accel']) playerParams[k] *= stanceMul(wings, 'speed');
+      for (const k of ['pitchRate', 'yawRate', 'rollRate']) playerParams[k] *= stanceMul(wings, 'turn');
+    }
     if (cloaked && ship.cloak) playerParams.boostSpeed *= ship.cloak.boost;
   };
   refreshPlayerParams(false);
@@ -2667,7 +2673,7 @@ export function createSim({
     const m = player.modules.find((x) => x.id === 'overdrive' && x.active > 0);
     const siege = siegeBoost(player.ability); // a siege lock's, on top of overdrive
     _boost.rateMul = (m ? m.stats.rateMul : 1) * (siege ? siege.rateMul : 1);
-    _boost.damageMul = (m ? m.stats.damageMul : 1) * (siege ? siege.damageMul : 1) * (player.overcharge > 0 ? OVERCHARGE.damageMul : 1) * strikeMul(player.dark);
+    _boost.damageMul = (m ? m.stats.damageMul : 1) * (siege ? siege.damageMul : 1) * (player.overcharge > 0 ? OVERCHARGE.damageMul : 1) * strikeMul(player.dark) * stanceMul(wings, 'damage');
     return _boost;
   }
 
@@ -5078,7 +5084,7 @@ export function createSim({
    * What damage to the player is multiplied by as it flies now: its brace while boosting or not (Fortress, Momentum),
    * and an armour surge's cut while it runs.
    */
-  const braced = () => (player.flight.boosting ? sim.ship.brace.boosting : sim.ship.brace.cruising) * takenMul(player.ability);
+  const braced = () => (player.flight.boosting ? sim.ship.brace.boosting : sim.ship.brace.cruising) * takenMul(player.ability) * stanceMul(wings, 'taken');
 
   /**
    * A drain on `ship` (a leech's, a cloud's, a zone's) from `source` (a ship's id, or -1): on you, damage like a hit but
@@ -9923,7 +9929,7 @@ export function createSim({
 
   /** A secondary's numbers as fired now: its damage times a Nightjar's strike's while it holds. */
   function shaded(st) {
-    const mul = strikeMul(player.dark);
+    const mul = strikeMul(player.dark) * stanceMul(wings, 'damage');
     return mul === 1 || st.damage === undefined ? st : { ...st, damage: st.damage * mul };
   }
 
@@ -10663,6 +10669,11 @@ export function createSim({
     const opening = sim.opening !== null;
     if (opening) stepOpening(controls, dt);
     if (player.landing || opening) controls = stick(controls); // from the mouth on, the stick is the game's (and a press that skips the opening only skips it)
+    if (wings) {
+      stepStance(wings, player.flight.velocity.length(), tuning.maxSpeed * ship.speed, dt);
+      player.radius = player.plan.radius * stanceMul(wings, 'size');
+      player.wings = wings;
+    }
     refreshPlayerParams(player.cloaked);
     if (sim.comboTimer > 0) {
       sim.comboTimer = Math.max(0, sim.comboTimer - dt);
