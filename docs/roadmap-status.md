@@ -223,13 +223,13 @@ The Lodestone, the Scythe and the Longbow (new ships) were offered and not taken
 |---|---|---|
 | `jump-trap` | The hyperspace trap | building |
 | `ark-look-build` | The Hive-ark's new look | building |
-| `lighter-battles` | Four savings in the sim's step for big battles, the same fights to the last shot; then a second PR that skips drawing what is out of view | PR 1 in review |
-| `battle-repairs` (#372) | Fleet war build 5, paying for repairs in a battle | approved, merging |
+| `lighter-battles` | Four savings in the sim's step for big battles, the same fights to the last shot; then a second PR that skips drawing what is out of view | PR 1 (#378) checked, merging |
+| `hud-deck` | The flight HUD's step 1, the deck (#369) | building |
 | `ship-kit` | The ship kit and the weapon models (#367, steps 1 and 2) | building |
 | `enemy-looks-design` (#375) | Every enemy redrawn, and the rule for pieces shot off | design done, waits for the owner |
 | `space-events-spec` (#370) | Space events as areas you can see and avoid | redone, waits for the owner |
 
-**To build next**, three to five at once, never two on the same files: the HUD (#369); the ship kit, the weapon models and the
+**To build next**, three to five at once, never two on the same files: the HUD's steps 2 and 3; the ship kit, the weapon models and the
 eight ships (#367's six steps); then on the kit the Grafter's two PRs, the Switchblade and the enemy ships; the capital tab's
 four PRs, after fleet war build 5; sound PRs 2 to 6; the story's nine PRs, once its questions are answered; the square glow
 round big blasts (`docs/backlog.md`).
@@ -250,7 +250,7 @@ round big blasts (`docs/backlog.md`).
 - *Your own capital's shells* hurt you in their lanes (as now).
 
 **Merged since the lists below**: #359 (the brood shop), #363 (fleet war build 6: lanes that light before a broadside, wrecks that
-burn and stay), #364 (the smooth jump), #365 (mines that hunt), #368 (sound PR 1, the mix), and the designs #360, #366, #367 and #371.
+burn and stay), #364 (the smooth jump), #365 (mines that hunt), #368 (sound PR 1, the mix), #372 (fleet war build 5, repairs in a battle: the fleet war is complete), and the designs #360, #366, #367 and #371.
 
 **To watch**: on main after #363 and #365 the average scripted pilot wins 64% of fleet battles with nothing bought (42 to 62% was asked) and
 76% with three repairs. The owner has been told. If battles feel easy in play, tune the battle, not the repairs.
@@ -290,7 +290,7 @@ Compact's guns measures it first), #344 (the Brood PRs 2 and 3: the Brood is com
 #337 (the Ironclad), #335 (the scatter gun), #329 (the penetration missile), #324 (fleet war build 4, the enemy squadron) and
 #345 (hangar command PR 2, sending ships), #347 (Hive-ark PR 2, the Bloom pilot's own capital, landing in its maw), #348 (fed
 creatures hit harder), #349 (the finishers in the fleet battle), #351 (the Shepherd's perks), #346 (Bloom incursions), #354 (a
-Bloom pilot defends their own ground) and #355 (hangar command PR 3, named pilots for hire and the rescue shuttle; it also
+Bloom pilot defends their own ground), #359 (Regrow in the Hive-ark's maw), #363 (fleet war build 6, broadside lanes and wrecks) and #355 (hangar command PR 3, named pilots for hire and the rescue shuttle; it also
 cures an elite bought mid-wave, 1.52 of attrition's 1.5 since #345).
 
 **Decided on 2026-12-23** (the owner: "Yes merge all. Do public so you have automatic testing (we can also make it private
@@ -323,8 +323,8 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 5. *(Rival flights are built, PRs 1 to 3; the squadron duel, #299.)*
 6. Living capitals: PRs 1, 3 and 4 are built (#282, #283, #306, #322; the Bastion's doors, design §5.4, built in PR #326). PR 2, guns that turn,
    is built in PR #340. *(Engine flames are built, #274.)*
-7. Fleet war builds 1 to 4 (all built, #297, #302, #311 and #324; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
-   let me know the results"; build 4 is built, #324, its win rates below), and build 6, the spectacle (#363); build 5, paying for repairs (#372), is approved; **then the owner plays**.
+7. Fleet war builds 1 to 6 (all built, #297, #302, #311, #324, #372 and #363; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
+   let me know the results"; build 4 is built, #324, its win rates below); **then the owner plays**.
 8. Hangar command *(complete: PRs 1 to 3, #318, #345 and PR #355)*; the radio's PR 6 (built, #316: the radio is complete); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides

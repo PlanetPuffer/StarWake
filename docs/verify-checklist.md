@@ -1363,6 +1363,19 @@ its states.
 - [ ] Their smoke: does it ever hide a ship you are after? On Low, are the shorter trails enough?
 - [ ] A long battle on your Mac: no hotter than before?
 
+## Repairs to your capital in a fleet battle (battle-repairs)
+
+`npm run shot -- capital-repair --gpu --sheet` shows it staged. Seen as stills, not flown by hand or heard.
+
+- [ ] Land in a battle after your capital has lost something: do you see the repair, and know what it does, without help?
+- [ ] `0` to buy and `-` for the next: do your fingers find them?
+- [ ] The repair put forward: the one you would have picked, most times?
+- [ ] After you launch, `REPAIR · FORE SHIELD 18 S` under your bar: enough to know it goes on, and easy to read?
+- [ ] Fly past the part: the crew, the welding and the damped fire; a bay's lights stuttering. Do you see them in a fight?
+- [ ] `OUR FORE SHIELD REPAIRED`, and `REPAIR LOST · … CREDITS BACK`: both seen, and clear?
+- [ ] The repair sound as it is bought and as it is done.
+- [ ] Is it worth its price to you? It should be very little for a lot.
+
 ## A smoother jump between sectors (smooth-jump)
 
 `npm run shot -- jump --gpu` steps through it. Seen as stills and measured in headless Chrome; the motion was not felt.

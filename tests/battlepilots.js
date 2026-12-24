@@ -10,7 +10,7 @@ import { leadTarget } from '../src/sim/ai.js';
 import { shipGap, shipHit } from '../src/sim/boss.js';
 import { inLane, lanePoint } from '../src/sim/broadside.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
-import { BATTERY, COOLANT, EMITTER, ENGINE, NODE, open, silenced } from '../src/sim/capitalraid.js';
+import { BATTERY, COOLANT, EMITTER, ENGINE, NODE, open, silenced, works } from '../src/sim/capitalraid.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { primaryShot } from '../src/sim/guns.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -187,18 +187,37 @@ const TIERS = ['rookie', 'regular', 'veteran'];
 /** When in a battle a buying pilot's orders go out (s from the capitals' arrival). */
 export const BUY_AT = 90;
 
+/** Do `act` as if you were aboard your capital at a standing bay (none: null): the flight home and back is not flown. */
+function aboard(sim, act) {
+  const cap = sim.home.cap, was = sim.player.landing, part = cap.parts.find((p) => p.role === 'bay' && works(p));
+  if (!part) return null;
+  sim.player.landing = { cap, bay: cap.plan.bays[part.mount.bay], phase: 'aboard' };
+  const did = act();
+  sim.player.landing = was;
+  return did;
+}
+
+/** The repairs `--buy` knows, each a job of battlerepairs.js by its kinds; `best` whatever is put forward. */
+const OPENS = ['shield', 'batteries', 'coolant'];
+export const FIXES = Object.freeze({ best: null, open: OPENS, control: ['control'], bay: ['bay'], engine: ['engine'], hull: ['hull'] });
+/** `buy`'s repairs, `fix-` and one of FIXES each, in turn, and the rest of it. */
+const isFix = (id) => id.startsWith('fix-');
+
+/** Have your capital's crews on repair `fix` (see FIXES), if there is one to be had: whether they are. */
+export function sendCrews(sim, fix) {
+  const status = sim.repairStatus();
+  if (!status || status.reason) return false;
+  const kinds = FIXES[fix.slice(4)], jobs = kinds ? status.jobs.filter((j) => kinds.includes(j.kind)) : status.jobs.filter((j) => j.id === status.best);
+  return jobs.length > 0 && aboard(sim, () => sim.mend(jobs[0].id, 1)) === true;
+}
+
 /**
  * The orders `buy` (bayorders.js ids, in turn, or a tier for a named pilot of it) placed from a standing bay of your capital, flying `way`, as if you were
- * aboard it: the flight home and back is not flown. One refused (the wing full) is passed over. How many went.
+ * aboard it (see aboard). One refused (the wing full) is passed over. How many went.
  */
 export function sendOrders(sim, buy, way) {
-  const cap = sim.home.cap, was = sim.player.landing;
-  const part = cap.parts.find((p) => p.role === 'bay' && p.alive);
-  if (!part) return 0;
-  sim.player.landing = { cap, bay: cap.plan.bays[part.mount.bay], phase: 'aboard' };
-  const went = buy.filter((id) => (TIERS.includes(id) ? sim.send('pilot', way, 1, sim.orderStatus().hires.find((m) => m.tier === id).id) : sim.send(id, way, 1))).length; // at 1 credit, so a refund shows (see flyBattle)
-  sim.player.landing = was;
-  return went;
+  const pilot = (tier) => sim.orderStatus().hires.find((m) => m.tier === tier) ?? null; // one who went and could not be kept back is hired no more
+  return aboard(sim, () => buy.filter((id) => (TIERS.includes(id) ? sim.send('pilot', way, 1, pilot(id)?.id ?? null) : sim.send(id, way, 1))).length) ?? 0; // at 1 credit, so a refund shows (see flyBattle)
 }
 
 /**
@@ -224,11 +243,14 @@ const shipsOf = (sim, cap) => sim.enemies.filter((e) => e.alive && !e.mount && e
  * rival's, a share of a full one), over (whether a bar fell), score (yours and your fleet's), hurt (the shares of your capital's bays, engines, defences and bar gone), out, wrecks, sent, bare }`, the last four by side
  * (`ours`, `theirs`): the ships out in each half minute, the fleet ships lost in each minute, the groups sent (`{ t, job,
  * count, last, navy, hunts }`) and the seconds with none out that breaks parts; `each` is handed the sim every step.
+ * `buy` is sent out from your capital at BUY_AT, flying `way` (see sendOrders); its repairs (see FIXES) are bought from
+ * then on, each as soon as it can be had and the crews are free; `mended` and `lost`, how many were done and stopped.
  * `shells` is how many of the capitals' broadsides struck you and `taken` all you took, shield and hull; `dodge`: you fly
- * out of their lanes (see dodging). `buy` is sent out from your capital at BUY_AT, flying `way` (see sendOrders). `ours` and `theirs`: what each
- * capital comes to the battle as (see comesAs).
+ * out of their lanes (see dodging). `ours` and `theirs`: what each capital comes to the battle as (see comesAs).
  */
-export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy = [], way = 'with', dodge = false, ours = null, theirs = null, ...options } = {}) {
+export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all = [], way = 'with', dodge = false, ours = null, theirs = null, ...options } = {}) {
+  const buy = all.filter((id) => !isFix(id)), fixes = all.filter(isFix);
+  let mended = 0, lost = 0;
   const sim = battleFor({ hands, seed, ...options, hires: toHire(options.side ?? 'compact', buy.filter((id) => TIERS.includes(id)), seed) });
   const hand = BATTLE_PILOTS[hands] ? pilotOf(hands, seed) : (s) => controls(s), fly = dodge ? dodging(hand) : hand;
   const out = { ours: [], theirs: [] }, wrecks = { ours: [], theirs: [] }, launched = { ours: new Set(), theirs: new Set() }, sent = { ours: [], theirs: [] }, bare = { ours: 0, theirs: 0 };
@@ -254,6 +276,8 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy = [], 
       sendOrders(sim, buy, way);
       bought = true;
     }
+    if (fixes.length > 0 && t >= BUY_AT && i % 30 === 0 && sendCrews(sim, fixes[0])) fixes.shift();
+    for (const { type } of events) if (type === 'repairDone') mended++; else if (type === 'repairLost') lost++;
     // The bay they were bought from was destroyed before they were out: bought again from one still standing.
     if (events.some((e) => e.type === 'orderRefunded')) bought = false;
     for (const e of events) if (e.type === 'orderAway') away.add(e.order);
@@ -270,5 +294,5 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy = [], 
     if (caps.ours.hullBar.hp <= 0 || caps.theirs.hullBar.hp <= 0) break;
   }
   const mine = caps.ours.hullBar, rival = caps.theirs.hullBar;
-  return { sim, length: sim.time - from, margin: (mine.hp - rival.hp) / mine.max, over: Math.min(mine.hp, rival.hp) <= 0, score: sim.score, hurt: { ...downBy(caps.ours), bar: 1 - mine.hp / mine.max }, away: away.size, out, wrecks, sent, bare, down, shells, taken };
+  return { sim, length: sim.time - from, margin: (mine.hp - rival.hp) / mine.max, over: Math.min(mine.hp, rival.hp) <= 0, score: sim.score, hurt: { ...downBy(caps.ours), bar: 1 - mine.hp / mine.max }, away: away.size, out, wrecks, sent, bare, down, shells, taken, mended, lost };
 }
