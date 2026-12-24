@@ -62,16 +62,23 @@ export function createKit(seed, tint = (rng, hex) => hex) {
       });
       for (const [a, b, c, d] of [[1, 3, 7, 5], [0, 4, 6, 2], [2, 6, 7, 3], [0, 1, 5, 4], [4, 5, 7, 6], [0, 2, 3, 1]]) kit.quad(p[a], p[b], p[c], p[d], kit.shade(hex, lo, hi));
     },
-    /** Raised plates over the rectangle from `o` along `u` (length lu) and `v` (lv), standing out along u × v. */
-    plates(o, u, v, lu, lv, { du, dv, hex, rise = 1.1, gap = 0.7, miss = 0.12 }) {
+    /**
+     * Raised plates over the rectangle from `o` along `u` (length lu) and `v` (lv), standing out along u × v: each a shade
+     * from `lo` to `hi`; `run`, the chance a plate runs on into the next place; `keep(point)`, whether one with its middle there is wanted.
+     */
+    plates(o, u, v, lu, lv, { du, dv, hex, rise = 1.1, gap = 0.7, miss = 0.12, lo = 0.85, hi = 1.15, run = 0, keep = null }) {
       const n = new THREE.Vector3().crossVectors(u, v).normalize();
       const nu = Math.max(1, Math.round(lu / du)), nv = Math.max(1, Math.round(lv / dv)), su = lu / nu, sv = lv / nv;
+      const at = (a, b, e) => o.clone().addScaledVector(u, a).addScaledVector(v, b).addScaledVector(n, e);
       for (let j = 0; j < nv; j++) {
         for (let i = 0; i < nu; i++) {
           if (rng.chance(miss)) continue;
-          const h = rise * rng.range(0.6, 1.5), color = kit.shade(hex, 0.85, 1.15);
-          const at = (a, b, e) => o.clone().addScaledVector(u, a).addScaledVector(v, b).addScaledVector(n, e);
-          const a0 = i * su + gap, a1 = (i + 1) * su - gap, b0 = j * sv + gap, b1 = (j + 1) * sv - gap;
+          let wide = 1;
+          while (run > 0 && wide < 3 && i + wide < nu && rng.chance(run)) wide++;
+          const a0 = i * su + gap, a1 = (i + wide) * su - gap, b0 = j * sv + gap, b1 = (j + 1) * sv - gap;
+          i += wide - 1;
+          if (keep && !keep(at((a0 + a1) / 2, (b0 + b1) / 2, rise))) continue;
+          const h = rise * rng.range(0.6, 1.5), color = kit.shade(hex, lo, hi);
           const t = [at(a0, b0, h), at(a1, b0, h), at(a1, b1, h), at(a0, b1, h)], b = [at(a0, b0, 0), at(a1, b0, 0), at(a1, b1, 0), at(a0, b1, 0)];
           kit.quad(t[0], t[1], t[2], t[3], color);
           const side = color.clone().multiplyScalar(0.55);
@@ -96,9 +103,9 @@ export function createKit(seed, tint = (rng, hex) => hex) {
         for (let k = 0; k < 4; k++) kit.bar(i % 2 ? c[k] : c[(k + 1) % 4], i % 2 ? d[(k + 1) % 4] : d[k], bar * 0.55, bar * 0.55, hex, { up: r, cap: false });
       }
     },
-    /** A tube through `points`. */
-    pipe(points, radius, hex) {
-      const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), points.length * 5, radius, 6);
+    /** A tube through `points`, `steps` long between each two. */
+    pipe(points, radius, hex, steps = 5) {
+      const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), points.length * steps, radius, 6);
       const g = tube.toNonIndexed(), p = g.attributes.position, color = kit.shade(hex);
       const corner = (i) => new THREE.Vector3().fromBufferAttribute(p, i);
       for (let i = 0; i < p.count; i += 3) kit.tri(corner(i), corner(i + 1), corner(i + 2), color);
