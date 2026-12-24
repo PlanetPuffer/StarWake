@@ -100,7 +100,7 @@ test('one is due once BATTLE_DUE sectors from BATTLE_FROM on have offered none: 
     const run = at(seed, 'compact', k - 1, { lastBattle: 0 });
     const cards = routeCards(run);
     const plain = routeCards({ ...run, lastBattle: k - 1 });
-    const eligible = plain.some((c) => !c.planet && !c.capital && c.mix.kind === 'solo');
+    const eligible = plain.some((c) => !c.planet && c.mix.kind === 'solo');
     if (!plain.some((c) => isBattle(c.mix)) && eligible) forced++;
     if (eligible || plain.some((c) => isBattle(c.mix))) assert.ok(cards.some((c) => isBattle(c.mix)), `seed ${seed}: one is due`);
     // Nothing else on the cards moves: the due battle takes one card's place, on a stream of its own.
