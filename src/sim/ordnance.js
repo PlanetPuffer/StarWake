@@ -1,9 +1,10 @@
 // Preallocated pool for the heavier things secondaries fire: homing missiles, flak
 // shells, spore pods, mines, an ovarch's eggs, a leviathan's acid globs (flying straight) and returning blades. Slots are reused; nothing is
-// allocated per shot or per step. The pool only moves them (homing, drag, arming, burning out); the world does
-// fusing and damage.
+// allocated per shot or per step. The pool only moves them (homing, a mine's chase, drag, arming, burning out); the
+// world does fusing and damage.
 import { Vector3 } from 'three';
 import { leadTarget, targetable } from './ai.js';
+import { pursue } from './minehunt.js';
 import { turnToward } from './steer.js';
 
 export const MINE_DRAG = 0.5; // a dropped mine (or an egg) keeps this share of its speed each second
@@ -36,7 +37,8 @@ export function createOrdnance(max = 160) {
     dropped: false, // a mine dropped behind a ship, not lobbed: they share a limit (see the world's roomForMine)
     side: null, // the side it was fired for (see world.js firesFor): an enemy's hurts its rivals (foesOf); null: a fenced one's, your side only
     out: 0, curve: 0, axis: new Vector3(), // a blade's: seconds left flying out, its path turning `curve` rad/s about `axis`
-    drag: MINE_DRAG, creep: 0, size: 1, woke: false, // a mine's: the share of its speed it keeps a second; a ringfort's creeps (see the world's fuseMine) and is bigger; whether it has said it is creeping
+    drag: MINE_DRAG, size: 1, // a mine's: the share of its speed it keeps a second, and how big it is (a ringfort's is bigger)
+    reach: 0, accel: 0, chase: 0, // …and what it hunts by, `speed` its most and its target whom it is after (see minehunt.js); 0: it lies still
     puff: 0, // a leviathan's glob's: how big the puff of acid it bursts into is (see the world's splashAcid)
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
@@ -116,9 +118,10 @@ export function createOrdnance(max = 160) {
       s.linger = spec.linger ?? 0;
       s.puff = spec.puff ?? 0;
       s.drag = spec.drag ?? MINE_DRAG;
-      s.creep = spec.creep ?? 0;
       s.size = spec.size ?? 1;
-      s.woke = false;
+      s.reach = spec.reach ?? 0;
+      s.accel = spec.accel ?? 0;
+      s.chase = spec.chase ?? 0;
       api.activeCount++;
       return s;
     },
@@ -141,6 +144,7 @@ export function createOrdnance(max = 160) {
         }
         if (s.kind === 'missile') home(s, dt);
         else if (s.kind === 'blade') steerBlade(s, dt);
+        else if (s.kind === 'mine' && s.target) pursue(s, dt);
         else if (s.kind === 'mine' || s.kind === 'egg') s.vel.multiplyScalar(s.drag ** dt);
         const arming = s.arm > 0;
         s.arm = Math.max(0, s.arm - dt);
@@ -152,10 +156,10 @@ export function createOrdnance(max = 160) {
     forEachActive(fn) {
       for (const s of slots) if (s.active) fn(s);
     },
-    /** `out`, cleared, then filled with the live missiles homing on `ship`: its own target, by the id `home` checks. */
+    /** `out`, cleared, then filled with the live missiles homing on `ship` and the mines hunting it: its own target, by the id `home` checks. */
     homingOn(ship, out) {
       out.length = 0;
-      for (const s of slots) if (s.active && s.kind === 'missile' && s.target === ship && s.targetId === ship.id) out.push(s);
+      for (const s of slots) if (s.active && (s.kind === 'missile' || s.kind === 'mine') && s.target === ship && s.targetId === ship.id) out.push(s);
       return out;
     },
     /** Live slots of `kind` (and of `owner`, when given). */
