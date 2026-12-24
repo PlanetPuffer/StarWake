@@ -172,3 +172,32 @@ Hit sizes stay there too. **Budget for a common fighter: 2 draws and no more tri
 
 1. **The Interceptor: A, B or C?** My pick: B, the fork.
 2. **At a quarter of your hull, should your own ship lose a piece, such as a tail bar or a wing tip?** The kit can do it, for looks only. My pick: not yet; see the damage steps in play first.
+
+## Built
+
+### Steps 1 and 2: the kit and the weapon models (PR #377)
+
+Nothing in the game uses them yet: no existing source file changed, `simtrace` is the same, and `dist/starwake.html` does not include them. Once a ship is drawn with them they add about 40 KB minified (about 2%).
+
+| Module | What it holds |
+|---|---|
+| `src/gen/shipkit/kit.js` | `createKit({ fine })`: the shapes, `move`, `ride`, `place`, `load`, `detail`, `engines`, `parts`, `finish()`; `pieceOf`, `SLOTS`, `PARTS` |
+| `src/gen/shipkit/motion.js` | `restState`, `easeState(state, want, dt, calm)`, `createMoves(parts)`: `set`, `stock`, `hide`, `uniforms` |
+| `src/gen/shipkit/arsenal.js` | `arm(kit, { guns, secondary }, { primary, secondaries })`; `PRIMARIES`, `SECONDARIES`, `SEATS`, `COWL`, `WELL`, `bare`, `missile` |
+| `src/render/kitship.js` | `buildKitShip(kit, { palette, radius, flame, night, seed })` (also `paints`, `wounds`) gives `{ object, hull, flame, moves, pose, wounds }`; `paintsOf`, `shipMaterial`, `spotsOn`, `woundsOf` |
+| `src/render/kitflames.js`, `kitmoves.js` | the flames' mesh, and the GLSL that moves parts, shared by hull and flames |
+
+Checked: every triangle the game's modules make (positions, paints, parts, rounds, edges, shade) is the mockup's, on all eleven of its ships, both versions, with nine loadouts. Each of the eighteen mounts keeps the Weapons table's triangles to within 25. Two draws a ship, and both shaders compile (`tests/kit*.test.js`, `tests/arsenalmodels.test.js`); `node tests/tools/arsenal.mjs` draws the sheet of weapons on a plain test hull.
+
+Rulings:
+
+- The geometry is in `src/gen/shipkit/` as above; what paints and lights it is in `src/render/`, with the game's other shaders.
+- `arm()` takes ids and charges, not the game's armed loadout. Step 3 turns one into the other, with each rack's charges from `secondaryStats`.
+- With two charges (the Mattock's Deep racks) a lance or an EMP on one seat stays lit until both are spent, as the mockup does.
+- Three things differ from the mockup's code, none seen on its ships: every `pow()` in the shaders clamps its base (the game's NaN rule), the glow of an engine on a part that has come off goes with it, and a bell drawn inside `place` burns where it was put.
+- A rack is numbered for the game's four secondary slots (`MAX_SECONDARY_SLOTS`).
+- A gun seat on the middle line draws one gun. Parts ride at most four deep (`DEEP`), and the kit refuses a fifth.
+- **For step 5:** `buildKitShip` picks a ship's wounds from all it draws, so another gun or the far version moves them. Pick them once from the bare hull and pass them in (`wounds`).
+
+Left to later steps: the ship's budgets (17,500 triangles near and 9,500 far, a fight's 20 draws), which need the hulls; shields and modules (`kit.other` takes them); cloak; the overdrive's dial; wrecks' colours; the build cache; the smoke moved to the wounds. The enemies' glow dial (how far the glow stands behind the hull) is their own first step; `uHalo` is here.
+
