@@ -156,16 +156,14 @@ const battle = (name, from, seed = 3) => async (p, save) => {
     const to = theirs.flight.position.clone().sub(ours.flight.position), apart = to.length();
     S.origin.copy(ours.flight.position); S.turn.setFromUnitVectors(new THREE.Vector3(0, 0, -1), to.normalize());
     c.rocks(false);
-    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(ours.flight.quaternion).applyQuaternion(S.turn.clone().invert()), way = Math.sign(f.x) || 1, star = new THREE.Vector3(...sim.plan.star.pos).sub(S.origin).normalize().applyQuaternion(S.turn.clone().invert());
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(ours.flight.quaternion).applyQuaternion(S.turn.clone().invert()), way = Math.sign(f.x) || 1;
     const V = [way * 300, 285, -300], B = [-way * 330, 330, -apart + 420];
     c.put('vigil-a', V, [0, Math.atan2(-f.x, -f.z), 0]); c.put('bombard-a', B, [-0.2, Math.PI + Math.atan2(-B[0], -B[2]) , 0]);
     c.dial('vigil-a', { uLamp: 2.4 }); c.dial('bombard-a', { uFire: 2.4 });
-    
     const [eye, look, me] = from === 'yours' ? [[-way * 150, 350, 20], [way * 40, 150, -600], [-way * 118, 322, -52]]
       : [[B[0] - way * 330, B[1] + 170, B[2] - 60], [B[0] + way * 120, B[1] - 60, B[2] + 160], [B[0] - way * 232, B[1] + 104, B[2] - 26]];
     for (let i = 0; i < 4; i++) { const pl = sim.player.flight; pl.position.copy(c.at(me)); pl.velocity.set(0, 0, 0); pl.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(pl.position, c.at(from === 'yours' ? B : [B[0], B[1] - 10, B[2] + 120]), new THREE.Vector3(0, 1, 0))); starwake.advance(1 / 60); }
     for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
-    console.log(JSON.stringify({ seed, star: star.toArray().map((x) => +x.toFixed(2)), apart, f: f.toArray(), enemies: sim.enemies.filter((e) => e.alive && !e.mount).length }));
     return c.snap({ eye, look, fov: 62 });
   }, { seed, from }));
 };

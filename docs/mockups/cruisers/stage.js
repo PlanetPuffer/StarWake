@@ -107,10 +107,9 @@ function woken(places, to) {
   const { sim } = starwake;
   for (const [i, p] of places.entries()) {
     const P = at(p), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(P, at(to), new THREE.Vector3(0, 1, 0)));
-    const e = sim.spawnEnemy(i ? 'strafer' : 'dart', P, q, 11 + i, { host: i % 2 ? 'compact' : 'hegemony' });
+    sim.spawnEnemy(i ? 'strafer' : 'dart', P, q, 11 + i, { host: i % 2 ? 'compact' : 'hegemony' });
   }
   starwake.advance(1 / 60);
-  return JSON.stringify(sim.enemies.filter((e) => e.alive).map((e) => [e.role, e.arrival, e.hidden, e.flight.position.toArray().map(Math.round)])) + JSON.stringify(at(places[0]).toArray());
 }
 
 /** A straight glowing line from `a` to `b` (stage frame), `wide` across, `color` burning at `k`. */
@@ -171,4 +170,4 @@ function dial(key, dials) { const u = S.ships[key].userData.u; for (const [n, v]
 const flame = (key, k) => { S.ships[key].userData.flame.userData.set(k); S.ships[key].userData.flame.visible = k > 0; };
 const size = (key, k) => S.ships[key].scale.setScalar(k);
 
-window.cruisers = { burn, boom, dial, flame, size,  S, THREE, stand, put, away, clear, woken, cable, rocks, capital, noCapitals, you, beam, line, snap, hurt, build, at, createWreckFire, names: Object.keys(SHIPS) };
+window.cruisers = { burn, boom, dial, flame, size, S, THREE, stand, put, away, clear, woken, cable, rocks, capital, noCapitals, you, beam, line, snap, hurt, build, at, createWreckFire, names: Object.keys(SHIPS) };

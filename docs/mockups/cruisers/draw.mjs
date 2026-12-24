@@ -18,9 +18,9 @@ export async function page() {
 }
 
 /** A browser with the game launched for `side` and held: `{ p (the page), close }`. */
-export async function open({ side = 'compact', width = 1280, height = 720, seed = 7, sector = 8 } = {}) {
+export async function open({ side = 'compact', width = 1280, height = 720, scale = 1, seed = 7, sector = 8 } = {}) {
   const html = await page(), browser = await chromium.launch({ executablePath: findChrome(), args: chromeArgs({ gpu: true }) });
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, serviceWorkers: 'block' });
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, serviceWorkers: 'block' });
   await context.route('**/*', (route) => {
     const url = route.request().url();
     if (url === ADDRESS) return route.fulfill({ body: html, contentType: 'text/html' });
@@ -29,7 +29,6 @@ export async function open({ side = 'compact', width = 1280, height = 720, seed 
   });
   await context.addInitScript(seededRandomSource(seed));
   const p = await context.newPage();
-  p.on('console', (m) => { if (m.type() === 'log' && process.env.SAY) console.log(m.text()); });
   p.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await p.goto(ADDRESS, { waitUntil: 'load' });
   await p.waitForFunction(() => window.starwake?.sim, null, { timeout: 20000 });
