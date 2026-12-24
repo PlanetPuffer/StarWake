@@ -494,6 +494,7 @@ export function messageFor(ev, sim) {
       const lines = fightNews(ev, sim);
       if (lines) return lines.length > 0 ? { news: lines } : null;
       if (GUARDS_LOST[ev.role]) return ev.first ? { news: news('plain', GUARDS_LOST[ev.role]) } : null;
+      if (ev.role === 'menddrone') return ev.last ? { news: news('plain', 'OUR REPAIR DRONES ARE LOST') } : null;
       if (ev.role === 'relay') return { news: news('good', 'RELAY DOWN · REINFORCEMENTS CUT') };
       return ev.role === 'tender' ? { news: news('good', 'MINE TENDER DOWN') } : null;
     }
@@ -521,6 +522,9 @@ export function messageFor(ev, sim) {
     case 'shuttleLost': return { news: news('bad', `SHUTTLE LOST${ev.had ? ` · ${ev.callsign} WITH IT` : ''}`) };
     case 'orderRefunded': return { news: news('bad', `NOT SENT · ${ev.amount} CREDITS BACK`) };
     case 'decoysOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW DECOYS') } : null;
+    case 'flaresOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW FLARES') } : null;
+    case 'dronesMended': return ev.first ? { news: news('good', `OUR DRONES MENDED A ${ev.role === BAY ? 'BAY' : 'GUN'}`) } : null;
+    case 'salvaged': return ev.first ? { news: news('money', `OUR TUG BROUGHT IN A WRECK · +${ev.credits} CREDITS`) } : { kit: pickupNote({ kind: 'credits', credits: ev.credits }) }; // then as a chip is
     case 'repairDone': return { news: news('good', ev.kind === 'hull' ? 'OUR HULL IS PATCHED' : `OUR ${repairName(ev).toUpperCase()} REPAIRED`) };
     case 'repairLost': return { news: news('bad', `REPAIR LOST · OUR ${repairName(ev).toUpperCase()}${creditsBack(ev.amount)}`) };
     case 'repairStopped': return ev.amount > 0 ? { news: news('plain', `REPAIR STOPPED${creditsBack(ev.amount)}`) } : null;

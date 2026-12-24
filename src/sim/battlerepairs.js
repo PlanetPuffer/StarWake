@@ -77,6 +77,21 @@ function asIf(cap, parts, ask) {
   return answer;
 }
 
+/** Part `p` of a capital, down, stands again in its place in `sim`, at `share` of its hull; `mending`, it does nothing yet (see capitalraid.js works). */
+export function raise(sim, p, share, mending, emit) {
+  Object.assign(p, { alive: true, mending, burnt: false, stun: 0, breach: createBreach() });
+  Object.assign(p.dmg, { hull: share * p.dmg.hullMax, shield: 0, dead: false, regenTimer: mending ? Infinity : 0 }); // no shield while it does nothing
+  pin(p);
+  sim.enemies.push(p);
+  emit({ type: 'spawn', ship: p });
+}
+
+/** `parts` of `cap`, standing again, at work: the doors they guard shut again, and the ship's state is read again. */
+export function atWork(cap, parts) {
+  for (const p of parts) for (const door of p.mount.doors ?? []) freeDoor(cap, door);
+  readAgain(cap);
+}
+
 /** `cap`'s state read off its parts, now that some are back: its sections, its drive, and whether it is crippled. */
 function readAgain(cap) {
   settle(cap);
@@ -141,23 +156,13 @@ export function createRepairs(sim, { terms, hooks: { open, emit } }) {
     work = null;
   }
 
-  /** The crews start on `p`: it stands again, in its place. */
-  function raise(p) {
-    Object.assign(p, { alive: true, mending: true, burnt: false, stun: 0, breach: createBreach() });
-    Object.assign(p.dmg, { hull: MENDING * p.dmg.hullMax, shield: 0, dead: false, regenTimer: Infinity }); // no shield while it does nothing
-    pin(p);
-    sim.enemies.push(p);
-    emit({ type: 'spawn', ship: p });
-  }
-
   function finish() {
     const { cap } = sim.home;
     for (const p of work.parts) {
       p.mending = false;
       Object.assign(p.dmg, { hull: share * p.dmg.hullMax, regenTimer: 0 });
-      for (const door of p.mount.doors ?? []) freeDoor(cap, door);
     }
-    readAgain(cap);
+    atWork(cap, work.parts);
     emit({ type: 'repairDone', ...said(work) });
     work = null;
   }
@@ -195,7 +200,7 @@ export function createRepairs(sim, { terms, hooks: { open, emit } }) {
         return true;
       }
       work = { ...said(job), parts: job.parts, left: REPAIRS[job.kind].time, price };
-      job.parts.forEach(raise);
+      for (const p of job.parts) raise(sim, p, MENDING, true, emit);
       return true;
     },
 

@@ -124,7 +124,8 @@ export function mended({ broken, hit }, cleared) {
  * whether ships taken aboard are ready as soon as hurried crews have them (`quick`), and pilots shot down where it flies
  * always live (`ward`); what repair and rearm aboard are multiplied by (`service`); how many times its hit points as built
  * its parts have in a battle (`tough`) and the share of them each part's own enter it with (`hulls`); what it puts out round itself
- * (`guards`: `plates`, `platforms` and `decoys`, see capitalguard.js); and what it shows of them (`improved`: the `levels`
+ * (`guards`: `plates`, `platforms` and `decoys`, see capitalguard.js) and its small craft (`crew`: `flares`, `drones` and `tug`, see
+ * capitalcrew.js); whether you leave its bay on launch rails (`rails`, see the world's flingOut); and what it shows of them (`improved`: the `levels`
  * bought, and the parts of them that are `dark`).
  */
 export function capitalPerks({ broken, levels }) {
@@ -140,6 +141,8 @@ export function capitalPerks({ broken, levels }) {
     tough: at('engines') > 0 ? 1 + TOUGHER : 1,
     hulls: { bays: hull('bays'), defences: hull('defences'), engines: hull('engines') },
     guards: { plates: at('defences') > 0, platforms: at('defences') > 1, decoys: at('engines') > 1 },
+    crew: { flares: at('defences') > 2, drones: at('engines') > 2, tug: at('decks') > 2 },
+    rails: at('bays') > 2,
     improved: { levels, dark: broken.filter((id) => levels[id] > 0) },
   };
 }

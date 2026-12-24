@@ -11,7 +11,7 @@ import { LEVELS_MOST } from '../src/sim/capitalstate.js';
 import { squadron, battle } from './baykit.js';
 import { capitalsOf } from './battlekit.js';
 
-const NAVY = ['meridian', 'bastion'], SOLD = ['bays', 'engines', 'decks'], ALL = { bays: 2, defences: 2, engines: 2, decks: 2 };
+const NAVY = ['meridian', 'bastion'], SOLD = ['bays', 'engines', 'decks'], ALL = { bays: 3, defences: 3, engines: 3, decks: 3 };
 /** Each box's two corners. */
 const spans = (p) => p.half.map((h, i) => [p.at[i] - h, p.at[i] + h]);
 const meets = (a, b) => a.every(([lo, hi], i) => lo < b[i][1] && hi > b[i][0]);
@@ -23,9 +23,9 @@ test('every improvement sold shows on the hull but those of its defences, which 
     const count = (levels) => { const l = lookOf(design, levels); return l.hull.length + l.lit.length; };
     assert.equal(count({}), 0);
     for (const id of SOLD) {
-      assert.equal(LEVELS_MOST[id], 2);
-      assert.ok(count({ [id]: 1 }) > 0 && count({ [id]: 2 }) > count({ [id]: 1 }), `${design}: ${id}`);
-      for (const list of Object.values(lookOf(design, { [id]: 2 }))) assert.ok(list.every((p) => p.of === id));
+      assert.equal(LEVELS_MOST[id], 3);
+      assert.ok(count({ [id]: 1 }) > 0 && count({ [id]: 2 }) > count({ [id]: 1 }) && count({ [id]: 3 }) >= count({ [id]: 2 }), `${design}: ${id}`);
+      for (const list of Object.values(lookOf(design, { [id]: 3 }))) assert.ok(list.every((p) => p.of === id));
     }
     assert.equal(count({ defences: 2 }), 0, 'see capitalguards.js');
   }

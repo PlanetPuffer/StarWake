@@ -219,13 +219,14 @@ const CREW_OUT = `(() => {
   held.pos.copy(ahead);
   held.vel.set(0, 0, 0);
   const fan = [[210, 60, -300], [228, 78, -262], [240, 44, -230], [222, 26, -330], [250, 66, -350], [262, 90, -300], [270, 36, -280], [205, 88, -240]].map((p) => craft('flare', p, [0, 0, 0]));
-  cap.guards = [tug, craft('decoy', [330, 30, -180], [600, 60, -100]), ...fan];
+  cap.guards = [craft('decoy', [330, 30, -180], [600, 60, -100])];
+  cap.crew = [tug, ...fan];
   return 'out';
 })()`;
 /** Page code: the enemy's missiles on their way at your capital's lit flank, two already set off by its flares (see CREW_OUT). */
 const MISSILES_IN = `(() => {
   const sw = starwake, sim = sw.sim; ${LIT_FLANK}
-  const flares = cap.guards.filter((g) => g.kind === 'flare'), side = sim.ship.side === 'compact' ? 'hegemony' : 'compact', fx = sw.view.effects, pale = sw.gfx.scene.getObjectByProperty('isDirectionalLight', true).color.clone().set(0xffe0b0);
+  const flares = cap.crew.filter((g) => g.kind === 'flare'), side = sim.ship.side === 'compact' ? 'hegemony' : 'compact', fx = sw.view.effects, pale = sw.gfx.scene.getObjectByProperty('isDirectionalLight', true).color.clone().set(0xffe0b0);
   for (const g of flares.slice(0, 2)) fx.explosion(g.flight.position, 1.2);
   sw.advance(0.4);
   for (let i = 0; i < 60; i++) { // each one's trail, along its arc out of its rack
@@ -245,9 +246,9 @@ const MENDERS = (match, off) => `(() => {
   const p = cap.parts.find((p) => ${match});
   if (!p) return 'FAIL: no such part';
   const n = p.mount.normal.clone(), at = p.mount.offset.clone(), along = new V(0, 0, 1), across = new V().crossVectors(n, along), foot = at.clone().addScaledVector(n, -(p.stands ?? 0));
-  cap.guards = [[14, 0, 0], [-13, 7, 1], [-3, -14, 2]].map(([z, x]) => {
+  cap.crew = [[14, 0, 0], [-13, 7, 1], [-3, -14, 2]].map(([z, x]) => {
     const pos = foot.clone().addScaledVector(along, z).addScaledVector(across, x), q = new Q().setFromRotationMatrix(new M().lookAt(pos, foot, n));
-    return { kind: 'drone', alive: true, flight: { position: pos.applyQuaternion(cap.flight.quaternion).add(cap.flight.position), quaternion: cap.flight.quaternion.clone().multiply(q) } };
+    return { kind: 'drone', alive: true, working: true, flight: { position: pos.applyQuaternion(cap.flight.quaternion).add(cap.flight.position), quaternion: cap.flight.quaternion.clone().multiply(q) } };
   });
   const world = (v) => v.applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
   const eye = world(foot.clone().addScaledVector(n, ${off}).addScaledVector(along, -${off} * 0.6).add(new V(0, ${off} * 0.35, 0))), to = world(foot.clone());
@@ -256,11 +257,10 @@ const MENDERS = (match, off) => `(() => {
     f.velocity.copy(cap.flight.velocity);
     f.quaternion.setFromRotationMatrix(new M().lookAt(eye, to, new V(0, 1, 0)));
     sw.aim.reset(f.quaternion);
-    for (const g of cap.guards) sw.view.effects.sparks(new V(0, 1.1, -8.2).applyQuaternion(g.flight.quaternion).add(g.flight.position), false, 'weak');
     sw.advance(1 / 60);
   }
   for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
-  return cap.guards.length + ' at ' + p.role;
+  return cap.crew.length + ' at ' + p.role;
 })()`;
 const LOOK_FROM = (eye, at) => `(() => {
   const sw = starwake, sim = sw.sim, f = sim.player.flight; ${LIT_FLANK}
@@ -4820,7 +4820,7 @@ export const SCENARIOS = {
         { call: LOOK_FROM([X + 12, Y, B], [X + 400, Y, B]) }, { shot: 'rails-leaving' },
         { call: A_WRECK }, { call: CREW_OUT }, { call: NO_SHIP }, { call: LOOK_FROM([X + 78, Y + 16, (X === 80 ? 91 : 135) - 34], [X + 72, Y + 5, (X === 80 ? 91 : 135) - 10]) }, { shot: 'tug' },
         { call: LOOK_FROM([350, 85, -420], [220, 50, -280]) }, { call: MISSILES_IN }, { shot: 'flares' },
-        { call: `(sw => { sw.__crew = sw.sim.home.cap.guards; return 'kept'; })(starwake)` }, { call: GUARDS_OUT }, { call: `(sw => { const cap = sw.sim.home.cap; cap.guards.push(...sw.__crew); return cap.guards.length + ' out'; })(starwake)` }, { call: LOOK_FROM([620, 200, -520], [80, 20, 0]) }, { shot: 'all' },
+        { call: GUARDS_OUT }, { call: LOOK_FROM([620, 200, -520], [80, 20, 0]) }, { shot: 'all' },
         { call: JUMP(n, battle, 'true') }, PASS(40, '!sim.opening'), PASS(90, `sim.enemies.some((e) => e.alive && e.bomber && e.side !== sim.ship.side)`),
         { call: WRECK_OURS(gun.replace('flank', '(new sim.player.flight.position.constructor(...sim.plan.star.pos).sub(cap.flight.position).dot(new sim.player.flight.position.constructor(1, 0, 0).applyQuaternion(cap.flight.quaternion)) > 0 ? 1 : -1)')) },
         QUIET(3), { call: NO_SHIP }, { call: MENDERS(gun, 32) }, { shot: 'menders' },

@@ -1,0 +1,71 @@
+// The flares an improved capital throws in a battle (docs/superpowers/specs/2026-12-23-capital-tab-design.md, "A third
+// improvement for each part"): as the enemy's missiles come at it, a handful out of the racks on that flank, ahead of
+// them, each burning a moment and setting off any that passes near. Its decoys are for bombers (see capitalguard.js).
+// What burns is listed in `cap.crew` for the view (render/capitalguards.js). It draws from no stream.
+import { Quaternion, Vector3 } from 'three';
+import { hullPoint, toLocal } from './boss.js';
+import { segmentSphereHit } from './collision.js';
+import { hostile } from './sides.js';
+
+/** Where its racks stand on each design, one at each of `zs` on both flanks (drawn by render/capitallook.js). */
+export const FLARE_RACKS = Object.freeze({ meridian: { x: 80, y: 30, zs: [-330, 312] }, bastion: { x: 130, y: -4, zs: [-45, 45] } });
+/** It throws them this many times a battle, so many at once… */
+export const FLARE_THROWS = 4;
+export const FLARES = 6;
+/** …when this many missiles are on their way to it, one of them this near what it goes for, and not again for so long. */
+export const FLARES_FOR = 3;
+export const FLARE_NEAR = 220;
+export const FLARE_GAP = 25;
+/** One burns this long, this fast, and sets off a missile that passes this near it. */
+export const FLARE_TIME = 2.5;
+export const FLARE_SPEED = 130;
+export const FLARE_REACH = 16;
+
+const _at = new Vector3(), _local = new Vector3(), UPRIGHT = Object.freeze(new Quaternion());
+
+/** `cap`'s flares in `sim`, `emit` its events: `step(dt)` each step. */
+export function createFlares(cap, { sim, emit, newId }) {
+  let throws = FLARE_THROWS, wait = 0;
+  const theirs = (o) => o.kind === 'missile' && o.owner === 'enemy' && o.side && hostile(o.side, cap.side);
+
+  /** Thrown at `missiles`, nearest first, from the racks on the side `first` comes from: each to where it meets one of them. */
+  function toss(missiles, first) {
+    const { x, y, zs } = FLARE_RACKS[cap.design], s = Math.sign(toLocal(cap, first.pos, _local).x) || 1;
+    const z = zs.reduce((a, b) => (Math.abs(b - _local.z) < Math.abs(a - _local.z) ? b : a)), mouth = hullPoint(cap, new Vector3(s * (x + 9), y, z), new Vector3());
+    for (let i = 0; i < FLARES; i++) {
+      const o = missiles[i % missiles.length], flown = Math.min(FLARE_TIME, o.pos.distanceTo(mouth) / (FLARE_SPEED + o.speed));
+      const way = _at.copy(o.pos).addScaledVector(o.vel, flown).sub(mouth).normalize();
+      const velocity = way.clone().multiplyScalar(FLARE_SPEED).add(cap.flight.velocity);
+      cap.crew.push({ id: newId(), kind: 'flare', alive: true, left: FLARE_TIME, flight: { position: mouth.clone(), quaternion: UPRIGHT.clone(), velocity } });
+    }
+    throws--;
+    wait = FLARE_GAP;
+    emit({ type: 'flaresOut', id: cap.id, pos: mouth, first: throws === FLARE_THROWS - 1 });
+  }
+
+  return {
+    step(dt) {
+      wait -= dt;
+      if (throws > 0 && wait <= 0) {
+        const coming = [];
+        sim.ordnance.forEachActive((o) => { if (theirs(o) && o.target?.mount?.host === cap) coming.push({ o, d: o.pos.distanceTo(o.target.flight.position) }); });
+        coming.sort((a, b) => a.d - b.d || a.o.index - b.o.index);
+        if (coming.length >= FLARES_FOR && coming[0].d < FLARE_NEAR) toss(coming.map((c) => c.o), coming[0].o);
+      }
+      const flares = cap.crew.filter((c) => c.kind === 'flare');
+      if (flares.length === 0) return;
+      for (const g of flares) {
+        g.flight.position.addScaledVector(g.flight.velocity, dt);
+        if ((g.left -= dt) <= 0) g.alive = false;
+      }
+      sim.ordnance.forEachActive((o) => {
+        if (!theirs(o)) return;
+        const g = flares.find((f) => f.alive && segmentSphereHit(o.prev, o.pos, f.flight.position, FLARE_REACH) !== null);
+        if (!g) return;
+        g.alive = false;
+        emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
+        sim.ordnance.kill(o);
+      });
+    },
+  };
+}

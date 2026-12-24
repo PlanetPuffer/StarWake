@@ -17,6 +17,7 @@ import { createActors } from './actors.js';
 import { passOver } from './outofsight.js';
 import { createCapitals } from './capital.js';
 import { createCapitalGuards } from './capitalguards.js';
+import { createCrewLook } from './capitalcrew.js';
 import { createCapitalFight } from './capitalfight.js';
 import { createScramble } from './scramble.js';
 import { createFinisherView } from './finisher.js';
@@ -136,7 +137,7 @@ export function* buildView(sim, gfx) {
   const spaceEvents = createSpaceEvents(sim, root, poseOf);
   passOver(scene, actors.ships);
   yield;
-  const capitals = createCapitals(sim, root, effects), guards = createCapitalGuards(root);
+  const capitals = createCapitals(sim, root, effects), guards = createCapitalGuards(root), crewLook = createCrewLook(root, effects);
   const capitalFight = createCapitalFight(sim, root, effects, capitals);
   const scramble = createScramble(sim, root, poseOf);
   const finisher = createFinisherView(sim, root);
@@ -170,6 +171,7 @@ export function* buildView(sim, gfx) {
     capitalFight.handle(ev);
     scramble.handle(ev);
     finisher.handle(ev);
+    crewLook.handle(ev, sim.capitals);
     switch (ev.type) {
       case 'gateOpen': gate.show(sim.gate); break;
       case 'closeCall': closeRoll.kick(ev.side); break;
@@ -222,6 +224,7 @@ export function* buildView(sim, gfx) {
     scramble.sync(dt, camera);
     finisher.sync(dt, camera.position);
     guards.sync(sim.capitals, alpha);
+    crewLook.sync(dt, sim.capitals);
     cruiserShow.update(dt);
     cruisers.update(dt, time, gfx.quality, camera.position);
     hazards?.update(dt, time, camera, gfx.quality);
@@ -338,6 +341,7 @@ export function* buildView(sim, gfx) {
       capitalFight.dispose();
       cruisers.dispose();
       guards.dispose();
+      crewLook.dispose();
       world.dispose();
       landmark?.dispose();
       deadShip?.dispose();

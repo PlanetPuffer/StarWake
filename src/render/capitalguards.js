@@ -55,9 +55,10 @@ export function createGuard(side, kind) {
     flame.userData.set(length);
     object.add(flame);
   }
+  let glow = null;
   if (GLOWS[kind]) {
     const { wide, color = look.flame, bright, at = [engines[0][0], engines[0][1], engines[0][2] + 0.4] } = GLOWS[kind];
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: c(color).multiplyScalar(bright), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }));
+    glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: c(color).multiplyScalar(bright), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }));
     glow.position.set(...at);
     glow.scale.setScalar(wide);
     object.add(glow);
@@ -66,7 +67,7 @@ export function createGuard(side, kind) {
   object.name = `guard ${side} ${kind}`;
   moves.set(state);
   return {
-    object, state,
+    object, state, glow, glowWide: GLOWS[kind]?.wide,
     pose: () => moves.set(state),
     dispose() {
       object.removeFromParent();
@@ -78,7 +79,8 @@ export function createGuard(side, kind) {
 
 /**
  * What every capital of the sector has out, under `root`: `beforeStep()` before each sim step, and `sync(capitals, alpha)`
- * each frame stands each of its `guards` (`{ kind, alive, flight, guns }`) where it is, `alpha` of the way through that step.
+ * each frame stands each of its `guards` and its `crew` (`{ kind, alive, flight, guns, working }`) where it is, `alpha` of the
+ * way through that step.
  */
 export function createCapitalGuards(root) {
   const drawn = new Map(); // by the sim's own object
@@ -88,7 +90,7 @@ export function createCapitalGuards(root) {
     },
     sync(capitals, alpha = 1) {
       const seen = new Set();
-      for (const cap of capitals) for (const g of cap.guards ?? []) {
+      for (const cap of capitals) for (const g of [...cap.guards, ...cap.crew]) {
         if (!g.alive) continue;
         seen.add(g);
         if (!drawn.has(g)) {
@@ -99,6 +101,7 @@ export function createCapitalGuards(root) {
         guard.object.position.lerpVectors(guard.from.position, g.flight.position, alpha);
         guard.object.quaternion.slerpQuaternions(guard.from.quaternion, g.flight.quaternion, alpha);
         if (g.guns) { g.guns.forEach((gun, i) => Object.assign(guard.state.guns[i], gun)); guard.pose(); }
+        if (g.kind === 'drone') guard.glow.scale.setScalar(g.working ? guard.glowWide * (0.55 + 0.45 * Math.random()) : 0); // its torch, as it welds
       }
       for (const [g, guard] of drawn) if (!seen.has(g)) { guard.dispose(); drawn.delete(g); }
     },

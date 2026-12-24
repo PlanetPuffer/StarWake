@@ -390,7 +390,7 @@ function route(ev, cleared, arrivals) {
       if (cap) audio.broadside(heard(cap.flight.position, FULL));
       break;
     }
-    case 'decoysOut': audio.swarm(0, heard(ev.pos)); break; // rockets leaving; flares' pops are flares'
+    case 'decoysOut': case 'flaresOut': audio.swarm(0, heard(ev.pos)); break; // rockets leaving; flares' pops are flares'
     case 'broadsideHit': audio.broadsideHit(heard(ev.pos)); break;
     case 'coreExposed': case 'capitalDown': case 'capitalFinished': audio.section(heard(ev.pos, FULL)); break;
     case 'capitalBlast': audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); break; // ten of them: none turns the rest down (capitalBreaks does)
@@ -472,6 +472,8 @@ function route(ev, cleared, arrivals) {
       else enterRoute();
       break;
     case 'pickup': audio.pickup(ev.kind); break;
+    case 'dronesMended': if (ev.first) audio.mend(); break;
+    case 'salvaged': audio.pickup('credits'); break;
     case 'supply': audio.pickup('consumable'); break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;

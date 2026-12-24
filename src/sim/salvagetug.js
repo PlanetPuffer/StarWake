@@ -1,0 +1,177 @@
+// The small tug an improved capital keeps (docs/superpowers/specs/2026-12-23-capital-tab-design.md, "A third improvement for
+// each part"): it flies out of a bay, takes hold of a wreck near the ship and brings it home, for credits. A piece of each
+// machine that falls near waits for it, the last few of them, a minute each: drawn as the wreck's own chunk (see
+// render/wreckage.js), solid to nothing and known to nothing else, so no ship that lives on wrecks goes short. Nothing hurts
+// the tug. It is listed in `cap.crew` for the view (render/capitalguards.js) while it is out. It draws from no stream.
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import { hullPoint, shipHit } from './boss.js';
+import { openDoor } from './capitaldoors.js';
+import { segmentSphereHit } from './collision.js';
+import { bayOpen, depthOf } from './landing.js';
+import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_MOMENTUM, createHulk, hulkRadius } from './wreck.js';
+
+/** A piece of a wreck waits when its ship fell this near the ship… */
+export const WRECK_NEAR = 900;
+/** …this long (seconds), so many at once: past it the oldest shrinks away. */
+export const WRECK_WAIT = 60;
+export const WRECKS_MOST = 3;
+/** Its speed, and how long it takes to take hold of one. */
+export const TUG_SPEED = 45;
+export const TAKE_TIME = 1.5;
+/** It leaves this long after a sector's first wreck, or after it was last home. */
+export const TUG_REST = 4;
+/** What a wreck pays: this in the first sector, and so much more each after. */
+export const SALVAGE_PAY = Object.freeze({ base: 20, step: 5 });
+export const salvagePay = (sector) => SALVAGE_PAY.base + SALVAGE_PAY.step * (sector - 1);
+
+const CLAWS = 8.5;         // a wreck's edge is held this far ahead of its middle
+const PAD = 9;             // its way keeps this clear of a hull
+const OUT = 150;           // it goes this far straight out of a bay before it turns
+const TURN = 2.2;          // how fast it comes round to its way (per second)
+const NEAR = 4;            // it is there, this near
+const LEAST = 1.3;         // the smallest a piece waits as
+
+const _to = new Vector3(), _a = new Vector3(), _b = new Vector3(), _m = new Matrix4(), _q = new Quaternion(), ORIGIN = new Vector3(), UP = new Vector3(0, 1, 0);
+
+/** `cap`'s tug in `sim`, `emit` its events: `fell(ship, wreck)` for each ship destroyed, `step(dt)` each step. */
+export function createTug(cap, { sim, emit, newId }) {
+  const waiting = []; // oldest first
+  let tug = null, rest = TUG_REST, homes = 0;
+
+  const mouth = (bay, out, into) => {
+    const b = cap.plan.bays[bay], k = depthOf(b) + out;
+    return hullPoint(cap, into.set(b.center[0] + b.open[0] * k, b.center[1] + b.open[1] * k, b.center[2] + b.open[2] * k), into);
+  };
+  /** Whether it may fly straight from `from` to `to`: no hull and no rock in its way. */
+  const clear = (from, to) => sim.solidHulls.every((h) => shipHit(h, from, to, PAD, 1) === null)
+    && sim.asteroids.every((a) => !a.alive || segmentSphereHit(from, to, a.pos, a.radius + PAD) === null);
+  /** The standing bay nearest `pos` whose mouth it can fly to straight from there, or -1. You have the one you are in to yourself. */
+  function bayFor(pos) {
+    let best = -1, near = Infinity;
+    cap.plan.bays.forEach((b, i) => {
+      if (!bayOpen(cap, i) || sim.player.landing?.bay === b) return;
+      const d = mouth(i, OUT, _a).distanceTo(pos);
+      if (d < near && clear(_a, pos)) [best, near] = [i, d];
+    });
+    return best;
+  }
+
+  /** It heads for `to`, at `share` of its speed: whether it is there. */
+  function fly(to, dt, share = 1) {
+    const f = tug.flight, gap = _to.copy(to).sub(f.position).length();
+    const pace = Math.min(TUG_SPEED * share, 6 + gap);
+    _to.multiplyScalar(pace / Math.max(gap, 1e-6));
+    tug.go.lerp(_to, 1 - Math.exp(-TURN * dt));
+    if (gap < 30) tug.go.lerp(_to, 0.2); // close in, no wide turns
+    f.velocity.copy(tug.go).add(cap.flight.velocity);
+    f.position.addScaledVector(f.velocity, dt);
+    return gap < NEAR;
+  }
+  /** Its nose comes round to `way`. */
+  function face(way, dt) {
+    if (way.lengthSq() < 1e-4) return;
+    _m.lookAt(ORIGIN, way, _b.copy(UP).applyQuaternion(cap.flight.quaternion));
+    tug.flight.quaternion.slerp(_q.setFromRotationMatrix(_m), 1 - Math.exp(-TURN * dt));
+  }
+
+  function leave(wreck, bay) {
+    tug = { id: newId(), kind: 'tug', alive: true, wreck, bay, phase: 'out', t: 0, go: new Vector3(), flight: { position: mouth(bay, -depthOf(cap.plan.bays[bay]), new Vector3()), quaternion: new Quaternion(), velocity: new Vector3() } };
+    face(_to.fromArray(cap.plan.bays[bay].open).applyQuaternion(cap.flight.quaternion), 1e3);
+    wreck.life = Infinity; // it waits for the tug now, however long
+    cap.crew.push(tug);
+  }
+
+  const phases = {
+    out: (dt) => {
+      openDoor(cap, tug.bay);
+      if (fly(mouth(tug.bay, OUT, _a), dt)) tug.phase = 'reach';
+      face(tug.go, dt);
+    },
+    reach: (dt) => {
+      const { pos, radius } = tug.wreck, off = _a.copy(tug.flight.position).sub(pos).setLength(CLAWS + radius).add(pos);
+      if (fly(off, dt)) tug.phase = 'take';
+      face(_to.copy(pos).sub(tug.flight.position), dt);
+    },
+    take: (dt) => {
+      const { pos, radius, vel } = tug.wreck, off = _a.copy(tug.flight.position).sub(pos).setLength(CLAWS + radius).add(pos);
+      vel.lerp(cap.flight.velocity, 0.1);
+      fly(off, dt, 0.4);
+      face(_to.copy(pos).sub(tug.flight.position), dt);
+      if ((tug.t += dt) < TAKE_TIME) return;
+      const back = bayFor(tug.flight.position);
+      if (back < 0) return; // none it can come home to now: it waits
+      Object.assign(tug, { bay: back, phase: 'back', held: true });
+    },
+    back: (dt) => {
+      if (!bayOpen(cap, tug.bay)) tug.phase = 'take'; // that bay is gone: another
+      if (fly(mouth(tug.bay, OUT, _a), dt)) tug.phase = 'in';
+      face(tug.go, dt);
+    },
+    in: (dt) => {
+      if (!bayOpen(cap, tug.bay)) tug.phase = 'back';
+      openDoor(cap, tug.bay);
+      const there = fly(mouth(tug.bay, -depthOf(cap.plan.bays[tug.bay]), _a), dt, 0.8);
+      face(tug.go, dt);
+      if (there) land();
+    },
+  };
+
+  function land() {
+    const credits = salvagePay(sim.sector ?? 1);
+    drop(tug.wreck);
+    sim.chips += credits;
+    emit({ type: 'salvaged', id: cap.id, pos: tug.flight.position.clone(), credits, first: ++homes === 1 });
+    tug.alive = false;
+    tug = null;
+    rest = TUG_REST;
+  }
+  /** Wreck `w` is gone. */
+  function drop(w) {
+    w.alive = false;
+    waiting.splice(waiting.indexOf(w), 1);
+  }
+
+  return {
+    /** Ship `ship` fell, breaking up as `wreck` (see the world's breakUp): the largest loose piece of a machine near enough waits. */
+    fell(ship, wreck) {
+      const loose = (wreck?.stays ? [] : wreck?.cells ?? []).filter((c) => !c.hulk && c.reach > 0);
+      if (loose.length === 0 || ship.mount || ship.palette?.finish === 'flesh') return;
+      const cell = loose.reduce((a, b) => (b.reach > a.reach ? b : a)), pos = cell.center.clone().applyQuaternion(wreck.quaternion).add(ship.flight.position);
+      if (pos.distanceTo(cap.flight.position) > WRECK_NEAR || sim.solidHulls.some((h) => shipHit(h, pos, pos, PAD, 1) !== null)) return;
+      cell.salvage = createHulk({ pos, vel: wreck.velocity.clone().multiplyScalar(HULK_MOMENTUM), radius: Math.max(LEAST, cell.reach * HULK_FILL), life: WRECK_WAIT, side: ship.side });
+      waiting.push(cell.salvage);
+      const free = waiting.filter((w) => w !== tug?.wreck);
+      for (const w of free.slice(0, Math.max(0, waiting.length - WRECKS_MOST))) w.life = Math.min(w.life, HULK_FADE);
+    },
+    step(dt) {
+      const drag = Math.exp(-HULK_DRAG * dt);
+      for (const w of [...waiting]) {
+        if ((w.life -= dt) <= 0) { drop(w); continue; }
+        w.pos.addScaledVector(w.vel, dt);
+        w.vel.multiplyScalar(drag);
+        w.radius = hulkRadius(w);
+      }
+      if (!tug) {
+        if (waiting.length === 0 || (rest -= dt) > 0) return;
+        rest = 1; // it looks again in a second
+        const near = waiting.filter((w) => w.life > HULK_FADE).sort((a, b) => a.pos.distanceTo(cap.flight.position) - b.pos.distanceTo(cap.flight.position));
+        for (const w of near) {
+          const bay = bayFor(w.pos);
+          if (bay >= 0) return leave(w, bay);
+        }
+        return;
+      }
+      phases[tug.phase](dt);
+      if (!tug?.held) return;
+      const { flight: f, wreck: w } = tug;
+      w.pos.set(0, 0, -(CLAWS + w.radius)).applyQuaternion(f.quaternion).add(f.position);
+      w.vel.set(0, 0, 0);
+    },
+    /** The ship falls: the tug is lost with it, and its wrecks go. */
+    lost() {
+      for (const w of waiting) w.life = Math.min(w.life, HULK_FADE);
+      if (tug) emit({ type: 'explode', pos: tug.flight.position.clone(), size: 5, id: tug.id, role: 'tug' });
+      tug = null;
+    },
+  };
+}

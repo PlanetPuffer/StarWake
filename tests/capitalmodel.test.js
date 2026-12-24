@@ -7,6 +7,7 @@ import { capitalLine, capitalTab } from '../src/ui/capitalmodel.js';
 import { summaryModel } from '../src/ui/summarymodel.js';
 import { mergeSummary } from '../src/sim/run.js';
 import { startingProgress } from '../src/sim/progress.js';
+import { FLARE_THROWS } from '../src/sim/capitalflares.js';
 import { DECOY_THROWS } from '../src/sim/capitalguard.js';
 import { TOUGHER } from '../src/sim/capitalstate.js';
 
@@ -21,7 +22,7 @@ test('a whole ship: its name, four whole parts, an improvement on offer for each
     const m = capitalTab(flying(side), null);
     assert.deepEqual([m.design, m.name, m.sub, m.fixAll], [design, name, null, null]);
     assert.deepEqual(m.parts.map((p) => [p.id, p.name, p.state]), [['bays', 'Bays', 'Whole'], ['defences', 'Defences', 'Whole'], ['engines', 'Engines', 'Whole'], ['decks', 'Decks', 'Whole']]);
-    assert.deepEqual(m.parts.map((p) => [p.level, p.most]), [[0, 2], [0, 2], [0, 2], [0, 2]]);
+    assert.deepEqual(m.parts.map((p) => [p.level, p.most]), [[0, 3], [0, 3], [0, 3], [0, 3]]);
     assert.deepEqual(m.chosen, { id: 'bays', name: 'Bays', line: 'Ships taken aboard are ready in 4 seconds, not 9.', then: null, fix: null, improve: { price: 5000, afford: true, locked: false } });
     for (const id of ['defences', 'engines', 'decks']) assert.deepEqual(capitalTab(flying(side), id).chosen.improve, { price: 5000, afford: true, locked: false }, id);
   }
@@ -47,23 +48,24 @@ test('two or more broken: Fix all is their price together; the part chosen stays
   assert.equal(capitalTab(flying('hegemony', ['bays', 'decks']), 'engines').chosen.improve.price, 5000, 'a whole one may be chosen, and improved, too');
 });
 
-test('improvements: the first on offer, the second once a war is won for that side, what each does, and a part finished', () => {
+test('improvements: the first on offer, the second and third once a war is won for that side, what each does, and a part finished', () => {
   const chosen = (id, level, over = {}) => capitalTab({ ...flying('hegemony', [], 12000, { [id]: level }), ...over }, id).chosen;
   const won = { warsWon: { hegemony: 1 } };
-  for (const [id, first, second] of [
-    ['bays', 'Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a fourth.'],
-    ['defences', 'In a battle two shield plates stand out toward the enemy capital and stop its fire until they break.', 'Two gun platforms stand by it and fire on enemies that come near.'],
-    ['engines', 'Its guns, shields, bays and engines have a tenth more hit points in a battle.', 'It throws decoys that draw bombers off, three times a battle.'],
-    ['decks', 'Pilots shot down where it flies always live, and miss one run at most.', 'Repair and rearm aboard cost half.'],
+  for (const [id, first, second, third] of [
+    ['bays', 'Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a fourth.', 'You launch at full speed with a full boost gauge.'],
+    ['defences', 'In a battle two shield plates stand out toward the enemy capital and stop its fire until they break.', 'Two gun platforms stand by it and fire on enemies that come near.', 'It throws flares that blow up missiles on their way in, four times a battle.'],
+    ['engines', 'Its guns, shields, bays and engines have a tenth more hit points in a battle.', 'It throws decoys that draw bombers off, three times a battle.', 'Small drones mend one broken gun or bay at a time in a battle.'],
+    ['decks', 'Pilots shot down where it flies always live, and miss one run at most.', 'Repair and rearm aboard cost half.', 'A small tug brings wrecks home for credits.'],
   ]) {
     assert.deepEqual([chosen(id, 0).line, chosen(id, 0).improve], [first, { price: 5000, afford: true, locked: false }]);
     assert.deepEqual([chosen(id, 1).line, chosen(id, 1).then, chosen(id, 1).improve], [second, 'Opens when you win a war for the Hegemony.', { price: 10000, afford: true, locked: true }]);
     assert.deepEqual([chosen(id, 1, won).line, chosen(id, 1, won).then, chosen(id, 1, won).improve], [second, null, { price: 10000, afford: true, locked: false }]);
-    assert.deepEqual([chosen(id, 2).line, chosen(id, 2).then, chosen(id, 2).improve], [second, first, null]);
+    assert.deepEqual([chosen(id, 2).line, chosen(id, 2).then, chosen(id, 2).improve], [third, 'Opens when you win a war for the Hegemony.', { price: 10000, afford: true, locked: true }]);
+    assert.deepEqual([chosen(id, 3).line, chosen(id, 3).then, chosen(id, 3).improve], [third, second, null]);
   }
-  assert.deepEqual([TOUGHER, DECOY_THROWS], [0.1, 3], 'the tenth and the three they speak of');
+  assert.deepEqual([TOUGHER, DECOY_THROWS, FLARE_THROWS], [0.1, 3, 4], 'the tenth, the three and the four they speak of');
   assert.equal(chosen('bays', 0, { credits: 4999 }).improve.afford, false);
-  assert.deepEqual(capitalTab(flying('compact', [], 0, { bays: 1, decks: 2 }), null).parts.map((p) => [p.state, p.level]), [['Improved once', 1], ['Whole', 0], ['Whole', 0], ['Finished', 2]]);
+  assert.deepEqual(capitalTab(flying('compact', [], 0, { bays: 1, engines: 2, decks: 3 }), null).parts.map((p) => [p.state, p.level]), [['Improved once', 1], ['Whole', 0], ['Improved twice', 2], ['Finished', 3]]);
 });
 
 test('a broken part is fixed before it is improved, and what was bought for it waits', () => {

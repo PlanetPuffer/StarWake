@@ -153,8 +153,9 @@ export function createWreckage(group, effects, sun) {
         mesh.position.copy(cell.center).applyQuaternion(w.quaternion).add(ev.pos);
         group.add(mesh);
         if (!flesh) effects.sparks(mesh.position, false); // embers, as it tears away
-        if (cell.hulk) {
-          hulks.push({ mesh, hulk: cell.hulk, flesh, axis: spinAxis(), spin: range(HULK_SPIN), carry: 0 });
+        const hulk = cell.hulk ?? cell.salvage; // one waiting for a capital's tug drifts as a hulk does (see sim/salvagetug.js)
+        if (hulk) {
+          hulks.push({ mesh, hulk, flesh, axis: spinAxis(), spin: range(HULK_SPIN), carry: 0 });
           return;
         }
         const out = _n.copy(mesh.position).sub(ev.pos);
