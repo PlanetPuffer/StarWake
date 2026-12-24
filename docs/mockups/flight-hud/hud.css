@@ -209,7 +209,7 @@ svg.i { flex: none; width: 1em; height: 1em; fill: currentColor; fill-rule: even
 .c .group { display: flex; gap: 0.2em; }
 .c .sups { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2em; }
 .c .sup { height: auto; min-width: 5.6em; justify-content: start; }
-.c .shots { position: absolute; left: calc(50% + 1.35em); top: 50%; transform: translateY(-50%); display: grid; gap: 0.18em; }
+.c .shots { position: absolute; left: calc(50% + 1.9em); top: 50%; transform: translateY(-50%); display: grid; gap: 0.18em; }
 .c .shots i { width: 0.75em; height: 0.3em; background: var(--ink); box-shadow: 0 0 0 1px rgba(4, 8, 16, 0.85); }
 .c .shots i.no { background: transparent; box-shadow: inset 0 0 0 1px var(--mute), 0 0 0 1px rgba(4, 8, 16, 0.85); }
 
