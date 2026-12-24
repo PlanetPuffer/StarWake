@@ -9,7 +9,7 @@ import { hullGap, hullOf } from '../src/sim/boss.js';
 import { settle } from '../src/sim/capitalraid.js';
 import { buildCapitalMesh, createCapitals } from '../src/render/capital.js';
 import { createLife, lifeUniforms } from '../src/render/capitallife.js';
-import { BURNING, BURN_OUT, CATCH, CREW, CREW_AFTER, CREW_FROM, CREW_IN, SLOTS, createBreaches } from '../src/render/breach.js';
+import { BURNING, BURN_OUT, CATCH, CREW, CREW_AFTER, CREW_FROM, CREW_IN, DAMPED, SLOTS, createBreaches } from '../src/render/breach.js';
 import { CRIPPLED_PODS, MAX_PODS, POD_LIFE, createPods, hatches, podWay } from '../src/render/pods.js';
 import { fell, partsOf, raidSector, withParts } from './capitalkit.js';
 import { DT, controls, run } from './simkit.js';
@@ -103,6 +103,31 @@ test('a part repaired is put out', () => {
   pass(BURN_OUT + 0.2);
   assert.deepEqual(lit(), []);
   assert.equal(uniforms.uBurning.value, 0);
+});
+
+test('a part under repair: its fire damped, its crew out at once though the ship is crippled; done, it is put out; broken again, it burns', () => {
+  const { cap, uniforms, breaches, pass, lit } = breached(), [part, ...others] = [...partsOf(cap, 'firenode').slice(0, 1), ...partsOf(cap, 'pdturret')];
+  part.alive = false;
+  pass(CATCH + 0.1);
+  for (const p of others.slice(0, BURNING)) { // newer fires have its slot by now
+    p.alive = false;
+    pass(0.2);
+  }
+  assert.ok(!lit().includes(part));
+  Object.assign(part, { alive: true, mending: true });
+  pass(BURN_OUT, false);
+  const slot = breaches.slots.findIndex((s) => s.on && cap.parts[s.part] === part), crew = uniforms.uCrew.value.slice(slot * CREW, (slot + 1) * CREW);
+  assert.ok(slot >= 0, 'its fire is back');
+  assert.ok(Math.abs(uniforms.uBreach.value[slot].w - DAMPED) < 1e-9);
+  assert.ok(crew.every((c) => c.w === 1));
+  part.alive = false;
+  pass(CATCH + 0.1);
+  assert.equal(uniforms.uBreach.value[slot].w, 1);
+  part.alive = true;
+  pass(0.2);
+  part.mending = false;
+  pass(BURN_OUT + 0.2);
+  assert.ok(!lit().includes(part));
 });
 
 test('a crew comes out to each breach but a bay\'s, stands on the hull, and leaves a crippled ship', () => {

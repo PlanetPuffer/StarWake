@@ -65,11 +65,11 @@ const BAYS_A_MINUTE = 0.01;
 
 /** `ask`'s answer as `cap` would stand with `parts` of its back, `cap` left as it was. */
 function asIf(cap, parts, ask) {
-  const { drive, crippled: was } = cap;
-  for (const p of parts) p.alive = true;
+  const { drive, crippled: was } = cap, mending = parts.map((p) => p.mending); // one whose repair was lost is still marked
+  for (const p of parts) Object.assign(p, { alive: true, mending: false });
   readAgain(cap);
   const answer = ask();
-  for (const p of parts) p.alive = false;
+  parts.forEach((p, i) => Object.assign(p, { alive: false, mending: mending[i] }));
   settle(cap);
   Object.assign(cap, { drive, crippled: was });
   return answer;

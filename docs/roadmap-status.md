@@ -214,11 +214,8 @@ live more often), #310 (the radio's PR 5, help, trust and the warning), #311 (fl
 buttons, piled up since #276), #316 (the radio's PR 6, one on one and quarter), and the specs #245, #249
 to #254, #256, #259, #261, #263.
 
-**Building now**: `ark-regrow` (Regrow in the Hive-ark's maw, built in PR #359). What is left waited for the owner's word (asked on 2026-12-23):
-
-| Waiting | What | The coordinating session's pick |
-|---|---|---|
-| Fleet war builds 5 and 6 | Paying for repairs; broadside lanes and burning wrecks | build now, before the owner has played build 4 |
+**Building now**: fleet war build 6 (`war-spectacle`: broadside lanes and burning wrecks). Build 5, paying for repairs to your
+capital, is built on `battle-repairs`; its figures are in the fleet war spec's "Built".
 
 **Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
 #334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil), #340 (living capitals PR 2, guns that turn: all
@@ -227,7 +224,7 @@ Compact's guns measures it first), #344 (the Brood PRs 2 and 3: the Brood is com
 #337 (the Ironclad), #335 (the scatter gun), #329 (the penetration missile), #324 (fleet war build 4, the enemy squadron) and
 #345 (hangar command PR 2, sending ships), #347 (Hive-ark PR 2, the Bloom pilot's own capital, landing in its maw), #348 (fed
 creatures hit harder), #349 (the finishers in the fleet battle), #351 (the Shepherd's perks), #346 (Bloom incursions), #354 (a
-Bloom pilot defends their own ground) and #355 (hangar command PR 3, named pilots for hire and the rescue shuttle; it also
+Bloom pilot defends their own ground), #359 (Regrow in the Hive-ark's maw) and #355 (hangar command PR 3, named pilots for hire and the rescue shuttle; it also
 cures an elite bought mid-wave, 1.52 of attrition's 1.5 since #345).
 
 **Decided on 2026-12-23** (the owner: "Yes merge all. Do public so you have automatic testing (we can also make it private
@@ -254,15 +251,15 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 5. *(Rival flights are built, PRs 1 to 3; the squadron duel, #299.)*
 6. Living capitals: PRs 1, 3 and 4 are built (#282, #283, #306, #322; the Bastion's doors, design §5.4, built in PR #326). PR 2, guns that turn,
    is built in PR #340. *(Engine flames are built, #274.)*
-7. Fleet war builds 1 to 4 (all built, #297, #302, #311 and #324; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
-   let me know the results"; build 4 is built, #324, its win rates below); **then the owner plays** before 5 and 6.
+7. Fleet war builds 1 to 5 (all built, #297, #302, #311, #324 and `battle-repairs`; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
+   let me know the results"; build 4 is built, #324, its win rates below); the owner then said to build 5 and 6 now.
 8. Hangar command *(complete: PRs 1 to 3, #318, #345 and PR #355)*; the radio's PR 6 (built, #316: the radio is complete); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships (the Shepherd is built, #330).
 
-**Left: 3 PRs** (counted 2026-12-23, after #350): Regrow in the Hive-ark's maw (#359, built) and fleet war builds 5 and 6.
+**Left: 1 PR to build** (counted 2026-12-23): fleet war build 6. Build 5 is built (`battle-repairs`).
 After those the approved
 backlog is empty: new work needs a spec first. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
 four rosters together: 75 to 76%); the maelstrom, near unwinnable for a pilot who dodges half its fire.
@@ -291,7 +288,7 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   unchanged. Maxed, in sector 12, it takes less than that floor lets it: 0.847 of the floor for the Compact, 0.902 for the
   Hegemony (the cloak module it replaces: 0.797 and 0.849, which the model had never counted). The dark alone could not
   mend it: the Compact's is at 0.984 with no dark at all. Fire rate 1.15 to 0.97 would have held every band for both.
-- *The brood shop (`2026-12-23-brood-shop-design.md`)*: decided, "Sure sell only regrow", and built in PR #359, not merged: the maw sells
+- *The brood shop (`2026-12-23-brood-shop-design.md`)*: decided, "Sure sell only regrow", and built in PR #359: the maw sells
   Regrow, 300 base; the skimmers and the elder are dropped. Found while measuring it: with the Hegemony attacking your home, one
   creature of a small brood lost early and not bought back already takes attrition to 110% of its ceiling in the model (a refill
   lowers it). Accept it, as a fall is meant to hurt (the pick), or size those waves for a brood that loses one.

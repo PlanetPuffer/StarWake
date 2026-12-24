@@ -171,7 +171,7 @@ lands inside the bands it stops and asks:
 ## 9. From the bay: repairs, and what changes in hangar command
 ### 9.1 Repairs *(Owner: "very little for a lot"; the menu a Proposal)*
 In a battle, once something is broken, a fourth block under `Call home`: **your capital**, one suggested job, an arrow
-for the others, one key, **`8`**; one line on a window 680 high or less. The minute in the bay is for choosing; the work
+for the others, one key, **`8`** (built as `0`, with `-` for the arrow: `8` had become the next pilot); one line on a window 680 high or less. The minute in the bay is for choosing; the work
 goes on after you launch.
 
 | Repair | Base | Sector 8 | What you get | Crews |

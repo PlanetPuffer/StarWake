@@ -13,6 +13,7 @@ import { createBoard, messageFor } from '../src/ui/messages.js';
 import { battleBars } from '../src/ui/hud.js';
 import { DT, controls, run } from './simkit.js';
 import { capitalsOf } from './battlekit.js';
+import { raidSector } from './capitalkit.js';
 import { bank, battle, bombed, calm, land, send, shipAt, squadron, typed } from './baykit.js';
 
 /** Blow up what `match`es of your capital, a part and a step at a time, whatever shelters it. */
@@ -184,6 +185,8 @@ test('the enemy breaks it before they are done: the repair is lost, half its pri
   assert.ok(ring.every((p) => !p.alive && !sim.enemies.includes(p)), 'the other emitter is gone with it');
   assert.equal(sim.ordersOwed(), 0);
   assert.equal(sim.repairStatus().placed, 1);
+  const again = sim.repairStatus().jobs.find((j) => j.id === 'shield 0'), { ours, theirs } = capitalsOf(sim);
+  assert.ok(worthOf(again, ours, theirs) > 0, 'worth as much again');
   const shown = events.filter((e) => e.type === 'explode' && ring.some((p) => p.id === e.id)).map((e) => messageFor(e, sim, said));
   assert.ok(shown.length > 0 && shown.every((m) => m === null));
   assert.equal(messageFor(lost[0], sim, said).news.text, `REPAIR LOST · OUR FORE SHIELD · ${lost[0].amount} CREDITS BACK`);
@@ -251,6 +254,11 @@ test('nothing is bought in flight, nor in a squadron sector, a raid or from the 
   assert.equal(other.repairStatus(), null);
   assert.equal(other.mend('hull', 1), false);
   assert.equal(other.ordersOwed(), 0);
+  const raid = raidSector();
+  run(raid, 5, () => controls(raid));
+  assert.ok(raid.capitals[0].parts.length > 0);
+  assert.equal(raid.repairStatus(), null);
+  assert.equal(raid.mend('hull', 1), false);
   const flown = createRun(3, [], 'wayfarer', 'bloom', {}, null, []);
   const ark = createSim({ ...sectorOptions({ ...flown, sector: 8, planet: false, twist: null, territory: { kind: 'yours', sides: ['compact'] }, mix: { kind: 'squadron', role: 'defence', wing: 0, capital: 'hiveark' } }), ship: shipAt('bloom', 3) });
   assert.ok(ark.home.cap.plan.maw);
