@@ -20,9 +20,12 @@ export const TUG_SPEED = 45;
 export const TAKE_TIME = 1.5;
 /** It leaves this long after a sector's first wreck, or after it was last home. */
 export const TUG_REST = 4;
-/** What a wreck pays: this in the first sector, and so much more each after. */
-export const SALVAGE_PAY = Object.freeze({ base: 20, step: 5 });
-export const salvagePay = (sector) => SALVAGE_PAY.base + SALVAGE_PAY.step * (sector - 1);
+/** What a wreck pays, in credits: a tenth of what a sector pays by itself, over the three or four it brings home… */
+export const SALVAGE_PAY = 30;
+/** …and never more, all told, than this share of what the sector has paid so far: its score and chips, and… */
+export const SALVAGE_MOST = 0.2;
+/** …what clearing it pays (run.js SECTOR_CREDITS). */
+export const CLEARING = 100;
 
 const CLAWS = 8.5;         // a wreck's edge is held this far ahead of its middle
 const PAD = 9;             // its way keeps this clear of a hull
@@ -36,7 +39,8 @@ const _to = new Vector3(), _a = new Vector3(), _b = new Vector3(), _m = new Matr
 /** `cap`'s tug in `sim`, `emit` its events: `fell(ship, wreck)` for each ship destroyed, `step(dt)` each step. */
 export function createTug(cap, { sim, emit, newId }) {
   const waiting = []; // oldest first
-  let tug = null, rest = TUG_REST, homes = 0;
+  let tug = null, rest = TUG_REST, homes = 0, paid = 0;
+  const from = sim.score;
 
   const mouth = (bay, out, into) => {
     const b = cap.plan.bays[bay], k = depthOf(b) + out;
@@ -117,10 +121,11 @@ export function createTug(cap, { sim, emit, newId }) {
   };
 
   function land() {
-    const credits = salvagePay(sim.sector ?? 1);
+    const own = (sim.score - from) / 10 + sim.chips - paid + CLEARING, credits = Math.min(SALVAGE_PAY, Math.floor(SALVAGE_MOST * own) - paid);
     drop(tug.wreck);
     sim.chips += credits;
-    emit({ type: 'salvaged', id: cap.id, pos: tug.flight.position.clone(), credits, first: ++homes === 1 });
+    paid += credits;
+    if (credits > 0) emit({ type: 'salvaged', id: cap.id, pos: tug.flight.position.clone(), credits, first: ++homes === 1 });
     tug.alive = false;
     tug = null;
     rest = TUG_REST;

@@ -4815,7 +4815,7 @@ export const SCENARIOS = {
       const battle = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival }, sectorSeed: SKIES.red });
       return [
         ...launchRun(side, n), ...invincible, { call: `(starwake.run.home.levels = { bays: 3, defences: 3, engines: 3, decks: 3 }, 'ok')` }, ...OWN_CAPITAL(side), { settle: 2 }, { wait: 3000 },
-        { call: LAND }, { wait: 400 }, { call: `(() => { document.querySelector('#landing-bay [data-act="launch"]').click(); starwake.advance(0.25); return 'away'; })()` }, { shot: 'launching' }, { settle: 2 },
+        { call: LAND }, { wait: 400 }, { call: `(() => { document.querySelector('#landing-bay [data-act="launch"]').click(); for (let i = 0; i < 15; i++) starwake.advance(1 / 60); return 'away'; })()` }, { shot: 'launching' }, { settle: 2 },
         { call: LOOK_FROM([X + 190, Y + 60, Z - 90], [X + 30, Y - 10, Z]) }, { shot: 'rails' },
         { call: LOOK_FROM([X + 12, Y, B], [X + 400, Y, B]) }, { shot: 'rails-leaving' },
         { call: TUG_HOME }, { call: NO_SHIP }, { call: `(() => { const [x, y, z] = starwake.__tug, off = Math.abs(x); return ${LOOK_FROM(['X0'], ['X1'])}; })()`.replace('["X0"]', '[off + 16, y + 9, z - 26]').replace('["X1"]', '[off - 13, y, z]') }, { shot: 'tug' }, { call: CREW_OUT },

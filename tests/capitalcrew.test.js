@@ -6,7 +6,8 @@ import { Group, Vector3 } from 'three';
 import { hullGap, hullPoint, shipHit, toLocal } from '../src/sim/boss.js';
 import { FLARES, FLARE_GAP, FLARE_THROWS, FLARE_TIME } from '../src/sim/capitalflares.js';
 import { CRAWL, COOLED, DRONES, MEND_TIME, createDrones } from '../src/sim/menddrones.js';
-import { WRECKS_MOST, WRECK_NEAR, WRECK_WAIT, salvagePay } from '../src/sim/salvagetug.js';
+import { SECTOR_CREDITS } from '../src/sim/run.js';
+import { CLEARING, SALVAGE_MOST, SALVAGE_PAY, WRECKS_MOST, WRECK_NEAR, WRECK_WAIT } from '../src/sim/salvagetug.js';
 import { works } from '../src/sim/capitalraid.js';
 import { FLING_SPEED } from '../src/sim/landing.js';
 import { createCapitalGuards } from '../src/render/capitalguards.js';
@@ -205,12 +206,28 @@ test('a fighter that falls near leaves a piece that waits a minute, three at mos
     }
     assert.equal(inHull, 0, `${side}: it flew through the hull`);
     assert.ok(held > 0 && home, `${side}: one came home`);
-    assert.deepEqual([home.credits, home.first, sim.chips - before], [salvagePay(8), true, salvagePay(8)]);
+    assert.deepEqual([home.credits, home.first, sim.chips - before], [SALVAGE_PAY, true, SALVAGE_PAY]);
     assert.ok(pieces.filter((p) => p.alive).length <= WRECKS_MOST - 1);
     fly(sim, WRECK_WAIT + 40);
     assert.ok(pieces.every((p) => !p.alive), 'none waits for ever');
     assert.deepEqual(kinds(cap), []);
   }
+});
+
+test('however many wrecks it brings, the tug pays no more than a fifth of what the sector does by itself', () => {
+  const sim = squadron({ levels: { decks: 3 } }), cap = sim.home.cap, pay = [];
+  assert.equal(CLEARING, SECTOR_CREDITS);
+  const score = (sim.score += 2000); // 200 credits' worth, and the kills themselves count for nothing here
+  for (let k = 0; k < 4; k++) {
+    for (const i of [0, 1, 2]) kill(sim, cap, [330, 60, 100 + 20 * i]);
+    for (let t = 0; t < 45; t += DT) {
+      sim.score = score;
+      fly(sim, DT, (e) => { if (e.type === 'salvaged') pay.push(e.credits); });
+    }
+  }
+  assert.ok(pay.length >= 2 && pay[0] === SALVAGE_PAY, `${pay}`);
+  assert.equal(pay.reduce((a, b) => a + b, 0), SALVAGE_MOST * (200 + CLEARING));
+  assert.equal(sim.chips, SALVAGE_MOST * (200 + CLEARING));
 });
 
 test('from its bay on launch rails you leave at boost speed with a full gauge; without them as ever', () => {
@@ -247,6 +264,6 @@ test('the comms say the first of each, once, and what the tug brought', () => {
   assert.equal(said({ type: 'dronesMended', role: 'pdturret', first: true }).news.text, 'OUR DRONES MENDED A GUN');
   assert.equal(said({ type: 'dronesMended', role: 'bay', first: true }).news.text, 'OUR DRONES MENDED A BAY');
   assert.equal(said({ type: 'explode', role: 'menddrone', last: true }).news.text, 'OUR REPAIR DRONES ARE LOST');
-  assert.equal(said({ type: 'salvaged', credits: 55, first: true }).news.text, 'OUR TUG BROUGHT IN A WRECK · +55 CREDITS');
+  assert.equal(said({ type: 'salvaged', credits: 30, first: true }).news.text, 'OUR TUG BROUGHT IN A WRECK · +30 CREDITS');
   for (const ev of [{ type: 'flaresOut' }, { type: 'dronesMended', role: 'bay' }, { type: 'explode', role: 'menddrone' }]) assert.equal(said({ ...ev, first: false, last: false }), null);
 });
