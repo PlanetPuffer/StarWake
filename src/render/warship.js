@@ -266,6 +266,7 @@ function* cutThrough(geometry, cuts) {
     if (list === whole || list.length === 1) continue;
     gone.push(v);
     made.push(...list);
+    if (gone.length % 40 === 0) yield; // those to cut lie together
   }
   if (made.length === 0) return;
   for (const [name, { array, itemSize }] of from) {

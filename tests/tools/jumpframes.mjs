@@ -7,7 +7,7 @@
 //   --quality high,low   the qualities (default high)          --html a=x.html,b=y.html   compare builds (each a dist/starwake.html)
 //   --size WxH --ratio N the window (default 1728x1000 at 2)   --late N   list frames over this many ms (default 25)
 //   --launch             the launch from the dock instead, once a page, --jumps times
-//   --card raid          only jumps by a card whose words hold this (raid, battle, nebula, planet…): the sector flown from goes up until one comes
+//   --card raid          only jumps by a card whose words or label hold this (raid, battle, nebula, planet, a boss by name…): the sector flown from goes up until one comes
 //   --ground             from a planet's ground, a biome further each jump, instead of from space
 //   --wreck              every plain space sector jumped to (no planet, raid, battle or duel) has a dead ship adrift (see src/sim/deadship.js), then the same jumps without
 //   --trap               jumps a Snare takes (see src/sim/snare.js): the card into the trap, then out through its gate
@@ -115,7 +115,7 @@ try {
           sw.jumpToSector(n, { planet: false, battle: null, capital: null });
           if (!card) break;
           sw.warpToRoute();
-          const found = [...document.querySelectorAll('.route-dest')].some((c) => c.textContent.toLowerCase().includes(card));
+          const found = [...document.querySelectorAll('.route-dest')].some((c) => `${c.textContent} ${c.ariaLabel}`.toLowerCase().includes(card));
           sw.jumpToSector(n, { planet: false, battle: null, capital: null }); // back, to go in at the gate again
           if (found) break;
         }
@@ -134,7 +134,7 @@ try {
       await tab.waitForTimeout(2000);
       report(`${j ? '' : 'FIRST '}${n} to ${n + 1}, in`, lengths(await taken(tab), gate), o.late);
       const card = await tab.evaluate(([i, card]) => {
-        const t = performance.now(), all = [...document.querySelectorAll('.route-dest')].filter((c) => c.textContent.toLowerCase().includes(card));
+        const t = performance.now(), all = [...document.querySelectorAll('.route-dest')].filter((c) => `${c.textContent} ${c.ariaLabel}`.toLowerCase().includes(card));
         all[i % all.length]?.click();
         return all.length ? t : null;
       }, [j, o.card]);
