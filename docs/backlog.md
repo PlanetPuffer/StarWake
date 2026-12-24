@@ -2139,12 +2139,6 @@ it), and add new deferred findings here in the PR that defers them.
   You are pushed out unhurt in half a second. Older than the wreck; `roomAt` should count those hulls, before step 4 turns it on.
 - **A beacon's wing and called fighters** arrive 60 behind you with no look at what is there: the same.
 
-## The sound library (2026-12-24)
-
-- A penetration missile's breach chaining on is never heard: the sim sends every link in one step and `breach`'s `gap`
-  (`src/audio/sounds.js`) drops all but the first call, so the rising pings of `breach(link)` do not play. The library
-  leaves them out for that reason; add their file when this is fixed.
-
 ## The flight deck (hud-deck)
 
 - With the fullest kit (more than any ship carries today) the comms can meet the deck and its line in windows outside

@@ -257,7 +257,8 @@ test("the Shop pane's mastery panel: three ranks of two perk toggles, the chosen
   assert.deepEqual(toggles(1).map((b) => b.disabled), [true, true], 'rank 2 not reached');
   assert.match(ranks[1].querySelector('.mastery-rank-name').textContent, /At 30 mastery/);
   toggles(0)[1].click();
-  assert.deepEqual(chosen, [['wayfarer', 1, 'b']]);
+  toggles(0)[0].click();
+  assert.deepEqual(chosen, [['wayfarer', 1, 'b']], 'the one chosen already asks nothing');
   assert.ok(root.querySelector('.shop-band').querySelector('.mastery'), "the narrow window's band has it too");
 });
 
@@ -352,6 +353,8 @@ test("the Loadout tab has the flown side's ability slot: its pin, its owned abil
   assert.deepEqual(cards.map((c) => c.dataset.id), ['armoursurge', ''], "the Hegemony's owned one and Empty; not the Compact's");
   cards[0].click();
   assert.deepEqual(saved.at(-1).abilities, { compact: { id: 'arcburst', level: 1 }, hegemony: { id: 'armoursurge', level: 1 }, bloom: null });
+  root.querySelectorAll('.choice').find((c) => c.dataset.id === 'armoursurge').click();
+  assert.equal(saved.length, 1, 'fitted already: nothing asked');
 });
 
 // The War tab (the war design, §4): the one home for the war.
@@ -804,6 +807,25 @@ test("the Shop sells only: an owned ship's button opens the Loadout with the shi
   assert.equal(root.querySelector('.dock-tab[aria-selected="true"]').dataset.tab, 'loadout');
   assert.equal(side().querySelector('.dock-section').children[0].textContent, 'Your ship');
   assert.equal(document.activeElement, side().querySelectorAll('.choice').find((c) => c.dataset.id === 'gunship'));
+});
+
+test("a Shop button short of its price is refused as it is pressed, and keeps the focus; one at its most says nothing", () => {
+  const root = new FakeElement('aside'), asked = [];
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: ({ id }) => { asked.push(id); progress = { ...progress, credits: 0 }; dock.refresh(progress, loadouts); }, onRefused: () => asked.push('refused'), onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+  let progress = { ...startingProgress(1), credits: 1e6 };
+  const loadouts = mergeLoadouts(null, null, progress);
+  dock.open({ progress, loadouts, midRun: false, tab: 'shop' });
+  root.querySelectorAll('.shop-cat').find((c) => c.dataset.cat === 'upgrades').click();
+  const buy = () => root.querySelectorAll('.shop-row').map((r) => r.querySelector('.hcard-buy')).find((b) => b.dataset.key === 'track:hull');
+  buy().focus();
+  buy().click();
+  assert.equal(document.activeElement, buy(), 'the focus was dropped as the credits ran out');
+  buy().click();
+  assert.deepEqual(asked, ['hull', 'refused']);
+  progress = { ...progress, credits: 1e6, fleet: { ...progress.fleet, [progress.ship]: { ...progress.fleet[progress.ship], tracks: { ...progress.fleet[progress.ship].tracks, hull: 5 } } } };
+  dock.refresh(progress, loadouts);
+  buy().click();
+  assert.equal(asked.length, 2);
 });
 
 test("the side column keeps its scroll while what it lists is the same, and starts at its top for another", () => {

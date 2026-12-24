@@ -21,7 +21,7 @@ const LOUD_SPARE = 2, LOUD = 0.6;
 /** What each kind of moment turns down, to what share, for how long after it ends. The deeper wins when two overlap. */
 export const DUCKS = Object.freeze({
   warn: { music: 0.6, guns: 0.5, hits: 0.7, blasts: 0.75, after: 0.25 },  // a lock or a missile on you, a boss's tell, your shield down
-  alarm: { music: 0.35, guns: 0.35, hits: 0.5, blasts: 0.6, yours: 0.8, after: 0.5 }, // a boss inbound, a last stand
+  alarm: { music: 0.35, guns: 0.35, hits: 0.5, blasts: 0.6, yours: 0.8, after: 0.5 }, // a boss inbound, a last stand, a jump trap's hold
   hail: { music: 0.5, guns: 0.4, blasts: 0.6, after: 0.4 },               // a rival's hail, a call for help
   big: { music: 0.5, guns: 0.3, hits: 0.4, yours: 0.7, after: 0.6 },      // a capital arriving or breaking up
   light: { music: 0, guns: 0, hits: 0, blasts: 0, yours: 0, after: 0.35 }, // the white of your own jump

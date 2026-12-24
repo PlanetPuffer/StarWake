@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playHail } from '../src/audio/hail.js';
+import { KINDS } from '../src/audio/arrivals.js';
 import { createAudio } from '../src/audio/audio.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { SHEET, levelOf } from '../src/audio/sheet.js';
@@ -13,8 +14,8 @@ const at = (near, side = 0) => ({ near, side, level: 1, theirs: true });
 const METHODS = [
   'resume', 'suspend', 'blaster', 'foe', 'hit', 'hitYou', 'killed', 'explosion', 'boost', 'shieldDown', 'setEngine', 'setVolume', 'setHidden', 'sample', 'tell',
   'lockTick', 'lockTone', 'lockWarn', 'paint', 'seeker', 'penetrator', 'swarm', 'setCharge', 'beam', 'setCarbine', 'flak', 'mortar', 'pod', 'mineDrop', 'mineArm', 'emp',
-  'scatter', 'rail', 'massdriver', 'cloak', 'uncloak', 'repair', 'overdrive', 'droneLaunch', 'waveHorn', 'inbound', 'stand', 'gateChime', 'warp', 'heatRoar', 'pickup',
-  'broadside', 'broadsideHit', 'section', 'capitalBreaks', 'lost', 'refused',
+  'scatter', 'rail', 'massdriver', 'cloak', 'uncloak', 'repair', 'overdrive', 'droneLaunch', 'dropship', 'inbound', 'stand', 'snared', 'gateChime', 'arrival', 'departure', 'jumpIn', 'jumpOut', 'dropOut', 'setTunnel', 'heatRoar', 'pickup',
+  'broadside', 'broadsideHit', 'section', 'capitalBreaks', 'lost', 'refused', 'buy', 'fit', 'levelUp', 'shipBought', 'rankUp', 'order', 'mend', 'arm',
   'setMusic', 'setIntensity', 'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'hail',
 ];
 
@@ -64,11 +65,16 @@ function exercise(audio) {
     audio.breach(0, at(0.7));
     audio.breach(0, at(0));
     audio.breach(3, at(0.7));
-    audio.waveHorn();
+    audio.dropship();
     audio.gateChime();
-    audio.warp();
-    audio.arrival(undefined, false, at(0.5));
-    audio.arrival(2.5, true);
+    audio.jumpIn();
+    audio.setTunnel(true);
+    audio.setTunnel(false);
+    audio.jumpOut('leave');
+    audio.dropOut();
+    audio.arrival('small', 'rogue', at(0.5));
+    audio.arrival('capital', 'hegemony');
+    audio.departure('ship', at(0.5));
     audio.pickup('hull');
     audio.pickup('credits');
     audio.setMusic(3, 'nebula');
@@ -179,8 +185,10 @@ test('every weapon, hit, blast and passage has a sound of its own', () => {
     strongShieldHit: () => audio.hit('shield', 'strong'), weakHit: () => audio.hit('light', 'weak'), strongHullHit: () => audio.hit('light', 'strong'),
     sealedHullHit: () => audio.hit('armoured', 'sealed'), youShield: () => audio.hitYou(true), youHull: () => audio.hitYou(false), kill: () => audio.killed(false), bossSeal: () => audio.bossSeal(),
     broadside: () => audio.broadside(), shells: () => audio.broadsideHit(), section: () => audio.section(), capital: () => audio.capitalBreaks(), lost: () => audio.lost(), refused: () => audio.refused(),
-    inbound: () => audio.inbound('compact'), stand: () => audio.stand('compact'), tell: () => audio.tell(1),
-    warp: () => audio.warp(), heatRoar: () => audio.heatRoar(),
+    buy: () => audio.buy(), fit: () => audio.fit(), level2: () => audio.levelUp(2), level5: () => audio.levelUp(5), ship: () => audio.shipBought(), rank: () => audio.rankUp('compact'), order: () => audio.order(), mend: () => audio.mend(), arm: () => audio.arm(),
+    inbound: () => audio.inbound('compact'), stand: () => audio.stand('compact'), snared: () => audio.snared('compact'), tell: () => audio.tell(1),
+    jumpIn: () => audio.jumpIn(), jumpOut: () => audio.jumpOut('leave'), dropOut: () => audio.dropOut(), iron: () => audio.arrival('small', 'hegemony'), glass: () => audio.arrival('small', 'compact'),
+    flesh: () => audio.arrival('small', 'bloom'), ally: () => audio.arrival('ally', 'compact'), cap: () => audio.arrival('capital', 'hegemony'), away: () => audio.departure('ship'), heatRoar: () => audio.heatRoar(),
     flares: () => audio.flares(), breach: () => audio.breach(), lockWarn: () => audio.lockWarn(0),
     spores: () => audio.spores(), arcLeap: () => audio.arcLeap(), ricochet: () => audio.ricochet(),
     closeCall: () => audio.closeCall({ near: 1, side: 1, level: 1 }),
@@ -432,7 +440,7 @@ test('noise lasts as long as its sound, however long that is, and a big ship is 
 
 test('every sound has its number on the mix sheet, and the sheet has no other', () => {
   assert.deepEqual(Object.keys(SHEET).sort(), Object.keys(SOUNDS).sort());
-  const asked = { foe: ['energy', 'kinetic', 'explosive', 'acid'].map((k) => [k]), hit: [['shield'], ['light'], ['creature', 'strong'], ['light', 'weak'], ['light', 'sealed']], hitYou: [[true], [false]] };
+  const asked = { foe: ['energy', 'kinetic', 'explosive', 'acid'].map((k) => [k]), hit: [['shield'], ['light'], ['creature', 'strong'], ['light', 'weak'], ['light', 'sealed']], hitYou: [[true], [false]], levelUp: [[2], [3], [4], [5]], arrival: Object.keys(KINDS).map((k) => [k]), departure: [['ship'], ['capital']] };
   for (const name of Object.keys(SOUNDS)) for (const args of asked[name] ?? [[0], [1]]) assert.ok(levelOf(name, ...args) > 0, `${name} ${args}`);
 });
 
@@ -443,7 +451,7 @@ test('a held sound leads to the speaker only while it is heard, its fade heard o
   const heard = () => fake.nodes.filter((n) => n.began !== undefined && n.ends === undefined && leads(n)).length; // the held sources that lead out
   const engine = heard();
   assert.equal(engine, 2, 'the engine alone, of what is always there');
-  for (const [name, on, off] of [['setWind', 0.5, 0], ['setBurner', 1, 0], ['setCharge', 0.5, 0], ['setCarbine', 0.2, null], ['setSnare', 3, 0]]) {
+  for (const [name, on, off] of [['setWind', 0.5, 0], ['setBurner', 1, 0], ['setCharge', 0.5, 0], ['setCarbine', 0.2, null], ['setSnare', 3, 0], ['setTunnel', true, false]]) {
     audio[name](on);
     assert.ok(heard() > engine, `${name}: not heard`);
     audio[name](off);

@@ -291,3 +291,69 @@ owner of your own nova's `burst`, and 11 types the list had missed.
 
 **Not**: heard by anyone in flight; Safari, Firefox or Edge; headphones or speakers; the laptop's heat in a fight
 (`heat.mjs --sound`).
+
+## Built: PR 3, the dock and the bay
+
+`src/audio/dock.js`: take A, the nine sounds of §6 (`refused` was PR 2's) and which one a purchase or a run's gain asks for;
+`fight.js`: `snared`. The page plays the game's.
+
+**Rulings**
+- **A level is heard by the level reached**, 2 to 5, and a wingman's or a brood ship's as yours. An unlock, a slot, a consumable
+  or a seed is Buy.
+- **Fit** is a loadout, a ship chosen, a perk, or who flies with you; picking what is fitted already does nothing.
+- **A ship changed to in the bay** is a ship bought: the clamps let go and its engine wakes.
+- **A ship's mastery rank** has no row in §6. It sounds as a level on the run's summary, its third ringing on; a rank with
+  your side is heard in its place when both come. The summary shown again on opening the page is silent.
+- **What you cannot afford is refused aloud**, in the Shop, the Squadron page, the warp shop and the bay, by click or by key. A
+  disabled button hears no press, so those buttons are now marked `aria-disabled`: they look as they did and keep the focus.
+  In the bay and the warp shop, that holds for anything not to be had now, a full hull or a full kind too. In the Shop
+  and on the Squadron page, what is at its most or locked stays silent.
+- **One of your wing leaving or entering your capital's bay** is the order's sound, from where it is; several together are
+  one. Ships you order sound as you order them, not again as they lift off, and the fleet's own fighters docking stay
+  silent: they do it all battle.
+- **Your capital's repair done** is the bay's repair, as is its order.
+- **Silent**: calling a wingman home or telling them to stay out (the radio answers), landing and launching (§6 gives them none).
+- **The Snare has its own alarm.** Built after this design, it borrowed the boss inbound; §4 gives a warning one meaning, and
+  a trap is not a boss. Its three lines bite and pull taut to the notes they then hold on you, and its builder's
+  klaxon calls twice, pitched by side. It turns the rest down as that alarm does.
+
+**Measured**
+- Loudness (loudest 100 ms): refused, buy, fit, mend, arm and an order −29 to −25; levels 2 to 5, −27.5 to −25; a ship −22.6, a
+  rank −21.7; the Snare −18.9, under a boss inbound's −16 to −17.
+- `soundcheck --live`: a level bought with the sound off makes no context; with it on, the audio runs with no music, and
+  is asleep again within 3 s.
+- `--budget`: 1.3 yardsticks, as before. Nothing in `src/sim/` changed.
+
+**Not**: heard by anyone; Safari, Firefox or Edge; whether the bay's sounds carry over a fight.
+
+## Built: PR 4, arrivals and your jump
+
+`src/audio/arrivals.js`: take A of §5, your jump in its parts, which of a frame's ships are heard (`comingIn`) and when each part
+of the jump is (`createJumpEar`). `src/render/jumpbeats.js`: the jump's timings, for the picture and the sound both. The page
+plays the game's.
+
+**Rulings**
+- **All that comes in at once is one sound** for theirs and one for yours, the biggest ship's, from where it is. A boss or a
+  capital is heard alone, and small ships within a second of other small ones share their sound. The wave's horn is gone; only a dropship coming down keeps its falling notes.
+- **Heard from afar at 65%, not 30%.** A wave comes in some 500 off, where 30% was lost; a boss and a capital stay at full.
+- **What did not jump in is not announced**: a ship hatched, woken from a wreck, or lying hidden or disguised.
+- **A ship leaving is turned round from the page's**: the snap, then the air drawn after it. The sim says it has gone as it
+  goes, so the page's half second of gathering would come after the ship. Your wing's, a freighter you brought through, a rescued pilot,
+  a courier and a beaten fleet's ships are heard; those that go within 0.4 s of each other are one.
+- **What only flies off stays silent**: ships called by an ability letting go, a wing turning for home, a dart pack's
+  end, and a fleet's fighters docking. `shoalRun` (§7) is a shoal turning in to attack, not leaving: silent, with its reason.
+- **Your jump is sounded part by part as it is drawn**, so a sector slow to make keeps the two together. The tunnel's hum is
+  held until the light takes it, your engine shut out with the sector. Less motion is no less sound. A fleet battle opens on your own
+  capital's arrival in place of your drop out; a jump trap's tear is as it was, bending down a hum of its own.
+- **A breach's chain is heard now.** No gap dropped it: all its pings played, 13 dB under the hit they start from. They are
+  9.5 dB louder, and when there are too many hits at once the faintest give way to them.
+- **A capital's groan** (§5) is its landing ringing on: 2 s of iron, glass or flesh, as on the page.
+
+**Measured**
+- Loudness (loudest 100 ms), from where they come in: small −26.5, an ally −24.6, an elite −21.7, a boss −16.5, a capital −13.7 (right
+  beside you, the first three 3.7 dB more); leaving, beside you, −25 and −14.6. Your
+  jump: in −17.4, the tunnel −26, quickening −20, out −16.8.
+- `--budget`: 1.3 yardsticks, as before; no more than 6 ships' sounds at once however many come. Nothing in `src/sim/` changed.
+
+**Not**: heard by anyone; Safari, Firefox or Edge. On a machine under 30 frames a second the picture of the jump slows and its
+sound does not, so the silence comes a moment before the white.

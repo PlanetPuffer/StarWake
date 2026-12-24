@@ -1449,6 +1449,24 @@ The pictures were compared with the build before by machine and are the same; ho
 - [ ] Tab+X, then turn about quickly in the thick of the battle: no ship, flame, beacon or wreck piece appears late or goes missing at the edge of the view.
 - [ ] On a quiet machine, `npm run heat -- --scenes space,fullbattle --html before=...,after=...`: the watts and the main thread's time, before and after.
 
+## The dock and the bay sounds (sound-three)
+
+- [ ] Buying several things in a row: still pleasant at the tenth?
+- [ ] Levels 2 to 5: does each sound like more than the one before?
+- [ ] Two dull knocks when you are short of credits: clear, without scolding?
+- [ ] In the bay with the fight going on: are the repair, the rearming and an order heard?
+- [ ] A rank gained at the end of a run: your side's tune, and a good length?
+- [ ] The Snare: do the lines biting and the klaxon say "caught", and not "a boss is coming"?
+
+## Ships arriving and leaving, and your jump (sound-four)
+
+- [ ] The gate, the tunnel, a card, the next sector: one movement now? Is the hum pleasant while you read the map?
+- [ ] The moment of silence in the white: a breath, or a dropout?
+- [ ] Waves arriving: told from each other by size and by side, and heard from where they come?
+- [ ] A squadmate's two rising notes: a friend, at once?
+- [ ] Your wing jumping away, and a beaten fleet: heard, and not too much?
+- [ ] A penetration missile's chain: the pings heard in a busy fight, and not tiring?
+
 ## The dead ship, step 1 (dead-ship-one)
 
 Tab+D in flight puts one in this sector. A plain grey picture for now; not flown by a person.

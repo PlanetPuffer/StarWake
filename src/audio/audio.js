@@ -1,6 +1,6 @@
 // The game's sound, all of it synthesized with Web Audio: the music (planned in music.js), the held sounds (the engine, the
-// wind, a burner's fire, the lance's charge, the beam carbine) and every sound made once and let go (sounds.js), played
-// through the mix (mix.js).
+// wind, a burner's fire, the lance's charge, the beam carbine, the warp tunnel) and every sound made once and let go
+// (sounds.js), played through the mix (mix.js).
 //
 // createAudio owns whether any of it exists, and whether it is awake. While the sound is off there is no AudioContext at
 // all (so a silent tab is no source in the system's volume mixer), and every sound is a no-op. Turning it on builds the
@@ -9,10 +9,12 @@
 // music's timer stopped: nothing runs. Without an AudioContext (or if it refuses to start) the sound stays silent behind
 // the same interface, so the game never has to check.
 
+import { TUNNEL } from './arrivals.js';
+import { LINES } from './fight.js';
 import { createKit } from './kit.js';
 import { createMix } from './mix.js';
 import { STEPS, STEP_DUR, createScheduler, layerGains, notesAt, planMusic } from './music.js';
-import { BAND, BEAM_CARBINE, HELD, at, levelOf } from './sheet.js';
+import { BAND, BEAM_CARBINE, HELD, JUMP, at, levelOf } from './sheet.js';
 import { SOUNDS } from './sounds.js';
 import { gainsOf, silent } from './volume.js';
 
@@ -24,7 +26,7 @@ const TRY_GAP = 0.15;           // s between two sounds of a slider being dragge
 const FADED = 8;                // a fade's time constants to nothing
 const NOOP = () => {};
 /** The sounds told what to do every frame, rather than made once. */
-const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setCharge', 'setCarbine', 'setSnare', 'setIntensity'];
+const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'setIntensity'];
 
 /**
  * The game's sound. `volume` is the player's setting (volume.js; off by default); `resume()` and `suspend()` say whether
@@ -346,8 +348,8 @@ function buildSound(ctx, every) {
   beamLow.start();
   let lit = false; // whether the carbine's beam is up
 
-  // The Snare's lines on you: a taut note each, close enough to beat against one another (see setSnare).
-  const lines = [220, 277.2, 331].map((freq) => {
+  // The Snare's lines on you: a taut note each (see setSnare).
+  const lines = LINES.map((freq) => {
     const osc = ctx.createOscillator(), gain = ctx.createGain();
     osc.type = 'triangle';
     osc.frequency.value = freq;
@@ -355,6 +357,25 @@ function buildSound(ctx, every) {
     osc.start();
     return heldBy(gain);
   });
+
+  // The tunnel of your own jump: its notes over a low air (see setTunnel).
+  const tunnelGain = ctx.createGain(), tunnelAir = ctx.createBiquadFilter(), tunnelNoise = ctx.createBufferSource(), tunnelWind = ctx.createGain();
+  for (const freq of TUNNEL.notes) {
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.value = TUNNEL.note;
+    osc.connect(gain).connect(tunnelGain);
+    osc.start();
+  }
+  tunnelAir.type = 'lowpass';
+  tunnelAir.frequency.value = TUNNEL.dull;
+  tunnelNoise.buffer = kit.brown;
+  tunnelNoise.loop = true;
+  tunnelWind.gain.value = TUNNEL.air;
+  tunnelNoise.connect(tunnelAir).connect(tunnelWind).connect(tunnelGain);
+  tunnelNoise.start();
+  const tunnel = heldBy(tunnelGain);
 
   const engine = { gain: follow(engGain.gain), dull: follow(engFilter.frequency), note: follow(engTone.frequency) };
   const wind = { gain: heldBy(windGain), pitch: follow(windFilter.frequency) };
@@ -389,7 +410,7 @@ function buildSound(ctx, every) {
       if (t - last[name] < apart) return;
       const bus = recipe.bus === 'yours' && place?.theirs ? 'guns' : recipe.bus, dur = lasts(recipe, a, b);
       const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? dur } : null;
-      const out = mix.open(bus, t, dur, { near: place?.near, side: place?.side, level: levelOf(name, a, b) * (place?.level ?? 1), sure: duck !== null || Boolean(recipe.sure) });
+      const out = mix.open(bus, t, dur, { near: place?.near, side: place?.side, level: levelOf(name, a, b) * (place?.level ?? 1), sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)) });
       if (!out) return;
       last[name] = t;
       if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold);
@@ -417,6 +438,8 @@ function buildSound(ctx, every) {
     },
     /** The Snare's lines held on you, a taut hum for each of `whole` not yet cut (0: none). */
     setSnare(whole) { lines.forEach((line, i) => line(i < whole ? 0.012 : 0, 0.08)); },
+    /** The tunnel of your own jump, while you are in it: it swells as it closes round you and stops behind the light. */
+    setTunnel(on) { tunnel(on ? JUMP / HELD : 0, on ? 0.2 : 0.05); },
     /** The beam carbine's hum: `warmth` 0 (just opened) to 1 (warm) while its beam is up, `x` its level; null lets it fall away. */
     setCarbine(warmth, x = 0) {
       const on = warmth !== null;

@@ -68,14 +68,14 @@ function icon(kind, parent, cls = 'route-icon') {
  * the warp shop's strip (`shop`, see warpshop.js warpShop); `setShop(shop)` shows the strip as it stands after a
  * purchase; `update(dt)` each frame while it shows; `choose(i)` picks card `i` (a number key, see frontmapmodel.js
  * routeKey), which calls `onChoose(card)` once the cards can be chosen; a click on an offer calls `onBuy(id)` then
- * too; `hide()` takes it down.
+ * too, or `onRefused()` where it can't be bought; `hide()` takes it down.
  */
-export function createRouteScreen(root, { onChoose, onBuy }) {
+export function createRouteScreen(root, { onChoose, onBuy, onRefused }) {
   let state = null;
   let wallet = null; // the strip's wallet line
   let offers = [];   // the strip's offer buttons, each { id, button, price, held, refusal }
   // An offer that can't be bought is aria-disabled, not disabled: a disabled button drops the keyboard focus, so a
-  // Tab-and-Enter buyer whose purchase filled a kind would have to Tab back in. Its click buys nothing.
+  // Tab-and-Enter buyer whose purchase filled a kind would have to Tab back in. Its click is refused aloud.
   const refused = (button) => button.getAttribute('aria-disabled') === 'true';
 
   function choose(i) {
@@ -107,7 +107,9 @@ export function createRouteScreen(root, { onChoose, onBuy }) {
       const held = el('span', 'route-offer-held', button);
       const refusal = el('span', 'route-offer-refusal', button);
       button.addEventListener('click', () => {
-        if (state?.open() && !refused(button)) onBuy(offer.id);
+        if (!state?.open()) return;
+        if (refused(button)) onRefused();
+        else onBuy(offer.id);
       });
       // A held Enter repeats, and each repeat would click (buy) again: one press buys one.
       button.addEventListener('keydown', (e) => {
