@@ -25,12 +25,12 @@ export const SWARM = { // not frozen: fights.mjs tries other numbers
   bare: 0.25,                              // with this share of its drones left or less, it is lit for good
   regroup: 3,                              // after a command drone falls, the rest are loose so long
   top: 175, accel: 330, pull: 3.2,
-  wall: { hold: 6.4, off: 175, gap: 12.5, near: 110, close: 9, slide: 34, every: 2.7, tell: 1, patch: 62, bolt: { speed: 135, damage: 13, radius: 3.8, life: 3.6 } },
-  guns: { hold: 7.5, radius: 120, spin: 0.26, sweep: 2.6, shots: 18, tell: 0.5, bolt: { speed: 230, damage: 4, radius: 0.8, life: 1.8 } },
-  run: { hold: 7.2, gap: 1.7, speed: 165, off: 42, missiles: 3, missile: { speed: 95, turnRate: 1.2, life: 6, damage: 13 } },
-  spear: { hold: 4.6, off: 240, tell: 1.3, speed: 235, turn: 0.24, damage: 34, long: 165, wide: 32 },
-  cage: { hold: 6.2, from: 135, to: 44, follow: 58, every: 0.22, damage: 30, bolt: { speed: 170, damage: 3, radius: 0.8, life: 1.6 } },
-  defend: { hold: 5.5, inner: 20, outer: 32, at: 0.5, every: 0.75, bolt: { speed: 210, damage: 3, radius: 0.8, life: 2 } },
+  wall: { hold: 6.4, off: 175, gap: 12.5, near: 110, close: 9, slide: 34, every: 2.7, first: 0.3, tell: 1, patch: 62, bolt: { speed: 135, damage: 18, radius: 3.8, life: 3.6 } },
+  guns: { hold: 7.5, radius: 120, spin: 0.26, sweep: 2.6, shots: 18, tell: 0.5, bolt: { speed: 230, damage: 6, radius: 0.8, life: 1.8 } },
+  run: { hold: 11, gap: 1.7, speed: 165, off: 42, missiles: 3, missile: { speed: 95, turnRate: 1.2, life: 6, damage: 20 } },
+  spear: { hold: 4.6, off: 240, tell: 1.3, speed: 235, turn: 0.24, damage: 48, long: 165, wide: 32 },
+  cage: { hold: 6.2, from: 135, to: 44, follow: 58, every: 0.22, tell: 0.5, damage: 45, bolt: { speed: 170, damage: 4, radius: 0.8, life: 1.6 } },
+  defend: { hold: 5.5, inner: 20, outer: 32, at: 0.5, every: 0.75, tell: 0.5, bolt: { speed: 210, damage: 5, radius: 0.8, life: 2 } },
   bump: { damage: 5, every: 0.12 },        // a drone you fly into dies, and hurts you
 };
 
@@ -74,7 +74,7 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
   const at = new Vector3(), way = new Vector3(0, 0, 1), right = new Vector3(1, 0, 0), up = new Vector3(0, 1, 0), drift = new Vector3();
   const swarm = {
     N, px, py, pz, ox, oy, oz, vx, vy, vz, state, wing, tell, orders: order_, thrown, hp, wait,
-    shape: 'arrive', act: 'form', t: 0, over: 0, time: 0, alive: N, commands: [], at, way, right, up, facing: true, killed: 0, shots: 0, dodged: 0, hits: 0,
+    shape: 'arrive', act: 'form', t: 0, over: 0, time: 0, alive: N, commands: [], at, way, right, up, killed: 0, shots: 0, hits: 0,
     log: [], done: false, defended: null, bound: new Vector3(), reach: 0,
   };
   let last = null, used = { wall: 0, guns: 0, run: 0, spear: 0, cage: 0 }, next = 0, beat = 0, phase = 0, bumped = 0, struck = false, rocksT = 0;
@@ -158,6 +158,7 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
     swarm.over = shape === 'defend' ? 0.9 + 0.25 * clumsy() : S.form[clumsy()];
     swarm.defended = guard;
     beat = 0;
+    due.length = 0;
     phase = 0;
     struck = false;
     deal(shape === 'defend' ? 0.35 : 1 + 0.25 * clumsy());
@@ -255,7 +256,7 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
       }
       case 'cage': {
         const R = cageRadius(), M = m * K, n = (j < 0 ? m * 0.5 : j) + k * m, z = 1 - (2 * (n + 0.5)) / M, r = Math.sqrt(1 - z * z), a = Math.acos(z) * Math.sqrt(M * Math.PI) + swarm.time * 0.22, q = j < 0 ? R + 13 : R;
-        return out.copy(at).addScaledVector(ALT, Math.cos(a) * r * q).addScaledVector(UP, z * q).addScaledVector(way.set(0, 0, 1), Math.sin(a) * r * q);
+        return out.copy(at).addScaledVector(ALT, Math.cos(a) * r * q).addScaledVector(UP, z * q).add(_a.set(0, 0, Math.sin(a) * r * q));
       }
       case 'defend': {
         const g = swarm.defended, c = g.pos;
@@ -284,6 +285,20 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
       swarm.shots++;
       tell[i] = 1;
       onEvent({ type: 'shot', i });
+    }
+  }
+  const due = []; // shots to come: a gun lights, and `tell` later it fires, if it still stands in its place
+  /** One drone still in its place, at random, lights its gun and will fire `bolt` at you. */
+  function warn({ tell: wait, bolt }) {
+    const i = Math.floor(rng.next() * N);
+    if (state[i] === 1 && thrown[i] <= 0) due.push({ i, at: swarm.time + wait, wait, bolt });
+  }
+  function fireDue() {
+    for (let k = due.length - 1; k >= 0; k--) {
+      const d = due[k], ready = state[d.i] === 1 && thrown[d.i] <= 0;
+      if (ready && swarm.time < d.at) { tell[d.i] = Math.max(tell[d.i], 1 - (d.at - swarm.time) / d.wait); continue; }
+      if (ready) shoot(d.i, leadOn(d.i, d.bolt), d.bolt);
+      due.splice(k, 1);
     }
   }
   const leadOn = (i, bolt) => {
@@ -328,7 +343,7 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
       _a.copy(player.flight.position).sub(at);
       drift.copy(_a).multiplyScalar(1.6).clampLength(0, 100);
       beat += dt;
-      const each = Math.max(1, Math.round(swarm.alive / G.shots)), run = (beat % G.sweep) / G.sweep, was = ((beat - dt) % G.sweep + G.sweep) % G.sweep / G.sweep;
+      const each = Math.max(1, Math.round(N / G.shots)), run = (beat % G.sweep) / G.sweep, was = ((beat - dt) % G.sweep + G.sweep) % G.sweep / G.sweep;
       living().forEach((c) => { // a light runs round each ring; the drones it passes fire
         const list = slotOf[c.w], m = list.length;
         for (let n = 0; n < m; n++) {
@@ -354,7 +369,7 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
         if (tail < p.length + 120) left = true;
         const each = (m / 3) / R.missiles;
         while (p.dropped < R.missiles && s - p.dropped * each * 10.5 > p.length - 190) { // every so many drones, one lets a missile go
-          const j = Math.min(m - 1, Math.floor(p.dropped * each) * 3), i = slotOf[p.w].findIndex((x, n) => n >= j && state[x] === 1);
+          const j = Math.min(m - 1, Math.floor(p.dropped * each) * 3), i = slotOf[p.w].findIndex((x, n) => n >= j && state[x] === 1 && thrown[x] <= 0);
           p.dropped++;
           if (i < 0) continue;
           const d = slotOf[p.w][i];
@@ -402,8 +417,7 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
       beat += dt;
       if (beat > C.every && swarm.t < C.hold - 1) {
         beat = 0;
-        const i = Math.floor(rng.next() * N);
-        if (state[i] === 1) shoot(i, leadOn(i, C.bolt), C.bolt);
+        warn(C);
       }
       const shut = clamp((swarm.t - (C.hold - 2)) / 1.6, 0, 1);
       if (shut > 0) for (let i = 0; i < N; i++) if (state[i] === 1) tell[i] = Math.max(tell[i], shut);
@@ -417,8 +431,7 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
       beat += dt;
       if (beat > D.every) {
         beat = 0;
-        const i = Math.floor(rng.next() * N);
-        if (state[i] === 1) shoot(i, leadOn(i, D.bolt), D.bolt);
+        warn(D);
       }
       return !g.ship.alive;
     },
@@ -573,7 +586,8 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
         const stats = player.secondaries.find((s) => s.id === e.kind)?.stats;
         const n = blast(e.pos, e.radius, stats?.damage ?? 30);
         onEvent({ type: 'boom', x: e.pos.x, y: e.pos.y, z: e.pos.z, n, radius: e.radius });
-      } else if (e.type === 'emp' && e.owner !== 'enemy') {
+      } else if (e.type === 'burst' && e.kind === 'nova' && e.owner === 'player') blast(e.pos, e.radius, player.shield.novaDamage);
+      else if (e.type === 'emp' && e.owner !== 'enemy') {
         near(e.pos.x, e.pos.y, e.pos.z, e.radius, (i) => { if (Math.hypot(px[i] - e.pos.x, py[i] - e.pos.y, pz[i] - e.pos.z) < e.radius) thrown[i] = Math.max(thrown[i], 3); });
       }
     }
@@ -632,13 +646,15 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
           face(at, f.position);
         } else if (swarm.shape === 'spear') face(at, f.position);
         else if (swarm.shape === 'defend') at.copy(swarm.defended.pos);
-        if (swarm.t >= swarm.over) { swarm.act = 'hold'; swarm.t = 0; beat = 0; onEvent({ type: 'formed', shape: swarm.shape }); }
+        if (swarm.t >= swarm.over) { swarm.act = 'hold'; swarm.t = 0; beat = swarm.shape === 'wall' ? S.wall.every - S.wall.tell - S.wall.first : 0; onEvent({ type: 'formed', shape: swarm.shape }); }
       } else {
-        const ended = HOLD[swarm.shape](dt), hold = swarm.shape === 'run' ? 11 : S[swarm.shape].hold;
+        const ended = HOLD[swarm.shape](dt), hold = S[swarm.shape].hold;
         at.addScaledVector(drift, dt);
         if (ended || swarm.t >= hold) begin(choose());
       }
     }
+    if (swarm.done) due.length = 0;
+    fireDue();
     // the command drones: lit or dark, hurt or guarded
     const K = Math.max(1, live.length);
     live.forEach((c, k) => {
@@ -743,10 +759,10 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
       if (d < front && d > front - 40) order_[i] = 1;
     }
     // one you fly into
-    if (player.alive && (bumped -= dt) <= 0) {
+    if (player.alive && !swarm.done && (bumped -= dt) <= 0) {
       const p = f.position;
       let i = -1;
-      near(p.x, p.y, p.z, 7, (k) => { if (state[k] && (px[k] - p.x) ** 2 + (py[k] - p.y) ** 2 + (pz[k] - p.z) ** 2 < 36) i = k; });
+      near(p.x, p.y, p.z, 7, (k) => { if (state[k] === 1 && (px[k] - p.x) ** 2 + (py[k] - p.y) ** 2 + (pz[k] - p.z) ** 2 < 36) i = k; });
       if (i >= 0) { bumped = S.bump.every; kill(i, 0, -1); strike(S.bump.damage, _b.set(0, 0, -1).applyQuaternion(f.quaternion), 'bump'); }
     }
   };

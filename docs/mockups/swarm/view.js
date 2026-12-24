@@ -25,7 +25,7 @@ function steel(instanced, root = instanced ? 1.2 : 3.4) {
         float power = vLight.w;
         if (vGlow > 2.5) totalEmissiveRadiance += uPale * (0.1 + 1.9 * vLight.y) * power;
         else if (vGlow > 1.5) totalEmissiveRadiance += uFire * (0.35 + 0.75 * vLight.z) * power;
-        else if (vGlow > 0.5) totalEmissiveRadiance += (uRed * (0.7 + 1.9 * vLight.x) + uPale * 1.7 * vLight.y) * power;
+        else if (vGlow > 0.5) totalEmissiveRadiance += (uRed * (0.06 + 2.6 * vLight.x) + uPale * 1.7 * vLight.y) * power;
         else totalEmissiveRadiance += diffuseColor.rgb * (uPale * 0.4 * vLight.y + uRed * 0.08 * vLight.x) * power;`);
   };
   m.customProgramCacheKey = () => `swarm ${instanced} ${root}`;

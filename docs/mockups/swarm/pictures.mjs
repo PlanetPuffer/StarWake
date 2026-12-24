@@ -26,12 +26,12 @@ const SHEETS = {
   ],
   '3-wall': [
     { o: { order: ['wall'], sector: 8 }, at: 1.3, label: 'WALL: forming, command drones lit' },
-    { o: { order: ['wall'], sector: 8 }, at: 4.85, label: 'The part that lights will fire' },
-    { o: { order: ['wall'], sector: 8 }, at: 5.75, label: 'It fires, flat, all together' },
+    { o: { order: ['wall'], sector: 8 }, at: 3.42, label: 'The part that lights will fire' },
+    { o: { order: ['wall'], sector: 8 }, at: 4.3, label: 'It fires, flat, all together' },
   ],
   '4-hole': [
-    { o: { order: ['wall'], hands: 'lance', sector: 8 }, at: 4.6, label: 'A hole torn: no guns there now' },
-    { o: { order: ['wall'], hands: 'flak', sector: 8 }, at: 3.75, label: 'A flak shell in the middle of it' },
+    { o: { order: ['wall'], hands: 'flak', cam: 'shoulder', sector: 8 }, at: 3.75, label: 'You tear it: a flak shell in the wall' },
+    { o: { order: ['wall'], hands: 'flak', cam: 'shoulder', sector: 8 }, at: 6.05, label: 'A hole stays a hole: no guns there' },
   ],
   '5-guns': [
     { o: { order: ['guns'], hands: 'cruise', cam: 'wide', sector: 8 }, at: 4.4, label: 'GUNS: rings round you, firing in turn' },
@@ -42,16 +42,16 @@ const SHEETS = {
     { o: { order: ['run'], sector: 8 }, at: 4.1, label: 'The first dives, drops, pulls away' },
   ],
   '7-spear': [
-    { o: { order: ['spear'], sector: 8 }, at: 4.3, label: 'SPEAR: it lights, then charges you' },
+    { o: { order: ['spear'], sector: 8 }, at: 4.42, label: 'SPEAR: four vanes, straight at you' },
     { o: { order: ['spear'], sector: 8, cam: 'flank' }, at: 4.5, label: 'From the side: go sideways, not back' },
   ],
   '8-cage': [
-    { o: { order: ['cage'], hands: 'still', sector: 8 }, at: 7.75, label: 'CAGE: shutting round you' },
+    { o: { order: ['cage'], hands: 'still', sector: 8 }, at: 7.62, label: 'CAGE: shutting round you' },
     { o: { order: ['cage'], hands: 'still', cam: 'cage', sector: 8 }, at: 7.6, label: 'The same from outside' },
   ],
   '9-defend': [
-    { o: { order: ['wall'], sector: 8, guard: true }, defend: 4, at: 4.75, label: 'DEFEND: the rest rush back' },
-    { o: { order: ['wall'], sector: 8, guard: true }, defend: 4, at: 7, label: 'A shield round the one you hit' },
+    { o: { order: ['wall'], sector: 8, guard: true }, defend: 3.2, at: 3.95, label: 'DEFEND: the rest rush back' },
+    { o: { order: ['wall'], sector: 8, guard: true }, defend: 3.2, at: 6.2, label: 'A shield round the one you hit' },
   ],
   '10-last-moments': [
     { o: { order: ['wall'], hands: 'finish', last: true, sector: 12 }, at: 6.6, label: 'The last one, in the open' },
@@ -62,12 +62,12 @@ const SHEETS = {
 /** The film: clips that each begin before a change, so the change is seen. `from` seconds in, `for` so long. */
 const CLIPS = [
   { o: { order: ['wall'], hands: 'watch', launch: true, sector: 8 }, from: 0.05, for: 2, say: 'The launch' },
-  { o: { order: ['wall'], hands: 'lance', sector: 8 }, from: 1.0, for: 4.5, say: 'Wall' },
+  { o: { order: ['wall'], hands: 'flak', cam: 'shoulder', sector: 8 }, from: 1.7, for: 4.5, say: 'Wall' },
   { o: { order: ['wall', 'guns'], hands: 'cruise', cam: 'wide', sector: 8 }, from: 8.7, for: 3.5, say: 'Guns' },
   { o: { order: ['run'], sector: 8 }, from: 1.2, for: 3.7, say: 'Bombing run' },
   { o: { order: ['spear'], sector: 8, cam: 'flank' }, from: 1.9, for: 3.2, say: 'Spear' },
   { o: { order: ['cage'], hands: 'still', sector: 8 }, from: 4.6, for: 3.2, say: 'Cage' },
-  { o: { order: ['wall'], sector: 8, guard: true }, defend: 4, from: 3.7, for: 2.2, say: 'Defend' },
+  { o: { order: ['wall'], sector: 8, guard: true }, defend: 3.2, from: 2.9, for: 2.2, say: 'Defend' },
   { o: { order: ['wall'], hands: 'finish', last: true, sector: 12 }, from: 6.9, for: 2.5, say: 'The end of it' },
 ];
 const RATE = 30;

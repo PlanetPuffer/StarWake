@@ -13,8 +13,8 @@ command drones." And of bosses at large: "I like the carrier and dreadnoughts ..
 
 1. **Which drone: A, the dart, or B, the cross?** (`1-two-shapes.jpg`) **My pick: B.** Four engine pods on four arms round a gun
    read as a machine from any side and at any size. A is a small jet: far off it could be any fighter.
-2. **How long should the fight be?** **My pick: 35 to 60 seconds** for a fully upgraded ship, your rule for every boss today. That
-   already shows four of its five attacks. If you want it as long as the bigger Carrier and Dreadnought, 60 to 100 seconds works
+2. **How long should the fight be?** **My pick: 34 to 59 seconds** for a fully upgraded ship, inside your 30 to 60 for every boss.
+   That already shows four of its five attacks. If you want it as long as the bigger Carrier and Dreadnought, 60 to 100 seconds works
    for a good ship, but at sector 12 a ship with no upgrades then needs over four minutes.
 3. **Should the ship that launches them stay to be fought?** **My pick: no.** It jumps in, drops them and leaves in about six
    seconds. The Carrier is already the warship that sends fighters; here the drones are the boss.
@@ -45,10 +45,10 @@ is over.
 | Armour | None | Armoured, as a boss's hull |
 | Speed | To 175; 300 in the spear | 125; 48 once it stands bare |
 
-*(Ruling)* **Colour**: cool grey steel, one ochre band. Engines are small and pale. A gun glows dull orange only while it is about to
-fire. The lantern is white. No other lights.
+*(Ruling)* **Colour**: grey steel, one ochre band; under the belt's yellow sun it looks tan, as every grey hull there does. Engines are small and pale. A gun is all but dark, and glows orange
+only when it is about to fire. The lantern is white. No other lights.
 
-**A lone drone is nothing.** One pulse hit or two breaks it. It has no lock, no name over it and no place in the kill count: the kill
+**A lone drone is nothing**: a pulse hit or two breaks it. It has no lock, no name over it and no place in the kill count: the kill
 count, combo and dust see three command drones, not hundreds of ships *(Ruling)*.
 
 # 3. Shooting the mass
@@ -58,34 +58,34 @@ The risk is that shooting small drones feels like hitting nothing. So a hit neve
 - **Tear.** What a killed drone did not need goes on to the next within 24 units, four fifths of it, up to nine drones. A strong shot
   tears a ragged hole; a weak one takes a drone.
 - **Chain.** A dying drone's power cell goes up on that next one, for half a drone's hull.
-- **Shove.** Every hit throws the drones within 22 off their places for about a second. Out of place they do not fire.
+- **Shove.** Every hit throws the drones within 22 off their places for about a second. Out of place, no drone fires or drops a missile.
 - **Wreck.** Arms, pods and bodies come off and tumble on. A hurt drone falls out of line trailing sparks.
 - **The hole stays.** Drones do not close it up. They fill it only when the whole shape changes, and then the shape is smaller.
 
-What it buys you: a hole in the wall is a hole in its fire; a thin ring shoots less; and a command drone whose wing is down to a
+What it buys you: a hole in the wall is a hole in its fire; a ring with half its drones shoots half as much; and a command drone whose wing is down to a
 quarter is lit for good and slows.
 
-**What each weapon does to it.** Drones down in six seconds of fire into the wall, fully upgraded, sector 5, one seed, taken before
-the last change to the numbers:
+**What each weapon does to it.** Drones down in six seconds of fire into the wall, fully upgraded, sector 5, the middle of three seeds:
 
 | Weapon | Down | How it works on the mass |
 |---|---|---|
-| Rail | 83 | A straight tunnel; the best at a hole |
-| Ricochet | 65 | Leaps from drone to drone |
-| Beam | 50 | Draw it along a rank and cut the rank |
+| Rail | 77 | A straight tunnel; the best at a hole |
+| Ricochet | 66 | Leaps from drone to drone |
 | Mass driver | 48 | One big ragged hole a shot |
-| Scatter | 38 | Wide and shallow, best close, in a cage |
-| Arc | 34 | Jumps between neighbours |
-| Needle | 30 | One after another, quick |
-| Pulse | 26 | One or two a shot, always something |
-| Acid | 25 | Slow on drones, good on a command drone |
+| Beam | 47 | Draw it along a rank and cut the rank |
+| Scatter | 43 | Wide and shallow, best close, in a cage |
+| Arc | 38 | Jumps between neighbours |
+| Acid | 25 | Slow on drones, good on a command drone; its burn does not spread through them |
+| Pulse | 24 | One or two a shot, always something |
+| Needle | 23 | One after another, quick |
 
 | Other | How it works |
 |---|---|
 | **Flak, mines, missiles' blasts** | Break the 22 nearest in the blast and throw the rest. The cap keeps one shell from ending the show |
 | **The Lance** | Everything along the beam: a clean tunnel right through |
 | **Homing missiles** | Lock a lit command drone as any enemy. Loosed with no lock, they turn for the drones ahead of them |
-| **The swarm pod** | Spreads over the drones by itself; the command drone you have marked takes a share |
+| **The swarm pod** | Must be taught *(Ruling, not in the prototype)*: today its paint takes ships only, and with nothing painted it does not fire. Its paint also takes the drones nearest your nose, one dart each |
+| **The nova shield** | As a blast: breaks the 22 nearest, throws the rest |
 | **EMP** | Every drone in it is loose for 3 s: no fire, no shape |
 | **Ramming** | Kills the drone, costs you 5 |
 
@@ -113,18 +113,26 @@ is with three command drones.
 
 | Shape | How it forms and how long | What it does | How you see it coming | Your answer |
 |---|---|---|---|---|
-| **Wall** | A sheet two deep, 175 ahead of you, across your way. Forms in 2.2 s, holds 6.4 s | Closes to 110, then keeps off. Every 2.7 s all the guns facing you, within 62 of your line, fire at once, straight ahead: 13 a bolt | Those guns light for 1 s first | Tear a hole and stand in front of it, or fly through. Behind it, the wall is done |
-| **Guns** | A ring round you for each command drone, 120 to 148 out. 2.2 s, holds 7.5 s | A light runs round each ring; the drones it passes fire at where you will be: 4 a bolt, about 7 a second in all | The light arrives half a second before the shot | Keep turning and boosting; break one ring and fly out that side |
-| **Bombing run** | Three loops, 250 off. 2.2 s, then a dive every 1.7 s, at most 11 s | Each stream passes 42 off you and drops three homing missiles: 13 each | It circles first, then the whole stream straightens | Cross its line; shoot the missiles or drop flares; hit the stream as it passes |
-| **Spear** | Four flat vanes behind one point, 240 off. 2.2 s | Charges at 235, bending after you no faster than 14 degrees a second: 34 once if it meets you | Draws back and all of it lights, 1.3 s | Boost sideways. Its flank is open as it goes by |
-| **Cage** | A ball round you, 135 out. 2.2 s | Closes to 44 over 5.4 s, firing in: 3 a bolt. Shut, 30 once | You see it shrink, and in the last 2 s every gun lights | Pick a side, shoot a door and boost through |
-| **Defend** | Two shells round the hurt one, 20 and 32 off. **0.9 s**, holds 5.5 s | Backs away with it. A shot every 0.75 s: 3 each | The rush itself, engines bright, from everywhere | Break the shells and be on it when its seal ends, or take the rest to mend |
+| **Wall** | A sheet two deep, about 175 ahead of you, across your way. Forms in 2.2 s, holds 6.4 s | Closes to 110, then keeps off. First after 1.3 s, then every 2.7 s, the guns within 62 of your line fire at once, straight ahead: 18 a bolt | Those guns light for 1 s first; the rest stay dark | Get in front of a hole you tore, out of the lit part, or through it. Once you are behind it, the wall is done |
+| **Guns** | A ring round you for each command drone, 120 to 148 out. 2.2 s, holds 7.5 s | A light runs round each ring; the drones it passes fire at where you will be: 6 a bolt, about 7 a second in all with every drone there | The light arrives half a second before the shot | Keep turning and boosting, and thin the rings: fewer drones, fewer shots. They follow you, so do not run |
+| **Bombing run** | Three loops, 250 off. 2.2 s, then a dive every 1.7 s, at most 11 s | Each stream passes 42 off you and drops three homing missiles: 20 each | It circles first, then the whole stream straightens, 0.4 s before the first missile; that takes about 2 s to reach you | Cross its line; shoot the missiles or drop flares; hit the stream as it passes |
+| **Spear** | Four flat vanes behind one point, 280 off. 2.2 s | Charges at 235, bending after you no faster than 14 degrees a second: 48 once if it meets you | Draws back and all of it lights, 1.3 s | Boost sideways. Its flank is open as it goes by |
+| **Cage** | A ball round you, 135 out. 2.2 s | Closes to 44 over 5.4 s, firing in, about four shots a second: 4 each. Shut, 45 once | Each gun lights 0.5 s before its shot; you see the cage shrink, and in the last 2 s every gun lights | Pick a side, shoot a door and boost through |
+| **Defend** | Two shells round the hurt one, 20 and 32 off. **0.9 s**, holds 5.5 s | Backs away with it. A shot every 0.75 s: 5 each | The rush itself, engines bright; each gun lights 0.5 s before its shot | Stand off and break the shells, then be on it when its seal ends; or turn to another command drone, or let your shield come back |
 
 Flying through drones at any time costs 5 for each one you hit, at most eight a second.
 
-**Why these are fair**: with each answer given by a scripted pilot, the wall lands 18 hull a minute at sector 5 where a ship that
-stands still takes 419; the spear nothing against 640; the cage 136 against 833; the guns 133 against 1,431. The bombing run is the
-one that still bites, 255 against 677: that pilot only runs, and never shoots a missile or uses a flare. *Builder: watch this one.*
+It skips Defend with fewer than 24 drones left.
+
+**Why these are fair.** Hull a minute at sector 5, by scripted pilots, one that stands still and one that gives each answer:
+
+| | Wall | Guns | Bombing run | Spear | Cage | Defend |
+|---|---|---|---|---|---|---|
+| Stands still | 632 | 2,145 | 1,042 | 796 | 1,154 | 174 |
+| Gives the answer | 94 | 193 | 391 | 0 | 112 | 194 |
+
+Two to watch in the build. The bombing run bites hardest, as that pilot only runs, never shooting a missile or using a flare. And Defend costs
+more to break than to leave: that pilot flies into the shells and pays 5 a drone. That is the choice the owner asked for, breaking through or a breather.
 
 ## What it does next
 
@@ -132,7 +140,8 @@ It never flies the same shape twice running, and favours what it has used least.
 
 | You are | It leans to |
 |---|---|
-| Fast, or far away | Wall across your way; bombing run |
+| Fast | Wall across your way |
+| Far away | Wall, bombing run |
 | Slow or still | Spear, cage, guns |
 
 A spear never follows a cage, nor a cage a spear. The wall needs 50 drones left, the cage 110 and two command drones.
@@ -141,7 +150,7 @@ A spear never follows a cage, nor a cage a spear. The wall needs 50 drones left,
 
 | Left | Change takes | Drones stray by | Rings, loops | Cage |
 |---|---|---|---|---|
-| 3 | 2.2 s | 1 | 3 | Yes |
+| 3 | 2.2 s | 1.2 | 3 | Yes |
 | 2 | 2.6 s | 4 | 2 | Yes, with 110 drones left |
 | 1 | 3.1 s | 7 | 1 | No |
 
@@ -152,14 +161,15 @@ So it does get easier as you win, by design. What keeps the end sharp: with one 
 *(Proposal, question 3)* **It launches and leaves.** A plain long slab, about 400 long: flat flanks that are nothing but racks of six-sided
 cells, engines, one mast. No hangar, no deck, no turrets and no missile doors, so nobody takes it for the Carrier, the Dreadnought or the
 missile ship. It jumps in side-on about 330 ahead, empties rack by rack from the front, and jumps out as the last drones clear, about 6 s in
-all. It cannot be hurt or marked, and has no bar. *Not chosen: fighting it, as the fight would then be the Carrier's; or its return
+all. It cannot be hurt or marked, and has no bar. The drones do not attack
+until it has gone. The prototype draws the ship and the drones leaving it, not its jumps. *Not chosen: fighting it, as the fight would then be the Carrier's; or its return
 to drop more, as a hole you tore should stay torn.*
 
 # 7. The end
 
-The last command drone falls and nothing is left to fly them. The lights go out outward from where it was. The drones coast on in the
-dark, turning slowly, and break up one by one over about 5 s, small and quiet *(Ruling)*: **no great explosion**. They cannot hurt
-you, and the sector counts as won at the last command drone's fall.
+The last command drone goes up as a boss does, in the middle of what is left *(Ruling)*. Then nothing flies the rest: the lights go out in a wave
+outward from the blast, and the drones coast on in the dark, turning slowly, and break up one by one over about 5 s. They cannot hurt you, not even if
+you fly into one, and the sector counts as won at that last command drone's fall.
 
 # 8. Words and sound
 
@@ -188,27 +198,30 @@ No insect buzz anywhere.
 - **Name in code: `droneswarm`.** `swarm` is already the swarm pod's id *(Ruling)*.
 - **The drones are one formation, not ships** *(Ruling)*: flat arrays of places, speeds, hulls and slots in a new `src/sim/droneswarm.js`, made
   once at spawn. Its own fork of the seed, so the same seed flies the same fight. Only the three command drones are ships.
-- **The boss's body.** Its three command drones stand as its bodies, as a split Prism's shards do (`boss.split`, `bodily`), so the bar,
-  the squadmates and the sector's end keep working. Today that path is written for the Prism; it must be made general, not copied.
+- **The boss's body.** `sim.boss` is the Swarm itself: no body, no model, its place the middle of the drones. Its three command drones are its bodies,
+  as a split Prism's shards are (`boss.split`, `bodily`), so the bar, the squadmates and the sector's end keep working. Two things in that path are the
+  Prism's own and must not come along: its shards join up again on a timer, and share one hull. Here each body has its own hull and seal, and the
+  bar is worked out from them and the drones. Make the path general; do not copy it.
 - **Three things only look at `sim.boss` today** and must also look at its bodies: the step that cools a hardened hull (`stepStay`), `sealed`
   in `targeting.js`, and the seal at a mark. Found the hard way: without the first, the prototype's fights never ended.
 - **Your side's fire** asks the formation first, with its own small grid. Squadmates aim at a lit command drone, else at the middle of
   the mass, and their hits tear it the same way.
 - **Enemy fire** is ordinary bolts and missiles from the sim's own pools, so flares, shields and everything that eats a bolt work.
 - **Rocks** part the drones, which slide round them; a drone never dies on a rock.
+- **Also**: its name, its comms lines, its messages, its Encounters page, a debug key.
 - **Drawn** as one instanced mesh for the drones and one for the wreck, 840 triangles a drone as drawn here, no shadows and no real lights.
 
 ## What it costs *(measured)*
 
 | | Swarm | Beside it |
 |---|---|---|
-| GPU, High, ratio 2, 270 drones | 10.0 to 10.6 ms at best, 10.8 to 11.0 in the middle | The same sky empty: 7.3 and 10.5. The budget is 12 |
-| GPU, Low | 1.2 to 1.8 ms at best | 0.9 |
-| Draws | 3 to 9 more | |
-| The sim's step | 0.09 ms with 180 drones, 0.11 with 225, 0.13 with 270 | The Prism's fight, the busiest today: 0.29. So 0.32 to 0.44 of it |
+| GPU, High, ratio 2, 270 drones | 5.6 to 5.8 ms a frame at best, 5.8 to 6.2 in the middle | The same sky empty: 5.5 and 5.6. The budget is 12 |
+| GPU, Low | 1.0 to 1.2 ms | 0.9 |
+| Draws | 5 to 9 more | |
+| The sim's step | 0.09 ms with 180 drones, 0.11 with 225, 0.13 with 270 | The Prism's fight, the busiest today: 0.25 |
 
-The machine was very busy with other work, so the times are rough. *The builder measures again with `npm run gpuframe` on a quiet
-machine*, with bolts and wreck in the air, before the art is called done. If it runs over, triangles come off first, then numbers.
+So about half a millisecond a frame, and half the Prism's step. The machine was busy with other work; an earlier run gave 10 to 11 ms with drones or without.
+*The builder measures again with `npm run gpuframe`*, bolts and wreck in the air. If it runs over, triangles come off first, then numbers.
 
 # 10. How hard, and what it pays
 
@@ -216,13 +229,14 @@ machine*, with bolts and wreck in the air, before the art is called done. If it 
 
 | Sector | Pulse | Rail | Needle | Arc | Ricochet | Scatter | Beam | Acid | Rail + Lance | Driver + Lance | Half upgraded | Stock |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 5 | 51 | 37 | 41 | 39 | 35 | 40 | 47 | 48 | 38 | 42 | 48 | 104 |
-| 8 | 55 | 40 | 44 | 37 | 37 | 43 | 53 | 53 | 42 | 42 | 48 | 121 |
-| 12 | 59 | 43 | 48 | 48 | 34 | 50 | 57 | 57 | 38 | 49 | 58 | 162 |
+| 5 | 51 | 37 | 41 | 39 | 35 | 40 | 47 | 49 | 38 | 42 | 48 | 102 |
+| 8 | 55 | 40 | 44 | 37 | 37 | 41 | 53 | 52 | 42 | 42 | 48 | 128 |
+| 12 | 59 | 43 | 48 | 48 | 34 | 51 | 57 | 58 | 38 | 49 | 58 | 156 |
 
-All inside the owner's 30 to 60 s, the poorest loadout 1.5 to 1.7 times the best (the test asks for 1.2). The tests' limit for a stock ship, 150 s, is held where the boss
-is first measured (sector 8 for this one); no test asks it at 12. Pulse at 12 has one second to spare: *the builder re-measures all of it in the real build.*
-A fight sees five to seven attacks, and four of the five kinds. 120 to 240 drones are shot down.
+All inside the owner's 30 to 60 s, the poorest loadout 1.5 to 1.7 times the best (the test asks for 1.2). The test's limit for a stock ship, 150 s, is held at
+sector 8, where it first measures this boss; it asks nothing of a stock ship at 12. Pulse at 12 has one second to spare. A fight sees four to eight attacks, mostly four of the five kinds,
+and 120 to 260 drones are shot down. *These are the prototype's*: the pilot was given the nearest drone to shoot when no command drone was lit, and kept 120 off. The real
+test's pilot must learn the same, and the builder measures it all again.
 
 **The longer version** (question 2), command drones with hull 1,700, knee 0.02, free 0.02: 41 to 84 s at sector 5 and 63 to 102 at 12; stock 177
 at 5, and over 240 at 12 in at least two fights of three.
@@ -231,15 +245,17 @@ at 5, and over 240 at 12 in at least two fights of three.
 
 | Sector | Stands still | Flies straight | Gives each answer |
 |---|---|---|---|
-| 5 | 864 | 527 | 177 |
-| 8 | 965 | 750 | 28 |
-| 12 | 896 | 490 | 155 |
+| 5 | 1,244 | 800 | 264 |
+| 8 | 1,315 | 1,046 | 160 |
+| 12 | 1,245 | 689 | 296 |
 
-By shape, flying straight and dodging nothing: the wall 4 to 7 (you are through it before it fires), the guns about 750, the dives 500 to 590, the spear 560 to 600,
-the cage 565 to 640, Defend about 215.
+Against today's bosses: the tests' pilot, who never dodges, loses 75 to 360 in a whole fight with it at sector 8, by loadout. The same pilot loses 480 to 1,080 to the
+Prism and over 1,000 to the Maelstrom. **So it is gentler than either**, which suits a boss met first at 5. With a stock ship he loses 1,171 at sector 5 and 1,699 at 8 (the
+Prism: 1,656), so a stock ship must dodge, as with every boss. The damage is about half as much again as the prototype's first numbers, which were too soft.
 
 **In the difficulty model** (`tests/curvekit.js`): the Swarm's row has three hulls of 640, class armoured, the drones as soft work that never hardens,
-one seal, and the same hull and damage multipliers as every boss. No band is loosened. It joins `BOSS_FROM` at 5.
+three seals, one each, and the same hull and damage multipliers as every boss. The model reads one hull and one plan for each boss today, so it must learn a boss of three. No band is loosened; whether they all hold is for PR 5 to
+show, and if one does not, the Swarm's numbers move. It joins `BOSS_FROM` at 5.
 
 **Pay**: a step on the ladder in `bosspay.js` between the Ringfort and the Maelstrom, 4/8, the ladder then in eighths. About 450 credits at sector 5 and
 800 at 8. Half comes with the clear, as for all bosses; of the rest, a third with each command drone. Drones pay nothing, so nobody farms them. If
@@ -272,6 +288,6 @@ the sheets', not the game's; the corner marks stand in for the bracket.
 
 - `swarm.js` is the fight, `models.js` the machines, `view.js` how they are drawn, `look.js` and `page.mjs` the stage.
 - `node docs/mockups/swarm/pictures.mjs sheets|film|gpu`: the pictures, the film (needs ffmpeg), the GPU's time.
-- `node docs/mockups/swarm/fights.mjs times|taken|cost|same`: how long, what lands, the step, the same fight twice.
+- `node docs/mockups/swarm/fights.mjs times|taken|guns|cost|same`: how long, what lands, what each gun tears, the step, the same fight twice.
 
-**Not shown or tried**: a person's hands on it; squadmates in the fight; rocks among the rings; the sounds; a phone or a slow computer.
+**Not shown or tried**: a person's hands on it; the launch ship's jumps; squadmates in the fight; rocks among the rings; the sounds; a phone or a slow computer.

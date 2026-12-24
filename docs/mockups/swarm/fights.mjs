@@ -2,6 +2,7 @@
 //   node docs/mockups/swarm/fights.mjs times [--sectors 5,8,12] [--seeds n] [--loadout a,b] [--set '{"command":{"hull":300}}']
 //   node docs/mockups/swarm/fights.mjs taken [--sectors 5,8,12] [--seeds n]     what it lands a minute, shape by shape, on scripted hands
 //   node docs/mockups/swarm/fights.mjs cost  [--drones 180,240,300]             milliseconds a step, beside the prism's fight
+//   node docs/mockups/swarm/fights.mjs guns                                    drones each gun takes down in six seconds of the wall
 //   node docs/mockups/swarm/fights.mjs same                                    one seed twice: is it the same fight
 // `times` uses the boss tests' own scripted pilot and loadouts (tests/bosstimekit.js), the Swarm standing in for a boss.
 import { Vector3 } from 'three';
@@ -173,6 +174,33 @@ if (what === 'cost') {
   const counts = (o.drones ?? '180,240,300').split(',').map(Number), { ms: [base, ...ms] } = benchInTurn([() => bossFight('prism'), ...counts.map(swarmFight)]);
   console.log(`the prism's fight (the busiest boss's today): ${base.toFixed(3)} ms a step`);
   counts.forEach((n, i) => console.log(`the Swarm's, ${n} drones: ${ms[i].toFixed(3)} ms a step, ${(ms[i] / base).toFixed(2)} of it`));
+}
+
+if (what === 'guns') { // held on one spot of a standing wall at sector 5, fully upgraded: the drones down in 6 s, the middle of the seeds
+  const tracks = Object.fromEntries(['hull', 'engines', 'boost', 'tractor', 'rate', 'range', 'damage'].map((t) => [t, 5])), sides = { beamcarbine: 'compact', massdriver: 'hegemony', acidsprayer: 'bloom' };
+  for (const id of ['rail', 'ricochet', 'beamcarbine', 'massdriver', 'scatter', 'arccaster', 'needlegun', 'pulse', 'acidsprayer']) {
+    const ship = progress.shipStats({ ship: 'wayfarer', shipSeed: 0, fleet: { wayfarer: { tracks, secondarySlots: 3, moduleSlots: 1 } }, mastery: {}, side: sides[id] ?? null, standing: {} }), down = [];
+    for (let seed = 1; seed <= seeds; seed++) {
+      const sim = world.createSim({ seed, environment: 'belt', bare: {}, raiders: 'rogue', ship, loadout: loadout.mergeLoadout({ primary: { id, level: 5 } }) });
+      sim.difficulty = run.difficulty(5);
+      const s = createSwarm(sim, { seed, sector: 5, order: ['wall'] });
+      sim.player.dmg.hull = sim.player.dmg.hullMax = 1e7;
+      let who = -1;
+      for (let left = 6 / DT; left > 0;) {
+        if (who < 0 || !s.state[who] || s.thrown[who] > 0) { // the nearest to the spot that still stands in its place
+          let best = Infinity;
+          for (let k = 0; k < s.N; k++) if (s.state[k] === 1 && s.thrown[k] <= 0) { const d = Math.hypot(s.px[k] - s.at.x - 8, s.py[k] - s.at.y - 6, s.pz[k] - s.at.z); if (d < best) { best = d; who = k; } }
+        }
+        const fire = s.act === 'hold';
+        if (fire) left--;
+        sim.step(DT, { aimDir: new Vector3(s.px[who], s.py[who], s.pz[who]).sub(sim.player.flight.position).normalize(), aimUp: new Vector3(0, 1, 0), throttle: -1, fire, modules: [], secondary: false, select: 0 });
+        s.hear(sim.drainEvents());
+        s.step(DT);
+      }
+      down.push(s.killed);
+    }
+    console.log(id.padEnd(12), mid(down));
+  }
 }
 
 if (what === 'same') { // one seed, one fight: every drone's place after 40 s, twice over
