@@ -180,7 +180,7 @@ left is slow.
 down as "too organic. Balance it between organic and mechanical"; this one is a ship first and grown second, about 60 to 40.
 
 - **The machine:** a clear nose, cockpit glass in a frame, plates with fine joints, engine housings with lips and nozzles, tail
-  fins, two guns in each wing in housings that swell out of its leading edge, a pair in the chin, a pod at each wingtip.
+  fins, two housings in each wing that swell out of its leading edge, a pod at each wingtip.
 - **What was grown:** a smooth skin without joints that swells between the plates and runs out over the wings, fine glowing
   fibres in it, plates that lap over one another down its back, light along the seams.
 
@@ -196,7 +196,7 @@ Its engines glow from the heart out, so they do not hide the ship you see from b
 | Turn, climb, roll | The flaps along the wing's back edge, one up and one down, together to climb; the tails swing with the turn | 24 degrees, 17 for the tails; there in a quarter of a second |
 | Boost | The nozzles open, 14 plates round each engine | 9 degrees closed to 26 open, in 0.3 s |
 | Brake | Each flap splits into two leaves, up and down, lit inside | 54 degrees each way, in 0.2 s |
-| Fire | The barrel that fired slides back; a vent on its housing's back snaps open, which is what you see from behind | 0.6 back, home in 0.3 s |
+| Fire | The equipped gun kicks back on its mount; a vent on its housing's back snaps open, which is what you see from behind | 0.6 back, home in 0.3 s |
 
 **Its own, that no other ship has: the hull is alive.** *(Proposal)* It has 15 overlapping plates: three down the spine and six across
 each wing. They are hull plates that hinge at their front edge, never flesh.
@@ -215,6 +215,29 @@ way.** The mockup's own (`hinged` in `ship.js`) is a stand-in until then.
 
 **From far away no hull reads.** At 800 it is a few pixels. The wake is what everyone knows it by, so it never draws
 thinner than a few pixels.
+
+### What it carries
+
+*(Owner)* Every ship you fly must be "properly showing the primary and secondary on the ship". *(Ruling)* The Starwake too: from the
+chase camera you see the primary you equipped and each of your secondaries, a rack full when it is ready and empty while it
+reloads. The weapons are `ship-looks`'s models, declared, loaded and emptied its way; the Starwake adds only the mounts.
+
+| Weapon | Its mount on this hull | From behind |
+|---|---|---|
+| Primary | The inner housing of each wing, a matched pair | Its back and its vent stand above the wing, just outside the engines |
+| Secondary 1 | On the back of each outer housing, a pair | Out on the wing |
+| Secondary 2 | On top of each wingtip pod, a pair | At the wing's ends, clear of the wake's slot |
+| Secondary 3 | On the tail, on the centre line, behind the last spine plate | In the middle, nearest you |
+| Secondary 4 | On top of each engine housing, ahead of the tail fin, a pair | Between the fins and the nose |
+
+- **Its fixed barrels go.** The four in the wings and the pair in the chin, in the pictures and the film, stood in for guns. In the
+  game no barrel is part of the hull: the inner housings are empty until your primary fills them, the outer ones are plain
+  cradles, and the chin is smooth. So every gun you see is one you equipped.
+- **Four secondaries** is the most any ship carries today (the Mattock). An open slot with nothing in it shows a bare mount, as on
+  every ship.
+- **Muzzles by today's rule:** the primary's shots leave its own barrels on those two mounts, and missiles leave ahead of the nose.
+  What you equip never changes the ship's size or its hit size.
+- The mounts keep clear of what moves: no plate, flap, fin or vent passes through a rack, open or shut.
 
 ### In numbers
 
@@ -237,7 +260,7 @@ shield for the Compact, more hull for the Hegemony, flesh for the Bloom.
 
 **What its size asks for** *(Ruling)*. **Being hit:** by today's rule its hit sphere would reach 8.7, nearly six
 times the Ironclad's area, and all that hull would be spent on being big. It is 4.5, for shots and for rocks. That takes in three
-quarters of the ship as seen from behind or beside, and half as seen from above: the body, the engines and the inner guns. Shots
+quarters of the ship as seen from behind or beside, and half as seen from above: the body, the engines and the primary's guns. Shots
 pass the outer wings and the point of the nose. **The camera** sits a fifth further back and higher, for this ship only, as in the mockup.
 **Bays, gates, streets, wrecks:** a bay's mouth is 40 by 36, a gate 60 across, a street 40, wrecks 30 apart. All take it.
 
@@ -334,7 +357,7 @@ optional, so old saves load. All of it is a minor version.
 | 4 | Chapter 2: the living hull and its wound, the drones in wreck fields, its lines and relic | medium, 750 | `defend.js`, `world.js`, `run.js`, `ui/routemodel.js`, `voices/lines.js`, new `render/drones.js` | won about as often as a defend, for every side; drones are never a target |
 | 5 | Chapter 3: the two couriers, the two oldest wrecks, its lines and relic | small, 500 | `intercept.js`, `gen/hulks.js`, `render/wrecks.js`, `world.js`, `run.js`, `ui/routemodel.js`, `voices/lines.js` | one courier is enough; both can be stopped |
 | 6 | Chapter 4: the old guard, the last beacon, the lone ship, its lines and relic | medium, 750 | `parley.js`, `world.js`, `run.js`, `gen/shipplan.js`, `ui/routemodel.js`, `voices/lines.js`, `voices/rivals.js` | he yields and does not die; the lone ship is never a target, nor in the way |
-| 7 | The ship, its moving parts, the healing hull, the wake, its own best | large, 1,200 | `progress.js`, `damage.js`, new `sim/trail.js`, `gen/starwake.js`, `render/trail.js`, `render/camera.js`, `world.js`, `run.js` | the exempt band; no other pilot flies one; missiles; mending; the 8 s wait; `gpuframe` on High and Low |
+| 7 | The ship, its weapon mounts, its moving parts, the healing hull, the wake, its own best | large, 1,200 | `progress.js`, `damage.js`, new `sim/trail.js`, `gen/starwake.js`, `render/trail.js`, `render/camera.js`, `world.js`, `run.js` | the exempt band; no other pilot flies one; missiles; mending; the 8 s wait; `gpuframe` on High and Low |
 | 8 | Chapter 5: the last sector, the four endings, the berth, the shape in the sky, the title, its lines | large, 1,400 | new `sim/voyageend.js`, new `render/greatwreck.js`; `render/backdrop.js`, `render/view.js`, `world.js`, `run.js`, `progress.js`, `voices/lines.js`, `main.js` | every side reaches its end; 6 to 8 minutes; the run goes on in the Starwake |
 | 9 | The radio's words for the ship | small, 200 | `voices/lines.js`, `voices/rivals.js`, `voices/onair.js`, `world.js` | one a sector, two a run |
 
@@ -350,7 +373,7 @@ handling and its wake can be judged first. What PR 7 must not miss:
 - **Its hull is smoother than the game's ship kit can draw** (boxes, cylinders and spheres). The mockup's kit (`ship.js`: hulls
   drawn through stations, thick wings, lapped plates) is where to start; it stays the Starwake's own.
 - **The healing hull needs a timer of its own.** Today's one is the shield's, and it stops once the shield is full.
-- **`ship-looks` comes first**: it settles how a moving part is declared, and which kit draws a smooth hull.
+- **`ship-looks` comes first**: it settles how a moving part and a fitted weapon are declared, and which kit draws a smooth hull.
 - **Its sound** ships with the sound design's work. PR 7 only gives it the ship's speed and does not wait for it.
 - **"Wake" to "Raise"** changes `tests/abilities.test.js`, which checks the names.
 
