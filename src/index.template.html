@@ -814,8 +814,11 @@ body:not([data-mode="playing"]):not([data-mode="paused"]):not([data-mode="tuning
 .sheet-stances th { font-weight: 400; text-align: left; }
 .sheet-stances tr:first-child th, .sheet-stances td { text-align: right; }
 .sheet-stances .best { font-weight: 600; color: var(--ink); }
-.dock-band .sheet-rows { clear: both; }
-.dock-band > .sheet-stances { float: right; width: 300px; margin: 0 0 4px 16px; }
+/* In the Loadout's band, the stances stand beside the name and chips. */
+.dock-band:not(.shop-band):has(> .sheet-stances) { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
+.dock-band:not(.shop-band):has(> .sheet-stances) > .sheet-rows { grid-column: 1 / -1; }
+.dock-band:not(.shop-band):has(> .sheet-stances) > :is(.sheet-head, .sheet-chips) { grid-column: 1; justify-self: start; }
+.dock-band:not(.shop-band) > .sheet-stances { grid-area: 1 / 2 / span 2 / 3; margin: 0; }
 .sheet-rows { display: grid; gap: 6px; margin-top: 12px; }
 .sheet-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) 40px; align-items: center; gap: 8px; font: 500 11px var(--font-mono); }
 .sheet-label, .sheet-value { color: var(--hud-dim); }
@@ -1193,7 +1196,8 @@ button.sheet-pick[aria-pressed="true"] .sheet-name, button.sheet-pick[aria-press
   .dock-side-rank { display: none; }
   .shop-band { display: block; }
   .dock-band .sheet-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dock-band > .sheet-stances { float: none; width: 100%; margin: 0 0 10px; }
+  .dock-band:not(.shop-band):has(> .sheet-stances) { display: block; }
+  .dock-band:not(.shop-band) > .sheet-stances { margin-top: 10px; }
   .dock-pane { order: -1; border-left: none; border-bottom: 1px solid var(--accent-dim); }
   .dock-head { padding: 10px 16px 0; }
   .dock-tab { padding: 10px 12px 12px; letter-spacing: 0.06em; }

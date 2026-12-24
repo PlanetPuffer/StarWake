@@ -7,6 +7,7 @@ import { SHIPS, shipStats, startingProgress } from '../src/sim/progress.js';
 import { SIDES } from '../src/sim/sides.js';
 import { WINGS, armedCost, flying, wingsHeld } from './curvekit.js';
 import { PERK_CHOICES, figures } from './sidebands.js';
+import { flySector } from './wingskit.js';
 
 const FLOWN = ['compact', 'hegemony', 'bloom', null];
 const named = (side) => (side ? `the ${SIDES[side].name}` : 'no side');
@@ -44,4 +45,20 @@ for (const side of FLOWN) test(`every wave band holds in the Switchblade for ${n
     t.diagnostic(`${label}: attrition ${worst.attrition[0].toFixed(3)}, gunned ${least.gunned[0].toFixed(3)}`);
     assert.ok(holds, `${label}: ${broken.map(([k, [v, where]]) => `${k} ${v.toFixed(3)} ${where}`).join(', ')}`);
   }
+});
+
+// Flown in the sim by an average hand (wingskit.js), the same sectors each way: `node tests/tools/switchblade.mjs` measures it at length.
+test('a pilot who dives in, opens up and runs folded beats one who never minds the wings, and sitting slow and open costs the most', (t) => {
+  const flown = Object.fromEntries(['plain', 'dive', 'camp'].map((way) => {
+    const sum = { kills: 0, taken: 0, dealt: 0, time: 0 };
+    for (const n of [4, 8, 12]) for (let seed = 1; seed <= 6; seed++) {
+      const r = flySector(way, 'average', n, seed, { level: 5, seconds: 90 });
+      for (const k in sum) sum[k] += r[k];
+    }
+    t.diagnostic(`${way}: ${((60 * sum.kills) / sum.time).toFixed(2)} kills a minute, ${(sum.taken / sum.dealt).toFixed(3)} taken for each point dealt`);
+    return [way, { kills: sum.kills / sum.time, cost: sum.taken / sum.dealt }];
+  }));
+  const { plain, dive, camp } = flown;
+  assert.ok(dive.kills > plain.kills && dive.cost < plain.cost, 'diving beats never minding them');
+  assert.ok(camp.cost > dive.cost && camp.cost > plain.cost, 'camping costs the most');
 });

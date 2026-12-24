@@ -1,6 +1,6 @@
 # The Switchblade
 
-Designed 2026-12-23, **approved by the owner on 2026-12-24**. A ninth ship, one every side can fly. Not built: a picture, a film and this spec. Builds on
+Designed 2026-12-23, **approved by the owner on 2026-12-24**. A ninth ship, one every side can fly. Built the same day (see "Built" at the end). Builds on
 `2026-11-12-ships-design.md` (ships, traits, perks), `2026-12-21-brake-and-flames-design.md` (the brake) and
 `2026-12-23-ship-looks-design.md` (branch `ship-looks`: the hull kit, moving parts, weapons and damage). Look at `docs/mockups/switchblade/switchblade.jpg`
 and `switchblade.mp4` first; `mounts.jpg` has the weapons before and after.
@@ -236,3 +236,31 @@ damage, nor folded fly less than 15% faster**; a test holds both. The ship's car
    a ship new rivals can come in.
 3. **The Prism unlocks it, 2,800 credits?** *Pick: yes.*
 4. **Is the name shown on its perks and trait enough, with no word on the HUD?** *Pick: yes*, the ship says it itself.
+
+## Built (2026-12-24, `switchblade-two`)
+
+Both parts of §7, as one branch. The rule is `src/sim/swing.js`; what each stance multiplies is the ship's own trait in `progress.js`.
+
+| | Folded | Open |
+|---|---|---|
+| Top speed (beside the Wayfarer's) | 118% | 100% |
+| Damage, every weapon | 80% | 115% |
+| Damage taken | 100% | 72% |
+| Size to shots | 0.59 of its radius | 0.81 |
+
+**What differs from the text above, and why.**
+
+- **Tapping the brake at full throttle does not flutter the wings:** by the throttle alone they fold only once the brake has been let go for
+  0.3 s, and only at a speed that is its own (a boost's coast does not count).
+MEASURED
+- **Perks.** *Even blades* is +5% damage, folded or open, for 5% of its hull and shield: as written it left open guns only 1.19 times folded
+  ones, under the 1.4 of §9. *Shutters* costs 10% of its hull, not 5% of its speed; *Cleaver* costs 5% of its hull and shield; *Thin edge*
+  costs 7% of its shield, not 10%. Each choice is held to every band.
+- **Its fixed radius is for everything but shots**, as §6 says, and jaws, rams and pickups too: only bolts, beams, missiles, blasts and clouds
+  read the size of a stance.
+- **The blades are a hair shorter** (0.03) than the mock's, so nothing leaves the ship's sphere with the fattest growth on the tip.
+- **For every ship on the ship kit:** its wreck is cut with its moving parts where they stood, and a Bloom pilot's growths ride the part they
+  grow on. Both were needed here and are the same code.
+- **The camera's shake** is half of a full one, fading over 0.16 s: a hit does not shake the view in the game, so there was none to halve.
+- **The dock** has the two stances under the ship's name in the Shop, and in the Loadout's band. The bars stay the ship's own numbers, between
+  its stances.

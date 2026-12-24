@@ -167,7 +167,7 @@ export const SHIPS = {
   },
   switchblade: { // its wings are sim/swing.js
     name: 'Switchblade', role: 'Swing-wing', blurb: 'Boost, and its wings snap back. Brake, and they swing open on heavier guns.',
-    speed: 1.05, turn: 1.05, boost: 1.1, hull: 0.85, shield: 0.85, fireRate: 1, range: 1, damage: 1,
+    speed: 1.05, turn: 1.05, boost: 1.1, hull: 0.92, shield: 0.78, fireRate: 1, range: 1, damage: 1,
     slots: { secondary: [1, 2], module: [1, 2] }, signature: 'hinges', milestone: 'prism',
     // Folded and open: what each multiplies its speed, all its weapons' damage, the damage it takes and its brake by, and the share of its radius shots meet; the seconds a swing takes.
     traits: [{ id: 'swingwing', name: 'Swing wing', rule: 'Folded: faster and harder to hit, lighter guns. Open: heavier guns and a tougher hull, but slower and bigger.', toOpen: 0.45, toFold: 0.35,

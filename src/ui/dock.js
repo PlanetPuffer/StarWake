@@ -122,7 +122,6 @@ function drawSheet(parent, sheet, compact, pick = null) {
       el('th', '', row, s.label);
       for (const k of ['folded', 'open']) el('td', s.best === k ? 'best' : '', row, s[k]);
     }
-    if (compact) parent.prepend(table); // in the band, beside its name and chips
   }
   if (compact) {
     const chips = el('div', 'sheet-chips', parent);
