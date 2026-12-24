@@ -14,7 +14,7 @@ export const SHAPES = Object.freeze(['wall', 'guns', 'run', 'spear', 'cage', 'de
 export const SWARM = { // not frozen: fights.mjs tries other numbers
   drones: [[5, 180], [8, 225], [12, 270]], // how many, by sector, evenly between
   hull: 12, scale: 1.5, hit: 5.2,          // a drone's hull (times the sector's), its size over the model's, and how near a shot takes it
-  command: { hull: 610, scale: 1.35, radius: 8, knee: 0.038, free: 0.03, cover: 34, few: 3, speed: 125, bareSpeed: 48 }, // a command drone's; with `few` or fewer drones of any wing within `cover` of it, it stands in the open
+  command: { hull: 640, scale: 1.35, radius: 8, knee: 0.038, free: 0.03, cover: 34, few: 3, speed: 125, bareSpeed: 48 }, // a command drone's; with `few` or fewer drones of any wing within `cover` of it, it stands in the open
   share: 0.7,                              // of the boss bar, the command drones' part; the drones are the rest
   carry: 0.8, reach: 24, most: 9, cell: 0.5,         // what a kill has left goes on to the next drone within `reach`, this share of it, at most so many; and its power cell goes up on that next one, for `cell` of a drone's hull
   blastCarry: 0.9, blastMost: 22,          // a blast breaks the nearest of those in it, at most so many, and throws the rest
@@ -28,7 +28,7 @@ export const SWARM = { // not frozen: fights.mjs tries other numbers
   wall: { hold: 6.4, off: 175, gap: 12.5, near: 110, close: 9, slide: 34, every: 2.7, tell: 1, patch: 62, bolt: { speed: 135, damage: 13, radius: 3.8, life: 3.6 } },
   guns: { hold: 7.5, radius: 120, spin: 0.26, sweep: 2.6, shots: 18, tell: 0.5, bolt: { speed: 230, damage: 4, radius: 0.8, life: 1.8 } },
   run: { hold: 7.2, gap: 1.7, speed: 165, off: 42, missiles: 3, missile: { speed: 95, turnRate: 1.2, life: 6, damage: 13 } },
-  spear: { hold: 4.6, off: 240, tell: 1.3, speed: 235, turn: 0.24, damage: 34, wide: 13 },
+  spear: { hold: 4.6, off: 240, tell: 1.3, speed: 235, turn: 0.24, damage: 34, long: 165, wide: 32 },
   cage: { hold: 6.2, from: 135, to: 44, follow: 58, every: 0.22, damage: 30, bolt: { speed: 170, damage: 3, radius: 0.8, life: 1.6 } },
   defend: { hold: 5.5, inner: 20, outer: 32, at: 0.5, every: 0.75, bolt: { speed: 210, damage: 3, radius: 0.8, life: 2 } },
   bump: { damage: 5, every: 0.12 },        // a drone you fly into dies, and hurts you
@@ -248,10 +248,10 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
         return j < 0 ? out : out.addScaledVector(_a, Math.cos(o) * 7).addScaledVector(_b, Math.sin(o) * 7);
       }
       case 'spear': {
-        if (j < 0) return out.copy(at).addScaledVector(way, -150 - 12 * k).addScaledVector(right, (k - (K - 1) / 2) * 16);
-        const M = m * K, n = j * K + k, u = (n + 0.5) / M, z = Math.sqrt(u) * 135, r = 1.5 + S.spear.wide * 1.9 * Math.sqrt(u), a = n * 2.399963 + swarm.time * 1.2; // a cone, its skin and its heart alike
-        const q = r * (n % 4 === 0 ? 0.45 : 1);
-        return out.copy(at).addScaledVector(way, -z).addScaledVector(right, Math.cos(a) * q).addScaledVector(up, Math.sin(a) * q);
+        const P = S.spear;
+        if (j < 0) return out.copy(at).addScaledVector(way, -P.long - 16 - 12 * k).addScaledVector(right, (k - (K - 1) / 2) * 16);
+        const n = j * K + k, q = n >> 2, u = (q + 0.5) / Math.ceil((m * K) / 4), z = Math.sqrt(u) * P.long, r = 2 + P.wide * Math.sqrt(u) * ((q * 0.618) % 1), a = (n % 4) * (Math.PI / 2) + swarm.time * 0.45; // four flat vanes that meet in a point, as a missile's fins do
+        return out.copy(at).addScaledVector(way, -z).addScaledVector(right, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r);
       }
       case 'cage': {
         const R = cageRadius(), M = m * K, n = (j < 0 ? m * 0.5 : j) + k * m, z = 1 - (2 * (n + 0.5)) / M, r = Math.sqrt(1 - z * z), a = Math.acos(z) * Math.sqrt(M * Math.PI) + swarm.time * 0.22, q = j < 0 ? R + 13 : R;
@@ -370,7 +370,7 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
       const P = S.spear, f = player.flight;
       if (swarm.t < P.tell) {
         const u = swarm.t / P.tell;
-        for (let i = 0; i < N; i++) if (state[i] === 1) tell[i] = Math.max(tell[i], u * u);
+        for (let i = 0; i < N; i++) if (state[i] === 1) tell[i] = Math.max(tell[i], 0.7 * u * u);
         face(at, _a.copy(f.position).addScaledVector(f.velocity, 0.9));
         drift.copy(way).multiplyScalar(-26); // it draws back
         if (!phase) { phase = 1; onEvent({ type: 'tell', what: 'spear' }); }
@@ -388,9 +388,9 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
       if (!struck) {
         _a.copy(f.position).sub(at);
         const z = -_a.dot(way), r = Math.sqrt(Math.max(0, _a.lengthSq() - z * z));
-        if (z > -6 && z < 135 && r < 5 + P.wide * 1.9 * Math.sqrt(clamp(z / 135, 0, 1))) { struck = true; swarm.hits++; strike(P.damage, _b.copy(way).negate(), 'spear'); }
+        if (z > -6 && z < P.long && r < 5 + 0.75 * P.wide * Math.sqrt(clamp(z / P.long, 0, 1))) { struck = true; swarm.hits++; strike(P.damage, _b.copy(way).negate(), 'spear'); }
       }
-      for (let i = 0; i < N; i++) if (state[i] === 1) tell[i] = Math.max(tell[i], 0.8);
+      for (let i = 0; i < N; i++) if (state[i] === 1) tell[i] = Math.max(tell[i], 0.55);
       return false;
     },
     cage(dt) {
@@ -588,8 +588,8 @@ export function createSwarm(sim, { seed = 1, sector = 5, count = droneCount(sect
       state[i] = 2;
       swarm.alive--;
       const d = Math.hypot(px[i] - c.pos.x, py[i] - c.pos.y, pz[i] - c.pos.z);
-      wait[i] = d / 170; // when its lights go
-      fuse[i] = wait[i] + rng.range(0.5, 2.4);
+      wait[i] = d / 120; // when its lights go
+      fuse[i] = wait[i] + (living().length ? rng.range(0.5, 2.4) : rng.range(1.2, 5)); // the last of them go out slower, to be watched
       vx[i] += rng.range(-12, 12); vy[i] += rng.range(-12, 12); vz[i] += rng.range(-12, 12);
     }
     if (!living().length) {

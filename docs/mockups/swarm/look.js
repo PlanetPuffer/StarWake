@@ -22,7 +22,7 @@ let gfx = null;
  * A scene: `order` the shapes to fly, `sector`, `shape` 'A' or 'B', `hands` one of HANDS, `cam` one of CAMS (else the
  * game's own chase camera), `launch` the launch ship and the drones coming out of it, `rocks` false for clear space.
  */
-function stage({ order = ['wall'], sector = 5, shape = 'B', hands = 'hold', cam = null, launch = false, seed = 3, bracket = true, guard = false, weak = 0, quality = 'high', swarmed = true, gun = 'pulse', missiles = ['flak', 'seeker', 'lance'] } = {}) {
+function stage({ order = ['wall'], sector = 5, shape = 'B', hands = 'hold', cam = null, launch = false, seed = 3, bracket = true, guard = false, weak = 0, last = false, quality = 'high', swarmed = true, gun = 'pulse', missiles = ['flak', 'seeker', 'lance'] } = {}) {
   const random = createRng(3);
   Math.random = () => random.next(); // the same picture each time
   const canvas = document.querySelector('canvas');
@@ -36,7 +36,7 @@ function stage({ order = ['wall'], sector = 5, shape = 'B', hands = 'hold', cam 
   sim.curve = sector;
   const me = sim.player, f = me.flight;
   me.dmg.hull = me.dmg.hullMax = 1e7;
-  const launcher = launch ? { position: V(-30, 45, -430), quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -1.02, 0.05)) } : null;
+  const launcher = launch ? { position: V(-20, 40, -330), quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -1.02, 0.05)) } : null;
   const mouths = [];
   if (launch) for (let c = 0; c < CELLS.cols; c++) for (let r = 0; r < CELLS.rows; r++) { const at = cellAt(c, r, 1); if (Math.abs(at[2]) < 136) mouths.push(V(...at).applyQuaternion(launcher.quaternion).add(launcher.position)); }
   const views = [], swarm = !swarmed ? null : createSwarm(sim, {
@@ -48,6 +48,7 @@ function stage({ order = ['wall'], sector = 5, shape = 'B', hands = 'hold', cam 
   const state = { sim, swarm, view, mine, t: 0, launcher, mind: {}, aim: new THREE.Quaternion() };
   if (guard) for (const c of swarm.commands) c.defended = true;
   if (weak) for (const c of swarm.commands) { c.ship.dmg.hull *= weak; c.defended = weak < 0.5; }
+  if (last) swarm.commands.forEach((c, i) => { if (i === 1) c.ship.dmg.hull *= 0.05; else c.ship.alive = false; }); // two down already, the third nearly
   if (launch) { // out of their cells in ripples, straight out, then up and over into a cloud
     const out = V(1, 0, 0).applyQuaternion(launcher.quaternion);
     for (let i = 0; i < swarm.N; i++) { swarm.thrown[i] = 0; swarm.wait[i] = 0; const s = 30 + 90 * ((i * 7919) % 100) / 100; swarm.vx[i] = out.x * s; swarm.vy[i] = out.y * s; swarm.vz[i] = out.z * s; }
@@ -106,7 +107,7 @@ function say(g, text, w, h) {
   g.shadowColor = 'rgba(0,0,0,0.9)';
   g.shadowBlur = h * 0.012;
   g.fillStyle = '#f2ede2';
-  g.fillText(text, w * 0.035, h * 0.94);
+  text.split('\n').forEach((line, i, all) => g.fillText(line, w * 0.035, h * (0.94 - 0.068 * (all.length - 1 - i))));
   g.shadowBlur = 0;
 }
 
@@ -124,6 +125,8 @@ const HANDS = {
   dodge: (s) => (s.swarm.act === 'hold' && s.swarm.t > 1.35 ? { aim: s.mind.out ??= toward(s, s.swarm.at).cross(V(0, 1, 0)).normalize().add(V(0, 0.1, 0)).addScaledVector(toward(s, s.swarm.at), 0.4).normalize(), throttle: 1, boost: true } : { aim: toward(s, s.swarm.at), throttle: -0.6 }),
   /** Out through the side of the cage, guns first. */
   burst: (s) => (s.swarm.act === 'hold' && s.swarm.t > 2.2 ? { aim: s.mind.out ??= V(0.5, 0.15, -1).normalize(), throttle: 1, boost: s.swarm.t > 3.4, fire: true } : { aim: V(0.5, 0.15, -1).normalize(), throttle: -1 }),
+  /** On the last command drone, once the wall stands. */
+  finish: (s) => { const c = s.swarm.living()[0], f = s.sim.player.flight; return { aim: c ? toward(s, c.pos) : forwardOf(f.quaternion, V()), throttle: -1, fire: !!c && s.swarm.act === 'hold' && s.swarm.t > 0.6 }; },
   /** On one command drone till it is down, then the next. */
   hunt: (s) => { const live = s.swarm.living(), lit = live.filter((c) => c.lit > 0), c = lit.includes(s.mind.on) ? s.mind.on : (s.mind.on = nearLit(s) ?? live[0]), f = s.sim.player.flight; if (!c) return { throttle: 0 }; const d = c.pos.distanceTo(f.position), lead = c.pos.clone().sub(f.position).addScaledVector(c.vel.clone().sub(f.velocity), d / 420); return { aim: lead.normalize(), throttle: d > 170 ? 1 : -0.6, fire: true }; },
   /** The lance let go into the thick of the wall. */
@@ -140,6 +143,10 @@ const HANDS = {
 const CAMS = {
   /** From behind and beside your ship, looking at the middle of the swarm: both in shot. */
   side: (s, cam) => { const p = s.sim.player.flight.position, to = s.swarm.bound.clone().sub(p).normalize(); cam.position.copy(p).addScaledVector(to, -26).add(V(12, 9, 0)); cam.up.set(0, 1, 0); cam.lookAt(p.clone().addScaledVector(to, 140)); },
+  /** Off your ship's shoulder, a charge coming in across the picture: its length seen, not only its point. */
+  flank: (s, cam) => { const p = s.sim.player.flight.position, to = s.mind.to ??= s.swarm.at.clone().sub(p).normalize(), side = to.clone().cross(V(0, 1, 0)).normalize(); cam.position.copy(p).addScaledVector(to, -6).addScaledVector(side, 44).add(V(0, 15, 0)); cam.up.set(0, 1, 0); cam.lookAt(p.clone().addScaledVector(to, 44)); },
+  /** Your own view, from farther back: the ship small in the middle, more of what is round it. */
+  wide: (s, cam) => { const f = s.sim.player.flight, ahead = forwardOf(f.quaternion, V()); cam.position.copy(f.position).addScaledVector(ahead, -46).add(V(0, 17, 0)); cam.up.set(0, 1, 0); cam.lookAt(f.position.clone().addScaledVector(ahead, 60)); },
   /** Outside the whole shape, you in the middle of it. */
   out: (s, cam) => { const p = s.sim.player.flight.position; cam.position.copy(p).add(V(60, 95, 215)); cam.up.set(0, 1, 0); cam.lookAt(p); },
 };
@@ -187,4 +194,15 @@ function gpu(state, { frames = 6, rounds = 5 } = {}) {
   gfx.renderer.info.autoReset = true;
   return { best: Math.min(...best), median: best.sort((a, b) => a - b)[rounds >> 1], calls, triangles };
 }
-window.swarmLooks = { stage, portrait, gpu, SWARM, HANDS, CAMS, THREE };
+/** Pictures one over another, as one. */
+async function stack(urls) {
+  const images = await Promise.all(urls.map((u) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = u; }))), gap = 14, c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = images[0].width;
+  c.height = images.reduce((h, i) => h + i.height + gap, -gap);
+  g.fillStyle = '#1a1c20';
+  g.fillRect(0, 0, c.width, c.height);
+  let y = 0;
+  for (const i of images) { g.drawImage(i, 0, y); y += i.height + gap; }
+  return c.toDataURL('image/jpeg', 0.88);
+}
+window.swarmLooks = { stack, stage, portrait, gpu, SWARM, HANDS, CAMS, THREE };

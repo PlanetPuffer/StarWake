@@ -5,14 +5,14 @@ import * as THREE from 'three';
 import { SLOTS, createKit } from '../ship-looks/kit.js';
 
 /** The paints: grey steel, one dull ochre band, and nothing else with a colour of its own. Lights are the `lamp` and `fire` slots. */
-const PAINT = { body: 0x8d949c, accent: 0xb0822c, patch: 0x6c747d, dark: 0x343a43, metal: 0xa9b0b8, glass: 0x10161e, soot: 0x0c0e12, fire: 0x000000, lamp: 0x000000, flesh: 0, vein: 0 };
+const PAINT = { body: 0x93abd6, accent: 0xb8802a, patch: 0x7088b2, dark: 0x3e4e6a, metal: 0xa8bde4, glass: 0x10161e, soot: 0x0c0e12, fire: 0x000000, lamp: 0x000000, flesh: 0, vein: 0 };
 
 /** The kit's geometry with its paint and shade as vertex colours, and `glow`: 1 its gun's lamp, 2 its engine's flame (stretched by speed), 3 a command drone's lantern. */
 function painted(kit) {
   const g = kit.finish({ shade: true }), slot = g.attributes.slot, lit = g.attributes.lit, n = slot.count, color = new Float32Array(n * 3), glow = new Float32Array(n), c = new THREE.Color();
   for (let i = 0; i < n; i++) {
     const name = SLOTS[slot.getX(i)];
-    c.setHex(PAINT[name]).multiplyScalar(0.35 + 0.65 * lit.getX(i)).toArray(color, i * 3);
+    c.setHex(PAINT[name]).multiplyScalar(0.45 + 0.55 * lit.getX(i)).toArray(color, i * 3);
     glow[i] = name === 'lamp' ? 1 : name === 'fire' ? 2 : name === 'vein' ? 3 : 0;
   }
   const out = new THREE.BufferGeometry();
@@ -126,7 +126,7 @@ export function launchShip() {
   k.rod([0, 56, 122], [0, 92, 128], 1.4, { r1: 0.4, paint: 'metal' });
   k.box([20, 1, 1], [0, 74, 125], { paint: 'metal', cut: 0 });
   k.box([58, 58, 26], [0, 0, 164], { paint: 'dark', tail: [0.9, 0.9] });
-  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { k.box([20, 20, 14], [14 * a, 14 * b, 182], { paint: 'metal', both: false, tail: [1.12, 1.12] }); k.box([16, 16, 34], [14 * a, 14 * b, 202], { paint: 'fire', both: false, tail: [0.4, 0.4], cut: 0 }); }
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { k.box([20, 20, 14], [14 * a, 14 * b, 182], { paint: 'metal', both: false, tail: [1.12, 1.12] }); k.box([15, 15, 60], [14 * a, 14 * b, 214], { paint: 'fire', both: false, tail: [0.12, 0.12], cut: 0 }); }
   return painted(k);
 }
 

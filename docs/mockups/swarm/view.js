@@ -67,7 +67,7 @@ export function createSwarmView(scene, swarm, player, effects, { shape = 'B', mo
     cells.geometry.setAttribute('aLight', new THREE.InstancedBufferAttribute(l, 4));
     cells.frustumCulled = false;
     spots.forEach(([at, side], i) => cells.setMatrixAt(i, _m.compose(_p.set(side * 23.4, at[1], at[2]), _q.setFromAxisAngle(UP, (side * Math.PI) / 2), ONE)));
-    hull.material.userData.light.value.set(0, 0, 0.8, 1);
+    hull.material.userData.light.value.set(0, 0, 0.42, 1);
     ship.add(hull, cells);
     ship.position.copy(launcher.position);
     ship.quaternion.copy(launcher.quaternion);
