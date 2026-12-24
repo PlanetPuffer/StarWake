@@ -1,0 +1,385 @@
+// The kit the ships are built with (docs/superpowers/specs/2026-12-23-ship-looks-design.md): hulls lofted through
+// stations with hard folds, wings with a real section, engine bells you can see into, armour plates that lie over a hull.
+// Everything a ship is painted in goes into one geometry, each triangle carrying the number of its paint (SLOTS), so a
+// whole hull is one draw call whatever its colours.
+// Axes: forward = -Z, up = +Y, right = +X. `fine` false draws the same ship cheap, for far off and for crowds.
+import * as THREE from 'three';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+/** The paints by number: hull, the side's colour, second paint, gunmetal, bare metal, glass, soot, an engine's fire, a lamp, a Bloom ship's flesh and its lit veins. */
+export const SLOTS = ['body', 'accent', 'patch', 'dark', 'metal', 'glass', 'soot', 'fire', 'lamp', 'flesh', 'vein'];
+export const PARTS = 28; // the most moving parts a ship has
+const CREASE = 0.5; // faces that meet at more than this (radians) meet in an edge
+
+/** Half sections from the top round the right side to the keel, [x, y] of the half width and of the height over or under the middle. */
+const SECTIONS = {
+  block: [[0, 1], [0.84, 1], [1, 0.76], [1, -0.76], [0.84, -1], [0, -1]],              // a slab with its corners cut
+  belt: [[0, 1], [0.56, 1], [0.78, 0.86], [1, 0.12], [1, -0.4], [0.72, -1], [0, -1]],  // sloped armour over a belt
+  fold: [[0, 1], [0.34, 0.95], [0.72, 0.6], [1, 0], [0.82, -0.42], [0.4, -1], [0, -1]], // a chine down each flank
+  facet: [[0, 1], [0.26, 0.9], [1, 0], [0.5, -0.8], [0, -1]],                           // few, flat faces
+  round: Array.from({ length: 9 }, (_, i) => [Math.sin((Math.PI * i) / 8), Math.cos((Math.PI * i) / 8)]),
+};
+
+/** `keys` ([z, ...values], z rising) at z: straight between them, or (`smooth`) a curve that never overshoots. */
+function along(keys, z, smooth) {
+  const last = keys.length - 1;
+  if (z <= keys[0][0]) return keys[0].slice(1);
+  if (z >= keys[last][0]) return keys[last].slice(1);
+  let i = 0;
+  while (z > keys[i + 1][0]) i++;
+  const [a, b] = [keys[i], keys[i + 1]], d = b[0] - a[0], t = (z - a[0]) / d;
+  if (!smooth) return a.slice(1).map((v, k) => v + (b[k + 1] - v) * t);
+  return a.slice(1).map((v, k) => {
+    const slope = (j) => (keys[j + 1][k + 1] - keys[j][k + 1]) / (keys[j + 1][0] - keys[j][0]);
+    const here = slope(i), at = (l, r) => (l * r <= 0 ? 0 : (2 * l * r) / (l + r));
+    const m0 = i ? at(slope(i - 1), here) : here, m1 = i < last - 1 ? at(here, slope(i + 1)) : here, t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * v + (t3 - 2 * t2 + t) * d * m0 + (3 * t2 - 2 * t3) * b[k + 1] + (t3 - t2) * d * m1;
+  });
+}
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+/** A ship being put together. `finish()` gives its geometry; `engines` ([x, y, z, half width, half height, moving part]) where its fires burn; `parts` what moves. */
+export function createKit({ fine = true } = {}) {
+  const tris = []; // { p: 9 numbers, uv: 6, slot, hot, part, round }
+  const engines = [], parts = [];
+  let on = -1; // the moving part what is drawn now belongs to, -1 the hull's own (see `move`)
+  let here = null; // where what is drawn now is put (see `place`)
+  let round = 0; // the round of a rack what is drawn now is, 0 none (see `load`)
+  const slotOf = (name) => { const n = SLOTS.indexOf(name); if (n < 0) throw new Error(`no paint "${name}"`); return n; };
+
+  const tri = (a, b, c, slot, uv, hot = null, part = on) => {
+    if (Math.hypot(...cross(sub(b, a), sub(c, a))) < 1e-9) return;
+    tris.push({ p: here ? [...here(a), ...here(b), ...here(c)] : [...a, ...b, ...c], uv, slot: slotOf(slot), hot, part, round });
+  };
+  /** A shape's triangles: `list` its skin, all wound one way, and `ends` its flat ends. Each is turned to face out (`wound` -1: the skin is wound the wrong way, whatever its shape); its mirror image too, if `both` ('left': only that). */
+  const put = (list, both, map = (p) => p, ends = [], wound = 0) => {
+    const mid = [0, 1, 2].map((k) => list.reduce((s, t) => s + t[0][k] + t[1][k] + t[2][k], 0) / (3 * list.length));
+    const out = ([a, b, c]) => { const [u, v, w] = [sub(a, mid), sub(b, mid), sub(c, mid)], n = cross(v, w); return u[0] * n[0] + u[1] * n[1] + u[2] * n[2]; };
+    const turned = ([a, b, c, slot, uv, hot]) => [a, c, b, slot, [uv[0], uv[1], uv[4], uv[5], uv[2], uv[3]], hot && [hot[0], hot[2], hot[1]]];
+    const faced = (wound || list.reduce((s, t) => s + out(t), 0)) < 0 ? list.map(turned) : list;
+    for (const [a, b, c, slot, uv, hot] of [...faced, ...ends.map((t) => (out(t) < 0 ? turned(t) : t))]) {
+      const [A, B, C] = [map(a), map(b), map(c)];
+      if (both !== 'left') tri(A, B, C, slot, uv, hot);
+      if (both) { const m = ([x, y, z]) => [-x, y, z]; tri(m(A), m(C), m(B), slot, [uv[0], uv[1], uv[4], uv[5], uv[2], uv[3]], hot && [hot[0], hot[2], hot[1]], here ? on : twin(on)); }
+    }
+  };
+  /** Quads between `rows` of points; `paint(i, j)` names each one's colour (null: a hole). */
+  const skin = (rows, uvs, paint) => {
+    const out = [];
+    for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < rows[i].length - 1; j++) {
+      const slot = paint(i, j);
+      if (!slot) continue;
+      const q = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]].map(([r, s]) => [rows[r][s], uvs[r][s]]);
+      const [A, B, C, D] = q;
+      out.push([A[0], B[0], C[0], slot, [...A[1], ...B[1], ...C[1]]], [A[0], C[0], D[0], slot, [...A[1], ...C[1], ...D[1]]]);
+    }
+    return out;
+  };
+  const cap = (row, slot) => {
+    const mid = [0, 1, 2].map((k) => row.reduce((s, p) => s + p[k], 0) / row.length), out = [];
+    for (let j = 0; j < row.length - 1; j++) { const [a, b] = [row[j], row[j + 1]]; out.push([mid, a, b, slot, [mid[0], mid[1], a[0], a[1], b[0], b[1]]]); }
+    return out;
+  };
+
+  /**
+   * A hull through `keys` ([z, half width, top, bottom, x, y], z rising from the nose) round `section`. A point on it is
+   * named by z and its station: 0 the top, then the section's own corners in turn down the right side (minus: the left).
+   * `paint(z, station)` names a face's colour by its middle; `cuts` are further z's where the colour may change; `ends` the
+   * colours of its flat front and back (null: open). Returns `{ at(z, station, off), z0, z1, n }`.
+   */
+  function hull(keys, { section = 'block', smooth = false, paint = 'body', cuts = [], ends, steps = 7, both = false, rot = null, pivot = [0, 0, 0] } = {}) {
+    const half = Array.isArray(section) ? section : section === 'round' && !fine ? SECTIONS.round.filter((_, i) => i % 2 === 0) : SECTIONS[section], n = half.length - 1;
+    const name = typeof paint === 'function' ? paint : () => paint;
+    const [e0, e1] = ends ?? [name(keys[0][0], 0.5), name(keys.at(-1)[0], 0.5)];
+    const point = (z, s, off = 0) => {
+      const [w, t, b, x = 0, y = 0] = along(keys, z, smooth), side = s < 0 ? -1 : 1, k = Math.min(n, Math.abs(s)), i = Math.min(n - 1, Math.floor(k)), f = k - i;
+      const [px, py] = [0, 1].map((c) => half[i][c] + (half[i + 1][c] - half[i][c]) * f);
+      const q = [px * w, py * (py > 0 ? t : b)], g = 1e-6 + Math.hypot(px / (w + 1e-3), py / ((py > 0 ? t : b) + 1e-3));
+      return [x + side * (q[0] + (off * px) / (w + 1e-3) / g), y + q[1] + (off * py) / ((py > 0 ? t : b) + 1e-3) / g, z];
+    };
+    const turn = rot && turner(rot, pivot), at = turn ? (...a) => turn(point(...a)) : point;
+    const zs = new Set([...keys.map((k) => k[0]), ...cuts]);
+    if (smooth) { const m = fine ? steps : 2; keys.slice(1).forEach((k, i) => { for (let j = 1; j < m; j++) zs.add(keys[i][0] + ((k[0] - keys[i][0]) * j) / m); }); }
+    const at_ = [...zs].sort((a, b) => a - b), stations = [...Array.from({ length: n }, (_, i) => i), ...Array.from({ length: n + 1 }, (_, i) => -(n - i))];
+    const girth = Math.max(...keys.map((k) => k[1] + (k[2] + k[3]) / 2)) * 2.6 / n;
+    const rows = at_.map((z) => stations.map((s) => point(z, s))), uvs = at_.map((z) => stations.map((s, j) => [j * girth, z]));
+    const mid = (j) => { const [a, b] = [stations[j], stations[j + 1]]; return j === n - 1 ? n - 0.5 : (a + b) / 2; };
+    const list = skin(rows, uvs, (i, j) => name((at_[i] + at_[i + 1]) / 2, mid(j)));
+    put(list, both, turn ?? undefined, [...(e0 ? cap(rows[0], e0) : []), ...(e1 ? cap(rows.at(-1), e1) : [])]);
+    return { at, z0: at_[0], z1: at_.at(-1), n, keys, zs: at_ };
+  }
+
+  /** A plate lying on hull `h` from z0 to z1 and station s0 to s1, `rise` proud of it (its tail `lift`, if it laps like a tile). */
+  function plate(h, [z0, z1], [s0, s1], { rise = 0.03, lift = rise, paint = 'body', both = false, slant = 0 } = {}) {
+    const zs = [z0, ...h.zs.filter((z) => z > z0 + 1e-3 && z < z1 - 1e-3), z1], ss = [s0];
+    for (let s = Math.floor(s0) + 1; s < s1; s++) ss.push(s);
+    ss.push(s1);
+    const rows = [], uvs = [];
+    const row = (z, off, sink) => { // `slant` leans its front and back edges
+      const lean = (s) => slant * ((s - s0) / (s1 - s0) - 0.5) * 2, r = [h.at(z + lean(s0), s0, -0.02), ...ss.map((s) => h.at(z + lean(s), s, off)), h.at(z + lean(s1), s1, -0.02)];
+      rows.push(sink ? r.map((_, j) => h.at(z + lean(ss[Math.min(ss.length - 1, Math.max(0, j - 1))]), ss[Math.min(ss.length - 1, Math.max(0, j - 1))], -0.02)) : r);
+      uvs.push(r.map((_, j) => [j * 0.4, z]));
+    };
+    row(z0, 0, true);
+    for (const z of zs) row(z, rise + (lift - rise) * ((z - z0) / (z1 - z0)), false);
+    row(z1, 0, true);
+    put(skin(rows, uvs, () => paint), both);
+  }
+
+  /** A wing through `keys` ([x, y, lead z, trail z, thickness], x rising outward), sharp in front; `paint(span 0.., back 0 to 1)`. */
+  function wing(keys, { paint = 'body', both = true, rot = null, pivot = [0, 0, 0], section = [[0, 0], [0.16, 0.7], [0.4, 1], [0.78, 0.8], [1, 0.18], [1, -0.18], [0.78, -0.6], [0.4, -0.8], [0.16, -0.55], [0, 0]], tip } = {}) {
+    const name = typeof paint === 'function' ? paint : () => paint;
+    const rows = keys.map(([x, y, lead, trail, thick]) => section.map(([c, t]) => [x, y + (t * thick) / 2, lead + (trail - lead) * c]));
+    const uvs = rows.map((r) => r.map(([x, , z]) => [x, z]));
+    const list = skin(rows, uvs, (i, j) => name(i, (section[j][0] + section[j + 1][0]) / 2, section[j][1] >= 0 && section[j + 1][1] >= -0.01));
+    put(list, both, rot ? turner(rot, pivot) : undefined, [...cap(rows[0], name(0, 0.5, true)), ...cap(rows.at(-1), tip ?? name(keys.length - 2, 0.5, true))]);
+    /** A point on its upper (`up` 1) or under (-1) face, `x` out and `c` of the way back. */
+    return (x, c, up = 1, off = 0) => {
+      const i = Math.max(0, Math.min(keys.length - 2, keys.findIndex((k) => k[0] >= x) - 1)), t = (x - keys[i][0]) / (keys[i + 1][0] - keys[i][0]);
+      const [y, lead, trail, thick] = [1, 2, 3, 4].map((k) => keys[i][k] + (keys[i + 1][k] - keys[i][k]) * t);
+      const s = up > 0 ? [[0, 0], [0.16, 0.7], [0.4, 1], [0.78, 0.8], [1, 0.18]] : [[0, 0], [0.16, -0.55], [0.4, -0.8], [0.78, -0.6], [1, -0.18]];
+      let k = 0;
+      while (k < 3 && s[k + 1][0] < c) k++;
+      const f = (c - s[k][0]) / (s[k + 1][0] - s[k][0]);
+      return [x, y + ((s[k][1] + (s[k + 1][1] - s[k][1]) * f) * thick) / 2 + up * off, lead + (trail - lead) * c];
+    };
+  }
+
+  /** A box [w, h, l] about `pos`, its corners cut; `nose` [w, h] shares at its front, `tail` at its back. */
+  function box([w, h, l], [x, y, z], { paint = 'body', nose = [1, 1], tail = [1, 1], cut = Math.min(w, h, l) * 0.16, rot = null, both = x > 0, section = 'block', drop = [0, 0], cuts, ends } = {}) {
+    const c = Math.min(cut, l * 0.3), [a, b] = [-l / 2, l / 2], k = (t) => [nose[0] + (tail[0] - nose[0]) * t, nose[1] + (tail[1] - nose[1]) * t, drop[0] + (drop[1] - drop[0]) * t];
+    const row = (zz, t, inset) => { const [kw, kh, dy] = k(t); const hw = Math.max(0.004, (w * kw) / 2 - inset), hh = Math.max(0.004, (h * kh) / 2 - inset); return [z + zz, hw, hh, hh, x, y + dy]; };
+    return hull(fine ? [row(a, 0, c), row(a + c, c / l, 0), row(b - c, 1 - c / l, 0), row(b, 1, c)] : [row(a, 0, 0), row(b, 1, 0)], { section, paint, both, rot, pivot: [x, y, z], cuts, ends });
+  }
+
+  /** A flat outline of [x, z] points at height y, `thick`, its edges cut. */
+  function sheet(outline, y, thick, { paint = 'body', edge = paint, both = false, rot = null, pivot = [0, 0, 0], cut = thick * 0.35 } = {}) {
+    let area = 0;
+    outline.forEach(([x, z], i) => { const [a, b] = outline[(i + 1) % outline.length]; area += x * b - a * z; });
+    const pts = area > 0 ? outline : [...outline].reverse(), m = pts.length;
+    const inset = pts.map(([x, z], i) => { // each corner drawn in by `cut`
+      const [px, pz] = pts[(i + m - 1) % m], [nx, nz] = pts[(i + 1) % m], u = norm([x - px, z - pz, 0]), v = norm([nx - x, nz - z, 0]);
+      const n1 = [-u[1], u[0]], n2 = [-v[1], v[0]], k = cut / Math.max(0.35, 1 + n1[0] * n2[0] + n1[1] * n2[1]);
+      return [x + (n1[0] + n2[0]) * k, z + (n1[1] + n2[1]) * k];
+    });
+    const h = thick / 2, faces = THREE.ShapeUtils.triangulateShape(inset.map(([x, z]) => new THREE.Vector2(x, z)), []).flatMap((f) => [1, -1].map((up) => {
+      const T = f.map((i) => [inset[i][0], y + up * h, inset[i][1]]);
+      return [...T, paint, T.flatMap((p) => [p[0], p[2]])];
+    }));
+    const ring = (p, yy) => [...p, p[0]].map(([x, z]) => [x, yy, z]), rows = [ring(inset, y + h), ring(pts, y + h - cut), ring(pts, y - h + cut), ring(inset, y - h)];
+    put(skin(rows, rows.map((r, i) => r.map((p) => [p[0] + p[2], i * 0.05])), () => edge), both, rot ? turner(rot, pivot) : undefined, faces);
+  }
+
+  /** A fin standing on `root` [x, y, z], leaning out by `cant`: `outline` [height up it, z back from the root]. */
+  const fin = (outline, thick, [x, y, z], cant, { both = x > 0, ...o } = {}) => sheet(outline.map(([h, d]) => [x + h, z + d]), y, thick, { ...o, both, rot: [0, 0, Math.PI / 2 - cant], pivot: [x, y, z] });
+
+  /** An outline for `drum`: round, or a box with cut corners, half width 1 and half height 1. */
+  const RINGS = {
+    round: (n) => Array.from({ length: n }, (_, i) => [Math.sin((2 * Math.PI * i) / n), Math.cos((2 * Math.PI * i) / n)]),
+    square: () => [[-0.72, 1], [0.72, 1], [1, 0.62], [1, -0.62], [0.72, -1], [-0.72, -1], [-1, -0.62], [-1, 0.62]],
+    slot: () => [[-0.94, 1], [0.94, 1], [1, 0.5], [1, -0.5], [0.94, -1], [-0.94, -1], [-1, -0.5], [-1, 0.5]],
+  };
+  /** A shape turned about Z at [x, y]: `profile` rows [z, half width, half height, paint of the band that follows, heat]. Its outside is where z rises along the profile, its inside where it falls. `stand` [y, z]: upright there instead, its profile's z its height. */
+  function drum([x, y], profile, { ring = 'round', seg = 20, both = x > 0, stand = null } = {}) {
+    const n = fine ? seg : Math.max(6, Math.round(seg * 0.45)), o = RINGS[ring](n);
+    o.push(o[0]);
+    const rows = profile.map(([z, w, h]) => o.map(([a, b]) => [x + a * w, y + b * h, z])), list = [];
+    for (let i = 0; i < rows.length - 1; i++) {
+      const uvs = [rows[i], rows[i + 1]].map((r, q) => r.map((_, j) => [(j / n) * 6 * profile[i][1], profile[i + q][0]]));
+      const [ha, hb] = [profile[i][4] ?? 1, profile[i + 1][4] ?? 1];
+      for (const t of skin([rows[i], rows[i + 1]], uvs, () => profile[i][3])) list.push(profile[i][3] === 'fire' ? [...t, t.slice(0, 3).map((p) => (rows[i].includes(p) ? ha : hb))] : t);
+    }
+    put(list, both, stand ? ([a, b, c]) => [a, stand[0] + c, stand[1] - b] : undefined, [], -1);
+  }
+
+  /**
+   * An engine's bell whose mouth is at `z`: a collar, petals drawn in to a lip, and a throat you look down with its fire
+   * at the bottom. `w`, `h` its half width and height; `ring` its shape. Its flame leaves from just inside the lip.
+   */
+  function bell([x, y, z], w, h = w, { ring = 'round', seg = 20, collar = 'dark', depth = 0.9, both = x > 0, petals = 'metal', long = 1.1, lean = 0.2, open = 0.16, vanes = [0.5, 2.59, 4.71] } = {}) {
+    const m = Math.min(w, h), l = m * long, lip = ring === 'round' ? 0.86 : 0.9, wall = m * 0.12;
+    const at = (zz, k, paint, hot) => [zz, w * k, h * k, paint, hot], inn = (zz, k, paint, hot) => [zz, Math.max(0.001, w * k - wall), Math.max(0.001, h * k - wall), paint, hot];
+    drum([x, y], [at(z - l * 1.25, 0.8, collar), at(z - l * 1.25, 1.04, collar), at(z - l * 0.78, 1.04, collar), at(z - l * 0.72, 0.9, collar)], { ring, seg, both });
+    // In its collar the bell leans against the turn, and its petals open as it boosts and close on the brake.
+    move([x, y, z - l * 0.85], (s) => ({ turn: [-lean * s.pitch, lean * s.yaw, 0], flare: (open * s.boost - 0.6 * open * s.brake) / l }), (k) => {
+      for (const side of both ? [1, -1] : [1]) engines.push([side * x, y, z - m * depth * 0.3, w * lip - wall, h * lip - wall, side > 0 ? k : twin(k)]);
+      drum([x, y], [
+        at(z - l * 0.85, 0.97, petals), at(z, lip, 'dark'),
+        inn(z, lip, 'soot'), inn(z - m * depth * 0.45, lip * 1.02, 'fire', 0.03), inn(z - m * depth, lip * 0.98, 'fire', 0.3), inn(z - m * depth * 1.02, lip * 0.6, 'fire', 0.75), [z - m * depth * 1.02, 0.001, 0.001, 'fire', 1],
+      ], { ring, seg, both });
+      // The flame holder: a dark plug in the throat with vanes out to its wall, so the fire is seen past something.
+      detail(() => {
+        const f = z - m * depth * 0.62, pw = w * lip - wall, ph = h * lip - wall;
+        if (ring !== 'round') for (const dy of [-0.34, 0.34]) box([pw * 1.96, m * 0.09, m * 0.24], [x, y + ph * dy, f], { paint: 'soot', both, cut: 0 }); // or slats, across a flat mouth
+        else drum([x, y], [[f - m * 0.3, pw * 0.3, ph * 0.3, 'soot'], [f, pw * 0.3, ph * 0.3, 'soot'], [f + m * 0.16, 0.001, 0.001, 'soot']], { ring, seg: 10, both });
+        for (const a of ring === 'round' ? vanes : []) box([pw * 0.72, m * 0.07, m * 0.1], [x + Math.cos(a) * pw * 0.62, y + Math.sin(a) * ph * 0.62, f], { paint: 'soot', rot: [0, 0, a], both, cut: 0 });
+      });
+    });
+  }
+
+  /** A rod from `a` to `b`, `r` thick (`r1` at its end). */
+  function rod(a, b, r, { r1 = r, seg = 8, paint = 'dark', both = false } = {}) {
+    const d = norm(sub(b, a)), u = norm(cross(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), v = cross(d, u), n = fine ? seg : 5;
+    const ring = (c, rr) => Array.from({ length: n + 1 }, (_, i) => { const t = (2 * Math.PI * i) / n; return [0, 1, 2].map((k) => c[k] + rr * (Math.cos(t) * u[k] + Math.sin(t) * v[k])); });
+    const rows = [ring(a, r), ring(b, r1)], list = skin(rows, rows.map((q, i) => q.map((_, j) => [j * 0.1, i])), () => paint);
+    put(list, both, undefined, [...cap(rows[0], paint), ...cap(rows[1], paint)]);
+  }
+
+  /** Any other geometry in one paint: the game's own parts (a shield's and a module's, gen/hardware.js). */
+  function other(geometry, paint) {
+    const g = geometry.index ? geometry.toNonIndexed() : geometry, p = g.attributes.position.array, uv = g.attributes.uv?.array;
+    for (let t = 0; t < p.length / 9; t++) tri([...p.slice(t * 9, t * 9 + 3)], [...p.slice(t * 9 + 3, t * 9 + 6)], [...p.slice(t * 9 + 6, t * 9 + 9)], paint, uv ? [...uv.slice(t * 6, t * 6 + 6)] : [0, 0, 0, 0, 0, 0]);
+  }
+
+  /** The whole ship as one geometry: normals creased, worn edges marked, corners shaded. */
+  function finish({ shade = fine } = {}) {
+    const n = tris.length, g = new THREE.BufferGeometry(), position = new Float32Array(n * 9), uv = new Float32Array(n * 6), slot = new Float32Array(n * 3), part = new Float32Array(n * 3), rounds = new Float32Array(n * 3), hot = new Float32Array(n * 3).fill(1);
+    tris.forEach((t, i) => { position.set(t.p, i * 9); uv.set(t.uv, i * 6); slot.fill(t.slot, i * 3, i * 3 + 3); part.fill(t.part, i * 3, i * 3 + 3); rounds.fill(t.round, i * 3, i * 3 + 3); if (t.hot) hot.set(t.hot, i * 3); });
+    g.setAttribute('position', new THREE.BufferAttribute(position, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('slot', new THREE.BufferAttribute(slot, 1));
+    g.setAttribute('part', new THREE.BufferAttribute(part, 1));
+    g.setAttribute('round', new THREE.BufferAttribute(rounds, 1));
+    const out = toCreasedNormals(g, CREASE);
+    out.setAttribute('edge', new THREE.BufferAttribute(edges(position), 3));
+    const lit = shade ? corners(position, out.attributes.normal.array) : new Float32Array(n * 3).fill(1);
+    tris.forEach((t, i) => { if (t.hot) lit.set(hot.subarray(i * 3, i * 3 + 3), i * 3); }); // a fire's own brightness in place of its shade
+    out.setAttribute('lit', new THREE.BufferAttribute(lit, 1));
+    return out;
+  }
+
+  /** `draw()` with its origin put at `at`, its unit `u` long, and stood on its head if `dir` is -1 (hung under a hull). */
+  function place(at, u, draw, dir = 1) {
+    const out = here;
+    here = ([x, y, z]) => { const p = [at[0] + dir * x * u, at[1] + dir * y * u, at[2] + z * u]; return out ? out(p) : p; };
+    draw();
+    here = out;
+  }
+
+  /** `draw()` as round `n` (from 0) of the rack in slot `slot` (from 0): drawn while the rack holds more than `n` (motion.js `stock`). */
+  function load(slot, n, draw) {
+    round = slot * 16 + n + 1;
+    draw();
+    round = 0;
+  }
+
+  /**
+   * What `draw` puts down is a moving part, hinged at `at`; what it draws on both sides makes a mirrored part of its own.
+   * `pose(s)` says where it stands for the ship's state `s` (motion.js): `{ turn: [x, y, z], slide: [x, y, z], flare }`, a
+   * turn about the hinge (radians about each axis), a slide along its own axes, and how much wider it stands for each
+   * unit behind the hinge (petals opening). A part drawn inside another rides on it. Far off nothing moves but what is
+   * `far`. With a `name` it can also come off: `hide(name)` (motion.js) takes it from the ship, and `pieceOf` gives it as a
+   * geometry of its own to throw. Its mirror image is `name` with a `-left` on it.
+   */
+  function move(at, pose, draw, { far = false, name = null } = {}) {
+    if (!fine && !far && !name) { draw(on); return; }
+    const over = on;
+    on = addPart(here ? here(at) : at, pose, over, false, name);
+    draw(on);
+    on = over;
+  }
+  function addPart(at, pose, over, mirror, name) {
+    if (parts.length >= PARTS) throw new Error('too many moving parts');
+    return parts.push({ at, pose, on: over, mirror, name, twin: null }) - 1;
+  }
+  /** The mirror image of part `k`, made when something is first drawn on it: the part itself if it hangs on the middle line. */
+  function twin(k) {
+    if (k < 0) return k;
+    const p = parts[k];
+    if (p.at[0] === 0 && twin(p.on) === p.on) return k;
+    return (p.twin ??= addPart([-p.at[0], p.at[1], p.at[2]], p.pose, twin(p.on), true, p.name && `${p.name}-left`));
+  }
+
+  /** `draw()` on moving part `k` (what `move` handed its own), or on its mirror image. */
+  function ride(k, left, draw) {
+    const over = on;
+    on = left ? twin(k) : k;
+    draw();
+    on = over;
+  }
+
+  /** `draw()` only on the fine ship: what is too small to see from far off. */
+  const detail = (draw) => { if (fine) draw(); };
+  return { fine, hull, plate, wing, box, sheet, fin, drum, bell, rod, place, load, move, ride, other, detail, engines, parts, finish };
+}
+
+/** Part `k` of a ship's `geometry`, with all that rides on it (`parts`: kit.parts), as a geometry about its hinge. */
+export function pieceOf(geometry, parts, k) {
+  const rides = (p) => { for (let i = p; i >= 0; i = parts[i].on) if (i === k) return true; return false; };
+  const from = geometry.attributes, keep = [], out = new THREE.BufferGeometry();
+  for (let v = 0; v < from.part.count; v += 3) if (rides(from.part.getX(v))) keep.push(v, v + 1, v + 2);
+  for (const [name, a] of Object.entries(from)) {
+    const array = new Float32Array(keep.length * a.itemSize);
+    keep.forEach((v, i) => { for (let c = 0; c < a.itemSize; c++) array[i * a.itemSize + c] = name === 'part' ? -1 : a.array[v * a.itemSize + c]; });
+    out.setAttribute(name, new THREE.BufferAttribute(array, a.itemSize));
+  }
+  return out.translate(...parts[k].at.map((v) => -v));
+}
+
+function turner([rx, ry, rz], [px, py, pz]) {
+  const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)), v = new THREE.Vector3();
+  return ([x, y, z]) => { v.set(x - px, y - py, z - pz).applyMatrix4(m); return [v.x + px, v.y + py, v.z + pz]; };
+}
+
+/**
+ * How far each point of a triangle is from its worn edges, one number an edge: an edge is worn where two faces meet
+ * standing out at more than about 25 degrees (its other face's paint does not matter). Far (9) from any other.
+ */
+function edges(p) {
+  const n = p.length / 9, faces = [], at = new Map(), out = new Float32Array(p.length).fill(9);
+  const key = (i) => `${Math.round(p[i] * 500)},${Math.round(p[i + 1] * 500)},${Math.round(p[i + 2] * 500)}`;
+  for (let t = 0; t < n; t++) {
+    const a = [p[t * 9], p[t * 9 + 1], p[t * 9 + 2]], b = [p[t * 9 + 3], p[t * 9 + 4], p[t * 9 + 5]], c = [p[t * 9 + 6], p[t * 9 + 7], p[t * 9 + 8]];
+    faces.push({ v: [a, b, c], n: norm(cross(sub(b, a), sub(c, a))) });
+    const k = [0, 3, 6].map((d) => key(t * 9 + d));
+    for (let e = 0; e < 3; e++) { const [x, y] = [k[(e + 1) % 3], k[(e + 2) % 3]], id = x < y ? `${x}|${y}` : `${y}|${x}`; if (!at.has(id)) at.set(id, []); at.get(id).push([t, e]); }
+  }
+  for (const list of at.values()) {
+    if (list.length !== 2) continue;
+    const [[t, e], [u, f]] = list, A = faces[t], B = faces[u], dot = A.n[0] * B.n[0] + A.n[1] * B.n[1] + A.n[2] * B.n[2];
+    if (dot > 0.9) continue;
+    const far = sub(B.v[f], A.v[(e + 1) % 3]);
+    if (far[0] * A.n[0] + far[1] * A.n[1] + far[2] * A.n[2] > 1e-4) continue; // a corner that stands in, not out
+    for (const [T, E, F] of [[t, e, A], [u, f, B]]) {
+      const q = F.v[E], r = F.v[(E + 1) % 3], s = F.v[(E + 2) % 3], h = Math.hypot(...cross(sub(s, r), sub(q, r))) / Math.hypot(...sub(s, r));
+      for (let v = 0; v < 3; v++) out[T * 9 + v * 3 + E] = v === E ? h : 0;
+    }
+  }
+  return out;
+}
+
+/** How open each point is to the sky round it (1 open, less in a corner), from the ship's own shape on a coarse grid. */
+function corners(p, normals) {
+  let r = 0;
+  for (let i = 0; i < p.length; i++) r = Math.max(r, Math.abs(p[i]));
+  const N = 72, cell = (2.1 * r) / N, half = N / 2, grid = new Uint8Array(N * N * N), id = (x, y, z) => (x < 0 || y < 0 || z < 0 || x >= N || y >= N || z >= N ? -1 : (x * N + y) * N + z);
+  const mark = (x, y, z) => { const k = id(Math.floor(x / cell + half), Math.floor(y / cell + half), Math.floor(z / cell + half)); if (k >= 0) grid[k] = 1; };
+  for (let t = 0; t < p.length; t += 9) {
+    const u = Math.ceil(Math.hypot(p[t + 3] - p[t], p[t + 4] - p[t + 1], p[t + 5] - p[t + 2]) / cell / 0.8), v = Math.ceil(Math.hypot(p[t + 6] - p[t], p[t + 7] - p[t + 1], p[t + 8] - p[t + 2]) / cell / 0.8), m = Math.max(1, u, v);
+    for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) { const a = i / m, b = j / m, c = 1 - a - b; mark(p[t] * c + p[t + 3] * a + p[t + 6] * b, p[t + 1] * c + p[t + 4] * a + p[t + 7] * b, p[t + 2] * c + p[t + 5] * a + p[t + 8] * b); }
+  }
+  const DIRS = Array.from({ length: 22 }, (_, i) => { const y = 1 - (2 * (i + 0.5)) / 22, a = i * 2.39996, s = Math.sqrt(1 - y * y); return [Math.cos(a) * s, y, Math.sin(a) * s]; });
+  const out = new Float32Array(p.length / 3), seen = new Map();
+  for (let i = 0; i < p.length; i += 3) {
+    const n = [normals[i], normals[i + 1], normals[i + 2]], key = `${Math.round(p[i] * 60)},${Math.round(p[i + 1] * 60)},${Math.round(p[i + 2] * 60)},${Math.round(n[0] * 3)},${Math.round(n[1] * 3)},${Math.round(n[2] * 3)}`;
+    let v = seen.get(key);
+    if (v === undefined) {
+      let shut = 0, sum = 0;
+      for (const d of DIRS) {
+        const k = d[0] * n[0] + d[1] * n[1] + d[2] * n[2];
+        if (k < 0.15) continue;
+        sum += k;
+        for (let s = 1; s <= 7; s++) {
+          const f = cell * (1 + s * 1.15), g = grid[id(Math.floor((p[i] + n[0] * cell * 1.6 + d[0] * f) / cell + half), Math.floor((p[i + 1] + n[1] * cell * 1.6 + d[1] * f) / cell + half), Math.floor((p[i + 2] + n[2] * cell * 1.6 + d[2] * f) / cell + half))];
+          if (g) { shut += k * (1 - (s - 1) / 9); break; }
+        }
+      }
+      seen.set(key, (v = 1 - 0.75 * (shut / sum)));
+    }
+    out[i / 3] = v;
+  }
+  return out;
+}
