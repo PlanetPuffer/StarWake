@@ -55,6 +55,11 @@ const NONE = Object.freeze([]);
 export const OPENING = Object.freeze(['belt', 'ringed', 'wrecks']);
 /** Each boss and the sector it joins the pool from: sectors 1 and 2 draw from the gentler two. */
 const BOSS_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, ringfort: 4, maelstrom: 5, ovarch: 6, prism: 7, ironmaw: 8 });
+/**
+ * How often each boss comes up beside the others in its sector's pool (the Arsenal design, §10): the warships most, the
+ * odd ones a third as often. 0: known but never drawn (a boss still being built). Every boss has one.
+ */
+export const BOSS_DRAW = Object.freeze({ carrier: 3, dreadnought: 3, leviathan: 1, ringfort: 2, maelstrom: 1, ovarch: 1, prism: 1, ironmaw: 2 });
 const THIRD_CARD_FROM = 3; // from this sector a route has 3 cards…
 const THIRD_CARD_ODDS = 1 / 3; // …with these odds
 const PLANET_DUE = 3; // sectors flown from PLANET_FROM on with no planet, after which a route offers one at least
@@ -91,8 +96,16 @@ export const isOrdinary = (x) => !x.capital && !x.battle && !isObjective(x.mix) 
 /** Whether a card or a run's sector is an ordinary one with a boss to end it (see isOrdinary). */
 export const bossSector = (x) => isOrdinary(x) && Boolean(x.boss);
 
-/** The bosses sector `s` can be drawn from. */
+/** The bosses sector `s` knows, each drawn as often as its weight (BOSS_DRAW). */
 export const bossPool = (s) => Object.keys(BOSS_FROM).filter((b) => BOSS_FROM[b] <= s);
+/** One of `bosses` by their `weights`, from one number of `rng`, as a plain pick takes, so nothing drawn after shifts. */
+export function drawBoss(rng, bosses, weights = BOSS_DRAW) {
+  let left = rng.next() * bosses.reduce((n, b) => n + weights[b], 0);
+  return bosses.find((b) => (left -= weights[b]) < 0);
+}
+/** The mean of `value(boss, i)` over `bosses`, each as often as it is drawn: what the difficulty model averages by. */
+export const bossMean = (bosses, value, weights = BOSS_DRAW) =>
+  bosses.reduce((n, b, i) => n + (weights[b] ? weights[b] * value(b, i) : 0), 0) / bosses.reduce((n, b) => n + weights[b], 0);
 
 /** The type of the planet a planet sector from `seed`, as sector `sector` held by `territory`, descends to, for a pilot of `side`. */
 const descentBiome = (seed, sector, territory, side) => {
@@ -172,7 +185,7 @@ export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home) 
     const solo = territoryFor(draw, run.side, k, SOLO); // where it falls back to, an objective the card rules turn away (see keepObjectives)
     return {
       index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k, isObjective(mix) ? solo : territory, run.side) : null, // an objective is never a planet's: such a card falls back to solo
-      boss: rng.pick(bosses), twist: capital || fight ? null : twist, mix, territory, capital, battle: fight ? { rival: territory.sides[0] } : null, [SOLO_AT]: solo, [TWIST_AT]: twist,
+      boss: drawBoss(rng, bosses), twist: capital || fight ? null : twist, mix, territory, capital, battle: fight ? { rival: territory.sides[0] } : null, [SOLO_AT]: solo, [TWIST_AT]: twist,
     };
   });
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
@@ -303,7 +316,7 @@ function extraCard(run, k, route, index, environment, allowed, bosses, odds) {
   const sectorSeed = seedFor(environment, hashSeed(run.seed, 'card', k, route, index));
   const planet = allowed && rng.chance(PLANET_ODDS);
   const twist = k >= TWIST_FROM && rng.chance(TWIST_ODDS) ? rng.pick(TWIST_IDS) : null;
-  const boss = rng.pick(bosses), mixed = drawMix(rng, run.side, k, run.war.line ?? 0);
+  const boss = drawBoss(rng, bosses), mixed = drawMix(rng, run.side, k, run.war.line ?? 0);
   const drawnMix = isBattle(mixed) ? SOLO : mixed; // never a fleet battle's: the route's own cards offer those
   const draw = drawSlot(rng, run.side), territory = territoryFor(draw, run.side, k, drawnMix);
   const solo = territoryFor(draw, run.side, k, SOLO);
@@ -806,7 +819,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     leg: 'space',  // the part of a planet sector being flown: space (to the descent), surface, orbit (the boss)
     carry: null,   // what crosses from one leg to the next (see foldLeg)
     sectorSeed: seedFor(opening, hashSeed(seed, 'sector', 1)), // the seed every leg of this sector is built from
-    boss: rng.pick(bossPool(1)), // the boss this sector was planned with (null: none, it ends on a final wave): sector 1 always has one
+    boss: drawBoss(rng, bossPool(1)), // the boss this sector was planned with (null: none, it ends on a final wave): sector 1 always has one
     bossless: 0,   // the boss-less ordinary sectors flown in a row (see BOSSLESS_MAX)
     route: [],     // the card chosen at each warp so far
     lastPlanet: 0, // the last planet sector flown (0: none)

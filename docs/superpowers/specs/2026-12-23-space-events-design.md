@@ -22,6 +22,7 @@ So: an event is now **a place in the sector**, seen in space and on the radar. Y
    from start to end about 40%.
 2. **The comet is in, the ice storm is out.** The comet has one plain gift, free boost, and takes the ice storm's place at ringed giants. Our scripted
    pilots hardly used it (§5), so watch in play whether anyone does.
+3. **How often**: the flare in about a quarter of runs to sector 10, for every side; as built in PR 2 it was far rarer. PR 3 brings it there.
 
 # The design
 
