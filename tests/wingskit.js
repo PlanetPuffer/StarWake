@@ -25,7 +25,7 @@ export function winged(pilot, way) {
   return (sim) => {
     const c = pilot(sim), p = sim.player, f = p.flight, speed = f.velocity.length(), top = TUNING_DEFAULTS.maxSpeed * sim.ship.speed;
     if (way === 'camp') return { ...c, boost: false, throttle: f.throttle > 0.5 ? -1 : f.throttle < 0.45 ? 1 : 0 };
-    if (way === 'blade') return { ...c, throttle: 1, boost: c.boost || (p.wings.open && speed < RULE.upTo * top) };
+    if (way === 'blade') return { ...c, throttle: 1, boost: c.boost || (p.wings.open && speed < RULE.upTo * p.wings.stats.open.speed * top) };
     const foe = p.target && targetable(p.target) && !p.target.friendly ? p.target : null;
     const d = foe ? to.copy(foe.flight.position).sub(f.position).length() : Infinity;
     spent = Math.max(0, spent - DT);

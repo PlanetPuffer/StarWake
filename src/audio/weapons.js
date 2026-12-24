@@ -1,6 +1,6 @@
 // Everything you fire or switch on, each with a voice of its own (see the sound design, §4): entries of sounds.js, and
 // which of them an item of the arsenal is heard as. A shot is a snap (the first 10 ms, what says which gun), a body (its
-// kind of damage) and a tail; `x` is the weapon's level, 0 (1) to 1 (5): more weight below and length behind, never more
+// kind of damage) and a tail; `x` is the weapon's level, 0 (1) to 1 (5), and a shade past it with a Switchblade's wings open: more weight below and length behind, never more
 // top, so a fast gun does not tire you.
 //   energy     a clean falling pitch with a little glass in it
 //   kinetic    a crack and a knock, no pitch to speak of

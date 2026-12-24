@@ -2193,3 +2193,8 @@ it), and add new deferred findings here in the PR that defers them.
 - The needles take 40 to 60 ms to plan, the longest of any landmark: each of the dozen or so spots tried has its 1,400 solids laid out
   before the spots are compared. Comparing first should cut most of it (not tried).
 - A dead walker must not stand on a planet with a live one. Step 1 of the planet fights holds that when it plans a live one.
+
+## The Switchblade (switchblade-two)
+
+- Its perks are held to every band by the model, but no scripted hand has flown them, and the model does not see a quicker
+  swing, a harder brake, turn or boost, so Spring hinges and Air brake are set by eye (`tests/tools/switchblade.mjs --perks aaa` flies them).

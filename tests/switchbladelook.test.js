@@ -10,6 +10,7 @@ import { planShip } from '../src/gen/shipplan.js';
 import { PRIMARIES, SECONDARIES } from '../src/gen/shipkit/arsenal.js';
 import { createMoves, restState } from '../src/gen/shipkit/motion.js';
 import { createActors } from '../src/render/actors.js';
+import { woundPoints } from '../src/render/damagelook.js';
 import { get, kitScale, specOf } from '../src/render/kitbuild.js';
 import { buildShipMesh } from '../src/render/ships.js';
 import { cutMesh } from '../src/render/wreckage.js';
@@ -87,6 +88,16 @@ test("a Bloom pilot's flesh swings with the blades it grows on", () => {
   const from = bare.ranges.hull[0][1] * 3, to = built.ranges.hull.reduce((n, [, b]) => Math.max(n, b), 0) * 3, riders = new Set(); // what the hull has over the bare one's
   for (let c = from; c < to; c++) riders.add(part.getX(c));
   assert.ok([...riders].some((k) => k >= 0), `some on a moving part: ${[...riders]}`);
+});
+
+test('hurt, it burns from its hull, never from where an open wing was', () => {
+  for (const [gun, under] of [['pulse', ['seeker', 'flak']], ['rail', ['swarm', 'lance']], ['massdriver', ['seeker']]]) for (let id = 0; id < 12; id++) {
+    const plan = planShip(createRng(id), 'switchblade', null, loadout(gun, under)), built = get(specOf(plan), true), wounds = woundPoints(plan, id, 3);
+    for (const act of [0, 1]) {
+      const drawn = Object.values(stood(plan, built, act)).flat();
+      for (const w of wounds) assert.ok(drawn.some((p) => p.distanceTo(w) < 0.8), `${gun}, ship ${id}, ${act} open: ${w.toArray().map((v) => v.toFixed(1))}`);
+    }
+  }
 });
 
 test('its wreck is cut in the stance it died in', () => {

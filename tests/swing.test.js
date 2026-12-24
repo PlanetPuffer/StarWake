@@ -44,8 +44,8 @@ const settle = (sim, throttle, extra, seconds = 4) => run(sim, seconds, at(sim, 
 
 // ---- the rule ----
 
-const TOP = 100, STATS = blade().wings;
-const fly = (over = {}) => ({ held: null, boosting: false, braking: false, throttle: 0.8, speed: 70, top: TOP, ...over });
+const CRUISE = 95, STATS = blade().wings;
+const fly = (over = {}) => ({ held: null, boosting: false, braking: false, throttle: 0.8, speed: 70, cruise: CRUISE, ...over });
 const stepped = (w, over, seconds) => { const out = []; for (let i = 0; i < Math.round(seconds / DT); i++) { const m = stepWings(w, fly(over), DT); if (m) out.push(m); } return out; };
 
 test('boost folds them at once, the brake opens them, and between the two the throttle has it', () => {
@@ -86,6 +86,13 @@ test('a swing takes its time, turns back halfway from where it is, and what a st
   assert.equal(stepWings(w, fly({ braking: true }), DT), 'open');
   close(w.t, half + DT / STATS.toOpen, 'it opens again from there');
   assert.equal(wingsMul(null, 'damage'), 1, 'a ship with no wings');
+});
+
+test('at any throttle of 95% or more it folds, once it is up to the speed that asks for; at any less it stays open', () => {
+  for (const [throttle, folds] of [[RULE.fold, true], [0.96, true], [1, true], [RULE.fold - 0.01, false]]) {
+    const sim = opened();
+    assert.deepEqual(moves(settle(sim, throttle, {}, 8)), folds ? ['fold', 'lock'] : [], `${throttle}`);
+  }
 });
 
 test('tapping the brake at full throttle never makes them flutter', () => {
@@ -233,6 +240,21 @@ test('a bolt that passes a folded one hits an open one, and what it bumps into n
   assert.equal(struck(folded(), off), false, 'folded');
   assert.equal(struck(opened(), off), true, 'open');
   assert.equal(shotRadius(flying(BASE_SHIP).player), flying(BASE_SHIP).player.radius, "any other ship's is its own radius");
+});
+
+test('a shock ring meets as much of it as the wings show', () => {
+  const caught = (sim) => {
+    const p = sim.player, r = 60;
+    p.wings.stats = { ...p.wings.stats, toOpen: Infinity, toFold: Infinity };
+    p.flight.velocity.set(0, 0, 0);
+    const between = (STATS.folded.size + STATS.open.size) / 2;
+    const center = p.flight.position.clone().add(new Vector3(r + between * p.radius, 0, 0)), ring = { center, r: r - 1e-3, band: 0, speed: 0, max: 100, damage: 0, scale: 1, shove: 0, hits: [], kind: 'kinetic', side: null, source: null };
+    sim.rings.push(ring);
+    sim.step(1e-6, controls(sim));
+    return ring.hits.includes(p);
+  };
+  assert.equal(caught(folded()), false, 'folded');
+  assert.equal(caught(opened()), true, 'open');
 });
 
 test('swinging open beside a wall moves it nowhere it was not going', () => {

@@ -252,16 +252,21 @@ Both parts of §7, as one branch. The rule is `src/sim/swing.js`; what each stan
 
 - **Tapping the brake at full throttle does not flutter the wings:** by the throttle alone they fold only once the brake has been let go for
   0.3 s, and only at a speed that is its own (a boost's coast does not count).
+- **"Up to speed" is 97% of what its throttle asks for with the wings open**, the same speed as §1's 92% flat out. Taken of its top speed, a
+  throttle of 95% or 96% could never get there, and the wings stayed open.
+- **Over a planet it comes in folded** and stays so until you brake or ease off: a surface starts at a throttle of 0.7, not a half.
 - **Hull and shield are 0.94 each**, not 0.91. The wings were measured again on today's game (below) and are worth 11.4% at level 1 but only
   6.3% at level 5, not 10%, so its hull makes up the rest. Sector 12 fully upgraded it stands at 1.003 of a Wayfarer, 0.969 of the
   Hegemony's and the Bloom's best (the Nightjar), and with any of the eight perk choices at 1.000 to 1.013: every wave band and the 3.5%
-  parity hold for all of them, none loosened.
+  parity hold for all of them, none loosened. The room is narrower than the measurement is sure of: that 6.3% is the mean of six figures
+  good to about 7% each, and the margins are 0.3 to 3%, so "holds" is for the figure as measured.
 - **Perks.** *Even blades* is +5% damage, folded or open, for 6% of its hull and shield: as written it left open guns only 1.19 times folded
   ones, under the 1.4 of §9. *Spring hinges* costs 5% of its turn, not of its hull; *Thin edge* 5% of its shield, not 10%; *Shutters* 12% of
   its hull, not 5% of its speed; *Cleaver*, which cost nothing, 5% of its hull and shield. The model does not see a quicker swing, a harder
   brake, turn or boost, so what rank 1 is worth is not measured.
-- **Its fixed radius is for everything but shots**, as §6 says, and jaws, rams and pickups too: only bolts, beams, missiles, blasts and clouds
-  read the size of a stance.
+- **Its fixed radius is for everything but shots**, as §6 says, and jaws, rams and pickups too: only bolts, beams, missiles, blasts (a shock
+  ring's and a capital's last fires' among them) and clouds read the size of a stance.
+- **Hurt, it smokes and burns from its hull only**, never from a wing, whose place is empty once it has folded.
 - **The blades are a hair shorter** (0.03) than the mock's, so nothing leaves the ship's sphere with the fattest growth on the tip.
 - **For every ship on the ship kit:** its wreck is cut with its moving parts where they stood, and a Bloom pilot's growths ride the part they
   grow on. Both were needed here and are the same code.
@@ -283,6 +288,7 @@ minute, then damage taken for damage dealt, for the ship's hull and shield, besi
 | Slow and open all the time | 3.3, 1.17 | 7.3, 1.18 | 4.1, 0.98 | 9.5, 1.09 | 3.0, 1.02 |
 
 In, open and out costs the least, or within the error of the least, for every hand and level, and kills as fast as any. Sitting slow and open costs an average pilot the most of all, and never beats diving in. The weak pilot, who
-paid for braking in the first measurement, no longer does.
+paid for braking in the first measurement, no longer does. The flown test (`tests/switchbladebands.test.js`) is far shorter: it shows only that
+diving in beats both never minding the wings and sitting slow and open.
 
 **Not checked:** nobody has flown it; the perks, other guns and bosses were not flown by the scripted hands; frame time on a phone.

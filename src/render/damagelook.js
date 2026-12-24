@@ -39,11 +39,13 @@ export function damageState(share) {
 
 /**
  * `count` wound points on `plan`'s hull, in the ship's own frame: the centres of parts (not its lights) picked by an
- * rng of ship `id`'s, a mirrored part's on either side, so the same ship always burns from the same places.
+ * rng of ship `id`'s, a mirrored part's on either side, so the same ship always burns from the same places. On a ship
+ * whose wings fold (`swept`) only what is on the hull itself is: an open wing's place is empty once it has folded.
  */
 export function woundPoints(plan, id, count) {
   const rng = createRng(id).fork('wounds');
-  const solid = plan.parts.filter((p) => p.material !== 'glow');
+  const within = plan.swept ? plan.parts.find((p) => p.kind === 'hull').size[0] / 2 : Infinity;
+  const solid = plan.parts.filter((p) => p.material !== 'glow' && Math.abs(p.pos[0]) <= within);
   const parts = solid.length ? solid : plan.parts;
   return Array.from({ length: count }, () => {
     const part = parts.length ? rng.pick(parts) : null;

@@ -8352,7 +8352,7 @@ export function createSim({
       for (const s of ring.side ? foesOf('enemy', ring.side) : player.alive ? [player] : []) {
         if (ring.hits.includes(s)) continue;
         const f = s.flight, d = f.position.distanceTo(ring.center);
-        if (d < inner - s.radius || d > ring.r + ring.band + s.radius) continue; // swept, so a fast shell can't step over it
+        if (d < inner - shotRadius(s) || d > ring.r + ring.band + shotRadius(s)) continue; // swept, so a fast shell can't step over it
         ring.hits.push(s);
         const out = _w.copy(f.position).sub(ring.center).normalize();
         if (!s.mount && !s.grounded) f.velocity.addScaledVector(out, ring.shove); // before the hurt: a nova it sets off reuses the scratch vectors
@@ -10883,7 +10883,8 @@ export function createSim({
   function swingWings(braking, dt) {
     const w = player.wings, f = player.flight;
     const held = player.landing ? 'folded' : running(player.ability, 'siegelock') ? 'open' : null;
-    const move = stepWings(w, { held, boosting: f.boosting, braking, throttle: f.throttle, speed: f.velocity.length(), top: tuning.maxSpeed * ship.speed }, dt);
+    const cruise = playerParams.minSpeed + (tuning.maxSpeed * ship.speed * w.stats.open.speed - playerParams.minSpeed) * f.throttle;
+    const move = stepWings(w, { held, boosting: f.boosting, braking, throttle: f.throttle, speed: f.velocity.length(), cruise }, dt);
     player.hitRadius = player.radius * wingsMul(w, 'size');
     if (move) emit({ type: 'wings', move, open: w.open });
   }

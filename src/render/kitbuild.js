@@ -125,7 +125,11 @@ function* buildFitted(spec, fine) {
   made.secondary.slice(0, spec.secondaries.length).forEach((seat, i) => { anchors[`secondary-${i + 1}`] = seat.at; });
   if (spec.shield) anchors.shield = hardpoints.shield.tip;
   spec.modules.forEach((_, i) => { anchors[`module-${i + 1}`] = hardpoints.module[i].at; });
-  const still = mouthsOf(made.guns.map((g) => g.at)), muzzles = made.mouthAt ? (act) => mouthsOf([made.mouthAt(act)]) : () => still;
+  let mouths = mouthsOf(made.guns.map((g) => g.at)), stood = made.act; // as they stand at `stood`: worked out again only as that changes
+  const muzzles = (act) => {
+    if (made.mouthAt && act !== stood) [mouths, stood] = [mouthsOf([made.mouthAt(act)]), act];
+    return mouths;
+  };
   return { users: 0, geometry, flames, parts: k.parts, ranges, anchors, muzzles, act: made.act ?? 0, mounts: null, flame: made.flame, halo: WIDEST_HALO, band: made.band, night: made.night };
 }
 
