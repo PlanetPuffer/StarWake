@@ -70,7 +70,7 @@ const mouthsOf = (made) => made.guns.flatMap(({ at: [x, y, z] }) => (x ? [[x, y,
 
 /**
  * Builds `spec`'s ship, the fine one or the far one, a slice at a time; returns `{ geometry, flames, parts, engines,
- * ranges, anchors, muzzles, flame, band }`: `ranges` the triangles [from, to) of the hull and of each slot (`primary`,
+ * ranges, anchors, muzzles, flame, band, night }`: `ranges` the triangles [from, to) of the hull and of each slot (`primary`,
  * `secondary-1`, `shield`, `module-1`…, `bars`), `anchors` where each slot's labels point.
  */
 function* build(spec, fine) {
@@ -99,7 +99,7 @@ function* build(spec, fine) {
   made.secondary.slice(0, spec.secondaries.length).forEach((seat, i) => { anchors[`secondary-${i + 1}`] = seat.at; });
   if (spec.shield) anchors.shield = hardpoints.shield.tip;
   spec.modules.forEach((_, i) => { anchors[`module-${i + 1}`] = hardpoints.module[i].at; });
-  return { users: 0, geometry, flames: flamesOf(k.engines, { fine }), parts: k.parts, ranges, anchors, muzzles: mouthsOf(made), flame: made.flame, band: made.band };
+  return { users: 0, geometry, flames: flamesOf(k.engines, { fine }), parts: k.parts, ranges, anchors, muzzles: mouthsOf(made), flame: made.flame, band: made.band, night: made.night };
 }
 
 const KEPT = 24; // ships kept, near and far counted each; more while more than that are drawn

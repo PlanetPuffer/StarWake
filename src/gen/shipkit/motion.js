@@ -1,6 +1,6 @@
 // What moves on a kit ship. A ship's `state` is what it is doing, eased: `pitch`, `yaw`, `roll` (-1 to 1, nose up, right,
 // right wing down), `speed`, `boost`, `brake` (0 to 1), `kick` (its guns' recoil, 1 as a shot leaves), `spin` (how far
-// round its barrels have turned), `act` (its own motion, by ship: 0 at rest) and `turrets` ({ yaw, pitch, kick, load } each). Every
+// round its barrels have turned), `act` (its own motion, by ship: 0 at rest), `time` (the seconds that has been asked of it) and `turrets` ({ yaw, pitch, kick, load } each). Every
 // moving part (kit.js `move`) stands where its `pose` puts it for that state; the vertex shader (render/kitmoves.js)
 // does the rest.
 import { Quaternion, Vector3, Vector4 } from 'three';
@@ -12,11 +12,12 @@ const EASE = Object.entries({ pitch: 0.07, yaw: 0.07, roll: 0.07, speed: 0.25, b
 const STICK = new Set(['pitch', 'yaw', 'roll']);
 const CALM = 0.4; // with less motion asked for, controls move this share of their travel
 
-export const restState = () => ({ pitch: 0, yaw: 0, roll: 0, speed: 0.5, boost: 0, brake: 0, kick: 0, spin: 0, act: 0, turrets: Array.from({ length: 4 }, () => ({ yaw: 0, pitch: 0, kick: 0, load: 0 })) });
+export const restState = () => ({ pitch: 0, yaw: 0, roll: 0, speed: 0.5, boost: 0, brake: 0, kick: 0, spin: 0, act: 0, time: 0, turrets: Array.from({ length: 4 }, () => ({ yaw: 0, pitch: 0, kick: 0, load: 0 })) });
 
 /** `state` eased toward `want` over `dt` seconds, the same whatever the frame rate. */
 export function easeState(state, want, dt, calm = false) {
   for (const [k, time] of EASE) state[k] += ((want[k] ?? 0) * (calm && STICK.has(k) ? CALM : 1) - state[k]) * (1 - Math.exp(-dt / time));
+  if (want.act > 0 && !calm) state.time += dt;
   state.kick = want.kick ?? 0;
   state.spin = want.spin ?? 0;
   if (want.turrets) state.turrets = want.turrets;

@@ -9,8 +9,7 @@ import { FLAME, FLAME_WIDTH, flameBase, flameStretch, glowBright, glowSize, nozz
 import { addFill, FILL_FACING, FILL_SKYWARD } from './fill.js';
 import { ROCK_LOOKS } from './asteroids.js';
 import { BROOD_CREATURES, CREATURES, creatureGeometry, creatureMaterial, gaitOf } from './creature.js';
-import { DRONE_GLOW, DRONE_PALETTE } from '../gen/droneplan.js';
-import { ALLY_COLOR, BAR_PAINT, RIMMED_FINISHES } from '../gen/palettes.js';
+import { ALLY_COLOR, RIMMED_FINISHES } from '../gen/palettes.js';
 import { ACID_LOB, ACID_TELL, SAC_TELL, SHELL_TELL } from '../sim/ai.js';
 import { BURST } from '../sim/ovarch.js';
 import { ACID } from './effects.js';
@@ -24,7 +23,7 @@ import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, RIM_PULSE, RIM_RATE, STROBE_EVER
 
 export { partGeometries, FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE };
 
-const HEAT_COLOR = new THREE.Color(0xff3a1a); // the overdrive fins' glow while it runs
+const HEAT_COLOR = new THREE.Color(0xff3a1a); // a leviathan's maws and stacks
 /** The Bloom's veins (a skimmer's): a soft aqua glow of their own, whatever the ship's type colour. */
 export const VEIN_COLOR = 0x40ffd8;
 const VEIN_GLOW = 1.2;
@@ -97,7 +96,7 @@ void main() {`);
 // A ground target's light (see `lightGround`): its own paint given off as light on every face. Each floor is the linear
 // luminance that light has where a face looks at you (GROUND_SHAPE: under half that edge on, more toward the sky), the
 // same for every paint, so a navy and a plum are lifted as far as an ivory.
-export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.05, patch: 0.095, scrap: 0.095, mark: 0.095, flesh: 0.095, bar: 0.14, droneHull: 0.095 });
+export const GROUND_FLOOR = Object.freeze({ body: 0.095, accent: 0.14, dark: 0.05, patch: 0.095, scrap: 0.095, mark: 0.095, flesh: 0.095 });
 export const GROUND_SURFACE = Object.freeze({ metalness: 0.08, roughness: 0.7 }); // painted, not metal: there is nothing to reflect
 const GROUND_SHAPE = `0.45 + 0.55 * ${FILL_FACING} + 0.35 * ${FILL_SKYWARD}`;
 
@@ -370,7 +369,6 @@ export function materialsFor(palette) {
     chitin: painted(palette.horn ?? palette.accent), // a creature's hard parts: an ovarch's carapace, jaws and eggs
     scrap: painted(palette.scrap ?? palette.body), // a rogue's bolted-on plates
     mark: painted(palette.mark ?? palette.accent), // a rogue's bounty rings
-    bar: painted(BAR_PAINT), // yours: a bar a nemesis finished
     dark: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.55, metalness: 0.7 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: 0.08, metalness: 0.4 }),
     glow: nozzleMaterial(new THREE.Color(palette.glow).multiplyScalar(lamps)),
@@ -378,10 +376,7 @@ export function materialsFor(palette) {
     vein: new THREE.MeshBasicMaterial({ color: new THREE.Color(VEIN_COLOR).multiplyScalar(VEIN_GLOW), toneMapped: false }), // the Bloom's veins
     flesh: paintedMaterial('flesh', FLESH_COLOR, palette.rim), // a fusion's overgrowth
     membrane: membraneMaterial(palette.membrane ?? palette.body, palette.rim), // an ovarch's see-through skin
-    // The docked drone's hull and lights, as it flies (render/drone.js); in the ship's finish, so they compile nothing new.
-    droneHull: paintedMaterial(palette.finish, DRONE_PALETTE.body),
-    droneGlow: new THREE.MeshBasicMaterial({ color: new THREE.Color(DRONE_GLOW).multiplyScalar(GLOW_BOOST), toneMapped: false }),
-    heat: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.5, metalness: 0.6, emissive: HEAT_COLOR, emissiveIntensity: 0 }), // the overdrive fins
+    heat: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.5, metalness: 0.6, emissive: HEAT_COLOR, emissiveIntensity: 0 }), // a leviathan's maws and stacks
   };
 }
 
@@ -410,7 +405,7 @@ const animal = (plan, own) => (own ? BROOD_CREATURES : CREATURES).includes(plan.
  * `userData.setBeacon`. A `ground` target is lit to be seen on a surface (see `lightGround`).
  */
 export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false, far = false } = {}) {
-  if (isKitPlan(plan)) return buildPlayerShip(plan, palette, { elite, strobe, far }); // the Wayfarer and the Ironclad
+  if (isKitPlan(plan)) return buildPlayerShip(plan, palette, { elite, strobe, far }); // yours, a wingman's or a rival's
   const group = new THREE.Group();
   const materials = ground || plan.lifted ? lightGround(materialsFor(palette), palette.finish) : materialsFor(palette);
   const lamps = GLOW_BOOST * (palette.lamps ?? 1);
@@ -610,11 +605,7 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
     setPivotGlow(k, level) {
       materials[`pivot${k}`]?.color.setHex(palette.glow).multiplyScalar(lamps * (0.3 + level * 2.7));
     },
-    /** Show the drone in its cradle (`docked`), or the empty cradle while it is out. */
-    setDocked(docked) {
-      for (const key of ['droneHull', 'droneGlow']) if (meshes[key]) meshes[key].visible = docked;
-    },
-    /** The overdrive fins' glow at `level` (0: off, 1: running). */
+    /** The glow of what heats (a leviathan's maws) at `level` (0: cold). */
     setHeat(level) {
       materials.heat.emissiveIntensity = level * 2;
     },

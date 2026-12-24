@@ -420,7 +420,7 @@ test('every engined ship’s flame is read against its own flight: it grows with
   const actors = createActors(sim, root);
   const [dart] = sim.spawnGroup('dart', new THREE.Vector3(0, 0, -200), 1);
   frame(actors, DT);
-  // A kit ship (yours, the Wayfarer) burns by a dial on its one flame mesh; every other by its flame meshes' scale.
+  // A kit ship (yours) burns by a dial on its one flame mesh; every other by its flame meshes' scale.
   const flame = (ship) => actors.meshOf(ship).getObjectByName('flame');
   const flameOf = (ship) => flame(ship).material.uniforms?.uLong.value ?? flame(ship).scale.z;
   const sizeOf = (ship) => {

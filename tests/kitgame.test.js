@@ -1,4 +1,4 @@
-// The kit ships as the game draws them (the Wayfarer and the Ironclad): their budgets and sphere, what the plan says
+// The kit ships as the game draws them (yours, whichever you fly): their budgets and sphere, what the plan says
 // is fitted, their rounds, far version, wreck colours, blueprint, motion and where their shots are seen.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,11 +7,13 @@ import { stubCanvas } from './kithull.js';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { playerLook } from '../src/gen/playerlook.js';
-import { PRIMARIES, SECONDARIES } from '../src/gen/shipkit/arsenal.js';
+import { PRIMARIES, SECONDARIES, arm } from '../src/gen/shipkit/arsenal.js';
+import { createKit } from '../src/gen/shipkit/kit.js';
+import { DRAW } from '../src/gen/shipkit/ships.js';
 import { KIT_DESIGNS } from '../src/gen/shipkit/fit.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { createFlightState, FLIGHT_DEFAULTS } from '../src/sim/flight.js';
-import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { SHIPS, shipStats, startingProgress } from '../src/sim/progress.js';
 import { buildShipMesh } from '../src/render/ships.js';
 import { buildSlices, get, kitScale, peek, specOf, use, want } from '../src/render/kitbuild.js';
 import { flightWant } from '../src/render/playership.js';
@@ -29,20 +31,37 @@ const loadout = (primary, secondaries = [], extra = {}) => ({
 const plan = (design, kit = null, seed = 3) => planShip(createRng(seed), design, null, kit);
 const spec = (design, primary, secondaries, more = {}) => ({
   id: design, primary, shield: null, modules: [], turrets: design === 'ironclad' ? 4 : 0, growth: false, bars: 0,
-  secondaries: secondaries.map((id) => id && { id, charges: statsFor(id, 5).charges }), ...more,
+  secondaries: secondaries.map((id) => id && { id, charges: chargesOf(design, id) }), ...more,
 });
 const triangles = (built) => built.geometry.attributes.position.count / 3 + built.flames.index.count / 3;
-// The heaviest of every combination (found by trying them all), near and far.
-const HEAVIEST = {
-  wayfarer: { near: ['acidsprayer', ['swarm', 'mines', 'emp']], far: ['arccaster', ['swarm', 'mines', 'lance']] },
-  ironclad: { near: ['acidsprayer', ['swarm', 'mines', 'sporepod']], far: ['arccaster', ['swarm', 'seeker', 'mines']] },
-};
+const slotsOf = (design, group) => SHIPS[design].slots[group][1];
+const chargesOf = (design, id) => statsFor(id, 5).charges + (SHIPS[design].traits.find((t) => t.charges)?.charges ?? 0);
+/** The heaviest loadout `design` can carry, near or far, as [primary, secondaries]: each weapon's triangles in each seat, and the most the seats add up to (a weapon is in one at a time). */
+function heaviest(design, fine) {
+  const most = slotsOf(design, 'secondary'), size = (primary, list, slot) => {
+    const k = createKit({ fine }), made = DRAW[design](k, { turrets: 4 });
+    let n = 0;
+    arm(k, made, { primary, secondaries: list }, (name, draw) => { if (name !== slot) return; const from = k.size(); draw(); n = k.size() - from; });
+    return n;
+  };
+  const guns = Object.keys(PRIMARIES).map((id) => [size(id, [], 'primary'), id]);
+  const table = Array.from({ length: most }, (_, slot) => Object.keys(SECONDARIES).map((id) => [
+    size('pulse', Array.from({ length: slot + 1 }, (__, i) => (i === slot ? { id, charges: chargesOf(design, id) } : null)), `secondary-${slot + 1}`), id]));
+  const pick = (slot, used) => table[slot]?.reduce((best, [n, id]) => {
+    if (used.includes(id)) return best;
+    const [rest, ids] = pick(slot + 1, [...used, id]);
+    return n + rest > best[0] ? [n + rest, [id, ...ids]] : best;
+  }, [-1, []]) ?? [0, []];
+  return [guns.reduce((x, y) => (y[0] > x[0] ? y : x))[1], pick(0, [])[1]];
+}
+/** How far across the ship a drawn gun is from the sim's line, at the middle of its size (the spec's "Shots"). */
+const OFF_LINE = { wayfarer: 0.5, ironclad: 0.75, interceptor: 0.75, gunship: 0.45, tendership: 1.65, nightjar: 0.25, mattock: 0.95, shepherd: 0.55 };
 
 test('a plan says what a kit ship carries, and only a kit ship’s does', () => {
   const p = plan('wayfarer', loadout('rail', ['mines', null], { shield: { id: 'bulwark' }, moduleSlots: 2, modules: [{ id: 'drone' }, null] }));
   assert.deepEqual(p.fitted, { primary: 'rail', secondaries: [item('mines'), null], shield: 'bulwark', modules: ['drone', null], turrets: 2 });
   assert.deepEqual(plan('wayfarer').fitted, { primary: 'pulse', secondaries: [], shield: null, modules: [], turrets: 2 });
-  assert.equal(plan('interceptor').fitted, undefined);
+  assert.equal(planShip(createRng(3), 'freighter').fitted, undefined);
   assert.equal(specOf(p).secondaries[0].charges, statsFor('mines', 5).charges);
 });
 
@@ -52,10 +71,11 @@ test('Deep racks’ extra rounds are drawn', () => {
   assert.equal(specOf(p).secondaries[0].charges, statsFor('mines', 5).charges + 1);
 });
 
-test('each kit ship is two draws, inside its triangle budgets with the heaviest weapons there are', () => {
+test('each kit ship is two draws, inside its triangle budgets with the heaviest weapons there are', (t) => {
   for (const design of KIT_DESIGNS) {
     for (const [name, fine, most] of [['near', true, 17500], ['far', false, 9500]]) {
-      const n = triangles(get(spec(design, ...HEAVIEST[design][name]), fine));
+      const n = triangles(get(spec(design, ...heaviest(design, fine)), fine));
+      t.diagnostic(`${design} ${name}: ${n} triangles, ${triangles(get(spec(design, 'pulse', []), fine))} with pulse only`);
       assert.ok(n <= most, `${design} ${name}: ${n} triangles, ${most} at most`);
     }
     let meshes = 0;
@@ -66,8 +86,8 @@ test('each kit ship is two draws, inside its triangle budgets with the heaviest 
 
 test('a kit ship, weapons, shield, modules and growth and all, stays inside its sphere', () => {
   for (const design of KIT_DESIGNS) for (let seed = 0; seed < 4; seed++) {
-    const extra = { shield: { id: ['standard', 'rapid', 'bulwark', 'nova'][seed] }, moduleSlots: 2, modules: [{ id: 'drone' }, { id: ['overdrive', 'repair', 'cloak', 'flares'][seed] }] };
-    const p = plan(design, loadout(Object.keys(PRIMARIES)[seed * 2], Object.keys(SECONDARIES).slice(seed * 2, seed * 2 + 3), extra), seed);
+    const extra = { shield: { id: ['standard', 'rapid', 'bulwark', 'nova'][seed] }, moduleSlots: slotsOf(design, 'module'), modules: [{ id: 'drone' }, { id: ['overdrive', 'repair', 'cloak', 'flares'][seed] }, { id: 'flares' }].slice(0, slotsOf(design, 'module')) };
+    const p = plan(design, loadout(Object.keys(PRIMARIES)[seed * 2], Object.keys(SECONDARIES).slice(seed * 2, seed * 2 + slotsOf(design, 'secondary')), extra), seed);
     const built = get({ ...specOf(p), growth: true, bars: 6 }, true), at = built.geometry.attributes.position, v = new THREE.Vector3();
     let reach = 0;
     for (let i = 0; i < at.count; i++) reach = Math.max(reach, v.fromBufferAttribute(at, i).length());
@@ -160,7 +180,7 @@ test('a shot from one of the plan’s guns is seen at the drawn gun, and any oth
     for (const [x, y, z] of p.guns) {
       const seen = mesh.userData.muzzle({ x, y, z }, new THREE.Vector3());
       assert.ok(Math.sign(seen.x) === Math.sign(x), `${design}: ${seen.x} for ${x}`);
-      assert.ok(Math.hypot(seen.x - x, seen.y - y) <= 0.75 * Math.max(1, kitScale(p)), `${design}: ${Math.hypot(seen.x - x, seen.y - y).toFixed(2)} from the sim’s line`);
+      assert.ok(Math.hypot(seen.x - x, seen.y - y) <= OFF_LINE[design] * Math.max(1, kitScale(p)), `${design}: ${Math.hypot(seen.x - x, seen.y - y).toFixed(2)} from the sim’s line`);
     }
     const elsewhere = new THREE.Vector3(0, 3, 1);
     assert.deepEqual(mesh.userData.muzzle(elsewhere, new THREE.Vector3()).toArray(), elsewhere.toArray());
@@ -237,7 +257,7 @@ test('a kit ship’s heat, strobes and rim show', () => {
 test('nine kit ships are at most 20 draws, and the primary’s label stands on the gun', () => {
   let meshes = 0;
   for (let i = 0; i < 9; i++) {
-    const mesh = buildShipMesh(plan(KIT_DESIGNS[i % 2], null, i), PALETTE);
+    const mesh = buildShipMesh(plan(KIT_DESIGNS[i % KIT_DESIGNS.length], null, i), PALETTE);
     mesh.traverse((o) => { if ((o.isMesh || o.isSprite) && o.visible && o.parent.visible) meshes++; });
   }
   assert.ok(meshes <= 20, `${meshes} draws`);

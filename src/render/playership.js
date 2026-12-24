@@ -1,4 +1,4 @@
-// A kit ship as the game draws it (the Wayfarer and the Ironclad: see kitbuild.js): the same handle render/ships.js
+// A kit ship as the game draws it (yours, a wingman's, a rival's: see kitbuild.js): the same handle render/ships.js
 // buildShipMesh gives any ship, and its own motion, its racks' rounds, its far version and where its guns are seen.
 import * as THREE from 'three';
 import { easeState, restState } from '../gen/shipkit/motion.js';
@@ -50,7 +50,7 @@ export function flightWant(out, flight, prevQuat, dt, change, p) {
  */
 export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false } = {}) {
   const spec = specOf(plan), scale = kitScale(plan);
-  const paints = paintsOf(palette);
+  let paints = null; // as its hull asks (a dark ship's its own), once one is built
   const state = restState();
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
   const stocks = []; // by slot, the rounds its rack holds
@@ -62,6 +62,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
 
   function assemble(built) {
     use(built);
+    paints ??= paintsOf(palette, { night: built.night });
     const v = assembleKitShip(built, { palette, paints, radius: plan.radius, flame: built.flame });
     v.built = built;
     v.hull.frustumCulled = true; // by its geometry's sphere (see kitbuild.js); its flames reach past it, and are not

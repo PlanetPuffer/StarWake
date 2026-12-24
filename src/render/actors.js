@@ -312,6 +312,9 @@ const CRUISE = 70;         // a creature beats at its gait's own pace hanging st
 const TURN_FULL = 1.4;     // …its tail swung all the way over turning this fast (radians a second)
 const BUILD_MS = 3;       // a frame's share for building the kit ships still wanted (see kitbuild.js)
 const FIRING = 0.2;       // a gun that fired this lately (s) is still firing
+const SHUT_FOR = 0.6;     // a Gunship's shoulder plates stay clamped this long after a hit (s)…
+const BAY_FOR = 0.9;      // …a Mattock's bays out this long after a secondary leaves them…
+const DECK_FOR = 2.2;     // …and a Shepherd's deck open this long as its pack launches
 const TURN_EASE = 6, FLINCH_FADE = 3.5, GULP_TIME = 0.9, OPEN_EASE = 7;
 const _turn = new THREE.Quaternion();
 
@@ -482,14 +485,43 @@ export function createActors(sim, root) {
     mesh.userData.setEngines(entry.flame, entry.steady);
   }
 
+  /** A kit ship's own motion, by its design (the spec's table): whether what sets it off is so. A design not here has none. */
+  const OWN = {
+    gunship: (entry) => sim.time - (entry.struck ?? -Infinity) < SHUT_FOR, // its shoulder plates clamp shut
+    tendership: ({ ship }) => (ship === sim.player ? sim.player.modules.some(running) : ship.kit?.module?.active > 0), // its crane works
+    nightjar: ({ ship }) => ship.cloaked, // its covers close over its slits
+    mattock(entry) { // its bays swing out
+      const racks = (entry.ship === sim.player ? sim.player : entry.ship.kit)?.secondaries;
+      if (!racks) return false;
+      let left = 0, held = false;
+      for (const s of racks) {
+        left += s.charges;
+        held ||= s.phase !== 'idle';
+      }
+      if (left < entry.racks) entry.loosed = sim.time;
+      entry.racks = left;
+      return held || sim.time - (entry.loosed ?? -Infinity) < BAY_FOR;
+    },
+    shepherd(entry) { // its deck opens, its lift comes up
+      if (entry.ship !== sim.player) return false;
+      let out = 0;
+      for (const d of sim.pack.drones) if (d.alive) out++;
+      if (out > (entry.out ?? 0)) entry.launched = sim.time;
+      entry.out = out;
+      return sim.time - (entry.launched ?? -Infinity) < DECK_FOR;
+    },
+  };
+  const running = (m) => m.active > 0;
+
   const asked = {};
-  /** A kit ship's moving parts this frame: how it flies, and its guns' recoil after its last shot. */
+  /** A kit ship's moving parts this frame: how it flies, its own motion, and its guns' recoil after its last shot. */
   function move(entry, stepDt, change, dt) {
     const { ship, mesh } = entry, since = sim.time - (entry.fired ?? -Infinity);
     mesh.userData.recoil(recoil(since), since < FIRING, dt);
     flightWant(asked, ship.flight, entry.prevQuat, stepDt, change, ship.params);
     asked.kick = mesh.userData.state.kick;
     asked.spin = mesh.userData.state.spin;
+    asked.act = OWN[ship.plan.design]?.(entry) ? 1 : 0;
     mesh.userData.fly(dt, asked);
   }
 
@@ -665,6 +697,7 @@ export function createActors(sim, root) {
       }
       case 'hit': {
         const entry = ev.targetId === null ? null : ships.get(ev.targetId);
+        if (entry) entry.struck = sim.time;
         if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect);
         else if (ev.shield && entry && !(entry.ship.mount?.host.capital && shielded(entry.ship))) {
           effects.shieldFlash(entry.mesh, entry.ship.radius, toLocal(entry.ship.flight, ev.pos));

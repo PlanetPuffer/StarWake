@@ -3,10 +3,9 @@
 // the Encounters tab's show, a scene of its own (see show.js).
 // Without WebGL, or while its context is lost, it draws nothing and the dock says so (it is told of each change).
 import * as THREE from 'three';
-import { buildShipMesh, shipGeometries } from './ships.js';
+import { buildShipMesh } from './ships.js';
 import { PREVIEW_FLAME } from './flames.js';
-import { splitHardware } from '../gen/hardware.js';
-import { get, isKitPlan, kitScale, specOf } from './kitbuild.js';
+import { get, kitScale, specOf } from './kitbuild.js';
 import { assembleKitShip } from './kitship.js';
 import { restState } from '../gen/shipkit/motion.js';
 import { createPacer } from '../platform/loop.js';
@@ -101,25 +100,23 @@ export function previewLights() {
 }
 
 /**
- * `plan` as a blueprint: the hull as see-through fill and edges that write no depth, the hardware solid over it. The
+ * Your ship's `plan` as a blueprint: the hull as see-through fill and edges that write no depth, the hardware solid over it. The
  * hardware is marked transparent (at full opacity) so three draws it with the hull's pieces, where renderOrder puts
  * it last; in the opaque list it would be drawn first, and the hull's edges over it.
  */
 export function blueprintGroup(plan, palette) {
-  const { hull, hardware, scale } = isKitPlan(plan) ? splitKit(plan, palette) : splitMesh(plan, palette);
+  const { hull, hardware } = split(plan, palette), scale = kitScale(plan);
   const group = new THREE.Group();
   const fillMaterial = new THREE.MeshBasicMaterial({ color: BLUEPRINT, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide });
   const lineMaterial = new THREE.LineBasicMaterial({ color: BLUEPRINT, transparent: true, opacity: 0.8, depthWrite: false });
-  for (const geometry of hull) {
-    const fill = new THREE.Mesh(geometry, fillMaterial);
-    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, EDGE_ANGLE), lineMaterial);
-    fill.userData.blueprint = 'fill';
-    edges.userData.blueprint = 'edges';
-    edges.renderOrder = 1;
-    fill.scale.setScalar(scale);
-    edges.scale.setScalar(scale);
-    group.add(fill, edges);
-  }
+  const fill = new THREE.Mesh(hull, fillMaterial);
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(hull, EDGE_ANGLE), lineMaterial);
+  fill.userData.blueprint = 'fill';
+  edges.userData.blueprint = 'edges';
+  edges.renderOrder = 1;
+  fill.scale.setScalar(scale);
+  edges.scale.setScalar(scale);
+  group.add(fill, edges);
   hardware.traverse((o) => {
     if (!o.isMesh) return;
     o.userData.blueprint = 'hardware';
@@ -130,14 +127,8 @@ export function blueprintGroup(plan, palette) {
   return group;
 }
 
-/** A ship of parts split for its blueprint: its hull's geometries, and its hardware's mesh. */
-function splitMesh(plan, palette) {
-  const { hull, hardware } = splitHardware(plan);
-  return { hull: Object.values(shipGeometries(hull)), hardware: buildShipMesh(hardware, palette), scale: 1 };
-}
-
-/** A kit ship split the same way, from its ranges of triangles; the geometries are the blueprint's own, freed with it. */
-function splitKit(plan, palette) {
+/** `plan`'s ship split for its blueprint, from its ranges of triangles: its hull's geometry (in the kit's units), and its hardware's mesh. Both geometries are the blueprint's own, freed with it. */
+function split(plan, palette) {
   const built = get(specOf(plan), true), { geometry, ranges } = built;
   const slice = (spans, names) => {
     const out = new THREE.BufferGeometry();
@@ -150,10 +141,10 @@ function splitKit(plan, palette) {
     return out;
   };
   const rest = Object.entries(ranges).filter(([slot]) => slot !== 'hull').flatMap(([, spans]) => spans);
-  const carried = assembleKitShip({ geometry: slice(rest, Object.keys(geometry.attributes)), flames: null, parts: built.parts }, { palette, radius: plan.radius, flame: built.flame });
+  const carried = assembleKitShip({ geometry: slice(rest, Object.keys(geometry.attributes)), flames: null, parts: built.parts }, { palette, radius: plan.radius, flame: built.flame, night: built.night });
   carried.pose(restState(), 0);
   carried.object.scale.setScalar(kitScale(plan));
-  return { hull: [slice(ranges.hull, ['position'])], hardware: carried.object, scale: kitScale(plan) };
+  return { hull: slice(ranges.hull, ['position']), hardware: carried.object };
 }
 
 /**
