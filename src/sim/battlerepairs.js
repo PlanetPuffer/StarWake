@@ -16,7 +16,7 @@ export const MENDING = 0.25;
 /** The share of the price that comes back when the enemy breaks it before they are done. */
 export const LOST_BACK = 0.5;
 /** The share of a full bar a patch gives. */
-export const PATCH = 0.03;
+export const PATCH = 0.02;
 /** A battle's own terms (`sector.battle.repairs` over these): the `share` of its hull a part comes back with, and what the `first` repair's price is times its own. */
 export const REPAIR_TERMS = Object.freeze({ share: 0.5, first: 1 });
 

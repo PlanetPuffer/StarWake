@@ -144,7 +144,7 @@ test('a battery under repair fires nothing, an enemy ship held in front of it; d
   assert.ok(shots(10) > 0);
 });
 
-test('a patch gives 3% of the bar at once, never past full; the bar full, there is none to buy', () => {
+test('a patch gives 2% of the bar at once, never past full; the bar full, there is none to buy', () => {
   const sim = broken(), bar = sim.home.cap.hullBar;
   bar.hp = 0.5 * bar.max;
   assert.ok(mend(sim, 'hull'));
