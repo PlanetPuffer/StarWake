@@ -6,7 +6,7 @@ import { Quaternion, Vector3 } from 'three';
 
 /** What may come off each role: at its middle radius, in its own frame; `r` how near a shot's line must pass; `share` of the hull. */
 export const PIECES = {
-  on: true, silent: true, limp: 1, turn: 0.5, adrift: 0.35, assist: true, lean: 0.35,
+  on: true, silent: true, limp: 1, turn: 0.5, adrift: 0.35, assist: true, lean: 0.35, within: 1e9,
   roles: {
     gunboat: { mid: 5.5, body: [2.0, 0.85, 4.2], list: [
       { name: 'engine', does: 'engine', at: [2.72, -0.35, 2.4], r: 1.6, share: 0.35 }, { name: 'engine-left', does: 'engine', at: [-2.72, -0.35, 2.4], r: 1.6, share: 0.35 },
@@ -80,7 +80,7 @@ export function hurtPiece(ship, amount, from, hit) {
 /** The standing piece of `ship` your nose (from `pos` along `nose`, `lead` where its middle will be) is nearest, as an offset from its middle into `out`; zero for its middle. */
 export function pieceUnderNose(ship, pos, nose, lead, out) {
   out.set(0, 0, 0);
-  if (!ship.pieces || !PIECES.assist) return out;
+  if (!ship.pieces || !PIECES.assist || lead.distanceToSquared(pos) > PIECES.within ** 2) return out;
   let best = nose.angleTo(_p.copy(lead).sub(pos));
   for (const p of ship.pieces.list) {
     if (p.off) continue;
