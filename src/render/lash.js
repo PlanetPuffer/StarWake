@@ -15,7 +15,8 @@ const REACH_TIME = 0.14;  // seconds for the cord to lash out to what it holds�
 const SLIP_TIME = 0.22;   // …to come back with nothing…
 const REEL_TIME = 0.5;    // …and with a gun
 const SWELL_TIME = 0.55;  // a gun swells out of its knot over this
-const GUN_SIZE = 0.31;    // a stolen gun's unit, in ship radii
+/** A stolen gun's unit, in ship radii. */
+export const GUN_SIZE = 0.31;
 const RINGS = 22, SIDES = 5;
 const THICK = [0.17, 0.07]; // the cord's half width at the bow and the tip…
 const GRIP = 0.2;         // …where it swells to hold on

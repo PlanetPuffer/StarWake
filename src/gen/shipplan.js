@@ -694,7 +694,7 @@ function ironcladDesign(r, loadout) {
  * The Grafter: an old hull half grown over and lopsided with it, broad at the shoulders, with a knot of flesh on each
  * shoulder and one on the spine where the guns it steals grow. Each knot is a gun mount of its own that carries none of
  * your guns (sim/rack.js fires from it), left shoulder, right, spine; the shoulders' lean out, so between them they bear
- * on nearly everything. All of them stand on top: your own guns are in the bow and what you fit goes below.
+ * on all but what is right under it, and none turns its barrel into the ship. All of them stand on top: your own guns are in the bow and what you fit goes below.
  */
 function grafterDesign(r) {
   const len = r.range(4.9, 5.4), w = r.range(1.7, 1.95), h = r.range(0.9, 1.05);
@@ -708,11 +708,11 @@ function grafterDesign(r) {
     part('keel', 'chamfer', [w * 0.5, h * 0.26, len * 0.6], [0, -h * 0.52, len * 0.06], { material: 'dark', taper: [0.5, 0.5] }),
     part('prow', 'chamfer', [w * 0.36, h * 0.44, len * 0.16], [0, -h * 0.04, -len * 0.5], { material: 'accent', taper: [0.5, 0.6] }),
   ];
-  const knots = [[-w * 0.62, h * 0.54, len * 0.04], [w * 0.62, h * 0.54, len * 0.04], [-w * 0.17, topAt(hull, 0, len * 0.16) + h * 0.2, len * 0.16]];
+  const knots = [[-w * 0.62, h * 0.6, len * 0.04], [w * 0.62, h * 0.6, len * 0.04], [-w * 0.29, topAt(hull, 0, len * 0.16) + h * 0.27, len * 0.16]];
   const pivots = knots.map(([x, y, z]) => {
     parts.push(part('knot', 'sphere', [w * 0.32, h * 0.4, w * 0.36], [x, y - h * 0.16, z], { material: 'patch' }));
-    const lean = Math.abs(x) > w * 0.5 ? Math.sign(x) * 35 * DEG : 0;
-    return { at: [x, y, z], up: [Math.sin(lean), Math.cos(lean), 0], guns: [], yaw: null, pitch: [-45 * DEG, 90 * DEG], rate: [300 * DEG, 300 * DEG], kick: 0.12 };
+    const shoulder = Math.abs(x) > w * 0.5, lean = shoulder ? Math.sign(x) * 60 * DEG : 0;
+    return { at: [x, y, z], up: [Math.sin(lean), Math.cos(lean), 0], guns: [], yaw: null, pitch: [(shoulder ? -5 : 0) * DEG, 90 * DEG], rate: [300 * DEG, 300 * DEG], kick: 0.12 };
   });
   const engine = nacelle(parts, [w * 0.3, -h * 0.02, len * 0.44], 0.4, 1.3, { ring: 'accent' });
   const chin = { at: [w * 0.13, -h * 0.02, -len * 0.5], len: 1.3, r: 0.07, rings: 3 };

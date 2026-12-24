@@ -1,4 +1,4 @@
-// The kit ships as the game draws them (the Wayfarer and the Ironclad): their budgets and sphere, what the plan says
+// The kit ships as the game draws them (the Wayfarer, the Ironclad and the Grafter): their budgets and sphere, what the plan says
 // is fitted, their rounds, far version, wreck colours, blueprint, motion and where their shots are seen.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ import { PRIMARIES, SECONDARIES } from '../src/gen/shipkit/arsenal.js';
 import { KIT_DESIGNS } from '../src/gen/shipkit/fit.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { createFlightState, FLIGHT_DEFAULTS } from '../src/sim/flight.js';
-import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { SHIPS, shipStats, startingProgress } from '../src/sim/progress.js';
 import { buildShipMesh } from '../src/render/ships.js';
 import { buildSlices, get, kitScale, peek, specOf, use, want } from '../src/render/kitbuild.js';
 import { flightWant } from '../src/render/playership.js';
@@ -36,6 +36,7 @@ const triangles = (built) => built.geometry.attributes.position.count / 3 + buil
 const HEAVIEST = {
   wayfarer: { near: ['acidsprayer', ['swarm', 'mines', 'emp']], far: ['arccaster', ['swarm', 'mines', 'lance']] },
   ironclad: { near: ['acidsprayer', ['swarm', 'mines', 'sporepod']], far: ['arccaster', ['swarm', 'seeker', 'mines']] },
+  grafter: { near: ['acidsprayer', ['swarm', 'mines']], far: ['arccaster', ['swarm', 'mines']] },
 };
 
 test('a plan says what a kit ship carries, and only a kit ship’s does', () => {
@@ -67,7 +68,7 @@ test('each kit ship is two draws, inside its triangle budgets with the heaviest 
 test('a kit ship, weapons, shield, modules and growth and all, stays inside its sphere', () => {
   for (const design of KIT_DESIGNS) for (let seed = 0; seed < 4; seed++) {
     const extra = { shield: { id: ['standard', 'rapid', 'bulwark', 'nova'][seed] }, moduleSlots: 2, modules: [{ id: 'drone' }, { id: ['overdrive', 'repair', 'cloak', 'flares'][seed] }] };
-    const p = plan(design, loadout(Object.keys(PRIMARIES)[seed * 2], Object.keys(SECONDARIES).slice(seed * 2, seed * 2 + 3), extra), seed);
+    const p = plan(design, loadout(Object.keys(PRIMARIES)[seed * 2], Object.keys(SECONDARIES).slice(seed * 2, seed * 2 + (SHIPS[design].slots.secondary[1])), extra), seed);
     const built = get({ ...specOf(p), growth: true, bars: 6 }, true), at = built.geometry.attributes.position, v = new THREE.Vector3();
     let reach = 0;
     for (let i = 0; i < at.count; i++) reach = Math.max(reach, v.fromBufferAttribute(at, i).length());
@@ -157,9 +158,10 @@ test('a cloaked kit ship is see-through, its fires out, and comes back', () => {
 test('a shot from one of the plan’s guns is seen at the drawn gun, and any other where it is', () => {
   for (const design of KIT_DESIGNS) {
     const p = plan(design), mesh = buildShipMesh(p, PALETTE);
+    const one = get(specOf(p), true).muzzles.length === 1; // a gun on the middle line, which both barrels' shots leave
     for (const [x, y, z] of p.guns) {
       const seen = mesh.userData.muzzle({ x, y, z }, new THREE.Vector3());
-      assert.ok(Math.sign(seen.x) === Math.sign(x), `${design}: ${seen.x} for ${x}`);
+      assert.ok(one ? seen.x === 0 : Math.sign(seen.x) === Math.sign(x), `${design}: ${seen.x} for ${x}`);
       assert.ok(Math.hypot(seen.x - x, seen.y - y) <= 0.75 * Math.max(1, kitScale(p)), `${design}: ${Math.hypot(seen.x - x, seen.y - y).toFixed(2)} from the sim’s line`);
     }
     const elsewhere = new THREE.Vector3(0, 3, 1);
