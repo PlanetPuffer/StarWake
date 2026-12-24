@@ -1,5 +1,5 @@
 // The flight deck fits its window (the HUD design §2): measured in Chrome, from the game's own deck, radar, cards and
-// styles, at the three sizes with the fullest kit, with a wing out and without, under the longest radio line. Skipped
+// styles, at five sizes with the fullest kit, with a wing out and without, under the longest radio line. Skipped
 // where there is no Chrome.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,11 +22,13 @@ const ENTRY = `
   export { createAbility } from './src/sim/abilities.js';
   export { defaultBindings, rebind, setBindings } from './src/input/bindings.js';
 `;
+/** The three the design names, and two where the fullest deck reaches under the comms. */
+const SIZES = [[1280, 720], [1728, 1117], [2560, 1440], [1280, 1024], [1600, 1200]];
 const LINE = 'HAWSER Keep your heading, Wayfarer, and count your missiles: the next pass takes your shield off and the one after takes the rest.';
 
 const meets = (a, b) => a.x < b.x + b.w - 0.5 && a.x + a.w > b.x + 0.5 && a.y < b.y + b.h - 0.5 && a.y + a.h > b.y + 0.5;
 
-test('the fullest deck is inside the window and clear of the left column and its own line, at three sizes', { skip: !chrome && 'no Chrome here' }, async () => {
+test('the fullest deck is inside the window and clear of the left column and its own line, at five sizes', { skip: !chrome && 'no Chrome here' }, async () => {
   const { outputFiles: [{ text }] } = await build({
     stdin: { contents: ENTRY, resolveDir: fileURLToPath(new URL('..', import.meta.url)) }, bundle: true, format: 'iife', globalName: 'Game', write: false,
   });
@@ -34,7 +36,7 @@ test('the fullest deck is inside the window and clear of the left column and its
   try {
     const page = await browser.newPage();
     await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
-    for (const [width, height] of [[1280, 720], [1728, 1117], [2560, 1440]]) for (const wing of [true, false]) {
+    for (const [width, height] of SIZES) for (const wing of [true, false]) {
       await page.setViewportSize({ width, height });
       await page.setContent(template);
       await page.addScriptTag({ content: text });
@@ -75,6 +77,7 @@ test('the fullest deck is inside the window and clear of the left column and its
         deck.update({ player, playerParams: { boostMax: 100 }, ship: { side: 'compact' } });
         el('kit-note', deck.kitNotes, 'OVERCHARGE CELL · 8 S');
         el('kit-note', deck.kitNotes, '+1 SCANNER PULSE · TO STOCK');
+        deck.notice.classList.add('show');
         deck.notice.textContent = 'NO MOUSE LOCK HERE · STEER WITH THE CURSOR OFF-CENTRE';
         const box = (e) => {
           const { x, y, width: w, height: h } = e.getBoundingClientRect();

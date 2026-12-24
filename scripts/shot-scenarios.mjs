@@ -3210,7 +3210,7 @@ const HUD_STATE = (name) => ({ call: `(() => {
     score: text('.score'), combo: sim.combo > 1 ? text('.combo-text') : '', comboLeft: share($('.combo-fill')), wing: cards('.roster:not(.foes)'), foes: cards('.foes'),
     battle: shown($('.battle')) ? { ours: bars('.battle-side.ours'), theirs: bars('.battle-side.theirs') } : null, boss: shown($('.boss')) ? { name: text('.boss-name'), tag: text('.boss-tag'), hull: share($('.boss-hull')), shield: share($('.boss-shield')) } : null,
     news: all('.log .news').map((e) => ({ text: e.textContent, tone: e.dataset.tone })), voices: all('.log .voice').map((e) => ({ foe: e.classList.contains('foe'), css: e.style.getPropertyValue('--mark'), mark: text('.voice-mark', e), name: text('.voice-name', e), text: text('.voice-text', e) })),
-    card: shown($('.flight-card')) ? { over: text('.flight-card-over'), head: text('.flight-card-head'), under: text('.flight-card-under') } : null, lock: all('.warnings > .lock-warn').map((e) => e.textContent).filter(Boolean), missile: text('.missile-warn') });
+    card: shown($('.flight-card')) ? { over: text('.flight-card-over'), head: text('.flight-card-head'), under: text('.flight-card-under') } : null, lock: all('.warn:not(.missile-warn, .reticle-note)').map((e) => e.textContent).filter(Boolean), missile: text('.missile-warn') });
 })()` });
 /** The frame as it is, then with no HUD at all, and what the HUD said: one state of the HUD's shots. */
 const HUD_PAIR = (name) => {
@@ -3268,9 +3268,8 @@ const HUD_LIT = [
 ];
 /** What the warnings say at their fullest, put there by hand: a lock, two missiles, a broadside and a tractor's hold. */
 const EVERY_WARNING = { call: `(() => {
-  const [lock, tractor, broadside] = document.querySelectorAll('.warnings .lock-warn');
-  lock.textContent = 'LOCK'; tractor.textContent = 'TRACTOR LOCK · BOOST TO BREAK FREE'; broadside.textContent = 'BROADSIDE';
-  document.querySelector('.missile-warn').textContent = 'MISSILE ×2 1.4s';
+  const say = (q, text) => { document.querySelector(q).textContent = text; };
+  say('.lock-warn', 'LOCK'); say('.missile-warn', 'MISSILE ×2 1.4s'); say('.broadside-warn', 'BROADSIDE'); say('.hold-warn', 'TRACTOR LOCK · BOOST TO BREAK FREE');
   return 'ok';
 })()` };
 /** The HUD's arrows, labels and warnings: a wave with a missile coming, a fleet battle and a boss, then every warning at once. */
@@ -3310,7 +3309,7 @@ const IN_LANES = (t, eye, at, hud = false) => ({ call: `(() => {
     sw.advance(v.t >= ${t} - 1e-6 ? 0 : 1 / 60);
   }
   for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', ${hud} ? '' : 'none');
-  for (const el of document.querySelectorAll('.lock-warn')) el.style.animation = 'none'; // held lit, not caught mid-blink
+  for (const el of document.querySelectorAll('.warn')) el.style.animation = 'none'; // held lit, not caught mid-blink
   return 'lanes at ' + v.t.toFixed(2);
 })()` });
 const LANE_EYES = {
