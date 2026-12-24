@@ -6,7 +6,7 @@
 // exactly what testing every foe in foesOf's list finds.
 import { Vector3 } from 'three';
 import { segmentSphereHit } from './collision.js';
-import { shipHit } from './boss.js';
+import { shipGap, shipHit } from './boss.js';
 import { work } from './work.js';
 
 /** The most ships to a chunk. */
@@ -123,4 +123,40 @@ export function nearestFoe(foes, at, reach, skip) {
   }
   for (const ship of foes.after) nearer(ship);
   return _nearest;
+}
+
+/**
+ * `visit(ship, gap)` for each live foe of `foes` (see eachMet) that lies within `reach` of `at`, in foesOf's order,
+ * `gap` how far outside it `at` is (see boss.js shipGap, `scale` a sphere's radius; negative inside), until it returns
+ * true: whether it did. A chunk whose ships are all further off is passed over whole.
+ */
+export function eachNear(foes, at, reach, scale, visit) {
+  if (eachListedNear(foes.before, at, reach, scale, visit)) return true;
+  const { ships, chunks, takes } = foes;
+  let c = 0;
+  for (let i = 0; i < ships.length; i++) {
+    if (c < chunks.length && chunks[c].start === i) {
+      const chunk = chunks[c++];
+      work.ships++;
+      if (at.distanceTo(chunk.at) - chunk.far - chunk.big * scale > reach + SLACK) {
+        i = chunk.end - 1;
+        continue;
+      }
+    }
+    if (takes[i] && nearVisit(ships[i], at, reach, scale, visit)) return true;
+  }
+  return eachListedNear(foes.after, at, reach, scale, visit);
+}
+
+/** eachNear over a plain list of foes, each measured. */
+function eachListedNear(list, at, reach, scale, visit) {
+  for (const ship of list) if (nearVisit(ship, at, reach, scale, visit)) return true;
+  return false;
+}
+
+function nearVisit(ship, at, reach, scale, visit) {
+  if (!ship.alive) return false;
+  work.ships++;
+  const gap = shipGap(ship, at, scale);
+  return gap <= reach && visit(ship, gap) === true;
 }

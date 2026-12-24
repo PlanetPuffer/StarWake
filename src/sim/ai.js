@@ -118,7 +118,7 @@ export const ROLE_STATS = {
   // point (its `bound`, set by the world), slowing onto it to hold there as it charges its jump, and drops a mine astern
   // every `mines.gap` while you are within `mines.reach` of it. A light hull for a ship, a good shield.
   courier: {
-    class: 'light', hull: 150, shield: 90, fireInterval: Infinity, mines: Object.freeze({ reach: 350, gap: 2.5 }),
+    class: 'light', hull: 150, shield: 90, fireInterval: Infinity, mines: Object.freeze({ reach: 350, gap: 8 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 55, minSpeed: 0, accel: 30, pitchRate: 1.2, yawRate: 1.1, rollRate: 1.6, alignRate: 2.0 },
   },
   frigate: {

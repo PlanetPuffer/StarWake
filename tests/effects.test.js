@@ -269,12 +269,9 @@ test('armed enemy mines glow red, the player\'s teal, so you can tell which will
   ord.spawn({ kind: 'mine', pos: new Vector3(), vel: new Vector3(), life: 5, arm: 0, owner: 'enemy' });
   ord.spawn({ kind: 'mine', pos: new Vector3(10, 0, 0), vel: new Vector3(), life: 5, arm: 0, owner: 'player' });
   view.sync(ord, 0);
-  const [mines] = named(scene, 'mine');
   const colorOf = (owner) => {
-    let i = 0, at = -1;
-    ord.forEachActive((o) => { if (o.owner === owner) at = i; i++; });
     const c = new Color();
-    mines.getColorAt(at, c);
+    named(scene, owner === 'enemy' ? 'enemyMine' : 'mine')[0].getColorAt(0, c); // an enemy's in a mesh of its own
     return c;
   };
   const enemy = colorOf('enemy'), mine = colorOf('player');

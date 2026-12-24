@@ -11,7 +11,7 @@
 // Consumables get a row beside the modules: an icon per kind carried with its count, greyed at 0,
 // the selected one keyed with the use key (the next key switches, when another kind has one left). A scanner pulse sweeps a ring out and marks
 // every enemy while it runs, hidden ones dashed. An enemy lock on you blinks LOCK with a chevron on the locker; a
-// missile homing on you blinks MISSILE with its time to impact, a diamond on it and an edge arrow, until it is gone.
+// missile homing on you, or a mine hunting you, blinks MISSILE or MINE with its time to impact, a diamond on it and an edge arrow, until it is gone.
 // The wing gets an azure chevron with its callsign over each wingman, an ally edge arrow off screen, and a roster at
 // the left edge: a card a ship, its kit as chips. The enemy's elites and named pilots get a roster of their own at the
 // right edge, in their side's mark. Over a ship goes its name alone, outlined, dimmed far and decluttered.
@@ -696,8 +696,8 @@ export const MISSILE_MARKS = 8;
 
 const homing = [];
 /**
- * The missiles homing on the player now, the soonest first: `{ missile, eta, urgent }`, `eta` the seconds to impact
- * (Infinity while it is not closing, or when it would burn out first). None once the player is gone. A missile a
+ * The missiles homing on the player now, and the mines hunting them (see sim/minehunt.js), the soonest first: `{ missile, eta, urgent }`, `eta` the seconds to impact
+ * (Infinity while it is not closing, or when it would burn out, or a mine's chase end, first). None once the player is gone. A missile a
  * flare took, one that lost the player, and one homing on another ship are not homing on the player.
  */
 export function incomingMissiles(sim) {
@@ -707,18 +707,18 @@ export function incomingMissiles(sim) {
   return sim.ordnance.homingOn(p, homing)
     .map((missile) => {
       const reach = timeToImpact(missile.pos, missile.vel, f.position, f.velocity);
-      const eta = reach <= missile.life ? reach : Infinity;
+      const eta = reach <= (missile.kind === 'mine' ? missile.chase : missile.life) ? reach : Infinity;
       return { missile, eta, urgent: eta <= MISSILE_URGENT };
     })
     .sort((a, b) => a.eta - b.eta);
 }
 
-/** The missile warning under LOCK for `incoming` (see incomingMissiles): MISSILE, ×n with several, the soonest one's time to impact; '' with none. */
+/** The missile warning under LOCK for `incoming` (see incomingMissiles): MISSILE, or MINE where the soonest is a mine hunting you, ×n with several of either, the soonest one's time to impact; '' with none. */
 export function missileWarning(incoming) {
   if (incoming.length === 0) return '';
   const count = incoming.length > 1 ? ` ×${incoming.length}` : '';
-  const eta = incoming[0].eta;
-  return `MISSILE${count}${eta === Infinity ? '' : ` ${eta.toFixed(1)}s`}`;
+  const { missile, eta } = incoming[0];
+  return `${missile.kind === 'mine' ? 'MINE' : 'MISSILE'}${count}${eta === Infinity ? '' : ` ${eta.toFixed(1)}s`}`;
 }
 
 /** How far kit secondary `s`'s hold on the player has come, 0 to 1: a lock's time, or a paint's (ready at 1). */
