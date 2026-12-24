@@ -257,22 +257,22 @@ export const LAND_RELICS = {
     return { pieces, legs: tracks.map(([x, z]) => leg(x * UNIT, z * UNIT)), lay: () => lay(pieces), about: 190 };
   },
 
-  /** A freighter the ice closed on, to its deck: heeled a little, its bow up, slabs of ice heaped along it. */
+  /** A freighter the ice closed on, to its deck: heeled a little, slabs of ice heaped along it. */
   icebound(r, { P, floor, leg, face }) {
-    const lie = euler(r.range(0.03, 0.07), 0, r.range(0.07, 0.12) * (r.chance(0.5) ? 1 : -1));
+    const lie = euler(r.range(0, 0.03), 0, r.range(0.07, 0.12) * (r.chance(0.5) ? 1 : -1));
     const edge = Array.from({ length: 33 }, (_, i) => hullAt(HULL[0][0] + 0.5 + i)).flatMap(([z, w, top]) => [-1, 1].map((s) => turned(lie, [s * w, top, z])));
     // The ice comes to her deck along most of her, over it here and there. A crack may run up to her or under her: the fewer the better.
-    const comes = edge.map(([x, y, z]) => floor(x * UNIT, z * UNIT) - y * UNIT).sort((a, b) => a - b), y = comes[Math.floor(comes.length * 0.6)] + 3;
-    const cracks = comes.filter((c) => y - c > 30).length / comes.length;
-    if (cracks > 0.12 || comes.at(-1) - y > 14) return null;
+    const comes = edge.map(([x, y, z]) => floor(x * UNIT, z * UNIT) - y * UNIT).sort((a, b) => a - b), y = comes[Math.floor(comes.length * 0.42)] + 2;
+    const cracks = comes.filter((c) => y - c > 25).length / comes.length;
+    if (cracks > 0.12 || comes.at(-1) - y > 16) return null;
     // She rests on the ice at her bow, her middle and her stern, wherever it is highest there: a crack may cross under any one spot.
     const legs = [-13, 0, 11].map((mid) => [-3, -2, -1, 0, 1, 2, 3].map((d) => (mid + d) * UNIT).reduce((a, b) => (floor(0, b) > floor(0, a) ? b : a))).map((v) => leg(0, v));
     const pieces = [{ shape: 'freighter', at: P(0, y, 0), turn: face(lie) }];
-    for (let z = -16.5; z < 15; z += r.range(2, 3.2)) for (const s of [-1, 1]) {
+    for (let z = -16.5; z < 15; z += r.range(2.2, 4.4)) for (const s of [-1, 1]) {
       if (r.chance(0.35)) continue;
       const x = s * (hullAt(z)[1] + r.range(0.3, 1.1)), [u, v] = [x * UNIT, z * UNIT], k = r.range(0.55, 1.1);
       const turn = euler(r.range(-0.3, 0.3), r.range(-0.5, 0.5), s * r.range(0.25, 0.65));
-      pieces.push({ shape: 'floe', at: P(u, floor(u, v) + r.range(0, 5), v), turn: face(turn).map((row) => row.map((q) => q * k)) });
+      pieces.push({ shape: 'floe', at: P(u, floor(u, v) + r.range(-1, 6), v), turn: face(turn).map((row) => row.map((q) => q * k)) });
     }
     return { pieces, legs, lay: () => lay(pieces), score: cracks };
   },
