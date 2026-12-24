@@ -257,7 +257,8 @@ test("the Shop pane's mastery panel: three ranks of two perk toggles, the chosen
   assert.deepEqual(toggles(1).map((b) => b.disabled), [true, true], 'rank 2 not reached');
   assert.match(ranks[1].querySelector('.mastery-rank-name').textContent, /At 30 mastery/);
   toggles(0)[1].click();
-  assert.deepEqual(chosen, [['wayfarer', 1, 'b']]);
+  toggles(0)[0].click();
+  assert.deepEqual(chosen, [['wayfarer', 1, 'b']], 'the one chosen already asks nothing');
   assert.ok(root.querySelector('.shop-band').querySelector('.mastery'), "the narrow window's band has it too");
 });
 
@@ -352,6 +353,8 @@ test("the Loadout tab has the flown side's ability slot: its pin, its owned abil
   assert.deepEqual(cards.map((c) => c.dataset.id), ['armoursurge', ''], "the Hegemony's owned one and Empty; not the Compact's");
   cards[0].click();
   assert.deepEqual(saved.at(-1).abilities, { compact: { id: 'arcburst', level: 1 }, hegemony: { id: 'armoursurge', level: 1 }, bloom: null });
+  root.querySelectorAll('.choice').find((c) => c.dataset.id === 'armoursurge').click();
+  assert.equal(saved.length, 1, 'fitted already: nothing asked');
 });
 
 // The War tab (the war design, §4): the one home for the war.

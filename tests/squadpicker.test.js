@@ -167,7 +167,7 @@ function squadDock(start, { midRun = false } = {}) {
   let progress = start;
   const bought = [];
   const dock = createDock(root, {
-    tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop,
+    tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop, onRefused: () => bought.push('refused'),
     onBuyMate(id, track) {
       bought.push([id, track]);
       const r = buyMate(progress, id, track);
@@ -236,6 +236,7 @@ test('buying on the Squadron page: main.js is asked, the detail redraws at the n
   assert.equal(document.activeElement, medic(), 'focus kept on the last level bought');
   medic().click();
   assert.equal(d.bought.filter(([, t]) => t === 'medic').length, 2, 'a button at its most asks nothing');
+  assert.ok(!d.bought.includes('refused'), 'nor is it refused aloud');
 });
 
 test('run out of credits on the Squadron page and the focus stays on the button pressed', () => {
@@ -249,6 +250,8 @@ test('run out of credits on the Squadron page and the focus stays on the button 
   assert.equal(d.progress.credits, 0);
   assert.equal(buy().getAttribute('aria-disabled'), 'true');
   assert.equal(document.activeElement, buy(), 'focus kept');
+  buy().click();
+  assert.deepEqual(d.bought.slice(1), ['refused'], 'short of it, a press says so');
 });
 
 test("mid-run the upgrades are shown and not sold, the Brood page's too", () => {

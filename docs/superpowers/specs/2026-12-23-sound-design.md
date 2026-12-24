@@ -300,16 +300,17 @@ owner of your own nova's `burst`, and 11 types the list had missed.
 **Rulings**
 - **A level is heard by the level reached**, 2 to 5, and a wingman's or a brood ship's as yours. An unlock, a slot, a consumable
   or a seed is Buy.
-- **Fit** is a loadout, a ship chosen, a perk, or who flies with you.
+- **Fit** is a loadout, a ship chosen, a perk, or who flies with you; picking what is fitted already does nothing.
 - **A ship changed to in the bay** is a ship bought: the clamps let go and its engine wakes.
 - **A ship's mastery rank** has no row in §6. It sounds as a level on the run's summary, its third ringing on; a rank with
   your side is heard in its place when both come. The summary shown again on opening the page is silent.
 - **What you cannot afford is refused aloud**, in the Shop, the Squadron page, the warp shop and the bay, by click or by key. A
   disabled button hears no press, so those buttons are now marked `aria-disabled`: they look as they did and keep the focus.
-  In the bay, that holds for anything not to be had now, a full hull too. In the Shop, what is at its most or locked
-  stays silent.
-- **A ship of your side leaving or entering its bay** is the order's sound, from where it is; a flight of them is one, and so are
-  an order and the first ship out on it. The fleet's own fighters docking stay silent: they do it all battle.
+  In the bay and the warp shop, that holds for anything not to be had now, a full hull or a full kind too. In the Shop
+  and on the Squadron page, what is at its most or locked stays silent.
+- **One of your wing leaving or entering your capital's bay** is the order's sound, from where it is; several together are
+  one. Ships you order sound as you order them, not again as they lift off, and the fleet's own fighters docking stay
+  silent: they do it all battle.
 - **Your capital's repair done** is the bay's repair, as is its order.
 - **Silent**: calling a wingman home or telling them to stay out (the radio answers), landing and launching (§6 gives them none).
 - **The Snare has its own alarm.** Built after this design, it borrowed the boss inbound; §4 gives a warning one meaning, and

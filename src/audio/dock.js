@@ -61,8 +61,8 @@ export const DOCK_SOUNDS = Object.freeze({
     sing(k, t + 0.1, out, side, { root: 196, step: NOTE, peak: 0.035 });
     k.tone('sine', 98, 98, t + 0.1 + bar(side) * 0.75, 1.3, 0.12, out, { a: 0.05 }); } },
   /**
-   * An order from the bay: a door, and a launch. Someone's of your side leaving or entering its bay sounds the same,
-   * from where that is; a flight of them is one sound, and so is an order and the first ship out on it.
+   * An order from the bay: a door, and a launch. One of your wing leaving or entering your capital's bay sounds the same,
+   * from where that is, and several together are one sound; an order is always heard.
    */
   order: { bus: 'dock', takes: 0, dur: 0.65, gap: (place) => (place ? 0.8 : 0), play(k, t, out) {
     k.clang(320, t, 0.1, 0.05, out);

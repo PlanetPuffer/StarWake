@@ -1255,7 +1255,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       if (b.classList.contains('short')) onRefused();
       return;
     }
-    const d = b.dataset;
+    const d = b.dataset, chosen = b.getAttribute('aria-pressed') === 'true';
     switch (d.act) {
       case 'tab':
         if (d.tab === tab) break;
@@ -1264,7 +1264,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
         render();
         break;
       case 'buy': onBuy(cards.get(d.key).purchase); break;
-      case 'perk': onChoosePerk(d.ship, Number(d.rank), d.choice); break;
+      case 'perk': if (!chosen) onChoosePerk(d.ship, Number(d.rank), d.choice); break;
       case 'side':
         switching = false; // the dialog closes on the side chosen; the refresh that follows redraws, and focuses Switch side
         refocus = '.dock-switch';
@@ -1395,6 +1395,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
         render();
         break;
       case 'pick': {
+        if (chosen) break; // fitted there already
         const saved = pickLoadout(loadouts[flown] ?? null, { group: d.group, slot: Number(d.slot), id: d.id });
         loadouts = { ...loadouts, [flown]: saved };
         draft = armedLoadout(progress, saved, flown);

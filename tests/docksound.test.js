@@ -2,6 +2,7 @@
 // the fight, and how a flight of ships out of your bay is one sound.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createAudio } from '../src/audio/audio.js';
 import { DOCK_SOUNDS, soundGains, soundPurchase } from '../src/audio/dock.js';
 import { BUSES } from '../src/audio/mix.js';
@@ -53,7 +54,7 @@ test('each is heard in a menu, where the fight is not, and in the bay with the f
   }
 });
 
-test('a flight out of your bay is one sound, and so are an order and the first ship out on it; an order is always heard', () => {
+test('several of your wing at your bay are one sound; an order is always heard, however soon after', () => {
   const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: ON, ...fakeTimer() }), there = { near: 0.5, side: 0.3, level: 1, theirs: true };
   audio.resume();
   /** Whether `play` makes a sound `after` seconds. */
@@ -68,5 +69,21 @@ test('buying as fast as you can click never fills the dock', () => {
     audio.levelUp(5);
     fake.clock().currentTime += 0.1;
     assert.ok(audio.playing('dock') <= BUSES.dock.cap + 2);
+  }
+});
+
+test('each thing main.js does in the dock, the bay, the warp shop and a trap asks for its own sound, once it is done', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const does = {
+    repairInBay: ['mend'], rearmInBay: ['arm'], sendInBay: ['order'], mendInBay: ['mend'], fetchInBay: ['order'], hurryInBay: ['mend'], swapInBay: ['shipBought'],
+    buyInWarp: ['buy'], callInBay: [], stayInBay: [], finishRun: ['soundGains'], arrive: ['snared', 'arrival'],
+    onBuy: ['soundPurchase'], onChooseShip: ['fit'], onChooseSide: [], onChoosePerk: ['fit'], onPickMate: ['fit'], onBuyMate: ['levelUp'], onLoadout: ['fit'],
+  };
+  for (const [name, sounds] of Object.entries(does)) {
+    const body = main.match(new RegExp(`\\n( *)(?:function )?${name}\\(.*\\) \\{.*(\\n[^]*?)\\n\\1\\}`))?.[2];
+    assert.ok(body, `main.js has no ${name}`);
+    const asked = [...body.matchAll(/\baudio\.(\w+)\(|\b(sound(?:Gains|Purchase))\(/g)];
+    assert.deepEqual(asked.map((m) => m[1] ?? m[2]), sounds, name);
+    if (asked.length) assert.ok(asked[0].index > body.lastIndexOf('return;'), `${name} sounds before it knows it can`);
   }
 });
