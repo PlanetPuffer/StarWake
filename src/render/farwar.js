@@ -10,7 +10,7 @@ import { SKY_GLSL } from './skyclouds.js';
 export const PAST = [450, 900]; // how far past the arena's edge it stands
 const PUFFS = 30;     // puffs in a column of smoke…
 const RISE = 80;      // …each this many seconds going up it
-const FLASHES = 7, LINES = 3, ROUNDS = 7; // flashes, and lines of tracer of this many rounds each
+const FLASHES = 7, LINES = 3, ROUNDS = 9; // flashes, and lines of tracer of this many rounds each
 const WIND = 0.55;    // how far a column leans, a share of its height
 const SMOKE = 0, FLASH = 1, TRACER = 2;
 
@@ -30,7 +30,7 @@ export function planFarWar(terrain) {
   // Most of it one way, the front's, and a column of smoke behind you: a war has a side to it.
   const smokes = Array.from({ length: r.int(2, 3) }, (_, i) => ({ ...spot(front + [-0.5, 2.6, 0.45][i] + r.range(-0.3, 0.3)), high: r.range(620, 940), wide: r.range(75, 115) }));
   const flashes = Array.from({ length: FLASHES }, (_, i) => ({ ...spot(front + (i - (FLASHES - 1) / 2) * 0.3 + r.range(-0.15, 0.15)), wide: r.range(420, 760) }));
-  const lines = Array.from({ length: LINES }, (_, i) => ({ ...spot(front + (i - 1) * 0.6 + r.range(-0.2, 0.2)), lean: r.range(-0.35, 0.35) }));
+  const lines = Array.from({ length: LINES }, (_, i) => ({ ...spot(front + (i - 1) * 0.6 + r.range(-0.2, 0.2)), lean: r.range(0.25, 0.7) * (i % 2 ? 1 : -1) }));
   return { smokes, flashes, lines };
 }
 
@@ -67,15 +67,15 @@ void main() {
     at += right * (hash(beat * 1.7 + aHow.y) - 0.5) * 240.0 + vec3(0.0, 24.0, 0.0);
     share = step(0.45, hash(beat * 2.3 + aHow.y)) * (exp(-t * 16.0) + 0.6 * exp(-pow((t - 0.16) * 22.0, 2.0))) * smoothstep(0.0, 0.012, t);
   } else { // rounds one after another up the same path, every so often
-    float clock = uTime / 13.0 + hash(aHow.z + 1.0), beat = floor(clock), t = (clock - beat) * 13.0 - aHow.y * 0.16, lean = aHow.x + (hash(beat + aHow.z) - 0.5) * 0.5;
+    float clock = uTime / 13.0 + hash(aHow.z + 1.0), beat = floor(clock), t = (clock - beat) * 13.0 - aHow.y * 0.27, lean = aHow.x + (hash(beat + aHow.z) - 0.5) * 0.5;
     vec3 along = normalize(vec3(right.x * lean, 1.0, right.z * lean));
     high = t * 210.0 - t * t * 16.0;
     at += along * high;
     vec3 seen = along;
     right = normalize(cross(seen, cameraPosition - at));
     up = seen;
-    size = vec2(5.0, 46.0);
-    share = step(0.0, t) * (1.0 - smoothstep(2.2, 3.6, t)) * step(0.3, hash(beat * 3.1 + aHow.z));
+    size = vec2(12.0, 46.0);
+    share = step(0.0, t) * (1.0 - smoothstep(2.2, 3.8, t)) * step(0.3, hash(beat * 3.1 + aHow.z));
   }
   at += right * p.x * size.x + up * p.y * size.y;
   vWorld = at;
@@ -101,7 +101,7 @@ void main() {
     weight = cover = t.a * vDo.y * 0.7 * smoothstep(0.0, 130.0, vDo.z) * uClear; // its foot is lost in the haze along the ground
   } else {
     float r = dot(vAcross, vAcross), glow = vDo.x < 1.5 ? (exp(-r * 2.6) - 0.074) * (0.25 + 0.75 * texture2D(uSheet, vUv).a) : exp(-vAcross.x * vAcross.x * 4.0) * max(0.0, 1.0 - vAcross.y * vAcross.y);
-    gl_FragColor = vec4(vDo.x < 1.5 ? vec3(0.3, 0.13, 0.045) : vec3(0.95, 0.5, 0.2), 1.0);
+    gl_FragColor = vec4(vDo.x < 1.5 ? vec3(0.46, 0.2, 0.07) : vec3(1.3, 0.5, 0.14), 1.0);
     weight = max(0.0, glow) * vDo.y * (1.0 - 0.5 * haze) * uClear;
   }
   #include <tonemapping_fragment>

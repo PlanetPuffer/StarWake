@@ -213,7 +213,7 @@ test('the view hands the storms its quality and the sky how deep in the dust it 
   const sim = desert();
   for (const s of sim.hazards.storms) Object.assign(s, { x: sim.player.flight.position.x, z: sim.player.flight.position.z, vx: 0, vz: 0 });
   sim.player.flight.position.y = sim.terrain.mean + 60;
-  const gfx = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer: { domElement: { height: 400 } }, quality: 'high', compile() {}, render() {} };
+  const gfx = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer: { domElement: { height: 400 } }, quality: 'high', compile() {}, render() {}, bake: () => () => {} };
   const view = createView(sim, gfx);
   view.beforeStep();
   view.frame(1 / 60, 1, new THREE.Quaternion());
