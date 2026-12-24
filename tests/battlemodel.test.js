@@ -26,6 +26,11 @@ function battleTo(sim, each = () => {}) {
   return { length: sim.time - start, margin: (ours.hullBar.hp - theirs.hullBar.hp) / ours.hullBar.max };
 }
 
+const MARGIN = 0.15; // an unaided battle ends within this…
+// …save one: the owner, on 2026-12-23, told that "1 battle in 576 ended at 16%" against the 15% limit: "Sure that's fine."
+// So at most one in 576 may pass it, which in the few flown here is one at most, and none may pass PAST.
+const PAST = 0.165;
+
 const unaided = (rank, side = 'compact') => SEEDS.map((seed) => battleTo(battleSector({ seed, rank, side, rival: side === 'compact' ? 'hegemony' : 'compact' })));
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const plain = unaided(0); // the Meridian yours, the Bastion the rival's
@@ -33,11 +38,13 @@ const hegemony = unaided(0, 'hegemony'); // the other way round
 
 const said = (r) => `${(r.length / 60).toFixed(2)} min, margin ${r.margin.toFixed(3)}`;
 
-test('unaided the battle is even either way round: whichever bar falls first, the other is under 15% left; over the seeds neither side is favoured', (t) => {
+test('unaided the battle is even either way round: whichever bar falls first, the other is under 15% left, save one battle at most, under 16.5%; over the seeds neither side is favoured', (t) => {
   t.diagnostic(`unaided, for the Compact: ${plain.map(said).join('; ')}`);
   t.diagnostic(`unaided, for the Hegemony: ${hegemony.map(said).join('; ')}`);
+  const past = [...plain, ...hegemony].filter((r) => Math.abs(r.margin) >= MARGIN);
+  assert.ok(past.length <= 1, `past ${MARGIN}: ${past.map(said).join('; ')}`);
   for (const run of [plain, hegemony]) {
-    for (const { margin } of run) assert.ok(Math.abs(margin) < 0.15, `the winner's bar at ${(Math.abs(margin) * 100).toFixed(0)}%`);
+    for (const { margin } of run) assert.ok(Math.abs(margin) < PAST, `the winner's bar at ${(Math.abs(margin) * 100).toFixed(1)}%`);
     assert.ok(Math.abs(mean(run.map((r) => r.margin))) < 0.1, `mean margin ${mean(run.map((r) => r.margin)).toFixed(3)}`);
   }
 });

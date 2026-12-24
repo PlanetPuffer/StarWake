@@ -4,6 +4,7 @@
 // controls and the velocity's turn are weak until it passes.
 // Axes: forward = -Z, up = +Y, right = +X.
 import { Quaternion, Vector3 } from 'three';
+import { hypot2 } from './hypot.js';
 
 export const FLIGHT_DEFAULTS = Object.freeze({
   maxSpeed: 60, minSpeed: 8, accel: 40, boostSpeed: 150,
@@ -133,9 +134,9 @@ export function steerTo(s, aimDir, aimUp, gain = AUTOPILOT_GAIN, bank = BANK) {
   _local.copy(aimDir).applyQuaternion(_inv);
   const ahead = -_local.z;
   const yaw = clamp1(Math.atan2(_local.x, ahead) * gain);
-  const pitch = clamp1(Math.atan2(_local.y, Math.hypot(_local.x, ahead)) * gain);
+  const pitch = clamp1(Math.atan2(_local.y, hypot2(_local.x, ahead)) * gain);
   _local.copy(aimUp).applyQuaternion(_inv); // the wanted up, in the ship's frame
-  const roll = Math.hypot(_local.x, _local.y) < 1e-6 ? 0 : clamp1((Math.atan2(_local.x, _local.y) + yaw * bank) * gain);
+  const roll = hypot2(_local.x, _local.y) < 1e-6 ? 0 : clamp1((Math.atan2(_local.x, _local.y) + yaw * bank) * gain);
   return { pitch, yaw, roll };
 }
 

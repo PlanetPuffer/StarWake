@@ -169,14 +169,15 @@ const MOUNTS = [...MAINS, ...pdMounts()];
 
 /**
  * The Meridian carrier: its `solids` (specs, see sim/solids.js, each with its `part`, a gun's with its `mount`), its
- * hangar `bays` (each an opening's centre, half-sizes and the way it opens), its bays' `doors` (none: its defence is its
- * rings' shield), its `engines` (each nozzle's mouth and radius), its main `guns` (where its broadsides leave from, see
- * sim/capitalfight.js), its `core`, its `rings`, its gun `mounts` (each named, `main` or `pd`, standing at `pos` on the
- * hull with its `up` out of it, its rest `aim` and its `size`: a main battery's housing radius, a point-defence mount's
- * base radius; a main battery's solids are those naming it), its `partMounts` (the mounts of its breakable parts, see
- * meridianParts), its three `sections` (see sim/capitalraid.js),
- * `fireEvery` (seconds between shots by gun role), its colours, and its `partColors`: the paint its parts wear (and its guns' mounts where it
- * carries none), its side's colours apart from its hull's, with the glow of their tips and the rim round them.
+ * hangar `bays` (each an opening's centre, half-sizes and the way it opens), its bays' `doors` (none: its defence is
+ * its rings' shield), its `engines` (each nozzle's mouth and radius), its main `guns` (its flank's spots: a broadside
+ * leaves from them once no main battery is left to fire it, and lands abreast of them, see sim/broadside.js), its
+ * `core`, its `rings`, its gun `mounts` (each named, `main` or `pd`, standing at `pos` on the hull with its `up` out of
+ * it, its rest `aim` and its `size`: a main battery's housing radius, a point-defence mount's base radius; a main
+ * battery's solids are those naming it), its `partMounts` (the mounts of its breakable parts, see meridianParts), its
+ * three `sections` (see sim/capitalraid.js), `fireEvery` (seconds between shots by gun role), its colours, and its
+ * `partColors`: the paint its parts wear (and its guns' mounts where it carries none), its side's colours apart from
+ * its hull's, with the glow of their tips and the rim round them.
  */
 export const MERIDIAN = freeze({
   design: 'meridian', side: 'compact', name: 'Meridian carrier', length: LENGTH,
@@ -189,7 +190,7 @@ export const MERIDIAN = freeze({
   partMounts: meridianParts(MOUNTS, BAYS, ENGINES),
   sections: SECTIONS_NAMED,
   fireEvery: { pdturret: 1.8 },
-  // Its broadsides' spots (see sim/capitalfight.js), on its starboard flank (mirrored to port): two on the fore block,
+  // Its flank's spots (see sim/broadside.js), on its starboard flank (mirrored to port): two on the fore block,
   // two on the aft, clear of the rings and the bays; each shifted 30 along it stays inside the hull.
   guns: [[SPINE.x + 1, 0, -330], [SPINE.x + 1, 0, -295], [SPINE.x + 1, 0, 300], [SPINE.x + 1, 0, 345]],
   core: [0, 0, 0], // its core, exposed when its hull bar is down (see sim/capitalfight.js): the middle ring's hub
@@ -364,7 +365,7 @@ export const BASTION = freeze({
   partMounts: bastionParts(B_MOUNTS, B_BAYS, B_ENGINES),
   sections: [['FORE WORKS', -170], ['THE CANYON', 0], ['AFT WORKS', 170]].map(([name, z]) => ({ name, z })),
   fireEvery: { pdturret: 2.3, terracegun: 0.55 },
-  // Its broadsides' spots (see sim/capitalfight.js), on the keep's starboard flank (mirrored to port): before the fore
+  // Its flank's spots (see sim/broadside.js), on the keep's starboard flank (mirrored to port): before the fore
   // sponson, either side of the canyon between the sponsons, and aft of the aft one; each shifted 30 along it stays inside.
   guns: [[B_BASE.half[0] + 1, 0, -265], [B_BASE.half[0] + 1, 0, -40], [B_BASE.half[0] + 1, 0, 40], [B_BASE.half[0] + 1, 0, 295]],
   core: B_CORE, // its forge core, exposed when its hull bar is down (see sim/capitalfight.js): struck from above, down the canyon

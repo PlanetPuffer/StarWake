@@ -19,6 +19,8 @@ const { planBuilt } = await import('./shipkit.js');
 const { pickPalette } = await import('../src/gen/palettes.js');
 const { arena, DT, controls } = await import('./simkit.js');
 
+const SUN = new THREE.Vector3(0, 0, 9000);
+
 /** A coordinate as a matching key: to a thousandth, no negative zero. */
 const key = (x) => (Math.round(x * 1000) / 1000 || 0).toFixed(3);
 
@@ -66,7 +68,7 @@ function wreckOf(plan, pos, count = 3, hulks = []) {
 }
 
 test('visual chunks fly off, shrink and go; never more than the bound at once', () => {
-  const group = new THREE.Group(), fx = createEffects(group), wrecks = createWreckage(group, fx);
+  const group = new THREE.Group(), fx = createEffects(group), wrecks = createWreckage(group, fx, SUN);
   const plan = planBuilt(createRng(3), 'dart');
   const palette = pickPalette(createRng(3), 'raider', 'dart'), mesh = buildShipMesh(plan, palette);
   for (let i = 0; i < 40; i++) wrecks.break({ mesh, ship: { palette } }, wreckOf(plan, new THREE.Vector3(i * 10, 0, 0)));
@@ -83,7 +85,7 @@ test('visual chunks fly off, shrink and go; never more than the bound at once', 
 });
 
 test("a hulk's chunk rides its sim hulk, scales with its sphere and goes with it", () => {
-  const group = new THREE.Group(), fx = createEffects(group), wrecks = createWreckage(group, fx);
+  const group = new THREE.Group(), fx = createEffects(group), wrecks = createWreckage(group, fx, SUN);
   const plan = planBuilt(createRng(3), 'frigate');
   const palette = pickPalette(createRng(3), 'raider', 'frigate'), mesh = buildShipMesh(plan, palette);
   // Already shrinking when it is first drawn (its fade begun the step it was born): it is drawn at its sphere's share.
@@ -163,7 +165,7 @@ function brightest(mesh, group) {
 
 test("a creature's wreck is flesh, unscorched and bleeding ichor; a machine's is scorched, smokes and throws embers", () => {
   for (const [faction, role, flesh] of [['raider', 'frigate', false], ['creature', 'leviathan', true]]) {
-    const group = new THREE.Group(), fx = countingEffects(), wrecks = createWreckage(group, fx);
+    const group = new THREE.Group(), fx = countingEffects(), wrecks = createWreckage(group, fx, SUN);
     const plan = planBuilt(createRng(4), role), palette = pickPalette(createRng(4), faction, role), mesh = buildShipMesh(plan, palette);
     assert.equal(palette.finish === 'flesh', flesh);
     wrecks.break({ mesh, ship: { palette } }, wreckOf(plan, new THREE.Vector3()));
@@ -182,7 +184,7 @@ test("a creature's wreck is flesh, unscorched and bleeding ichor; a machine's is
 });
 
 test('on a surface the chunks fall to the ground and come to rest on it', () => {
-  const group = new THREE.Group(), wrecks = createWreckage(group, countingEffects());
+  const group = new THREE.Group(), wrecks = createWreckage(group, countingEffects(), SUN);
   const plan = planBuilt(createRng(3), 'gunboat'), palette = pickPalette(createRng(3), 'raider', 'gunboat'), mesh = buildShipMesh(plan, palette);
   wrecks.break({ mesh, ship: { palette } }, wreckOf(plan, new THREE.Vector3(0, 30, 0), 4));
   const ground = (x, z) => 25 + 0.01 * x - 0.02 * z; // a gentle slope

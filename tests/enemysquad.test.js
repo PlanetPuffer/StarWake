@@ -102,7 +102,7 @@ test('hurt, a rival goes home and is out again 20 s on, whole; a sworn one never
   const alone = () => { // no one else to shoot them, nor to break the bay they go to
     sim.enemies = sim.enemies.filter((e) => e.mount || e.role === 'rival');
     sim.wing.length = 0;
-    sim.capitals.forEach((c) => { c.shells.length = 0; });
+    sim.capitals.forEach((c) => { c.volley = null; });
     sworn.dmg.hull = 0.2 * sworn.dmg.hullMax;
     if (back === null) other.dmg.hull = Math.min(other.dmg.hull, 0.2 * other.dmg.hullMax);
   };

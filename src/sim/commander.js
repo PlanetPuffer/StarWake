@@ -3,7 +3,7 @@
 // old (watch), and with a group due (see the world's stepLaunches) scores every job on it and sends the best that fits
 // (order), but never lets its bombers run out; it decides when its last twelve go, and answers your breaking its capital
 // with a group sent after you. Two tempers, one set of rules. Pure: it reads what it is handed and writes only itself.
-import { BAY, ENGINE, behindDoor, dark, open, silenced } from './capitalraid.js';
+import { BAY, ENGINE, behindDoor, dark, open, silenced, works } from './capitalraid.js';
 import { ATTACKS, GUARD_REACH, HEAVY, JOBS, groupFor, manned } from './fleetjobs.js';
 
 /** It looks this often (s), and acts on what it saw this long ago. */
@@ -67,7 +67,7 @@ export function viewOf(mine, foe, now, you, last = null) {
   const home = mine.cap.flight.position;
   for (const e of mine.foes) if (e.flight.position.distanceToSquared(home) < GUARD_REACH * GUARD_REACH) v.near++;
   for (const p of foe.cap.parts) {
-    if (!p.alive || p.hidden || p.role === ENGINE) continue;
+    if (!works(p) || p.hidden || p.role === ENGINE) continue;
     if (p.role === BAY) v.bays++;
     if (silenced(p) || dark(p)) continue;
     if (open(p)) v.open++;
