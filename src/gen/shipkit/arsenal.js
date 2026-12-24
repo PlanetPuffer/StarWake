@@ -212,7 +212,7 @@ export const SEATS = {
  */
 export function arm(k, { guns, secondary }, loadout) {
   const seated = (on, left, put) => (on === undefined ? put() : k.ride(on, left, put));
-  for (const { at: [x, y, z], u, on, seat = 'nacelle', foot, hold } of guns) for (const s of [1, -1]) seated(on, x * s < 0, () => k.place([x * s, y, z], u, () => { if (hold) return hold(k, loadout.primary, s); SEATS[seat]?.(k, COWL[loadout.primary], { foot }); PRIMARIES[loadout.primary](k, s); }));
+  for (const { at: [x, y, z], u, on, seat = 'nacelle', foot, hold } of guns) for (const s of x ? [1, -1] : [1]) seated(on, x * s < 0, () => k.place([x * s, y, z], u, () => { if (hold) return hold(k, loadout.primary, s); SEATS[seat]?.(k, COWL[loadout.primary], { foot }); PRIMARIES[loadout.primary](k, s); }));
   loadout.secondaries.forEach((item, slot) => {
     const seat = secondary[slot], sides = seat.pair ? [1, -1] : [1];
     sides.forEach((s, side) => {

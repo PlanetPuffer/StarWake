@@ -149,20 +149,24 @@ export function spotsOn(geometry, rng, { count, faces, apart }) {
 export const woundsOf = (geometry, rng) => spotsOn(geometry, rng, { count: WOUNDS, apart: 1.3, faces: (n) => n.y * 0.45 + n.z * 0.9 >= 0.4 });
 
 /**
- * A ship drawn into `kit`, put together: two meshes, so two draws, in `object`. `palette` its side's paints
+ * A ship drawn into `kit`, put together: two meshes, so two draws, in `object` (one, and `flame` null, with no engine). `palette` its side's paints
  * (gen/palettes.js wornPalette), `radius` its size in the world, `flame` its engines' drawn size (what the ship's
- * drawing gives), `night` a ship painted mostly in the side's dark, `seed` picks where it gets wounded.
+ * drawing gives), `night` a ship painted mostly in the side's dark; `paints` in place of the palette's own (paintsOf);
+ * `wounds` where it is wounded (woundsOf), else picked by `seed` from what is drawn, weapons and all: pick them from the
+ * bare hull to keep them where they are whatever it carries.
  * `pose(state, length)` stands its moving parts as `state` says (motion.js) and burns its flames `length` long
  * (flames.js flameLength). The hull's dials are `hull.material.userData.u` (uHurt 0 to 3, uLamp, uFill, uRim), the
  * glow's `flame.material.uniforms.uHalo`; `moves.stock` and `moves.hide` spend a rack's rounds and take a part off.
  * A finished ship's geometry and materials are its own: dispose of them with it.
  */
-export function buildKitShip(kit, { palette, radius, flame, night = false, seed = 0 }) {
-  const geometry = kit.finish(), moves = createMoves(kit.parts);
-  const material = shipMaterial(paintsOf(palette, { night }), { moves, rim: palette.rim ?? null, wounds: woundsOf(geometry, createRng(seed)) });
-  const hull = new THREE.Mesh(geometry, material), fire = flameMesh(flamesOf(kit.engines, { fine: kit.fine }), palette.engine ?? palette.glow, radius, flame, moves);
+export function buildKitShip(kit, { palette, radius, flame, night = false, paints = paintsOf(palette, { night }), seed = 0, wounds }) {
+  const geometry = kit.finish(), moves = createMoves(kit.parts), places = wounds ?? woundsOf(geometry, createRng(seed));
+  const material = shipMaterial(paints, { moves, rim: palette.rim ?? null, wounds: places });
+  const hull = new THREE.Mesh(geometry, material);
   hull.frustumCulled = false; // its moving parts reach past the bounds of the ship at rest
-  const object = new THREE.Group().add(hull, fire);
-  const pose = (state, length) => { moves.set(state); material.userData.u.uFire.value = fire.userData.set(length); };
-  return { object, hull, flame: fire, moves, pose };
+  const object = new THREE.Group().add(hull);
+  const fire = kit.engines.length ? flameMesh(flamesOf(kit.engines, { fine: kit.fine }), palette.engine ?? palette.glow, radius, flame, moves) : null;
+  if (fire) object.add(fire);
+  const pose = (state, length) => { moves.set(state); if (fire) material.userData.u.uFire.value = fire.userData.set(length); };
+  return { object, hull, flame: fire, moves, pose, wounds: places };
 }

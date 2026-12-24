@@ -53,6 +53,38 @@ test('a seat on a moving part carries its weapon, and the left hand\'s on its mi
   }
 });
 
+const boxOf = (o) => { const { g } = mount(o); g.computeBoundingBox(); return g.boundingBox; };
+
+test('each weapon stands in its seat: a gun in a cowl, a secondary between the walls of a well', () => {
+  for (const id of ids('primary')) {
+    const bare = boxOf({ gun: { seat: 'none' }, primary: id }), held = boxOf({ gun: {}, primary: id });
+    assert.ok(held.min.y < -0.4, `${id} has its cowl under it: ${held.min.y}`);
+    assert.ok(Math.max(-bare.min.x, bare.max.x) < 0.75 && bare.max.y < 0.8 && bare.min.z > -0.1, `${id} is drawn back from its mouth`);
+  }
+  for (const id of ids('secondary')) {
+    const { w, a, b } = WELL[id], b3 = boxOf({ slot: { seat: {}, id }, charges: most(id) });
+    const rim = w + 0.13 + 0.18; // the well's flanks
+    assert.ok(Math.abs(b3.max.x - rim) < 0.02 && Math.abs(b3.min.x + rim) < 0.02, `${id}: ${b3.min.x} to ${b3.max.x} in a well ${rim} wide`);
+    // the well's foot is 0.3 down, and the EMP's hoop, sunk deepest, dips a hair past it
+    assert.ok(b3.min.y > -0.36 && b3.min.y < -0.28 && b3.max.y < 1.2, `${id} stands in the skin: ${b3.min.y} to ${b3.max.y}`);
+    assert.ok(Math.abs(b3.min.z - (a - 0.6)) < 0.5 && Math.abs(b3.max.z - (b + 0.6)) < 0.5, `${id}: ${b3.min.z} to ${b3.max.z}`);
+  }
+});
+
+test('a pair of seats on a moving part: the left hand\'s weapon rides the left hand\'s part', () => {
+  const k = createKit();
+  let part;
+  k.move([1, 0, 0], () => ({}), (on) => { part = on; });
+  arm(k, { guns: [], secondary: [{ at: [2, 0, 0], u: 0.5, on: part, pair: true }] }, { primary: 'pulse', secondaries: [{ id: 'seeker', charges: 2 }] });
+  const g = k.finish({ shade: false }), x = g.attributes.position, p = g.attributes.part;
+  assert.deepEqual(k.parts.map((q) => q.at[0]), [1, -1]);
+  for (let v = 0; v < x.count; v += 3) assert.equal(p.getX(v), x.getX(v) + x.getX(v + 1) + x.getX(v + 2) > 0 ? 0 : 1);
+});
+
+test('a gun on the middle line is drawn once', () => {
+  assert.equal(tris(mount({ gun: {} }).g) * 2, tris(mount({ gun: { at: [1, 0, 0] } }).g));
+});
+
 test('at rest nothing on a weapon moves', () => {
   for (const primary of ids('primary')) {
     const { k } = mount({ gun: {}, primary }), moves = createMoves(k.parts);

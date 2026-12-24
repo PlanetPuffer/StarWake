@@ -10,6 +10,7 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 /** The paints by number: hull, the side's colour, second paint, gunmetal, bare metal, glass, soot, an engine's fire, a lamp, a Bloom ship's flesh and its lit veins. */
 export const SLOTS = ['body', 'accent', 'patch', 'dark', 'metal', 'glass', 'soot', 'fire', 'lamp', 'flesh', 'vein'];
 export const PARTS = 28; // the most moving parts a ship has
+export const DEEP = 4;   // the most parts that ride one on another, that one included: as far as render/kitmoves.js follows them
 const CREASE = 0.5; // faces that meet at more than this (radians) meet in an edge
 
 /** Half sections from the top round the right side to the keel, [x, y] of the half width and of the height over or under the middle. */
@@ -219,12 +220,14 @@ export function createKit({ fine = true } = {}) {
     const m = Math.min(w, h), l = m * long, lip = ring === 'round' ? 0.86 : 0.9, wall = m * 0.12;
     const at = (zz, k, paint, hot) => [zz, w * k, h * k, paint, hot], inn = (zz, k, paint, hot) => [zz, Math.max(0.001, w * k - wall), Math.max(0.001, h * k - wall), paint, hot];
     drum([x, y], [at(z - l * 1.25, 0.8, collar), at(z - l * 1.25, 1.04, collar), at(z - l * 0.78, 1.04, collar), at(z - l * 0.72, 0.9, collar)], { ring, seg, both });
-    // In its collar the bell leans against the turn, and its petals open as it boosts and close on the brake.
-    move([x, y, z - l * 0.85], (s) => ({ turn: [-lean * s.pitch, lean * s.yaw, 0], flare: (open * s.boost - 0.6 * open * s.brake) / l }), (k) => {
+    // In its collar the bell leans against the turn, and its petals open as it boosts and close on the brake, by the same
+    // share of its mouth at whatever size it is put down.
+    const reach = here ? l * Math.abs(here([0, 0, 1])[2] - here([0, 0, 0])[2]) : l;
+    move([x, y, z - l * 0.85], (s) => ({ turn: [-lean * s.pitch, lean * s.yaw, 0], flare: (open * s.boost - 0.6 * open * s.brake) / reach }), (k) => {
       for (const side of both ? [1, -1] : [1]) {
         const mouth = [side * x, y, z - m * depth * 0.3], to = here ?? ((p) => p), mid = to(mouth);
         const half = (axis, size) => Math.abs(to(mouth.map((v, i) => (i === axis ? v + size : v)))[axis] - mid[axis]);
-        engines.push([...mid, half(0, w * lip - wall), half(1, h * lip - wall), side > 0 ? k : twin(k)]);
+        engines.push([...mid, half(0, w * lip - wall), half(1, h * lip - wall), side > 0 || here ? k : twin(k)]); // placed, both mouths are one part's (see `put`)
       }
       drum([x, y], [
         at(z - l * 0.85, 0.97, petals), at(z, lip, 'dark'),
@@ -303,6 +306,9 @@ export function createKit({ fine = true } = {}) {
   }
   function addPart(at, pose, over, mirror, name) {
     if (parts.length >= PARTS) throw new Error('too many moving parts');
+    let depth = 1;
+    for (let i = over; i >= 0; i = parts[i].on) depth++;
+    if (depth > DEEP) throw new Error('moving parts ride too deep');
     return parts.push({ at, pose, on: over, mirror, name, twin: null }) - 1;
   }
   /** The mirror image of part `k`, made when something is first drawn on it: the part itself if it hangs on the middle line. */

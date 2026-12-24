@@ -1,6 +1,6 @@
 // The GLSL that moves a kit ship's parts (gen/shipkit/motion.js stands them), shared by its hull's shader and its
 // flames' (kitship.js, kitflames.js).
-import { PARTS } from '../gen/shipkit/kit.js';
+import { DEEP, PARTS } from '../gen/shipkit/kit.js';
 import { MAX_SECONDARY_SLOTS } from '../sim/loadout.js';
 
 /** What moves a point on moving part `part` (kit.js `move`): its own turn, then the turn of what it rides on. Three vectors a part. */
@@ -11,7 +11,7 @@ attribute float round; uniform float uStock[${MAX_SECONDARY_SLOTS}]; // the roun
 vec3 turned(vec3 v, vec4 q) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 bool carry(inout vec3 p, inout vec3 n) {
   int k = int(part + 0.5 * sign(part));
-  for (int i = 0; i < 4 && k >= 0; i++) {
+  for (int i = 0; i < ${DEEP} && k >= 0; i++) {
     if (uAt[k].w < -1.5) { p = uAt[k].xyz; return false; } // it has come off: nothing is left to draw of it
     p -= uAt[k].xyz; p.xy *= 1.0 + uSlide[k].w * max(0.0, p.z); p = turned(p + uSlide[k].xyz, uTurn[k]) + uAt[k].xyz;
     n = turned(n, uTurn[k]); k = int(uAt[k].w + 0.5 * sign(uAt[k].w));

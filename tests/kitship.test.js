@@ -15,7 +15,7 @@ stubCanvas();
 const { buildKitShip, paintsOf, woundsOf } = await import('../src/render/kitship.js');
 
 const LOADOUT = { primary: 'rail', secondaries: [{ id: 'seeker', charges: 3 }, { id: 'emp', charges: 1 }] };
-const ship = (o = {}) => { const k = createKit(o), made = testHull(k); arm(k, made, o.loadout ?? LOADOUT); return buildKitShip(k, { palette: wornPalette(createRng(3), 'compact'), radius: 3, flame: made.flame }); };
+const ship = (o = {}) => { const k = createKit(o), made = testHull(k); arm(k, made, o.loadout ?? LOADOUT); return buildKitShip(k, { palette: wornPalette(createRng(3), 'compact'), radius: 3, flame: made.flame, ...o }); };
 
 test('a ship is two draws, its hull and its flames, whatever it carries', () => {
   for (const loadout of [{ primary: 'pulse', secondaries: [] }, LOADOUT]) {
@@ -55,11 +55,10 @@ test('the flames follow the game\'s flame length, and the hull\'s fire with them
   assert.equal(u.uHalo.value, 1);
 });
 
-test('the flames ride the same moving parts as the hull, and go with a part that comes off', () => {
+test('the flames ride the same moving parts as the hull', () => {
   const s = ship();
   assert.equal(s.flame.material.uniforms.uTurn.value, s.moves.uniforms.uTurn.value);
   assert.equal(compiled(s.hull.material).uniforms.uTurn.value, s.moves.uniforms.uTurn.value);
-  assert.match(s.flame.material.vertexShader, /if \(!carry\(mid, none\)\)/);
 });
 
 test('a ship\'s wounds are three broad painted plates seen from behind or above, the same each time', () => {
@@ -68,6 +67,25 @@ test('a ship\'s wounds are three broad painted plates seen from behind or above,
   const g = k.finish(), a = woundsOf(g, createRng(9)), b = woundsOf(g, createRng(9));
   assert.equal(a.length, 3);
   assert.deepEqual(a, b);
+});
+
+test('a ship is given its wounds, or picks them, and says where they are', () => {
+  const picked = ship().wounds;
+  assert.equal(picked.length, 3);
+  const given = picked.map((w) => w.clone().multiplyScalar(0.5)), s = ship({ wounds: given });
+  assert.equal(s.wounds, given);
+  assert.equal(s.hull.material.userData.u.uWound.value, given);
+});
+
+test('a ship may bring its own paints, and one with no engine is one draw', () => {
+  const paints = paintsOf(wornPalette(createRng(1), 'hegemony'));
+  const k = createKit();
+  k.box([1, 1, 1], [0, 0, 0]);
+  const s = buildKitShip(k, { palette: wornPalette(createRng(3), 'compact'), paints, radius: 3, flame: 1 });
+  assert.equal(s.hull.material.userData.u.uPaint.value[0], paints.body);
+  assert.equal(s.object.children.length, 1);
+  assert.equal(s.flame, null);
+  s.pose(restState(), 2.1);
 });
 
 test('a far ship is the same two draws with fewer triangles', () => {

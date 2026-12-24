@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createKit, PARTS, pieceOf, SLOTS } from '../src/gen/shipkit/kit.js';
+import { createKit, DEEP, PARTS, pieceOf, SLOTS } from '../src/gen/shipkit/kit.js';
 
 const tris = (g) => g.attributes.position.count / 3;
 const corner = (g, v) => new THREE.Vector3().fromBufferAttribute(g.attributes.position, v);
@@ -57,6 +57,33 @@ test('a closed shape faces out, mirrored or not', () => {
   assert.ok(Math.abs(g.boundingBox.min.x + g.boundingBox.max.x) < 1e-6);
   const left = built((k) => k.box([0.5, 0.5, 0.5], [-2, 0, 0], { both: false })).g;
   assert.equal(outward(left, new THREE.Vector3(-2, 0, 0)), 1);
+  // Each half of a mirrored shape by itself: the mirror image is turned out too.
+  const half = (side) => {
+    const out = new THREE.BufferGeometry(), a = g.attributes.position.array, keep = [];
+    for (let i = 0; i < a.length; i += 9) if (Math.sign(a[i]) === side) keep.push(...a.slice(i, i + 9));
+    return out.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
+  };
+  for (const side of [1, -1]) assert.equal(outward(half(side), new THREE.Vector3(2 * side, 0, 0)), 1, `${side}`);
+  assert.equal(outward(built(SHAPES.drum).g), 1, 'a drum');
+});
+
+test('a channel\'s floor faces up, into the hollow', () => {
+  const { g } = built((k) => k.channel([[-1, 0.3, 0.4, 0.5, 0, 0.4, -0.3], [1, 0.3, 0.4, 0.5, 0, 0.4, -0.3]]));
+  const t = new THREE.Triangle(), n = new THREE.Vector3();
+  let floor = 0;
+  for (let v = 0; v < g.attributes.position.count; v += 3) {
+    t.set(corner(g, v), corner(g, v + 1), corner(g, v + 2));
+    if (![t.a, t.b, t.c].every((p) => Math.abs(p.y) < 1e-6)) continue;
+    floor++;
+    assert.ok(t.getNormal(n).y > 0.99);
+  }
+  assert.ok(floor > 0);
+});
+
+test('a plate lies proud of its hull', () => {
+  const top = (draw) => { const { g } = built(draw); g.computeBoundingBox(); return g.boundingBox.max.y; };
+  const hull = (k) => k.hull([[-1, 0.5, 0.4, 0.4], [1, 0.5, 0.4, 0.4]]);
+  assert.ok(Math.abs(top((k) => k.plate(hull(k), [-0.5, 0.5], [-1, 1], { rise: 0.05 })) - top(hull) - 0.05) < 0.005);
 });
 
 test('far off the same ship is drawn with fewer triangles', () => {
@@ -95,6 +122,22 @@ test('a bell says where its fire burns, placed or not', () => {
   const [plain] = built((k) => k.bell([0, 0, 1], 0.3)).k.engines;
   const [put] = built((k) => k.place([0, 2, 3], 2, () => k.bell([0, 0, 1], 0.3))).k.engines;
   assert.deepEqual(put.slice(0, 5).map((v) => +v.toFixed(6)), [0, 2, 3 + 2 * plain[2], 2 * plain[3], 2 * plain[4]].map((v) => +v.toFixed(6)));
+});
+
+test('a bell drawn inside `place` off the middle line keeps both its fires on its own part, open by the same share', () => {
+  const at = (u) => built((k) => k.place([3, 0, 0], u, () => k.bell([0.5, 0, 1], 0.3))).k;
+  const k = at(1);
+  assert.equal(k.parts.length, 1, 'one bell, one part');
+  assert.deepEqual(k.engines.map((e) => [e[0], e[5]]), [[3.5, 0], [2.5, 0]]);
+  // Its petals open by a share of the mouth: the same share whatever size it was put down at.
+  const share = (kit, u) => { const { flare } = kit.parts[0].pose({ pitch: 0, yaw: 0, boost: 1, brake: 0 }); return flare * 0.3 * 1.1 * u; };
+  assert.ok(Math.abs(share(at(2), 2) - share(k, 1)) < 1e-9);
+});
+
+test('parts ride only so deep, as far as the shader follows them', () => {
+  const nest = (k, n) => k.move([0, n, 0], () => ({}), () => (n > 1 ? nest(k, n - 1) : k.box([1, 1, 1], [0, 0, 0])));
+  assert.doesNotThrow(() => built((k) => nest(k, DEEP)));
+  assert.throws(() => built((k) => nest(k, DEEP + 1)), /too deep/);
 });
 
 test('a rack\'s rounds are numbered by slot, and nothing else is', () => {

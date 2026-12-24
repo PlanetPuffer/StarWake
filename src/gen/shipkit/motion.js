@@ -37,15 +37,18 @@ export function createMoves(parts) {
     /** The part named `name` comes off the ship (`gone`), or is back on it. */
     hide(name, gone = true) { const k = parts.findIndex((p) => p.name === name); if (k >= 0) uAt[k].w = gone ? -9 : parts[k].on; return k; },
     set(state) {
-      Object.assign(other, state, { yaw: -state.yaw, roll: -state.roll });
-      parts.forEach((p, k) => {
+      Object.assign(other, state);
+      other.yaw = -state.yaw;
+      other.roll = -state.roll;
+      for (let k = 0; k < parts.length; k++) {
+        const p = parts[k];
         const { turn, slide, flare = 0 } = p.pose(p.mirror ? other : state), m = p.mirror ? -1 : 1;
         // A turn vector; its mirror image turns the other way about Y and Z.
         _v.set(turn?.[0] ?? 0, m * (turn?.[1] ?? 0), m * (turn?.[2] ?? 0));
         const angle = _v.length();
         uTurn[k].setFromAxisAngle(_v.divideScalar(angle || 1), angle);
         uSlide[k].set(slide ? m * slide[0] : 0, slide ? slide[1] : 0, slide ? slide[2] : 0, flare);
-      });
+      }
     },
   };
 }
