@@ -323,6 +323,28 @@ a battle; `npm run shot -- cruisers-battle --gpu` takes both in station, at thei
 
 BALANCE
 
+**With orders bought** (rank 3, sent to attack, 96 battles each; the elite, a veteran pilot and the bombers are the three best):
+
+| Pilot | Before | With both | Limit |
+|---|---|---|---|
+| Average, three orders | 84 to 89% | **79%** | none set (62% without) |
+| Average, two: a veteran and the bombers, or the elite and the bombers | | 73%, 72% | |
+| Average, one: a veteran, or the bombers | | 66%, 68% | |
+| Weak, three orders | 52 to 61% | **46%** | none set (40% without) |
+
+- **Orders still win battles**, a little less than they did: about seven in a hundred for each one bought. The smallest change that moves it is
+  **two orders a battle in place of three** (`ORDERS_MOST` in `bayorders.js`; a squadron sector sells two already;
+  bays improved twice then sell a third): 73%. One would be 66 to 68%. No number of orders is inside 62%.
+- Two gentler answers were tried on 48 battles each and hardly helped: the ships you buy taking places of your own fleet's (77%), and the rival
+  putting out one ship more for each of them (75%).
+
 **What it costs to run:**
 
-COST
+| | Before | With both | Limit |
+|---|---|---|---|
+| A frame on High, from the middle with all four ships in view | 5.8 ms | 5.8 ms | 12 ms |
+| …the fullest battle, and one with twelve wrecks burning | 5.7, 5.8 ms | 5.8, 5.8 ms | 12 ms |
+| Draws in the fullest battle | 337 | 394 | |
+STEP
+
+`gpuframe`, 1728x1000 at 2x, the best of 12 to 30 rounds, other work running: `--scenes cruisers` is new.
