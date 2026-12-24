@@ -288,3 +288,41 @@ drifting and turning slowly. The three pieces are three draws in the same shader
 **For build 2:** the shapes take about a quarter of a second to make the first time (on a busy machine), so make them with the sector and not in the fight (`finishSteps`
 does it in slices); `solids` follow the drawing to within 12 units, the masts apart; the pieces are pictures only and have no solids;
 the frame time in a battle is still the mockup's (§9), to be measured with them in one.
+
+## Build 2: in the fleet battle (`cruisers-two`, 2026-12-24)
+
+**Both fight.** Each comes with its capital and does §3's job from §4's place; the fleets go for them, and you can. `Tab+X` in flight starts
+a battle; `npm run shot -- cruisers-battle --gpu` takes both in station, at their jobs and breaking up.
+
+| File | What it holds |
+|---|---|
+| `src/sim/cruiser.js` | The rules: the place each holds, the lamps, the great gun, breaking up. `sim.cruisers`; a cruiser is a host of parts as a capital is, marked by `flagship` |
+| `src/render/cruiserfight.js` | What is drawn from it: the ships, the lamps' beams, the breech's glow and recoil, the jump out |
+| `fleetjobs.js`, `targeting.js`, `lanes.js`, `hud.js` | Breakers and raiders go for the enemy's cruiser first; your target is a part that counts before a small gun; its lane is drawn, and warned of, as a broadside's |
+| `tests/cruiser.test.js`, `tests/cruiserfight.test.js` | Each rule above, flown; and what is drawn |
+
+**As designed:** every number of §2, §3 and §4, `YOUR_FIRE` at two fifths, 17 ships a side from the turning point. Nothing had to be tuned.
+
+**What differs, or was left open** *(Rulings)*:
+
+- **The lamps, the breech and the rams are parts of their own** in the sim (`lampgun`, `breech`, `recoilram`), so hits, marks and the
+  matchup tables know them; the small guns are the capitals' own turrets.
+- **A place over its capital, or under it** where a planet or the star leaves no room above: chosen once, as the battle opens.
+- **Its parts pay nothing yet**, and no comms line speaks of one: build 3's (§5). They score nothing either: a score
+  is what credits are made from. What each will be worth stands in `POINTS`.
+- **A battle over, the cruiser left lies still**: the way out opens at once, and a cruiser cannot steer round it. If you lost and stay on, the
+  rival's capital slowly leaves its cruiser behind.
+- **A ram broken delays the shot already waited for** by its 5 s, unless the breech is open.
+- **The pieces drift apart ever more slowly** and come to rest, so a long battle does not carry them through a capital.
+- **The debug key Tab+M is gone**, with `cruisershow.js`: the ships are in the battle.
+- **The scripted pilots of the tests** see the cruiser: the average and the weak one go for its parts as they come to them, the strong one
+  flies past it for the capital as before. All keep off its hull.
+- **It takes your fire whole, its small guns too.** §2 has them shoot as their capitals'; they fall in one pass.
+
+**The balance** (`fleetwar`, sector 8, on GitHub; both navies together):
+
+BALANCE
+
+**What it costs to run:**
+
+COST

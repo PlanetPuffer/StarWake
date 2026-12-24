@@ -12,7 +12,3 @@
 
 - **A capital's parts take a little less from you in a fleet battle:** two fifths of your damage, where it was half. A cruiser's take all of it. Raids are as they were.
 - **At the turning point of a battle a side has at most 17 ships out,** where it was 18.
-
-### Removed
-
-- The debug key Tab+M, which stood the cruisers ahead of you to look at: they are in the battle now.

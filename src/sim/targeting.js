@@ -222,15 +222,18 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
     let flying = -1, within = -1, beyond = -1, small = -1;
     for (let i = 0; i < count && within < 0; i++) {
       const e = cands[i];
-      if (flying >= 0 && beyond < 0) break; // nothing after a ship in flight is nearer your aim
+      if (flying >= 0 && beyond < 0 && small < 0) break; // nothing after a ship in flight is nearer your aim
       if (e !== current && !sees(e)) continue;
       if (!fixed(e)) flying = flying < 0 ? i : flying;
-      else if (past(e)) beyond = beyond < 0 ? i : beyond;
       else if (isSmallGun(e)) small = small < 0 ? i : small;
+      else if (past(e)) beyond = beyond < 0 ? i : beyond;
       else within = i;
     }
-    if (small >= 0 && (within < 0 || cands[within].mount?.host !== cands[small].mount.host)) within = small;
     let best = within >= 0 ? within : beyond;
+    if (small >= 0 && cands[best]?.mount?.host !== cands[small].mount.host) { // against another ship's part, by the rule for any two
+      const far = past(cands[small]);
+      if (best < 0 || (far === past(cands[best]) ? small < best : !far)) best = small;
+    }
     if (flying >= 0 && (best < 0 || angles[flying] < angles[best])) best = flying;
     if (best >= 0 && cands[best] !== current) {
       const e = cands[best];

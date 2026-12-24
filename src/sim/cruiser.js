@@ -146,7 +146,7 @@ export function createCruisers(world) {
     const near = bodiesNear(c.hull, f.position, bodies, CAPITAL_KEEP * 2, _near);
     const before = near.length ? bodyClearance(c.hull, f.position, f.quaternion, near, CAPITAL_KEEP) : Infinity;
     if (c.alive && !charging) {
-      if (sim.battleOver) _want.set(0, 0, 0); // the fight done, it lies where it is
+      if (sim.battleOver) _want.set(0, 0, 0); // the way out opens as a battle ends, and it cannot steer round it: it lies where it is
       else {
         stationOf(c, _want).sub(f.position).multiplyScalar(EASE).add(c.cap.flight.velocity);
         _want.clampLength(0, CRUISER_PACE * CAPITAL_SPEED);
@@ -264,6 +264,7 @@ export function createCruisers(world) {
   function partDown(c, part, by) {
     if (!c.alive || isSmallGun(part)) return;
     if (by === 'player') world.answer(c.cap);
+    if (part.role === PART_ROLES.ram && c.volley?.shells[0].state !== 'laid') c.wait += GREAT_GUN.ram; // the shot waited for is later too
     if (c.vital.some((p) => p.alive)) return;
     c.alive = false;
     c.dying = 0;
@@ -313,6 +314,8 @@ export function createCruisers(world) {
       if (!c?.alive) return;
       c.alive = false;
       lampsOut(c);
+      for (const s of c.volley?.shells ?? []) s.state = 'done'; // it goes with its ship: nothing steps it on
+      c.volley = null;
       strip(c);
       sim.cruisers.splice(sim.cruisers.indexOf(c), 1);
       emit({ type: 'cruiserOut', id: c.id, pos: c.flight.position.clone() });

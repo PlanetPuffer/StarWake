@@ -9,7 +9,7 @@ import { lanePoint as shellPoint } from '../src/sim/broadside.js';
 import { hullPoint, shipGap } from '../src/sim/boss.js';
 import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../src/sim/capital.js';
 import { open } from '../src/sim/capitalraid.js';
-import { CRUISER_BLAST, CRUISER_PACE, GREAT_GUN, LAMP, isSmallGun, stationOf, vitalPart } from '../src/sim/cruiser.js';
+import { CRUISER_BLAST, CRUISER_PACE, GREAT_GUN, LAMP, createCruisers, isSmallGun, stationOf, vitalPart } from '../src/sim/cruiser.js';
 import { LANE_END, lanePoint as runPoint } from '../src/sim/finisher.js';
 import { broadsideWarning } from '../src/ui/hud.js';
 import { battleSector, capitalsOf, fleetOf, fly, launched } from './battlekit.js';
@@ -221,8 +221,9 @@ test('a quarter of the breech\'s hull while it glows spoils the shot: nothing la
 
 test('each ram broken adds five seconds to its wait, and with no breech it fires no more', () => {
   const { sim, bombard } = battle();
-  const [breech, ram, left] = bombard.vital;
+  const [breech, ram, left] = bombard.vital, wait = bombard.wait;
   shoot(sim, ram);
+  assert.ok(Math.abs(bombard.wait - wait - GREAT_GUN.ram) < 0.1, `the shot waited for is later too: ${bombard.wait} from ${wait}`);
   charged(sim, bombard);
   fly(sim, GREAT_GUN.charge + 0.1);
   assert.ok(Math.abs(bombard.wait - GREAT_GUN.every - GREAT_GUN.ram) < 0.2, `${bombard.wait}`);
@@ -307,8 +308,44 @@ test('your capital gone and you still there, theirs shoots its small guns only, 
   let shots = 0;
   fly(sim, 12, (e) => { if (e.type === 'shot' && bombard.parts.some((p) => p.id === e.id)) shots++; sim.player.flight.position.copy(bombard.flight.position).add(new Vector3(0, 160, 0)); });
   assert.ok(shots > 0, 'they still answer');
-  for (const p of theirs.parts) if (p.alive && ['pdturret', 'terracegun', 'bay'].includes(p.role)) p.dmg.hull = 1;
+  assert.notEqual(sim.phase, 'gate');
+  theirs.crippled = true; // which ends it (see world.js directBattle)
+  step(sim);
+  assert.equal(sim.phase, 'gate');
   assert.ok(bombard.alive);
+});
+
+test('your capital lost with your Bombard\'s shell on its way, the shell goes with the ship', () => {
+  const { sim, bombard, ours } = battle('hegemony');
+  charged(sim, bombard);
+  assert.ok(fly(sim, GREAT_GUN.charge + 1, (e) => e.type === 'shellAway' && e.id === bombard.id));
+  const [shell] = bombard.volley.shells;
+  ours.hullBar.hp = 0; // a loss is settled in the step the bar empties
+  step(sim);
+  assert.equal(sim.battleOver, 'lost');
+  assert.ok(!sim.cruisers.includes(bombard));
+  assert.equal(bombard.volley, null);
+  assert.equal(shell.state, 'done');
+});
+
+test('each brings its cruiser in as it jumps in, the opening skipped or not', () => {
+  const sim = battleSector({ seed: 3, side: 'compact', rival: 'hegemony' });
+  fly(sim, 0.2);
+  assert.ok(sim.opening, 'aboard as the battle opens');
+  sim.step(DT, controls(sim, { fire: true }));
+  sim.step(DT, controls(sim));
+  const { ours } = capitalsOf(sim);
+  assert.equal(ours.arrival, 0);
+  assert.ok([ours.cruiser, ...ours.cruiser.parts].every((x) => x.arrival === 0));
+});
+
+test('a planet over a capital, its cruiser holds its place under it', () => {
+  const { sim, ours, theirs, vigil } = battle(), up = new Vector3(0, 1, 0).applyQuaternion(ours.flight.quaternion);
+  const planet = { pos: ours.flight.position.clone().addScaledVector(up, 900), harm: 700, radius: 690 };
+  const made = createCruisers({ sim: { ...sim, cruisers: [] }, seed: 1, emit() {}, bodies: [planet], newId: () => 1, addPart: () => ({ flight: ours.flight, dmg: {} }) }).stand(ours, theirs);
+  assert.equal(made.over, -1);
+  assert.ok(made.flight.position.clone().sub(ours.flight.position).dot(up) < -200 && vigil.over === 1);
+  assert.ok(made.flight.position.distanceTo(planet.pos) > planet.harm);
 });
 
 test('breakers and raiders go for the enemy\'s cruiser first, the nearest part that keeps it alive, then for the capital', () => {
@@ -329,9 +366,9 @@ test('breakers and raiders go for the enemy\'s cruiser first, the nearest part t
 test('your target is a part that keeps it alive before a small gun, though the gun is nearer your aim; with none left in sight, the gun', () => {
   const { sim, bombard } = battle(), f = sim.player.flight, [breech] = bombard.vital;
   const gun = bombard.parts.find((p) => p.of === 'gun-3'), up = new Vector3(0, 1, 0).applyQuaternion(bombard.flight.quaternion);
-  const held = () => {
-    const from = gun.flight.position.clone().addScaledVector(up, 260), aim = gun.flight.position.clone().addScaledVector(up, gun.radius).sub(from).normalize();
-    aim.addScaledVector(new Vector3(0, 0, -1).applyQuaternion(bombard.flight.quaternion), -0.06).normalize(); // just past the gun, away from the breech
+  const held = (off) => {
+    const from = gun.flight.position.clone().addScaledVector(up, off), aim = gun.flight.position.clone().addScaledVector(up, gun.radius).sub(from).normalize();
+    aim.addScaledVector(new Vector3(0, 0, -1).applyQuaternion(bombard.flight.quaternion), -16 / off).normalize(); // just past the gun, away from the breech
     for (const e of sim.enemies) if (e.alive && !e.mount) e.flight.position.set(0, 9000, 0);
     for (let i = 0; i < 40; i++) {
       f.position.copy(from);
@@ -342,10 +379,10 @@ test('your target is a part that keeps it alive before a small gun, though the g
     }
     return sim.player.target;
   };
-  assert.ok(bombard.vital.includes(held()), sim.player.target?.of);
+  for (const off of [260, 600]) assert.ok(bombard.vital.includes(held(off)), `${sim.player.target?.of} from ${off}`); // within your gun's reach, and past it
   assert.ok(breech.alive);
   for (const p of bombard.vital) p.hidden = true; // out of reach of your guns, not broken: it would die
-  assert.equal(held(), gun);
+  for (const off of [260, 600]) assert.equal(held(off), gun);
 });
 
 test('the same seed flies the same fight', () => {

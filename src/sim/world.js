@@ -6249,6 +6249,7 @@ export function createSim({
       if (arriving(cap)) {
         cap.arrival = Math.min(cap.arrival, dt); // it arrives on this step (see stepCapitals), its parts with it
         for (const p of cap.parts) p.arrival = Math.min(p.arrival, dt);
+        for (const x of cap.cruiser ? [cap.cruiser, ...cap.cruiser.parts] : []) x.arrival = Math.min(x.arrival, dt);
       }
       flingOut(false);
       return;

@@ -401,7 +401,7 @@ so no frame-rate reading means anything. The items below stay unticked for the o
       every 14 s; do you see two fleets meet in the middle, ships die, and bombing runs go in? A bomber you shoot from near
       turns on you, then goes back to its run. At half a hull bar `RESERVES OUT`, and more ships than before. The six job
       marks: useful, or clutter? An outlined red arrow at the edge for a breaker or raider at your own capital. An Aegis
-      beside its bombing run (Tab+X from sector 8): is it clear that it must die first? Does breaking parts with half your
+      beside its bombing run (Tab+X from sector 8): is it clear that it must die first? Does breaking parts with two fifths of your
       damage still feel worth it? Frame rate and heat at the fullest, on High.
 - [ ] Living capitals (a squadron sector with your capital, a raid with Tab+Z, a battle with Tab+X, each side): from 600
       and from 200, does each read as a warship with some lights on, not an apartment block and not dead; is the

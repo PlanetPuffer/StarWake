@@ -2177,3 +2177,9 @@ it), and add new deferred findings here in the PR that defers them.
 - Bays improved twice sell three orders for under half of what the battle pays from sector 11, at the highest rank's discount
   (0.41 at sector 16; `tests/battleorders.test.js`), against the hangar command design's §4.3.
 - An improved ship has 19 to 20% more triangles at low quality: its landing decks and gantries could be plainer there.
+
+## The cruisers in the fleet battle (`cruisers-two`)
+
+- **An average pilot does better for the Compact than for the Hegemony** with the cruisers in (69% against 49%; before them, 58% and 69%).
+  The limit is on both together, and is held.
+- The Vigil has 17,900 triangles, against the design's "about 15,000": its six lamps are a third of it.
