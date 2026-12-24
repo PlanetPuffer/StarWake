@@ -150,9 +150,11 @@ test('disposing a show leaves nothing in its scene and frees what it built', () 
     const view = createShowView(options(id));
     play(view, 2);
     const freed = new Set(), built = new Set();
+    const shared = new Set(); // a kit ship's geometry is kept for the next one like it (see render/kitbuild.js)
+    view.scene.traverse((o) => { if (o.userData.kit) o.traverse((m) => shared.add(m.geometry)); });
     view.scene.traverse((o) => {
       // A sprite's quad is three's own, shared by every sprite (see preview.js disposeTree): never freed.
-      for (const r of [o.isSprite ? null : o.geometry, ...[o.material].flat()].filter(Boolean)) {
+      for (const r of [o.isSprite || shared.has(o.geometry) ? null : o.geometry, ...[o.material].flat()].filter(Boolean)) {
         built.add(r);
         r.addEventListener('dispose', () => freed.add(r));
       }

@@ -5,7 +5,7 @@
 // does the rest.
 import { Quaternion, Vector3, Vector4 } from 'three';
 import { MAX_SECONDARY_SLOTS } from '../../sim/loadout.js';
-import { PARTS } from './kit.js';
+import { DEEP, PARTS } from './kit.js';
 
 /** Seconds for each to come most of the way to what is asked of it: quick controls, slower doors. */
 const EASE = Object.entries({ pitch: 0.07, yaw: 0.07, roll: 0.07, speed: 0.25, boost: 0.14, brake: 0.09, act: 0.2 });
@@ -36,6 +36,12 @@ export function createMoves(parts) {
     stock(slot, count) { uStock[slot] = count; },
     /** The part named `name` comes off the ship (`gone`), or is back on it. */
     hide(name, gone = true) { const k = parts.findIndex((p) => p.name === name); if (k >= 0) uAt[k].w = gone ? -9 : parts[k].on; return k; },
+    /** Whether nothing is drawn of a corner on part `part` (-1 none) that is round `round` (0 none) of a rack: it has come off, or the round is spent. */
+    gone(part, round) {
+      if (round > 0 && (round - 1) % 16 >= uStock[Math.floor((round - 1) / 16)]) return true;
+      for (let k = part, i = 0; i < DEEP && k >= 0; i++, k = uAt[k].w) if (uAt[k].w < -1.5) return true;
+      return false;
+    },
     set(state) {
       Object.assign(other, state);
       other.yaw = -state.yaw;

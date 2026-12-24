@@ -7,7 +7,7 @@ import { typeColor } from '../gen/palettes.js';
 import { planShip } from '../gen/shipplan.js';
 import { SHOAL_SIZE } from '../sim/ai.js';
 import { MAX_SHOALS } from '../sim/world.js';
-import { partGeometries } from './ships.js';
+import { partGeometries } from './partgeometry.js';
 
 const SILVER = new THREE.Color(0xc8d0da);
 const EYE = new THREE.Color(1.6, 1.3, 0.6);

@@ -188,7 +188,8 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 
 | Piece | State |
 |---|---|
-| Steps 1 and 2: the ship kit and the weapon models (unused until a hull is drawn with them) | built in PR #377, awaiting the owner |
+| Steps 1 and 2: the ship kit and the weapon models | merged #377 |
+| Step 3: the Wayfarer and the Ironclad in the game | built on `ship-hulls`, awaiting the owner |
 
 ## Next
 

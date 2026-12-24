@@ -30,7 +30,8 @@ const range = ([lo, hi]) => lo + Math.random() * (hi - lo);
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _mid = new THREE.Vector3();
 const _n = new THREE.Vector3();
-const _color = new THREE.Color();
+const _color = new THREE.Color(), _paint = new THREE.Color();
+const NONE = 255; // a triangle that goes to no cell
 
 /** `o`'s matrix in the frame of `root` (an ancestor), from their local matrices, however stale their world ones are. */
 function frameMatrix(o, root, out) {
@@ -60,15 +61,16 @@ export function cutMesh(root, cells, scorch = SCORCH) {
   root.traverse((o) => {
     if (!hullPart(o, root)) return;
     const m = frameMatrix(o, root, new THREE.Matrix4());
-    parts.push({ geometry: o.geometry, matrix: m, normal: new THREE.Matrix3().getNormalMatrix(m), color: o.material.color });
+    parts.push({ geometry: o.geometry, matrix: m, normal: new THREE.Matrix3().getNormalMatrix(m), color: o.material.color, paintOf: o.userData.paintOf });
   });
   const triangles = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
   const corner = (g, t, k) => (g.index ? g.index.getX(t * 3 + k) : t * 3 + k);
   // Which cell each triangle goes to, counted first so each cell's buffers are made once at their size.
-  const owners = parts.map(({ geometry: g, matrix }) => {
-    const out = new Uint8Array(triangles(g));
+  const owners = parts.map(({ geometry: g, matrix, paintOf }) => {
+    const out = new Uint8Array(triangles(g)).fill(NONE);
     const p = g.attributes.position;
     for (let t = 0; t < out.length; t++) {
+      if (paintOf && !paintOf(t, _color)) continue; // nothing is drawn of it
       _a.fromBufferAttribute(p, corner(g, t, 0)).applyMatrix4(matrix);
       _b.fromBufferAttribute(p, corner(g, t, 1)).applyMatrix4(matrix);
       _c.fromBufferAttribute(p, corner(g, t, 2)).applyMatrix4(matrix);
@@ -77,13 +79,15 @@ export function cutMesh(root, cells, scorch = SCORCH) {
     return out;
   });
   const counts = new Array(cells.length).fill(0);
-  for (const o of owners) for (const k of o) counts[k]++;
+  for (const o of owners) for (const k of o) if (k !== NONE) counts[k]++;
   const out = counts.map((n) => (n ? { pos: new Float32Array(n * 9), normal: new Float32Array(n * 9), color: new Float32Array(n * 9), at: 0 } : null));
-  parts.forEach(({ geometry: g, matrix, normal, color }, i) => {
+  const scorched = (color) => _color.setRGB(Math.min(1, color.r), Math.min(1, color.g), Math.min(1, color.b)).multiplyScalar(scorch);
+  parts.forEach(({ geometry: g, matrix, normal, color, paintOf }, i) => {
     const p = g.attributes.position, nm = g.attributes.normal;
-    _color.copy(color);
-    _color.setRGB(Math.min(1, _color.r), Math.min(1, _color.g), Math.min(1, _color.b)).multiplyScalar(scorch);
+    if (!paintOf) scorched(color); // one colour a material, or a colour a triangle
     owners[i].forEach((k, t) => {
+      if (k === NONE) return;
+      if (paintOf) { paintOf(t, _paint); scorched(_paint); }
       const b = out[k], center = cells[k].center, shade = range(SCORCH_SPREAD);
       for (let v = 0; v < 3; v++) {
         const c = corner(g, t, v), at = b.at + v * 3;
