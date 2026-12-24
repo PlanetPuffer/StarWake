@@ -13,17 +13,17 @@ import { SURFACE } from './terrain.js';
  * live one: whatever plans a live one looks at `sim.landmark.kind` first.
  */
 export const LANDMARKS = Object.freeze({
-  rocky: ['wreck'], ice: ['ribcage'], desert: ['obelisks', 'ring', 'walker'], lava: ['rig'], ocean: ['platform', 'warship', 'needles'], city: ['arcology'], alien: ['swallowed'],
+  rocky: ['wreck', 'dish', 'digger'], ice: ['ribcage', 'icebound', 'drill'], desert: ['obelisks', 'ring', 'walker'], lava: ['rig', 'foundry', 'dam'], ocean: ['platform', 'warship', 'needles'], city: ['arcology'], alien: ['swallowed'],
 });
-const WET = new Set(['rig', 'platform', 'warship', 'needles']); // these stand in the liquid, the rest on dry ground
+const WET = new Set(['rig', 'platform', 'warship', 'needles', 'foundry', 'dam']); // these stand in the liquid, the rest on dry ground
 const RING = [800, 1500];  // it stands this far from the start…
 const START_GAP = 500;     // …every sphere this clear of the start…
 export const SITE_GAP = 55;  // …and this past every circle a site keeps clear (see gen/sites.js), room to fly between…
 const EDGE = SURFACE.half - 100; // …and inside the arena
-const TALL = { walker: [40, 90], warship: [90, 130] }, TALLEST = [150, 300]; // its top over the ground (or liquid) at its centre: some kinds', and the rest's
+const TALL = { walker: [40, 90], warship: [90, 130], dish: [100, 230], icebound: [90, 160] }, TALLEST = [150, 300]; // its top over the ground (or liquid) at its centre: some kinds', and the rest's
 const SHOAL = 18;          // the depth of water a broken warship lies best in
-const CANDIDATES = 48;     // spots tried, the best kept…
-const MAX_TRIES = 1000;    // …or more, until one fits
+const CANDIDATES = 48;     // spots compared, the best that fits taken…
+const MAX_TRIES = 1000;    // …or if none does, more tried until one fits
 const SINK = 6;            // a leg reaches this far under the floor
 const LEVEL_POINTS = 12;   // the ground a spot is judged on: its centre and two rings of this many
 const HELIPAD = 20;        // a platform's helipad's radius…
@@ -45,7 +45,7 @@ export function barSpheres({ a, b, r0, r1 }) {
  * { kind, x, z, height, reach, bars, orbs, pads, wreck, spheres, legs }. It is built of `bars` ({ a, b, r0, r1, trim })
  * and `orbs` ({ c, r, trim }), or is a `wreck` (a hulk, { seed, pieces }, as planHulks makes); `pads` ({ c, r, trim },
  * a platform's helipad) are flat discs drawn on it but not solid, too thin for spheres to fit; one drawn with the ship
- * kit has `relic` ({ pieces, stacks }, see gen/relics.js; else null) in place of bars; `spheres` are what it
+ * kit has `relic` ({ pieces, stacks, flow }, see gen/relics.js; else null) in place of bars; `spheres` are what it
  * is solid with ([{ pos, radius }]), reaching `reach` out from its centre (x, z); its top stands `height` over the
  * ground there; `legs` ([{ x, z }]) are where it rests on the floor. Of the spots tried in the ring round the start,
  * clear of the sites and of each of `clear` ([{ x, z, r }]: a city's domes and plazas), it takes the most level (one in
@@ -68,20 +68,30 @@ function kindsFor(biome, seed) {
 
 function place(kind, terrain, seed, { start, sites, clear }) {
   const wet = WET.has(kind), r = createRng(seed).fork('landmark');
-  let best = null;
-  for (let i = 0; i < MAX_TRIES && (i < CANDIDATES || !best); i++) {
+  const spot = () => {
     const angle = r.range(0, Math.PI * 2), d = r.range(RING[0], RING[1]), yaw = r.range(0, Math.PI * 2), build = r.int(0, 0x7fffffff);
     const x = start.x + Math.cos(angle) * d, z = start.z + Math.sin(angle) * d;
-    if ((terrain.liquidAt(x, z) !== null) !== wet) continue;
-    const landmark = assemble(kind, terrain, x, z, yaw, createRng(build));
-    if (!landmark || !fits(landmark, start, sites, clear)) continue;
-    const score = judge(terrain, landmark, wet);
-    if (!best || score < best.score) best = { score, landmark };
+    return (terrain.liquidAt(x, z) !== null) === wet ? assemble(kind, terrain, x, z, yaw, createRng(build)) : null;
+  };
+  const standsAt = (built) => { const landmark = built.finish(); return fits(landmark, start, sites, clear) ? landmark : null; };
+  // The best spots first, by their ground alone: laying out the solids is most of the work, so only those that come up are laid.
+  const tried = Array.from({ length: CANDIDATES }, spot).filter(Boolean);
+  for (const built of tried) built.score ??= judge(terrain, { kind, x: built.x, z: built.z, reach: built.about ?? built.finish().reach }, wet);
+  for (const built of tried.sort((a, b) => a.score - b.score)) {
+    const landmark = standsAt(built);
+    if (landmark) return landmark;
   }
-  return best?.landmark ?? null;
+  for (let i = CANDIDATES; i < MAX_TRIES; i++) {
+    const built = spot(), landmark = built && standsAt(built);
+    if (landmark) return landmark;
+  }
+  return null;
 }
 
-/** The landmark of `kind` built at (x, z) facing `yaw`, or null where it cannot stand. */
+/**
+ * The landmark of `kind` built at (x, z) facing `yaw`, or null where it cannot stand: `{ x, z, score, about, finish }`, `finish()`
+ * the whole of it with its solids (see planLandmark), `score` and `about` a relic's own (see gen/relics.js) or undefined.
+ */
 function assemble(kind, terrain, x, z, yaw, r) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
   // Its frame: u along its yaw, v across, y the world's height.
@@ -103,12 +113,18 @@ function assemble(kind, terrain, x, z, yaw, r) {
   };
   const built = (BUILD[kind] ?? RELICS[kind])(r, frame);
   if (!built) return null;
-  const { bars = [], orbs = [], pads = [], wreck = null, legs, pieces, stacks = [], rods = [], balls = [] } = built;
-  const buried = ({ pos: [px, py, pz], radius }) => py + radius < terrain.heightAt(px, pz) - radius; // under the ground, out of all reach
-  const spheres = [...bars.flatMap(barSpheres), ...rods.flatMap(barSpheres), ...balls.filter((b) => !buried(b)), ...orbs.map((o) => ({ pos: o.c, radius: o.r })), ...(wreck ? hulkSpheres([wreck]) : [])];
-  const top = Math.max(...spheres.map((q) => q.pos[1] + q.radius));
-  const reach = Math.max(...spheres.map((q) => Math.hypot(q.pos[0] - x, q.pos[2] - z) + q.radius));
-  return { kind, x, z, height: top - frame.ground, reach, bars, orbs, pads, wreck, relic: pieces ? { pieces, stacks } : null, spheres, legs };
+  const { bars = [], orbs = [], pads = [], wreck = null, legs, pieces, stacks = [], flow = null, lay, score, about } = built;
+  let whole = null;
+  const finish = () => {
+    if (whole) return whole;
+    const { rods = [], balls = [] } = lay?.() ?? {};
+    const spheres = [...bars.flatMap(barSpheres), ...rods.flatMap(barSpheres), ...balls, ...orbs.map((o) => ({ pos: o.c, radius: o.r })), ...(wreck ? hulkSpheres([wreck]) : [])];
+    const top = Math.max(...spheres.map((q) => q.pos[1] + q.radius));
+    const reach = Math.max(...spheres.map((q) => Math.hypot(q.pos[0] - x, q.pos[2] - z) + q.radius));
+    whole = { kind, x, z, height: top - frame.ground, reach, bars, orbs, pads, wreck, relic: pieces ? { pieces, stacks, flow } : null, spheres, legs };
+    return whole;
+  };
+  return { x, z, score, about, finish };
 }
 
 /** Whether `landmark` is tall enough, inside the arena and clear of the start, every site and every circle of `clear`. */

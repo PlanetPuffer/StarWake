@@ -2187,9 +2187,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Landmarks (landmarks)
 
-- Three landmarks out of three on a desert and an ocean, one on the other five planets: the rest of the spec's table is still to build.
-- The needles take 40 to 60 ms to plan, the longest of any landmark: each of the dozen or so spots tried has its 1,400 solids laid out
-  before the spots are compared. Comparing first should cut most of it (not tried).
+- A city and an alien world still have one landmark each: the rest of the spec's table is still to build.
+- The digging wheel reaches 244 from its middle, so it crowds the ruins a little: 39 rocky surfaces of 42 that should have ruins have them
+  from sector 6, where 40 had (see PR B of the overlays above for the root fix).
 - A dead walker must not stand on a planet with a live one. Step 1 of the planet fights holds that when it plans a live one.
 
 ## The Grafter's perks and big guns (grafter-two)

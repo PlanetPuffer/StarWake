@@ -1682,10 +1682,11 @@ const FIND_LANDMARK = (biome, kind) => ({ call: `(() => {
   }
   return 'FAIL: no ${kind} in 40 seeds';
 })()` });
-/** Your ship held `far` from the landmark and `up` over the ground, `turn` degrees round it from the sun, facing `high` up it. */
-const BY_LANDMARK = (turn, far, up, high) => ({ call: `(() => {
+/** Your ship held `far` from the landmark and `up` over the ground, `turn` degrees round it from the sun (`front`: from its own front), facing `high` up it. */
+const BY_LANDMARK = (turn, far, up, high, front = false) => ({ call: `(() => {
   const sw = starwake, { sim, gfx } = sw, l = sim.landmark, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor;
-  const a = sim.terrain.plan.sunAzimuth + (${turn} * Math.PI) / 180, x = l.x + Math.sin(a) * ${far}, z = l.z + Math.cos(a) * ${far}, foot = sim.terrain.surfaceAt(l.x, l.z);
+  const [[, , fx], , [, , fz]] = l.relic?.pieces[0].turn ?? [[], [], []];
+  const a = (${front} ? Math.atan2(-fx, -fz) : sim.terrain.plan.sunAzimuth) + (${turn} * Math.PI) / 180, x = l.x + Math.sin(a) * ${far}, z = l.z + Math.cos(a) * ${far}, foot = sim.terrain.surfaceAt(l.x, l.z);
   for (let k = 0; k < 40; k++) {
     for (const e of sim.enemies) if (e.alive && !e.grounded) e.alive = false;
     f.position.set(x, Math.max(foot, sim.terrain.surfaceAt(x, z)) + ${up}, z);
@@ -5114,10 +5115,14 @@ export const SCENARIOS = {
     },
   },
   landmarks: {
-    describe: "the landmarks drawn with the ship kit, each from afar, near by and from its other side, your ship beside it for size (KINDS=ring,needles for some of them; add --gpu)",
+    describe: "the landmarks drawn with the ship kit, each from afar, near by and from its other side, your ship beside it for size (KINDS=ring,needles for some of them, or wreck,ribcage,rig, older ones; add --gpu)",
     steps: ({ side, sector }) => {
       const kinds = { ring: ['desert', [60, 460, 100, 110], [330, 200, 150, 100], [150, 330, 60, 120]], walker: ['desert', [60, 270, 80, 30], [20, 150, 60, 20], [180, 130, 55, 20]],
-        warship: ['ocean', [110, 270, 60, 40], [0, 170, 50, 45], [200, 260, 50, 40]], needles: ['ocean', [60, 520, 110, 130], [20, 170, 120, 130], [180, 300, 120, 150]] };
+        warship: ['ocean', [110, 270, 60, 40], [0, 170, 50, 45], [200, 260, 50, 40]], needles: ['ocean', [60, 520, 110, 130], [20, 170, 120, 130], [180, 300, 120, 150]],
+        dish: ['rocky', [25, 420, 190, 70, true], [-15, 230, 150, 50, true], [100, 230, 110, 60, true]], digger: ['rocky', [70, 420, 130, 80, true], [35, 270, 90, 70, true], [215, 270, 110, 80, true]],
+        icebound: ['ice', [70, 420, 80, 40, true], [50, 230, 80, 35, true], [215, 200, 90, 40, true]], drill: ['ice', [60, 520, 100, 110], [330, 230, 100, 110], [180, 170, 130, 120]],
+        foundry: ['lava', [20, 520, 110, 90, true], [35, 250, 110, 90, true], [205, 200, 60, 90, true]], dam: ['lava', [25, 480, 130, 70, true], [-20, 290, 90, 80, true], [140, 330, 190, 60, true]],
+        wreck: ['rocky', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]], ribcage: ['ice', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]], rig: ['lava', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]] };
       const only = process.env.KINDS?.split(',') ?? Object.keys(kinds);
       return [
         ...launchRun(side, Math.max(sector, 9)), ...invincible,

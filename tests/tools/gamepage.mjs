@@ -70,7 +70,7 @@ const DOWN = (biome, seed) => `
 /** Page code: near by the landmark of `seed`'s `biome` surface, `far` off it and `up` over the ground, facing `high` up it. It must be a `kind`, or the biome's first (a build from before there were more). */
 const LANDMARK = (biome, kind, seed, far, up, high) => `${DOWN(biome, seed)} {
   const l = sw.sim.landmark, g = sw.sim.terrain.surfaceAt(l.x, l.z);
-  if (!['${kind}', 'obelisks', 'platform'].includes(l.kind)) throw new Error('its landmark is a ' + l.kind);
+  if (!['${kind}', 'obelisks', 'platform', 'wreck', 'ribcage', 'rig'].includes(l.kind)) throw new Error('its landmark is a ' + l.kind);
   ${FACE(`{ x: l.x + ${far * 0.8}, y: g + ${up}, z: l.z + ${far * 0.6} }`, `{ x: l.x, y: g + ${high}, z: l.z }`)}
 }`;
 /** Page code: down to a surface of `biome`, your ship held `up` over its ground looking out across it, or as `then` has it. */
@@ -418,6 +418,12 @@ export const SCENES = {
   walker: LANDMARK('desert', 'walker', 23757, 120, 50, 20),
   warship: LANDMARK('ocean', 'warship', 31676, 150, 55, 45),
   needles: LANDMARK('ocean', 'needles', 23757, 170, 120, 130),
+  dish: LANDMARK('rocky', 'dish', 31676, 190, 190, 60),
+  digger: LANDMARK('rocky', 'digger', 23757, 230, 100, 80),
+  icebound: LANDMARK('ice', 'icebound', 31676, 190, 80, 35),
+  drill: LANDMARK('ice', 'drill', 23757, 170, 100, 110),
+  foundry: LANDMARK('lava', 'foundry', 31676, 200, 110, 90),
+  dam: LANDMARK('lava', 'dam', 23757, 230, 130, 80),
   city: SURFACE('city', 60),
   cityhigh: SURFACE('city', 0, FACE('{ x: -450, y: sw.sim.terrain.surfaceAt(-450, 300) + 320, z: 300 }', '{ x: 40, y: sw.sim.terrain.surfaceAt(40, -140) + 40, z: -140 }')), // over downtown
   cityport: SURFACE('city', 0, FACE('{ x: -330, y: sw.sim.terrain.surfaceAt(-330, 1330) + 120, z: 1330 }', '{ x: -534, y: sw.sim.terrain.surfaceAt(-534, 1532) + 20, z: 1532 }')), // at its spaceport
