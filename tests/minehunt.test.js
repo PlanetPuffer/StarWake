@@ -257,7 +257,7 @@ test('every hand that lays a mine lays one that hunts', () => {
   w.arrival = 0;
   const chaser = wing.spawnEnemy('dart', new Vector3(0, 0, 100), new Quaternion());
   chaser.stun = 1e9;
-  huntsBy(laid(wing, 5, (o) => o.owner === 'wing', () => { hold(wing.player, new Vector3(0, 0, 900)); hold(w, ORIGIN); w.flight.quaternion.identity(); hold(chaser, new Vector3(0, 0, 80)); return controls(wing); }), ITEMS.mines.base, "a wingman's");
+  huntsBy(laid(wing, 10, (o) => o.owner === 'wing', () => { hold(wing.player, new Vector3(150, 0, 0)); hold(w, ORIGIN); w.flight.quaternion.identity(); hold(chaser, new Vector3(0, 0, 80)); return controls(wing); }), ITEMS.mines.base, "a wingman's");
   const tender = arena();
   tender.spawnEnemy('tender', new Vector3(0, 0, -600));
   huntsBy(laid(tender, 20, () => true), ENEMY_MINE, "a tender's");
