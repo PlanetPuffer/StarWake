@@ -14,8 +14,8 @@ import { CARRIER, DREADNOUGHT } from './plan.js';
 const here = dirname(fileURLToPath(import.meta.url)), [to, json] = process.argv.slice(2);
 /** Each form's hull, how hard it hardens (`knee`, `free`, shares of the full hull a second) and its guards' hulls: phase 1's and phase 2's. */
 const FORMS = {
-  carrier: { 1: { hull: 1380, knee: 0.014, free: 0.01, guards: [70, 160] }, 2: { hull: 1380, knee: 0.008, free: 0.0075, guards: [70, 160] }, 3: { hull: 1380, knee: 0.0044, free: 0.0066, guards: [70, 160] } },
-  dreadnought: { 1: { hull: 1400, knee: 0.014, free: 0.01, guards: [110, 110] }, 2: { hull: 1400, knee: 0.008, free: 0.0075, guards: [110, 110] }, 3: { hull: 1400, knee: 0.0044, free: 0.0066, guards: [110, 110] } },
+  carrier: { 1: { hull: 1300, knee: 0.0115, free: 0.0085, guards: [80, 130] }, 2: { hull: 1380, knee: 0.008, free: 0.0075, guards: [70, 160] }, 3: { hull: 1380, knee: 0.0044, free: 0.0066, guards: [55, 120] } },
+  dreadnought: { 1: { hull: 1400, knee: 0.014, free: 0.01, guards: [110, 110] }, 2: { hull: 1400, knee: 0.008, free: 0.0075, guards: [110, 110] }, 3: { hull: 1400, knee: 0.0044, free: 0.0066, guards: [85, 85] } },
 };
 const given = JSON.parse(json ?? '{}');
 for (const [ship, forms] of Object.entries(given)) for (const [form, v] of Object.entries(forms)) Object.assign(FORMS[ship][form], v);
@@ -34,11 +34,11 @@ const R = 217, gunSize = 13 / R, up = [0, 1, 0];
 /** A form's part mounts. `stage`: the phase it guards. */
 const mounts = {
   carrier: (form) => [
-    ...CARRIER.guns.slice(0, CARRIER.forms[form].guns).map((pos) => ({ kind: 'turret', pos, normal: up, size: gunSize, stage: 1 })),
+    ...CARRIER.guns.slice(0, CARRIER.forms[form].guns).map((pos) => ({ kind: 'turret', pos, normal: up, size: gunSize, stage: 1, cone: Math.cos((80 * Math.PI) / 180) })),
     ...CARRIER.bays.slice(0, CARRIER.forms[form].bays).map((pos) => ({ kind: 'hangar', pos, normal: [Math.sign(pos[0]), 0, 0], size: 24 / R, stage: 2 })),
   ],
   dreadnought: (form) => [
-    ...[1, -1].flatMap((s) => DREADNOUGHT.forms[form].guns.map((i) => ({ kind: 'broadside', pos: [s * DREADNOUGHT.guns[i][0], DREADNOUGHT.guns[i][1] + 6, DREADNOUGHT.guns[i][2]], normal: [s, 0, 0], size: 16 / R, cone: Math.cos((75 * Math.PI) / 180), order: i }))),
+    ...[1, -1].flatMap((s) => DREADNOUGHT.forms[form].guns.map((i, order) => ({ kind: 'broadside', pos: [s * DREADNOUGHT.guns[i][0], DREADNOUGHT.guns[i][1] + 6, DREADNOUGHT.guns[i][2]], normal: [s, 0, 0], size: 16 / R, cone: Math.cos((75 * Math.PI) / 180), order }))),
     ...[1, -1].flatMap((s) => DREADNOUGHT.slabs.slice(0, form + 1).map(([x, y, z]) => ({ kind: 'vent', pos: [s * x, y, z], normal: [s, 0, 0], size: 24 / R, stage: 1 }))),
     ...DREADNOUGHT.tubes.map((pos) => ({ kind: 'vent', pos, normal: up, size: 13 / R, stage: 2 })),
     ...DREADNOUGHT.turrets.map((pos) => ({ kind: 'turret', pos, normal: [0, Math.sign(pos[1]), 0], size: 11 / R })),
@@ -58,16 +58,20 @@ patch('gen/shipplan.js',
 
 patch('sim/boss.js',
   ['twin = null }) {', 'twin = null, stage = undefined }) {'], ['section, shields, bay, doors, twin,', 'section, shields, bay, doors, twin, stage,'],
-  ['{ at: 0.6, launch: 6', '{ at: 0.65, launch: 6'], ['{ at: 1, cooldown: 6, passes: 1, arc: (80', '{ at: 1, cooldown: Infinity, passes: 1, arc: (80'], ['split: 1, salvo: Infinity, fire: 1 }', 'split: 1, salvo: 14, fire: 1 }'],
+  ['{ at: 0.6, launch: 6', '{ at: 0.65, launch: 6'], ['{ at: 1, cooldown: 6, passes: 1, arc: (80', '{ at: 1, cooldown: Infinity, passes: 1, arc: (80'], ['passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: 12', 'passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: Infinity'],
   ['{ at: 0.6, cooldown: 4.5, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: 15', '{ at: 0.65, cooldown: Infinity, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: 9'],
   ['closes: 250', 'closes: 420']);
 patch('sim/world.js',
+  // Its flares: from the open bays of the side you are off, never at a ship over its deck.
+  ['    const side = threatSide(ship);\n    if (side === 0) return;', `    const side = threatSide(ship), over = _v.copy(player.flight.position).sub(ship.flight.position).applyQuaternion(ship.flight.quaternion.clone().invert());
+    if (side === 0 || ship.phase !== 2 || over.y > 22 || !ship.parts.some((p) => p.alive && p.mount.stage === 2 && Math.sign(p.mount.offset.x) === side)) return;`],
   ['damage: tuning.enemyBoltDamage * damageScale(ship), owner', "damage: tuning.enemyBoltDamage * (ship.role === 'broadside' ? [0, 1, 0.6, 0.45][globalThis.TRIAL_FORM] : 1) * damageScale(ship), owner"],
   ['life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS,\n        damageKind: fireOf(ship)', "life: ENEMY_BOLT_LIFE, radius: ship.role === 'broadside' ? 3 : BOLT_RADIUS,\n        damageKind: fireOf(ship)"], // great shells
   // More guns, each slower, so a longer fight costs about what today's does.
   ['ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1));', "ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire * (e.role === 'turret' ? [0, 1, 1.3, 2][globalThis.TRIAL_FORM] : 1) : 1));"],
   ['const pay = bossPay(role, sim.sector ?? 1);', `const pay = bossPay(role, sim.sector ?? 1), at = sim.curve ?? sim.sector ?? 1;
       globalThis.TRIAL_FORM = at >= 8 ? 3 : at >= 4 ? 2 : 1;
+      ROLE_STATS.turret.guard = role === 'carrier'; // the Dreadnought's small ones guard nothing
       const form = (${JSON.stringify(FORMS)})[role]?.[globalThis.TRIAL_FORM];`],
   ['host.dmg.staying = createStaying(host.dmg.hullMax, ROLE_STATS[role].knee, BOSS_PHASES[role].slice(1).map((p) => p.at), ROLE_STATS[role].free);',
     `if (form) {
@@ -76,13 +80,15 @@ patch('sim/world.js',
         for (const p of host.parts) if (p.mount.stage) { p.dmg.hull = p.dmg.hullMax = form.guards[p.mount.stage - 1] * k; if (p.mount.stage > 1) p.hidden = true; }
       }
       host.dmg.staying = createStaying(host.dmg.hullMax, form?.knee ?? ROLE_STATS[role].knee, BOSS_PHASES[role].slice(1).map((p) => p.at), form?.free ?? ROLE_STATS[role].free);`],
-  ['host.parts.filter((p) => ROLE_STATS[p.role].guard).length) * d.hullMax', 'host.parts.filter((p) => p.mount.stage || (!host.parts.some((q) => q.mount.stage) && ROLE_STATS[p.role].guard)).length) * d.hullMax'],
+  ['host.parts.filter((p) => ROLE_STATS[p.role].guard).length) * d.hullMax', 'host.parts.filter((p) => (host.parts.some((q) => q.mount.stage) ? p.mount.stage === host.phase : ROLE_STATS[p.role].guard)).length) * d.hullMax'],
   ['if (ROLE_STATS[ship.role].guard && host?.alive) tearHull', 'if ((ROLE_STATS[ship.role].guard || ship.mount?.stage) && !ship.mount.shed && host?.alive) tearHull'],
   ['const shed = phaseOf(boss).shed;', `for (const p of [...boss.parts]) {
       if (p.mount.stage < phase && p.alive) { p.mount.shed = true; destroy(p, null); } // what is left of the last phase's guards goes with it
       if (p.mount.stage === phase) p.hidden = false;
     }
     const shed = phaseOf(boss).shed;`],
+  // Its armour, and its weak point (half the shots on it), count after the hardening, so guards first is the quicker way.
+  ['(armoured ? BOSS_ARMOR : 1) * shelled', '(ship === sim.boss && ship.parts.some((p) => p.mount.stage) ? ((ship.dmg.staying.take = armoured ? BOSS_ARMOR : ship.phase === 3 ? 1 + 0.5 * (globalThis.TRIAL_WEAK ?? 0.5) : 1), 1) : armoured ? BOSS_ARMOR : 1) * shelled'],
   ['const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && ROLE_STATS[p.role].guard);', 'const armoured = ship === sim.boss && ship.parts.some((p) => p.alive && !p.hidden && (p.mount.stage ? p.mount.stage === ship.phase : ROLE_STATS[p.role].guard && !ship.parts.some((q) => q.mount.stage)));'],
   ["if (!ship.alive || arriving(ship)) return; // nothing hurts", "if (!ship.alive || arriving(ship) || (ship.hidden && ship.mount?.stage)) return; // nothing hurts"],
   ['    scramble,\n', `    scramble,
@@ -98,7 +104,13 @@ patch('sim/world.js',
       }
     },
 `]);
+patch('sim/damage.js', ['harden(d.staying, rest) : rest)', 'harden(d.staying, rest) * (d.staying.take ?? 1) : rest)']);
+// Its deck guns are heavy: they turn too slowly for a ship close by.
+patch('sim/pivots.js', ['spec = ship.plan.pivots[k], p = ship.pivots[k];\n  const [yaw, pitch] = anglesFor(ship, k, want, _angles);\n  const dy', 'p = ship.pivots[k], base = ship.plan.pivots[k];\n  const spec = ship.role === \'turret\' && ship.mount?.stage ? { ...base, rate: globalThis.TRIAL_RATE ?? [0.7, 0.5] } : base;\n  const [yaw, pitch] = anglesFor(ship, k, want, _angles);\n  const dy'],);
+// A pilot low over its deck is not in its way.
+patch('sim/course.js', ['  const crossed = course.age > REST\n', "  const over = _w.copy(mark).sub(at).applyQuaternion(ship.flight.quaternion.clone().invert());\n  const crossed = !((ship.role === 'carrier' || ship.role === 'dreadnought') && Math.abs(over.x) < 60 && over.y > 0 && over.y < 140 && Math.abs(over.z) < 230) && course.age > REST\n"]);
 patch('sim/ai.js',
+  ['  let bays = 0;\n', '  if (ship.parts.some((p) => p.mount.stage)) return ship.phase === 3;\n  let bays = 0;\n'],
   ["turret: { class: 'armoured', big: true, hull: 70, shield: 0, fireInterval: 0.9,", "turret: { class: 'armoured', big: true, hull: 70, shield: 0, fireInterval: 0.9, guard: true,"],
   ['reach: 470, round: (80 * Math.PI) / 180, moved: 450, run: 40, turn: 20 }', 'reach: 600, round: (70 * Math.PI) / 180, moved: 560, run: 40, turn: 24 }'],
   ['pitchRate: 0.2, yawRate: 0.2, rollRate: 0.3, alignRate: 0.4', 'pitchRate: 0.12, yawRate: 0.12, rollRate: 0.2, alignRate: 0.3'],
@@ -111,6 +123,25 @@ patch('sim/ai.js',
   ["hull: 170, shield: 0, fireInterval: 0.12, boltSpeed: 420", "hull: 170, shield: 0, fireInterval: 0.12, boltSpeed: 640"], ['boltSpeed: 640, spread: 1', 'boltSpeed: 640, spread: 0.4'],
   ['if (beam.mode === \'idle\') {', "if (pattern.cooldown === Infinity) { beam.mode = 'idle'; beam.timer = 3; return false; }\n  if (beam.mode === 'idle') {"],
   ['VOLLEY_SHOTS = 3', 'VOLLEY_SHOTS = 3; const ROLL_EVERY = { 1: [6, 6, 5, 8], 2: [7, 7, 6, 9], 3: [8, 8, 7, 10] }'], // a great gun's three barrels
+  // It turns to you a side that still has something standing: the Carrier a bay to launch from, the Dreadnought its armour.
+  ['    if (_way.dot(forwardOf(f.quaternion, _nose)) < 0) _way.negate();\n', '    const left = freshSide(ship, t);\n    if (left ? _way.x * (f.position.z - t.position.z) - _way.z * (f.position.x - t.position.x) < 0 !== left > 0 : _way.dot(forwardOf(f.quaternion, _nose)) < 0) _way.negate();\n'],
+  ['export function lastStand(ship) {', `function freshSide(ship, t) {
+  const has = [1, -1].filter((s) => ship.parts.some((p) => p.alive && p.mount.stage === ship.phase && p.mount.offset.x * s > 0));
+  if (!has.length || ship.parts.every((p) => p.mount.stage !== ship.phase || Math.abs(p.mount.offset.x) < 1)) return 0;
+  const now = Math.sign(rightOf(ship.flight.quaternion, new Vector3()).dot(new Vector3().copy(t.position).sub(ship.flight.position))) || 1;
+  return has.includes(now) ? now : has[0];
+}
+export function lastStand(ship) {`],
+  ['  ai.flares = Math.max(0, ai.flares - dt);\n', `  ai.flares = Math.max(0, ai.flares - dt);
+  const fresh = ship.phase === 2 ? freshSide(ship, target(sim)) : 0, to = target(sim).position, at = ship.flight.position;
+  if (fresh && at.distanceTo(to) < 600) {
+    const u = new Vector3().copy(to).sub(at).setY(0).normalize(), way = new Vector3(0, 1, 0).cross(u).multiplyScalar(fresh);
+    if (roomAlong(ship, way, 600, ROLE_STATS.carrier.course, ROLE_STATS.carrier.flight, sim)) {
+      Object.assign(c, steer(ship, sim, way, 0.5));
+      ai.course.run = way.dot(forwardOf(ship.flight.quaternion, new Vector3())) > 0.94;
+    }
+  }
+`],
   // It lies with its side to you while you are in reach and it has its broadsides, and goes back to its legs past that.
   ['  if (sealed) {\n', '  if (sealed || (phase.cooldown === Infinity && far > 330 && far < course.reach)) {\n'],
   // One side's guns together: WARN of warning, their barrels following you until LOCK before the first shot; then each gun,
@@ -124,6 +155,7 @@ patch('sim/ai.js',
       readTurn(wall, t, dt);
       wall.rest -= dt;
       if (wall.rest <= 0) { wall.from = sim.time + WARN; wall.rest = ROLL_EVERY[globalThis.TRIAL_FORM][host.phase]; wall.locked = false; }
+      if (!visible(sim, host) || t.position.distanceTo(host.flight.position) > 650) { wall.rest = Math.max(wall.rest, 0.5); if (!wall.locked) wall.from = -Infinity; } // it needs to see you, in reach
       if (!wall.locked && sim.time >= wall.from - LOCK) { wall.locked = true; wall.pos.copy(t.position); wall.vel.copy(t.velocity); wall.bend.copy(wall.turn); }
     }
     if (!wall.locked || sim.time > wall.from + 4) return track(ship, sim, dt), HOLD;
@@ -136,4 +168,7 @@ patch('sim/ai.js',
   }
   const c = track(ship, sim, dt) < ON_AIM ? FIRE : HOLD;
   if (ai.volley > 0) {`]);
+// The scripted pilot goes round to a bay sooner: from above, the deck's edge hides one from it.
+const kit = join(resolve(to), 'tests/bosstimekit.js');
+writeFileSync(kit, readFileSync(kit, 'utf8').replace('const FACING = 0.1;', 'const FACING = 0.35;'));
 console.log(`the trial is in ${resolve(to)}`);
