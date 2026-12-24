@@ -49,7 +49,7 @@ const SHEETS = {
   ],
   airfield: [
     ['An airfield, from far off', { ...SAND, from: 0.4, dist: 480, up: 95, lookUp: 40, models: [{ make: 'airfield', yaw: -2.2 }, flyer('fighter', { at: [-880, 420], up: 70, yaw: 2.6, flame: 4 })] }],
-    ['A lamp for each fighter left: 5 of 12', { ...SAND, from: 0.4, dist: 170, up: 62, lookUp: 12, aside: 14, models: [{ make: 'airfield', yaw: -1.6, full: 12, left: 5 }, flyer('fighter', { at: [-942, 408], up: 66, yaw: 3.2, pitch: 0.1, roll: 0.5, flame: 4 }), flyer('fighter', { at: [-916, 382], up: 74, yaw: 3.9, pitch: 0.05, roll: -0.4, flame: 4 })] }],
+    ['A lamp for each fighter left: 5 of 12', { ...SAND, from: 0.4, dist: 170, up: 62, lookUp: 12, aside: 14, models: [{ make: 'airfield', yaw: -1.6, full: 12, left: 5 }, flyer('fighter', { at: [-950, 402], up: 78, yaw: 3.2, pitch: 0.1, roll: 0.5, flame: 4 }), flyer('fighter', { at: [-916, 382], up: 74, yaw: 3.9, pitch: 0.05, roll: -0.4, flame: 4 })] }],
   ],
   'clouds-sea-sand': [
     ['Ocean, today', { ...SEA, dist: 300, up: 150, lookUp: 170, sky: 'old' }], ['Ocean, new', { ...SEA, dist: 300, up: 150, lookUp: 170 }],

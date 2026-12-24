@@ -42,7 +42,7 @@ export function stream(p, to, { n = 5, from = 0.1, till = 0.9, r = 0.32, long = 
 export function shell(p, d, { size = 1, trail = 150 } = {}) {
   const g = new THREE.Group();
   g.add(tracer(p.clone().addScaledVector(d, -11 * size), p, 1.1 * size, 0xff7a30, 1), flare(p, 20 * size, 0xff8a40, 0.6));
-  for (let i = 0; i < 11; i++) { const k = i / 10, m = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffs(), transparent: true, depthWrite: false, opacity: 0.4 * (1 - k), color: 0xb8aea2, rotation: i * 2.1 })); m.position.copy(p).addScaledVector(d, -16 * size - k * trail); m.scale.setScalar((5 + 11 * k) * size); g.add(m); }
+  for (let i = 0, n = Math.max(12, Math.round(trail / 4)); i <= n; i++) { const k = i / n, m = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffs(), transparent: true, depthWrite: false, opacity: 0.22 * (1 - k), color: 0xb8aea2, rotation: i * 2.1 })); m.position.copy(p).addScaledVector(d, -16 * size - k * trail); m.scale.setScalar((6 + 12 * k) * size); g.add(m); }
   return g;
 }
 /** A flak round going off at `p`: a hard white heart, a black ball torn round it, splinters. */
