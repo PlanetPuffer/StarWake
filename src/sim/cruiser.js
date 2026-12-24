@@ -172,7 +172,7 @@ export function createCruisers(world) {
         l.wait = 0;
       }
       if (l.shot && (l.lit -= dt) <= 1e-9) {
-        emit({ type: 'intercept', id: l.part.id, from: l.part.flight.position.clone(), to: l.shot.pos.clone() });
+        emit({ type: 'lampBurn', id: c.id, from: l.part.flight.position.clone(), to: l.shot.pos.clone() });
         sim.ordnance.kill(l.shot);
         l.shot = null;
         c.burnt++;
@@ -229,7 +229,7 @@ export function createCruisers(world) {
       const { hullBar: bar } = c.foe;
       if (!c.foe.alive || bar.hp <= MIN_BAR || c.cap.hullBar.hp <= 0) return; // a bar's last is its rival's, or yours
       bar.hp = Math.max(MIN_BAR, bar.hp - s.damage);
-      emit({ type: 'broadsideHit', id: c.foe.id, from: c.id, pos: hullPoint(c.foe, s.local, new Vector3()), damage: s.damage });
+      emit({ type: 'broadsideHit', id: c.foe.id, from: c.id, pos: hullPoint(c.foe, s.local, new Vector3()), damage: s.damage, great: true });
     } });
     if (charging && shell.state !== 'laid') {
       c.shots++;

@@ -527,7 +527,7 @@ export function tractorWarning(sim) {
 /** The warning under the reticle while you are in the way of a capital's broadside (see broadside.js): its lane glows round you, or its shell is on its way. '' otherwise. */
 export function broadsideWarning(sim) {
   const p = sim.player;
-  return p.alive && !p.landing && inLane(sim.capitals, p.flight.position, p.radius) ? 'BROADSIDE' : '';
+  return p.alive && !p.landing && (inLane(sim.capitals, p.flight.position, p.radius) || inLane(sim.cruisers, p.flight.position, p.radius)) ? 'BROADSIDE' : '';
 }
 
 /** Seconds to impact inside which a missile homing on the player is urgent: its marker and the warning quicken. */
@@ -1116,15 +1116,15 @@ const RUN_WORDS = Object.freeze({ bomb: 'BOMBER', break: 'BREAKER', raid: 'RAIDE
 const NAVY_WORDS = Object.freeze({ aegis: 'AEGIS', tether: 'TETHER' });
 
 /**
- * A fleet battle's ships marked by their jobs: the ones on their runs at a capital's parts, and each side's own warship.
+ * A fleet battle's ships marked by their jobs: the ones on their runs at a capital's parts or its cruiser's, and each side's own warship.
  * Nearest first, at most JOB_MARKS: each `{ ship, ours, word, arrow }`, `ours` when it flies for your side, `arrow` when
- * it gets one at the edge out of view (a breaker or a raider at your capital).
+ * it gets one at the edge out of view (a breaker or a raider at your capital or its cruiser).
  */
 export function jobMarks(sim) {
   const me = sim.player.flight.position, out = [];
   for (const e of sim.enemies) {
     if (!e.task || !e.alive || e.dock) continue;
-    const { kind } = e.task, run = e.ai.quarry?.mount?.host === e.bomber && RUN_WORDS[kind], word = run || NAVY_WORDS[e.role], ours = e.friendly === true;
+    const { kind } = e.task, on = e.ai.quarry?.mount?.host, run = on && (on.flagship ?? on) === e.bomber && RUN_WORDS[kind], word = run || NAVY_WORDS[e.role], ours = e.friendly === true;
     if (word) out.push({ ship: e, ours, word, arrow: Boolean(run) && kind !== 'bomb' && !ours, d: e.flight.position.distanceToSquared(me) });
   }
   return out.sort((a, b) => a.d - b.d).slice(0, JOB_MARKS);

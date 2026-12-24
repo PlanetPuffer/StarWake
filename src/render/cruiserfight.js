@@ -1,0 +1,187 @@
+// A fleet battle's cruisers, drawn (the sim's, see sim/cruiser.js; the ships themselves cruiser.js): each from where the
+// sim has it, its guns and lamps turned as theirs are, what is broken gone from it; the Vigil's thin beam on each missile
+// it has chosen, bright as the missile burns; the Bombard's breech glowing as it charges and its barrel run back as it
+// fires; its last seconds and its three pieces; and the beaten side's drawn out along its way as it jumps. Its lane and
+// its shell are the broadsides' own (lanes.js, capitalfight.js). The beams are one instanced draw.
+import * as THREE from 'three';
+import { UNIT } from '../gen/cruiserplan.js';
+import { GREAT_GUN } from '../sim/cruiser.js';
+import { hullPoint } from '../sim/boss.js';
+import { CAPITAL_ARRIVAL } from '../sim/capital.js';
+import { recoil } from './actors.js';
+import { LEAVE_TIME, capitalSlide } from './capital.js';
+
+const RUN_BACK = 1.6;            // its great barrel runs home this long after a shot (seconds)
+const COOL = 0.6;                // a spoiled breech goes dark over this
+const TURN = 5;                  // a lamp swings to its missile this fast (radians a second)
+const BURN_LIFE = 0.2;           // the bright beam that burns a missile stays this long
+const LIT_WIDTH = 0.35, BURN_WIDTH = 1.4; // the beams' widths (units), and the least share of their distance off they are drawn at
+const LIT_FAR = 0.0012, BURN_FAR = 0.004;
+const BEAM = new THREE.Color(0.7, 1.7, 2.6), LIT_SHARE = 0.45;
+const MOST = 24;                 // beams drawn at once
+const STREAK = 9, FLASH = 60;    // as it drops out of warp: its streak's width, and its flash
+const SPOIL = 4;                 // the blast in a breech whose shot is spoiled (effects.explosion)
+const Z = new THREE.Vector3(0, 0, 1);
+
+const _at = new THREE.Vector3(), _to = new THREE.Vector3(), _way = new THREE.Vector3(), _s = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _c = new THREE.Color();
+
+/** `sim`'s cruisers under `root`, stood through `cruisers` (cruiser.js createCruisers), which draws them. `lit` counts the beams drawn. */
+export function createCruiserFight(sim, root, effects, cruisers) {
+  const drawn = new Map(); // by id: the sim's `c`, its `ship`, and what moves it
+  const burns = Array.from({ length: MOST }, () => ({ from: new THREE.Vector3(), to: new THREE.Vector3(), left: 0 }));
+  const material = new THREE.MeshBasicMaterial({ color: 0xffffff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false });
+  const beams = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true).rotateX(Math.PI / 2), material, MOST);
+  for (let i = 0; i < MOST; i++) beams.setColorAt(i, BEAM); // its colours' buffer made with it, not mid-fight
+  beams.name = 'lamp beams';
+  beams.count = 0;
+  beams.frustumCulled = false;
+  root.add(beams);
+
+  function add(c) {
+    const ship = cruisers.add(c.design, c.flight), named = (name) => c.parts.find((p) => p.of === name);
+    const on = (kind) => c.plan.mounts.filter((m) => m.kind === kind).map((m) => ({ mount: m, part: named(m.name) }));
+    drawn.set(c.id, {
+      c, ship, guns: on('twin'), lamps: on('lamp').map((l) => ({ ...l, lamp: c.lamps.find((k) => k.part === l.part) })),
+      prevPos: c.flight.position.clone(), prevQuat: c.flight.quaternion.clone(), prevArrival: c.arrival, streak: null, carry: 0, fired: -Infinity, left: null,
+    });
+  }
+  function remove(d) {
+    cruisers.remove(d.ship);
+    drawn.delete(d.c.id);
+  }
+
+  /** Lamp `l` of `d` swung a step toward its missile, or home. */
+  function aim(d, l, state, dt) {
+    let yaw = l.mount.rest, pitch = 0.12;
+    if (l.lamp.shot) {
+      _way.copy(l.lamp.shot.pos).sub(l.part.flight.position).applyQuaternion(_q.copy(d.c.flight.quaternion).invert());
+      const up = l.mount.up[1];
+      yaw = Math.atan2(-_way.x * up, -_way.z);
+      pitch = Math.atan2(_way.y * up, Math.hypot(_way.x, _way.z));
+    }
+    const by = TURN * dt, off = yaw - state.yaw, round = off - 2 * Math.PI * Math.round(off / (2 * Math.PI));
+    state.yaw += THREE.MathUtils.clamp(round, -by, by);
+    state.pitch += THREE.MathUtils.clamp(pitch - state.pitch, -by, by);
+  }
+
+  /** Cruiser `d` as the sim has it. */
+  function stand(d, alpha, dt) {
+    const { c, ship } = d, { object, state } = ship, f = c.flight;
+    object.position.lerpVectors(d.prevPos, f.position, alpha);
+    object.quaternion.slerpQuaternions(d.prevQuat, f.quaternion, alpha);
+    const left = d.prevArrival + (c.arrival - d.prevArrival) * alpha, back = capitalSlide(left, c.plan.length);
+    if (back > 0) {
+      object.position.addScaledVector(_way.set(0, 0, 1).applyQuaternion(object.quaternion), back);
+      _at.copy(_way).multiplyScalar(c.plan.length / 2).add(object.position);
+      if (d.streak) d.carry = effects.arrivalStreak(d.streak, _at, STREAK, d.carry, left / CAPITAL_ARRIVAL);
+      (d.streak ??= new THREE.Vector3()).copy(_at);
+    } else if (d.streak) {
+      d.streak = null;
+      effects.arrivalFlash(object.position, FLASH);
+    }
+    for (const p of c.parts) if (!p.alive && (c.alive || c.vital.includes(p))) ship.hurt(p.of); // its small guns go down with it, whole
+    if (!c.alive) return;
+    d.guns.forEach(({ part }, i) => {
+      const [pivot] = part.pivots;
+      Object.assign(state.guns[i], { yaw: pivot.yaw, pitch: pivot.pitch, kick: recoil(sim.time - pivot.fired) });
+    });
+    d.lamps.forEach((l, i) => aim(d, l, state.lamps[i], dt));
+    const { volley } = c, shell = volley?.shells[0];
+    state.charge = shell?.state === 'laid' ? 1 - (shell.at - volley.t) / GREAT_GUN.charge : Math.max(0, state.charge - dt / COOL);
+    state.recoil = Math.max(0, 1 - (sim.time - d.fired) / RUN_BACK);
+    ship.pose();
+  }
+
+  /** The beams of this frame, seen from `eye`: thin on each missile a lamp has lit, bright on each just burned. */
+  function light(dt, eye) {
+    let n = 0;
+    const lay = (from, to, width, far, share) => {
+      if (n === MOST) return;
+      const length = _way.copy(to).sub(from).length();
+      if (length < 1e-3) return;
+      const wide = Math.max(width, far * Math.min(eye.distanceTo(from), eye.distanceTo(to)));
+      beams.setMatrixAt(n, _m.compose(_s.copy(from).add(to).multiplyScalar(0.5), _q.setFromUnitVectors(Z, _way.divideScalar(length)), _way.set(wide, wide, length)));
+      beams.setColorAt(n++, _c.copy(BEAM).multiplyScalar(share));
+    };
+    for (const { c, ship, lamps } of drawn.values()) {
+      if (!c.alive) continue;
+      for (const { lamp, mount } of lamps) {
+        if (!lamp.shot?.active) continue;
+        lay(_at.fromArray(mount.pos).applyQuaternion(ship.object.quaternion).add(ship.object.position), _to.copy(lamp.shot.pos), LIT_WIDTH, LIT_FAR, LIT_SHARE);
+      }
+    }
+    for (const b of burns) {
+      if (b.left <= 0) continue;
+      lay(b.from, b.to, BURN_WIDTH, BURN_FAR, b.left / BURN_LIFE);
+      b.left -= dt;
+    }
+    beams.count = n;
+    beams.visible = n > 0;
+    if (!n) return;
+    beams.instanceMatrix.needsUpdate = true;
+    beams.instanceColor.needsUpdate = true;
+  }
+
+  return {
+    get lit() { return beams.count; },
+    /** Its shapes made and each stood, a slice at a time: a generator, in steps as the view's own. */
+    *build() {
+      for (const c of sim.cruisers) {
+        yield* cruisers.prepare(c.design);
+        if (!drawn.has(c.id)) add(c);
+        yield;
+      }
+    },
+    beforeStep() {
+      for (const d of drawn.values()) {
+        d.prevPos.copy(d.c.flight.position);
+        d.prevQuat.copy(d.c.flight.quaternion);
+        d.prevArrival = d.c.arrival;
+      }
+    },
+    handle(ev) {
+      switch (ev.type) {
+        case 'lampBurn': {
+          const b = burns.reduce((a, o) => (o.left < a.left ? o : a));
+          b.from.copy(ev.from);
+          b.to.copy(ev.to);
+          b.left = BURN_LIFE;
+          effects.pop(ev.to, 5);
+          effects.sparks(ev.to, true);
+          break;
+        }
+        case 'shellAway': if (drawn.has(ev.id)) drawn.get(ev.id).fired = sim.time; break;
+        case 'shotSpoiled': effects.explosion(ev.pos, SPOIL); break;
+        case 'cruiserDown': drawn.get(ev.id)?.ship.breakUp(); break;
+        case 'cruiserOut': if (drawn.has(ev.id)) drawn.get(ev.id).left = 0; break;
+        default: break;
+      }
+    },
+    /** Before `cruisers.update`, each frame. */
+    sync(dt, alpha, eye) {
+      for (const c of sim.cruisers) if (!drawn.has(c.id)) add(c);
+      for (const d of drawn.values()) {
+        if (d.left === null) {
+          stand(d, alpha, dt);
+          continue;
+        }
+        const k = (d.left += dt) / LEAVE_TIME, { object, plan } = d.ship;
+        if (k >= 1) {
+          effects.warpFlash(object.position);
+          remove(d);
+          continue;
+        }
+        hullPoint(d.c, _at.set(0, 0, -4 * plan.length * k ** 3), object.position);
+        object.scale.set(1 - k, 1 - k, 1 + 2 * k).multiplyScalar(UNIT);
+      }
+      light(dt, eye);
+    },
+    dispose() {
+      root.remove(beams);
+      beams.geometry.dispose();
+      beams.dispose();
+      material.dispose();
+    },
+  };
+}

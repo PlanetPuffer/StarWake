@@ -3,11 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { BOMBARD, CRUISER_OF, CRUISER_PLANS, UNIT, VIGIL } from '../src/gen/cruiserplan.js';
+import { BOMBARD, CRUISER_OF, CRUISER_PLANS, DYING, UNIT, VIGIL } from '../src/gen/cruiserplan.js';
 import { DRAW_CRUISER } from '../src/gen/shipkit/cruisers.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
-import { DYING, createCruiser, createCruisers } from '../src/render/cruiser.js';
-import { createCruiserShow } from '../src/render/cruisershow.js';
+import { createCruiser } from '../src/render/cruiser.js';
 import { makeSolid, solidGap } from '../src/sim/solids.js';
 
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
@@ -128,22 +127,14 @@ test('the Bombard\'s barrel ends where the plan says its shot leaves, its chambe
   ship.dispose();
 });
 
-test('the debug key steps through both, whole, hurt and breaking up, and then none', () => {
-  const root = new THREE.Group(), cruisers = createCruisers(root, { explosion() {} }, new THREE.Vector3(0, 0, -5000)), show = createCruiserShow(cruisers);
-  const flight = { position: new THREE.Vector3(10, 20, 30), quaternion: new THREE.Quaternion() }, said = [];
-  for (let i = 0; i < 8; i++) {
-    said.push(show.next(flight));
-    show.update(0.1);
-    cruisers.update(0.1, i, 'high', flight.position);
-    const [ship] = cruisers.ships, wounds = ship?.u.uWound.value.filter((w) => w.w > 0).length;
-    if (said.at(-1) === 'NO CRUISER') assert.equal(ship, undefined);
-    else if (said.at(-1).endsWith('HURT')) assert.ok(wounds > 0 && wounds < ship.plan.parts.length, said.at(-1));
-    else if (said.at(-1).endsWith('UP')) {
-      for (let t = 0; t < DYING; t += 0.1) cruisers.update(0.1, i, 'high', flight.position);
-      assert.ok(ship.apart, said.at(-1));
-    } else assert.equal(wounds, 0, said.at(-1));
-  }
-  assert.deepEqual(said, ['VIGIL', 'VIGIL HURT', 'VIGIL BREAKING UP', 'BOMBARD', 'BOMBARD HURT', 'BOMBARD BREAKING UP', 'NO CRUISER', 'VIGIL']);
-  cruisers.dispose();
-  assert.equal(root.children.length, 0);
+test('its pieces drift apart and slow: a long battle later they still lie by where it broke', () => {
+  const ship = createCruiser('vigil');
+  ship.breakUp();
+  for (let t = 0; t < DYING + 0.2; t += 0.1) ship.update(0.1, EYE, () => {});
+  const far = () => { ship.object.updateMatrixWorld(true); return Math.max(...ship.fires.map((f) => f.mesh.position.length())); };
+  for (let t = 0; t < 30; t += 0.5) ship.update(0.5, EYE, () => {});
+  const early = far();
+  for (let t = 0; t < 450; t += 0.5) ship.update(0.5, EYE, () => {});
+  assert.ok(far() > early && far() < 330, `${far()} away`);
+  ship.dispose();
 });
