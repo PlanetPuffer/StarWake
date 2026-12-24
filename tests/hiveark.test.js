@@ -169,7 +169,7 @@ test('its finisher: the heart struck from in front of the maw breaks it up for t
   sim.skipWave();
   wait(sim, 0.2);
   const heart = sim.finisher.parts[0];
-  const from = hullPoint(cap, new Vector3(0, -30, -460), new Vector3()), to = heart.flight.position;
+  const from = hullPoint(cap, new Vector3(0, -30, BREATH.lips - 25), new Vector3()), to = heart.flight.position;
   sim.player.flight.position.copy(from);
   sim.projectiles.spawn({ pos: from.clone(), vel: to.clone().sub(from).setLength(400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
   const events = wait(sim, 0.5);

@@ -195,7 +195,7 @@ export function createCapitalFight(sim, root, effects, capitals = null) {
           for (const s of ev.sections) {
             const section = sim.capitalWrecks.find((w) => w.id === s.id);
             if (!section) continue;
-            const mesh = buildSectionMesh(s.solids, s.colors, sectionMaterial, quality, capitals?.layOf(ev.id));
+            const mesh = buildSectionMesh(s.solids, s.colors, sectionMaterial, quality, capitals?.layOf(ev.id), s.mid);
             mesh.userData.id = s.id;
             mesh.position.copy(s.position);
             mesh.quaternion.copy(s.quaternion);

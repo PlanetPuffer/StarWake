@@ -28,7 +28,7 @@ export const LAND_SPEED = 100;
 const CAPTURE_CONE = (70 * Math.PI) / 180; // a mouth crossed within this of straight in takes you in (a skim across it does not)
 const HEADING_CONE = (35 * Math.PI) / 180; // the HUD cues the bay whose mouth you are heading for within this
 /** The HUD cues a mouth of your side's capital within this, out in front of it. */
-const APPROACH_RANGE = 250;
+export const APPROACH_RANGE = 250;
 export const GLIDE_TIME = 2;   // seconds from the mouth to the deck
 const EASE_LEAST = 2;  // the glide's ease (see glideAlong) at the least, so it always comes to rest on the deck…
 const EASE_MOST = 12;  // …and at the most

@@ -65,7 +65,7 @@ No band moves. Every figure below is today's ship against the new one.
 | Places near it no spitter can hit | 14% | 25% |
 
 - **The spitters had to move once.** Set on the hulls' backs they landed twice the damage on a stock ship (507 against 250).
-  High on one flank and low on the other, turn about, as today, they do not (a half-upgraded ship takes a tenth more, a maxed one a tenth less). The build keeps the places in `ark.js`.
+  High on one flank and low on the other, turn about, as today, they do not (a half-upgraded ship takes a tenth more, a maxed one a tenth less). The build keeps these places (`gen/hiveplan.js`).
 - **The finisher's breath moves with the maw** (`BREATH.lips` from -435 to -335), so it starts at the mouth, not in empty space
   between the prows. The way in is as wide as today's (34 clear), with nothing in it: the prows stand 90 or more off the
   line. Ships line up from further out, so runs take a second or two longer. The heavy ones may need a second pass, as the Ironclad does today;
@@ -130,7 +130,7 @@ milliseconds than today in any scene, measured on a quiet machine.
 # 8. The build: one PR
 
 Full tier (it moves what a raid was tuned on). The improvements' looks (§5) are built by the Capital tab's own PR 4
-(`render/capitallook.js`), whose spec says to show them; the pieces are in `ark.js`, under `improved`.
+(`render/capitallook.js`), whose spec says to show them; the pieces are listed under Built.
 
 - `src/gen/hiveplan.js`: the solids, part places, maw, heart, bays, nozzles and colours (`plan.js` in the mockup has every field that
   changes). `src/sim/finisher.js`: the breath's place, read from the plan.
@@ -154,20 +154,15 @@ All bands stay as they are. Run before the PR: `raid`, `finisher`, `picks`, `gpu
 
 # 9. How the pictures were made
 
-`docs/mockups/ark-look/`: `ark.js` is the ship (its solids and places first, then what is drawn), `kit.js` and `fittings.js` what it is
-built from, `plan.js`, `parts.js` and `look.js` stand in for the game's modules in the mock build.
-`node docs/mockups/ark-look/build.mjs <out.html>` makes a whole game with it, `pictures.mjs` the picture, `fit.mjs` the drawn-against-solid figure.
-The raid, finisher and frame figures are from `tests/tools` (`raid`, `finisher`, `raidband`, `gpuframe`), run on a copy of the sim with `plan.js` in
-place of the plan. The blocked shots, blind places and held ships were counted by one-off scripts; the tests in §8 take their place.
+The design pictures (`docs/mockups/ark-look/*.jpg`) were made with a mock of the game's modules, deleted once the build
+carried it into them. The raid, finisher and frame figures here are the mock's; the build's own are under Built.
 
 A fresh reader, shown the final pictures without words, read "two old warships clamped round a giant armoured shellfish", the front
 with about 90% certainty, "stately and grim, not funny", and could tell old from grown. It found the side view crowded, the port
 prow's torn frames "stuck on", and glands and knots a little alike: the build should part those two further (the gland's claws taller,
 the knot flatter).
 
-# 10. Questions for the owner
+# 10. Settled with the owner
 
-1. **Should the three hulls be known ships?** They could be old hulls of the Compact, the Hegemony and the Starwake's own class. My
-   pick: **no names, only hints** (each its own tone and stripe), so the story can still say whose they were.
-2. **When it breaks up, should the middle piece live on a moment**, its seams flickering before they go dark? My pick: **yes, three
-   seconds**. It costs nothing and gives the end a last beat.
+1. **The three hulls have no names, only hints**: each its own tone and stripe, so the story can still say whose they were.
+2. **No flicker when it breaks up**: the middle goes dark with the rest.

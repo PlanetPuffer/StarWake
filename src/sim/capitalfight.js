@@ -156,7 +156,7 @@ function stepBreakup(cap, dt, { wrecks, rng, emit, newId }) {
   cap.alive = false;
   emit({
     type: 'capitalBreak', id: cap.id,
-    sections: sections.map((s) => ({ id: s.id, solids: s.solids, colors: s.colors, position: s.flight.position.clone(), quaternion: s.flight.quaternion.clone() })),
+    sections: sections.map((s) => ({ id: s.id, solids: s.solids, mid: s.mid, colors: s.colors, position: s.flight.position.clone(), quaternion: s.flight.quaternion.clone() })),
   });
   return true;
 }

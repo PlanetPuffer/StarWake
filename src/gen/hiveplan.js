@@ -1,94 +1,100 @@
-// The Hive-ark, the Bloom's capital ship (see docs/superpowers/specs/2026-12-07-hive-ark-design.md): an old human
-// capital, a long blunt hull with its bridge tower, two-thirds buried in the Bloom's flesh. The same fields as the
-// other capitals' plans (see capitalplan.js MERIDIAN): solids it is drawn from and collides as (the flesh drawn
-// lumpy over its cylinders, see render/hiveark.js), and part mounts for what breaks: spitters (its point defence),
-// sacs (its bays, each a pair that bursts together), veil glands (its sections' shields), nerve knots (their fire
-// control) and propulsion bladders (its engines). Its maw, at the bow, is where its hurt skimmers go to mend.
+// The Hive-ark, the Bloom's capital ship (see docs/superpowers/specs/2026-12-23-ark-look-design.md): three old warships
+// of three wars, bound into one by the hull that would not stop mending itself. The same fields as the other capitals'
+// plans (see capitalplan.js MERIDIAN): solids it collides as, each naming the hull it belongs to (`piece`: what it comes
+// apart into, see sim/capitalbreak.js), and part mounts for what breaks: spitters (its point defence), sacs (its bays,
+// each a pair that bursts together), veil glands (its sections' shields), nerve knots (their fire control) and
+// propulsion bladders (its engines). Its maw, deep between the prows, is where its hurt skimmers go to mend. It is drawn
+// on the same hulls (see hivehull.js and render/hiveship.js).
+import { Quaternion, Vector3 } from 'three';
 import { ROLE_RADIUS } from './shipplan.js';
+import { HULLS, MAW_Z, MOUTH_Y, NOZZLES } from './hivehull.js';
 
-const LENGTH = 900;
-/** Its sacs stand out of its flanks here (the lobes' outer face), at this height. */
-export const SAC_X = 167, SAC_Y = -30;
+const LENGTH = 880;
+/** Each sac's place (the ship's flank there is its bay's back), and the way its mouth opens: ±x. */
+export const SACS = Object.freeze([[172, -68, -230], [169, -64, -70], [169, -64, 70], [170, -65, 230]].flatMap(([x, y, z]) => [1, -1].map((s) => Object.freeze({ pos: Object.freeze([s * x, y, z]), side: s }))));
 /** A sac's slot: its half-size, and its middle this far out from where the sac stands. */
 const SLOT = 18;
-/** The sac pairs' places along the ship: one fore, two midship, one aft. */
-const SAC_Z = Object.freeze([-230, -70, 70, 230]);
 const SECTION_Z = Object.freeze([-230, 0, 230]);
 const PD_CONE = Math.sin(15 * (Math.PI / 180));
+/** An engine mouth's radius. */
+export const NOZZLE_RADIUS = 27;
 
-/** The maw: a ring of lips round a throat at the bow, and the slot inside it that a skimmer mends in. */
-export const MAW = Object.freeze({ center: Object.freeze([0, -30, -395]), half: Object.freeze([28, 28, 25]), open: Object.freeze([0, 0, -1]) });
+/** The maw: the slot, inside the ring of an old hangar's mouth, that a skimmer mends in. */
+export const MAW = Object.freeze({ center: Object.freeze([0, MOUTH_Y, MAW_Z + 10]), half: Object.freeze([28, 28, 25]), open: Object.freeze([0, 0, -1]) });
 /** Where its heart shows down the throat, for its finisher (see sim/finisher.js). */
-export const HEART = Object.freeze([0, -30, -366]);
-
-/** The flesh: cylinders along the ship, each its middle's height, radius and ends. */
-// `ends`: the share of its radius each end (fore, aft) is drawn in to: less where it shows, near whole where another
-// takes over, so that what you see stays what you hit.
-const FLESH = Object.freeze([
-  { x: 0, y: -30, from: -360, to: -140, radius: 105, ends: [0.7, 0.9] },
-  { x: 0, y: -40, from: -150, to: 150, radius: 125, ends: [0.9, 0.9] },
-  { x: 0, y: -28, from: 135, to: 345, radius: 108, ends: [0.9, 0.9] },
-  { x: 0, y: -10, from: 330, to: 412, radius: 70, ends: [0.9, 0.7] },
-  { x: 105, y: SAC_Y, from: -260, to: 260, radius: 62, ends: [0.7, 0.7] },
-  { x: -105, y: SAC_Y, from: -260, to: 260, radius: 62, ends: [0.7, 0.7] },
-]);
+export const HEART = Object.freeze([0, MOUTH_Y, MAW_Z + 39]);
+/** The maw's breath leaves from here (see sim/finisher.js). */
+export const BREATH_FROM = MAW_Z - 30;
 
 const sectionOf = (z) => (z < -135 ? 0 : z > 135 ? 2 : 1);
+const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+/** A place on hull `name` at `z`, `u` round it, `off` out, and its way out. */
+const on = (name, z, u, off = 0) => ({ pos: HULLS[name].point(z, u, off).map((v) => Math.round(v * 10) / 10), normal: unit(HULLS[name].normal(z, u).toArray()) });
 
-/** A point on the flesh at `z` along the ship, `angle` radians round it from starboard toward the top, and its way out. */
-function onFlesh(z, angle) {
-  const c = FLESH.find((f) => f.x === 0 && z >= f.from && z <= f.to);
-  const normal = [Math.cos(angle), Math.sin(angle), 0];
-  return { pos: [c.x + normal[0] * c.radius, c.y + normal[1] * c.radius, z], normal };
-}
+/** Its twelve spitters, two a place: high on one flank and low on the other, turn and turn about. */
+const MOUNTS = [-300, -175, -55, 55, 175, 300]
+  .flatMap((z, i) => (i % 2 ? [on('over', z, 0.885, 5), on('starboard', z, 0.375)] : [on('over', z, 0.115, 5), on('port', Math.max(z, -250), 0.625)]))
+  .map(({ pos, normal }, i) => ({ name: `pd-${i + 1}`, kind: 'pd', pos, up: normal, aim: [0, 0, -1], size: ROLE_RADIUS.pdturret[1] }));
+/** Two veil glands a section: fore and aft on the upper hull, two on the waist. */
+const GLANDS = [on('over', -230, 0.2, 4), on('over', -230, 0.8, 4), on('core', 0, 0.14, 8), on('core', 0, 0.86, 8), on('over', 230, 0.2, 4), on('over', 230, 0.8, 4)]
+  .map((at, i) => ({ kind: 'emitter', shields: Math.floor(i / 2), ...at }));
+/** A nerve knot a section: on the upper hull's back fore and aft, under the waist midship. */
+const KNOTS = [on('over', -230, 0, 2), on('core', 0, 0.5, 12), on('over', 270, 0, 2)].map((at, section) => ({ kind: 'firenode', section, ...at }));
 
-/** Its twelve spitters, two a place: up one flank and down the other, turn and turn about. */
-function spitterMounts() {
-  const high = (60 * Math.PI) / 180, low = (-45 * Math.PI) / 180;
-  const at = [-300, -175, -55, 55, 175, 300].flatMap((z, k) => {
-    const [a, b] = k % 2 ? [Math.PI - high, low] : [high, Math.PI - low];
-    return [onFlesh(z, a), onFlesh(z, b)];
-  });
-  return at.map(({ pos, normal }, i) => ({ name: `pd-${i + 1}`, kind: 'pd', pos, up: normal, aim: [0, 0, -1], size: ROLE_RADIUS.pdturret[1] }));
-}
+const partMounts = () => [
+  ...MOUNTS.map((m) => ({ kind: 'pdturret', mount: m.name, pos: m.pos, normal: m.up, section: sectionOf(m.pos[2]), cone: PD_CONE })),
+  ...SACS.map(({ pos, side }, bay) => ({ kind: 'bay', bay, pos: [...pos], normal: [side, 0, 0], section: sectionOf(pos[2]), twin: `sacs ${Math.floor(bay / 2)}` })),
+  ...NOZZLES.map((pos) => ({ kind: 'engine', pos: [...pos], normal: [0, 0, 1] })),
+  ...GLANDS,
+  ...KNOTS,
+].map((m) => ({ ...m, variant: 'hiveark' }));
 
-const BAYS = SAC_Z.flatMap((z) => [1, -1].map((s) => ({ center: [s * (SAC_X + SLOT), SAC_Y, z], half: [SLOT, SLOT, SLOT], open: [s, 0, 0] })));
-const MOUNTS = spitterMounts();
+const box = (piece, center, half, turn = null) => ({ type: 'box', part: 'ark', piece, center, half, turn });
+const tube = (piece, center, radius, half) => ({ type: 'cylinder', part: 'ark', piece, center, radius, half, turn: null });
+const ring = (piece, center, inner, outer, half) => ({ type: 'ring', part: 'arklips', piece, center, inner, outer, half, turn: null });
 
-/** Two veil glands a section, high on each flank. */
-const GLANDS = SECTION_Z.flatMap((z, shields) => [Math.PI / 4, (3 * Math.PI) / 4].map((angle) => ({ kind: 'emitter', shields, ...onFlesh(z, angle) })));
-/** A nerve knot a section: on the old hull's back fore and aft, under its belly midship. */
-const KNOTS = [
-  { section: 0, pos: [0, 88, -230], normal: [0, 1, 0] },
-  { section: 1, pos: [0, -165, 0], normal: [0, -1, 0] },
-  { section: 2, pos: [0, 88, 290], normal: [0, 1, 0] },
-].map((n) => ({ kind: 'firenode', ...n }));
-const BLADDERS = [-45, 0, 45].map((x) => ({ kind: 'engine', pos: [x, -10, 412], normal: [0, 0, 1] }));
+/**
+ * Boxes that fill old hull `name` between the stations `zs`: its corners are cut, so two a length, the one wide and the
+ * other tall (one where it is short).
+ */
+const boxes = (name, zs, proud = 3) => zs.slice(1).flatMap((b, i) => {
+  const a = zs[i], z = (a + b) / 2, s = HULLS[name].at(z), of = (w, t, k) => box(name, [s.x, s.y + (t - k) / 2, z], [w, (t + k) / 2, (b - a) / 2]);
+  return b - a < 60 ? [of(s.w * 0.92 + proud, s.t * 0.9 + proud, s.b * 0.9 + proud)] : [of(s.w + proud, s.t * 0.62, s.b * 0.62), of(s.w * 0.9, s.t + proud, s.b + proud)];
+});
+/** Drums that fill the growth between the stations `zs`. */
+const drums = (zs, fit) => zs.slice(1).map((b, i) => {
+  const a = zs[i], s = HULLS.core.at((a + b) / 2);
+  return tube('core', [s.x, s.y + (s.t - s.b) / 2, (a + b) / 2], ((s.w * 2 + s.t + s.b) / 4) * fit, (b - a) / 2);
+});
+/** A flat box `out` from the mouth's axis at the `i`th of six places round it, its middle at `z`. */
+const plate = (i, out, z, half) => {
+  const a = Math.PI / 2 + ((i + 0.5) / 6) * Math.PI * 2;
+  return box('core', [Math.cos(a) * out, MOUTH_Y + Math.sin(a) * out, z], half, new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), a));
+};
+/** The three long prow plates round the mouth, from its housing forward, and the short jaw plates between them. */
+const plates = () => [...[0, 2, 4].map((i) => plate(i, 93, MAW_Z - 16, [6, 22, 50])), ...[1, 3, 5].map((i) => plate(i, 93, MAW_Z + 5, [6, 24, 34]))];
 
-function partMounts() {
-  return [
-    ...MOUNTS.map((m) => ({ kind: 'pdturret', mount: m.name, pos: m.pos, normal: m.up, section: sectionOf(m.pos[2]), cone: PD_CONE })),
-    ...BAYS.map((b, bay) => ({ kind: 'bay', bay, pos: [b.open[0] * SAC_X, SAC_Y, b.center[2]], normal: b.open, section: sectionOf(b.center[2]), twin: `sacs ${b.center[2]}` })),
-    ...BLADDERS,
-    ...GLANDS,
-    ...KNOTS,
-  ].map((m) => ({ ...m, variant: 'hiveark' }));
-}
-
-const box = (part, center, half) => ({ type: 'box', part, center, half, turn: null });
-const tube = (part, center, radius, half) => ({ type: 'cylinder', part, center, radius, half, turn: null });
-
-function solids() {
-  return [
-    box('oldhull', [0, 40, 20], [48, 48, 380]),
-    box('bridge', [0, 118, 170], [18, 30, 28]),
-    ...FLESH.map((f) => ({ ...tube('flesh', [f.x, f.y, (f.from + f.to) / 2], f.radius, (f.to - f.from) / 2), ends: f.ends })),
-    { type: 'ring', part: 'lips', center: [0, -30, -405], inner: 40, outer: 80, half: 20, turn: null },
-  ];
-}
+/** Each sac's cage, over and under its slot. */
+const lids = () => SACS.flatMap(({ pos: [x, y, z], side }) => {
+  const piece = side > 0 ? 'starboard' : 'port';
+  return [box(piece, [x + side * 6, y + 28, z], [11, 3, 34]), box(piece, [x + side * 3, y - 27, z - 2], [9, 3, 26])];
+});
+const solids = () => [
+  ...boxes('over', [-392, -346, -240, -60, 180, 388]),
+  ...boxes('starboard', [-424, -385, -330, -240, -60, 180, 392]),
+  ...boxes('port', [-390, -330, -240, -60, 180, 392]),
+  ...drums([-257, -205, -130, -100, -75, -48, -15, 40, 120, 160, 190, 220, 250, 300, 350], 1.03),
+  ...NOZZLES.map(([x, y, z], i) => tube(['port', 'over', 'starboard'][i], [x, y, z - 30], 43, 30)),
+  ...lids(),
+  box('over', [0, 166, 122], [16, 28, 26]), // the old bridge
+  ...plates(),
+  ring('core', [0, MOUTH_Y, MAW_Z], 40, 82, 20),
+  // Its throat's wall, from the lips back to the waist: with it open, ships slip in behind the lips and are held there.
+  ring('core', [0, MOUTH_Y, MAW_Z + 34], 40, 66, 15),
+];
 
 const freeze = (o) => {
-  if (o && typeof o === 'object') {
+  if (o && typeof o === 'object' && !o.isQuaternion) {
     Object.values(o).forEach(freeze);
     Object.freeze(o);
   }
@@ -103,24 +109,23 @@ const freeze = (o) => {
 export const HIVE = freeze({
   design: 'hiveark', side: 'bloom', name: 'Hive-ark', length: LENGTH, living: true,
   solids: solids(),
-  bays: BAYS,
+  bays: SACS.map(({ pos: [x, y, z], side }) => ({ center: [x + side * SLOT, y, z], half: [SLOT, SLOT, SLOT], open: [side, 0, 0] })),
   maw: { center: [...MAW.center], half: [...MAW.half], open: [...MAW.open] },
   doors: [],
   rings: [],
-  engines: [],
+  engines: NOZZLES.map(([x, y, z]) => ({ pos: [x, y, z - 3], radius: NOZZLE_RADIUS })),
   mounts: MOUNTS,
   partMounts: partMounts(),
   sections: [['FORE BROOD', SECTION_Z[0]], ['MIDSHIP', SECTION_Z[1]], ['AFT BROOD', SECTION_Z[2]]].map(([name, z]) => ({ name, z })),
   veil: { radius: 208, spans: [[-395, -141], [-138, 138], [141, 415]] },
   fireEvery: { pdturret: 1.15 },
-  guns: [[49, 70, -300], [49, 70, -200], [49, 70, 250], [49, 70, 330]],
-  core: [0, -30, 0],
+  guns: [[45, 120, -200], [48, 104, -60], [46, 100, 180], [42, 108, 320]], // on the upper hull's flanks
+  core: [0, MOUTH_Y, 0],
   colors: {
-    hull: 0x928e82, stripe: 0x80463c, engine: 0x58c8a0, bay: 0x1c1424, bayGlow: 0x1c3a30, trim: 0x5c5850,
+    hull: 0x8b887f, stripe: 0x7c4038, engine: 0x2f6b59, bay: 0x1c1424, bayGlow: 0x1c3a30, trim: 0x5c5850,
     gun: 0x8a7c6a, panel: 0x3a3830, window: 0xc8c0a0, port: 0xff4636, starboard: 0x3cff78, marker: 0x58c8a0,
-    flesh: 0xa8899a, fleshDeep: 0x4a3044, moss: 0x748064, raw: 0x9c5650, lip: 0xa85a66, throat: 0x2e1018, blister: 0x9c8478,
-    socket: 0x5c3444, horn: 0xa8967c, bone: 0xd2c29c, root: 0x6a4a34, inside: 0x1c1618, vein: 0x2c9c86,
+    breath: 0x2c9c86,
   },
-  fill: 0.34,
-  partColors: { body: 0xe0b8a0, accent: 0x86303c, horn: 0xe8d8ac, dark: 0x1e1018, glow: 0x50d0a0, rim: 0x6a9c8c }, // pale skin, raw red and ivory: what you shoot stands out of the violet
+  fill: 0.42,
+  partColors: { body: 0xcbbfb0, accent: 0x6b4048, horn: 0xe8dcc2, dark: 0x1a1720, glow: 0x5fe0b0, rim: 0x6a9c8c }, // pale, dull red and ivory: what you shoot stands out of the grey
 });

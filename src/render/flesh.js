@@ -1,7 +1,7 @@
 // The Bloom's flesh, shared by what is grown of it (the Hive-ark, see hiveark.js, and the creatures, see creature.js):
 // its folds' noise and cells, and the fine grain of its skin in the shader. Show only.
 import * as THREE from 'three';
-import { hash } from './hivewreck.js';
+import { hash } from './hivekit.js';
 
 /** Smooth noise on a lattice of `hash`, wrapping in `a` every `wrap`. */
 export function noise(a, b, wrap) {

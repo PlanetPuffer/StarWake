@@ -1,7 +1,7 @@
 // The Hive-ark's paint, and the places its working parts stand in. A part itself is small (a
 // sac 13 across its middle, a gland 8): these are what makes each a place on a ship, told from the others at 350 off.
 import * as THREE from 'three';
-import { beam, blend, box, cable, collar, drum, grid, hash, mix, painted, shade } from './kit.js';
+import { beam, blend, box, cable, collar, drum, grid, hash, mix, painted, shade } from './hivekit.js';
 
 export const PAINT = {
   hull: 0x8b887f, hullDark: 0x56544f, band: 0x7c4038, frame: 0x6d6860, inside: 0x15131a, gun: 0x4d4b4e,
@@ -21,7 +21,7 @@ export const GROWN = { root: PAINT.root, lip: PAINT.lip };
 /** A light of the hull's own, at `share` of its colour (the lights' material burns it up again). */
 export const lit = (share, color = PAINT.light) => new THREE.Color(color).multiplyScalar(share);
 
-/** The ship as it is put together: `old` (the warships'), `grown`, `lights`; each piece added is of the hull `piece` names. */
+/** The ship as it is put together: `old` (the warships'), `grown`, `lights`; each thing added is of the hull `piece` names. */
 export function kit() {
   const by = { old: [], grown: [], lights: [] };
   const k = { by, piece: null, add: (key, ...pieces) => { for (const g of pieces.flat(3)) { g.userData.piece = k.piece; by[key].push(g); } } };
@@ -58,7 +58,7 @@ export function mount({ add }, pos, up) {
   }
 }
 
-/** A veil gland's seat: a collar and four tall vanes standing round it, their inner edges lit. */
+/** A veil gland's seat: a collar and four tall claws standing round it, their inner edges lit. */
 export function veilSeat({ add }, pos, up) {
   const r = 8;
   const n = V(up).normalize(), a = new THREE.Vector3(0, 0, 1), b = new THREE.Vector3().crossVectors(n, a).normalize();
@@ -66,17 +66,17 @@ export function veilSeat({ add }, pos, up) {
   for (let k = 0; k < 4; k++) {
     const t = Math.PI / 4 + (k * Math.PI) / 2, w = a.clone().multiplyScalar(Math.cos(t)).addScaledVector(b, Math.sin(t)), side = a.clone().multiplyScalar(-Math.sin(t)).addScaledVector(b, Math.cos(t));
     const p = (d, h) => V(pos).addScaledVector(w, d).addScaledVector(n, h).toArray();
-    add('grown', beam([p(r * 1.9, -4), p(r * 2.5, r), p(r * 2.3, r * 2.7), p(r * 1.4, r * 4.3)], (q) => 9 * (1 - 0.72 * q), 5, PAINT.boneDark, PAINT.bone, { side: side.toArray(), n: 6 }));
-    add('lights', cable([p(r * 2.05, r * 0.6), p(r * 1.95, r * 1.9), p(r * 1.4, r * 3.6)], 1.3, 0.8, lit(0.55), 5, 3));
+    add('grown', beam([p(r * 1.9, -4), p(r * 2.5, r * 1.3), p(r * 2.3, r * 3.4), p(r * 1.3, r * 5.4)], (q) => 9 * (1 - 0.72 * q), 5, PAINT.boneDark, PAINT.bone, { side: side.toArray(), n: 6 }));
+    add('lights', cable([p(r * 2.05, r * 0.8), p(r * 1.95, r * 2.4), p(r * 1.35, r * 4.5)], 1.3, 0.8, lit(0.55), 5, 3));
   }
 }
 
-/** A nerve knot's seat: a drum-walled pit, cables running out of it all round. */
+/** A nerve knot's seat: a low six-sided rim, cables running out of it all round. */
 export function knotSeat({ add }, pos, up) {
   const r = 12;
   const n = V(up).normalize();
-  add('old', collar(V(pos).addScaledVector(n, -4).toArray(), up, r * 1.2, r * 1.75, 9, PAINT.hull, 6));
-  add('lights', painted(new THREE.TorusGeometry(r * 1.32, 0.7, 4, 6).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n)).translate(...V(pos).addScaledVector(n, 5.4).toArray()), lit(0.5)));
+  add('old', collar(V(pos).addScaledVector(n, -3).toArray(), up, r * 1.2, r * 1.8, 5, PAINT.hull, 6));
+  add('lights', painted(new THREE.TorusGeometry(r * 1.32, 0.7, 4, 6).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n)).translate(...V(pos).addScaledVector(n, 2.4).toArray()), lit(0.5)));
   // Its nerves: cables that leave it all round and go in under the plates.
   const a = new THREE.Vector3(0, 0, 1).addScaledVector(n, -n.z).normalize(), b = new THREE.Vector3().crossVectors(n, a);
   for (let k = 0; k < 7; k++) {
@@ -98,7 +98,7 @@ export function nozzle({ add }, [x, y, z], r, long = 46) {
   }
 }
 
-/** The maw: the ring it collides as (inner 40, outer 82, 40 long): the old hangar's mouth, three jaw plates in it, a three-bladed iris before the light in its throat, and six prow plates grown past it, each `claw(angle, i)` long. */
+/** The maw: the ring it collides as (inner 40, outer 82, 40 long): the old hangar's mouth, three jaw plates in it, its lit throat (its iris is hiveark.js's, which opens), and six prow plates grown past it, each `claw(angle, i)` long. */
 export function maw({ add }, z, claw) {
   const y = -30, claws = 6, turn = Math.PI / 6, lobes = 3, at = (a, r, dz) => [Math.cos(a) * r, y + Math.sin(a) * r, z + dz];
   const ring = (r0, z0, r1, z1, c, sides = 36, outside = false) => {
@@ -115,15 +115,6 @@ export function maw({ add }, z, claw) {
   for (const s of steps) ring(...s);
   for (const [r, dz, k] of [[46.6, 18, 0.26], [40.6, 30, 0.4]]) add('lights', painted(new THREE.TorusGeometry(r, 0.7, 4, 36).translate(0, y, z + dz), lit(k)));
   add('lights', painted(new THREE.RingGeometry(20, 33, 32).rotateY(Math.PI).translate(0, y, z + 34), lit(0.12)), painted(new THREE.CircleGeometry(20, 24).rotateY(Math.PI).translate(0, y, z + 40), lit(0.2)), painted(new THREE.CircleGeometry(6, 16).rotateY(Math.PI).translate(0, y, z + 38), lit(0.6)));
-  // The iris before its light: three blades that leave a wedge. The mock keeps it shut; in the game it opens (see the spec).
-  for (let k = 0; k < 3; k++) {
-    const a = turn + (k / 3) * Math.PI * 2, T = [Math.cos(a) * 9, Math.sin(a) * 9], w = [Math.sin(a), -Math.cos(a)];
-    const rows = Array.from({ length: 9 }, (_, i) => {
-      const t = i / 8, long = mix(-45, 45, t), dz = 20 + 8 * t + (i ? 0 : 1), p = [T[0] + w[0] * long, y + T[1] + w[1] * long, z + dz], q = at(a + mix(1.42, -1.42, t), 47, 31);
-      return [p, [mix(p[0], q[0], 0.1), mix(p[1], q[1], 0.1), p[2] - 0.6], q];
-    });
-    add('grown', grid(rows, (i, j) => (j === 0 ? shade(PAINT.lip, 0.9) : shade(PAINT.plate, 0.8 - 0.3 * j)), true, 0.3), grid(rows, () => shade(PAINT.root, 0.5), false, 0.3));
-  }
   ring(83, -18, 78, 46, shade(PAINT.hull, 0.7), 24, true); // its housing
   // The old hangar's ring it grew in, and the jaw plates hinged on it.
   for (const [r, dz, c] of [[81, -14, PAINT.hullDark], [82, 4, PAINT.frame], [80, 20, PAINT.hullDark]]) add('old', collar([0, y, z + dz], [0, 0, -1], r - 13, r - 2, 7, c, 24));
