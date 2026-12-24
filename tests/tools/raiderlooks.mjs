@@ -1,5 +1,5 @@
-// The common enemy fighters as the game draws them, this checkout's beside another's, headless on the GPU in the game's
-// own light: for a change to gen/shipkit/raiders.js, their paint (gen/sidepaints.js) or how they are lit
+// The enemy fighters, common and odd, as the game draws them, this checkout's beside another's, headless on the GPU in the game's
+// own light: for a change to gen/shipkit/raiders.js or oddraiders.js, their paint (gen/sidepaints.js) or how they are lit
 // (render/raiderlook.js).
 //
 //   node tests/tools/raiderlooks.mjs <out folder> [--before <checkout, or origin's branch or commit>] [--roles dart,gunboat]
@@ -7,7 +7,7 @@
 //
 // A picture a role, `<role>.jpg`: a row for each side that builds it, close by, then `--away` off (the game's own 70
 // degrees and pixels, enlarged three times) against black space and against a bright sky; `--before`'s on the left.
-// `--squad`: instead, all of them at once that far off, a picture a side and background. `--act`: their tells at that height.
+// `--squad`: instead, the first seven that every side builds at once that far off, a picture a side and background. `--act`: their tells at that height.
 //
 // CHROME names the browser when it is not in the usual place.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -17,7 +17,8 @@ import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { checkout } from './checkout.mjs';
 
-const ROLES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'gunboat', 'dropship'];
+const BUILDERS = { aegis: ['compact'], tether: ['hegemony'], reaver: ['rogue'], tender: ['rogue'] }; // any other: all three
+const ROLES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'gunboat', 'dropship', 'shielder', 'pulsedrone', 'scavenger', 'buzzsaw', 'courier', ...Object.keys(BUILDERS)];
 const NAMES = { compact: 'Compact', hegemony: 'Hegemony', rogue: 'Rogue' };
 const o = { out: null, before: null, roles: ROLES, away: 250, act: 0, squad: false };
 for (let argv = process.argv.slice(2); argv.length;) {
@@ -37,7 +38,11 @@ const PAGE = `
 import * as THREE from 'three';
 import { createRng } from './src/core/rng.js';
 import { planShip } from './src/gen/shipplan.js';
-import { planSideShip } from './src/gen/sidekits.js';
+import { SIDE_ROLES, planSideShip } from './src/gen/sidekits.js';
+import { pickPalette } from './src/gen/palettes.js';
+import { ownSide } from './src/sim/sides.js';
+import { SEAT, createMount } from './src/sim/boss.js';
+import { bossParts } from './src/sim/bossparts.js';
 import { pickSidePalette } from './src/gen/sidepaints.js';
 import { buildShipMesh } from './src/render/ships.js';
 import { createBackdrop } from './src/render/backdrop.js';
@@ -54,24 +59,38 @@ window.draw = ({ ships, away, act, bright, w, h }) => {
   const close = !away, stage = new THREE.Group();
   let radius = 1;
   for (const { role, side, at = [0, 0, 0], turn = [0, 0, 0] } of ships) {
-    const plan = role === 'dropship' ? planShip(createRng(2), role) : planSideShip(createRng(2), role, side), mesh = buildShipMesh(plan, pickSidePalette(createRng(3), side, role), { builder: side, far: false });
-    const near = mesh.userData.kit && away && plan.radius * 1080 / (away * Math.tan(35 * Math.PI / 180)) < 80;
+    const host = new THREE.Group(), sided = SIDE_ROLES.has(role) || ownSide(role) !== null;
+    const plan = sided ? planSideShip(createRng(2), role, side) : planShip(createRng(2), role), palette = sided || role === 'dropship' ? pickSidePalette(createRng(3), side, role) : pickPalette(createRng(3), 'raider', role);
     radius = plan.radius;
-    mesh.position.set(...at);
-    mesh.rotation.set(...turn, 'YXZ');
-    stage.add(mesh);
-    mesh.updateMatrixWorld(true);
-    let ship = mesh;
-    if (near) { // as the game would draw it that far off: its far version
-      const far = buildShipMesh(plan, pickSidePalette(createRng(3), side, role), { builder: side, far: true });
-      stage.remove(mesh); stage.add(far);
-      far.position.copy(mesh.position); far.rotation.copy(mesh.rotation); far.updateMatrixWorld(true);
-      for (let i = 0; i < 2000 && far.userData.version !== 'far'; i++) { window.slices?.(); far.userData.lod(seen, 1080); }
-      ship = far;
+    host.position.set(...at);
+    host.rotation.set(...turn, 'YXZ');
+    stage.add(host);
+    /** A ship of \`plan\` on the host, as the game would draw it that far off, its tell at \`act\`. */
+    const add = (plan) => {
+      let ship = buildShipMesh(plan, palette, { builder: side, far: false });
+      if (ship.userData.kit && away && plan.radius * 1080 / (away * Math.tan(35 * Math.PI / 180)) < 80) {
+        ship = buildShipMesh(plan, palette, { builder: side, far: true });
+        for (let i = 0; i < 2000 && ship.userData.version !== 'far'; i++) { window.slices?.(); ship.position.set(0, 0, -away); ship.updateMatrixWorld(true); ship.userData.lod(seen, 1080); }
+        ship.position.set(0, 0, 0);
+      }
+      host.add(ship);
+      return ship;
+    };
+    const body = add(plan), carried = plan.mounts ? bossParts(plan, 1) : (plan.slots ?? []).filter((_, i) => i % 3 === 0).map((mount, i) => ({ role: 'scrap', plan: planShip(createRng(i), 'scrap', mount.size * plan.radius), mount })); // a Reaver with two of its plates on
+    const all = [body, ...carried.map(({ role, plan, mount }) => {
+      const part = add(plan), on = createMount(null, mount);
+      part.position.copy(on.offset).addScaledVector(on.normal, plan.radius * SEAT[role]);
+      part.quaternion.copy(on.rest);
+      if (part.userData.raider && on.offset.x < 0) part.scale.x = -1;
+      return part;
+    })];
+    host.updateMatrixWorld(true);
+    for (const ship of all) {
+      for (let i = 0; i < 90; i++) ship.userData.fly?.(1 / 30, { speed: 0.7, act });
+      ship.userData.setHeat?.(0.45 + act);
+      ship.userData.lod?.(seen, 1080);
+      ship.userData.setEngines?.(away ? 1.8 : 1.4);
     }
-    for (let i = 0; i < 90; i++) ship.userData.fly?.(1 / 30, { speed: 0.7, act });
-    ship.userData.lod?.(seen, 1080);
-    ship.userData.setEngines?.(away ? 1.8 : 1.4);
   }
   scene.add(stage);
   scene.background = new THREE.Color(bright ? 0x7f97a8 : 0x000000);
@@ -139,12 +158,12 @@ try {
     console.log(`wrote ${join(o.out, file)}`);
   }
   if (o.squad) {
-    const small = o.roles.filter((r) => r !== 'dropship');
+    const small = o.roles.filter((r) => r !== 'dropship' && !BUILDERS[r]).slice(0, 7);
     for (const side of Object.keys(NAMES)) for (const bright of [false, true]) {
       const ships = small.map((role, i) => ({ role, side, at: [...[[-0.08, 0.07], [0, 0.07], [0.08, 0.07], [-0.055, 0], [0.055, 0], [-0.055, -0.075], [0.055, -0.075]][i].map((v) => v * o.away), -o.away], turn: [[0.1, -0.35, 0.2, 0.15, -0.2, 0.25, -0.15][i], [2.6, -2.3, 2.9, 1.2, 2.3, -2.4, -0.8][i], [0.2, -0.3, 0.1, 0.15, -0.2, 0.25, 0.1][i]] }));
       await sheet(`squad-${side}-${bright ? 'bright' : 'dark'}.jpg`, [{ h: 560, label: NAMES[side], ships, away: o.away, bright }]);
     }
-  } else for (const role of o.roles) await sheet(`${role}.jpg`, Object.keys(NAMES).flatMap((side) => {
+  } else for (const role of o.roles) await sheet(`${role}.jpg`, (BUILDERS[role] ?? Object.keys(NAMES)).flatMap((side) => {
     const off = { ships: [{ role, side, at: [0, 0, -o.away], turn: [0.25, 2.5, 0.2] }], away: o.away, h: 200 };
     return [{ h: 400, label: NAMES[side], ships: [{ role, side }] }, { label: `${o.away} off`, ...off }, { label: `${o.away} off`, bright: true, ...off }];
   }));

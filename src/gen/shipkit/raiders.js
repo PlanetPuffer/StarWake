@@ -1,9 +1,10 @@
-// The common fighters the raiders fly (docs/superpowers/specs/2026-12-23-enemy-looks-design.md), drawn with the ships' kit
-// (kit.js): each role as each of its three builders makes it, at the middle of its ROLE_RADIUS. A role is told by its
+// The ships the raiders fly (docs/superpowers/specs/2026-12-23-enemy-looks-design.md), drawn with the ships' kit
+// (kit.js): the common fighters here, the odd ones in oddraiders.js, each role as each of its three builders makes it, at the middle of its ROLE_RADIUS. A role is told by its
 // outline; a builder by how it is put together: the Compact turns and tapers (round bells, blades, hoops), the Hegemony
 // cuts slabs (square bells, lapped armour, forks), a rogue bolts what it found to a frame (girders, one of each, nothing
 // matching left to right). `state.act` is how near it is to attacking, 0 to 1 (its tell: render/raidertells.js). A part
 // with a `name` can come off.
+import { ODD, ODD_PARTS } from './oddraiders.js';
 import { accentBand, ball, bounty, engine, hoop, mine, spar, truss, turret, wanted } from './raiderparts.js';
 
 // ---------- the dart: a small arrowhead ----------
@@ -356,9 +357,9 @@ function frigate(k, side) {
 // ---------- the gunboat: a slab with turrets on it ----------
 // Two turrets on its deck and one under it, each a gun of its own; an engine stands out on either side, to be shot off.
 // The sim's plan sets the deck's two in line or side by side, by its look, for any builder, so each builder's is drawn both
-// ways (`abreast`: side by side), its turrets where the plan has its pivots (MOUNTS).
+// ways (`alt`: side by side), its turrets where the plan has its pivots (MOUNTS).
 
-function gunboat(k, side, { abreast = false } = {}) {
+function gunboat(k, side, { alt: abreast }) {
   const mounts = MOUNTS.gunboat[abreast ? 'abreast' : 'line'][side];
   const turrets = (o = {}) => mounts.forEach((at, n) => turret(k, side, at, n, { u: 1.3, out: at[1] > 0 ? 1 : -1, ...o[n] }));
   if (side === 'compact') {
@@ -488,12 +489,13 @@ function dropship(k, side) {
 // ---------- what a view needs of each beside its drawing ----------
 
 const DECK_ABREAST = [[1.05, 1.28, -0.85], [-1.05, 1.28, -0.85], [0, -1.3, 0]];
-/** Where each turret stands, in the order of its plan's pivots. */
+/** Where each turret stands, in the order of its plan's pivots; a gunboat's as its layout has them. */
 const MOUNTS = {
   gunboat: {
     line: { compact: [[0, 1.32, -2.1], [0, 1.36, -0.27], [0, -1.32, 0]], hegemony: [[0, 1.22, -2.0], [0, 1.24, -0.26], [0, -1.3, 0]], rogue: [[0, 1.32, -2.1], [0, 1.36, -0.27], [0, -1.32, 0]] },
     abreast: { compact: DECK_ABREAST, hegemony: DECK_ABREAST, rogue: DECK_ABREAST },
   },
+  reaver: { rogue: [[0, 1.49, -0.23]] },
   dropship: { compact: [[0, 3.0, -3.6], [0, -2.9, -10.6]], hegemony: [[0, 3.0, -3.6], [0, -2.9, -10.6]], rogue: [[0, 3.0, -3.6], [0, -3.2, -10.6]] },
 };
 /** Its guns' mouths, on the right (one on the middle line is alone), run out as they are when it fires. */
@@ -501,22 +503,38 @@ const GUNS = {
   dart: { compact: [[0.15, -0.18, -0.6]], hegemony: [[0.16, -0.2, -0.65]], rogue: [[0.15, -0.2, -0.62]] },
   strafer: { compact: [[3.05, 0, -0.7]], hegemony: [[3.05, 0, -0.7]], rogue: [[3.05, 0, -0.7]] },
   sniper: { compact: [[0, -0.26, -2.9]], hegemony: [[0, -0.26, -2.9]], rogue: [[0, -0.26, -2.9]] },
+  aegis: { compact: [[0, -0.34, -4.9]] },
+  tether: { hegemony: [[0.36, -0.26, -4.85]] },
 };
 /** How strong its engines' glow stands far off, a share of the rest's: less for a narrow ship, or one that burns several small fires. */
-const LIGHT = { strafer: 0.6, sniper: 0.5, minelayer: 0.7 };
+const LIGHT = { strafer: 0.6, sniper: 0.5, minelayer: 0.7, aegis: 0.45, courier: 0.65, reaver: 0.6, tether: 0.8 };
 const FLAME = { dropship: 5 }; // its engines' drawn size, where a share of its radius does not suit
 
-const DRAW = { dart, strafer, rammer, sniper, minelayer, frigate, gunboat, dropship };
-/** The roles drawn here. */
+const DRAW = { dart, strafer, rammer, sniper, minelayer, frigate, gunboat, dropship, ...ODD, ...ODD_PARTS };
+/** The roles drawn here, those that are parts of another among them. */
 export const RAIDER_ROLES = Object.freeze(Object.keys(DRAW));
+/** The parts each host carries on mounts, drawn as ships of their own (oddraiders.js). */
+export const CARRIED = Object.freeze({ buzzsaw: 'buzzblade', aegis: 'aegisring', tether: 'tetherarm', reaver: 'scrap' });
+/** Who builds a role that only one does (the sim's own-side ships: sim/sides.js OWN_SIDE), and its parts; the tender, which any sector's raiders moor, is a rogue's work. */
+const BUILDER = { aegis: 'compact', aegisring: 'compact', tether: 'hegemony', tetherarm: 'hegemony', reaver: 'rogue', scrap: 'rogue', tender: 'rogue' };
+/** Who builds `role`. */
+export const buildersFor = (role) => (BUILDER[role] ? [BUILDER[role]] : ['compact', 'hegemony', 'rogue']);
+/** Whether a plan has its role's other layout, for the roles whose plans have two: a gunboat's deck turrets abreast, a buzzsaw's saw on edge, a Reaver's plate cut square. */
+const ALT = {
+  gunboat: (plan) => Math.abs(plan.pivots[0].at[0]) > 0.01,
+  buzzsaw: (plan) => plan.mounts[0].normal[0] !== 0,
+  scrap: (plan) => plan.design === 'square',
+};
+export const altOf = (role, plan) => ALT[role]?.(plan) ?? false;
+export const layoutsOf = (role) => (ALT[role] ? [false, true] : [false]);
 
 /**
- * `role` as `side` (compact, hegemony or rogue) builds it, drawn into `k`; `abreast`, a gunboat's deck turrets side by side.
+ * `role` as `side` (compact, hegemony or rogue) builds it, drawn into `k`, in its other layout if `alt` (altOf).
  * Returns `{ guns, mounts, light, flame }`: its guns' mouths, where its turrets stand (null with none), its glow's share
  * far off and its engines' drawn size (undefined: by its radius).
  */
-export function drawRaider(k, { role, side, abreast = false }) {
-  DRAW[role](k, side, { abreast });
-  const mounts = role === 'gunboat' ? MOUNTS.gunboat[abreast ? 'abreast' : 'line'][side] : MOUNTS[role]?.[side] ?? null;
+export function drawRaider(k, { role, side, alt = false }) {
+  DRAW[role](k, side, { alt });
+  const mounts = role === 'gunboat' ? MOUNTS.gunboat[alt ? 'abreast' : 'line'][side] : MOUNTS[role]?.[side] ?? null;
   return { guns: GUNS[role]?.[side] ?? [], mounts, light: LIGHT[role] ?? 1, flame: FLAME[role] };
 }
