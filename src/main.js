@@ -361,6 +361,7 @@ function route(ev) {
     case 'rootExposed': audio.sacBurst(heard(ev.pos)); break;
     case 'rootBurned': case 'sacRegrown': audio.spray(heard(ev.pos, AFAR)); break;
     case 'capitalFinished': audio.explosion(3, heard(ev.pos, FULL)); break;
+    case 'shellStrike': audio.explosion(1.5); break; // a capital's shell, passing you: on you, so in the middle
     case 'capitalJumpOut': audio.warp(heard(ev.pos, FULL)); break;
     case 'bossWarning': audio.bossAlarm(); break;
     case 'lastStand': audio.bossAlarm(); break;

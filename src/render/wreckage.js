@@ -2,10 +2,12 @@
 // each chunk a piece of that very ship in its own colours, scorched (a creature's flesh, bleeding ichor instead). A
 // chunk flies off with the ship's momentum, tumbling and trailing smoke, and shrinks away (on a surface it falls and
 // comes to rest); a big wreck's hulk chunks ride their sim hulks, drifting and turning
-// slowly, smouldering, and shrink with them as they go. One material for every chunk, made with the view so it
+// slowly, smouldering, and shrink with them as they go; one that `stays` (a fleet battle's) burns on as scenery (see
+// fallen.js). One material for every chunk, made with the view so it
 // compiles once; the visual chunks are bounded (the oldest goes first), the hulks by the sim.
 import * as THREE from 'three';
 import { nearestSeed } from '../sim/wreck.js';
+import { createFallen } from './fallen.js';
 
 export const MAX_CHUNKS = 32;      // visual chunks at once; past this the oldest goes at once
 const CHUNK_LIFE = [2.5, 3.5];     // a visual chunk flies this long (s)…
@@ -103,12 +105,13 @@ export function cutMesh(root, cells, scorch = SCORCH) {
 }
 
 /**
- * The wrecks under `group`, smoking through `effects`. `break(entry, ev)` cuts drawn ship `entry` (its mesh) by an
- * `explode` event's `wreck`, a machine's throwing embers; `update(dt, ground)` flies every chunk a frame on
- * (`ground(x, z)`: the surface's height there, on which chunks fall and come to rest; null in space); `visual` and
- * `hulks` count the chunks of each kind; `dispose()` frees them all.
+ * The wrecks under `group`, smoking through `effects`, lit by the star at `sun`. `break(entry, ev)` cuts drawn ship `entry` (its mesh) by an
+ * `explode` event's `wreck`, a machine's throwing embers; `update(dt, ground, capitals, quality)` flies every chunk a frame on
+ * (`ground(x, z)`: the surface's height there, on which chunks fall and come to rest; null in space), the burning
+ * wrecks clear of `capitals`; `raise(id)` takes a burning wreck away; `visual`, `hulks` and `fallen` count the chunks of
+ * each kind and the wrecks burning; `dispose()` frees them all.
  */
-export function createWreckage(group, effects) {
+export function createWreckage(group, effects, sun) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.35 });
   // Shown to the view's compile from the start (hidden), so the first wreck compiles nothing mid-fight.
   const swatch = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
@@ -117,6 +120,7 @@ export function createWreckage(group, effects) {
   group.add(swatch);
   const visual = []; // oldest first
   const hulks = [];
+  const fallen = createFallen(group, sun);
 
   function drop(list, i) {
     const [chunk] = list.splice(i, 1);
@@ -132,11 +136,13 @@ export function createWreckage(group, effects) {
   return {
     get visual() { return visual.length; },
     get hulks() { return hulks.length; },
+    get fallen() { return fallen.count; },
+    raise: fallen.raise,
     break(entry, ev) {
       const w = ev.wreck, flesh = entry.ship.palette.finish === 'flesh';
-      cutMesh(entry.mesh, w.cells, flesh ? 1 : SCORCH).forEach((geometry, k) => {
-        if (!geometry) return;
-        const cell = w.cells[k];
+      let pieces = cutMesh(entry.mesh, w.cells, flesh ? 1 : SCORCH).map((geometry, k) => ({ geometry, ...w.cells[k] })).filter((p) => p.geometry);
+      if (w.stays && !flesh) pieces = fallen.add(ev.id, pieces, w, ev.pos, ev.size);
+      pieces.forEach(({ geometry, ...cell }) => {
         const mesh = new THREE.Mesh(geometry, material);
         mesh.name = 'chunk';
         mesh.quaternion.copy(w.quaternion);
@@ -155,7 +161,8 @@ export function createWreckage(group, effects) {
         visual.push({ mesh, vel, flesh, axis: spinAxis(), spin: range(SPIN), life, age: 0, carry: 0, puff: Math.max(0.8, ev.size * 0.3) });
       });
     },
-    update(dt, ground) {
+    update(dt, ground, capitals = [], quality = 'high') {
+      fallen.update(dt, capitals, quality);
       for (let i = visual.length - 1; i >= 0; i--) {
         const c = visual[i];
         c.life -= dt;
@@ -199,6 +206,7 @@ export function createWreckage(group, effects) {
     dispose() {
       while (visual.length) drop(visual, 0);
       while (hulks.length) drop(hulks, 0);
+      fallen.dispose();
       group.remove(swatch);
       swatch.geometry.dispose();
       material.dispose();

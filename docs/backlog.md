@@ -2079,6 +2079,10 @@ it), and add new deferred findings here in the PR that defers them.
 - **A planet sector's surface legs are banded nowhere but here**: every other surface's fight is outside the model, and
   no planet sector's space and ground are summed.
 
+## Fleet war build 6, the spectacle
+
+- A capital's broadside makes no sound of its own as it fires; only a shell that strikes you does.
+
 ## Mines that hunt (`hunting-mines`)
 
 - **No band holds a ringfort's last phase flown close in.** The fight harness's pilots keep 400 and 500 off, where no mine

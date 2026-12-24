@@ -211,6 +211,8 @@ below, and **the owner listens to each sound PR before it merges**; a take is ch
 6. **Two sliders**, music and effects.
 
 ## Built: PR 1, the mix
+*(Owner, having listened to the recordings, 2026-12-23)*: "New sound good to go in".
+
 `src/audio/`: `kit.js` (makers), `mix.js` (buses, places, ducks, limits), `sounds.js` (the 49 sounds as recipes: bus, length, duck,
 gap), `sheet.js` (one number each), `hearing.js` (where a sound is from the camera), `volume.js` (the sliders' setting). `audio.js`
 keeps when any of it exists and runs, the band and the held sounds. The page plays the game's `kit` and `mix`; its own copies are gone.
@@ -233,6 +235,9 @@ keeps when any of it exists and runs, the band and the held sounds. The page pla
   boss's end is lost and the limit holds. Of two such moments at once the deeper turns the rest down, each for its own time.
 - **Enemy shots are held to their bus's limit**, not to one each 45 ms as before, and each differs a little in pitch (4%).
 - **A capital breaking up turns nothing down yet**: its events are silent until PR 2, which gives them their sound and their duck.
+- **What has come in since**: a shell of a broadside passing you is on you, in the middle; a mine waking to hunt is heard from its
+  side, and one after you warns, and turns the rest down, as a missile does. `broadside` and `broadsideHit` stay silent until PR 2
+  (§7).
 - **What is not heard costs nothing**: a sound that is over is unplugged from its bus (left in, the audio thread asked every dead one
   for its silence, 14 ms of each second of battle), and a held sound (wind, burner, charge, carbine) runs only while heard.
 - **The room is four short delays in a ring**, not the convolver the page had: the same size, width and loudness by measure (99% of it
@@ -248,4 +253,4 @@ keeps when any of it exists and runs, the band and the held sounds. The page pla
 - The same dogfight and fleet battle flown in both builds (`soundrecord.mjs`): loudness within 0.2 dB, peaks −8.9 and −8 dBFS.
 - `soundcheck --live`: no context made while the sound is off; asleep paused, on a hidden tab, and 2 s after a slider's sound.
 
-**Not**: heard by anyone; Safari, Firefox or Edge; headphones or speakers.
+**Not**: heard by anyone in flight, only the recordings by the owner; Safari, Firefox or Edge; headphones or speakers.

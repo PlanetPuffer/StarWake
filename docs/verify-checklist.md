@@ -1349,6 +1349,20 @@ its states.
 - [ ] `None fallen`, most of the times you land: useful to know the shop is there, or clutter?
 - [ ] Do creatures fall often enough beside the ark for this to matter at all?
 
+## Fleet war build 6: the spectacle
+
+`npm run shot -- broadsides --gpu` and `npm run shot -- battle-wrecks --gpu` show it staged. Seen as stills, not flown by hand or heard.
+
+- [ ] Fly between the two capitals: do you see the lanes light, and know at once what they mean?
+- [ ] In one, is two seconds enough to get out without boost? With a slow ship?
+- [ ] `BROADSIDE` under the reticle: seen in time, and never when you are clear?
+- [ ] Take a shell on purpose: does 60 and the throw feel like a capital's gun, and fair?
+- [ ] The lanes' colour, amber edges and a dark red haze: serious enough? Do they ever hide a ship you are after?
+- [ ] The burning wrecks, near and from across the field: burning ships at a glance, and never one still flying, a pickup
+      or a target? Do they make the middle of the field feel fought over? Do you mind flying through them?
+- [ ] Their smoke: does it ever hide a ship you are after? On Low, are the shorter trails enough?
+- [ ] A long battle on your Mac: no hotter than before?
+
 ## A smoother jump between sectors (smooth-jump)
 
 `npm run shot -- jump --gpu` steps through it. Seen as stills and measured in headless Chrome; the motion was not felt.
@@ -1365,7 +1379,7 @@ its states.
 
 ## The sound's mix (sound-mix)
 
-Measured, not heard: nobody has listened to it. Two builds flying the same fights are in the PR's recordings.
+The owner has heard the recordings of a dogfight and a fleet battle ("good to go in"); not yet flown with it.
 
 - [ ] Headphones, a dogfight: do you turn towards a shot by ear alone? Is anything too far to one side?
 - [ ] A fleet battle: is it clearer, or has it gone thin? Do you still feel in the middle of it?
