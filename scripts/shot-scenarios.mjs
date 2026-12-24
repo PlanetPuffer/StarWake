@@ -3040,7 +3040,96 @@ const GROUND_SHOTS = (q) => [
     return 'ok';
   })()` }, { shot: `${q}-8-marks` },
 ];
+
+/** The fullest kit any ship can be given, or an everyday one, on the flown ship: for the HUD's shots (its slots stretched to the most there are). */
+const HUD_KIT = (side, full, guns = 4) => ({ call: `(() => {
+  const p = starwake.progress, run = starwake.run, full = ${full};
+  const secondaries = (full ? ['seeker', 'flak', 'mines', 'emp'] : ['seeker', 'flak']).slice(0, ${guns}), modules = full ? ['cloak', 'repair', 'overdrive'] : ['cloak'];
+  const ability = { compact: 'arcburst', hegemony: 'mortarstrike', bloom: 'callshoal' }['${side}'];
+  for (const id of [...secondaries, ...modules, ability]) p.items[id] = 3;
+  Object.assign(p.fleet[run.ship], { secondarySlots: 4, moduleSlots: 3 });
+  p.standing = { ...p.standing, ${side}: { points: Math.max(60, p.standing?.${side}?.points ?? 0) } };
+  const item = (id) => (id ? { id, level: 3 } : null), slots = (ids, n) => Array.from({ length: n }, (_, i) => item(ids[i]));
+  run.loadouts[run.ship] = { primary: item('pulse'), secondarySlots: 4, secondaries: slots(secondaries, 4), shield: item('standard'), moduleSlots: 3, modules: slots(modules, 3),
+    consumables: ['repairkit', null, null, null], abilities: { '${side}': item(ability) } };
+  return 'ok';
+})()` });
+/** The kit caught mid-fight: a hurt ship, one secondary ready, one empty, one full, one long in coming; a module cooling, one ready, one running; a missile on you and a lock. */
+const HUD_WORN = { call: `(() => {
+  const sw = starwake, sim = sw.sim, p = sim.player, V = p.flight.position.constructor;
+  p.dmg.shield = p.dmg.shieldMax * 0.18; p.dmg.hull = p.dmg.hullMax * 0.38; p.flight.boost *= 0.6;
+  const put = (i, charges, share) => { const s = p.secondaries[i]; if (s) { s.charges = Math.min(charges, s.stats.charges); s.rechargeT = share * s.stats.recharge; } };
+  put(0, 2, 0.4); put(1, 0, 0.55); put(2, 9, 0); put(3, 0, 0.25);
+  p.selected = 0;
+  const cool = (m, active, cooldown) => { if (m) { m.active = active; m.cooldown = cooldown; } };
+  cool(p.modules[0], 0, p.modules[0].stats.cooldown * 0.6); cool(p.modules[1], 0, 0); cool(p.modules[2], 3.2, 0); cool(p.ability, 0, 0);
+  p.consumables = ([['repairkit', 2], ['shieldcell', 1], ['overcharge', 0], ['scanner', 3]]).map(([id, count]) => ({ id, count }));
+  sim.combo = 4; sim.comboTimer = 2.6;
+  const locker = sim.enemies.find((e) => e.alive && !e.friendly && e.kit?.secondaries.length);
+  if (locker) sim.lockingPlayer.push(locker);
+  sim.ordnance.homingOn(p, []).forEach((o) => sim.ordnance.kill(o)); // the last picture's missile
+  const side = new V(0.75, 0.1, 0.55).applyQuaternion(p.flight.quaternion), at = p.flight.position.clone().addScaledVector(side, 210);
+  sim.ordnance.spawn({ kind: 'missile', pos: at, vel: side.clone().multiplyScalar(-150), damage: 1, life: 6, turnRate: 3, owner: 'enemy', target: p, targetId: p.id });
+  sw.advance(0);
+  return document.querySelector('.missile-warn').textContent || 'no missile';
+})()` };
+/** What the HUD says now, printed as a line of JSON the mock-ups read (docs/mockups/flight-hud): its marks as drawn, its words, bars and kit. */
+const HUD_STATE = (name) => ({ call: `(() => {
+  const sim = starwake.sim, p = sim.player, $ = (q, r = document) => r.querySelector(q), all = (q, r = document) => [...r.querySelectorAll(q)], text = (q, r) => $(q, r)?.textContent ?? '';
+  const shown = (e) => e && !e.hidden && getComputedStyle(e).display !== 'none', share = (e) => Number(/scaleX\\(([^)]+)\\)/.exec(e?.style.transform ?? '')?.[1] ?? 0);
+  const marks = all('.hud-svg > *').filter((e) => e.style.display !== 'none').map((e) => e.outerHTML).join('');
+  const cards = (q) => all(q + ' .roster-card').map((c) => ({ name: text('.roster-name', c), left: text('.roster-left', c), tag: text('.roster-tag', c), hull: share($('.roster-hull', c)), shield: share($('.roster-shield', c)),
+    mark: c.style.getPropertyValue('--mark'), targeted: c.classList.contains('targeted'), chips: all('.chip', c).map((k) => ({ kind: k.dataset.kind, text: k.firstChild?.nodeType === 3 ? k.firstChild.data : '', icon: $('path', k)?.getAttribute('d') ?? '', pips: text('.chip-pips', k) })) }));
+  const bars = (q) => ({ name: text(q + ' .battle-name'), state: text(q + ' .battle-state'), hull: share($(q + ' .battle-hull')), broadside: text(q + ' .battle-broadside') });
+  const gun = (s) => ({ id: s.id, charges: s.charges, max: s.stats.charges, share: s.charges >= s.stats.charges ? 1 : s.rechargeT / s.stats.recharge, left: s.charges >= s.stats.charges ? 0 : s.stats.recharge - s.rechargeT });
+  const mod = (m) => m && ({ id: m.id, active: m.active, cooldown: m.cooldown, share: m.active > 0 ? 1 : 1 - m.cooldown / m.stats.cooldown });
+  return 'HUD ' + JSON.stringify({ name: '${name}', width: innerWidth, height: innerHeight, side: sim.ship.side, marks, radar: $('.radar').outerHTML, legend: $('.radar-legend')?.outerHTML ?? '',
+    shield: [p.dmg.shield, p.dmg.shieldMax], hull: [p.dmg.hull + p.dmg.flesh, p.dmg.hullMax + p.dmg.fleshMax], boost: [p.flight.boost, sim.playerParams.boostMax],
+    secondaries: p.secondaries.map(gun), selected: p.selected, modules: p.modules.map(mod), ability: mod(p.ability), consumables: p.consumables.map((c) => ({ id: c.id, count: c.count })), pick: p.pick,
+    sector: text('.status-sector'), phase: text('.status-phase'), steps: all('.status-step').filter(shown).map((e) => ({ text: e.textContent, state: e.dataset.state })), twist: text('.status-twist'), calls: text('.status-calls'),
+    score: text('.score'), combo: sim.combo > 1 ? text('.combo-text') : '', comboLeft: share($('.combo-fill')), wing: cards('.roster:not(.foes)'), foes: cards('.foes'),
+    battle: shown($('.battle')) ? { ours: bars('.battle-side.ours'), theirs: bars('.battle-side.theirs') } : null, boss: shown($('.boss')) ? { name: text('.boss-name'), tag: text('.boss-tag'), hull: share($('.boss-hull')), shield: share($('.boss-shield')) } : null,
+    news: all('.log .news').map((e) => ({ text: e.textContent, tone: e.dataset.tone })), voices: all('.log .voice').map((e) => ({ foe: e.classList.contains('foe'), css: e.style.getPropertyValue('--mark'), mark: text('.voice-mark', e), name: text('.voice-name', e), text: text('.voice-text', e) })),
+    card: shown($('.flight-card')) ? { over: text('.flight-card-over'), head: text('.flight-card-head'), under: text('.flight-card-under') } : null, lock: all('.warnings > .lock-warn').map((e) => e.textContent).filter(Boolean), missile: text('.missile-warn') });
+})()` });
+/** The frame as it is, then with no HUD at all, and what the HUD said: one state of the HUD's shots. */
+const HUD_PAIR = (name) => {
+  const show = (on) => ({ call: `(() => { document.getElementById('hud').style.visibility = '${on ? '' : 'hidden'}'; return 'ok'; })()` });
+  return [HUD_STATE(name), { shot: `${name}-today` }, show(false), { shot: `${name}-bare` }, show(true)];
+};
+/** A point to look at from `eye` (page code in STAND's terms) that puts the sector's star `right` degrees right of the screen's middle and `down` under it. */
+const STARWARD = (eye, right, down) => `(() => {
+  const from = ${eye}, star = new V(...sim.plan.star.pos).sub(from).normalize(), Y = new V(0, 1, 0);
+  const level = star.clone().applyAxisAngle(Y, ${(right * Math.PI) / 180}), side = level.clone().cross(Y).normalize();
+  return from.addScaledVector(level.applyAxisAngle(side, ${(down * Math.PI) / 180}), 500);
+})()`;
+const HUD_FLIGHT = ({ side, sector }) => {
+  const rival = side === 'hegemony' ? 'compact' : 'hegemony', n = Math.max(sector, 8);
+  const quiet = (env, seed) => JUMP(3, JSON.stringify({ boss: null, planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: seedFor(env, seed) }), 'true');
+  const battle = (env, seed) => JUMP(n, JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival }, sectorSeed: seedFor(env, seed) }), 'true');
+  const middle = 'ours.clone().lerp(theirs, 0.3).add(new V(0, 120, 0))';
+  const fight = (env, seed) => [HUD_KIT(side, true), { call: battle(env, seed) }, PASS(20, '!sim.opening'), PASS(66)];
+  const view = (name, at) => [STAND(middle, at), HUD_WORN, { wait: 400 }, ...HUD_PAIR(name)];
+  return [
+    ...launchRun(side, 1), ...invincible, HUD_KIT(side, false),
+    { call: quiet('belt', 4248) }, QUIET(9), { call: `(() => { starwake.sim.player.consumables = [{ id: 'repairkit', count: 2 }]; starwake.advance(0); return 'ok'; })()` }, { wait: 300 }, ...HUD_PAIR('quiet'),
+    { call: OWN(['tendership']) }, { call: `(() => { starwake.run.ship = 'tendership'; return 'ok'; })()` }, HUD_KIT(side, true, 2), { call: quiet('belt', 4248) }, QUIET(4), HUD_WORN, { wait: 300 }, ...HUD_PAIR('tender'),
+    { call: `(() => { starwake.run.ship = 'wayfarer'; return 'ok'; })()` },
+    ...(side === 'bloom' ? [ // no fleet battle for the Bloom: its home sector, the Hive-ark in it and the Compact come for it
+      HUD_KIT(side, true),
+      { call: JUMP(n, JSON.stringify({ territory: fillTerritory('yours', side, 'compact'), mix: { kind: 'squadron', role: 'defence', wing: 0, capital: 'hiveark' }, planet: false, twist: null, battle: null, capital: null, sectorSeed: seedFor('wrecks', 4260) }), 'true') },
+      PASS(24), HUD_WORN, { wait: 400 }, ...HUD_PAIR('busy-dark'),
+    ] : [
+      ...fight('wrecks', 4260), ...view('busy-dark', 'theirs'),
+      ...fight('corona', 4242), ...view('busy-sun', STARWARD(middle, 38, 24)), ...view('busy-sunlow', STARWARD(middle, 4, 27)),
+    ]),
+  ];
+};
 export const SCENARIOS = {
+  'flight-hud': {
+    describe: 'the whole flight HUD, and the same frames with none of it, with what it says as JSON: a quiet sector, a full Tender, then a fleet battle with every slot full, a missile and a lock on you, in the dark and against a star',
+    steps: HUD_FLIGHT,
+  },
   ...Object.fromEntries(Object.entries(SKIES).flatMap(([sky, seed]) => [
     [`ironmaw-${sky}`, {
       describe: `the Ironmaw under a ${sky} sky: whole, its rail charging, locked and fired, its spit's flare and spit, its jaws wide and shut, its blades, its machines' pulses and a haul`,
