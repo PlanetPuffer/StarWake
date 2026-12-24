@@ -119,7 +119,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [film] [tones]`: a boss drawn as a warship (`src/gen/warships`,
   `src/render/warship.js`) stood in the real game on the GPU, met in a run or not: from three sides, its fittings working,
   hurt, a film of its parts moving, and how light it reads, for a change to a warship's hull or its shader (see that file);
-  `npm run gpuframe -- --stage` says what it costs beside today's Dreadnought.
+  `npm run gpuframe -- --stage` says what it costs beside the Dreadnought a run meets.
 - `node scripts/picture-sheet.mjs <out.jpg> [--cols n] [--width px] <label=file.png> ...`: any shots side by side, labelled,
   when what to compare is not one scenario's before and after (another ship from the same distance; see that file).
 - `npm run heat` (`-- --scenes a,b --hz 120 --limit 60,display --html before=x.html,after=y.html`): what the running

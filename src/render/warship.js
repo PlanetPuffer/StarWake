@@ -57,6 +57,8 @@ void main() {
     if (!standing || (act.z > ${HOW.slide}.5 && late < dial.z)) movedAt = vec3(0.0);
   }
   if (part > -0.5) carry(movedAt, movedNormal);`;
+/** Each wound its triangle shows, by a number the compiler knows: a loop over them cost 3 to 4 ms of a close view, on a sound ship too. */
+const PAST = Array.from({ length: HEARD }, (_, i) => `if (vWound[${i}].w > 0.5) reach = min(reach, distance(vAt, vWound[${i}].xyz) - vWound[${i}].w);`).join(' ');
 const FRAGMENT = `
 uniform float uFill, uFire, uWindow, uLamp, uTime; uniform vec3 uRim, uBrace;
 varying vec3 vPaint, vEdge, vAt; varying vec4 vFinish, vWound[${HEARD}]; varying float vLit, vGlow, vHeat;
@@ -71,7 +73,7 @@ function patch(shader) {
   shader.fragmentShader = shader.fragmentShader.replace('void main() {', FRAGMENT)
     .replace('#include <map_fragment>', `
       float worn = 0.0, burnt = 0.0, bare = 0.0, ember = 0.0, reach = 1e3; // how far past the nearest of its wounds it is
-      for (int i = 0; i < ${HEARD} && vWound[i].w > 0.5; i++) reach = min(reach, distance(vAt, vWound[i].xyz) - vWound[i].w);
+      ${PAST}
       vec3 paint = vPaint * mix(vec3(1.0), texture2D(map, vMapUv).rgb, vFinish.z);
       if (reach > -${DEEP}.0) { // where any plate is left; a noise costs, so none is worked out where nothing would show it
         paint *= 1.0 - 0.14 * smoothstep(0.35, 0.8, noise3(vAt * vec3(0.05, 0.05, 0.012))) * vFinish.w; // long streaks of wear, run aft
