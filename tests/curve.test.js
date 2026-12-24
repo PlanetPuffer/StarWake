@@ -19,7 +19,7 @@ import { SHIPS, SHIP_IDS } from '../src/sim/progress.js';
 import { CAPITALS, CAPITAL_RAID_FROM, raidCapital } from '../src/sim/capitalraid.js';
 
 import { OBJECTIVES, OBJECTIVE_FROM } from '../src/sim/objectives.js';
-import { YOUR_CAPITAL_ODDS } from '../src/sim/yourcapital.js';
+import { YOUR_CAPITAL_ODDS } from '../src/sim/capitalstate.js';
 import { BATTLE_FROM } from '../src/sim/battleroute.js';
 import { PLAYABLE_SIDES, RANK_TITLES, SIDES, SIDE_IDS } from '../src/sim/sides.js';
 import { rankPerks } from '../src/sim/ranks.js';

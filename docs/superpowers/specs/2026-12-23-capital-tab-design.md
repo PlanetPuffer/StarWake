@@ -234,3 +234,51 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 5. **Your old ship fights at ordinary strength**, showing what you bought.
 
 The owner was told that the rival's capital comes back at full strength, showing only its scars, and raised nothing against it.
+
+# Built
+
+## PR 1, damage and the tab (2026-12-24)
+Row 1 of §10, layout A. `src/sim/capitalstate.js` holds the state and its numbers, `src/ui/capitalmodel.js` the tab's words,
+`src/render/capitalview.js` its ship (the game's own model, fires and crews); `dock.js` draws it as it does its other tabs.
+
+**Rulings while building**
+- **When a battle is read**: as the first hull bar empties, before the finisher. What the finisher blows up is not counted,
+  nor what a battle's repairs would have mended after it was decided. Lost, all four break.
+- **A gun gone dark still stands.** §3's 2.5 parts a win counted the guns a dead fire control silences as down; here only
+  what is destroyed, or still being repaired, is down.
+- **A run that ends beside the ship** breaks one of the parts still whole; with none whole nothing happens. A battle has its own
+  rule. One left undecided breaks the defences and the decks, and whatever is already down.
+- **Lost in a battle**, it comes to no other sector of that run, and no other battle is offered in it.
+- **Broken decks** make repair and rearm dearer, and with them the repair in the price of changing ships. A battle's own
+  repairs, `Hurry` and the orders cost what they did.
+- **The Hive-ark** is shown whole, with one line, "It heals itself: nothing to fix.", until PR 4.
+- **A whole part says "Nothing to fix."** No word of improvements anywhere.
+- **What crews mend next** reads "Clear two sectors and crews mend the bays.": "after your next run" was untrue of a short one.
+- **Leaving a battle that is being lost** can still save something, against §7's "saves nothing": a loss breaks all four, and a
+  battle left breaks two and what is down, so up to 1,600 credits, for the rest of the run. Built as §7 rules it; the owner may
+  want a battle left to count as lost.
+- **On the ship**: at most five fires burn at once (as in flight), one to each broken part first. The decks and engines have
+  nothing breakable on the side seen, so they burn at a place on the hull. A fix shows its crew at work for 2.5 seconds.
+- **The dock's tabs** are five now: narrower under 960 pixels, and in one row clear of the sound button on a phone.
+
+**Measured** (`fleetwar.mjs --hurt`, sector 8, both navies)
+
+| | Whole | All four broken | Limit |
+|---|---|---|---|
+| Average pilot wins | 61 of 96 (64%) | 47 of 96 (49%) | 42 to 62% |
+| Weak pilot wins | 53 of 128 (41%) | 38 of 144 (26%) | 20 to 40% |
+| Nobody flying, mean margin (Compact, Hegemony) | not measured again | +0.015, −0.058 | 0.1 |
+| Nobody flying, length | not measured again | 6.5 to 7.3 min | 6 to 9 min |
+
+- A whole ship's 64% and 41% are the main branch's own figures, 2 points and 1 over the limits, the first known since the hunting mines and
+  the broadside lanes (`2026-12-21-fleet-war-design.md`): route draws, a fleet battle and a squadron sector with a whole ship
+  come out the same here as there.
+- `tests/battlemodel.test.js` holds a whole ship's battles, eight a pilot, unchanged. No test holds the other column.
+- **A battle won breaks 2.3 of the four** (defences 95 in 100, bays 61, decks 49, engines 25); one lost breaks all four.
+- **How often** (1,500 runs a figure, cards picked at random, just over half the battles won): a run ends beside the ship in
+  one of 7 to 10. A run to sector 6 brings new damage in 1 of 8, to sector 10 in about half. Always fixing everything costs
+  about 100 credits a run at sector 6, 1,100 at sector 10 and 1,400 at sector 12. Never paying leaves 2.3 parts broken at
+  launch at sector 10, 2.7 at 12.
+
+**Not checked**: whether 800 feels fair, and the fires and the crew's work in motion, by a person; what the tab costs the graphics
+card (it is drawn as the Encounters tab's ships are); a real screen reader.

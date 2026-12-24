@@ -19,7 +19,8 @@ import { BORDER_FROM, INCURSION_PAY, alienWorld, bloomHeld, bloomIn, drawSlot, d
 import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBattle } from './battleroute.js';
 import { SOLO, drawMix, homeMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
-import { RAIDED, raidCard } from './capitalraid.js';
+import { CAPITALS, RAIDED, raidCard } from './capitalraid.js';
+import { capitalPerks, homeAfter, launchHome, leftBeside, mended, partsIn, withBroken } from './capitalstate.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
@@ -99,6 +100,9 @@ const descentBiome = (seed, sector, territory, side) => {
   return plan.planets[plan.descent].type;
 };
 
+/** The odds your capital `home` (see homeAfter) joins a squadron sector with: null once lost, a whole one's where none is kept. */
+const joining = (home) => (home?.lost ? null : capitalPerks(home?.broken ?? NONE).odds);
+
 /** A drawn card's territory as a solo sector from the same draw (see territoryFor), kept off the card the route returns. */
 const SOLO_AT = Symbol('solo territory');
 const TWIST_AT = Symbol('twist drawn'); // a card's twist as drawn, a raid's card holding none (see keepAWayOn)
@@ -124,9 +128,10 @@ const TWIST_AT = Symbol('twist drawn'); // a card's twist as drawn, a raid's car
  * (see ranks.js; none by default) may add a card: a Brigadier's `routeExtra` in your own territory, drawn after the
  * rest from its own stream (see extraCard), so no other card's draw shifts. A squadron card may be a squadron duel's
  * (see offerDuels), which `log`, the pilot log of the sector just flown (the sim's `pilotLog`), is asked about: a mate
- * downed in it is fit no longer.
+ * downed in it is fit no longer. `homeNow` is your capital after that sector (homeAfter): how often it comes, and lost, never,
+ * nor a battle to fly it in.
  */
-export function routeCards(run, perks = NO_PERKS, log = {}) {
+export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home) {
   const k = run.sector + 1;
   const route = run.route.join('.');
   const rng = createRng(hashSeed(run.seed, 'route', k, route));
@@ -148,17 +153,18 @@ export function routeCards(run, perks = NO_PERKS, log = {}) {
   const mixes = createRng(hashSeed(run.seed, 'sector mix', k, route));
   const raids = createRng(hashSeed(run.seed, 'capital raid', k, route));
   const yours = createRng(hashSeed(run.seed, 'your capital', k, route));
+  const odds = joining(homeNow), lost = homeNow?.lost === true;
   let drawn = 0, battle = false; // capital raids and fleet battles among these cards
   const cards = planets.map((planet, index) => {
     const sectorSeed = seedFor(envs[index], hashSeed(run.seed, 'card', k, route, index));
     const twist = k >= TWIST_FROM && twists.chance(TWIST_ODDS) ? twists.pick(TWIST_IDS) : null;
     const mixed = drawMix(mixes, run.side, k, run.war.line ?? 0);
-    const fight = battleCard(mixed, { k, planet, after: run.battle, held: battle }); // a battle turned away is solo, as its slice was before it landed
+    const fight = !lost && battleCard(mixed, { k, planet, after: run.battle, held: battle }); // a battle turned away is solo, as its slice was before it landed
     battle ||= fight;
     // A Bloom pilot's home sector, on a stream of the card's own, so no other draw shifts.
     const home = run.side === 'bloom' ? homeMix(createRng(hashSeed(run.seed, 'home sector', k, route, index)), k, run.war.line ?? 0, planet) : null;
     const drawnMix = home ?? (isBattle(mixed) && !fight ? SOLO : mixed);
-    const mix = withCapital(drawnMix, yourCapital(yours, { side: run.side, mix: drawnMix, planet }));
+    const mix = withCapital(drawnMix, yourCapital(yours, { side: run.side, mix: drawnMix, planet, odds }));
     const draw = drawSlot(territories, run.side);
     const territory = territoryFor(draw, run.side, k, mix);
     const capital = raidCard(raids, { k: level, mix, side: run.side, territory, planet, raids: run.capitalRaids, drawn });
@@ -170,8 +176,8 @@ export function routeCards(run, perks = NO_PERKS, log = {}) {
     };
   });
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
-  for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses));
-  return withBossOdds(run, k, route, level, keepAWayOn(run, k, route, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count), log)));
+  for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses, odds));
+  return withBossOdds(run, k, route, level, keepAWayOn(run, k, route, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count, lost), log)));
 }
 
 /**
@@ -232,11 +238,11 @@ function planetFlow(r, level, twist, boss) {
  * with a fleet battle offered when one is due (see battleroute.js): once BATTLE_DUE sectors from BATTLE_FROM on have
  * offered none (`run.lastBattle`, the last sector that did) and the draw holds none, one of the route's own solo cards
  * with no planet and no capital raid becomes a battle in the rival's space, with no twist, picked on its own stream so
- * nothing else on the cards moves; with none such, it waits a sector. Every card then carries `battleOffered`, whether
+ * nothing else on the cards moves; with none such, it waits a sector, and with your capital `lost` to the run it never comes. Every card then carries `battleOffered`, whether
  * the draw holds a battle, for the run to note (see advanceRun).
  */
-function offerBattle(run, k, route, cards, count) {
-  const due = SIDE_IDS.includes(run.side) && !run.battle && k - 1 - Math.max(run.lastBattle, BATTLE_FROM - 1) >= BATTLE_DUE;
+function offerBattle(run, k, route, cards, count, lost) {
+  const due = !lost && SIDE_IDS.includes(run.side) && !run.battle && k - 1 - Math.max(run.lastBattle, BATTLE_FROM - 1) >= BATTLE_DUE;
   const solo = cards.filter((c) => c.mix.kind === SOLO.kind && !c.planet && !c.capital && c.index < count);
   let out = cards;
   if (due && !cards.some((c) => c.battle) && solo.length > 0) {
@@ -290,9 +296,9 @@ function keepObjectives(run, k, cards) {
 
 /**
  * A rank's extra route card (see routeCards), the `index`-th, in `environment` (the next of the route's shuffled
- * environments, so none repeats): drawn as a card is, its planet, boss, twist, mix and territory from its own stream.
+ * environments, so none repeats): drawn as a card is, your capital in it with `odds`, its planet, boss, twist, mix and territory from its own stream.
  */
-function extraCard(run, k, route, index, environment, allowed, bosses) {
+function extraCard(run, k, route, index, environment, allowed, bosses, odds) {
   const rng = createRng(hashSeed(run.seed, 'rank card', k, route, index));
   const sectorSeed = seedFor(environment, hashSeed(run.seed, 'card', k, route, index));
   const planet = allowed && rng.chance(PLANET_ODDS);
@@ -303,7 +309,7 @@ function extraCard(run, k, route, index, environment, allowed, bosses) {
   const solo = territoryFor(draw, run.side, k, SOLO);
   return {
     index, sectorSeed, environment, planet, biome: planet ? descentBiome(sectorSeed, k, isObjective(drawnMix) ? solo : territory, run.side) : null, boss, twist, // as a card's (see routeCards)
-    mix: withCapital(drawnMix, yourCapital(rng, { side: run.side, mix: drawnMix, planet })), territory, capital: null, battle: null, // never a capital raid's
+    mix: withCapital(drawnMix, yourCapital(rng, { side: run.side, mix: drawnMix, planet, odds })), territory, capital: null, battle: null, // never a capital raid's
     [SOLO_AT]: solo,
   };
 }
@@ -776,10 +782,11 @@ export function planWaves(rng, s, environment = null, {
  * kept (`war.met`, see foldMet) for the bank to settle. `squadron` is your side's pilots who fly with it (squadron.js
  * squadronFor; none when not at war), fixed at launch; what becomes of them in its sectors is kept in `war.met` too.
  * `hires` is who else of your side's roster may be hired for a sector from your capital's bay (squadron.js hiresFor).
+ * `broken` is what is broken of your side's capital (capitalstate.js), a navy's: the run holds its state from here (`home`).
  * `heard` is what you have heard on the radio in the runs before (progress.js `heard`): what is said in this one is added as
  * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE, broken = NONE) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   return entering({
@@ -828,6 +835,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
     loadouts: structuredClone(loadouts), // the run's own loadout of each ship, as saved at launch
     mastery: {},   // `{ [ship]: points }`: what the sectors behind have credited, each to the ship flying as it ended
+    home: SIDE_IDS.includes(side) ? launchHome(broken) : null, // your side's capital as this run has it (see capitalstate.js homeAfter); the Bloom's is not kept
     war: { line, ...NO_TALLY, pilots: cast, squadron, hires, met: {}, forced: false, ...(past ? { past } : {}) }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js), and what the radio takes of the war's memory (warpast.js pastFor)
     radio: { heard, said: '', turns: {} }, // what you had heard on the radio at launch, what you have heard since, and how often each mate has spoken (see radio.js createRadio)
   });
@@ -951,6 +959,7 @@ export function advanceRun(run, sim, card) {
     incursionStanding: incursionStanding(run, sim),
     objectivesWon: objectivesWon(run, sim),
     battlesWon: battlesWon(run, sim),
+    home: homeAfter(run.home, run.battle, sim),
     war: { ...tallied(run, sim), met: metWith(run, sim), forced: forcedWith(run, sim) },
     radio: { ...run.radio, ...sim.radio?.carried },
     chips: run.chips + sim.chips,
@@ -1050,7 +1059,7 @@ export function sectorOptions(run, { biome = null } = {}) {
     seed,
     sector: {
       number: run.sector, curve: curveOf(run), boss: run.boss, twist: run.twist, mix: run.mix, territory: run.territory, hull: run.hull, score: run.score, slot: run.slot,
-      capital: run.capital, battle: run.battle,
+      capital: run.capital, battle: run.battle, yours: run.home ? capitalPerks(run.home.broken) : null,
       planet: run.planet, stage: run.leg === 'trap' ? 'trap' : run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       ...(run.snared && run.leg !== 'trap' && { snared: true }), // its first wave met in the trap
       ...(run.deadShip && { deadShip: true }),
@@ -1311,7 +1320,8 @@ function masteryLine(mastery, ship, gained) {
  * sides design, a side earns standing as a ship earns mastery) and a point more for each squadron sector cleared. The
  * war's front line moves (see campaign.js bankWar, and warReport); what was heard on the radio joins what you have
  * heard before (voices/heard.js); and a campaign it ends pays its credits
- * (`fromWar`) and standing; what was sent for from your capital and never left it is paid back. Null when the run was already banked.
+ * (`fromWar`) and standing; what was sent for from your capital and never left it is paid back; and your capital is kept
+ * as the run leaves it, a part mended by its crews (capitalstate.js mended). Null when the run was already banked.
  */
 export function endRun(flown, sim, progress) {
   if (flown.over) return null;
@@ -1327,6 +1337,7 @@ export function endRun(flown, sim, progress) {
   const stood = standingGained(run, sim) + war.pay.standing;
   const standing = addStanding(progress.standing, run.side, stood);
   const pods = hatchPods(run, sim, { ...progress, standing }, bankBrood(run, sim, progress));
+  const sectorsCleared = run.sectorsCleared + (sim.cleared ? 1 : 0), broken = run.home ? mended(homeAtEnd(run, sim), sectorsCleared) : NONE;
   return {
     run: { ...run, over: true },
     progress: {
@@ -1338,20 +1349,29 @@ export function endRun(flown, sim, progress) {
       elites: addCounts(progress.elites, addCounts(run.elites, sim.elites)),
       sideDefeats: addSideCounts(progress.sideDefeats, addSideCounts(run.sideDefeats, sim.sideDefeats)),
       battlesWon: addCounts(progress.battlesWon, battlesWon(run, sim)),
+      capitals: run.home ? withBroken(progress.capitals, run.side, broken) : progress.capitals,
       heard: bankHeard(progress.heard ?? '', (sim.radio?.carried ?? run.radio)?.said),
       mastery,
       standing,
     },
     summary: {
-      score, best, was: progress.best, newBest, sector: run.sector, sectorsCleared: run.sectorsCleared + (sim.cleared ? 1 : 0),
+      score, best, was: progress.best, newBest, sector: run.sector, sectorsCleared,
       kills: run.kills + sim.kills, credits, ...e, fromWar: war.pay.credits,
       mastery: gains.map(([ship, gain]) => masteryLine(mastery, ship, gain)),
       standing: standing === progress.standing ? null : standingLine(standing, run.side, stood),
       war: war.line,
       word: wordOf(run, sim),
       pods: pods.lines,
+      capital: broken.length > 0 ? { design: CAPITALS[run.side], broken } : null,
     },
   };
+}
+
+/** The run's capital as it ends in `sim`'s sector: what the sector did to it, and a part of it broken by leaving it there uncleared. */
+function homeAtEnd(run, sim) {
+  const home = homeAfter(run.home, run.battle, sim);
+  if (run.battle || sim.cleared || !sim.home) return home;
+  return leftBeside(home, createRng(hashSeed(run.seed, 'left beside your capital', run.sector, run.route.join('.'))));
 }
 
 /**
@@ -1389,6 +1409,12 @@ function mergeStandingLine(saved) {
 /** A whole number from whatever was saved, toward 0, or 0 when it is not a finite number. */
 const cleanWhole = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.trunc(n) : 0);
 
+/** A saved summary's `{ design, broken }`, a navy's capital and its broken parts, or null when either is missing or unknown. */
+function mergeCapitalLine(saved) {
+  const broken = Array.isArray(saved?.broken) ? partsIn(saved.broken) : NONE;
+  return Object.values(CAPITALS).includes(saved?.design) && broken.length > 0 ? { design: saved.design, broken } : null;
+}
+
 /** A saved summary's pilot's line `{ callsign, side, text }`, or null when any of it is missing or unknown. */
 function mergeWord(saved) {
   const said = (s) => typeof s === 'string' && s.length > 0;
@@ -1404,7 +1430,7 @@ function mergeWord(saved) {
  * flags only when true; a mastery line for each known ship that gained some, its rank as its points reach (see
  * mergeMasteryLines), the standing line for a playable side that gained some (else none), and the war line as
  * campaign.js mergeWarLine repairs it; the best before the run (`was`) only where one was saved, so a summary from
- * before it says none; the pilot's line (see mergeWord). Null when it is not a record.
+ * before it says none; the pilot's line (see mergeWord) and your capital's (mergeCapitalLine). Null when it is not a record.
  */
 export function mergeSummary(saved) {
   if (!isRecord(saved)) return null;
@@ -1418,6 +1444,7 @@ export function mergeSummary(saved) {
     standing: mergeStandingLine(saved.standing),
     war: mergeWarLine(saved.war),
     word: mergeWord(saved.word),
+    capital: mergeCapitalLine(saved.capital),
     pods: Array.isArray(saved.pods) ? saved.pods.filter((l) => typeof l === 'string').slice(0, 5) : [],
     ...(typeof saved.was === 'number' ? { was: n('was') } : {}),
   };
