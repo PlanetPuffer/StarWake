@@ -106,17 +106,16 @@ Tried in the sim on the branch `pieces-try` (not for merging).
 
 - **Gunboat**: two engines, three turrets.
 - **Missile frigate**: its two racks.
-- **Dropship**: its two turrets.
 
-A strafer or minelayer was tried and left out: one in ten lost anything before it died. They and all the small ones lose a wing in their wreck, as today. The Tether's arms, the Aegis's ring, the buzzsaw's saw and the Reaver's plates already break, and stay as they are.
+Three more were tried and left out. A **dropship** with a turret gone costs you 12 to 20% less hull, so it is too easy with only two guns. A **strafer** or a **minelayer** is dead before it loses anything, nine times in ten. They and all the small ones lose a wing in their wreck, as today. The Tether's arms, the Aegis's ring, the buzzsaw's saw and the Reaver's plates already break, and stay as they are.
 
 **How a piece takes damage.** Hits already land on one sphere and carry the point where they met it.
 
 1. The hull takes every hit in full, as today. So **shooting a piece is never a waste**.
-2. The shot's line is followed on from where it met the sphere. If it passes near a standing piece, with no hull before it, that piece takes the same damage out of its own share of the hull (0.3 to 0.4 of it).
+2. The shot's line is followed on from where it met the sphere. If it passes near a standing piece, with no hull before it, that piece takes the same damage out of its own share of the hull (an engine 0.25 of it, a turret 0.2, a rack 0.28).
 3. With none left, the piece comes off.
 
-So where you come from decides what you take: from a gunboat's rear quarter the near engine, from above a turret, from a frigate's side the near rack. Aim-assist is untouched. A lean of the assist toward the piece under your nose was tried and dropped: in 80 sectors it made nothing easier or harder that held, and cost good hands up to 22% more hull in some.
+So where you come from decides what you take: from a gunboat's rear quarter the near engine, from above a turret, from a frigate's side the near rack. You need not aim off its middle, and it pays not to: hands told to aim at an engine took three to four times as long over a gunboat. Aim-assist is untouched. A lean of the assist toward the piece under your nose was tried and dropped: in 80 sectors it made nothing easier or harder that held, and cost good hands up to 22% more hull in some.
 
 A blast counts as a shot from whoever set it off. Beams' steady heat and burns carry no point, so they take no piece.
 
@@ -138,9 +137,22 @@ A cripple still calls, flees and rams as its role does. An ace and the rival pil
 
 **What it does to a fight.** Scripted hands, the same fights with and without the rule, the same seeds.
 
-@@TABLE@@
+| Fight | Hands | Time | Hull you lose | Pieces off a ship that has them |
+|---|---|---|---|---|
+| A gunboat alone, 160 fights | average | 0% ±1 | -3% ±1 | 0.34 |
+| A gunboat alone, 160 fights | good | 0% ±0 | 0% ±0 | 0.86 |
+| A missile frigate alone, 160 fights | average | 0% ±0 | 0% ±0 | 0.48 |
+| A missile frigate alone, 160 fights | good | 0% ±0 | 0% ±0 | 0.23 |
+| Sector 4, whole, 60 sectors | average | 1% ±1 | 6% ±7 | 0.33 |
+| Sector 4, whole, 60 sectors | good | 1% ±1 | 1% ±2 | 0.45 |
+| Sector 8, whole, 60 sectors | average | 0% ±0 | 0% ±2 | 0.34 |
+| Sector 8, whole, 60 sectors | good | 0% ±1 | 0% ±3 | 0.62 |
+| Sector 12, whole, 60 sectors | average | 0% ±0 | -1% ±1 | 0.26 |
+| Sector 12, whole, 60 sectors | good | -1% ±0 | -2% ±2 | 0.52 |
 
-The player's curve model cannot see pieces, so when it is built these are measured again on the real build: `killtime`, damage taken per sector, the solo and squadron bands, and a fleet battle's length. No band is loosened. If one does not hold, the first dial is the share of the hull a piece has.
+So on average it makes a fight neither easier nor harder, and a quarter to two thirds of these ships lose something before they die. The hands have only the starting gun, so half to nearly all of these sectors ran to the seven-minute cap: like with like, but not a player.
+
+The player's curve model cannot see pieces, so when it is built these are measured again on the real build: `killtime`, damage taken per sector, the solo and squadron bands, and a fleet battle's length. No band is loosened. If one does not hold, the first dial is a piece's share of the hull: at 0.7 of the shares here a gunboat costs you 12% less hull.
 
 **What it needs in `world.js`**: a call where a ship is made, one in `hurt`, a check in the two places an enemy fires, and the flight figures of a ship with an engine gone. About ten lines; the rest is `src/sim/pieces.js`, about 80. One new event, `pieceOff`, for the view and the sound. A joined game's guest must be told of it.
 
@@ -151,7 +163,7 @@ The film `gunboat-loses-pieces.mp4` (made by `pictures.mjs`, not kept here) show
 Every hit size, muzzle, mount and turret pivot stays. The plans that give them, and the wreck's cells, stay in `shipplan.js` and `sidekits.js` for the sim and stop being drawn, as with the ships you fly.
 
 - Most new bodies stay within 3% of their hit sphere. These reach further, in thin parts only: the Hegemony's shield drone (2.18 for 2.1), the buzzsaw's saw (3.98 for 3.1, as today's does), the pulse drone's horn (2.9 for 2.7), the barbshell's spines (4.13 for 3.6), the Ringfort's outer turrets (66.6 for 60; the ring's turrets are ships of their own there). None needs another hit size.
-- **Turrets are drawn at the plan's own pivots.** A gunboat's plan sets its deck turrets in line or side by side, by its look and for any builder, so each builder's gunboat is built in two shapes; the mockup draws one of the two for each, and the other has not been looked at. The dropship's belly turret is 0.7 off the sim's here, and a rogue strafer's guns, which its plan sets a little forward or back, are drawn one way.
+- **Turrets are drawn at the plan's own pivots.** A gunboat's plan sets its deck turrets in line or side by side, by its look and for any builder, so each builder's gunboat is built in two shapes; the mockup draws one of the two for each. The other was tried and sits well too, but side by side the Compact's seats stand out past its deck, which needs a little more width there. The dropship's belly turret is 0.7 off the sim's here, and a rogue strafer's guns, which its plan sets a little forward or back, are drawn one way.
 - A boss's parts stay ships of their own on their mounts. The Ringfort's rings and pylons and the Ironmaw's saws, vents and capacitors are drawn at the size and place the sim has them, so `partsfit.test.js` keeps holding.
 
 ## Cost
@@ -209,7 +221,7 @@ Small PRs, in order. The first waits for the kit's own first PR.
 
 1. **The kit's glow**: a dial for how far the glow stands behind the hull and how big it is far off, in place of the mockup's patch of its shader.
 2. **Group 1's looks**, drawn, shared and built in the jump. Nothing in the sim.
-3. **Pieces** on gunboat, frigate and dropship, with their measurements.
+3. **Pieces** on the gunboat and the frigate, with their measurements.
 4. **Group 2's looks.**
 5. **The animals**, in `creature.js`, on its own `sheet`, `cord`, `bead` and `flesh`; the mockup's copies of those are not carried over.
 6. **The leviathan**, head, coil and node, each still its own ship.
@@ -220,6 +232,6 @@ New looks and a new rule of the fight, nothing broken: a minor version, step 3 t
 ## For the owner
 
 1. **A gunboat with an engine gone turns at half its rate but is as fast as before.** You asked for a limp; slower made it easier. My pick: as here. It leans and trails smoke, so it reads as hurt.
-2. **Pieces only come off the gunboat, frigate and dropship.** My pick: yes. Smaller ones die before it shows.
+2. **Pieces only come off the gunboat and the missile frigate.** My pick: yes. Smaller ones die before it shows, and the dropship got too easy.
 3. **The Ringfort in one grey paint**, in place of the raiders' five. My pick: yes; the five all came out dark.
 4. **The mine tender is a little harder to find against a nebula than today.** My pick: leave it, it stands still and its mines light up; the other choice is brighter lamps.
