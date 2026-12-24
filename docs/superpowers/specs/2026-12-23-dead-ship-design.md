@@ -1,6 +1,6 @@
 # The dead ship: a huge wreck adrift that you can fly and fight inside
 
-Status: **approved by the owner on 2026-12-24** ("Sure to dead ship"), step 1 built (see "Built: the plan and the solids"), in no run yet. Pictures: `docs/mockups/dead-ship/`.
+Status: **approved by the owner on 2026-12-24** ("Sure to dead ship"), steps 1 and 2 built (see the "Built" sections), in no run yet. Pictures: `docs/mockups/dead-ship/`.
 Marks: *(Owner)* said so, *(Proposal)* mine to be changed.
 
 **How I read the owner.** Offered "fight inside a giant dead ship", they answered (2026-12-23): "can be something floating
@@ -138,3 +138,52 @@ the machine was very busy).
 strongbox; locks are not broken by its walls; the camera passes into a wall near it; the shield recharges as anywhere.
 A phase blink inside it can end in a wall, and a beacon's wing arrives 60 behind you, wall or not (7 of 120 in one); both are
 pushed out unhurt (see the backlog).
+
+## Built: the guide (step 2, `dead-ship-two`, 2026-12-24)
+
+Enemies fly through it after you. Still in no run (`DEAD_SHIPS_OUT` is off).
+
+**How:** `src/sim/wreckguide.js` stands between what a ship's own mind asks for and its controls, near the wreck only. With
+a clear course and what it is after in sight, a ship flies as it likes. Otherwise it is led to the next of 50 points on the
+shortest way there. Near walls it goes no faster than it can turn or stop. A sector without a wreck has no guide.
+
+**The two limits hold in every set-up flown.** You are led to and fro through it at 60, never firing, against a sector's own
+waves: 8 seeds each of 117 set-ups (sectors 3 to 15; each navy, the Bloom, unaligned; open, rival and border space; five
+kinds of field; also you at 120, holding still in the middle hall, with a wing, and against a rival flight of four).
+
+| | Limit | Worst set-up | All of it |
+|---|---|---|---|
+| Dead on its walls | 1 in 20 (5%) | 2.5% (corona, sector 12) | 235 of 40,516 (0.6%) |
+| Stuck | 3 s | 2.2 s (a jelly) | |
+
+Without the guide 32% to 41% died on its walls (sectors 4, 8 and 12).
+
+**Is it a place to be safe in?** What lands on you a second, sectors 4, 8 and 12 in a rival's space:
+
+| | In the wreck | The same in open space |
+|---|---|---|
+| Flying through, the waves after you | 1.61 | 2.05 |
+| Holding in the middle hall, the waves after you | 2.03 | 3.59 |
+| Flying through, a rival flight of four after you | 1.88 | 3.46 |
+
+So it is a fight, but its walls are still cover: a little over half as much lands on you if you hold in the middle, or with a rival flight after you. **For step 4:**
+the halved recharge has to make up for that, and its camping test has to say so.
+
+**Rulings:**
+
+- **Every ship is guided:** raiders, creatures, rival pilots, your wing and your brood. Big ships go in as well until step 4
+  has them wait outside.
+- **A ship holds its fire while a wall hides what it is after.** A pilot with no foe still fires at what crosses its nose.
+- **Boost:** it needs a second of clear course. A ship being led does not boost, or needlefins dash into the walls; a pilot
+  may, to keep up or to shake a leech off.
+- **"Stuck" is counted only at a wall or while being led.** Barbshells, scavengers and jellies stand off you by choice, in
+  open space too, for up to 46 s.
+- **50 points,** not 46: the tight ways have one at each end, and there are more round the outside.
+
+**Cost:** 0.11 to 0.12 ms a step against 0.04 in open space, on a quiet machine; 2 ms, once, to build (8 at worst).
+
+**Known:**
+
+- A wingman takes longer to shake a leech off in here: 0.5 to 2.9 s in seven of eight tries, 9.4 in one; 0.5 in open space.
+- A led ship does not steer round rocks. The field is kept 80 clear of the wreck, and one of about 620 died on one.
+- Close calls (`src/sim/closecall.js`) count its walls, as any big hull's: skimming them pays you a little boost.
