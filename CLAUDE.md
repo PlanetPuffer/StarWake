@@ -111,7 +111,7 @@ when the way of working changes (edit it in a PR like any other file).
   ironclad, nightjar, scatter, hulls, hulls-more, cruisers,
   capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic,
   capital-doors, capital-repair, capital-tab, capital-improved, batteries, capital-guns, capital-compare, hive-ark, ark-home, ark-regrow, home-ground, flights, duel, brood, hangar, incursion,
-  jump, broadsides, battle-wrecks, loadout-ships, chain, convoy, courier-marks, escort-marks, snare, dead-ship, flare, comet, grafter, skies, landmarks, recordings)
+  jump, broadsides, battle-wrecks, loadout-ships, chain, convoy, courier-marks, escort-marks, snare, dead-ship, flare, comet, grafter, skies, landmarks, recordings, ark-route)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
@@ -122,6 +122,9 @@ when the way of working changes (edit it in a PR like any other file).
   approved look is `docs/mockups/ship-looks/arsenal.jpg`.
 - `node tests/tools/grafterlook.mjs <out.jpg> [views|guns|weapons]`: the Grafter from every side, bare and with three stolen
   guns, the four stolen guns, or every weapon on it, on one sheet, on the GPU, for a change to its hull or guns (see that file).
+- `node tests/tools/raiderlooks.mjs <out folder> [--before <checkout, or origin's branch or commit>] [--roles a,b] [--away 250] [--act 0-1] [--squad]`:
+  the common enemy fighters by every side that builds them, close by and at fighting distance, against dark space and a bright sky,
+  another checkout's beside them, on the GPU, for a change to their drawings, paint or light (see that file).
 - `node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [film] [tones]`: a boss drawn as a warship (`src/gen/warships`,
   `src/render/warship.js`) stood in the real game on the GPU, met in a run or not: from three sides, its fittings working,
   hurt, a film of its parts moving, and how light it reads, for a change to a warship's hull or its shader (see that file);

@@ -1,7 +1,7 @@
 // The film of the pieces, by the rule tried in the sim: a gunboat under your guns loses its left engine and from then on
 // turns at half its rate, no slower along its line, then its forward turret, whose turn to fire stays silent.
 import * as THREE from 'three';
-import { restState } from '../ship-looks/motion.js';
+import { restState } from '../../../src/gen/shipkit/motion.js';
 
 export const SECONDS = 9;
 const ENGINE_OFF = 3.0, TURRET_OFF = 6.1; // your fire is on each for the 1.75 s before
