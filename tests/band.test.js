@@ -111,17 +111,19 @@ test('with nothing to follow it, the band is silent after an ending', () => {
 test("with your hull nearly gone the band is dulled, your heart beats, and the score's own is left out", () => {
   const { fake, band, go, out } = playing(boss(3));
   const leadsTo = (n, to, seen = new Set()) => n === to || (!seen.has(n) && seen.add(n) && n.to.some((next) => next.kind && next.kind !== 'filter' && leadsTo(next, to, seen)));
-  const yours = () => fake.nodes.filter((n) => n.began !== undefined && leadsTo(n, out)); // past the muffle
-  go(2);
-  assert.equal(yours().length, 0);
+  /** The low knocks heard past the muffle over `seconds`, looked at while they are plugged in. */
+  const knocks = (seconds) => {
+    const heard = new Set();
+    for (let i = 0; i < seconds * 4; i++) { go(0.25); for (const n of fake.nodes) if (n.type === 'wave' && leadsTo(n, out)) heard.add(n); }
+    return heard.size;
+  };
+  assert.equal(knocks(2), 0);
   band.hurt(true);
-  go(4);
-  const beats = yours().filter((n) => n.type === 'wave').map((n) => n.began);
-  assert.ok(beats.length >= 6 && beats.length <= 10, `${beats.length} knocks`);
+  const n = knocks(4);
+  assert.ok(n >= 6 && n <= 10, `${n} knocks`);
   band.hurt(false);
-  const had = yours().length;
-  go(3);
-  assert.equal(yours().length, had);
+  go(1.5);
+  assert.equal(knocks(3), 0);
 });
 
 test('after a stall the band goes on from now, rather than playing a pile of late notes', () => {
@@ -142,4 +144,13 @@ test("a new sector's music starts at once, in its own key, and plays what was as
   fake.starts.length = 0;
   go(0.2);
   assert.ok(Math.abs(Math.min(...fake.starts.map((s) => s.t)) - (t + 0.05)) < 1e-6);
+});
+
+test('a note over is unplugged: a long fight costs no more than a short one', () => {
+  const { fake, go } = playing({ scene: 'march', stage: 2, mood: 'even', mine: 'compact', theirs: 'bloom' });
+  const plugged = () => fake.nodes.filter((n) => n.kind === 'gain' && n.to.length > 0 && !n.gain.events.length).length;
+  go(20);
+  const early = plugged();
+  go(60);
+  assert.ok(plugged() < early * 1.3, `${early} after 20 s, ${plugged()} after 80`);
 });

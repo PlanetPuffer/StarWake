@@ -68,12 +68,12 @@ export function scoreAt(plan, state, bar, step) {
 
 /** The voices of these scenes that the game's band has not: a duel's wood block and the Bloom's clicking. */
 export const moreVoices = ({ tone, burst, about, rnd }, layer) => ({
-  wood(n, t) {
-    tone('sine', 1040 * about(0.02), 880, t, 0.045, 0.09 * n.vel, layer.tick);
-    burst(t, 0.012, 0.06 * n.vel, 'bandpass', 2400, 1800, layer.tick);
-  },
-  click(n, t) {
+  wood: [layer.tick, (n, t, len, to) => {
+    tone('sine', 1040 * about(0.02), 880, t, 0.045, 0.09 * n.vel, to);
+    burst(t, 0.012, 0.06 * n.vel, 'bandpass', 2400, 1800, to);
+  }],
+  click: [layer.tick, (n, t, len, to) => {
     const f = 1500 + 2600 * rnd();
-    for (let k = 0; k < 3; k++) burst(t + k * (0.022 + 0.01 * rnd()), 0.012, 0.05 * n.vel, 'bandpass', f * (1 + k * 0.12), f, layer.tick, { q: 6 });
-  },
+    for (let k = 0; k < 3; k++) burst(t + k * (0.022 + 0.01 * rnd()), 0.012, 0.05 * n.vel, 'bandpass', f * (1 + k * 0.12), f, to, { q: 6 });
+  }],
 });
