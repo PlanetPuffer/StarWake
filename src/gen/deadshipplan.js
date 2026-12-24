@@ -173,8 +173,9 @@ function builder(scale, put) {
 
 /**
  * The dead ship of `seed`, in its own frame, its middle near the origin:
- * - `solids`: its boxes (see sim/solids.js), each with the `part` it is;
- * - `pieces`: bow to stern, each its `kind`, `flip` and `middles`, the middle of each way through it;
+ * - `solids`: its boxes (see sim/solids.js), each with the `part` it is and the `piece` it is of;
+ * - `pieces`: bow to stern, each its `kind`, `flip` and `middles`, the middle of each way through it; its own `center`, `turn`
+ *   (null if none) and `size` ([half breadth, half height, corners' cut]);
  * - `line`: the points of a way through all of it, from outside its bow to outside its stern;
  * - `ways`: its ways in, each its `kind` (bow, stern, break, roof, side or ribs), a point `inside` and one `outside`;
  * - `points`: where a pilot can fly from one to the next, in its ways, at its holes and round its outside (see sim/wreckguide.js);
@@ -192,7 +193,7 @@ export function deadShip(seed) {
   drawn.forEach((piece, i) => {
     const { kind, flip } = piece, tight = kind === 'way' || kind === 'twin', q = i < breakAt ? null : turn;
     const put = (part, centre, half, own = null) => solids.push({
-      type: 'box', part, center: place(i, centre.toArray()).toArray(), half, turn: own && q ? q.clone().multiply(own) : own ?? q,
+      type: 'box', part, piece: i, center: place(i, centre.toArray()).toArray(), half, turn: own && q ? q.clone().multiply(own) : own ?? q,
     });
     const b = builder(tight ? 1 : TAPER[i], put);
     if (i === 0) { // a long lower jaw under its open mouth
@@ -201,7 +202,7 @@ export function deadShip(seed) {
     }
     if (i === drawn.length - 1) for (const s of [1, -1]) put('pod', new Vector3(s * (b.x + 24), -8, 24), [25, 32, 72]); // its engines
     const { middles, ways: own } = KINDS[kind](b, piece);
-    pieces.push({ kind, flip, middles: middles.map((m) => place(i, m)) });
+    pieces.push({ kind, flip, middles: middles.map((m) => place(i, m)), center: place(i, [0, 0, 0]), turn: q, size: [b.x, b.y, b.cut] });
     for (const [way, inside, outside] of own) ways.push({ kind: way, inside: place(i, inside), outside: place(i, outside) });
     const [mx, my] = middles[0];
     const along = tight ? [-HALF - 4, 0, HALF + 4] : [0];

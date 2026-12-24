@@ -121,6 +121,10 @@ when the way of working changes (edit it in a PR like any other file).
   approved look is `docs/mockups/ship-looks/arsenal.jpg`.
 - `node tests/tools/grafterlook.mjs <out.jpg> [views|guns|weapons]`: the Grafter from every side, bare and with three stolen
   guns, the four stolen guns, or every weapon on it, on one sheet, on the GPU, for a change to its hull or guns (see that file).
+- `node tests/tools/warshiplook.mjs <out dir> [views] [doors] [hurt] [film] [tones]`: a boss drawn as a warship (`src/gen/warships`,
+  `src/render/warship.js`) stood in the real game on the GPU, met in a run or not: from three sides, its fittings working,
+  hurt, a film of its parts moving, and how light it reads, for a change to a warship's hull or its shader (see that file);
+  `npm run gpuframe -- --stage` says what it costs beside today's Dreadnought.
 - `node scripts/picture-sheet.mjs <out.jpg> [--cols n] [--width px] <label=file.png> ...`: any shots side by side, labelled,
   when what to compare is not one scenario's before and after (another ship from the same distance; see that file).
 - `npm run heat` (`-- --scenes a,b --hz 120 --limit 60,display --html before=x.html,after=y.html`): what the running
@@ -136,7 +140,7 @@ when the way of working changes (edit it in a PR like any other file).
   out, facing a scene and turned away from it, for a change meant to draw the same for less (see that file; on GitHub with
   `--software --size 480x270 --ratio 1`, for the time).
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
-  [--ground] [--launch] [--trap]`: the frames that come late in the jump between sectors, or the launch, how late and in which part of it, for
+  [--ground] [--launch] [--trap] [--wreck]`: the frames that come late in the jump between sectors, or the launch, how late and in which part of it, for
   a change to the jump, to how a sector's view is made or to what a sector draws (see that file).
 - `node tests/tools/jumpbreaks.mjs [dist/starwake.html]`: that jump broken off in the built game (Esc, the window or the
   mouse lost, the page left, keys, a change of quality or size) and what jumps leave on the GPU, for a change to the jump
