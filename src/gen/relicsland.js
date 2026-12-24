@@ -1,7 +1,7 @@
 // The rocky, the ice and the lava planet's landmarks drawn with the ship kit (docs/superpowers/specs/2026-12-24-planet-fights-design.md,
 // section 4), as gen/relics.js has the desert's and the ocean's: a listening dish on a hillside, a digging wheel stopped at its
 // work, a freighter frozen in to its deck, a drill tower on stilts, foundry towers with a chain bridge, a dam holding back the lava.
-// Drawn in gen/shipkit/relicsland.js, but for the dam's lava (FLOW, drawn in render/relics.js).
+// Drawn in gen/shipkit/relicsland.js, but for the dam's lava (flowAt, drawn in render/relics.js).
 import { createNoise3D, fbm3 } from '../core/noise.js';
 import { createRng } from '../core/rng.js';
 import { add, cross, normalize, scale } from './geom.js';
@@ -12,7 +12,10 @@ const ball = (at, r) => ({ ball: [at, r] });
 const round = (n, from = 0) => Array.from({ length: n }, (_, i) => from + (i / n) * TAU);
 const onRing = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
 /** The beams of a truss between two chords, each from an end to an end, `n` of them back and forth. */
-export const webOf = ([a0, a1], [b0, b1], n) => Array.from({ length: n }, (_, i) => { const at = ([p, q], t) => p.map((v, k) => v + (q[k] - v) * t), [from, to] = i % 2 ? [[b0, b1], [a0, a1]] : [[a0, a1], [b0, b1]]; return [at(from, i / n), at(to, (i + 1) / n)]; });
+export const webOf = (a, b, n) => Array.from({ length: n }, (_, i) => {
+  const at = ([p, q], t) => p.map((v, k) => v + (q[k] - v) * t), [from, to] = i % 2 ? [b, a] : [a, b];
+  return [at(from, i / n), at(to, (i + 1) / n)];
+});
 /** A turn that also draws a shape out `long` times its length along its Z. */
 const stretched = (turn, long) => turn.map(([a, b, c]) => [a, b, c * long]);
 
@@ -54,7 +57,7 @@ export const WALL_WIDE = DAM.R * DAM.step; // a length of it
 const POOL = { top: 11, back: 18, inside: DAM.R - 0.5 };
 
 const mast = (a) => [onRing(a, DISH.A - 0.2, DISH.D), onRing(a, 0.8, DISH.F)];
-export const LAND = {
+const LAND = {
   dish: [
     ...[0.9, 2.2, 3.5, 4.8, 6.1, 7.4, 8.7, 10].flatMap((r) => round(Math.max(3, Math.ceil((TAU * r) / 1.25)), r).map((a) => ball(onRing(a, r, bowlAt(r) - 0.3), 0.85))),
     ...round(54).map((a) => ball(onRing(a, DISH.A, DISH.D - 0.35), 0.85)),

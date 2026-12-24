@@ -110,3 +110,16 @@ test('a relic is one mesh, or two with its rock or its lava, and its shapes outl
     createRelic(l).dispose(); // drawn again from the shapes kept
   }
 });
+
+test("the needles' 1,400 solids are laid out where they come to stand, not at every spot tried", () => {
+  const { needles } = RELICS;
+  let laid = 0;
+  RELICS.needles = (...args) => {
+    const relic = needles(...args);
+    return relic && { ...relic, lay: () => { laid++; return relic.lay(); } };
+  };
+  try {
+    for (const seed of [1, 2, 3, 4, 5]) assert.equal(place('ocean', 'needles', seed).l.kind, 'needles');
+  } finally { RELICS.needles = needles; }
+  assert.ok(laid >= 5 && laid <= 10, `laid ${laid} times for 5 planets`);
+});
