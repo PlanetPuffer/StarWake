@@ -352,7 +352,8 @@ The owner agreed that leaving a battle you are losing should count as a loss. §
 | The browser killed with no word to the page | Nothing is banked: the run is gone and the save is as it was before it | As before | As before |
 
 **Rulings while building**
-- **Losing** is the two hull bars and nothing else, with no margin: they are what decides a battle, and both are on screen.
+- **Losing** is the two hull bars and nothing else, with no margin: they are what decides a battle, and both are on screen (as whole
+  percentages, so two that read the same can differ by under one; the pause screen's line settles it).
   Parts down do not count, nor does a battle whose capitals are not yet standing (the first moment of the sector).
 - **The pause screen** asks nothing before End run, so its one line of small print says "Ending the run now loses this
   battle" in place of the note on loadouts, only while that is so. The run's end already names the battle lost and the

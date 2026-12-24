@@ -180,8 +180,10 @@ test('every way out of a battle, losing, even and ahead: only dying or staying a
     assert.deepEqual([next.home.broken, next.home.lost, next.war.fleetLost ?? 0], [['defences', 'decks'], false, 0]);
     assert.equal(leavingLoses(run, left), false);
   }
-  const died = flownIn({ ...bars(0.4, 0.5), player: { ...losing.player, alive: false } });
-  assert.deepEqual(bank(died), [['defences', 'decks'], [], {}], 'dying is not leaving');
+  for (const [ours, theirs] of [[0.4, 0.5], [0.5, 0.5], [0.6, 0.5]]) {
+    const died = flownIn({ ...bars(ours, theirs), player: { ...losing.player, alive: false } });
+    assert.deepEqual(bank(died), [['defences', 'decks'], [], {}], `dying at ${ours} to ${theirs} is not leaving`);
+  }
   assert.equal(leavingLoses(run, losing), true);
   assert.equal(leavingLoses(launch(2), losing), false, 'no battle');
   assert.equal(leavingLoses(run, flownIn({ battleOver: 'lost' })), false, 'lost already');
