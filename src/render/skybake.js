@@ -68,7 +68,7 @@ float veil(vec2 p, float n) {
   float line = 0.42 + 0.3 * at(vec2(p.x * 0.55, 0.0), n, 3), down = line - p.y, x = p.x / 1.92;
   float folds = 0.45 + 0.55 * smoothstep(-0.5, 0.6, at(vec2(p.x * 2.6 + down * 0.35, down * 0.3), n, 3)), threads = 0.6 + 0.4 * at(vec2(p.x * 11.0 + down * 0.8, down * 0.5), n + 2.0, 4);
   float longest = 0.75 + 0.55 * at(vec2(p.x * 1.3, 4.0), n, 3);
-  return smoothstep(0.0, 0.07, down) * exp(-max(0.0, down) / longest * 2.6) * smoothstep(1.0, 0.5, -p.y) * folds * threads * max(0.0, 1.0 - x * x) * 1.25;
+  return smoothstep(0.0, 0.07, down) * exp(-max(0.0, down) / longest * 2.6) * (1.0 - smoothstep(0.5, 1.0, -p.y)) * folds * threads * max(0.0, 1.0 - x * x) * 1.25;
 }
 // From straight above or below: p is -1 to 1 each way.
 float patchOf(vec2 p, float n) {
@@ -83,7 +83,7 @@ float puff(vec2 p, float n) {
   vec2 w = p + vec2(at(p * 1.8, n, 3), at(p * 1.8 + 6.0, n, 3)) * 0.2;
   float q = 0.0;
   for (float i = 0.0; i < 14.0; i++) { float a = hash(n * 9.0 + i) * 6.283, d = 0.5 * sqrt(hash(n * 9.0 + i + 40.0)); q += bowl(w, vec2(cos(a), sin(a)) * d, 0.2 + 0.2 * hash(n * 9.0 + i + 80.0)); }
-  return max(0.0, q * 0.8 - 0.1 - (0.5 - lumps(p * 2.0, n + 3.0)) * 0.9) * smoothstep(0.98, 0.7, length(p));
+  return max(0.0, q * 0.8 - 0.1 - (0.5 - lumps(p * 2.0, n + 3.0)) * 0.9) * (1.0 - smoothstep(0.7, 0.98, length(p)));
 }
 void main() {
   vec2 cell = vUv * 4.0;
@@ -92,11 +92,11 @@ void main() {
     vec2 c = vec2(vUv.x * 2.0, cell.y - 2.0), p = fract(c) * vec2(4.0, 2.0) - vec2(2.0, 1.0);
     float n = floor(c.x) + 2.0 * floor(c.y);
     q = uKind == 0 ? heap(p, n) : uKind == 1 ? bank(p, n) : uKind == 2 ? streak(p, n) : veil(p, n);
-    q *= smoothstep(1.0, 0.93, abs(p.x) * 0.5) * smoothstep(1.0, 0.93, abs(p.y));
+    q *= (1.0 - smoothstep(0.93, 1.0, abs(p.x) * 0.5)) * (1.0 - smoothstep(0.93, 1.0, abs(p.y)));
   } else {
     vec2 p = fract(cell) * 2.0 - 1.0;
     q = cell.y >= 1.0 ? patchOf(p, floor(cell.x)) : puff(p, floor(cell.x));
-    q *= smoothstep(1.0, 0.93, max(abs(p.x), abs(p.y)));
+    q *= 1.0 - smoothstep(0.93, 1.0, max(abs(p.x), abs(p.y)));
   }
   gl_FragColor = vec4(q, 0.0, 0.0, 1.0);
 }`;

@@ -162,7 +162,7 @@ export function createSkyClouds(terrain, sheet, sky) {
   const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: u, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }));
   mesh.name = 'sky clouds';
   mesh.frustumCulled = false; // it is all round the camera
-  mesh.renderOrder = -0.5;    // before everything else see-through but the sea: they are behind nearly all of it
+  mesh.renderOrder = -2; // over the sea and the far war, under all smoke (-1, see effects.js) and what else is see-through, which is nearly always nearer
   const wrap = (v) => v - 2 * REACH * Math.floor((v + REACH) / (2 * REACH));
 
   return {

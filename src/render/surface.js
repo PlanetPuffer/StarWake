@@ -146,7 +146,7 @@ const SKY_FRAGMENT = /* glsl */ `
     vec3 d = normalize(vDir);
     vec3 c = skyAt(d);
     float s = max(dot(d, uSunDir), 0.0);
-    c = mix(c, uHighTone * (0.85 + 0.4 * pow(s, 8.0)), texture2D(uHighMap, d.xz / (1.0 + max(d.y, 0.0)) * 0.5 + 0.5).r * uHigh);
+    c = mix(c, uHighTone * (0.85 + 0.4 * pow(s, 8.0)), texture2D(uHighMap, d.xz / (1.0 + max(d.y, 0.0)) * 0.5 + 0.5).r * uHigh * step(0.0, d.y));
     c += uSun * (pow(s, 900.0) * 3.0 + pow(s, 12.0) * 0.12) * (1.0 - 0.75 * uDust);
     if (uDust > 0.0) { // bands of dust streaming overhead
       vec3 w = vec3(dot(d.xz, uWind), d.y * 3.2, dot(d.xz, vec2(-uWind.y, uWind.x)));
@@ -269,7 +269,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   root.add(clouds.mesh);
   const war = sim.objective ? createFarWar(terrain, sheet.texture, air) : null; // over a planet with targets
   if (war) root.add(war.mesh);
-  if (water) liquid.renderOrder = -1; // see-through too, and under them all
+  if (water) liquid.renderOrder = -4; // see-through too, and under the war (-3), the clouds (-2) and all smoke (-1)
   const mist = new THREE.Color(), mistSeen = new THREE.Color(); // the air in a cloud, and as Low lays it on (see filmed)
   /** The clouds in the colours of the sky as it is now. */
   function paintClouds() {
@@ -280,6 +280,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
     mist.copy(tones.lit).lerp(tones.shade, 0.5);
     for (const c of ['r', 'g', 'b']) mist[c] = Math.max(mist[c], horizon[c]);
     mistSeen.copy(filmed(mist));
+    for (const c of ['r', 'g', 'b']) mistSeen[c] = Math.max(mistSeen[c], horizon[c]);
   }
   paintClouds();
 

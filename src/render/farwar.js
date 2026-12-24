@@ -7,14 +7,17 @@ import { SURFACE } from '../gen/terrain.js';
 import { TILE_GLSL } from './skybake.js';
 import { SKY_GLSL } from './skyclouds.js';
 
-const PAST = [600, 950]; // how far past the arena's edge it stands: more than anything in it is wide
+const PAST = [600, 950]; // how far past the arena's edge it stands: more than anything in it reaches
 const PUFFS = 30;     // puffs in a column of smoke…
-const RISE = 80;      // …each this many seconds going up it
+const RISE = 80;      // …each this many seconds going up it…
+const GROWN = [0.55, 2.3], VARIED = [0.8, 0.4], ASTRAY = 0.7; // …as wide as this and by this more at its top, for the column's width, by a chance share of it, and off its line by this share of its own width
+const WANDER = 240, FLARE = [0.6, 0.6]; // how wide a flash's place is, and its size, by a chance share
+const CLIMB = [210, 16], FADES = [2.2, 3.8], SWAY = 0.5; // a round's speed up and what it loses of it, when it is spent, and how far one burst's lean strays from the last's
 const FLASHES = 7, LINES = 3, ROUNDS = 9; // flashes, and lines of tracer of this many rounds each
 export const LEAN = 0.55; // how far a column leans on the wind at its top, a share of its height
 const SMOKE = 0, FLASH = 1, TRACER = 2;
 
-/** Where the war off `terrain`'s arena stands: its `smokes`, `flashes` and `lines` of tracer, each { x, y, z, … }. */
+/** Where the war off `terrain`'s arena stands: its `smokes`, `flashes` and `lines` of tracer, each { x, y, z, reach, … }: `reach` is how far over the ground any of it gets from its foot (or, smoke, from its leaning line). */
 export function planFarWar(terrain) {
   const { seed, wind } = terrain.plan, r = createRng(seed).fork('far war'), front = r.range(0, Math.PI * 2);
   /** A place the way `angle`, past the arena's edge (a square), and further where a wind blowing in would lean its smoke, `high`, over it. */
@@ -25,9 +28,10 @@ export function planFarWar(terrain) {
     return { x, y: Math.max(terrain.surfaceAt(x, z), terrain.mean - 40), z, high };
   };
   // Most of it one way, the front's, and a column of smoke behind you: a war has a side to it.
-  const smokes = Array.from({ length: r.int(2, 3) }, (_, i) => ({ ...spot(front + [-0.5, 2.6, 0.45][i] + r.range(-0.3, 0.3), r.range(620, 940)), wide: r.range(75, 115) }));
-  const flashes = Array.from({ length: FLASHES }, (_, i) => ({ ...spot(front + (i - (FLASHES - 1) / 2) * 0.3 + r.range(-0.15, 0.15)), wide: r.range(420, 760) }));
-  const lines = Array.from({ length: LINES }, (_, i) => ({ ...spot(front + (i - 1) * 0.6 + r.range(-0.2, 0.2)), lean: r.range(0.25, 0.7) * (i % 2 ? 1 : -1) }));
+  const across = (GROWN[0] + GROWN[1]) * (VARIED[0] + VARIED[1]) * (1 + ASTRAY) * Math.SQRT1_2; // a puff's half side at its widest and turned, and how far astray it is
+  const smokes = Array.from({ length: r.int(2, 3) }, (_, i) => ({ ...spot(front + [-0.5, 2.6, 0.45][i] + r.range(-0.3, 0.3), r.range(620, 940)), wide: r.range(75, 115) })).map((s) => ({ ...s, reach: s.wide * across }));
+  const flashes = Array.from({ length: FLASHES }, (_, i) => ({ ...spot(front + (i - (FLASHES - 1) / 2) * 0.3 + r.range(-0.15, 0.15)), wide: r.range(420, 760) })).map((f) => ({ ...f, reach: (WANDER + f.wide * (FLARE[0] + FLARE[1])) / 2 }));
+  const lines = Array.from({ length: LINES }, (_, i) => ({ ...spot(front + (i - 1) * 0.6 + r.range(-0.2, 0.2)), lean: r.range(0.25, 0.7) * (i % 2 ? 1 : -1) })).map((l) => ({ ...l, reach: Math.sin(Math.atan(Math.abs(l.lean) + SWAY / 2)) * (CLIMB[0] * FADES[1] - CLIMB[1] * FADES[1] ** 2) }));
   return { smokes, flashes, lines };
 }
 
@@ -49,9 +53,9 @@ void main() {
   vAcross = p * 2.0;
   vUv = p + 0.5;
   if (aAt.w < 0.5) {
-    float t = fract(aHow.z + uTime / ${RISE.toFixed(1)}), seed = aHow.w, s = aHow.y * (0.55 + 2.3 * t) * (0.8 + 0.4 * hash(seed)), turn = (hash(seed + 3.0) - 0.5) * (2.0 + 1.6 * t);
+    float t = fract(aHow.z + uTime / ${RISE.toFixed(1)}), seed = aHow.w, s = aHow.y * (${GROWN.join(' + ')} * t) * (${VARIED.join(' + ')} * hash(seed)), turn = (hash(seed + 3.0) - 0.5) * (2.0 + 1.6 * t);
     high = t * aHow.x;
-    at += vec3(uWind.x, 0.0, uWind.y) * t * t * aHow.x * ${LEAN.toFixed(2)} + vec3(0.0, high, 0.0) + vec3(hash(seed + 5.0) - 0.5, 0.0, hash(seed + 7.0) - 0.5) * s * 0.7;
+    at += vec3(uWind.x, 0.0, uWind.y) * t * t * aHow.x * ${LEAN.toFixed(2)} + vec3(0.0, high, 0.0) + vec3(hash(seed + 5.0) - 0.5, 0.0, hash(seed + 7.0) - 0.5) * s * ${ASTRAY};
     size = vec2(s);
     p = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * p;
     share = pow(1.0 - t, 0.8) * smoothstep(0.0, 0.06, t);
@@ -59,20 +63,20 @@ void main() {
     vAcross.x = 0.5 + 0.5 * dot(uSunDir, right);
   } else if (aAt.w < 1.5) { // each goes off when its own clock comes round, now and then, a little to one side
     float clock = uTime / (2.6 + 2.2 * hash(aHow.y)) + hash(aHow.y + 2.0) * 9.0, beat = floor(clock), t = clock - beat;
-    size = vec2(aHow.x, aHow.x * 0.55) * (0.6 + 0.6 * hash(beat + aHow.y));
+    size = vec2(aHow.x, aHow.x * 0.55) * (${FLARE.join(' + ')} * hash(beat + aHow.y));
     vUv = puffTile(vUv, floor(hash(beat + aHow.y * 3.0) * 3.99)); // what it lights is smoke
-    at += right * (hash(beat * 1.7 + aHow.y) - 0.5) * 240.0 + vec3(0.0, 24.0, 0.0);
-    share = step(0.45, hash(beat * 2.3 + aHow.y)) * (exp(-t * 16.0) + 0.6 * exp(-pow((t - 0.16) * 22.0, 2.0))) * smoothstep(0.0, 0.012, t);
+    at += right * (hash(beat * 1.7 + aHow.y) - 0.5) * ${WANDER.toFixed(1)} + vec3(0.0, 24.0, 0.0);
+    share = step(0.45, hash(beat * 2.3 + aHow.y)) * (exp(-t * 16.0) + 0.6 * exp(-(t - 0.16) * (t - 0.16) * 484.0)) * smoothstep(0.0, 0.012, t);
   } else { // rounds one after another up the same path, every so often
-    float clock = uTime / 13.0 + hash(aHow.z + 1.0), beat = floor(clock), t = (clock - beat) * 13.0 - aHow.y * 0.27, lean = aHow.x + (hash(beat + aHow.z) - 0.5) * 0.5;
+    float clock = uTime / 13.0 + hash(aHow.z + 1.0), beat = floor(clock), t = (clock - beat) * 13.0 - aHow.y * 0.27, lean = aHow.x + (hash(beat + aHow.z) - 0.5) * ${SWAY};
     vec3 along = normalize(vec3(right.x * lean, 1.0, right.z * lean));
-    high = t * 210.0 - t * t * 16.0;
+    high = t * ${CLIMB[0].toFixed(1)} - t * t * ${CLIMB[1].toFixed(1)};
     at += along * high;
     vec3 seen = along;
     right = normalize(cross(seen, cameraPosition - at));
     up = seen;
     size = vec2(12.0, 46.0);
-    share = step(0.0, t) * (1.0 - smoothstep(2.2, 3.8, t)) * step(0.3, hash(beat * 3.1 + aHow.z));
+    share = step(0.0, t) * (1.0 - smoothstep(${FADES.join(', ')}, t)) * step(0.3, hash(beat * 3.1 + aHow.z));
   }
   at += right * p.x * size.x + up * p.y * size.y;
   vWorld = at;
@@ -134,7 +138,7 @@ export function createFarWar(terrain, sheet, sky) {
   }));
   mesh.name = 'far war';
   mesh.frustumCulled = false; // it is all round the arena
-  mesh.renderOrder = -0.6;    // behind the clouds
+  mesh.renderOrder = -3; // behind the clouds
   return {
     mesh,
     update(time, clear) {

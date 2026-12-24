@@ -7,8 +7,8 @@ import { BIOMES, SURFACE, createTerrain, planSurface } from '../src/gen/terrain.
 import { LOOKS } from '../src/render/palettes.js';
 import { CLOUDS, REACH, cloudTones, createSkyClouds } from '../src/render/skyclouds.js';
 import { LEAN, planFarWar } from '../src/render/farwar.js';
-import { filmed } from '../src/render/fog.js';
 import { createSim } from '../src/sim/world.js';
+import { controls, run } from './simkit.js';
 
 // Enough of a 2D canvas for the glow textures (see showview.test.js).
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
@@ -50,6 +50,12 @@ test('the clouds stand still in the world but for the wind, are always round the
   clouds.update(0, eyeAt(300, y, -200), 'high');
   const now = placed(clouds);
   for (const c of near) assert.ok(now.some((d) => Math.hypot(d.x - c.x, d.y - c.y, d.z - c.z) < 0.01), 'a cloud moved with the camera');
+  clouds.update(10, eyeAt(300, y, -200), 'high');
+  const later = placed(clouds), along = [Math.cos(terrain.plan.wind), Math.sin(terrain.plan.wind)];
+  for (const c of near) {
+    const blown = later.map((d) => [d.x - c.x, d.z - c.z, d.y - c.y]).filter(([dx, dz, dy]) => Math.abs(dy) < 0.01 && Math.abs(dx * along[1] - dz * along[0]) < 0.01).map(([dx, dz]) => dx * along[0] + dz * along[1]);
+    assert.ok(blown.some((far) => far > 20 && far < 200), 'a cloud did not drift down the wind');
+  }
   for (const [x, z, t] of [[1900, -1900, 40], [-2000, 2000, 900], [0, 0, 7200]]) {
     const eye = eyeAt(x, y, z);
     clouds.update(t, eye, 'high');
@@ -73,11 +79,10 @@ test('in a cloud the haze closes in, never darker than the air outside, and clea
     world.update(1, low, 'low'); // one of Low's, so High has it too
     const { aAt, aLook } = named('sky clouds').geometry.attributes, inside = eyeAt(aAt.getX(0), aAt.getY(0) + aLook.getW(0) * 0.3, aAt.getZ(0));
     for (const quality of ['high', 'low']) {
-      const outside = quality === 'low' ? filmed(clear.color) : clear.color;
       world.update(1, inside, quality);
       const { near, far } = scene.fog, color = scene.fog.color.clone();
       assert.ok(far > 500 && far < 900 && near < 150, `${biome}: the haze in a cloud runs from ${near} to ${far}`);
-      for (const c of ['r', 'g', 'b']) assert.ok(color[c] >= Math.min(outside[c], clear.color[c]) - 1e-3, `${biome} on ${quality}: the air in a cloud is darker than the air outside`);
+      for (const c of ['r', 'g', 'b']) assert.ok(color[c] >= clear.color[c] - 1e-6, `${biome} on ${quality}: the air in a cloud is darker than the air outside`);
       world.update(1, inside, quality); // again with no step of the sim, as a jump's frames and a paused one are
       assert.deepEqual([scene.fog.near, scene.fog.far], [near, far], `${biome}: the haze closes further each frame`);
     }
@@ -119,14 +124,11 @@ test('the war further off stands past the edge of the ground you can fly over, a
       const plan = planSurface(seed, biome), { smokes, flashes, lines } = planFarWar(createTerrain(plan));
       assert.ok(smokes.length >= 2 && smokes.length <= 3, `${smokes.length} columns of smoke`);
       assert.ok(flashes.length > 0 && lines.length > 0);
-      // How far each reaches from its foot: a column's widest puff, off to a side and turned; a flash where it wanders to; a line's lean.
-      const wind = [Math.cos(plan.wind), Math.sin(plan.wind)], past = (x, z) => Math.max(Math.abs(x), Math.abs(z)) - SURFACE.half;
-      const parts = [
-        ...smokes.flatMap((s) => [[0, 160], [1, 400]].map(([k, reach]) => ({ x: s.x + wind[0] * s.high * LEAN * k, z: s.z + wind[1] * s.high * LEAN * k, reach }))),
-        ...flashes.map((f) => ({ ...f, reach: 120 + 0.6 * f.wide })), ...lines.map((l) => ({ ...l, reach: 400 })),
-      ];
+      // A column of smoke at its foot, and where the wind has leaned its top to.
+      const past = (x, z) => Math.max(Math.abs(x), Math.abs(z)) - SURFACE.half, lean = (s) => ({ ...s, x: s.x + Math.cos(plan.wind) * s.high * LEAN, z: s.z + Math.sin(plan.wind) * s.high * LEAN });
+      const parts = [...smokes, ...smokes.map(lean), ...flashes, ...lines];
       for (const { x, z, reach } of parts) assert.ok(past(x, z) > reach, `${biome} ${seed}: ${past(x, z).toFixed(0)} past the edge, and ${reach.toFixed(0)} wide`);
-      assert.ok([...smokes, ...flashes, ...lines].every(({ y }) => Number.isFinite(y)));
+      assert.ok(parts.every(({ y, reach }) => Number.isFinite(y) && reach > 100));
     }
   }
 });
@@ -141,13 +143,25 @@ test('a planet with targets has a war further off, one without has none', () => 
   b.world.dispose();
 });
 
-test('the clouds are drawn over the sea and under all else that is see-through, and what was baked is let go with the surface', () => {
+test('the clouds are drawn over the sea and under all smoke, and what was baked is let go with the surface', (t) => {
   const { world, root, baked, named } = worldOf(inSector('ocean'));
   const sea = root.children.find((m) => m.isMesh && m.material.uniforms?.uDeep?.value?.isColor), order = ['sky clouds', 'far war'].map((n) => named(n).renderOrder);
-  assert.ok(sea.renderOrder < Math.min(...order) && Math.max(...order) < 0);
+  assert.ok(sea.renderOrder < order[1] && order[1] < order[0] && order[0] < -1, 'the sea, the far war, the clouds, then smoke (-1, see effects.js)');
   assert.equal(baked.size, 2);
   let freed = 0;
   for (const n of ['sky clouds', 'far war']) named(n).geometry.addEventListener('dispose', () => { freed++; });
+  t.mock.method(THREE.WebGLRenderTarget.prototype, 'dispose', () => { freed++; }); // the sheet and the high cloud's map
   world.dispose();
-  assert.deepEqual([baked.size, freed], [0, 2]);
+  assert.deepEqual([baked.size, freed], [0, 4]);
+});
+
+test('the sim cannot tell: a planet flown with its clouds and its war drawn runs as one without', () => {
+  const [seen, bare] = [inSector('ice'), inSector('ice')], { world } = worldOf(seen), eye = eyeAt(0, seen.terrain.mean + 200, 0);
+  for (let k = 0; k < 6; k++) {
+    for (const sim of [seen, bare]) run(sim, 0.5, () => controls(sim, { throttle: 1, fire: true }));
+    world.update(k / 2, eye, 'high');
+  }
+  const state = (sim) => [sim.player.flight.position.toArray(), sim.enemies.map((e) => e.flight.position.toArray())];
+  assert.deepEqual(state(seen), state(bare));
+  world.dispose();
 });
