@@ -90,7 +90,7 @@ test('pilots are led through it too: from outside, your wing and a rival pair co
 });
 
 test('a wingman in it boosts to shake a leech off, and one with no foe still fires at what crosses its nose', () => {
-  for (const seed of [3, 8]) {
+  for (const seed of [1, 3]) { // 1.2 and 5.2 s when the guide held its boost
     const { sim, ship, step } = inTheHall({ side: 'compact', slot: 'open', seed });
     sim.callWing();
     for (let i = 0; i < 8 / DT; i++) step();
@@ -105,7 +105,7 @@ test('a wingman in it boosts to shake a leech off, and one with no foe still fir
       step();
       if (leech.latch?.host === w) on += DT;
     }
-    assert.ok(on > 0 && on < 2, `seed ${seed}: it rode ${on.toFixed(1)} s`);
+    assert.ok(on > 0 && on < 1, `seed ${seed}: it rode ${on.toFixed(1)} s`);
   }
   const { sim, ship, at, step, world } = inTheHall({ side: 'compact', slot: 'open' }), guide = createWreckGuide(ship);
   sim.callWing();
