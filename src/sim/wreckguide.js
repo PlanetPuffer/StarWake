@@ -99,7 +99,8 @@ export function createWreckGuide(wreck) {
     lead(ship, goal, sim, c) {
       const f = ship.flight, v = f.velocity.length();
       if (ship.stun > 0 || ship.dock || ship.latch || ship.mount || ROLE_STATS[ship.role]?.moored || dormant(ship)) return c;
-      if (!nearHull(wreck, f.position, NEAR) && clear(f.position, _to.copy(f.velocity).multiplyScalar(COMING).add(f.position), ship.radius + SPARE)) {
+      const waits = ship.led?.hold && f.position.distanceTo(ship.led.hold) < 2 * WAITING; // still about its hole
+      if (!waits && !nearHull(wreck, f.position, NEAR) && clear(f.position, _to.copy(f.velocity).multiplyScalar(COMING).add(f.position), ship.radius + SPARE)) {
         ship.led = null;
         return c;
       }
@@ -136,7 +137,8 @@ export function createWreckGuide(wreck) {
       // A boost needs a second of it clear. Led, only a pilot boosts (to keep up, or shake a leech off): any other's is a dash at its mark.
       if (c.boost && (!led.to || ship.mind) && room >= params.boostSpeed) return out;
       out.boost = false;
-      const most = Math.max(Math.min(CRAWL, params.maxSpeed / 3), Math.min(FASTEST, room / (off / Math.min(params.yawRate, params.alignRate) + REACT)));
+      const slowest = Math.min(CRAWL, params.maxSpeed / 3), near = led.hold ? Math.cos(off) * f.position.distanceTo(led.hold) / 2 : FASTEST; // to its hole it comes in slowly, and turns to it slowly, or it swings wide
+      const most = Math.max(slowest, Math.min(FASTEST, near, room / (off / Math.min(params.yawRate, params.alignRate) + REACT)));
       if (v > most) {
         out.throttle = -1;
         out.brake = v > most * 1.1;
