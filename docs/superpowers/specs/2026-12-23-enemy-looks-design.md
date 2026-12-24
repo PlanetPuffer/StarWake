@@ -1,0 +1,222 @@
+# The ships you meet, redrawn, and pieces shot off them
+
+2026-12-23. Design only: nothing in the game changes with this document. The models, pictures and film are real 3D, drawn by the game's own renderer: `docs/mockups/enemy-looks/`. It follows [the ships you fly](2026-12-23-ship-looks-design.md) and uses its kit.
+
+## What was asked, and what is settled
+
+> Next is which of the ships we encounter need updating. They are all mostly blocks and circles...
+
+The owner agreed the order (common fighters, the odd ones, then the big ones and the animals) and, offered "shoot pieces off ordinary enemies: hit an engine and it limps, hit a gun and it stops firing", said "I like point 1".
+
+- **Group 1 is approved** (2026-12-23): "I like the common enemy fighters."
+- **Groups 2 and 3 are with the owner**; no answer yet.
+- **Weapons are seated, not glued on.** Said of the Switchblade; it holds here too. Every gun, rack and turret sits in a well, a fairing or a wing root.
+- **A dark hull must show its details.** Said twice of dark ships. The Ringfort and Ironmaw were lightened for it (see "Dark hulls").
+- Left alone: skimmer, veilwing, needlefin, ovarch, mimic, capital ships, carrier, dreadnought, Maelstrom, Prism.
+
+## The ships
+
+Each is told by its outline, since what it is decides what you do. Most have a part that moves with the tell the sim already has; no tell changes its time or its sound.
+
+**Group 1, the common fighters**, each in three builders' versions.
+
+| Role | Its outline | What moves |
+|---|---|---|
+| Dart | A small arrowhead | Wings swing back as it fires |
+| Strafer | A wide wing with a gun at each end | Guns run out, then spin or kick |
+| Rammer | All prow, a small engine behind | The prow runs forward and locks before the rush |
+| Sniper | All barrel | The barrel runs out as it charges |
+| Minelayer | A hull strung with mines | The mines move up toward the drop |
+| Missile frigate | A long hull between two tall racks | Lids open, missiles run out |
+| Gunboat | A slab with turrets, an engine each side | Turrets track and kick, engines lean with a turn |
+| Dropship | A hold slung between four lift engines | Engines stand on end to land, ramp and legs drop |
+
+**Group 2, the odd ones.**
+
+| Role | Its outline | What moves | Built by |
+|---|---|---|---|
+| Shield drone | A ring with a small body in it | The ring turns, and opens as it shelters | all three |
+| Pulse drone | A horn: a trumpet, a square siren, a dish of odd plates | It runs out off a lit coil before each pulse | all three |
+| Scavenger | A mouth with a belly behind it | The jaws gape | all three |
+| Buzzsaw | A saw with a motor behind it | The saw spins, its guard draws back | all three |
+| Courier | Tanks, containers and a crate on a needle | The load turns to drop a mine; fins close with speed | all three |
+| Mine tender | A carousel of mines | It turns to the next mine | rogue |
+| Reaver | A stolen frigate patched with what it took | Its claw swings down | rogue |
+| Tether | A pair of pincers | The arms open, then close | Hegemony |
+| Aegis | A lance through a ring | The ring turns, the lance runs out | Compact |
+
+**Group 3, the big ones and the animals.** No side builds these.
+
+| Role | Its outline | What moves |
+|---|---|---|
+| Ringfort | A round keep in two rings. A ring's open quarter is bare rails, so you see where to fly | Shutters part over its furnace before a pulse |
+| Ironmaw | A mining beast: jaws, a toothed roller in the mouth, hooked saws, lapped armour, a trench of capacitors down its back | The jaws open, the saws turn, lamps light with each tell |
+| Leviathan | A toothed skull, a plated body with fins | The jaws open before a lunge |
+| Leech | A sucker mouth full of hooks, a tapering body | The mouth clamps |
+| Spore jelly | A veined bell with tendrils (the brood's own) | It swells and lights before it bursts |
+| Barbshell | A spined clam | It opens on a lit rim to fire |
+| Rider | A plated louse with legs and claws | The claws grip |
+
+The five animals are drawn as the good ones are, with `creature.js`'s hide, and not with the ship kit.
+
+**The three builders** differ by build, not only by paint. The Compact's are round, smooth and ivory. The Hegemony's are square blocks and boxes with bronze bands. A rogue's are open frames of parts that do not match, black with hazard yellow and a red bounty ring.
+
+**Friend and foe.** No raider is ever built by your own side (`src/sim/territory.js`), so a Compact pilot never meets a Compact dart. Beyond that, your wing's lamps, edge light and engines are azure; an enemy's lamps and edge light are its type's colour, and its engines its builder's. The HUD marks your wing with azure chevrons, as today. `friend-and-foe.jpg` shows one hull both ways, near and 150 off.
+
+**Were they told apart?** Fresh readers saw only black cut-outs 40 pixels wide. Group 1, after two rounds of redrawing: 8 of 8. Group 2: one reader named all nine; another, after the pulse drone became a horn, named six and mixed up the scavenger, buzzsaw and courier. Group 3: 7 of 7, the Ironmaw a guess, but it is never that small in play.
+
+## Easy to find, far off
+
+Close up a ship is a hull with small engine fires, not a white disc. Far off, the glow is what you see first, so it grows with distance (none within 90, all of it from 280) and stands behind the hull, so the outline shows against it. Edge light and lamps rise the same way.
+
+Measured in the game's own pixels at 300 and 600, on a dark sky, a nebula and in front of a rock: the light a ship adds to the picture and how many pixels it changes.
+
+| | Against today |
+|---|---|
+| Group 1, but the dropship | Easier: 1.1 to 16 times the light |
+| Dropship | 0.3 to 0.6 of the light, still over 4,000 lit pixels. Today's glow fills the screen; matching it is not the aim |
+| Group 2, but the tender | About as easy or easier: 0.9 to 2.9 times the light |
+| Mine tender | 1.05 to 1.15 times on a dark sky, 0.56 to 0.75 on a nebula or a rock, over 1,000 lit pixels at 600 |
+| Leech, jelly, barbshell, rider | Easier: 1.4 to 7 times the light |
+| Ironmaw | Easier: 1.1 to 1.4 times |
+| Ringfort | 0.85 to 1, over 55,000 lit pixels |
+| Leviathan | 0.5 to 1, over 13,000 lit pixels |
+
+## Dark hulls
+
+The Bastion was once too dark to see, and was fixed with lighter graphite and a share of its paint given off as light (`BASTION.fill`). It is the measure here. CIE L* of a hull's pixels against black space, over four facings; "black" is the share under L* 10.
+
+| | Half its pixels are under | A quarter are under | Black |
+|---|---|---|---|
+| Bastion, as fixed | 46 | 23 | 10% |
+| Ringfort today, at 300 | 29 | 11 | 24% |
+| Ringfort new, at 300 and at 900 | 46 and 46 | 36 and 36 | 0% |
+| Ironmaw today, at 300 | 40 | 29 | 1% |
+| Ironmaw new, at 300 and at 900 | 49 and 50 | 35 and 36 | 1% and 0% |
+
+Both keep grey plates in even steps, with only the Ironmaw's rust and their lamps as colour (`bosses-300-and-900-off.jpg`). In the game this is a paint for each role, as the ovarch has (`palettes.js ROLE_PAINTS`), and the kit's fill at 0.2 for them. The Ringfort then stops taking its paint from the raiders' five.
+
+## Pieces that come off
+
+Tried in the sim on the branch `pieces-try` (not for merging).
+
+**Which.** Only ships big enough to aim at, and that live long enough to lose one:
+
+- **Gunboat**: two engines, three turrets.
+- **Missile frigate**: its two racks.
+- **Dropship**: its two turrets.
+
+A strafer or minelayer was tried and left out: one in ten lost anything before it died. They and all the small ones lose a wing in their wreck, as today. The Tether's arms, the Aegis's ring, the buzzsaw's saw and the Reaver's plates already break, and stay as they are.
+
+**How a piece takes damage.** Hits already land on one sphere and carry the point where they met it.
+
+1. The hull takes every hit in full, as today. So **shooting a piece is never a waste**.
+2. The shot's line is followed on from where it met the sphere. If it passes near a standing piece, with no hull before it, that piece takes the same damage out of its own share of the hull (0.3 to 0.4 of it).
+3. With none left, the piece comes off.
+
+So where you come from decides what you take: from a gunboat's rear quarter the near engine, from above a turret, from a frigate's side the near rack. Aim-assist is untouched. A lean of the assist toward the piece under your nose was tried and dropped: in 80 sectors it made nothing easier or harder that held, and cost good hands up to 22% more hull in some.
+
+Beams' steady heat, burns and blasts carry no point, so they take no piece.
+
+**What losing it does.** You see it: the piece tumbles off, and the ship smokes where it was. No words on screen.
+
+- **An engine**: it turns at half its rate. Its speed stays. Slower was tried, and made gunboats 6 to 11% easier.
+- **Both engines**: it drifts at a third of its speed and still fires. It is not dead.
+- **A gun or a rack**: that gun's turn to fire passes in silence. The others do not speed up.
+- **All its guns**: it flies on, still counts for the wave and pays in full.
+
+A cripple still calls, flees and rams as its role does. An ace and the rival pilots lose nothing: their duels are measured whole.
+
+**With what is there already.**
+
+- **The Grafter** tears one gun off a ship at half hull. A gun shot off is gone, so it cannot be torn. A ship with one gun left still gives it; one with none gives nothing. A ship torn by it keeps its engines.
+- **Wreckage** is cut from what is drawn, so a lost piece is simply not in it. A piece shot off is one more piece of wreckage and counts toward the same limit.
+- **A fusion** (a creature on its hull) loses nothing.
+- **Smoke, fire and the critical step** stay at a half, a quarter and a tenth.
+
+**What it does to a fight.** Scripted hands, the same fights with and without the rule, the same seeds.
+
+@@TABLE@@
+
+The player's curve model cannot see pieces, so when it is built these are measured again on the real build: `killtime`, damage taken per sector, the solo and squadron bands, and a fleet battle's length. No band is loosened. If one does not hold, the first dial is the share of the hull a piece has.
+
+**What it needs in `world.js`**: a call where a ship is made, one in `hurt`, a check in the two places an enemy fires, and the flight figures of a ship with an engine gone. About ten lines; the rest is `src/sim/pieces.js`, about 80. One new event, `pieceOff`, for the view and the sound. A joined game's guest must be told of it.
+
+The film `gunboat-loses-pieces.mp4` (made by `pictures.mjs`, not kept here) shows an engine, then a turret.
+
+## Sizes that stay
+
+Every hit size, muzzle, mount and turret pivot stays. The plans that give them, and the wreck's cells, stay in `shipplan.js` and `sidekits.js` for the sim and stop being drawn, as with the ships you fly.
+
+- Most new bodies stay within 2% of their hit sphere. These reach further, in thin parts only: the buzzsaw's saw (3.98 for 3.1, as today's does), the pulse drone's horn (2.9 for 2.7), the barbshell's spines (4.13 for 3.6), the Ringfort's outer turrets (66.6 for 60; the ring's turrets are ships of their own there). None needs another hit size.
+- A boss's parts stay ships of their own on their mounts. The Ringfort's rings and pylons and the Ironmaw's saws, vents and capacitors are drawn at the size and place the sim has them, so `partsfit.test.js` keeps holding.
+
+## Cost
+
+Triangles include the flames. The worst builder of each; "far" is the simpler version, from about 120 off.
+
+| Role | Today | New | Far |
+|---|---|---|---|
+| Dart | 2,396 in 12 draws | 2,944 in 2 | 1,052 |
+| Strafer | 4,148 in 12 | 3,532 in 2 | 1,580 |
+| Rammer | 2,084 in 12 | 2,284 in 2 | 964 |
+| Sniper | 3,034 in 10 | 1,734 in 2 | 930 |
+| Minelayer | 3,904 in 12 | 3,956 in 2 | 2,012 |
+| Missile frigate | 2,736 in 14 | 4,852 in 2 | 2,852 |
+| Gunboat | 6,460 in 21 | 5,132 in 2 | 2,476 |
+| Dropship | 8,424 in 19 | 7,962 in 2 | 3,540 |
+| Group 2, each | 1,522 to 4,192 in 4 to 16 | 2,246 to 4,544 in 1 or 2 | 1,238 to 2,094 |
+| Leech, jelly, barbshell, rider | 1,376 to 4,604 in 3 to 5 | 3,036 to 5,204 in 1 | the same |
+| Leviathan, all of it | 127,520 in 48 | 28,594 in 17 | the same |
+| Ringfort, all of it | 28,972 in 64 | 15,192 in 1 (one a part in the game, 8) | 8,972 |
+| Ironmaw, all of it | 32,218 in 85 | 14,524 in 2 (one a part, about 20) | 10,152 |
+
+By count, not by a timing. Every ship of a wave out at once is more than the field holds (8 in an ordinary sector):
+
+| | Today | New, all near | New, all far |
+|---|---|---|---|
+| Heaviest of 1,200 waves today (18 ships) | 64,262 in 197 draws | 58,684 in 33 | 32,270 in 33 |
+| Heaviest wave of the new ships (18) | 57,818 in 216 | 66,554 in 36 | 34,774 in 36 |
+| A fleet battle, both sides' heaviest 18 out | 177,072 in 540 | 146,352 in 72 | 67,632 in 72 |
+
+So a sixth to an eighth of the draws, and fewer triangles everywhere but one wave with all its ships within 120 of you.
+
+**Building is the real cost**: 6 to 28 ms a ship on this busy Mac, 60 to 82 for a boss. A builder's role in one paint is one shape, so each is built once during the jump and shared by all of its kind. One that arrives unplanned starts as its far version.
+
+**Budgets, held by a test**: 2 draws; near and far no more than the table plus 5%.
+
+## What is deleted
+
+- The drawing of the old raider frames, the sprite glow, the nozzle discs and `hardware.js`'s barrels, once groups 1 and 2 are in. Their plans stay for the sim.
+- The old drawings of the leech, jelly, barbshell, rider, coil, node and leviathan.
+- The Ringfort's `glow` strips and the Ironmaw's own drawing, once their parts are redrawn.
+- The mockup page's own copy of the glow rule, once the kit has the dial (step 1).
+
+## Tests
+
+- Each role, builder and version: within its budget and its reach; every gun named in the plan is drawn within 0.3 of its muzzle; every piece the sim names is a part the drawing has.
+- The old plans' fingerprints stay as they are: radius, muzzles, pivots and wreck cells did not move.
+- Motion follows `act`, `spin` and `kick` only, and rests at rest. With reduced motion, tells still show.
+- Paint: every hull's middle L* against black at least 40 at 300. The mockup measures it (`pictures.mjs tones`); in the game the test holds each paint's lightness and fill.
+- Pieces: a hit takes the hull the same with and without them; a shot from the rear quarter finds the near engine, one from ahead the hull; an engine gone halves the turn; a gun gone is silent; a fusion, an ace and a rival have none; the same seed gives the same fight; a guest sees the same piece go.
+
+## Build plan
+
+Small PRs, in order. The first waits for the kit's own first PR.
+
+1. **The kit's glow**: a dial for how far the glow stands behind the hull and how big it is far off, in place of the mockup's patch of its shader.
+2. **Group 1's looks**, drawn, shared and built in the jump. Nothing in the sim.
+3. **Pieces** on gunboat, frigate and dropship, with their measurements.
+4. **Group 2's looks.**
+5. **The animals**, in `creature.js`.
+6. **The leviathan**, head, coil and node, each still its own ship.
+7. **The Ringfort and the Ironmaw**, a part at a time on their mounts, with their paints.
+
+New looks and a new rule of the fight, nothing broken: a minor version, step 3 the one that a player notices in play.
+
+## For the owner
+
+1. **A gunboat with an engine gone turns at half its rate but is as fast as before.** You asked for a limp; slower made it easier. My pick: as here. It leans and trails smoke, so it reads as hurt.
+2. **Pieces only come off the gunboat, frigate and dropship.** My pick: yes. Smaller ones die before it shows.
+3. **The Ringfort in one grey paint**, in place of the raiders' five. My pick: yes; the five all came out dark.
+4. **The mine tender is a little harder to find against a nebula than today.** My pick: leave it, it stands still and its mines light up; the other choice is brighter lamps.
