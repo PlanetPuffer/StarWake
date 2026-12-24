@@ -98,6 +98,8 @@ export function createRadar(parent) {
   }
 
   return {
+    /** What it stands in: the disc and the key. */
+    parts: [root, legend],
     update(blips, count, sides, yours, links = null, linkCount = 0) {
       if (sides !== shownSides || yours !== shownYours) drawLegend(sides, yours);
       for (let i = 0; i < linkLines.length; i++) {

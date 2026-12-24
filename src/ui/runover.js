@@ -27,7 +27,7 @@ const rich = (parent, runs) => {
   for (const run of runs) el(typeof run === 'string' ? 'span' : 'b', null, parent, typeof run === 'string' ? run : run.b);
 };
 
-export function createRunOver(root, { onContinue }) {
+export function createRunOver(root, { onContinue, onCapital }) {
   const main = root.querySelector('.ro-main');
   const body = root.querySelector('.ro-body');
   const title = root.querySelector('.ro-title');
@@ -43,6 +43,7 @@ export function createRunOver(root, { onContinue }) {
   let openedAt = 0;
   let revealEnd = 0; // when the reveal is over, on performance.now()'s clock; 0 once it is
   let frame = 0;
+  let skipping = false; // the press under way ended the reveal: it opens nothing that was not there to see
 
   const revealing = () => performance.now() < revealEnd;
 
@@ -113,6 +114,16 @@ export function createRunOver(root, { onContinue }) {
     else counted(mid, 'div', 'ro-score', h.count, scoreText).style.setProperty('--chars', h.big.length); // a long one shrinks to fit
     for (const runs of h.under) rich(el('div', 'ro-under', mid), runs);
     num(m.credits < 0 ? 'owed' : 'pay', m.credits, signedText, 'credits');
+
+    if (m.capital) { // what is broken of your capital, and the way to where it is fixed
+      const b = el('button', null, part('div', 'ro-capital'), m.capital);
+      b.type = 'button';
+      b.addEventListener('click', (e) => {
+        e.stopPropagation(); // as Continue's
+        if (!skipping) onCapital();
+        skipping = false;
+      });
+    }
 
     if (m.word) {
       const p = part('p', 'ro-word');
@@ -215,7 +226,11 @@ export function createRunOver(root, { onContinue }) {
   });
   more.addEventListener('click', () => openDetails(true));
   close.addEventListener('click', () => openDetails(false));
-  root.addEventListener('pointerdown', () => { if (revealing()) settle(); });
+  root.addEventListener('pointerdown', () => {
+    skipping = revealing();
+    if (skipping) settle();
+  });
+  root.addEventListener('click', () => { skipping = false; });
   // A click on the screen's open space leaves the focus where it is, on Continue.
   root.addEventListener('mousedown', (e) => { if (panel.hidden && !e.target.closest('button')) e.preventDefault(); });
   document.addEventListener('keydown', (e) => {

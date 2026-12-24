@@ -105,6 +105,7 @@ import {
   APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, HIVE_FOLLOWER, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf, works,
   shielded,
 } from './capitalraid.js';
+import { WHOLE_PERKS, brokenBy, partOf } from './capitalstate.js';
 import { FORGE, isFinisherPart, openFinisher } from './finisher.js';
 import { createHive, mendPlace } from './hiveark.js';
 import { createHiveHome } from './hivehome.js';
@@ -1182,6 +1183,8 @@ export function createSim({
     comboTimer: 0,      // seconds left for the next kill to raise the combo
     cleared: false,     // every wave of this sector was cleared (a fleet battle: won)
     battleOver: null,   // a fleet battle's end, 'won' or 'lost' (see endBattle): what the run books it by (see run.js)
+    battleLeft: null,   // what it left broken of your capital, read as a bar fell (see capitalstate.js brokenBy), or null
+    yours: sector?.yours ?? WHOLE_PERKS, // the numbers of your side's capital as the run has it (see capitalstate.js capitalPerks)
     opening: null,      // a fleet battle's opening while it runs, `{ phase: 'warp' | 'bay', t, held }` (see stepOpening), else null
     flawless: true,     // the hull has taken no damage in this sector
     seeds: [],          // the kinds of the seed pods collected in this sector
@@ -6142,6 +6145,7 @@ export function createSim({
       { distance: BATTLE_APART - BATTLE_BESIDE, hull: capitalHull(CAPITAL_PLANS[battleDesign(rival)]) },
     ], bodies);
     const ours = sim.warpCapital(a.position, a.quaternion, battleDesign(side), { side, hull: 1, parts: 'battle' });
+    for (const p of ours.parts) p.dmg.hull *= sim.yours.hulls[partOf(p)]; // what an earlier battle broke of it
     const theirs = sim.warpCapital(b.position, b.quaternion, battleDesign(rival), { side: rival, hull: 1, parts: 'battle' });
     const perks = sim.ship.perks ?? null;
     const looked = (groups) => groups.map((g) => {
@@ -6579,6 +6583,7 @@ export function createSim({
     stepTasks(battle.war, sim.time, player, openPart);
     stepRivals(dt);
     if (sim.time >= battle.look) lookAcross();
+    if (b.hullBar.hp <= 0) sim.battleLeft ??= brokenBy(a); // as the rival falls, whoever finishes it and when
     if (!battle.over && b.finishedBy) endBattle('won', b);
     else if (!battle.over && a.hullBar.hp <= 0) endBattle('lost', a);
     for (let i = battle.scatter.length - 1; i >= 0; i--) {
@@ -6752,6 +6757,7 @@ export function createSim({
    */
   function endBattle(over, cap) {
     battle.over = sim.battleOver = over;
+    if (over === 'lost') sim.battleLeft = brokenBy(cap);
     emit({ type: 'battleOver', won: over === 'won', by: cap.finishedBy, design: cap.design, side: cap.side, pos: cap.flight.position.clone() });
     if (over !== 'won') return;
     defeat(cap.design);
