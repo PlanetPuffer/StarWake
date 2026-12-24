@@ -1895,7 +1895,7 @@ export function createSim({
   if (terrain && !bare) placeProps();
   const wreckInside = deadShip && createWreckInside(sim, deadShip, {
     id: () => nextId++, rng: createRng(seed).fork('dead ship guns'), radius: BOLT_RADIUS, spread: spreadDirection, emit,
-    targets: () => [player, ...sim.wing, ...sim.freighters, ...sim.enemies].filter((s) => s.alive && !s.unseen && !arriving(s) && !s.mount),
+    targets: () => foesOf('enemy', 'wreck').filter((s) => !s.unseen && !s.hidden && !s.mount), // whom its bolts can hurt
     give(pos) { // the pool full, it is not lost
       const item = supplyKind();
       if (!addPickup('consumable', pos, sim.zero, false, item)) deliver(item, 'crate');

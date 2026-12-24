@@ -4,7 +4,7 @@
   through and fight in, or to leave alone. Five to seven of its own guns still work: each wakes with a growl and a red
   eye as anyone comes near, then fires bursts at whoever is nearest, your pursuers too, and stays broken once shot. Two or
   three old crates with a small amber lamp drift deep inside; shoot one open and fly through the consumable it lets go.
-  Your shield recharges at half speed in there. Fighters follow you in; a Gunboat, a Tether or a Reaver waits outside.
+  Your shield recharges at half speed in there. Fighters follow you in; a Gunboat, and anything as big, waits outside.
 
 ### Fixed
 

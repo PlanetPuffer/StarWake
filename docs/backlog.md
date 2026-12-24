@@ -2146,6 +2146,7 @@ it), and add new deferred findings here in the PR that defers them.
 - **A beacon's wing and called fighters** arrive 60 behind you with no look at what is there, so in a
   dead ship they can come out in its wall, and are pushed out of it.
 - **Its walls do not break locks:** the design's table says they do; a lock holds through any big hull, as it always has.
+- **Nor a Tether's hold:** its tractor takes and keeps you through a wall (`stepTethers`), and can drag you along one. It never asked for sight.
 - Its light stops being worked out while the game is paused, so a pause as you arrive shows the first guess until you go on.
 
 ## Arrows, labels and warnings (hud-warnings)

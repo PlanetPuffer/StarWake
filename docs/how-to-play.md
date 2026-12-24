@@ -326,8 +326,8 @@ growl and a red eye, and a second later fires in bursts at whoever is nearest, s
 whoever chases you in is shot at too. Shoot a gun and it stays broken. Two or
 three old **crates** drift deep inside, each with a small amber lamp: shoot one
 open and fly through the consumable it lets go. **Your shield recharges at half
-speed inside.** Fighters follow you in; a Gunboat, a Tether or a Reaver waits at
-the hole nearest you.
+speed inside.** Fighters follow you in; a Gunboat, and anything as big, waits
+outside at the hole nearest you.
 
 From sector 3, about one route card in three is a planet sector: after one wave,
 dive into the marked planet's atmosphere to fight on its surface, then climb past

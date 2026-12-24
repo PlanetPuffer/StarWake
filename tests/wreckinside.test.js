@@ -140,18 +140,34 @@ test('your missiles and flak break them as they do a derelict', () => {
   }
 });
 
+test('a gun passes over who its bolts cannot hurt: a boss\'s own, a bounty\'s ace, one asleep as a rock', () => {
+  for (const [mark, theirs] of [[{}, true], [{ fenced: true }, false], [{ ace: true }, false], [{ hidden: true }, false]]) {
+    const { sim, thing: gun, at, step } = beside(gunOf, 70), foe = sim.spawnEnemy('strafer', at.clone());
+    foe.arrival = 0;
+    Object.assign(foe, mark);
+    foe.flight.position.copy(at).lerp(gun.pos, 0.5); // nearer than you
+    sim.step(DT, controls(sim));
+    for (let i = 0; i < 0.5 / DT; i++) {
+      foe.flight.position.copy(at).lerp(gun.pos, 0.5);
+      step(DT);
+    }
+    assert.equal(gun.mark, theirs ? foe : sim.player, JSON.stringify(mark));
+  }
+});
+
 test('your shield recharges at half speed inside it, and as ever outside', () => {
   const { sim, ship, step } = beside(gunOf, 45), p = sim.player;
   for (const g of ship.guns) g.alive = false;
   const middle = ship.plan.pieces[4].middles[0].clone().applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
   const gained = (where) => {
+    step(0.1, where);
     p.dmg.shield = 1;
-    p.dmg.sinceHit = 99;
+    p.dmg.regenTimer = 0;
     step(1, where);
-    return p.dmg.regenRate;
+    return p.dmg.shield - 1;
   };
-  assert.equal(gained(middle), p.regenRate * INSIDE_REGEN);
-  assert.equal(gained(middle.clone().add(new Vector3(0, 2000, 0))), p.regenRate);
+  const inside = gained(middle), out = gained(middle.clone().add(new Vector3(0, 400, 0)));
+  assert.ok(out > 1 && Math.abs(inside / out - INSIDE_REGEN) < 0.01, `${inside.toFixed(2)} inside, ${out.toFixed(2)} outside`);
 });
 
 test('a phase blink ends in none of its walls', () => {

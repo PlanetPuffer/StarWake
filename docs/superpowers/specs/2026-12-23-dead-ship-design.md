@@ -242,14 +242,15 @@ What is in it is `src/sim/wreckinside.js`, by the wreck's seed; drawn by `src/re
   in, nor within 26 of the line through it (its radius is 4, so 22 stay clear). One sleeps until someone is within 170 and in sight;
   then a growl, and its red eye flickers on as it turns: 1.1 s at least. It fires five bolts in half a second, its barrel still
   from a third of a second before the first, so a ship that turns as the eye brightens is missed; then it rests 1.4 s. After 6 s with nobody it goes
-  dark. It fires at whoever is nearest: you, your wing, your pursuers. Shot, it stays broken; nobody is paid for it, nor for what it kills.
+  dark. It fires at whoever is nearest that its bolts can hurt: you, your wing, your pursuers (not a bounty's ace, nor a boss's own). Shot, it stays broken; nobody is paid for it, nor for what it kills.
 - **Its crates:** two or three, one always in the middle hall, by a wall and off the line, each with a small amber lamp. They
   break to your fire alone and let go of one consumable, drawn as every found one is (`supplyKind`), which is a pickup like any other. With
   full racks a pickup does what it always did.
 - **Your shield recharges at half speed inside it;** yours only. The comms say so once a sector, as you come within 260: "Dead
   warship near. Its guns still work, and your shield recharges at half speed inside."
-- **Big ships stay out:** a ship of radius 5.5 or more (a Gunboat, a Tether, a Reaver) goes round by the points outside to the
-  hole nearest you, stands there and fires in when it sees you. Pilots go in whatever they fly.
+- **Big ships stay out:** a Gunboat and any role as big (a Tether, a Reaver, a Mimic) take its halls as filled in, so they go round it to
+  the hole nearest you and fire in when they see you. A Reaver and a Mimic stand there; a Gunboat and a Tether cannot stand still, so they nose
+  in, come about and nose in again. Pilots go in whatever they fly.
 - **The camera** is drawn in at once where a wall stands between it and your ship, and let back out slowly. Within 4.5 of the ship
   it would be in it, so the ship is not drawn (under 1% of a flight through).
 - **A phase blink** counts big hulls as walls, a capital's too.
@@ -273,6 +274,7 @@ beside the same hands fighting out round it, and with no wreck there; 12 seeds, 
 | Average, sector 4 | 5 of 12, 1.44 | 7 of 12, 1.52 | 0 of 12, 1.98 |
 | Good, sector 4 | 8 of 12, 0.94 | 9 of 12, 0.67 | 0 of 12, 1.33 |
 | Average, sector 8 | 2 of 12, 1.81 | 3 of 12, 1.57 | 0 of 12, 4.49 |
+| Good, sector 8 | 7 of 12, 1.43 | 6 of 12, 1.56 | 0 of 12, 3.49 |
 
 So who stays out of it is as well off as today.
 
@@ -294,8 +296,8 @@ the longest any is stuck is 1.4 s (limit 3 s), and a step costs 0.08 to 0.13 ms 
 - **The one switch, `DEAD_SHIPS_OUT`, is gone** now that it has nothing left to hold back.
 - **The line is said once a sector, not once a run,** in the comms and not as a card, as events are. It is the warning.
 - **The amber light on the reactor stays,** and amber still means the find: the crates' lamps are amber, so the guns' eyes are red.
-- **A crate cannot be hidden from every hole** of a wreck with nine. It drifts where the fewest look onto it: from well outside, it is in view down
-  0.7 of them on average, as a point of light.
+- **Most crates can be seen from some spot outside.** The halls have so many holes that two crates in three have a clear line from 60 past at
+  least one. Each drifts where the fewest look onto it: from 180 out, 0.7 of them on average, as a point of light.
 - **An enemy's bolts break the guns too,** but its missiles only stop on them, as on any derelict.
 
 **Known:** its walls do not break locks (the table above says they do); a beacon's wing can still arrive in a wall (see the backlog). Nobody has

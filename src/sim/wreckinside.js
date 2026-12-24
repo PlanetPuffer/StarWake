@@ -58,13 +58,20 @@ function offStretch(p, a, b) {
 
 /** Whether `p`, in the frame of `plan` (a dead ship's), is inside its hull, its torn halls and the break included. */
 export function withinWreck(plan, p) {
-  return plan.pieces.some(({ center, turn, size: [x, y] }, i) => {
-    _a.copy(p).sub(center);
+  return plan.pieces.some((piece, i) => {
+    const { turn, size: [x, y] } = piece, [aft, fore] = ends(plan, i);
+    _a.copy(p).sub(piece.center);
     if (turn) _a.applyQuaternion(_q.copy(turn).invert());
-    const more = i === plan.breakAt - 1 ? [0, BROKEN] : i === plan.breakAt ? [BROKEN, 0] : [0, 0];
-    return Math.abs(_a.x) < x && Math.abs(_a.y) < y && _a.z > -HALF - more[0] && _a.z < HALF + more[1];
+    return Math.abs(_a.x) < x && Math.abs(_a.y) < y && _a.z > aft && _a.z < fore;
   });
 }
+/** The same room as solid boxes (see boss.js hullOf): `plan`'s halls, for a ship that must take them as filled in. */
+export const hallsOf = (plan) => plan.pieces.map(({ center, turn, size: [x, y] }, i) => {
+  const [aft, fore] = ends(plan, i), middle = new Vector3(0, 0, (aft + fore) / 2);
+  return { type: 'box', center: (turn ? middle.applyQuaternion(turn) : middle).add(center).toArray(), half: [x, y, (fore - aft) / 2], turn };
+});
+/** From where to where along it piece `i` of `plan` runs, by its middle: half the room where the back broke is its own. */
+const ends = ({ breakAt }, i) => [-HALF - (i === breakAt ? BROKEN : 0), HALF + (i === breakAt - 1 ? BROKEN : 0)];
 /** Half a piece's length, and half the room where its back broke. */
 const HALF = 42, BROKEN = 24;
 const _q = new Quaternion();

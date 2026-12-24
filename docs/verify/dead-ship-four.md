@@ -9,5 +9,5 @@ stills and a film; not by a person.
 - [ ] Can you find a crate by its lamp in a dark hall, and tell it from a gun's red eye?
 - [ ] Back up against a wall and turn: does the camera stay out of the wall without jerking, and is it fine that your ship goes from view as the camera meets it?
 - [ ] Stay out of it for a whole sector: is anything about the fight different?
-- [ ] A Gunboat or a Tether after you: does it wait at a hole, and does that read as waiting, not as stuck?
+- [ ] A Gunboat or a Tether after you: it cannot stand still, so it noses to and fro outside a hole. Does that read as waiting?
 - [ ] After a few runs: is half of them about right, or too many?
