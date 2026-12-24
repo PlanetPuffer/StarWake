@@ -311,5 +311,6 @@ Rulings:
 - **A phone lying down** (500 px high or less, 812 to 1000 wide; narrower is left as it was): the deck is drawn at 10 px at the right, the radar stays in
   the corner with the wing beside it (names and bars; no rank, kit or side key), and the card is narrower so the comms
   stand beside it. The HUD redesign (#414) had lifted the whole left column over the deck, off the top of so low a window.
-  Where the comms still do not fit, the oldest news goes first, as anywhere (at 812 by 375, one line is left).
+  Where the comms still do not fit, the oldest news goes first, as anywhere. The layout test holds 844 by 390; 812 by
+  375 was checked with a Mac's fonts only (in wider ones the last line reaches the goal).
 - **No sides about, no radar key,** rather than an empty plate.
