@@ -183,9 +183,9 @@ Alien worlds should have an animal rather than a machine: something as large as 
 |---|---|---|---|---|
 | Today | 30 | 30 | 30 | 30 |
 | An airfield, left alone | 20 | 23 | 27 | 29 |
-| An airfield, destroyed after 30 s, its scramble met | 17 | 17 | 17 | 17 |
+| An airfield, destroyed after 30 s, its scramble met | 16 | 16 | 16 | 16 |
 
-- Its reserve lasts about 80 seconds at sector 5 and two and a half minutes at sector 14. A scramble sends them out sooner, not more of them, and never past the limit in the air. In fields where fewer of the ships are fighters (a nebula, four in ten) the reserve lasts longer and saves you less.
+- Its reserve lasts about 80 seconds at sector 5 and two and a half minutes at sector 14. A scramble comes once. It only brings two groups forward: the next two turns pass empty, and it never goes past the limit in the air. In fields where fewer of the ships are fighters (a nebula, four in ten) the reserve lasts longer and saves you less.
 - Where no flat place fits its strip (170 by 60), the target stays a generator.
 - Grazers and wardens count toward the most that may fly. Your wingmen hunt both.
 - A grazer turns for the nearest rise when you get behind it, and keeps the hill between you. It flies by looking 2 seconds ahead along the ground, and must never hit a hill. That is the part to prove first.
