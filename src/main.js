@@ -33,7 +33,7 @@ import { buyOffer, pay, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, RAIDED, raidCapital } from './sim/capitalraid.js';
-import { bayModel, fetchAboard, hurryAboard, orderAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
+import { bayModel, fetchAboard, hurryAboard, mendAboard, orderAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
 import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput, handsOff } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
@@ -348,6 +348,8 @@ function route(ev) {
     case 'landed': enterBay(); break;
     case 'launch': if (ev.forced) leaveBay(); break; // thrown out by the capital breaking up (see world.js flingOut)
     case 'orderRefunded': run = pay(run, -ev.amount); break; // ships that never left the bay (see bayorders.js)
+    case 'repairDone': audio.repair(); break;
+    case 'repairLost': case 'repairStopped': run = pay(run, -ev.amount); break; // work never done (see battlerepairs.js)
     case 'bayClear': leaveBay(); break; // its clock ran out (see landing.js BAY_TIME): launched as Launch does, a refit kept
     case 'warpIn': { // a boss, an elite or an ally jumping in
       const boss = ev.id === sim.boss?.id;
@@ -684,6 +686,15 @@ function sendInBay(id, way, who) {
   if (!r.ok) return;
   run = r.run;
   audio.pickup('consumable');
+  redrawBay();
+}
+
+/** Have your capital's crews repair `id` of it: the run pays (when it banks) and they start (see landing.js mendAboard). */
+function mendInBay(id) {
+  const r = mendAboard(run, sim, progress, id);
+  if (!r.ok) return;
+  run = r.run;
+  audio.repair();
   redrawBay();
 }
 
@@ -1171,7 +1182,7 @@ const DEBUG_COMMANDS = {
 
 const bay = createBay(document.getElementById('landing-bay'), {
   onRepair: repairInBay, onRearm: rearmInBay, onLoadout: openBayLoadout, onSwap: swapInBay,
-  onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onFetch: fetchInBay, onLaunch: launchFromBay,
+  onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onMend: mendInBay, onFetch: fetchInBay, onLaunch: launchFromBay,
 });
 
 const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp });

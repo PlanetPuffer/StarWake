@@ -8,7 +8,8 @@ import { Quaternion, Vector3 } from 'three';
 import { CAPITAL_ARRIVAL, CAPITAL_GRIND, CAPITAL_SPEED, CAPITAL_TURN, CAPITAL_TURN_BACK, createCapital, hullAvoidance, stepCapital } from '../src/sim/capital.js';
 import { EVENT_TYPES, createSim } from '../src/sim/world.js';
 import { FLIGHT_DEFAULTS, forwardOf } from '../src/sim/flight.js';
-import { hullBounds, hullGap, hullPoint } from '../src/sim/boss.js';
+import { hullBounds, hullGap, hullPoint, solidContact } from '../src/sim/boss.js';
+import { createRng } from '../src/core/rng.js';
 import { MERIDIAN } from '../src/gen/capitalplan.js';
 import { DT, arena, controls, openSpace, run } from './simkit.js';
 
@@ -254,4 +255,35 @@ test('its hull\'s bounds in the world hold every corner of its own box, however 
   hullBounds(cap, min, max);
   for (const c of corners(cap)) for (const k of ['x', 'y', 'z']) assert.ok(c[k] >= min[k] - 1e-9 && c[k] <= max[k] + 1e-9);
   assert.ok(max.x - min.x < 2 * cap.hull.reach, 'tighter than its reach each way');
+});
+
+test('a ship pushed out of one solid of a hull into the next is pushed out of that one too', () => {
+  const { sim, cap } = withCapital();
+  const f = sim.player.flight, minD = sim.player.radius * 0.8, rng = createRng(4).fork('push'), n = new Vector3(); // world.js COLLIDE_SCALE
+  /** Where the pushes, in the hull's order, leave a ship at `from`: each solid felt from where the last left it, or (`stale`) passed over by where it began. */
+  const pushed = (from, stale) => {
+    const p = from.clone();
+    let times = 0;
+    for (const s of cap.hull.solids) {
+      if (stale && solidContact(cap, s, from, n, minD) === Infinity) continue;
+      const gap = solidContact(cap, s, p, n, minD);
+      if (gap >= minD) continue;
+      p.addScaledVector(n, minD - gap);
+      times++;
+    }
+    return { p, times };
+  };
+  let tried = 0;
+  const { min, max } = cap.hull;
+  for (let i = 0; i < 40000 && tried < 12; i++) {
+    const from = at(cap, [rng.range(min.x, max.x), rng.range(min.y, max.y), rng.range(min.z, max.z)]);
+    const right = pushed(from, false), wrong = pushed(from, true);
+    if (right.times < 2 || right.p.distanceTo(wrong.p) < 3) continue;
+    tried++;
+    f.position.copy(from);
+    f.velocity.copy(cap.flight.velocity);
+    sim.step(DT, { ...controls(sim), throttle: 0 });
+    assert.ok(f.position.distanceTo(right.p) < 1.5, `left ${f.position.distanceTo(right.p).toFixed(2)} from where its pushes put it`);
+  }
+  assert.ok(tried >= 6, `${tried} such places`);
 });

@@ -13,6 +13,7 @@ import { SHIPS } from '../sim/progress.js';
 import { SIDES } from '../sim/sides.js';
 import { TWISTS } from '../sim/twists.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
+import { repairName } from '../sim/battlerepairs.js';
 import { BAY, ENGINE, NODE, STEPS, sectionOf, sectionWord, stepsOf } from '../sim/capitalraid.js';
 import { isSquadron } from '../sim/sectormix.js';
 import { homeGround } from '../sim/territory.js';
@@ -427,7 +428,7 @@ function fightNews(ev, sim) {
     if (!cap.battle) continue;
     const part = cap.parts.find((p) => p.id === ev.id);
     if (!part) continue;
-    if (cap.core) return null;
+    if (cap.core || part.mending) return null; // one under repair did nothing yet: the repair lost says it
     const mine = ours(cap, sim), tone = mine ? 'bad' : 'good';
     if (part.role === ENGINE) {
       const join = (n) => (n.length > 1 ? `${mine ? 'WE' : 'THEY'} LOST ${n.length} ENGINES` : mine ? 'WE LOST AN ENGINE' : 'THEIR ENGINE IS GONE');
@@ -448,6 +449,9 @@ function fightNews(ev, sim) {
   }
   return null;
 }
+
+/** What of a price comes back, after the news it ends. */
+const creditsBack = (amount) => (amount > 0 ? ` · ${amount} CREDITS BACK` : '');
 
 /** Your capital's core exposed: the centre's. The rival's says what to do about it instead (see 'finisherOpen'), and this as news. */
 function coreCard(ev, sim) {
@@ -508,6 +512,9 @@ export function messageFor(ev, sim) {
     case 'podFetched': return { news: news('good', `POD FETCHED · ${ev.callsign} LIVES`) };
     case 'shuttleLost': return { news: news('bad', `SHUTTLE LOST${ev.had ? ` · ${ev.callsign} WITH IT` : ''}`) };
     case 'orderRefunded': return { news: news('bad', `NOT SENT · ${ev.amount} CREDITS BACK`) };
+    case 'repairDone': return { news: news('good', ev.kind === 'hull' ? 'OUR HULL IS PATCHED' : `OUR ${repairName(ev).toUpperCase()} REPAIRED`) };
+    case 'repairLost': return { news: news('bad', `REPAIR LOST · OUR ${repairName(ev).toUpperCase()}${creditsBack(ev.amount)}`) };
+    case 'repairStopped': return ev.amount > 0 ? { news: news('plain', `REPAIR STOPPED${creditsBack(ev.amount)}`) } : null;
     case 'enemyAnswers': return { news: news('bad', 'THE ENEMY ANSWERS') };
     case 'pilotPulls': { // for good, or in a duel back for a few seconds first (`rally`, see duelfight.js)
       const back = (ev.mine ? sim.wing : sim.enemies)?.find((s) => s.id === ev.id)?.rally;

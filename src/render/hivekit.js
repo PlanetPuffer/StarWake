@@ -1,37 +1,28 @@
-// The kit the Hive-ark is built with: hulls drawn through stations along their length with hard edges where they
-// are folded (as the Starwake's are), an old warship's skin of flat plates over its frames, some gone, grown plates that
-// lap over one another like a carapace, curved beams, cables and seams of light. Everything is painted by vertex, so a
-// whole ship is one mesh; nothing here is an even random texture: every piece is placed.
+// The kit the Hive-ark is built with (see hiveship.js): an old warship's skin of flat plates over its frames, some gone,
+// grown plates that lap over one another like a carapace, curved beams, cables and seams of light, on the hulls of
+// gen/hivehull.js. Everything is painted by vertex, so a whole ship is a mesh or two; nothing here is an even random
+// texture: every piece is placed.
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hash, painted } from '../../../src/render/hivewreck.js';
 
-export { hash, painted };
-export const mix = (a, b, t) => a + (b - a) * t;
-export const clamp = (v) => Math.min(1, Math.max(0, v));
-
-/** Section outlines from the top round the right side to the bottom, [x, y] of the half width and half height. */
-const SECTIONS = {
-  slab: [[0, 1], [0.4, 1], [0.72, 1], [0.92, 0.8], [1, 0.52], [1, 0.1], [1, -0.32], [0.94, -0.68], [0.7, -1], [0.35, -1], [0, -1]],
-  round: Array.from({ length: 13 }, (_, i) => [Math.sin((Math.PI * i) / 12), Math.cos((Math.PI * i) / 12)]),
+/** A fixed scatter in [0, 1) at (a, b): no stream, the same every build. */
+export const hash = (a, b) => {
+  const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+  return x - Math.floor(x);
 };
 
-/** `keys` ([z, ...values], z rising) at z: a smooth curve through them that never overshoots. */
-function curve(keys, z) {
-  const last = keys.length - 1;
-  if (z <= keys[0][0]) return keys[0].slice(1);
-  if (z >= keys[last][0]) return keys[last].slice(1);
-  let i = 0;
-  while (z > keys[i + 1][0]) i++;
-  const [a, b] = [keys[i], keys[i + 1]], d = b[0] - a[0], t = (z - a[0]) / d;
-  return a.slice(1).map((v, k) => {
-    const slope = (j) => (keys[j + 1][k + 1] - keys[j][k + 1]) / (keys[j + 1][0] - keys[j][0]);
-    const here = slope(i), at = (j, l, r) => (j < 0 || j > last - 1 ? here : l * r <= 0 ? 0 : (2 * l * r) / (l + r));
-    const m0 = i ? at(i - 1, slope(i - 1), here) : here, m1 = i < last - 1 ? at(i + 1, here, slope(i + 1)) : here;
-    const t2 = t * t, t3 = t2 * t;
-    return (2 * t3 - 3 * t2 + 1) * v + (t3 - 2 * t2 + t) * d * m0 + (3 * t2 - 2 * t3) * b[k + 1] + (t3 - t2) * d * m1;
-  });
+/** A geometry of flat-coloured vertices as capital.js's pieces are: position, normal, colour and index. */
+export function painted(g, color) {
+  const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(3 * n);
+  for (let i = 0; i < n; i++) c.toArray(a, 3 * i);
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  g.deleteAttribute('uv');
+  if (!g.index) g.setIndex([...Array(n).keys()]);
+  return g;
 }
+
+export const mix = (a, b, t) => a + (b - a) * t;
+export const clamp = (v) => Math.min(1, Math.max(0, v));
 
 const colour = (c) => (c instanceof THREE.Color ? c : new THREE.Color(c));
 export const shade = (c, k) => colour(c).clone().multiplyScalar(k);
@@ -54,59 +45,26 @@ export function grid(rows, paint, flip = false, crease = 0.45) {
   return out;
 }
 
-/**
- * A hull through `keys` ([z, half width, top, bottom, x, y], z rising from the nose). `point(z, u, off)`: on its skin,
- * `u` round it (0 the top, 0.25 its right flank, 0.5 its keel), `off` out from it. `normal(z, u)`. `skin(paint, off)`:
- * its geometry, `paint(z, u)` a colour.
- */
-export function hull(keys, section, { steps = 40 } = {}) {
-  const half = SECTIONS[section], ring = [...half, ...half.slice(1, -1).reverse().map(([x, y]) => [-x, y])];
-  ring.push(ring[0]);
-  const n = ring.length - 1, z0 = keys[0][0], z1 = keys[keys.length - 1][0];
-  const at = (z) => { const [w, t, b, x = 0, y = 0] = curve(keys, z); return { w, t, b, x, y }; };
-  const flat = (z, u) => {
-    const { w, t, b, x, y } = at(z), k = (((u % 1) + 1) % 1) * n, i = Math.floor(k), f = k - i;
-    const [ax, ay] = ring[i], [bx, by] = ring[i + 1], px = ax + (bx - ax) * f, py = ay + (by - ay) * f;
-    const p = [x + px * w, y + py * (py > 0 ? t : b)];
-    let nx = (by - ay) * (py > 0 ? t : b), ny = -(bx - ax) * w; // the edge's own normal, blended toward its corners
-    const m = Math.hypot(nx, ny) || 1;
-    nx = -nx / m; ny = -ny / m;
-    return { p, n: [nx, ny] };
-  };
-  const point = (z, u, off = 0) => {
-    const { p, n: way } = flat(z, u);
-    return [p[0] + way[0] * off, p[1] + way[1] * off, z];
-  };
-  const normal = (z, u) => {
-    const a = new THREE.Vector3(...point(z, u + 0.004)).sub(new THREE.Vector3(...point(z, u - 0.004)));
-    const e = 2, b = new THREE.Vector3(...point(Math.min(z1, z + e), u)).sub(new THREE.Vector3(...point(Math.max(z0, z - e), u)));
-    return a.cross(b).negate().normalize();
-  };
-  const skin = (paint, off = 0, caps = true) => {
-    const rows = [], zs = Array.from({ length: steps + 1 }, (_, i) => z0 + ((z1 - z0) * i) / steps);
-    for (const z of zs) rows.push(Array.from({ length: n + 1 }, (_, j) => point(z, j / n, off)));
-    const out = [grid(rows, (i, j) => paint(zs[i], j / n), true)];
-    if (caps) for (const [row, z, front] of [[rows[0], z0, true], [rows[steps], z1, false]]) {
-      const mid = row.slice(0, -1).reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n, z], [0, 0, z]);
-      out.push(grid([row, row.map(() => mid)], (_, j) => shade(paint(z, j / n), 0.7), !front));
-    }
-    return out;
-  };
-  /** Its outline along the ship at `u`, for a seam or a cable: points every `step`. */
-  const line = (from, to, u, off = 0, step = 20) => {
-    const count = Math.max(2, Math.round(Math.abs(to - from) / step));
-    return Array.from({ length: count + 1 }, (_, i) => { const z = mix(from, to, i / count); return point(z, typeof u === 'function' ? u(i / count) : u, off); });
-  };
-  return { point, normal, skin, line, at, z0, z1 };
+/** The skin of hull `h` `off` out of it, `paint(z, u)` a colour: its round, and its two ends closed where `caps`. */
+export function skin(h, paint, off = 0, caps = true) {
+  const { z0, z1, steps, round: n } = h, rows = [], zs = Array.from({ length: steps + 1 }, (_, i) => z0 + ((z1 - z0) * i) / steps);
+  for (const z of zs) rows.push(Array.from({ length: n + 1 }, (_, j) => h.point(z, j / n, off)));
+  const out = [grid(rows, (i, j) => paint(zs[i], j / n), true)];
+  if (caps) for (const [row, z, front] of [[rows[0], z0, true], [rows[steps], z1, false]]) {
+    const mid = row.slice(0, -1).reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n, z], [0, 0, z]);
+    out.push(grid([row, row.map(() => mid)], (_, j) => shade(paint(z, j / n), 0.7), !front));
+  }
+  return out;
 }
 
 /**
  * An old warship's skin on hull `h`: flat plates `long` by one of `strips` round it, each its own tone, over the dark
  * inside and its frames; `gone(z, u, seed)` true where a plate has been torn away. `paint(z, u, seed)` a plate's colour.
  */
-export function oldSkin(h, { from = h.z0, to = h.z1, long = 22, strips = 26, gone = () => false, paint, inside, frame, deep = 6 }) {
+export function oldSkin(h, { long = 22, strips = 26, gone = () => false, paint, inside, frame }) {
+  const from = h.z0, to = h.z1, deep = 6;
   const count = Math.max(1, Math.round((to - from) / long)), step = (to - from) / count, out = [];
-  out.push(...h.skin(() => colour(inside), -deep));
+  out.push(...skin(h, () => colour(inside), -deep));
   const pos = [], col = [];
   const quad = (a, b, c, d, k) => { for (const p of [a, b, c, a, c, d]) { pos.push(...p); col.push(k.r, k.g, k.b); } };
   const plate = (za, zb, ua, ub, c, rise) => {
@@ -157,7 +115,7 @@ function hoop(h, z, wide, tall, color, off) {
  * lies close at its nose and stands `lift` off the skin at its tail, `swell` higher along its ridge, its after corners
  * cut; dark at its root, pale at its lip. Straight edges and flats: armour that grew, not a scale of a fish.
  */
-export function scale(h, z, long, u, wide, { lift = 7, swell = 1.6, root, lip, blunt = 0.92, point = 0.03 }) {
+function scale(h, z, long, u, wide, { lift = 7, swell = 1.6, root, lip, blunt = 0.92, point = 0.03 }) {
   const rows = [], a = colour(root), b = colour(lip), tone = 0.72 + 0.42 * hash(z + u * 99, 3), steps = [0, 0.45, 0.93, 1];
   const width = (t) => (t <= 0.93 ? 1 : mix(1, blunt, (t - 0.93) / 0.07));
   const at = (t, v, off) => h.point(Math.min(h.z1, z + long * t * (1 - point * Math.abs(v))), u + (width(t) * wide * v) / 2, off);
