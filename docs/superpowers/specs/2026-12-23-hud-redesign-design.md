@@ -217,7 +217,8 @@ The deck as drawn: `src/ui/deck.js` (DOM) over `src/ui/deckmodel.js` (pure), `te
 - A cooling tile's level steps with the seconds it shows, so it is written once a second.
 - Words on the tiles are in `TILE_WORDS`; the siege mortar and spore pod got icons of their own.
 - Consumables' small tiles carry no word, as in the chosen picture: the icon, key and count.
-- Aboard, the deck keeps to your health and stands left of the bay panel, which covered the hull's number.
+- Aboard, the deck keeps to your health and stands between the comms and the bay panel, which covered the hull's
+  number; one bar under another in a window under 1150 px wide.
 - A number pad key shows as N and what it says (`N1`), so four of them stay apart.
 - The lock notice no longer fades out: your kit's notes take its line at once.
 - Not measured: heat (the machine was busy); `npm run gpuframe` was run in its place.

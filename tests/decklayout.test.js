@@ -103,6 +103,25 @@ test('the fullest deck is inside the window and clear of the left column and its
       assert.ok(aboard.deck.x + aboard.deck.w <= width - 464, `left of the bay panel: ${at} ${JSON.stringify(aboard.deck)}`);
       for (const c of got.column) assert.ok(!meets(c, aboard.deck), `${c.name} is clear of the deck aboard: ${at} ${JSON.stringify([c, aboard.deck])}`);
     }
+    // Aboard at sizes where the comms and the bay panel leave less than the deck's width.
+    for (const [width, height] of [[1100, 720], [1280, 1024]]) {
+      await page.setViewportSize({ width, height });
+      await page.setContent(template);
+      await page.addScriptTag({ content: text });
+      const got = await page.evaluate(() => {
+        document.body.dataset.mode = 'aboard';
+        const G = globalThis.Game, hud = document.getElementById('hud');
+        const column = hud.appendChild(Object.assign(document.createElement('div'), { className: 'left-column' }));
+        const log = column.appendChild(Object.assign(document.createElement('div'), { className: 'log' }));
+        log.textContent = 'HAWSER ARRIVES · VETERAN · SQUADRON OF FOUR';
+        G.createDeck(hud);
+        const box = (e) => { const { x, width: w } = e.getBoundingClientRect(); return { left: x, right: x + w }; };
+        return { log: box(log), deck: box(document.querySelector('.deck')), vitals: [...document.querySelectorAll('.vital b, .vital-bar')].filter((e) => e.getClientRects().length).map(box) };
+      });
+      const at = `aboard ${width}x${height} ${JSON.stringify(got.deck)}`;
+      assert.ok(got.deck.left >= got.log.right && got.deck.right <= width - 464, `between the comms and the panel: ${at}`);
+      for (const v of got.vitals) assert.ok(v.right <= got.deck.right + 0.5 && v.right > v.left, `a bar or its number inside the deck: ${at}`);
+    }
   } finally {
     await browser.close();
   }

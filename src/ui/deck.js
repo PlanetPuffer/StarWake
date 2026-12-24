@@ -86,7 +86,7 @@ function supplyTile(parent, t) {
   };
 }
 
-/** A bar of the top row; returns what sets it to `v` of `max`, and `state` for the extra ones. */
+/** A bar of the top row: its row, label, fill and number. */
 function bar(parent, cls, name) {
   const row = el('div', `vital ${cls}`, parent);
   const label = el('span', 'vital-label', row, name);
@@ -119,6 +119,8 @@ export function createDeck(root) {
   const use = el('div', 'use', deck);
   const guns = el('div', 'group guns', use), mods = el('div', 'group mods', use), supplies = el('div', 'supplies', use);
   const shots = el('div', 'shots', root);
+  // Gone once played: the row is hidden aboard, and shown again, a class left on would play again.
+  supplies.addEventListener?.('animationend', () => supplies.classList.remove(SUPPLY_FLASH));
 
   let layout = '', gunUi = [], modUi = [], supplyUi = [], next = null, shotCount = '';
   let box = null, stale = true, width = 0, height = 0;

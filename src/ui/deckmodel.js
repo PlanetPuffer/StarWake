@@ -161,8 +161,8 @@ export const CONSUMABLE_ICONS = {
 };
 
 /**
- * The class the consumables row takes to flash for a use, and keeps until the next. A name of its own: the hit
- * flashes' bare `flash` is hidden (opacity 0), and once took the row with it until the page was reloaded.
+ * The class the consumables row takes to flash for a use. A name of its own: the hit flashes' bare `flash` is hidden
+ * (opacity 0), and once took the row with it until the page was reloaded.
  */
 export const SUPPLY_FLASH = 'supply-flash';
 

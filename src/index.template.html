@@ -252,7 +252,6 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
    rows. Every group stands on --plate, which keeps its words readable over a sun. Sizes are in em of --em. */
 .deck, .shots { font-size: var(--em); }
 .deck { position: absolute; left: 50%; bottom: 1.5em; transform: translateX(-50%); display: grid; gap: 0.4em; min-width: 36em; }
-.deck [hidden] { display: none; }
 .vitals { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35em 1em; padding: 0.4em 0.7em 0.5em; background: var(--plate); border-radius: 0.25em; }
 .vital { display: grid; grid-template-columns: auto 1fr 3.8em; align-items: center; gap: 0.6em; }
 .vital-label { font-size: 0.78em; font-weight: 600; letter-spacing: 0.1em; color: var(--mute); white-space: nowrap; }
@@ -285,6 +284,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .gauge-refill .vital-label, .gauge-refill b { animation: boost-refill-word 0.8s ease-out; }
 @keyframes boost-refill { from, 30% { background: #fff; box-shadow: 0 0 16px #fff; } }
 @keyframes boost-refill-word { from, 30% { color: #fff; } }
+@media (prefers-reduced-motion: reduce) { .gauge-flash .vital-bar, .gauge-refill i, .gauge-refill .vital-label, .gauge-refill b, .supplies.supply-flash { animation: none; } }
 
 /* The groups stand side by side. A key is a solid cap when pressing it does something now, hollow when it would not. */
 .use { display: flex; gap: 1.5em; justify-content: center; }
@@ -304,7 +304,7 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .tile[data-state="ready"] .tile-wait, .tile:not([data-state="ready"]) .tile-pic { display: none; }
 /* Not ready: no frame, a hollow key, hatched, seconds where the mark was and a level that rises as it comes. */
 .tile[data-state="cooling"] { border-color: transparent; color: var(--mute); background: repeating-linear-gradient(135deg, rgba(5, 10, 18, 0.88) 0 5px, rgba(26, 36, 50, 0.88) 5px 10px); }
-.tile[data-state="cooling"] > .key, .sup[data-state="out"] > .key { border: 1px solid var(--mute); background: none; color: var(--mute); }
+.tile[data-state="cooling"] > .key { border: 1px solid var(--mute); background: none; color: var(--mute); }
 .tile[data-state="cooling"] .tile-count { font-weight: 500; }
 .tile[data-state="cooling"] .tile-level { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 0.28em; background: rgba(163, 180, 198, 0.25); }
 .tile-level i { display: block; height: 100%; background: var(--mute); transform-origin: left; }
@@ -345,10 +345,11 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .deck-line { position: absolute; left: 0; right: 0; bottom: calc(100% + 1em); display: grid; align-items: end; pointer-events: none; }
 .deck-line > * { grid-area: 1 / 1; }
 body[data-mode="playing"] .lock-notice.show ~ .kit-notes { visibility: hidden; }
-/* Aboard: the number keys are the bay panel's, so the deck keeps to your health, centred between the comms on the left
-   and the panel (464px of the right edge). */
+/* Aboard: the number keys are the bay panel's, so the deck keeps to your health, between the comms on the left and the
+   panel (464px of the right edge), one bar under another where that is narrow. */
 body[data-mode="aboard"] .deck .use { display: none; }
-@media (min-width: 1100px) { body[data-mode="aboard"] .deck { left: calc(50% + (22.5em - 464px) / 2); } }
+body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-width: 36em; margin-inline: auto; transform: none; }
+@media (max-width: 1150px) { body[data-mode="aboard"] .vitals { grid-template-columns: 1fr; } }
 /* A narrow window: the tiles drop their words and the radar its key. */
 @media (max-width: 1100px) { .tile { grid-template-rows: 1.45em 2.2em; height: 4.4em; } .tile-name, .radar-legend { display: none; } }
 
