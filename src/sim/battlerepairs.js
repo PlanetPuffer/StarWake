@@ -17,6 +17,8 @@ export const MENDING = 0.25;
 export const LOST_BACK = 0.5;
 /** The share of a full bar a patch gives. */
 export const PATCH = 0.02;
+/** A battle's own terms (`sector.battle.repairs` over these): the `share` of its hull a part comes back with, and what the `first` repair's price is times its own. */
+export const REPAIR_TERMS = Object.freeze({ share: 0.5, first: 1 });
 
 /** The menu: each kind's `price`, before the scaling (landing.js mendPrice), the seconds it takes the crews, and the
  * `odds` that they finish: what they had in battles with both squadrons, flown by the average scripted pilot (an
@@ -113,10 +115,11 @@ const OPENERS = new Set(['shield', 'batteries', 'coolant']);
 const HOLDS = 1.25;
 
 /**
- * `sim`'s battle's repairs, a part coming back with `share` of its hull (see capitalstate.js capitalPerks). `hooks`:
- * `open()`, whether your capital takes ships in now, and `emit`. What is under way stands in `work`: its `parts`, the seconds `left` and the `price` paid.
+ * `sim`'s battle's repairs, on `terms` (see REPAIR_TERMS). `hooks`: `open()`, whether your capital takes ships in now,
+ * and `emit`. What is under way stands in `work`: its `parts`, the seconds `left` and the `price` paid.
  */
-export function createRepairs(sim, { share, hooks: { open, emit } }) {
+export function createRepairs(sim, { terms, hooks: { open, emit } }) {
+  const { share, first } = { ...REPAIR_TERMS, ...terms };
   let work = null, placed = 0, held = null;
 
   /** Whether the two capitals' fight is over, or yours has none here: either bar down, whatever the finisher has yet to do. */
@@ -162,8 +165,9 @@ export function createRepairs(sim, { share, hooks: { open, emit } }) {
   return {
     /**
      * What the bay may buy: `jobs`, each with its `price` before the scaling, its `time`, and the `best` one's id, the one
-     * worth most now; `placed`, how many so far; the `work` under way (its `left`) or null; and the `reason` none may be
-     * bought now ('busy', 'limit') or null. Null with nothing broken, no fleet battle, or one decided.
+     * worth most now; `placed`, how many so far, and `first`, the first one's price in times its own; the `work` under way
+     * (its `left`) or null; and the `reason` none may be bought now ('busy', 'limit') or null. Null with nothing broken,
+     * no fleet battle, or one decided.
      */
     status() {
       if (decided() || !open()) return null;
@@ -173,7 +177,7 @@ export function createRepairs(sim, { share, hooks: { open, emit } }) {
       const top = all.reduce((a, b) => (worth.get(b.id) > worth.get(a.id) ? b : a), all[0]);
       if (!worth.has(held) || worth.get(top.id) > HOLDS * worth.get(held)) held = top?.id ?? null;
       return {
-        placed, best: held, reason: work ? 'busy' : placed >= REPAIRS_MOST ? 'limit' : null,
+        placed, first, best: held, reason: work ? 'busy' : placed >= REPAIRS_MOST ? 'limit' : null,
         jobs: all.map((j) => ({ ...j, price: REPAIRS[j.kind].price, time: REPAIRS[j.kind].time })),
         work: work && { ...said(work), left: work.left },
       };

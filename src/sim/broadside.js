@@ -52,6 +52,15 @@ export function lanePoint({ from, mid, to }, k, out) {
   return out.copy(from).multiplyScalar((1 - k) ** 2).addScaledVector(mid, 2 * k * (1 - k)).addScaledVector(to, k * k);
 }
 
+/** `shell`, on its way, is stopped `k` of the way along its lane, which ends there from now on: it lands on nothing. */
+export function stopShell(shell, k) {
+  lanePoint(shell, k, _p);
+  shell.mid.lerpVectors(shell.from, shell.mid, k);
+  shell.to.copy(_p);
+  shell.travel *= k;
+  shell.state = 'done';
+}
+
 /** The main batteries of `gunner` (`cap` as it will stand) that can fire at `mark` (its foe), their indices bow to stern. */
 function bearing(cap, gunner, mark) {
   toLocal(gunner, mark.flight.position, _at);
