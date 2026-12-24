@@ -13,6 +13,7 @@ import { FLANK } from '../../src/sim/batteries.js';
 import { CAPITAL_ARRIVAL } from '../../src/sim/capital.js';
 import { LUNGE } from '../../src/sim/lunge.js';
 import { BURST } from '../../src/sim/ovarch.js';
+import { PLAYABLE_SIDES } from '../../src/sim/sides.js';
 import { WING_GUN } from '../../src/sim/wing.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
@@ -89,7 +90,7 @@ function secondary(id) {
 }
 
 const MODULES = { cloak: 'cloak', repair: 'repair', overdrive: 'overdrive', drone: 'droneLaunch', flares: 'flares' };
-const MODULE_WHEN = { overdrive: 'You switch it on, or use an overcharge cell', repair: 'You switch it on, use a repair kit, or your hull is mended in the bay', drone: 'Your drone launches (also a boss flinging debris or a ship launching)' };
+const MODULE_WHEN = { overdrive: 'You switch it on, or use an overcharge cell', repair: 'You switch it on, or use a repair kit', drone: 'Your drone launches (also a boss flinging debris or a ship launching)' };
 const modules = () => MODULE_IDS.map((id) => twice('Modules and shields', ITEMS[id].name, MODULE_WHEN[id] ?? 'You switch it on', named(MODULES, id, 'module')));
 
 const FOE_NAMES = {
@@ -196,12 +197,21 @@ export function catalogue() {
     twice('Ships coming and going', 'Your jump', 'You leave through the gate (also a capital ship jumping away)', 'warp'),
     twice('Ships coming and going', 'Dropping out of your jump', 'You come out into the next sector', 'arrival', JUMP.drop, false, { level: 0.6 }),
     twice('Ships coming and going', 'The Snare tearing you out of your jump', 'A jump trap pulls you out of the tunnel', 'snareTear'),
+    ...['compact', 'hegemony', 'rogue'].map((side) => twice('Warnings', `Caught by the Snare, ${named(SIDE_NAMES, side, 'side')}`, 'You drop out in front of a jump trap that side built: its lines bite, then its klaxon', 'snared', side)),
     entry('Warnings', 'The Snare’s lines on you', 'The Snare holds you: a note drops out with each line you cut', 5.5,
       [3, 2, 1, 0].flatMap((whole, i) => frames(i * 1.2, 1.2, 'setSnare', () => [whole]))),
     ...flying(),
-    twice('Pickups and the bay', 'Picking up a drop', 'You collect a drop or a supply, use a shield cell, beacon, decoy or scanner, or buy or send something in the bay', 'pickup', 'hull'),
+    twice('Pickups and the bay', 'Picking up a drop', 'You collect a drop or a supply, use a shield cell, beacon, decoy or scanner', 'pickup', 'hull'),
     twice('Pickups and the bay', 'Picking up credits', 'You collect a credit chip', 'pickup', 'credits'),
-    twice('Pickups and the bay', 'Cannot afford it, or cannot use it', 'Something is refused', 'refused'),
+    twice('Pickups and the bay', 'Cannot afford it, or cannot use it', 'You are short of credits, or it is not to be had now: in the Shop, between sectors, in the bay or in flight', 'refused'),
+    twice('Pickups and the bay', 'Sending ships out', 'You order ships or a rescue shuttle from the bay, or one of your wing docks at your capital or leaves it again', 'order'),
+    twice('Pickups and the bay', 'Repairs in the bay', 'Your hull is mended, you pay for faster crews, or your capital’s repair is ordered or done', 'mend'),
+    twice('Pickups and the bay', 'Rearming in the bay', 'You rearm your ship', 'arm'),
+    twice('The dock', 'Buying something', 'You buy a weapon, a slot, a consumable or a seed, in the Shop or between sectors', 'buy'),
+    twice('The dock', 'Fitting something', 'You change your loadout, your ship, a perk or who flies with you', 'fit'),
+    ...[2, 3, 4, 5].map((level) => twice('The dock', `Upgraded to level ${level}`, `You buy level ${level} for your ship, a weapon or a squadmate${level > 2 ? `; also mastery rank ${level - 2} with a ship, as a run ends` : ''}`, 'levelUp', level)),
+    twice('The dock', 'A new ship', 'You buy a ship, or change ship in the bay', 'shipBought'),
+    ...PLAYABLE_SIDES.map((side) => twice('The dock', `A new rank, ${named(SIDE_NAMES, side, 'side')}`, 'You reach a new rank with your side, as a run ends', 'rankUp', side)),
     twice('Radio', 'A hail from the Compact', 'A Compact rival hails you', 'hail', 'compact'),
     twice('Radio', 'A hail from the Hegemony', 'A Hegemony rival hails you', 'hail', 'hegemony'),
     ...music(),
