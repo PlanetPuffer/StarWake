@@ -326,6 +326,28 @@ test('breakers and raiders go for the enemy\'s cruiser first, the nearest part t
   assert.ok(theirs.alive);
 });
 
+test('your target is a part that keeps it alive before a small gun, though the gun is nearer your aim; with none left in sight, the gun', () => {
+  const { sim, bombard } = battle(), f = sim.player.flight, [breech] = bombard.vital;
+  const gun = bombard.parts.find((p) => p.of === 'gun-3'), up = new Vector3(0, 1, 0).applyQuaternion(bombard.flight.quaternion);
+  const held = () => {
+    const from = gun.flight.position.clone().addScaledVector(up, 260), aim = gun.flight.position.clone().addScaledVector(up, gun.radius).sub(from).normalize();
+    aim.addScaledVector(new Vector3(0, 0, -1).applyQuaternion(bombard.flight.quaternion), -0.06).normalize(); // just past the gun, away from the breech
+    for (const e of sim.enemies) if (e.alive && !e.mount) e.flight.position.set(0, 9000, 0);
+    for (let i = 0; i < 40; i++) {
+      f.position.copy(from);
+      f.velocity.set(0, 0, 0);
+      f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), aim);
+      sim.step(DT, controls(sim, { aimDir: aim }));
+      sim.drainEvents();
+    }
+    return sim.player.target;
+  };
+  assert.ok(bombard.vital.includes(held()), sim.player.target?.of);
+  assert.ok(breech.alive);
+  for (const p of bombard.vital) p.hidden = true; // out of reach of your guns, not broken: it would die
+  assert.equal(held(), gun);
+});
+
 test('the same seed flies the same fight', () => {
   const told = () => { const { sim } = battle('compact', 11); fly(sim, 40); return sim.cruisers.map((c) => [c.burnt, c.shots, ...c.flight.position.toArray(), ...c.parts.map((p) => p.dmg.hull)]); };
   assert.deepEqual(told(), told());
