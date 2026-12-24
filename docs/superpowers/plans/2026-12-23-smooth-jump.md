@@ -59,5 +59,5 @@ As planned. What was ruled on the way:
   whose fog is of another kind, it would be changed under the tunnel still drawn with it.
 - **Whether a program is ready is asked only after a fence** says the GPU has taken in what it was sent; asked sooner, the
   question itself waited (30 to 90 ms).
-- **Measured**: see the PR. Headless Chrome on a busy machine now and then stops for 200 ms with the page idle, in either
-  build, in the tunnel and in flight as well; those are not the jump's.
+- **Measured**: see the PR. Headless Chrome now and then stops for 200 ms or more with the page idle. In 36 jumps of each
+  build main's did it 3 times (up to 1.1 s) and this one's 4 (up to 0.6 s), in the tunnel and in flight: not the jump's.
