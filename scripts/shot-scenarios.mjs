@@ -2321,7 +2321,7 @@ const FIELD = ({ seconds, off, from = [0.25, 0.3, 1], timer = null, by = null })
   }
   for (let k = 0; k < 90; k++) sw.advance(0); // the view's flashes and rings age a frame at a time: let the last second's go out
   let mines = 0, woken = 0;
-  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === boss.id) { mines++; if (o.woke) woken++; } });
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === boss.id) { mines++; if (o.target) woken++; } });
   return mines + ' mines, ' + woken + ' woken';
 })()`;
 

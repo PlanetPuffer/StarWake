@@ -1928,10 +1928,9 @@ it), and add new deferred findings here in the PR that defers them.
 
 - No ceiling on the strafer's hull a minute but the leviathan's; see the spec's "Built: PR 5" for what each would need.
 - `bossfights.mjs --share` scales every hit, the fighters' too: a rough stand-in for dodging, not a dodging pilot.
-- The radar does not show mines, so a creeping one behind you is told by sound and sparks alone.
 - The maelstrom wins 0 to 2 of 24 at sectors 8 to 20 against a scripted pilot taking half of every hit, with or without
   the growth.
-- The ringfort's far mines are drawn up to 1.7 times their size; their reach is not. An ordinary mine is still dark.
+- The ringfort's far mines are drawn up to 1.7 times their size; their reach is not.
 
 ## The prism and the Ironmaw move (`prism-ironmaw`)
 
@@ -2070,3 +2069,10 @@ it), and add new deferred findings here in the PR that defers them.
 
 - **A planet sector's surface legs are banded nowhere but here**: every other surface's fight is outside the model, and
   no planet sector's space and ground are summed.
+
+## Mines that hunt (`hunting-mines`)
+
+- The warning for a mine after you reads `MISSILE`, as a missile's does: no new word on screen until the owner says.
+- `mines.mjs theirs` flies hands who never boost away and hands who always do; a person is between. The model takes the first.
+- A mine tender's shell and a mortar's mines are in no part of the difficulty model (no satellite or ground gun is), so what
+  they land is unmeasured but for the rule they share with the minelayer's.
