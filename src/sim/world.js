@@ -3833,7 +3833,6 @@ export function createSim({
     hurt: (amount, fromDir, kind) => hurt(player, amount, null, fromDir, null, kind),
   };
 
-  const guardWorld = { sim, emit, newId: () => nextId++, cover: stepCover };
   const fight = { capitals: sim.capitals, wrecks: sim.capitalWrecks, rng: capitalBreakRng, emit, newId: () => nextId++, bodies };
 
   /**
@@ -6186,7 +6185,7 @@ export function createSim({
     const ours = sim.warpCapital(a.position, a.quaternion, battleDesign(side), { side, hull: 1, parts: 'battle' });
     readyShip(ours, sim.yours);
     const theirs = sim.warpCapital(b.position, b.quaternion, battleDesign(rival), { side: rival, hull: 1, parts: 'battle' });
-    guards = createGuards(ours, sim.yours.guards, theirs, guardWorld);
+    guards = guardsOf(ours, theirs);
     const perks = sim.ship.perks ?? null;
     const looked = (groups) => groups.map((g) => {
       const looks = new Map(); // one design a role in a group, as a wave's
@@ -6260,6 +6259,7 @@ export function createSim({
     const cap = sim.warpCapital(position, quaternion, design, { side: ship.side, arrived: true });
     if (!cap) return null;
     cap.improved = sim.yours.improved;
+    guards = guardsOf(cap, null);
     const guns = [
       ...cap.plan.mounts.filter((m) => m.kind === 'pd' || m.kind === 'terrace').map((m) => ({ pos: new Vector3(...m.pos), up: new Vector3(...m.up) })),
       ...docksOf(cap.plan).map((slot) => ({ pos: new Vector3(...slot.center).addScaledVector(new Vector3(...slot.open), depthOf(slot)), up: new Vector3(...slot.open) })),
@@ -6268,6 +6268,11 @@ export function createSim({
       ...berthAt(cap), reserve: SQUAD * sim.ship.perks.extraSquads,
       cover: guns.map((g, i) => ({ ...g, wait: (i / guns.length) * COVER_EVERY })),
     };
+  }
+
+  /** What your capital `cap` puts out round itself, improved, against `foe`, the rival's (none in a squadron sector). */
+  function guardsOf(cap, foe) {
+    return createGuards(cap, sim.yours.guards, foe, { sim, emit, newId: () => nextId++, cover: stepCover });
   }
 
   /** What the Hive-ark, your capital `home`, does beyond the others (see hivehome.js). */

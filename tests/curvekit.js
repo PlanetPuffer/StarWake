@@ -95,6 +95,8 @@ export const ELITE_WING_FIRE = 1.75;
  * off to be repaired aboard, and flying out from it to the fight).
  */
 export const COVER_LANDED = Object.freeze({ meridian: 1.26, bastion: 0.78, hiveark: 0.56 });
+/** …and how many more its two gun platforms land, its defences improved twice (a `platforms` mix; see capitalguard.js): the same measure, with `--levels '{"defences":2}'`. */
+export const PLATFORMS_LANDED = Object.freeze({ meridian: 0.24, bastion: 0.16, hiveark: 0 });
 export const HOME_WING = Object.freeze({ meridian: 0.76, bastion: 0.98, hiveark: 1 }); // your brood flies with you, not from the ark
 /**
  * The damage a second the Hive-ark's skimmers land on the waves, before the wing's growth (see hivehome.js), measured
@@ -1165,7 +1167,7 @@ function measureWaves(s, plans, { kind, territory, mix, room = null, wingmen, bo
   }
   const perSlotBy = Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v / slots]));
   const wingDps = squad.fire > 0 ? squad.fire * WING_FIRE * WING_GUN.damage * WING_GUN.rate * (soaked / energy) * (home ? HOME_WING[home] : 1) : 0;
-  const coverDps = home ? (COVER_LANDED[home] * COVER_DAMAGE + (home === 'hiveark' ? HIVE_SKIMMERS : 0)) * (soaked / covered) : station ? STATION_LANDED[station] * TURRET_DAMAGE * (soaked / covered)
+  const coverDps = home ? ((COVER_LANDED[home] + (mix.platforms ? PLATFORMS_LANDED[home] : 0)) * COVER_DAMAGE + (home === 'hiveark' ? HIVE_SKIMMERS : 0)) * (soaked / covered) : station ? STATION_LANDED[station] * TURRET_DAMAGE * (soaked / covered)
     : defended ? GROUND_LANDED[defended] * (soaked / toughnessOf(plans, raiders)) : 0;
   return {
     waves, perSlot: threat / slots, perSlotBy, boltPerSlot: bolts / slots, ordnancePerSlot: ordnance / slots, quarryPerSlot: quarry / slots, wingDps, coverDps, sparesBoss: home !== null && home !== 'hiveark', field,

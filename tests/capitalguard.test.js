@@ -3,12 +3,17 @@
 // bombers and missiles; each breaks for the rest of the battle, and none of it is there as built.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Group, Vector3 } from 'three';
 import { hullPoint, shipHit, toLocal } from '../src/sim/boss.js';
 import { lanePoint } from '../src/sim/broadside.js';
 import { DECOYS, DECOY_GAP, DECOY_THROWS, DECOY_TIME, OUT_TIME, PLATE_HULL, PLATFORM_HULL } from '../src/sim/capitalguard.js';
+import { createCapitalGuards } from '../src/render/capitalguards.js';
+import { messageFor } from '../src/ui/messages.js';
 import { DT } from './simkit.js';
 import { battleSector, capitalsOf, fly, launched } from './battlekit.js';
+
+const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true });
+globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) }; // the glow's texture is drawn on a canvas
 
 const BOTH = ['compact', 'hegemony'], ALL = { defences: 2, engines: 2 };
 const other = (side) => (side === 'compact' ? 'hegemony' : 'compact');
@@ -167,4 +172,33 @@ test('all it has out goes with it when it falls, and nothing is said of it', () 
   fly(sim, 2, (e) => { if (e.type === 'explode' && /plate|platform/.test(e.role)) gone.push(e.first); });
   assert.deepEqual(gone, [false, false, false, false]);
   assert.equal(ours.guards.length, 0);
+});
+
+test('they are drawn where they stand, three draws each at most, and gone once broken', () => {
+  for (const side of BOTH) {
+    const sim = quiet(side), { ours } = capitalsOf(sim), root = new Group(), view = createCapitalGuards(root);
+    raider(sim, ours);
+    fly(sim, 0.1);
+    view.sync(sim.capitals);
+    assert.deepEqual(root.children.map((o) => o.name).sort(), ours.guards.map((g) => `guard ${side} ${g.kind}`).sort());
+    root.children.forEach((o, i) => assert.ok(o.position.distanceTo(ours.guards[i].flight.position) < 1e-9 && o.children.length <= 3));
+    const was = of(ours, 'plate')[0].flight.position.clone();
+    view.beforeStep();
+    fly(sim, 1);
+    view.sync(sim.capitals, 0);
+    assert.ok(root.children[0].position.distanceTo(was) < 1e-9, 'between two steps, from where it stood');
+    ours.guards[0].struck({ owner: 'enemy', side: other(side), damage: 1e6 });
+    view.sync(sim.capitals);
+    assert.equal(root.children.length, ours.guards.filter((g) => g.alive).length);
+    view.dispose();
+    assert.equal(root.children.length, 0);
+  }
+});
+
+test('the comms say the first plate and platform lost and the first decoys, once each a battle', () => {
+  const said = (ev) => messageFor({ pos: new Vector3(), id: -1, ...ev }, { capitals: [] })?.news?.text ?? null;
+  assert.equal(said({ type: 'explode', role: 'shieldplate', first: true }), 'OUR CAPITAL LOST A SHIELD PLATE');
+  assert.equal(said({ type: 'explode', role: 'gunplatform', first: true }), 'OUR CAPITAL LOST A GUN PLATFORM');
+  assert.equal(said({ type: 'decoysOut', first: true }), 'OUR CAPITAL THREW DECOYS');
+  for (const ev of [{ type: 'explode', role: 'shieldplate' }, { type: 'explode', role: 'gunplatform' }, { type: 'decoysOut' }]) assert.equal(said({ ...ev, first: false }), null);
 });

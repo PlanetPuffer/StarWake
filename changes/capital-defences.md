@@ -1,10 +1,10 @@
 ### Added
 
 - **Improve your capital ship's defences and engines too**, in the hangar's **Capital** tab, at the same prices as its bays
-  and decks. How often it comes to a sector is not sold: it comes as often as before.
-- **Defences.** Its guns and shields have a fifth more hit points. Then what you repair in a battle comes back whole, not
-  at half.
-- **Engines.** Its engines and bays have a fifth more hit points. Then, however a battle ends, at least two of its parts
-  come home whole.
-- **They show on the ship**: racks of spare plates, then a fourth barrel on every main gun; armour over its bays and
-  engines, then a hood of it round the nozzles.
+  and decks. How often it comes to a sector is not sold: it comes as often as before. If you had bought engine
+  improvements, you keep them, and they do what is below.
+- **Defences.** Two shield plates stand out toward the enemy's capital and stop its fire until they break. Then two gun
+  platforms stand by it and fire on enemies that come near.
+- **Engines.** The whole ship has a tenth more hit points in a battle. Then it throws decoys that draw bombers and missiles
+  off, three times a battle.
+- **They work by themselves**, can be shot down, and are whole again at the next battle. You see them in the tab too.

@@ -1,5 +1,5 @@
 // What your capital has put out round itself (sim: `cap.guards`): shield plates, gun platforms and decoys, each one mesh
-// and one more for its flames (drawings: gen/shipkit/guards.js), painted as the side's ship, the Hegemony's in orange.
+// and one more for its flames, a decoy's with a glow (drawings: gen/shipkit/guards.js), painted as the side's ship, the Hegemony's in orange.
 import * as THREE from 'three';
 import { UNIT } from '../gen/cruiserplan.js';
 import { createKit } from '../gen/shipkit/kit.js';
@@ -7,6 +7,7 @@ import { DRAW_GUARD } from '../gen/shipkit/guards.js';
 import { createMoves, restState } from '../gen/shipkit/motion.js';
 import { flameMesh, flamesOf } from './kitflames.js';
 import { shipMaterial } from './kitship.js';
+import { glowTexture } from './textures.js';
 
 const c = (hex) => new THREE.Color(hex);
 const paints = (look) => Object.fromEntries(Object.entries({ glass: 0x0a1118, soot: 0x07080a, flesh: 0, vein: 0, bar: 0, heat: 0, mark: look.body, ...look }).map(([k, hex]) => [k, c(hex)]));
@@ -17,7 +18,7 @@ const LOOKS = {
 };
 /** Its flames' length (flames.js) and drawn size, by kind: a decoy's are what it is thrown for. */
 const FLAMES = { plate: [0.35, 1.2, 8], platform: [0.35, 1, 8], decoy: [1, 8, 8] };
-const LURE = 8; // a decoy's fire is seen from far off: its glow this many times a drive's
+const LURE = 5.5; // a decoy's fire is seen from far off: a glow this wide (in the kit's units) at its mouth, round a drive's own
 
 const shapes = new Map();
 function shapeOf(side, kind) {
@@ -42,8 +43,13 @@ export function createGuard(side, kind) {
   if (engines.length) {
     const [length, base, radius] = FLAMES[kind], flame = flameMesh(flamesOf(engines), look.flame, radius, base, moves);
     flame.userData.set(length);
-    if (kind === 'decoy') flame.material.uniforms.uHalo.value = LURE;
     object.add(flame);
+  }
+  if (kind === 'decoy') {
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: c(look.flame).multiplyScalar(1.6), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }));
+    glow.position.set(engines[0][0], engines[0][1], engines[0][2] + 0.4);
+    glow.scale.setScalar(LURE);
+    object.add(glow);
   }
   object.scale.setScalar(UNIT);
   object.name = `guard ${side} ${kind}`;

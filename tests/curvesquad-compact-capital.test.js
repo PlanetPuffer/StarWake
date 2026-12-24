@@ -2,3 +2,4 @@
 import { squadronBands } from './squadbands.js';
 
 squadronBands('compact', { capital: true });
+squadronBands('compact', { capital: true, platforms: true }); // improved, what it puts out

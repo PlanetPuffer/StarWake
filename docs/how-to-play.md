@@ -289,9 +289,10 @@ the ship does not come back in that run. The Bloom's Hive-ark heals itself.
 
 Each part can also be improved, twice and for good, from the same tab: 5,000 credits, then 10,000 once you have won a war
 for that side. Bays: ships taken aboard are ready in 4 seconds, not 9; then a further order costs no more than the first,
-and a battle takes a fourth. Defences: its guns and shields have a fifth more hit points; then what you repair in a battle
-comes back whole, not at half. Engines: its engines and bays have a fifth more hit points; then, however a battle ends, at
-least two of its parts come home whole. Decks: pilots shot down where it flies always live, and miss one run at most; then
+and a battle takes a fourth. Defences: two shield plates stand out toward the enemy's capital and stop its fire until they break;
+then two gun platforms stand by it and fire on enemies that come near. Engines: the whole ship has a tenth more hit points in a
+battle; then it throws decoys that draw bombers and missiles off, three times a battle. Your own shots stop on the plates and
+platforms, and do them no harm. Decks: pilots shot down where it flies always live, and miss one run at most; then
 repair and rearm aboard cost half. An improvement sleeps while its part is broken. Each navy's ship has its own.
 
 Each sector is one of five environments, picked from its seed: an asteroid
