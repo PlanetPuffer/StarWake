@@ -18,12 +18,12 @@ it hard when it appears": **"I like the Arsenal and the Ghost."**
 - *(Owner)* **"Make the trail dimmer for the ghost."** The three lines are half as bright, and fade in 4 s, not 7. Only the
   bright ends at the engines keep enough light to be followed under the dimmest star: the promise of §3 (it never stops and never lies) stands.
   The owner flies build 2 to judge it.
-- *(Owner)* **"The attacks it has seems rather weak, anything we can do to cover for it?"** *(Proposal, put to the owner the same day)*:
+- *(Owner)* **"The attacks it has seems rather weak, anything we can do to cover for it?"** Four additions were put to the owner, who
+  answered: *(Owner)* "Ghost: 4 torpedoes. 12 shells good. No sweeping beams we've seen too many of that. And deck turrets yes." So:
   - **The ambush**: as it strikes, the whole flank fires at once, a wall of twelve shells with one gap in it, where it fired three. Then its volleys.
-  - **The cutting beam**: while seen, the spine gun's second shot in each pass is a violet beam held for 2 s that sweeps across you. The line shows its
-    sweep for a second first. The answer is to cross it early or go over it.
   - **Four torpedoes at each fade**, not two, from two sides.
   - **Deck turrets**, two, that fire whenever it is seen, so a pass is never quiet after the ambush.
+  - **No sweeping beam**, here or in another new boss: the spine gun keeps its single shot down its line.
   - The rule stands: nothing fires from the dark, and every attack has its warning. The bands of §9 set the numbers.
 
 # For the owner
@@ -232,7 +232,7 @@ After PRs 1 and 2 of the Arsenal's plan (bosses on the ship kit, the weights). U
 |---|---|---|
 | 1 | The hull, the veil and the trail, with its name and pay | no |
 | 2 | The loop: seen, fading, dark, striking; masts, flush, targeting, radar | **yes**, a few lines; the rules in a file of their own, `src/sim/cloak.js`. The veilwing stays as it is |
-| 3 | Volleys, spine gun, torpedoes | **yes** |
+| 3 | The ambush, volleys, deck turrets, spine gun, four torpedoes | **yes** |
 | 4 | Mines, the run, the phases, its end | **yes** |
 | 5 | Its weight to 3: facts, sounds, comms, fight tests | no |
 
