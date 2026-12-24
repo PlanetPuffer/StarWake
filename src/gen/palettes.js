@@ -9,7 +9,7 @@
 export const ALLY_COLOR = 0x3d8bff;
 
 /** The Hegemony's Nightjar: cold graphite, its panels a burnt orange. */
-const ORANGE_NIGHT = { body: 0x3a4657, patch: 0xc46e2e };
+const ORANGE_NIGHT = { body: 0x3a4657, patch: 0xc4742c };
 
 /**
  * The worn paints, by the side you fly for: the Compact's ivory with azure stripes, the Hegemony's cold
@@ -27,9 +27,9 @@ const WORN = {
     { body: 0xe4e0d2, accent: 0x2a9ac8, patch: 0x8a9096, glow: 0x9ffff0, dark: 0x2b2d2a },  // pale ivory, cerulean
   ],
   hegemony: [
-    { body: 0x3a424e, accent: 0xea8232, patch: 0x56606d, glow: 0xffc860, dark: 0x171a1f, night: ORANGE_NIGHT },  // graphite, orange
-    { body: 0x313944, accent: 0xf0903e, patch: 0x5d6774, glow: 0xffc860, dark: 0x14171c, night: ORANGE_NIGHT },  // dark graphite, light orange
-    { body: 0x454e5a, accent: 0xe07a2e, patch: 0x505a67, glow: 0xffc860, dark: 0x1a1d23, night: ORANGE_NIGHT },  // steel, deep orange
+    { body: 0x3a424e, accent: 0xea882c, patch: 0x56606d, glow: 0xffc860, dark: 0x171a1f, night: ORANGE_NIGHT },  // graphite, orange
+    { body: 0x313944, accent: 0xf08c34, patch: 0x5d6774, glow: 0xffc860, dark: 0x14171c, night: ORANGE_NIGHT },  // dark graphite, light orange
+    { body: 0x454e5a, accent: 0xe08028, patch: 0x505a67, glow: 0xffc860, dark: 0x1a1d23, night: ORANGE_NIGHT },  // steel, deep orange
   ],
   bloom: [
     { body: 0x4a3a5c, accent: 0x4f8a5a, patch: 0x6a5470, glow: 0x58d800, dark: 0x1c1424 },  // dusky violet, moss
@@ -52,7 +52,7 @@ const WORN_FINISH = { finish: 'worn', glare: 0.3 };
  */
 const DRESS = {
   compact: { body: 0xeeeae0, accent: 0x1f5fb0, mark: 0xd8b450, dark: 0x24272c },
-  hegemony: { body: 0x2a3038, accent: 0xf08a38, mark: 0xa8282e, dark: 0x121418 },
+  hegemony: { body: 0x2a3038, accent: 0xf09030, mark: 0xa8282e, dark: 0x121418 },
   bloom: { body: 0x3c2c4e, accent: 0x5aa06a, mark: 0x7fd04a, dark: 0x140e1c },
 };
 const DRESS_FINISH = { finish: 'clean', glare: 0.3 };

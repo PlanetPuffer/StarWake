@@ -40,6 +40,7 @@ test("the Hegemony's paints are orange on cold graphite, worn, dress and the Nig
     const orange = hsl(p.accent), hull = hsl(p.body);
     assert.ok(orange.h > 20 / 360 && orange.h < 32 / 360, `${name}: neither red nor gold`);
     assert.ok(orange.s > 0.65 && orange.l > 0.5, `${name}: a dark or dull orange is brown`);
+    if (night) assert.ok(Math.abs(hsl(p.patch).h - orange.h) < 4 / 360 && hsl(p.patch).s > 0.55, `${name}: its panels a burnt orange`);
     assert.ok(hull.h > 200 / 360 && hull.h < 225 / 360 && hull.s < 0.25, `${name}: a cold grey`);
   }
 });
