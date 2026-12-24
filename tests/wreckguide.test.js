@@ -5,9 +5,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { deadShip } from '../src/gen/deadshipplan.js';
-import { hullGap, hullOf, shipHit } from '../src/sim/boss.js';
+import { hullGap, hullOf, nearHull, shipHit } from '../src/sim/boss.js';
 import { createWreckGuide } from '../src/sim/wreckguide.js';
 import { flyWreck, wreckSim } from './wreckkit.js';
+import { flightOf } from './flightkit.js';
 import { DT, controls } from './simkit.js';
 
 const WALLS = 1 / 20, STUCK = 3;
@@ -66,14 +67,57 @@ test('the same flight is flown the same way twice', () => {
   assert.deepEqual(trace(), trace());
 });
 
-test('pilots are led through it too: your wing, and a rival flight', () => {
-  const wing = flyWreck({ side: 'compact', slot: 'rival1', number: 4, seconds: 150, wing: true }), led = flyWreck({ side: 'compact', slot: 'rival1', number: 8, seconds: 60, flight: 4 });
-  assert.ok(wing.mates >= 3, `${wing.mates} flew with you`);
-  assert.deepEqual(wing.matesOnWalls, []);
-  assert.equal(led.spawned, 4);
-  assert.deepEqual(led.walls, []);
-  assert.ok(led.stuck < STUCK, `one stood ${led.stuck.toFixed(1)} s`);
-  assert.ok(led.inside > 0.2, `in its halls ${(100 * led.inside).toFixed(0)}% of the time`);
+test('pilots are led through it too: from outside, your wing and a rival pair come to you in it unhurt', () => {
+  const flown = (options, call, theirs) => {
+    const { sim, ship, at, step, world } = inTheHall({ side: 'compact', slot: 'rival1', ...options }), out = world(new Vector3(260, -230, options.seed % 2 ? 300 : -300));
+    call(sim, out);
+    for (let i = 0; i < 5 / DT; i++) step();
+    const pilots = theirs(sim), came = new Set(), hull = pilots.map((s) => s.dmg.hull);
+    pilots.forEach((s, i) => {
+      s.flight.position.copy(out).add(new Vector3(0, 0, 30 * i));
+      s.flight.velocity.setLength(40);
+    });
+    for (let i = 0; i < 30 / DT && came.size < pilots.length; i++) {
+      step();
+      for (const s of pilots) if (s.flight.position.distanceTo(at) < 90 && shipHit(ship, s.flight.position, at, 0, 1) === null) came.add(s);
+    }
+    assert.ok(pilots.length > 0);
+    assert.equal(came.size, pilots.length, `seed ${options.seed}: ${came.size} of ${pilots.length} came`);
+    assert.deepEqual(pilots.map((s) => s.dmg.hull), hull, `seed ${options.seed}: one hit something`);
+  };
+  for (const seed of [1, 4, 11]) flown({ seed }, (sim) => sim.callWing(), (sim) => [...sim.wing]);
+  for (const seed of [3, 4, 7]) flown({ seed }, (sim, out) => sim.spawnFlight(flightOf('compact', 2, seed), out.clone()), (sim) => sim.enemies.filter((e) => e.role === 'rival'));
+});
+
+test('a wingman in it boosts to shake a leech off, and one with no foe still fires at what crosses its nose', () => {
+  for (const seed of [3, 8]) {
+    const { sim, ship, step } = inTheHall({ side: 'compact', slot: 'open', seed });
+    sim.callWing();
+    for (let i = 0; i < 8 / DT; i++) step();
+    const w = sim.wing[0], leech = sim.spawnEnemy('leech', w.flight.position.clone());
+    assert.ok(nearHull(ship, w.flight.position, 0), `seed ${seed}: it is in the wreck`);
+    leech.arrival = 0;
+    leech.dmg.hull = leech.dmg.hullMax = w.dmg.hull = w.dmg.hullMax = 1e5;
+    leech.ai.quarry = w;
+    leech.ai.quarryT = 99;
+    let on = 0;
+    for (let i = 0; i < 6 / DT; i++) {
+      step();
+      if (leech.latch?.host === w) on += DT;
+    }
+    assert.ok(on > 0 && on < 2, `seed ${seed}: it rode ${on.toFixed(1)} s`);
+  }
+  const { sim, ship, at, step, world } = inTheHall({ side: 'compact', slot: 'open' }), guide = createWreckGuide(ship);
+  sim.callWing();
+  step();
+  const w = sim.wing[0], c = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: true };
+  w.flight.position.copy(world(new Vector3(0, -140, 0)));
+  for (const [foe, fires] of [[null, true], [sim.player, false]]) {
+    w.mind.foe = foe;
+    w.led = undefined;
+    assert.equal(guide.lead(w, at, sim, c).fire, fires);
+    assert.equal(w.led.seen, false, 'a wall between them');
+  }
 });
 
 const flown = new Map();
@@ -90,11 +134,11 @@ function summed(all) {
 }
 
 // Whose ships they are: the rogues' in open space, a rival navy's in theirs, both navies' or the Bloom's beside one at a border.
-const SPACES = [['compact', 'open'], ['compact', 'rival1'], ['hegemony', 'rival1'], ['compact', 'border'], [null, 'border'], ['bloom', 'rival1']];
+const SPACES = [['compact', 'open'], ['compact', 'rival1'], ['hegemony', 'rival1'], ['compact', 'border'], [null, 'border'], ['bloom', 'rival1'], ['hegemony', 'open', 'wrecks']];
 for (const number of [4, 8, 12]) {
   test(`sector ${number}: chasing you through it, no more than 1 in 20 die on its walls and none is stuck for over 3 seconds, whoever they are`, () => {
-    for (const [side, slot] of SPACES) {
-      const r = flights({ side, slot, number }), who = `${side ?? 'unaligned'}, ${slot}`;
+    for (const [side, slot, environment = 'belt'] of SPACES) {
+      const r = flights({ side, slot, number, environment }), who = `${side ?? 'unaligned'}, ${slot}, ${environment}`;
       assert.ok(r.spawned > 60, `${who}: ${r.spawned} came`);
       assert.ok(r.walls <= r.spawned * WALLS, `${who}: ${r.walls} of ${r.spawned} died on its walls`);
       assert.ok(r.stuck <= STUCK, `${who}: a ${r.stuckBy} stuck for ${r.stuck.toFixed(1)} s`);
@@ -102,11 +146,14 @@ for (const number of [4, 8, 12]) {
   });
 }
 
-test('it is no place to be safe in: a chase through it lands on you well over half of what one in open space does', () => {
-  let inside = 0, open = 0;
-  for (const number of [4, 8, 12]) {
-    inside += flights({ side: 'compact', slot: 'rival1', number }).taken;
-    open += flights({ side: 'compact', slot: 'rival1', number, wreck: false }).taken;
+// Its walls do stop shots, so it is some cover; what camping in it costs you is step 4's of the design, not the guide's.
+test('it is no place to be safe in: what lands on you, flying through it or holding in its middle hall, beside the same in open space', () => {
+  for (const [way, least] of [['through', 0.6], ['hiding', 0.4]]) {
+    let inside = 0, open = 0;
+    for (const number of [4, 8, 12]) {
+      inside += flights({ side: 'compact', slot: 'rival1', number, environment: 'belt', way }).taken;
+      open += flights({ side: 'compact', slot: 'rival1', number, environment: 'belt', way, wreck: false }).taken;
+    }
+    assert.ok(inside > open * least, `${way}: ${inside.toFixed(2)} against ${open.toFixed(2)}`);
   }
-  assert.ok(inside > open * 0.6, `${inside.toFixed(2)} against ${open.toFixed(2)}`);
 });

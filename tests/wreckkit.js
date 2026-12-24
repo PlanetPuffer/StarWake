@@ -2,7 +2,7 @@
 // never fire and cannot die; a sector's own waves come after you, each razed after a while so the next one comes.
 import { Line3, Quaternion, Vector3 } from 'three';
 import { DEAD_SHIP_FROM, clearRound } from '../src/sim/deadship.js';
-import { ROLE_STATS, clamped, dormant } from '../src/sim/ai.js';
+import { ROLE_STATS, clamped, dormant, flightOf as shipFlight } from '../src/sim/ai.js';
 import { hullGap, nearHull } from '../src/sim/boss.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { fillTerritory } from '../src/sim/territory.js';
@@ -17,12 +17,11 @@ import { DT, controls } from './simkit.js';
 
 /** How long a wave has after you before it is razed for the next. */
 const WAVE = 60;
-/** A ship that stays within this of one place… */
-const STILL = 10;
+/** A ship that stays within this of one place (a slow one, within half a second at its best speed) is still; it is stuck if it is at a wall or being led as well: many stand off you by choice. */
+const STILL = 10, AT_WALL = 4;
+const still = (e) => Math.min(STILL, (e.params ?? shipFlight(e)).maxSpeed / 2);
 /** A ship this near the line through the wreck is in its halls (their half height is 63). */
 const IN_HALLS = 60;
-/** One that stands off you hardly moving, as it does in open space: never counted as stuck. */
-const STANDS = new Set(['scavenger']);
 const FORWARD = new Vector3(0, 0, -1);
 /** Who comes at a side's own space. */
 const ATTACKER = { compact: 'hegemony', hegemony: 'compact', bloom: 'compact' };
@@ -84,7 +83,7 @@ const WAYS = {
 
 /**
  * One flight, `way` (see WAYS) at `speed`, `wing`men called every WAVE, against the waves or a rival `flight` of so many, until the sector's waves are over or `seconds`:
- * `{ spawned, mates, matesOnWalls, walls: [{ role, id, … }], others (dead of anything else), stuck (the longest any stayed in one place in it), stuckBy,
+ * `{ spawned, mates, matesOnWalls, walls: [{ role, id, … }], others (dead of anything else), stuck (the longest any was, see STILL), stuckBy,
  * scraped (the hull they lost on its walls, a ship), taken (what they landed on you), inside (the share of enemy time in its halls), seconds, ms (a step) }`. `watch(sim, ship, i)` is called after each step.
  */
 export function flyWreck({ way = 'through', speed = 60, seconds = 330, watch = null, wing = false, flight = 0, ...options } = {}) {
@@ -128,7 +127,7 @@ export function flyWreck({ way = 'through', speed = 60, seconds = 330, watch = n
       foe++;
       const at = nearHull(ship, e.flight.position, 0);
       if (at && inHalls(e.flight.position)) inside++;
-      if (!at || STANDS.has(e.role) || e.latch || dormant(e) || clamped(e) || e.stun > 0 || e.flight.position.distanceTo(s.still) > STILL) {
+      if (!at || !(e.led?.to || hullGap(ship, e.flight.position) < e.radius + AT_WALL) || e.latch || dormant(e) || clamped(e) || e.stun > 0 || e.flight.position.distanceTo(s.still) > still(e)) {
         s.still.copy(e.flight.position);
         s.since = sim.time;
       } else if (sim.time - s.since > stuck) [stuck, stuckBy] = [sim.time - s.since, e.role];

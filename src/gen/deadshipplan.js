@@ -214,6 +214,6 @@ export function deadShip(seed) {
   // The break gapes on the side its after part swung away from.
   const gape = -Math.sign(yaw), inside = hinge.clone().add(new Vector3(0, -SUNK / 2, BREAK / 2));
   ways.push({ kind: 'break', inside, outside: inside.clone().add(new Vector3(gape * (WIDE / 2 + 60), 0, 14)) });
-  for (const way of ways) points.push(way.inside, way.outside);
+  for (const { inside: a, outside } of ways) points.push(...(points.some((p) => p.distanceTo(a) < 1) ? [] : [a]), outside); // some open on a piece's middle
   return { seed, breakAt, solids, pieces, ways, line: [ends[0], ...line, ends[1]], points };
 }

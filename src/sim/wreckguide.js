@@ -31,6 +31,8 @@ const REACT = 0.65, FASTEST = 72;
 const CRAWL = 14;
 /** How far ahead of it the wall on its course is looked for. */
 const SIGHT = 220;
+/** It boosts, where it wants to (a charge, or to shake a leech off), with this much clear on its course. */
+const CHARGE = 120;
 const _to = new Vector3(), _dir = new Vector3(), _course = new Vector3();
 
 export function createWreckGuide(wreck) {
@@ -89,7 +91,7 @@ export function createWreckGuide(wreck) {
         const free = clear(f.position, _to.copy(f.velocity).multiplyScalar(AHEAD).add(f.position), ship.radius + SPARE);
         led.to = free && led.seen ? null : next(ship, goal, sim.time);
       }
-      const out = { ...c, fire: c.fire && led.seen };
+      const out = { ...c, fire: c.fire && (led.seen || ship.mind?.foe === null) }; // a pilot with no foe fires at what crosses its nose
       const params = ship.params ?? flightOf(ship);
       if (led.to) _dir.copy(led.to).sub(f.position).normalize();
       else forwardOf(f.quaternion, _dir);
@@ -100,7 +102,7 @@ export function createWreckGuide(wreck) {
       // as fast as it can still turn off the wall its course meets
       const off = _course.copy(f.velocity).angleTo(_dir);
       const room = v > 1e-6 ? (shipHit(wreck, f.position, _to.copy(f.velocity).multiplyScalar(SIGHT / v).add(f.position), ship.radius + 1, 1) ?? 1) * SIGHT : SIGHT;
-      if (c.boost && !led.to && room >= SIGHT) return out; // a charge with all of it clear
+      if (c.boost && room >= CHARGE) return out;
       out.boost = false;
       const most = Math.max(CRAWL, Math.min(FASTEST, room / (off / Math.min(params.yawRate, params.alignRate) + REACT)));
       if (v > most) {
