@@ -21,8 +21,8 @@ export const DREADNOUGHT = {
   slabs: [[39, -13, -78], [39, -13, -16], [39, -13, 46], [39, -13, 108]],
   slabLong: 62,
   cheeks: [[20, -4, -170], [-20, -4, -170]],
-  tubes: [[0, 36, -62], [0, 36, -26], [0, 36, 10]],
+  tubes: [[0, 36, -46], [0, 36, -16], [0, 36, 14]],
   /** Its lighter twin turrets, two above and two below, for what its sides cannot reach. */
-  turrets: [[0, 33, 42], [0, 33, -86], [0, -56, -46], [0, -58, 60]],
+  turrets: [[0, 32, 43], [0, 32, -71], [0, -52, -40], [0, -54, 30]],
   forms: { 1: { guns: [0, 2, 4] }, 2: { guns: [0, 1, 3, 4] }, 3: { guns: [0, 1, 2, 3, 4] } },
 };

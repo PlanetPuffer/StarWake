@@ -1,5 +1,8 @@
 // What each picture of the two warships is of. A scene is `(p, save) => ...`: `p` the page (stage.js on
 // `window.warships`), `save(name, jpeg)`. Places are the stage's own: the ship at its middle, forward -z.
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { seedFor } from '../../../src/gen/scene.js';
 
 const SKY = { dark: seedFor('belt', 4248), blue: 6562, teal: 5920, gold: 6691, rose: 5290 };
@@ -45,10 +48,10 @@ const today = (name) => async (p, save) => {
 /** You, today's boss, both new ones, a block as long as a cruiser and a capital, side on, one over another at one distance. */
 const sizes = scene('sizes', () => {
   const w = warships;
-  w.put('carrier', [0, 250, -245]); w.put('dreadnought', [0, 250, 245]);
-  w.block([34, 40, 300], [0, 110, 245]); w.today('carrier', [0, 100, -245]); w.capital('meridian', [0, -120, 0], 0);
-  w.you([0, 185, -245], [0, 185, -900], 260);
-  return w.snap({ eye: [2300, 40, 0], look: [0, 40, 0], fov: 24 });
+  w.put('carrier', [0, 270, -245]); w.put('dreadnought', [0, 270, 245]);
+  w.block([34, 40, 300], [0, 130, 290]); w.today('carrier', [0, 130, -250]); w.capital('meridian', [0, -160, 0], 0);
+  w.you([0, 130, 20], [0, 130, -900], 400);
+  return w.snap({ eye: [2300, 30, 0], look: [0, 30, 0], fov: 26 });
 });
 /** The three forms of a ship, by sector, side by side. */
 const forms = (name) => async (p, save) => {
@@ -71,7 +74,7 @@ const holders = (name) => async (p, save) => {
 const deck = scene('carrier-deck', () => {
   const w = warships, me = [-6, 42, 78], look = [-2, 14, -120];
   w.put('carrier');
-  for (const [x, y, z, yaw, roll] of [[-21, 27, -48, 0, 0], [21, 27, -72, 0, 0], [-21, 28, -128, 0, 0], [21, 33, -190, 0.1, 0.3]]) w.cast('dart', [x, y, z], [yaw, 0, roll]);
+  for (const [x, y, z, yaw, roll] of [[-19, 28, 16, 0, 0], [19, 28, -14, 0, 0], [-20, 29, -62, 0, 0], [20, 32, -110, 0.1, 0.3]]) w.cast('strafer', [x, y, z], [yaw, 0, roll]);
   w.dial('carrier', { uLamp: 0.8 });
   for (const [g, t] of [[[-48, 27, -30], 0.55], [[50, 27, -30], 0.35], [[50, 27, -30], 0.6]]) w.bolt(g, [me[0] + 9, me[1] - 2, me[2]], t, { wide: 0.7, long: 14 });
   w.aimPart('carrier', 'gun0', Math.PI + 0.4); w.aimPart('carrier', 'gun1', Math.PI - 0.5); w.aimPart('carrier', 'gun7', Math.PI + 0.9);
@@ -84,7 +87,7 @@ const phase1 = scene('carrier-1-guns', () => {
   w.dial('carrier', { uLamp: 1 });
   for (const [i, yaw] of [[1, -0.95], [4, -1.25], [0, -0.9], [5, -1.1], [7, -0.8], [2, -0.7]]) w.aimPart('carrier', `gun${i}`, yaw);
   for (const [g, t] of [[[50, 27, -20], 0.4], [[50, 27, -20], 0.6], [[48, 27, -95], 0.35], [[48, 27, -95], 0.55], [[-46, 27, -95], 0.4]]) w.bolt(g, [me[0] + 14, me[1] + 8, me[2] - 10], t, { wide: 0.9, long: 18 });
-  for (const [x, y, z, yaw, pitch, roll] of [[-21, 27, -140, 0, 0, 0], [21, 27, -120, 0, 0, 0], [21, 34, -222, -0.2, 0.05, 0.3], [84, 70, -268, -1.7, 0.1, 0.9], [118, 96, -262, -2.2, 0, 1.0]]) w.cast('dart', [x, y, z], [yaw, pitch, roll]);
+  for (const [x, y, z, yaw, pitch, roll] of [[-21, 27, -140, 0, 0, 0], [21, 27, -120, 0, 0, 0], [21, 34, -222, -0.2, 0.05, 0.3], [120, 86, -196, -1.9, 0.1, 0.7], [146, 122, -226, -2.3, 0, -0.6], [158, 96, -150, -1.6, 0, 0.4]]) w.cast('strafer', [x, y, z], [yaw, pitch, roll]);
   w.you(me, look, 30);
   return w.seat({ me, look });
 });
@@ -93,8 +96,8 @@ const phase2 = scene('carrier-2-bays', (t) => {
   const w = warships, me = [255, 40, 60], look = [10, 0, 10];
   w.put('carrier', [0, 0, 0], [0, 0, 0], { fore: false });
   w.hurt('carrier', t.wounds); w.hide('carrier', 'gun0', 'gun1', 'gun2', 'bay0', 'bay2'); w.show('carrier', 'bayopen0', 'bayopen2');
-  for (const [x, y, z, yaw, roll] of [[74, -6, 50, -1.5, 0], [74, -6, 72, -1.5, 0], [128, -2, 40, -1.2, 0.5], [96, -8, -62, -1.5, 0], [150, 8, -92, -1.0, 0.7]]) w.cast('dart', [x, y, z], [yaw, 0, roll]);
-  w.cast('gunboat', [150, 58, 120], [1.5, 0, 0]);
+  for (const [x, y, z, yaw, roll] of [[74, -6, 50, -1.5, 0], [74, -6, 72, -1.5, 0], [178, 16, 34, -1.4, 0.5], [96, -8, -62, -1.5, 0], [186, 34, 84, -1.8, -0.5]]) w.cast('strafer', [x, y, z], [yaw, 0, roll]);
+  w.cast('gunboat', [130, 52, 120], [-2.2, 0, 0]);
   w.burn([{ key: 'carrier', wind: [0.15, 0.35, 1], k: 2.2, tongues: [[-18, 22, -94, 24], [22, 20, -92, 20], [46, 22, -20, 18]], trails: [[0, 22, -92, 300], [46, 24, -18, 220]] }]);
   w.you(me, look, 30);
   return w.seat({ me, look });
@@ -105,7 +108,7 @@ const phase3 = scene('carrier-3-bridge', (t) => {
   w.hurt('carrier', [...t.wounds, [44, -4, 62, 17], [44, -4, -62, 17]]); w.hide('carrier', 'gun0', 'gun1', 'gun2', 'bay0', 'bay2', 'bay1', 'bay3'); w.show('carrier', 'baydead0', 'baydead2', 'baydead1', 'baydead3');
   w.dial('carrier', { uWindow: 1.7 });
   w.burn([{ key: 'carrier', wind: [0.15, 0.35, 1], k: 2.2, tongues: [[-18, 22, -94, 24], [46, 22, -20, 20], [50, 4, 62, 24], [50, 4, -62, 22]], trails: [[0, 22, -92, 300], [48, 6, 60, 320], [48, 6, -60, 260]] }]);
-  for (const [x, y, z, yaw] of [[60, -52, -30, -0.8], [96, -40, 40, -0.6]]) w.cast('strafer', [x, y, z], [yaw, 0.3, 0.3]);
+  for (const [x, y, z, yaw] of [[128, 76, -74, -1.6], [140, 112, -42, -1.2]]) w.cast('strafer', [x, y, z], [yaw, 0.3, 0.3]);
   w.you(me, look, 12);
   return w.seat({ me, look });
 }, TORN);
@@ -187,7 +190,18 @@ const dreadBreaks = async (p, save) => {
   }));
 };
 
+/** A film (film.js), its frames put together by ffmpeg into `<out>/<name>.mp4`. */
+const film = (name) => async (p, save, out) => {
+  await empty(p, { bearing: 0.8 });
+  const dir = mkdtempSync(join(out, 'frames-')), n = Math.round(30 * await p.evaluate((x) => warships.filmLength(x), name));
+  for (let f = 0; f < n; f++) writeFileSync(join(dir, `${String(f).padStart(4, '0')}.jpg`), Buffer.from((await p.evaluate(([x, i]) => warships.filmFrame(warships, x, i), [name, f])).split(',')[1], 'base64'));
+  const made = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '30', '-i', join(dir, '%04d.jpg'), '-c:v', 'libx264', '-crf', '24', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', join(out, `${name}.mp4`)], { encoding: 'utf8' });
+  if (made.status !== 0) throw new Error(made.stderr);
+  rmSync(dir, { recursive: true });
+};
+
 export const SCENES = {
+  'film-carrier': film('carrier'), 'film-dreadnought': film('dreadnought'),
   'look-carrier': look('carrier'), 'look-dreadnought': look('dreadnought'), 'today-carrier': today('carrier'), 'today-dreadnought': today('dreadnought'), sizes,
   'forms-carrier': forms('carrier'), 'forms-dreadnought': forms('dreadnought'), 'holders-carrier': holders('carrier'), 'holders-dreadnought': holders('dreadnought'),
   deck, 'fight-c1': phase1, 'fight-c2': phase2, 'fight-c3': phase3, 'fight-c4': carrierBreaks, 'fight-d1': broadside, 'fight-d2': stripped, 'fight-d3': lance, 'fight-d4': dreadBreaks,

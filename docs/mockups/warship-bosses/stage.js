@@ -9,6 +9,7 @@ import { createWreckFire } from '../../../src/render/wreckfire.js';
 import { WOUNDS, bake, hullMaterial } from './paint.js';
 import { carrierBay, carrierHull } from './carrier.js';
 import { cheek, dreadnoughtHull, greatGun, slab } from './dreadnought.js';
+import { filmFrame, filmLength } from './film.js';
 import { flakGun, twinGun } from './parts.js';
 import { CARRIER, DREADNOUGHT } from './plan.js';
 
@@ -46,6 +47,7 @@ function build(name, { form = 3, side = 'rogue', fore = true, bridge = 'shut', b
     CARRIER.bays.slice(0, has.bays).forEach((p, i) => { for (const [kind, o] of [['bay', {}], ['bayopen', { open: true }], ['baydead', { dead: true }]]) { part(`${kind}${i}`, kind, (k) => carrierBay(k, o), p, -Math.sign(p[0]) * Math.PI / 2); parts[`${kind}${i}`].visible = kind === 'bay'; } });
     CARRIER.flak.forEach((p, i) => { part(`flak${i}`, 'flak', (k) => flakGun(k, 0.62), p, Math.sign(-p[0]) * 1.1); if (p[1] < 0) parts[`flak${i}`].rotation.z = Math.PI; });
   } else {
+    DREADNOUGHT.turrets.forEach((p, i) => { part(`turret${i}`, 'turret', (k) => twinGun(k, 0.86, { accent: 'patch' }), p, [Math.PI, 0, 0, Math.PI][i]); if (p[1] < 0) parts[`turret${i}`].rotation.z = Math.PI; });
     for (const s of [1, -1]) {
       for (const i of DREADNOUGHT.forms[form].guns) { const [x, y, z] = DREADNOUGHT.guns[i]; part(`gun${s}${i}`, 'gun', (k) => greatGun(k), [s * x, y, z], -s * Math.PI / 2); }
       DREADNOUGHT.slabs.forEach(([x, y, z], i) => part(`slab${s}${i}`, `slab${s}`, (k) => slab(k, s, DREADNOUGHT.slabLong), [s * x, y, z]));
@@ -114,6 +116,8 @@ function cast(role, pos, rot = [0], side = 'rogue') {
   if (ship) (S.cast ??= []).push({ ship, pos, rot });
   return Boolean(ship);
 }
+/** Move cast member `i` to `pos`, turned `rot`; or take it away with no `pos`. */
+function move(i, pos, rot) { const s = S.cast[i]; if (!pos) { s.pos = [0, -9000, 0]; return; } s.pos = pos; if (rot) s.rot = rot; }
 /** Today's boss `role` as the game flies it, held at `pos`, turned `yaw`. */
 function today(role, pos, yaw = 0) {
   const ship = starwake.sim.spawnBoss(at(pos), role);
@@ -206,4 +210,4 @@ function block(size, pos, yaw = 0) {
   m.position.copy(at(pos)); m.quaternion.copy(S.turn).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw)); scene().add(m); S.extras.push(m);
 }
 
-window.warships = { S, THREE, CARRIER, DREADNOUGHT, stand, rocks, put, away, drop, clear, piece, hide, show, capital, you, line, beam, bolt, snap, hurt, burn, boom, dial, flame, aimPart, block, cast, today, seat, at, scene };
+window.warships = { S, THREE, CARRIER, DREADNOUGHT, stand, rocks, put, away, drop, clear, piece, hide, show, capital, you, line, beam, bolt, snap, hurt, burn, boom, dial, flame, aimPart, block, cast, move, today, seat, at, scene, filmFrame, filmLength };
