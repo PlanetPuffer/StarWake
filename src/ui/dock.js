@@ -638,7 +638,7 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   function drawRankDetail(r) {
     el('h3', 'shop-detail-name', detailBox, `${r.title} · ${r.at} standing`);
     el('span', 'card-level', detailBox, r.earned ? 'Earned' : 'Not yet');
-    for (const p of r.perks) el('p', 'card-blurb', detailBox, p.coming ? `${p.text} Coming with ${p.coming}.` : p.text);
+    for (const text of r.perks) el('p', 'card-blurb', detailBox, text);
     if (r.unlocks.length) el('span', 'card-effect', detailBox, `Unlocks ${r.unlocks.join(', ')}`);
   }
 

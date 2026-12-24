@@ -43,10 +43,10 @@ const past = (foe, more = {}, rest = {}) => ({
 });
 
 /** A squadron sector in their space, the mates landed, the arrival said and every raider gone. */
-function sector({ mates = matesOf(2), memory, seed = 7, heard = '', quiet = 6 } = {}) {
+function sector({ mates = matesOf(2), memory, seed = 7, heard = '', said = '', quiet = 6 } = {}) {
   const launched = createRun(seed, [], 'wayfarer', 'compact', {}, 0, [], mates, heard, memory);
   const held = { territory: HEGEMONY_SPACE, mix: Object.freeze({ kind: 'squadron', role: 'attack', wing: mates.length }), sector: 5, planet: false, twist: null };
-  const run0 = { ...launched, ...held };
+  const run0 = { ...launched, ...held, radio: { said } };
   const sim = createSim({ ...sectorOptions(run0), ship: shipStats({ ...startingProgress(seed), side: 'compact' }) });
   sim.invincible = true;
   landed(sim.wing);
@@ -745,9 +745,10 @@ test('a rank line says only what is so between you: a score, a side once shared,
   }
 });
 
-test('one you let go says their head start, never your rank', () => {
+test('one you let go tells of the head start, never your rank, even with nothing of it left unsaid', () => {
+  const told = ALL.filter((l) => l.what === 'hail' && l.needs.some((f) => f.startsWith('owed'))).map((l) => lineKey(l.text)).join('');
   for (let seed = 1; seed <= 15; seed++) {
-    const sim = sector({ seed });
+    const sim = sector({ seed, said: told });
     sim.ship = shipStats({ ...startingProgress(seed), side: 'compact', standing: { compact: { points: GRAND_MARSHAL } } });
     const e = bring(sim, { ...CAST[0], rival: true });
     e.holdUntil = sim.time + 30;

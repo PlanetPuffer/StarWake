@@ -393,11 +393,10 @@ Answered: the story *(Owner: "I like the story")*, its theme (beacons, not lamps
 ### PR 2: rank 10's words
 
 - The perk reads "Rivals speak of your rank when they meet you", and is on. The Shop no longer says it is coming.
-- A rival's hail may speak of it: 36 lines in the two navies' and a rookie's voices, true to what is between you (nothing, a
+- A rival's hail may speak of it: 40 lines in the two navies' and a rookie's voices, true to what is between you (nothing, a
   score, a side once shared, your nemesis, an oath). It stands in place of the hail's line, never as well.
 - How rare *(Ruling)*: at most one a sector and two a run. It competes with the other lines, so most first meetings say it
-  and not all. One you let go says their head start instead, and an exchange not yet heard still goes first.
+  and not all. One you let go, with only that between you, never says it, and an exchange not yet heard still goes first.
 - Only hails: no other call speaks of your rank. No callsign is said: your pilot has none. The fact is `rankKnown`
   (`voices/facts.js`), outside `FACTS`, which is the squad's.
-- Every waiting rank part is now live; the "coming with" machinery in `ranks.js` has nothing left to wait for, and stays
-  until a change removes it.
+- No rank part waits on anything now, so the "coming with" machinery is gone from `ranks.js` and the Shop.

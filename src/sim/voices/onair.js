@@ -253,9 +253,8 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
         b.counts.flight = inWords(flightOf(s));
       }
       const sets = b.sets ?? (b.category === 'mate' ? b.relations : [{ facts: b.facts, names: b.names }]);
-      // One you let go has their head start to say first; anyone else may speak of your rank in place of their line.
+      // One you let go has their head start to tell; anyone else may speak of your rank in place of their line.
       if (b.category !== 'owed' && mayRank()) b.facts.add('ranked');
-      else b.facts.delete('ranked'); // asked again while the air is taken: another may have said it since
       talk = open(s, 'hail', b.facts, sets.map((x) => ({ ...x, names: { ...x.names, foe: nameOf(foe) } })), b.counts, b.names, s.lead && b.category !== 'own');
       if (talk && !talk.exchange) due('silence', () => !here(s) || Boolean(say(s, 'silence', b.facts, { counts: b.counts })), SILENCE_AFTER);
       return Boolean(talk);
