@@ -102,10 +102,10 @@ test('a ship asked for by and by is built a slice at a time', () => {
   assert.ok(slices > 5, `${slices} slices`);
 });
 
-test('a ship that may be small on screen starts far, takes its near version when it can, and yours is never far', () => {
+test('a ship that may be small on screen is never built all at once: it takes up each version as it comes, and yours is never far', () => {
   const p = plan('wayfarer', loadout('massdriver', ['lance']));
   const mesh = buildShipMesh(p, PALETTE, { far: true });
-  assert.equal(mesh.userData.version, 'far');
+  assert.equal(mesh.userData.version, null);
   const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 5000);
   camera.position.set(0, 0, 20);
   for (let i = 0; i < 1000 && mesh.userData.version !== 'near'; i++) { buildSlices(0); mesh.userData.lod(camera, 1000); }

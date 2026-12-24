@@ -420,10 +420,12 @@ test('every engined ship’s flame is read against its own flight: it grows with
   const actors = createActors(sim, root);
   const [dart] = sim.spawnGroup('dart', new THREE.Vector3(0, 0, -200), 1);
   frame(actors, DT);
-  const flameOf = (ship) => actors.meshOf(ship).getObjectByName('flame').scale.z;
+  // A kit ship (yours, the Wayfarer) burns by a dial on its one flame mesh; every other by its flame meshes' scale.
+  const flame = (ship) => actors.meshOf(ship).getObjectByName('flame');
+  const flameOf = (ship) => flame(ship).material.uniforms?.uLong.value ?? flame(ship).scale.z;
   const sizeOf = (ship) => {
-    const f = ship.flight, mesh = actors.meshOf(ship), flame = mesh.getObjectByName('flame');
-    return flame.scale.z / (flame.scale.x / 0.65) / (ship.radius / 2.7) ** 0.2;
+    const drawn = actors.meshOf(ship).userData.kit ? 1.13 : flame(ship).scale.x / 0.65; // the Wayfarer's engine, as its hull gives it
+    return flameOf(ship) / drawn / (ship.radius / 2.7) ** 0.2;
   };
   for (const ship of [sim.player, dart]) {
     assert.ok(ship.params.maxSpeed > 0, `${ship.role} knows its flight numbers`);
@@ -445,7 +447,7 @@ test('every engined ship’s flame is read against its own flight: it grows with
 test('a knock that takes a ship’s speed in one step dims its glow as gently as its flame: no flash', () => {
   const sim = arena();
   const actors = createActors(sim, new THREE.Group());
-  const glow = () => actors.meshOf(sim.player).getObjectByName('glow').scale.x;
+  const glow = () => actors.meshOf(sim.player).getObjectByName('flame').material.uniforms.uGlow.value; // the Wayfarer's glow is in its flame's mesh
   sim.player.flight.velocity.set(0, 0, -sim.playerParams.boostSpeed);
   actors.beforeStep();
   actors.sync(DT, 1, DT);
@@ -455,7 +457,7 @@ test('a knock that takes a ship’s speed in one step dims its glow as gently as
   actors.sync(DT, 1, 2 * DT);
   assert.ok(glow() > full * 0.9, `${glow()} from ${full}`);
   for (let i = 0; i < 120; i++) actors.sync(DT, 1, 2 * DT);
-  assert.ok(glow() < full * 0.6);
+  assert.ok(glow() < full * 0.6, `${glow()} from ${full}`);
   actors.dispose();
 });
 

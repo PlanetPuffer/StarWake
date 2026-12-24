@@ -41,7 +41,11 @@ export function flightWant(out, flight, prevQuat, dt, change, p) {
   return out;
 }
 
-/** The plan's ship as the game draws it: `far` for one that may be small on screen, which then has its far version. */
+/**
+ * The plan's ship as the game draws it. One that may be small on screen (`far`: any but your own, and those in the dock)
+ * has a far version too, and is never built all at once: what is not kept yet is asked for, and it takes each version up
+ * as it is built (`lod`), drawn as nothing until its first.
+ */
 export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false } = {}) {
   const spec = specOf(plan), scale = kitScale(plan);
   const paints = paintsOf(palette);
@@ -70,6 +74,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   /** Stand the shown version as the ship is now. */
   function apply() {
     const v = variants[shown];
+    if (!v) return;
     const u = v.hull.material.userData.u;
     u.uLamp.value = lamps;
     u.uHeat.value = heat;
@@ -97,23 +102,31 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     apply();
   }
 
-  if (far) {
-    variants.far = assemble(get(spec, false));
-    const near = peek(spec, true);
-    if (near) variants.near = assemble(near);
-    else want(spec, true); // by and by: until then it is drawn far, however near it is
-  } else variants.near = assemble(get(spec, true));
-  for (const v of Object.values(variants)) v.object.visible = false;
-  show(variants.near ? 'near' : 'far');
+  /** Take up the versions that have been built since. */
+  function take() {
+    for (const [name, fine] of [['far', false], ['near', true]]) {
+      if (variants[name]) continue;
+      const built = peek(spec, fine);
+      if (!built) { want(spec, fine); continue; }
+      variants[name] = assemble(built);
+      variants[name].object.visible = false;
+    }
+    if (!shown && (variants.near || variants.far)) show(variants.near ? 'near' : 'far'); // near until its size is known
+  }
 
-  const half = Math.max(...[variants.near ?? variants.far].map((v) => { v.built.geometry.computeBoundingBox(); return v.built.geometry.boundingBox.max.x; }));
+  if (far) take();
+  else {
+    variants.near = assemble(get(spec, true));
+    variants.near.object.visible = false;
+    show('near');
+  }
   const strobes = elite ? [-1, 1].map((side) => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
       map: glowTexture(), color: new THREE.Color(strobe).multiplyScalar(GLOW_BOOST),
       blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false,
     }));
     sprite.name = 'strobe';
-    sprite.position.set(side * half * scale, 0, 0);
+    sprite.position.set(side * plan.radius * 0.9, 0, 0);
     sprite.scale.setScalar(plan.radius * STROBE_SIZE);
     sprite.visible = false;
     group.add(sprite);
@@ -191,28 +204,21 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     muzzle(local, out) {
       if (!plan.guns.some((g) => Math.hypot(g[0] - local.x, g[1] - local.y) < SAME_GUN)) return out.copy(local);
       let best = null, least = Infinity;
+      if (!shown) return out.copy(local);
       for (const m of variants[shown].built.muzzles) {
         const d = (m[0] * scale - local.x) ** 2 + (m[1] * scale - local.y) ** 2;
         if (d < least) { least = d; best = m; }
       }
       return out.fromArray(best).multiplyScalar(scale);
     },
-    /**
-     * Take the version that suits its size on screen: seen from `camera` on a canvas `heightPx` high. One with no near
-     * version yet takes it up once it is built.
-     */
+    /** Take the version that suits its size on screen: seen from `camera` on a canvas `heightPx` high. */
     lod(camera, heightPx) {
       if (!far) return;
-      if (!variants.near) {
-        const built = peek(spec, true);
-        if (built) {
-          variants.near = assemble(built);
-          variants.near.object.visible = false;
-        } else want(spec, true);
-      }
+      if (!variants.near || !variants.far) take();
+      if (!shown) return;
       const away = camera.position.distanceTo(_at.setFromMatrixPosition(group.matrixWorld));
       const px = (plan.radius * heightPx) / (away * Math.tan((camera.fov * Math.PI) / 360));
-      if (px < FAR_UNDER) show('far');
+      if (px < FAR_UNDER && variants.far) show('far');
       else if (px > NEAR_AT && variants.near) show('near');
     },
     /** Frees this ship's materials; its geometry is kit-built, shared and kept (kitbuild.js). */
@@ -230,7 +236,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
 /** A hidden kit ship, so the view compiles the hull's and the flames' programs before one first arrives. */
 export function kitSwatch() {
   const plan = { design: 'wayfarer', radius: 2.9, parts: [], fitted: { primary: 'pulse', secondaries: [], shield: null, modules: [], turrets: 2 } };
-  const ship = buildPlayerShip(plan, { body: 0xffffff, accent: 0xffffff, patch: 0xffffff, dark: 0, glow: 0xffffff }, { far: true });
+  const ship = buildPlayerShip(plan, { body: 0xffffff, accent: 0xffffff, patch: 0xffffff, dark: 0, glow: 0xffffff });
   ship.visible = false;
   return ship;
 }

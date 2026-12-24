@@ -9,7 +9,9 @@ import { arm } from '../gen/shipkit/arsenal.js';
 import { spotsOn } from '../gen/shipkit/spots.js';
 import { KIT_DESIGNS } from '../gen/shipkit/fit.js';
 import { hardwareParts } from '../gen/hardware.js';
-import { ROLE_RADIUS } from '../gen/shipplan.js';
+import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
+import { mateShip } from '../sim/squadron.js';
+import { kitLoadout } from '../sim/kits.js';
 import { statsFor } from '../sim/arsenal.js';
 import { flamesOf } from './kitflames.js';
 import { partGeometries } from './ships.js';
@@ -137,6 +139,18 @@ export function want(spec, fine) {
   const key = keyOf(spec, fine);
   if (!kept.has(key) && !wanted.has(key)) wanted.set(key, { steps: build(spec, fine) });
 }
+
+/** Ask for rival `pilot`'s ship (campaign.js castFor's) ahead of its arrival, if it flies one of the kit's. */
+export function wantPilot(pilot) {
+  const id = mateShip(pilot);
+  if (!KIT_DESIGNS.includes(id)) return;
+  const spec = specOf(planShip(createRng(1), id, null, kitLoadout(pilot.kit))); // (the seed shapes nothing that is kept)
+  want(spec, false);
+  want(spec, true);
+}
+
+/** How many builds are wanted and not yet done. */
+export const pending = () => wanted.size;
 
 /** Get on with the ships wanted for about `budget` ms: whole slices, at least one while any is left. */
 export function buildSlices(budget) {

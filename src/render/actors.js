@@ -14,7 +14,7 @@ import { capitalSlide } from './capital.js';
 import { bankLit, beaconColor, buildShipMesh, burstSwell, cloakOpacity, easeShut, mawGape, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
 import { flightWant } from './playership.js';
-import { buildSlices } from './kitbuild.js';
+import { buildSlices, pending, wantPilot } from './kitbuild.js';
 import { createPackView } from './pack.js';
 import { flankOf } from '../sim/batteries.js';
 import { createFlaresView } from './flares.js';
@@ -761,11 +761,17 @@ export function createActors(sim, root) {
     effects,
     poseOf,
     meshOf: (ship) => ships.get(ship.id)?.mesh ?? null,
-    /** The events waiting in the sim handled in steps, as `sync` would at once: a generator that yields after each, for the ships that come with them. */
+    /** The events waiting in the sim handled in steps, as `sync` would at once: a generator that yields after each, for the ships that come with them, and as their kit hulls are built. */
     *read(quality) {
       for (const ev of sim.drainEvents()) {
         handle(ev, quality);
         read.push(ev);
+        yield;
+      }
+      // Who is known to be coming too, so its arrival mid-fight finds its ship built.
+      for (const pilot of sim.flight?.pilots ?? []) wantPilot(pilot);
+      while (pending() > 0) {
+        buildSlices(BUILD_MS);
         yield;
       }
     },
