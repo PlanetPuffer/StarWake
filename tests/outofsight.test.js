@@ -10,7 +10,11 @@ const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addE
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const { createActors } = await import('../src/render/actors.js');
+const { buildShipMesh } = await import('../src/render/ships.js');
 const { passOver } = await import('../src/render/outofsight.js');
+const { planShip } = await import('../src/gen/shipplan.js');
+const { createRng } = await import('../src/core/rng.js');
+const { SHIP_IDS } = await import('../src/sim/progress.js');
 const { PREY_ROLES, QUARRY_ROLES } = await import('../src/sim/ai.js');
 const { BENCH_BOSSES, bossFight, capitalRaid, citySurface } = await import('./benchkit.js');
 const { squadronSim } = await import('./handskit.js');
@@ -202,6 +206,23 @@ test('a ship passed over by a drawing that failed part way is drawn by the next 
   scene.onBeforeRender(null, scene, camera, null); // and never ends
   mesh.position.x = 0;
   assert.ok(drawn(scene, camera).has(piece));
+});
+
+test('a ship you can fly is passed over out of sight with its engines burning at their longest', () => {
+  for (const id of SHIP_IDS) {
+    const plan = planShip(createRng(3), id), ship = buildShipMesh(plan, { finish: 'clean', glare: 0.45, body: 0x808890, accent: 0x445566, dark: 0x16191d, glow: 0x8ff0ff, rim: 0x334455 });
+    const { scene, mesh, camera } = lone();
+    mesh.add(ship);
+    ship.userData.setEngines(7.4);
+    let flame = null;
+    ship.traverse((o) => { if (o.name === 'flame') flame = o; });
+    mesh.position.set(0, 0, -100);
+    assert.ok(sameAsThree(scene, camera, id) >= 2 && drawn(scene, camera).has(flame), `${id} in sight`);
+    mesh.position.set(0, 0, 100);
+    assert.equal(drawn(scene, camera).size, 0, `${id} behind you`);
+    mesh.position.set(EDGE + 9 * plan.radius, 0, -100);
+    assert.equal(drawn(scene, camera).size, 0, `${id} off to the side`);
+  }
 });
 
 test('a ship hidden by its owner stays hidden, and one hidden while out of sight is not brought back', () => {

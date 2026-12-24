@@ -23,7 +23,7 @@ test("a rimmed hull carries a rim of its colour, added to its light toward the h
   const hulls = [
     ['dart', pickPalette(createRng(3), 'raider', 'dart'), TYPE_COLORS.red.hex, 'clean'], // bump-mapped
     ['leech', pickPalette(createRng(3), 'creature', 'leech'), TYPE_COLORS.lime.hex, 'flesh'],
-    ['interceptor', wornPalette(createRng(3), null, true), ALLY_COLOR, 'worn'], // a wingman's: bump-mapped
+    ['freighter', wornPalette(createRng(3), null, true), ALLY_COLOR, 'worn'], // your convoy's: bump-mapped
   ];
   assert.deepEqual(hulls.map(([, p]) => p.finish).sort(), [...RIMMED_FINISHES].sort(), 'a rimmed finish untested');
   for (const [role, palette, color, finish] of hulls) {
