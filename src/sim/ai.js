@@ -14,6 +14,7 @@
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
 import { Quaternion, Vector3 } from 'three';
+import { hypot2 } from './hypot.js';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, createFlightState, forwardOf, rightOf, stepAtmosphere, stepFlight, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
 import { arriving } from './hyperspace.js';
@@ -756,7 +757,7 @@ export function steerToward(flight, worldDir) {
   _local.copy(worldDir).applyQuaternion(_inv);
   const ahead = -_local.z;
   const yaw = clamp1(Math.atan2(_local.x, ahead) * STEER_GAIN);
-  const pitch = clamp1(Math.atan2(_local.y, Math.hypot(_local.x, ahead)) * STEER_GAIN);
+  const pitch = clamp1(Math.atan2(_local.y, hypot2(_local.x, ahead)) * STEER_GAIN);
   const rightY = rightOf(flight.quaternion, _right).y;
   const roll = clamp1((rightY + Math.sin(yaw * BANK)) * 3);
   return { pitch, yaw, roll };

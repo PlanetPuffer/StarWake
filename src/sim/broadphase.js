@@ -5,7 +5,7 @@
 // list as they lie together on their hull: most shots pass far from most of them. What is met, and in what order, is
 // exactly what testing every foe in foesOf's list finds.
 import { Vector3 } from 'three';
-import { segmentSphereHit } from './collision.js';
+import { reachesSphere } from './collision.js';
 import { shipGap, shipHit } from './boss.js';
 import { work } from './work.js';
 
@@ -14,6 +14,8 @@ export const CHUNK_MOST = 8;
 
 /** A chunk's sphere is grown by this in a test, so rounding never passes over a ship its own sphere would reach. */
 const SLACK = 1e-6;
+/** A ship passed over on its distance from a segment's middle is this much clear, so rounding never passes over one it meets. */
+const SKIP_SLACK = 1e-3;
 
 /**
  * `ships` (the enemies) in chunks for shots, each `{ start, end, at, far, big }` over `ships[start]` to
@@ -56,12 +58,15 @@ export function shotChunks(ships) {
 export function eachMet(foes, p0, p1, pad, scale, met) {
   if (eachListed(foes.before, p0, p1, pad, scale, met)) return;
   const { ships, chunks, takes } = foes;
+  // The sphere the segment lies in: a ship whose own does not reach it is passed over on its distance alone.
+  const mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2, mz = (p0.z + p1.z) / 2, half = p0.distanceTo(p1) / 2 + pad + SKIP_SLACK;
   let c = 0;
   for (let i = 0; i < ships.length; i++) {
     if (c < chunks.length && chunks[c].start === i) {
       const chunk = chunks[c++];
       work.ships++;
-      if (segmentSphereHit(p0, p1, chunk.at, chunk.far + chunk.big * scale + pad + SLACK) === null) {
+      const dx = chunk.at.x - mx, dy = chunk.at.y - my, dz = chunk.at.z - mz, near = chunk.far + chunk.big * scale + half;
+      if (dx * dx + dy * dy + dz * dz > near * near || !reachesSphere(p0, p1, chunk.at, chunk.far + chunk.big * scale + pad + SLACK)) {
         i = chunk.end - 1;
         continue;
       }
@@ -69,6 +74,10 @@ export function eachMet(foes, p0, p1, pad, scale, met) {
     const ship = ships[i];
     if (!takes[i] || !ship.alive) continue;
     work.ships++;
+    if (!ship.hull) {
+      const at = ship.flight.position, dx = at.x - mx, dy = at.y - my, dz = at.z - mz, near = ship.radius * scale + half;
+      if (dx * dx + dy * dy + dz * dz > near * near) continue;
+    }
     const t = shipHit(ship, p0, p1, pad, scale);
     if (t !== null && met(ship, t)) return;
   }
