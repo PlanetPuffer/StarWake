@@ -144,7 +144,7 @@ const dark = async (p, save) => {
 };
 /** It strikes: the veil drawing off it bow first, ports open, a volley already on its way. */
 const strike = async (p, save) => {
-  await empty(p, { sky: 'teal', bearing: 0.5 });
+  await empty(p, { sky: 'teal', bearing: 0.1 });
   await p.evaluate(() => {
     const w = warships, k = 'ghost-b', me = [152, 12, -52];
     w.put(k); w.setBank(k, 4, [1, 0, 1.6, 0]); for (const b of [0, 1, 2, 3]) w.setBank(k, b, [0.6, 0, 0, 0]);
@@ -153,7 +153,7 @@ const strike = async (p, save) => {
     for (const [ahead, seed] of [[10, 1], [62, 4], [114, 7]]) w.volley(k, 0, me, { ahead, seed, spread: 0.05 });
     w.you(me, [0, 0, 0], 1);
   });
-  save('ghost-strike', await snap(p, { eye: [128, 74, -218], look: [66, -6, 0], fov: 52 }));
+  save('ghost-strike', await snap(p, { eye: [190, 70, -196], look: [74, -4, -14], fov: 50 }));
 };
 /** Hit hard as it shows itself: one outer hull burning, a mast gone, the veil torn and failing. */
 const hit = async (p, save) => {

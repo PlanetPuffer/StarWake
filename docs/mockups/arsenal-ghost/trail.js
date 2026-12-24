@@ -3,7 +3,7 @@
 // Arsenal's missiles, a line each.
 import * as THREE from 'three';
 
-export function createTrail({ lines = 3, most = 160, life = 7, wide = 2.6, hot = 0xffc79a, cool = 0x9a5238, step = 5 } = {}) {
+export function createTrail({ lines = 3, most = 160, life = 7, wide = 4, hot = 0xffc79a, cool = 0x9a5238, step = 5 } = {}) {
   const n = lines * most * 2, at = new Float32Array(n * 3), way = new Float32Array(n * 3), born = new Float32Array(n * 2).fill(-99), index = [];
   for (let l = 0; l < lines; l++) for (let i = 0; i < most - 1; i++) { const a = (l * most + i) * 2; index.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
   const g = new THREE.BufferGeometry();
@@ -17,10 +17,10 @@ export function createTrail({ lines = 3, most = 160, life = 7, wide = 2.6, hot =
     vertexShader: `attribute vec3 way; attribute vec2 born; uniform float uTime, uLife, uWide; varying float vAge, vSide;
       void main() { vAge = clamp((uTime - born.x) / uLife, 0.0, 1.0); vSide = born.y; vec3 eye = cameraPosition - position;
         vec3 side = normalize(cross(way, eye) + vec3(1e-5)); float far = length(eye);
-        float w = max(uWide * (0.55 + 1.5 * vAge), far * 0.0016); // never thinner than a pixel or so, however far off
+        float w = max(uWide * (0.55 + 1.5 * vAge), far * 0.0026); // never thinner than two pixels or so, however far off
         gl_Position = projectionMatrix * viewMatrix * vec4(position + side * born.y * w, 1.0); }`,
     fragmentShader: `uniform vec3 uHot, uCool; uniform float uGlow; varying float vAge, vSide;
-      void main() { float a = pow(1.0 - vAge, 1.8) * pow(max(0.0, 1.0 - abs(vSide)), 1.3); if (vAge >= 1.0) discard;
+      void main() { float a = pow(1.0 - vAge, 1.8) * (0.7 * pow(max(0.0, 1.0 - abs(vSide)), 5.0) + 0.45 * pow(max(0.0, 1.0 - abs(vSide)), 1.4)); if (vAge >= 1.0) discard;
         gl_FragColor = vec4(mix(uHot * 1.2, uCool * 0.75, smoothstep(0.0, 0.22, vAge)) * a * uGlow, 1.0); }`,
   });
   const object = new THREE.Mesh(g, material), last = Array.from({ length: lines }, () => null), count = new Array(lines).fill(0);

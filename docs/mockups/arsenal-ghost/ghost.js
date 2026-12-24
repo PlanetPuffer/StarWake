@@ -104,4 +104,3 @@ export function ghostB(k) {
   k.bell([6.5, -0.7, 12.7], 0.24, 0.52, { ring: 'slot', both: true });
   return { tags, veils, ports, trail: [[-6.5, -0.7, 12.8], [0, 0.1, 12.6], [6.5, -0.7, 12.8]] };
 }
-export const BANKS = { VEILS, PORTS };

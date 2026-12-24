@@ -10,7 +10,7 @@ import { ENEMY_MISSILE } from '../../../src/sim/world.js';
 import { arsenalA, arsenalB } from './arsenal.js';
 import { ghostA, ghostB } from './ghost.js';
 import { hash } from './fittings.js';
-import { BANKS, BARE, WOUNDS, bake, depthOnly, warshipMaterial } from './paint.js';
+import { BARE, WOUNDS, bake, depthOnly, warshipMaterial } from './paint.js';
 import { createTrail } from './trail.js';
 import { FILMS } from './film.js';
 
@@ -120,7 +120,7 @@ function launch(key, i, count, { speed = ENEMY_MISSILE.speed, life = 8, spread =
 /** Every missile flying lays its line: one draw for them all, where the game's own puffs would be hundreds of sprites. */
 const LINES = 36, lineOf = new Map();
 function layMissiles() {
-  if (!S.wave) { S.wave = createTrail({ lines: LINES, most: 90, life: 2.6, wide: 1.6, hot: 0xffc890, cool: 0x6f625c, step: 4 }); lineOf.clear(); S.next = 0; }
+  if (!S.wave) { S.wave = createTrail({ lines: LINES, most: 90, life: 2.6, wide: 2.6, hot: 0xffc890, cool: 0x6f625c, step: 4 }); lineOf.clear(); S.next = 0; }
   if (S.wave.object.parent !== scene()) scene().add(S.wave.object);
   const points = Array(LINES).fill(null);
   starwake.sim.ordnance.forEachActive((o) => { if (o.kind !== 'missile') return; if (!lineOf.has(o)) lineOf.set(o, S.next++ % LINES); points[lineOf.get(o)] = new THREE.Vector3().copy(o.pos); });
@@ -136,7 +136,7 @@ const noMissiles = () => starwake.sim.ordnance.forEachActive((o) => starwake.sim
 function fly(key, points, seconds, { t0 = 0, t1 = 1, me, look = null, dt = 1 / 30, each = null } = {}) {
   const g = S.ships[key], curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), n = Math.round(seconds / dt), m = new THREE.Matrix4(), O = new THREE.Vector3();
   let lean = 0;
-  if (!S.trail) { S.trail = createTrail({ lines: ship(key).made.trail.length, most: 260, life: 7, wide: 2.2, step: 5 }); scene().add(S.trail.object); }
+  if (!S.trail) { S.trail = createTrail({ lines: ship(key).made.trail.length, most: 260, life: 7, wide: 5, step: 5 }); scene().add(S.trail.object); }
   for (let i = 1; i <= n; i++) {
     const t = t0 + ((t1 - t0) * i) / n, p = curve.getPointAt(t), a = curve.getTangentAt(Math.max(0, t - 0.01)), b = curve.getTangentAt(Math.min(1, t + 0.01)), turn = a.x * b.z - a.z * b.x;
     lean += (Math.max(-0.5, Math.min(0.5, turn * 9)) - lean) * (i === 1 ? 1 : Math.min(1, dt * 1.6));
@@ -149,16 +149,15 @@ function fly(key, points, seconds, { t0 = 0, t1 = 1, me, look = null, dt = 1 / 3
   }
 }
 /** Ship `key`'s flank guns fire at `target` (stage) from port `i`: one shell a muzzle, `ahead` units already flown. */
-function volley(key, i, target, { ahead = 0, spread = 0.03, seed = 1, speed = 200, heavy = true } = {}) {
+function volley(key, i, target, { ahead = 0, spread = 0.03, seed = 1 } = {}) {
   const to = at(target);
   for (const [j, m] of ship(key).made.ports[i].muzzles.entries()) {
     const from = onShip(key, m), way = to.clone().sub(from).normalize().add(new THREE.Vector3(hash(j, seed) - 0.5, hash(j, seed + 1) - 0.5, hash(j, seed + 2) - 0.5).multiplyScalar(spread * 2)).normalize();
     from.addScaledVector(way, ahead);
-    if (heavy) { line(from, from.clone().addScaledVector(way, 13), 1.1, 0xff5a2c, 0.8); line(from.clone().addScaledVector(way, 3), from.clone().addScaledVector(way, 12), 0.5, 0xffd9b0, 1.2); } else bolt(from, way, speed);
+    line(from, from.clone().addScaledVector(way, 13), 1.1, 0xff5a2c, 0.8);
+    line(from.clone().addScaledVector(way, 3), from.clone().addScaledVector(way, 12), 0.5, 0xffd9b0, 1.2);
   }
 }
-/** A bolt of the enemy's from world point `from` along `way`. */
-const bolt = (from, way, speed = 260) => starwake.sim.projectiles.spawn({ pos: from, vel: way.clone().multiplyScalar(speed), damage: 0, life: 4, owner: 'enemy', kind: 'bolt' });
 
 /**
  * Flames and smoke on the ships of `list`: `{ key, wind (stage), k (times a wreck's size), tongues: [[x, y, z, long, out]],
@@ -214,7 +213,5 @@ function snap({ eye, look, fov = 45, quality = 0.92, up = [0, 1, 0], world = fal
   camera.updateProjectionMatrix();
   return url;
 }
-/** The picture as you see it, from the chase camera. */
-const seen = (quality = 0.92) => { starwake.view.redraw(); return starwake.gfx.renderer.domElement.toDataURL('image/jpeg', quality); };
 
-window.warships = { FILMS, unline, S, THREE, UNIT, BANKS, stand, put, away, clear, rocks, ship, setBank, hurt, setVeil, onShip, alongShip, you, tick, launch, missiles, noMissiles, fly, volley, bolt, burn, boom, line, snap, seen, build, at, createTrail, names: Object.keys(SHIPS) };
+window.warships = { FILMS, unline, S, THREE, UNIT, stand, put, away, clear, rocks, ship, setBank, hurt, setVeil, onShip, alongShip, you, tick, launch, missiles, noMissiles, fly, volley, burn, boom, line, snap, build, at, createTrail, names: Object.keys(SHIPS) };

@@ -27,16 +27,18 @@ they're open to blow up what's inside": **"I like the Arsenal and the Ghost."**
 
 | | |
 |---|---|
-| Size | 260 long, 54 wide, 93 tall with its mast: twice today's Dreadnought (125), a little under a cruiser (320) |
+| Size | 260 long, 60 wide, 93 tall with its mast: twice today's Dreadnought (125), a little under a cruiser (320) |
 | Shape *(Proposal)* | A long armoured hull with sloping sides. Three big frames of launch doors down each side, eight doors a frame, 48 in all. A blunt armoured bow with a box of rocket tubes in each cheek, a leaning bridge aft with a tripod mast, three square engines |
 | On deck | Two torpedo hatches and the crane that loads them |
 | Guns | Four twin turrets sunk in wells: on the bow, under the bow, under each stern quarter |
 | Who flies it *(Proposal)* | Rogues: a stolen navy missile ship. One paint in every sector, grey-green with dull ochre door edges, no side's colours |
+| Lightness | Half its pixels are over 32 of 100 under two of the game's skies, 25 under the dimmest star (the Ghost's spec, §1, for the rule) |
 | Lights | Few. The bridge's window, the engines, and the launch cells, which glow amber only while a door is open |
 | First sector | 3, at the usual odds of a boss |
 
 It is not the Dreadnought, whose fight is guns and a beam, nor the Carrier, whose fight is its fighters: **here you shoot what it is
-about to shoot you with.** It flies for nobody *(Ruling)*, as every boss does: allies of yours leave it to you.
+about to shoot you with.** It flies for nobody *(Ruling)*, as every boss does. Your
+capital's fighters leave it to you, as they do every boss; your wingmen fight it beside you.
 
 Pictures: `arsenal-a-front.jpg`, `-side`, `-behind`, the same for `arsenal-b`, and `sizes.jpg`, beside today's Dreadnought and your ship.
 
@@ -46,7 +48,7 @@ Pictures: `arsenal-a-front.jpg`, `-side`, `-behind`, the same for `arsenal-b`, a
 |---|---|---|
 | **1. Broadside**, 100 to 60% | One frame of doors opens at a time, fires eight missiles in a ripple and shuts | Hit the open frame. Blow it up before it fires and all eight go off inside |
 | **2. Torpedoes**, 60 to 30% | It rolls to bring a fresh side round. Two frames fire together: one wave over the top, one straight at you. The deck hatches start loosing slow, heavy torpedoes | Fly through the gap between the two waves; shoot a torpedo while it is still by the ship |
-| **3. Doors jammed**, 30% to the end | Every door left jams open and keeps firing, one missile about every half second | Nothing can shut any more: go in and take the frames apart |
+| **3. Doors jammed**, 30% to the end | Every door left jams open and keeps firing, one missile about every half second. Fired through bent doors, they turn a third slower | Nothing can shut any more, and every frame counts as full: go in and take them apart |
 
 The bar names the change, as today: `TORPEDOES LOADED`, `DOORS JAMMED OPEN`. The comms say what to do once a fight: "Doors opening. Hit them
 while they're loaded."
@@ -65,6 +67,7 @@ while they're loaded."
   away, loose missiles corkscrewing off harmless, the whole ship knocked. It tears **7.5% off the hull** (`arsenal-blow.jpg`).
 - **Empty**: a smaller blast, and half that.
 - The hole stays, burning, for the rest of the fight. That frame never fires again.
+- **It always shows you a side with frames left** *(Ruling)*: break all three on one side early and it rolls early.
 
 All six full are 45% of its hull. Today every boss's guards tear 12% between them, so this needs its own number *(Ruling)*: a `tear` on
 the part's role, that rule unchanged for the bosses that have it. A tear still stops at the next phase mark.
@@ -77,38 +80,44 @@ the part's role, that rule unchanged for the bosses that have it. A tear still s
 | Torpedo hatch | 2 | 90 | Half its torpedoes; none with both gone |
 | Rocket box | 2 | 110 | That cheek's rockets stop: its bow is safer on that side |
 | Twin turret | 4 | as a boss's turret today | Its short guns, on that quarter |
+| Stern reload hatch | 1 | cannot be broken off; shots on it hit the hull | It opens only when all six frames are gone |
 
 - **Shots on a shut frame hit the hull** *(Ruling)*, armoured as today (40% gets through while a frame stands). Never "no damage": you are
   always doing something.
-- **It is never left unarmed.** With all six frames gone a reload hatch in its stern looses four missiles every 6 s, and its turrets fight on.
+- **It is never left unarmed.** With all six frames gone the reload hatch in its stern takes over, and its turrets fight on.
 
 # 4. Every attack
 
 | Attack | How often | Damage | You see it coming by | The answer, with any ship |
 |---|---|---|---|---|
 | Missile wave, 8 (16 in phase 2) | every 7.5 s (8.5) | 9 a missile | the frame opening for 1.6 s, the klaxon, then bright trails | Boost across it: they turn too slowly to follow. Or shoot them, or a flare. Or blow the frame first |
-| Jammed doors, phase 3 | one every 0.55 s | 9 | the same trails | Keep moving across it |
-| Torpedo, from phase 2 | one every 14 s | 30 | a hatch lifting, a fat orange-lit missile at 60 a second | Shoot it (one hit). Near the ship, its blast tears 3% off the hull |
-| Rocket lane | every 12 s, only if you sit off its bow | 8 a rocket, 12 in 1.5 s | an orange lane ahead of its bow for 1.2 s | Leave the lane: they fly straight |
+| Jammed doors, phase 3 | one every 0.55 s | 9 | the same trails; they turn at 0.7 | Short boosts across it, or shoot them |
+| Reload hatch, once all frames are gone | four every 6 s | 9 a missile | the klaxon, a lid lifting at the stern for 1.6 s | as a wave of four |
+| Torpedo, from phase 2 | one every 14 s | 30 | a hatch lifting, a fat orange-lit missile at 60 a second | Shoot it (one hit), a flare, or boost across. Near the ship, its blast tears 3% off the hull |
+| Rocket lane | every 12 s, only if you sit off its bow | 8 a rocket, 12 in 1.5 s | a pale lane ahead of its bow for 1.2 s, in the warning colour of the Carrier's flak rings | Leave the lane: they fly straight, and flares do nothing to them |
 | Twin turrets | as a boss's turrets today | as today | tracers | Keep moving |
 
-Orange is what flares answer, as everywhere. No beam, so no violet.
+Orange is what flares answer, as everywhere, so the rocket lane is not orange. No beam, so no violet.
 
 **A wave must be beatable without flares.** Measured, missiles launched from 420 off, 12 tries each; the count is how many hit:
 
-| Wave | Sitting still | Boosting across, 2.6 s | Only shooting them |
+| Wave | Sitting still | One boost across | Only shooting them |
 |---|---|---|---|
 | 8 | 8 | 0 | 0 |
-| 16 | 16 | 0 | 1 to 2 |
-| 24, the cap | 24 | 0 | 6 to 8 |
-| 8, from only 250 off | 8 | 2 to 3 | 1 |
+| 16 | 16 | 0 (1 if short) | 1 to 2 |
+| 24, the cap | 24 | 0 to 1 | 6 to 8 |
+| 8, from only 250 off | 8 | 0 to 1 | 1 |
+| Jammed doors, 36 over 20 s | 13 to 17 | 1 to 3, a short boost every 2 s | 8 to 9 |
 
-A stock ship and a fully upgraded one came out nearly alike. So dodging always works, shooting works on one frame and not quite on two,
-and hugging the doors is the dangerous place. A missile shot down also sets off any other within 9 units *(Ruling)*, so a well-placed shot
+- **One boost of 1.5 s is enough**, a stock ship's too. That is about 60 of the 100 in a bar, and the bar is full again before the next wave.
+  A second of boost lets one to three of 16 through; half a second is too short to help.
+- **Flying across without boost does not dodge them.** With an empty bar the answers are shooting, flares, or blowing the frame.
+- So the bar is what the fight spends: hold some for the wave.
+A missile shot down also sets off any other within 9 units *(Ruling)*, so a well-placed shot
 into a tight wave clears a gap.
 
 - **At most 24 homing missiles fly at once** *(Ruling)*: at the cap a door holds its missile back.
-- Each flies at 95, turns at 1.0 a second (today's enemy missile: 95 and 1.2) and burns out after 7 s.
+- Each flies at 95, turns at 1.0 a second (0.7 in phase 3; today's enemy missile: 95 and 1.2) and burns out after 7 s.
 - **No spot is safe for long**: doors on both flanks, rockets off the bow, a turret under the belly, missiles that come round to
   wherever you are. None of it asks you to hide behind anything.
 
@@ -123,11 +132,13 @@ into a tight wave clears a gap.
 
 # 6. Targeting
 
-By the rules of honest targeting, with one addition *(Ruling)*: **a shut frame cannot be bracketed; an open one can**, like any part.
+By the rules of honest targeting (the bracket is the marker on what you are aimed at), with one addition *(Ruling)*: **a shut frame
+cannot be bracketed; an open one can**, like any part. It is the rule a capital's bay behind its door has today.
 
 - The bracket takes what is nearest your nose, as today, so an open frame you point at is taken at once. When it shuts the bracket falls
   back to the hull, never to another frame across the ship.
-- A homing missile already on its way to a frame that shuts strikes the hull there.
+- A homing missile already on its way to a frame that shuts flies on to it and strikes the shut lid, which is a hit on the hull. (So a shut frame is not a *hidden* one:
+  a missile loses a hidden ship for good.)
 - The HUD's missile arrows show the nearest three at most, or 24 would fill the screen. The radar shows them all.
 
 # 7. Sounds, in words
@@ -155,17 +166,24 @@ By the ladder of `2026-11-25-boss-pay-design.md`, weight **5/14**: between the L
 
 | Sector | Ten upgraded loadouts | A stock ship (limit 150) |
 |---|---|---|
+| 3, where it is first met | 32 to 44 s | 76 s |
 | 4 | 30 to 45 s | 83 s |
 | 8 | 35 to 47 s | 95 s |
 | 12 | 36 to 52 s | 103 s |
 
-Hull 1,600, shield 150, `knee` 0.014 (how fast heavy fire can wear it down, as the Carrier's). 30 at sector 4 leaves no room, so the build aims for 33 or more there.
+A ship at half its upgrades is one of the ten: 39 to 50 s. Hull 1,600, shield 150, `knee` 0.014 (how fast heavy fire can wear it down, the
+Carrier's number). 30 at sector 4 leaves no room, so the build aims for 33 or more there.
+
+**If it should be longer** (question 2): with hull 4,800, frames of 600 and `knee` 0.0075, one try each at sector 4, the ten took 51 to 77 s and the stock
+ship 191, past its limit of 150. Longer needs more than hull: a stock ship's limit would have to be yours to move too.
 
 **How hard.** A pilot who never dodges loses 310 to 630 hull in a fight at sector 8, where today's Carrier takes about 450.
-Of thirty such fights the ship was lost in 5. The build then sets the numbers by the boss fight tests (`tests/fightkit.js`), whose bands stand.
+Of thirty such fights the ship was lost in 5; the Carrier's pilot lost 26. **So it is
+not deadly enough yet**, though its rockets and roll were not flown. The build raises it to the bands the Carrier's fight test holds
+(`tests/fightkit.js`): one who never dodges loses at least 150 hull a minute and does not live the fight out; one who dodges well loses at most 15 a minute.
 
 **The difficulty model** (`tests/curvekit.js`): `bossSoak` counts the frames as parts and the hull's seals already. It needs one new term,
-the tear, or it reads the Arsenal about 20 s too long. It gives it 91 s for a stock ship at sector 4 where the fight took 83.
+the tear. Without it the model reads long: 91 s for a stock ship at sector 4 where the fight took 83, and 64 s for an upgraded one where they took 30 to 45.
 
 **Frame cost**, measured at 1728 by 1000 and ratio 2 on High. Budget 12 ms; the best of six rounds:
 
@@ -178,7 +196,9 @@ the tear, or it reads the Arsenal about 20 s too long. It gives it 91 s for a st
 | With 24 missiles, ribbon trails | 8.3 ms | 26 |
 | With 36 missiles, ribbon trails | 8.5 ms | 26 |
 
-- The hull is about 30,000 triangles in **one draw, doors and all**: each door swings in the vertex shader.
+A second run on a busy machine read 7.4 to 9.8 ms for the same scenes: the ship costs about a millisecond, and the missiles little more.
+
+- The hull is about 33,000 triangles in **one draw, doors and all**: each door swings in the vertex shader.
 - Trails are ribbons *(Ruling)*, one draw for them all. They draw no faster than puffs; the reason is that 24 missiles need about 1,000 puffs
   of smoke a second and all the game's smoke shares 1,500, so explosions would lose theirs.
 - **The step**: 0.031 ms with 24 missiles flying, 0.032 at 31, against 0.034 for the Dreadnought and 0.035 for the Ironmaw in the same run.
@@ -231,14 +251,21 @@ lane, torpedoes hurting their own ship, one missile setting off another, hatches
 | PR | What | Edits `world.js` |
 |---|---|---|
 | 1 | Bosses on the ship kit: hull, parts that move in the shader, wounds that stay. Shared with the Ghost, the Carrier and the Dreadnought | no |
-| 2 | The Arsenal's hull in the game, from the debug keys only | no |
-| 3 | Doors, waves, the cap, tears, targeting; ribbon trails | **yes**, a few lines; the rules in a file of their own, `src/sim/launchdoors.js` |
-| 4 | Phases 2 and 3, torpedoes, rocket lane, its end | **yes** |
-| 5 | The boss weights (§10) with today's eight | no |
-| 6 | Into the pool: pay, name, facts, sounds, comms, fight tests | no |
+| 2 | The boss weights (§10) with today's eight. A weight of 0 means known but never drawn | no |
+| 3 | The Arsenal's hull in the game, at weight 0: met from the debug keys only, with its name and pay, which every boss must have | no |
+| 4 | Doors, waves, the cap, tears, targeting; ribbon trails | **yes**, a few lines; the rules in a file of their own, `src/sim/launchdoors.js` |
+| 5 | Phases 2 and 3, torpedoes, rocket lane, its end | **yes** |
+| 6 | Its weight to 3: facts, sounds, comms, fight tests | no |
 
-It is met by players only at PR 6. For the release that carries it: a **minor** version.
+Players meet it only at PR 6. `tests/bosspay.test.js` names today's eight bosses in order, so PR 3 adds the new one to that ladder. For the release that carries it: a **minor** version.
 
 # The blind reader
 
-Someone told nothing of what they show described each picture. *(filled in below)*
+Someone told nothing of what the pictures show described each one.
+
+- **Shape A** was read as an armoured missile carrier, "the most solid-looking picture" of the set from the front; from the side, at rest, as a
+  freighter until the doors, turrets and tubes are seen. **Shape B** was read as a freighter with container pods, which is why A is the pick.
+- The doors opening, the wave ("probably the best action picture"), the breaking in two and the damage late on were each named rightly. The full
+  frame blowing up was read as the ship being hit from outside or blowing up.
+- **Changed after it**: the missiles looked like batteries, so they have long noses; the rocket box looked stuck on, so it sits in a sloping well.
+- **Left**: the flames, the square plates and the lattice inside a hole were called flat. They are the game's own damage effects, used as they are.

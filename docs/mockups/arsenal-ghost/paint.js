@@ -100,7 +100,7 @@ void main() {
   float veil = 0.0, seam = 0.0;
   if (uVeil.y > 0.0) {
     vec3 cell = floor(vAt / vec3(5.0, 4.0, 7.0)); // it takes the hull a panel at a time
-    float ragged = hash3(cell + 3.0) * 26.0, d = uVeil.x - (cell.z + 0.5) * 7.0 - ragged;
+    float ragged = hash3(cell + 3.0) * 15.0, d = uVeil.x - (cell.z + 0.5) * 7.0 - ragged;
     veil = smoothstep(0.0, 4.0, d);
     seam = exp(-abs(d - 1.0) * 0.3);
     for (int i = 0; i < ${BARE}; i++) if (uBare[i].w > 0.0) { float b = distance(vAt * vec3(1.0, 0.6, 1.0), uBare[i].xyz) - uBare[i].w - (ragged - 12.0) * 0.5; veil *= smoothstep(-2.0, 3.0, b); seam = max(seam, exp(-abs(b) * 0.3)); }
@@ -155,8 +155,8 @@ function patch(shader) {
     .replace('#include <opaque_fragment>', `
       if (uVeil.y > 0.0) { // under the veil: only its edges, a little of the star sliding over it, and the closer you are the more of it
         float rim = pow(max(0.0, 1.0 - facing), 3.0), glint = smoothstep(0.72, 0.8, noise3(vAt * vec3(0.06, 0.06, 0.02) + vec3(0.0, 0.0, uTime * 0.5)));
-        vec3 shade = vec3(0.50, 0.58, 0.72) * (rim * (0.13 + 0.5 * uVeil.z) + 0.035 * glint + 0.03 * uVeil.z) + vec3(0.5, 0.56, 0.85) * 0.2 * seam;
-        float thin = clamp(0.05 + 0.35 * rim + 0.25 * uVeil.z, 0.0, 0.6);
+        vec3 shade = vec3(0.50, 0.58, 0.72) * (rim * (0.26 + 0.5 * uVeil.z) + 0.035 * glint + 0.03 * uVeil.z) + vec3(0.5, 0.56, 0.85) * 0.3 * seam;
+        float thin = clamp(0.05 + 0.42 * rim + 0.25 * uVeil.z, 0.0, 0.6);
         outgoingLight = mix(outgoingLight + vec3(0.5, 0.56, 0.85) * 0.22 * seam, shade / max(thin, 0.05), veil);
         diffuseColor.a = mix(1.0, thin, veil);
       }

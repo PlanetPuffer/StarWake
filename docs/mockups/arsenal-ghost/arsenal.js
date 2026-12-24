@@ -17,13 +17,14 @@ export function arsenalA(k) {
   armour(k, bow, [-15.9, -9.4], 3, [1.12, 1.88], { rise: 0.15, slant: 0.35, gap: 0.16 });
   armour(k, bow, [-15.9, -9.4], 3, [3.15, 3.9], { rise: 0.12, paint: 'patch' });
   armour(k, bow, [-15.2, -11.6], 3, [0.12, 0.86], { rise: 0.08, paint: (i) => (i % 2 ? 'patch' : 'body') });
-  // In each cheek, a box of rocket tubes.
+  // In each cheek, rocket tubes in a well whose rim slopes back into the plating.
   for (const s of [1, -1]) {
     const a = bow.at(-10.0, s * 2.5), b = bow.at(-13.2, s * 2.5), long = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), u = b.map((v, i) => (s * (v - a[i])) / long);
     const f = face(k, a.map((v, i) => (v + b[i]) / 2), u, [0, 1, 0]);
-    for (const [x0, x1, y0, y1] of [[-1.75, 1.75, 0.5, 0.68], [-1.75, 1.75, -0.68, -0.5], [-1.75, -1.57, -0.68, 0.68], [1.57, 1.75, -0.68, 0.68]]) f.box([x0, x1], [y0, y1], [-0.2, 0.42], 'patch', { top: 0.04 });
+    const X = [-2.15, -1.55, 1.55, 2.15], Y = [-0.95, -0.52, 0.52, 0.95], slope = (x, y, c) => (c > 0 ? [Math.max(-1.66, Math.min(1.66, x)), Math.max(-0.63, Math.min(0.63, y)), c] : [x, y, c]);
+    for (const [x0, x1, y0, y1] of [[X[0], X[3], Y[2], Y[3]], [X[0], X[3], Y[0], Y[1]], [X[0], X[1], Y[0], Y[3]], [X[2], X[3], Y[0], Y[3]]]) f.box([x0, x1], [y0, y1], [-0.3, 0.26], 'body', { warp: slope });
     f.box([-1.6, 1.6], [-0.52, 0.52], [-0.1, 0.1], 'soot');
-    for (let i = 0; i < 6; i++) for (const y of [-0.25, 0.25]) { const x = -1.3 + i * 0.52; k.rod(f.at(x, y, 0), f.at(x, y, 0.36), 0.2, { seg: 8, paint: 'metal' }); k.rod(f.at(x, y, 0.34), f.at(x, y, 0.38), 0.14, { seg: 8, paint: 'soot' }); }
+    for (let i = 0; i < 6; i++) for (const y of [-0.25, 0.25]) { const x = -1.3 + i * 0.52; k.rod(f.at(x, y, 0), f.at(x, y, 0.18), 0.2, { seg: 8, paint: 'metal' }); k.rod(f.at(x, y, 0.16), f.at(x, y, 0.2), 0.14, { seg: 8, paint: 'soot' }); }
   }
 
   // Amidships: a narrower core, and round it the frames, the rail under the deck and the belt that the banks stand between.

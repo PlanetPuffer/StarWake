@@ -87,13 +87,14 @@ export function face(k, O, U, V) {
   return { at, box, u, v, n };
 }
 
-/** A missile standing at [a, b] of face `f` from `c0`, `h` tall: a bone-white body, dark bands, an ochre collar. */
+/** A missile standing at [a, b] of face `f` from `c0`, `h` tall: a bone-white body, dark bands, a long nose with a dark tip above an ochre collar. */
 function missile(k, f, a, b, c0, h, r) {
   const p = (t) => f.at(a, b, c0 + h * t);
-  k.rod(p(0), p(0.62), r, { seg: 12, paint: 'flesh' });
-  for (const t of [0.12, 0.5]) k.rod(p(t), p(t + 0.06), r * 1.07, { seg: 12, paint: 'dark' });
-  k.rod(p(0.62), p(0.72), r, { r1: r * 0.92, seg: 12, paint: 'accent' });
-  k.rod(p(0.72), p(1), r * 0.92, { r1: r * 0.1, seg: 12, paint: 'flesh' });
+  k.rod(p(0), p(0.56), r, { seg: 12, paint: 'flesh' });
+  for (const t of [0.12, 0.42]) k.rod(p(t), p(t + 0.06), r * 1.07, { seg: 12, paint: 'dark' });
+  k.rod(p(0.56), p(0.62), r, { seg: 12, paint: 'accent' });
+  k.rod(p(0.62), p(0.82), r, { r1: r * 0.72, seg: 12, paint: 'flesh' });
+  k.rod(p(0.82), p(1), r * 0.72, { r1: r * 0.08, seg: 12, paint: 'dark' });
 }
 
 /**
@@ -113,7 +114,7 @@ export function bank(k, tags, f, no, { L, H, D, cols = 4, salt = 0 }) {
     const a = -L / 2 + wall + i * (w + wall), b = row ? wall / 2 : -H / 2 + wall, up = row === 1, order = ((i * 2 + (row ? 1 : 0)) + 0.5) / (cols * 2);
     // The cell: a dark well, a strip of light up each wall, and its missile.
     tagged(k, tags, { ...whole, kind: 3 }, () => { for (const s of [0, 1]) f.box([a + 0.02 + s * (w - 0.1), a + 0.08 + s * (w - 0.1)], [b + 0.12, b + h - 0.12], [D - 0.46, D - 0.26], 'lamp'); });
-    tagged(k, tags, { ...whole, kind: 2, delay: order, axis: n }, () => missile(k, f, a + w / 2, b + h / 2, 0.12, D - 0.2, Math.min(w, h) * 0.32));
+    tagged(k, tags, { ...whole, kind: 2, delay: order, axis: n }, () => missile(k, f, a + w / 2, b + h / 2, 0.12, D - 0.2, Math.min(w, h) * 0.3));
     const hinge = f.at(a + w / 2, up ? b + h : b, D + 0.02);
     tagged(k, tags, { ...whole, kind: 1, delay: order, hinge, axis: up ? u.map((x) => -x) : u }, () => {
       f.box([a + 0.02, a + w - 0.02], [b + 0.02, b + h - 0.02], [D - 0.12, D + 0.05], 'body', { top: 0.03 });
