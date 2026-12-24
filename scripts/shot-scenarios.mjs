@@ -4385,7 +4385,7 @@ export const SCENARIOS = {
     steps: ({ side, sector }) => [
       ...launchRun(side, sector), ...invincible,
       ...[['plain', {}], ['once', { bays: 1, engines: 1, decks: 1 }], ['all', { bays: 2, engines: 2, decks: 2 }]].flatMap(([name, levels]) => [
-        { call: `(starwake.run.home.levels = ${JSON.stringify(levels)}, 'ok')` }, ...OWN_CAPITAL(side), ...STATE_SHOTS(name, MINE, 'sim.killAllEnemies();'),
+        { call: `(starwake.run.home.levels = ${JSON.stringify(levels)}, 'ok')` }, ...OWN_CAPITAL(side), { settle: 2 }, { wait: 4000 }, ...STATE_SHOTS(name, MINE, 'sim.killAllEnemies();'),
       ]),
     ],
   },

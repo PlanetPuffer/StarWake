@@ -5,7 +5,7 @@
 // Plain data in the ship's own frame, its nose along -Z; `color` names one of the plan's.
 
 /** Glass lit from inside, by design: the ward and the gantries' lamps. */
-const WARM = Object.freeze({ meridian: 0xfff0c8, bastion: 0xffe2b0 });
+const WARM = Object.freeze({ meridian: 0xa8946a, bastion: 0xa07c48 });
 
 const box = (color, at, half) => ({ color, at, half });
 const tube = (color, at, radius, half) => ({ color, at, radius, half });
@@ -35,8 +35,13 @@ function drive(x, y, z, radius, half) {
 }
 const hullOnly = (...hull) => ({ hull, lit: [] });
 
-/** A lit gallery `half` long each way on the hull at `(x, y, z)`, its glass on its outer side. */
-const gallery = (design, s, x, y, z, half) => ({ hull: [box('trim', [s * x, y, z], [7, 4.5, half])], lit: [box(WARM[design], [s * (x + 7.2), y + 0.5, z], [0.5, 2, half - 3])] });
+/** A gallery's panes, one from the next. */
+const PANE = 12;
+/** A gallery `half` long each way on the hull at `(x, y, z)`, lit panes all along its outer side. */
+function gallery(design, s, x, y, z, half) {
+  const n = Math.floor((2 * half - 6) / PANE);
+  return { hull: [box('trim', [s * x, y, z], [7, 4.5, half])], lit: Array.from({ length: n }, (_, i) => box(WARM[design], [s * (x + 7.2), y + 0.5, z + (i - (n - 1) / 2) * PANE], [0.5, 2, 0.38 * PANE])) };
+}
 /** A gantry astride the hull at `z`, from `foot` up to `top`, its legs at `x`: its load, and lamps under its beam. */
 const gantry = (design, z, x, foot, top) => ({
   hull: [
