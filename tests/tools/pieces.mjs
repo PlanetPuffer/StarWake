@@ -2,13 +2,12 @@
 // same fights with the rule and without it, for a change to its numbers.
 //
 //   node tests/tools/pieces.mjs duel|sector [--roles gunboat,frigate] [--hands average,good] [--sectors 4,8,12] [--seeds n]
-//     [--from n] [--aim off,middle,gun,engine] [--set '{"limp":0.5}']
+//     [--from n] [--aim middle,gun,engine] [--set '{"limp":0.5}']
 //
 // `duel`: one raider of each role, alone with you, sector 8's toughness. `sector`: whole ordinary solo sectors. `--aim`:
-// `off` the rule off, the hands on the middle; `middle` the rule on, the same; `gun` and `engine` the rule on, the hands
-// on the nearest standing piece of that kind, then the middle. Your gun alone, your hull refilled each step. Columns:
-// seconds (a duel's: from your first hit to the kill), what you lost a fight and a second, pieces shot off a ship that had them, and
-// the share of ships (that had pieces) that died disarmed. `±` is the standard error of the difference from `off`, paired by seed.
+// the hands on the ship's middle, or on its nearest standing piece of that kind, then the middle. Your gun alone, your hull refilled each step.
+// Each aim is flown twice: pieces that do nothing when lost (`bare`: today's game), then the rule. Columns: seconds (a duel's: from your first hit to the kill), what you lost a fight and a second, pieces shot off a ship that had them, and
+// the share of ships (that had pieces) that died disarmed. `±` is the standard error of the difference, paired by seed.
 import { Vector3 } from 'three';
 import { HANDS, shooter } from '../handskit.js';
 import { DT } from '../simkit.js';
@@ -50,8 +49,9 @@ function onto(pilot, does) {
   };
 }
 
-function fly(hands, aim, what, seed) {
-  PIECES.on = aim !== 'off';
+const RULE = { ...PIECES }, BARE = { ...PIECES, rams: false, limp: 1, turn: 1, adrift: 1, assist: false, silent: false };
+function fly(hands, aim, what, seed, rule) {
+  Object.assign(PIECES, rule ? RULE : BARE);
   const sim = stage(hands, mode === 'sector' ? what : 8, seed), p = sim.player, base = shooter(HANDS[hands], seed), pilot = aim === 'gun' || aim === 'engine' ? onto(base, aim) : base;
   let foe = null, first = null, lost = 0, had = 0, off = 0, bare = 0;
   if (mode === 'duel') {
@@ -80,14 +80,15 @@ const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const err = (a) => { const m = mean(a); return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, a.length - 1) / a.length); };
 console.log(`${mode}, seeds ${FROM} to ${FROM + SEEDS - 1}, ${JSON.stringify({ limp: PIECES.limp, rams: PIECES.rams, assist: PIECES.assist })}`);
 console.log(`${'hands what aim'.padEnd(28)}${'seconds'.padStart(9)}${'change'.padStart(16)}${'you lost'.padStart(10)}${'change'.padStart(18)}${'a second'.padStart(10)}${'off/ship'.padStart(10)}${'disarmed'.padStart(10)}${'stuck'.padStart(7)}`);
+let none = null;
 for (const hands of list('hands', 'average,good')) for (const what of mode === 'duel' ? list('roles', 'gunboat,frigate,strafer,minelayer') : list('sectors', '4,8,12').map(Number)) {
-  let none = null;
-  for (const aim of list('aim', 'off,middle,gun,engine')) {
+  for (const aim of list('aim', 'middle,gun,engine')) for (const rule of [false, true]) {
+    if (!rule) none = null;
     if (aim === 'engine' && mode === 'duel' && what !== 'gunboat') continue;
-    const runs = Array.from({ length: SEEDS }, (_, k) => fly(hands, aim, what, FROM + k)), col = (k) => runs.map((r) => r[k]);
+    const runs = Array.from({ length: SEEDS }, (_, k) => fly(hands, aim, what, FROM + k, rule)), col = (k) => runs.map((r) => r[k]);
     none ??= runs;
     const change = (k) => { const d = runs.map((r, j) => r[k] - none[j][k]), b = mean(none.map((r) => r[k])); return runs === none ? '' : `${((100 * mean(d)) / b).toFixed(0)}% ±${((100 * err(d)) / b).toFixed(0)}`; };
     const had = mean(col('had')) || 1;
-    console.log(`${`${hands} ${what} ${aim}`.padEnd(28)}${mean(col('seconds')).toFixed(1).padStart(9)}${change('seconds').padStart(16)}${mean(col('lost')).toFixed(0).padStart(10)}${change('lost').padStart(18)}${mean(col('rate')).toFixed(1).padStart(10)}${(mean(col('off')) / had).toFixed(2).padStart(10)}${`${((100 * mean(col('bare'))) / had).toFixed(0)}%`.padStart(10)}${String(col('stuck').reduce((x, y) => x + y, 0)).padStart(7)}`);
+    console.log(`${`${hands} ${what} ${aim} ${rule ? 'rule' : 'bare'}`.padEnd(28)}${mean(col('seconds')).toFixed(1).padStart(9)}${change('seconds').padStart(16)}${mean(col('lost')).toFixed(0).padStart(10)}${change('lost').padStart(18)}${mean(col('rate')).toFixed(1).padStart(10)}${(mean(col('off')) / had).toFixed(2).padStart(10)}${`${((100 * mean(col('bare'))) / had).toFixed(0)}%`.padStart(10)}${String(col('stuck').reduce((x, y) => x + y, 0)).padStart(7)}`);
   }
 }

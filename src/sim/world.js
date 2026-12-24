@@ -8254,6 +8254,7 @@ export function createSim({
    * and work out its lead point (for `shot`, through the wells' bend: see bentLead) and whether a shot fired now would
    * be on target.
    */
+  const _pieceAt = new Vector3(); // where on your target your nose is, from its middle
   function aimAtTarget(aimDir, shot) {
     player.onTarget = false;
     player.hasLead = false;
@@ -8269,7 +8270,9 @@ export function createSim({
     if (!bentLead(sim.wells, { from: pos, carry: player.flight.velocity, speed: shot.speed, life: shot.life }, current.flight.position, current.flight.velocity, player.lead)) return;
     player.hasLead = true;
     _v.copy(player.lead).sub(pos);
-    player.leadAngle = forwardOf(player.flight.quaternion, _n).angleTo(_v);
+    forwardOf(player.flight.quaternion, _n);
+    player.leadAngle = _n.angleTo(_v);
+    pieceUnderNose(current, pos, _n, player.lead, _pieceAt); // the cone is its middle's; inside it a bolt leans to the piece your nose is on
     const hitAngle = Math.atan2(current.radius * HIT_SCALE + BOLT_RADIUS, _v.length());
     player.onTarget = player.leadAngle <= Math.max(tuning.aimAssist * DEG, hitAngle);
   }
@@ -8279,13 +8282,12 @@ export function createSim({
    * nose is inside the aim-assist cone and no rider rides you (it pulls the nose, see drifted, and the assist with it), otherwise along a line that meets the boresight at the target's range
    * (or CONVERGE_RANGE), so the two wing guns converge where the player is aiming.
    */
-  const _pieceAt = new Vector3();
   function aimPlayerBolt(gun, out, shot) {
     const f = player.flight;
     if (player.hasLead && tuning.aimAssist > 0 && player.leadAngle <= tuning.aimAssist * DEG && !riderOnYou()) {
       const t = player.target.flight;
       if (bentLead(sim.wells, { from: gun, carry: f.velocity, speed: shot.speed, life: shot.life }, t.position, t.velocity, _gunLead)) {
-        if (player.target.pieces) _gunLead.add(pieceUnderNose(player.target, f.position, forwardOf(f.quaternion, out), player.lead, _pieceAt));
+        if (player.target.pieces) _gunLead.add(_pieceAt);
         out.copy(_gunLead).sub(gun).normalize();
         return;
       }

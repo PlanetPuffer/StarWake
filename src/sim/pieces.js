@@ -6,7 +6,7 @@ import { Quaternion, Vector3 } from 'three';
 
 /** What may come off each role: at its middle radius, in its own frame; `r` how near a shot's line must pass; `share` of the hull. */
 export const PIECES = {
-  on: true, rams: true, limp: 0.6, turn: 0.75, adrift: 0.35, assist: true,
+  on: true, silent: true, rams: true, limp: 0.6, turn: 0.75, adrift: 0.35, assist: true, lean: 0.35,
   roles: {
     gunboat: { mid: 5.5, body: [2.0, 0.85, 4.2], list: [
       { name: 'engine', does: 'engine', at: [2.72, -0.35, 2.4], r: 1.6, share: 0.35 }, { name: 'engine-left', does: 'engine', at: [-2.72, -0.35, 2.4], r: 1.6, share: 0.35 },
@@ -71,6 +71,7 @@ export function hurtPiece(ship, amount, from, hit) {
     const k = all.enginesLost >= all.engines ? PIECES.adrift : PIECES.limp, f = ship.params;
     all.flight = { ...f, maxSpeed: f.maxSpeed * k, minSpeed: f.minSpeed * k, boostSpeed: f.boostSpeed * k, accel: f.accel * k, yawRate: f.yawRate * PIECES.turn, pitchRate: f.pitchRate * PIECES.turn };
   }
+  if (!PIECES.silent) return p;
   for (const g of p.guns) all.guns.add(g);
   if (p.does === 'mines') all.mines = all.list.filter((q) => q.does === 'mines' && !q.off).length / all.list.filter((q) => q.does === 'mines').length;
   const arms = all.list.filter((q) => q.does !== 'engine');
@@ -85,7 +86,7 @@ export function pieceUnderNose(ship, pos, nose, lead, out) {
   let best = nose.angleTo(_p.copy(lead).sub(pos));
   for (const p of ship.pieces.list) {
     if (p.off) continue;
-    _s.copy(p.at).setLength(Math.min(p.at.length(), ship.radius * 0.72)).applyQuaternion(ship.flight.quaternion);
+    _s.copy(p.at).setLength(Math.min(p.at.length(), ship.radius * PIECES.lean)).applyQuaternion(ship.flight.quaternion);
     const a = nose.angleTo(_p.copy(lead).add(_s).sub(pos));
     if (a < best) { best = a; out.copy(_s); }
   }
