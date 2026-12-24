@@ -10,6 +10,7 @@ import { DECOYS, DECOY_GAP, DECOY_THROWS, DECOY_TIME, OUT_TIME, PLATE_HULL, PLAT
 import { createCapitalGuards } from '../src/render/capitalguards.js';
 import { messageFor } from '../src/ui/messages.js';
 import { DT } from './simkit.js';
+import { squadron } from './baykit.js';
 import { battleSector, capitalsOf, fly, launched } from './battlekit.js';
 
 const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true });
@@ -201,4 +202,15 @@ test('the comms say the first plate and platform lost and the first decoys, once
   assert.equal(said({ type: 'explode', role: 'gunplatform', first: true }), 'OUR CAPITAL LOST A GUN PLATFORM');
   assert.equal(said({ type: 'decoysOut', first: true }), 'OUR CAPITAL THREW DECOYS');
   for (const ev of [{ type: 'explode', role: 'shieldplate' }, { type: 'explode', role: 'gunplatform' }, { type: 'decoysOut' }]) assert.equal(said({ ...ev, first: false }), null);
+});
+
+test('in a squadron sector they are out from the start, a plate off each flank, and nothing is there as built', () => {
+  for (const side of BOTH) {
+    assert.deepEqual(squadron({ side }).home.cap.guards, []);
+    const sim = squadron({ side, levels: ALL }), cap = sim.home.cap;
+    fly(sim, 2 * DT);
+    assert.deepEqual(kinds(cap), ['plate', 'plate', 'platform', 'platform']);
+    assert.ok(cap.guards.every((g) => g.solid && sim.solidHulls.includes(g)));
+    assert.deepEqual(of(cap, 'plate').map((g) => Math.sign(toLocal(cap, g.flight.position, new Vector3()).x)), [1, -1]);
+  }
 });

@@ -375,7 +375,8 @@ often the ship comes is as built for everyone. **A save that bought engine level
 - **A tenth more hit points** is on the hull bar and on every part, shields' emitters included.
 - **All of it is gone for the battle once broken**, back whole at the next, and falls with the ship. The comms say the first plate lost, the
   first platform lost and the first decoys, once each.
-- **In a squadron sector** with your capital the plates and platforms are out as well. No bomber comes for it there, so no decoys. The
+- **In a squadron sector** with your capital the plates and platforms are out as well, a plate off each flank, as there is no enemy
+  capital to face. No bomber comes for it there, so no decoys. The
   platforms land @SQ@ more bolts than its turrets alone, and `tests/squadbands.js` holds with them, unchanged.
 - **In the tab** the ship is shown with what it puts out, on the side seen. A part broken puts out nothing.
 

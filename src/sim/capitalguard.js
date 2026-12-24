@@ -110,7 +110,10 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
       slide += clamp(clamp((PLATE_POSTS[0][0] * z) / Math.max(1, Math.hypot(x, y)), SLIDE) - slide, SLIDE_RATE * dt);
     }
     const a = turn ?? 0, k = FROM + (1 - FROM) * out * (2 - out);
-    for (const { g, post: [x, , z] } of plates) stand(g, Math.cos(a) * x * k, Math.sin(a) * x * k, z + (z < 0 ? Math.min(0, slide) : Math.max(0, slide)), a);
+    for (const { g, post: [x, , z] } of plates) {
+      const at = foe || z < 0 ? a : a + Math.PI; // with no enemy's to face, one off each flank
+      stand(g, Math.cos(at) * x * k, Math.sin(at) * x * k, z + (z < 0 ? Math.min(0, slide) : Math.max(0, slide)), at);
+    }
     for (const { g, post: [x, y, z] } of platforms) stand(g, x * k, y * (0.4 + 0.6 * k), z, 0);
   }
 
