@@ -512,18 +512,21 @@ the 0.20 aimed for (the capital tab needs the rest of the 0.25). The other numbe
 | An engine | 0 / 0 (none broke) | +0.005 / +0.002 (0.1 to 0.2 done a battle) |
 | A patch | +0.019 / +0.019 | |
 
-**Win rates with three repairs bought** (rank 0, two regular mates, 96 battles a side; before / the one put forward each time):
+**Win rates with three repairs bought** (rank 0, two regular mates; the one put forward each time):
 
-| Pilot | Asked | None | Repairs |
+| Pilot | Asked | As the owner was told: none, three (192 battles) | With the hunting mines and the broadside lanes (#365, #363): none, three (384 battles) |
 |---|---|---|---|
-| average | 42 to 62% | 56% | **71%** |
-| weak | 20 to 40% | 30% | 39% |
-| strong | 60 to 80% | 100% (24 a side) | 100% |
+| average | 42 to 62% | 56%, 71% | **64%, 76%** |
+| weak | 20 to 40% | 30%, 39% | 34%, 40% |
+| strong | 60 to 80% | 100%, 100% (48) | not run again |
 
-**The average pilot is over the 62% asked, by 9 points, for three repairs in every battle** (4,910
-credits for three patches in sector 8). What is bought hardly matters: a shield, a fire control and a pair of bays gave
-72%, and three patches of 1% still 66%. The weak pilot stays within. *Pick: leave it, as it is paid for each time.*
-These figures, and the tables above, were taken before the hunting mines (PR #365).
+**Decided by the owner, told 56% and 71%: *"Fleet battle repairs keep as they are"*.** So three repairs stand, at these prices and
+a patch of 2%. Three patches in sector 8 cost 4,910 credits; its clear pays 1,850 and an average pilot's score about 1,600 more.
+What is bought hardly matters: a shield, a fire control and a pair of bays gave 72% where three patches gave 71%.
+
+**Measured since: the average pilot wins 64% with nothing bought, 2 points over the 62% asked.** Repairs have no part in that:
+with none bought, twelve battles flown here and on `main` came out identical.
+The other tables here were taken before those two builds; `battlemends` holds the band with them in.
 
 **The crews are stopped more than they finish.** With both squadrons out, the rival's strikers go for a section's shield
 first. Flown by the average scripted pilot, a shield, battery or coolant repair was finished about 1 time in 20, fire
