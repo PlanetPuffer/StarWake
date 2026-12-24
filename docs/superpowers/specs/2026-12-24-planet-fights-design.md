@@ -342,12 +342,12 @@ The desert and the ocean, whose four new landmarks are the ones drawn for the ow
 `src/gen/landmarks.js` draws and places a landmark, `src/gen/relics.js` says where each new one's pieces stand and what they are solid with, `src/gen/shipkit/relics.js` draws the pieces, `src/render/relics.js` puts them on screen. `world.js` did not change: it makes any landmark's spheres solid already. `npm run shot -- landmarks --gpu` shows all four.
 
 - **A desert or an ocean draws one of its three evenly**, from its seed. The draw has a stream of its own, so a planet that keeps today's landmark has it exactly where it was. One that fits nowhere gives way to the next.
-- **The fallen ring** stands 220 to 235 high, one foot in the sand, its other end torn off in the air, a spoke lying under it. You can fly through it.
-- **The dead walker** lies 60 to 65 high, all six legs folded out, its house fallen open. Its core is a cold grey, not black, and its shaded sides keep their detail: half buried and unlit, it was too dark to read against the sand. **For step 1:** a planet whose `sim.landmark.kind` is `walker` gets no live one. No live walker is in the game yet, so nothing enforces this; the rule stands beside `LANDMARKS` in the code.
-- **The broken warship** lies in the shallows with its deck near the water, 90 to 105 to its mast top: lower than the 150 every landmark had to reach before, since a taller one would not be aground. Its house stands back from the break, and it has no rails: too thin to be solid.
+- **The fallen ring** stands 215 to 250 high, one foot in the sand, its other end torn off in the air, a spoke lying under it. You can fly through it.
+- **The dead walker** lies 58 to 70 high, all six legs folded out, its house fallen open. Its core is a cold grey, not black, and its shaded sides keep their detail: half buried and unlit, it was too dark to read against the sand. **For step 1:** a planet whose `sim.landmark.kind` is `walker` gets no live one. No live walker is in the game yet, so nothing enforces this; the rule stands beside `LANDMARKS` in the code.
+- **The broken warship** lies in the shallows with its deck near the water, 90 to 106 to its mast top: lower than the 150 every landmark had to reach before, since a taller one would not be aground. Its house stands back from the break, and it has no rails: too thin to be solid.
 - **The needles** stand just under 300 (the limit), a dead beacon on the tallest. Finer ledges are laid on the rock by its shader, so near by it is not a smooth cone.
 - **Colours are duller than in the pictures**: slate for the ring's blue, a dull rust for the warship's red, and no lamp on any of them.
-- **Solids** are laid by hand. Nothing drawn stands more than 4 units outside them; nothing solid stands more than 8 from what is drawn, or 12 in the clefts of the rock. Your ship is about 9 across. `tests/relics.test.js` holds this.
+- **Solids** are laid by hand. Nothing drawn stands more than 4 units outside them; nothing solid stands more than 8 from what is drawn, or 13 in the clefts of the rock. Your ship is about 9 across. `tests/relics.test.js` holds this.
 
 **Frame cost**, M2 Pro, 1728 by 1000 at double density, close by each, best of 7 with and without it, other builds running, so read the differences only:
 
@@ -358,4 +358,4 @@ The desert and the ocean, whose four new landmarks are the ones drawn for the ow
 | Warship | 7.4 / 7.1 | 1.6 / 1.6 |
 | Needles | 7.0 / 6.0 | 1.5 / 1.4 |
 
-The limit is 12. Each is one draw (the needles two) of 3,500 to 18,000 triangles. Loading a planet takes about a second on a desert and 0.4 on an ocean, as before; with the ring, the walker or the needles, 50 to 140 ms more than the same planet with its old landmark (once 250, the first ring), the warship none that could be told. No heat run was made.
+The limit is 12. Each is one draw (the needles two) of 3,500 to 18,000 triangles. Loading a planet takes about a second on a desert and 0.4 on an ocean, as before; with the ring, the walker or the needles, 50 to 140 ms more than the same planet with its old landmark (once 250, the first ring), the warship none that could be told. Since then the needles' solids were made denser, which adds about 20 more there (timed outside the game). That time is one pause as the ground appears. No heat run was made.

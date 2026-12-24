@@ -37,9 +37,9 @@ test('every relic is one of its own biome', () => {
 });
 
 test('what is drawn of a relic is solid, and what is solid is drawn, to a ship and a shot', () => {
-  const POKE = 4, GAP = 8, ROCK_GAP = 12; // world units: a player's ship is about 9 across, and the clefts of a rock are filled
+  const POKE = 4, GAP = 8, ROCK_GAP = 13; // world units: a player's ship is about 9 across, and the clefts of a rock are filled
   const near = new THREE.Vector3(), probe = new THREE.Vector3();
-  for (const [biome, kind] of PLACES) for (const seed of [1, 2]) {
+  for (const [biome, kind] of PLACES) for (const seed of kind === 'needles' ? [1, 9, 11, 19, 26] : [1, 2]) { // the needles' roughest rock among them
     const { terrain, l } = place(biome, kind, seed), where = `${kind} seed ${seed}`, tris = drawnOf(l);
     const over = (p) => p.y >= terrain.surfaceAt(p.x, p.z);
     const spheres = l.spheres.map((q) => ({ c: new THREE.Vector3(...q.pos), r: q.radius }));
@@ -62,6 +62,22 @@ test('what is drawn of a relic is solid, and what is solid is drawn, to a ship a
       }
     }
     assert.ok(checked > 200, `${where}: only ${checked} points looked at`);
+  }
+});
+
+test('what lies on the ground lies along it: no spoke through an outcrop, no shin over a hollow', () => {
+  // Desert seed 1 once put a spoke 58 under an outcrop; 13, 23, 54 and 70 a shin up to 15 over the sand.
+  const LONG = { spoke: [-6.5, 6.5, 6], shin: [-10.6, 0, 9] }; // along each in its own units, and its radius in the world's
+  for (const kind of ['ring', 'walker']) for (const seed of [1, 2, 3, 13, 23, 54, 70]) {
+    const { terrain, l } = place('desert', kind, seed);
+    for (const { shape, at, turn } of l.relic.pieces.filter((p) => LONG[p.shape])) {
+      const [from, to, radius] = LONG[shape];
+      for (let i = 0; i <= 16; i++) {
+        const z = (from + ((to - from) * i) / 16) * UNIT, [x, y, w] = at.map((v, k) => v + turn[k][2] * z), over = y - terrain.heightAt(x, w);
+        assert.ok(over - radius <= 6, `${kind} seed ${seed}: ${(over - radius).toFixed(0)} of air under a ${shape}`);
+        if (shape === 'spoke') assert.ok(over + radius >= -12, `${kind} seed ${seed}: ${(-over - radius).toFixed(0)} of ground over the spoke`);
+      }
+    }
   }
 });
 

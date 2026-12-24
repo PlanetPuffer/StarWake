@@ -166,15 +166,15 @@ function stackBalls(stack) {
   const tall = stack.h - LOW, out = [];
   for (let t = 0.02; t < 1;) {
     const mid = [stack.x + stack.lean * t * tall, 0, stack.z], face = Array.from({ length: 12 }, (_, i) => rockAt(stack, (i / 12) * TAU, t).pos);
-    const wide = face.reduce((s, p) => s + Math.hypot(p[0] - mid[0], p[2] - mid[2]), 0) / 12, ball = Math.min(13, wide * 0.6);
+    const wide = face.reduce((s, p) => s + Math.hypot(p[0] - mid[0], p[2] - mid[2]), 0) / 12, ball = Math.min(10, wide * 0.6);
     if (wide < 13) out.push({ pos: [mid[0], stack.y + LOW + t * tall, mid[2]], radius: wide * 1.05 });
     else {
-      const n = Math.ceil((TAU * wide) / ball);
+      // Each ball stands by how far the rock does over the patch it is for, more by its furthest than its middle: a crag between two balls is covered too.
+      const n = Math.ceil((TAU * wide) / ball), up = (0.475 * ball) / tall;
+      const stands = Array.from({ length: 2 * n }, (_, i) => [-up, 0, up].map((dt) => { const { pos } = rockAt(stack, (i / (2 * n)) * TAU, Math.min(1, t + dt)); return Math.hypot(pos[0] - mid[0] - stack.lean * dt * tall, pos[2] - mid[2]); }));
       for (let i = 0; i < n; i++) {
-        // Set by how far the rock stands out round it, not at one point: a crag between two balls is covered too.
-        const a = (i / n) * TAU, da = (0.5 * TAU) / n, dt = (0.45 * ball) / tall;
-        const stands = [[0, 0], [da, 0], [-da, 0], [0, dt], [0, -dt]].map(([p, q]) => { const { pos } = rockAt(stack, a + p, Math.min(1, t + q)); return Math.hypot(pos[0] - mid[0] - stack.lean * q * tall, pos[2] - mid[2]); });
-        const r = (Math.max(...stands) + stands[0]) / 2 - ball * 0.85;
+        const a = (i / n) * TAU, patch = [2 * i + 2 * n - 1, 2 * i, 2 * i + 1].map((j) => stands[j % (2 * n)]);
+        const r = 0.75 * Math.max(...patch.flat()) + 0.25 * patch[1][1] - 0.85 * ball;
         out.push({ pos: [mid[0] + Math.cos(a) * r, stack.y + LOW + t * tall, mid[2] + Math.sin(a) * r], radius: ball });
       }
       if (wide > 2 * ball) out.push({ pos: [mid[0], stack.y + LOW + t * tall, mid[2]], radius: wide - ball }); // its heart
@@ -186,24 +186,25 @@ function stackBalls(stack) {
 
 // ---------- the relics ----------
 
-/** The lowest and highest floor along the line from (u, v) to (u2, v2). */
-function along(floor, [u, v], [u2, v2], n = 12) {
-  const hs = Array.from({ length: n + 1 }, (_, i) => floor(u + ((u2 - u) * i) / n, v + ((v2 - v) * i) / n));
+/** The least and the most a line from `a` to `b` ([u, y, v] in its frame) stands over the floor under it. */
+function over(floor, a, b, n = 16) {
+  const hs = Array.from({ length: n + 1 }, (_, i) => { const [u, y, v] = a.map((p, k) => p + ((b[k] - p) * i) / n); return y - floor(u, v); });
   return [Math.min(...hs), Math.max(...hs)];
 }
 
 /** Each relic built in its frame (see gen/landmarks.js assemble) from the stream `r`, or null where it cannot stand. */
 export const RELICS = {
   /** A piece of a great ring that fell from orbit, one foot in the sand and the other end torn off in the air, a spoke fallen under it. */
-  ring(r, { P, floor, leg, face, rests }) {
+  ring(r, { P, floor, leg, face }) {
     const { R, N, span, from } = RING, roll = r.range(0.04, 0.14) * (r.chance(0.5) ? 1 : -1), foot = -Math.cos(from) * R * UNIT;
     const y = floor(0, foot) - Math.sin(from) * R * UNIT - 8;
     const lift = (i) => { const a = from + ((i + 0.5) / N) * span; return [y + Math.sin(a) * R * UNIT, -Math.cos(a) * R * UNIT]; };
     for (let i = 5; i < N; i++) { const [h, v] = lift(i); if (h < floor(0, v) + 45) return null; } // the ground rises into it
     const pieces = [{ shape: 'ring', at: P(0, y, 0), turn: face(about.z(roll)) }], legs = [leg(0, foot)];
-    const yaw = r.range(0.5, 1), [u, v] = [r.range(25, 45), -r.range(110, 140)], ends = [-1, 1].map((s) => [u + s * Math.sin(yaw) * 62, v + s * Math.cos(yaw) * 62]);
-    const [a, b] = ends.map(([p, q]) => P(p, floor(p, q) + 1, q));
-    if (rests(a, b, 6)) pieces.push({ shape: 'spoke', at: scale(add(a, b), 0.5), turn: facing(add(b, scale(a, -1)), [0.3, 1, 0]) });
+    const yaw = r.range(0.5, 1), [u, v] = [r.range(25, 45), -r.range(110, 140)], ends = [-1, 1].map((s) => [u + s * Math.sin(yaw) * 62, v + s * Math.cos(yaw) * 62]).map(([p, q]) => [p, floor(p, q) + 1, q]);
+    const [a, b] = ends.map((p) => P(...p)), [low, high] = over(floor, ...ends);
+    // Left out where it would bridge a hollow or lie through an outcrop: it is 6 round.
+    if (low > -14 && high < 12) pieces.push({ shape: 'spoke', at: scale(add(a, b), 0.5), turn: facing(add(b, scale(a, -1)), [0.3, 1, 0]) });
     return { ...standing(pieces), legs };
   },
 
@@ -224,8 +225,7 @@ export const RELICS = {
       // The knee comes down to the ground, its thigh's length away, and the shin lies folded out along it.
       const reach = (from, way, long, clear) => { let to = add(from, scale(way, long)); for (let j = 0; j < 8; j++) { to[1] = Math.min(from[1] + 2.5, H(to) + clear); to = add(from, scale(normalize(add(to, scale(from, -1))), long)); } return to; };
       const knee = reach(hip, dir, LEGS.thigh, 0.75), ankle = reach(knee, normalize(add(scale(dir, 0.55), [0, 0, -sweep])), LEGS.shin, 0.6);
-      const [low] = along(floor, [knee[0] * UNIT, knee[2] * UNIT], [ankle[0] * UNIT, ankle[2] * UNIT]);
-      if (low < (Math.min(knee[1], ankle[1]) - SANK - 1.4) * UNIT) return null; // it would bridge a hollow
+      if (over(floor, ...[knee, ankle].map(([u, h, v]) => [u * UNIT, (h - SANK) * UNIT, v * UNIT]))[1] > 14) return null; // its shin, 9 round, would bridge a hollow
       const back = (a, b) => add(a, scale(b, -1));
       put('thigh', hip, facing(back(hip, knee), [0, 1, 0]));
       put('shin', knee, facing(back(knee, ankle), [0, 1, 0]));
