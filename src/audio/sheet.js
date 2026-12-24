@@ -7,6 +7,12 @@ const hit = (surface, effect) => {
   const base = surface === 'shield' ? 1.22 : surface === 'creature' ? 1.07 : 1.37;
   return effect === 'strong' ? base * 0.81 : base;
 };
+/** By the level reached: the two low knocks under it meet differently in each, and so want their own. */
+const LEVEL_UP = { 2: 0.727, 3: 0.52, 4: 0.47, 5: 0.413 };
+/** Set for where they are heard: a wave comes in some 500 off (arrivals.js FAR), a boss or a capital at full. */
+const IN = { small: 0.66, pack: 0.66, ally: 0.67, elite: 0.79, boss: 0.661, capital: 1.05 };
+const OUT = { ship: 0.435, capital: 0.727 };
+export const JUMP = 0.619; // your own jump's sounds, and its tunnel's
 const FOE = { energy: 1.49, kinetic: 1.5, explosive: 0.827, acid: 1.13 };
 export const SHEET = Object.freeze({
   blaster: [0.656, 0.634],
@@ -67,7 +73,7 @@ export const SHEET = Object.freeze({
   foe: (kind) => FOE[kind],
   hit,
   hitYou: (shield) => (shield ? 1.15 : 0.855),
-  breach: 1,
+  breach: (link) => (link > 0 ? 3 : 1), // each ship it chains to: heard over the hit it starts from
   explosion: 1,
   killed: 1,
   sacBurst: 0.85,
@@ -78,6 +84,7 @@ export const SHEET = Object.freeze({
   tell: 0.685,
   inbound: 0.847,
   stand: 0.959,
+  snared: 1,
   lockWarn: 1,
   missileWarn: 1,
   paint: 1,
@@ -89,9 +96,12 @@ export const SHEET = Object.freeze({
   hail: 1.1,
   recording: 1,
   gateChime: 1.15,
-  waveHorn: 0.8,
-  arrival: 1,
-  warp: 1,
+  dropship: 0.8,
+  arrival: (kind) => IN[kind],
+  departure: (kind) => OUT[kind],
+  jumpIn: JUMP,
+  jumpOut: JUMP,
+  dropOut: JUMP,
   snareTear: 1,
   heatRoar: 1.1,
   broadside: 1.47,
@@ -100,6 +110,14 @@ export const SHEET = Object.freeze({
   capitalBreaks: 1,
   lost: 0.741,
   refused: 1.34,
+  buy: 1.17,
+  fit: 0.971,
+  levelUp: (level) => LEVEL_UP[level],
+  shipBought: 0.52,
+  rankUp: 0.604,
+  order: 0.916,
+  mend: 1.14,
+  arm: 1.42,
   pickup: 1,
 });
 /** The held sounds that change with a weapon's level: the beam carbine's hum (the lance's charge is at the lance's). */
@@ -108,5 +126,8 @@ export const BEAM_CARBINE = Object.freeze([0.498, 0.456]);
 export const at = (entry, x = 0) => (Array.isArray(entry) ? entry[0] + (entry[1] - entry[0]) * x : entry);
 /** How loud sound `name` plays, asked with `a` and `b`, its own first arguments. */
 export const levelOf = (name, a, b) => (typeof SHEET[name] === 'function' ? SHEET[name](a, b) : at(SHEET[name], a));
-/** The band's level into the mix's music bus, and the held sounds' (the engine and its like) into yours. */
-export const BAND = 1, HELD = 1.1;
+/** The held sounds' level (the engine and its like) into the mix's bus of yours. */
+export const HELD = 1.1;
+/** Each layer of the band's own loudness (band.js), under what its scene asks of it (score.js); and your heart's, heard over it. */
+export const BAND = Object.freeze({ drone: 0.5, pad: 1, choir: 1, brass: 1, tune: 1, strings: 1, arp: 1, bass: 1.5, kick: 0.8, hat: 1, taiko: 0.5, tick: 1, heart: 0.6 });
+export const HEART = 1;

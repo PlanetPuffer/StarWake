@@ -218,15 +218,17 @@ export function createKit({ fine = true } = {}) {
   /**
    * An engine's bell whose mouth is at `z`: a collar, petals drawn in to a lip, and a throat you look down with its fire
    * at the bottom. `w`, `h` its half width and height; `ring` its shape. Its flame leaves from just inside the lip.
+   * `still`: it neither leans nor opens, so it is no moving part (a warship's).
    */
-  function bell([x, y, z], w, h = w, { ring = 'round', seg = 20, collar = 'dark', depth = 0.9, both = x > 0, petals = 'metal', long = 1.1, lean = 0.2, open = 0.16 } = {}) {
+  function bell([x, y, z], w, h = w, { ring = 'round', seg = 20, collar = 'dark', depth = 0.9, both = x > 0, petals = 'metal', long = 1.1, lean = 0.2, open = 0.16, still = false } = {}) {
     const m = Math.min(w, h), l = m * long, lip = ring === 'round' ? 0.86 : 0.9, wall = m * 0.12;
     const at = (zz, k, paint, hot) => [zz, w * k, h * k, paint, hot], inn = (zz, k, paint, hot) => [zz, Math.max(0.001, w * k - wall), Math.max(0.001, h * k - wall), paint, hot];
     drum([x, y], [at(z - l * 1.25, 0.8, collar), at(z - l * 1.25, 1.04, collar), at(z - l * 0.78, 1.04, collar), at(z - l * 0.72, 0.9, collar)], { ring, seg, both });
     // In its collar the bell leans against the turn, and its petals open as it boosts and close on the brake, by the same
     // share of its mouth at whatever size it is put down.
     const reach = here ? l * Math.abs(here([0, 0, 1])[2] - here([0, 0, 0])[2]) : l;
-    move([x, y, z - l * 0.85], (s) => ({ turn: [-lean * s.pitch, lean * s.yaw, 0], flare: (open * s.boost - 0.6 * open * s.brake) / reach }), (k) => {
+    const hang = still ? (at, pose, draw) => draw(on) : move;
+    hang([x, y, z - l * 0.85], (s) => ({ turn: [-lean * s.pitch, lean * s.yaw, 0], flare: (open * s.boost - 0.6 * open * s.brake) / reach }), (k) => {
       for (const side of both ? [1, -1] : [1]) {
         const mouth = [side * x, y, z - m * depth * 0.3], to = here ?? ((p) => p), mid = to(mouth);
         const half = (axis, size) => Math.abs(to(mouth.map((v, i) => (i === axis ? v + size : v)))[axis] - mid[axis]);
@@ -303,12 +305,15 @@ export function createKit({ fine = true } = {}) {
     here = out;
   }
 
-  /** `draw()` as round `n` (from 0) of the rack in slot `slot` (from 0): drawn while the rack holds more than `n` (motion.js `stock`). */
-  function load(slot, n, draw) {
-    round = slot * 16 + n + 1;
+  /** `draw()` with all it puts down carrying number `n` (from 1; 0 is none) in the geometry's `round`, for whoever draws the hull to read (gen/warships/fittings.js). */
+  function tag(n, draw) {
+    const over = round;
+    round = n;
     draw();
-    round = 0;
+    round = over;
   }
+  /** `draw()` as round `n` (from 0) of the rack in slot `slot` (from 0): drawn while the rack holds more than `n` (motion.js `stock`). */
+  const load = (slot, n, draw) => tag(slot * 16 + n + 1, draw);
 
   /**
    * What `draw` puts down is a moving part, hinged at `at`; what it draws on both sides makes a mirrored part of its own.
@@ -352,7 +357,7 @@ export function createKit({ fine = true } = {}) {
   const detail = (draw) => { if (fine) draw(); };
   const piece = (draw) => (...args) => { const got = draw(...args); cuts.push(tris.length); return got; };
   const pieces = Object.fromEntries(Object.entries({ hull, plate, wing, box, channel, sheet, fin, drum, bell, rod, other }).map(([name, draw]) => [name, piece(draw)]));
-  return { fine, ...pieces, place, load, move, ride, detail, engines, parts, finish, finishSteps, size: () => tris.length };
+  return { fine, ...pieces, place, tag, load, move, ride, detail, engines, parts, finish, finishSteps, size: () => tris.length };
 }
 
 /** Part `k` of a ship's `geometry`, with all that rides on it (`parts`: kit.parts), as a geometry about its hinge. */

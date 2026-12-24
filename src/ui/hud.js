@@ -402,10 +402,10 @@ const svg = (tag, attrs, parent) => {
 };
 
 /**
- * A roster card for row `row` (rosterRows' or foeRows') in `parent`: its name and the seconds left beside its hull bar
- * (a thin shield line over it) on one line; under them its tag and its kit as chips (a short name, or a module's icon
- * with a flares module's throws), each chip titled in full. The card's title and aria-label say it all in words. A plain
- * ship's card is its one line. Returns the parts drawn each frame.
+ * A roster card for row `row` (rosterRows' or foeRows') in `parent`: its name, its tag and what it says (seconds left, or
+ * what it is doing) on one line, its shield and hull bars under them, then its kit as plain words (a short name, or a
+ * module's icon with a flares module's throws), each titled in full. The card's title and aria-label say it all in
+ * words. A plain ship's card has no kit line. Returns the parts drawn each frame.
  */
 export function rosterCard(parent, row) {
   const card = el('div', 'roster-card', parent);
@@ -413,12 +413,14 @@ export function rosterCard(parent, row) {
   card.setAttribute('title', said);
   card.setAttribute('role', 'group');
   card.setAttribute('aria-label', said);
-  el('span', 'roster-name', card, row.callsign ?? row.name);
-  const track = el('span', 'roster-track', card);
-  const ui = { line: card, shield: el('i', 'roster-shield', track), hull: el('i', 'roster-hull', track), left: el('span', 'roster-left', card), pips: null };
-  if (row.tag) el('span', 'roster-tag', card, row.tag);
+  const top = el('div', 'roster-top', card);
+  el('span', 'roster-name', top, row.callsign ?? row.name);
+  if (row.tag) el('span', 'roster-tag', top, row.tag);
+  const left = el('span', 'roster-left', top);
+  const shield = el('i', 'roster-shield', el('div', 'roster-track thin', card)), hull = el('i', 'roster-hull', el('div', 'roster-track', card));
+  const ui = { line: card, shield, hull, left, pips: null };
   if (row.chips.length > 0) {
-    const kit = el('span', 'roster-kit', card);
+    const kit = el('div', 'roster-kit', card);
     for (const c of row.chips) {
       const chip = el('span', 'chip', kit, c.abbr ?? '');
       chip.setAttribute('title', c.name);
@@ -741,10 +743,8 @@ export function descentMark(sim) {
   return sim.stage === 'space' && sim.player.alive ? { open: sim.phase === 'descend' } : null;
 }
 
-/** The top-left status line: the sector's number, its place and its own seed. */
-export function runLabel(sim) {
-  return `SECTOR ${sim.sector} · ${placeLabel(sim)} · SEED ${sim.seed}`;
-}
+/** The top-left status line: the sector's number and its place (its seed is the pause screen's). */
+export const runLabel = (sim) => `SECTOR ${sim.sector} · ${placeLabel(sim)}`;
 
 /**
  * The line beneath it: where the sector stands. A wave keeps its number through the breather after it (a boss-less
@@ -1035,15 +1035,15 @@ export function bossTags(bar) {
 /**
  * A fleet battle's two hull bars (see the sim's battleStatus), or null with none: `ours` and `theirs`, each its
  * capital's name (its side's and its design's), its `hull` share, its `state`: its hull's percent (never 0% while
- * the bar stands), CRIPPLED, its exposed core's seconds left, or BREAKING UP, its `guns`' strength (times their base,
- * see battle.js gunScale), how many of its parts are `standing`, and the `repair` its crews are at ('' with none).
+ * the bar stands), CRIPPLED, its exposed core's seconds left (CORE 12s), or BREAKING UP, its `guns`' strength (times
+ * their base, see battle.js gunScale), how many of its parts are `standing`, and the `repair` its crews are at ('' with none).
  */
 export function battleBars(sim, s = sim.battleStatus?.()) {
   if (!s) return null;
   const bar = (c) => {
     const state = c.breaking ? 'BREAKING UP'
-      : c.core !== null ? `CORE EXPOSED · ${Math.ceil(c.core)}s`
-        : `${c.crippled ? 'CRIPPLED · ' : ''}${Math.max(c.hp > 0 ? 1 : 0, Math.round((100 * c.hp) / c.max))}%`;
+      : c.core !== null ? `CORE ${Math.ceil(c.core)}s`
+        : c.crippled ? 'CRIPPLED' : `${Math.max(c.hp > 0 ? 1 : 0, Math.round((100 * c.hp) / c.max))}%`;
     return { name: `${(SIDES[c.side]?.short ?? c.side).toUpperCase()} ${CAPITAL_NAMES[c.design] ?? c.design.toUpperCase()}`, hull: c.hp / c.max, state, broadside: c.broadside, standing: c.standing, repair: c.repair ? `REPAIR · ${repairName(c.repair).toUpperCase()} ${Math.ceil(c.repair.left)} S` : '' };
   };
   return { ours: bar(s.ours), theirs: bar(s.theirs) };
@@ -1246,8 +1246,6 @@ function tint(el, mark) {
 
 const onScreen = (s, width, height) => s.inFront && s.x >= 0 && s.x <= width && s.y >= 0 && s.y <= height;
 
-/** A window this wide has the card narrow enough for the log to stand beside it (see the template's .flight-card). */
-const CARD_BESIDE = 1200;
 /** Seconds a debug key's word shows. */
 const DEBUG_TIME = 2;
 
@@ -1512,9 +1510,10 @@ export function createHud(root) {
   const links = createLinks(), place = createPlace();
   let blinkIds = [], blinkUntil = -Infinity; // the ships whose objective markers blink, until this sim time (see blinkTarget)
 
+  const topEl = el('div', 'top', root); // the goal at its left, the bars in its middle, the score and the enemy's cards at its right
   // Top centre while a boss lives: its name, its tags (see bossTags), the hull bar with a shield line and the phase marks, and
   // while it is split into shards a thin strip under it that empties as its fuse runs down.
-  const bossEl = el('div', 'boss', root);
+  const bossEl = el('div', 'boss', topEl);
   const bossHead = el('div', 'boss-head', bossEl);
   const bossName = el('span', 'boss-name', bossHead);
   const bossTagRow = el('span', 'boss-tags', bossHead);
@@ -1529,7 +1528,7 @@ export function createHud(root) {
   bossEl.hidden = true;
   // Top centre through a fleet battle (see battleBars): your capital's hull bar on the left, the rival's on the right,
   // each with its name and state over it.
-  const battleEl = el('div', 'battle', root);
+  const battleEl = el('div', 'battle', topEl);
   const battleSide = (kind) => {
     const box = el('div', `battle-side ${kind}`, battleEl);
     const head = el('div', 'battle-head', box);
@@ -1553,7 +1552,7 @@ export function createHud(root) {
   }
   battleEl.hidden = true;
 
-  const status = el('div', 'status', root);
+  const status = el('div', 'status', topEl);
   const sector = el('div', 'status-sector', status);
   const phase = el('div', 'status-phase', status);
   const stepsEl = el('div', 'status-steps', status); // a capital raid's section's steps, under its goal (see raidSteps)
@@ -1562,20 +1561,23 @@ export function createHud(root) {
   const twist = el('div', 'status-twist', status);
   const callsEl = el('div', 'status-calls', status);
   const bayEl = el('div', 'status-bay', status);
-  // Top right: the score, the combo with the bar that drains over its window, and FPS.
-  const board = el('div', 'board', root);
-  const score = el('div', 'score', board, '0');
-  const comboRow = el('div', 'combo', board);
+  // Top right: the combo over the bar that drains with its window, and the score; low flight beside them while it counts.
+  const board = el('div', 'board', topEl);
+  const scoreLine = el('div', 'score-line', board);
+  const lowEl = el('div', 'low-flight', scoreLine, 'LOW FLIGHT');
+  const points = el('div', 'points', scoreLine);
+  const comboRow = el('div', 'combo', points);
   const comboEl = el('span', 'combo-text', comboRow);
-  const comboFill = el('span', 'combo-fill', el('span', 'combo-bar', comboRow));
-  const lowEl = el('div', 'low-flight', board, 'LOW FLIGHT');
+  const comboFill = el('span', 'combo-fill', comboRow);
+  const score = el('div', 'score', points, '0');
+  lowEl.hidden = comboRow.hidden = true;
   const fpsEl = el('div', 'fps', board, '-- FPS');
   fpsEl.hidden = true;
   const probeEl = el('div', 'probe', board);
   probeEl.hidden = true;
   const debugEl = el('div', 'debug-note', board); // the debug keys' own line
   // The centre's card (see messages.js): a small line over, the head, a line under.
-  const card = el('div', 'flight-card', root);
+  const card = el('div', 'flight-card', topEl);
   const cardOver = el('div', 'flight-card-over', card);
   const cardHead = el('div', 'flight-card-head', card);
   const cardUnder = el('div', 'flight-card-under', card);
@@ -1600,7 +1602,7 @@ export function createHud(root) {
   const notice = noticeClock(NOTICE_SECONDS);
   const messages = createBoard();
   const kitShown = new Map(), reticleShown = new Map();
-  let drawn = -1, spoken = 0, debugLeft = 0, shownWidth = 0, shownHeight = 0, shownLines = -1, shownRoster = null;
+  let drawn = -1, spoken = 0, debugLeft = 0, shownWidth = 0, shownHeight = 0, shownGoalEnds = -1, shownRoster = null;
 
   // The log, standing on the left column over the roster without widening it: news over the pilots' voices.
   const log = el('div', 'log', leftColumn);
@@ -1616,14 +1618,13 @@ export function createHud(root) {
     showLines(voiceBox, voiceLines, voiceShown, voiceNode);
   };
 
-  // Left edge, while a wing is out: a card per wingman (see rosterCard), its callsign, hull-and-shield bar, a beacon's
-  // seconds left, and an elite's tag and kit as chips. It tops the left column (its CSS order), above the radar, so the
-  // two never overlap.
+  // Left edge, while a wing is out: a card per wingman (see rosterCard). It tops the left column (its CSS
+  // order), above the radar, so the two never overlap.
   const roster = el('div', 'roster', leftColumn);
   roster.hidden = true;
-  // Right edge, under the score, while the enemy has kitted or named ships out: a card each (see foeRows), mirrored, in
-  // the enemy's side mark.
-  const foes = el('div', 'roster foes', root);
+  // Right edge, under the score, while the enemy has kitted or named ships out: the same card each (see
+  // foeRows), in the enemy's side mark.
+  const foes = el('div', 'roster foes', board);
   foes.hidden = true;
   /** A roster `box` kept to `rows`: rebuilt only when its ships change (`state.shown`), its bars and seconds drawn each frame. */
   function drawRoster(box, state, rows, dress) {
@@ -1722,18 +1723,19 @@ export function createHud(root) {
     bossNote.textContent = messages.boss?.text ?? '';
   }
 
-  /** The log's lines leave until it stands clear of the status lines and, on a window under 1200 wide, of the card. */
-  function fit(width) {
+  /** The log's lines leave until it stands clear of the goal and, where the card reaches over it, of the card. */
+  function fit() {
     if (!log.getBoundingClientRect) return;
     let limit = status.getBoundingClientRect().bottom;
-    if (width < CARD_BESIDE && !card.hidden) limit = Math.max(limit, card.getBoundingClientRect().bottom);
+    const over = card.hidden ? null : card.getBoundingClientRect();
+    if (over && over.left < log.getBoundingClientRect().right) limit = Math.max(limit, over.bottom);
     fitLog(messages, () => log.getBoundingClientRect().top, limit + 6, drawLog);
   }
 
   // Everything an arrow or a label must not lie on, measured as it changes size (see panels.js).
   const panels = createPanels(root, [
-    sector, phase, stepsEl, twist, callsEl, bayEl, battleEl, bossEl, board, foes, card, log, roster, ...radar.parts, deck.el, deck.pips, noticeEl, deck.kitNotes, warnings,
-  ], { card, warnings });
+    status, battleEl, bossEl, points, lowEl, fpsEl, probeEl, debugEl, foes, card, log, roster, ...radar.parts, deck.el, deck.pips, noticeEl, deck.kitNotes, warnings,
+  ], { status, card, warnings });
 
   const w = new THREE.Vector3();
   const rel = new THREE.Vector3();
@@ -1750,7 +1752,7 @@ export function createHud(root) {
     boostRefill() {
       deck.boostRefill();
     },
-    /** A debug key's word, small and dim under the FPS. */
+    /** A debug key's word, under the FPS. */
     debug(text) {
       debugEl.textContent = text;
       debugLeft = DEBUG_TIME;
@@ -1831,9 +1833,9 @@ export function createHud(root) {
       bayEl.classList.toggle('fast', bay.fast);
       setText(score, scoreText(sim.score));
       setText(comboEl, comboText(sim));
-      comboRow.classList.toggle('on', sim.comboTimer > 0);
+      setHidden(comboRow, !(sim.combo > 1 && sim.comboTimer > 0));
       comboFill.style.transform = `scaleX(${(sim.comboTimer / COMBO_WINDOW).toFixed(3)})`;
-      lowEl.classList.toggle('on', sim.low?.on === true);
+      setHidden(lowEl, sim.low?.on !== true);
       setText(lockWarnEl, lockWarning(sim));
       setText(missileWarnEl, missileWarning(incoming));
       missileWarnEl.classList.toggle('urgent', incoming[0]?.urgent === true);
@@ -1859,9 +1861,6 @@ export function createHud(root) {
       const duel = duelBars(sim), bars = duel ?? battleBars(sim, battle);
       setHidden(battleEl, bars === null);
       battleEl.classList.toggle('duel', duel !== null);
-      status.classList.toggle('under-duel', duel !== null);
-      status.classList.toggle('under-bars', bars !== null); // the two hull bars stand where it would
-      card.classList.toggle('under-bars', bars !== null);
       if (bars) {
         for (const [side, b] of [[battleOurs, bars.ours], [battleTheirs, bars.theirs]]) {
           setText(side.name, b.name);
@@ -1880,8 +1879,14 @@ export function createHud(root) {
             for (const q of b.pilots) el('span', `duel-pilot ${q.state}`, side.who, q.name);
             continue;
           }
-          if (side.count.step(b.broadside, dt)) restart(side.broadside, 'changed'); // a part's fall, felt in the broadsides
-          setText(side.broadside, side.count.text);
+          const lost = side.count.step(b.broadside, dt); // a part's fall, felt in the broadsides
+          if (b.repair) { // one line under a bar: the repair's while one runs
+            setText(side.broadside, '');
+            if (side.broadside.classList.contains('changed')) side.broadside.classList.remove('changed'); // or it would blink again when the repair ends
+          } else {
+            if (lost) restart(side.broadside, 'changed');
+            setText(side.broadside, side.count.text);
+          }
           setText(side.repair, b.repair);
           if (b.standing < side.standing) restart(side.box, 'hit'); // a part of its own gone
           side.standing = b.standing;
@@ -2265,21 +2270,20 @@ export function createHud(root) {
         flash[side].style.opacity = flashLevel[side].toFixed(3);
       }
       messages.step(dt, { holdKit: noticing && document.body.dataset.mode !== 'aboard' }); // one kind at a time over the deck
-      // The log is measured when something above or in it can have moved: a line, the card, the status lines (which
-      // of them say anything), the roster or the window.
-      const lines = (sector.textContent && 1) | (phase.textContent && 2) | (twist.textContent && 4) | (callsEl.textContent && 8)
-        | (!stepsEl.hidden && 16) | (bayEl.textContent && 32) | (bars !== null && 64);
+      // The log is measured when something above or in it can have moved: a line, the card, the goal's end, the roster or
+      // the window.
+      const goalEnds = panels.status ? panels.status.y + panels.status.h : 0;
       const changed = drawn !== messages.version;
       if (changed) {
         drawn = messages.version;
         drawMessages();
       }
-      if (changed || width !== shownWidth || height !== shownHeight || lines !== shownLines || rosterState.shown !== shownRoster) {
+      if (changed || width !== shownWidth || height !== shownHeight || goalEnds !== shownGoalEnds || rosterState.shown !== shownRoster) {
         shownWidth = width;
         shownHeight = height;
-        shownLines = lines;
+        shownGoalEnds = goalEnds;
         shownRoster = rosterState.shown;
-        fit(width);
+        fit();
       }
       if (messages.spoken.seq !== spoken) {
         spoken = messages.spoken.seq;

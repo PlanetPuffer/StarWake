@@ -2,22 +2,25 @@
 // calls on the game's sound (src/audio/audio.js) that make it. Weapons, abilities, modules and environments take the
 // names the game shows. tests/soundlibrary.test.js holds that the game has no sound this leaves out.
 import { createAudio } from '../../src/audio/audio.js';
+import { KINDS } from '../../src/audio/arrivals.js';
 import { FOES, HITS } from '../../src/audio/fight.js';
+import { BOSS_SCENES, MOODS, SCENES, SECTOR } from '../../src/audio/score.js';
 import { TUNES } from '../../src/audio/tunes.js';
 import { SOUNDS } from '../../src/audio/sounds.js';
 import { SOUND_OF } from '../../src/audio/weapons.js';
 import { ENVIRONMENT_NAMES, ENVIRONMENTS } from '../../src/gen/scene.js';
-import { JUMP } from '../../src/render/jump.js';
+import { JUMP } from '../../src/render/jumpbeats.js';
 import { ABILITY_IDS, ITEMS, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS } from '../../src/sim/arsenal.js';
 import { FLANK } from '../../src/sim/batteries.js';
 import { CAPITAL_ARRIVAL } from '../../src/sim/capital.js';
 import { LUNGE } from '../../src/sim/lunge.js';
 import { BURST } from '../../src/sim/ovarch.js';
 import { STOLEN } from '../../src/sim/rack.js';
+import { PLAYABLE_SIDES, SIM_SIDES } from '../../src/sim/sides.js';
 import { WING_GUN } from '../../src/sim/wing.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
-const CONTROLS = ['volume', 'resume', 'suspend', 'setHidden', 'setVolume', 'sample', 'playing'];
+const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setVolume', 'sample', 'playing'];
 export const MUSIC_SEED = 7;
 const FPS = 60, PAUSE = 0.8, BURST_TIME = 2;
 
@@ -90,7 +93,7 @@ function secondary(id) {
 }
 
 const MODULES = { cloak: 'cloak', repair: 'repair', overdrive: 'overdrive', drone: 'droneLaunch', flares: 'flares' };
-const MODULE_WHEN = { overdrive: 'You switch it on, or use an overcharge cell', repair: 'You switch it on, use a repair kit, or your hull is mended in the bay', drone: 'Your drone launches (also a boss flinging debris or a ship launching)' };
+const MODULE_WHEN = { overdrive: 'You switch it on, or use an overcharge cell', repair: 'You switch it on, or use a repair kit', drone: 'Your drone launches (also a boss flinging debris or a ship launching)' };
 const modules = () => MODULE_IDS.map((id) => twice('Modules and shields', ITEMS[id].name, MODULE_WHEN[id] ?? 'You switch it on', named(MODULES, id, 'module')));
 
 const FOE_NAMES = {
@@ -141,9 +144,63 @@ const warnings = () => [
   twice('Warnings', 'The gate opens', 'The gate opens, or an objective is done', 'gateChime'),
 ];
 
-const music = () => ENVIRONMENTS.flatMap((env) => [['calm', 'quiet', 'Between waves and on arrival'], ['fight', 'in a fight', 'While a wave or battle is on'], ['lift', 'gate open', 'Once the gate is open']].map(
-  ([intensity, label, when]) => entry('Music', `${named(ENVIRONMENT_NAMES, env, 'environment')}, ${label}`, `${when}, in this kind of sector (each sector varies the tune)`, 21,
-    [[0, 'setMusic', MUSIC_SEED, env], [0, 'setIntensity', intensity]], { music: true, fade: 1.5 })));
+/** What comes out of hyperspace, by the side it flies for: iron, glass, scrap or flesh as it lands. */
+const ARRIVING = {
+  small: ['Ships coming and going', 'Small ships arriving', 'A group of a wave comes'],
+  pack: ['Ships coming and going', 'Small ships jumping in', 'Raiders, or a mission’s attackers, jump in'],
+  ally: ['Ships coming and going', 'An ally arriving', 'A squadmate, a called wing or a freighter you guard jumps in'],
+  elite: ['Ships coming and going', 'An elite arriving', 'An elite, an ace or a rival jumps in'],
+  boss: ['Ships coming and going', 'A boss arriving', 'A boss jumps in: everything else drops away for it'],
+  capital: ['Capital ships', 'A capital ship arriving', 'It jumps in, yours or theirs: everything else drops away for it'],
+};
+const arrivals = () => Object.keys(KINDS).flatMap((kind) => {
+  const [folder, name, when] = named(ARRIVING, kind, 'arrival');
+  if (KINDS[kind].friend) return [twice(folder, name, when, 'arrival', kind, 'compact')];
+  return SIM_SIDES.filter((side) => kind !== 'capital' || side !== 'rogue').map((side) => twice(folder, `${name}, ${named(SIDE_NAMES, side, 'side')}`, when, 'arrival', kind, side));
+});
+/** Your own jump: in, the tunnel, and out into the next sector, whole and part by part. */
+function yourJump() {
+  const chosen = 4, there = chosen + JUMP.leave, sector = 'Ships coming and going';
+  const tunnel = (from, to) => [...frames(from, to - from, 'setTunnel', () => [true]), [to, 'setTunnel', false]];
+  return [
+    entry(sector, 'Your jump, from the gate to the next sector', 'You fly through the gate, pick a sector and drop out into it', there + 3,
+      [[0, 'setEngine', 1, true], [0, 'jumpIn'], [JUMP.enter, 'setEngine', 0, false], ...tunnel(JUMP.enter, there), [chosen, 'jumpOut', 'leave'], [there, 'dropOut'], [there, 'setEngine', 0.5, false]]),
+    twice(sector, 'Your jump, pulled in', 'You fly through the gate and the tunnel closes round you', 'jumpIn'),
+    entry(sector, 'Your jump, in the tunnel', 'While you pick the next sector', 5, tunnel(0, 4.6)),
+    twice(sector, 'Your jump, leaving the tunnel', 'You have picked a sector', 'jumpOut', 'leave'),
+    twice(sector, 'Your jump, from the dock', 'You launch from the dock', 'jumpOut', 'launch'),
+    twice(sector, 'Your jump, dropping out', 'You come out into the next sector', 'dropOut'),
+  ];
+}
+/** The band's stages, as conductor.js asks for them: `[label, when]` by scene. */
+const STAGES = {
+  sector: [['quiet', 'Between waves and on arrival'], ['the first waves', 'In the first third of the waves'], ['a wave', 'In the waves after, and in a mission, a raid or a duel'], ['the last wave', 'In the last wave: low drums come in'], ['gate open', 'Once the gate is open']],
+  boss: [['its first phase', 'From its arrival'], ['its second phase', 'Its second phase: the drums step up'], ['its third phase', 'Its third phase'], ['its last stand', 'It makes its last stand: it comes in on the next beat, a heartbeat under it']],
+  battle: [['the approach', 'The two fleets close'], ['the clash', 'From a minute in: the lines have met'], ['the turning point', 'A capital ship is at half its hull'], ['the kill', 'A capital ship has no hull left: the finishing run']],
+};
+const MOOD_NAMES = { winning: 'you are winning', even: 'even', losing: 'you are losing' };
+/** Every boss's music and every battle's: `[name, when, state]`. */
+const bossMusic = () => SIM_SIDES.flatMap((side) => SCENES[named(BOSS_SCENES, side, 'boss music')].stages.map((_, stage) => {
+  const [label, when] = named(STAGES.boss, stage, 'stage of a boss');
+  return [`Boss, ${named(SIDE_NAMES, side, 'side')}, ${label}`, `A boss of this side. ${when}`, { scene: BOSS_SCENES[side], stage, theirs: side }];
+}));
+const battleMusic = () => SCENES.march.stages.flatMap((_, stage) => Object.keys(MOODS).map((mood) => {
+  const [label, when] = named(STAGES.battle, stage, 'stage of a battle');
+  return [`Fleet battle, ${label}, ${named(MOOD_NAMES, mood, 'mood')}`, `${when}. The winning side’s tune leads`, { scene: 'march', stage, mood, mine: 'compact', theirs: 'hegemony' }];
+}));
+const piece = (name, when, length, state, cues = [], from = 'belt') => entry('Music', name, when, length, [[0, 'setMusic', MUSIC_SEED, from], [0, 'setScene', state], ...cues], { music: true, fade: 1.5 });
+const music = () => [
+  ...ENVIRONMENTS.flatMap((env) => SCENES.sector.stages.map((_, stage) => {
+    const [label, when] = named(STAGES.sector, stage, 'stage of a sector');
+    return piece(`${named(ENVIRONMENT_NAMES, env, 'environment')}, ${label}`, `${when}, in this kind of sector (each sector varies the tune)`, 21, { scene: 'sector', stage }, [], env);
+  })),
+  ...[...bossMusic(), ...battleMusic()].map(([name, when, state]) => piece(name, when, 21, state)),
+  ...SIM_SIDES.map((side) => piece(`You fall to the ${named(SIDE_NAMES, side, 'side')}`, 'You are lost, or a battle is: the winner’s tune alone over one low note', 13, { scene: BOSS_SCENES[side], stage: 0, theirs: side }, [[5, 'endMusic', false, side], [5, 'setScene', null]])),
+  piece('You fall to nobody', 'You are lost with no enemy to blame, or an objective is: one low note, no tune', 13, { scene: 'sector', stage: SECTOR.middle }, [[5, 'endMusic', false, null], [5, 'setScene', null]]),
+  piece('Won', 'A boss, a battle, a last wave or a mission is won: the drums stop and three chords bring it home', 15, { scene: 'iron', stage: 2, theirs: 'hegemony' }, [[5, 'endMusic', true, null], [5, 'setScene', { scene: 'sector', stage: SECTOR.calm }]]),
+  piece('A wave cleared', 'The last of a wave falls: the drums fill to the bar line, and the quiet follows', 9, { scene: 'sector', stage: SECTOR.middle }, [[4, 'drumFill'], [4, 'setScene', { scene: 'sector', stage: SECTOR.calm }]]),
+  piece('Your hull nearly gone', 'Your hull is at a quarter or less in a fight: the music goes under water and your heart beats', 12, { scene: 'sector', stage: SECTOR.middle }, [[4, 'setHurt', true]]),
+];
 
 /** The held sounds of flight. */
 const flying = () => [
@@ -181,6 +238,7 @@ export function catalogue() {
     twice('Modules and shields', `${ITEMS.nova.name} breaking`, 'Your nova shield breaks', 'nova'),
     twice('Modules and shields', `${ITEMS.refractor.name} turning a shot back`, 'A bolt is turned back', 'refract'),
     ...hits(),
+    entry('Hits', 'A breach leaping from ship to ship', 'A penetration missile’s breach leaps on: a higher ping for each ship', 3, [0, 1.5].flatMap((at) => [0, 1, 2, 3, 4].map((link) => [at, 'breach', link]))),
     twice('Hits', 'A breach', 'A penetration missile breaches its target (also an ovarch’s or leviathan’s acid, and the Bloom claiming a wreck)', 'breach', 0),
     twice('Blasts and kills', 'A small burst', 'A rock, a mine or a shell goes off', 'explosion', 0.6),
     twice('Blasts and kills', 'A fighter blowing up', 'A small ship dies', 'explosion', 4),
@@ -198,19 +256,28 @@ export function catalogue() {
     twice('Capital ships', 'A section breaking off', 'A capital ship loses a section or its core is exposed', 'section'),
     twice('Capital ships', 'A capital ship breaking up', 'A capital ship is destroyed', 'capitalBreaks'),
     twice('Capital ships', 'A bay opening to scramble', 'A raided capital ship sends out fighters', 'siren'),
-    twice('Capital ships', 'A capital ship jumping in', 'It arrives from hyperspace', 'arrival', CAPITAL_ARRIVAL, true),
     twice('Capital ships', 'The Hive-ark arriving', 'The Hive-ark groans as it comes', 'lungeTell', CAPITAL_ARRIVAL),
-    twice('Ships coming and going', 'A wave arriving', 'A wave of enemies or a dropship comes', 'waveHorn'),
-    twice('Ships coming and going', 'A ship jumping in', 'An ally, elite or boss arrives from hyperspace', 'arrival'),
-    twice('Ships coming and going', 'Your jump', 'You leave through the gate (also a capital ship jumping away)', 'warp'),
-    twice('Ships coming and going', 'Dropping out of your jump', 'You come out into the next sector', 'arrival', JUMP.drop, false, { level: 0.6 }),
+    ...arrivals(),
+    twice('Ships coming and going', 'A dropship coming down', 'A dropship glides in to land its troops', 'dropship'),
+    twice('Ships coming and going', 'A ship jumping away', 'One of your wing, a freighter you guarded, a rescued pilot, a courier or a beaten fleet’s ship leaves', 'departure', 'ship'),
+    twice('Capital ships', 'A capital ship jumping away', 'It leaves for hyperspace', 'departure', 'capital'),
+    ...yourJump(),
     twice('Ships coming and going', 'The Snare tearing you out of your jump', 'A jump trap pulls you out of the tunnel', 'snareTear'),
+    ...['compact', 'hegemony', 'rogue'].map((side) => twice('Warnings', `Caught by the Snare, ${named(SIDE_NAMES, side, 'side')}`, 'You drop out in front of a jump trap that side built: its lines bite, then its klaxon', 'snared', side)),
     entry('Warnings', 'The Snare’s lines on you', 'The Snare holds you: a note drops out with each line you cut', 5.5,
       [3, 2, 1, 0].flatMap((whole, i) => frames(i * 1.2, 1.2, 'setSnare', () => [whole]))),
     ...flying(),
-    twice('Pickups and the bay', 'Picking up a drop', 'You collect a drop or a supply, use a shield cell, beacon, decoy or scanner, or buy or send something in the bay', 'pickup', 'hull'),
+    twice('Pickups and the bay', 'Picking up a drop', 'You collect a drop or a supply, use a shield cell, beacon, decoy or scanner', 'pickup', 'hull'),
     twice('Pickups and the bay', 'Picking up credits', 'You collect a credit chip', 'pickup', 'credits'),
-    twice('Pickups and the bay', 'Cannot afford it, or cannot use it', 'Something is refused', 'refused'),
+    twice('Pickups and the bay', 'Cannot afford it, or cannot use it', 'You are short of credits, or it is not to be had now: in the Shop, between sectors, in the bay or in flight', 'refused'),
+    twice('Pickups and the bay', 'Sending ships out', 'You order ships or a rescue shuttle from the bay, or one of your wing docks at your capital or leaves it again', 'order'),
+    twice('Pickups and the bay', 'Repairs in the bay', 'Your hull is mended, you pay for faster crews, your capital’s repair is ordered or done, or you fix its parts in the hangar', 'mend'),
+    twice('Pickups and the bay', 'Rearming in the bay', 'You rearm your ship', 'arm'),
+    twice('The dock', 'Buying something', 'You buy a weapon, a slot, a consumable or a seed, in the Shop or between sectors', 'buy'),
+    twice('The dock', 'Fitting something', 'You change your loadout, your ship, a perk or who flies with you', 'fit'),
+    ...[2, 3, 4, 5].map((level) => twice('The dock', `Upgraded to level ${level}`, `You buy level ${level} for your ship, a weapon or a squadmate${level > 2 ? `; also mastery rank ${level - 2} with a ship, as a run ends` : ''}${level > 3 ? `; also improvement ${level - 3} of a part of your capital` : ''}`, 'levelUp', level)),
+    twice('The dock', 'A new ship', 'You buy a ship, or change ship in the bay', 'shipBought'),
+    ...PLAYABLE_SIDES.map((side) => twice('The dock', `A new rank, ${named(SIDE_NAMES, side, 'side')}`, 'You reach a new rank with your side, as a run ends', 'rankUp', side)),
     twice('Radio', 'A hail from the Compact', 'A Compact rival hails you', 'hail', 'compact'),
     twice('Radio', 'A hail from the Hegemony', 'A Hegemony rival hails you', 'hail', 'hegemony'),
     twice('Radio', 'A recording', 'A recording from a satellite you shot open begins', 'recording'),

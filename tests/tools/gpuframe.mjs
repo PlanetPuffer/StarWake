@@ -8,6 +8,8 @@
 //   --ratio N           the device pixel ratio (default 2)        --size WxH           the window (default 1728x1000)
 //   --html a=x.html,b=y.html   compare builds (each a dist/starwake.html) instead of this checkout's: drawn in turn, so a
 //                       busy machine slows them alike; build the other with `npm run build` in its own checkout
+//   --stage             instead of the built game, the page that stands the warships no run meets yet (warshipstage.js) and its scenes:
+//                       one whole, open and hurt beside today's Dreadnought
 //   --shots dir         also save each scene's canvas as a PNG, with (for two builds) how far their pixels differ and an
 //                       image of the difference, ten times as bright; the PNGs are of the first quality given
 //   --turns N           (two builds) and N frames more, the fight going on and the ship thrown a new way round before
@@ -22,13 +24,15 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
-import { IDS_APART, SCENES, builtPage, openGame, setScene } from './gamepage.mjs';
+import { IDS_APART, SCENES, STAGED, builtPage, openGame, setScene, stagePage } from './gamepage.mjs';
 
 function options(argv) {
-  const o = { scenes: Object.keys(SCENES), quality: ['high', 'low'], rounds: 5, frames: 6, ratio: 2, size: [1728, 1000], html: null, shots: null, turns: 0, draws: false, scripts: [IDS_APART] };
+  const stage = argv.includes('--stage'), scenes = stage ? STAGED : SCENES;
+  const o = { stage, code: scenes, scenes: Object.keys(scenes), quality: ['high', 'low'], rounds: 5, frames: 6, ratio: 2, size: [1728, 1000], html: null, shots: null, turns: 0, draws: false, scripts: [IDS_APART] };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
-    if (flag === '--list') { console.log(Object.keys(SCENES).join('\n')); process.exit(0); }
+    if (flag === '--list') { console.log(Object.keys(scenes).join('\n')); process.exit(0); }
+    else if (flag === '--stage') continue;
     else if (flag === '--scenes') o.scenes = value().split(',');
     else if (flag === '--quality') o.quality = value().split(',');
     else if (flag === '--rounds') o.rounds = Number(value());
@@ -41,7 +45,7 @@ function options(argv) {
     else if (flag === '--shots') o.shots = resolve(value());
     else throw new Error(`unknown option ${flag}`);
   }
-  for (const s of o.scenes) if (!SCENES[s]) throw new Error(`no scene "${s}"; there are: ${Object.keys(SCENES).join(', ')}`);
+  for (const s of o.scenes) if (!scenes[s]) throw new Error(`no scene "${s}"; there are: ${Object.keys(scenes).join(', ')}`);
   return o;
 }
 
@@ -121,7 +125,7 @@ const compare = (tab, a, b) => tab.evaluate(async ([a, b]) => {
 }, [a, b]);
 
 const o = options(process.argv.slice(2));
-if (!o.html) o.html = [['now', builtPage()]];
+if (!o.html) o.html = [['now', o.stage ? await stagePage() : builtPage()]];
 const save = (name, url) => writeFileSync(join(o.shots, name), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
 if (o.shots) mkdirSync(o.shots, { recursive: true });
 const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: [...chromeArgs({ gpu: true }), '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
@@ -132,7 +136,7 @@ try {
   console.log(`ms a frame, best (median) of ${o.rounds}, ${o.size.join('x')} at ${o.ratio}x`);
   console.log(['scene'.padEnd(10), ...columns.map((c) => c.padStart(16))].join(''));
   for (const scene of o.scenes) {
-    for (const { tab } of tabs) await setScene(tab, SCENES[scene]);
+    for (const { tab } of tabs) await setScene(tab, o.code[scene]);
     if (o.shots) {
       const urls = [];
       for (const { name, tab } of tabs) {

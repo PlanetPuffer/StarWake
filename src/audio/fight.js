@@ -98,6 +98,21 @@ export function stand(k, t, out, side = 'hegemony') {
   for (const d of [0, 0.3, 0.6]) { k.tone('thump', 110, 40, t + d, 0.3, 0.4, out); k.clang(262, t + d, 0.25, 0.05, out); }
 }
 
+/** The notes of the Snare's three lines, taut: close enough to beat against one another. Held on you while they are whole (audio.js setSnare). */
+export const LINES = Object.freeze([220, 277.2, 331]);
+const LATCH = 0.17, KLAXON = 0.62, CALL = 0.4; // s: from a line to the next; to the klaxon; each of its two calls
+const KLAXONS = Object.freeze({ compact: 247, hegemony: 165, rogue: 196 }); // Hz, by the side that built it
+/** Caught in a jump trap: its three lines bite and pull taut, then its builder's klaxon calls twice. No tune: that is a boss's. */
+export function snared(k, t, out, side = 'hegemony') {
+  for (const [i, f] of LINES.entries()) {
+    const at = t + i * LATCH;
+    k.clang(f * 1.5, at, 0.18, 0.06, out);
+    k.tone('thump', 105, 48, at, 0.16, 0.26, out);
+    k.tone('triangle', f * 0.5, f, at, KLAXON - i * LATCH + 0.25, 0.09, out, { slide: 0.24, hold: 0.3 });
+  }
+  for (const at of [KLAXON, KLAXON + CALL + 0.04]) for (const f of [1, 1.414]) k.buzz('sawtooth', KLAXONS[side] * f, KLAXONS[side] * f * 0.94, 0.5, 0.8, t + at, CALL, 0.07, out, { a: 0.03, hold: CALL * 0.6 });
+}
+
 /** What a hit is heard on: `surface` is 'shield', or the class under it (see sim/matchups.js). */
 const surfaceOf = (surface) => (surface === 'shield' ? HITS.shield : surface === 'creature' ? HITS.flesh : HITS.hull);
 /** The one sound of a hit whose matchup is `effect`: what it lands on, unless it shrugs it off or is sealed. */
@@ -118,4 +133,5 @@ export const FIGHT_SOUNDS = Object.freeze({
   tell: { bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', play: growl },
   inbound: { bus: 'warn', takes: 1, dur: (side = 'hegemony') => Math.max(sungFor(side, CALLED), 0.6 * sungFor(side, CALLED) + 0.8), duck: 'alarm', play: inbound },
   stand: { bus: 'warn', takes: 1, dur: (side = 'hegemony') => Math.max(sungFor(side, HURRIED), 0.9), duck: 'alarm', play: stand },
+  snared: { bus: 'warn', takes: 1, dur: KLAXON + 2 * CALL + 0.04, duck: 'alarm', play: snared },
 });

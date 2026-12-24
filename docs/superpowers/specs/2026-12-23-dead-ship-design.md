@@ -1,6 +1,6 @@
 # The dead ship: a huge wreck adrift that you can fly and fight inside
 
-Status: **approved by the owner on 2026-12-24** ("Sure to dead ship"), steps 1 and 2 built (see the "Built" sections), in no run yet. Pictures: `docs/mockups/dead-ship/`.
+Status: **approved by the owner on 2026-12-24** ("Sure to dead ship"), steps 1 to 3 built (see the "Built" sections), in no run yet. Pictures: `docs/mockups/dead-ship/`.
 Marks: *(Owner)* said so, *(Proposal)* mine to be changed.
 
 **How I read the owner.** Offered "fight inside a giant dead ship", they answered (2026-12-23): "can be something floating
@@ -188,3 +188,45 @@ the halved recharge has to make up for that, and its camping test has to say so.
 - A wingman takes longer to shake a leech off in here: 0.5 to 2.9 s in seven of eight tries, 9.4 in one; 0.5 in open space.
 - A led ship does not steer round rocks. The field is kept 80 clear of the wreck, and one of about 620 died on one.
 - Close calls (`src/sim/closecall.js`) count its walls, as any big hull's: skimming them pays you a little boost.
+
+## Built: the picture and the light (step 3, `dead-ship-three`, 2026-12-24)
+
+Tab+D now shows the ship of the approved pictures. Still in no run (`DEAD_SHIPS_OUT` is off).
+
+**The hull** (`src/render/deadshiphull.js`): every box the sim collides with is plated, ribbed and torn at its open edges, on
+the plan's own numbers. A test looks at it from hundreds of places, in it and out: nothing hangs where nothing is solid,
+walls are where they look, nothing solid-looking stands over 6 off a wall, and nothing at all comes within 15 of the line
+through it. Only thin torn struts, cables and the mast stand farther out, and shots pass them.
+
+**The light** (`src/render/deadshiplight.js`), all worked out once, no lights added to the scene:
+
+- **The sun** is a depth map, drawn once from its side as the sector loads. The try-out worked it out a corner at a time; this gives
+  its patches sharp edges, with the shadows of the ribs and torn struts in them.
+- **The sky, and what sunlit walls throw back,** is worked out on a grid of points 13 apart, against the same boxes the sim has.
+- **A few pale lamps:** two in a hall, three in a tight way. One dead window band, on the bridge.
+- **No face is black:** the least light any has is a fixed share of its paint.
+
+| | |
+|---|---|
+| GPU a frame, High, ratio 2, 1728x1000 | 5.5 ms with all of it in view, 5.3 close by, 5.2 inside; the plain boxes before: 5.0, 4.9, 4.9. The budget is 12 |
+| The same, Low | 2.1, 1.1 and 1.0 ms; before: 1.8, 0.9 and 0.8 |
+| Drawing | about 117,000 triangles, 9 pieces that are each left out when out of view |
+| Building it, in the jump | about 0.1 s of work in steps of a few ms, on a busy machine; 0.76 s in the try-out |
+| Its light, as you drop in | about 0.15 s of work, 3 ms a frame, done as the drop ends |
+| The jump | 18 jumps to a sector with one, nine on High and nine on Low: one frame lost in all, and the build without it loses one in the same jump |
+
+**Rulings:**
+
+- **The light is finished after you arrive, with no worker.** It is five times cheaper than the try-out's, so it fits in the
+  drop. Until it is done each face has a guess: bright if it looks outward, dim if not. All of it within the jump held the white
+  light 0.1 to 0.3 s longer on a busy machine.
+- **The amber light is on the dead reactor's head,** four lamps flush with it, not on a strongbox: a box you could not shoot
+  would be a lie, and the strongbox is step 4's. It can stand in that light.
+- **Low** leaves out the pipes, cables and torn struts (a third of the triangles), though not their shadows. High leaves them out past 650.
+- **The jaw is narrower and the engines blunter** than in the approved picture, as the solids are: there, they stood 16 past them.
+- **Its paint is cold grey, but an orange star makes it warm,** as it does everything else in the sector.
+
+**Checked:** `gpuframe` (scenes `wreck`, `wrecknear`, `wreckin`), `jumpframes --wreck` (every plain space sector jumped to has one), `shot -- dead-ship`.
+
+**Known:** the camera still passes into a wall near it (step 4). Ships in there take the sun as if there were no walls, so
+a fighter stays bright in the shade: kept, since you have to see it.
