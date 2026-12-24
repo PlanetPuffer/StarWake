@@ -87,11 +87,15 @@ function hardware(k, made, spec, run) {
 const mouthsOf = (points) => points.flatMap(([x, y, z]) => (x ? [[x, y, z], [-x, y, z]] : [[x, y, z]]));
 
 const places = new Map(); // by hull, where it may be wounded (spots.js placesOn): told from the bare fine hull once, so near or far, and whatever it carries, a ship is wounded in the same places
-/** Where `spec`'s hull may be wounded; `bare`: it in a kit, just drawn, its seats to be kept `clear`, asked for the first time. */
-function placesOf(spec, bare) {
+/** Where `spec`'s hull may be wounded, a slice at a time; `bare`: it in a kit, fine and just drawn, its seats to be kept `clear`, asked for the first time. */
+function* placesOf(spec, bare) {
   const key = JSON.stringify(spec.raider ? [spec.raider, spec.side, spec.alt] : [spec.id, spec.turrets, spec.mounts]);
   if (!places.has(key)) {
-    const { k, clear } = bare(), sketch = k.sketch();
+    yield;
+    const { k, clear } = bare();
+    yield;
+    const sketch = k.sketch();
+    yield;
     places.set(key, placesOn(sketch, createRng(5).fork(`wounds ${spec.raider ?? spec.id}`), { parts: k.parts, clear, unit: woundUnit(spec), eye: spec.raider ? null : BEHIND }));
     sketch.dispose();
   }
@@ -118,7 +122,7 @@ function* buildFitted(spec, fine) {
   const k = createKit({ fine }), made = DRAW[spec.id](k, { turrets: spec.turrets, mounts: spec.mounts }), ranges = {};
   const run = (slot, draw) => { const from = k.size(); draw(); (ranges[slot] ??= []).push([from, k.size()]); };
   ranges.hull = [[0, k.size()]];
-  const wounds = placesOf(spec, () => {
+  const wounds = yield* placesOf(spec, () => {
     if (fine) return { k, clear: seatsOf(made) };
     const near = createKit();
     return { clear: seatsOf(DRAW[spec.id](near, { turrets: spec.turrets, mounts: spec.mounts })), k: near };
@@ -161,7 +165,7 @@ const LUMP = 0.4, LUMPS = 4; // the Bloom's growth on it: a lump's unit in its r
 /** `spec`'s raider (raiderSpec), as `build` gives it. */
 function* buildRaider({ raider: role, side, alt, growth }, fine) {
   const k = createKit({ fine }), made = drawRaider(k, { role, side, alt }), middle = middleOf(role), [least, most] = ROLE_RADIUS[role];
-  const wounds = placesOf({ raider: role, side, alt }, () => {
+  const wounds = yield* placesOf({ raider: role, side, alt }, () => {
     if (fine) return { k };
     const near = createKit();
     drawRaider(near, { role, side, alt });

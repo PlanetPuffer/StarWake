@@ -303,16 +303,17 @@ Rulings on step 5:
 - **Your own smoke goes with your ship.** It was left where it was laid, in the camera's way, as pale puffs wider than the ship.
   Now it is small and dark and streams back below you, and a loose panel of yours is gone before it can pass the camera. The Wayfarer's third slot's racks stay in sight.
 - With reduced motion the fire inside does not flicker.
+- A hull's places are picked in build slices of their own, so the longest slice is as it was (about 6 ms here); the first far version of a hull takes 5 to 15 ms longer in all, once a session.
 
 Step 6, on one Mac (GPU, `npm run gpuframe`), you and eight ships of five other designs. **No phone was at hand: neither a full fight nor the Wayfarer's
 boost flame has been timed on one.**
 
-Milliseconds a frame, the best of 5 to 9 rounds. The last column is a phone's screen (844 by 390 at three pixels to one) drawn by the Mac, on Low.
+Milliseconds a frame, the best of 5 to 9 rounds; compare within a row, since the machine was busier for the last three. The last column is a phone's screen (844 by 390 at three pixels to one) drawn by the Mac, on Low.
 
 | Scene (`gamepage.mjs`) | High | Low | Phone's size, Low |
 |---|---|---|---|
-| `shipsmix`, before this branch and after | 6.3 and 6.3 | 1.3 and 1.3 | not compared; 0.4 after |
-| `shipshurt`, the same nearly gone, before and after | 6.3 and 6.6 | 1.6 and 1.6 | not compared; 0.6 after |
+| `shipsmix`, before this branch and after | 5.3 and 5.3 | 1.1 and 1.1 | 0.5 and 0.4 |
+| `shipshurt`, the same nearly gone, before and after | 5.5 and 5.6 | 1.4 and 1.4 | 0.5 and 0.5 |
 | `shipsmix`, all near and all far | 6.1 and 6.1 | 1.0 and 1.0 | 0.6 and 0.4 |
 | `shipsfar`, all near and all far | 6.1 and 6.0 | 1.0 and 1.0 | 0.5 and 0.4 |
 | `space` and `boost`, the Wayfarer boosting | 6.2 and 6.3 | 1.1 and 1.1 | 0.3 and 0.5 |
