@@ -52,7 +52,7 @@ export function diver({ side = 'compact', up = 1, open = 1, aim = 0.5, pitch = 0
     k.wing([[1.0, 0.1, -9.2, -7.9, 0.2], [2.9, 0.0, -8.4, -7.7, 0.08]], { paint: (i, c) => (c > 0.6 ? 'accent' : 'body') });
     k.fin([[0, 0], [2.0, 1.0], [2.0, 1.9], [0, 2.1]], 0.2, [0, 0.2, 9.4], 0, { both: false, paint: 'accent' });
     // Silo lids along its foredeck.
-    sum(3, (i) => { for (const x of [0.42]) k.box([0.6, 0.12, 0.6], [x, 1.18, -3.6 + i * 0.75], { paint: 'dark' }); });
+    sum(3, (i) => { k.box([0.6, 0.12, 0.6], [0.42, 1.18, -3.6 + i * 0.75], { paint: 'dark' }); });
     rail(k, [[1.0, 1.02, -7.0], [1.15, 1.12, -4.6]], { both: true, h: 0.3, r: 0.02 });
     // The vents' well, down its back behind the sail.
     k.box([2.0, 0.4, 3.0], [0, 1.0, 4.7], { paint: 'soot', both: false });

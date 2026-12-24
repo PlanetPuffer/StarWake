@@ -74,7 +74,7 @@ const around = (angles, r, y = 0) => angles.flatMap((d) => [1, -1].map((s) => [s
 const DESIGNS = {
   /** C: one great gun slung in a yoke open at the front, six legs arching over it to hold it up. There is no deck and no hull. */
   siege: {
-    label: 'C', stand: 7.6, low: 2.0, a: 5.6, b: 10.6, w: 1.15, toes: 4, reach: 2.0,
+    stand: 7.6, low: 2.0, a: 5.6, b: 10.6, w: 1.15, toes: 4, reach: 2.0,
     hips: around([42, 98, 154], 4.5, 0.5), feet: around([36, 96, 156], 9.2).map(([x, , z]) => [x, z]),
     order: [0, 0.5, 0.33, 0.83, 0.66, 0.16],
     build(kit) {
@@ -96,7 +96,7 @@ const DESIGNS = {
       const gun = kit((k) => { // about its trunnion, the muzzle at -Z
         const L = BARREL, step = (z, r, p) => [z, r, r, p];
         k.drum([0, 0], [step(3.0, 0.01, 'dark'), step(3.0, 0.95, 'dark'), step(1.4, 1.05, 'body'), step(-1.6, 1.0, 'dark'), step(-1.6, 0.84, 'body'), step(-L * 0.42, 0.74, 'accent'), step(-L * 0.45, 0.74, 'dark'), step(-L * 0.45, 0.6, 'metal'), step(-L * 0.86, 0.5, 'dark'), step(-L * 0.86, 0.78, 'dark'), step(-L * 0.89, 0.8, 'body'), step(-L * 0.93, 0.8, 'soot'), step(-L * 0.93, 0.52, 'soot'), step(-L * 0.945, 0.52, 'dark'), step(-L * 0.945, 0.8, 'body'), step(-L * 0.985, 0.76, 'dark'), step(-L, 0.7, 'dark'), step(-L, 0.38, 'soot'), step(-L * 0.9, 0.36, 'soot'), step(-L * 0.9, 0.01, 'soot')].reverse().map((r, i, all) => [r[0], r[1], r[2], (all[i + 1] ?? r)[3]]), { both: false, seg: 24 });
-        for (const x of [0.62]) { k.rod([x, 0.95, 1.6], [x, 0.9, -L * 0.38], 0.2, { seg: 10, paint: 'dark', both: true }); k.rod([x, 0.9, -L * 0.36], [x * 0.6, 0.62, -L * 0.6], 0.1, { seg: 8, paint: 'metal', both: true }); }
+        k.rod([0.62, 0.95, 1.6], [0.62, 0.9, -L * 0.38], 0.2, { seg: 10, paint: 'dark', both: true }); k.rod([0.62, 0.9, -L * 0.36], [0.62 * 0.6, 0.62, -L * 0.6], 0.1, { seg: 8, paint: 'metal', both: true });
         for (let i = 0; i < 6; i++) { const z = -2.2 - i * 0.66; k.box([0.24, 0.3, 0.3], [0, 0.92 - i * 0.012, z], { paint: 'dark', both: false }); k.box([0.1, 0.06, 0.2], [0, 1.09 - i * 0.012, z], { paint: 'fire', cut: 0, both: false }); } // the charge, lit bank by bank
         X_ROD(k, -1.3, 1.3, 0, 0, 0.5, { paint: 'metal' });
       });
@@ -118,11 +118,10 @@ const DESIGNS = {
       m.heart.position.set(0, 0.2 + 0.5 * open, 3.9); m.heart.visible = open > 0.02;
       m.doors.forEach((d, i) => { const s = i ? 1 : -1; d.position.set(s * 0.95 * open, 0.15 - 0.1 * open, 4.2); d.rotation.set(0, 0, -s * 0.95 * open); });
     },
-    muzzle: BARREL,
   },
   /** A: a keep that walks. Five thick legs round a stepped tower; no front, so it never has to turn. */
   keep: {
-    label: 'A', stand: 6.1, a: 4.3, b: 6.2, w: 1.55, toes: 4, reach: 2.3,
+    stand: 6.1, a: 4.3, b: 6.2, w: 1.55, toes: 4, reach: 2.3,
     hips: Array.from({ length: 5 }, (_, i) => { const a = (i / 5) * Math.PI * 2 + 0.3; return [Math.sin(a) * 3.3, 0, -Math.cos(a) * 3.3]; }),
     feet: Array.from({ length: 5 }, (_, i) => { const a = (i / 5) * Math.PI * 2 + 0.3; return [Math.sin(a) * 7.4, -Math.cos(a) * 7.4]; }),
     order: [0, 0.4, 0.8, 0.2, 0.6],
@@ -152,7 +151,7 @@ const DESIGNS = {
   },
   /** B: a gantry on two pairs of legs, its gun slung under the beam on a carriage that runs from end to end. */
   gantry: {
-    label: 'B', stand: 11.6, a: 5.0, b: 10.2, w: 1.15, toes: 4, reach: 1.9,
+    stand: 11.6, a: 5.0, b: 10.2, w: 1.15, toes: 4, reach: 1.9,
     hips: [[6.4, -0.4, -1.0], [6.4, -0.4, 1.0]].flatMap(([x, y, z]) => [[x, y, z], [-x, y, z]]),
     feet: [[8.4, -5.0], [8.4, 5.0]].flatMap(([x, z]) => [[x, z], [-x, z]]),
     order: [0, 0.5, 0.5, 0],
@@ -170,7 +169,7 @@ const DESIGNS = {
         k.box([1.9, 0.5, 1.9], [0, -0.1, 0], { paint: 'dark', both: false });
         k.drum([0, 0], [[-1.0, 0.7, 0.7, 'dark'], [-0.3, 0.8, 0.8, 'dark']], { both: false, seg: 16, stand: [0, 0] });
         k.hull([[-1.9, 0.6, 0.4, 0.5, 0, -1.7], [-0.9, 1.0, 0.75, 0.8, 0, -1.7], [1.5, 1.0, 0.75, 0.8, 0, -1.7], [2.3, 0.6, 0.5, 0.5, 0, -1.7]], { section: 'block', paint: (z) => (z > 1.4 ? 'dark' : 'body') });
-        for (const x of [0.4]) { k.rod([x, -1.75, -1.4], [x, -1.75, -4.4], 0.26, { seg: 14, paint: 'dark', both: true }); k.rod([x, -1.75, -4.4], [x, -1.75, -7.2], 0.17, { seg: 12, paint: 'metal', both: true }); k.rod([x, -1.75, -6.9], [x, -1.75, -7.6], 0.26, { seg: 12, paint: 'dark', both: true }); }
+        k.rod([0.4, -1.75, -1.4], [0.4, -1.75, -4.4], 0.26, { seg: 14, paint: 'dark', both: true }); k.rod([0.4, -1.75, -4.4], [0.4, -1.75, -7.2], 0.17, { seg: 12, paint: 'metal', both: true }); k.rod([0.4, -1.75, -6.9], [0.4, -1.75, -7.6], 0.26, { seg: 12, paint: 'dark', both: true });
         k.box([0.1, 0.12, 0.6], [1.03, -1.5, 0.2], { paint: 'lamp', cut: 0 });
       });
       const doors = [-1, 1].map(() => kit((k) => k.hull([[-0.9, 0.7, 0.16, 0.1], [-0.6, 1.0, 0.22, 0.1], [0.6, 1.0, 0.22, 0.1], [0.9, 0.7, 0.16, 0.1]], { section: 'block', paint: 'accent' })));
@@ -218,7 +217,7 @@ export function walker(id, terrain, { side = 'hegemony', fine = true } = {}) {
   const STRIDE = 4.4, SOLE = 0.66 * D.w, raw = (x, z) => terrain.surfaceAt(x * UNIT, z * UNIT) / UNIT;
   /** Where a foot meant for (x, z) stands: over a crack, on its lip. */
   const ground = (x, z) => { let h = raw(x, z); if (terrain.plan.biome !== 'ice') return h; for (let i = 0; i < 6; i++) h = Math.max(h, Math.min(h + 9, raw(x + Math.cos(i) * 1.1, z + Math.sin(i) * 1.1))); return h; };
-  const out = { group, body, parts: m, legs, material: paint, knees: [] };
+  const out = { group, body, parts: m, legs, knees: [] };
   out.pose = ({ at, yaw = 0, walked = 0, settle = 0, kneel = 0, broken = [], lean = 0, glow = 1, still = false, ...rest }) => {
     const fallen = (i) => (Array.isArray(broken) ? Number(broken.includes(i)) : broken[i] ?? 0);
     const fwd = v3(-Math.sin(yaw), 0, -Math.cos(yaw)), right = v3(Math.cos(yaw), 0, -Math.sin(yaw)), here = v3(at[0] / UNIT, 0, at[1] / UNIT);

@@ -97,9 +97,9 @@ export function airfield({ side = 'hegemony' } = {}) {
     k.box([4.0, 4.0, 17], [0, -1.75, 1.0], { paint: 'dark', both: false, cut: 0.12 });
     k.box([3.6, 0.06, 16.6], [0, 0.27, 1.0], { paint: 'body', both: false, cut: 0 });
     k.hull([[-12.2, 1.5, 0.12, 0.2, 0, 1.75], [-10.4, 1.6, 0.12, 0.3, 0, 0.95], [-8.8, 1.7, 0.12, 0.4, 0, 0.42], [-7.2, 1.8, 0.1, 0.4, 0, 0.22]], { section: 'block', paint: (z, s) => (s < 1.2 ? 'body' : 'dark') });
-    for (const z of [-11.6, -10.2, -8.8]) for (const x of [1.1]) k.rod([x, z < -11 ? 1.4 : z < -10 ? 0.7 : 0.2, z], [x, -3.4, z + 0.4], 0.14, { seg: 8, paint: 'metal', both: true });
+    for (const z of [-11.6, -10.2, -8.8]) k.rod([1.1, z < -11 ? 1.4 : z < -10 ? 0.7 : 0.2, z], [1.1, -3.4, z + 0.4], 0.14, { seg: 8, paint: 'metal', both: true });
     for (let i = 0; i < 9; i++) k.box([0.14, 0.03, 1.0], [0, 0.31, -5.5 + i * 1.75], { paint: 'patch', cut: 0, both: false });
-    for (const x of [0.62]) k.box([0.08, 0.06, 14], [x, 0.32, 0.6], { paint: 'metal', cut: 0 });
+    k.box([0.08, 0.06, 14], [0.62, 0.32, 0.6], { paint: 'metal', cut: 0 });
     for (let i = 0; i < 13; i++) k.box([0.12, 0.12, 0.12], [1.72, 0.36, -7 + i * 1.32], { paint: 'lamp', cut: 0 });
     for (const z of [8.2, 8.5, 8.8]) k.box([3.0, 0.03, 0.12], [0, 0.31, z], { paint: 'accent', cut: 0, both: false });
     // The apron and the shed: a long vaulted roof, three mouths to the strip, lit within.
@@ -115,7 +115,7 @@ export function airfield({ side = 'hegemony' } = {}) {
       k.box([2.1, 0.12, 0.08], [0, 1.28, -2.02], { paint: 'lamp', both: false, cut: 0 });
       k.box([2.0, 0.5, 0.05], [0, 0.4, -2.0], { paint: 'fire', both: false, cut: 0 });
       k.box([2.7, 0.24, 0.5], [0, 1.6, -2.0], { paint: 'accent', both: false });
-      for (const s of [1]) k.box([0.24, 1.5, 0.5], [s * 1.3, 0.75, -2.0], { paint: 'dark' });
+      k.box([0.24, 1.5, 0.5], [1.3, 0.75, -2.0], { paint: 'dark' });
     }, paint);
     shed.position.set(-5.6, 0.2, z); shed.rotation.y = -Math.PI / 2;
     g.add(shed);
