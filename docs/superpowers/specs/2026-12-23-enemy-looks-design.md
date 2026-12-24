@@ -137,7 +137,7 @@ A cripple still calls, flees and rams as its role does. An ace and the rival pil
 
 **What it does to a fight.** Scripted hands, the same fights with and without the rule, the same seeds.
 
-| Fight | Hands | Time | Hull you lose | Pieces off a ship that has them |
+| Fight | Hands | Time | Hull you lose | Pieces off, a ship |
 |---|---|---|---|---|
 | A gunboat alone, 160 fights | average | 0% ±1 | -3% ±1 | 0.34 |
 | A gunboat alone, 160 fights | good | 0% ±0 | 0% ±0 | 0.86 |
@@ -150,7 +150,7 @@ A cripple still calls, flees and rams as its role does. An ace and the rival pil
 | Sector 12, whole, 60 sectors | average | 0% ±0 | -1% ±1 | 0.26 |
 | Sector 12, whole, 60 sectors | good | -1% ±0 | -2% ±2 | 0.52 |
 
-So on average it makes a fight neither easier nor harder, and a quarter to two thirds of these ships lose something before they die. The hands have only the starting gun, so half to nearly all of these sectors ran to the seven-minute cap: like with like, but not a player.
+So on average it makes a fight neither easier nor harder, and a gunboat or a frigate loses a third to nine tenths of a piece before it dies: about one in three at average hands, most gunboats at good ones. The hands have only the starting gun, so half to nearly all of these sectors ran to the seven-minute cap: like with like, but not a player.
 
 The player's curve model cannot see pieces, so when it is built these are measured again on the real build: `killtime`, damage taken per sector, the solo and squadron bands, and a fleet battle's length. No band is loosened. If one does not hold, the first dial is a piece's share of the hull: at 0.7 of the shares here a gunboat costs you 12% less hull.
 
