@@ -892,6 +892,10 @@ export function createSim({
       taken: null,
       flying: null, // how whoever flies it flies: a rival's, a mate's or a bounty ace's (see wing.js createFlying)
       stolen: null, // a Reaver's stolen turret's kind of damage (see addEnemy and stepStrips); null: its side's (fireKind)
+      // What only some ships are given, later, each undefined till then: named here so that every ship has the same shape.
+      // The step reads the same few fields of a hundred ships of every kind, many times over, and an engine reads a field
+      // several times faster when they are all laid out alike.
+      wave: undefined, place: undefined, hidden: undefined, fusion: undefined, erratic: undefined, look: undefined, draws: undefined, parts: undefined, sockets: undefined, carrier: undefined, elite: undefined, berth: undefined, task: undefined, post: undefined, bomber: undefined, bought: undefined, lift: undefined, dock: undefined, kit: undefined, spec: undefined, wing: undefined, shipId: undefined, callsign: undefined, temper: undefined, beacon: undefined, attacker: undefined, attackedAt: undefined, mind: undefined, turn: undefined, job: undefined, called: undefined, built: undefined, gun: undefined, stayOut: undefined, mate: undefined, pilot: undefined, order: undefined, keeps: undefined, quarry: undefined, debris: undefined, phase: undefined,
     };
   }
 
