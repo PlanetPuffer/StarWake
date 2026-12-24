@@ -31,7 +31,7 @@ import { BREACH, EMBER, FIRE_LIGHT, firePoints } from './breach.js';
 import { FLAME, FLAME_WIDTH, easeFlame, flameLength, flameStretch } from './flames.js';
 import { flameGeometry, flameMaterial } from './ships.js';
 import { createShield, ripplePoint, shieldMaterial, OWN_SHARE } from './shield.js';
-import { shielded } from '../sim/capitalraid.js';
+import { shielded, works } from '../sim/capitalraid.js';
 import { BAY_FAR, DEAD, LAYER, bayMaterial, boxBatch, buildBays, buildLamps, buildWindows, createLife, lampList, lifeUniforms, scatter as hash, sectionLit, windowMaterial, LAMP } from './capitallife.js';
 import { craftLamps, layTraffic } from './capitaltraffic.js';
 import { MOUNT_HEAD, MOUNT_NORMAL, MOUNT_PAINT, MOUNT_POSITION, barrelCode, createBatteries, houseCode, poseSolid } from './batteries.js';
@@ -580,12 +580,12 @@ function flameMesh(plan) {
 
 /**
  * A capital mesh's flames at flame `length` (see flames.js), on a ship of `radius`; a mouth whose engine part (in
- * `engines`, in the plan's order; none: it carries no parts) is broken burns nothing.
+ * `engines`, in the plan's order; none: it carries no parts) is broken, or under repair, burns nothing.
  */
 export function setFlames(group, length, radius, engines = null) {
   const mesh = group.userData.flames, stretch = flameStretch(radius);
   mesh.userData.specs.forEach((e, i) => {
-    const on = engines?.[i]?.alive !== false, wide = on ? 2 * e.radius : 0;
+    const on = !engines?.[i] || works(engines[i]), wide = on ? 2 * e.radius : 0;
     _size.set(wide, wide, (wide / FLAME_WIDTH) * length * stretch);
     mesh.setMatrixAt(i, _m.compose(_p.set(e.pos[0], e.pos[1], e.pos[2] + LAYER), _unturned, _size));
   });

@@ -8,7 +8,7 @@
 // Pure but for the ship it is handed: the world steps it and collides with it.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS, forwardOf, rightOf, upOf } from './flight.js';
-import { CLUSTER_SLACK, clustersOf, nearHull, shipHit, toLocal } from './boss.js';
+import { CLUSTER_SLACK, clustersOf, shipHit, toLocal } from './boss.js';
 import { solidOut } from './solids.js';
 import { arriving } from './hyperspace.js';
 import { doorsHull } from './capitaldoors.js';
@@ -255,18 +255,20 @@ export function hullAvoidance(ship, cap, lookahead, margin, strength, out) {
   if (shipHit(cap, pos, _end, reach, 1) === null) return out; // nowhere near a solid: nothing to feel
   _dir.copy(vel).divideScalar(speed);
   const gaps = Math.min(AVOID_MOST - 1, Math.ceil((speed * lookahead) / reach));
+  const hull = cap.hull, { leaves, of } = clustersOf(hull), { solids, min, max } = hull;
   for (let k = 0; k <= gaps; k++) {
     const t = k / gaps;
     _at.copy(vel).multiplyScalar(t * lookahead).add(pos);
-    if (!nearHull(cap, _at, reach)) continue; // beyond its bounding box by a reach: no solid is within one
+    if (_at.distanceTo(cap.flight.position) >= hull.reach + reach) continue;
     toLocal(cap, _at, _local); // once a point, not once a solid
-    const { leaves, of } = clustersOf(cap.hull), solids = cap.hull.solids;
+    if (_local.x < min.x - reach || _local.x > max.x + reach || _local.y < min.y - reach || _local.y > max.y + reach || _local.z < min.z - reach || _local.z > max.z + reach) continue; // beyond its bounding box by a reach: no solid is within one
     let near = 0;
     for (let c = 0; c < leaves.length; c++) {
       _nearLeaf[c] = _local.distanceTo(leaves[c].center) < reach + leaves[c].radius + CLUSTER_SLACK; // within a reach of its cluster's sphere
       if (_nearLeaf[c]) near += leaves[c].solids.length;
     }
     work.solids += leaves.length + near;
+    if (near === 0) continue;
     for (let i = 0; i < solids.length; i++) { // in the hull's order, as the pushes add up
       const s = solids[i];
       if (!_nearLeaf[of[i]] || _local.distanceTo(s.center) >= reach + s.extent) continue; // beyond its bounding sphere by a reach

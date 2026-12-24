@@ -129,6 +129,9 @@ export const ESCORT_SPREAD = 40;
 /** A raid's capital warps in this far ahead of you as the sector opens, broadside, so you watch it come. */
 export const RAID_AHEAD = 750;
 
+/** Whether part `p` of a capital does its work: it stands, and no crew is still at it (see battlerepairs.js). */
+export const works = (p) => p.alive && !p.mending;
+
 /** The section of part `p` of a capital (an emitter's: the one it shields), or null: an engine's. */
 export const sectionOf = (p) => (p.role === EMITTER ? p.mount.shields : p.mount.section);
 
@@ -143,7 +146,7 @@ export function stepsOf(cap, s) {
     for (const p of cap.parts) {
       if (p.role !== role || sectionOf(p) !== s) continue;
       const key = p.mount.twin ?? p;
-      things.set(key, (things.get(key) ?? true) && !p.alive && !p.growing); // a sac that can yet grow back is not down
+      things.set(key, (things.get(key) ?? true) && !works(p) && !p.growing); // a sac that can yet grow back is not down
     }
     if (!things.size) continue;
     const down = [...things.values()].filter(Boolean).length;
@@ -173,8 +176,8 @@ export function settle(cap) {
   cap.shields.clear();
   cap.silent.clear();
   cap.plan.sections.forEach((_, s) => {
-    if (!cap.core && cap.parts.some((p) => p.alive && p.role === EMITTER && p.mount.shields === s)) cap.shields.add(s);
-    if (!cap.parts.some((p) => p.alive && p.role === NODE && p.mount.section === s)) cap.silent.add(s);
+    if (!cap.core && cap.parts.some((p) => works(p) && p.role === EMITTER && p.mount.shields === s)) cap.shields.add(s);
+    if (!cap.parts.some((p) => works(p) && p.role === NODE && p.mount.section === s)) cap.silent.add(s);
     if (jobOf(cap, s) === null) cap.fallen.add(s);
   });
   return Math.max(0, cap.fallen.size - was);
@@ -183,7 +186,7 @@ export function settle(cap) {
 /** The share of its engines standing (1 with none planned): its speed and its turn. */
 export function driveOf(cap) {
   const engines = cap.parts.filter((p) => p.role === ENGINE);
-  return engines.length ? engines.filter((p) => p.alive).length / engines.length : 1;
+  return engines.length ? engines.filter(works).length / engines.length : 1;
 }
 
 /** Whether part `p` of a capital is shielded: a turret, bay or node in a section whose ring's emitters still stand. */
@@ -200,9 +203,10 @@ export const silenced = (p) => p.role === TURRET && (p.mount.host.silent.has(p.m
 
 /**
  * Whether part `p` of a capital is open to you: neither shielded, behind a shut door nor dark. The one question aim
- * assist, locks, your wing and bombers ask of a part (see ai.js targetable); a closed one still stops a shot.
+ * assist, locks, your wing and bombers ask of a part (see ai.js targetable); a closed one still stops a shot. One under
+ * repair is open though its section is dark: it is there to be broken again.
  */
-export const open = (p) => !shielded(p) && !behindDoor(p) && !silenced(p) && !dark(p);
+export const open = (p) => !shielded(p) && !behindDoor(p) && (p.mending || (!silenced(p) && !dark(p)));
 
 /** Whether part `p` is one of the things its section's step in hand asks for. */
 export function counts(p) {

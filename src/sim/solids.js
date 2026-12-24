@@ -3,12 +3,12 @@
 // perhaps turned by `turn`; every point and segment here is in the host's frame. A cylinder is a ring with no hole.
 // Pure: no state but scratch vectors.
 import { Matrix4, Vector3 } from 'three';
+import { hypot2, hypot3 } from './hypot.js';
 
 const AXES = ['x', 'y', 'z'];
 const _p = new Vector3();
 const _a = new Vector3();
 const _b = new Vector3();
-const _c = new Vector3();
 const _m = new Matrix4();
 
 /**
@@ -30,7 +30,7 @@ export function makeSolid(spec) {
 }
 
 /** How far a solid's farthest point is from its centre. */
-export const solidExtent = (s) => (s.type === 'box' ? s.half.length() : Math.hypot(s.outer, s.half));
+export const solidExtent = (s) => (s.type === 'box' ? s.half.length() : hypot2(s.outer, s.half));
 
 /** Host point `p` in the solid's own frame, from its centre and unturned (into `out`). */
 function own(s, p, out) {
@@ -39,15 +39,17 @@ function own(s, p, out) {
 }
 
 /** How far host point `p` is outside the solid (negative inside). */
-export function solidGap(s, p) {
-  const o = own(s, p, _p);
+export const solidGap = (s, p) => ownGap(s, own(s, p, _p));
+
+/** solidGap of a point `o` already in the solid's own frame. */
+function ownGap(s, o) {
   if (s.type === 'box') {
     const qx = Math.abs(o.x) - s.half.x, qy = Math.abs(o.y) - s.half.y, qz = Math.abs(o.z) - s.half.z;
-    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0);
+    return hypot3(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0);
   }
   // A round solid's distances past its outer face (or its hole's: a cylinder has none) and its caps.
-  const rho = Math.hypot(o.x, o.y), r = s.inner > 0 ? Math.max(s.inner - rho, rho - s.outer) : rho - s.outer, z = Math.abs(o.z) - s.half;
-  return Math.hypot(Math.max(r, 0), Math.max(z, 0)) + Math.min(Math.max(r, z), 0);
+  const rho = hypot2(o.x, o.y), r = s.inner > 0 ? Math.max(s.inner - rho, rho - s.outer) : rho - s.outer, z = Math.abs(o.z) - s.half;
+  return hypot2(Math.max(r, 0), Math.max(z, 0)) + Math.min(Math.max(r, z), 0);
 }
 
 /**
@@ -56,8 +58,7 @@ export function solidGap(s, p) {
  * face, its inner one, pointing to its axis; a cylinder's axis is none).
  */
 export function solidOut(s, p, normal) {
-  const gap = solidGap(s, p);
-  const o = own(s, p, _a);
+  const o = own(s, p, _a), gap = ownGap(s, o);
   if (s.type === 'box') {
     const h = s.half;
     if (gap > 0) {
@@ -68,7 +69,7 @@ export function solidOut(s, p, normal) {
       normal.set(0, 0, 0)[axis] = o[axis] < 0 ? -1 : 1;
     }
   } else {
-    const rho = Math.hypot(o.x, o.y);
+    const rho = hypot2(o.x, o.y);
     const radial = rho > 1e-9 ? _b.set(o.x / rho, o.y / rho, 0) : _b.set(1, 0, 0);
     const out = rho - s.outer, inn = s.inner > 0 ? s.inner - rho : -Infinity, cap = Math.abs(o.z) - s.half;
     const zSign = o.z < 0 ? -1 : 1;
@@ -87,7 +88,10 @@ export function solidOut(s, p, normal) {
 /** Where (0–1) the host segment a → b first enters the solid grown by `pad`, or null. */
 export function solidEntry(s, a, b, pad) {
   const p = own(s, a, _a), q = own(s, b, _b);
-  if (s.type === 'box') return slabs(p, q, _c.copy(s.half).addScalar(pad).negate(), s.half.x + pad, s.half.y + pad, s.half.z + pad);
+  if (s.type === 'box') {
+    const hx = s.half.x + pad, hy = s.half.y + pad, hz = s.half.z + pad;
+    return slabs(p.x, p.y, p.z, q.x, q.y, q.z, -hx, -hy, -hz, hx, hy, hz);
+  }
   // Between its caps…
   let t0 = 0, t1 = 1;
   const dz = q.z - p.z, hz = s.half + pad;
@@ -125,16 +129,30 @@ export function solidEntry(s, a, b, pad) {
   return t0;
 }
 
-/** Where (0–1) the segment p → q first enters the box from `lo` to (hx, hy, hz), or null. */
-function slabs(p, q, lo, hx, hy, hz) {
+/** Where (0–1) the segment from (px, py, pz) to (qx, qy, qz) first enters the box from (lx, ly, lz) to (hx, hy, hz), or null. */
+function slabs(px, py, pz, qx, qy, qz, lx, ly, lz, hx, hy, hz) {
   let t0 = 0, t1 = 1;
-  for (const k of AXES) {
-    const hi = k === 'x' ? hx : k === 'y' ? hy : hz, d = q[k] - p[k];
-    if (Math.abs(d) < 1e-12) {
-      if (p[k] < lo[k] || p[k] > hi) return null;
-      continue;
-    }
-    const u = (lo[k] - p[k]) / d, v = (hi - p[k]) / d;
+  const dx = qx - px, dy = qy - py, dz = qz - pz;
+  if (Math.abs(dx) < 1e-12) {
+    if (px < lx || px > hx) return null;
+  } else {
+    const u = (lx - px) / dx, v = (hx - px) / dx;
+    t0 = Math.max(t0, Math.min(u, v));
+    t1 = Math.min(t1, Math.max(u, v));
+    if (t0 > t1) return null;
+  }
+  if (Math.abs(dy) < 1e-12) {
+    if (py < ly || py > hy) return null;
+  } else {
+    const u = (ly - py) / dy, v = (hy - py) / dy;
+    t0 = Math.max(t0, Math.min(u, v));
+    t1 = Math.min(t1, Math.max(u, v));
+    if (t0 > t1) return null;
+  }
+  if (Math.abs(dz) < 1e-12) {
+    if (pz < lz || pz > hz) return null;
+  } else {
+    const u = (lz - pz) / dz, v = (hz - pz) / dz;
     t0 = Math.max(t0, Math.min(u, v));
     t1 = Math.min(t1, Math.max(u, v));
     if (t0 > t1) return null;
@@ -169,6 +187,6 @@ export function solidSpread(s) {
 
 /** Whether the host segment a → b comes within `pad` of the box `min`–`max`. */
 export function boundsEntry(min, max, a, b, pad) {
-  return slabs(a, b, _c.copy(min).subScalar(pad), max.x + pad, max.y + pad, max.z + pad) !== null;
+  return slabs(a.x, a.y, a.z, b.x, b.y, b.z, min.x - pad, min.y - pad, min.z - pad, max.x + pad, max.y + pad, max.z + pad) !== null;
 }
 

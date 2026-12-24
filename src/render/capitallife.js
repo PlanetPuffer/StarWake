@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hullGap, nearHull } from '../sim/boss.js';
+import { works } from '../sim/capitalraid.js';
 import { solidGap } from '../sim/solids.js';
 import { STATION_RANGE, threatens } from '../sim/yourcapital.js';
 import { BROADSIDE_EVERY, CORE_WINDOW } from '../sim/capitalfight.js';
@@ -745,7 +746,7 @@ export function damaged(cap) {
   if (cap.hullBar && cap.hullBar.hp < DAMAGED_BAR * cap.hullBar.max) return true;
   if (!cap.parts?.length) return false;
   let down = 0;
-  for (const p of cap.parts) if (!p.alive) down++;
+  for (const p of cap.parts) if (!works(p)) down++;
   return down >= DAMAGED_PARTS * cap.parts.length;
 }
 
@@ -806,8 +807,8 @@ export function createLife(cap, uniforms, { atRest = false } = {}) {
       if (cap.parts && !atRest) {
         for (const p of cap.parts) {
           const bay = p.role === 'bay' ? p.mount?.bay : undefined;
-          if (bay !== undefined) uniforms.uBayOn.value[bay] = p.alive ? 1 : 0;
-          if (p.alive || !p.mount) continue;
+          if (bay !== undefined) uniforms.uBayOn.value[bay] = works(p) ? 1 : p.alive ? 0.25 + 0.3 * (Math.sin(clock * 9) * Math.sin(clock * 5.3) > 0) : 0; // under repair, its lights stutter
+          if (works(p) || !p.mount) continue;
           hurt[sectionAt(p.mount.offset.z, cap.hull.min.z, span)] = 1;
           any = true;
         }

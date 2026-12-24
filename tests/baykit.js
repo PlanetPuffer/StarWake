@@ -38,8 +38,8 @@ export function squadron({ side = 'compact', wing = 2, mates = 0, rank = 3, seed
 }
 
 /** A fleet battle flown past its opening, `mates` of your squadron with you, you invincible. */
-export function battle({ side = 'compact', mates = 0, rank = 3, number = 8, seed = 3, hires = [] } = {}) {
-  const sim = launched(battleSector({ side, rival: HELD[side], rank, number, seed, squadron: matesAt(side, 'regular', mates, 8), hires }));
+export function battle({ side = 'compact', mates = 0, rank = 3, number = 8, seed = 3, hires = [], repairs } = {}) {
+  const sim = launched(battleSector({ side, rival: HELD[side], rank, number, seed, squadron: matesAt(side, 'regular', mates, 8), hires, repairs }));
   sim.drainEvents();
   return sim;
 }

@@ -181,13 +181,82 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 1 the side-only ship rule, the Shepherd (Compact drone carrier) | merged #330 |
 | PR 2 the Shepherd's perks (Finish the job or Picket; Guard or Hunt; Wingman's mind or Pack tactics) | built in PR #351 |
 | PR 3 the Ironclad (Hegemony turret ship, its automatic broadside, its six perks) | merged #337, with energy batteries (the owner's word, 2026-12-23) |
-| The Bloom's side ship, the Grafter (it steals guns): `2026-12-23-bloom-ship-design.md`, two PRs | approved by the owner 2026-12-23; its first PR waits for the ship kit (`ship-looks`) |
+| The Bloom's side ship, the Grafter (it steals guns): `2026-12-23-bloom-ship-design.md`, two PRs | approved by the owner 2026-12-23; its first PR waits for the ship kit (#367) |
 
 ## Next
 
 The owner's approved queue, in order (2026-12-07; updated at the handovers of 2026-12-08 and 2026-12-11). Builds
 start from the top as slots free up (never two on the same files); record a new decision here in the same PR that
 changes the queue.
+
+### Handover, 2026-12-23 (night)
+
+The owner's standing instructions are those of the handover below: merge each PR once the coordinating session has checked
+it; a difficulty limit that cannot hold, a look or a design choice goes to the owner first. Also from this day: "it cant be
+too colorful"; few lit windows and a calm red on capitals; few words on screen, messages in the comms; no new buttons; plain
+radio lines more than jokes; "Keep them deadly".
+
+**Decided by the owner on 2026-12-23**
+
+| What | The owner's word | Where |
+|---|---|---|
+| The ships you fly, redrawn, with moving parts, the fitted weapons shown and damage on the hull | "I like the ships too, just the interceptor looks a bit mediocre now": seven approved; the Interceptor is A, the blade ("I like A"); every weapon mount too ("Yes I like the weapons now") | #367 |
+| The Switchblade, a ship that folds, for every side | "The switch blade itself looks good. Tho the weapons on it looks glued on": the body approved, then the redrawn mounts | #373 |
+| The common enemy fighters, redrawn | "I like the common enemy fighters." Then the odd ones, then bosses and older creatures; pieces can be shot off them | `enemy-looks-design` |
+| The flight HUD | "let's try Option C. Keep the other design screenshots on the design doc, in case we revisit it": the one deck; the frame counter hidden unless debugging | #369 |
+| The hyperspace trap | "I like the hyperspace trap design! Looks good." About one a run; you may leave with its fighters alive | #366 |
+| Space events | "I don't like needing to hide for any aspect … make it damage less overall and make it an area of the sector … so user can avoid … shouldn't it be in the chat/comms?" | #370 |
+| The Hive-ark | C, the three prows; "no flickers" as it dies | #371 |
+| The Grafter | As designed; the Starwake has four secondary slots | #360 |
+| The story and the Starwake | "I do like it"; its shape, the heavy: "It looks so good" | #358 |
+| The capital ship tab | Layout A, 60,000 credits, the second improvements after a war won, a broken part after a run that ends beside your ship, the old ship at ordinary strength | its spec |
+| Sound and music | "yes I like the music"; PR 1: "New sound good to go in". The owner listens before each PR merges | `2026-12-23-sound-design.md` |
+| Repairs in a fleet battle, though the average scripted pilot wins 71% with three where 42 to 62% was asked | "Fleet battle repairs keep as they are" | #372 |
+| Design pictures | Kept in one folder outside the repository and brought up to date whenever a design changes | |
+| A fleet battle ending 0.16 to 0.165 past even, once in a set, where 0.15 is the limit | "Sure that's fine" | #363 |
+
+**Passed on**: the Quiet (never offer it again), a slow-motion last kill, trophies, controller support, weapon combinations.
+The Lodestone, the Scythe and the Longbow (new ships) were offered and not taken up.
+
+**Being built or finished**
+
+| Branch | What | State |
+|---|---|---|
+| `jump-trap` | The hyperspace trap | building |
+| `ark-look-build` | The Hive-ark's new look | building |
+| `lighter-battles` | Four savings in the sim's step for big battles, the same fights to the last shot; then a second PR that skips drawing what is out of view | PR 1 (#378) checked, merging |
+| `hud-deck` | The flight HUD's step 1, the deck (#369) | building |
+| `ship-kit` | The ship kit and the weapon models (#367, steps 1 and 2) | building |
+| `enemy-looks-design` (#375) | Every enemy redrawn, and the rule for pieces shot off | design done, waits for the owner |
+| `space-events-spec` (#370) | Space events as areas you can see and avoid | redone, waits for the owner |
+
+**To build next**, three to five at once, never two on the same files: the HUD's steps 2 and 3; the ship kit, the weapon models and the
+eight ships (#367's six steps); then on the kit the Grafter's two PRs, the Switchblade and the enemy ships; the capital tab's
+four PRs, after fleet war build 5; sound PRs 2 to 6; the story's nine PRs, once its questions are answered; the square glow
+round big blasts (`docs/backlog.md`).
+
+**Waiting for the owner** (the coordinating session's pick first)
+
+- *The dead ship*, a drifting wreck you may search (`2026-12-23-dead-ship-design.md`): yes; one consumable, in one ordinary sector
+  of six, and it needs a new way for enemies to steer first.
+- *Does the swallow or the fork replace another ship?* The owner: "I feel like we can use the fork or swallow as a replacement." The swallow
+  for the Wayfarer (the pick); being drawn in its colours to compare.
+- *The Switchblade*: boost folds it and the brake opens it; the Prism unlocks it, 2,800 credits; wingmen and rivals do not fly it
+  at first.
+- *The odd enemies, the bosses and the creatures, redrawn*: liked or not.
+- *Space events (#370)*: the flare (2.5% of full shield and hull a second inside it) and the comet (free boost in its trail) as drawn, and the ice
+  storm dropped (yes to each).
+- *The story*: beacons and a living hull in place of lamps (yes); strength 2.3 where 1.81 is the most of any ship today (yes); the
+  last chapter at rank 10, about 32 runs (yes); story runs move the war in full (yes); the Bloom's Wake renamed Raise (yes).
+- *Your own capital's shells* hurt you in their lanes (as now).
+
+**Merged since the lists below**: #359 (the brood shop), #363 (fleet war build 6: lanes that light before a broadside, wrecks that
+burn and stay), #364 (the smooth jump), #365 (mines that hunt), #368 (sound PR 1, the mix), #372 (fleet war build 5, repairs in a battle: the fleet war is complete), and the designs #360, #366, #367 and #371.
+
+**To watch**: on main after #363 and #365 the average scripted pilot wins 64% of fleet battles with nothing bought (42 to 62% was asked) and
+76% with three repairs. The owner has been told. If battles feel easy in play, tune the battle, not the repairs.
+
+**Not checked by anyone**: nothing merged on 2026-12-23 has been flown by hand or heard; Safari and Firefox; a real 2K or 120 Hz screen.
 
 ### Handover, 2026-12-21 (night), brought up to date 2026-12-22 (evening)
 
@@ -215,27 +284,6 @@ live more often), #310 (the radio's PR 5, help, trust and the warning), #311 (fl
 buttons, piled up since #276), #316 (the radio's PR 6, one on one and quarter), and the specs #245, #249
 to #254, #256, #259, #261, #263.
 
-**Building now** (2026-12-23, evening):
-
-| Build | What |
-|---|---|
-| `war-spectacle` (#363) | Fleet war build 6: broadside lanes and burning wrecks: built, a PR to merge |
-| `battle-repairs` | Fleet war build 5: paying for repairs in a battle |
-| `hunting-mines` | Mines wake and chase, yours and everyone's. *(Owner: "agreed on the mines. Much better. Ensure the bosses or anything that uses the mines get the same upgrade")* |
-| `smooth-jump` | A smooth jump from one sector to the next *(Owner: "the transition doesn't feel very smooth")* |
-| Sound and music, PR 1 of 6 (the mix) | Built in PR #368; the owner listened: "New sound good to go in". Spec `2026-12-23-sound-design.md`. *(Owner, having listened: "yes I like the music")*; built with the picks (a style for each side's bosses, the march, take A of the rest, two sliders), and the owner listens before each PR merges |
-
-**Approved, to build next**: the capital ship tab, spec `2026-12-23-capital-tab-design.md`, four PRs, the first after fleet war builds 5 and 6.
-*(Owner: layout A, 60,000 credits, the second improvements after a war won, a run that ends beside your ship breaks a part, your old ship
-fights at ordinary strength)*
-
-| Waiting for the owner | What | The coordinating session's pick |
-|---|---|---|
-| The Bloom's ship, the Grafter (#360) | Spec, two PRs: it steals guns | build as designed |
-| The story and the Starwake (#358) | The story and shape E, the heavy, are chosen; its places and machines are being made plainly of space (beacons, not lamps). Open: its strength, the last chapter at rank 10, the Bloom's Wake renamed Raise | yes to each |
-
-**Passed on**: the Quiet, an unseen threat that silences the radio *(Owner: "Pass this idea. Disliked.")*. Do not offer it again.
-
 **Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
 #334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil), #340 (living capitals PR 2, guns that turn: all
 its PRs are built), #341 (the Ricochet gun), #342 (the Beam carbine; the step with mates is now 1.079 of its 1.08: a change to the
@@ -243,7 +291,7 @@ Compact's guns measures it first), #344 (the Brood PRs 2 and 3: the Brood is com
 #337 (the Ironclad), #335 (the scatter gun), #329 (the penetration missile), #324 (fleet war build 4, the enemy squadron) and
 #345 (hangar command PR 2, sending ships), #347 (Hive-ark PR 2, the Bloom pilot's own capital, landing in its maw), #348 (fed
 creatures hit harder), #349 (the finishers in the fleet battle), #351 (the Shepherd's perks), #346 (Bloom incursions), #354 (a
-Bloom pilot defends their own ground) and #355 (hangar command PR 3, named pilots for hire and the rescue shuttle; it also
+Bloom pilot defends their own ground), #359 (Regrow in the Hive-ark's maw), #363 (fleet war build 6, broadside lanes and wrecks) and #355 (hangar command PR 3, named pilots for hire and the rescue shuttle; it also
 cures an elite bought mid-wave, 1.52 of attrition's 1.5 since #345).
 
 **Decided on 2026-12-23** (the owner: "Yes merge all. Do public so you have automatic testing (we can also make it private
@@ -252,7 +300,7 @@ commit, a PR or a doc; the Ironclad keeps energy batteries; the scatter gun, the
 stand as built, over the limits their PRs name (the figures are in "Open with the owner" below).
 
 **Mines hunt** (the owner, 2026-12-23: "the mine laying … is rather weak. Also I rarely hit a mine", then "yes agreed on the
-mines. Much better. Ensure the bosses or anything that uses the mines get the same upgrade"): built on `hunting-mines`. One
+mines. Much better. Ensure the bosses or anything that uses the mines get the same upgrade"): built in PR #365. One
 rule for every mine (`src/sim/minehunt.js`): asleep until a foe comes near, then after it for a few seconds. Yours hit
 three times as often for less damage each; a minelayer's landed under 1% of their damage and land 15%, about what the
 difficulty model had always assumed; a courier drops one every 8 s, not 2.5. No limit moved.
@@ -276,18 +324,16 @@ ships keep few lit windows and a calm red; two of every three radio lines heard 
 5. *(Rival flights are built, PRs 1 to 3; the squadron duel, #299.)*
 6. Living capitals: PRs 1, 3 and 4 are built (#282, #283, #306, #322; the Bastion's doors, design §5.4, built in PR #326). PR 2, guns that turn,
    is built in PR #340. *(Engine flames are built, #274.)*
-7. Fleet war builds 1 to 4 (all built, #297, #302, #311 and #324; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
-   let me know the results"; build 4 is built, #324, its win rates below), and build 6, the spectacle (`war-spectacle`); build 5 is left; **then the owner plays**.
+7. Fleet war builds 1 to 6 (all built, #297, #302, #311, #324, #372 and #363; the player's guns at half; the owner, 2026-12-21: "I do want the tougher enemy you describe,
+   let me know the results"; build 4 is built, #324, its win rates below); **then the owner plays**.
 8. Hangar command *(complete: PRs 1 to 3, #318, #345 and PR #355)*; the radio's PR 6 (built, #316: the radio is complete); the rest of the boss
    presence order.
 9. Then the older queue: the penetration missile, scatter gun and Nightjar; the main batteries firing the broadsides
    (living capitals PR 2 waits on it); honest targeting (built in PR #295, before fleet war build 1); new primaries; Bloom work;
    side ships (the Shepherd is built, #330).
 
-**Left: 1 PR** (counted 2026-12-23, with #359 in and `war-spectacle` to land): fleet war build 5.
-After that the approved
-backlog is empty: new work needs a spec first. Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the
-four rosters together: 75 to 76%); the maelstrom, near unwinnable for a pilot who dodges half its fire.
+Not specced: tougher rookies in a duel (a good pilot wins 96% against them, the limit's 80 holding only over the four rosters
+together: 75 to 76%). The maelstrom stays near unwinnable for a pilot who dodges half its fire (the owner, 2026-12-23: "ok to be hard").
 
 Most of these edit `world.js`: at most two of them at a time, the rest render or UI builds.
 
@@ -313,7 +359,7 @@ may still change it). The 0.8 step-cost limit stays, and holds with the `step-co
   unchanged. Maxed, in sector 12, it takes less than that floor lets it: 0.847 of the floor for the Compact, 0.902 for the
   Hegemony (the cloak module it replaces: 0.797 and 0.849, which the model had never counted). The dark alone could not
   mend it: the Compact's is at 0.984 with no dark at all. Fire rate 1.15 to 0.97 would have held every band for both.
-- *The brood shop (`2026-12-23-brood-shop-design.md`)*: decided, "Sure sell only regrow", and built in PR #359, not merged: the maw sells
+- *The brood shop (`2026-12-23-brood-shop-design.md`)*: decided, "Sure sell only regrow", and built in PR #359: the maw sells
   Regrow, 300 base; the skimmers and the elder are dropped. Found while measuring it: with the Hegemony attacking your home, one
   creature of a small brood lost early and not bought back already takes attrition to 110% of its ceiling in the model (a refill
   lowers it). Accept it, as a fall is meant to hurt (the pick), or size those waves for a brood that loses one.
