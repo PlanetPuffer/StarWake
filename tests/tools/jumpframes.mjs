@@ -9,6 +9,7 @@
 //   --launch             the launch from the dock instead, once a page, --jumps times
 //   --card raid          only jumps by a card whose words hold this (raid, battle, nebula, planet…): the sector flown from goes up until one comes
 //   --ground             from a planet's ground, a biome further each jump, instead of from space
+//   --trap               jumps a Snare takes (see src/sim/snare.js): the card into the trap, then out through its gate
 //
 // A frame's length is the gap between two animation frames as the browser gave them. Headless Chrome runs at 60 a second,
 // so a frame on time reads 16.7 and one that missed reads 33 or more; `busy` is what the page's own code took of it. One
@@ -17,9 +18,10 @@ import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { builtPage, openGame, openPage, toDock } from './gamepage.mjs';
+import { snareAhead, throughGate } from './snarepage.mjs';
 
 function options(argv) {
-  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, card: '', ground: false };
+  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, card: '', ground: false, trap: false };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--jumps') o.jumps = Number(value());
@@ -31,6 +33,7 @@ function options(argv) {
     else if (flag === '--late') o.late = Number(value());
     else if (flag === '--launch') o.launch = true;
     else if (flag === '--ground') o.ground = true;
+    else if (flag === '--trap') o.trap = true;
     else if (flag === '--card') o.card = value().toLowerCase();
     else throw new Error(`unknown option ${flag}`);
   }
@@ -80,6 +83,23 @@ try {
     }
     const tab = await openGame(browser, resolve(file), page);
     if (quality === 'low') await tab.evaluate(() => starwake.gfx.setQuality('low'));
+    if (o.trap) {
+      for (let j = 0; j < o.jumps; j++) {
+        await tab.evaluate(() => starwake.loop.setPaused(false));
+        const { sector, key } = await snareAhead(tab);
+        await taken(tab);
+        const card = await tab.evaluate(() => performance.now());
+        await tab.keyboard.press(key);
+        await tab.waitForTimeout(4000);
+        report(`${j ? '' : 'FIRST '}${sector} into the trap`, lengths(await taken(tab), card).filter((f) => f.at + f.ms > 0), o.late);
+        await throughGate(tab);
+        await tab.waitForTimeout(4000);
+        const log = await taken(tab), first = log.findIndex((f) => f[3] === 'jump');
+        report(`   out through its gate`, lengths(log.slice(first), log[first][0]), o.late);
+      }
+      await tab.context().close();
+      continue;
+    }
     let from = o.from;
     for (let j = 0; j < o.jumps; j++) {
       // The sector flown from is a fresh one, so what has been compiled is what a run's own jumps would have left.

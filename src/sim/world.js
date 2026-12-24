@@ -17,6 +17,8 @@ import { markHull, playerLook } from '../gen/playerlook.js';
 import { DRONE_RADIUS } from '../gen/droneplan.js';
 import { addSideCounts, isEncounter } from './encounters.js';
 import { bossParts, hostsParts, mountOn, trailLength } from './bossparts.js';
+import { CLAW_HULL, clearField, createSnare, lighten, snapClaw, survivorsOf, tearPoint } from './snare.js';
+import { SNARE_MOUNTS } from '../gen/snareplan.js';
 import { BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from './bosspay.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
@@ -719,10 +721,13 @@ export function createSim({
 }) {
   if (sector && bare) throw new Error('a bare sim has no sector');
   const curve = sector ? sector.curve ?? sector.number : 0; // the sector's place on the difficulty curve (see run.js curveOf)
-  const plan = planSector(seed, environment, {
+  // A jump trap (stage 'trap', see snare.js): the sector's own first wave, rushing you, round the Snare in a bare field.
+  const trapped = sector?.stage === 'trap';
+  const planned0 = planSector(seed, environment, {
     descent: sector?.planet === true, sector: sector?.number ?? 0, salvage: sector?.twist === 'salvage', arena: sector?.arena,
     alien: alienWorld(sector?.territory ?? null, ship.side),
   });
+  const plan = trapped ? clearField(planned0) : planned0;
   const stage = sector?.stage ?? null; // the leg of a planet sector, or null
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
   // ground as it is (round the start at the centre); then the ground with their pads levelled.
@@ -756,7 +761,7 @@ export function createSim({
   const terrain = ruins ? createTerrain(surfacePlan, [...pads, ...ruins.pads]) : levelled;
   // A twist plays out in space, never in a fleet battle nor an objective sector (whose card never has one, see
   // objectives.js: a debug key may hand it one); the surface keeps its own rules.
-  const twist = terrain || sector?.battle || isObjective(sector?.mix) ? null : sector?.twist ?? null;
+  const twist = terrain || trapped || sector?.battle || isObjective(sector?.mix) ? null : sector?.twist ?? null;
   const rng = createRng(seed).fork('sim');
   const hazardRng = createRng(seed).fork('hazard steps'); // its own stream, so a hazard leaves the rest of the sim alone
   let events = [];
@@ -975,15 +980,21 @@ export function createSim({
   // The sector's waves as mix `of` has them with `mates` flying: its own, and a wing grown by your orders (see bayorders.js).
   const planFor = (of, mates = flying) => planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
     finale,
-    spaceWaves, twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
+    spaceWaves, twist: trapped ? sector.twist : twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
     territory, mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
     reaverRng: createRng(seed).fork('reaver'), veterans: waveWorth(mates), you: ship.side,
     weight: broodShare,
   });
   const planned = sector && stage !== 'orbit' && !raidDesign && !battleRival && !escort && !defend && !interception ? planFor(mix) : [];
   // A flight of the rival roster, drawn in space on its own stream (see seating.js); none on a surface. `sim.flight`.
-  const flown = sector?.pilots && !terrain && !dueling ? drawFlight(createRng(seed).fork('flight'), sector.number, planned, sector.pilots) : null;
-  const waves = dueling ? [halfWave(planned[0])] : flown?.waves ?? planned;
+  // After a jump trap the sector opens at its second wave (`firstWave`), the first met in the trap: no flight joins that
+  // one, in either, and the fighters you left alive join the second.
+  const firstWave = sector?.snared ? 1 : 0;
+  const flown = sector?.pilots && !terrain && !dueling && !trapped ? drawFlight(createRng(seed).fork('flight'), sector.number, planned.slice(firstWave), sector.pilots) : null;
+  const flownWaves = flown && [...planned.slice(0, firstWave), ...flown.waves];
+  const whole = dueling ? [halfWave(planned[0])] : flownWaves ?? planned;
+  const waves = firstWave ? lighten(whole, firstWave) : [...whole];
+  if (firstWave && sector.carry?.survivors?.length) waves[firstWave] = [...sector.carry.survivors, ...waves[firstWave]];
   // The enemies that fly at once: more in a squadron sector (more again with your squadron's mates flying) or a border,
   // and a place for each rival of a flight (the rival flights design, §6); in a fleet battle both fleets' (see fleetjobs.js FLEET_OUT_MOST).
   let fieldMax = battleRival ? 2 * FLEET_OUT_MOST + (sector.pilots ? SQUADRON_MOST : 0) : MAX_ENEMIES + fieldRoom(territory, mix, flying.length) + (flown?.flight?.pilots.length ?? 0) + (dueling?.theirs.length ?? 0);
@@ -1013,6 +1024,7 @@ export function createSim({
   const distress = callable
     ? planDistress(createRng(seed).fork('distress'), curve, plan.environment, { planet: sector.planet === true })
     : null;
+  if (distress && distress.wave < firstWave) distress.wave = firstWave;
   let salvageTimer = SALVAGE_EVERY;
   let ambushSide = 1; // the side of the ship an ambush's next group comes from
   let raided = false; // a rogue raid has jumped in (see direct)
@@ -1153,6 +1165,8 @@ export function createSim({
     capitals: [],       // the capital ships in the sector (see capital.js): not enemies; only a fleet battle's fight hurts one (see capitalfight.js)
     capitalWrecks: [],  // the sections of a capital broken up (see capitalbreak.js), solid as its hull while they last
     finisher: null,     // a capital's finisher once open, a raid's or a fleet battle's (see finisher.js)
+    snare: null,        // a jump trap's Snare (see snare.js), with its joints `parts` and its claws `broken`, or null
+    firstWave,          // the wave the sector opens at: 1 after a jump trap, else 0
     solidHulls: [],     // what ships are pushed out of, shots stop on and NPCs steer round as hulls: the capitals arrived, the solid sections
     landings: 0,        // the times the player has landed on one in this sector (see landing.js), which its price climbs by
     leftAboard: {},     // `{ [ship id]: hull }`: the ships left aboard a capital in this sector, as they were left (see changeShip)
@@ -1176,6 +1190,10 @@ export function createSim({
     parley: NO_PARLEY(), // a rival's call to fight one on one (see parley.js)
     aid: NO_AID(),      // a mate's call for help, the one who has come for you and the one on your tail (see aid.js)
     rescue: 0,          // credits paid for a freighter saved in this leg (see distress.js)
+    /** A jump trap's fighters left alive, as wave groups for its sector (see snare.js survivorsOf). */
+    survivors() {
+      return survivorsOf(sim.enemies, queue);
+    },
     /** A bounty's ace is yet to come in this leg: its group still queued, or in a wave yet to start. */
     get aceDue() {
       const started = sim.phase === 'arrive' ? -1 : sim.waveIndex;
@@ -1613,6 +1631,7 @@ export function createSim({
         return;
       }
       if (sim.phase !== 'wave') return;
+      if (sim.snare) for (const part of sim.snare.parts) part.alive = false; // a jump trap ends with its claws
       queue.length = 0;
       raze((e) => e.wave === sim.waveIndex);
       compactEnemies();
@@ -1817,7 +1836,7 @@ export function createSim({
   else if (ground) placeGround(groundRng);
   if (terrain && !bare) placeHazards();
   if (terrain && !bare) placeProps();
-  placeHostile();
+  if (!trapped) placeHostile();
   if (stage === 'orbit') enterOrbit();
   else if (straightDown) openStraightDown();
   else if (twist === 'ambush' && sim.phase === 'arrive') startWave(0); // no quiet arrival: they are already here
@@ -1873,6 +1892,36 @@ export function createSim({
     _near.length = 0;
     obstacleGrid.query(p, CLEAR_RADIUS, _near);
     return Math.min(CLEAR_RADIUS, ..._near.filter((o) => o.alive).map((o) => o.pos.distanceTo(p) - o.radius));
+  }
+
+  /**
+   * A jump trap opens (see snare.js): the Snare ahead of you, a joint on each claw, and its sector's first wave on you at
+   * once from both sides. Its joints pay and drop nothing: the fighters are the pay, as the wave they are.
+   */
+  function standSnare() {
+    const snare = createSnare(nextId++, raiders);
+    sim.snare = snare;
+    for (const p of bossParts({ partMounts: SNARE_MOUNTS, radius: snare.radius }, capitalLookRng.int(0, 0xffffffff))) {
+      const part = addPart(snare, p.plan, mountOn(p.mount, snare.parts), { paid: true });
+      part.dmg.hull = part.dmg.hullMax = CLAW_HULL * sim.difficulty.hull;
+    }
+    sim.solidHulls.push(snare);
+    startWave(0);
+  }
+
+  /**
+   * The trap a step on: a claw whose joint is down lets go, and with the last the tear springs round as the warp gate,
+   * where it was, facing you. Whether it opened.
+   */
+  function holdSnare() {
+    const snare = sim.snare;
+    for (let i = 0; i < snare.parts.length; i++) if (!snare.parts[i].alive && !snare.broken[i]) snapClaw(snare, i);
+    if (snare.whole > 0) return false;
+    const pos = tearPoint(snare), normal = new Vector3(0, 0, -1).applyQuaternion(snare.flight.quaternion); // facing as the claws open
+    sim.gate = { pos, normal, radius: GATE_RADIUS, hole: false };
+    sim.phase = 'gate';
+    emit({ type: 'gateOpen', pos: pos.clone(), hole: false, snare: true });
+    return true;
   }
 
   /**
@@ -2723,6 +2772,9 @@ export function createSim({
 
   /** The phases with no fight left for a wing: the gate is open, or you are leaving a leg (on the way down to the surface, or climbing out of it). */
   const CALM = new Set(['gate', 'descend', 'leaving']);
+  const foe = (e) => e.alive && !e.friendly;
+  /** Whether the fight is over: a calm phase, unless a jump trap's gate is open with its fighters still on you. */
+  const calm = () => CALM.has(sim.phase) && !(sim.snare && sim.enemies.some(foe));
 
   /**
    * Each consumable: why a use now would change nothing (`refused`, a reason, or null when it would work), and its
@@ -2763,7 +2815,7 @@ export function createSim({
       use: ({ duration }) => (sim.scan = duration),
     },
     beacon: {
-      refused: () => (sim.wing.some((w) => w.alive && w.beacon) ? 'wing' : CALM.has(sim.phase) ? 'phase' : wingRoom() === 0 ? 'full' : null),
+      refused: () => (sim.wing.some((w) => w.alive && w.beacon) ? 'wing' : calm() ? 'phase' : wingRoom() === 0 ? 'full' : null),
       use({ duration }) {
         if (ship.side === 'bloom') sporeCall(duration); // a Bloom pilot's beacon is a spore call
         else beaconWing(duration);
@@ -2879,10 +2931,10 @@ export function createSim({
     if (a.id === 'tractorclamp') return clampRefusal(a, t, far, t !== null && (anchored(t) || tetherOf(t) !== null)); // a ship a Tether holds is held fast
     if (a.id === 'launchrider') return riderRefusal(a, t, far, t !== null && !rideable(t, sim, null));
     if (a.id === 'wakewreck') return wreckNear(a) ? null : 'none';
-    if (a.id === 'callshoal') return CALM.has(sim.phase) ? 'phase' : null;
+    if (a.id === 'callshoal') return calm() ? 'phase' : null;
     if (a.id === 'regrow') return regrowRefusal(player.dmg);
     if (!CALLS[a.id]) return null;
-    return CALM.has(sim.phase) ? 'phase' : wingRoom() === 0 ? 'wing' : null;
+    return calm() ? 'phase' : wingRoom() === 0 ? 'wing' : null;
   }
 
   /** How many more wingmen the wing has room for (see MAX_WING): a beacon's or a call's, as many as come. */
@@ -3770,6 +3822,7 @@ export function createSim({
     sim.solidHulls.length = 0;
     for (const cap of sim.capitals) if (!arriving(cap)) sim.solidHulls.push(cap);
     for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
+    if (sim.snare) sim.solidHulls.push(sim.snare);
   }
 
   /** A broadside's shell passing you (see broadside.js) hurts you and throws you off its lane. */
@@ -4217,6 +4270,7 @@ export function createSim({
     obstacleGrid.query(p, size + 20, _near);
     if (_near.some((a) => a.alive && a.pos.distanceTo(p) < a.radius + size + 20)) return false;
     if (sim.domes.some((d) => d.up && d.center.distanceTo(p) < d.radius + size + 20)) return false; // nor under a dome
+    if (sim.snare && hullGap(sim.snare, p) < size + 20) return false; // nor inside the Snare
     if (terrain) return !outsideArena(p, 100 + size) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT + size;
     if (p.length() > plan.arena - 100 - size) return false;
     return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50 + size);
@@ -9332,7 +9386,7 @@ export function createSim({
       flashCallers();
     }
     const ambush = index === 0 && twist === 'ambush';
-    if (ambush) sim.firstContact = false;
+    if (ambush || trapped) sim.firstContact = false;
     const last = index === waves.length - 1;
     emit({ type: 'waveStart', index, total: sim.waveTotal, ambush, elite: twist === 'elite' && last, finale: finale && last });
     waveSaid(queue);
@@ -9340,6 +9394,7 @@ export function createSim({
   }
 
   function clearWave() {
+    if (sim.snare) return; // the trap's one wave: its gate is the claws' to open
     emit({ type: 'waveClear', index: sim.waveIndex, total: sim.waveTotal });
     if (duel) {
       duel.formUp();
@@ -9472,7 +9527,7 @@ export function createSim({
     }
     if (sim.phase === 'arrive' || sim.phase === 'breather') {
       sim.phaseTimer -= sim.phase === 'breather' && sim.calls ? (dt * BREATHER) / RELAY_BREATHER : dt; // a relay hurries the breather
-      if (sim.phaseTimer <= 0) startWave(sim.phase === 'arrive' ? 0 : sim.waveIndex + 1);
+      if (sim.phaseTimer <= 0) startWave(sim.phase === 'arrive' ? firstWave : sim.waveIndex + 1);
       return;
     }
     if (sim.phase === 'boss') {
@@ -9487,10 +9542,11 @@ export function createSim({
       return;
     }
     if (sim.phase !== 'wave') return;
+    if (sim.snare && holdSnare()) return;
     sim.spawnTimer -= dt;
     const next = queue[0];
     if (next && sim.spawnTimer <= 0 && fieldMax - freeEnemies() >= roomFor(next.role, next.count) + (next.flight?.length ?? 0)) {
-      const ambush = sim.waveIndex === 0 && twist === 'ambush';
+      const ambush = sim.waveIndex === 0 && (twist === 'ambush' || trapped); // a trap's wave comes as an ambush does
       sim.spawnTimer = ambush ? AMBUSH_GAP : rng.range(...(sim.calls ? RELAY_GAP : GROUP_GAP));
       if (sim.calls) flashCallers();
       const perches = next.role === 'barbshell'; // it finds its own perch, and leaves first contact to the next group
@@ -10915,5 +10971,6 @@ export function createSim({
     onAir.step(); // the other side answers what this step brought
   }
 
+  if (trapped) standSnare(); // last: its fighters come as any wave does, with the whole sim standing
   return sim;
 }
