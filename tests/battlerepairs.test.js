@@ -21,7 +21,7 @@ function wreck(sim, match) {
   for (const p of cap.parts.filter(match)) {
     if (!p.alive) continue;
     cap.shields.clear();
-    for (const d of cap.doors) Object.assign(d, { swing: 1, inHull: false });
+    for (const d of cap.doors) Object.assign(d, { swing: 1, hold: 1, inHull: false });
     events.push(...bombed(sim, p));
     assert.equal(p.alive, false, `${p.role} is down`);
   }
@@ -293,7 +293,7 @@ test('the panel: one job with its time and price; under way, its seconds; three 
   mend(sim, 'shield 0');
   calm(sim, 0.5);
   assert.deepEqual([model().jobs.length, model().jobs[0].name, model().jobs[0].price, model().jobs[0].disabled], [1, 'Repairing fore shield', '30 s', true]);
-  assert.equal(battleBars(sim).ours.repair, 'REPAIR · FORE SHIELD · 30 S');
+  assert.equal(battleBars(sim).ours.repair, 'REPAIR · FORE SHIELD 30 S');
   assert.equal(battleBars(sim).theirs.repair, '');
   assert.equal(bayModel(...bankOf(squadron())).mend, null);
 });

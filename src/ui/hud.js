@@ -1220,7 +1220,7 @@ export function battleBars(sim, s = sim.battleStatus?.()) {
     const state = c.breaking ? 'BREAKING UP'
       : c.core !== null ? `CORE EXPOSED · ${Math.ceil(c.core)}s`
         : `${c.crippled ? 'CRIPPLED · ' : ''}${Math.max(c.hp > 0 ? 1 : 0, Math.round((100 * c.hp) / c.max))}%`;
-    return { name: `${(SIDES[c.side]?.short ?? c.side).toUpperCase()} ${CAPITAL_NAMES[c.design] ?? c.design.toUpperCase()}`, hull: c.hp / c.max, state, broadside: c.broadside, standing: c.standing, repair: c.repair ? `REPAIR · ${repairName(c.repair).toUpperCase()} · ${Math.ceil(c.repair.left)} S` : '' };
+    return { name: `${(SIDES[c.side]?.short ?? c.side).toUpperCase()} ${CAPITAL_NAMES[c.design] ?? c.design.toUpperCase()}`, hull: c.hp / c.max, state, broadside: c.broadside, standing: c.standing, repair: c.repair ? `REPAIR · ${repairName(c.repair).toUpperCase()} ${Math.ceil(c.repair.left)} S` : '' };
   };
   return { ours: bar(s.ours), theirs: bar(s.theirs) };
 }

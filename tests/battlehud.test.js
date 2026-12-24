@@ -21,8 +21,8 @@ test('both hull bars through the battle, yours and the rival\'s, each with its n
   fly(sim, CAPITAL_ARRIVAL + 0.5);
   const { ours, theirs } = capitalsOf(sim);
   assert.deepEqual(battleBars(sim), {
-    ours: { name: 'COMPACT MERIDIAN CARRIER', hull: 1, state: '100%', broadside: 1, standing: ours.parts.length },
-    theirs: { name: 'HEGEMONY BASTION', hull: 1, state: '100%', broadside: 1, standing: theirs.parts.length },
+    ours: { name: 'COMPACT MERIDIAN CARRIER', hull: 1, state: '100%', broadside: 1, standing: ours.parts.length, repair: '' },
+    theirs: { name: 'HEGEMONY BASTION', hull: 1, state: '100%', broadside: 1, standing: theirs.parts.length, repair: '' },
   });
   theirs.hullBar.hp = theirs.hullBar.max / 2;
   ours.hullBar.hp = 1;
