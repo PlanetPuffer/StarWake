@@ -33,7 +33,7 @@ function foam(w, l, opacity = 0.8, edge = false) {
  * The diving warship on the water at y 0, its nose at -Z, `up` 0 under it to 1 with its deck out: a long low hull,
  * two gunhouses, a sail, and the vents down its back that stand open while it breathes.
  */
-export function diver({ side = 'compact', up = 1, open = 1, aim = 0.5, pitch = 0 } = {}) {
+export function diver({ side = 'compact', up = 1, murk = false, open = 1, aim = 0.5, pitch = 0 } = {}) {
   const paint = machinePaint(side, { fill: 0.26, fire: 1.3 }), g = new THREE.Group(), ship = new THREE.Group();
   ship.add(made((k) => {
     const h = k.hull([[-11.5, 0.12, 0.3, 0.6, 0, 0.35], [-10, 0.75, 0.62, 0.9, 0, 0.2], [-7, 1.5, 0.95, 1.3], [-2, 1.95, 1.1, 1.5], [4, 1.95, 1.1, 1.5], [8.5, 1.25, 0.9, 1.2], [11.2, 0.4, 0.45, 0.6, 0, 0.05], [12, 0.1, 0.2, 0.2, 0, 0.05]], { section: 'belt', paint: (z, s) => (Math.abs(s) > 3.2 ? 'dark' : 'body'), cuts: [-8.6, -8.2] });
@@ -63,14 +63,22 @@ export function diver({ side = 'compact', up = 1, open = 1, aim = 0.5, pitch = 0
   for (const [z, y, r] of [[-5.6, 1.05, aim], [7.0, 1.0, aim + 0.3]]) { const t = made(gunhouse(1.05, 2, 2.1), paint); t.position.set(0, y, z); t.rotation.set(0, r, 0); ship.add(t); (g.userData.guns ??= []).push(t); }
   ship.position.y = -4.6 * (1 - up) + 0.35; ship.rotation.x = pitch;
   g.add(ship);
+  if (murk) { // seen through the water: no paint and no seams, one dark shape, darkest along its keel line
+    const deep = new THREE.MeshBasicMaterial({ color: 0x061422, fog: false });
+    ship.traverse((o) => { if (o.isMesh) o.material = deep; });
+    cores.visible = false;
+  }
   // The water it breaks: foam down its sides, a wake, spray at the bow.
   if (up > 0.3) { const a = foam(9, 26, 0.95), b = foam(17, 34, 0.35, true), c = foam(7, 22, 0.7); a.position.set(0, 0.04, 0.5); b.position.set(0, 0.03, 4); c.position.set(0, 0.05, 17); g.add(b, a, c); }
-  else { const a = foam(6, 30, 0.55, true), b = foam(2.4, 26, 0.8); a.position.set(0, 0.03, 6); b.position.set(0, 0.04, 9); g.add(a, b); }
+  else { // its masts' wake, the water it pushes up over its back, the foam where its breath comes up
+    const a = foam(7, 34, 0.7, true), b = foam(2.6, 30, 0.95), c = foam(8, 26, 0.35, true), d = foam(5, 6, 0.9);
+    a.position.set(0, 0.03, 9); b.position.set(0, 0.05, 12); c.position.set(0, 0.02, 0); d.position.set(0, 0.06, 1.2); g.add(a, b, c, d);
+  }
   g.scale.setScalar(10);
   return g;
 }
 /** While it is under: the real water shows its hull, its masts cut a thin wake. */
-export const under = (o = {}) => diver({ ...o, up: 0.16, open: 0 });
+export const under = (o = {}) => diver({ ...o, up: 0.22, open: 0, murk: true });
 
 /**
  * The sky fortress: a long citadel with three lift engines close along each flank, its keep below, its launch deck through its

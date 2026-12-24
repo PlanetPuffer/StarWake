@@ -251,9 +251,9 @@ export function walker(id, terrain, { side = 'hegemony', fine = true } = {}) {
       const ankle = p.clone().addScaledVector(n, SOLE).addScaledVector(UP, up), knee = kneeOf(hip, ankle, D.a, D.b, dir);
       if (down > 0) { // the knee comes to the ground, the shin folded out along it
         const k = hip.clone(); let r = 3.6;
-        for (let j = 0; j < 12; j++) { k.copy(hip).addScaledVector(dir, r); k.y = ground(k.x, k.z) + 0.75; r = Math.min(D.a, r * (D.a / Math.max(0.1, k.distanceTo(hip)))); }
+        for (let j = 0; j < 12; j++) { k.copy(hip).addScaledVector(dir, r); k.y = Math.min(hip.y + 1.5, ground(k.x, k.z) + 0.75); r = Math.min(D.a, r * (D.a / Math.max(0.1, k.distanceTo(hip)))); }
         const e = k.clone().addScaledVector(dir.clone().multiplyScalar(0.55).addScaledVector(fwd, -0.9).normalize(), D.b);
-        e.y = ground(e.x, e.z) + 0.5;
+        e.y = Math.min(k.y + 2.5, ground(e.x, e.z) + 0.5); // never up a cliff
         knee.lerp(k, down); ankle.lerp(e, down);
       }
       lay(leg.thigh, hip, knee, dir.clone().multiplyScalar(1 - down).addScaledVector(UP, 2)); lay(leg.shin, knee, ankle, dir.clone().multiplyScalar(1 - down).addScaledVector(UP, down));

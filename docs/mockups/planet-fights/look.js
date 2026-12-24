@@ -6,6 +6,7 @@ import { diver, fortress, under } from './giants.js';
 import { LANDMARKS, endGas, forest, gasGiant } from './worlds.js';
 import { airfield, flyer } from './flyers.js';
 import { flare, plume, shade, streak } from './fx.js';
+import { attack, missile, spout, stopped, volley } from './acts.js';
 const canvasJpeg = (q) => { gfx.render(); return gfx.renderer.domElement.toDataURL('image/jpeg', q); };
 const MAKE = {
   gas: (s, o) => gasGiant(s, o),
@@ -19,6 +20,8 @@ const MAKE = {
     f.rotation.set(o.pitch ?? 0, o.yaw ?? 0, o.roll ?? 0, 'YXZ');
     const all = new THREE.Group();
     all.add(f);
+    f.updateMatrixWorld(true);
+    if (o.stops) all.add(stopped(o.you, new THREE.Vector3(...o.stops).applyMatrix4(f.matrixWorld)));
     if (o.wake) { // the dust a low one lifts behind it
       const back = new THREE.Vector3(0, 0, 1).applyQuaternion(f.quaternion);
       for (let i = 1; i < 7; i++) { const p = f.position.clone().addScaledVector(back, i * 13); p.y = s.terrain.surfaceAt(p.x, p.z); all.add(plume(p, { high: 4 + i * 1.5, wide: 7 + i * 2.6, n: 4, color: o.wake, opacity: 0.5 - i * 0.05, seed: i })); }
@@ -27,7 +30,10 @@ const MAKE = {
   },
   diver: (s, o) => { const d = (o.under ? under : diver)(o); d.position.set(o.at[0], s.terrain.surfaceAt(...o.at) + 0.6, o.at[1]); d.rotation.y = o.yaw ?? 0;
     const all = new THREE.Group(); all.add(d); d.updateMatrixWorld(true);
-    if (o.fire) for (const t of d.userData.guns) for (const x of [-0.24, 0.24]) { const p = new THREE.Vector3(x, 0.34, -3.1).applyMatrix4(t.matrixWorld), v = new THREE.Vector3(0, 0, -1).transformDirection(t.matrixWorld).add(new THREE.Vector3(0, 0.12, 0)); all.add(flare(p, 26, 0xff9a40, 1), streak(p.clone().addScaledVector(v, 24), p.clone().addScaledVector(v, 44), 0.7, 0xff5a30, 2), plume(p, { high: 16, wide: 12, n: 8, color: 0xb8b8b4, opacity: 0.5 })); }
+    if (o.fire) all.add(volley(d.userData.guns, [-0.24, 0.24].map((x) => [x, 0.34, -3.1]), o.you.clone().add(new THREE.Vector3(...o.fire))));
+    if (o.salvo) o.salvo.forEach(([along, x, y, t], i) => { const a = new THREE.Vector3(0, 0, along).applyMatrix4(d.matrixWorld), to = o.you.clone().sub(a).setY(0).normalize(), side = new THREE.Vector3(-to.z, 0, to.x); a.y = s.terrain.surfaceAt(a.x, a.z); all.add(spout(a, 34, i), missile(a, a.clone().addScaledVector(side, x * 0.4).add(new THREE.Vector3(0, 50 + y, 0)), o.you.clone().addScaledVector(side, x).add(new THREE.Vector3(0, 6, 0)), t)); });
+    for (const [x, z, high] of o.spouts ?? []) all.add(spout(new THREE.Vector3(x, s.terrain.surfaceAt(x, z), z), high, x));
+    all.traverse((m) => { if (m.isSprite) m.renderOrder = 4; }); // over the sea, which is drawn after what is not see-through
     return all; },
   fortress: (s, o) => {
     const all = new THREE.Group(), f = fortress(o); f.position.set(o.at[0], s.terrain.surfaceAt(...o.at) + (o.up ?? 260), o.at[1]); f.rotation.y = o.yaw ?? 0; all.add(f); f.updateMatrixWorld(true);
@@ -41,12 +47,7 @@ const MAKE = {
     w.pose(o);
     all.add(w.group, shade(s.terrain, o.at, o.kneel === 1 ? 105 : 125, o.kneel === 1 ? 0.8 : 0.55));
     if (o.kneel === 1) for (let i = 0; i < 9; i++) { const a = i * 0.7, x = o.at[0] + Math.cos(a) * 58, z = o.at[1] + Math.sin(a) * 58; all.add(plume(new THREE.Vector3(x, s.terrain.surfaceAt(x, z) - 10, z), { high: 12, wide: 34, n: 9, color: o.settle, opacity: 0.45, seed: i + 3 })); } // what it threw up as it fell
-    if (o.fire) { // the great gun's shot, just gone: its flash, its shell and the smoke of it
-      const p = new THREE.Vector3(0, 0, -15.6).applyMatrix4(w.parts.gun.matrixWorld), d = new THREE.Vector3(0, 0, -1).transformDirection(w.parts.gun.matrixWorld);
-      all.add(flare(p, 62, 0xff9a40, 0.9), flare(p, 26, 0xfff0d0, 1.6), streak(p.clone().addScaledVector(d, 40), p.clone().addScaledVector(d, 78), 1.3, 0xff7a30, 1.6));
-      for (const s of [-1, 1]) all.add(streak(p.clone().addScaledVector(d, -12), p.clone().addScaledVector(d, -16).add(new THREE.Vector3(d.z * s * 20, 3, -d.x * s * 20)), 1.6, 0xff8a40, 1.2));
-      all.add(plume(p.clone().addScaledVector(d, 10), { high: 26, wide: 22, n: 12, color: 0x8a8076, opacity: 0.5, seed: 3 }));
-    }
+    if (o.attack) all.add(attack(w, o.id, o.you, s.terrain, o.attack));
     for (const i of o.broken ?? []) all.add(plume(w.knees[i].clone().multiplyScalar(UNIT), { high: 110, wide: 13, n: 20, color: 0x1c1a18, fire: 0xff7a30, seed: i + 1, opacity: 0.8 }));
     if (o.open) all.add(flare(w.parts.heart.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 13, 0)), 95, 0xff8a3c, 1.1)); // its core, bare
     if (o.dust) for (const l of w.legs) all.add(plume(l.foot.position.clone().multiplyScalar(UNIT).add(new THREE.Vector3(0, -8, 0)), { high: 22, wide: 30, n: 12, color: o.dust, opacity: 0.75, seed: 7 }));
@@ -78,12 +79,12 @@ window.stage = {
       const c = Math.cos(from), n = Math.sin(from);
       at ??= [spot[0] + n * dist, spot[1] + c * dist, up];
       look ??= [spot[0] + c * aside, spot[1] - n * aside, lookUp];
-      models = models.map((m) => ({ at: spot, dir: from, ...m }));
+      models = models.map((m) => ({ at: spot, ...m }));
     }
     s.extra.clear();
     endGas(s);
     const T = s.terrain, P = (p) => new THREE.Vector3(p[0], T.surfaceAt(p[0], p[1]) + p[2], p[1]);
-    for (const o of models) s.extra.add(MAKE[o.make](s, o));
+    for (const o of models) s.extra.add(MAKE[o.make](s, { ...o, you: P(at) }));
     const a = flyTo(s, at, P(look), { roll, boost });
     oldClouds(s, sky === 'old');
     if (sky !== 'old' && sky !== 'none') s.extra.add(newSky(s, sky === 'new' ? undefined : sky));

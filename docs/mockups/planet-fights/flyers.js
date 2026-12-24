@@ -31,37 +31,50 @@ const DRAWN = {
     k.rod([0.3, -0.22, -2.0], [0.3, -0.22, -2.95], 0.05, { seg: 8, paint: 'metal', both: true });
     k.box([0.06, 0.05, 0.1], [2.5, -0.42, 0.4], { paint: 'lamp', cut: 0 });
   },
-  /** A shield with a ship behind it: a thick curved brow, two great lift fans at its sides, its guns hung under. */
+  /** A wall that flies: a deep plough of stepped plate three ships wide, a slim gun hull slung behind it, lift engines boxed in either side. */
   warden(k) {
-    const h = k.hull([[-2.5, 0.3, 0.12, 0.22, 0, 0.05], [-1.7, 0.7, 0.42, 0.5, 0, 0.02], [-0.7, 0.92, 0.72, 0.7], [0.7, 0.88, 0.74, 0.62], [1.9, 0.52, 0.5, 0.34, 0, 0.12], [3.3, 0.24, 0.24, 0.14, 0, 0.32], [3.8, 0.18, 0.18, 0.1, 0, 0.36]], { section: 'belt', paint: (z, s) => (Math.abs(s) > 3.4 ? 'dark' : 'body'), ends: ['dark', 'dark'], cuts: [1.2] });
-    k.plate(h, [-0.5, 0.3], [0, 2.4], { rise: 0.07, paint: 'accent', both: true });
-    k.plate(h, [1.2, 2.6], [0.4, 2.4], { rise: 0.05, paint: 'patch', both: true });
-    k.detail(() => { for (let i = 0; i < 5; i++) k.box([0.9, 0.08, 0.1], [0, 0.72 - i * 0.05, 0.75 + i * 0.2], { paint: 'dark', both: false }); });
-    // Its shield: a plough of thick plate, swept back either side of its nose, a second lip over it.
-    k.sheet([[0, -3.0], [2.15, -1.35], [2.3, -0.75], [1.9, -0.7], [0, -2.1], [-1.9, -0.7], [-2.3, -0.75], [-2.15, -1.35]], -0.14, 1.05, { paint: 'body', edge: 'body', cut: 0.34 });
-    k.sheet([[0, -2.72], [1.9, -1.25], [1.95, -0.95], [0, -2.3], [-1.95, -0.95], [-1.9, -1.25]], 0.5, 0.26, { paint: 'accent', edge: 'accent', cut: 0.09 });
-    for (const t of [0.3, 0.55, 0.8]) k.box([0.36, 0.09, 0.06], [2.1 * t, 0.34, -2.98 + 1.62 * t], { paint: 'lamp', cut: 0, rot: [0, -0.655, 0] });
-    // A cab sunk behind it, all slit.
-    k.hull([[-1.5, 0.34, 0.1, 0.1, 0, 0.6], [-1.1, 0.46, 0.4, 0.1, 0, 0.6], [-0.4, 0.44, 0.4, 0.1, 0, 0.62], [0.2, 0.3, 0.1, 0.1, 0, 0.66]], { section: 'fold', paint: (z, s) => (z < -1.1 && s < 1.6 ? 'glass' : 'body') });
-    // The fans: a girder out, a deep duct, blades over a glow.
-    k.box([1.3, 0.34, 0.7], [1.35, 0.12, 0.45], { paint: 'dark' });
-    const fan = [2.75, 0.12, 0.45], put = (rows, seg = 22) => { for (const s of [-1, 1]) k.drum([s * fan[0], 0], rows.map(([y, r, p, q]) => [y, r, r, p, q]), { both: false, seg, stand: [fan[1], fan[2]] }); };
-    put([[-0.42, 0.98, 'dark'], [-0.42, 1.2, 'dark'], [-0.2, 1.3, 'body'], [0.3, 1.34, 'body'], [0.46, 1.24, 'dark'], [0.46, 1.06, 'soot'], [-0.42, 0.98, 'soot']]);
-    put([[-0.3, 1.0, 'fire', 0.18], [-0.3, 0.3, 'fire', 0.7], [-0.32, 0.001, 'fire', 0.7]].reverse());
-    put([[-0.44, 0.001, 'metal'], [-0.44, 0.3, 'metal'], [0.42, 0.3, 'dark'], [0.62, 0.16, 'dark'], [0.62, 0.001, 'dark']], 12);
-    for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283; for (const s of [-1, 1]) k.box([0.8, 0.04, 0.24], [s * fan[0] + Math.cos(a) * 0.66, 0.2, fan[2] + Math.sin(a) * 0.66], { paint: 'metal', cut: 0, both: false, rot: [0.35, -a, 0] }); }
-    for (const a of [0.8, 2.35]) k.box([2.5, 0.1, 0.12], [fan[0], 0.48, fan[2]], { paint: 'dark', rot: [0, a, 0] });
-    k.box([0.5, 0.36, 1.1], [3.98, 0.08, 0.45], { paint: 'accent', nose: [0.6, 0.6], tail: [0.6, 0.6] });
-    // Its guns: a turret under the chin, a rack at each hip.
-    k.drum([0, 0], [[-1.0, 0.001, 0.001, 'dark'], [-1.0, 0.46, 0.46, 'dark'], [-0.6, 0.5, 0.5, 'dark']], { both: false, seg: 16, stand: [0, -0.9] });
-    k.box([0.62, 0.42, 1.0], [0, -1.12, -1.0], { paint: 'body', both: false, nose: [0.7, 0.7] });
-    k.rod([0.16, -1.12, -1.4], [0.16, -1.12, -2.9], 0.085, { seg: 10, paint: 'metal', both: true }); k.rod([0.16, -1.12, -1.4], [0.16, -1.12, -1.95], 0.14, { seg: 10, paint: 'dark', both: true }); k.rod([0.16, -1.12, -2.8], [0.16, -1.12, -3.0], 0.12, { seg: 10, paint: 'dark', both: true });
-    k.box([0.56, 0.46, 1.3], [0.98, -0.72, 0.3], { paint: 'patch' });
-    for (const [x, y] of [[0.84, -0.6], [1.12, -0.6], [0.84, -0.84], [1.12, -0.84]]) k.drum([x, y], [[-0.42, 0.001, 0.001, 'soot'], [-0.38, 0.09, 0.09, 'soot'], [-0.38, 0.12, 0.12, 'dark'], [-0.2, 0.12, 0.12, 'dark']], { seg: 8 });
-    // Its tail: a boom with a broad fin either way.
-    k.fin([[0, 0], [0.95, 0.5], [0.95, 0.95], [0, 0.95]], 0.12, [0.16, 0.36, 2.75], 0.5, { paint: 'accent' });
-    k.wing([[0.2, 0.3, 2.9, 3.6, 0.12], [1.2, 0.26, 3.2, 3.7, 0.05]], { paint: 'body' });
-    k.bell([0, 0.34, 3.95], 0.2, 0.16, { ring: 'square' });
+    // The hull: long, low and square, its deck stepped, a tall bridge set far back.
+    const h = k.hull([[-3.4, 0.5, 0.3, 0.4, 0, 0], [-2.2, 0.78, 0.46, 0.62], [1.6, 0.82, 0.5, 0.66], [3.6, 0.62, 0.42, 0.5, 0, 0.06], [4.7, 0.4, 0.3, 0.3, 0, 0.1]], { section: 'block', paint: (z, s) => (Math.abs(s) > 3.2 ? 'dark' : 'body'), ends: ['dark', 'dark'] });
+    for (const z of [-1.9, -0.9, 0.1]) k.plate(h, [z, z + 0.8], [1.1, 2.4], { rise: 0.06, both: true, paint: z === -0.9 ? 'accent' : 'body' });
+    k.hull([[0.7, 0.3, 0.26, 0.1, 0, 0.6], [1.2, 0.42, 0.66, 0.1, 0, 0.6], [2.6, 0.4, 0.62, 0.1, 0, 0.6], [3.3, 0.24, 0.2, 0.1, 0, 0.6]], { section: 'block', paint: 'body' });
+    k.box([0.66, 0.09, 0.08], [0, 1.08, 1.02], { paint: 'lamp', both: false, cut: 0 });
+    for (const z of [1.5, 1.8, 2.1, 2.4]) k.box([0.05, 0.07, 0.13], [0.42, 0.98, z], { paint: 'lamp', cut: 0 });
+    k.rod([0.14, 1.2, 2.3], [0.14, 2.5, 2.4], 0.03, { seg: 6, paint: 'metal', both: false }); k.rod([-0.16, 1.2, 2.5], [-0.16, 2.0, 2.6], 0.025, { seg: 6, paint: 'metal', both: false }); k.box([0.7, 0.05, 0.12], [0.14, 2.05, 2.38], { paint: 'dark', both: false, cut: 0 });
+    // The plough: four tall plates a side, each lapped behind the last and leaning back like a ship's bow, one belt of colour
+    // low across them all, a hard edge along the foot; the frame that holds them shows from behind.
+    const turn = 0.5;
+    for (let i = 0; i < 4; i++) {
+      const u = 0.6 + i * 1.2, x = u * Math.cos(turn), z = -4.6 + u * Math.sin(turn) + i * 0.1, tall = 2.5 - i * 0.3, o = { rot: [-0.2, -turn, 0] };
+      k.box([1.36, tall, 0.24], [x, 0.0, z], { paint: 'body', cut: 0.03, ...o });
+      k.box([1.36, 0.34, 0.1], [x, -tall * 0.24, z - 0.12], { paint: 'accent', cut: 0, ...o });
+      k.box([1.36, 0.2, 0.36], [x, -tall / 2 + 0.06, z + 0.1], { paint: 'dark', cut: 0, ...o });
+      k.box([1.36, 0.12, 0.3], [x, tall / 2 - 0.04, z + 0.12], { paint: 'dark', cut: 0, ...o });
+      k.detail(() => { for (const y of [0.18, 0.5]) k.box([1.1, 0.03, 0.04], [x, y * tall * 0.6, z - 0.13 + y * 0.12], { paint: 'dark', cut: 0, ...o }); });
+      if (i % 3 === 0) k.box([0.34, 0.07, 0.08], [x, tall / 2 - 0.34, z - 0.02], { paint: 'lamp', cut: 0, ...o });
+      for (const y of [0.4, -0.5]) k.rod([x, y, z + 0.2], [Math.min(x, 0.7), y * 0.6, -2.4 + i * 0.5], 0.07, { seg: 8, paint: 'metal' });
+    }
+    k.box([0.3, 2.6, 0.5], [0, 0.0, -4.62], { paint: 'dark', both: false, rot: [-0.2, 0, 0], cut: 0.06 }); // the stem they meet on
+    // Lift engines, boxed in beside it: two square ducts a side, louvred over, burning under.
+    for (const z of [-0.9, 1.9]) {
+      k.box([1.9, 0.86, 2.3], [2.15, 0.02, z], { paint: 'body', nose: [0.92, 0.62], tail: [0.92, 0.7], cut: 0.1 });
+      k.box([1.96, 0.5, 0.16], [2.15, 0.02, z + 0.1], { paint: 'accent', cut: 0.03 });
+      k.box([1.4, 0.06, 1.7], [2.15, 0.45, z], { paint: 'soot', cut: 0 });
+      for (let i = 0; i < 6; i++) k.box([1.4, 0.05, 0.2], [2.15, 0.5, z - 0.7 + i * 0.28], { paint: 'metal', cut: 0, rot: [0.5, 0, 0] });
+      k.box([1.5, 0.3, 1.8], [2.15, -0.5, z], { paint: 'dark', nose: [0.9, 0.9], tail: [0.9, 0.9], cut: 0.04 });
+      k.box([1.2, 0.06, 1.5], [2.15, -0.66, z], { paint: 'fire', cut: 0 });
+      for (const x of [1.75, 2.15, 2.55]) k.box([0.07, 0.12, 1.5], [x, -0.68, z], { paint: 'dark', cut: 0 });
+    }
+    k.box([0.5, 0.42, 4.6], [1.15, 0.0, 0.5], { paint: 'dark' });
+    k.box([0.24, 0.5, 4.2], [3.22, 0.0, 0.5], { paint: 'dark' });
+    // Twin long guns in a house under the chin, a rack of tubes over each inner engine.
+    k.box([1.3, 0.6, 1.8], [0, -0.92, -1.5], { paint: 'body', both: false, nose: [0.7, 0.7], cut: 0.08 });
+    k.rod([0.32, -0.95, -2.2], [0.32, -0.95, -3.6], 0.17, { seg: 12, paint: 'dark', both: true }); k.rod([0.32, -0.95, -3.4], [0.32, -0.95, -5.7], 0.1, { seg: 12, paint: 'metal', both: true }); k.rod([0.32, -0.95, -5.5], [0.32, -0.95, -5.95], 0.16, { seg: 12, paint: 'dark', both: true });
+    k.box([0.9, 0.36, 1.1], [1.9, 0.72, 0.5], { paint: 'patch', cut: 0.04, rot: [0.12, 0, 0] });
+    for (const x of [1.62, 1.9, 2.18]) k.box([0.17, 0.2, 0.05], [x, 0.78, -0.07], { paint: 'soot', cut: 0 });
+    // Its drive: two square bells, a low fin over each.
+    k.box([0.8, 0.6, 1.5], [1.5, 0.05, 3.8], { paint: 'body', nose: [0.7, 0.8], tail: [0.84, 0.84], cut: 0.06 });
+    k.bell([1.5, 0.05, 4.75], 0.34, 0.24, { ring: 'square' });
+    k.fin([[0, 0], [1.0, 0.7], [1.0, 1.2], [0, 1.3]], 0.12, [1.6, 0.35, 3.1], 0.12, { paint: 'accent' });
   },
   /** What an airfield sends up: a plain delta, two guns in its cheeks. */
   fighter(k) {
@@ -74,7 +87,7 @@ const DRAWN = {
     k.bell([0, 0, 1.65], 0.22);
   },
 };
-export const SIZE = { grazer: 2.0, warden: 3.4, fighter: 2.1 };
+export const SIZE = { grazer: 2.0, warden: 4.6, fighter: 2.1 };
 /** Flyer `id` at the ship's own scale, its flames lit; pose it as any object. */
 export function flyer(id, { side = 'hegemony', flame = 2, fill = 0.26, fine = true} = {}) {
   const k = createKit({ fine }), { hull } = k;
@@ -89,8 +102,8 @@ export function flyer(id, { side = 'hegemony', flame = 2, fill = 0.26, fine = tr
   return out;
 }
 
-/** An airfield, ten to the unit: a raised strip with a launch ramp, three mouths in one long shed, a tower. */
-export function airfield({ side = 'hegemony' } = {}) {
+/** An airfield, ten to the unit: a raised strip with a launch ramp, three sheds, a tower; over the sheds' mouths a lamp for each of its `full` fighters, lit for the `left`. */
+export function airfield({ side = 'hegemony', full = 12, left = full } = {}) {
   const paint = machinePaint(side, { fill: 0.24, lamp: 1.5 }), g = new THREE.Group();
   g.add(made((k) => {
     // The strip: a slab on a skirt, its line and edge lamps; the ramp at its end.
@@ -120,6 +133,13 @@ export function airfield({ side = 'hegemony' } = {}) {
     shed.position.set(-5.6, 0.2, z); shed.rotation.y = -Math.PI / 2;
     g.add(shed);
   }
+  // The rail over their mouths: a lamp a fighter, the spent ones dark.
+  g.add(made((k) => {
+    const z = (i) => -3 + (10.8 * (i + 0.5)) / full;
+    k.box([0.24, 0.24, 11.2], [-3.3, 2.5, 2.4], { paint: 'dark', both: false, cut: 0.03 });
+    for (const p of [-3, 0.6, 4.2, 7.8]) k.rod([-3.3, 0.2, p], [-3.3, 2.5, p], 0.08, { seg: 8, paint: 'metal' });
+    for (let i = 0; i < full; i++) { k.box([0.2, 0.62, 0.62], [-3.24, 2.92, z(i)], { paint: 'dark', both: false, cut: 0.04 }); k.box([0.1, 0.44, 0.44], [-3.12, 2.92, z(i)], { paint: i < left ? 'lamp' : 'soot', both: false, cut: 0 }); }
+  }, paint));
   // The tower, and the tanks behind it.
   g.add(made((k) => {
     const [x, z] = [-4.6, 9.6];
