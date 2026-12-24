@@ -13,6 +13,8 @@ import { TURRET_ROLE, createTurrets, turretPose } from './turrets.js';
 import { capitalSlide } from './capital.js';
 import { bankLit, beaconColor, buildShipMesh, burstSwell, cloakOpacity, easeShut, mawGape, mawLit, sacSwell, shellOpen, strobeColor, veilOpacity } from './ships.js';
 import { createDroneView } from './drone.js';
+import { flightWant } from './playership.js';
+import { buildSlices, pending, wantPilot } from './kitbuild.js';
 import { createPackView } from './pack.js';
 import { flankOf } from '../sim/batteries.js';
 import { createFlaresView } from './flares.js';
@@ -308,6 +310,8 @@ const LOADED_GLOW = 0.35, UNLOADED_GLOW = -0.1;
 const FEED_REACH = 300;    // as the sim's: a wreck this near a brood's creature that has prey is one it eats (see broodwing.js)
 const CRUISE = 70;         // a creature beats at its gait's own pace hanging still, twice as fast at this speed…
 const TURN_FULL = 1.4;     // …its tail swung all the way over turning this fast (radians a second)
+const BUILD_MS = 3;       // a frame's share for building the kit ships still wanted (see kitbuild.js)
+const FIRING = 0.2;       // a gun that fired this lately (s) is still firing
 const TURN_EASE = 6, FLINCH_FADE = 3.5, GULP_TIME = 0.9, OPEN_EASE = 7;
 const _turn = new THREE.Quaternion();
 
@@ -338,6 +342,7 @@ export function liveCreature(entry, now, stepDt, seed, kills = 0) {
   mesh.userData.setLife(life.phase, 1 + 0.35 * pace, life.turn, life.flinch, life.gulp, life.open);
 }
 
+const JOIN = 12;       // a kit ship's bolt joins the sim's line this far from where it left
 const SHOCK_REACH = 3; // a blown-up ship's shockwave ring, in ship radii
 const MAX_LINES = 80;  // aim lines and tethers (more than eight enemies can draw), and your ability's rings: a barrier's, or a bubble on you and four wingmen
 
@@ -468,11 +473,24 @@ export function createActors(sim, root) {
   function burn(entry, stepDt, dt) {
     const { ship, mesh } = entry;
     const speed = ship.flight.velocity.length(), steady = flameLength(speed, 0, ship.params);
-    const target = stepDt > 0 ? flameLength(speed, (speed - entry.prevSpeed) / stepDt, ship.params) : steady;
+    const change = stepDt > 0 ? (speed - entry.prevSpeed) / stepDt : 0;
+    const target = stepDt > 0 ? flameLength(speed, change, ship.params) : steady;
+    if (mesh.userData.kit) move(entry, stepDt, change, dt);
     // Both ease, so a knock flashes neither the flame nor its glow.
     entry.flame = entry.flame === undefined ? target : easeFlame(entry.flame, target, dt);
     entry.steady = entry.steady === undefined ? steady : easeFlame(entry.steady, steady, dt);
     mesh.userData.setEngines(entry.flame, entry.steady);
+  }
+
+  const asked = {};
+  /** A kit ship's moving parts this frame: how it flies, and its guns' recoil after its last shot. */
+  function move(entry, stepDt, change, dt) {
+    const { ship, mesh } = entry, since = sim.time - (entry.fired ?? -Infinity);
+    mesh.userData.recoil(recoil(since), since < FIRING, dt);
+    flightWant(asked, ship.flight, entry.prevQuat, stepDt, change, ship.params);
+    asked.kick = mesh.userData.state.kick;
+    asked.spin = mesh.userData.state.spin;
+    mesh.userData.fly(dt, asked);
   }
 
   /** What an engined ship's jets need between frames: its velocity as the last step began, and each jet's level. */
@@ -482,6 +500,25 @@ export function createActors(sim, root) {
   };
 
   const ships = new Map();
+  const _drawn = new THREE.Vector3(), _seenAt = new THREE.Vector3(), _sim = new THREE.Vector3();
+  /** World point `at`, where the sim has a shot leave `entry`'s ship, moved to where its drawn gun is. */
+  function seenFrom(entry, at) {
+    if (entry?.mesh.userData.kit !== true) return at;
+    const q = entry.ship.flight.quaternion;
+    _sim.copy(toLocal(entry.ship.flight, at));
+    return _seenAt.copy(at).add(entry.mesh.userData.muzzle(_sim, _drawn).sub(_sim).applyQuaternion(q));
+  }
+  /** How far off its bolt's place a kit ship's shot is drawn as it leaves (into `out`, world): from the drawn gun, joining the sim's line over its first JOIN units. */
+  function joinOf(b, out) {
+    const entry = ships.get(b.source < 0 && b.owner === 'player' ? sim.player.id : b.source);
+    if (entry?.mesh.userData.kit !== true || b.turned || b.bounced) return false;
+    const left = 1 - b.pos.distanceTo(b.origin) / JOIN;
+    if (!(left > 0)) return false;
+    const q = entry.ship.flight.quaternion;
+    _sim.copy(toLocal(entry.ship.flight, b.origin));
+    out.copy(entry.mesh.userData.muzzle(_sim, _drawn)).sub(_sim).applyQuaternion(q).multiplyScalar(left);
+    return true;
+  }
   // The Arc caster's strikes and the Ricochet gun's legs (see projectiles.js `strikes`). An arc's near end follows the
   // gun it left: where each ship last fired one from, in its own frame, taken for each strike as it is drawn (`anchors`,
   // one a record of the pool's ring), so it stays on that gun as the ship flies on, whichever gun fires next.
@@ -520,6 +557,8 @@ export function createActors(sim, root) {
   group.add(fins.object);
   const turrets = createTurrets(); // a capital's turret's entry holds only its pose and aim; the turrets draw together
   group.add(turrets.object);
+  /** `ship`'s mesh: a kitted elite's, ace's or wingman's with its tell, a required ground target's or a radar's with its beacon; any but yours may be small on screen. */
+  const meshFor = (ship) => buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded, far: ship !== sim.player, ...broodLook(ship) });
   const FIN_LOOKS = { setEngines() {}, setGlow() {}, dispose() {} };
   function addShip(ship) {
     if (ship.role === 'needlefin') {
@@ -534,7 +573,7 @@ export function createActors(sim, root) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0 });
       return;
     }
-    const mesh = buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded, ...broodLook(ship) }); // a kitted elite, ace or wingman; a required ground target or a radar
+    const mesh = meshFor(ship);
     group.add(mesh);
     ships.set(ship.id, {
       ship, mesh,
@@ -550,9 +589,18 @@ export function createActors(sim, root) {
   function refitShip(id) {
     const entry = ships.get(id);
     if (!entry) return;
+    entry.coming?.userData.dispose();
+    entry.coming = null;
+    const mesh = meshFor(entry.ship);
+    // A kit ship still to be built is drawn as it was until it is (a wingman a rider fuses must not blink out).
+    if (mesh.userData.kit && !mesh.userData.version) entry.coming = mesh;
+    else swap(entry, mesh);
+  }
+  /** `entry` drawn as `mesh` in place of what it was. */
+  function swap(entry, mesh) {
     group.remove(entry.mesh);
     entry.mesh.userData.dispose();
-    entry.mesh = buildShipMesh(entry.ship.plan, domes?.palette(entry.ship) ?? entry.ship.palette, { elite: Boolean(entry.ship.kit), strobe: strobeColor(entry.ship), beacon: beaconColor(entry.ship), ground: entry.ship.grounded, ...broodLook(entry.ship) });
+    entry.mesh = mesh;
     entry.mesh.position.copy(entry.ship.flight.position);
     entry.mesh.quaternion.copy(entry.ship.flight.quaternion);
     group.add(entry.mesh);
@@ -563,6 +611,7 @@ export function createActors(sim, root) {
     if (!entry) return;
     group.remove(entry.mesh);
     entry.mesh.userData.dispose();
+    entry.coming?.userData.dispose();
     ships.delete(id);
   }
   addShip(sim.player);
@@ -587,11 +636,15 @@ export function createActors(sim, root) {
         const entry = ev.drone ? null : ships.get(ev.id);
         if (ev.weapon === 'beamcarbine' && ev.owner === 'player') { // no flash a tick: the beam has its own glow at the nose
           const gun = sim.player.primary.shot;
-          carbine.shot(ev.pos, ev.dir, gun.speed * gun.life, sim.player.flight);
+          carbine.shot(seenFrom(ships.get(sim.player.id), ev.pos), ev.dir, gun.speed * gun.life, sim.player.flight);
           break;
         }
         const color = muzzleColor(ev.owner, ev.weapon), local = entry ? toLocal(entry.ship.flight, ev.pos) : null;
+        if (entry && !ev.turret && !ev.drone) entry.fired = sim.time; // its own guns': what drives their recoil and spin
+        const kit = entry?.mesh.userData.kit === true && !ev.turret && !ev.drone; // its gun is seen where its hull carries it, not where the sim has it
+        if (kit) entry.mesh.userData.muzzle(local, _drawn).sub(local);
         if (ev.turret && quality !== 'high') break; // a turret's flash is High's
+        if (kit) local.add(_drawn);
         if (entry) effects.muzzle(entry.mesh, local, color);
         else effects.muzzle(null, ev.pos, color);
         if (entry && ev.weapon === 'arccaster') (muzzles.get(ev.id) ?? muzzles.set(ev.id, local.clone()).get(ev.id)).copy(local);
@@ -720,11 +773,17 @@ export function createActors(sim, root) {
     ships,
     poseOf,
     meshOf: (ship) => ships.get(ship.id)?.mesh ?? null,
-    /** The events waiting in the sim handled in steps, as `sync` would at once: a generator that yields after each, for the ships that come with them. */
+    /** The events waiting in the sim handled in steps, as `sync` would at once: a generator that yields after each, for the ships that come with them, and as their kit hulls are built. */
     *read(quality) {
       for (const ev of sim.drainEvents()) {
         handle(ev, quality);
         read.push(ev);
+        yield;
+      }
+      // Who is known to be coming too, so its arrival mid-fight finds its ship built.
+      for (const pilot of [...(sim.flight?.pilots ?? []), ...(sim.duel?.foes ?? [])]) wantPilot(pilot);
+      while (pending() > 0) {
+        buildSlices(BUILD_MS);
         yield;
       }
     },
@@ -775,6 +834,7 @@ export function createActors(sim, root) {
 
       const player = sim.player;
       const p = ships.get(player.id);
+      if (p?.mesh.userData.kit) for (const s of player.secondaries) p.mesh.userData.stock(s.slot, s.charges);
       if (p) {
         p.mesh.userData.setCloak(player.cloaked ? cloakOpacity(time) : 1);
         p.mesh.userData.setDocked(!sim.drone.active && !sim.pack.drones.at(-1).alive); // the drone leaves its cradle while it flies, alone or with the pack
@@ -818,7 +878,7 @@ export function createActors(sim, root) {
       raiderLines(lines, sim, poseOf, time);
       abilityLines(lines, sim, poseOf);
       lines.end();
-      effects.syncBolts(sim.projectiles);
+      effects.syncBolts(sim.projectiles, joinOf);
       drawStrikes();
       wreckage.update(dt, sim.terrain?.surfaceAt ?? null, sim.capitals, quality); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
@@ -838,6 +898,15 @@ export function createActors(sim, root) {
       carbine.update(dt, you && p.alive && p.primary.id === 'beamcarbine' ? p.primary : null, you?.mesh, p.radius);
       effects.update(dt, heightPx, camera);
       bursts.draw(camera, heightPx);
+      for (const entry of ships.values()) {
+        entry.mesh.userData.lod?.(camera, heightPx);
+        if (!entry.coming) continue;
+        entry.coming.userData.lod(camera, heightPx);
+        if (!entry.coming.userData.version) continue;
+        swap(entry, entry.coming);
+        entry.coming = null;
+      }
+      buildSlices(BUILD_MS);
     },
     soloPlayer() {
       const p = ships.get(sim.player.id).mesh;
