@@ -17,7 +17,8 @@ const TRAIL_GAP = 0.6;   // a moving wound lays its smoke at least every this ma
 const TRAIL_CAP = 40;    // …up to this many puffs a second
 const OWN_SMOKE = 18;    // your own ship's smoke, puffs a second a wound: it goes with the ship (effects.js ownDamage)…
 const OWN_DRIFT = 9;     // …falling back along it this fast, gone before it reaches the camera behind
-const OWN_PANEL = 0.4;   // …its loose panels small
+const OWN_PANEL = 0.4;   // …its loose panels small…
+const OWN_PANEL_LIFE = 0.9; // …and gone in about this many seconds, before one can pass the camera
 const OWN_SHADE = { light: 'dark', dark: 'black', black: 'black' }; // …and never pale: it is seen close
 
 /**
@@ -114,7 +115,7 @@ export function createDamageLook(effects) {
     _out.copy(p).sub(mesh.position);
     if (_out.lengthSq() < 1e-9) _out.set(0, 1, 0);
     _out.setLength(4 + r * 0.4).add(_kick.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(4 + r * 0.2));
-    if (ship.role === 'player') effects.panel(p, _out.add(ship.flight.velocity), ship.palette.body, OWN_PANEL);
+    if (ship.role === 'player') effects.panel(p, _out.add(ship.flight.velocity), ship.palette.body, OWN_PANEL, OWN_PANEL_LIFE);
     else effects.panel(p, _out, ship.palette.body, clamp(r * 0.35, 0.4, 5));
   }
 

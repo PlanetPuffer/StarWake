@@ -1,11 +1,12 @@
 // The ship you fly, hurt, in the built game on the GPU, from behind as it is flown, its smoke and fire with it: for a
 // change to a kit ship's wounds (render/kitship.js, gen/shipkit/spots.js) or to what burns from them (render/damagelook.js).
 //
-//   node tests/tools/shiphurt.mjs <out folder> [sheets] [hulls] [film] [--sky blue|rose|dark] [--boost] [--near 2.6]
+//   node tests/tools/shiphurt.mjs <out folder> [sheets] [hulls] [film] [--sky blue|rose|dark] [--boost] [--near n]
 //
 // `sheets` (what it makes with none named) a picture a side, `hurt-<side>.jpg`: its ship whole, hurt, badly hurt and nearly
 // gone; `hulls` the nine ships, a row each at the five steps, `hulls.jpg`; `film` 15 seconds of one ship hurt step by step
-// and mended, `hurt.mp4` (needs ffmpeg). `--sky`: gamepage.mjs SKIES. `--near`: how many times nearer the ship is cut out of the picture on the sheets.
+// and mended, `hurt.mp4` (needs ffmpeg). `--sky`: gamepage.mjs SKIES. `--boost`: boosting all
+// the while. `--near` (2.6): how many times nearer the ship is cut out of the picture on the sheets.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -13,7 +14,7 @@ import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { SECTOR, SKIES, builtPage, openGame, setScene } from './gamepage.mjs';
 
-const o = { out: null, sky: 'blue', near: 1.9, boost: false, want: [] };
+const o = { out: null, sky: 'blue', near: 2.6, boost: false, want: [] };
 for (const argv = process.argv.slice(2); argv.length;) {
   const a = argv.shift();
   if (a === '--sky') o.sky = argv.shift();
@@ -60,7 +61,7 @@ const FLY = (ship) => {
           for (const e of sim.enemies) e.alive = false;
           p.dmg.shield = 0; p.dmg.regenTimer = 9; p.dmg.hull = p.dmg.hullMax * share;
           p.flight.throttle = 1;
-          ${o.boost ? 'p.flight.velocity.setLength(sim.playerParams.boostSpeed);' : ''}
+          ${o.boost ? "p.flight.boost = sim.playerParams.boostMax; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }));" : ''}
           sw.aim.reset(q.setFromAxisAngle(Y, base + weave * 0.5 * Math.sin(time * 0.8)).multiply(new Q().setFromAxisAngle(X, weave * 0.22 * Math.sin(time * 1.3))));
           if (!weave) p.flight.quaternion.copy(q);
           sw.advance(1 / 60);

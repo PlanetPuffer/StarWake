@@ -528,8 +528,8 @@ export function createEffects(scene) {
         for (let i = 0; i < 5; i++) light.spawn(p, flow.x + off(9), flow.y + off(9), flow.z + off(9), EMBERS[i % 2], 0.09 + Math.random() * 0.07, 0.2 + Math.random() * 0.3, 0);
       }
     },
-    /** A hull panel torn loose at `p`, flung at `vel`, of `color` (a hex or a Color) and `sz` across, tumbling away. */
-    panel(p, vel, color, sz) {
+    /** A hull panel torn loose at `p`, flung at `vel`, of `color` (a hex or a Color) and `sz` across, tumbling away for about `life` seconds. */
+    panel(p, vel, color, sz, life = PANEL_LIFE) {
       const b = panels.find((x) => x.life <= 0);
       if (!b) return;
       livePanels++;
@@ -540,7 +540,7 @@ export function createEffects(scene) {
       b.quat.setFromAxisAngle(_side.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), Math.random() * Math.PI);
       b.spin = 2 + Math.random() * 5;
       b.size = sz;
-      b.life = PANEL_LIFE * (0.7 + Math.random() * 0.5);
+      b.life = life * (0.7 + Math.random() * 0.5);
       b.color.set(color).multiplyScalar(0.8);
     },
     /** A ship or shell blowing up: a flash, a cooling fireball, sparks, smoke and dark shards. */
