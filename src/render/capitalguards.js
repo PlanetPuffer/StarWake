@@ -18,7 +18,7 @@ const LOOKS = {
 };
 /** Its flames' length (flames.js) and drawn size, by kind: a decoy's are what it is thrown for. */
 const FLAMES = { plate: [0.35, 1.2, 8], platform: [0.35, 1, 8], decoy: [1, 8, 8] };
-const LURE = 5.5; // a decoy's fire is seen from far off: a glow this wide (in the kit's units) at its mouth, round a drive's own
+const LURE = 4.6; // a decoy's fire is seen from far off: a glow this wide (in the kit's units) at its mouth, round a drive's own
 
 const shapes = new Map();
 function shapeOf(side, kind) {
