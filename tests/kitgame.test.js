@@ -88,13 +88,38 @@ test('each kit ship is two draws, inside its triangle budgets with the heaviest 
   }
 });
 
-test('a kit ship, weapons, shield, modules and growth and all, stays inside its sphere', () => {
+const _turn = new THREE.Quaternion();
+/** Where the shader (render/kitmoves.js `carry`) takes `p` on part `k`, the parts stood by `u`. */
+function carried(u, p, k) {
+  for (; k >= 0; k = u.uAt.value[k].w) {
+    const at = u.uAt.value[k], slide = u.uSlide.value[k];
+    p.sub(at);
+    const wide = 1 + slide.w * Math.max(0, p.z);
+    p.x *= wide;
+    p.y *= wide;
+    p.add(slide).applyQuaternion(_turn.copy(u.uTurn.value[k])).add(at);
+  }
+  return p;
+}
+
+/** A state of a ship's motion drawn by `rng`: all over (`ends` false), or each stick and dial at one end. */
+function anyState(rng, ends) {
+  const way = () => (ends ? rng.pick([-1, 1]) : rng.range(-1, 1)), dial = () => (ends ? rng.pick([0, 1]) : rng.range(0, 1));
+  return { ...restState(), pitch: way(), yaw: way(), roll: way(), speed: dial(), boost: dial(), brake: dial(), act: dial() };
+}
+
+test('a kit ship, weapons, shield, modules and growth and all, stays inside its sphere, however its parts stand', () => {
+  const rng = createRng(5);
   for (const design of KIT_DESIGNS) for (let seed = 0; seed < 4; seed++) {
     const extra = { shield: { id: ['standard', 'rapid', 'bulwark', 'nova'][seed] }, moduleSlots: slotsOf(design, 'module'), modules: [{ id: 'drone' }, { id: ['overdrive', 'repair', 'cloak', 'flares'][seed] }, { id: 'flares' }].slice(0, slotsOf(design, 'module')) };
     const p = plan(design, loadout(Object.keys(PRIMARIES)[seed * 2], Object.keys(SECONDARIES).slice(seed * 2, seed * 2 + slotsOf(design, 'secondary')), extra), seed);
-    const built = get({ ...specOf(p), growth: true, bars: 6 }, true), at = built.geometry.attributes.position, v = new THREE.Vector3();
+    const built = get({ ...specOf(p), growth: true, bars: 6 }, true), at = built.geometry.attributes.position, v = new THREE.Vector3(), part = built.geometry.attributes.part, moves = createMoves(built.parts);
     let reach = 0;
     for (let i = 0; i < at.count; i++) reach = Math.max(reach, v.fromBufferAttribute(at, i).length());
+    for (let n = 0; n < 12; n++) {
+      moves.set({ ...anyState(rng, n % 3), kick: rng.range(0, 1), time: rng.range(0, 9) });
+      for (let i = 0; i < at.count; i++) if (part.getX(i) >= 0) reach = Math.max(reach, carried(moves.uniforms, v.fromBufferAttribute(at, i), part.getX(i)).length());
+    }
     assert.ok(reach * kitScale(p) <= p.radius + 1e-9, `${design} ${seed}: reaches ${(reach * kitScale(p)).toFixed(2)} of ${p.radius.toFixed(2)}`);
   }
 });
@@ -276,18 +301,7 @@ test('nine kit ships are at most 20 draws, and the primary’s label stands on t
 
 /** Where the flames' shader (render/kitflames.js) puts every corner of `flames`, in the ship's units, its parts stood by `u` and its fire `long`: each flame's, and round each glow the ball its square is in however it is seen, on a ship drawn at `scale`. */
 function flamePoints(flames, u, long, scale) {
-  const { position, centre, size, part } = flames.attributes, out = [], q = new THREE.Quaternion();
-  const carry = (p, k) => {
-    for (; k >= 0; k = u.uAt.value[k].w) {
-      const at = u.uAt.value[k], slide = u.uSlide.value[k];
-      p.sub(at);
-      const wide = 1 + slide.w * Math.max(0, p.z);
-      p.x *= wide;
-      p.y *= wide;
-      p.add(slide).applyQuaternion(q.copy(u.uTurn.value[k])).add(at);
-    }
-    return p;
-  };
+  const { position, centre, size, part } = flames.attributes, out = [], carry = (p, k) => carried(u, p, k);
   for (let i = 0; i < position.count; i++) {
     const [w, h, kind] = size.array.slice(3 * i), at = new THREE.Vector3().fromBufferAttribute(centre, i), v = new THREE.Vector3().fromBufferAttribute(position, i);
     if (kind > 1.5) {
@@ -305,12 +319,11 @@ test('a ship’s flames and glow stay inside their sphere, the longest and the w
   const rng = createRng(8), longest = flameLength(100, 50, { minSpeed: 10, maxSpeed: 50, boostSpeed: 100, accel: 50 });
   for (const design of KIT_DESIGNS) for (const fine of [true, false]) {
     const built = get(spec(design, 'pulse', []), fine), [least, most] = ROLE_RADIUS[design], reach = built.flames.boundingSphere.radius;
-    const moves = createMoves(built.parts), end = (from) => (rng.chance(0.5) ? from : 1);
+    const moves = createMoves(built.parts);
     assert.deepEqual(built.flames.boundingSphere.center.toArray(), [0, 0, 0]);
     let furthest = 0;
     for (let i = 0; i < 120; i++) {
-      const way = i % 3 ? () => end(-1) : () => rng.range(-1, 1), dial = i % 3 ? () => end(0) : () => rng.range(0, 1);
-      moves.set({ ...restState(), pitch: way(), yaw: way(), roll: way(), speed: dial(), boost: dial(), brake: dial(), act: dial() });
+      moves.set(anyState(rng, i % 3));
       for (const radius of [least, most]) furthest = Math.max(furthest, ...flamePoints(built.flames, moves.uniforms, built.flame * longest * flameStretch(radius), radius / ((least + most) / 2)));
     }
     assert.ok(furthest <= reach + 1e-6, `${design}: ${furthest} past ${reach}`);
