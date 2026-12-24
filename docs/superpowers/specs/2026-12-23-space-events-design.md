@@ -196,3 +196,7 @@ PRs 2 and 3 add their scenes to `npm run gpuframe` and keep to §4's budget. The
 - **What is in the river stands out against it**, a dark shape with no gas drawn over it: a raider in it is easier to see.
 - **On Low** the gas is 8 steps, not 9, to stay in §4's budget. Measured with `gpuframe`, on a busy machine: High 5.2 → 8.3
   ms, Low 1.0 → 1.6.
+- **Measured again as built**, 180 coronas flown for each pilot (sectors 4, 8 and 12, two hands, alone and with three
+  wingmen), damage taken in the sector against the same one without: fights on ×1.06 (0.91 to 1.19 by setting; the flare
+  itself 0.04% of a full ship, 4.3% at worst), keeps out ×1.05 (nothing), sits in it ×1.31 (33%, 45% at worst). Raiders are
+  in it 0% to 1% of their time while you are not, 34% to 63% when you sit in it.
