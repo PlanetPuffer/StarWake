@@ -72,9 +72,12 @@ float noise3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
     mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }
 void main() {
   // Broken: only what stands between uKeep's two torn edges (z) is of this piece.
-  float ragged = (noise3(vAt * 0.09) - 0.5) * 26.0 + (floor(noise3(vAt * vec3(0.3, 0.3, 0.05)) * 5.0) - 2.0) * 3.4;
-  float tear = min(vAt.z + ragged - uKeep.x, uKeep.y - vAt.z - ragged);
-  if (tear < 0.0) discard;`;
+  float tear = 1e3;
+  if (uKeep.x > -900.0 || uKeep.y < 900.0) {
+    float ragged = (noise3(vAt * 0.09) - 0.5) * 26.0 + (floor(noise3(vAt * vec3(0.3, 0.3, 0.05)) * 5.0) - 2.0) * 3.4;
+    tear = min(vAt.z + ragged - uKeep.x, uKeep.y - vAt.z - ragged);
+    if (tear < 0.0) discard;
+  }`;
 
 function patch(shader) {
   Object.assign(shader.uniforms, this.userData.u);
@@ -89,7 +92,7 @@ function patch(shader) {
       float pale = dot(vColor, vec3(0.3, 0.6, 0.1));
       paint = mix(paint, mix(vColor * 1.6 + 0.05, vColor * 0.5 + 0.02, smoothstep(0.35, 0.6, pale)), worn * 0.75);
       float bare = 0.0, ember = 0.0, burnt = 0.0, torn = 0.0;
-      if (vGlow < 0.5) {
+      if (vGlow < 0.5 && (uWound[0].w > 0.0 || tear < 900.0)) { // whole, it costs none of this
         float rough = noise3(vAt * 0.16) * 0.6 + noise3(vAt * 0.55) * 0.4, near = 1e3;
         for (int i = 0; i < ${WOUNDS}; i++) if (uWound[i].w > 0.0) near = min(near, distance(vAt, uWound[i].xyz) - uWound[i].w);
         near += (rough - 0.5) * 16.0;

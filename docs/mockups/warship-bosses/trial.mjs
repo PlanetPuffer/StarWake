@@ -62,7 +62,7 @@ patch('sim/boss.js',
   ['{ at: 0.6, cooldown: 4.5, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: 15', '{ at: 0.65, cooldown: Infinity, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: 9'],
   ['closes: 250', 'closes: 420']);
 patch('sim/world.js',
-  ['damage: tuning.enemyBoltDamage * damageScale(ship), owner', "damage: tuning.enemyBoltDamage * (ship.role === 'broadside' ? [0, 1.8, 1.1, 0.8][globalThis.TRIAL_FORM] : 1) * damageScale(ship), owner"],
+  ['damage: tuning.enemyBoltDamage * damageScale(ship), owner', "damage: tuning.enemyBoltDamage * (ship.role === 'broadside' ? [0, 1, 0.6, 0.45][globalThis.TRIAL_FORM] : 1) * damageScale(ship), owner"],
   ['life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS,\n        damageKind: fireOf(ship)', "life: ENEMY_BOLT_LIFE, radius: ship.role === 'broadside' ? 3 : BOLT_RADIUS,\n        damageKind: fireOf(ship)"], // great shells
   // More guns, each slower, so a longer fight costs about what today's does.
   ['ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1));', "ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire * (e.role === 'turret' ? [0, 1, 1.3, 2][globalThis.TRIAL_FORM] : 1) : 1));"],
@@ -107,10 +107,10 @@ patch('sim/ai.js',
   ['if (ai.timer > 0 || !host.ai.course.run || !sim.player.alive) return HOLD;', 'if (ship.hidden || ai.timer > 0 || !host.ai.course.run || !sim.player.alive) return HOLD;'],
   ["  if (hullFlak(ship, sim, pace.flak, dt)) return { ...c, act: 'hullFlak' };", `  ai.deck = Math.max(0, (ai.deck ?? 4) - dt);
   if (ship.phase === 1 && ai.deck === 0 && sim.player.alive) { ai.deck = pace.launch; return { ...c, act: 'deck' }; }
-  if (hullFlak(ship, sim, pace.flak, dt)) return { ...c, act: 'hullFlak' };`],
+  if (hullFlak(ship, sim, pace.flak * [0, 1, 1.15, 1.35][globalThis.TRIAL_FORM], dt)) return { ...c, act: 'hullFlak' };`],
   ["hull: 170, shield: 0, fireInterval: 0.12, boltSpeed: 420", "hull: 170, shield: 0, fireInterval: 0.12, boltSpeed: 640"], ['boltSpeed: 640, spread: 1', 'boltSpeed: 640, spread: 0.4'],
   ['if (beam.mode === \'idle\') {', "if (pattern.cooldown === Infinity) { beam.mode = 'idle'; beam.timer = 3; return false; }\n  if (beam.mode === 'idle') {"],
-  ['VOLLEY_SHOTS = 3', 'VOLLEY_SHOTS = 3; const ROLL_EVERY = [6, 6, 5, 8]'], // a great gun's three barrels
+  ['VOLLEY_SHOTS = 3', 'VOLLEY_SHOTS = 3; const ROLL_EVERY = { 1: [6, 6, 5, 8], 2: [7, 7, 6, 9], 3: [8, 8, 7, 10] }'], // a great gun's three barrels
   // It lies with its side to you while you are in reach and it has its broadsides, and goes back to its legs past that.
   ['  if (sealed) {\n', '  if (sealed || (phase.cooldown === Infinity && far > 330 && far < course.reach)) {\n'],
   // One side's guns together: WARN of warning, their barrels following you until LOCK before the first shot; then each gun,
@@ -123,7 +123,7 @@ patch('sim/ai.js',
       wall.at = sim.time;
       readTurn(wall, t, dt);
       wall.rest -= dt;
-      if (wall.rest <= 0) { wall.from = sim.time + WARN; wall.rest = ROLL_EVERY[host.phase]; wall.locked = false; }
+      if (wall.rest <= 0) { wall.from = sim.time + WARN; wall.rest = ROLL_EVERY[globalThis.TRIAL_FORM][host.phase]; wall.locked = false; }
       if (!wall.locked && sim.time >= wall.from - LOCK) { wall.locked = true; wall.pos.copy(t.position); wall.vel.copy(t.velocity); wall.bend.copy(wall.turn); }
     }
     if (!wall.locked || sim.time > wall.from + 4) return track(ship, sim, dt), HOLD;

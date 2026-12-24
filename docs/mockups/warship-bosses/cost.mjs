@@ -15,9 +15,10 @@ try {
     const got = await p.evaluate(([quality, me, look, who]) => {
       const w = warships, { gfx, view, sim } = starwake, gl = gfx.renderer.getContext(), pixel = new Uint8Array(4), [name, today] = who.split(' ');
       w.clear(); w.S.cast = null; w.stand({ bearing: 0.7 });
+      sim.boss = null; // the last view's
       if (today) w.today(name, [0, 0, 0]); else if (who !== 'none') w.put(name);
       if (gfx.quality !== quality) { gfx.setQuality(quality); view.redraw(); }
-      w.you(me, look, 2);
+      w.you(me, look, today ? 90 : 2); // today's is jumping in for its first second
       w.seat({ me, look, fov: 66 });
       const wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       gfx.render(); wait();

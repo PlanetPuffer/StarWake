@@ -17,7 +17,7 @@ sh $S/05-dreadnought-front-and-side.jpg 1 1100 "Dreadnought, front=$F/dreadnough
 sh $S/06-dreadnought-behind-and-below.jpg 1 1100 "Dreadnought, behind=$F/dreadnought-behind.jpg" "Dreadnought, from below=$F/dreadnought-below.jpg"
 sh $S/07-carrier-deck.jpg 1 1100 "Along the Carrier\: its deck, as a strike rolls=$F/carrier-deck.jpg"
 sh $S/08-carrier-fight.jpg 1 1100 "1  The guns=$F/carrier-1-guns.jpg" "2  The bays=$F/carrier-2-bays.jpg" "3  The bridge=$F/carrier-3-bridge.jpg"
-sh $S/09-dreadnought-fight.jpg 1 1100 "1  The broadside=$F/dreadnought-1-broadside.jpg" "2  Its armour gone=$F/dreadnought-2-stripped.jpg" "3  The beam=$F/dreadnought-3-beam.jpg"
+sh $S/09-dreadnought-fight.jpg 1 1100 "1  The broadside=$F/dreadnought-1-broadside.jpg" "2  Its armour off, its missile racks next=$F/dreadnought-2-stripped.jpg" "3  The beam=$F/dreadnought-3-beam.jpg"
 sh $S/10-breaking-up.jpg 1 1100 "The Carrier breaks up=$F/carrier-breaks.jpg" "The Dreadnought breaks up=$F/dreadnought-breaks.jpg"
 t() { echo "drawtext=fontfile=/System/Library/Fonts/Helvetica.ttc:text='$1':x=$2:y=$3:fontsize=26:fontcolor=white:box=1:boxcolor=0x14171cb0:boxborderw=5"; }
 ffmpeg -y -loglevel error -i $F/sizes.jpg -vf "$(t 'New Dreadnought, 425' 350 80),$(t 'New Carrier, 420' 690 80),$(t 'a cruiser (stand-in), 300' 60 278),$(t 'You' 610 300),$(t 'the Carrier today, 135' 870 278),$(t 'The Meridian (a capital ship), 900' 440 660)" -frames:v 1 -q:v 3 $S/11-sizes.jpg
