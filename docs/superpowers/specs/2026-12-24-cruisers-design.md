@@ -281,7 +281,7 @@ guns being a third of it; the pair together keep to it.
 - The lamps are balls in lit sockets let into the crescent, no longer balls on stalks. The Vigil's engines stand in a bay, where they were open.
 - The Bombard's rams lie further apart, so you see down into the breech between them.
 
-**How it breaks:** a broken part is gone (of the breech, its block, and the chamber goes cold), and the plate round it burns away to the frames with soot, embers, fire and smoke. Dying, three small
+**How it breaks:** a broken part is gone (of the breech, its block, and the chamber goes cold), and the plate round it burns away to the frames with soot, embers, fire and smoke, its lights out. Dying, three small
 blasts run along the hull for 3 seconds; then it parts at two places into bow, middle and stern, torn ragged with the decks laid bare, each
 drifting and turning slowly. The three pieces are three draws in the same shader; all the fire is one more.
 

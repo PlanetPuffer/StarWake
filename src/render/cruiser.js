@@ -76,12 +76,11 @@ function patch(shader) {
       paint *= 1.0 - 0.2 * smoothstep(0.35, 0.8, noise3(vAt * vec3(0.05, 0.05, 0.012))) * vFinish.w; // long streaks of wear, run aft
       float worn = min(vEdge.x, min(vEdge.y, vEdge.z)), rub = noise3(vAt * 0.5) * 0.6 + noise3(vAt * 1.7) * 0.4;
       worn = vFinish.w * (1.0 - smoothstep(0.03, 0.08 + 0.4 * smoothstep(0.45, 0.78, rub), worn));
-      float pale = dot(vPaint, vec3(0.3, 0.6, 0.1)), bare = 0.0, ember = 0.0, burnt = 0.0;
+      float pale = dot(vPaint, vec3(0.3, 0.6, 0.1)), bare = 0.0, ember = 0.0, burnt = 0.0, near = 1e3;
       paint = mix(paint, mix(vPaint * 1.6 + 0.05, vPaint * 0.5 + 0.02, smoothstep(0.35, 0.6, pale)), worn * 0.75);
+      if (uHurt > 0.5) for (int i = 0; i < ${WOUNDS}; i++) if (uWound[i].w > 0.0) near = min(near, distance(vAt, uWound[i].xyz) - uWound[i].w);
       if (vGlow < 0.5 && uHurt > 0.5) {
         // Its hurts: soot spreads from where each part broke, then the plate is gone and the frame shows, embers at the edge; and at a torn end.
-        float near = 1e3;
-        for (int i = 0; i < ${WOUNDS}; i++) if (uWound[i].w > 0.0) near = min(near, distance(vAt, uWound[i].xyz) - uWound[i].w);
         if (near < 22.0 || tear < 36.0) { // the noise is dear: none of it where the hull is sound
           float rough = noise3(vAt * 0.16) * 0.6 + noise3(vAt * 0.55) * 0.4;
           near += (rough - 0.5) * 16.0;
@@ -106,7 +105,8 @@ function patch(shader) {
     .replace('#include <emissivemap_fragment>', `
       float facing = saturate(dot(normal, normalize(vViewPosition)));
       totalEmissiveRadiance += vec3(1.05, 0.27, 0.035) * ember * (0.75 + 0.25 * sin(uTime * 3.0 + vAt.x * 0.2));
-      if (vGlow > 3.5) totalEmissiveRadiance += mix(vPaint, vec3(1.0, 0.9, 0.7), 0.6 * vLit * clamp(uGun - 0.8, 0.0, 1.0)) * vLit * uGun;
+      if (vGlow > 0.5 && near < 0.0) {} // its lights are out where it is broken
+      else if (vGlow > 3.5) totalEmissiveRadiance += mix(vPaint, vec3(1.0, 0.9, 0.7), 0.6 * vLit * clamp(uGun - 0.8, 0.0, 1.0)) * vLit * uGun;
       else if (vGlow > 2.5) totalEmissiveRadiance += vPaint * uWindow;
       else if (vGlow > 1.5) totalEmissiveRadiance += vPaint * uLamp;
       else if (vGlow > 0.5) totalEmissiveRadiance += mix(vPaint, vec3(1.0), 0.5 * vLit * vLit) * (0.04 + 0.96 * vLit * vLit) * uFire;

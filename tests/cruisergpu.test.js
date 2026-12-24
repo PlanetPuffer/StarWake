@@ -37,6 +37,11 @@ for (const design of ['vigil', 'bombard']) {
   const sound = changed(whole, seen(ship));
   for (const p of ship.plan.parts) if (p.vital) ship.hurt(p.name);
   const hurt = seen(ship);
+  if (design === 'vigil') window.drawn.lamps = [whole, hurt].map(({ px }) => { // the lamps' blue light, ahead of the stern (the engines' is as blue)
+    let n = 0;
+    for (let i = 28 * SIZE * 4; i < px.length; i += 4) if (px[i + 2] > 1.4 * px[i] + 20 && px[i + 1] > 1.2 * px[i] + 20 && px[i + 1] > 200) n++;
+    return n;
+  });
   ship.breakUp();
   for (let t = 0; t <= DYING; t += 0.1) ship.update(0.1, eye, () => {});
   const broken = seen(ship), pieces = ship.object.children.filter((o) => o.visible), alone = pieces.map((mine) => { for (const o of pieces) o.visible = o === mine; return rows(seen(ship)); });
@@ -59,6 +64,7 @@ test('the cruisers\' shader compiles, and draws one whole, hurt and in three pie
     assert.deepEqual(errors.filter((e) => !/GPU stall|GL Driver Message/.test(e)), []);
     assert.equal(drawn.error, 0);
     assert.equal(drawn.programs, 2, 'the hull\'s and the flames\', the pieces\' the same as the hull\'s');
+    assert.ok(drawn.lamps[0] > 2 && drawn.lamps[1] === 0, `lamps lit, whole and broken: ${drawn.lamps}`);
     for (const design of ['vigil', 'bombard']) {
       const d = drawn[design], row = (z) => 80 + z / 2.5;
       assert.equal(d.calls, 2);
