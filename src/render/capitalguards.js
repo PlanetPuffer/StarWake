@@ -70,14 +70,14 @@ export function createGuard(side, kind) {
  * each frame stands each of its `guards` (`{ kind, alive, flight, guns }`) where it is, `alpha` of the way through that step.
  */
 export function createCapitalGuards(root) {
-  const drawn = new Map(); // by the sim's own object
+  const drawn = new Map(), seen = new Set(); // both by the sim's own object, `seen` for each frame
   return {
     beforeStep() {
       for (const [g, { from }] of drawn) from.position.copy(g.flight.position), from.quaternion.copy(g.flight.quaternion);
     },
     sync(capitals, alpha = 1) {
-      const seen = new Set();
-      for (const cap of capitals) for (const g of cap.guards ?? []) {
+      seen.clear();
+      for (const cap of capitals) for (const g of cap.guards) {
         if (!g.alive) continue;
         seen.add(g);
         if (!drawn.has(g)) {

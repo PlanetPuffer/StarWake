@@ -17,7 +17,7 @@ const PARTS = Object.freeze({
   },
   defences: {
     name: 'Defences', broken: 'Its shields and guns start your next battle damaged.',
-    levels: ['In a battle two shield plates stand out toward the enemy capital and stop its fire until they break.', 'Two gun platforms stand by it and fire on enemies that come near.'],
+    levels: ['Two shield plates stand out beside it and stop enemy fire until they break.', 'Two gun platforms stand by it and fire on enemies that come near.'],
   },
   engines: {
     name: 'Engines', broken: 'It joins you less often.',

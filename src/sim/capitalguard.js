@@ -11,11 +11,13 @@ import { segmentSphereHit } from './collision.js';
 import { arriving } from './hyperspace.js';
 import { hostile } from './sides.js';
 
-/** Its plates stand this far out from its keel line toward its foe, abreast of its bow and its stern: clear of its bays' ways, where most of the enemy's shells cross. Its own guns' cross there too, and are let by. */
-export const PLATE_POSTS = Object.freeze([-305, 305].map((z) => Object.freeze([285, 0, z])));
+/** Its plates stand this far out from its keel line toward its foe, one over the other just ahead of its bays' ways: the enemy's capital lies ahead of it, so its shells cross there. Its own guns' cross there too, and are let by. */
+export const PLATE_POSTS = Object.freeze([55, -55].map((y) => Object.freeze([285, y, -305])));
+/** With no capital to face, one off each flank, by its bow and by its stern: far enough along to leave its cover guns their view. */
+const FLANK_POSTS = Object.freeze([[285, 0, -450], [-285, 0, 450]].map(Object.freeze));
 /** A plate takes this much before it breaks: a broadside is 100, all its shells together. More wins too many battles (see the design's Built, PR 3). */
 export const PLATE_HULL = 75;
-/** They turn about its keel line as the foe does, at this most (radians a second), and the one at the end the foe lies toward slides out past its post, by this most, at this rate. */
+/** They turn about its keel line as the foe does, at this most (radians a second), and slide on ahead of their posts, the further ahead it lies the further, by this most, at this rate. */
 const TURN = 0.2, SLIDE = 120, SLIDE_RATE = 20;
 
 /** Its platforms, one off each flank, amidships and over its bays' ways. */
@@ -52,7 +54,9 @@ const FAN = 0.5;           // they spread this far (radians) from one another
 const UP = new Vector3(0, 1, 0), KEEL = new Vector3(0, 0, 1), AHEAD = new Vector3(0, 0, -1);
 /** `v`, no further than `most` from 0. */
 const clamp = (v, most) => Math.max(-most, Math.min(most, v));
-const PLATE_BOX = Object.freeze([0, 0, 0, 10, 48, 80]), PLATFORM_BOX = Object.freeze([0, 0, 0, 28, 9, 28]);
+/** A plate's half height and half length, drawn so (gen/shipkit/guards.js). */
+export const PLATE = Object.freeze({ high: 48, long: 80 });
+const PLATE_BOX = Object.freeze([0, 0, 0, 10, PLATE.high, PLATE.long]), PLATFORM_BOX = Object.freeze([0, 0, 0, 28, 9, 28]);
 const PIECES = 4;          // a shell's way in a step is tested in this many straight pieces
 const _a = new Vector3(), _b = new Vector3(), _q = new Quaternion();
 
@@ -65,7 +69,7 @@ const pose = () => ({ position: new Vector3(), quaternion: new Quaternion(), vel
  */
 export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
   const guards = cap.guards, said = new Set();
-  let out = foe ? 0 : 1, turn = null, slide = 0; // `turn`: about its keel, 0 starboard; `slide`: aft, or with less than 0 ahead
+  let out = foe ? 0 : 1, turn = null, slide = 0; // `turn`: about its keel, 0 starboard; `slide`: ahead, less than 0
   let throws = has.decoys ? DECOY_THROWS : 0, wait = 0;
 
   /** `line` once in a battle, with event `ev`: whether this is that once. */
@@ -74,15 +78,16 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
   function solid(kind, hp, box) {
     const hull = hullOf({ boxes: [box] });
     const g = { id: newId(), kind, alive: true, solid: false, hp, hull, radius: hull.reach, arrival: 0, flight: pose(), struck: (shot) => shotAt(g, shot) };
-    guards.push(g);
     return g;
   }
-  const plates = (has.plates ? PLATE_POSTS : []).map((post) => ({ g: solid('plate', PLATE_HULL, PLATE_BOX), post }));
+  const plates = (has.plates ? (foe ? PLATE_POSTS : FLANK_POSTS) : []).map((post) => ({ g: solid('plate', PLATE_HULL, PLATE_BOX), post }));
   const platforms = (has.platforms ? PLATFORM_POSTS : []).map((post) => {
     const g = solid('platform', PLATFORM_HULL, PLATFORM_BOX);
     g.guns = [1, -1].map(() => ({ yaw: 0, pitch: 0.12, kick: 0 }));
     return { g, post, turrets: [1, -1].map((s, i) => ({ pos: new Vector3(post[0], post[1] + s * GUN_UP, post[2]), up: new Vector3(0, s, 0), wait: i * PLATFORM_GUNS.every / 2, foe: null, fired: -Infinity })) };
   });
+
+  const kept = [...plates, ...platforms].map(({ g }) => g); // in its hull until it has arrived
 
   function broken(g, falling = false) {
     g.alive = g.solid = false;
@@ -108,13 +113,10 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
     if (foe?.alive) {
       const { x, y, z } = toLocal(cap, foe.flight.position, _a), to = Math.atan2(y, x), off = turn === null ? 0 : to - turn;
       turn = turn === null ? to : turn + clamp(Math.atan2(Math.sin(off), Math.cos(off)), TURN * dt);
-      slide += clamp(clamp((PLATE_POSTS[0][0] * z) / Math.max(1, Math.hypot(x, y)), SLIDE) - slide, SLIDE_RATE * dt);
+      slide += clamp(Math.max(-SLIDE, Math.min(0, (PLATE_POSTS[0][0] * z) / Math.max(1, Math.hypot(x, y)))) - slide, SLIDE_RATE * dt);
     }
     const a = turn ?? 0, k = FROM + (1 - FROM) * out * (2 - out);
-    for (const { g, post: [x, , z] } of plates) {
-      const at = foe || z < 0 ? a : a + Math.PI; // with no enemy's to face, one off each flank
-      stand(g, Math.cos(at) * x * k, Math.sin(at) * x * k, z + (z < 0 ? Math.min(0, slide) : Math.max(0, slide)), at);
-    }
+    for (const { g, post: [x, y, z] } of plates) stand(g, (Math.cos(a) * x - Math.sin(a) * y) * k, (Math.sin(a) * x + Math.cos(a) * y) * k, z + slide, x < 0 ? a + Math.PI : a);
     for (const { g, post: [x, y, z] } of platforms) stand(g, x * k, y * (0.4 + 0.6 * k), z, 0);
   }
 
@@ -234,6 +236,7 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
         guards.length = 0;
         return;
       }
+      guards.push(...kept.splice(0));
       place(dt);
       stopShells();
       firePlatforms(dt);
