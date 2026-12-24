@@ -492,6 +492,30 @@ const BREAK_JOINT = (i, seconds) => `(() => {
   return part.alive ? 'FAIL: joint standing' : 'broken';
 })()`;
 
+/**
+ * Your ship at `from`, facing `to`, its top to the dead ship's (each an expression for a point in that ship's own frame,
+ * of its `plan`, `V` a vector and `tight` the middle of its tight way), the fighters gone.
+ */
+const AT_DEAD_SHIP = (from, to) => `(() => {
+  const { sim } = starwake, { plan, flight } = sim.deadShip, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor;
+  const way = plan.pieces.find((p) => p.kind === 'way').middles[0], tight = plan.line.find((p) => p.distanceTo(way) < 1e-6);
+  const at = (p) => p.clone().applyQuaternion(flight.quaternion).add(flight.position), a = at(${from}), b = at(${to});
+  for (const e of sim.enemies) e.alive = false;
+  f.position.copy(a);
+  f.quaternion.setFromUnitVectors(new V(0, 0, -1), b.sub(a).normalize());
+  const top = new V(0, 1, 0).applyQuaternion(flight.quaternion).applyQuaternion(f.quaternion.clone().invert());
+  f.quaternion.multiply(new Q().setFromAxisAngle(new V(0, 0, 1), Math.atan2(-top.x, top.y)));
+  const turn = f.quaternion.clone();
+  for (let i = 0; i < 24; i++) { // held there while the camera comes round
+    f.position.copy(a);
+    f.quaternion.copy(turn);
+    f.velocity.set(0, 0, 0);
+    starwake.aim.reset(turn);
+    starwake.advance(1 / 60);
+  }
+  return 'ok';
+})()`;
+
 /** Jump to sector n with `changes` (see jumpToSector in src/main.js), failing unless `check` then holds. */
 const JUMP = (n, changes, check) => `(() => {
   if (!starwake.jumpToSector(${n}, ${changes})) return 'FAIL: jumpToSector refused';
@@ -4387,6 +4411,27 @@ export const SCENARIOS = {
       SNARED(side, 8, null),
       { settle: 1.5 },
       { shot: 'rogue' },
+    ],
+  },
+  'dead-ship': {
+    describe: 'a dead ship adrift (in no run yet): where you drop in, over its torn roof, at its bow, in the middle hall and in its tight way (--seed: another ship)',
+    steps: ({ side, seed }) => [
+      ...launchRun(side, 1),
+      ...invincible,
+      { call: JUMP(6, JSON.stringify({
+        deadShip: true, boss: null, mix: { kind: 'solo', wing: 0 }, planet: false, capital: null, battle: null,
+        territory: fillTerritory('open', side, side === 'compact' ? 'hegemony' : 'compact'), sectorSeed: seedFor('belt', seed ?? 4242),
+      }), 'Boolean(starwake.sim.deadShip)') },
+      { settle: 1.5 },
+      { shot: 'dropped' },
+      { call: AT_DEAD_SHIP('new V(260, 300, -330)', 'new V(0, 0, 0)') },
+      { shot: 'over' },
+      { call: AT_DEAD_SHIP('plan.line[0].clone().add(new V(60, 40, -60))', 'plan.line[1]') },
+      { shot: 'bow' },
+      { call: AT_DEAD_SHIP('plan.pieces[3].middles[0]', 'plan.pieces[4].middles[0]') },
+      { shot: 'heart' },
+      { call: AT_DEAD_SHIP("plan.line[plan.line.indexOf(tight) - 2]", 'tight') },
+      { shot: 'tight' },
     ],
   },
   incursion: {

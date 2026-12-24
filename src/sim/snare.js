@@ -5,7 +5,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { TEAR_Z, snareSolids } from '../gen/snareplan.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
-import { hulkSpheres } from '../gen/hulks.js';
+import { thinned } from '../gen/scene.js';
 import { RAIDER_FINISH } from '../gen/palettes.js';
 import { hullOf } from './boss.js';
 import { ROLE_STATS } from './ai.js';
@@ -24,16 +24,7 @@ const UP = new Vector3(0, 1, 0);
 export const snarePose = () => ({ position: new Vector3(0, 0, -SNARE_AHEAD), quaternion: new Quaternion().setFromAxisAngle(UP, Math.PI + YAW) });
 
 /** A sector's `plan` with the field round the Snare nearly bare. */
-export function clearField(plan) {
-  const middle = [0, 0, -SNARE_AHEAD / 2];
-  const clear = (pos, radius) => Math.hypot(pos[0] - middle[0], pos[1] - middle[1], pos[2] - middle[2]) - radius >= SNARE_CLEARING;
-  return {
-    ...plan,
-    asteroids: plan.asteroids.filter((a) => clear(a.pos, a.radius)),
-    satellites: plan.satellites.filter((s) => clear(s.pos, s.radius)),
-    wrecks: plan.wrecks.filter((w) => hulkSpheres([w]).every((s) => clear(s.pos, s.radius))),
-  };
-}
+export const clearField = (plan) => thinned(plan, ({ pos: [x, y, z], radius }) => Math.hypot(x, y, z + SNARE_AHEAD / 2) - radius >= SNARE_CLEARING);
 
 /** The paint of its joints by who built it; rogues build it from scrap. */
 const ROGUE_PARTS = Object.freeze({ body: 0x9a7a55, accent: 0x5c6a4a, dark: 0x1c1b18, glow: 0xffa21e, rim: 0xffa21e });
