@@ -286,6 +286,13 @@ at the top left names the sector's number, its environment and its seed, with th
 wave, `BOSS` or `GATE OPEN` beneath; the score and combo sit at the top right,
 and the boss's health bar at the top centre.
 
+In a star corona, from sector 3, the star may throw a **solar flare** across the
+sector in the middle of a fight. The comms say which side it is on, its course
+shows faintly for eight seconds, and the radar draws it as a band. Then it burns
+for about twenty seconds, taking 2.5% of your full shield and hull for each second
+you are in it, and holding your shield down. It burns everyone alike, so a raider
+that follows you across it burns too; the rest of the sector is clear.
+
 From sector 3, about one route card in three is a planet sector: after one wave,
 dive into the marked planet's atmosphere to fight on its surface, then climb past
 the ceiling to meet the boss back in space. The ground targets are optional;
@@ -342,7 +349,7 @@ environment type, `T` rebuild this sector with the next twist (then none), `Y` r
 (again: the next biome; climbing out goes on to the boss),
 `Tab+C` +1,000 credits (between runs, in the hangar: `Shift+C`), `Tab+R` fill the consumables
 carry (what is left banks with the run), `Tab+B` call a beacon wing without
-spending a beacon, `Tab+V` an elite one, `Tab+G` bring a distress call now. Using any of
+spending a beacon, `Tab+V` an elite one, `Tab+G` bring a distress call now, `Tab+P` a solar flare. Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,
 **New seed** rolls a random one), changes nothing about what a run earns:
 a run that used them banks its best score, mastery, standing and war shift as any other. `P` toggles a frame probe under the FPS

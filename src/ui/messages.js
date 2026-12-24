@@ -18,7 +18,7 @@ import { BAY, ENGINE, NODE, STEPS, sectionOf, sectionWord, stepsOf } from '../si
 import { isSquadron } from '../sim/sectormix.js';
 import { homeGround } from '../sim/territory.js';
 import { NEMESIS, TRUST } from '../sim/story.js';
-import { CALLS, nameOf } from '../sim/radio.js';
+import { CALLS, URGENT, nameOf } from '../sim/radio.js';
 import { HAIL_TIME, RIVAL_CALLS } from '../sim/voices/rivals.js';
 import { DEFEND_TIME } from '../sim/defend.js';
 import { INTERCEPT_TIME } from '../sim/intercept.js';
@@ -356,7 +356,7 @@ function callout(ev) {
   const callsign = ev.name.toUpperCase();
   const voice = {
     name: callsign, text: ev.text, foe, rival: ev.rival === true, css: mark.css, shape: mark.shape,
-    talk: ev.talk?.id ?? null, weight: (CALLS[ev.what] ?? RIVAL_CALLS[ev.what])?.priority ?? 1, ...(ev.echo ? { echo: true } : {}),
+    talk: ev.talk?.id ?? null, weight: ev.what === 'space' ? URGENT : (CALLS[ev.what] ?? RIVAL_CALLS[ev.what])?.priority ?? 1, ...(ev.echo ? { echo: true } : {}),
   };
   if (!ev.hail) return { voice };
   return {
