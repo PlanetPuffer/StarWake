@@ -420,7 +420,7 @@ test('every engined ship’s flame is read against its own flight: it grows with
   const actors = createActors(sim, root);
   const [dart] = sim.spawnGroup('dart', new THREE.Vector3(0, 0, -200), 1);
   frame(actors, DT);
-  // A kit ship (yours, the Wayfarer) burns by a dial on its one flame mesh; every other by its flame meshes' scale.
+  // A kit ship (yours) burns by a dial on its one flame mesh; every other by its flame meshes' scale.
   const flame = (ship) => actors.meshOf(ship).getObjectByName('flame');
   const flameOf = (ship) => flame(ship).material.uniforms?.uLong.value ?? flame(ship).scale.z;
   const sizeOf = (ship) => {
@@ -631,4 +631,127 @@ test('a wingman refitted mid-fight is drawn as they were until their new ship is
   assert.ok(actors.meshOf(e) !== old && actors.meshOf(e).userData.version, 'the new one, built');
   assert.ok(under(root, actors.meshOf(e)) && !under(root, old));
   actors.dispose();
+});
+
+test('each ship’s own motion runs while what sets it off does, and stops after', async () => {
+  const { mergeProgress, shipStats } = await import('../src/sim/progress.js');
+  const flying = (id, loadout) => {
+    const progress = mergeProgress({ fleet: { [id]: { tracks: {}, secondarySlots: 2, moduleSlots: 1 } }, ship: id });
+    const sim = arena(loadout, {}, 5, { ship: shipStats(progress, id) }), actors = createActors(sim, new THREE.Group());
+    for (let i = 0; i < 200; i++) { // a Shepherd's pack is out, and its deck shut
+      step(sim, actors);
+      frame(actors, i * DT);
+    }
+    let mesh = null, calls = null;
+    const act = () => {
+      if (actors.meshOf(sim.player) !== mesh) calls = spy(mesh = actors.meshOf(sim.player), 'fly');
+      frame(actors, DT);
+      return calls.at(-1)[1].act;
+    };
+    const hurt = () => { act(); return calls.at(-1)[1].hurt; };
+    if (id === 'nightjar') sim.player.cloaked = false;
+    assert.equal(act(), 0, `${id} at rest`);
+    return { p: sim.player, sim, emit: emitting(sim), act, hurt, later: (s) => { for (let i = 0; i < s / DT; i++) step(sim, actors); } };
+  };
+  const arms = { secondarySlots: 2, secondaries: [{ id: 'swarm', level: 1 }, { id: 'mines', level: 1 }], moduleSlots: 1, modules: [{ id: 'repair', level: 1 }] };
+
+  const gunship = flying('gunship', arms);
+  gunship.emit({ type: 'hit', targetId: gunship.p.id, shield: false, pos: new THREE.Vector3(0, 0, -1) });
+  gunship.act();
+  assert.equal(gunship.act(), 1, 'hit: its plates clamp');
+  gunship.later(1);
+  assert.equal(gunship.act(), 0);
+
+  const tender = flying('tendership', arms);
+  tender.p.modules[0].active = 1;
+  assert.equal(tender.act(), 1, 'a module runs: its crane works');
+  tender.p.modules[0].active = 0;
+  assert.equal(tender.act(), 0);
+
+  const nightjar = flying('nightjar', arms);
+  nightjar.p.cloaked = true;
+  assert.equal(nightjar.act(), 1, 'dark: its slits are covered');
+  nightjar.p.cloaked = false;
+  assert.equal(nightjar.act(), 0);
+
+  const mattock = flying('mattock', arms), [swarm, mines] = mattock.p.secondaries;
+  swarm.phase = 'painting';
+  assert.equal(mattock.act(), 1, 'aiming a secondary: its bays are out');
+  swarm.phase = 'idle';
+  assert.equal(mattock.act(), 0);
+  mines.charges--;
+  assert.equal(mattock.act(), 1, 'one gone from its bay');
+  mattock.later(1.2);
+  assert.equal(mattock.act(), 0);
+  mines.charges = 0; // refitted aboard: a weapon newly fitted comes with none
+  mattock.emit({ type: 'refit', id: mattock.p.id });
+  mattock.act();
+  assert.equal(mattock.act(), 0, 'a refit is no shot');
+
+  const shepherd = flying('shepherd', arms), drones = shepherd.sim.pack.drones;
+  drones[0].alive = false;
+  assert.equal(shepherd.act(), 0, 'one lost opens nothing');
+  drones[0].alive = true;
+  assert.equal(shepherd.act(), 1, 'one launched: its deck opens');
+  shepherd.later(2.5);
+  assert.equal(shepherd.act(), 0);
+  drones.at(-1).alive = true;
+  assert.equal(shepherd.act(), 0, 'the module’s drone leaves its cradle, not the deck');
+  shepherd.p.landing = {};
+  assert.equal(shepherd.act(), 0, 'aboard a capital');
+  shepherd.p.landing = null;
+  assert.equal(shepherd.act(), 1, 'launched from its bay, the pack with it');
+
+  const grafter = flying('grafter', arms), { rack } = grafter.sim, { dmg } = grafter.p;
+  rack.prey = grafter.sim.spawnEnemy('dart', new THREE.Vector3(0, 0, -60));
+  grafter.act();
+  assert.equal(grafter.act(), 1, 'its tendril is out: its bow stands open');
+  rack.prey = null;
+  for (let i = 0; i < 30; i++) grafter.act();
+  assert.equal(grafter.act(), 0, 'and shuts once it is back');
+  assert.equal(grafter.hurt(), 0, 'whole');
+  dmg.hull = dmg.hullMax * 0.3;
+  assert.ok(Math.abs(grafter.hurt() - 0.5) < 1e-9, 'half way from where its flesh starts to split');
+  gunship.p.dmg.hull = gunship.p.dmg.hullMax * 0.3;
+  assert.equal(gunship.hurt(), 0, 'only a Grafter has flesh to split');
+});
+
+test('made ready in steps, a rival flight’s ships are all built; asked to hurry, their near versions are left for play', async () => {
+  const { matesAt } = await import('./handskit.js');
+  const { mateShip } = await import('../src/sim/squadron.js');
+  const { kitLoadout } = await import('../src/sim/kits.js');
+  const { planShip } = await import('../src/gen/shipplan.js');
+  const { createRng } = await import('../src/core/rng.js');
+  const { buildSlices, peek, pending, specOf } = await import('../src/render/kitbuild.js');
+  while (pending() > 0) buildSlices(50);
+  const ready = (seed, hurry) => {
+    const sim = arena(), pilots = matesAt('hegemony', 'regular', 4, seed);
+    sim.flight = { pilots };
+    const steps = createActors(sim, new THREE.Group()).read('high');
+    while (!steps.next(hurry).done);
+    return pilots.map((pilot) => specOf(planShip(createRng(1), mateShip(pilot), null, kitLoadout(pilot.kit))));
+  };
+  const flight = ready(3, true);
+  assert.ok(flight.length >= 4 && flight.every((spec) => peek(spec, false)), 'one could not be seen');
+  assert.ok(pending() > 0, 'nothing left for play');
+  while (pending() > 0) buildSlices(0);
+  assert.ok(flight.every((spec) => peek(spec, true)));
+  ready(4, false);
+  assert.equal(pending(), 0);
+});
+
+test('a hit on any ship is drawn, a capital’s turrets and a shoal’s needlefins too, which are drawn all as one', async () => {
+  const { capitalRaid } = await import('./benchkit.js');
+  const { TURRET_ROLE } = await import('../src/render/turrets.js');
+  const shoal = arena();
+  shoal.spawnGroup('needlefin', new THREE.Vector3(0, 0, -200), 1);
+  for (const [sim, role] of [[capitalRaid(), TURRET_ROLE], [shoal, 'needlefin']]) {
+    const actors = createActors(sim, new THREE.Group()), emit = emitting(sim);
+    sim.drainEvents();
+    for (const ship of sim.enemies) emit({ type: 'spawn', ship }); // a raid's own were drained as it was flown
+    frame(actors, 0);
+    assert.ok(sim.enemies.some((e) => e.role === role && actors.ships.has(e.id)), `no ${role}`);
+    for (const e of sim.enemies) emit({ type: 'hit', targetId: e.id, shield: false, pos: e.flight.position.clone(), normal: new THREE.Vector3(0, 1, 0) });
+    frame(actors, DT);
+  }
 });

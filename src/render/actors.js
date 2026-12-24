@@ -314,6 +314,9 @@ const TURN_FULL = 1.4;     // …its tail swung all the way over turning this fa
 const BUILD_MS = 3;       // a frame's share for building the kit ships still wanted (see kitbuild.js)
 const HURT_FROM = 0.6;    // a grown ship's flesh starts to split at this share of its hull (it smokes from half)
 const FIRING = 0.2;       // a gun that fired this lately (s) is still firing
+const SHUT_FOR = 0.6;     // a Gunship's shoulder plates stay clamped this long after a hit (s)…
+const BAY_FOR = 0.9;      // …a Mattock's bays out this long after a secondary leaves them…
+const DECK_FOR = 2.2;     // …and a Shepherd's deck open this long as its pack launches
 const TURN_EASE = 6, FLINCH_FADE = 3.5, GULP_TIME = 0.9, OPEN_EASE = 7;
 const _turn = new THREE.Quaternion();
 
@@ -485,16 +488,46 @@ export function createActors(sim, root) {
     mesh.userData.setEngines(entry.flame, entry.steady);
   }
 
+  /** A kit ship's own motion, by its design (the spec's table): whether what sets it off is so. A design not here has none. What it must remember is its entry's `own`, begun anew with each ship drawn. */
+  const OWN = {
+    gunship: ({ own }) => sim.time - (own.struck ?? -Infinity) < SHUT_FOR, // its shoulder plates clamp shut
+    tendership: ({ ship }) => (ship === sim.player ? sim.player.modules.some(running) : ship.kit?.module?.active > 0), // its crane works
+    nightjar: ({ ship }) => ship.cloaked, // its covers close over its slits
+    mattock({ ship, own }) { // its bays swing out
+      const racks = (ship === sim.player ? sim.player : ship.kit)?.secondaries;
+      if (!racks) return false;
+      let left = 0, held = false;
+      for (const s of racks) {
+        left += s.charges;
+        held ||= s.phase !== 'idle';
+      }
+      if (left < own.racks) own.loosed = sim.time;
+      own.racks = left;
+      return held || sim.time - (own.loosed ?? -Infinity) < BAY_FOR;
+    },
+    shepherd({ ship, own }) { // its deck opens, its lift comes up
+      if (ship !== sim.player) return false;
+      const { drones } = sim.pack;
+      let out = 0; // of the pack: not the module's drone, the last, which has a cradle; none while you are aboard a capital (pack.js)
+      if (!ship.landing) for (let i = 0; i < drones.length - 1; i++) if (drones[i].alive) out++;
+      if (out > (own.out ?? 0)) own.launched = sim.time;
+      own.out = out;
+      return sim.time - (own.launched ?? -Infinity) < DECK_FOR;
+    },
+    grafter: ({ ship }) => ship === sim.player && lash.out, // its bow stands open while its tendril is out
+  };
+  const running = (m) => m.active > 0;
+
   const asked = {};
-  /** A kit ship's moving parts this frame: how it flies, and its guns' recoil after its last shot. */
+  /** A kit ship's moving parts this frame: how it flies, its own motion, and its guns' recoil after its last shot. */
   function move(entry, stepDt, change, dt) {
     const { ship, mesh } = entry, since = sim.time - (entry.fired ?? -Infinity);
     mesh.userData.recoil(recoil(since), since < FIRING, dt);
     flightWant(asked, ship.flight, entry.prevQuat, stepDt, change, ship.params);
     asked.kick = mesh.userData.state.kick;
     asked.spin = mesh.userData.state.spin;
-    asked.act = ship === sim.player && lash.out ? 1 : 0; // a Grafter's bow stands open while its tendril is out…
-    asked.hurt = ship.plan.design === 'grafter' ? Math.min(1, Math.max(0, (HURT_FROM - ship.dmg.hull / ship.dmg.hullMax) / HURT_FROM)) : 0; // …and its flesh splits and dims as it smokes
+    asked.act = OWN[ship.plan.design]?.(entry) ? 1 : 0;
+    asked.hurt = ship.plan.design === 'grafter' ? Math.min(1, Math.max(0, (HURT_FROM - ship.dmg.hull / ship.dmg.hullMax) / HURT_FROM)) : 0; // a Grafter's flesh splits and dims as it smokes
     mesh.userData.fly(dt, asked);
   }
 
@@ -569,13 +602,13 @@ export function createActors(sim, root) {
     if (ship.role === 'needlefin') {
       const pose = new THREE.Object3D();
       Object.assign(pose.userData, FIN_LOOKS);
-      ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0 });
+      ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
     if (ship.role === TURRET_ROLE || ship.mount?.host.flagship) { // in the scene, so a muzzle flash or a shield's flash on it is drawn; a cruiser's parts are its own mesh's (cruiserfight.js)
       const pose = turretPose();
       group.add(pose);
-      ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0 });
+      ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
     const mesh = meshFor(ship);
@@ -584,7 +617,7 @@ export function createActors(sim, root) {
       ship, mesh,
       prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(),
       prevArrival: ship.arrival, streak: null, carry: 0, // its hyperspace arrival as last stepped, and its streak's last point
-      jets: jetsOf(ship), prevSpeed: ship.flight.velocity.length(),
+      jets: jetsOf(ship), prevSpeed: ship.flight.velocity.length(), own: {},
     });
   }
   /**
@@ -606,6 +639,7 @@ export function createActors(sim, root) {
     group.remove(entry.mesh);
     entry.mesh.userData.dispose();
     entry.mesh = mesh;
+    entry.own = {};
     entry.mesh.position.copy(entry.ship.flight.position);
     entry.mesh.quaternion.copy(entry.ship.flight.quaternion);
     group.add(entry.mesh);
@@ -670,6 +704,7 @@ export function createActors(sim, root) {
       }
       case 'hit': {
         const entry = ev.targetId === null ? null : ships.get(ev.targetId);
+        if (entry) entry.own.struck = sim.time;
         if (ev.targetId === null) effects.rockHit(ev.pos, ev.effect);
         else if (ev.shield && entry && !(entry.ship.mount?.host.capital && shielded(entry.ship))) {
           effects.shieldFlash(entry.mesh, entry.ship.radius, toLocal(entry.ship.flight, ev.pos));
@@ -780,7 +815,7 @@ export function createActors(sim, root) {
     ships,
     poseOf,
     meshOf: (ship) => ships.get(ship.id)?.mesh ?? null,
-    /** The events waiting in the sim handled in steps, as `sync` would at once: a generator that yields after each, for the ships that come with them, and as their kit hulls are built. */
+    /** The events waiting in the sim handled in steps, as `sync` would at once: a generator that yields after each, for the ships that come with them, and as their kit hulls are built. Asked to hurry (`next(true)`, jump.js), it leaves the near ones to be built in play. */
     *read(quality) {
       for (const ev of sim.drainEvents()) {
         handle(ev, quality);
@@ -789,9 +824,9 @@ export function createActors(sim, root) {
       }
       // Who is known to be coming too, so its arrival mid-fight finds its ship built.
       for (const pilot of [...(sim.flight?.pilots ?? []), ...(sim.duel?.foes ?? [])]) wantPilot(pilot);
-      while (pending() > 0) {
+      for (let hurry = false; pending(hurry) > 0;) {
         buildSlices(BUILD_MS);
-        yield;
+        hurry = yield;
       }
     },
     beforeStep() {

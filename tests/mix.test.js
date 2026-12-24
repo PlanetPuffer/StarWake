@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
+import { KINDS, comingIn } from '../src/audio/arrivals.js';
 import { createAudio } from '../src/audio/audio.js';
 import { createRng } from '../src/core/rng.js';
 import { createHearing } from '../src/audio/hearing.js';
 import { BUSES, DUCKS, createMix } from '../src/audio/mix.js';
+import { levelOf } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { FOES } from '../src/audio/fight.js';
 import { SOUND_OF, WEAPON_SOUNDS } from '../src/audio/weapons.js';
@@ -213,8 +215,31 @@ test("the same gun is on your bus when it is yours, and on everyone's when it is
   assert.equal(audio.playing('hits'), 1);
 });
 
+test("a penetration missile's breach is heard on every ship it chains to, all sent in one step, as plainly as on the first", () => {
+  const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: ON, ...fakeTimer() });
+  audio.resume();
+  const pings = [undefined, 1, 2, 3, 4, 5].map((link) => {
+    fake.nodes.length = 0;
+    audio.breach(link, { near: 0.4, side: 0, level: 1, theirs: true });
+    const ping = fake.nodes.find((n) => n.type === 'square');
+    return { at: ping.began, hz: ping.frequency.events[0].v, level: levelOf('breach', link) * Math.max(...ping.to[0].gain.events.map((e) => e.v)) };
+  });
+  assert.equal(audio.playing('hits'), 6);
+  fake.clock().currentTime = 5;
+  for (let i = 0; i < 12; i++) audio.hit('light', null, { near: 0.5, side: 0, level: 1, theirs: true });
+  const full = fake.nodes.length;
+  for (const link of [undefined, 1, 2, 3, 4, 5]) audio.breach(link, { near: 0.4, side: 0, level: 1, theirs: true });
+  assert.equal(fake.nodes.slice(full).filter((n) => n.type === 'square').length, 5, 'a link lost in a busy fight, or the hit it starts from in place of another');
+  assert.ok(audio.playing('hits') <= BUSES.hits.cap + 2);
+  for (let i = 1; i < pings.length; i++) {
+    assert.ok(pings[i].at > pings[i - 1].at, `link ${i} is heard with the one before it`);
+    if (i > 1) assert.ok(pings[i].hz > pings[i - 1].hz, `link ${i} is no higher`);
+    assert.ok(pings[i].level > pings[0].level, `link ${i} is lost under the hit it starts from`);
+  }
+});
+
 test('every sound is over when it says it is, so its bus counts it right', () => {
-  const ways = { foe: Object.keys(FOES).map((kind) => [kind]), hit: [['shield', 'strong'], ['light'], ['creature'], ['light', 'weak'], ['armoured', 'sealed'], ['creature', 'strong']], hitYou: [[true], [false]], explosion: [[0.5], [4], [12], [30], [66]], killed: [[false], [true]], tell: [[0.5], [1.6], [6]], inbound: [['compact'], ['hegemony'], ['bloom'], ['rogue']], stand: [['compact'], ['bloom']], breach: [[0], [2]], boost: [[true]], arrival: [[], [2.5, true]], lockTick: [[1]], lockWarn: [[1]], missileWarn: [[true]], sacTell: [[1.6]], lungeTell: [[1.1]], hail: [['compact'], ['hegemony']], pickup: [['hull']], tendrilCreak: [[0], [1]] };
+  const ways = { foe: Object.keys(FOES).map((kind) => [kind]), hit: [['shield', 'strong'], ['light'], ['creature'], ['light', 'weak'], ['armoured', 'sealed'], ['creature', 'strong']], hitYou: [[true], [false]], explosion: [[0.5], [4], [12], [30], [66]], killed: [[false], [true]], tell: [[0.5], [1.6], [6]], inbound: [['compact'], ['hegemony'], ['bloom'], ['rogue']], stand: [['compact'], ['bloom']], snared: [['compact'], ['hegemony'], ['rogue']], breach: [[0], [2]], boost: [[true]], arrival: Object.keys(KINDS).flatMap((kind) => ['compact', 'hegemony', 'rogue', 'bloom'].map((side) => [kind, side])), departure: [['ship'], ['capital']], jumpOut: [['leave'], ['launch']], lockTick: [[1]], lockWarn: [[1]], missileWarn: [[true]], sacTell: [[1.6]], lungeTell: [[1.1]], hail: [['compact'], ['hegemony']], pickup: [['hull']], levelUp: [[2], [3], [4], [5]], rankUp: [['compact'], ['hegemony'], ['bloom']], tendrilCreak: [[0], [1]] };
   for (const [name, { takes }] of Object.entries(WEAPON_SOUNDS)) if (takes) ways[name] = [[0], [1]];
   for (const [name, { dur, takes }] of Object.entries(SOUNDS)) {
     assert.equal(ways[name] !== undefined, takes > 0, `${name}: a sound with arguments wants them here`);
@@ -241,10 +266,10 @@ test('no bus is over its limit in a fleet battle flown in the sim, heard from th
     if (fleet.length) camera.position.copy(fleet[0].flight.position); // heard from the thick of it
     ships = Math.max(ships, fleet.length + sim.wing.length + 1);
     // As main.js routes them.
+    for (const came of comingIn([ev], sim).values()) audio.arrival(came.kind, came.side, heard(came.pos, came));
     if (ev.type === 'shot') { asked++; if (ev.owner === 'enemy') audio.foe(ev.kind, heard(ev.pos)); else audio.blaster(0, ev.owner === 'player' ? undefined : heard(ev.pos, { level: 0.4 })); }
     else if (ev.type === 'hit') audio.hit(ev.shield ? 'shield' : ev.cls, ev.effect, heard(ev.pos));
     else if (ev.type === 'explode') audio.explosion(ev.size, heard(ev.pos));
-    else if (ev.type === 'warpIn') audio.arrival(undefined, false, heard(ev.pos, { least: 0.3 }));
     else if (ev.type === 'missile') { if (ev.owner === 'enemy') audio.foe('explosive', heard(ev.pos)); else audio[SOUND_OF[ev.weapon]](0, heard(ev.pos)); }
     else if (ev.type === 'broadsideHit') audio.broadsideHit(heard(ev.pos));
     else if (ev.type === 'capitalBlast') audio.explosion(ev.size, heard(ev.pos));

@@ -2123,6 +2123,12 @@ it), and add new deferred findings here in the PR that defers them.
 - A wreck is cut with the ship's parts at rest: an Ironclad's turned turrets snap back as it breaks up.
 - A build slice can run to about 15 ms against the 3 ms a frame gives (`kitbuild.js` `build`): finer yields inside `arm()`, the hardware and the first creases.
 
+- **The old gun and secondary parts are still in the plans** (`gen/hardware.js`), and the kill bars' places on the old
+  hulls (`gen/playerlook.js` `tally`, of which the kit takes only how many there are), drawn by nothing: a wreck's pieces are
+  measured from every part of the plan (`sim/wreck.js`), so without them the pieces come out up to 6% smaller and `simtrace`
+  differs. Proper fix: measure a player ship's wreck from its hull alone and delete them. It moves the sim, and the old
+  plans' fingerprints in `tests/hardware.test.js`, so it is its own change.
+
 ## Sound: weapons and hits (`sound-weapons`)
 
 - **A tell's growl does not follow its ship**: it plays out if the ship dies or drops its aim (up to 6 s for the rail),
@@ -2144,12 +2150,6 @@ it), and add new deferred findings here in the PR that defers them.
   You are pushed out unhurt in half a second. Older than the wreck; `roomAt` should count those hulls, before step 4 turns it on.
 - **A beacon's wing and called fighters** arrive 60 behind you with no look at what is there: the same.
 - Its light stops being worked out while the game is paused, so a pause as you arrive shows the first guess until you go on.
-
-## The sound library (2026-12-24)
-
-- A penetration missile's breach chaining on is never heard: the sim sends every link in one step and `breach`'s `gap`
-  (`src/audio/sounds.js`) drops all but the first call, so the rising pings of `breach(link)` do not play. The library
-  leaves them out for that reason; add their file when this is fixed.
 
 ## Arrows, labels and warnings (hud-warnings)
 

@@ -1,15 +1,10 @@
-// Generative music, planned here and played by audio.js. Each environment has its own key and mode; the
-// sector's seed picks a chord progression and the patterns over it, so every sector sounds its own. Layers
-// follow the fight: calm (pad and arpeggio) on arrival and between waves, a full band in a wave, and a lift
-// with the kick dropped once the gate is open. Every voice always plays; the layer gains (audio.js) fade them
-// in and out, so the band never cuts off.
+// What a sector's music is made of: its key from its environment, its chords and patterns from its seed, so every sector
+// sounds its own. score.js writes the notes from it, band.js plays them.
 import { createRng } from '../core/rng.js';
+import { MINOR } from './tunes.js';
 
-const BPM = 96;
 export const STEPS = 16;                    // sixteenth notes in a bar
-export const STEP_DUR = 60 / BPM / 4;       // seconds per step
 
-const MINOR = [0, 2, 3, 5, 7, 8, 10];
 const LYDIAN = [0, 2, 4, 6, 7, 9, 11];
 const PHRYGIAN = [0, 1, 3, 5, 7, 8, 10];
 const DORIAN = [0, 2, 3, 5, 7, 9, 10];
@@ -52,66 +47,5 @@ export function planMusic(seed, environment) {
     bass: rng.pick(BASSES),
     kick: rng.pick(KICKS),
     hat: hats.sort((a, b) => a - b),
-  };
-}
-
-/** The MIDI note of scale degree `degree` (any integer; 7 is the root an octave up) in `environment`'s key. */
-function degreeNote(environment, degree) {
-  const { root, scale } = KEYS[environment];
-  const octave = Math.floor(degree / 7);
-  return root + scale[((degree % 7) + 7) % 7] + 12 * octave;
-}
-
-/** The chord's tones on `degree`: root, third and fifth of the scale. */
-const chordTones = (environment, degree) => [0, 2, 4].map((i) => degreeNote(environment, degree + i));
-
-export const intensityFor = (phase) => (['wave', 'boss', 'raid', 'battle', 'escort', 'defend', 'intercept', 'formup', 'duel'].includes(phase) ? 'fight' : phase === 'gate' ? 'lift' : 'calm');
-
-/** How loud each layer plays at an intensity: the only thing that thins the band out or fills it in. */
-export function layerGains(intensity) {
-  if (intensity === 'calm') return { pad: 1, arp: 0.6, bass: 0, kick: 0, hat: 0 };
-  return { pad: 1, arp: 1, bass: 1, kick: intensity === 'lift' ? 0 : 1, hat: 1 };
-}
-
-/**
- * The notes that start on `step` of `bar` (bars loop over the progression): `{ voice, midi?, length? }` with
- * `length` in steps. The pad holds the bar's chord; the others follow their patterns. Intensity only lifts the
- * arpeggio an octave once the gate is open; which layers are heard is up to `layerGains`.
- */
-export function notesAt(plan, bar, step, intensity) {
-  const env = plan.environment;
-  const degree = plan.progression[bar % plan.progression.length];
-  const tones = chordTones(env, degree);
-  const out = [];
-  if (step === 0) for (const midi of tones) out.push({ voice: 'pad', midi: midi + 12, length: STEPS });
-  const a = plan.arp[step];
-  if (a >= 0) out.push({ voice: 'arp', midi: (a === 3 ? tones[0] + 12 : tones[a]) + (intensity === 'lift' ? 24 : 12), length: 1 });
-  for (const [s, fifth] of plan.bass) if (s === step) out.push({ voice: 'bass', midi: degreeNote(env, degree + fifth) - 12, length: 2 });
-  if (plan.kick.includes(step)) out.push({ voice: 'kick' });
-  if (plan.hat.includes(step)) out.push({ voice: 'hat' });
-  return out;
-}
-
-/**
- * Schedules steps a little ahead on an audio clock: each `tick()` hands `play(stepIndex, time)` every step due
- * before `now() + lookahead`, once each, in order. After a stall (a suspended context, a sleeping tab) it
- * skips to now rather than queueing the missed steps in the past.
- */
-export function createScheduler({ now, stepDur, lookahead, play }) {
-  let next = 0;
-  let index = 0;
-  return {
-    start() {
-      next = now() + 0.05;
-      index = 0;
-    },
-    tick() {
-      const t = now();
-      if (next < t) next = t + 0.05;
-      while (next < t + lookahead) {
-        play(index++, next);
-        next += stepDur;
-      }
-    },
   };
 }
