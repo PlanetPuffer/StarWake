@@ -30,9 +30,7 @@ const REACT = 0.65, FASTEST = 72;
 /** …and never held slower than this, so that one with its nose at a wall still comes round. */
 const CRAWL = 14;
 /** How far ahead of it the wall on its course is looked for. */
-const SIGHT = 220;
-/** It boosts, where it wants to (a charge, or to shake a leech off), with this much clear on its course. */
-const CHARGE = 120;
+const SIGHT = 260;
 const _to = new Vector3(), _dir = new Vector3(), _course = new Vector3();
 
 export function createWreckGuide(wreck) {
@@ -102,7 +100,8 @@ export function createWreckGuide(wreck) {
       // as fast as it can still turn off the wall its course meets
       const off = _course.copy(f.velocity).angleTo(_dir);
       const room = v > 1e-6 ? (shipHit(wreck, f.position, _to.copy(f.velocity).multiplyScalar(SIGHT / v).add(f.position), ship.radius + 1, 1) ?? 1) * SIGHT : SIGHT;
-      if (c.boost && room >= CHARGE) return out;
+      // A boost needs a second of it clear. Led, only a pilot boosts (to keep up, or shake a leech off): any other's is a dash at its mark.
+      if (c.boost && (!led.to || ship.mind) && room >= params.boostSpeed) return out;
       out.boost = false;
       const most = Math.max(CRAWL, Math.min(FASTEST, room / (off / Math.min(params.yawRate, params.alignRate) + REACT)));
       if (v > most) {

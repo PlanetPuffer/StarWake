@@ -134,7 +134,7 @@ function summed(all) {
 }
 
 // Whose ships they are: the rogues' in open space, a rival navy's in theirs, both navies' or the Bloom's beside one at a border.
-const SPACES = [['compact', 'open'], ['compact', 'rival1'], ['hegemony', 'rival1'], ['compact', 'border'], [null, 'border'], ['bloom', 'rival1'], ['hegemony', 'open', 'wrecks']];
+const SPACES = [['compact', 'open'], ['compact', 'rival1'], ['hegemony', 'rival1'], ['compact', 'border'], [null, 'border'], ['bloom', 'rival1'], ['hegemony', 'open', 'wrecks'], ['compact', 'rival1', 'corona']];
 for (const number of [4, 8, 12]) {
   test(`sector ${number}: chasing you through it, no more than 1 in 20 die on its walls and none is stuck for over 3 seconds, whoever they are`, () => {
     for (const [side, slot, environment = 'belt'] of SPACES) {
