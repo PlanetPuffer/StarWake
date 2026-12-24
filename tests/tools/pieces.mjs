@@ -80,7 +80,7 @@ const err = (a) => { const m = mean(a); return Math.sqrt(a.reduce((x, y) => x + 
 console.log(`${mode}, seeds ${FROM} to ${FROM + SEEDS - 1}, ${JSON.stringify({ limp: PIECES.limp, turn: PIECES.turn })}`);
 console.log(`${'hands what aim'.padEnd(28)}${'seconds'.padStart(9)}${'change'.padStart(16)}${'you lost'.padStart(10)}${'change'.padStart(18)}${'a second'.padStart(10)}${'off/ship'.padStart(10)}${'stuck'.padStart(7)}`);
 let none = null;
-for (const hands of list('hands', 'average,good')) for (const what of mode === 'duel' ? list('roles', 'gunboat,frigate,dropship') : list('sectors', '4,8,12').map(Number)) {
+for (const hands of list('hands', 'average,good')) for (const what of mode === 'duel' ? list('roles', 'gunboat,frigate') : list('sectors', '4,8,12').map(Number)) {
   for (const aim of list('aim', 'middle,gun,engine')) for (const rule of [false, true]) {
     if (!rule) none = null;
     if (aim === 'engine' && mode === 'duel' && what !== 'gunboat') continue;

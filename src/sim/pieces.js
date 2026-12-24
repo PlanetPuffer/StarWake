@@ -9,12 +9,10 @@ export const PIECES = {
   on: true, silent: true, limp: 1, turn: 0.5, adrift: 0.35,
   roles: {
     gunboat: { mid: 5.5, body: [2.0, 0.85, 4.2], list: [
-      { name: 'engine', does: 'engine', at: [2.72, -0.35, 2.4], r: 1.6, share: 0.35 }, { name: 'engine-left', does: 'engine', at: [-2.72, -0.35, 2.4], r: 1.6, share: 0.35 },
-      { name: 'turret0', does: 'gun', pivot: 0, r: 1.2, share: 0.3 }, { name: 'turret1', does: 'gun', pivot: 1, r: 1.2, share: 0.3 }, { name: 'turret2', does: 'gun', pivot: 2, r: 1.2, share: 0.3 }] },
+      { name: 'engine', does: 'engine', at: [2.72, -0.35, 2.4], r: 1.6, share: 0.25 }, { name: 'engine-left', does: 'engine', at: [-2.72, -0.35, 2.4], r: 1.6, share: 0.25 },
+      { name: 'turret0', does: 'gun', pivot: 0, r: 1.2, share: 0.2 }, { name: 'turret1', does: 'gun', pivot: 1, r: 1.2, share: 0.2 }, { name: 'turret2', does: 'gun', pivot: 2, r: 1.2, share: 0.2 }] },
     frigate: { mid: 4.5, body: [0.6, 0.5, 4], list: [
-      { name: 'pod', does: 'gun', side: 1, at: [1.8, 0, 0.6], r: 1.4, share: 0.4 }, { name: 'pod-left', does: 'gun', side: -1, at: [-1.8, 0, 0.6], r: 1.4, share: 0.4 }] },
-    dropship: { mid: 22, body: [6, 4, 16], list: [
-      { name: 'turret0', does: 'gun', pivot: 0, r: 3.4, share: 0.3 }, { name: 'turret1', does: 'gun', pivot: 1, r: 3.4, share: 0.3 }] },
+      { name: 'pod', does: 'gun', side: 1, at: [1.8, 0, 0.6], r: 1.4, share: 0.28 }, { name: 'pod-left', does: 'gun', side: -1, at: [-1.8, 0, 0.6], r: 1.4, share: 0.28 }] },
   },
 };
 const _q = new Quaternion(), _a = new Vector3(), _d = new Vector3(), _p = new Vector3(), _s = new Vector3();
