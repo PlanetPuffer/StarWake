@@ -142,7 +142,7 @@ function split(plan, palette) {
   };
   const rest = Object.entries(ranges).filter(([slot]) => slot !== 'hull').flatMap(([, spans]) => spans);
   const carried = assembleKitShip({ geometry: slice(rest, Object.keys(geometry.attributes)), flames: null, parts: built.parts }, { palette, radius: plan.radius, flame: built.flame, night: built.night });
-  carried.pose(restState(), 0);
+  carried.pose(restState(built.act), 0);
   carried.object.scale.setScalar(kitScale(plan));
   return { hull: slice(ranges.hull, ['position']), hardware: carried.object };
 }

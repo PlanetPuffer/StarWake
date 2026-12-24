@@ -3,9 +3,9 @@ import * as THREE from 'three';
 
 export const WOUNDS = 3; // as render/damagelook.js
 
-/** `rng`'s pick of `count` painted plates of `geometry`, a broad one the likelier, that `faces(normal)` allows and stand `apart` from each other and off the seats in `clear` (arsenal.js), either side: the middle of each. */
+/** `rng`'s pick of `count` painted plates of `geometry`, a broad one the likelier, that `faces(normal)` allows and stand `apart` from each other and off the seats in `clear` (arsenal.js), either side: `{ at, on }` each, its middle and the moving part it is on (-1 none). */
 export function spotsOn(geometry, rng, { count, faces, apart, clear = [] }) {
-  const { position: p, normal: n, slot } = geometry.attributes, open = [], out = [];
+  const { position: p, normal: n, slot, part } = geometry.attributes, open = [], out = [];
   const [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3()), middle = (v) => [0, 1, 2].reduce((sum, i) => sum.add(a.fromBufferAttribute(p, v + i)), new THREE.Vector3()).divideScalar(3);
   const seated = (at) => clear.some(({ at: [x, , z], u }) => Math.hypot(Math.abs(at.x) - Math.abs(x), at.z - z) < 0.85 * u);
   for (let v = 0; v < p.count; v += 3) {
@@ -15,10 +15,10 @@ export function spotsOn(geometry, rng, { count, faces, apart, clear = [] }) {
   }
   for (let tries = 0; out.length < count; tries++) {
     const v = rng.pick(open), at = middle(v);
-    if (tries > 60 || out.every((o) => o.distanceTo(at) > apart)) out.push(at);
+    if (tries > 60 || out.every((o) => o.at.distanceTo(at) > apart)) out.push({ at, on: part.getX(v) });
   }
   return out;
 }
 
 /** Where a ship of `geometry` is wounded: on plates that face up or aft, so the hurt is seen as it is flown. */
-export const woundsOf = (geometry, rng) => spotsOn(geometry, rng, { count: WOUNDS, apart: 1.3, faces: (n) => n.y * 0.45 + n.z * 0.9 >= 0.4 });
+export const woundsOf = (geometry, rng) => spotsOn(geometry, rng, { count: WOUNDS, apart: 1.3, faces: (n) => n.y * 0.45 + n.z * 0.9 >= 0.4 }).map(({ at }) => at);

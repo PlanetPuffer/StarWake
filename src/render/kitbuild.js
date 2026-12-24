@@ -65,13 +65,14 @@ function hardware(k, made, spec, run) {
   });
 }
 
-/** The mouths of `made`'s guns, in the ship's own units. */
-const mouthsOf = (made) => made.guns.flatMap(({ at: [x, y, z] }) => (x ? [[x, y, z], [-x, y, z]] : [[x, y, z]]));
+/** The mouths of `made`'s guns with its own motion at `act`, in the ship's own units. */
+const mouthsOf = (made, act) => made.guns.map(({ at }) => made.mouthAt?.(act) ?? at).flatMap(([x, y, z]) => (x ? [[x, y, z], [-x, y, z]] : [[x, y, z]]));
 
 /**
  * Builds `spec`'s ship, the fine one or the far one, a slice at a time; returns `{ geometry, flames, parts, engines,
- * ranges, anchors, muzzles, flame, band, night }`: `ranges` the triangles [from, to) of the hull and of each slot (`primary`,
- * `secondary-1`, `shield`, `module-1`…, `bars`), `anchors` where each slot's labels point.
+ * ranges, anchors, muzzles, act, flame, band, night }`: `ranges` the triangles [from, to) of the hull and of each slot (`primary`,
+ * `secondary-1`, `shield`, `module-1`…, `bars`), `anchors` where each slot's labels point,
+ * `muzzles(act)` where its shots leave, `act` where its own motion rests.
  */
 function* build(spec, fine) {
   const k = createKit({ fine }), made = DRAW[spec.id](k, { turrets: spec.turrets, mounts: spec.mounts }), ranges = {};
@@ -80,7 +81,7 @@ function* build(spec, fine) {
   yield;
   if (spec.growth) {
     const rng = createRng(5).fork(`growth ${spec.id}`), bare = k.finish({ shade: false });
-    const spots = spotsOn(bare, rng, { count: 7, apart: 0.8, faces: (n) => n.y > 0.5, clear: [...made.guns.map(({ at: [x, y, z], u }) => ({ at: [x, y, z + u], u })), ...made.secondary] });
+    const spots = spotsOn(bare, rng, { count: 7, apart: 0.8, faces: (n) => n.y > 0.5, clear: [...made.guns.map(({ at: [x, y, z], u }) => ({ at: [x, y, z + u], u })), ...made.secondary, ...(made.clear ?? [])] });
     bare.dispose();
     run('hull', () => overgrow(k, spots, rng));
     yield;
@@ -101,7 +102,7 @@ function* build(spec, fine) {
   made.secondary.slice(0, spec.secondaries.length).forEach((seat, i) => { anchors[`secondary-${i + 1}`] = seat.at; });
   if (spec.shield) anchors.shield = hardpoints.shield.tip;
   spec.modules.forEach((_, i) => { anchors[`module-${i + 1}`] = hardpoints.module[i].at; });
-  return { users: 0, geometry, flames, parts: k.parts, ranges, anchors, muzzles: mouthsOf(made), flame: made.flame, band: made.band, night: made.night };
+  return { users: 0, geometry, flames, parts: k.parts, ranges, anchors, muzzles: made.mouthAt ? (act) => mouthsOf(made, act) : ((still) => () => still)(mouthsOf(made)), act: made.act ?? 0, flame: made.flame, band: made.band, night: made.night };
 }
 
 const KEPT = 24; // ships kept, near and far counted each; more while more than that are drawn

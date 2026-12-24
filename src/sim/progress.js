@@ -18,7 +18,7 @@ import { mergeHeard } from './voices/heard.js';
 import { mergeCapitals } from './capitalstate.js';
 import { mergeVoyage, newVoyage } from './voyage.js';
 
-export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad', 'grafter'];
+export const SHIP_IDS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad', 'grafter', 'switchblade'];
 
 /** The mastery points at which a ship reaches its ranks 1, 2 and 3. */
 export const RANKS = [10, 30, 60];
@@ -165,10 +165,29 @@ export const SHIPS = {
     traits: [{ id: 'tendril', name: 'Tendril', rule: 'Tears the gun off a hurt enemy close by, and wears up to three. They fire by themselves and last the run.', count: 3 }],
     perks: [], // its three ranks come with the second PR of its design
   },
+  switchblade: { // its wings are sim/swing.js
+    name: 'Switchblade', role: 'Swing-wing', blurb: 'Boost, and its wings snap back. Brake, and they swing open on heavier guns.',
+    speed: 1.05, turn: 1.05, boost: 1.1, hull: 0.91, shield: 0.91, fireRate: 1, range: 1, damage: 1,
+    slots: { secondary: [1, 2], module: [1, 2] }, signature: 'hinges', milestone: 'prism',
+    // Folded and open: what each multiplies its speed, all its weapons' damage, the damage it takes and its brake by, and the share of its radius shots meet; the seconds a swing takes.
+    traits: [{ id: 'swingwing', name: 'Swing wing', rule: 'Folded: faster and harder to hit, lighter guns. Open: heavier guns and a tougher hull, but slower and bigger.', toOpen: 0.45, toFold: 0.35,
+      folded: { speed: 1.12, damage: 0.8, taken: 1, size: 0.59, brake: 1 }, open: { speed: 0.95, damage: 1.15, taken: 0.72, size: 0.81, brake: 1 } }],
+    perks: [
+      [perk('springhinges', 'Spring hinges', 'The wings swing in half the time; −5% hull.', [['wings.toOpen', 'mul', 0.5], ['wings.toFold', 'mul', 0.5]], [['hull', 'mul', 0.95]]),
+        perk('airbrake', 'Air brake', 'Open, the brake bites 50% harder; −10% boost.', [['wings.open.brake', 'mul', 1.5]], [['boost', 'mul', 0.9]])],
+      [perk('thinedge', 'Thin edge', 'Folded, a smaller target still; −10% shield.', [['wings.folded.size', 'mul', 0.7 / 0.8]], [['shield', 'mul', 0.9]]),
+        perk('shutters', 'Shutters', 'Open, 10% less damage taken; −5% speed.', [['wings.open.taken', 'mul', 0.9]], [['speed', 'mul', 0.95]])],
+      [perk('cleaver', 'Cleaver', 'Open guns gain half as much again; folded guns lose half as much again.', [['wings.open.damage', 'set', 1.225]], [['wings.folded.damage', 'set', 0.7]]),
+        perk('evenblades', 'Even blades', '+5% damage, folded or open; −5% hull and shield.', [['wings.open.damage', 'mul', 1.05], ['wings.folded.damage', 'mul', 1.05]], [['hull', 'mul', 0.95], ['shield', 'mul', 0.95]])],
+    ],
+  },
 };
 
-/** The ships either side flies: the only ones a wingman, a squadron mate or the other side's pilots are given. */
-export const SHARED_SHIPS = Object.freeze(SHIP_IDS.filter((id) => !SHIPS[id].side));
+/**
+ * The ships a wingman, a squadron mate or the other side's pilots are given: six, a list of its own, since a pilot's is
+ * drawn from it by their seed, so one more would change the ship of every pilot in every save.
+ */
+export const SHARED_SHIPS = Object.freeze(['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock']);
 
 /** Ship `shipId`'s trait `traitId` (its rule and numbers), or null when it has none such. */
 export const traitOf = (shipId, traitId) => SHIPS[shipId].traits.find((t) => t.id === traitId) ?? null;
@@ -192,6 +211,7 @@ export const TRACKS = {
   loaders: { name: 'Loaders', blurb: '−5% secondary recharge time per level.', step: -0.05 },
   hangar: { name: 'Hangar', blurb: '+30% drone damage per level.', step: 0.3 },
   sap: { name: 'Sap', blurb: '+30% stolen gun damage per level.', step: 0.3 },
+  hinges: { name: 'Hinges', blurb: 'Open, 2% less damage taken per level.', step: -0.02 },
   mounts: { name: 'Mounts', blurb: "+30% turret damage per level, broadsides too.", step: 0.3 },
 };
 export const GUN_TRACKS = ['rate', 'range', 'damage'];
@@ -227,7 +247,7 @@ export const PRICES = {
     regrow: 900, acidspit: 1100, shed: 1300,
   },
   slot: { secondary: [600, 1400, 2200], module: [1000, 1800] }, // by the slots the ship has open: index 0 buys its second
-  ship: { interceptor: 1200, gunship: 1200, tendership: 1800, nightjar: 2200, mattock: 2600, shepherd: 3000, ironclad: 3000, grafter: 3000 },
+  ship: { interceptor: 1200, gunship: 1200, tendership: 1800, nightjar: 2200, mattock: 2600, shepherd: 3000, ironclad: 3000, grafter: 3000, switchblade: 2800 },
   consumable: { repairkit: 150, shieldcell: 100, overcharge: 150, beacon: 250, decoy: 120, scanner: 120 }, // one, into the stock
 };
 
@@ -698,7 +718,7 @@ export function shipStats(progress, id = progress.ship) {
   const lift = (track) => 1 + gain(track);
   const trait = (traitId) => traitOf(id, traitId);
   const reach = trait('longreach')?.reach ?? 1;
-  const relay = trait('relay'), shade = trait('shade'), quartermaster = trait('quartermaster'), bay = trait('dronebay'), guns = trait('batteries'), tendril = trait('tendril');
+  const relay = trait('relay'), shade = trait('shade'), quartermaster = trait('quartermaster'), bay = trait('dronebay'), guns = trait('batteries'), tendril = trait('tendril'), swing = trait('swingwing');
   const record = {
     id, seed: progress.shipSeed, side: progress.side,
     bars: progress.war?.beaten?.length ?? 0, // the nemeses you have finished, a bar each on the hull (story.js; see playerlook.js)
@@ -736,6 +756,8 @@ export function shipStats(progress, id = progress.ship) {
     turrets: guns ? { count: guns.count, damage: lift('mounts'), bore: 1, rate: 1, arc: 20, traverse: 120, volley: { shells: 3, reload: 15 } } : null,
     // The stolen guns (sim/rack.js), no gun track raising them: how many it wears, and their `damage` (Sap).
     rack: tendril ? { count: tendril.count, damage: lift('sap') } : null,
+    // The Switchblade's wings (sim/swing.js): the seconds a swing takes, and what each stance makes of its numbers.
+    wings: swing ? { toOpen: swing.toOpen, toFold: swing.toFold, folded: { ...swing.folded }, open: { ...swing.open, taken: swing.open.taken * lift('hinges') } } : null,
   };
   for (const p of chosenPerks(progress, id)) for (const edit of [...p.gain, ...p.cost]) applyEdit(record, edit);
   if (progress.side) for (const edit of SIDES[progress.side].refit) applyEdit(record, edit);

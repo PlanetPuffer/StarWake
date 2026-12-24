@@ -52,7 +52,7 @@ function hullPart(o, root) {
 
 /**
  * The hull of ship mesh `root` cut into `cells` (each `{ seed, center }` in the ship's frame): per cell, a geometry of
- * every hull triangle whose centroid is nearest its seed, in the ship's frame less the cell's centre, coloured from
+ * every hull triangle (where its moving part stands, on a kit ship) whose centroid is nearest its seed, in the ship's frame less the cell's centre, coloured from
  * its material darkened by `scorch`; null for a cell no triangle falls in.
  */
 export function cutMesh(root, cells, scorch = SCORCH) {
@@ -61,19 +61,21 @@ export function cutMesh(root, cells, scorch = SCORCH) {
   root.traverse((o) => {
     if (!hullPart(o, root)) return;
     const m = frameMatrix(o, root, new THREE.Matrix4());
-    parts.push({ geometry: o.geometry, matrix: m, normal: new THREE.Matrix3().getNormalMatrix(m), color: o.material.color, paintOf: o.userData.paintOf });
+    parts.push({ geometry: o.geometry, matrix: m, normal: new THREE.Matrix3().getNormalMatrix(m), color: o.material.color, paintOf: o.userData.paintOf, standAt: o.userData.standAt });
   });
   const triangles = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
   const corner = (g, t, k) => (g.index ? g.index.getX(t * 3 + k) : t * 3 + k);
+  /** Corner `c` of a part, in the ship's frame. */
+  const stood = ({ geometry, matrix, standAt }, c, out) => { out.fromBufferAttribute(geometry.attributes.position, c); return (standAt ? standAt(c, out) : out).applyMatrix4(matrix); };
   // Which cell each triangle goes to, counted first so each cell's buffers are made once at their size.
-  const owners = parts.map(({ geometry: g, matrix, paintOf }) => {
+  const owners = parts.map((part) => {
+    const { geometry: g, paintOf } = part;
     const out = new Uint8Array(triangles(g)).fill(NONE);
-    const p = g.attributes.position;
     for (let t = 0; t < out.length; t++) {
       if (paintOf && !paintOf(t, _color)) continue; // nothing is drawn of it
-      _a.fromBufferAttribute(p, corner(g, t, 0)).applyMatrix4(matrix);
-      _b.fromBufferAttribute(p, corner(g, t, 1)).applyMatrix4(matrix);
-      _c.fromBufferAttribute(p, corner(g, t, 2)).applyMatrix4(matrix);
+      stood(part, corner(g, t, 0), _a);
+      stood(part, corner(g, t, 1), _b);
+      stood(part, corner(g, t, 2), _c);
       out[t] = nearestSeed(seeds, _mid.copy(_a).add(_b).add(_c).divideScalar(3));
     }
     return out;
@@ -82,8 +84,8 @@ export function cutMesh(root, cells, scorch = SCORCH) {
   for (const o of owners) for (const k of o) if (k !== NONE) counts[k]++;
   const out = counts.map((n) => (n ? { pos: new Float32Array(n * 9), normal: new Float32Array(n * 9), color: new Float32Array(n * 9), at: 0 } : null));
   const scorched = (color) => _color.setRGB(Math.min(1, color.r), Math.min(1, color.g), Math.min(1, color.b)).multiplyScalar(scorch);
-  parts.forEach(({ geometry: g, matrix, normal, color, paintOf }, i) => {
-    const p = g.attributes.position, nm = g.attributes.normal;
+  parts.forEach((part, i) => {
+    const { geometry: g, normal, color, paintOf, standAt } = part, p = g.attributes.position, nm = g.attributes.normal;
     if (!paintOf) scorched(color); // one colour a material, or a colour a triangle
     owners[i].forEach((k, t) => {
       if (k === NONE) return;
@@ -91,8 +93,13 @@ export function cutMesh(root, cells, scorch = SCORCH) {
       const b = out[k], center = cells[k].center, shade = range(SCORCH_SPREAD);
       for (let v = 0; v < 3; v++) {
         const c = corner(g, t, v), at = b.at + v * 3;
-        _a.fromBufferAttribute(p, c).applyMatrix4(matrix).sub(center).toArray(b.pos, at);
-        if (nm) _n.fromBufferAttribute(nm, c).applyMatrix3(normal).normalize().toArray(b.normal, at);
+        stood(part, c, _a);
+        if (nm) {
+          _n.fromBufferAttribute(nm, c);
+          if (standAt) standAt(c, _n.add(_b.fromBufferAttribute(p, c))).sub(standAt(c, _b)); // turned as its part is
+          _n.applyMatrix3(normal).normalize().toArray(b.normal, at);
+        }
+        _a.sub(center).toArray(b.pos, at);
         b.color[at] = _color.r * shade; b.color[at + 1] = _color.g * shade; b.color[at + 2] = _color.b * shade;
       }
       b.at += 9;

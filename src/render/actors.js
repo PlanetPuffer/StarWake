@@ -518,6 +518,9 @@ export function createActors(sim, root) {
   };
   const running = (m) => m.active > 0;
 
+  /** How far open a Switchblade's wings `w` are drawn, `drawn` a frame ago: as the sim has them, and folding as it is taken into a jump, when the sim no longer steps. */
+  const wingsSeen = (w, drawn, dt) => (sim.phase === 'warped' ? Math.max(0, drawn - dt / w.stats.toFold) : w.t);
+
   const asked = {};
   /** A kit ship's moving parts this frame: how it flies, its own motion, and its guns' recoil after its last shot. */
   function move(entry, stepDt, change, dt) {
@@ -527,6 +530,7 @@ export function createActors(sim, root) {
     asked.kick = mesh.userData.state.kick;
     asked.spin = mesh.userData.state.spin;
     asked.act = OWN[ship.plan.design]?.(entry) ? 1 : 0;
+    asked.wings = ship.wings ? wingsSeen(ship.wings, mesh.userData.state.act, dt) : null;
     asked.hurt = ship.plan.design === 'grafter' ? Math.min(1, Math.max(0, (HURT_FROM - ship.dmg.hull / ship.dmg.hullMax) / HURT_FROM)) : 0; // a Grafter's flesh splits and dims as it smokes
     mesh.userData.fly(dt, asked);
   }

@@ -182,6 +182,7 @@ export function assembleKitShip({ geometry, flames, parts }, { palette, radius, 
   const hull = new THREE.Mesh(geometry, material);
   hull.frustumCulled = false; // its moving parts reach past the bounds of the ship at rest
   hull.userData.paintOf = paintOf(geometry, material.userData.u, moves);
+  hull.userData.standAt = (v, p) => moves.carry(p, geometry.attributes.part.getX(v));
   const object = new THREE.Group().add(hull);
   const fire = flames ? flameMesh(flames, palette.engine ?? palette.glow, radius, flame, moves) : null;
   if (fire) object.add(fire);
