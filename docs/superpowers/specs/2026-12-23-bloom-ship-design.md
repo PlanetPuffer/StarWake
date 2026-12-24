@@ -180,7 +180,7 @@ sixth more guns from living ships. The model does not see that, nor Rush's boost
 - **Stolen guns never hide or pass for them** *(Ruling)*: stolen ones stand only on top (shoulders, spine, tail), yours only
   in the bow and below. Yours are dark, neat and point ahead, the flank pair matched. Stolen ones are single, crooked, in
   the paint of the ship they came from, and turn. No stolen gun may cover a module, or your guns seen from the chase camera.
-- **Its own motion: the maw** *(Ruling)*. Lids along the bow, round the primary, peel back when an enemy it can tear is in
+- **Its own motion: the bow opens** *(Ruling)*. Lids along the bow, round the primary, peel back when an enemy it can tear is in
   reach; the tendril lashes out from between them, and they close on the gun it brings back. So it also tells you when you
   are near enough. Fins, recoil and lids otherwise move as the kit's ships' do, and less with less motion asked for.
 - **Its damage** shows as on every ship (`damagelook.js`: smoke from half its hull, fire from a quarter). On it the growth
