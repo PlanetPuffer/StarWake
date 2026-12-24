@@ -7,6 +7,7 @@ import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { leadTarget, ROLE_STATS } from '../src/sim/ai.js';
 import { forwardOf, upOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
+import { wornPaints } from '../src/gen/palettes.js';
 import { STAR_HEAT_RANGE } from '../src/gen/scene.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
 import { breakRock, run, controls } from './simkit.js';
@@ -939,7 +940,7 @@ test("a raider wears the look of the side it flies for; creatures keep theirs", 
   const sim = createSim({ seed: 3, raiders: 'hegemony' });
   const dart = sim.spawnGroup('dart', new Vector3(0, 100, -300))[0];
   assert.equal(dart.plan.design, 'hegemony-dart');
-  assert.ok([0x3a3f47, 0x565d68].includes(dart.palette.body), 'graphite');
+  assert.ok(wornPaints('hegemony').some((p) => p.body === dart.palette.body && p.accent === dart.palette.accent), 'graphite and orange, as your own Hegemony ships');
   assert.equal(dart.palette.rim, plain.palette.rim, 'its rim its type colour');
   assert.equal(plain.plan.design, 'compact-dart');
   assert.equal(createSim({ seed: 3, raiders: 'rogue' }).spawnGroup('dart', new Vector3(0, 100, -300))[0].plan.design, 'rogue-dart');

@@ -332,7 +332,7 @@ test("an elite's mesh flashes its wingtip strobes in turn and pulses its rim; a 
   globalThis.document ??= { createElement: () => ({ getContext: () => ctx }) };
   const { buildShipMesh, STROBE_EVERY, STROBE_ON } = await import('../src/render/ships.js');
   const { wornPalette } = await import('../src/gen/palettes.js');
-  const plan = planBuilt(createRng(4), 'strafer');
+  const plan = planBuilt(createRng(4), 'courier');
   const palette = { ...wornPalette(createRng(4), null), finish: 'flesh', rim: 0x44ff88 };
   const strobes = (m) => m.children.filter((c) => c.name === 'strobe');
   assert.equal(strobes(buildShipMesh(plan, palette)).length, 0, 'a plain ship has strobes');

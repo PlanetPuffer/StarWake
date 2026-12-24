@@ -134,7 +134,7 @@ export function shipMaterial(paints, { rim = null, moves, wounds = Array.from({ 
   m.userData.u = {
     uPaint: { value: SLOTS.map((s) => paints[s]) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...FINISH[s])) },
     ...moves.uniforms,
-    uFill: { value: FILL }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uHeat: { value: 0 }, uVein: { value: 1 }, uBand: { value: new THREE.Vector4() }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
+    uFill: { value: FILL }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uHeat: { value: 0 }, uVein: { value: 1 }, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
   };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'ship-kit';
@@ -163,7 +163,7 @@ const paintOf = (geometry, u, moves) => (t, out) => {
  * bare hull to keep them where they are whatever it carries.
  * `pose(state, length)` stands its moving parts as `state` says (motion.js) and burns its flames `length` long
  * (flames.js flameLength). The hull's dials are `hull.material.userData.u` (uHurt 0 to 3, uLamp, uFill, uRim), the
- * glow's `flame.material.uniforms.uHalo`; `moves.stock` and `moves.hide` spend a rack's rounds and take a part off.
+ * glow's `flame.userData.glow`; `moves.stock` and `moves.hide` spend a rack's rounds and take a part off.
  * A finished ship's geometry and materials are its own: dispose of them with it.
  */
 export function buildKitShip(kit, { seed = 0, wounds, ...look }) {
