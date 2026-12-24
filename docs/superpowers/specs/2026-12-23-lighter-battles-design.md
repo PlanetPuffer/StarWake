@@ -218,8 +218,18 @@ runs at loads from 17 to 250, and the saving came out in each. A whole frame's, 
 17% between runs, so the last column is the drawing's saving over the whole and was not itself seen. The time could not be
 read here: other builds had the machine, and in several scenes the lighter build read slower.
 
+On GitHub (one run, load 5, no graphics chip, so a small window) the thread's milliseconds could be read:
+
+| Scene | A drawing | A whole frame |
+|---|---|---|
+| Full battle, facing it, away | 6%, 7% less | 4%, 3% less |
+| Battle, facing it, away | 11%, 8% less | 5%, 7% less |
+| An ordinary sector, facing it, away | 2%, 2% less | 5% more, 1% less: noise |
+
+So it saves in fights, and next to nothing in an ordinary sector (401 matrices to 326).
+
 **The target of §4 (the main thread 10% lower in the full battle, by `heat` on a quiet machine) is not measured, and these
-figures say it will not be met**: 10% is what the drawing alone saves at best, and the drawing is 30 to 40% of a frame's instructions.
+figures say it will not be met**: about 10% is what the drawing alone saves at best, and the drawing is 30 to 40% of a frame's instructions.
 The trial's 9 to 10% was the thread's time over some seconds at a load of 3 to 6; this found less.
 
 What was ruled on the way:

@@ -19,6 +19,7 @@ import { addSideCounts, isEncounter } from './encounters.js';
 import { bossParts, hostsParts, mountOn, trailLength } from './bossparts.js';
 import { CLAW_HULL, clearField, createSnare, lighten, snapClaw, survivorsOf, tearPoint } from './snare.js';
 import { SNARE_MOUNTS } from '../gen/snareplan.js';
+import { FIELD_ROOM, clearRound, layDeadShip } from './deadship.js';
 import { BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from './bosspay.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
@@ -85,6 +86,7 @@ import { addOne, carryRefusal, cleanPick, copyCarry, nextPick, spendOne } from '
 import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP } from './progress.js';
 import { bountyFor } from './twists.js';
+import { createCloseCalls } from './closecall.js';
 import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, funnelLean, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, FINALE_PAY, bossGrowth, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
@@ -167,6 +169,7 @@ export const EVENT_TYPES = [
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
+  'closeCall',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'helpCall', 'helped', 'rescue', 'tailWarned',
@@ -727,7 +730,8 @@ export function createSim({
     descent: sector?.planet === true, sector: sector?.number ?? 0, salvage: sector?.twist === 'salvage', arena: sector?.arena,
     alien: alienWorld(sector?.territory ?? null, ship.side),
   });
-  const plan = trapped ? clearField(planned0) : planned0;
+  const deadShip = sector?.deadShip ? layDeadShip(seed, planned0) : null; // a dead ship adrift in it (see deadship.js)
+  const plan = trapped ? clearField(planned0) : deadShip ? clearRound(planned0, deadShip) : planned0;
   const stage = sector?.stage ?? null; // the leg of a planet sector, or null
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
   // ground as it is (round the start at the centre); then the ground with their pads levelled.
@@ -804,9 +808,10 @@ export function createSim({
     side: createRng(w.seed).fork('side').chance(0.5) ? 'compact' : 'hegemony', alive: true, stripped: false, left: 1,
   }));
   const hulks = derelictHulks.flatMap((d) => d.spheres);
+  for (const d of derelictHulks) for (const s of d.spheres) s.whole = d; // one thing to a close call (see closecall.js)
   // A big prop's spheres, like a hulk's, are unbreakable rocks (see placeProps), and so are the landmark's and the ruins'.
-  const propSpheres = [...(landmark?.spheres ?? []), ...(ruins?.pieces.flatMap((p) => p.spheres) ?? [])]
-    .map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true }));
+  const propSpheres = [landmark, ...(ruins?.pieces ?? [])].filter(Boolean)
+    .flatMap((whole) => whole.spheres.map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true, whole })));
   // A structure's spheres carry it (`structure`) and its hp; only the player's weapons wear it (see hitObstacle).
   const siteSpheres = [];
   // A big wreck's hulks (see breakUp), oldest first: unbreakable rocks as a field hulk's spheres are, but drifting,
@@ -1166,8 +1171,9 @@ export function createSim({
     capitalWrecks: [],  // the sections of a capital broken up (see capitalbreak.js), solid as its hull while they last
     finisher: null,     // a capital's finisher once open, a raid's or a fleet battle's (see finisher.js)
     snare: null,        // a jump trap's Snare (see snare.js), with its joints `parts` and its claws `broken`, or null
+    deadShip,           // a dead ship adrift in the sector (see deadship.js), or null
     firstWave,          // the wave the sector opens at: 1 after a jump trap, else 0
-    solidHulls: [],     // what ships are pushed out of, shots stop on and NPCs steer round as hulls: the capitals arrived, the solid sections
+    solidHulls: [],     // what ships are pushed out of, shots stop on and NPCs steer round as hulls: the capitals arrived, the solid sections, the Snare, the dead ship
     landings: 0,        // the times the player has landed on one in this sector (see landing.js), which its price climbs by
     leftAboard: {},     // `{ [ship id]: hull }`: the ships left aboard a capital in this sector, as they were left (see changeShip)
     difficulty: sector ? difficulty(curve) : NO_SCALING,
@@ -1818,6 +1824,7 @@ export function createSim({
   // flying.
   player.landing = null;
   player.guard = 0;             // seconds left of a launch's protection
+  const closeCalls = createCloseCalls({ sim, player, obstacleGrid, params: playerParams, ride: COLLIDE_SCALE, emit });
   // Cloaked, in a storm or landing, the player is unseen: the enemies fly to sim.lastSeen and hold fire.
   Object.defineProperty(player, 'unseen', { get: () => player.alive && (player.cloaked || player.stormed || player.landing !== null) });
   /** The player is sheltered by a capital: from a bay's mouth until the launch, and for a launch's protection after it. */
@@ -1836,6 +1843,10 @@ export function createSim({
   else if (ground) placeGround(groundRng);
   if (terrain && !bare) placeHazards();
   if (terrain && !bare) placeProps();
+  if (deadShip) {
+    deadShip.id = nextId++;
+    sim.solidHulls.push(deadShip);
+  }
   if (!trapped) placeHostile();
   if (stage === 'orbit') enterOrbit();
   else if (straightDown) openStraightDown();
@@ -2123,7 +2134,7 @@ export function createSim({
       const stand = { ...plan, y: terrain.surfaceAt(plan.x, plan.z) - STAND_SINK };
       stand.spheres = spheresOf(stand);
       sim.stands.push(stand);
-      for (const sp of stand.spheres) propSpheres.push({ pos: new Vector3(...sp.pos), radius: sp.radius, hp: Infinity, hpMax: Infinity, alive: true });
+      for (const sp of stand.spheres) propSpheres.push({ pos: new Vector3(...sp.pos), radius: sp.radius, hp: Infinity, hpMax: Infinity, alive: true, whole: stand });
       return stand;
     };
     for (const d of districts) {
@@ -2163,7 +2174,7 @@ export function createSim({
     const ships = Array.from({ length: plan.count }, () => sim.spawnGround(spec.role, at.x, at.z, looks.int(0, 0xffffffff), { required: true, paint: paint ? { ...paint } : broodPaint(paints) }));
     const gun = sim.spawnGround(groundRole(surface.biome, 'flak'), at.x, at.z, looks.int(0, 0xffffffff), { objective: false, paint: paint && { ...paint } });
     sim.convoy = { plan, ships, gun, drive: createConvoy(plan, spec, terrain, ships.map((e) => e.plan.radius)), said: false };
-    for (const sp of shelterSpheres(plan.shelter)) propSpheres.push({ pos: new Vector3(...sp.pos), radius: sp.radius, hp: Infinity, hpMax: Infinity, alive: true });
+    for (const sp of shelterSpheres(plan.shelter)) propSpheres.push({ pos: new Vector3(...sp.pos), radius: sp.radius, hp: Infinity, hpMax: Infinity, alive: true, whole: plan.shelter });
     poseConvoy();
     return ships;
   }
@@ -2273,7 +2284,7 @@ export function createSim({
     const scatter = createProps(terrain, seed, sim.clearings, city?.rails);
     for (const [i, j] of fieldChunks(SURFACE.half)) sim.props.push(...scatter.big(i, j));
     for (const p of sim.props) {
-      for (const s of p.spheres) propSpheres.push({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true });
+      for (const s of p.spheres) propSpheres.push({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true, whole: p });
     }
     rebuildObstacleGrid();
   }
@@ -3251,6 +3262,7 @@ export function createSim({
     for (const e of sim.enemies) {
       if (!e.alive || passedBy(e) || a.struck.has(e.id) || shipGap(e, p.position, 1) > reach) continue;
       a.struck.add(e.id);
+      closeCalls.touched(e);
       const at = p.position.clone().lerp(e.flight.position, 0.5), dir = awayFrom(e, p.position, new Vector3());
       if (holdRefusal(e, anchored(e)) === null) e.stun = Math.max(e.stun, a.stats.hold);
       emit({ type: 'ram', id: e.id, pos: at.clone() });
@@ -3823,6 +3835,7 @@ export function createSim({
     for (const cap of sim.capitals) if (!arriving(cap)) sim.solidHulls.push(cap);
     for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
     if (sim.snare) sim.solidHulls.push(sim.snare);
+    if (deadShip) sim.solidHulls.push(deadShip);
   }
 
   /** A broadside's shell passing you (see broadside.js) hurts you and throws you off its lane. */
@@ -4271,6 +4284,7 @@ export function createSim({
     if (_near.some((a) => a.alive && a.pos.distanceTo(p) < a.radius + size + 20)) return false;
     if (sim.domes.some((d) => d.up && d.center.distanceTo(p) < d.radius + size + 20)) return false; // nor under a dome
     if (sim.snare && hullGap(sim.snare, p) < size + 20) return false; // nor inside the Snare
+    if (deadShip && hullGap(deadShip, p) < size + FIELD_ROOM) return false; // nor in the dead ship
     if (terrain) return !outsideArena(p, 100 + size) && p.y > terrain.surfaceAt(p.x, p.z) + SPAWN_HEIGHT + size;
     if (p.length() > plan.arena - 100 - size) return false;
     return !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + 50 + size);
@@ -4714,6 +4728,7 @@ export function createSim({
       const out = pos.clone().sub(f.position);
       const vel = velocity.clone().multiplyScalar(HULK_MOMENTUM).addScaledVector(out.lengthSq() > 1e-9 ? out.normalize() : out, HULK_KICK);
       cell.hulk = createHulk({ pos, vel, radius, life: HULK_LIFE[kind], side: ship.side });
+      cell.hulk.whole = cells; // one ship's wreck: one thing to a close call
       wreckHulks.push(cell.hulk);
     }
     const fading = wreckHulks.filter((w) => !w.claimed); // a hulk the Bloom is claiming lasts its creep (see beginClaim)
@@ -8683,6 +8698,7 @@ export function createSim({
       if (!c || !e.alive || e.stun > 0 || passedBy(e) || sim.time - e.touched < c.rest - 1e-9) continue;
       if (shipGap(e, p.position, 1) > reach) continue;
       e.touched = sim.time;
+      closeCalls.touched(e);
       const away = awayFrom(e, p.position, new Vector3());
       p.velocity.addScaledVector(away, c.shove); // before the hurt (see the mimic's bite)
       const at = p.position.clone().addScaledVector(away, -player.radius);
@@ -8953,8 +8969,11 @@ export function createSim({
     else {
       const boss = sim.boss && !arriving(sim.boss) ? sim.boss : null; // a boss still jumping in touches nothing
       if (boss && !boss.hull && bodily(boss)) {
-        pushOut(ship, boss.flight.position, boss.radius);
-        for (const b of boss.parts) if (b.alive && b.role === 'coil') pushOut(ship, b.flight.position, b.radius); // its body hurts by contact (see stepContact)
+        const nudge = (s) => { // at its whole size, past what a close call measures: said, so it reads as the touch it is
+          if (pushOut(ship, s.flight.position, s.radius) >= 0 && ship === player) closeCalls.touched(s);
+        };
+        nudge(boss);
+        for (const b of boss.parts) if (b.alive && b.role === 'coil') nudge(b); // its body hurts by contact (see stepContact)
       }
       _near.length = 0;
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
@@ -9936,7 +9955,7 @@ export function createSim({
   /**
    * How much room a gate at `p` has: the smallest margin by which it stays inside the boundary with room to spare,
    * clear of rocks, hulks (a wreck's too: they barely drift, see wreck.js HULK_DRAG), a standing moored enemy (a
-   * hostile satellite), every capital's hull and the sections of one broken up by GATE_CLEAR, and away from the
+   * hostile satellite), every capital's hull, the dead ship's and the sections of one broken up by GATE_CLEAR, and away from the
    * bodies' heat. A capital or a section is measured with as far as it may yet drift, so none drifts into the gate
    * after it opens: a capital downed spreads as it breaks up or drifts crippled (see capital.js capitalDrift), and a
    * section, tumbling, is the sphere of its reach (see capitalbreak.js sectionDrift). It fits where this is 0 or more.
@@ -9951,6 +9970,7 @@ export function createSim({
     obstacleGrid.query(p, reach, _near);
     for (const a of _near) if (a.alive) room = Math.min(room, a.pos.distanceTo(p) - a.radius - reach);
     for (const cap of sim.capitals) room = Math.min(room, hullGap(cap, p) - capitalDrift(cap) - reach);
+    if (deadShip) room = Math.min(room, hullGap(deadShip, p) - reach); // which puts it outside: no hall is that wide
     for (const s of sim.capitalWrecks) room = Math.min(room, s.flight.position.distanceTo(p) - s.radius - sectionDrift(s) - reach);
     for (const e of sim.enemies) {
       if (e.alive && ROLE_STATS[e.role].moored === true) room = Math.min(room, e.flight.position.distanceTo(p) - e.radius - reach);
@@ -10621,6 +10641,7 @@ export function createSim({
     if (_shotStop !== null && t >= _shotStop) return false;
     _shotDone = true;
     _v.copy(o.prev).lerp(o.pos, t);
+    if (e === player) closeCalls.touched(o);
     if (goesOff(o, _v)) return true;
     emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone() });
     sim.ordnance.kill(o);
@@ -10927,6 +10948,7 @@ export function createSim({
     for (const f of sim.freighters) if (f.alive) collideTerrain(f, dt);
     for (const e of sim.enemies) if (e.alive && (e.role === 'coil' || e.role === 'ring')) grind(e); // a leviathan's body and a ringfort's rings break the rocks they pass through
     if (sim.hazards) weather(dt);
+    closeCalls.step();
     hatch();
     sim.landing?.step(dt); // after the enemies' loops, which what it brings would upset
     if (sim.boss) stepStay(sim.boss, dt);

@@ -2,26 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { createRun, sectorOptions } from '../src/sim/run.js';
-import { fillTerritory } from '../src/sim/territory.js';
-import { SOLO } from '../src/sim/sectormix.js';
 import { hullGap, shipHit } from '../src/sim/boss.js';
 import { SNARE_AHEAD, SNARE_CLEARING, createSnare, snapClaw, tearPoint } from '../src/sim/snare.js';
-import { createSim } from '../src/sim/world.js';
-import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { mergeLoadout } from '../src/sim/loadout.js';
 import { HANDS } from './handskit.js';
-import { snareHand } from './snarekit.js';
+import { snareHand, trapRun, trapSim } from './snarekit.js';
 import { DT, controls } from './simkit.js';
-
-const trapRun = (number = 8, side = 'compact', over = {}) => ({
-  ...createRun(3, [], 'wayfarer', side), sector: number, boss: null, planet: false, twist: null, mix: SOLO,
-  territory: fillTerritory('rival1', side, side === 'compact' ? 'hegemony' : 'compact'), leg: 'trap', snared: true, ...over,
-});
-const trapSim = (run = trapRun(), level = 3) => createSim({
-  ...sectorOptions(run), tuning: { ...TUNING_DEFAULTS },
-  loadout: mergeLoadout({ primary: { id: 'pulse', level }, secondaries: [{ id: 'seeker', level }], shield: { id: 'standard', level }, modules: [] }),
-});
 
 test('each joint is hit from the open air outside it, and two or more from where you drop in', () => {
   const sim = trapSim();
