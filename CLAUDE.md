@@ -123,7 +123,12 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm run gpuframe` (`-- --scenes a,b --quality high,low --html before=x.html,after=y.html --shots dir --draws`): the GPU's
   milliseconds a frame, scene by scene at ratio 2 on the real GPU (budget: 12 on High in every scene), and how far two
   builds' pictures differ (see `tests/tools/gpuframe.mjs`). **Run it for any change to a shader, a full-screen or
-  see-through layer, or the bloom.**
+  see-through layer, or the bloom.** `--turns N`: the pictures of N quick turns in a fight compared too, for a change to
+  what is left undrawn out of sight; one scene a run where several in a row break.
+- `node tests/tools/drawcost.mjs --against <checkout, or origin's branch or commit> [--scenes a,b] [--rounds n]`: what drawing a frame
+  costs the page's own code here and there, in processor instructions (which other programs hardly move) and matrices worked
+  out, facing a scene and turned away from it, for a change meant to draw the same for less (see that file; on GitHub with
+  `--software --size 480x270 --ratio 1`, for the time).
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
   [--ground] [--launch] [--trap]`: the frames that come late in the jump between sectors, or the launch, how late and in which part of it, for
   a change to the jump, to how a sector's view is made or to what a sector draws (see that file).

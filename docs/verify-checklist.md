@@ -1427,3 +1427,10 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] The joints: easy to find by following the lines, and fair to hit without flying into the arms?
 - [ ] The fighters come all at once: deadly, or too deadly?
 - [ ] After the gate: does it feel like carrying on to the sector you picked?
+
+## Ships out of view, drawn for less (lighter battles, PR 2)
+
+The pictures were compared with the build before by machine and are the same; how it feels, and the heat, were not.
+
+- [ ] Tab+X, then turn about quickly in the thick of the battle: no ship, flame, beacon or wreck piece appears late or goes missing at the edge of the view.
+- [ ] On a quiet machine, `npm run heat -- --scenes space,fullbattle --html before=...,after=...`: the watts and the main thread's time, before and after.
