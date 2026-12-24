@@ -389,4 +389,4 @@ Rock, ice and lava now draw one of three evenly, as the desert and the ocean do,
 | Foundry | 6.3 / 6.2 | 1.4 / 1.4 |
 | Dam | 5.8 / 5.9 | 1.3 / 1.4 |
 
-The limit is 12. LOADTEXT No heat run was made.
+The limit is 12. Each is one draw (the dam two). Landing takes no longer than it did, by `tests/tools/planetload.mjs` on twelve planets of each kind: the median from 55 ms less to 33 more by landmark, the most 77, on a busy machine that also moved planets whose landmark had not changed by 80; an ocean with the needles lands about 100 ms sooner. No heat run was made.
