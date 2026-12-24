@@ -11,7 +11,7 @@
 // (debugkeys.js: Tab+C, Tab+R, Tab+1…): a key down at any moment with it is part of a chord, and is no module, ability,
 // consumable or secondary-pick press until it is let go. Throttle, roll, boost, brake and the triggers go on answering.
 import { Vector3 } from 'three';
-import { forwardOf } from '../sim/flight.js';
+import { forwardOf, upOf } from '../sim/flight.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, SHIFT, keyOf, pressAction } from './bindings.js';
 
 export const STEER_DEAD_ZONE = 0.06;            // of half the shorter window side: a resting hand doesn't drift the aim
@@ -73,6 +73,13 @@ export function controlsFromInput(input, aim, player, tuning, dt) {
     ...takeConsumable(input),
   };
 }
+
+/** The controls with no hand on them: the ship `flight` flies on as it does. */
+export const handsOff = (flight) => ({
+  aimDir: forwardOf(flight.quaternion, new Vector3()), aimUp: upOf(flight.quaternion, new Vector3()),
+  throttle: 0, boost: false, brake: false, fire: false, secondary: false, select: null, emptySlot: null, modules: [], ability: false,
+  useConsumable: false, nextConsumable: false,
+});
 
 /** The use and next consumable presses since last step, each handed over once, so holding the use key uses one. */
 function takeConsumable(input) {
