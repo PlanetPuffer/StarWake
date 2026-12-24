@@ -21,25 +21,25 @@ const hue = (c) => { const h = new THREE.Color(c); const m = Math.max(h.r, h.g, 
 
 test("a side's engines burn in its own colour: their nozzles and their glow, its eyes still its type's", () => {
   for (const side of ['compact', 'hegemony']) {
-    const palette = pickSidePalette(createRng(2), side, 'dart');
-    const mesh = buildShipMesh(planSideShip(createRng(2), 'dart', side), palette);
+    const palette = pickSidePalette(createRng(2), side, 'courier');
+    const mesh = buildShipMesh(planSideShip(createRng(2), 'courier', side), palette);
     const [nozzle] = materialsNamed(mesh, 'engine');
     assert.ok(nozzle, `${side}: no engine material`);
     assert.equal(hue(nozzle.color), hue(palette.engine), `${side}: its nozzles`);
     assert.ok(sprites(mesh).length > 0 && sprites(mesh).every((c) => hue(c) === hue(palette.engine)), `${side}: its engine glow`);
-    assert.equal(hue(materialsNamed(mesh, 'glow')[0].color), hue(typeColor('dart').hex), `${side}: its eyes`);
+    assert.equal(hue(materialsNamed(mesh, 'glow')[0].color), hue(typeColor('courier').hex), `${side}: its eyes`);
   }
 });
 
 test("a rogue's bounty rings are painted red over its black hull", () => {
-  const palette = pickSidePalette(createRng(2), 'rogue', 'gunboat');
-  const [mark] = materialsNamed(buildShipMesh(planSideShip(createRng(2), 'gunboat', 'rogue'), palette), 'mark');
+  const palette = pickSidePalette(createRng(2), 'rogue', 'scavenger');
+  const [mark] = materialsNamed(buildShipMesh(planSideShip(createRng(2), 'scavenger', 'rogue'), palette), 'mark');
   assert.ok(mark, 'no mark material');
   assert.equal(mark.color.getHex(), new THREE.Color(palette.mark).getHex());
 });
 
 test("a rogue's replaced panel is painted ivory and its bolted-on plate graphite", () => {
-  const palette = pickSidePalette(createRng(2), 'rogue', 'dart'), mesh = buildShipMesh(planSideShip(createRng(2), 'dart', 'rogue'), palette);
+  const palette = pickSidePalette(createRng(2), 'rogue', 'courier'), mesh = buildShipMesh(planSideShip(createRng(2), 'courier', 'rogue'), palette);
   for (const name of ['patch', 'scrap']) {
     const [paint] = materialsNamed(mesh, name);
     assert.ok(paint, `no ${name} material`);
@@ -48,7 +48,7 @@ test("a rogue's replaced panel is painted ivory and its bolted-on plate graphite
 });
 
 test("with no engine colour a ship's engines burn its glow, as they always have", () => {
-  const palette = pickPalette(createRng(2), 'raider', 'dart');
-  const mesh = buildShipMesh(planBuilt(createRng(2), 'dart'), palette);
+  const palette = pickPalette(createRng(2), 'raider', 'courier');
+  const mesh = buildShipMesh(planBuilt(createRng(2), 'courier'), palette);
   assert.ok(sprites(mesh).every((c) => hue(c) === hue(palette.glow)));
 });
