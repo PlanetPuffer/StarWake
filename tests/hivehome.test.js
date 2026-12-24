@@ -8,6 +8,7 @@ import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { MIX_FROM } from '../src/sim/sectormix.js';
 import { docksOf } from '../src/sim/landing.js';
 import { HOME_SKIMMERS } from '../src/sim/hivehome.js';
+import { grownSet } from '../src/sim/rack.js';
 import { REPAIR_TIME } from '../src/sim/capitalraid.js';
 import { headIn } from './landingkit.js';
 import { controls, DT } from './simkit.js';
@@ -139,6 +140,27 @@ test('every ship you can fly gets into the maw and out', () => {
     headIn(sim);
     assert.ok(run(sim, 12, () => sim.player.landing?.phase === 'aboard'), id);
   }
+});
+
+test('a Grafter first boarded in mid-run comes with a set the ark grew, and the guns are there again when you come back to it', () => {
+  const sim = homeSim();
+  const board = (id) => {
+    headIn(sim);
+    assert.ok(run(sim, 20, () => sim.player.landing?.phase === 'aboard'), 'not aboard');
+    assert.equal(sim.changeShip(shipStats({ ...startingProgress(3), side: 'bloom' }, id), sim.loadout, []), true, id);
+    sim.launch();
+    run(sim, 6);
+  };
+  assert.equal(sim.rack.guns, null);
+  board('grafter');
+  assert.deepEqual(sim.rack.guns.map((g) => g.kind), grownSet(sim.sector).map((g) => g.kind));
+  const guns = [{ kind: 'launcher', paint: 0x336699 }, null, null];
+  sim.rack.guns = guns;
+  board('wayfarer');
+  run(sim, 2);
+  assert.equal(sim.rack.guns, guns, 'kept while another flies');
+  board('grafter');
+  assert.equal(sim.rack.guns, guns);
 });
 
 test('the maw takes you wherever its mouth falls between two steps: the ark moves along the way it opens', () => {

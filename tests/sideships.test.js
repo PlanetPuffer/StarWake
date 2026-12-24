@@ -13,6 +13,7 @@ import { bayModel } from '../src/sim/landing.js';
 import { aboard } from './landingkit.js';
 import { hangarSections, shopCategories } from '../src/ui/hangar.js';
 import { PERK_CHOICES, figures } from './sidebands.js';
+import { racksOf } from './curvekit.js';
 import { packPips } from '../src/ui/deckmodel.js';
 import { masteryPanel, shipSheet, trackEffect, viewAfter } from '../src/ui/dockmodel.js';
 
@@ -41,7 +42,7 @@ test('the Ironclad is the Hegemony\'s, rank 3, 3,000 credits, sold and flown onl
 });
 
 test('the Shepherd is a seventh ship, the Compact rank 3, 3,000 credits; the shared ships are the six', () => {
-  assert.deepEqual(SHIP_IDS, ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad']);
+  assert.deepEqual(SHIP_IDS, ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'ironclad', 'grafter']);
   assert.deepEqual(SHARED_SHIPS, SHIP_IDS.slice(0, 6));
   for (const id of SHARED_SHIPS) assert.equal(SHIPS[id].side, undefined, id);
   const s = SHIPS.shepherd;
@@ -162,7 +163,7 @@ test("the Shop's Your side category offers the side's ship beside its gear", () 
   assert.deepEqual(side(pilot()).sections.map((s) => s.title), ['Gear', 'Abilities', 'Ship']);
   assert.deepEqual(side(pilot()).sections.at(-1).cards.map((c) => c.key), ['ship:shepherd']);
   assert.deepEqual(side(pilot('hegemony')).sections.at(-1).cards.map((c) => c.key), ['ship:ironclad']);
-  assert.deepEqual(side(pilot('bloom')).sections.map((s) => s.title), ['Gear', 'Abilities', 'Seeds']);
+  assert.deepEqual(side(pilot('bloom')).sections.at(-2).cards.map((c) => c.key), ['ship:grafter']);
 });
 
 test('its sheet shows the trait and the Hangar track; a view of an unlisted ship falls back to the flown one', () => {
@@ -189,5 +190,13 @@ for (const [side, ship] of [['compact', 'shepherd'], ['hegemony', 'ironclad']]) 
     const broken = [...Object.entries(worst).filter(([, [v]]) => v > 1), ...Object.entries(least).filter(([, [v]]) => v < 1)];
     t.diagnostic(`${perks.join('')}: attrition ${worst.attrition[0].toFixed(3)}, gunned ${least.gunned[0].toFixed(3)}`);
     assert.ok(holds, `${perks.join('')}: ${broken.map(([k, [v, where]]) => `${k} ${v.toFixed(3)} ${where}`).join(', ')}`);
+  }
+});
+
+test('every wave band holds for the Grafter with its usual stolen guns and with the best', (t) => {
+  for (const rack of racksOf('grafter')) {
+    const { worst, least, holds } = figures('bloom', 'grafter', SHIPS.grafter.rank, [], undefined, rack);
+    t.diagnostic(`${rack}: ${[...Object.entries(worst), ...Object.entries(least)].map(([k, [v, where]]) => `${k} ${v.toFixed(3)} ${where}`).join(', ')}`);
+    assert.ok(holds, rack);
   }
 });

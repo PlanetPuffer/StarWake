@@ -4,7 +4,7 @@
 // when what it says does.
 import {
   CONSUMABLE_ICONS, LOW_SHARE, MODULE_ICONS, SECONDARY_ICONS, SUPPLY_FLASH, capText, darkMark, gaugeText, gunTiles, moduleTiles, packPips,
-  secsText, supplyTiles, volleyPips, warmthOf,
+  rackMarks, secsText, supplyTiles, volleyPips, warmthOf,
 } from './deckmodel.js';
 import { keyText } from '../input/bindings.js';
 import { setAttr, setHidden, setText } from './write.js';
@@ -100,10 +100,11 @@ export function createDeck(root) {
   const line = el('div', 'deck-line', deck);
   const notice = el('div', 'lock-notice', line), kitNotes = el('div', 'kit-notes', line);
   const pips = el('div', 'deck-pips', deck);
-  const packBar = el('div', 'pack', pips), volleyBar = el('div', 'volley', pips);
+  const packBar = el('div', 'pack', pips), volleyBar = el('div', 'volley', pips), rackBar = el('div', 'rack', pips);
   packBar.title = 'DRONES';
   volleyBar.title = 'BROADSIDE';
-  let packUi = [];
+  rackBar.title = 'STOLEN GUNS';
+  let packUi = [], rackUi = [];
   const volleyUi = [el('i', 'volley-pip', volleyBar), el('i', 'volley-pip', volleyBar)];
 
   const vitals = el('div', 'vitals', deck);
@@ -142,14 +143,23 @@ export function createDeck(root) {
   }
 
   function updatePips(sim) {
-    const pack = packPips(sim), loads = volleyPips(sim);
-    setHidden(pips, !pack && !loads);
+    const pack = packPips(sim), loads = volleyPips(sim), rack = rackMarks(sim);
+    setHidden(pips, !pack && !loads && !rack);
     setHidden(packBar, !pack);
     setHidden(volleyBar, !loads);
     loads?.forEach((load, i) => {
       volleyUi[i].classList.toggle('on', load >= 1);
       volleyUi[i].style.setProperty('--built', load.toFixed(2));
     });
+    setHidden(rackBar, !rack);
+    if (rack) {
+      if (rackUi.length !== rack.guns.length) {
+        rackBar.replaceChildren();
+        rackUi = rack.guns.map(() => el('i', 'rack-mark', rackBar));
+      }
+      rackBar.classList.toggle('eating', rack.eating);
+      rack.guns.forEach((kind, i) => setAttr(rackUi[i], 'data-gun', kind ?? ''));
+    }
     if (!pack) return;
     if (packUi.length !== pack.out.length) {
       packBar.replaceChildren();

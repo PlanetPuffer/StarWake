@@ -1202,8 +1202,8 @@ test(`a sector with a rival flight is at most ${FLIGHT_CEILING}× the kill time 
 
 // The side ships design, §10, Parity: a side ship is held against its side's best ship that holds every band, which
 // `node tests/tools/sideships.mjs ships` re-finds; its gain within SIDE_PARITY of that ship's, sector 12 maxed. The
-// Hegemony's is the Nightjar as the owner accepted it, before the model knew a cloak: rated as if it never went dark.
-const BEST_SHIP = { compact: 'wayfarer', hegemony: 'nightjar' };
+// Hegemony's and the Bloom's is the Nightjar as the owner accepted it, before the model knew a cloak: rated as if it never went dark.
+const BEST_SHIP = { compact: 'wayfarer', hegemony: 'nightjar', bloom: 'nightjar' };
 const SIDE_PARITY = 0.035;
 
 for (const [side, best] of Object.entries(BEST_SHIP)) test(`the ${SIDES[side].name}'s side ship is worth within ${SIDE_PARITY * 100}% of its ${best}`, (t) => {

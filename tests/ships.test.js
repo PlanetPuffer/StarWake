@@ -60,9 +60,9 @@ const NUMBERS = {
   smaller: (id) => -ROLE_RADIUS[id][1], secondaries: (id) => SHIPS[id].slots.secondary[1], modules: (id) => SHIPS[id].slots.module[1],
 };
 
-test('no ship is strictly better than another: each of a pair beats the other on one of the eleven numbers', () => {
+test('no ship is strictly better than another you could fly in its place: each of a pair beats the other on one of the eleven numbers', () => {
   for (const a of SHIP_IDS) for (const b of SHIP_IDS) {
-    if (a === b) continue;
+    if (a === b || (SHIPS[a].side && SHIPS[b].side)) continue; // no pilot chooses between two sides' ships
     const wins = Object.entries(NUMBERS).filter(([, f]) => f(a) > f(b)).map(([k]) => k);
     assert.ok(wins.length > 0, `${a} beats ${b} on nothing`);
   }

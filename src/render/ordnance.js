@@ -89,7 +89,9 @@ export const BEAM_LOOKS = {
   player: { core: new THREE.Color(1.6, 1.8, 2.2), glow: new THREE.Color(0.25, 0.7, 1.4), flare: new THREE.Color(0.8, 1.3, 2.2) },
   enemy: { core: new THREE.Color(2.2, 1.3, 1.1), glow: new THREE.Color(1.4, 0.15, 0.1), flare: new THREE.Color(2.2, 0.6, 0.4) },
   wing: { core: ALLY.clone().lerp(new THREE.Color(1, 1, 1), 0.5).multiplyScalar(2.2), glow: ALLY.clone().multiplyScalar(1.4), flare: ALLY.clone().multiplyScalar(2.2) },
+  stolen: { core: new THREE.Color(0.7, 1.2, 0.5), glow: new THREE.Color(0.08, 0.4, 0.05), flare: new THREE.Color(0.4, 1, 0.25) }, // a Grafter's stolen Lance: its own acid, thin
 };
+const THIN_BEAM = 0.14;     // the stolen Lance beside a whole beam
 const WARN_RING = new THREE.Color(2.4, 0.45, 0.2); // where a carrier's flak will burst: danger red
 const BURST_RING = new THREE.Color(1.4, 0.8, 0.35);
 const EMP_RING = new THREE.Color(0.35, 0.8, 1.8);
@@ -328,7 +330,7 @@ export function createOrdnanceView(scene, effects, max) {
     beam(from, to, owner, { heavy = false, over = 0 } = {}) {
       const look = BEAM_LOOKS[owner];
       const b = beams.reduce((a, c) => (c.life < a.life ? c : a));
-      b.width = heavy ? HEAVY_BEAM : 1;
+      b.width = heavy ? HEAVY_BEAM : owner === 'stolen' ? THIN_BEAM : 1;
       b.over = over;
       b.core.material.color.copy(look.core).multiplyScalar(1 + OVER_BRIGHT * over);
       b.glow.material.color.copy(look.glow).multiplyScalar(1 + OVER_BRIGHT * over);
@@ -339,9 +341,9 @@ export function createOrdnanceView(scene, effects, max) {
       b.group.scale.set(1, 1, len);
       b.life = BEAM_LIFE;
       b.group.visible = true;
-      const flare = 1 + OVER_FLARE * over;
-      effects.flame(from, look.flare, 5 * flare, 0.2);
-      effects.flame(to, look.flare, 7 * flare, 0.25);
+      const flare = 1 + OVER_FLARE * over, spark = owner === 'stolen' ? THIN_BEAM : 1;
+      effects.flame(from, look.flare, 5 * flare * spark, 0.2);
+      effects.flame(to, look.flare, 7 * flare * spark, 0.25);
       effects.sparks(to, true);
     },
     burst(pos, radius) {
