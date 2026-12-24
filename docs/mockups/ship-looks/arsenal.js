@@ -22,7 +22,7 @@ export const PRIMARIES = {
       for (const a of [1.57, 3.67, 5.76]) tube(k, [0.12 * Math.cos(a), 0.12 * Math.sin(a)], 0, 0.8, 0.1, 'metal', { both: false });
       k.drum([0, 0], [[0.1, 0.24, 0.24, 'dark'], [0.1, 0.27, 0.27, 'dark'], [0.26, 0.27, 0.27, 'dark'], [0.26, 0.2, 0.2, 'dark']], { both: false, seg: 14 });
     });
-    k.drum([0, 0], [[0.7, 0.25, 0.25, 'dark'], [0.76, 0.42, 0.42, 'accent'], [1.24, 0.42, 0.42, 'dark'], [1.3, 0.36, 0.36, 'metal'], [1.3, 0.14, 0.14, 'dark'], [1.42, 0.12, 0.12, 'dark'], [1.42, 0.001, 0.001, 'dark']], { both: false, seg: 16 });
+    k.drum([0, 0], [[0.7, 0.25, 0.25, 'dark'], [0.76, 0.42, 0.42, 'metal'], [1.24, 0.42, 0.42, 'metal'], [1.3, 0.36, 0.36, 'dark'], [1.3, 0.14, 0.14, 'dark'], [1.42, 0.12, 0.12, 'dark'], [1.42, 0.001, 0.001, 'dark']], { both: false, seg: 16 });
     k.detail(() => { for (let i = 0; i < 6; i++) { const a = i * 1.047; tube(k, [0.25 * Math.cos(a), 0.25 * Math.sin(a)], 1.28, 1.36, 0.07, 'accent', { both: false, seg: 8 }); } });
   },
   /** Two long rails one over the other, a lit gap between, a tall block of capacitors behind. */
@@ -40,8 +40,8 @@ export const PRIMARIES = {
   needlegun(k) {
     k.move([0, 0, 0.6], kick, () => { for (const x of [0, 0.16, 0.32]) k.rod([x, 0, 0], [x, 0, 1], 0.035, { paint: 'metal', both: x > 0, seg: 6 }); });
     k.box([0.98, 0.18, 0.16], [0, 0, 0.42], { paint: 'dark', both: false });
-    k.box([1.02, 0.24, 0.8], [0, 0, 1.15], { paint: 'accent', both: false, nose: [0.9, 0.7] });
-    for (const x of [0, 0.2, 0.4]) k.box([0.12, 0.1, 0.05], [x, 0, 1.56], { paint: 'dark', both: x > 0, cut: 0 });
+    k.box([1.06, 0.3, 0.8], [0, 0, 1.15], { paint: 'accent', both: false, nose: [0.9, 0.7] });
+    for (const x of [0, 0.2, 0.4]) k.box([0.11, 0.07, 0.05], [x, 0.02, 1.56], { paint: 'lamp', both: x > 0, cut: 0 });
     k.box([0.3, 0.2, 0.5], [0, 0.2, 1.15], { paint: 'dark', both: false });
   },
   /** A coil of rings round a spindle, three prongs in front, a lit ball behind. */
@@ -146,17 +146,18 @@ export const SECONDARIES = {
   },
   /** A big upright hoop with a light hung in the middle of it. */
   emp(k, { one }) {
-    k.box([0.3, 0.16, 0.4], [0, 0.08, 0], { paint: 'dark', both: false });
-    k.drum([0, 0.56], [[-0.1, 0.34, 0.34, 'accent'], [-0.1, 0.46, 0.46, 'accent'], [0.1, 0.46, 0.46, 'accent'], [0.1, 0.34, 0.34, 'accent'], [-0.1, 0.34, 0.34, 'dark']], { both: false, seg: 20 });
-    k.detail(() => { for (let i = 0; i < 6; i++) { const a = 0.52 + i * 1.047; k.box([0.12, 0.16, 0.26], [0.42 * Math.cos(a), 0.56 + 0.42 * Math.sin(a), 0], { paint: 'dark', both: false, rot: [0, 0, a - 1.571] }); } });
-    k.rod([0, 0.12, 0], [0, 0.98, 0], 0.03, { paint: 'metal' });
-    one(0, () => ball(k, [0, 0.56, 0], 0.13, 'lamp', { both: false }));
+    k.box([0.94, 0.34, 0.42], [0, 0.17, 0], { paint: 'dark', both: false, nose: [0.9, 0.7], tail: [0.9, 0.7] });
+    k.drum([0, 0.44], [[-0.1, 0.34, 0.34, 'accent'], [-0.1, 0.46, 0.46, 'accent'], [0.1, 0.46, 0.46, 'accent'], [0.1, 0.34, 0.34, 'accent'], [-0.1, 0.34, 0.34, 'dark']], { both: false, seg: 20 });
+    k.detail(() => { for (let i = 0; i < 6; i++) { const a = 0.52 + i * 1.047; k.box([0.12, 0.16, 0.26], [0.42 * Math.cos(a), 0.44 + 0.42 * Math.sin(a), 0], { paint: 'dark', both: false, rot: [0, 0, a - 1.571] }); } });
+    for (const a of [0.52, 2.62]) k.rod([0.38 * Math.cos(a), 0.44 + 0.38 * Math.sin(a), 0], [0, 0.44, 0], 0.035, { paint: 'metal' });
+    k.rod([0, 0.1, 0], [0, 0.44, 0], 0.05, { paint: 'metal' });
+    one(0, () => ball(k, [0, 0.44, 0], 0.13, 'lamp', { both: false }));
   },
   /** A wide tube cocked up at the sky on two legs, its shells laid behind. */
   siegemortar(k, { rounds, one }) {
     k.box([0.8, 0.1, 0.9], [0, 0.05, 0], { paint: 'dark', both: false });
-    k.hull([[-0.72, 0.27, 0.27, 0.27, 0, 0.3], [-0.6, 0.27, 0.27, 0.27, 0, 0.3], [-0.58, 0.22, 0.22, 0.22, 0, 0.3], [0.2, 0.25, 0.25, 0.25, 0, 0.3], [0.32, 0.18, 0.18, 0.18, 0, 0.3]], { section: 'round', paint: (z) => (z < -0.59 ? 'accent' : 'metal'), ends: ['soot', 'dark'], rot: [0.62, 0, 0], pivot: [0, 0.3, 0.1] });
-    k.rod([0.32, 0.1, -0.3], [0.2, 0.62, -0.34], 0.045, { paint: 'dark', both: true });
+    k.hull([[-0.72, 0.27, 0.27, 0.27, 0, 0.3], [-0.6, 0.27, 0.27, 0.27, 0, 0.3], [-0.58, 0.22, 0.22, 0.22, 0, 0.3], [0.2, 0.25, 0.25, 0.25, 0, 0.3], [0.32, 0.18, 0.18, 0.18, 0, 0.3]], { section: 'round', paint: (z) => (z < -0.59 ? 'accent' : 'metal'), ends: ['soot', 'dark'], rot: [0.42, 0, 0], pivot: [0, 0.3, 0.1] });
+    k.rod([0.32, 0.1, -0.3], [0.2, 0.5, -0.34], 0.045, { paint: 'dark', both: true });
     for (let i = 0; i < rounds; i++) { const x = (i - (rounds - 1) / 2) * 0.27; one(i, () => k.drum([x, 0.2], [[0.12, 0.05, 0.05, 'accent'], [0.3, 0.12, 0.12, 'accent'], [0.55, 0.12, 0.12, 'dark'], [0.62, 0.07, 0.07, 'metal'], [0.62, 0.001, 0.001, 'metal']], { both: false, seg: 10 })); }
   },
   /** A knot of flesh with a lit sac for each spore. */

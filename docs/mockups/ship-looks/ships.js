@@ -214,10 +214,11 @@ function gunship(k) {
   const core = k.hull([[-2.3, 0.42, 0.06, 0.2, 0, -0.22], [-1.75, 0.66, 0.24, 0.36, 0, -0.16], [-0.8, 0.86, 0.44, 0.44, 0, -0.1], [1.2, 0.9, 0.42, 0.44, 0, -0.1], [1.9, 0.74, 0.28, 0.32, 0, -0.1]], { section: 'belt', paint: (z, s) => (s > 4 ? 'dark' : 'body'), ends: ['dark', 'dark'] });
   k.plate(core, [-2.0, -1.72], [-3, 3], { rise: 0.02, paint: 'accent' });
   // An armoured cab, only a slit to see out of, and the engine deck behind it.
-  k.hull([[-1.32, 0.24, 0.04, 0.1, 0, 0.2], [-0.95, 0.36, 0.26, 0.1, 0, 0.26], [-0.2, 0.36, 0.28, 0.1, 0, 0.28], [0.2, 0.26, 0.12, 0.1, 0, 0.28]], { section: 'block' });
+  k.hull([[-1.32, 0.24, 0.04, 0.1, 0, 0.2], [-0.95, 0.36, 0.26, 0.1, 0, 0.26], [-0.2, 0.36, 0.28, 0.1, 0, 0.28], [0.2, 0.26, 0.12, 0.1, 0, 0.28]], { section: 'block', paint: (z, s) => (s > 1.4 || z < -0.95 ? 'body' : 'accent') });
   k.box([0.5, 0.07, 0.06], [0, 0.4, -1.03], { paint: 'glass', both: false, rot: [-0.55, 0, 0] });
   const deck = k.hull([[0.15, 0.4, 0.12, 0.1, 0, 0.3], [1.55, 0.44, 0.14, 0.1, 0, 0.28], [1.85, 0.36, 0.04, 0.1, 0, 0.24]], { section: 'block', paint: 'dark' });
   vents(k, deck, [0.4, 1.3], [-0.8, 0.8], 6);
+  k.box([1.3, 0.09, 0.62], [0, 0.29, 1.6], { paint: 'accent', both: false, rot: [0.16, 0, 0] });
   k.box([1.1, 0.3, 0.3], [0, -0.1, 1.95], { paint: 'dark', both: false });
   k.detail(() => { for (const x of [0.16, 0.42]) k.box([0.16, 0.16, 0.08], [x, -0.1, 2.1], { paint: 'metal' }); });
   // The shoulders: a girder across, then the fist, its flank slabbed, its foot in the side's colour.
@@ -231,7 +232,7 @@ function gunship(k) {
   k.box([0.76, 0.16, 1.9], [fx, 0.7, 0.1], { paint: 'dark' });
   k.detail(() => { for (let i = 0; i < 5; i++) k.box([0.8, 0.08, 0.1], [fx, 0.77, -0.6 + i * 0.34], { paint: 'metal' }); });
   const open = (s) => 1 - Math.max(s.brake, s.act);
-  k.move([fx + 0.46, 0.62, 0], (s) => ({ turn: [0, 0, -0.34 * open(s)] }), () => {
+  k.move([fx + 0.46, 0.62, 0], (s) => ({ turn: [0, 0, -0.2 * open(s)] }), () => {
     k.box([1.0, 0.12, 1.12], [fx, 0.86, -0.55], { cut: 0.04, nose: [0.86, 1] });
     k.box([1.04, 0.12, 1.2], [fx, 0.9, 0.62], { cut: 0.04, paint: 'accent' });
     k.box([0.12, 0.36, 2.2], [fx + 0.52, 0.7, 0.05], { cut: 0.04 });
@@ -276,13 +277,14 @@ function tendership(k) {
   // The tanks: two a side, one behind the other, banded, their ends domed.
   const tx = 1.06, ty = 0.06, R = 0.68;
   for (const [a, b] of [[-0.62, 0.68], [0.76, 2.06]]) {
-    k.hull([[a, R * 0.3, R * 0.3, R * 0.3, tx, ty], [a + 0.1, R * 0.72, R * 0.72, R * 0.72, tx, ty], [a + 0.3, R, R, R, tx, ty], [b - 0.3, R, R, R, tx, ty], [b - 0.1, R * 0.72, R * 0.72, R * 0.72, tx, ty], [b, R * 0.3, R * 0.3, R * 0.3, tx, ty]], { section: 'round', both: true });
+    k.hull([[a, R * 0.3, R * 0.3, R * 0.3, tx, ty], [a + 0.1, R * 0.72, R * 0.72, R * 0.72, tx, ty], [a + 0.3, R, R, R, tx, ty], [b - 0.3, R, R, R, tx, ty], [b - 0.1, R * 0.72, R * 0.72, R * 0.72, tx, ty], [b, R * 0.3, R * 0.3, R * 0.3, tx, ty]], { section: 'round', both: true, paint: (z) => (z > 1.76 ? 'patch' : 'body') });
     for (const z of [a + 0.33, b - 0.42]) k.drum([tx, ty], [[z, R, R, 'dark'], [z, R + 0.045, R + 0.045, 'dark'], [z + 0.09, R + 0.045, R + 0.045, 'dark'], [z + 0.09, R, R, 'dark']], { seg: 24 });
     k.drum([tx, ty], [[(a + b) / 2 - 0.1, R, R, 'accent'], [(a + b) / 2 - 0.1, R + 0.015, R + 0.015, 'accent'], [(a + b) / 2 + 0.1, R + 0.015, R + 0.015, 'accent'], [(a + b) / 2 + 0.1, R, R, 'accent']], { seg: 24 });
   }
   k.drum([tx, ty], [[1.98, 0.3, 0.3, 'metal'], [2.05, 0.3, 0.3, 'metal'], [2.05, 0.14, 0.14, 'metal'], [2.14, 0.14, 0.14, 'metal'], [2.14, 0.001, 0.001, 'dark']], { seg: 16 }); // its valve
   k.detail(() => { k.rod([tx, ty, 2.12], [0.4, -0.1, 2.16], 0.05, { both: true, paint: 'metal' }); k.rod([tx + 0.5, ty - 0.5, -0.4], [tx + 0.5, ty - 0.5, 1.9], 0.05, { both: true, paint: 'metal' }); });
   // The engines, low at the centre, in one housing; they swivel further than most, tug that it is.
+  k.box([0.44, 0.3, 0.9], [0.6, -0.2, 1.62], { paint: 'dark' }); // what holds it to the tanks
   k.box([0.98, 0.52, 0.7], [0, -0.12, 1.98], { paint: 'dark', both: false, nose: [0.7, 0.8] });
   k.bell([0.27, -0.14, 2.66], 0.25, 0.27, { ring: 'square', long: 1.4, lean: 0.34 });
   k.move([0.3, -0.46, 1.9], (s) => ({ turn: [0.9 * s.brake + 0.2 * s.pitch, 0, 0] }), () => k.box([0.5, 0.06, 0.66], [0.3, -0.46, 2.24], { paint: 'accent' })); // brake flaps, under them
@@ -325,7 +327,7 @@ function nightjar(k) {
   k.hull([[-1.42, 0.03, 0.02, 0.02, 0, 0.02], [-0.7, 0.3, 0.26, 0.2, 0, 0.02], [0.1, 0.36, 0.34, 0.2, 0, 0.02], [0.92, 0.1, 0.07, 0.06, 0, 0.02]], { section: 'facet', paint: (z, s) => (s > 2 ? 'dark' : z > 0.1 ? 'patch' : 'body') });
   k.hull([[-0.86, 0.05, 0.02, 0.05, 0, 0.21], [-0.42, 0.135, 0.12, 0.05, 0, 0.26], [0.02, 0.1, 0.05, 0.05, 0, 0.34]], { section: 'facet', paint: 'glass' });
   // Thin lines of the side's colour along its front edge, and the tips.
-  for (const [a, b] of [[0.72, 1.06], [1.2, 1.52]]) { const p = (x) => skin(x, 0.06, 1, 0.012); k.rod(p(a), p(b), 0.016, { paint: 'accent', both: true }); }
+  for (const [a, b] of [[0.72, 1.06], [1.2, 1.52]]) { const p = (x) => skin(x, 0.06, 1, 0.012); k.rod(p(a), p(b), 0.03, { paint: 'accent', both: true }); }
   k.fin([[0, 0.0], [0.42, 0.36], [0.42, 0.62], [0, 0.6]], 0.045, [1.86, -0.03, 0.24], 0.62, { paint: 'accent', edge: 'body' });
   // The slits: a flat mouth on its back either side, ahead of the edge, and the trough their gas cools in.
   k.hull([[-0.25, 0.1, 0.03, 0.02, 0.6, 0.14], [0.05, 0.3, 0.1, 0.06, 0.6, 0.12], [0.5, 0.31, 0.105, 0.09, 0.6, 0.12]], { section: 'block', both: true, ends: ['body', 'dark'] });
@@ -368,8 +370,8 @@ function mattock(k) {
   k.move([0.6, ry, 2.0], (s) => ({ turn: [0, -0.1 * s.act, 0], slide: [0.14 * s.act, 0, 0] }), (part) => {
     rack = part;
     k.box([0.8, 0.12, 3.4], [rx, ry, 0.3], { paint: 'dark' });
-    k.box([0.82, 0.14, 0.3], [rx, ry, 1.94], { paint: 'accent' });
-    for (const z of [-1.4, 0.3, 2.0]) { k.box([0.1, 0.66, 0.12], [rx + 0.36, ry + 0.33, z]); k.box([0.1, 0.66, 0.12], [rx - 0.36, ry + 0.33, z]); k.box([0.82, 0.1, 0.12], [rx, ry + 0.68, z], { paint: z > 1 ? 'accent' : 'body' }); }
+    k.box([0.82, 0.32, 0.16], [rx, ry + 0.08, 2.0], { paint: 'accent' });
+    for (const z of [-1.4, 0.3, 2.0]) { for (const x of [0.36, -0.36]) k.box([0.13, 0.66, 0.24], [rx + x, ry + 0.33, z]); k.box([0.86, 0.13, 0.26], [rx, ry + 0.68, z], { paint: z > 1 ? 'accent' : 'body' }); }
     k.move([rx + 0.42, ry + 0.02, 0.3], (s) => ({ turn: [0, 0, -1.9 * s.act] }), () => { for (const z of [-0.55, 1.15]) k.box([0.06, 0.44, 1.5], [rx + 0.42, ry + 0.27, z]); });
   });
   // The stern: two square bells under a lintel, brake doors on the haft's flanks.

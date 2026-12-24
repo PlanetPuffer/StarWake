@@ -85,7 +85,7 @@ function lineup(bare) {
   const spots = { ironclad: [-7.6, 0], mattock: [-2.6, 0], gunship: [3.3, 0], shepherd: [8.4, 0], tendership: [-7.4, 9], wayfarer: [-2.1, 9], interceptor: [3.2, 9], nightjar: [7.8, 9] };
   const ships = Object.entries(spots).map(([id, [x, z]]) => ({ ...shipOf(id, { length: 1 })[0], at: [x, 0, z] }));
   ships.push({ id: 'starwake', at: [0, 0, -11.5] });
-  return layout([[{ h: 1200, ratio: 2, eye: [0, 27, 26], aim: [0, 0, -1.4], fov: 38, ships }]], 1200, bare);
+  return layout([[{ h: 1200, ratio: 2, eye: [0, 27, 27], aim: [0, 0, -0.6], fov: 38, ships }]], 1200, bare);
 }
 const outlines = (from) => layout([0, 4].map((i) => Object.keys(LOADOUTS).slice(i, i + 4).map((id) => ({ h: 60, flat: true, label: undefined, ratio: 1, ...(from === 'top' ? { eye: [0, 13, 0.01], aim: [0, 0, 0], fov: 36 } : chase(30)), ships: shipOf(id) }))), 4 * 60 + 3 * GAP, true);
 

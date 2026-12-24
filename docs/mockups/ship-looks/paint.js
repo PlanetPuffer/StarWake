@@ -12,8 +12,8 @@ const WOUNDS = 3; // as render/damagelook.js
 /** The colours of `palette` (gen/palettes.js wornPalette) by paint; `night`: a ship painted mostly in the side's dark. */
 export function paintsOf(palette, { night = false } = {}) {
   const c = (hex) => new THREE.Color(hex), dark = c(palette.dark).lerp(c(0x59616c), 0.3), engine = c(palette.engine ?? palette.glow);
-  const body = night ? c(palette.dark).lerp(c(palette.body), 0.09).lerp(c(0x3c4654), 0.42) : c(palette.body);
-  return { body, accent: c(palette.accent).multiplyScalar(night ? 0.7 : 1), patch: night ? body.clone().multiplyScalar(1.7) : c(palette.patch), dark, metal: dark.clone().lerp(c(0x9aa3ae), 0.45), glass: c(0x0a1118), soot: c(0x07080a), fire: engine.clone().lerp(c(0xffffff), 0.12), lamp: engine, flesh: c(0x5a2c52), vein: c(0x59d8c4) };
+  const body = night ? c(palette.dark).lerp(c(palette.body), 0.09).lerp(c(0x40464e), 0.5) : c(palette.body);
+  return { body, accent: c(palette.accent).multiplyScalar(night ? 0.7 : 1), patch: night ? body.clone().multiplyScalar(1.7) : c(palette.patch), dark, metal: dark.clone().lerp(c(0x9aa3ae), 0.45), glass: c(0x0a1118), soot: c(0x07080a), fire: engine.clone().lerp(c(0xffffff), 0.12), lamp: engine, flesh: c(0x4a2a5e), vein: c(0x46b8a4) };
 }
 
 let panels = null;
@@ -74,7 +74,7 @@ void main() {
   if (part > -0.5) carry(movedAt, movedNormal);
   if (round > 0.5) { float r = round - 1.0, s = floor(r / 16.0); if (r - 16.0 * s > uStock[int(s)] - 0.5) movedAt = vec3(0.0); }`;
 const FRAGMENT = `
-uniform float uFill, uFire, uWear, uHurt; uniform vec3 uRim, uWound[${WOUNDS}];
+uniform float uFill, uFire, uLamp, uWear, uHurt; uniform vec3 uRim, uWound[${WOUNDS}];
 varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt;
 float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -99,41 +99,42 @@ function patch(shader) {
       float bare = 0.0, ember = 0.0;
       if (uHurt > 0.5 && vFinish.w > 0.5) {
         float ragged = noise3(vAt * 4.0) * 0.5 + noise3(vAt * 11.0) * 0.3, near = 9.0;
-        for (int i = 0; i < ${WOUNDS}; i++) if (float(i) < uHurt) near = min(near, distance(vAt, uWound[i]) - (0.18 + 0.17 * uHurt) * (1.0 - 0.15 * float(i)));
+        for (int i = 0; i < ${WOUNDS}; i++) if (float(i) < uHurt) near = min(near, distance(vAt, uWound[i]) - (0.16 + 0.08 * uHurt * uHurt) * (1.0 - 0.15 * float(i)));
         near = (near + ragged * 0.42 - 0.16);
         float burnt = 1.0 - smoothstep(0.0, 0.3 + 0.15 * uHurt, near);
-        burnt = max(burnt, 0.8 * smoothstep(0.64 - 0.07 * uHurt, 0.74 - 0.06 * uHurt, noise3(vAt * 1.7 + 7.0) * 0.8 + noise3(vAt * 7.0) * 0.2)); // and scorches all over it
+        burnt = max(burnt, 0.8 * smoothstep(0.66 - 0.09 * uHurt, 0.76 - 0.08 * uHurt, noise3(vAt * 1.7 + 7.0) * 0.8 + noise3(vAt * 7.0) * 0.2)); // and scorches all over it
         paint = mix(paint, vec3(0.018, 0.016, 0.015), 0.88 * burnt);
         bare = uHurt > 1.5 ? 1.0 - smoothstep(-0.03, 0.0, near + 0.06) : 0.0;
         vec3 rib = abs(fract(vAt * vec3(2.3, 2.3, 2.6)) - 0.5);
         float frame = smoothstep(0.42, 0.45, max(rib.x, rib.z));
         paint = mix(paint, mix(vec3(0.004), vec3(0.2, 0.2, 0.21), frame), bare);
-        ember = uHurt > 2.5 ? smoothstep(0.02, 0.0, abs(near + 0.055)) * smoothstep(0.42, 0.75, noise3(vAt * 9.0)) + 0.35 * bare * (1.0 - frame) * smoothstep(0.55, 0.8, noise3(vAt * 3.5)) : 0.0;
+        ember = uHurt > 2.5 ? smoothstep(0.02, 0.0, abs(near + 0.055)) * smoothstep(0.42, 0.75, noise3(vAt * 9.0)) : 0.0;
       }
       diffuseColor.rgb = vFire > 0.5 ? vec3(0.0) : paint;`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;')
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vFinish.y, 0.7, worn);')
     .replace('#include <emissivemap_fragment>', `
       float facing = saturate(dot(normal, normalize(vViewPosition)));
-      totalEmissiveRadiance += vec3(0.8, 0.2, 0.03) * ember;
+      totalEmissiveRadiance += vec3(0.75, 0.24, 0.05) * ember;
       if (vFire > 2.5) totalEmissiveRadiance += vPaint * 0.42 * (0.35 + 0.65 * facing);
-      else if (vFire > 1.5) totalEmissiveRadiance += vPaint * 0.75;
+      else if (vFire > 1.5) totalEmissiveRadiance += vPaint * 0.75 * uLamp;
       else if (vFire > 0.5) totalEmissiveRadiance += mix(vPaint, vec3(1.0), 0.65 * vLit * vLit) * (0.05 + 0.95 * vLit * vLit) * uFire;
       else if (vFire < -0.5) { // glass shows the sky it faces: a pale band over a dark one
         vec3 back = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
         totalEmissiveRadiance += mix(vec3(0.012, 0.02, 0.032), vec3(0.16, 0.25, 0.33), smoothstep(-0.1, 0.75, back.y)) * (0.45 + 0.8 * pow(1.0 - facing, 2.0));
       }
-      else totalEmissiveRadiance += paint * uFill * vLit * (0.4 + 0.6 * facing) + uRim * pow(1.0 - facing, 3.0);`)
+      else totalEmissiveRadiance += paint * uFill * vLit * (0.4 + 0.6 * facing) + uRim * pow(1.0 - facing, 2.5);`)
     .replace('#include <aomap_fragment>', 'if (vFire < 0.5) { reflectedLight.indirectDiffuse *= vLit; reflectedLight.directDiffuse *= 0.35 + 0.65 * vLit; reflectedLight.directSpecular *= vLit; reflectedLight.indirectSpecular *= vLit; }');
 }
 
+const SKYLIGHT = 0xa3a8b0, luma = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 /** The one material of a ship in `paints`. `fill`: the share of its paint it gives off, so a hull flown at the sun still reads. */
 export function shipMaterial(paints, { fill = 0.12, rim = null, moves, wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector3()) } = {}) {
   const m = new THREE.MeshStandardMaterial({ map: panelMap() });
   m.userData.u = {
     uPaint: { value: SLOTS.map((s) => paints[s]) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...FINISH[s])) },
     ...moves.uniforms,
-    uFill: { value: fill }, uFire: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uWound: { value: wounds }, uRim: { value: new THREE.Color(rim ?? 0).multiplyScalar(rim === null ? 0 : 0.35) },
+    uFill: { value: fill }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
   };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'ship-kit';
