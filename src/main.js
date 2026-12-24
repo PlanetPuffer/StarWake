@@ -37,7 +37,6 @@ import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { CAPITAL_ARRIVAL } from './sim/capital.js';
 import { CAPITALS, RAIDED, raidCapital } from './sim/capitalraid.js';
 import { bayModel, fetchAboard, hurryAboard, mendAboard, orderAboard, pendingRefit, rearmAboard, refitAboard, repairAboard, swapAboard } from './sim/landing.js';
-import { gustStrength } from './sim/hazards.js';
 import { createInput, controlsFromInput, handsOff } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
 import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
@@ -52,6 +51,7 @@ import { createAudio } from './audio/audio.js';
 import { createConductor } from './audio/conductor.js';
 import { soundGains, soundPurchase } from './audio/dock.js';
 import { createHearing } from './audio/hearing.js';
+import { createGroaning, windOn } from './audio/ambient.js';
 import { tellSeconds } from './audio/tells.js';
 import { SOUND_OF } from './audio/weapons.js';
 import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
@@ -113,7 +113,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio);
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning();
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. */
@@ -455,6 +455,8 @@ function route(ev, cleared, arrivals) {
     case 'dropship': audio.dropship(); break;
     case 'nestBurning': audio.sacTell(0.8, heard(ev.pos, TELL)); break;
     case 'groundLost': audio.lost(); break;
+    case 'gustTell': audio.gustTell(tellSeconds(ev)); break; // the wind, all round you
+    case 'geyserTell': case 'rockTell': audio.groundTell(tellSeconds(ev), heard(ev.pos)); break; // from where it will open or fall: none far off is a warning of yours
     case 'atmosphere':
       // Heat, shake and cloud, and under full cover the next leg: the surface going down, the orbit coming up.
       passage = 0;
@@ -549,7 +551,8 @@ function frame(dt, alpha, interval = null) {
   wasBoosting = boosting;
   const { cover } = jump.look; // the tunnel shuts your engines out with the sector
   audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) * (1 - cover) : 0, boosting && cover < 0.5);
-  audio.setWind(sim.terrain && p.alive ? Math.max(Math.min(1, p.flight.velocity.length() / sim.playerParams.boostSpeed), gustStrength(sim.hazards)) : 0); // its gusts rise on the same wind
+  audio.setWind(windOn(sim));
+  if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL));
   audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);
   audio.setFlare(mode === 'playing' && p.alive && burnsAt(sim.space, p.flight.position));
   conduct(events, sim);

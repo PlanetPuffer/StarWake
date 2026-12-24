@@ -14,6 +14,7 @@ import { battleSector, fly } from './battlekit.js';
 import { DT, arena, controls, dartAhead } from './simkit.js';
 import { BUZZ_TELL, ROLE_STATS, TOWER_AIM } from '../src/sim/ai.js';
 import { BEAMS } from '../src/sim/boss.js';
+import { GEYSER_TELL, GUST_TELL, ROCK_TELL } from '../src/sim/hazards.js';
 
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const route = main.slice(main.indexOf('\nfunction route('), main.indexOf('\n}\n', main.indexOf('\nfunction route(')));
@@ -70,6 +71,7 @@ test('a tell is as long as what it warns of', () => {
   assert.equal(tellSeconds({ type: 'jawsOpen' }), ROLE_STATS.ironmaw.jaws.tell);
   assert.equal(tellSeconds({ type: 'tractorCue' }), ROLE_STATS.tether.tractor.aim);
   assert.equal(tellSeconds({ type: 'wellSurge' }), ROLE_STATS.maelstrom.well.pulse.rise);
+  assert.deepEqual(['gustTell', 'geyserTell', 'rockTell'].map((type) => tellSeconds({ type })), [GUST_TELL, GEYSER_TELL, ROCK_TELL]);
   for (const [role, beam] of Object.entries(BEAMS)) if (beam.charge) assert.equal(tellSeconds({ type: 'beamCharge', role }), beam.charge, role);
 });
 

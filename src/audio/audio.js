@@ -399,7 +399,7 @@ function buildSound(ctx, every) {
       engine.dull(220 + speed * 500 + b * 900, 0.2);
       engine.note(42 + speed * 20 + b * 25, 0.2);
     },
-    /** The wind's strength, 0 (none: space) to 1 (full boost in atmosphere). */
+    /** The wind's strength, 0 (none) to 1 (full boost in atmosphere); see ambient.js windOn. */
     setWind(level) {
       wind.gain(level * 0.14, 0.25);
       wind.pitch(300 + level * 1400, 0.3);
