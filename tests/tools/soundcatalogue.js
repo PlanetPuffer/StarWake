@@ -2,6 +2,7 @@
 // calls on the game's sound (src/audio/audio.js) that make it. Weapons, abilities, modules and environments take the
 // names the game shows. tests/soundlibrary.test.js holds that the game has no sound this leaves out.
 import { createAudio } from '../../src/audio/audio.js';
+import { RUSH } from '../../src/audio/ambient.js';
 import { KINDS } from '../../src/audio/arrivals.js';
 import { FOES, HITS } from '../../src/audio/fight.js';
 import { BOSS_SCENES, MOODS, SCENES, SECTOR } from '../../src/audio/score.js';
@@ -13,6 +14,7 @@ import { JUMP } from '../../src/render/jumpbeats.js';
 import { ABILITY_IDS, ITEMS, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS } from '../../src/sim/arsenal.js';
 import { FLANK } from '../../src/sim/batteries.js';
 import { CAPITAL_ARRIVAL } from '../../src/sim/capital.js';
+import { GEYSER_TELL, GUST_TELL } from '../../src/sim/hazards.js';
 import { LUNGE } from '../../src/sim/lunge.js';
 import { BURST } from '../../src/sim/ovarch.js';
 import { STOLEN } from '../../src/sim/rack.js';
@@ -139,6 +141,8 @@ const warnings = () => [
   twice('Warnings', 'A big attack coming', 'A boss’s attack or a sniper’s aim (as long as the wait), or your own mortar strike’s mark', 'tell', 1.6),
   twice('Warnings', 'An ovarch’s sac about to burst', 'An ovarch’s sac swells, or a nest burns', 'sacTell', BURST.tell),
   twice('Warnings', 'A leviathan about to lunge', 'A leviathan gathers itself to lunge, or an Ironmaw its spit', 'lungeTell', LUNGE.tell),
+  twice('Warnings', 'A gust coming', 'On a planet with strong winds: air climbing, and the gust as it stops', 'gustTell', GUST_TELL),
+  twice('Warnings', 'The ground about to open', 'On a planet: a fire vent near you is about to burst, or rocks near you are about to fall', 'groundTell', GEYSER_TELL),
   twice('Warnings', 'You lose a ship of your own side', 'A squadmate or a ship you guard is lost', 'lost'),
   twice('Warnings', 'A boss sealing its hull', 'A boss’s hull seals for a while', 'bossSeal'),
   twice('Warnings', 'The gate opens', 'The gate opens, or an objective is done', 'gateChime'),
@@ -174,8 +178,11 @@ function yourJump() {
 }
 /** The band's stages, as conductor.js asks for them: `[label, when]` by scene. */
 const STAGES = {
-  sector: [['quiet', 'Between waves and on arrival'], ['the first waves', 'In the first third of the waves'], ['a wave', 'In the waves after, and in a mission, a raid or a duel'], ['the last wave', 'In the last wave: low drums come in'], ['gate open', 'Once the gate is open']],
+  sector: [['quiet', 'On arrival, between waves and between a mission’s attacks'], ['the first waves', 'In the first third of the waves, or of a mission’s attacks'], ['a wave', 'In the waves after, and in a mission’s middle attacks'], ['the last wave', 'In the last wave, or a mission’s last attack: low drums come in'], ['gate open', 'Once the gate is open']],
   boss: [['its first phase', 'From its arrival'], ['its second phase', 'Its second phase: the drums step up'], ['its third phase', 'Its third phase'], ['its last stand', 'It makes its last stand: it comes in on the next beat, a heartbeat under it']],
+  raid: [['the first section', 'From the moment she is there: a held note, running strings and her side’s tune'], ['the second section', 'One of her sections has fallen: the drums join'], ['the third section', 'Two of her sections have fallen: the brass and voices join'], ['the finisher', 'She is crippled and you fly the finishing run: it drops to a heartbeat and strings, and climbs until she breaks up or gets away']],
+  duel: [['two sides', 'From the moment you form up: your side’s tune asks and theirs answers'], ['the last pair', 'One side is down to its last two pilots']],
+  incursion: [['quiet', 'In the first half of the waves in the Bloom’s own space'], ['roused', 'In the second half of them: drums that never quite land']],
   battle: [['the approach', 'The two fleets close'], ['the clash', 'From a minute in: the lines have met'], ['the turning point', 'A capital ship is at half its hull'], ['the kill', 'A capital ship has no hull left: the finishing run']],
 };
 const MOOD_NAMES = { winning: 'you are winning', even: 'even', losing: 'you are losing' };
@@ -188,16 +195,29 @@ const battleMusic = () => SCENES.march.stages.flatMap((_, stage) => Object.keys(
   const [label, when] = named(STAGES.battle, stage, 'stage of a battle');
   return [`Fleet battle, ${label}, ${named(MOOD_NAMES, mood, 'mood')}`, `${when}. The winning side’s tune leads`, { scene: 'march', stage, mood, mine: 'compact', theirs: 'hegemony' }];
 }));
+/** A raid's on each side, a duel's and an incursion's. */
+const raidMusic = () => PLAYABLE_SIDES.flatMap((side) => SCENES.raid.stages.map((_, stage) => {
+  const [label, when] = named(STAGES.raid, stage, 'stage of a raid');
+  return [`Capital raid, ${named(SIDE_NAMES, side, 'side')}, ${label}`, `You raid a capital ship of this side. ${when}`, { scene: 'raid', stage, theirs: side }];
+}));
+const duelMusic = () => SCENES.duel.stages.map((_, stage) => {
+  const [label, when] = named(STAGES.duel, stage, 'stage of a duel');
+  return [`Squadron duel, ${label}`, `${when} (here a Compact pilot’s, against the Hegemony)`, { scene: 'duel', stage, mine: 'compact', theirs: 'hegemony' }];
+});
+const incursionMusic = () => SCENES.incursion.stages.map((_, stage) => {
+  const [label, when] = named(STAGES.incursion, stage, 'stage of an incursion');
+  return [`Bloom incursion, ${label}`, when, { scene: 'incursion', stage, theirs: 'bloom' }];
+});
 const piece = (name, when, length, state, cues = [], from = 'belt') => entry('Music', name, when, length, [[0, 'setMusic', MUSIC_SEED, from], [0, 'setScene', state], ...cues], { music: true, fade: 1.5 });
 const music = () => [
   ...ENVIRONMENTS.flatMap((env) => SCENES.sector.stages.map((_, stage) => {
     const [label, when] = named(STAGES.sector, stage, 'stage of a sector');
     return piece(`${named(ENVIRONMENT_NAMES, env, 'environment')}, ${label}`, `${when}, in this kind of sector (each sector varies the tune)`, 21, { scene: 'sector', stage }, [], env);
   })),
-  ...[...bossMusic(), ...battleMusic()].map(([name, when, state]) => piece(name, when, 21, state)),
-  ...SIM_SIDES.map((side) => piece(`You fall to the ${named(SIDE_NAMES, side, 'side')}`, 'You are lost, or a battle is: the winner’s tune alone over one low note', 13, { scene: BOSS_SCENES[side], stage: 0, theirs: side }, [[5, 'endMusic', false, side], [5, 'setScene', null]])),
+  ...[...bossMusic(), ...raidMusic(), ...battleMusic(), ...duelMusic(), ...incursionMusic()].map(([name, when, state]) => piece(name, when, 21, state)),
+  ...SIM_SIDES.map((side) => piece(`You fall to the ${named(SIDE_NAMES, side, 'side')}`, 'You are lost, or a battle or a duel is: the winner’s tune alone over one low note', 13, { scene: BOSS_SCENES[side], stage: 0, theirs: side }, [[5, 'endMusic', false, side], [5, 'setScene', null]])),
   piece('You fall to nobody', 'You are lost with no enemy to blame, or an objective is: one low note, no tune', 13, { scene: 'sector', stage: SECTOR.middle }, [[5, 'endMusic', false, null], [5, 'setScene', null]]),
-  piece('Won', 'A boss, a battle, a last wave or a mission is won: the drums stop and three chords bring it home', 15, { scene: 'iron', stage: 2, theirs: 'hegemony' }, [[5, 'endMusic', true, null], [5, 'setScene', { scene: 'sector', stage: SECTOR.calm }]]),
+  piece('Won', 'A boss, a battle, a duel, a last wave or a mission is won, or a raided capital ship breaks up: the drums stop and three chords bring it home', 15, { scene: 'iron', stage: 2, theirs: 'hegemony' }, [[5, 'endMusic', true, null], [5, 'setScene', { scene: 'sector', stage: SECTOR.calm }]]),
   piece('A wave cleared', 'The last of a wave falls: the drums fill to the bar line, and the quiet follows', 9, { scene: 'sector', stage: SECTOR.middle }, [[4, 'drumFill'], [4, 'setScene', { scene: 'sector', stage: SECTOR.calm }]]),
   piece('Your hull nearly gone', 'Your hull is at a quarter or less in a fight: the music goes under water and your heart beats', 12, { scene: 'sector', stage: SECTOR.middle }, [[4, 'setHurt', true]]),
 ];
@@ -209,6 +229,8 @@ const flying = () => [
   twice('Flying', 'Boost kicking in', 'You start boosting', 'boost', true),
   twice('Flying', 'Boost cutting out', 'You stop boosting', 'boost', false),
   entry('Flying', 'Wind', 'Flying fast in a planet’s air', 4.5, [...frames(0, 3.2, 'setWind', () => [0.8]), ...frames(3.2, 1.2, 'setWind', () => [0])]),
+  entry('Flying', 'A comet’s trail', 'Flying in or near a comet’s trail: a low cold rush, louder as you near it. For the owner to hear', 6.5, [...frames(0, 2.5, 'setWind', (p) => [RUSH * p]), ...frames(2.5, 1.5, 'setWind', () => [RUSH]), ...frames(4, 2, 'setWind', (p) => [RUSH * (1 - p)])]),
+  twice('Flying', 'A dead ship groaning', 'You come close to the hull of a dead ship: twice at most', 'hullGroan'),
   entry('Flying', 'A burner’s fire near you', 'On your own ground as a Bloom pilot', 4.5, [...frames(0, 3.2, 'setBurner', () => [1]), ...frames(3.2, 1.2, 'setBurner', () => [0])]),
   entry('Flying', 'A solar flare round you', 'While you are in a star corona’s flare, burning', 4.5, [...frames(0, 3.2, 'setFlare', () => [true]), ...frames(3.2, 1.2, 'setFlare', () => [false])]),
   twice('Flying', 'A close call', 'You pass just off a hull without touching it, or a missile misses you', 'closeCall', { near: 1, side: 1, level: 1 }),
