@@ -3,7 +3,7 @@
 // the game's own. What is new is the scene (a boss, a raid, a fleet battle, a duel, an incursion), the stage each is
 // at, the mood of who is winning, and a tune for each side that its bosses and capitals carry.
 import { KEYS, STEPS } from '../../../../src/audio/music.js';
-import { MINOR, TUNES } from './tunes.js';
+import { MINOR, TUNES } from '../../../../src/audio/tunes.js';
 
 /** The scale each mood of a fight is in, on the sector's own root: the tune stays, the light changes. */
 export const MOODS = Object.freeze({

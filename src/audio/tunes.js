@@ -1,5 +1,5 @@
-// Each side's tune, as notes: what its bosses and capitals carry in the music (score.js), and what a boss inbound, a last
-// stand and a new rank are made of.
+// Each side's tune, as notes: what a boss inbound and a last stand are made of (fight.js), and later what its bosses and
+// capitals carry in the music and what a new rank sounds (see the sound design, §3).
 
 /** The scale of an even fight, on the sector's own root. */
 export const MINOR = Object.freeze([0, 2, 3, 5, 7, 8, 10]);
@@ -23,13 +23,17 @@ export function opening(side) {
   return TUNES[side].filter(([step]) => step <= 16).map(([step, d, length, to]) => ({
     at: step - first, length, from: side === 'bloom' ? d : semis(d), to: side === 'bloom' ? to : semis(d) }));
 }
+/** How long a note `length` steps long sounds, at `step` seconds a step. */
+const held = (length, step) => Math.max(0.12, length * step * 1.1);
+/** Seconds `side`'s first bar is heard for, at `step` seconds a step. */
+export const sungFor = (side, step) => Math.max(...opening(side).map(({ at, length }) => at * step + held(length, step)));
 /** That bar, sounded by the makers `k` from `t`: `root` hertz, `step` seconds, `peak` loud. Brass, or for the Bloom a voice. */
 export function sing(k, t, out, side, { root, step, peak }) {
   const notes = opening(side);
   for (const { at, length, from, to } of notes) {
-    const f = root * 2 ** (from / 12), g = root * 2 ** (to / 12), len = Math.max(0.12, length * step * 1.1);
-    for (const x of [-6, 6]) k.tone('sawtooth', f, g, t + at * step, len, peak, out, { a: Math.min(0.06, len * 0.3), hold: len * 0.45, detune: x });
-    k.tone('triangle', f, g, t + at * step, len, peak * 1.4, out, { a: Math.min(0.06, len * 0.3), hold: len * 0.45 });
+    const f = root * 2 ** (from / 12), g = root * 2 ** (to / 12), len = held(length, step);
+    for (const x of [-6, 6]) k.tone('sawtooth', f, g, t + at * step, len, peak, out, { a: Math.min(0.06, len * 0.3), hold: len * 0.6, detune: x });
+    k.tone('triangle', f, g, t + at * step, len, peak * 1.4, out, { a: Math.min(0.06, len * 0.3), hold: len * 0.6 });
   }
   const last = notes.at(-1);
   return (last.at + last.length) * step; // seconds it takes

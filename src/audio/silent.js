@@ -1,0 +1,81 @@
+// What the game did in silence and should not (see the sound design, §7): entries of sounds.js for the capitals' great
+// guns, a capital breaking and one of yours lost, and, for every event the sim sends that has no sound of its own, why
+// (tests/soundevents.test.js reads it: an event is heard in main.js or has its reason here).
+import { blast } from './fight.js';
+
+/** A section of a capital goes: the blast, and the hull groaning round the hole. */
+export function section(k, t, out) {
+  blast(k, t, out, 22);
+  k.buzz('sawtooth', 98, 58, 1.41, 0.9, t + 0.35, 1.8, 0.08, out, { a: 0.3 });
+  k.clang(131, t + 0.3, 1.2, 0.06, out);
+}
+
+export const SILENT_SOUNDS = Object.freeze({
+  /** A capital's broadside: gun after gun down its side, felt first. */
+  broadside: { bus: 'blasts', takes: 0, dur: 1.82, play(k, t, out) {
+    for (let i = 0; i < 6; i++) {
+      const at = t + i * 0.11 * k.about(0.12);
+      k.tone('thump', 92 * k.about(0.05), 34, at, 0.5, 0.36, out, { slide: 0.18 });
+      k.burst(at, 0.32, 0.2, 'lowpass', 1500, 140, out);
+    }
+    k.burst(t + 0.2, 1.6, 0.16, 'lowpass', 380, 70, out, { deep: true, a: 0.3 }); } },
+  /** Its shells landing on a hull: iron taking it. One volley's shells land one after another: one sound for them. */
+  broadsideHit: { bus: 'blasts', takes: 0, dur: 0.93, gap: 0.5, play(k, t, out) {
+    for (const [d, f] of [[0, 150], [0.13, 128], [0.31, 164]]) {
+      k.burst(t + d, 0.4, 0.24, 'lowpass', 1900, 150, out);
+      k.tone('thump', 104, 38, t + d, 0.4, 0.34, out);
+      k.clang(f, t + d, 0.6, 0.06, out);
+    } } },
+  section: { bus: 'blasts', takes: 0, dur: 2.2, play: section },
+  /** A capital breaking up: the blast, then the rest of her, groaning. Everything else gives way. */
+  capitalBreaks: { bus: 'blasts', takes: 0, dur: 3, duck: 'big', hold: 2, play(k, t, out) {
+    blast(k, t, out, 60);
+    section(k, t + 0.55, out);
+  } },
+  /** A squadmate, or a ship you guard: the two notes a friend arrives on, falling. */
+  lost: { bus: 'warn', takes: 0, dur: 1.2, gap: 1, play(k, t, out) {
+    for (const [d, f, len] of [[0, 523, 0.3], [0.2, 392, 0.3], [0.42, 311, 0.7]]) k.tone('triangle', f, f, t + d, len, 0.1, out, { a: 0.02 });
+    k.tone('thump', 88, 44, t + 0.42, 0.5, 0.22, out); } },
+});
+
+const MUSIC = 'the music takes its step or ends on it (PR 5 of the sound design)';
+const DUEL_MUSIC = "the duel's music takes it (PR 6 of the sound design)";
+const STORM = "the storm's tells are PR 6 of the sound design";
+const ARRIVALS = 'ships arriving and leaving are PR 4 of the sound design';
+const BAY = 'the bay is PR 3 of the sound design';
+const ASKED = 'what asked for it is heard (its ability, sounded as it starts)';
+const SPOKEN = 'the radio and the HUD say it';
+const SHOWN = 'seen, and said on the HUD';
+const BOOKKEEPING = 'bookkeeping: nothing happens in the world to hear';
+const NONE = 'the sound design gives it none';
+const HEARD = 'what it does is heard: the shots, hits and blasts of it';
+
+/** Event type to why it makes no sound. */
+export const QUIET = Object.freeze({
+  spawn: 'a ship that jumps in is heard by its warpIn; the rest appear unannounced', despawn: BOOKKEEPING, asteroidSpawn: BOOKKEEPING, boundary: SHOWN,
+  waveClear: "the kill that clears it has its third knock; the drums' fill is PR 5 of the sound design", sectorClear: MUSIC, bossPhase: MUSIC,
+  battleOpen: MUSIC, battleOver: MUSIC, duelOver: DUEL_MUSIC, formUp: DUEL_MUSIC,
+  playerHit: 'the screen flashes; a shot that did it is heard as a hit on you; a scrape, heat or a blast has no hit sound of its own',
+  bladeHit: 'the hurt it does is heard as a hit on you', playerDestroyed: 'its explosion is heard', contact: HEARD, boostRefill: 'the kill that refills it is heard; the HUD shows the bar',
+  drop: 'heard when it is picked up', bounty: 'the kill that paid it is heard',
+  arcBurst: ASKED, blink: ASKED, clamp: ASKED, aegis: ASKED, siegeLock: ASKED, riderLaunch: ASKED, wreckRaised: ASKED, shoalCall: ASKED, regrow: ASKED, acidGout: ASKED, shedSkin: ASKED,
+  calledGone: ARRIVALS, wingOut: ARRIVALS, fleetOut: ARRIVALS, courierJump: ARRIVALS, shoalRun: ARRIVALS, groupAway: ARRIVALS, wingLeaving: ARRIVALS, allyRetreat: ARRIVALS, fighterRetreat: ARRIVALS, vehicleEscaped: ARRIVALS,
+  arrived: 'its jump in is heard (warpIn)', capitalArrived: 'its jump in is heard (capitalIn)', bossArrive: 'its jump in is heard (warpIn), its tune before (bossWarning)',
+  eliteArrive: 'its jump in is heard (warpIn)', aceArrive: 'its jump in is heard (warpIn)', pilotArrive: 'its jump in is heard (warpIn)',
+  reaverArrive: 'its jump in is heard (warpIn)', rogueRaid: 'their jumps in are heard (warpIn)', courierArrive: 'its jump in is heard (warpIn)', convoyArrive: 'its jump in is heard (warpIn)',
+  allyLaunched: BAY, allyDocked: BAY, bayRefused: BAY, refit: BAY, orderAway: BAY, podAboard: BAY, fighterDocked: BAY, fightersLost: 'the bay they were in is heard blowing up; the HUD says how many', repairLost: BAY, repairStopped: BAY,
+  landing: BAY, landed: BAY, launch: BAY, bayClear: BAY, orderRefunded: BAY, reservesOut: MUSIC, enemyAnswers: SPOKEN,
+  podFetched: SPOKEN, pilotDown: 'its explosion is heard; the radio says who', pilotPulls: SPOKEN, pilotOut: SPOKEN, flightBreaks: SPOKEN, oath: SPOKEN,
+  helped: SPOKEN, helpCall: SPOKEN, rescue: SPOKEN, tailWarned: SPOKEN, distress: SPOKEN,
+  quarterAsked: SPOKEN, quarterGiven: SPOKEN, quarterRefused: SPOKEN, calledOut: SPOKEN, challengeTaken: SPOKEN, challengePassed: SPOKEN, challengeOff: SPOKEN, challengeWon: SPOKEN, rivalHolds: SPOKEN,
+  freighterSafe: SPOKEN, convoySafe: SPOKEN, convoyThrough: SPOKEN, courierCharge: SHOWN, courierDown: 'its explosion is heard',
+  ringFlash: SHOWN, relight: SHOWN, shellAway: "its broadside is heard as it opens (broadside)", sectionShield: SHOWN, sectionDark: SHOWN, alarm: SHOWN,
+  sectionGone: "a wreck's last fade, long after the break was heard",
+  bossUnseal: SHOWN, shardsFusing: 'the fused boss is heard arriving (bossFuse)', debrisStrike: HEARD, acidStream: 'its start is heard (acid)',
+  chew: NONE, bladeCaught: SHOWN, tractorMiss: NONE, riderTurn: NONE, riderFree: SHOWN, riderFuse: SHOWN, ward: SHOWN, burning: 'seen fuming; the spit that set it was heard', brood: SHOWN,
+  glint: "a rail elite's flash of 0.4 s, seen as sparks; it has no sound", lockWarn: 'the lock warning is sounded every frame while it is on you (main.js)', empWind: SHOWN,
+  gust: 'the wind is heard rising with it', gustTell: STORM, geyserTell: STORM, rockTell: STORM, spout: STORM,
+  structureDown: 'its explosion is heard', beachhead: HEARD, lowFlight: NONE, descent: SHOWN,
+  droneDown: "one of your pack, which builds it again; the HUD's count says it", wakeStop: 'its husk blowing up is heard',
+  stationWarn: SPOKEN, stationHeld: SPOKEN,
+});
