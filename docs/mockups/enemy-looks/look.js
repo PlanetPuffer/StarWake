@@ -29,14 +29,15 @@ function enemyPaints(palette) {
 }
 
 /**
- * The halo (paint.js `uHalo`) of a ship of radius `r` with these `engines`, `dist` off: none up close, where you see the
+ * The halo (paint.js `uHalo`) of a ship of role `id` with these `engines`, `dist` off: none up close, where you see the
  * hull; far off, where the glow is what you see first, enough that all its mouths' glow together is in step with the
  * ship's size, whatever the bells are (a glow's light goes by its mouth's area and by the halo's cube).
  */
-const HALO = { near: 90, far: 280, light: 3.2 };
-function haloAt(dist, r, engines) {
+const HALO = { near: 90, far: 280, light: 3.2, less: { strafer: 0.65, sniper: 0.5, aegis: 0.55, courier: 0.8, reaver: 0.5 } }; // `less`: narrow ships, and those that burn several small fires
+function haloAt(dist, id, engines) {
+  const r = mid(id), light = HALO.light * (HALO.less[id] ?? 1);
   const t = Math.min(1, Math.max(0, (dist - HALO.near) / (HALO.far - HALO.near))), mouths = engines.reduce((n, [, , , w, h]) => n + Math.max(w, h) ** 2, 0);
-  return 1 + t * Math.max(0, Math.cbrt((HALO.light * r * r) / mouths) - 1);
+  return 1 + t * Math.max(0, Math.cbrt((light * r * r) / mouths) - 1);
 }
 
 /** Role `id` redrawn as `side` builds it, or (`ally`) as one of your own wing wears it. `userData.pose(state, flame length)` stands it. */
@@ -45,7 +46,7 @@ export function redrawn(id, { side = 'compact', shade = 3, fine = true, hurt = 0
   const palette = ally ? wornPalette(createRng(shade), side, true) : paletteOf(id, side, shade), geometry = k.finish(), moves = createMoves(k.parts);
   const material = shipMaterial(enemyPaints(palette), { moves, rim: palette.rim ?? null, wounds: woundsOf(geometry, createRng(shade + 11)) });
   material.userData.u.uHurt.value = hurt;
-  const far = Math.min(1, Math.max(0, (dist - 80) / 170)); // near, its paint says who built it; far off, its rim and its engines' glow say where and what it is
+  const far = Math.min(1, Math.max(0, (dist - 80) / 170)); // near, its paint says who built it; far off, its rim, its lamps and its engines' glow say where and what it is
   material.userData.u.uRim.value.multiplyScalar(0.22 + 0.98 * far);
   hidden.forEach((name) => moves.hide(name));
   const object = new THREE.Group(), hull = new THREE.Mesh(geometry, material);
@@ -53,11 +54,11 @@ export function redrawn(id, { side = 'compact', shade = 3, fine = true, hurt = 0
   object.add(hull);
   let flame = null;
   if (k.engines.length) object.add((flame = flameMesh(flamesOf(k.engines, { fine }), palette.engine ?? palette.glow, mid(id), made.flame ?? mid(id) * 0.35, moves)));
-  if (flame) flame.material.uniforms.uHalo.value = haloAt(dist, mid(id), k.engines);
+  if (flame) flame.material.uniforms.uHalo.value = haloAt(dist, id, k.engines);
   object.scale.setScalar(scale);
   object.userData = {
     made, palette, moves, material, geometry, parts: k.parts,
-    pose: (state, length) => { moves.set(state); material.userData.u.uLamp.value = lamp * (0.7 + 1.8 * state.act); if (flame) material.userData.u.uFire.value = flame.userData.set(length); },
+    pose: (state, length) => { moves.set(state); material.userData.u.uLamp.value = lamp * (0.7 + 1.8 * state.act) * (1 + 2.6 * far); if (flame) material.userData.u.uFire.value = flame.userData.set(length); },
     count: { tris: geometry.attributes.position.count / 3, flame: flame ? flame.geometry.index.count / 3 : 0, draws: flame ? 2 : 1, moving: k.parts.length },
   };
   return object;

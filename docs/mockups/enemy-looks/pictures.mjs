@@ -22,7 +22,7 @@ const sideOf = (id) => ONLY[id]?.[0] ?? SIDES[roles.indexOf(id) % 3];
 const TURRETS = [-0.5, 0.35, -0.2, 0.2].map((yaw) => ({ yaw, pitch: 0.12, kick: 0, load: 0 }));
 
 await withPage(out, async (page) => {
-  const mid = Object.fromEntries(await page.evaluate((ids) => ids.map((i) => [i, window.enemyLooks.mid(i)]), roles));
+  const mid = Object.fromEntries(await page.evaluate((ids) => ids.map((i) => [i, window.enemyLooks.mid(i)]), [...roles, 'dart']));
   const ship = (id, o = {}) => ({ id, side: sideOf(id), ...o, state: { speed: 0.7, turrets: TURRETS, ...o.state } });
   const see = (id, dir, zoom = 1, aim = [0, 0, 0]) => ({ eye: dir.map((v) => v * mid[id] * 4.6), aim: aim.map((v) => v * mid[id]), fov: 27 / zoom });
   const save = async (file, tiles, w, h, o = {}) => writeFileSync(join(out, file), bytes(await page.evaluate((s) => window.enemyLooks.sheet(s), { tiles, w, h, type: 'image/jpeg', ...o })));

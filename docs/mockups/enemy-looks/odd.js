@@ -18,8 +18,10 @@ function shielder(k, side) {
     k.box([0.2, 0.2, 0.06], [0, 0, -0.98], { paint: 'lamp', cut: 0 });
     k.move([0, 0, 0.1], wheel, () => {
       hoop(k, [0, 0], -0.12, 0.3, 1.6, 1.82, 'body', { seg: 30, both: false });
-      hoop(k, [0, 0], -0.19, -0.1, 1.56, 1.76, 'accent', { seg: 30, both: false });
-      for (let i = 0; i < 3; i++) { const a = (i * TAU) / 3; k.box([1.3, 0.09, 0.34], [Math.sin(a) * 1.0, Math.cos(a) * 1.0, 0.1], { rot: [0, 0, Math.PI / 2 - a], both: false, paint: 'dark', nose: [1, 0.3] }); k.box([0.5, 0.1, 0.1], [Math.sin(a + 1.047) * 1.71, Math.cos(a + 1.047) * 1.71, -0.2], { rot: [0, 0, -a - 1.047], both: false, paint: 'lamp', cut: 0 }); }
+      hoop(k, [0, 0], -0.19, -0.1, 1.62, 1.76, 'accent', { seg: 30, both: false });
+      hoop(k, [0, 0], -0.21, -0.1, 1.55, 1.62, 'lamp', { seg: 30, both: false });
+      hoop(k, [0, 0], -0.06, 0.05, 1.53, 1.62, 'lamp', { seg: 30, both: false }); // the lit line you find it by
+      for (let i = 0; i < 3; i++) { const a = (i * TAU) / 3; k.box([1.3, 0.09, 0.34], [Math.sin(a) * 1.0, Math.cos(a) * 1.0, 0.1], { rot: [0, 0, Math.PI / 2 - a], both: false, paint: 'dark', nose: [1, 0.3] }); }
     }, { far: true });
     engine(k, [0, 0, 1.6], 0.3, 0.3, 0.6, { long: 1.2, both: false });
   } else if (side === 'hegemony') {
@@ -45,7 +47,8 @@ function shielder(k, side) {
         if (i !== 2) k.box([0.98, 0.07, 1.36], at(1.07, -0.62), { rot: leaf(a, Math.PI / 2 - 0.42), both: false, paint: i === 5 ? 'patch' : 'body', cut: 0.02, tail: [0.42, 1] });
       }
       for (let i = 0; i < 3; i++) { const a = (i * TAU) / 3; k.rod([Math.sin(a) * 1.0, Math.cos(a) * 1.0, -0.55], [0, 0, -1.35], 0.035, { paint: 'metal', seg: 4 }); }
-      k.box([0.26, 0.26, 0.26], [0, 0, -1.35], { both: false, paint: 'lamp', cut: 0.05 });
+      k.box([0.34, 0.34, 0.34], [0, 0, -1.35], { both: false, paint: 'lamp', cut: 0.08 });
+      for (let i = 0; i < 8; i++) if (i !== 2) { const a = (i * TAU) / 8; k.box([0.7, 0.06, 0.1], [Math.sin(a) * 1.66, Math.cos(a) * 1.66, -0.94], { rot: [0, 0, -a], both: false, paint: 'lamp', cut: 0 }); }
     }, { far: true });
     engine(k, [0, 0, 1.42], 0.28, 0.28, 0.6, { long: 1.2, both: false });
   }
@@ -113,7 +116,7 @@ function scavenger(k, side) {
     k.drum([0, -0.1], [[-1.45, 0.5, 0.45, 'fire', 0.6], [-1.45, 0.001, 0.001]], { seg: 14, both: false });
     for (const y of [1, -1]) k.move([0, 0.35 * y, -1.4], (s) => ({ turn: [y * (0.12 + 0.4 * s.act), 0, 0] }), () => k.box([1.8, 0.16, 1.1], [0, 0.72 * y - 0.05, -1.85], { both: false, rot: [-0.25 * y, 0, 0], nose: [0.7, 0.4], cut: 0.05, paint: y > 0 ? 'body' : 'dark' }), { far: true });
     k.box([0.7, 0.14, 0.4], [0, 0.95, -0.55], { both: false, paint: 'lamp', rot: [0.25, 0, 0], cut: 0.03 });
-    k.drum([0, 0], [[-0.3, 0.9, 0.9, 'dark'], [0.08, 0.86, 0.86, 'dark'], [0.08, 0.72, 0.72, 'body'], [0.24, 0.6, 0.6, 'body'], [0.33, 0.3, 0.3, 'accent'], [0.34, 0.001, 0.001]], { seg: 18, both: false, stand: [0.72, 0.9] }); // its hopper's dome
+    k.drum([0, 0], [[-0.3, 0.7, 0.7, 'dark'], [0.12, 0.66, 0.66, 'dark'], [0.12, 0.58, 0.58, 'body'], [0.27, 0.48, 0.48, 'body'], [0.33, 0.24, 0.24, 'accent'], [0.34, 0.001, 0.001]], { seg: 18, both: false, stand: [0.72, 0.9] }); // its hopper's dome
     arm(1.05, -0.3);
     engine(k, [0.55, 0, 3.0], 0.42, 0.42, 1.8, { long: 1.2 });
   } else if (side === 'hegemony') { // a bucket with teeth on a slab
