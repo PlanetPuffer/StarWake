@@ -46,6 +46,8 @@ import { dossier, pilotShown, pilotTiles, rosterTiles, shownPilot } from './pilo
 import { MATE_STAKES, mateUpgrades, squadPicker, warPages } from './squadmodel.js';
 import { warTabView } from './frontmapmodel.js';
 import { drawFrontMap, mapTitle } from './frontmap.js';
+import { drawLogTab, logTab } from './log.js';
+import { voyageRank } from '../sim/voyage.js';
 
 const PIN_INSET = 12;  // px from the blueprint's edge to its labels
 const UNAVAILABLE = {  // why the preview draws nothing, for each status that draws nothing
@@ -53,6 +55,9 @@ const UNAVAILABLE = {  // why the preview draws nothing, for each status that dr
   lost: 'the graphics context was lost.',
 };
 const SVG = 'http://www.w3.org/2000/svg';
+
+/** What the derelict satellite's entry says besides, once you have heard a recording out of one. */
+const RELAYS = 'Some are relays the Starwake left along its road, and still hold a voice.';
 
 /** A tab's element id, which the tab panel is labelled by. */
 const tabId = (id) => `dock-tab-${id}`;
@@ -186,8 +191,8 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
   let flown = null;      // the ship flown: the hangar's selected one between runs, the run's own mid-run
   let loadouts = null;   // every owned ship's loadout (the saved ones between runs, the run's mid-run); `draft` is the flown one's, armed
   let viewed = null;     // the ship the Shop shows and sells upgrades for: the flown one until another is picked
-  let run = null;  // mid-run, the run so far (run.js runSoFar: { defeated, elites, sideDefeats, battlesWon }), banked only when it ends
-  let seen = null; // what the Encounters tab counts: the banked record, with the run so far mid-run
+  let run = null;  // mid-run, the run so far (run.js runSoFar: { defeated, elites, sideDefeats, battlesWon, voyage }), banked only when it ends
+  let seen = null; // what the Encounters and Log tabs count: the banked record, with the run so far mid-run
   let carrying = null; // mid-run, the run's consumables as carried now (see consumables.js)
   let selected = { group: 'primary', index: 0 }; // the Loadout tab's chosen slot (or `ship`, the ships themselves)
   let listed = '';       // what the Loadout's side column last listed, so a redraw of the same keeps its scroll
@@ -218,6 +223,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
   let warPick = null;    // the War tab's chosen pilot (`pilot:<id>`), whose dossier it draws under the rosters, or null
   let warSlid = false;   // whether the War tab's line has slid from where it stood since the dock opened
   let warPage = 'front'; // the War tab's page shown (see squadmodel.js warPages)
+  let chapterPick = null; // the Log tab's chosen chapter (see log.js logTab), or null: the last reached
   let capital = null;    // the Capital tab as this redraw has it (see capitalmodel.js capitalTab)
   let capitalPick = null; // its chosen part (an id), or null: the first broken
   let capitalShown = null; // the view of the ship it plays (see capitalview.js), while shownKey says it is played
@@ -306,7 +312,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     drawSide(wallet); // your side and title, where the rank was
     const actions = el('div', 'dock-actions', foot);
     if (!midRun && confirming) {
-      el('span', 'dock-confirm', actions, "Really reset? Credits, ships and upgrades (your squadron's too) all go. Encounters, mastery, your side and standing, and your pilots' experience, are kept.");
+      el('span', 'dock-confirm', actions, "Really reset? Credits, ships and upgrades (your squadron's too) all go. Encounters, the log, mastery, your side and standing, and your pilots' experience, are kept.");
       button(actions, 'dock-yes', 'Yes', { act: 'reset-yes' });
       button(actions, null, 'No', { act: 'reset-no' }).focus();
     } else if (!midRun) {
@@ -691,6 +697,9 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     else drawFront(shown);
   }
 
+  /** The Log tab: the Starwake's story as you have found it (see log.js). */
+  const drawLog = () => drawLogTab(body, logTab(seen.voyage, voyageRank(progress), chapterPick), { el, button });
+
   /** The War tab's Front page (see drawWar) into `parent`. */
   function drawFront(parent) {
     const v = warTabView(progress);
@@ -920,6 +929,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     const elite = eliteBadge(f, seen.elites);
     if (elite) el('span', 'enc-trait enc-elite', traits, elite.badge);
     el('p', 'enc-desc', card, f.description);
+    if (f.id === 'derelict' && seen.voyage?.heard > 0) el('p', 'enc-desc', card, RELAYS);
     el('h4', null, card, 'Weaknesses');
     drawWeaknesses(card, f.weaknesses);
     if (f.staying) {
@@ -1252,6 +1262,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     encounters: { draw: drawEncounters, pane: true, view: 'turn', update: updateShow, subject: 'Encounter view' },
     capital: { draw: drawCapital, pane: false, view: 'turn', update: updateCapital, subject: 'Ship view' },
     war: { draw: drawWar, pane: false, view: null, update: () => {}, subject: 'Front map' }, // its map is SVG: no preview
+    log: { draw: drawLog, pane: false, view: null, update: () => {}, subject: 'Log' }, // words alone
   };
 
   /** The preview running while its tab turns it and the window has the focus; else its picture stands still. */
@@ -1261,7 +1272,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
   }
 
   /**
-   * Put the preview in this tab's box, in the side pane or in the body; with none (the War tab, or no capital ship) it is
+   * Put the preview in this tab's box, in the side pane or in the body; with none (the War or Log tab, or no capital ship) it is
    * taken out and stopped.
    */
   function placePreview() {
@@ -1279,10 +1290,10 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     turnPreview();
   }
 
-  /** The record the Encounters tab counts: the banked one, with the run so far mid-run. */
+  /** The record the Encounters and Log tabs count: the banked one, with the run so far mid-run. */
   const recordSeen = () => (run ? {
     defeated: addCounts(progress.defeated, run.defeated), elites: addCounts(progress.elites, run.elites), sideDefeats: addSideCounts(progress.sideDefeats, run.sideDefeats),
-    battlesWon: addCounts(progress.battlesWon, run.battlesWon),
+    battlesWon: addCounts(progress.battlesWon, run.battlesWon), voyage: run.voyage ?? progress.voyage,
   } : progress);
 
   /**
@@ -1477,6 +1488,10 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       case 'mate': onPickMate(d.id); break;
       case 'mate-buy': onBuyMate(d.id, d.track); break;
       case 'brood-buy': onBuyMate(d.id, d.track); break;
+      case 'chapter':
+        chapterPick = Number(d.chapter);
+        render();
+        break;
       case 'war-page':
         warPage = d.page;
         render();

@@ -3,8 +3,8 @@
 import { PRIMARIES, SECONDARIES } from './arsenal.js';
 import { MODULES, SHIELDS } from '../hardware.js';
 
-/** The designs drawn from the kit. The other six ships join them in step 4 of the ship looks. */
-export const KIT_DESIGNS = Object.freeze(['wayfarer', 'ironclad', 'grafter']);
+/** The designs drawn from the kit: every ship you can fly. */
+export const KIT_DESIGNS = Object.freeze(['wayfarer', 'ironclad', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock', 'shepherd', 'grafter']);
 
 const known = (table, id) => (Object.hasOwn(table, id) ? id : null);
 

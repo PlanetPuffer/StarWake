@@ -2123,6 +2123,12 @@ it), and add new deferred findings here in the PR that defers them.
 - A wreck is cut with the ship's parts at rest: an Ironclad's turned turrets snap back as it breaks up.
 - A build slice can run to about 15 ms against the 3 ms a frame gives (`kitbuild.js` `build`): finer yields inside `arm()`, the hardware and the first creases.
 
+- **The old gun and secondary parts are still in the plans** (`gen/hardware.js`), and the kill bars' places on the old
+  hulls (`gen/playerlook.js` `tally`, of which the kit takes only how many there are), drawn by nothing: a wreck's pieces are
+  measured from every part of the plan (`sim/wreck.js`), so without them the pieces come out up to 6% smaller and `simtrace`
+  differs. Proper fix: measure a player ship's wreck from its hull alone and delete them. It moves the sim, and the old
+  plans' fingerprints in `tests/hardware.test.js`, so it is its own change.
+
 ## Sound: weapons and hits (`sound-weapons`)
 
 - **A tell's growl does not follow its ship**: it plays out if the ship dies or drops its aim (up to 6 s for the rail),
@@ -2176,3 +2182,10 @@ it), and add new deferred findings here in the PR that defers them.
   1.4): its landing decks could be plainer there. What it puts out is drawn as finely on Low as on High (`capitalguards.js`).
 - Shells of your capital's own pass through its shield plates while they stand, about one in five (`capitalguard.js`): a plate
   could draw in as its ship fires.
+
+## Landmarks (landmarks)
+
+- Three landmarks out of three on a desert and an ocean, one on the other five planets: the rest of the spec's table is still to build.
+- The needles take 40 to 60 ms to plan, the longest of any landmark: each of the dozen or so spots tried has its 1,400 solids laid out
+  before the spots are compared. Comparing first should cut most of it (not tried).
+- A dead walker must not stand on a planet with a live one. Step 1 of the planet fights holds that when it plans a live one.

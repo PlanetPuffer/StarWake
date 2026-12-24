@@ -20,10 +20,10 @@ const { focusKey } = await import('../src/ui/dockmodel.js');
 
 const noop = () => {};
 /** A dock open on `tab` with `defeated` (and `elites`, `sideDefeats`), between runs unless `midRun`; with its parts to hand. */
-function openDock({ defeated = { dart: 12, carrier: 1, flak: 1 }, elites = {}, sideDefeats = {}, side = null, midRun = false, run = null, tab = 'encounters' } = {}) {
+function openDock({ defeated = { dart: 12, carrier: 1, flak: 1 }, elites = {}, sideDefeats = {}, side = null, midRun = false, run = null, tab = 'encounters', more = {} } = {}) {
   const root = new FakeElement('aside');
   const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
-  const progress = { ...startingProgress(1), defeated, elites, sideDefeats, side };
+  const progress = { ...startingProgress(1), defeated, elites, sideDefeats, side, ...more };
   dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun, tab, run });
   const q = (s) => root.querySelector(s);
   const pageTab = (id) => root.querySelectorAll('.enc-page-tab').find((b) => b.dataset.page === id);
@@ -263,10 +263,10 @@ test("the Shop pane's mastery panel: three ranks of two perk toggles, the chosen
   assert.ok(root.querySelector('.shop-band').querySelector('.mastery'), "the narrow window's band has it too");
 });
 
-test('the reset prompt says the encounters and mastery are kept', () => {
+test('the reset prompt says the encounters, the log and mastery are kept', () => {
   const { root } = openDock({ tab: 'shop' });
   root.querySelector('[data-act="reset"]').click();
-  assert.equal(root.querySelector('.dock-confirm').textContent, "Really reset? Credits, ships and upgrades (your squadron's too) all go. Encounters, mastery, your side and standing, and your pilots' experience, are kept.");
+  assert.equal(root.querySelector('.dock-confirm').textContent, "Really reset? Credits, ships and upgrades (your squadron's too) all go. Encounters, the log, mastery, your side and standing, and your pilots' experience, are kept.");
 });
 
 test("a sheet bar shows a cut only where a perk takes the number below the ship's base", () => {
@@ -936,4 +936,40 @@ test("with no side the tab offers one; the Bloom's ark needs nothing; mid-run th
   assert.equal(tab.getAttribute('aria-disabled'), 'true');
   tab.click();
   assert.equal(root.querySelector('.dock-box').dataset.tab, 'loadout');
+});
+
+// ---- The Log tab (the Starwake's story, src/ui/log.js) ----
+
+const openLog = (points, voyage, more = {}) => {
+  const { root, dock } = openDock({ tab: 'log', side: 'compact', more: { standing: { compact: { points } }, voyage }, ...more });
+  return { root, dock, rail: () => root.querySelectorAll('.war-page').map((b) => b.textContent), shown: () => root.querySelector('.story-shown').textContent, heads: () => root.querySelectorAll('.story-recording').map((r) => r.children[0].textContent) };
+};
+
+test('the Log says a chapter not reached by its rank alone, and one reached by what you have found', () => {
+  const none = openLog(10, { heard: 0, done: 0 });
+  assert.deepEqual([none.rail(), none.shown()], [['Rank 2'], '']);
+  const some = openLog(30, { heard: 2, done: 0 });
+  assert.deepEqual(some.rail(), ['The long road2/4']);
+  assert.deepEqual(some.heads(), ['Year 1 \u00b7 The captain', 'Year 9 \u00b7 The captain']);
+  assert.match(some.shown(), /An amber light on a dead satellite is a recording/);
+  assert.doesNotMatch(some.shown(), /We all came here on one ship/);
+  const all = openLog(30, { heard: 4, done: 0 });
+  assert.match(all.shown(), /We all came here on one ship\. The gates are the road it left\.$/);
+  assert.equal(all.root.querySelector('.dock-main').querySelector('.dock-pane').hidden, true, 'no preview pane');
+});
+
+test('mid-run the Log has what the run has opened', () => {
+  const log = openLog(30, { heard: 1, done: 0 }, { midRun: true, run: { defeated: {}, elites: {}, sideDefeats: {}, battlesWon: {}, voyage: { heard: 3, done: 0 } } });
+  assert.equal(log.heads().length, 3);
+});
+
+test("the derelict's entry says some are the Starwake's relays, once you have heard one", () => {
+  const entry = (voyage) => {
+    const d = openDock({ defeated: { derelict: 1 }, more: { voyage } });
+    d.page('satellites');
+    d.tile('derelict').click();
+    return d.card.textContent;
+  };
+  assert.doesNotMatch(entry({ heard: 0, done: 0 }), /Starwake/);
+  assert.match(entry({ heard: 1, done: 0 }), /relays the Starwake left/);
 });

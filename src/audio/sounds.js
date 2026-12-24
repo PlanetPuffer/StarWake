@@ -130,6 +130,10 @@ export const SOUNDS = Object.freeze({
     for (let i = 0; i < 2; i++) k.tone('sawtooth', 420, 880, t + i * 0.55, 0.45, 0.035, out); } },
   /** A rival's hail, by its `side`. */
   hail: { bus: 'warn', takes: 1, dur: (side) => (side === 'hegemony' ? 0.5 : 0.63), duck: 'hail', play: playHail },
+  /** A recording out of a satellite begins: one soft low note, swelling and dying away. */
+  recording: { bus: 'warn', takes: 0, dur: 1.2, play(k, t, out) {
+    k.tone('sine', 294, 294, t, 1.2, 0.07, out, { a: 0.25 });
+    k.tone('sine', 588, 588, t, 0.8, 0.012, out, { a: 0.2 }); } },
   /** The gate opens: four rising sines. */
   gateChime: { bus: 'warn', takes: 0, dur: 0.91, play(k, t, out) {
     [523, 659, 784, 1047].forEach((f, i) => k.tone('sine', f, f, t + i * 0.12, 0.55, 0.07, out)); } },

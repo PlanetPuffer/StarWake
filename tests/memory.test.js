@@ -116,7 +116,7 @@ test('the side you last flew for is kept, and a squadmate killed in the last thr
 test('a save from before the memory loads unchanged, and remembers nothing', () => {
   const saved = JSON.parse(readFileSync(new URL('./fixtures/save-before-memory.json', import.meta.url)));
   const loaded = mergeProgress(structuredClone(saved), 11);
-  assert.deepEqual(JSON.parse(JSON.stringify(loaded)), { ...saved, capitals: {}, warsWon: { compact: 1 } }); // every capital whole, and the war its history holds, from before those were kept
+  assert.deepEqual(JSON.parse(JSON.stringify(loaded)), { ...saved, capitals: {}, warsWon: { compact: 1 }, voyage: { heard: 0, done: 0 } }); // every capital whole, the war its history holds and none of the story, from before those were kept
   const pilots = Object.values(loaded.war.campaign.rosters).flat();
   assert.ok(pilots.every((p) => p.deeds === undefined));
   assert.ok(!('flown' in loaded.war) && !('lastSide' in loaded.war));

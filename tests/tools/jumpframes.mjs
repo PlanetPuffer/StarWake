@@ -18,7 +18,7 @@
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
-import { builtPage, openGame, openPage, toDock, wreckedPage } from './gamepage.mjs';
+import { SEED, builtPage, launch, openPage, toDock, wreckedPage } from './gamepage.mjs';
 import { snareAhead, throughGate } from './snarepage.mjs';
 
 function options(argv) {
@@ -84,7 +84,10 @@ try {
       }
       continue;
     }
-    const tab = await openGame(browser, resolve(file), page);
+    const tab = await openPage(browser, resolve(file), page);
+    await toDock(tab);
+    await tab.evaluate((seed) => __shotReseed(seed), SEED); // the same run in every build, however many things each has made (three draws their ids from Math.random too)
+    await launch(tab);
     if (quality === 'low') await tab.evaluate(() => starwake.gfx.setQuality('low'));
     if (o.trap) {
       for (let j = 0; j < o.jumps; j++) {

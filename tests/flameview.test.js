@@ -7,7 +7,7 @@ import { Group, Matrix4, Vector3, Quaternion } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { planDrone } from '../src/gen/droneplan.js';
-import { KIT_DESIGNS } from '../src/gen/shipkit/fit.js';
+import { planBuilt } from './shipkit.js';
 import { BASTION, MERIDIAN } from '../src/gen/capitalplan.js';
 import { flameBase, flameLength, flameStretch, FLAME_WIDTH, GLOW_FLOOR } from '../src/render/flames.js';
 import { FLIGHT_DEFAULTS } from '../src/sim/flight.js';
@@ -21,7 +21,7 @@ const { CAPITAL_SPEED } = await import('../src/sim/capital.js');
 const SHIP_PALETTE = Object.freeze({ finish: 'clean', glare: 0.45, body: 0x808890, accent: 0x445566, dark: 0x16191d, glow: 0x8ff0ff });
 const SHIPS = ['wayfarer', 'interceptor', 'gunship', 'tendership', 'nightjar', 'mattock'];
 const plan = (role, seed = 3) => planShip(createRng(seed).fork(role), role);
-const PARTS_SHIPS = SHIPS.filter((role) => !KIT_DESIGNS.includes(role)); // the kit's ships have a mesh of their own: kitgame.test.js
+const PARTS_SHIPS = ['freighter', 'carrier', 'dart', 'gunboat'].map((role) => planBuilt(createRng(3).fork(role), role)); // drawn from their parts (yours are the kit's: kitgame.test.js)
 const enginesOf = (group) => {
   const flames = [], sprites = [];
   group.traverse((o) => {
@@ -43,8 +43,8 @@ test('every engine’s point carries its nozzle’s width, scaled with the ship'
 });
 
 test('a flame is as wide as its nozzle and radius say, and as long as its level, stretched by the radius', () => {
-  for (const role of PARTS_SHIPS) {
-    const p = plan(role), mesh = buildShipMesh(p, SHIP_PALETTE);
+  for (const p of PARTS_SHIPS) {
+    const { role } = p, mesh = buildShipMesh(p, SHIP_PALETTE);
     const { flames } = enginesOf(mesh);
     assert.equal(flames.length, p.engines.length, role);
     mesh.userData.setEngines(2.1);
@@ -59,7 +59,7 @@ test('a flame is as wide as its nozzle and radius say, and as long as its level,
 });
 
 test('the glow grows and brightens with speed: at its floor at the least, today’s own at the top and boost speeds', () => {
-  const p = plan('gunship'), mesh = buildShipMesh(p, SHIP_PALETTE);
+  const p = PARTS_SHIPS.at(-1), mesh = buildShipMesh(p, SHIP_PALETTE);
   const { sprites } = enginesOf(mesh);
   const today = (heat) => p.radius * 0.38 * (1 + heat * 0.9);
   const at = (speed) => {
@@ -86,7 +86,7 @@ test('the glow grows and brightens with speed: at its floor at the least, today�
 });
 
 test('a surge leaves the glow at the speed’s own; braking draws it down with the flame', () => {
-  const p = plan('gunship'), mesh = buildShipMesh(p, SHIP_PALETTE);
+  const p = PARTS_SHIPS.at(-1), mesh = buildShipMesh(p, SHIP_PALETTE);
   const [sprite] = enginesOf(mesh).sprites;
   const look = (length, steady) => {
     mesh.userData.setEngines(length, steady);
@@ -149,7 +149,7 @@ test('its flames shorten as it slows, go dark once crippled, and a broken engine
 
 test('the lit nozzle faces dim with the glow, and nothing else that glows does: no new material or mesh', () => {
   let others = 0;
-  for (const p of [...PARTS_SHIPS.map((role) => plan(role)), planDrone()]) { // the drone's eye and lines are other lights
+  for (const p of [...PARTS_SHIPS, planDrone()]) { // the drone's eye and lines are other lights
     const role = p.role, mesh = buildShipMesh(p, SHIP_PALETTE);
     const lit = [];
     mesh.traverse((o) => { if (o.isMesh && o.geometry.attributes.nozzle) lit.push(o); });

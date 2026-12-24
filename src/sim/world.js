@@ -88,7 +88,7 @@ import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
 import { BASE_SHIP, SHIPS } from './progress.js';
 import { bountyFor } from './twists.js';
 import { createCloseCalls } from './closecall.js';
-import { createSpaceEvents, drawSpaceEvent, spaceEvent } from './spaceevents.js';
+import { TWISTS_APART, createSpaceEvents, drawSpaceEvent, shows, spaceEvent } from './spaceevents.js';
 import { BOULDER, GEYSER, GUST_PUSH, SPOUT_AGAIN, SPOUT_HURT, SPOUT_LIFT, VENT_CLEAR, boulderRadius, funnelLean, inFire, inSpout, inStorm, planHazards, stepHazards } from './hazards.js';
 import { DART_PACK, FINALE_PAY, bossGrowth, difficulty, extraGroup, packOf, pickRole, planWaves, roleMix, surfaceMix } from './run.js';
 import { HOSTILE_RANGE, planHostile } from './hostiles.js';
@@ -137,6 +137,7 @@ import { createBroodWing, sporeWing } from './broodwing.js';
 import { createLead, createTurn, inSquad, noteKill, noteShot, stepTurns } from './pairs.js';
 import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './radio.js';
 import { createOnAir } from './voices/onair.js';
+import { createVoyage } from './voyage.js';
 import { NO_AID, createAid } from './aid.js';
 import { answeredRoom, createOrders, extraShips, liftControls } from './bayorders.js';
 import { createRepairs } from './battlerepairs.js';
@@ -179,7 +180,7 @@ export const EVENT_TYPES = [
   'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'helpCall', 'helped', 'rescue', 'tailWarned',
   'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds',
-  'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout',
+  'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout', 'recording',
   'distress', 'freighterSafe', 'freighterLost',
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
   'courierArrive', 'courierCharge', 'courierDown', 'courierJump',
@@ -778,9 +779,11 @@ export function createSim({
   let events = [];
   let nextId = 0;
   let onAir = null; // the other side on the radio (voices/onair.js), which hears every event
+  let voyage = null; // the story's recording here (voyage.js), likewise, or null
   const emit = (ev) => {
     events.push(ev);
     onAir?.saw(ev);
+    voyage?.saw(ev);
   };
   const air = { ...NO_AIR, ...sector?.radio }; // what the run brings the radio (run.js airOf)
 
@@ -824,6 +827,7 @@ export function createSim({
   // A big wreck's hulks (see breakUp), oldest first: unbreakable rocks as a field hulk's spheres are, but drifting,
   // and gone after a while.
   const wreckHulks = [];
+  const underWay = []; // rocks that fly: a comet's lump, while it crosses (see spaceevents.js)
   // Every host's debris (see debris.js): a held piece (orbiting or telling) is a breakable rock in the grid; a flung
   // one is not, striking what it reaches instead (see stepDebrisField).
   const debris = createDebris(MAX_DEBRIS);
@@ -832,7 +836,7 @@ export function createSim({
   const rebuildObstacleGrid = () => {
     obstacleGrid.clear();
     for (const a of asteroids) if (a.alive) obstacleGrid.insert(a, a.pos, a.radius);
-    for (const h of [...hulks, ...propSpheres, ...siteSpheres, ...wreckHulks]) if (h.alive) obstacleGrid.insert(h, h.pos, h.radius);
+    for (const h of [...hulks, ...propSpheres, ...siteSpheres, ...wreckHulks, ...underWay]) if (h.alive) obstacleGrid.insert(h, h.pos, h.radius);
     for (const p of debris.pieces) if (p.alive && p.mode !== 'flung') obstacleGrid.insert(p, p.pos, p.radius);
   };
   rebuildObstacleGrid();
@@ -982,7 +986,8 @@ export function createSim({
   // A boss-less ordinary sector (`sector.boss` null; the boss odds design, §2) ends on a bigger final wave led by an
   // elite (see run.js planWaves `finale`), and clears on it. A boss-less planet sector (§4) ends on its surface
   // instead: its last ground target down clears it, with no climb back to orbit (see clearSurface).
-  const finale = Boolean(sector) && !sector.boss && !dueling && sector.planet !== true && !raidDesign && !battleRival && !escort && !defend && !interception;
+  const ordinary = Boolean(sector) && !dueling && sector.planet !== true && !raidDesign && !battleRival && !escort && !defend && !interception;
+  const finale = ordinary && !sector.boss;
   const endsOnSurface = sector?.planet === true && !sector.boss;
   // A planet sector's space waves before its descent (its card's flow, see run.js planetFlow; one where none is
   // given, as before the flow was drawn): with none it opens in orbit, the descent open at once (see openStraightDown).
@@ -1037,9 +1042,10 @@ export function createSim({
     ? planDistress(createRng(seed).fork('distress'), curve, plan.environment, { planet: sector.planet === true })
     : null;
   if (distress && distress.wave < firstWave) distress.wave = firstWave;
-  // A space event (see spaceevents.js) comes only to a sector with nothing else going on, from its own stream.
-  const eventful = finale && !trapped && !deadShip && !firstWave && !twist && !flown?.flight && !distress && !bloomHeld(territory);
-  const spaceDrawn = eventful ? drawSpaceEvent(createRng(seed).fork('space event'), { number: sector.number, environment: plan.environment, waves: waves.length }) : null;
+  // A space event (see spaceevents.js) comes only to a sector with nothing else going on in its middle waves, from its
+  // own stream, and never to two sectors running.
+  const eventful = ordinary && !sector.afterEvent && !trapped && !deadShip && !firstWave && !TWISTS_APART.includes(twist) && !flown?.flight && !distress && !bloomHeld(territory);
+  const spaceDrawn = eventful ? drawSpaceEvent(createRng(seed).fork('space event'), { number: sector.number, environment: plan.environment, waves: waves.length, side: ship.side }) : null;
   let salvageTimer = SALVAGE_EVERY;
   let ambushSide = 1; // the side of the ship an ambush's next group comes from
   let raided = false; // a rogue raid has jumped in (see direct)
@@ -1110,7 +1116,7 @@ export function createSim({
     freighters: [], // and the rescue shuttle, while one flies (see rescue.js)
     pods: [], // the escape pods of your squadron's downed, while your capital could fetch them (see rescue.js)
     distress,     // the sector's distress call as planned (see planDistress), or null; read only
-    space: spaceDrawn && spaceEvent(spaceDrawn), // the sector's space event, a solar flare, from before it shows till after it is over (see spaceevents.js), or null
+    space: spaceDrawn && spaceEvent(spaceDrawn), // the sector's space event, a solar flare or a comet, from before it shows till after it is over (see spaceevents.js), or null
     // An objective sector's objective (see objectives.js), or null: an escort's `{ kind, total, saved, lost, done,
     // won (null until done), route, progress (the convoy's lead's, 0 to 1), attacks (as planned; read only) }`; a
     // defend's `{ kind, total (the station's steps, see defend.js STATION_STEPS), saved (those it held, once done),
@@ -1699,11 +1705,12 @@ export function createSim({
       const call = planCall(createRng(seed).fork('distress debug'), curve, plan.environment);
       return arriveDistress(call, sim.phase === 'wave' ? sim.waveIndex : null);
     },
-    /** A solar flare now, its course laid beside you (debug), in a sector's space. Returns whether one comes. */
-    callFlare: () => Boolean(star && sector) && player.alive && spaceEvents.call(),
+    /** A space event now, laid beside you (debug), in a sector's space: of the kind it drew, else a corona's flare or a comet anywhere else. Returns whether one comes. */
+    callSpaceEvent: () => Boolean(star && sector) && player.alive && spaceEvents.call(),
     step,
   };
   onAir = createOnAir({ sim, air, rng: createRng(seed).fork('radio rivals'), emit, voices });
+  if (sector?.voyage) voyage = sim.voyage = createVoyage(sim, { story: sector.voyage, satellites: asteroids.filter((a) => a.satellite), rng: createRng(seed).fork('recording'), emit });
   const player = sim.player;
   const aid = createAid(sim, { emit, callout, voices });
   orders = createOrders(sim, {
@@ -1852,8 +1859,20 @@ export function createSim({
       const d = ship.dmg;
       hurt(ship, (d.shieldMax + d.fleshMax + d.hullMax) * share, null, null, null);
     },
+    hulks,
+    rocks: underWay,
+    plough(rock) {
+      gridMoved = true;
+      _near.length = 0;
+      obstacleGrid.query(rock.pos, rock.radius, _near);
+      for (const a of _near) {
+        if (!a.alive || a.pos.distanceTo(rock.pos) >= a.radius + rock.radius) continue;
+        if (wreckHulks.includes(a)) crushHulk(a);
+        else if (a.hp !== Infinity) crumble(a);
+      }
+    },
     solids(each) {
-      for (const cap of sim.solidHulls) for (const { center, extent } of cap.hull.solids) each(_v.copy(center).applyQuaternion(cap.flight.quaternion).add(cap.flight.position), extent);
+      for (const cap of sim.solidHulls) for (const { center, extent } of cap.hull.solids) each(_v.copy(center).applyQuaternion(cap.flight.quaternion).add(cap.flight.position), extent, cap.flight.velocity);
     },
   });
   // Cloaked, in a storm or landing, the player is unseen: the enemies fly to sim.lastSeen and hold fire.
@@ -8774,8 +8793,8 @@ export function createSim({
     }
   }
 
-  /** Push a ship out of a sphere; returns what shove does (-1 if it wasn't touching). */
-  function pushOut(ship, center, radius) {
+  /** Push a ship out of a sphere, one flying at `velocity` if given; returns what shove does (-1 if it wasn't touching). */
+  function pushOut(ship, center, radius, velocity = null) {
     const f = ship.flight;
     _n.copy(f.position).sub(center);
     const d = _n.length();
@@ -8783,7 +8802,11 @@ export function createSim({
     if (d >= minD) return -1;
     if (d < 1e-6) forwardOf(f.quaternion, _n).negate();
     else _n.divideScalar(d);
-    return shove(ship, minD - d);
+    if (!velocity) return shove(ship, minD - d);
+    f.velocity.sub(velocity); // they meet as fast as they close
+    const impact = shove(ship, minD - d);
+    f.velocity.add(velocity);
+    return impact;
   }
 
   /**
@@ -9045,7 +9068,7 @@ export function createSim({
       }
       _near.length = 0;
       obstacleGrid.query(ship.flight.position, ship.radius, _near);
-      for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius));
+      for (const a of _near) if (a.alive) crash(ship, pushOut(ship, a.pos, a.radius, a.velocity));
       if (boss?.hull && bodily(boss)) pushOutOfHull(ship, boss);
       if (boss) for (const b of boss.parts) if (b.alive && b.hull) pushOutOfHull(ship, b); // a ringfort's rings, a prism's shards
       for (const cap of sim.solidHulls) pushOutOfHull(ship, cap); // a crash as into rock
@@ -9237,8 +9260,9 @@ export function createSim({
     a.alive = false;
     emit({ type: 'asteroidBreak', index: a.index, pos: a.pos.clone(), radius: a.radius, satellite: Boolean(a.satellite) });
     if (a.satellite) {
-      if (byPlayer) defeat('derelict');
       if (byPlayer) {
+        defeat('derelict');
+        voyage?.open(a);
         const hull = derelictRng.chance(1 / DERELICT_HULL);
         const item = hull ? null : supplied(DERELICT_SUPPLY * salvaged());
         addPickup(hull ? 'hull' : item ? 'consumable' : 'credits', a.pos, sim.zero, false, item);
@@ -9499,9 +9523,19 @@ export function createSim({
       openGate();
       return;
     }
-    sim.phase = sim.waveIndex + 1 < sim.waveTotal ? 'breather' : 'boss';
-    sim.phaseTimer = sim.phase === 'boss' ? BOSS_DELAY : BREATHER;
-    if (sim.phase === 'boss') emit({ type: 'bossWarning', role: sector.boss, side: sideOfRole(sector.boss) });
+    if (sim.waveIndex + 1 === sim.waveTotal && !shows(sim.space)) {
+      bossDue();
+      return;
+    }
+    sim.phase = 'breather'; // after the last wave, till a space event still here has passed
+    sim.phaseTimer = BREATHER;
+  }
+
+  /** The sector's boss is on its way: said now, here BOSS_DELAY later. */
+  function bossDue() {
+    sim.phase = 'boss';
+    sim.phaseTimer = BOSS_DELAY;
+    emit({ type: 'bossWarning', role: sector.boss, side: sideOfRole(sector.boss) });
   }
 
   /**
@@ -9611,6 +9645,10 @@ export function createSim({
         deliver(supplyKind(), 'boss');
         openRaidFinisher();
       } else if (!raid.finisher.step(dt)) openGate(); // the gate once it has broken up or jumped
+      return;
+    }
+    if (sim.phase === 'breather' && sim.waveIndex + 1 === sim.waveTotal) {
+      if (!shows(sim.space)) bossDue();
       return;
     }
     if (sim.phase === 'arrive' || sim.phase === 'breather') {
@@ -11065,6 +11103,7 @@ export function createSim({
     aid.step();
     parley.step(dt);
     onAir.step(); // the other side answers what this step brought
+    voyage?.step();
   }
 
   if (trapped) standSnare(); // last: its fighters come as any wave does, with the whole sim standing

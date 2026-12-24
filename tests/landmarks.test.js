@@ -17,24 +17,31 @@ function surface(biome, seed, run = true) {
   return { terrain: createTerrain(plan, sites.flatMap((s) => s.pads)), sites };
 }
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 50]; // 50: a rocky wreck whose stern once ended off the ground
+/** Every biome's every kind, and `kind`'s landmark on a surface of `biome`, whichever one its seed draws. */
+const PLACES = BIOMES.flatMap((biome) => LANDMARKS[biome].map((kind) => [biome, kind]));
+const planOf = (kind, terrain, seed, sites) => planLandmark(terrain, seed, { start: START, sites, kinds: [kind] });
+/** How tall each kind may stand over the ground (or water) at its centre: a dead walker lies down, a warship lies on the bottom. */
+const TALL = { walker: [40, 90], warship: [90, 130] }, TALLEST = [150, 300];
 const flat = (a, x, z) => Math.hypot(a[0] - x, a[2] - z);
 
 test('the landmark is the same for the same surface', () => {
-  for (const biome of BIOMES) {
+  for (const [biome, kind] of PLACES) {
     const { terrain, sites } = surface(biome, 3);
+    assert.deepEqual(planOf(kind, terrain, 3, sites), planOf(kind, terrain, 3, sites));
     assert.deepEqual(planLandmark(terrain, 3, { start: START, sites }), planLandmark(terrain, 3, { start: START, sites }));
   }
 });
 
-test("each biome has its own kind, tall, far from the start and inside the arena", () => {
-  for (const biome of BIOMES) for (const seed of SEEDS) for (const run of [true, false]) {
+test("each biome's kinds each stand on it, tall, far from the start and inside the arena", () => {
+  for (const [biome, kind] of PLACES) for (const seed of SEEDS) for (const run of [true, false]) {
     const { terrain, sites } = surface(biome, seed, run);
-    const l = planLandmark(terrain, seed, { start: START, sites }), where = `${biome} seed ${seed}${run ? '' : ' (no run)'}`;
-    assert.equal(l.kind, LANDMARKS[biome], where);
+    const l = planOf(kind, terrain, seed, sites), where = `${biome} ${kind} seed ${seed}${run ? '' : ' (no run)'}`;
+    assert.equal(l?.kind, kind, where);
     const d = Math.hypot(l.x - START.x, l.z - START.z);
     assert.ok(d >= 800 && d <= 1500, `${where}: ${d.toFixed(0)} from the start`);
     const top = Math.max(...l.spheres.map((s) => s.pos[1] + s.radius)) - terrain.surfaceAt(l.x, l.z);
-    assert.ok(top >= 150 && top <= 300, `${where}: ${top.toFixed(0)} tall`);
+    const [low, high] = TALL[kind] ?? TALLEST;
+    assert.ok(top >= low && top <= high, `${where}: ${top.toFixed(0)} tall`);
     assert.ok(Math.abs(l.height - top) < 1e-9, `${where}: its height is not its spheres' top`);
     for (const s of l.spheres) {
       assert.ok(Math.max(Math.abs(s.pos[0]), Math.abs(s.pos[2])) + s.radius <= SURFACE.half - 100, `${where}: past the arena`);
@@ -43,47 +50,67 @@ test("each biome has its own kind, tall, far from the start and inside the arena
   }
 });
 
+test("a surface draws one of its biome's kinds, each as often as the others, and always the same", () => {
+  for (const biome of BIOMES.filter((b) => LANDMARKS[b].length > 1)) {
+    const terrain = createTerrain(planSurface(1, biome)), drawn = new Map(LANDMARKS[biome].map((k) => [k, 0]));
+    for (let seed = 1; seed <= 90; seed++) {
+      const { kind } = planLandmark(terrain, seed, { start: START, sites: [] });
+      drawn.set(kind, drawn.get(kind) + 1);
+    }
+    for (const [kind, n] of drawn) assert.ok(n >= 90 / drawn.size / 2 && n <= (90 / drawn.size) * 1.6, `${biome}: ${kind} ${n} times in 90`);
+  }
+});
+
+test('a kind that fits nowhere gives way to the next one that does', () => {
+  const terrain = createTerrain(planSurface(1, 'rocky')); // no water on it, so no warship
+  assert.equal(planOf('warship', terrain, 1, []), null);
+  const l = planLandmark(terrain, 1, { start: START, sites: [], kinds: ['warship', 'ring'] });
+  assert.equal(l.kind, 'ring');
+  assert.deepEqual(l, planOf('ring', terrain, 1, []));
+});
+
 test('the landmark keeps clear of every site and of the start', () => {
-  for (const biome of BIOMES) for (const seed of SEEDS) {
+  for (const [biome, kind] of PLACES) for (const seed of SEEDS) {
     const { terrain, sites } = surface(biome, seed);
-    assert.ok(sites.length > 0, `${biome} seed ${seed}: no sites`);
-    const l = planLandmark(terrain, seed, { start: START, sites });
+    assert.ok(sites.length > 0, `${biome} ${kind} seed ${seed}: no sites`);
+    const l = planOf(kind, terrain, seed, sites);
     for (const s of l.spheres) {
       for (const c of sites.flatMap((site) => site.clear)) { // a site's pads with their rims, its dome, its links and lines
         const gap = flat(s.pos, c.x, c.z) - s.radius - c.r;
-        assert.ok(gap >= 55, `${biome} seed ${seed}: ${gap.toFixed(0)} from a site`);
+        assert.ok(gap >= 55, `${biome} ${kind} seed ${seed}: ${gap.toFixed(0)} from a site`);
       }
-      assert.ok(flat(s.pos, START.x, START.z) - s.radius >= 500, `${biome} seed ${seed}: in the start's clearing`);
+      assert.ok(flat(s.pos, START.x, START.z) - s.radius >= 500, `${biome} ${kind} seed ${seed}: in the start's clearing`);
     }
   }
 });
 
 test('nothing floats: every leg reaches under the floor, under any liquid', () => {
-  for (const biome of BIOMES) for (const seed of SEEDS) {
+  for (const [biome, kind] of PLACES) for (const seed of SEEDS) {
     const { terrain, sites } = surface(biome, seed);
-    const l = planLandmark(terrain, seed, { start: START, sites });
-    assert.ok(l.legs.length > 0, `${biome} seed ${seed}: no legs`);
+    const l = planOf(kind, terrain, seed, sites);
+    assert.ok(l.legs.length > 0, `${biome} ${kind} seed ${seed}: no legs`);
     for (const leg of l.legs) {
       const floor = terrain.heightAt(leg.x, leg.z);
       const into = l.spheres.some((s) => flat(s.pos, leg.x, leg.z) < s.radius && s.pos[1] - s.radius < floor - 1);
-      assert.ok(into, `${biome} seed ${seed}: a leg at ${Math.round(leg.x)}, ${Math.round(leg.z)} stands on nothing`);
+      assert.ok(into, `${biome} ${kind} seed ${seed}: a leg at ${Math.round(leg.x)}, ${Math.round(leg.z)} stands on nothing`);
     }
   }
 });
 
-test("a rig or platform stands over the liquid, every other kind on dry ground", () => {
-  for (const biome of BIOMES) for (const seed of SEEDS) {
+test("a rig, a platform, a warship and the needles stand in the liquid, every other kind on dry ground", () => {
+  const WET = ['rig', 'platform', 'warship', 'needles'];
+  for (const [biome, kind] of PLACES) for (const seed of SEEDS) {
     const { terrain, sites } = surface(biome, seed);
-    const l = planLandmark(terrain, seed, { start: START, sites });
+    const l = planOf(kind, terrain, seed, sites);
     const wet = terrain.liquidAt(l.x, l.z) !== null;
-    assert.equal(wet, l.kind === 'rig' || l.kind === 'platform', `${biome} seed ${seed}: ${l.kind} ${wet ? 'in' : 'out of'} the liquid`);
+    assert.equal(wet, WET.includes(kind), `${biome} seed ${seed}: ${l.kind} ${wet ? 'in' : 'out of'} the liquid`);
   }
 });
 
 test('a wreck (crashed or swallowed) is a hulk for the hulk renderer; no other kind has one', () => {
-  for (const biome of BIOMES) {
+  for (const [biome, kind] of PLACES) {
     const { terrain, sites } = surface(biome, 2);
-    const l = planLandmark(terrain, 2, { start: START, sites });
+    const l = planOf(kind, terrain, 2, sites);
     if (l.kind !== 'wreck' && l.kind !== 'swallowed') { assert.equal(l.wreck, null); continue; }
     assert.ok(Number.isInteger(l.wreck.seed) && l.wreck.pieces.length >= 1);
     for (const p of l.wreck.pieces) assert.ok(p.centers.length >= 2 && p.radius > 0 && Math.abs(Math.hypot(...p.axis) - 1) < 1e-9);
@@ -117,6 +144,12 @@ test('a surface with no room for its landmark has none, as one with no room for 
 
 const v3 = (a) => new Vector3(...a);
 const surfaceSim = (biome, seed = 7) => createSim({ seed, surface: { biome } });
+/** Every place, as the sim of the first surface from seed 7 up that draws it. */
+const simsOf = () => PLACES.map(([biome, kind]) => {
+  const bare = createTerrain(planSurface(7, biome));
+  for (let seed = 7; seed < 60; seed++) if (planLandmark(bare, seed, { start: START, sites: [] }).kind === kind) return [`${biome} ${kind}`, surfaceSim(biome, seed)];
+  throw new Error(`no ${biome} surface draws a ${kind}`);
+});
 const surfaceRun = (biome, n, seed = 1) => createSim({ seed, surface: { biome }, sector: { number: n, boss: 'carrier', hull: null, score: 0, slot: 0 } });
 /** The landmark's highest sphere. */
 const crown = (l) => l.spheres.reduce((a, b) => (b.pos[1] + b.radius > a.pos[1] + a.radius ? b : a));
@@ -132,8 +165,7 @@ test('a surface sim has its landmark, in a run or not; space has none', () => {
 });
 
 test('a bolt stops on the landmark, with a hit, and the landmark stands', () => {
-  for (const biome of BIOMES) {
-    const sim = surfaceSim(biome);
+  for (const [biome, sim] of simsOf()) {
     sim.invincible = true;
     const top = crown(sim.landmark), c = v3(top.pos), from = c.clone().add(new Vector3(0, top.radius + 30, 0));
     sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -400, 0), damage: 1000, owner: 'player', life: 1, radius: 0.6 });
@@ -149,8 +181,8 @@ test('a bolt stops on the landmark, with a hit, and the landmark stands', () => 
 });
 
 test('a ship that flies into the landmark is pushed out and hurt', () => {
-  for (const biome of BIOMES) {
-    const sim = surfaceSim(biome), l = sim.landmark, top = crown(l), c = v3(top.pos), f = sim.player.flight;
+  for (const [biome, sim] of simsOf()) {
+    const l = sim.landmark, top = crown(l), c = v3(top.pos), f = sim.player.flight;
     const out = new Vector3(c.x - l.x, 0, c.z - l.z);
     if (out.lengthSq() < 1) out.set(1, 0, 0);
     out.normalize();
@@ -191,7 +223,7 @@ test('a piece lying on the ground rests on it all along: never more than its own
   const cases = [...[9, 74, 93, 201, 225].map((s) => ['rocky', s]), ...SEEDS.map((s) => ['desert', s])];
   for (const [biome, seed] of cases) {
     const { terrain } = surface(biome, seed, false);
-    const l = planLandmark(terrain, seed, { start: START, sites: [] });
+    const l = planOf(LANDMARKS[biome][0], terrain, seed, []);
     const near = (p, r) => Math.abs(p[1] - terrain.heightAt(p[0], p[2])) <= r + 6 + 3;
     // Lying: a wreck's pieces after its bow, and every bar with both ends at the ground.
     const lying = [
@@ -208,7 +240,7 @@ test('a piece lying on the ground rests on it all along: never more than its own
 test('a platform stands within its stilts: no flare boom reaching out over the sea', () => {
   for (const seed of SEEDS) {
     const { terrain, sites } = surface('ocean', seed);
-    const l = planLandmark(terrain, seed, { start: START, sites });
+    const l = planOf('platform', terrain, seed, sites);
     const stilts = Math.max(...l.legs.map((g) => Math.hypot(g.x - l.x, g.z - l.z)));
     for (const s of l.spheres) assert.ok(flat(s.pos, l.x, l.z) <= stilts + 8 + 1e-9, `seed ${seed}: a piece reaches past the stilts`);
     assert.equal(l.orbs.length, 1, `seed ${seed}: an orb besides the dome`);
@@ -218,7 +250,7 @@ test('a platform stands within its stilts: no flare boom reaching out over the s
 test("a platform has one helipad on its deck, clear of the tower, and it is not solid", () => {
   for (const seed of SEEDS) {
     const { terrain, sites } = surface('ocean', seed);
-    const l = planLandmark(terrain, seed, { start: START, sites });
+    const l = planOf('platform', terrain, seed, sites);
     assert.equal(l.pads.length, 1, `seed ${seed}`);
     const [pad] = l.pads, dome = l.orbs[0];
     assert.ok(pad.r >= 18 && pad.r <= 22, `seed ${seed}: pad radius ${pad.r}`);
@@ -240,8 +272,8 @@ test("a platform has one helipad on its deck, clear of the tower, and it is not 
     assert.ok(bed, `seed ${seed}: no bar under the pad`);
     assert.ok(Math.abs(pad.c[1] - 0.6 - bed.top) < 0.05, `seed ${seed}: the pad's underside is ${(pad.c[1] - 0.6 - bed.top).toFixed(2)} off the bar under it`);
   }
-  for (const biome of BIOMES.filter((b) => b !== 'ocean')) {
+  for (const [biome, kind] of PLACES.filter(([, k]) => k !== 'platform')) {
     const { terrain, sites } = surface(biome, 1);
-    assert.deepEqual(planLandmark(terrain, 1, { start: START, sites }).pads, [], biome);
+    assert.deepEqual(planOf(kind, terrain, 1, sites).pads, [], kind);
   }
 });
