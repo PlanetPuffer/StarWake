@@ -5,8 +5,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { deadShip } from '../src/gen/deadshipplan.js';
-import { hullGap, hullOf, nearHull, shipHit } from '../src/sim/boss.js';
+import { hullGap, hullOf, nearHull, shipHit, toLocal } from '../src/sim/boss.js';
 import { createWreckGuide } from '../src/sim/wreckguide.js';
+import { withinWreck } from '../src/sim/wreckinside.js';
 import { flyWreck, wreckSim } from './wreckkit.js';
 import { flightOf } from './flightkit.js';
 import { DT, controls } from './simkit.js';
@@ -49,12 +50,33 @@ test('a fighter outside it finds its way in to you, unhurt, and by it fires only
     for (let i = 0; i < 40 / DT && came === null; i++) {
       step();
       if (shipHit(ship, foe.flight.position, at, 0, 1) === null) saw = sim.time;
-      for (const e of sim.drainEvents()) if (e.type === 'shot' && e.owner === 'enemy' && foe.led && sim.time - saw > 0.3) blind++;
+      for (const e of sim.drainEvents()) if (e.type === 'shot' && e.id === foe.id && foe.led && sim.time - saw > 0.3) blind++;
       if (foe.flight.position.distanceTo(at) < 60 && saw === sim.time) came = sim.time;
     }
     assert.ok(came !== null, `seed ${seed}: it never came (${foe.flight.position.distanceTo(at).toFixed(0)} off)`);
     assert.equal(foe.dmg.hull, foe.dmg.hullMax, `seed ${seed}: it hit something`);
     assert.equal(blind, 0, `seed ${seed}: it fired at a wall`);
+  }
+});
+
+test('a gunboat and any role as big wait outside for you, in sight of a hole, and none hits a wall', () => {
+  for (const role of ['gunboat', 'tether', 'reaver', 'mimic']) for (const seed of [1, 2, 3, 4]) {
+    const { sim, ship, step, world } = inTheHall({ seed, number: 8 }), local = new Vector3(), { ways } = ship.plan;
+    for (const g of ship.guns) g.alive = false;
+    const foe = sim.spawnEnemy(role, world(ways[seed % ways.length].outside.clone().multiplyScalar(1.6)), undefined, seed * 7919);
+    foe.arrival = 0;
+    if (role === 'mimic') Object.assign(foe, { hidden: false }).ai.mode = 'circle'; // awake
+    let near = 0, last = 0;
+    for (let i = 0; i < 60 / DT; i++) {
+      step();
+      sim.drainEvents();
+      assert.ok(!withinWreck(ship.plan, toLocal(ship, foe.flight.position, local)), `${role}, seed ${seed}: in its halls after ${(i * DT).toFixed(1)} s`);
+      if (i * DT < 40) continue;
+      last++;
+      if (ways.some((w) => world(w.outside).distanceTo(foe.flight.position) < 60)) near++;
+    }
+    assert.equal(foe.dmg.hull, foe.dmg.hullMax, `${role}, seed ${seed}: it hit something`);
+    assert.ok(near > last * 0.9, `${role}, seed ${seed}: at a hole ${(100 * near / last).toFixed(0)}% of the time`);
   }
 });
 

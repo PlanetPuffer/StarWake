@@ -21,6 +21,7 @@ import { CLAW_HULL, clearField, createSnare, lighten, snapClaw, survivorsOf, tea
 import { SNARE_MOUNTS } from '../gen/snareplan.js';
 import { FIELD_ROOM, clearRound, layDeadShip } from './deadship.js';
 import { after, createWreckGuide } from './wreckguide.js';
+import { INSIDE_REGEN, createWreckInside } from './wreckinside.js';
 import { BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from './bosspay.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
@@ -174,7 +175,7 @@ export const EVENT_TYPES = [
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeThrow', 'bladeHit', 'bladeCaught', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
   'leechLatch', 'leechShed', 'riderLatch', 'riderShed', 'riderTurn', 'riderFree', 'riderFuse', 'misfire', 'shockRing', 'mimicWake', 'shoalRun', 'ward', 'leviathanCharge', 'lungeTell', 'leviathanLunge', 'leviathanBite', 'spit', 'contact', 'sawRev',
-  'closeCall',
+  'closeCall', 'wreckGunWakes',
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'rockTell', 'rockfall', 'rockLand',
   'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'helpCall', 'helped', 'rescue', 'tailWarned',
@@ -826,6 +827,7 @@ export function createSim({
   // A big wreck's hulks (see breakUp), oldest first: unbreakable rocks as a field hulk's spheres are, but drifting,
   // and gone after a while.
   const wreckHulks = [];
+  const fittings = []; // the dead ship's guns and crates (see wreckinside.js), met as derelict satellites are
   const underWay = []; // rocks that fly: a comet's lump, while it crosses (see spaceevents.js)
   // Every host's debris (see debris.js): a held piece (orbiting or telling) is a breakable rock in the grid; a flung
   // one is not, striking what it reaches instead (see stepDebrisField).
@@ -835,7 +837,7 @@ export function createSim({
   const rebuildObstacleGrid = () => {
     obstacleGrid.clear();
     for (const a of asteroids) if (a.alive) obstacleGrid.insert(a, a.pos, a.radius);
-    for (const h of [...hulks, ...propSpheres, ...siteSpheres, ...wreckHulks, ...underWay]) if (h.alive) obstacleGrid.insert(h, h.pos, h.radius);
+    for (const h of [...hulks, ...propSpheres, ...siteSpheres, ...wreckHulks, ...underWay, ...fittings]) if (h.alive) obstacleGrid.insert(h, h.pos, h.radius);
     for (const p of debris.pieces) if (p.alive && p.mode !== 'flung') obstacleGrid.insert(p, p.pos, p.radius);
   };
   rebuildObstacleGrid();
@@ -1891,9 +1893,20 @@ export function createSim({
   else if (ground) placeGround(groundRng);
   if (terrain && !bare) placeHazards();
   if (terrain && !bare) placeProps();
+  const wreckInside = deadShip && createWreckInside(sim, deadShip, {
+    id: () => nextId++, rng: createRng(seed).fork('dead ship guns'), radius: BOLT_RADIUS, spread: spreadDirection, emit,
+    targets: () => foesOf('enemy', 'wreck').filter((s) => !s.unseen && !s.hidden && !s.mount), // whom its bolts can hurt
+    give(pos) { // the pool full, it is not lost
+      const item = supplyKind();
+      if (!addPickup('consumable', pos, sim.zero, false, item)) deliver(item, 'crate');
+    },
+    say: () => saySpace('Dead warship near. Its guns still work, and your shield recharges at half speed inside.'),
+  });
   if (deadShip) {
     deadShip.id = nextId++;
     sim.solidHulls.push(deadShip);
+    fittings.push(...wreckInside.things);
+    rebuildObstacleGrid();
   }
   if (!trapped) placeHostile();
   if (stage === 'orbit') enterOrbit();
@@ -1946,11 +1959,11 @@ export function createSim({
     };
   }
 
-  /** How far `p` is from the nearest rock, hulk or prop surface, up to CLEAR_RADIUS. */
+  /** How far `p` is from the nearest rock, hulk or prop surface, or big hull's, up to CLEAR_RADIUS. */
   function roomAt(p) {
     _near.length = 0;
     obstacleGrid.query(p, CLEAR_RADIUS, _near);
-    return Math.min(CLEAR_RADIUS, ..._near.filter((o) => o.alive).map((o) => o.pos.distanceTo(p) - o.radius));
+    return Math.min(CLEAR_RADIUS, ..._near.filter((o) => o.alive).map((o) => o.pos.distanceTo(p) - o.radius), ...sim.solidHulls.map((h) => hullGap(h, p)));
   }
 
   /**
@@ -2473,7 +2486,7 @@ export function createSim({
     if (dark) emit({ type: 'cloak', on: dark === 'start' });
     if (dark === 'start' && ship.cloak.vanish) vanish();
     player.cloaked = player.alive && (player.dark?.active > 0 || player.modules.some((m) => m.id === 'cloak' && m.active > 0));
-    player.dmg.regenRate = player.regenRate * (player.modules.some((m) => m.active > 0) ? ship.modules.steady : 1);
+    player.dmg.regenRate = player.regenRate * (player.modules.some((m) => m.active > 0) ? ship.modules.steady : 1) * (wreckInside?.slow ? INSIDE_REGEN : 1);
   }
 
   const flareStreams = []; // presses still releasing their flares: { shooter, st, owner, left, sent, next }
@@ -5445,7 +5458,7 @@ export function createSim({
 
   /**
    * A consumable of `id` delivered straight to the player (see supply), with no pickup to chase, since a guaranteed
-   * drop must never fade in a hard fight: `from` the sector's boss (`'boss'`) or a saved freighter (`'freighter'`).
+   * drop must never fade in a hard fight: `from` the sector's boss (`'boss'`), a saved freighter (`'freighter'`) or a dead ship's crate with the pool full (`'crate'`).
    */
   function deliver(id, from) {
     emit({ type: 'supply', id, stowed: supply(id), from });
@@ -9168,6 +9181,7 @@ export function createSim({
    * sphere never breaks. Returns the hit's matchup effect, or null.
    */
   function hurtRock(a, amount, byPlayer, kind) {
+    if (a.yours && !byPlayer) return null; // a crate in the dead ship
     const typed = a.satellite && byPlayer && kind;
     const m = typed ? multiplier(kind, 'structure') : 1;
     a.hp -= amount * m * (typed ? lean(kind) : 1);
@@ -9178,7 +9192,10 @@ export function createSim({
   /** A breakable obstacle with no hp left breaks: a piece of debris (its hold's) to dust, a rock as rocks shatter. */
   function crumble(a, byPlayer = false) {
     if (a.hold) breakPiece(a);
-    else shatter(a, byPlayer);
+    else if (fittings.includes(a)) {
+      wreckInside.broken(a);
+      rebuildObstacleGrid();
+    } else shatter(a, byPlayer);
   }
 
   /**
@@ -10310,7 +10327,7 @@ export function createSim({
     strike(hits, credit(owner), kind, shooter.id);
     const beam = { type: 'beam', from: _from.clone(), to: _to.clone(), owner, over }; // before a tank going up reuses the scratch vectors
     if (mine) {
-      const rocks = [...asteroids, ...debris.pieces].filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
+      const rocks = [...asteroids, ...debris.pieces, ...fittings].filter((a) => a.alive && segmentSphereHit(_from, _to, a.pos, a.radius + st.beamRadius) !== null);
       for (const a of rocks) hurtRock(a, damage, true, kind);
       const burnt = sim.structures.filter((s) => s.alive && s.hp !== Infinity && s.spheres.some((e) => segmentSphereHit(beam.from, beam.to, e.pos, e.radius + st.beamRadius) !== null));
       for (const s of burnt) markStructure(s, hurtStructure(s, damage, kind));
@@ -10581,9 +10598,9 @@ export function createSim({
     }
   }
 
-  /** A blast's damage to the derelict satellites in its radius, falling off as it does for a ship (to its surface). */
+  /** A blast's damage to the derelict satellites (and the dead ship's guns and crates) in its radius, falling off as it does for a ship (to its surface). */
   function blastDerelicts(center, radius, damage, kind = null) {
-    for (const a of asteroids) {
+    for (const a of [...asteroids, ...fittings]) {
       if (!a.alive || !a.satellite) continue;
       const d = Math.max(0, a.pos.distanceTo(center) - a.radius);
       if (d < radius) hurtRock(a, damage * (1 - (0.5 * d) / radius), true, kind);
@@ -11052,6 +11069,7 @@ export function createSim({
     for (const e of sim.enemies) if (e.alive && (e.role === 'coil' || e.role === 'ring')) grind(e); // a leviathan's body and a ringfort's rings break the rocks they pass through
     if (sim.hazards) weather(dt);
     if (sim.space) spaceEvents.step(dt);
+    wreckInside?.step(dt);
     closeCalls.step();
     hatch();
     sim.landing?.step(dt); // after the enemies' loops, which what it brings would upset

@@ -1,4 +1,4 @@
-// The common enemy fighters as the game draws them (docs/superpowers/specs/2026-12-23-enemy-looks-design.md): their
+// The enemy fighters, common and odd, as the game draws them (docs/superpowers/specs/2026-12-23-enemy-looks-design.md): their
 // budgets and spheres, their guns and turrets where the sim fires, their paint and what they are found by far off,
 // what their moving parts tell, and their building in the jump.
 import { afterEach, test } from 'node:test';
@@ -12,49 +12,57 @@ import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
 import { RAIDER_SIDES, planSideShip } from '../src/gen/sidekits.js';
 import { pickSidePalette } from '../src/gen/sidepaints.js';
 import { overgrow } from '../src/gen/fusion.js';
-import { wornPalette } from '../src/gen/palettes.js';
-import { RAIDER_ROLES } from '../src/gen/shipkit/raiders.js';
+import { pickPalette, wornPalette } from '../src/gen/palettes.js';
+import { CARRIED, RAIDER_ROLES, buildersFor, layoutsOf } from '../src/gen/shipkit/raiders.js';
 import { createMoves, restState } from '../src/gen/shipkit/motion.js';
 import { barrel, createPivots } from '../src/sim/pivots.js';
 import { ROGUE_RINGS } from '../src/sim/sides.js';
 import { createActors } from '../src/render/actors.js';
 import { buildShipMesh } from '../src/render/ships.js';
+import { cutMesh } from '../src/render/wreckage.js';
+import { STROBE_EVERY, STROBE_ON } from '../src/render/tells.js';
 import { get, isKitPlan, kitScale, peek, pending, raiderSpec, specOf } from '../src/render/kitbuild.js';
 import { raiderLook, raiderPaints } from '../src/render/raiderlook.js';
 import { raidersAhead } from '../src/render/raidersahead.js';
 import { raiderTell } from '../src/render/raidertells.js';
-import { ROLE_STATS } from '../src/sim/ai.js';
+import { ROLE_STATS, TENDER_EVERY, TENDER_TELL } from '../src/sim/ai.js';
 
 stubCanvas();
 const drawn = [];
 /** buildShipMesh's, let go once the test is over: a ship that is drawn keeps its geometry from being freed. */
 const shipOf = (...args) => { drawn.push(buildShipMesh(...args)); return drawn.at(-1); };
 afterEach(() => { for (const mesh of drawn.splice(0)) mesh.userData.dispose(); });
-const LAYOUTS = (role) => (role === 'gunboat' ? [false, true] : [false]);
-const every = function* () { for (const role of RAIDER_ROLES) for (const side of RAIDER_SIDES) for (const abreast of LAYOUTS(role)) yield { role, side, abreast, name: `${role} ${side}${abreast ? ' abreast' : ''}` }; };
-const planOf = (role, side, seed = 3, bounty = 1) => (role === 'dropship' ? planShip(createRng(seed), role) : planSideShip(createRng(seed), role, side, { bounty }));
-const triangles = (b) => b.geometry.attributes.position.count / 3 + b.flames.index.count / 3;
+const PARTS = Object.values(CARRIED), UNPLANNED = ['dropship', 'tender', ...PARTS]; // no side's look shapes their plans
+const every = function* () { for (const role of RAIDER_ROLES) for (const side of buildersFor(role)) for (const alt of layoutsOf(role)) yield { role, side, alt, name: `${role} ${side}${alt ? ', its other layout' : ''}` }; };
+const planOf = (role, side, seed = 3, bounty = 1) => (UNPLANNED.includes(role) ? planShip(createRng(seed), role) : planSideShip(createRng(seed), role, side, { bounty }));
+const HOST = Object.fromEntries(Object.entries(CARRIED).map(([host, part]) => [part, host]));
+/** A paint of `role`'s, a part's its host's. */
+const paletteOf = (seed, side, role) => (role === 'tender' ? pickPalette(createRng(seed), 'raider', role) : pickSidePalette(createRng(seed), side, HOST[role] ?? role));
+const triangles = (b) => b.geometry.attributes.position.count / 3 + (b.flames ? b.flames.index.count / 3 : 0);
 const luminance = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
 // The design's triangles for each (its "Cost" table), the dearest builder's, and a twentieth more.
-const MOST = { dart: [2944, 1052], strafer: [3532, 1580], rammer: [2284, 964], sniper: [1734, 930], minelayer: [3956, 2012], frigate: [4852, 2852], gunboat: [5132, 2476], dropship: [7962, 3540] };
+const MOST = { dart: [2944, 1052], strafer: [3532, 1580], rammer: [2284, 964], sniper: [1734, 930], minelayer: [3956, 2012], frigate: [4852, 2852], gunboat: [5132, 2476], dropship: [7962, 3540],
+  shielder: [2246, 1246], pulsedrone: [3054, 1238], scavenger: [3820, 1684], buzzsaw: [2512, 1088], courier: [4544, 2032], aegis: [2592, 1156], tether: [2316, 1292], reaver: [4146, 2094], tender: [4288, 1956],
+  buzzblade: [984, 804], aegisring: [992, 584], tetherarm: [600, 320], scrap: [296, 200] };
 
-test('each is two draws, inside its triangles, near and far', (t) => {
-  for (const { role, side, abreast, name } of every()) {
-    const n = [true, false].map((fine) => triangles(get(raiderSpec(role, side, { abreast }), fine)));
+test('each is two draws, or one with no engines, inside its triangles, near and far', (t) => {
+  for (const { role, side, alt, name } of every()) {
+    const n = [true, false].map((fine) => triangles(get(raiderSpec(role, side, { alt }), fine)));
     t.diagnostic(`${name}: ${n[0]} near, ${n[1]} far`);
     n.forEach((v, i) => assert.ok(v <= MOST[role][i] * 1.05, `${name}: ${v} triangles, ${MOST[role][i]} drawn up`));
   }
   for (const role of RAIDER_ROLES) {
     let meshes = 0;
-    shipOf(planOf(role, 'rogue'), pickSidePalette(createRng(1), 'rogue', role), { builder: 'rogue' }).traverse((o) => { if (o.isMesh || o.isSprite) meshes++; });
-    assert.equal(meshes, 2, role);
+    const side = buildersFor(role).at(-1);
+    shipOf(planOf(role, side), paletteOf(1, side, role), { builder: side }).traverse((o) => { if (o.isMesh || o.isSprite) meshes++; });
+    assert.equal(meshes, role === 'tender' || PARTS.includes(role) ? 1 : 2, role);
   }
 });
 
-test('the Bloom grows over every one of them: a few lumps, on parts that stand still, and none of them nowhere', () => {
-  for (const { role, side, abreast, name } of every()) for (const fine of [true, false]) {
-    const bare = get(raiderSpec(role, side, { abreast }), fine), grown = get(raiderSpec(role, side, { abreast, growth: true }), fine);
+test('the Bloom grows over every one of them, but the parts they carry: a few lumps, on parts that stand still, and none of them nowhere', () => {
+  for (const { role, side, alt, name } of every()) if (!PARTS.includes(role)) for (const fine of [true, false]) {
+    const bare = get(raiderSpec(role, side, { alt }), fine), grown = get(raiderSpec(role, side, { alt, growth: true }), fine);
     const more = triangles(grown) - triangles(bare);
     assert.ok(more > 200 && more <= (fine ? 2100 : 600), `${name}: ${more} more`);
     assert.ok(grown.geometry.attributes.position.array.every(Number.isFinite), name);
@@ -63,8 +71,8 @@ test('the Bloom grows over every one of them: a few lumps, on parts that stand s
 
 test('it stays inside its sphere, grown over and all, however its parts stand', () => {
   const rng = createRng(5), v = new THREE.Vector3();
-  for (const { role, side, abreast, name } of every()) {
-    const built = get(raiderSpec(role, side, { abreast, growth: true }), true), { position, part } = built.geometry.attributes, moves = createMoves(built.parts);
+  for (const { role, side, alt, name } of every()) {
+    const built = get(raiderSpec(role, side, { alt, growth: !PARTS.includes(role) }), true), { position, part } = built.geometry.attributes, moves = createMoves(built.parts);
     let reach = 0;
     for (let n = 0; n < 14; n++) {
       const turrets = Array.from({ length: 4 }, () => ({ yaw: rng.range(-3, 3), pitch: rng.range(-0.1, 1.2), kick: rng.range(0, 1), load: 0 }));
@@ -76,7 +84,7 @@ test('it stays inside its sphere, grown over and all, however its parts stand', 
 });
 
 test('its shots are seen at its drawn guns, which stand where the sim fires', () => {
-  for (const role of ['dart', 'strafer', 'sniper']) for (const side of RAIDER_SIDES) for (let seed = 0; seed < 4; seed++) {
+  for (const role of ['dart', 'strafer', 'sniper', 'aegis', 'tether']) for (const side of buildersFor(role)) for (let seed = 0; seed < 4; seed++) {
     const plan = planOf(role, side, seed), mesh = shipOf(plan, pickSidePalette(createRng(1), side, role)), out = new THREE.Vector3();
     for (const [x, y, z] of plan.guns) {
       mesh.userData.muzzle(new THREE.Vector3(x, y, z), out);
@@ -87,7 +95,7 @@ test('its shots are seen at its drawn guns, which stand where the sim fires', ()
 
 test('its turrets point as the sim aims them, on deck and under the belly, and their shots leave by them', () => {
   const rng = createRng(4);
-  for (const role of ['gunboat', 'dropship']) for (const side of RAIDER_SIDES) for (let seed = 0; seed < 6; seed++) {
+  for (const role of ['gunboat', 'dropship', 'reaver']) for (const side of buildersFor(role)) for (let seed = 0; seed < 6; seed++) {
     const plan = planOf(role, side, seed), built = get(specOf(plan, side), true), mesh = shipOf(plan, pickSidePalette(createRng(1), side, role), { builder: side });
     const ship = { plan, flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() }, pivots: createPivots(plan) }, moves = createMoves(built.parts);
     assert.equal(built.mounts.length, plan.pivots.length, `${role} ${side}`);
@@ -107,7 +115,7 @@ test('its turrets point as the sim aims them, on deck and under the belly, and t
 });
 
 test('a rogue wears as many rings as its bounty: one, an elite two, an ace three, one with no bounty none', () => {
-  for (const role of RAIDER_ROLES.filter((r) => r !== 'dropship')) for (const rings of [0, ROGUE_RINGS.plain, ROGUE_RINGS.elite, ROGUE_RINGS.ace]) {
+  for (const role of RAIDER_ROLES.filter((r) => !UNPLANNED.includes(r) && buildersFor(r).includes('rogue'))) for (const rings of [0, ROGUE_RINGS.plain, ROGUE_RINGS.elite, ROGUE_RINGS.ace]) {
     const mesh = shipOf(planOf(role, 'rogue', 3, rings), pickSidePalette(createRng(1), 'rogue', role)), hull = mesh.children[0].children[0].children[0];
     const { part, position } = hull.geometry.attributes, parts = get(raiderSpec(role, 'rogue'), true).parts, seen = new Set(), color = new THREE.Color();
     for (let i = 0; i < position.count; i += 3) { const p = parts[part.getX(i)]; if (/^bounty/.test(p?.name) && hull.userData.paintOf(i / 3, color)) seen.add(p.name); }
@@ -116,19 +124,34 @@ test('a rogue wears as many rings as its bounty: one, an elite two, an ace three
 });
 
 test('its paint is its builder’s, its lamps its type’s; a dark one is lifted off the black of space', () => {
-  for (const role of RAIDER_ROLES) for (const side of RAIDER_SIDES) for (let seed = 0; seed < 6; seed++) {
-    const palette = pickSidePalette(createRng(seed), side, role), { paints, dark } = raiderPaints(palette);
+  for (const role of RAIDER_ROLES) for (const side of buildersFor(role)) for (let seed = 0; seed < 6; seed++) {
+    const palette = paletteOf(seed, side, role), { paints, tone } = raiderPaints(palette, role), dark = tone !== 'light';
     assert.equal(paints.lamp.getHex(), new THREE.Color(palette.glow).getHex());
-    assert.equal(dark, side !== 'compact', `${side} ${role}`);
+    assert.equal(tone, role === 'tender' ? 'moored' : side === 'compact' ? 'light' : 'dark', `${side} ${role}`);
     if (dark) for (const [slot, least] of [['body', 1.05], ['dark', 1.5]]) assert.ok(luminance(paints[slot]) > luminance(new THREE.Color(palette[slot])) * least, `${side} ${role}: its ${slot} no lighter than its paint`);
-    assert.equal(shipOf(planOf(role, side), palette, { builder: side }).children[0].children[0].children[0].material.userData.u.uFill.value, dark ? 0.3 : 0.12, 'the share of its paint it gives off');
+    assert.equal(shipOf(planOf(role, side), palette, { builder: side }).children[0].children[0].children[0].material.userData.u.uFill.value, { dark: 0.3, light: 0.12, moored: 0.2 }[tone], 'the share of its paint it gives off');
     if (!dark) assert.deepEqual(paints.accent.toArray(), new THREE.Color(palette.accent).toArray());
+    assert.equal(paints.fire.getHex(), new THREE.Color(palette.engine ?? palette.glow).lerp(new THREE.Color(0xffffff), 0.12).getHex(), `${side} ${role}: its engines burn its builder’s colour`);
+    if (side === 'rogue' && role !== 'tender') for (const slot of ['mark', 'patch']) assert.equal(paints[slot].getHex(), palette[slot], `${role}: its ${slot}`);
   }
+});
+
+test('an elite flashes its wingtip strobes in turn and its edge pulses, or flickers as its nova nears; a plain one has none', () => {
+  const plan = planOf('courier', 'hegemony'), palette = pickSidePalette(createRng(1), 'hegemony', 'courier'), strobes = (m) => m.children.filter((c) => c.name === 'strobe');
+  assert.equal(strobes(shipOf(plan, palette)).length, 0);
+  const mesh = shipOf(plan, palette, { elite: true }), { uRim } = mesh.children[0].children.find((o) => o.visible).children[0].material.userData.u, [left, right] = strobes(mesh);
+  const lit = (t) => (mesh.userData.setElite(t), [left.visible, right.visible]);
+  assert.deepEqual([STROBE_ON / 2, STROBE_EVERY / 2 + STROBE_ON / 2, STROBE_EVERY / 4, STROBE_EVERY * 3 + STROBE_ON / 2].map(lit), [[true, false], [false, true], [false, false], [true, false]]);
+  const edge = (t, flicker) => (mesh.userData.setElite(t, flicker), mesh.userData.setEngines(1), uRim.value.r), over = (flicker) => Array.from({ length: 60 }, (_, i) => edge(i / 30, flicker));
+  mesh.userData.setEngines(1);
+  const pulse = over(false), flicker = over(true), rest = Math.min(...pulse);
+  assert.ok(Math.max(...pulse) > rest * 1.5, 'its edge never brightens');
+  assert.ok(Math.min(...flicker) < rest * 0.5, 'a flicker never drops out');
 });
 
 test('no marking is painted over it: every triangle its own paint', () => {
   for (const { role, side, name } of every()) {
-    const palette = pickSidePalette(createRng(1), side, role), hull = shipOf(planOf(role, side), palette, { builder: side }).children[0].children[0].children[0];
+    const palette = paletteOf(1, side, role), hull = shipOf(planOf(role, side), palette, { builder: side }).children[0].children[0].children[0];
     const { slot } = hull.geometry.attributes, u = hull.material.userData.u, color = new THREE.Color();
     assert.deepEqual(u.uBand.value.toArray(), [0, 0, 0, 0], name);
     for (let i = 0; i < slot.count; i += 3) if (hull.userData.paintOf(i / 3, color)) assert.ok(color.equals(u.uPaint.value[slot.getX(i)]), name);
@@ -161,7 +184,7 @@ function told(ship, sim, { since = Infinity, steps = 1, each = () => {} } = {}) 
   for (let i = 0; i < steps; i++) { each(i); Object.assign(out, { act: 0, spin: 0, kick: 0 }); raiderTell(out, entry, sim, since, DT, kick); sim.time += DT; seen.push({ ...out }); }
   return seen;
 }
-const flying = (role, ai, more = {}) => ({ plan: planOf(role, 'compact'), ai, pivots: [], flight: { position: new THREE.Vector3(0, 0, 0) }, ...more });
+const flying = (role, ai, more = {}) => ({ plan: planOf(role, buildersFor(role)[0]), ai, pivots: [], flight: { position: new THREE.Vector3(0, 0, 0) }, ...more });
 
 test('what its moving parts tell: each by what the sim says it is about to do', () => {
   const sim = { time: 10 };
@@ -199,14 +222,15 @@ test('a dropship stands its engines on end and lets down its legs and ramp as it
 
 test('the raiders a sector brings are built before they come: near and far, a gunboat both ways, by whoever built each', () => {
   const sim = arena(), root = new THREE.Group(), actors = createActors(sim, root);
-  sim.waves = [[{ role: 'gunboat', side: 'rogue', count: 2 }, { role: 'dart', host: 'compact', count: 3 }, { role: 'shielder', count: 1 }], [{ role: 'rammer', count: 2 }, { role: 'leech', side: 'bloom', count: 1 }]];
+  sim.waves = [[{ role: 'gunboat', side: 'rogue', count: 2 }, { role: 'dart', host: 'compact', count: 3 }, { role: 'buzzsaw', count: 1 }], [{ role: 'rammer', count: 2 }, { role: 'leech', side: 'bloom', count: 1 }, { role: 'reaver', side: 'rogue', count: 1 }]];
   sim.mission = { attacks: [{ groups: [{ role: 'minelayer', side: 'rogue', count: 1 }] }] };
   sim.raiders = 'hegemony';
   for (let i = 0, read = actors.read('high'); i < 5000 && !read.next().done; i++);
   assert.equal(pending(), 0);
   for (const [name, spec] of Object.entries({
-    gunboat: raiderSpec('gunboat', 'rogue'), 'gunboat abreast': raiderSpec('gunboat', 'rogue', { abreast: true }), 'a fusion’s host': raiderSpec('dart', 'compact', { growth: true }),
+    gunboat: raiderSpec('gunboat', 'rogue'), 'gunboat abreast': raiderSpec('gunboat', 'rogue', { alt: true }), 'a fusion’s host': raiderSpec('dart', 'compact', { growth: true }),
     'the holder’s': raiderSpec('rammer', 'hegemony'), 'an escort’s attackers': raiderSpec('minelayer', 'rogue'),
+    'a buzzsaw': raiderSpec('buzzsaw', 'hegemony'), 'its saw on edge': raiderSpec('buzzsaw', 'hegemony', { alt: true }), 'its saw': raiderSpec('buzzblade', 'hegemony'), 'a Reaver': raiderSpec('reaver', 'rogue'), 'the plates it will bolt on': raiderSpec('scrap', 'rogue', { alt: true }),
   })) for (const fine of [true, false]) assert.ok(peek(spec, fine), `${name}: not built ${fine ? 'near' : 'far'}`);
 });
 
@@ -226,18 +250,110 @@ test('a jump out of time builds what is there, and leaves the raiders on their w
 test('a battle’s fleets, a raided capital’s scramble and a boss’s fighters are known from the first step', () => {
   const sim = { waves: [], raiders: 'rogue', ship: { side: 'compact' } }, of = (...events) => raidersAhead(sim, events).map((g) => `${g.host ?? g.side ?? sim.raiders} ${g.role}${g.host ? ' grown' : ''}`);
   assert.deepEqual(of(), ['rogue dart']);
+  assert.ok(raidersAhead({ ...sim, home: {} }, []).some((g) => g.role === 'courier' && g.side === 'compact'), 'your capital’s rescue shuttle');
   const battle = of({ type: 'battleOpen' });
-  for (const side of ['compact', 'hegemony']) for (const role of ['dart', 'strafer', 'frigate', 'gunboat']) assert.ok(battle.includes(`${side} ${role}`), `${side} ${role}`);
+  for (const side of ['compact', 'hegemony']) for (const role of ['dart', 'strafer', 'frigate', 'gunboat', side === 'compact' ? 'aegis' : 'tether']) assert.ok(battle.includes(`${side} ${role}`), `${side} ${role}`);
   const raid = of({ type: 'capitalRaid', side: 'hegemony' });
-  for (const role of ['strafer', 'dart', 'minelayer', 'sniper']) assert.ok(raid.includes(`hegemony ${role}`), role);
+  for (const role of ['strafer', 'dart', 'minelayer', 'sniper', 'shielder', 'tether']) assert.ok(raid.includes(`hegemony ${role}`), role);
   const ark = of({ type: 'capitalRaid', side: 'bloom' });
   for (const role of ['strafer', 'dart']) assert.ok(ark.includes(`hegemony ${role} grown`), `a fusion ${role}`);
 });
 
-test('only what draws it is new: every raider’s plan says who built it, and a creature or a ship of the odd kind is none of these', () => {
-  for (const role of RAIDER_ROLES) for (const side of RAIDER_SIDES) assert.ok(isKitPlan(planOf(role, side)));
-  for (const role of ['shielder', 'courier', 'scavenger']) assert.equal(isKitPlan(planSideShip(createRng(1), role, 'compact')), false);
-  for (const role of ['leech', 'jelly', 'carrier']) assert.equal(isKitPlan(planShip(createRng(1), role)), false);
+/** A made-up ship of `role`'s with a mind `ai`, its `host` if it is a part. */
+const act = (role, ai, more, o) => told(flying(role, ai, more), { time: 10 }, o).at(-1).act;
+
+test('what an odd ship’s moving parts tell', () => {
+  assert.deepEqual([act('shielder', { warding: true }), act('shielder', { warding: false })], [1, 0]);
+  const ring = [true, false].map((warding) => told(flying('shielder', { warding }), { time: 10 }, { steps: 60 }).at(-1).spin);
+  assert.ok(ring[0] > ring[1] * 3 && ring[1] > 0, `its ring turns ${ring}`);
+  const pulse = ROLE_STATS.pulsedrone.pulse;
+  const drone = (left, stun = 0) => act('pulsedrone', { pulse: left }, { role: 'pulsedrone', stun });
+  assert.deepEqual([drone(pulse.every), drone(pulse.tell / 2), drone(0), drone(0, 1)], [0, 0.5, 1, 0]);
+  const spew = ROLE_STATS.scavenger.spew;
+  const maw = (ai) => act('scavenger', { hoard: [], chewed: 0, spew: 99, ...ai }, { role: 'scavenger' });
+  assert.deepEqual([maw({}), maw({ spew: 0 }), maw({ spew: spew.tell / 2 })], [0, 1, 0.5]);
+  const chews = told(flying('scavenger', { hoard: [1], chewed: 0, spew: 99 }, { role: 'scavenger' }), { time: 10 }, { steps: 120 }).map((v) => v.act);
+  assert.ok(Math.max(...chews) > 0.15 && Math.max(...chews) < 0.3 && Math.min(...chews) < 0.02, 'it chews on its hoard, its jaws far from a spit’s gape');
+  assert.deepEqual(['circle', 'rev', 'dash', 'grind'].map((mode) => act('buzzsaw', { mode }, { role: 'buzzsaw' })), [0, 1, 1, 1]);
+  assert.deepEqual([act('aegis', { mode: 'aim', charge: 0.6 }), act('aegis', { mode: 'move', charge: 0.6 })], [0.6, 0]);
+  const arm = (ai) => act('tetherarm', null, { mount: { host: { ai } } });
+  assert.deepEqual([arm({ mode: 'aim', charge: 0.7 }), arm({ mode: 'hold', charge: 0 }), arm({ mode: 'move', charge: 0 })], [0.7, 0, 0], 'its arms open as it aims, and shut on the pull');
+});
+
+test('a Reaver’s cutting arm is out while the sim has it strip a wreck, and only then', () => {
+  const { strip } = ROLE_STATS.reaver, at = (d, w = {}, more = {}) => act('reaver', { wreck: { alive: true, stripped: false, radius: 5, pos: new THREE.Vector3(0, 0, -d), ...w } }, { radius: 8, ...more });
+  const reach = 5 + 8 + strip.reach;
+  assert.deepEqual([at(reach - 1), at(reach + 1), at(20, { stripped: true }), at(20, { alive: false }), at(20, {}, { stun: 1 }), act('reaver', { wreck: null }, { radius: 8 })], [1, 0, 0, 0, 0, 0]);
+  assert.equal(at(500, { spheres: [{ pos: new THREE.Vector3(0, 0, -20), radius: 5 }] }), 1, 'a hulk of many spheres, by the nearest');
+});
+
+test('a mine tender’s wheel and a courier’s load come round one place for each mine, never back', () => {
+  for (const [role, clock, every, over] of [['tender', 'timer', TENDER_EVERY, TENDER_TELL], ['courier', 'gap', ROLE_STATS.courier.mines.gap, 1]]) {
+    const ai = { [clock]: every }, n = Math.round(every / DT);
+    const spun = told(flying(role, ai), { time: 0 }, { steps: 3 * n, each: (i) => { ai[clock] = every - (i % n) * DT; } }).map((v) => v.spin);
+    for (let i = 1; i < spun.length; i++) assert.ok(spun[i] >= spun[i - 1] - 1e-9 && spun[i] - spun[i - 1] < 0.1, `${role}: its mines jump at ${i}`);
+    assert.ok(Math.abs(spun[n - 1] - 1) < 0.05 && Math.abs(spun[2 * n - 1] - 2) < 0.05, `${role}: ${spun[n - 1]}, ${spun[2 * n - 1]}`);
+    assert.equal(spun[Math.round((every - over) / DT) - 2], 0, `${role}: still until its next is near`);
+  }
+  assert.equal(told({ ...flying('courier', null) }, { time: 0 }).at(-1).spin, 0, 'a shuttle of yours lays none');
+});
+
+test('what the sim breaks off a ship is drawn where it is hit, by its host’s builder, and shows its host’s tell', () => {
+  const root = new THREE.Group(), sim = arena(), actors = createActors(sim, root), v = new THREE.Vector3();
+  for (const [host, part] of Object.entries(CARRIED)) if (host !== 'reaver') for (const side of buildersFor(host)) for (let seed = 0; seed < 4; seed++) {
+    const ship = sim.spawnEnemy(host, new THREE.Vector3(0, 0, -90), undefined, seed, { side });
+    actors.sync(DT, 1, 0);
+    const parts = sim.enemies.filter((e) => e.mount?.host === ship);
+    assert.equal(parts.length, host === 'tether' ? 2 : 1);
+    for (const p of parts) {
+      const spec = specOf(p.plan, side), built = get(spec, true), { position } = built.geometry.attributes;
+      assert.deepEqual([spec.raider, spec.side], [part, side]);
+      let inside = 0;
+      for (let i = 0; i < position.count; i++) if (v.fromBufferAttribute(position, i).multiplyScalar(kitScale(p.plan)).length() <= p.radius * 1.05) inside++;
+      assert.ok(inside > position.count * 0.9, `${side} ${part}: ${inside} of ${position.count} in its sphere`);
+      assert.equal(actors.meshOf(p).userData.raider, part);
+    }
+    assert.equal(specOf(ship.plan).alt, host === 'buzzsaw' && parts[0].mount.normal.x !== 0, 'its fork stands as its saw does');
+    sim.enemies.length = 0;
+  }
+  actors.dispose();
+});
+
+test('a Tether’s left arm is its right one’s mirror image, and breaks up as it is drawn', () => {
+  const root = new THREE.Group(), sim = arena(), actors = createActors(sim, root);
+  sim.spawnEnemy('tether', new THREE.Vector3(0, 0, -90), undefined, 1, { side: 'hegemony' });
+  actors.sync(DT, 1, 0);
+  const arms = sim.enemies.filter((e) => e.mount), span = (x) => { x.computeBoundingBox?.(); const { min, max } = x.boundingBox; return [min.x, max.x]; };
+  const [right, left] = [1, -1].map((hand) => {
+    const mesh = actors.meshOf(arms.find((p) => Math.sign(p.mount.offset.x) === hand)), [wreck] = cutMesh(mesh, [{ seed: new THREE.Vector3(), center: new THREE.Vector3() }]);
+    const { position, normal } = wreck.attributes, [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3()), n = new THREE.Vector3();
+    let out = 0;
+    for (let i = 0; i < position.count; i += 3) {
+      for (const [k, at] of [a, b, c].entries()) at.fromBufferAttribute(position, i + k);
+      if (b.sub(a).cross(c.sub(a)).dot(n.fromBufferAttribute(normal, i)) >= 0) out++;
+    }
+    assert.ok(out > (position.count / 3) * 0.99, 'its faces turned inside out');
+    return span(wreck);
+  });
+  assert.ok(Math.abs(right[0] + right[1]) > 0.5, 'an arm has no left or right of its own');
+  assert.ok(Math.abs(left[0] + right[1]) < 1e-4 && Math.abs(left[1] + right[0]) < 1e-4, `${left} is not ${right} mirrored`);
+  actors.dispose();
+});
+
+test('a fusion’s part is its host’s builder’s, not the Bloom’s', () => {
+  const root = new THREE.Group(), sim = arena(), actors = createActors(sim, root);
+  sim.spawnEnemy('buzzsaw', new THREE.Vector3(0, 0, -90), undefined, 2, { side: 'compact', host: 'compact' });
+  for (const fine of [true, false]) get(raiderSpec('buzzblade', 'compact'), fine);
+  actors.sync(DT, 1, 0);
+  const saw = sim.enemies.find((e) => e.role === 'buzzblade');
+  assert.equal(saw.side, 'bloom');
+  assert.ok(actors.meshOf(saw).userData.version, 'its saw is the Compact’s, built already');
+  actors.dispose();
+});
+
+test('only what draws it is new: every raider’s plan is a kit ship’s, and a creature, a boss or a ground target is not', () => {
+  for (const role of RAIDER_ROLES) for (const side of buildersFor(role)) assert.ok(isKitPlan(planOf(role, side)), role);
+  for (const role of ['leech', 'jelly', 'carrier', 'ironmaw', 'saw', 'relay', 'truck', 'turret']) assert.equal(isKitPlan(planShip(createRng(1), role)), false, role);
   const plan = planOf('gunboat', 'compact', 2);
   assert.equal(specOf(overgrow(plan, createRng(1))).growth, true);
   const ally = shipOf(planOf('dart', 'compact'), wornPalette(createRng(1), 'compact', true));

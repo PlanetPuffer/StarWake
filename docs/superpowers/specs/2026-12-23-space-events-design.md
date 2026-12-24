@@ -248,7 +248,7 @@ brings the sector's own event, or with none a comet anywhere but a corona; `npm 
   | Flare | star corona | star corona; and 28% of the events in a belt, a wreck field or beside a ringed giant, off their own star |
   | Boss sector | never | yes, in a middle wave. The boss waits for it to pass, its warning too, so no boss is ever fought in one |
   | Twist | never | an ambush, an elite wave or a salvage field, which leave the middle waves alone; never an ion storm or a bounty |
-  | Odds in a sector that may have one | 2 in 3 | 47% for a navy's pilot, 33% with no side, 20% for the Bloom's |
+  | Odds in a sector that may have one | 2 in 3 | 47% for a navy's pilot, 33% with no side, 20% for the Bloom's (58%, 36% and 22.5% since the dead ship takes some of those sectors, for the same share of runs) |
   | Two sectors running | could | never (`run.afterEvent`) |
 
   The odds differ by side because the sectors do: a navy's pilot flies far fewer that nothing else has a claim on. The rest
