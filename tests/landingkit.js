@@ -57,6 +57,18 @@ export function approach(sim, cap, speed, { bay = BAY, out = 20, along = 0, up =
   f.velocity.copy(inward).multiplyScalar(speed).add(cap.flight.velocity);
 }
 
+/** The player put `out` short of your Hive-ark's maw, flying straight in at `speed`. */
+export function headIn(sim, speed = 25, out = 60) {
+  const cap = sim.home.cap, maw = cap.plan.maw, way = new Vector3(...maw.open);
+  const f = sim.player.flight, p = sim.playerParams;
+  const at = new Vector3(...maw.center).addScaledVector(way, maw.half[2] + out);
+  f.position.copy(hullPoint(cap, at, new Vector3()));
+  const inward = way.negate().applyQuaternion(cap.flight.quaternion);
+  f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), inward);
+  f.throttle = Math.min(1, Math.max(0, (speed - p.minSpeed) / (p.maxSpeed - p.minSpeed)));
+  f.velocity.copy(inward).multiplyScalar(speed).add(cap.flight.velocity);
+}
+
 /** Fly on, holding the heading, until the player is aboard (or `seconds` run out); every event. */
 export const flyIn = (sim, seconds = 1.5 + GLIDE_TIME + 0.1) => run(sim, seconds, () => controls(sim));
 

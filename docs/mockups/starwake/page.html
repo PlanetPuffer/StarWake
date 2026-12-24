@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Starwake: three shapes</title>
+<title>The Starwake</title>
 <style>
   :root { color-scheme: dark; }
   body { margin: 0; background: #0b0e14; color: #d8dde6; font: 15px/1.5 system-ui, sans-serif; }
@@ -16,16 +16,12 @@
   button { font: inherit; font-size: 14px; color: #d8dde6; background: #171c26; border: 1px solid #2a3240; border-radius: 4px; padding: 4px 11px; cursor: pointer; }
   button[aria-pressed="true"] { background: #e9d3a4; border-color: #e9d3a4; color: #14161b; }
   button:focus-visible { outline: 2px solid #e9d3a4; outline-offset: 2px; }
-  table { border-collapse: collapse; margin-top: 8px; }
-  th, td { text-align: left; padding: 5px 22px 5px 0; border-bottom: 1px solid #222936; font-weight: 400; vertical-align: top; }
-  th { color: #8c96a6; }
 </style>
 <main>
-  <h1>The Starwake: which shape?</h1>
+  <h1>The Starwake</h1>
   <p>Drag to turn, scroll to come closer. Beside it, at the same scale: the Ironclad, the largest of today's side ships, and the Wayfarer.</p>
   <canvas></canvas>
   <div class="bar">
-    <div data-set="shape"><span>Shape</span><button value="D">D, the lance</button><button value="E">E, the heavy</button><button value="F">F, the twin</button></div>
     <div data-set="view"><span>Seen</span><button value="beside">Beside</button><button value="fly">As you fly it</button><button value="far">From 800 away</button></div>
     <div data-set="side"><span>Flown for</span><button value="none">No one</button><button value="compact">Compact</button><button value="hegemony">Hegemony</button><button value="bloom">Bloom</button></div>
     <div data-set="sky"><span>Sky</span><button value="dark">Dark</button><button value="bright">Bright</button></div>
@@ -33,12 +29,7 @@
     <div data-set="speed"><span>Speed</span><button value="cruise">Cruise</button><button value="boost">Boost</button></div>
     <div data-set="run"><button value="run">Hold still</button></div>
   </div>
-  <table>
-    <tr><th>D, the lance</th><td>A warship's long hull made small. The bridge sits far back, with short wings and three engines.</td></tr>
-    <tr><th>E, the heavy</th><td>A broad swept fighter, two great engines set through its wing.</td></tr>
-    <tr><th>F, the twin</th><td>Two hulls side by side, the bridge and the glowing core held between them. The pick: nothing else flies with two noses.</td></tr>
-  </table>
-  <p style="margin-top:14px">The wake lasts six seconds: about 500 long at cruise, up to 870 after a full boost in play (here the boost never runs out). Each band leaves its slot narrow and is 9 wide where it fades. On Low it is one thin line a side. The page has no glow pass, so High in the game will look a little brighter.</p>
+  <p>The wake lasts six seconds: about 500 long at cruise, up to 870 after a full boost in play (here the boost never runs out). Each band leaves its slot narrow and is 9 wide where it fades. On Low it is one thin line a side. The page has no glow pass, so High in the game will look a little brighter.</p>
 </main>
 <script>/*SCRIPT*/</script>
 </html>

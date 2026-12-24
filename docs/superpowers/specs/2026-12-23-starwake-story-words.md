@@ -1,8 +1,8 @@
 # The Starwake: the story
 
-Every word of the story, from the first recording to the end (what pilots say of each chapter comes with its build). **Approved** *(Owner, 2026-12-23: "I like the story")*; a line can
-still change while it is built. The design around it is in
-`2026-12-23-starwake-story-design.md`.
+Every word of the story, from the first recording to the end (what pilots say of each chapter comes with its build).
+**Approved** *(Owner, 2026-12-23: "I like the story")*, then changed the same day so that everything you see and play is plainly of
+space. The design around it is in `2026-12-23-starwake-story-design.md`.
 
 You are a pilot in a long war. Two navies, the Compact and the Hegemony, fight over the worlds between them, and a living
 growth called the Bloom spreads over the wrecks. Some of the old satellites drifting out there still hold a voice. You shoot
@@ -16,7 +16,7 @@ Our grandchildren's children might. We are going anyway."
 
 **Year 9. The captain.**
 "We leave a gate behind us every year, so others can follow.
-A lamp goes with each. If you hear this, you are on our road."
+Each one has a beacon. If you hear this, you are on our road."
 
 **Year 31. A girl, six years old.**
 "Gran says she once walked so far she could not see a wall.
@@ -26,57 +26,62 @@ I asked what was holding the air in. She went quiet."
 "I am the last one aboard who remembers home.
 They ask me what it was like. I tell them it was windy."
 
-*You find an old machine still going from lamp to lamp along the road of gates, and guard it while it works.*
+*At the first gate of the road stands its beacon, taller than the gate itself, and dark. An old machine has come back to start it: a
+beacon tender, the last one working. You guard it while it docks and wakes the reactor.*
 
-The lamplighter: "Lamp one is lit."
-"Lamp four is lit. Thank you for waiting."
-"Lamp five is lit. The road is open. Come and find us."
+The tender: "Docked. The reactor is cold. This will take some time."
+"Reactor turning. Thank you for waiting."
+*The beacon fires, one column of light from edge to edge of the sector, and the gate opens beside it. Far off a second beacon
+answers. Then a third.*
+The tender: "Beacon one is lit. The road is open. Come and find us."
 
-**A page, from inside the lamplighter's hatch**
+**A page, from the tender's logbook**
 
-> Lamp 1. I was built to light the lamps and follow the ship. Everything works.
+> Beacon 1. I was built to start the beacons and follow the ship. Each one wakes the next. Everything works.
 >
-> Lamp 40. Everything works.
+> Beacon 40. Everything works.
 >
-> Lamp 112. One of the children painted a face on me before I left. I have looked after it.
+> Beacon 112. Years ago one of the children painted a name on me. It says Patience. I have looked after it.
 >
-> Lamp 203. Nobody has called for some time.
+> Beacon 203. Nobody has called for some time.
 >
-> Lamp 241. That was the last lamp they gave me. I will go back to the first one and start again, in case somebody is late.
+> Beacon 241. That was the last one they gave me. The first ones have gone dark by now. I will go back and start again, in case
+> somebody is late.
 
-*The log: There was one people, and one ship. The gates are the road it left.*
+*The log: We all came here on one ship. The gates are the road it left.*
 
-## 2. The gardeners
+## 2. The living hull
 
-**Year 112. The gardener.**
-"The hull was never built. It was planted, like beans. I look after it.
+**Year 112. The hull's engineer.**
+"The hull was grown, not built, so the crew call me the gardener.
 Something tore it last night. By morning it had closed by itself."
 
-**Year 118. The gardener.**
-"It has budded, bless it. Little helpers, that carry and clean and mend.
-I never taught it that. It must have been watching us."
+**Year 118. The hull's engineer.**
+"It has grown its own repair drones. We never drew them.
+They carry and clean and weld. It must have been watching us."
 
-**Year 131. The gardener.**
-"We lost a man outside today, and the hull reached out and took him in.
+**Year 131. The hull's engineer.**
+"A man came loose outside today, and the hull reached out and took him in.
 He came back warm. He says it was like being held."
 
-**Year 140. The gardener.**
-"I have given it three rules, for when there is no gardener.
+**Year 140. The hull's engineer.**
+"I have given it three rules, for when there is nobody left to ask.
 Close the wound. Keep them warm. Leave nobody outside."
 
-*You find a piece of that garden still growing, with creatures tending it, and scrappers come to cut it up.*
+*You find a piece of that hull adrift, as large as a station and still alive. Something has torn it open. Its drones are closing
+the wound, plate by plate, and scrappers have come to cut it up.*
 
-A pilot beside you: "They're not attacking us. I think they're cleaning my hull."
+A pilot beside you: "They're not attacking us. One of them just welded my wing."
 Or, if you fly alone, a scrapper: "They won't touch that one. Why won't they touch that one?"
+*The last plates close over the wound, and light runs out along every seam.*
 
-**A page, for whoever has the garden next**
+**A page, for whoever looks after the hull next**
 
-> Talk to it. It does not understand, but it grows better near voices. Never cut it when you are angry. Trim the helpers every
-> year, or there will be too many.
+> Talk to it. It does not understand, but it heals better near voices. Never cut it when you are angry. Take the old drones apart
+> every year, or there will be too many.
 >
 > There is one thing I never managed to teach it. It cannot tell us from the ship. When a pipe breaks, it mends the pipe. When
-> you break your arm, it will try to mend that too. Be patient with it. To the hull we are all one thing, and it looks after
-> that thing.
+> you break your arm, it will try to mend that too. Be patient with it. It thinks we are part of the ship.
 
 *The log: Its hull was alive. Somebody taught it to look after us.*
 
@@ -98,13 +103,13 @@ It carried every one of us. You do not do that to it."
 "The first shot was fired today. Nobody will say who fired it.
 My sister is on the other side."
 
-*Somebody has found the Starwake's crew list and torn it in two. Two couriers are running, one to each navy. Both navies call
-you.*
+*Somebody has found the memory core with the Starwake's crew list, and cut it in two. Two couriers are running with the halves, one
+to each navy. Both navies call you.*
 
 A Compact officer: "Those names are ours by law. Bring them home."
 A Hegemony officer: "Those names are ours by right. Bring them home."
 
-**A page: two notices, posted on the same day**
+**A page: two messages, sent on the same day**
 
 > *From the council of the core worlds, who became the Compact.* The ship carried us all and belongs to us all. It must be kept
 > safe. Nobody can be trusted with it but us.
@@ -126,33 +131,33 @@ It thinks she is one of ours. It is keeping her warm."
 
 **Year 262. The last watch.**
 "They fight because they know where the ship is. So nobody will know.
-I have sent the others home. I am taking it out into the dark."
+I have sent the others back. I am taking it out into the dark."
 
 **Year 262. The last watch, to her guard.**
-"Hold at the last lamp. Let nobody past until I call you in.
+"Hold at the last beacon. Let nobody past until I call you in.
 I will call. I promise."
 
-*At the last lamp on the road there is a single ship, grown over, that will not let you by.*
+*The last beacon on the road never went dark. One ship holds beside it, half grown over, and will not let you by.*
 
-The old guard: "Nobody goes past the lamp. Those are my orders."
+The old guard: "Nobody goes past the beacon. Those are my orders."
 "She said she would call."
 *You beat him. Her voice, from the recording you carry:* "You can come in now."
 The old guard: "Coming in."
 
 **A page. Year 263, the last watch**
 
-> I meant to call him. The hull has grown over the dish, and it will not let me cut it. At night I read it
-> the crew list, every name, and then it goes quiet. I think it is afraid somebody will be left outside.
+> I meant to call him. The hull has grown over the antenna, and it will not let me cut it. At night I read it the crew list, every
+> name, and then it goes quiet. I think it is afraid somebody will be left outside.
 >
 > He will wait. He has always done what I asked. The hull will have found him by now, and it will be keeping him going, the way it does.
-> If you ever reach the last lamp, play him this. *You can come in now.* He knows my voice.
+> If you ever reach the last beacon, play him this. *You can come in now.* He knows my voice.
 
 *The log: The last of the crew took it away to stop the war. She was alone with it for a long time.*
 
 ## 5. Starwake
 
 **Year 264. The last watch.**
-"It sends the helpers out now. They come home with broken ships.
+"It sends the drones out now. They come home with broken ships.
 There are always more. The war is feeding it."
 
 **Year 270. The last watch.**
@@ -167,10 +172,10 @@ I could tell it to let go. I do not think I will."
 "Close the wound. Keep them warm. Leave nobody outside.
 Where is everybody?"
 
-*Past the last lamp there is a mountain of Bloom, and both navies have found it.*
+*Past the last beacon hangs one great wreck: hundreds of ships, all grown together. Both navies have found it.*
 
-A Compact commander: "Nobody lands on that ship. It stops today."
-A Hegemony commander: "Nobody sinks it. That ship is coming home with us."
+A Compact commander: "That ship has taken enough of us. It stops today."
+A Hegemony commander: "Nobody fires on it. That ship is coming home with us."
 
 *You get inside. The way closes behind you and the guns stop. At the heart of it all is one small ship, and it speaks.*
 
@@ -178,7 +183,8 @@ The ship: "Somebody is outside."
 "Are you warm?"
 "There you are."
 
-*It lets go of the mountain. You take its controls and fly it out, and every lamp on the road lights as you pass.*
+*It lets go of the wreck. You take its controls and fly it out, and ahead of you the beacons fire, one after another, all the way
+down the road.*
 
 **A page the ship wrote**
 
@@ -199,10 +205,10 @@ The ship: "Somebody is outside."
 
 > They wanted to break it up, and you asked them not to. The last watch used to read it the crew list at night, so somebody from
 > the council sat with it and read out every name. It took two days. When she had finished, the lights went down along the
-> mountain, and it slept.
+> great wreck, and it slept.
 >
 > The parts of it that grew far away did not hear her, and they are still growing. But the council's people have opened the
-> mountain, and a great many families have had somebody brought home this year. The small ship still wakes for you. Its watch
+> wreck, and a great many families have had somebody brought home this year. The small ship still wakes for you. Its watch
 > is yours now.
 
 **The Hegemony**
@@ -216,23 +222,23 @@ The ship: "Somebody is outside."
 
 **The Bloom**
 
-> It asked you where everybody was, and you told it. Nobody was lost. There were too many of them for one ship, so they went to
-> live on the worlds it had brought them to. The ship was quiet for some time. Then the lights came on along the mountain, one
-> after another, for an hour.
+> It asked you where everybody was, and you told it. They were never lost. They had arrived, and they went to live
+> on the worlds it had brought them to. The ship was quiet for some time. Then the lights came on along the great wreck, one after
+> another, for an hour.
 >
 > It is not angry. It wanted to know if they were warm. It still goes out to look, because the war still leaves people outside.
 
 **No side**
 
-> Everybody wanted to know what you would do with it. You climbed out, left the door open, and stood back.
+> Everybody wanted to know what you would do with it. You climbed out, left the hatch open, and stood back.
 >
-> For a long time nothing moved. Then it came after you, slowly, and stopped beside your ship, and waited. The door was still
+> For a long time nothing moved. Then it came after you, slowly, and stopped beside your ship, and waited. The hatch was still
 > open. It has no colours, and does not seem to want any. When people ask whose it is, you say you are not sure, but it stays
 > where you are.
 
 ## Afterwards
 
-The lamps that were dead burn steady now, wherever you go. When you fly the Starwake, people notice.
+The beacons are lit now, wherever you go. When you fly the Starwake, people notice.
 
 A pilot beside you: "I can see your wake from here, lead." · "My grandmother used to tell me about that ship." · "Never thought
 I'd fly beside it." · "It's quieter than I expected."

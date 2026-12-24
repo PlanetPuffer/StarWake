@@ -1,5 +1,5 @@
-// The Starwake's design page (docs/superpowers/specs/2026-12-23-starwake-story-design.md, Part 4): three shapes for the
-// ship beside the Ironclad and the Wayfarer at one scale, from the game's own ship parts, paints and materials, with its
+// The Starwake's design page (docs/superpowers/specs/2026-12-23-starwake-story-design.md, Part 5): the ship
+// beside the Ironclad and the Wayfarer at one scale, from the game's own ship parts, paints and materials, with its
 // wake running. `node docs/mockups/starwake/build.mjs` bundles it into starwake.html, one file that asks for nothing.
 import * as THREE from 'three';
 import { planShip } from '../../../src/gen/shipplan.js';
@@ -7,7 +7,7 @@ import { wornPalette } from '../../../src/gen/palettes.js';
 import { createRng } from '../../../src/core/rng.js';
 import { buildShipMesh } from '../../../src/render/ships.js';
 import { previewLights } from '../../../src/render/preview.js';
-import { SHAPES, shapeGroup } from './shapes.js';
+import { SHIP, hullGroup } from './ship.js';
 
 const CRUISE = 83, BOOST = 207; // 60 and 150 times its speed, 1.38
 const WAKE = { life: 6, every: 0.05, near: [2.4, 6], width: 3.4, spread: 1.7 };
@@ -22,10 +22,10 @@ const PAINTS = {
 /** The wake's light: the side's own. */
 const WAKES = { compact: 0xcfe6ff, hegemony: 0xffc878, bloom: 0x8ff0a8, none: 0xffdca0 };
 
-function starwake(shape, side) {
-  const s = SHAPES[shape], paint = PAINTS[side], ship = shapeGroup(shape, paint);
-  const metal = { ...wornPalette(createRng(3), 'compact', false, true), body: paint.body, accent: paint.accent, dark: 0x8a93a0, glow: paint.light, engine: new THREE.Color(paint.light).multiplyScalar(0.42).getHex(), glare: 0.16 };
-  ship.add(buildShipMesh({ role: 'ironclad', design: 'starwake', radius: 6, parts: s.fittings, engines: s.engines, guns: [], pivots: [] }, metal));
+function starwake(side) {
+  const paint = PAINTS[side], ship = hullGroup(paint);
+  const metal = { ...wornPalette(createRng(3), 'compact', false, true), body: paint.body, accent: paint.accent, dark: 0x8a93a0, glow: paint.light, engine: new THREE.Color(paint.light).multiplyScalar(0.26).getHex(), glare: 0.07 };
+  ship.add(buildShipMesh({ role: 'ironclad', design: 'starwake', radius: 6, parts: SHIP.fittings, engines: SHIP.engines, guns: [], pivots: [] }, metal));
   return ship;
 }
 const other = (role, side) => buildShipMesh(planShip(createRng(4), role, null, { primary: { id: 'pulse' }, turrets: { count: 2, arc: 20, traverse: 120 } }), wornPalette(createRng(3), side, false, true));
@@ -99,7 +99,7 @@ function skyTexture(kind) {
 }
 
 // ---------- the page ----------
-const state = { shape: 'F', side: 'none', sky: 'dark', quality: 'high', view: 'beside', speed: 'cruise', run: true };
+const state = { side: 'none', sky: 'dark', quality: 'high', view: 'beside', speed: 'cruise', run: true };
 const canvas = document.querySelector('canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -119,7 +119,7 @@ let time = 0, own = null;
 
 function rebuild() {
   if (own) scene.remove(own);
-  scene.add((own = starwake(state.shape, state.side)));
+  scene.add((own = starwake(state.side)));
   wake.uniforms.tone.value.set(WAKES[state.side]);
   wake.uniforms.low.value = state.quality === 'low' ? 1 : 0;
   scene.background = skies[state.sky];
@@ -132,7 +132,7 @@ function step(dt) {
   const heading = weave * 1.1 * Math.sin(time * 0.38), pitch = weave * 0.22 * Math.sin(time * 0.27 + 1), bank = -weave * 0.75 * Math.cos(time * 0.38);
   flight.q.setFromEuler(euler.set(pitch, heading, bank, 'YXZ'));
   flight.p.addScaledVector(a.set(0, 0, -1).applyQuaternion(flight.q), (state.speed === 'boost' ? BOOST : CRUISE) * dt);
-  wake.step(flight.p, flight.q, time, SHAPES[state.shape].tip);
+  wake.step(flight.p, flight.q, time, SHIP.tip);
 }
 const wrap = (v, c) => ((((v - c + 900) % 1800) + 1800) % 1800) - 900 + c;
 function draw() {
@@ -205,8 +205,8 @@ window.addEventListener('resize', draw);
 show();
 restart();
 requestAnimationFrame(loop);
-window.starwakePage = { state, orbit, restart, show, draw, renderer, wake, scene, camera, ships, rocks, flight, sizeOf: (shape) => {
-  const g = new THREE.Box3(), ship = shapeGroup(shape, PAINTS.none);
+window.starwakePage = { state, orbit, restart, show, draw, renderer, wake, scene, camera, ships, rocks, flight, size: () => {
+  const g = new THREE.Box3(), ship = hullGroup(PAINTS.none);
   ship.updateMatrixWorld(true);
   g.setFromObject(ship);
   return g.getSize(new THREE.Vector3()).toArray();

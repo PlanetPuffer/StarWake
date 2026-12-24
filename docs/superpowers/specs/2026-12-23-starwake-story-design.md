@@ -1,7 +1,7 @@
 # The Starwake: the story, its five chapters, and the ship at the end
 
 A design for the owner to read; nothing here is built. **The story is approved** *(Owner, 2026-12-23: "I like the story. It needs to
-be well integrated within the game")*; the ship's shape is not chosen yet. Marks: *(Owner)* the owner's own words or choice, *(Proposal)* the
+be well integrated within the game")*, **and so is the ship: the heavy** *(Owner: "I like the heavy! It looks so good")*. Marks: *(Owner)* the owner's own words or choice, *(Proposal)* the
 coordinating session's, *(Ruling)* this document's.
 
 - **The story, every word of it:** `2026-12-23-starwake-story-words.md`. Read that one first; it needs nothing from here.
@@ -16,15 +16,19 @@ laws (the Compact), the shipyard worlds kept its tools (the Hegemony). They foug
 *(Owner)* Its hull never stopped repairing. **That is the Bloom.** It mends every wreck it finds and cannot tell a ship from
 its crew. Every battle leaves wrecks, so the war is what feeds it. Some pilots fly for it because it takes them for crew.
 
-*(Ruling)* One thread holds the chapters together: three rules a gardener gave the hull. **Close the wound. Keep them warm.
+*(Ruling)* One thread holds the chapters together: three rules the hull's engineer gave it. **Close the wound. Keep them warm.
 Leave nobody outside.** They are kind, and everything terrible about the Bloom is those rules, kept too well.
+
+*(Owner)* "How well does it work in terms of theme within space? Like lighting a lamp?" *(Ruling)* It did not. **The voices may be
+homely; what you see and play is plainly of space, large and technical.** So the lamps are beacons, the garden is a piece of living
+hull, the helpers are repair drones that grew, and the mountain is a great wreck.
 
 | Chapter | Rank | What you learn | Its sector | Its relic |
 |---|---|---|---|---|
-| 1. The long road | 2 | One people, one ship, a gate a year behind it | The lamplighter | The lamp |
-| 2. The gardeners | 4 | The hull was grown, and taught to mend | The garden | The graft |
+| 1. The long road | 2 | One people, one ship, a gate a year behind it | The first beacon | The beacon key |
+| 2. The living hull | 4 | The hull was grown, and taught to mend | The wound | The graft |
 | 3. The split | 6 | Both navies said the same words | Two halves | The shipwright's tag |
-| 4. The last watch | 8 | The war fed the hull, and it took us in | The last lamp | The old chart |
+| 4. The last watch | 8 | The war fed the hull, and it took us in | The last beacon | The old chart |
 | 5. Starwake | 10 | It is still looking for its crew | Starwake | The berth, and the ship |
 
 | Ending | |
@@ -32,7 +36,7 @@ Leave nobody outside.** They are kind, and everything terrible about the Bloom i
 | Compact | The ship is put to sleep, gently. Its watch is yours |
 | Hegemony | It is clamped in the great yard, and will wake for nobody but you |
 | Bloom | It is told where its crew went, and is not angry |
-| No side | You leave the door open, and it follows you |
+| No side | You leave the hatch open, and it follows you |
 
 ## Part 2. Three ways to tell it
 
@@ -46,7 +50,8 @@ Leave nobody outside.** They are kind, and everything terrible about the Bloom i
 
 ### The recordings
 
-*(Owner)* Some drifting satellites hold one. *(Ruling)* They are the lamps the ship left with its gates, which is why.
+*(Owner)* Some drifting satellites hold one. *(Ruling)* They are the small relays it left between its beacons,
+which is why.
 
 | Rule *(Ruling)* | |
 |---|---|
@@ -73,17 +78,27 @@ the mastery of all your ships added up on the same ladder, whichever is more.** 
 
 ### The five sectors
 
-After a chapter's fourth recording, its sector is offered on the route map *(Owner)*: one card with a lamp on it, never the only
+After a chapter's fourth recording, its sector is offered on the route map *(Owner)*: one card with a beacon on it, never the only
 card, on every second draw until you take it *(Ruling)*. **Failing costs nothing but the try**: it comes again. If the
 objective fails and you live, the run goes on.
 
 | | Goal, on screen | Made from | The new touch | From sector |
 |---|---|---|---|---|
-| 1 | Guard the lamplighter while it lights five lamps | The escort, with rogues who want it for scrap | A line of lit lamps stays behind you | 3 |
-| 2 | Keep the scrappers off the garden | The defend, with rogues, the Reaver last | The creatures leave you alone, and mend your hull | 4 |
+| 1 | Guard the tender until the beacon fires | The escort, one machine in place of three freighters, with rogues who want it for scrap | The great moment, below | 3 |
+| 2 | Keep the scrappers off until the wound closes | The defend, with rogues, the Reaver last. The wound is its timer | The drones leave you alone, and mend your hull | 4 |
 | 3 | Stop a courier before it jumps | The intercept, twice, two ways at once | Both navies ask for it in the same words | 5 |
 | 4 | Beat the old guard, one on one | The one on one and the bounty's ace, in a fused ship | He stops fighting when he hears her voice | 6 |
 | 5 | Reach the ship at the heart | Below | No boss | 6 |
+
+**The great moment, in 1** *(Owner's direction: make it big)*. The tender crosses the sector to a beacon 90 tall, dead beside a dead
+gate, and docks. The last attack comes while the reactor starts: lights climb the tower, ring by ring, for 30 seconds, so the tower
+itself is the progress bar. Then it fires: one column of light from edge to edge of the sector, the screen brightens for a moment,
+and the gate opens beside it, the way out. Far off a second beacon answers, then a third, thin lines on the sky. Each wakes the
+next, which is why every gate you meet afterwards has a lit one.
+
+**The wound, in 2.** The hull drifts where the station would stand, 200 across: plates that lap over one another, seams that glow,
+and a tear across it as wide as a hangar. It closes from its ends to its middle over the defend's 150 seconds, so it is the timer.
+When it shuts, light runs out along every seam.
 
 In 3, one courier is enough. The pursuers, the scrappers and the old guard are rogues or no side's, so every pilot plays the
 same sector. Today only navy pilots are given an escort, a defend or an intercept: PRs 3 to 5 open those
@@ -91,17 +106,17 @@ pieces to everyone, for these cards only. A line for "a pilot beside you" is sai
 
 **The last sector**, 6 to 8 minutes *(Proposal)*:
 
-1. **Outside** (2 to 3 minutes). A mountain of Bloom, in the Hive-ark's flesh and twice its length. Both navies are fighting
+1. **Outside** (2 to 3 minutes). The great wreck: hundreds of ships grown together, in the Hive-ark's flesh and twice its length. Both navies are fighting
    round it and each other. Your side's ships help you; with no side, both shoot at you, as they do everywhere.
 2. **The way in** (2 to 3 minutes). Three knots of old growth hold the door, as the Hive-ark's sections do. For a Bloom pilot
    they are three navy drills on the hull. The two commanders speak here, once each.
-3. **Inside** (1 minute). The way closes behind you and the guns stop. No enemies, no timer. You fly down a lit hall to the
+3. **Inside** (1 minute). The way closes behind you and the guns stop. No enemies, no timer. You fly down a lit shaft to the
    small ship at its heart and hold beside it while it speaks.
-4. **Out** (1 minute). You are flying the Starwake. The mountain opens, and for the first time the wake runs behind you. Every
-   lamp on the road lights as you pass. The gate stands at the last one; the ending's page comes where the route cards would
+4. **Out** (1 minute). You are flying the Starwake. The wreck opens, and for the first time the wake runs behind you.
+   Ahead, the beacons fire one after another down the road: they were built to follow this ship. The gate stands at the last one; the ending's page comes where the route cards would
    be; then the run goes on, in the Starwake.
 
-The ship is the finish, which is why there is no boss. The navies' capitals are heard and not drawn, so the mountain is the only
+The ship is the finish, which is why there is no boss. The navies' capitals are heard and not drawn, so the wreck is the only
 great hull the GPU carries. The last sector is offered again, now and then, once for each other side you fly for, so no ending is
 closed to you.
 
@@ -113,7 +128,7 @@ the difficulty limits do not see them.
 
 | Relic | Its rule | Why it is no stronger |
 |---|---|---|
-| The lamp | Once a run, redraw your route cards | The new cards come from the same odds. The run saves that it redrew, or the seed would deal the same cards again |
+| The beacon key | Once a run, redraw your route cards | The new cards come from the same odds. The run saves that it redrew, or the seed would deal the same cards again |
 | The graft | Once a run, move a card's twist to another card | Its danger and its pay move together. Only between plain sectors: never onto a planet, raid, battle, duel or objective, which have none today |
 | The shipwright's tag | Once a run, change ship on the route screen | Your share of damage goes with you, and the ship must be yours |
 | The old chart | Each card shows what kinds of sector lie behind it | It shows, it does not change; the seed has already fixed them. All but duels, which hang on who is left in your wing, so it leaves those out |
@@ -127,12 +142,12 @@ it; and finishing the chapter changes it for good.** None adds a word to the scr
 
 | Chapter | There from the first run | After the chapter | Made of | Where |
 |---|---|---|---|---|
-| 1 | A dead lamp beside every warp gate | It burns, in every sector | One small model, drawn with the gate; a light is a glow, not a real light | Every gate |
+| 1 | A dead beacon beside every warp gate, 90 tall, half as tall again as the gate is wide | It is lit in every sector, and fires its column as the gate opens | One model and one column of light, drawn only, as the gate is; it comes with the gate, on the side clear of rocks | Every gate |
 | 1 | | The old road, a faint line behind the front on the war map | One line in the map's drawing (`ui/frontmap.js`) | The route screen and the War tab |
-| 2 | Helpers: up to 8 small ones at work on one wreck. They scatter when you come within 150 | They stay, and turn their lights to you | One instanced draw; they move by formula, not by a pilot. Shots pass through them | Wreck fields |
-| 3 | The two oldest wrecks of the war, one of each navy, locked nose to nose | A lamp burns over them | Two of the game's own hulks, placed clear of the rocks and each in its navy's paint (hulks are all one grey today) | One sector in six in a navy's space, so in about half of all runs |
+| 2 | Repair drones: up to 8 at work on one wreck, with sparks. They scatter when you come within 150 | They stay, and turn their lights to you | One instanced draw; they move by formula, not by a pilot. Shots pass through them | Wreck fields |
+| 3 | The two oldest wrecks of the war, one of each navy, locked nose to nose | A white marker light burns over them | Two of the game's own hulks, placed clear of the rocks and each in its navy's paint (hulks are all one grey today) | One sector in six in a navy's space, so in about half of all runs |
 | 4 | A lone ship with one light, far off. It watches, answers nothing, and is gone if you come within 600 | He came in. He stands at the gate as you leave, and dips his wings | One ship that never fights and cannot be hit | One sector in eight, at most once a run |
-| 5 | A dark shape far off in the sky | One white lamp at its open door, true in all four endings; the Starwake is the ship behind the title | Painted into the sky's own picture, so it costs nothing each frame | Wherever the Bloom is, and a Bloom pilot's home ground (`alienWorld`) |
+| 5 | A dark shape far off in the sky | One white light at its way in, true in all four endings; the Starwake is the ship behind the title | Painted into the sky's own picture, so it costs nothing each frame | Wherever the Bloom is, and a Bloom pilot's home ground (`alienWorld`) |
 
 **What people say of it.** Your squad and your rivals speak of what you found: three or four lines a chapter in the radio's own
 lists, each gated by the chapter, **in place of** a line they would have said, never as well. The words are written with each
@@ -142,12 +157,12 @@ chapter's PR in the voices the radio has; the owner sees them there.
 
 | Chapter | New | Reused | Size |
 |---|---|---|---|
-| All | The recordings, the amber lamp on a satellite, the chat row, the log | Satellites, the pilot chat | medium, 900 lines |
-| 1. The long road | *Machine:* the lamplighter. *Models:* its lamps; the lamp at the gate. *Behaviour:* it stops at five places and lights each. *Map:* the road | The escort and its rogues | medium, 700 |
-| 2. The gardeners | *Place:* the garden, a broad piece of living hull. *Creature:* the helper. *Behaviour:* they mend wrecks, and in this sector your hull | The defend, the rogues, the Reaver, the Hive-ark's flesh | medium, 700 |
+| All | The recordings, the amber light on a satellite, the chat row, the log | Satellites, the pilot chat | medium, 900 lines |
+| 1. The long road | *Machine:* the beacon tender. *Model:* the beacon, dead and lit. *Behaviour:* it docks, the reactor starts, the column fires, others answer. *Map:* the road | The escort and its rogues, the gate | medium, 700 |
+| 2. The living hull | *Place:* a piece of living hull as large as a station, with a wound that closes. *Creature:* the repair drone. *Behaviour:* they mend wrecks, and in this sector your hull | The defend, the rogues, the Reaver, the Hive-ark's flesh | medium, 700 |
 | 3. The split | *Behaviour:* a second courier, the other way. *Place:* the two old wrecks | The intercept, the hulks | small, 450 |
-| 4. The last watch | *Ship:* the old guard's, half grown over. *Place:* the last lamp. *Behaviour:* he yields; he watches from far off; he sees you off | The one on one, the ace, the fused look | medium, 700 |
-| 5. Starwake | *Places:* the mountain, the way in, the hall. *Machine:* the navies' drill. *Behaviour:* the flight out. *The Starwake*, its wake and its healing hull. The four endings | The Hive-ark's flesh and sections, both navies' ships | large, 2,600 in two PRs |
+| 4. The last watch | *Ship:* the old guard's, half grown over. *Place:* the last beacon, held in living hull. *Behaviour:* he yields; he watches from far off; he sees you off | Chapter 1's beacon, the one on one, the ace, the fused look | medium, 700 |
+| 5. Starwake | *Places:* the great wreck, the way in, the shaft. *Machine:* the navies' drill. *Behaviour:* the flight out, the beacons firing ahead. *The Starwake*, its wake and its healing hull. The four endings | The Hive-ark's flesh and sections, both navies' ships | large, 2,600 in two PRs |
 
 ## Part 5. The ship
 
@@ -156,29 +171,22 @@ and shield than any other, and the best handling of all. Its signature is **the 
 heals itself, super slowly.** The radio notices it. *(Assumption, from "this ship should still be available")* Once earned it is
 yours for good, in every run, whichever side you fly for, in that side's paint, or bare for no side. It can be shot down.
 
-*(Ruling)* It is the **core**, the small ship from the heart of the mountain. Most of the healing was the mountain's; what is
+*(Ruling)* It is the **core**, the small ship from the heart of the great wreck. Most of the healing was the wreck's; what is
 left is slow.
 
 ### Its shape
 
-*(Owner)* The first three (petals, ribs, leaves) were turned down: "it needs to be more ship like, looks too organic. Balance it
-between organic and mechanical." *(Proposal)* Three new ones, a ship first and grown second, about 60 to 40.
+*(Owner)* **The heavy**: a broad swept fighter, two great engines set through its wing, two tails. The first three shapes were turned
+down as "too organic. Balance it between organic and mechanical"; this one is a ship first and grown second, about 60 to 40.
 
 - **The machine:** a clear nose, cockpit glass in a frame, plates with fine joints, engine housings with lips and nozzles, tail
-  fins, guns in housings under the wings, pods at the wingtips.
+  fins, two guns in each wing in housings that swell out of its leading edge, a pair in the chin, a pod at each wingtip.
 - **What was grown:** a smooth skin without joints that swells between the plates and runs out over the wings, fine glowing
-  fibres in it, plates that lap over one another, light along the seams.
+  fibres in it, plates that lap over one another down its back, light along the seams.
 
-| | Shape | For | Against |
-|---|---|---|---|
-| D, the lance | A warship's long hull made small: the bridge far back, short wings, three engines | The fastest looking | From behind, where you always see it, the long nose is hidden |
-| E, the heavy | A broad swept fighter, two great engines set through the wing, two tails | The most solid, the most like a real aircraft | The least unlike the other ships |
-| **F, the twin** (the pick) | Two hulls side by side, the bridge and the lit core held between them | Nothing else in the game has two noses; it reads from every side, and two hulls suit a ship two peoples fought over | The busiest |
+Nothing on it moves. Its engines glow from the heart out and stay dim at the rim, so they do not hide the ship you see from behind.
 
-Nothing on them moves. Three strangers were shown only the pictures, one after another, and what they saw changed the shapes. The
-last named aircraft and starships (an X-wing, an F-14, a P-38), and no animal, plant or bone.
-
-**From far away no hull reads.** At 800 any of them is a few pixels. The wake is what everyone knows it by, so it never draws
+**From far away no hull reads.** At 800 it is a few pixels. The wake is what everyone knows it by, so it never draws
 thinner than a few pixels.
 
 ### In numbers
@@ -192,8 +200,7 @@ The others with everything bought. The Starwake comes complete: nothing to buy, 
 | Turning | **1.62** | 1.20 | 1.49, Interceptor with its Dogfighter perk |
 | Top speed | 1.38 | 1.02 | 1.38, Interceptor |
 | Damage a shot | 1.39 | 0.88 | 1.33, Interceptor |
-| Width, height, length: F | **13.7, 3.2, 13.3** | 3.8, 1.9, 7.4 | |
-| D, and E | 9.9, 3.3, 14.8, and 15.5, 3.4, 13.3 | | |
+| Width, height, length | **15.5, 3.4, 13.3** | 3.8, 1.9, 7.4 | |
 | How long it lasts in sector 12, the Wayfarer 1 | **2.3** | 1.04 | 1.81, Gunship |
 
 The last line is the balance tool's (`tests/tools/sideships.mjs`), with these numbers put on another ship. It counts hull,
@@ -201,9 +208,10 @@ shield and guns. It does not count handling (it says the same with or without th
 So: a bit overpowered on paper, more so in good hands. Its side changes it as it changes every ship: a little less hull and more
 shield for the Compact, more hull for the Hegemony, flesh for the Bloom.
 
-**What its size asks for** *(Ruling)*. **Being hit:** by today's rule its hit sphere would reach about 6.5, three times the
-Ironclad's area, and all that hull would be spent on being big. It is 4.5, for shots and for rocks: the hulls and the inner
-halves of the wings. **The camera** sits a fifth further back and higher, for this ship only, as in the mockup.
+**What its size asks for** *(Ruling)*. **Being hit:** by today's rule its hit sphere would reach 8.7, nearly six
+times the Ironclad's area, and all that hull would be spent on being big. It is 4.5, for shots and for rocks. That takes in three
+quarters of the ship as seen from behind or beside, and half as seen from above: the body, the engines and the inner guns. Shots
+pass the outer wings and the point of the nose. **The camera** sits a fifth further back and higher, for this ship only, as in the mockup.
 **Bays, gates, streets, wrecks:** a bay's mouth is 40 by 36, a gate 60 across, a street 40, wrecks 30 apart. All take it.
 
 ### The healing hull
@@ -241,7 +249,7 @@ Two bands of light, one from each wingtip, that stay in the sky for **six second
 | A sector's length | The wake changes nothing. The ship's guns will shorten sectors somewhat; not measured |
 
 *(Ruling)* A Bloom ability is already called **Wake** (it wakes a dead ship). On screen it becomes **Raise**; its id and your
-save stay as they are *(question 4)*.
+save stay as they are *(question 3)*.
 
 **Its sound** *(Owner)*: one steady low chord under the engine that opens as you speed up. The sound design (`sound-design`) owns it.
 
@@ -270,9 +278,9 @@ tool above. No limit moves for any other ship, and enemies do not get tougher to
 
 | In the game today | The clash | The fix |
 |---|---|---|
-| Satellites are dead debris | Why would they hold a voice? | They are the lamps left with the gates. Their Encounters text gains a line once you have heard one |
+| Satellites are dead debris | Why would they hold a voice? | They are the relays the ship left between its beacons. Their Encounters text gains a line once you have heard one |
 | A gate opens when a sector is cleared | The ship left them open | A gate stays shut while there is fighting near it: one line in Encounters |
-| The Bloom's creatures are animals | They were a hull | They are its helpers, untrimmed for a long time (chapter 2) |
+| The Bloom's creatures are animals | They were a hull | They are its repair drones, grown wild for a very long time (chapter 2) |
 | "The Bloom does not speak" | The ship does | It only has its crew's words (chapter 5). This explains the echo of a fused squadmate, which stays as it is |
 | The Hive-ark is an old human capital in the Bloom's flesh | Is it the Starwake? | No, one of the many it took in. Its text stands |
 | The Maelstrom, broken arcs round a black hole | Nobody says who made it | A gate engine still running: a line in Encounters once chapter 1 is done |
@@ -292,14 +300,14 @@ optional, so old saves load. All of it is a minor version.
 
 | PR | What | Tier, rough size | Main files | Tests |
 |---|---|---|---|---|
-| 1 | The recordings, the amber lamp, the chat row, the log, what opens a chapter | medium, 900 lines | new `sim/voyage.js`, `sim/voyagewords.js`, `ui/log.js`; `world.js`, `run.js`, `progress.js`, `render/satellites.js`, `ui/messages.js`, `ui/dock.js` | order; none lost; two a run; dying keeps it; old saves, merge, reset; no other draw shifts |
+| 1 | The recordings, the amber light, the chat row, the log, what opens a chapter | medium, 900 lines | new `sim/voyage.js`, `sim/voyagewords.js`, `ui/log.js`; `world.js`, `run.js`, `progress.js`, `render/satellites.js`, `ui/messages.js`, `ui/dock.js` | order; none lost; two a run; dying keeps it; old saves, merge, reset; no other draw shifts |
 | 2 | Rank 10's words | small, 150 | `ranks.js`, `voices/facts.js`, `voices/onair.js`, `voices/rivals.js` | the fact, the lines, how rare; `tests/ranks.test.js` says today that "the rivals wait" |
-| 3 | Chapter 1: its sector, the lamps at the gates, the road on the map, its lines; the cards and the relic row, its relic | medium, 900 | `run.js`, `escort.js`, `world.js`, `render/gate.js`, `render/view.js`, `ui/frontmapmodel.js`, `ui/frontmap.js`, `ui/route.js`, `ui/loadout.js`, `voices/lines.js` | the card's odds; won about as often as an escort, for every side |
-| 4 | Chapter 2: the garden, the helpers in wreck fields, its lines and relic | medium, 750 | `defend.js`, `world.js`, `run.js`, `ui/routemodel.js`, `voices/lines.js`, new `render/helpers.js` | won about as often as a defend, for every side; helpers are never a target |
+| 3 | Chapter 1: its sector, the beacons at the gates, the road on the map, its lines; the cards and the relic row, its relic | medium, 900 | `run.js`, `escort.js`, `world.js`, new `gen/beacon.js`, `render/gate.js`, `render/view.js`, `ui/frontmapmodel.js`, `ui/frontmap.js`, `ui/route.js`, `ui/loadout.js`, `voices/lines.js` | the card's odds; won about as often as an escort, for every side |
+| 4 | Chapter 2: the living hull and its wound, the drones in wreck fields, its lines and relic | medium, 750 | `defend.js`, `world.js`, `run.js`, `ui/routemodel.js`, `voices/lines.js`, new `render/drones.js` | won about as often as a defend, for every side; drones are never a target |
 | 5 | Chapter 3: the two couriers, the two oldest wrecks, its lines and relic | small, 500 | `intercept.js`, `gen/hulks.js`, `render/wrecks.js`, `world.js`, `run.js`, `ui/routemodel.js`, `voices/lines.js` | one courier is enough; both can be stopped |
-| 6 | Chapter 4: the old guard, the last lamp, the lone ship, its lines and relic | medium, 750 | `parley.js`, `world.js`, `run.js`, `gen/shipplan.js`, `ui/routemodel.js`, `voices/lines.js`, `voices/rivals.js` | he yields and does not die; the lone ship is never a target, nor in the way |
+| 6 | Chapter 4: the old guard, the last beacon, the lone ship, its lines and relic | medium, 750 | `parley.js`, `world.js`, `run.js`, `gen/shipplan.js`, `ui/routemodel.js`, `voices/lines.js`, `voices/rivals.js` | he yields and does not die; the lone ship is never a target, nor in the way |
 | 7 | The ship, the healing hull, the wake, its own best | large, 1,200 | `progress.js`, `damage.js`, new `sim/trail.js`, `gen/starwake.js`, `render/trail.js`, `render/camera.js`, `world.js`, `run.js` | the exempt band; no other pilot flies one; missiles; mending; the 8 s wait; `gpuframe` on High and Low |
-| 8 | Chapter 5: the last sector, the four endings, the berth, the shape in the sky, the title, its lines | large, 1,400 | new `sim/voyageend.js`, new `render/mountain.js`; `render/backdrop.js`, `render/view.js`, `world.js`, `run.js`, `progress.js`, `voices/lines.js`, `main.js` | every side reaches its end; 6 to 8 minutes; the run goes on in the Starwake |
+| 8 | Chapter 5: the last sector, the four endings, the berth, the shape in the sky, the title, its lines | large, 1,400 | new `sim/voyageend.js`, new `render/greatwreck.js`; `render/backdrop.js`, `render/view.js`, `world.js`, `run.js`, `progress.js`, `voices/lines.js`, `main.js` | every side reaches its end; 6 to 8 minutes; the run goes on in the Starwake |
 | 9 | The radio's words for the ship | small, 200 | `voices/lines.js`, `voices/rivals.js`, `voices/onair.js`, `world.js` | one a sector, two a run |
 
 PRs 3 to 6 and 8 each run `npm run gpuframe` for what they add to ordinary sectors, and check that no other draw of the seed
@@ -311,7 +319,7 @@ handling and its wake can be judged first. What PR 7 must not miss:
 - **It is not one more entry in the ship list.** It has no side, no price, no perks, no mastery and no tracks. A flag marks it, and
   `SHARED_SHIPS` (what wingmen, squad mates and rivals draw from), the shop, mastery, `resetProgress` and `mergeProgress` read it.
   The tests that walk every ship (`SHIP_IDS`) need the same rule.
-- **Its hull is smoother than the game's ship kit can draw** (boxes, cylinders and spheres). The mockup's kit (`shapes.js`: hulls
+- **Its hull is smoother than the game's ship kit can draw** (boxes, cylinders and spheres). The mockup's kit (`ship.js`: hulls
   drawn through stations, thick wings, lapped plates) is where to start; it stays the Starwake's own.
 - **The healing hull needs a timer of its own.** Today's one is the shield's, and it stops once the shield is full.
 - **Its sound** ships with the sound design's work. PR 7 only gives it the ship's speed and does not wait for it.
@@ -319,10 +327,9 @@ handling and its wake can be judged first. What PR 7 must not miss:
 
 ## Part 8. For the owner
 
-1. Which shape: D, E or F? *Pick: F, the twin.*
-2. Is 2.3 "a bit over powered", where the strongest ship today is 1.8? *Pick: yes; raise it after flying it if it does not feel so.*
-3. Should its runs move the war's front in full? *Pick: yes, with a ceiling if it can end a war in under five runs.*
-4. May the Bloom's ability "Wake" be called "Raise" on screen, so that "the wake" means the ship's? *Pick: yes.*
-5. Should the last chapter wait for rank 10, about 32 runs for a new pilot? *Pick: yes, as you said.*
+1. Is 2.3 "a bit over powered", where the strongest ship today is 1.8? *Pick: yes; raise it after flying it if it does not feel so.*
+2. Should its runs move the war's front in full? *Pick: yes, with a ceiling if it can end a war in under five runs.*
+3. May the Bloom's ability "Wake" be called "Raise" on screen, so that "the wake" means the ship's? *Pick: yes.*
+4. Should the last chapter wait for rank 10, about 32 runs for a new pilot? *Pick: yes, as you said.*
 
-Answered: the story and its words *(Owner: "I like the story")*.
+Answered: the story *(Owner: "I like the story")*, its theme (beacons, not lamps), and the ship's shape (the heavy).
