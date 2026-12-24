@@ -37,6 +37,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
     return programs.filter(Boolean);
   };
 
+  let asked = false, sent = null; // whether anything was compiled since the last fence, and that fence (see compiled)
   let sized = false; // set once a resize has applied a real window size
   let renders = 0;
   let gpuTimer = null; // only while the frame probe is on
@@ -68,9 +69,27 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       renderer.setRenderTarget(frames[gfx.quality].target);
       renderer.compile(part, camera, scene);
       renderer.setRenderTarget(target);
+      asked = true;
     },
-    /** Whether the GPU has every program asked for so far; one not ready yet would hold up the frame that draws with it. */
-    compiled: () => renderer.info.programs.every((p) => p.isReady()),
+    /**
+     * Whether the GPU has every program asked for so far; one not ready yet would hold up the frame that draws with it.
+     * Ask once a frame. The programs themselves are not asked until the GPU has taken in all that was sent it: before
+     * then the question waits for the answer.
+     */
+    compiled() {
+      const gl = renderer.getContext();
+      if (asked) {
+        gl.deleteSync(sent);
+        sent = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        asked = false;
+        return false;
+      }
+      if (sent && gl.getSyncParameter(sent, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+      gl.deleteSync(sent);
+      sent = null;
+      return renderer.info.programs.every((p) => p.isReady());
+    },
     /** Whether every program `part` draws with, compiled, has been drawn with before (by `warm`). */
     tried: (part) => programsOf(part).every((p) => tried.has(p)),
     /**

@@ -42,8 +42,8 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   const backdrop = createBackdrop(sim.plan.nebula, sim.seed);
   root.add(backdrop.object);
   yield;
-  const { fog } = sim.plan;
-  scene.fog = fog ? new THREE.FogExp2(fog.color, fog.density) : null;
+  const { color, density } = sim.plan.fog ?? { color: 0, density: 0 };
+  scene.fog = new THREE.FogExp2(color, density); // one in every sector, of no density where it is clear: with and without are different programs, all compiled again between the two
   const clouds = createClouds(sim.plan.clouds, sim.plan.nebula.colors);
   root.add(clouds.object);
   yield;

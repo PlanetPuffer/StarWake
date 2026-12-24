@@ -1,7 +1,6 @@
 // A view made ready behind another's picture: what its sector draws with compiled and handed to the GPU a little at a
-// time, so that nothing is left to hold up the first frame it is seen in (see jump.js). A program's first draw is the one
-// thing that cannot be split (the GPU's own compiler may take 70 ms over a heavy one): those come last, for when
-// nothing on screen moves.
+// time, so that nothing is left to hold up the first frame it is seen in (see jump.js). A program's first draw cannot be
+// split (the GPU's own compiler may take 70 ms over a heavy one): those come last, for when nothing on screen moves.
 
 /** What a step yields when there is nothing more to do in this frame. */
 export const WAIT = 'wait';
@@ -23,13 +22,13 @@ export function partsOf(scene) {
 
 /**
  * `view`, just built (see buildView), made ready in steps: a generator to run between another view's frames, that yields
- * WAIT while the GPU is still at work on its programs, and before the first draws of any it has never drawn with.
- * `next(true)` waits no more.
+ * WAIT while the GPU is still at work on its programs, and before what has to come last: the first draws of any it has
+ * never drawn with. `next(true)` waits no more.
  */
 export function* warmUp(gfx, view) {
   yield* view.settle();
   const { scene } = view, parts = partsOf(scene);
-  for (const part of [...parts, gfx.camera]) { // and what rides the camera, which joins this scene as it is seen
+  for (const part of parts) {
     gfx.compile(scene, part);
     yield;
   }
@@ -45,7 +44,7 @@ export function* warmUp(gfx, view) {
     draw(known.slice(i, i + AT_ONCE));
     yield;
   }
-  if (untried.length === 0) return;
   while (!(yield WAIT));
-  draw(untried);
+  gfx.compile(scene, gfx.camera); // what rides it joins this scene as it is seen: until now the other view drew with it, and would have waited for a new program of its
+  if (untried.length) draw(untried);
 }

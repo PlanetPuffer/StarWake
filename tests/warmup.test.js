@@ -63,7 +63,10 @@ test('it draws once the programs are ready, each part once with the rest out of 
   assert.equal(steps.next().value, WAIT);
   assert.equal(gfx.draws.length, 0, 'drawn with programs that are not ready: the frame would wait for them');
   gfx.ready = true;
-  while (!steps.next().done);
+  for (let k = 0; k < 20; k++) assert.equal(steps.next().done, false);
+  assert.ok(!gfx.asked.some(([, part]) => part === gfx.camera), 'what rides the camera is still being drawn by the view on screen, and would wait for its new program');
+  assert.equal(steps.next(true).done, true);
+  assert.equal(gfx.asked.at(-1)[1], gfx.camera);
   assert.ok(gfx.draws.length > 1, 'all in one draw');
   assert.deepEqual(gfx.draws.flatMap((d) => d.parts), shown);
   for (const { parts, seen } of gfx.draws) assert.deepEqual(new Set(seen), new Set(parts));
@@ -90,11 +93,12 @@ test('a sector is made in steps while the last one is on screen, which it leaves
   let step, n = 0;
   while (!(step = steps.next()).done) {
     n++;
-    assert.deepEqual([gfx.scene, gfx.camera.parent, gfx.camera.children.length, scene.fog], [scene, scene, riders, null], `step ${n} shows`);
+    assert.deepEqual([gfx.scene, gfx.camera.parent, gfx.camera.children.length, scene.fog.density], [scene, scene, riders, 0], `step ${n} shows`);
   }
   assert.ok(n > 8, `only ${n} steps`);
   const next = step.value;
-  assert.ok(next.scene.fog, 'the nebula has no fog');
+  assert.ok(next.scene.fog.density > 0, 'the nebula has no fog');
+  assert.equal(next.scene.fog.isFogExp2, scene.fog.isFogExp2, 'another kind of fog: every program is compiled again, the tunnel still on screen waiting for its own');
   next.enter();
   assert.deepEqual([gfx.scene, gfx.camera.parent], [next.scene, next.scene]);
   first.dispose();

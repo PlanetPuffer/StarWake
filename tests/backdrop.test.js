@@ -25,6 +25,9 @@ test("the sky fogs with the scene's own fog colour, after the output transform l
   const tone = fs.indexOf('#include <tonemapping_fragment>', main), space = fs.indexOf('#include <colorspace_fragment>', main);
   assert.ok(tone > 0 && space > tone, 'the sky skips the tone mapping and colour space the others get');
   assert.ok(fs.indexOf('fogColor', main) > space, 'the fog is mixed before the output transform, unlike built-in fog');
+  // Every sector has a fog, of no density where it is clear (see view.js): the sky there must be as with none.
+  assert.match(fs, /fogged = fogDensity > 0\.0 \? SKY_FOG : 0\.0;/);
+  assert.equal(fs.slice(main).match(/SKY_FOG/g).length, 1, 'mixed without a look at the density');
 });
 
 /** A renderer that only writes down what is drawn into what, as a cube camera asks it to. */

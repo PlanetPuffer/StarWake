@@ -8,6 +8,7 @@
 //   --size WxH --ratio N the window (default 1728x1000 at 2)   --late N   list frames over this many ms (default 25)
 //   --launch             the launch from the dock instead, once a page, --jumps times
 //   --card raid          only jumps by a card whose words hold this (raid, battle, nebula, planet…): the sector flown from goes up until one comes
+//   --ground             from a planet's ground, a biome further each jump, instead of from space
 //
 // A frame's length is the gap between two animation frames as the browser gave them. Headless Chrome runs at 60 a second,
 // so a frame on time reads 16.7 and one that missed reads 33 or more; `busy` is what the page's own code took of it. One
@@ -18,7 +19,7 @@ import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { builtPage, openGame, openPage, toDock } from './gamepage.mjs';
 
 function options(argv) {
-  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, card: '' };
+  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, card: '', ground: false };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--jumps') o.jumps = Number(value());
@@ -29,6 +30,7 @@ function options(argv) {
     else if (flag === '--ratio') o.ratio = Number(value());
     else if (flag === '--late') o.late = Number(value());
     else if (flag === '--launch') o.launch = true;
+    else if (flag === '--ground') o.ground = true;
     else if (flag === '--card') o.card = value().toLowerCase();
     else throw new Error(`unknown option ${flag}`);
   }
@@ -81,7 +83,7 @@ try {
     let from = o.from;
     for (let j = 0; j < o.jumps; j++) {
       // The sector flown from is a fresh one, so what has been compiled is what a run's own jumps would have left.
-      const n = await tab.evaluate(([n, card]) => {
+      const n = await tab.evaluate(([n, card, biomes]) => {
         const sw = starwake;
         for (const last = n + 60; n < last; n++) {
           sw.jumpToSector(n, { planet: false, battle: null, capital: null });
@@ -91,10 +93,14 @@ try {
           sw.jumpToSector(n, { planet: false, battle: null, capital: null }); // back, to go in at the gate again
           if (found) break;
         }
+        if (biomes) {
+          sw.jumpToSector(n, { planet: true, spaceWaves: 0, boss: null });
+          for (let i = 0; i < biomes; i++) for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyL' })); // each press: down, on the next biome
+        }
         sw.sim.invincible = true;
         sw.loop.setPaused(false);
         return sw.run.sector;
-      }, [from, o.card]);
+      }, [from, o.card, o.ground ? j + 1 : 0]);
       from = n + 1;
       await tab.waitForTimeout(1500);
       await taken(tab);

@@ -52,5 +52,12 @@ As planned. What was ruled on the way:
   hundredth of the depth range, the whole tunnel just behind it.
 - **A bake's shader is kept for good**, one of each. It was thrown away after every bake and compiled again, in one
   frame, at every sector.
+- **Every space sector has a fog**, of no density where it is clear. With one and without are different programs in
+  three, even for a material that takes no fog, so a jump into or out of a nebula compiled some seventy, and the tunnel
+  on screen waited for its own new one (30 to 60 ms). The sky looks at the density. The pictures are the same to the pixel.
+- **What rides the camera is compiled last**, under the whole light: both views draw with it, and coming off a planet,
+  whose fog is of another kind, it would be changed under the tunnel still drawn with it.
+- **Whether a program is ready is asked only after a fence** says the GPU has taken in what it was sent; asked sooner, the
+  question itself waited (30 to 90 ms).
 - **Measured**: see the PR. Headless Chrome on a busy machine now and then stops for 200 ms with the page idle, in either
   build, in the tunnel and in flight as well; those are not the jump's.
