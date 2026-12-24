@@ -4,11 +4,10 @@
 // by the view with throttle and boost; a cloaked ship shows a faint shimmer.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { glowTexture, hullTexture } from './textures.js';
 import { FLAME, FLAME_WIDTH, flameBase, flameStretch, glowBright, glowSize, nozzleBright } from './flames.js';
 import { addFill, FILL_FACING, FILL_SKYWARD } from './fill.js';
-import { ROCK_LOOKS, rockGeometry } from './asteroids.js';
+import { ROCK_LOOKS } from './asteroids.js';
 import { BROOD_CREATURES, CREATURES, creatureGeometry, creatureMaterial, gaitOf } from './creature.js';
 import { DRONE_GLOW, DRONE_PALETTE } from '../gen/droneplan.js';
 import { ALLY_COLOR, BAR_PAINT, RIMMED_FINISHES } from '../gen/palettes.js';
@@ -18,15 +17,19 @@ import { ACID } from './effects.js';
 import { phaseOf } from '../sim/boss.js';
 import { litCount } from '../sim/charge.js';
 import { restOf } from '../sim/pivots.js';
+import { isKitPlan } from './kitbuild.js';
+import { buildPlayerShip } from './playership.js';
+import { partGeometries } from './partgeometry.js';
+import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE } from './tells.js';
 
-const GLOW_BOOST = 2.4;  // HDR multiplier so glow parts catch the bloom
+export { partGeometries, FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE };
+
 const HEAT_COLOR = new THREE.Color(0xff3a1a); // the overdrive fins' glow while it runs
 /** The Bloom's veins (a skimmer's): a soft aqua glow of their own, whatever the ship's type colour. */
 export const VEIN_COLOR = 0x40ffd8;
 const VEIN_GLOW = 1.2;
 /** The Bloom's flesh grown over a fusion's hull (see gen/fusion.js): a creature's violet, whatever its host's paint. */
 export const FLESH_COLOR = 0x4a2a5e;
-const PANEL_SCALE = 0.42; // texture repeats per ship unit
 const SURFACE = {        // per finish: the painted materials' roughness, metalness and bump depth
   worn: { roughness: 0.72, metalness: 0.22, bumpScale: 0.035 },
   clean: { roughness: 0.5, metalness: 0.55, bumpScale: 0.045 },
@@ -35,15 +38,6 @@ const FLESH = { roughness: 0.42, metalness: 0, emissiveIntensity: 0.45 }; // a c
 const HARD_GLOW = new THREE.Color(1.5, 0.62, 0.16); // a boss's seams as its hull hardens: hot metal…
 const SEAL_GLOW = new THREE.Color(1.3, 1.7, 2.1);   // …and white-hot while it is sealed
 export const RIM_STRENGTH = 0.35; // an enemy's rim at the hull's very edge, as a share of its type colour
-// An elite's or ace's tell: white wingtip strobes (an elite wingman's in the ally colour), and its rim pulsing brighter
-// (or flickering, a nova about to burst).
-export const STROBE_EVERY = 1;     // each strobe flashes once this often (s), the right half a beat after the left…
-export const STROBE_ON = 0.08;     // …for this long
-const STROBE_SIZE = 0.45;          // a strobe's glow, as a share of the ship's radius
-const RIM_PULSE = 0.8;             // the rim pulses up to this much over its own…
-const RIM_RATE = 0.6;              // …this many times a second
-const FLICKER_RATE = 7;            // a flickering rim drops out this many times a second…
-const FLICKER_LOW = 0.2;           // …to this share of its own
 // A surface's required ground target's beacon: a soft glow on its top in the HUD's enemy colour (--danger), pulsing
 // slowly, so it stands out from scenery, props and its optional guards at a distance (the ground sites design, §1).
 // The radar (the guard that calls reinforcements) wears one in the HUD's ground-marker amber (--hull): worth taking,
@@ -311,139 +305,7 @@ export function flameGeometry() {
   return g;
 }
 
-const TUBE_SEGMENTS = 10, TUBE_SIDES = 6;
-
-/** A tube part along its path, `girth` across at its start and `tip` of that at its end. */
-function tubeGeometry({ path, girth, tip }) {
-  const curve = new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p)));
-  const g = new THREE.TubeGeometry(curve, TUBE_SEGMENTS, girth / 2, TUBE_SIDES, false);
-  const at = g.attributes.position, centre = new THREE.Vector3(), v = new THREE.Vector3();
-  for (let i = 0; i <= TUBE_SEGMENTS; i++) { // three lays it ring by ring along the curve
-    curve.getPointAt(i / TUBE_SEGMENTS, centre);
-    const share = 1 - (1 - tip) * (i / TUBE_SEGMENTS);
-    for (let k = i * (TUBE_SIDES + 1); k < (i + 1) * (TUBE_SIDES + 1); k++) {
-      v.fromBufferAttribute(at, k).sub(centre).multiplyScalar(share).add(centre);
-      at.setXYZ(k, v.x, v.y, v.z);
-    }
-  }
-  return g;
-}
-
-/** A part's geometry at its size, centred on its own origin, before rotation and placement. */
-function shapeGeometry(part) {
-  const [w, h, d] = part.size;
-  switch (part.shape) {
-    case 'box': return new THREE.BoxGeometry(w, h, d);
-    case 'chamfer': return new RoundedBoxGeometry(w, h, d, 1, Math.min(0.12, Math.min(w, h, d) * 0.2));
-    case 'cone': return new THREE.ConeGeometry(0.5, 1, part.sides ?? 14).rotateX(-Math.PI / 2).scale(w, h, d);
-    case 'cylinder': return new THREE.CylinderGeometry(0.5, 0.5, 1, part.sides ?? 14).rotateX(Math.PI / 2).scale(w, h, d);
-    case 'sphere': return new THREE.SphereGeometry(0.5, 18, 12).scale(w, h, d);
-    case 'ring': {
-      const tube = d / 2, big = w > 1.5; // gun and engine bands are small on screen: fewer segments
-      return new THREE.TorusGeometry(Math.max(tube, w / 2 - tube), tube, big ? 8 : 6, big ? 24 : 16).scale(1, h / w, 1);
-    }
-    case 'disc': return new THREE.CircleGeometry(0.5, 20).scale(w, h, 1);
-    case 'rock': return rockGeometry(part.seed).scale(w / 2, h / 2, d / 2);
-    case 'tube': return tubeGeometry(part);
-    case 'shell': return new THREE.SphereGeometry(0.5, 22, 6, ...part.cut).rotateX(Math.PI / 2).scale(w, h, d); // its pole along Z
-    case 'plate': {
-      const shape = new THREE.Shape(part.outline.map(([x, z]) => new THREE.Vector2(x, -z)));
-      const bevel = Math.min(0.03, h * 0.3);
-      const g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.001, h - bevel * 2), bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1 });
-      return g.rotateX(-Math.PI / 2).translate(0, -h / 2 + bevel, 0);
-    }
-    default: throw new Error(`unknown ship shape ${part.shape}`);
-  }
-}
-
-/**
- * Narrow `g` toward -Z: x and y scale from 1 at the back (+d/2) to `taper` at the nose (-d/2). Normals go
- * through the inverse transpose of the taper's Jacobian, so a smooth surface stays smooth (recomputing them
- * would crease every edge where faces meet).
- */
-function taperGeometry(g, d, [fx, fy]) {
-  const p = g.attributes.position, n = g.attributes.normal;
-  const dsx = (1 - fx) / d, dsy = (1 - fy) / d; // how fast each scale grows along z
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), t = (p.getZ(i) + d / 2) / d;
-    const inside = t > 0 && t < 1;
-    const sx = fx + (1 - fx) * Math.min(1, Math.max(0, t)), sy = fy + (1 - fy) * Math.min(1, Math.max(0, t));
-    p.setX(i, x * sx);
-    p.setY(i, y * sy);
-    const nx = n.getX(i) / sx, ny = n.getY(i) / sy;
-    const nz = n.getZ(i) - (inside ? x * dsx * nx + y * dsy * ny : 0);
-    const len = Math.hypot(nx, ny, nz);
-    n.setXYZ(i, nx / len, ny / len, nz / len);
-  }
-}
-
-/** Reflect a non-indexed geometry across x = 0, rewinding its triangles so they still face outward. */
-function reflectX(g) {
-  g.scale(-1, 1, 1);
-  for (const name of ['position', 'normal']) {
-    const a = g.attributes[name].array;
-    for (let t = 0; t < a.length; t += 9) for (let k = 0; k < 3; k++) {
-      const tmp = a[t + 3 + k];
-      a[t + 3 + k] = a[t + 6 + k];
-      a[t + 6 + k] = tmp;
-    }
-  }
-  return g;
-}
-
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
-
-/**
- * Box-projected UVs from ship-space positions, so panels keep one size on every part. Each triangle is
- * projected from the side its face looks toward, all three corners alike, so no triangle smears.
- */
-function boxUV(g) {
-  const p = g.attributes.position;
-  const uv = new Float32Array(p.count * 2);
-  for (let t = 0; t < p.count; t += 3) {
-    _a.fromBufferAttribute(p, t);
-    _b.fromBufferAttribute(p, t + 1).sub(_a);
-    _c.fromBufferAttribute(p, t + 2).sub(_a);
-    _b.cross(_c);
-    const ax = Math.abs(_b.x), ay = Math.abs(_b.y), az = Math.abs(_b.z);
-    const [ui, vi] = ax >= ay && ax >= az ? ['getZ', 'getY'] : ay >= az ? ['getX', 'getZ'] : ['getX', 'getY'];
-    for (let i = t; i < t + 3; i++) {
-      uv[i * 2] = p[ui](i) * PANEL_SCALE;
-      uv[i * 2 + 1] = p[vi](i) * PANEL_SCALE;
-    }
-  }
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-}
-
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
 const _yaw = new THREE.Quaternion();
-const _e = new THREE.Euler();
-const _p = new THREE.Vector3();
-const _one = new THREE.Vector3(1, 1, 1);
-
-/**
- * One part placed in ship space: non-indexed, with position, normal and uv (flat normals for a part with `sides`); and its
- * mirror image if it has one.
- */
-export function partGeometries(part) {
-  const out = [];
-  for (const mirrored of part.mirror ? [false, true] : [false]) {
-    let g = shapeGeometry(part);
-    if (part.taper) taperGeometry(g, part.size[2], part.taper);
-    if (g.index !== null) g = g.toNonIndexed();
-    if (part.sides) g.computeVertexNormals(); // non-indexed: each face its own normal, so its facets read flat
-    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
-    if (mirrored) reflectX(g);
-    const [rx, ry, rz] = part.rot;
-    _q.setFromEuler(_e.set(rx, mirrored ? -ry : ry, mirrored ? -rz : rz));
-    _p.set(mirrored ? -part.pos[0] : part.pos[0], part.pos[1], part.pos[2]);
-    g.applyMatrix4(_m.compose(_p, _q, _one));
-    boxUV(g);
-    out.push(g);
-  }
-  return out;
-}
 
 /** The group a part is drawn in, as shipGeometries keys it: null for the hull's own. */
 const groupOf = (part) => {
@@ -542,11 +404,13 @@ const CREATURE_VEIN = 0.95; // …and its veins, of their colour
 const animal = (plan, own) => (own ? BROOD_CREATURES : CREATURES).includes(plan.role) && !plan.parts.some((p) => p.material === 'flesh');
 
 /**
- * A ship's mesh; an `elite` (or ace) also carries its wingtip strobes in `strobe` (see strobeColor), driven by
+ * A ship's mesh (a ship drawn from the kit comes from playership.js, with the same handle; `far`: it may be small on
+ * screen); an `elite` (or ace) also carries its wingtip strobes in `strobe` (see strobeColor), driven by
  * `userData.setElite`, and a `beacon` colour (see beaconColor) its beacon over its top, driven by
  * `userData.setBeacon`. A `ground` target is lit to be seen on a surface (see `lightGround`).
  */
-export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false } = {}) {
+export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false, far = false } = {}) {
+  if (isKitPlan(plan)) return buildPlayerShip(plan, palette, { elite, strobe, far }); // the Wayfarer and the Ironclad
   const group = new THREE.Group();
   const materials = ground || plan.lifted ? lightGround(materialsFor(palette), palette.finish) : materialsFor(palette);
   const lamps = GLOW_BOOST * (palette.lamps ?? 1);

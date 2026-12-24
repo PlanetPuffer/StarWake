@@ -9,7 +9,7 @@ import { MAW_Z, MOUTH_Y } from '../gen/hivehull.js';
 import { planHivePart } from '../gen/hiveparts.js';
 import { createRng } from '../core/rng.js';
 import { SEAT, createMount } from '../sim/boss.js';
-import { partGeometries } from './ships.js';
+import { partGeometries } from './partgeometry.js';
 import { SKIN_PARS } from './flesh.js';
 import { grid, mix, painted, shade } from './hivekit.js';
 import { PAINT } from './hivefittings.js';
