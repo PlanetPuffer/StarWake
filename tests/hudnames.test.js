@@ -5,9 +5,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  FOE_ROSTER_MAX, KIT_ABBR, LABEL_FAR, LABEL_FAR_ALPHA, LABEL_NEAR, MODULE_ICONS, aceName, declutter, foeCap, foeRows, kitChips,
+  FOE_ROSTER_MAX, KIT_ABBR, LABEL_FAR, LABEL_FAR_ALPHA, LABEL_NEAR, aceName, declutter, foeCap, foeRows, kitChips,
   kitLine, labelAlpha, labelBox, rosterCard, rosterLayout, rosterRows, targetLine, wingLabel,
 } from '../src/ui/hud.js';
+import { MODULE_ICONS } from '../src/ui/deckmodel.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { ALLY_KIT, KITS, KIT_MODULES, ACE_SHIELDS } from '../src/sim/kits.js';
 import { SIDE_MARKS } from '../src/ui/sidemarks.js';
@@ -189,11 +190,10 @@ test('a whole rival flight has its cards, past aces and elites out before it, an
 
 test("the CSS: names outlined against bright backgrounds; the right roster under the score, the game's message over it", () => {
   const css = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8');
-  for (const sel of ['.hud-svg .wing-mark text', '.hud-svg .ace-mark text', '.hud-svg .pilot-mark text', '.hud-svg .target-line']) {
-    const rule = css.match(new RegExp(`^${sel.replace(/\./g, '\\.')} \\{([^}]*)\\}`, 'm'))?.[1] ?? '';
-    assert.match(rule, /paint-order: stroke/, `${sel} outlined`);
-    assert.match(rule, /font: 700 1[12]px/, `${sel} bold and larger`);
-  }
+  const words = css.match(/^\.hud-svg text \{([^}]*)\}/m)?.[1] ?? '';
+  assert.match(words, /paint-order: stroke/, 'every word over the scene outlined');
+  assert.match(words, /font: 700 11px/, 'and bold, at the smallest size there is');
+  for (const [rule, px] of css.matchAll(/^\.hud-svg [^{]*\{[^}]*?(\d+)px var\(--font|^\.hud-svg [^{]*\{[^}]*font-size: (\d+)px/gm).map((m) => [m[0], Number(m[1] ?? m[2])])) assert.ok(px >= 11, `${px} px: ${rule}`);
   assert.doesNotMatch(css, /wing-kit/, 'no kit line over a wingman');
   const foes = css.match(/^\.foes \{([^}]*)\}/m)?.[1] ?? '';
   assert.match(foes, /position: absolute/);

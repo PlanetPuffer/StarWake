@@ -28,6 +28,7 @@ import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCar
 import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { buyBrood, buySeed } from './sim/broodshop.js';
+import { brokenOf, fixCapital, homeAfter } from './sim/capitalstate.js';
 import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
@@ -350,6 +351,7 @@ function route(ev, cleared = false) {
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
     case 'boostRefill': hud.boostRefill(); break;
+    case 'closeCall': if (ev.back > 0) hud.boostRefill(); audio.closeCall({ level: 1, near: 1, side: ev.side }); break;
     case 'callout': if (ev.hail) audio.hail(ev.side); break;
     case 'shieldDown': audio.shieldDown(); break;
     case 'playerDestroyed':
@@ -529,7 +531,7 @@ function frame(dt, alpha, interval = null) {
   if (dt > 0 && mode !== 'route') fps += (1 / dt - fps) * 0.08; // the route's own pace is not the flight's
   jump.update(dt);
   const wash = passage === null ? 0 : entryLevel(passage);
-  const events = view.frame(dt, alpha, aim.quaternion, wash, jump.look);
+  const events = view.frame(dt, alpha, aim.quaternion, wash, jump.look, input.fire || input.secondary || lessMotion.matches);
   if (mode === 'route') routeScreen.update(dt);
   const cleared = events.some((e) => e.type === 'waveClear');
   for (const ev of events) route(ev, cleared);
@@ -785,8 +787,8 @@ function swapInBay(id) {
   bay.update(bayModel(run, sim, progress));
 }
 
-/** Into the dock between runs; a save with no side yet chooses one first (see sides.js). */
-function openHangar() {
+/** Into the dock between runs, on `tab`; a save with no side yet chooses one first (see sides.js). */
+function openHangar(tab = 'shop') {
   if (!progress.side) {
     setMode('sides');
     screens.showSides(progress);
@@ -794,7 +796,14 @@ function openHangar() {
   }
   setMode('hangar');
   screens.hide();
-  dock.open({ progress, loadouts, midRun: false, tab: 'shop' });
+  dock.open({ progress, loadouts, midRun: false, tab });
+}
+
+/** From the run-over screen into the dock on `tab`: the run is seen, and not shown again. */
+function leaveRunOver(tab) {
+  storage.set('lastRun', null);
+  showBackdrop();
+  openHangar(tab);
 }
 
 /** Fly for side `id` (free; the standing of the side you leave stays), saved at once, the backdrop's ship repainted. */
@@ -807,13 +816,13 @@ function takeSide(id) {
 /**
  * Launch a run, carrying what the loadout chose of what you hold (the stock settles when the run banks), with the
  * war's line as it stands from your side's view (null when your side is not at war), fixed for the run, and your
- * squadron as your rank flies it (squadron.js squadronFor) and who may be hired beside it (hiresFor), fixed for the run too.
+ * squadron as your rank flies it (squadron.js squadronFor) and who may be hired beside it (hiresFor), fixed for the run too, and your capital as it was left.
  */
 function launch() {
   dock.close();
   const { campaign } = progress.war, { perks } = shipStats(progress);
   const next = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, perks), progress.heard, pastFor(progress.war, progress.side, perks.squadSlots),
-    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks));
+    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), brokenOf(progress.capitals, progress.side));
   sightings = {};
   domeTaught = false;
   view.setWarp(); // out of the still sector behind the dock
@@ -854,7 +863,7 @@ function enterRoute() {
   view.setWarp();
   jump.enter();
   sightings = sightingsAfter(sightings, run.war.met ?? {}, sim.pilotLog ?? {}, sectorSpot(progress, run)); // met in the sector just flown
-  routeScreen.show(routeCards(run, sim.ship.perks, sim.pilotLog), run.sector + 1, warpShop(run, sim, progress), routeMapView(progress, run, sim, sightings));
+  routeScreen.show(routeCards(run, sim.ship.perks, sim.pilotLog, homeAfter(run.home, run.battle, sim)), run.sector + 1, warpShop(run, sim, progress), routeMapView(progress, run, sim, sightings));
 }
 
 /**
@@ -1013,7 +1022,7 @@ function debugBattle() {
 function debugSurface() {
   if (!sim.player.alive) return;
   const biome = sim.terrain ? nextBiome(sim.terrain.plan.biome, run.sector) : null;
-  run = foldLeg({ ...run, planet: true, snared: false }, sim, 'surface');
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, sim, 'surface');
   buildSector({ biome });
 }
 
@@ -1045,6 +1054,18 @@ function debugTwist() {
   run = restartSector(run, { twist: order[(order.indexOf(run.twist) + 1) % order.length] });
   buildSector();
   if (!run.twist) hud.debug('NO TWIST');
+}
+
+/**
+ * Debug: this sector again from its space leg, as the run entered it, as an ordinary solo sector with a dead ship adrift
+ * in it (see src/sim/deadship.js), no boss and no twist; or, from one, without it; says which. Once the ship is
+ * destroyed it does nothing (see debugRebuild).
+ */
+function debugDeadShip() {
+  if (!sim.player.alive) return;
+  run = restartSector(run, run.deadShip ? {} : { deadShip: true, boss: null, capital: null, battle: null, arena: ARENA_RADIUS, twist: null, planet: false, mix: SOLO });
+  buildSector();
+  hud.debug(run.deadShip ? 'DEAD SHIP' : 'NO DEAD SHIP');
 }
 
 /**
@@ -1187,6 +1208,7 @@ const DEBUG_COMMANDS = {
   raid: debugCapitalRaid,
   battle: debugBattle,
   objective: debugObjective,
+  deadShip: debugDeadShip,
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),
@@ -1212,7 +1234,7 @@ const bay = createBay(document.getElementById('landing-bay'), {
 const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp });
 
 const screens = createScreens(document.getElementById('screen'), {
-  onStart: openHangar,
+  onStart: () => openHangar(),
   onResume: play,
   onQuality() {
     gfx.setQuality(gfx.quality === 'high' ? 'low' : 'high');
@@ -1227,11 +1249,8 @@ const screens = createScreens(document.getElementById('screen'), {
   },
   onLoadout: openLoadout,
   onEndRun: finishRun,
-  onContinue() {
-    storage.set('lastRun', null);
-    showBackdrop();
-    openHangar();
-  },
+  onContinue: () => leaveRunOver('shop'),
+  onCapital: () => leaveRunOver('capital'),
   onChooseSide(id) {
     takeSide(id);
     openHangar();
@@ -1285,6 +1304,14 @@ const dock = createDock(document.getElementById('dock'), {
   onBuyMate(id, track) { // a squadron upgrade for a pilot of your side: between runs only, as the Shop
     if (liveRun()) return;
     const r = progress.side === 'bloom' ? buyBrood(progress, id, track) : buyMate(progress, id, track);
+    if (!r.ok) return;
+    progress = r.progress;
+    saveProgress();
+    dock.refresh(progress, loadouts);
+  },
+  onFix(part) { // a broken part of your capital, or all of them: between runs only, as the Shop
+    if (liveRun()) return;
+    const r = fixCapital(progress, part);
     if (!r.ok) return;
     progress = r.progress;
     saveProgress();

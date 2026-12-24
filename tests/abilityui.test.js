@@ -8,7 +8,7 @@ import { createAimFrame } from '../src/input/aimframe.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createModule } from '../src/sim/modules.js';
 import { createAbility } from '../src/sim/abilities.js';
-import { MODULE_ICONS, moduleLayout, moduleRows } from '../src/ui/hud.js';
+import { MODULE_ICONS, moduleTiles } from '../src/ui/deckmodel.js';
 import { abilityText } from '../src/ui/messages.js';
 import { ABILITY_IDS, ITEMS, abilitiesOf } from '../src/sim/arsenal.js';
 import { PRICES, shipStats, startingProgress } from '../src/sim/progress.js';
@@ -39,12 +39,12 @@ test('X is the side ability\'s key, no module\'s, with the brake held too', () =
 test('the HUD shows the ability after the modules, on key X, cooling down as a module does', () => {
   const a = createAbility('armoursurge', 1);
   a.cooldown = a.stats.cooldown / 2;
-  const rows = moduleRows({ modules: [createModule('cloak', 1, 0)], ability: a });
+  const rows = moduleTiles({ modules: [createModule('cloak', 1, 0)], ability: a });
   assert.deepEqual(rows.map((r) => [r.key, r.id, r.state]), [['Q', 'cloak', 'ready'], ['X', 'armoursurge', 'cooling']]);
-  assert.equal(rows[1].name, 'ARMOUR SURGE');
-  assert.ok(Math.abs(rows[1].sweep - 0.5) < 1e-9);
-  assert.equal(moduleLayout(rows), 'Q:cloak|X:armoursurge');
-  assert.deepEqual(moduleRows({ modules: [], ability: null }), []);
+  assert.equal(rows[1].word, 'ARMOUR');
+  assert.ok(Math.abs(rows[1].share - 0.5) < 1 / a.stats.cooldown, 'its level risen half way, in whole seconds');
+  assert.deepEqual(rows.map((r) => `${r.key}:${r.id}`), ['Q:cloak', 'X:armoursurge']);
+  assert.deepEqual(moduleTiles({ modules: [], ability: null }), []);
   for (const id of ABILITY_IDS) assert.equal(typeof MODULE_ICONS[id], 'string', `${id} has an icon`);
 });
 

@@ -467,6 +467,10 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 
 ## Sector environments
 
+- [ ] Close calls (close-calls): boost past a big rock or along a capital ship, a few units off. Is the whoosh loud enough
+  over the engine, on the right side, and is the view's small roll felt but not noticed while aiming? With wingmen and
+  raiders about, do the whooshes from passing ships come too often?
+
 - [ ] Pilots and a star's heat (Tab+N to a corona; fly along the edge of the star's heat with enemies on you, then
       with a squadron): enemies and your wing turn off the heat rather than chase you through it, at most grazing it,
       and none burns up in it; one turned back at the arena's edge beyond the star goes round the heat, and so does
@@ -1401,6 +1405,16 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] Any one sound too loud or lost beside the others: its number is in `src/audio/sheet.js`.
 - [ ] Safari and Firefox: is there sound, does it stop on a hidden tab, and come back?
 
+## The flight deck (hud-deck)
+
+Seen by the builder in headless shots at 1280×720, 1728×1117 and 2560×1440, not flown by hand:
+
+- [ ] In a fight, do you find shield, hull and the next thing to press without looking away from your ship for long?
+- [ ] Do the short words and icons on the tiles (SEEKER, PIERCER, CLAMP, RIDER...), and the consumables' bare icons, read at once on your screen?
+- [ ] Do the ticks beside the sight tell you the missiles left without getting in the way of aiming?
+- [ ] A tile counting down and one running: told apart at a glance?
+- [ ] Aboard your capital: the deck shows your health only, left of the bay panel. Do you miss your tiles there?
+
 ## The Hive-ark's three prows (ark-look-build)
 
 `npm run shot -- hive-ark ark-home raid-finisher` steps through it. Seen as stills; the motion was not felt.
@@ -1438,3 +1452,39 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] The joints: easy to find by following the lines, and fair to hit without flying into the arms?
 - [ ] The fighters come all at once: deadly, or too deadly?
 - [ ] After the gate: does it feel like carrying on to the sector you picked?
+
+## Ships out of view, drawn for less (lighter battles, PR 2)
+
+The pictures were compared with the build before by machine and are the same; how it feels, and the heat, were not.
+
+- [ ] Tab+X, then turn about quickly in the thick of the battle: no ship, flame, beacon or wreck piece appears late or goes missing at the edge of the view.
+- [ ] On a quiet machine, `npm run heat -- --scenes space,fullbattle --html before=...,after=...`: the watts and the main thread's time, before and after.
+
+## The dead ship, step 1 (dead-ship-one)
+
+Tab+D in flight puts one in this sector. A plain grey picture for now; not flown by a person.
+
+- [ ] Fly bow to stern: do you ever feel lost, and is the tight way thrilling or just annoying?
+- [ ] Do you hit anything that looks open, or fly through anything that looks solid?
+- [ ] From where you drop in: does its size read, and do you want to go and look?
+
+## Arrows, labels and warnings (hud-warnings)
+
+`npm run shot -- hud-warnings --gpu --fonts` shows a wave, a fleet battle, a boss and every warning at once. Seen as
+stills; not flown by a person.
+
+- [ ] A missile coming: do you see it at once, and is the steady red panel enough without the blinking?
+- [ ] LOCK coming and going beside MISSILE shifts the row a little: does that bother you?
+- [ ] A crowded battle: does an arrow beside the comms or the cards still say plainly which way to turn?
+- [ ] On the 2K monitor: are the names over ships large enough?
+
+## Your capital ship's damage, and its tab (capital-tab-one)
+
+`npm run shot -- capital-tab --side compact` (or `hegemony`, `bloom`) steps through it. Seen as stills from headless Chrome.
+
+- [ ] The tab: plain at a glance what is broken, what it costs you and what to press?
+- [ ] A fix: the crew at work, then the fire going out. Too quick, too slow?
+- [ ] 800 a part: fair, against what your runs bank?
+- [ ] After a fleet battle: is what the run's end calls broken what you saw broken?
+- [ ] With the bays broken, `Bays broken` in the bay panel once you have sent all you may: clear enough?
+- [ ] On your phone: the five tabs in one row, easy to press?

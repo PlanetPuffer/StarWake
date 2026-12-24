@@ -769,6 +769,8 @@ export function createActors(sim, root) {
 
   return {
     effects,
+    /** Every ship drawn, by its id: `{ ship, mesh }` and what its look keeps. */
+    ships,
     poseOf,
     meshOf: (ship) => ships.get(ship.id)?.mesh ?? null,
     /** The events waiting in the sim handled in steps, as `sync` would at once: a generator that yields after each, for the ships that come with them, and as their kit hulls are built. */

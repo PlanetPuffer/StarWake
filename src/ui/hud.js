@@ -1,28 +1,28 @@
-// Heads-up display: shield/hull/boost gauges, the aim circle at the screen
-// centre (where the player is telling the ship to fly), the gun sight where the
-// nose points (warm when a shot would land), a bracket and lead marker on the
-// sim's target, edge arrows for off-screen enemies, hit flashes, what the game
-// says in its five homes (see messages.js), the sector and its wave, the score and combo, the warp gate and FPS. Without pointer lock it also draws the cursor
-// as a small dot (with the dead zone's ring until steering starts), and says briefly why the mouse isn't held.
-// Secondaries get a panel (charges and recharge per slot), a lock diamond that
-// closes onto the seeker's target, paint marks for the swarm and a charge ring
-// for the lance. Modules get a row above it, the side ability last in it, each with its bound key: an icon per module with its
-// cooldown sweep and the seconds left; the screen edge goes cool blue while cloaked.
-// Consumables get a row beside the modules: an icon per kind carried with its count, greyed at 0,
-// the selected one keyed with the use key (the next key switches, when another kind has one left). A scanner pulse sweeps a ring out and marks
+// Heads-up display: the flight deck under your ship (shield, hull, boost and everything you can use; see deck.js), the
+// aim circle at the screen centre (where the player is telling the ship to fly), the gun sight where the nose points
+// (warm when a shot would land), a bracket and lead marker on the sim's target, edge arrows for off-screen enemies, hit
+// flashes, what the game says in its five homes (see messages.js), the sector and its wave, the score and combo, the
+// warp gate and, with the frame probe, FPS. Without pointer lock it also draws the cursor as a small dot (with the dead
+// zone's ring until steering starts), and says briefly why the mouse isn't held.
+// Secondaries get a lock diamond that closes onto the seeker's target, paint marks for the swarm and a charge ring for
+// the lance; the screen edge goes cool blue while cloaked.
+// A scanner pulse sweeps a ring out and marks
 // every enemy while it runs, hidden ones dashed. An enemy lock on you blinks LOCK with a chevron on the locker; a
 // missile homing on you, or a mine hunting you, blinks MISSILE or MINE with its time to impact, a diamond on it and an edge arrow, until it is gone.
 // The wing gets an azure chevron with its callsign over each wingman, an ally edge arrow off screen, and a roster at
 // the left edge: a card a ship, its kit as chips. The enemy's elites and named pilots get a roster of their own at the
 // right edge, in their side's mark. Over a ship goes its name alone, outlined, dimmed far and decluttered.
-// A radar above the gauges shows what is round you, flat on your ship's plane (see radarmodel.js and radar.js), with a
+// A radar at the bottom left shows what is round you, flat on your ship's plane (see radarmodel.js and radar.js), with a
 // legend of the sides in the sector. An enemy's edge arrow, the target's bracket and a scan's ring wear its side's
 // mark (see sidemarks.js): whose it is, while its lights say what it does.
 import * as THREE from 'three';
 import { fallingBack } from '../sim/squad.js';
 import { ROLE_STATS, SHOAL_SIZE, emitterTell, leadTarget, sawRevs, spitTell } from '../sim/ai.js';
-import { ITEMS, itemFor } from '../sim/arsenal.js';
+import { ITEMS } from '../sim/arsenal.js';
 import { overcharge } from '../sim/weapons.js';
+import { createDeck, restart } from './deck.js';
+import { LABEL_HIGH, LABEL_RISE, clearLine, createPanels, meets, standArrow } from './panels.js';
+import { MODULE_ICONS } from './deckmodel.js';
 import { SHIPS } from '../sim/progress.js';
 import { MAX_FLIGHT } from '../sim/sectormix.js';
 import { MAX_FIELD, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
@@ -32,14 +32,12 @@ import { MAX_HOSTILES } from '../sim/hostiles.js';
 import { fullName } from '../sim/pilots.js';
 import { BOSS_PHASES, MOST_FREE_PARTS, riding, shipHit } from '../sim/boss.js';
 import { STEER_DEAD_ZONE } from '../input/input.js';
-import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { boresight, projectToScreen } from './aim.js';
 import { createOvarchMarks } from './ovarchmarks.js';
 import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 
 export { BOSS_NAMES, CAPITAL_NAMES, placeLabel, scoreText, signedText };
 import { TWISTS } from '../sim/twists.js';
-import { heldLit } from '../sim/dark.js';
 import { homeGround } from '../sim/territory.js';
 import { BOSS_NAMES, CAPITAL_NAMES, LANDING_GOAL, arrivalGoal, clock, createBoard, fitLog, latchWarning, launchWarning, placeLabel, scoreText, signedText } from './messages.js';
 import { SIDES } from '../sim/sides.js';
@@ -134,11 +132,11 @@ const cursorSteers = ({ locked, lockPending }) => !locked && !lockPending;
 /** The hint while cursor steering waits for the cursor to come to the centre, or ''. */
 export const steerHint = (input) => (cursorSteers(input) && !input.steerArmed ? CENTRE_HINT : '');
 
-const HINT_UNDER = 84; // px: the steer hint stands at least this far under the centre, below the warnings…
-const HINT_GAP = 12;   // …and this far below the dead zone's ring
+const HINT_UNDER = 84; // px: the steer hint stands at least this far under the centre…
+const HINT_GAP = 12;   // …and this far below the dead zone's ring and the warnings
 
-/** Where the steer hint's top stands, in px from the top of a `width` × `height` window: clear of the ring. */
-export const steerHintTop = (width, height) => height / 2 + Math.max(HINT_UNDER, (STEER_DEAD_ZONE * Math.min(width, height)) / 2 + HINT_GAP);
+/** Where the steer hint's top stands, in px from the top of a `width` × `height` window: clear of the ring, and of the warnings while they are up (`warned`, their foot). */
+export const steerHintTop = (width, height, warned = 0) => Math.max(height / 2 + Math.max(HINT_UNDER, (STEER_DEAD_ZONE * Math.min(width, height)) / 2 + HINT_GAP), warned + HINT_GAP);
 
 /** Which steering marks show: the ring only while it calls the cursor in, the cursor's dot while the cursor steers. */
 export function steerMarks(input) {
@@ -176,131 +174,6 @@ export function chargeState(s) {
   return { charge: Math.min(1, s.chargeT / s.stats.chargeTime), over, charged: s.chargeT >= s.stats.chargeTime, full: over >= 1 };
 }
 
-/** How warm your Beam carbine is, 0 to 1, for its bar; null when your primary is another gun. */
-export const warmthOf = (player) => (player.primary.id === 'beamcarbine' ? player.primary.ramp : null);
-
-/** One row per equipped secondary for the HUD panel: its key, name, charges and recharge progress (1 when full). */
-export function secondaryRows(player) {
-  return player.secondaries.map((s, i) => ({
-    key: keyText(SECONDARY_ACTIONS[s.slot]),
-    name: ITEMS[s.id].name.toUpperCase(),
-    level: s.level,
-    charges: s.charges,
-    max: s.stats.charges,
-    recharge: s.charges >= s.stats.charges ? 1 : s.rechargeT / s.stats.recharge,
-    selected: i === player.selected,
-  }));
-}
-
-/** What the secondary panel's rows are built from; they are rebuilt only when this changes (charges, recharge and selection are drawn every frame). */
-export function panelLayout(rows) {
-  return rows.map((r) => `${r.key}:${r.name}:${r.level}/${r.max}`).join('|');
-}
-
-/**
- * One row per equipped module for the HUD, then one for the side ability (on its own key) if one is fitted: its key,
- * id, name, state, the seconds left of its effect (active) or its cooldown (cooling), and the share of the cooldown
- * still to run (1 just after the end, 0 ready).
- */
-export function moduleRows(player) {
-  const row = (m, action) => {
-    const state = m.active > 0 ? 'active' : m.cooldown > 0 ? 'cooling' : 'ready';
-    return {
-      key: keyText(action),
-      id: m.id,
-      name: ITEMS[m.id].name.toUpperCase(),
-      state,
-      left: state === 'active' ? m.active : state === 'cooling' ? m.cooldown : 0,
-      sweep: state === 'cooling' ? m.cooldown / m.stats.cooldown : 0,
-    };
-  };
-  const rows = player.modules.map((m) => row(m, MODULE_ACTIONS[m.slot]));
-  if (player.ability) rows.push(row(player.ability, 'ability'));
-  return rows;
-}
-
-/**
- * The Shepherd's drone pips, or null on any other ship: one per drone of its bay, `true` while it is out, and `next` the
- * share rebuilt of the one the bay is building (0 with none lost).
- */
-export function packPips(sim) {
-  const stats = sim.ship.pack;
-  if (!stats) return null;
-  const { drones, rebuild } = sim.pack;
-  return { out: drones.slice(0, stats.count).map((d) => d.alive), next: rebuild > 0 ? 1 - rebuild / stats.rebuild : 0 };
-}
-
-/** The Ironclad's broadside pips, one a flank (left, right): the share of each's next volley loaded; null on any other ship. */
-export function volleyPips(sim) {
-  return sim.ship.turrets ? sim.batteries.flanks.map((f) => f.load) : null;
-}
-
-/** The words for what holds a Nightjar lit (dark.js heldLit). */
-const LIT_WORDS = Object.freeze({ landed: 'LANDED', leaving: 'IN TRANSIT', clamp: 'CLAMPING' });
-
-/**
- * The Nightjar's mark under the boost gauge: whether it is dark, and if not why (see dark.js). `state` and its word
- * (`label`), the seconds `left` of it (null when no clock runs) and the bar's `share`: draining while dark or striking,
- * filling through the recharge and the wait without a shot. Null on any other ship and on a wreck.
- */
-export function darkMark(sim) {
-  const d = sim.player.dark;
-  if (!d || !sim.player.alive) return null;
-  const { wait, time, window, cooldown } = d.stats;
-  if (d.active > 0) return { state: 'dark', label: 'DARK', left: d.active, share: d.active / time };
-  if (d.strike > 0) return { state: 'strike', label: 'STRIKE', left: d.strike, share: d.strike / window };
-  const lit = heldLit(sim);
-  if (lit) return { state: 'lit', label: LIT_WORDS[lit], left: null, share: 0 };
-  if (d.cooldown > 0) return { state: 'cooling', label: 'RECHARGE', left: d.cooldown, share: 1 - d.cooldown / cooldown };
-  return { state: 'wait', label: 'HOLD FIRE', left: Math.max(0, wait - d.quiet), share: Math.min(1, d.quiet / wait) };
-}
-
-/** What the module row is built from; it is rebuilt only when this changes (states and timers are drawn every frame). */
-export function moduleLayout(rows) {
-  return rows.map((r) => `${r.key}:${r.id}`).join('|');
-}
-
-/** Seconds left as the module row shows them: rounded up, to a tenth under 10 s. */
-export function moduleTime(left) {
-  const tenths = Math.ceil(left * 10 - 1e-9) / 10;
-  return tenths < 10 ? tenths.toFixed(1) : String(Math.ceil(left - 1e-9));
-}
-
-// 16-unit icons, one per module: an eye (cloak), a cross (repair), a lightning bolt (overdrive),
-// a small diamond wingman beside a ship's chevron (drone), three flares fanning out below a chevron (flares); and one
-// per side ability: a ring of sparks (arc burst), a chevron leaving a dashed trail (phase blink), a line through
-// three bars (beam surge), an open claw (tractor clamp), a shield cut with an up arrow (armour surge), crosshairs
-// (mortar strike), a ring round a chevron (aegis bubble), two slim darts (call Needles), a chevron nosed into a wall
-// (barrier), a wedge striking bars (ram prow), two curved claws (call Talons), a padlock (siege lock), an arrow leaping
-// under a hook (Rider), a broken hull with an arrow rising from it (Wake), three small mantas (Shoal), a cross knitting
-// in a ring (Regrow), a fan of three droplets from a mouth (Acid spit), a hollow shell left behind a chevron (Shed).
-// Drawn even-odd, so the inner shapes are cut out.
-export const MODULE_ICONS = {
-  cloak: 'M1 8 Q8 1 15 8 Q8 15 1 8 Z M8 5.5 A2.5 2.5 0 1 0 8 10.5 A2.5 2.5 0 1 0 8 5.5 Z',
-  repair: 'M6.5 2h3v4.5H14v3H9.5V14h-3V9.5H2v-3h4.5Z',
-  overdrive: 'M9.5 1 L3.5 9 H7.5 L6.5 15 L12.5 7 H8.5 Z',
-  drone: 'M2 13 L6 3 L10 13 L6 10.5 Z M12.5 2 L15 4.5 L12.5 7 L10 4.5 Z',
-  flares: 'M4 1 L8 6 L12 1 L8 3.5 Z M1.2 11 A1.8 1.8 0 1 0 4.8 11 A1.8 1.8 0 1 0 1.2 11 Z M6.2 13.5 A1.8 1.8 0 1 0 9.8 13.5 A1.8 1.8 0 1 0 6.2 13.5 Z M11.2 11 A1.8 1.8 0 1 0 14.8 11 A1.8 1.8 0 1 0 11.2 11 Z',
-  arcburst: 'M6.5 6.5h3v3h-3Z M7 0h2l-1 4Z M7 16h2l-1-4Z M0 7v2l4-1Z M16 7v2l-4-1Z M2 3.4 3.4 2 5.8 5.1Z M12.6 2 14 3.4 10.9 5.8Z M2 12.6 3.4 14 5.1 10.2Z M14 12.6 12.6 14 10.2 10.9Z',
-  phaseblink: 'M9 2 L15 8 L9 14 V10.5 L11.5 8 L9 5.5 Z M1 7h2v2H1Z M4.5 7h2.5v2H4.5Z',
-  beamsurge: 'M1 7h14v2H1Z M3.5 3.5h1.5v9H3.5Z M7.25 3.5h1.5v9h-1.5Z M11 3.5h1.5v9H11Z',
-  tractorclamp: 'M2 2h3v6a3 3 0 0 0 6 0V2h3v6a6 6 0 0 1-12 0Z M6.5 6.5h3v3h-3Z',
-  armoursurge: 'M8 1 L14 3.5 V8 Q14 13 8 15 Q2 13 2 8 V3.5 Z M8 4.5 L11.5 8.5 H9.5 V11.5 H6.5 V8.5 H4.5 Z',
-  mortarstrike: 'M8 2 A6 6 0 1 0 8 14 A6 6 0 1 0 8 2 Z M8 3.8 A4.2 4.2 0 1 0 8 12.2 A4.2 4.2 0 1 0 8 3.8 Z M7.2 0h1.6v6H7.2Z M7.2 10h1.6v6H7.2Z M0 7.2h6v1.6H0Z M10 7.2h6v1.6h-6Z',
-  aegisbubble: 'M8 1 A7 7 0 1 0 8 15 A7 7 0 1 0 8 1 Z M8 2.8 A5.2 5.2 0 1 0 8 13.2 A5.2 5.2 0 1 0 8 2.8 Z M5 10.5 L8 5 L11 10.5 L8 9 Z',
-  needles: 'M3 14 L5 2 L7 14 L5 12 Z M9 14 L11 2 L13 14 L11 12 Z',
-  barrier: 'M1 1h3v14H1Z M6 8 L15 3 L12.5 8 L15 13 Z',
-  ramprow: 'M1 4 L10 8 L1 12 Z M11.5 3h1.5v10h-1.5Z M14.5 5H16v6h-1.5Z',
-  talons: 'M2 2 Q6.5 8 3 14 H4.8 Q8.5 8 4.2 2 Z M8 2 Q12.5 8 9 14 H10.8 Q14.5 8 10.2 2 Z',
-  siegelock: 'M3 7h10v8H3Z M5 7V4.5a3 3 0 0 1 6 0V7H9.4V4.5a1.4 1.4 0 0 0-2.8 0V7Z M7.2 9.5h1.6v3H7.2Z',
-  launchrider: 'M1 14 L8 7 H5.5 V5 H11 V10.5 H9 V8.4 L2.4 15.4 Z M9.5 1 Q15 1 15 6.5 H13.4 Q13.4 2.6 9.5 2.6 Z',
-  wakewreck: 'M1 11 L4 9 L6 11.5 L8.5 8.5 L11 10.5 L15 9 V15 H1 Z M8 0.5 L12 4.8 H9.4 V7.5 H6.6 V4.8 H4 Z',
-  callshoal: 'M1 7 L4 3.5 L7 7 L4 5.8 Z M9 7 L12 3.5 L15 7 L12 5.8 Z M5 13.5 L8 10 L11 13.5 L8 12.3 Z',
-  regrow: 'M8 1 A7 7 0 1 0 8 15 A7 7 0 1 0 8 1 Z M8 2.6 A5.4 5.4 0 1 1 8 13.4 A5.4 5.4 0 1 1 8 2.6 Z M7 4.5h2v2.5h2.5v2H9v2.5H7V9H4.5V7H7Z',
-  acidspit: 'M1 6.5 L5 8 L1 9.5 Z M8 8 m-1.6 0 a1.6 1.6 0 1 0 3.2 0 a1.6 1.6 0 1 0 -3.2 0 Z M12 3.5 m-1.4 0 a1.4 1.4 0 1 0 2.8 0 a1.4 1.4 0 1 0 -2.8 0 Z M12 12.5 m-1.4 0 a1.4 1.4 0 1 0 2.8 0 a1.4 1.4 0 1 0 -2.8 0 Z M14 8 m-1.2 0 a1.2 1.2 0 1 0 2.4 0 a1.2 1.2 0 1 0 -2.4 0 Z',
-  shed: 'M9 3 L15 8 L9 13 L10.5 8 Z M1 3 Q6 3 6 8 Q6 13 1 13 V11.4 Q4.4 11.4 4.4 8 Q4.4 4.6 1 4.6 Z',
-};
-
 /**
  * A kit item's short name on a roster card's chip, at most four letters: each gun, secondary and shield (a module
  * shows its icon, MODULE_ICONS, instead). Its full name is the chip's title.
@@ -328,35 +201,6 @@ export function kitChips(ship) {
   ].filter(Boolean);
 }
 
-/** One row per consumable kind carried, in carry order: its id, name, count, whether it is out and whether F uses it. */
-export function consumableRows(player, side = null) {
-  return player.consumables.map((c, i) => ({
-    id: c.id, name: itemFor(c.id, side).name.toUpperCase(), count: c.count, out: c.count === 0, selected: i === player.pick,
-  }));
-}
-
-/** What the consumables row is built from; it is rebuilt only when this changes (counts and the selection are drawn every frame). */
-export function consumableLayout(rows) {
-  return rows.map((r) => r.id).join('|');
-}
-
-// 16-unit icons, one per consumable: a case with a cross (repair kit), a shield (shield cell), a cell with a bolt
-// (overcharge cell), a mast sending (wing beacon), a diamond round a spark (decoy), rings round a dot (scanner pulse). Drawn even-odd, so the inner shapes are cut out.
-export const CONSUMABLE_ICONS = {
-  repairkit: 'M2 4h12v10H2Z M7 6h2v2.5h2.5v2H9V13H7v-2.5H4.5v-2H7Z M6 2h4v2H6Z',
-  shieldcell: 'M8 1 L14 3.5 V8 Q14 13 8 15 Q2 13 2 8 V3.5 Z M8 4 L11 5.2 V8 Q11 11 8 12 Z',
-  overcharge: 'M2 4h10v8H2Z M12 6.5h2v3h-2Z M7.5 5 L4.5 8.5 H6.5 L5.5 11 L9 7.5 H7 Z',
-  beacon: 'M7 1h2v6H7Z M8 7 L12.5 15 H3.5 Z M3 3.2 L4.4 4.6 A5 5 0 0 0 4.4 9.4 L3 10.8 A7 7 0 0 1 3 3.2 Z M13 3.2 A7 7 0 0 1 13 10.8 L11.6 9.4 A5 5 0 0 0 11.6 4.6 Z',
-  decoy: 'M8 1 L14 8 L8 15 L2 8 Z M8 3.6 L4.6 8 L8 12.4 L11.4 8 Z M8 6 L9.6 8 L8 10 L6.4 8 Z',
-  scanner: 'M8 1 A7 7 0 1 0 8 15 A7 7 0 1 0 8 1 Z M8 3 A5 5 0 1 0 8 13 A5 5 0 1 0 8 3 Z M8 5 A3 3 0 1 0 8 11 A3 3 0 1 0 8 5 Z M8 6.6 A1.4 1.4 0 1 0 8 9.4 A1.4 1.4 0 1 0 8 6.6 Z',
-};
-
-/**
- * The class the consumables row takes to flash for a use, and keeps until the next. A name of its own: the hit
- * flashes' bare `flash` is hidden (opacity 0), and once took the row with it until the page was reloaded.
- */
-export const SUPPLY_FLASH = 'supply-flash';
-
 /** How far off a wingman's edge arrow still shows: farther than an enemy's, since it roams the fight. */
 export const ALLY_ARROW_RANGE = 1500;
 /**
@@ -378,8 +222,10 @@ const LABEL_CHAR = 8.6, LABEL_HEIGHT = 14;
 /** The baseline-to-baseline step of stacked labels (stackedY): a line's height with room for its outline. */
 const LABEL_STACK = 18;
 
+/** How wide a label saying `text` is, with a little to spare. */
+const wideOf = (text) => text.length * LABEL_CHAR + 4;
 /** The screen box of a name `text` centred at `x` over baseline `y`, for declutter. */
-export const labelBox = (text, x, y) => ({ x, y, w: text.length * LABEL_CHAR + 4, h: LABEL_HEIGHT });
+export const labelBox = (text, x, y) => ({ x, y, w: wideOf(text), h: LABEL_HEIGHT });
 
 /**
  * Where a label `w` wide centred at `x` over baseline `y` goes so it covers none of the `n` already placed (`xs`, `ys`,
@@ -528,6 +374,14 @@ const COURIER_LABEL_Y = 52; // …its label under it…
 const COURIER_ARROW = '0,-18 13,13 0,6 -13,13'; // …and its edge arrow half as big again as an enemy's
 const ACE_LABEL_Y = 28; // an ace's name sits this far under its marker (and its kit line under that)
 const UNDER_LABEL = 14; // what a named pilot is to you (pilotMarks `under`), this far under their name
+/** Every other mark's words stand this far under its middle. */
+const GATE_LABEL_Y = 26, PLANET_LABEL_Y = 28, TARGET_LABEL_Y = 23, JOB_LABEL_Y = 18, WAKE_LABEL_Y = 25, POD_LABEL_Y = 24;
+/** A line of a ship's own words, in height, as its next stands off it: just under UNDER_LABEL, so they stand as they always do where no panel is. */
+const OWN_LINE = 13;
+/** Your target's line moves this far off a panel at most, farther than a name: the warnings stand where your target is. */
+const TARGET_LINE_MOST = 90;
+/** The word under a fighter making for its bay. */
+const DOCKING = 'DOCKING';
 
 /** Screen size of a target's bracket at this distance from the camera. */
 const bracketSize = (distance) => Math.max(18, Math.min(70, 2600 / Math.max(1, distance)));
@@ -616,26 +470,6 @@ function textNode(cls, line) {
   node.className = cls;
   node.textContent = line.text;
   return node;
-}
-
-/** A gauge's number: a part left rounds up, so a sliver of hull still shows, but floating-point noise over a whole one does not. */
-export const gaugeText = (v) => String(Math.ceil(v - 1e-9));
-
-/** A gauge; returns what sets it to `v` of `max`. While `acid` clings to you its tag stands over its name (the shield's: it is not refilling). */
-function gauge(parent, label, cls) {
-  const row = el('div', `gauge ${cls}`, parent);
-  el('span', 'gauge-label', row, label);
-  const track = el('div', 'gauge-track', row);
-  const fill = el('div', 'gauge-fill', track);
-  const value = el('span', 'gauge-value', row, '100');
-  el('span', 'gauge-acid', row, 'ACID');
-  return (v, max, acid = false) => {
-    const t = max > 0 ? Math.max(0, Math.min(1, v / max)) : 0;
-    fill.style.transform = `scaleX(${t})`;
-    setText(value, gaugeText(v));
-    row.classList.toggle('low', t < 0.25);
-    row.classList.toggle('acid', acid);
-  };
 }
 
 const pct = (twist) => `${signedText(TWISTS[twist].reward)}%`;
@@ -852,7 +686,7 @@ export function pilotMarks(sim) {
 export const FOE_ROSTER_MAX = MAX_FLIGHT;
 
 /**
- * The most enemy cards a window `height` pixels tall has room for between the score and the bay: FOE_ROSTER_MAX, three
+ * The most enemy cards a window `height` pixels tall has room for between the score and the window's foot: FOE_ROSTER_MAX, three
  * under 561, two under 481.
  */
 export const foeCap = (height) => (height > 560 ? FOE_ROSTER_MAX : height > 480 ? 3 : 2);
@@ -1089,44 +923,22 @@ export function nextLabel(part, distance, hidden = false) {
   return { text: `NEXT ${Math.round(distance)}${hidden ? ` · ${markSide(part)}` : ''}`, sub: `${(part.mount?.host?.design === 'hiveark' && HIVE_WORDS.next[part.role]) || NEXT_NAMES[part.role]} · ${GIVES[part.role]}` };
 }
 
-/** A raid mark's label: its line's height in a window's keeping clear (its type as wide as a name's, LABEL_CHAR), how far it steps to get clear, and how many times. */
-const RAID_LINE = 16, RAID_STEP = 18, RAID_TRIES = 24;
+/** How far a raid mark's label steps to get clear, and how many times (its type is as wide as a name's, LABEL_CHAR). */
+const RAID_STEP = 18, RAID_TRIES = 24;
 /** A mark's second line stands this far under its first. */
 const SUB_LINE = 15;
 /** A mark's label box: as wide as its longer line, as high as its lines. */
 const labelWide = (m) => Math.max(m.text.length, m.sub?.length ?? 0) * LABEL_CHAR + 8;
-const labelHigh = (m) => RAID_LINE + (m.sub ? SUB_LINE : 0);
-/** A fleet battle's two hull bars across the top, in size, and how far down they and the status lines under them reach. */
-const BARS_WIDE = 740, BARS_HIGH = 70, STATUS_UNDER_BARS = 140;
-/** A card of the enemy's roster, in height with the gap under it. */
-const FOE_CARD_HIGH = 58;
+const labelHigh = (m) => LABEL_HIGH + (m.sub ? SUB_LINE : 0);
 /** A raid's arrows stand this far apart along the edge. */
 const ARROW_APART = 24;
-/** A raid's arrow stands this far in from the window's edge. */
+/** An arrow stands this far in from the window's edge. */
 const EDGE_INSET = 40;
+/** Where a raid's arrow stands (standArrow), as it is laid out. */
+const raidAt = {};
 
 /**
- * Where the HUD's own words and gauges stand in a `width` × `height` window, which the marks' labels and arrows stay
- * clear of: the goal line and its steps, the radar and gauges, the kit, and, while one is up (`card`), the centre card.
- */
-export function markKeepOuts(width, height, card, foes = 0, bars = false) {
-  const out = [
-    { x: 0, y: 0, w: Math.min(width, 700), h: bars ? STATUS_UNDER_BARS : 100 },
-    { x: width - 200, y: 0, w: 200, h: 90 }, // the score and combo
-    { x: width / 2 - 60, y: height / 2 - 40, w: 120, h: 90 }, // the reticle and your heading
-    { x: 0, y: height - 290, w: 420, h: 290 },
-    { x: width - 290, y: height - 130, w: 290, h: 130 },
-  ];
-  if (foes) out.push({ x: width - 270, y: 150, w: 270, h: foes * FOE_CARD_HIGH }); // the enemy's roster
-  if (bars) out.push({ x: (width - BARS_WIDE) / 2, y: 0, w: BARS_WIDE, h: BARS_HIGH });
-  if (card) out.push({ card: true, x: width / 2 - 280, y: (bars ? Math.max(height * 0.15, 140) : height * 0.15) - 4, w: 560, h: 110 });
-  return out;
-}
-
-const meets = (ax, ay, aw, ah, b) => ax < b.x + b.w && ax + aw > b.x && ay < b.y + b.h && ay + ah > b.y;
-
-/**
- * Lay the first `n` of `marks` out in a `width` × `height` window, clear of `keep` and of one another. Each is `{ x, y,
+ * Lay the first `n` of `marks` out in a `width` × `height` window, clear of the boxes `keep` (see panels.js) and of one another. Each is `{ x, y,
  * seen (its part is in view), half (its bracket's half size), text }`; a seen one's label goes under its bracket, else
  * over it, else further off; one out of view gets an arrow at the edge (`ax`, `ay`, turned `turn` degrees) with its
  * label inward of it. A label may have a second line, `sub`. Writes `lx`, `ly` (the label's middle and first baseline)
@@ -1136,14 +948,12 @@ export function layoutMarks(marks, n, width, height, keep) {
   const cx = width / 2, cy = height / 2;
   for (let i = 0; i < n; i++) {
     const m = marks[i], w = labelWide(m), high = labelHigh(m);
-    let x = m.x, y = m.y + m.half + 14, other = m.y - m.half - 8 - (high - RAID_LINE), step = RAID_STEP;
+    let x = m.x, y = m.y + m.half + 14, other = m.y - m.half - 8 - (high - LABEL_HIGH), step = RAID_STEP;
     if (!m.seen) {
-      const angle = Math.atan2(m.y - cy, m.x - cx), cos = Math.cos(angle), sin = Math.sin(angle);
-      const k = Math.min((cx - EDGE_INSET) / Math.abs(cos || 1e-6), (cy - EDGE_INSET) / Math.abs(sin || 1e-6));
-      m.ax = cx + cos * k;
-      m.ay = cy + sin * k;
-      for (const r of keep) if (meets(m.ax - 10, m.ay - 10, 20, 20, r)) m.ay = r.y + r.h / 2 < cy ? r.y + r.h + 12 : r.y - 12;
-      const upright = Math.abs(m.ax - cx) > cx - EDGE_INSET - 1; // on a side edge: it steps up or down it, else along the top or foot
+      const angle = Math.atan2(m.y - cy, m.x - cx);
+      const { x: ox, y: oy, cos, sin, upright } = standArrow(keep, cx, cy, angle, EDGE_INSET, raidAt); // upright: it steps up or down to stand apart, else along
+      m.ax = ox;
+      m.ay = oy;
       const free = (ax, ay) => keep.every((r) => !meets(ax - 10, ay - 10, 20, 20, r))
         && marks.every((o, j) => j >= i || o.seen || Math.hypot(ax - o.ax, ay - o.ay) >= ARROW_APART);
       for (let k = 1; !free(m.ax, m.ay) && k <= RAID_TRIES; k++) {
@@ -1156,18 +966,18 @@ export function layoutMarks(marks, n, width, height, keep) {
       }
       m.turn = (angle * 180) / Math.PI + 90;
       x = m.ax - cos * (20 + (w / 2) * Math.abs(cos));
-      y = m.ay - sin * 24 + 4 - (sin > 0 ? high - RAID_LINE : 0);
+      y = m.ay - sin * 24 + 4 - (sin > 0 ? high - LABEL_HIGH : 0);
       other = y;
       step = m.ay < cy ? RAID_STEP : -RAID_STEP; // away from its edge
     }
     x = Math.max(w / 2 + 4, Math.min(width - w / 2 - 4, x));
     const clear = (ly) => {
-      const lx = x - w / 2, top = ly - 12;
+      const lx = x - w / 2, top = ly - LABEL_RISE;
       if (top < 0 || top + high > height) return false;
       for (const r of keep) if (meets(lx, top, w, high, r)) return false;
       for (let j = 0; j < i; j++) {
         const o = marks[j], ow = labelWide(o);
-        if (meets(lx, top, w, high, { x: o.lx - ow / 2, y: o.ly - 12, w: ow, h: labelHigh(o) })) return false;
+        if (meets(lx, top, w, high, { x: o.lx - ow / 2, y: o.ly - LABEL_RISE, w: ow, h: labelHigh(o) })) return false;
       }
       return true;
     };
@@ -1407,18 +1217,15 @@ export const GENERATOR_BLINK = 4;
 /** The descent planet marker's label: the distance to its atmosphere in whole units. */
 export const planetText = (distance) => `PLANET ${Math.round(distance)}`;
 
-/** Where edgeArrow last put an arrow, and the unit direction it points out from the screen centre (for a label beside it). */
-const edgeAt = { x: 0, y: 0, cos: 0, sin: 0 };
+/** Where edgeArrow last put an arrow, and the unit direction it stands in from the screen centre (for a label beside it); `boxes`, the panels its arrows stand off. */
+const edgeAt = { x: 0, y: 0, cos: 0, sin: 0, boxes: [] };
 
-/** Point `arrow` from the screen centre at screen point `s` (mirrored when behind), pinned inside the edge. */
+/** Point `arrow` from the screen centre at screen point `s` (mirrored when behind), pinned inside the edge and off the panels. */
 function edgeArrow(arrow, s, cx, cy) {
   let dx = s.x - cx, dy = s.y - cy;
   if (!s.inFront) { dx = -dx; dy = -dy; }
   const ang = Math.atan2(dy, dx);
-  const rx = cx - 40, ry = cy - 40;
-  const k = Math.min(rx / Math.abs(Math.cos(ang) || 1e-6), ry / Math.abs(Math.sin(ang) || 1e-6));
-  edgeAt.cos = Math.cos(ang); edgeAt.sin = Math.sin(ang);
-  edgeAt.x = cx + edgeAt.cos * k; edgeAt.y = cy + edgeAt.sin * k;
+  standArrow(edgeAt.boxes, cx, cy, ang, EDGE_INSET, edgeAt);
   setAttr(arrow, 'transform', `translate(${edgeAt.x},${edgeAt.y}) rotate(${(ang * 180) / Math.PI + 90})`);
 }
 
@@ -1431,14 +1238,6 @@ function tint(el, mark) {
 }
 
 const onScreen = (s, width, height) => s.inFront && s.x >= 0 && s.x <= width && s.y >= 0 && s.y <= height;
-
-/** Run `target`'s animation of class `cls` again. */
-function restart(target, cls) {
-  if (!target) return;
-  target.classList.remove(cls);
-  void target.offsetWidth; // restart the animation
-  target.classList.add(cls);
-}
 
 /** A window this wide has the card narrow enough for the log to stand beside it (see the template's .flight-card). */
 const CARD_BESIDE = 1200;
@@ -1465,26 +1264,27 @@ export function createHud(root) {
   const scanMarks = Array.from({ length: ARROWS }, () => svg('circle', { class: 'scan-mark', r: 12 }, overlay));
   const gateMark = svg('g', { class: 'gate-mark' }, overlay);
   svg('polygon', { points: '0,-11 11,0 0,11 -11,0' }, gateMark);
-  const gateLabel = svg('text', { y: 26 }, gateMark);
+  const gateLabel = svg('text', {}, gateMark);
   // The bay you are heading for on your side's capital (see bayLine): a bracket on its mouth, red when too fast.
   const bayMark = svg('rect', { class: 'bay-mark', x: -14, y: -14, width: 28, height: 28 }, overlay);
   const gateArrow = svg('polygon', { class: 'arrow arrow-gate', points: '0,-11 8,8 0,4 -8,8' }, overlay);
   const planetMark = svg('g', { class: 'planet-mark' }, overlay);
   svg('circle', { r: 12 }, planetMark);
-  const planetLabel = svg('text', { y: 28 }, planetMark);
+  const planetLabel = svg('text', {}, planetMark);
   const planetArrow = svg('polygon', { class: 'arrow arrow-target', points: '0,-11 8,8 0,4 -8,8' }, overlay);
   const planetAt = new THREE.Vector3();
   const targetMarks = Array.from({ length: TARGET_MARKERS }, () => {
     const mark = svg('g', { class: 'target-mark' }, overlay);
     svg('polygon', { points: '0,-8 8,0 0,8 -8,0' }, mark);
-    return { mark, label: svg('text', { y: 22 }, mark), arrow: svg('polygon', { class: 'arrow arrow-target', points: '0,-9 7,7 0,3 -7,7' }, overlay) };
+    return { mark, label: svg('text', {}, mark), arrow: svg('polygon', { class: 'arrow arrow-target', points: '0,-9 7,7 0,3 -7,7' }, overlay) };
   });
   // A fighter making for its bay: a chevron pointing up over it with DOCKING under it, in view only.
   const dockMarks = Array.from({ length: DOCK_MARKS }, () => {
     const mark = svg('g', { class: 'dock-mark' }, overlay);
     svg('polyline', { points: '-7,3 0,-4 7,3' }, mark);
-    svg('text', { y: 16 }, mark).textContent = 'DOCKING';
-    return mark;
+    const label = svg('text', {}, mark);
+    label.textContent = DOCKING;
+    return { mark, label };
   });
   // A capital raid's marks (see raidMarks): amber corners round each part to break next with its name and distance, and
   // out of view an amber edge arrow with the same label; and red corners on a fighter just out of its bay.
@@ -1526,9 +1326,8 @@ export function createHud(root) {
       if (next) Object.assign(m, nextLabel(part, at.distanceTo(me), m.hidden));
       else [m.text, m.sub] = [markLabel(part, at.distanceTo(me), engaged, m.hidden), ''];
     }
-    const keep = n > 0 ? markKeepOuts(width, height, messages.centre !== null, foeState.ui.length, next !== null) : null, card = keep && messages.centre !== null ? keep.find((r) => r.card) : null;
-    if (keep && logTop < height) keep.push({ x: 0, y: logTop, w: 420, h: height - logTop });
-    if (keep) layoutMarks(laid, n, width, height, keep);
+    const { card } = panels;
+    if (n > 0) layoutMarks(laid, n, width, height, panels.keep);
     raidEls.forEach(({ corners: box, label, sub, arrow }, i) => {
       const m = laid[i], on = i < n;
       box.style.display = on && m.seen ? '' : 'none';
@@ -1570,33 +1369,33 @@ export function createHud(root) {
   const jobEls = Array.from({ length: JOB_MARKS }, () => {
     const mark = svg('g', { class: 'job-mark' }, overlay);
     svg('polygon', { points: '-6,-4 6,-4 0,5' }, mark);
-    return { mark, label: svg('text', { y: 17 }, mark), arrow: svg('polygon', { class: 'arrow arrow-job', points: '0,-9 7,6 -7,6' }, overlay) };
+    return { mark, label: svg('text', {}, mark), arrow: svg('polygon', { class: 'arrow arrow-job', points: '0,-9 7,6 -7,6' }, overlay) };
   });
   // A wreck the Bloom is claiming: a ring over its growth with WAKING and its seconds left under it, in view only (its
   // edge arrow warns out of view, see dangerous).
   const wakeMarks = Array.from({ length: WAKE_CAP }, () => {
     const mark = svg('g', { class: 'wake-mark' }, overlay);
     svg('circle', { r: 10 }, mark);
-    return { mark, label: svg('text', { y: 24 }, mark) };
+    return { mark, label: svg('text', {}, mark) };
   });
   // A bounty's ace: a doubled red diamond with its rank and name in view (the name in its side's mark), a red edge
   // arrow out of it.
   const aceMark = svg('g', { class: 'ace-mark' }, overlay);
   svg('polygon', { points: '0,-13 13,0 0,13 -13,0' }, aceMark);
   svg('polygon', { points: '0,-8 8,0 0,8 -8,0' }, aceMark);
-  const aceLabel = svg('text', { y: ACE_LABEL_Y }, aceMark);
+  const aceLabel = svg('text', {}, aceMark);
   const aceArrow = svg('polygon', { class: 'arrow arrow-ace', points: '0,-11 8,8 0,4 -8,8' }, overlay);
   // Each named pilot flying: an open red diamond with their callsign in view (in their side's mark), what they are to
   // you under it, a red edge arrow out of it, at any range.
   const pilotEls = Array.from({ length: PILOT_MARKS }, () => {
     const mark = svg('g', { class: 'pilot-mark' }, overlay);
     svg('polygon', { points: '0,-12 12,0 0,12 -12,0' }, mark);
-    return { mark, label: svg('text', { y: ACE_LABEL_Y }, mark), under: svg('text', { y: ACE_LABEL_Y + UNDER_LABEL }, mark), arrow: svg('polygon', { class: 'arrow arrow-ace', points: '0,-11 8,8 0,4 -8,8' }, overlay) };
+    return { mark, label: svg('text', {}, mark), under: svg('text', {}, mark), arrow: svg('polygon', { class: 'arrow arrow-ace', points: '0,-11 8,8 0,4 -8,8' }, overlay) };
   });
   // Whoever is on a squadmate who has called for help: as a named pilot's, `ON KITE` under it.
   const helpMark = svg('g', { class: 'pilot-mark' }, overlay);
   svg('polygon', { points: '0,-12 12,0 0,12 -12,0' }, helpMark);
-  const helpLabel = svg('text', { y: ACE_LABEL_Y }, helpMark);
+  const helpLabel = svg('text', {}, helpMark);
   const helpArrow = svg('polygon', { class: 'arrow arrow-ace', points: '0,-11 8,8 0,4 -8,8' }, overlay);
   // An enemy seeker or swarm locking you: a red chevron over it in view, a red edge arrow out of it.
   const lockChevron = svg('polygon', { class: 'lock-chevron', points: '-10,-6 0,4 10,-6 10,0 0,10 -10,0' }, overlay);
@@ -1613,7 +1412,7 @@ export function createHud(root) {
     svg('polyline', { points: '-8,-4 0,4 8,-4' }, mark);
     const second = svg('polyline', { points: '-8,-9 0,-1 8,-9' }, mark);
     return {
-      mark, second, label: svg('text', { y: -10 }, mark),
+      mark, second, label: svg('text', {}, mark),
       arrow: svg('polygon', { class: 'arrow arrow-ally', points: '0,-9 7,7 0,3 -7,7' }, overlay),
     };
   });
@@ -1621,15 +1420,46 @@ export function createHud(root) {
   const podMarks = Array.from({ length: MAX_WING + 1 }, () => { // your four places' mates, and one hired after them
     const mark = svg('g', { class: 'pod-mark' }, overlay);
     svg('path', { d: 'M-9 0A9 9 0 1 0 9 0A9 9 0 1 0 -9 0M-4 0H4M0 -4V4' }, mark);
-    return { mark, label: svg('text', { y: 24 }, mark) };
+    return { mark, label: svg('text', {}, mark) };
   });
-  // The names over ships drawn this frame, for declutter: each its text element, screen box and distance from you.
-  const names = [];
-  const named = (label, text, x, y, distance) => names.push({ label, box: labelBox(text, x, y), distance });
-  /** An enemy's name over its marker, `distance` from you: dimmed far (labelAlpha), and put up for declutter. */
-  const foeName = (label, text, x, y, distance) => {
+  // The names over ships (and the words under the ships at work) drawn this frame, for declutter: each its text element,
+  // screen box, distance from you, and the enemy ship it is over.
+  const names = [], around = [];
+  /** What a line under `ship`'s mark stands off: the panels, and what is already said there. */
+  const boxesFor = (ship) => {
+    around.length = 0;
+    for (const { ship: of, box } of names) if (ship && of === ship) around.push({ x: box.x - box.w / 2, y: box.y - LABEL_RISE, w: box.w, h: OWN_LINE });
+    if (around.length === 0) return panels.boxes;
+    for (const b of panels.boxes) around.push(b);
+    return around;
+  };
+  /**
+   * Stand the line `label`, saying `words`, `base` under its mark at (`x`, `y`), or over or under a panel that is there
+   * (see panels.js), clear of what is already said of its `ship`. Returns its baseline in the window, or null where its
+   * mark is behind the panel: it is to be hidden.
+   */
+  const standLine = (label, words, x, y, base, ship = null) => {
+    const at = clearLine(boxesFor(ship), x, y + base, wideOf(words), panels.height);
+    if (at !== null) setAttr(label, 'y', at === y + base ? base : at - y); // where it always stands but for a panel: written once
+    return at;
+  };
+  /** The same, for a line shown wherever it can stand. */
+  const settle = (label, words, x, y, base) => {
+    const at = standLine(label, words, x, y, base);
+    label.style.display = at === null ? 'none' : '';
+    return at;
+  };
+  /** The same, for a name put up for declutter; whether there was a place for it. */
+  const named = (label, words, x, y, base, distance, ship = null) => {
+    const at = standLine(label, words, x, y, base, ship);
+    if (at === null) label.style.display = 'none';
+    else names.push({ label, box: labelBox(words, x, at), distance, ship });
+    return at !== null;
+  };
+  /** The name of the enemy `ship` under its marker, `distance` from you: dimmed far (labelAlpha), and put up for declutter. */
+  const foeName = (label, words, x, y, base, distance, ship) => {
     label.style.opacity = labelAlpha(distance).toFixed(2);
-    named(label, text, x, y, distance);
+    return named(label, words, x, y, base, distance, ship);
   };
   // The objective ships (see objectiveShips), each one mark with its name and distance: in view a mark on the ship, out
   // of it an edge arrow at any range with the same label beside it. A courier's is a red ring with four ticks and a
@@ -1665,23 +1495,8 @@ export function createHud(root) {
   const jumpLight = el('div', 'jump-light', root);
   const entry = el('div', 'entry-wash', root);
 
-  const gauges = el('div', 'gauges', root);
-  const shield = gauge(gauges, 'SHIELD', 'g-shield');
-  const hull = gauge(gauges, 'HULL', 'g-hull');
-  const boost = gauge(gauges, 'BOOST', 'g-boost');
-  const darkRow = el('div', 'gauge g-dark', gauges); // the Nightjar's, under the boost's
-  const darkLabel = el('span', 'gauge-label', darkRow), darkFill = el('div', 'gauge-fill', el('div', 'gauge-track', darkRow));
-  const darkLeft = el('span', 'gauge-value', darkRow);
-  function updateDark(sim) {
-    const mark = darkMark(sim);
-    setHidden(darkRow, !mark);
-    if (!mark) return;
-    setAttr(darkRow, 'data-state', mark.state);
-    setText(darkLabel, mark.label);
-    setText(darkLeft, mark.left === null ? '' : moduleTime(mark.left));
-    darkFill.style.transform = `scaleX(${mark.share.toFixed(3)})`;
-  }
-  const radar = createRadar(gauges); // above the gauges, rising with them
+  const leftColumn = el('div', 'left-column', root);
+  const radar = createRadar(leftColumn); // at its foot, the roster and the log over it
   const blips = createBlips();
   const links = createLinks();
   let blinkIds = [], blinkUntil = -Infinity; // the ships whose objective markers blink, until this sim time (see blinkTarget)
@@ -1744,6 +1559,7 @@ export function createHud(root) {
   const comboFill = el('span', 'combo-fill', el('span', 'combo-bar', comboRow));
   const lowEl = el('div', 'low-flight', board, 'LOW FLIGHT');
   const fpsEl = el('div', 'fps', board, '-- FPS');
+  fpsEl.hidden = true;
   const probeEl = el('div', 'probe', board);
   probeEl.hidden = true;
   const debugEl = el('div', 'debug-note', board); // the debug keys' own line
@@ -1755,25 +1571,28 @@ export function createHud(root) {
   card.hidden = true;
   const live = el('div', 'sr-only', root); // the one line read out in flight
   live.setAttribute('aria-live', 'polite');
-  const noticeEl = el('div', 'lock-notice', root);
+  const deck = createDeck(root), noticeEl = deck.notice;
   const hintEl = el('div', 'steer-hint', root);
-  const warnings = el('div', 'warnings', root); // under the reticle: LOCK, MISSILE under it, a Tether's TRACTOR LOCK and BROADSIDE
-  const lockWarnEl = el('div', 'lock-warn', warnings);
-  const missileWarnEl = el('div', 'missile-warn', warnings);
-  const tractorWarnEl = el('div', 'lock-warn', warnings);
-  const broadsideWarnEl = el('div', 'lock-warn', warnings);
-  const latchWarnEl = el('div', 'lock-warn', warnings);
-  const launchWarnEl = el('div', 'launch-warn', warnings);
-  const noteWarns = el('div', 'reticle-notes', warnings); // the timed ones: shields, a dome's first hit, a refusal
+  // Under the sight, a row of small panels: LOCK (outlined), what is in flight at you (filled red: a missile or a mine,
+  // a broadside); under it what holds you, the launch and the timed notes, a line each.
+  const warnings = el('div', 'warnings', root), warnRow = el('div', 'warn-row', warnings);
+  const lockWarnEl = el('div', 'warn lock-warn', warnRow);
+  const missileWarnEl = el('div', 'warn flying missile-warn', warnRow);
+  const broadsideWarnEl = el('div', 'warn flying broadside-warn', warnRow);
+  const tractorWarnEl = el('div', 'warn hold-warn', warnings);
+  const latchWarnEl = el('div', 'warn hold-warn', warnings);
+  const launchWarnEl = el('div', 'warn calm launch-warn', warnings);
+  const noteWarns = el('div', 'reticle-notes', warnings); // shields down, a dome's first hit, a refusal
   const cloakTint = el('div', 'cloak-tint', root);
   const scanRing = el('div', 'scan-ring', root); // a scanner pulse's sweep, replayed on each use
   const ionStatic = el('div', 'ion-static', root);
   const notice = noticeClock(NOTICE_SECONDS);
   const messages = createBoard();
-  let drawn = -1, spoken = 0, debugLeft = 0, shownWidth = 0, shownHeight = 0, shownLines = -1, shownRoster = null, logTop = Infinity; // where the log (and the roster under it) starts, for the marks
+  const kitShown = new Map(), reticleShown = new Map();
+  let drawn = -1, spoken = 0, debugLeft = 0, shownWidth = 0, shownHeight = 0, shownLines = -1, shownRoster = null;
 
   // The log, standing on the left column over the roster without widening it: news over the pilots' voices.
-  const log = el('div', 'log', gauges);
+  const log = el('div', 'log', leftColumn);
   const newsBox = el('div', 'log-news', log), voiceBox = el('div', 'log-voices', log);
   const newsShown = new Map(), voiceShown = new Map(), voiceLines = [];
   const drawLog = () => {
@@ -1787,9 +1606,9 @@ export function createHud(root) {
   };
 
   // Left edge, while a wing is out: a card per wingman (see rosterCard), its callsign, hull-and-shield bar, a beacon's
-  // seconds left, and an elite's tag and kit as chips. It tops the left column (its CSS order), above the radar and the
-  // gauges, so the three stack and never overlap.
-  const roster = el('div', 'roster', gauges);
+  // seconds left, and an elite's tag and kit as chips. It tops the left column (its CSS order), above the radar, so the
+  // two never overlap.
+  const roster = el('div', 'roster', leftColumn);
   roster.hidden = true;
   // Right edge, under the score, while the enemy has kitted or named ships out: a card each (see foeRows), mirrored, in
   // the enemy's side mark.
@@ -1825,136 +1644,6 @@ export function createHud(root) {
   function updateRoster(sim) {
     drawRoster(roster, rosterState, sim.player.alive ? rosterRows(sim) : []);
     drawRoster(foes, foeState, foeRows(sim, foeCap(window.innerHeight)), markCard);
-  }
-
-  // Bottom right: the consumables beside the modules, above the secondary panel. Rows are rebuilt only when the set changes.
-  const bay = el('div', 'bay', root);
-  const kitNotes = el('div', 'kit-notes', bay), kitShown = new Map(), reticleShown = new Map();
-  const kitRow = el('div', 'kit-row', bay);
-  const supplyBar = el('div', 'supplies', kitRow);
-  const moduleBar = el('div', 'modules', kitRow);
-  const packBar = el('div', 'pack', kitRow);
-  packBar.title = 'DRONES';
-  let packUi = [];
-  const volleyBar = el('div', 'volley', kitRow);
-  volleyBar.title = 'BROADSIDE';
-  const volleyUi = [el('i', 'volley-pip', volleyBar), el('i', 'volley-pip', volleyBar)];
-  function updateVolley(sim) {
-    const loads = volleyPips(sim);
-    setHidden(volleyBar, !loads);
-    loads?.forEach((load, i) => {
-      volleyUi[i].classList.toggle('on', load >= 1);
-      volleyUi[i].style.setProperty('--built', load.toFixed(2));
-    });
-  }
-  function updatePack(sim) {
-    const rows = packPips(sim);
-    setHidden(packBar, !rows);
-    if (!rows) return;
-    if (packUi.length !== rows.out.length) {
-      packBar.replaceChildren();
-      packUi = rows.out.map(() => el('i', 'pack-pip', packBar));
-    }
-    const building = rows.out.indexOf(false); // the bay builds the first lost
-    rows.out.forEach((out, i) => {
-      packUi[i].classList.toggle('on', out);
-      packUi[i].style.setProperty('--built', i === building ? rows.next.toFixed(2) : '0');
-    });
-  }
-  const warmRow = el('div', 'warm-row', bay); // the beam carbine's warmth, over the secondaries
-  el('span', 'sec-name', warmRow, 'BEAM');
-  const warmFill = el('span', 'sec-fill', el('span', 'sec-bar', warmRow));
-  function updateWarmth(player) {
-    const warm = warmthOf(player);
-    setHidden(warmRow, warm === null);
-    if (warm !== null) warmFill.style.transform = `scaleX(${warm.toFixed(3)})`;
-  }
-  const panel = el('div', 'secondaries', bay);
-  let shownLayout = '';
-  let panelRows = [];
-  function updatePanel(player) {
-    const rows = secondaryRows(player);
-    const layout = panelLayout(rows);
-    if (layout !== shownLayout) {
-      shownLayout = layout;
-      panel.replaceChildren();
-      panelRows = rows.map((r) => {
-        const row = el('div', 'sec-row', panel);
-        el('span', 'sec-key', row, r.key);
-        el('span', 'sec-name', row, r.name);
-        const pips = el('span', 'sec-pips', row);
-        const pipEls = Array.from({ length: r.max }, () => el('span', 'sec-pip', pips));
-        const bar = el('span', 'sec-bar', row);
-        return { row, pipEls, fill: el('span', 'sec-fill', bar) };
-      });
-    }
-    rows.forEach((r, i) => {
-      const ui = panelRows[i];
-      ui.row.classList.toggle('selected', r.selected);
-      ui.pipEls.forEach((pip, k) => pip.classList.toggle('on', k < r.charges));
-      ui.fill.style.transform = `scaleX(${r.recharge.toFixed(3)})`;
-      ui.row.classList.toggle('empty', r.charges === 0);
-    });
-  }
-
-  let shownModules = '';
-  let moduleUi = [];
-  function updateModules(player) {
-    const rows = moduleRows(player);
-    const layout = moduleLayout(rows);
-    if (layout !== shownModules) {
-      shownModules = layout;
-      moduleBar.replaceChildren();
-      moduleUi = rows.map((r) => {
-        const cell = el('div', 'mod', moduleBar);
-        cell.title = r.name;
-        el('span', 'mod-key', cell, r.key);
-        const dial = el('span', 'mod-dial', cell);
-        const icon = svg('svg', { class: 'mod-icon', viewBox: '0 0 16 16' }, dial);
-        svg('path', { d: MODULE_ICONS[r.id] }, icon);
-        return { cell, dial, time: el('span', 'mod-time', cell) };
-      });
-    }
-    rows.forEach((r, i) => {
-      const ui = moduleUi[i];
-      setAttr(ui.cell, 'data-state', r.state);
-      ui.dial.style.setProperty('--sweep', r.sweep.toFixed(3));
-      setText(ui.time, r.state === 'ready' ? '' : moduleTime(r.left));
-    });
-  }
-
-  let shownSupplies = '';
-  let supplyUi = [];
-  let supplyNext = null;
-  function updateSupplies(player, side) {
-    const rows = consumableRows(player, side);
-    const layout = consumableLayout(rows);
-    if (layout !== shownSupplies) {
-      shownSupplies = layout;
-      supplyBar.replaceChildren();
-      supplyUi = rows.map((r) => {
-        const cell = el('div', 'supply', supplyBar);
-        cell.title = r.name;
-        const dial = el('span', 'supply-dial', cell);
-        const icon = svg('svg', { class: 'supply-icon', viewBox: '0 0 16 16' }, dial);
-        svg('path', { d: CONSUMABLE_ICONS[r.id] }, icon);
-        return { cell, count: el('span', 'supply-count', cell) };
-      });
-      supplyNext = rows.length > 1 ? el('span', 'supply-next', supplyBar) : null;
-    }
-    if (supplyNext) {
-      setHidden(supplyNext, rows.filter((r) => !r.out).length < 2); // the next key switches, when there is a choice
-      const next = keyText('nextConsumable'); // read each frame: a rebind changes no layout here
-      setText(supplyNext, next);
-    }
-    const use = keyText('useConsumable');
-    rows.forEach((r, i) => {
-      const ui = supplyUi[i];
-      ui.cell.classList.toggle('selected', r.selected);
-      ui.cell.classList.toggle('out', r.out);
-      setAttr(ui.cell, 'data-key', r.selected ? use : '');
-      setText(ui.count, `×${r.count}`);
-    });
   }
 
   /** The selected secondary's cues: the seeker's lock diamond, the swarm's paints, the lance's charge ring and overcharge band. */
@@ -2013,9 +1702,9 @@ export function createHud(root) {
       cardUnder.textContent = c.under ?? '';
     }
     drawLog();
-    showLines(kitNotes, messages.kit, kitShown, (l) => textNode('kit-note', l), (node, l) => { if (node.textContent !== l.text) node.textContent = l.text; });
+    showLines(deck.kitNotes, messages.kit, kitShown, (l) => textNode('kit-note', l), (node, l) => { if (node.textContent !== l.text) node.textContent = l.text; });
     const notes = messages.reticle.map((r) => ({ ...r, id: r.key }));
-    showLines(noteWarns, notes, reticleShown, (l) => textNode('reticle-note', l), (node, l) => {
+    showLines(noteWarns, notes, reticleShown, (l) => textNode('warn reticle-note', l), (node, l) => {
       if (node.textContent !== l.text) node.textContent = l.text;
       node.classList.toggle('calm', l.calm);
     });
@@ -2028,8 +1717,12 @@ export function createHud(root) {
     let limit = status.getBoundingClientRect().bottom;
     if (width < CARD_BESIDE && !card.hidden) limit = Math.max(limit, card.getBoundingClientRect().bottom);
     fitLog(messages, () => log.getBoundingClientRect().top, limit + 6, drawLog);
-    logTop = log.getBoundingClientRect().top; // empty, it is the roster's top: the log stands on it
   }
+
+  // Everything an arrow or a label must not lie on, measured as it changes size (see panels.js).
+  const panels = createPanels(root, [
+    sector, phase, stepsEl, twist, callsEl, bayEl, battleEl, bossEl, board, foes, card, log, roster, ...radar.parts, deck.el, deck.pips, noticeEl, deck.kitNotes, warnings,
+  ], { card, warnings });
 
   const w = new THREE.Vector3();
   const rel = new THREE.Vector3();
@@ -2040,11 +1733,11 @@ export function createHud(root) {
     /** Say a message in its homes (see messages.js messageFor), the one way in. */
     show(message) {
       messages.show(message);
-      if (message?.reticle?.flash) restart(gauges.querySelector('.g-shield'), 'gauge-flash');
+      if (message?.reticle?.flash) deck.shieldWarning();
     },
-    /** A close scatter kill gave the boost back: its gauge flashes. */
+    /** A close scatter kill gave the boost back: its bar flashes. */
     boostRefill() {
-      restart(gauges.querySelector('.g-boost'), 'gauge-refill'); // not gauge-flash, the shield's red warning
+      deck.boostRefill();
     },
     /** A debug key's word, small and dim under the FPS. */
     debug(text) {
@@ -2061,8 +1754,9 @@ export function createHud(root) {
       blinkIds = Array.isArray(ids) ? ids : [ids];
       blinkUntil = now + seconds;
     },
-    /** The frame probe's line under the FPS, or null to hide it. */
+    /** The frame probe's line under the FPS, or null to hide both. */
     setProbe(text) {
+      setHidden(fpsEl, text === null);
       setHidden(probeEl, text === null);
       if (text !== null) setText(probeEl, text);
     },
@@ -2070,9 +1764,9 @@ export function createHud(root) {
     setEntry(level) {
       entry.style.opacity = level.toFixed(3);
     },
-    /** A consumable was used: the consumables row flashes, and a scanner pulse sweeps its ring out from the ship. */
+    /** A consumable was used: the consumables flash, and a scanner pulse sweeps its ring out from the ship. */
     consumableUsed(id) {
-      restart(supplyBar, SUPPLY_FLASH);
+      deck.used();
       if (id === 'scanner') restart(scanRing, 'sweep');
     },
     /** The light the jump between sectors goes through, over the whole screen, `level` 0 (none) to 1 (covered); `calm`: a dark veil in its place. */
@@ -2098,10 +1792,9 @@ export function createHud(root) {
       const width = window.innerWidth, height = window.innerHeight;
       setAttr(overlay, 'viewBox', `0 0 ${width} ${height}`);
       const p = sim.player;
-      shield(p.dmg.shield, p.dmg.shieldMax, p.acid > 0);
-      hull(p.dmg.hull + p.dmg.flesh, p.dmg.hullMax + p.dmg.fleshMax); // a Bloom pilot's flesh is hull that heals (see sides.js)
-      boost(p.flight.boost, sim.playerParams.boostMax);
-      updateDark(sim);
+      deck.update(sim);
+      edgeAt.boxes = panels.boxes;
+      names.length = 0;
       setText(sector, runLabel(sim));
       const battle = sim.battleStatus?.() ?? null; // once a frame: it looks over the fleets
       const raid = sim.phase === 'raid' ? sim.raidStatus() : null; // once a frame: it counts the fighters
@@ -2195,11 +1888,12 @@ export function createHud(root) {
       document.body.toggleAttribute('data-unlocked', marks.dot);
       const said = lockNotice(input);
       setText(noticeEl, said);
-      noticeEl.classList.toggle('show', notice.step(said, dt));
+      const noticing = notice.step(said, dt);
+      noticeEl.classList.toggle('show', noticing);
       const hint = steerHint(input);
       setText(hintEl, hint);
       hintEl.classList.toggle('show', hint !== '');
-      hintEl.style.top = `${steerHintTop(width, height)}px`;
+      hintEl.style.top = `${steerHintTop(width, height, panels.warnings ? panels.warnings.y + panels.warnings.h : 0)}px`;
       const dz = STEER_DEAD_ZONE * Math.min(width, height) / 2;
       setAttr(deadZone, 'cx', cx); setAttr(deadZone, 'cy', cy); setAttr(deadZone, 'r', dz);
       deadZone.style.display = marks.ring ? '' : 'none';
@@ -2254,6 +1948,7 @@ export function createHud(root) {
       if (gateSeen) {
         setAttr(gateMark, 'transform', `translate(${gs.x},${gs.y})`);
         setText(gateLabel, gateText(sim.gate.pos.distanceTo(me.position), sim.gate.hole, sim.gate.breakOff));
+        settle(gateLabel, gateLabel.textContent, gs.x, gs.y, GATE_LABEL_Y);
       } else if (gateOn) edgeArrow(gateArrow, gs, cx, cy);
 
       const heading = approachOf(sim), bs = heading ? projectToScreen(heading.mouth, camera, width, height) : null;
@@ -2277,6 +1972,7 @@ export function createHud(root) {
       if (planetSeen) {
         setAttr(planetMark, 'transform', `translate(${ps.x},${ps.y})`);
         setText(planetLabel, mark.open ? planetText(Math.max(0, planetAt.distanceTo(me.position) - descent.radius * ATMOSPHERE_SHELL)) : descentShut(sim.waveTotal));
+        settle(planetLabel, planetLabel.textContent, ps.x, ps.y, PLANET_LABEL_Y);
       } else if (descent) edgeArrow(planetArrow, ps, cx, cy);
 
       // Each standing objective target, then each relay powering a dome over one, then each radar (see groundMark): a
@@ -2298,21 +1994,25 @@ export function createHud(root) {
         if (seen) {
           setAttr(mark, 'transform', `translate(${s.x},${s.y})`);
           setText(label, groundText(e, kind, at.distanceTo(me.position)));
+          settle(label, label.textContent, s.x, s.y, TARGET_LABEL_Y);
         } else edgeArrow(arrow, s, cx, cy);
       }
       for (let i = marked; i < targetMarks.length; i++) targetMarks[i].mark.style.display = targetMarks[i].arrow.style.display = 'none';
 
       // Each fighter making for its bay: its mark in view (a fighter repaired aboard comes back whole).
       const docking = p.alive ? dockingFighters(sim) : [];
-      dockMarks.forEach((mark, i) => {
-        const e = docking[i], s = e ? projectToScreen(view.poseOf(e).position, camera, width, height) : null;
+      dockMarks.forEach(({ mark, label }, i) => {
+        const e = docking[i], at = e && view.poseOf(e).position, s = e ? projectToScreen(at, camera, width, height) : null;
         const seen = Boolean(e) && onScreen(s, width, height);
         mark.style.display = seen ? '' : 'none';
-        if (seen) setAttr(mark, 'transform', `translate(${s.x},${s.y - 8 - bracketSize(view.poseOf(e).position.distanceTo(camera.position)) / 2})`);
+        if (!seen) return;
+        const top = s.y - 8 - bracketSize(at.distanceTo(camera.position)) / 2;
+        setAttr(mark, 'transform', `translate(${s.x},${top})`);
+        named(label, DOCKING, s.x, top, JOB_LABEL_Y, at.distanceTo(me.position));
       });
 
       drawRaid(sim, raid, nextUp, view, camera, width, height);
-      ovarchMarks(sim, view, camera, width, height);
+      ovarchMarks(sim, view, camera, width, height, standLine);
 
       // A battle's ships on their jobs: each one's mark in view, or its arrow.
       const jobs = p.alive && battle ? jobMarks(sim) : NO_MARKS;
@@ -2325,7 +2025,9 @@ export function createHud(root) {
         if (seen) {
           mark.classList.toggle('ours', m.ours);
           setText(label, m.word);
-          setAttr(mark, 'transform', `translate(${s.x},${s.y - 8 - bracketSize(at.distanceTo(camera.position)) / 2})`);
+          const top = s.y - 8 - bracketSize(at.distanceTo(camera.position)) / 2;
+          setAttr(mark, 'transform', `translate(${s.x},${top})`);
+          named(label, m.word, s.x, top, JOB_LABEL_Y, at.distanceTo(me.position));
         } else if (m.arrow) edgeArrow(arrow, s, cx, cy);
       });
 
@@ -2338,10 +2040,10 @@ export function createHud(root) {
         if (!seen) return;
         setAttr(mark, 'transform', `translate(${s.x},${s.y})`);
         setText(label, `WAKING ${w.left}`);
+        settle(label, label.textContent, s.x, s.y, WAKE_LABEL_Y);
       });
 
       // A bounty's ace while it flies: a marker with its name in view, an edge arrow out of it, at any range.
-      names.length = 0;
       const ace = p.alive ? liveAce(sim) : undefined;
       const as = ace ? projectToScreen(view.poseOf(ace).position, camera, width, height) : null;
       const aceSeen = ace && onScreen(as, width, height);
@@ -2351,7 +2053,7 @@ export function createHud(root) {
         setAttr(aceMark, 'transform', `translate(${as.x},${as.y})`);
         setText(aceLabel, aceName(ace, sim));
         tint(aceLabel, markOf(ace, sim));
-        foeName(aceLabel, aceLabel.textContent, as.x, as.y + ACE_LABEL_Y, view.poseOf(ace).position.distanceTo(me.position));
+        foeName(aceLabel, aceLabel.textContent, as.x, as.y, ACE_LABEL_Y, view.poseOf(ace).position.distanceTo(me.position), ace);
       } else if (ace) edgeArrow(aceArrow, as, cx, cy);
 
       // Each named pilot flying: their marker and callsign in view, an edge arrow out of it, at any range.
@@ -2367,10 +2069,10 @@ export function createHud(root) {
           setText(label, m.label);
           tint(label, markOf(m.ship, sim));
           const far = view.poseOf(m.ship).position.distanceTo(me.position);
-          foeName(label, m.label, ps.x, ps.y + ACE_LABEL_Y, far);
-          setText(under, m.under);
+          const placed = foeName(label, m.label, ps.x, ps.y, ACE_LABEL_Y, far, m.ship);
+          setText(under, placed ? m.under : ''); // nothing under a name that is left off
           tint(under, markOf(m.ship, sim));
-          if (m.under) foeName(under, m.under, ps.x, ps.y + ACE_LABEL_Y + UNDER_LABEL, far);
+          if (placed && m.under) foeName(under, m.under, ps.x, ps.y, ACE_LABEL_Y + UNDER_LABEL, far, m.ship);
         } else if (m) {
           edgeArrow(arrow, ps, cx, cy);
           arrow.classList.toggle('arrow-warned', m.ship === warned);
@@ -2385,7 +2087,7 @@ export function createHud(root) {
         setAttr(helpMark, 'transform', `translate(${hs.x},${hs.y})`);
         setText(helpLabel, on.label);
         tint(helpLabel, markOf(on.ship, sim));
-        foeName(helpLabel, on.label, hs.x, hs.y + ACE_LABEL_Y, view.poseOf(on.ship).position.distanceTo(me.position));
+        foeName(helpLabel, on.label, hs.x, hs.y, ACE_LABEL_Y, view.poseOf(on.ship).position.distanceTo(me.position), on.ship);
       } else if (on) edgeArrow(helpArrow, hs, cx, cy);
 
       // Each wingman: its chevron and callsign in view, its edge arrow out of view within ALLY_ARROW_RANGE.
@@ -2405,9 +2107,8 @@ export function createHud(root) {
           setText(label, said.taken ? `${said.callsign} TAKEN` : said.lost ? `${said.callsign} LOST` : said.callsign);
           mark.classList.toggle('taken', said.taken || said.lost); // in the Bloom's mark colour, a rider on it
           second.style.display = said.elite ? '' : 'none';
-          setAttr(label, 'y', said.elite ? -15 : -10); // above the doubled chevron
           label.style.opacity = said.alpha.toFixed(2);
-          named(label, label.textContent, s.x, top + (said.elite ? -15 : -10), far);
+          named(label, label.textContent, s.x, top, said.elite ? -15 : -10, far); // above the doubled chevron
         } else if (arrow.style.display === '') edgeArrow(arrow, s, cx, cy);
       }
       for (let i = winged; i < wingMarks.length; i++) wingMarks[i].mark.style.display = wingMarks[i].arrow.style.display = 'none';
@@ -2420,7 +2121,7 @@ export function createHud(root) {
         const far = pod.pos.distanceTo(me.position);
         setAttr(mark, 'transform', `translate(${ps.x},${ps.y})`);
         setText(label, `${pod.callsign} · POD ${Math.round(far)}`);
-        named(label, label.textContent, ps.x, ps.y + 24, far);
+        named(label, label.textContent, ps.x, ps.y, POD_LABEL_Y, far);
       }
       for (let i = podded; i < podMarks.length; i++) podMarks[i].mark.style.display = 'none';
       // The objective ships: a mark with their name and distance in view, an edge arrow with the same label out of it.
@@ -2452,15 +2153,16 @@ export function createHud(root) {
             setAttr(m.hull, 'width', 2 * half * (o.dmg.hull / o.dmg.hullMax));
             base = half + 22;
           }
-          const w = m.label.textContent.length * LABEL_CHAR + 4; // labels never overlap: a later one in the list (lane order) steps down a line
+          const w = wideOf(m.label.textContent); // labels never overlap: a later one in the list (lane order) steps down a line
           const y = stackedY(placedX, placedY, placedW, placed, os.x, os.y + base, w);
-          placedX[placed] = os.x; placedY[placed] = y; placedW[placed++] = w;
-          setAttr(m.label, 'y', y - os.y);
+          const stood = settle(m.label, m.label.textContent, os.x, os.y, y === os.y + base ? base : y - os.y);
+          if (stood !== null) { placedX[placed] = os.x; placedY[placed] = stood; placedW[placed++] = w; }
         } else {
           edgeArrow(m.arrow, os, cx, cy);
-          const inward = isCourier ? 30 : 24, wide = 46; // the label sits inside the arrow, clear of the edge it is pinned to
-          setAttr(m.arrowLabel, 'x', edgeAt.x - edgeAt.cos * (inward + wide * Math.abs(edgeAt.cos)));
-          setAttr(m.arrowLabel, 'y', edgeAt.y - edgeAt.sin * inward + 4);
+          const off = isCourier ? 30 : 24, wide = 46; // the label sits inside the arrow, clear of the edge it is pinned to
+          const lx = edgeAt.x - edgeAt.cos * (off + wide * Math.abs(edgeAt.cos)), ly = edgeAt.y - edgeAt.sin * off + 4;
+          setAttr(m.arrowLabel, 'x', lx);
+          setAttr(m.arrowLabel, 'y', clearLine(panels.boxes, lx, ly, wideOf(m.arrowLabel.textContent), height, Infinity) ?? ly);
         }
       }
       if (!courierDrawn) courierMark.mark.style.display = courierMark.arrow.style.display = courierMark.arrowLabel.style.display = 'none';
@@ -2514,8 +2216,10 @@ export function createHud(root) {
         tint(bracket, markOf(held, sim));
         setText(plateText, shut ? closedWord(p.why, shut) : raidMarked.includes(target) ? '' : targetLine(target, sim));
         tint(plateText, markOf(held, sim));
-        setAttr(plateText, 'x', s.x); setAttr(plateText, 'y', s.y + Math.max(size / 2, held.ace || held.pilot ? ACE_LABEL_Y : 0) + (underMark(held, sim) ? UNDER_LABEL : 0) + 14); // under an ace's or a pilot's name
-        plateText.style.display = '';
+        const under = s.y + Math.max(size / 2, held.ace || held.pilot ? ACE_LABEL_Y : 0) + (underMark(held, sim) ? UNDER_LABEL : 0) + 14; // under an ace's or a pilot's name
+        const line = clearLine(boxesFor(held), s.x, under, wideOf(plateText.textContent), height, TARGET_LINE_MOST);
+        plateText.style.display = line === null ? 'none' : '';
+        if (line !== null) { setAttr(plateText, 'x', s.x); setAttr(plateText, 'y', line); }
         // as the sim aims the guns
         const aim = target && leadTarget(me.position, targetAt, rel.copy(target.flight.velocity).sub(p.flight.velocity), p.primary.shot.speed, w);
         if (aim) {
@@ -2529,12 +2233,6 @@ export function createHud(root) {
         lead.style.display = 'none';
       }
 
-      updatePanel(p);
-      updateWarmth(p);
-      updateModules(p);
-      updatePack(sim);
-      updateVolley(sim);
-      updateSupplies(p, sim.ship?.side);
       updateRoster(sim);
       cloakTint.classList.toggle('on', p.cloaked);
       ionStatic.classList.toggle('on', sim.twist === 'ion' && p.alive);
@@ -2544,7 +2242,7 @@ export function createHud(root) {
         flashLevel[side] = Math.max(0, flashLevel[side] - FLASH_FADE * dt);
         flash[side].style.opacity = flashLevel[side].toFixed(3);
       }
-      messages.step(dt);
+      messages.step(dt, { holdKit: noticing && document.body.dataset.mode !== 'aboard' }); // one kind at a time over the deck
       // The log is measured when something above or in it can have moved: a line, the card, the status lines (which
       // of them say anything), the roster or the window.
       const lines = (sector.textContent && 1) | (phase.textContent && 2) | (twist.textContent && 4) | (callsEl.textContent && 8)

@@ -1,4 +1,4 @@
-// A scripted hand against the Snare (not a test file itself): handskit's shooter for the fighters, and for a joint, as
+// A jump trap's sim, and a scripted hand against the Snare (not a test file itself): handskit's shooter for the fighters, and for a joint, as
 // anyone with eyes would: round to where it shows before firing, steering off the hull (the push the AI pilots feel,
 // 1.2 s ahead) and holding fire while swerving hard.
 import { Vector3 } from 'three';
@@ -6,6 +6,22 @@ import { hullAvoidance } from '../src/sim/capital.js';
 import { shipHit } from '../src/sim/boss.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { shooter } from './handskit.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { createSim } from '../src/sim/world.js';
+import { SOLO } from '../src/sim/sectormix.js';
+import { fillTerritory } from '../src/sim/territory.js';
+import { createRun, sectorOptions } from '../src/sim/run.js';
+
+/** A run at a jump trap, and its sim. */
+export const trapRun = (number = 8, side = 'compact', over = {}) => ({
+  ...createRun(3, [], 'wayfarer', side), sector: number, boss: null, planet: false, twist: null, mix: SOLO,
+  territory: fillTerritory('rival1', side, side === 'compact' ? 'hegemony' : 'compact'), leg: 'trap', snared: true, ...over,
+});
+export const trapSim = (run = trapRun(), level = 3) => createSim({
+  ...sectorOptions(run), tuning: { ...TUNING_DEFAULTS },
+  loadout: mergeLoadout({ primary: { id: 'pulse', level }, secondaries: [{ id: 'seeker', level }], shield: { id: 'standard', level }, modules: [] }),
+});
 
 const FIGHTER_NEAR = 300;  // a fighter this near is turned on first
 const STAND = 190;         // a hidden joint is come at from this far out along its mount

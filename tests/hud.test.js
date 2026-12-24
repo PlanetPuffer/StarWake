@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, secondaryRows, panelLayout, moduleRows, moduleLayout, moduleTime, runLabel, phaseLabel, bossBar, bossTags, scoreText, comboText, gateText, targetText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, MODULE_ICONS, placeLabel, descentMark, descentShut, twistTag, callsText, lockWarning, kitLine, enemyLock, gaugeText, chargeState, dangerous } from '../src/ui/hud.js';
+import { lockNotice, steerHint, steerHintTop, steerMarks, noticeClock, runLabel, phaseLabel, bossBar, bossTags, scoreText, comboText, gateText, targetText, planetText, entryLevel, ENTRY_SWAP, ENTRY_TIME, CEILING_WARN, LOCK_NOTICE, RELOCK_NOTICE, CENTRE_HINT, placeLabel, descentMark, descentShut, twistTag, callsText, lockWarning, kitLine, enemyLock, chargeState, dangerous } from '../src/ui/hud.js';
+import { gaugeText } from '../src/ui/deckmodel.js';
 import { slotHint, twistNote } from '../src/ui/messages.js';
 import { arrivalSaid, cardSaid, newsSaid } from './messagekit.js';
 
@@ -9,10 +10,8 @@ const wave = (ev) => cardSaid({ type: 'waveStart', ...ev });
 import { createSim } from '../src/sim/world.js';
 import { SEAL_TIME, createStaying, seal } from '../src/sim/staying.js';
 import { STEER_DEAD_ZONE } from '../src/input/input.js';
-import { MODULE_IDS } from '../src/sim/arsenal.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
-import { createModule } from '../src/sim/modules.js';
-import { createSecondary, spendCharge } from '../src/sim/weapons.js';
+import { createSecondary } from '../src/sim/weapons.js';
 
 const state = (over = {}) => ({ locked: false, lockPending: false, lockFailed: true, lockWorked: false, steerArmed: true, ...over });
 
@@ -36,9 +35,10 @@ test('the steer hint stands clear below the ring and the warnings, whatever the 
   for (const [w, h] of [[800, 600], [1920, 1080], [3840, 2160], [5120, 2880], [7680, 4320], [1200, 3000]]) {
     const ring = (STEER_DEAD_ZONE * Math.min(w, h)) / 2, below = steerHintTop(w, h) - h / 2;
     assert.ok(below >= ring + 8, `${w}×${h}: the hint ${below}px under the centre, the ring ${ring}px round it`);
-    assert.ok(below >= 84, `${w}×${h}: the hint ${below}px under the centre, among the warnings`);
+    assert.ok(below >= 84, `${w}×${h}: the hint ${below}px under the centre`);
   }
   assert.equal(steerHintTop(1920, 1080), 540 + 84, 'as before where the ring is small');
+  assert.equal(steerHintTop(1920, 1080, 700), 712, 'under the warnings while they reach farther down');
 });
 
 test('steering marks: the ring only before steering, then only the dot; nothing while locked or locking', () => {
@@ -62,59 +62,6 @@ test('the notice shows for 4 s, hides, and shows again only when it changes', ()
   assert.equal(clock.step(LOCK_NOTICE, 0), true);   // …and the same one, said again, shows afresh
   assert.equal(clock.step(LOCK_NOTICE, 3.9), true);  // for its full time
   assert.equal(clock.step(LOCK_NOTICE, 0.2), false);
-});
-
-test('secondaryRows lists each equipped secondary with the key of its slot, charges and recharge progress', () => {
-  const seeker = createSecondary('seeker', 1); // 2 charges, 5 s each
-  const emp = createSecondary('emp', 5, 2); // in the third slot, the second left empty
-  spendCharge(seeker);
-  seeker.rechargeT = 1.25;
-  const rows = secondaryRows({ secondaries: [seeker, emp], selected: 1 });
-  assert.deepEqual(rows, [
-    { key: '1', name: 'SEEKER MISSILE', level: 1, charges: 1, max: 2, recharge: 0.25, selected: false },
-    { key: '3', name: 'EMP BURST', level: 5, charges: 1, max: 1, recharge: 1, selected: true },
-  ]);
-});
-
-test('the secondary panel is rebuilt when a weapon moves to another slot, not when charges or the selection change', () => {
-  const seeker = createSecondary('seeker', 1, 0);
-  const flak = createSecondary('flak', 1, 2);
-  const before = panelLayout(secondaryRows({ secondaries: [seeker, flak], selected: 0 }));
-  spendCharge(flak);
-  flak.rechargeT = 1;
-  assert.equal(panelLayout(secondaryRows({ secondaries: [seeker, flak], selected: 1 })), before, 'charges and selection are drawn every frame');
-  const moved = panelLayout(secondaryRows({ secondaries: [seeker, createSecondary('flak', 1, 1)], selected: 0 }));
-  assert.notEqual(moved, before, 'the same item in another slot shows another key');
-});
-
-test("moduleRows reports each module's key, state, time left and cooldown sweep", () => {
-  const cloak = createModule('cloak', 1, 0);
-  const repair = createModule('repair', 1, 1); // 30 s cooldown
-  repair.active = 1.5;
-  assert.deepEqual(moduleRows({ modules: [cloak, repair] }), [
-    { key: 'Q', id: 'cloak', name: 'CLOAK', state: 'ready', left: 0, sweep: 0 },
-    { key: 'E', id: 'repair', name: 'REPAIR', state: 'active', left: 1.5, sweep: 0 },
-  ]);
-  repair.active = 0;
-  repair.cooldown = 15;
-  assert.deepEqual(moduleRows({ modules: [repair] }), [{ key: 'E', id: 'repair', name: 'REPAIR', state: 'cooling', left: 15, sweep: 0.5 }]);
-});
-
-test('the module row is rebuilt only when the equipped modules change', () => {
-  const cloak = createModule('cloak', 1, 0);
-  const before = moduleLayout(moduleRows({ modules: [cloak] }));
-  cloak.active = 3;
-  assert.equal(moduleLayout(moduleRows({ modules: [cloak] })), before, 'a running module is not a new layout');
-  assert.notEqual(moduleLayout(moduleRows({ modules: [createModule('cloak', 1, 1)] })), before, 'moved to F');
-  assert.notEqual(moduleLayout(moduleRows({ modules: [createModule('drone', 1, 0)] })), before, 'another module');
-  assert.equal(moduleLayout(moduleRows({ modules: [] })), '');
-});
-
-test('module time reads one decimal under 10 s and whole seconds above', () => {
-  assert.equal(moduleTime(3.25), '3.3');
-  assert.equal(moduleTime(0.04), '0.1', 'never 0.0 while something is still running');
-  assert.equal(moduleTime(9.96), '10');
-  assert.equal(moduleTime(14.2), '15');
 });
 
 test('the status line names the sector, its environment and its seed', () => {
@@ -268,10 +215,6 @@ test('the atmosphere wash covers the screen when the leg swaps, then clears by t
   let last = -1;
   for (let t = 0; t <= ENTRY_SWAP; t += 0.05) { assert.ok(entryLevel(t) >= last); last = entryLevel(t); }
   for (let t = ENTRY_SWAP; t <= ENTRY_TIME; t += 0.05) { assert.ok(entryLevel(t) <= last); last = entryLevel(t); }
-});
-
-test('every module has a HUD icon', () => {
-  for (const id of MODULE_IDS) assert.match(MODULE_ICONS[id] ?? '', /^M/, id);
 });
 
 // ---- A planet sector's descent, from arrival ----
@@ -455,7 +398,7 @@ test("the lance's readout: the charge ring to its charge time, then the overchar
   assert.deepEqual(chargeState(kit), { charge: 1, over: 0, charged: true, full: false }, 'no band to fill without an overcharge');
 });
 
-test('the shield gauge reads ACID while a boss\'s acid is on you', async () => {
+test('the hull\'s word reads ACID while a boss\'s acid is on you', async () => {
   const { installDom } = await import('./domkit.js');
   const { arena } = await import('./simkit.js');
   const { PerspectiveCamera } = await import('three');
@@ -467,13 +410,13 @@ test('the shield gauge reads ACID while a boss\'s acid is on you', async () => {
   const root = document.createElement('div'), hud = createHud(root), sim = arena();
   const view = { poseOf: (x) => ({ position: x.flight.position, quaternion: x.flight.quaternion }) };
   const draw = () => hud.update(sim, view, new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6), 60, 1 / 60, { locked: true, cursor: { x: 0, y: 0 }, steerArmed: true }, { lock: null, incoming: [] });
-  const marked = () => root.querySelectorAll('.gauge').filter((e) => e.classList.contains('acid')).map((e) => e.classList.contains('g-shield'));
+  const word = () => root.querySelectorAll('.vital-label').map((e) => e.textContent).slice(0, 2);
   draw();
-  assert.deepEqual(marked(), []);
+  assert.deepEqual(word(), ['SHIELD', 'HULL']);
   sim.player.acid = 1;
   draw();
-  assert.deepEqual(marked(), [true], 'the shield alone');
+  assert.deepEqual(word(), ['SHIELD', 'ACID']);
   sim.player.acid = 0;
   draw();
-  assert.deepEqual(marked(), []);
+  assert.deepEqual(word(), ['SHIELD', 'HULL']);
 });

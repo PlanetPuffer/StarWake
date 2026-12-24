@@ -1,6 +1,6 @@
 // Messages in flight (docs/superpowers/specs/2026-12-21-run-over-and-messages-design.md, Part 2). What the game says
 // has five homes: a card in the centre for a chapter or a danger, warnings under the reticle for what is on you now,
-// kit notes over the consumables for your own gear, the status line for what to do here, and a log at the bottom left
+// kit notes on the line over the flight deck for your own gear, the status line for what to do here, and a log at the bottom left
 // for what happened: the pilots' voices, with the news above them. `messageFor` says where an event's words go, and the
 // board holds what is showing, stepped by dt; hud.js draws it. Pure.
 //
@@ -648,7 +648,7 @@ export function latchWarning(sim) {
 export const launchWarning = (sim) => (sim.opening?.phase === 'bay' ? 'FIRE TO LAUNCH' : '');
 
 /** News and kit notes on screen at most, and how long each stays. */
-export const NEWS_MAX = 2, NEWS_TIME = 4, KIT_MAX = 3, KIT_TIME = 1.6;
+export const NEWS_MAX = 2, NEWS_TIME = 4, KIT_MAX = 2, KIT_TIME = 1.6;
 /** Voice lines on screen at most; a block's seconds after its last line; and how long after an exchange's the next waits. */
 export const VOICE_MAX = 3, VOICE_TIME = 5, VOICE_HOLD = 2.5;
 /** A card waiting this long for the centre is dropped. */
@@ -658,7 +658,8 @@ const SPEAK_GAP = 2;
 
 /**
  * What is on screen, stepped by `dt`: `show(message)` takes a message (messageFor's), `step(dt)` ages it, `clear()`
- * empties it (a new sector or leg; `sector` names the sector, for the once-a-sector hail). `centre` the card up (or null), `news` and `kit` their lines oldest first, `voices` blocks
+ * empties it (a new sector or leg; `sector` names the sector, for the once-a-sector hail), `step(dt, { holdKit })` stops the
+ * kit notes' clocks while they are not shown. `centre` the card up (or null), `news` and `kit` their lines oldest first, `voices` blocks
  * of `{ talk, lines }`, `reticle` the timed warnings, `boss` the tag on the boss bar, `spoken` the last line to read out
  * (`seq` counts them). `version` moves whenever something to draw changes.
  */
@@ -813,7 +814,7 @@ export function createBoard() {
         changed();
       }
     },
-    step(dt) {
+    step(dt, { holdKit = false } = {}) {
       clockNow += dt;
       const cur = board.centre;
       if (cur) {
@@ -837,7 +838,7 @@ export function createBoard() {
         up(next);
       }
       age(board.news, dt);
-      age(board.kit, dt);
+      if (!holdKit) age(board.kit, dt); // they wait while the line over the deck says something else
       age(board.reticle, dt);
       for (let i = board.voices.length - 1; i >= 0; i--) {
         const block = board.voices[i];

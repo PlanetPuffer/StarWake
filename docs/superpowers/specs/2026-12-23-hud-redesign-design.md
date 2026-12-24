@@ -2,7 +2,7 @@
 
 The owner, 2026-12-23: "Can we also redesign the overall HUD during flight? The right hand corner feels confusing to see and use."
 
-**Status: the owner picked C, 2026-12-23:** "For the HUD, let's try Option C. Keep the other design screenshots on the design doc, in case we revisit it." A and B are kept, with their pictures, under "Not chosen" at the end. Part 1 holds for any of the three; only part 2 is C's own, so going back to A or B replaces part 2 and the first build step. Not built yet.
+**Status: the owner picked C, 2026-12-23:** "For the HUD, let's try Option C. Keep the other design screenshots on the design doc, in case we revisit it." A and B are kept, with their pictures, under "Not chosen" at the end. Part 1 holds for any of the three; only part 2 is C's own, so going back to A or B replaces part 2 and the first build step. Steps 1 and 2 are built (see "Built").
 Pictures: `docs/mockups/flight-hud/pictures/` (`sheet-today`, `sheet-a`, `sheet-b`, `sheet-c`, and C at other sizes and sides).
 
 ## What is wrong today
@@ -199,3 +199,56 @@ B, round the sight: health left of the sight, weapons right of it.
 For comparison, the HUD before the redesign:
 
 ![The HUD before the redesign](../../mockups/flight-hud/pictures/sheet-today.jpg)
+
+## Built
+
+### Step 1, the deck (`hud-deck`)
+
+The deck as drawn: `src/ui/deck.js` (DOM) over `src/ui/deckmodel.js` (pure), `tests/deck.test.js` and
+`tests/decklayout.test.js` (Chrome, three sizes, fullest kit). The bay and the gauges are gone. Rulings made in the build:
+
+- The frame counter is hidden unless the probe is on, though the plan had it in step 3.
+- The score's combo row, the top-centre battle lines (the repair line among them) and the warnings are left for steps
+  2 and 3.
+- Only the deck's box is measured so far: it replaces the bay's estimate and edge arrows stop above it. The other
+  estimates are step 2's.
+- The radar, roster cards and comms moved into one column at the bottom left, so nothing shares the deck's corner.
+- At most two kit notes show over the deck (three before), and their clocks wait while the lock notice has the line.
+- A cooling tile's level steps with the seconds it shows, so it is written once a second.
+- Words on the tiles are in `TILE_WORDS`; the siege mortar and spore pod got icons of their own.
+- Consumables' small tiles carry no word, as in the chosen picture: the icon, key and count.
+- Aboard, the deck keeps to your health and stands between the comms and the bay panel, which covered the hull's
+  number; one bar under another in a window under 1150 px wide.
+- A number pad key shows as N and what it says (`N1`), so four of them stay apart.
+- The lock notice no longer fades out: your kit's notes take its line at once.
+- Not measured: heat (the machine was busy); `npm run gpuframe` was run in its place.
+
+### Step 2, arrows, labels and warnings (`hud-warnings`)
+
+`src/ui/panels.js` holds the panels' boxes and the rules for keeping off them; `tests/hudpanels.test.js` (pure) and
+`tests/hudpanelslayout.test.js` (Chrome: the real HUD over a real fleet battle, 36 ways to look, seven window sizes, and no
+measuring over forty steady frames). `npm run shot -- hud-warnings` for pictures. Rulings made in the build:
+
+- **Measuring.** One `ResizeObserver` watches the window and every panel. The browser calls it after its own layout, so
+  a box is read without making it lay anything out, and the next frame's arrows go by it. A line that a counting number
+  widens by up to 4 px is not measured again. The deck's own measuring moved here; `markKeepOuts` and its estimates are gone.
+- **An arrow** comes in along its own line from the centre to 20 px off the panel, so it still points the right way. Where
+  that would bring it within 90 px of the centre (a short window, with the warnings, the kit notes and the deck one over
+  another), it stands on the nearest line to its own that has room. The raid's arrows use the same rule, then stand
+  apart as before.
+- **A label** goes over or under a panel, whichever is nearer, up to 48 px. Farther than that its mark is behind the panel
+  too, and the label is left off. An edge arrow's label always shows. The warnings count as a panel. The lines
+  under one ship keep off one another as well, and your target's own line may move up to 90 px, since the warnings stand
+  where your target is. The steer hint goes under the warnings while they are up; it is no panel itself.
+- **Warnings** are one row in the order `LOCK`, missile or mine, `BROADSIDE`; what holds you (a tractor, a leech) takes a
+  line of its own, the timed notes the one under. `BROADSIDE` is filled, as in flight at you. They no longer blink, but for a
+  missile's last second, which has a white edge as well; that blink is half as fast as it was.
+- **Words** over the scene are 11 px at least, bold and outlined, by one rule. The blue and red ones wear the lifted
+  shades of the chosen picture (the comms' names had that blue already). A docking or bombing ship's word now hides where
+  a nearer ship's name covers it; its mark stays.
+- **With reduced motion** no mark, blip or warning blinks. The bars at the top still do, until step 3.
+- **The comms and the deck:** where the fullest deck (57 em) would reach under the left column, which is any window under
+  102 em wide, everything over the radar stands above the deck's line, whatever kit you carry. The radar's key goes where
+  that deck would cover it, in place of the fixed 1100 px.
+- The smallest words in the panels themselves (the cards' chips, the radar's key) are step 3's, with their panels.
+- Not measured: heat (the machine was busy).

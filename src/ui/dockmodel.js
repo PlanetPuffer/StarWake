@@ -19,11 +19,12 @@ export const clockText = (seconds) => `Bay clears you out in ${Math.max(1, Math.
 
 const KIND_NAMES = { energy: 'Energy', kinetic: 'Kinetic', explosive: 'Explosive', acid: 'Acid' };
 
-/** The dock's tabs in order. Mid-run the shop is closed (buying happens between runs); the rest only show. */
+/** The dock's tabs in order. Mid-run the shop and the capital are closed (buying happens between runs); the rest only show. */
 export function dockTabs({ midRun }) {
   return [
     { id: 'shop', label: 'Shop', disabled: midRun },
     { id: 'loadout', label: 'Loadout', disabled: false },
+    { id: 'capital', label: 'Capital', disabled: midRun },
     { id: 'encounters', label: 'Encounters', disabled: false },
     { id: 'war', label: 'War', disabled: false },
   ];
