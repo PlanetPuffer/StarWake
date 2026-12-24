@@ -98,10 +98,10 @@ test('its crews mend one part a run, the first in order that was broken before i
 
 test('a broken part changes the numbers it should and no other', () => {
   assert.deepEqual(WHOLE_PERKS, {
-    odds: YOUR_CAPITAL_ODDS, orders: null, flatOrders: false, quick: false, ward: false, service: 1, hulls: { bays: 1, defences: 1, engines: 1 }, improved: { levels: {}, dark: [] },
+    odds: YOUR_CAPITAL_ODDS, orders: { battle: 2, sector: 3 }, flatOrders: false, quick: false, ward: false, service: 1, hulls: { bays: 1, defences: 1, engines: 1 }, improved: { levels: {}, dark: [] },
   });
   const but = (id, over) => assert.deepEqual(capitalPerks({ broken: [id], levels: {} }), { ...WHOLE_PERKS, ...over }, id);
-  but('bays', { orders: { battle: 2, sector: 1 }, hulls: { ...WHOLE_PERKS.hulls, bays: PART_FLOOR } });
+  but('bays', { orders: { battle: 1, sector: 1 }, hulls: { ...WHOLE_PERKS.hulls, bays: PART_FLOOR } });
   but('defences', { hulls: { ...WHOLE_PERKS.hulls, defences: PART_FLOOR } });
   but('engines', { odds: { defence: 0.6, attack: 0.3 }, hulls: { ...WHOLE_PERKS.hulls, engines: PART_FLOOR } });
   but('decks', { service: 1.5 });
@@ -123,7 +123,7 @@ test('fixing: one part or all of them, 800 each, only what is broken and only wh
 test('an improvement changes the numbers it should and no other, and sleeps while its part is broken', () => {
   const but = (levels, over, broken = []) => assert.deepEqual(capitalPerks({ broken, levels }), { ...WHOLE_PERKS, improved: { levels, dark: broken }, ...over }, JSON.stringify(levels));
   but({ bays: 1 }, { quick: true });
-  but({ bays: 2 }, { quick: true, flatOrders: true, orders: { battle: 4, sector: 3 } });
+  but({ bays: 2 }, { quick: true, flatOrders: true, orders: { battle: 3, sector: 3 } });
   but({ engines: 1 }, { odds: { defence: 0.85, attack: 0.8 } });
   but({ engines: 2 }, { odds: { defence: 1, attack: 1 } });
   but({ decks: 1 }, { ward: true });

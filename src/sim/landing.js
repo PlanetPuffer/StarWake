@@ -330,7 +330,9 @@ const ORDER_NAMES = Object.freeze({ fighters: 'Fighters', elite: 'Elite', bomber
 /** The ranks the orders open at, by name (bayorders.js SOLD). */
 const AT_RANK = Object.freeze({ elite: 'At Corporal', pilot: 'At Sergeant', bombers: 'At Lieutenant' });
 /** The few words that stand in a refused order's price's place. */
-const REFUSED = Object.freeze({ battle: 'Battles only', sent: 'Already sent', full: 'Wing full', late: 'Too late', limit: 'Three sent', bays: 'Bays broken', none: 'No one free', fallen: 'None fallen' });
+const REFUSED = Object.freeze({ battle: 'Battles only', sent: 'Already sent', full: 'Wing full', late: 'Too late', bays: 'Bays broken', none: 'No one free', fallen: 'None fallen' });
+/** How many went, in a word, for the orders past the last one (capitalstate.js ORDERS). */
+const SENT = Object.freeze({ 2: 'Two', 3: 'Three' });
 /** Where an elite and a pilot may not both go (a squadron sector), what went in place of each. */
 const INSTEAD = Object.freeze({ elite: 'Pilot sent', pilot: 'Elite sent' });
 
@@ -346,7 +348,7 @@ function sendModel(run, sim, progress) {
   if (!status) return null;
   const refused = (id) => {
     const { reason } = status.orders[id];
-    return reason && { price: { rank: AT_RANK[id], other: INSTEAD[id] }[reason] ?? REFUSED[reason], disabled: true };
+    return reason && { price: { rank: AT_RANK[id], other: INSTEAD[id], limit: `${SENT[status.placed]} sent` }[reason] ?? REFUSED[reason], disabled: true };
   };
   const priced = (id, who) => asked(run, sim, progress, orderPrice(sim, id, who));
   const nameOf = (id, no) => {
