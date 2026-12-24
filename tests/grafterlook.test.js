@@ -115,8 +115,8 @@ test('no stolen gun, turned any way it turns, reaches what the ship carries', ()
   assert.ok(boxes.length >= 6);
   const wrong = new Set();
   plan.pivots.forEach((spec, k) => {
-    for (const kind of STOLEN_KINDS) for (let y = 0; y < 24; y++) for (let t = 0; t <= 4; t++) {
-      const yaw = (y * Math.PI) / 12, pitch = spec.pitch[0] + ((spec.pitch[1] - spec.pitch[0]) * t) / 4;
+    for (const kind of STOLEN_KINDS) for (let y = 0; y < 48; y++) for (let t = 0; t <= 4; t++) {
+      const yaw = (y * Math.PI) / 24, pitch = spec.pitch[0] + ((spec.pitch[1] - spec.pitch[0]) * t) / 4;
       for (const p of gunOf(plan, kind, k, yaw, pitch)) for (const [slot, box] of boxes) if (box.containsPoint(p)) wrong.add(`${kind} on ${k} at ${yaw.toFixed(2)}, ${pitch.toFixed(2)} in ${slot}`);
     }
   });

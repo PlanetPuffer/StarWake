@@ -5,7 +5,7 @@
 import { COWL, PRIMARIES, SECONDARIES, WELL, bare } from './arsenal.js';
 
 /** Where the knots stand on a ship of the middle size: left shoulder, right shoulder, by the spine (else the sim's own pivots). */
-const KNOTS = [[-1.1, 0.56, 0.2], [1.1, 0.56, 0.2], [-0.52, 0.84, 0.85]];
+const KNOTS = [[-1.1, 0.56, -0.2], [1.1, 0.56, -0.2], [-0.52, 0.84, 0.85]];
 /** Where the tendril leaves the bow, in the kit's units. */
 export const MOUTH = Object.freeze([0, 0.12, -2.35]);
 
