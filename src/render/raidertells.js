@@ -1,6 +1,6 @@
-// What a raider's moving parts show of what it is about to do (gen/shipkit/raiders.js), by its role, read off what the sim
+// What a raider's moving parts show of what it is about to do (gen/shipkit/raiders.js, oddraiders.js), by its role, read off what the sim
 // already says of it: `act`, 0 at rest to 1 as it attacks, `spin`, and a kick that is not a gun's.
-import { MINE_GAP, ROLE_STATS } from '../sim/ai.js';
+import { MINE_GAP, ROLE_STATS, TENDER_TELL, emitterTell, sawRevs, spitTell, stripSpot } from '../sim/ai.js';
 
 const COMES = 0.8;     // a ship flying with no raider's mind (one of your wing) has its guns out this long after a shot (s)
 const RESTS = ROLE_STATS.sniper.lance.rest[0] - 0.1; // only a shot has a sniper wait this long or more (s), a frame of it gone
@@ -8,7 +8,19 @@ const LIDS = 1.2;      // a frigate's lids lift over this long before it can lau
 const ROLL = 0.5;      // a minelayer's next mine rolls up at this share of the way a second once a pass is over
 const LAND_FROM = 150, LANDED = 60; // a dropship's engines stand on end, its legs and ramp down, between these heights over the ground…
 const LAND_TIME = 1.6; // …taking at least this long (s)
+const RING = [0.5, 3];  // a shield drone's ring turns this fast at rest, and while it wards another (radians a second)
+const COIL = [1, 9];    // a rogue pulse drone's coil: at rest, and as its pulse is due
+const CHEW = 0.18, CHEW_RATE = 9; // a scavenger's jaws work this far (a share of their gape) and this fast (radians a second) on what it has caught
+const TURNS_BEFORE = 1; // a courier's load turns to its next mine over this long before it can drop it (s)
 const share = (v, from, to) => Math.min(1, Math.max(0, (v - from) / (to - from)));
+
+/** A wheel of mines: `spin`, a whole number more for each one laid (told by its `clock`, which jumps up as it is), the next coming round over the clock's last `over` seconds. */
+function wheel(out, own, clock, over) {
+  own.laid ??= 0;
+  if (clock > own.clock) own.laid++;
+  own.clock = clock;
+  out.spin = own.laid + 1 - share(clock, 0, over);
+}
 
 /**
  * By role, what the ship of an actor's entry shows (into `out`, as motion.js reads it), `since` the seconds since its last
@@ -44,6 +56,29 @@ const TELLS = {
     const down = ship.landing && sim.terrain ? 1 - share(y - sim.terrain.surfaceAt(x, z), LANDED, LAND_FROM) : 0;
     const most = dt / LAND_TIME;
     out.act = own.down = Math.min(1, Math.max(0, (own.down ?? 0) + Math.min(most, Math.max(-most, down - (own.down ?? 0)))));
+  },
+  shielder(out, { ship, own }, sim, since, dt) { // its ring turns, and its lamps brighten, while it shields another
+    out.act = Number(ship.ai?.warding ?? false);
+    out.spin = own.spun = (own.spun ?? 0) + RING[out.act] * dt;
+  },
+  pulsedrone(out, { ship, own }, sim, since, dt) { // its horn opens as its pulse winds up
+    out.act = emitterTell(ship);
+    out.spin = own.spun = (own.spun ?? 0) + (COIL[0] + (COIL[1] - COIL[0]) * out.act) * dt;
+  },
+  scavenger(out, { ship }, sim) { // its jaws gape before it spits, and chew between on what it has caught
+    out.act = Math.max(spitTell(ship), ship.ai.hoard.length > 0 ? CHEW * (0.5 + 0.5 * Math.sin(sim.time * CHEW_RATE)) : 0);
+  },
+  buzzsaw(out, { ship }) { out.act = Number(sawRevs(ship)); }, // its guard draws back as it comes for you
+  courier(out, { ship, own }) { if (ship.ai) wheel(out, own, ship.ai.gap, TURNS_BEFORE); }, // (a shuttle of yours, drawn the same, lays none)
+  tender(out, { ship, own }) { wheel(out, own, ship.ai.timer, TENDER_TELL); },
+  aegis(out, { ship }) { out.act = ship.ai.mode === 'aim' ? ship.ai.charge : 0; }, // its lance runs out as it charges
+  tetherarm(out, { ship }) { // the arms open as their ship takes aim with its tractor, and close on the pull
+    const { ai } = ship.mount.host;
+    out.act = ai.mode === 'aim' ? ai.charge : 0;
+  },
+  reaver(out, { ship }) { // its cutting arm reaches out as it strips a wreck
+    const w = ship.ai.wreck, at = w?.alive && !w.stripped && !(ship.stun > 0) ? stripSpot(w, ship.flight.position) : null;
+    out.act = Number(at !== null && ship.flight.position.distanceTo(at.pos) <= at.radius + ship.radius + ROLE_STATS.reaver.strip.reach);
   },
 };
 

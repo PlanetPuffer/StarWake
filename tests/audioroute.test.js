@@ -30,3 +30,11 @@ test("every sound the game asks for is one there is, its place after its own arg
   const known = new Set([...Object.keys(SOUNDS), 'resume', 'suspend', 'setHidden', 'setMusic', 'setVolume', 'sample', 'volume', 'setEngine', 'setWind', 'setBurner', 'setFlare', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'finish', 'js']);
   for (const [, name] of main.matchAll(/\baudio\.(\w+)/g)) assert.ok(known.has(name), `audio.${name}`);
 });
+
+test("the weather, the wind and a dead ship's hull are asked for as they are to be heard", () => {
+  const said = (what) => assert.ok(main.includes(what), what);
+  said('audio.gustTell(tellSeconds(ev))');
+  said('audio.groundTell(tellSeconds(ev), heard(ev.pos))'); // far off it is not heard
+  said('audio.setWind(windOn(sim) * (1 - cover))'); // the tunnel shuts it out
+  said('if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL))');
+});

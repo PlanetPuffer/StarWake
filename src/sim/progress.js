@@ -143,7 +143,7 @@ export const SHIPS = {
     ],
   },
   ironclad: { // the Hegemony's: its turrets and broadsides are sim/batteries.js
-    name: 'Ironclad', role: 'Turret ship', blurb: 'A graphite battleship with bronze turrets on both flanks that fire on their own while you aim ahead.',
+    name: 'Ironclad', role: 'Turret ship', blurb: 'A graphite battleship with orange turrets on both flanks that fire on their own while you aim ahead.',
     side: 'hegemony', rank: 3,
     speed: 0.85, turn: 1, boost: 0.85, hull: 1.07, shield: 1, fireRate: 1, range: 1, damage: 0.76,
     slots: { secondary: [1, 3], module: [1, 2] }, signature: 'mounts', milestone: null,

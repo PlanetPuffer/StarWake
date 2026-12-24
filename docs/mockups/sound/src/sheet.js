@@ -10,7 +10,7 @@ const GAMES = {
   'pulse-bolt': 'blaster', scatter: 'scatter', rail: 'rail', needlegun: 'needle', arccaster: 'arc', ricochet: 'ricochetFire', massdriver: 'massdriver',
   acidsprayer: 'spray', seeker: 'seeker', penetrator: 'penetrator', swarm: 'swarm', lance: 'beam', flak: 'flak', mines: 'mineDrop', emp: 'emp',
   siegemortar: 'mortar', sporepod: 'pod', turret: 'turretShot', 'refused-fit': 'refused', 'buy-fit': 'buy', 'fit-fit': 'fit', 'ship-fit': 'shipBought', 'rank-fit': 'rankUp', 'order-fit': 'order', 'mend-fit': 'mend', 'arm-fit': 'arm', 'warn-tell': 'tell', 'warn-inbound': 'inbound', 'warn-stand': 'stand',
-  'silent-broadside': 'broadside', 'silent-shells': 'broadsideHit', 'silent-section': 'section', 'silent-lost': 'lost', blast: 'explosion', killed: 'killed',
+  'silent-broadside': 'broadside', 'silent-shells': 'broadsideHit', 'silent-section': 'section', 'silent-lost': 'lost', 'silent-gust': 'gustTell', 'silent-ground': 'groundTell', blast: 'explosion', killed: 'killed',
   'power-drone': 'droneLaunch',
   ...Object.fromEntries(['cloak', 'uncloak', 'repair', 'overdrive', 'flares', 'nova', 'refract', 'arcburst', 'phaseblink', 'beamsurge', 'aegisbubble', 'needles', 'barrier',
     'tractorclamp', 'armoursurge', 'mortarstrike', 'ramprow', 'talons', 'siegelock', 'launchrider', 'wakewreck', 'callshoal', 'regrow', 'acidspit', 'shed'].map((id) => [`power-${id}`, id])),
@@ -35,7 +35,6 @@ export const SHEET = Object.freeze({
   'fit-chord': 1.03, 'level-chord': 1.19, 'ship-chord': 0.767,
   'rank-chord': 1.07, 'order-chord': 1.39,
   'mend-chord': 1.25, 'arm-chord': 2.07, 'warn-lock': 1.09, 'warn-missile': 1.78,
-  'silent-gust': 0.938, 'silent-ground': 0.452,
 });
 /** How loud sound `id` plays at `x`, 0 (level 1) to 1 (level 5). */
 export const levelOf = (id, x = 0) => {

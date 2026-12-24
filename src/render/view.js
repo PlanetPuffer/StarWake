@@ -28,7 +28,7 @@ import { createCruiserShow } from './cruisershow.js';
 import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
-import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, openingShot, shakeCamera } from './camera.js';
+import { createChaseRig, updateChaseCamera, createSpaceDust, createSpeedStreaks, keepOutOfWalls, openingShot, shakeCamera } from './camera.js';
 import { createSurfaceWorld } from './surface.js';
 import { createLandmark } from './landmarks.js';
 import { createBurnerFlames } from './burners.js';
@@ -213,6 +213,7 @@ export function* buildView(sim, gfx) {
         for (const mate of sim.wing) actors.meshOf(mate)?.position.addScaledVector(heading, -jump.back);
       }
       updateChaseCamera(camera, rig, p.position, aimQuaternion, dt, boostT + jump.rush, sim.tuning.boostFov);
+      if (sim.deadShip && !keepOutOfWalls(camera, rig, p.position, sim.deadShip, dt)) p.visible = false;
       shakeCamera(camera, shake, time);
       const range = player.target?.alive && player.hasLead ? player.lead.distanceTo(player.flight.position) : CONVERGE_RANGE; // as the crosshair is placed (hud.js)
       forwardOf(p.quaternion, sight).multiplyScalar(range).add(p.position);
@@ -227,7 +228,7 @@ export function* buildView(sim, gfx) {
     hazards?.update(dt, time, camera, gfx.quality);
     burners?.update(time);
     world.update(time, camera, gfx.quality, hazards?.dust);
-    deadShip?.sync(camera, gfx.quality);
+    deadShip?.sync(camera, gfx.quality, time);
     spaceEvents.update(time, gfx.quality, alpha);
     gate.update(time);
     weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
@@ -325,7 +326,7 @@ export function* buildView(sim, gfx) {
         hazards?.update(0, time, camera, gfx.quality);
         burners?.update(time);
         world.update(time, camera, gfx.quality, hazards?.dust);
-        deadShip?.sync(camera, gfx.quality);
+        deadShip?.sync(camera, gfx.quality, time);
         spaceEvents.update(time, gfx.quality);
         weather?.update(0, camera, gfx.renderer.domElement.height, gfx.quality);
       }

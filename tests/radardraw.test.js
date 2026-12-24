@@ -139,6 +139,16 @@ test('the legend beside the disc: a row per side present, in its colour, coming 
   assert.deepEqual(rows(legend), []);
 });
 
+test('with no ships about there is no legend at all, not an empty plate', () => {
+  const { sim, legend, frame } = drawn([], []);
+  for (const e of sim.enemies) e.alive = false;
+  frame();
+  assert.equal(legend.style.display, 'none');
+  sim.enemies[0].alive = true;
+  frame();
+  assert.equal(legend.style.display, '');
+});
+
 test('the legend is rewritten only when the sides present change', () => {
   const { legend, frame } = drawn([], []);
   frame();

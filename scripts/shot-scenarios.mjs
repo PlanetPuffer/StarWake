@@ -510,6 +510,24 @@ const AT_JOINT = (i, back, from = null) => `(() => {
   return 'ok';
 })()`;
 
+/** Your ship off the Snare's stern, facing its reactor block, held there while the camera comes round. */
+const AT_REACTOR = `(() => {
+  const { sim } = starwake, f = sim.player.flight, V = f.position.constructor, { flight } = sim.snare;
+  const at = (p) => p.applyQuaternion(flight.quaternion).add(flight.position), a = at(new V(90, 70, 300)), b = at(new V(0, 0, 250));
+  for (const e of sim.enemies) if (!e.mount) e.alive = false;
+  f.position.copy(a);
+  f.quaternion.setFromUnitVectors(new V(0, 0, -1), b.sub(a).normalize());
+  const turn = f.quaternion.clone();
+  for (let i = 0; i < 24; i++) {
+    f.position.copy(a);
+    f.quaternion.copy(turn);
+    f.velocity.set(0, 0, 0);
+    starwake.aim.reset(turn);
+    starwake.advance(1 / 60);
+  }
+  return 'ok';
+})()`;
+
 /** A shot of yours through the Snare's joint `i` from just outside it, and `seconds` for it to go off, frame by frame. */
 const BREAK_JOINT = (i, seconds) => `(() => {
   const { sim } = starwake, part = sim.snare.parts[${i}];
@@ -560,9 +578,12 @@ const BY_COMET = (eye, at, seconds, boosting = false) => `(() => {
  * Your ship at `from`, facing `to`, its top to the dead ship's (each an expression for a point in that ship's own frame,
  * of its `plan`, `V` a vector and `tight` the middle of its tight way), the fighters gone.
  */
-const AT_DEAD_SHIP = (from, to) => `(() => {
+const AT_DEAD_SHIP = (from, to, until = 'i >= 24') => `(() => {
   const { sim } = starwake, { plan, flight } = sim.deadShip, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor;
   const way = plan.pieces.find((p) => p.kind === 'way').middles[0], tight = plan.line.find((p) => p.distanceTo(way) < 1e-6);
+  const own = (p) => p.clone().sub(flight.position).applyQuaternion(flight.quaternion.clone().invert()), gun = sim.deadShip.guns[2], crate = sim.deadShip.crates[0];
+  /** Near the inside thing p, on its hall's side of it. */
+  const by = (p, far) => { const q = own(p), m = plan.pieces.map((k) => k.middles[0]).sort((x, y) => x.distanceTo(q) - y.distanceTo(q))[0]; return q.add(m.clone().sub(q).setLength(far)); };
   const at = (p) => p.clone().applyQuaternion(flight.quaternion).add(flight.position), a = at(${from}), b = at(${to});
   for (const e of sim.enemies) e.alive = false;
   f.position.copy(a);
@@ -570,7 +591,8 @@ const AT_DEAD_SHIP = (from, to) => `(() => {
   const top = new V(0, 1, 0).applyQuaternion(flight.quaternion).applyQuaternion(f.quaternion.clone().invert());
   f.quaternion.multiply(new Q().setFromAxisAngle(new V(0, 0, 1), Math.atan2(-top.x, top.y)));
   const turn = f.quaternion.clone();
-  for (let i = 0; i < 24; i++) { // held there while the camera comes round
+  for (let i = 0; !(${until}); i++) { // held there while the camera comes round
+    if (i > 900) return 'FAIL: it never came to that';
     f.position.copy(a);
     f.quaternion.copy(turn);
     f.velocity.set(0, 0, 0);
@@ -3466,7 +3488,7 @@ const HUD_WARNED = ({ side, sector }) => {
     EVERY_WARNING, { shot: 'every' },
   ];
 };
-/** The top and the left of the HUD: a wave with your wing out and its card up, a fleet battle, a boss, a duel, a planet, and the pause screen. */
+/** The top and the left of the HUD: a wave starting with your wing out, a fleet battle, a boss, a duel, a planet, and the pause screen. */
 const HUD_TOP = ({ side, sector }) => {
   const rival = side === 'hegemony' ? 'compact' : 'hegemony', n = Math.max(sector, 8);
   const inSpace = (more) => JSON.stringify({ boss: null, planet: false, twist: null, capital: null, battle: null, sectorSeed: SKIES.dark, ...more });
@@ -3782,7 +3804,7 @@ export const SCENARIOS = {
     steps: HUD_WARNED,
   },
   'hud-top': {
-    describe: "the top and the left of the HUD: a wave with its card, your wing and the comms, a fleet battle, a boss, a duel, a planet, and the pause screen (--side compact|hegemony)",
+    describe: "the top and the left of the HUD: a wave starting with your wing and the comms, a fleet battle, a boss, a duel, a planet, and the pause screen (--side compact|hegemony)",
     steps: HUD_TOP,
   },
   ...Object.fromEntries(Object.entries(SKIES).flatMap(([sky, seed]) => [
@@ -4690,13 +4712,14 @@ export const SCENARIOS = {
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, ...['carrier', 'ovarch'].flatMap((boss) => BRACED(Math.max(8, sector), boss))],
   },
   targeting: {
-    describe: 'what the target bracket says: a part in the open, a shielded one, one behind the hull, a dreadnought from a flank, and a city target under its dome',
+    describe: 'what the target bracket says: a capital\'s turret (--side hegemony: a Meridian\'s, shielded; compact: a Bastion\'s, which has no shield), the part that opens a section, one behind the hull, a dreadnought from a flank, and a city target under its dome',
     steps: ({ side, sector }) => [
       ...launchRun(side, sector), ...invincible,
       ...ENEMY_CAPITAL(side),
       { call: CLEAR_FIELD.replace('for', '(() => { const sim = starwake.sim; for') + " return 'ok'; })()" },
-      { call: POINT_AT(PART('pdturret', 1, 0, 0), 'part.mount.up.clone().multiplyScalar(90)') }, { shot: 'shielded' },
-      { call: POINT_AT(PART('emitter', 0, 1, 0), 'part.mount.up.clone().multiplyScalar(200)') }, { shot: 'open' },
+      { call: POINT_AT(PART('pdturret', 1, 0, 0), 'part.mount.up.clone().multiplyScalar(90)') }, { shot: side === 'compact' ? 'turret' : 'shielded' },
+      // What opens a section: a Meridian's shield emitter, a Bastion's terrace battery.
+      { call: POINT_AT(side === 'compact' ? PART('terracegun', 0, 1, 0) : PART('emitter', 1, 0, 0), 'part.mount.up.clone().multiplyScalar(200)') }, { shot: 'open' },
       { call: `(() => { const cap = starwake.sim.capitals[0], keep = ${PART('pdturret', 0, -1, 0).replace('sim.', 'starwake.sim.')}; for (const p of cap.parts) if (p !== keep) p.alive = false; return 'ok'; })()` },
       { call: POINT_AT(PART('pdturret', 0, -1, 0), 'new V(0, 220, 0)') }, { shot: 'behind' },
       { call: JUMP(9, JSON.stringify({ boss: 'dreadnought', planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === 'dreadnought'`) },
@@ -4845,7 +4868,7 @@ export const SCENARIOS = {
     },
   },
   snare: {
-    describe: 'a jump trap (the Snare): dropped in front of it in the rival\'s space, beside a joint, the joint breaking, the warp gate out, and the rogues\' scrap-built one',
+    describe: 'a jump trap (the Snare): dropped in front of it in the rival\'s space, beside a joint, at its reactor block, the joint breaking, the warp gate out, and the rogues\' scrap-built one',
     steps: ({ side }) => [
       ...launchRun(side, 1),
       ...invincible,
@@ -4855,6 +4878,8 @@ export const SCENARIOS = {
       { call: AT_JOINT(0, 150, '-0.2, 0.25, -1') },
       { settle: 0.1 },
       { shot: 'joint' },
+      { call: AT_REACTOR },
+      { shot: 'reactor' },
       { call: AT_JOINT(0, 130, '-0.2, 0.25, -1') },
       { call: BREAK_JOINT(0, 0.2) },
       { shot: 'breaking' },
@@ -4908,7 +4933,7 @@ export const SCENARIOS = {
     ],
   },
   'dead-ship': {
-    describe: 'a dead ship adrift (in no run yet): where you drop in, over its torn roof, at its bow, in the middle hall and in its tight way (--seed: another ship)',
+    describe: 'a dead ship adrift: where you drop in, over its torn roof, at its bow, in the middle hall and in its tight way, and in there one of its guns awake and firing, one shot out and a crate (--seed: another ship)',
     steps: ({ side, seed }) => [
       ...launchRun(side, 1),
       ...invincible,
@@ -4926,6 +4951,13 @@ export const SCENARIOS = {
       { shot: 'heart' },
       { call: AT_DEAD_SHIP("plan.line[plan.line.indexOf(tight) - 2]", 'tight') },
       { shot: 'tight' },
+      { call: AT_DEAD_SHIP('by(gun.pos, 34)', 'own(gun.pos)', "i >= 24 && gun.mode === 'burst' && gun.left < 4") },
+      { shot: 'gun' },
+      { call: "(() => { for (const g of starwake.sim.deadShip.guns) { g.hp = 0; g.alive = false; } return 'ok'; })()" },
+      { call: AT_DEAD_SHIP('by(gun.pos, 34)', 'own(gun.pos)') },
+      { shot: 'broken' },
+      { call: AT_DEAD_SHIP('by(crate.pos, 26)', 'own(crate.pos)') },
+      { shot: 'crate' },
     ],
   },
   incursion: {

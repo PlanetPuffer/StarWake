@@ -36,8 +36,9 @@ export const COMET = { // not frozen: tests/tools/spaceevents.mjs sets its numbe
 const SKIES = ['corona', 'belt', 'wrecks', 'ringed']; // the environments one may come to: in a nebula's fog neither is seen in time
 const FROM = 3;       // the first sector that can have an event
 // The odds of one in a sector that can have one: a navy's pilot flies fewer of those (battles, duels, objectives, rival
-// flights, distress calls), a pilot of the Bloom the most, and a run is to meet as many whoever flies it.
-const ODDS = Object.freeze({ navy: 0.47, none: 0.33, bloom: 0.2 });
+// flights, distress calls), a pilot of the Bloom the most, and a run is to meet as many whoever flies it. A dead ship (see
+// deadship.js ODDS) takes some of them first, which these make up for.
+const ODDS = Object.freeze({ navy: 0.58, none: 0.36, bloom: 0.225 });
 const FLARE_ELSEWHERE = 0.28; // of the events outside a star corona, those that are a flare: every sector has its star
 export const TWISTS_APART = Object.freeze(['ion', 'bounty']); // the twists it never joins: a weather of its own, and an ace come for you
 const INTO = 6;       // seconds into its wave it comes
