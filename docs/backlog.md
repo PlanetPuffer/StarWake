@@ -2136,3 +2136,9 @@ it), and add new deferred findings here in the PR that defers them.
 - The ambush in the trap is in no part of the difficulty model (see the spec's "Built").
 - A Bloom Snare and the dead ship are separate designs.
 - Survivors come into the sector one at a time and mended, a dart pack as single darts; bring them back in their packs?
+
+## The sound library (2026-12-24)
+
+- A penetration missile's breach chaining on is never heard: the sim sends every link in one step and `breach`'s `gap`
+  (`src/audio/sounds.js`) drops all but the first call, so the rising pings of `breach(link)` do not play. The library
+  leaves them out for that reason; add their file when this is fixed.
