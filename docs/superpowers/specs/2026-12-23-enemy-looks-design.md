@@ -271,4 +271,4 @@ What it costs (16-inch MacBook Pro, 1728 by 1000 at ratio 2, before → after):
 | The same four times as far (`raidersfar`) | 5.6 → 5.4 ms | 1.2 → 1.0 ms | 135 → 64 |
 | A fleet battle (`battle`) | 5.9 → 5.6 ms | 1.8 → 1.4 ms | 252 → 160 |
 
-Drawing the battle takes the page 8.1 million instructions a frame, from 12.8 (`drawcost`). The jump loses no more frames than before (`jumpframes`); landing in a run's first battle, one frame under the flash takes about 70 ms, from about 35, as its escorts' far versions are built.
+Drawing the battle takes the page 8.1 million instructions a frame, from 12.8 (`drawcost`). The jump loses no more frames than before (`jumpframes`); the jump into a run's first battle has one frame of about 85 ms under the flash, with these looks or without.
