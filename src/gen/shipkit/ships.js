@@ -90,16 +90,16 @@ function wayfarer(k) {
 
 /**
  * The Ironclad, the Hegemony's turret ship: a battleship's hull in slabs, sloped armour lapped down each flank over a
- * bronze belt, a stepped bridge aft, a turret on a sponson either side, and at its stern a wide armoured transom, a
- * bronze brow over four square fires in a row. Its own motion: the turrets, a shell hoist beside each, and the brow and
+ * trimmed belt, a stepped bridge aft, a turret on a sponson either side, and at its stern a wide armoured transom, a
+ * trimmed brow over four square fires in a row. Its own motion: the turrets, a shell hoist beside each, and the brow and
  * the sill, which open off its fires as it boosts and shut down over them on the brake.
  */
 function ironclad(k, { turrets = 2, mounts = null } = {}) {
   const body = k.hull([[-3.2, 0.46, 0.2, 0.36, 0, -0.06], [-2.7, 0.66, 0.34, 0.46, 0, -0.04], [-1.3, 0.9, 0.46, 0.54, 0, 0], [2.6, 0.96, 0.46, 0.54, 0, 0], [3.0, 0.9, 0.42, 0.5, 0, 0]],
     { section: 'belt', paint: (z, s) => (s > 4 ? 'dark' : 'body'), ends: ['dark', 'dark'] });
-  // The ram: a bronze-shod wedge, split by a dark slot.
+  // The ram: a wedge shod in the trim, split by a dark slot.
   k.hull([[-3.72, 0.2, 0.05, 0.2, 0, -0.16], [-3.5, 0.36, 0.13, 0.3, 0, -0.13], [-3.12, 0.5, 0.21, 0.38, 0, -0.06]], { section: 'belt', paint: (z, s) => (s < 3 ? 'accent' : 'dark'), ends: ['dark', 'dark'] });
-  // Armour down each flank: slabs lapped from the bow aft, a gap at each, and the bronze belt under them.
+  // Armour down each flank: slabs lapped from the bow aft, a gap at each, and the trim belt under them.
   const lap = [-2.62, -1.62, -0.62, 0.38, 1.38, 2.38];
   lap.slice(0, -1).forEach((z) => k.plate(body, [z, z + 0.93], [1.25, 3.0], { rise: 0.05, lift: 0.12, both: true, slant: -0.09 }));
   k.plate(body, [-2.6, 2.95], [3.35, 4.1], { rise: 0.05, paint: 'accent', both: true });
@@ -125,7 +125,7 @@ function ironclad(k, { turrets = 2, mounts = null } = {}) {
     k.detail(() => { for (const x of [0.32, 0.78]) k.box([0.12, 0.08, 0.7], [x, 0.485, 3.0], { paint: 'dark', rot: [0.11, 0, 0] }); });
   });
   k.move([0, -0.48, 2.6], (s) => ({ turn: [0.22 * s.boost - 0.12 * s.brake - 0.06 * s.pitch, 0, 0] }), () => k.box([1.7, 0.12, 1.0], [0, -0.45, 3.12], { both: false, rot: [-0.09, 0, 0] }));
-  // The turrets: a shelf out of each flank, a bronze ring on it, and an armoured head with two barrels.
+  // The turrets: a shelf out of each flank, a trim ring on it, and an armoured head with two barrels.
   const d = turrets > 2 ? 0.86 : 1;
   // Where each row of two stands: the sim's pivots ([x, y, z] each, left then right), else where they are for a ship of the middle size.
   const rows = mounts ? Array.from({ length: mounts.length / 2 }, (_, r) => mounts[2 * r + 1]) : (turrets > 2 ? [-1.09, 1.22] : [0.06]).map((z) => [0.95, 0.22, z]);

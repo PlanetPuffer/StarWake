@@ -263,6 +263,7 @@ Differs from the approved drawings:
 
 - The Tender's brake flaps are in the hull's paint, ribbed and edged: in the lit paint they read as blue windows.
 - The Gunship's kill bars are on its left shoulder plate and move with it; elsewhere on it they were hidden.
+- The Hegemony's paint is orange on cold graphite (the owner: "more orange than brown"), at its source in `src/gen/palettes.js`, so its wingmen, station, freighters and rivals wear it too. Its grey leans blue and its orange yellow, as orange and red stars turn an even grey brown and a pure orange red. The Nightjar has a night paint of its own there (`night`): the grey every side's was mixed from read brown. The raiders, convoys, cruiser and Bastion have paints of their own and keep them.
 
 Rulings:
 
