@@ -1,7 +1,8 @@
 // Proof that a change to the sim changes nothing that happens in it: the same fights flown in this checkout and in
 // another, step for step, compared after every step (every ship's position, turn, speed, hull and shield, every drone
 // and shot in the air, and every event), to the last bit. For a change meant only to make the step cheaper.
-//   node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s]
+//   node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,...]
+// --ignore: event fields left out of the comparison, for a change that tells the sim's events more.
 // The other checkout (a `git worktree` of the base, with `npm ci` run in it) flies its own sim, kits and pilot. It
 // prints a line a scenario and exits 1 if any differs; a filter runs those whose name holds it, so parts can run at
 // once. Three seeds of every scenario, 40 s each, take some ten minutes in one process.
@@ -16,8 +17,10 @@ const flag = (name, otherwise) => {
   return v;
 };
 const SEEDS = flag('--seeds', 3), SECONDS = flag('--seconds', 40);
+const ignoreAt = args.indexOf('--ignore');
+const ignored = new Set(ignoreAt < 0 ? [] : args.splice(ignoreAt, 2)[1].split(','));
 const [other, filter = ''] = args;
-if (!other) throw new Error('usage: node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s]');
+if (!other) throw new Error('usage: node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,...]');
 
 /** The sim, kits and pilot of the checkout at `root`. */
 async function load(root) {
@@ -182,7 +185,8 @@ function written(value, depth = 0) {
   if (value === null || typeof value !== 'object') return String(value);
   if (depth > 0 && value.flight) return `#${value.id}`;
   if (depth > 3) return '…';
-  return `{${Object.keys(value).map((key) => `${key}:${written(value[key], depth + 1)}`).join(' ')}}`;
+  const keys = Object.keys(value).filter((key) => depth > 0 || !ignored.has(`${value.type}.${key}`));
+  return `{${keys.map((key) => `${key}:${written(value[key], depth + 1)}`).join(' ')}}`;
 }
 
 const root = fileURLToPath(new URL('../..', import.meta.url));

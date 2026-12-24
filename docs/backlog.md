@@ -2125,3 +2125,9 @@ it), and add new deferred findings here in the PR that defers them.
 - `createMoves().set` makes a little garbage each frame (about 1 to 3 KB a kit ship), against the no-allocation rule: each part's `pose` returns new arrays. Writing them into a buffer changes every pose in `shipkit`.
 - A wreck is cut with the ship's parts at rest: an Ironclad's turned turrets snap back as it breaks up.
 - A build slice can run to about 15 ms against the 3 ms a frame gives (`kitbuild.js` `build`): finer yields inside `arm()`, the hardware and the first creases.
+
+## Sound: weapons and hits (`sound-weapons`)
+
+- **A tell's growl does not follow its ship**: it plays out if the ship dies or drops its aim (up to 6 s for the rail),
+  and a rail charging with capacitors shot off (up to some 7 s) outlasts its 6 s growl. Wants a held growl.
+- **A rail elite's glint has no sound** (0.4 s before its slug), and a scrape, heat or a blast's hurt has no hit sound.

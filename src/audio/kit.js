@@ -92,5 +92,5 @@ export function createKit(ctx, rnd = Math.random) {
   }
   /** `share` more or less of 1, at random: no two shots alike. */
   const about = (share) => 1 + (rnd() * 2 - 1) * share;
-  return { ctx, tone, burst, buzz, clang, shape, about, rnd, white, brown, made };
+  return { ctx, tone, burst, buzz, clang, shape, about, rnd, white, brown, thump, made };
 }

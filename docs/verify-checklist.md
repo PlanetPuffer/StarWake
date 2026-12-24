@@ -1420,3 +1420,11 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] Do the bolts look like they leave your guns, at close range and when turning hard?
 - [ ] A rival or wingman arriving mid-fight: any hitch, or a ship seen to appear late out of its jump?
 - [ ] On the MacBook Pro: no warmer than before in a long fight?
+
+## Weapons and hits sounds (sound-weapons)
+
+- [ ] Your guns: can you tell which you are firing with your eyes shut, and is any tiring held down?
+- [ ] A weapon at level 5 against level 1: heavier, without being harsher?
+- [ ] Hits: shield, hull, flesh and "armour shrugs it off" told apart in a busy fight?
+- [ ] A boss's growl: does its end fall where the attack lands?
+- [ ] A fleet battle: a broadside, a capital breaking up, a squadmate lost: heard over everything else?
