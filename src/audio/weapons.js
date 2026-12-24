@@ -296,7 +296,7 @@ export const POWER_SOUNDS = Object.freeze({
     k.buzz('sawtooth', (74 + 60 * pull) * k.about(0.05), 92 + 70 * pull, 1.41, 1.1, t, 0.11, 0.05 + 0.04 * pull, out, { a: 0.03 });
   } },
   /** The gun it tore off takes root. */
-  gunGrown: power(0.62, (k, t, out) => {
+  gunGrown: power(0.54, (k, t, out) => {
     k.burst(t, 0.1, 0.2, 'bandpass', 1500, 420, out, { q: 1.4, a: 0.006 });
     k.clang(300, t + 0.3, 0.2, 0.05, out);
     k.tone('thump', 120, 52, t + 0.3, 0.22, 0.26, out);

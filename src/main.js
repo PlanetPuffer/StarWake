@@ -83,7 +83,6 @@ const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this fa
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const WING_SHOT = { level: 0.4 }; // a wingman's shot, and a drone's, beside your own
 const CREAK_EVERY = 0.13; // seconds between the creaks of a Grafter's tendril while it pulls
-const STOLEN_SHOT = { level: 0.4 }; // a Grafter's stolen Lance and Launcher, under your own
 const SKY_UP = new Vector3(0, 1, 0);
 const AIM_LEVEL_RATE = 1.5; // rad/s: on a surface the aim frame rolls back to a level horizon this fast
 /** The tuning panel's key list: the debug keys, then the two bound keys it is handy to see there. */
@@ -477,14 +476,14 @@ function route(ev, cleared = false) {
     case 'missile': // one homing on you is warned of for its whole flight (hud.js)
       if (ev.friendly) audio.seeker(0, heard(ev.pos, WING_SHOT)); // your fleet's
       else if (ev.owner === 'enemy') audio.foe('explosive', heard(ev.pos));
-      else if (ev.stolen) audio.seeker(0, STOLEN_SHOT);
+      else if (ev.stolen) audio.seeker(0, { level: 0.4 }); // a Grafter's stolen guns sound under its own
       else audio[SOUND_OF[ev.weapon]](ev.owner === 'player' ? gunLevel(ev.weapon) : 0, from(ev));
       break;
     case 'ordnanceHit': audio.explosion(0.8, heard(ev.pos)); break;
     case 'breach': audio.breach(ev.link, heard(ev.pos)); break;
     case 'flares': audio.flares(from(ev)); break; // another ship's, by how far off it is
     case 'flareOut': if (ev.soaked) audio.explosion(0.2, heard(ev.pos)); break;
-    case 'beam': audio.beam(ev.owner === 'player' && !ev.stolen ? gunLevel('lance') : 0, ev.stolen ? STOLEN_SHOT : from(ev, ev.from)); break;
+    case 'beam': if (ev.stolen) audio.beam(0, { level: 0.4 }); else audio.beam(ev.owner === 'player' ? gunLevel('lance') : 0, from(ev, ev.from)); break;
     case 'tendril': audio.tendril(); break;
     case 'gunTaken': if (ev.place < 0) audio.gunEaten(); else audio.gunGrown(); break;
     case 'overcharged': audio.overcharged(); break;
