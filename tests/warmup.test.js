@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { WAIT, warmUp } from '../src/render/warmup.js';
+import { WAIT, createReadiness, unculled, warmUp } from '../src/render/warmup.js';
 import { createSim } from '../src/sim/world.js';
 import { inOneGo } from '../src/core/steps.js';
 import { seedFor } from '../src/gen/scene.js';
@@ -174,4 +174,40 @@ test('a fleet battle opens in its first step, and both its capital ships are mad
   view.enter();
   assert.ok(view.frame(1 / 60, 1, sim.player.flight.quaternion).some((e) => e.type === 'battleOpen'), 'its opening goes unannounced');
   view.dispose();
+});
+
+test('what is in a hidden group is compiled, and is not taken for drawn', () => {
+  const gfx = stubGfx(), { view } = stage(), box = new THREE.Group(), inside = new THREE.Mesh();
+  box.add(inside);
+  box.visible = false;
+  view.scene.children[0].add(box);
+  for (const steps = warmUp(gfx, view); !steps.next(true).done;);
+  assert.ok(gfx.asked.some(([, part]) => part === inside));
+  assert.ok(!gfx.drawnWith.has(inside), 'its first real draw will be thought of as a second');
+  assert.deepEqual([box.visible, inside.visible], [false, true]);
+});
+
+test('a warming draw leaves nothing out for where the camera is, and puts back what may be', () => {
+  const group = new THREE.Group(), [far, always, hidden] = [new THREE.Mesh(), new THREE.Mesh(), new THREE.Mesh()];
+  group.add(far, always, hidden);
+  always.frustumCulled = false;
+  hidden.visible = false;
+  let drawn = null;
+  unculled([group], () => { drawn = [group, far, always].map((o) => o.frustumCulled); });
+  assert.deepEqual(drawn, [false, false, false]);
+  assert.deepEqual([group, far, always, hidden].map((o) => o.frustumCulled), [true, true, false, true]);
+});
+
+test('the programs are asked whether they are ready only once the GPU has taken in all it was sent, for the question waits', () => {
+  let signalled = false, questions = 0, fences = 0;
+  const gl = { SIGNALED: 1, fenceSync: () => ({ id: ++fences }), flush() {}, deleteSync() {}, getSyncParameter: () => (signalled ? 1 : 0) };
+  const ready = createReadiness(gl, () => [{ isReady() { questions++; return true; } }]);
+  assert.equal(ready.now(), true, 'nothing was sent');
+  questions = 0;
+  ready.sent();
+  assert.deepEqual([ready.now(), ready.now(), questions, fences], [false, false, 0, 1]);
+  ready.sent(); // more, before the first was taken in
+  signalled = true;
+  assert.deepEqual([ready.now(), questions, fences], [false, 0, 2]);
+  assert.deepEqual([ready.now(), questions], [true, 1]);
 });

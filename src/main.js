@@ -852,6 +852,7 @@ function openTuning() {
 /** The window has the focus (`on`) or not: what moves on a screen that waits for you stands still while you are elsewhere. */
 function setWatched(on) {
   if (mode === 'route' || mode === 'jump') loop.setPaused(!on);
+  if (mode === 'jump') audio[on ? 'resume' : 'suspend'](); // the pause that would stop it comes as the sector is reached, once you are back
   dock.setWatched(on);
 }
 

@@ -20,6 +20,46 @@ export function partsOf(scene) {
   return parts;
 }
 
+/** Whether `object` is drawn: nothing it is in is hidden. */
+function shows(object) {
+  for (let o = object; o; o = o.parent) if (!o.visible) return false;
+  return true;
+}
+
+/** Run `draw` with nothing that shows in `parts` left out for being out of the camera's sight. */
+export function unculled(parts, draw) {
+  const culled = [];
+  for (const part of parts) part.traverseVisible((o) => { if (o.frustumCulled) culled.push(o); });
+  for (const o of culled) o.frustumCulled = false;
+  draw();
+  for (const o of culled) o.frustumCulled = true;
+}
+
+/**
+ * Whether the GPU has the programs of `programs()` ready: call `sent()` after sending it any, and ask `now()` once a
+ * frame. The programs themselves are not asked until `gl` has taken in all it was sent: before then the question waits
+ * for the answer.
+ */
+export function createReadiness(gl, programs) {
+  let fresh = false, fence = null; // whether anything was sent since the last fence, and that fence
+  return {
+    sent() { fresh = true; },
+    now() {
+      if (fresh) {
+        gl.deleteSync(fence);
+        fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        fresh = false;
+        return false;
+      }
+      if (fence && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+      gl.deleteSync(fence);
+      fence = null;
+      return programs().every((p) => p.isReady());
+    },
+  };
+}
+
 /**
  * `view`, just built (see buildView), made ready in steps: a generator to run between another view's frames, that yields
  * WAIT while the GPU is still at work on its programs, and before what has to come last: the first draws of any it has
@@ -33,7 +73,7 @@ export function* warmUp(gfx, view) {
     yield;
   }
   while (!gfx.compiled() && !(yield WAIT));
-  const shown = parts.filter((part) => part.visible), untried = shown.filter((part) => !gfx.tried(part));
+  const shown = parts.filter(shows), untried = shown.filter((part) => !gfx.tried(part));
   const draw = (some) => {
     for (const part of shown) part.visible = some.includes(part);
     gfx.warm(scene, some);

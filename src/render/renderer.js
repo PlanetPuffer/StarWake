@@ -2,6 +2,7 @@
 // and renders at 1x (lowframe.js).
 import * as THREE from 'three';
 import { createBakes } from './cubebake.js';
+import { createReadiness, unculled } from './warmup.js';
 import { createHighFrame } from './highframe.js';
 import { createLowFrame } from './lowframe.js';
 import { createGpuTimer } from './gputimer.js';
@@ -37,7 +38,7 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
     return programs.filter(Boolean);
   };
 
-  let asked = false, sent = null; // whether anything was compiled since the last fence, and that fence (see compiled)
+  const readiness = createReadiness(renderer.getContext(), () => renderer.info.programs);
   let sized = false; // set once a resize has applied a real window size
   let renders = 0;
   let gpuTimer = null; // only while the frame probe is on
@@ -69,27 +70,10 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
       renderer.setRenderTarget(frames[gfx.quality].target);
       renderer.compile(part, camera, scene);
       renderer.setRenderTarget(target);
-      asked = true;
+      readiness.sent();
     },
-    /**
-     * Whether the GPU has every program asked for so far; one not ready yet would hold up the frame that draws with it.
-     * Ask once a frame. The programs themselves are not asked until the GPU has taken in all that was sent it: before
-     * then the question waits for the answer.
-     */
-    compiled() {
-      const gl = renderer.getContext();
-      if (asked) {
-        gl.deleteSync(sent);
-        sent = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-        gl.flush();
-        asked = false;
-        return false;
-      }
-      if (sent && gl.getSyncParameter(sent, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
-      gl.deleteSync(sent);
-      sent = null;
-      return renderer.info.programs.every((p) => p.isReady());
-    },
+    /** Whether the GPU has every program asked for so far, asked once a frame; one not ready yet would hold up the frame that draws with it. */
+    compiled: readiness.now,
     /** Whether every program `part` draws with, compiled, has been drawn with before (by `warm`). */
     tried: (part) => programsOf(part).every((p) => tried.has(p)),
     /**
@@ -97,17 +81,13 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
      * draw with is on the GPU before it is first seen: wherever it is, for the camera is still another view's.
      */
     warm(scene, parts) {
-      const culled = [];
-      for (const part of parts) part.traverseVisible((o) => { if (o.frustumCulled) culled.push(o); });
-      for (const o of culled) o.frustumCulled = false;
       const { target } = frames[gfx.quality];
       target.scissor.set(0, 0, WARM, WARM);
       target.scissorTest = true;
       renderer.setRenderTarget(target);
-      renderer.render(scene, camera);
+      unculled(parts, () => renderer.render(scene, camera));
       target.scissorTest = false;
       renderer.setRenderTarget(null);
-      for (const o of culled) o.frustumCulled = true;
       for (const part of parts) for (const p of programsOf(part)) tried.add(p);
     },
     /** Draw something kept in a texture, now and whenever it is lost (see createBakes). */
