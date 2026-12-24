@@ -53,7 +53,7 @@ My pick: B. It is the clearest from behind, no other ship has its shape, and its
 - **The old recipes stay, as what the sim knows.** The plan `shipplan.js` makes also gives the sim its muzzles, turret pivots and the cells a wreck breaks into, and one random stream gives the radius, those points and the paint of a ship already in somebody's save. So the plan stays exactly as it is and only stops being drawn. That leaves recipes full of detail nobody sees, which is a debt: the proper end is a small table of radius, muzzles and pivots by ship. It would shift those numbers for ships already owned, so it is its own change, not part of this one.
 - **Shots.** They leave from where the sim has them. The drawn gun is within 0.15 of that line on the Wayfarer, 0.2 on the Nightjar, 0.3 on the Gunship and 0.5 on the Shepherd. On the others the point is hidden from behind, so the gun is drawn higher or further out: Ironclad up to 0.7 away, Mattock 0.9, Tender 1.6; of the Interceptors, swallow 0.4, blade 0.7, fork 0.9. The flash and the first few metres of a bolt are drawn from the gun you see and join the sim's line (told to the owner on 2026-12-23, no objection).
 - **Turrets** (Ironclad) are within 0.05 of the sim's pivots here; the build draws them at the pivots.
-- **Size.** Lengths are within 10% of today's. Widths are close except the Mattock, 3.7 for 2.0, so its weapon bays can be seen, and the Tender, 3.6 for 4.5. Neither changes what hits you.
+- **Size.** Today's ships differ a little by seed; against their average, lengths are within 13%, the Gunship being shorter by the most. Widths are within 11% except the Mattock, 3.7 for 1.9, so its weapon bays can be seen; the Tender, 3.6 for 4.3; and of the Interceptors the blade, 4.2 for 3.0, and the swallow, 3.6. None of it changes what hits you.
 
 ## The engine glow
 
@@ -75,7 +75,7 @@ One kit is to draw these ships, the Starwake (its mockup still has an older one 
 
 ## Weapons on the ship
 
-`arsenal.jpg` shows all eighteen on a Wayfarer. Today only 3 of 9 primaries and 7 of 9 secondaries have a model of their own; the rest fall back to pulse barrels or an empty mount, and most hang under the ship, out of sight. Size is in the seat's unit, 0.4 to 0.95 of a world unit by ship; triangles are for one mount with its seat, its rack loaded (four seekers, two penetrators, five mines, three of the others that count).
+`arsenal.jpg` shows all eighteen on a Wayfarer. Today only 3 of 9 primaries and 7 of 9 secondaries have a model of their own; the rest fall back to pulse barrels or an empty mount, and most hang under the ship, out of sight. Size is in the seat's unit, 0.3 to 0.9 of a world unit by ship; triangles are for one mount with its seat, its rack loaded (four seekers, two penetrators, five mines, three of the others that count).
 
 | Primary | From behind | Length | Triangles |
 |---|---|---|---|
@@ -103,14 +103,14 @@ One kit is to draw these ships, the Starwake (its mockup still has an older one 
 
 Where a ship's own guns would compete with the equipped one they are gone. Only the Ironclad's turrets remain.
 
-**A weapon is seated in the ship, never stood on it.** No pedestals, no flat plates. `arm()` draws what holds it in the hull's own paint, sized to the weapon, and the seat names which:
+**A weapon is seated in the ship, never stood on it.** No pedestals, no flat plates. `arm()` draws what holds it in the hull's own paint, sized to the weapon, and the seat names which. A ship may instead draw its own way of taking a weapon in (`hold`), as the Switchblade does.
+
 
 - `nacelle`, for guns: a cowl round the gun's middle, its line in the wing or the hull's flank. The barrels come out of a dark lip; the back, which is what you see, stays open.
 - `well`, for secondaries: a dark hollow between two walls that rise out of the skin and run out before and behind.
-- `pylon`: a faired foot, wide at the skin, for what hangs under a wing.
 - `none`: the ship has a bay of its own, as the Mattock does.
 
-`mounts.jpg` shows the seven before and after. A gun must still be seen from behind: the Gunship's lies in a shelf out of each fist, and the Tender's stand beside its cab roof. Two are still weak there: the Shepherd's guns, far forward, and the Tender's flat guns behind two full swarm pods.
+`mounts.jpg` shows the seven before and after; it was made once, with the old drawings, which are gone. A gun must still be seen from behind: the Gunship's lies in a shelf out of each fist, and the Tender's stand beside its cab roof. Two are still weak there: the Shepherd's guns, far forward, and the Tender's flat guns behind two full swarm pods.
 
 ## Damage
 

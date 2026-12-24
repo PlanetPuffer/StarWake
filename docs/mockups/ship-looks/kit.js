@@ -160,13 +160,13 @@ export function createKit({ fine = true } = {}) {
    * into whatever it stands in. `rows` ([z, half width inside, half width at the rim, half width at the foot, floor y, rim y,
    * foot y], z rising); `shut`: with a keel under it, for one that hangs free.
    */
-  function channel(rows, { x = 0, y = 0, paint = 'body', inside = 'dark', shut = false } = {}) {
-    const ring = ([z, a, b, c, f, r, d]) => { const h = [...(shut ? [[0, d]] : []), [c, d], [b, r], [a, r], [a, f]]; return [...h.map(([px, py]) => [x - px, y + py, z]), ...h.reverse().map(([px, py]) => [x + px, y + py, z])]; };
+  function channel(rows, { shut = false } = {}) {
+    const ring = ([z, a, b, c, f, r, d]) => { const h = [...(shut ? [[0, d]] : []), [c, d], [b, r], [a, r], [a, f]]; return [...h.map(([px, py]) => [-px, py, z]), ...h.reverse().map(([px, py]) => [px, py, z])]; };
     const pts = rows.map(ring), m = pts[0].length - 1, k = shut ? 1 : 0;
-    const name = (_, j) => { const i = Math.min(j, m - 1 - j) - k; return i < 0 || i === 0 || i === 1 ? paint : inside; };
+    const name = (_, j) => { const i = Math.min(j, m - 1 - j) - k; return i < 0 || i === 0 || i === 1 ? 'body' : 'dark'; };
     const uvs = pts.map((r) => r.map((p, j) => [j * 0.3, p[2]]));
     // Its ends: a flank, and what lies under the floor, either side.
-    const end = (r) => { const q = (a, b, c) => [r[a], r[b], r[c], paint, [r[a], r[b], r[c]].flatMap((p) => [p[0], p[1]])]; return [[k, k + 1, k + 2], [k, k + 2, k + 3], [m - k, m - k - 2, m - k - 1], [m - k, m - k - 3, m - k - 2], [k, k + 3, m - k - 3], [k, m - k - 3, m - k]].map((t) => q(...t)); };
+    const end = (r) => { const q = (a, b, c) => [r[a], r[b], r[c], 'body', [r[a], r[b], r[c]].flatMap((p) => [p[0], p[1]])]; return [[k, k + 1, k + 2], [k, k + 2, k + 3], [m - k, m - k - 2, m - k - 1], [m - k, m - k - 3, m - k - 2], [k, k + 3, m - k - 3], [k, m - k - 3, m - k]].map((t) => q(...t)); };
     put(skin(pts, uvs, name), false, undefined, [...end(pts[0]), ...end(pts.at(-1))], -1);
   }
 
@@ -266,10 +266,10 @@ export function createKit({ fine = true } = {}) {
     return out;
   }
 
-  /** `draw()` with its origin put at `at`, its unit `u` long, and stood on its head if `dir` is -1 (hung under a hull). */
+  /** `draw()` with its origin put at `at`, its unit `u` long ([x, y, z]: a length for each axis, to press it flat), and stood on its head if `dir` is -1 (hung under a hull). */
   function place(at, u, draw, dir = 1) {
-    const out = here;
-    here = ([x, y, z]) => { const p = [at[0] + dir * x * u, at[1] + dir * y * u, at[2] + z * u]; return out ? out(p) : p; };
+    const out = here, [ux, uy, uz] = Array.isArray(u) ? u : [u, u, u];
+    here = ([x, y, z]) => { const p = [at[0] + dir * x * ux, at[1] + dir * y * uy, at[2] + z * uz]; return out ? out(p) : p; };
     draw();
     here = out;
   }

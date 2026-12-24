@@ -61,7 +61,7 @@ function sheet(id, bare) {
 
 /** The Interceptors the owner picks from: each big, then as you fly it, cruising and boosting, and from above; then two loadouts. */
 const THREE_WAYS = { blade: 'A, the blade', fork: 'B, the fork', swallow: 'C, the swallow' };
-function interceptors(bare) {
+function interceptors() {
   return layout(Object.entries(THREE_WAYS).flatMap(([design, label]) => {
     const it = (o) => shipOf('interceptor', { design, ...o, state: { speed: 0.6, ...o?.state } });
     return [
@@ -69,7 +69,7 @@ function interceptors(bare) {
       [{ h: 390, size: 22, label: 'Cruising', ...chase(23), ships: it() }, { h: 390, size: 22, label: 'Boosting', ...chase(27), ships: it({ length: 5.6, state: { boost: 1, speed: 1 } }) }, { h: 390, size: 22, label: 'From above', eye: [0, 14, 0.11], aim: [0, 0, 0.1], fov: 24, ships: it({ length: 1 }) }],
       Object.entries(LOADOUTS.interceptor).map(([label, loadout]) => ({ h: 400, size: 22, label, eye: [2.6, 3.6, 6.6], aim: [0.1, 0, -0.1], fov: 30, ships: it({ loadout, length: 1 }) })),
     ];
-  }), 1200, bare);
+  }), 1200, false);
 }
 
 /** The arsenal: each primary, then each secondary, on the Wayfarer from behind; last, racks spent. */
@@ -149,7 +149,7 @@ try {
     const jobs = Object.fromEntries([...ids.flatMap((id) => [[id, { loadout: most(id) }], [`${id}, far`, { loadout: most(id), fine: false }], [`${id}, today`, { old: true }]].map(([name, o]) => [name, [{ id, side: 'compact', ...o }]])), ['nine today', nine({ old: true })], ['nine new', nine({ loadout: typical })], ['nine far', nine({ loadout: typical, fine: false })], ['empty sky', []]]);
     for (const [name, ships] of Object.entries(jobs)) console.log(name, JSON.stringify(await page.evaluate((s) => window.shipLooks.cost(s), ships)));
   }
-  if (what === 'interceptors') { await save('interceptors', interceptors(false)); for (const design of Object.keys(THREE_WAYS)) await film(page, 'interceptor', join(out, `interceptor-${design}.mp4`), design); }
+  if (what === 'interceptors') { await save('interceptors', interceptors()); for (const design of Object.keys(THREE_WAYS)) await film(page, 'interceptor', join(out, `interceptor-${design}.mp4`), design); }
   if (what === 'far') await save('far', far());
   if (what === 'outlines') { await save('outlines', outlines()); await save('outlines-top', outlines('top')); }
   for (const id of ids) {
