@@ -113,13 +113,13 @@ const FIX = 800, LEVEL = [5000, 10000];
 const SHIPS = {
   compact: { ship: 'Meridian', side: 'Compact', fix: 'Fix', better: 'Improve', late: 'Opens when you win a war for the Compact.' },
   hegemony: { ship: 'Bastion', side: 'Hegemony', fix: 'Fix', better: 'Improve', late: 'Opens when you win a war for the Hegemony.' },
-  bloom: { ship: 'Hive-ark', side: 'Bloom', fix: 'Regrow', better: 'Grow', late: 'Opens when you are a Captain of the Bloom.' },
+  bloom: { ship: 'Hive-ark', side: 'Bloom', fix: 'Heal', better: 'Grow', late: 'Opens when you are a Captain of the Bloom.' },
 };
 const NAVY = [
   { id: 'bays', name: 'Bays', broken: 'You can send one order fewer each sector.', levels: ['Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a fourth.'] },
   { id: 'defences', name: 'Defences', broken: 'Its shields and guns start your next battle damaged.', levels: ['Your first repair in each battle is free.', 'What you repair in a battle comes back whole, not half.'] },
   { id: 'engines', name: 'Engines', broken: 'It joins you less often.', levels: ['It joins four attack sectors in five, not three.', 'It joins every squadron sector.'] },
-  { id: 'decks', name: 'Decks', broken: 'Repair and rearm aboard cost half as much again.', levels: ['Pilots shot down where it flies always live, and fly your next run.', 'Repair and rearm aboard cost half.'] },
+  { id: 'decks', name: 'Decks', broken: 'Repair and rearm aboard cost half as much again.', levels: ['Pilots shot down where it flies always live, and miss one run at most.', 'Repair and rearm aboard cost half.'] },
 ];
 const BLOOM = [
   { id: 'bays', name: 'Sacs', broken: 'It cannot regrow a fallen creature for you.', levels: ['Creatures taken in are ready in 4 seconds, not 9.', 'Regrow is free.'] },
@@ -367,7 +367,7 @@ function render() {
   const stage = el('div', 'stage', main), broken = places.filter((p) => state.broken[p.id]);
   stage.append(canvas);
   const title = el('div', 'title', stage); el('h3', null, title, s.ship);
-  if (broken.length) el('p', null, title, state.side === 'bloom' ? `Its ${broken[0].name.toLowerCase()} regrow after your next run.` : `Crews mend the ${broken[0].name.toLowerCase()} after your next run.`);
+  if (broken.length) el('p', null, title, state.side === 'bloom' ? `Its ${broken[0].name.toLowerCase()} heal after your next run.` : `Crews mend the ${broken[0].name.toLowerCase()} after your next run.`);
   if (broken.length > 1) { const b = el('button', 'act fixall', stage, `${s.fix} all  ${fmt(FIX * broken.length)}`); b.disabled = FIX * broken.length > state.credits; b.onclick = () => { state.credits -= FIX * broken.length; for (const p of broken) state.broken[p.id] = false; render(); }; }
   let buttons = [];
   if (state.layout === 'A') { const holder = narrow ? el('div', 'places', main) : stage; buttons = places.map((p) => placeButton(p, holder)); detail(places.find((p) => p.id === state.sel), main); }
