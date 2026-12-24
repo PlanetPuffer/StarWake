@@ -10,7 +10,6 @@ import { planShip } from '../src/gen/shipplan.js';
 import { PRIMARIES, SECONDARIES } from '../src/gen/shipkit/arsenal.js';
 import { createMoves, restState } from '../src/gen/shipkit/motion.js';
 import { createActors } from '../src/render/actors.js';
-import { woundPoints } from '../src/render/damagelook.js';
 import { get, kitScale, specOf } from '../src/render/kitbuild.js';
 import { buildShipMesh } from '../src/render/ships.js';
 import { cutMesh } from '../src/render/wreckage.js';
@@ -92,7 +91,8 @@ test("a Bloom pilot's flesh swings with the blades it grows on", () => {
 
 test('hurt, it burns from its hull, never from where an open wing was', () => {
   for (const [gun, under] of [['pulse', ['seeker', 'flak']], ['rail', ['swarm', 'lance']], ['massdriver', ['seeker']]]) for (let id = 0; id < 12; id++) {
-    const plan = planShip(createRng(id), 'switchblade', null, loadout(gun, under)), built = get(specOf(plan), true), wounds = woundPoints(plan, id, 3);
+    const plan = planShip(createRng(id), 'switchblade', null, loadout(gun, under)), built = get(specOf(plan), true), { wounds } = buildShipMesh(plan, wornPalette(createRng(2), null), { seed: id }).userData;
+    assert.equal(wounds.length, 3);
     for (const act of [0, 1]) {
       const drawn = Object.values(stood(plan, built, act)).flat();
       for (const w of wounds) assert.ok(drawn.some((p) => p.distanceTo(w) < 0.8), `${gun}, ship ${id}, ${act} open: ${w.toArray().map((v) => v.toFixed(1))}`);

@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import { forwardOf, upOf } from '../sim/flight.js';
 import { hullGap, shipHit } from '../sim/boss.js';
 
-const OFFSET = new THREE.Vector3(0, 3.2, 11);
+/** Where the chase camera sits, from the ship it follows, in the ship's axes. */
+export const CHASE = Object.freeze([0, 3.2, 11]);
+const OFFSET = new THREE.Vector3(...CHASE);
 const LOOK_AHEAD = 40;
 export const BASE_FOV = 70;
 const FOLLOW_RATE = 14; // light smoothing on the aim, so mouse turns feel immediate but not jittery
