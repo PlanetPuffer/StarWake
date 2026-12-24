@@ -20,7 +20,7 @@ import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBat
 import { SOLO, drawMix, homeMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
 import { CAPITALS, RAIDED, raidAt, raidCard } from './capitalraid.js';
-import { AS_BUILT, capitalPerks, homeAfter, launchHome, leftBeside, mended, partsIn, withBroken } from './capitalstate.js';
+import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, mended, partsIn, withBroken } from './capitalstate.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
@@ -1271,7 +1271,7 @@ const standingGained = (run, sim) => masteryGained(run, sim) + squadronsCleared(
 
 /**
  * The run's war tally if it ends now in `sim`'s sector: the sectors behind, and this one as it stands (see campaign.js),
- * an objective sector by its outcome, a fleet battle by its end once over,
+ * an objective sector by its outcome, a fleet battle by its end once over (or left while losing it: see battleEnd),
  * a squadron duel by how it ended.
  */
 const tallied = (run, sim) => tallySector(run.war, run.territory, sim.cleared, sectorOutcome(run, sim));
@@ -1280,8 +1280,12 @@ const tallied = (run, sim) => tallySector(run.war, run.territory, sim.cleared, s
 function sectorOutcome(run, sim) {
   if (sim.mission) return { kind: sim.mission.kind, won: sim.mission.won };
   if (run.mix?.duel && sim.duel) return { kind: 'duel', result: sim.duel.over ?? (sim.player.alive === false ? 'lost' : 'left') }; // undecided: you died, or are gone
-  return run.battle && sim.battleOver ? { kind: 'battle', won: sim.battleOver === 'won' } : null;
+  const end = run.battle ? battleEnd(sim) : null;
+  return end ? { kind: 'battle', won: end === 'won' } : null;
 }
+
+/** Whether leaving now would lose the run's fleet battle, not yet decided (see battleEnd): the pause screen says so. */
+export const leavingLoses = (run, sim) => Boolean(run.battle) && !sim.battleOver && battleEnd(sim) === 'lost';
 
 /**
  * What the run would do to the war if it ended now in `sim`'s sector: the summary's war line (see campaign.js

@@ -214,7 +214,7 @@ test('the goal line, the line under it, the bars and the cards say it, one card 
   sim.finisher.run = 30; // a run begun: its clock is as long as the whole window, so the one below is the only one that counts
   assert.equal(goal(), 'THE RING RUN · 0 OF 3');
   sim.finisher.run = null;
-  assert.match(battleBars(sim).theirs.state, /^CORE EXPOSED · (29|30)s$/);
+  assert.match(battleBars(sim).theirs.state, /^CORE (29|30)s$/);
   const heads = events.map((e) => messageFor(e, sim)?.centre?.head).filter(Boolean);
   assert.deepEqual(heads.filter((h) => ['CORE EXPOSED', 'RINGS OVERLOAD'].includes(h)), ['RINGS OVERLOAD']);
   hold(sim, cap, [700, 300, 0], cap.core.left + 0.5);

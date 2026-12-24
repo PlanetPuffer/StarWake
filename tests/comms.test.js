@@ -43,5 +43,5 @@ test('the log stands on the left column over the roster without widening it, and
   const log = css.match(/^\.log \{([^}]*)\}/m)?.[1] ?? '';
   assert.match(log, /position: absolute/);
   assert.match(log, /bottom: calc\(100% \+ \d+px\)/);
-  assert.match(log, /width: min\(calc\(21 \* var\(--em\)\), 42vw\)/); // ends left of the deck (decklayout.test.js)
+  assert.match(log, /width: min\(21em, 42vw\)/); // ends left of the deck (decklayout.test.js)
 });
