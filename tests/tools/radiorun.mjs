@@ -131,6 +131,7 @@ for (let r = 0; r < RUNS; r++) {
   const said = [];
   let sim;
   for (;;) {
+    if (run.leg === 'trap') run = { ...run, leg: 'space', snared: false }; // the jump trap's fight is not heard here
     sim = createSim({ loadout: loadouts.wayfarer, ship: shipStats(progress, 'wayfarer'), ...sectorOptions(run) });
     if (run.mix?.kind !== 'battle') {
       print(`\nSector ${run.sector}, ${run.mix.kind}${run.mix.role ? ` ${run.mix.role}` : ''}, ${sim.plan.environment}${run.twist ? `, ${run.twist}` : ''}${run.planet ? ', a planet' : ''}`);

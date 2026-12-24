@@ -106,7 +106,7 @@ when the way of working changes (edit it in a PR like any other file).
   ironclad, nightjar, scatter,
   capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic,
   capital-doors, capital-repair, batteries, capital-guns, capital-compare, hive-ark, ark-home, ark-regrow, home-ground, flights, duel, brood, hangar, incursion,
-  jump, broadsides, battle-wrecks, loadout-ships, chain, convoy, courier-marks, escort-marks)
+  jump, broadsides, battle-wrecks, loadout-ships, chain, convoy, courier-marks, escort-marks, snare)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
@@ -125,11 +125,13 @@ when the way of working changes (edit it in a PR like any other file).
   builds' pictures differ (see `tests/tools/gpuframe.mjs`). **Run it for any change to a shader, a full-screen or
   see-through layer, or the bloom.**
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
-  [--ground] [--launch]`: the frames that come late in the jump between sectors, or the launch, how late and in which part of it, for
+  [--ground] [--launch] [--trap]`: the frames that come late in the jump between sectors, or the launch, how late and in which part of it, for
   a change to the jump, to how a sector's view is made or to what a sector draws (see that file).
 - `node tests/tools/jumpbreaks.mjs [dist/starwake.html]`: that jump broken off in the built game (Esc, the window or the
   mouse lost, the page left, keys, a change of quality or size) and what jumps leave on the GPU, for a change to the jump
   or to how `src/main.js` pauses, launches or ends a run (see that file).
+- `node tests/tools/snarefight.mjs [--sectors 6,8] [--hands average,good] [--seeds n] [--claw hull] [--side s]`: the jump
+  trap flown by scripted hands beside its wave alone: when the gate opens and who dies, for tuning its claws (see that file).
 - `node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion,hiveark] [--sector n]
   [--taken] [--fighters]`: seconds for a scripted pilot to cripple each capital in a raid, and what lands on it, for a
   change to a capital's parts, guns or steps (`--fighters`: its scramble, launches and how many are in view; see that
@@ -186,9 +188,9 @@ when the way of working changes (edit it in a PR like any other file).
   fallen creature back does in a Bloom pilot's home sector, paired flight by flight (time its creatures are out, falls, kills).
 - `node tests/tools/broodmargins.mjs [--held a,b] [--each] [--regrow same|late|never]`: how near each difficulty band every brood comes, in seconds
   (`--regrow`: one fallen and bought back, in minutes, with an 8 GB heap), for tuning its numbers (see that file); `tests/broodbands-*.test.js` (and `broodregrow-*`) stay the authority.
-- `node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s]`: the same fights flown here
+- `node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,...]`: the same fights flown here
   and in a checkout of the base, compared step for step to the last bit, for a change meant to leave the sim's behaviour
-  alone (a cheaper step, a refactor); see that file.
+  alone (a cheaper step, a refactor); `--ignore` for event fields a change adds; see that file.
 - `node tests/tools/stepcost.mjs [--fight bought|battle|prism] [--seeds 7,1] [--steps n] [--top n]`, `--against <checkout or
   sha>`: what a fleet battle's step goes on (its dearest functions, what allocates, how much there is of each thing), or
   the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper (see that file).

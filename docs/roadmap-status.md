@@ -222,10 +222,22 @@ radio lines more than jokes; "Keep them deadly".
 | The Grafter | As designed; the Starwake has four secondary slots | #360 |
 | The story and the Starwake | "I do like it"; its shape, the heavy: "It looks so good" | #358 |
 | The capital ship tab | Layout A, 60,000 credits, the second improvements after a war won, a broken part after a run that ends beside your ship, the old ship at ordinary strength | its spec |
-| Sound and music | "yes I like the music"; PR 1: "New sound good to go in". The owner listens before each PR merges | `2026-12-23-sound-design.md` |
+| Sound and music | "yes I like the music"; PR 1: "New sound good to go in". The owner listens before each PR merges. PR 2 (weapons and hits, `sound-weapons`) is built, to merge once heard | `2026-12-23-sound-design.md` |
 | Repairs in a fleet battle, though the average scripted pilot wins 71% with three where 42 to 62% was asked | "Fleet battle repairs keep as they are" | #372 |
 | Design pictures | Kept in one folder outside the repository and brought up to date whenever a design changes | |
 | A fleet battle ending 0.16 to 0.165 past even, once in a set, where 0.15 is the limit | "Sure that's fine" | #363 |
+
+**Bosses and capital ships** (the owner, 2026-12-24)
+
+- **Bosses are warships and war machines.** "I like the carrier and dreadnoughts, only that they were too weak and simple. But they work
+  as bosses as it fits the theme. Our later bosses kind of got a bit weird." The Carrier and the Dreadnought come first, bigger and in
+  layers, about 90 s a fight. New ones liked: the **Arsenal** (missiles behind launch doors), the **Ghost** (stealth) and the **Swarm**
+  (drones that shoot, bomb, charge, cage and defend their command drones). The odder bosses then come up less often (the session's pick).
+- **A cruiser for each side**: "I like the cruisers."
+- **Planets' mini-bosses must be hard** ("It looks too easy, such as the walker"), all three walker shapes are used, and an airfield has a
+  reserve of 10 to 20 ships.
+- Not liked, never offer again: the Twins, the Wrecker, the Runner, the Shattered Moon, the Sunsail, the Pulsar. Not picked: the Foundry,
+  the Claw, the Siege Gun, the Ram.
 
 **Passed on**: the Quiet (never offer it again), a slow-motion last kill, trophies, controller support, weapon combinations.
 The Lodestone, the Scythe and the Longbow (new ships) were offered and not taken up.
@@ -234,24 +246,28 @@ The Lodestone, the Scythe and the Longbow (new ships) were offered and not taken
 
 | Branch | What | State |
 |---|---|---|
-| `jump-trap` | The hyperspace trap | building |
 | `hud-deck` | The flight HUD's step 1, the deck (#369) | building |
-| `planet-fights-design` | Planets worth landing on: spec and drawings | being drawn |
+| `planet-fights-design` (#383) | Planets worth landing on: spec and drawings | drawn; being changed as the owner asked |
+| `close-calls` | Space events PR 1: close calls you can feel | building |
+| `sound-three` | Sound PR 3; the owner listens before it merges | building |
+| `sound-library` | A tool that writes every sound to its own named file | building |
+| `cruisers-design` | A cruiser for each side: spec and drawings | being drawn |
+| `warship-bosses-design` | The Carrier and the Dreadnought as bigger, layered bosses | being drawn |
+| `arsenal-ghost-design` | Two new bosses, a missile ship and a stealth warship | being drawn |
+| `swarm-design` | A new boss, the Swarm | being drawn |
 | `ship-hulls` | Ship looks step 3: the new Wayfarer and Ironclad in the game | building |
-| `sound-weapons` | Sound PR 2, weapons and hits; the owner listens before it merges | building |
 
 **To build next**, three to five at once, never two on the same files: the HUD's steps 2 and 3; the
 other six ships, damage in steps and the measuring (#367's steps 4 to 6); then on the kit the Grafter's two PRs, the Switchblade and the enemy ships; the capital tab's
-four PRs, once `jump-trap` is in; sound PRs 3 to 6; space events' three PRs (#370); skipping the ship pieces out of view (lighter battles, PR 2); the story's nine PRs; the enemies' seven (#375); the dead ship's four; the Switchblade's two, after ship looks step 4; the square glow
+four PRs, now `jump-trap` is in; sound PRs 4 to 6; space events' other two PRs (#370); skipping the ship pieces out of view (lighter battles, PR 2); the story's nine PRs; the enemies' seven (#375); the dead ship's four; the Switchblade's two, after ship looks step 4; the square glow
 round big blasts (`docs/backlog.md`).
 
 **Waiting for the owner**
 
-- *Sound PR 2 (#382)*: every weapon, hit and warning; the films are with them. It merges once they have listened.
 - *Your own capital's shells* hurt you in their lanes (as now).
 
 **Merged since the lists below**: #359 (the brood shop), #363 (fleet war build 6: lanes that light before a broadside, wrecks that
-burn and stay), #364 (the smooth jump), #365 (mines that hunt), #368 (sound PR 1, the mix), #372 (fleet war build 5, repairs in a battle: the fleet war is complete), #378 (lighter battles PR 1: a battle's step a quarter to a third cheaper), #377 (the ship kit and the weapon models), #379 (the Hive-ark's new look), and the designs #360, #366, #367, #369, #370, #371 and #376.
+burn and stay), #364 (the smooth jump), #365 (mines that hunt), #368 (sound PR 1, the mix), #372 (fleet war build 5, repairs in a battle: the fleet war is complete), #378 (lighter battles PR 1: a battle's step a quarter to a third cheaper), #377 (the ship kit and the weapon models), #379 (the Hive-ark's new look), and #380 (the hyperspace trap), #382 (sound PR 2, which the owner listened to), and the designs #358, #360, #366, #367, #369, #370, #371, #373, #375 and #376.
 
 **To watch**: on main after #363 and #365 the average scripted pilot wins 64% of fleet battles with nothing bought (42 to 62% was asked) and
 76% with three repairs. The owner has been told. If battles feel easy in play, tune the battle, not the repairs.
