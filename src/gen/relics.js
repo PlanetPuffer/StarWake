@@ -122,7 +122,7 @@ function pack({ c, h, turn, n }) {
 }
 
 /** `pieces` with what they are solid with in the world: `{ pieces, rods, balls }`. */
-export function standing(pieces) {
+function standing(pieces) {
   const rods = [], balls = [];
   for (const { shape, at, turn } of pieces) {
     const world = (p) => add(at, scale(turned(turn, p), UNIT));
