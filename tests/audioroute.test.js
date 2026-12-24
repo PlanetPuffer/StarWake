@@ -27,6 +27,6 @@ test("every sound the game asks for is one there is, its place after its own arg
     assert.ok(args.length <= takes + 1, `${as}: it takes ${takes} and a place`);
     args.forEach((a, i) => assert.equal(/^(heard|from)\(|^\{ level|^DROP$/.test(a), i === takes, as));
   }
-  const known = new Set([...Object.keys(SOUNDS), 'resume', 'suspend', 'setHidden', 'setMusic', 'setVolume', 'sample', 'volume', 'setEngine', 'setWind', 'setBurner', 'setCharge', 'setCarbine', 'setIntensity', 'js']);
+  const known = new Set([...Object.keys(SOUNDS), 'resume', 'suspend', 'setHidden', 'setMusic', 'setVolume', 'sample', 'volume', 'setEngine', 'setWind', 'setBurner', 'setCharge', 'setCarbine', 'setSnare', 'setIntensity', 'js']);
   for (const [, name] of main.matchAll(/\baudio\.(\w+)/g)) assert.ok(known.has(name), `audio.${name}`);
 });

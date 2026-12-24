@@ -235,6 +235,7 @@ const whereText = (sim) => `SECTOR ${sim.sector} · ${placeLabel(sim)}`;
  * (arrivalGoal).
  */
 export function arrivalMessage(sim, opens = false) {
+  if (sim.snare) return { news: news('bad', 'SNARED · BREAK ITS THREE CLAWS') }; // the comms, not the middle of the screen
   const where = whereText(sim);
   const role = isSquadron(sim.mix) && !sim.duel ? (sim.mix.role === 'defence' ? 'DEFENCE' : 'ATTACK') : null;
   const kind = sim.stage === 'space' ? 'PLANET SECTOR' : role ? (sim.mix.wing === 0 ? 'HOME DEFENCE' : `SQUADRON ${role}`) : ['escort', 'defend', 'intercept'].includes(sim.mission?.kind) ? sim.mission.kind.toUpperCase() : null;
@@ -258,7 +259,7 @@ export function arrivalGoal(sim) {
   if (kind === 'escort') return 'GET THE CONVOY THROUGH';
   if (kind === 'defend') return `HOLD THE STATION ${clock(DEFEND_TIME)}`;
   if (kind === 'intercept') return `STOP THE COURIER · ${clock(INTERCEPT_TIME)}`; // short: the courier's bar is beside it
-  const n = sim.waveTotal;
+  const n = sim.waveTotal - (sim.firstWave ?? 0); // after a jump trap, its first wave is behind you
   if (sim.duel) return 'CLEAR THE WAVE, THEN THEIR SQUADRON';
   const waves = n === 1 ? 'CLEAR THE WAVE' : `CLEAR ${n} WAVES`;
   if (sim.stage === 'space') return n === 0 ? 'DESCEND' : `${waves}, THEN DESCEND`;
@@ -492,7 +493,7 @@ export function messageFor(ev, sim) {
     case 'shieldDown': return { reticle: { key: 'shields', text: 'SHIELDS DOWN', seconds: 1.5, flash: true } };
     case 'playerDestroyed': return { centre: danger('SHIP DESTROYED', { weight: DEATH, seconds: Infinity, under: ev.by ? `by ${nameOf(ev.by)}` : undefined }) };
     case 'boundary': return ev.inside ? null : { centre: danger('TURN BACK', { under: 'Leaving the sector' }) };
-    case 'waveStart': return sim.duel ? null : { centre: waveCard(ev) };
+    case 'waveStart': return sim.duel || sim.snare ? null : { centre: waveCard(ev) };
     case 'bounty':
       return { news: ev.name ? news('money', `BOUNTY · ${ev.name} DOWN · +${ev.credits} CREDITS`)
         : news('money', rogueBounties([ev.credits]), { key: 'rogue bounty', value: ev.credits, join: rogueBounties }) };
@@ -602,6 +603,7 @@ export function messageFor(ev, sim) {
       return { centre: totalled(chapter(sim.landing ? 'GROUND HELD' : 'TARGETS DOWN', { under: `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}` })) };
     case 'descent': return { centre: chapter('DESCEND', { under: homeGround(sim.territory, sim.ship?.side) ? 'Defend the nests' : 'Destroy the ground targets' }) };
     case 'gateOpen': // a warp hole opens on a lost battle, whose card is up; a duel's way out says which it is
+      if (ev.snare) return { news: news('good', 'WARP GATE OPEN') };
       if (ev.breakOff) return { news: news('plain', 'BREAK OFF HOLE ASTERN · LEAVE IF YOU MUST') };
       if (ev.hole && sim.duel) return null; // lost with no room astern all duel long: its card has said the way out is open
       return ev.hole ? { news: news('plain', 'WARP HOLE OPEN · OR STAY AND FIGHT', { ends: true }) } : { centre: chapter('WARP GATE OPEN') };

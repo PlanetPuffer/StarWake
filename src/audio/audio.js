@@ -24,7 +24,7 @@ const TRY_GAP = 0.15;           // s between two sounds of a slider being dragge
 const FADED = 8;                // a fade's time constants to nothing
 const NOOP = () => {};
 /** The sounds told what to do every frame, rather than made once. */
-const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setCharge', 'setCarbine', 'setIntensity'];
+const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setCharge', 'setCarbine', 'setSnare', 'setIntensity'];
 
 /**
  * The game's sound. `volume` is the player's setting (volume.js; off by default); `resume()` and `suspend()` say whether
@@ -346,6 +346,16 @@ function buildSound(ctx, every) {
   beamLow.start();
   let lit = false; // whether the carbine's beam is up
 
+  // The Snare's lines on you: a taut note each, close enough to beat against one another (see setSnare).
+  const lines = [220, 277.2, 331].map((freq) => {
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    osc.connect(gain);
+    osc.start();
+    return heldBy(gain);
+  });
+
   const engine = { gain: follow(engGain.gain), dull: follow(engFilter.frequency), note: follow(engTone.frequency) };
   const wind = { gain: heldBy(windGain), pitch: follow(windFilter.frequency) };
   const fire = heldBy(fireGain);
@@ -405,6 +415,8 @@ function buildSound(ctx, every) {
       for (const { to, ratio } of charging.notes) to(70 * (1 + 5 * full + over) * ratio, 0.04);
       charging.bright(600 * (5200 / 600) ** full, 0.04);
     },
+    /** The Snare's lines held on you, a taut hum for each of `whole` not yet cut (0: none). */
+    setSnare(whole) { lines.forEach((line, i) => line(i < whole ? 0.012 : 0, 0.08)); },
     /** The beam carbine's hum: `warmth` 0 (just opened) to 1 (warm) while its beam is up, `x` its level; null lets it fall away. */
     setCarbine(warmth, x = 0) {
       const on = warmth !== null;

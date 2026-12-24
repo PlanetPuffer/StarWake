@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera } from 'three';
-import { JUMP, createJump, jumpLook } from '../src/render/jump.js';
+import { JUMP, TORN, createJump, jumpLook } from '../src/render/jump.js';
 import { WAIT } from '../src/render/warmup.js';
 
 const near = (a, b, keys, what) => { for (const k of keys) assert.ok(Math.abs(a[k] - b[k]) < 0.02 * Math.max(1, Math.abs(a[k])), `${what}: ${k} jumps from ${a[k]} to ${b[k]}`); };
@@ -153,4 +153,43 @@ test('a frame that took long holds the picture where it was, and does not skip w
   const { light } = jump.look;
   jump.update(0.2);
   assert.ok(light - jump.look.light < 0.25, `the light went from ${light} to ${jump.look.light} in one picture`);
+});
+
+test('a jump trap tears you out of the tunnel: it takes up from the tunnel, leans, rents, and the sector comes behind the whole light', () => {
+  near(jumpLook('tunnel', 5, false), jumpLook('torn', 0, false), ['light', 'cover', 'tunnel', 'pace', 'pull', 'lean', 'tear'], 'as the card is chosen');
+  assert.equal(jumpLook('torn', TORN.crack / 2, false).tear, 0, 'it leans before it rents');
+  assert.ok(jumpLook('torn', TORN.crack, false).lean > 0.99);
+  assert.ok(jumpLook('torn', TORN.rip, false).tear > 0.5);
+  assert.equal(jumpLook('torn', TORN.rip, false).light, 0, 'the quiet, the rent seen');
+  assert.equal(jumpLook('torn', JUMP.torn - 2 * FRAME, false).light, 1);
+  for (let t = 0; t < JUMP.torn; t += FRAME) {
+    const calm = jumpLook('torn', t, true);
+    for (const k of ['lean', 'tear', 'pull', 'rush']) assert.equal(calm[k], 0, `less motion: ${k}`);
+  }
+});
+
+test('out of a jump trap the tunnel closes, is seen, and opens on the sector already picked, which lands once', () => {
+  const { jump, work, frames } = rig();
+  let landed = 0;
+  jump.enter();
+  jump.leave('through', work([1]), () => { landed++; return 'drop'; });
+  const seen = [];
+  for (let i = 0; i < 400 && jump.phase !== 'drop'; i++) {
+    jump.update(FRAME);
+    if (seen.at(-1) !== jump.phase) seen.push(jump.phase);
+  }
+  assert.deepEqual(seen, ['enter', 'through', 'leave', 'drop']);
+  assert.equal(landed, 1);
+  frames(1);
+  assert.equal(jump.phase, null);
+});
+
+test('a jump broken off on the way through leaves none of its phases for the next', () => {
+  const { jump, work, frames } = rig();
+  jump.leave('through', work([1]), () => 'drop');
+  frames(0.2);
+  jump.drop(() => {});
+  jump.enter();
+  frames(JUMP.enter + 0.1);
+  assert.equal(jump.phase, 'tunnel');
 });

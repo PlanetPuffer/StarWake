@@ -14,6 +14,11 @@ const SEED = 7, SECTOR = 9;
 const SPACE = (environment, seconds, then = '') => `
   if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, sectorSeed: ${seedFor(environment, 4242)} })) throw new Error('no sector');
   sw.sim.invincible = true; sw.advance(${seconds}); ${then}`;
+/** Page code: a jump trap, your ship \`far\` from the tear looking at it. */
+const SNARED = (far) => `
+  if (!sw.jumpToSector(${SECTOR}, { leg: 'trap', snared: true, planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: { kind: 'rival', sides: ['hegemony'] }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
+  sw.sim.invincible = true; sw.advance(3);
+  ${FACE(`(() => { const s = sw.sim.snare.flight; return s.position.clone().add(s.position.clone().set(0, 0, -232 - ${far}).applyQuaternion(s.quaternion)); })()`, `(() => { const s = sw.sim.snare.flight; return s.position.clone().add(s.position.clone().set(0, 0, -100).applyQuaternion(s.quaternion)); })()`)}`;
 /** Page code: your ship held at \`at\` (a page expression for { x, y, z }) facing \`to\`, for half a second. */
 const FACE = (at, to) => `{
   const f = sw.sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor;
@@ -99,6 +104,8 @@ export const SCENES = {
     for (let k = 0; k < 30; k++) { for (const [ship, p] of pose) { ship.flight.position.copy(p); ship.flight.velocity.set(0, 0, 0); } sw.advance(1 / 60); }
   }`),
   wrecks: SPACE('wrecks', 8),
+  snare: SNARED(450), // a jump trap: the Snare where you drop in, its tear, lines and first wave
+  snarenear: SNARED(130), // by one of its joints: the machine filling the view
   incursion: `if (!sw.jumpToSector(12, { planet: false, twist: null, battle: null, capital: null, territory: { kind: 'rival', sides: ['bloom'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
     { // a full field of a Bloom incursion's last wave close ahead of you (those clamped to a rock stay on theirs)
       const s = sw.sim, f = s.player.flight, V = f.position.constructor;

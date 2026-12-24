@@ -18,6 +18,7 @@ import { createCapitalFight } from './capitalfight.js';
 import { createScramble } from './scramble.js';
 import { createFinisherView } from './finisher.js';
 import { createGate } from './gate.js';
+import { createSnareView } from './snare.js';
 import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
@@ -129,6 +130,8 @@ export function* buildView(sim, gfx) {
   yield;
   const gate = createGate();
   root.add(gate.object);
+  const snare = sim.snare ? createSnareView(sim, root) : null;
+  if (snare) yield* snare.build();
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
   const lostPods = createLostPods(root);
@@ -176,6 +179,7 @@ export function* buildView(sim, gfx) {
     capitals.sync(alpha, gfx.quality, time); // before its arrival's flash is handled below
     for (const ev of events) handle(ev);
     capitalFight.sync(dt, gfx.quality, camera.position, alpha);
+    snare?.sync(time, actors.meshOf(sim.player)?.position ?? sim.player.flight.position);
 
     const player = sim.player;
     const p = actors.meshOf(player);
