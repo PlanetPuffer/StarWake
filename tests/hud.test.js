@@ -35,9 +35,10 @@ test('the steer hint stands clear below the ring and the warnings, whatever the 
   for (const [w, h] of [[800, 600], [1920, 1080], [3840, 2160], [5120, 2880], [7680, 4320], [1200, 3000]]) {
     const ring = (STEER_DEAD_ZONE * Math.min(w, h)) / 2, below = steerHintTop(w, h) - h / 2;
     assert.ok(below >= ring + 8, `${w}×${h}: the hint ${below}px under the centre, the ring ${ring}px round it`);
-    assert.ok(below >= 84, `${w}×${h}: the hint ${below}px under the centre, among the warnings`);
+    assert.ok(below >= 84, `${w}×${h}: the hint ${below}px under the centre`);
   }
   assert.equal(steerHintTop(1920, 1080), 540 + 84, 'as before where the ring is small');
+  assert.equal(steerHintTop(1920, 1080, 700), 712, 'under the warnings while they reach farther down');
 });
 
 test('steering marks: the ring only before steering, then only the dot; nothing while locked or locking', () => {

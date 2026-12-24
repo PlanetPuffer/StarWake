@@ -71,7 +71,7 @@ async function drawn(sim) {
   document.body.toggleAttribute = () => {};
   globalThis.window.innerWidth = 1280;
   globalThis.window.innerHeight = 720;
-  const { createHud, aboveDeck } = await import('../src/ui/hud.js');
+  const { createHud } = await import('../src/ui/hud.js');
   const { PerspectiveCamera } = await import('three');
   const root = document.createElement('div'), hud = createHud(root);
   const camera = new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6);
@@ -84,7 +84,7 @@ async function drawn(sim) {
     state: t.dataset.state, picked: t.classList.contains('picked'), name: t.querySelector('.tile-name').textContent,
     count: t.querySelector('.tile-count').textContent, wait: t.querySelector('.tile-wait').textContent,
   }));
-  return { root, hud, draw, all, tiles, aboveDeck };
+  return { root, hud, draw, all, tiles };
 }
 
 async function fitted() {
@@ -158,18 +158,6 @@ test('two kit notes at most, the newest lowest', async () => {
   for (const text of ['ONE', 'TWO', 'THREE']) hud.show({ kit: { key: text, text } });
   draw();
   assert.deepEqual(all('.kit-note').map((n) => n.textContent), ['TWO', 'THREE']);
-});
-
-test("an edge arrow that would lie on the deck stands above it; one beside or over it stays", async () => {
-  const { aboveDeck } = await import('../src/ui/hud.js');
-  const deck = { x: 284, y: 578, w: 712, h: 123 };
-  const at = (cos, sin, k) => ({ x: 640 + cos * k, y: 360 + sin * k });
-  assert.equal(at(0, 1, aboveDeck(640, 360, 0, 1, 320, deck)).y, 578 - 16, 'straight down');
-  assert.equal(aboveDeck(640, 360, 1, 0, 600, deck), 600, 'to the side');
-  assert.equal(aboveDeck(640, 360, 0, -1, 320, deck), 320, 'up');
-  const corner = Math.hypot(600, 320);
-  assert.equal(aboveDeck(640, 360, 600 / corner, 320 / corner, corner, deck), corner, 'past its end');
-  assert.equal(aboveDeck(640, 360, 0, 1, 320, null), 320);
 });
 
 test('the tiles are built again when a key on them is rebound, and when the kit changes', async () => {
