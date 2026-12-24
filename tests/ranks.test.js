@@ -1,5 +1,6 @@
 // Rank perks (the rank perks design): one table of what each titled rank brings while you fly for its side, the
 // parts built now live, the parts waiting on a system listed as coming, and the ship record carrying them.
+import { WHOLE_PERKS } from '../src/sim/capitalstate.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALLY_ELITE_LIFT, NO_PERKS, RANKS, SYSTEMS, comingWith, rankPerks } from '../src/sim/ranks.js';
@@ -168,7 +169,7 @@ test("a squadron's wing and a beacon's roll at your rank's odds flying for your 
 // ---- Ranks 2 and 5: costs aboard ----
 
 test('Sergeant takes 10% off repair and rearm aboard, Major 20% in all', () => {
-  const sim = (points) => ({ sector: 5, landings: 2, ship: shipStats(flying('compact', points)), player: { dmg: { hullMax: 120 } } });
+  const sim = (points) => ({ sector: 5, landings: 2, yours: WHOLE_PERKS, ship: shipStats(flying('compact', points)), player: { dmg: { hullMax: 120 } } });
   const factor = landingFactor(5, 2);
   for (const [points, off] of [[0, 0], [10, 0], [30, 0.1], [149, 0.1], [150, 0.2], [400, 0.2]]) {
     assert.equal(rearmPrice(sim(points)), Math.round(REARM_PRICE * factor * (1 - off)), `${points}`);

@@ -498,7 +498,7 @@ button:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
 .sound-toggle.off::before { -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M2 6h3l4-3v10l-4-3H2z' fill='%23000'/%3E%3Cpath d='M11 5.5l4 5M15 5.5l-4 5'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M2 6h3l4-3v10l-4-3H2z' fill='%23000'/%3E%3Cpath d='M11 5.5l4 5M15 5.5l-4 5'/%3E%3C/svg%3E"); }
 #btn-sound { position: fixed; right: 16px; top: 12px; padding: 9px 14px; font-size: 12px; }
 #btn-sound:not(:hover) { background: rgba(4, 6, 12, 0.7); }
-@media (max-width: 520px) { #btn-sound { gap: 0; padding: 9px 11px; font-size: 0; } } /* its icon alone, clear of the dock's tabs */
+@media (max-width: 640px) { #btn-sound { gap: 0; padding: 9px 11px; font-size: 0; } } /* its icon alone, clear of the dock's tabs */
 body[data-mode="playing"] #btn-sound, body[data-mode="paused"] #btn-sound, body[data-mode="tuning"] #btn-sound { display: none; }
 
 /* The dock: one framed screen with a tab bar, a body, the preview pane and a foot. Each tab has its own accent on
@@ -1163,6 +1163,18 @@ button.sheet-pick[aria-pressed="true"] .sheet-name, button.sheet-pick[aria-press
   .dock-box[data-tab="encounters"] .enc-card { order: 4; padding: 12px 16px; border-bottom: 1px solid var(--accent-dim); }
   .dock-box[data-tab="encounters"] .dock-body { order: 5; }
 }
+/* The five tabs in one row, short of the sound button; on a phone, in a wider font, they scroll. */
+@media (max-width: 960px) {
+  .dock-head h2 { display: none; }
+  .dock-tab { padding: 11px 12px 13px; }
+}
+@media (max-width: 640px) {
+  .dock-box { grid-template-columns: minmax(0, 1fr); }
+  .dock-head { padding-right: 62px; }
+  .dock-tabs { gap: 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .dock-tab { flex: none; padding: 12px 6px; font-size: 12px; letter-spacing: 0; }
+}
+@media (max-width: 440px) { .dock-tab { padding: 12px 4px; font-size: 11px; } }
 .screen-extra { margin-top: -8px; }
 
 /* The pause screen's Controls section: a button per action, its key on the right; the waiting one lit. */

@@ -1,0 +1,77 @@
+// The hangar's Capital tab laid out in Chrome from the game's own dock and styles (the capital tab's design, §8), at the
+// owner's screens, the smallest and phones: its names, its line and its Fix buttons each have a place of their own, are
+// not cut off and take a click, the ship has room, and its names lie round it on a screen and under it on a phone.
+// Skipped where there is no Chrome.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { chromium } from 'playwright-core';
+import { findChrome } from '../scripts/shot-lib.mjs';
+
+const template = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
+let chrome = null;
+try { chrome = findChrome(); } catch { /* none here: the test says so */ }
+
+const meets = (a, b) => a.x < b.x + b.width - 0.5 && a.x + a.width > b.x + 0.5 && a.y < b.y + b.height - 0.5 && a.y + a.height > b.y + 0.5;
+
+test('the Capital tab: every name and button has its own place, is whole and takes a click, and the ship has room', { skip: !chrome && 'no Chrome here' }, async () => {
+  const { outputFiles: [{ text }] } = await build({
+    stdin: { contents: "export { createDock } from './src/ui/dock.js'; export { mergeLoadouts, startingProgress } from './src/sim/progress.js'; export { TUNING_DEFAULTS } from './src/sim/tuning.js';", resolveDir: fileURLToPath(new URL('..', import.meta.url)) },
+    bundle: true, format: 'iife', globalName: 'Dock', write: false,
+  });
+  const browser = await chromium.launch({ executablePath: chrome, args: ['--headless=new'] });
+  try {
+    const page = await browser.newPage();
+    await page.route('**/*', (route) => route.abort()); // no web fonts: nothing leaves this machine
+    const wide = 'Verdana, "DejaVu Sans"'; // for a computer without the game's own
+    for (const [width, height, font] of [[1024, 600], [1280, 720], [1512, 982], [2560, 1440], [1024, 600, wide], [844, 390], [820, 1180], [600, 960], [390, 844], [360, 640], [360, 640, wide]]) for (const side of ['compact', 'hegemony', 'bloom', null]) {
+      const at = `${side ?? 'no side'} at ${width}x${height}${font ? ' in a wide font' : ''}`;
+      await page.setViewportSize({ width, height });
+      await page.setContent(template);
+      if (font) await page.addStyleTag({ content: `:root { --font-display: ${font}, sans-serif !important; }` });
+      await page.addScriptTag({ content: text });
+      const { parts, cut, tabs, sound, room, box, body } = await page.evaluate((side) => {
+        HTMLCanvasElement.prototype.getContext = () => null; // no picture: the layout alone
+        document.body.dataset.mode = 'hangar';
+        const root = document.getElementById('dock'), noop = () => {};
+        const dock = Dock.createDock(root, { tuning: Dock.TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+        const progress = { ...Dock.startingProgress(1), side, credits: 100, capitals: side ? { [side]: { broken: ['bays', 'defences', 'engines', 'decks'] } } : {} };
+        dock.open({ progress, loadouts: Dock.mergeLoadouts(null, null, progress), midRun: false, tab: 'capital' });
+        root.querySelector('.cap-part.defences')?.click(); // the longest line
+        const of = (e) => { const { x, y, width, height } = e.getBoundingClientRect(); return { x, y, width, height }; };
+        const all = [...root.querySelectorAll('.cap-title, .cap-part, .cap-told h4, .cap-told p, .cap button.cap-fix, .cap-none p, .cap-none button')].filter((e) => e.getClientRects().length > 0);
+        const parts = all.map((e) => {
+          const place = of(e);
+          e.scrollIntoView({ block: 'nearest' });
+          const r = e.getBoundingClientRect(), on = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          root.querySelector('.dock-body').scrollTop = 0;
+          return { name: e.textContent, ...place, hit: e.tagName !== 'BUTTON' || (on !== null && e.contains(on)) };
+        });
+        const cut = [...root.querySelectorAll('.cap button, .cap h3, .cap h4, .cap p, .cap strong, .dock-tab')].filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0).map((e) => e.textContent);
+        const tabs = [...root.querySelectorAll('.dock-tab')].map((e) => ({ name: e.textContent, ...of(e) })), sound = of(document.getElementById('btn-sound'));
+        const stage = root.querySelector('.cap-stage'), panel = root.querySelector('.dock-body');
+        return { parts, cut, tabs, sound, room: stage && of(stage), box: of(root.querySelector('.dock-box')), body: { wide: panel.scrollWidth - panel.clientWidth, tall: panel.scrollHeight - panel.clientHeight } };
+      }, side);
+      const navy = side === 'compact' || side === 'hegemony';
+      assert.equal(parts.length, navy ? (width > 820 ? 9 : 8) : side ? 1 : 2, at);
+      for (const p of parts) {
+        assert.ok(p.hit, `${p.name} takes a click: ${at}`);
+        assert.ok(p.x >= box.x && p.x + p.width <= box.x + box.width + 0.5, `${p.name} is in the dock: ${at}`);
+      }
+      parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => assert.ok(!meets(a, b), `${a.name} is clear of ${b.name}: ${at}`)));
+      assert.deepEqual(cut, [], `cut off: ${at}`);
+      assert.ok(box.x >= 0 && box.x + box.width <= width, `the dock is in the window: ${at}`);
+      if (!font && width < 1180) for (const t of tabs) assert.ok(!meets(t, sound), `${t.name} is clear of the sound button: ${at}`);
+      assert.ok(body.wide <= 0, `it never scrolls sideways: ${at}`);
+      if (height >= 600) assert.ok(body.tall <= 0, `nothing to scroll: ${at}, ${body.tall} over`);
+      if (!side) continue;
+      assert.ok(room.width >= 340 && room.height >= 188, `the ship has room: ${at}, ${room.width}x${room.height}`);
+      const names = parts.filter((p) => p.name.endsWith('Broken'));
+      for (const n of names) assert.equal(meets(n, room), width > 820, `${n.name}: ${at}`);
+    }
+  } finally {
+    await browser.close();
+  }
+});

@@ -3725,8 +3725,14 @@ export const SCENARIOS = {
         ...again(['bays', 'defences'], 'hurt'),
         { click: '.cap-told .cap-fix' }, { wait: 900 }, { shot: 'fixing' }, { wait: 5000 }, { shot: 'fixed' },
         ...again(['bays', 'defences', 'engines', 'decks'], 'all-broken'),
+        ...launchFromDock(1), left(['bays', 'defences']),
         { call: `starwake.showRunOver(${JSON.stringify({ ...RUN_OVERS.lost, credits: 480, war: null, word: null, capital: { design: side === 'compact' ? 'meridian' : 'bastion', broken: ['bays', 'defences'] } })}, { still: true }) ?? 'ok'` },
-        { wait: 300 }, { shot: 'run-over' }, { click: '.ro-capital button' }, { wait: 1200 }, { shot: 'from-run-over' },
+        { wait: 300 }, { shot: 'run-over' }, { call: `(() => {
+          const b = document.querySelector('.ro-capital button'), r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          if (!b.contains(hit)) return 'FAIL: the line takes no click';
+          b.click(); // by script, as Details is in run-over
+          return 'opened';
+        })()` }, { wait: 1200 }, { shot: 'from-run-over' },
       ];
     },
   },

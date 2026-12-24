@@ -44,6 +44,7 @@ test('the whole ship is in view, on a wide pane and a phone, its nose to the lef
     const ship = { hull: hullOf(CAPITAL_PLANS[design]), flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() } };
     assert.deepEqual(Object.keys(VIEWS[design].at), [...CAPITAL_PARTS]);
     for (const [id, at] of Object.entries(VIEWS[design].at)) assert.ok(hullGap(ship, new THREE.Vector3(...at)) < 40, `${design}: the ${id}' place is off the ship`);
+    for (const [pos] of Object.values(VIEWS[design].fires).flat().filter(Array.isArray)) assert.ok(Math.abs(hullGap(ship, new THREE.Vector3(...pos))) < 12, `${design}: a fire at ${pos} is off its hull, ${hullGap(ship, new THREE.Vector3(...pos))}`);
     view.dispose();
   }
 });

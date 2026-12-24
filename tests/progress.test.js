@@ -20,7 +20,7 @@ const owning = (fleet, more = {}) => ({ ...startingProgress(7), ...more, fleet: 
 test('starting progress owns the Wayfarer with stock tracks and one slot of each', () => {
   assert.deepEqual(startingProgress(7), {
     credits: 0, best: 0, shipSeed: 7, ship: 'wayfarer', fleet: { wayfarer: SHIP('wayfarer') }, mastery: {}, side: null, standing: {},
-    war: newWar(7), items: STARTING_ITEMS, stock: {}, defeated: {}, elites: {}, sideDefeats: {}, battlesWon: {}, heard: '',
+    war: newWar(7), items: STARTING_ITEMS, stock: {}, defeated: {}, elites: {}, sideDefeats: {}, battlesWon: {}, heard: '', capitals: {},
   });
   assert.deepEqual(STARTING_ITEMS, { pulse: 1, seeker: 1, standard: 1, cloak: 1 });
   assert.deepEqual(armedLoadout(startingProgress(7), mergeLoadout(null)), mergeLoadout(null));
@@ -94,6 +94,7 @@ test('a new-shape save keeps every field, and merging twice changes nothing', ()
     items: { pulse: 2, rail: 4, seeker: 1, lance: 3, emp: 5, standard: 1, nova: 2, cloak: 4, drone: 1 },
     stock: { repairkit: 2, scanner: 7 }, defeated: { dart: 14, carrier: 2, silo: 1 }, elites: { dart: 3 }, sideDefeats: { compact: { dart: 9 }, rogue: { dart: 5 } },
     battlesWon: { hegemony: 2 }, heard: 'AAAABBBB|CCCC',
+    capitals: { hegemony: { broken: ['bays', 'decks'] } },
   };
   assert.deepEqual(mergeProgress(structuredClone(p), 3), p);
   for (const old of OLD) {
@@ -313,11 +314,12 @@ test('a save from a page closed mid-run survives the update', () => {
     war: newWar(77), // and its first campaign starts
     items: banked.items, stock: banked.stock, defeated: banked.defeated, elites: banked.elites, sideDefeats: {}, // none by side before the record by side
     battlesWon: {}, heard: '', // nor any fleet battle won
+    capitals: {}, // and its capital ship is whole
   });
   const loadouts = mergeLoadouts(null, structuredClone(legacy), p);
   assert.deepEqual(loadouts.interceptor, mergeLoadout(legacy), "the flown ship's loadout is the old one");
   assert.deepEqual(armedLoadout(p, loadouts.interceptor).primary, { id: 'scatter', level: 2 });
-  assert.deepEqual(mergeSummary(structuredClone(lastRun)), { ...lastRun, fromWar: 0, mastery: [], standing: null, war: null, word: null, pods: [] }, 'the waiting summary reads as before, with no mastery, standing, war line or pilot line, and no best-before');
+  assert.deepEqual(mergeSummary(structuredClone(lastRun)), { ...lastRun, fromWar: 0, mastery: [], standing: null, war: null, word: null, capital: null, pods: [] }, 'the waiting summary reads as before, with no mastery, standing, war line or pilot line, and no best-before');
 });
 
 test('saved loadouts are kept per ship, and a ship with none starts on the default', () => {
