@@ -222,7 +222,7 @@ to #254, #256, #259, #261, #263.
 | `battle-repairs` | Fleet war build 5: paying for repairs in a battle |
 | `hunting-mines` | Mines wake and chase, yours and everyone's. *(Owner: "agreed on the mines. Much better. Ensure the bosses or anything that uses the mines get the same upgrade")* |
 | `smooth-jump` | A smooth jump from one sector to the next *(Owner: "the transition doesn't feel very smooth")* |
-| Sound and music, PR 1 of 6 | Spec `2026-12-23-sound-design.md`. *(Owner, having listened: "yes I like the music")*; built with the picks (a style for each side's bosses, the march, take A of the rest, two sliders), and the owner listens before each PR merges |
+| Sound and music, PR 1 of 6 (the mix) | Built on branch `sound-mix`, awaiting the owner's listen. Spec `2026-12-23-sound-design.md`. *(Owner, having listened: "yes I like the music")*; built with the picks (a style for each side's bosses, the march, take A of the rest, two sliders), and the owner listens before each PR merges |
 
 **Approved, to build next**: the capital ship tab, spec `2026-12-23-capital-tab-design.md`, four PRs, the first after fleet war builds 5 and 6.
 *(Owner: layout A, 60,000 credits, the second improvements after a war won, a run that ends beside your ship breaks a part, your old ship

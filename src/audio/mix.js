@@ -34,21 +34,32 @@ const SIDE = 0.8;                            // the most a sound sits to one sid
 const SIDES = 5, DEPTHS = 4;
 const EVEN = Math.SQRT2; // a panner's middle is 3 dB under the same sound unpanned: this takes it back
 const TURN = 0.015; // seconds a volume takes to turn, so it does not click
-const ECHO = 1.1; // seconds; what it costs goes with its length
+const SPENT = 0.1; // seconds after a sound's end that its last fade is surely out
+// The room's echo: its delays (seconds, none a multiple of another), what each pass round keeps, how dull it gets (Hz), and its level.
+const ROOM = { delays: [0.0313, 0.0437, 0.0531, 0.0671], fade: 0.8, dull: 7000, level: 0.29 };
 
-/** The echo of a big dark room: noise dying away over `seconds`, each ear's its own. */
-function roomBuffer(ctx, seconds, rnd) {
-  const n = Math.floor(ctx.sampleRate * seconds), buf = ctx.createBuffer(2, n, ctx.sampleRate);
-  for (let c = 0; c < 2; c++) {
-    const d = buf.getChannelData(c);
-    let low = 0;
-    for (let i = 0; i < n; i++) {
-      const u = i / n, dull = 0.55 - 0.45 * u; // it loses its top as it dies
-      low += dull * (rnd() * 2 - 1 - low);
-      d[i] = low * (1 - u) ** 3 * Math.min(1, i / (0.012 * ctx.sampleRate));
-    }
-  }
-  return buf;
+/**
+ * The echo of a big dark room, on `ctx`, out to `out`: `ROOM`'s delays in a ring, each handing on a duller, quieter copy to
+ * the next, two heard in each ear. A convolver's echo sounded the same size and cost four times as much.
+ */
+function createRoom(ctx, out) {
+  const input = ctx.createGain(), ears = ctx.createChannelMerger(2), wet = ctx.createGain();
+  Object.assign(input, { channelCount: 1, channelCountMode: 'explicit' });
+  wet.gain.value = ROOM.level;
+  ears.connect(wet).connect(out);
+  const ring = ROOM.delays.map((seconds, i) => {
+    const delay = ctx.createDelay(0.1), dull = ctx.createBiquadFilter(), fade = ctx.createGain();
+    delay.delayTime.value = seconds;
+    dull.type = 'lowpass';
+    dull.frequency.value = ROOM.dull;
+    dull.Q.value = -3; // dB: no peak of its own, or the ring would sing
+    fade.gain.value = ROOM.fade;
+    input.connect(delay).connect(dull).connect(fade);
+    fade.connect(ears, 0, i % 2);
+    return { delay, fade };
+  });
+  ring.forEach(({ fade }, i) => fade.connect(ring[(i + 1) % ring.length].delay));
+  return input;
 }
 
 /** A curve straight up to `knee`, then bending to `top`: with no oversampling nothing leaves it above `top`. */
@@ -61,8 +72,8 @@ function ceiling(knee = 0.7, top = 0.89) {
   return c;
 }
 
-/** The mix on `ctx`, out to `destination`; `room: false` leaves the echo out (it is the dearest node of all). */
-export function createMix(ctx, destination, { rnd = Math.random, room = true } = {}) {
+/** The mix on `ctx`, out to `destination`. */
+export function createMix(ctx, destination) {
   const sum = ctx.createGain(), clear = ctx.createBiquadFilter(), limit = ctx.createDynamicsCompressor(), trim = ctx.createGain(), top = ctx.createWaveShaper();
   clear.type = 'highpass'; // under what any speaker plays: it only eats headroom
   clear.frequency.value = 28;
@@ -74,22 +85,18 @@ export function createMix(ctx, destination, { rnd = Math.random, room = true } =
   trim.gain.value = 0.62; // takes back what the compressor adds of its own
   top.curve = ceiling();
   sum.connect(clear).connect(limit).connect(trim).connect(top).connect(destination);
-  let echo = null;
-  if (room) {
-    echo = ctx.createConvolver();
-    echo.buffer = roomBuffer(ctx, ECHO, rnd);
-    echo.connect(sum);
-  }
+  const room = createRoom(ctx, sum);
   let effects = 1;
+  const over = []; // sounds that have ended, still plugged in
   const buses = {};
   for (const [name, b] of Object.entries(BUSES)) {
     const input = ctx.createGain(), duck = ctx.createGain();
     input.gain.value = b.level;
     input.connect(duck).connect(sum);
-    if (echo && b.room > 0) {
+    if (b.room > 0) {
       const send = ctx.createGain();
       send.gain.value = b.room;
-      duck.connect(send).connect(echo);
+      duck.connect(send).connect(room);
     }
     buses[name] = { input, heard: b.level, duck: duck.gain, cap: b.cap, places: new Map(), playing: [], down: { to: 1, until: 0 } };
   }
@@ -109,10 +116,16 @@ export function createMix(ctx, destination, { rnd = Math.random, room = true } =
     }
     return place;
   };
+  /** Sounds on `bus` at `t`; those over are unplugged, or the audio thread goes on asking them for their silence till they are collected. */
   const count = (bus, t) => {
     let n = 0;
-    for (const end of bus.playing) if (end > t) bus.playing[n++] = end;
-    return (bus.playing.length = n);
+    for (const sound of bus.playing) {
+      if (sound.end > t) bus.playing[n++] = sound;
+      else over.push(sound);
+    }
+    bus.playing.length = n;
+    while (over.length > 0 && over[0].end + SPENT < t) over.shift().out.disconnect();
+    return n;
   };
   return {
     /** Where a sound of bus `name` plays, `dur` long from `t`, `level` loud (see sheet.js), or null when its bus is full or turned off. `near` 0 (out of hearing) to 1, `side` -1 (left) to 1. */
@@ -120,8 +133,8 @@ export function createMix(ctx, destination, { rnd = Math.random, room = true } =
       const bus = buses[name];
       if (near < 0.02 || (effects === 0 && name !== 'music')) return null;
       if (count(bus, t) >= bus.cap + (near >= LOUD ? LOUD_SPARE : 0)) return null;
-      bus.playing.push(t + dur);
       const g = ctx.createGain();
+      bus.playing.push({ end: t + dur, out: g });
       const here = near >= 0.98 && Math.abs(side) < 0.05;
       g.gain.value = near * level * (here ? 1 : EVEN);
       g.connect(here ? bus.input : placeOf(bus, near, side));

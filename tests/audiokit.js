@@ -41,7 +41,8 @@ export function fakeContext() {
     close() { this.state = 'closed'; return Promise.resolve(); }
     createGain() { return node('gain', { gain: param(1, true) }); }
     createDynamicsCompressor() { return node('comp', { threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }); }
-    createConvolver() { return node('echo'); }
+    createDelay() { return node('delay', { delayTime: param() }); }
+    createChannelMerger() { return node('ears'); }
     createWaveShaper() { return node('ceiling'); }
     createStereoPanner() { return node('pan', { pan: param() }); }
     createPeriodicWave() { return {}; }

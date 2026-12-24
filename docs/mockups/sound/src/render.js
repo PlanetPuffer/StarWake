@@ -4,11 +4,11 @@ export const SETTLE = 0.3; // seconds a compressor just made takes to come up to
 const CHUNK = 0.1; // seconds queued at a time
 
 /** `render(id, which, options, seconds, more)`: row `id` of `items`, `seconds` of it, as `[left, right]` and what it cost, on a host of `createHost`. */
-export const createRender = (items, createHost) => async (id, which, options = {}, seconds = 0, { room = true, rnd = Math.random, only } = {}) => {
+export const createRender = (items, createHost) => async (id, which, options = {}, seconds = 0, { rnd = Math.random, only } = {}) => {
   const item = items.find((i) => i.id === id), rate = 44100;
   const probe = new OfflineAudioContext(2, 1, rate); // its length is only known once built
-  const long = seconds || Math.min(40, item.build(createHost(probe, probe.destination, { room: false }), which, options).length), ask = long + SETTLE;
-  const off = new OfflineAudioContext(2, Math.ceil(ask * rate), rate), host = createHost(off, off.destination, { rnd, room });
+  const long = seconds || Math.min(40, item.build(createHost(probe, probe.destination), which, options).length), ask = long + SETTLE;
+  const off = new OfflineAudioContext(2, Math.ceil(ask * rate), rate), host = createHost(off, off.destination, { rnd });
   const piece = item.build(host, which, options);
   if (only) for (const [name, g] of Object.entries(host.fresh.band.layers)) if (name !== only) g.disconnect(); // one layer of the band alone
   const cues = piece.cues.map(([at, fn]) => [at + SETTLE, fn]).sort((a, b) => a[0] - b[0]), fresh = which !== 'now' && host.fresh;

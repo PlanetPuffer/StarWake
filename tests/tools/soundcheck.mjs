@@ -135,12 +135,12 @@ async function check(page, of) {
     }
   }
   if (opt.budget) {
-    const kinds = of === 'game' ? [['the battle now', 'battle', 'now', {}], ...(opt.against ? [['before', 'battle', 'before', {}]] : [])] : [['proposed', 'mixed', 'new', {}], ['proposed, no echo', 'mixed', 'new', { room: false }]], best = {};
+    const kinds = of === 'game' ? [['the battle now', 'battle', 'now'], ...(opt.against ? [['before', 'battle', 'before']] : [])] : [['proposed', 'mixed', 'new']], best = {};
     let yard = Infinity;
     for (let i = 0; i < 5; i++) { // turn about, so a busy machine is as hard on each; the best of each
       yard = Math.min(yard, await page.evaluate(() => soundPage.yardstick()));
       for (const [label, ...how] of kinds) {
-        const b = await page.evaluate(async ([id, w, m]) => { const { planMs, renderMs, made, most } = await soundPage.render(id, w, {}, 24, m); return { plan: planMs, render: renderMs, made, most }; }, how);
+        const b = await page.evaluate(async ([id, w]) => { const { planMs, renderMs, made, most } = await soundPage.render(id, w, {}, 24); return { plan: planMs, render: renderMs, made, most }; }, how);
         if (!best[label] || b.render < best[label].render) best[label] = b;
       }
     }

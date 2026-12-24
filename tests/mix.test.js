@@ -69,6 +69,16 @@ test('a bus has only so much room; a near sound may take a little more; a sound 
   }
 });
 
+test('a sound that is over is unplugged once its last fade is out, and one still playing is not', () => {
+  const { mix } = mixed();
+  const [short, long] = [mix.open('guns', 0, 0.5), mix.open('guns', 0, 5)];
+  mix.open('guns', 0.55, 1); // over, its fade maybe not
+  assert.equal(short.to.length, 1);
+  mix.open('guns', 1, 1);
+  assert.equal(short.to.length, 0, 'the audio thread still asks it for its silence');
+  assert.equal(long.to.length, 1);
+});
+
 test('each kind of moment turns down what gives way to it, and that comes back', () => {
   for (const [kind, { after, ...turn }] of Object.entries(DUCKS)) {
     const { mix } = mixed();

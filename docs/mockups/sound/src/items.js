@@ -17,13 +17,13 @@ export const SEED = 7;
 const NEAR = { near: 1, far: 0.16 }, SIDE = { left: -0.9, middle: 0, right: 0.9 };
 
 /** Both sounds on `ctx`, out to `destination`; `rnd` for the shot to shot differences. */
-export function createHost(ctx, destination, { rnd = Math.random, room = true } = {}) {
+export function createHost(ctx, destination, { rnd = Math.random } = {}) {
   let now = null, fresh = null;
   return {
     get now() { return (now ??= createNow(ctx, destination)); },
     get fresh() {
       if (!fresh) {
-        const kit = createKit(ctx, rnd), mix = createMix(ctx, destination, { rnd, room });
+        const kit = createKit(ctx, rnd), mix = createMix(ctx, destination);
         fresh = { kit, mix, band: createBand(kit, mix.bus('music')) };
       }
       return fresh;
