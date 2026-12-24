@@ -20,11 +20,10 @@ import { restOf } from '../sim/pivots.js';
 import { isKitPlan } from './kitbuild.js';
 import { buildPlayerShip } from './playership.js';
 import { partGeometries } from './partgeometry.js';
-import { GLOW_BOOST } from './tells.js';
+import { GLOW_BOOST, HARD_GLOW, SEAL_GLOW } from './tells.js';
 
 export { partGeometries };
 
-const HEAT_COLOR = new THREE.Color(0xff3a1a); // an Ironmaw's furnace and stacks
 /** The Bloom's veins (a skimmer's): a soft aqua glow of their own, whatever the ship's type colour. */
 export const VEIN_COLOR = 0x40ffd8;
 const VEIN_GLOW = 1.2;
@@ -35,8 +34,6 @@ const SURFACE = {        // per finish: the painted materials' roughness, metaln
   clean: { roughness: 0.5, metalness: 0.55, bumpScale: 0.045 },
 };
 const FLESH = { roughness: 0.42, metalness: 0, emissiveIntensity: 0.45 }; // a creature's skin: smooth and wet, no panels, faintly lit from within
-const HARD_GLOW = new THREE.Color(1.5, 0.62, 0.16); // a boss's seams as its hull hardens: hot metal…
-const SEAL_GLOW = new THREE.Color(1.3, 1.7, 2.1);   // …and white-hot while it is sealed
 export const RIM_STRENGTH = 0.35; // an enemy's rim at the hull's very edge, as a share of its type colour
 // A surface's required ground target's beacon: a soft glow on its top in the HUD's enemy colour (--danger), pulsing
 // slowly, so it stands out from scenery, props and its optional guards at a distance (the ground sites design, §1).
@@ -366,7 +363,6 @@ export function materialsFor(palette) {
     vein: new THREE.MeshBasicMaterial({ color: new THREE.Color(VEIN_COLOR).multiplyScalar(VEIN_GLOW), toneMapped: false }), // the Bloom's veins
     flesh: paintedMaterial('flesh', FLESH_COLOR, palette.rim), // a fusion's overgrowth
     membrane: membraneMaterial(palette.membrane ?? palette.body, palette.rim), // an ovarch's see-through skin
-    heat: new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.5, metalness: 0.6, emissive: HEAT_COLOR, emissiveIntensity: 0 }), // an Ironmaw's furnace and stacks
   };
 }
 
@@ -390,12 +386,12 @@ const animal = (plan, own) => (own ? BROOD_CREATURES : CREATURES).includes(plan.
 
 /**
  * A ship's mesh (a ship drawn from the kit comes from playership.js, with the same handle, `mirrored` or not; `far`: it may be small on
- * screen; `builder`: who built a raider whose plan does not say, a dropship's; an `elite` (or ace) wears wingtip strobes
+ * screen; `builder`: who built a raider whose plan does not say, a dropship's; `host`: the role of the boss that carries it; an `elite` (or ace) wears wingtip strobes
  * in `strobe`, see strobeColor), and with a `beacon` colour (see beaconColor) its beacon over its top, driven by
  * `userData.setBeacon`. A `ground` target is lit to be seen on a surface (see `lightGround`).
  */
-export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false, far = false, builder, mirrored } = {}) {
-  if (isKitPlan(plan)) return buildPlayerShip(plan, palette, { elite, strobe, far, builder, mirrored }); // yours, a wingman's, a rival's or a raider's
+export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff, beacon: lit = null, ground = false, stage, own = false, far = false, builder, mirrored, host } = {}) {
+  if (isKitPlan(plan, host)) return buildPlayerShip(plan, palette, { elite, strobe, far, builder, mirrored, host }); // yours, a wingman's, a rival's, a raider's or a boss's
   const group = new THREE.Group();
   const materials = ground || plan.lifted ? lightGround(materialsFor(palette), palette.finish) : materialsFor(palette);
   const lamps = GLOW_BOOST * (palette.lamps ?? 1);
@@ -446,10 +442,9 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
   const geometries = beast ? [] : Object.entries(shipGeometries(plan)).map(([key, geometry]) => {
     const [material, on] = key.split('@');
     const mount = on?.match(/^(pivot|elev)(\d+)$/), k = mount ? Number(mount[2]) : -1;
-    // A group whose glow is its own, apart from the ship's: the sac's apart from the maw and eyes, a lit mount's
-    // muzzle (a ringfort's cannon) apart from the belt.
+    // A group whose glow is its own, apart from the ship's: the sac's, apart from the maw and eyes.
     const feed = on?.match(/feed\d+$/)?.[0];
-    const own = on === 'sac' ? on : feed ?? (k >= 0 && plan.pivots[k].lit ? `pivot${k}` : null);
+    const own = on === 'sac' ? on : feed;
     const lit = own && material === 'glow';
     if (lit && !materials[own]) {
       materials[own] = materials.glow.clone();
@@ -565,14 +560,6 @@ export function buildShipMesh(plan, palette, { elite = false, strobe = 0xffffff,
       body.quaternion.copy(rest).multiply(_yaw.setFromAxisAngle(UP, yaw));
       elev.rotation.x = pitch;
       slide.position.z = kick;
-    },
-    /** Light a lit mount `k`'s muzzle (a ringfort's cannon's) at `level` (0: at rest, 1: about to fire). */
-    setPivotGlow(k, level) {
-      materials[`pivot${k}`]?.color.setHex(palette.glow).multiplyScalar(lamps * (0.3 + level * 2.7));
-    },
-    /** The glow of what heats (an Ironmaw's furnace) at `level` (0: cold). */
-    setHeat(level) {
-      materials.heat.emissiveIntensity = level * 2;
     },
     /**
      * A boss's hull bracing (see sim/staying.js): its seams glow at `level`, 0 (soft, as built) to 1 (nothing passes),

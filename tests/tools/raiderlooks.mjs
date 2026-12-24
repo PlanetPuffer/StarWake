@@ -73,6 +73,13 @@ const TELLS = {
   barbshell(ud, act) { ud.setLid(0.7 * act); ud.setGlow(act); },
   leech(ud, act) { ud.setGlow(0.05 + 0.95 * act); },
   rider(ud, act) { ud.setGlow(0.05 + 0.95 * act); },
+  ringfort(ud, act) { ud.setPivotGlow(0, act); },
+  pylon(ud) { ud.setGlow(0.1); },
+  ironmaw(ud, act) { ud.setHeat(act); ud.setGlow(act); },
+  capacitor(ud, act) { ud.setGlow(act > 0.5 ? 0.9 : 0.06); },
+  pulser(ud, act) { ud.setGlow(0.2 + 0.8 * act); },
+  saw(ud) { ud.setGlow(0.1); },
+  gear(ud) { ud.setGlow(0.15); },
 };
 /** Where a swimming leviathan's trail runs \`d\` behind its head. */
 const trail = (d) => new THREE.Vector3(9 * Math.sin(d / 21), 4 * Math.sin(d / 27 + 0.4), d).multiply(new THREE.Vector3(Math.min(1, d / 30), Math.min(1, d / 30), 1));
@@ -99,10 +106,10 @@ const stand = ({ ships, away, act }) => {
     host.rotation.set(...turn, 'YXZ');
     stage.add(host);
     /** A ship of \`plan\` on the host, as the game would draw it that far off, its tell at \`act\`. */
-    const add = (plan, mirrored = false) => {
-      let ship = buildShipMesh(plan, palette, { builder: side, far: false, mirrored });
+    const add = (plan, mirrored = false, of = undefined) => {
+      let ship = buildShipMesh(plan, palette, { builder: side, far: false, mirrored, host: of });
       if (ship.userData.kit && away && plan.radius * 1080 / (away * Math.tan(35 * Math.PI / 180)) < 80) {
-        ship = buildShipMesh(plan, palette, { builder: side, far: true, mirrored });
+        ship = buildShipMesh(plan, palette, { builder: side, far: true, mirrored, host: of });
         for (let i = 0; i < 2000 && ship.userData.version !== 'far'; i++) { window.slices?.(); ship.position.set(0, 0, -away); ship.updateMatrixWorld(true); ship.userData.lod(seen, 1080); }
         ship.position.set(0, 0, 0);
       }
@@ -112,7 +119,7 @@ const stand = ({ ships, away, act }) => {
     const body = add(plan), carried = plan.mounts || plan.body ? bossParts(plan, 1) : (plan.slots ?? []).filter((_, i) => i % 3 === 0).map((mount, i) => ({ role: 'scrap', plan: planShip(createRng(i), 'scrap', mount.size * plan.radius), mount })); // a Reaver with two of its plates on
     const all = [[body, role]];
     for (const { role, plan, mount } of carried) {
-      const part = add(plan, (mount.pos?.[0] ?? 0) < 0);
+      const part = add(plan, (mount.pos?.[0] ?? 0) < 0, body.userData.raider ?? undefined);
       seat(part, role, plan, mount, mount.on == null ? null : all[mount.on + 1][0]);
       all.push([part, role]);
     }

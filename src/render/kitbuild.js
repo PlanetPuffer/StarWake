@@ -6,6 +6,7 @@ import { Sphere, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { DRAW, overgrow } from '../gen/shipkit/ships.js';
 import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, layoutsOf } from '../gen/shipkit/raiders.js';
+import { BOSS_DRAW, BOSS_PARTS, DRAWN, HOSTED, unitOf } from '../gen/shipkit/bosses.js';
 import { createKit } from '../gen/shipkit/kit.js';
 import { arm } from '../gen/shipkit/arsenal.js';
 import { spotsOn } from '../gen/shipkit/spots.js';
@@ -19,28 +20,33 @@ import { WIDEST_HALO, flameReach, flamesOf } from './kitflames.js';
 import { partGeometries } from './partgeometry.js';
 
 const UNSIDED = 'hegemony'; // who builds a ship whose plan does not say, with no one to say it
-/** What of a raider `plan` is drawn by, `{ role, side }`, or null for any other plan. Its design says who built it, but a dropship's and a part's on its host's mount: `builder` does. */
-export function raiderOf({ role, design }, builder = null) {
+/** What of a raider or a boss `plan` is drawn by, `{ role, side }`, or null for any other plan. Its design says who built it, but a dropship's and a part's on its host's mount: `builder` does; a part some bosses share is told by its `host`'s role (bosses.js HOSTED). */
+export function raiderOf({ role: named, design }, builder = null, host = null) {
+  const role = HOSTED[host]?.[named] ?? named;
+  if (BOSS_DRAW[role]) return { role, side: 'alone' };
   if (!RAIDER_ROLES.includes(role)) return null;
   const sides = buildersFor(role), said = design.split('-')[0];
   return { role, side: sides.length === 1 ? sides[0] : sides.includes(said) ? said : builder ?? UNSIDED };
 }
 
 /** Whether `plan`'s ship is drawn from the kit. */
-export const isKitPlan = (plan) => (KIT_DESIGNS.includes(plan.design) && Boolean(plan.fitted)) || raiderOf(plan) !== null;
+export const isKitPlan = (plan, host) => (KIT_DESIGNS.includes(plan.design) && Boolean(plan.fitted)) || raiderOf(plan, null, host) !== null;
 
-const middleOf = (role) => (ROLE_RADIUS[role][0] + ROLE_RADIUS[role][1]) / 2;
-/** How many units of the world one unit of `plan`'s kit ship is: each is drawn at the middle of its role's radius. */
-export const kitScale = (plan) => plan.radius / middleOf(raiderOf(plan)?.role ?? plan.design);
+const middleOf = (role) => DRAWN[role] ?? (ROLE_RADIUS[role][0] + ROLE_RADIUS[role][1]) / 2;
+/** How many units of the world one unit of `plan`'s kit ship is: each is drawn at the middle of its role's radius, a boss as its plan says (bosses.js unitOf). */
+export function kitScale(plan, host) {
+  const role = raiderOf(plan, null, host)?.role ?? plan.design;
+  return BOSS_DRAW[role] ? unitOf(role, plan) : plan.radius / middleOf(role);
+}
 
 const grown = (plan) => plan.parts.some((p) => p.material === 'flesh');
 
 /** All that shapes a raider: its `role`, who built it, whether it has its role's other layout (raiders.js altOf) and whether the Bloom has grown over it. Its paint, its bounty's rings and its size are each ship's own. */
 export const raiderSpec = (role, side, { alt = false, growth = false } = {}) => ({ raider: role, side, alt, growth });
 
-/** All that shapes `plan`'s kit ship, as `{ id, primary, secondaries: [{ id, charges }], shield, modules, turrets, growth, bars, mounts }`; or a raider's (raiderSpec), `builder`'s if its plan does not say. */
-export function specOf(plan, builder = null) {
-  const raider = raiderOf(plan, builder);
+/** All that shapes `plan`'s kit ship, as `{ id, primary, secondaries: [{ id, charges }], shield, modules, turrets, growth, bars, mounts }`; or a raider's (raiderSpec), `builder`'s if its plan does not say, `host` the role of what carries it. */
+export function specOf(plan, builder = null, host = null) {
+  const raider = raiderOf(plan, builder, host);
   if (raider) return raiderSpec(raider.role, raider.side, { alt: altOf(raider.role, plan), growth: grown(plan) });
   const { primary, secondaries, shield, modules, turrets, extra = 0 } = plan.fitted;
   return {
@@ -133,7 +139,7 @@ const LUMP = 0.4, LUMPS = 4; // the Bloom's growth on it: a lump's unit in its r
 
 /** `spec`'s raider (raiderSpec), as `build` gives it. */
 function* buildRaider({ raider: role, side, alt, growth }, fine) {
-  const k = createKit({ fine }), made = drawRaider(k, { role, side, alt }), middle = middleOf(role), [least, most] = ROLE_RADIUS[role];
+  const k = createKit({ fine }), made = drawRaider(k, { role, side, alt }), middle = middleOf(role);
   yield;
   if (growth) {
     const rng = createRng(5).fork(`growth ${role}`), bare = yield* k.finishSteps({ shade: false }), u = LUMP * middle;
@@ -146,7 +152,7 @@ function* buildRaider({ raider: role, side, alt, growth }, fine) {
   geometry.boundingSphere = new Sphere(new Vector3(), middle * (role === 'buzzsaw' ? GUARD_REACH : RAIDER_REACH));
   const built = { users: 0, geometry, parts: k.parts, muzzles: mouthsOf(made.guns), mounts: made.mounts };
   if (k.engines.length === 0) return { ...built, flames: null, flame: 0, halo: 1 };
-  const flame = made.flame ?? middle * RAIDER_FLAME, mouths = k.engines.reduce((sum, [, , , w, h]) => sum + Math.max(w, h) ** 2, 0);
+  const [least, most] = ROLE_RADIUS[role], flame = made.flame ?? middle * RAIDER_FLAME, mouths = k.engines.reduce((sum, [, , , w, h]) => sum + Math.max(w, h) ** 2, 0);
   const halo = Math.max(1, Math.cbrt((RAIDER_LIGHT * made.light * middle ** 2) / mouths)); // a glow's light goes by its mouth's area and by its halo's cube
   const flames = flamesOf(k.engines, { fine, reach: flameReach(k.engines, k.parts, { flame, radius: most, scale: least / middle, halo, back: middle }) });
   return { ...built, flames, flame, halo };
@@ -225,6 +231,11 @@ export function wantRaiders(groups, holder) {
     if (!sides.includes(builder)) continue;
     for (const alt of layoutsOf(role)) for (const fine of [false, true]) want(raiderSpec(role, builder, { alt, growth }), fine);
   }
+}
+
+/** Ask for boss `role`'s hull and all it carries, those that are drawn with the kit, ahead of its arrival. */
+export function wantBoss(role) {
+  for (const part of BOSS_PARTS[role] ?? []) for (const fine of [false, true]) want(raiderSpec(part, 'alone'), fine);
 }
 
 /** How many builds are wanted and not yet done; `far`: of far versions alone, all that a ship needs to be seen. */

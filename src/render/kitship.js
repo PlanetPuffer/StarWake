@@ -73,7 +73,7 @@ void main() {
   if (part > -0.5) carry(movedAt, movedNormal);
   if (round > 0.5) { float r = round - 1.0, s = floor(r / 16.0); if (r - 16.0 * s > uStock[int(s)] - 0.5) movedAt = vec3(0.0); }`;
 const FRAGMENT = `
-uniform float uFill, uFire, uLamp, uWear, uHurt, uHeat, uVein; uniform vec3 uRim, uWound[${WOUNDS}];
+uniform float uFill, uFire, uLamp, uWear, uHurt, uHeat, uVein; uniform vec3 uRim, uBrace, uWound[${WOUNDS}];
 varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress;
 uniform vec3 uMark; uniform vec4 uBand; // a marking's two bands round the hull: the middle and half width of each along it, none where the width is 0
 ${WEAR_GLSL}
@@ -122,7 +122,8 @@ function patch(shader) {
         vec3 back = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
         totalEmissiveRadiance += mix(vec3(0.012, 0.02, 0.032), vec3(0.16, 0.25, 0.33), smoothstep(-0.1, 0.75, back.y)) * (0.45 + 0.8 * pow(max(0.0, 1.0 - facing), 2.0));
       }
-      else totalEmissiveRadiance += paint * uFill * vLit * (0.4 + 0.6 * facing) + uRim * pow(max(0.0, 1.0 - facing), 2.5);`)
+      else totalEmissiveRadiance += paint * uFill * vLit * (0.4 + 0.6 * facing) + uRim * pow(max(0.0, 1.0 - facing), 2.5);
+      if (uBrace.g > 0.0) totalEmissiveRadiance += uBrace * vFinish.z * (0.06 + 1.0 - smoothstep(0.1, 0.6, texture2D(map, vMapUv, -2.0).g)); // a boss's bracing, in the joints of its plates`)
     .replace('#include <aomap_fragment>', 'if (vFire < 0.5) { reflectedLight.indirectDiffuse *= vLit; reflectedLight.directDiffuse *= 0.35 + 0.65 * vLit; reflectedLight.directSpecular *= vLit; reflectedLight.indirectSpecular *= vLit; }');
 }
 
@@ -134,7 +135,7 @@ export function shipMaterial(paints, { rim = null, moves, wounds = Array.from({ 
   m.userData.u = {
     uPaint: { value: SLOTS.map((s) => paints[s]) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...FINISH[s])) },
     ...moves.uniforms,
-    uFill: { value: FILL }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uHeat: { value: 0 }, uVein: { value: 1 }, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
+    uFill: { value: FILL }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uHeat: { value: 0 }, uBrace: { value: new THREE.Color(0, 0, 0) }, uVein: { value: 1 }, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
   };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'ship-kit';

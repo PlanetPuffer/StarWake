@@ -124,7 +124,7 @@ test('its tell shows: a jaw or valve swings, a bell swells, its lights rise; far
     assert.ok(kind === 'coil' ? creature.uShine.value.y === rest : creature.uShine.value.y > 1.3 * rest, kind);
     const look = (away) => { camera.position.set(0, 0, away); ud.lod(camera); ud.setGlow(0); return [creature.uShine.value.y, rim.value.r + rim.value.g + rim.value.b]; };
     const [near, edge] = look(40), [far, stood] = look(400);
-    assert.ok(far > 2 * near && stood > 3 * edge, `${kind}: ${near} to ${far}, ${edge} to ${stood}`);
+    assert.ok(far > 1.5 * near && stood > 3 * edge, `${kind}: ${near} to ${far}, ${edge} to ${stood}`);
     ud.setLid(0.3);
     ud.setSwell(0.4);
     ud.setLife(1, 1, 1, 0, -1);

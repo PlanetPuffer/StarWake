@@ -16,7 +16,7 @@ import { createDroneView } from './drone.js';
 import { flightWant } from './playership.js';
 import { raidersAhead } from './raidersahead.js';
 import { raiderTell } from './raidertells.js';
-import { buildSlices, pending, wantPilot, wantRaiders } from './kitbuild.js';
+import { buildSlices, pending, wantBoss, wantPilot, wantRaiders } from './kitbuild.js';
 import { createPackView } from './pack.js';
 import { createLash } from './lash.js';
 import { flankOf } from '../sim/batteries.js';
@@ -24,8 +24,8 @@ import { createFlaresView } from './flares.js';
 import { createBreachMarks } from './breachmarks.js';
 import { createChainArcs } from './chainarc.js';
 import { breachFactor } from '../sim/breach.js';
-import { FORT_TELL, RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
-import { mawOf, phaseOf } from '../sim/boss.js';
+import { RELAY_FLASH, ROLE_STATS, SALVO_TELL, TENDER_TELL, cannonGlow, emitterTell, jawsOpen, sawRevs, spitTell } from '../sim/ai.js';
+import { mawOf } from '../sim/boss.js';
 import { hardness } from '../sim/staying.js';
 import { forwardOf } from '../sim/flight.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
@@ -69,7 +69,6 @@ const DISC_SURGE = 2;   // …and this many times faster again at the peak of a 
 const JELLY_SWELL = 0.4;  // a jelly's bell swells this much wider before it bursts
 const MAW_OPEN = 0.31;    // a leviathan's jaws part this far each way as it lunges (radians)
 const LID_OPEN = 0.7;  // a barbshell's upper valve swings this far open (radians)
-const JAW_OPEN = 0.5;  // an Ironmaw's upper jaw swings this far open through its jaws' tell (radians)
 const VOLLEY_TELL = 0.5; // a dreadnought's battery's eye flares over the last half second before each volley
 const SPIT_FLING = 22;  // a leviathan's spit flings acid this far from its jaws…
 const SPIT_CONE = 0.35; // …within this of its line (radians)
@@ -128,9 +127,8 @@ export const hoardSwell = (ship) => 1 + (HOARD_SWELL * ship.ai.hoard.length) / R
 export const mawHeat = (ship, t) => 0.35 + CHEW_HEAT * Math.min(CHEW_TOP, ship.ai.chewed) + SPIT_FLARE * spitTell(ship) + 0.06 * Math.sin(t * 7);
 
 /**
- * How lit a saw ring's hub is at time `t` (the Ironmaw's, a buzzsaw's): dark while it is stopped (jammed or stunned),
- * blazing while its host comes for you with it (a buzzsaw revving, dashing or grinding: see sawRevs), else glowing as
- * it spins.
+ * How lit a buzzsaw's saw is at time `t`: dark while it is stopped (stunned), blazing while its host comes for you with
+ * it (revving, dashing or grinding: see sawRevs), else glowing as it spins.
  */
 export function sawGlow(ship, t) {
   if (ship.stun > 0) return 0.05;
@@ -196,16 +194,11 @@ const LOOKS = {
   node(ship, mesh, t) {
     dimmed(mesh, ship, 0.6 + 0.4 * Math.sin(t * 3));
   },
-  ringfort(ship, mesh, t) { // its belt hums, flaring over the last FORT_TELL before each pulse and (in the phase that sows) each shell
-    const { timer, pulse, cap } = ship.ai, sows = Number.isFinite(phaseOf(ship).sow);
-    mesh.userData.setGlow(pulse < FORT_TELL || (sows && timer < FORT_TELL) ? 0.8 + 0.2 * Math.sin(t * 20) : 0.3 + 0.1 * Math.sin(t * 1.5));
-    ship.pivots.forEach((_, k) => mesh.userData.setPivotGlow(k, k === cap ? cannonGlow(ship) : 0)); // the firing cap's muzzle lights before its shell
-  },
-  ring(ship, mesh, t) {
-    mesh.userData.setGlow(0.45 + 0.1 * Math.sin(t * 2)); // the lit three quarters' strips; its gap stays dark
+  ringfort(ship, mesh) { // the firing cap's shell runs up its barrel, lit, before it goes (its belt's shutters: raidertells.js)
+    ship.pivots.forEach((_, k) => mesh.userData.setPivotGlow(k, k === ship.ai.cap ? cannonGlow(ship) : 0));
   },
   pylon(ship, mesh, t) {
-    mesh.userData.setGlow(0.6 + 0.3 * Math.sin(t * 7)); // its emitter, flickering with its beam to the core
+    mesh.userData.setGlow(0.1 + 0.1 * Math.sin(t * 7)); // its lamp, flickering with its beam to the core
   },
   maelstrom(ship, mesh, t) { // its disc whirls round its core, spinning up as its pull surges, and its rings and eyes brighten (the tell)
     const ud = mesh.userData, surge = surgeShare(ship.well);
@@ -229,12 +222,10 @@ const LOOKS = {
       k++;
     }
   },
-  ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt, its maw blazes as its jaws open and flares through its spit's tell; its rail's muzzle gathers through the charge and blazes through the lock
-    const { dmg, ai } = ship, lock = ai.charge.mode === 'lock', open = jawsOpen(ai, ROLE_STATS.ironmaw.jaws);
-    mesh.userData.setLid(open * JAW_OPEN);
-    mesh.userData.setHeat(Math.max(open * (0.9 + 0.1 * Math.sin(t * 26)), 0.35 + 0.65 * (1 - dmg.hull / dmg.hullMax) + 0.08 * Math.sin(t * 3)) + SPIT_FLARE * spitTell(ship));
-    mesh.userData.setGlow(lock ? 0.8 + 0.2 * Math.sin(t * 30) : 0.25);
-    mesh.userData.setPivotGlow(0, lock ? 1 : ai.charge.mode === 'charge' ? 0.5 * ai.charge.charge : 0);
+  ironmaw(ship, mesh, t) { // its furnace burns hotter as it is hurt, as its jaws open and through its spit's tell; its rail and brow light through the charge and blaze through the lock
+    const { dmg, ai } = ship, open = jawsOpen(ai, ROLE_STATS.ironmaw.jaws);
+    mesh.userData.setHeat(Math.max(open * (0.9 + 0.1 * Math.sin(t * 26)), 0.65 * (1 - dmg.hull / dmg.hullMax) + 0.08 * Math.sin(t * 3)) + SPIT_FLARE * spitTell(ship));
+    mesh.userData.setGlow(ai.charge.mode === 'lock' ? 0.8 + 0.2 * Math.sin(t * 30) : ai.charge.mode === 'charge' ? 0.5 * ai.charge.charge : 0);
   },
   capacitor(ship, mesh, t) {
     mesh.userData.setGlow(bankLit(ship) ? 0.9 + 0.1 * Math.sin(t * 18) : 0.06); // lit in its turn as the rail charges
@@ -245,7 +236,10 @@ const LOOKS = {
     mesh.scale.setScalar(hoardSwell(ship));
     mesh.userData.setHeat(mawHeat(ship, t));
   },
-  saw: (ship, mesh, t) => mesh.userData.setGlow(sawGlow(ship, t)),
+  saw(ship, mesh, t) { // its wheel's lamps, all but out while it is stopped (jammed or stunned)
+    if (ship.stun > 0) mesh.userData.setGlow(0, 0);
+    else mesh.userData.setGlow(0.1 + 0.1 * Math.sin(t * 9));
+  },
   buzzblade: (ship, mesh, t) => mesh.userData.setGlow(sawGlow(ship, t)),
   buzzsaw: (ship, mesh, t) => mesh.userData.setGlow(sawRevs(ship) ? 0.8 + 0.2 * Math.sin(t * 20) : 0.35), // its eye burns as it comes for you
   gear(ship, mesh, t) { // its hub sparks while it is jammed
@@ -603,7 +597,7 @@ export function createActors(sim, root) {
   /** Who built `ship`: a fusion's host, and a part's what its own host's builder is. */
   const builderOf = (ship) => { const host = ship.mount?.host ?? ship; return host.fusion ?? host.side; };
   /** `ship`'s mesh: a kitted elite's, ace's or wingman's with its tell, a required ground target's or a radar's with its beacon; any but yours may be small on screen. */
-  const meshFor = (ship) => buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded, far: ship !== sim.player, builder: builderOf(ship), mirrored: ship.mount?.offset.x < 0, ...broodLook(ship) });
+  const meshFor = (ship) => buildShipMesh(ship.plan, domes?.palette(ship) ?? ship.palette, { elite: Boolean(ship.kit), strobe: strobeColor(ship), beacon: beaconColor(ship), ground: ship.grounded, far: ship !== sim.player, builder: builderOf(ship), mirrored: ship.mount?.offset.x < 0, host: ship.mount?.host.role, ...broodLook(ship) });
   const FIN_LOOKS = { setEngines() {}, setGlow() {}, dispose() {} };
   function addShip(ship) {
     if (ship.role === 'needlefin') {
@@ -669,6 +663,7 @@ export function createActors(sim, root) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
       case 'despawn': removeShip(ev.id); break;
+      case 'bossWarning': wantBoss(ev.role); break; // its hull is built while it is on its way
       case 'refit': refitShip(ev.id); break;
       case 'wingOut': case 'freighterSafe': case 'fleetOut': case 'pilotOut': case 'convoySafe': case 'courierJump': effects.warpFlash(ev.pos); break; // an ally leaves (a convoy freighter through its warp point), a beaten fleet's ship, or an intercept's courier jumps
       case 'arrived': // a ship in from hyperspace

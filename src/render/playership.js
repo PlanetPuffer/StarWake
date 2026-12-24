@@ -7,7 +7,7 @@ import { bandsOf, get, kitScale, peek, raiderOf, specOf, use, want } from './kit
 import { raiderLook } from './raiderlook.js';
 import { glowTexture } from './textures.js';
 import { BRAKE } from '../sim/flight.js';
-import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE } from './tells.js';
+import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, HARD_GLOW, SEAL_GLOW, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE } from './tells.js';
 
 export const FAR_UNDER = 80; // pixels across: a ship smaller on screen than this is drawn in its far version
 const NEAR_AT = 90;          // …and takes its near one again at this, so one at the line does not flicker between them
@@ -47,18 +47,20 @@ export function flightWant(out, flight, prevQuat, dt, change, p) {
  * The plan's ship as the game draws it. One that may be small on screen (`far`: any but your own, and those in the dock)
  * has a far version too, and is never built all at once: what is not kept yet is asked for, and it takes each version up
  * as it is built (`lod`), drawn as nothing until its first. `builder`: who built a raider whose plan does not say;
- * `mirrored`: a part on its host's left, its right one's mirror image.
+ * `mirrored`: a part on its host's left, its right one's mirror image, but a gun's, which would turn the wrong way;
+ * `host`: the role of what carries it.
  */
-export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false, builder = null, mirrored = false } = {}) {
-  const spec = specOf(plan, builder), scale = kitScale(plan);
-  const role = raiderOf(plan)?.role ?? null, raider = role && raiderLook(plan, palette);
+export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xffffff, far = false, builder = null, mirrored = false, host = null } = {}) {
+  const spec = specOf(plan, builder, host), scale = kitScale(plan, host);
+  const role = raiderOf(plan, builder, host)?.role ?? null, raider = role && raiderLook(plan, palette, role);
+  const brace = new THREE.Color(0, 0, 0); // a boss's bracing, in its seams
   let risen = 0; // how far a raider's edge and lamps have risen, for how far off it was last seen
   let paints = raider?.paints ?? null; // as its hull asks (a dark ship's its own), once one is built
   const state = restState();
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
   const stocks = []; // by slot, the rounds its rack holds
   const group = new THREE.Group(), model = new THREE.Group();
-  model.scale.set(mirrored ? -scale : scale, scale, scale);
+  model.scale.set(mirrored && !plan.pivots?.length ? -scale : scale, scale, scale);
   group.add(model);
   const variants = {}; // 'near' and 'far', once built
   let shown = null, bands = null;
@@ -86,8 +88,9 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     const u = v.hull.material.userData.u;
     u.uLamp.value = raider ? raider.lamps(state.act, lamps, risen) : lamps;
     u.uHeat.value = heat;
-    u.uVein.value = 1 - 0.85 * state.hurt; // a Grafter's veins dim as it is hurt
+    u.uVein.value = 1 - 0.85 * state.hurt + (raider?.furnace ? heat : 0); // a Grafter's veins dim as it is hurt; a boss's furnace burns hotter
     u.uRim.value.copy(v.rim).multiplyScalar(raider ? rim * raider.edge(risen) : rim);
+    u.uBrace.value = brace;
     v.pose(state, length, steady);
   }
 
@@ -175,9 +178,9 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       t.pitch = pitch;
       t.kick = full > 0 ? kick / full : 0;
     },
-    /** A loaded flank's hoist stands up with its shell. */
+    /** A loaded flank's hoist stands up with its shell; a Ringfort's siege gun runs its lit shell up to the mouth, `level` of the way. */
     setPivotGlow(k, level) {
-      state.turrets[k].load = level > 0 ? 1 : 0;
+      state.turrets[k].load = raider ? level : level > 0 ? 1 : 0;
     },
     setHeat(level) {
       heat = level;
@@ -202,7 +205,10 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
         ? (Math.sin(time * FLICKER_RATE * 2 * Math.PI) > 0 ? 1 + RIM_PULSE : FLICKER_LOW)
         : 1 + RIM_PULSE * (0.5 + 0.5 * Math.sin(time * RIM_RATE * 2 * Math.PI));
     },
-    setBrace() {},
+    /** As buildShipMesh's: a boss's hull bracing, its seams glowing. */
+    setBrace(level, sealed = false, flash = 1) {
+      brace.copy(sealed ? SEAL_GLOW : HARD_GLOW).multiplyScalar(level * flash);
+    },
     setBeacon() {},
     setCloak(o) {
       if (o === opacity) return;
