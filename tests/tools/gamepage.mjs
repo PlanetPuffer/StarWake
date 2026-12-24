@@ -20,10 +20,21 @@ const FLARE = (there) => {
   const look = FACE('mid.clone().add(new V(0, 60, 0))', 'mid.clone().addScaledVector(e.dir, 300).add(new V(60, 60, 40))');
   return SPACE('corona', 3, `{
     const s = sw.sim, f = s.player.flight, V = f.position.constructor;
-    if (!s.callFlare()) throw new Error('no flare');
+    if (!s.callSpaceEvent()) throw new Error('no flare');
     const e = s.space, mid = e.from.clone().addScaledVector(e.dir, f.position.clone().sub(e.from).dot(e.dir));
     ${look} sw.advance(14); ${there ? '' : "e.phase = 'over';"} ${look}
     if (e.phase !== '${there ? 'on' : 'over'}') throw new Error('the flare is ' + e.phase);
+  }`);
+};
+/** Page code: in a comet's trail just behind its lump, looking down it, the dearest place to see it from; or the same view of the same moment without it. */
+const COMET = (there) => {
+  const look = FACE('e.from.clone().addScaledVector(e.dir, 130).add(new V(0, 50, 0))', 'e.from.clone().addScaledVector(e.dir, 700)');
+  return SPACE('belt', 3, `{
+    const s = sw.sim, V = s.player.flight.position.constructor;
+    if (!s.callSpaceEvent() || s.space.kind !== 'comet') throw new Error('no comet');
+    const e = s.space;
+    ${look} sw.advance(12); ${there ? '' : "e.phase = 'over';"} ${look}
+    if (e.phase !== '${there ? 'on' : 'over'}') throw new Error('the comet is ' + e.phase);
   }`);
 };
 /** Page code: a jump trap, your ship \`far\` from the tear looking at it. */
@@ -126,6 +137,8 @@ export const SCENES = {
   star: SPACE('corona', 6, `{ const s = sw.sim.plan.star, k = 1 - s.radius * ${STAR_HEAT_RANGE} / Math.hypot(...s.pos); ${FACE('{ x: s.pos[0] * k, y: s.pos[1] * k, z: s.pos[2] * k }', AT('s.pos'))} }`), // close by, at the edge of its heat
   flare: FLARE(true),
   noflare: FLARE(false),
+  comet: COMET(true),
+  nocomet: COMET(false),
   orbit: `
     if (!sw.jumpToSector(${SECTOR}, { planet: true, spaceWaves: 0, twist: null, battle: null, capital: null, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
     sw.sim.invincible = true; sw.advance(1);
