@@ -108,13 +108,13 @@ const DESIGNS = {
         for (const z of [0.9, 1.4, 1.9]) k.box([0.8, 0.5, 0.26], [s * 0.6, 1.75 - (z - 0.9) * 0.5, z], { paint: 'dark', both: false });
         k.box([0.12, 1.6, 2.6], [s * 0.05, 0.4, -0.4], { paint: 'dark', both: false });
       }));
-      return { hull, gun, doors, heart: kit(heart(1.35, 2.5)), turrets: [kit(turret(0.8)), kit(turret(0.8))] };
+      return { hull, gun, doors, heart: kit(heart(1.35, 2.5)), turrets: Array.from({ length: 4 }, () => kit(turret(0.8))) };
     },
     set(m, { pitch = 0.2, traverse = 0, recoil = 0, open = 0 }) {
       m.gun.position.set(0, 0.1, -1.4);
       m.gun.rotation.set(pitch, traverse, 0, 'YXZ');
       m.gun.translateZ(recoil * 1.6);
-      m.turrets.forEach((t, i) => { const s = i ? 1 : -1; t.position.set(s * 4.1, 0.72, 1.9); t.rotation.set(0, -s * 0.9, 0); });
+      m.turrets.forEach((t, i) => { const s = i % 2 ? 1 : -1, fore = i > 1; t.position.set(s * (fore ? 3.0 : 4.1), 0.72, fore ? -3.5 : 1.9); t.rotation.set(0, -s * (fore ? 0.4 : 0.9), 0); });
       m.heart.position.set(0, 0.2 + 0.5 * open, 3.9); m.heart.visible = open > 0.02;
       m.doors.forEach((d, i) => { const s = i ? 1 : -1; d.position.set(s * 0.95 * open, 0.15 - 0.1 * open, 4.2); d.rotation.set(0, 0, -s * 0.95 * open); });
     },

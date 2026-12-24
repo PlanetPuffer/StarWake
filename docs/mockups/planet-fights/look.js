@@ -62,10 +62,10 @@ function frameMs(s, a, n = 24, rounds = 7) {
 }
 let last = null; // the last shot's surface and aim, to time
 window.stage = {
-  /** Each thing's own frame against the same view without it. */
+  /** Each thing's own frame against the same view without it (the machines alone: the shots drawn in the pictures are not the game's). */
   cost(sheets) {
-    const out = {}, S = (sheet, i) => sheets[sheet][i], time = (o) => { this.shot(o); return frameMs(last.s, last.a); }, bare = (o) => ({ ...o, models: [] });
-    for (const [name, o] of [['walker', S('walker-shapes', 2)], ['walker, kneeling, smoke and all', S('walker-fight', 1)], ['diving warship', S('diving-warship', 0)], ['sky fortress', S('sky-fortress', 0)], ['two grazers', S('planet-ships', 0)], ['warden', S('planet-ships', 2)], ['airfield', S('airfield', 1)], ['fallen ring', S('landmarks', 0)]]) out[name] = { without: time(bare(o)), with: time(o), again: time(bare(o)) };
+    const out = {}, S = (sheet, i) => ({ ...sheets[sheet][i], models: (sheets[sheet][i].models ?? []).map(({ attack, stops, fire, salvo, spouts, ...m }) => m) }), time = (o) => { this.shot(o); return frameMs(last.s, last.a); }, bare = (o) => ({ ...o, models: [] });
+    for (const [name, o] of [['siege gun', S('walker-shapes', 0)], ['keep', S('walker-shapes', 1)], ['gantry', S('walker-shapes', 2)], ['siege gun, kneeling, smoke and all', S('walker-fight', 2)], ['diving warship', S('diving-warship', 1)], ['sky fortress', S('sky-fortress', 0)], ['two grazers', S('planet-ships', 0)], ['warden', S('planet-ships', 2)], ['airfield', S('airfield', 1)], ['fallen ring', S('landmarks', 0)]]) out[name] = { without: time(bare(o)), with: time(o), again: time(bare(o)) };
     for (const [name, i] of [['ocean', 0], ['desert', 2]]) { const o = bare(S('clouds-sea-sand', i)); out[`clouds, ${name}`] = { none: time({ ...o, sky: 'none' }), today: time(o), new: time({ ...o, sky: 'new' }) }; }
     out.war = { without: time(bare(S('clouds-sea-sand', 3))), with: time(S('clouds-sea-sand', 3)) };
     out['gas giant'] = { 'the same view of the ocean': time({ ...S('new-worlds', 0), models: [], sky: 'old' }), it: time(S('new-worlds', 0)) };

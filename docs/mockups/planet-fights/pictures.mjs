@@ -12,29 +12,29 @@ import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../../scripts/shot-lib.mjs';
 
 const here = (n) => fileURLToPath(new URL(n, import.meta.url));
-const DUST = { biome: 'desert', seed: 8, spot: [160, 1060], from: 2.1 }, SAND = { biome: 'desert', seed: 9, spot: [-980, 280], from: 0 }, ROCK = { biome: 'rocky', seed: 11, spot: [-20, -20], from: 2.1 }, ICE = { biome: 'ice', seed: 11, spot: [-200, 880], from: 2.1 }, SEA = { biome: 'ocean', seed: 7, spot: [0, -300], from: 0 };
+const DUST = { biome: 'desert', seed: 8, spot: [160, 1060], from: 2.1 }, FLAT = { ...DUST, spot: [220, 700] }, SAND = { biome: 'desert', seed: 9, spot: [-980, 280], from: 0 }, ROCK = { biome: 'rocky', seed: 11, spot: [-20, -20], from: 2.1 }, ICE = { biome: 'ice', seed: 11, spot: [-200, 880], from: 2.1 }, SEA = { biome: 'ocean', seed: 7, spot: [0, -300], from: 0 };
 const w = (id, o = {}) => ({ make: 'walker', id, still: true, ...o }), flyer = (id, o = {}) => ({ make: 'flyer', id, ...o });
 const near = (o) => ({ quality: 0.9, ...o });
 /** Each sheet's pictures, top to bottom: [label, shot]. */
 const SHEETS = {
   'walker-shapes': [
-    ['The siege gun: one great shell', { ...DUST, dist: 260, up: 70, lookUp: 80, aside: -30, roll: 0.35, models: [w('siege', { yaw: 5.9, kneel: 0.1, attack: { by: [52, 12, 0] }, dust: 0xc09468 })] }],
-    ['The keep: guns and missiles all round', { ...DUST, dist: 255, up: 66, lookUp: 92, aside: 20, roll: -0.3, models: [w('keep', { yaw: 0.6, attack: { flak: [[-30, 14, 60], [44, 26, 90, 30, 0.5]] } })] }],
-    ['The gantry: a beam swept across you', { ...DUST, dist: 250, up: 74, lookUp: 84, aside: 20, roll: 0.4, models: [w('gantry', { yaw: 5.4, attack: { by: [-34, 0, 0], scar: -60 } })] }],
+    ['The siege gun: one great shell', { ...FLAT, dist: 260, up: 70, lookUp: 80, aside: -30, roll: 0.35, models: [w('siege', { yaw: 5.9, kneel: 0.1, attack: { by: [52, 12, 0] }, dust: 0xc09468 })] }],
+    ['The keep: guns and missiles all round', { ...FLAT, dist: 255, up: 66, lookUp: 92, aside: 20, roll: -0.3, models: [w('keep', { yaw: 0.6, attack: { flak: [[-30, 14, 60], [44, 26, 90, 30, 0.5]] } })] }],
+    ['The gantry: a beam swept across you', { ...FLAT, dist: 250, up: 74, lookUp: 84, aside: 20, roll: 0.4, models: [w('gantry', { yaw: 5.4, attack: { by: [-34, 0, 0], scar: -60 } })] }],
   ],
   'walker-grounds': [
-    ['The keep, on rock (rogues)', { ...ROCK, from: 3.7, dist: 250, aside: 10, models: [w('keep', { yaw: 6.1, still: false, walked: 3.2, side: 'rogue' })] }],
+    ['The gantry, on rock (Compact)', { ...ROCK, from: 3.7, dist: 260, aside: 10, models: [w('gantry', { yaw: 6.5, still: false, walked: 3.2, side: 'compact' })] }],
     ['The siege gun, in dust (Hegemony)', { ...SAND, dist: 560, up: 70, lookUp: 80, aside: 60, models: [w('siege', { yaw: 2.2, still: false, walked: 1.2, dust: 0xc09468 })] }],
-    ['The gantry, on ice (Compact)', { ...ICE, dist: 240, aside: 40, models: [w('gantry', { yaw: 4.4, still: false, walked: 2.1, side: 'compact' })] }],
+    ['The keep, on ice (rogues)', { ...ICE, dist: 240, aside: 40, models: [w('keep', { yaw: 4.4, still: false, walked: 2.1, side: 'rogue' })] }],
   ],
   'walker-fight': [
-    ['Close in, it fires a cone of small rounds', { ...DUST, dist: 245, up: 62, lookUp: 80, aside: -20, roll: 0.6, boost: true, models: [w('siege', { yaw: 5.6, attack: { act: 'canister', by: [24, 4, 0], flak: [[-46, 10, 40, 30, 0.35]] } })] }],
-    ['Under the gantry, fire comes down', { ...DUST, spot: [220, 700], dist: 105, up: 40, lookUp: 62, aside: 4, roll: 0.3, boost: true, models: [w('gantry', { yaw: 2.1, attack: { act: 'curtain' } })] }],
-    ['On its knees, it still fires', { ...DUST, dist: 225, up: 86, lookUp: 42, aside: -30, roll: -0.35, models: [w('siege', { yaw: 5.5, kneel: 1, broken: [0, 3, 5], settle: 0xc09468, open: 1, attack: { by: [44, 8, 0] } })] }],
+    ['Close in, it fires a cone of small rounds', { ...FLAT, dist: 245, up: 62, lookUp: 80, aside: -20, roll: 0.6, boost: true, models: [w('siege', { yaw: 5.6, attack: { act: 'canister', by: [24, 4, 0], flak: [[-46, 10, 40, 30, 0.35]] } })] }],
+    ['Under the gantry, fire comes down', { ...FLAT, dist: 105, up: 40, lookUp: 62, aside: 4, roll: 0.3, boost: true, models: [w('gantry', { yaw: 2.1, attack: { act: 'curtain' } })] }],
+    ['On its knees, it still fires', { ...FLAT, dist: 225, up: 86, lookUp: 42, aside: -30, roll: -0.35, models: [w('siege', { yaw: 5.5, kneel: 1, broken: [0, 3, 5], settle: 0xc09468, open: 1, attack: { by: [44, 8, 0] } })] }],
   ],
   'diving-warship': [
-    ['Under water: missiles, and spouts where you are heading', { ...SEA, dist: 215, up: 95, lookUp: 38, aside: 52, roll: 0.12, models: [{ make: 'diver', yaw: 1.9, under: true, spouts: [[104, -200, 105]], salvo: [[-6, -40, 20, 0.55], [-2, 34, 0, 0.4], [3, 60, 40, 0.75]] }] }],
-    ['Up, all its guns on you', { ...SEA, dist: 200, up: 52, lookUp: 26, aside: 0, roll: -0.35, models: [{ make: 'diver', yaw: 1.4, fire: [14, 6, 0], spouts: [[-24, -175, 50]] }] }],
+    ['Under water: missiles, and spouts where you are heading', { ...SEA, dist: 215, up: 95, lookUp: 38, aside: 52, roll: 0.12, models: [{ make: 'diver', yaw: 1.9, under: true, spouts: [[104, -200, 105]], salvo: [[-6, -34, 40, 0.8], [-2, 34, 0, 0.45], [3, 30, 60, 0.9]] }] }],
+    ['Up, all its guns on you', { ...SEA, dist: 200, up: 52, lookUp: 26, aside: 0, roll: -0.35, models: [{ make: 'diver', yaw: 1.4, fire: [46, 20, 10], spouts: [[-24, -175, 50]] }] }],
     ['Its vents open: hit it now', { ...SEA, dist: 165, up: 80, lookUp: 4, aside: -16, models: [{ make: 'diver', yaw: 0.75 }] }],
   ],
   'sky-fortress': [
@@ -44,12 +44,12 @@ const SHEETS = {
   'planet-ships': [
     ['Grazers', { ...SAND, dist: 32, up: 15, lookUp: 11, aside: 4, models: [flyer('grazer', { up: 9, yaw: 2.4, wake: 0xb08050 }), flyer('grazer', { at: [-998, 270], up: 9, yaw: 2.4, wake: 0xb08050 })] }],
     ['Grazers at fighting distance', { ...SAND, from: 3.3, dist: 46, up: 17, lookUp: 11, aside: 5, models: [flyer('grazer', { up: 9, yaw: 2.9, wake: 0xb08050 }), flyer('grazer', { at: [-1012, 262], up: 9, yaw: 2.9, wake: 0xb08050 })] }],
-    ['The warden: its plough stops your shots', { ...ICE, spot: [-200, 660], from: 0.3, dist: 56, up: 42, lookUp: 46, aside: 8, models: [flyer('warden', { up: 47, yaw: 3.7, stops: [1.2, 0.1, -4.3] })] }],
-    ['Get over it or behind it', { ...ICE, spot: [-200, 660], from: 0.6, dist: 58, up: 62, lookUp: 46, aside: 13, roll: -0.25, models: [flyer('warden', { up: 40, yaw: 2.3, side: 'rogue' })] }],
+    ['The warden: its plough stops your shots', { ...ICE, spot: [-200, 660], from: 0.3, dist: 48, up: 53, lookUp: 48, aside: 13, models: [flyer('warden', { up: 47, yaw: 4.1, stops: [1.2, 0.1, -4.3] })] }],
+    ['Get over it or behind it', { ...ICE, spot: [-200, 660], from: 0.6, dist: 52, up: 62, lookUp: 48, aside: 16, roll: -0.25, models: [flyer('warden', { up: 42, yaw: 1.2, side: 'rogue' })] }],
   ],
   airfield: [
     ['An airfield, from far off', { ...SAND, from: 0.4, dist: 480, up: 95, lookUp: 40, models: [{ make: 'airfield', yaw: -2.2 }, flyer('fighter', { at: [-880, 420], up: 70, yaw: 2.6, flame: 4 })] }],
-    ['A lamp for each fighter left: 5 of 12', { ...SAND, from: 0.4, dist: 170, up: 62, lookUp: 12, aside: 14, models: [{ make: 'airfield', yaw: -1.6, full: 12, left: 5 }] }],
+    ['A lamp for each fighter left: 5 of 12', { ...SAND, from: 0.4, dist: 170, up: 62, lookUp: 12, aside: 14, models: [{ make: 'airfield', yaw: -1.6, full: 12, left: 5 }, flyer('fighter', { at: [-942, 408], up: 66, yaw: 3.2, pitch: 0.1, roll: 0.5, flame: 4 }), flyer('fighter', { at: [-916, 382], up: 74, yaw: 3.9, pitch: 0.05, roll: -0.4, flame: 4 })] }],
   ],
   'clouds-sea-sand': [
     ['Ocean, today', { ...SEA, dist: 300, up: 150, lookUp: 170, sky: 'old' }], ['Ocean, new', { ...SEA, dist: 300, up: 150, lookUp: 170 }],

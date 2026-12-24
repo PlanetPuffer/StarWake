@@ -9,7 +9,7 @@ import { UNIT, walker } from './walkers.js';
 
 export const SECONDS = 14;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
-const SPOT = [160, 1060], ease = (a, b, t) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
+const SPOT = [220, 700], ease = (a, b, t) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
 const HITS = [[4.3, 0], [7.4, 3], [9.4, 5]], DOWN = 9.6, CORE = 12.7;
 /** The great gun's shots: when each leaves; the thin line shows for 1.6 s and stops following you 0.6 s before. */
 const SHELLS = [2.3, 5.0, 8.2, 11.4], LINE = 1.6, LOCK = 0.6, SHELL = 600, CANISTER = 6.6;
@@ -64,7 +64,7 @@ export function next(rate) {
   if (t >= CANISTER && !film.burnt.has('can')) { film.burnt.add('can'); fx.explosion(q.p, 1.6); film.cone = t; const to = lead(q.p, 300, t); for (let i = 0; i < 30; i++) { const a = i * 2.4, r = 5 + 40 * Math.sqrt(i / 30), side = V(q.d.z, 0, -q.d.x).normalize(), d = to.clone().addScaledVector(side, Math.cos(a) * r).add(V(0, Math.sin(a) * r * 0.7, 0)).sub(q.p).normalize(); film.shots.push({ kind: 'round', p: q.p.clone().addScaledVector(d, (i * 0.618 % 1) * 40), d, v: 300, left: 520, color: 0xff8a30, r: 0.42 }); } }
   if (t - (film.cone ?? -9) < 0.14) live.add(flash(q, 90));
   // Its turrets: bursts of five where you will be, faster with every leg it loses.
-  w.parts.turrets.forEach((g, i) => {
+  w.parts.turrets.map((g) => [g, g.getWorldPosition(V()).distanceTo(you)]).sort((a, b) => a[1] - b[1]).slice(0, 2).forEach(([g], i) => { // the two nearest you
     aimPart(g, lead(g.getWorldPosition(V()), 260, t), 0.9);
     if (t < film.next[i] || t > CORE) return;
     const k = film.burst ??= [0, 0], m = [-0.144, 0.144].map((x) => mouth(g, x, 0.224, -1.85));

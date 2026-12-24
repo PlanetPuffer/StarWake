@@ -78,7 +78,7 @@ export function diver({ side = 'compact', up = 1, murk = false, open = 1, aim = 
   return g;
 }
 /** While it is under: the real water shows its hull, its masts cut a thin wake. */
-export const under = (o = {}) => diver({ ...o, up: 0.22, open: 0, murk: true });
+export const under = (o = {}) => diver({ ...o, up: 0.42, open: 0, murk: true });
 
 /**
  * The sky fortress: a long citadel with three lift engines close along each flank, its keep below, its launch deck through its

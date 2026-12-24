@@ -44,9 +44,10 @@ const DRAWN = {
     // low across them all, a hard edge along the foot; the frame that holds them shows from behind.
     const turn = 0.5;
     for (let i = 0; i < 4; i++) {
-      const u = 0.6 + i * 1.2, x = u * Math.cos(turn), z = -4.6 + u * Math.sin(turn) + i * 0.1, tall = 2.5 - i * 0.3, o = { rot: [-0.2, -turn, 0] };
+      const u = 0.6 + i * 1.2, x = u * Math.cos(turn), z = -4.6 + u * Math.sin(turn) + i * 0.03, tall = 2.3, o = { rot: [-0.2, -turn, 0] };
       k.box([1.36, tall, 0.24], [x, 0.0, z], { paint: 'body', cut: 0.03, ...o });
       k.box([1.36, 0.34, 0.1], [x, -tall * 0.24, z - 0.12], { paint: 'accent', cut: 0, ...o });
+      k.box([0.07, tall * 0.9, 0.1], [x + 0.55, 0, z + 0.2], { paint: 'dark', cut: 0, ...o });
       k.box([1.36, 0.2, 0.36], [x, -tall / 2 + 0.06, z + 0.1], { paint: 'dark', cut: 0, ...o });
       k.box([1.36, 0.12, 0.3], [x, tall / 2 - 0.04, z + 0.12], { paint: 'dark', cut: 0, ...o });
       k.detail(() => { for (const y of [0.18, 0.5]) k.box([1.1, 0.03, 0.04], [x, y * tall * 0.6, z - 0.13 + y * 0.12], { paint: 'dark', cut: 0, ...o }); });
@@ -66,9 +67,12 @@ const DRAWN = {
     }
     k.box([0.5, 0.42, 4.6], [1.15, 0.0, 0.5], { paint: 'dark' });
     k.box([0.24, 0.5, 4.2], [3.22, 0.0, 0.5], { paint: 'dark' });
-    // Twin long guns in a house under the chin, a rack of tubes over each inner engine.
-    k.box([1.3, 0.6, 1.8], [0, -0.92, -1.5], { paint: 'body', both: false, nose: [0.7, 0.7], cut: 0.08 });
-    k.rod([0.32, -0.95, -2.2], [0.32, -0.95, -3.6], 0.17, { seg: 12, paint: 'dark', both: true }); k.rod([0.32, -0.95, -3.4], [0.32, -0.95, -5.7], 0.1, { seg: 12, paint: 'metal', both: true }); k.rod([0.32, -0.95, -5.5], [0.32, -0.95, -5.95], 0.16, { seg: 12, paint: 'dark', both: true });
+    // Twin long guns in a turret on its foredeck, laid over the plough; a rack of tubes over each inner engine.
+    k.drum([0, 0], [[0.6, 0.9, 0.9, 'dark'], [0.95, 0.9, 0.9, 'body'], [0.95, 0.01, 0.01, 'dark']], { both: false, seg: 18, stand: [0, -1.9] });
+    k.box([1.7, 0.7, 2.0], [0, 1.25, -1.8], { paint: 'body', both: false, nose: [0.66, 0.6], tail: [0.85, 0.8], cut: 0.1 });
+    k.box([1.74, 0.18, 0.7], [0, 1.4, -1.4], { paint: 'accent', both: false, cut: 0.03 });
+    k.box([0.5, 0.08, 0.06], [0, 1.42, -2.72], { paint: 'lamp', both: false, cut: 0 });
+    k.rod([0.36, 1.3, -2.6], [0.36, 1.36, -4.0], 0.2, { seg: 12, paint: 'dark', both: true }); k.rod([0.36, 1.36, -3.8], [0.36, 1.46, -6.6], 0.12, { seg: 12, paint: 'metal', both: true }); k.rod([0.36, 1.45, -6.3], [0.36, 1.47, -6.85], 0.19, { seg: 12, paint: 'dark', both: true });
     k.box([0.9, 0.36, 1.1], [1.9, 0.72, 0.5], { paint: 'patch', cut: 0.04, rot: [0.12, 0, 0] });
     for (const x of [1.62, 1.9, 2.18]) k.box([0.17, 0.2, 0.05], [x, 0.78, -0.07], { paint: 'soot', cut: 0 });
     // Its drive: two square bells, a low fin over each.
@@ -138,7 +142,7 @@ export function airfield({ side = 'hegemony', full = 12, left = full } = {}) {
     const z = (i) => -3 + (10.8 * (i + 0.5)) / full;
     k.box([0.24, 0.24, 11.2], [-3.3, 2.5, 2.4], { paint: 'dark', both: false, cut: 0.03 });
     for (const p of [-3, 0.6, 4.2, 7.8]) k.rod([-3.3, 0.2, p], [-3.3, 2.5, p], 0.08, { seg: 8, paint: 'metal' });
-    for (let i = 0; i < full; i++) { k.box([0.2, 0.62, 0.62], [-3.24, 2.92, z(i)], { paint: 'dark', both: false, cut: 0.04 }); k.box([0.1, 0.44, 0.44], [-3.12, 2.92, z(i)], { paint: i < left ? 'lamp' : 'soot', both: false, cut: 0 }); }
+    for (let i = 0; i < full; i++) { k.box([0.3, 0.5, 0.5], [-3.2, 2.86, z(i)], { paint: 'dark', both: false, cut: 0.06 }); k.box([0.05, 0.28, 0.28], [-3.03, 2.86, z(i)], { paint: i < left ? 'lamp' : 'soot', both: false, cut: 0 }); }
   }, paint));
   // The tower, and the tanks behind it.
   g.add(made((k) => {

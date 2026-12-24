@@ -88,6 +88,13 @@ export function curtain(a, b, groundAt, { t = 0.6, color = 0xff7a34 } = {}) {
     g.add(new THREE.Mesh(m, new THREE.MeshBasicMaterial({ map: sheetMap, color: new THREE.Color(color).multiplyScalar(1.25), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })));
   }
   for (let i = 0; i <= 7; i++) { const p = a.clone().addScaledVector(across, (i / 7) * t); p.y = groundAt(p.x, p.z) + 3; g.add(flare(p, 30, color, 0.45), plume(p, { high: 26, wide: 13, n: 7, color: 0x6a5240, opacity: 0.6, seed: i + 2 })); }
+  const out = V(across.z, 0, -across.x).normalize();
+  for (let i = 0; i < 90; i++) { // the fire itself, falling: long drops at every depth, thicker toward the foot
+    const u = ((i * 0.618) % 1) * t * 1.02, p = a.clone().addScaledVector(across, u), y = groundAt(p.x, p.z), k = (i * 0.7549 + 0.3 * Math.sin(i * 5.1) + 1) % 1, top = p.y;
+    p.addScaledVector(out, 16 * Math.sin(i * 2.4) * (0.4 + k)).setY(top + (y - top) * k);
+    g.add(tracer(p, p.clone().add(V(0, -(9 + 10 * ((i * 0.27) % 1)), 0)), 0.35 + 0.35 * ((i * 0.77) % 1), i % 3 ? 0xff6a20 : 0xffb050, 0.7));
+  }
+  for (let i = 0; i < 14; i++) { const p = a.clone().addScaledVector(across, ((i + 0.5) / 14) * t).addScaledVector(out, 10 * Math.sin(i * 2.1)); p.y = groundAt(p.x, p.z) + 6 + 5 * Math.sin(i * 3.3); g.add(flare(p, 30 + 12 * Math.sin(i * 1.7), 0xff7020, 0.5)); }
   g.add(flare(a.clone().addScaledVector(across, t), 40, 0xffa060, 0.8));
   return g;
 }
@@ -110,8 +117,8 @@ function spray() {
 /** White water thrown up at `p`, `high` tall: a wide foot, a narrow stem, a crown that breaks and falls outward. */
 export function spout(p, high = 120, seed = 1) {
   const g = new THREE.Group(), s = high / 120, put = (x, y, z, w, h, o, turn, tint = 1) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: spray(), fog: false, transparent: true, depthWrite: false, opacity: o, color: new THREE.Color(0.5, 0.58, 0.63).multiplyScalar(tint), rotation: turn })); m.position.copy(p).add(V(x, y, z)); m.scale.set(w, h, 1); g.add(m); };
-  for (let i = 0; i < 46; i++) { const k = i / 45, a = i * 2.4 + seed, r = s * (8 * (1 - k) ** 3 + 2 + 12 * Math.max(0, k - 0.65)); put(Math.cos(a) * r, k * high * 0.95, Math.sin(a) * r, s * (15 + 12 * (1 - k) ** 2), s * 46, 0.62 - 0.35 * k, -Math.cos(a) * 0.16 * k, 0.6 + 0.6 * ((i * 0.618) % 1)); }
-  for (let i = 0; i < 26; i++) { const a = i * 0.242, k = (i * 0.618) % 1, out = Math.cos(a); put(out * s * (12 + 9 * k), 6 * s, Math.sin(a) * s * (12 + 9 * k), 13 * s, 24 * s, 0.5, -out * 0.7); }
+  for (let i = 0; i < 46; i++) { const k = i / 45, a = i * 2.4 + seed, r = s * (8 * (1 - k) ** 3 + 2 + 12 * Math.max(0, k - 0.65)); put(Math.cos(a) * r, s * 21 + k * (high * 0.95 - s * 21), Math.sin(a) * r, s * (15 + 12 * (1 - k) ** 2), s * 46, 0.62 - 0.35 * k, -Math.cos(a) * 0.16 * k, 0.6 + 0.6 * ((i * 0.618) % 1)); }
+  for (let i = 0; i < 44; i++) { const a = i * 0.143 * 2.4, k = (i * 0.618) % 1, out = Math.cos(a), h = 12 + 12 * (1 - k); put(out * s * (8 + 20 * k), h * 0.46 * s, Math.sin(a) * s * (8 + 20 * k), 15 * s, h * s, 0.55 - 0.3 * k, -out * 0.35, 0.7 + 0.5 * ((i * 0.38) % 1)); }
   for (let i = 0; i < 40; i++) { const a = i * 2.4 + seed, k = (i * 0.38) % 1, out = Math.cos(a); put(out * s * (8 + 22 * k), high * (1.02 - 0.45 * k * k), Math.sin(a) * s * (8 + 22 * k), 7 * s, 26 * s, 0.34 - 0.2 * k, -out * 0.5); }
   return g;
 }
@@ -135,7 +142,7 @@ export function attack(w, id, you, terrain, o = {}) {
   const g = new THREE.Group(), m = w.parts, ground = (x, z) => terrain.surfaceAt(x, z), by = o.by ?? [16, 5, 0];
   const to = w.body.getWorldPosition(V(0, 0, 0)).sub(you).setY(0).normalize(), side = V(-to.z, 0, to.x), beside = (x, y, z = 0) => you.clone().addScaledVector(side, x).addScaledVector(to, z).add(V(0, y, 0));
   const guns = (list, w_, so = {}) => { // the turrets that bear on you, their bursts on the way
-    const all = list.map((t) => ({ t, d: t.getWorldPosition(V(0, 0, 0)).distanceTo(you) })).sort((a, b) => a.d - b.d).slice(0, o.bear ?? 3);
+    const all = list.map((t) => ({ t, d: t.getWorldPosition(V(0, 0, 0)).distanceTo(you) })).sort((a, b) => a.d - b.d).slice(0, o.bear ?? 2);
     all.forEach(({ t }, i) => { aimPart(t, beside([-9, 12, -3, 8][i], [7, -4, 11, 2][i]), 0.9); for (const x of [-0.18, 0.18]) { const q = mouth(t, x * w_, 0.28 * w_, -2.2 * w_); g.add(flash(q, 13)); g.add(stream(q.p, beside([-9, 12, -3, 8][i] + x * 6, [7, -4, 11, 2][i]), { n: 6, from: 0.08 + i * 0.05, till: 0.72 + i * 0.03, seed: i * 3 + x, ...so })); } });
   };
   const act = o.act ?? id;
