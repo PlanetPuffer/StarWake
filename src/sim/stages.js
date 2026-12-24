@@ -4,7 +4,10 @@ import { ROLE_STATS } from './ai.js';
 import { bossForm, stageOf } from './boss.js';
 
 /** `role`'s numbers at sector `s`: its ROLE_STATS, with its form's over them for a boss that has forms. */
-export const bossStats = (role, s) => ({ ...ROLE_STATS[role], ...bossForm(role, s) });
+export function bossStats(role, s) {
+  const form = bossForm(role, s);
+  return form ? { ...ROLE_STATS[role], ...form } : ROLE_STATS[role];
+}
 
 /** Whether `part` is one of those that guard `host` now, standing or fallen. */
 export const guarding = (host, part) => (host.form ? part.mount.stage === stageOf(host) : ROLE_STATS[part.role].guard === true);

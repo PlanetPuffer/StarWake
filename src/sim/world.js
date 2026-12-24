@@ -38,7 +38,7 @@ import { createDebris, dropHold, fling, holdDebris, stepDebris } from './debris.
 import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { breakDark, createDark, heldLit, stepDark, strikeMul } from './dark.js';
-import { guarding, isGuarded } from './stages.js';
+import { bossStats, guarding, isGuarded } from './stages.js';
 import { createStaying, seal, stepStaying } from './staying.js';
 import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
@@ -149,7 +149,7 @@ import { NO_AIR, asking, killsOf, aboutRival } from './voices/facts.js';
 import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
 import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, clearOfEnemies, homeRows } from './yourcapital.js';
 import {
-  BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, awayFrom, bodily, bossForm, bossPhase, isShut, solidContact, createMount,
+  BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, awayFrom, bodily, bossForm, bossPhase, isShut, shutInto, solidContact, createMount,
   createTrail, emitterOf, follow, mawOf, hullBounds, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit,
   toLocal,
 } from './boss.js';
@@ -3137,6 +3137,7 @@ export function createSim({
       const from = f.position.clone().sub(e.flight.position).normalize();
       hits.push({ ship: e, amount: damage, at: e.flight.position.clone().addScaledVector(from, e.radius), from });
     }
+    for (const h of hits) h.ship = shutInto(h.ship);
     const before = new Map(hits.map(({ ship: e }) => [e, layersOf(e)]));
     const kind = kindOf('acidspit');
     strike(hits, 'player', kind, player.id);
@@ -3281,8 +3282,9 @@ export function createSim({
     if (!running(a, 'ramprow') || !player.alive || !p.boosting) return;
     a.struck ??= new Set(); // this run's (letGo clears it), and so a run carried into a planet sector's next leg's
     const reach = player.radius * COLLIDE_SCALE + CONTACT_GAP;
-    for (const e of sim.enemies) {
-      if (!e.alive || passedBy(e) || a.struck.has(e.id) || shipGap(e, p.position, 1) > reach) continue;
+    for (const met of sim.enemies) {
+      const e = shutInto(met); // one strike for a boss's hull and what is shut into it
+      if (!met.alive || passedBy(met) || a.struck.has(e.id) || shipGap(met, p.position, 1) > reach) continue;
       a.struck.add(e.id);
       closeCalls.touched(e);
       const at = p.position.clone().lerp(e.flight.position, 0.5), dir = awayFrom(e, p.position, new Vector3());
@@ -4232,7 +4234,7 @@ export function createSim({
   function addEnemy(role, pos, quaternion, look, { fenced = false, side: given, rings: rank = ROGUE_RINGS.plain, host = null, body = null, paint = null, draws = rng, grow = 1 } = {}) {
     const side = host ? 'bloom' : sideOfRole(role, given);
     const rings = ownSide(role) ? ROGUE_RINGS[role] ?? rank : rank;
-    const form = bossForm(role, sim.curve ?? 1), own = form ? { ...ROLE_STATS[role], ...form } : ROLE_STATS[role]; // see stages.js bossStats
+    const form = bossForm(role, sim.curve ?? 1), own = bossStats(role, sim.curve ?? 1);
     const stats = { ...own, ...(host ? fusionStats(role, host) : fenced ? {} : leanRole(side, own)) };
     const aim = player.alive ? player.flight.position : startPoint;
     const heading = quaternion ?? lookRotation(pos, aim, new Quaternion());
@@ -4977,7 +4979,7 @@ export function createSim({
    * boss.js BOSS_FORMS) goes with it: it tears nothing off the hull, as it guards no more, and pays you as your kill.
    */
   function updatePhase(boss, staged = false) {
-    const phase = bossPhase(boss.role, boss.dmg.hull / boss.dmg.hullMax);
+    const phase = bossPhase(boss.role, boss.dmg.hull, boss.dmg.hullMax);
     if (phase <= boss.phase) return;
     boss.phase = phase;
     emit({ type: 'bossPhase', role: boss.role, phase });
@@ -5054,7 +5056,7 @@ export function createSim({
       return;
     }
     if (isShut(ship)) { // shut away, it is hull
-      hurt(ship.mount.host, amount, hitPos, fromDir, by, kind, source);
+      hurt(shutInto(ship), amount, hitPos, fromDir, by, kind, source);
       return;
     }
     const relay = ROLE_STATS[ship.role]?.relay;
@@ -9359,11 +9361,11 @@ export function createSim({
         b.hits.push(oneBody(ship).id);
         if (b.burst > 0) emit({ type: 'burst', kind: 'flak', pos: _v.clone(), radius: b.burst, by: b.source });
         const yours = b.kind === 'spray' && b.owner === 'player'; // your droplets, not one a mirror plate turned back
-        const was = yours ? layersOf(ship) : 0, leapt = b.leaps ? layersOf(oneBody(ship)) : 0;
+        const burnt = shutInto(ship), was = yours ? layersOf(burnt) : 0, leapt = b.leaps ? layersOf(oneBody(ship)) : 0;
         const body = ship.mount?.host ?? ship, stood = body.alive, kills = sim.kills;
         hurt(ship, b.damage, _v, _w, credit(b.owner), b.damageKind, b.source);
         if (b.taper && stood && !body.alive && sim.kills > kills && b.flown < b.taper.full) refillBoost(b.taper.refillShare); // a close kill: a ship, not a part
-        if (yours && ship.alive && layersOf(ship) < was) sprayBurn(ship); // what a droplet hurt burns
+        if (yours && burnt.alive && layersOf(burnt) < was) sprayBurn(burnt); // what a droplet hurt burns
         if (b.leaps && layersOf(oneBody(ship)) < leapt) { arcLeap(b, ship); b.leaps = 0; } // an arc leaps on from the first ship it hurts
         if (wall(ship) || --b.pierce <= 0) { // a ringfort's ring stops even a slug that would pierce on
           _at.copy(b.prev).lerp(b.pos, _hitTs[i]);
@@ -10422,7 +10424,7 @@ export function createSim({
       return;
     }
     for (const e of foesOf(owner)) {
-      if (!e.alive || shipGap(e, c, 0) > st.radius || domeStop(c, e.flight.position)) continue; // nor does it reach under a dome
+      if (!e.alive || isShut(e) || shipGap(e, c, 0) > st.radius || domeStop(c, e.flight.position)) continue; // nor does it reach under a dome, nor a part shut away
       REVEALS[e.role]?.(e, owner);
       e.dmg.shield = 0;
       e.dmg.regenTimer = Math.max(e.dmg.regenTimer, st.stun + e.dmg.regenDelay);

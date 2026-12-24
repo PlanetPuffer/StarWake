@@ -33,7 +33,8 @@ export const BEAMS = Object.freeze({
 export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * Math.PI) / 180, split: 2 });
 /**
  * Each boss's phases, from its hull fraction `at` down, with the turrets' fire-interval scale and the range it keeps
- * from the player. The carrier's: seconds between a bay's launches, between its hull's flak shells and between its
+ * from the player. The carrier's: seconds between a bay's launches (in its second, the one its bays are open in; its
+ * turrets are gone by then, and `fire` keeps its parts' fire interval a number), between its hull's flak shells and between its
  * side flares (it keeps no range: it flies a course, see course.js). The dreadnought's: its beam's pattern (seconds
  * between sweeps, passes per sweep, the arc's width in radians and the beams in its fan, `split`) and seconds between
  * missile salvos (Infinity: none); it flies a course too, and in a phase that `closes` it bears down on you for its
@@ -55,9 +56,9 @@ export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * M
  */
 export const BOSS_PHASES = Object.freeze({
   carrier: Object.freeze([
-    Object.freeze({ at: 1, launch: 9, fire: 1, flak: 2.5, flares: 8 }),
-    Object.freeze({ at: 0.65, launch: 6, fire: 0.7, flak: 2, flares: 8 }),
-    Object.freeze({ at: 0.3, launch: 4, fire: 0.5, flak: 1.5, flares: 5 }),
+    Object.freeze({ at: 1, fire: 1, flak: 2.5, flares: 8 }),
+    Object.freeze({ at: 0.65, launch: 6, fire: 1, flak: 2, flares: 8 }),
+    Object.freeze({ at: 0.3, fire: 1, flak: 1.5, flares: 5 }),
   ]),
   dreadnought: Object.freeze([
     Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: Infinity, fire: 1 }),
@@ -122,10 +123,13 @@ const _b = new Vector3();
 const _sa = new Vector3();
 const _t = new Quaternion();
 
-/** The phase (1–3) a boss of `role` is in at hull fraction `fraction`. */
-export function bossPhase(role, fraction) {
+/**
+ * The phase (1–3) a boss of `role` is in with `hull` left of `full` (a share, unless given): points against points, as
+ * damage.js stops a hull at its mark, since the share a hull at 0.65 of its points gives back can round to over 0.65.
+ */
+export function bossPhase(role, hull, full = 1) {
   let phase = 1;
-  BOSS_PHASES[role].forEach((p, i) => { if (fraction <= p.at) phase = i + 1; });
+  BOSS_PHASES[role].forEach((p, i) => { if (hull <= p.at * full) phase = i + 1; });
   return phase;
 }
 
@@ -140,6 +144,9 @@ export const stageOf = (host) => host.phase ?? 1;
  * shot on it lands on the hull it is shut into (see the world's hurt).
  */
 export const isShut = (e) => Boolean(e.mount?.stage) && e.mount.stage > stageOf(e.mount.host);
+
+/** The ship a hit on `e` is a hit on: a shut part's boss, else `e` itself. */
+export const shutInto = (e) => (isShut(e) ? e.mount.host : e);
 
 /**
  * The phase of a host whose role has none (a small machine's, see the world's mountParts): its parts fire at their own

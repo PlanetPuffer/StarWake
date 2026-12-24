@@ -39,11 +39,12 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   3 in sectors 2–3, 4 after that). Waves grow and toughen to sector 6;
   after it they stop growing, toughen more slowly, and bring more elites and
   more of the field's creatures instead. When the last wave is down, the boss
-  arrives, drawn for each sector: the **carrier** (kill its two hangar bays to
-  strip its armour and stop its fighters, and mind its turrets) or the
+  arrives, drawn for each sector: the **carrier** (its four turrets armour it
+  first; then its two hangar bays open, launch fighters and armour it in their
+  turn) or the
   **dreadnought** (it charges, then sweeps a beam across you, so get behind a
-  rock or out of the beam's plane, and kill its two heat vents to strip its
-  armour), from sector 3 the **leviathan** too, from sector 4 the
+  rock or out of the beam's plane; the batteries on its flanks armour it
+  first, then its two heat vents), from sector 3 the **leviathan** too, from sector 4 the
   **ringfort** (kill its three shield pylons to strip its armour, then fly
   down the lane when its two turning rings' dark gaps line up), and from sector 6
   the **ovarch** (break the plates on its back and flanks to bare the glands

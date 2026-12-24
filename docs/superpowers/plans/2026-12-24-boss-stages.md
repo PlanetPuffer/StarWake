@@ -9,4 +9,4 @@
   nothing and pays.
 - `ai.js`: a shut part does nothing and is no target. `targeting.js`, `hud.js`: `SHUT`.
 - `tests/curvekit.js`: `bossSoak` reads the form at its sector.
-- Tests first: `tests/bossstages.test.js`, `tests/damage.test.js`; then the Carrier's and the Dreadnought's own. `simtrace.mjs` for every other boss.
+- Tests first: `tests/bossstages.test.js`; then the Carrier's and the Dreadnought's own. `simtrace.mjs` for every other boss.

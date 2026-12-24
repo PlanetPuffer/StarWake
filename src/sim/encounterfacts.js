@@ -296,11 +296,11 @@ const ENTRIES = {
   shard: { name: 'Prism shard', description: "One of the three pieces a prism shatters into, nearly broken. Each circles you sweeping a lance of its own; together they are the prism's hull, and when the last falls the prism is down. Left long enough, they fly together and fuse back into it." },
   reflector: { name: 'Mirror plate', description: "A mirror on one of the prism's front facets. It sends your bolts, pellets and slugs back along their line as enemy shots, taking a quarter of each itself; missiles and blasts hurt it in full. Breaking it bares that facet." },
   gland: { name: 'Gland', description: "Lies under one of the ovarch's plates, hidden until the plate breaks. Destroying it tears into the body." },
-  turret: { name: 'Turret', description: "A gun on the hull, or on a ringfort's ring. It fires at you while you are on its side of the ship, or before it on a ring. The carrier's armour its hull: each one destroyed tears into it." },
+  turret: { name: 'Turret', description: "A gun on the hull, or on a ringfort's ring. It fires at you while you are on its side of the ship, or before it on a ring." },
   ring: { name: 'Ring', description: "One of the ringfort's turning rings. Nothing breaks it: it stops every shot, the lance too, and passes nothing on, though a blast's splash still reaches past it." },
   pylon: { name: 'Shield pylon', description: "Keeps the ringfort's core shield refilling. Destroying it tears into the core." },
   clamp: { name: 'Containment clamp', description: "Holds the maelstrom's captive core on one of its arcs. Destroying it tears into the hull." },
-  hangar: { name: 'Hangar bay', description: "Launches the carrier's fighters, once its turrets are gone; until then it is shut. Destroying it tears into the hull." },
+  hangar: { name: 'Hangar bay', description: "Launches the carrier's fighters. It is shut until the carrier's first stage is over. Destroying it tears into the hull." },
   pdturret: { name: 'Point-defence turret', description: "One of a capital ship's small guns. It fires its side's shells, which burst beside you, while you are on its side of the hull; it cannot fire low along the hull. It goes dark with its section's fire control." },
   bay: { name: 'Bay', description: "A capital ship's hangar: it launches its fighters and takes its hurt ones in to repair them. Destroyed, it does neither, and the fighters aboard it are lost." },
   engine: { name: 'Engine', description: 'One of its engines. Each one down slows it and its turn; with all of them down it stops dead.' },
@@ -311,7 +311,7 @@ const ENTRIES = {
   root: { name: 'Root', description: `Bared in the Hive-ark's flank where a sac burst, for ${ROOT_TIME} s. Burned, its pair of sacs is gone for good; left, they grow back.` },
   coolant: { name: 'Coolant line', description: "One of the two lines that cool the Bastion's forge, on the walls of its canyon. Both cut, only the canyon's fire control is left to break." },
   emitter: { name: 'Shield emitter', description: "One of the pair on each of its rings. While one stands, the turrets, bays and fire control of that ring's section of the hull take no damage." },
-  vent: { name: 'Vent', description: "A weak point set into a boss's hull; the dreadnought's are shut until its batteries are gone. Destroying it tears into the hull." },
+  vent: { name: 'Vent', description: "A weak point set into a boss's hull. Destroying it tears into the hull." },
   broadside: { name: 'Broadside battery', description: "A gun casemate low on the dreadnought's flank. It fires volleys at you while you are off its side of the ship. Destroying it silences it and tears into the hull." },
   coil: { name: 'Body', description: `The leviathan's trailing segments. They never break, but ${COIL_PASS} of every hit passes to the head, and flying into one hurts.` },
   node: { name: 'Node', description: 'A glowing node riding the body. Destroying it tears into the head.' },
@@ -509,6 +509,12 @@ const planOf = (id) => CAPITAL_PLANS[id] ?? planRole(createRng(0), id, buildersO
  */
 /** What a design calls, and says of, a part it shares with others, where theirs is not true of it. */
 const PARTS_OF = Object.freeze({
+  carrier: Object.freeze({
+    turret: { description: 'A gun on the hull. It fires at you while you are on its side of the ship. The four guard the hull first: each one destroyed tears into it.' },
+  }),
+  dreadnought: Object.freeze({
+    vent: { description: "A weak point set into the hull, shut until the ship's first stage is over. Destroying it tears into the hull." },
+  }),
   hiveark: Object.freeze({
     pdturret: { name: 'Spitter', description: "One of the Hive-ark's rooted acid guns. It goes dark with its section's nerve knot." },
     emitter: { name: 'Veil gland', description: 'One of the pair that keeps the membrane over a section. While one stands, the sacs, nerve knot and spitters there take no damage.' },

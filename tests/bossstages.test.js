@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { ROLE_STATS, targetable } from '../src/sim/ai.js';
-import { BOSS_ARMOR, BOSS_FORMS, BOSS_PHASES, GUARD_TEARS, bossForm, isShut } from '../src/sim/boss.js';
+import { BOSS_ARMOR, BOSS_FORMS, BOSS_PHASES, GUARD_TEARS, bossForm, bossPhase, isShut, shipGap } from '../src/sim/boss.js';
+import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { SEAL_TIME } from '../src/sim/staying.js';
 import { bossStats, guardsNow, isGuarded } from '../src/sim/stages.js';
 import { closedWord } from '../src/ui/hud.js';
@@ -15,9 +16,9 @@ const STAGED = { carrier: ['turret', 'hangar'], dreadnought: ['broadside', 'vent
 const FORWARD = new Vector3(0, 0, -1);
 const ofType = (events, type) => events.filter((e) => e.type === type);
 
-/** `role` alone in open space and all of it asleep, the player far off beside it. */
-function staged(role) {
-  const sim = openSpace(arena({ seed: 3 }));
+/** `role` alone in open space and all of it asleep, the player far off beside it, with `loadout` and `opts` (see arena). */
+function staged(role, loadout = {}, opts = {}) {
+  const sim = openSpace(arena(loadout, {}, 3, opts));
   const boss = landed(sim.spawnBoss(new Vector3(0, 0, -250), role));
   for (const e of sim.enemies) e.stun = 1000;
   sim.step(DT, controls(sim));
@@ -45,6 +46,18 @@ function bringTo(sim, boss, share) {
   boss.dmg.shield = 0;
   boss.dmg.hull = share * boss.dmg.hullMax + 0.01;
   return hit(sim, boss, 10);
+}
+
+/** A spot clear of `boss`'s hull and of its `part`, and within `reach` of both. */
+function besideBoth(boss, part, reach) {
+  const at = new Vector3();
+  for (let k = 0; k < 40000; k++) {
+    const y = 1 - (2 * (k % 400) + 1) / 400, turn = k * 2.4, off = part.radius + 2 + (k % 7) * 0.5;
+    at.set(Math.cos(turn) * Math.sqrt(1 - y * y), y, Math.sin(turn) * Math.sqrt(1 - y * y)).multiplyScalar(off).add(part.flight.position);
+    const gaps = [shipGap(boss, at, 1), shipGap(part, at, 1)];
+    if (Math.min(...gaps) > 1 && Math.max(...gaps) < reach) return at;
+  }
+  return assert.fail('nowhere touches both');
 }
 
 const near = (a, b, label) => assert.ok(Math.abs(a - b) < 1e-6, `${label}: ${a}, not ${b}`);
@@ -168,6 +181,114 @@ test('a shut bay your aim rests on is not picked and says SHUT; the hull you hel
   bringTo(sim, boss, 0.65);
   point(bay.flight.position, 1);
   assert.equal(sim.player.target, bay, 'open, it is picked');
+});
+
+test('the bracket stays on a ship you hold in front of a shut bay', () => {
+  const { sim, boss, second: [bay] } = staged('carrier');
+  const f = sim.player.flight, out = bay.mount.up.clone().add(new Vector3(0, 0.6, 0)).normalize();
+  const dart = landed(sim.spawnEnemy('dart', new Vector3()));
+  const ahead = (seconds, off) => run(sim, seconds, () => {
+    f.position.copy(bay.flight.position).addScaledVector(out, 150);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromUnitVectors(FORWARD, out.clone().negate());
+    dart.stun = 1000;
+    dart.flight.velocity.set(0, 0, 0);
+    dart.flight.position.copy(f.position).addScaledVector(out, -70);
+    dart.flight.position.y += off;
+    return controls(sim);
+  });
+  ahead(0.5, 0);
+  assert.equal(sim.player.target, dart, 'the set-up');
+  ahead(1, 9); // a little off your line, which meets the bay
+  assert.equal(sim.player.target, dart);
+  assert.ok(isShut(bay) && boss.alive);
+});
+
+for (const role of Object.keys(STAGED)) {
+  test(`an EMP does nothing to what is shut into the ${role}`, () => {
+    const { sim, second: [part] } = staged(role, { secondaries: [{ id: 'emp', level: 1 }] });
+    part.stun = 0;
+    const shield = part.dmg.shield;
+    assert.ok(shield > 0);
+    sim.player.flight.position.copy(part.flight.position).addScaledVector(part.mount.up, 40);
+    const ev = run(sim, 0.1, () => controls(sim, { secondary: true }));
+    assert.ok(ofType(ev, 'emp').length > 0);
+    assert.deepEqual([part.dmg.shield, part.stun], [shield, 0]);
+  });
+
+  test(`acid on what is shut into the ${role} sets its hull burning, as on the hull`, () => {
+    const { sim, boss, second: [part] } = staged(role, { primary: { id: 'acidsprayer', level: 1 } });
+    boss.dmg.shield = 0;
+    boss.dmg.regenTimer = 1e9;
+    const pos = part.flight.position.clone().addScaledVector(FORWARD, -0.5);
+    sim.projectiles.spawn({ kind: 'spray', pos, vel: FORWARD.clone().multiplyScalar(60), damage: 5, damageKind: 'acid', owner: 'player', life: 1, radius: 0.6 });
+    run(sim, 2 * DT, () => controls(sim));
+    assert.ok(boss.burn && !part.burn);
+  });
+
+  test(`a ram prow strikes the ${role} once where it touches its hull and what is shut into it`, () => {
+    const ship = shipStats({ ...startingProgress(1e9), side: 'hegemony', ranks: { hegemony: 6 } });
+    const { sim, boss, second: [part] } = staged(role, { abilities: { hegemony: { id: 'ramprow', level: 1 } } }, { ship });
+    const at = besideBoth(boss, part, sim.player.radius + 2);
+    const ev = run(sim, 0.3, (i) => {
+      sim.player.flight.position.copy(at);
+      sim.player.flight.velocity.set(0, 0, 0);
+      return controls(sim, { ability: i === 2, boost: true, throttle: 1 });
+    });
+    assert.deepEqual(ofType(ev, 'ram').map((e) => e.id), [boss.id]);
+  });
+}
+
+for (const [role, [first, second]] of Object.entries(STAGED)) {
+  test(`the ${role} pays the same whether its guards are broken or fall at its marks`, () => {
+    const paid = (broken) => {
+      const { sim, boss } = staged(role);
+      const score = sim.score;
+      const to = (share, guards) => {
+        if (broken) for (const p of boss.parts.filter((q) => q.role === guards)) breakPart(sim, p);
+        bringTo(sim, boss, share);
+        run(sim, SEAL_TIME + 0.1, () => controls(sim));
+      };
+      to(0.65, first);
+      to(0.3, second);
+      assert.ok(boss.parts.filter((p) => p.mount.stage).every((p) => !p.alive));
+      return sim.score - score;
+    };
+    const broken = paid(true);
+    assert.ok(broken > 0);
+    assert.equal(paid(false), broken);
+  });
+}
+
+test("the Dreadnought's turrets, no guards, fire on through its stages and faster in its last", () => {
+  const { sim, boss } = staged('dreadnought');
+  const turrets = boss.parts.filter((p) => p.role === 'turret');
+  assert.ok(turrets.every((t) => t.mount.stage === null));
+  const shots = (seconds) => {
+    for (const t of turrets) t.stun = 0;
+    const ev = run(sim, seconds, () => {
+      sim.player.flight.position.copy(boss.flight.position).y += 150; // over it as it flies
+      sim.player.flight.velocity.set(0, 0, 0);
+      return controls(sim);
+    });
+    return ofType(ev, 'shot').filter((s) => s.owner === 'enemy').length;
+  };
+  shots(3); // round on you
+  const slow = shots(9);
+  bringTo(sim, boss, 0.65);
+  run(sim, SEAL_TIME + 0.1, () => controls(sim));
+  bringTo(sim, boss, 0.3);
+  assert.ok(turrets.every((t) => t.alive));
+  const fast = shots(9);
+  assert.ok(slow > 0 && fast > 1.5 * slow, `${slow} shots, then ${fast}`);
+});
+
+test('a hull stopped at a mark is in the next stage, whatever its size', () => {
+  for (const at of [0.65, 0.3]) for (let full = 1000; full < 6000; full++) {
+    const want = at === 0.65 ? 2 : 3;
+    if (bossPhase('carrier', at * full, full) !== want) assert.fail(`${at} of ${full}`);
+  }
+  assert.equal(bossPhase('carrier', 0.651 * 3243, 3243), 1);
 });
 
 test('every other boss is guarded by the same parts from first to last, and armoured before its shield', () => {

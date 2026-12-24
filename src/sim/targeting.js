@@ -247,9 +247,9 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
       const seen = m.ok || (pointed === wasClosed && sim.time - m.seen < SIGHT_HOLD)
         || (rule === 'door' && facing(pointed, pos)); // its door is what stands before it, seen from its mouth's side
       // A ship in flight you hold is aimed at ahead of it, so a closed thing your aim crosses there never takes it; a
-      // held part gives way once your aim has rested, and so does a boss's hull to a part shut into it.
+      // held part gives way once your aim has rested, and so does a boss's hull to a part shut into that hull.
       const holds = current !== null && current === was
-        && (fixed(current) || rule === 'shut' ? sim.time - restSince < REST : currentAngle < TARGET_CONE * TARGET_SWITCH);
+        && (fixed(current) || (rule === 'shut' && pointed.mount.host === current) ? sim.time - restSince < REST : currentAngle < TARGET_CONE * TARGET_SWITCH);
       if (rule !== null && seen && pointedAngle < currentAngle && !holds) [player.closed, player.why, current] = [pointed, rule, null];
       else if (!current && !seen && m.by !== null) [player.closed, player.why] = [pointed, m.by];
     }

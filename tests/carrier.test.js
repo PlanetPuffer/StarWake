@@ -290,7 +290,6 @@ test('at 65% and 30% of its hull the carrier enters a new phase: its turrets go 
   assert.equal(boss.phase, 3);
   assert.deepEqual(standing(), []);
   assert.deepEqual([bossPhase('carrier', 0.66), bossPhase('carrier', 0.65), bossPhase('carrier', 0.31), bossPhase('carrier', 0.3)], [1, 2, 2, 3]);
-  assert.deepEqual(BOSS_PHASES.carrier.map((p) => p.launch), [9, 6, 4]);
 });
 
 test('the carrier going down scores its share of its pay and takes its parts with it unscored; outside a run no gate opens', () => {
