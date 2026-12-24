@@ -12,7 +12,7 @@
 import { createKit } from './kit.js';
 import { createMix } from './mix.js';
 import { STEPS, STEP_DUR, createScheduler, layerGains, notesAt, planMusic } from './music.js';
-import { BAND, HELD, SHEET } from './sheet.js';
+import { BAND, BEAM_CARBINE, HELD, at, levelOf } from './sheet.js';
 import { SOUNDS } from './sounds.js';
 import { gainsOf, silent } from './volume.js';
 
@@ -294,38 +294,63 @@ function buildSound(ctx, every) {
   fireNoise.connect(fireFilter);
   fireNoise.start();
 
-  // The lance's charge: a rising whine that only sounds while the trigger charges it, and climbs on as it overcharges.
-  const chargeOsc = ctx.createOscillator();
-  chargeOsc.type = 'sawtooth';
-  chargeOsc.frequency.value = 180;
-  const chargeFilter = ctx.createBiquadFilter();
-  chargeFilter.type = 'bandpass';
-  chargeFilter.frequency.value = 900;
-  chargeFilter.Q.value = 2;
+  // The lance's charge: it gathers, two saws climbing a fifth apart over a narrow band of air, till the lance speaks
+  // (sounds.js `beam`) and they are cut; held on past the charge they climb a little further.
   const chargeGain = ctx.createGain();
-  chargeOsc.connect(chargeFilter).connect(chargeGain);
-  chargeOsc.start();
-
-  // The beam carbine: a soft two-note hum while its beam is up, rising as it warms (see setCarbine).
-  const beamGain = ctx.createGain();
-  const beamFilter = ctx.createBiquadFilter();
-  beamFilter.type = 'lowpass';
-  beamFilter.frequency.value = 600;
-  beamFilter.connect(beamGain);
-  const beamTones = [['triangle', 1], ['sine', 1.5]].map(([type, ratio]) => {
-    const osc = ctx.createOscillator();
-    osc.type = type;
-    osc.frequency.value = 130 * ratio;
-    osc.connect(beamFilter);
+  const chargeAir = ctx.createBiquadFilter();
+  chargeAir.type = 'bandpass';
+  chargeAir.frequency.value = 600;
+  chargeAir.Q.value = 3;
+  const chargeSaws = [1, 1.5].map((ratio) => {
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 70 * ratio;
+    g.gain.value = 0.028;
+    osc.connect(g).connect(chargeGain);
     osc.start();
     return { osc, ratio };
   });
+  const chargeNoise = ctx.createBufferSource(), chargeHiss = ctx.createGain();
+  chargeNoise.buffer = kit.white;
+  chargeNoise.loop = true;
+  chargeHiss.gain.value = 0.09; // what the narrow band leaves of it is a third
+  chargeNoise.connect(chargeAir).connect(chargeHiss).connect(chargeGain);
+  chargeNoise.start();
+
+  // The beam carbine: two notes beating against each other while its beam is up, opening as it warms (see setCarbine),
+  // and more under them as it is levelled.
+  const beamGain = ctx.createGain();
+  const beamTones = [['triangle', 1, 0.1], ['triangle', 1.503, 0.06], ['triangle', 2.006, 0.035]].map(([type, ratio, peak]) => {
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = 160 * ratio;
+    g.gain.value = peak;
+    osc.connect(g).connect(beamGain);
+    osc.start();
+    return { osc, ratio };
+  });
+  const beamAir = ctx.createBiquadFilter(), beamHiss = ctx.createGain(), beamNoise = ctx.createBufferSource();
+  beamAir.type = 'bandpass';
+  beamAir.frequency.value = 1800;
+  beamAir.Q.value = 1.5;
+  beamHiss.gain.value = 0.06;
+  beamNoise.buffer = kit.white;
+  beamNoise.loop = true;
+  beamNoise.connect(beamAir).connect(beamHiss).connect(beamGain);
+  beamNoise.start();
+  const beamLow = ctx.createOscillator(), beamLowGain = ctx.createGain();
+  beamLow.setPeriodicWave(kit.thump);
+  beamLow.frequency.value = 80;
+  beamLowGain.gain.value = 0;
+  beamLow.connect(beamLowGain).connect(beamGain);
+  beamLow.start();
+  let lit = false; // whether the carbine's beam is up
 
   const engine = { gain: follow(engGain.gain), dull: follow(engFilter.frequency), note: follow(engTone.frequency) };
   const wind = { gain: heldBy(windGain), pitch: follow(windFilter.frequency) };
   const fire = heldBy(fireGain);
-  const charging = { gain: heldBy(chargeGain), note: follow(chargeOsc.frequency), bright: follow(chargeFilter.frequency) };
-  const carbine = { gain: heldBy(beamGain), bright: follow(beamFilter.frequency), notes: beamTones.map(({ osc, ratio }) => ({ to: follow(osc.frequency), ratio })) };
+  const charging = { gain: heldBy(chargeGain), bright: follow(chargeAir.frequency), notes: chargeSaws.map(({ osc, ratio }) => ({ to: follow(osc.frequency), ratio })) };
+  const carbine = { gain: heldBy(beamGain), bright: follow(beamAir.frequency), low: follow(beamLow.frequency), depth: follow(beamLowGain.gain), notes: beamTones.map(({ osc, ratio }) => ({ to: follow(osc.frequency), ratio })) };
 
   const last = {}; // when each sound last began
   return {
@@ -354,7 +379,7 @@ function buildSound(ctx, every) {
       if (t - last[name] < apart) return;
       const bus = recipe.bus === 'yours' && place?.theirs ? 'guns' : recipe.bus, dur = lasts(recipe, a, b);
       const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? dur } : null;
-      const out = mix.open(bus, t, dur, { near: place?.near, side: place?.side, level: SHEET[name] * (place?.level ?? 1), sure: duck !== null });
+      const out = mix.open(bus, t, dur, { near: place?.near, side: place?.side, level: levelOf(name, a, b) * (place?.level ?? 1), sure: duck !== null });
       if (!out) return;
       last[name] = t;
       if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold);
@@ -373,19 +398,25 @@ function buildSound(ctx, every) {
     },
     /** How loud a burner's fire is near you, 0 (none) to 1 (on top of it). */
     setBurner(level) { fire(level * 0.5, 0.2); },
-    /** The lance's charge, 0 (silent) to 1 (charged), then on to 2 at full overcharge. */
-    setCharge(level) {
-      charging.gain(level > 0 ? 0.02 + 0.05 * Math.min(1, level) + 0.02 * Math.max(0, level - 1) : 0, 0.04);
-      charging.note(180 + 620 * level, 0.04);
-      charging.bright(700 + 1800 * level, 0.04);
+    /** The lance's charge, 0 (silent) to 1 (charged), then on to 2 at full overcharge, `x` its level, 0 (1) to 1 (5). */
+    setCharge(level, x = 0) {
+      const full = Math.min(1, level), over = Math.max(0, level - 1);
+      charging.gain(level > 0 ? levelOf('beam', x) / HELD * (0.15 + 0.85 * full + 0.2 * over) : 0, 0.04);
+      for (const { to, ratio } of charging.notes) to(70 * (1 + 5 * full + over) * ratio, 0.04);
+      charging.bright(600 * (5200 / 600) ** full, 0.04);
     },
-    /** The beam carbine's hum: `warmth` 0 (just opened) to 1 (warm) while its beam is up; null lets it fall away. */
-    setCarbine(warmth) {
+    /** The beam carbine's hum: `warmth` 0 (just opened) to 1 (warm) while its beam is up, `x` its level; null lets it fall away. */
+    setCarbine(warmth, x = 0) {
       const on = warmth !== null;
-      carbine.gain(on ? 0.03 + 0.035 * warmth : 0, on ? 0.03 : 0.1); // gone by the time the gun is cold
+      carbine.gain(on ? at(BEAM_CARBINE, x) / HELD : 0, on ? 0.03 : 0.1); // gone by the time the gun is cold
+      if (on && !lit) kit.burst(ctx.currentTime, 0.03, 0.09 * at(BEAM_CARBINE, x) / HELD, 'highpass', 3800, 2600, held); // it strikes
+      lit = on;
       if (!on) return;
-      for (const { to, ratio } of carbine.notes) to((130 + 90 * warmth) * ratio, 0.05);
-      carbine.bright(600 + 900 * warmth, 0.05);
+      const f = (174 - 28 * x) * (0.82 + 0.18 * warmth);
+      for (const { to, ratio } of carbine.notes) to(f * ratio, 0.05);
+      carbine.bright(1800 + 2400 * warmth, 0.1);
+      carbine.low(f / 2, 0.05);
+      carbine.depth(0.12 * x, 0.05);
     },
     /** This sector's music, from its first bar; the music already playing plays on. Heard once it is awake (`wake`). */
     setMusic(seed, environment) {

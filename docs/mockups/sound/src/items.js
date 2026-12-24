@@ -65,8 +65,8 @@ const musicRow = (id, name, scene, more = {}) => ({
 
 // ---- weapons
 const NOW_FIRE = {
-  pulse: 'blaster', scatter: 'scatter', rail: 'rail', needlegun: 'needle', arccaster: 'arc', ricochet: 'ricochetFire', massdriver: 'scatter', acidsprayer: 'spray',
-  flak: 'flak', emp: 'emp', siegemortar: 'flak', sporepod: 'flak', turret: 'turretShot', seeker: 'missile', penetrator: 'missile', swarm: 'missile',
+  pulse: 'blaster', scatter: 'scatter', rail: 'rail', needlegun: 'needle', arccaster: 'arc', ricochet: 'ricochetFire', massdriver: 'massdriver', acidsprayer: 'spray',
+  flak: 'flak', emp: 'emp', siegemortar: 'mortar', sporepod: 'pod', turret: 'turretShot', seeker: 'seeker', penetrator: 'penetrator', swarm: 'swarm',
 };
 const weaponRow = (id, w) => ({
   id: `gun-${id}`, name: w.name, group: 'weapons', kind: w.kind, levels: id !== 'turret', takes: id === 'pulse' ? ['bolt', 'crack', 'thrum'] : null,
@@ -74,21 +74,19 @@ const weaponRow = (id, w) => ({
     const x = which === 'l5' ? 1 : 0, rate = w.rate?.[x], shots = w.hold ? 1 : rate ? Math.max(3, Math.round(rate * 1.7)) : 2, gap = rate ? 1 / rate : w.gap ?? 2;
     const length = (shots - 1) * gap + w.dur + 0.3;
     if (which === 'now') {
-      if (id === 'beamcarbine') return { length: 2, cues: [...every(32, 0.05, (t, i) => h.now.call(t, 'setCarbine', Math.min(1, i * 0.05 / 0.6))), [1.6, (t) => h.now.call(t, 'setCarbine', null)]] };
-      if (id === 'lance') return { length: 3, cues: [...every(24, 0.05, (t, i) => h.now.call(t, 'setCharge', Math.min(1, i / 24))), [1.2, (t) => { h.now.call(t, 'setCharge', 0); h.now.call(t, 'beam'); }]] };
-      if (id === 'mines') return { length, cues: every(shots, gap, (t) => h.now.call(t, 'mineDrop')).concat(every(shots, gap, (t) => h.now.call(t, 'mineArm')).map(([a, f]) => [a + 0.5, f])).sort((a, b) => a[0] - b[0]) };
-      return { length: Math.max(length, 1.2), cues: every(shots, gap, (t) => h.now.call(t, NOW_FIRE[id], ...(id === 'swarm' ? [6] : []))) };
+      if (id === 'beamcarbine') return { length: 2, cues: [...every(32, 0.05, (t, i) => h.now.call(t, 'setCarbine', Math.min(1, i * 0.05 / 0.6), x)), [1.6, (t) => h.now.call(t, 'setCarbine', null)]] };
+      if (id === 'lance') return { length: 3, cues: [...every(24, 0.05, (t, i) => h.now.call(t, 'setCharge', Math.min(1, i / 24), x)), [1.2, (t) => { h.now.call(t, 'setCharge', 0); h.now.call(t, 'beam', x); }]] };
+      if (id === 'mines') return { length, cues: every(shots, gap, (t) => h.now.call(t, 'mineDrop', x)).concat(every(shots, gap, (t) => h.now.call(t, 'mineArm')).map(([a, f]) => [a + 0.5, f])).sort((a, b) => a[0] - b[0]) };
+      return { length: Math.max(length, 1.2), cues: every(shots, gap, (t) => h.now.call(t, NOW_FIRE[id], ...(id === 'turret' ? [] : [x]))) };
     }
     const play = id === 'pulse' ? PULSE_TAKES[o.take ?? 'bolt'] : w.play;
     return { length, cues: every(shots, gap, (t) => put(h, 'yours', id === 'pulse' ? `pulse-${o.take ?? 'bolt'}` : id, t, w.dur, (k, at, out) => play(k, at, out, x), {}, x)) };
   },
 });
-const NOW_POWER = {
-  cloak: ['cloak', true], uncloak: ['cloak', false], repair: ['repair'], overdrive: ['overdrive'], drone: ['droneLaunch'], flares: ['flares'], nova: ['explosion', 40 / 15], refract: ['hit', true, 'strong'],
-  arcburst: ['emp'], phaseblink: ['cloak', true], beamsurge: ['overcharged'], aegisbubble: ['repair'], needles: ['lockTone'], barrier: ['repair'],
-  tractorclamp: ['lockTone'], armoursurge: ['overdrive'], mortarstrike: ['flak'], ramprow: ['boost', true], talons: ['lockTone'], siegelock: ['mineArm'],
-  launchrider: ['breach'], wakewreck: ['explosion', 0.6], callshoal: ['droneLaunch'], regrow: ['repair'], acidspit: ['breach', 0, { level: 1.3 }], shed: ['explosion', 0.3],
-};
+/** What the game is asked for, a row: most abilities by their own name. */
+const NOW_POWER = { cloak: ['cloak'], uncloak: ['uncloak'], drone: ['droneLaunch'], ...Object.fromEntries(['repair', 'overdrive', 'flares', 'nova', 'refract',
+  'arcburst', 'phaseblink', 'beamsurge', 'aegisbubble', 'needles', 'barrier', 'tractorclamp', 'armoursurge', 'mortarstrike', 'ramprow', 'talons', 'siegelock',
+  'launchrider', 'wakewreck', 'callshoal', 'regrow', 'acidspit', 'shed'].map((id) => [id, [id]])) };
 const nowLasts = ([name], dur) => (name === 'repair' ? 3.4 : Math.max(dur, 1.6) + 0.4); // seconds, so today's is heard out
 const simple = (id, name, group, bus, dur, play, call, extra = {}) => ({
   id, name, group, silent: !call, ...extra,
@@ -102,20 +100,22 @@ const foeRow = (kind) => ({
   id: `foe-${kind}`, name: FOES[kind].name, group: 'foes',
   build(h, which) {
     const n = kind === 'explosive' ? 3 : 7, gap = kind === 'explosive' ? 0.5 : 0.24;
-    return which === 'now' ? { length: n * gap + 0.6, cues: every(n, gap, (t, i) => h.now.call(t, ...(kind === 'explosive' ? ['missile', 1] : ['enemyBlaster']), place(0.8, i % 2 ? 0.6 : -0.5))) }
+    return which === 'now' ? { length: n * gap + 0.6, cues: every(n, gap, (t, i) => h.now.call(t, 'foe', kind, place(0.8, i % 2 ? 0.6 : -0.5))) }
       : { length: n * gap + 0.6, cues: every(n, gap, (t, i) => put(h, 'guns', `foe-${kind}`, t, FOES[kind].dur, FOES[kind].play, { near: 0.8, side: i % 2 ? 0.6 : -0.5 })) };
   },
 });
-const NOW_HIT = { shield: [true], hull: [false], flesh: [false], strong: [false, 'strong'], weak: [false, 'weak'], sealed: [false, 'sealed'], you: [true], yourHull: [false] };
+const NOW_HIT = { shield: ['hit', 'shield'], hull: ['hit', 'light'], flesh: ['hit', 'creature'], strong: ['hit', 'light', 'strong'], weak: ['hit', 'light', 'weak'], sealed: ['hit', 'light', 'sealed'], you: ['hitYou', true], yourHull: ['hitYou', false] };
 const hitRow = (id) => ({
   id: `hit-${id}`, name: HITS[id].name, group: 'hits',
-  build: (h, which) => (which === 'now' ? { length: 1.4, cues: every(4, 0.24, (t) => h.now.call(t, 'hit', ...NOW_HIT[id])) }
+  build: (h, which) => (which === 'now' ? { length: 1.4, cues: every(4, 0.24, (t) => h.now.call(t, ...NOW_HIT[id])) }
     : { length: 1.4, cues: every(4, 0.24, (t) => put(h, 'hits', `hit-${id}`, t, HITS[id].dur, HITS[id].play)) }),
 });
-const killRow = (id, name, size, { last = false, nowSize = size, capital = false } = {}) => ({
+const killRow = (id, name, size, { last = false, capital = false } = {}) => ({
   id, name, group: 'hits',
   build(h, which) {
-    if (which === 'now') return { length: 3, cues: [[0, (t) => h.now.call(t, 'explosion', nowSize)]] };
+    if (which === 'now') {
+      return { length: size > 20 ? 5 : 2.4, cues: [[0, (t) => { if (capital) return h.now.call(t, 'capitalBreaks'); h.now.call(t, 'explosion', size); if (size < 20) h.now.call(t, 'killed', last); }]] };
+    }
     const cues = [[0, (t) => {
       if (size > 20) h.fresh.mix.duck('big', t, 1.2);
       put(h, 'blasts', 'blast', t, 1, (k, at, out) => blast(k, at, out, size));
@@ -125,7 +125,9 @@ const killRow = (id, name, size, { last = false, nowSize = size, capital = false
     return { length: size > 20 ? 5 : 2.4, cues };
   },
 });
-const NOW_WARN = { lock: 'lockTone', tell: 'tell', inbound: 'bossAlarm', stand: 'bossAlarm' };
+const NOW_WARN = { lock: ['lockTone'], tell: ['tell', 1.6], inbound: ['inbound', 'hegemony'], stand: ['stand', 'hegemony'] };
+
+const NOW_SILENT = { broadside: ['broadside'], shells: ['broadsideHit'], section: ['section'], lost: ['lost'] };
 
 const missileRow = {
   id: 'warn-missile', name: 'A missile on you', group: 'warnings',
@@ -163,9 +165,9 @@ const jumpRow = {
 
 // ---- the dock
 const dockRow = (id) => ({
-  id: `dock-${id}`, name: DOCK[id].name, group: 'dock', silent: !['order', 'mend', 'arm'].includes(id), sided: id === 'rank',
+  id: `dock-${id}`, name: DOCK[id].name, group: 'dock', silent: !['refused', 'order', 'mend', 'arm'].includes(id), sided: id === 'rank',
   build(h, which, o) {
-    if (which === 'now') return { length: id === 'mend' ? 3.4 : 1, cues: [[0, (t) => h.now.call(t, ...(id === 'mend' ? ['repair'] : ['pickup', 'consumable']))]] };
+    if (which === 'now') return { length: id === 'mend' ? 3.4 : 1, cues: [[0, (t) => h.now.call(t, ...(id === 'mend' ? ['repair'] : id === 'refused' ? ['refused'] : ['pickup', 'consumable']))]] };
     const take = o.take ?? 'fit';
     if (id === 'level') return { length: 4.6, cues: [2, 3, 4, 5].map((lv, i) => [i * 0.95, (t) => put(h, 'dock', `level-${take}`, t, 0.9, (k, at, out) => DOCK.level[take](k, at, out, lv))]) };
     return { length: DOCK[id].dur + 0.6, cues: [[0, (t) => put(h, 'dock', `${id}-${take}`, t, DOCK[id].dur, id === 'rank' ? (k, at, out) => DOCK.rank[take](k, at, out, o.side ?? 'compact') : DOCK[id][take])]] };
@@ -179,14 +181,14 @@ export function battleCues(h, which) {
   const KIND = ['energy', 'kinetic', 'energy', 'kinetic', 'explosive'];
   for (let t = 0.3; t < 23; t += rng.range(0.012, 0.045)) { // thirty-six ships: about 35 shots a second
     const n = near(), s = side(), kind = KIND[rng.int(0, 4)];
-    add(t, (at) => (fresh ? put(h, 'guns', `foe-${kind}`, at, FOES[kind].dur, FOES[kind].play, { near: n * 0.8, side: s }) : rng.chance(0.5) ? h.now.call(at, 'enemyBlaster', place(n, s)) : h.now.call(at, 'blaster', place(n, s, 0.4))));
+    add(t, (at) => (fresh ? put(h, 'guns', `foe-${kind}`, at, FOES[kind].dur, FOES[kind].play, { near: n * 0.8, side: s }) : rng.chance(0.5) ? h.now.call(at, 'foe', kind, place(n, s)) : h.now.call(at, 'blaster', 0, place(n, s, 0.4))));
   }
   for (const [from, to] of [[1, 3.2], [4.4, 6.2], [9, 11.5], [13.6, 15.4], [18.5, 21]]) for (let t = from, i = 0; t < to; t += 0.1, i++) { // your guns, at level 3
-    add(t, (at) => (fresh ? put(h, 'yours', 'pulse-bolt', at, 0.13, (k, q, out) => PULSE_TAKES.bolt(k, q, out, 0.5), {}, 0.5) : h.now.call(at, 'blaster')));
-    if (i % 3 === 0) add(t + 0.15, (at) => (fresh ? put(h, 'hits', i % 2 ? 'hit-hull' : 'hit-shield', at, 0.2, HITS[i % 2 ? 'hull' : 'shield'].play, { near: 0.5, side: 0.1 }) : h.now.call(at, 'hit', i % 2 === 0, null, place(0.5, 0.1))));
+    add(t, (at) => (fresh ? put(h, 'yours', 'pulse-bolt', at, 0.13, (k, q, out) => PULSE_TAKES.bolt(k, q, out, 0.5), {}, 0.5) : h.now.call(at, 'blaster', 0.5)));
+    if (i % 3 === 0) add(t + 0.15, (at) => (fresh ? put(h, 'hits', i % 2 ? 'hit-hull' : 'hit-shield', at, 0.2, HITS[i % 2 ? 'hull' : 'shield'].play, { near: 0.5, side: 0.1 }) : h.now.call(at, 'hit', i % 2 ? 'light' : 'shield', null, place(0.5, 0.1))));
   }
   for (let t = 1.7; t < 22; t += rng.range(0.7, 1.9)) { const n = 0.1 + near(), s = side(), size = rng.range(3, 7); add(t, (at) => (fresh ? put(h, 'blasts', 'blast', at, 1, (k, q, out) => blast(k, q, out, size), { near: n, side: s }) : h.now.call(at, 'explosion', size, place(n, s)))); }
-  for (const t of [5, 5.3, 12, 16.2]) add(t, (at) => (fresh ? put(h, 'hits', 'hit-you', at, 0.3, HITS.you.play) : h.now.call(at, 'hit', true)));
+  for (const t of [5, 5.3, 12, 16.2]) add(t, (at) => (fresh ? put(h, 'hits', 'hit-you', at, 0.3, HITS.you.play) : h.now.call(at, 'hitYou', true)));
   add(7, (at) => { // a capital jumps in
     if (!fresh) return h.now.call(at, 'arrival', 2.5, true, place(1, 0.4));
     h.fresh.mix.duck('big', at + 1.4, 1.6);
@@ -198,12 +200,12 @@ export function battleCues(h, which) {
     return put(h, 'warn', 'warn-missile', at, 0.09, WARNINGS.missile.play);
   });
   add(16.6, (at) => { // a broadside about to fall across you
-    if (!fresh) return h.now.call(at, 'tell');
+    if (!fresh) return h.now.call(at, 'tell', 1.6);
     h.fresh.mix.duck('warn', at, 1.6);
     return put(h, 'warn', 'warn-tell', at, 1.6, (k, q, out) => WARNINGS.tell.play(k, q, out, 1.6));
   });
   add(21, (at) => { // and one capital goes
-    if (!fresh) return h.now.call(at, 'explosion', 3);
+    if (!fresh) return h.now.call(at, 'capitalBreaks');
     h.fresh.mix.duck('big', at, 1.6);
     return put(h, 'blasts', 'blast', at, 3, (k, q, out) => blast(k, q, out, 60));
   });
@@ -249,10 +251,10 @@ export const ITEMS = [
   jumpRow,
   ...Object.keys(DOCK).map(dockRow),
   ...Object.keys(HITS).map(hitRow),
-  killRow('kill-small', 'You kill a dart', 4), killRow('kill-last', 'The last of a wave', 6, { last: true }), killRow('kill-boss', 'A boss breaks up', 66), killRow('kill-capital', 'A capital breaks up', 60, { nowSize: 3, capital: true }),
+  killRow('kill-small', 'You kill a dart', 4), killRow('kill-last', 'The last of a wave', 6, { last: true }), killRow('kill-boss', 'A boss breaks up', 66), killRow('kill-capital', 'A capital breaks up', 60, { capital: true }),
   ...Object.keys(FOES).map(foeRow),
-  ...Object.entries(NOW_WARN).map(([id, call]) => simple(`warn-${id}`, WARNINGS[id].name, 'warnings', 'warn', WARNINGS[id].dur, WARNINGS[id].play, [call], { sided: WARNINGS[id].sided })),
+  ...Object.entries(NOW_WARN).map(([id, call]) => simple(`warn-${id}`, WARNINGS[id].name, 'warnings', 'warn', WARNINGS[id].dur, WARNINGS[id].play, call, { sided: WARNINGS[id].sided })),
   missileRow,
-  ...Object.entries(SILENT).map(([id, s]) => simple(`silent-${id}`, s.name, 'silent', s.bus, s.dur, s.play, null)),
+  ...Object.entries(SILENT).map(([id, s]) => simple(`silent-${id}`, s.name, 'silent', s.bus, s.dur, s.play, NOW_SILENT[id])),
   ...Object.entries(POWERS).map(([id, p]) => simple(`power-${id}`, p.name, 'powers', 'yours', p.dur, p.play, NOW_POWER[id], { side: p.side })),
 ];

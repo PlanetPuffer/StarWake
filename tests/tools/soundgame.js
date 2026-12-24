@@ -2,18 +2,25 @@
 // of src/audio/sounds.js in each of its ways, the held ones, the band, and the design page's battle played by the game.
 // `before`: another checkout's createAudio, to stand beside it.
 import { SOUNDS } from '../../src/audio/sounds.js';
+import { WEAPON_SOUNDS } from '../../src/audio/weapons.js';
 import { SEED, battleCues } from '../../docs/mockups/sound/src/items.js';
 import { createNow } from '../../docs/mockups/sound/src/now.js';
 import { createRender, yardstick } from '../../docs/mockups/sound/src/render.js';
 
 /** The ways each sound is asked for, by its label: its arguments. A sound not here is asked for with none. */
+const LEVELS = { 'level 1': [0], 'level 5': [1] };
 const WAYS = {
-  hit: { shield: [true], hull: [false], 'strong shield': [true, 'strong'], 'strong hull': [false, 'strong'], 'weak shield': [true, 'weak'], 'weak hull': [false, 'weak'], sealed: [false, 'sealed'] },
+  ...Object.fromEntries(Object.entries(WEAPON_SOUNDS).filter(([, { takes }]) => takes).map(([name]) => [name, LEVELS])),
+  foe: { energy: ['energy'], kinetic: ['kinetic'], explosive: ['explosive'], acid: ['acid'] },
+  hit: { shield: ['shield'], hull: ['light'], flesh: ['creature'], 'strong shield': ['shield', 'strong'], 'strong hull': ['light', 'strong'], weak: ['light', 'weak'], sealed: ['light', 'sealed'] },
+  hitYou: { shield: [true], hull: [false] },
   explosion: { rock: [0.5], dart: [4], frigate: [12], boss: [66] },
-  missile: { one: [1], swarm: [6] },
+  killed: { one: [false], last: [true] },
+  tell: { short: [0.8], boss: [1.6] },
+  inbound: { compact: ['compact'], hegemony: ['hegemony'], bloom: ['bloom'], rogue: ['rogue'] },
+  stand: { compact: ['compact'], hegemony: ['hegemony'], bloom: ['bloom'], rogue: ['rogue'] },
   breach: { first: [0], link: [2] },
   boost: { on: [true], off: [false] },
-  cloak: { on: [true], off: [false] },
   arrival: { ship: [], capital: [2.5, true] },
   lockTick: { starting: [0], landing: [1] }, lockWarn: { starting: [0], landing: [1] }, missileWarn: { far: [false], urgent: [true] },
   sacTell: { tell: [1.6] }, lungeTell: { tell: [1.1] },
@@ -21,7 +28,7 @@ const WAYS = {
   pickup: { hull: ['hull'], credits: ['credits'] },
 };
 const frames = (seconds, name, ...args) => Array.from({ length: seconds * 60 }, (_, i) => [i / 60, (h, t) => h.call(t, name, ...args)]);
-const HELD = { engine: ['setEngine', 0.6, false], boosting: ['setEngine', 1, true], wind: ['setWind', 0.8], burner: ['setBurner', 1], charge: ['setCharge', 1], carbine: ['setCarbine', 1] };
+const HELD = { engine: ['setEngine', 0.6, false], boosting: ['setEngine', 1, true], wind: ['setWind', 0.8], burner: ['setBurner', 1], charge: ['setCharge', 1], carbine: ['setCarbine', 1], 'carbine level 5': ['setCarbine', 1, 1] };
 
 const row = (id, group, length, cues, more = {}) => ({
   id, name: id, group, ...more,
