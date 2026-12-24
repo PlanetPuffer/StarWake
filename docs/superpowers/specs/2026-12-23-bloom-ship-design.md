@@ -275,7 +275,7 @@ the cord out, 5.5 ms a frame on High and 1.1 on Low (the Ironclad's scene 5.1 an
 
 Not checked: flown by a person; a brood beside it in the sim; its sounds were measured, not listened to.
 
-### PR 2: the perks, the fourth place, and guns off big ships
+### PR 2: the perks, the fourth place, and guns off big ships (#428)
 
 | Where | What |
 |---|---|
