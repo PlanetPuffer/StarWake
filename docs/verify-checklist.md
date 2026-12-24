@@ -1442,6 +1442,13 @@ Seen by the builder in headless shots at 1280×720, 1728×1117 and 2560×1440, n
 - [ ] The fighters come all at once: deadly, or too deadly?
 - [ ] After the gate: does it feel like carrying on to the sector you picked?
 
+## Ships out of view, drawn for less (lighter battles, PR 2)
+
+The pictures were compared with the build before by machine and are the same; how it feels, and the heat, were not.
+
+- [ ] Tab+X, then turn about quickly in the thick of the battle: no ship, flame, beacon or wreck piece appears late or goes missing at the edge of the view.
+- [ ] On a quiet machine, `npm run heat -- --scenes space,fullbattle --html before=...,after=...`: the watts and the main thread's time, before and after.
+
 ## The dead ship, step 1 (dead-ship-one)
 
 Tab+D in flight puts one in this sector. A plain grey picture for now; not flown by a person.
@@ -1449,6 +1456,16 @@ Tab+D in flight puts one in this sector. A plain grey picture for now; not flown
 - [ ] Fly bow to stern: do you ever feel lost, and is the tight way thrilling or just annoying?
 - [ ] Do you hit anything that looks open, or fly through anything that looks solid?
 - [ ] From where you drop in: does its size read, and do you want to go and look?
+
+## Arrows, labels and warnings (hud-warnings)
+
+`npm run shot -- hud-warnings --gpu --fonts` shows a wave, a fleet battle, a boss and every warning at once. Seen as
+stills; not flown by a person.
+
+- [ ] A missile coming: do you see it at once, and is the steady red panel enough without the blinking?
+- [ ] LOCK coming and going beside MISSILE shifts the row a little: does that bother you?
+- [ ] A crowded battle: does an arrow beside the comms or the cards still say plainly which way to turn?
+- [ ] On the 2K monitor: are the names over ships large enough?
 
 ## Your capital ship's damage, and its tab (capital-tab-one)
 
