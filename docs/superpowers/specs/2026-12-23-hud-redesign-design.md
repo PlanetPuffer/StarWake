@@ -136,7 +136,7 @@ Centred, 1.5 em from the bottom, and only as wide as the kit (36 em at least).
 |---|---|---|
 | Boss bar, capitals' bars | Top centre | No clash: they stay at the top |
 | Centre card (wave, arrival) | 15% down from the top | No clash |
-| News and radio | Bottom left, over the radar | No clash: at all three sizes the lowest line ends above the deck's top, even where a long line reaches over it |
+| News and radio | Bottom left, over the radar | Would clash at 1280×720 with no wing out: the log then sits lower and a long line reaches the deck. So its lines wrap at 21 em, which ends left of the fullest deck at all three sizes (the pictures show them unwrapped) |
 | Notes about your kit | Over the consumables, bottom right | Move to the line over the deck; two at most, the newest lowest. They may cover the tail of the ship at 720 high |
 | The mouse lock notice (`CLICK TO LOCK THE MOUSE`) | Bottom centre, 96 px up: it would land **on** the deck | Moves to the same line over the deck, centred. While it shows, kit notes wait |
 | The cursor hint (`BRING THE CURSOR INTO THE RING TO STEER`) | Just under the sight | No clash: it stays there |
@@ -164,7 +164,7 @@ In `src/ui/hud.js` and `src/index.template.html`, with their CSS: the `bay` with
 
 ## Tests
 
-- **Fits,** in a real browser as `tests/capitalraidlayout.test.js` does, at the three sizes with the fullest kit: every tile inside the window, no two panels overlap, the shared line clear of the deck.
+- **Fits,** in a real browser as `tests/capitalraidlayout.test.js` does, at the three sizes with the fullest kit: every tile inside the window, no two panels overlap, with a wing out and without, with the longest radio line; the shared line clear of the deck.
 - **States:** each tile state from a kit in that state; seconds end in `s`, counts start with `×`; the mouse is on the selected weapon only, and moves with it.
 - **Every secondary, module, ability and consumable has an icon and a short word** (fails when a new one is added without).
 - **The shared line** shows one kind at a time, in the order above.
