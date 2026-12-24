@@ -6,8 +6,8 @@
 // `struck`, each hit) and steps it after the fight (`step`); it only reads the sim and emits `callout` events, on its own
 // stream, so it changes nothing of the fight.
 import { backgroundOf } from './background.js';
-import { aboutRival, asking } from './facts.js';
-import { EXCHANGES, HAIL_TIME, RIVAL_CALLS } from './rivals.js';
+import { aboutRival, asking, rankKnown } from './facts.js';
+import { EXCHANGES, HAIL_TIME, RANK_HAILS, RANK_LINES, RIVAL_CALLS } from './rivals.js';
 import { nameOf } from '../radio.js';
 import { ago, deedWith } from '../memory.js';
 import { ACE_FLYING } from '../pilots.js';
@@ -211,6 +211,12 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     });
   }
 
+  /** A hail may speak of your rank: one they speak of, not yet in this sector, nor RANK_HAILS times in the run. */
+  const mayRank = () => {
+    const said = notes().rankedIn ?? [];
+    return rankKnown(sim) && said.length < RANK_HAILS && !said.includes(sector());
+  };
+
   /** `what`, or an exchange in its place: whether something was said. `history` takes the centre, the first in a sector. */
   function open(s, what, facts, sets, counts, names, history) {
     const talks = talksFor(what, s, sets, counts);
@@ -220,6 +226,7 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
     if (!line) return false;
     const { turns, ...said } = line;
     const theirs = line.id === s.pilot.id, card = hail && theirs;
+    if (RANK_LINES.has(line.text)) (notes().rankedIn ??= []).push(sector());
     emit({
       type: 'callout', ...said, ...(theirs ? marks(s) : {}), ...(turns ? { talk: { id, last: false } } : {}), ...(card ? { hail: true } : {}),
     });
@@ -246,6 +253,9 @@ export function createOnAir({ sim, air, rng, emit, voices }) {
         b.counts.flight = inWords(flightOf(s));
       }
       const sets = b.sets ?? (b.category === 'mate' ? b.relations : [{ facts: b.facts, names: b.names }]);
+      // One you let go has their head start to say first; anyone else may speak of your rank in place of their line.
+      if (b.category !== 'owed' && mayRank()) b.facts.add('ranked');
+      else b.facts.delete('ranked'); // asked again while the air is taken: another may have said it since
       talk = open(s, 'hail', b.facts, sets.map((x) => ({ ...x, names: { ...x.names, foe: nameOf(foe) } })), b.counts, b.names, s.lead && b.category !== 'own');
       if (talk && !talk.exchange) due('silence', () => !here(s) || Boolean(say(s, 'silence', b.facts, { counts: b.counts })), SILENCE_AFTER);
       return Boolean(talk);

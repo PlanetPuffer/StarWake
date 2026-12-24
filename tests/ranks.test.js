@@ -34,12 +34,10 @@ test('one row a rank, 1 to 10, with its title, threshold and a perk of one or mo
   });
 });
 
-test("the parts built now: ranks 1 to 7, and the fleet battle's and the squadron's at 8, 9 and 10; only the rivals' waits", () => {
+test("the parts built now: ranks 1 to 7, and the fleet battle's and the squadron's at 8, 9 and 10, the rivals' among them: nothing waits", () => {
   const live = RANKS.flatMap((r) => r.parts.filter((p) => comingWith(p) === null).map((p) => `${r.rank}:${Object.keys(p.effect).join()}`));
-  assert.deepEqual(live, ['1:allyElites', '2:aboard', '3:squadSlots', '4:recovery,rookies', '5:aboard', '5:changeFee', '6:squadTier', '6:dress', '7:routeExtra', '8:extraSquads', '9:squadSlots', '9:bomberHull', '10:mates', '10:squadLeader']);
-  for (const r of RANKS) for (const p of r.parts) if (comingWith(p)) assert.equal(SYSTEMS[p.needs].built, false);
-  assert.equal(comingWith(RANKS[2].parts[0]), null, 'the squadron is built');
-  assert.equal(comingWith(RANKS[9].parts[2]), 'rival pilots');
+  assert.deepEqual(live, ['1:allyElites', '2:aboard', '3:squadSlots', '4:recovery,rookies', '5:aboard', '5:changeFee', '6:squadTier', '6:dress', '7:routeExtra', '8:extraSquads', '9:squadSlots', '9:bomberHull', '10:mates', '10:squadLeader', '10:known']);
+  assert.ok(Object.values(SYSTEMS).every((x) => x.built));
 });
 
 test('a rank brings every live perk up to it; a later value replaces an earlier one; none before rank 1', () => {
@@ -67,12 +65,8 @@ test('a rank brings every live perk up to it; a later value replaces an earlier 
   for (const [rank, slots] of [[0, 2], [2, 2], [3, 3], [8, 3], [9, 4], [10, 4]]) assert.equal(rankPerks(rank).squadSlots, slots, `rank ${rank}'s squadron slots`);
   assert.equal(rankPerks(9).mates, 'rookie', 'below Grand Marshal a mate flies at their own tier');
   assert.equal(rankPerks(10).mates, 'veteran');
-  assert.ok(!Object.hasOwn(rankPerks(10), 'known'), 'the rivals wait');
-});
-
-test('a waiting part brings nothing until its system is built', () => {
-  const keys = new Set(RANKS.flatMap((r) => r.parts.filter((p) => comingWith(p)).flatMap((p) => Object.keys(p.effect))));
-  for (const k of keys) assert.ok(!Object.hasOwn(rankPerks(10), k), k);
+  assert.equal(rankPerks(9).known, false);
+  assert.equal(rankPerks(10).known, true, 'rivals speak of a Grand Marshal\'s rank');
 });
 
 test('no perk touches your own ship: no part edits its damage, hull or shield', () => {

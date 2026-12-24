@@ -15,6 +15,8 @@ const wry = (line) => ({ ...asLine(line), wry: true });
 const counting = (count, facts, text) => ({ ...needs(facts, text), count });
 /** Lines of a hail by a rival with nothing between you. */
 const own = (...lines) => lines.map((text) => needs('own', text));
+/** Lines of a hail that speaks of your rank, offered only while onair.js lets it: no `{names}` in one (see RANK_LINES). */
+const ranked = (facts, ...lines) => lines.map((line) => needs(`ranked ${facts}`, line));
 
 /**
  * What each call is: its `priority` (radio.js), the `chance` it is said at all when its moment comes, and how long after
@@ -54,6 +56,31 @@ export const RIVAL_CALLS = Object.freeze({
 export const RIVAL_LINES = Object.freeze({
   hail: {
     compact: [
+      ...ranked('own',
+        'Grand Marshal. I have been told to take no chances with you.',
+        'I know your rank, Grand Marshal. I still have to try.',
+        'A Grand Marshal. I did not expect to meet one out here.',
+        'We were briefed on you, Grand Marshal. All of us.',
+        'A Grand Marshal, flying into a fight. I respect that.',
+        'With respect, Grand Marshal, I have to stop you.',
+        'Grand Marshal. I will do this properly, then.',
+        wry('A Grand Marshal. I was hoping for a quiet day.')),
+      ...ranked('score',
+        'We have fought before, Grand Marshal. I remember it well.',
+        'I have traded fire with you. Now I hear it is Grand Marshal.'),
+      ...ranked('score youShot',
+        'You shot me down, Grand Marshal. I understand it better now.',
+        wry('A Grand Marshal shot me down. It could have been worse.')),
+      ...ranked('score theyShot',
+        'I shot you down once. They made you Grand Marshal all the same.',
+        'I have beaten you before, Grand Marshal. I mean to again.'),
+      ...ranked('turned',
+        'We flew together once. Now they call you Grand Marshal.',
+        'Grand Marshal. I had your wing once. I am careful of it now.'),
+      ...ranked('nemesis',
+        'Grand Marshal. It changes nothing between us.',
+        'They can call you Grand Marshal. I know how you fly.'),
+      ...ranked('swornYou', 'Grand Marshal or not, I came here for you.'),
       ...own(wry("This is {me}. I'd like your surrender or, failing that, your attention."), wry("{me}, of the Compact. I'll try to be quick about this."), wry("I've read your file. It was short. Let's keep it short."), wry("Do hold still. I've somewhere to be.")),
       wry(needs('score youShot youShotAgo', 'You left me drifting, {ago}. I had time to compose this.')),
       wry(needs('score youShot youShotAt', 'Do you know how long a pod takes to go cold? {place}. I do.')),
@@ -75,6 +102,31 @@ export const RIVAL_LINES = Object.freeze({
       needs('owed', 'I owe you. Take half a minute before I start.'),
     ],
     hegemony: [
+      ...ranked('own',
+        'Grand Marshal. The yards would like that ship. So would I.',
+        'So that is a Grand Marshal. Let us see you fly.',
+        'Grand Marshal on my scope. All guns warm.',
+        'They warned us about you, Grand Marshal. I listened.',
+        'That is a heavy title, Grand Marshal. I will take my time.',
+        'Grand Marshal, turn back. I will only ask the once.',
+        'I have never fought a Grand Marshal. I am ready to.',
+        'One Grand Marshal. I had better make this count.'),
+      ...ranked('score',
+        'Grand Marshal, is it? I remember you clearly.',
+        'You and I have history, Grand Marshal. Let us add to it.'),
+      ...ranked('score youShot',
+        'You put me in a pod, Grand Marshal. I have not forgotten.',
+        'I lost a ship to you, Grand Marshal. The yard built another.'),
+      ...ranked('score theyShot',
+        'I have shot you down before, Grand Marshal. I can again.',
+        'Grand Marshal now? I still got the better of you once.'),
+      ...ranked('turned',
+        'You flew with us once. Now it is Grand Marshal.',
+        'Grand Marshal. I still remember you beside me.'),
+      ...ranked('nemesis',
+        'Grand Marshal. Good. It will mean more when I finish this.',
+        wry('Keep the title. I only want the ship.')),
+      ...ranked('swornYou', 'I do not care what they call you. I came for you.'),
       ...own(wry('{me}. Hold still. It hurts less.'), wry("{me} here. I build things and I break things. It's not a building day."), wry('The yards send their regards. All at once.')),
       wry(needs('own abroad', "You're a long way from home. That's all right. So am I.")),
       wry(needs('score youShot youShotAt', "{place}. They sent me the bill for that ship. It's yours.")),
@@ -96,7 +148,12 @@ export const RIVAL_LINES = Object.freeze({
       needs('owed owedAt', 'You spared me at {place}. My guns stay cold a while.'),
       needs('owed', 'I pay what I owe. You get a head start.'),
     ],
-    rookie: own('This is {me}. Prepare yourself. Please.'),
+    rookie: [
+      ...own('This is {me}. Prepare yourself. Please.'),
+      ...ranked('own isRookie',
+        'Grand Marshal? Nobody told me it would be a Grand Marshal.',
+        'Oh. A Grand Marshal. I will do my best.'),
+    ],
     choir: own(wry("You're rushing the beat. Listen.")),
     charts: own(wry("I've plotted where you fall. It isn't far.")),
     cards: own(wry("I'll raise you one hull.")),
@@ -331,6 +388,11 @@ export const RIVAL_LINES = Object.freeze({
     facts: { swornYou: ['Then it is settled. You beat me fairly.'] } },
 });
 
+/** Hails of a run that speak of your rank, at most; and one a sector (onair.js). */
+export const RANK_HAILS = 2;
+/** The words of every line that speaks of your rank, to know one as it is said. */
+export const RANK_LINES = new Set(Object.values(RIVAL_LINES.hail).filter(Array.isArray).flat().filter((l) => l.needs?.includes('ranked')).map((l) => l.text));
+
 /** Seconds a hail's card holds the centre (ui/messages.js); the first answer to it waits for it to leave (onair.js). */
 export const HAIL_TIME = 3.5;
 
@@ -339,7 +401,7 @@ export const RIVAL_FACTS = Object.freeze([
   'own', 'isRookie', 'score', 'youShot', 'youShotOnce', 'youShotMany', 'youShotAt', 'youShotAgo', 'bySlugs', 'byBeam', 'byBlast',
   'theyShot', 'theyShotAt', 'theyShotAgo', 'oneEach', 'mateGotThem', 'mateGotThemAt', 'mateGotThemAway', 'gotMate', 'abroad',
   'killedMate', 'killedFriend', 'alone', 'turned', 'turnedMany', 'outMany', 'shot', 'burned', 'thirdFall', 'friendOwed',
-  'owed', 'owedAt', 'downed', 'away', 'hurt', 'staying', 'swornYou', 'swornMate', 'settled', 'nemesis', 'nemesisOnce', 'nemesisTwice', 'oldFriend', 'leads', 'leadsAlone',
+  'ranked', 'owed', 'owedAt', 'downed', 'away', 'hurt', 'staying', 'swornYou', 'swornMate', 'settled', 'nemesis', 'nemesisOnce', 'nemesisTwice', 'oldFriend', 'leads', 'leadsAlone',
 ]);
 
 /** A turn of the speaker's (the rival or the ace) or your pilot's, `after` seconds after the one before. */

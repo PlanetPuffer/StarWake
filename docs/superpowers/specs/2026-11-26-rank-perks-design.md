@@ -38,7 +38,7 @@ bosses, objectives and battles). **Rank** is the titled step those points have r
 | 7 | Brigadier | An extra route choice whenever you are in your own territory. |
 | 8 | General | Your capital launches an extra squad in squadron sectors and fleet battles. |
 | 9 | Marshal | A fourth squadron slot, and your side's bombers in a fleet battle are tougher (they survive longer on a bombing run). |
-| 10 | Grand Marshal | Your squadron mates arrive as veterans, each of your side's other squads is led by an elite, and your title and callsign show to rivals who have fought you. |
+| 10 | Grand Marshal | Your squadron mates arrive as veterans, each of your side's other squads is led by an elite, and rivals speak of your rank when they meet you (reworded by the story design, 2026-12-23). |
 
 ### Your fleet (the owner's: "there's other squads. Can we integrate upgrading those in the rank perks as well?")
 

@@ -15,7 +15,7 @@ export const SYSTEMS = Object.freeze({
   squadron: { built: true, name: 'the squadron' },          // the war: your squadron and its named pilots (war PR 3)
   fighters: { built: true, name: 'capital fighters' },      // your capital launching squads in fleet battles (see battle.js) and squadron sectors (see yourcapital.js)
   bombers: { built: true, name: 'fleet battle bombers' },   // your side's bombers on a fleet battle's bombing runs (see battle.js)
-  rivals: { built: false, name: 'rival pilots' },           // the war: rivals who remember the pilots they fought
+  rivals: { built: true, name: 'rival pilots' },            // the war: rival pilots, whose hails speak of your rank (voices/onair.js)
 });
 
 /**
@@ -49,7 +49,7 @@ const PERKS = [
   [
     part('Your squadron mates arrive as veterans.', { mates: 'veteran' }, 'squadron'),
     part("Each of your side's other squads is led by an elite.", { squadLeader: 'elite' }, 'fighters'),
-    part('Your title and callsign show to rivals who have fought you.', { known: true }, 'rivals'),
+    part('Rivals speak of your rank when they meet you.', { known: true }, 'rivals'),
   ],
 ];
 
