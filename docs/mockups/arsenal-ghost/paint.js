@@ -74,7 +74,7 @@ void act(inout vec3 p, inout vec3 n) {
   if ((tag.y > 0.5 && tag.y < 1.5 && b.y > 0.5) || (tag.y > 1.5 && b.y < 0.5)) { p = vec3(0.0); return; }
   float open = smoothstep(0.0, 1.0, clamp(b.x * 1.9 - tag.w * 0.9, 0.0, 1.0));
   if (tag.z > 0.5 && tag.z < 1.5) { p = about(p - hinge, axis, open * 1.95) + hinge; n = about(n, axis, open * 1.95); }
-  else if (tag.z > 1.5 && tag.z < 2.5) { p += axis * 3.6 * open; if (tag.w < b.w) p = vec3(0.0); }
+  else if (tag.z > 1.5 && tag.z < 2.5) { p += axis * 6.5 * open; if (tag.w < b.w) p = vec3(0.0); }
   else if (tag.z > 2.5 && tag.z < 3.5) vHot = b.z * open;
   else if (tag.z > 3.5) p += axis * open;
 }`;
@@ -99,9 +99,10 @@ void main() {
   if (tear < 0.0) discard;
   float veil = 0.0, seam = 0.0;
   if (uVeil.y > 0.0) {
-    float ragged = floor(noise3(vAt * vec3(0.12, 0.12, 0.05)) * 6.0) * 4.0 + noise3(vAt * 0.4) * 5.0, d = uVeil.x - vAt.z - ragged;
-    veil = smoothstep(0.0, 1.5, d);
-    seam = exp(-abs(d) * 0.35);
+    vec3 cell = floor(vAt / vec3(5.0, 4.0, 7.0)); // it takes the hull a panel at a time
+    float ragged = hash3(cell + 3.0) * 26.0, d = uVeil.x - (cell.z + 0.5) * 7.0 - ragged;
+    veil = smoothstep(0.0, 4.0, d);
+    seam = exp(-abs(d - 1.0) * 0.3);
     for (int i = 0; i < ${BARE}; i++) if (uBare[i].w > 0.0) { float b = distance(vAt * vec3(1.0, 0.6, 1.0), uBare[i].xyz) - uBare[i].w - (ragged - 12.0) * 0.5; veil *= smoothstep(-2.0, 3.0, b); seam = max(seam, exp(-abs(b) * 0.3)); }
     veil *= uVeil.y; seam *= uVeil.y;
   }`;
@@ -129,7 +130,7 @@ function patch(shader) {
         bare = 1.0 - smoothstep(-5.0, -4.0, near);
         float cut = 1.0 - smoothstep(0.0, 2.2, tear);
         paint = mix(paint, vec3(0.02, 0.018, 0.017), 0.88 * burnt);
-        vec3 rib = abs(fract(vAt * vec3(0.12, 0.12, 0.09)) - 0.5);
+        vec3 rib = abs(fract(vAt * vec3(0.27, 0.27, 0.19)) - 0.5);
         float frame = smoothstep(0.38, 0.41, max(rib.y, rib.z));
         paint = mix(paint, mix(vec3(0.008), vec3(0.13, 0.12, 0.115), frame), bare);
         ember = max((1.0 - smoothstep(0.0, 1.1, abs(near + 4.4))) * smoothstep(0.42, 0.7, noise3(vAt * 0.4)), cut * smoothstep(0.3, 0.7, noise3(vAt * 0.35 + 3.0)));
@@ -154,21 +155,21 @@ function patch(shader) {
     .replace('#include <opaque_fragment>', `
       if (uVeil.y > 0.0) { // under the veil: only its edges, a little of the star sliding over it, and the closer you are the more of it
         float rim = pow(max(0.0, 1.0 - facing), 3.0), glint = smoothstep(0.72, 0.8, noise3(vAt * vec3(0.06, 0.06, 0.02) + vec3(0.0, 0.0, uTime * 0.5)));
-        vec3 shade = vec3(0.50, 0.58, 0.72) * (rim * (0.13 + 0.5 * uVeil.z) + 0.035 * glint + 0.03 * uVeil.z) + vec3(0.62, 0.66, 0.9) * 0.55 * seam * (1.0 - step(0.999, veil) * 0.0) * step(veil, 0.98);
+        vec3 shade = vec3(0.50, 0.58, 0.72) * (rim * (0.13 + 0.5 * uVeil.z) + 0.035 * glint + 0.03 * uVeil.z) + vec3(0.5, 0.56, 0.85) * 0.2 * seam;
         float thin = clamp(0.05 + 0.35 * rim + 0.25 * uVeil.z, 0.0, 0.6);
-        outgoingLight = mix(outgoingLight + vec3(0.62, 0.66, 0.9) * 0.5 * seam, shade / max(thin, 0.05), veil);
+        outgoingLight = mix(outgoingLight + vec3(0.5, 0.56, 0.85) * 0.22 * seam, shade / max(thin, 0.05), veil);
         diffuseColor.a = mix(1.0, thin, veil);
       }
       #include <opaque_fragment>`);
 }
 
 /** The material: `fill` the share of its own paint it gives off, `rim` the light along its edge. Its dials are `userData.u`. */
-export function warshipMaterial({ fill = 0.16, rim = 0x12161c, window = 1, veiled = false } = {}) {
-  const m = new THREE.MeshStandardMaterial({ map: panelMap(), vertexColors: true, side: THREE.DoubleSide, transparent: veiled });
+export function warshipMaterial({ fill = 0.16, rim = 0x12161c, window = 1 } = {}) {
+  const m = new THREE.MeshStandardMaterial({ map: panelMap(), vertexColors: true, side: THREE.DoubleSide });
   m.forceSinglePass = true;
   const four = (n) => ({ value: Array.from({ length: n }, () => new THREE.Vector4()) });
   m.userData.u = {
-    uFill: { value: fill }, uFire: { value: 1.1 }, uLamp: { value: 1.5 }, uWindow: { value: window }, uTime: { value: 0 }, uDead: { value: 0 },
+    uFill: { value: fill }, uFire: { value: 1.1 }, uLamp: { value: 1.0 }, uWindow: { value: window }, uTime: { value: 0 }, uDead: { value: 0 },
     uRim: { value: new THREE.Color(rim) }, uWound: four(WOUNDS), uKeep: { value: new THREE.Vector4(-1e3, 1e3, 0, 0) }, uBank: four(BANKS), uVeil: { value: new THREE.Vector4() }, uBare: four(BARE),
   };
   m.onBeforeCompile = patch;
@@ -178,7 +179,7 @@ export function warshipMaterial({ fill = 0.16, rim = 0x12161c, window = 1, veile
 
 /** The Ghost's depth alone, drawn before it, so a hull you see through shows its own outside and not its inside. */
 export function depthOnly(u) {
-  const m = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
+  const m = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, transparent: true });
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uBank: u.uBank, uKeep: u.uKeep });
     shader.vertexShader = shader.vertexShader.replace('void main() {', `${MOVE}
