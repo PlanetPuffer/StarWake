@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { hullPoint } from '../src/sim/boss.js';
 import { SHIPS } from '../src/sim/progress.js';
 import { createRun, routeCards, sectorOptions } from '../src/sim/run.js';
 import { createSim } from '../src/sim/world.js';
@@ -10,6 +9,7 @@ import { MIX_FROM } from '../src/sim/sectormix.js';
 import { docksOf } from '../src/sim/landing.js';
 import { HOME_SKIMMERS } from '../src/sim/hivehome.js';
 import { REPAIR_TIME } from '../src/sim/capitalraid.js';
+import { headIn } from './landingkit.js';
 import { controls, DT } from './simkit.js';
 
 const SEEDS = 400;
@@ -107,18 +107,6 @@ test('your brood can be called home to the maw, and comes out again as the same 
   assert.equal(sim.wing.filter((x) => x.brood).length, 2);
 });
 
-/** The player put `out` short of the maw's mouth, flying straight in at `speed`. */
-function headIn(sim, speed = 25, out = 60) {
-  const cap = sim.home.cap, maw = cap.plan.maw, way = new Vector3(...maw.open);
-  const f = sim.player.flight, p = sim.playerParams;
-  const at = new Vector3(...maw.center).addScaledVector(way, maw.half[2] + out);
-  f.position.copy(hullPoint(cap, at, new Vector3()));
-  const inward = way.negate().applyQuaternion(cap.flight.quaternion);
-  f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), inward);
-  f.throttle = Math.min(1, Math.max(0, (speed - p.minSpeed) / (p.maxSpeed - p.minSpeed)));
-  f.velocity.copy(inward).multiplyScalar(speed).add(cap.flight.velocity);
-}
-
 test('you land in the maw as in a bay, unhurt, and launch out of it again', () => {
   const sim = homeSim();
   run(sim, 4);
@@ -135,7 +123,7 @@ test('you land in the maw as in a bay, unhurt, and launch out of it again', () =
   assert.equal(sim.player.dmg.hull, hull);
 });
 
-test("aboard the maw no navy ships are for sale", () => {
+test('aboard the maw no navy ships are for sale, and nothing at all with no brood flying', () => {
   const sim = homeSim();
   headIn(sim);
   assert.ok(run(sim, 20, () => sim.player.landing?.phase === 'aboard'), 'not aboard');

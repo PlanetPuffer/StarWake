@@ -1329,3 +1329,11 @@ its states.
 - [ ] Dock, Loadout, pick your ship's name at the top: does it read as pickable, and is picking a ship (and the Shop's
       Choose in Loadout) where you would look for it? On a narrow window the list is under the ship, as a slot's is.
 
+## Regrow, in the Hive-ark's maw
+
+`npm run shot -- ark-regrow --gpu --sheet` shows it staged. Seen as stills, not flown by hand or heard.
+
+- [ ] Lose a creature at home, land, press `7`: do you see it come out over you, and know it for the one you lost?
+- [ ] The price (470 at sector 8, before your discount): ever worth it, for a hatchling where an elder was?
+- [ ] `None fallen`, most of the times you land: useful to know the shop is there, or clutter?
+- [ ] Do creatures fall often enough beside the ark for this to matter at all?
