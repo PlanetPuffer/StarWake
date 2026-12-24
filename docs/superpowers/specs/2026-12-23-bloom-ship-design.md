@@ -248,6 +248,11 @@ hands and 37 of 72 at average ones):
 
 6° is what §5 asked for (40% or less at average hands, damage untouched), and a good pilot clears in the Wayfarer's time.
 
+Weak hands (12 flights each) get about half their damage from the stolen guns (47, 57 and 59%) and still win few sectors: 12 of
+36, the Wayfarer 8. **Bosses in sector 8** (8 flights each): a Dreadnought falls in 122 s at good hands (the Wayfarer 134) and
+191 s at average ones (229); **a Carrier in 273 s against 525** and 737 s against none in time, as the stolen guns clear its
+fighters while yours stays on it. The model does not see that. Before anything is torn off a boss (PR 2), look at the Carrier.
+
 Rulings:
 
 - **The flank pair stands on the wing roots, not under the flanks.** Hung under them, neither pair nor belly showed from the
@@ -268,4 +273,4 @@ Checked: every band with the usual guns and the best, no brood and any brood; pa
 same to the last bit as main (`simtrace`, 95 of 95). Three guns add 1.2 µs to a step. On the GPU, with three guns firing and
 the cord out, 5.5 ms a frame on High and 1.1 on Low (the Ironclad's scene 5.1 and 0.9).
 
-Not checked: flown by a person; weak hands with a brood; its sounds were measured, not listened to.
+Not checked: flown by a person; a brood beside it in the sim; its sounds were measured, not listened to.
