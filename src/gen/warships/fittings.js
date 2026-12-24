@@ -18,9 +18,10 @@ export const hash = (a, b = 0) => { const x = Math.sin(a * 12.9898 + b * 78.233)
 /**
  * The acts of a warship being drawn into `k`, its fittings called `names` in the order of their dials. `act(name, o, draw)`:
  * what `draw` puts down is a piece of fitting `name`, there `when` (WHEN), moving `how` (HOW): about `hinge` round the unit
- * vector `axis` by `turn` radians, or along `way`; `delay` (0 to 1) how late in its fitting's opening it goes, and of a
- * rack's rounds, when it is spent. Places are the hull's own, not those of a `place` at work. A `lamp` in it burns as hot
- * as the fitting's dial says. `acts` holds them all, by the number each triangle carries (kit.js `tag`), from 1.
+ * vector `axis` by `turn` radians, or along `way`; `delay` (0 to 1) how late in its fitting's opening it goes, or in its
+ * heating its lamps light, and of a rack's rounds, when it is spent. Places are the hull's own, not those of a `place` at
+ * work. A `lamp` in it burns as hot as the fitting's dial says; one in no act is always lit. `acts` holds them all, by the
+ * number each triangle carries (kit.js `tag`), from 1.
  */
 export function createRig(k, names) {
   const acts = [null];

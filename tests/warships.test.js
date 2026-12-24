@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { ARSENAL } from '../src/gen/warships/arsenal.js';
-import { DIALS, SITES, createWarship, shapeOf } from '../src/render/warship.js';
+import { DIALS, SITES, bakeNear, createWarship, shapeOf } from '../src/render/warship.js';
 import { WHEN } from '../src/gen/warships/fittings.js';
-import { PARTS } from '../src/gen/shipkit/kit.js';
+import { PARTS, createKit } from '../src/gen/shipkit/kit.js';
 
 globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) };
 
@@ -43,12 +43,48 @@ test('each fitting is drawn where its plan has it, and what can be lost leaves s
   }
 });
 
-test('its right and left are alike', () => {
-  const mirrored = (at) => ARSENAL.fittings.some((f) => Math.hypot(f.at[0] + at[0], f.at[1] - at[1], f.at[2] - at[2]) < 0.1);
-  for (const f of ARSENAL.fittings) assert.ok(mirrored(f.at), f.name);
+test('its right and left are alike: every place, the way it faces and how it burns', () => {
+  const near = (a, b, m) => Math.hypot(m * a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 0.1, all = [...ARSENAL.fittings, ...ARSENAL.scars];
+  const mirrored = (f) => all.some((g) => (!f.at || (near(f.at, g.at ?? [1e3, 0, 0], -1) && near(f.normal, g.normal, -1))) && !f.wound === !g.wound
+    && (!f.wound || (near(f.wound.at, g.wound.at, -1) && near(f.wound.out, g.wound.out, -1) && f.wound.r === g.wound.r && f.wound.long === g.wound.long && f.wound.smoke === g.wound.smoke)));
+  for (const f of all) assert.ok(mirrored(f), f.name);
 });
 
-test('no face of it is in reach of more wounds than it has room to name', () => assert.equal(shapeOf(ARSENAL).crowded, 0));
+/** How many points spread over the triangles of `geometry`, with `wounds` burning (null: not), show less of the nearest than they should: each triangle shows only the first four it names. */
+function unburnt(geometry, wounds, unit) {
+  const { position, near, near2 } = geometry.attributes, [a, b, c, p] = Array.from({ length: 4 }, () => new THREE.Vector3());
+  const past = (w) => p.distanceTo(w.at) - w.r, spots = wounds.map((w) => w && { at: new THREE.Vector3(...w.at), r: w.r });
+  let wrong = 0;
+  for (let v = 0; v < position.count; v += 3) {
+    [a, b, c].forEach((q, i) => q.fromBufferAttribute(position, v + i).multiplyScalar(unit));
+    const shown = [near, near2].flatMap((a) => [0, 1, 2, 3].map((k) => a.array[4 * v + k])).map((i) => spots[i]).filter(Boolean).slice(0, 4);
+    for (const [x, y] of [[0.02, 0.02], [0.96, 0.02], [0.02, 0.96], [0.34, 0.33], [0.5, 0.48], [0.02, 0.5], [0.5, 0.02]]) {
+      p.copy(a).multiplyScalar(1 - x - y).addScaledVector(b, x).addScaledVector(c, y);
+      const nearest = Math.min(...spots.filter(Boolean).map(past));
+      if (nearest < 12 && Math.min(1e3, ...shown.map(past)) > nearest + 2) wrong++;
+    }
+  }
+  return wrong;
+}
+
+test('every point of it burns with the wound nearest it, all of them open or some', () => {
+  const wounds = [...ARSENAL.fittings, ...ARSENAL.scars].map((f) => f.wound);
+  for (const open of [() => true, (i) => i % 2, (i) => i % 3, (i) => i > 6]) assert.equal(unburnt(geometry, wounds.map((w, i) => (open(i) ? w : null)), ARSENAL.unit), 0);
+});
+
+test('so does one long deck with more wounds along it than a triangle can show', () => {
+  const k = createKit();
+  k.sheet([[-5, -13], [5, -13], [5, 13], [-5, 13]], 0, 0.6);
+  const deck = k.finish(), before = deck.attributes.position.count, wounds = Array.from({ length: 14 }, (_, i) => ({ at: [i % 2 ? 40 : -40, 4, -117 + 18 * i], r: 14 }));
+  bakeNear(deck, wounds, 10);
+  assert.equal(unburnt(deck, wounds, 10), 0);
+  for (const n of [2, 3]) assert.equal(unburnt(deck, wounds.map((w, i) => (i % n ? w : null)), 10), 0, 'nor with only some of them open');
+  assert.ok(deck.attributes.position.count > before, 'it was cut up for it');
+  for (const a of Object.values(deck.attributes)) assert.equal(a.count, deck.attributes.position.count);
+  const area = (g) => { let sum = 0; const t = new THREE.Triangle(); for (let v = 0; v < g.attributes.position.count; v += 3) { t.setFromAttributeAndIndices(g.attributes.position, v, v + 1, v + 2); sum += t.getArea(); } return sum; };
+  const plain = createKit(); plain.sheet([[-5, -13], [5, -13], [5, 13], [-5, 13]], 0, 0.6);
+  assert.ok(Math.abs(area(deck) - area(plain.finish())) < 0.01, 'and is the same deck');
+});
 
 test('there is room in the shader for all it is fitted with', () => {
   assert.ok(ARSENAL.fittings.length <= DIALS && ARSENAL.fittings.length + ARSENAL.scars.length <= SITES);

@@ -9,15 +9,18 @@ import { SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { createMoves, restState } from '../gen/shipkit/motion.js';
 import { HOW, WHEN, createRig } from '../gen/warships/fittings.js';
 import { flameMesh, flamesOf } from './kitflames.js';
+import { WEAR_GLSL } from './glsl.js';
 import { MOVES } from './kitmoves.js';
 import { panelMap } from './kitship.js';
 
-export const DIALS = 28; // the most fittings a warship has: the Dreadnought's guns, slabs, racks and cheeks are 27
-export const SITES = 34; // the most places it can burn: those, and its hull's own scars
+export const DIALS = 32; // the most fittings a warship has: the Dreadnought's guns, slabs, racks, cheeks and core are 28
+export const SITES = 40; // the most places it can burn: those, and its hull's own scars
 const NEAR = 8;          // the most of them that may lie in reach of a triangle
 const HEARD = 4;         // and of those that burn, how many it shows: the nearest
+const FACE = 6;          // a triangle is cut up till each point of it shows the wound nearest it, but none shorter than this (units)
 const SPREAD = 20;       // a wound's soot reaches this far past it (units)
-const SWIFT = 1.9;       // a fitting's pieces each take 1 / SWIFT of its opening, those with a delay later
+const DEEP = 14;         // this far inside a wound none of the plate is left, however ragged its edge
+const SWIFT = 1.9;       // a fitting's pieces each take 1 / SWIFT of its opening, and its lamps of its heating, those with a delay later
 const FIRE = 2;          // its fire is drawn this much bigger than a fallen gunboat's (wreckfire.js)
 const RIM = 0x12161c;    // the light along its edge
 
@@ -32,17 +35,17 @@ attribute vec4 near, near2; // the places it could burn at, nearest first, -1 fo
 uniform vec4 uDial[${DIALS}]; // a fitting: open 0 to 1, how hot its lamps, the share of its rounds spent, 1 once it is gone
 uniform vec4 uWound[${SITES}]; uniform float uUnit;
 uniform vec3 uPaint[${SLOTS.length}]; uniform vec4 uFinish[${SLOTS.length}]; uniform float uGlow[${SLOTS.length}];
-varying vec3 vPaint, vEdge, vAt; varying vec4 vFinish, vNear; varying float vLit, vGlow, vHeat;
+varying vec3 vPaint, vEdge, vAt; varying vec4 vFinish, vWound[${HEARD}]; varying float vLit, vGlow, vHeat; // vWound: the same at its triangle's three corners
 void main() {
   int k = int(slot + 0.5);
-  vPaint = uPaint[k]; vFinish = uFinish[k]; vGlow = uGlow[k]; vEdge = edge * uUnit; vLit = lit; vAt = position * uUnit; vHeat = 0.0;
-  vNear = vec4(-1.0);
-  for (int i = 0, n = 0; i < ${NEAR} && n < ${HEARD}; i++) { int s = int(i < 4 ? near[i] : near2[i - 4]); if (s >= 0 && uWound[s].w > 0.0) vNear[n++] = float(s); }
+  vPaint = uPaint[k]; vFinish = uFinish[k]; vGlow = uGlow[k]; vEdge = edge * uUnit; vLit = lit; vAt = position * uUnit; vHeat = 1.0;
+  for (int i = 0; i < ${HEARD}; i++) vWound[i] = vec4(0.0);
+  for (int i = 0, n = 0; i < ${NEAR} && n < ${HEARD}; i++) { int s = int(i < 4 ? near[i] : near2[i - 4]); if (s >= 0 && uWound[s].w > 0.0) vWound[n++] = uWound[s]; }
   vec3 movedAt = position, movedNormal = normal;
   if (act.x > -0.5) {
     vec4 dial = uDial[int(act.x + 0.5)];
     float late = act.w * 0.01, open = smoothstep(0.0, 1.0, dial.x * ${SWIFT} - late * ${(SWIFT - 1).toFixed(1)});
-    vHeat = dial.y;
+    vHeat = clamp(dial.y * ${SWIFT} - late * ${(SWIFT - 1).toFixed(1)}, 0.0, 1.0);
     if (act.z > ${HOW.turn}.5) movedAt += way.xyz * open;
     else if (act.z > 0.5) {
       float a = way.w * open, c = cos(a), s = sin(a);
@@ -55,12 +58,9 @@ void main() {
   }
   if (part > -0.5) carry(movedAt, movedNormal);`;
 const FRAGMENT = `
-uniform float uFill, uFire, uWindow, uLamp, uTime; uniform vec3 uRim; uniform vec4 uWound[${SITES}];
-varying vec3 vPaint, vEdge, vAt; varying vec4 vFinish, vNear; varying float vLit, vGlow, vHeat;
-float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float noise3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
-    mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+uniform float uFill, uFire, uWindow, uLamp, uTime; uniform vec3 uRim;
+varying vec3 vPaint, vEdge, vAt; varying vec4 vFinish, vWound[${HEARD}]; varying float vLit, vGlow, vHeat;
+${WEAR_GLSL}
 void main() {`;
 
 function patch(shader) {
@@ -70,18 +70,22 @@ function patch(shader) {
     .replace('#include <begin_vertex>', 'vec3 transformed = movedAt;');
   shader.fragmentShader = shader.fragmentShader.replace('void main() {', FRAGMENT)
     .replace('#include <map_fragment>', `
+      float worn = 0.0, burnt = 0.0, bare = 0.0, ember = 0.0, reach = 1e3; // how far past the nearest of its wounds it is
+      for (int i = 0; i < ${HEARD} && vWound[i].w > 0.5; i++) reach = min(reach, distance(vAt, vWound[i].xyz) - vWound[i].w);
       vec3 paint = vPaint * mix(vec3(1.0), texture2D(map, vMapUv).rgb, vFinish.z);
-      paint *= 1.0 - 0.14 * smoothstep(0.35, 0.8, noise3(vAt * vec3(0.05, 0.05, 0.012))) * vFinish.w; // long streaks of wear, run aft
-      float worn = min(vEdge.x, min(vEdge.y, vEdge.z)), rub = noise3(vAt * 0.5) * 0.6 + noise3(vAt * 1.7) * 0.4;
-      worn = vFinish.w * (1.0 - smoothstep(0.03, 0.08 + 0.34 * smoothstep(0.45, 0.78, rub), worn));
-      float pale = dot(vPaint, vec3(0.3, 0.6, 0.1));
-      paint = mix(paint, mix(vPaint * 1.6 + 0.05, vPaint * 0.5 + 0.02, smoothstep(0.35, 0.6, pale)), worn * 0.75);
+      if (reach > -${DEEP}.0) { // where any plate is left; a noise costs, so none is worked out where nothing would show it
+        paint *= 1.0 - 0.14 * smoothstep(0.35, 0.8, noise3(vAt * vec3(0.05, 0.05, 0.012))) * vFinish.w; // long streaks of wear, run aft
+        float side = min(vEdge.x, min(vEdge.y, vEdge.z));
+        if (side < 0.42) { // rubbed along its edges
+          float rub = noise3(vAt * 0.5) * 0.6 + noise3(vAt * 1.7) * 0.4;
+          worn = vFinish.w * (1.0 - smoothstep(0.03, 0.08 + 0.34 * smoothstep(0.45, 0.78, rub), side));
+          paint = mix(paint, mix(vPaint * 1.6 + 0.05, vPaint * 0.5 + 0.02, smoothstep(0.35, 0.6, dot(vPaint, vec3(0.3, 0.6, 0.1)))), worn * 0.75);
+        }
+        if (reach < ${SPREAD}.0) reach += noise3(vAt * 0.16) * 9.6 - 4.8; // a ragged edge, and finer where that could show
+        if (reach < 15.2 && reach > -8.7) reach += noise3(vAt * 0.55) * 6.4 - 3.2;
+      }
       // Its wounds: soot spreads from where it was hurt, then the plate is gone and the frame shows, embers at the edge.
-      float burnt = 0.0, bare = 0.0, ember = 0.0, reach = 1e3;
-      for (int i = 0; i < ${HEARD} && vNear[i] > -0.5; i++) { vec4 w = uWound[int(vNear[i] + 0.5)]; reach = min(reach, distance(vAt, w.xyz) - w.w); }
-      if (reach < ${SPREAD}.0) {
-        float rough = noise3(vAt * 0.16) * 0.6 + noise3(vAt * 0.55) * 0.4;
-        reach += (rough - 0.5) * 16.0;
+      if (reach < 12.0) {
         burnt = 1.0 - smoothstep(-2.0, 12.0, reach);
         bare = 1.0 - smoothstep(-5.0, -4.0, reach);
         paint = mix(paint, vec3(0.02, 0.018, 0.017), 0.88 * burnt);
@@ -89,7 +93,7 @@ function patch(shader) {
         float frame = smoothstep(0.38, 0.41, max(rib.y, rib.z)), edge = 1.0 - smoothstep(0.0, 1.1, abs(reach + 4.4));
         paint = mix(paint, mix(vec3(0.008), vec3(0.13, 0.12, 0.115), frame), bare);
         if (edge > 0.0) ember = edge * smoothstep(0.42, 0.7, noise3(vAt * 0.4));
-        if (bare > 0.0) ember += 0.16 * bare * (1.0 - frame) * smoothstep(0.55, 0.8, noise3(vAt * 0.12 + vec3(0.0, 0.0, uTime * 0.3)));
+        if (bare * (1.0 - frame) > 0.0) ember += 0.16 * bare * (1.0 - frame) * smoothstep(0.55, 0.8, noise3(vAt * 0.12 + vec3(0.0, 0.0, uTime * 0.3)));
       }
       diffuseColor.rgb = vGlow > 0.5 ? vec3(0.0) : paint;`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vFinish.x, 0.95, burnt);')
@@ -130,73 +134,111 @@ function bakeActs(geometry, acts) {
   geometry.setAttribute('hinge', new THREE.BufferAttribute(hinge, 3));
 }
 
-/** Which of `sites` (wounds, or null) can reach each triangle of `geometry`, the nearest NEAR of them; returns how many triangles more could reach than that. */
-function bakeNear(geometry, sites, unit) {
-  const { position } = geometry.attributes, near = [0, 1].map(() => new Int8Array(4 * position.count).fill(-1)), t = new THREE.Triangle(), mid = new THREE.Vector3(), foot = new THREE.Vector3();
-  const spots = sites.map((w) => w && { at: new THREE.Vector3(...w.at).divideScalar(unit), reach: (w.r + SPREAD) / unit });
-  let crowded = 0;
-  for (let v = 0; v < position.count; v += 3) {
-    t.setFromAttributeAndIndices(position, v, v + 1, v + 2);
+/**
+ * Which of `sites` (wounds, or null) can reach each triangle of `geometry`, the nearest NEAR of them, as attributes of it.
+ * It shows the first HEARD of them that burn: a triangle so long that a point of it could be left without the wound nearest
+ * it, whichever of them burn, is cut in two, and again.
+ */
+export function bakeNear(geometry, sites, unit) {
+  const spots = sites.map((w) => w && { at: new THREE.Vector3(...w.at).divideScalar(unit), r: w.r / unit }), reach = SPREAD / unit, shortest = FACE / unit;
+  const from = Object.entries(geometry.attributes), whole = geometry.attributes.position, t = new THREE.Triangle(), mid = new THREE.Vector3(), foot = new THREE.Vector3();
+  /** The places that can reach triangle `t`, nearest first. */
+  const inReach = () => {
     t.getMidpoint(mid);
     const wide = Math.max(mid.distanceTo(t.a), mid.distanceTo(t.b), mid.distanceTo(t.c)), found = [];
     spots.forEach((s, i) => {
-      if (!s || s.at.distanceTo(mid) > s.reach + wide) return;
-      const past = t.closestPointToPoint(s.at, foot).distanceTo(s.at) - s.reach;
-      if (past < 0) found.push([past, i]);
+      if (!s || s.at.distanceTo(mid) > s.r + reach + wide) return;
+      const past = t.closestPointToPoint(s.at, foot).distanceTo(s.at) - s.r;
+      if (past < reach) found.push([past, i]);
     });
-    if (found.length > NEAR) crowded++;
-    found.sort((a, b) => a[0] - b[0]).slice(0, NEAR).forEach(([, i], j) => { for (let c = 0; c < 3; c++) near[j >> 2][4 * (v + c) + (j & 3)] = i; });
+    return found.sort((a, b) => a[0] - b[0]).map(([, i]) => i);
+  };
+  /** Whether point `p` of a triangle in reach of `names` could go without the wound nearest it: too many named before it, all farther from `p`. */
+  const missed = (p, names) => {
+    const past = names.map((i) => spots[i].at.distanceTo(p) - spots[i].r);
+    return past.some((d, w) => d < reach && (w >= NEAR || (w >= HEARD && past.filter((e, u) => u < w && e > d + 1 / unit).length >= HEARD)));
+  };
+  const sides = () => [t.a.distanceTo(t.b), t.b.distanceTo(t.c), t.c.distanceTo(t.a)];
+  const tooLong = (names) => names.length > HEARD && Math.max(...sides()) > shortest && [t.a, t.b, t.c, t.getMidpoint(mid)].some((p) => missed(p, names));
+
+  const all = []; // each triangle: its `names`, and the first of its corners in the shape as it came (`first`), or its `corners` where it was cut
+  /** The triangle of `corners` (each its numbers by attribute), cut up as it needs. */
+  const cut = (corners) => {
+    [t.a, t.b, t.c].forEach((p, i) => p.fromArray(corners[i].position));
+    const names = inReach();
+    if (!tooLong(names)) { all.push({ corners, names }); return; }
+    const long = sides(), i = long.indexOf(Math.max(...long)), [a, b, c] = [0, 1, 2].map((k) => corners[(i + k) % 3]);
+    const half = Object.fromEntries(from.map(([name]) => [name, a[name].map((v, k) => (v + b[name][k]) / 2)]));
+    cut([a, half, c]);
+    cut([half, b, c]);
+  };
+  for (let v = 0; v < whole.count; v += 3) {
+    t.setFromAttributeAndIndices(whole, v, v + 1, v + 2);
+    const names = inReach();
+    if (!tooLong(names)) all.push({ first: v, names });
+    else cut([v, v + 1, v + 2].map((k) => Object.fromEntries(from.map(([name, { array, itemSize }]) => [name, Array.from(array.subarray(k * itemSize, (k + 1) * itemSize))]))));
   }
-  near.forEach((a, i) => geometry.setAttribute(i ? 'near2' : 'near', new THREE.BufferAttribute(a, 4)));
-  return crowded;
+  for (const [name, { array, itemSize }] of from) {
+    const out = new array.constructor(all.length * 3 * itemSize);
+    all.forEach(({ first, corners }, i) => {
+      if (corners) corners.forEach((c, j) => out.set(c[name], (3 * i + j) * itemSize));
+      else out.set(array.subarray(first * itemSize, (first + 3) * itemSize), 3 * i * itemSize);
+    });
+    geometry.setAttribute(name, new THREE.BufferAttribute(out, itemSize));
+  }
+  for (const [name, first] of [['near', 0], ['near2', 4]]) {
+    const out = new Int8Array(all.length * 12);
+    all.forEach(({ names }, i) => { for (let k = 0; k < 12; k++) out[12 * i + k] = names[first + (k % 4)] ?? -1; });
+    geometry.setAttribute(name, new THREE.BufferAttribute(out, 4));
+  }
 }
 
 /** The sphere that holds `geometry` however its fittings are open and its moving `parts` turned. */
 function boundsOf(geometry, parts) {
-  const { position, act, way, hinge, part } = geometry.attributes, p = new THREE.Vector3(), q = new THREE.Vector3(), h = new THREE.Vector3();
+  const { position, act, way, hinge, part } = geometry.attributes, p = new THREE.Vector3(), q = new THREE.Vector3();
   const center = new THREE.Box3().setFromBufferAttribute(position).getCenter(new THREE.Vector3()), hinges = parts.map((o) => new THREE.Vector3(...o.at));
   const slid = parts.map((o) => { // how far a part runs along itself, at most
     const everything = new Proxy({}, { get: () => ({ yaw: 0, pitch: 0, kick: 1 }) });
     return Math.hypot(...(o.pose({ ...restState(), fittings: everything }).slide ?? [0]));
   });
+  /** How far from `to` corner `v` can be, however far open its fitting is. */
+  const reach = (v, to) => {
+    p.fromBufferAttribute(position, v);
+    const here = p.distanceTo(to), how = act.getZ(v);
+    if (how === HOW.still) return here;
+    if (how !== HOW.turn) return Math.max(here, p.add(q.fromBufferAttribute(way, v)).distanceTo(to));
+    q.fromBufferAttribute(hinge, v);
+    return Math.max(here, q.distanceTo(to) + p.distanceTo(q));
+  };
   let radius = 0;
   for (let v = 0; v < position.count; v++) {
-    p.fromBufferAttribute(position, v);
-    const k = part.getX(v), how = act.getZ(v);
-    if (k >= 0) { // it may turn any way about its hinge, and that about what it rides on
-      let far = p.distanceTo(hinges[k]) + slid[k], on = k;
-      for (; parts[on].on >= 0; on = parts[on].on) far += hinges[on].distanceTo(hinges[parts[on].on]) + slid[parts[on].on];
-      radius = Math.max(radius, hinges[on].distanceTo(center) + far);
-      continue;
-    }
-    radius = Math.max(radius, p.distanceTo(center));
-    if (how === HOW.turn) { h.fromBufferAttribute(hinge, v); radius = Math.max(radius, h.distanceTo(center) + p.distanceTo(h)); }
-    else if (how > HOW.turn) radius = Math.max(radius, p.add(q.fromBufferAttribute(way, v)).distanceTo(center));
+    let on = part.getX(v);
+    if (on < 0) { radius = Math.max(radius, reach(v, center)); continue; }
+    let far = reach(v, hinges[on]) + slid[on]; // it may turn any way about its hinge, and that about what it rides on
+    for (; parts[on].on >= 0; on = parts[on].on) far += hinges[on].distanceTo(hinges[parts[on].on]) + slid[parts[on].on];
+    radius = Math.max(radius, hinges[on].distanceTo(center) + far);
   }
   return new THREE.Sphere(center, radius);
 }
 
 const shapes = new Map(); // by design, kept: ships alike share one
-/**
- * The shape of warship `design` (gen/warships): its `geometry`, its `flames`, what moves (`parts`), what its pieces do
- * (`acts`), and how many of its triangles are `crowded` (more wounds could reach them than it has room to name: none should be).
- */
+/** The shape of warship `design` (gen/warships): its `geometry`, its `flames`, what moves (`parts`) and what its pieces do (`acts`). */
 export function shapeOf(design) {
-  if (!shapes.has(design.id)) {
+  if (!shapes.has(design)) {
     const k = createKit(), rig = createRig(k, design.fittings.map((f) => f.name));
     if (design.fittings.length > DIALS || design.fittings.length + design.scars.length > SITES) throw new Error(`the ${design.name} is fitted with too much`);
     design.draw(k, rig);
     const geometry = k.finish();
     bakeActs(geometry, rig.acts);
-    const crowded = bakeNear(geometry, [...design.fittings, ...design.scars].map((f) => f.wound), design.unit);
+    bakeNear(geometry, [...design.fittings, ...design.scars].map((f) => f.wound), design.unit);
     geometry.boundingSphere = boundsOf(geometry, k.parts);
-    shapes.set(design.id, { geometry, flames: flamesOf(k.engines), parts: k.parts, acts: rig.acts, crowded });
+    shapes.set(design, { geometry, flames: flamesOf(k.engines), parts: k.parts, acts: rig.acts });
   }
-  return shapes.get(design.id);
+  return shapes.get(design);
 }
 
 const color = (hex) => new THREE.Color(hex);
-const TONGUES = [[0, 0, 1], [0.3, -0.3, 0.7], [-0.35, 0.25, 0.5]]; // a wound's flames: each its place along the ship and across it, as a share of the wound, and how long
+const TONGUES = [[0, 0, 1], [0.3, -0.3, 0.7], [-0.35, 0.25, 0.5]]; // a wound's flames: each its place along the plate and across it, as a share of the wound, and how long
 
 /**
  * A warship of `design` as an `object` to place in the world, `paints` over its own (its holder's stripe and engines).
@@ -231,7 +273,7 @@ export function createWarship(design, { paints = {} } = {}) {
   const fires = [], stand = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3(FIRE, FIRE, FIRE) }, wind = new THREE.Vector3();
   /** The fire of `wound`, standing up from now. */
   function burn({ at, out, r, long, smoke }, seed) {
-    const foot = new THREE.Vector3(...at).divideScalar(FIRE), way = new THREE.Vector3(...out), along = new THREE.Vector3(0, 0, 1), across = new THREE.Vector3().crossVectors(way, along);
+    const foot = new THREE.Vector3(...at).divideScalar(FIRE), way = new THREE.Vector3(...out), across = new THREE.Vector3(...(Math.abs(out[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1])).cross(way).normalize(), along = new THREE.Vector3().crossVectors(way, across);
     fires.push({
       mesh: stand, wind, age: 0,
       tongues: TONGUES.map(([a, b, share], i) => ({ at: foot.clone().addScaledVector(along, (a * r) / FIRE).addScaledVector(across, (b * r) / FIRE), out: way, long: (share * long) / FIRE, seed: (seed + i * 0.37) % 1 })),

@@ -90,7 +90,8 @@ try {
         const { hull, flame } = w.put('arsenal'), own = hull.material;
         w.hold([900, 900, 900], [0, 2000, 0], 3);
         flame.visible = false;
-        hull.material = new w.THREE.MeshBasicMaterial({ color: 0x00a000, toneMapped: false, fog: false }); // cut out by drawing it green
+        hull.material = new w.THREE.MeshBasicMaterial({ color: 0x00a000, toneMapped: false, fog: false }); // cut out by drawing it green, without the wrecks it does not show
+        hull.material.onBeforeCompile = (s) => { s.vertexShader = `attribute vec4 act;\n${s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = act.y > 1.5 ? vec3(0.0) : position;')}`; };
         const cut = await read(w.snap(from));
         hull.material = own;
         const full = await read(w.snap(from)), found = [], linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);

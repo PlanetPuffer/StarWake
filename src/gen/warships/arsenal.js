@@ -51,8 +51,6 @@ const SCARS = Object.entries({ bow: [[1.5, 1.25, -12.5], [0.75, 0.65, 0], 13, 13
   .flatMap(([name, [at, out, r, long, smoke]]) => SIDES.map((s) => ({ name: s > 0 ? name : `${name}-left`, wound: burns([s * at[0], at[1], at[2]], [s * out[0], out[1], 0], r, long, smoke) })));
 
 function draw(k, rig) {
-  // Cut across where one frame ends and the next begins: a face hears only of the wounds near it (render/warship.js).
-  const bays = [-6.3, -3.6, -1.1, 1.3, 3.8];
   // The bow: a blunt ram under a long brow, the deck coming down to it in one line.
   const bow = k.hull([shape(-17.0, 0.14, 0.16, 0.34, -0.62), shape(-16.1, 0.27, 0.32, 0.52, -0.5), shape(-12.4, 0.7, 0.76, 0.84, -0.1), shape(-8.7, 1, 1, 1)], { section: GABLE, cuts: [-9.3, -9.0], paint: (z, s) => (z > -9.3 && z < -9.0 ? 'accent' : z < -16.1 ? 'dark' : Math.abs(s) > 4 ? 'patch' : 'body') });
   armour(k, bow, [-15.9, -9.4], 3, [1.12, 1.88], { rise: 0.15, slant: 0.35, gap: 0.16 });
@@ -61,13 +59,13 @@ function draw(k, rig) {
   CHEEKS.forEach((f, i) => rocketBox(k, rig, `rockets-${i + 1}`, f, { salt: i }));
 
   // Amidships: a narrower core, and round it the frames, the rail under the deck and the belt that the doors stand between.
-  k.hull([shape(-8.8, 1, 0.96, 1), shape(6.6, 1, 0.96, 1)], { section: CORE, cuts: bays, paint: (z, s) => (Math.abs(s) > 1 && Math.abs(s) < 2 ? 'soot' : 'dark') });
-  k.box([2.7, 0.5, 15.4], [0, T - 0.2, -1.1], { both: false, cuts: bays });
-  const belt = k.hull([[-8.8, 0.62, 0.36, 0.56, 3.1, -1.12], [6.6, 0.62, 0.36, 0.56, 3.1, -1.12]], { section: 'belt', both: true, cuts: bays, paint: (z, s) => (Math.abs(s) > 3 ? 'patch' : 'body') });
+  k.hull([shape(-8.8, 1, 0.96, 1), shape(6.6, 1, 0.96, 1)], { section: CORE, paint: (z, s) => (Math.abs(s) > 1 && Math.abs(s) < 2 ? 'soot' : 'dark') });
+  k.box([2.7, 0.5, 15.4], [0, T - 0.2, -1.1], { both: false });
+  const belt = k.hull([[-8.8, 0.62, 0.36, 0.56, 3.1, -1.12], [6.6, 0.62, 0.36, 0.56, 3.1, -1.12]], { section: 'belt', both: true, paint: (z, s) => (Math.abs(s) > 3 ? 'patch' : 'body') });
   for (let i = 0; i < 9; i++) k.plate(belt, [-8.6 + i * 1.7, -7.05 + i * 1.7], [1.3, 3.3], { rise: 0.07, both: true });
-  const keel = k.hull([[-8.8, 2.3, 0.5, 0.95, 0, -1.72], [6.6, 2.3, 0.5, 0.95, 0, -1.72]], { section: [[0, 1], [1, 1], [1, 0.1], [0.62, -1], [0, -1]], cuts: bays, paint: (z, s) => (Math.abs(s) > 3 ? 'patch' : 'body') });
+  const keel = k.hull([[-8.8, 2.3, 0.5, 0.95, 0, -1.72], [6.6, 2.3, 0.5, 0.95, 0, -1.72]], { section: [[0, 1], [1, 1], [1, 0.1], [0.62, -1], [0, -1]], paint: (z, s) => (Math.abs(s) > 3 ? 'patch' : 'body') });
   armour(k, keel, [-8.6, 6.4], 9, [2.1, 2.9], { rise: 0.08, gap: 0.12 });
-  k.hull([[-7.5, 0.3, 0.2, 0.4, 0, -2.6], [-6, 0.55, 0.2, 0.75, 0, -2.6], [5, 0.55, 0.2, 0.75, 0, -2.6], [6.4, 0.3, 0.2, 0.3, 0, -2.6]], { cuts: bays.slice(1), paint: 'dark' });
+  k.hull([[-7.5, 0.3, 0.2, 0.4, 0, -2.6], [-6, 0.55, 0.2, 0.75, 0, -2.6], [5, 0.55, 0.2, 0.75, 0, -2.6], [6.4, 0.3, 0.2, 0.3, 0, -2.6]], { paint: 'dark' });
   windows(k, belt, -7.6, 6, 2.5, { tall: 0.16, gap: 0.62, on: 0.2, salt: 3 });
   // The ribs between the doors stand proud of them.
   for (const z of [-8.55, -3.62, 1.32, 6.28]) {
@@ -78,7 +76,7 @@ function draw(k, rig) {
   FRAMES.forEach((f, i) => bank(k, rig, `frame-${i + 1}`, f, { ...FRAME, salt: i * 10 + 1 }));
   // The deck: two great hatches, a rail each side of them, and the crane that feeds them.
   HATCHES.forEach((f, i) => hatch(k, rig, `hatch-${i + 1}`, f, { ...HATCH, salt: i }));
-  k.box([0.09, 0.16, 14.6], [1.24, T + 0.1, -1.1], { paint: 'metal', cut: 0, cuts: bays });
+  k.box([0.09, 0.16, 14.6], [1.24, T + 0.1, -1.1], { paint: 'metal', cut: 0 });
   k.box([0.34, 1.0, 0.5], [1.24, T + 0.55, -2.0], { nose: [0.8, 0.94] });
   k.box([2.9, 0.34, 0.6], [0, T + 1.14, -2.0]);
   k.box([0.8, 0.42, 0.9], [0.45, T + 1.06, -2.0], { paint: 'dark', both: false });
