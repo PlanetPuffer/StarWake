@@ -287,11 +287,12 @@ does the lot. Bays, defences and engines left broken start your next fleet battl
 mend one part for free after a run that clears two sectors, but not one hit in that run. A battle lost breaks all four, and
 the ship does not come back in that run. The Bloom's Hive-ark heals itself.
 
-Its bays, engines and decks can also be improved, twice each and for good, from the same tab: 5,000 credits, then 10,000
-once you have won a war for that side. Bays: ships taken aboard are ready in 4 seconds, not 9; then a further order costs no
-more than the first, and a battle takes a fourth. Engines: it joins four attack sectors in five, not three; then every
-squadron sector but a duel or a planet's. Decks: pilots shot down where it flies always live, and miss one run at most; then repair and rearm aboard
-cost half. An improvement sleeps while its part is broken. Each navy's ship has its own.
+Each part can also be improved, twice and for good, from the same tab: 5,000 credits, then 10,000 once you have won a war
+for that side. Bays: ships taken aboard are ready in 4 seconds, not 9; then a further order costs no more than the first,
+and a battle takes a fourth. Defences: its guns and shields have a fifth more hit points; then what you repair in a battle
+comes back whole, not at half. Engines: its engines and bays have a fifth more hit points; then, however a battle ends, at
+least two of its parts come home whole. Decks: pilots shot down where it flies always live, and miss one run at most; then
+repair and rearm aboard cost half. An improvement sleeps while its part is broken. Each navy's ship has its own.
 
 Each sector is one of five environments, picked from its seed: an asteroid
 belt, a ringed giant, a star corona, a nebula or a wreck field. The status line

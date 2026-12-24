@@ -272,12 +272,12 @@ function engineBands(plan, sides, colors, out) {
   return engine;
 }
 
-/** The light in the mouth of engine `e` (`{ pos, radius }`), and its rim. */
-const mouthLights = (e, sides, c) => [paint(new THREE.CircleGeometry(e.radius, sides), c.engine), paint(new THREE.RingGeometry(e.radius, e.radius + 4, sides), c.stripe)].map((g) => g.translate(e.pos[0], e.pos[1], e.pos[2] + LAYER));
-
 /** Its engine mouths and their rims, and each bay's lamp along the top of its opening and its back wall's glow. */
 function engineAndBayLights(plan, sides, c, out) {
-  for (const e of plan.engines) out.push(...mouthLights(e, sides, c));
+  for (const e of plan.engines) {
+    out.push(paint(new THREE.CircleGeometry(e.radius, sides), c.engine).translate(e.pos[0], e.pos[1], e.pos[2] + LAYER));
+    out.push(paint(new THREE.RingGeometry(e.radius, e.radius + 4, sides), c.stripe).translate(e.pos[0], e.pos[1], e.pos[2] + LAYER));
+  }
   for (const b of plan.bays) {
     const [x, y, z] = b.center, [hx, hy, hz] = b.half, edge = x + b.open[0] * hx;
     out.push(paint(block(0.5, 0.4, hz - 2), c.stripe).translate(edge - b.open[0] * (1 + LAYER), y + hy - 3 * LAYER - 0.4, z)); // its lamp, along the top of the opening, under its ceiling's plates and an open door's lip (inside a door shut)
@@ -571,25 +571,22 @@ function lightsMaterial() {
   return glow;
 }
 
-/** A flame at each engine mouth of `specs`, as wide as the mouth, all in one draw (lengths: see setFlames). */
-function flameMesh(plan, specs) {
-  const mesh = new THREE.InstancedMesh(flameGeometry(), flameMaterial(new THREE.Color(plan.colors.engine)), specs.length);
+/** A flame at each engine mouth, as wide as the mouth, all in one draw (lengths: see setFlames). */
+function flameMesh(plan) {
+  const mesh = new THREE.InstancedMesh(flameGeometry(), flameMaterial(new THREE.Color(plan.colors.engine)), plan.engines.length);
   mesh.name = 'flames';
-  mesh.userData.specs = specs;
   mesh.frustumCulled = false; // its instances reach well past the mouths
   return mesh;
 }
 
 /**
  * A capital mesh's flames at flame `length` (see flames.js), on a ship of `radius`; a mouth whose engine part (in
- * `engines`, in the plan's order; none: it carries no parts) is broken, or under repair, burns nothing, and one it was
- * improved with (see capitallook.js) burns while any of those do and it is not dark.
+ * `engines`, in the plan's order; none: it carries no parts) is broken, or under repair, burns nothing.
  */
 export function setFlames(group, length, radius, engines = null) {
-  const { flames: mesh, dark } = group.userData, stretch = flameStretch(radius);
-  const added = !dark.includes('engines') && (!engines || engines.some(works));
+  const mesh = group.userData.flames, stretch = flameStretch(radius);
   mesh.userData.specs.forEach((e, i) => {
-    const on = e.of ? added : !engines?.[i] || works(engines[i]), wide = on ? 2 * e.radius : 0;
+    const on = !engines?.[i] || works(engines[i]), wide = on ? 2 * e.radius : 0;
     _size.set(wide, wide, (wide / FLAME_WIDTH) * length * stretch);
     mesh.setMatrixAt(i, _m.compose(_p.set(e.pos[0], e.pos[1], e.pos[2] + LAYER), _unturned, _size));
   });
@@ -610,15 +607,17 @@ const DETAIL = { meridian: MERIDIAN_DETAIL, bastion: BASTION_DETAIL, hiveark: HI
  */
 export const buildCapitalMesh = (plan, quality, pd, improved) => inOneGo(capitalMeshSteps(plan, quality, pd, improved));
 
-/** An improvement's piece (see capitallook.js), painted: small, a round one has half the ship's `sides`. */
-const lookPiece = ({ color, at, half, radius }, sides, colors) => paint(radius ? tube(radius, half, sides / 2) : block(...half), colors[color] ?? color).translate(...at);
+/** An improvement's piece (see capitallook.js), painted: small, a round one has as many of the ship's `sides` as its own barrels. */
+function lookPiece({ color, at, half, radius, gun }, sides, colors) {
+  const g = paint(radius ? tube(radius, half, Math.max(8, sides >> 2)) : block(...half), colors[color] ?? color).translate(...at);
+  return gun === undefined ? g : aGun(g, barrelCode(gun));
+}
 
 /** An unlit light keeps this share of its colour. */
 const UNLIT = 0.05;
-/** Put out the lights and flames of the improvements of capital mesh `group` whose parts are among `dark`, and light the others'. */
+/** Put out the lights of the improvements of capital mesh `group` whose parts are among `dark`, and light the others'. */
 export function setDark(group, dark) {
   const { added, lit } = group.userData, { color } = lit.geometry.attributes;
-  group.userData.dark = dark;
   for (const { of, start, own } of added) {
     const k = dark.includes(of) ? UNLIT : 1;
     for (let i = 0; i < own.length; i++) color.array[start + i] = own[i] * k;
@@ -668,10 +667,10 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   const glow = lightsMaterial();
   const glows = [...detail.lights(plan, sides, colors), ...(bare?.lights ?? [])], added = [];
   let at = glows.reduce((n, g) => n + g.attributes.color.array.length, 0); // where each of what is added lies in the merged colours
-  const mouths = pieces.engines.flatMap((e) => mouthLights(e, sides, colors).map((g) => [e.of, g]));
-  for (const [of, g] of [...pieces.lit.map((p) => [p.of, lookPiece(p, sides, colors)]), ...mouths]) {
+  for (const p of pieces.lit) {
+    const g = lookPiece(p, sides, colors);
     glows.push(g);
-    added.push({ of, start: at, own: g.attributes.color.array });
+    added.push({ of: p.of, start: at, own: g.attributes.color.array });
     at += g.attributes.color.array.length;
   }
   for (const g of glows) g.setAttribute('aKeep', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(g.userData.keep ? 1 : 0), 1));
@@ -699,7 +698,8 @@ function* capitalMeshSteps(plan, quality = 'high', pd = true, improved = null) {
   }
   const doors = plan.doors.length ? doorMesh(plan, uniforms) : null;
   if (doors) group.add(doors);
-  const flames = flameMesh(plan, [...plan.engines, ...pieces.engines]);
+  const flames = flameMesh(plan);
+  flames.userData.specs = plan.engines;
   group.add(flames);
   group.userData = { windows: panes.windows, plates, mounts: plan.mounts.length, uniforms, lights: glow, doors, flames, lit: lights, added };
   setDark(group, improved?.dark ?? []);

@@ -85,20 +85,25 @@ test('a part fixed stands again, its fire damped while its crew is at it, then o
 
 test('improved in every part it is still wholly in view, on a wide pane and a phone; an improvement of a broken part is dark until its fix is done', async () => {
   const { lookOf } = await import('../src/render/capitallook.js');
-  const levels = { bays: 2, engines: 2, decks: 2 };
+  const levels = { bays: 2, defences: 2, engines: 2, decks: 2 };
   for (const design of NAVY) {
-    const view = createCapitalView({ design, broken: [], levels }), { hull, engines } = lookOf(design, levels);
+    const view = createCapitalView({ design, broken: [], levels }), { hull } = lookOf(design, levels);
     for (const [w, h] of [[W, H], [390, 300], [700, 180]]) {
       view.frame(0, w, h);
       view.camera.updateMatrixWorld();
-      for (const at of [...hull.map((p) => p.at), ...engines.map((e) => e.pos)]) {
+      for (const at of hull.map((p) => p.at)) {
         const p = new THREE.Vector3(...at).project(view.camera);
         assert.ok(Math.abs(p.x) < 0.97 && Math.abs(p.y) < 0.97, `${design} at ${w}x${h}: ${at} is at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}`);
       }
     }
     view.dispose();
   }
-  const view = createCapitalView({ design: 'meridian', broken: ['engines', 'decks'], levels }), dark = () => view.model.children.find((o) => o.userData.uniforms).userData.dark;
+  const view = createCapitalView({ design: 'meridian', broken: ['engines', 'decks'], levels });
+  /** Which parts' improvements are unlit: their lights a twentieth of what they are lit. */
+  const dark = () => {
+    const { added, lit } = view.model.children.find((o) => o.userData.uniforms).userData, { array } = lit.geometry.attributes.color;
+    return [...new Set(added.filter(({ start, own }) => own.every((v, i) => array[start + i] <= 0.06 * v)).map((a) => a.of))];
+  };
   run(view, 0.1);
   assert.deepEqual(dark(), ['engines', 'decks']);
   view.mend(['decks']);

@@ -85,16 +85,20 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 | Part | First, 5,000 | Second, 10,000 | Seen on the ship |
 |---|---|---|---|
 | **Bays** | Ships taken aboard are ready in 4 seconds, not 9 | A further order costs no more than the first, and a battle takes a fourth | Lit landing decks under each bay; a crane wall at each |
-| **Defences** | Your first repair in each battle is free | What you repair in a battle comes back whole, not at half | Racks of spare plates; a third barrel on every main gun |
-| **Engines** | It joins 80% of attacks, not 60% | It joins every squadron sector | Two more engines; two more above |
+| **Defences** | Its guns and shields have a fifth more hit points | What you repair in a battle comes back whole, not at half | Racks of spare plates; one barrel more on every main gun |
+| **Engines** | Its engines and bays have a fifth more hit points | However a battle ends, two of its parts come home whole | Armour over its bays and engines; a hood of it round the nozzles |
 | **Decks** | Pilots shot down where it flies always live, and miss one run at most | Repair and rearm aboard cost half | A lit ward along the hull; two gantries on its back |
 
-- **None adds hull, guns or fire.** The two in Defences are the only ones that make a battle easier, and only if you land
-  and repair.
+- **Changed by the owner, 2026-12-24**: "For the capital ship upgrades, can we not have it so it comes more frequently as an
+  upgrade? But rather other things such as its defenses(more hit points etc)." The defences and the engines above are the changed
+  ones. Before, the first of the defences was a free repair a battle, and the engines had it join 80% of attacks and then every
+  squadron sector.
+- **None adds guns or fire, or length to its hull bar.** The hit points are its parts' own, so a battle is somewhat easier
+  with them ("Built", PR 3).
 - **Quick crews** are what `Hurry` sells today for 100 a landing. **The ward** does what the rescue shuttle does for 300: the
   pilot always lives and misses one run, not up to three.
-- **How often it is there**, in a run to sector 10: 0.70 squadron sectors with broken engines, 1.13 today, 1.28 with the
-  first improvement, 1.53 with both.
+- **How often it is there**, in a run to sector 10: 0.70 squadron sectors with broken engines, 1.13 today. No improvement
+  changes it.
 - **The second of each opens once you have won a war for that side** *(Proposal)*. A war takes about nine runs. Each side
   counts its own.
 - Dropped: **guns that shoot down missiles after you** (less damage taken, where a fully gunned Compact pilot already
@@ -215,7 +219,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 |---|---|---|---|---|---|
 | **1. Damage and the tab** | Damage stays; fix it in the tab; the run's end says so | full | new `capitalstate.js` and `ui/capital.js`; `progress.js`, `savemerge.js`, `run.js`, `yourcapital.js`, `bayorders.js`, `landing.js`, **`world.js`** (part hulls, orders, the state at the end), `dock.js`, `dockmodel.js`, `summarymodel.js` | the state; a save from before; `battlemodel` at the floor; the dock's layout tests | 1,300 lines |
 | **2. Improvements** | Bays, Engines, Decks, both levels, and their looks | full | new `render/capitallook.js`; `capitalstate.js`, `yourcapital.js`, `bayorders.js`, `landing.js`, `rescue.js`, `run.js` and `progress.js` (wars won), `ui/capital.js`, **`world.js`** (little) | each effect; `warpace`; `battlemodel` with four orders; draw calls | 900 |
-| **3. Defences** | Both of its improvements | small | the battle repairs' own files | `battlemodel`, everything bought | 200 |
+| **3. Defences and engines** | Both improvements of each, as changed in §4, and their looks | full | `capitalstate.js`, `battlerepairs.js`, `render/capitallook.js`, `render/capital.js`, **`world.js`** (three lines) | each effect; `battlemodel`, everything bought | 400 |
 | **4. The other side and the Bloom** | Your old ship met in battle, its crew's lines; the rival's scars; the Hive-ark | full | `hangar.js` (the side screen), `voices/lines.js`, `campaign.js` (scars), `yourcapital.js`, `brood.js`, `bayorders.js`, `landing.js`, `render/capitallook.js` | a switch there and back; no exploit; the Bloom's bands | 600 |
 
 - PR 3 needs the battle repairs (fleet war build 5) merged.
@@ -298,7 +302,7 @@ side, `src/render/capitallook.js` what shows.
 - **The flat price goes under another design's check.** The bombers and two orders more are to cost at least half of what the battle
   pays (hangar command design, §4.3). With the bays improved twice, and only at the highest rank's 20% off, they are 0.53 of it at sector 10, just
   under half at 11 and 0.41 at 16. All four stay above half. Built as §4 has it; the check still holds a ship as built.
-- **"Every squadron sector"** is every one it can come to: a duel and a planet's have no capital, as before, and after it is lost
+- **"Every squadron sector"** (gone since PR 3) is every one it can come to: a duel and a planet's have no capital, as before, and after it is lost
   in a battle it comes to none of that run's.
 - **The ward** has a squadron mate however their ship went (burned, broken up, or aboard a bay that was destroyed) as long as
   the capital still takes ships in. `GOT OUT` in the comms, no pod, no shuttle to pay for, one run missed. One the Bloom takes for good
