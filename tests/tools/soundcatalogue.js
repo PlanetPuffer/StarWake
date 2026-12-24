@@ -1,0 +1,215 @@
+// Every sound of the game under a plain name, for soundlibrary.mjs: its folder, its file's name, when it is heard and the
+// calls on the game's sound (src/audio/audio.js) that make it. Weapons, abilities, modules and environments take the
+// names the game shows. tests/soundlibrary.test.js holds that the game has no sound this leaves out.
+import { createAudio } from '../../src/audio/audio.js';
+import { FOES, HITS } from '../../src/audio/fight.js';
+import { TUNES } from '../../src/audio/tunes.js';
+import { SOUNDS } from '../../src/audio/sounds.js';
+import { SOUND_OF } from '../../src/audio/weapons.js';
+import { ENVIRONMENT_NAMES, ENVIRONMENTS } from '../../src/gen/scene.js';
+import { JUMP } from '../../src/render/jump.js';
+import { ABILITY_IDS, ITEMS, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS } from '../../src/sim/arsenal.js';
+import { FLANK } from '../../src/sim/batteries.js';
+import { CAPITAL_ARRIVAL } from '../../src/sim/capital.js';
+import { LUNGE } from '../../src/sim/lunge.js';
+import { BURST } from '../../src/sim/ovarch.js';
+import { WING_GUN } from '../../src/sim/wing.js';
+
+/** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
+const CONTROLS = ['volume', 'resume', 'suspend', 'setHidden', 'setVolume', 'sample', 'playing'];
+export const MUSIC_SEED = 7;
+const FPS = 60, PAUSE = 0.8, BURST_TIME = 2;
+
+/** `names[key]`, or a failure naming the sound that has no plain name. */
+const named = (names, key, what) => {
+  if (!names[key]) throw new Error(`no plain name for the ${what} '${key}': name it in tests/tools/soundcatalogue.js`);
+  return names[key];
+};
+const lasts = (method, args) => { const { dur } = SOUNDS[method]; return typeof dur === 'function' ? dur(...args) : dur; };
+
+/** `length` seconds of `cues`, each `[seconds, method, ...arguments]`. */
+const entry = (folder, name, when, length, cues, more) => ({ folder, name, when, length, cues, ...more });
+/** A single sound: once, a pause, then again. */
+const twice = (folder, name, when, method, ...args) => {
+  const dur = lasts(method, args);
+  return entry(folder, name, when, 2 * dur + PAUSE + 0.4, [[0, method, ...args], [dur + PAUSE, method, ...args]]);
+};
+/** A run of one sound, `n` of them `gap` seconds apart. */
+const run = (folder, name, when, n, gap, method, ...args) => entry(folder, name, when, (n - 1) * gap + lasts(method, args) + 0.4,
+  Array.from({ length: n }, (_, i) => [i * gap, method, ...args]));
+/** `method` asked every frame for `seconds` from `from`, with what `args` makes of how far through it is (0 to 1). */
+const frames = (from, seconds, method, args) => Array.from({ length: Math.round(seconds * FPS) }, (_, i) => [from + i / FPS, method, ...args(i / (seconds * FPS))]);
+
+const UPGRADED = ', fully upgraded';
+const LEVELS = [[0, '', 'level 1'], [1, UPGRADED, 'level 5']];
+
+/** A primary held down: a burst at its real rate. */
+function primary(id) {
+  const item = ITEMS[id];
+  return LEVELS.map(([x, suffix, level]) => {
+    const st = x ? item.l5 : item.l1, name = `${item.name}${suffix}`, when = `You hold the trigger (${level})${id === 'acidsprayer' ? '; also a root burning or a sac regrowing' : ''}`;
+    if (id === 'beamcarbine') {
+      const held = BURST_TIME;
+      return entry('Your guns', name, when, held + 0.6, [...frames(0, held, 'setCarbine', (p) => [Math.min(1, (p * held) / st.warmUp), x]), [held, 'setCarbine', null]]);
+    }
+    const method = SOUND_OF[id];
+    if (id === 'massdriver') { // it winds up while held
+      const { spinFloor, spinUp } = item.base, cues = [];
+      for (let t = 0; t < spinUp + 1; t += 1 / (st.rate * (spinFloor + (1 - spinFloor) * Math.min(1, t / spinUp)))) cues.push([t, method, x]);
+      return entry('Your guns', name, `${when}; it winds up as you hold`, cues.at(-1)[0] + lasts(method, [x]) + 0.4, cues);
+    }
+    return run('Your guns', name, when, Math.max(3, Math.round(st.rate * BURST_TIME)), 1 / st.rate, method, x);
+  });
+}
+
+/** The Lance: its charge, then the shot; held on, it overcharges. */
+function lance(x, suffix, level) {
+  const item = ITEMS.lance, st = x ? item.l5 : item.l1, name = item.name;
+  const shot = (over) => {
+    const full = st.chargeTime + (over ? st.overchargeTime : 0.2);
+    const cues = [...frames(0, st.chargeTime, 'setCharge', (p) => [p, x]),
+      ...(over ? [...frames(st.chargeTime, st.overchargeTime, 'setCharge', (p) => [1 + p, x]), [full, 'overcharged']] : frames(st.chargeTime, 0.2, 'setCharge', () => [1, x]))];
+    cues.push([full + (over ? 0.3 : 0), 'setCharge', 0], [full + (over ? 0.3 : 0), 'beam', x]);
+    return { cues, length: full + (over ? 0.3 : 0) + lasts('beam', [x]) };
+  };
+  const once = shot(false);
+  const both = [...once.cues, ...once.cues.map(([at, ...call]) => [at + once.length + PAUSE, ...call])];
+  const out = [entry('Missiles and secondaries', `${name}${suffix}`, `You charge it and let go (${level})`, 2 * once.length + PAUSE + 0.4, both)];
+  const over = shot(true);
+  out.push(entry('Missiles and secondaries', `${name}, overcharged${suffix}`, `You hold it past charged: two ticks at full, then the shot (${level})`, over.length + 0.4, over.cues));
+  return out;
+}
+
+/** When else a weapon's sound is heard. */
+const ALSO = { flak: '; also point defence, wingmates’ screening shots and an Ironmaw’s shrapnel' };
+function secondary(id) {
+  if (id === 'lance') return LEVELS.flatMap((l) => lance(...l));
+  const item = ITEMS[id], when = id === 'mines' ? 'You drop a mine' : 'You fire it';
+  return LEVELS.map(([x, suffix, level]) => twice('Missiles and secondaries', `${item.name}${suffix}`, `${when} (${level})${ALSO[id] ?? ''}`, SOUND_OF[id], x));
+}
+
+const MODULES = { cloak: 'cloak', repair: 'repair', overdrive: 'overdrive', drone: 'droneLaunch', flares: 'flares' };
+const MODULE_WHEN = { overdrive: 'You switch it on, or use an overcharge cell', repair: 'You switch it on, use a repair kit, or your hull is mended in the bay', drone: 'Your drone launches (also a boss flinging debris or a ship launching)' };
+const modules = () => MODULE_IDS.map((id) => twice('Modules and shields', ITEMS[id].name, MODULE_WHEN[id] ?? 'You switch it on', named(MODULES, id, 'module')));
+
+const FOE_NAMES = {
+  energy: ['Compact guns (energy)', 'The Compact and other energy guns fire', 7, 0.24],
+  kinetic: ['Hegemony and Rogue guns (solid shot)', 'The Hegemony or rogues fire', 7, 0.24],
+  explosive: ['Enemy missiles, mines and shells', 'Someone else launches a missile or shell', 3, 0.5],
+  acid: ['Bloom guns (acid)', 'The Bloom fires', 7, 0.24],
+};
+const HIT_NAMES = {
+  shield: ['Your shot on a shield', 'Your shot lands on a shield', ['shield']],
+  hull: ['Your shot on a hull', 'Your shot lands on a hull', ['light']],
+  flesh: ['Your shot on flesh', 'Your shot lands on a creature', ['creature']],
+  strong: ['Your shot, strong against it', 'Your weapon suits what it hits (here a shield, a hull, then flesh)', null],
+  weak: ['Your shot shrugged off', 'Your weapon is weak against what it hits', ['light', 'weak']],
+  sealed: ['Your shot on a sealed hull', 'The hull takes nothing for now', ['light', 'sealed']],
+  you: ['You are hit on the shield', 'A shot lands on your shield', null],
+  yourHull: ['You are hit on the hull', 'A shot lands on your hull', null],
+};
+function hits() {
+  return Object.keys(HITS).map((key) => {
+    const [name, when, args] = named(HIT_NAMES, key, 'hit');
+    if (key === 'you' || key === 'yourHull') return run('Hits', name, when, 2, 0.7, 'hitYou', key === 'you');
+    if (key === 'strong') return entry('Hits', name, when, 2.4, ['shield', 'light', 'creature'].flatMap((s, i) => [0, 0.24].map((d) => [i * 0.7 + d, 'hit', s, 'strong'])));
+    return run('Hits', name, when, 4, 0.24, 'hit', ...args);
+  });
+}
+
+const SIDE_NAMES = { compact: 'Compact', hegemony: 'Hegemony', rogue: 'Rogues', bloom: 'Bloom' };
+const bosses = () => Object.keys(TUNES).flatMap((side) => [
+  twice('Warnings', `A boss on its way, ${named(SIDE_NAMES, side, 'side')}`, 'A boss is about to jump in', 'inbound', side),
+  twice('Warnings', `A last stand, ${named(SIDE_NAMES, side, 'side')}`, 'A boss makes its last stand, or a capital ship’s core is laid open', 'stand', side),
+]);
+
+/** A boss's and a creature's warnings, your locks, and the alarms. */
+const warnings = () => [
+  entry('Warnings', 'Your lock building', 'You hold a seeker or penetration missile on a target', ITEMS.seeker.l1.lockTime + 0.4, frames(0, ITEMS.seeker.l1.lockTime, 'lockTick', (p) => [p])),
+  twice('Warnings', 'Your lock landed', 'Your lock is on: let go to fire', 'lockTone'),
+  entry('Warnings', 'An enemy locking on to you', 'An enemy locks or paints you, faster as it nears', 2.4, frames(0, 2, 'lockWarn', (p) => [p])),
+  entry('Warnings', 'A missile on you', 'A missile homes on you', 2, frames(0, 1.6, 'missileWarn', () => [false])),
+  entry('Warnings', 'A missile about to hit you', 'A missile is in its last second', 1.5, frames(0, 1.1, 'missileWarn', () => [true])),
+  twice('Warnings', 'Your shield is down', 'Your shield breaks', 'shieldDown'),
+  twice('Warnings', 'A shell coming in', 'A shell falls toward its marked ring', 'shellWarn'),
+  twice('Warnings', 'A big attack coming', 'A boss’s attack or a sniper’s aim (as long as the wait), or your own mortar strike’s mark', 'tell', 1.6),
+  twice('Warnings', 'An ovarch’s sac about to burst', 'An ovarch’s sac swells, or a nest burns', 'sacTell', BURST.tell),
+  twice('Warnings', 'A leviathan about to lunge', 'A leviathan gathers itself to lunge, or an Ironmaw its spit', 'lungeTell', LUNGE.tell),
+  twice('Warnings', 'You lose a ship of your own side', 'A squadmate or a ship you guard is lost', 'lost'),
+  twice('Warnings', 'A boss sealing its hull', 'A boss’s hull seals for a while', 'bossSeal'),
+  twice('Warnings', 'The gate opens', 'The gate opens, or an objective is done', 'gateChime'),
+];
+
+const music = () => ENVIRONMENTS.flatMap((env) => [['calm', 'quiet', 'Between waves and on arrival'], ['fight', 'in a fight', 'While a wave or battle is on'], ['lift', 'gate open', 'Once the gate is open']].map(
+  ([intensity, label, when]) => entry('Music', `${named(ENVIRONMENT_NAMES, env, 'environment')}, ${label}`, `${when}, in this kind of sector (each sector varies the tune)`, 21,
+    [[0, 'setMusic', MUSIC_SEED, env], [0, 'setIntensity', intensity]], { music: true, fade: 1.5 })));
+
+/** The held sounds of flight. */
+const flying = () => [
+  entry('Flying', 'Your engine', 'All the time you fly', 4, frames(0, 4, 'setEngine', () => [0.6, false]), { fade: 0.4 }),
+  entry('Flying', 'Your engine at full boost', 'While you boost', 4, frames(0, 4, 'setEngine', () => [1, true]), { fade: 0.4 }),
+  twice('Flying', 'Boost kicking in', 'You start boosting', 'boost', true),
+  twice('Flying', 'Boost cutting out', 'You stop boosting', 'boost', false),
+  entry('Flying', 'Wind', 'Flying fast in a planet’s air', 4.5, [...frames(0, 3.2, 'setWind', () => [0.8]), ...frames(3.2, 1.2, 'setWind', () => [0])]),
+  entry('Flying', 'A burner’s fire near you', 'On your own ground as a Bloom pilot', 4.5, [...frames(0, 3.2, 'setBurner', () => [1]), ...frames(3.2, 1.2, 'setBurner', () => [0])]),
+  twice('Flying', 'Into or out of a planet’s air', 'You cross a planet’s atmosphere (also an Ironmaw’s engines)', 'heatRoar'),
+];
+
+/** Every sound of the game, one entry a file. */
+export function catalogue() {
+  return [
+    ...PRIMARY_IDS.flatMap(primary),
+    run('Your guns', 'Arc caster, leaping on', 'Your arc leaps to the next ship', 4, 0.17, 'arcLeap'),
+    twice('Your guns', 'Ricochet gun, a slug glancing off', 'A slug bounces on to another ship', 'ricochet'),
+    run('Your guns', 'Ironclad turrets', 'An Ironclad’s turrets fire', 4, 1 / (2 * FLANK.rate), 'turretShot'),
+    run('Your guns', 'Squadmates’ and drones’ guns', 'Your wingmates, your fleet or a drone fire: quieter than yours', WING_GUN.rate * BURST_TIME, 1 / WING_GUN.rate, 'blaster', 0, { level: 0.4, theirs: true }),
+    ...SECONDARY_IDS.flatMap(secondary),
+    twice('Missiles and secondaries', `${ITEMS.swarm.name}, a target marked`, 'Your swarm pod paints an enemy', 'paint'),
+    twice('Missiles and secondaries', 'Mine dropper, a mine waking', 'A mine arms or goes after someone', 'mineArm'),
+    ...ABILITY_IDS.map((id) => twice('Abilities', ITEMS[id].name, 'You use it', id)),
+    ...modules(),
+    twice('Modules and shields', 'Cloak dropping', 'Your cloak ends', 'uncloak'),
+    twice('Modules and shields', `${ITEMS.nova.name} breaking`, 'Your nova shield breaks', 'nova'),
+    twice('Modules and shields', `${ITEMS.refractor.name} turning a shot back`, 'A bolt is turned back', 'refract'),
+    ...hits(),
+    twice('Hits', 'A breach', 'A penetration missile breaches its target (also an ovarch’s or leviathan’s acid, and the Bloom claiming a wreck)', 'breach', 0),
+    twice('Blasts and kills', 'A small burst', 'A rock, a mine or a shell goes off', 'explosion', 0.6),
+    twice('Blasts and kills', 'A fighter blowing up', 'A small ship dies', 'explosion', 4),
+    twice('Blasts and kills', 'A big ship blowing up', 'A larger ship dies', 'explosion', 12),
+    twice('Blasts and kills', 'A boss blowing up', 'A boss dies', 'explosion', 66),
+    ...[[false, 'Your kill', 'You destroy a ship: two knocks under its blast'], [true, 'Your kill, the last of a wave', 'Your kill clears the wave']].map(
+      ([last, name, when]) => entry('Blasts and kills', name, when, 4.4, [0, 2].flatMap((at) => [[at, 'explosion', 4], [at, 'killed', last]]))),
+    twice('Blasts and kills', 'An ovarch’s sac bursting', 'A sac bursts or is laid open', 'sacBurst'),
+    twice('Blasts and kills', 'A spore cloud breaking open', 'A spore pod bursts', 'spores'),
+    ...Object.keys(FOES).map((kind) => { const [name, when, n, gap] = named(FOE_NAMES, kind, 'enemy gun'); return run('Enemy fire', name, when, n, gap, 'foe', kind); }),
+    ...warnings(),
+    ...bosses(),
+    twice('Capital ships', 'A broadside', 'A capital ship fires its broadside', 'broadside'),
+    twice('Capital ships', 'Broadside shells landing', 'Its shells strike a hull', 'broadsideHit'),
+    twice('Capital ships', 'A section breaking off', 'A capital ship loses a section or its core is exposed', 'section'),
+    twice('Capital ships', 'A capital ship breaking up', 'A capital ship is destroyed', 'capitalBreaks'),
+    twice('Capital ships', 'A bay opening to scramble', 'A raided capital ship sends out fighters', 'siren'),
+    twice('Capital ships', 'A capital ship jumping in', 'It arrives from hyperspace', 'arrival', CAPITAL_ARRIVAL, true),
+    twice('Capital ships', 'The Hive-ark arriving', 'The Hive-ark groans as it comes', 'lungeTell', CAPITAL_ARRIVAL),
+    twice('Ships coming and going', 'A wave arriving', 'A wave of enemies or a dropship comes', 'waveHorn'),
+    twice('Ships coming and going', 'A ship jumping in', 'An ally, elite or boss arrives from hyperspace', 'arrival'),
+    twice('Ships coming and going', 'Your jump', 'You leave through the gate (also a capital ship jumping away)', 'warp'),
+    twice('Ships coming and going', 'Dropping out of your jump', 'You come out into the next sector', 'arrival', JUMP.drop, false, { level: 0.6 }),
+    twice('Ships coming and going', 'The Snare tearing you out of your jump', 'A jump trap pulls you out of the tunnel', 'snareTear'),
+    entry('Warnings', 'The Snare’s lines on you', 'The Snare holds you: a note drops out with each line you cut', 5.5,
+      [3, 2, 1, 0].flatMap((whole, i) => frames(i * 1.2, 1.2, 'setSnare', () => [whole]))),
+    ...flying(),
+    twice('Pickups and the bay', 'Picking up a drop', 'You collect a drop or a supply, use a shield cell, beacon, decoy or scanner, or buy or send something in the bay', 'pickup', 'hull'),
+    twice('Pickups and the bay', 'Picking up credits', 'You collect a credit chip', 'pickup', 'credits'),
+    twice('Pickups and the bay', 'Cannot afford it, or cannot use it', 'Something is refused', 'refused'),
+    twice('Radio', 'A hail from the Compact', 'A Compact rival hails you', 'hail', 'compact'),
+    twice('Radio', 'A hail from the Hegemony', 'A Hegemony rival hails you', 'hail', 'hegemony'),
+    ...music(),
+  ];
+}
+
+/** The sounds of the game's sound `audio` that none of `entries` plays. */
+export function unnamed(entries, audio = createAudio(null)) {
+  const played = new Set(entries.flatMap((e) => e.cues.map(([, method]) => method)));
+  return Object.keys(audio).filter((name) => !played.has(name) && !CONTROLS.includes(name));
+}
