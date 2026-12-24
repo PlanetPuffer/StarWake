@@ -107,7 +107,7 @@ export function createCloseCalls({ sim, player, obstacleGrid, params, ride, emit
       const gap = at.distanceTo(o.pos) - o.radius - own;
       if (gap <= REACH) note(o.structure ?? o.whole ?? o, 'rock', gap, o, null);
     }
-    for (const e of sim.enemies) if (e.alive && !e.grounded && !arriving(e) && bodily(e)) watchShip(e, reach, thingOf(e).capital ? 'hull' : 'ship');
+    for (const e of sim.enemies) if (e.alive && !e.grounded && !arriving(e) && bodily(e)) watchShip(e, reach, sim.solidHulls.includes(thingOf(e)) ? 'hull' : 'ship');
     for (const f of sim.freighters) if (f.alive && !arriving(f)) watchShip(f, reach, 'ship');
     for (const cap of sim.solidHulls) watchShip(cap, reach, 'hull');
     if (sim.station?.alive) watchShip(sim.station, reach, 'hull');

@@ -155,7 +155,7 @@ PRs 2 and 3 add their scenes to `npm run gpuframe` and keep to §4's budget. The
 - **One thing** is a whole derelict, landmark, ruin, stand or site however many spheres it has; a capital ship with its
   guns; a boss with its mounted parts; the hulks one destroyed ship leaves. So a long hulk pays once, not sphere by sphere.
 - **What else is a hulk:** props, landmarks, ruins, ground sites and a boss's orbiting debris, which the sim already
-  treats as rock. A station counts as a capital ship does. The ground, domes, planets and stars count for nothing.
+  treats as rock. A station and a jump trap's Snare count as a capital ship does, at their parts too. The ground, domes, planets and stars count for nothing.
 - **Your own wing is no close call.** Formation flying beside you gave about 40% of the ship passes with three wingmen,
   for nothing you did. Freighters you pass count. Parked ground units do not.
 - **A pass** is closing on a thing and then drawing away from it, half a unit each way at least; it pays 0.35 s later.

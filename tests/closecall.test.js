@@ -7,6 +7,7 @@ import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { CLOSE } from '../src/sim/closecall.js';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { aboard } from './landingkit.js';
+import { trapSim } from './snarekit.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
 const RIDE = 0.8; // world.js COLLIDE_SCALE
@@ -299,4 +300,21 @@ test('the same seed and hands give the same close calls', () => {
     return [calls, sim.player.flight.boost, sim.player.flight.position.toArray()];
   };
   assert.deepEqual(once(), once());
+});
+
+test("the Snare is a hull, at its joints too: it counts by your speed, as a capital ship does", () => {
+  const sim = trapSim();
+  sim.invincible = true;
+  sim.enemies.splice(0, sim.enemies.length, ...sim.enemies.filter((e) => e.mount));
+  sim.drainEvents();
+  const joint = sim.snare.parts[0], f = sim.player.flight;
+  const out = joint.mount.normal.clone().applyQuaternion(sim.snare.flight.quaternion).normalize();
+  const along = new Vector3(1, 0, 0).cross(out).normalize(); // this way the joint comes near before the arm does
+  const speed = CLOSE.speed * 60 + 12; // under a ship pass's closing speed
+  assert.ok(speed < CLOSE.closing);
+  f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), along);
+  f.position.copy(joint.flight.position).addScaledVector(out, joint.radius + 4 + sim.player.radius * RIDE).addScaledVector(along, -70);
+  f.boost = 50;
+  const calls = fly(sim, 1.8, { speed });
+  assert.deepEqual(calls.map((c) => c.kind), ['hull']);
 });
