@@ -46,7 +46,8 @@ async function load(root) {
     steps(sim, 25 / DT);
     return sim;
   };
-  return { make, steps, time: bench.timeSteps, median: bench.median, busy: (sim) => { while (sim.benchBusy && !sim.benchBusy(sim)) steps(sim, 1); }, work };
+  return { make, steps, time: bench.timeSteps, median: bench.median, work,
+    busy(sim) { for (let i = 0; sim.benchBusy && !sim.benchBusy(sim) && i < bench.BUSY_WAIT; i++) steps(sim, 1); } };
 }
 
 const at = (f) => `${f.functionName || '(a callback)'} ${basename(f.url)}${f.url ? `:${f.lineNumber + 1}` : ''}`;
@@ -85,10 +86,10 @@ async function profile() {
       add(own, at(nodes.get(id).callFrame), us);
       for (const s of trail) add(all, s, us);
     }
+    kit.busy(sim);
     for (const k of Object.keys(kit.work)) kit.work[k] = 0;
     await session.post('HeapProfiler.startSampling', { samplingInterval: 2048, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
-    for (let i = 0; i < STEPS / 2; i++) {
-      kit.busy(sim);
+    for (let i = 0; i < STEPS / 2; i++) { // on through its lulls, which are steps of it too
       kit.steps(sim, 1);
       n++;
       const count = { enemies: sim.enemies.length, 'of them parts': sim.enemies.filter((e) => e.mount).length, 'idle parts': sim.enemies.filter((e) => e.idle).length, wing: sim.wing.length,
@@ -112,15 +113,25 @@ async function profile() {
   print(`\nallocated: ${(bytes / n / 1024).toFixed(0)} KB a step (sampled)`, made, bytes);
 }
 
-/** The checkout `ref` names: a folder, or a git ref fetched into one of its own (`gone` drops it). */
+/** The checkout `ref` names: a folder, or a git ref checked out in one of its own (`gone` drops it). */
 function checkout(ref) {
   if (existsSync(ref)) return { root: resolve(ref), gone() {} };
   const git = (...a) => execFileSync('git', ['-C', here, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
-  git('fetch', '-q', '--depth', '1', 'origin', ref);
-  const dir = mkdtempSync(join(tmpdir(), 'starwake-stepcost-')), root = join(dir, 'base');
-  git('worktree', 'add', '-q', '--detach', root, 'FETCH_HEAD');
-  cpSync(join(here, 'node_modules'), join(root, 'node_modules'), { recursive: true });
-  return { root, gone() { git('worktree', 'remove', '--force', root); rmSync(dir, { recursive: true, force: true }); } };
+  // Shallow only where the clone is already (GitHub's runner): `--depth` would cut the history of a whole one, for every worktree.
+  git('fetch', '-q', ...(git('rev-parse', '--is-shallow-repository') === 'true' ? ['--depth', '1'] : []), 'origin', ref);
+  const sha = git('rev-parse', 'FETCH_HEAD'), dir = mkdtempSync(join(tmpdir(), 'starwake-stepcost-')), root = join(dir, 'base');
+  const gone = () => {
+    rmSync(dir, { recursive: true, force: true });
+    git('worktree', 'prune');
+  };
+  try {
+    git('worktree', 'add', '-q', '--detach', root, sha);
+    cpSync(join(here, 'node_modules'), join(root, 'node_modules'), { recursive: true });
+  } catch (e) {
+    gone();
+    throw e;
+  }
+  return { root, gone };
 }
 
 async function compare() {

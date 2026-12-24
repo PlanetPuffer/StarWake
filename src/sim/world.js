@@ -890,8 +890,8 @@ export function createSim({
       // What only some ships are given, later: each named here, undefined till then, so that they are all laid out alike.
       // The step reads a few fields of a hundred ships of every kind many times over, and an engine reads them several
       // times faster off one layout than off many (tests/shipshape.test.js). A new field goes in this list, unless only a
-      // ship there is one of has it (you, a sector's boss, its freighter, a station): at 128 fields in all V8 no longer
-      // shares a layout, and it is all undone.
+      // ship there is one of has it (you, a sector's boss, its freighter, a station): from 128 fields here V8 no longer
+      // shares the layout, and it is all undone.
       // An enemy's, as it is spawned:
       wave: undefined, place: undefined, slot: undefined, parent: undefined, hidden: undefined, woken: undefined,
       scrambled: undefined, raid: undefined, finaleLead: undefined, erratic: undefined, haunt: undefined,
@@ -907,12 +907,14 @@ export function createSim({
       bought: undefined, lift: undefined, order: undefined, stayOut: undefined,
       // A capital's part's:
       burnt: undefined, growing: undefined, mending: undefined,
+      // A husk's:
+      claim: undefined,
       // Whoever flies it:
       pilot: undefined, mate: undefined, mind: undefined, turn: undefined, job: undefined, called: undefined,
       callsign: undefined, temper: undefined, beacon: undefined, wing: undefined, brood: undefined, spore: undefined,
       leaving: undefined, escaped: undefined, ace: undefined, nature: undefined, terms: undefined,
       holdUntil: undefined, asked: undefined, arrivedAt: undefined, rally: undefined, rallyAt: undefined,
-      attacker: undefined, attackedAt: undefined, keeps: undefined, quarry: undefined, screenT: undefined,
+      attacker: undefined, attackedAt: undefined, keeps: undefined, quarry: undefined, screenT: undefined, escorts: undefined,
     };
   }
 

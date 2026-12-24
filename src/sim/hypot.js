@@ -1,4 +1,4 @@
-// Math.hypot in plain numbers, to its last bit: the browser's own is a call that makes a list of what it is given, some
+// Math.hypot in plain numbers, to its last bit for any finite ones: the browser's own is a call that makes a list of what it is given, some
 // ten times the cost, and the step takes hundreds. As V8 works it: each over the largest, their squares summed with the
 // rounding carried (Kahan), so the root is the same number.
 export function hypot2(x, y) {
