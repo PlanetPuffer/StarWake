@@ -1,8 +1,8 @@
 # Space events and close calls
 
-Designed 2026-12-23, changed the same day after the owner saw the first version, awaiting the owner again. Pictures:
+Designed 2026-12-23, changed the same day after the owner saw the first version, **approved by the owner on 2026-12-24**. Pictures:
 `docs/mockups/space-events/` (`flare.mp4`, two stills), made in the game with a prototype. Marks: *(Owner)* said by the owner;
-*(Proposal)* awaits approval; *(Ruling)* a detail settled here; "measured" means scripted pilots flown in the sim, the same
+*(Proposal)* proposed here and approved with the spec; *(Ruling)* a detail settled here; "measured" means scripted pilots flown in the sim, the same
 sectors with and without the event (§5).
 
 *(Owner)* "I also like your point 1, 2, 4, 5": 4 is **space that does things**, 5 is **close calls you can feel**. Not approved, so
@@ -14,13 +14,14 @@ the chat/comms?"
 
 So: an event is now **a place in the sector**, seen in space and on the radar. You choose to go in or stay out. The words are one line in the comms.
 
-# The owner's questions
+# Decided by the owner (2026-12-24)
 
-1. **Is the flare's harm right?** *Pick:* 2.5% of your full shield and hull a second, shield first. Boosting across costs about 6%, cruising
-   across 15%, sitting in it from start to end about 40%. The first version took over half in 2.5 seconds.
-2. **Cut the ice storm, and keep the comet?** *Pick:* yes to both. An ice storm that does not stop anyone seeing has nothing left to do: slowing
-   ships is not fun, and hurting them is the flare again. The comet still has one plain gift, free boost, and takes the
-   ice storm's place at ringed giants. But our scripted pilots hardly used it (§5), so it is built last and dropped if you find it dull.
+*(Owner)* "And yes I like the flare and comet. Ok to drop ice storm." So:
+
+1. **The flare's harm**: 2.5% of your full shield and hull a second, shield first. Boosting across costs about 6%, cruising across 15%, sitting in it
+   from start to end about 40%.
+2. **The comet is in, the ice storm is out.** The comet has one plain gift, free boost, and takes the ice storm's place at ringed giants. Our scripted
+   pilots hardly used it (§5), so watch in play whether anyone does.
 
 # The design
 
@@ -70,7 +71,7 @@ So: an event is now **a place in the sector**, seen in space and on the radar. Y
 
 ### Dropped
 - **Shade, cover, being unseen**, and every word about it: the owner's call.
-- **The ice storm**: see question 2.
+- **The ice storm**: an ice storm that does not stop anyone seeing has nothing left to do; slowing ships is not fun, and hurting them is the flare again.
 
 ## 3. Close calls *(Proposal)*
 - **What counts**: passing within **8 units** of a hull and not touching it for 0.35 s after.
