@@ -9,6 +9,7 @@ import { breakPart, shootFinisher, standAt, typed } from './capitalkit.js';
 import { CORE_WINDOW } from '../src/sim/capitalfight.js';
 import { BREAKUP_TIME } from '../src/sim/capitalbreak.js';
 import { open, raidMarks, shielded } from '../src/sim/capitalraid.js';
+import { LANE_TIME } from '../src/sim/broadside.js';
 import { LAST_SHELLS, STRIKE_GAP } from '../src/sim/finisher.js';
 import { createFinisherView } from '../src/render/finisher.js';
 import { createShield, FALL_TIME } from '../src/render/shield.js';
@@ -81,13 +82,17 @@ test('taken: yours, with the bonus paid once, by the clear; the fleet warps out,
 test("missed or left alone, your capital's guns end it as the window closes: a shell a second on each coupling, bow to stern; into the forge", () => {
   for (const at of [[700, 300, 0], [0, 6000, 0]]) {
     const { sim, cap } = fallen('meridian'), { ours } = capitalsOf(sim), left = cap.core.left;
-    const before = hold(sim, cap, at, left - 0.1);
+    const before = hold(sim, cap, at, left - LAST_SHELLS + 0.1);
+    assert.equal(ours.volley.shells.length, 3, 'their lanes glow, a shell each');
+    ours.volley.shells.forEach((s, k) => {
+      assert.ok(s.at >= LANE_TIME, `for ${s.at.toFixed(2)} s before it leaves`);
+      assert.ok(Math.abs(s.at + s.travel - LAST_SHELLS - k * STRIKE_GAP) < 2 * DT, `landing ${s.at + s.travel} s on`);
+    });
+    before.push(...hold(sim, cap, at, LAST_SHELLS - 0.2));
     assert.equal(cap.finishedBy, null);
     const last = typed(before, 'broadside');
     assert.equal(last.length, 1, 'its last shells, once');
     assert.ok(last[0].last && last[0].id === ours.id && last[0].target === cap.id && last[0].shots.length === 3);
-    const lands = last[0].shots.map((s) => s.delay + s.travel);
-    lands.forEach((t, k) => assert.ok(Math.abs(t - (LAST_SHELLS + k * STRIKE_GAP)) < 2 * DT, `${t}`));
     const torn = [];
     for (let i = 0; i < 4 / DT; i++) {
       sim.step(DT, controls(sim));
@@ -108,6 +113,16 @@ test("missed or left alone, your capital's guns end it as the window closes: a s
   assert.equal(typed(events, 'broadside')[0].shots.length, 4);
   assert.equal(cap.finishedBy, 'capital');
   assert.equal(typed(events, 'sectorClear')[0].finished, false, 'no bonus');
+});
+
+test('finished by you first, its foe\'s last lanes go dark and what is still in a gun never leaves it', () => {
+  const { sim, cap, fin } = fallen('meridian'), { ours } = capitalsOf(sim);
+  hold(sim, cap, [0, 6000, 0], cap.core.left - LAST_SHELLS + 0.1);
+  assert.ok(ours.volley.shells.every((s) => s.state === 'laid'));
+  fin.finish('player');
+  const events = hold(sim, cap, [0, 6000, 0], 1);
+  assert.equal(ours.volley, null);
+  assert.equal(typed(events, 'shellAway').length, 0);
 });
 
 test('a run left half done: the guns take only the couplings still standing', () => {

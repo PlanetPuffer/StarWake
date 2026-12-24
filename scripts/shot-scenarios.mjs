@@ -2662,11 +2662,13 @@ const WATCH = (design, view, frames = 1) => ({ call: `(() => {
   for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
   return 'ok';
 })()` });
+/** The first capital's broadside away. */
+const FIRED = { call: `(() => { const c = starwake.sim.capitals[0]; for (let i = 0; i < 30 && !c.volley?.fired; i++) starwake.advance(1 / 60); return c.volley?.fired ? 'ok' : 'FAIL: did not fire'; })()` };
 /** Its guns loaded `lead` seconds from now, and the fight watched until they fire. */
 const VOLLEY = (design, view, lead = 2.5) => [
-  { call: `(() => { starwake.sim.capitals[0].guns.reload = ${lead}; starwake.__volleys = starwake.sim.capitals[0].guns.volleys; return 'ok'; })()` },
+  { call: `(() => { starwake.sim.capitals[0].guns.reload = ${lead}; return 'ok'; })()` },
   WATCH(design, view, Math.round(lead * 60) - 6),
-  { call: `(() => { const c = starwake.sim.capitals[0]; for (let i = 0; i < 30 && c.guns.volleys === starwake.__volleys; i++) starwake.advance(1 / 60); return c.guns.volleys > starwake.__volleys ? 'ok' : 'FAIL: did not fire'; })()` },
+  FIRED,
 ];
 const BATTERY_SHOTS = (design, sky, quality = 'high') => {
   const tag = `${design}-${sky}${quality === 'low' ? '-low' : ''}`, full = quality === 'high';
@@ -2811,9 +2813,9 @@ const FAR_VOLLEY = (sky, quality = 'high') => [
   PAIR('meridian'),
   { call: TURN_PAIR(sky) },
   GUN_WATCH('meridian', sky, 'far', { frames: 900, pick: 'sim.capitals[0]' }),
-  { call: `(() => { starwake.sim.capitals[0].guns.reload = 2.5; starwake.__volleys = starwake.sim.capitals[0].guns.volleys; return 'ok'; })()` },
+  { call: `(() => { starwake.sim.capitals[0].guns.reload = 2.5; return 'ok'; })()` },
   GUN_WATCH('meridian', sky, 'far', { frames: 144, pick: 'sim.capitals[0]' }),
-  { call: `(() => { const c = starwake.sim.capitals[0]; for (let i = 0; i < 30 && c.guns.volleys === starwake.__volleys; i++) starwake.advance(1 / 60); return c.guns.volleys > starwake.__volleys ? 'ok' : 'FAIL: did not fire'; })()` },
+  FIRED,
   ...[['a', 3], ['b', 14], ['c', 30], ['d', 50], ['e', 70]].flatMap(([k, frames]) => [GUN_WATCH('meridian', sky, 'far', { frames, pick: 'sim.capitals[0]' }), { shot: `volley-${sky}${quality === 'low' ? '-low' : ''}-${k}` }]),
 ];
 
@@ -3125,7 +3127,108 @@ const HUD_FLIGHT = ({ side, sector }) => {
     ]),
   ];
 };
+
+/**
+ * A broadside as you meet it (the fleet war design, §3): the two capitals 900 apart, the first's lanes laid and held at
+ * `t` seconds of their glow (its shells leave at 2), your ship at `eye` looking at `at`, each a point in terms of its
+ * volley's `lane(k, along)` (shell k, 0 at its gun to 1 at its mark), `V` and `up`. `hud` keeps your ship and the HUD in
+ * the picture. A gunboat of theirs is held behind the lanes.
+ */
+const IN_LANES = (t, eye, at, hud = false) => ({ call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, cap = sim.capitals[0], up = (y) => new V(0, y, 0);
+  const lane = (k, a) => { const s = v.shells[k % v.shells.length], j = 1 - a; return s.from.clone().multiplyScalar(j * j).addScaledVector(s.mid, 2 * a * j).addScaledVector(s.to, a * a); };
+  if (!cap.volley || cap.volley.t > ${t}) { cap.volley = null; cap.guns.reload = 2; sw.advance(1 / 60); }
+  const v = cap.volley;
+  if (!v) return 'FAIL: no lanes laid';
+  for (let i = 0; i < 400; i++) {
+    for (const e of sim.enemies) if (e.role !== 'gunboat') e.alive = false;
+    const boat = sim.enemies.find((e) => e.role === 'gunboat' && e.alive) ?? sim.spawnEnemy('gunboat', lane(2, 0.55).add(up(-60)));
+    if (boat) { boat.arrival = 0; boat.flight.position.copy(lane(2, 0.55).add(up(-60))); boat.flight.velocity.set(0, 0, 0); }
+    f.position.copy(${eye}); f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, ${at}, new V(0, 1, 0)));
+    sw.aim.reset(f.quaternion);
+    if (i > 20 && v.t >= ${t} - 1e-6) break;
+    sw.advance(v.t >= ${t} - 1e-6 ? 0 : 1 / 60);
+  }
+  for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', ${hud} ? '' : 'none');
+  for (const el of document.querySelectorAll('.lock-warn')) el.style.animation = 'none'; // held lit, not caught mid-blink
+  return 'lanes at ' + v.t.toFixed(2);
+})()` });
+const LANE_EYES = {
+  inside: ['lane(1, 0.5).add(up(4))', 'lane(1, 0.1)', true],
+  beside: ['lane(1, 0.5).add(new V(-60, 45, 190))', 'lane(2, 0.55)', true],
+  above: ['lane(2, 0.5).add(new V(-420, 420, 760))', 'lane(2, 0.5)'],
+  gun: ['lane(0, 0).add(new V(-120, 90, -160))', 'lane(2, 0.8)'],
+  star: ['lane(2, 0.5).addScaledVector(new V(...sim.plan.star.pos).sub(lane(2, 0.5)).normalize(), -320)', 'lane(2, 0.5)', true], // the star behind them
+};
+const BROADSIDE_SHOTS = (design, sky, quality = 'high') => [
+  { call: JUMP(9, JSON.stringify({ planet: false, twist: null, capital: null, battle: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: sky === 'bright' ? GUN_SKY : SKIES[sky] }), `!starwake.sim.home`) },
+  { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` },
+  PAIR(design), WATCH(design, 'far', 700),
+  ...Object.entries(LANE_EYES).flatMap(([name, eye]) => [['lit', 0.6], ['due', 1.9], ['shells', 2.9]].flatMap(([when, t]) => [
+    IN_LANES(t, ...eye), { shot: `${design}-${sky}-${quality}-${name}-${when}` },
+  ])),
+];
+const HUD_OFF = { call: `(() => { for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none'); return 'ok'; })()` };
+/**
+ * The camera alone, your ship out of the picture, `d` from burning wreck `n` (oldest first), from the first of some
+ * angles with no rock and no capital between or by it: with the star behind the wreck (`bright`), or off to a side.
+ */
+const LOOK_AT_FALLEN = (n, d, bright) => ({ call: `(() => {
+  const sw = starwake, sim = sw.sim, cam = sw.gfx.camera, V = cam.position.constructor, all = [];
+  sw.gfx.scene.traverse((o) => { if (o.name === 'fallen') all.push(o); });
+  const at = all[${n}]?.position;
+  if (!at) return 'FAIL: no wreck';
+  const star = new V(...sim.plan.star.pos).sub(at).normalize(), side = new V(0, 1, 0).cross(star).normalize(), up = star.clone().cross(side), eye = new V(), p = new V();
+  const clear = () => {
+    const near = (pos, r) => { const k = Math.min(1, Math.max(0, p.copy(pos).sub(eye).dot(at.clone().sub(eye)) / ${d * d})); return p.copy(at).sub(eye).multiplyScalar(k).add(eye).distanceTo(pos) < r; };
+    return !sim.asteroids.some((a) => a.alive && near(a.pos, a.radius * 1.4 + 8)) && !sim.capitals.some((c) => near(c.flight.position, 330));
+  };
+  let found = false;
+  for (let i = 0; i < 400 && !found; i++) {
+    const turn = i * 2.4, off = ${bright ? '0.1 + 0.001 * i' : '1.2 + 0.0015 * i'}; // off the star, round it
+    eye.copy(star).multiplyScalar(-Math.cos(off)).addScaledVector(side, Math.sin(off) * Math.cos(turn)).addScaledVector(up, Math.sin(off) * Math.sin(turn)).multiplyScalar(${d}).add(at);
+    found = clear();
+  }
+  if (!found) return 'FAIL: rocks all round it';
+  sw.view.poseOf(sim.player).visible = false;
+  cam.position.copy(eye); cam.up.set(0, 1, 0); cam.lookAt(at); cam.updateMatrixWorld();
+  sw.view.redraw();
+  return 'wreck ' + ${n} + ' of ' + all.length + ' at ' + ${d};
+})()` });
+/** The big ships a fleet battle leaves burning (the fleet war design, §3): four of them downed at a battle's speed over your capital, from three distances. */
+const FALLEN_SHOTS = ({ side, sector }, sky, quality) => {
+  const rival = side === 'compact' ? 'hegemony' : 'compact';
+  const changes = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival }, sectorSeed: sky === 'bright' ? GUN_SKY : SKIES[sky] });
+  return [
+    { call: JUMP(sector, changes, 'true') }, QUALITY(quality), PASS(30, 'sim.capitals.length === 2 && !sim.opening'),
+    { call: `(() => {
+      const sw = starwake, sim = sw.sim, V = sim.player.flight.position.constructor, ours = sim.capitals.find((c) => c.side === sim.ship.side).flight.position;
+      for (const [i, role] of ['frigate', 'gunboat', 'gunboat', 'frigate'].entries()) {
+        const e = sim.spawnEnemy(role, ours.clone().add(new V((i - 1) * 90, 420 + 12 * (i % 2), 60 * (i % 3))));
+        if (!e) return 'FAIL: no room for the ' + role;
+        sw.advance(1 / 60);
+        e.flight.velocity.set(i % 2 ? 50 : -55, 12, i < 2 ? 30 : -30); // as fast as they fly in a battle
+        for (let k = 0; k < 30 && e.alive; k++) { sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new V(0, 0, 1), damage: 1e7, owner: 'player', life: 1, radius: 5 }); sw.advance(1 / 60); }
+        if (e.alive) return 'FAIL: the ' + role + ' stands';
+      }
+      for (let k = 0; k < 240; k++) sw.advance(1 / 30); // drawn on until the blasts have cleared and the smoke has streamed out
+      return 'down';
+    })()` },
+    HUD_OFF,
+    ...[['near', 30], ['usual', 90], ['far', 400]].flatMap(([name, d]) => [LOOK_AT_FALLEN(1, d, sky === 'bright'), { shot: `${sky}-${quality}-${name}` }]),
+    LOOK_AT_FALLEN(0, 90, sky === 'bright'), { shot: `${sky}-${quality}-frigate` },
+  ];
+};
 export const SCENARIOS = {
+  'battle-wrecks': {
+    describe: 'the big ships a fleet battle leaves burning where they fell, near, from the usual distance and far, on a dark sky and with the star behind them, High and Low (--side compact|hegemony; --sector 8)',
+    steps: (o) => [...launchRun(o.side, o.sector), ...invincible, ...FALLEN_SHOTS(o, 'dark', 'high'), ...FALLEN_SHOTS(o, 'bright', 'high'), ...FALLEN_SHOTS(o, 'dark', 'low'), ...FALLEN_SHOTS(o, 'bright', 'low')],
+  },
+  broadsides: {
+    describe: "a capital's broadside as you meet it: its lanes just lit, about to fire and with the shells in flight, from inside one, beside them, far above, by the guns and against the star, dark and bright, High and Low",
+    steps: (o) => [...launchRun(o.side ?? 'compact', 1), ...invincible, ...BROADSIDE_SHOTS('meridian', 'dark'), ...BROADSIDE_SHOTS('bastion', 'bright'), ...BROADSIDE_SHOTS('meridian', 'bright', 'low')],
+  },
   'flight-hud': {
     describe: 'the whole flight HUD, and the same frames with none of it, with what it says as JSON: a quiet sector, a full Tender, then a fleet battle with every slot full, a missile and a lock on you, in the dark and against a star',
     steps: HUD_FLIGHT,
