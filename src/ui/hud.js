@@ -235,6 +235,11 @@ export function volleyPips(sim) {
   return sim.ship.turrets ? sim.batteries.flanks.map((f) => f.load) : null;
 }
 
+/** A Grafter's marks, one a place for a stolen gun: the kind it wears there, or null empty, and whether it is `eating`; null on any other ship. */
+export function rackMarks(sim) {
+  return sim.ship.rack ? { guns: Array.from({ length: sim.ship.rack.count }, (_, k) => sim.rack.guns[k]?.kind ?? null), eating: sim.rack.feast > 0 } : null;
+}
+
 /** The words for what holds a Nightjar lit (dark.js heldLit). */
 const LIT_WORDS = Object.freeze({ landed: 'LANDED', leaving: 'IN TRANSIT', clamp: 'CLAMPING' });
 
@@ -1847,6 +1852,20 @@ export function createHud(root) {
       volleyUi[i].style.setProperty('--built', load.toFixed(2));
     });
   }
+  const rackBar = el('div', 'rack', kitRow);
+  rackBar.title = 'STOLEN GUNS';
+  let rackUi = [];
+  function updateRack(sim) {
+    const marks = rackMarks(sim);
+    setHidden(rackBar, !marks);
+    if (!marks) return;
+    if (rackUi.length !== marks.guns.length) {
+      rackBar.replaceChildren();
+      rackUi = marks.guns.map(() => el('i', 'rack-mark', rackBar));
+    }
+    rackBar.classList.toggle('eating', marks.eating);
+    marks.guns.forEach((kind, i) => { if (rackUi[i].dataset.gun !== (kind ?? '')) rackUi[i].dataset.gun = kind ?? ''; });
+  }
   function updatePack(sim) {
     const rows = packPips(sim);
     setHidden(packBar, !rows);
@@ -2534,6 +2553,7 @@ export function createHud(root) {
       updateModules(p);
       updatePack(sim);
       updateVolley(sim);
+      updateRack(sim);
       updateSupplies(p, sim.ship?.side);
       updateRoster(sim);
       cloakTint.classList.toggle('on', p.cloaked);

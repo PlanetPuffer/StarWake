@@ -314,6 +314,14 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .volley { display: flex; gap: 6px; }
 .volley-pip { width: 8px; height: 16px; border: 1px solid var(--hud-dim); border-radius: 2px; background: linear-gradient(to top, var(--hud-dim) calc(var(--built, 0) * 100%), transparent 0); }
 .volley-pip.on { background: var(--hud); border-color: var(--hud); }
+/* A Grafter's stolen guns: a mark a place, its gun's shape once it wears one (a twin barrel, a needle, a fat tube, a four-hole box), brighter while it eats. */
+.rack { display: flex; gap: 6px; }
+.rack-mark { width: 14px; height: 16px; color: var(--hud); background: no-repeat center / 4px 4px linear-gradient(var(--hud-dim), var(--hud-dim)); }
+.rack-mark[data-gun="repeater"] { background: no-repeat linear-gradient(currentColor, currentColor) 2px 0 / 3px 100%, no-repeat linear-gradient(currentColor, currentColor) 9px 0 / 3px 100%; }
+.rack-mark[data-gun="lance"] { background: no-repeat linear-gradient(currentColor, currentColor) center / 2px 100%; }
+.rack-mark[data-gun="cannon"] { background: no-repeat linear-gradient(currentColor, currentColor) center / 8px 100%; }
+.rack-mark[data-gun="launcher"] { background: conic-gradient(from 90deg at 5px 5px, transparent 270deg, currentColor 0) 1px 2px / 7px 7px; }
+.rack.eating .rack-mark { color: var(--ink); filter: drop-shadow(0 0 4px var(--hud)); }
 .mod-time { min-width: 26px; font-family: var(--font-mono); font-size: 11px; color: var(--hud-dim); }
 .mod[data-state="active"] .mod-time { color: var(--ink); }
 

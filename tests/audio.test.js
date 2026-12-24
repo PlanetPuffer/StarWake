@@ -174,6 +174,7 @@ test('every weapon, hit, blast and passage has a sound of its own', () => {
     ricochetFire: () => audio.ricochetFire(), massdriver: () => audio.massdriver(), spray: () => audio.spray(), seeker: () => audio.seeker(), penetrator: () => audio.penetrator(), swarm: () => audio.swarm(),
     energyFoe: () => audio.foe('energy', at(1)), kineticFoe: () => audio.foe('kinetic', at(1)), explosiveFoe: () => audio.foe('explosive', at(1)), acidFoe: () => audio.foe('acid', at(1)),
     lance: () => audio.beam(), overcharged: () => audio.overcharged(), mortar: () => audio.mortar(), pod: () => audio.pod(), turret: () => audio.turretShot(),
+    stolen: () => audio.stolenShot(false), stolenHeavy: () => audio.stolenShot(true), tendril: () => audio.tendril(0.6), grown: () => audio.gunGrown(), eaten: () => audio.gunEaten(),
     flak: () => audio.flak(), shellWarn: () => audio.shellWarn(), mine: () => audio.mineDrop(), wake: () => audio.mineArm(), emp: () => audio.emp(),
     shieldHit: () => audio.hit('shield'), hullHit: () => audio.hit('light'), fleshHit: () => audio.hit('creature'), explosion: () => audio.explosion(1),
     strongShieldHit: () => audio.hit('shield', 'strong'), weakHit: () => audio.hit('light', 'weak'), strongHullHit: () => audio.hit('light', 'strong'),

@@ -92,6 +92,9 @@ export function createRack(sim, { rng, spread, hidden, reaches, boltRadius, stri
   const tearable = (e, reach) => e.alive && !e.ace && e.dmg.hull <= TENDRIL.hurt * e.dmg.hullMax && gap(e) <= reach
     && gunOn(e) !== null && mayFire(sim, e, p.flight.position, hidden);
 
+  /** Seconds the tendril takes to tear `e`'s gun off. */
+  const pullTime = (e) => (LIGHT.has(e.role) ? TENDRIL.light : TENDRIL.heavy);
+
   function letGo() {
     if (state.prey) emit({ type: 'tendrilSlip', id: state.prey.id });
     state.prey = null;
@@ -123,9 +126,9 @@ export function createRack(sim, { rng, spread, hidden, reaches, boltRadius, stri
         state.prey = e;
       }
       if (!state.prey) return;
-      emit({ type: 'tendril', id: state.prey.id, pos: state.prey.flight.position.clone() });
+      emit({ type: 'tendril', id: state.prey.id, seconds: pullTime(state.prey), pos: state.prey.flight.position.clone() });
     }
-    state.pull += dt / (LIGHT.has(state.prey.role) ? TENDRIL.light : TENDRIL.heavy);
+    state.pull += dt / pullTime(state.prey);
     if (state.pull < 1 - 1e-9) return;
     const prey = state.prey;
     state.prey = null;

@@ -162,6 +162,12 @@ export const WEAPON_SOUNDS = Object.freeze({
     k.buzz('triangle', 330 * k.about(0.03), 120, 2, 0.8, t, 0.12, 0.07, out);
     k.burst(t, 0.05, 0.05, 'lowpass', 1500, 400, out);
   } },
+  /** A Grafter's stolen gun, under your own: a small wet spit, or (`heavy`) a cannon's thud. */
+  stolenShot: { bus: 'yours', takes: 1, dur: (heavy) => (heavy ? 0.26 : 0.1), play(k, t, out, heavy) {
+    if (heavy) k.tone('thump', 118, 44, t, 0.24, 0.3, out);
+    k.burst(t, heavy ? 0.14 : 0.07, 0.2, 'bandpass', heavy ? 760 : 1250, heavy ? 260 : 560, out, { q: 1.5, a: 0.004 });
+    k.tone('triangle', heavy ? 210 : 420, heavy ? 110 : 230, t, heavy ? 0.12 : 0.06, 0.07, out);
+  } },
 });
 
 /** The modules, shields and side abilities, each side's with a family likeness. */
@@ -281,6 +287,22 @@ export const POWER_SOUNDS = Object.freeze({
     k.tone('thump', 140, 50, t, 0.25, 0.32, out, { a: 0.01 });
     k.burst(t + 0.16, 0.8, 0.09, 'highpass', 2800, 4600, out, { a: 0.1 });
     bubbles(k, t + 0.1, 0.5, 7, 0.06, out); }),
+  /** A Grafter's tendril: a wet snap as it lands, then it creaks for as long as it pulls. */
+  tendril: { bus: 'yours', takes: 1, dur: (seconds) => seconds + 0.1, play(k, t, out, seconds) {
+    k.burst(t, 0.09, 0.3, 'bandpass', 2300, 520, out, { q: 1.3, a: 0.003 });
+    k.tone('thump', 170, 62, t, 0.12, 0.22, out);
+    for (let i = 0, n = Math.round(seconds / 0.13); i < n; i++) k.buzz('sawtooth', (74 + 60 * (i / n)) * k.about(0.05), 92 + 70 * (i / n), 1.41, 1.1, t + 0.1 + i * 0.13, 0.11, 0.05 + 0.04 * (i / n), out, { a: 0.03 });
+  } },
+  /** The gun it tore off takes root. */
+  gunGrown: power(0.62, (k, t, out) => {
+    k.burst(t, 0.1, 0.2, 'bandpass', 1500, 420, out, { q: 1.4, a: 0.006 });
+    k.clang(300, t + 0.3, 0.2, 0.05, out);
+    k.tone('thump', 120, 52, t + 0.3, 0.22, 0.26, out);
+    bubbles(k, t + 0.08, 0.3, 5, 0.05, out, 220, 700); }),
+  /** It eats the gun instead: a soft pulse. */
+  gunEaten: power(0.72, (k, t, out) => {
+    for (const [d, p] of [[0, 0.24], [0.2, 0.17], [0.4, 0.11]]) k.tone('thump', 96, 58, t + d, 0.28, p, out, { a: 0.03 });
+    bubbles(k, t + 0.05, 0.4, 5, 0.04, out, 180, 520); }),
   /** A skin torn off. */
   shed: power(0.68, (k, t, out) => {
     for (let i = 0; i < 9; i++) k.burst(t + i * 0.032, 0.035, 0.15 * (1 - i * 0.06), 'bandpass', 900 + i * 210, 700 + i * 150, out, { q: 1.6 });

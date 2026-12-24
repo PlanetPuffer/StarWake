@@ -5,7 +5,7 @@
 import { COWL, PRIMARIES, SECONDARIES, WELL, bare } from './arsenal.js';
 
 /** Where the knots stand on a ship of the middle size: left shoulder, right shoulder, by the spine (else the sim's own pivots). */
-const KNOTS = [[-1.1, 0.56, 0.2], [1.1, 0.56, 0.2], [-0.52, 0.79, 0.85]];
+const KNOTS = [[-1.1, 0.56, 0.2], [1.1, 0.56, 0.2], [-0.52, 0.84, 0.85]];
 /** Where the tendril leaves the bow, in the kit's units. */
 export const MOUTH = Object.freeze([0, 0.12, -2.35]);
 
@@ -72,7 +72,7 @@ export function grafter(k, { mounts = null } = {}) {
       vein(k, [[x * 0.62, y - 0.12, z - 0.7], [x * 0.92, y - 0.06, z - 0.4], [x * 1.16, y - 0.22, z], [x * 0.95, y - 0.1, z + 0.55]]);
     } else lump(k, [x, y - 0.3, z], [0.4, 0.28, 0.6]);
     // The knot: a cup of flesh with a lit rim, that a gun's root fills.
-    const lean = shoulder ? s * 1.05 : 0, c = Math.cos(lean), n = Math.sin(lean), at = (a, h) => [x + a[0] * c + h * n, y - a[0] * n + h * c, z + a[1]];
+    const lean = shoulder ? s * 1.29 : 0, c = Math.cos(lean), n = Math.sin(lean), at = (a, h) => [x + a[0] * c + h * n, y - a[0] * n + h * c, z + a[1]];
     lump(k, at([0, 0], -0.2), [0.31, 0.2, 0.33]);
     k.detail(() => { const ring = Array.from({ length: 9 }, (_, j) => at([0.2 * Math.sin((j * Math.PI) / 4), 0.2 * Math.cos((j * Math.PI) / 4)], -0.06)); for (let j = 0; j < 8; j++) k.rod(ring[j], ring[j + 1], 0.03, { paint: 'vein', seg: 5 }); });
   });
@@ -107,13 +107,13 @@ export function grafter(k, { mounts = null } = {}) {
     flame: 1.25,
     guns: [{ at: [0, 0.16, -3.0], u: 0.82, hold: gunCollar }],
     secondary: [
-      { at: [1.18, -0.2, 1.52], u: 0.48, pair: true, hold: rackCollar },
+      { at: [1.16, -0.26, 1.56], u: 0.48, pair: true, hold: rackCollar },
       { at: [0, -0.4, 1.4], u: 0.86, dir: -1, hold: rackCollar },
     ],
     hardpoints: {
       unit: 0.8,
       shield: { tip: [-1.35, -0.02, 1.3], edge: [[-1.0, 0.04, 0.95], [-1.4, -0.02, 1.35]], flank: { at: [0.72, -0.1, -1.35], h: 0.3, d: 0.5, yaw: 0.12 }, collar: { at: [0, 0, -1.25], hw: 0.7, hh: 0.42 } },
-      module: [-1, 1].map((s) => ({ at: [s * 0.45, 0.46, 1.62], dir: 1 })),
+      module: [-1, 1].map((s) => ({ at: [s * 0.45, 0.42, 1.74], dir: 1 })),
     },
   };
 }
@@ -138,7 +138,7 @@ export const STOLEN_MODELS = {
     }
   }),
   lance: (k) => onRoot(k, 0.16, 0.22, () => {
-    k.hull([[-1.75, 0.02, 0.02, 0.02], [-1.1, 0.07, 0.07, 0.07], [0.0, 0.13, 0.14, 0.12], [0.45, 0.17, 0.2, 0.14], [0.62, 0.1, 0.12, 0.1]], { section: 'facet', paint: (z) => (z < -1.1 ? 'metal' : 'body'), ends: ['lamp', 'dark'], both: false });
+    k.hull([[-1.5, 0.02, 0.02, 0.02], [-1.1, 0.07, 0.07, 0.07], [0.0, 0.13, 0.14, 0.12], [0.45, 0.17, 0.2, 0.14], [0.62, 0.1, 0.12, 0.1]], { section: 'facet', paint: (z) => (z < -1.1 ? 'metal' : 'body'), ends: ['lamp', 'dark'], both: false });
     for (const z of [-1.0, -0.65, -0.3]) k.drum([0, 0], [[z, 0.08, 0.08, 'accent'], [z, 0.17, 0.17, 'accent'], [z + 0.09, 0.17, 0.17, 'accent'], [z + 0.09, 0.08, 0.08, 'accent']], { both: false, seg: 10 });
     k.box([0.06, 0.2, 0.4], [0.02, 0.26, 0.2], { paint: 'dark', both: false });
   }),

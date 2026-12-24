@@ -2,7 +2,9 @@
 // without its gun, and the stolen guns (src/sim/rack.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
+import { createRng } from '../src/core/rng.js';
+import { inArc } from '../src/sim/batteries.js';
 import { SHIPS, buy, chooseSide, chooseShip, flyable, mergeProgress, priceOf, refusalOf, shipStats, startingProgress } from '../src/sim/progress.js';
 import { RACK_SOURCE, STOLEN, TENDRIL, WORN_MOST, grownSet, gunOn, placeFor } from '../src/sim/rack.js';
 import { advanceRun, createRun, foldLeg, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
@@ -248,8 +250,10 @@ test('they fire any way, and hold past their reach and while cloaked', () => {
     e.keep = () => placeAhead(sim, e, ahead * 150, side * 150);
     const out = fired(sim);
     run(sim, 3, hold(sim, e));
-    assert.ok(out.length >= 12, `${side}, ${ahead}: ${out.length}`);
+    assert.ok(out.length >= 10, `${side}, ${ahead}: ${out.length}`); // two of the three, at the least
   }
+  const { plan } = grafter().player, way = new Vector3(), level = new Quaternion(), rng = createRng(4), any = () => way.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1));
+  for (let i = 0; i < 400; i++) assert.ok(any() && plan.pivots.some((spec) => inArc(spec, level, way)), `none bears on ${way.toArray()}`);
   const sim = grafter({}, CLOAK);
   wear(sim, 'repeater', 'cannon', 'lance');
   const e = prey(sim, 'dart', 700, 1), out = fired(sim);
