@@ -20,17 +20,17 @@ const SHEETS = {
   'walker-shapes': [
     ['A: the keep', { ...DUST, dist: 230, up: 62, lookUp: 78, aside: 30, models: [w('keep', { yaw: 0.6 })] }],
     ['B: the gantry', { ...DUST, dist: 230, up: 62, lookUp: 78, aside: 30, models: [w('gantry', { yaw: 4.6 })] }],
-    ['C: the siege gun (my pick)', { ...DUST, dist: 230, up: 62, lookUp: 78, aside: 30, models: [w('siege', { yaw: 4.3 })] }],
+    ['C: the siege gun (my pick)', { ...DUST, dist: 255, up: 62, lookUp: 78, aside: -8, models: [w('siege', { yaw: 4.3 })] }],
   ],
   'walker-grounds': [
-    ['On rock', { ...ROCK, dist: 260, aside: 40, models: [w('siege', { yaw: 4.6, still: false, walked: 3.2, pitch: 0.1 })] }],
+    ['On rock', { ...ROCK, from: 3.7, dist: 250, aside: 10, models: [w('siege', { yaw: 6.1, still: false, walked: 3.2, pitch: 0.1 })] }],
     ['In dust, from far off', { ...SAND, dist: 620, up: 70, lookUp: 80, aside: 60, models: [w('siege', { yaw: 2.2, still: false, walked: 1.2, dust: 0xc09468, side: 'rogue' })] }],
     ['On ice', { ...ICE, dist: 240, aside: 40, models: [w('siege', { yaw: 4.4, still: false, walked: 2.1, side: 'compact' })] }],
   ],
   'walker-fight': [
-    ['It plants its feet and fires', { ...DUST, dist: 230, aside: 40, models: [w('siege', { yaw: 4.75, kneel: 0.12, pitch: 0.1, fire: 1, recoil: 0.6, dust: 0xc09468 })] }],
-    ['Its legs broken, on its knees', { ...ICE, dist: 185, up: 110, lookUp: 32, aside: -34, models: [w('siege', { yaw: 4.2, kneel: 1, broken: [2, 3, 4, 5], open: 1, pitch: -0.1 })] }],
-    ['The core, open behind', { ...DUST, dist: 150, up: 105, lookUp: 45, aside: 22, models: [w('siege', { yaw: 2.6, kneel: 1, broken: [2, 3, 4], open: 1, pitch: -0.1 })] }],
+    ['It plants its feet and fires', { ...DUST, dist: 240, aside: 12, models: [w('siege', { yaw: 4.75, kneel: 0.12, pitch: 0.1, fire: 1, recoil: 0.6, dust: 0xc09468 })] }],
+    ['Its legs broken, on its knees', { ...ICE, dist: 185, up: 110, lookUp: 32, aside: -34, models: [w('siege', { yaw: 4.2, kneel: 1, broken: [0, 1, 3, 5], settle: 0xd4d6e2, open: 1, pitch: -0.1 })] }],
+    ['The core, open behind', { ...DUST, dist: 165, up: 108, lookUp: 36, aside: 44, models: [w('siege', { yaw: 2.9, kneel: 1, broken: [3, 4, 5], settle: 0xc09468, open: 1, pitch: -0.1 })] }],
   ],
   'diving-warship': [
     ['Up to fire, its vents open', { ...SEA, dist: 200, up: 62, lookUp: 22, aside: 25, models: [{ make: 'diver', yaw: 2.3, fire: 1 }] }],

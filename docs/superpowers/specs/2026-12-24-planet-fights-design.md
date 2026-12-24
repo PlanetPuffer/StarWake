@@ -58,19 +58,19 @@ A run of 15 sectors meets about four planets, so one or two mini-bosses. One at 
 
 - **A, the keep.** A tower on five thick legs, guns all round, its core under a crown of plates. The most like a building; it has no moment when it is plainly about to fire.
 - **B, the gantry.** A long low bridge between two pairs of legs, guns slung below. You can fly under it. The least like a gun, and the hardest to read from the front.
-- **C, the siege gun (my pick).** One gun as long as the whole machine, on a round mount, with six legs set all round it like the outriggers of a crane. It has no front, no head and no body to speak of; the gun turns on top. The legs bend at a lit knee. It stands about 100 to 150 high with its gun up, some twenty times your ship.
+- **C, the siege gun (my pick).** One gun as long as the whole machine, slung low in a yoke open at the front, and six tall legs arching over it to hold it up. There is no hull and no deck: it is a gun being carried. The knees stand higher than the gun, each with a lit lamp, so you can hit them from the air. About 130 high at the knees, some twenty times your ship.
 
-None is a film's walker: no animal with a head, no box on two legs, no pod on three. A reader who had not been told what the pictures were said that the first C, a long hull with legs in two rows and the gun on its back, recalled one all the same. So it was drawn again on the round mount. The same reader said it of B, which is as it was.
+None is meant to be a film's walker: no animal with a head, no box on two legs, no pod on three. Readers who were not told what they were looking at checked that. They said the first C, a long hull with legs in two rows and the gun on its back, was strongly like one (4 of 5), so it was drawn again from nothing. The new C reminds them a little of a film's spider droid (3 of 5), A of nothing much (1), B faintly of the known family (2).
 
 | What it does | How you see it coming | What you do |
 |---|---|---|
-| **The great gun**, every 9 seconds: one shell, 45 damage, speed 420, range 900; it bursts 18 wide | It stops and plants all six feet with a thud (1 s), the barrel levels at you (1 s), rows of lamps along it light one after another (1.6 s), a thin red line shows its aim and stops following for the last 0.4 s | Cross its line late, put a hill between you, or be close: it cannot aim below its own deck |
-| **Two deck turrets**, within 450: a burst of four ordinary bolts every 3 seconds, 6 damage each | Their lamps, half a second; red bolts | Keep moving. One stands on each side of the gun, so from either side only one reaches you |
+| **The great gun**, every 9 seconds: one shell, 45 damage, speed 420, range 900; it bursts 18 wide | It stops and plants all six feet with a thud (1 s), the barrel levels at you (1 s), rows of lamps along it light one after another (1.6 s), a thin red line shows its aim and stops following for the last 0.4 s | Cross its line late, put a hill between you, or be close: it cannot aim down past its own feet |
+| **Two turrets on the yoke**, within 450: a burst of four ordinary bolts every 3 seconds, 6 damage each | Their lamps, half a second; red bolts | Keep moving. One stands on each side of the gun, so from either side only one reaches you |
 | **Its fall** | Three knees gone: it leans, groans and drops over 1.5 s | Do not be under it |
 
-On its knees it cannot use the great gun. The house behind the gun falls open in two halves and the core stands bare in a cage, best hit from behind and above. The turrets still fire.
+On its knees it cannot use the great gun. The house on the back of the yoke falls open in two halves and the core stands bare in a cage, best hit from behind and above. The turrets still fire.
 
-**How it moves.** *(Proposal)* When the planet loads, a path 500 to 900 long is found for it over ground gentler than about 20 degrees, clear of water, sites, roads, landmarks and buildings. With no such path, that planet has no walker. It walks this beat to and fro at 9 a second, stately, stopping to fire. Each foot is placed on the real ground and stays there until its next step (on ice, never into a crack); the deck rides level over them. So it cannot walk through a hill. Its legs and deck are solid: you can fly between the legs, and you can crash into them. Enemy pilots steer round it as round a landmark.
+**How it moves.** *(Proposal)* When the planet loads, a path 500 to 900 long is found for it over ground gentler than about 20 degrees, clear of water, sites, roads, landmarks and buildings. With no such path, that planet has no walker. It walks this beat to and fro at 9 a second, stately, stopping to fire. Each foot is placed on the real ground and stays there until its next step (on ice, never into a crack); the yoke rides level between them. So it cannot walk through a hill. Its legs, yoke and gun are solid: you can fly between the legs, and you can crash into them. Enemy pilots steer round it as round a landmark.
 
 **Left alone**, it walks its beat and fires over the horizon every 20 seconds or so.
 
@@ -145,7 +145,7 @@ Alien worlds should have an animal rather than a machine: something as large as 
 
 `new-worlds.jpg`, the third picture. Rocky terrain with lower peaks and green valley floors, thick with firs; sites and guns stand in clearings.
 
-**How it stays cheap:** all the trees are one draw of one 42-triangle fir, about 6500 of them, within 1150 of the middle. No trunk, no shadow of their own, no collision: you brush through the crowns and needles fly. It measured no slower than the same ground bare, because the trees hide ground that costs more to draw. Its hazard is low mist in the valleys at first; a burning wood is tempting and left out, for smoke is the dear part.
+**How it stays cheap:** all the trees are one draw of one 42-triangle fir, about 6500 of them, within 1150 of the middle. No trunk, no shadow of their own, no collision: you brush through the crowns and needles fly. It measured no slower than the same ground bare: the trees hide ground that costs more to draw. Its hazard is low mist in the valleys at first; a burning wood is tempting and left out, for smoke is the dear part.
 
 Its sites, guards, convoys and creatures are rocky's. Trees stand clear of sites, roads and landmarks. Shots and sight pass through crowns, so a gun never hides unfairly. The walker can walk here, over the trees. Beyond 1150 the wood would stop in the haze, while sites may stand out to 1450: the build moves the wood with you instead, or thins it outward. How it is met is written under the gas giant.
 
@@ -171,24 +171,26 @@ Its sites, guards, convoys and creatures are rocky's. Trees stand clear of sites
 
 ## 5. Frame cost
 
-Measured on the owner's kind of machine (M2 Pro), at 1728 by 1000 and double density, High quality, by drawing each view with and without the thing. **Other builds were running, so the whole-frame figures are too high; only the differences are worth reading.** `npm run gpuframe` and `npm run heat` on the real game are each step's own check, with the 12 ms limit.
+Measured on an M2 Pro at 1728 by 1000 and double density, High quality, by drawing each view with and without the thing, four times over. **Other builds were running, so the whole-frame figures are too high (10 to 15 ms) and are not a check of the 12 ms limit; only the differences are worth reading, and those to a few tenths.** `npm run gpuframe` and `npm run heat` on the real game are each step's own check.
 
 | | Milliseconds more a frame | Triangles | Draws |
 |---|---|---|---|
-| Walker, standing | 0 to 0.2 | 23,300 | 24 |
+| Walker, standing | up to 0.2 | 21,100 | 24 |
 | Walker on its knees, with smoke | 0.3 | | |
-| Diving warship | under 0.1 | 4,800 | 9 |
-| Sky fortress | 0.1 to 0.2 | 18,600 | 22 |
-| A pair of grazers | under 0.2 | 6,500 | 4 |
-| Warden | 0.1 (one run read 1.5, and is not trusted) | 4,700 | 2 |
-| Airfield | under 0.1 | 9,200 | 13 |
+| Diving warship | none seen | 4,800 | 9 |
+| Sky fortress | 0.2 to 0.3 | 18,600 | 22 |
+| A pair of grazers | 0 to 0.4 | 6,500 | 4 |
+| Warden | none seen | 4,700 | 2 |
+| Airfield | none seen | 9,200 | 13 |
 | A landmark (the ring) | 0.1 to 0.4 | | |
-| New clouds in place of today's | 0 to 0.1 | | |
-| Signs of war | under 0.1 | | |
+| New clouds in place of today's | 0 to 0.3 | | |
+| Signs of war | up to 0.2 | | |
 | Gas giant, against the ocean | 3 fewer | | |
-| Forest, against the same ground bare | 0.4 fewer | 272,000 | 1 |
+| Forest, against the same ground bare | 0.3 fewer | 272,000 | 1 |
 
-The first high clouds were worked out for every pixel of every frame and cost up to 1.0 ms. Drawn once onto a picture and only looked up after, they cost nothing that can be measured. The game must do it that way.
+One reading in about ten stood a millisecond or more off the others, either way (the clouds over the ocean once read 1.0 more, the warden once 1.5, the forest once 2.2 fewer); I put those down to the other builds, and step 7 must settle the clouds on a quiet machine.
+
+The first high clouds were worked out for every pixel of every frame and cost up to 1.0 ms. Drawn once onto a picture and only looked up after, they cost 0 to 0.3. The game must do it that way.
 
 Not measured: Low quality, heat, loading time, and the simulation's own cost of a walker's feet (six ground lookups a step).
 
@@ -202,7 +204,7 @@ Not measured: Low quality, heat, loading time, and the simulation's own cost of 
 
 - Over many seeds: how often mini-bosses come; never with a convoy, never on a Bloom pilot's own ground or a Bloom-held planet; no earlier draw of any run changes.
 - The sector clears and the gate opens with the mini-boss untouched. It never fires on a pilot who neither hits it nor comes close. Clearing every target never wakes it.
-- The walker's feet are on the ground within 0.5 at every step over 200 planets; its deck never touches terrain, building or landmark. The warship never touches the bottom or an island. The fortress never touches a tower.
+- The walker's feet are on the ground within 0.5 at every step over 200 planets; its yoke and gun never touch terrain, building or landmark. The warship never touches the bottom or an island. The fortress never touches a tower.
 - Every attack that harms has its warning, at its full length, before it.
 - Core sealed until the third part, then open; pay is exactly the table's however many parts are left, no combo; one hull patch. Wingmen never fire on it.
 - `surfaceMix` is unchanged; grazers, wardens and an airfield's groups come as often as the table says; no creature comes to a city.

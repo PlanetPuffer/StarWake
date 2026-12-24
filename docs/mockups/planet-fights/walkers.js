@@ -69,31 +69,29 @@ const heart = (r, h) => (k) => {
 };
 
 const BARREL = 15.5;
-/** `n` places round a circle `r` wide, the first pair either side of straight ahead. */
-const ring = (n, r, y = 0) => Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n) * Math.PI * 2; return [Math.sin(a) * r, y, -Math.cos(a) * r]; });
+/** Places `r` out in pairs, each pair `angles` degrees round from straight ahead. */
+const around = (angles, r, y = 0) => angles.flatMap((d) => [1, -1].map((s) => [s * Math.sin((d * Math.PI) / 180) * r, y, -Math.cos((d * Math.PI) / 180) * r]));
 const DESIGNS = {
-  /** C: one great gun on a round mount, six legs set all round it like a crane's outriggers. No front, no body. */
+  /** C: one great gun slung in a yoke open at the front, six legs arching over it to hold it up. There is no deck and no hull. */
   siege: {
-    label: 'C', stand: 5.9, low: 1.75, a: 4.6, b: 7.2, w: 1.12, toes: 4, reach: 1.9,
-    hips: ring(6, 4.1, 0.1), feet: ring(6, 9.6).map(([x, , z]) => [x, z]),
-    order: [0, 0.5, 0.17, 0.67, 0.33, 0.83],
+    label: 'C', stand: 7.6, low: 2.0, a: 5.6, b: 10.6, w: 1.15, toes: 4, reach: 2.0,
+    hips: around([42, 98, 154], 4.5, 0.5), feet: around([36, 96, 156], 9.2).map(([x, , z]) => [x, z]),
+    order: [0, 0.5, 0.33, 0.83, 0.66, 0.16],
     build(kit) {
-      const hull = kit((k) => {
-        const deck = (tiers) => k.drum([0, 0], tiers.map(([y, r, p]) => [y, r, r, p]), { both: false, seg: 12, stand: [0, 0] });
-        deck([[-1.5, 0.01, 'dark'], [-1.5, 1.7, 'dark'], [-1.1, 2.5, 'dark'], [-0.8, 4.2, 'dark'], [-0.35, 4.75, 'body'], [0.35, 4.85, 'accent'], [0.55, 4.85, 'body'], [0.85, 4.5, 'dark'], [0.85, 3.9, 'body'], [1.0, 3.8, 'body'], [1.02, 0.01, 'body']]);
-        for (let i = 0; i < 12; i++) { // armour round its rim, a lit slot between
-          const a = (i / 12) * Math.PI * 2, at = (r, y) => [Math.sin(a) * r, y, -Math.cos(a) * r];
-          k.hull([[-0.3, 1.0, 0.16, 0.1, 0, 4.72], [0.42, 1.06, 0.16, 0.1, 0, 4.86]], { section: 'block', paint: i % 4 === 1 ? 'patch' : 'body', rot: [-Math.PI / 2, 0, a], pivot: [0, 0, 0] });
-          k.box([0.5, 0.12, 0.9], at(3.3, 1.02), { paint: i % 3 ? 'dark' : 'patch', both: false, rot: [0, -a, 0] });
-          if (i % 2) for (const d of [-0.16, 0, 0.16]) k.box([0.2, 0.09, 0.12], [Math.sin(a + d) * 5.0, 0.1, -Math.cos(a + d) * 5.0], { paint: 'lamp', cut: 0, both: false, rot: [0, -a - d, 0] });
-          else k.box([1.7, 1.25, 1.5], at(4.35, 0.05), { paint: 'dark', both: false, rot: [0, -a, 0], nose: [0.8, 0.8] }); // where a leg hangs
+      const R = 4.3, hull = kit((k) => {
+        for (let i = 0; i < 10; i++) { // the yoke: ten blocks round a circle, none in front
+          const a = ((38 + (i + 0.5) * 28.4) * Math.PI) / 180, rot = [0, Math.PI / 2 - a, 0], end = i === 0 || i === 9, o = { rot, pivot: [0, 0, 0] };
+          const h = k.hull([[-1.12, 0.62, 0.42, 0.62, R, 0], [-0.8, 0.86, 0.62, 0.86, R, 0], [0.8, 0.86, 0.62, 0.86, R, 0], [1.12, 0.62, 0.42, 0.62, R, 0]], { section: 'block', paint: end ? 'accent' : i % 3 === 1 ? 'patch' : 'body', ends: ['dark', 'dark'], ...o });
+          k.plate(h, [-0.6, 0.6], [1.2, 2.6], { rise: 0.09, paint: 'body', both: false, ...o });
+          k.box([0.5, 0.16, 1.5], [R, 0.68, 0], { paint: 'dark', both: false, ...o });
+          for (const z of [-0.42, 0, 0.42]) if ((i * 3 + z * 10) % 4 > 0.3) k.box([0.08, 0.1, 0.24], [R + 0.88, -0.12, z], { paint: 'lamp', cut: 0, both: false, ...o });
         }
-        for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, b = a + Math.PI / 12, r = 4.45; rail(k, [[Math.sin(a) * r, 0.9, -Math.cos(a) * r], [Math.sin(b) * r, 0.9, -Math.cos(b) * r]]); }
-        k.box([2.8, 0.4, 4.0], [0, 1.0, 3.6], { paint: 'dark', both: false }); // the well its house stands over
-        k.rod([2.4, 1.0, 3.4], [2.4, 5.0, 3.5], 0.05, { seg: 6, paint: 'metal' });
-        k.box([0.1, 0.1, 0.1], [2.4, 5.05, 3.5], { paint: 'lamp', cut: 0, both: false });
-        // The trunnion cheeks that hold the gun.
-        k.sheet([[-1.8, 0], [1.5, 0], [0.8, 2.1], [-0.6, 2.1]], 1.14, 0.42, { paint: 'body', edge: 'dark', both: true, rot: [Math.PI / 2, 0, Math.PI / 2], pivot: [0, 0, 0] });
+        for (const s of [-1, 1]) { // the arms that carry the gun's trunnion in from the yoke
+          k.hull([[-2.3, 0.3, 0.7, 0.7, s * 1.5, 0], [-1.4, 0.36, 1.1, 1.0, s * 1.5, 0], [0.6, 0.4, 1.0, 1.0, s * 1.6, 0], [3.4, 0.5, 0.5, 0.7, s * 1.9, 0]], { section: 'block', paint: 'body', ends: ['dark', 'dark'] });
+          k.rod([s * 1.9, -0.1, 0.6], [s * 4.0, -0.1, 0.9], 0.42, { seg: 14, paint: 'dark' }); k.rod([s * 1.8, -0.1, -1.2], [s * 3.7, -0.1, -1.9], 0.3, { seg: 12, paint: 'metal' });
+        }
+        k.box([3.0, 0.5, 3.6], [0, 0.0, 4.2], { paint: 'dark', both: false }); // the well its house stands over
+        k.rod([2.3, 0.5, 4.2], [2.3, 4.6, 4.3], 0.05, { seg: 6, paint: 'metal' }); k.box([0.1, 0.1, 0.1], [2.3, 4.65, 4.3], { paint: 'lamp', cut: 0, both: false });
       });
       const gun = kit((k) => { // about its trunnion, the muzzle at -Z
         const L = BARREL, step = (z, r, p) => [z, r, r, p];
@@ -113,12 +111,12 @@ const DESIGNS = {
       return { hull, gun, doors, heart: kit(heart(1.35, 2.5)), turrets: [kit(turret(0.8)), kit(turret(0.8))] };
     },
     set(m, { pitch = 0.2, traverse = 0, recoil = 0, open = 0 }) {
-      m.gun.position.set(0, 2.5, -0.2);
+      m.gun.position.set(0, 0.1, -1.4);
       m.gun.rotation.set(pitch, traverse, 0, 'YXZ');
       m.gun.translateZ(recoil * 1.6);
-      m.turrets.forEach((t, i) => { const s = i ? 1 : -1; t.position.set(s * 3.4, 1.0, -0.4); t.rotation.set(0, -s * 0.7, 0); });
-      m.heart.position.set(0, 1.2 + 0.5 * open, 3.4); m.heart.visible = open > 0.02;
-      m.doors.forEach((d, i) => { const s = i ? 1 : -1; d.position.set(s * 0.95 * open, 1.1 - 0.1 * open, 3.7); d.rotation.set(0, 0, -s * 0.95 * open); });
+      m.turrets.forEach((t, i) => { const s = i ? 1 : -1; t.position.set(s * 4.1, 0.72, 1.9); t.rotation.set(0, -s * 0.9, 0); });
+      m.heart.position.set(0, 0.2 + 0.5 * open, 3.9); m.heart.visible = open > 0.02;
+      m.doors.forEach((d, i) => { const s = i ? 1 : -1; d.position.set(s * 0.95 * open, 0.15 - 0.1 * open, 4.2); d.rotation.set(0, 0, -s * 0.95 * open); });
     },
     muzzle: BARREL,
   },

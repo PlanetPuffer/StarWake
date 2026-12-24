@@ -1,7 +1,7 @@
 // The film: a siege walker crosses the sand, plants, charges and fires; its legs go, it kneels, its heart is hit. Twelve seconds.
 import { THREE, drawFrame, flyTo, gfx, surface } from './stage.js';
 import { newSky, oldClouds } from './air.js';
-import { bolt, flare, plume, streak } from './fx.js';
+import { bolt, flare, plume, shade, streak } from './fx.js';
 import { UNIT, walker } from './walkers.js';
 
 export const SECONDS = 12;
@@ -23,6 +23,7 @@ export function next(rate) {
   live.clear();
   const fwd = new THREE.Vector3(-Math.sin(YAW), 0, -Math.cos(YAW));
   const far = Math.min(t, STOP) - Math.max(0, Math.min(t, STOP) - (STOP - 0.9)) ** 2 / 1.8, walked = (far * WALK) / UNIT, at = [SPOT[0] + fwd.x * (walked * UNIT - 8), SPOT[1] + fwd.z * (walked * UNIT - 8)];
+  live.add(shade(T, at, 120, 0.6));
   const kneel = 0.1 * ease(4.4, 5.2, t) + 0.16 * ease(8.5, 8.9, t) + 0.74 * ease(9.1, 10.1, t) ** 1.6, charge = ease(5.0, FIRE, t) * Number(t < FIRE), since = t - FIRE;
   const broken = Object.fromEntries(HITS.map(([h, i]) => [i, ease(h, h + 0.9, t)]));
   // You: in from far off, round its side, then up and over its back.

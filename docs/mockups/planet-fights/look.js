@@ -5,7 +5,7 @@ import { newSky, oldClouds, war } from './air.js';
 import { diver, fortress, under } from './giants.js';
 import { LANDMARKS, endGas, forest, gasGiant } from './worlds.js';
 import { airfield, flyer } from './flyers.js';
-import { flare, plume, streak } from './fx.js';
+import { flare, plume, shade, streak } from './fx.js';
 const canvasJpeg = (q) => { gfx.render(); return gfx.renderer.domElement.toDataURL('image/jpeg', q); };
 const MAKE = {
   gas: (s, o) => gasGiant(s, o),
@@ -39,7 +39,8 @@ const MAKE = {
   walker: (s, o) => {
     const w = walker(o.id, s.terrain, o), all = new THREE.Group();
     w.pose(o);
-    all.add(w.group);
+    all.add(w.group, shade(s.terrain, o.at, o.kneel === 1 ? 105 : 125, o.kneel === 1 ? 0.8 : 0.55));
+    if (o.kneel === 1) for (let i = 0; i < 9; i++) { const a = i * 0.7, x = o.at[0] + Math.cos(a) * 58, z = o.at[1] + Math.sin(a) * 58; all.add(plume(new THREE.Vector3(x, s.terrain.surfaceAt(x, z) - 10, z), { high: 12, wide: 34, n: 9, color: o.settle, opacity: 0.45, seed: i + 3 })); } // what it threw up as it fell
     if (o.fire) { // the great gun's shot, just gone: its flash, its shell and the smoke of it
       const p = new THREE.Vector3(0, 0, -15.6).applyMatrix4(w.parts.gun.matrixWorld), d = new THREE.Vector3(0, 0, -1).transformDirection(w.parts.gun.matrixWorld);
       all.add(flare(p, 62, 0xff9a40, 0.9), flare(p, 26, 0xfff0d0, 1.6), streak(p.clone().addScaledVector(d, 40), p.clone().addScaledVector(d, 78), 1.3, 0xff7a30, 1.6));

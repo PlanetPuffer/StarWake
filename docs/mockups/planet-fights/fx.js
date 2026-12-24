@@ -78,3 +78,13 @@ export function plume(p, { high = 260, wide = 26, wind = [0.5, 0.2], color = 0x2
   if (fire) g.add(flare(p.clone().add(new THREE.Vector3(0, wide * 0.25, 0)), wide * 2.4, fire, 1.1));
   return g;
 }
+
+/** The soft shade a big thing presses on the ground of `terrain` round `at`, `r` wide, `dark` at its middle; laid on the real slope. */
+export function shade(terrain, [x, z], r, dark = 0.6) {
+  const ringed = new THREE.RingGeometry(0.01, r, 64, 24).rotateX(-Math.PI / 2), p = ringed.attributes.position, c = new Float32Array(p.count * 4);
+  for (let i = 0; i < p.count; i++) { const k = Math.min(1, Math.hypot(p.getX(i), p.getZ(i)) / r); c[i * 4 + 3] = dark * (1 - k * k); p.setY(i, terrain.surfaceAt(x + p.getX(i), z + p.getZ(i)) + 6); }
+  ringed.setAttribute('color', new THREE.BufferAttribute(c, 4));
+  const m = new THREE.Mesh(ringed, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false }));
+  m.position.set(x, 0, z);
+  return m;
+}
