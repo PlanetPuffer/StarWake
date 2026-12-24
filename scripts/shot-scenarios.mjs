@@ -2574,6 +2574,60 @@ const HIVE_BREAK = (pick, seconds = 1, roots = true) => ({ call: `(() => {
   return cap.parts.filter((p) => p.alive).length + ' parts standing';
 })()` });
 
+/**
+ * A cruiser stood at the middle of an empty sector (the debug key's, render/cruisershow.js), `show` what the key says, the
+ * star `star` radians round from ahead of it, `seconds` gone by: taken from `eye` looking at `at`, all in the cruiser's own
+ * frame (its bow is -z). `capital`: its capital by it, [design, place, turned]; `you`: your ship by it, [place, looking at].
+ */
+const CRUISER = (name, show, [eye, at, fov = 50], { star = 0.9, seconds = 0.4, capital = null, you = [[900, 400, 900], [2000, 400, 2000]], quality = 'high' } = {}) => [{ call: JUMP(9, JSON.stringify({ planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: 5290 }), 'starwake.sim.waveTotal > 0') }, { call: `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor, camera = sw.gfx.camera, M = camera.matrix.constructor, up = new V(0, 1, 0);
+  sw.gfx.setQuality('${quality}');
+  sim.invincible = true;
+  // The sector's rocks and freight out of the picture: they stand where the cruiser does. Made next after its lights.
+  const made = sw.gfx.scene.children[0].children, lights = made.findIndex((o) => o.isHemisphereLight);
+  for (const o of made.slice(lights + 1, lights + 4)) o.visible = false;
+  const sun = sim.plan.star.pos, turn = new Q().setFromAxisAngle(up, ${star} - Math.atan2(sun[0], -sun[2])), local = (p) => new V(...p).applyQuaternion(turn);
+  const capital = ${JSON.stringify(capital)};
+  if (capital && !sim.warpCapital(local(capital[1]), turn.clone().multiply(new Q().setFromAxisAngle(up, capital[2])), capital[0], { side: capital[0] === 'meridian' ? 'compact' : 'hegemony', arrived: true })) return 'FAIL: no capital';
+  let said = '';
+  for (let i = 0; i < 8 && said !== '${show}'; i++) said = sw.view.nextCruiser();
+  if (said !== '${show}') return 'FAIL: the key never says ${show}';
+  const { object } = sw.view.cruisers.ships[0], [place, to] = ${JSON.stringify(you)}.map(local);
+  object.position.set(0, 0, 0);
+  object.quaternion.copy(turn);
+  for (let i = 0; i < ${Math.round(seconds * 60)}; i++) {
+    for (const e of sim.enemies) e.alive = false;
+    f.position.copy(place);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(place, to, up));
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  for (const id of ['screen', 'hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none');
+  camera.position.copy(local(${JSON.stringify(eye)}));
+  camera.up.copy(up);
+  camera.lookAt(local(${JSON.stringify(at)}));
+  camera.fov = ${fov};
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld(true);
+  sw.view.redraw();
+  return said;
+})()` }, { shot: name }];
+/** One cruiser from every side beside its capital and your ship, its guns close to, hurt, and breaking up. */
+const CRUISER_SHOTS = (name, capital, guns) => {
+  const shot = (what, view, o, show = name) => CRUISER(`${name.toLowerCase()}-${what}`, show, view, o);
+  return [
+    ...shot('front', [[225, 125, -300], [-10, 52, 0]], { capital: [capital, [-300, 320, 250], 0.25], you: [[186, 98, -266], [0, 0, 60]] }),
+    ...shot('side', [[370, 40, -60], [0, 66, -8]], { capital: [capital, [-300, 325, 40], 0], you: [[326, 30, -34], [0, 0, -140]] }),
+    ...shot('behind', [[-215, 120, 300], [10, 56, -10]], { star: -2.15, capital: [capital, [190, 330, -470], -1.2], you: [[-182, 96, 262], [40, 0, -200]] }),
+    ...guns.flatMap((view, i) => shot(`guns-${i + 1}`, view)),
+    ...shot('far', [[900, 500, -1400], [0, 0, 0], 12]),
+    ...shot('hurt', [[235, 110, -230], [0, 20, -10], 45], { star: 0.7, seconds: 2 }, `${name} HURT`),
+    ...[[1.4, 'blasts'], [3.12, 'breaks'], [6, 'apart'], [12, 'drifting']].flatMap(([seconds, what]) => shot(what, [[330, 110, -190], [0, 20, 0], 45], { star: 0.7, seconds }, `${name} BREAKING UP`)),
+    ...shot('low', [[225, 125, -300], [0, 10, 0], 40], { star: 0.7, seconds: 2, quality: 'low' }, `${name} HURT`),
+  ];
+};
+
 const HIVE_AROUND = (tag) => [
   ...HIVE_VIEW(`${tag}-starboard-far`, [900, 180, -120], [0, 0, 0]),
   ...HIVE_VIEW(`${tag}-port-far`, [-900, 180, -120], [0, 0, 0]),
@@ -3491,6 +3545,15 @@ export const SCENARIOS = {
   hulls: {
     describe: 'the Wayfarer with two loadouts and the Ironclad: the dock, and in flight at cruise, boost, braking and in a fight',
     steps: ({ side, sector }) => hullShots(side, sector),
+  },
+  cruisers: {
+    describe: "the two navies' cruisers, the Vigil and the Bombard, as the debug key stands them: each from the front, side and behind by its capital and your ship, its guns close to, far off, hurt, breaking up, and on Low",
+    steps: ({ side }) => [
+      ...launchRun(side, 1), ...invincible,
+      ...CRUISER_SHOTS('VIGIL', 'meridian', [[[70, 60, -190], [10, 10, -70], 40], [[90, 70, 210], [0, 10, 80], 40], [[90, -80, -160], [0, -5, -60], 40]]),
+      ...CRUISER_SHOTS('BOMBARD', 'bastion', [[[90, 60, -110], [10, 10, -40], 40], [[20, 150, 30], [0, 0, 20], 45], [[120, 60, 220], [0, 5, 90], 45]]),
+      ...CRUISER('bombard-charged', 'BOMBARD', [[60, 110, 90], [0, 10, 0], 45], { seconds: 6.9 }),
+    ],
   },
   'battle-wrecks': {
     describe: 'the big ships a fleet battle leaves burning where they fell, near, from the usual distance and far, on a dark sky and with the star behind them, High and Low (--side compact|hegemony; --sector 8)',
