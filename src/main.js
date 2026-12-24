@@ -1226,6 +1226,7 @@ const DEBUG_COMMANDS = {
   battle: debugBattle,
   objective: debugObjective,
   deadShip: debugDeadShip,
+  cruiser: () => sim.player.alive && hud.debug(view.nextCruiser()),
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),

@@ -2158,6 +2158,18 @@ it), and add new deferred findings here in the PR that defers them.
   crawl still run (`src/index.template.html`): for step 3, which redraws the top of the screen.
 - In a window much taller than it is wide (1200×1600) the fullest deck covers the radar. No screen the owner names is one.
 
+## New clouds and signs of war (planet-clouds)
+
+- `npm run gpuframe -- --scenes clouds,smoke,rocky,city --html before=…,after=…` once on a quiet machine: the figures in the
+  spec were taken beside other builds. No heat run was made.
+- From inside a cloud over a desert, a wall of dust or a tornado further off keeps its clear-air haze (`storm.js` sets `uFog`
+  before `surface.js` closes the fog), so it can stand out where the ground beside it is lost.
+- From above the clouds, see-through things under one (a city's lamps, a wall of dust) are drawn over it: the clouds are one
+  draw and cannot be sorted among them.
+- On Low the ground's far edge shows as a line against the sky, on lava most of all, as it did before: the clear fog is laid
+  on unfilmed while the sky is filmed. `filmed` (`fog.js`) on the clear fog's colour there would join them, a change to how
+  every planet looks on Low.
+
 ## The capital's improvements (`capital-tab-two`)
 
 - **Bought orders take a flying pilot far over the battle's limits**, on any ship: an average one wins 84 to 89% with three

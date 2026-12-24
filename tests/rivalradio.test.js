@@ -18,7 +18,7 @@ import { BACKGROUNDS } from '../src/sim/voices/background.js';
 import { lineKey } from '../src/sim/voices/heard.js';
 import { broken, inWords } from '../src/sim/voices/onair.js';
 import { TITLES } from '../src/sim/story.js';
-import { EXCHANGES, RIVAL_CALLS, RIVAL_FACTS, RIVAL_LINES } from '../src/sim/voices/rivals.js';
+import { EXCHANGES, RANK_HAILS, RANK_LINES, RIVAL_CALLS, RIVAL_FACTS, RIVAL_LINES } from '../src/sim/voices/rivals.js';
 import { DT, controls, landed, run } from './simkit.js';
 
 const HEGEMONY_SPACE = Object.freeze({ kind: 'rival', sides: ['hegemony'] });
@@ -43,10 +43,10 @@ const past = (foe, more = {}, rest = {}) => ({
 });
 
 /** A squadron sector in their space, the mates landed, the arrival said and every raider gone. */
-function sector({ mates = matesOf(2), memory, seed = 7, heard = '', quiet = 6 } = {}) {
+function sector({ mates = matesOf(2), memory, seed = 7, heard = '', said = '', quiet = 6 } = {}) {
   const launched = createRun(seed, [], 'wayfarer', 'compact', {}, 0, [], mates, heard, memory);
   const held = { territory: HEGEMONY_SPACE, mix: Object.freeze({ kind: 'squadron', role: 'attack', wing: mates.length }), sector: 5, planet: false, twist: null };
-  const run0 = { ...launched, ...held };
+  const run0 = { ...launched, ...held, radio: { said } };
   const sim = createSim({ ...sectorOptions(run0), ship: shipStats({ ...startingProgress(seed), side: 'compact' }) });
   sim.invincible = true;
   landed(sim.wing);
@@ -699,4 +699,84 @@ test('a nemesis finished while the Bloom has them says nothing, but one of yours
   const said = callouts(hold(sim, 25));
   assert.ok(!e.alive, 'the set-up');
   assert.deepEqual([said.some((c) => c.what === 'nemesisEnd'), said.some((c) => c.what === 'finished')], [false, true]);
+});
+
+// ---- Rank 10: rivals speak of your rank (the story design, Part 6) ----
+
+const GRAND_MARSHAL = 999;
+/** The first hail of a rival met in `sector`, by a pilot with `points` of standing; `rival` as the war has them. */
+function hailAt(points, { seed = 7, rival = {}, ...more } = {}) {
+  const sim = sector({ seed, ...more });
+  sim.ship = shipStats({ ...startingProgress(seed), side: 'compact', standing: { compact: { points } } });
+  bring(sim, { ...CAST[0], tier: 'regular', rival: false, ...rival });
+  return { sim, line: theirs(hold(sim, 2)).find((c) => c.what === 'hail') };
+}
+
+test("a Grand Marshal's rank is spoken of as rivals meet them, in many words and never below that rank", () => {
+  const heard = new Set();
+  let n = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    assert.doesNotMatch(hailAt(399, { seed }).line.text, /Grand Marshal/, 'a Marshal');
+    const { line } = hailAt(GRAND_MARSHAL, { seed });
+    if (RANK_LINES.has(line.text)) n++, heard.add(line.text);
+  }
+  assert.ok(n > 15 && n < 40, `in place of most hails, not all: ${n} of 40`);
+  assert.ok(heard.size >= 6, [...heard].join('\n'));
+});
+
+test('a rank line says only what is so between you: a score, a side once shared, an oath, your nemesis', () => {
+  const needsOf = (line) => ALL.find((l) => l.what === 'hail' && l.text === line.text).needs;
+  const cases = [ // what holds between you, and the one fact of it a line must be able to speak of
+    ['youShot', 'score youShot', { memory: past(CAST[0], { downed: 1 }) }],
+    ['theyShot', 'score theyShot', { memory: past(CAST[0], { kills: 1 }) }],
+    ['turned', 'turned', { memory: past(CAST[0], { wing: 2 }), mates: [] }],
+    ['nemesis', 'nemesis', { memory: past(CAST[0], { downed: 2, falls: 2 }), rival: { rival: true, nemesis: { title: TITLES.closer, falls: 2 } } }],
+    ['swornYou', 'swornYou', { memory: past(CAST[0], { downed: 2 }), rival: { rival: true, owes: 'you' } }],
+  ];
+  for (const [own, so, more] of cases) {
+    const heard = new Set();
+    for (let seed = 1; seed <= 30; seed++) {
+      const { line } = hailAt(GRAND_MARSHAL, { seed, ...more });
+      if (!RANK_LINES.has(line.text)) continue;
+      for (const f of needsOf(line)) assert.ok(f === 'ranked' || so.split(' ').includes(f), `${own}: "${line.text}" needs ${f}`);
+      heard.add(needsOf(line).includes(own));
+    }
+    assert.ok(heard.has(true), own);
+  }
+});
+
+test('one you let go tells of the head start, never your rank, even with nothing of it left unsaid', () => {
+  const told = ALL.filter((l) => l.what === 'hail' && l.needs.some((f) => f.startsWith('owed'))).map((l) => lineKey(l.text)).join('');
+  for (let seed = 1; seed <= 15; seed++) {
+    const sim = sector({ seed, said: told });
+    sim.ship = shipStats({ ...startingProgress(seed), side: 'compact', standing: { compact: { points: GRAND_MARSHAL } } });
+    const e = bring(sim, { ...CAST[0], rival: true });
+    e.holdUntil = sim.time + 30;
+    assert.ok(!RANK_LINES.has(theirs(hold(sim, 2))[0].text), `seed ${seed}`);
+  }
+});
+
+test('your rank is spoken of once a sector and twice a run at most, and the run carries the count', () => {
+  assert.equal(RANK_HAILS, 2);
+  const told = (rankedIn) => {
+    let n = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const sim = sector({ seed });
+      sim.ship = shipStats({ ...startingProgress(seed), side: 'compact', standing: { compact: { points: GRAND_MARSHAL } } });
+      if (rankedIn) sim.radio.notes.rankedIn = [...rankedIn];
+      bring(sim, { ...CAST[0], rival: false });
+      const [line] = theirs(hold(sim, 2));
+      if (RANK_LINES.has(line.text)) n++, assert.deepEqual(sim.radio.carried.rankedIn, [...(rankedIn ?? []), 5]);
+    }
+    return n;
+  };
+  assert.ok(told() > 0);
+  assert.ok(told([3]) > 0, 'a second time, another sector');
+  assert.equal(told([5]), 0, 'once a sector');
+  assert.equal(told([2, 3]), 0, 'twice a run');
+});
+
+test('no rank line names anyone: it is known by its words as it is said', () => {
+  assert.ok(RANK_LINES.size >= 30, `${RANK_LINES.size}`);
+  for (const text of RANK_LINES) assert.doesNotMatch(text, /[{}]/);
 });
