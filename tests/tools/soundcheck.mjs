@@ -361,12 +361,13 @@ function measurer() {
     let start = 0, end = 0;
     for (let i = 0; i < 4; i++) start = Math.max(start, Math.abs(l[i]), Math.abs(r[i]));
     if (!job.seconds && job.id !== 'mixed') for (let i = n - w; i < n; i++) end = Math.max(end, Math.abs(l[i]), Math.abs(r[i]));
-    // Stopped dead: loud one millisecond (within 26 dB of the loudest), and 26 dB down for the four after the next.
+    // Stopped dead: loud one millisecond (within 26 dB of the loudest), and 26 dB down for the twenty after the next: a
+    // low drum's own wave is as quiet for four between its beats, fifty a second.
     const ms = Math.floor(rate / 1000), rms = new Float32Array(Math.floor(n / ms));
     for (let i = 0; i < rms.length; i++) { let e = 0; for (let j = i * ms; j < (i + 1) * ms; j++) e += l[j] * l[j] + r[j] * r[j]; rms[i] = Math.sqrt(e / ms); }
     const loudMs = rms.reduce((m, v) => Math.max(m, v), 0) * 0.05;
     let stops = 0;
-    for (let i = 0; i + 6 < rms.length && !stops; i++) if (rms[i] > loudMs && Math.max(rms[i + 2], rms[i + 3], rms[i + 4], rms[i + 5]) < rms[i] * 0.05) stops = i / 1000;
+    for (let i = 0; i + 22 < rms.length && !stops; i++) if (rms[i] > loudMs && Math.max(...rms.subarray(i + 2, i + 22)) < rms[i] * 0.05) stops = i / 1000;
     return { peak: db(peak), loud: loudest(secs, wl, wr), small: loudest(secs, thin(thin(wl)), thin(thin(wr))), whole: loudest(seconds - 0.05, wl, wr), centre: up / Math.max(down, 1e-12), length: (last - first) / rate, dc: sum / (2 * n), start, end, stops };
   };
   globalThis.picture = async (jobs) => {
