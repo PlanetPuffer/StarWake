@@ -45,6 +45,7 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 |---|---|
 | Radar and HUD by side (`2026-11-26-radar-sides-design.md`) | merged #167 |
 | Key rebinding (`2026-11-26-key-rebinding-design.md`) | merged #168 |
+| The flight HUD redrawn (`2026-12-23-hud-redesign-design.md`): step 1, the deck under your ship (`hud-deck`) | building |
 
 ### Creature expansion: the Bloom (`2026-11-26-creature-expansion-design.md`)
 

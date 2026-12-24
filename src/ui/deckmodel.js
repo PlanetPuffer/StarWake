@@ -32,14 +32,14 @@ export const TILE_WORDS = Object.freeze({
 /**
  * One tile per equipped secondary: its slot's key, id, word, the shots it holds, whether the right button fires it
  * (`picked`), and `state`: 'ready' with a shot, else 'cooling', `wait` seconds from the next with `share` of the way
- * there (`most` the shots it can hold, for the ticks by the sight).
+ * there.
  */
 export function gunTiles(player) {
   return player.secondaries.map((s, i) => {
     const out = s.charges <= 0, wait = out ? Math.max(0, s.stats.recharge - s.rechargeT) : 0;
     return {
       key: capOf(SECONDARY_ACTIONS[s.slot]), id: s.id, word: TILE_WORDS[s.id], state: out ? 'cooling' : 'ready',
-      count: s.charges, most: s.stats.charges, wait, share: out ? share(1 - shownSeconds(wait) / s.stats.recharge) : 1, picked: i === player.selected,
+      count: s.charges, wait, share: out ? share(1 - shownSeconds(wait) / s.stats.recharge) : 1, picked: i === player.selected,
     };
   });
 }

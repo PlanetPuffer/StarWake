@@ -1387,3 +1387,13 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] The two volumes on the pause screen (`Esc`): found at once? Does moving one tell you enough about how loud it now is?
 - [ ] Any one sound too loud or lost beside the others: its number is in `src/audio/sheet.js`.
 - [ ] Safari and Firefox: is there sound, does it stop on a hidden tab, and come back?
+
+## The flight deck (hud-deck)
+
+Seen by the builder in headless shots at 1280×720, 1728×1117 and 2560×1440, not flown by hand:
+
+- [ ] In a fight, do you find shield, hull and the next thing to press without looking away from your ship for long?
+- [ ] Do the short words and icons on the tiles (SEEKER, PIERCER, CLAMP, RIDER, KIT, CELL...) read at once on your screen?
+- [ ] Do the ticks beside the sight tell you the missiles left without getting in the way of aiming?
+- [ ] A tile counting down and one running: told apart at a glance?
+- [ ] Aboard your capital: is the deck under the bay panel still comfortable?
