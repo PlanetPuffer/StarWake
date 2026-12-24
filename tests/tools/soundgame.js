@@ -3,6 +3,7 @@
 // `before`: another checkout's createAudio, to stand beside it.
 import { SOUNDS } from '../../src/audio/sounds.js';
 import { WEAPON_SOUNDS } from '../../src/audio/weapons.js';
+import { TENDRIL } from '../../src/sim/rack.js';
 import { SEED, battleCues } from '../../docs/mockups/sound/src/items.js';
 import { createNow } from '../../docs/mockups/sound/src/now.js';
 import { createRender, yardstick } from '../../docs/mockups/sound/src/render.js';
@@ -11,6 +12,7 @@ import { createRender, yardstick } from '../../docs/mockups/sound/src/render.js'
 const LEVELS = { 'level 1': [0], 'level 5': [1] };
 const WAYS = {
   ...Object.fromEntries(Object.entries(WEAPON_SOUNDS).filter(([, { takes }]) => takes).map(([name]) => [name, LEVELS])),
+  stolenShot: { bolt: [false], slug: [true] }, tendril: { fighter: [TENDRIL.light], 'big ship': [TENDRIL.heavy] },
   foe: { energy: ['energy'], kinetic: ['kinetic'], explosive: ['explosive'], acid: ['acid'] },
   hit: { shield: ['shield'], hull: ['light'], flesh: ['creature'], 'strong shield': ['shield', 'strong'], 'strong hull': ['light', 'strong'], weak: ['light', 'weak'], sealed: ['light', 'sealed'] },
   hitYou: { shield: [true], hull: [false] },

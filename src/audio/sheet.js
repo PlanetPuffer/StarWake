@@ -11,7 +11,7 @@ const FOE = { energy: 1.49, kinetic: 1.5, explosive: 0.827, acid: 1.13 };
 export const SHEET = Object.freeze({
   blaster: [0.656, 0.634],
   turretShot: 0.721,
-  stolenShot: (heavy) => (heavy ? 0.5 : 0.45),
+  stolenShot: (heavy) => (heavy ? 0.5 : 0.9),
   scatter: [0.938, 0.884],
   rail: [0.814, 0.759],
   needle: [1.16, 1.01],
