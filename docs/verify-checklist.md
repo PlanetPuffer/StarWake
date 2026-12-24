@@ -1449,3 +1449,12 @@ Tab+D in flight puts one in this sector. A plain grey picture for now; not flown
 - [ ] Fly bow to stern: do you ever feel lost, and is the tight way thrilling or just annoying?
 - [ ] Do you hit anything that looks open, or fly through anything that looks solid?
 - [ ] From where you drop in: does its size read, and do you want to go and look?
+
+## The dead ship, step 2: the guide (dead-ship-two)
+
+Tab+D in flight puts one in this sector. Still the plain grey picture; not flown by a person.
+
+- [ ] Fly bow to stern with a wave on your tail: do they follow you through, and does it feel like a chase or like a queue?
+- [ ] Hold in the middle hall for a minute: do they come at you in there from more than one side, and does it feel too safe?
+- [ ] Watch one come round a corner: does it turn as a pilot would, or does it brake and wander?
+- [ ] Your wing in there with you: do they keep up and fight, or do they only find their way?
