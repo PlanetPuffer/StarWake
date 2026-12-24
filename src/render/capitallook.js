@@ -23,6 +23,14 @@ const craneWall = (s, x, y, z) => ({
   hull: [box('hull', [s * (x + 21), y - 2, z + 25], [20, 24, 3]), box('trim', [s * (x + 24), y + 25, z + 3], [4, 3, 25]), box('stripe', [s * (x + 24), y + 25, z - 23], [5, 4, 2])],
   lit: [box('stripe', [s * (x + 21), y + 12, z + 21.8], [16, 1.2, 0.4])],
 });
+/** …and two launch rails out along the deck and past it, short lights down each, ties between them. */
+const rails = (s, x, y, z) => ({
+  hull: [
+    ...[-1, 1].map((k) => box('trim', [s * (x + 40), y - 20.6, z + k * 9], [40, 1.2, 1.6])),
+    ...[52, 64, 76].map((out) => box('panel', [s * (x + out), y - 21.6, z], [1.4, 0.9, 10.5])),
+  ],
+  lit: [-1, 1].flatMap((k) => [8, 24, 40, 56, 72].map((out) => box('stripe', [s * (x + out), y - 19.2, z + k * 9], [3.5, 0.25, 0.6]))),
+});
 /** Both for every bay of a flank whose mouths are at `x` and `y`, at each of `zs`. */
 const atBays = (make, x, y, zs) => zs.flatMap((z) => pair((s) => make(s, x, y, z)));
 
@@ -43,6 +51,14 @@ const launcher = (s, x, y, z) => ({
     ...[4.5, 13.5].flatMap((up) => [-4.2, 4.2].map((at) => box('gun', [s * (x + 13), y + up, z + at], [3, 2.6, 2.6]))),
   ],
   lit: [box('stripe', [s * x, y + 18.4, z], [7, 0.4, 1])],
+});
+/** A rack of flares on the flank at `(x, y, z)`, `s` its side: a flat box, six short tubes out of its face. */
+const flareRack = (s, x, y, z) => ({
+  hull: [
+    box('trim', [s * (x + 3), y, z], [3, 7, 13]), box('stripe', [s * (x + 3), y + 7.4, z], [3.2, 0.7, 13.2]),
+    ...[-3, 3].flatMap((up) => [-8, 0, 8].map((at) => box('gun', [s * (x + 7), y + up, z + at], [1.6, 2, 2]))),
+  ],
+  lit: [box('stripe', [s * (x + 6.2), y, z], [0.3, 0.4, 11])],
 });
 /** Those of `design`, where the sim throws them from. */
 const launchers = (design) => { const { x, y, zs } = LAUNCHERS[design]; return atBays(launcher, x, y, zs); };
@@ -66,7 +82,8 @@ const gantry = (design, z, x, foot, top) => ({
 /** Each design's pieces, by part and level: lists of `{ hull, lit }`. */
 const LOOKS = Object.freeze({
   meridian: {
-    bays: [atBays(landingDeck, 80, 0, [-179, -91, 91, 179]), atBays(craneWall, 80, 0, [-179, -91, 91, 179])],
+    bays: [landingDeck, craneWall, rails].map((make) => atBays(make, 80, 0, [-179, -91, 91, 179])),
+    defences: [[], [], atBays(flareRack, 80, 30, [-330, 312])],
     engines: [[...atBays(bayPlate, 80, 0, [-179, -91, 91, 179]), ...engineArmour(0, 403, [110, 70, 21])], launchers('meridian')],
     decks: [
       [-135, 135].flatMap((z) => pair((s) => gallery('meridian', s, 68, 54, z, 100))),
@@ -74,7 +91,8 @@ const LOOKS = Object.freeze({
     ],
   },
   bastion: {
-    bays: [atBays(landingDeck, 194, -24, [-205, -135, 135, 205]), atBays(craneWall, 194, -24, [-205, -135, 135, 205])],
+    bays: [landingDeck, craneWall, rails].map((make) => atBays(make, 194, -24, [-205, -135, 135, 205])),
+    defences: [[], [], atBays(flareRack, 130, -4, [-45, 45])],
     engines: [[...atBays(bayPlate, 194, -24, [-205, -135, 135, 205]), ...engineArmour(-20, 378, [115, 45, 44])], launchers('bastion')],
     decks: [
       [[-160, 62], [175, 95]].flatMap(([z, half]) => pair((s) => gallery('bastion', s, 63, 92, z, half))),

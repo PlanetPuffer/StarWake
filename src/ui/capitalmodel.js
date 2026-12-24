@@ -13,23 +13,23 @@ const NAMES = Object.freeze({ meridian: 'Meridian', bastion: 'Bastion', hiveark:
 const PARTS = Object.freeze({
   bays: {
     name: 'Bays', broken: 'You can send one order fewer each sector.',
-    levels: ['Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a fourth.'],
+    levels: ['Ships taken aboard are ready in 4 seconds, not 9.', 'A further order costs no more than the first, and a battle takes a fourth.', 'You launch at full speed with a full boost gauge.'],
   },
   defences: {
     name: 'Defences', broken: 'Its shields and guns start your next battle damaged.',
-    levels: ['In a battle two shield plates stand out toward the enemy capital and stop its fire until they break.', 'Two gun platforms stand by it and fire on enemies that come near.'],
+    levels: ['In a battle two shield plates stand out toward the enemy capital and stop its fire until they break.', 'Two gun platforms stand by it and fire on enemies that come near.', 'It throws flares that blow up missiles on their way in, four times a battle.'],
   },
   engines: {
     name: 'Engines', broken: 'It joins you less often.',
-    levels: ['The whole ship has a tenth more hit points in a battle.', 'It throws decoys that draw bombers and missiles off, three times a battle.'],
+    levels: ['The whole ship has a tenth more hit points in a battle.', 'It throws decoys that draw bombers off, three times a battle.', 'Small drones mend one broken gun or bay at a time in a battle.'],
   },
   decks: {
     name: 'Decks', broken: 'Repair and rearm aboard cost half as much again.',
-    levels: ['Pilots shot down where it flies always live, and miss one run at most.', 'Repair and rearm aboard cost half.'],
+    levels: ['Pilots shot down where it flies always live, and miss one run at most.', 'Repair and rearm aboard cost half.', 'A small tug brings wrecks home for credits.'],
   },
 });
 /** A whole part in a word, by its level. */
-const STATES = Object.freeze(['Whole', 'Improved once', 'Finished']);
+const STATES = Object.freeze(['Whole', 'Improved once', 'Improved twice', 'Finished']);
 
 /** `words` as a list in a sentence: `a`, `a and b`, `a, b and c`. */
 const listed = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);

@@ -10,10 +10,10 @@ import { SIDE_IDS } from './sides.js';
 export const CAPITAL_PARTS = Object.freeze(['bays', 'defences', 'engines', 'decks']);
 /** What fixing one part costs, whichever it is. */
 export const FIX_PRICE = 800;
-/** What a part's first improvement costs, and its second, whichever part it is. */
-export const IMPROVE_PRICES = Object.freeze([5000, 10000]);
+/** What a part's first improvement costs, its second and its third, whichever part it is. */
+export const IMPROVE_PRICES = Object.freeze([5000, 10000, 10000]);
 /** The improvements each part is sold, one after the other, for good. */
-export const LEVELS_MOST = Object.freeze({ bays: 2, defences: 2, engines: 2, decks: 2 });
+export const LEVELS_MOST = Object.freeze({ bays: 3, defences: 3, engines: 3, decks: 3 });
 /** A run must have cleared this many sectors for the crews to have had the time to mend a part. */
 export const MEND_SECTORS = 2;
 /** A battle breaks a part with this share or more of what it stands on down at its end… */
