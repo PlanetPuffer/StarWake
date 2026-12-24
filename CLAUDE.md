@@ -26,7 +26,7 @@ when the way of working changes (edit it in a PR like any other file).
   calls happen in ordinary sectors and what they change, with their boost and without (see that file).
 - `node tests/tools/spaceevents.mjs [--kind flare|comet] [--hands average,good] [--sectors 4,8,12] [--styles on,out,in] [--wing 0,3]
   [--seeds n] [--boss carrier] [--set '{"tail":1000}']`: what a solar flare or a comet does to a sector and how long pilots are in it (a comet's
-  styles: `on,use,run,ride`), `--set` for other numbers of the comet's; `--meet [--runs n]`: how often a run meets each.
+  styles: `on,use,run,ride`), `--set` for other numbers of the comet's; `--meet [--runs n]`: how often a run meets each, or a dead ship.
 - `node tests/tools/squadmix.mjs`: checks every reachable squad mix against the wave-sizing rule (see that file).
 - `node tests/tools/bloomgear.mjs ['<overrides>']`: the Bloom's gear against its bands and parity in seconds, for tuning
   its numbers (see that file); `tests/curve.test.js` stays the authority.
@@ -145,7 +145,9 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/wreckflight.mjs [--sectors 4,8,12] [--sides compact,hegemony,none] [--space open,rival1,border] [--fields belt,wrecks]
   [--seeds n] [--way through,hiding] [--speed 60] [--wing] [--flight 3] [--open]`: you led through the dead ship with a sector's waves after you:
   how many die on its walls, how long any is stuck, what they land on you, for a change to `src/sim/wreckguide.js`, the wreck's
-  plan or how a role flies (see that file); `tests/wreckguide.test.js` holds the limits.
+  plan or how a role flies (see that file); `tests/wreckguide.test.js` holds the limits. `--once [--hands weak,average,good]`: one
+  flight through it alone, past its guns or shooting them and its crates, and `--camp`: a sector fought from inside it and
+  outside, for a change to what is in it (`src/sim/wreckinside.js`).
 - `node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion,hiveark] [--sector n]
   [--taken] [--fighters]`: seconds for a scripted pilot to cripple each capital in a raid, and what lands on it, for a
   change to a capital's parts, guns or steps (`--fighters`: its scramble, launches and how many are in view; see that
