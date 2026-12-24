@@ -34,6 +34,8 @@ import { overTunnel } from './warptunnel.js';
 import { forwardOf } from '../sim/flight.js';
 import { CONVERGE_RANGE } from '../sim/world.js';
 import { createCloseRoll } from './closeroll.js';
+import { createSpaceEvents } from './spaceevents.js';
+import { bakeStormNoise } from './storm.js';
 
 const BOOST_SMOOTH = 6;
 const AT_REST = Object.freeze({ cover: 0, rush: 0, pull: 0, back: 0 }); // no jump under way (see jump.js jumpLook)
@@ -126,6 +128,8 @@ export function* buildView(sim, gfx) {
   yield;
   const actors = createActors(sim, root);
   const { effects, poseOf } = actors;
+  if (sim.space) yield* bakeStormNoise();
+  const spaceEvents = createSpaceEvents(sim, root, poseOf);
   passOver(scene, actors.ships);
   yield;
   const capitals = createCapitals(sim, root, effects);
@@ -214,6 +218,7 @@ export function* buildView(sim, gfx) {
     hazards?.update(dt, time, camera, gfx.quality);
     burners?.update(time);
     world.update(time, camera, gfx.quality, hazards?.dust);
+    spaceEvents.update(time, gfx.quality);
     gate.update(time);
     weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
     pickups.sync(sim.pickups, time);
@@ -236,6 +241,7 @@ export function* buildView(sim, gfx) {
     streaks.update(dt, boostT, playerParams.boostSpeed);
     if (jump.cover < 1) {
       world.update(time, camera, gfx.quality, hazards?.dust);
+      spaceEvents.update(time, gfx.quality);
       gate.update(time);
       actors.draw(dt, camera, gfx.renderer.domElement.height);
     } else if (!alone) {
@@ -305,6 +311,7 @@ export function* buildView(sim, gfx) {
         hazards?.update(0, time, camera, gfx.quality);
         burners?.update(time);
         world.update(time, camera, gfx.quality, hazards?.dust);
+        spaceEvents.update(time, gfx.quality);
         weather?.update(0, camera, gfx.renderer.domElement.height, gfx.quality);
       }
       gfx.render();

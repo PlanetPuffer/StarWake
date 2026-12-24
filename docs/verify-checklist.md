@@ -1477,3 +1477,15 @@ stills; not flown by a person.
 - [ ] After a fleet battle: is what the run's end calls broken what you saw broken?
 - [ ] With the bays broken, `Bays broken` in the bay panel once you have sent all you may: clear enough?
 - [ ] On your phone: the five tabs in one row, easy to press?
+
+## The solar flare (space-events-two)
+
+`npm run shot -- flare` steps through it, and `Tab+P` in flight brings one now. Seen as stills and a film from headless
+Chrome; not flown by a person.
+
+- [ ] The comms line: do you notice it in a fight, and is the side it names the side you look to?
+- [ ] Its faint course: plain enough to steer clear of, without being taken for the fire itself?
+- [ ] Inside it: do the shimmer and the hiss tell you at once, and can you still see who you are fighting?
+- [ ] Cutting across it with a raider behind you: does it follow, and does it burn?
+- [ ] The hiss: loud enough under the guns and the music, and gone the moment you are out?
+- [ ] Is it worth flying near at all, at 2.5% a second?
