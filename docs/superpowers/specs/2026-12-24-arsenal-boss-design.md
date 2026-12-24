@@ -312,5 +312,7 @@ Rulings:
 - "Never the same one twice running" is the rule as it was: a sector with no boss between two lets one come again.
 - With that rule the heavy bosses are met a little less than their bare weights say, more so where the pool is small.
   The model averages by the bare weights.
-- The encounters guide's Found line is left as it was; it names no share.
+- The encounters guide's Found line is left as it was (`The boss of about half the sectors from N`): it was never a
+  share of the bosses, and reads less true of a rare one. New words are the owner's.
+- For PR 3: the guide would give a boss at weight 0 the same Found line, though it is never drawn.
 

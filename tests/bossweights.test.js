@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOSS_DRAW, bossMean, bossPool, drawBoss, routeCards, createRun, difficulty } from '../src/sim/run.js';
 import { createRng } from '../src/core/rng.js';
+import { NO_PERKS } from '../src/sim/ranks.js';
 import { bossPay } from '../src/sim/bosspay.js';
 import { STOCK, bossSeconds, bossSoak, cost } from './curvekit.js';
 import { sectorCredits } from './economykit.js';
@@ -66,14 +67,30 @@ test("the route's cards draw by the weights, never the boss just flown", () => {
   for (const b of pool) assert.ok(Math.abs(count[b] / n - BOSS_DRAW[b] / total) < 0.015, `${b}: ${count[b] / n}`);
 });
 
+test("a rank's extra card draws by the weights too", () => {
+  const count = {};
+  let n = 0;
+  for (let seed = 1; seed <= 12000; seed++) {
+    const run = { ...createRun(seed), sector: 7, bossless: 2, boss: null, territory: { kind: 'yours', sides: [] } };
+    const plain = routeCards(run).length;
+    const cards = routeCards(run, { ...NO_PERKS, routeExtra: 1 });
+    assert.equal(cards.length, plain + 1);
+    const { boss } = cards[plain];
+    if (!boss) continue;
+    count[boss] = (count[boss] ?? 0) + 1;
+    n++;
+  }
+  const pool = bossPool(8), total = pool.reduce((s, b) => s + BOSS_DRAW[b], 0);
+  for (const b of pool) assert.ok(Math.abs(count[b] / n - BOSS_DRAW[b] / total) < 0.015, `${b}: ${count[b] / n}`);
+});
+
 test("the difficulty model and the economy average the bosses by the same weights", () => {
   for (const s of [1, 4, 8, 12]) {
-    const boss = bossSoak(s), roles = boss.pool.map((b) => b.role);
+    const boss = bossSoak(s);
     const mean = (value) => boss.pool.reduce((n, b) => n + BOSS_DRAW[b.role] * value(b), 0) / boss.pool.reduce((n, b) => n + BOSS_DRAW[b.role], 0);
     assert.ok(Math.abs(boss.work - mean((b) => b.work)) < 1e-9, `sector ${s}: work`);
     const c = cost(s, STOCK, { boss });
     assert.ok(Math.abs(c.bossTime - mean((b) => bossSeconds(b, difficulty(s).hull, STOCK.bossDps ?? STOCK.dps))) < 1e-9, `sector ${s}: time`);
-    const pay = bossMean(roles, (b) => bossPay(b, s));
-    assert.equal(sectorCredits(s).boss, pay, `sector ${s}: pay`);
+    assert.ok(Math.abs(sectorCredits(s).boss - mean((b) => bossPay(b.role, s))) < 1e-9, `sector ${s}: pay`);
   }
 });
