@@ -1,6 +1,6 @@
 // Parts-based ship designs as plain data, built from a kit of parts: bevelled hulls, outline plates (wings,
 // fins), tapered fuselages, gun barrels with shrouds and cooling rings, engine nacelles with glowing nozzles.
-// The player's six ships are worn and lopsided (a radiator on one side, an antenna on the other, patch
+// The player's ships are worn and lopsided (a radiator on one side, an antenna on the other, patch
 // panels, bolt-on boxes); the enemies are clean and mirrored, with glowing sensor eyes, and most enemy roles
 // have several designs. The raider roles have none here: each side builds them in its own look (sidekits.js),
 // finished by finishPlan. Proportions come from the rng, then the whole design is scaled so its bounding

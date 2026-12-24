@@ -221,8 +221,11 @@ the **Tender** (the carrier: support, its modules running longer and cutting
 each other's cooldowns, carrying four consumable kinds of 4), the **Nightjar**
 (the dreadnought: stealth, it goes dark by itself after 2 s without firing, with
 no cloak module, and firing from the dark hits 50% harder for 3 s; the thin bar
-under its boost says whether it is dark, and why not) and the **Mattock** (the leviathan: a heavy
-missile carrier with up to four secondaries, each holding one more charge).
+under its boost says whether it is dark, and why not), the **Mattock** (the leviathan: a heavy
+missile carrier with up to four secondaries, each holding one more charge) and the **Switchblade**
+(the Prism: a swing-wing). Boost, or fly flat out, and its wings fold: faster and a smaller target, with
+lighter guns. Brake, or ease the throttle to 60% or less, and they swing open: heavier guns and a tougher hull,
+but slower and bigger. Come in folded, brake, fire, and boost away.
 Each ship has seven upgrade tracks of five levels: Hull, Engines, Boost, the
 primary's Fire rate, Range and Damage, and its own signature track; and its
 own secondary and module slots to open. The tracks and slots belong to each

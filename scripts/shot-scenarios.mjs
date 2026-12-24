@@ -3889,7 +3889,7 @@ export const SCENARIOS = {
     },
   },
   flames: {
-    describe: 'engine flames: your ship at the least, top and boost speed with darts ahead; the six ships, a gunboat and a frigate side by side, at the three speeds, and beside a carrier at top; a Meridian and a Bastion from astern',
+    describe: 'engine flames: your ship at the least, top and boost speed with darts ahead; the ships every side can fly, a gunboat and a frigate side by side, at the three speeds, and beside a carrier at top; a Meridian and a Bastion from astern',
     steps: ({ side, sector }) => flameShots(side, sector),
   },
   messages: {

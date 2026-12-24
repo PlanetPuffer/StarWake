@@ -32,7 +32,7 @@ import { BLOOM_EDGE, classFor, fireKind, leanRole, ownSide, SIDE_IDS } from '../
 import { fusionStats } from '../src/sim/fusion.js';
 import { shieldFor } from '../src/sim/modules.js';
 import { secondaryStats } from '../src/sim/weapons.js';
-import { SHIPS, SHIP_IDS, shipStats } from '../src/sim/progress.js';
+import { SHIPS, SHIP_IDS, TRACKS, shipStats, traitOf } from '../src/sim/progress.js';
 import { DRONE } from '../src/sim/pack.js';
 import { FLANK } from '../src/sim/batteries.js';
 import { STOLEN as STOLEN_GUNS, TENDRIL } from '../src/sim/rack.js';
@@ -631,6 +631,21 @@ export const SPREAD_LANDED = 0.5;
  */
 export const DARK_HELD = Object.freeze({ l1: 0.091, l5: 0.139 });
 /**
+ * What the Switchblade's wings are worth, as the cloak's fire kept off is: a share (`held`) off what a sector's fire costs
+ * it, since in the sim they are damage for damage taken. WINGS_MEASURED
+ */
+export const WINGS = Object.freeze({ l1: { held: 0.13, fire: 0.84, hits: 0.73 }, l5: { held: 0.16, fire: 0.85, hits: 0.73 } });
+const { folded: FOLDED, open: OPEN } = traitOf('switchblade', 'swingwing');
+/** The share the wings `w` (a shipStats record's) hold off at `level`: as measured, moved by what its perks and Hinges make of each stance (measured with neither, but for the Hinges at that level). */
+export function wingsHeld(w, level) {
+  const at = (k) => atLevel(WINGS.l1[k], WINGS.l5[k], level), fire = at('fire'), hits = at('hits');
+  const hinged = 1 + TRACKS.hinges.step * (level - 1); // as it was measured
+  const deals = (f, o) => f + (o - f) * fire, takes = (size, open) => (1 - hits) * size + hits * open;
+  const deal = deals(w.folded.damage, w.open.damage) / deals(FOLDED.damage, OPEN.damage);
+  const take = takes(w.folded.size / FOLDED.size, w.open.taken) / takes(1, OPEN.taken * hinged);
+  return 1 - ((1 - at('held')) * take) / deal;
+}
+/**
  * A Wayfarer with every level at `level` (the hull, engine and boost tracks, its Tractor, its primary and its shield)
  * and its gun tracks (fire rate, range, damage) at `guns`, flying for `side` (null: none, the curve's own pilots) with
  * `primary` (the curve's own: the pulse blasters), `shield` (the standard) and `secondary` (the seeker): its primary's
@@ -675,7 +690,7 @@ export function pilot(level, guns = 1, side = null, primary = 'pulse', { shield 
     refract: sh.returnShare * ship.kinds.energy, shieldShare: capacity / hull,
     breach: missile.breachFactor ? { gain, factor: missile.breachFactor } : null,
     ability: ability && abilityOf(ability, level),
-    held: held ?? (ship.cloak ? atLevel(DARK_HELD.l1, DARK_HELD.l5, level) : 0),
+    held: held ?? (ship.cloak ? atLevel(DARK_HELD.l1, DARK_HELD.l5, level) : ship.wings ? wingsHeld(ship.wings, level) : 0),
     taken: ship.pack ? packTaken(ship.pack) : 1,
     auto: autoOf(ship, rack), // a side ship's guns that fire by themselves, beside yours
   };
