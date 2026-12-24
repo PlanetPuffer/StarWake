@@ -225,8 +225,8 @@ when the way of working changes (edit it in a PR like any other file).
   is open with the owner. The first thing a new coordinating session reads.
 - `docs/build-rules.md`: the rules every build follows, with its tiers. A build agent reads it first.
 - `docs/superpowers/specs/`: designs, each with a "Built" section per merged PR. `docs/superpowers/plans/`: plans.
-- `docs/backlog.md`: deferred findings and older owner questions. `docs/verify-checklist.md`: things for the owner
-  to look at in a browser. `docs/feature-ideas.md`: the owner's picks.
+- `docs/backlog.md`: deferred findings and older owner questions. `docs/verify/`: things for the owner to look at in a
+  browser, one file a PR (see `docs/verify/README.md`; older ones are in `docs/verify-checklist.md`). `docs/feature-ideas.md`: the owner's picks.
 
 ## Two roles
 
@@ -268,6 +268,7 @@ when the way of working changes (edit it in a PR like any other file).
 - **Short reports:** a build reports in at most 25 lines (see `docs/build-brief.md`); the rest is in the PR body.
 - **Changelog fragments:** builds write `changes/<branch>.md`, not `CHANGELOG.md` directly, so parallel PRs do not
   conflict. Fold them when cutting a release.
+- **Checklist fragments:** likewise, builds write `docs/verify/<slug>.md`, not `docs/verify-checklist.md`.
 - **Do not poll.** Background agents and `npm run test:queue` notify when done.
 
 ## Build tools into the codebase
