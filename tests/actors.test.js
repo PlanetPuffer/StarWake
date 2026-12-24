@@ -687,3 +687,27 @@ test('each ship’s own motion runs while what sets it off does, and stops after
   shepherd.later(2.5);
   assert.equal(shepherd.act(), 0);
 });
+
+test('made ready in steps, a rival flight’s ships are all built; asked to hurry, their near versions are left for play', async () => {
+  const { matesAt } = await import('./handskit.js');
+  const { mateShip } = await import('../src/sim/squadron.js');
+  const { kitLoadout } = await import('../src/sim/kits.js');
+  const { planShip } = await import('../src/gen/shipplan.js');
+  const { createRng } = await import('../src/core/rng.js');
+  const { buildSlices, peek, pending, specOf } = await import('../src/render/kitbuild.js');
+  while (pending() > 0) buildSlices(50);
+  const ready = (seed, hurry) => {
+    const sim = arena(), pilots = matesAt('hegemony', 'regular', 4, seed);
+    sim.flight = { pilots };
+    const steps = createActors(sim, new THREE.Group()).read('high');
+    while (!steps.next(hurry).done);
+    return pilots.map((pilot) => specOf(planShip(createRng(1), mateShip(pilot), null, kitLoadout(pilot.kit))));
+  };
+  const flight = ready(3, true);
+  assert.ok(flight.length >= 4 && flight.every((spec) => peek(spec, false)), 'one could not be seen');
+  assert.ok(pending() > 0, 'nothing left for play');
+  while (pending() > 0) buildSlices(0);
+  assert.ok(flight.every((spec) => peek(spec, true)));
+  ready(4, false);
+  assert.equal(pending(), 0);
+});

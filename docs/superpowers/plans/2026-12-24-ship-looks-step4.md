@@ -9,4 +9,5 @@ Stacked on step 3 (`ship-hulls`); what that built is reused as it stands.
    `tests/kitgame.test.js`: budgets with its heaviest weapons, its sphere, seats, labels, where its shots are seen.
 3. The old drawing of these ships goes: what `buildShipMesh`, the blueprint and the dock's labels kept for them. The gun
    and secondary parts in `gen/hardware.js`: only if the sim's wreck cells can do without them (`simtrace`).
-4. Then the running game: pictures and film, `jumpframes`, `gpuframe`, `simtrace`, the suite.
+4. `render/kitflames.js`: the flames' true sphere, so that `outofsight.js` can pass over a kit ship whole.
+5. Then the running game: pictures and film, `jumpframes`, `gpuframe`, `simtrace`, the suite.

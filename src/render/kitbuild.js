@@ -108,6 +108,7 @@ const KEPT = 24; // ships kept, near and far counted each; more while more than 
 const kept = new Map(); // by key, the least lately asked for first
 const wanted = new Map(); // by key: `{ steps }`, a build under way or waiting
 
+const isFar = (key) => key.startsWith('far');
 const keyOf = (spec, fine) => `${fine ? 'near' : 'far'} ${JSON.stringify(spec)}`;
 
 function keep(key, built) {
@@ -168,13 +169,13 @@ export function wantPilot(pilot) {
   want(spec, true);
 }
 
-/** How many builds are wanted and not yet done. */
-export const pending = () => wanted.size;
+/** How many builds are wanted and not yet done; `far`: of far versions alone, all that a ship needs to be seen. */
+export const pending = (far = false) => (far ? [...wanted.keys()].filter(isFar).length : wanted.size);
 
 /** Get on with the ships wanted for about `budget` ms: whole slices, at least one while any is left. */
 export function buildSlices(budget) {
   const until = performance.now() + budget;
-  const farFirst = [...wanted].sort(([a], [b]) => Number(b.startsWith('far')) - Number(a.startsWith('far'))); // a ship is seen once its far one is built
+  const farFirst = [...wanted].sort(([a], [b]) => Number(isFar(b)) - Number(isFar(a))); // a ship is seen once its far one is built
   for (const [key, { steps }] of farFirst) {
     for (;;) {
       const { done, value } = steps.next();

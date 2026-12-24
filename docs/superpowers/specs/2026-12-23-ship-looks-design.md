@@ -237,3 +237,31 @@ Rulings:
 - A far ship's halo stands up to 2.5 times wider and brighter (`uHalo`), from 80 pixels across down to 20.
 - A shot's flash and the first 12 units of its bolt are drawn from the drawn gun nearest the sim's, across the ship; a turret's shot is where the sim has it. A bolt turned back or bounced is drawn where it is.
 - Nothing of the old drawings could be deleted: the old recipes are what the sim knows, and the hardware models still draw the other six ships (step 4).
+
+### Step 4: the other six ships (branch `ship-hulls-two`)
+
+All eight ships you fly are drawn from the kit wherever they are drawn (`KIT_DESIGNS` is every ship), the Interceptor as version A, the blade. `src/sim` is untouched and `simtrace` is the same. Each design's own motion is asked for in `src/render/actors.js` (`OWN`):
+
+| Ship | Its motion runs while |
+|---|---|
+| Interceptor | it gains speed (its wings bend: the `speed` and `boost` every ship has) |
+| Gunship | it brakes, or was hit less than 0.6 s ago |
+| Tender | a module runs |
+| Nightjar | it is cloaked |
+| Mattock | a secondary is aimed or loaded, and 0.9 s after one leaves |
+| Shepherd | its pack launches, 2.2 s |
+
+Figures with the heaviest weapons, near and far (`tests/kitgame.test.js`; the limits are 17,500 and 9,500): Interceptor 12,236 and 7,584, Gunship 17,328 and 9,472, Tender 14,872 and 7,908, Nightjar 9,590 and 6,010, Mattock 14,952 and 8,312, Shepherd 14,094 and 8,090. Two draws a ship, near or far.
+
+A ship's flames have a true sphere (`flameReach`, `src/render/kitflames.js`): the longest flame a speed can give, on the largest ship of its design, and the widest far-off glow, however its bells lean. So a kit ship out of sight is passed over whole (`src/render/outofsight.js`) with its engines burning.
+
+Differs from the approved drawings:
+
+- The Tender's brake flaps are in the hull's paint, ribbed and edged: in the lit paint they read as blue windows.
+- The Gunship's kill bars are on its left shoulder plate and move with it; elsewhere on it they were hidden.
+
+Rulings:
+
+- A jump that has to hurry builds only the far versions of a rival flight; the near ones are finished in play, a few milliseconds a frame. Four near builds at once held a frame for up to 450 ms.
+- Deleted: the docked drone's materials and `setDocked`, the kill bars' material, `splitHardware`, `splitMesh` and the dock labels' path through a plan's parts. The old recipes in `gen/shipplan.js` stay, as step 3 ruled.
+- The old gun and secondary parts in `gen/hardware.js` stay too, drawn by nothing. The sim measures a wreck's pieces from every part of the plan: without them 7 of 95 `simtrace` scenarios differ. See `docs/backlog.md`, "Kit ships".

@@ -2,8 +2,7 @@
 // into a kit (kit.js), at its size in the game (the middle of its ROLE_RADIUS), returning what it carries: `guns` and
 // `secondary` (arsenal.js `arm`), `hardpoints` for its shield and modules (as gen/hardware.js reads them), `flame` its
 // engines' drawn size, `band` where a marking's bands go round its hull ({ z, len }: their middle and the stretch they
-// keep to) and `bar(n)` which draws its n-th kill bar. Turrets stand where the sim has them. The six ships of step 4
-// are still drawn from their plans (gen/shipplan.js).
+// keep to) and `bar(n)` which draws its n-th kill bar. Turrets stand where the sim has them. `night`: painted dark.
 
 /** A kill bar's width, height and depth, and the most there are (as gen/playerlook.js paints them on the older hulls). */
 const BAR = [0.34, 0.03, 0.08];
