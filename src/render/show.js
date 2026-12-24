@@ -67,7 +67,7 @@ const memberAt = (out, n) => (out[n] ??= { key: 0, at: new THREE.Vector3(), r: 0
 const RIM = 16; // points round each end of a hull's round solid, for its outline
 
 /** The outline of `hull` (see sim/solids.js), in its frame: its boxes' corners and its cylinders' and rings' rims. */
-function outlineOf(hull) {
+export function outlineOf(hull) {
   const points = [];
   for (const s of hull.solids) {
     const own = [];

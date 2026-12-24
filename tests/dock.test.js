@@ -64,14 +64,15 @@ test('a shop card keeps the focus when its button changes what it does', () => {
   assert.notEqual(focusKey({ act: 'launch' }), focusKey({ act: 'resume' }));
 });
 
-test('the shop is closed mid-run; the encounters and the war never close', () => {
+test('the shop and the capital are closed mid-run; the encounters and the war never close', () => {
   assert.deepEqual(dockTabs({ midRun: false }), [
     { id: 'shop', label: 'Shop', disabled: false },
     { id: 'loadout', label: 'Loadout', disabled: false },
+    { id: 'capital', label: 'Capital', disabled: false },
     { id: 'encounters', label: 'Encounters', disabled: false },
     { id: 'war', label: 'War', disabled: false },
   ]);
-  assert.deepEqual(dockTabs({ midRun: true }).map((t) => [t.id, t.disabled]), [['shop', true], ['loadout', false], ['encounters', false], ['war', false]]);
+  assert.deepEqual(dockTabs({ midRun: true }).map((t) => [t.id, t.disabled]), [['shop', true], ['loadout', false], ['capital', true], ['encounters', false], ['war', false]]);
 });
 
 test('the tab keys step through the open tabs, Home and End to the ends, and skip the closed shop', () => {

@@ -280,6 +280,13 @@ launch, and comes back at half its hull; a patch gives 2% of the hull bar at onc
 weak and does nothing, and if the enemy breaks it again the repair is lost and half its price comes back. Three a battle,
 one at a time, the second at half as much again and the third at twice the price. The rival never repairs.
 
+What is broken of your capital when a battle is decided stays broken after it. So does one part of it if your run ends in a
+sector where it stands, before you clear it. The dock's **Capital** tab shows it: bays (one order fewer a sector), defences, engines (it joins
+you less often) and decks (repair and rearm aboard cost half as much again). A part costs 800 credits to fix, or **Fix all**
+does the lot. Bays, defences and engines left broken start your next fleet battle at three quarters of their hull. Your crews
+mend one part for free after a run that clears two sectors, but not one hit in that run. A battle lost breaks all four, and
+the ship does not come back in that run. The Bloom's Hive-ark heals itself.
+
 Each sector is one of five environments, picked from its seed: an asteroid
 belt, a ringed giant, a star corona, a nebula or a wreck field. The status line
 at the top left names the sector's number, its environment and its seed, with the
