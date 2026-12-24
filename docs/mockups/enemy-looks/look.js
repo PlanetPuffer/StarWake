@@ -33,7 +33,7 @@ function enemyPaints(palette) {
  * hull; far off, where the glow is what you see first, enough that all its mouths' glow together is in step with the
  * ship's size, whatever the bells are (a glow's light goes by its mouth's area and by the halo's cube).
  */
-const HALO = { near: 90, far: 280, light: 5, less: { strafer: 0.6, sniper: 0.5, minelayer: 0.7, aegis: 0.45, courier: 0.65, reaver: 0.6, tether: 0.6 } }; // `less`: narrow ships, and those that burn several small fires
+const HALO = { near: 90, far: 280, light: 5, less: { strafer: 0.6, sniper: 0.5, minelayer: 0.7, aegis: 0.45, courier: 0.65, reaver: 0.6, tether: 0.8 } }; // `less`: narrow ships, and those that burn several small fires
 function haloAt(dist, id, engines) {
   const r = mid(id), light = HALO.light * (HALO.less[id] ?? 1);
   const t = Math.min(1, Math.max(0, (dist - HALO.near) / (HALO.far - HALO.near))), mouths = engines.reduce((n, [, , , w, h]) => n + Math.max(w, h) ** 2, 0);
