@@ -427,7 +427,7 @@ function buildSound(ctx, every) {
     /** How loud a burner's fire is near you, 0 (none) to 1 (on top of it). */
     setBurner(level) { fire(level * 0.5, 0.2); },
     /** Whether a solar flare burns you: its hiss. */
-    setFlare(inside) { flare(inside ? 0.32 : 0, 0.08); },
+    setFlare(inside) { flare(inside ? 0.2 : 0, 0.08); },
     /** The lance's charge, 0 (silent) to 1 (charged), then on to 2 at full overcharge, `x` its level, 0 (1) to 1 (5). */
     setCharge(level, x = 0) {
       const full = Math.min(1, level), over = Math.max(0, level - 1);

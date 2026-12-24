@@ -169,3 +169,28 @@ PRs 2 and 3 add their scenes to `npm run gpuframe` and keep to §4's budget. The
   flies away from you: drawing one out on a boost is no miss.
 - **The roll** is 0.045 rad and 0.45 s, about the ray to the crosshair; firing either trigger or reduced motion drops it.
 - **The gauge** flashes as it does for any refill (Slipstream's).
+
+### PR 2: the solar flare (`space-events-two`)
+
+`src/sim/spaceevents.js` (the rules), `src/render/spaceevents.js` (the look), `flarePush` in `src/sim/ai.js`, the band in
+`src/ui/radarmodel.js` and `radar.js`, `setFlare` in `src/audio/audio.js`. Tests in `tests/spaceevents.test.js` and
+`tests/spaceeventview.test.js`. `Tab+P` brings one now; `npm run shot -- flare` steps through it. Rulings:
+
+- **The world draws it**, not the route, since only the world knows whether a rival flight or a distress call comes to the
+  sector. Nothing is added to a run or a save.
+- **Something to protect** takes in a freighter's distress call; **a twist** takes in a jump trap and the sector after it.
+- **It comes far less often than §1 says.** Ordinary runs to sector 9, routed at random (`tests/tools/spaceevents.mjs
+  --meet`, 400 of each): 0.04 a run for a side's pilot, 0.09 for one with no side, 0.11 for a Bloom pilot. §1's 0.7 and 1
+  were for both events together and count sectors that end in a boss: with those let in, both events would come to about
+  0.6 and 1 a run; as §1's list and §6's tests have it, about 0.3 and 0.4. Built as the list says. Open for the owner:
+  whether a boss sector's middle wave may have one.
+- **Its near edge is 160 from you exactly**; its course ends at a planet in its way and is laid clear of a capital ship by
+  40. With no room on its own side it takes the other, and with none on either it looks again each second.
+- **Capital ships do not burn**, nor parts mounted on a hull. What dies in it pays nobody, as in a star's heat.
+- **No flash of a blow.** The burn sets off no red flash and no arrow: the bars, the shimmer and the hiss say it.
+- **The shimmer** is ripples torn back over your shield while it holds. Once it is gone your hull trails flame, as every
+  ship's in it does.
+- **Its line is never the one dropped** when an exchange is on: it waits, at the weight of an urgent call.
+- **Control** speaks where your side holds the sector or its capital is there; a Bloom pilot has none, and hears their own ship.
+- **On Low** the gas is 8 steps, not 9, to stay in §4's budget. Measured with `gpuframe`, on a busy machine: High 5.2 → 8.3
+  ms, Low 1.0 → 1.6.
