@@ -11,5 +11,5 @@
 
 ### Fixed
 
-- In a window much taller than it is wide, the radar no longer lies under your weapons.
+- In a window narrow for its height (1200×1600), the radar no longer lies under your weapons.
 - The bars at the top and the ion storm hold still if your system asks for less motion.

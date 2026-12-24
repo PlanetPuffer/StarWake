@@ -64,7 +64,7 @@ test('the notice shows for 4 s, hides, and shows again only when it changes', ()
   assert.equal(clock.step(LOCK_NOTICE, 0.2), false);
 });
 
-test('the status line names the sector, its environment and its seed', () => {
+test('the status line names the sector and its environment', () => {
   assert.equal(runLabel({ sector: 3, seed: 12345, plan: { environment: 'wrecks' } }), 'SECTOR 3 · WRECK FIELD');
   assert.equal(runLabel({ sector: 1, seed: 7, plan: { environment: 'belt' } }), 'SECTOR 1 · ASTEROID BELT');
 });

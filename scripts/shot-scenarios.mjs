@@ -3180,28 +3180,28 @@ const GROUND_SHOTS = (q) => [
   })()` }, { shot: `${q}-8-marks` },
 ];
 
-/** The fullest kit any ship can be given, or an everyday one, on the flown ship: for the HUD's shots (its slots stretched to the most there are). */
-const HUD_KIT = (side, full, guns = 4) => ({ call: `(() => {
+/** The fullest kit the Wayfarer can own (its model has seats for no more; `tests/decklayout.test.js` has the fullest deck there is), or an everyday one, on the flown ship: for the HUD's shots. */
+const HUD_KIT = (side, full, guns = 3) => ({ call: `(() => {
   const p = starwake.progress, run = starwake.run, full = ${full};
-  const secondaries = (full ? ['seeker', 'flak', 'mines', 'emp'] : ['seeker', 'flak']).slice(0, ${guns}), modules = full ? ['cloak', 'repair', 'overdrive'] : ['cloak'];
+  const secondaries = (full ? ['seeker', 'flak', 'mines'] : ['seeker', 'flak']).slice(0, ${guns}), modules = full ? ['cloak', 'overdrive'] : ['cloak'];
   const ability = { compact: 'arcburst', hegemony: 'mortarstrike', bloom: 'callshoal' }['${side}'];
   for (const id of [...secondaries, ...modules, ability]) p.items[id] = 3;
-  Object.assign(p.fleet[run.ship], { secondarySlots: 4, moduleSlots: 3 });
+  Object.assign(p.fleet[run.ship], { secondarySlots: 3, moduleSlots: 2 });
   p.standing = { ...p.standing, ${side}: { points: Math.max(60, p.standing?.${side}?.points ?? 0) } };
   const item = (id) => (id ? { id, level: 3 } : null), slots = (ids, n) => Array.from({ length: n }, (_, i) => item(ids[i]));
-  run.loadouts[run.ship] = { primary: item('pulse'), secondarySlots: 4, secondaries: slots(secondaries, 4), shield: item('standard'), moduleSlots: 3, modules: slots(modules, 3),
+  run.loadouts[run.ship] = { primary: item('pulse'), secondarySlots: 3, secondaries: slots(secondaries, 3), shield: item('standard'), moduleSlots: 2, modules: slots(modules, 2),
     consumables: ['repairkit', null, null, null], abilities: { '${side}': item(ability) } };
   return 'ok';
 })()` });
-/** The kit caught mid-fight: a hurt ship, one secondary ready, one empty, one full, one long in coming; a module cooling, one ready, one running; a missile on you and a lock. */
+/** The kit caught mid-fight: a hurt ship, one secondary ready, one empty, one full; a module cooling, one running; a missile on you and a lock. */
 const HUD_WORN = { call: `(() => {
   const sw = starwake, sim = sw.sim, p = sim.player, V = p.flight.position.constructor;
   p.dmg.shield = p.dmg.shieldMax * 0.18; p.dmg.hull = p.dmg.hullMax * 0.38; p.flight.boost *= 0.6;
   const put = (i, charges, share) => { const s = p.secondaries[i]; if (s) { s.charges = Math.min(charges, s.stats.charges); s.rechargeT = share * s.stats.recharge; } };
-  put(0, 2, 0.4); put(1, 0, 0.55); put(2, 9, 0); put(3, 0, 0.25);
+  put(0, 2, 0.4); put(1, 0, 0.55); put(2, 9, 0);
   p.selected = 0;
   const cool = (m, active, cooldown) => { if (m) { m.active = active; m.cooldown = cooldown; } };
-  cool(p.modules[0], 0, p.modules[0].stats.cooldown * 0.6); cool(p.modules[1], 0, 0); cool(p.modules[2], 3.2, 0); cool(p.ability, 0, 0);
+  cool(p.modules[0], 0, p.modules[0].stats.cooldown * 0.6); cool(p.modules[1], 3.2, 0); cool(p.ability, 0, 0);
   p.consumables = ([['repairkit', 2], ['shieldcell', 1], ['overcharge', 0], ['scanner', 3]]).map(([id, count]) => ({ id, count }));
   sim.combo = 4; sim.comboTimer = 2.6;
   const locker = sim.enemies.find((e) => e.alive && !e.friendly && e.kit?.secondaries.length);

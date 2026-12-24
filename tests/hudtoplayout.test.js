@@ -55,7 +55,11 @@ function stage() {
   const text = (q, words) => { $(q).textContent = words; };
   const show = (q, on) => { $(q).hidden = !on; };
   const chips = ['PULS', 'SWRM', 'FLAK', 'BULW'].map((abbr) => ({ abbr, name: abbr, kind: 'primary' }));
-  const cards = (q, rows) => { show(q, true); $(q).replaceChildren(); for (const r of rows) G.rosterCard($(q), { kit: 'x', chips, ...r }).left.textContent = r.left ?? ''; };
+  const cards = (q, rows) => { show(q, true); $(q).replaceChildren(); for (const r of rows) {
+    const ui = G.rosterCard($(q), { kit: 'x', chips, ...r });
+    ui.left.textContent = r.left ?? '';
+    ui.line.classList.toggle('going', 'left' in r);
+  } };
   text('.status-sector', 'SECTOR 108 · STAR CORONA');
   const goals = {
     battle: 'FORE WORKS · KNOCK OUT ITS FIRE CONTROL · 0 OF 2', duel: 'BREAK THEIR SQUADRON · 5 LEFT', boss: 'INTERCEPT · 2:30 · CHARGING ITS JUMP · COURIER 100%', none: 'OBJECTIVE UNFINISHED · CLIMB TO LEAVE ANYWAY',
@@ -73,26 +77,29 @@ function stage() {
     $('.flight-card').classList.toggle('under-bars', bars);
     show('.boss', top === 'boss');
     if (top === 'boss') { text('.boss-name', 'DREADNOUGHT'); text('.boss-note', 'LAUNCH BAYS SURGING'); show('.boss-tag', true); text('.boss-tag', 'ARMORED · FRENZIED · SEALED 12'); }
-    for (const [side, name, squad] of [['ours', 'COMPACT MERIDIAN CARRIER', ['WREN', 'KITE', 'SABLE', 'TALLOW', 'NIGHTHERON']], ['theirs', 'HEGEMONY MERIDIAN CARRIER', ['HAWSER', 'UNDERTOW', 'BELLOWS', 'SPANNER', 'DIREWOLF']]]) {
+    for (const [side, name, squad] of [['ours', 'COMPACT MERIDIAN CARRIER', ['WREN', 'KITE', 'SABLE', 'TALLOW', 'NIGHTHERON']], ['theirs', 'HEGEMONY MERIDIAN CARRIER', ['KITE', 'NAIL', 'TEAL']]]) {
       const q = `.battle-side.${side}`;
       text(`${q} .battle-name`, top === 'duel' ? 'YOUR SQUADRON' : name);
       text(`${q} .battle-state`, top === 'duel' ? '5 LEFT · NEAR BREAKING' : 'BREAKING UP');
+      text(`${q} .battle-broadside`, top === 'battle' && side === 'theirs' ? 'BROADSIDE ×1.03' : '');
+      text(`${q} .battle-repair`, top === 'battle' && side === 'ours' ? 'REPAIR · FORE SHIELD GENERATOR 30 S' : '');
       $(`${q} .duel-who`).replaceChildren(...squad.map((n) => Object.assign(document.createElement('span'), { className: 'duel-pilot in', textContent: n })));
     }
     cards('.left-column .roster', [{ callsign: 'KINGFISHER', name: 'WILHELMINA STRAND', tag: 'VETERAN', left: 'GUARDING YOU' }, { callsign: 'NIGHTHERON', name: 'A B', tag: 'VETERAN' }, { callsign: 'TEAL', tag: null, chips: [] }]);
-    cards('.foes', ['ARMOURED RAIL CAR', 'UNDERTOW ★', 'BELLOWS', 'SPANNER', 'NAIL'].slice(0, innerHeight > 560 ? 5 : 3).map((name) => ({ name, tag: 'VETERAN' })));
+    cards('.foes', ['POINT-DEFENCE TURRET', 'UNDERTOW ★', 'BELLOWS', 'SPANNER', 'NAIL'].slice(0, innerHeight > 560 ? 5 : 3).map((name) => ({ name, tag: 'VETERAN' })));
     $('.low-flight').hidden = false;
   };
   globalThis.frame = () => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
 }
 
-/** In the page: the panels up, what of their words does not fit its box, and which roster names are cut. */
+/** In the page: the panels up, what of their words does not fit its box, and the size of each. */
 function measure() {
   const box = (e) => { const { x, y, width: w, height: h } = e.getBoundingClientRect(); return { name: `${e.className.baseVal ?? e.className}`, x, y, w, h }; };
   const up = (q) => [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0);
   return {
     panels: up('.status, .battle, .boss, .points, .low-flight, .foes, .left-column .roster, .radar, .radar-legend, .log, .flight-card, .deck').map(box),
-    spilt: up('.status > *, .battle-head, .boss-head, .battle-broadside, .roster-kit, .roster-tag, .roster-left, .roster-top').filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => `${e.className} ${e.textContent}`),
+    spilt: up('.status > *, .battle-head, .boss-head, .battle-broadside, .battle-repair, .roster-kit, .roster-tag, .roster-left, .roster-top').filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => `${e.className} ${e.textContent}`),
+    tracks: up('.battle-track').map((e) => e.getBoundingClientRect().y),
     small: up('.top *, .left-column *, .flight-card *').filter((e) => !e.closest('.radar-legend') || e.closest('svg').getBoundingClientRect().width > 0).filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((e) => [e.className.baseVal ?? e.className, parseFloat(getComputedStyle(e).fontSize) * (e.closest('.radar-legend') ? e.closest('svg').getBoundingClientRect().width / 84 : 1)]),
   };
 }
@@ -116,11 +123,12 @@ test('the top and the left of the HUD are inside the window and clear of one ano
       await page.evaluate(stage);
       for (const top of ['battle', 'duel', 'boss', 'none']) await t.test(`${width}x${height}, ${top}`, async () => {
         await page.evaluate((k) => { globalThis.say(k); return globalThis.frame(); }, top);
-        const { panels, spilt, small } = await page.evaluate(measure);
+        const { panels, spilt, small, tracks } = await page.evaluate(measure);
         assert.ok(panels.length >= (top === 'none' ? 9 : 10), `all there: ${panels.map((p) => p.name)}`);
         for (const p of panels) assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.w <= width + 0.5 && p.y + p.h <= height + 0.5, `${p.name} is inside the window: ${JSON.stringify(p)}`);
         panels.forEach((a, i) => { for (const b of panels.slice(i + 1)) assert.ok(!meets(a, b), `${a.name} is clear of ${b.name}: ${JSON.stringify([a, b])}`); });
         assert.deepEqual(spilt, [], `no word spills its box: ${JSON.stringify(spilt)}`);
+        assert.ok(tracks.length === 0 || Math.abs(tracks[0] - tracks[1]) < 0.5, `the two bars are level: ${tracks}`);
         for (const [name, px] of small) assert.ok(px >= 8.99, `${name} is ${px} px`);
       });
     }

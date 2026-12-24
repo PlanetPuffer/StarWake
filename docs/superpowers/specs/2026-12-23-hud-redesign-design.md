@@ -82,7 +82,7 @@ At 720 high the words on tiles and cards are small. The icon, key, count and sec
 | Both capitals' bars; a boss's bar with its tags, notes, marks and fuse; a duel's pilots | Kept top centre, on a backing, one of the three at a time as now | |
 | Battle repairs' line (coming) | Under the bar, in place of `BROADSIDE` while repairs run | |
 | Score and combo | Merged into one line, smaller | Nice to know, not needed to live |
-| Low flight | Kept under the score, only while it counts | |
+| Low flight | Kept, beside the score, only while it counts | |
 | FPS | Shown only with the frame probe (P) | Settled below |
 | Enemy roster | Kept top right, moved up under the score; kit, name and health all stay | The owner asked for all three |
 | Wing's roster, Bloom's brood | Kept bottom left over the radar, same card | |
@@ -261,7 +261,7 @@ sizes). `npm run shot -- hud-top` for pictures. Rulings made in the build:
 
 - **The goal** is one panel: the sector, what to do, a raid's steps with `›` at the current one. An empty line takes no room.
 - **The cards** are one card for both rosters, no longer mirrored: name and rank, the bars the card's width, then the kit as
-  short words and icons without boxes. While a ship says what it is doing, that stands in its rank's place.
+  short words and icons without boxes. A name too long for its rank beside it has it on the next line; none is cut. While a ship says what it is doing, that stands in its rank's place.
 - **The score** is one line, the combo before it over the bar that drains; no combo shows at ×1.
 - **`LOW FLIGHT` stands beside the score,** not under it: there it would push the enemy's cards down as it comes and goes.
 - **The score is not shown** where the sound button has its corner: aboard your capital, in a jump, on the other screens.
@@ -271,7 +271,7 @@ sizes). `npm run shot -- hud-top` for pictures. Rulings made in the build:
   the narrowest.
 - **The distress call** is in the comms alone (`DISTRESS CALL · PROTECT THE FREIGHTER`): it was said there and at the centre.
 - **The seed** is on the pause screen, under its first line.
-- **A window much taller than it is wide** (1200×1600), where the fullest deck covered the radar, has the whole left column
-  over the deck.
+- **A window too narrow for the fullest deck beside the radar** (under 78.5 em wide: 1200×1600, or less than 980 px at any
+  height) has the whole left column over the deck. At 960×600 three wing cards then reach the goal; see the backlog.
 - **With reduced motion** the bars at the top and the ion storm hold still too: nothing in the HUD moves by itself.
 - Not measured: heat (the machine was shared), the gate above for all three steps.

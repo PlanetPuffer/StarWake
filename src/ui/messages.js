@@ -77,7 +77,7 @@ const danger = (head, more) => ({ head, style: 'danger', weight: DANGER, seconds
 
 /**
  * A line of news: `tone` colours its edge ('good', 'bad', 'money' or 'plain'); the same `key` again within its time
- * joins it, `join(values)` wording the lot (the newest text without one). `ends` a goal: read out.
+ * joins it, `join(values)` wording the lot (the newest text without one). `ends` a goal, or is one come up mid-fight: read out.
  */
 const news = (tone, text, more) => ({ key: text, tone, text, ...more });
 const kit = (text, more) => ({ key: text, text, ...more });
@@ -609,7 +609,7 @@ export function messageFor(ev, sim) {
       return ev.hole ? { news: news('plain', 'WARP HOLE OPEN · OR STAY AND FIGHT', { ends: true }) } : { centre: chapter('WARP GATE OPEN') };
     case 'pickup': return { kit: pickupNote(ev, sim.ship?.side) };
     case 'supply': return { kit: supplyNote(ev.id, ev.stowed, sim.ship?.side) };
-    case 'distress': return { news: news('bad', distressText(ev)) };
+    case 'distress': return { news: news('bad', distressText(ev), { ends: true }) };
     case 'freighterSafe': return { news: news('good', distressText(ev), { ends: true }) };
     case 'freighterLost': return { news: news('bad', ev.left === null ? distressText(ev) : escortText(ev), { ends: true }) }; // a convoy's says how many are left
     case 'convoySafe': return { news: news('good', escortText(ev)) };

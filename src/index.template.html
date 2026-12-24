@@ -190,8 +190,8 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .roster-card { --mark: var(--ally); --word: var(--ally-word); box-sizing: border-box; display: grid; gap: 0.25em; min-width: 0; padding: 0.3em 0.6em 0.4em; border-left: 3px solid var(--mark); border-radius: 0.15em; background: var(--plate); }
 .roster-card.taken { --mark: #00d0b0; --word: #00d0b0; } /* taken by a rider, or lost to the Bloom: the Bloom's mark colour */
 .roster-card.targeted { box-shadow: inset 0 0 0 1px var(--mark); } /* your target, on the enemy's roster */
-.roster-top { display: flex; align-items: baseline; gap: 0.5em; min-width: 0; }
-.roster-name { min-width: 0; font-size: 0.86em; font-weight: 700; letter-spacing: 0.04em; color: var(--word); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.roster-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5em; min-width: 0; }
+.roster-name { font-size: 0.86em; font-weight: 700; letter-spacing: 0.04em; color: var(--word); white-space: nowrap; }
 .roster-tag, .roster-left { flex: none; font: 500 0.74em var(--font-mono); color: var(--mute); white-space: nowrap; }
 .roster-left { margin-left: auto; }
 .roster-card.going .roster-left { color: var(--ink); font-weight: 700; }
@@ -227,8 +227,8 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .voice.friend.echo .voice-mark, .voice.friend.echo .voice-name { color: var(--mark); }
 
 /* The left column, bottom left: the radar and, while a wing is out, the roster atop. Where the fullest deck (57em wide)
-   would reach the radar itself (28.5em is half that deck, 10.75em the radar, its inset and a gap), in a window taller than
-   it is wide, all of the column stands over the deck and the line on it; the clamps here are all or nothing. */
+   would reach the radar itself (28.5em is half that deck, 10.75em the radar, its inset and a gap), in a window under
+   78.5em wide, all of the column stands over the deck and the line on it; the clamps here are all or nothing. */
 .left-column { position: absolute; left: 1.5em; bottom: calc(1.5em + clamp(0px, (39.25em - 50vw) * 1000, 10.8em + 56px)); display: grid; gap: 0.45em; font-size: var(--em); }
 /* The radar, at the foot of the left column: your ship's plane, forward up; each ship in its side's mark (see
    sidemarks.js), its key beside the disc, bottom-aligned with it. */
@@ -382,9 +382,10 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
 .boss.sealed .boss-hull { background: var(--hud); } /* nothing gets through: it stops reading as damage to do */
 .boss-shield { position: absolute; left: 0; right: 0; top: 0; height: 20%; background: var(--shield); transform-origin: left; transition: transform 0.15s linear; }
 .boss-mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--void); opacity: 0.85; }
-.battle { width: min(40em, 44vw); display: grid; align-items: end; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1em; }
+.battle { width: min(38em, 44vw); display: grid; grid-template-rows: repeat(3, auto); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 1em; }
 @media (max-width: 1499px) { .battle { width: min(63em, 100vw - 34em); } }
-.battle-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 0.8em; font-size: 0.82em; font-weight: 700; letter-spacing: 0.04em; }
+.battle-side { display: grid; grid-row: span 3; grid-template-rows: subgrid; min-width: 0; } /* names, bar and line under it: the two bars level whatever wraps */
+.battle-head { display: flex; flex-wrap: wrap; align-content: end; justify-content: space-between; align-items: baseline; gap: 0 0.8em; font-size: 0.82em; font-weight: 700; letter-spacing: 0.04em; }
 .battle-state { font: 600 0.9em var(--font-mono); letter-spacing: 0; color: var(--ink); }
 .battle-track { position: relative; height: 0.7em; margin-top: 0.3em; background: rgba(163, 180, 198, 0.22); }
 .battle-hull { position: absolute; inset: 0; transform-origin: left; transition: transform 0.15s linear; }
@@ -415,7 +416,7 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
 .status { display: grid; gap: 0.2em; justify-items: start; padding: 0.45em 0.8em 0.5em; background: var(--plate); border-radius: 0.25em; }
 .status > :empty { display: none; }
 .status-sector { font: 500 0.78em var(--font-mono); color: var(--mute); }
-.status-phase { font-size: 1.2em; font-weight: 600; line-height: 1.25; letter-spacing: 0.06em; color: var(--ink); }
+.status-phase { font-size: 1.2em; font-weight: 600; line-height: 1.25; letter-spacing: 0.06em; text-wrap: balance; color: var(--ink); }
 .status-steps { display: flex; flex-wrap: wrap; gap: 0 0.9em; font: 600 0.78em var(--font-mono); color: var(--mute); }
 .status-step[data-state="done"] { color: #6fbf8a; }
 .status-step[data-state="now"] { color: var(--hull); }
@@ -460,7 +461,7 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
    their mark, on the plate 15% down, under the bars, clear of your aim and between the enemy's cards and their like on the left. Where the window is too narrow for the log to
    stand beside it, the log stands under it (hud.js measures). */
 .flight-card { --mark: var(--ink); position: absolute; z-index: 1; left: 50%; top: max(15vh, 8.6 * var(--em)); transform: translateX(-50%); box-sizing: border-box; display: grid; justify-items: center; gap: 0.1em; width: max-content; max-width: min(40em, 100vw - 32em); padding: 0.4em 1.4em; font-size: var(--em); text-align: center; background: var(--plate); border-radius: 0.25em; pointer-events: none; }
-@media (max-width: 1499px) { .flight-card.under-bars { top: max(15vh, 14 * var(--em)); } } /* the goal is under the bars there */
+@media (max-width: 1499px) { .flight-card.under-bars { top: max(15vh, 15 * var(--em)); } } /* the goal is under the bars there */
 .flight-card-over { font: 600 0.78em var(--font-mono); letter-spacing: 0.08em; color: var(--mute); }
 .flight-card-over:empty, .flight-card-under:empty { display: none; }
 .flight-card-head { font-size: 1.5em; font-weight: 700; line-height: 1.25; letter-spacing: 0.1em; color: var(--ink); }

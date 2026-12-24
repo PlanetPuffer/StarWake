@@ -1591,7 +1591,7 @@ export function createHud(root) {
   const notice = noticeClock(NOTICE_SECONDS);
   const messages = createBoard();
   const kitShown = new Map(), reticleShown = new Map();
-  let drawn = -1, spoken = 0, debugLeft = 0, shownWidth = 0, shownHeight = 0, shownLines = -1, shownRoster = null;
+  let drawn = -1, spoken = 0, debugLeft = 0, shownWidth = 0, shownHeight = 0, shownGoalEnds = -1, shownRoster = null;
 
   // The log, standing on the left column over the roster without widening it: news over the pilots' voices.
   const log = el('div', 'log', leftColumn);
@@ -1724,7 +1724,7 @@ export function createHud(root) {
   // Everything an arrow or a label must not lie on, measured as it changes size (see panels.js).
   const panels = createPanels(root, [
     status, battleEl, bossEl, points, lowEl, fpsEl, probeEl, debugEl, foes, card, log, roster, ...radar.parts, deck.el, deck.pips, noticeEl, deck.kitNotes, warnings,
-  ], { card, warnings });
+  ], { status, card, warnings });
 
   const w = new THREE.Vector3();
   const rel = new THREE.Vector3();
@@ -1741,7 +1741,7 @@ export function createHud(root) {
     boostRefill() {
       deck.boostRefill();
     },
-    /** A debug key's word, small and dim under the FPS. */
+    /** A debug key's word, under the FPS. */
     debug(text) {
       debugEl.textContent = text;
       debugLeft = DEBUG_TIME;
@@ -1869,8 +1869,14 @@ export function createHud(root) {
             for (const q of b.pilots) el('span', `duel-pilot ${q.state}`, side.who, q.name);
             continue;
           }
-          if (side.count.step(b.broadside, dt)) restart(side.broadside, 'changed'); // a part's fall, felt in the broadsides
-          setText(side.broadside, b.repair ? '' : side.count.text); // one line under a bar: the repair's while one runs
+          const lost = side.count.step(b.broadside, dt); // a part's fall, felt in the broadsides
+          if (b.repair) { // one line under a bar: the repair's while one runs
+            setText(side.broadside, '');
+            if (side.broadside.classList.contains('changed')) side.broadside.classList.remove('changed'); // or it would blink again when the repair ends
+          } else {
+            if (lost) restart(side.broadside, 'changed');
+            setText(side.broadside, side.count.text);
+          }
           setText(side.repair, b.repair);
           if (b.standing < side.standing) restart(side.box, 'hit'); // a part of its own gone
           side.standing = b.standing;
@@ -2244,19 +2250,18 @@ export function createHud(root) {
         flash[side].style.opacity = flashLevel[side].toFixed(3);
       }
       messages.step(dt, { holdKit: noticing && document.body.dataset.mode !== 'aboard' }); // one kind at a time over the deck
-      // The log is measured when something above or in it can have moved: a line, the card, the status lines (which
-      // of them say anything), the roster or the window.
-      const lines = (sector.textContent && 1) | (phase.textContent && 2) | (twist.textContent && 4) | (callsEl.textContent && 8)
-        | (!stepsEl.hidden && 16) | (bayEl.textContent && 32) | (bars !== null && 64);
+      // The log is measured when something above or in it can have moved: a line, the card, the goal's end, the roster or
+      // the window.
+      const goalEnds = panels.status ? panels.status.y + panels.status.h : 0;
       const changed = drawn !== messages.version;
       if (changed) {
         drawn = messages.version;
         drawMessages();
       }
-      if (changed || width !== shownWidth || height !== shownHeight || lines !== shownLines || rosterState.shown !== shownRoster) {
+      if (changed || width !== shownWidth || height !== shownHeight || goalEnds !== shownGoalEnds || rosterState.shown !== shownRoster) {
         shownWidth = width;
         shownHeight = height;
-        shownLines = lines;
+        shownGoalEnds = goalEnds;
         shownRoster = rosterState.shown;
         fit();
       }

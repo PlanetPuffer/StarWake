@@ -2152,5 +2152,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 - The log still measures itself when a line joins or leaves it (`fit` in `src/ui/hud.js`, as it always has), which makes the
   browser lay the page out within that one frame. It could go by the measured panels, a frame late.
+- In a window under 980 px wide and about 600 high, a fleet battle with three wing cards out lays the top card over the
+  goal's last line (hud-top). No screen the owner names is one; fewer cards, as the enemy's roster has there, would do.
 - The names over ships stay 11 and 12 px on a 2K monitor, where the panels' words grow to 15. If they read small there,
   scale them, and the widths `src/ui/hud.js` reckons them at (`LABEL_CHAR`), with the window as the panels are.
