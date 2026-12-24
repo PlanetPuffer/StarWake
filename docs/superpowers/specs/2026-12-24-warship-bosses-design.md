@@ -10,6 +10,11 @@ throwaway trial of both fights in the real sim, or the ships in the real rendere
 bosses as it fits the theme." To bigger ships fought in layers, in about 90 seconds: "Yes improve the dreadnought and carrier."
 Before that: they should "feel like a proper boss that moves stately", and "Keep them deadly".
 
+# Decided (2026-12-24)
+
+*(Owner)* "I've agreed with all the rest of your designs": the three picks below stand. About 90 seconds only from sector 8, one steel
+for each ship, and what you missed blows off at the next stage and still pays.
+
 # For the owner
 
 1. **May the 90 seconds come with the sector?** These two are the only bosses of sectors 1 and 2. If a fully upgraded ship needed 90 s
