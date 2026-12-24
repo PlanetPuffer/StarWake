@@ -598,6 +598,7 @@ const _w = new Vector3();
 const _n = new Vector3();
 const _g = new Vector3();
 const _near = [];
+const _own = new Vector3(); // pushOutOfHull's: the ship in its host's frame
 const _lo = new Vector3();
 const _hi = new Vector3();
 const _home = new Vector3();
@@ -8787,12 +8788,15 @@ export function createSim({
   function pushOutOfHull(ship, host) {
     const minD = ship.radius * COLLIDE_SCALE, pos = ship.flight.position;
     if (!nearHull(host, pos, minD)) return;
+    toLocal(host, pos, _own); // once, and again once it has been pushed
     for (const solid of host.hull.solids) {
+      if (_own.distanceTo(solid.center) - solid.extent >= minD) continue;
       const gap = solidContact(host, solid, pos, _n, minD);
       if (gap >= minD) continue;
       const impact = shove(ship, minD - gap);
       if (ship.parent !== host.id && !softBay(ship, host, minD)) crash(ship, impact);
       if (host.dmg && !host.friendly && ship === player && impact > CRASH_SPEED && sim.ship.ram.dealt > 0) hurt(host, crashHurt(impact) * sim.ship.ram.dealt, null, _w.copy(_n), 'player'); // Ram plate
+      toLocal(host, pos, _own);
     }
   }
 
