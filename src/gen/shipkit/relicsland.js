@@ -72,7 +72,7 @@ export const LAND_SHAPES = {
     k.hull([[-4.2, 1.3, 0.35, 0.3, 0, 1.15], [-3.3, 1.35, 1.0, 1.1, 0, 1.05], [3.3, 1.35, 1.0, 1.1, 0, 1.05], [4.2, 1.3, 0.35, 0.3, 0, 1.15]], { section: 'block', paint: 'dark' });
     each(15, (i) => k.box([2.8, 0.14, 0.32], [0, 2.08, -3.3 + i * 0.47], { paint: 'metal', both: false, ...PLAIN }));
     each(5, (i) => k.rod([-1.42, 0.95, -2.8 + i * 1.4], [1.42, 0.95, -2.8 + i * 1.4], 0.5, { seg: 10, paint: 'metal' }));
-    k.box([1.5, 1.4, 1.7], [0, 2.4, 0], { paint: 'body', both: false });
+    k.box([1.5, 2.2, 1.7], [0, 2.9, 0], { paint: 'body', both: false });
   },
   /** The digging wheel's body: a frame, a turntable, a house, the mast its stays hang from, the weight behind, the belt out to its side. */
   digger(k) {

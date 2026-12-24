@@ -63,7 +63,7 @@ export const LAND = {
   ],
   pier: [rod([0, 0, 0], [0, -DISH.pier, 0], 0.62)],
 
-  track: [box([0, 1.05, 0], [1.35, 1.05, 4.1]), box([0, 2.4, 0], [0.8, 0.6, 0.9])],
+  track: [box([0, 1.05, 0], [1.35, 1.05, 4.1], { n: [2, 2, 5] }), box([0, 2.9, 0], [0.75, 1.1, 0.85])],
   digger: [
     ...[-1.2, 4.4].map((z) => box([0, 3.5, z], [4.5, 0.55, 1.1])), box([0, 3.45, 3], [1.7, 0.5, 4.7]), ...[0.6, 2.6].map((z) => rod([-4.2, 3.5, z], [4.2, 3.5, z], 0.3)), box([0, 4.5, 0.6], [2.35, 0.45, 2.35]), // its frame and the turntable on it
     box([0, 6.3, 3.6], [2.2, 1.35, 5.2]), box([1.5, 8.35, 0.6], [0.7, 0.7, 1.1]),                                   // its house and its cab
@@ -75,7 +75,7 @@ export const LAND = {
     rod([1.8, 5.6, 5.4], [11.6, 5.0, 10.8], 0.6), box([11.9, 4.2, 11], [0.7, 1.0, 0.7]), // the belt that carried its spoil away
   ],
   boom: [
-    ...both([box([1.55, 0.35, -DIGGER.reach / 2], [0.25, 0.8, DIGGER.reach / 2 + 0.5])]), rod([-1.8, 0, 0], [1.8, 0, 0], 0.55),
+    ...both([box([1.55, 0.35, -DIGGER.reach / 2], [0.2, 0.75, DIGGER.reach / 2 + 0.4], { n: [1, 2, 16] })]), rod([-1.8, 0, 0], [1.8, 0, 0], 0.55),
     ...[-2.8, -5.6, -8.4].map((z) => rod([-1.5, 0.3, z], [1.5, 0.3, z], 0.3)),
     ...moved([
       ...round(26).map((a) => ball([0, Math.sin(a) * (DIGGER.R - 0.35), Math.cos(a) * (DIGGER.R - 0.35)], 1.0)),
@@ -184,7 +184,7 @@ function flowBalls(flow, P) {
       const p = u + ((i + 0.5) / n - 0.5) * step, q = v + ((j + 0.5) / m - 0.5) * step, { high, far } = flowAt(flow, p, q), [du, dv] = lean(p, q);
       if (q < 0 ? Math.hypot(p, q) > R - 5 : far > 1 || (p / R) ** 2 + (q / L) ** 2 > 1.05) continue;
       const thin = Math.max(0, far - 0.8) * 5; // smaller by its edge, where it comes down to nothing
-      out.push({ pos: P(...add([p, flow.y + high, q], scale(normalize([-du, 1, -dv]), 3 * thin - 8.5))), radius: r - 4.2 * thin });
+      out.push({ pos: P(...add([p, flow.y + high, q], scale(normalize([-du, 1, -dv]), 3 * thin - 8.5))), radius: r - 4.3 * thin });
     }
   }
   for (const u of [-26, -13, 0, 13, 26]) { // its brink, seen over the sill
@@ -225,9 +225,16 @@ export const LAND_RELICS = {
 
   /** A giant digging wheel, stopped: it stands on three tracks, its wheel at the end of a boom still in the ground it dug. */
   digger(r, { P, floor, leg, face }) {
-    const { pivot, reach, R, tracks, mast: top, stays } = DIGGER, floors = tracks.map(([x, z]) => floor(x * UNIT, z * UNIT));
+    const { pivot, reach, R, tracks, mast: top, stays } = DIGGER;
+    // Each track lies along the ground under it, down in it as far as its lowest corner asks.
+    const beds = tracks.map(([x, z]) => {
+      const tilt = (floor(x * UNIT, (z - 4) * UNIT) - floor(x * UNIT, (z + 4) * UNIT)) / (8 * UNIT);
+      const under = [-4, -2, 0, 2, 4].flatMap((v) => [-1.3, 0, 1.3].map((u) => floor((x + u) * UNIT, (z + v) * UNIT) + v * UNIT * tilt));
+      return { pitch: Math.atan(tilt), y: Math.min(...under), rough: Math.max(...under) - Math.min(...under) };
+    }), floors = beds.map((b) => b.y);
+    if (beds.some((b) => b.rough > 9 || Math.abs(b.pitch) > 0.15)) return null;
     const base = Math.max(...floors), drop = base - Math.min(...floors);
-    if (drop > 12) return null;
+    if (drop > 9) return null;
     // Its wheel comes down into the ground, as far as the boom will go.
     const axle = floor(0, (pivot[2] - reach) * UNIT) - base + (R + 0.2) * UNIT, pitch = Math.asin(Math.min(1, Math.max(-1, (axle / UNIT - pivot[1]) / reach)));
     if (Math.abs(pitch) > 0.32) return null;
@@ -235,7 +242,7 @@ export const LAND_RELICS = {
     const tip = add(pivot, turned(about.x(pitch), [0, 0, -reach])), low = over(floor, [0, base + pivot[1] * UNIT - 12, pivot[2] * UNIT], [0, base + tip[1] * UNIT - 12, (tip[2] + R + 1) * UNIT])[0];
     if (low < 4) return null;
     const pieces = [], put = (shape, at, turn = euler(0)) => pieces.push({ shape, at: P(at[0] * UNIT, base + at[1] * UNIT, at[2] * UNIT), turn: face(turn) });
-    tracks.forEach(([x, z], i) => put('track', [x, (floors[i] - base) / UNIT - 0.15, z]));
+    tracks.forEach(([x, z], i) => put('track', [x, (floors[i] - base) / UNIT - 0.2, z], about.x(beds[i].pitch)));
     put('digger', [0, 0, 0]);
     put('boom', pivot, about.x(pitch));
     for (const long of stays) for (const s of [-1, 1]) {
@@ -255,7 +262,7 @@ export const LAND_RELICS = {
     for (let z = -16.5; z < 15; z += r.range(2, 3.2)) for (const s of [-1, 1]) {
       if (r.chance(0.35)) continue;
       const x = s * (hullAt(z)[1] + r.range(0.3, 1.1)), [u, v] = [x * UNIT, z * UNIT], k = r.range(0.55, 1.1);
-      const turn = euler(r.range(-0.3, 0.3), r.range(-0.5, 0.5), s * r.range(0.35, 0.95));
+      const turn = euler(r.range(-0.3, 0.3), r.range(-0.5, 0.5), s * r.range(0.25, 0.65));
       pieces.push({ shape: 'floe', at: P(u, floor(u, v) + r.range(0, 5), v), turn: face(turn).map((row) => row.map((q) => q * k)) });
     }
     return { pieces, legs: [-14, 0, 12].map((z) => leg(0, z * UNIT)), lay: () => lay(pieces), about: 180, score: bare };
@@ -279,7 +286,8 @@ export const LAND_RELICS = {
   /** A foundry's towers standing in the lava, a chain bridge hung between two of them, its deck half fallen. */
   foundry(r, { P, floor, ground, leg, face }) {
     const far = r.range(92, 104), side = r.chance(0.5) ? 1 : -1, stands = [['furnace', -far, 0], ['kiln', far, r.range(-12, 12)], ['stump', r.range(-20, 20), side * r.range(75, 95)]];
-    for (const [, u, v] of stands) if (floor(u, v) > ground + 12 || floor(u, v) < ground - 70 + SINK) return null;
+    const feet = stands.flatMap(([shape, u, v]) => round(4).map((a) => [Math.cos(a), Math.sin(a)].map((q, i) => [u, v][i] + q * (TOWERS[shape][0][1] - 0.85) * UNIT)));
+    if (feet.some(([u, v]) => floor(u, v) > ground + 12 || floor(u, v) < ground - 70 + SINK)) return null;
     const pieces = stands.map(([shape, u, v]) => ({ shape, at: P(u, ground, v), turn: face(euler(0)) }));
     const { spans, from, to, sag, gone } = BRIDGE, [[, u0, v0], [, u1, v1]] = stands, edge = [radiusOf(TOWERS.furnace, from) - 0.5, radiusOf(TOWERS.kiln, to) - 0.5].map((q) => q * UNIT), long = Math.hypot(u1 - u0, v1 - v0);
     const at = (i) => { const t = i / spans, k = (edge[0] + (long - edge[0] - edge[1]) * t) / long; return [u0 + (u1 - u0) * k, ground + (from + (to - from) * t - sag * 4 * t * (1 - t)) * UNIT, v0 + (v1 - v0) * k]; };
@@ -287,7 +295,7 @@ export const LAND_RELICS = {
       const [a, b] = [at(i), at(i + 1)], back = add(a, scale(b, -1));
       pieces.push({ shape: gone.includes(i) ? 'bare' : 'span', at: P(...a), turn: face(stretched(facing(back, [0, 1, 0]), Math.hypot(...back) / UNIT)) });
     }
-    return { pieces, legs: stands.map(([, u, v]) => leg(u, v)), lay: () => lay(pieces), about: 145 };
+    return { pieces, legs: feet.map(([u, v]) => leg(u, v)), lay: () => lay(pieces), about: 145 };
   },
 
   /** A dam round the front of a lava flow that came down on it: the flow stands level behind the wall, and runs over where its gate has gone. */

@@ -105,7 +105,7 @@ export function flowGeometry(flow) {
   };
   const pool = sheet(ALONG, AWAY + 1, (k, row) => {
     const [u, v] = flowEdge(-k * Math.PI * 2).map((q) => q * Math.min(1, row / AWAY)), { high } = flowAt(flow, u, v);
-    return { pos: [u, row > AWAY ? flow.foot - y : high, v], hot: Math.max(0, Math.min(0.6, 0.45 - v / 260)), pale: Math.min(1, high / 110) };
+    return { pos: [u, row > AWAY ? flow.foot - y : high, v], hot: Math.min(0.6, 0.45 - v / 260), pale: Math.min(1, high / 110) };
   });
   const run = sheet(6, SPILL.line.length - 1, (k, row) => {
     const [v, up] = SPILL.line[row], u = (0.5 - k) * 2;
@@ -173,10 +173,12 @@ function flowMaterial() {
       .replace('#include <color_fragment>', `#include <color_fragment>
         float wide = rockNoise(vRock * 0.035), fine = rockNoise(vRock * 0.11 + 9.0), seam = min(abs(wide - 0.5), 0.55 * abs(fine - 0.5) + 0.02);
         // A crack no wider than a pixel is drawn a pixel wide and as much dimmer, so far ones glow softly and do not flicker.
-        float open = 0.055 * vHot * vHot + 0.6 * smoothstep(0.7, 1.0, vHot), drawn = max(open, fwidth(seam) * 1.5);
+        float heat = max(vHot, 0.24), open = 0.055 * heat * heat + 0.6 * smoothstep(0.7, 1.0, vHot), drawn = max(open, fwidth(seam) * 1.5);
         float fire = (1.0 - smoothstep(drawn * 0.35, drawn, seam)) * open / drawn, close = 1.0 - smoothstep(250.0, 900.0, length(vViewPosition));
-        diffuseColor.rgb *= (0.6 + 0.6 * fine + 0.4 * close * (rockNoise(vRock * 0.5) - 0.3)) * (1.0 - fire);`)
-      .replace('#include <normal_fragment_maps>', felt('close * (1.0 - fire) * (7.0 * wide + 3.5 * fine)'))
+        // Its skin is wrinkled across the way it came, more the further back.
+        float rope = abs(sin(vHot * 34.0 + wide * 9.0)) * (1.0 - smoothstep(0.1, 0.6, vHot));
+        diffuseColor.rgb *= (0.45 + 0.6 * fine + 0.35 * rope + 0.4 * close * (rockNoise(vRock * 0.5) - 0.3)) * (1.0 - fire);`)
+      .replace('#include <normal_fragment_maps>', felt('close * (1.0 - fire) * (7.0 * wide + 3.5 * fine + 5.0 * rope)'))
       .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * ${ROCK_FILL} + ${LAVA_GLOW} * fire * (0.55 + 0.45 * fine);`);
   };
   material.customProgramCacheKey = () => 'relic flow';
