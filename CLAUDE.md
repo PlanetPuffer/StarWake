@@ -143,6 +143,10 @@ when the way of working changes (edit it in a PR like any other file).
   or to how `src/main.js` pauses, launches or ends a run (see that file).
 - `node tests/tools/snarefight.mjs [--sectors 6,8] [--hands average,good] [--seeds n] [--claw hull] [--side s]`: the jump
   trap flown by scripted hands beside its wave alone: when the gate opens and who dies, for tuning its claws (see that file).
+- `node tests/tools/wreckflight.mjs [--sectors 4,8,12] [--sides compact,hegemony,none] [--space open,rival1,border] [--fields belt,wrecks]
+  [--seeds n] [--way through,hiding] [--speed 60] [--wing] [--flight 3] [--open]`: you led through the dead ship with a sector's waves after you:
+  how many die on its walls, how long any is stuck, what they land on you, for a change to `src/sim/wreckguide.js`, the wreck's
+  plan or how a role flies (see that file); `tests/wreckguide.test.js` holds the limits.
 - `node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion,hiveark] [--sector n]
   [--taken] [--fighters]`: seconds for a scripted pilot to cripple each capital in a raid, and what lands on it, for a
   change to a capital's parts, guns or steps (`--fighters`: its scramble, launches and how many are in view; see that
