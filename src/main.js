@@ -18,6 +18,7 @@ import { buildView, createView } from './render/view.js';
 import { JUMP, createJump } from './render/jump.js';
 import { warmUp } from './render/warmup.js';
 import { burnerRoar } from './render/burners.js';
+import { burnsAt } from './sim/spaceevents.js';
 import { ROLE_STATS } from './sim/ai.js';
 import { BURST } from './sim/ovarch.js';
 import { LUNGE } from './sim/lunge.js';
@@ -549,6 +550,7 @@ function frame(dt, alpha, interval = null) {
   audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) : 0, boosting);
   audio.setWind(sim.terrain && p.alive ? Math.max(Math.min(1, p.flight.velocity.length() / sim.playerParams.boostSpeed), gustStrength(sim.hazards)) : 0); // its gusts rise on the same wind
   audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);
+  audio.setFlare(mode === 'playing' && p.alive && burnsAt(sim.space, p.flight.position));
   audio.setIntensity(intensityFor(sim.phase));
   const sec = p.alive ? p.secondaries[p.selected] : null;
   const charge = chargeState(sec);
@@ -1198,6 +1200,11 @@ function debugDistress() {
   if (!sim.callDistress()) hud.debug(sim.freighters.some((f) => f.alive && f.left !== undefined) ? 'A FREIGHTER IS ALREADY OUT' : 'NO DISTRESS CALL HERE');
 }
 
+/** Debug: a solar flare at once, or why not. */
+function debugFlare() {
+  if (sim.player.alive && !sim.callFlare()) hud.debug('NO FLARE HERE');
+}
+
 function debugInvincible() {
   sim.invincible = !sim.invincible;
   hud.debug(sim.invincible ? 'INVINCIBLE' : 'INVINCIBLE OFF');
@@ -1233,6 +1240,7 @@ const DEBUG_COMMANDS = {
   fill: debugFill,
   beacon: debugBeacon,
   distress: debugDistress,
+  flare: debugFlare,
   probe: toggleProbe,
 };
 

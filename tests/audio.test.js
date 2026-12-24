@@ -444,7 +444,7 @@ test('a held sound leads to the speaker only while it is heard, its fade heard o
   const heard = () => fake.nodes.filter((n) => n.began !== undefined && n.ends === undefined && leads(n)).length; // the held sources that lead out
   const engine = heard();
   assert.equal(engine, 2, 'the engine alone, of what is always there');
-  for (const [name, on, off] of [['setWind', 0.5, 0], ['setBurner', 1, 0], ['setCharge', 0.5, 0], ['setCarbine', 0.2, null], ['setSnare', 3, 0]]) {
+  for (const [name, on, off] of [['setWind', 0.5, 0], ['setBurner', 1, 0], ['setFlare', true, false], ['setCharge', 0.5, 0], ['setCarbine', 0.2, null], ['setSnare', 3, 0]]) {
     audio[name](on);
     assert.ok(heard() > engine, `${name}: not heard`);
     audio[name](off);
@@ -475,7 +475,7 @@ test("the carbine's strike is unplugged once it is over, however often the trigg
 test('what is asked for every frame is moved only when it changes', () => {
   const fake = fakeContext();
   const audio = live(fake.Ctx, fakeTimer());
-  const asked = () => { audio.setEngine(0.5, false); audio.setWind(0); audio.setBurner(0); audio.setCharge(0); audio.setCarbine(null); };
+  const asked = () => { audio.setEngine(0.5, false); audio.setWind(0); audio.setBurner(0); audio.setFlare(false); audio.setCharge(0); audio.setCarbine(null); };
   const events = () => fake.nodes.reduce((n, x) => n + ['gain', 'frequency'].reduce((m, k) => m + (x[k]?.events.length ?? 0), 0), 0);
   asked();
   const before = events();

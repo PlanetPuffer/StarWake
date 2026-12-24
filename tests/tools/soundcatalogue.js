@@ -153,6 +153,7 @@ const flying = () => [
   twice('Flying', 'Boost cutting out', 'You stop boosting', 'boost', false),
   entry('Flying', 'Wind', 'Flying fast in a planet’s air', 4.5, [...frames(0, 3.2, 'setWind', () => [0.8]), ...frames(3.2, 1.2, 'setWind', () => [0])]),
   entry('Flying', 'A burner’s fire near you', 'On your own ground as a Bloom pilot', 4.5, [...frames(0, 3.2, 'setBurner', () => [1]), ...frames(3.2, 1.2, 'setBurner', () => [0])]),
+  entry('Flying', 'A solar flare round you', 'While you are in a star corona’s flare, burning', 4.5, [...frames(0, 3.2, 'setFlare', () => [true]), ...frames(3.2, 1.2, 'setFlare', () => [false])]),
   twice('Flying', 'A close call', 'You pass just off a hull without touching it, or a missile misses you', 'closeCall', { near: 1, side: 1, level: 1 }),
   twice('Flying', 'Into or out of a planet’s air', 'You cross a planet’s atmosphere (also an Ironmaw’s engines)', 'heatRoar'),
 ];
