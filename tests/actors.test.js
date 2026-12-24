@@ -725,3 +725,19 @@ test('made ready in steps, a rival flight’s ships are all built; asked to hurr
   ready(4, false);
   assert.equal(pending(), 0);
 });
+
+test('a hit on any ship is drawn, a capital’s turrets and a shoal’s needlefins too, which are drawn all as one', async () => {
+  const { capitalRaid } = await import('./benchkit.js');
+  const { TURRET_ROLE } = await import('../src/render/turrets.js');
+  const shoal = arena();
+  shoal.spawnGroup('needlefin', new THREE.Vector3(0, 0, -200), 1);
+  for (const [sim, role] of [[capitalRaid(), TURRET_ROLE], [shoal, 'needlefin']]) {
+    const actors = createActors(sim, new THREE.Group()), emit = emitting(sim);
+    sim.drainEvents();
+    for (const ship of sim.enemies) emit({ type: 'spawn', ship }); // a raid's own were drained as it was flown
+    frame(actors, 0);
+    assert.ok(sim.enemies.some((e) => e.role === role && actors.ships.has(e.id)), `no ${role}`);
+    for (const e of sim.enemies) emit({ type: 'hit', targetId: e.id, shield: false, pos: e.flight.position.clone(), normal: new THREE.Vector3(0, 1, 0) });
+    frame(actors, DT);
+  }
+});

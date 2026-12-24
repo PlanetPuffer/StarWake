@@ -597,13 +597,13 @@ export function createActors(sim, root) {
     if (ship.role === 'needlefin') {
       const pose = new THREE.Object3D();
       Object.assign(pose.userData, FIN_LOOKS);
-      ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0 });
+      ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
     if (ship.role === TURRET_ROLE) { // in the scene, so a muzzle flash or a shield's flash on it is drawn
       const pose = turretPose();
       group.add(pose);
-      ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0 });
+      ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
     const mesh = meshFor(ship);
