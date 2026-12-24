@@ -18,9 +18,9 @@ const PAINTS = {
 };
 const SHIPS = {
   'vigil-a': { side: 'compact', draw: vigilA, fill: 0.1 }, 'vigil-b': { side: 'compact', draw: vigilB, fill: 0.1 },
-  'bombard-a': { side: 'hegemony', draw: bombardA, fill: 0.24 }, 'bombard-b': { side: 'hegemony', draw: bombardB, fill: 0.24 },
-  'trawler-a': { side: 'bloom', loose: trawlerA, fill: 0.22, engines: [[16, 0, 164, 13, 13], [-16, 0, 164, 13, 13]] },
-  'trawler-b': { side: 'bloom', loose: trawlerB, fill: 0.22, engines: [[-50, 2, 158, 14, 14], [52, 0, 146, 12, 12]] },
+  'bombard-a': { side: 'hegemony', draw: bombardA, fill: 0.36 }, 'bombard-b': { side: 'hegemony', draw: bombardB, fill: 0.36 },
+  'trawler-a': { side: 'bloom', loose: trawlerA, fill: 0.34, engines: [[16, 0, 164, 13, 13], [-16, 0, 164, 13, 13]] },
+  'trawler-b': { side: 'bloom', loose: trawlerB, fill: 0.34, engines: [[-50, 2, 158, 14, 14], [52, 0, 146, 12, 12]] },
 };
 const UNIT = 10, still = createMoves([]);
 

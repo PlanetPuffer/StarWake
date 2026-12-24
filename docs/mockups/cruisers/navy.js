@@ -83,8 +83,8 @@ export function vigilA(k) {
   // Its flank is open for a third of its length: a gallery of machinery behind a row of posts.
   k.detail(() => { for (let z = -1.6; z < 7; z += 0.62) k.box([0.16, 0.5, 0.16], [H.at(z, 3.0, 0.1)[0], -0.05, z], { paint: 'metal', both: true, cut: 0 }); k.box([0.1, 0.36, 8.8], [H.at(2.6, 3.0, 0.02)[0] - 0.02, -0.05, 2.7], { paint: 'soot', both: true, cut: 0 }); });
 
-  // The crescent: one swept arc through the hull, deep where it crosses, its tips far ahead.
-  const arc = [[1.0, 0.1, -6.4, 2.6, 1.15], [2.8, 0.14, -6.5, 1.3, 1.05], [5.0, 0.26, -7.4, -0.7, 0.92], [7.4, 0.46, -9.3, -3.7, 0.76], [9.4, 0.7, -12.0, -7.4, 0.58], [10.7, 0.92, -15.0, -11.6, 0.4], [11.2, 1.04, -17.6, -16.2, 0.16]];
+  // The crescent: one swept arc through the hull, deep where it crosses, its tips far ahead and raised, so it shows from the side.
+  const arc = [[1.0, 0.1, -6.4, 2.6, 1.15], [2.8, 0.3, -6.5, 1.3, 1.05], [5.0, 0.9, -7.4, -0.7, 0.92], [7.4, 1.75, -9.3, -3.7, 0.76], [9.4, 2.6, -12.0, -7.4, 0.58], [10.7, 3.2, -15.0, -11.6, 0.4], [11.2, 3.45, -17.6, -16.2, 0.16]];
   const W = k.wing(arc, { paint: (i, b) => (b > 0.8 ? 'dark' : 'body'), tip: 'accent' });
   // Ribs that lap over it, a joint at each, so it reads as built: a bright edge between them, a walk along its back.
   for (const x of [2.5, 3.9, 5.3, 6.7, 8.1, 9.3]) k.wing([x - 0.2, x + 0.2].map((q) => [q, ...arcAt(arc, q, 1.3)]), { paint: 'patch', tip: 'patch' });
@@ -97,7 +97,7 @@ export function vigilA(k) {
     }
   });
   // Struts aft from the crescent to the hull's shoulders.
-  for (const [a, b] of [[[6.0, 0.36, -2.0], [2.0, 0.1, 6.4]], [[3.6, 0.2, 0.6], [2.0, 0, 4.0]]]) { k.rod(a, b, 0.15, { r1: 0.22, seg: 8, paint: 'metal', both: true }); k.rod([a[0], a[1] - 0.34, a[2]], [b[0], b[1] - 0.5, b[2]], 0.11, { r1: 0.15, seg: 8, paint: 'dark', both: true }); }
+  for (const [a, b] of [[[6.0, 1.2, -2.0], [2.0, 0.1, 6.4]], [[3.6, 0.5, 0.6], [2.0, 0, 4.0]]]) { k.rod(a, b, 0.15, { r1: 0.22, seg: 8, paint: 'metal', both: true }); k.rod([a[0], a[1] - 0.34, a[2]], [b[0], b[1] - 0.5, b[2]], 0.11, { r1: 0.15, seg: 8, paint: 'dark', both: true }); }
   // Lamp guns: two a side over the crescent, one a side under it.
   for (const s of [1, -1]) {
     for (const [x, c, r] of [[4.6, 0.44, 0.66], [8.7, 0.46, 0.5]]) { const p = W(x, c, 1, 0.02); lampGun(k, [s * p[0], p[1], p[2]], r, 1, { aim: [-s * 0.5, 0.35] }); }
@@ -114,9 +114,9 @@ export function vigilA(k) {
   k.box([1.5, 0.12, 1.3], [0, 3.86, 3.3], { paint: 'body', nose: [0.75, 0.8], both: false, cut: 0.03 });
   for (const [x, y, z, h] of [[0, 3.9, 4.6, 2.6], [0.5, 2.9, 6.2, 1.7], [-0.5, 2.9, 6.6, 1.3]]) { k.rod([x, y, z], [x, y + h, z + 0.24], 0.07, { r1: 0.02, paint: 'metal' }); k.box([0.7, 0.04, 0.05], [x, y + h * 0.62, z + 0.15], { paint: 'metal', both: false, cut: 0 }); }
   k.drum([0, 0], [[4.4, 0.05, 0.05, 'metal'], [4.55, 0.5, 0.5, 'body'], [4.62, 0.5, 0.5, 'dark'], [4.5, 0.05, 0.05, 'dark']], { stand: [0, 5.2], seg: 16, both: false });
-  // Under it, a pylon with the long-range dish that finds what comes.
-  k.hull([[-0.6, 0.12, 0.2, 1.2, 0, -2.2], [1.2, 0.34, 0.2, 1.7, 0, -2.2], [3.6, 0.36, 0.2, 1.7, 0, -2.2], [5.4, 0.14, 0.2, 1.0, 0, -2.2]], { section: 'block', paint: 'body' });
-  k.drum([0, -3.7], [[-0.6, 0.12, 0.12, 'metal'], [0.05, 0.16, 0.16, 'metal'], [0.05, 0.5, 0.5, 'dark'], [-0.45, 0.98, 0.98, 'body'], [-0.5, 1.02, 1.02, 'body'], [0.1, 0.62, 0.62, 'body'], [0.8, 0.3, 0.3, 'body'], [3.4, 0.12, 0.12, 'body']], { seg: 20, both: false });
+  // Under it, a long keel that grows out of the hull, and at its fore end the dish that finds what comes.
+  k.hull([[-3.4, 0.2, 0.5, 0.1, 0, -1.5], [-0.8, 0.62, 0.7, 1.7, 0, -1.6], [1.4, 0.7, 0.7, 2.1, 0, -1.6], [5.2, 0.66, 0.7, 1.7, 0, -1.6], [10.4, 0.3, 0.5, 0.1, 0, -1.4]], { section: 'fold', smooth: true, cuts: [4.6, 5.0], paint: (z) => (z > 4.6 && z < 5.0 ? 'accent' : 'patch') });
+  k.drum([0, -3.0], [[-1.5, 0.1, 0.1, 'metal'], [-0.9, 0.14, 0.14, 'metal'], [-0.9, 0.42, 0.42, 'dark'], [-1.35, 0.82, 0.82, 'body'], [-1.4, 0.86, 0.86, 'body'], [-0.8, 0.52, 0.52, 'body'], [0.2, 0.3, 0.3, 'body'], [1.6, 0.1, 0.1, 'body']], { seg: 20, both: false });
   fittings(k, [0.2, 0.95], (x, z) => H.at(z, 0.5, 0)[1], [-12.4, -3], 22, 5);
   fittings(k, [0.2, 0.7], 2.27, [-0.8, 0.4], 6, 8);
   fittings(k, [0.2, 0.6], (x, z) => H.at(z, 0.4, 0)[1], [9.8, 12.8], 8, 11);
