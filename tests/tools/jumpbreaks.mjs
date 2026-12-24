@@ -1,0 +1,96 @@
+// The jump between sectors broken off, in the built game in a headless Chrome with its own loop running and the mouse
+// really locked: `node tests/tools/jumpbreaks.mjs [dist/starwake.html]`. Esc, the window left, the mouse lost, the page
+// left, keys pressed, the quality and the window's size changed on the way; and eight jumps in a row for what they leave
+// on the GPU. A line a case; it exits 1 if any fails.
+import { resolve } from 'node:path';
+import { chromium } from 'playwright-core';
+import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
+import { builtPage, openPage, toDock } from './gamepage.mjs';
+
+const file = resolve(process.argv[2] ?? builtPage());
+const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: chromeArgs({ gpu: true }) });
+let failed = 0;
+/** One line for `name`: whether the game stands as `want` says, key by key. */
+async function is(tab, name, want) {
+  const now = await tab.evaluate(() => ({
+    mode: starwake.mode, sector: starwake.run?.sector ?? null, flown: starwake.sim.sector, over: starwake.run?.over ?? null, locked: !!document.pointerLockElement,
+    lit: starwake.jump.look.light > 0, tunnel: starwake.jump.look.cover > 0, phase: starwake.jump.phase,
+  }));
+  const wrong = Object.keys(want).filter((k) => now[k] !== want[k]);
+  if (wrong.length) failed++;
+  console.log(`${wrong.length ? 'FAIL' : 'ok  '} ${name}${wrong.map((k) => `; ${k}: ${now[k]}, not ${want[k]}`).join('')}`);
+}
+const until = (tab, mode) => tab.waitForFunction((m) => starwake.mode === m && !starwake.jump.moving, mode, { timeout: 20000 });
+/** Through the gate, and a card picked: `ms` into the way out. */
+async function away(tab, ms = 120) {
+  await tab.evaluate(() => { starwake.sim.invincible = true; starwake.warpToRoute(); });
+  await tab.waitForTimeout(1900); // until the cards can be picked
+  await tab.keyboard.press('Digit1');
+  await tab.waitForTimeout(ms);
+}
+async function resume(tab) {
+  await tab.evaluate(() => [...document.querySelectorAll('#screen button')].find((b) => /resume/i.test(b.textContent)).click());
+  await until(tab, 'playing');
+}
+const PAUSED = { mode: 'paused', locked: false, lit: false, tunnel: false };
+
+try {
+  const tab = await openPage(browser, file, { size: [1200, 700], ratio: 1, scripts: [] });
+  await toDock(tab);
+  await tab.click('.dock-launch');
+  await until(tab, 'playing');
+  await is(tab, 'launched', { sector: 1, flown: 1, locked: true, lit: false });
+  await away(tab);
+  await is(tab, 'on the way out, the run is still the sector left', { mode: 'jump', sector: 1, flown: 1 });
+  for (const key of ['Digit2', 'KeyQ', 'Space', 'KeyF']) await tab.keyboard.press(key);
+  await until(tab, 'playing');
+  await is(tab, 'keys pressed on the way', { sector: 2, flown: 2, locked: true, lit: false });
+  await away(tab);
+  await tab.keyboard.press('Escape');
+  await until(tab, 'paused');
+  await is(tab, 'Esc on the way: paused in the next sector', { ...PAUSED, sector: 3, flown: 3 });
+  await resume(tab);
+  await away(tab);
+  await tab.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await tab.waitForTimeout(500);
+  await tab.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await until(tab, 'paused');
+  await is(tab, 'the window left and come back to', { ...PAUSED, sector: 4 });
+  await resume(tab);
+  await away(tab);
+  await tab.evaluate(() => document.exitPointerLock());
+  await until(tab, 'paused');
+  await tab.waitForTimeout(500);
+  await is(tab, 'the mouse lost on the way', { ...PAUSED, sector: 5 });
+  await resume(tab);
+  await away(tab);
+  await tab.evaluate(() => starwake.gfx.setQuality('low'));
+  await tab.setViewportSize({ width: 900, height: 600 });
+  await until(tab, 'playing');
+  await is(tab, 'the quality and the window changed on the way', { sector: 6, flown: 6, lit: false });
+  await tab.evaluate(() => starwake.gfx.setQuality('high'));
+  const left = [];
+  for (let i = 0; i < 8; i++) {
+    await away(tab);
+    await until(tab, 'playing');
+    left.push(await tab.evaluate(() => { const { memory, programs } = starwake.gfx.renderer.info; return { textures: memory.textures, programs: programs.length, geometries: memory.geometries }; }));
+  }
+  const grown = left.at(-1).textures - left[0].textures;
+  if (grown > 6) failed++;
+  console.log(`${grown > 6 ? 'FAIL' : 'ok  '} eight more jumps: textures ${left.map((l) => l.textures).join(' ')}; programs ${left.map((l) => l.programs).join(' ')}; geometries ${left.map((l) => l.geometries).join(' ')}`);
+  await away(tab);
+  await tab.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await is(tab, 'the page left on the way: the sector left is banked', { mode: 'summary', sector: 14, flown: 14, over: true, locked: false });
+  await tab.context().close();
+
+  const other = await openPage(browser, file, { size: [1200, 700], ratio: 1, scripts: [] });
+  await toDock(other);
+  await other.click('.dock-launch');
+  await other.waitForTimeout(100);
+  await other.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await until(other, 'playing');
+  await is(other, 'the page left on the way out of the dock, and come back to', { sector: 1, over: false });
+} finally {
+  await browser.close();
+}
+process.exitCode = failed ? 1 : 0;
