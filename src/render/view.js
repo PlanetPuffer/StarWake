@@ -19,6 +19,7 @@ import { createScramble } from './scramble.js';
 import { createFinisherView } from './finisher.js';
 import { createGate } from './gate.js';
 import { createSnareView } from './snare.js';
+import { createDeadShipView } from './deadship.js';
 import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
@@ -138,6 +139,7 @@ export function* buildView(sim, gfx) {
   root.add(gate.object);
   const snare = sim.snare ? createSnareView(sim, root) : null;
   if (snare) yield* snare.build();
+  if (sim.deadShip) root.add(createDeadShipView(sim.deadShip));
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
   const lostPods = createLostPods(root);

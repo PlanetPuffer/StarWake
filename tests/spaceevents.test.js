@@ -96,7 +96,7 @@ test('none with a boss, a twist, a planet, a raid, a battle, a duel, an objectiv
     boss: { boss: 'carrier' }, twist: { twist: 'ion' }, planet: { planet: true, leg: 'space' }, raid: { capital: 'bastion' },
     battle: { mix: { kind: 'battle', wing: 4 }, battle: { rival: 'hegemony' }, ...squad }, duel: { mix: { kind: 'squadron', role: 'attack', wing: 3, duel: { theirs: 3 } }, ...squad },
     escort: { mix: { kind: 'escort', wing: 0 } }, defend: { mix: { kind: 'defend', wing: 0 }, territory: fillTerritory('yours', 'compact', 'hegemony') }, intercept: { mix: { kind: 'intercept', wing: 0 } },
-    trap: { leg: 'trap', snared: true }, 'past a trap': { snared: true },
+    trap: { leg: 'trap', snared: true }, 'past a trap': { snared: true }, 'dead ship': { deadShip: true },
     incursion: { territory: fillTerritory('rival2', 'compact', 'hegemony') },
   };
   for (const [name, changes] of Object.entries(refused)) for (let seed = 1; seed <= 6; seed++) assert.equal(sector(seed, changes).space, null, name);

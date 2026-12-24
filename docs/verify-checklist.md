@@ -1432,6 +1432,14 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] The fighters come all at once: deadly, or too deadly?
 - [ ] After the gate: does it feel like carrying on to the sector you picked?
 
+## The dead ship, step 1 (dead-ship-one)
+
+Tab+D in flight puts one in this sector. A plain grey picture for now; not flown by a person.
+
+- [ ] Fly bow to stern: do you ever feel lost, and is the tight way thrilling or just annoying?
+- [ ] Do you hit anything that looks open, or fly through anything that looks solid?
+- [ ] From where you drop in: does its size read, and do you want to go and look?
+
 ## The solar flare (space-events-two)
 
 `npm run shot -- flare` steps through it, and `Tab+P` in flight brings one now. Seen as stills and a film from headless
