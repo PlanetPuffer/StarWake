@@ -2,7 +2,8 @@
 
 The biggest fleet battles cost too much to run. This is what they cost, why, and how to make them lighter with nothing
 changed in how anything plays or looks. PR 1 (the step) is built: see [Built: PR 1](#built-pr-1-the-step), whose numbers
-stand where they differ from the plan's. PR 2 (the frame) is not.
+stand where they differ from the plan's. PR 2 (the frame) is built too, but for the HUD's part: see
+[Built: PR 2](#built-pr-2-the-frame).
 
 **Why now.** `tests/fleetperf.test.js` times "a full fleet battle with everything bought out too" against the prism's
 fight, twice at most. In the loaded queue it read 2.00 and 2.11 and failed. The limit is never loosened.
@@ -197,3 +198,63 @@ What was ruled on the way:
   for the copy loaded second, so the tool leans that way on the Mac.
 
 **Proof:** all 95 of `simtrace`'s fights, three seeds each, 40 s, the same to the last bit.
+
+## Built: PR 2, the frame
+
+E, ships out of view passed over (`render/outofsight.js`). As a sector is drawn, each ship is tested once, whole; one
+wholly out of sight has none of its pieces placed or looked at. The figures are `node tests/tools/drawcost.mjs`'s, the
+fight held still and drawn over and over, before and after in turn, 1728 by 1000 at 2x on High. `away` is the same place
+facing the other way.
+
+| Scene | Matrices made from a place, turn and size | Instructions a drawing, all the page's threads | That saving, of a whole frame's |
+|---|---|---|---|
+| Full battle, facing it | 1,065 → 569 | 11.8 → 11.3 million, 4% fewer | 2% |
+| Full battle, away | 1,005 → 464 | 8.0 → 7.2 million, **10%** fewer | 3% |
+| Battle, facing it | 766 → 485 | 8.7 → 8.3 million, 4% fewer | 2% |
+| Battle, away | 763 → 429 | 6.5 → 6.0 million, 8% fewer | 2% |
+
+**How sure:** the matrices are exact. One build's instructions for a drawing came out within 3% of each other over four
+runs at loads from 17 to 250, and the saving came out in each. A whole frame's, the sim's step with it, wandered by up to
+17% between runs, so the last column is the drawing's saving over the whole and was not itself seen. The time could not be
+read here: other builds had the machine, and in several scenes the lighter build read slower.
+
+On GitHub (one run, load 5, no graphics chip, so a small window) the thread's milliseconds could be read:
+
+| Scene | A drawing | A whole frame |
+|---|---|---|
+| Full battle, facing it, away | 6%, 7% less | 4%, 3% less |
+| Battle, facing it, away | 11%, 8% less | 5%, 7% less |
+| An ordinary sector, facing it, away | 2%, 2% less | 5% more, 1% less: noise |
+
+So it saves in fights, and next to nothing in an ordinary sector (401 matrices to 326).
+
+**The target of §4 (the main thread 10% lower in the full battle, by `heat` on a quiet machine) is not measured, and these
+figures say it will not be met**: about 10% is what the drawing alone saves at best, and the drawing is 30 to 40% of a frame's instructions.
+The trial's 9 to 10% was the thread's time over some seconds at a load of 3 to 6; this found less.
+
+What was ruled on the way:
+
+- **Decided as the drawing starts, undone as it ends** (the scene's `onBeforeRender` and `onAfterRender`), with the very
+  camera three draws with. So a sudden turn, or a window made wider while the game is paused, cannot leave a ship out, and a
+  ship's `visible` is its owner's at any other time: a wreck is cut from a ship destroyed behind you as before.
+- **The sphere is worked out every frame from the pieces as they stand**, flames, beacons and swelling sacs with them, not
+  taken once at the longest flame. It holds each piece's own sphere, the one three tests, whichever way the piece is
+  turned; so a ship is passed over only where three would leave out every piece of it. A new piece, or one that starts to
+  move, is counted with nothing to remember.
+- **What three never leaves out keeps its ship in**: a piece with `frustumCulled` off, instances, a light, a piece that
+  places itself. **For the ship kit** (`kitflames.js`, `kitship.js`): its flames, and its hull by default, have it off,
+  so a kit ship gains nothing until each has a bounding sphere that holds it at its longest and widest.
+- **"A piece that never moves is placed once" is built another way.** Remembering where a piece was last, to spare it if it
+  has not moved, saved 280 of the 727 placings left and no instructions at all: asking cost as much as placing. What does
+  save (1 to 2% of a drawing, in one run) is asking each frame whether a piece stands just where its ship does, as most of a hull's do, and then
+  giving it the ship's place. Nothing is remembered, so a piece that starts to move is right in that frame.
+- **The Encounters' scene is left alone**: all of it is in view.
+- **F, the HUD, is not built.** It was to follow if `heat` showed it, and `heat` needs a quiet machine.
+
+**Proof that nothing drawn changed:** the pictures of all 55 of `gpuframe`'s scenes are the same as `main`'s to the last
+bit, and so are 30 more in each of 18 of them with the fight going on and the ship thrown round by up to 137° between
+frames (`gpuframe --turns`). `tests/outofsight.test.js` draws the raiders that fly on their own, all eight
+bosses, a raid, a city, squadrons (one led by a Shepherd, one by an Ironclad) and a brood at each stage through turning cameras beside what three alone would draw: the same pieces in the same places.
+
+**Next, if more is wanted:** three also places every hidden object, every frame. There are some 200 in a full battle (the
+effects' pools, looks kept ready), about 40% of what is still placed facing away.
