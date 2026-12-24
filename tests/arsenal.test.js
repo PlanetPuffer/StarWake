@@ -15,7 +15,7 @@ const SPEC = {
   ],
   // the new primaries design, §4: fewer, bigger shells, a wider blast, slower back, the same damage a second on a ship caught
   flak: [{ damage: 48, blast: 42, fuse: 15, charges: 2, recharge: 4, range: 400, speed: 260 }, { damage: 110, charges: 3, recharge: 3 }],
-  mines: [{ damage: 60, blast: 25, fuse: 18, armTime: 0.5, mineLife: 30, maxLive: 6, charges: 3, recharge: 4 }, { damage: 110, charges: 5, recharge: 2.5 }],
+  mines: [{ damage: 50, blast: 25, fuse: 18, armTime: 0.5, mineLife: 30, maxLive: 6, reach: 160, speed: 110, accel: 120, chase: 6, charges: 3, recharge: 4 }, { damage: 80, charges: 5, recharge: 2.5 }],
   emp: [{ radius: 150, stun: 2, charges: 1, recharge: 18 }, { radius: 250, stun: 4, charges: 1, recharge: 11 }],
   // docs/superpowers/specs/2026-11-20-flares-and-penetration-design.md
   penetrator: [

@@ -129,7 +129,7 @@ export const ITEMS = {
     blurb: 'Drops a mine behind you that arms in half a second, then wakes for the first enemy that comes near, flies after it and blows beside it. For someone on your tail, or a pack you fly through.',
     base: { blast: 25, fuse: 18, armTime: 0.5, mineLife: 30, maxLive: 6, reach: 160, speed: 110, accel: 120, chase: 6 }, // reach, speed, accel and chase: how it hunts (see minehunt.js)
     l1: { damage: 50, charges: 3, recharge: 4 },
-    l5: { damage: 90, charges: 5, recharge: 2.5 },
+    l5: { damage: 80, charges: 5, recharge: 2.5 },
   },
   emp: {
     kind: 'secondary', use: 'click', name: 'EMP burst',
