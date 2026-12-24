@@ -50,7 +50,14 @@ test('the Capital tab: every name and button has its own place, is whole and tak
           return { name: e.textContent, ...place, hit: e.tagName !== 'BUTTON' || (on !== null && e.contains(on)) };
         });
         const cut = [...root.querySelectorAll('.cap button, .cap h3, .cap h4, .cap p, .cap strong, .dock-tab')].filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0).map((e) => e.textContent);
-        const tabs = [...root.querySelectorAll('.dock-tab')].map((e) => ({ name: e.textContent, ...of(e) })), sound = of(document.getElementById('btn-sound'));
+        // Each tab once its row has scrolled to it (a phone, in a wide font): what of it shows, and whether that takes a click.
+        const tabs = [...root.querySelectorAll('.dock-tab')].map((e) => {
+          e.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          const row = of(e.parentElement), { x, y, width, height } = of(e), left = Math.max(x, row.x), right = Math.min(x + width, row.x + row.width);
+          const on = document.elementFromPoint((left + right) / 2, y + height / 2);
+          return { name: e.textContent, x: left, y, width: right - left, height, whole: right - left >= width - 1, hit: on !== null && e.contains(on) };
+        });
+        const sound = of(document.getElementById('btn-sound'));
         const stage = root.querySelector('.cap-stage'), panel = root.querySelector('.dock-body');
         return { parts, cut, tabs, sound, room: stage && of(stage), box: of(root.querySelector('.dock-box')), body: { wide: panel.scrollWidth - panel.clientWidth, tall: panel.scrollHeight - panel.clientHeight } };
       }, side);
@@ -63,7 +70,9 @@ test('the Capital tab: every name and button has its own place, is whole and tak
       parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => assert.ok(!meets(a, b), `${a.name} is clear of ${b.name}: ${at}`)));
       assert.deepEqual(cut, [], `cut off: ${at}`);
       assert.ok(box.x >= 0 && box.x + box.width <= width, `the dock is in the window: ${at}`);
-      if (!font && width < 1180) for (const t of tabs) assert.ok(!meets(t, sound), `${t.name} is clear of the sound button: ${at}`);
+      if (!font && width < 1180) {
+        for (const t of tabs) assert.ok(t.whole && t.hit && !meets(t, sound), `${t.name} is whole, clear of the sound button and takes a click: ${at}`);
+      }
       assert.ok(body.wide <= 0, `it never scrolls sideways: ${at}`);
       if (height >= (width > 820 ? 600 : 700)) assert.ok(body.tall <= 0, `nothing to scroll: ${at}, ${body.tall} over`);
       if (!side) continue;
