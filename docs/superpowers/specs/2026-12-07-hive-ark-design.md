@@ -193,3 +193,37 @@ so those waves are sized 1.018 (`HIVE_WAVE`). The Hegemony's attack is already a
 - The skimmers fly as the Bloom's skimmers do, and take no one further than 650 from the ark's middle. Against fast or
   distant enemies they fire seldom; they are not tuned to carry.
 - The ark's fire, the cover's and the skimmers', pays no credits or score, as a capital's turrets pay none.
+
+## Built: in every Bloom sector (2026-12-24)
+
+*(Owner: "when do we ever see the bloom capital?", then "Can we have fights against the bloom capital in the bloom
+sector?")* From sector 8 every Bloom incursion that is not a planet's holds the Hive-ark's raid, in place of three in ten.
+
+- **Every one** (`capitalraid.js` `raidCard`, `run.js` `drawRaids`). The raids are now drawn last, once each card's mix
+  and space are settled. Before, a card drawn as an objective and turned solo in the Bloom's space had missed the raid
+  draw, as had a rank's extra card: over a third of the Bloom's solo sectors could never hold the ark. Sector 8 is the
+  curve's, as for any raid: each fleet battle flown puts it one later.
+- **The most a run meets, two, is the navies' alone.** The ark is not counted in it, so it neither stops at two nor shuts
+  the Bastion and the Meridian out. A pilot who picks the Bloom twice running meets it twice running: no rule says a raid
+  may not repeat, and an incursion is always a choice.
+- **A way on past both:** a navy's raid gives way when another card of the draw is an ark's, so a draw is never all raids.
+  Two arks in one draw come once in about 180, always beside another card. The navies' odds are as they were.
+- **Its card** sits on the Bloom's flank of the front map and says HIVE-ARK. It sat on the rival navy's home ground and
+  said RAID, as a navy's does.
+- Unchanged: a Bloom pilot and an unaligned one never meet it, a planet in the Bloom's space has none, and the raid's
+  fight, pay and bands.
+
+Runs that meet it, of 3,000 a side to sector 12 (the two navies' figures are the same):
+
+| | By sector 8 | By sector 10 | By sector 12 | Arks a run |
+|---|---|---|---|---|
+| A pilot who takes it when offered, before | 3% | 10% | 16% | 0.17 |
+| now | 17% | 45% | 63% | 0.86 |
+| A pilot who picks cards at random, before | 1% | 4% | 7% | 0.07 |
+| now | 8% | 22% | 34% | 0.39 |
+
+The navies' raids a run, cards picked at random: 0.12 before, 0.13 now. For that pilot battles are unchanged (0.64); one
+who always takes the ark flies a few less (0.56 from 0.62).
+
+An ark's sector pays about what the incursion it replaces did (sector 8: 2,050 credits before its fighters' and the
+finisher's, against 2,380 with a boss half the time; sector 12: 3,150 against 2,960).

@@ -407,7 +407,7 @@ function foundOf(id, section) {
   }
   if (section === 'Capital ships') {
     const side = Object.keys(RAIDED).find((s) => RAIDED[s] === id);
-    return { from: CAPITAL_RAID_FROM, places: [`A capital raid in ${SIDES[side].short} space, rare and solo: ${side === 'bloom' ? 'a Compact or Hegemony pilot meets it' : 'a pilot whose rival it is meets it'}`] };
+    return { from: CAPITAL_RAID_FROM, places: [side === 'bloom' ? 'Every Bloom incursion without a planet, for a Compact or Hegemony pilot' : `A capital raid in ${SIDES[side].short} space, rare and solo: a pilot whose rival it is meets it`] };
   }
   if (section === 'Bosses') {
     const from = sectorsWhere((s) => bossPool(s).includes(id))[0];

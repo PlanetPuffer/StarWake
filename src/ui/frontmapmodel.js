@@ -8,8 +8,9 @@ import { SIDES, SIDE_IDS } from '../sim/sides.js';
 import { isSquadron } from '../sim/sectormix.js';
 import { foldMet } from '../sim/pilots.js';
 import { bossSector } from '../sim/run.js';
+import { bloomHeld } from '../sim/territory.js';
 import { cardLines } from './routemodel.js';
-import { signedText } from './hud.js';
+import { CAPITAL_NAMES, signedText } from './hud.js';
 import { frontFlavour, lineText, routeWarText, standsText, warReadout } from './warmodel.js';
 
 /** The map's size in its own units: one unit is the same length across and down. */
@@ -47,7 +48,7 @@ export function mapSides(campaign, side) {
  * - `behind`: behind your line (your space, a squadron's defence; unaligned, the near side's space);
  * - `attack`: just across it (a squadron's attack into the rival's space);
  * - `rival`: across it (the rival's space);
- * - `raid`: a capital raid, on its holder's home ground;
+ * - `raid`: a capital raid in a navy's space, on its holder's home ground (the Hive-ark's is in the Bloom's own space);
  * - `battle`: a fleet battle, on the line itself, where the two fleets meet (whatever space it is fought in);
  * - `border` and `bloom`: the Bloom's flank (a border with it, its own space);
  * - `open`: the top flank, no one's space, and the fallback for a kind of territory the map does not know.
@@ -56,7 +57,7 @@ export function mapSides(campaign, side) {
 export function zoneOf(card, { near, far }) {
   const t = card.territory;
   if (card.battle) return 'battle';
-  if (card.capital) return 'raid';
+  if (card.capital && !bloomHeld(t)) return 'raid';
   switch (t?.kind) {
     case 'yours': return 'behind';
     case 'rival': {
@@ -162,7 +163,7 @@ export function destinationTag(card, zone, view) {
   const holder = card.territory?.sides?.[0];
   const word = {
     behind: isSquadron(card.mix) ? 'DEFENCE' : view.aligned ? 'YOUR SPACE' : short(holder).toUpperCase(), // a Bloom pilot's home sector too
-    attack: 'ATTACK', rival: short(holder).toUpperCase(), raid: 'RAID', border: 'BORDER', bloom: 'INCURSION', open: 'OPEN',
+    attack: 'ATTACK', rival: short(holder).toUpperCase(), raid: 'RAID', border: 'BORDER', bloom: card.capital ? CAPITAL_NAMES[card.capital] : 'INCURSION', open: 'OPEN',
   }[zone];
   const kind = card.mix?.kind;
   const tag = card.mix?.duel ? `${word} · DUEL` : kind && kind !== 'solo' && kind !== 'squadron' ? `${word} · ${kind.toUpperCase()}` : word;

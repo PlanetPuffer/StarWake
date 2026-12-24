@@ -19,7 +19,7 @@ import { BORDER_FROM, INCURSION_PAY, alienWorld, bloomHeld, bloomIn, drawSlot, d
 import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBattle } from './battleroute.js';
 import { SOLO, drawMix, homeMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
-import { CAPITALS, RAIDED, raidCard } from './capitalraid.js';
+import { CAPITALS, RAIDED, raidAt, raidCard } from './capitalraid.js';
 import { AS_BUILT, capitalPerks, homeAfter, launchHome, leftBeside, mended, partsIn, withBroken } from './capitalstate.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
@@ -118,7 +118,6 @@ const joining = (home) => (home?.lost ? null : capitalPerks(home ?? AS_BUILT).od
 
 /** A drawn card's territory as a solo sector from the same draw (see territoryFor), kept off the card the route returns. */
 const SOLO_AT = Symbol('solo territory');
-const TWIST_AT = Symbol('twist drawn'); // a card's twist as drawn, a raid's card holding none (see keepAWayOn)
 
 /**
  * The next sector's cards, one for each way the route can go: 2, or from THIRD_CARD_FROM 3 with THIRD_CARD_ODDS, each
@@ -135,7 +134,7 @@ const TWIST_AT = Symbol('twist drawn'); // a card's twist as drawn, a raid's car
  * see territory.js, partly decided by the mix) are drawn apart again, each on its own stream, from the side the run
  * flies for and the front line it launched with (the war design: never what the run has done since), so the rest of
  * the card is the same whoever you fly for and wherever the line stands. A solo card in a rival's space may hold a
- * capital raid (see capitalraid.js raidCard, drawn apart once more; at most one card of a draw): `capital` is its
+ * capital raid (see drawRaids, drawn apart once more): `capital` is its
  * capital ship's design (null for none), and such a card has no twist and its boss never comes. A squadron card may
  * hold your side's capital (see yourcapital.js, drawn apart too): its mix carries the design as `capital`. Your rank's `perks`
  * (see ranks.js; none by default) may add a card: a Brigadier's `routeExtra` in your own territory, drawn after the
@@ -164,10 +163,9 @@ export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home) 
   const twists = createRng(hashSeed(run.seed, 'twist', k, route));
   const territories = createRng(hashSeed(run.seed, 'territory', k, route));
   const mixes = createRng(hashSeed(run.seed, 'sector mix', k, route));
-  const raids = createRng(hashSeed(run.seed, 'capital raid', k, route));
   const yours = createRng(hashSeed(run.seed, 'your capital', k, route));
   const odds = joining(homeNow), lost = homeNow?.lost === true;
-  let drawn = 0, battle = false; // capital raids and fleet battles among these cards
+  let battle = false; // whether one of these cards is a fleet battle
   const cards = planets.map((planet, index) => {
     const sectorSeed = seedFor(envs[index], hashSeed(run.seed, 'card', k, route, index));
     const twist = k >= TWIST_FROM && twists.chance(TWIST_ODDS) ? twists.pick(TWIST_IDS) : null;
@@ -180,33 +178,47 @@ export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home) 
     const mix = withCapital(drawnMix, yourCapital(yours, { side: run.side, mix: drawnMix, planet, odds }));
     const draw = drawSlot(territories, run.side);
     const territory = territoryFor(draw, run.side, k, mix);
-    const capital = raidCard(raids, { k: level, mix, side: run.side, territory, planet, raids: run.capitalRaids, drawn });
-    if (capital) drawn++;
     const solo = territoryFor(draw, run.side, k, SOLO); // where it falls back to, an objective the card rules turn away (see keepObjectives)
     return {
       index, sectorSeed, environment: envs[index], planet, biome: planet ? descentBiome(sectorSeed, k, isObjective(mix) ? solo : territory, run.side) : null, // an objective is never a planet's: such a card falls back to solo
-      boss: drawBoss(rng, bosses), twist: capital || fight ? null : twist, mix, territory, capital, battle: fight ? { rival: territory.sides[0] } : null, [SOLO_AT]: solo, [TWIST_AT]: twist,
+      boss: drawBoss(rng, bosses), twist: fight ? null : twist, mix, territory, battle: fight ? { rival: territory.sides[0] } : null, [SOLO_AT]: solo,
     };
   });
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
   for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses, odds));
-  return withBossOdds(run, k, route, level, keepAWayOn(run, k, route, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count, lost), log)));
+  const placed = keepAWayOn(run, k, route, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count, lost), log));
+  return withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count));
 }
 
 /**
  * `cards` (sector `k`'s, drawn for `run` along `route`) with a way on that is no Bloom incursion (the incursion design,
  * §1): where every card drawn is one, the last is placed again from the rest of the map (drawSlot without incursions),
- * on a stream of its own, so no other draw on any card shifts. A Hive-ark raid on it goes with the incursion (its
- * twist back), and a planet's world is its new space's.
+ * on a stream of its own, so no other draw on any card shifts. A planet's world is its new space's.
  */
-function keepAWayOn(run, k, route, drawn) {
-  const cards = drawn.map(({ [TWIST_AT]: _, ...card }) => card);
+function keepAWayOn(run, k, route, cards) {
   if (!cards.every((c) => bloomHeld(c.territory))) return cards;
   const last = cards[cards.length - 1];
   const draw = drawSlot(createRng(hashSeed(run.seed, 'way on', k, route)), run.side, { incursions: false });
   const territory = territoryFor(draw, run.side, k, last.mix);
   const biome = last.planet ? descentBiome(last.sectorSeed, k, territory) : null;
-  return [...cards.slice(0, -1), { ...last, territory, biome, capital: null, twist: last.capital ? drawn[drawn.length - 1][TWIST_AT] : last.twist }];
+  return [...cards.slice(0, -1), { ...last, territory, biome }];
+}
+/**
+ * `cards` (sector `k`'s, drawn for `run` along `route`, the first `count` the route's own and the rest a rank's extra, its
+ * curve place `level`) with the capital raids drawn (see capitalraid.js raidCard) on a stream of their own, each card
+ * carrying `capital`, a raid's no twist. It comes once every card's mix and space are settled, so a card turned solo, or
+ * placed again, is met as any in its space. A navy's raid is one of the route's own cards alone, at most one a draw, and
+ * gives way to a Hive-ark on any card of it, so there is always a way on past both.
+ */
+function drawRaids(run, k, route, level, cards, count) {
+  const rng = createRng(hashSeed(run.seed, 'capital raid', k, route));
+  const terms = ({ mix, territory, planet }) => ({ k: level, mix, territory, planet, side: run.side });
+  let drawn = cards.some((c) => raidAt(terms(c)) === RAIDED.bloom);
+  return cards.map((c) => {
+    const capital = raidCard(rng, { ...terms(c), raids: run.capitalRaids, drawn: drawn || c.index >= count });
+    drawn ||= capital !== null;
+    return { ...c, capital, twist: capital ? null : c.twist };
+  });
 }
 
 /**
@@ -250,13 +262,13 @@ function planetFlow(r, level, twist, boss) {
  * `cards` (sector `k`'s, drawn for `run` along `route`, the first `count` the route's own and the rest a rank's extra)
  * with a fleet battle offered when one is due (see battleroute.js): once BATTLE_DUE sectors from BATTLE_FROM on have
  * offered none (`run.lastBattle`, the last sector that did) and the draw holds none, one of the route's own solo cards
- * with no planet and no capital raid becomes a battle in the rival's space, with no twist, picked on its own stream so
+ * with no planet becomes a battle in the rival's space, with no twist, picked on its own stream so
  * nothing else on the cards moves; with none such, it waits a sector, and with your capital `lost` to the run it never comes. Every card then carries `battleOffered`, whether
  * the draw holds a battle, for the run to note (see advanceRun).
  */
 function offerBattle(run, k, route, cards, count, lost) {
   const due = !lost && SIDE_IDS.includes(run.side) && !run.battle && k - 1 - Math.max(run.lastBattle, BATTLE_FROM - 1) >= BATTLE_DUE;
-  const solo = cards.filter((c) => c.mix.kind === SOLO.kind && !c.planet && !c.capital && c.index < count);
+  const solo = cards.filter((c) => c.mix.kind === SOLO.kind && !c.planet && c.index < count);
   let out = cards;
   if (due && !cards.some((c) => c.battle) && solo.length > 0) {
     const pick = createRng(hashSeed(run.seed, 'fleet battle', k, route)).pick(solo);
@@ -294,8 +306,7 @@ function offerDuels(run, k, route, cards, log) {
  * `cards` (sector `k`'s, drawn for `run`) with the objective sectors' card rules applied (see objectives.js): a card
  * whose mix is an objective's keeps it only where objectiveCard allows it and no card before it in the draw holds one
  * (at most one a draw, so one can always be avoided), and then has no twist; any other falls back to solo, in the slot
- * the map drew for it (so a defend turned away is never a solo sector in your space). A capital
- * raid's card is solo already (a raid is a solo sector). Draws nothing.
+ * the map drew for it (so a defend turned away is never a solo sector in your space). Draws nothing.
  */
 function keepObjectives(run, k, cards) {
   let held = false;
@@ -322,7 +333,7 @@ function extraCard(run, k, route, index, environment, allowed, bosses, odds) {
   const solo = territoryFor(draw, run.side, k, SOLO);
   return {
     index, sectorSeed, environment, planet, biome: planet ? descentBiome(sectorSeed, k, isObjective(drawnMix) ? solo : territory, run.side) : null, boss, twist, // as a card's (see routeCards)
-    mix: withCapital(drawnMix, yourCapital(rng, { side: run.side, mix: drawnMix, planet, odds })), territory, capital: null, battle: null, // never a capital raid's
+    mix: withCapital(drawnMix, yourCapital(rng, { side: run.side, mix: drawnMix, planet, odds })), territory, battle: null,
     [SOLO_AT]: solo,
   };
 }
@@ -825,7 +836,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     lastPlanet: 0, // the last planet sector flown (0: none)
     twist: null,   // this sector's twist (see twists.js); sector 1 has none
     capital: null, // this sector's capital raid: its capital ship's design (see capitalraid.js), or null
-    capitalRaids: 0, // capital raid sectors flown
+    capitalRaids: 0, // the navies' capital raids flown, which CAPITAL_RAIDS_MOST holds (a Hive-ark's is none of them)
     mix: SOLO,     // this sector's mix (see sectormix.js): sector 1 is solo
     battle: null,  // this sector's fleet battle (see battle.js): `{ rival }`, the side whose capital yours fights, or null
     lastBattle: 0, // the last sector whose route offered a fleet battle (0: none), which the next is due by (see battleroute.js)
@@ -943,7 +954,7 @@ export function advanceRun(run, sim, card) {
     mix: card.mix,
     territory: card.territory,
     capital: card.capital,
-    capitalRaids: run.capitalRaids + (card.capital ? 1 : 0),
+    capitalRaids: run.capitalRaids + (card.capital && card.capital !== RAIDED.bloom ? 1 : 0),
     battle: card.battle ?? null,
     arena: card.battle ? BATTLE_ARENA_RADIUS : ARENA_RADIUS, // a battle's arena is larger (see gen/scene.js)
     lastBattle: card.battleOffered ? run.sector + 1 : run.lastBattle,

@@ -21,6 +21,7 @@ const rival = (i) => card(i, { kind: 'rival', sides: ['hegemony'] });
 const raid = (i) => card(i, { kind: 'rival', sides: ['hegemony'] }, { capital: 'meridian', boss: null });
 const border = (i) => card(i, { kind: 'border', sides: ['hegemony', 'bloom'] });
 const bloom = (i) => card(i, { kind: 'rival', sides: ['bloom'] });
+const ark = (i) => card(i, { kind: 'rival', sides: ['bloom'] }, { capital: 'hiveark', boss: null });
 const open = (i) => card(i, { kind: 'open', sides: ['rogue'] });
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -46,6 +47,7 @@ test('each kind of card has its zone; a kind of territory or mix the map has not
   assert.equal(zoneOf(raid(0), COMPACT), 'raid');
   assert.equal(zoneOf(border(0), COMPACT), 'border');
   assert.equal(zoneOf(bloom(0), COMPACT), 'bloom');
+  assert.equal(zoneOf(ark(0), COMPACT), 'bloom', "the Hive-ark's raid: in the Bloom's space, not on the rival's ground");
   assert.equal(zoneOf(open(0), COMPACT), 'open');
   assert.equal(zoneOf(card(0, { kind: 'rival', sides: ['hegemony'] }, { mix: { kind: 'escort' } }), COMPACT), 'rival', 'an unknown mix: placed by who holds it');
   assert.equal(zoneOf(card(0, { kind: 'yours', sides: ['hegemony'] }, { mix: { kind: 'escort' } }), COMPACT), 'behind');
@@ -142,10 +144,11 @@ test('a destination\'s accessible name is its key, its tag as shown, the whole o
   assert.equal(label, `1 DEFENCE · BOSS: ${cardLines(d, 5).map((l) => l.text).join(' · ')} · behind your line`);
   assert.match(destinationLabel(rival(1), 5, 'rival', 1, view), /^2 HEGEMONY · BOSS: HEGEMONY SPACE · SOLO · .* · across the line$/);
   assert.match(destinationLabel(raid(1), 9, 'raid', 1, view), /^2 RAID: .*CAPITAL SHIP · .* · deep in the Hegemony's ground$/, 'what a voice-control user sees, said');
+  assert.match(destinationLabel(ark(1), 9, 'bloom', 1, view), /^2 HIVE-ARK: BLOOM INCURSION · DANGEROUS · .*CAPITAL SHIP · HIVE-ARK · at the Bloom's flank$/);
   assert.match(destinationLabel(open(2), 5, 'open', 2, view), /at the open flank$/);
   assert.match(destinationLabel(border(2), 9, 'border', 2, view), /at the Bloom's flank, across the line$/);
-  assert.deepEqual([defence(0), attack(0), rival(0), raid(0), border(0), bloom(0), open(0)].map((c) => destinationTag(c, zoneOf(c, view), view)),
-    ['DEFENCE · BOSS', 'ATTACK · BOSS', 'HEGEMONY · BOSS', 'RAID', 'BORDER · BOSS', 'INCURSION · BOSS', 'OPEN · BOSS']);
+  assert.deepEqual([defence(0), attack(0), rival(0), raid(0), border(0), bloom(0), ark(0), open(0)].map((c) => destinationTag(c, zoneOf(c, view), view)),
+    ['DEFENCE · BOSS', 'ATTACK · BOSS', 'HEGEMONY · BOSS', 'RAID', 'BORDER · BOSS', 'INCURSION · BOSS', 'HIVE-ARK', 'OPEN · BOSS']);
   assert.equal(destinationTag(card(0, { kind: 'rival', sides: ['hegemony'] }, { mix: { kind: 'escort' } }), 'rival', view), 'HEGEMONY · ESCORT', 'a kind it has not seen still says itself');
 });
 
