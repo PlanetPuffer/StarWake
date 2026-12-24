@@ -1874,9 +1874,8 @@ export function createSim({
       emit({ type: 'clawDown', left: snare.broken.filter((b) => !b).length });
     });
     if (snare.broken.includes(false)) return false;
-    const pos = tearPoint(snare), normal = player.flight.position.clone().sub(pos);
-    if (normal.lengthSq() < 1e-6) forwardOf(player.flight.quaternion, normal).negate();
-    sim.gate = { pos, normal: normal.normalize(), radius: GATE_RADIUS, hole: false };
+    const pos = tearPoint(snare), normal = new Vector3(0, 0, -1).applyQuaternion(snare.flight.quaternion); // facing as the claws open
+    sim.gate = { pos, normal, radius: GATE_RADIUS, hole: false };
     sim.phase = 'gate';
     emit({ type: 'gateOpen', pos: pos.clone(), hole: false, snare: true });
     return true;
