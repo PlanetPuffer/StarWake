@@ -11,9 +11,9 @@ import { RANKS, rankPerks } from '../src/sim/ranks.js';
 import { flyBattle } from './battlepilots.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6];
-// Two orders a battle from a ship as built: the elite and the bombers every way, and the other two pairs of the best three
-// (the elite, a veteran pilot and the bombers: `fleetwar.mjs --buy`) flying the way that won by the most.
-const BUYS = [...['with', 'attack', 'cover'].map((way) => [['elite', 'bombers'], way]), [['veteran', 'bombers'], 'cover'], [['elite', 'veteran'], 'cover']];
+// Two orders a battle from a ship as built: the elite and the bombers every way, and flying the way that won by the most the
+// other two pairs of the best three (the elite, a veteran pilot and the bombers: `fleetwar.mjs --buy`) and the fighters.
+const BUYS = [...['with', 'attack', 'cover'].map((way) => [['elite', 'bombers'], way]), [['veteran', 'bombers'], 'cover'], [['elite', 'veteran'], 'cover'], [['fighters', 'bombers'], 'cover']];
 const RANK = 3; // the rank that opens all of them
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const said = (r) => `${(r.length / 60).toFixed(2)} min, margin ${r.margin.toFixed(3)}`;
