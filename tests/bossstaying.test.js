@@ -68,21 +68,21 @@ test('a burst that would have taken the carrier down stops at its mark, and the 
 
 test('while it is sealed its parts can still be hurt, and a guard lost then tears its share as the seal ends', () => {
   const { sim, boss, hit, wait } = stage('dreadnought');
-  const vent = boss.parts.find((p) => p.role === 'vent');
+  const rack = boss.parts.find((p) => p.role === 'rack');
   boss.dmg.hull = 0.65 * boss.dmg.hullMax + 1;
   hit(boss, 100);
   assert.ok(boss.dmg.staying.seal > 0);
   const { hull } = boss.dmg;
-  vent.dmg.shield = 0;
-  vent.dmg.hull = 1;
-  const up = vent.mount.up;
-  sim.projectiles.spawn({ pos: vent.flight.position.clone().addScaledVector(up, 40), vel: up.clone().multiplyScalar(-500), damage: 10, owner: 'player', life: 1, radius: 0.6 });
+  rack.dmg.shield = 0;
+  rack.dmg.hull = 1;
+  const up = rack.mount.up;
+  sim.projectiles.spawn({ pos: rack.flight.position.clone().addScaledVector(up, 40), vel: up.clone().multiplyScalar(-500), damage: 10, owner: 'player', life: 1, radius: 0.6 });
   wait(0.3);
-  assert.equal(vent.alive, false);
+  assert.equal(rack.alive, false);
   assert.equal(boss.dmg.hull, hull, 'nothing off it yet');
   const ev = wait(SEAL_TIME);
   assert.deepEqual(ofType(ev, 'bossUnseal').map((e) => e.torn), [true]);
-  assert.ok(Math.abs(hull - boss.dmg.hull - (GUARD_TEARS / 2) * boss.dmg.hullMax) < 1e-6);
+  assert.ok(Math.abs(hull - boss.dmg.hull - (GUARD_TEARS / 3) * boss.dmg.hullMax) < 1e-6);
   assert.equal(boss.dmg.staying.torn, 0);
 });
 

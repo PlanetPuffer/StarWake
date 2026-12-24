@@ -1,5 +1,5 @@
 // A boss fought in stages (the warship bosses design, §4): the Carrier's turrets guard its hull first and its bays next,
-// the Dreadnought's batteries and then its vents. Every other boss is guarded by its roles' guards from first to last.
+// the Dreadnought's slabs of armour and then its racks. Every other boss is guarded by its roles' guards from first to last.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -12,7 +12,7 @@ import { closedWord } from '../src/ui/hud.js';
 import { bossSoak } from './curvekit.js';
 import { DT, arena, controls, landed, openSpace, run } from './simkit.js';
 
-const STAGED = { carrier: ['turret', 'hangar'], dreadnought: ['broadside', 'vent'] };
+const STAGED = { carrier: ['turret', 'hangar'], dreadnought: ['slab', 'rack'] };
 const FORWARD = new Vector3(0, 0, -1);
 const ofType = (events, type) => events.filter((e) => e.type === type);
 
@@ -48,14 +48,14 @@ function bringTo(sim, boss, share) {
   return hit(sim, boss, 10);
 }
 
-/** A spot clear of `boss`'s hull and of its `part`, and within `reach` of both. */
+/** A spot clear of `boss`'s hull and of its `part`, and within `reach` of both and of no other part of its. */
 function besideBoth(boss, part, reach) {
   const at = new Vector3();
   for (let k = 0; k < 40000; k++) {
     const y = 1 - (2 * (k % 400) + 1) / 400, turn = k * 2.4, off = part.radius + 2 + (k % 7) * 0.5;
     at.set(Math.cos(turn) * Math.sqrt(1 - y * y), y, Math.sin(turn) * Math.sqrt(1 - y * y)).multiplyScalar(off).add(part.flight.position);
     const gaps = [shipGap(boss, at, 1), shipGap(part, at, 1)];
-    if (Math.min(...gaps) > 1 && Math.max(...gaps) < reach) return at;
+    if (Math.min(...gaps) > 1 && Math.max(...gaps) < reach && boss.parts.every((p) => p === part || shipGap(p, at, 1) > reach + 2)) return at;
   }
   return assert.fail('nowhere touches both');
 }
@@ -229,7 +229,7 @@ for (const role of Object.keys(STAGED)) {
   test(`a ram prow strikes the ${role} once where it touches its hull and what is shut into it`, () => {
     const ship = shipStats({ ...startingProgress(1e9), side: 'hegemony', ranks: { hegemony: 6 } });
     const { sim, boss, second: [part] } = staged(role, { abilities: { hegemony: { id: 'ramprow', level: 1 } } }, { ship });
-    const at = besideBoth(boss, part, sim.player.radius + 2);
+    const at = besideBoth(boss, part, sim.player.radius * 0.8 + 1);
     const ev = run(sim, 0.3, (i) => {
       sim.player.flight.position.copy(at);
       sim.player.flight.velocity.set(0, 0, 0);
@@ -251,7 +251,7 @@ for (const [role, [first, second]] of Object.entries(STAGED)) {
       };
       to(0.65, first);
       to(0.3, second);
-      assert.ok(boss.parts.filter((p) => p.mount.stage).every((p) => !p.alive));
+      assert.ok(boss.parts.filter((p) => [first, second].includes(p.role)).every((p) => !p.alive));
       return sim.score - score;
     };
     const broken = paid(true);

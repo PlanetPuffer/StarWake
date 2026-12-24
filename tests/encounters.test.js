@@ -353,7 +353,7 @@ test("a boss's page says its hull hardens, how that shows, and where it seals; n
 test('a boss lists its parts, each with its own weaknesses', () => {
   const parts = (id) => encounterFacts(id).parts.map((p) => p.role);
   assert.deepEqual(parts('carrier'), ['turret', 'hangar']);
-  assert.deepEqual(parts('dreadnought'), ['turret', 'vent', 'broadside']);
+  assert.deepEqual(parts('dreadnought'), ['broadside', 'slab', 'rack', 'turret', 'core']);
   assert.deepEqual(parts('leviathan'), ['coil', 'node']);
   assert.deepEqual(parts('ringfort'), ['ring', 'pylon', 'turret']);
   assert.deepEqual(parts('ovarch'), ['plate', 'gland']);
@@ -368,17 +368,18 @@ test('a boss lists its parts, each with its own weaknesses', () => {
   assert.deepEqual(encounterFacts('dart').parts, []);
 });
 
-test("the dreadnought's entry tells of its tracking beam, its batteries and its salvos, and how to meet each", () => {
+test("the dreadnought's entry tells of its great guns, its missiles and its beam, and how to meet each", () => {
   const { description, tip } = encounterFacts('dreadnought');
-  assert.match(description, /follow you/i);
-  assert.match(description, /batter/i);
+  assert.match(description, /great guns/i);
+  assert.match(description, /beam/i);
   assert.match(description, /missile/i);
   assert.match(tip, /boost/i);
   assert.match(tip, /flare/i);
-  assert.match(tip, /vent/i);
-  const battery = encounterFacts('dreadnought').parts.find((p) => p.role === 'broadside');
-  assert.equal(battery.name, 'Broadside battery');
-  assert.match(battery.description, /flank/i);
+  assert.match(tip, /slabs/i);
+  assert.match(tip, /racks/i);
+  const gun = encounterFacts('dreadnought').parts.find((p) => p.role === 'broadside');
+  assert.equal(gun.name, 'Great gun');
+  assert.match(gun.description, /side/i);
 });
 
 test("the carrier and the dreadnought are command ships; only the Meridian and the Bastion are capital ships", async () => {

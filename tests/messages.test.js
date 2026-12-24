@@ -461,7 +461,7 @@ test('a carrier with no bays left says its last stand, and each of its marks wha
   assert.deepEqual([over, head, under, style], ['CARRIER', 'LAST STAND', 'Reserve scrambling', 'danger']);
   const note = (role, phase) => messageFor({ type: 'bossPhase', role, phase }, {}).boss.text;
   assert.deepEqual([note('carrier', 2), note('carrier', 3)], ['ITS BAYS ARE OPEN', 'ITS HULL IS BARE']);
-  assert.deepEqual([note('dreadnought', 2), note('dreadnought', 3)], ['MISSILES ARMED', 'ITS HULL IS BARE']);
+  assert.deepEqual([note('dreadnought', 2), note('dreadnought', 3)], ['RACKS ON ITS SPINE', 'ITS BEAM IS OUT']);
 });
 
 test("a slot's hint is a kit note, a boss phase a tag for 3 seconds", () => {

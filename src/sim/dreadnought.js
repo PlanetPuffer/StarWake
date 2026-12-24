@@ -23,9 +23,10 @@ const LAST = 2.5;      // a broadside is over this long after its first shot, wh
 export const SALVO_FIRST = 3;  // its racks fire this long into the stage that brings them…
 export const RACK_TELL = 1;    // …their lids aglow over the last this long before…
 const SALVO_REACH = 680;       // …at a player this close…
+const SOON = 5;        // it lies side-on to where the player will be this long from now, so it does not hang end-on to one who flies round it faster than it turns
 const NEAR = 330;      // farther off than this, and in reach, it turns its side to the player
 
-const _nose = new Vector3(), _way = new Vector3(), _aim = new Vector3(), _from = new Vector3(), _to = new Vector3(), _inv = new Quaternion();
+const _nose = new Vector3(), _way = new Vector3(), _aim = new Vector3(), _from = new Vector3(), _to = new Vector3(), _soon = new Vector3(), _inv = new Quaternion();
 
 /** One side's guns: seconds until they warn again (`rest`), when they first fire (`from`; Infinity: not warning), whether their barrels are still (`locked`), and how the player flew as they stopped; `turn` and `seen`: see ai.js readTurn. */
 const createBroadside = () => ({ rest: FIRST, from: Infinity, locked: false, pos: new Vector3(), vel: new Vector3(), bend: new Vector3(), turn: new Vector3(), seen: null });
@@ -145,9 +146,9 @@ function sail(ship, sim, dt, phase) {
   const lancing = out && (beam.mode !== 'idle' || (beam.timer <= steady.lead && visible(sim, ship) && far <= course.reach + BEHIND));
   const sealed = (ship.dmg.staying?.seal ?? 0) > 0, lies = sealed || (!out && far > NEAR && far < course.reach);
   let veer = false;
-  if (lies) veer = roomAlong(ship, sideOn(ship, t.position), course.reach, course, flight, sim);
+  if (lies) veer = roomAlong(ship, sideOn(ship, _soon.copy(t.position).addScaledVector(t.velocity, SOON)), course.reach, course, flight, sim);
   else if (lancing && far > phase.closes) veer = roomAlong(ship, _way.copy(t.position).sub(f.position).normalize(), far - phase.closes, steady, flight, sim);
-  const crowded = !(veer && !lies) && far < course.reach && inWay(ship, forwardOf(f.quaternion, _nose), t.position) && !aboard(ship, t.position, course.deck);
+  const crowded = !(veer && !lies) && far < course.reach && inWay(ship, forwardOf(f.quaternion, _nose), t.position, course) && !aboard(ship, t.position, course.deck);
   if (ai.veered && !veer) ai.course.spec = null; // its old leg was laid from where it no longer is
   ai.veered = veer;
   const c = flyCourse(ship, sim, dt, lancing || crowded ? steady : course);

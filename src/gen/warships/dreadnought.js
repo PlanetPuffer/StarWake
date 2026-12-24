@@ -15,7 +15,7 @@ const SIDES = [1, -1], DOWN = [0, -1, 0], UP = [0, 1, 0];
 const RINGS = [[41, 21, -92], [41, 21, -38], [41, 21, 16], [41, 21, 70], [41, 21, 122]];
 const SLABS = [[39, -13, -78], [39, -13, -16], [39, -13, 46], [39, -13, 108]], SLAB_LONG = 62;
 const RACKS = [[0, 36, -46], [0, 36, -16], [0, 36, 14]], RACK = { L: 2.6, H: 1.6, D: 0.87 };
-const TURRETS = [{ at: [0, 32, 43], up: 1, yaw: Math.PI }, { at: [0, 32, -71], up: 1, yaw: 0 }, { at: [0, -52, -40], up: -1, yaw: 0 }, { at: [0, -54, 30], up: -1, yaw: Math.PI }];
+const TURRETS = [{ at: [0, 32, 40], up: 1, yaw: Math.PI }, { at: [0, 32, -71], up: 1, yaw: 0 }, { at: [0, -52, -40], up: -1, yaw: 0 }, { at: [0, -54, 30], up: -1, yaw: Math.PI }];
 const CHEEK = [20, -4, -170];
 const CORE = [0, -3, -205], EMITTER = [0, -3, -222];
 /** Where it breaks in three as it dies: these far along it. */
@@ -24,7 +24,7 @@ export const CUTS = Object.freeze([-62, 44]);
 export const FITS = Object.freeze([null, { guns: [0, 2, 4], slabs: 2 }, { guns: [0, 1, 3, 4], slabs: 3 }, { guns: [0, 1, 2, 3, 4], slabs: 4 }]);
 
 // Its hull as the sim has it: boxes, [x, y, z] and half as wide, tall and long. Its prow is shut over the beam till the last stage.
-const BODY = [[0, -9, -62, 28, 30, 62], [0, -9, 50, 31, 34, 62], [0, -8, 138, 27, 26, 38], [0, 12, 12, 53, 5, 140], [0, 26, 14, 19, 10, 138], [0, 48, 100, 14, 18, 34], [0, 68, 96, 11, 12, 18]];
+const BODY = [[0, -9, -62, 28, 30, 62], [0, -44, 20, 9, 8, 100], [0, -9, 50, 31, 34, 62], [0, -8, 138, 27, 26, 38], [0, 12, 12, 53, 5, 140], [0, 24, 14, 19, 8, 138], [0, 48, 100, 14, 18, 34], [0, 68, 96, 11, 12, 18]];
 const SHUT = [[0, -3, -142, 28, 25, 22], [0, -3, -178, 20, 20, 18], [0, -3, -214, 11, 13, 20]];
 const BARE = [[0, -3, -136, 21, 19, 14], [0, -3, -168, 12, 19, 26], [0, -3, -201, 9, 9, 15]];
 // The pieces it falls into, bow first (sim/breakup.js): each its middle, and the spheres that stand for it.
@@ -33,7 +33,7 @@ const BREAKS = [
   { center: [0, 4, -9], spheres: [[0, -2, -40, 36], [0, -2, 10, 36]] },
   { center: [0, 6, 118], spheres: [[0, -2, 70, 36], [0, -4, 118, 34], [0, -4, 160, 28], [0, 55, 98, 18]] },
 ];
-const HALF = 217; // as far as it reaches from its middle
+const REACHES = 235; // as far as it does from its middle, to the tip of its bow
 
 const mirror = ([x, y, z], s) => [s * x, y, z];
 const side = (s) => (s > 0 ? 'r' : 'l');
@@ -305,11 +305,11 @@ const RADIUS = { gun: GUN.radius, slab: 24, rack: 13, turret: TWIN.radius, core:
 export function dreadnoughtPlan(fit) {
   const guns = RACKS.map(([x, y, z]) => [x, y + 3, z]);
   const mounts = DREADNOUGHTS[fit].fittings.filter((f) => f.kind in ROLE).map((f) => ({
-    kind: ROLE[f.kind], variant: 'warship', pos: f.kind === 'gun' ? [f.at[0], f.at[1] + GUN.rise, f.at[2]] : [...f.at], normal: [...f.normal], size: RADIUS[f.kind] / HALF,
+    kind: ROLE[f.kind], variant: 'warship', pos: f.kind === 'gun' ? [f.at[0], f.at[1] + GUN.rise, f.at[2]] : [...f.at], normal: [...f.normal], size: RADIUS[f.kind] / REACHES,
     ...(f.kind === 'gun' && { cone: GUN.cone }), ...(f.order !== undefined && { order: f.order }),
   }));
   return {
-    design: 'dreadnought', reach: HALF, warship: fit, mounts, guns, emitter: EMITTER,
+    design: 'dreadnought', reach: REACHES, warship: fit, mounts, guns, emitter: EMITTER,
     parts: [...BODY, ...SHUT].map(([x, y, z, w, h, l]) => part('hull', 'box', [2 * w, 2 * h, 2 * l], [x, y, z])),
     boxes: [...BODY, ...SHUT], bared: [...BODY, ...BARE], breaks: BREAKS,
     pivots: [{ at: guns[1], face: UP, up: [0, 0, 1], guns: guns.map((_, i) => i), yaw: [0, 0], pitch: [0, 0], rate: [0, 0], kick: 0 }], // straight up out of its racks

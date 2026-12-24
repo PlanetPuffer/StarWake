@@ -27,7 +27,7 @@ test('every weapon names its kind, and nothing else does', () => {
 test('every role has a class, and every breakable structure', () => {
   const want = {
     light: ['rival', 'dart', 'strafer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'rammer', 'pulser', 'pulsedrone', 'aegis', 'aegisring'],
-    armoured: ['gunboat', 'carrier', 'dreadnought', 'turret', 'hangar', 'vent', 'broadside', 'plate', 'ironmaw', 'capacitor', 'saw', 'gear', 'maelstrom', 'clamp', 'reflector', 'scavenger', 'buzzsaw', 'buzzblade', 'reaver', 'scrap', 'pdturret', 'terracegun', 'bay', 'engine', 'tether', 'tetherarm', 'truck', 'railcar', 'dropship'],
+    armoured: ['gunboat', 'carrier', 'dreadnought', 'turret', 'hangar', 'vent', 'broadside', 'slab', 'rack', 'core', 'plate', 'ironmaw', 'capacitor', 'saw', 'gear', 'maelstrom', 'clamp', 'reflector', 'scavenger', 'buzzsaw', 'buzzblade', 'reaver', 'scrap', 'pdturret', 'terracegun', 'bay', 'engine', 'tether', 'tetherarm', 'truck', 'railcar', 'dropship'],
     creature: ['leech', 'jelly', 'spore', 'mimic', 'hive', 'spitter', 'eggsac', 'leviathan', 'coil', 'node', 'needlefin', 'veilwing', 'barbshell', 'ovarch', 'gland', 'skimmer', 'rider', 'husk', 'crawler', 'root'],
     structure: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'relay', 'tender', 'ringfort', 'ring', 'pylon', 'prism', 'shard', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'burner'],
   };
@@ -62,7 +62,7 @@ test("each kind's line says what it is strong and weak against", () => {
 });
 
 test('the starting loadout meets nothing below ×1 on a required target, a boss or its parts', () => {
-  const required = ['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'node'];
+  const required = ['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'slab', 'rack', 'node'];
   for (const kind of [kindOf('pulse'), kindOf('seeker')]) {
     assert.ok(multiplier(kind, 'shield') >= 1, `${kind} vs shield`);
     for (const role of required) assert.ok(multiplier(kind, ROLE_STATS[role].class) >= 1, `${kind} vs ${role}`);
@@ -73,7 +73,7 @@ test('the starting loadout meets nothing below ×1 on a required target, a boss 
 const guardHull = (role) => Object.values(BOSS_FORMS).flat().find((f) => f.parts[role])?.parts[role].hull;
 
 test('the report: raw damage to kill each role, today and by kind, and the starter never needs more', (t) => {
-  const required = new Set(['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'node']);
+  const required = new Set(['generator', 'flak', 'battery', 'beamtower', 'hive', 'carrier', 'dreadnought', 'leviathan', 'turret', 'hangar', 'vent', 'slab', 'rack', 'node']);
   const toKill = (role, kind) => {
     const { shield, hull = guardHull(role) } = bossStats(role, 1);
     return shield / multiplier(kind, 'shield') + hull / multiplier(kind, ROLE_STATS[role].class);
