@@ -373,10 +373,11 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
 /* Across the top: the goal at the left, a boss's bar or both capitals' (or a duel's squadrons') in the middle, the score at
    the right with the enemy's cards under it. The sides are as wide as each other, so the bars stand in the middle. Under
    1500 wide the goal stands below a battle's bars. */
-.top { position: absolute; left: 1.5em; right: 1.5em; top: 1.5em; display: grid; grid-template: auto 1fr / minmax(0, 1fr) auto minmax(0, 1fr); gap: 0.6em 1em; align-items: start; font-size: var(--em); }
+.top { position: absolute; left: 1.5em; right: 1.5em; top: 1.5em; display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) auto minmax(0, 1fr); gap: 0.6em 1em; align-items: start; font-size: var(--em); }
+.top::before { content: ""; grid-area: 1 / 1 / 3 / 2; height: calc(max(15vh, 8.6em) - 2.1em); } /* the centre's card, in the last row, stands 15% down, or lower under a tall goal */
 .boss, .battle { grid-area: 1 / 2; box-sizing: border-box; padding: 0.45em 0.8em 0.55em; background: var(--plate); border-radius: 0.25em; }
 .status { grid-area: 1 / 1; justify-self: start; }
-.board { grid-area: 1 / 3 / 3 / 4; justify-self: end; }
+.board { grid-area: 1 / 3; justify-self: end; height: 0; } /* no height of its own: a long roster moves nothing */
 @media (max-width: 1499px) { .battle:not([hidden]) ~ .status { grid-area: 2 / 1 / 3 / 3; } }
 /* The boss's bar: the hull in danger red under a thin shield line, the phase marks cut across it; split into shards, a
    thin violet strip under it empties as their fuse runs down. */
@@ -466,10 +467,9 @@ body[data-mode="aboard"] .deck { left: 22.5em; right: 464px; min-width: 0; max-w
 @keyframes lock-blink { 50% { opacity: 0.25; } }
 
 /* The centre's card (see ui/messages.js): a chapter in white, a danger in red between two arrowheads, a rival's hail in
-   their mark, on the plate 15% down, under the bars, clear of your aim and between the enemy's cards and their like on the left. Where the window is too narrow for the log to
+   their mark, on the plate 15% down, under the bars and the goal (see .top), clear of your aim and between the enemy's cards and their like on the left. Where the window is too narrow for the log to
    stand beside it, the log stands under it (hud.js measures). */
-.flight-card { --mark: var(--ink); position: absolute; z-index: 1; left: 50%; top: max(15vh, 8.6 * var(--em)); transform: translateX(-50%); box-sizing: border-box; display: grid; justify-items: center; gap: 0.1em; width: max-content; max-width: min(40em, 100vw - 32em); padding: 0.4em 1.4em; font-size: var(--em); text-align: center; background: var(--plate); border-radius: 0.25em; pointer-events: none; }
-@media (max-width: 1499px) { .flight-card.under-bars { top: max(15vh, 15 * var(--em)); } } /* the goal is under the bars there */
+.flight-card { --mark: var(--ink); grid-area: 3 / 1 / 4 / 4; justify-self: center; z-index: 1; box-sizing: border-box; display: grid; justify-items: center; gap: 0.1em; width: max-content; max-width: min(40em, 100vw - 32em); padding: 0.4em 1.4em; text-align: center; background: var(--plate); border-radius: 0.25em; pointer-events: none; }
 .flight-card-over { font: 600 0.78em var(--font-mono); letter-spacing: 0.08em; color: var(--mute); }
 .flight-card-over:empty, .flight-card-under:empty { display: none; }
 .flight-card-head { font-size: 1.5em; font-weight: 700; line-height: 1.25; letter-spacing: 0.1em; color: var(--ink); }

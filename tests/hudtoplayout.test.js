@@ -74,7 +74,6 @@ function stage() {
     const bars = top === 'battle' || top === 'duel';
     show('.battle', bars);
     $('.battle').classList.toggle('duel', top === 'duel');
-    $('.flight-card').classList.toggle('under-bars', bars);
     show('.boss', top === 'boss');
     if (top === 'boss') { text('.boss-name', 'DREADNOUGHT'); text('.boss-note', 'LAUNCH BAYS SURGING'); show('.boss-tag', true); text('.boss-tag', 'ARMORED · FRENZIED · SEALED 12'); }
     for (const [side, name, squad] of [['ours', 'COMPACT MERIDIAN CARRIER', ['WREN', 'KITE', 'SABLE', 'TALLOW', 'NIGHTHERON']], ['theirs', 'HEGEMONY MERIDIAN CARRIER', ['KITE', 'NAIL', 'TEAL']]]) {

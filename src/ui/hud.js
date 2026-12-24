@@ -1566,7 +1566,7 @@ export function createHud(root) {
   probeEl.hidden = true;
   const debugEl = el('div', 'debug-note', board); // the debug keys' own line
   // The centre's card (see messages.js): a small line over, the head, a line under.
-  const card = el('div', 'flight-card', root);
+  const card = el('div', 'flight-card', topEl);
   const cardOver = el('div', 'flight-card-over', card);
   const cardHead = el('div', 'flight-card-head', card);
   const cardUnder = el('div', 'flight-card-under', card);
@@ -1850,7 +1850,6 @@ export function createHud(root) {
       const duel = duelBars(sim), bars = duel ?? battleBars(sim, battle);
       setHidden(battleEl, bars === null);
       battleEl.classList.toggle('duel', duel !== null);
-      card.classList.toggle('under-bars', bars !== null);
       if (bars) {
         for (const [side, b] of [[battleOurs, bars.ours], [battleTheirs, bars.theirs]]) {
           setText(side.name, b.name);

@@ -269,6 +269,7 @@ sizes). `npm run shot -- hud-top` for pictures. Rulings made in the build:
   `CRIPPLED · 45%`, `CORE EXPOSED · 12s`), so a carrier's name fits beside it. The repair's line takes `BROADSIDE`'s place.
 - **The centre card's** heading is 19 to 30 px by the window (it was 30 in all), and the card stands between the two columns, so the comms stand beside it in every window but
   the narrowest.
+  It is a row of the grid: 15% down, or lower where a tall goal or a battle's bars need the room.
 - **The distress call** is in the comms alone (`DISTRESS CALL · PROTECT THE FREIGHTER`): it was said there and at the centre.
 - **The seed** is on the pause screen, under its first line.
 - **A window too narrow for the fullest deck beside the radar** (under 78.5 em wide: 1200×1600, or less than 980 px at any
