@@ -73,11 +73,11 @@ export const ARRIVAL_SOUNDS = Object.freeze({
   /** Ships in from hyperspace, by their `kind` (see KINDS) and the side they fly for. */
   arrival: { bus: 'ships', takes: 2, dur: arriveTime,
     duck: (kind) => (KINDS[kind].big ? { kind: 'big', wait: KINDS[kind].time * 0.6, hold: 1.4 } : null), play: (k, t, out, kind, side) => arrive(k, t, out, kind, side) },
-  /** A ship or a capital jumps away. Those that go together, a wing or a beaten fleet one after another, share it. */
-  departure: { bus: 'ships', takes: 1, dur: (kind) => gone(LEAVING[kind]), gap: 0.4, play: leave },
+  /** A ship or a capital jumps away. Ships that go together, a wing or a beaten fleet one after another, share it; a capital never does. */
+  departure: { bus: 'ships', takes: 1, dur: (kind) => gone(LEAVING[kind]), gap: (kind) => (kind === 'ship' ? 0.4 : 0), sure: (kind) => kind === 'capital', play: leave },
   // Your own jump, on the beats it is drawn on (render/jumpbeats.js).
   /** The stars stretch and pull you in, and the tunnel closes round you. */
-  jumpIn: { bus: 'ships', takes: 0, dur: JUMP.enter + 1.2, play(k, t, out) {
+  jumpIn: { bus: 'ships', takes: 0, sure: true, dur: JUMP.enter + 1.2, play(k, t, out) {
     k.tone('sine', 62, 250, t, JUMP.enter, 0.26, out, { a: JUMP.enter * 0.9 });
     k.burst(t, JUMP.enter, 0.24, 'bandpass', 220, 4200, out, { a: JUMP.enter * 0.92, q: 0.9 });
     k.tone('thump', 104, 34, t + JUMP.enter, 0.8, 0.5, out);
@@ -89,7 +89,7 @@ export const ARRIVAL_SOUNDS = Object.freeze({
     k.burst(t, light, 0.26, 'bandpass', 300, 5200, out, { a: light * 0.95, q: 0.9 });
     for (const at of [0, 0.36, 0.62, 0.8]) k.tone('thump', 130, 62, t + at * light, 0.05, 0.24, out); } },
   /** You are there: a push of air, your engines coming down to themselves, and the quiet of a new place. */
-  dropOut: { bus: 'ships', takes: 0, dur: 1.8, play(k, t, out) {
+  dropOut: { bus: 'ships', takes: 0, sure: true, dur: 1.8, play(k, t, out) {
     k.tone('thump', 88, 29, t, 0.95, 0.6, out, { slide: 0.4 });
     k.burst(t, 0.05, 0.22, 'highpass', 4200, 1800, out);
     k.burst(t, JUMP.drop + 0.3, 0.2, 'lowpass', 2600, 170, out, { a: 0.01 });

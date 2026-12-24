@@ -410,7 +410,7 @@ function buildSound(ctx, every) {
       if (t - last[name] < apart) return;
       const bus = recipe.bus === 'yours' && place?.theirs ? 'guns' : recipe.bus, dur = lasts(recipe, a, b);
       const duck = typeof recipe.duck === 'function' ? recipe.duck(a, b) : recipe.duck ? { kind: recipe.duck, wait: 0, hold: recipe.hold ?? dur } : null;
-      const out = mix.open(bus, t, dur, { near: place?.near, side: place?.side, level: levelOf(name, a, b) * (place?.level ?? 1), sure: duck !== null || Boolean(recipe.sure) });
+      const out = mix.open(bus, t, dur, { near: place?.near, side: place?.side, level: levelOf(name, a, b) * (place?.level ?? 1), sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)) });
       if (!out) return;
       last[name] = t;
       if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold);

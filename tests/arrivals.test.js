@@ -74,10 +74,13 @@ test('of all that comes at once the biggest is heard, one for theirs and one for
   assert.deepEqual(came({ type: 'shot' }), []);
 });
 
-test('a fleet battle opens on your own capital alone; its beaten fleet leaving, and waves on waves, stay in their limit', () => {
+test('a fleet battle opens on your own capital alone', () => {
   const opening = [];
   watch(battleSector(), 1, (events, heard) => opening.push(...heard.values()));
   assert.deepEqual(opening.map((c) => `${c.kind} ${c.side}`), ['capital compact']);
+});
+
+test('however many come and go at once, few are heard, a boss or a capital always', () => {
   const { fake, audio } = playing(), place = { near: 0.7, side: 0.3, level: 1, theirs: true };
   let most = 0;
   for (let t = 0; t < 8; t += FRAME) { // far more than ever come
@@ -87,7 +90,16 @@ test('a fleet battle opens on your own capital alone; its beaten fleet leaving, 
     most = Math.max(most, audio.playing('ships'));
   }
   assert.ok(most <= BUSES.ships.cap + 2, `${most} at once`);
-  audio.arrival('boss', 'hegemony', { near: 1, side: 0, level: 1, theirs: true });
+  const open = () => { const were = fake.nodes.length; return () => fake.nodes.length > were; };
+  let heard = open();
+  audio.departure('ship', place);
+  assert.ok(!heard(), 'one that goes on the heels of another shares its sound');
+  heard = open();
+  audio.departure('capital', { ...place, near: 1 });
+  assert.ok(heard(), 'a capital goes unheard behind a ship');
+  heard = open();
+  audio.arrival('boss', 'hegemony', { ...place, near: 1 });
+  assert.ok(heard(), 'a boss comes unheard');
   assert.ok(audio.playing('ships') <= BUSES.ships.cap + 2, 'a boss takes the place of the quietest');
 });
 
@@ -130,7 +142,7 @@ test('your jump is heard part by part as it is seen, whichever way it goes', () 
   assert.deepEqual(names(gate), ['jumpIn', 'hum']);
   assert.ok(Math.abs(gate[1][0] - JUMP.enter) < 0.04, 'the hum as the tunnel has closed');
   const out = ride((jump) => jump.leave('leave', land(), () => 'drop'), 2);
-  assert.deepEqual(names(out), ['jumpOut leave', 'hum', 'hush', 'dropOut'].sort((a, b) => names(out).indexOf(a) - names(out).indexOf(b)));
+  assert.deepEqual(names(out), ['hum', 'jumpOut leave', 'hush', 'dropOut'], 'the hum it was already in, till the sector is there');
   assert.ok(Math.abs(out.at(-1)[0] - JUMP.leave) < 0.04, 'you are heard dropping out as the sector takes the screen');
   assert.deepEqual(names(ride((jump) => jump.leave('launch', land(), () => 'drop'), 2)), ['jumpOut launch', 'dropOut'], 'from the dock, the second half alone');
   assert.deepEqual(names(ride((jump) => jump.leave('launch', land(), () => 'fade'), 2)), ['jumpOut launch', 'dropOut'], 'less motion is no less sound');

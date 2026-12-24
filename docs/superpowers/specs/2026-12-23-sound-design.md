@@ -344,13 +344,15 @@ plays the game's.
   end, and a fleet's fighters docking. `shoalRun` (§7) is a shoal turning in to attack, not leaving: silent, with its reason.
 - **Your jump is sounded part by part as it is drawn**, so a sector slow to make keeps the two together. The tunnel's hum is
   held until the light takes it, your engine shut out with the sector. Less motion is no less sound. A fleet battle opens on your own
-  capital's arrival in place of your drop out; a jump trap's crack is as it was.
+  capital's arrival in place of your drop out; a jump trap's tear is as it was, bending down a hum of its own.
 - **A breach's chain is heard now.** No gap dropped it: all its pings played, 13 dB under the hit they start from. They are
-  9.5 dB louder.
+  9.5 dB louder, and take the place of quieter hits when there are too many at once.
+- **A capital's groan** (§5) is its landing ringing on: 2 s of iron, glass or flesh, as on the page.
 
 **Measured**
 - Loudness (loudest 100 ms): small −27, an ally −25, an elite −22, a boss −16.5, a capital −13.7; leaving −25 and −14.6. Your
   jump: in −17.4, the tunnel −26, quickening −20, out −16.8.
 - `--budget`: 1.3 yardsticks, as before; no more than 6 ships' sounds at once however many come. Nothing in `src/sim/` changed.
 
-**Not**: heard by anyone; Safari, Firefox or Edge.
+**Not**: heard by anyone; Safari, Firefox or Edge. On a machine under 30 frames a second the picture of the jump slows and its
+sound does not, so the silence comes a moment before the white.

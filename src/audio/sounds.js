@@ -8,7 +8,7 @@
 //   duck    what it turns down (mix.js DUCKS), for as long as it lasts or `hold` seconds: longer than its gap, so what
 //           gives way to a run of them does not pump; or a function of its arguments, `{ kind, wait, hold }` (`wait` seconds
 //           from its start) or null. One that turns others down is heard though its bus is full
-//   sure    heard though its bus is full, in place of the quietest there
+//   sure    heard though its bus is full, in place of the quietest there; or a function of its first argument
 //   play    `(kit, t, out, ...arguments)` on the makers of kit.js
 // How loud each one is stands in sheet.js.
 import { TORN } from '../render/jumpbeats.js';
@@ -47,9 +47,9 @@ export const SOUNDS = Object.freeze({
   // ---- hits and blasts
   /**
    * A breaching hit: a metallic punch, a falling square ping over a low thud. `link` (1 up): the breach chaining to
-   * another ship, a short ping as its arc lands (see render/chainarc.js), each a step higher than the last.
+   * another ship, a short ping as its arc lands (see render/chainarc.js), each a step higher than the last. All of them are asked for at once, in the thick of the hits, so each is `sure`.
    */
-  breach: { bus: 'hits', takes: 1, dur: (link = 0) => (link > 0 ? link * 0.08 + 0.07 : 0.22), play(k, t, out, link = 0) {
+  breach: { bus: 'hits', takes: 1, sure: true, dur: (link = 0) => (link > 0 ? link * 0.08 + 0.07 : 0.22), play(k, t, out, link = 0) {
     if (link > 0) {
       const at = t + link * 0.08, f = 900 + link * 140; // the arcs' STEP
       k.tone('square', f * 1.5, f, at, 0.07, 0.035, out);

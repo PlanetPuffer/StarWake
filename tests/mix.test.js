@@ -225,6 +225,12 @@ test("a penetration missile's breach is heard on every ship it chains to, all se
     return { at: ping.began, hz: ping.frequency.events[0].v, level: levelOf('breach', link) * Math.max(...ping.to[0].gain.events.map((e) => e.v)) };
   });
   assert.equal(audio.playing('hits'), 6);
+  fake.clock().currentTime = 5;
+  for (let i = 0; i < 12; i++) audio.hit('light', null, { near: 0.5, side: 0, level: 1, theirs: true });
+  const full = fake.nodes.length;
+  for (const link of [undefined, 1, 2, 3, 4, 5]) audio.breach(link, { near: 0.4, side: 0, level: 1, theirs: true });
+  assert.equal(fake.nodes.slice(full).filter((n) => n.type === 'square').length, 6, 'lost in a busy fight');
+  assert.ok(audio.playing('hits') <= BUSES.hits.cap + 2);
   for (let i = 1; i < pings.length; i++) {
     assert.ok(pings[i].at > pings[i - 1].at, `link ${i} is heard with the one before it`);
     if (i > 1) assert.ok(pings[i].hz > pings[i - 1].hz, `link ${i} is no higher`);
