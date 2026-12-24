@@ -6,6 +6,7 @@ import { RANK_TITLES, SIDES, SIDE_IDS, STANDING_RANKS } from '../sim/sides.js';
 import { markKey } from './sidemarks.js';
 import { scoreText, signedText } from './hud.js';
 import { lineText } from './warmodel.js';
+import { capitalLine } from './capitalmodel.js';
 
 /** The wake has a mark for each sector passed: smaller past WAKE_MANY sectors, at most WAKE_MAX (the last ringed). */
 export const WAKE_MANY = 18;
@@ -213,6 +214,7 @@ export function summaryModel(s) {
     hero: hero(s),
     kills: s.kills,
     credits: s.credits,
+    capital: capitalLine(s.capital), // what is broken of your capital ship, or null
     word: wordOf(s),
     brought: [rankPart(s.standing), masteryPart(s.mastery), frontPart(s.war)].filter(Boolean),
     crew: crewCards(s.war?.squadron ?? []),

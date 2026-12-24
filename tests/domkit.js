@@ -98,6 +98,7 @@ export class FakeElement {
     return false;
   }
 
+  getBoundingClientRect() { return { left: this.offsetLeft, top: this.offsetTop, right: this.offsetLeft + this.offsetWidth, bottom: this.offsetTop + this.clientHeight }; }
   matches(selector) { return parse(selector).every((test) => test(this)); }
   closest(selector) {
     for (let n = this; n; n = n.parentElement) if (n.matches(selector)) return n;

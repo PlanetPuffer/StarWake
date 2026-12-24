@@ -3712,6 +3712,24 @@ export const SCENARIOS = {
       ];
     },
   },
+  'capital-tab': {
+    describe: "the hangar's Capital tab: your side's ship whole, hurt, a part being fixed and all of it broken; the run's end naming what broke, and the tab its line opens (--side bloom: the Hive-ark, whole)",
+    steps: ({ side }) => {
+      const left = (parts) => ({ call: `(() => { starwake.progress.capitals = ${JSON.stringify({ [side]: { broken: parts } })}; starwake.progress.credits = 18420; return 'ok'; })()` });
+      const tab = (id) => ({ click: `#dock-tab-${id}` });
+      const again = (parts, shot) => [tab('shop'), left(parts), tab('capital'), { wait: 1200 }, { shot }]; // the tab draws what it is opened on
+      const open = [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }];
+      if (side === 'bloom') return [...open, tab('capital'), { wait: 1200 }, { shot: 'whole' }];
+      return [
+        ...open, tab('capital'), { wait: 1200 }, { shot: 'whole' },
+        ...again(['bays', 'defences'], 'hurt'),
+        { click: '.cap-told .cap-fix' }, { wait: 900 }, { shot: 'fixing' }, { wait: 5000 }, { shot: 'fixed' },
+        ...again(['bays', 'defences', 'engines', 'decks'], 'all-broken'),
+        { call: `starwake.showRunOver(${JSON.stringify({ ...RUN_OVERS.lost, credits: 480, war: null, word: null, capital: { design: side === 'compact' ? 'meridian' : 'bastion', broken: ['bays', 'defences'] } })}, { still: true }) ?? 'ok'` },
+        { wait: 300 }, { shot: 'run-over' }, { click: '.ro-capital button' }, { wait: 1200 }, { shot: 'from-run-over' },
+      ];
+    },
+  },
   'run-over': {
     describe: 'the run-over screen for every kind of run, over a bright planet, open space and pure white; then mid-reveal, and its Details',
     steps: ({ side }) => [

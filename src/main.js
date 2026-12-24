@@ -28,7 +28,7 @@ import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCar
 import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { buyBrood, buySeed } from './sim/broodshop.js';
-import { brokenOf, homeAfter } from './sim/capitalstate.js';
+import { brokenOf, fixCapital, homeAfter } from './sim/capitalstate.js';
 import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, warpShop } from './sim/warpshop.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
@@ -786,8 +786,8 @@ function swapInBay(id) {
   bay.update(bayModel(run, sim, progress));
 }
 
-/** Into the dock between runs; a save with no side yet chooses one first (see sides.js). */
-function openHangar() {
+/** Into the dock between runs, on `tab`; a save with no side yet chooses one first (see sides.js). */
+function openHangar(tab = 'shop') {
   if (!progress.side) {
     setMode('sides');
     screens.showSides(progress);
@@ -795,7 +795,14 @@ function openHangar() {
   }
   setMode('hangar');
   screens.hide();
-  dock.open({ progress, loadouts, midRun: false, tab: 'shop' });
+  dock.open({ progress, loadouts, midRun: false, tab });
+}
+
+/** From the run-over screen into the dock on `tab`: the run is seen, and not shown again. */
+function leaveRunOver(tab) {
+  storage.set('lastRun', null);
+  showBackdrop();
+  openHangar(tab);
 }
 
 /** Fly for side `id` (free; the standing of the side you leave stays), saved at once, the backdrop's ship repainted. */
@@ -1213,7 +1220,7 @@ const bay = createBay(document.getElementById('landing-bay'), {
 const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp });
 
 const screens = createScreens(document.getElementById('screen'), {
-  onStart: openHangar,
+  onStart: () => openHangar(),
   onResume: play,
   onQuality() {
     gfx.setQuality(gfx.quality === 'high' ? 'low' : 'high');
@@ -1228,11 +1235,8 @@ const screens = createScreens(document.getElementById('screen'), {
   },
   onLoadout: openLoadout,
   onEndRun: finishRun,
-  onContinue() {
-    storage.set('lastRun', null);
-    showBackdrop();
-    openHangar();
-  },
+  onContinue: () => leaveRunOver('shop'),
+  onCapital: () => leaveRunOver('capital'),
   onChooseSide(id) {
     takeSide(id);
     openHangar();
@@ -1286,6 +1290,14 @@ const dock = createDock(document.getElementById('dock'), {
   onBuyMate(id, track) { // a squadron upgrade for a pilot of your side: between runs only, as the Shop
     if (liveRun()) return;
     const r = progress.side === 'bloom' ? buyBrood(progress, id, track) : buyMate(progress, id, track);
+    if (!r.ok) return;
+    progress = r.progress;
+    saveProgress();
+    dock.refresh(progress, loadouts);
+  },
+  onFix(part) { // a broken part of your capital, or all of them: between runs only, as the Shop
+    if (liveRun()) return;
+    const r = fixCapital(progress, part);
     if (!r.ok) return;
     progress = r.progress;
     saveProgress();

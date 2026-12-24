@@ -15,6 +15,7 @@ const { aboard: flownAboard, quiet } = await import('./landingkit.js');
 const { KITS } = await import('../src/sim/kits.js');
 const { mateShip } = await import('../src/sim/squadron.js');
 const { SHIPS, chooseShip, mergeProgress } = await import('../src/sim/progress.js');
+const { fixCapital } = await import('../src/sim/capitalstate.js');
 const { focusKey } = await import('../src/ui/dockmodel.js');
 
 const noop = () => {};
@@ -814,4 +815,73 @@ test("the side column keeps its scroll while what it lists is the same, and star
   assert.equal(side().scrollTop, 120, 'the list jumped to its top');
   root.querySelectorAll('.dock-pin').find((p) => p.dataset.group === 'primary').click();
   assert.equal(side().scrollTop, 0, "a slot's choices kept the ships' scroll");
+});
+
+// ---- The Capital tab: your side's capital ship, whole or broken (the capital tab, §8) ----
+
+/** A dock open on the Capital tab for a pilot of `side` whose ship has `broken` parts, fixing for real as main.js does. */
+function openCapital({ side = 'compact', broken = [], credits = 5000 } = {}) {
+  const root = new FakeElement('aside'), fixed = [];
+  let progress = mergeProgress({ ...startingProgress(1), side, credits, capitals: side && broken.length ? { [side]: { broken } } : {} });
+  const loadouts = mergeLoadouts(null, null, progress);
+  const dock = createDock(root, {
+    tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChooseSide: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop,
+    onFix(part) {
+      fixed.push(part);
+      const r = fixCapital(progress, part);
+      if (!r.ok) return;
+      progress = r.progress;
+      dock.refresh(progress, loadouts);
+    },
+  });
+  dock.open({ progress, loadouts, midRun: false, tab: 'capital' });
+  const q = (s) => root.querySelector(s), all = (s) => root.querySelectorAll(s);
+  return { root, dock, fixed, q, all, states: () => all('.cap-part').map((b) => b.textContent), told: () => q('.cap-told'), credits: () => progress.credits };
+}
+
+test('the Capital tab names the ship and its four parts; a whole one has nothing to press but the names', () => {
+  const { q, all, states, told } = openCapital({ side: 'hegemony' });
+  assert.equal(q('.cap-title').textContent, 'Bastion');
+  assert.deepEqual(states(), ['BaysWhole', 'DefencesWhole', 'EnginesWhole', 'DecksWhole']);
+  assert.equal(all('.cap-fix').length, 0);
+  all('.cap-part')[3].click();
+  assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-pressed')), ['false', 'false', 'false', 'true']);
+  assert.equal(told().textContent, 'DecksNothing to fix.');
+});
+
+test('a broken part is fixed for its price from the line under the ship, and keeps the focus; Fix all goes with two broken', () => {
+  const { q, all, states, told, fixed, credits } = openCapital({ broken: ['bays', 'defences', 'decks'], credits: 2000 });
+  assert.equal(q('.cap-title').textContent, 'MeridianCrews mend the bays after your next run.');
+  assert.deepEqual(states(), ['BaysBroken', 'DefencesBroken', 'EnginesWhole', 'DecksBroken']);
+  const every = q('.cap-fix.all');
+  assert.deepEqual([every.textContent, every.disabled], ['Fix all 2,400', true], 'short of credits');
+  all('.cap-part')[1].click();
+  assert.match(told().textContent, /^Defences.*Fix 800$/);
+  told().querySelector('button').click();
+  assert.deepEqual([fixed, credits()], [['defences'], 1200]);
+  assert.deepEqual(states(), ['BaysBroken', 'DefencesWhole', 'EnginesWhole', 'DecksBroken']);
+  assert.equal(document.activeElement.dataset.part, 'defences', 'the focus is lost with the button');
+  assert.equal(q('.cap-fix.all').textContent, 'Fix all 1,600');
+});
+
+test('Fix all fixes everything at once', () => {
+  const { q, all, states, credits } = openCapital({ broken: ['engines', 'decks'] });
+  q('.cap-fix.all').click();
+  assert.deepEqual([credits(), all('.cap-fix').length], [3400, 0]);
+  assert.ok(states().every((s) => s.endsWith('Whole')));
+});
+
+test("with no side the tab offers one; the Bloom's ark needs nothing; mid-run the tab is closed", () => {
+  const none = openCapital({ side: null });
+  assert.equal(none.q('.cap').textContent, 'Choose a side to have a capital ship.Choose a side');
+  none.q('.cap').querySelector('button').click();
+  assert.equal(none.q('.side-dialog').hidden, false);
+  const ark = openCapital({ side: 'bloom' });
+  assert.equal(ark.q('.cap').textContent.includes('It heals itself: nothing to fix.'), true);
+  assert.equal(ark.all('.cap-part').length, 0);
+  const { root } = openDock({ side: 'compact', midRun: true, tab: 'loadout' });
+  const tab = root.querySelectorAll('.dock-tab').find((b) => b.dataset.tab === 'capital');
+  assert.equal(tab.getAttribute('aria-disabled'), 'true');
+  tab.click();
+  assert.equal(root.querySelector('.dock-box').dataset.tab, 'loadout');
 });

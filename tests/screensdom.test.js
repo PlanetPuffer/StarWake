@@ -37,11 +37,11 @@ function screenMarkup() {
 }
 
 function chooser() {
-  const chosen = [], continued = [], rates = [];
+  const chosen = [], continued = [], rates = [], capital = [];
   const root = screenMarkup();
   const noop = () => {};
-  const screens = createScreens(root, { onStart: noop, onResume: noop, onQuality: noop, onFrameRate: () => rates.push('asked'), onLoadout: noop, onEndRun: noop, onContinue: () => continued.push(true), onChooseSide: (id) => chosen.push(id) });
-  return { root, screens, chosen, continued, rates };
+  const screens = createScreens(root, { onStart: noop, onResume: noop, onQuality: noop, onFrameRate: () => rates.push('asked'), onLoadout: noop, onEndRun: noop, onContinue: () => continued.push(true), onCapital: () => capital.push(true), onChooseSide: (id) => chosen.push(id) });
+  return { root, screens, chosen, continued, rates, capital };
 }
 
 test('the side choice shows a card per side, its lines and look, and hides the rest of the screen', () => {
@@ -142,6 +142,20 @@ test('a click ends the reveal; a click on Continue continues at once', (t) => {
   const again = over(t);
   again.q('#btn-continue').click();
   assert.equal(again.continued.length, 1);
+});
+
+test('what is broken of your capital is one line under the numbers that opens its tab; Continue stays Continue; none for a whole ship', (t) => {
+  const s = over(t);
+  assert.equal(s.q('.ro-capital'), null, 'a whole ship says nothing');
+  s.screens.showSummary({ ...RUN, capital: { design: 'meridian', broken: ['bays', 'defences'] } }, { still: true });
+  const line = s.q('.ro-capital');
+  assert.equal(line.textContent, 'Meridian: bays and defences broken');
+  const parts = s.q('.ro-body').children;
+  assert.equal(parts.indexOf(line), parts.indexOf(s.q('.ro-hero')) + 1, 'it is not under the numbers');
+  line.querySelector('button').click();
+  assert.deepEqual([s.capital.length, s.continued.length], [1, 0]);
+  s.q('#btn-continue').click();
+  assert.deepEqual([s.capital.length, s.continued.length], [1, 1]);
 });
 
 test('with reduced motion, or for a saved run shown on opening the page, it is simply there', (t) => {
