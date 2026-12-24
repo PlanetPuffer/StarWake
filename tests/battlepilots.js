@@ -9,7 +9,7 @@ import { createRng } from '../src/core/rng.js';
 import { leadTarget } from '../src/sim/ai.js';
 import { shipGap, shipHit } from '../src/sim/boss.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
-import { BATTERY, COOLANT, EMITTER, ENGINE, NODE, open, works } from '../src/sim/capitalraid.js';
+import { BATTERY, COOLANT, EMITTER, ENGINE, NODE, open, silenced, works } from '../src/sim/capitalraid.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { primaryShot } from '../src/sim/guns.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
@@ -19,6 +19,7 @@ import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { toHire } from './baykit.js';
+import { isDefence } from '../src/sim/battle.js';
 import { matesAt } from './handskit.js';
 import { newWar } from '../src/sim/campaign.js';
 import { castFor } from '../src/sim/campaign.js';
@@ -196,18 +197,34 @@ export function sendOrders(sim, buy, way) {
   return aboard(sim, () => buy.filter((id) => (TIERS.includes(id) ? sim.send('pilot', way, 1, pilot(id)?.id ?? null) : sim.send(id, way, 1))).length) ?? 0; // at 1 credit, so a refund shows (see flyBattle)
 }
 
+/**
+ * Capital `cap` comes to its battle as `state` (the capital tab's design): `{ hull, only }`, its parts at the share
+ * `hull` of their hull (at least 1): all of them, or those of the kinds in `only` ('bay', 'engine', 'defence').
+ */
+function comesAs(cap, { hull = 1, only = ['bay', 'engine', 'defence'] }) {
+  const kind = (p) => (isDefence(p) ? 'defence' : p.role);
+  for (const p of cap.parts) if (only.includes(kind(p))) p.dmg.hull = Math.max(1, p.dmg.hullMax * hull);
+}
+
+/** The share of `cap`'s bays, engines and defences down (by count, a dark gun counting as down). */
+function downBy(cap) {
+  const of = (test) => { const all = cap.parts.filter(test); return all.filter((p) => !p.alive || silenced(p)).length / all.length; };
+  return { bay: of((p) => p.role === 'bay'), engine: of((p) => p.role === ENGINE), defence: of(isDefence) };
+}
+
 /** The fleet ships of `sim`'s battle flying for capital `cap`. */
 const shipsOf = (sim, cap) => sim.enemies.filter((e) => e.alive && !e.mount && e.carrier === cap.id);
 
 /**
  * A battle flown to the first bar down (or LONGEST): `{ length (seconds from the capitals' arrival), margin (your bar less the
- * rival's, a share of a full one), over (whether a bar fell), score (yours and your fleet's), out, wrecks, sent, bare }`, the last four by side
+ * rival's, a share of a full one), over (whether a bar fell), score (yours and your fleet's), hurt (the shares of your capital's bays, engines, defences and bar gone), out, wrecks, sent, bare }`, the last four by side
  * (`ours`, `theirs`): the ships out in each half minute, the fleet ships lost in each minute, the groups sent (`{ t, job,
  * count, last, navy, hunts }`) and the seconds with none out that breaks parts; `each` is handed the sim every step.
  * `buy` is sent out from your capital at BUY_AT, flying `way` (see sendOrders); its repairs (see FIXES) are bought from
  * then on, each as soon as it can be had and the crews are free; `mended` and `lost`, how many were done and stopped.
+ * `ours` and `theirs`: what each capital comes to the battle as (see comesAs).
  */
-export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all = [], way = 'with', ...options } = {}) {
+export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all = [], way = 'with', ours = null, theirs = null, ...options } = {}) {
   const buy = all.filter((id) => !isFix(id)), fixes = all.filter(isFix);
   let mended = 0, lost = 0;
   const sim = battleFor({ hands, seed, ...options, hires: toHire(options.side ?? 'compact', buy.filter((id) => TIERS.includes(id)), seed) });
@@ -219,7 +236,11 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
   for (let i = 0; i < LONGEST / DT; i++) {
     sim.step(DT, fly(sim));
     if (!sim.invincible) sim.player.dmg.hull = sim.player.dmg.hullMax;
-    if (!caps && sim.capitals.length === 2 && sim.time >= CAPITAL_ARRIVAL + 0.5) [caps, from] = [capitalsOf(sim), sim.time];
+    if (!caps && sim.capitals.length === 2 && sim.time >= CAPITAL_ARRIVAL + 0.5) {
+      [caps, from] = [capitalsOf(sim), sim.time];
+      if (ours) comesAs(caps.ours, ours);
+      if (theirs) comesAs(caps.theirs, theirs);
+    }
     const events = sim.drainEvents();
     const t = caps ? sim.time - from : 0, home = caps ?? (sim.capitals.length === 2 ? capitalsOf(sim) : null);
     for (const { type, capital, ...g } of events) if (type === 'groupAway') sent[capital === home.ours.id ? 'ours' : 'theirs'].push({ t, ...g });
@@ -244,6 +265,6 @@ export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all =
     for (const ev of events) if (ev.type === 'explode') for (const who of ['ours', 'theirs']) if (launched[who].delete(ev.id)) wrecks[who][Math.floor(t / 60)] = (wrecks[who][Math.floor(t / 60)] ?? 0) + 1;
     if (caps.ours.hullBar.hp <= 0 || caps.theirs.hullBar.hp <= 0) break;
   }
-  const { ours, theirs } = caps;
-  return { sim, length: sim.time - from, margin: (ours.hullBar.hp - theirs.hullBar.hp) / ours.hullBar.max, over: Math.min(ours.hullBar.hp, theirs.hullBar.hp) <= 0, score: sim.score, away: away.size, out, wrecks, sent, bare, down, mended, lost };
+  const mine = caps.ours.hullBar, rival = caps.theirs.hullBar;
+  return { sim, length: sim.time - from, margin: (mine.hp - rival.hp) / mine.max, over: Math.min(mine.hp, rival.hp) <= 0, score: sim.score, hurt: { ...downBy(caps.ours), bar: 1 - mine.hp / mine.max }, away: away.size, out, wrecks, sent, bare, down, mended, lost };
 }

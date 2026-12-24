@@ -214,8 +214,26 @@ live more often), #310 (the radio's PR 5, help, trust and the warning), #311 (fl
 buttons, piled up since #276), #316 (the radio's PR 6, one on one and quarter), and the specs #245, #249
 to #254, #256, #259, #261, #263.
 
-**Building now**: fleet war build 6 (`war-spectacle`: broadside lanes and burning wrecks). Build 5, paying for repairs to your
-capital, is built on `battle-repairs`; its figures are in the fleet war spec's "Built".
+**Building now** (2026-12-23, evening):
+
+| Build | What |
+|---|---|
+| `war-spectacle` (#363) | Fleet war build 6: broadside lanes and burning wrecks |
+| `battle-repairs` | Fleet war build 5: paying for repairs in a battle. Built, its PR open; the figures are in the fleet war spec's "Built" |
+| `hunting-mines` | Mines wake and chase, yours and everyone's. *(Owner: "agreed on the mines. Much better. Ensure the bosses or anything that uses the mines get the same upgrade")* |
+| `smooth-jump` | A smooth jump from one sector to the next *(Owner: "the transition doesn't feel very smooth")* |
+| Sound and music, PR 1 of 6 | Spec `2026-12-23-sound-design.md`. *(Owner, having listened: "yes I like the music")*; built with the picks (a style for each side's bosses, the march, take A of the rest, two sliders), and the owner listens before each PR merges |
+
+**Approved, to build next**: the capital ship tab, spec `2026-12-23-capital-tab-design.md`, four PRs, the first after fleet war builds 5 and 6.
+*(Owner: layout A, 60,000 credits, the second improvements after a war won, a run that ends beside your ship breaks a part, your old ship
+fights at ordinary strength)*
+
+| Waiting for the owner | What | The coordinating session's pick |
+|---|---|---|
+| The Bloom's ship, the Grafter (#360) | Spec, two PRs: it steals guns | build as designed |
+| The story and the Starwake (#358) | The story and shape E, the heavy, are chosen; its places and machines are being made plainly of space (beacons, not lamps). Open: its strength, the last chapter at rank 10, the Bloom's Wake renamed Raise | yes to each |
+
+**Passed on**: the Quiet, an unseen threat that silences the radio *(Owner: "Pass this idea. Disliked.")*. Do not offer it again.
 
 **Merged on 2026-12-23**: #323 (duels last), #328, #330 (the Shepherd), #332 (the Hive-ark and its raid), #333 (the Arc caster),
 #334 (the prism and the Ironmaw move), #336 (the Brood PR 1), #338 (the capitals' main batteries turn, fire and recoil), #340 (living capitals PR 2, guns that turn: all
