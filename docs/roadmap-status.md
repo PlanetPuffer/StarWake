@@ -217,7 +217,7 @@ radio lines more than jokes; "Keep them deadly".
 | The Grafter | As designed; the Starwake has four secondary slots | #360 |
 | The story and the Starwake | "I do like it"; its shape, the heavy: "It looks so good" | #358 |
 | The capital ship tab | Layout A, 60,000 credits, the second improvements after a war won, a broken part after a run that ends beside your ship, the old ship at ordinary strength | its spec |
-| Sound and music | "yes I like the music"; PR 1: "New sound good to go in". The owner listens before each PR merges | `2026-12-23-sound-design.md` |
+| Sound and music | "yes I like the music"; PR 1: "New sound good to go in". The owner listens before each PR merges. PR 2 (weapons and hits, `sound-weapons`) is built, to merge once heard | `2026-12-23-sound-design.md` |
 | Repairs in a fleet battle, though the average scripted pilot wins 71% with three where 42 to 62% was asked | "Fleet battle repairs keep as they are" | #372 |
 | Design pictures | Kept in one folder outside the repository and brought up to date whenever a design changes | |
 | A fleet battle ending 0.16 to 0.165 past even, once in a set, where 0.15 is the limit | "Sure that's fine" | #363 |

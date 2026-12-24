@@ -1,7 +1,8 @@
 // The dock and the hangar bay: buying, fitting, levelling, ranks and orders. Two takes: `fit`, the thing being bolted on
 // (tools and weight, a note only where something was gained), and `chord`, the console answering in notes. All quiet,
 // all under a second but the two that are rare.
-import { opening, sing } from './tunes.js';
+import { refused } from '../../../../src/audio/dock.js';
+import { opening, sing } from '../../../../src/audio/tunes.js';
 
 const SCALE = [0, 3, 5, 7, 10]; // a level's step up: level 2 is the first, level 5 the last but one
 const hz = (semis) => 196 * 2 ** (semis / 12);
@@ -15,7 +16,7 @@ const pluck = (k, t, out, semis, len = 0.4, p = 0.1) => { k.tone('triangle', hz(
 
 export const DOCK = Object.freeze({
   buy: { name: 'Buy', dur: 0.5, fit(k, t, out) { ratchet(k, t, out, 3); bolt(k, t + 0.15, out); }, chord(k, t, out) { pluck(k, t, out, 0, 0.35); pluck(k, t + 0.08, out, 7, 0.45); } },
-  refused: { name: 'Cannot afford', dur: 0.3, fit(k, t, out) { for (const d of [0, 0.1]) { k.tone('thump', 131, 104, t + d, 0.09, 0.17, out); k.burst(t + d, 0.02, 0.05, 'lowpass', 700, 400, out); } }, chord(k, t, out) { pluck(k, t, out, 1, 0.2); pluck(k, t + 0.09, out, 0, 0.26); } },
+  refused: { name: 'Cannot afford', dur: 0.3, fit: refused, chord(k, t, out) { pluck(k, t, out, 1, 0.2); pluck(k, t + 0.09, out, 0, 0.26); } },
   fit: { name: 'Fit to the ship', dur: 0.5, fit(k, t, out) { k.burst(t, 0.09, 0.06, 'bandpass', 700, 1600, out, { q: 2, a: 0.05 }); bolt(k, t + 0.1, out, 1.1); }, chord(k, t, out) { for (const s of [0, 5]) pluck(k, t, out, s, 0.4, 0.08); } },
   level: { name: 'Level up', dur: 1, // `level` reached, 2 to 5: each is a step higher and has more under it
     fit(k, t, out, level = 2) { const x = (level - 2) / 3; ratchet(k, t, out, 3 + level); const at = t + 0.042 * (3 + level) + 0.03; bolt(k, at, out, 1 + 0.35 * x);
