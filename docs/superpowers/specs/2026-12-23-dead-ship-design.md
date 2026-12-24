@@ -1,0 +1,99 @@
+# The dead ship: a huge wreck adrift that you can fly and fight inside
+
+Status: **waiting for the owner's yes**, design only. Nothing is in the game. Pictures: `docs/mockups/dead-ship/`.
+Marks: *(Owner)* said so, *(Proposal)* mine to be changed.
+
+**How I read the owner.** Offered "fight inside a giant dead ship", they answered (2026-12-23): "can be something floating
+in space?" I take that as **yes, but not a place of its own**: a huge wreck drifting in an ordinary sector, which you may
+fly into, fight in and leave as you like, or never enter. No loading, no door, no mission. If they meant something else,
+this is the line to correct.
+
+## What it is
+
+An old capital of nobody's navy, long dead (`1-outside.jpg`): about 800 long, 210 across and 150 high, so your ship is a
+speck beside it. Its back is broken and its after part hangs off at an angle. It is cold grey, with a few pale lamps
+still lit and one amber light deep inside, which you can see through its torn roof from outside: that is what draws you in.
+
+Inside (`2-inside.jpg`) it is halls, tight ways and open ribs, one after another, with sky in view from each of them so
+you never feel lost.
+
+## Decisions *(Proposal)*
+
+| | |
+|---|---|
+| **Size of the ways** | Halls about 185 wide and 125 high inside. The tightest way is **58 wide and 52 high**. The biggest player ship is about 8 across, and the camera sits 11 behind and 3 above it. |
+| **Ways in** | Bow, stern, the gap where its back broke, a torn roof, an open side, bare ribs: at least six. |
+| **Never two the same** | Nine pieces in a drawn order, some flipped, the break before or after the middle, the tight way at a drawn height and side. Two tight pieces never touch. 40 seeds gave 40 different ships. |
+| **Light** | Sun through the holes, falling in patches, worked out once as the sector is built. It is laid so its torn roof faces the sun. Grey throughout: amber means one thing only, the find. |
+| **What is worth finding** | A strongbox on the dead reactor in the middle hall. Shoot it open and it gives one consumable, as a supply drop does. Once a ship, and it does not wait on the waves. |
+| **Why go in during a fight** | Walls stop shots and break locks and missiles, and a pack has to follow you in a line through the tight way. |
+| **Why not stay** | Your shield recharges at half speed inside (as in an ion storm), and enemies come in from both ends and through the roof. |
+| **Do they follow you?** | Fighters do. Gunboats and anything larger wait outside at the holes. |
+| **Where** | From sector 3, about one in six ordinary solo sectors, one in three of the wreck fields; one a sector at most. Not in boss, squadron, raid, battle, duel or planet sectors, or with a Snare. |
+| **Its place** | At least 300 clear of where you arrive, the rocks kept out of it and 80 round it. It does not move or break. |
+
+No new button, and one line on screen, once a run, as you first go in: **DEAD SHIP · SHIELD RECHARGE HALVED**.
+
+## Can enemies fly in it?
+
+Tried in the sim: you are led to and fro through the wreck, never firing, for two minutes, eight seeds a sector, against
+a sector's own waves. The same flight in open space is beside it.
+
+| Sector | Today's steering: died on its walls | With a guide: on its walls | Open space |
+|---|---|---|---|
+| 4 | 42 of 77 | 9 of 77 | 0 of 75 |
+| 8 | 45 of 96 | 3 of 81 | 0 of 75 |
+| 12 | 50 of 94 | 5 of 76 | 0 of 69 |
+
+Longest any was stuck in it with the guide: 1.4 s. They spent about three quarters of their time in or at the wreck with it, a
+sixth to a fifth without.
+
+- **They do not get stuck, they crash.** Today's pilots feel a wall only as they are about to hit it, and in here that
+  is too late. Left so, the wreck would clear the sector for you, so it cannot ship on today's steering.
+- **A small guide fixes most of it.** 46 points in its ways and outside its holes, with the next one toward any other
+  looked up; a quarter-second look for whether the way is clear; slower inside; braking into turns. The table is a first
+  rough version: sectors 4 and 12 still miss the limit below.
+- **To the build:** no more wall deaths than 1 in 20 of a sector's enemies, and none stuck for over 3 seconds.
+
+## One plan
+
+`deadShip(seed)` gives the pieces, their solids (111 boxes; the capitals have 47 to 65) and the points of the guide. The sim collides with
+those boxes, the picture is plated onto them, and the light is worked out against them. What looks open is open.
+
+## Budget
+
+| | Measured on the scratch branch |
+|---|---|
+| GPU, High, ratio 2, 1728x1000 | From outside 5.7 ms with it, 5.3 without; close by 5.9 and 5.6; inside 8.0 and 7.9. The budget is 12. |
+| Drawing | 107,000 triangles in 2 draws, no new lights, no shadows |
+| A step of the sim | 0.11 to 0.26 ms with it and the guide, 0.05 to 0.06 in open space (a step is 16.7 ms) |
+| Building | 0.76 s, nearly all of it the light: about 1.6 s more tunnel at the jump's 8 ms a frame |
+
+The last is the one to improve: work the light out in a worker, or at half the detail and finish it after you arrive.
+The machine was busy with other builds during all of these, so they are rough and likely high.
+
+## Build plan
+
+1. **The plan and the solids.** `deadShip(seed)`, placed in a sector, rocks kept out, a plain picture. *Tests:* over
+   many seeds, 20 clear on the line through it, sky in view from every piece, six ways in, orders differ; shots and missiles stop on it.
+2. **The guide.** *Tests:* the two limits above, by sector and side; no change to any fight without a wreck (`simtrace`).
+3. **The picture and the light**, built in steps behind the tunnel, with a Low version. *Checks:* `gpuframe`, `jumpframes`, `shot`.
+4. **What it does to the fight:** the strongbox, the halved recharge, big ships waiting outside, the camera kept out of
+   the walls. *Tests:* scripted hands who camp in it against hands who do not: camping never clears a sector faster or
+   costs less hull; the difficulty bands hold unchanged.
+
+Version: a minor bump when it ships.
+
+## Not measured
+
+- Anything a person flew. Above all, whether the tight way feels thrilling or just annoying.
+- The camera near a wall. In the middle of the tightest way it has room all round; within about 12 of a wall it would
+  pass into it, and nothing stops that yet.
+- Whether fighting in it is easier or harder. In the test you did not shoot, and the halved recharge was not in it.
+- Bloom creatures, your wing and a brood inside it, and Low quality.
+
+## Questions for the owner
+
+1. **Is this the reading you meant:** a wreck in an ordinary sector that you may ignore? My pick: yes.
+2. **What should be inside?** My pick: one consumable. The other way is a rare part for the dock, worth more but slower to feel.
+3. **How often?** My pick: about one in six ordinary sectors, so it stays an event.
