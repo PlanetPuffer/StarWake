@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { createRng } from '../../../src/core/rng.js';
 import { flare, plume, streak } from './fx.js';
+import { gfx } from './stage.js';
 
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) + (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b; };
@@ -10,7 +11,7 @@ const fbm = (x, y, n = 5) => { let s = 0, a = 0.5; for (let i = 0; i < n; i++) {
 
 /** What hangs over each world: the clouds' kind, how many near, how high, and their colours lit and shaded. */
 export const SKIES = {
-  rocky: { kind: 'heap', n: 30, up: [430, 640], size: [420, 760], lit: 0xdfe3ea, shade: 0x7d8796, high: 0.5 },
+  rocky: { kind: 'bank', n: 24, up: [430, 640], size: [700, 1300], lit: 0xdfe3ea, shade: 0x7d8796, high: 0.5 },
   ice: { kind: 'bank', n: 26, up: [420, 600], size: [700, 1300], lit: 0xeef3f8, shade: 0xa4b2c6, high: 0.7 },
   desert: { kind: 'bank', n: 14, up: [560, 720], size: [700, 1200], lit: 0xf0dcc0, shade: 0xb79a86, high: 0.55 },
   ocean: { kind: 'heap', n: 34, up: [360, 560], size: [460, 980], lit: 0xffffff, shade: 0x8fa3b8, high: 0.45 },
@@ -63,19 +64,25 @@ function sheet(kind, sky, seed) {
   sheets.set(key, t);
   return t;
 }
-/** Thin high cloud on a dome round the eye: in the game, a few lines more of the sky's own shader. */
+/** Thin high cloud, worked out once onto a flat map of the sky's upper half and then only looked up: a dome round the eye. */
+const HIGH = `float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
+  float high(vec3 v) { vec2 p = v.xz / (v.y + 0.12); p = mat2(0.8, 0.6, -0.6, 0.8) * p; p += 0.26 * vec2(n(p * 1.3), n(p * 1.3 + 7.)); vec2 q = p * vec2(0.9, 3.4);
+    return smoothstep(0.48, 0.86, 0.5 * n(q) + 0.25 * n(q * 2.1) + 0.14 * n(q * 4.3) + 0.08 * n(q * 9.) + 0.05 * n(q * 19.)) * smoothstep(0.02, 0.22, v.y); }`;
+let baked = null;
+function bake() {
+  if (baked) return baked;
+  baked = new THREE.WebGLRenderTarget(1536, 1536, { format: THREE.RedFormat, depthBuffer: false });
+  const { renderer } = gfx, was = renderer.getRenderTarget(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, vertexShader: 'varying vec2 q; void main() { q = position.xy; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `varying vec2 q; ${HIGH} void main() { float r = min(dot(q, q), 1.); gl_FragColor = vec4(high(vec3(2. * q.x, 1. - r, 2. * q.y) / (1. + r)), 0., 0., 1.); }` }));
+  quad.frustumCulled = false;
+  renderer.setRenderTarget(baked); renderer.render(quad, new THREE.Camera()); renderer.setRenderTarget(was);
+  return baked;
+}
 function high(sky, sunDir) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(2400, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, uniforms: { uTone: { value: new THREE.Color(sky.lit) }, uThick: { value: sky.high }, uSun: { value: sunDir } },
-    vertexShader: 'varying vec3 d; void main() { d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 d; uniform vec3 uTone, uSun; uniform float uThick;
-      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
-      void main() { vec3 v = normalize(d); if (v.y < 0.02) discard;
-        vec2 p = v.xz / (v.y + 0.12); p = mat2(0.8, 0.6, -0.6, 0.8) * p; p += 0.26 * vec2(n(p * 1.3), n(p * 1.3 + 7.)); vec2 q = p * vec2(0.9, 3.4);
-        float f = 0.5 * n(q) + 0.25 * n(q * 2.1) + 0.14 * n(q * 4.3) + 0.08 * n(q * 9.) + 0.05 * n(q * 19.);
-        float a = smoothstep(0.48, 0.86, f) * uThick * smoothstep(0.02, 0.22, v.y);
-        gl_FragColor = vec4(uTone * (0.85 + 0.5 * pow(max(dot(v, uSun), 0.), 8.)), a); }`,
+    side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, uniforms: { uTone: { value: new THREE.Color(sky.lit) }, uThick: { value: sky.high }, uSun: { value: sunDir }, uMap: { value: bake().texture } },
+    vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec3 d; uniform vec3 uTone, uSun; uniform float uThick; uniform sampler2D uMap; void main() { vec3 v = normalize(d); if (v.y < 0.02) discard; gl_FragColor = vec4(uTone * (0.85 + 0.5 * pow(max(dot(v, uSun), 0.), 8.)), texture2D(uMap, v.xz / (1. + v.y) * 0.5 + 0.5).r * uThick); }',
   }));
   m.renderOrder = -0.5; m.frustumCulled = false;
   m.onBeforeRender = (_, __, cam) => { m.position.copy(cam.position); m.updateMatrixWorld(); };

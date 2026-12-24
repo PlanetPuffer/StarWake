@@ -93,7 +93,7 @@ export const LANDMARKS = {
 
 /** The gas giant: every solid thing of the borrowed world put away, its own sky, sea of cloud and floating works. */
 const BANDS = [0xe9d3ae, 0xd3a877, 0xb98560, 0xe2c59c, 0x9c6a50, 0xdcb68a];
-export function gasGiant(s, { storm = 0.6, rigs = true, bolts = true } = {}) {
+export function gasGiant(s, { storm = 0.6, rigs = [], bolts = true } = {}) {
   const g = new THREE.Group(), T = s.terrain, base = T.mean, r = createRng(5);
   s.view.scene.traverse((o) => { if ((o.isMesh || o.isInstancedMesh || o.isPoints || o.isLine) && !within(o, s.yours) && !within(o, s.extra) && !(o.material?.uniforms?.uZenith)) { o.userData.kept ??= o.layers.mask; o.layers.set(5); } });
   const sky = []; s.view.scene.traverse((o) => { if (o.material?.uniforms?.uZenith) sky.push(o); });
@@ -110,10 +110,10 @@ export function gasGiant(s, { storm = 0.6, rigs = true, bolts = true } = {}) {
   dome.frustumCulled = false; dome.renderOrder = -1; dome.onBeforeRender = (_, __, cam) => { dome.position.copy(cam.position); dome.updateMatrixWorld(); };
   g.add(dome);
   // The sea of cloud: billows in belts, one draw, its light worked out once from its own shape.
-  const N = 300, W = 5200, geo = new THREE.PlaneGeometry(W, W, N, N).rotateX(-Math.PI / 2), p = geo.attributes.position, bump = (x, z, n) => Math.abs(fbm(x, z, n) * 2 - 0.96);
+  const N = 340, W = 5200, geo = new THREE.PlaneGeometry(W, W, N, N).rotateX(-Math.PI / 2), p = geo.attributes.position, bump = (x, z, n) => Math.abs(fbm(x, z, n) * 2 - 0.96);
   const H = (x, z) => { const w = fbm(x * 0.0016 + 3, z * 0.0016 + 8, 3) * 420, f = fbm((x + w) * 0.0022, (z + w) * 0.0034, 4); return (f - 0.44) * 330 + bump((x + w) * 0.0052 + 40, (z - w) * 0.0068 + 9, 4) * 150 + bump(x * 0.02, z * 0.022, 3) * 34; };
   const col = new Float32Array(p.count * 3), C = new THREE.Color(), D = new THREE.Color(), n = new THREE.Vector3(), tone = (x, z, h) => { const b = (z * 0.0026 + fbm(x * 0.0011, z * 0.002, 4) * 2.4 + 60) % BANDS.length; C.set(BANDS[Math.floor(b)]).lerp(D.set(BANDS[(Math.floor(b) + 1) % BANDS.length]), b % 1); const e = 34; n.set(H(x - e, z) - H(x + e, z), 2.6 * e, H(x, z - e) - H(x, z + e)).normalize(); C.multiplyScalar(0.34 + Math.max(0, n.dot(sun)) * 0.52 + Math.max(0, Math.min(0.34, (h + 40) / 420))); if (h < 30) C.lerp(D.set(0x5a3630), Math.min(0.7, (30 - h) / 190)); return C; };
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), h = H(x, z); p.setY(i, h); tone(x, z, h); col.set([C.r, C.g, C.b], i * 3); }
+  for (let i = 0; i < p.count; i++) { const wide = (v) => v * (0.3 + 0.7 * Math.abs(2 * v / W)), x = wide(p.getX(i)), z = wide(p.getZ(i)), h = H(x, z); p.setXYZ(i, x, h, z); tone(x, z, h); col.set([C.r, C.g, C.b], i * 3); }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const sea = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true })); sea.position.y = base - 40; g.add(sea);
   // Loose vapour lying on it, so it reads as cloud and never as ground: one instanced draw in the game.
@@ -127,7 +127,7 @@ export function gasGiant(s, { storm = 0.6, rigs = true, bolts = true } = {}) {
     const at = [[-520, 90, -1050], [760, 60, -1250]];
     for (const [x, y, z] of at) { const R = createRng(x + 900); g.add(flare(new THREE.Vector3(x, base + y, z), 620, 0xbfc8ff, 0.55 * storm)); let a = new THREE.Vector3(x, base + 360, z); sum(11, () => { const b = a.clone().add(new THREE.Vector3(R.range(-34, 34), -34, R.range(-20, 20))); g.add(streak(a, b, 1.5, 0xaab8ff, 1.8)); if (R.chance(0.35)) g.add(streak(b, b.clone().add(new THREE.Vector3(R.range(-60, 60), -40, 0)), 0.7, 0xaab8ff, 1.2)); a = b; }); }
   }
-  if (rigs) for (const [x, z, k, seed] of rigs === true ? [[0, 0, 1, 1]] : rigs) { const f = rig(); f.position.set(x, base + 175, z); f.rotation.y = seed * 1.3; f.scale.setScalar(10 * k); g.add(f); }
+  for (const [i, [x, z, k]] of rigs.entries()) { const f = rig(); f.position.set(x, base + 175, z); f.rotation.y = 1.3 + i * 1.3; f.scale.setScalar(10 * k); g.add(f); }
   return g;
 }
 const within = (o, top) => { for (let q = o; q; q = q.parent) if (q === top) return true; return false; };
@@ -182,10 +182,10 @@ export function forest(s, { spot, near = 1150, step = 15, clearings = [] } = {})
     spots.push([X, T.surfaceAt(X, Z), Z, r.range(14, 24) + f * 14, r.next(), r.range(0, 6)]);
   }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
-  const trees = new THREE.InstancedMesh(fir, radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x0a120a })), spots.length), tones = [0x2b4a35, 0x34563a, 0x40603f, 0x55683c];
+  const trees = new THREE.InstancedMesh(fir, radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x0a120a })), spots.length), tones = [0x3f6a4a, 0x4b7850, 0x5d8558, 0x7a9054];
   spots.forEach(([x, y, z, h, t, a], j) => { const w = h * (0.72 + 0.4 * ((t * 13) % 1)); trees.setMatrixAt(j, m4.compose(new THREE.Vector3(x, y - 1, z), q.setFromAxisAngle(up, a), new THREE.Vector3(w, h * 1.25, w))); trees.setColorAt(j, c.set(tones[Math.floor(t * 4)]).multiplyScalar(0.85 + 0.5 * ((t * 7) % 1))); });
   trees.frustumCulled = false; g.add(trees);
-  s.view.scene.traverse((o) => { if (o.isMesh && o.material.isMeshLambertMaterial && o.material.vertexColors && !within(o, s.extra) && !within(o, s.yours) && !o.material.flatShading) o.material.color.set(0x93b07c); }); // the ground under it
+  s.view.scene.traverse((o) => { if (o.isMesh && o.material.isMeshLambertMaterial && o.material.vertexColors && !within(o, s.extra) && !within(o, s.yours) && !o.material.flatShading) o.material.color.set(0xc4dca4); }); // the ground under it
   g.userData.count = spots.length;
   return g;
 }

@@ -1,5 +1,6 @@
 // The other two that may be fought for extra pay: the diving warship (ocean) and the sky fortress (city, lava). Ten to the unit.
 import * as THREE from 'three';
+import { fbm } from './air.js';
 import { flare } from './fx.js';
 import { machinePaint, made, rail, slits } from './parts.js';
 
@@ -18,10 +19,10 @@ const furnace = (r, h) => (k) => {
 let foamMap = null;
 function foam(w, l, opacity = 0.8, edge = false) {
   if (!foamMap) {
-    const n = 256, c = document.createElement('canvas'); c.width = c.height = n;
-    const x = c.getContext('2d');
-    let r = 12345; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 2600; i++) { const u = R() * 2 - 1, v = R() * 2 - 1, d = Math.hypot(u, v); if (R() < d * 1.15) continue; const q = (1.5 + R() * 5) * (1 - d * 0.5); x.fillStyle = `rgba(255,255,255,${0.08 + R() * 0.3})`; x.beginPath(); x.ellipse((u + 1) * n / 2, (v + 1) * n / 2, q, q * (0.5 + R()), R() * 3, 0, 7); x.fill(); }
+    const n = 384, c = document.createElement('canvas'); c.width = c.height = n;
+    const x = c.getContext('2d'), im = x.createImageData(n, n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const u = (i / n) * 2 - 1, v = (j / n) * 2 - 1, d = Math.max(0, 1 - Math.hypot(u, v)), web = 1 - Math.abs(fbm(u * 9 + 5, v * 26 + 7, 4) * 2 - 1), f = Math.max(0, web - 0.9 + d * 0.34) * 5 * Math.min(1, d * 4); im.data.set([255, 255, 255, 255 * Math.min(1, f)], (j * n + i) * 4); }
+    x.putImageData(im, 0, 0);
     foamMap = new THREE.CanvasTexture(c); foamMap.colorSpace = THREE.SRGBColorSpace;
   }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshBasicMaterial({ map: foamMap, transparent: true, opacity, depthWrite: false, color: edge ? 0xbfd8dc : 0xffffff, polygonOffset: true, polygonOffsetFactor: -4 }));
@@ -117,6 +118,7 @@ export function fortress({ side = 'hegemony', down = [], open = 0, fine = true }
   });
   for (const [x, y, z, r] of [[0, 1.0, -5.0, 0.2], [2.9, 0.95, -1.2, 0.9], [-2.9, 0.95, -1.2, -0.6], [2.9, 0.98, 6.2, 2.2], [-2.9, 0.98, 6.2, -2.0]]) { const t = kit(gunhouse(0.95, x ? 2 : 3, 1.8)); t.position.set(x, y, z); t.rotation.y = r; body.add(t); }
   const heart = kit(furnace(1.1, 1.7)); heart.position.set(0, -7.0, 0.4); heart.visible = open > 0.05; body.add(heart);
+  if (open > 0.05) body.add(flare(new THREE.Vector3(0, -6.2, 0.4), 8, 0xff8a3c, 1));
   sum(4, (i) => { const a = (i / 4) * 6.283 + 0.785, d = kit((k) => k.hull([[0, 1.0, 0.14, 0.1], [1.4, 0.85, 0.16, 0.1, 0, -0.2], [2.4, 0.3, 0.12, 0.1, 0, -0.85]], { section: 'block', paint: (z) => (z > 1.4 ? 'accent' : 'body'), rot: [Math.PI / 2, 0, 0], pivot: [0, 0, 0] })); d.position.set(Math.sin(a) * 1.3, -4.9, 0.4 - Math.cos(a) * 1.3); d.rotation.y = -a; d.rotateX(1.7 * open); body.add(d); });
   if (down.length) { const [x, z] = down.reduce((s, i) => [s[0] + LIFTS[i][0], s[1] + LIFTS[i][1]], [0, 0]); body.rotation.set(0.009 * z, 0, -0.013 * x); }
   g.add(body); g.scale.setScalar(12);

@@ -52,7 +52,25 @@ const MAKE = {
     return all;
   },
 };
+/** What a frame costs, in milliseconds: `n` drawn, then a read back so the GPU has truly done them; the middle of `rounds`. */
+function frameMs(s, a, n = 24, rounds = 7) {
+  const gl = gfx.renderer.getContext(), px = new Uint8Array(4), all = [];
+  for (let r = 0; r <= rounds; r++) { const t = performance.now(); for (let i = 0; i < n; i++) { s.view.frame(0.0001, 1, a); gfx.render(); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (r) all.push((performance.now() - t) / n); }
+  return Number(all.sort((x, y) => x - y)[rounds >> 1].toFixed(2));
+}
+let last = null; // the last shot's surface and aim, to time
 window.stage = {
+  /** Each thing's own frame against the same view without it. */
+  cost(sheets) {
+    const out = {}, S = (sheet, i) => sheets[sheet][i], time = (o) => { this.shot(o); return frameMs(last.s, last.a); }, bare = (o) => ({ ...o, models: [] });
+    for (const [name, o] of [['walker', S('walker-shapes', 2)], ['walker, kneeling, smoke and all', S('walker-fight', 1)], ['diving warship', S('diving-warship', 0)], ['sky fortress', S('sky-fortress', 0)], ['two grazers', S('planet-ships', 0)], ['warden', S('planet-ships', 2)], ['airfield', S('airfield', 1)], ['fallen ring', S('landmarks', 0)]]) out[name] = { without: time(bare(o)), with: time(o), again: time(bare(o)) };
+    for (const [name, i] of [['ocean', 0], ['desert', 2]]) { const o = bare(S('clouds-sea-sand', i)); out[`clouds, ${name}`] = { none: time({ ...o, sky: 'none' }), today: time(o), new: time({ ...o, sky: 'new' }) }; }
+    out.war = { without: time(bare(S('clouds-sea-sand', 3))), with: time(S('clouds-sea-sand', 3)) };
+    out['gas giant'] = { 'the same view of the ocean': time({ ...S('new-worlds', 0), models: [], sky: 'old' }), it: time(S('new-worlds', 0)) };
+    const f = S('new-worlds', 2), wood = { ...f, models: f.models.slice(0, 1) };
+    out.forest = { 'the same ground bare': time({ ...f, models: [], sky: 'forest' }), it: time(wood), trees: last.s.extra.children.map((g) => g.userData.count).find(Boolean) };
+    return out;
+  },
   shot({ biome, seed, sector, at, look, roll, boost, eye, aim, fov, models = [], sky = 'new', quality = 0.9, spot, from = 0, dist = 300, up = 60, lookUp = 70, aside = 0 }) {
     const s = surface({ biome, seed, sector });
     if (spot) { // seen from `dist` off, at the angle `from` round it; `aside` looks past it by so much
@@ -68,6 +86,7 @@ window.stage = {
     const a = flyTo(s, at, P(look), { roll, boost });
     oldClouds(s, sky === 'old');
     if (sky !== 'old' && sky !== 'none') s.extra.add(newSky(s, sky === 'new' ? undefined : sky));
+    last = { s, a };
     drawFrame(s, a, { settle: 90, camera: eye ? { eye: P(eye), aim: P(aim), fov } : null });
     return canvasJpeg(quality);
   },

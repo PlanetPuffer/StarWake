@@ -95,16 +95,16 @@ export function airfield({ side = 'hegemony' } = {}) {
   const paint = machinePaint(side, { fill: 0.24, lamp: 1.5 }), g = new THREE.Group();
   g.add(made((k) => {
     // The strip: a slab on a skirt, its line and edge lamps; the ramp at its end.
-    k.box([4.0, 1.4, 17], [0, -0.45, 1.0], { paint: 'dark', both: false, cut: 0.12 });
+    k.box([4.0, 4.0, 17], [0, -1.75, 1.0], { paint: 'dark', both: false, cut: 0.12 });
     k.box([3.6, 0.06, 16.6], [0, 0.27, 1.0], { paint: 'body', both: false, cut: 0 });
     k.hull([[-12.2, 1.5, 0.12, 0.2, 0, 1.75], [-10.4, 1.6, 0.12, 0.3, 0, 0.95], [-8.8, 1.7, 0.12, 0.4, 0, 0.42], [-7.2, 1.8, 0.1, 0.4, 0, 0.22]], { section: 'block', paint: (z, s) => (s < 1.2 ? 'body' : 'dark') });
-    for (const z of [-11.6, -10.2, -8.8]) for (const x of [1.1]) k.rod([x, z < -11 ? 1.4 : z < -10 ? 0.7 : 0.2, z], [x, -1.6, z + 0.4], 0.14, { seg: 8, paint: 'metal', both: true });
+    for (const z of [-11.6, -10.2, -8.8]) for (const x of [1.1]) k.rod([x, z < -11 ? 1.4 : z < -10 ? 0.7 : 0.2, z], [x, -3.4, z + 0.4], 0.14, { seg: 8, paint: 'metal', both: true });
     for (let i = 0; i < 9; i++) k.box([0.14, 0.03, 1.0], [0, 0.31, -5.5 + i * 1.75], { paint: 'patch', cut: 0, both: false });
     for (const x of [0.62]) k.box([0.08, 0.06, 14], [x, 0.32, 0.6], { paint: 'metal', cut: 0 });
     for (let i = 0; i < 13; i++) k.box([0.12, 0.12, 0.12], [1.72, 0.36, -7 + i * 1.32], { paint: 'lamp', cut: 0 });
     for (const z of [8.2, 8.5, 8.8]) k.box([3.0, 0.03, 0.12], [0, 0.31, z], { paint: 'accent', cut: 0, both: false });
     // The apron and the shed: a long vaulted roof, three mouths to the strip, lit within.
-    k.box([6.4, 1.2, 11.5], [-5.0, -0.42, 2.4], { paint: 'dark', both: false, cut: 0.1 });
+    k.box([6.4, 3.8, 11.5], [-5.0, -1.72, 2.4], { paint: 'dark', both: false, cut: 0.1 });
     k.box([6.2, 0.05, 11.2], [-5.0, 0.2, 2.4], { paint: 'body', both: false, cut: 0 });
   }, paint));
   // The sheds, laid beside the strip with their mouths to it.
@@ -124,10 +124,10 @@ export function airfield({ side = 'hegemony' } = {}) {
   // The tower, and the tanks behind it.
   g.add(made((k) => {
     const [x, z] = [-4.6, 9.6];
-    k.drum([x, 0], [[-1.2, 0.95, 0.95, 'dark'], [0.4, 0.95, 0.95, 'body'], [0.4, 0.62, 0.62, 'body'], [3.6, 0.5, 0.5, 'dark'], [3.9, 1.05, 1.05, 'dark'], [4.15, 1.12, 1.12, 'lamp'], [4.5, 1.2, 1.2, 'dark'], [4.62, 1.25, 1.25, 'accent'], [4.85, 0.9, 0.9, 'dark'], [4.85, 0.01, 0.01, 'dark']], { both: false, seg: 10, stand: [0, z] });
+    k.drum([x, 0], [[-3.4, 0.95, 0.95, 'dark'], [0.4, 0.95, 0.95, 'body'], [0.4, 0.62, 0.62, 'body'], [3.6, 0.5, 0.5, 'dark'], [3.9, 1.05, 1.05, 'dark'], [4.15, 1.12, 1.12, 'lamp'], [4.5, 1.2, 1.2, 'dark'], [4.62, 1.25, 1.25, 'accent'], [4.85, 0.9, 0.9, 'dark'], [4.85, 0.01, 0.01, 'dark']], { both: false, seg: 10, stand: [0, z] });
     k.rod([x, 4.8, z], [x, 6.6, z], 0.05, { seg: 6, paint: 'metal' }); k.box([0.14, 0.14, 0.14], [x, 6.65, z], { paint: 'lamp', cut: 0, both: false });
     k.box([1.5, 0.7, 0.08], [x, 5.5, z], { paint: 'metal', both: false, rot: [0.3, 0.6, 0] });
-    for (const [tx, tz] of [[-7.4, 9.4], [-7.4, 11.4]]) { k.drum([tx, 0], [[-1.2, 0.85, 0.85, 'dark'], [0.1, 0.85, 0.85, 'body'], [1.3, 0.85, 0.85, 'accent'], [1.5, 0.85, 0.85, 'body'], [1.75, 0.6, 0.6, 'dark'], [1.75, 0.01, 0.01, 'dark']], { both: false, seg: 18, stand: [0, tz] }); }
+    for (const [tx, tz] of [[-7.4, 9.4], [-7.4, 11.4]]) { k.drum([tx, 0], [[-3.4, 0.85, 0.85, 'dark'], [0.1, 0.85, 0.85, 'body'], [1.3, 0.85, 0.85, 'accent'], [1.5, 0.85, 0.85, 'body'], [1.75, 0.6, 0.6, 'dark'], [1.75, 0.01, 0.01, 'dark']], { both: false, seg: 18, stand: [0, tz] }); }
     k.rod([-7.4, 1.0, 9.6], [-7.4, 1.0, 11.2], 0.1, { seg: 8, paint: 'metal' });
   }, paint));
   for (const [x, z, yaw] of [[-2.6, -1.0, 0.3], [-2.6, 2.6, 0.25], [0, 6.2, 0], [0, -4.2, 0]]) { const f = flyer('fighter', { side, flame: z === -4.2 ? 4 : 0.02 }); f.scale.setScalar(0.4); f.position.set(x, 0.52, z); f.rotation.y = yaw; g.add(f); }
