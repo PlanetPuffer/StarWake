@@ -201,7 +201,7 @@ export function createWreckage(group, effects, sun) {
         }
         c.mesh.position.copy(c.hulk.pos);
         c.mesh.quaternion.premultiply(_turn.setFromAxisAngle(c.axis, c.spin * dt));
-        c.mesh.scale.setScalar(c.hulk.radius / c.hulk.base);
+        c.mesh.scale.setScalar(((c.hulk.grown ?? 1) * c.hulk.radius) / c.hulk.base);
         if (effects.room()) {
           c.carry += SMOULDER * dt;
           for (; c.carry >= 1; c.carry--) puff(c, c.hulk.pos, Math.min(10, c.hulk.base * 0.4));

@@ -10,19 +10,22 @@ import { FLARE_RACKS } from '../sim/capitalflares.js';
 /** Glass lit from inside, by design: the ward and the gantries' lamps. */
 const WARM = Object.freeze({ meridian: 0xa8946a, bastion: 0xa07c48 });
 
+/** The lamps along its landing decks and their walls: lit, with no glare. */
+const DECK_LAMP = Object.freeze({ meridian: 0x3f7fae, bastion: 0x8a6430 });
+
 const box = (color, at, half) => ({ color, at, half });
 /** `make(1)` and `make(-1)`: a piece to starboard and its like to port. */
 const pair = (make) => [make(1), make(-1)].flat();
 
 /** At a bay's mouth `(x, y, z)`, `s` its side: a deck under it, out from the hull, edged with light. */
-const landingDeck = (s, x, y, z) => ({
+const landingDeck = (design) => (s, x, y, z) => ({
   hull: [box('trim', [s * (x + 22), y - 25, z], [22, 2.5, 22]), box('panel', [s * (x + 10), y - 33, z], [10, 6, 3])],
-  lit: [...[-1, 1].map((end) => box('stripe', [s * (x + 22), y - 22, z + end * 19], [20, 0.6, 1])), box('stripe', [s * (x + 44.2), y - 25, z], [0.5, 1.5, 20])],
+  lit: [...[-1, 1].map((end) => box(DECK_LAMP[design], [s * (x + 22), y - 22.2, z + end * 19], [20, 0.4, 0.6])), box(DECK_LAMP[design], [s * (x + 44.2), y - 25, z], [0.5, 0.8, 20])],
 });
 /** …and a wall across that deck's after end, its crane's arm out over the mouth. */
-const craneWall = (s, x, y, z) => ({
+const craneWall = (design) => (s, x, y, z) => ({
   hull: [box('hull', [s * (x + 21), y - 2, z + 25], [20, 24, 3]), box('trim', [s * (x + 24), y + 25, z + 3], [4, 3, 25]), box('stripe', [s * (x + 24), y + 25, z - 23], [5, 4, 2])],
-  lit: [box('stripe', [s * (x + 21), y + 12, z + 21.8], [16, 1.2, 0.4])],
+  lit: [box(DECK_LAMP[design], [s * (x + 21), y + 12, z + 21.8], [16, 0.8, 0.4])],
 });
 /** The launch rails run this far out of a mouth, a small lamp at each of these along them (they run in turn as you launch: see capitalcrew.js). */
 export const RAIL_OUT = 80;
@@ -83,7 +86,7 @@ const gantry = (design, z, x, foot, top) => ({
 /** Each design's pieces, by part and level: lists of `{ hull, lit }`. */
 const LOOKS = Object.freeze({
   meridian: {
-    bays: [landingDeck, craneWall, rails('meridian')].map((make) => atBays(make, 80, 0, [-179, -91, 91, 179])),
+    bays: [landingDeck, craneWall, rails].map((make) => atBays(make('meridian'), 80, 0, [-179, -91, 91, 179])),
     defences: [[], [], racks('meridian')],
     engines: [[...atBays(bayPlate, 80, 0, [-179, -91, 91, 179]), ...engineArmour(0, 403, [110, 70, 21])], launchers('meridian')],
     decks: [
@@ -92,7 +95,7 @@ const LOOKS = Object.freeze({
     ],
   },
   bastion: {
-    bays: [landingDeck, craneWall, rails('bastion')].map((make) => atBays(make, 194, -24, [-205, -135, 135, 205])),
+    bays: [landingDeck, craneWall, rails].map((make) => atBays(make('bastion'), 194, -24, [-205, -135, 135, 205])),
     defences: [[], [], racks('bastion')],
     engines: [[...atBays(bayPlate, 194, -24, [-205, -135, 135, 205]), ...engineArmour(-20, 378, [115, 45, 44])], launchers('bastion')],
     decks: [

@@ -190,17 +190,21 @@ const GUARDS_OUT = `(() => {
   ];
   return cap.guards.length + ' out';
 })()`;
-/** Page code: a big ship of the enemy's broken up beside your capital, for a wreck: `sw.__wreck`, the largest of its pieces that drift. */
-const A_WRECK = `(() => {
+/** Page code: an enemy ship destroyed off your capital's lit flank, and its tug, flown until it has a piece of it on its way into a bay. */
+const TUG_HOME = `(() => {
   const sw = starwake, sim = sw.sim; ${LIT_FLANK}
-  const before = new Set(sim.wreckHulks), e = sim.spawnEnemy('reaver', local([260, 40, -40]), undefined, 5, { side: sim.ship.side === 'compact' ? 'hegemony' : 'compact' });
+  const e = sim.spawnEnemy('reaver', local([420, 40, 60]), undefined, 5, { side: sim.ship.side === 'compact' ? 'hegemony' : 'compact' });
   e.arrival = 0;
   sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new V(), damage: 1e6, owner: 'player', life: 1, radius: 3 });
-  for (let i = 0; i < 240; i++) sw.advance(1 / 60);
-  sw.__wreck = sim.wreckHulks.filter((h) => !before.has(h)).sort((a, b) => b.base - a.base)[0];
-  if (!sw.__wreck) return 'FAIL: no wreck';
-  sw.__wreck.life = 1e6;
-  return 'a wreck of ' + sw.__wreck.base.toFixed(1);
+  for (let i = 0; i < 60 * 60; i++) {
+    sim.player.flight.position.copy(local([700, 300, 0]));
+    sw.advance(1 / 60);
+    const tug = cap.crew.find((c) => c.kind === 'tug');
+    if (tug?.phase !== 'back' || tug.flight.position.distanceTo(cap.flight.position) > 480) continue;
+    sw.__tug = tug.flight.position.clone().sub(cap.flight.position).applyQuaternion(cap.flight.quaternion.clone().invert()).toArray();
+    return 'home with a piece of ' + tug.wreck.radius.toFixed(1);
+  }
+  return 'FAIL: the tug never came home';
 })()`;
 /** Page code: your own ship not drawn, for a look at something smaller than it. */
 const NO_SHIP = `(() => {
@@ -209,18 +213,13 @@ const NO_SHIP = `(() => {
   mesh.traverse((o) => o.layers.set(31));
   return 'hidden';
 })()`;
-/** Your capital's tug bringing that wreck to a bay, and its flares meeting the enemy's missiles, stood on its lit flank (render/capitalguards.js draws both). */
+/** Your capital's flares meeting the enemy's missiles, stood on its lit flank (render/capitalguards.js draws them). */
 const CREW_OUT = `(() => {
   const sw = starwake, sim = sw.sim; ${LIT_FLANK}
-  const craft = (kind, pos, to) => { const p = local(pos); return { kind, alive: true, flight: { position: p, quaternion: new Q().setFromRotationMatrix(new M().lookAt(p, local(to), new V(0, 1, 0))) } }; };
-  const y = cap.plan.design === 'meridian' ? 0 : -24, bay = cap.plan.bays.find((b) => b.open[0] === flank && b.center[2] > 60).center, x = Math.abs(bay[0]) + 105;
-  const tug = craft('tug', [x, y + 6, bay[2] - 14], [Math.abs(bay[0]), y, bay[2]]);
-  const held = sw.__wreck, ahead = new V(0, 0, -8.5 - held.base * 0.6).applyQuaternion(tug.flight.quaternion).add(tug.flight.position);
-  held.pos.copy(ahead);
-  held.vel.set(0, 0, 0);
+  const craft = (kind, pos, to) => { const p = local(pos); return { kind, alive: true, flight: { position: p, quaternion: new Q().setFromRotationMatrix(new M().lookAt(p, local(to), new V(0, 1, 0))), velocity: new V() } }; };
   const fan = [[210, 60, -300], [228, 78, -262], [240, 44, -230], [222, 26, -330], [250, 66, -350], [262, 90, -300], [270, 36, -280], [205, 88, -240]].map((p) => craft('flare', p, [0, 0, 0]));
   cap.guards = [craft('decoy', [330, 30, -180], [600, 60, -100])];
-  cap.crew = [tug, ...fan];
+  cap.crew = fan;
   return 'out';
 })()`;
 /** Page code: the enemy's missiles on their way at your capital's lit flank, two already set off by its flares (see CREW_OUT). */
@@ -4816,9 +4815,10 @@ export const SCENARIOS = {
       const battle = JSON.stringify({ territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival }, sectorSeed: SKIES.red });
       return [
         ...launchRun(side, n), ...invincible, { call: `(starwake.run.home.levels = { bays: 3, defences: 3, engines: 3, decks: 3 }, 'ok')` }, ...OWN_CAPITAL(side), { settle: 2 }, { wait: 3000 },
+        { call: LAND }, { wait: 400 }, { call: `(() => { document.querySelector('#landing-bay [data-act="launch"]').click(); starwake.advance(0.25); return 'away'; })()` }, { shot: 'launching' }, { settle: 2 },
         { call: LOOK_FROM([X + 190, Y + 60, Z - 90], [X + 30, Y - 10, Z]) }, { shot: 'rails' },
         { call: LOOK_FROM([X + 12, Y, B], [X + 400, Y, B]) }, { shot: 'rails-leaving' },
-        { call: A_WRECK }, { call: CREW_OUT }, { call: NO_SHIP }, { call: LOOK_FROM([X + 78, Y + 16, (X === 80 ? 91 : 135) - 34], [X + 72, Y + 5, (X === 80 ? 91 : 135) - 10]) }, { shot: 'tug' },
+        { call: TUG_HOME }, { call: NO_SHIP }, { call: `(() => { const [x, y, z] = starwake.__tug, off = Math.abs(x); return ${LOOK_FROM(['X0'], ['X1'])}; })()`.replace('["X0"]', '[off + 16, y + 9, z - 26]').replace('["X1"]', '[off - 13, y, z]') }, { shot: 'tug' }, { call: CREW_OUT },
         { call: LOOK_FROM([350, 85, -420], [220, 50, -280]) }, { call: MISSILES_IN }, { shot: 'flares' },
         { call: GUARDS_OUT }, { call: LOOK_FROM([620, 200, -520], [80, 20, 0]) }, { shot: 'all' },
         { call: JUMP(n, battle, 'true') }, PASS(40, '!sim.opening'), PASS(90, `sim.enemies.some((e) => e.alive && e.bomber && e.side !== sim.ship.side)`),

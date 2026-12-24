@@ -8,8 +8,8 @@ import { RAIL_LAMPS, RAIL_OUT } from './capitallook.js';
 
 const TRAIL = new THREE.Color(0xffe0b0);
 const WELD_EVERY = 0.35;   // a drone's welding throws sparks about this often (s)
-const RUN = 0.55;          // the lamps' light runs the length of the rails in this long (s)…
-const AFTER = 0.35;        // …each fading over this
+const RUN = 0.3;           // the lamps' light runs the length of the rails in this long (s), ahead of your ship…
+const AFTER = 0.45;        // …each fading over this
 const LAMP = { compact: new THREE.Color(0x7cc4ff), hegemony: new THREE.Color(0xffb45a) };
 
 const _p = new THREE.Vector3(), _m = new THREE.Matrix4(), _c = new THREE.Color(), ONE = new THREE.Vector3(1, 1, 1);

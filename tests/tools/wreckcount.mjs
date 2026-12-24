@@ -13,8 +13,7 @@
 // one it is after lasting until it has it (`kept`); and with fighters' wrecks as near waiting for it too, the newest
 // WAIT_MOST at once for WAIT each, the big ones first (`all`).
 import { ENVIRONMENTS } from '../../src/gen/scene.js';
-import { HULK_LIFE } from '../../src/sim/wreck.js';
-import { wreckClass } from '../../src/sim/wreck.js';
+import { HULK_LIFE, wreckClass } from '../../src/sim/wreck.js';
 import { flyBattle } from '../battlepilots.js';
 import { HANDS, PILOTS, squadronSim } from '../handskit.js';
 import { DT } from '../simkit.js';

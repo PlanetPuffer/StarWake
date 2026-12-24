@@ -148,7 +148,7 @@ test('drones reach every gun and bay from any other, over the hull and never thr
 
 test('a part a paid crew starts on is theirs: the drones go on to the next', () => {
   const { ours } = quiet('hegemony', {}), bare = { enemies: [], capitals: [ours], projectiles: { forEachActive() {} } }, mended = [];
-  const drones = createDrones(ours, { sim: bare, emit: (e) => mended.push(e.id), newId: () => 1 }), run = (s) => { for (let t = 0; t < s; t += DT) drones.step(DT); };
+  const drones = createDrones(ours, { sim: bare, emit: (e) => { if (e.type === 'dronesMended') mended.push(e.id); }, newId: () => 1 }), run = (s) => { for (let t = 0; t < s; t += DT) drones.step(DT); };
   const [first, second] = ours.parts.filter((p) => p.role === 'pdturret');
   first.alive = second.alive = false;
   run(COOLED + 1);
