@@ -167,6 +167,9 @@ when the way of working changes (edit it in a PR like any other file).
   `node docs/mockups/sound/build.mjs`.
 - `node tests/tools/soundrecord.mjs [--scenes dogfight,battle] [--seconds 25] [--html before=x.html,after=y.html]`: the built
   game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to (see that file).
+- `node tests/tools/soundlibrary.mjs <folder>`: every sound of the game as its own file to listen to, in folders, under
+  plain names, with `List of sounds.md` (see that file); a new sound needs its name in `tests/tools/soundcatalogue.js`
+  (`tests/soundlibrary.test.js` holds that).
 - `node tests/tools/siteclear.mjs [<src folder>] [biome,...]`: planet surfaces' sites, how far a tour of their targets is, the
   guards round them and the seconds on the trigger to clear them, by biome (see that file); pass another checkout's
   `src` to compare.
