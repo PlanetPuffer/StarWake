@@ -2535,16 +2535,16 @@ const HIVE_AROUND = (tag) => [
   ...HIVE_VIEW(`${tag}-starboard-far`, [900, 180, -120], [0, 0, 0]),
   ...HIVE_VIEW(`${tag}-port-far`, [-900, 180, -120], [0, 0, 0]),
   ...HIVE_VIEW(`${tag}-near-flank`, [330, 60, -150], [140, -10, 0]),
-  ...HIVE_VIEW(`${tag}-bow`, [150, 40, -700], [0, -20, -380]),
+  ...HIVE_VIEW(`${tag}-bow`, [150, 40, -700], [0, -20, -300]),
   ...HIVE_VIEW(`${tag}-below`, [220, -600, 120], [0, -40, 0]),
   ...HIVE_VIEW(`${tag}-stern`, [200, 140, 760], [0, -10, 380]),
   ...HIVE_VIEW(`${tag}-top-near`, [120, 300, -80], [0, 70, 120]),
   // Its parts, known by their shapes: the sacs from 300 off, then each kind closer.
-  ...HIVE_VIEW(`${tag}-sacs-300`, [470, -10, -100], [167, -30, -40]),
-  ...HIVE_VIEW(`${tag}-sac`, [245, -5, -120], [170, -30, -70]),
-  ...HIVE_VIEW(`${tag}-gland`, [180, 130, -55], [88, 48, 0]),
-  ...HIVE_VIEW(`${tag}-knot`, [45, 170, -300], [0, 90, -230]),
-  ...HIVE_VIEW(`${tag}-spitter`, [130, 110, -380], [52, 50, -300]),
+  ...HIVE_VIEW(`${tag}-sacs-300`, [470, -50, -100], [170, -66, -40]),
+  ...HIVE_VIEW(`${tag}-sac`, [250, -45, -120], [170, -66, -70]),
+  ...HIVE_VIEW(`${tag}-gland`, [200, 165, -60], [96, 85, 0]),
+  ...HIVE_VIEW(`${tag}-knot`, [50, 240, -300], [0, 160, -230]),
+  ...HIVE_VIEW(`${tag}-spitter`, [110, 225, -380], [33, 165, -300]),
 ];
 
 const HIVE_SHOTS = [
@@ -2563,8 +2563,8 @@ const HIVE_SHOTS = [
   ...HIVE_VIEW('dead-fore', [800, 160, -200], [0, 0, 0]),
   HIVE_BREAK(`(p.role === 'emitter' && p.mount.shields === 2) || (p.role === 'firenode' && p.mount.section === 2)`, 0.3, false),
   HIVE_BREAK(`p.role === 'bay' && p.mount.section === 2`, 1.5),
-  ...HIVE_VIEW('finisher-maw', [90, 30, -700], [0, -30, -420]),
-  ...HIVE_VIEW('finisher-throat', [0, -20, -520], [0, -30, -366]),
+  ...HIVE_VIEW('finisher-maw', [90, 30, -600], [0, -30, -320]),
+  ...HIVE_VIEW('finisher-throat', [0, -20, -420], [0, -30, -266]),
   ...HIVE_VIEW('finisher-far', [900, 180, -500], [0, -20, -200]),
   QUALITY('low'),
   ...HIVE_VIEW('low-crippled', [800, 160, -200], [0, 0, 0]),
@@ -2583,7 +2583,7 @@ const HIVE_SHOTS = [
     const sim = starwake.sim;
     sim.skipWave(); starwake.advance(2);
     const cap = sim.capitals[0], to = sim.finisher.parts[0].flight.position, V = to.constructor;
-    const from = new V(0, -30, -460).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
+    const from = new V(0, -30, -360).applyQuaternion(cap.flight.quaternion).add(cap.flight.position);
     sim.player.flight.position.copy(from);
     sim.projectiles.spawn({ pos: from.clone(), vel: to.clone().sub(from).setLength(400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
     starwake.advance(0.6);
@@ -3062,7 +3062,7 @@ const ARK_HOME_SHOTS = [['dark', seedFor('belt', 4248)], ['bright', seedFor('bel
   HOME_ARK(seed), { call: `(() => { starwake.sim.invincible = true; starwake.advance(1.5); return starwake.sim.enemies.filter((e) => e.keeps).length + ' skimmers'; })()` },
   { shot: `${sky}-${quality}-1-arrival` }, // as the sector opens, at the distance it lies
   AT_ARK([620, 200, -520], [0, -20, -60]), { shot: `${sky}-${quality}-2-flank` },
-  AT_ARK([60, 0, -640], [0, -30, -395], { speed: 30, frames: 4, bare: false }), { shot: `${sky}-${quality}-3-approach` },
+  AT_ARK([60, 0, -540], [0, -30, -295], { speed: 30, frames: 4, bare: false }), { shot: `${sky}-${quality}-3-approach` },
   AT_ARK([250, 60, -260], [100, 40, -160], { frames: 40 }), { shot: `${sky}-${quality}-4-near` },
   INTO_MAW, { wait: 500 }, { shot: `${sky}-${quality}-5-aboard` },
   { call: `(() => { document.querySelector('#landing-bay .dock-launch').click(); for (let k = 0; k < 75; k++) starwake.advance(1 / 60); return starwake.sim.player.landing?.phase ?? 'out'; })()` },

@@ -412,8 +412,8 @@ so no frame-rate reading means anything. The items below stay unticked for the o
 - [ ] A capital falling (a battle, wear its bar down; a raid's finisher): the power going section by section, the
       pods streaming off both flanks and flying on after the split. Are pods ever taken for missiles or enemy fire? Fly
       through them: they slide aside. The same at Low.
-- [ ] The Hive-ark in motion (`npm run shot` shows stills only): raid it and watch 200 off. Do its flesh, sacs,
-  bladders and tendrils breathe slowly without swimming or flickering, and do the veins stay on the skin?
+- [ ] The Hive-ark in motion (`npm run shot` shows stills only): raid it and watch 200 off. Do its seams of
+  light swell slowly, without swimming or flickering on the plates?
 - [ ] The Hive-ark (a raid card from sector 8 flying for the Compact or Hegemony; `npm run shot -- hive-ark`): does it
       look alive and readable, the membrane thin enough; do the sacs' roots read and is 8 s fair; do they grow back
       noticeably; the maw's breath (is it dodgeable); its sounds (all reused); how long the raid takes a person.
@@ -1309,7 +1309,7 @@ its states.
 
 - [ ] The route's home card: does it read as your space and your capital?
 - [ ] The ark beside you: alive, stately, its spitters turning to what they shoot, its skimmers about it.
-- [ ] Fly into the maw: the HUD's `MAW` line, the glide, the view out past its teeth, the launch.
+- [ ] Fly into the maw: the HUD's `MAW` line, the glide, the view out past its claws, the launch.
 - [ ] The maw panel: repair, rearm, change ship, call your brood home, hurry the mending.
 - [ ] A hurt brood creature breaks off to the maw and comes out again.
 - [ ] In a thick nebula from far off: is the ark still found?
@@ -1400,6 +1400,15 @@ The owner has heard the recordings of a dogfight and a fleet battle ("good to go
 - [ ] The two volumes on the pause screen (`Esc`): found at once? Does moving one tell you enough about how loud it now is?
 - [ ] Any one sound too loud or lost beside the others: its number is in `src/audio/sheet.js`.
 - [ ] Safari and Firefox: is there sound, does it stop on a hidden tab, and come back?
+
+## The Hive-ark's three prows (ark-look-build)
+
+`npm run shot -- hive-ark ark-home raid-finisher` steps through it. Seen as stills; the motion was not felt.
+
+- [ ] Coming in to land in its maw: do the iris blades open in good time, and close again without drawing the eye?
+- [ ] Its finisher: is the heart plain to see and hit once the blades are back?
+- [ ] Flying between its prows and under its stays: does anything catch you that you cannot see?
+- [ ] Its break-up: do three ships and the growth read as such, at their speeds?
 
 ## The Snare (jump-trap)
 

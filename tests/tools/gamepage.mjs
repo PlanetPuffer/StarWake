@@ -301,7 +301,7 @@ export const SCENES = {
     ${BY_CAPITAL('(c) => !c.battle', 240)}`,
   hivemaw: `${RAIDED('hiveark', 'bloom')} sw.sim.skipWave(); sw.advance(3); // its finisher: out ahead of the maw
     { const cap = sw.sim.finisher.cap, at = (x, y, z) => cap.flight.position.clone().add(cap.flight.position.clone().set(x, y, z).applyQuaternion(cap.flight.quaternion));
-      ${FACE('at(90, 30, -640)', 'at(0, -30, -400)')} }`,
+      ${FACE('at(90, 30, -540)', 'at(0, -30, -300)')} }`,
   ringrun: `${RAIDED('meridian', 'compact')} sw.sim.skipWave(); sw.advance(2); // a raid's finisher: on the lane, its arcs and couplings ahead
     { const cap = sw.sim.finisher.cap, at = (x, y, z) => cap.flight.position.clone().add(cap.flight.position.clone().set(x, y, z).applyQuaternion(cap.flight.quaternion));
       ${FACE('at(-19, 111, -440)', 'at(20, 130, -270)')} }`,

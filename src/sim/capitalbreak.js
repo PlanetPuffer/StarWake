@@ -2,7 +2,7 @@
 // the wreck system. Over BREAKUP_TIME a chain of blasts runs from its core out toward both ends, or down
 // its length after its finisher (chaseBlasts); then its hull splits
 // into the wreck system's cut for a capital (WRECK_CHUNKS.capital cells along its length, see wreck.js cutSeeds), each
-// solid of its plan going to the cell whose seed is nearest its centre. Each section keeps its solids, so it is solid
+// solid of its plan going to the cell whose seed is nearest its centre; the Hive-ark into the hulls it was bound of. Each section keeps its solids, so it is solid
 // as it is drawn: ships are pushed out of it, shots stop on it and NPCs steer round it, as a capital's hull. Sections
 // drift apart and tumble slowly, and are gone after a capital hulk's life (HULK_LIFE.capital), no longer solid over
 // its last HULK_FADE while the view shrinks them away. Every draw is from the stream it is handed, so it is the same
@@ -63,8 +63,8 @@ export function chaseBlasts(cap, rng, from, to) {
 /**
  * A section of `cap` cut from it: the solids `cell` (specs, in the ship's frame) about their own middle where they are
  * on it now, with id `id`, moving at `velocity` and tumbling by `spin` (`{ axis, rate }`), or, unless `velocity` is
- * given, flying off from the ship's middle. It is `{ id, design, colors, solids, hull, radius, flight, spin, life,
- * solid, arrival }`.
+ * given, flying off from the ship's middle. It is `{ id, design, colors, solids, mid (where its middle sat on the
+ * ship), hull, radius, flight, spin, life, solid, arrival }`.
  */
 export function cutSection(cap, cell, id, velocity, spin) {
   const f = cap.flight;
@@ -77,24 +77,32 @@ export function cutSection(cap, cell, id, velocity, spin) {
     velocity = f.velocity.clone().multiplyScalar(HULK_MOMENTUM).addScaledVector(away.lengthSq() > 1e-9 ? away.normalize() : away, SECTION_KICK);
   }
   return {
-    id, design: cap.design, colors: cap.colors, solids: specs, hull, radius: hull.reach,
+    id, design: cap.design, colors: cap.colors, solids: specs, mid: mid.toArray(), hull, radius: hull.reach,
     flight: { position, quaternion: f.quaternion.clone(), velocity },
     spin, life: HULK_LIFE.capital, solid: true, arrival: 0,
   };
 }
 
-/**
- * `cap`'s hull (what is left of it) split into sections, from `rng` (see the header), each with id from `newId()` (see
- * cutSection), flying off from the ship's middle.
- */
-export function splitCapital(cap, rng, newId) {
-  const solids = cap.solids ?? cap.plan.solids;
+/** `solids` in the wreck system's cut for a capital (see the header), from `rng`. */
+function slices(cap, solids, rng) {
   const seeds = cutSeeds(cap.hull.min, cap.hull.max, rng, WRECK_CHUNKS.capital);
   const cells = seeds.map(() => []);
   for (const s of solids) cells[nearestSeed(seeds, _p.fromArray(s.center))].push(s);
-  return cells.filter((c) => c.length).map((cell) => {
+  return cells.filter((c) => c.length);
+}
+
+/**
+ * `cap`'s hull (what is left of it) split into sections, from `rng` (see the header), each with id from `newId()` (see
+ * cutSection), flying off from the ship's middle. A ship whose solids name the hulls it is made of (the Hive-ark) comes
+ * apart into those hulls instead; its `core`, what grew between them, is left drifting where it was.
+ */
+export function splitCapital(cap, rng, newId) {
+  const solids = cap.solids ?? cap.plan.solids;
+  const cells = solids[0].piece ? [...new Set(solids.map((s) => s.piece))].map((piece) => solids.filter((s) => s.piece === piece)) : slices(cap, solids, rng);
+  return cells.map((cell) => {
     const id = newId();
-    return cutSection(cap, cell, id, null, { axis: randomUnit(rng, new Vector3()), rate: rng.range(SECTION_SPIN[0], SECTION_SPIN[1]) });
+    const drift = cell[0].piece === 'core' ? cap.flight.velocity.clone().multiplyScalar(HULK_MOMENTUM) : null;
+    return cutSection(cap, cell, id, drift, { axis: randomUnit(rng, new Vector3()), rate: rng.range(SECTION_SPIN[0], SECTION_SPIN[1]) });
   });
 }
 
