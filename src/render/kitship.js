@@ -55,20 +55,19 @@ function panelMap() {
 const VERTEX = `
 attribute float slot; attribute vec3 edge; attribute float lit;${MOVES}
 uniform vec3 uPaint[${SLOTS.length}]; uniform vec4 uFinish[${SLOTS.length}];
-uniform vec4 uBand; // a marking's two bands round the hull: the middle and half width of each along it, none where the width is 0
-varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt;
+varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress; // a painted plate of the hull, which a marking's band covers
 void main() {
   int k = int(slot + 0.5);
   vPaint = uPaint[k]; vFinish = uFinish[k]; vEdge = edge; vLit = lit; vAt = position;
-  // Painted on a face whose middle lies in a band: its corners all say so, so a band has a clean edge.
-  if (k <= ${SLOTS.indexOf('patch')} && part < -0.5 && (abs(position.z - uBand.x) < uBand.y || abs(position.z - uBand.z) < uBand.w)) vPaint = uPaint[${SLOTS.indexOf('mark')}];
+  vDress = k <= ${SLOTS.indexOf('patch')} && part < -0.5 ? 1.0 : 0.0;
   vFire = k == ${SLOTS.indexOf('fire')} ? 1.0 : k == ${SLOTS.indexOf('lamp')} ? 2.0 : k == ${SLOTS.indexOf('vein')} ? 3.0 : k == ${SLOTS.indexOf('glass')} ? -1.0 : k == ${SLOTS.indexOf('heat')} ? -2.0 : 0.0;
   vec3 movedAt = position, movedNormal = normal;
   if (part > -0.5) carry(movedAt, movedNormal);
   if (round > 0.5) { float r = round - 1.0, s = floor(r / 16.0); if (r - 16.0 * s > uStock[int(s)] - 0.5) movedAt = vec3(0.0); }`;
 const FRAGMENT = `
 uniform float uFill, uFire, uLamp, uWear, uHurt, uHeat; uniform vec3 uRim, uWound[${WOUNDS}];
-varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt;
+varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress;
+uniform vec3 uMark; uniform vec4 uBand; // a marking's two bands round the hull: the middle and half width of each along it, none where the width is 0
 float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
@@ -85,9 +84,10 @@ function patch(shader) {
       vec3 panel = texture2D(map, vMapUv).rgb;
       float worn = min(vEdge.x, min(vEdge.y, vEdge.z)), rub = noise3(vAt * 5.0) * 0.6 + noise3(vAt * 17.0) * 0.4;
       worn = uWear * vFinish.w * (1.0 - smoothstep(0.003, 0.006 + 0.045 * smoothstep(0.5, 0.78, rub), worn));
-      vec3 paint = vPaint * mix(vec3(1.0), panel, vFinish.z);
-      float pale = dot(vPaint, vec3(0.3, 0.6, 0.1));
-      paint = mix(paint, mix(vPaint * 1.5 + 0.06, vPaint * 0.5 + 0.02, smoothstep(0.35, 0.6, pale)), worn * 0.75);
+      vec3 base = vDress > 0.5 && (abs(vAt.z - uBand.x) < uBand.y || abs(vAt.z - uBand.z) < uBand.w) ? uMark : vPaint;
+      vec3 paint = base * mix(vec3(1.0), panel, vFinish.z);
+      float pale = dot(base, vec3(0.3, 0.6, 0.1));
+      paint = mix(paint, mix(base * 1.5 + 0.06, base * 0.5 + 0.02, smoothstep(0.35, 0.6, pale)), worn * 0.75);
       // Its hurts, in steps: soot spreads from its wounds, then the plates there are gone and the frame shows, embers at the edge.
       float bare = 0.0, ember = 0.0;
       if (uHurt > 0.5 && vFinish.w > 0.5) {
@@ -129,13 +129,26 @@ export function shipMaterial(paints, { rim = null, moves, wounds = Array.from({ 
   m.userData.u = {
     uPaint: { value: SLOTS.map((s) => paints[s]) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...FINISH[s])) },
     ...moves.uniforms,
-    uFill: { value: FILL }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uHeat: { value: 0 }, uBand: { value: new THREE.Vector4() }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
+    uFill: { value: FILL }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uHeat: { value: 0 }, uBand: { value: new THREE.Vector4() }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
   };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'ship-kit';
   return m;
 }
 
+
+/**
+ * The colour of triangle `t` of a hull as its shader paints it, unlit, into `out` (for its wreck: wreckage.js);
+ * false if nothing is drawn of it: a part come off, or a round spent.
+ */
+const paintOf = (geometry, u, moves) => (t, out) => {
+  const { slot, part, round, position } = geometry.attributes, v = t * 3;
+  if (moves.gone(part.getX(v), round.getX(v))) return false;
+  const k = slot.getX(v), band = u.uBand.value, z = (position.getZ(v) + position.getZ(v + 1) + position.getZ(v + 2)) / 3;
+  const dressed = k <= SLOTS.indexOf('patch') && part.getX(v) < 0 && (Math.abs(z - band.x) < band.y || Math.abs(z - band.z) < band.w);
+  out.copy(dressed ? u.uMark.value : u.uPaint.value[k]);
+  return true;
+};
 
 /**
  * A ship drawn into `kit`, put together: two meshes, so two draws, in `object` (one, and `flame` null, with no engine). `palette` its side's paints
@@ -163,6 +176,7 @@ export function assembleKitShip({ geometry, flames, parts }, { palette, radius, 
   const material = shipMaterial(paints, { moves, rim: palette.rim ?? null, wounds });
   const hull = new THREE.Mesh(geometry, material);
   hull.frustumCulled = false; // its moving parts reach past the bounds of the ship at rest
+  hull.userData.paintOf = paintOf(geometry, material.userData.u, moves);
   const object = new THREE.Group().add(hull);
   const fire = flames ? flameMesh(flames, palette.engine ?? palette.glow, radius, flame, moves) : null;
   if (fire) object.add(fire);

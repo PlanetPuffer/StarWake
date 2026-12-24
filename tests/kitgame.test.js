@@ -1,0 +1,184 @@
+// The kit ships as the game draws them (the Wayfarer and the Ironclad): their budgets and sphere, what the plan says
+// is fitted, their rounds, far version, wreck colours, blueprint, motion and where their shots are seen.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { stubCanvas } from './kithull.js';
+import { createRng } from '../src/core/rng.js';
+import { planShip } from '../src/gen/shipplan.js';
+import { playerLook } from '../src/gen/playerlook.js';
+import { PRIMARIES, SECONDARIES } from '../src/gen/shipkit/arsenal.js';
+import { KIT_DESIGNS } from '../src/gen/shipkit/fit.js';
+import { statsFor } from '../src/sim/arsenal.js';
+import { createFlightState, FLIGHT_DEFAULTS } from '../src/sim/flight.js';
+import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { buildShipMesh } from '../src/render/ships.js';
+import { buildSlices, get, kitScale, peek, specOf, want } from '../src/render/kitbuild.js';
+import { flightWant } from '../src/render/playership.js';
+import { blueprintGroup } from '../src/render/preview.js';
+import { cutMesh } from '../src/render/wreckage.js';
+import { wornPalette } from '../src/gen/palettes.js';
+
+stubCanvas();
+const PALETTE = wornPalette(createRng(2), null);
+const item = (id, level = 5) => ({ id, level });
+const loadout = (primary, secondaries = [], extra = {}) => ({
+  primary: item(primary), secondarySlots: secondaries.length, secondaries: secondaries.map((id) => id && item(id)),
+  shield: null, moduleSlots: 0, modules: [], ...extra,
+});
+const plan = (design, kit = null, seed = 3) => planShip(createRng(seed), design, null, kit);
+const spec = (design, primary, secondaries, more = {}) => ({
+  id: design, primary, shield: null, modules: [], turrets: design === 'ironclad' ? 4 : 0, growth: false, bars: 0,
+  secondaries: secondaries.map((id) => id && { id, charges: statsFor(id, 5).charges }), ...more,
+});
+const triangles = (built) => built.geometry.attributes.position.count / 3 + built.flames.index.count / 3;
+// The heaviest of every combination (found by trying them all), near and far.
+const HEAVIEST = {
+  wayfarer: { near: ['acidsprayer', ['swarm', 'mines', 'emp']], far: ['arccaster', ['swarm', 'mines', 'lance']] },
+  ironclad: { near: ['acidsprayer', ['swarm', 'mines', 'sporepod']], far: ['arccaster', ['swarm', 'seeker', 'mines']] },
+};
+
+test('a plan says what a kit ship carries, and only a kit ship’s does', () => {
+  const p = plan('wayfarer', loadout('rail', ['mines', null], { shield: { id: 'bulwark' }, moduleSlots: 2, modules: [{ id: 'drone' }, null] }));
+  assert.deepEqual(p.fitted, { primary: 'rail', secondaries: [item('mines'), null], shield: 'bulwark', modules: ['drone', null], turrets: 2 });
+  assert.deepEqual(plan('wayfarer').fitted, { primary: 'pulse', secondaries: [], shield: null, modules: [], turrets: 2 });
+  assert.equal(plan('interceptor').fitted, undefined);
+  assert.equal(specOf(p).secondaries[0].charges, statsFor('mines', 5).charges);
+});
+
+test('Deep racks’ extra rounds are drawn', () => {
+  const ship = { ...shipStats(startingProgress(1)), secondaries: { charges: 1 } };
+  const { plan: p } = playerLook(ship, loadout('pulse', ['mines']));
+  assert.equal(specOf(p).secondaries[0].charges, statsFor('mines', 5).charges + 1);
+});
+
+test('each kit ship is two draws, inside its triangle budgets with the heaviest weapons there are', () => {
+  for (const design of KIT_DESIGNS) {
+    for (const [name, fine, most] of [['near', true, 17500], ['far', false, 9500]]) {
+      const n = triangles(get(spec(design, ...HEAVIEST[design][name]), fine));
+      assert.ok(n <= most, `${design} ${name}: ${n} triangles, ${most} at most`);
+    }
+    let meshes = 0;
+    buildShipMesh(plan(design, loadout('pulse', ['seeker'])), PALETTE).traverse((o) => { if (o.isMesh) meshes++; });
+    assert.equal(meshes, 2, design);
+  }
+});
+
+test('a kit ship, weapons, shield, modules and growth and all, stays inside its sphere', () => {
+  for (const design of KIT_DESIGNS) for (let seed = 0; seed < 4; seed++) {
+    const extra = { shield: { id: ['standard', 'rapid', 'bulwark', 'nova'][seed] }, moduleSlots: 2, modules: [{ id: 'drone' }, { id: ['overdrive', 'repair', 'cloak', 'flares'][seed] }] };
+    const p = plan(design, loadout(Object.keys(PRIMARIES)[seed * 2], Object.keys(SECONDARIES).slice(seed * 2, seed * 2 + 3), extra), seed);
+    const built = get({ ...specOf(p), growth: true, bars: 6 }, true), at = built.geometry.attributes.position, v = new THREE.Vector3();
+    let reach = 0;
+    for (let i = 0; i < at.count; i++) reach = Math.max(reach, v.fromBufferAttribute(at, i).length());
+    assert.ok(reach * kitScale(p) <= p.radius + 1e-9, `${design} ${seed}: reaches ${(reach * kitScale(p)).toFixed(2)} of ${p.radius.toFixed(2)}`);
+  }
+});
+
+test('every slot has its own triangles and a place for its label', () => {
+  for (const design of KIT_DESIGNS) {
+    const built = get(specOf(plan(design, loadout('rail', ['seeker', 'mines'], { shield: { id: 'standard' }, moduleSlots: 1, modules: [{ id: 'repair' }] }))), true);
+    for (const slot of ['hull', 'primary', 'secondary-1', 'secondary-2', 'shield', 'module-1']) {
+      assert.ok(built.ranges[slot].some(([from, to]) => to > from), `${design}: nothing drawn for ${slot}`);
+      if (slot !== 'hull') assert.equal(built.anchors[slot].length, 3, `${design}: no anchor for ${slot}`);
+    }
+  }
+});
+
+test('ships alike share one geometry, and each has its own materials', () => {
+  const p = plan('wayfarer', loadout('scatter'));
+  const [a, b] = [buildShipMesh(p, PALETTE), buildShipMesh(p, PALETTE)];
+  const hull = (m) => m.children[0].children[0].children[0];
+  assert.equal(hull(a).geometry, hull(b).geometry);
+  assert.notEqual(hull(a).material, hull(b).material);
+});
+
+test('a ship asked for by and by is built a slice at a time', () => {
+  const s = spec('ironclad', 'needlegun', ['flak']);
+  want(s, true);
+  assert.equal(peek(s, true), null);
+  let slices = 0;
+  while (!peek(s, true)) { buildSlices(0); assert.ok(++slices < 500); }
+  assert.ok(slices > 5, `${slices} slices`);
+});
+
+test('a ship that may be small on screen starts far, takes its near version when it can, and yours is never far', () => {
+  const p = plan('wayfarer', loadout('massdriver', ['lance']));
+  const mesh = buildShipMesh(p, PALETTE, { far: true });
+  assert.equal(mesh.userData.version, 'far');
+  const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 5000);
+  camera.position.set(0, 0, 20);
+  for (let i = 0; i < 1000 && mesh.userData.version !== 'near'; i++) { buildSlices(0); mesh.userData.lod(camera, 1000); }
+  assert.equal(mesh.userData.version, 'near');
+  camera.position.z = 400;
+  mesh.userData.lod(camera, 1000);
+  assert.equal(mesh.userData.version, 'far');
+  const own = buildShipMesh(p, PALETTE);
+  own.userData.lod(camera, 1000);
+  assert.equal(own.userData.version, 'near');
+});
+
+test('a wreck keeps the hull’s colours, and leaves out what had gone', () => {
+  const p = plan('wayfarer', loadout('pulse', ['seeker'], { moduleSlots: 1, modules: [{ id: 'drone' }] }));
+  const cells = [{ seed: new THREE.Vector3(), center: new THREE.Vector3() }];
+  const cut = (mesh) => cutMesh(mesh, cells, 1)[0];
+  const mesh = buildShipMesh(p, PALETTE), whole = cut(mesh);
+  const colours = new Set();
+  const c = whole.attributes.color;
+  for (let i = 0; i < c.count; i += 3) colours.add(`${c.getX(i) > c.getZ(i)}`);
+  assert.equal(colours.size, 2, 'one colour all over');
+  mesh.userData.stock(0, 0);
+  const spent = cut(mesh).attributes.position.count;
+  assert.ok(spent < whole.attributes.position.count, 'the spent rounds are still there');
+  mesh.userData.setDocked(false);
+  assert.ok(cut(mesh).attributes.position.count < spent, 'the drone that had left is still there');
+});
+
+test('the blueprint draws a kit ship’s hull see-through and what it carries over it', () => {
+  const group = blueprintGroup(plan('wayfarer', loadout('rail', ['mines'])), PALETTE);
+  const by = {};
+  group.traverse((o) => { if (o.userData.blueprint) by[o.userData.blueprint] = o; });
+  assert.equal(by.fill.material.depthWrite, false);
+  assert.equal(by.edges.material.depthWrite, false);
+  const m = by.hardware.material;
+  assert.ok(m.transparent && m.opacity === 1 && m.depthWrite && by.hardware.renderOrder > by.edges.renderOrder);
+  assert.ok(by.hardware.geometry.attributes.position.count > 0);
+});
+
+test('a cloaked kit ship is see-through, its fires out, and comes back', () => {
+  const mesh = buildShipMesh(plan('wayfarer'), PALETTE);
+  const [hull, flame] = mesh.children[0].children[0].children;
+  mesh.userData.setCloak(0.1);
+  assert.ok(hull.material.transparent && hull.material.opacity === 0.1 && !flame.visible);
+  mesh.userData.setCloak(1);
+  assert.ok(!hull.material.transparent && hull.material.opacity === 1 && flame.visible);
+});
+
+test('a shot from one of the plan’s guns is seen at the drawn gun, and any other where it is', () => {
+  for (const design of KIT_DESIGNS) {
+    const p = plan(design), mesh = buildShipMesh(p, PALETTE);
+    for (const [x, y, z] of p.guns) {
+      const seen = mesh.userData.muzzle({ x, y, z }, new THREE.Vector3());
+      assert.ok(Math.sign(seen.x) === Math.sign(x), `${design}: ${seen.x} for ${x}`);
+      assert.ok(Math.hypot(seen.x - x, seen.y - y) <= 0.75 * Math.max(1, kitScale(p)), `${design}: ${Math.hypot(seen.x - x, seen.y - y).toFixed(2)} from the sim’s line`);
+    }
+    const elsewhere = new THREE.Vector3(0, 3, 1);
+    assert.deepEqual(mesh.userData.muzzle(elsewhere, new THREE.Vector3()).toArray(), elsewhere.toArray());
+  }
+});
+
+test('what a flight asks of the moving parts: each turn by its share of the rate, speed, boost and brake', () => {
+  const p = FLIGHT_DEFAULTS, flight = createFlightState(), prev = flight.quaternion.clone(), dt = 1 / 60;
+  const at = (change = 0) => flightWant({}, flight, prev, dt, change, p);
+  for (const [axis, rate, key, sign] of [[[1, 0, 0], p.pitchRate, 'pitch', 1], [[0, 1, 0], p.yawRate, 'yaw', -1], [[0, 0, 1], p.rollRate, 'roll', -1]]) {
+    flight.quaternion.setFromAxisAngle(new THREE.Vector3(...axis), sign * rate * dt * 0.5);
+    assert.ok(Math.abs(at()[key] - 0.5) < 0.01, `${key}: ${at()[key]}`);
+  }
+  flight.quaternion.copy(prev);
+  flight.velocity.set(0, 0, -p.boostSpeed);
+  assert.deepEqual([at().speed, at().boost], [1, 1]);
+  flight.velocity.set(0, 0, -p.minSpeed);
+  assert.equal(at().brake, 1, 'held under the cruise it is set to');
+  flight.velocity.set(0, 0, -(p.minSpeed + p.maxSpeed) / 2);
+  assert.equal(at().brake, 0);
+});
