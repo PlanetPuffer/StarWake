@@ -2098,3 +2098,10 @@ it), and add new deferred findings here in the PR that defers them.
   there first; more hull while the crews work barely helps. A repair that is worth fighting for wants its own idea.
 - **A pair of bays repaired moves nothing** measurable (0 to 0.003 of a bar) at 940 in sector 8: price, or what it sends.
 - **A bay under repair shows no crew**, only low fire and stuttering lights: there is nowhere at its mouth to stand one.
+
+## The ship kit (`ship-kit`)
+
+- `docs/mockups/ship-looks/` (and the enemy and Switchblade mockups that import it) still draws with its own copy of the
+  kit, which now lives in `src/gen/shipkit/` and `src/render/kit*.js`. Point them at the game's once no build is editing them.
+- A part's `pose` returns a new turn and slide every frame. With step 3, measure what nine ships' worth costs the frame
+  loop, and have poses write into given arrays if it shows.

@@ -182,6 +182,12 @@ Legend: **merged** (with PR number), **building**, **next** (designed, ready whe
 | PR 3 the Ironclad (Hegemony turret ship, its automatic broadside, its six perks) | merged #337, with energy batteries (the owner's word, 2026-12-23) |
 | The Bloom's side ship, the Grafter (it steals guns): `2026-12-23-bloom-ship-design.md`, two PRs | approved by the owner 2026-12-23; its first PR waits for the ship kit (`ship-looks`) |
 
+### The ships you fly, redrawn (`2026-12-23-ship-looks-design.md`)
+
+| Piece | State |
+|---|---|
+| Steps 1 and 2: the ship kit and the weapon models (unused until a hull is drawn with them) | built on `ship-kit`, PR open |
+
 ## Next
 
 The owner's approved queue, in order (2026-12-07; updated at the handovers of 2026-12-08 and 2026-12-11). Builds

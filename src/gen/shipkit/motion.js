@@ -1,0 +1,51 @@
+// What moves on a kit ship. A ship's `state` is what it is doing, eased: `pitch`, `yaw`, `roll` (-1 to 1, nose up, right,
+// right wing down), `speed`, `boost`, `brake` (0 to 1), `kick` (its guns' recoil, 1 as a shot leaves), `spin` (how far
+// round its barrels have turned), `act` (its own motion, by ship: 0 at rest) and `turrets` ({ yaw, pitch, kick, load } each). Every
+// moving part (kit.js `move`) stands where its `pose` puts it for that state; the vertex shader (render/kitmoves.js)
+// does the rest.
+import { Quaternion, Vector3, Vector4 } from 'three';
+import { MAX_SECONDARY_SLOTS } from '../../sim/loadout.js';
+import { PARTS } from './kit.js';
+
+/** Seconds for each to come most of the way to what is asked of it: quick controls, slower doors. */
+const EASE = Object.entries({ pitch: 0.07, yaw: 0.07, roll: 0.07, speed: 0.25, boost: 0.14, brake: 0.09, act: 0.2 });
+const STICK = new Set(['pitch', 'yaw', 'roll']);
+const CALM = 0.4; // with less motion asked for, controls move this share of their travel
+
+export const restState = () => ({ pitch: 0, yaw: 0, roll: 0, speed: 0.5, boost: 0, brake: 0, kick: 0, spin: 0, act: 0, turrets: Array.from({ length: 4 }, () => ({ yaw: 0, pitch: 0, kick: 0, load: 0 })) });
+
+/** `state` eased toward `want` over `dt` seconds, the same whatever the frame rate. */
+export function easeState(state, want, dt, calm = false) {
+  for (const [k, time] of EASE) state[k] += ((want[k] ?? 0) * (calm && STICK.has(k) ? CALM : 1) - state[k]) * (1 - Math.exp(-dt / time));
+  state.kick = want.kick ?? 0;
+  state.spin = want.spin ?? 0;
+  if (want.turrets) state.turrets = want.turrets;
+  return state;
+}
+
+const _v = new Vector3();
+/** The moving `parts` of a ship as its shaders read them, stood by `set(state)`. */
+export function createMoves(parts) {
+  const fill = (make) => Array.from({ length: PARTS }, (_, k) => make(parts[k]));
+  const uAt = fill((p) => new Vector4(...(p?.at ?? [0, 0, 0]), p?.on ?? -1)), uTurn = fill(() => new Quaternion()), uSlide = fill(() => new Vector4());
+  const uStock = Array.from({ length: MAX_SECONDARY_SLOTS }, () => 99); // the rounds each slot's rack holds
+  const other = {}; // the state as a mirrored part sees it: left for right
+  return {
+    uniforms: { uAt: { value: uAt }, uTurn: { value: uTurn }, uSlide: { value: uSlide }, uStock: { value: uStock } },
+    /** The rack of slot `slot` holds `count` rounds. */
+    stock(slot, count) { uStock[slot] = count; },
+    /** The part named `name` comes off the ship (`gone`), or is back on it. */
+    hide(name, gone = true) { const k = parts.findIndex((p) => p.name === name); if (k >= 0) uAt[k].w = gone ? -9 : parts[k].on; return k; },
+    set(state) {
+      Object.assign(other, state, { yaw: -state.yaw, roll: -state.roll });
+      parts.forEach((p, k) => {
+        const { turn, slide, flare = 0 } = p.pose(p.mirror ? other : state), m = p.mirror ? -1 : 1;
+        // A turn vector; its mirror image turns the other way about Y and Z.
+        _v.set(turn?.[0] ?? 0, m * (turn?.[1] ?? 0), m * (turn?.[2] ?? 0));
+        const angle = _v.length();
+        uTurn[k].setFromAxisAngle(_v.divideScalar(angle || 1), angle);
+        uSlide[k].set(slide ? m * slide[0] : 0, slide ? slide[1] : 0, slide ? slide[2] : 0, flare);
+      });
+    },
+  };
+}
