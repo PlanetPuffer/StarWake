@@ -20,6 +20,7 @@ import { bossParts, hostsParts, mountOn, trailLength } from './bossparts.js';
 import { CLAW_HULL, clearField, createSnare, lighten, snapClaw, survivorsOf, tearPoint } from './snare.js';
 import { SNARE_MOUNTS } from '../gen/snareplan.js';
 import { FIELD_ROOM, clearRound, layDeadShip } from './deadship.js';
+import { after, createWreckGuide } from './wreckguide.js';
 import { BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from './bosspay.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf } from './flight.js';
 import { SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
@@ -733,6 +734,7 @@ export function createSim({
     alien: alienWorld(sector?.territory ?? null, ship.side),
   });
   const deadShip = sector?.deadShip ? layDeadShip(seed, planned0) : null; // a dead ship adrift in it (see deadship.js)
+  const guide = deadShip && createWreckGuide(deadShip); // how ships find their way through it
   const plan = trapped ? clearField(planned0) : deadShip ? clearRound(planned0, deadShip) : planned0;
   const stage = sector?.stage ?? null; // the leg of a planet sector, or null
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
@@ -928,7 +930,7 @@ export function createSim({
       callsign: undefined, temper: undefined, beacon: undefined, wing: undefined, brood: undefined, spore: undefined,
       leaving: undefined, escaped: undefined, ace: undefined, nature: undefined, terms: undefined,
       holdUntil: undefined, asked: undefined, arrivedAt: undefined, rally: undefined, rallyAt: undefined,
-      attacker: undefined, attackedAt: undefined, keeps: undefined, quarry: undefined, screenT: undefined, escorts: undefined,
+      attacker: undefined, attackedAt: undefined, keeps: undefined, quarry: undefined, screenT: undefined, escorts: undefined, led: undefined,
     };
   }
 
@@ -10850,6 +10852,7 @@ export function createSim({
       const c = shaking(w, wingControls(w, sim, dt));
       return w.erratic ? erraticControls(w.erratic, c, dt) : c; // a fused one flies as a fusion
     });
+    if (guide) for (const [ships, theirs] of [[crew, enemyControls], [sim.wing, wingmenControls]]) ships.forEach((s, i) => { if (!arriving(s)) theirs[i] = guide.lead(s, after(s, sim), sim, theirs[i]); });
     ward();
 
     if (player.alive && player.landing) stepLanding(dt);
