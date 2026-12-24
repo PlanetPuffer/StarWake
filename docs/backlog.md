@@ -2092,3 +2092,8 @@ it), and add new deferred findings here in the PR that defers them.
 - `mines.mjs theirs` flies hands who never boost away and hands who always do; a person is between. The model takes the first.
 - A mine tender's shell and a mortar's mines are in no part of the difficulty model (no satellite or ground gun is). Circled
   120 to 300 out for a minute at sector 5, a tender's took 3 hull at most (none before); a mortar's were not measured.
+
+## The Snare (`jump-trap`)
+
+- The ambush in the trap is in no part of the difficulty model (see the spec's "Built").
+- A Bloom Snare and the dead ship are separate designs.
