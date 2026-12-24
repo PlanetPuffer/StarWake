@@ -13,6 +13,7 @@
 // frigate's `launch`, a hangar bay's `scramble`, a dreadnought's, a prism's or a shard's `charge`, a leviathan's `strike`, `poise`, `lunge` and `spit`, a
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `spray` and `hurl`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
+import { PIECES } from './pieces.js';
 import { Quaternion, Vector3 } from 'three';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, createFlightState, forwardOf, rightOf, stepAtmosphere, stepFlight, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
@@ -3241,7 +3242,7 @@ export function aiControls(ship, sim, dt, dodge = null) {
   }
   // A fusion flies its role's way erratically (see fusion.js): its behaviour's clock at its pace, its headings jittered.
   const e = ship.erratic, clock = e ? dt * e.pace : dt;
-  const flown = BEHAVIOURS[ship.role](ship, sim, clock);
+  const flown = ship.pieces?.disarmed && PIECES.rams && !ship.haunt ? rammer(ship, sim) : BEHAVIOURS[ship.role](ship, sim, clock);
   const c = e ? erraticControls(e, flown, dt) : flown;
   if (dodge) dodge(ship, sim, c, dt);
   if (!sim.terrain || ship.mount || ship.grounded || dormant(ship)) return c;

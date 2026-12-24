@@ -62,6 +62,7 @@ import { fuseReady, fusedHull, pooledHull, shardSpots } from './shatter.js';
 import { ON_AIM, barrel, createPivots, gunCentre, gunPoint, pivotOf, pivotPoint, turnPivot } from './pivots.js';
 import { createSpatialGrid, segmentSphereHit } from './collision.js';
 import { eachMet, shotChunks } from './broadphase.js';
+import { createPieces, hurtPiece, pieceUnderNose } from './pieces.js';
 import { ACID_LOB, ACID_STREAM, CORE_FLAK, GUARD_TIME, HULL_FLAK, SIDE_FLARES, RAIL, FORT_MINES, aiControls, aiGuns, armsStand, clamped, createAiState, createShoal, curveAhead, dormant, flightOf, leadCurve, leadTarget, leftToYou, spewCount, target as enemyAim, targetable, hunts, preyShip, quarry, LEECH_MAX, MIMIC_GAP, MORTAR_FLASH, ESCORT_REACH, REAVER_ESCORTS, RELAY_FLASH, ROLE_STATS, SHOAL_SIZE, standingPlates, stripSpot, strippable, VEIL_EXPOSE, sideQuarry, visible, interrupt, lastStand, rideable, STUNNED } from './ai.js';
 import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
@@ -4103,8 +4104,10 @@ export function createSim({
       hull: stats.hull * tough, shield: stats.shield * tough, regenRate: stats.regenRate, flesh: (stats.flesh ?? 0) * tough, fleshRate: (stats.fleshRate ?? 0) * tough,
     });
     const enemy = makeShip(role, shipPlan, palette, stats.flight, dmg, pos, heading, { side, class: stats.class, fenced, draws });
+    enemy.pieces = null;
     enemy.fusion = host; // its host side, a fusion's; null for any other ship
     enemy.erratic = host ? createErratic(createRng(look).fork(`erratic ${enemy.id}`)) : null; // each ship its own, a pack's mates too
+    enemy.pieces = fenced ? null : createPieces(enemy); // what can be shot off it
     enemy.wave = null; // the wave that sent it; null for a debug spawn, which never holds a wave open
     enemy.look = look;
     enemy.draws = draws === rng ? null : draws; // its own stream for its flight's and its shots' draws (see ai.js drawsOf), or the sim's
@@ -4953,6 +4956,10 @@ export function createSim({
     const passed = soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
     const r = applyDamage(ship.dmg, passed, mult);
+    if (ship.pieces && hitPos && r.hullDamage > 0 && !r.destroyed) {
+      const off = hurtPiece(ship, r.hullDamage, shooterPos(by, source), hitPos);
+      if (off) emit({ type: 'pieceOff', id: ship.id, piece: off.name, by });
+    }
     const guarded = ship.escorts ? ship : ship.mount?.host; // a hit on a Reaver's plate is a hit on it
     if (guarded?.escorts) breakOff(guarded, by, source);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
@@ -7169,6 +7176,7 @@ export function createSim({
 
   function fireEnemy(ship, shot = null) {
     const f = ship.flight, g = ship.gunIndex++ % ship.plan.guns.length, k = pivotOf(ship.plan, g);
+    if (ship.pieces?.guns.has(g)) return; // its turn passes in silence
     muzzle(ship, g, _v);
     const stats = ROLE_STATS[ship.role];
     const spread = (stats.spread ?? tuning.enemySpread) * (ship.grounded && sim.calls ? RADAR_SPREAD : 1) * (ship.flying?.fly.spread ?? 1);
@@ -7418,6 +7426,7 @@ export function createSim({
 
   /** A minelayer's mine, dropped behind it; past ENEMY_MINES of the enemies' dropped mines live, the oldest goes. */
   function layEnemyMine(ship) {
+    if (ship.pieces && ship.pieces.mines < 1 && (ship.pieces.laid = (ship.pieces.laid ?? 0) + 1) % 2) return; // one rack left: every other mine
     roomForMine('enemy', ENEMY_MINES);
     const f = ship.flight;
     _from.copy(forwardOf(f.quaternion, _fwd)).multiplyScalar(-ship.radius * LAUNCH_AHEAD).add(f.position);
@@ -7453,6 +7462,7 @@ export function createSim({
     if (!prey.alive || sim.ordnance.max - sim.ordnance.activeCount < guns) return;
     const m = ENEMY_MISSILE, mouths = [];
     for (let g = 0; g < guns; g++) {
+      if (ship.pieces?.guns.has(g)) continue;
       mouths.push(muzzle(ship, g, _from).clone());
       const k = pivotOf(ship.plan, g);
       spreadDirection(barrel(ship, k, _dir), RAIL_SPREAD, rng, _dir);
@@ -7463,7 +7473,7 @@ export function createSim({
         damageKind: fireOf(ship), side: firesFor(ship),
       });
     }
-    emit({ type: 'missile', pos: ship.flight.position.clone(), mouths, count: guns, homing: true, owner: 'enemy' });
+    emit({ type: 'missile', pos: ship.flight.position.clone(), mouths, count: mouths.length, homing: true, owner: 'enemy' });
   }
 
   /**
@@ -8269,11 +8279,13 @@ export function createSim({
    * nose is inside the aim-assist cone and no rider rides you (it pulls the nose, see drifted, and the assist with it), otherwise along a line that meets the boresight at the target's range
    * (or CONVERGE_RANGE), so the two wing guns converge where the player is aiming.
    */
+  const _pieceAt = new Vector3();
   function aimPlayerBolt(gun, out, shot) {
     const f = player.flight;
     if (player.hasLead && tuning.aimAssist > 0 && player.leadAngle <= tuning.aimAssist * DEG && !riderOnYou()) {
       const t = player.target.flight;
       if (bentLead(sim.wells, { from: gun, carry: f.velocity, speed: shot.speed, life: shot.life }, t.position, t.velocity, _gunLead)) {
+        if (player.target.pieces) _gunLead.add(pieceUnderNose(player.target, f.position, forwardOf(f.quaternion, out), player.lead, _pieceAt));
         out.copy(_gunLead).sub(gun).normalize();
         return;
       }
@@ -10705,7 +10717,7 @@ export function createSim({
     crew.forEach((e, i) => {
       if (anchored(e)) return;
       const fly = terrain && !isCreature(e.role) ? stepAtmosphere : stepFlight; // creatures float
-      if (!(e.role === 'leviathan' && flyLunge(e.flight, e.ai, dt))) fly(e.flight, enemyControls[i], flightOf(e), dt);
+      if (!(e.role === 'leviathan' && flyLunge(e.flight, e.ai, dt))) fly(e.flight, enemyControls[i], e.pieces?.flight ?? flightOf(e), dt);
       pull(e, dt);
       keepInside(e, dt);
     });
