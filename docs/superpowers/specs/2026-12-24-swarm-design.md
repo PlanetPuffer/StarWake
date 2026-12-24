@@ -9,6 +9,11 @@ Marks: *(Owner)* said by the owner; *(Proposal)* awaits the owner's yes; *(Rulin
 drones hidden among them. "Add more attack modes, such as shooting and what not. Have defend mode too so it knows to protect the
 command drones." And of bosses at large: "I like the carrier and dreadnoughts ... it fits the theme."
 
+# Decided (2026-12-24)
+
+*(Owner)* "I've agreed with all the rest of your designs": the four picks below stand. The cross (B), 34 to 59 seconds, the launch
+ship leaves, first met at sector 5.
+
 # Questions for the owner
 
 1. **Which drone: A, the dart, or B, the cross?** (`1-two-shapes.jpg`) **My pick: B.** Four engine pods on four arms round a gun
