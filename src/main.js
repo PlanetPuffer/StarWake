@@ -264,6 +264,11 @@ function* makeSector(r) {
  * run and the sim are still those of the sector left, so leaving the page banks that one, whole.
  */
 function jumpTo(r, from) {
+  const torn = from === 'leave' && r.leg === 'trap'; // a jump trap takes you out of the tunnel on the way (see snare.js)
+  if (torn) {
+    from = 'torn';
+    audio.snareTear();
+  }
   setMode('jump');
   pauseOnArrival = false;
   input.requestLock(); // now, while the click counts as the player's asking…
@@ -284,6 +289,7 @@ function arrive(made) {
     return null;
   }
   play();
+  if (sim.snare) audio.bossAlarm();
   if (sim.opening) return 'fade'; // a fleet battle opens on its own drop out of warp, and is heard doing it
   audio.arrival(DROP_HEARD, JUMP.drop); // the drop out of the jump, as long as it is seen
   return lessMotion.matches ? 'fade' : 'drop';
@@ -429,7 +435,8 @@ function route(ev) {
     case 'gateOpen': audio.gateChime(); break;
     case 'warp':
       audio.warp(); // the pull into the tunnel lasts JUMP.enter (see render/jump.js)
-      enterRoute();
+      if (sim.snare) leaveTrap();
+      else enterRoute();
       break;
     case 'pickup': audio.pickup(ev.kind); break;
     case 'supply': audio.pickup('consumable'); break;
@@ -520,6 +527,7 @@ function frame(dt, alpha, interval = null) {
   const sec = p.alive ? p.secondaries[p.selected] : null;
   const charge = chargeState(sec);
   audio.setCharge(charge ? charge.charge + charge.over : 0);
+  audio.setSnare(mode === 'playing' && sim.snare && !sim.gate ? sim.snare.broken.filter((b) => !b).length : 0);
   audio.setCarbine(mode === 'playing' && p.alive && p.primary.id === 'beamcarbine' && p.primary.held ? p.primary.ramp : null);
   if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
   const lock = p.alive ? enemyLock(sim) : null;
@@ -833,6 +841,12 @@ function buyInWarp(id) {
   sim.player.consumables = r.consumables;
   audio.pickup('consumable');
   routeScreen.setShop(warpShop(run, sim, progress));
+}
+
+/** Out through the Snare's gate: straight on through the tunnel to the sector picked, with no route to choose and no shop. */
+function leaveTrap() {
+  view.setWarp();
+  jumpTo(foldLeg(run, sim, 'space'), 'through');
 }
 
 /** A card is chosen: the run goes the way it names. */

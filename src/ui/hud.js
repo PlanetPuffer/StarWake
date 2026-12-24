@@ -914,6 +914,7 @@ export function runLabel(sim) {
  * never to climb, its ceiling warning that the ceiling turns you back, and once cleared GATE OPEN.
  */
 export function phaseLabel(sim, status, raid, next = null, job = next && nextJob(next)) {
+  if (sim.snare && sim.phase === 'wave') return `CLAWS ${sim.snare.broken.filter(Boolean).length}/${sim.snare.broken.length}`;
   switch (sim.phase) {
     case 'arrive': return arrivalGoal(sim);
     case 'wave': case 'breather': {

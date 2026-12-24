@@ -9,6 +9,7 @@
 // that click or key; turning it off closes it. Without an AudioContext (or if it refuses to start) the sound stays
 // silent behind the same interface, so the game never has to check.
 
+import { TORN } from '../render/jump.js';
 import { STEPS, STEP_DUR, createScheduler, layerGains, notesAt, planMusic } from './music.js';
 import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
 import { playHail } from './hail.js';
@@ -29,7 +30,7 @@ const SOUNDS = [
   'blaster', 'enemyBlaster', 'hit', 'explosion', 'boost', 'shieldDown', 'setEngine',
   'hail', 'lockTick', 'lockTone', 'lockWarn', 'missileWarn', 'paint', 'missile', 'setCharge', 'overcharged', 'beam', 'setCarbine',
   'flak', 'shellWarn', 'lungeTell', 'sacTell', 'sacBurst', 'mineDrop', 'mineArm', 'emp', 'scatter', 'rail', 'cloak', 'repair', 'overdrive', 'droneLaunch', 'siren', 'turretShot',
-  'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'waveHorn', 'bossAlarm', 'bossSeal', 'gateChime', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind', 'setBurner',
+  'flares', 'breach', 'spray', 'spores', 'needle', 'arc', 'arcLeap', 'ricochetFire', 'ricochet', 'waveHorn', 'bossAlarm', 'bossSeal', 'gateChime', 'snareTear', 'setSnare', 'warp', 'arrival', 'heatRoar', 'pickup', 'setIntensity', 'setWind', 'setBurner',
 ];
 
 /** Where the sound setting is saved: `true` muted, `false` on. */
@@ -287,6 +288,16 @@ function buildSound(ctx, every) {
   chargeOsc.connect(chargeFilter).connect(chargeGain).connect(master);
   chargeOsc.start();
 
+  // The Snare's lines: a taut note each, close enough to beat against one another (see setSnare).
+  const snareGains = [220, 277.2, 331].map((freq) => {
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    gain.gain.value = 0;
+    osc.connect(gain).connect(master);
+    osc.start();
+    return gain;
+  });
   // The beam carbine: a soft two-note hum while its beam is up, rising as it warms (see setCarbine).
   const beamGain = ctx.createGain();
   beamGain.gain.value = 0;
@@ -733,6 +744,19 @@ function buildSound(ctx, every) {
     gateChime() {
       const t = ctx.currentTime;
       [523, 659, 784, 1047].forEach((freq, i) => tone('sine', freq, freq, t + i * 0.12, 0.55, 0.07));
+    },
+    /** A jump trap takes you (render/jump.js TORN): the tunnel's hum bends down as it leans, then a crack, then quiet. */
+    snareTear() {
+      const t = ctx.currentTime;
+      tone('sawtooth', 165, 49, t, TORN.crack, 0.05);
+      tone('sine', 110, 33, t, TORN.crack, 0.14);
+      burst(t + TORN.crack, 0.14, 0.4, 'highpass', 2600, 700);
+      tone('square', 96, 38, t + TORN.crack, 0.18, 0.09);
+    },
+    /** The Snare's lines held on you, a taut hum for each of `lines` still whole (0: none). */
+    setSnare(lines) {
+      const t = ctx.currentTime;
+      snareGains.forEach((gain, i) => gain.gain.setTargetAtTime(i < lines ? 0.012 : 0, t, 0.08));
     },
     /** The jump: a rushing noise sweep over a falling tone. */
     warp() {
