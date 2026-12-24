@@ -5,9 +5,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  FOE_ROSTER_MAX, KIT_ABBR, LABEL_FAR, LABEL_FAR_ALPHA, LABEL_NEAR, MODULE_ICONS, aceName, declutter, foeCap, foeRows, kitChips,
+  FOE_ROSTER_MAX, KIT_ABBR, LABEL_FAR, LABEL_FAR_ALPHA, LABEL_NEAR, aceName, declutter, foeCap, foeRows, kitChips,
   kitLine, labelAlpha, labelBox, rosterCard, rosterLayout, rosterRows, targetLine, wingLabel,
 } from '../src/ui/hud.js';
+import { MODULE_ICONS } from '../src/ui/deckmodel.js';
 import { ITEMS } from '../src/sim/arsenal.js';
 import { ALLY_KIT, KITS, KIT_MODULES, ACE_SHIELDS } from '../src/sim/kits.js';
 import { SIDE_MARKS } from '../src/ui/sidemarks.js';

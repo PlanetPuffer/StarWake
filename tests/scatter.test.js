@@ -183,10 +183,10 @@ test("the model rates your scatter gun where you land it from, and the envelope'
   assert.ok(Math.abs(yours.dps / flat.dps - taperAt(fall, ENGAGE) * SPREAD_LANDED) < 1e-9, `×${(yours.dps / flat.dps).toFixed(3)}`);
 });
 
-test("the refill's cue is on the gauge's fill, which covers the track once full", async () => {
+test("the refill's cue is on the bar's fill, which covers the track once full", async () => {
   const { readFileSync } = await import('node:fs');
   const page = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8');
-  assert.match(page, /\.g-boost\.gauge-refill \.gauge-fill \{[^}]*animation: boost-refill/);
+  assert.match(page, /\.gauge-refill i \{[^}]*animation: boost-refill/);
 });
 
 test('your pattern: eight pellets inside the same 5 degrees, two down the middle, whatever its turn', () => {

@@ -4048,7 +4048,7 @@ export const SCENARIOS = {
           starwake.input.fire = false;
           return f.boost > sim.playerParams.boostMax * 0.9 ? 'refilled' : 'FAIL: boost ' + f.boost;
         })()` },
-        { call: `(() => { const a = document.querySelector('.g-boost .gauge-fill').getAnimations(); if (!a.length) return 'FAIL: no cue'; for (const x of a) { x.pause(); x.currentTime = 40; } return 'cue held'; })()` },
+        { call: `(() => { const a = document.querySelector('.vital.boost i').getAnimations(); if (!a.length) return 'FAIL: no cue'; for (const x of a) { x.pause(); x.currentTime = 40; } return 'cue held'; })()` },
         { shot: 'refill' },
       ];
     },
