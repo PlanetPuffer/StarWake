@@ -1,0 +1,94 @@
+// The landmarks drawn with the ship kit (gen/relics.js, render/relics.js): what is drawn is what the sim meets.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { planLandmark } from '../src/gen/landmarks.js';
+import { RELICS, UNIT } from '../src/gen/relics.js';
+import { createTerrain, planSurface } from '../src/gen/terrain.js';
+import { createRelic, relicGeometry, rockGeometry } from '../src/render/relics.js';
+
+const PLACES = [['desert', 'ring'], ['desert', 'walker'], ['ocean', 'warship'], ['ocean', 'needles']];
+const g2d = new Proxy({}, { get: (_, k) => (k === 'createImageData' || k === 'getImageData' ? (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
+globalThis.document ??= { createElement: () => ({ getContext: () => g2d }) }; // the kit's material paints its wear on a canvas
+const place = (biome, kind, seed) => {
+  const terrain = createTerrain(planSurface(seed, biome));
+  return { terrain, l: planLandmark(terrain, seed, { start: { x: 0, z: 0 }, sites: [], kinds: [kind] }) };
+};
+/** The triangles of `geo`, in the world. */
+function trianglesOf(geo, scale = 1) {
+  const p = (geo.index ? geo.toNonIndexed() : geo).attributes.position, out = [];
+  for (let i = 0; i < p.count; i += 3) {
+    const t = new THREE.Triangle(...[0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(p, i + k).multiplyScalar(scale)));
+    if (t.getArea() > 1e-4) out.push(t);
+  }
+  return out;
+}
+/** Whether `p` is inside what `tris` draw, where nothing comes from: a line out of it leaves more faces than it enters. */
+function within(p, tris) {
+  let out = 0;
+  const ray = new THREE.Ray(p, new THREE.Vector3(0.21, 0.93, 0.13).normalize()), at = new THREE.Vector3(), n = new THREE.Vector3();
+  for (const t of tris) if (ray.intersectTriangle(t.a, t.b, t.c, false, at)) out += Math.sign(t.getNormal(n).dot(ray.direction));
+  return out > 0;
+}
+const drawnOf = ({ relic }) => [...trianglesOf(relicGeometry(relic), UNIT), ...(relic.stacks.length ? trianglesOf(rockGeometry(relic.stacks)) : [])];
+
+test('every relic is one of its own biome', () => {
+  assert.deepEqual(Object.keys(RELICS).sort(), PLACES.map(([, k]) => k).sort());
+});
+
+test('what is drawn of a relic is solid, and what is solid is drawn, to a ship and a shot', () => {
+  const POKE = 4, GAP = 8, ROCK_GAP = 12; // world units: a player's ship is about 9 across, and the clefts of a rock are filled
+  const near = new THREE.Vector3(), probe = new THREE.Vector3();
+  for (const [biome, kind] of PLACES) for (const seed of [1, 2]) {
+    const { terrain, l } = place(biome, kind, seed), where = `${kind} seed ${seed}`, tris = drawnOf(l);
+    const over = (p) => p.y >= terrain.surfaceAt(p.x, p.z);
+    const spheres = l.spheres.map((q) => ({ c: new THREE.Vector3(...q.pos), r: q.radius }));
+    const boxes = tris.map((t) => new THREE.Box3().setFromPoints([t.a, t.b, t.c]));
+    for (const t of tris) for (const p of [t.a, t.b, t.c, t.getMidpoint(new THREE.Vector3())]) {
+      if (!over(p)) continue;
+      const out = Math.min(...spheres.map((q) => p.distanceTo(q.c) - q.r));
+      assert.ok(out <= POKE, `${where}: drawn ${out.toFixed(1)} outside what is solid at ${p.toArray().map(Math.round)}`);
+    }
+    let checked = 0;
+    for (const q of spheres) {
+      const by = tris.filter((_, i) => boxes[i].distanceToPoint(q.c) <= q.r + 25);
+      for (let k = 0; k < 24; k++) {
+        const h = 1 - (2 * (k + 0.5)) / 24, ring = Math.sqrt(1 - h * h), a = k * 2.399963;
+        probe.set(Math.cos(a) * ring, h, Math.sin(a) * ring).multiplyScalar(q.r).add(q.c);
+        if (!over(probe) || spheres.some((o) => o !== q && probe.distanceTo(o.c) < o.r - 1e-6)) continue;
+        const gap = Math.min(...by.map((t) => t.closestPointToPoint(probe, near).distanceTo(probe)));
+        checked++;
+        assert.ok(gap <= (kind === 'needles' ? ROCK_GAP : GAP) || within(probe, tris), `${where}: meets shots ${gap.toFixed(1)} out from what is drawn at ${probe.toArray().map(Math.round)}`);
+      }
+    }
+    assert.ok(checked > 200, `${where}: only ${checked} points looked at`);
+  }
+});
+
+test('nothing gets into a hull: a line through any drawn face from outside meets something solid at it', () => {
+  // The solids stand on a hull's outside alone, so a hole in them would let a ship through into an empty shell.
+  const CRACK = 1.5; // a line this far past one is stopped still: a ship is six times that
+  const line = new THREE.Line3(), at = new THREE.Vector3(), mid = new THREE.Vector3(), n = new THREE.Vector3();
+  for (const [biome, kind] of PLACES) {
+    const { terrain, l } = place(biome, kind, 1), spheres = l.spheres.map((q) => ({ c: new THREE.Vector3(...q.pos), r: q.radius }));
+    for (const t of drawnOf(l)) {
+      if (t.getArea() < 4) continue;
+      t.getMidpoint(mid); t.getNormal(n);
+      if (mid.y < terrain.surfaceAt(mid.x, mid.z)) continue;
+      line.set(mid.clone().addScaledVector(n, 12), mid.clone().addScaledVector(n, -8));
+      assert.ok(spheres.some((q) => line.closestPointToPoint(q.c, true, at).distanceTo(q.c) <= q.r + CRACK), `${kind}: a hole at ${mid.toArray().map(Math.round)}`);
+    }
+  }
+});
+
+test('a relic is one mesh, or two with its rock, and its shapes outlive it', () => {
+  for (const [biome, kind] of PLACES) {
+    const { l } = place(biome, kind, 1), relic = createRelic(l);
+    assert.equal(relic.object.children.length, l.relic.stacks.length ? 2 : 1, kind);
+    const gone = [];
+    for (const { geometry } of relic.object.children) geometry.addEventListener('dispose', () => gone.push(geometry));
+    relic.dispose();
+    assert.equal(gone.length, relic.object.children.length, `${kind}: not freed`);
+    createRelic(l).dispose(); // drawn again from the shapes kept
+  }
+});
