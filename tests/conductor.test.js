@@ -6,14 +6,16 @@ import { createConductor } from '../src/audio/conductor.js';
 import { DUEL, INCURSION, LAST, SECTOR } from '../src/audio/score.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { BREAKUP_TIME } from '../src/sim/capitalbreak.js';
+import { sectionOf } from '../src/sim/capitalraid.js';
 import { JUMP_PER_ENGINE, JUMP_TIME } from '../src/sim/finisher.js';
+import { ROOT } from '../src/sim/hiveark.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { PLAYABLE_SIDES } from '../src/sim/sides.js';
 import { createSide, lose } from '../src/sim/squad.js';
 import { bloomHeld, fillTerritory } from '../src/sim/territory.js';
 import { createSim } from '../src/sim/world.js';
 import { battleSector, capitalsOf, launched } from './battlekit.js';
-import { fell, raidSector } from './capitalkit.js';
+import { breakPart, fell, raidSector } from './capitalkit.js';
 import { duelSim } from './duelkit.js';
 import { DT, arena, controls } from './simkit.js';
 
@@ -84,8 +86,9 @@ test("a raid takes its capital's side's tune and a player for each section falle
     assert.deepEqual(until(sim, look, () => sim.phase === 'raid', 10).at(-1), ['setScene', raid(0, holder)]);
     const { cap } = sim.raidStatus();
     until(sim, look, () => sim.time > 8, 8); // arrived
-    for (const [s, stage] of holder === 'bloom' ? [] : [[0, 1], [1, 2]]) { // a Hive-ark's sections are of other parts
+    for (const [s, stage] of [[0, 1], [1, 2]]) {
       fell(sim, cap, s);
+      if (holder === 'bloom') for (const p of cap.parts.filter((q) => q.alive && q.role === ROOT && sectionOf(q) === s)) breakPart(sim, p); // its sacs grow back till their roots are cut
       assert.ok(cap.fallen.has(s) && !sim.finisher, `${holder} ${s}`);
       assert.deepEqual(at(sim), raid(stage, holder));
     }

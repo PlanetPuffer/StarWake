@@ -421,7 +421,8 @@ of a planet and of a comet's trail, and a dead ship's groans. The page plays the
 - **A duel**, from the seconds to form up: your tune asks and theirs answers. *The last pair* is a side, either one, that has lost
   someone and has two or fewer left. It ends as it is decided, not when its pay comes.
 - **An incursion**: every wave in the Bloom's own space (a border with it is not), roused from the second half of them; its boss
-  has the Bloom's own scene. Between waves, the calm.
+  has the Bloom's own scene. Between waves, the calm. A navy's pilot hears it up to sector 7 or so: from there every such sector
+  holds the Hive-ark (2026-12-24), whose music is the raid's, with the Bloom's tune. An unaligned pilot hears it all the way.
 - **An objective's attacks are its waves**: first, middle and last play as a wave's do, and it is calm while no
   attacker is there and no courier is left to catch.
 - **The weather**: a gust's tell is all round you; a fire vent's and a rockfall's come from where they will open, by distance, so of
