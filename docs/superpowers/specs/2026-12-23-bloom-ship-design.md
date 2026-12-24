@@ -323,6 +323,10 @@ Single fights run from 167 to 637 s, so the Carrier's change is within the noise
 tear a Carrier's guns. The Grafter's lead over the Wayfarer there is PR 1's (its guns clear the fighters), and no larger for the tears.
 With Long tendril, Long meal and Fourth slot a Carrier took 275 s, with their opposites 266 (8 fights each, 226 with none).
 
+**The share that fires by itself, with the perks** (average hands, ordinary sectors 4, 8 and 12, 8 fights each): 22, 37 and 36% with
+none; 32, 40 and 43% with Long tendril, Long meal and Fourth slot; 37, 40 and 57% with their opposites, the last from fights the pilot
+could not finish (3 of 8). The owner took about 40% for the ship without perks; no perk made a sector clearly quicker.
+
 Not checked: flown by a person, who may go for the turrets as no scripted hand does; a capital raid in the sim (its bands hold in the
 model, which does not count a torn turret); its sounds, not listened to. The strongest rack there can be, four cannons with Long tendril,
 Long meal and Fourth slot, puts a Compact raid at 0.896 of the 0.9 floor; it takes four cannons before any other gun, as a cannon never
