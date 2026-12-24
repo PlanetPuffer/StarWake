@@ -1,0 +1,85 @@
+import { THREE, V, drawFrame, flyTo, gfx, surface } from './stage.js';
+import { UNIT, walker } from './walkers.js';
+import { SECONDS, next } from './film.js';
+import { newSky, oldClouds, war } from './air.js';
+import { diver, fortress, under } from './giants.js';
+import { LANDMARKS, endGas, forest, gasGiant } from './worlds.js';
+import { airfield, flyer } from './flyers.js';
+import { flare, plume, streak } from './fx.js';
+const canvasJpeg = (q) => { gfx.render(); return gfx.renderer.domElement.toDataURL('image/jpeg', q); };
+const MAKE = {
+  gas: (s, o) => gasGiant(s, o),
+  forest: (s, o) => forest(s, { ...o, spot: o.at }),
+  landmark: (s, o) => LANDMARKS[o.id](s, o),
+  war: (s, o) => war(s, { ...o, spot: o.at }),
+  /** A flyer `up` over the ground at `at`, facing `yaw`. */
+  flyer: (s, o) => {
+    const f = flyer(o.id, o);
+    f.position.set(o.at[0], s.terrain.surfaceAt(...o.at) + (o.up ?? 20), o.at[1]);
+    f.rotation.set(o.pitch ?? 0, o.yaw ?? 0, o.roll ?? 0, 'YXZ');
+    const all = new THREE.Group();
+    all.add(f);
+    if (o.wake) { // the dust a low one lifts behind it
+      const back = new THREE.Vector3(0, 0, 1).applyQuaternion(f.quaternion);
+      for (let i = 1; i < 7; i++) { const p = f.position.clone().addScaledVector(back, i * 13); p.y = s.terrain.surfaceAt(p.x, p.z); all.add(plume(p, { high: 4 + i * 1.5, wide: 7 + i * 2.6, n: 4, color: o.wake, opacity: 0.5 - i * 0.05, seed: i })); }
+    }
+    return all;
+  },
+  diver: (s, o) => { const d = (o.under ? under : diver)(o); d.position.set(o.at[0], s.terrain.surfaceAt(...o.at) + 0.6, o.at[1]); d.rotation.y = o.yaw ?? 0;
+    const all = new THREE.Group(); all.add(d); d.updateMatrixWorld(true);
+    if (o.fire) for (const t of d.userData.guns) for (const x of [-0.24, 0.24]) { const p = new THREE.Vector3(x, 0.34, -3.1).applyMatrix4(t.matrixWorld), v = new THREE.Vector3(0, 0, -1).transformDirection(t.matrixWorld).add(new THREE.Vector3(0, 0.12, 0)); all.add(flare(p, 26, 0xff9a40, 1), streak(p.clone().addScaledVector(v, 24), p.clone().addScaledVector(v, 44), 0.7, 0xff5a30, 2), plume(p, { high: 16, wide: 12, n: 8, color: 0xb8b8b4, opacity: 0.5 })); }
+    return all; },
+  fortress: (s, o) => {
+    const all = new THREE.Group(), f = fortress(o); f.position.set(o.at[0], s.terrain.surfaceAt(...o.at) + (o.up ?? 260), o.at[1]); f.rotation.y = o.yaw ?? 0; all.add(f); f.updateMatrixWorld(true);
+    for (let i = 0; i < (o.launch ?? 0); i++) { const q = flyer('fighter', { ...o, flame: 4 }); q.position.set([0.3, -2.4, 2.6][i], [-0.5, 0.2, 0.7][i], -15 - i * 5).applyMatrix4(f.matrixWorld); q.rotation.set(0, f.rotation.y, [0, 0.5, -0.5][i], 'YXZ'); all.add(q); }
+    for (const i of o.down ?? []) all.add(plume(new THREE.Vector3(f.userData.lifts[i][0], 1, f.userData.lifts[i][1]).applyMatrix4(f.children[0].matrixWorld), { high: 170, wide: 30, n: 24, color: 0x181614, fire: 0xff7a30, seed: i + 1, opacity: 0.85 }));
+    return all;
+  },
+  airfield: (s, o) => { const a = airfield(o); a.position.set(o.at[0], s.terrain.surfaceAt(...o.at) + 8, o.at[1]); a.rotation.y = o.yaw ?? 0; return a; },
+  walker: (s, o) => {
+    const w = walker(o.id, s.terrain, o), all = new THREE.Group();
+    w.pose(o);
+    all.add(w.group);
+    if (o.fire) { // the great gun's shot, just gone: its flash, its shell and the smoke of it
+      const p = new THREE.Vector3(0, 0, -15.6).applyMatrix4(w.parts.gun.matrixWorld), d = new THREE.Vector3(0, 0, -1).transformDirection(w.parts.gun.matrixWorld);
+      all.add(flare(p, 62, 0xff9a40, 0.9), flare(p, 26, 0xfff0d0, 1.6), streak(p.clone().addScaledVector(d, 40), p.clone().addScaledVector(d, 78), 1.3, 0xff7a30, 1.6));
+      for (const s of [-1, 1]) all.add(streak(p.clone().addScaledVector(d, -12), p.clone().addScaledVector(d, -16).add(new THREE.Vector3(d.z * s * 20, 3, -d.x * s * 20)), 1.6, 0xff8a40, 1.2));
+      all.add(plume(p.clone().addScaledVector(d, 10), { high: 26, wide: 22, n: 12, color: 0x8a8076, opacity: 0.5, seed: 3 }));
+    }
+    for (const i of o.broken ?? []) all.add(plume(w.knees[i].clone().multiplyScalar(UNIT), { high: 110, wide: 13, n: 20, color: 0x1c1a18, fire: 0xff7a30, seed: i + 1, opacity: 0.8 }));
+    if (o.open) all.add(flare(w.parts.heart.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 13, 0)), 95, 0xff8a3c, 1.1)); // its core, bare
+    if (o.dust) for (const l of w.legs) all.add(plume(l.foot.position.clone().multiplyScalar(UNIT).add(new THREE.Vector3(0, -8, 0)), { high: 22, wide: 30, n: 12, color: o.dust, opacity: 0.75, seed: 7 }));
+    return all;
+  },
+};
+window.stage = {
+  shot({ biome, seed, sector, at, look, roll, boost, eye, aim, fov, models = [], sky = 'new', quality = 0.9, spot, from = 0, dist = 300, up = 60, lookUp = 70, aside = 0 }) {
+    const s = surface({ biome, seed, sector });
+    if (spot) { // seen from `dist` off, at the angle `from` round it; `aside` looks past it by so much
+      const c = Math.cos(from), n = Math.sin(from);
+      at ??= [spot[0] + n * dist, spot[1] + c * dist, up];
+      look ??= [spot[0] + c * aside, spot[1] - n * aside, lookUp];
+      models = models.map((m) => ({ at: spot, dir: from, ...m }));
+    }
+    s.extra.clear();
+    endGas(s);
+    const T = s.terrain, P = (p) => new THREE.Vector3(p[0], T.surfaceAt(p[0], p[1]) + p[2], p[1]);
+    for (const o of models) s.extra.add(MAKE[o.make](s, o));
+    const a = flyTo(s, at, P(look), { roll, boost });
+    oldClouds(s, sky === 'old');
+    if (sky !== 'old' && sky !== 'none') s.extra.add(newSky(s, sky === 'new' ? undefined : sky));
+    drawFrame(s, a, { settle: 90, camera: eye ? { eye: P(eye), aim: P(aim), fov } : null });
+    return canvasJpeg(quality);
+  },
+  /** The levellest ground for a thing `r` round, best first: [x, z, height, how uneven]. */
+  level({ biome, seed, r = 90, reach = 1100, n = 8 }) {
+    const T = surface({ biome, seed }).terrain, out = [];
+    for (let x = -reach; x <= reach; x += 60) for (let z = -reach; z <= reach; z += 60) {
+      let lo = 1e9, hi = -1e9;
+      for (let i = 0; i < 17; i++) { const a = i * 0.785, d = i === 16 ? 0 : i % 2 ? r : r / 2, h = T.surfaceAt(x + Math.cos(a) * d, z + Math.sin(a) * d); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+      out.push([x, z, Math.round(T.surfaceAt(x, z)), Math.round(hi - lo)]);
+    }
+    return out.sort((a, b) => a[3] - b[3]).filter((p, i, all) => all.slice(0, i).every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) > 300) || i === 0).slice(0, n);
+  },
+  surface, THREE, gfx, film: next, seconds: SECONDS,
+};
