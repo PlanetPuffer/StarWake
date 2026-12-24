@@ -13,8 +13,8 @@ import { hostile } from './sides.js';
 
 /** Its plates stand this far out from its keel line toward its foe, abreast of its bow and its stern: clear of its bays' ways, where most of the enemy's shells cross. Its own guns' cross there too, and are let by. */
 export const PLATE_POSTS = Object.freeze([-305, 305].map((z) => Object.freeze([285, 0, z])));
-/** A plate takes this much before it breaks: a broadside is 100, all its shells together. */
-export const PLATE_HULL = 220;
+/** A plate takes this much before it breaks: a broadside is 100, all its shells together. More wins too many battles (see the design's Built, PR 3). */
+export const PLATE_HULL = 75;
 /** They turn about its keel line as the foe does, at this most (radians a second), and the one at the end the foe lies toward slides out past its post, by this most, at this rate. */
 const TURN = 0.2, SLIDE = 120, SLIDE_RATE = 20;
 
@@ -22,8 +22,10 @@ const TURN = 0.2, SLIDE = 120, SLIDE_RATE = 20;
 export const PLATFORM_POSTS = Object.freeze([1, -1].map((s) => Object.freeze([s * 245, 118, 0])));
 /** What one takes before it breaks. */
 export const PLATFORM_HULL = 120;
+/** What a bolt of its guns does; the ship's own cover guns' do 6. */
+export const PLATFORM_DAMAGE = 2;
 /** Its two guns, over its deck and under it, each a turret of the ship's (see the world's stepCover)… */
-export const PLATFORM_GUNS = Object.freeze({ reach: 350, every: 0.9, damage: 6 });
+export const PLATFORM_GUNS = Object.freeze({ reach: 350, every: 0.9, damage: PLATFORM_DAMAGE });
 const GUN_UP = 16;         // …its bolts leaving this far over the deck
 const KICK = 0.15;         // seconds a barrel runs back as it fires
 
@@ -72,7 +74,7 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
 
   function solid(kind, hp, box) {
     const hull = hullOf({ boxes: [box] });
-    const g = { id: newId(), kind, alive: true, solid: false, hp, max: hp, hull, radius: hull.reach, arrival: 0, flight: pose(), struck: (shot) => shotAt(g, shot) };
+    const g = { id: newId(), kind, alive: true, solid: false, hp, hull, radius: hull.reach, arrival: 0, flight: pose(), struck: (shot) => shotAt(g, shot) };
     guards.push(g);
     return g;
   }

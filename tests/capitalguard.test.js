@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Group, Vector3 } from 'three';
 import { hullPoint, shipHit, toLocal } from '../src/sim/boss.js';
 import { lanePoint } from '../src/sim/broadside.js';
-import { DECOYS, DECOY_GAP, DECOY_THROWS, DECOY_TIME, OUT_TIME, PLATE_HULL, PLATFORM_HULL } from '../src/sim/capitalguard.js';
+import { DECOYS, DECOY_GAP, DECOY_THROWS, DECOY_TIME, OUT_TIME, PLATFORM_HULL } from '../src/sim/capitalguard.js';
 import { createCapitalGuards } from '../src/render/capitalguards.js';
 import { messageFor } from '../src/ui/messages.js';
 import { DT } from './simkit.js';
@@ -73,9 +73,10 @@ test("a shell of the enemy's that meets a plate stops there and hurts it, not th
       assert.ok(lanePoint(s, 1, new Vector3()).distanceTo(g.flight.position) < g.radius, 'its lane ends there');
       return events;
     };
+    plate.hp = 150; // more than one volley's worth, to see what a shell takes
     const hit = shell(plate).filter((e) => e.type === 'broadsideHit');
     assert.deepEqual(hit.map((e) => [e.id, e.damage]), [[plate.id, 100]]);
-    assert.equal(plate.hp, PLATE_HULL - 100);
+    assert.equal(plate.hp, 50);
     assert.equal(ours.hullBar.hp, before);
     const down = [];
     while (plate.alive) down.push(...shell(plate).filter((e) => e.type === 'explode' && e.role === 'shieldplate'));

@@ -2,7 +2,7 @@
 // holds it from launch, a sector's end changes it and the next sector's cards and numbers with it, and the bank keeps it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { advanceRun, createRun, endRun, mergeSummary, routeCards, sectorOptions } from '../src/sim/run.js';
+import { advanceRun, createRun, endRun, leavingLoses, mergeSummary, routeCards, sectorOptions } from '../src/sim/run.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { CAPITAL_PARTS, WHOLE_PERKS, capitalPerks, homeAfter, launchHome } from '../src/sim/capitalstate.js';
 import { BATTLE_DUE, isBattle } from '../src/sim/battleroute.js';
@@ -11,7 +11,8 @@ import { NO_PERKS } from '../src/sim/ranks.js';
 
 const flownIn = (over = {}) => ({
   score: 1000, kills: 2, cleared: true, chips: 0, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' }, ship: { warpRepair: 0.2 },
-  player: { alive: true, dmg: { hull: 50, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0 }, home: null, battleOver: null, battleLeft: null, ...over,
+  player: { alive: true, dmg: { hull: 50, hullMax: 100 }, secondaries: [], selected: 0, consumables: [], pick: 0 }, home: null, battleOver: null, battleLeft: null,
+  battleStatus: () => ({ ours: { hp: 1, max: 1 }, theirs: { hp: 1, max: 1 } }), ...over,
 });
 const launch = (seed, side = 'compact', broken = [], { levels = {}, ...over } = {}) => ({ ...createRun(seed, [], 'wayfarer', side, {}, 0, [], [], '', null, null, [], { broken, levels }), ...over });
 const numbers = (...broken) => capitalPerks({ broken, levels: {} });
@@ -138,4 +139,37 @@ test("the run's summary says what is broken, and nothing of a whole ship; a save
   assert.equal(endRun(launch(5), flownIn(), save()).summary.capital, null);
   assert.equal(endRun(launch(5, null), flownIn(), save(null)).summary.capital, null);
   for (const bad of [undefined, 4, { design: 'hiveark', broken: ['bays'] }, { design: 'meridian', broken: [] }, { design: 'meridian', broken: 'x' }]) assert.equal(mergeSummary({ ...summary, capital: bad }).capital, null);
+});
+
+/** An undecided battle with the two hull bars at these shares. */
+const bars = (ours, theirs) => ({ cleared: false, battleStatus: () => ({ ours: { hp: ours, max: 1 }, theirs: { hp: theirs, max: 1 } }) });
+
+test('every way out of a battle, losing, even and ahead: only dying or staying ahead spares you a loss', () => {
+  const run = launch(2, 'compact', [], { sector: 8, sectorsCleared: 7, battle: BATTLE });
+  // End run and closing the page both bank the run (endRun); dying banks it too, with you dead; a jump goes on (advanceRun).
+  const bank = (sim) => {
+    const r = endRun(run, sim, save());
+    return [brokenIn(r), r.summary.war.reasons.map((x) => x.key).filter((k) => k.startsWith('fleet')), r.progress.battlesWon];
+  };
+  const lost = bank(flownIn({ cleared: false, battleOver: 'lost', battleLeft: [...CAPITAL_PARTS] }));
+  assert.deepEqual(lost, [[...CAPITAL_PARTS], ['fleetLost'], {}], 'staying to lose');
+  const losing = flownIn(bars(0.4, 0.5));
+  assert.deepEqual(bank(losing), lost, 'End run, or the page closed');
+  const card = routeCards(run)[0];
+  const on = advanceRun(run, losing, card);
+  assert.deepEqual([on.home.broken, on.home.lost, on.war.fleetLost], [[...CAPITAL_PARTS], true, 1], 'jumped out');
+  for (const [ours, theirs] of [[0.5, 0.5], [1, 1], [0.6, 0.5]]) {
+    const left = flownIn(bars(ours, theirs));
+    assert.deepEqual(bank(left), [['defences', 'decks'], [], {}], `left at ${ours} to ${theirs}`);
+    const next = advanceRun(run, left, card);
+    assert.deepEqual([next.home.broken, next.home.lost, next.war.fleetLost ?? 0], [['defences', 'decks'], false, 0]);
+    assert.equal(leavingLoses(run, left), false);
+  }
+  for (const [ours, theirs] of [[0.4, 0.5], [0.5, 0.5], [0.6, 0.5]]) {
+    const died = flownIn({ ...bars(ours, theirs), player: { ...losing.player, alive: false } });
+    assert.deepEqual(bank(died), [['defences', 'decks'], [], {}], `dying at ${ours} to ${theirs} is not leaving`);
+  }
+  assert.equal(leavingLoses(run, losing), true);
+  assert.equal(leavingLoses(launch(2), losing), false, 'no battle');
+  assert.equal(leavingLoses(run, flownIn({ battleOver: 'lost' })), false, 'lost already');
 });

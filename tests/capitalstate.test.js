@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  AS_BUILT, CAPITAL_PARTS, FIX_PRICE, IMPROVE_PRICES, LEVELS_MOST, MEND_SECTORS, PART_FLOOR, TOUGHER, WHOLE_PERKS, YOUR_CAPITAL_ODDS, brokenBy, capitalPerks, fixCapital, homeAfter,
+  AS_BUILT, CAPITAL_PARTS, FIX_PRICE, IMPROVE_PRICES, LEVELS_MOST, MEND_SECTORS, PART_FLOOR, TOUGHER, WHOLE_PERKS, YOUR_CAPITAL_ODDS, battleEnd, brokenBy, capitalPerks, fixCapital, homeAfter,
   improveCapital, launchHome, leftBeside, mended, mergeCapitals, nextLevel, partOf, shipIn, withBroken,
 } from '../src/sim/capitalstate.js';
 import { createRng } from '../src/core/rng.js';
@@ -48,14 +48,28 @@ test('what its crews are still on counts as down, and a repair that stands as up
   assert.deepEqual(brokenBy(cap), ['engines']);
 });
 
-test('a battle decided leaves what it left; one left undecided the defences and the decks, and whatever is down', () => {
+/** A sim mid-battle: the two hull bars at `ours` and `theirs`, undecided, you alive. */
+const mid = (ours, theirs, over = {}) => ({
+  battleOver: null, battleLeft: null, player: { alive: true }, battleStatus: () => ({ ours: { hp: ours, max: 200 }, theirs: { hp: theirs, max: 100 } }), ...over,
+});
+
+test('an undecided battle left is lost with your bar further down than theirs, as a share; even or ahead, or dead, it is not', () => {
+  assert.equal(battleEnd(mid(99, 50)), 'lost');
+  assert.equal(battleEnd(mid(100, 50)), null, 'even');
+  assert.equal(battleEnd(mid(101, 50)), null);
+  assert.equal(battleEnd(mid(1, 100, { player: { alive: false } })), null, 'dying is not leaving');
+  assert.equal(battleEnd(mid(1, 100, { battleOver: 'won' })), 'won', 'decided is decided');
+});
+
+test('a battle lost, or left while losing, breaks all; left even or ahead the defences and the decks, and whatever is down', () => {
   const home = launched(['engines'], { bays: 1 }), battle = { rival: 'hegemony' };
   assert.deepEqual(homeAfter(home, null, { home: { cap: capital(WHOLE) } }), home, 'no battle, no harm');
+  assert.deepEqual(homeAfter(home, battle, mid(99, 50)), { broken: ALL, hit: ALL, lost: true, levels: { bays: 1 } });
   assert.deepEqual(homeAfter(home, battle, { battleOver: 'won', battleLeft: ['bays'] }), { broken: ['bays', 'engines'], hit: ['bays'], lost: false, levels: { bays: 1 } }, 'what was bought is kept');
   assert.deepEqual(homeAfter(home, battle, { battleOver: 'lost', battleLeft: ALL }), { broken: ALL, hit: ALL, lost: true, levels: { bays: 1 } });
-  const left = { battleOver: null, battleLeft: null, home: { cap: capital({ ...WHOLE, [BAY]: [0, 4] }) } };
+  const left = mid(200, 100, { home: { cap: capital({ ...WHOLE, [BAY]: [0, 4] }) } });
   assert.deepEqual(homeAfter(home, battle, left), { broken: ALL, hit: ['bays', 'defences', 'decks'], lost: false, levels: { bays: 1 } });
-  assert.deepEqual(homeAfter(home, battle, { battleOver: null, battleLeft: null, home: null }).hit, ['defences', 'decks'], 'left before it had arrived');
+  assert.deepEqual(homeAfter(home, battle, mid(200, 100, { home: null })).hit, ['defences', 'decks'], 'left before it had arrived');
   assert.equal(homeAfter(null, battle, left), null, 'no ship of yours');
   assert.deepEqual(home, launched(['engines'], { bays: 1 }), 'the run before is not touched');
 });

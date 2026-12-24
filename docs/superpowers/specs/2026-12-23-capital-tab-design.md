@@ -169,8 +169,10 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
   the 62% line itself. So *(Proposal)* none does: the scars are a look alone, kept for the war and gone with the next front.
 
 ## 7. Every other case *(Ruling)*
-- **You die in a battle, leave it, or close the page before it is decided**: the ship fights on without you. Defences and
-  Decks are broken, which is what a battle with nobody flying leaves, and whatever else is down. So leaving saves nothing.
+- **You leave a battle you are losing** (your capital's hull bar further down than the rival's, each as a share of its
+  own) before it is decided: it is a battle lost, for the ship, the war and the record *(Owner, 2026-12-24)*.
+- **You leave one that is even or going your way, or die in any**: the ship fights on without you. Defences and Decks are
+  broken, which is what a battle with nobody flying leaves, and whatever else is down.
 - **Your capital is lost**: all four are broken. For the rest of that run it is towed home: no card brings it, and no
   second battle is offered.
 - **You win**: read as the rival falls. What crews were still working on counts as broken.
@@ -264,16 +266,13 @@ Row 1 of §10, layout A. `src/sim/capitalstate.js` holds the state and its numbe
 - **A gun gone dark still stands.** §3's 2.5 parts a win counted the guns a dead fire control silences as down; here only
   what is destroyed, or still being repaired, is down.
 - **A run that ends beside the ship** breaks one of the parts still whole; with none whole nothing happens. A battle has its own
-  rule. One left undecided breaks the defences and the decks, and whatever is already down.
+  rule (§7).
 - **Lost in a battle**, it comes to no other sector of that run, and no other battle is offered in it.
 - **Broken decks** make repair and rearm dearer, and with them the repair in the price of changing ships. A battle's own
   repairs, `Hurry` and the orders cost what they did.
 - **The Hive-ark** is shown whole, with one line, "It heals itself: nothing to fix.", until PR 4.
 - **A whole part says "Nothing to fix."** No word of improvements anywhere.
 - **What crews mend next** reads "Clear two sectors and crews mend the bays.": "after your next run" was untrue of a short one.
-- **Leaving a battle that is being lost** can still save something, against §7's "saves nothing": a loss breaks all four, and a
-  battle left breaks two and what is down, so up to 1,600 credits, for the rest of the run. Built as §7 rules it; the owner may
-  want a battle left to count as lost.
 - **On the ship**: at most five fires burn at once (as in flight), one to each broken part first. The decks and engines have
   nothing breakable on the side seen, so they burn at a place on the hull. A fix shows its crew at work for 2.5 seconds.
 - **The dock's tabs** are five now: narrower under 960 pixels, and in one row clear of the sound button on a phone.
@@ -354,6 +353,34 @@ side, `src/render/capitallook.js` what shows.
 
 **Not checked**: the improved ship in motion, and its lights beside the bay you fly into, by a person; whether 5,000 and 10,000
 feel fair; what it costs a real graphics card; a real screen reader.
+
+## Leaving a losing battle counts as losing it (2026-12-24)
+The owner agreed that leaving a battle you are losing should count as a loss. §7 has the rule. It is decided in one place
+(`capitalstate.js` `battleEnd`), which settles both the ship and the war, so no way out has a check of its own.
+
+**Every way out of an undecided battle**
+
+| Way out | Before | Now, losing | Now, even or ahead |
+|---|---|---|---|
+| End run, on the pause screen | Defences, decks and what is down broken; nothing for the war | A battle lost: all four broken, the war's line pushed back | As before |
+| Closing or reloading the page (the run is banked, and its end shown on coming back) | The same as End run | A battle lost | As before |
+| Dying | Defences, decks and what is down broken; nothing for the war's battles | As before: dying is not leaving | As before |
+| Jumping | No way to: the gate opens only on a win, the warp hole only once lost | | |
+| The browser killed with no word to the page | Nothing is banked: the run is gone and the save is as it was before it | As before | As before |
+
+**Rulings while building**
+- **Losing** is the two hull bars and nothing else, with no margin: they are what decides a battle, and both are on screen (as whole
+  percentages, so two that read the same can differ by under one; the pause screen's line settles it).
+  Parts down do not count, nor does a battle whose capitals are not yet standing (the first moment of the sector).
+- **The pause screen** asks nothing before End run, so its one line of small print says "Ending the run now loses this
+  battle" in place of the note on loadouts, only while that is so. The run's end already names the battle lost and the
+  parts broken.
+- **The rest of a lost battle** is as ever: no clear credits, mastery or standing, and what your kills earned is kept.
+
+**Open**: a pilot who is losing and lets themselves be shot down is still settled more lightly than one who stays to lose
+(two parts may be spared, and the war's line is not pushed back for the battle), at the price of ending the run.
+
+**Not checked**: the line on the pause screen in a browser.
 
 ## PR 3, defences and engines (2026-12-24)
 Row 3 of §10, as "Decided", 6 and 7 have it. `src/sim/capitalguard.js` holds what the ship puts out, `src/gen/shipkit/guards.js`

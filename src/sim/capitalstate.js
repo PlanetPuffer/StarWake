@@ -24,7 +24,7 @@ const DECKS_BAR = 0.25;
 const ABANDONED = Object.freeze(['defences', 'decks']);
 /** The floor: however badly it was hurt, a broken part's own guns, bays or engines enter a battle at this share of their hull. */
 export const PART_FLOOR = 0.75;
-/** The share of hit points the first improvement of its engines adds to the whole ship: its hull bar and all its parts. */
+/** The share of hit points the first improvement of its engines adds to each of its working parts; not to its hull bar, which decides a battle (a tenth there won an average pilot 24 more in a hundred). */
 export const TOUGHER = 0.1;
 /**
  * A squadron card holds your side's capital with these odds, by its role: a defence of your own space more often than
@@ -43,14 +43,23 @@ const DECKS_SERVICE = 1.5;
 /** …and with them improved twice, this many. */
 const HALF_SERVICE = 0.5;
 
+/**
+ * How the fleet battle in `sim` stands as it is settled, 'won' or 'lost', else null. Undecided, you are leaving it: that
+ * loses it where your capital's hull bar is further down than the rival's, each as a share of its own. Even or ahead, it
+ * is left undecided, as one is whose capitals are not yet standing. Dying is not leaving, however the bars stand.
+ */
+export function battleEnd(sim) {
+  if (sim.battleOver || !sim.player.alive) return sim.battleOver;
+  const bars = sim.battleStatus(); // null before the sector's first step stands them
+  return bars && bars.ours.hp / bars.ours.max < bars.theirs.hp / bars.theirs.max ? 'lost' : null;
+}
+
 /** The part of the ship that working part `p` of a capital belongs to: the decks have none of their own. */
 export const partOf = (p) => (p.role === BAY ? 'bays' : p.role === ENGINE ? 'engines' : 'defences');
 
 /** Your capital `cap`, whole, made what `perks` (see capitalPerks) have it enter a battle as: what an earlier one broke of it, and what of it is improved. */
 export function readyShip(cap, { tough, hulls, improved }) {
   cap.improved = improved;
-  cap.hullBar.max *= tough;
-  cap.hullBar.hp *= tough;
   for (const p of cap.parts) {
     p.dmg.hullMax *= tough;
     p.dmg.hull = hulls[partOf(p)] * p.dmg.hullMax;
@@ -80,14 +89,15 @@ export const AS_BUILT = Object.freeze({ broken: Object.freeze([]), levels: Objec
 export const launchHome = ({ broken, levels }) => ({ broken: [...broken], hit: [], lost: false, levels: { ...levels } });
 
 /**
- * The run's capital `home` after `sim`'s sector: with a fleet battle in it (`battle`) decided, what that left; left
- * undecided, the ship fights on without you (ABANDONED, and what is down). The ship in any other sector is not hurt.
+ * The run's capital `home` after `sim`'s sector: with a fleet battle in it (`battle`) lost, or left while losing it (see
+ * battleEnd), all of it broken and towed home; won, what the battle left; else it fights on without you (ABANDONED, and
+ * what is down). The ship in any other sector is not hurt.
  */
 export function homeAfter(home, battle, sim) {
   if (!home || !battle) return home;
-  const cap = sim.home?.cap ?? null;
-  const left = sim.battleLeft ?? partsIn(ABANDONED, cap ? brokenBy(cap) : []);
-  return { ...home, broken: partsIn(home.broken, left), hit: partsIn(home.hit, left), lost: home.lost || sim.battleOver === 'lost' };
+  const cap = sim.home?.cap ?? null, lost = battleEnd(sim) === 'lost';
+  const left = lost ? CAPITAL_PARTS : sim.battleLeft ?? partsIn(ABANDONED, cap ? brokenBy(cap) : []);
+  return { ...home, broken: partsIn(home.broken, left), hit: partsIn(home.hit, left), lost: home.lost || lost };
 }
 
 /** `home` after a run ends in an uncleared sector beside it: one part still whole breaks, drawn from `rng`. */
@@ -113,7 +123,7 @@ export function mended({ broken, hit }, cleared) {
  * sells, else the most `battle` and `sector`), and whether a further one costs no more than the first (`flatOrders`);
  * whether ships taken aboard are ready as soon as hurried crews have them (`quick`), and pilots shot down where it flies
  * always live (`ward`); what repair and rearm aboard are multiplied by (`service`); how many times its hit points as built
- * it has in a battle (`tough`) and the share of them each part's own enter it with (`hulls`); what it puts out round itself
+ * its parts have in a battle (`tough`) and the share of them each part's own enter it with (`hulls`); what it puts out round itself
  * (`guards`: `plates`, `platforms` and `decoys`, see capitalguard.js); and what it shows of them (`improved`: the `levels`
  * bought, and the parts of them that are `dark`).
  */
