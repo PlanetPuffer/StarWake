@@ -282,3 +282,32 @@ Row 1 of §10, layout A. `src/sim/capitalstate.js` holds the state and its numbe
 
 **Not checked**: whether 800 feels fair, and the fires and the crew's work in motion, by a person; what the tab costs the graphics
 card (it is drawn as the Encounters tab's ships are); a real screen reader.
+
+## PR 2, improvements (2026-12-24)
+Row 2 of §10: the bays, engines and decks, both levels of each. 45,000 credits' worth; the defences' 15,000 are PR 3.
+`src/sim/capitalstate.js` holds the levels, their prices and what they do (`capitalPerks`), `progress.js` the wars won for each
+side, `src/render/capitallook.js` what shows.
+
+**Rulings while building**
+- **The defences** offer nothing yet: whole, they say "Nothing to fix." and carry no bars.
+- **Bought between runs only**, and a run keeps the ship it launched with, so an improvement is bought in the tab and flown next run.
+- **Quick crews** are `Hurry`, always on: ready in 4 seconds in a battle too, your wing's ships and your fleet's, and `Hurry` is
+  not sold (the bay panel says "Fast crews: repairs take 4 s, not 9").
+- **A fourth order** is a battle's. A squadron sector sells two at most, as today (an elite or a named pilot, and the
+  fighters), now at the same price as one.
+- **The flat price goes under another design's check.** The bombers and two orders more are to cost at least half of what the battle
+  pays (hangar command design, §4.3). With the bays improved twice, and only at the highest rank's 20% off, they are 0.53 of it at sector 10, just
+  under half at 11 and 0.41 at 16. All four stay above half. Built as §4 has it; the check still holds a ship as built.
+- **"Every squadron sector"** is every one it can come to: a duel and a planet's have no capital, as before, and after it is lost
+  in a battle it comes to none of that run's.
+- **The ward** has a squadron mate however their ship went (burned, broken up, or aboard a bay that was destroyed) as long as
+  the capital still takes ships in. `GOT OUT` in the comms, no pod, no shuttle to pay for, one run missed. One the Bloom takes for good
+  is not shot down, and is lost as before; in a battle your ship is losing, the ward goes with its hull bar. A mate it has home costs no trust, though they had called and you did not come.
+- **Repair and rearm at half** is before your rank's share off them, and the repair in the price of changing ships is halved with it.
+- **Wars won** are counted from now on. An older save starts from the wars in its history, which holds the last five of either side.
+  A reset takes the improvements and leaves the wars won, as §9 has it.
+- **On the ship**, nothing added is solid, as §9 has it, so none of it is in the way: the decks lie under the mouths, and the crane's
+  wall stands at the after end of each, with its arm over it, not across the mouth as the mockup drew it. The ward runs along the
+  edges of the Meridian's back, and along the Bastion's upper terraces.
+- **Broken**, what was built stays on the ship with its lights out and its engines cold, and is lit again as the part is fixed.
+- **The rival's capital** never shows any of it: that is PR 4.

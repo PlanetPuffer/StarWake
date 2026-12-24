@@ -6373,7 +6373,7 @@ export function createSim({
 
   /**
    * Bay `bay` of your capital's plan is down in a battle: whoever is aboard in it is lost with it, as its fighters are (a
-   * named mate burned: see downPilot), and whoever was making for it turns for the nearest standing, or, with none, back
+   * named mate shot down: see downPilot), and whoever was making for it turns for the nearest standing, or, with none, back
    * to the fight.
    */
   function wingBayLost(bay) {
