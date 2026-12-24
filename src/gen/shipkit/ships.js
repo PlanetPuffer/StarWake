@@ -240,7 +240,9 @@ function gunship(k) {
   k.box([0.76, 0.16, 1.9], [fx, 0.7, 0.1], { paint: 'dark' });
   k.detail(() => { for (let i = 0; i < 5; i++) k.box([0.8, 0.08, 0.1], [fx, 0.77, -0.6 + i * 0.34], { paint: 'metal' }); });
   const open = (s) => 1 - Math.max(s.brake, s.act);
-  k.move([fx + 0.46, 0.62, 0], (s) => ({ turn: [0, 0, -0.2 * open(s)] }), () => {
+  let pauldron;
+  k.move([fx + 0.46, 0.62, 0], (s) => ({ turn: [0, 0, -0.2 * open(s)] }), (part) => {
+    pauldron = part;
     k.box([1.0, 0.12, 1.12], [fx, 0.86, -0.55], { cut: 0.04, nose: [0.86, 1] });
     k.box([1.04, 0.12, 1.2], [fx, 0.9, 0.62], { cut: 0.04, paint: 'accent' });
     k.box([0.12, 0.36, 2.2], [fx + 0.52, 0.7, 0.05], { cut: 0.04 });
@@ -250,7 +252,7 @@ function gunship(k) {
   k.hull([[-1.75, 0.1, 0.05, 0.1, 2.14, -0.24], [-1.1, 0.3, 0.17, 0.26, 2.14, -0.24], [0.1, 0.3, 0.17, 0.26, 2.14, -0.24], [0.8, 0.06, 0.05, 0.1, 2.02, -0.24]], { section: 'block', both: true });
   return {
     band: { z: 0.1, len: 2.4 },
-    bar: (n) => k.box(BAR, [-0.5, topOf(core, -1.62 + n * 0.1, 0.5) + 0.015, -1.62 + n * 0.1], { paint: 'bar', both: false, cut: 0 }),
+    bar: (n) => k.ride(pauldron, true, () => k.box(BAR, [-fx, 0.965, 0.5 + n * 0.12], { paint: 'bar', both: false, cut: 0 })),
     flame: 1.37, guns: [{ at: [2.38, -0.16, -1.95], u: 0.92 }, { at: [0.6, -0.4, -2.49], u: 0.5 }],
     secondary: [{ at: [0.66, 0.3, -0.35], u: 0.72, pair: true }, { at: [0, 0.42, 0.95], u: 0.85 }, { at: [0, -0.52, 1.3], u: 0.85, dir: -1 }],
     hardpoints: {
