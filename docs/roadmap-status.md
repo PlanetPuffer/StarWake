@@ -231,6 +231,7 @@ fights at ordinary strength)*
 | Waiting for the owner | What | The coordinating session's pick |
 |---|---|---|
 | The Bloom's ship, the Grafter (#360) | Spec, two PRs: it steals guns | build as designed |
+| The Switchblade, a ninth ship every side can fly | Spec `2026-12-23-switchblade-design.md`, two PRs after the ships' redraw: boost folds its wings, brake opens them. *(Owner: "The switch blade itself looks good. Tho the weapons on it looks glued on")*; the weapons are redrawn into the hull. Open: four questions in the spec | build as designed |
 | The story and the Starwake (#358) | The story and shape E, the heavy, are chosen; its places and machines are being made plainly of space (beacons, not lamps). Open: its strength, the last chapter at rank 10, the Bloom's Wake renamed Raise | yes to each |
 
 **Passed on**: the Quiet, an unseen threat that silences the radio *(Owner: "Pass this idea. Disliked.")*. Do not offer it again.
