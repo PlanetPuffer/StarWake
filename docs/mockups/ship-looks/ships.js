@@ -157,10 +157,10 @@ function ironclad(k, { turrets = 2 } = {}) {
     }
   });
   // Shelves out of the bow for its main guns.
-  k.box([0.62, 0.2, 1.7], [0.84, -0.16, -2.0], { paint: 'dark', nose: [0.6, 0.8] });
+  k.box([0.5, 0.2, 1.7], [0.74, -0.2, -2.0], { paint: 'dark', nose: [0.6, 0.8] });
   const unit = 1.35;
   return {
-    flame: 1.56, guns: [{ at: [0.94, 0.1, -3.3], u: 0.82 }],
+    flame: 1.56, guns: [{ at: [0.82, 0.06, -3.3], u: 0.82 }],
     secondary: [{ at: [0.68, 0.46, 2.05], u: 0.72, pair: true }, { at: [0, 0.68, 2.42], u: 0.72 }, { at: [0, 0.7, -0.95], u: 0.9 }],
     hardpoints: {
       unit,
@@ -247,11 +247,9 @@ function gunship(k) {
     k.box([0.12, 0.36, 2.2], [fx + 0.52, 0.7, 0.05], { cut: 0.04 });
   });
   for (const y of [0.33, -0.33]) k.bell([fx, y, 2.32], 0.34, 0.34, { ring: 'square', long: 1.5, collar: 'dark' });
-    // Its main gun rides outside each fist, a lighter pair of the same under the nose.
-  k.box([0.3, 0.3, 1.0], [2.06, -0.2, -0.55], { paint: 'dark' });
-  k.box([0.24, 0.26, 0.7], [0.61, -0.44, -1.5], { paint: 'dark', nose: [0.8, 0.8] });
+  // Its main gun is let into the flank of each fist, a lighter pair of the same into the glacis.
   return {
-    flame: 1.37, guns: [{ at: [2.34, -0.2, -1.95], u: 0.92 }, { at: [0.61, -0.48, -2.49], u: 0.5 }],
+    flame: 1.37, guns: [{ at: [2.2, -0.2, -1.95], u: 0.92 }, { at: [0.6, -0.4, -2.49], u: 0.5 }],
     secondary: [{ at: [0.66, 0.3, -0.35], u: 0.72, pair: true }, { at: [0, 0.42, 0.95], u: 0.85 }, { at: [0, -0.52, 1.3], u: 0.85, dir: -1 }],
     hardpoints: {
       unit: 1.14,
@@ -312,10 +310,9 @@ function tendership(k) {
       });
     });
   });
-  k.box([0.3, 0.16, 0.6], [0.72, 0.5, -1.35], { paint: 'dark' }); // brackets for its guns, beside the glass
   return {
-    flame: 1.37, guns: [{ at: [0.94, 0.56, -2.5], u: 0.72 }],
-    secondary: [{ at: [tx, 0.75, 1.4], u: 0.8, pair: true }, { at: [tx, 0.75, 0.04], u: 0.8, pair: true }],
+    flame: 1.37, guns: [{ at: [0.82, 0.5, -2.5], u: 0.72 }],
+    secondary: [{ at: [tx, 0.72, 1.4], u: 0.8, pair: true, foot: 0.5, low: 0.8 }, { at: [tx, 0.72, 0.04], u: 0.8, pair: true, foot: 0.5, low: 0.8 }],
     hardpoints: {
       unit: 1.04,
       shield: { tip: [tx, 0.72, 0], edge: [[tx, 0.7, -0.3], [tx, 0.7, 1.9]], flank: { at: [1.74, 0.06, 0.7], h: 0.4, d: 1.2, yaw: 0 }, collar: { at: [0, 0.05, -0.6], hw: 0.6, hh: 0.66 } },
@@ -347,7 +344,7 @@ function nightjar(k) {
   for (const up of [1, -1]) flap(k, [[1.24, -0.005 + up * 0.012, 0.72, 0.98, 0.03], [1.62, -0.02 + up * 0.012, 0.92, 1.14, 0.03]], (s) => -0.45 * s.roll - up * 0.8 * s.brake, { paint: up > 0 ? 'patch' : 'dark' });
   return {
     flame: 0.91, guns: [{ at: [0.78, 0.13, -1.2], u: 0.5 }],
-    secondary: [{ at: skin(1.24, 0.5), u: 0.46, pair: true }, { at: [0, 0.27, 0.42], u: 0.46 }],
+    secondary: [{ at: skin(1.24, 0.5), u: 0.46, pair: true, low: 0.6 }, { at: [0, 0.25, 0.42], u: 0.46, low: 0.6 }],
     hardpoints: {
       unit: 0.56,
       shield: { tip: skin(1.4, 0.45), edge: [skin(0.85, 0.12), skin(1.6, 0.12)], flank: { at: [0.42, 0.05, -0.3], h: 0.14, d: 0.5, yaw: 0.5 }, collar: { at: [0, 0.04, 0.4], hw: 0.34, hh: 0.26 } },
@@ -389,8 +386,8 @@ function mattock(k) {
   k.box([1.2, 0.12, 0.8], [0, 0.4, 3.02], { both: false, rot: [0.1, 0, 0] });
   k.move([0.3, 0.46, 2.72], (s) => ({ turn: [-0.95 * s.brake - 0.15 * s.pitch, 0, 0] }), () => k.box([0.5, 0.06, 0.62], [0.29, 0.48, 3.03], { paint: 'accent', rot: [0.1, 0, 0] }));
   return {
-    flame: 1.48, guns: [{ at: [0.68, 0.56, -3.1], u: 0.74 }],
-    secondary: [[1, 1.15], [-1, 1.15], [1, -0.55], [-1, -0.55]].map(([s, z]) => ({ at: [s * rx, ry + 0.06, z], u: 0.86, on: rack })),
+    flame: 1.48, guns: [{ at: [0.72, 0.44, -3.1], u: 0.74 }],
+    secondary: [[1, 1.15], [-1, 1.15], [1, -0.55], [-1, -0.55]].map(([s, z]) => ({ at: [s * rx, ry + 0.06, z], u: 0.86, on: rack, seat: 'none' })),
     hardpoints: {
       unit: 0.95,
       shield: { tip: [0.8, 0.28, -2.6], edge: [[0.5, 0.2, -3.0], [1.3, 0.0, -3.1]], flank: { at: [1.35, ry, 0.3], h: 0.5, d: 1.4, yaw: 0 }, collar: { at: [0, 0, 2.3], hw: 0.54, hh: 0.48 } },
@@ -446,7 +443,7 @@ function shepherd(k) {
   flap(k, [[1.56, -0.05, 1.5, 2.1, 0.08], [1.78, -0.05, 1.7, 2.1, 0.05]], (s) => -0.4 * s.pitch - 0.4 * s.roll, { paint: 'accent' });
   return {
     flame: 1.26, guns: [{ at: [0.58, 0.02, -2.78], u: 0.74 }],
-    secondary: [{ at: [hx, 0.29, -0.72], u: 0.82, pair: true }, { at: [0, 0.25, -0.62], u: 0.62 }],
+    secondary: [{ at: [hx, 0.27, -0.72], u: 0.78, pair: true, low: 0.75 }, { at: [0, 0.25, -0.62], u: 0.62, low: 0.75 }],
     hardpoints: {
       unit: 1.17,
       shield: { tip: [hx, 0.28, -1.2], edge: [[hx, 0.26, -1.5], [hx, 0.3, 0]], flank: { at: [hx + 0.46, 0.0, 0.2], h: 0.34, d: 1.3, yaw: 0 }, collar: { at: [0, 0, 1.7], hw: 1.5, hh: 0.5 } },

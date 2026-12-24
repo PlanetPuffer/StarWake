@@ -2,6 +2,7 @@
 // costs no draw call. Each is told by its back and its outline, since that is what the chase camera sees.
 // A primary is drawn from its mouth (the origin) back along +Z; a secondary stands on the origin, up +Y, firing along -Z.
 // The Bloom's (acid sprayer, spore pod) are growths. Units: the seat's own `u`.
+// None stands on a ship: each is let into it, in a seat of the hull's own paint (SEATS), sized to the weapon it holds.
 const ball = (k, [x, y, z], r, paint, { both = x > 0, long = 1 } = {}) => k.hull([-1, -0.72, 0, 0.72, 1].map((t) => { const w = Math.max(0.02, Math.sqrt(1 - t * t)) * r; return [z + t * r * long, w, w, w, x, y]; }), { section: 'round', smooth: true, steps: 2, paint, both });
 const tube = (k, [x, y], z0, z1, r, paint, o = {}) => k.drum([x, y], [[z0, 0.001, 0.001, 'soot'], [z0, r * 0.7, r * 0.7, paint], [z0, r, r, paint], [z1, r, r, paint], [z1, 0.001, 0.001, paint]], { seg: 12, ...o });
 const kick = (s) => ({ slide: [0, 0, 0.16 * s.kick] });
@@ -38,10 +39,10 @@ export const PRIMARIES = {
   },
   /** Five needles in a row out of a flat, wide box. */
   needlegun(k) {
-    k.move([0, 0, 0.6], kick, () => { for (const x of [0, 0.16, 0.32]) k.rod([x, 0, 0], [x, 0, 1], 0.035, { paint: 'metal', both: x > 0, seg: 6 }); });
-    k.box([0.98, 0.18, 0.16], [0, 0, 0.42], { paint: 'dark', both: false });
-    k.box([1.06, 0.3, 0.8], [0, 0, 1.15], { paint: 'accent', both: false, nose: [0.9, 0.7] });
-    for (const x of [0, 0.2, 0.4]) k.box([0.11, 0.07, 0.05], [x, 0.02, 1.56], { paint: 'lamp', both: x > 0, cut: 0 });
+    k.move([0, 0, 0.6], kick, () => { for (const x of [0, 0.15, 0.3]) k.rod([x, 0, 0], [x, 0, 1], 0.035, { paint: 'metal', both: x > 0, seg: 6 }); });
+    k.box([0.86, 0.18, 0.16], [0, 0, 0.42], { paint: 'dark', both: false });
+    k.box([0.92, 0.3, 0.8], [0, 0, 1.15], { paint: 'accent', both: false, nose: [0.9, 0.7] });
+    for (const x of [0, 0.17, 0.34]) k.box([0.11, 0.07, 0.05], [x, 0.02, 1.56], { paint: 'lamp', both: x > 0, cut: 0 });
     k.box([0.3, 0.2, 0.5], [0, 0.2, 1.15], { paint: 'dark', both: false });
   },
   /** A coil of rings round a spindle, three prongs in front, a lit ball behind. */
@@ -77,8 +78,8 @@ export const PRIMARIES = {
       for (const z of [0.12, 0.66]) k.drum([0, 0], [[z, 0.1, 0.1, 'dark'], [z, 0.26, 0.26, 'dark'], [z + 0.1, 0.26, 0.26, 'dark'], [z + 0.1, 0.1, 0.1, 'dark']], { both: false, seg: 12 });
     });
     k.drum([0, 0], [[1.0, 0.2, 0.2, 'dark'], [1.0, 0.31, 0.31, 'dark'], [1.5, 0.31, 0.31, 'dark'], [1.62, 0.18, 0.18, 'metal'], [1.62, 0.001, 0.001, 'metal']], { both: false, seg: 14 });
-    k.box([0.4, 0.62, 0.62], [0.46 * side, 0.12, 1.25], { paint: 'accent', both: false });
-    k.box([0.3, 0.14, 0.24], [0.2 * side, 0.36, 1.2], { paint: 'metal', both: false });
+    k.box([0.36, 0.5, 0.62], [0.36 * side, 0.2, 1.25], { paint: 'accent', both: false });
+    k.box([0.3, 0.14, 0.24], [0.1 * side, 0.36, 1.2], { paint: 'metal', both: false });
   },
   /** A swollen gland behind a horn spout, two lit sacs on it. */
   acidsprayer(k) {
@@ -171,22 +172,58 @@ export const SECONDARIES = {
   },
 };
 
-/** A slot with nothing in it: a bare plate with its bolts. */
-const bare = (k) => { k.box([0.5, 0.07, 0.7], [0, 0.035, 0], { paint: 'dark', both: false }); k.box([0.14, 0.05, 0.4], [0, 0.09, 0], { paint: 'metal', both: false }); };
+/** A slot with nothing in it: a lid over its well. */
+const bare = (k) => { k.box([0.72, 0.1, 1.0], [0, 0.22, 0], { paint: 'dark', both: false }); k.box([0.14, 0.05, 0.4], [0, 0.28, 0], { paint: 'metal', both: false }); };
+
+/** Where each primary's cowl holds it: from `z0` to `z1`, `w` half its width inside, `top` how high the hood over its front end stands, `hood` how long that is. */
+const COWL = {
+  pulse: { z0: 0.8, z1: 1.45, w: 0.32, top: 0.19 }, scatter: { z0: 0.6, z1: 1.2, w: 0.43, top: 0.36 }, rail: { z0: 1.45, z1: 2.3, w: 0.18, top: 0.34 }, needlegun: { z0: 0.72, z1: 1.45, w: 0.46, top: 0.19 },
+  arccaster: { z0: 0.5, z1: 1.35, w: 0.33, top: 0.24, hood: 0.12 }, ricochet: { z0: 0.6, z1: 1.55, w: 0.24, top: 0.2, hood: 0.2 }, beamcarbine: { z0: 1.05, z1: 1.7, w: 0.31, top: 0.3 }, massdriver: { z0: 0.92, z1: 1.5, w: 0.32, top: 0.33, hood: 0.2 }, acidsprayer: { z0: 0.8, z1: 1.6, w: 0.36, top: 0.22, hood: 0.16 },
+};
+/** Where each secondary's well holds it: from `a` to `b`, `w` half its width inside, `wall` how high its walls stand. */
+const WELL = {
+  seeker: { a: -0.45, b: 0.5, w: 0.48, wall: 0.36 }, penetrator: { a: -0.5, b: 0.6, w: 0.5, wall: 0.36 }, swarm: { a: -0.4, b: 0.42, w: 0.49, wall: 0.4 }, lance: { a: -0.5, b: 0.6, w: 0.24, wall: 0.36 }, flak: { a: -0.4, b: 0.5, w: 0.42, wall: 0.3 },
+  mines: { a: -0.5, b: 0.45, w: 0.46, wall: 0.4 }, emp: { a: -0.35, b: 0.35, w: 0.48, wall: 0.4 }, siegemortar: { a: -0.4, b: 0.5, w: 0.42, wall: 0.36 }, sporepod: { a: -0.4, b: 0.5, w: 0.42, wall: 0.3 }, bare: { a: -0.45, b: 0.45, w: 0.38, wall: 0.24 },
+};
+const SINK = 0.1; // a weapon stands this far down in its well
+
+/** What holds a weapon, in the hull's paint: `nacelle` for a gun, drawn about its axis; `well` and `pylon` for a secondary, drawn on the skin it stands in. `foot`: how far down they reach, for a skin that falls away. */
+export const SEATS = {
+  /** A cowl round a gun's middle: barrels out of a dark lip in front, its back and its top showing behind the hood. */
+  nacelle(k, { z0, z1, w, top, hood = 0.28 }, { foot = 0.46 } = {}) {
+    const o = w + 0.1, d = -foot;
+    k.channel([[z0 - 0.6, 0.05, 0.08, 0.04, -0.24, -0.23, -0.3], [z0 - 0.02, w, o, o * 0.62, -0.2, 0.0, d], [z0 + 0.2, w, o + 0.03, o * 0.66, -0.2, 0.06, d], [z1, w, o + 0.03, o * 0.66, -0.2, 0.06, d], [z1 + 0.25, w * 0.86, o * 0.9, o * 0.55, -0.24, -0.12, d * 0.9], [z1 + 0.7, w * 0.3, o * 0.4, 0.05, -0.28, -0.26, -0.34]], { shut: true });
+    k.drum([0, 0], [[z0 + 0.06, 0.001, 0.001, 'soot'], [z0 + 0.06, w * 0.88, top * 0.84, 'dark'], [z0 - 0.04, w * 0.94, top * 0.92, 'dark'], [z0 - 0.04, o, top + 0.04, 'body'], [z0 + 0.04, o + 0.035, top + 0.08, 'body'], [z0 + hood, o + 0.03, top + 0.07, 'dark'], [z0 + hood, w * 0.9, top * 0.9, 'dark']], { ring: 'square', both: false });
+  },
+  /** A dark well between two walls that rise out of the skin, long in front and behind: what stands in it is half inside the ship. */
+  well(k, { a, b, w, wall }, { foot = 0.3, flare = 0.18, low = 1 } = {}) {
+    const o = w + 0.13, f = 0.03, d = -foot, h = wall * low;
+    k.channel([[a - 0.6, w * 0.5, w * 0.56, w * 0.7, f, f + 0.01, d], [a - 0.05, w, o, o + flare * 0.8, f, h * 0.6, d], [a + 0.25, w, o, o + flare, f, h, d], [b - 0.2, w, o, o + flare, f, h, d], [b + 0.05, w, o, o + flare * 0.8, f, h * 0.68, d], [b + 0.6, w * 0.5, w * 0.56, w * 0.7, f, f + 0.01, d]]);
+  },
+  /** A faired foot, wide at the skin and narrow under the weapon, for one that hangs clear of the ship. */
+  pylon(k, { a, b, w }, { foot = 0.16 } = {}) {
+    k.hull([[a - 0.35, 0.02, 0.1, foot], [a, w * 0.62, 0.16, foot], [b, w * 0.62, 0.16, foot], [b + 0.35, 0.02, 0.1, foot]], { section: [[0, 1], [0.34, 1], [0.5, 0], [1, -1], [0, -1]] });
+  },
+};
+const STAND = { well: -SINK, pylon: 0.08 }; // how high over the skin a weapon stands in each
 
 /**
  * Puts `loadout` ({ primary, secondaries: [{ id, charges } or null, …] }, its open slots only) on a ship drawn in `k`: its primary at every
- * gun seat (`guns`: { at: its mouth, u, on }), each open slot's secondary at that slot's seat (`secondary`: { at, u, dir, on,
- * pair }: `pair` the same weapon both sides, sharing its charges out; `on`, for either, the moving part it rides).
+ * gun seat (`guns`: { at: its mouth, u, on, seat }), each open slot's secondary at that slot's seat (`secondary`: { at, u, dir, on,
+ * pair, seat }: `pair` the same weapon both sides, sharing its charges out; `on`, for either, the moving part it rides; `seat`
+ * which of SEATS holds it, `none` where the ship itself has a bay for it, `foot` how deep that reaches, `flare` how far a well's flanks slope out and `low` the share of their height its walls keep).
  */
 export function arm(k, { guns, secondary }, loadout) {
   const seated = (on, left, put) => (on === undefined ? put() : k.ride(on, left, put));
-  for (const { at: [x, y, z], u, on } of guns) for (const s of [1, -1]) seated(on, x * s < 0, () => k.place([x * s, y, z], u, () => PRIMARIES[loadout.primary](k, s)));
+  for (const { at: [x, y, z], u, on, seat = 'nacelle', foot } of guns) for (const s of [1, -1]) seated(on, x * s < 0, () => k.place([x * s, y, z], u, () => { SEATS[seat]?.(k, COWL[loadout.primary], { foot }); PRIMARIES[loadout.primary](k, s); }));
   loadout.secondaries.forEach((item, slot) => {
     const seat = secondary[slot], sides = seat.pair ? [1, -1] : [1];
     sides.forEach((s, side) => {
       const [x, y, z] = seat.at, mine = item ? Array.from({ length: item.charges }, (_, n) => n).filter((n) => n % sides.length === side || item.charges === 1) : [];
-      const put = () => k.place([x * s, y, z], seat.u, () => (item ? SECONDARIES[item.id](k, { rounds: Math.max(1, mine.length), one: (i, draw) => { if (i < mine.length) k.load(slot, mine[i], draw); } }) : bare(k)), seat.dir ?? 1);
+      const kind = seat.seat ?? 'well', put = () => k.place([x * s, y, z], seat.u, () => {
+        SEATS[kind]?.(k, WELL[item?.id ?? 'bare'], { foot: seat.foot, flare: seat.flare, low: seat.low });
+        k.place([0, STAND[kind] ?? 0, 0], 1, () => (item ? SECONDARIES[item.id](k, { rounds: Math.max(1, mine.length), one: (i, draw) => { if (i < mine.length) k.load(slot, mine[i], draw); } }) : bare(k)));
+      }, seat.dir ?? 1);
       seated(seat.on, x * s < 0, put);
     });
   });
