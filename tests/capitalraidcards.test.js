@@ -142,6 +142,19 @@ test("the navies' raids keep their odds, and give way to a Hive-ark on another c
   assert.ok(Math.abs(held / n - CAPITAL_RAID_ODDS) < 0.03, `${held / n}`);
 });
 
+test("a draw's navy raid gives way to a Hive-ark beside it, and is never on a rank's extra card", () => {
+  // Enough draws that some thirty navy cards could each have held a raid at CAPITAL_RAID_ODDS, either way.
+  const perks = rankPerks(7), navys = (c) => c.territory.kind === 'rival' && !bloomHeld(c.territory) && c.mix.kind === 'solo' && !c.planet;
+  let beside = 0, extra = 0;
+  for (let seed = 1; seed <= 12000 && (beside < 30 || extra < 30); seed++) {
+    const run = { ...createRun(seed, [], 'wayfarer', 'compact'), sector: 9, lastPlanet: 8, territory: fillTerritory('yours', 'compact', 'hegemony') };
+    const cards = routeCards(run, perks), own = cards.slice(0, -1); // a Brigadier's one card more, the last
+    if (own.some((c) => c.capital === 'hiveark')) for (const c of own.filter(navys)) { beside++; assert.equal(c.capital, null, `seed ${seed}, beside an ark`); }
+    if (navys(cards.at(-1))) { extra++; assert.equal(cards.at(-1).capital, null, `seed ${seed}, a rank's extra card`); }
+  }
+  assert.ok(beside >= 30 && extra >= 30, `${beside} beside an ark, ${extra} extra`);
+});
+
 test('the raid changes nothing else on the cards: drawn on a stream of its own', () => {
   const strip = (draw) => draw.map(({ capital, twist, ...rest }) => rest);
   const none = cardsAt('hegemony', 8, { raids: CAPITAL_RAIDS_MOST }), some = cardsAt('hegemony', 8);

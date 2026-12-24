@@ -203,6 +203,7 @@ function keepAWayOn(run, k, route, cards) {
   const biome = last.planet ? descentBiome(last.sectorSeed, k, territory) : null;
   return [...cards.slice(0, -1), { ...last, territory, biome }];
 }
+
 /**
  * `cards` (sector `k`'s, drawn for `run` along `route`, the first `count` the route's own and the rest a rank's extra, its
  * curve place `level`) with the capital raids drawn (see capitalraid.js raidCard) on a stream of their own, each card
