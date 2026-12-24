@@ -212,3 +212,26 @@ Rulings:
 - **For step 5:** `buildKitShip` picks a ship's wounds from all it draws, so another gun or the far version moves them. Pick them once from the bare hull and pass them in (`wounds`).
 
 Left to later steps: the ship's budgets (17,500 triangles near and 9,500 far, a fight's 20 draws), which need the hulls; shields and modules (`kit.other` takes them); cloak; the overdrive's dial; wrecks' colours; the build cache; the smoke moved to the wounds. The enemies' glow dial (how far the glow stands behind the hull) is their own first step; `uHalo` is here.
+
+### Step 3: the Wayfarer and the Ironclad (branch `ship-hulls`)
+
+The two ships are drawn from the kit wherever they are drawn: yours, wingmen, rivals, the dock, its blueprint, the hangar, the Encounters show and wrecks. `src/sim` is untouched and `simtrace` is the same. The plan's recipes stay as what the sim knows; the plan also records what is fitted (`plan.fitted`, `src/gen/shipkit/fit.js`), for these two designs only.
+
+| Module | What it holds |
+|---|---|
+| `src/gen/shipkit/ships.js`, `spots.js` | the two hulls, their seats, dress band and bar plates; where growths go |
+| `src/render/kitbuild.js` | a plan to geometry: hull, weapons, rounds, shields and modules, growth, bars; kept (48) and shared; built at once or a slice at a time |
+| `src/render/playership.js` | the ship as the game draws it, with `buildShipMesh`'s handle, its motion, rounds, far version, cloak and drawn guns |
+
+Figures, from `tests/kitgame.test.js` and node: the heaviest weapons make the Wayfarer 12,446 triangles near and 7,634 far, the Ironclad 17,236 and 8,904. The Bloom's growths add up to 3,584 near and 1,008 far on top, so a grown-over Ironclad with the heaviest weapons is over the near budget, as it was in the mockup; shields and modules are on top as written above. A full build takes 70 to 140 ms in node, in slices of at most about 15 ms.
+
+Differs from the approved drawings:
+
+- The Wayfarer's one wide flame is drawn in and softened as it runs, further on a boost, and fades out when braking cuts it short, where it read as a pane hung under the ship. Its lower lip is in the hull's paint with ribs and an edge, to read as a brake flap. Its outline is unchanged.
+- Creases and worn edges are worked out a few pieces at a time, so two pieces that touch do not share them across a cut.
+
+Rulings:
+
+- Your own ship is built at once (as the dock shows a change at once). Any other is never built all at once: it is asked for, built a few milliseconds a frame (in the jump for those there as it opens, and for the sector's rival flight), and drawn as nothing until its far version is built, a few frames into its arrival.
+- A shot's flash and the first 12 units of its bolt are drawn from the drawn gun nearest the sim's, across the ship; a turret's shot is where the sim has it. A bolt turned back or bounced is drawn where it is.
+- Nothing of the old drawings could be deleted: the old recipes are what the sim knows, and the hardware models still draw the other six ships (step 4).
