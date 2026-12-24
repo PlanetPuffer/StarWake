@@ -380,8 +380,8 @@ export function createActors(sim, root) {
   const thrusters = createThrusters(group);
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
   const damage = createDamageLook(effects);
-  const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos));
-  const warships = createWarshipViews(group, new THREE.Vector3().fromArray(sim.plan.star.pos)); // the bosses drawn whole, and what falls off them
+  const warships = createWarshipViews(group); // the bosses drawn whole, and what falls off them
+  const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
   let fumes = 0; // until the acid on you next fumes
   const cloud = createCloudView(group, sim.cloud.max);
@@ -886,7 +886,7 @@ export function createActors(sim, root) {
       thrusters.end();
       fins.update(ships.values());
       turrets.update(ships.values(), dt);
-      warships.update(dt, sim.time - (1 - alpha) * stepDt, time, quality, recoil);
+      warships.update(dt, sim.time - (1 - alpha) * stepDt, recoil);
 
       const player = sim.player;
       const p = ships.get(player.id);

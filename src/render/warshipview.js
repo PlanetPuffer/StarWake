@@ -12,11 +12,10 @@ import { RACK_TELL, gunWarning } from '../sim/dreadnought.js';
 import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
 import { HARD_GLOW, SEAL_GLOW } from './ships.js';
 import { createWarship, makeShapes, shapeMade, wantShape } from './warship.js';
-import { createWreckFire } from './wreckfire.js';
 
 /** Each warship boss's designs by form, and its holder's paints. */
 const WARSHIPS = { dreadnought: { designs: DREADNOUGHTS, paints: DREADNOUGHT_PAINTS } };
-const MOST_FIRE = 260;       // tongues and trails: two of them burning from end to end
+const MOST_FIRES = 260;      // tongues and trails: two of them burning from end to end
 const OPENS = 0.3, SHUTS = 0.8; // a rack's lids open over the last this long of its tell, and shut in this long after
 const WORN = [['citadel', 0.65], ['citadel-left', 0.65], ['stern', 0.45], ['stern-left', 0.45], ['tower', 0.15], ['tower-left', 0.15]]; // its hull opens as it falls to these shares
 const FALLEN = 16, FADE = 2; // what falls off it drifts this long (s), shrinking away over its last this long…
@@ -46,10 +45,9 @@ export function aimed(fitting, { yaw, pitch }, state) {
   state.pitch = over * pitch;
 }
 
-/** The warships under `group`, blasting through `effects`, lit by the star at `sun`. See the top of this file. */
-export function createWarshipViews(group, sun) {
+/** The warships under `group`. What of them burns (`fires`, at most `most` tongues and trails) is drawn with the fallen wrecks' fire (fallen.js). See the top of this file. */
+export function createWarshipViews(group) {
   const views = new Map(), wrecks = [], loose = [], fires = [];
-  const fire = createWreckFire(group, MOST_FIRE, sun);
   let spare = null; // the one that is coming, made ahead: `{ design, side, ship, shown }`
 
   const build = (role, design, side) => createWarship(design, { paints: WARSHIPS[role].paints[side] ?? {} });
@@ -99,6 +97,7 @@ export function createWarshipViews(group, sun) {
   }
 
   return {
+    fires, most: MOST_FIRES,
     /** The hull boss `role` of `side` comes in at `curve` is to be made, and kept ready; nothing for a boss that is no warship. */
     want(role, curve, side) {
       if (!WARSHIPS[role]) return;
@@ -150,7 +149,7 @@ export function createWarshipViews(group, sun) {
       v.ship = null; // no more its mesh's to dispose of
     },
     /** A frame on, once every ship stands where it is drawn: `time` the sim's, and `recoil(age)` a barrel's (actors.js). */
-    update(dt, time, seconds, quality, recoil) {
+    update(dt, time, recoil) {
       fires.length = 0;
       if (spare?.ship && spare.shown++ > 1) spare.ship.object.visible = false;
       for (const v of views.values()) {
@@ -201,13 +200,11 @@ export function createWarshipViews(group, sun) {
         ship.update(dt);
         if (left > HULK_FADE) fires.push(...ship.fires);
       }
-      fire.sync(fires, seconds, quality);
     },
     dispose() {
       for (const l of loose) l.dispose();
       for (const w of wrecks) w.ship.dispose();
       spare?.ship?.dispose();
-      fire.dispose();
     },
   };
 }

@@ -59,9 +59,9 @@ function heated(geometry, hearths, reach) {
  * The fallen under `group`, lit by the star at `sun`: `add(id, pieces, wreck, pos, size)` leaves ship `id`'s, `size`
  * across, of its `pieces` (`{ geometry, center, reach }`, in its frame) in an `explode` event's `wreck` at `pos`, and
  * returns those it did not keep; `raise(id)` takes one away at once; `update(dt, capitals, quality)`;
- * `count`; `dispose()`.
+ * `count`; `dispose()`. `also`: what else burns with them, in the one draw (its `fires` each frame, of `most` tongues and trails).
  */
-export function createFallen(group, sun) {
+export function createFallen(group, sun, also = { fires: [], most: 0 }) {
   const material = burntMaterial(RENT, { fill: FILL, heat: true });
   // Shown to the view's compile from the start (hidden), so the first to fall compiles nothing mid-fight.
   const swatch = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
@@ -71,8 +71,8 @@ export function createFallen(group, sun) {
   swatch.visible = false;
   group.add(swatch);
   // One more than stay, as the oldest goes while the newest comes; and more than one may be going.
-  const fire = createWreckFire(group, (MAX_FALLEN + 4) * (HEARTHS[1] * TONGUES + 2), sun);
-  const all = []; // oldest first
+  const fire = createWreckFire(group, (MAX_FALLEN + 4) * (HEARTHS[1] * TONGUES + 2) + also.most, sun);
+  const all = [], burning = []; // oldest first; and all that burns this frame
   let looked = 0, time = 0;
 
   function drop(i) {
@@ -143,7 +143,9 @@ export function createFallen(group, sun) {
         f.over.applyQuaternion(_turn); // the tumble rolls with it
         mesh.scale.setScalar(Math.min(1, f.left / HULK_FADE));
       }
-      fire.sync(all, time, quality);
+      burning.length = 0;
+      burning.push(...all, ...also.fires);
+      fire.sync(burning, time, quality);
     },
     dispose() {
       while (all.length) drop(0);
