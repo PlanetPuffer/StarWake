@@ -181,7 +181,7 @@ export function flameMesh(geometry, color, radius, base, moves) {
           gl_Position = projectionMatrix * c; return;
         }
         float t = position.z, hot = size.z, r = mix(0.9, 0.6, hot) * (1.0 + 0.16 * sin(3.14159 * min(1.0, t * 2.6))) * pow(1.0 - t, 0.75);
-        float slim = mix(1.0, min(size.x, size.y) / max(size.x, size.y), 0.35 * t); // a wide flame draws in as it runs
+        float slim = mix(1.0, min(size.x, size.y) / max(size.x, size.y), 0.9 * sqrt(t)); // a wide flame draws in as it runs
         vec2 wide = size.x > size.y ? vec2(size.x * slim, size.y) : vec2(size.x, size.y * slim);
         vec3 p = centre + vec3(position.xy * wide * r, t * uLong * mix(1.0, 0.55, hot));
         vec3 n = vec3(position.xy / wide, 0.0); if (part > -0.5) { // with its bell, as if the bell did not flare

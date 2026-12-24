@@ -120,7 +120,7 @@ export const SECONDARIES = {
     for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) {
       const x = (i - 1.5) * 0.2, y = 0.2 + j * 0.2;
       k.drum([x, y], [[0.44, 0.075, 0.075, 'soot'], [0.505, 0.075, 0.075, 'soot'], [0.505, 0.001, 0.001, 'soot']], { both: false, seg: 6 });
-      one(rounds > 1 ? Math.floor((i * rounds) / 4) : 0, () => { for (const [a, b] of [[0.45, 0.54], [-0.56, -0.45]]) k.drum([x, y], [[a, 0.001, 0.001, 'metal'], [a, 0.065, 0.065, 'metal'], [b, 0.065, 0.065, 'metal'], [b, 0.001, 0.001, 'metal']], { both: false, seg: 8 }); });
+      one(rounds > 1 ? Math.floor((i * rounds) / 4) : 0, () => { k.drum([x, y], [[0.45, 0.065, 0.065, 'metal'], [0.54, 0.065, 0.065, 'metal'], [0.54, 0.001, 0.001, 'metal']], { both: false, seg: 8 }); k.drum([x, y], [[-0.56, 0.001, 0.001, 'metal'], [-0.56, 0.065, 0.065, 'metal'], [-0.45, 0.065, 0.065, 'metal']], { both: false, seg: 8 }); });
     }
   },
   /** A long spar with a lit tip, its charge a bright bar down its back. */
@@ -193,12 +193,13 @@ export const SEATS = {
   nacelle(k, { z0, z1, w, top, hood = 0.28 }, { foot = 0.46 } = {}) {
     const o = w + 0.1, d = -foot;
     k.channel([[z0 - 0.6, 0.05, 0.08, 0.04, -0.24, -0.23, -0.3], [z0 - 0.02, w, o, o * 0.62, -0.2, 0.0, d], [z0 + 0.2, w, o + 0.03, o * 0.66, -0.2, 0.06, d], [z1, w, o + 0.03, o * 0.66, -0.2, 0.06, d], [z1 + 0.25, w * 0.86, o * 0.9, o * 0.55, -0.24, -0.12, d * 0.9], [z1 + 0.7, w * 0.3, o * 0.4, 0.05, -0.28, -0.26, -0.34]], { shut: true });
-    k.drum([0, 0], [[z0 + 0.06, 0.001, 0.001, 'soot'], [z0 + 0.06, w * 0.88, top * 0.84, 'dark'], [z0 - 0.04, w * 0.94, top * 0.92, 'dark'], [z0 - 0.04, o, top + 0.04, 'body'], [z0 + 0.04, o + 0.035, top + 0.08, 'body'], [z0 + hood, o + 0.03, top + 0.07, 'dark'], [z0 + hood, w * 0.9, top * 0.9, 'dark']], { ring: 'square', both: false });
+    const lip = [[z0 + 0.06, 0.001, 0.001, 'soot'], [z0 + 0.06, w * 0.88, top * 0.84, 'dark'], [z0 - 0.04, w * 0.94, top * 0.92, 'dark'], [z0 - 0.04, o, top + 0.04, 'body']], back = [[z0 + 0.04, o + 0.035, top + 0.08, 'body'], [z0 + hood, o + 0.03, top + 0.07, 'dark'], [z0 + hood, w * 0.9, top * 0.9, 'dark']];
+    k.drum([0, 0], k.fine ? [...lip, ...back] : [lip[3], ...back.slice(1)], { ring: 'square', both: false });
   },
   /** A dark well between two walls that rise out of the skin, long in front and behind: what stands in it is half inside the ship. */
-  well(k, { a, b, w, wall }, { foot = 0.3, flare = 0.18, low = 1 } = {}) {
+  well(k, { a, b, w, wall }, { foot = 0.3, flare = 0.18, low = 1, run = 0.6 } = {}) {
     const o = w + 0.13, f = 0.03, d = -foot, h = wall * low;
-    k.channel([[a - 0.6, w * 0.5, w * 0.56, w * 0.7, f, f + 0.01, d], [a - 0.05, w, o, o + flare * 0.8, f, h * 0.6, d], [a + 0.25, w, o, o + flare, f, h, d], [b - 0.2, w, o, o + flare, f, h, d], [b + 0.05, w, o, o + flare * 0.8, f, h * 0.68, d], [b + 0.6, w * 0.5, w * 0.56, w * 0.7, f, f + 0.01, d]]);
+    k.channel([[a - run, w * 0.5, w * 0.56, w * 0.7, f, f + 0.01, d], [a - 0.05, w, o, o + flare * 0.8, f, h * 0.6, d], [a + 0.25, w, o, o + flare, f, h, d], [b - 0.2, w, o, o + flare, f, h, d], [b + 0.05, w, o, o + flare * 0.8, f, h * 0.68, d], [b + run, w * 0.5, w * 0.56, w * 0.7, f, f + 0.01, d]]);
   },
   /** A faired foot, wide at the skin and narrow under the weapon, for one that hangs clear of the ship. */
   pylon(k, { a, b, w }, { foot = 0.16 } = {}) {
@@ -211,7 +212,7 @@ const STAND = { well: -SINK, pylon: 0.08 }; // how high over the skin a weapon s
  * Puts `loadout` ({ primary, secondaries: [{ id, charges } or null, …] }, its open slots only) on a ship drawn in `k`: its primary at every
  * gun seat (`guns`: { at: its mouth, u, on, seat }), each open slot's secondary at that slot's seat (`secondary`: { at, u, dir, on,
  * pair, seat }: `pair` the same weapon both sides, sharing its charges out; `on`, for either, the moving part it rides; `seat`
- * which of SEATS holds it, `none` where the ship itself has a bay for it, `foot` how deep that reaches, `flare` how far a well's flanks slope out and `low` the share of their height its walls keep).
+ * which of SEATS holds it, `none` where the ship itself has a bay for it, `foot` how deep that reaches, `flare` how far a well's flanks slope out, `low` the share of their height its walls keep, and `run` how far they run out before and behind).
  */
 export function arm(k, { guns, secondary }, loadout) {
   const seated = (on, left, put) => (on === undefined ? put() : k.ride(on, left, put));
@@ -221,7 +222,7 @@ export function arm(k, { guns, secondary }, loadout) {
     sides.forEach((s, side) => {
       const [x, y, z] = seat.at, mine = item ? Array.from({ length: item.charges }, (_, n) => n).filter((n) => n % sides.length === side || item.charges === 1) : [];
       const kind = seat.seat ?? 'well', put = () => k.place([x * s, y, z], seat.u, () => {
-        SEATS[kind]?.(k, WELL[item?.id ?? 'bare'], { foot: seat.foot, flare: seat.flare, low: seat.low });
+        SEATS[kind]?.(k, WELL[item?.id ?? 'bare'], { foot: seat.foot, flare: seat.flare, low: seat.low, run: seat.run });
         k.place([0, STAND[kind] ?? 0, 0], 1, () => (item ? SECONDARIES[item.id](k, { rounds: Math.max(1, mine.length), one: (i, draw) => { if (i < mine.length) k.load(slot, mine[i], draw); } }) : bare(k)));
       }, seat.dir ?? 1);
       seated(seat.on, x * s < 0, put);
