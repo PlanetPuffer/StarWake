@@ -101,6 +101,8 @@ export function createRadar(parent) {
   }
 
   return {
+    /** What it stands in: the disc and the key. */
+    parts: [root, legend],
     place(p) {
       if (Boolean(p) !== bandShown) {
         bandShown = Boolean(p);

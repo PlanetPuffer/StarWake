@@ -304,25 +304,3 @@ test('a part gone blinks its bar and broadside, and a new sector does not blink 
   hud.clear();
   assert.ok(!has('.battle-side', 'hit') && !has('.battle-broadside', 'changed'), 'nothing left to replay');
 });
-
-test("a battle's marks are laid out clear of the comms once the log has a top, as in a browser", async (t) => {
-  const { installDom } = await import('./domkit.js');
-  installDom();
-  document.body.toggleAttribute = () => {};
-  globalThis.window.innerWidth = 1280;
-  globalThis.window.innerHeight = 720;
-  const { createHud } = await import('../src/ui/hud.js');
-  const { PerspectiveCamera } = await import('three');
-  const root = document.createElement('div'), hud = createHud(root);
-  const boxes = Object.getPrototypeOf(root);
-  boxes.getBoundingClientRect = () => ({ left: 0, top: 500, bottom: 100, width: 0, height: 0 });
-  t.after(() => delete boxes.getBoundingClientRect);
-  const camera = new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6);
-  camera.updateMatrixWorld(true);
-  const view = { poseOf: (x) => ({ position: x.flight.position, quaternion: x.flight.quaternion }) };
-  const sim = launched(battleSector());
-  const draw = () => hud.update(sim, view, camera, 60, 1 / 60, { locked: true, cursor: { x: 0, y: 0 }, steerArmed: true }, { lock: null, incoming: [] });
-  draw(); // the log measured
-  assert.doesNotThrow(draw);
-  assert.ok(root.querySelectorAll('.raid-mark').length > 0, 'there were marks to lay');
-});

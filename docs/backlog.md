@@ -1773,9 +1773,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## Capital raid PR 2 (the scramble)
 
-- A raid's marks allocate a few arrays and closures a frame (`raidMarks`, `stepsOf`, `markKeepOuts`, `layoutMarks`).
-- The marks' keep-out boxes are estimates of where the HUD's words stand; only the goal line, steps and card are held to
-  the real styles (`tests/capitalraidlayout.test.js`).
+- A raid's marks allocate a few arrays and closures a frame (`raidMarks`, `stepsOf`, `layoutMarks`).
 
 ## City life (city look PR 2), deferred from review
 
@@ -2145,7 +2143,12 @@ it), and add new deferred findings here in the PR that defers them.
   (`src/audio/sounds.js`) drops all but the first call, so the rising pings of `breach(link)` do not play. The library
   leaves them out for that reason; add their file when this is fixed.
 
-## The flight deck (hud-deck)
+## Arrows, labels and warnings (hud-warnings)
 
-- With the fullest kit (more than any ship carries today) the comms can meet the deck and its line in windows outside
-  the three required sizes, such as 1280×1024 and 1600×1200.
+- The log still measures itself when a line joins or leaves it (`fit` in `src/ui/hud.js`, as it always has), which makes the
+  browser lay the page out within that one frame. It could go by the measured panels once step 3 redraws the log.
+- The names over ships stay 11 and 12 px on a 2K monitor, where the panels' words grow to 15. If they read small there,
+  scale them, and the widths `src/ui/hud.js` reckons them at (`LABEL_CHAR`), with the window as the panels are.
+- With reduced motion asked for, the battle bars' blink when a part is lost, their broadside's change and the ion storm's
+  crawl still run (`src/index.template.html`): for step 3, which redraws the top of the screen.
+- In a window much taller than it is wide (1200×1600) the fullest deck covers the radar. No screen the owner names is one.
