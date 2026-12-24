@@ -2,12 +2,12 @@
 // the same ships flown in the sim by scripted hands.
 //
 //   node tests/tools/sideships.mjs ['<overrides>'] [parity|bands|perks|ships|rank6|nightjar]
-//   node tests/tools/sideships.mjs ['<overrides>'] sim [ordinary|squadron|boss|duel] [--ship shepherd|ironclad]
+//   node tests/tools/sideships.mjs ['<overrides>'] sim [ordinary|squadron|boss|duel] [--ship shepherd|ironclad|grafter]
 //     [--perks aab] [--hands good|average|weak] [--seeds 5]
 //
 // `parity`: each ship's gain over the Wayfarer flown for the same side (sector 12, maxed). `bands`: the worst of each
 // band figure for each side ship at its rank, over every territory and squadron sector its side meets, each as a share
-// of its band (a ceiling over 1, or a floor under 1, breaks); `perks`: the same for each of its eight perk choices.
+// of its band (a ceiling over 1, or a floor under 1, breaks); the Grafter's with its usual stolen guns and with the best; `perks`: the same for each of its eight perk choices.
 // `ships`: the six and the side ships of each side with whether each holds every band, so the best one that does (the
 // parity test's) is found again. Both rate the Nightjar as if it never went dark, as that test does. `rank6`: `bands` at a Colonel's rank, your capital's wing as regulars: recorded, not
 // held.
@@ -21,7 +21,9 @@
 // beside the ship without, and for the Shepherd the lift: what its pack lands beside your gun, its drones out and what lands on you a
 // second, as times the plain pack's (what the model's PACK_PERKS stand for).
 // Overrides, in memory only: `{"shepherd.damage":0.7,"drone.damage":6,"pack.lands":0.35,"flank.spread":2,
-// "volley.spread":3,"batteries.lands":0.35}` (a ship's number, a drone's, a turret's or a broadside's, or the model's).
+// "volley.spread":3,"batteries.lands":0.35,
+// "repeater.spread":4,"tendril.reach":60}` (a ship's number, a drone's, a turret's or a broadside's, a stolen gun's, the
+// tendril's, or the model's).
 // tests/curve.test.js, tests/squadbands.js and tests/sideships.test.js stay the authority.
 import { SHIPS, SHIP_IDS, shipStats, startingProgress } from '../../src/sim/progress.js';
 import { DRONE, PACK_SOURCE } from '../../src/sim/pack.js';
@@ -37,10 +39,11 @@ import { SOLO } from '../../src/sim/sectormix.js';
 import { DT } from '../simkit.js';
 import { matesAt, shooter } from '../handskit.js';
 import { DUEL_HANDS } from '../duelkit.js';
-import { BATTERIES, PACK, REFERENCE_SECTOR, STOCK, armedCost, flownBy, flying } from '../curvekit.js';
+import { BATTERIES, PACK, RACK, REFERENCE_SECTOR, STOCK, armedCost, flownBy, flying, racksOf } from '../curvekit.js';
 import { atLevel } from '../../src/sim/arsenal.js';
 import { PERK_CHOICES, figures } from '../sidebands.js';
 import { FLANK, TURRET_SOURCE } from '../../src/sim/batteries.js';
+import { RACK_SOURCE, STOLEN, TENDRIL } from '../../src/sim/rack.js';
 
 const args = process.argv.slice(2);
 const flag = (name, otherwise) => { const i = args.indexOf(`--${name}`); return i < 0 ? otherwise : args.splice(i, 2)[1]; };
@@ -50,7 +53,7 @@ const HAND = DUEL_HANDS[hands];
 const json = args[0]?.startsWith('{') ? args.shift() : '{}';
 for (const [k, v] of Object.entries(JSON.parse(json))) {
   const [what, key] = k.split('.');
-  ({ drone: DRONE, pack: PACK, flank: FLANK, volley: FLANK.volley, batteries: BATTERIES }[what] ?? SHIPS[what])[key] = v;
+  ({ drone: DRONE, pack: PACK, flank: FLANK, volley: FLANK.volley, batteries: BATTERIES, rack: RACK, worth: RACK.worth, tendril: TENDRIL, ...STOLEN }[what] ?? SHIPS[what])[key] = v;
 }
 const [mode = 'parity', only] = args;
 
@@ -59,19 +62,20 @@ const [mode = 'parity', only] = args;
 const SIDE_SHIPS = SIDE_IDS.flatMap((side) => flownBy(side).slice(1).map((ship) => [side, ship]));
 
 const LIT = () => 0; // no cloak counted: the Nightjar as the owner accepted parity with it
-const gain = (side, ship) => armedCost(12, flying('wayfarer', 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side, [], { held: LIT() })).attrition;
+const gain = (side, ship, rack) => armedCost(12, flying('wayfarer', 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side, [], { held: LIT(), rack })).attrition;
+const wearing = (ship, rack) => (racksOf(ship).length > 1 ? `${ship} (${rack} guns)` : ship);
 const show = ({ worst, least, holds }) => [...Object.entries(worst), ...Object.entries(least)]
   .map(([k, [v, where]]) => `  ${k.padEnd(9)} ${v.toFixed(3)}  ${where}`).concat(holds ? '  holds every band' : '  BREAKS a band').join('\n');
 
 if (mode === 'parity') {
-  for (const side of SIDE_IDS) console.log(`${side}: ${flownBy(side).concat(SHIP_IDS.filter((id) => !SHIPS[id].side && id !== 'wayfarer')).map((id) => `${id} x${gain(side, id).toFixed(3)}`).join(', ')}`);
+  for (const side of SIDE_IDS) console.log(`${side}: ${flownBy(side).concat(SHIP_IDS.filter((id) => !SHIPS[id].side && id !== 'wayfarer')).flatMap((id) => racksOf(id).map((rack) => `${wearing(id, rack)} x${gain(side, id, rack).toFixed(3)}`)).join(', ')}`);
 } else if (mode === 'bands' || mode === 'rank6') {
   for (const [side, ship] of SIDE_SHIPS) {
     const rank = mode === 'rank6' ? 6 : SHIPS[ship].rank;
-    console.log(`${ship} for the ${side} at rank ${rank}\n${show(figures(side, ship, rank))}`);
+    for (const rack of racksOf(ship)) console.log(`${wearing(ship, rack)} for the ${side} at rank ${rank}\n${show(figures(side, ship, rank, [], undefined, rack))}`);
   }
 } else if (mode === 'perks') {
-  for (const [side, ship] of SIDE_SHIPS) {
+  for (const [side, ship] of SIDE_SHIPS.filter(([, id]) => SHIPS[id].perks.length)) {
     for (const choice of PERK_CHOICES) console.log(`${ship} ${choice.join('')} x${(armedCost(12, flying(ship, 5, 1, side)).attrition / armedCost(12, flying(ship, 5, 1, side, choice)).attrition).toFixed(3)} on no perks\n${show(figures(side, ship, SHIPS[ship].rank, choice))}`);
   }
 } else if (mode === 'ships') {
@@ -110,13 +114,13 @@ function simFor(side, ship, seed, over, { cast = [], mates = [], perks = [] } = 
   return createSim({ ...sectorOptions(run), ship: stats, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }) });
 }
 
-/** Whether `source` is something that fires by itself: a drone or a turret. */
-function byItself(source) { return source === PACK_SOURCE || source === TURRET_SOURCE; }
+/** Whether `source` is something that fires by itself: a drone, a turret or a stolen gun. */
+function byItself(source) { return source === PACK_SOURCE || source === TURRET_SOURCE || source === RACK_SOURCE; }
 
 /** Fly `sim` by the hands until `done(sim)` or `seconds`, the hull refilled: what it dealt and took, and the share of it that fired by itself. */
 function fly(sim, seed, done, { seconds = 1500, counts = () => true, alone = false } = {}) {
   const pilot = shooter(HAND, seed), p = sim.player;
-  const out = { time: null, elapsed: 0, gun: 0, own: 0, volley: 0, taken: 0, fired: 0, alive: 0, waveTime: 0, waveLanded: 0, steps: 0, loaded: 0, shells: 0 };
+  const out = { time: null, elapsed: 0, gun: 0, own: 0, volley: 0, taken: 0, fired: 0, worn: 0, fed: 0, rackSteps: 0, torn: 0, eaten: 0, kinds: {}, alive: 0, waveTime: 0, waveLanded: 0, steps: 0, loaded: 0, shells: 0 };
   const kill = sim.projectiles.kill, spawn = sim.projectiles.spawn, burst = sim.ordnance.kill;
   let wave = false, shells = [];
   sim.projectiles.kill = (b) => {
@@ -132,6 +136,7 @@ function fly(sim, seed, done, { seconds = 1500, counts = () => true, alone = fal
   sim.ordnance.spawn = (o) => { if (o.source === TURRET_SOURCE) out.shells++; return lob(o); };
   // A broadside shell's burst, counted on what stands in it as the world's blast has it: full at the middle, half at the edge.
   sim.ordnance.kill = (o) => {
+    if (o.active && o.source === RACK_SOURCE && o.life > 0 && sim.enemies.some((e) => e.flight.position.distanceTo(o.pos) < e.radius + 12)) out.volley += o.damage; // a stolen missile that struck
     if (o.active && o.source === TURRET_SOURCE) shells.push({ at: o.pos.clone(), damage: o.damage, blast: o.blast, standing: sim.enemies.filter((e) => e.alive && !e.friendly) });
     burst(o);
   };
@@ -143,7 +148,18 @@ function fly(sim, seed, done, { seconds = 1500, counts = () => true, alone = fal
     out.taken += Math.max(0, before - p.dmg.hull - p.dmg.shield);
     p.dmg.hull = p.dmg.hullMax;
     if (alone) for (const w of sim.wing) w.alive = false; // the wing gone as it comes: its larger waves, and you on your own
-    sim.drainEvents();
+    for (const ev of sim.drainEvents()) {
+      if (ev.type === 'beam' && ev.stolen) out.own += STOLEN.lance.damage * sim.ship.rack.damage;
+      if (ev.type !== 'gunTaken') continue;
+      if (ev.place < 0) out.eaten++;
+      else out.kinds[ev.kind] = (out.kinds[ev.kind] ?? 0) + 1;
+      if (sim.enemies.some((e) => e.id === ev.id && e.alive)) out.torn++;
+    }
+    if (sim.ship.rack) {
+      out.worn += sim.rack.guns.filter(Boolean).length;
+      out.fed += sim.rack.feast > 0 ? 1 : 0;
+      out.rackSteps++;
+    }
     for (const s of shells) {
       for (const e of s.standing) {
         const d = Math.max(0, e.flight.position.distanceTo(s.at) - e.radius);

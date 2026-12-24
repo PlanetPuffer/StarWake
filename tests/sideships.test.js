@@ -13,6 +13,7 @@ import { bayModel } from '../src/sim/landing.js';
 import { aboard } from './landingkit.js';
 import { hangarSections, shopCategories } from '../src/ui/hangar.js';
 import { PERK_CHOICES, figures } from './sidebands.js';
+import { racksOf } from './curvekit.js';
 import { packPips } from '../src/ui/hud.js';
 import { masteryPanel, shipSheet, trackEffect, viewAfter } from '../src/ui/dockmodel.js';
 
@@ -189,5 +190,13 @@ for (const [side, ship] of [['compact', 'shepherd'], ['hegemony', 'ironclad']]) 
     const broken = [...Object.entries(worst).filter(([, [v]]) => v > 1), ...Object.entries(least).filter(([, [v]]) => v < 1)];
     t.diagnostic(`${perks.join('')}: attrition ${worst.attrition[0].toFixed(3)}, gunned ${least.gunned[0].toFixed(3)}`);
     assert.ok(holds, `${perks.join('')}: ${broken.map(([k, [v, where]]) => `${k} ${v.toFixed(3)} ${where}`).join(', ')}`);
+  }
+});
+
+test('every wave band holds for the Grafter with its usual stolen guns and with the best', (t) => {
+  for (const rack of racksOf('grafter')) {
+    const { worst, least, holds } = figures('bloom', 'grafter', SHIPS.grafter.rank, [], undefined, rack);
+    t.diagnostic(`${rack}: ${[...Object.entries(worst), ...Object.entries(least)].map(([k, [v, where]]) => `${k} ${v.toFixed(3)} ${where}`).join(', ')}`);
+    assert.ok(holds, rack);
   }
 });
