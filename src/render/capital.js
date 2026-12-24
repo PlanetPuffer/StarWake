@@ -34,7 +34,8 @@ import { createShield, ripplePoint, shieldMaterial, OWN_SHARE } from './shield.j
 import { shielded } from '../sim/capitalraid.js';
 import { BAY_FAR, DEAD, LAYER, bayMaterial, boxBatch, buildBays, buildLamps, buildWindows, createLife, lampList, lifeUniforms, scatter as hash, sectionLit, windowMaterial, LAMP } from './capitallife.js';
 import { craftLamps, layTraffic } from './capitaltraffic.js';
-import { MOUNT_HEAD, MOUNT_NORMAL, MOUNT_PAINT, MOUNT_POSITION, barrelCode, createBatteries, houseCode, mainGuns, poseSolid } from './batteries.js';
+import { MOUNT_HEAD, MOUNT_NORMAL, MOUNT_PAINT, MOUNT_POSITION, barrelCode, createBatteries, houseCode, poseSolid } from './batteries.js';
+import { mainGuns } from '../sim/mainguns.js';
 import { GUN_HEIGHT, MOUNT_RISE, createBeacons, createPointGuns } from './pointguns.js';
 
 const GLOW_BOOST = 2.2;

@@ -1,0 +1,156 @@
+// The big ships a fleet battle leaves burning where they fell (the fleet war design, §3): the last MAX_FALLEN frigates,
+// gunboats and larger, each the largest chunks of its own cut hull (see wreckage.js), broken apart and askew, its rents
+// glowing, burning from the breaks and trailing smoke (see wreckfire.js). It tumbles as it falls and comes to rest across
+// the way it flew: nose on, its fire and smoke would stream off its tail and pass for an engine's. The bigger the ship,
+// the more of it stays and the more it burns. Scenery: nothing meets them, and the sim keeps nothing of them. One draw
+// each and one for all their fire; the oldest shrinks away as a new one falls, as does one a capital flies into.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { hullGap } from '../sim/boss.js';
+import { BIG_WRECK, HULK_DRAG, HULK_FADE, HULK_MOMENTUM } from '../sim/wreck.js';
+import { burntMaterial } from './burnt.js';
+import { createWreckFire } from './wreckfire.js';
+
+export const MAX_FALLEN = 12;
+const GAP = 0.6;                   // its chunks lie this share further apart than they were…
+const ASKEW = [0.25, 0.6];         // …each turned this far out of line (rad)
+const TUMBLE = [1.2, 1.9];         // it turns this far as it falls (rad), until it lies across the way it flew…
+const SETTLE = 0.7;                // …slowing by this (per second); and all the while it rolls
+const SPIN = [0.02, 0.08];         // about that way, this slowly (rad/s), so it stays across it
+const RENT = 3.5;                  // its plate's glowing rents, one to a few cells this wide (units)
+const FILL = 0.34;                 // what it gives off of its own, by which its torn shape reads against the dark
+// By its size, from the least that stays (BIG_WRECK) to half as much again:
+const PIECES = [3, 4];             // the chunks of it that stay…
+const HEARTHS = [5, 7];            // …the places it burns at, one at each break first…
+const TONGUES = 3;                 // …with this many tongues of flame each…
+const TONGUE = [1, 1.35];          // …this long, by its size, the longest of them…
+const TRAIL = [150, 230];          // …and its smoke's length (units)
+const SCATTER = 0.22;              // a hearth's tongues stand this far about it, by the ship's size
+const HEAT = 0.55;                 // the plate glows this far round a hearth, by the ship's size
+const STILL = 4;                   // slower than this as it fell (u/s), its smoke streams up instead of behind it
+
+const _turn = new THREE.Quaternion(), _p = new THREE.Vector3(), _axis = new THREE.Vector3();
+
+/** Of some corners of `geometry` drawn by lot, the one `score` rates least. */
+function corner(geometry, score) {
+  const at = geometry.attributes.position, best = new THREE.Vector3();
+  let least = Infinity;
+  for (let i = 0; i < 40; i++) {
+    const s = score(_p.fromBufferAttribute(at, Math.floor(Math.random() * at.count)));
+    if (s < least) { least = s; best.copy(_p); }
+  }
+  return best;
+}
+
+const range = ([lo, hi]) => lo + Math.random() * (hi - lo);
+const between = ([lo, hi], k) => lo + (hi - lo) * k;
+
+/** How near each corner of `geometry` is to a hearth, 1 at one to 0 away from all, as its `heat` (see burnt.js). */
+function heated(geometry, hearths, reach) {
+  const at = geometry.attributes.position, heat = new Float32Array(at.count);
+  for (let i = 0; i < at.count; i++) {
+    _p.fromBufferAttribute(at, i);
+    for (const h of hearths) heat[i] = Math.max(heat[i], Math.exp(-h.distanceToSquared(_p) / reach ** 2));
+  }
+  geometry.setAttribute('heat', new THREE.BufferAttribute(heat, 1));
+}
+
+/**
+ * The fallen under `group`, lit by the star at `sun`: `add(id, pieces, wreck, pos, size)` leaves ship `id`'s, `size`
+ * across, of its `pieces` (`{ geometry, center, reach }`, in its frame) in an `explode` event's `wreck` at `pos`, and
+ * returns those it did not keep; `raise(id)` takes one away at once; `update(dt, capitals, quality)`;
+ * `count`; `dispose()`.
+ */
+export function createFallen(group, sun) {
+  const material = burntMaterial(RENT, { fill: FILL, heat: true });
+  // Shown to the view's compile from the start (hidden), so the first to fall compiles nothing mid-fight.
+  const swatch = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
+  const corners = swatch.geometry.attributes.position.count;
+  swatch.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(corners * 3).fill(1), 3));
+  swatch.geometry.setAttribute('heat', new THREE.BufferAttribute(new Float32Array(corners), 1));
+  swatch.visible = false;
+  group.add(swatch);
+  // One more than stay, as the oldest goes while the newest comes; and more than one may be going.
+  const fire = createWreckFire(group, (MAX_FALLEN + 4) * (HEARTHS[1] * TONGUES + 2), sun);
+  const all = []; // oldest first
+  let looked = 0, time = 0;
+
+  function drop(i) {
+    const [f] = all.splice(i, 1);
+    group.remove(f.mesh);
+    f.mesh.geometry.dispose();
+  }
+
+  return {
+    get count() { return all.length; },
+    add(id, pieces, wreck, pos, size) {
+      const big = Math.min(1, Math.max(0, (size / BIG_WRECK - 1) * 2));
+      const kept = [...pieces].sort((a, b) => b.reach - a.reach).slice(0, Math.round(between(PIECES, big)));
+      if (!kept.length) return pieces; // nothing of it was drawn
+      for (const { geometry: g, center } of kept) {
+        g.applyQuaternion(_turn.setFromAxisAngle(_axis.randomDirection(), range(ASKEW)));
+        g.translate(...center.toArray().map((v) => v * (1 + GAP)));
+      }
+      const hearths = kept.map(({ geometry: g }) => corner(g, (p) => p.lengthSq())); // where it broke: each chunk's corner nearest the ship's middle
+      const geometry = mergeGeometries(kept.map((p) => p.geometry));
+      for (const { geometry: g } of kept) g.dispose();
+      while (hearths.length < Math.round(between(HEARTHS, big))) { // the rest, far from those
+        hearths.push(corner(geometry, (p) => -Math.min(...hearths.map((h) => h.distanceToSquared(p)))));
+      }
+      heated(geometry, hearths, HEAT * size);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = 'fallen';
+      mesh.position.copy(pos);
+      mesh.quaternion.copy(wreck.quaternion);
+      group.add(mesh);
+      const speed = wreck.velocity.length(), way = new THREE.Vector3().randomDirection();
+      if (speed > STILL) way.copy(wreck.velocity).divideScalar(speed);
+      all.push({
+        id, mesh, vel: wreck.velocity.clone().multiplyScalar(HULK_MOMENTUM), way, over: new THREE.Vector3().randomDirection().cross(way).normalize(), spin: range(SPIN), tumble: range(TUMBLE) * SETTLE, left: Infinity, age: 0,
+        wind: speed > STILL ? way.clone().negate() : new THREE.Vector3(0.3, 1, 0.2).normalize(),
+        tongues: hearths.flatMap((h) => Array.from({ length: TONGUES }, (_, k) => ({
+          at: new THREE.Vector3().randomDirection().multiplyScalar(k ? SCATTER * size : 0).add(h),
+          out: h.clone().normalize(), long: size * between(TONGUE, big) * (k ? 0.45 + 0.35 * Math.random() : 1), seed: Math.random(),
+        }))),
+        trails: hearths.slice(0, big > 0.5 ? 2 : 1).map((h, k) => ({ at: h, long: between(TRAIL, big) * (k ? 0.65 : 1), seed: Math.random() })),
+      });
+      const over = all.length - MAX_FALLEN;
+      for (let i = 0; i < over; i++) all[i].left = Math.min(all[i].left, HULK_FADE);
+      return pieces.filter((p) => !kept.includes(p));
+    },
+    raise(id) {
+      const i = all.findIndex((f) => f.id === id);
+      if (i >= 0) drop(i);
+    },
+    update(dt, capitals, quality) {
+      time += dt;
+      material.userData.time.value = time % 1000;
+      if (all.length) {
+        const next = all[looked++ % all.length]; // one a frame looked at
+        if (next.left === Infinity) for (const c of capitals) if (c.alive && hullGap(c, next.mesh.position) < 0) next.left = HULK_FADE;
+      }
+      for (let i = all.length - 1; i >= 0; i--) {
+        const f = all[i], { mesh } = f;
+        f.left -= dt;
+        if (f.left <= 0) {
+          drop(i);
+          continue;
+        }
+        f.age += dt;
+        mesh.position.addScaledVector(f.vel.multiplyScalar(Math.exp(-HULK_DRAG * dt)), dt);
+        mesh.quaternion.premultiply(_turn.setFromAxisAngle(f.over, (f.tumble *= Math.exp(-SETTLE * dt)) * dt));
+        mesh.quaternion.premultiply(_turn.setFromAxisAngle(f.way, f.spin * dt));
+        f.over.applyQuaternion(_turn); // the tumble rolls with it
+        mesh.scale.setScalar(Math.min(1, f.left / HULK_FADE));
+      }
+      fire.sync(all, time, quality);
+    },
+    dispose() {
+      while (all.length) drop(0);
+      fire.dispose();
+      group.remove(swatch);
+      swatch.geometry.dispose();
+      material.dispose();
+    },
+  };
+}
