@@ -215,7 +215,7 @@ test("a rogue's graphite plate lies along its flank, fore and aft, turned to the
 test("each side's paint: its own hull, trim and engines; its lights and rim its role's type colour", () => {
   const paints = {
     compact: { body: [0xdcd8cc], accent: 0x2f6db5 },
-    hegemony: { body: [0x3a3f47, 0x565d68], accent: 0xc8964a },
+    hegemony: { body: [0x3a3f47, 0x565d68], accent: 0xe07a24 }, // orange
     rogue: { body: [0x1c1d21], accent: 0xffd23a },
   };
   for (const side of RAIDER_SIDES) for (const role of ROLES) for (let seed = 0; seed < 8; seed++) {

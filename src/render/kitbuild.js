@@ -203,10 +203,10 @@ export function get(spec, fine) {
   }
 }
 
-/** Ask for `spec`'s ship to be built by and by (buildSlices). */
+/** Ask for `spec`'s ship to be built by and by (buildSlices), or kept if it is. */
 export function want(spec, fine) {
   const key = keyOf(spec, fine);
-  if (!kept.has(key) && !wanted.has(key)) wanted.set(key, { steps: build(spec, fine) });
+  if (!peek(spec, fine) && !wanted.has(key)) wanted.set(key, { steps: build(spec, fine) });
 }
 
 /** Ask for named pilot `pilot`'s ship (campaign.js castFor's) ahead of its arrival. */
