@@ -6142,11 +6142,11 @@ export function createSim({
         if (left > 0) continue;
         let best = null, bestD = CR.LAMP_REACH;
         sim.ordnance.forEachActive((o) => {
-          if (o.kind !== 'missile' || !hostile(c.side, o.owner === 'player' ? player.side : o.side)) return;
+          if (o.kind !== 'missile' || o.owner === 'player' || !hostile(c.side, o.side)) return; // never yours
           const k = o.pos.distanceTo(f.position);
           if (k < bestD) { best = o; bestD = k; }
         });
-        if (!best) continue;
+        if (!best) { c.fire.set(p, 0.25); continue; } // it looks again a quarter of a second on
         emit({ type: 'intercept', id: p.id, from: p.flight.position.clone(), to: best.pos.clone() });
         sim.ordnance.kill(best);
         c.stopped++;
