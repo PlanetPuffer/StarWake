@@ -19,13 +19,13 @@
 // it), on a hidden tab and paused.
 //
 // CHROME names the browser when it is not in the usual place. Build the page first (docs/mockups/sound/build.mjs).
-import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { builtPage, launch, openPage, setScene, toDock, SCENES } from './gamepage.mjs';
+import { pageScript, watched } from './soundpage.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = process.argv.slice(2), ids = [], opt = {};
@@ -53,26 +53,18 @@ if (problems.length) {
   process.exitCode = 1;
 } else console.log('\nno problems');
 
-/** A page of `browser` whose errors are problems. */
-async function watched(browser) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`console: ${m.text()}`); });
-  page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
-  page.on('request', (r) => { if (!r.url().startsWith('file:') && !r.url().startsWith('data:')) problems.push(`request: ${r.url()}`); });
-  return page;
-}
 /** The game's sounds, bundled from this checkout (and from `--against`). */
 async function gamePage(browser) {
   const audioOf = (at) => JSON.stringify(join(resolve(at), 'src', 'audio', 'audio.js'));
   const contents = `import { install } from './soundgame.js'; ${opt.against ? `import { createAudio } from ${audioOf(opt.against)};` : 'const createAudio = undefined;'} install(createAudio);`;
-  const { outputFiles } = await build({ stdin: { contents, resolveDir: join(root, 'tests', 'tools') }, bundle: true, format: 'iife', write: false, target: 'es2022', logLevel: 'error', nodePaths: [join(root, 'node_modules')] });
-  const page = await watched(browser);
-  await page.addScriptTag({ content: outputFiles[0].text });
+  const script = await pageScript(contents);
+  const page = await watched(browser, problems);
+  await page.addScriptTag({ content: script });
   await page.evaluate(measurer);
   return page;
 }
 async function designPage(browser) {
-  const page = await watched(browser);
+  const page = await watched(browser, problems);
   await page.addInitScript(() => {
     globalThis.contexts = 0;
     globalThis.AudioContext = class extends AudioContext { constructor(...a) { super(...a); globalThis.contexts++; globalThis.liveContext = this; } };

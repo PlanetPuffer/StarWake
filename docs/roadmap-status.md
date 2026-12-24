@@ -202,7 +202,7 @@ it; a difficulty limit that cannot hold, a look or a design choice goes to the o
 too colorful"; few lit windows and a calm red on capitals; few words on screen, messages in the comms; no new buttons; plain
 radio lines more than jokes; "Keep them deadly".
 
-**Decided by the owner on 2026-12-23**
+**Decided by the owner on 2026-12-23 and 24**
 
 | What | The owner's word | Where |
 |---|---|---|
@@ -211,7 +211,13 @@ radio lines more than jokes; "Keep them deadly".
 | The common enemy fighters, redrawn | "I like the common enemy fighters." Then the odd ones, then bosses and older creatures; pieces can be shot off them | `enemy-looks-design` |
 | The flight HUD | "let's try Option C. Keep the other design screenshots on the design doc, in case we revisit it": the one deck; the frame counter hidden unless debugging | #369 |
 | The hyperspace trap | "I like the hyperspace trap design! Looks good." About one a run; you may leave with its fighters alive | #366 |
-| Space events | "I don't like needing to hide for any aspect … make it damage less overall and make it an area of the sector … so user can avoid … shouldn't it be in the chat/comms?" | #370 |
+| Space events | "I don't like needing to hide for any aspect … make it damage less overall and make it an area of the sector … so user can avoid … shouldn't it be in the chat/comms?" Then, 2026-12-24: "I like the flare and comet. Ok to drop ice storm" | #370 |
+| The swallow is the Wayfarer; the Gunship stays, the fork is not taken | "I'd like to use the swallow as the wayfarer" | #376 |
+| The story, with every pick in its spec | "Agreed on the story" | #358 |
+| The odd enemies, the bosses and the creatures, redrawn | "The other enemies bosses and creatures - approved" | #375 |
+| The dead ship: one consumable, one ordinary sector in six | "Sure to dead ship" | #366 |
+| The Switchblade: boost folds, the brake opens; the Prism, 2,800 credits | "Yes to switch blade. Ensure that it does have an actual difference between the 2 modes in terms of stats" | #373 |
+| Planets: mini-bosses you may skip, for extra pay; ships found only there; more detail; new worlds. No fleeing transport, as the convoys do that | "Mini bosses are not necessary and ok to hit for extra pay. And drop the transport, we already have it right?" | `planet-fights-design`, being drawn |
 | The Hive-ark | C, the three prows; "no flickers" as it dies | #371 |
 | The Grafter | As designed; the Starwake has four secondary slots | #360 |
 | The story and the Starwake | "I do like it"; its shape, the heavy: "It looks so good" | #358 |
@@ -221,6 +227,18 @@ radio lines more than jokes; "Keep them deadly".
 | Design pictures | Kept in one folder outside the repository and brought up to date whenever a design changes | |
 | A fleet battle ending 0.16 to 0.165 past even, once in a set, where 0.15 is the limit | "Sure that's fine" | #363 |
 
+**Bosses and capital ships** (the owner, 2026-12-24)
+
+- **Bosses are warships and war machines.** "I like the carrier and dreadnoughts, only that they were too weak and simple. But they work
+  as bosses as it fits the theme. Our later bosses kind of got a bit weird." The Carrier and the Dreadnought come first, bigger and in
+  layers, about 90 s a fight. New ones liked: the **Arsenal** (missiles behind launch doors), the **Ghost** (stealth) and the **Swarm**
+  (drones that shoot, bomb, charge, cage and defend their command drones). The odder bosses then come up less often (the session's pick).
+- **A cruiser for each side**: "I like the cruisers."
+- **Planets' mini-bosses must be hard** ("It looks too easy, such as the walker"), all three walker shapes are used, and an airfield has a
+  reserve of 10 to 20 ships.
+- Not liked, never offer again: the Twins, the Wrecker, the Runner, the Shattered Moon, the Sunsail, the Pulsar. Not picked: the Foundry,
+  the Claw, the Siege Gun, the Ram.
+
 **Passed on**: the Quiet (never offer it again), a slow-motion last kill, trophies, controller support, weapon combinations.
 The Lodestone, the Scythe and the Longbow (new ships) were offered and not taken up.
 
@@ -228,36 +246,28 @@ The Lodestone, the Scythe and the Longbow (new ships) were offered and not taken
 
 | Branch | What | State |
 |---|---|---|
-| `jump-trap` | The hyperspace trap | built, PR #380, waits to be checked and merged |
-| `ark-look-build` | The Hive-ark's new look | building |
-| `lighter-battles` | Four savings in the sim's step for big battles, the same fights to the last shot; then a second PR that skips drawing what is out of view | PR 1 (#378) checked, merging |
 | `hud-deck` | The flight HUD's step 1, the deck (#369) | building |
-| `ship-kit` | The ship kit and the weapon models (#367, steps 1 and 2) | building |
-| `enemy-looks-design` (#375) | Every enemy redrawn, and the rule for pieces shot off | design done, waits for the owner |
-| `space-events-spec` (#370) | Space events as areas you can see and avoid | redone, waits for the owner |
+| `planet-fights-design` (#383) | Planets worth landing on: spec and drawings | drawn; being changed as the owner asked |
+| `close-calls` | Space events PR 1: close calls you can feel | building |
+| `sound-three` | Sound PR 3; the owner listens before it merges | building |
+| `sound-library` | A tool that writes every sound to its own named file | building |
+| `cruisers-design` | A cruiser for each side: spec and drawings | being drawn |
+| `warship-bosses-design` | The Carrier and the Dreadnought as bigger, layered bosses | being drawn |
+| `arsenal-ghost-design` | Two new bosses, a missile ship and a stealth warship | being drawn |
+| `swarm-design` | A new boss, the Swarm | being drawn |
+| `ship-hulls` | Ship looks step 3: the new Wayfarer and Ironclad in the game | building |
 
-**To build next**, three to five at once, never two on the same files: the HUD's steps 2 and 3; the ship kit, the weapon models and the
-eight ships (#367's six steps); then on the kit the Grafter's two PRs, the Switchblade and the enemy ships; the capital tab's
-four PRs, after fleet war build 5; sound PRs 2 to 6; the story's nine PRs, once its questions are answered; the square glow
+**To build next**, three to five at once, never two on the same files: the HUD's steps 2 and 3; the
+other six ships, damage in steps and the measuring (#367's steps 4 to 6); then on the kit the Grafter's two PRs, the Switchblade and the enemy ships; the capital tab's
+four PRs, now `jump-trap` is in; sound PRs 4 to 6; space events' other two PRs (#370); skipping the ship pieces out of view (lighter battles, PR 2); the story's nine PRs; the enemies' seven (#375); the dead ship's four; the Switchblade's two, after ship looks step 4; the square glow
 round big blasts (`docs/backlog.md`).
 
-**Waiting for the owner** (the coordinating session's pick first)
+**Waiting for the owner**
 
-- *The dead ship*, a drifting wreck you may search (`2026-12-23-dead-ship-design.md`): yes; one consumable, in one ordinary sector
-  of six, and it needs a new way for enemies to steer first.
-- *Does the swallow or the fork replace another ship?* The owner: "I feel like we can use the fork or swallow as a replacement." The swallow
-  for the Wayfarer (the pick); being drawn in its colours to compare.
-- *The Switchblade*: boost folds it and the brake opens it; the Prism unlocks it, 2,800 credits; wingmen and rivals do not fly it
-  at first.
-- *The odd enemies, the bosses and the creatures, redrawn*: liked or not.
-- *Space events (#370)*: the flare (2.5% of full shield and hull a second inside it) and the comet (free boost in its trail) as drawn, and the ice
-  storm dropped (yes to each).
-- *The story*: beacons and a living hull in place of lamps (yes); strength 2.3 where 1.81 is the most of any ship today (yes); the
-  last chapter at rank 10, about 32 runs (yes); story runs move the war in full (yes); the Bloom's Wake renamed Raise (yes).
 - *Your own capital's shells* hurt you in their lanes (as now).
 
 **Merged since the lists below**: #359 (the brood shop), #363 (fleet war build 6: lanes that light before a broadside, wrecks that
-burn and stay), #364 (the smooth jump), #365 (mines that hunt), #368 (sound PR 1, the mix), #372 (fleet war build 5, repairs in a battle: the fleet war is complete), and the designs #360, #366, #367 and #371.
+burn and stay), #364 (the smooth jump), #365 (mines that hunt), #368 (sound PR 1, the mix), #372 (fleet war build 5, repairs in a battle: the fleet war is complete), #378 (lighter battles PR 1: a battle's step a quarter to a third cheaper), #377 (the ship kit and the weapon models), #379 (the Hive-ark's new look), and #380 (the hyperspace trap), #382 (sound PR 2, which the owner listened to), and the designs #358, #360, #366, #367, #369, #370, #371, #373, #375 and #376.
 
 **To watch**: on main after #363 and #365 the average scripted pilot wins 64% of fleet battles with nothing bought (42 to 62% was asked) and
 76% with three repairs. The owner has been told. If battles feel easy in play, tune the battle, not the repairs.
