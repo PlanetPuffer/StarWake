@@ -16,7 +16,7 @@ import { FLAME } from './flames.js';
 import { createActors } from './actors.js';
 import { passOver } from './outofsight.js';
 import { createCapitals } from './capital.js';
-import { createCapitalGuards } from './capitalguards.js';
+import { createCapitalGuards, readyCrew } from './capitalguards.js';
 import { createCrewLook } from './capitalcrew.js';
 import { createCapitalFight } from './capitalfight.js';
 import { createScramble } from './scramble.js';
@@ -138,6 +138,8 @@ export function* buildView(sim, gfx) {
   passOver(scene, actors.ships);
   yield;
   const capitals = createCapitals(sim, root, effects), guards = createCapitalGuards(root), crewLook = createCrewLook(root, effects);
+  if (sim.yours.crew.drones) readyCrew(sim.ship.side, ['drone']);
+  if (sim.yours.crew.tug) readyCrew(sim.ship.side, ['tug']);
   const capitalFight = createCapitalFight(sim, root, effects, capitals);
   const scramble = createScramble(sim, root, poseOf);
   const finisher = createFinisherView(sim, root);

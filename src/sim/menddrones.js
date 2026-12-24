@@ -7,7 +7,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { hullPoint, shipHit } from './boss.js';
 import { REPAIR_TERMS, atWork, raise } from './battlerepairs.js';
-import { BATTERY, BAY, TURRET } from './capitalraid.js';
+import { BATTERY, BAY, TURRET, dark, silenced } from './capitalraid.js';
 import { segmentSphereHit } from './collision.js';
 import { bayOpen, depthOf } from './landing.js';
 import { hostile } from './sides.js';
@@ -75,12 +75,12 @@ export function createDrones(cap, { sim, emit, newId }) {
     cap.crew.push(...drones);
   }
 
-  /** The part they go for next: down, cooled, nobody on it, the nearest to them. */
+  /** The part they go for next: down, cooled, nobody on it, not one that would stand there dark, the nearest to them. */
   function next() {
     const from = drones ? drones.find((d) => d.alive).at : null;
     let best = null, near = Infinity;
     for (const [p, time] of down) {
-      if (time < COOLED) continue;
+      if (time < COOLED || dark(p) || silenced(p)) continue;
       const d = from ? p.mount.offset.distanceTo(from) : 0;
       if (d < near) [best, near] = [p, d];
     }

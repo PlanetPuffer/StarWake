@@ -2,15 +2,16 @@
 // menddrones.js, salvagetug.js; the capital tab's design, "A third improvement for each part").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, Vector3 } from 'three';
+import { Color, Group, Matrix4, Vector3 } from 'three';
 import { hullGap, hullPoint, shipHit, toLocal } from '../src/sim/boss.js';
-import { FLARES, FLARE_GAP, FLARE_THROWS, FLARE_TIME } from '../src/sim/capitalflares.js';
+import { FLARES, FLARES_FOR, FLARE_GAP, FLARE_NEAR, FLARE_THROWS, FLARE_TIME } from '../src/sim/capitalflares.js';
 import { CRAWL, COOLED, DRONES, MEND_TIME, createDrones } from '../src/sim/menddrones.js';
 import { SECTOR_CREDITS } from '../src/sim/run.js';
 import { CLEARING, SALVAGE_MOST, SALVAGE_PAY, WRECKS_MOST, WRECK_NEAR, WRECK_WAIT } from '../src/sim/salvagetug.js';
 import { HULK_FADE } from '../src/sim/wreck.js';
 import { works } from '../src/sim/capitalraid.js';
 import { FLING_SPEED } from '../src/sim/landing.js';
+import { createCrewLook } from '../src/render/capitalcrew.js';
 import { createCapitalGuards } from '../src/render/capitalguards.js';
 import { messageFor } from '../src/ui/messages.js';
 import { DT, controls } from './simkit.js';
@@ -65,10 +66,17 @@ function fall(sim) {
   theirs.volley = { foe: ours, shells: [{ gun: 0, from, mid: from.clone().lerp(to, 0.5), to, local: toLocal(ours, to, new Vector3()), at: 0, travel: 0.5, state: 'laid', damage: 100 }], last: false, t: 0, step: 0, fired: 0, struck: false };
   fly(sim, 2);
 }
+/** The missiles in flight at a part. */
+function active(sim) {
+  const out = [];
+  sim.ordnance.forEachActive((o) => { if (o.target?.mount) out.push(o); });
+  return out;
+}
 /** `n` missiles of the enemy's on their way to a gun of `ours`, `off` out from it. */
 function volley(sim, ours, n, off = 200) {
   const mark = ours.parts.find((p) => p.alive && p.role === 'pdturret' && Math.abs(p.mount.normal.y) > 0.9 && p.mount.normal.y > 0) ?? ours.parts.find((p) => p.alive);
   const up = mark.mount.up.clone();
+  ours.shields.clear(); // a missile lets go of what is behind a shield
   return Array.from({ length: n }, (_, i) => {
     const pos = mark.flight.position.clone().addScaledVector(up, off).add(new Vector3(i * 6, 0, 0));
     return sim.ordnance.spawn({ kind: 'missile', owner: 'enemy', side: other(ours.side), pos, vel: up.clone().multiplyScalar(-90), damage: 20, life: 8, target: mark, targetId: mark.id, turnRate: 3, speed: 90 });
@@ -86,11 +94,21 @@ test('as built, or with their part broken, there are no flares, drones, tug or r
   }
 });
 
-test('flares go out ahead of a volley of missiles and set some off early, a few times a battle; one missile brings none', () => {
+test('flares go out ahead of a volley of missiles and set some off early, a few times a battle; for three or more, and no sooner than they are near', () => {
   for (const side of BOTH) {
     const { sim, ours, calm } = quiet(side, { defences: 3 });
-    volley(sim, ours, 1);
-    assert.equal(calm(2).filter((e) => e.type === 'flaresOut').length, 0, 'not for one');
+    const few = volley(sim, ours, FLARES_FOR - 1);
+    assert.equal(calm(2).filter((e) => e.type === 'flaresOut').length, 0, 'not for so few');
+    for (const o of few) if (o.active) sim.ordnance.kill(o);
+    let far = Infinity;
+    for (const a of sim.asteroids) a.alive = false; // none in their way
+    volley(sim, ours, 8, FLARE_NEAR + 40);
+    for (let t = 0; t < 3 && Number.isFinite(far) === false; t += DT) {
+      const at = Math.min(...[...active(sim)].map((o) => o.pos.distanceTo(o.target.flight.position)));
+      if (calm(DT).some((e) => e.type === 'flaresOut')) far = at;
+    }
+    assert.ok(far <= FLARE_NEAR + 5 && far > FLARE_NEAR - 20, `${side}: thrown with the nearest ${far.toFixed(0)} off`);
+    calm(FLARE_GAP);
     const throws = [];
     for (let k = 0; k < FLARE_THROWS + 2; k++) {
       volley(sim, ours, 8);
@@ -102,7 +120,7 @@ test('flares go out ahead of a volley of missiles and set some off early, a few 
       }
       calm(FLARE_GAP);
     }
-    assert.deepEqual(throws, [true, ...Array(FLARE_THROWS - 1).fill(false)], side);
+    assert.deepEqual(throws, Array(FLARE_THROWS - 1).fill(false), side); // and the one above, the first
     assert.deepEqual(kinds(ours), [], `each burns ${FLARE_TIME} s`);
   }
 });
@@ -163,7 +181,61 @@ test('a part a paid crew starts on is theirs: the drones go on to the next', () 
   assert.ok(at.mending, 'the crew is at it still');
 });
 
-test('a shot that meets a drone ends it, those left take the longer, and none is left to come again', () => {
+/** `ours` alone, with its drones and nothing flown: `run(s)` steps them, `events` what they said. */
+function alone(side, sim = {}) {
+  const { ours } = quiet(side, {}), events = [];
+  let id = 1e6;
+  const drones = createDrones(ours, { sim: { enemies: [], capitals: [ours], projectiles: { forEachActive() {} }, ...sim }, emit: (e) => events.push(e), newId: () => id++ });
+  return { ours, events, run: (s) => { for (let t = 0; t < s; t += DT) drones.step(DT); }, mended: () => events.filter((e) => e.type === 'dronesMended').map((e) => e.id) };
+}
+
+test('fewer drones mend slower: two in half as long again, one in three times as long', () => {
+  const time = (left) => {
+    const { ours, run, mended } = alone('compact');
+    ours.parts.find((p) => p.role === 'pdturret').alive = false;
+    run(COOLED + 0.1);
+    for (const d of ours.crew.slice(left)) d.alive = false;
+    while (!ours.crew.some((d) => d.working)) run(DT);
+    let t = 0;
+    for (; mended().length === 0; t++) run(1);
+    return t;
+  };
+  const all = time(3);
+  assert.ok(Math.abs(all - MEND_TIME) < 6, `${all}`);
+  assert.ok(Math.abs(time(2) - MEND_TIME * 1.5) < 6 && Math.abs(time(1) - MEND_TIME * 3) < 6);
+});
+
+test('a shell that lands beside them ends them, one far down the hull does not', () => {
+  const foe = { volley: null }, { ours, events, run } = alone('hegemony', { capitals: [foe] });
+  ours.parts.find((p) => p.role === 'pdturret').alive = false;
+  run(COOLED + 60);
+  const at = ours.crew[0].flight.position, shell = (off) => ({ state: 'done', to: at.clone().add(new Vector3(0, 0, off)) });
+  foe.volley = { foe: ours, shells: [shell(200)] };
+  run(1);
+  assert.deepEqual(ours.crew.map((d) => d.alive), [true, true, true]);
+  foe.volley = { foe: ours, shells: [shell(0)] };
+  run(1);
+  assert.deepEqual(events.filter((e) => e.role === 'menddrone').map((e) => e.last), [false, false, true].slice(-events.filter((e) => e.role === 'menddrone').length));
+  assert.ok(!ours.crew[0].alive);
+});
+
+test('they leave a gun whose fire control is down, for it would stand there dark, and mend one that would work', () => {
+  for (const side of BOTH) {
+    const { ours, run, mended } = alone(side), guns = ours.parts.filter((p) => p.role === 'pdturret'), dead = guns[0], other = guns.find((g) => g.mount.section !== dead.mount.section);
+    const node = ours.parts.find((p) => p.role === 'firenode' && p.mount.section === dead.mount.section);
+    node.alive = false;
+    ours.silent.add(dead.mount.section);
+    dead.alive = other.alive = false;
+    run(COOLED + 2 * MEND_TIME + 1300 / CRAWL);
+    assert.deepEqual(mended(), [other.id], side);
+    node.alive = true;
+    ours.silent.clear();
+    run(MEND_TIME + 1300 / CRAWL);
+    assert.deepEqual(mended(), [other.id, dead.id], side);
+  }
+});
+
+test('a shot that meets a drone ends it, and none is left to come again', () => {
   const { sim, ours, calm } = quiet('compact', { engines: 3 }), guns = ours.parts.filter((p) => p.role === 'pdturret');
   breakPart(sim, guns[0]);
   calm(COOLED + 1);
@@ -183,6 +255,10 @@ test('a shot that meets a drone ends it, those left take the longer, and none is
 function kill(sim, cap, at) {
   const e = sim.spawnEnemy('dart', hullPoint(cap, new Vector3(...at), new Vector3()), undefined, 5, { side: other(cap.side) });
   e.arrival = 0;
+  return slain(sim, e);
+}
+/** `e` destroyed: the piece of it that waits for the tug, or null. */
+function slain(sim, e) {
   e.dmg.shield = 0;
   sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new Vector3(), damage: 1e6, owner: 'player', life: 1, radius: 2 });
   const events = [];
@@ -221,7 +297,7 @@ test('the piece that waits for the tug is drawn, whatever fell', () => {
   for (const side of BOTH) {
     const sim = squadron({ side, levels: { decks: 3 }, calm: false }), root = new Group(), actors = createActors(sim, root), read = actors.read('high');
     while (!read.next().done);
-    let seen = 0;
+    let seen = 0, grown = 0;
     for (let i = 0; i < 120 / DT && seen < 12; i++) {
       sim.step(DT, controls(sim));
       const near = i % 60 === 0 && sim.enemies.find((e) => e.alive && !e.mount && e.arrival <= 0);
@@ -234,14 +310,47 @@ test('the piece that waits for the tug is drawn, whatever fell', () => {
       const pieces = actors.sync(DT, 1, i * DT).filter((e) => e.type === 'explode' && e.wreck).flatMap((e) => e.wreck.cells.filter((c) => c.salvage));
       for (const { salvage } of pieces) {
         let drawn = false;
-        root.traverse((o) => { if (o.name === 'chunk' && o.position.distanceTo(salvage.pos) < 0.5) drawn = true; });
+        root.traverse((o) => { if (o.name === 'chunk' && o.position.distanceTo(salvage.pos) < 0.5 && Math.abs(o.scale.x - salvage.grown) < 0.01) drawn = true; });
         assert.ok(drawn, `${side}: piece ${seen} is not drawn`);
         seen++;
+        if (salvage.grown > 1) grown++;
       }
     }
-    assert.ok(seen >= 5, `${side}: ${seen} pieces`);
+    assert.ok(seen >= 5 && grown > 0, `${side}: ${seen} pieces, ${grown} of them drawn larger`);
     actors.dispose();
   }
+});
+
+test('the tug never uses the bay you are in, and leaves creatures\' remains', () => {
+  const sim = squadron({ levels: { decks: 3 } }), cap = sim.home.cap;
+  land(sim);
+  const yours = cap.plan.bays.indexOf(sim.player.landing.bay), b = cap.plan.bays[yours], beside = [b.center[0] + b.open[0] * 420, 10, b.center[2]];
+  assert.ok(kill(sim, cap, beside));
+  let used = null;
+  for (let t = 0; t < 20 && used === null; t += DT) {
+    sim.step(DT, controls(sim));
+    used = cap.crew.find((c) => c.kind === 'tug')?.bay ?? null;
+  }
+  assert.ok(used !== null && used !== yours, `your bay ${yours}, its ${used}`);
+  const e = sim.spawnEnemy('dart', hullPoint(cap, new Vector3(...beside), new Vector3()), undefined, 5, { side: 'hegemony' });
+  Object.assign(e, { arrival: 0, palette: { ...e.palette, finish: 'flesh' } });
+  assert.equal(slain(sim, e), null);
+});
+
+test('its way round a rock that drifts across it, and home again', () => {
+  const sim = squadron({ side: 'hegemony', levels: { decks: 3 } }), cap = sim.home.cap, rock = sim.asteroids.find((a) => a.alive && a.radius > 8);
+  const piece = kill(sim, cap, [560, 60, 100]);
+  let home = 0, inside = 0, put = false;
+  for (let t = 0; t < 120 && !home; t += DT) {
+    fly(sim, DT, (e) => { if (e.type === 'salvaged') home++; });
+    const tug = cap.crew.find((c) => c.kind === 'tug');
+    if (!put && tug?.phase === 'reach') {
+      rock.pos.lerpVectors(tug.flight.position, piece.pos, 0.5);
+      put = true;
+    }
+    if (tug && put && tug.flight.position.distanceTo(rock.pos) < rock.radius) inside++;
+  }
+  assert.deepEqual([put, home, inside], [true, 1, 0]);
 });
 
 test('the ship lost, its tug goes with it and what waited for it fades away', () => {
@@ -278,11 +387,18 @@ test('from its bay on launch rails you leave at boost speed with a full gauge; w
   }
   assert.ok(Math.abs(speed(plain) - FLING_SPEED) < 1e-6);
   assert.ok(Math.abs(speed(railed) - railed.playerParams.boostSpeed) < 1e-6 && speed(railed) > FLING_SPEED);
+  const thrown = squadron({ levels: { bays: 3 } });
+  land(thrown);
+  thrown.home.cap.alive = false; // its ship gone: no launch of yours
+  thrown.player.flight.boost = 5;
+  const out = [];
+  fly(thrown, 1, (e) => { if (e.type === 'launch') out.push([e.forced, e.rails]); });
+  assert.deepEqual(out, [[true, null]]);
   assert.deepEqual([plain.player.flight.boost, railed.player.flight.boost], [5, railed.playerParams.boostMax]);
   assert.deepEqual([plain, railed].map((sim) => sim.drainEvents().find((e) => e.type === 'launch').rails !== null), [false, true]);
 });
 
-test('it is all drawn where it is, three draws each at most, and gone with the ship', () => {
+test('it is all drawn where it is, a flare one draw, the rest three at most, and gone with the ship', () => {
   const { sim, ours, calm } = quiet('compact', ALL), root = new Group(), view = createCapitalGuards(root);
   breakPart(sim, ours.parts.find((p) => p.role === 'pdturret'));
   calm(COOLED + 1);
@@ -291,10 +407,43 @@ test('it is all drawn where it is, three draws each at most, and gone with the s
   view.sync(sim.capitals);
   const drawn = (kind) => root.children.filter((o) => o.name === `guard compact ${kind}`);
   assert.deepEqual([drawn('drone').length, drawn('flare').length], [DRONES, FLARES]);
-  for (const o of root.children) assert.ok(o.children.length <= 3);
+  for (const o of root.children) assert.ok(o.children.length <= (o.name.endsWith('flare') ? 1 : 3), o.name);
   fall(sim);
   assert.deepEqual(kinds(ours), []);
+  view.sync(sim.capitals);
+  assert.equal(root.children.length, 0, 'nothing is left drawn');
   view.dispose();
+});
+
+test('the lamps along your bay\'s rails run out ahead as you launch, one after another, and are off again; flares trail and torches spark', () => {
+  for (const side of BOTH) {
+    const sim = squadron({ side, levels: { bays: 3 } }), root = new Group(), drawn = { flame: 0, sparks: 0 };
+    const look = createCrewLook(root, { flame: () => drawn.flame++, sparks: () => drawn.sparks++ }), lamps = root.children[0], cap = sim.home.cap;
+    land(sim);
+    const { bay } = sim.player.landing, colour = new Color(), at = new Matrix4(), lit = () => Array.from({ length: lamps.count / 2 }, (_, i) => { lamps.getColorAt(i, colour); return colour.r + colour.g > 0; });
+    look.sync(DT, sim.capitals);
+    assert.equal(lamps.visible, false);
+    sim.launch();
+    for (const e of sim.drainEvents()) look.handle(e, sim.capitals);
+    look.sync(0.1, sim.capitals);
+    const first = lit();
+    assert.ok(lamps.visible && first[0] && !first.at(-1), side);
+    lamps.getMatrixAt(0, at);
+    const spot = toLocal(cap, new Vector3().setFromMatrixPosition(at), new Vector3());
+    assert.ok(Math.sign(spot.x) === bay.open[0] && Math.abs(spot.z - bay.center[2]) < 10, 'at the bay you left');
+    look.sync(0.2, sim.capitals);
+    assert.ok(lit().at(-1), 'to the end');
+    look.sync(1, sim.capitals);
+    assert.equal(lamps.visible, false);
+    look.handle({ type: 'launch', capital: cap.id, forced: false, rails: null }, sim.capitals);
+    look.sync(0.1, sim.capitals);
+    assert.equal(lamps.visible, false, 'no rails, no lamps');
+    const flight = { position: new Vector3(), quaternion: cap.flight.quaternion };
+    look.sync(5, [{ crew: [{ kind: 'flare', flight }, { kind: 'drone', working: true, flight }, { kind: 'drone', working: false, flight }] }]);
+    assert.deepEqual(drawn, { flame: 1, sparks: 1 });
+    look.dispose();
+    assert.equal(root.children.length, 0);
+  }
 });
 
 test('the comms say the first of each, once, and what the tug brought', () => {

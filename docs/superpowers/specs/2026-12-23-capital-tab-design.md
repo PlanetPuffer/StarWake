@@ -475,12 +475,13 @@ adds their light. The third price is a number of its own, `IMPROVE_PRICES[2]` in
 - **Flares** go out when three or more missiles are on their way to the ship and one is within 220 of its mark: six, four times a battle, at least 25 s
   apart. Each burns 2.5 s and sets off one missile that passes within 16. Missiles alone: there is no torpedo in the game.
 - **Drones** set out 8 s after a gun or a bay breaks, from the nearest bay. All three mend a part in 45 s, two in 68, one in 135; the nearest
-  broken part is next. From a ring of the Compact's ship to its spine they hop. A shell that lands within 45 of one ends it. A part
+  broken part is next, but never one whose fire control or section is down: it would stand there dark. From a ring of the Compact's ship to its spine they hop. A shell that lands within 45 of one ends it. A part
   a paid crew is on is theirs.
 - **The tug** takes only the pieces that wait for it. This is less than the design, which had it take big wrecks first: those are what the Reaver,
-  the Scavenger and the Bloom live on, and with the pieces it is seldom idle. A big ship leaves it a piece too. Nothing hurts it, and it falls with the ship.
+  the Scavenger and the Bloom live on, and with the pieces it is seldom idle. A big ship leaves it a piece too, but not in a fleet battle, where its wreck stays whole. Nothing hurts it, and it falls with the ship.
+- **It slides round a rock** that comes in its way, gives up a wreck it cannot reach in 40 s, and never uses the bay you are in.
 - **A small fighter's piece is drawn up to twice its size**, or it could not be seen in the claws.
-- **Pay**: 30 credits a wreck, and never more in a sector than a fifth of what the sector has paid by itself so far.
+- **Pay**: 30 credits a wreck, and never more in a sector than a fifth of what the sector has paid by itself so far, the 100 for clearing it counted from the start.
 - **The comms** say the first flares, the first part mended, the last drone lost and the first wreck home. Later wrecks show as a chip does.
 
 @CREWMEASURED@

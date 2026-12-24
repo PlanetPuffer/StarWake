@@ -25,6 +25,7 @@ const _at = new Vector3(), _local = new Vector3(), UPRIGHT = Object.freeze(new Q
 
 /** `cap`'s flares in `sim`, `emit` its events: `step(dt)` each step. */
 export function createFlares(cap, { sim, emit, newId }) {
+  const burning = [], coming = [];
   let throws = FLARE_THROWS, wait = 0;
   const theirs = (o) => o.kind === 'missile' && o.owner === 'enemy' && o.side && hostile(o.side, cap.side);
 
@@ -36,8 +37,9 @@ export function createFlares(cap, { sim, emit, newId }) {
       const o = missiles[i % missiles.length], flown = Math.min(FLARE_TIME, o.pos.distanceTo(mouth) / (FLARE_SPEED + o.speed));
       const way = _at.copy(o.pos).addScaledVector(o.vel, flown).sub(mouth).normalize();
       const velocity = way.clone().multiplyScalar(FLARE_SPEED).add(cap.flight.velocity);
-      cap.crew.push({ id: newId(), kind: 'flare', alive: true, left: FLARE_TIME, flight: { position: mouth.clone(), quaternion: UPRIGHT.clone(), velocity } });
+      burning.push({ id: newId(), kind: 'flare', alive: true, left: FLARE_TIME, flight: { position: mouth.clone(), quaternion: UPRIGHT.clone(), velocity } });
     }
+    cap.crew.push(...burning);
     throws--;
     wait = FLARE_GAP;
     emit({ type: 'flaresOut', id: cap.id, pos: mouth, first: throws === FLARE_THROWS - 1 });
@@ -47,25 +49,25 @@ export function createFlares(cap, { sim, emit, newId }) {
     step(dt) {
       wait -= dt;
       if (throws > 0 && wait <= 0) {
-        const coming = [];
+        coming.length = 0;
         sim.ordnance.forEachActive((o) => { if (theirs(o) && o.target?.mount?.host === cap) coming.push({ o, d: o.pos.distanceTo(o.target.flight.position) }); });
         coming.sort((a, b) => a.d - b.d || a.o.index - b.o.index);
         if (coming.length >= FLARES_FOR && coming[0].d < FLARE_NEAR) toss(coming.map((c) => c.o), coming[0].o);
       }
-      const flares = cap.crew.filter((c) => c.kind === 'flare');
-      if (flares.length === 0) return;
-      for (const g of flares) {
+      if (burning.length === 0) return;
+      for (const g of burning) {
         g.flight.position.addScaledVector(g.flight.velocity, dt);
         if ((g.left -= dt) <= 0) g.alive = false;
       }
       sim.ordnance.forEachActive((o) => {
         if (!theirs(o)) return;
-        const g = flares.find((f) => f.alive && segmentSphereHit(o.prev, o.pos, f.flight.position, FLARE_REACH) !== null);
+        const g = burning.find((f) => f.alive && segmentSphereHit(o.prev, o.pos, f.flight.position, FLARE_REACH) !== null);
         if (!g) return;
         g.alive = false;
         emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
         sim.ordnance.kill(o);
       });
+      if (burning.every((g) => !g.alive)) burning.length = 0;
     },
   };
 }

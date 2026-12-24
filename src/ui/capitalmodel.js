@@ -58,7 +58,7 @@ export function capitalTab(progress, picked) {
   const told = () => {
     if (down) return { line: PARTS[id].broken, then: at > 0 ? 'What you improved here works again once it is whole.' : null };
     if (next) return { line: does[at], then: next.locked ? `Opens when you win a war for the ${SIDES[progress.side].short}.` : null };
-    return { line: does[at - 1], then: does[at - 2] };
+    return { line: does[at - 1], then: does.slice(0, at - 1).join(' ') || null };
   };
   return {
     design, name,

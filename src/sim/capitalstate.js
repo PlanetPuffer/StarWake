@@ -190,7 +190,7 @@ export function fixCapital(progress, part) {
 
 /**
  * The next improvement of `part` of the ship `progress`'s side flies: its `level` once bought, its `price`, and whether it
- * is still `locked` (a second opens with a war won for the side). Null for a broken part, one with no more, or no navy's.
+ * is still `locked` (a second and a third open with a war won for the side). Null for a broken part, one with no more, or no navy's.
  */
 export function nextLevel(progress, part) {
   const { side } = progress, { broken, levels } = shipIn(progress.capitals, side), level = (levels[part] ?? 0) + 1;

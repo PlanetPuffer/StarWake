@@ -43,13 +43,18 @@ function shapeOf(side, kind) {
   return shapes.get(key);
 }
 
+/** The shapes of `side`'s crew of `kinds`, made now and not as each first comes out in a fight. */
+export const readyCrew = (side, kinds) => kinds.forEach((kind) => shapeOf(side, kind));
+
 /** One `kind` of `side`'s as an `object` to place in the world; `state.guns` how its guns look (radians), stood so by `pose()`. */
 export function createGuard(side, kind) {
   const { geometry, parts, engines } = shapeOf(side, kind), look = LOOKS[side], moves = createMoves(parts);
   const state = { ...restState(), guns: [0, 1].map(() => ({ yaw: 0, pitch: 0.12, kick: 0 })) }, object = new THREE.Group();
-  const hull = new THREE.Mesh(geometry, shipMaterial(look.paints, { moves }));
-  hull.material.userData.u.uFill.value = look.fill;
-  object.add(hull);
+  if (geometry.attributes.position.count > 0) { // a flare is a glow alone
+    const hull = new THREE.Mesh(geometry, shipMaterial(look.paints, { moves }));
+    hull.material.userData.u.uFill.value = look.fill;
+    object.add(hull);
+  }
   if (engines.length) {
     const [length, base, radius] = FLAMES[kind], flame = flameMesh(flamesOf(engines), look.flame, radius, base, moves);
     flame.userData.set(length);
