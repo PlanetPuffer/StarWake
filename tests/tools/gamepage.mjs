@@ -14,6 +14,17 @@ export const SEED = 7, SECTOR = 9;
 const SPACE = (environment, seconds, then = '') => `
   if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, sectorSeed: ${seedFor(environment, 4242)} })) throw new Error('no sector');
   sw.sim.invincible = true; sw.advance(${seconds}); ${then}`;
+/** Page code: inside a solar flare as it burns, looking along it from off its middle, the dearest place to see it from; or the same view of the same moment without it. */
+const FLARE = (there) => {
+  const look = FACE('mid.clone().add(new V(0, 60, 0))', 'mid.clone().addScaledVector(e.dir, 300).add(new V(60, 60, 40))');
+  return SPACE('corona', 3, `{
+    const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    if (!s.callFlare()) throw new Error('no flare');
+    const e = s.space, mid = e.from.clone().addScaledVector(e.dir, f.position.clone().sub(e.from).dot(e.dir));
+    ${look} sw.advance(14); ${there ? '' : "e.phase = 'over';"} ${look}
+    if (e.phase !== '${there ? 'on' : 'over'}') throw new Error('the flare is ' + e.phase);
+  }`);
+};
 /** Page code: a jump trap, your ship \`far\` from the tear looking at it. */
 const SNARED = (far) => `
   if (!sw.jumpToSector(${SECTOR}, { leg: 'trap', snared: true, planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: { kind: 'rival', sides: ['hegemony'] }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
@@ -96,6 +107,8 @@ export const SCENES = {
   space: SPACE('belt', 12),
   planet: SPACE('ringed', 6, FACE('{ x: 0, y: 0, z: 0 }', AT('sw.sim.plan.planets.reduce((a, b) => (a.radius / Math.hypot(...a.pos) > b.radius / Math.hypot(...b.pos) ? a : b)).pos'))),
   star: SPACE('corona', 6, `{ const s = sw.sim.plan.star, k = 1 - s.radius * ${STAR_HEAT_RANGE} / Math.hypot(...s.pos); ${FACE('{ x: s.pos[0] * k, y: s.pos[1] * k, z: s.pos[2] * k }', AT('s.pos'))} }`), // close by, at the edge of its heat
+  flare: FLARE(true),
+  noflare: FLARE(false),
   orbit: `
     if (!sw.jumpToSector(${SECTOR}, { planet: true, spaceWaves: 0, twist: null, battle: null, capital: null, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
     sw.sim.invincible = true; sw.advance(1);

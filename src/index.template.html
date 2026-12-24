@@ -253,6 +253,11 @@ body[data-mode="playing"][data-unlocked] { cursor: none; }
 .radar .blip.pinned { opacity: 0.45; }
 .radar .blip.hollow { fill: none; stroke: currentColor; stroke-width: 1.2; }
 .radar .radar-link { stroke: #5fd0ff; stroke-opacity: 0.4; stroke-width: 1.2; } /* a generator to its shield dome, in the dome's colour (render/domes.js DOME_COLOR) */
+.radar-place { stroke: #ff8a3c; stroke-width: 1.6; stroke-dasharray: 6 5; } /* a solar flare's course, coming… */
+.radar-place.lit { stroke-dasharray: none; } /* …and there */
+.radar-place path { fill: none; }
+.radar-place path:first-child { fill: #ff8a3c; fill-opacity: 0.1; stroke: none; }
+.radar-place.lit path:first-child { fill-opacity: 0.42; }
 /* Its key goes, by the same trick, where the fullest deck would reach it: 38.75em and 92px are half the deck, the radar and the key. */
 .radar-legend { flex: none; overflow: hidden; width: clamp(0px, (50vw - 38.75 * var(--em) - 92px) * 1000, 84px); }
 .radar-legend .legend-glyph { fill: currentColor; }

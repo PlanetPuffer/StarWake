@@ -493,6 +493,25 @@ const BREAK_JOINT = (i, seconds) => `(() => {
 })()`;
 
 /**
+ * Your ship held at `eye` looking to `at` for `seconds` as the sector's flare goes on, each a point given by [along its
+ * course from beside where it was called, out from its middle line towards there, up]; two raiders held in it if `burning`.
+ */
+const BY_FLARE = (eye, at, seconds, burning = false) => `(() => {
+  const { sim, gfx, aim } = starwake, f = sim.player.flight, e = sim.space, V = f.position.constructor, M = gfx.camera.matrix.constructor, up = new V(0, 1, 0);
+  const from = (window.__flareFrom ??= f.position.clone()), along = from.clone().sub(e.from).dot(e.dir), mid = e.from.clone().addScaledVector(e.dir, along), out = from.clone().sub(mid).normalize();
+  const P = ([a, o, u]) => mid.clone().addScaledVector(e.dir, a).addScaledVector(out, o).addScaledVector(up, u);
+  const near = sim.enemies.filter((x) => x.alive && !x.mount).slice(0, ${burning ? 2 : 0});
+  for (let k = 0; k < ${Math.round(60 * seconds)}; k++) {
+    f.position.copy(P(${JSON.stringify(eye)})); f.velocity.set(0, 0, 0);
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, P(${JSON.stringify(at)}), up));
+    aim.reset(f.quaternion);
+    near.forEach((x, i) => { x.arrival = 0; x.dmg.hull = x.dmg.hullMax; x.flight.position.copy(P([90 + 50 * i, 120 - 40 * i, 18 - 26 * i])); x.flight.velocity.set(0, 0, 0); });
+    starwake.advance(1 / 60);
+  }
+  return e.phase === 'over' ? 'FAIL: the flare is over' : e.phase + ' ' + e.t.toFixed(1);
+})()`;
+
+/**
  * Your ship at `from`, facing `to`, its top to the dead ship's (each an expression for a point in that ship's own frame,
  * of its `plan`, `V` a vector and `tight` the middle of its tight way), the fighters gone.
  */
@@ -4532,6 +4551,24 @@ export const SCENARIOS = {
       SNARED(side, 8, null),
       { settle: 1.5 },
       { shot: 'rogue' },
+    ],
+  },
+  flare: {
+    describe: "a star corona's solar flare: its course showing beside you, its front going by, burning beside you, you and two raiders in it, and the clear space on its far side, High then Low",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, 1),
+      ...invincible,
+      { call: JUMP(Math.max(sector, 6), JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedFor('corona', 5) }), `starwake.sim.phase !== 'cleared'`) },
+      { settle: 7 },
+      { key: 'Tab+KeyP' },
+      { call: `starwake.sim.space?.phase === 'warn' || 'FAIL: no flare'` },
+      { call: BY_FLARE([0, 340, 30], [420, 60, 0], 4) }, { shot: 'showing' },
+      { call: BY_FLARE([0, 340, 30], [-500, 60, 0], 6.2) }, { shot: 'front' },
+      { call: BY_FLARE([0, 340, 40], [420, 40, 0], 3) }, { shot: 'beside' },
+      { call: BY_FLARE([0, 90, 0], [300, 60, 0], 3, true) }, { shot: 'inside' },
+      { call: `(starwake.gfx.setQuality('low'), 'low')` }, { call: BY_FLARE([0, 90, 0], [300, 60, 0], 0.2, true) }, { shot: 'inside-low' },
+      { call: BY_FLARE([0, 340, 40], [420, 40, 0], 0.2) }, { shot: 'beside-low' },
+      { call: `(starwake.gfx.setQuality('high'), 'high')` },
     ],
   },
   'dead-ship': {
