@@ -8,12 +8,11 @@
 // `bought` is fleetperf.test.js's battle with everything bought out. Shares and counts can be read on a loaded machine;
 // times cannot: run those on GitHub (`npm run remote -- stepcost --branch b -- --against <sha>`) or on a quiet one.
 // A comparison means nothing unless the two behave alike: run tests/tools/simtrace.mjs first.
-import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { Session } from 'node:inspector/promises';
-import { loadavg, tmpdir } from 'node:os';
+import { loadavg } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { checkout } from './checkout.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, otherwise) => {
@@ -111,27 +110,6 @@ async function profile() {
   print('\nits own share', own, time);
   print('\nwith what it calls', all, time);
   print(`\nallocated: ${(bytes / n / 1024).toFixed(0)} KB a step (sampled)`, made, bytes);
-}
-
-/** The checkout `ref` names: a folder, or a git ref checked out in one of its own (`gone` drops it). */
-function checkout(ref) {
-  if (existsSync(ref)) return { root: resolve(ref), gone() {} };
-  const git = (...a) => execFileSync('git', ['-C', here, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
-  // Shallow only where the clone is already (GitHub's runner): `--depth` would cut the history of a whole one, for every worktree.
-  git('fetch', '-q', ...(git('rev-parse', '--is-shallow-repository') === 'true' ? ['--depth', '1'] : []), 'origin', ref);
-  const sha = git('rev-parse', 'FETCH_HEAD'), dir = mkdtempSync(join(tmpdir(), 'starwake-stepcost-')), root = join(dir, 'base');
-  const gone = () => {
-    rmSync(dir, { recursive: true, force: true });
-    git('worktree', 'prune');
-  };
-  try {
-    git('worktree', 'add', '-q', '--detach', root, sha);
-    cpSync(join(here, 'node_modules'), join(root, 'node_modules'), { recursive: true });
-  } catch (e) {
-    gone();
-    throw e;
-  }
-  return { root, gone };
 }
 
 async function compare() {

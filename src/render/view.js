@@ -13,6 +13,7 @@ import { warmCreatures } from './creature.js';
 import { rimSwatches } from './ships.js';
 import { FLAME } from './flames.js';
 import { createActors } from './actors.js';
+import { passOver } from './outofsight.js';
 import { createCapitals } from './capital.js';
 import { createCapitalFight } from './capitalfight.js';
 import { createScramble } from './scramble.js';
@@ -125,6 +126,7 @@ export function* buildView(sim, gfx) {
   yield;
   const actors = createActors(sim, root);
   const { effects, poseOf } = actors;
+  passOver(scene, actors.ships);
   yield;
   const capitals = createCapitals(sim, root, effects);
   const capitalFight = createCapitalFight(sim, root, effects, capitals);
