@@ -2129,7 +2129,6 @@ it), and add new deferred findings here in the PR that defers them.
   measured from every part of the plan (`sim/wreck.js`), so without them the pieces come out up to 6% smaller and `simtrace`
   differs. Proper fix: measure a player ship's wreck from its hull alone and delete them. It moves the sim, and the old
   plans' fingerprints in `tests/hardware.test.js`, so it is its own change.
-- An enemy's wing pilot in a Shepherd never opens its deck: only you have a pack.
 
 ## Sound: weapons and hits (`sound-weapons`)
 

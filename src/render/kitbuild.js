@@ -159,11 +159,9 @@ export function want(spec, fine) {
   if (!kept.has(key) && !wanted.has(key)) wanted.set(key, { steps: build(spec, fine) });
 }
 
-/** Ask for named pilot `pilot`'s ship (campaign.js castFor's) ahead of its arrival, if it flies one of the kit's. */
+/** Ask for named pilot `pilot`'s ship (campaign.js castFor's) ahead of its arrival. */
 export function wantPilot(pilot) {
-  const id = mateShip(pilot);
-  if (!KIT_DESIGNS.includes(id)) return;
-  const spec = specOf(planShip(createRng(1), id, null, kitLoadout(pilot.kit))); // (the seed shapes nothing that is kept)
+  const spec = specOf(planShip(createRng(1), mateShip(pilot), null, kitLoadout(pilot.kit))); // (the seed shapes nothing that is kept)
   want(spec, false);
   want(spec, true);
 }

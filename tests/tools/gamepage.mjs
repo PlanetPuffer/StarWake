@@ -79,6 +79,18 @@ const YOURS = (design, far) => `
   if (!sw.sim.home) throw new Error('no capital of yours');
   ${BY_CAPITAL('(c) => c === sw.sim.home.cap', far)}`;
 
+/** You and eight player ships ahead of you, as many as a fight holds (a squadron's wing and a rival flight): those pilots of `seeds` fly (squadron.js mateShip). */
+const PILOTS = (seeds) => SPACE('belt', 1, `{
+  const s = sw.sim, f = s.player.flight, V = f.position.constructor, pilot = sw.run.war.pilots[0];
+  if (!pilot) throw new Error('no pilot to fly them');
+  s.killAllEnemies();
+  const pose = ${JSON.stringify(seeds)}.map((seed, i) => {
+    const at = new V((i % 4) * 12 - 18, i < 4 ? 4 : 11, -34 - (i % 4) * 4 - (i < 4 ? 0 : 14)).applyQuaternion(f.quaternion).add(f.position);
+    const e = s.spawnRival({ ...pilot, id: 'ship' + i, seed }, at.clone(), f.quaternion.clone());
+    return [e, at];
+  });
+  for (let step = 0; step < 90; step++) { for (const [e, at] of pose) { e.arrival = 0; e.stun = 100; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion); } f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`);
+
 /** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
   space: SPACE('belt', 12),
@@ -214,16 +226,8 @@ export const SCENES = {
     for (let k = 0; k < 24; k++) s.cloud.lay(f.position.clone().addScaledVector(ahead, 14 + 6 * k).add(new V(12 * Math.sin(k * 2), 8 * Math.cos(k * 3), 0)), 18);
     sw.advance(0.1);
   }`),
-  ships: SPACE('belt', 1, `{ // you and eight Wayfarers ahead of you, as many player ships as a fight holds (a squadron's wing and a rival flight)
-    const s = sw.sim, f = s.player.flight, V = f.position.constructor, pilot = sw.run.war.pilots[0];
-    if (!pilot) throw new Error('no pilot to fly them');
-    s.killAllEnemies();
-    const pose = [2, 20, 25, 37, 48, 50, 51, 52].map((seed, i) => {
-      const at = new V((i % 4) * 12 - 18, i < 4 ? 4 : 11, -34 - (i % 4) * 4 - (i < 4 ? 0 : 14)).applyQuaternion(f.quaternion).add(f.position);
-      const e = s.spawnRival({ ...pilot, id: 'ship' + i, seed }, at.clone(), f.quaternion.clone());
-      return [e, at];
-    });
-    for (let step = 0; step < 90; step++) { for (const [e, at] of pose) { e.arrival = 0; e.stun = 100; e.flight.position.copy(at); e.flight.velocity.set(0, 0, 0); e.flight.quaternion.copy(f.quaternion); } f.velocity.set(0, 0, 0); sw.advance(1 / 60); } }`),
+  ships: PILOTS([2, 20, 25, 37, 48, 50, 51, 52]), // Wayfarers
+  shipsmix: PILOTS([1, 3, 6, 9, 7, 14, 0, 4]), // two Gunships, two Tenders, two Mattocks, a Nightjar, an Interceptor
   ovarch: OVARCH(290),
   ovarchnear: OVARCH(130), // close by: its sac's see-through skin at its largest on screen
   ovarchburst: `${OVARCH(290)} { // its burst's wall about to reach you: a see-through shell over the whole screen

@@ -13,7 +13,7 @@ import { DRAW } from '../src/gen/shipkit/ships.js';
 import { KIT_DESIGNS } from '../src/gen/shipkit/fit.js';
 import { statsFor } from '../src/sim/arsenal.js';
 import { createFlightState, FLIGHT_DEFAULTS } from '../src/sim/flight.js';
-import { SHIPS, shipStats, startingProgress } from '../src/sim/progress.js';
+import { SHIPS, SHIP_IDS, shipStats, startingProgress } from '../src/sim/progress.js';
 import { buildShipMesh } from '../src/render/ships.js';
 import { buildSlices, get, kitScale, peek, specOf, use, want } from '../src/render/kitbuild.js';
 import { flightWant } from '../src/render/playership.js';
@@ -58,6 +58,7 @@ function heaviest(design, fine) {
 const OFF_LINE = { wayfarer: 0.5, ironclad: 0.75, interceptor: 0.75, gunship: 0.45, tendership: 1.65, nightjar: 0.25, mattock: 0.95, shepherd: 0.55 };
 
 test('a plan says what a kit ship carries, and only a kit ship’s does', () => {
+  assert.deepEqual([...KIT_DESIGNS].sort(), [...SHIP_IDS].sort(), 'every ship you can fly is one');
   const p = plan('wayfarer', loadout('rail', ['mines', null], { shield: { id: 'bulwark' }, moduleSlots: 2, modules: [{ id: 'drone' }, null] }));
   assert.deepEqual(p.fitted, { primary: 'rail', secondaries: [item('mines'), null], shield: 'bulwark', modules: ['drone', null], turrets: 2 });
   assert.deepEqual(plan('wayfarer').fitted, { primary: 'pulse', secondaries: [], shield: null, modules: [], turrets: 2 });
