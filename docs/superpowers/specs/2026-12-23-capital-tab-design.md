@@ -333,7 +333,7 @@ side, `src/render/capitallook.js` what shows.
 - **The war's pace** (`tests/warpace.test.js`): with a full squadron 8.55 runs as built, 8.43 improved, never under 4. Battles won
   90% of the time in place of 65%: 8.4 in place of 8.6. **Weak play** with a full squadron loses 8 wars of 30 as built, 6 improved,
   and wins none; alone it loses 17 either way. How often mates are shot down is assumed there, not measured.
-- No draw call is added. The ship has 17 to 19% more triangles at high quality, 28 to 30% more at low.
+- No draw call is added. The ship has 15 to 16% more triangles at high quality, 19 to 20% more at low.
 
 **Not checked**: the improved ship in motion, and its lights beside the bay you fly into, by a person; whether 5,000 and 10,000
 feel fair; what it costs a real graphics card; a real screen reader.

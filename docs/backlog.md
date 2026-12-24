@@ -2164,4 +2164,4 @@ it), and add new deferred findings here in the PR that defers them.
   (64% with none, the limit 62%), a weak one 52 to 61%. `tests/battlemodel.test.js` holds battles without orders only.
 - Bays improved twice sell three orders for under half of what the battle pays from sector 11, at the highest rank's discount
   (0.41 at sector 16; `tests/battleorders.test.js`), against the hangar command design's §4.3.
-- An improved ship has 28 to 30% more triangles at low quality: its landing decks and gantries could be plainer there.
+- An improved ship has 19 to 20% more triangles at low quality: its landing decks and gantries could be plainer there.
