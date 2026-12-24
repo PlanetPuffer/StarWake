@@ -10,7 +10,7 @@ export const SCORCHED_AT = 0.75; // the hull share at or under which a kit ship'
 export const SMOKING_AT = 0.5;  // …a ship trails smoke…
 export const BURNING_AT = 0.25; // …vents flame, sparks and pops…
 export const CRITICAL_AT = 0.1; // …and pours black smoke and sheds panels
-const CAPITAL = 15;      // a ship this big or bigger (the bosses) has twice the wounds, so it burns along its length
+const CAPITAL = 15;      // a ship this big or bigger (the bosses) has twice the wounds, unless its mesh has them, so it burns along its length
 const SHED_PANELS = 8;   // a boss's phase mark tears this many panels off its hull
 const MOST = 8;          // a long frame lays at most this many of one thing at one wound
 const TRAIL_GAP = 0.6;   // a moving wound lays its smoke at least every this many puff widths…
@@ -67,11 +67,11 @@ export function woundPoints(plan, id, count) {
 }
 
 /**
- * A ship's damage record: its wounds (null for a kit ship, whose mesh has them: see `woundsOf`), per wound and channel how far it is toward its next puff (staggered), and where
- * the ship was drawn last frame (null before its first), for how fast it moves.
+ * A ship's damage record: its wounds (null for a kit ship, whose mesh has them: see `woundsOf`), per wound and channel how
+ * far it is toward its next puff (staggered), and where the ship was drawn last frame (null before its first), for how fast it moves.
  */
 function recordOf(ship, kit) {
-  const count = WOUNDS * (ship.radius >= CAPITAL ? 2 : 1);
+  const count = WOUNDS * (!kit && ship.radius >= CAPITAL ? 2 : 1);
   const rng = createRng(ship.id).fork('wound carry');
   return { wounds: kit ? null : woundPoints(ship.plan, ship.id, count), carry: Float64Array.from({ length: count * CHANNELS.length }, () => rng.next()), last: null };
 }
@@ -141,13 +141,14 @@ export function createDamageLook(effects) {
       const look = STATES[damageState(d.hull / d.hullMax)];
       if (!look || !effects.room()) return;
       ready(entry);
-      if (!woundsOf(entry)) return;
+      const wounds = woundsOf(entry);
+      if (!wounds) return;
       const rec = entry.damage, { carry } = rec;
       const speed = rec.last && dt > 0 ? rec.last.distanceTo(entry.mesh.position) / dt : 0;
       (rec.last ??= new THREE.Vector3()).copy(entry.mesh.position);
       // Smoke comes at its rate, or closer while the ship moves so its trail holds together; yours goes with you.
       const smoke = ship.role === 'player' ? OWN_SMOKE : Math.max(look.smoke, Math.min(TRAIL_CAP, speed / (puffSize(ship, look) * TRAIL_GAP)));
-      for (let k = 0; k < look.wounds * (ship.radius >= CAPITAL ? 2 : 1); k++) {
+      for (let k = 0; k < (look.wounds * wounds.length) / WOUNDS; k++) {
         for (let c = 0; c < CHANNELS.length; c++) {
           const channel = CHANNELS[c], rate = channel === 'smoke' ? smoke : entry.flesh ? 0 : look[channel];
           if (rate <= 0) continue;

@@ -71,7 +71,7 @@ void main() {
   vFire = k == ${SLOTS.indexOf('fire')} ? 1.0 : k == ${SLOTS.indexOf('lamp')} ? 2.0 : k == ${SLOTS.indexOf('vein')} ? 3.0 : k == ${SLOTS.indexOf('glass')} ? -1.0 : k == ${SLOTS.indexOf('heat')} ? -2.0 : 0.0;
   vec3 movedAt = position, movedNormal = normal;
   if (part > -0.5) carry(movedAt, movedNormal);
-  vTough = abs(round) > 0.5 ? 1.0 : 0.0;
+  vTough = abs(round) > 0.5 || k == ${SLOTS.indexOf('flesh')} ? 1.0 : 0.0;
   vInto = transpose(mat3(modelViewMatrix)) * (modelViewMatrix * vec4(movedAt, 1.0)).xyz; // the way the eye looks through it, in the ship's own axes
   if (round > 0.5) { float r = round - 1.0, s = floor(r / 16.0); if (r - 16.0 * s > uStock[int(s)] - 0.5) movedAt = vec3(0.0); }`;
 const FRAGMENT = `
@@ -97,9 +97,9 @@ function patch(shader) {
       paint = mix(paint, mix(base * 1.5 + 0.06, base * 0.5 + 0.02, smoothstep(0.35, 0.6, pale)), worn * 0.75);
       // Its hurts (uHurt: damagelook.js hurtOf), wound by wound: soot spreads round it, then its plate is torn away. Through
       // the hole its torn edge, the ship's frame under it, and past that what burns inside. What it carries is only blackened, so
-      // it can still be told; lengths in the Wayfarer's units.
+      // it can still be told, and so is flesh; lengths in the Wayfarer's units.
       vec3 ember = vec3(0.0);
-      if (uHurt > 0.01 && vFinish.w > 0.3) {
+      if (uHurt > 0.01 && (abs(vFire) < 0.5 || vFire < -1.5)) { // not its lights or its glass
         vec3 at = vAt / uUnit, into = normalize(vInto);
         float ragged = (noise3(at * 4.0) * 0.5 + noise3(at * 11.0) * 0.3) * 0.42 - 0.16, near = 9.0, under = 9.0, most = min(uHurt, 3.4);
         for (int i = 0; i < ${WOUNDS}; i++) {

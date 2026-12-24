@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { stubCanvas } from './kithull.js';
+import { planBuilt } from './shipkit.js';
 import { anyState, carried } from './kitpose.js';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
@@ -165,4 +166,12 @@ test('a ship not built yet neither smokes nor fails, and is hurt from its first 
   for (let i = 0; i < 1000 && !mesh.userData.version; i++) { buildSlices(0); mesh.userData.lod(new THREE.PerspectiveCamera(), 1000); }
   assert.ok(hurtNow(mesh) >= 3 && mesh.userData.wounds.length === WOUNDS);
   mesh.userData.dispose();
+});
+
+test('a raider of any size burns from its three wounds, a dropship as big as a boss too', () => {
+  for (const role of RAIDER_ROLES) {
+    const p = planBuilt(createRng(3), role), mesh = buildShipMesh(p, PALETTE, { seed: 5 }), look = createDamageLook(createEffects(new THREE.Group()));
+    const ship = { id: 5, role, plan: p, palette: PALETTE, radius: p.radius, alive: true, arrival: 0, hidden: false, flight: { velocity: new THREE.Vector3() }, dmg: { hull: 5, hullMax: 100 } };
+    for (let i = 0; i < 30; i++) look.update({ ship, mesh }, 1 / 60);
+  }
 });
