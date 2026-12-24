@@ -56,6 +56,14 @@ test('a pose that gives no turn leaves none behind', () => {
   assert.deepEqual(posed(moves, 0).turn, [0, 0, 0, 1]);
 });
 
+test('its own motion counts the seconds it has been asked for, and none with less motion', () => {
+  assert.ok(Math.abs(run(60, 2).time - 2) < 1e-9);
+  assert.equal(run(60, 2, true).time, 0);
+  const s = run(60, 1);
+  easeState(s, { ...ASKED, act: 0 }, 1 / 60);
+  assert.ok(Math.abs(s.time - 1) < 1e-9);
+});
+
 test('a named part comes off and goes back on', () => {
   const { moves } = twinned();
   const on = () => moves.uniforms.uAt.value.slice(0, 2).map((v) => v.w);

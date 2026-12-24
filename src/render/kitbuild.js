@@ -14,7 +14,7 @@ import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { mateShip } from '../sim/squadron.js';
 import { kitLoadout } from '../sim/kits.js';
 import { statsFor } from '../sim/arsenal.js';
-import { flamesOf } from './kitflames.js';
+import { flameReach, flamesOf } from './kitflames.js';
 import { partGeometries } from './partgeometry.js';
 
 /** Whether `plan`'s ship is drawn from the kit. */
@@ -70,7 +70,7 @@ const mouthsOf = (made) => made.guns.flatMap(({ at: [x, y, z] }) => (x ? [[x, y,
 
 /**
  * Builds `spec`'s ship, the fine one or the far one, a slice at a time; returns `{ geometry, flames, parts, engines,
- * ranges, anchors, muzzles, flame, band }`: `ranges` the triangles [from, to) of the hull and of each slot (`primary`,
+ * ranges, anchors, muzzles, flame, band, night }`: `ranges` the triangles [from, to) of the hull and of each slot (`primary`,
  * `secondary-1`, `shield`, `module-1`…, `bars`), `anchors` where each slot's labels point.
  */
 function* build(spec, fine) {
@@ -92,20 +92,23 @@ function* build(spec, fine) {
   yield;
   const geometry = yield* k.finishSteps();
   // Round all of it wherever its parts stand (its sphere, at the scale it is drawn: kitScale), so a ship out of view is not drawn.
-  geometry.boundingSphere = new Sphere(new Vector3(), (ROLE_RADIUS[spec.id][0] + ROLE_RADIUS[spec.id][1]) / 2);
+  const [least, most] = ROLE_RADIUS[spec.id], middle = (least + most) / 2;
+  geometry.boundingSphere = new Sphere(new Vector3(), middle);
+  const flames = flamesOf(k.engines, { fine, reach: flameReach(k.engines, k.parts, { flame: made.flame, radius: most, scale: least / middle }) });
   const { hardpoints } = made;
   const [{ at: [x, y, z], u }] = made.guns;
   const anchors = { primary: [x, y, z + u] }; // along the gun, behind its mouth
   made.secondary.slice(0, spec.secondaries.length).forEach((seat, i) => { anchors[`secondary-${i + 1}`] = seat.at; });
   if (spec.shield) anchors.shield = hardpoints.shield.tip;
   spec.modules.forEach((_, i) => { anchors[`module-${i + 1}`] = hardpoints.module[i].at; });
-  return { users: 0, geometry, flames: flamesOf(k.engines, { fine }), parts: k.parts, ranges, anchors, muzzles: mouthsOf(made), flame: made.flame, band: made.band };
+  return { users: 0, geometry, flames, parts: k.parts, ranges, anchors, muzzles: mouthsOf(made), flame: made.flame, band: made.band, night: made.night };
 }
 
 const KEPT = 24; // ships kept, near and far counted each; more while more than that are drawn
 const kept = new Map(); // by key, the least lately asked for first
 const wanted = new Map(); // by key: `{ steps }`, a build under way or waiting
 
+const isFar = (key) => key.startsWith('far');
 const keyOf = (spec, fine) => `${fine ? 'near' : 'far'} ${JSON.stringify(spec)}`;
 
 function keep(key, built) {
@@ -159,22 +162,20 @@ export function want(spec, fine) {
   if (!kept.has(key) && !wanted.has(key)) wanted.set(key, { steps: build(spec, fine) });
 }
 
-/** Ask for named pilot `pilot`'s ship (campaign.js castFor's) ahead of its arrival, if it flies one of the kit's. */
+/** Ask for named pilot `pilot`'s ship (campaign.js castFor's) ahead of its arrival. */
 export function wantPilot(pilot) {
-  const id = mateShip(pilot);
-  if (!KIT_DESIGNS.includes(id)) return;
-  const spec = specOf(planShip(createRng(1), id, null, kitLoadout(pilot.kit))); // (the seed shapes nothing that is kept)
+  const spec = specOf(planShip(createRng(1), mateShip(pilot), null, kitLoadout(pilot.kit))); // (the seed shapes nothing that is kept)
   want(spec, false);
   want(spec, true);
 }
 
-/** How many builds are wanted and not yet done. */
-export const pending = () => wanted.size;
+/** How many builds are wanted and not yet done; `far`: of far versions alone, all that a ship needs to be seen. */
+export const pending = (far = false) => (far ? [...wanted.keys()].filter(isFar).length : wanted.size);
 
 /** Get on with the ships wanted for about `budget` ms: whole slices, at least one while any is left. */
 export function buildSlices(budget) {
   const until = performance.now() + budget;
-  const farFirst = [...wanted].sort(([a], [b]) => Number(b.startsWith('far')) - Number(a.startsWith('far'))); // a ship is seen once its far one is built
+  const farFirst = [...wanted].sort(([a], [b]) => Number(isFar(b)) - Number(isFar(a))); // a ship is seen once its far one is built
   for (const [key, { steps }] of farFirst) {
     for (;;) {
       const { done, value } = steps.next();

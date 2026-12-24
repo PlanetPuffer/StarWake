@@ -2,13 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playerLook } from '../src/gen/playerlook.js';
-import { isHardware, splitHardware } from '../src/gen/hardware.js';
 import {
   PIN_GAP, blueprintSlots, bossPhases, colorChip, damageKinds, destroyedLine, dockTabs, encounterHeader, encounterPage, encounterPageTabs, focusKey, pinLayout,
-  slotAnchors, stepVariant, tabStep, variantBar, viewAfter,
+  stepVariant, tabStep, variantBar, viewAfter,
   shipChoices, shipSheet,
 } from '../src/ui/dockmodel.js';
-import { KIT_DESIGNS } from '../src/gen/shipkit/fit.js';
+import { anchorsOf } from '../src/render/kitbuild.js';
 import { shopCategories } from '../src/ui/hangar.js';
 import { ENCOUNTER_IDS, ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
 import { ENCOUNTER_PAGES, pageOf } from '../src/sim/encounterpages.js';
@@ -39,24 +38,6 @@ test('the preview shows the ship the sim flies', () => {
   }
 });
 
-test('splitHardware keeps every part once, on the right side', () => {
-  for (const id of SHIPS) {
-    const { plan } = playerLook(statsFor(id, 3), fullKit());
-    const { hull, hardware } = splitHardware(plan);
-    const json = (parts) => parts.map((p) => JSON.stringify(p)).sort();
-    assert.deepEqual(json([...hull.parts, ...hardware.parts]), json(plan.parts), id);
-    assert.ok(hull.parts.length > 0 && hardware.parts.length > 0, id);
-    assert.ok(!hull.parts.some(isHardware) && hull.parts.every((p) => p.slot === undefined), `${id}: hardware in the hull`);
-    assert.ok(hardware.parts.every(isHardware), `${id}: hull in the hardware`);
-    assert.ok(hardware.parts.every((p) => typeof p.slot === 'string' || p.kind === 'gun' || p.kind === 'hw-gun'), `${id}: an untagged part that is not a gun`);
-    assert.ok(hardware.parts.some((p) => p.kind === 'hw-gun'), `${id}: the rail guns are not hardware`);
-    assert.deepEqual(hardware.engines, []);
-    assert.deepEqual(hull.engines, plan.engines);
-    assert.equal(hull.radius, plan.radius);
-    assert.equal(hardware.radius, plan.radius);
-  }
-});
-
 test('a shop card keeps the focus when its button changes what it does', () => {
   assert.equal(focusKey({ act: 'buy', key: 'ship:gunship' }), focusKey({ act: 'loadout-ships', key: 'ship:gunship' }), 'buying a ship loses the focus');
   assert.notEqual(focusKey({ act: 'buy', key: 'ship:gunship' }), focusKey({ act: 'buy', key: 'ship:interceptor' }));
@@ -65,30 +46,31 @@ test('a shop card keeps the focus when its button changes what it does', () => {
   assert.notEqual(focusKey({ act: 'launch' }), focusKey({ act: 'resume' }));
 });
 
-test('the shop and the capital are closed mid-run; the encounters and the war never close', () => {
+test('the shop and the capital are closed mid-run; the encounters, the war and the log never close', () => {
   assert.deepEqual(dockTabs({ midRun: false }), [
     { id: 'shop', label: 'Shop', disabled: false },
     { id: 'loadout', label: 'Loadout', disabled: false },
     { id: 'capital', label: 'Capital', disabled: false },
     { id: 'encounters', label: 'Encounters', disabled: false },
     { id: 'war', label: 'War', disabled: false },
+    { id: 'log', label: 'Log', disabled: false },
   ]);
-  assert.deepEqual(dockTabs({ midRun: true }).map((t) => [t.id, t.disabled]), [['shop', true], ['loadout', false], ['capital', true], ['encounters', false], ['war', false]]);
+  assert.deepEqual(dockTabs({ midRun: true }).map((t) => [t.id, t.disabled]), [['shop', true], ['loadout', false], ['capital', true], ['encounters', false], ['war', false], ['log', false]]);
 });
 
 test('the tab keys step through the open tabs, Home and End to the ends, and skip the closed shop', () => {
   const between = dockTabs({ midRun: false }), mid = dockTabs({ midRun: true });
   assert.equal(tabStep(between, 'shop', 'ArrowRight'), 'loadout');
-  assert.equal(tabStep(between, 'shop', 'ArrowLeft'), 'war', 'the arrows wrap round');
+  assert.equal(tabStep(between, 'shop', 'ArrowLeft'), 'log', 'the arrows wrap round');
   assert.equal(tabStep(between, 'loadout', 'Home'), 'shop');
-  assert.equal(tabStep(between, 'shop', 'End'), 'war');
+  assert.equal(tabStep(between, 'shop', 'End'), 'log');
   assert.equal(tabStep(mid, 'loadout', 'Home'), 'loadout', 'Home skips the closed shop');
-  assert.equal(tabStep(mid, 'war', 'ArrowRight'), 'loadout', 'the arrows skip the closed shop');
-  assert.equal(tabStep(mid, 'loadout', 'End'), 'war');
+  assert.equal(tabStep(mid, 'log', 'ArrowRight'), 'loadout', 'the arrows skip the closed shop');
+  assert.equal(tabStep(mid, 'loadout', 'End'), 'log');
   assert.equal(tabStep(between, 'shop', 'Enter'), null);
   // A click focuses the closed shop (aria-disabled, not disabled): the arrows step on from where it stands.
   assert.equal(tabStep(mid, 'shop', 'ArrowRight'), 'loadout');
-  assert.equal(tabStep(mid, 'shop', 'ArrowLeft'), 'war');
+  assert.equal(tabStep(mid, 'shop', 'ArrowLeft'), 'log');
 });
 
 const NONE = { defeated: {}, sideDefeats: {} };
@@ -166,16 +148,11 @@ test('the header counts what is defeated', () => {
 test('every open slot has an anchor on its own hardware', () => {
   for (const id of SHIPS) {
     const { plan } = playerLook(statsFor(id, 2), fullKit());
-    const a = slotAnchors(plan);
+    const a = anchorsOf(plan);
     assert.deepEqual(Object.keys(a).sort(), ['module-1', 'module-2', 'primary', 'secondary-1', 'secondary-2', 'secondary-3', 'shield'], id);
     for (const [slot, at] of Object.entries(a)) assert.ok(at.length === 3 && at.every(Number.isFinite), `${id} ${slot}`);
     assert.ok(a['module-1'][0] < 0 && a['module-2'][0] > 0, `${id}: modules on the wrong sides`);
     assert.ok(a['secondary-2'][1] > a['secondary-1'][1], `${id}: the spine slot is not above the wing slot`);
-    if (KIT_DESIGNS.includes(id)) continue; // drawn from the kit, whose seats are its labels' places (kitgame.test.js)
-    const onBarrel = plan.parts.some((p) => (p.kind === 'gun' || p.kind === 'hw-gun') && Math.hypot(p.pos[0] - a.primary[0], p.pos[1] - a.primary[1]) < 0.3);
-    assert.ok(onBarrel, `${id}: the primary's label points at no gun`); // in line with a barrel, seen from ahead
-    const shield = plan.parts.filter((p) => p.slot === 'shield');
-    assert.deepEqual(a.shield, [0, 1, 2].map((k) => shield.reduce((s, p) => s + p.pos[k], 0) / shield.length), `${id}: shield`);
   }
 });
 
@@ -199,7 +176,7 @@ test('an empty open slot is labelled Empty, at its bare mount', () => {
   const { plan } = playerLook(ship, kit);
   const slot2 = blueprintSlots(kit, plan, TUNING_DEFAULTS, ship).find((s) => s.slot === 'secondary-2');
   assert.equal(slot2.name, 'Empty');
-  assert.deepEqual(slot2.anchor, slotAnchors(plan)['secondary-2']);
+  assert.deepEqual(slot2.anchor, anchorsOf(plan)['secondary-2']);
 });
 
 test('the Encounters tab names the weapons of each kind of damage, so a weakness says what to bring', () => {

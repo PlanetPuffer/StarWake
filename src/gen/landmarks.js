@@ -1,19 +1,27 @@
-// One landmark on every surface: a tall, unbreakable place seen across the map and fought round, its kind the
+// One landmark on every surface: a great, unbreakable place seen across the map and fought round, its kind one of the
 // biome's. Planned on the levelled ground from the seed, as plain data the sim and the view share: what it is made
-// of (round bars and balls, or for a wreck a space hulk), the spheres it is solid with, and the legs it rests on.
+// of (round bars and balls, for a wreck a space hulk, or the shapes of gen/relics.js), the spheres it is solid with, and
+// the legs it rests on.
 import { createRng } from '../core/rng.js';
 import { CHAIN_COVER, add, chainSteps, dist, normalize, scale } from './geom.js';
 import { HULK_SPACING, hulkSpheres } from './hulks.js';
+import { RELICS } from './relics.js';
 import { SURFACE } from './terrain.js';
 
-/** Each biome's landmark. */
-export const LANDMARKS = Object.freeze({ rocky: 'wreck', ice: 'ribcage', desert: 'obelisks', lava: 'rig', ocean: 'platform', city: 'arcology', alien: 'swallowed' });
-const WET = new Set(['rig', 'platform']); // these stand over the liquid, the rest on dry ground
+/**
+ * Each biome's landmarks, a surface drawing one of them evenly. A dead walker (`walker`) never stands on a planet with a
+ * live one: whatever plans a live one looks at `sim.landmark.kind` first.
+ */
+export const LANDMARKS = Object.freeze({
+  rocky: ['wreck'], ice: ['ribcage'], desert: ['obelisks', 'ring', 'walker'], lava: ['rig'], ocean: ['platform', 'warship', 'needles'], city: ['arcology'], alien: ['swallowed'],
+});
+const WET = new Set(['rig', 'platform', 'warship', 'needles']); // these stand in the liquid, the rest on dry ground
 const RING = [800, 1500];  // it stands this far from the start…
 const START_GAP = 500;     // …every sphere this clear of the start…
 export const SITE_GAP = 55;  // …and this past every circle a site keeps clear (see gen/sites.js), room to fly between…
 const EDGE = SURFACE.half - 100; // …and inside the arena
-const TALL = [150, 300];   // its top over the ground (or liquid) at its centre
+const TALL = { walker: [40, 90], warship: [90, 130] }, TALLEST = [150, 300]; // its top over the ground (or liquid) at its centre: some kinds', and the rest's
+const SHOAL = 18;          // the depth of water a broken warship lies best in
 const CANDIDATES = 48;     // spots tried, the best kept…
 const MAX_TRIES = 1000;    // …or more, until one fits
 const SINK = 6;            // a leg reaches this far under the floor
@@ -36,14 +44,30 @@ export function barSpheres({ a, b, r0, r1 }) {
  * The landmark of a surface (`terrain`, levelled round its `sites`) for `seed`, `start` its start ({ x, z }):
  * { kind, x, z, height, reach, bars, orbs, pads, wreck, spheres, legs }. It is built of `bars` ({ a, b, r0, r1, trim })
  * and `orbs` ({ c, r, trim }), or is a `wreck` (a hulk, { seed, pieces }, as planHulks makes); `pads` ({ c, r, trim },
- * a platform's helipad) are flat discs drawn on it but not solid, too thin for spheres to fit; `spheres` are what it
+ * a platform's helipad) are flat discs drawn on it but not solid, too thin for spheres to fit; one drawn with the ship
+ * kit has `relic` ({ pieces, stacks }, see gen/relics.js; else null) in place of bars; `spheres` are what it
  * is solid with ([{ pos, radius }]), reaching `reach` out from its centre (x, z); its top stands `height` over the
  * ground there; `legs` ([{ x, z }]) are where it rests on the floor. Of the spots tried in the ring round the start,
- * clear of the sites and of each of `clear` ([{ x, z, r }]: a city's domes and plazas), it takes the most level (a
- * rig or platform: the most over the liquid); null when none fits in MAX_TRIES, and the surface has no landmark.
+ * clear of the sites and of each of `clear` ([{ x, z, r }]: a city's domes and plazas), it takes the most level (one in
+ * the liquid: the most over it, or the nearest to its depth). A kind that fits nowhere in MAX_TRIES gives way to the
+ * biome's next; null when none does, and the surface has no landmark. `kinds`: these, in this order, and not the seed's.
  */
-export function planLandmark(terrain, seed, { start, sites, clear = [] }) {
-  const kind = LANDMARKS[terrain.plan.biome], wet = WET.has(kind), r = createRng(seed).fork('landmark');
+export function planLandmark(terrain, seed, { start, sites, clear = [], kinds = kindsFor(terrain.plan.biome, seed) }) {
+  for (const kind of kinds) {
+    const landmark = place(kind, terrain, seed, { start, sites, clear });
+    if (landmark) return landmark;
+  }
+  return null;
+}
+
+/** `biome`'s landmarks in the order `seed` tries them: its own draw first. The draw is its own stream, so where a kind stands is the same whatever others there are. */
+function kindsFor(biome, seed) {
+  const all = LANDMARKS[biome], first = createRng(seed).fork('landmark kind').int(0, all.length - 1);
+  return [...all.slice(first), ...all.slice(0, first)];
+}
+
+function place(kind, terrain, seed, { start, sites, clear }) {
+  const wet = WET.has(kind), r = createRng(seed).fork('landmark');
   let best = null;
   for (let i = 0; i < MAX_TRIES && (i < CANDIDATES || !best); i++) {
     const angle = r.range(0, Math.PI * 2), d = r.range(RING[0], RING[1]), yaw = r.range(0, Math.PI * 2), build = r.int(0, 0x7fffffff);
@@ -64,6 +88,7 @@ function assemble(kind, terrain, x, z, yaw, r) {
   const P = (u, y, v) => [x + c * u - s * v, y, z + s * u + c * v];
   const frame = {
     P,
+    face: (turn) => turn.map((_, i) => turn[0].map((_, j) => [c * turn[0][j] - s * turn[2][j], turn[1][j], s * turn[0][j] + c * turn[2][j]][i])), // a turn in its frame, in the world
     floor: (u, v) => { const [px, , pz] = P(u, 0, v); return terrain.heightAt(px, pz); },
     ground: terrain.surfaceAt(x, z),
     terrainAt: (px, pz) => terrain.heightAt(px, pz), // the floor under a world point
@@ -76,18 +101,20 @@ function assemble(kind, terrain, x, z, yaw, r) {
       return p[1] - radius - terrain.heightAt(p[0], p[2]) <= radius;
     }),
   };
-  const built = BUILD[kind](r, frame);
+  const built = (BUILD[kind] ?? RELICS[kind])(r, frame);
   if (!built) return null;
-  const { bars = [], orbs = [], pads = [], wreck = null, legs } = built;
-  const spheres = [...bars.flatMap(barSpheres), ...orbs.map((o) => ({ pos: o.c, radius: o.r })), ...(wreck ? hulkSpheres([wreck]) : [])];
+  const { bars = [], orbs = [], pads = [], wreck = null, legs, pieces, stacks = [], rods = [], balls = [] } = built;
+  const buried = ({ pos: [px, py, pz], radius }) => py + radius < terrain.heightAt(px, pz) - radius; // under the ground, out of all reach
+  const spheres = [...bars.flatMap(barSpheres), ...rods.flatMap(barSpheres), ...balls.filter((b) => !buried(b)), ...orbs.map((o) => ({ pos: o.c, radius: o.r })), ...(wreck ? hulkSpheres([wreck]) : [])];
   const top = Math.max(...spheres.map((q) => q.pos[1] + q.radius));
   const reach = Math.max(...spheres.map((q) => Math.hypot(q.pos[0] - x, q.pos[2] - z) + q.radius));
-  return { kind, x, z, height: top - frame.ground, reach, bars, orbs, pads, wreck, spheres, legs };
+  return { kind, x, z, height: top - frame.ground, reach, bars, orbs, pads, wreck, relic: pieces ? { pieces, stacks } : null, spheres, legs };
 }
 
 /** Whether `landmark` is tall enough, inside the arena and clear of the start, every site and every circle of `clear`. */
 function fits(landmark, start, sites, clear) {
-  if (landmark.height < TALL[0] || landmark.height > TALL[1]) return false;
+  const [low, high] = TALL[landmark.kind] ?? TALLEST;
+  if (landmark.height < low || landmark.height > high) return false;
   const near = clear.filter((c) => Math.hypot(landmark.x - c.x, landmark.z - c.z) < c.r + landmark.reach); // a rail has hundreds
   return landmark.spheres.every(({ pos: [px, , pz], radius }) => Math.max(Math.abs(px), Math.abs(pz)) + radius <= EDGE
     && Math.hypot(px - start.x, pz - start.z) - radius >= START_GAP
@@ -95,18 +122,19 @@ function fits(landmark, start, sites, clear) {
     && near.every((c) => Math.hypot(px - c.x, pz - c.z) - radius >= c.r));
 }
 
-/** A spot's score, lower better: how much the ground varies under it, or for a `wet` kind, how much of it is dry. */
-function judge(terrain, { x, z, reach }, wet) {
-  let lo = Infinity, hi = -Infinity, dry = 0, n = 0;
+/** A spot's score, lower better: how much the ground varies under it, or for a `wet` kind, how much of it is dry (a warship: how far its water is from SHOAL deep). */
+function judge(terrain, { kind, x, z, reach }, wet) {
+  let lo = Infinity, hi = -Infinity, dry = 0, off = 0, n = 0;
   for (const ring of [0, 0.5, 0.9]) {
     for (let k = 0; k < (ring ? LEVEL_POINTS : 1); k++) {
       const a = (k / LEVEL_POINTS) * Math.PI * 2, px = x + Math.cos(a) * reach * ring, pz = z + Math.sin(a) * reach * ring;
       const h = terrain.heightAt(px, pz);
       lo = Math.min(lo, h); hi = Math.max(hi, h); n++;
       if (terrain.liquidAt(px, pz) === null) dry++;
+      if (kind === 'warship') off += Math.abs(terrain.surfaceAt(px, pz) - h - SHOAL);
     }
   }
-  return wet ? dry / n : hi - lo;
+  return kind === 'warship' ? off / n : wet ? dry / n : hi - lo;
 }
 
 /** A bar from a to b, radius r0 to r1 (r0 throughout without one); `trim` paints it in the kind's second colour. */

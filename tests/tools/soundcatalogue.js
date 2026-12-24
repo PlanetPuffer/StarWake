@@ -280,6 +280,7 @@ export function catalogue() {
     ...PLAYABLE_SIDES.map((side) => twice('The dock', `A new rank, ${named(SIDE_NAMES, side, 'side')}`, 'You reach a new rank with your side, as a run ends', 'rankUp', side)),
     twice('Radio', 'A hail from the Compact', 'A Compact rival hails you', 'hail', 'compact'),
     twice('Radio', 'A hail from the Hegemony', 'A Hegemony rival hails you', 'hail', 'hegemony'),
+    twice('Radio', 'A recording', 'A recording from a satellite you shot open begins', 'recording'),
     ...music(),
   ];
 }
