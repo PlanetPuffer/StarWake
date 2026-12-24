@@ -311,3 +311,19 @@ band), the Compact raid's floor with all eight (0.903 to 0.929); once by hand, e
 sector with all eight, usual and best (4,352 cases, none broken). Fights without a Grafter are the same to the last bit as
 main (`simtrace`, 95 of 95). With four guns firing and the cord out a frame takes 5.9 ms on High and 1.1 on Low, as the
 Ironclad's scene.
+
+**The Carrier, looked at** (`sideships.mjs sim boss`, sector 8, scripted hands, median seconds, before this PR and with it):
+
+| | Good hands, 16 fights | Average hands, 8 fights | Guns torn off it a fight |
+|---|---|---|---|
+| Carrier | 304, now 264 (the Wayfarer 479) | 737, now 955 (the Wayfarer mostly unfinished) | 0.6 to 0.8 |
+| Dreadnought | 127, now 121 (128) | 191, now 190 (231) | 2 to 3 |
+
+Single fights run from 167 to 637 s, so the Carrier's change is within the noise either way: these pilots rarely come close enough to
+tear a Carrier's guns. The Grafter's lead over the Wayfarer there is PR 1's (its guns clear the fighters), and no larger for the tears.
+With Long tendril, Long meal and Fourth slot a Carrier took 275 s, with their opposites 266 (8 fights each, 226 with none).
+
+Not checked: flown by a person, who may go for the turrets as no scripted hand does; a capital raid in the sim (its bands hold in the
+model, which does not count a torn turret); its sounds, not listened to. The strongest rack there can be, four cannons with Long tendril,
+Long meal and Fourth slot, puts a Compact raid at 0.896 of the 0.9 floor; it takes four cannons before any other gun, as a cannon never
+takes a place while another is worn, so the bands are held with one of each kind and a second cannon.

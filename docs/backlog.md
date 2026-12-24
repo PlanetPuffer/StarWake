@@ -2191,3 +2191,10 @@ it), and add new deferred findings here in the PR that defers them.
 - The needles take 40 to 60 ms to plan, the longest of any landmark: each of the dozen or so spots tried has its 1,400 solids laid out
   before the spots are compared. Comparing first should cut most of it (not tried).
 - A dead walker must not stand on a planet with a live one. Step 1 of the planet fights holds that when it plans a live one.
+
+## The Grafter's perks and big guns (grafter-two)
+
+- **Four cannons are just under a floor**: with Long tendril, Long meal and Fourth slot they put a Compact raid at 0.896 of the
+  gunned pilot's 0.9 in the model. It takes four cannons before any other gun; the bands are held with the best mixed set.
+- **No tool flies the Grafter in a capital raid**, so how often a capital's turrets are torn, and what it does to the raid's
+  length, is not measured (`tests/tools/raid.mjs` flies unaligned ships).
