@@ -372,6 +372,9 @@ void main() {
   gl_FragColor = vec4(uColor * (0.35 * rim + 1.4 * hit) * uStrength, 1.0);
 }`;
 
+/** A number up to half `n` either way. */
+const off = (n) => (Math.random() - 0.5) * n;
+
 export function createEffects(scene) {
   const light = createParticles(scene, MAX_PARTICLES, { smoke: false, name: 'light' });
   const smoke = createParticles(scene, MAX_SMOKE, { smoke: true, name: 'smoke' });
@@ -520,7 +523,6 @@ export function createEffects(scene) {
      * where it was, in the camera's way.
      */
     ownDamage(p, flow, what, shade) {
-      const off = (n) => (Math.random() - 0.5) * n;
       if (what === 'smoke') smoke.spawn(p, flow.x + off(1.2), flow.y + off(1.2), flow.z + off(1.2), DAMAGE_SMOKE[shade], 0.2 + Math.random() * 0.14, 0.4 + Math.random() * 0.2, 0, 0, 3.2);
       else if (what === 'flame') light.spawn(p, flow.x + off(2), flow.y + off(2), flow.z + off(2), EMBERS[Math.floor(Math.random() * EMBERS.length)], 0.2 + Math.random() * 0.2, 0.08 + Math.random() * 0.12, 0);
       else {

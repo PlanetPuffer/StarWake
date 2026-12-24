@@ -647,6 +647,7 @@ export function createActors(sim, root) {
     entry.own = {};
     entry.mesh.position.copy(entry.ship.flight.position);
     entry.mesh.quaternion.copy(entry.ship.flight.quaternion);
+    damage.update(entry, 0); // as hurt as it was
     group.add(entry.mesh);
     entry.jets = jetsOf(entry.ship);
   }

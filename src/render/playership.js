@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 import { easeState, restState } from '../gen/shipkit/motion.js';
 import { woundsFrom } from '../gen/shipkit/spots.js';
-import { assembleKitShip, paintsOf } from './kitship.js';
+import { assembleKitShip, hurtHull, paintsOf } from './kitship.js';
 import { bandsOf, get, kitScale, peek, raiderOf, specOf, use, want } from './kitbuild.js';
 import { raiderLook } from './raiderlook.js';
 import { glowTexture } from './textures.js';
@@ -94,7 +94,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     const u = v.hull.material.userData.u;
     u.uLamp.value = raider ? raider.lamps(state.act, lamps, risen) : lamps;
     u.uHeat.value = heat;
-    u.uHurt.value = hurt ?? 0;
+    hurtHull(u, hurt ?? 0);
     u.uGlow.value = 1 + 0.6 * share(hurt, 3, 4) + (calm() ? 0 : 0.18 * Math.sin(smoulder * 6.1) + 0.12 * Math.sin(smoulder * 15.7));
     u.uVein.value = 1 - 0.85 * state.hurt; // a Grafter's veins dim as it is hurt
     u.uRim.value.copy(v.rim).multiplyScalar(raider ? rim * raider.edge(risen) : rim);
@@ -189,8 +189,13 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     get wounds() { return wounds && (worldWounds ??= wounds.map((w) => w.clone().multiply(model.scale))); },
     /** Its hull as badly hurt as `want` (damagelook.js hurtOf), `dt` on: a new hurt tears open and one mended closes; the first time it is told, at once. */
     setHurt(want, dt) {
-      const by = (want - (hurt ?? want)) * (1 - Math.exp(-dt / (want > hurt ? TEARS : MENDS)));
-      hurt = Math.abs(want - (hurt ?? want) - by) < 0.01 ? want : hurt + by;
+      if (hurt === null) {
+        hurt = want;
+        apply(); // it may already have been stood this frame
+        return;
+      }
+      const by = (want - hurt) * (1 - Math.exp(-dt / (want > hurt ? TEARS : MENDS)));
+      hurt = Math.abs(want - hurt - by) < 0.01 ? want : hurt + by;
       if (hurt > 0) smoulder += dt;
     },
     /** A loaded flank's hoist stands up with its shell. */

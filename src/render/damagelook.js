@@ -25,7 +25,7 @@ const OWN_SHADE = { light: 'dark', dark: 'black', black: 'black' }; // …and ne
  * Each state's look, per open wound: how many wounds it opens, and per second its smoke (in `shade`, `size` ship radii
  * across, lasting `life`), flames, spark sprays, pops and panels.
  */
-const STATES = [
+export const STATES = [
   null,
   { wounds: 1, smoke: 10, shade: 'light', size: 0.28, life: 1.2, flame: 0, sparks: 0, pops: 0, panels: 0 },
   { wounds: 2, smoke: 14, shade: 'dark', size: 0.5, life: 1.4, flame: 30, sparks: 1.5, pops: 0.4, panels: 0 },
@@ -41,13 +41,14 @@ export function damageState(share) {
   return share <= CRITICAL_AT ? 3 : share <= BURNING_AT ? 2 : 1;
 }
 
-const STEPS = [SCORCHED_AT, SMOKING_AT, BURNING_AT, CRITICAL_AT, 0];
+const STEPS = [SCORCHED_AT, SMOKING_AT, BURNING_AT, CRITICAL_AT, 0]; // the last where the hull is gone
 const WIDENS = 0.4; // how much of the way to the next step a hurt grows within its own
 
 /** How badly a kit ship's hull is drawn hurt at hull share `share` (kitship.js uHurt): 0 clean, then a step at each of STEPS, widening a little within each as the hull falls. */
 export function hurtOf(share) {
   if (!(share <= SCORCHED_AT)) return 0; // NaN reads intact
-  const step = STEPS.findLastIndex((at) => at > 0 && share <= at);
+  let step = 0;
+  while (step < STEPS.length - 2 && share <= STEPS[step + 1]) step++;
   return step + 1 + WIDENS * Math.min(1, (STEPS[step] - share) / (STEPS[step] - STEPS[step + 1]));
 }
 

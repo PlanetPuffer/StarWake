@@ -275,7 +275,7 @@ Rulings:
 
 | File | What it does |
 |---|---|
-| `src/gen/shipkit/spots.js` | `placesOn`: the six places a hull may be wounded; `woundsFrom`: a ship's own three of them |
+| `src/gen/shipkit/spots.js` | `placesOn`: the places a hull may be wounded, six at most; `woundsFrom`: a ship's own three of them |
 | `src/render/kitbuild.js` | picks a hull's places once, from its bare near version, and gives them to every version of it |
 | `src/render/kitship.js` | what a wound looks like: soot, the torn plate, the frame under it, the fire inside, the hot edge |
 | `src/render/playership.js` | `wounds` and `setHurt`: how far each wound is open, eased |

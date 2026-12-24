@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { restState } from './motion.js';
 
 export const WOUNDS = 3; // a ship's, and no more
-const PLACES = 6;        // where a hull may be wounded: each ship of it takes its own three of them
+const PLACES = 6;        // where a hull may be wounded, at most: each ship of it takes its own three of them
 const APART = 1.3;       // how far apart a ship's wounds are, if they can be
 
 /** `rng`'s pick of `count` painted plates of `geometry`, a broad one the likelier, that `faces(normal)` allows and stand `apart` from each other and off the seats in `clear` (arsenal.js), either side (`fixed`: none on a moving part): the middle of each. `unit`: how big the ship is to one of yours, so a small one's plates count as broad as they look. `anywhere`: any point of a plate, not its middle alone. */
@@ -23,6 +23,7 @@ export function spotsOn(geometry, rng, { count, faces, apart, clear = [], fixed 
     for (let i = Math.min(20 * grain, Math.floor((area * 16 * grain) / unit ** 2)); i > 0; i--) open.push(v); // none on a sliver, such as a fin's edge
   }
   for (let tries = 0; out.length < count; tries++) {
+    if (anywhere && (!open.length || tries > 1e4)) throw new Error('no plate clear of the seats to put it on');
     const v = rng.pick(open), at = anywhere ? within(v) : middle(v);
     if (anywhere && seated(at)) continue;
     if (tries > 60 * (anywhere ? count : 1) || out.every((o) => o.distanceTo(at) > apart)) out.push(at);
@@ -67,11 +68,12 @@ export function placesOn(geometry, rng, { parts, clear, unit = 1, eye = null }) 
   for (const at of seen) if (out.length < WOUNDS && !out.includes(at)) out.push(at); // a hull with few plates in sight
   return out.length < WOUNDS ? spots : out;
 }
-/** A ship's own wounds, `rng`'s pick of its hull's `places` (placesOn). */
+/** A ship's own wounds, `rng`'s pick of its hull's `places` (placesOn), well apart if they can be, or as far as they can. */
 export function woundsFrom(places, rng, unit = 1) {
   const left = [...places], out = [];
   while (out.length < WOUNDS) {
-    const far = left.filter((p) => out.every((o) => o.distanceTo(p) > APART * unit)), at = rng.pick(far.length ? far : left);
+    const off = (p) => Math.min(...out.map((o) => o.distanceTo(p))), far = left.filter((p) => off(p) > APART * unit);
+    const at = far.length ? rng.pick(far) : left.reduce((a, b) => (off(b) > off(a) ? b : a));
     out.push(left.splice(left.indexOf(at), 1)[0]);
   }
   return out;

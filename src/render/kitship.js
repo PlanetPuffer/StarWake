@@ -75,7 +75,7 @@ void main() {
   vInto = transpose(mat3(modelViewMatrix)) * (modelViewMatrix * vec4(movedAt, 1.0)).xyz; // the way the eye looks through it, in the ship's own axes
   if (round > 0.5) { float r = round - 1.0, s = floor(r / 16.0); if (r - 16.0 * s > uStock[int(s)] - 0.5) movedAt = vec3(0.0); }`;
 const FRAGMENT = `
-uniform float uFill, uFire, uLamp, uWear, uHurt, uGlow, uUnit, uHeat, uVein; uniform vec3 uRim, uWound[${WOUNDS}];
+uniform float uFill, uFire, uLamp, uWear, uHurt, uGlow, uUnit, uHeat, uVein; uniform vec3 uRim, uWound[${WOUNDS}]; uniform float uOpen[${WOUNDS}];
 varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress, vTough; varying vec3 vInto;
 uniform vec3 uMark; uniform vec4 uBand; // a marking's two bands round the hull: the middle and half width of each along it, none where the width is 0
 ${WEAR_GLSL}
@@ -95,7 +95,7 @@ function patch(shader) {
       vec3 paint = base * mix(vec3(1.0), panel, vFinish.z);
       float pale = dot(base, vec3(0.3, 0.6, 0.1));
       paint = mix(paint, mix(base * 1.5 + 0.06, base * 0.5 + 0.02, smoothstep(0.35, 0.6, pale)), worn * 0.75);
-      // Its hurts (uHurt: damagelook.js hurtOf), wound by wound: soot spreads round it, then its plate is torn away. Through
+      // Its hurts (uHurt, uOpen: hurtHull), wound by wound: soot spreads round it, then its plate is torn away. Through
       // the hole its torn edge, the ship's frame under it, and past that what burns inside. What it carries is only blackened, so
       // it can still be told, and so is flesh; lengths in the Wayfarer's units.
       vec3 ember = vec3(0.0);
@@ -103,7 +103,7 @@ function patch(shader) {
         vec3 at = vAt / uUnit, into = normalize(vInto);
         float ragged = (noise3(at * 4.0) * 0.5 + noise3(at * 11.0) * 0.3) * 0.42 - 0.16, near = 9.0, under = 9.0, most = min(uHurt, 3.4);
         for (int i = 0; i < ${WOUNDS}; i++) {
-          float open = smoothstep(0.0, 1.0, uHurt - float(i)), reach = (0.14 + 0.062 * most * most) * (1.0 - 0.15 * float(i)) * open - 0.8 * (1.0 - open);
+          float open = uOpen[i], reach = (0.14 + 0.062 * most * most) * (1.0 - 0.15 * float(i)) * open - 0.8 * (1.0 - open);
           near = min(near, distance(at, uWound[i] / uUnit) - reach);
           under = min(under, distance(at + into * 0.07, uWound[i] / uUnit) - reach);
         }
@@ -148,7 +148,7 @@ export function shipMaterial(paints, { rim = null, moves, wounds = Array.from({ 
   m.userData.u = {
     uPaint: { value: SLOTS.map((s) => paints[s]) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...FINISH[s])) },
     ...moves.uniforms,
-    uFill: { value: FILL }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uGlow: { value: 1 }, uUnit: { value: 1 }, uHeat: { value: 0 }, uVein: { value: 1 }, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
+    uFill: { value: FILL }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uOpen: { value: new Array(WOUNDS).fill(0) }, uGlow: { value: 1 }, uUnit: { value: 1 }, uHeat: { value: 0 }, uVein: { value: 1 }, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
   };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'ship-kit';
@@ -169,6 +169,14 @@ const paintOf = (geometry, u, moves) => (t, out) => {
   return true;
 };
 
+/** How far wound `i` is open, 0 to 1, on a hull hurt `hurt`: the first is scorched from 1 and torn from 2, and each other opens a step after the one before it. */
+export const openOf = (hurt, i) => THREE.MathUtils.smoothstep(hurt - (i > 0 ? i + 1 : 0), 0, 1);
+/** Draws the hull whose dials are `u` as hurt as `hurt` (damagelook.js hurtOf). */
+export function hurtHull(u, hurt) {
+  u.uHurt.value = hurt;
+  for (let i = 0; i < WOUNDS; i++) u.uOpen.value[i] = openOf(hurt, i);
+}
+
 /**
  * A ship drawn into `kit`, put together: two meshes, so two draws, in `object` (one, and `flame` null, with no engine). `palette` its side's paints
  * (gen/palettes.js wornPalette), `radius` its size in the world, `flame` its engines' drawn size (what the ship's
@@ -176,7 +184,7 @@ const paintOf = (geometry, u, moves) => (t, out) => {
  * `wounds` where it is wounded (woundsOf), else picked by `seed` from what is drawn, weapons and all: pick them from the
  * bare hull to keep them where they are whatever it carries.
  * `pose(state, length)` stands its moving parts as `state` says (motion.js) and burns its flames `length` long
- * (flames.js flameLength). The hull's dials are `hull.material.userData.u` (uHurt 0 to 4, uLamp, uFill, uRim), the
+ * (flames.js flameLength). The hull's dials are `hull.material.userData.u` (uLamp, uFill, uRim), the
  * glow's `flame.userData.glow`; `moves.stock` and `moves.hide` spend a rack's rounds and take a part off.
  * A finished ship's geometry and materials are its own: dispose of them with it.
  */

@@ -12,13 +12,14 @@ import { wornPalette } from '../src/gen/palettes.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
 import { DRAW } from '../src/gen/shipkit/ships.js';
 import { KIT_DESIGNS } from '../src/gen/shipkit/fit.js';
-import { RAIDER_ROLES, buildersFor, layoutsOf } from '../src/gen/shipkit/raiders.js';
+import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../src/gen/shipkit/raiders.js';
 import { createMoves } from '../src/gen/shipkit/motion.js';
-import { WOUNDS, placesOn, woundsFrom } from '../src/gen/shipkit/spots.js';
+import { WOUNDS, woundsFrom } from '../src/gen/shipkit/spots.js';
 import { CHASE } from '../src/render/camera.js';
-import { createDamageLook, hurtOf } from '../src/render/damagelook.js';
+import { STATES, createDamageLook, damageState, hurtOf } from '../src/render/damagelook.js';
 import { createEffects } from '../src/render/effects.js';
 import { buildSlices, get, raiderSpec, specOf } from '../src/render/kitbuild.js';
+import { openOf } from '../src/render/kitship.js';
 import { buildShipMesh } from '../src/render/ships.js';
 
 stubCanvas();
@@ -27,7 +28,6 @@ const item = (id) => ({ id, level: 5 });
 const loadout = (primary, secondaries = []) => ({ primary: item(primary), secondarySlots: secondaries.length, secondaries: secondaries.map(item), shield: null, moduleSlots: 0, modules: [] });
 const plan = (design, kit = null) => planShip(createRng(3), design, null, kit);
 const at = (list) => list.map((p) => p.toArray());
-const hullOf = (id, turrets = 0) => { const k = createKit(), made = DRAW[id](k, { turrets }); return { k, clear: [...made.guns.map(({ at: [x, y, z], u }) => ({ at: [x, y, z + u], u })), ...made.secondary] }; };
 
 /** How far `p` is from the nearest triangle of `geometry` that `takes(first corner)`. */
 function off(geometry, p, takes = () => true) {
@@ -37,45 +37,70 @@ function off(geometry, p, takes = () => true) {
   return least;
 }
 
-test('a ship may be wounded only on painted plates of its hull, off its seats, seen from the camera behind it', () => {
+const seatsOf = (made) => [...made.guns.map(({ at: [x, y, z], u }) => ({ at: [x, y, z + u], u })), ...made.secondary];
+/** Every ship you fly, as `{ name, k, hull, places, clear }`: its bare fine kit and what is drawn of it, and where the game wounds it. */
+const flown = function* () {
   for (const id of KIT_DESIGNS) {
-    const { k, clear } = hullOf(id, id === 'ironclad' ? 4 : 0), hull = k.sketch(), { slot } = hull.attributes, eye = new THREE.Vector3(...CHASE);
-    const places = placesOn(hull, createRng(5), { parts: k.parts, clear, eye });
-    assert.ok(places.length >= WOUNDS, `${id}: ${places.length}`);
+    const s = specOf(plan(id)), k = createKit(), made = DRAW[id](k, { turrets: s.turrets, mounts: s.mounts });
+    yield { name: id, k, hull: k.sketch(), places: get(s, true).wounds, clear: seatsOf(made) };
+  }
+};
+/** Every raider, the same. */
+const raiders = function* () {
+  for (const role of RAIDER_ROLES) for (const side of buildersFor(role)) for (const alt of layoutsOf(role)) {
+    const k = createKit();
+    drawRaider(k, { role, side, alt });
+    yield { name: `${role} ${side}${alt ? ' alt' : ''}`, k, hull: k.sketch(), places: get(raiderSpec(role, side, { alt }), true).wounds, clear: [] };
+  }
+};
+
+test('a ship is wounded only on painted plates of its bare hull, off its seats', () => {
+  for (const { name, hull, places, clear } of [...flown(), ...raiders()]) {
+    const { slot } = hull.attributes;
+    assert.ok(places.length >= WOUNDS, `${name}: ${places.length}`);
     for (const p of places) {
-      assert.ok(off(hull, p, (v) => slot.getX(v) <= 2.5) < 1e-3, `${id}: ${p.toArray()} is on no plate`);
-      assert.ok(clear.every(({ at: [x, , z], u }) => Math.hypot(Math.abs(p.x) - Math.abs(x), p.z - z) >= 0.85 * u), `${id}: ${p.toArray()} is under a weapon`);
-      // Nothing but a plate laid close over it is in the way of the eye.
-      const way = eye.clone().sub(p).normalize(), hit = new THREE.Raycaster(p.clone().addScaledVector(way, 0.15), way).intersectObject(new THREE.Mesh(hull, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
-      assert.equal(hit.length, 0, `${id}: ${p.toArray()} is hidden`);
+      assert.ok(off(hull, p, (v) => slot.getX(v) <= 2.5) < 1e-3, `${name}: ${p.toArray()} is on no plate`);
+      assert.ok(clear.every(({ at: [x, , z], u }) => Math.hypot(Math.abs(p.x) - Math.abs(x), p.z - z) >= 0.85 * u), `${name}: ${p.toArray()} is under a weapon`);
     }
   }
 });
 
-test('a wound is on nothing that moves far, however the ship flies and its turrets turn', () => {
+test('a ship you fly is wounded where the camera behind it sees it', () => {
+  const eye = new THREE.Vector3(...CHASE);
+  for (const { name, hull, places } of flown()) for (const p of places) {
+    // Nothing but a plate laid close over it is in the way of the eye.
+    const way = eye.clone().sub(p).normalize(), hit = new THREE.Raycaster(p.clone().addScaledVector(way, 0.15), way).intersectObject(new THREE.Mesh(hull, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+    assert.equal(hit.length, 0, `${name}: ${p.toArray()} is hidden`);
+  }
+});
+
+test('a wound is on nothing that moves far or comes off, however the ship flies and its turrets turn', () => {
   const rng = createRng(4), v = new THREE.Vector3();
-  for (const id of KIT_DESIGNS) {
-    const { k, clear } = hullOf(id, id === 'ironclad' ? 4 : 0), hull = k.sketch(), part = hull.attributes.part.clone(), moves = createMoves(k.parts);
-    const places = placesOn(hull, createRng(5), { parts: k.parts, clear, eye: new THREE.Vector3(...CHASE) });
+  for (const { name, k, hull, places } of [...flown(), ...raiders()]) {
+    const { part } = hull.attributes, moves = createMoves(k.parts);
     for (const p of places) {
       let on = -1, least = Infinity;
-      for (let i = 0; i < part.count; i += 3) { const d = off(hull, p, (w) => w === i); if (d < least) { least = d; on = part.getX(i); } if (least < 1e-6) break; }
-      for (let n = 0; n < 12; n++) {
+      for (let i = 0; i < part.count && least > 1e-6; i += 3) { const d = off(hull, p, (w) => w === i); if (d < least) { least = d; on = part.getX(i); } }
+      assert.ok(on < 0 || !k.parts[on].name, `${name}: a wound on ${k.parts[on]?.name}, which can come off`);
+      for (let n = 0; on >= 0 && n < 12; n++) {
         const turrets = Array.from({ length: 4 }, () => ({ yaw: rng.range(-3, 3), pitch: rng.range(-1, 1), kick: 1, load: 1 }));
         moves.set({ ...anyState(rng, n % 2), turrets });
         const gone = carried(moves.uniforms, v.copy(p), on).distanceTo(p);
-        assert.ok(gone < 0.6, `${id}: a wound goes ${gone.toFixed(2)} with part ${on}`);
+        assert.ok(gone < 0.6, `${name}: a wound goes ${gone.toFixed(2)} with part ${on}`);
       }
     }
   }
 });
 
-test('a hull is wounded in the same places near and far, whatever it carries, grown over or not', () => {
-  const bare = specOf(plan('gunship', loadout('pulse'))), armed = specOf(plan('gunship', loadout('massdriver', ['seeker', 'swarm'])));
-  const same = at(get(bare, true).wounds);
-  assert.deepEqual(at(get(bare, false).wounds), same, 'far');
-  assert.deepEqual(at(get(armed, true).wounds), same, 'armed');
-  assert.deepEqual(at(get({ ...armed, growth: true }, false).wounds), same, 'grown over');
+test('a hull is wounded in the same places whichever version is built first, whatever it carries, grown over or not', async () => {
+  const bare = specOf(plan('gunship', loadout('pulse'))), armed = specOf(plan('gunship', loadout('massdriver', ['seeker', 'swarm']))), dart = raiderSpec('dart', 'rogue');
+  // Each with a memory of its own, so each picks them afresh.
+  const first = async (n, spec, fine) => at((await import(`../src/render/kitbuild.js?${n}`)).get(spec, fine).wounds);
+  const same = await first(1, bare, true);
+  assert.deepEqual(await first(2, bare, false), same, 'far');
+  assert.deepEqual(await first(3, armed, true), same, 'armed');
+  assert.deepEqual(await first(4, { ...armed, growth: true }, false), same, 'grown over');
+  assert.deepEqual(await first(5, dart, false), await first(6, dart, true), 'a dart');
 });
 
 test('every raider has its wounds, on its hull and inside its sphere, near and far alike', () => {
@@ -118,6 +143,21 @@ test('the hull is hurt in steps: clean, scorched, torn, burning, nearly gone, a 
   assert.deepEqual(hurts.map(Math.floor), [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
   hurts.forEach((h, i) => assert.ok(!i || h >= hurts[i - 1], `${shares[i]}: ${h}`));
   assert.ok(hurtOf(0) <= 4.4 && hurtOf(-1) <= 4.4 && hurtOf(NaN) === 0);
+});
+
+test('a wound smokes when its plate is torn open, and not before', () => {
+  for (const share of [0.51, 0.5, 0.26, 0.25, 0.11, 0.1, 0]) {
+    const open = [0, 1, 2].filter((i) => openOf(hurtOf(share), i) > 0.99 && hurtOf(share) >= 2).length;
+    assert.equal(open, STATES[damageState(share)]?.wounds ?? 0, `${open} open at ${share}`);
+  }
+});
+
+test('a raider as small as a plate has its wounds as far apart as they can be', () => {
+  for (const { name, k, places } of raiders()) {
+    const wounds = woundsFrom(places, createRng(1)), gap = (list) => Math.min(...list.flatMap((a, i) => list.slice(i + 1).map((b) => a.distanceTo(b))));
+    assert.ok(k && gap(wounds) >= gap(places), name);
+    assert.ok(gap(wounds) > 0.12, `${name}: ${gap(wounds).toFixed(2)}`);
+  }
 });
 
 const hurtNow = (mesh) => { let h; mesh.traverse((o) => { h ??= o.material?.userData.u?.uHurt?.value; }); return h; };
@@ -170,8 +210,19 @@ test('a ship not built yet neither smokes nor fails, and is hurt from its first 
 
 test('a raider of any size burns from its three wounds, a dropship as big as a boss too', () => {
   for (const role of RAIDER_ROLES) {
-    const p = planBuilt(createRng(3), role), mesh = buildShipMesh(p, PALETTE, { seed: 5 }), look = createDamageLook(createEffects(new THREE.Group()));
+    const p = planBuilt(createRng(3), role), mesh = buildShipMesh(p, PALETTE, { seed: 5 }), laid = [], fx = createEffects(new THREE.Group());
+    const look = createDamageLook({ ...fx, room: () => true, damageSmoke: (at) => laid.push(at.clone()) });
     const ship = { id: 5, role, plan: p, palette: PALETTE, radius: p.radius, alive: true, arrival: 0, hidden: false, flight: { velocity: new THREE.Vector3() }, dmg: { hull: 5, hullMax: 100 } };
-    for (let i = 0; i < 30; i++) look.update({ ship, mesh }, 1 / 60);
+    const entry = { ship, mesh };
+    for (let i = 0; i < 30; i++) look.update(entry, 1 / 60);
+    const from = mesh.userData.wounds.map((w) => laid.filter((p) => p.distanceTo(w) < 1e-6).length);
+    assert.ok(from.every((n) => n > 0) && from.reduce((a, b) => a + b) === laid.length, `${role}: ${from} of ${laid.length}`);
   }
+});
+
+test('a ship’s hurt is on it from the frame it is first told', () => {
+  const mesh = buildShipMesh(plan('wayfarer'), PALETTE);
+  mesh.userData.setEngines(1);
+  mesh.userData.setHurt(3, 0);
+  assert.equal(hurtNow(mesh), 3);
 });
