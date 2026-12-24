@@ -1,10 +1,9 @@
 // What a ship drawn from the kit (ships.js) is fitted with, as its plan records it (gen/shipplan.js finishPlan), so a
 // view can arm its hull from the plan alone: the dock's, your own in flight, a wingman's and a rival's.
-
-/** The designs drawn from the kit. The other six ships join them in step 4 of the ship looks. */
 import { PRIMARIES, SECONDARIES } from './arsenal.js';
 import { MODULES, SHIELDS } from '../hardware.js';
 
+/** The designs drawn from the kit. The other six ships join them in step 4 of the ship looks. */
 export const KIT_DESIGNS = Object.freeze(['wayfarer', 'ironclad']);
 
 const known = (table, id) => (Object.hasOwn(table, id) ? id : null);

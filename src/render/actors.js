@@ -589,9 +589,18 @@ export function createActors(sim, root) {
   function refitShip(id) {
     const entry = ships.get(id);
     if (!entry) return;
+    entry.coming?.userData.dispose();
+    entry.coming = null;
+    const mesh = meshFor(entry.ship);
+    // A kit ship still to be built is drawn as it was until it is (a wingman a rider fuses must not blink out).
+    if (mesh.userData.kit && !mesh.userData.version) entry.coming = mesh;
+    else swap(entry, mesh);
+  }
+  /** `entry` drawn as `mesh` in place of what it was. */
+  function swap(entry, mesh) {
     group.remove(entry.mesh);
     entry.mesh.userData.dispose();
-    entry.mesh = meshFor(entry.ship);
+    entry.mesh = mesh;
     entry.mesh.position.copy(entry.ship.flight.position);
     entry.mesh.quaternion.copy(entry.ship.flight.quaternion);
     group.add(entry.mesh);
@@ -602,6 +611,7 @@ export function createActors(sim, root) {
     if (!entry) return;
     group.remove(entry.mesh);
     entry.mesh.userData.dispose();
+    entry.coming?.userData.dispose();
     ships.delete(id);
   }
   addShip(sim.player);
@@ -630,8 +640,8 @@ export function createActors(sim, root) {
           break;
         }
         const color = muzzleColor(ev.owner, ev.weapon), local = entry ? toLocal(entry.ship.flight, ev.pos) : null;
-        if (entry) entry.fired = sim.time;
-        const kit = entry?.mesh.userData.kit === true && !ev.turret; // its gun is seen where its hull carries it, not where the sim has it
+        if (entry && !ev.turret && !ev.drone) entry.fired = sim.time; // its own guns': what drives their recoil and spin
+        const kit = entry?.mesh.userData.kit === true && !ev.turret && !ev.drone; // its gun is seen where its hull carries it, not where the sim has it
         if (kit) entry.mesh.userData.muzzle(local, _drawn).sub(local);
         if (ev.turret && quality !== 'high') break; // a turret's flash is High's
         if (kit) local.add(_drawn);
@@ -769,7 +779,7 @@ export function createActors(sim, root) {
         yield;
       }
       // Who is known to be coming too, so its arrival mid-fight finds its ship built.
-      for (const pilot of sim.flight?.pilots ?? []) wantPilot(pilot);
+      for (const pilot of [...(sim.flight?.pilots ?? []), ...(sim.duel?.foes ?? [])]) wantPilot(pilot);
       while (pending() > 0) {
         buildSlices(BUILD_MS);
         yield;
@@ -886,7 +896,14 @@ export function createActors(sim, root) {
       carbine.update(dt, you && p.alive && p.primary.id === 'beamcarbine' ? p.primary : null, you?.mesh, p.radius);
       effects.update(dt, heightPx, camera);
       bursts.draw(camera, heightPx);
-      for (const entry of ships.values()) entry.mesh.userData.lod?.(camera, heightPx);
+      for (const entry of ships.values()) {
+        entry.mesh.userData.lod?.(camera, heightPx);
+        if (!entry.coming) continue;
+        entry.coming.userData.lod(camera, heightPx);
+        if (!entry.coming.userData.version) continue;
+        swap(entry, entry.coming);
+        entry.coming = null;
+      }
       buildSlices(BUILD_MS);
     },
     soloPlayer() {

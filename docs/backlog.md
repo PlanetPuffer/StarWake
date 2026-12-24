@@ -2119,3 +2119,9 @@ it), and add new deferred findings here in the PR that defers them.
   kit, which now lives in `src/gen/shipkit/` and `src/render/kit*.js`. Point them at the game's once no build is editing them.
 - A part's `pose` returns a new turn and slide every frame. With step 3, measure what nine ships' worth costs the frame
   loop, and have poses write into given arrays if it shows.
+
+## Kit ships (ship looks step 3)
+
+- `createMoves().set` makes a little garbage each frame (about 1 to 3 KB a kit ship), against the no-allocation rule: each part's `pose` returns new arrays. Writing them into a buffer changes every pose in `shipkit`.
+- A wreck is cut with the ship's parts at rest: an Ironclad's turned turrets snap back as it breaks up.
+- A build slice can run to about 15 ms against the 3 ms a frame gives (`kitbuild.js` `build`): finer yields inside `arm()`, the hardware and the first creases.

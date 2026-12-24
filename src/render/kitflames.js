@@ -27,7 +27,7 @@ export function flamesOf(engines, { fine = true } = {}) {
 
 const share = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a)));
 
-/** The flames' mesh, burning `color`: `set(length)` with flames.js flameLength's number; `base` the engine's drawn size (flames.js flameBase). Its uniform `uHalo` widens and brightens the glow alone, for a ship far off. */
+/** The flames' mesh, burning `color`: `set(length, steady)` with flames.js flameLength's numbers (the glow and the fire down the throat are no brighter than at `steady`, the speed's own, so gaining speed does not hide what is ahead); `base` the engine's drawn size (flames.js flameBase). Its uniform `uHalo` widens and brightens the glow alone, for a ship far off. */
 export function flameMesh(geometry, color, radius, base, moves) {
   const u = { ...moves.uniforms, uTone: { value: new THREE.Color(color) }, uLong: { value: 1 }, uGlow: { value: 1 }, uHalo: { value: 1 }, uBoost: { value: 0 } };
   const material = new THREE.ShaderMaterial({
@@ -68,8 +68,8 @@ export function flameMesh(geometry, color, radius, base, moves) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.name = 'flame';
-  mesh.userData.set = (length) => {
-    const up = share(length, FLAME.least, FLAME.top), boost = share(length, FLAME.top, FLAME.boost);
+  mesh.userData.set = (length, steady = length) => {
+    const held = Math.min(length, steady), up = share(held, FLAME.least, FLAME.top), boost = share(held, FLAME.top, FLAME.boost);
     u.uLong.value = base * length * flameStretch(radius);
     u.uGlow.value = 0.45 + 0.55 * up + 0.25 * boost;
     u.uBoost.value = boost;

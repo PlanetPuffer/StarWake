@@ -16,6 +16,7 @@ import { createCapitals } from './capital.js';
 import { createAsteroids } from './asteroids.js';
 import { createSatellites } from './satellites.js';
 import { createChaseRig, updateChaseCamera } from './camera.js';
+import { kitSwatch } from './playership.js';
 import { rimSwatches } from './ships.js';
 import { groundPatch } from './surface.js';
 import { createBurnerFlames } from './burners.js';
@@ -154,7 +155,8 @@ export function createShowView({ compile = () => {}, ...options }) {
   const lights = previewLights();
   scene.add(...lights);
   const swatches = rimSwatches(); // so staging compiles every enemy hull's material
-  scene.add(swatches.object);
+  const kit = kitSwatch(); // and the kit ships' (yours may be another, and a rival fly one)
+  scene.add(swatches.object, kit);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 4000);
 
   let stage = null;
@@ -345,6 +347,8 @@ export function createShowView({ compile = () => {}, ...options }) {
       }
       scene.remove(swatches.object);
       swatches.dispose();
+      scene.remove(kit);
+      kit.userData.dispose();
       scene.remove(...lights);
     },
   };

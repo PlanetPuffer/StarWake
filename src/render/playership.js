@@ -3,13 +3,15 @@
 import * as THREE from 'three';
 import { easeState, restState } from '../gen/shipkit/motion.js';
 import { assembleKitShip, paintsOf } from './kitship.js';
-import { bandsOf, get, kitScale, peek, specOf, want } from './kitbuild.js';
+import { bandsOf, get, kitScale, peek, specOf, use, want } from './kitbuild.js';
 import { glowTexture } from './textures.js';
 import { BRAKE } from '../sim/flight.js';
 import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE } from './ships.js';
 
 export const FAR_UNDER = 80; // pixels across: a ship smaller on screen than this is drawn in its far version
 const NEAR_AT = 90;          // …and takes its near one again at this, so one at the line does not flicker between them
+const HALO_FAR = 1.5;        // how much wider and brighter a ship's glow stands once it is HALO_FULL pixels across or less
+const HALO_FULL = 20;
 const RECOIL = 1;            // the kit's `kick` at the top of a gun's recoil
 const SPIN_RATE = 25;        // a mass driver's barrels turn this fast while it fires (radians a second)
 const SAME_GUN = 0.5;        // a shot this near a muzzle across the ship left that gun
@@ -50,7 +52,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   const spec = specOf(plan), scale = kitScale(plan);
   const paints = paintsOf(palette);
   const state = restState();
-  let length = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
+  let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
   const stocks = []; // by slot, the rounds its rack holds
   const group = new THREE.Group(), model = new THREE.Group();
   model.scale.setScalar(scale);
@@ -59,8 +61,10 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   let shown = null, bands = null;
 
   function assemble(built) {
+    use(built);
     const v = assembleKitShip(built, { palette, paints, radius: plan.radius, flame: built.flame });
     v.built = built;
+    v.hull.frustumCulled = true; // by its geometry's sphere (see kitbuild.js); its flames reach past it, and are not
     bands ??= bandsOf(plan, built.band);
     const u = v.hull.material.userData.u;
     u.uBand.value.fromArray(bands);
@@ -79,7 +83,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     u.uLamp.value = lamps;
     u.uHeat.value = heat;
     u.uRim.value.copy(v.rim).multiplyScalar(rim);
-    v.pose(state, length);
+    v.pose(state, length, steady);
   }
 
   function cloak(v) {
@@ -148,8 +152,10 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       state.kick = share_ * RECOIL;
       if (firing) state.spin = (state.spin + SPIN_RATE * dt) % (Math.PI * 2);
     },
-    setEngines(l) {
+    /** As buildShipMesh's: flames `l` long; the glow no brighter than at `held`, the speed's own length. */
+    setEngines(l, held = l) {
       length = l;
+      steady = held;
       apply();
     },
     /** As buildShipMesh's: its lamps at `level` over a `base` brightness (0.6 as built). */
@@ -218,14 +224,18 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       if (!shown) return;
       const away = camera.position.distanceTo(_at.setFromMatrixPosition(group.matrixWorld));
       const px = (plan.radius * heightPx) / (away * Math.tan((camera.fov * Math.PI) / 360));
+      // Far off, its engines' glow stands wider and brighter, so it can still be found.
+      const halo = 1 + HALO_FAR * share(FAR_UNDER - px, 0, FAR_UNDER - HALO_FULL);
+      for (const v of Object.values(variants)) if (v.flame) v.flame.material.uniforms.uHalo.value = halo;
       if (px < FAR_UNDER && variants.far) show('far');
       else if (px > NEAR_AT && variants.near) show('near');
     },
-    /** Frees this ship's materials; its geometry is kit-built, shared and kept (kitbuild.js). */
+    /** Frees this ship's materials and lets its geometry go; that is kit-built, shared and kept (kitbuild.js). */
     dispose() {
       for (const v of Object.values(variants)) {
         v.hull.material.dispose();
         v.flame?.material.dispose();
+        use(v.built, -1);
       }
       for (const s of strobes) s.material.dispose();
     },

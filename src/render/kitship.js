@@ -180,6 +180,6 @@ export function assembleKitShip({ geometry, flames, parts }, { palette, radius, 
   const object = new THREE.Group().add(hull);
   const fire = flames ? flameMesh(flames, palette.engine ?? palette.glow, radius, flame, moves) : null;
   if (fire) object.add(fire);
-  const pose = (state, length) => { moves.set(state); if (fire) material.userData.u.uFire.value = fire.userData.set(length); };
+  const pose = (state, length, steady) => { moves.set(state); if (fire) material.userData.u.uFire.value = fire.userData.set(length, steady); };
   return { object, hull, flame: fire, moves, pose, wounds: material.userData.u.uWound.value };
 }

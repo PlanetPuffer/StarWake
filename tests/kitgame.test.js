@@ -13,7 +13,7 @@ import { statsFor } from '../src/sim/arsenal.js';
 import { createFlightState, FLIGHT_DEFAULTS } from '../src/sim/flight.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { buildShipMesh } from '../src/render/ships.js';
-import { buildSlices, get, kitScale, peek, specOf, want } from '../src/render/kitbuild.js';
+import { buildSlices, get, kitScale, peek, specOf, use, want } from '../src/render/kitbuild.js';
 import { flightWant } from '../src/render/playership.js';
 import { blueprintGroup } from '../src/render/preview.js';
 import { cutMesh } from '../src/render/wreckage.js';
@@ -181,4 +181,71 @@ test('what a flight asks of the moving parts: each turn by its share of the rate
   assert.equal(at().brake, 1, 'held under the cruise it is set to');
   flight.velocity.set(0, 0, -(p.minSpeed + p.maxSpeed) / 2);
   assert.equal(at().brake, 0);
+});
+
+test('a far version asked for is built before any near one still waiting', () => {
+  const [a, b] = [spec('wayfarer', 'beamcarbine', ['flak']), spec('wayfarer', 'beamcarbine', ['emp'])];
+  want(a, true);
+  want(b, false);
+  while (!peek(b, false)) buildSlices(0);
+  assert.equal(peek(a, true), null);
+  while (!peek(a, true)) buildSlices(0);
+});
+
+test('a ship that is drawn keeps its geometry however many others are built, and frees it only once let go', () => {
+  const held = get(spec('wayfarer', 'rail', ['sporepod']), false);
+  let freed = false;
+  held.geometry.addEventListener('dispose', () => { freed = true; });
+  use(held);
+  const others = () => { for (let bars = 1; bars <= 30; bars++) get(spec('wayfarer', 'pulse', [], { bars, growth: bars > 15 }), false); };
+  others();
+  for (let n = 0; n < 30; n++) get(spec('wayfarer', 'scatter', [Object.keys(SECONDARIES)[n % 9], Object.keys(SECONDARIES)[Math.floor(n / 9)]]), false);
+  assert.ok(!freed, 'freed while drawn');
+  use(held, -1);
+  others();
+  for (let n = 0; n < 30; n++) get(spec('wayfarer', 'needlegun', [Object.keys(SECONDARIES)[n % 9], Object.keys(SECONDARIES)[Math.floor(n / 9)]]), false);
+  assert.ok(freed, 'kept for ever');
+});
+
+test('a kit ship’s glow is no brighter for gaining speed, and stands wider far off', () => {
+  const mesh = buildShipMesh(plan('wayfarer'), PALETTE, { far: true });
+  const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 5000);
+  camera.position.set(0, 0, 20);
+  for (let i = 0; i < 1000 && mesh.userData.version !== 'near'; i++) { buildSlices(0); mesh.userData.lod(camera, 1000); }
+  const flame = () => mesh.children[0].children[0].children.filter((o) => o.visible && o.material.uniforms?.uHalo)[0] ?? mesh.getObjectByProperty('name', 'flames');
+  const glow = (length, steady) => { mesh.userData.setEngines(length, steady); return flame().material.uniforms.uGlow.value; };
+  assert.equal(glow(1.6, 1.2), glow(1.2, 1.2), 'gaining');
+  assert.ok(glow(1.6, 1.6) > glow(1.2, 1.2));
+  const halo = () => { mesh.userData.lod(camera, 1000); return flame().material.uniforms.uHalo.value; };
+  assert.equal(halo(), 1);
+  camera.position.z = 900;
+  assert.ok(halo() > 1.5, `${halo()} far off`);
+});
+
+test('a kit ship’s heat, strobes and rim show', () => {
+  const mesh = buildShipMesh(plan('ironclad'), PALETTE, { elite: true, strobe: '#ff0000' });
+  const [hull] = mesh.children[0].children[0].children;
+  mesh.userData.setHeat(1);
+  mesh.userData.setEngines(1); // stood, as each frame stands it
+  assert.equal(hull.material.userData.u.uHeat.value, 1);
+  const strobes = [];
+  mesh.traverse((o) => { if (o.name === 'strobe') strobes.push(o); });
+  mesh.userData.setElite(0);
+  assert.deepEqual(strobes.map((s) => s.visible), [true, false]);
+});
+
+test('nine kit ships are at most 20 draws, and the primary’s label stands on the gun', () => {
+  let meshes = 0;
+  for (let i = 0; i < 9; i++) {
+    const mesh = buildShipMesh(plan(KIT_DESIGNS[i % 2], null, i), PALETTE);
+    mesh.traverse((o) => { if ((o.isMesh || o.isSprite) && o.visible && o.parent.visible) meshes++; });
+  }
+  assert.ok(meshes <= 20, `${meshes} draws`);
+  for (const design of KIT_DESIGNS) for (const primary of Object.keys(PRIMARIES)) {
+    const built = get(specOf(plan(design, loadout(primary))), true), at = built.geometry.attributes.position;
+    const a = new THREE.Vector3(...built.anchors.primary).divideScalar(kitScale(plan(design))), v = new THREE.Vector3();
+    let near = Infinity;
+    for (const [from, to] of built.ranges.primary) for (let i = from * 3; i < to * 3; i++) near = Math.min(near, v.fromBufferAttribute(at, i).distanceTo(a));
+    assert.ok(near < 0.5, `${design} ${primary}: ${near.toFixed(2)} from its label`);
+  }
 });

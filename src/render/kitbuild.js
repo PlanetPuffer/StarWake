@@ -2,6 +2,7 @@
 // (arsenal.js), its shield and modules (gen/hardware.js), the Bloom's growth and its kill bars. Kept by all that shapes
 // it, so ships alike share one; built at once, or a slice at a time (`want`, `buildSlices`) so that a ship arriving
 // mid-fight does not hitch the frame.
+import { Sphere, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { DRAW, overgrow } from '../gen/shipkit/ships.js';
 import { createKit } from '../gen/shipkit/kit.js';
@@ -22,7 +23,7 @@ export const isKitPlan = (plan) => KIT_DESIGNS.includes(plan.design) && Boolean(
 /** How many units of the world one unit of `plan`'s kit ship is: each is drawn at the middle of its role's radius. */
 export const kitScale = (plan) => (2 * plan.radius) / (ROLE_RADIUS[plan.design][0] + ROLE_RADIUS[plan.design][1]);
 
-/** All that shapes `plan`'s kit ship, as `{ id, primary, secondaries: [{ id, charges }], shield, modules, turrets, growth, bars }`. */
+/** All that shapes `plan`'s kit ship, as `{ id, primary, secondaries: [{ id, charges }], shield, modules, turrets, growth, bars, mounts }`. */
 export function specOf(plan) {
   const { primary, secondaries, shield, modules, turrets, extra = 0 } = plan.fitted;
   return {
@@ -31,6 +32,8 @@ export function specOf(plan) {
     // Grown over (a Bloom wing's, or a fusion): where is drawn from the hull, the same for every such ship of a design.
     growth: plan.parts.some((p) => p.material === 'flesh'),
     bars: plan.parts.filter((p) => p.material === 'bar').length,
+    // The Ironclad's turrets stand at the plan's pivots, in the kit ship's own units.
+    mounts: plan.design === 'ironclad' ? plan.pivots.map((p) => p.at.map((v) => Math.round((v / kitScale(plan)) * 50) / 50)) : null,
   };
 }
 
@@ -71,7 +74,7 @@ const mouthsOf = (made) => made.guns.flatMap(({ at: [x, y, z] }) => (x ? [[x, y,
  * `secondary-1`, `shield`, `module-1`…, `bars`), `anchors` where each slot's labels point.
  */
 function* build(spec, fine) {
-  const k = createKit({ fine }), made = DRAW[spec.id](k, { turrets: spec.turrets }), ranges = {};
+  const k = createKit({ fine }), made = DRAW[spec.id](k, { turrets: spec.turrets, mounts: spec.mounts }), ranges = {};
   const run = (slot, draw) => { const from = k.size(); draw(); (ranges[slot] ??= []).push([from, k.size()]); };
   ranges.hull = [[0, k.size()]];
   yield;
@@ -83,20 +86,23 @@ function* build(spec, fine) {
     yield;
   }
   arm(k, made, spec, run);
+  yield;
   hardware(k, made, spec, run);
   if (spec.bars > 0) run('bars', () => { for (let n = 0; n < spec.bars; n++) made.bar(n); });
   yield;
   const geometry = yield* k.finishSteps();
+  // Round all of it wherever its parts stand (its sphere, at the scale it is drawn: kitScale), so a ship out of view is not drawn.
+  geometry.boundingSphere = new Sphere(new Vector3(), (ROLE_RADIUS[spec.id][0] + ROLE_RADIUS[spec.id][1]) / 2);
   const { hardpoints } = made;
   const [{ at: [x, y, z], u }] = made.guns;
   const anchors = { primary: [x, y, z + u] }; // along the gun, behind its mouth
   made.secondary.slice(0, spec.secondaries.length).forEach((seat, i) => { anchors[`secondary-${i + 1}`] = seat.at; });
   if (spec.shield) anchors.shield = hardpoints.shield.tip;
   spec.modules.forEach((_, i) => { anchors[`module-${i + 1}`] = hardpoints.module[i].at; });
-  return { geometry, flames: flamesOf(k.engines, { fine }), parts: k.parts, ranges, anchors, muzzles: mouthsOf(made), flame: made.flame, band: made.band };
+  return { users: 0, geometry, flames: flamesOf(k.engines, { fine }), parts: k.parts, ranges, anchors, muzzles: mouthsOf(made), flame: made.flame, band: made.band };
 }
 
-const KEPT = 48; // ships kept, near and far counted each
+const KEPT = 24; // ships kept, near and far counted each; more while more than that are drawn
 const kept = new Map(); // by key, the least lately asked for first
 const wanted = new Map(); // by key: `{ steps }`, a build under way or waiting
 
@@ -104,11 +110,24 @@ const keyOf = (spec, fine) => `${fine ? 'near' : 'far'} ${JSON.stringify(spec)}`
 
 function keep(key, built) {
   kept.set(key, built);
-  if (kept.size <= KEPT) return;
-  const [oldest, gone] = kept.entries().next().value;
-  kept.delete(oldest);
-  gone.geometry.dispose(); // one still drawn is sent to the GPU again
-  gone.flames.dispose();
+  trim(key);
+}
+
+/** Free the least lately asked for of those no ship draws (`users`: how many do), past KEPT; never `held`. */
+function trim(held = null) {
+  for (const [key, built] of kept) {
+    if (kept.size <= KEPT) return;
+    if (key === held || built.users > 0) continue;
+    kept.delete(key);
+    built.geometry.dispose();
+    built.flames.dispose();
+  }
+}
+
+/** A ship takes `built` up to draw it, or (`by` -1) lets it go: one drawn is never freed. */
+export function use(built, by = 1) {
+  built.users += by;
+  if (by < 0) trim();
 }
 
 /** `spec`'s ship if it is built (`fine`: the near one), else null. */
@@ -140,7 +159,7 @@ export function want(spec, fine) {
   if (!kept.has(key) && !wanted.has(key)) wanted.set(key, { steps: build(spec, fine) });
 }
 
-/** Ask for rival `pilot`'s ship (campaign.js castFor's) ahead of its arrival, if it flies one of the kit's. */
+/** Ask for named pilot `pilot`'s ship (campaign.js castFor's) ahead of its arrival, if it flies one of the kit's. */
 export function wantPilot(pilot) {
   const id = mateShip(pilot);
   if (!KIT_DESIGNS.includes(id)) return;
@@ -155,7 +174,8 @@ export const pending = () => wanted.size;
 /** Get on with the ships wanted for about `budget` ms: whole slices, at least one while any is left. */
 export function buildSlices(budget) {
   const until = performance.now() + budget;
-  for (const [key, { steps }] of wanted) {
+  const farFirst = [...wanted].sort(([a], [b]) => Number(b.startsWith('far')) - Number(a.startsWith('far'))); // a ship is seen once its far one is built
+  for (const [key, { steps }] of farFirst) {
     for (;;) {
       const { done, value } = steps.next();
       if (done) {

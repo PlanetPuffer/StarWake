@@ -579,3 +579,56 @@ test("your carbine's ticks are not drawn as bolts, and one a mirror turns back i
   assert.deepEqual(drawn([tick(false)]), none);
   assert.notDeepEqual(drawn([tick(true)]), none);
 });
+
+/** `emit(event)` puts `event` among those `sim` next hands its view. */
+function emitting(sim) {
+  const extra = [], real = sim.drainEvents;
+  sim.drainEvents = () => [...real(), ...extra.splice(0)];
+  return (event) => extra.push(event);
+}
+
+test('a turret’s or a drone’s shot does not recoil your guns or spin their barrels; your own shot does', () => {
+  const sim = arena();
+  const actors = createActors(sim, new THREE.Group());
+  frame(actors, 0);
+  const calls = spy(actors.meshOf(sim.player), 'recoil');
+  const emit = emitting(sim);
+  const shot = (extra) => {
+    calls.length = 0;
+    emit({ type: 'shot', owner: 'player', id: sim.player.id, pos: new THREE.Vector3(0, 0, -5), dir: new THREE.Vector3(0, 0, -1), ...extra });
+    frame(actors, DT);
+    for (let i = 0; i < 4; i++) {
+      step(sim, actors);
+      frame(actors, DT);
+    }
+    return calls.some(([share]) => share > 0);
+  };
+  assert.ok(!shot({ turret: true }), 'a turret');
+  assert.ok(!shot({ drone: true }), 'the drone');
+  assert.ok(shot({}), 'your own guns');
+  actors.dispose();
+});
+
+test('a wingman refitted mid-fight is drawn as they were until their new ship is built', async () => {
+  const { planShip } = await import('../src/gen/shipplan.js');
+  const { createRng } = await import('../src/core/rng.js');
+  const sim = arena();
+  const root = new THREE.Group();
+  const actors = createActors(sim, root);
+  const e = sim.spawnEnemy('strafer', new THREE.Vector3(0, 0, -100));
+  const fitted = (primary) => planShip(createRng(9), 'wayfarer', null, { primary: { id: primary, level: 1 }, secondaries: [], shield: null, modules: [] });
+  e.plan = fitted('pulse');
+  const emit = emitting(sim);
+  frame(actors, 0);
+  for (let i = 0; i < 200 && !actors.meshOf(e).userData.version; i++) frame(actors, i * DT);
+  const old = actors.meshOf(e);
+  e.plan = fitted('ricochet');
+  emit({ type: 'refit', id: e.id });
+  frame(actors, DT);
+  assert.equal(actors.meshOf(e), old, 'still the old one');
+  assert.ok(under(root, old));
+  for (let i = 0; i < 200 && actors.meshOf(e) === old; i++) frame(actors, DT);
+  assert.ok(actors.meshOf(e) !== old && actors.meshOf(e).userData.version, 'the new one, built');
+  assert.ok(under(root, actors.meshOf(e)) && !under(root, old));
+  actors.dispose();
+});

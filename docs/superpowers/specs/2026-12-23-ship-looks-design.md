@@ -223,7 +223,7 @@ The two ships are drawn from the kit wherever they are drawn: yours, wingmen, ri
 | `src/render/kitbuild.js` | a plan to geometry: hull, weapons, rounds, shields and modules, growth, bars; kept (48) and shared; built at once or a slice at a time |
 | `src/render/playership.js` | the ship as the game draws it, with `buildShipMesh`'s handle, its motion, rounds, far version, cloak and drawn guns |
 
-Figures, from `tests/kitgame.test.js` and node: the heaviest weapons make the Wayfarer 12,446 triangles near and 7,634 far, the Ironclad 17,236 and 8,904. The Bloom's growths add up to 3,584 near and 1,008 far on top, so a grown-over Ironclad with the heaviest weapons is over the near budget, as it was in the mockup; shields and modules are on top as written above. A full build takes 70 to 140 ms in node, in slices of at most about 15 ms.
+Figures, from `tests/kitgame.test.js` and node: the heaviest weapons make the Wayfarer 12,606 triangles near and 7,794 far, the Ironclad 17,236 and 8,904. The Bloom's growths add up to 3,584 near and 1,008 far on top, so a grown-over Ironclad with the heaviest weapons is over both budgets (20,820 and 9,912), as it was in the mockup; shields, modules and bars are on top as written above. A near build takes 110 to 160 ms in node and a far one 35 to 60, in slices of at most about 15 ms (over the 3 ms a frame gives them: the frame that takes such a slice is longer).
 
 Differs from the approved drawings:
 
@@ -232,6 +232,8 @@ Differs from the approved drawings:
 
 Rulings:
 
-- Your own ship is built at once (as the dock shows a change at once). Any other is never built all at once: it is asked for, built a few milliseconds a frame (in the jump for those there as it opens, and for the sector's rival flight), and drawn as nothing until its far version is built, a few frames into its arrival.
+- Your own ship is built at once (as the dock shows a change at once). Any other is never built all at once: it is asked for, built a few milliseconds a frame, far versions first (in the jump for those there as it opens, and for the sector's rival flight and duel squadron), and drawn as nothing until its far version is built, a few frames into its arrival. One refitted mid-fight (a wingman a rider fuses) is drawn as it was until then.
+- 24 built versions are kept; one a ship draws is never freed.
+- A far ship's halo stands up to 2.5 times wider and brighter (`uHalo`), from 80 pixels across down to 20.
 - A shot's flash and the first 12 units of its bolt are drawn from the drawn gun nearest the sim's, across the ship; a turret's shot is where the sim has it. A bolt turned back or bounced is drawn where it is.
 - Nothing of the old drawings could be deleted: the old recipes are what the sim knows, and the hardware models still draw the other six ships (step 4).
