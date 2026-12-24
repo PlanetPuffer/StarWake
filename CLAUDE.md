@@ -106,7 +106,7 @@ when the way of working changes (edit it in a PR like any other file).
   ironclad, nightjar, scatter,
   capital-rest, capital-stations, capital-damaged, capital-burning, capital-fall, capital-states, capital-traffic,
   capital-doors, batteries, capital-guns, capital-compare, hive-ark, ark-home, ark-regrow, home-ground, flights, duel, brood, hangar, incursion,
-  jump)
+  jump, broadsides, battle-wrecks, loadout-ships, chain, convoy, courier-marks, escort-marks)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`
   overrides it), on its own port (5290 up, never the owner's), with the web fonts refused unless `--fonts`; `-- --list` names the scenarios,
   `scripts/shot-scenarios.mjs` holds them. **Check a look with this first**, adding a scenario if yours is
@@ -147,7 +147,7 @@ when the way of working changes (edit it in a PR like any other file).
 - `node tests/tools/readfight.mjs [--seeds n] [--side s] [--pilot still,follows,circles]`: whole fleet battles flown,
   how long `NEXT` stays on a part and why it leaves, news lines a minute and the centre's cards (see that file).
 - `node tests/tools/fleetwar.mjs [--hands unaided,strong,average,weak] [--side s] [--seeds n] [--from n] [--sector n]
-  [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers] [--way with,attack,cover]
+  [--rank n] [--set '<json>'] [--jobs n] [--short] [--launches] [--dodge] [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers] [--way with,attack,cover]
   [--ours '{"hull":0.75,"only":["bay"]}'] [--theirs '<json>'] [--hurt]`: whole fleet battles flown by nobody or by the fleet war's three
   scripted pilots: won, margin, length, score, ships out by half minute, wrecks by minute and what each side's commander sent
   when, with ships bought aboard your capital (`--buy`) or a capital that comes hurt (`--ours`, `--theirs`), for tuning a battle or an order's price (see that file);

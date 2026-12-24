@@ -2092,3 +2092,9 @@ it), and add new deferred findings here in the PR that defers them.
 - `mines.mjs theirs` flies hands who never boost away and hands who always do; a person is between. The model takes the first.
 - A mine tender's shell and a mortar's mines are in no part of the difficulty model (no satellite or ground gun is). Circled
   120 to 300 out for a minute at sector 5, a tender's took 3 hull at most (none before); a mortar's were not measured.
+
+## Seen on 2026-12-23
+
+- **Big blasts glow square.** The game's own bloom leaves a square edge round a large, very bright blast; it shows in films taken
+  close by. Small, in the bloom pass.
+- **`npm run shot -- jump` fails on its default seed** (the scenario, not the game); `--seed 7` works.
