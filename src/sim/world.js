@@ -6114,6 +6114,8 @@ export function createSim({
   }
   const mainOf = (c) => c.parts.filter((p) => c.design === 'vigil' || p.role !== TURRET);
   function cruiserPartDown(c, by) {
+    const { commander } = fleetOf(c.cap) ?? {};
+    if (by === 'player' && commander) broke(commander, sim.time); // it answers this as it does its capital's parts
     if (!c.alive || mainOf(c).some((p) => p.alive)) return;
     c.alive = false;
     c.downAt = sim.time;
