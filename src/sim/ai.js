@@ -17,6 +17,7 @@ import { Quaternion, Vector3 } from 'three';
 import { hypot2 } from './hypot.js';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, createFlightState, forwardOf, rightOf, stepAtmosphere, stepFlight, steerTo, upOf } from './flight.js';
 import { inStorm } from './hazards.js';
+import { FLARE, offCourse, shows } from './spaceevents.js';
 import { arriving } from './hyperspace.js';
 import { createCharge, stepCharge } from './charge.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
@@ -778,6 +779,7 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
   sim.obstacleGrid.query(_a, travel * 0.5 + ship.radius + AVOID_MARGIN, _near);
   for (const o of _near) push(ship, o, out);
   for (const o of sim.bodies) bodyPush(ship, o, out);
+  if (shows(sim.space)) flarePush(ship, sim, out);
   for (const o of also) push(ship, o, out);
   for (const cap of sim.solidHulls) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
   return out;
@@ -825,6 +827,22 @@ function bodyPush(ship, o, out) {
   if (d < 1e-6) upOf(ship.flight.quaternion, _a);
   else _a.divideScalar(d);
   out.addScaledVector(_a, (1.2 - enter / LOOKAHEAD) * Math.min(1, (clearance - d) / BODY_DEPTH) * AVOID_STRENGTH);
+}
+
+/**
+ * The push off a solar flare (see spaceevents.js), foretold or burning, on `ship`'s way or round it, added to `out`: out
+ * from its middle line, the harder the deeper in. None while the ship it is after is in there.
+ */
+function flarePush(ship, sim, out) {
+  const e = sim.space, clearance = FLARE.radius + FLARE.clear + ship.radius, { position, velocity } = ship.flight;
+  const now = offCourse(e, position, e.length, _b), soon = offCourse(e, _a.copy(velocity).multiplyScalar(LOOKAHEAD).add(position));
+  const off = Math.min(now, soon);
+  if (off >= clearance || now === Infinity) return;
+  const prey = ship.mind ? ship.mind.foe : ship.freighter ? null : sideQuarry(ship, sim) ?? (ship.friendly ? null : sim.player);
+  if (prey?.alive && offCourse(e, prey.flight.position) < FLARE.radius) return;
+  if (now < 1e-6) upOf(ship.flight.quaternion, _b);
+  else _b.divideScalar(now);
+  out.addScaledVector(_b, AVOID_STRENGTH * Math.min(1, 0.3 + (clearance - off) / 60));
 }
 
 const NO_OBSTACLES = Object.freeze([]);
