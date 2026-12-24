@@ -120,6 +120,30 @@ test('an engine repaired gives a third of its drive back; a Hegemony battery, it
   assert.ok(c.doors.every((d) => !d.jammed));
 });
 
+test('a battery under repair fires nothing, an enemy ship held in front of it; done, it fires', () => {
+  const sim = broken({ side: 'hegemony' }, of('terracegun', 0)), { cap } = sim.home, guns = cap.parts.filter(of('terracegun', 0)), ids = guns.map((p) => p.id);
+  const foe = sim.enemies.find((e) => e.alive && !e.mount && !e.friendly && e.side !== sim.ship.side);
+  const shots = (seconds) => {
+    let n = 0;
+    for (let i = 0; i < seconds / DT; i++) {
+      foe.stun = 1;
+      foe.dmg.hull = foe.dmg.hullMax;
+      foe.flight.position.copy(guns[0].flight.position).addScaledVector(guns[0].mount.up, 120);
+      foe.flight.velocity.copy(cap.flight.velocity);
+      sim.step(DT, controls(sim));
+      for (const g of guns) if (g.mending) g.dmg.hull = MENDING * g.dmg.hullMax;
+      n += sim.drainEvents().filter((e) => e.type === 'shot' && ids.includes(e.id)).length;
+    }
+    return n;
+  };
+  assert.ok(mend(sim, 'batteries 0'));
+  sim.player.landing.aboardT = 0;
+  assert.equal(shots(REPAIRS.batteries.time - 1), 0);
+  shots(1.1);
+  assert.ok(works(guns[0]));
+  assert.ok(shots(10) > 0);
+});
+
 test('a patch gives 3% of the bar at once, never past full; the bar full, there is none to buy', () => {
   const sim = broken(), bar = sim.home.cap.hullBar;
   bar.hp = 0.5 * bar.max;

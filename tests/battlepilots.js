@@ -192,7 +192,8 @@ export function sendCrews(sim, fix) {
  * aboard it (see aboard). One refused (the wing full) is passed over. How many went.
  */
 export function sendOrders(sim, buy, way) {
-  return aboard(sim, () => buy.filter((id) => (TIERS.includes(id) ? sim.send('pilot', way, 1, sim.orderStatus().hires.find((m) => m.tier === id).id) : sim.send(id, way, 1))).length) ?? 0; // at 1 credit, so a refund shows (see flyBattle)
+  const pilot = (tier) => sim.orderStatus().hires.find((m) => m.tier === tier) ?? null; // one who went and could not be kept back is hired no more
+  return aboard(sim, () => buy.filter((id) => (TIERS.includes(id) ? sim.send('pilot', way, 1, pilot(id)?.id ?? null) : sim.send(id, way, 1))).length) ?? 0; // at 1 credit, so a refund shows (see flyBattle)
 }
 
 /** The fleet ships of `sim`'s battle flying for capital `cap`. */

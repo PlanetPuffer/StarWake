@@ -24,7 +24,7 @@ import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SHARD_LANCE, bodily, emitterOf, j
 import { chargeBeam, createBeam, stepBeam } from './beam.js';
 import { pickFling } from './debris.js';
 import { hullAvoidance } from './capital.js';
-import { open, silenced } from './capitalraid.js';
+import { open, silenced, works } from './capitalraid.js';
 import { ridersOn } from './latch.js';
 import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
@@ -1907,10 +1907,10 @@ function lance(ship, sim, dt, pattern) {
   return false;
 }
 
-/** A capital's gun: silent once it is crippled, its core lies exposed, or its section's node or its section is down. */
+/** A capital's gun: silent once it is crippled, its core lies exposed, or its section's node or its section is down, and while it is under repair. */
 function capitalGun(ship, sim, dt) {
   const cap = ship.mount.host;
-  return cap.crippled || cap.core || silenced(ship) ? HOLD : turret(ship, sim, dt);
+  return cap.crippled || cap.core || !works(ship) || silenced(ship) ? HOLD : turret(ship, sim, dt);
 }
 
 /**

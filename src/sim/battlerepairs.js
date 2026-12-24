@@ -124,7 +124,7 @@ export function createRepairs(sim, { terms, hooks: { open, emit } }) {
   const decided = () => !sim.home?.fleet || Boolean(sim.battleOver) || !sim.home.cap.alive || sim.capitals.some((c) => c.battle && c.hullBar.hp <= 0);
   const foe = () => sim.capitals.find((c) => c.battle && c !== sim.home.cap);
   const broken = () => work.parts.some((p) => !p.alive);
-  /** What of the price comes back should the work end now: half once the enemy has broken it, all if the fight ended first. */
+  /** What of the price comes back should the work end now: half once the enemy has broken it, all once the fight is decided. */
   const back = () => (broken() && !decided() ? Math.round(work.price * LOST_BACK) : work.price);
   const said = ({ kind, section, word, design }) => ({ kind, section, word, design });
 
