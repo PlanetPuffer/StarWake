@@ -10800,7 +10800,6 @@ export function createSim({
     stepSquads(dt);
     const crew = sim.capitals.length > 0 ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step
     const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : e.lift ? liftControls(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt, e.flying?.dodge ? dodgeControls : null))));
-    if (guide) crew.forEach((e, i) => { if (!arriving(e) && !e.lift) enemyControls[i] = guide.lead(e, after(e, sim), sim, enemyControls[i]); });
     if (sim.lead) stepTurns(sim, dt, hasPrey);
     const wingmenControls = sim.wing.map((w) => {
       if (arriving(w)) return holdCourse(w);
@@ -10813,6 +10812,7 @@ export function createSim({
       const c = shaking(w, wingControls(w, sim, dt));
       return w.erratic ? erraticControls(w.erratic, c, dt) : c; // a fused one flies as a fusion
     });
+    if (guide) for (const [ships, theirs] of [[crew, enemyControls], [sim.wing, wingmenControls]]) ships.forEach((s, i) => { if (!arriving(s)) theirs[i] = guide.lead(s, after(s, sim), sim, theirs[i]); });
     ward();
 
     if (player.alive && player.landing) stepLanding(dt);

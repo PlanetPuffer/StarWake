@@ -2,7 +2,7 @@
 // never fire and cannot die; a sector's own waves come after you, each razed after a while so the next one comes.
 import { Line3, Quaternion, Vector3 } from 'three';
 import { DEAD_SHIP_FROM, clearRound } from '../src/sim/deadship.js';
-import { clamped, dormant } from '../src/sim/ai.js';
+import { ROLE_STATS, clamped, dormant } from '../src/sim/ai.js';
 import { hullGap, nearHull } from '../src/sim/boss.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { fillTerritory } from '../src/sim/territory.js';
@@ -11,6 +11,7 @@ import { createSim } from '../src/sim/world.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { seedFor } from '../src/gen/scene.js';
+import { flightOf } from './flightkit.js';
 import { squadronSim } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
@@ -23,15 +24,15 @@ const IN_HALLS = 60;
 /** One that stands off you hardly moving, as it does in open space: never counted as stuck. */
 const STANDS = new Set(['scavenger']);
 const FORWARD = new Vector3(0, 0, -1);
-const RIVAL = { compact: 'hegemony', hegemony: 'compact', bloom: 'compact' };
+/** Who comes at a side's own space. */
+const ATTACKER = { compact: 'hegemony', hegemony: 'compact', bloom: 'compact' };
 
-/** The run of a sector `number` with a dead ship in it, flown for `side` (null: unaligned), its enemies `foes`' (a side's, or null for whoever is about). */
-export function wreckRun({ side = 'compact', foes = null, number = 8, environment = 'belt', seed = 1 } = {}) {
+/** The run of a sector `number` with a dead ship in it, flown for `side` (null: unaligned), in the space of `slot` (see territory.js fillTerritory). */
+export function wreckRun({ side = 'compact', slot = 'open', number = 8, environment = 'belt', seed = 1 } = {}) {
   if (number < DEAD_SHIP_FROM) throw new Error('no dead ship so early');
-  const rival = foes ?? RIVAL[side] ?? 'compact';
   return {
     ...createRun(seed, [], 'wayfarer', side), sector: number, boss: null, planet: false, twist: null, mix: SOLO, deadShip: true,
-    territory: fillTerritory(foes ? 'rival1' : 'open', side ?? 'compact', rival), sectorSeed: seedFor(environment, seed * 97),
+    territory: fillTerritory(slot, side, ATTACKER[side] ?? 'compact'), sectorSeed: seedFor(environment, seed * 97),
   };
 }
 
@@ -82,11 +83,11 @@ const WAYS = {
 };
 
 /**
- * One flight, `way` (see WAYS) at `speed`, until the sector's waves are over or `seconds`:
- * `{ spawned, walls: [{ role, id, … }], others (dead of anything else), stuck (the longest any stayed in one place in it), stuckBy,
+ * One flight, `way` (see WAYS) at `speed`, `wing`men called every WAVE, against the waves or a rival `flight` of so many, until the sector's waves are over or `seconds`:
+ * `{ spawned, mates, matesOnWalls, walls: [{ role, id, … }], others (dead of anything else), stuck (the longest any stayed in one place in it), stuckBy,
  * scraped (the hull they lost on its walls, a ship), taken (what they landed on you), inside (the share of enemy time in its halls), seconds, ms (a step) }`. `watch(sim, ship, i)` is called after each step.
  */
-export function flyWreck({ way = 'through', speed = 60, seconds = 330, watch = null, ...options } = {}) {
+export function flyWreck({ way = 'through', speed = 60, seconds = 330, watch = null, wing = false, flight = 0, ...options } = {}) {
   const { sim, ship } = wreckSim(options), solid = options.wreck !== false, p = sim.player, f = p.flight;
   const world = (v) => v.clone().applyQuaternion(ship.flight.quaternion).add(ship.flight.position);
   const line = ship.plan.line.map(world), move = WAYS[way](line, world(ship.plan.pieces[4].middles[0]));
@@ -96,14 +97,19 @@ export function flyWreck({ way = 'through', speed = 60, seconds = 330, watch = n
   let others = 0, stuck = 0, stuckBy = null, taken = 0, foe = 0, inside = 0, scraped = 0, us = 0, steps = 0, razeAt = WAVE;
   f.position.copy(line[0]);
   f.quaternion.setFromUnitVectors(FORWARD, line[1].clone().sub(line[0]).normalize());
-  const total = seconds / DT;
+  const total = seconds / DT, mates = new Map(), matesOnWalls = [];
+  if (flight > 0) { // a rival flight in place of the waves
+    sim.phaseTimer = Infinity;
+    sim.spawnFlight(flightOf(options.side ?? 'compact', flight, options.seed ?? 1), line[0].clone().addScaledVector(line[1].clone().sub(line[0]).normalize(), -500));
+  }
   for (; steps < total && sim.phase !== 'gate'; steps++) {
+    if (wing && steps % (WAVE / DT) === 0) sim.callWing();
     move(f, DT, speed);
     f.quaternion.slerp(turn.setFromUnitVectors(FORWARD, going.copy(f.velocity).normalize()), 0.08);
     keep.copy(f.position);
     going.copy(f.velocity);
     p.dmg.shield = 0;
-    p.dmg.hull = 1e6;
+    p.dmg.hull = p.dmg.hullMax = 1e6;
     const at = process.cpuUsage();
     sim.step(DT, controls(sim));
     const took = process.cpuUsage(at);
@@ -113,7 +119,7 @@ export function flyWreck({ way = 'through', speed = 60, seconds = 330, watch = n
     f.velocity.copy(going);
     sim.drainEvents();
     for (const e of sim.enemies) {
-      if (e.friendly || e.mount || e.arrival > 0) continue;
+      if (e.friendly || e.mount || ROLE_STATS[e.role].moored || e.arrival > 0) continue;
       let s = seen.get(e);
       if (!s) seen.set(e, (s = { still: e.flight.position.clone(), since: sim.time, hull: e.dmg.hull }));
       if (solid && e.dmg.hull < s.hull && hullGap(ship, e.flight.position) < e.radius + 1.5) scraped += s.hull - Math.max(0, e.dmg.hull);
@@ -133,6 +139,12 @@ export function flyWreck({ way = 'through', speed = 60, seconds = 330, watch = n
       if (solid && hullGap(ship, e.flight.position) < e.radius + 1.5) walls.push({ role: e.role, id: e.id, at: sim.time, pos: e.flight.position.clone() });
       else others++;
     }
+    for (const w of sim.wing) if (!mates.has(w)) mates.set(w, true);
+    for (const [w, up] of mates) {
+      if (!up || w.alive) continue;
+      mates.set(w, false);
+      if (hullGap(ship, w.flight.position) < w.radius + 1.5) matesOnWalls.push(w.callsign);
+    }
     watch?.(sim, ship, steps);
     if (sim.time > razeAt) {
       for (const [e, s] of seen) if (e.alive) s.dead = true;
@@ -140,5 +152,5 @@ export function flyWreck({ way = 'through', speed = 60, seconds = 330, watch = n
       razeAt = sim.time + WAVE;
     }
   }
-  return { spawned: seen.size, walls, others, stuck, stuckBy, scraped: scraped / Math.max(1, seen.size), taken, inside: inside / Math.max(1, foe), seconds: steps * DT, ms: us / 1000 / steps };
+  return { spawned: seen.size, mates: mates.size, matesOnWalls, walls, others, stuck, stuckBy, scraped: scraped / Math.max(1, seen.size), taken, inside: inside / Math.max(1, foe), seconds: steps * DT, ms: us / 1000 / steps };
 }

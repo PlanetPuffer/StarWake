@@ -6,7 +6,7 @@
 import { Vector3 } from 'three';
 import { hullGap, nearHull, shipHit } from './boss.js';
 import { hullAvoidance } from './capital.js';
-import { flightOf, dormant, quarry, steerToward } from './ai.js';
+import { ROLE_STATS, dormant, flightOf, quarry, steerToward } from './ai.js';
 import { forwardOf } from './flight.js';
 
 /** Two points are joined where a ball this big can fly straight between them. */
@@ -17,10 +17,20 @@ const LOOK = 0.25;
 const NEAR = 60, COMING = 2.5;
 /** Its own course is good enough while it is clear for this long, with this much to spare beyond its size. */
 const AHEAD = 1.3, SPARE = 4;
+/** On its way to a point it still feels the walls it would meet within this many seconds, this strongly. */
+const FEEL = 0.8, PUSH = 1.2;
 /** The point it is led to is passed at this distance, and the next is then its mark. */
 const PASSED = 18;
+/** A point off to its side counts as this much farther a radian: it would rather go on than come about. */
+const TURN = 25;
+/** One hard by a wall takes any point it can see past it by this. */
+const TIGHT = 0.5;
 /** It needs this long to answer, and flies no faster near the walls than this. */
-const REACT = 0.35, FASTEST = 85;
+const REACT = 0.65, FASTEST = 72;
+/** …and never held slower than this, so that one with its nose at a wall still comes round. */
+const CRAWL = 14;
+/** How far ahead of it the wall on its course is looked for. */
+const SIGHT = 220;
 const _to = new Vector3(), _dir = new Vector3(), _nose = new Vector3();
 
 export function createWreckGuide(wreck) {
@@ -35,39 +45,39 @@ export function createWreckGuide(wreck) {
 
   /** What each quarry is reached from: how far each point is from it, by the way there. */
   const reached = new WeakMap();
-  function reach(flight, time) {
-    let r = reached.get(flight);
-    if (!r) reached.set(flight, (r = { at: -Infinity, far: new Float64Array(n) }));
+  function reach(goal, time) {
+    let r = reached.get(goal);
+    if (!r) reached.set(goal, (r = { at: -Infinity, far: new Float64Array(n) }));
     if (time - r.at < LOOK) return r.far;
     r.at = time;
     r.far.fill(Infinity);
     for (let b = 0; b < n; b++) {
-      const d = world[b].distanceTo(flight.position);
-      if (d > 400 || !clear(flight.position, world[b], 2)) continue;
+      const d = world[b].distanceTo(goal);
+      if (d > 400 || !clear(goal, world[b], 2)) continue;
       for (let a = 0; a < n; a++) r.far[a] = Math.min(r.far[a], far[a][b] + d);
     }
     return r.far;
   }
 
-  /** The point `ship` should make for to reach `goal` (a flight), or null: of those it can fly straight to, the one on the shortest way. */
+  /** The point `ship` should make for to reach `goal`, or null: of those it can fly straight to, the one on the shortest way. */
   function next(ship, goal, time) {
-    const p = ship.flight.position, left = goal ? reach(goal, time) : null, pad = Math.max(0.5, Math.min(ship.radius + 2, hullGap(wreck, p) - 0.5));
+    const p = ship.flight.position, left = goal ? reach(goal, time) : null, pad = Math.max(TIGHT, Math.min(ship.radius + 2, hullGap(wreck, p) - 0.5));
     const order = [];
     for (let i = 0; i < n; i++) {
       const d = world[i].distanceTo(p);
-      if (d > PASSED && d < 700) order.push([d + (left ? left[i] : 0), i]);
+      if (d > PASSED && d < 700) order.push([d + (left ? left[i] : 0) + TURN * _to.copy(world[i]).sub(p).angleTo(ship.flight.velocity), i]);
     }
     order.sort((a, b) => a[0] - b[0]);
-    for (const [d, i] of order) if (d < Infinity && clear(p, world[i], pad)) return world[i];
+    for (const wide of [pad, TIGHT]) for (const [d, i] of order) if (d < Infinity && clear(p, world[i], wide)) return world[i];
     return null;
   }
 
   return {
     points: world,
-    /** The controls `ship` flies by near the wreck in place of `c`, its own; `goal`, the flight of what it is after (null: nothing). */
+    /** The controls `ship` flies by near the wreck in place of `c`, its own; `goal`, where what it is after is (null: nothing). */
     lead(ship, goal, sim, c) {
       const f = ship.flight, v = f.velocity.length();
-      if (ship.stun > 0 || ship.dock || ship.latch || ship.mount || dormant(ship)) return c;
+      if (ship.stun > 0 || ship.dock || ship.latch || ship.mount || ROLE_STATS[ship.role].moored || dormant(ship)) return c;
       if (!nearHull(wreck, f.position, NEAR) && clear(f.position, _to.copy(f.velocity).multiplyScalar(COMING).add(f.position), ship.radius + SPARE)) {
         ship.led = null;
         return c;
@@ -75,22 +85,24 @@ export function createWreckGuide(wreck) {
       const led = (ship.led ??= { at: -Infinity, seen: true, to: null });
       if (sim.time - led.at >= LOOK) {
         led.at = sim.time;
-        led.seen = goal === null || clear(f.position, goal.position, ship.radius * 0.8);
+        led.seen = goal === null || clear(f.position, goal, ship.radius * 0.8);
         const free = clear(f.position, _to.copy(f.velocity).multiplyScalar(AHEAD).add(f.position), ship.radius + SPARE);
         led.to = free && led.seen ? null : next(ship, goal, sim.time);
       }
-      const out = { ...c, boost: false, fire: c.fire && led.seen };
-      const params = flightOf(ship);
+      const out = { ...c, fire: c.fire && led.seen };
+      const params = ship.params ?? flightOf(ship);
       if (led.to) _dir.copy(led.to).sub(f.position).normalize();
       else forwardOf(f.quaternion, _dir);
       if (led.to) {
-        hullAvoidance(ship, wreck, 0.8, SPARE, 1.2, _dir);
+        hullAvoidance(ship, wreck, FEEL, SPARE, PUSH, _dir);
         Object.assign(out, steerToward(f, _dir.normalize()));
       }
       // as fast as it can still turn off the wall its course meets
-      const look = 220, off = v > 1e-6 ? Math.max(_nose.copy(f.velocity).angleTo(_dir), 0) : 0;
-      const t = v > 1e-6 ? shipHit(wreck, f.position, _to.copy(f.velocity).multiplyScalar(look / v).add(f.position), ship.radius + 1, 1) : null;
-      const room = (t ?? 1) * look, most = Math.min(FASTEST, room / (off / Math.min(params.yawRate, params.alignRate) + REACT + 0.3));
+      const off = _nose.copy(f.velocity).angleTo(_dir);
+      const room = v > 1e-6 ? (shipHit(wreck, f.position, _to.copy(f.velocity).multiplyScalar(SIGHT / v).add(f.position), ship.radius + 1, 1) ?? 1) * SIGHT : SIGHT;
+      if (c.boost && !led.to && room >= SIGHT) return out; // a charge with all of it clear
+      out.boost = false;
+      const most = Math.max(CRAWL, Math.min(FASTEST, room / (off / Math.min(params.yawRate, params.alignRate) + REACT)));
       if (v > most) {
         out.throttle = -1;
         out.brake = v > most * 1.1;
@@ -100,5 +112,8 @@ export function createWreckGuide(wreck) {
   };
 }
 
-/** What an enemy is after, for the guide: its quarry's flight. */
-export const after = (ship, sim) => (ship.role === 'rival' ? ship.mind.foe?.flight ?? null : quarry(ship, sim));
+/** Where what `ship` is after is, for the guide: a pilot's foe, else where they rally (null for one breaking off), one of your wing's else you; any other's quarry. */
+export function after(ship, sim) {
+  if (!ship.mind) return quarry(ship, sim).position;
+  return ship.mind.foe?.flight.position ?? ship.rally ?? (ship.wing && !ship.leaving ? sim.player.flight.position : null);
+}
