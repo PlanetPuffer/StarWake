@@ -24,14 +24,14 @@ Before that: they should "feel like a proper boss that moves stately", and "Keep
 - **There were no approved new looks for these two to start from.** The enemy looks design leaves both alone, and no branch draws them.
   They are today's two shapes (a flat deck with an island; a long gun with a ship round it) redrawn in that design's language.
 - **"About 90 s" holds from sector 8 only** (question 1). No other boss's band moves. For these two the band
-  of 30 to 60 s for a full kit stays at sectors 1 to 3, becomes 45 to 80 at 4 to 7, and 65 to 110 from 8. A stock ship's most, 90 s at
-  sector 1 and 150 later, holds.
+  of 30 to 60 s for a full kit stays at sectors 1 to 3, becomes 45 to 80 at 4 to 7, and 60 to 110 from 8. A stock ship's most, 90 s at
+  sector 1, holds. Later no test asks; a stock ship at sector 12 took 171 s at the Dreadnought, if it lived.
 
 # 1. The two fights in short
 
 **The Carrier.** You fly along its flight deck and knock out the guns, while strikes roll off the catapults ahead of you. The front of the
-deck breaks away; now its bays open in its sides, launching with escorts beside them, and you take those. Then the bridge is bare: the
-ship stands off, sends its last fighters, and you finish it there.
+deck breaks away; now its bays open in its sides, launching with escorts beside them, and you take those. Then the bridge is bare: it
+sends its last fighters, and you finish it there.
 
 **The Dreadnought.** It lies side-on and fires its great guns one after another, bow to stern, at where you are going. You turn as they
 settle, come in under them and shoot its armour off in slabs. Then you go over the top, between the gun rows, for the missile racks on
@@ -97,9 +97,9 @@ The pictures of sectors 1 to 7 show all four slabs, since a riveted one looks th
 - **If all of a stage's are broken before the mark**, the hull simply takes your fire in full until then.
 - **The last stage has no guards.** It has one **weak point**, a part with no hull of its own that passes what it takes to the ship, half
   as much again, also counted after the hardening.
-- **It turns to you a side with something left on it** (from its second stage the Carrier, in its first the Dreadnought), at its turning
-  speed. So you never chase it round for the last bay or slab, and it is a captain's reason: the bay wants to launch at you, the armour
-  wants to be between you and the ribs.
+- **It turns toward you the side that still has guards**, at its own slow pace: the Carrier in its second stage, the Dreadnought in its
+  first. You never have to chase it round for the last bay or slab. A captain would do it too: a bay wants to launch at you, and armour
+  belongs between you and the ribs.
 - **A pilot low over its deck or spine is not "in its way"**, so it holds its line under you *(today it would look for a new one every 3 s)*.
 
 Taking the guards first is the quicker way for every kit but the arc gun, whose jumps break guards by themselves (§11).
@@ -327,7 +327,7 @@ Seven PRs in this order; each keeps every test's band. Full tier but 6.
 
 | PR | What | Edits `world.js` |
 |---|---|---|
-| 1 | **Guards by stage**: `boss.js` gives a boss its forms (`BOSS_FORMS`: from which sector, hull, `knee`, `free`, parts) and each part its stage; shut parts, what falls at a mark, the model's terms. Used at once by today's two ships | yes |
+| 1 | **Guards by stage**: `boss.js` gives a boss its forms (`BOSS_FORMS`: from which sector, hull, `knee`, `free`, parts) and each part its stage; armour counted after the hardening (`damage.js`), shut parts, what falls at a mark, the model's terms. Used at once by today's two ships | yes |
 | 2 | **The Carrier's new hull** at its size, its parts and solids, its course, room to arrive: `findBossSpot` clears 230 round these two and sets them 750 to 1,000 off (today 500 to 750), so the whole ship is in view and off your nose | yes, the spot |
 | 3 | **The Carrier's fight**: strikes off the deck, the bays' launches, the weak point, what it says | yes |
 | 4 | **The Dreadnought's new hull**, parts, solids, course, lying side-on | no |
@@ -337,7 +337,7 @@ Seven PRs in this order; each keeps every test's band. Full tier but 6.
 
 - 1 before all. 2 and 3 can go beside 4, but 3 and 5 not at once.
 - **Files**: `src/gen/warships/` (from the mockup's `carrier.js`, `dreadnought.js`, `parts.js`, `plan.js`), `gen/shipplan.js`,
-  `sim/boss.js`, `ai.js`, `course.js`, `targeting.js` (`SHUT`), `encounterfacts.js`, `ui/hud.js` (it reads `BROADSIDE` off capitals only,
+  `sim/boss.js`, `damage.js`, `ai.js`, `course.js`, `targeting.js` (`SHUT`), `encounterfacts.js`, `ui/hud.js` (it reads `BROADSIDE` off capitals only,
   and the armoured bar off `guard`), `ui/messages.js`, `render/` for the paint (from `paint.js`) and the pieces. **Deleted**: today's
   `carrierDesign` and `dreadnoughtDesign` and what only they use, and the mockup's code once the build carries it.
 - **`ROLE_STATS.guard` can no longer say who guards**, since a gun guards in stage 1 only: one function, `guardsNow(boss)`, takes its place
@@ -351,7 +351,7 @@ Seven PRs in this order; each keeps every test's band. Full tier but 6.
   makes the shared piece. The Arsenal, the Ghost and the Swarm can use PR 1's stages.
 
 **Tests**
-- `tests/bosstime.test.js`: for these two the band by sector: 30 to 60 s, 45 to 80 from 4, 65 to 110 from 8. Stock limits, the spread and
+- `tests/bosstime.test.js`: for these two the band by sector: 30 to 60 s, 45 to 80 from 4, 60 to 110 from 8. Stock limits, the spread and
   every other boss are not touched. Sectors 4 and 8 join what it flies for these two. New: guards first is the quicker way for at least
   eight of the ten full kits at every one of those sectors.
 - `tests/curve.test.js`, `tests/curvekit.js`: the terms of §10.
