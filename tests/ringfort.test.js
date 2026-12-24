@@ -4,7 +4,7 @@ import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planShip } from '../src/gen/shipplan.js';
 import { bossParts } from '../src/sim/bossparts.js';
-import { ARRIVE_TIME, BOSS_DELAY, BREATHER, ENEMY_MINE, FORT_SHELL, FORT_SOW, createSim } from '../src/sim/world.js';
+import { ARRIVE_TIME, BOSS_DELAY, BREATHER, ENEMY_MINE, FORT_MINE, FORT_SHELL, FORT_SOW, createSim } from '../src/sim/world.js';
 import { BOSS_ARMOR, BOSS_PHASES, GUARD_TEARS, solidContact, createMount, hullGap, hullOf, hullPoint, phaseOf, pin, shipHit } from '../src/sim/boss.js';
 import { CORE_FLAK, FORT_MINES, FORT_PULSE, FORT_TELL, FORT_TURN, ROLE_STATS, aiControls, cannonGlow, targetable } from '../src/sim/ai.js';
 import { ON_AIM, barrel, gunPoint } from '../src/sim/pivots.js';
@@ -903,7 +903,7 @@ test("the ringfort's mines are half as large again in body, trigger and blast, a
   const tender = sim.spawnEnemy('tender', new Vector3(400, 0, 0));
   steps(sim, 8, still);
   const t = fortMines(sim, tender)[0];
-  assert.deepEqual([t.blast, t.fuse, t.size, t.creep], [ENEMY_MINE.blast, ENEMY_MINE.fuse, 1, 0]);
+  assert.deepEqual([t.blast, t.fuse, t.size], [ENEMY_MINE.blast, ENEMY_MINE.fuse, 1]);
 });
 
 test("the ringfort's mine reaches its place in half the time of another's", () => {
@@ -931,42 +931,15 @@ function resting(gap) {
   return { sim, boss, m, hold };
 }
 
-test('a mine at rest creeps at about 12 toward a ship within three times its trigger reach, and no further off', () => {
-  const near = resting(ENEMY_MINE.fuse * 1.5 * 3 - 4), was = near.m.pos.clone();
-  const events = steps(near.sim, 1, near.hold);
-  assert.ok(Math.abs(near.m.pos.distanceTo(was) - 12) < 1, `${near.m.pos.distanceTo(was).toFixed(1)} in a second`);
-  assert.ok(near.m.pos.distanceTo(near.sim.player.flight.position) < was.distanceTo(near.sim.player.flight.position) - 11);
-  assert.equal(events.filter((e) => e.type === 'mineArm').length, 1, 'it says once that it has woken');
-  const far = resting(ENEMY_MINE.fuse * 1.5 * 3 + 6), stood = far.m.pos.clone();
+test("the last phase's mine hunts by the rule every mine does (tests/minehunt.test.js), from rest", () => {
+  const far = resting(FORT_MINE.reach + 6), stood = far.m.pos.clone();
   steps(far.sim, 1, far.hold);
-  assert.ok(far.m.pos.distanceTo(stood) < 0.5);
-});
-
-test('a mine does not creep after a ship it cannot see', () => {
-  const near = resting(40), was = near.m.pos.clone();
-  steps(near.sim, 0.2, () => { near.sim.player.modules = [{ id: 'cloak', active: 9 }]; return near.hold(); });
-  assert.ok(near.sim.player.unseen);
-  assert.ok(near.m.pos.distanceTo(was) < 0.5);
-});
-
-test("a creeping mine closes on a ship that lingers and goes off on it", () => {
-  const near = resting(45);
+  assert.ok(far.m.pos.distanceTo(stood) < 0.5, 'none within its reach');
+  const near = resting(FORT_MINE.reach - 6);
   near.sim.invincible = false;
-  const before = near.sim.player.dmg.hull;
-  steps(near.sim, 4, near.hold);
-  assert.ok(!near.m.active && near.sim.player.dmg.hull < before);
-});
-
-test("a tender's mine never moves once it rests", () => {
-  const sim = arena({}, {}, 5);
-  const tender = sim.spawnEnemy('tender', new Vector3(0, 0, -900));
-  let m = null;
-  steps(sim, 20);
-  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === tender.id && !m) m = o; });
-  const was = m.pos.clone();
-  sim.player.flight.position.copy(m.pos).add(new Vector3(0, 30, 0));
-  steps(sim, 1, () => { sim.player.flight.velocity.set(0, 0, 0); return controls(sim, { throttle: -1 }); });
-  assert.ok(m.pos.distanceTo(was) < 0.1);
+  const events = steps(near.sim, 5, near.hold);
+  assert.equal(events.filter((e) => e.type === 'mineWake').length, 1, 'it says once that it has woken');
+  assert.ok(!near.m.active, 'and goes off on a ship that lingers');
 });
 
 test("the bigger mine is shot from further off its middle", () => {

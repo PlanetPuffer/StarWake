@@ -460,7 +460,7 @@ function route(ev) {
       audio.explosion(ev.radius / 15, heard(ev.pos));
       break;
     case 'mineDrop': if (ev.owner !== 'enemy') audio.mineDrop(from(ev)); break; // a minelayer's are seen, not heard
-    case 'mineArm': audio.mineArm(heard(ev.pos)); break;
+    case 'mineArm': case 'mineWake': audio.mineArm(heard(ev.pos)); break; // one after you is then warned of where a missile is, as MINE
     case 'emp': audio.emp(from(ev)); break;
     case 'geyser': audio.explosion(0.7, heard(ev.pos)); break;
     case 'rockfall': case 'rockLand': audio.explosion(0.35, heard(ev.pos)); break; // boulders loosed and landing

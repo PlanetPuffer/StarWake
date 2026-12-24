@@ -17,7 +17,9 @@ import { CITY_FROM, seedFor } from '../src/gen/scene.js'; // the first sector wi
 import { fillTerritory } from '../src/sim/territory.js';
 import * as palettes from '../src/gen/palettes.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
+import { ITEMS } from '../src/sim/arsenal.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
+import { ENEMY_MINE } from '../src/sim/world.js';
 import { planCity } from '../src/gen/city.js';
 
 const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
@@ -2253,6 +2255,34 @@ const DOOR_SHOTS = [['open', 'sim.killAllEnemies();'], ['shut', INTRUDER(80)]].f
 ]);
 
 /**
+ * The sky emptied and one armed mine lying `ahead` of you (behind, below 0), a little to the right of your line: an
+ * enemy's, or with `yours` one of yours with a dart held 80 past it. Then `seconds` flown at cruise, frame by frame.
+ */
+const MINE_AT = ({ ahead, seconds = 0.4, yours = false }) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor;
+  sim.killAllEnemies(); sim.phaseTimer = Infinity;
+  sim.ordnance.forEachActive((o) => sim.ordnance.kill(o));
+  sw.advance(1);
+  for (let k = 0; k < 90; k++) sw.advance(0); // the last picture's flashes go out
+  window.__you ??= { at: f.position.clone(), facing: f.quaternion.clone() };
+  f.position.copy(window.__you.at); f.quaternion.copy(window.__you.facing);
+  const fwd = new V(0, 0, -1).applyQuaternion(f.quaternion), right = new V(1, 0, 0).applyQuaternion(f.quaternion), up = new V(0, 1, 0).applyQuaternion(f.quaternion);
+  f.velocity.copy(fwd).multiplyScalar(60);
+  sw.aim.reset(f.quaternion);
+  const at = f.position.clone().addScaledVector(fwd, ${ahead}).addScaledVector(right, 14).addScaledVector(up, 6);
+  const dart = ${yours} ? sim.spawnEnemy('dart', at.clone().addScaledVector(fwd, 80)) : null, there = dart?.flight.position.clone();
+  if (dart) dart.stun = 100;
+  sim.ordnance.spawn({ kind: 'mine', ...${JSON.stringify({ ...(yours ? ITEMS.mines.base : ENEMY_MINE), arm: 0, life: 25, owner: yours ? 'player' : 'enemy' })}, pos: at, vel: new V() });
+  for (let i = 0; i < Math.round(${seconds} * 60); i++) {
+    if (dart) { dart.flight.position.copy(there); dart.flight.velocity.set(0, 0, 0); }
+    sw.advance(1 / 60);
+  }
+  const mines = [];
+  sim.ordnance.forEachActive((o) => mines.push(o.kind + (o.target ? ' awake ' : ' asleep ') + o.pos.distanceTo(f.position).toFixed(0) + ' off'));
+  return mines.join() || 'FAIL: no mine';
+})()`;
+
+/**
  * `seconds` on, the ringfort held in its last phase with its guns quiet and you held still `off` out on its `from`
  * side, looking at it. The same core sows: `timer` 0 sows now. With `by`, you are held that far beyond one of its
  * resting mines instead, looking at it (the same spot from shot to shot of one `by`, so what moves is the mine).
@@ -2291,7 +2321,7 @@ const FIELD = ({ seconds, off, from = [0.25, 0.3, 1], timer = null, by = null })
   }
   for (let k = 0; k < 90; k++) sw.advance(0); // the view's flashes and rings age a frame at a time: let the last second's go out
   let mines = 0, woken = 0;
-  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === boss.id) { mines++; if (o.woke) woken++; } });
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine' && o.source === boss.id) { mines++; if (o.target) woken++; } });
   return mines + ' mines, ' + woken + ' woken';
 })()`;
 
@@ -3053,12 +3083,29 @@ export const SCENARIOS = {
     describe: "a Bloom pilot's home sector: the Hive-ark as it arrives, its flank, the approach to its maw, close to its sacs and spitters, aboard and the launch, over a dark and a bright sky at High and Low",
     steps: (o) => [...launchRun('bloom', o.sector), ...invincible, ...ARK_HOME_SHOTS],
   },
+  mines: {
+    describe: "a minelayer's mine and one of yours as you fly: theirs asleep 130 ahead, waking, close, and coming from behind (the warning and the radar's blip), then yours after a dart, over a dark and a bright sky at High and Low",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible,
+      ...[['dark', seedFor('belt', 4248)], ['bright', seedFor('nebula', 4285)]].flatMap(([sky, seed]) => [
+        { call: JUMP(Math.max(5, sector), JSON.stringify({ boss: null, planet: false, twist: null, capital: null, battle: null, sectorSeed: seed }), 'true') }, { settle: 3 },
+        ...['high', 'low'].flatMap((quality) => [
+          { call: `starwake.gfx.setQuality('${quality}') ?? 'ok'` },
+          { call: MINE_AT({ ahead: 130 }) }, { shot: `${sky}-${quality}-1-asleep` },
+          { call: MINE_AT({ ahead: 95, seconds: 0.5 }) }, { shot: `${sky}-${quality}-2-awake` },
+          { call: MINE_AT({ ahead: 95, seconds: 0.95 }) }, { shot: `${sky}-${quality}-3-close` },
+          { call: MINE_AT({ ahead: -60, seconds: 1.5 }) }, { shot: `${sky}-${quality}-4-behind` },
+          { call: MINE_AT({ ahead: 60, seconds: 0.7, yours: true }) }, { shot: `${sky}-${quality}-5-yours` },
+        ]),
+      ]),
+    ],
+  },
   'ark-regrow': {
     describe: "Regrow in the Hive-ark's maw: its panel with none fallen, one fallen, sold and short of credits, then the creature leaving between the teeth and flying, over a dark and a bright sky",
     steps: (o) => [...launchRun('bloom', o.sector), ...invincible, ...ARK_REGROW_SHOTS],
   },
   minefield: {
-    describe: "the ringfort's mines over a red, a dark and a bright sky: the field at rest from your range, one at rest 100 off, and one woken and creeping in",
+    describe: "the ringfort's mines over a red, a dark and a bright sky: the field at rest from your range, one asleep 125 off, and one woken and coming in",
     steps: ({ side, sector }) => [
       ...launchRun(side, sector), ...invincible,
       ...[['red', seedFor('belt', 4242)], ['dark', seedFor('belt', 4248)], ['bright', seedFor('nebula', 4285)]].flatMap(([sky, seed]) => [
@@ -3066,8 +3113,8 @@ export const SCENARIOS = {
         { call: JUMP(Math.max(8, sector), JSON.stringify({ boss: 'ringfort', planet: false, twist: null, capital: null, battle: null, sectorSeed: seed }), `starwake.run.boss === 'ringfort'`) },
         { call: BOSS_IN }, { settle: 3 },
         { call: FIELD({ seconds: 3, off: 330, timer: 0 }) }, { call: FIELD({ seconds: 8, off: 330, timer: 0 }) }, { shot: `${sky}-field` },
-        { call: FIELD({ seconds: 0.2, off: 330, by: 100 }) }, { shot: `${sky}-at-100` },
-        { call: FIELD({ seconds: 0.2, off: 330, by: 46 }) }, { call: FIELD({ seconds: 0.5, off: 330, by: 46 }) }, { shot: `${sky}-woken` },
+        { call: FIELD({ seconds: 0.2, off: 330, by: 125 }) }, { shot: `${sky}-asleep` },
+        { call: FIELD({ seconds: 0.2, off: 330, by: 62 }) }, { call: FIELD({ seconds: 0.5, off: 330, by: 62 }) }, { shot: `${sky}-woken` },
       ]),
     ],
   },

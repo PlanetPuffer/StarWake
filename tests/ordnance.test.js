@@ -103,18 +103,19 @@ test('time to impact: the distance over the closing speed, Infinity when not clo
   assert.equal(timeToImpact(at, new Vector3(0, 0, -100), at, still), 0, 'already there');
 });
 
-test('homingOn lists the live missiles homing on a ship, and no others', () => {
+test('homingOn lists the live missiles homing on a ship and the mines hunting it, and no others', () => {
   const pool = createOrdnance(12);
   const a = ship(1, new Vector3(0, 0, -300)), b = ship(2, new Vector3(0, 0, 300));
   const on = [pool.spawn(missile({ target: a, targetId: 1, owner: 'enemy' })), pool.spawn(missile({ target: a, targetId: 1, owner: 'enemy' }))];
   pool.spawn(missile({ target: b, targetId: 2, owner: 'enemy' })); // on someone else
   pool.spawn(missile({ target: null, owner: 'enemy' })); // flying straight
   pool.spawn(missile({ target: a, targetId: 9, owner: 'enemy' })); // its ship was recycled under a new id
-  pool.spawn({ kind: 'mine', pos: new Vector3(), vel: new Vector3(), life: 5, target: a, targetId: 1, owner: 'enemy' });
+  on.push(pool.spawn({ kind: 'mine', pos: new Vector3(), vel: new Vector3(), life: 5, target: a, targetId: 1, owner: 'enemy' }));
+  pool.spawn({ kind: 'mine', pos: new Vector3(), vel: new Vector3(), life: 5, owner: 'enemy' }); // asleep
   const dead = pool.spawn(missile({ target: a, targetId: 1, owner: 'enemy' }));
   pool.kill(dead);
   const out = [{}];
   assert.equal(pool.homingOn(a, out), out, 'it fills the array it is given');
-  assert.deepEqual(out, on, 'cleared first, then the two homing on it');
+  assert.deepEqual(out, on, 'cleared first, then the three after it');
   assert.equal(pool.homingOn(b, []).length, 1);
 });

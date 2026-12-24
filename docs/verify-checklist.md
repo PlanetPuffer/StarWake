@@ -1186,7 +1186,7 @@ Stills: `npm run shot -- ovarchburst --gpu --sheet`. Not flown by hand, not hear
 
 - [ ] The minefield in a real fight: do the pale, red-lamped mines read from station distance in every sector, and are the
   faster blink and the arming sound enough to tell that one has woken behind you?
-- [ ] Whether the creeping mines ever reach a pilot who circles at gun range (they cannot from beyond about 225).
+- [ ] Whether its waking mines ever reach a pilot who circles at gun range.
 - [ ] The ringfort at a first meeting with its harder flak.
 - [ ] A deep sector (14 up): the bosses' harder hits, the Ironmaw's among them.
 
@@ -1328,6 +1328,17 @@ its states.
 
 - [ ] Dock, Loadout, pick your ship's name at the top: does it read as pickable, and is picking a ship (and the Shop's
       Choose in Loadout) where you would look for it? On a narrow window the list is under the ship, as a slot's is.
+
+## Mines that hunt
+
+`npm run shot -- mines --sheet` and `-- minefield --sheet` show them staged. Seen as stills, not flown or heard.
+
+- [ ] A minelayer crosses ahead of you: do you see and hear a mine wake in time to boost, shoot it or turn inside it?
+- [ ] One that wakes behind you: do the arrow, `MINE` with its time and the red blip tell you what it is and where?
+- [ ] The courier's chase: is a mine every 8 seconds that comes for you more fun than one every 2.5 that lay still?
+- [ ] Fly the mine dropper with someone on your tail: is it worth a slot beside the seeker now?
+- [ ] Every enemy's mine is pale with red lamps now, not only the ringfort's: do they read against rocks and dark sky?
+- [ ] The double pip as one wakes, when several do at once in the ringfort's last phase: too much?
 
 ## Regrow, in the Hive-ark's maw
 
