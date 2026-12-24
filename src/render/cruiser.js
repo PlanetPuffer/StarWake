@@ -4,7 +4,7 @@
 // frames; and when it breaks up its three pieces are the same triangles, each keeping its own stretch of the hull up to a
 // ragged edge, with the decks inside laid bare. All their fire and smoke is one draw (wreckfire.js).
 import * as THREE from 'three';
-import { CRUISER_PLANS, UNIT } from '../gen/cruiserplan.js';
+import { CRUISER_PLANS, DYING, UNIT } from '../gen/cruiserplan.js';
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { DRAW_CRUISER } from '../gen/shipkit/cruisers.js';
 import { createMoves, restState } from '../gen/shipkit/motion.js';
@@ -18,8 +18,7 @@ const FAR = 1500;              // further off than this it is drawn without its 
 const MOST = 2;                // a side has one at most
 const RAGGED = 24;             // a torn edge wanders this far (units), and what is inside stands out past it
 const BEYOND = 1e4;            // no break at this end of a piece
-/** How it dies: small blasts run along it for this long, then it comes apart. */
-export const DYING = 3;
+// How it dies: small blasts run along it for DYING, then it comes apart.
 const SMALL = [[0.25, -0.55, 4], [1.2, 0.5, 4.5], [2.15, -0.1, 5.5]]; // each: when, where along it (of half its length), how big (effects.explosion)
 const LARGE = 9;               // the blast at each break
 const CRAWL = 0.5;             // its flames at its crawl (flames.js)

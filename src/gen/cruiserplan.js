@@ -9,6 +9,10 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 export const UNIT = 10;
 /** A small gun's hull, and its ring's radius: its capital's own turret (gen/shipplan.js pdturret). */
 const TWIN = { hull: 45, size: 6.6 };
+/** The sim's role for each kind of part (sim/ai.js ROLE_STATS): its small guns are its capital's own turrets. */
+export const PART_ROLES = Object.freeze({ lamp: 'lampgun', twin: 'pdturret', breech: 'breech', ram: 'recoilram' });
+/** How long one takes to die before it comes apart (seconds). */
+export const DYING = 3;
 
 const box = (part, center, half, turn = null) => ({ type: 'box', part, center, half, turn });
 const cylinder = (part, center, radius, half, turn = null) => ({ type: 'cylinder', part, center, radius, half, turn });
@@ -43,10 +47,11 @@ const freeze = (o) => {
  * lamp each: `pos` on the hull, `up` out of it, the way it looks at `rest`, `size` its ring's radius); its `parts`
  * (`hull` before the sector's scale, `vital`: break them all and the ship breaks up, `wound` how far round it the
  * plate burns when it goes, `mount` the mount it is); `breaks`, where it comes apart along its length; and
- * `drift`, how each piece so made goes, bow first (`way` units a second, `spin` radians a second about its own middle, `at`).
+ * `drift`, how each piece so made goes, bow first (`way` units a second, `spin` radians a second about its own middle, `at`);
+ * `fireEvery`, seconds between a small gun's shots, as its capital's (gen/capitalplan.js).
  */
 export const VIGIL = freeze({
-  design: 'vigil', side: 'compact', name: 'Vigil', length: 332,
+  design: 'vigil', side: 'compact', name: 'Vigil', length: 332, fireEvery: { pdturret: 1.8 },
   solids: [
     box('hull', [0, -2, -152], [4, 7, 28]),
     box('hull', [0, -1.5, -107], [10, 13, 17]),
@@ -68,7 +73,7 @@ const BREECH = { pos: [0, 14, 17], size: 13 };
 const RAM = { pos: [14.2, 23, 34], size: 6 };
 
 export const BOMBARD = freeze({
-  design: 'bombard', side: 'hegemony', name: 'Bombard', length: 338,
+  design: 'bombard', side: 'hegemony', name: 'Bombard', length: 338, fireEvery: { pdturret: 2.3 },
   solids: [
     cylinder('barrel', [0, 3.5, -115], 11.5, 68),
     box('keel', [0, -17, -58], [20, 9, 34]),

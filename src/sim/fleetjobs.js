@@ -8,6 +8,7 @@
 import { Vector3 } from 'three';
 import { QUARRY_EVERY, onDuty } from './ai.js';
 import { BATTERY, BAY, COOLANT, EMITTER, ENGINE, NAVY } from './capitalraid.js';
+import { vitalPart } from './cruiser.js';
 import { arriving } from './hyperspace.js';
 import { FACING_AWAY, facing } from './targeting.js';
 
@@ -41,7 +42,7 @@ export const FLEET_LAST = Object.freeze(['bombing', 'breakers', 'raiders', 'inte
 export const GROUP_EVERY = 14;
 /** …with room for all of it among this many of its fleet's ships out, this many from the turning point (the budget: see tests/fleetperf.test.js). */
 export const FLEET_OUT = 14;
-export const FLEET_OUT_MOST = 18;
+export const FLEET_OUT_MOST = 17;
 
 /** A ship going for something turns on whoever hits it from within this… */
 export const TURN_REACH = 350;
@@ -258,10 +259,18 @@ export function turnOn(e, t, hit, now) {
 
 const near = (e, s) => e.flight.position.distanceToSquared(s.flight.position) <= TURN_REACH * TURN_REACH;
 
-/** The part heavy ship `e` holds: the one it has while it stands open, else its kind's next (see partFor), or null with none; a raider the bay you are docked in before any other, while it can hurt it. */
+/** The kinds that go for the enemy's cruiser, while it stands, before its capital. */
+const CRUISER_FIRST = Object.freeze(new Set(['break', 'raid']));
+
+/**
+ * The part heavy ship `e` holds: the one it has while it stands open, else its kind's next (see partFor), or null with
+ * none; a breaker or a raider those that keep the enemy's cruiser alive before any other, the nearest first; then a raider
+ * the bay you are docked in, while it can hurt it.
+ */
 function part(e, t, you, open) {
   const cap = t.foe;
   if (!cap.alive || cap.hullBar.hp <= 0) return (t.mark = null);
+  if (CRUISER_FIRST.has(t.kind) && cap.cruiser?.alive) return t.mark?.alive && t.mark.mount.host === cap.cruiser ? t.mark : (t.mark = vitalPart(cap.cruiser, e.flight.position));
   const berth = t.kind === 'raid' && you?.landing?.cap === cap ? cap.parts.find((p) => p.role === BAY && p.alive && cap.plan.bays[p.mount.bay] === you.landing.bay) : null;
   if (berth && open(berth)) return (t.mark = berth);
   if (t.mark?.alive && open(t.mark)) return t.mark;
