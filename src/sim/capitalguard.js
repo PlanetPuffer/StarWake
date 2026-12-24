@@ -120,7 +120,7 @@ export function createGuards(cap, has, foe, { sim, emit, newId, cover }) {
     for (const { g, post: [x, y, z] } of platforms) stand(g, x * k, y * (0.4 + 0.6 * k), z, 0);
   }
 
-  /** The enemy's shells on their way that meet a plate this step stop there. */
+  /** The shells of the enemy's capital on their way that meet a plate or a platform this step stop there. (Its cruiser's one shot comes from over them.) */
   function stopShells() {
     const v = foe?.volley;
     if (!v || v.last) return;

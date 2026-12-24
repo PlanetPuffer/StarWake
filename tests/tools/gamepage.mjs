@@ -340,6 +340,9 @@ export const SCENES = {
     for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
     sw.advance(60);
     ${FACE('sw.sim.capitals[0].flight.position.clone().lerp(sw.sim.capitals[1].flight.position, 0.25).add({ x: 0, y: 140, z: 0 })', 'sw.sim.capitals[1].flight.position')}`,
+  cruisers: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(20); // a battle's two cruisers whole and in their places, both and both capitals in view, from the middle and above
+    { const [a, b] = sw.sim.capitals.map((c) => c.flight.position), mid = a.clone().lerp(b, 0.5), off = b.clone().sub(a).normalize().cross({ x: 0, y: 1, z: 0 }).multiplyScalar(1150);
+      ${FACE('mid.clone().add(off).add({ x: 0, y: 330, z: 0 })', 'mid.clone().add({ x: 0, y: 160, z: 0 })')} }`,
   spectacle: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // a full battle's last twelve big wrecks burning between the capitals, and both broadsides' lanes about to fire, from among them
     { const s = sw.sim, [a, b] = s.capitals, V = a.flight.position.constructor;
       for (let i = 0; i < 12; i++) {

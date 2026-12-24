@@ -278,6 +278,14 @@ with their dossier. **Reset progress** asks before it clears
 everything but your encounters, your log and your ships' mastery and perks. Progress
 and each ship's loadout are saved in the browser.
 
+Each navy brings a cruiser to a fleet battle, a ship a third of its capital's length that holds a place over its capital's
+shoulder. The Compact's **Vigil** burns down the missiles fired near it with six lamp guns: break all six and it breaks up.
+It leaves your own missiles alone, and yours burns what is chasing you, if you can reach it. The Hegemony's **Bombard** is
+one great gun: every 20 seconds its breech opens and glows for six, a lane lights from its muzzle to your capital, and a
+shot takes a bite of its hull bar. Hurt the breech while it glows and the shot is spoiled; break the breech and its two
+rams and the ship breaks up. Stay out of the lane, as of a broadside's. The small guns on both shoot at you and need not be
+broken. The enemy's gunboats go for your cruiser before your capital. A new one comes with your next battle.
+
 In a fleet battle you can also pay for repairs to your capital. Land on it once something of it is broken, and the bay
 panel puts forward the repair worth most: `0` buys it, `-` shows the next. What shields a section (its emitters, its
 batteries or its coolant), fire control, a pair of bays or an engine takes its crews 25 to 40 seconds, goes on after you

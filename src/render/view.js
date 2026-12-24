@@ -24,7 +24,7 @@ import { createGate } from './gate.js';
 import { createSnareView } from './snare.js';
 import { createDeadShipView } from './deadship.js';
 import { createCruisers } from './cruiser.js';
-import { createCruiserShow } from './cruisershow.js';
+import { createCruiserFight } from './cruiserfight.js';
 import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
 import { createDecoy } from './decoy.js';
@@ -147,7 +147,7 @@ export function* buildView(sim, gfx) {
   if (snare) yield* snare.build();
   const deadShip = sim.deadShip ? createDeadShipView(sim.deadShip, root, sim.plan.star) : null;
   if (deadShip) yield* deadShip.build(gfx);
-  const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserShow = createCruiserShow(cruisers);
+  const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserFight = createCruiserFight(sim, root, effects, cruisers);
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
   const lostPods = createLostPods(root);
@@ -168,6 +168,7 @@ export function* buildView(sim, gfx) {
   function handle(ev) {
     capitals.handle(ev);
     capitalFight.handle(ev);
+    cruiserFight.handle(ev);
     scramble.handle(ev);
     finisher.handle(ev);
     switch (ev.type) {
@@ -223,7 +224,7 @@ export function* buildView(sim, gfx) {
     scramble.sync(dt, camera);
     finisher.sync(dt, camera.position);
     guards.sync(sim.capitals, alpha);
-    cruiserShow.update(dt);
+    cruiserFight.sync(dt, alpha, camera.position);
     cruisers.update(dt, time, gfx.quality, camera.position);
     hazards?.update(dt, time, camera, gfx.quality);
     burners?.update(time);
@@ -278,6 +279,7 @@ export function* buildView(sim, gfx) {
     /** Everything in its place for the first frame, before it is seen: a generator, in steps as buildView. */
     *settle() {
       yield* capitals.build(gfx.quality);
+      yield* cruiserFight.build();
       yield* actors.read(gfx.quality);
       early = place(0, 1, sim.player.flight.quaternion, 0, AT_REST, true);
     },
@@ -286,12 +288,11 @@ export function* buildView(sim, gfx) {
       const look = world.nextLook?.();
       if (look) landmark?.paint(look);
     },
-    /** The next of the cruisers, stood ahead of you to look at (a debug key); returns what it is. */
-    nextCruiser: () => cruiserShow.next(sim.player.flight),
     beforeStep() {
       actors.beforeStep();
       capitals.beforeStep();
       guards.beforeStep();
+      cruiserFight.beforeStep();
     },
     /**
      * Out of this sector by a jump, for good (the next sector builds a new view): the sim stands still and is read no
@@ -337,6 +338,7 @@ export function* buildView(sim, gfx) {
       lostPods.dispose();
       capitals.dispose();
       capitalFight.dispose();
+      cruiserFight.dispose();
       cruisers.dispose();
       guards.dispose();
       world.dispose();

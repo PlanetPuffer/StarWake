@@ -2183,6 +2183,13 @@ it), and add new deferred findings here in the PR that defers them.
 - Shells of your capital's own pass through its shield plates while they stand, about one in three (`capitalguard.js`): a plate
   could draw in as its ship fires.
 
+## The cruisers in the fleet battle (`cruisers-two`)
+
+- **An average pilot does better for the Compact than for the Hegemony** with the cruisers in (64% against 51%; before them, 58% and 69%).
+  The limit is on both together, and is held.
+- **Three bought orders** still take an average pilot to 78%, from 84 to 89%. Two in a battle would be about 73% (the design's "Build 2").
+- The Vigil has 17,900 triangles, against the design's "about 15,000": its six lamps are a third of it.
+
 ## The common enemy fighters (`enemy-looks-one`)
 
 - A kit ship's parts give new small arrays for their poses every frame (`shipkit/motion.js` `set`): 18 raiders make about
