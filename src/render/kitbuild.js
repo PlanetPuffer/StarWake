@@ -14,7 +14,7 @@ import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
 import { mateShip } from '../sim/squadron.js';
 import { kitLoadout } from '../sim/kits.js';
 import { statsFor } from '../sim/arsenal.js';
-import { flamesOf } from './kitflames.js';
+import { flameReach, flamesOf } from './kitflames.js';
 import { partGeometries } from './partgeometry.js';
 
 /** Whether `plan`'s ship is drawn from the kit. */
@@ -92,14 +92,16 @@ function* build(spec, fine) {
   yield;
   const geometry = yield* k.finishSteps();
   // Round all of it wherever its parts stand (its sphere, at the scale it is drawn: kitScale), so a ship out of view is not drawn.
-  geometry.boundingSphere = new Sphere(new Vector3(), (ROLE_RADIUS[spec.id][0] + ROLE_RADIUS[spec.id][1]) / 2);
+  const [least, most] = ROLE_RADIUS[spec.id], middle = (least + most) / 2;
+  geometry.boundingSphere = new Sphere(new Vector3(), middle);
+  const flames = flamesOf(k.engines, { fine, reach: flameReach(k.engines, k.parts, { flame: made.flame, radius: most, scale: least / middle }) });
   const { hardpoints } = made;
   const [{ at: [x, y, z], u }] = made.guns;
   const anchors = { primary: [x, y, z + u] }; // along the gun, behind its mouth
   made.secondary.slice(0, spec.secondaries.length).forEach((seat, i) => { anchors[`secondary-${i + 1}`] = seat.at; });
   if (spec.shield) anchors.shield = hardpoints.shield.tip;
   spec.modules.forEach((_, i) => { anchors[`module-${i + 1}`] = hardpoints.module[i].at; });
-  return { users: 0, geometry, flames: flamesOf(k.engines, { fine }), parts: k.parts, ranges, anchors, muzzles: mouthsOf(made), flame: made.flame, band: made.band, night: made.night };
+  return { users: 0, geometry, flames, parts: k.parts, ranges, anchors, muzzles: mouthsOf(made), flame: made.flame, band: made.band, night: made.night };
 }
 
 const KEPT = 24; // ships kept, near and far counted each; more while more than that are drawn

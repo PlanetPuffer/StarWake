@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { stubCanvas } from './kithull.js';
 import { createRng } from '../src/core/rng.js';
-import { planShip } from '../src/gen/shipplan.js';
+import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
+import { createMoves, restState } from '../src/gen/shipkit/motion.js';
 import { playerLook } from '../src/gen/playerlook.js';
 import { PRIMARIES, SECONDARIES, arm } from '../src/gen/shipkit/arsenal.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
@@ -16,6 +17,8 @@ import { createFlightState, FLIGHT_DEFAULTS } from '../src/sim/flight.js';
 import { SHIPS, SHIP_IDS, shipStats, startingProgress } from '../src/sim/progress.js';
 import { buildShipMesh } from '../src/render/ships.js';
 import { buildSlices, get, kitScale, peek, specOf, use, want } from '../src/render/kitbuild.js';
+import { flameLength, flameStretch } from '../src/render/flames.js';
+import { WIDEST_HALO } from '../src/render/kitflames.js';
 import { flightWant } from '../src/render/playership.js';
 import { blueprintGroup } from '../src/render/preview.js';
 import { cutMesh } from '../src/render/wreckage.js';
@@ -268,5 +271,49 @@ test('nine kit ships are at most 20 draws, and the primary’s label stands on t
     let near = Infinity;
     for (const [from, to] of built.ranges.primary) for (let i = from * 3; i < to * 3; i++) near = Math.min(near, v.fromBufferAttribute(at, i).distanceTo(a));
     assert.ok(near < 0.5, `${design} ${primary}: ${near.toFixed(2)} from its label`);
+  }
+});
+
+/** Where the flames' shader (render/kitflames.js) puts every corner of `flames`, in the ship's units, its parts stood by `u` and its fire `long`: each flame's, and round each glow the ball its square is in however it is seen, on a ship drawn at `scale`. */
+function flamePoints(flames, u, long, scale) {
+  const { position, centre, size, part } = flames.attributes, out = [], q = new THREE.Quaternion();
+  const carry = (p, k) => {
+    for (; k >= 0; k = u.uAt.value[k].w) {
+      const at = u.uAt.value[k], slide = u.uSlide.value[k];
+      p.sub(at);
+      const wide = 1 + slide.w * Math.max(0, p.z);
+      p.x *= wide;
+      p.y *= wide;
+      p.add(slide).applyQuaternion(q.copy(u.uTurn.value[k])).add(at);
+    }
+    return p;
+  };
+  for (let i = 0; i < position.count; i++) {
+    const [w, h, kind] = size.array.slice(3 * i), at = new THREE.Vector3().fromBufferAttribute(centre, i), v = new THREE.Vector3().fromBufferAttribute(position, i);
+    if (kind > 1.5) {
+      const most = Math.max(w, h);
+      out.push(carry(at, part.getX(i)).length() + Math.hypot(v.x * (w * 0.55 + 0.45 * most) * 1.85 * WIDEST_HALO, v.y * (h * 0.55 + 0.45 * most) * 1.85 * WIDEST_HALO, most * 0.8) / scale);
+      continue;
+    }
+    const r = (kind ? 0.6 : 0.9) * (1 + 0.16 * Math.sin(Math.PI * Math.min(1, v.z * 2.6))) * Math.max(0, 1 - v.z) ** 0.75;
+    out.push(carry(at.add(new THREE.Vector3(v.x * w * r, v.y * h * r, v.z * long * (kind ? 0.55 : 1))), part.getX(i)).length());
+  }
+  return out;
+}
+
+test('a ship’s flames and glow stay inside their sphere, the longest and the widest, however it flies, and it is no looser than it must be', () => {
+  const rng = createRng(8), longest = flameLength(100, 50, { minSpeed: 10, maxSpeed: 50, boostSpeed: 100, accel: 50 });
+  for (const design of KIT_DESIGNS) for (const fine of [true, false]) {
+    const built = get(spec(design, 'pulse', []), fine), [least, most] = ROLE_RADIUS[design], reach = built.flames.boundingSphere.radius;
+    const moves = createMoves(built.parts), end = (from) => (rng.chance(0.5) ? from : 1);
+    assert.deepEqual(built.flames.boundingSphere.center.toArray(), [0, 0, 0]);
+    let furthest = 0;
+    for (let i = 0; i < 120; i++) {
+      const way = i % 3 ? () => end(-1) : () => rng.range(-1, 1), dial = i % 3 ? () => end(0) : () => rng.range(0, 1);
+      moves.set({ ...restState(), pitch: way(), yaw: way(), roll: way(), speed: dial(), boost: dial(), brake: dial(), act: dial() });
+      for (const radius of [least, most]) furthest = Math.max(furthest, ...flamePoints(built.flames, moves.uniforms, built.flame * longest * flameStretch(radius), radius / ((least + most) / 2)));
+    }
+    assert.ok(furthest <= reach + 1e-6, `${design}: ${furthest} past ${reach}`);
+    assert.ok(reach < furthest * 1.25, `${design}: ${reach} for ${furthest}`);
   }
 });

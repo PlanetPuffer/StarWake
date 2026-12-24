@@ -3,14 +3,58 @@
 import * as THREE from 'three';
 import { FLAME, flameStretch } from './flames.js';
 import { MOVES } from './kitmoves.js';
+import { restState } from '../gen/shipkit/motion.js';
 
-/** `engines` ([x, y, z, half width, half height]) as one flame geometry: for each a soft cone, a hot one inside it, and a glow at its mouth. */
-export function flamesOf(engines, { fine = true } = {}) {
+export const WIDEST_HALO = 2.5;       // the most a far-off ship's glow is widened (uHalo)
+export const LONGEST = FLAME.boost * (1 + FLAME.effort); // the longest flameLength gives: the boost, still gaining
+const GLOW_WIDE = 1.5, GLOW_BOOSTED = 0.35, GLOW_NEARER = 0.8; // a glow's half width over its mouth's, how much more at a boost, and how far it is drawn toward you, in mouths
+const ALONG = [0, 0.12, 0.3, 0.6, 1]; // where along a flame its rings of corners are
+/** A flame's half width over its mouth's, `t` along it (0 to 1): as the shader's `r`, of its outer cone. */
+const widthAt = (t) => 0.9 * (1 + 0.16 * Math.sin(Math.PI * Math.min(1, t * 2.6))) * (1 - t) ** 0.75;
+
+/** Every way a ship's state can stand at its ends: all sticks and all dials either way over. */
+const ENDS = Array.from({ length: 128 }, (_, i) => {
+  const at = (bit, least) => (i & (1 << bit) ? 1 : least);
+  return { ...restState(), pitch: at(0, -1), yaw: at(1, -1), roll: at(2, -1), speed: at(3, 0), boost: at(4, 0), brake: at(5, 0), act: at(6, 0) };
+});
+
+/**
+ * How far from its ship's middle, in the ship's units, anything of its flames can be drawn: the longest flame and the
+ * widest glow of any of its `engines`, however its `parts` stand (motion.js). `flame` is its engines' drawn size, `radius`
+ * the largest it is built, `scale` the least a unit of it is in the world (a glow is widened in the world's).
+ */
+export function flameReach(engines, parts, { flame, radius, scale }) {
+  const long = flame * LONGEST * flameStretch(radius);
+  const most = parts.map((p) => {
+    const poses = ENDS.map((s) => p.pose(s));
+    return { slide: Math.max(...poses.map(({ slide }) => Math.hypot(...(slide ?? [0])))), flare: Math.max(...poses.map(({ flare = 0 }) => flare)) };
+  });
+  /** As far from the middle as a point can come that is up to `wide` off the line through `from`, and `along` it, on part `on`. */
+  const carried = (on, from, wide, along) => {
+    let far = null; // how far it can be from `from`, once a part has turned it
+    for (; on >= 0; on = parts[on].on) {
+      const { at } = parts[on], side = Math.hypot(from[0] - at[0], from[1] - at[1]) + (far ?? wide), back = Math.abs(from[2] - at[2]) + (far ?? along);
+      far = (far === null ? Math.hypot(side * (1 + most[on].flare * back), back) : Math.hypot(...from.map((v, i) => v - at[i])) + far + side * most[on].flare * back) + most[on].slide;
+      from = at;
+    }
+    return far === null ? Math.hypot(Math.hypot(from[0], from[1]) + wide, Math.abs(from[2]) + along) : Math.hypot(...from) + far;
+  };
+  return Math.max(0, ...engines.map(([x, y, z, w, h, on]) => {
+    const mouth = Math.max(w, h), glow = Math.hypot(Math.SQRT2 * (GLOW_WIDE + GLOW_BOOSTED) * WIDEST_HALO, GLOW_NEARER) * mouth;
+    return Math.max(carried(on, [x, y, z], 0, 0) + glow / scale, ...ALONG.map((t) => carried(on, [x, y, z], mouth * widthAt(t), t * long)));
+  }));
+}
+
+/**
+ * `engines` ([x, y, z, half width, half height, moving part]) as one flame geometry: for each a soft cone, a hot one inside it, and a glow at its
+ * mouth. `reach` is how far from the ship's middle they are ever drawn (flameReach): with none, they are drawn even out of sight.
+ */
+export function flamesOf(engines, { fine = true, reach = null } = {}) {
   const seg = fine ? 14 : 8, at = [], centre = [], size = [], part = [], index = [];
   for (const [x, y, z, w, h, on] of engines) {
     const vertex = (px, py, pz, kind) => { at.push(px, py, pz); centre.push(x, y, z); size.push(w, h, kind); part.push(on); return at.length / 3 - 1; };
     for (const kind of fine ? [0, 1] : [0]) {
-      const zs = [0, 0.12, 0.3, 0.6, 1], rows = zs.map((t) => Array.from({ length: seg + 1 }, (_, i) => vertex(Math.sin((2 * Math.PI * i) / seg), Math.cos((2 * Math.PI * i) / seg), t, kind)));
+      const rows = ALONG.map((t) => Array.from({ length: seg + 1 }, (_, i) => vertex(Math.sin((2 * Math.PI * i) / seg), Math.cos((2 * Math.PI * i) / seg), t, kind)));
       for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < seg; j++) index.push(rows[i][j], rows[i][j + 1], rows[i + 1][j], rows[i + 1][j], rows[i][j + 1], rows[i + 1][j + 1]);
     }
     const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => vertex(a, b, 0, 2));
@@ -22,6 +66,7 @@ export function flamesOf(engines, { fine = true } = {}) {
   g.setAttribute('size', new THREE.Float32BufferAttribute(size, 3));
   g.setAttribute('part', new THREE.Float32BufferAttribute(part, 1));
   g.setIndex(index);
+  if (reach !== null) g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), reach); // the shader puts them far from where the geometry has them
   return g;
 }
 
@@ -39,8 +84,8 @@ export function flameMesh(geometry, color, radius, base, moves) {
         if (size.z > 1.5) { // the glow: a square that faces you, a little wider than the mouth
           vec3 mid = centre, none = vec3(0.0); if (part > -0.5) if (!carry(mid, none)) { gl_Position = vec4(0.0); return; } // gone with its engine
           vec4 c = modelViewMatrix * vec4(mid, 1.0); vFace = 1.0;
-          c.xy += position.xy * (size.xy * 0.55 + 0.45 * max(size.x, size.y)) * (1.5 + 0.35 * uBoost) * uHalo;
-          c.z += max(size.x, size.y) * 0.8;
+          c.xy += position.xy * (size.xy * 0.55 + 0.45 * max(size.x, size.y)) * (${GLOW_WIDE.toFixed(2)} + ${GLOW_BOOSTED.toFixed(2)} * uBoost) * uHalo;
+          c.z += max(size.x, size.y) * ${GLOW_NEARER.toFixed(2)};
           gl_Position = projectionMatrix * c; return;
         }
         float t = position.z, hot = size.z, r = mix(0.9, 0.6, hot) * (1.0 + 0.16 * sin(3.14159 * min(1.0, t * 2.6))) * pow(max(0.0, 1.0 - t), 0.75);
@@ -66,7 +111,7 @@ export function flameMesh(geometry, color, radius, base, moves) {
       }`,
   });
   const mesh = new THREE.Mesh(geometry, material);
-  mesh.frustumCulled = false;
+  mesh.frustumCulled = geometry.boundingSphere !== null;
   mesh.name = 'flame';
   mesh.userData.set = (length, steady = length) => {
     const held = Math.min(length, steady), up = share(held, FLAME.least, FLAME.top), boost = share(held, FLAME.top, FLAME.boost);
