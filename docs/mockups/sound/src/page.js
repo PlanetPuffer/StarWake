@@ -7,6 +7,7 @@ const $ = (s, at = document) => at.querySelector(s);
 const el = (tag, cls, to, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; to?.append(e); return e; };
 const AHEAD = 0.15, TICK = 25; // seconds queued ahead of the clock, milliseconds between looks
 const SETTLE = 0.3; // seconds a compressor just made takes to come up to its level: nothing plays before
+const ENDING = 8; // seconds a piece goes on once it is won or lost
 const START_VOLUME = 0.2;
 
 let ctx = null, out = null, playing = null;
@@ -33,6 +34,7 @@ function stop() {
 }
 function play(item, which, options, button, label) {
   const again = playing?.button === button;
+  button.focus(); // Safari leaves a clicked button without it, and the arrow keys start from there
   stop();
   if (again) return;
   const c = context(), gain = c.createGain();
@@ -44,7 +46,7 @@ function play(item, which, options, button, label) {
     piece.run?.(until, c.currentTime);
     if (c.currentTime > start + piece.length) stop();
   };
-  playing = { item, which, options, piece, host, gain, button, timer: setInterval(step, TICK) };
+  playing = { item, which, options, piece, host, gain, button, start, timer: setInterval(step, TICK) };
   step();
   button.setAttribute('aria-pressed', 'true');
   stopButton.disabled = false;
@@ -66,6 +68,7 @@ function strip(to, name, choices, value, pick) {
   });
   return box;
 }
+const SIDES = [['compact', 'Compact'], ['hegemony', 'Hegemony'], ['bloom', 'Bloom'], ['rogue', 'Rogues']];
 const LETTERS = ['A', 'B', 'C'];
 const TAKE_NAMES = { bolt: 'bolt', crack: 'crack', thrum: 'thrum', iron: 'iron', choir: 'voices', engine: 'machine', march: 'march', tide: 'tide', drop: 'drop', fit: 'tools', chord: 'notes' };
 const lettered = (takes) => takes.map((t, i) => [t, `${LETTERS[i]} · ${TAKE_NAMES[t]}`]);
@@ -95,12 +98,14 @@ function row(item, box, shared) {
     options[key] = v;
     if (playing?.item === item && playing.which !== 'now') { Object.assign(playing.options, options); if (playing.piece.change) playing.piece.change(ctx.currentTime); }
   };
-  if (item.stages) strip(more, 'Stage', item.stages.map((s, i) => [i, s]), 0, change('stage'));
-  if (item.takes) { options.take = item.takes[0]; strip(more, 'Take', lettered(item.takes), item.takes[0], change('take')); }
-  if (item.sides) { options.side = 'hegemony'; strip(more, 'Whose tune', [['compact', 'Compact'], ['hegemony', 'Hegemony'], ['bloom', 'Bloom'], ['rogue', 'Rogues']], 'hegemony', change('side')); }
-  if (item.moods) strip(more, 'Who is winning', [['winning', 'Winning'], ['even', 'Even'], ['losing', 'Losing']], 'even', change('mood'));
+  if (item.stages) strip(more, `${item.name}: stage`, item.stages.map((s, i) => [i, s]), 0, change('stage'));
+  if (item.takes) { options.take = item.takes[0]; strip(more, `${item.name}: take`, lettered(item.takes), item.takes[0], change('take')); }
+  if (item.sides) { options.side = 'hegemony'; strip(more, `${item.name}: whose tune`, SIDES, 'hegemony', change('side')); }
+  if (item.moods) strip(more, `${item.name}: who is winning`, [['winning', 'Winning'], ['even', 'Even'], ['losing', 'Losing']], 'even', change('mood'));
   if (item.music) {
     const last = el('div', 'seg', more);
+    last.setAttribute('role', 'group');
+    last.setAttribute('aria-label', `${item.name}: your hull, and how it ends`);
     const hurt = el('button', '', last, 'Hull nearly gone');
     hurt.type = 'button';
     hurt.setAttribute('aria-pressed', 'false');
@@ -109,7 +114,7 @@ function row(item, box, shared) {
       const b = el('button', 'end', last, text);
       b.type = 'button';
       b.disabled = true;
-      b.addEventListener('click', () => { if (playing?.item === item) playing.piece.end?.(ctx.currentTime + 0.05, won); });
+      b.addEventListener('click', () => { if (playing?.item !== item) return; playing.piece.end?.(ctx.currentTime + 0.05, won); playing.piece.length = ctx.currentTime - playing.start + ENDING; });
     }
   }
   if (!more.children.length) more.remove();
@@ -139,7 +144,12 @@ for (const g of GROUPS) {
     strip(bar, 'How near', [['near', 'Near'], ['far', 'Far']], 'near', set('near'));
     strip(bar, 'Which side', [['left', 'Left'], ['middle', 'Middle'], ['right', 'Right']], 'middle', set('side2'));
   }
-  if (g.id === 'dock') { shared.take = 'fit'; strip(bar, 'Take', lettered(['fit', 'chord']), 'fit', set('take')); }
+  if (g.id === 'dock') {
+    shared.take = 'fit';
+    strip(bar, 'Take', lettered(['fit', 'chord']), 'fit', set('take'));
+    strip(bar, 'Your side (a rank)', SIDES, 'compact', set('side'));
+  }
+  if (g.id === 'warnings') strip(bar, 'Whose boss', SIDES, 'hegemony', set('side'));
   if (!bar.children.length) bar.remove();
   const box = el('div', 'rows', s);
   for (const item of ITEMS.filter((i) => i.group === g.id)) row(item, box, shared);
@@ -167,7 +177,7 @@ document.addEventListener('keydown', (e) => {
 const CHUNK = 0.1; // seconds queued at a time in an offline render
 /** For tests/tools/soundcheck.mjs: row `id` rendered off line, `seconds` of it, as `[left, right]` and what it cost. */
 globalThis.soundPage = {
-  items: ITEMS.map(({ id, name, group, levels, music, silent, stages, takes, placed }) => ({ id, name, group, levels, music, silent, stages, takes: takes ?? (group === 'arrivals' && placed ? ['drop', 'crack'] : group === 'dock' ? ['fit', 'chord'] : null) })),
+  items: ITEMS.map(({ id, name, group, levels, music, silent, sided, stages, takes, placed }) => ({ id, name, group, levels, music, silent, sided, stages, takes: takes ?? (group === 'arrivals' && placed ? ['drop', 'crack'] : group === 'dock' ? ['fit', 'chord'] : null) })),
   takes: TAKES,
   async render(id, which, options = {}, seconds = 0, { room = true, rnd = Math.random, then, only } = {}) {
     const item = ITEMS.find((i) => i.id === id), rate = 44100;

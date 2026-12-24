@@ -111,7 +111,7 @@ export function createBand(kit, out) {
   return {
     /** The sector's music (see music.js planMusic). */
     setPlan(seed, environment) { plan = planMusic(seed, environment); },
-    /** What to play from the next bar line (`now`: from the next beat, for a last stand or a finisher). Null: fall silent. */
+    /** What to play from the next bar line; with `now`, from the next beat. Null: fall silent. */
     set(to, now = false) { next = { state: to, now }; },
     start(t) { at = t; bar = 0; step = 0; },
     /** Queue every step due before `until`. After a stall it skips to `clock` rather than playing what it missed. */

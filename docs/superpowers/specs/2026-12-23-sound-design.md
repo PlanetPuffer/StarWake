@@ -16,22 +16,23 @@ capitals.
 ## 1. What it is today
 - **One piece of music** for everything: a boss, a raid and a fleet battle all play the wave's band.
 - **The dock is silent.** Buying, fitting, levelling, a new ship and a new rank make no sound: the game puts its audio to sleep
-  in every menu. The bay borrows the pickup chime and the repair hum.
+  in the hangar and on the run summary. The bay and the warp shop borrow the pickup chime and the repair hum.
 - **Good news and danger are one sound.** `lockTone` is your own lock landing, and also a sniper's aim, a boss charging its beam,
-  and three abilities. `bossAlarm` is a boss inbound, its last stand and a finisher opening.
+  and three abilities. `bossAlarm` is a boss inbound, its last stand, a finisher opening and lost ground.
 - **Weapons share voices**: the Mass driver is the Scatter gun; the Siege mortar and Spore pod are flak; the three missiles are
-  one hiss. Every enemy fires the same blip, whatever it fires. The Needle gun, Arc caster and Acid sprayer are 10 to 15 dB
+  one hiss. Every enemy gun has the same blip, energy, slug or acid. The Needle gun, Arc caster and Acid sprayer are 8 to 15 dB
   under the Pulse blasters, close to unheard.
 - **Everything is mono**, nothing gives way to anything, and missiles, beams, flak, mortars, pods and EMP play at full loudness
   however far off they are.
-- **Two faults** *(Ruling: fixed by PR 1)*: an explosion of anything over radius 6 (a frigate is 12) outlasts its 2 s of noise
-  and stops dead; and sound carries on when the tab is hidden on the route screen (`backlog.md`).
-- 125 of the sim's 241 events make no sound (§7).
+- **Two faults** *(Ruling: fixed by PR 1)*: an explosion of anything over radius 6 outlasts its 2 s of noise and stops
+  dead, a boss's the worst (hear "A boss breaks up", Now); and sound carries on when the tab is hidden on the route screen
+  (`backlog.md`).
+- 125 of the sim's 241 events have no sound written, and six more are listed and play nothing (§7).
 
 ## 2. Approaches
 | | For | Against |
 |---|---|---|
-| **A. Grow the generator** *(pick)* | follows the fight bar by bar; every sector its own key; adds about 40 KB of code | the tunes are simple; no real strings or voices |
+| **A. Grow the generator** *(pick)* | follows the fight bar by bar; every sector its own key; adds about 45 KB of code | the tunes are simple; no real strings or voices |
 | B. Fixed pieces, as note data | a composed theme is stronger | needs a composer; a six-minute fight loops |
 | C. Recorded files | the best sound | the game is one HTML file: 10 to 30 MB more, licences, and it cannot follow the fight |
 
@@ -39,31 +40,32 @@ A takes the best of B: **a short written tune for each side**. Everything stays 
 Chrome, Edge, Safari and Firefox all have. No worklets: nothing here needs one.
 
 ## 3. Music that knows the fight *(Proposal)*
-The sector's seed still picks key, chords and patterns, and the wave keeps today's band.
+The place still picks the key and the seed the patterns, and a wave keeps today's band and chords (its first waves without the
+hats). The big fights are all in the minor, on the place's own root, with chords of their own.
 
 | Fight | Beats a minute | What makes it itself | Follows |
 |---|---|---|---|
 | Wave | 96 | today's band; low drums join in the last wave | first, middle, last wave |
 | **Boss** | 84, 90, 98, 104 | its side's tune over great drums (A), voices (B) or running strings (C) | its phases (100, 60, 30% hull), then its last stand: a heartbeat, everything on the beat |
-| **Capital raid** | 100 to 108 | one held note under all of it; running strings | a section falls, a player joins; the **finisher** drops to pulse and strings and climbs a semitone every four bars |
-| **Fleet battle** | A: 80, 96, 104, 88 | a march (A) or a slow tide (B); both sides' tunes trade | the four acts of the fleet war spec §3 |
+| **Capital raid** | 100 to 108 | one held note under all of it; running strings | a section falls, a player joins; the **finisher** drops to pulse and strings and the band climbs a semitone every four bars, up to a fifth |
+| **Fleet battle** | A: 80 to 104, B: 72 to 88 | a march (A) or a slow tide (B); both sides' tunes trade | the four acts of the fleet war spec §3 |
 | Squadron duel | 108 | nearly empty: wood, bass; your tune asks, theirs answers | the last pair |
-| Bloom incursion | 66, 76 | no beat to march to: a heart in threes, clicks, sliding voices | quiet until the nest is roused |
+| Bloom incursion | 66, 76 | no beat to march to: a slow heart, clicks, sliding voices | roused, drums in threes that never quite land |
 
 - **A tune for each side**, two bars, grown from the hails they have: the Compact's horn rises a fourth, the Hegemony's brass falls
   one, the Bloom's voice slides, the rogues' is plucked and off the beat. Its bosses and capitals carry it, and so does a new rank.
 - **Winning and losing** *(battle)*: the tune stays and its scale changes, one note brighter or one darker. It turns when the
   capitals' bars are 20 points apart and back at 10, so it does not flicker.
-- **How it ends**: won, three chords home to a major one; lost, the winner's first notes over a sinking bass.
+- **How it ends**: won, three chords home to a major one; lost, the winner's first notes over one held low note.
 - **Hull at a quarter or less**: the band goes under water and you hear your heart, so hits and warnings stand clear.
-- **Not tiring over six minutes** *(Ruling)*: the tune sounds in 4 bars of every 8; drums rest 2 bars in 16; a step
-  changes tempo and players; no drop, no siren, nothing bright held.
-- Changes land on the next bar, 3 s at most; a last stand and a finisher on the next beat.
+- **Not tiring over six minutes** *(Ruling)*: the tune sounds in 4 bars of every 8; in a big fight the drums rest 2 bars in 16, but
+  for one beat a bar; a step changes tempo and players; no drop, no siren, nothing bright held.
+- Changes land on the next bar, 3.6 s at most (the slowest is the incursion); a last stand and a finisher on the next beat.
 - When two apply: finisher, boss, raid, battle, duel, incursion, wave. Between fights, today's calm.
 
 ## 4. Weapons, hits and warnings *(Proposal)*
 A shot is a **snap** (which gun), a **body** (its kind of damage) and a **tail**. Energy is a clean falling note, kinetic a crack
-and a knock, explosive a push of air, acid wet. No two shots are quite the same. **Level 5 is 2 to 3 dB louder than 1, lower and
+and a knock, explosive a push of air, acid wet. No two shots are quite the same. **Level 5 is about 3 dB louder than 1, lower and
 longer, never brighter.** Numbers: loudness of the loudest 100 ms at level 1, then the middle of the spectrum, measured.
 
 | Weapon | Now | Proposed | dB | Hz |
@@ -88,7 +90,7 @@ longer, never brighter.** Numbers: loudness of the loudest 100 ms at level 1, th
 | Spore pod | the flak's pop | a cough | −24.5 | 2400 |
 | Ironclad turrets | a thud | the same, under your own guns | −28 | 230 |
 
-**Modules and side abilities** (all 26 on the page): 14 of the 18 abilities borrow another's sound today. Each gets its own, with a
+**Modules and side abilities** (all 26 on the page): all 18 abilities borrow another's sound today. Each gets its own, with a
 family likeness: the Compact's clean, with a fifth in it; the Hegemony's iron and weight; the Bloom's a body.
 
 **Theirs**: enemy fire by its kind, four voices, quieter than yours and from its side. An enemy missile is heard by distance.
@@ -100,9 +102,11 @@ family likeness: the Compact's clean, with a fifth in it; the Hegemony's iron an
 | flesh | wet, a bubble after | | **you**, on the shield | close, low, in the middle |
 | anything, strong against it | the same, with a crack | | **you**, on the hull | the loudest hit there is |
 
-**A kill** of yours: its blast by size, and two low knocks under it; the last of a wave adds a third, higher.
+**A kill** of yours: its blast by size, and two low knocks under it; the last of a wave adds a third, higher. A
+capital goes twice: the blast, then the rest of her, groaning.
 **Warnings** each get one meaning: your lock is two high notes; a missile keeps today's beeps; **a boss's tell** is a low rising
-growl as long as the tell; a boss inbound and a last stand are its side's tune, over a drum. The hail stays as it is.
+growl as long as the tell; a boss inbound is its side's tune, low, over a great drum, and a last stand the
+same in a hurry, over three hammers. The hail, your shield going down and an enemy's lock on you stay as they are.
 
 ## 5. Arriving and leaving *(Proposal)*
 All one shape, longer and lower with size: **space draws in, a tenth of a second of nothing, and it is there.** The
@@ -121,7 +125,8 @@ landing says whose: glass, iron or flesh.
 - **Near and far**: further is quieter and duller. **Left and right**: heard from its side.
 - **Your own jump** takes its beats from the smoother jump being built (its `JUMP` timings, not copied): 0.5 s drawn in as the
   stars stretch, and the tunnel closes; a low air while you read the map; on the card, 0.3 s quickening, then the light takes every
-  sound away; you drop out with a push of air and your engines come down over 0.8 s.
+  sound away; you drop out with a push of air and your engines come down over 0.8 s. From the
+  dock it is the second half alone. *The page's Now is today's game; the smoother jump also brings today's arrival sound.*
 
 ## 6. The dock and the bay *(Proposal)*
 Quiet and short: you hear them hundreds of times. Take A is **tools** (a ratchet, a bolt home, iron); B is **notes**.
@@ -144,42 +149,55 @@ nothing. **With sound off there is still no AudioContext**, there or anywhere.
   50 and 40%; a capital arriving or dying, 50 and 30%. Your own guns drop only for an alarm (80%) and a capital (70%).
 - **How many at once.** Your fire 10, others' 9, hits 8, blasts 6, ships 4, warnings 5, dock 5; a near one may take 2 more. A
   36-ship battle asks for about 35 shots a second and had 14 sounds playing at its most.
-- **What it costs** (an offline render of the mixed battle, best of four; the machine was busy, so read the ratio): the audio
-  thread 62 ms for each second of battle against 27 today, 2.3 times; the main thread about 4 ms against 2. It was 5 times until
-  sounds came to share **20 fixed places** (5 sides, 4 depths) in place of a filter and a panner each, and the echo was cut from
-  1.7 s to 1.1. **Limit: 2.5 times today's.** Over it, the echo goes first (13 ms).
+- **What it costs** (the mixed battle rendered off line, best of several; the machine was busy, so read the ratio): the audio
+  thread **2.4 to 3 times today's**, about 65 ms for each second of battle against 25; the main thread 3 ms against 2. Before
+  the sounds of a bus came to share 20 fixed places (5 sides, 4 depths), not a filter and a panner each, and the echo was
+  cut from 1.7 s to 1.1, it was near 5. **Limit: 3.5 times today's**, which `--budget` fails over. The echo goes first (about 15 ms).
 - **Loudness**: a wave's music about −33 dB, a boss's and a battle's up to −27.5; every effect's level is one number in one sheet
   (`sheet.js`). A limiter, then a ceiling nothing passes: −1 dBFS.
 - **Laptop speakers** play little under 200 Hz, so low knocks carry overtones that let the ear fill in the note.
 - **Two sliders**, music and effects *(Proposal)*, beside today's on and off (M) on the pause screen. Kept between runs.
-- **The silent events.** A new sound: `broadside`, `broadsideHit`, `sectionGone`, `coreExposed`, `reservesOut`, `capitalDown`,
-  `capitalBlast`, `strikeMark`, `consumableRefused`, `abilityRefused`, `bayRefused`, `wingDown`, `allyLaunched`, `allyDocked`,
-  `nestLost`, `targetDown`, `freighterLost`, `convoyLost`, `fleetOut`, `courierJump`, `shoalRun`, and the storm and geyser tells.
-  Heard as music: `bossPhase`, `battleOpen`, `battleOver`, `duelOver`, `sectorClear`, `waveClear`. **The rest stay silent with a
-  written reason** (bookkeeping, or something else sounds then), in one table that a test reads.
+- **The silent events.** These get a sound; the rest stay silent **with a written reason** (bookkeeping, or something else sounds
+  then), in one table that a test reads.
+
+| Event | Sound | PR |
+|---|---|---|
+| `broadside`; `broadsideHit` | gun after gun down its side; iron taking it (both on the page) | 2 |
+| `sectionGone`, `coreExposed`, `capitalBlast`, `capitalDown` | a section breaks, the hull groaning; the last, a capital breaking up | 2 |
+| `wingDown`, `freighterLost`, `convoyLost`, `shuttleLost` | one of yours is lost: a friend's notes, falling | 2 |
+| `targetDown`, `nestLost`; `strikeMark` | your kill's knocks; a boss's tell, quieter | 2 |
+| `consumableRefused`, `abilityRefused`; `bayRefused` | cannot afford | 2; 3 |
+| `allyLaunched`, `allyDocked` | an order from the bay, by distance | 3 |
+| `fleetOut`, `courierJump`, `shoalRun` | a ship jumps away | 4 |
+| `bossPhase`, `battleOpen`, `battleOver`, `duelOver`, `sectorClear`, `waveClear`, `reservesOut` | the music's step or ending; the last a drum fill | 5 |
+| `gustTell`; `geyserTell`, `rockTell` | air climbing; the ground about to open (on the page) | 6 |
 
 ## 8. Build plan
 Each is worth having if it is the last. The page's modules move into `src/audio/` nearly as they are: `tone` and `burst` take what
 `audio.js`'s own take.
 
-| PR | What you get | Files | Tier, size |
+| PR | What you get | Files (all with `main.js`) | Tier, size |
 |---|---|---|---|
-| 1. The mix | left and right, near and far, giving way, limits, two sliders, both faults | `kit`, `mix`, `sheet`; `audio.js`, `main.js`; pause screen | full, ~700 lines |
-| 2. Weapons and hits | your guns, abilities, hits, kills, enemy fire by kind, warnings | `weapons`, `fight`; a `kind` on `shot`, the target's class on `hit` | full, ~800 |
-| 3. The dock | upgrades, ranks, the bay; audio awake in menus | `dock`; `main.js` | small, ~250 |
-| 4. Arrivals and your jump | after the smoother jump is merged | `arrivals`; `main.js` | small, ~300 |
-| 5. Boss and battle music | tunes, phases, acts, winning and losing, endings, low hull | `score`, `band`, in place of `music.js`'s band | full, ~800 |
-| 6. Raid, duel, incursion | the other three, the finisher; the last silent events | `score`, the table of reasons | small, ~350 |
+| 1. The mix | left and right, near and far, giving way, limits, two sliders, both faults | `kit`, `mix`, `sheet`; `audio.js`; the pause screen in `index.template.html` | full, ~700 lines |
+| 2. Weapons and hits | your guns, abilities, hits, kills, enemy fire by kind, warnings | `tunes`, `weapons`, `fight`, `silent`; `audio.js`; in `world.js` a `kind` on `shot`, the target's class on `hit` | full, ~900 |
+| 3. The dock | upgrades, ranks, the bay; audio awake in menus | `dock`; `audio.js` | small, ~250 |
+| 4. Arrivals and your jump | after the smoother jump is merged | `arrivals`; `audio.js` | small, ~300 |
+| 5. Boss and battle music | tunes, phases, acts, winning and losing, endings, low hull | `score`, `band`, in place of `audio.js`'s band; `music.js` | full, ~800 |
+| 6. Raid, duel, incursion | the other three, the finisher, the storm's tells | `score`, the table of reasons | small, ~350 |
 
-**Tests**: the score as data (every stage has its players, every note in its scale, the tune in 4 bars of 8, drums rest 2 of 16);
-no bus over its limit in a recorded 36-ship battle; every `EVENT_TYPES` entry (and `duelOver`, which that list lacks) has a sound or a reason; no `AudioContext` with sound
-off. `tests/tools/soundcheck.mjs` renders every sound in headless Chrome and fails on a peak over −0.5 dBFS, a click, DC or a
-console error; `--budget` holds the limit above. **Each PR ends with you listening**, before it merges.
+3 to 5 may go in any order after 2, which brings the tunes. 2 touches `world.js`, so not beside another build that does.
+
+**Tests**: the score as data (every stage has its players, every note in its scene's scale but the Bloom's, the tune in 4 bars of 8,
+drums rest, a last stand on the next beat); no bus over its limit in a recorded 36-ship battle; what each duck turns down and
+that it comes back; near, far, left and right; every event type the sim emits has a sound or a reason (`EVENT_TYPES` lacks
+`duelOver`, `wakeClaim` and `wakeRise`); the sliders kept; the audio asleep 2 s after a menu's last sound and on a hidden tab; a long explosion
+heard out; no `AudioContext` with sound off. `tests/tools/soundcheck.mjs` renders every sound in headless Chrome and fails on
+silence, a peak over −0.5 dBFS, a dead stop, DC, a console error or the limit above. **Each PR ends with you listening**, before it merges.
 
 ## 9. Measured, and not
-Measured on the page: every sound and take, 24 s of every stage; none clips, clicks or carries DC; all 253 buttons and the keys work
-live with no console error or request. **Not**: heard by anyone; Safari, Firefox or Edge; a real six-minute battle; heat on your Mac
-(PR 1 measures it with `tests/tools/heat.mjs`).
+Measured on the page, in Chrome: every sound, take and side, 24 s of every stage. None is silent, clips, clicks, stops dead or
+carries DC; all 271 buttons were pressed live and heard by the tool, and Stop stops. **Not**: heard by anyone; Safari, Firefox or
+Edge; a real six-minute battle; heat on your Mac (PR 1 measures it with `tests/tools/heat.mjs`).
 
 ## For the owner
 1. **Boss music**: A iron, B voices or C machine? *Pick: one for each side: iron for the Hegemony's and rogues', voices for the

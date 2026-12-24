@@ -1,5 +1,6 @@
 // What the fight does round you: other ships' fire by its kind, hits by what they land on, kills, and the warnings.
 
+import { sing } from './tunes.js';
 const mid = (a, b, x) => a + (b - a) * x;
 
 /** Everyone else's guns, by the kind they deal: all under 900 Hz, where yours are above it, and all with a rasp. */
@@ -75,15 +76,12 @@ export const WARNINGS = Object.freeze({
     k.tone('triangle', 165, 392, t, seconds, 0.11, out, { a: seconds * 0.85 });
     const n = Math.max(3, Math.round(seconds * 5));
     for (let i = 0; i < n; i++) k.tone('triangle', 330, 330, t + seconds * (i / n) ** 0.75, 0.045, 0.07 + 0.05 * (i / n), out); } },
-  /** A boss inbound: a far horn, twice, low enough to sit under everything. */
-  inbound: { name: 'Boss inbound', dur: 3, play(k, t, out) {
-    for (const [d, r] of [[0, 1], [1.25, 0.944]]) {
-      for (const f of [73.4, 110, 147]) k.tone('sawtooth', f * r, f * r * 0.985, t + d, 1.1, 0.05, out, { a: 0.09, hold: 0.45, detune: 7 * (k.rnd() - 0.5) });
-      k.tone('thump', 82, 40, t + d, 0.6, 0.38, out);
-      k.burst(t + d, 0.9, 0.05, 'bandpass', 420, 260, out, { a: 0.1, q: 1.5 });
-    } } },
-  /** Its last stand, or its core laid open: the horn again, up, and a hammer. */
-  stand: { name: 'Last stand', dur: 2, play(k, t, out) {
-    for (const f of [98, 147, 196]) k.tone('sawtooth', f, f * 1.06, t, 1.5, 0.05, out, { a: 0.12, hold: 0.7 });
+  /** A boss inbound: its side's tune, far off and low, over a great drum. */
+  inbound: { name: 'Boss inbound', sided: true, dur: 3, play(k, t, out, side = 'hegemony') {
+    const len = sing(k, t, out, side, { root: 110, step: 0.11, peak: 0.07 });
+    for (const d of [0, len * 0.6]) { k.tone('thump', 82, 40, t + d, 0.7, 0.38, out); k.burst(t + d, 0.8, 0.06, 'lowpass', 520, 120, out); } } },
+  /** Its last stand, or its core laid open: the same tune in a hurry, higher, over three hammers. */
+  stand: { name: 'Last stand', sided: true, dur: 2, play(k, t, out, side = 'hegemony') {
+    sing(k, t, out, side, { root: 165, step: 0.065, peak: 0.06 });
     for (const d of [0, 0.3, 0.6]) { k.tone('thump', 110, 40, t + d, 0.3, 0.4, out); k.clang(262, t + d, 0.25, 0.05, out); } } },
 });

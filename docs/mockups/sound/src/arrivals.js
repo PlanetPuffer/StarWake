@@ -57,8 +57,10 @@ export function leave(k, t, out, size = 0.3) {
   k.tone('sine', mid(1600, 800, s), 90, t + wind, 0.3 + 0.4 * s, 0.09, out);
 }
 
-/** The jump's beats, in seconds, as the smooth jump draws them (its render/jump.js JUMP): the build reads them from there. */
-export const BEATS = Object.freeze({ enter: 0.5, light: 0.3, out: 0.45, drop: 0.8 });
+/** The jump's beats, in seconds: render/jump.js's JUMP on the smooth-jump branch, which the build passes in place of these. From the dock it is `leave` and `drop` alone. */
+export const BEATS = Object.freeze({ enter: 0.5, leave: 0.45, drop: 0.8 });
+/** When the light starts to take the screen, in shares of `leave`: the sound is gone by then. */
+export const LIGHT = 0.65;
 /** Your own jump: the stars stretch and pull you in (`enter` seconds), and the tunnel closes round you. */
 export function intoTunnel(k, t, out, b = BEATS) {
   k.tone('sine', 62, 250, t, b.enter, 0.26, out, { a: b.enter * 0.9 });
@@ -73,10 +75,11 @@ export function tunnel(k, t, out, len) {
 }
 /** Out of the tunnel, from the card: it quickens, light (and for a tenth of a second nothing at all), then you are there, slowing. */
 export function outOfTunnel(k, t, out, b = BEATS) {
-  k.tone('sine', 82, 370, t, b.light, 0.18, out, { a: b.light * 0.9 });
-  k.burst(t, b.light, 0.26, 'bandpass', 300, 5200, out, { a: b.light * 0.95, q: 0.9 });
-  for (const at of [0, 0.4, 0.68, 0.88]) k.tone('thump', 130, 62, t + at * b.light, 0.05, 0.24, out); // the throb running up
-  const here = t + b.out;
+  const light = b.leave * LIGHT;
+  k.tone('sine', 82, 370, t, light, 0.18, out, { a: light * 0.9 });
+  k.burst(t, light, 0.26, 'bandpass', 300, 5200, out, { a: light * 0.95, q: 0.9 });
+  for (const at of [0, 0.4, 0.68, 0.88]) k.tone('thump', 130, 62, t + at * light, 0.05, 0.24, out); // the throb running up
+  const here = t + b.leave;
   k.tone('thump', 88, 29, here, 0.95, 0.6, out, { slide: 0.4 });
   k.burst(here, 0.05, 0.22, 'highpass', 4200, 1800, out);
   k.burst(here, b.drop + 0.3, 0.2, 'lowpass', 2600, 170, out, { a: 0.01 });

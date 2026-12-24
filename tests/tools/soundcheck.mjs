@@ -5,12 +5,13 @@
 // row rendered off line in the installed Chrome, headless, and for each its peak (dBFS); its loudness, weighted as BS.1770
 // does (the loudest 100 ms; for music the loudest 3 s); the same as a laptop's speakers have it (nothing under 200 Hz);
 // the mean over the whole; the middle of its spectrum (Hz, by energy); and how long it lasts to 30 dB under its peak.
-// A peak at or over -0.5 dBFS, a click at either end, DC, a console error or any request is a failure, and exits 1.
+// A failure (it exits 1): silence, a peak at or over -0.5 dBFS, a sound that starts or stops dead, DC, a console error, any
+// request. A fault in one of today's own sounds is named on its line and is not a failure.
 //
-// --takes: every take, not the first alone (music always has all). --pictures: a sheet of waveforms and spectrograms for
+// --takes: every take and side, not the first alone (music always has every take). --pictures: a sheet of waveforms and spectrograms for
 // each group. --layers: how loud each layer of the band is alone. --budget: the mixed battle's sounds at once, and what a
-// second of it costs the main thread to plan and the audio thread to render. --press: the page used live, every button
-// pressed, and its keys.
+// second of it costs the main thread to plan and the audio thread to render; over BUDGET times today's is a failure.
+// --press: the page used live, every button pressed until it is heard, and its keys.
 //
 // CHROME names the browser when it is not in the usual place. Build the page first (docs/mockups/sound/build.mjs).
 import { chromium } from 'playwright-core';
@@ -26,8 +27,9 @@ for (let i = 0; i < args.length; i++) {
   else if (['--takes', '--budget', '--layers', '--press'].includes(args[i])) opt[args[i].slice(2)] = true;
   else opt[args[i].slice(2)] = args[++i];
 }
+const BUDGET = 3.5; // times what today's battle costs the audio thread (2.4 to 3.0 measured, on a busy machine)
 const problems = [];
-const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
+const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`console: ${m.text()}`); });
@@ -35,7 +37,17 @@ try {
   page.on('request', (r) => { if (!r.url().startsWith('file:') && !r.url().startsWith('data:')) problems.push(`request: ${r.url()}`); });
   await page.addInitScript(() => {
     globalThis.contexts = 0;
-    globalThis.AudioContext = class extends AudioContext { constructor(...a) { super(...a); globalThis.contexts++; } };
+    globalThis.AudioContext = class extends AudioContext { constructor(...a) { super(...a); globalThis.contexts++; globalThis.liveContext = this; } };
+    globalThis.heard = () => 0; // the loudest sample of the last 40 ms of what a live context is sent
+    const { connect } = AudioNode.prototype;
+    AudioNode.prototype.connect = function (to, ...a) {
+      if (to === globalThis.liveContext?.destination) {
+        const ear = to.context.createAnalyser(), d = new Float32Array(ear.fftSize);
+        connect.call(this, ear);
+        globalThis.heard = () => { ear.getFloatTimeDomainData(d); return d.reduce((m, v) => Math.max(m, Math.abs(v)), 0); };
+      }
+      return connect.call(this, to, ...a);
+    };
   });
   await page.goto(pathToFileURL(join(root, 'docs', 'mockups', 'sound', 'sound.html')).href);
   await page.evaluate(measurer);
@@ -49,9 +61,10 @@ try {
     for (const which of whiches) {
       const takes = which !== 'now' && i.takes && (opt.takes || i.music) ? i.takes : [i.takes?.[0]];
       const stages = i.music && which !== 'now' ? i.stages.map((_, s) => s) : [undefined];
-      for (const take of takes) for (const stage of stages) {
-        const options = { ...(take && { take }), ...(stage !== undefined && { stage }) };
-        jobs.push({ id: i.id, group: i.group, which, options, seconds: i.music ? 24 : 0, label: [i.id, which, take, stage !== undefined && i.stages[stage]].filter(Boolean).join(' ') });
+      const sides = i.sided && opt.takes && which !== 'now' ? ['compact', 'hegemony', 'bloom', 'rogue'] : [undefined];
+      for (const take of takes) for (const stage of stages) for (const side of sides) {
+        const options = { ...(take && { take }), ...(stage !== undefined && { stage }), ...(side && { side }) };
+        jobs.push({ id: i.id, group: i.group, which, options, seconds: i.music ? 24 : 0, label: [i.id, which, take, side, stage !== undefined && i.stages[stage]].filter(Boolean).join(' ') });
       }
     }
   }
@@ -65,7 +78,7 @@ try {
       for (const only of names) { const one = await page.evaluate((j) => measure(j), { ...job, only, seconds: 12 }); if (one.loud > -60) parts.push(`${only} ${one.loud.toFixed(0)}`); }
       console.log(`    ${parts.join('  ')}`);
     }
-    const bad = [m.peak > -0.5 && 'near clipping', Math.abs(m.dc) > 0.002 && `DC ${m.dc.toFixed(4)}`, m.start > 0.02 && 'click at start', m.end > 0.004 && 'cut off at its end'].filter(Boolean);
+    const bad = [m.loud < -55 && 'silent', m.peak > -0.5 && 'near clipping', Math.abs(m.dc) > 0.002 && `DC ${m.dc.toFixed(4)}`, m.start > 0.02 && 'click at start', m.end > 0.004 && 'cut off at its end', m.stops > 0 && `stops dead at ${m.stops.toFixed(2)} s`].filter(Boolean);
     if (job.which !== 'now') for (const b of bad) problems.push(`${job.label}: ${b}`);
     console.log(job.label.padEnd(44), m.peak.toFixed(1).padStart(5), m.loud.toFixed(1).padStart(6), m.small.toFixed(1).padStart(6), m.whole.toFixed(1).padStart(6), `${Math.round(m.centre)}`.padStart(6), m.length.toFixed(2).padStart(7), bad.length ? `  ${bad.join(', ')}` : '');
   }
@@ -79,8 +92,17 @@ try {
     }
   }
   if (opt.budget) {
-    for (const [label, which, more] of [['now', 'now', {}], ['proposed', 'new', {}], ['proposed, no room', 'new', { room: false }]]) {
-      const b = await page.evaluate(async ([w, m]) => { let best = null; for (let i = 0; i < 3; i++) { const r = await soundPage.render('mixed', w, {}, 24, m); if (!best || r.planMs + r.renderMs < best.planMs + best.renderMs) best = r; } return { plan: best.planMs, render: best.renderMs, made: best.made, most: best.most }; }, [which, more]);
+    const kinds = [['now', 'now', {}], ['proposed', 'new', {}], ['proposed, no echo', 'new', { room: false }]], best = {};
+    for (let i = 0; i < 5; i++) { // turn about, so a busy machine is as hard on each; the best of each
+      for (const [label, which, more] of kinds) {
+        const b = await page.evaluate(async ([w, m]) => { const { planMs, renderMs, made, most } = await soundPage.render('mixed', w, {}, 24, m); return { plan: planMs, render: renderMs, made, most }; }, [which, more]);
+        if (!best[label] || b.render < best[label].render) best[label] = b;
+      }
+    }
+    const times = best.proposed.render / best.now.render;
+    console.log(`the proposed battle costs the audio thread ${times.toFixed(1)} times today's (at most ${BUDGET})`);
+    if (times > BUDGET) problems.push(`over budget: ${times.toFixed(1)} times today's`);
+    for (const [label, b] of Object.entries(best)) {
       console.log(`${label.padEnd(20)} main thread ${(b.plan / 24).toFixed(1)} ms a second, audio thread ${(b.render / 24).toFixed(1)} ms a second${b.made ? `, ${Math.round(b.made.sources / 24)} sources and ${Math.round(b.made.nodes / 24)} nodes a second, ${b.most} sounds at once at most` : ''}`);
     }
   }
@@ -116,7 +138,8 @@ async function pressAll() {
   for (const b of all('.play')) {
     b.click();
     n++;
-    await wait(60);
+    for (let i = 0; i < 60 && globalThis.heard() < 1e-4; i++) await wait(25);
+    if (globalThis.heard() < 1e-4) wrong.push(`${b.getAttribute('aria-label')}: nothing heard`);
     if (b.getAttribute('aria-pressed') !== 'true') wrong.push(`${b.getAttribute('aria-label')}: does not play`);
     if (all('.play[aria-pressed=true]').length !== 1) wrong.push(`${b.getAttribute('aria-label')}: more than one plays`);
     const row = b.closest('.row');
@@ -125,7 +148,11 @@ async function pressAll() {
     for (const c of all('.end', row)) { if (c.disabled) wrong.push(`${b.getAttribute('aria-label')}: ${c.textContent} is off while it plays`); c.click(); n++; await wait(120); }
   }
   for (const c of all('.shared button')) { c.click(); n++; await wait(40); }
+  document.querySelector('.play').click();
+  await wait(600);
   document.querySelector('#stop').click();
+  await wait(400);
+  if (globalThis.heard() > 1e-4) wrong.push('still heard after Stop');
   if (all('[aria-pressed=true].play').length) wrong.push('Stop does not stop');
   if (globalThis.contexts !== 1) wrong.push(`${globalThis.contexts} AudioContexts`);
   return { n, wrong };
@@ -200,9 +227,15 @@ function measurer() {
     let first = n, last = 0;
     for (let i = 0; i < n; i++) if (Math.abs(l[i]) > floor || Math.abs(r[i]) > floor) { first = Math.min(first, i); last = i; }
     let start = 0, end = 0;
-    for (let i = 0; i < 4; i++) start = Math.max(start, Math.abs(l[i]));
-    if (!job.seconds && job.id !== 'mixed') for (let i = n - w; i < n; i++) end = Math.max(end, Math.abs(l[i]));
-    return { peak: db(peak), loud: loudest(secs, wl, wr), small: loudest(secs, thin(thin(wl)), thin(thin(wr))), whole: loudest(seconds - 0.05, wl, wr), centre: up / Math.max(down, 1e-12), length: (last - first) / rate, dc: sum / (2 * n), start, end };
+    for (let i = 0; i < 4; i++) start = Math.max(start, Math.abs(l[i]), Math.abs(r[i]));
+    if (!job.seconds && job.id !== 'mixed') for (let i = n - w; i < n; i++) end = Math.max(end, Math.abs(l[i]), Math.abs(r[i]));
+    // Stopped dead: loud one millisecond (within 26 dB of the loudest), and 26 dB down for the four after the next.
+    const ms = Math.floor(rate / 1000), rms = new Float32Array(Math.floor(n / ms));
+    for (let i = 0; i < rms.length; i++) { let e = 0; for (let j = i * ms; j < (i + 1) * ms; j++) e += l[j] * l[j] + r[j] * r[j]; rms[i] = Math.sqrt(e / ms); }
+    const loudMs = rms.reduce((m, v) => Math.max(m, v), 0) * 0.05;
+    let stops = 0;
+    for (let i = 0; i + 6 < rms.length && !stops; i++) if (rms[i] > loudMs && Math.max(rms[i + 2], rms[i + 3], rms[i + 4], rms[i + 5]) < rms[i] * 0.05) stops = i / 1000;
+    return { peak: db(peak), loud: loudest(secs, wl, wr), small: loudest(secs, thin(thin(wl)), thin(thin(wr))), whole: loudest(seconds - 0.05, wl, wr), centre: up / Math.max(down, 1e-12), length: (last - first) / rate, dc: sum / (2 * n), start, end, stops };
   };
   globalThis.picture = async (jobs) => {
     const W = 380, H = 150, cols = 4, c = document.createElement('canvas'), g = c.getContext('2d');

@@ -1,6 +1,7 @@
 // The dock and the hangar bay: buying, fitting, levelling, ranks and orders. Two takes: `fit`, the thing being bolted on
 // (tools and weight, a note only where something was gained), and `chord`, the console answering in notes. All quiet,
 // all under a second but the two that are rare.
+import { opening, sing } from './tunes.js';
 
 const SCALE = [0, 3, 5, 7, 10]; // a level's step up: level 2 is the first, level 5 the last but one
 const hz = (semis) => 196 * 2 ** (semis / 12);
@@ -23,9 +24,9 @@ export const DOCK = Object.freeze({
   ship: { name: 'A ship bought', dur: 2.6,
     fit(k, t, out) { k.clang(180, t, 0.4, 0.07, out); k.tone('thump', 96, 36, t, 0.6, 0.42, out); k.buzz('sawtooth', 41, 82, 2, 1.2, t + 0.35, 1.9, 0.1, out, { a: 0.8, hold: 0.4 }); k.burst(t + 0.35, 1.8, 0.07, 'bandpass', 240, 1300, out, { a: 0.9 }); pluck(k, t + 1.1, out, 0, 1.2, 0.07); pluck(k, t + 1.1, out, 7, 1.2, 0.06); },
     chord(k, t, out) { for (const [i, s] of [0, 7, 12, 16].entries()) pluck(k, t + i * 0.12, out, s, 1.4 - i * 0.1, 0.09); k.tone('sine', 98, 98, t, 1.6, 0.12, out, { a: 0.05 }); } },
-  rank: { name: 'A rank gained', dur: 3, // the side's own tune, its first three notes, over a drum: the same in both takes but for the drum
-    fit(k, t, out) { k.tone('thump', 140, 58, t, 0.6, 0.4, out, { slide: 0.09 }); for (const [d, s, l] of [[0.12, -5, 0.35], [0.47, 0, 0.75], [1.22, 2, 0.3], [1.52, 3, 1.3]]) for (const x of [-5, 5]) k.tone('sawtooth', hz(s), hz(s), t + d, l, 0.035, out, { a: 0.05, hold: l * 0.4, detune: x }); k.tone('sine', 98, 98, t + 1.52, 1.3, 0.12, out, { a: 0.05 }); },
-    chord(k, t, out) { for (const [d, s, l] of [[0, -5, 0.4], [0.3, 0, 0.6], [0.75, 2, 0.4], [1, 3, 1.4]]) pluck(k, t + d, out, s, l, 0.11); for (const s of [0, 7, 12]) pluck(k, t + 1, out, s, 1.4, 0.05); } },
+  rank: { name: 'A rank gained', dur: 3, // your side's own tune, its first bar, over a drum: the same plucked in the other take
+    fit(k, t, out, side = 'compact') { k.tone('thump', 140, 58, t, 0.6, 0.4, out, { slide: 0.09 }); const len = sing(k, t + 0.1, out, side, { root: 196, step: 0.09, peak: 0.035 }); k.tone('sine', 98, 98, t + 0.1 + len * 0.75, 1.3, 0.12, out, { a: 0.05 }); },
+    chord(k, t, out, side = 'compact') { const notes = opening(side); for (const n of notes) pluck(k, t + n.at * 0.075, out, n.to, n.length * 0.075 + 0.25, 0.11); const last = t + notes.at(-1).at * 0.075; for (const s of [0, 7, 12]) pluck(k, last, out, s, 1.4, 0.05); } },
   order: { name: 'An order from the bay', dur: 0.8, fit(k, t, out) { k.clang(320, t, 0.1, 0.05, out); k.burst(t + 0.08, 0.55, 0.12, 'bandpass', 400, 1900, out, { a: 0.2, q: 1.2 }); k.tone('thump', 90, 48, t + 0.08, 0.35, 0.24, out); }, chord(k, t, out) { pluck(k, t, out, 7, 0.25); pluck(k, t + 0.09, out, 5, 0.3); } },
   mend: { name: 'Repaired in the bay', dur: 1, fit(k, t, out) { ratchet(k, t, out, 4); ratchet(k, t + 0.26, out, 4); k.burst(t + 0.16, 0.5, 0.05, 'bandpass', 3800, 3000, out, { a: 0.1, q: 3 }); bolt(k, t + 0.55, out); }, chord(k, t, out) { for (const [i, s] of [0, 3, 7].entries()) pluck(k, t + i * 0.11, out, s, 0.5, 0.08); } },
   arm: { name: 'Rearmed', dur: 0.6, fit(k, t, out) { for (const d of [0, 0.13, 0.26]) { k.clang(520, t + d, 0.06, 0.04, out); k.tone('thump', 150, 74, t + d, 0.08, 0.2, out); } }, chord(k, t, out) { for (const d of [0, 0.1, 0.2]) pluck(k, t + d, out, 0, 0.2, 0.08); } },

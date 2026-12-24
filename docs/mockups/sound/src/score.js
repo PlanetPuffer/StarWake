@@ -3,25 +3,15 @@
 // the game's own. What is new is the scene (a boss, a raid, a fleet battle, a duel, an incursion), the stage each is
 // at, the mood of who is winning, and a tune for each side that its bosses and capitals carry.
 import { KEYS, STEPS } from '../../../../src/audio/music.js';
+import { MINOR, TUNES } from './tunes.js';
 
 /** The scale each mood of a fight is in, on the sector's own root: the tune stays, the light changes. */
 export const MOODS = Object.freeze({
-  even: [0, 2, 3, 5, 7, 8, 10],     // minor
+  even: MINOR,
   winning: [0, 2, 3, 5, 7, 9, 10],  // its sixth raised: the same tune, hopeful
   losing: [0, 1, 3, 5, 7, 8, 10],   // its second lowered: a shadow over the root
 });
 
-/**
- * Each side's tune, two bars: `[step, degree, length]` in the scale (0 the root, -3 the fifth below). They grow from
- * the hails the sides already have: the Compact's rises a fourth, the Hegemony's falls one. The Bloom's is in
- * semitones, `[step, from, length, to]`, and slides.
- */
-export const TUNES = Object.freeze({
-  compact: [[0, -3, 4], [4, 0, 8], [12, 1, 4], [16, 2, 6], [22, 1, 2], [24, 0, 8]],
-  hegemony: [[0, 0, 3], [3, 0, 1], [4, -3, 8], [12, -2, 4], [16, -3, 3], [19, -4, 1], [20, -5, 4], [24, -7, 8]],
-  rogue: [[2, 0, 2], [6, 2, 1], [8, 3, 2], [11, 2, 1], [14, 0, 2], [18, -1, 2], [22, 0, 1], [24, -3, 5]],
-  bloom: [[0, 0, 10, 1], [12, 1, 4, 0], [16, 6, 12, 5], [28, 5, 4, 1]],
-});
 /** The voice that sings each side's tune. */
 const SINGER = Object.freeze({ compact: 'horn', hegemony: 'brass', rogue: 'pluck', bloom: 'moan' });
 
@@ -141,7 +131,9 @@ function tuneAt(side, at, root, scale, degree, lift, vel) {
  */
 export function scoreAt(plan, state, bar, step) {
   const { scene, stage, mood = 'even', mine = 'compact', theirs = 'hegemony' } = state;
-  const take = state.take ?? TAKES[scene]?.[0], on = layersOf(state), root = KEYS[plan.environment].root, out = [];
+  const take = state.take ?? TAKES[scene]?.[0], on = layersOf(state), out = [];
+  // The finisher climbs: the whole band up a semitone every four bars, as far as a fifth.
+  const climb = scene === 'raid' && stage === 3 ? Math.min(7, Math.floor(bar / 4)) : 0, root = KEYS[plan.environment].root + climb;
   const add = (layer, n) => { if (on[layer] > 0) out.push({ layer, vel: 1, ...n }); };
   const drums = (layer, v, pattern, at) => {
     const hit = HARD[pattern?.[at]];
@@ -152,12 +144,10 @@ export function scoreAt(plan, state, bar, step) {
   const degree = wave ? plan.progression[bar % plan.progression.length] : CHORDS[scene][eight];
   const chord = [0, 2, 4].map((i) => note(root, scale, degree + i));
   const resting = breath(bar) && !wave;
-  // The finisher climbs: a semitone every four bars, the whole band held on the one note.
-  const climb = scene === 'raid' && stage === 3 ? Math.min(7, Math.floor(bar / 4)) : 0;
   const held = scene === 'raid' || scene === 'incursion' ? root : note(root, scale, degree);
 
   if (step === 0) {
-    if (bar % 2 === 0) add('drone', { v: 'drone', midi: root - 12 + climb, length: 2 * STEPS });
+    if (bar % 2 === 0) add('drone', { v: 'drone', midi: root - 12, length: 2 * STEPS });
     add('pad', { v: 'pad', midi: wave ? chord.map((m) => m + 12) : near(chord, root + 12), length: STEPS });
     if (bar % 2 === 0) {
       const sung = scene === 'incursion' ? [0, 1, 7].map((s) => root + s + (bar % 4 ? 1 : 0)) : near(chord, root + 12);
@@ -174,13 +164,13 @@ export function scoreAt(plan, state, bar, step) {
   }
   // The strings run in sixteenths, the first of each four leaned on.
   const run = STRINGS[plan.arp[1] >= 0 ? 1 : 0][step];
-  if (run >= 0 && !(resting && step % 4)) add('strings', { v: 'string', midi: (scene === 'raid' && run === 0 ? root + climb : near(chord, root + 9)[run % 3] + (run === 3 ? 12 : 0)), length: 1, vel: step % 4 === 0 ? 1 : 0.6 });
+  if (run >= 0 && !(resting && step % 4)) add('strings', { v: 'string', midi: (scene === 'raid' && run === 0 ? root : near(chord, root + 9)[run % 3] + (run === 3 ? 12 : 0)), length: 1, vel: step % 4 === 0 ? 1 : 0.6 });
   if (on.arp) {
     const a = plan.arp[step];
     if (a >= 0) add('arp', { v: 'arp', midi: (a === 3 ? chord[0] + 12 : chord[a]) + 12, length: 1 });
   }
   if (scene === 'duel') { if (step % 2 === 0 && !(resting && step > 0)) add('bass', { v: 'bass', midi: held - 12, length: 1, vel: step % 8 === 0 ? 1 : 0.55 }); }
-  else for (const [s, fifth] of plan.bass) if (s === step && !(resting && s)) add('bass', { v: 'bass', midi: (wave || !climb ? note(root, scale, (scene === 'raid' ? 0 : degree) + fifth) : root + climb) - 12, length: 2 });
+  else for (const [s, fifth] of plan.bass) if (s === step && !(resting && s)) add('bass', { v: 'bass', midi: note(root, scale, (scene === 'raid' ? 0 : degree) + fifth) - 12, length: 2 });
   if (wave ? plan.kick.includes(step) : KICK4.includes(step) && !resting) add('kick', { v: 'kick' });
   if (plan.hat.includes(step)) add('hat', { v: 'hat' });
 
