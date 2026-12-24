@@ -15,7 +15,7 @@ const LIGHT_SIZE = 0.09;                  // in the satellite's radius
 const AMBER = 0xffb24a;                   // the HUD's --hull, which its bracket wears
 const AMBER_EVERY = 3.6, AMBER_ON = 1.8;  // seconds: it swells and dies away over the second, once every first
 const AMBER_SIZE = 0.13, AMBER_GLOW = 6;  // its light in the satellite's radius, and its glow in the light's
-const AMBER_LEAST = 0.02;                 // its glow is never less than this much of its distance across, so it is seen from afar
+const AMBER_LEAST = 0.035;                 // its glow is never less than this much of its distance across, so it is seen from afar
 
 /** How bright the amber light is at `time`, 0 to 1. */
 export const amberAt = (time) => {

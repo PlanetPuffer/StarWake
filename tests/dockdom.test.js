@@ -15,15 +15,15 @@ const { aboard: flownAboard, quiet } = await import('./landingkit.js');
 const { KITS } = await import('../src/sim/kits.js');
 const { mateShip } = await import('../src/sim/squadron.js');
 const { SHIPS, chooseShip, mergeProgress } = await import('../src/sim/progress.js');
-const { fixCapital } = await import('../src/sim/capitalstate.js');
+const { fixCapital, improveCapital } = await import('../src/sim/capitalstate.js');
 const { focusKey } = await import('../src/ui/dockmodel.js');
 
 const noop = () => {};
 /** A dock open on `tab` with `defeated` (and `elites`, `sideDefeats`), between runs unless `midRun`; with its parts to hand. */
-function openDock({ defeated = { dart: 12, carrier: 1, flak: 1 }, elites = {}, sideDefeats = {}, side = null, midRun = false, run = null, tab = 'encounters' } = {}) {
+function openDock({ defeated = { dart: 12, carrier: 1, flak: 1 }, elites = {}, sideDefeats = {}, side = null, midRun = false, run = null, tab = 'encounters', more = {} } = {}) {
   const root = new FakeElement('aside');
   const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
-  const progress = { ...startingProgress(1), defeated, elites, sideDefeats, side };
+  const progress = { ...startingProgress(1), defeated, elites, sideDefeats, side, ...more };
   dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun, tab, run });
   const q = (s) => root.querySelector(s);
   const pageTab = (id) => root.querySelectorAll('.enc-page-tab').find((b) => b.dataset.page === id);
@@ -819,10 +819,10 @@ test("the side column keeps its scroll while what it lists is the same, and star
 
 // ---- The Capital tab: your side's capital ship, whole or broken (the capital tab, §8) ----
 
-/** A dock open on the Capital tab for a pilot of `side` whose ship has `broken` parts, fixing for real as main.js does. */
-function openCapital({ side = 'compact', broken = [], credits = 5000 } = {}) {
+/** A dock open on the Capital tab for a pilot of `side` whose ship has `broken` parts and `levels` of improvement, `won` wars, fixing and improving for real as main.js does. */
+function openCapital({ side = 'compact', broken = [], levels = {}, won = 0, credits = 5000 } = {}) {
   const root = new FakeElement('aside'), fixed = [];
-  let progress = mergeProgress({ ...startingProgress(1), side, credits, capitals: side && broken.length ? { [side]: { broken } } : {} });
+  let progress = mergeProgress({ ...startingProgress(1), side, credits, ...(side ? { capitals: { [side]: { broken, levels } }, warsWon: { [side]: won } } : {}) });
   const loadouts = mergeLoadouts(null, null, progress);
   const dock = createDock(root, {
     tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onChooseSide: noop, onChoosePerk: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop,
@@ -833,20 +833,28 @@ function openCapital({ side = 'compact', broken = [], credits = 5000 } = {}) {
       progress = r.progress;
       dock.refresh(progress, loadouts);
     },
+    onImprove(part) {
+      const r = improveCapital(progress, part);
+      if (!r.ok) return;
+      progress = r.progress;
+      dock.refresh(progress, loadouts);
+    },
   });
   dock.open({ progress, loadouts, midRun: false, tab: 'capital' });
   const q = (s) => root.querySelector(s), all = (s) => root.querySelectorAll(s);
   return { root, dock, fixed, q, all, states: () => all('.cap-part').map((b) => b.textContent), told: () => q('.cap-told'), credits: () => progress.credits };
 }
 
-test('the Capital tab names the ship and its four parts; a whole one has nothing to press but the names', () => {
+test('the Capital tab names the ship and its four parts; the chosen one says what it is, and what is not sold has no button', () => {
   const { q, all, states, told } = openCapital({ side: 'hegemony' });
   assert.equal(q('.cap-title').textContent, 'Bastion');
   assert.deepEqual(states(), ['BaysWhole', 'DefencesWhole', 'EnginesWhole', 'DecksWhole']);
-  assert.equal(all('.cap-fix').length, 0);
+  assert.deepEqual(all('.cap-part').map((b) => b.querySelectorAll('.cap-levels').length), [1, 0, 1, 1]);
+  all('.cap-part')[1].click();
+  assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-pressed')), ['false', 'true', 'false', 'false']);
+  assert.equal(told().textContent, 'DefencesNothing to fix.');
+  assert.equal(all('.cap-buy').length, 0);
   all('.cap-part')[3].click();
-  assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-pressed')), ['false', 'false', 'false', 'true']);
-  assert.equal(told().textContent, 'DecksNothing to fix.');
   assert.deepEqual(all('.cap-part').map((b) => b.getAttribute('aria-describedby')), [null, null, null, told().querySelector('p').id], 'its line is not read out with it');
 });
 
@@ -854,7 +862,7 @@ test('a broken part is fixed for its price from the line under the ship, and kee
   const { q, all, states, told, fixed, credits } = openCapital({ broken: ['bays', 'defences', 'decks'], credits: 2000 });
   assert.equal(q('.cap-title').textContent, 'MeridianClear two sectors and crews mend the bays.');
   assert.deepEqual(states(), ['BaysBroken', 'DefencesBroken', 'EnginesWhole', 'DecksBroken']);
-  const every = q('.cap-fix.all');
+  const every = q('.cap-buy.all');
   assert.deepEqual([every.textContent, every.disabled], ['Fix all 2,400', true], 'short of credits');
   all('.cap-part')[1].click();
   assert.match(told().textContent, /^Defences.*Fix 800$/);
@@ -862,14 +870,32 @@ test('a broken part is fixed for its price from the line under the ship, and kee
   assert.deepEqual([fixed, credits()], [['defences'], 1200]);
   assert.deepEqual(states(), ['BaysBroken', 'DefencesWhole', 'EnginesWhole', 'DecksBroken']);
   assert.equal(document.activeElement.dataset.part, 'defences', 'the focus is lost with the button');
-  assert.equal(q('.cap-fix.all').textContent, 'Fix all 1,600');
+  assert.equal(q('.cap-buy.all').textContent, 'Fix all 1,600');
 });
 
 test('Fix all fixes everything at once', () => {
   const { q, all, states, credits } = openCapital({ broken: ['engines', 'decks'] });
-  q('.cap-fix.all').click();
-  assert.deepEqual([credits(), all('.cap-fix').length], [3400, 0]);
+  q('.cap-buy.all').click();
+  assert.deepEqual([credits(), all('.cap-buy').length, q('.cap-buy').textContent], [3400, 1, 'Improve 5,000']);
   assert.ok(states().every((s) => s.endsWith('Whole')));
+});
+
+test('an improvement is bought from the line under the ship, fills a bar and keeps the focus; the second waits for a war won', () => {
+  const { q, all, states, told, credits } = openCapital({ credits: 16000, side: 'hegemony' }), bars = () => all('.cap-part')[2].querySelector('.cap-levels').children.map((b) => b.className);
+  all('.cap-part')[2].click();
+  assert.equal(told().textContent, 'EnginesIt joins four attack sectors in five, not three.Improve 5,000');
+  assert.deepEqual(bars(), ['', '']);
+  q('.cap-buy').click();
+  assert.deepEqual([credits(), states()[2], bars()], [11000, 'EnginesImproved once', ['on', '']]);
+  assert.equal(document.activeElement.dataset.part, 'engines', 'the focus is lost with the button');
+  assert.equal(told().textContent, 'EnginesIt joins every squadron sector.Opens when you win a war for the Hegemony.Improve 10,000');
+  assert.equal(q('.cap-buy').disabled, true);
+  const won = openCapital({ credits: 10000, levels: { engines: 1 }, won: 1 });
+  won.all('.cap-part')[2].click();
+  won.q('.cap-buy').click();
+  assert.deepEqual([won.credits(), won.states()[2], won.all('.cap-buy').length], [0, 'EnginesFinished', 0]);
+  const short = openCapital({ credits: 4000 });
+  assert.deepEqual([short.q('.cap-buy').disabled, short.q('.cap-buy').title], [true, 'Not enough credits']);
 });
 
 test("with no side the tab offers one; the Bloom's ark needs nothing; mid-run the tab is closed", () => {
@@ -885,4 +911,40 @@ test("with no side the tab offers one; the Bloom's ark needs nothing; mid-run th
   assert.equal(tab.getAttribute('aria-disabled'), 'true');
   tab.click();
   assert.equal(root.querySelector('.dock-box').dataset.tab, 'loadout');
+});
+
+// ---- The Log tab (the Starwake's story, src/ui/log.js) ----
+
+const openLog = (points, voyage, more = {}) => {
+  const { root, dock } = openDock({ tab: 'log', side: 'compact', more: { standing: { compact: { points } }, voyage }, ...more });
+  return { root, dock, rail: () => root.querySelectorAll('.war-page').map((b) => b.textContent), shown: () => root.querySelector('.story-shown').textContent, heads: () => root.querySelectorAll('.story-recording').map((r) => r.children[0].textContent) };
+};
+
+test('the Log says a chapter not reached by its rank alone, and one reached by what you have found', () => {
+  const none = openLog(10, { heard: 0, done: 0 });
+  assert.deepEqual([none.rail(), none.shown()], [['Rank 2'], '']);
+  const some = openLog(30, { heard: 2, done: 0 });
+  assert.deepEqual(some.rail(), ['The long road2/4']);
+  assert.deepEqual(some.heads(), ['Year 1 \u00b7 The captain', 'Year 9 \u00b7 The captain']);
+  assert.match(some.shown(), /An amber light on a dead satellite is a recording/);
+  assert.doesNotMatch(some.shown(), /We all came here on one ship/);
+  const all = openLog(30, { heard: 4, done: 0 });
+  assert.match(all.shown(), /We all came here on one ship\. The gates are the road it left\.$/);
+  assert.equal(all.root.querySelector('.dock-main').querySelector('.dock-pane').hidden, true, 'no preview pane');
+});
+
+test('mid-run the Log has what the run has opened', () => {
+  const log = openLog(30, { heard: 1, done: 0 }, { midRun: true, run: { defeated: {}, elites: {}, sideDefeats: {}, battlesWon: {}, voyage: { heard: 3, done: 0 } } });
+  assert.equal(log.heads().length, 3);
+});
+
+test("the derelict's entry says some are the Starwake's relays, once you have heard one", () => {
+  const entry = (voyage) => {
+    const d = openDock({ defeated: { derelict: 1 }, more: { voyage } });
+    d.page('satellites');
+    d.tile('derelict').click();
+    return d.card.textContent;
+  };
+  assert.doesNotMatch(entry({ heard: 0, done: 0 }), /Starwake/);
+  assert.match(entry({ heard: 1, done: 0 }), /relays the Starwake left/);
 });

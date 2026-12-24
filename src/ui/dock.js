@@ -22,7 +22,7 @@ import { BROOD_STAKES, broodFile, broodUpgrades } from './broodmodel.js';
 import { CONSUMABLE_IDS, ITEMS, itemFor } from '../sim/arsenal.js';
 import { keyText } from '../input/bindings.js';
 import { armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
-import { brokenOf } from '../sim/capitalstate.js';
+import { shipIn } from '../sim/capitalstate.js';
 import { SIDES } from '../sim/sides.js';
 import { AUTOSAVE_ID, MAX_NAME } from '../platform/savefmt.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
@@ -178,7 +178,7 @@ function drawMastery(parent, panel, ship, where) {
  * in another slot is kept; `draft` shows it armed. `onLaunch()` starts a run and `onResume()` flies on mid-run (aboard,
  * back to the bay). `rate(idle)` is the frames a second its preview draws at (see preview.js). Esc is main.js's: mid-run it goes back to the pause screen, or aboard to the bay.
  */
-export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onFix = () => {}, onReset, onLaunch, onResume, onLoadout, rate, saves = null }) {
+export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onFix = () => {}, onImprove = () => {}, onReset, onLaunch, onResume, onLoadout, rate, saves = null }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
   let aboard = false;    // mid-run, landed on your capital: a pick is a refit at once, and the consumable kinds are open
   let inMaw = false;     // …and that capital the Hive-ark, whose maw the way back is named for
@@ -1133,23 +1133,23 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
   }
 
   /**
-   * The Capital tab's ship in the preview, with what is broken of it burning: a fix goes out on the ship shown, and
-   * anything else is a new view of it.
+   * The Capital tab's ship in the preview, with what is broken of it burning and what is improved built on it: a fix goes
+   * out on the ship shown, and anything else is a new view of it.
    */
   function updateCapital() {
     capital = capitalTab(progress, capitalPick);
-    const broken = (capital.parts ?? []).filter((p) => p.broken).map((p) => p.id), { design } = capital;
-    const key = JSON.stringify(['capital', design]);
+    const { broken, levels } = shipIn(progress.capitals, progress.side), { design } = capital;
+    const key = JSON.stringify(['capital', design, levels]);
     if (key === shownKey && (!design || preview.status !== 'ready' || capitalShown.mend(broken))) return;
     shownKey = key;
-    if (design) preview.play((compile) => (capitalShown = createCapitalView({ design, broken: brokenOf(progress.capitals, progress.side), compile })));
+    if (design) preview.play((compile) => (capitalShown = createCapitalView({ design, broken, levels, compile })));
     else preview.clear();
   }
 
-  /** A button that fixes `part` ('all': everything broken) for its `fix` (see capitalTab), called `label`. */
-  function fixButton(parent, label, part, { price, afford }) {
-    const b = button(parent, 'cap-fix', `${label} ${scoreText(price)}`, { act: 'fix', part }, { disabled: !afford });
-    if (!afford) b.title = 'Not enough credits';
+  /** A button that does `act` ('fix' or 'improve') to `part` ('all': everything broken) for its price (see capitalTab), called `label`; `locked`, not yet. */
+  function capButton(parent, label, act, part, { price, afford, locked = false }) {
+    const b = button(parent, 'cap-buy', `${label} ${scoreText(price)}`, { act, part }, { disabled: locked || !afford });
+    if (!locked && !afford) b.title = 'Not enough credits';
     return b;
   }
 
@@ -1170,18 +1170,26 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
     el('h3', null, title, m.name);
     if (m.sub ?? m.note) el('p', null, title, m.sub ?? m.note);
     if (!m.parts) return;
-    if (m.fixAll) fixButton(view, 'Fix all', 'all', m.fixAll).classList.add('all');
+    if (m.fixAll) capButton(view, 'Fix all', 'fix', 'all', m.fixAll).classList.add('all');
     const names = el('div', 'cap-parts', lay);
     for (const p of m.parts) {
       const b = button(names, `cap-part ${p.id}${p.broken ? ' broken' : ''}`, '', { act: 'capital-part', part: p.id }, { pressed: p.id === m.chosen.id });
       el('strong', null, b, p.name);
       el('span', null, b, p.state);
+      if (p.most > 0) {
+        const bars = el('i', 'cap-levels', b); // the word says it too
+        bars.setAttribute('aria-hidden', 'true');
+        for (let n = 1; n <= p.most; n++) el('i', n <= p.level ? 'on' : '', bars);
+      }
       if (p.id === m.chosen.id) b.setAttribute('aria-describedby', 'cap-line'); // read out with it as the redraw gives it the focus back
     }
     const told = el('div', 'cap-told', lay);
     el('h4', null, told, m.chosen.name);
-    el('p', null, told, m.chosen.line).id = 'cap-line';
-    if (m.chosen.fix) fixButton(told, 'Fix', m.chosen.id, m.chosen.fix);
+    const line = el('p', null, told, m.chosen.line);
+    line.id = 'cap-line';
+    if (m.chosen.then) el('small', null, line, m.chosen.then);
+    if (m.chosen.fix) capButton(told, 'Fix', 'fix', m.chosen.id, m.chosen.fix);
+    if (m.chosen.improve) capButton(told, 'Improve', 'improve', m.chosen.id, m.chosen.improve);
   }
 
   /** A mark at each part's place on the ship, with a line to it from its name where the names lie round it (a phone has them under it). */
@@ -1452,6 +1460,12 @@ export function createDock(root, { tuning, onBuy, onChooseShip, onChooseSide, on
         refocus = `.cap-part.${d.part === 'all' ? capital.chosen.id : d.part}`;
         onFix(d.part);
         if (refocus) render(); // no refresh came: nothing was fixed
+        break;
+      case 'improve':
+        capitalPick = d.part; // likewise
+        refocus = `.cap-part.${d.part}`;
+        onImprove(d.part);
+        if (refocus) render();
         break;
       case 'page':
         page = d.page;

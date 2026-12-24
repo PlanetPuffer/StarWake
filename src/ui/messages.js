@@ -371,7 +371,7 @@ function callout(ev) {
 }
 
 /**
- * A named pilot shot down, and how: 'POD ADRIFT' one the shuttle may fetch (see rescue.js), 'GOT OUT' one a duel spared (see duelfight.js downed). A nemesis by their title, and
+ * A named pilot shot down, and how: 'POD ADRIFT' one the shuttle may fetch (see rescue.js), 'GOT OUT' one a duel spared (see duelfight.js downed) or your capital's ward had home. A nemesis by their title, and
  * by which of your victories over them it is (`falls`), the last the end of them (story.js).
  */
 function downText(ev) {

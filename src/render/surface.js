@@ -1,10 +1,9 @@
 // A planet's surface in the scene: the terrain in chunks streamed around the camera, coloured by height and slope
 // and detailed per pixel (see grounddetail.js), the props standing on it (see props.js) drawn with each chunk, any
-// ruins, the liquid over its lows, a sky dome with the sun in it (and a desert's dust, once you are in it), fog in the
-// horizon's colour, and drifting clouds.
+// ruins, the liquid over its lows, a sky dome with the sun and the thin high cloud in it (and a desert's dust, once you
+// are in it), fog in the horizon's colour, the clouds (see skyclouds.js) and the war further off (farwar.js).
 import * as THREE from 'three';
 import { SURFACE, smooth } from '../gen/terrain.js';
-import { cloudTexture } from './textures.js';
 import { groundDetail } from './grounddetail.js';
 import { PROP_CHUNK, PROP_REACH, createProps } from '../gen/props.js';
 import { OVERGROWN, propsGeometry } from './props.js';
@@ -13,7 +12,10 @@ import { LOOKS, cityLook } from './palettes.js';
 import { BUILDING_SHAPES } from '../gen/formations.js';
 import { createWater } from './water.js';
 import { createCityLife } from './citylife.js';
-import { radialFog } from './fog.js';
+import { filmed, radialFog } from './fog.js';
+import { createCloudSheet, createHighCloud } from './skybake.js';
+import { CLOUDS, SKY_GLSL, cloudTones, createSkyClouds } from './skyclouds.js';
+import { createFarWar } from './farwar.js';
 import { NOISE_GLSL } from './glsl.js';
 
 const CHUNK = PROP_CHUNK; // a chunk's side, in units (the props are scattered in the same chunks)…
@@ -22,9 +24,7 @@ const VIEW = SURFACE.fog[1] + PROP_REACH; // chunks are kept within this of the 
 const DROP = VIEW + CHUNK; // …and dropped beyond this
 const BUILDS = 2;        // chunks built per frame at most, nearest first
 const SKY_RADIUS = 6000;
-const CLOUDS = 120;
-const CLOUD_SPREAD = SURFACE.half * 1.2; // clouds fill a square this far out each way, wrapping as they drift
-const WIND_SPEED = 6;
+const IN_CLOUD = [40, 620]; // the fog's near and far in the middle of a cloud: a ship two hundred off still shows
 const SKY_LIGHT = 0.6; // the sky and fog are drawn at this share of their colours, so a bright haze stays under the bloom
 
 // Per biome where it differs from SURFACE.fog, where the fog starts: the alien world's thinner haze lets its stalk
@@ -135,15 +135,18 @@ const SKY_VERTEX = /* glsl */ `
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }`;
 const SKY_FRAGMENT = /* glsl */ `
-  uniform vec3 uZenith, uHorizon, uSun, uSunDir;
-  uniform float uDust, uTime;
+  uniform vec3 uSun, uSunDir, uHighTone;
+  uniform float uDust, uTime, uHigh;
+  uniform sampler2D uHighMap;
   uniform vec2 uWind;
   varying vec3 vDir;
   ${NOISE_GLSL}
+  ${SKY_GLSL}
   void main() {
     vec3 d = normalize(vDir);
-    vec3 c = mix(uHorizon, uZenith, pow(max(d.y, 0.0), 0.55));
+    vec3 c = skyAt(d);
     float s = max(dot(d, uSunDir), 0.0);
+    c = mix(c, uHighTone * (0.85 + 0.4 * pow(s, 8.0)), texture2D(uHighMap, d.xz / (1.0 + max(d.y, 0.0)) * 0.5 + 0.5).r * uHigh * step(0.0, d.y));
     c += uSun * (pow(s, 900.0) * 3.0 + pow(s, 12.0) * 0.12) * (1.0 - 0.75 * uDust);
     if (uDust > 0.0) { // bands of dust streaming overhead
       vec3 w = vec3(dot(d.xz, uWind), d.y * 3.2, dot(d.xz, vec2(-uWind.y, uWind.x)));
@@ -161,9 +164,10 @@ const SKY_FRAGMENT = /* glsl */ `
  * the sky to dust by `dust`, how deep in a wall of it the camera is (0 to 1, see storm.js);
  * `dispose()` frees what it built. A city wears a palette (see palettes.js): `look` is the one it wears (null
  * elsewhere), its sky over the plan's in this view alone, and `nextLook()` (a debug key) redraws it in the next. A city
- * also has its life (see citylife.js): traffic, lights, searchlights and steam.
+ * also has its life (see citylife.js): traffic, lights, searchlights and steam. Its clouds are drawn once on the GPU by
+ * `bake` (gfx.bake, see renderer.js).
  */
-export function createSurfaceWorld(sim, root, scene) {
+export function createSurfaceWorld(sim, root, scene, bake) {
   const { terrain } = sim;
   const { plan } = terrain;
   const colors = groundColors(plan);
@@ -173,8 +177,11 @@ export function createSurfaceWorld(sim, root, scene) {
   const sunColor = new THREE.Color(sim.plan.star.color).lerp(new THREE.Color(0xffffff), 0.5); // the air pales the star's colour
   const sunDir = sunDirection(plan);
 
-  scene.fog = new THREE.Fog(horizon, ...surfaceFog(plan.biome));
+  const [fogNear, fogFar] = surfaceFog(plan.biome);
+  scene.fog = new THREE.Fog(horizon, fogNear, fogFar);
 
+  const sheet = createCloudSheet(CLOUDS[plan.biome].kind), highCloud = createHighCloud();
+  const forget = [bake(sheet.bake), bake(highCloud.bake)];
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(SKY_RADIUS, 32, 16),
     new THREE.ShaderMaterial({
@@ -182,6 +189,7 @@ export function createSurfaceWorld(sim, root, scene) {
       uniforms: {
         uZenith: { value: zenith.clone() }, uHorizon: { value: horizon.clone() }, uSun: { value: sunColor }, uSunDir: { value: sunDir },
         uDust: { value: 0 }, uTime: { value: 0 }, uWind: { value: new THREE.Vector2(Math.cos(plan.wind), Math.sin(plan.wind)) },
+        uHighMap: { value: highCloud.texture }, uHigh: { value: 0 }, uHighTone: { value: new THREE.Color() },
       },
       vertexShader: SKY_VERTEX, fragmentShader: SKY_FRAGMENT,
     }),
@@ -256,29 +264,25 @@ export function createSurfaceWorld(sim, root, scene) {
     root.add(liquid);
   }
 
-  const windX = Math.cos(plan.wind) * WIND_SPEED, windZ = Math.sin(plan.wind) * WIND_SPEED;
-  const tint = new THREE.Color(0xffffff).multiplyScalar(0.8).lerp(horizon, 0.3);
-  const clouds = [];
-  for (let k = 0; k < CLOUDS; k++) {
-    const r = (n) => {
-      const v = Math.sin((k + 1) * 127.1 + n * 311.7) * 43758.5453; // a fixed scatter: the same clouds every visit
-      return v - Math.floor(v);
-    };
-    const high = k % 3 !== 0;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: cloudTexture(), color: tint, transparent: true, opacity: high ? 0.55 + 0.3 * r(1) : 0.4 + 0.2 * r(1), depthWrite: false,
-    }));
-    sprite.scale.setScalar(high ? 260 + 260 * r(2) : 120 + 120 * r(2));
-    sprite.material.rotation = r(3) * Math.PI * 2;
-    const base = new THREE.Vector3(
-      (r(4) * 2 - 1) * CLOUD_SPREAD,
-      terrain.mean + (high ? 560 + 200 * r(5) : 260 + 120 * r(5)),
-      (r(6) * 2 - 1) * CLOUD_SPREAD,
-    );
-    root.add(sprite);
-    clouds.push({ sprite, base });
+  const air = sky.material.uniforms;
+  const clouds = createSkyClouds(terrain, sheet.texture, air);
+  root.add(clouds.mesh);
+  const war = sim.objective ? createFarWar(terrain, sheet.texture, air) : null; // over a planet with targets
+  if (war) root.add(war.mesh);
+  if (water) liquid.renderOrder = -4; // see-through too, and under the war (-3), the clouds (-2) and all smoke (-1)
+  const mist = new THREE.Color(), mistSeen = new THREE.Color(); // the air in a cloud, and as Low lays it on (see filmed)
+  /** The clouds in the colours of the sky as it is now. */
+  function paintClouds() {
+    const tones = cloudTones(plan.biome, { zenith, horizon }, look?.dusk);
+    clouds.paint(tones);
+    air.uHighTone.value.copy(tones.lit);
+    // Never darker than the air outside: a cloud of smoke may hide the ground's targets, not blacken them.
+    mist.copy(tones.lit).lerp(tones.shade, 0.5);
+    for (const c of ['r', 'g', 'b']) mist[c] = Math.max(mist[c], horizon[c]);
+    mistSeen.copy(filmed(mist));
+    for (const c of ['r', 'g', 'b']) mistSeen[c] = Math.max(mistSeen[c], horizon[c]);
   }
-  const wrap = (v) => ((((v + CLOUD_SPREAD) % (2 * CLOUD_SPREAD)) + 2 * CLOUD_SPREAD) % (2 * CLOUD_SPREAD)) - CLOUD_SPREAD;
+  paintClouds();
 
   const start = sim.player.flight.position;
   want(start.x, start.z);
@@ -294,7 +298,7 @@ export function createSurfaceWorld(sim, root, scene) {
       zenith.set(skyOf(look).zenith).multiplyScalar(SKY_LIGHT);
       scene.fog.color.copy(horizon);
       setLook(buildingMaterial.userData.windows, look);
-      for (const { sprite } of clouds) sprite.material.color.set(0xffffff).multiplyScalar(0.8).lerp(horizon, 0.3);
+      paintClouds();
       detail.setDusk(look.dusk);
       root.remove(life.object);
       life.dispose();
@@ -321,18 +325,23 @@ export function createSurfaceWorld(sim, root, scene) {
       want(p.x, p.z);
       build(BUILDS);
       sky.position.copy(p);
-      const air = sky.material.uniforms;
-      air.uZenith.value.copy(zenith).lerp(DUST_OVERHEAD, dust);
-      air.uHorizon.value.copy(horizon).lerp(DUST, dust);
+      const deep = clouds.update(time, camera, quality, dust);
+      war?.update(time, (1 - dust) * (1 - deep));
+      air.uZenith.value.copy(zenith).lerp(DUST_OVERHEAD, dust).lerp(mist, 0.9 * deep);
+      air.uHorizon.value.copy(horizon).lerp(DUST, dust).lerp(mist, 0.9 * deep);
+      air.uHigh.value = CLOUDS[plan.biome].high * (1 - dust) * (1 - deep);
+      if (dust === 0) { // else the fog is the dust's (see storm.js)
+        const { fog } = scene;
+        fog.near = fogNear + (IN_CLOUD[0] - fogNear) * deep;
+        fog.far = fogFar * (IN_CLOUD[1] / fogFar) ** deep;
+        fog.color.copy(horizon).lerp(quality === 'low' ? mistSeen : mist, 0.9 * deep);
+      }
       air.uDust.value = dust;
       air.uTime.value = time;
       if (liquid) {
         liquid.position.x = Math.round(p.x / CHUNK) * CHUNK;
         liquid.position.z = Math.round(p.z / CHUNK) * CHUNK;
         if (!water) liquid.material.color.setHex(LAVA).multiplyScalar(0.85 + 0.15 * Math.sin(time * 1.3));
-      }
-      for (const { sprite, base } of clouds) {
-        sprite.position.set(wrap(base.x + windX * time), base.y, wrap(base.z + windZ * time));
       }
     },
     dispose() {
@@ -341,6 +350,11 @@ export function createSurfaceWorld(sim, root, scene) {
       ruins?.geometry.dispose();
       stands?.geometry.dispose();
       life?.dispose();
+      for (const f of forget) f();
+      clouds.dispose();
+      war?.dispose();
+      sheet.dispose();
+      highCloud.dispose();
       ground.dispose();
       buildingMaterial.dispose();
       scene.fog = null;

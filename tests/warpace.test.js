@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { LINE_END, LOSS_PAY, WIN_PAY } from '../src/sim/campaign.js';
 import { TIER_XP, UPGRADE_MAX } from '../src/sim/pilots.js';
 import { runCredits } from './economykit.js';
-import { ORDINARY, STRONG, WEAK, campaign, stories } from './warkit.js';
+import { ORDINARY, STRONG, WEAK, campaign, mates, stories } from './warkit.js';
 
 const CAMPAIGNS = 100;
 const ordinary = Array.from({ length: CAMPAIGNS }, (_, seed) => campaign(seed, ORDINARY));
@@ -83,6 +83,22 @@ test('a roster with everything bought from the first run still takes at least fo
   t.diagnostic(`runs to resolve: mean ${mean.toFixed(2)}, median ${runs[Math.floor(runs.length / 2)]}, least ${runs[0]}`);
   assert.ok(runs[0] >= 4, `the quickest took ${runs[0]}`);
   assert.ok(mean >= 6, `mean ${mean}`);
+});
+
+// Your capital improved (the capital tab, §4) is there in every squadron sector and its ward has every mate shot down there
+// back after one run: more of your side fit to fly push the line. The weak pilot of the test above flies alone, where no
+// improvement acts; with a full squadron they lose fewer wars than that however the ship is, and the ship must not move it.
+test('with a full squadron and your capital improved in every part a war still takes six to ten runs, and weak play still wins none and loses about as many', (t) => {
+  const every = { bays: 2, engines: 2, decks: 2 };
+  const fought = (play, squadron, levels, seeds, from = 0) => Array.from({ length: seeds }, (_, seed) => campaign(from + seed, play, 40, undefined, squadron, levels));
+  const [built, improved] = [{}, every].map((levels) => fought(ORDINARY, mates, levels, CAMPAIGNS).map((c) => c.runs)), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  t.diagnostic(`runs to resolve with a full squadron: mean ${mean(built).toFixed(2)} as built, ${mean(improved).toFixed(2)} improved, least ${Math.min(...improved)}`);
+  assert.ok(mean(improved) >= 6 && mean(improved) <= 10, `mean ${mean(improved)}`);
+  assert.ok(Math.min(...improved) >= 4, `the quickest took ${Math.min(...improved)}`);
+  const [weak, helped] = [{}, every].map((levels) => fought(WEAK, mates, levels, 30, 1000)), lost = (wars) => wars.filter((c) => c.won === false).length;
+  t.diagnostic(`weak play with a full squadron: ${lost(weak)} of 30 lost as built, ${lost(helped)} improved`);
+  assert.ok(lost(weak) - lost(helped) <= 3, `weak play loses ${lost(weak)} as built, ${lost(helped)} improved`);
+  assert.ok(helped.every((c) => c.won !== true), 'and wins none');
 });
 
 test('a score to settle and the nemesis happen about as often as they were meant to (the radio voices design, §4.1 and §4.2)', (t) => {

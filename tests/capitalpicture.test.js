@@ -83,6 +83,32 @@ test('a part fixed stands again, its fire damped while its crew is at it, then o
   view.dispose();
 });
 
+test('improved in every part it is still wholly in view, on a wide pane and a phone; an improvement of a broken part is dark until its fix is done', async () => {
+  const { lookOf } = await import('../src/render/capitallook.js');
+  const levels = { bays: 2, engines: 2, decks: 2 };
+  for (const design of NAVY) {
+    const view = createCapitalView({ design, broken: [], levels }), { hull, engines } = lookOf(design, levels);
+    for (const [w, h] of [[W, H], [390, 300], [700, 180]]) {
+      view.frame(0, w, h);
+      view.camera.updateMatrixWorld();
+      for (const at of [...hull.map((p) => p.at), ...engines.map((e) => e.pos)]) {
+        const p = new THREE.Vector3(...at).project(view.camera);
+        assert.ok(Math.abs(p.x) < 0.97 && Math.abs(p.y) < 0.97, `${design} at ${w}x${h}: ${at} is at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}`);
+      }
+    }
+    view.dispose();
+  }
+  const view = createCapitalView({ design: 'meridian', broken: ['engines', 'decks'], levels }), dark = () => view.model.children.find((o) => o.userData.uniforms).userData.dark;
+  run(view, 0.1);
+  assert.deepEqual(dark(), ['engines', 'decks']);
+  view.mend(['decks']);
+  run(view, 1);
+  assert.deepEqual(dark(), ['engines', 'decks'], 'its crew is still at it');
+  run(view, 5);
+  assert.deepEqual(dark(), ['decks']);
+  view.dispose();
+});
+
 test("the Hive-ark is drawn too, whole; a view disposed of leaves nothing held", () => {
   const view = createCapitalView({ design: 'hiveark', broken: [] });
   run(view, 0.2);

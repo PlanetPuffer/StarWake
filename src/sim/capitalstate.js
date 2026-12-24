@@ -1,7 +1,8 @@
 // Your capital ship between battles (the capital tab's design): its four parts, whole or broken, what a sector breaks,
-// what its crews mend, what a fix costs, and the numbers a broken part changes. A record is the list of its broken
-// parts, kept by side in the save (progress.js `capitals`) and by the run while one is flown (run.js `home`); the sim is
-// handed the numbers alone (capitalPerks). Pure: every draw is from the stream it is handed.
+// what its crews mend, what a fix costs, how far each part is improved and for what, and the numbers both change. A
+// record is the list of its broken parts and the levels bought, kept by side in the save (progress.js `capitals`) and by
+// the run while one is flown (run.js `home`); the sim is handed the numbers alone (capitalPerks). Pure: every draw is
+// from the stream it is handed.
 import { BAY, ENGINE, works } from './capitalraid.js';
 import { SIDE_IDS } from './sides.js';
 
@@ -9,6 +10,10 @@ import { SIDE_IDS } from './sides.js';
 export const CAPITAL_PARTS = Object.freeze(['bays', 'defences', 'engines', 'decks']);
 /** What fixing one part costs, whichever it is. */
 export const FIX_PRICE = 800;
+/** What a part's first improvement costs, and its second, whichever part it is. */
+export const IMPROVE_PRICES = Object.freeze([5000, 10000]);
+/** The improvements each part is sold, one after the other, for good; the defences have none yet. */
+export const LEVELS_MOST = Object.freeze({ bays: 2, defences: 0, engines: 2, decks: 2 });
 /** A run must have cleared this many sectors for the crews to have had the time to mend a part. */
 export const MEND_SECTORS = 2;
 /** A battle breaks a part with this share or more of what it stands on down at its end… */
@@ -27,10 +32,16 @@ export const PART_FLOOR = 0.75;
 export const YOUR_CAPITAL_ODDS = Object.freeze({ defence: 0.85, attack: 0.6 });
 /** …and with its engines broken, these. */
 const SLOW_ODDS = Object.freeze({ defence: 0.6, attack: 0.3 });
+/** The odds its engines give it by their level: as built, more attacks, every squadron card. */
+const LEVEL_ODDS = Object.freeze([YOUR_CAPITAL_ODDS, Object.freeze({ defence: 0.85, attack: 0.8 }), Object.freeze({ defence: 1, attack: 1 })]);
 /** With its bays broken it sends this many orders a sector, in a battle and elsewhere: one fewer than it sells you (bayorders.js). */
 const FEWER_ORDERS = Object.freeze({ battle: 2, sector: 1 });
+/** …and with them improved twice, these: a fourth in a battle. */
+const MORE_ORDERS = Object.freeze({ battle: 4, sector: 3 });
 /** With its decks broken repair and rearm aboard cost this many times as much. */
 const DECKS_SERVICE = 1.5;
+/** …and with them improved twice, this many. */
+const HALF_SERVICE = 0.5;
 
 /** The part of the ship that working part `p` of a capital belongs to: the decks have none of their own. */
 export const partOf = (p) => (p.role === BAY ? 'bays' : p.role === ENGINE ? 'engines' : 'defences');
@@ -48,11 +59,14 @@ export function brokenBy(cap) {
   });
 }
 
+/** A ship as it is built, whole, nothing improved: what one with no record is. */
+export const AS_BUILT = Object.freeze({ broken: Object.freeze([]), levels: Object.freeze({}) });
+
 /**
- * A run's capital as it launches with `broken` parts: those, what the run has broken since (`hit`), and whether a battle
- * has cost it for the rest of the run (`lost`: towed home).
+ * A run's capital as it launches with `broken` parts, improved to `levels`, which hold for the run: those, what the run
+ * has broken since (`hit`), and whether a battle has cost it for the rest of the run (`lost`: towed home).
  */
-export const launchHome = (broken) => ({ broken: [...broken], hit: [], lost: false });
+export const launchHome = ({ broken, levels }) => ({ broken: [...broken], hit: [], lost: false, levels: { ...levels } });
 
 /**
  * The run's capital `home` after `sim`'s sector: with a fleet battle in it (`battle`) decided, what that left; left
@@ -62,7 +76,7 @@ export function homeAfter(home, battle, sim) {
   if (!home || !battle) return home;
   const cap = sim.home?.cap ?? null;
   const left = sim.battleLeft ?? partsIn(ABANDONED, cap ? brokenBy(cap) : []);
-  return { broken: partsIn(home.broken, left), hit: partsIn(home.hit, left), lost: home.lost || sim.battleOver === 'lost' };
+  return { ...home, broken: partsIn(home.broken, left), hit: partsIn(home.hit, left), lost: home.lost || sim.battleOver === 'lost' };
 }
 
 /** `home` after a run ends in an uncleared sector beside it: one part still whole breaks, drawn from `rng`. */
@@ -83,34 +97,52 @@ export function mended({ broken, hit }, cleared) {
 }
 
 /**
- * The numbers a capital with `broken` parts gives a run and its sectors: the `odds` it joins a squadron sector (see
- * yourCapital), the `orders` it sends (null: all it sells, else the most `battle` and `sector`), what repair and rearm
- * aboard are multiplied by (`service`), and the share of their hull its parts enter a battle with (`hulls`).
+ * The numbers a capital with `broken` parts, improved to `levels`, gives a run and its sectors; an improvement sleeps
+ * while its part is broken. The `odds` it joins a squadron sector (see yourCapital); the `orders` it sends (null: all it
+ * sells, else the most `battle` and `sector`), and whether a further one costs no more than the first (`flatOrders`);
+ * whether ships taken aboard are ready as soon as hurried crews have them (`quick`), and pilots shot down where it flies
+ * always live (`ward`); what repair and rearm aboard are multiplied by (`service`); the share of their hull its parts
+ * enter a battle with (`hulls`); and what it shows of them (`improved`: the `levels` bought, and the parts of them that are `dark`).
  */
-export function capitalPerks(broken) {
-  const has = (id) => broken.includes(id), hull = (id) => (has(id) ? PART_FLOOR : 1);
+export function capitalPerks({ broken, levels }) {
+  const has = (id) => broken.includes(id), hull = (id) => (has(id) ? PART_FLOOR : 1), at = (id) => (has(id) ? 0 : levels[id] ?? 0);
   return {
-    odds: has('engines') ? SLOW_ODDS : YOUR_CAPITAL_ODDS,
-    orders: has('bays') ? FEWER_ORDERS : null,
-    service: has('decks') ? DECKS_SERVICE : 1,
+    odds: has('engines') ? SLOW_ODDS : LEVEL_ODDS[at('engines')],
+    orders: has('bays') ? FEWER_ORDERS : at('bays') > 1 ? MORE_ORDERS : null,
+    flatOrders: at('bays') > 1,
+    quick: at('bays') > 0,
+    ward: at('decks') > 0,
+    service: has('decks') ? DECKS_SERVICE : at('decks') > 1 ? HALF_SERVICE : 1,
     hulls: { bays: hull('bays'), defences: hull('defences'), engines: hull('engines') },
+    improved: { levels, dark: broken.filter((id) => levels[id] > 0) },
   };
 }
-/** A whole ship's. */
-export const WHOLE_PERKS = Object.freeze(capitalPerks([]));
+/** The numbers of a ship as it is built. */
+export const WHOLE_PERKS = Object.freeze(capitalPerks(AS_BUILT));
 
-/** The broken parts of side `side`'s ship in the save `capitals` (none kept: whole). */
-export const brokenOf = (capitals, side) => capitals?.[side]?.broken ?? [];
+/** Side `side`'s ship in the save `capitals`: `{ broken, levels }`, its broken parts and the levels of those improved. */
+export const shipIn = (capitals, side) => ({ ...AS_BUILT, ...capitals[side] });
 
-/** The save `capitals` with side `side`'s ship left with `broken` parts; the other side's as it was. */
-export const withBroken = (capitals, side, broken) => mergeCapitals({ ...capitals, [side]: { broken } });
+/** The save `capitals` with side `side`'s ship left with `broken` parts, what was bought for it kept; the other side's as it was. */
+export const withBroken = (capitals, side, broken) => mergeCapitals({ ...capitals, [side]: { ...capitals[side], broken } });
 
-/** Each navy's ship from whatever was saved: its known broken parts, in order; one with none is whole and not kept. */
+/** The levels of a saved ship's parts, each whole and one of those sold (LEVELS_MOST); a part not improved is left out. */
+function mergeLevels(saved) {
+  const out = {};
+  for (const id of CAPITAL_PARTS) {
+    const n = Object.hasOwn(Object(saved), id) && Number.isFinite(saved[id]) ? Math.min(LEVELS_MOST[id], Math.floor(saved[id])) : 0;
+    if (n > 0) out[id] = n;
+  }
+  return out;
+}
+
+/** Each navy's ship from whatever was saved: its known broken parts, in order, and its improved ones' levels; one with neither is as built and not kept. */
 export function mergeCapitals(saved) {
   const out = {};
   for (const side of SIDE_IDS) {
-    const own = Object.hasOwn(Object(saved), side) ? saved[side] : null, broken = Array.isArray(own?.broken) ? partsIn(own.broken) : [];
-    if (broken.length > 0) out[side] = { broken };
+    const own = Object.hasOwn(Object(saved), side) ? saved[side] : null;
+    const broken = Array.isArray(own?.broken) ? partsIn(own.broken) : [], levels = mergeLevels(own?.levels), improved = Object.keys(levels).length > 0;
+    if (broken.length > 0 || improved) out[side] = { broken, ...(improved ? { levels } : {}) };
   }
   return out;
 }
@@ -120,9 +152,27 @@ export function mergeCapitals(saved) {
  * or `{ ok: false }` when it is not broken or you are short.
  */
 export function fixCapital(progress, part) {
-  const broken = brokenOf(progress.capitals, progress.side);
+  const { broken } = shipIn(progress.capitals, progress.side);
   const parts = part === 'all' ? broken : broken.filter((id) => id === part), price = parts.length * FIX_PRICE;
   if (parts.length === 0 || progress.credits < price) return { ok: false };
   const left = broken.filter((id) => !parts.includes(id));
   return { ok: true, progress: { ...progress, credits: progress.credits - price, capitals: withBroken(progress.capitals, progress.side, left) } };
+}
+
+/**
+ * The next improvement of `part` of the ship `progress`'s side flies: its `level` once bought, its `price`, and whether it
+ * is still `locked` (a second opens with a war won for the side). Null for a broken part, one with no more, or no navy's.
+ */
+export function nextLevel(progress, part) {
+  const { side } = progress, { broken, levels } = shipIn(progress.capitals, side), level = (levels[part] ?? 0) + 1;
+  if (!SIDE_IDS.includes(side) || broken.includes(part) || !(level <= LEVELS_MOST[part])) return null;
+  return { level, price: IMPROVE_PRICES[level - 1], locked: level > 1 && !progress.warsWon[side] };
+}
+
+/** Improve `part` once more (see nextLevel) for its price, for good: `{ ok, progress }`, or `{ ok: false }` with none open or short of it. */
+export function improveCapital(progress, part) {
+  const next = nextLevel(progress, part);
+  if (!next || next.locked || progress.credits < next.price) return { ok: false };
+  const { side, capitals } = progress, { broken, levels } = shipIn(capitals, side);
+  return { ok: true, progress: { ...progress, credits: progress.credits - next.price, capitals: { ...capitals, [side]: { broken, levels: { ...levels, [part]: next.level } } } } };
 }

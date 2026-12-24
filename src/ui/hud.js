@@ -2141,7 +2141,7 @@ export function createHud(root) {
       const amberSeen = amberAt !== null && onScreen(amberAt, width, height);
       recordingMark.style.display = amberSeen ? '' : 'none';
       if (amberSeen) {
-        const half = bracketSize(amber.pos.distanceTo(camera.position)) / 2;
+        const off = amber.pos.distanceTo(camera.position), half = Math.max(bracketSize(off) / 2, (amber.radius * camera.projectionMatrix.elements[5] * height) / 2 / off); // round it, near by
         setAttr(recordingMark, 'transform', `translate(${amberAt.x},${amberAt.y})`);
         setAttr(recordingBox, 'd', freighterBox(half));
         named(recordingLabel, 'RECORDING', amberAt.x, amberAt.y, half + 16, amberFar);

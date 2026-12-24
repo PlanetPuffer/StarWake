@@ -29,7 +29,7 @@ import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCar
 import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { buyBrood, buySeed } from './sim/broodshop.js';
-import { brokenOf, fixCapital, homeAfter } from './sim/capitalstate.js';
+import { fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
 import { advanceRun, bossPool, createRun, endRun, foldLeg, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, warpShop } from './sim/warpshop.js';
 import { voyageFor } from './sim/voyage.js';
@@ -836,7 +836,7 @@ function launch() {
   dock.close();
   const { campaign } = progress.war, { perks } = shipStats(progress);
   const next = createRun(randomSeed(), launchCarry(progress, flownLoadout()), progress.ship, progress.side, loadouts, lineFor(campaign, progress.side), castFor(campaign, progress.side), squadronFor(campaign, progress.side, perks), progress.heard, pastFor(progress.war, progress.side, perks.squadSlots),
-    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), brokenOf(progress.capitals, progress.side), voyageFor(progress));
+    progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), shipIn(progress.capitals, progress.side), voyageFor(progress));
   sightings = {};
   domeTaught = false;
   view.setWarp(); // out of the still sector behind the dock
@@ -1228,6 +1228,7 @@ const DEBUG_COMMANDS = {
   battle: debugBattle,
   objective: debugObjective,
   deadShip: debugDeadShip,
+  cruiser: () => sim.player.alive && hud.debug(view.nextCruiser()),
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),
@@ -1332,6 +1333,14 @@ const dock = createDock(document.getElementById('dock'), {
   onFix(part) { // a broken part of your capital, or all of them: between runs only, as the Shop
     if (liveRun()) return;
     const r = fixCapital(progress, part);
+    if (!r.ok) return;
+    progress = r.progress;
+    saveProgress();
+    dock.refresh(progress, loadouts);
+  },
+  onImprove(part) { // a part of your capital made better, for good: between runs only, as the Shop
+    if (liveRun()) return;
+    const r = improveCapital(progress, part);
     if (!r.ok) return;
     progress = r.progress;
     saveProgress();
