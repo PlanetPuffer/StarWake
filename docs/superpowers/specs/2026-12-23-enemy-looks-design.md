@@ -354,6 +354,7 @@ What differs from the design:
 - **The shapes are built when the boss is announced**, four seconds before it comes, not in the jump.
 - **The plans keep their parts**, not drawn any more: they size and shape what is hit.
 - **The Ironmaw's furnace burns hotter as it is hurt**, by `heat`.
+- **They tear as the other kit ships do** when hurt (the ship looks design, "Step 6"), each part in three places; a part with no paint, such as a gear, on its bare metal (`spots.js`).
 
 Group 3 is gone from the mockup page (`beasts.js`, `hulks.js`): `raiderlooks` draws it from the game. The approved pictures stay.
 

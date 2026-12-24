@@ -63,7 +63,7 @@ export function panelMap() {
 const VERTEX = `
 attribute float slot; attribute vec3 edge; attribute float lit;${MOVES}
 uniform vec3 uPaint[${SLOTS.length}]; uniform vec4 uFinish[${SLOTS.length}];
-varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress; // a painted plate of the hull, which a marking's band covers
+varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress, vTough; varying vec3 vInto; // a painted plate of the hull, which a marking's band covers
 void main() {
   int k = int(slot + 0.5);
   vPaint = uPaint[k]; vFinish = uFinish[k]; vEdge = edge; vLit = lit; vAt = position;
@@ -71,10 +71,12 @@ void main() {
   vFire = k == ${SLOTS.indexOf('fire')} ? 1.0 : k == ${SLOTS.indexOf('lamp')} ? 2.0 : k == ${SLOTS.indexOf('vein')} ? 3.0 : k == ${SLOTS.indexOf('glass')} ? -1.0 : k == ${SLOTS.indexOf('heat')} ? -2.0 : 0.0;
   vec3 movedAt = position, movedNormal = normal;
   if (part > -0.5) carry(movedAt, movedNormal);
+  vTough = abs(round) > 0.5 || k == ${SLOTS.indexOf('flesh')} ? 1.0 : 0.0;
+  vInto = transpose(mat3(modelViewMatrix)) * (modelViewMatrix * vec4(movedAt, 1.0)).xyz; // the way the eye looks through it, in the ship's own axes
   if (round > 0.5) { float r = round - 1.0, s = floor(r / 16.0); if (r - 16.0 * s > uStock[int(s)] - 0.5) movedAt = vec3(0.0); }`;
 const FRAGMENT = `
-uniform float uFill, uFire, uLamp, uWear, uHurt, uHeat, uVein; uniform vec3 uRim, uBrace, uWound[${WOUNDS}];
-varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress;
+uniform float uFill, uFire, uLamp, uWear, uHurt, uGlow, uUnit, uHeat, uVein; uniform vec3 uRim, uBrace, uWound[${WOUNDS}]; uniform float uOpen[${WOUNDS}];
+varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress, vTough; varying vec3 vInto;
 uniform vec3 uMark; uniform vec4 uBand; // a marking's two bands round the hull: the middle and half width of each along it, none where the width is 0
 ${WEAR_GLSL}
 void main() {`;
@@ -93,27 +95,39 @@ function patch(shader) {
       vec3 paint = base * mix(vec3(1.0), panel, vFinish.z);
       float pale = dot(base, vec3(0.3, 0.6, 0.1));
       paint = mix(paint, mix(base * 1.5 + 0.06, base * 0.5 + 0.02, smoothstep(0.35, 0.6, pale)), worn * 0.75);
-      // Its hurts, in steps: soot spreads from its wounds, then the plates there are gone and the frame shows, embers at the edge.
-      float bare = 0.0, ember = 0.0;
-      if (uHurt > 0.5 && vFinish.w > 0.5) {
-        float ragged = noise3(vAt * 4.0) * 0.5 + noise3(vAt * 11.0) * 0.3, near = 9.0;
-        for (int i = 0; i < ${WOUNDS}; i++) if (float(i) < uHurt) near = min(near, distance(vAt, uWound[i]) - (0.16 + 0.08 * uHurt * uHurt) * (1.0 - 0.15 * float(i)));
-        near = (near + ragged * 0.42 - 0.16);
-        float burnt = 1.0 - smoothstep(0.0, 0.3 + 0.15 * uHurt, near);
-        burnt = max(burnt, 0.8 * smoothstep(0.66 - 0.09 * uHurt, 0.76 - 0.08 * uHurt, noise3(vAt * 1.7 + 7.0) * 0.8 + noise3(vAt * 7.0) * 0.2)); // and scorches all over it
-        paint = mix(paint, vec3(0.018, 0.016, 0.015), 0.88 * burnt);
-        bare = uHurt > 1.5 ? 1.0 - smoothstep(-0.03, 0.0, near + 0.06) : 0.0;
-        vec3 rib = abs(fract(vAt * vec3(2.3, 2.3, 2.6)) - 0.5);
-        float frame = smoothstep(0.42, 0.45, max(rib.x, rib.z));
-        paint = mix(paint, mix(vec3(0.012, 0.01, 0.009) + 0.05 * noise3(vAt * 14.0) * vec3(1.0, 0.8, 0.65), vec3(0.11, 0.1, 0.1), frame * smoothstep(0.3, 0.5, noise3(vAt * 3.3 + 3.0))), bare);
-        ember = uHurt > 2.5 ? (1.0 - smoothstep(0.0, 0.02, abs(near + 0.055))) * smoothstep(0.42, 0.75, noise3(vAt * 9.0)) : 0.0;
+      // Its hurts (uHurt, uOpen: hurtHull), wound by wound: soot spreads round it, then its plate is torn away. Through
+      // the hole its torn edge, the ship's frame under it, and past that what burns inside. What it carries is only blackened, so
+      // it can still be told, and so is flesh; lengths in the Wayfarer's units.
+      vec3 ember = vec3(0.0);
+      if (uHurt > 0.01 && (abs(vFire) < 0.5 || vFire < -1.5)) { // not its lights or its glass
+        vec3 at = vAt / uUnit, into = normalize(vInto);
+        float ragged = (noise3(at * 4.0) * 0.5 + noise3(at * 11.0) * 0.3) * 0.42 - 0.16, near = 9.0, under = 9.0, most = min(uHurt, 3.4);
+        for (int i = 0; i < ${WOUNDS}; i++) {
+          float open = uOpen[i], reach = (0.14 + 0.062 * most * most) * (1.0 - 0.15 * float(i)) * open - 0.8 * (1.0 - open);
+          near = min(near, distance(at, uWound[i] / uUnit) - reach);
+          under = min(under, distance(at + into * 0.07, uWound[i] / uUnit) - reach);
+        }
+        near += ragged;
+        under += ragged;
+        float burnt = 1.0 - smoothstep(0.0, 0.3 + 0.15 * most, near);
+        burnt = max(burnt, 0.85 * min(uHurt, 1.0) * smoothstep(0.56 - 0.07 * most, 0.66 - 0.065 * most, noise3(at * 1.7 + 7.0) * 0.8 + noise3(at * 7.0) * 0.2)); // and scorches all over it
+        paint = mix(paint, vec3(0.018, 0.016, 0.015), (0.92 - 0.35 * vTough) * burnt);
+        float torn = smoothstep(1.5, 2.0, uHurt), hole = near + 0.06 + 0.6 * (1.0 - torn);
+        if (hole < 0.0 && vTough < 0.5) {
+          vec3 deep = at + into * 0.1, rib = abs(fract(deep * vec3(2.3, 2.3, 2.6)) - 0.5);
+          float edge = step(0.0, under + 0.06), frame = (1.0 - edge) * smoothstep(0.4, 0.43, max(rib.x, rib.z)) * smoothstep(0.25, 0.4, noise3(deep * 3.3 + 3.0));
+          float fire = smoothstep(0.52, 0.85, noise3((at + into * 0.45) * vec3(4.6, 4.6, 3.4))) * smoothstep(0.08, 0.45, -hole) * smoothstep(1.8, 3.0, uHurt);
+          paint = mix(mix(vec3(0.012, 0.01, 0.009), vec3(0.12, 0.11, 0.105), frame), vec3(0.2, 0.19, 0.18), edge);
+          ember = vec3(0.5, 0.08, 0.012) * fire * (1.0 - 0.85 * max(frame, edge)) * uGlow;
+        }
+        if (vTough < 0.5) ember += vec3(0.75, 0.24, 0.05) * smoothstep(2.0, 3.0, uHurt) * (1.0 - smoothstep(0.0, 0.02, abs(hole - 0.005))) * smoothstep(0.42, 0.75, noise3(at * 9.0)) * uGlow; // its edge still hot
       }
       diffuseColor.rgb = vFire > 0.5 ? vec3(0.0) : paint;`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;')
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vFinish.y, 0.7, worn);')
     .replace('#include <emissivemap_fragment>', `
       float facing = saturate(dot(normal, normalize(vViewPosition)));
-      totalEmissiveRadiance += vec3(0.75, 0.24, 0.05) * ember;
+      totalEmissiveRadiance += ember;
       if (vFire > 2.5) totalEmissiveRadiance += vPaint * 0.42 * uVein * (0.35 + 0.65 * facing);
       else if (vFire > 1.5) totalEmissiveRadiance += vPaint * 0.75 * uLamp;
       else if (vFire > 0.5) totalEmissiveRadiance += mix(vPaint, vec3(1.0), 0.65 * vLit * vLit) * (0.05 + 0.95 * vLit * vLit) * uFire;
@@ -135,7 +149,7 @@ export function shipMaterial(paints, { rim = null, moves, wounds = Array.from({ 
   m.userData.u = {
     uPaint: { value: SLOTS.map((s) => paints[s]) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...FINISH[s])) },
     ...moves.uniforms,
-    uFill: { value: FILL }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uHeat: { value: 0 }, uBrace: { value: new THREE.Color(0, 0, 0) }, uVein: { value: 1 }, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
+    uFill: { value: FILL }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uOpen: { value: new Array(WOUNDS).fill(0) }, uGlow: { value: 1 }, uUnit: { value: 1 }, uHeat: { value: 0 }, uBrace: { value: new THREE.Color(0, 0, 0) }, uVein: { value: 1 }, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
   };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'ship-kit';
@@ -156,6 +170,14 @@ const paintOf = (geometry, u, moves) => (t, out) => {
   return true;
 };
 
+/** How far wound `i` is open, 0 to 1, on a hull hurt `hurt`: the first is scorched from 1 and torn from 2, and each other opens a step after the one before it. */
+export const openOf = (hurt, i) => THREE.MathUtils.smoothstep(hurt - (i > 0 ? i + 1 : 0), 0, 1);
+/** Draws the hull whose dials are `u` as hurt as `hurt` (damagelook.js hurtOf). */
+export function hurtHull(u, hurt) {
+  u.uHurt.value = hurt;
+  for (let i = 0; i < WOUNDS; i++) u.uOpen.value[i] = openOf(hurt, i);
+}
+
 /**
  * A ship drawn into `kit`, put together: two meshes, so two draws, in `object` (one, and `flame` null, with no engine). `palette` its side's paints
  * (gen/palettes.js wornPalette), `radius` its size in the world, `flame` its engines' drawn size (what the ship's
@@ -163,7 +185,7 @@ const paintOf = (geometry, u, moves) => (t, out) => {
  * `wounds` where it is wounded (woundsOf), else picked by `seed` from what is drawn, weapons and all: pick them from the
  * bare hull to keep them where they are whatever it carries.
  * `pose(state, length)` stands its moving parts as `state` says (motion.js) and burns its flames `length` long
- * (flames.js flameLength). The hull's dials are `hull.material.userData.u` (uHurt 0 to 3, uLamp, uFill, uRim), the
+ * (flames.js flameLength). The hull's dials are `hull.material.userData.u` (uLamp, uFill, uRim), the
  * glow's `flame.userData.glow`; `moves.stock` and `moves.hide` spend a rack's rounds and take a part off.
  * A finished ship's geometry and materials are its own: dispose of them with it.
  */

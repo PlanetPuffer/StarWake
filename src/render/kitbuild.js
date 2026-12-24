@@ -9,7 +9,7 @@ import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, layoutsOf } from
 import { BOSS_DRAW, BOSS_PARTS, DRAWN, HOSTED, unitOf } from '../gen/shipkit/bosses.js';
 import { createKit } from '../gen/shipkit/kit.js';
 import { arm } from '../gen/shipkit/arsenal.js';
-import { spotsOn } from '../gen/shipkit/spots.js';
+import { placesOn, spotsOn } from '../gen/shipkit/spots.js';
 import { KIT_DESIGNS } from '../gen/shipkit/fit.js';
 import { hardwareParts } from '../gen/hardware.js';
 import { ROLE_RADIUS, planShip } from '../gen/shipplan.js';
@@ -18,6 +18,7 @@ import { kitLoadout } from '../sim/kits.js';
 import { statsFor } from '../sim/arsenal.js';
 import { WIDEST_HALO, flameReach, flamesOf } from './kitflames.js';
 import { partGeometries } from './partgeometry.js';
+import { CHASE } from './camera.js';
 
 const UNSIDED = 'hegemony'; // who builds a ship whose plan does not say, with no one to say it
 /** What of a raider or a boss `plan` is drawn by, `{ role, side }`, or null for any other plan. Its design says who built it, but a dropship's and a part's on its host's mount: `builder` does; a part some bosses share is told by its `host`'s role (bosses.js HOSTED). */
@@ -91,11 +92,33 @@ function hardware(k, made, spec, run) {
 /** The mouths of guns drawn at `points`, in the ship's own units: one off the middle line has a twin. */
 const mouthsOf = (points) => points.flatMap(([x, y, z]) => (x ? [[x, y, z], [-x, y, z]] : [[x, y, z]]));
 
+const places = new Map(); // by hull, where it may be wounded (spots.js placesOn): told from the bare fine hull once, so near or far, and whatever it carries, a ship is wounded in the same places
+/** Where `spec`'s hull may be wounded, a slice at a time; `bare`: it in a kit, fine and just drawn, its seats to be kept `clear`, asked for the first time. */
+function* placesOf(spec, bare) {
+  const key = JSON.stringify(spec.raider ? [spec.raider, spec.side, spec.alt] : [spec.id, spec.turrets, spec.mounts]);
+  if (!places.has(key)) {
+    yield;
+    const { k, clear } = bare();
+    yield;
+    const sketch = k.sketch();
+    yield;
+    places.set(key, placesOn(sketch, createRng(5).fork(`wounds ${spec.raider ?? spec.id}`), { parts: k.parts, clear, unit: woundUnit(spec), eye: spec.raider ? null : BEHIND }));
+    sketch.dispose();
+  }
+  return places.get(key);
+}
+const BEHIND = new Vector3(...CHASE), YOURS = middleOf('wayfarer');
+/** How big `spec`'s ship is to the Wayfarer, which its wounds go by. */
+const woundUnit = (spec) => middleOf(spec.raider ?? spec.id) / YOURS;
+/** What stands on `made`'s seats, its guns by their middles. */
+const seatsOf = (made) => [...made.guns.map(({ at: [x, y, z], u }) => ({ at: [x, y, z + u], u })), ...made.secondary];
+
 /**
  * Builds `spec`'s ship, the fine one or the far one, a slice at a time; returns `{ geometry, flames, parts, ranges,
- * anchors, muzzles, mounts, flame, halo, band, night }`: `ranges` the triangles [from, to) of the hull and of each slot
+ * anchors, muzzles, mounts, flame, halo, band, night, wounds, woundUnit }`: `ranges` the triangles [from, to) of the hull and of each slot
  * (`primary`, `secondary-1`, `shield`, `module-1`…, `bars`), `anchors` where each slot's labels point, `mounts` where a
- * raider's turrets stand, `halo` the widest its glow stands far off. A raider has no `ranges`, `anchors`, `band` or `night`.
+ * raider's turrets stand, `halo` the widest its glow stands far off, `wounds` where its hull may be wounded and
+ * `woundUnit` how big they are to the Wayfarer's. A raider has no `ranges`, `anchors`, `band` or `night`.
  */
 function build(spec, fine) {
   return spec.raider ? buildRaider(spec, fine) : buildFitted(spec, fine);
@@ -105,10 +128,15 @@ function* buildFitted(spec, fine) {
   const k = createKit({ fine }), made = DRAW[spec.id](k, { turrets: spec.turrets, mounts: spec.mounts }), ranges = {};
   const run = (slot, draw) => { const from = k.size(); draw(); (ranges[slot] ??= []).push([from, k.size()]); };
   ranges.hull = [[0, k.size()]];
+  const wounds = yield* placesOf(spec, () => {
+    if (fine) return { k, clear: seatsOf(made) };
+    const near = createKit();
+    return { clear: seatsOf(DRAW[spec.id](near, { turrets: spec.turrets, mounts: spec.mounts })), k: near };
+  });
   yield;
   if (spec.growth) {
     const rng = createRng(5).fork(`growth ${spec.id}`), bare = k.finish({ shade: false });
-    const spots = spotsOn(bare, rng, { count: 7, apart: 0.8, faces: (n) => n.y > 0.5, clear: [...made.guns.map(({ at: [x, y, z], u }) => ({ at: [x, y, z + u], u })), ...made.secondary] });
+    const spots = spotsOn(bare, rng, { count: 7, apart: 0.8, faces: (n) => n.y > 0.5, clear: seatsOf(made) });
     bare.dispose();
     run('hull', () => overgrow(k, spots, rng));
     yield;
@@ -122,6 +150,9 @@ function* buildFitted(spec, fine) {
   // Round all of it wherever its parts stand (its sphere, at the scale it is drawn: kitScale), so a ship out of view is not drawn.
   const [least, most] = ROLE_RADIUS[spec.id], middle = (least + most) / 2;
   geometry.boundingSphere = new Sphere(new Vector3(), middle);
+  // What it carries is told from its hull by a round of -1, where it is none: wounds do not tear it (kitship.js).
+  const { round } = geometry.attributes;
+  for (const [slot, runs] of Object.entries(ranges)) if (slot !== 'hull') for (const [from, to] of runs) for (let v = from * 3; v < to * 3; v++) if (round.getX(v) === 0) round.setX(v, -1);
   const flames = flamesOf(k.engines, { fine, reach: flameReach(k.engines, k.parts, { flame: made.flame, radius: most, scale: least / middle }) });
   const { hardpoints } = made;
   const [{ at: [x, y, z], u }] = made.guns;
@@ -129,7 +160,7 @@ function* buildFitted(spec, fine) {
   made.secondary.slice(0, spec.secondaries.length).forEach((seat, i) => { anchors[`secondary-${i + 1}`] = seat.at; });
   if (spec.shield) anchors.shield = hardpoints.shield.tip;
   spec.modules.forEach((_, i) => { anchors[`module-${i + 1}`] = hardpoints.module[i].at; });
-  return { users: 0, geometry, flames, parts: k.parts, ranges, anchors, muzzles: mouthsOf(made.guns.map((g) => g.at)), mounts: null, flame: made.flame, halo: WIDEST_HALO, band: made.band, night: made.night };
+  return { users: 0, geometry, flames, parts: k.parts, ranges, anchors, muzzles: mouthsOf(made.guns.map((g) => g.at)), mounts: null, flame: made.flame, halo: WIDEST_HALO, band: made.band, night: made.night, wounds, woundUnit: woundUnit(spec) };
 }
 
 const RAIDER_FLAME = 0.35;  // a raider's engines' drawn size, a share of its radius
@@ -140,6 +171,12 @@ const LUMP = 0.4, LUMPS = 4; // the Bloom's growth on it: a lump's unit in its r
 /** `spec`'s raider (raiderSpec), as `build` gives it. */
 function* buildRaider({ raider: role, side, alt, growth }, fine) {
   const k = createKit({ fine }), made = drawRaider(k, { role, side, alt }), middle = middleOf(role);
+  const wounds = yield* placesOf({ raider: role, side, alt }, () => {
+    if (fine) return { k };
+    const near = createKit();
+    drawRaider(near, { role, side, alt });
+    return { k: near };
+  });
   yield;
   if (growth) {
     const rng = createRng(5).fork(`growth ${role}`), bare = yield* k.finishSteps({ shade: false }), u = LUMP * middle;
@@ -150,7 +187,7 @@ function* buildRaider({ raider: role, side, alt, growth }, fine) {
   }
   const geometry = yield* k.finishSteps();
   geometry.boundingSphere = new Sphere(new Vector3(), middle * (role === 'buzzsaw' ? GUARD_REACH : RAIDER_REACH));
-  const built = { users: 0, geometry, parts: k.parts, muzzles: mouthsOf(made.guns), mounts: made.mounts };
+  const built = { users: 0, geometry, parts: k.parts, muzzles: mouthsOf(made.guns), mounts: made.mounts, wounds, woundUnit: woundUnit({ raider: role }) };
   if (k.engines.length === 0) return { ...built, flames: null, flame: 0, halo: 1 };
   const [least, most] = ROLE_RADIUS[role], flame = made.flame ?? middle * RAIDER_FLAME, mouths = k.engines.reduce((sum, [, , , w, h]) => sum + Math.max(w, h) ** 2, 0);
   const halo = Math.max(1, Math.cbrt((RAIDER_LIGHT * made.light * middle ** 2) / mouths)); // a glow's light goes by its mouth's area and by its halo's cube

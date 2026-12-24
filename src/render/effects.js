@@ -372,6 +372,9 @@ void main() {
   gl_FragColor = vec4(uColor * (0.35 * rim + 1.4 * hit) * uStrength, 1.0);
 }`;
 
+/** A number up to half `n` either way. */
+const off = (n) => (Math.random() - 0.5) * n;
+
 export function createEffects(scene) {
   const light = createParticles(scene, MAX_PARTICLES, { smoke: false, name: 'light' });
   const smoke = createParticles(scene, MAX_SMOKE, { smoke: true, name: 'smoke' });
@@ -514,8 +517,21 @@ export function createEffects(scene) {
       burst(light, p, 8, 6 + sz * 6, HOT, Math.max(0.5, sz * 0.25), 0.35, 2.5);
       burst(smoke, p, 1, 2, SMOKES, sz * 1.2, 0.9, 1.5, 0, 1.4);
     },
-    /** A hull panel torn loose at `p`, flung at `vel`, of `color` (a hex or a Color) and `sz` across, tumbling away. */
-    panel(p, vel, color, sz) {
+    /**
+     * What comes off your own hurt hull at `p`, `what` 'smoke' (in `shade`), 'flame', 'sparks' or 'pops'. The camera sits
+     * just behind it, so it is small, and goes with the ship (`flow`, the way it streams in the world) instead of being left
+     * where it was, in the camera's way.
+     */
+    ownDamage(p, flow, what, shade) {
+      if (what === 'smoke') smoke.spawn(p, flow.x + off(1.2), flow.y + off(1.2), flow.z + off(1.2), DAMAGE_SMOKE[shade], 0.2 + Math.random() * 0.14, 0.4 + Math.random() * 0.2, 0, 0, 3.2);
+      else if (what === 'flame') light.spawn(p, flow.x + off(2), flow.y + off(2), flow.z + off(2), EMBERS[Math.floor(Math.random() * EMBERS.length)], 0.2 + Math.random() * 0.2, 0.08 + Math.random() * 0.12, 0);
+      else {
+        if (what === 'pops') light.spawn(p, flow.x, flow.y, flow.z, FLASH, 0.9, 0.07, 0);
+        for (let i = 0; i < 5; i++) light.spawn(p, flow.x + off(9), flow.y + off(9), flow.z + off(9), EMBERS[i % 2], 0.09 + Math.random() * 0.07, 0.2 + Math.random() * 0.3, 0);
+      }
+    },
+    /** A hull panel torn loose at `p`, flung at `vel`, of `color` (a hex or a Color) and `sz` across, tumbling away for about `life` seconds. */
+    panel(p, vel, color, sz, life = PANEL_LIFE) {
       const b = panels.find((x) => x.life <= 0);
       if (!b) return;
       livePanels++;
@@ -526,7 +542,7 @@ export function createEffects(scene) {
       b.quat.setFromAxisAngle(_side.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), Math.random() * Math.PI);
       b.spin = 2 + Math.random() * 5;
       b.size = sz;
-      b.life = PANEL_LIFE * (0.7 + Math.random() * 0.5);
+      b.life = life * (0.7 + Math.random() * 0.5);
       b.color.set(color).multiplyScalar(0.8);
     },
     /** A ship or shell blowing up: a flash, a cooling fireball, sparks, smoke and dark shards. */

@@ -225,3 +225,15 @@ test('warned of, all it is drawn from is built before it lands', () => {
     actors.dispose();
   }
 });
+
+test('each part is wounded on its own hull, one of bare metal too', () => {
+  for (const role of BOSSES) for (const p of partsOf(role, 1)) {
+    const { wounds, geometry, woundUnit } = get(specOf(p.plan, null, p.host), true), { position } = geometry.attributes, v = new THREE.Vector3();
+    assert.ok(wounds.length >= 3, `${role}: ${p.drawn} has ${wounds.length} wounds`);
+    for (const at of wounds) {
+      let near = Infinity;
+      for (let i = 0; i < position.count; i++) near = Math.min(near, v.fromBufferAttribute(position, i).distanceTo(at));
+      assert.ok(near < 1.2 * woundUnit, `${role}: ${p.drawn} is wounded ${near.toFixed(1)} off it`);
+    }
+  }
+});
