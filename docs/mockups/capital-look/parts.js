@@ -83,7 +83,7 @@ export function gallery(k, outer, inner, [z0, z1], [s0, s1], { every = 1.7, salt
 
 /**
  * A bay: a room let into the flank on `side`, its mouth at `x`, `[y, z]` its middle, `h` tall, `l` long, `deep`. Lit from within along
- * its ceiling and down its far corners, a deck with lines on it, crates, a gantry, craft parked at its back wall. `door` 0 open to 1
+ * its ceiling and down its far corners, a deck with lines on it, crates, a gantry, a craft parked in the middle of its deck. `door` 0 open to 1
  * shut: its two halves. `heavy`: the Hegemony's frame.
  */
 export function bay(k, side, { x, y, z, h = 3.6, l = 4, deep = 3.2 }, { door = null, heavy = false, craft = true, salt = 0 } = {}) {

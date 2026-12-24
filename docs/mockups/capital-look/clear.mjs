@@ -23,7 +23,7 @@ for (const name of Object.keys(PLACES)) {
   if (name === 'talon' || name === 'lyre') say(`${name}: today's lane`, least(list, today));
   if (name === 'talon') for (const [r, a, b] of [[120, -300, -180], [130, -280, -200]]) say(`talon: round the hull at ${r}, z ${a} to ${b}`, least(list, round(r, a, b)));
   if (name === 'lyre') say('lyre: down the gap', least(list, slot));
-  if (PLACES[name].plan === 'bastion') for (const [i, [x, z]] of COLUMNS.entries()) say(`${name}: column ${i + 1} (needs ${COLUMN.radius})`, least(list, [40, 70, 100, 140, 180].map((y) => [x, y, z])));
+  if (PLACES[name].plan === 'bastion') for (const [i, [x, z]] of COLUMNS.entries()) say(`${name}: column ${i + 1} (needs ${COLUMN.radius})`, least(list, Array.from({ length: 63 }, (_, i) => 34 + 3 * i).map((y) => [x, y, z])));
   const bays = PLACES[name].parts.filter((p) => p.kind === 'bay' && p.pos[0] > 0);
-  say(`${name}: into its bays, from 200 off to 6 inside`, least(list, bays.flatMap(({ pos: [x, y, z] }) => Array.from({ length: 14 }, (_, i) => [10 * x + 26 + 14 * i, 10 * y, 10 * z]))));
+  say(`${name}: into its bays, from 200 off to 16 inside`, least(list, bays.flatMap(({ pos: [x, y, z] }) => Array.from({ length: 23 }, (_, i) => [10 * x + 16 + 10 * i, 10 * y, 10 * z]))));
 }

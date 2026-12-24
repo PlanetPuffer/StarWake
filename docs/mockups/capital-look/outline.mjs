@@ -16,7 +16,7 @@ try {
   const url = await p.evaluate(async ([ships, LABEL]) => {
     const V = [['side', 640, 330], ['front', 330, 330], ['quarter', 560, 330], ['top', 640, 330]], W = V.reduce((s, v) => s + v[1], 0), H = 366, c = document.createElement('canvas'), g = c.getContext('2d');
     c.width = W; c.height = H * ships.length; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-    for (const [i, n] of ships.entries()) { let x = 0, tris; for (const [v, w, h] of V) { const o = window.outline(n, v, w, h); tris = o.tris; const im = new Image(); im.src = o.url; await im.decode(); g.drawImage(im, x, i * H + 36); x += w; } g.fillStyle = '#c33'; g.font = '600 26px Helvetica'; g.fillText(`${LABEL[n] ?? n.toUpperCase()}${tris ? `  ${tris}` : ''}`, 10, i * H + 28); }
+    for (const [i, n] of ships.entries()) { let x = 0; for (const [v, w, h] of V) { const o = window.outline(n, v, w, h); const im = new Image(); im.src = o.url; await im.decode(); g.drawImage(im, x, i * H + 36); x += w; } g.fillStyle = '#c33'; g.font = '600 26px Helvetica'; g.fillText(`${LABEL[n] ?? n.toUpperCase()}`, 10, i * H + 28); }
     return c.toDataURL('image/jpeg', 0.9);
   }, [ships, LABEL]);
   writeFileSync(out, Buffer.from(url.split(',')[1], 'base64'));

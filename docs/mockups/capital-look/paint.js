@@ -75,17 +75,13 @@ attribute vec4 finish; attribute vec3 edge; attribute float lit, glow; attribute
 varying vec3 vBask; varying vec4 vFinish; varying vec3 vEdge, vAt; varying float vLit, vGlow;
 void main() { vFinish = finish; vEdge = edge; vAt = position; vLit = lit; vGlow = glow; vBask = bask;`;
 const FRAGMENT = `
-uniform float uFill, uBask, uFire, uLamp, uWindow, uTime, uDead; uniform vec3 uRim; uniform vec4 uWound[${WOUNDS}]; uniform vec4 uKeep;
+uniform float uFill, uBask, uFire, uLamp, uWindow, uTime; uniform vec3 uRim; uniform vec4 uWound[${WOUNDS}];
 varying vec3 vBask; varying vec4 vFinish; varying vec3 vEdge, vAt; varying float vLit, vGlow;
 float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
     mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }
-void main() {
-  // Broken: only what stands between uKeep's two torn edges (z) is of this piece.
-  float ragged = (noise3(vAt * 0.09) - 0.5) * 26.0 + (floor(noise3(vAt * vec3(0.3, 0.3, 0.05)) * 5.0) - 2.0) * 1.8;
-  float tear = min(vAt.z + ragged - uKeep.x, uKeep.y - vAt.z - ragged);
-  if (tear < 0.0) discard;`;
+void main() {`;
 
 function patch(shader) {
   Object.assign(shader.uniforms, this.userData.u);
@@ -99,23 +95,20 @@ function patch(shader) {
       worn = vFinish.w * (1.0 - smoothstep(0.03, 0.08 + 0.4 * smoothstep(0.45, 0.78, rub), worn));
       float pale = dot(vColor, vec3(0.3, 0.6, 0.1));
       paint = mix(paint, mix(vColor * 1.6 + 0.05, vColor * 0.5 + 0.02, smoothstep(0.35, 0.6, pale)), worn * 0.75);
-      float bare = 0.0, ember = 0.0, burnt = 0.0, torn = 0.0;
+      float bare = 0.0, ember = 0.0, burnt = 0.0;
       if (vGlow < 0.5) {
         float rough = noise3(vAt * 0.16) * 0.6 + noise3(vAt * 0.55) * 0.4, near = 1e3;
         for (int i = 0; i < ${WOUNDS}; i++) if (uWound[i].w > 0.0) near = min(near, distance(vAt, uWound[i].xyz) - uWound[i].w);
         near += (rough - 0.5) * 16.0;
-        burnt = max(1.0 - smoothstep(-2.0, 14.0, near), 1.0 - smoothstep(0.0, 26.0, tear + (rough - 0.5) * 20.0));
+        burnt = 1.0 - smoothstep(-2.0, 14.0, near);
         bare = 1.0 - smoothstep(-5.0, -4.0, near);
-        torn = 1.0 - smoothstep(0.0, 1.5, tear);
         paint = mix(paint, vec3(0.016, 0.014, 0.013), 0.9 * burnt);
         vec3 rib = abs(fract(vAt * vec3(0.05, 0.07, 0.11) + 0.5 * noise3(vAt * 0.045)) - 0.5); // decks and frames, buckled
         float frame = max(smoothstep(0.42, 0.44, rib.y), 0.7 * smoothstep(0.44, 0.46, rib.z) * step(0.35, noise3(vAt * 0.09)));
         paint = mix(paint, mix(vec3(0.006), vec3(0.13, 0.12, 0.115), frame), bare);
-        ember = max((1.0 - smoothstep(0.0, 1.1, abs(near + 4.4))) * smoothstep(0.52, 0.78, noise3(vAt * 0.4)), torn * smoothstep(0.5, 0.8, noise3(vAt * 0.35 + 3.0)));
+        ember = (1.0 - smoothstep(0.0, 1.1, abs(near + 4.4))) * smoothstep(0.52, 0.78, noise3(vAt * 0.4));
         ember += 0.2 * bare * (1.0 - frame) * smoothstep(0.55, 0.8, noise3(vAt * 0.12 + vec3(0.0, 0.0, uTime * 0.3)));
       }
-      if (!gl_FrontFacing && uKeep.x > -900.0 || !gl_FrontFacing && uKeep.y < 900.0) paint = vec3(0.02, 0.018, 0.017) * (0.5 + noise3(vAt * 0.2));
-      paint = mix(paint, vec3(dot(paint, vec3(0.3, 0.6, 0.1))) * 0.55, uDead);
       diffuseColor.rgb = vGlow > 0.5 ? vec3(0.0) : paint;`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vFinish.x, 0.95, burnt);')
     .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = mix(vFinish.y, 0.6, worn * (1.0 - burnt));')
@@ -137,8 +130,8 @@ function patch(shader) {
 export function capitalMaterial({ fill = 0.14, rim = 0x10141a, window = 1 } = {}) {
   const m = new THREE.MeshStandardMaterial({ map: panelMap(), vertexColors: true, side: THREE.DoubleSide });
   m.userData.u = {
-    uFill: { value: fill }, uBask: { value: 1 }, uFire: { value: 1.3 }, uLamp: { value: 1.6 }, uWindow: { value: window }, uTime: { value: 0 }, uDead: { value: 0 },
-    uRim: { value: new THREE.Color(rim) }, uWound: { value: Array.from({ length: WOUNDS }, () => new THREE.Vector4()) }, uKeep: { value: new THREE.Vector4(-1e3, 1e3, 0, 0) },
+    uFill: { value: fill }, uBask: { value: 1 }, uFire: { value: 1.3 }, uLamp: { value: 1.6 }, uWindow: { value: window }, uTime: { value: 0 },
+    uRim: { value: new THREE.Color(rim) }, uWound: { value: Array.from({ length: WOUNDS }, () => new THREE.Vector4()) },
   };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'capital';

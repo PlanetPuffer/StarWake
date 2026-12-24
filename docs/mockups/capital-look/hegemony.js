@@ -1,7 +1,7 @@
 // Two shapes for the Hegemony's capital, in the ship kit's units (ten of the world's to one). Graphite and orange, thick sloped
 // plate, square engines, guns first: the yard that built the Bombard (src/gen/shipkit/cruisers.js).
 import { curve, hash, mix, SIDES, soup, strap } from './shapes.js';
-import { armour, bay, brick, clutter, fireNode, gallery, mainGun, mast, pipes, smallGun, stand, terraceGun, windows } from './parts.js';
+import { armour, bay, brick, clutter, fireNode, mainGun, mast, pipes, smallGun, stand, terraceGun, windows } from './parts.js';
 import { at, both } from './places.js';
 
 const inBay = (zs, z, w = 2.01) => zs.some((b) => Math.abs(z - b) < w);

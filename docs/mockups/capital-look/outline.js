@@ -19,7 +19,7 @@ function solids(plan) {
   }
   return g;
 }
-const get = (n) => (made[n] ??= n === 'meridian' ? solids(MERIDIAN) : n === 'bastion' ? solids(BASTION) : (() => { const k = createKit(); PLACES[n].draw(k); const m = new THREE.Mesh(k.finish({ shade: false }), black); m.scale.setScalar(UNIT); m.userData.tris = k.size(); return m; })());
+const get = (n) => (made[n] ??= n === 'meridian' ? solids(MERIDIAN) : n === 'bastion' ? solids(BASTION) : (() => { const k = createKit(); PLACES[n].draw(k); const m = new THREE.Mesh(k.finish({ shade: false }), black); m.scale.setScalar(UNIT); return m; })());
 window.outline = (n, view, w = 700, h = 340) => {
   r.setPixelRatio(1); r.setSize(w, h);
   scene.clear(); const m = get(n); scene.add(m);
@@ -27,6 +27,5 @@ window.outline = (n, view, w = 700, h = 340) => {
   c.position.copy(d).multiplyScalar(2300).add(new THREE.Vector3(0, 20, 0)); c.lookAt(0, 20, 0);
   if (view === 'top') { c.up.set(1, 0, 0); c.lookAt(0, 0, 0); }
   r.render(scene, c);
-  return { url: r.domElement.toDataURL('image/png'), tris: m.userData.tris };
+  return { url: r.domElement.toDataURL('image/png') };
 };
-window.ready = true;

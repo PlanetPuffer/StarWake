@@ -8,6 +8,7 @@ import { createMoves } from '../../../src/gen/shipkit/motion.js';
 import { flameMesh, flamesOf } from '../../../src/render/kitflames.js';
 import { createWreckFire } from '../../../src/render/wreckfire.js';
 import { bake, capitalMaterial, WOUNDS } from './paint.js';
+import { UNIT } from './shapes.js';
 import { PLACES } from './ships.js';
 
 const c = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k);
@@ -17,7 +18,7 @@ const PAINTS = {
 };
 const FILL = { compact: 0.3, hegemony: 0.46 };
 const SHIPS = { ...PLACES, vigil: { side: 'compact', draw: DRAW_CRUISER.vigil, parts: [] }, bombard: { side: 'hegemony', draw: DRAW_CRUISER.bombard, parts: [] } };
-const UNIT = 10, still = createMoves([]);
+const still = createMoves([]);
 
 /** What shines on ship `spec`'s own plate: its bays, warm; the Bastion's furnace. */
 const lampsOf = ({ side, parts }) => parts.flatMap(({ kind, pos: [x, y, z], normal }) => (kind === 'bay' ? [{ at: [x + normal[0] * 1.7, y + 1.1, z], color: c(side === 'compact' ? 0xffe2b8 : 0xffb070), reach: 7, k: side === 'compact' ? 0.8 : 3 }] : kind === 'forge' ? [{ at: [x, y + 1.6, z], color: c(0xff6a18), reach: 17, k: 6 }, { at: [x, y - 2.4, z], color: c(0xff5a10), reach: 14, k: 4 }] : []));
@@ -41,7 +42,7 @@ function build(name) {
 
 // --- The stage -------------------------------------------------------------------------------------------------------
 
-const S = { ships: {}, origin: new THREE.Vector3(), turn: new THREE.Quaternion(), extras: [] };
+const S = { ships: {}, origin: new THREE.Vector3(), turn: new THREE.Quaternion() };
 const scene = () => starwake.gfx.scene;
 /** A point of the stage's own frame in the world. */
 const at = (p) => new THREE.Vector3(...p).applyQuaternion(S.turn).add(S.origin);
@@ -67,7 +68,7 @@ function put(name, pos = [0, 0, 0], rot = [0, 0, 0], key = name) {
   return g.userData.triangles;
 }
 const away = (key) => { const g = S.ships[key]; if (g) g.removeFromParent(); };
-const clear = () => { for (const k of Object.keys(S.ships)) away(k); for (const e of S.extras) e.removeFromParent(); S.extras.length = 0; };
+const clear = () => { for (const k of Object.keys(S.ships)) away(k); };
 
 /** The game's capital at `pos`, turned `yaw`, with everything on it: `parts` with those a raid breaks. A sector holds two; the pictures stand three. */
 function capital(design, pos, yaw = 0, parts = false) {
@@ -105,17 +106,6 @@ function you(pos, look, n = 3, dt = 1 / 60) {
   for (const id of ['screen', 'hud']) document.getElementById(id)?.style.setProperty('display', 'none');
 }
 
-/** A straight glowing line from `a` to `b` (stage frame), `wide` across, `color` burning at `k`. */
-function line(a, b, wide, color, k = 2) {
-  const A = at(a), B = at(b), g = new THREE.CylinderGeometry(wide / 2, wide / 2, A.distanceTo(B), 10, 1, true).rotateX(Math.PI / 2);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c(color, k), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }));
-  m.position.copy(A).lerp(B, 0.5);
-  m.lookAt(B);
-  scene().add(m);
-  S.extras.push(m);
-  return m;
-}
-
 /** The picture as the camera at `eye` sees it, looking at `look`, `fov` high: a JPEG. */
 function snap({ eye, look, fov = 45, quality = 0.92, type = 'image/jpeg' }) {
   const { gfx, view } = starwake, { camera } = gfx, was = camera.fov;
@@ -150,8 +140,8 @@ function burn(list, time = 3) {
 }
 /** A blast at `pos` (stage), `size` times a ship's. */
 const boom = (pos, size) => starwake.view.effects.explosion(at(pos), size);
-/** Dials of ship `key`'s paint: `{ uFire: 2, uKeep: [z0, z1] … }`. */
-function dial(key, dials) { const u = S.ships[key].userData.u; for (const [n, v] of Object.entries(dials)) if (Array.isArray(v)) u[n].value.fromArray([...v, 0, 0]); else u[n].value = v; }
+/** Dials of ship `key`'s paint: `{ uFire: 2 … }`. */
+function dial(key, dials) { const u = S.ships[key].userData.u; for (const [n, v] of Object.entries(dials)) u[n].value = v; }
 const flame = (key, k) => { S.ships[key].userData.flame.userData.set(k); S.ships[key].userData.flame.visible = k > 0; };
 
-window.ships = { burn, boom, dial, flame, S, THREE, stand, put, away, clear, rocks, capital, breakParts, you, line, snap, hurt, at };
+window.ships = { burn, boom, dial, flame, S, THREE, stand, put, away, clear, rocks, capital, breakParts, you, snap, hurt, at };

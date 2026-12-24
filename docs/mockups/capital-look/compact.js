@@ -158,7 +158,7 @@ export function talon(k) {
 const HORN = [[-45, 0.08, 0.4, 0.3, 8.8, 19.0], [-42.6, 0.9, 1.9, 2.2, 10.2, 14.9], [-38, 1.8, 3.0, 3.5, 11.8, 9.7], [-32, 2.5, 3.8, 4.5, 12.8, 5.0], [-25, 3.0, 4.3, 5.0, 12.9, 1.8], [-17, 3.3, 4.5, 5.2, 12.1, 0.4], [-8, 3.3, 4.6, 5.4, 11.0, 0], [4, 3.4, 4.7, 5.6, 9.4, 0], [16, 3.5, 4.8, 5.7, 7.4, 0], [27, 3.8, 4.9, 5.6, 5.7, 0.1], [36, 3.9, 4.5, 4.9, 5.0, 0.3], [40.5, 3.6, 3.8, 4.1, 4.9, 0.3]];
 const LYR = [[0, 1], [0.52, 0.94], [1, 0.43], [1, -0.36], [0.72, -0.8], [0.25, -1], [0, -1]];
 /** The bar across the horns' throats, bowed up; and the crescent of a keel that hangs under the gap. */
-const BAR = arch({ z: -33.5, y: 5.6, wide: 12.4, tall: 6.4, up: 1, sweep: 3.4, chord: [4.6, 3.0, 5], thick: [1.3, 0.9, 1.2], foot: 0.0, pow: 1.4 });
+const BAR = arch({ z: -33.5, y: 5.6, wide: 12.4, tall: 6.4, sweep: 3.4, chord: [4.6, 3.0], thick: [1.3, 0.9], pow: 1.4 });
 const KEELS = curve([[0, -4.2, 27], [0, -9.6, 20], [0, -14.2, 9], [0, -15.0, -3], [0, -11.4, -14], [0, -6.0, -22]]);
 const CRESCENT = strap((t) => ({ p: KEELS(t), face: [0, -1, 0], wide: keyed([[0, 1.6], [0.45, 5.2], [0.8, 3.6], [1, 0.4]])(t), thick: keyed([[0, 1.8], [0.45, 2.2], [1, 0.4]])(t) }));
 const hornX = (z) => { let i = 0; while (i < HORN.length - 2 && z > HORN[i + 1][0]) i++; const [a, b] = [HORN[i], HORN[i + 1]], t = (z - a[0]) / (b[0] - a[0]); return [mix(a[4], b[4], t) + mix(a[1], b[1], t), mix(a[4], b[4], t) - mix(a[1], b[1], t), mix(a[5] + a[2], b[5] + b[2], t), mix(a[5] - a[3], b[5] - b[3], t)]; };
@@ -203,7 +203,7 @@ export function lyre(k) {
   for (const s of SIDES) for (const z of [-8, 6.6]) { const q = hornX(z); stay(k, [s * 1.8, 0, z], [s * (q[1] + 0.5), 0.3, z - 1.4], 1.9, 0.6); }
   for (const z of [-7.6, 7]) stay(k, [0, 1.6, z], [0, 4.6, z + 1.4], 2.2, 0.7);
   // The bar, and what stands on it.
-  const B = strap((t) => { const q = BAR.at(t); return { p: [q.p[0], q.p[1], q.p[2] + (q.trail - q.lead) / 2], face: [...q.out, 0], wide: q.lead + q.trail, thick: q.thick }; });
+  const B = strap((t) => { const q = BAR(t); return { p: [q.p[0], q.p[1], q.p[2] + (q.trail - q.lead) / 2], face: [...q.out, 0], wide: q.lead + q.trail, thick: q.thick }; });
   B.draw(k, { n: 26, paint: (i, j) => (j < 5 ? 'body' : 'patch') }); dress(k, B, 9, { t0: 0.12, t1: 0.88, salt: 60 });
   mainGun(k, B.spot(0.5, 0, 0.3), [0, 1, 0], { r: 2.0 });
   // The keel: a crescent hung from the neck and the stern by stays, like the rib of a hull not planked.

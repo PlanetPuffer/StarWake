@@ -47,5 +47,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const names = Object.keys(SCENES).filter((n) => !only.length || only.some((o) => n.includes(o)));
   const { p, close } = await open();
   const stop = setTimeout(close, 540000);
-  try { for (const n of names) { const t = Date.now(); await SCENES[n](p, (name, url) => save(join(out, `${name}.jpg`), url), out); console.log(n, `${Date.now() - t} ms`); } } finally { clearTimeout(stop); await close(); }
+  try { for (const n of names) { const t = Date.now(); await SCENES[n](p, (name, url) => save(join(out, `${name}.jpg`), url)); console.log(n, `${Date.now() - t} ms`); } } finally { clearTimeout(stop); await close(); }
 }

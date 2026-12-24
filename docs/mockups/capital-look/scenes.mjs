@@ -1,9 +1,8 @@
 // What each picture of the capitals is of. A scene is `(p, save) => …`: `p` the page (stage.js on `window.ships`),
 // `save(name, jpeg)`. Places are the stage's own, in the world's units: the capital at its middle, forward -z.
-import { seedFor } from '../../../src/gen/scene.js';
 
 /** An empty sector under the sky of `seed` (scripts/shot-scenarios.mjs SKIES), the star `bearing` round from the bow. */
-const SKY = { dark: seedFor('belt', 4248), blue: 6562, teal: 5920, gold: 6691, rose: 5290 };
+const SKY = { blue: 6562, rose: 5290 };
 export const empty = (p, { sky = 'rose', bearing = 0.9 } = {}) => p.evaluate(({ seed, bearing }) => {
   starwake.jumpToSector(9, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'solo', wing: 0 }, sectorSeed: seed });
   starwake.loop.setPaused(true);

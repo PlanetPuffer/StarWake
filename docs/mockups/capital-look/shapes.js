@@ -1,5 +1,5 @@
-// What the capital ships of this mockup are built from besides the ship kit (src/gen/shipkit/kit.js): blades swept along a
-// curve, arches of them, and rooms let into a hull. One of the kit's units is UNIT of the world's; forward -z, up +y.
+// What the capital ships of this mockup are built from besides the ship kit (src/gen/shipkit/kit.js): straps bent along a
+// curve, arches and shapes made face by face. One of the kit's units is UNIT of the world's; forward -z, up +y.
 import * as THREE from 'three';
 
 export const UNIT = 10;
@@ -47,43 +47,16 @@ export function loft(k, rows, { paint = () => 'body', ends = [true, true] } = {}
   s.into(k);
 }
 
-/** A blade's section: [share of its chord from the leading edge, share of its half thickness], the outer face then the inner. */
-const BLADE = [[0, 0], [0.1, 0.62], [0.32, 1], [0.7, 0.92], [1, 0.42], [1, -0.42], [0.7, -0.92], [0.32, -1], [0.1, -0.62]];
-
 /**
- * A blade swept along a curve: `at(t)` gives `{ p, out, lead, trail, thick }` for t from 0 to 1: a point, the unit way its outer
- * face looks, and how far its chord runs ahead of the point (-z) and behind it. `t0` to `t1` of it in `n` lengths; `grow`
- * stands it that much proud; `chord` ([from, to] shares) only that much of it. `spot(t, c, off)`: a point on its outer
- * (`off` > 0) or inner face, `c` of the way back.
+ * An arch over the ship, `at(t)` along it for t from 0 to 1 (one flank to the other): a point, the unit way its outer face looks, how
+ * far its chord runs ahead of the point (-z) and behind it, and its thickness. `wide` across its half and `tall` from its spring at
+ * height `y`; its flanks stand at `z`, its crown `sweep` ahead, on a curve (`pow`). `chord` and `thick`: [at a flank, at the crown].
  */
-export function blade(at, { grow = 0 } = {}) {
-  const point = (t, c, h) => { const q = at(t), z = q.p[2] - q.lead + (q.lead + q.trail) * c; return [q.p[0] + q.out[0] * h, q.p[1] + q.out[1] * h, z]; };
-  const half = (t) => at(t).thick / 2;
-  const across = (c) => { let i = 0; const s = BLADE.slice(0, 5); while (i < 3 && s[i + 1][0] < c) i++; return s[i][1] + ((s[i + 1][1] - s[i][1]) * (c - s[i][0])) / (s[i + 1][0] - s[i][0]); };
-  return {
-    at,
-    spot: (t, c, off = 0) => point(t, c, Math.sign(off || 1) * (half(t) * across(c)) + off),
-    draw(k, { t0 = 0, t1 = 1, n = 16, paint = () => 'body', proud = grow, chord = [0, 1], ends } = {}) {
-      const sect = chord[0] === 0 && chord[1] === 1 ? BLADE : [[chord[0], across(chord[0])], [mix(...chord, 0.5), across(mix(...chord, 0.5))], [chord[1], across(chord[1])], [chord[1], -across(chord[1])], [mix(...chord, 0.5), -across(mix(...chord, 0.5))], [chord[0], -across(chord[0])]];
-      loft(k, Array.from({ length: n + 1 }, (_, i) => { const t = mix(t0, t1, i / n); return sect.map(([c, h]) => point(t, c + Math.sign(c - 0.5) * (proud ? 0.012 : 0), h * half(t) + Math.sign(h) * proud)); }), { paint, ends });
-    },
+export function arch({ z, y, wide, tall, sweep, chord, thick, pow }) {
+  return (t) => {
+    const a = Math.PI * (t - 0.5), c = Math.max(0, Math.cos(a)), s = Math.sin(a), n = [s / wide, c / tall], l = Math.hypot(...n), w = mix(...chord, c ** 1.3);
+    return { p: [wide * s, y + tall * c, z - sweep * c ** pow], out: [n[0] / l, n[1] / l], lead: w * 0.45, trail: w * 0.55, thick: mix(...thick, c ** 1.3) };
   };
-}
-
-/**
- * An arch over (`up` 1) or under (-1) the ship: a horseshoe of blade `wide` across its half and `tall` from its spring at height `y`,
- * its feet drawn in at `foot` radians past its flanks. Its flank stands at `z`; its crown is `sweep` ahead, on a curve. `chord` [at
- * the flank, at the crown, at the foot] and `thick` likewise.
- */
-export function arch({ z, y = 0, wide, tall, up = 1, sweep, chord, thick, foot = 0.6, foots = foot, back = 0.3, pow = 2, span = [0, 1] }) {
-  const most = Math.PI / 2;
-  return blade((q) => {
-    const t = mix(span[0], span[1], q), a = mix(-most - foots, most + foot, t), c = Math.cos(a), s = Math.sin(a), high = Math.max(0, c), low = Math.max(0, -c);
-    const p = [wide * s, y + up * tall * c * (c < 0 ? 0.9 : 1), z - sweep * high ** pow + low * sweep * back];
-    const n = [s / wide, (up * c) / tall], l = Math.hypot(...n), of = ([f, cr, ft]) => (c >= 0 ? mix(f, cr, high ** 1.3) : mix(f, ft, low / Math.sin(foot || 1)));
-    const w = of(chord), th = of(thick);
-    return { p, out: [n[0] / l, n[1] / l], lead: w * 0.45, trail: w * 0.55, thick: th, a };
-  });
 }
 
 const V = (p) => new THREE.Vector3(...p);
