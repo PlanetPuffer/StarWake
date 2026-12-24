@@ -3044,6 +3044,7 @@ function roleState(role, rng) {
   if (role === 'dreadnought') {
     return {
       axis: randomUnit(rng, new Vector3()), beam: createBeam(rng.range(3, 5)), salvo: SALVO_FIRST, broadsides: createBroadsides(),
+      emitter: new Vector3(), // where its beam's emitter was a step ago
       course: createCourse(), veered: false, // off its leg to lie side-on or to close (see dreadnought.js)
     };
   }

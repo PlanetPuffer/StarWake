@@ -24,7 +24,7 @@ export const CARRIER_FIGHTERS = 6; // a carrier launches no more while this many
  * line counts, and the angle between the beams of a fan (its pattern's `split` of them).
  */
 export const BEAMS = Object.freeze({
-  dreadnought: Object.freeze({ charge: 2, sweep: 3, track: 78, range: 1100, damage: 45, width: 6.4, fan: 0 }),
+  dreadnought: Object.freeze({ charge: 2, sweep: 3, track: 52, range: 1100, damage: 45, width: 6.4, fan: 0 }),
   prism: Object.freeze({ charge: 2, sweep: 4, track: 55, range: 1200, damage: 26, width: 8, fan: (4 * Math.PI) / 180 }),
   shard: Object.freeze({ charge: 1.6, sweep: 2.5, track: 60, range: 900, damage: 32, width: 3, fan: (4 * Math.PI) / 180 }),
 });

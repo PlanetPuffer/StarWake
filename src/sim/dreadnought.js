@@ -7,7 +7,8 @@
 // stage, and its beam comes out in its last. Its numbers: boss.js BOSS_FORMS, BOSS_PHASES and BEAMS, ai.js ROLE_STATS.
 import { Quaternion, Vector3 } from 'three';
 import { FIRE, HOLD, ROLE_STATS, boltSpeed, curveAhead, flyCourse, lance, readTurn, steer, target, track, visible } from './ai.js';
-import { phaseOf, stageOf } from './boss.js';
+import { carryBeam } from './beam.js';
+import { emitterOf, phaseOf, stageOf } from './boss.js';
 import { BEHIND, aboard, inWay, roomAlong } from './course.js';
 import { forwardOf } from './flight.js';
 import { ON_AIM, gunPoint, turnPivot } from './pivots.js';
@@ -124,6 +125,9 @@ export function dreadnought(ship, sim, dt) {
     const x = side === 'right' ? 1 : -1;
     if (stepBroadside(broadsides[side], ship, sim, dt, ship.parts.filter((p) => p.alive && p.role === 'broadside' && p.mount.offset.x * x > 0))) warns = true;
   }
+  const { beam, emitter } = ship.ai, from = emitterOf(ship, _from);
+  if (beam.mode !== 'idle') carryBeam(beam, emitter, from, target(sim).position);
+  emitter.copy(from);
   const charging = beamOut(phase) && lance(ship, sim, dt, phase), c = sail(ship, sim, dt, phase);
   if (charging || warns) return { ...c, act: charging ? 'charge' : 'warn' };
   return Number.isFinite(phase.salvo) && racksDue(ship, sim, dt, phase.salvo) ? { ...c, act: 'launch' } : c;

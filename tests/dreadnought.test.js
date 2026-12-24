@@ -7,6 +7,7 @@ import { Quaternion, Vector3 } from 'three';
 import { FLIGHT_DEFAULTS } from '../src/sim/flight.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, POINTS, createSim } from '../src/sim/world.js';
 import { BEAMS, BOSS_PHASES, emitterOf, shipGap } from '../src/sim/boss.js';
+import { carryBeam, createBeam } from '../src/sim/beam.js';
 import { FALLS, piecePose } from '../src/sim/breakup.js';
 import { RACK_TELL, SALVO_FIRST } from '../src/sim/dreadnought.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
@@ -132,6 +133,13 @@ test("a player crossing the arc's plane faster than BEAM_TRACK gets away: the ce
   const slow = across(BEAM_TRACK * 0.6);
   assert.ok(slow.boss.ai.beam.center.lengthSq() > 0.999 && slow.boss.ai.beam.center.lengthSq() < 1.001);
   assert.ok(Math.abs(slow.boss.ai.beam.arcAxis.dot(slow.boss.ai.beam.center)) < 1e-9, 'the axis stays square to the centre');
+});
+
+test('the swing of its bow takes nobody off its beam: the arc stays on the spot it lay on as its emitter moves', () => {
+  const beam = createBeam(1), mark = new Vector3(0, 0, -400), was = new Vector3(), from = new Vector3(60, 10, 30);
+  beam.center.copy(mark).normalize();
+  carryBeam(beam, was, from, mark);
+  assert.ok(beam.center.angleTo(mark.clone().sub(from)) < 1e-9);
 });
 
 test("the cap is under a stock ship's cruise: one cruising square across the line, without boost, gets clear", () => {
