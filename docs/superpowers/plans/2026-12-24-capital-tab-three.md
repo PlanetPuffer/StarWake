@@ -3,7 +3,7 @@
 Row 3 of §10 in `../specs/2026-12-23-capital-tab-design.md`, changed twice by the owner on 2026-12-24 ("Decided", 6 and 7): the
 engines no longer make the ship come more often, and what is bought are things that defend it, for a little help. Tier: full.
 
-1. `src/sim/capitalstate.js`: the defences are sold two levels; `TOUGHER`, the engines' tenth, on the hull bar and every part;
+1. `src/sim/capitalstate.js`: the defences are sold two levels; `TOUGHER`, the engines' tenth, on every part and not the hull bar;
    `guards`, what the ship puts out; the odds by level go.
 2. `src/sim/capitalguard.js`, test first: shield plates in the way of the enemy's shells, gun platforms on the ship's own cover
    guns' code, decoys for bombers and missiles. `world.js` gets a few lines, `fleetjobs.js` and `broadside.js` one place each.
