@@ -1,4 +1,4 @@
-// The pictures and films of the redrawn ships: node docs/mockups/ship-looks/pictures.mjs <out dir> [all|ship,ship] [pictures|films|arsenal|sides|hurts|lineup|far|outlines|cost|interceptors|bare]
+// The pictures and films of the redrawn ships: node docs/mockups/ship-looks/pictures.mjs <out dir> [all|ship,ship] [pictures|films|arsenal|sides|hurts|lineup|far|outlines|cost|interceptors|replacements|bare]
 // Drawn on the GPU with the game's own renderer code. `bare`: the pictures with no words on them, for a fresh eye.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -59,7 +59,7 @@ function sheet(id, bare) {
   ], 1200, bare);
 }
 
-/** The Interceptors the owner picks from: each big, then as you fly it, cruising and boosting, and from above; then two loadouts. */
+/** The three Interceptors the owner chose the blade from: each big, then as you fly it, cruising and boosting, and from above; then two loadouts. */
 const THREE_WAYS = { blade: 'A, the blade', fork: 'B, the fork', swallow: 'C, the swallow' };
 function interceptors() {
   return layout(Object.entries(THREE_WAYS).flatMap(([design, label]) => {
@@ -70,6 +70,25 @@ function interceptors() {
       Object.entries(LOADOUTS.interceptor).map(([label, loadout]) => ({ h: 400, size: 22, label, eye: [2.6, 3.6, 6.6], aim: [0.1, 0, -0.1], fov: 30, ships: it({ loadout, length: 1 }) })),
     ];
   }), 1200, false);
+}
+
+/** The swallow and the fork in place of another ship: the Wayfarer as it is, then each as the Wayfarer; the three beside the blade; the fork as the Gunship. */
+function replacements() {
+  const it = (id, design, o) => shipOf(id, { design, ...o, state: { speed: 0.6, ...o?.state } }), boost = { length: 5.6, state: { boost: 1, speed: 1 } };
+  const above = (fov) => ({ eye: [0, 14, 0.11], aim: [0, 0, 0.1], fov }), big = (k, fov) => ({ eye: [-5.2 * k, 3.8 * k, 6.8 * k], aim: [0, -0.1, 0.35], fov });
+  const three = [['The blade (Interceptor)', 'interceptor'], ['The swallow', 'wayfarer', 'swallowWayfarer'], ['The fork', 'wayfarer', 'forkWayfarer']];
+  const row = (h, size, tiles) => tiles.map((t) => ({ h, size, ...t }));
+  return layout([
+    ...[['The Wayfarer as it is'], ['The SWALLOW as the Wayfarer', 'swallowWayfarer'], ['The FORK as the Wayfarer', 'forkWayfarer']].flatMap(([label, design]) => [
+      row(640, 42, [{ label, ...big(1, 31), ships: it('wayfarer', design) }]),
+      row(380, 26, [{ label: 'Cruising', ...chase(27), ships: it('wayfarer', design) }, { label: 'Boosting', ...chase(27), ships: it('wayfarer', design, boost) }, { label: 'From above', ...above(27), ships: it('wayfarer', design, { length: 1 }) }]),
+      row(380, 26, Object.entries(LOADOUTS.wayfarer).map(([label, loadout]) => ({ label, eye: [2.9, 4, 7.2], aim: [0.1, 0, -0.1], fov: 33, ships: it('wayfarer', design, { loadout, length: 1 }) }))),
+    ]),
+    row(330, 26, three.map(([label, id, design]) => ({ label, ...chase(26), ships: it(id, design) }))),
+    row(330, 26, three.map(([, id, design]) => ({ ...above(27), ships: it(id, design, { length: 1 }) }))),
+    row(430, 30, [['The Gunship as it is'], ['The FORK as the Gunship', 'forkGunship']].map(([label, design]) => ({ label, ...big(1.2, 33), ships: it('gunship', design) }))),
+    row(300, 22, [['As it is, from behind', undefined, chase(33)], ['Fork, from behind', 'forkGunship', chase(33)], ['As it is, above', undefined, above(33)], ['Fork, above', 'forkGunship', above(33)]].map(([label, design, view]) => ({ label, ...view, ships: it('gunship', design, { length: 1.6 }) }))),
+  ], 1200, false);
 }
 
 /** The arsenal: each primary, then each secondary, on the Wayfarer from behind; last, racks spent. */
@@ -85,7 +104,7 @@ function arsenal(bare) {
 function hurts(bare) {
   const rows = ['wayfarer', 'ironclad'].flatMap((id) => [[0, 1], [2, 3]].map((two) => two.map((hurt) => ({ h: 430, label: ['Whole', 'Under three quarters', 'Under half', 'Under a quarter'][hurt], eye: [-3.2, 4.8, 9.6], aim: [0, 0, 0.3], fov: 30, ships: shipOf(id, { hurt, length: 1 }) }))));
   const off = (hidden, label) => ({ h: 430, label, eye: [-3.4, 4.2, 7], aim: [0, 0, 0.3], fov: 30, ships: shipOf('interceptor', { hidden, length: 1 }) });
-  return layout([...rows, [off([], 'Whole'), off(['spar-left'], 'Its left spar off, and what it carried')]], 1200, bare);
+  return layout([...rows, [off([], 'Whole'), off(['wing-left'], 'Its left outer wing off, and what it carried')]], 1200, bare);
 }
 
 /** Each ship you can fly for any side in each side's colours, and every ship flown at the sun. */
@@ -150,6 +169,7 @@ try {
     for (const [name, ships] of Object.entries(jobs)) console.log(name, JSON.stringify(await page.evaluate((s) => window.shipLooks.cost(s), ships)));
   }
   if (what === 'interceptors') { await save('interceptors', interceptors()); for (const design of Object.keys(THREE_WAYS)) await film(page, 'interceptor', join(out, `interceptor-${design}.mp4`), design); }
+  if (what === 'replacements') await save('replacements', replacements());
   if (what === 'far') await save('far', far());
   if (what === 'outlines') { await save('outlines', outlines()); await save('outlines-top', outlines('top')); }
   for (const id of ids) {

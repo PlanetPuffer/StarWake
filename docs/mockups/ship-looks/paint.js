@@ -184,7 +184,7 @@ export function flameMesh(geometry, color, radius, base, moves) {
         float slim = mix(1.0, min(size.x, size.y) / max(size.x, size.y), 0.35 * t); // a wide flame draws in as it runs
         vec2 wide = size.x > size.y ? vec2(size.x * slim, size.y) : vec2(size.x, size.y * slim);
         vec3 p = centre + vec3(position.xy * wide * r, t * uLong * mix(1.0, 0.55, hot));
-        vec3 n = vec3(position.xy / wide, 0.0); if (part > -0.5) { // with its bell, as if the bell did not flare
+        vec3 n = vec3(position.xy, 0.0); if (part > -0.5) { // a flat flame thins toward its edges as a round one does; it moves with its bell, as if the bell did not flare
           carry(p, n); }
         n = normalize(normalMatrix * n); vec4 mv = modelViewMatrix * vec4(p, 1.0);
         vFace = abs(dot(n, normalize(-mv.xyz)));

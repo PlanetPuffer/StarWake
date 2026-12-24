@@ -12,18 +12,20 @@ Later the same day, of all eight:
 
 > I like the ships too, just the interceptor looks a bit mediocre now.
 
-So seven are approved, the softer engine glow included, and the Interceptor is drawn again: three designs in `interceptors.jpg`, waiting for the owner's pick (see "The Interceptor"). And of the Switchblade, whose weapons are drawn with this kit, that they look "glued on", which is now a rule for every ship (see "Weapons on the ship"). On every one of the eight: the primary and each secondary can be read from the chase camera, damage shows in steps, and parts move.
+So the Interceptor was drawn again, three ways, and the owner chose the blade: "I like A". Of the Switchblade, whose weapons are drawn with this kit, they had said that they look "glued on"; that became a rule for every ship (see "Weapons on the ship"), and of the result: "Yes I like the weapons now."
+
+So all eight looks are approved, the softer engine glow included. One question is open, whether the swallow or the fork, the two Interceptors not chosen, takes the place of another ship: "I feel like we can use the fork or swallow as a replacement." See "The swallow and the fork". On every one of the eight: the primary and each secondary can be read from the chase camera, damage shows in steps, and parts move.
 
 Today, from behind, a ship is mostly its own engine glow (row 3 of any sheet). That, more than the hulls, is why they look alike.
 
 ## Who each ship is
 
-One picture a ship, `<id>.jpg` (the Interceptor's shows my pick until the owner chooses): the ship; the view you fly, cruising and boosting, over today's; two loadouts; today's, its front, and a quarter of its hull left.
+One picture a ship, `<id>.jpg`: the ship; the view you fly, cruising and boosting, over today's; two loadouts; today's, its front, and a quarter of its hull left.
 
 | Ship | What it is, from its outline | Its own motion, and what sets it off |
 |---|---|---|
 | Wayfarer | A pod between two engine booms under one tail bar | The tail bar tilts with the stick; the pod's stern splits open to brake |
-| Interceptor | Not settled: see the next section | |
+| Interceptor | A flat knife of a hull with wings swept forward, one engine sunk in its back; from behind a wide shallow V over one fire | The wings' outer halves bend down as it gathers speed |
 | Gunship | Two armoured shoulders with a low body between | Shoulder plates stand open in flight, clamp shut when it brakes or is hit |
 | Tender | A tall cab, four tanks in an open frame, a crane | The crane unfolds and works while a module runs |
 | Nightjar | A thin dark flying wing with a notched edge | Covers close over its engine slits while its cloak is on |
@@ -35,25 +37,25 @@ All of them lean their nozzles with the stick, and most open them to boost. All 
 
 Each side keeps its colours from today's palettes, and the Bloom keeps its growths over the hull (`sides.jpg`). The Colonel's dress, kill bars and wingmen's glow stay; each new hull names the plates they go on (build step 3).
 
-## The Interceptor
+## The swallow and the fork
 
-`interceptors.jpg` shows three, each long, low and sharp, in an independent's grey and rust. All three keep one engine as the ship's heart, fit the same sphere, and carry their guns and racks in the hull.
+`interceptors.jpg` shows all three as Interceptors. `replacements.jpg` shows the other two in another ship's place, inside its hit sphere and with its colours, flame and loadouts:
 
-| | What it is | From behind | Its own motion |
+| | From behind | What the ship gains | What it loses |
 |---|---|---|---|
-| A, the blade | A flat knife of a hull with wings swept forward, its engine sunk in the back | A wide shallow V over one fire | The wings' outer halves bend down as it gathers speed |
-| B, the fork | Two long spars either side of one great engine, the pilot in the gap, the guns in the spars' points | A round fire between two rust blades | The spars close in at speed and stand open to brake |
-| C, the swallow | A needle with canards at its nose and all its width in a forked tail | One wide bar of fire under down-turned tips | The canards fold back at speed and stand up to brake |
+| The swallow as the Wayfarer | One wide bar of fire under down-turned tips | An arrow of an outline; canards that fold back at speed, lips that open to brake. Guns drawn up to 1.3 from the sim's line, for 0.15 | Its two round engines, and the tail bar and split stern that move |
+| The fork as the Wayfarer | A round fire between two blue blades | Its guns in the points of two spars that open and close; drawn up to 1.1 from the sim's line | One of its two engines, the tail bar and split stern, and some width: it is the narrowest of the three |
+| The fork as the Gunship | One square fire between two bronze slabs | The same; drawn up to 0.8 from the line, for 0.3 | Its two fists and their moving shoulder plates, and three of its four fires |
 
-My pick: B. It is the clearest from behind, no other ship has its shape, and its guns sit in it best. A is the most classic fast fighter, and the nearest to the enemy darts. When the owner picks, the other two are deleted and its row above is filled in.
+My pick: the swallow for the Wayfarer, and the Gunship as it is. Until the owner answers, the Wayfarer and Gunship here stand and these are in the mockup as `TRIES`; what is not taken is deleted.
 
 ## What must not change, and where that binds
 
 - **Hit size.** The game treats your ship as one sphere, its plan's `radius`, drawn from `ROLE_RADIUS`. The mesh plays no part. The new model is drawn at `radius` over the middle of that range, so everything on it, weapons included, stays inside the sphere of any ship.
 - **The old recipes stay, as what the sim knows.** The plan `shipplan.js` makes also gives the sim its muzzles, turret pivots and the cells a wreck breaks into, and one random stream gives the radius, those points and the paint of a ship already in somebody's save. So the plan stays exactly as it is and only stops being drawn. That leaves recipes full of detail nobody sees, which is a debt: the proper end is a small table of radius, muzzles and pivots by ship. It would shift those numbers for ships already owned, so it is its own change, not part of this one.
-- **Shots.** They leave from where the sim has them. The drawn gun is within 0.15 of that line on the Wayfarer, 0.2 on the Nightjar, 0.3 on the Gunship and 0.5 on the Shepherd. On the others the point is hidden from behind, so the gun is drawn higher or further out: Ironclad up to 0.7 away, Mattock 0.9, Tender 1.6; of the Interceptors, swallow 0.4, blade 0.7, fork 0.9. The flash and the first few metres of a bolt are drawn from the gun you see and join the sim's line (told to the owner on 2026-12-23, no objection).
+- **Shots.** They leave from where the sim has them. The drawn gun is within 0.15 of that line on the Wayfarer, 0.2 on the Nightjar, 0.3 on the Gunship and 0.5 on the Shepherd. On the others the point is hidden from behind, so the gun is drawn higher or further out: Ironclad up to 0.7 away, Mattock 0.9, Tender 1.6; Interceptor 0.7. The flash and the first few metres of a bolt are drawn from the gun you see and join the sim's line (told to the owner on 2026-12-23, no objection).
 - **Turrets** (Ironclad) are within 0.05 of the sim's pivots here; the build draws them at the pivots.
-- **Size.** Today's ships differ a little by seed; against their average, lengths are within 13%, the Gunship being shorter by the most. Widths are within 11% except the Mattock, 3.7 for 1.9, so its weapon bays can be seen; the Tender, 3.6 for 4.3; and of the Interceptors the blade, 4.2 for 3.0, and the swallow, 3.6. None of it changes what hits you.
+- **Size.** Today's ships differ a little by seed; against their average, lengths are within 13%, the Gunship being shorter by the most. Widths are within 11% except the Mattock, 3.7 for 1.9, so its weapon bays can be seen; the Tender, 3.6 for 4.3; and the Interceptor, 4.2 for 3.0. None of it changes what hits you.
 
 ## The engine glow
 
@@ -123,7 +125,7 @@ Measured with the mockup page on one Mac, GPU, 1600 by 900. Triangles include fl
 | Ship | Today, no secondaries | New, pulse only | New, a heavy loadout | The same, far version |
 |---|---|---|---|---|
 | Wayfarer | 6,272 in 10 draws | 7,976 in 2 | 13,072 in 2 | 7,532 in 2 |
-| Interceptor, the fork | 3,890 in 8 | 5,166 in 2 | 11,560 in 2 | 7,116 in 2 |
+| Interceptor | 3,890 in 8 | 4,274 in 2 | 10,668 in 2 | 7,232 in 2 |
 | Gunship | 6,684 in 14 | 9,488 in 2 | 14,296 in 2 | 8,232 in 2 |
 | Tender | 5,836 in 10 | 8,320 in 2 | 12,200 in 2 | 6,628 in 2 |
 | Nightjar | 3,652 in 10 | 4,000 in 2 | 8,758 in 2 | 5,042 in 2 |
@@ -170,5 +172,5 @@ Hit sizes stay there too. **Budget for a common fighter: 2 draws and no more tri
 
 ## For the owner
 
-1. **The Interceptor: A, B or C?** My pick: B, the fork.
+1. **Does the swallow or the fork replace the Wayfarer or the Gunship?** My pick: the swallow for the Wayfarer, the Gunship as it is.
 2. **At a quarter of your hull, should your own ship lose a piece, such as a tail bar or a wing tip?** The kit can do it, for looks only. My pick: not yet; see the damage steps in play first.
