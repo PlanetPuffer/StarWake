@@ -21,9 +21,9 @@ function drawn(seed) {
 }
 const corners = (geometries) => geometries.flatMap((g) => Array.from({ length: g.attributes.position.count }, (_, i) => new Vector3().fromBufferAttribute(g.attributes.position, i)));
 const unit = (rng) => { const u = rng.range(-1, 1), a = rng.range(0, 2 * Math.PI), s = Math.sqrt(1 - u * u); return new Vector3(s * Math.cos(a), u, s * Math.sin(a)); };
-/** How far along from `a` the way `d` first meets a triangle of `geometries`, or Infinity. */
+/** How far along from `a` the way `d` first meets a triangle of `geometries`, or Infinity, and whether that shows its face, not its back. */
 function meets(geometries, a, d) {
-  let near = Infinity;
+  let near = Infinity, faces = true;
   for (const { attributes: { position: { array: p } } } of geometries) {
     for (let i = 0; i < p.length; i += 9) {
       const ux = p[i + 3] - p[i], uy = p[i + 4] - p[i + 1], uz = p[i + 5] - p[i + 2], vx = p[i + 6] - p[i], vy = p[i + 7] - p[i + 1], vz = p[i + 8] - p[i + 2];
@@ -34,10 +34,10 @@ function meets(geometries, a, d) {
       const rx = sy * uz - sz * uy, ry = sz * ux - sx * uz, rz = sx * uy - sy * ux, c = (d.x * rx + d.y * ry + d.z * rz) / det;
       if (c < 0 || b + c > 1) continue;
       const t = (vx * rx + vy * ry + vz * rz) / det;
-      if (t > 0) near = Math.min(near, t);
+      if (t > 0 && t < near) { near = t; faces = det > 0; }
     }
   }
-  return near;
+  return { near, faces };
 }
 
 test('what its solids hide is what the sim stops a shot on', () => {
@@ -53,27 +53,59 @@ test('what its solids hide is what the sim stops a shot on', () => {
   }
 });
 
+/** An engine's corners are cut by 11, so they are 5.5 inside its solid's: a look this deep in any solid has met what is drawn of it. */
+const DEEP = 6;
+
 test('what looks solid is, and what is solid is drawn: seen from anywhere, in it or out', () => {
-  for (const seed of [1, 2, 5, 9]) {
-    const { plan, sight, hull } = drawn(seed), ship = standing(plan), rng = createRng(seed).fork('views'), end = new Vector3();
-    let near = 0, looks = 0;
+  for (const seed of [1, 2, 5, 8]) {
+    const { plan, sight, hull } = drawn(seed), ship = standing(plan), rng = createRng(seed).fork('views'), end = new Vector3(), last = plan.pieces.at(-1);
+    const core = createSight(plan.solids.map((b) => ({ ...b, half: b.half.map((h) => h - Math.min(DEEP, h / 2)) })));
+    /** Whether `p` is in the mouth of an engine's bell, a lining seen from its open end. */
+    const inBell = (p) => { const v = p.clone().sub(last.center); return (last.turn ? v.applyQuaternion(last.turn.clone().invert()) : v).z > 90; };
     for (let i = 0; i < 260; i++) {
       const a = i % 2 ? rng.pick(plan.points).clone() : unit(rng).multiplyScalar(620).add(new Vector3(0, 0, rng.range(-400, 400)));
+      if (sight.within(a.x, a.y, a.z)) continue;
       const to = new Vector3(rng.range(-110, 110), rng.range(-80, 80), rng.range(-500, 500)), d = to.sub(a).normalize();
-      const solid = sight.first(a.x, a.y, a.z, d.x, d.y, d.z), seen = meets(hull, a, d);
+      const deep = core.first(a.x, a.y, a.z, d.x, d.y, d.z), { near: seen, faces } = meets(hull, a, d);
       if (shipHit(ship, a, end.copy(a).addScaledVector(d, 1500), 5, 1) === null) assert.equal(seen, Infinity, `seed ${seed}: something hangs where nothing is solid`);
-      if (solid === Infinity) continue;
-      looks++;
-      if (seen - solid < 12) near++;
+      if (seen < Infinity) assert.ok(faces || inBell(end.copy(a).addScaledVector(d, seen)), `seed ${seed}: the back of a plate shows`);
+      if (deep < Infinity) assert.ok(seen <= deep, `seed ${seed}: a wall that cannot be seen`);
     }
-    assert.ok(near / looks > 0.98, `seed ${seed}: ${looks - near} of ${looks} walls cannot be seen`);
+  }
+});
+
+test('the plates on its flanks, its bridge and its jaw stand on them, their faces out', () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const { plan, sight, hull } = drawn(seed), rng = createRng(seed).fork('plates');
+    let proud = 0, looks = 0;
+    plan.pieces.forEach(({ kind, flip, center, turn, size: [x, y] }, i) => {
+      const at = (...p) => { const v = new Vector3(...p); return (turn ? v.applyQuaternion(turn) : v).add(center); };
+      const look = (from, to) => {
+        const a = at(...from), d = at(...to).sub(a).normalize(), { near, faces } = meets(hull, a, d), out = sight.first(a.x, a.y, a.z, d.x, d.y, d.z) - near;
+        assert.ok(faces, `seed ${seed}, ${kind}: the back of a plate shows`);
+        looks++;
+        if (out > 1.9) proud++; // more than the hull's own plates
+      };
+      for (const s of kind === 'sideless' ? [flip] : ['hall', 'heart', 'roofless'].includes(kind) ? [1, -1] : []) {
+        for (let k = 0; k < 40; k++) { const h = rng.range(-22, 6), z = rng.range(-32, 32); if (i < plan.pieces.length - 1) look([s * (x + 90), h, z], [0, h, z]); } // the last has its engines there
+      }
+      if (kind === 'hall') for (let k = 0; k < 20; k++) for (const s of [1, -1]) { const h = y + rng.range(3, 17), z = rng.range(-10, 14); look([s * 90, h, z], [0, h, z]); }
+      if (i === 0) for (let k = 0; k < 20; k++) { const u = rng.range(-16, 16), z = rng.range(-130, -50); look([u, 60, z], [u, -y, z]); }
+    });
+    assert.ok(proud / looks > 0.45, `seed ${seed}: ${proud} of ${looks}`);
   }
 });
 
 test('nothing drawn stands far off a solid, and the line through it is clear to the eye', () => {
   for (let seed = 1; seed <= 12; seed++) {
     const { plan, hull, fine } = drawn(seed), ship = standing(plan);
-    const off = (list) => Math.max(...corners(list).filter((_, i) => i % 3 === 0).map((p) => hullGap(ship, p)).reduce((m, g) => (g > m[0] ? [g] : m), [-Infinity]));
+    /** The farthest any corner of `list` is off a solid, and any edge's middle. */
+    const off = (list) => {
+      const at = corners(list), middle = new Vector3();
+      let far = 0;
+      at.forEach((p, i) => { far = Math.max(far, hullGap(ship, p), hullGap(ship, middle.copy(p).add(at[i % 3 === 2 ? i - 2 : i + 1]).multiplyScalar(0.5))); });
+      return far;
+    };
     assert.ok(off(hull) < 6, `seed ${seed}: ${off(hull).toFixed(1)} off`);
     const all = corners([...hull, ...fine]), on = new Vector3();
     for (let i = 0; i + 1 < plan.line.length; i++) {

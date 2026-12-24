@@ -221,11 +221,11 @@ through it. Only thin torn struts, cables and the mast stand farther out, and sh
   light 0.1 to 0.3 s longer on a busy machine.
 - **The amber light is on the dead reactor's head,** four lamps flush with it, not on a strongbox: a box you could not shoot
   would be a lie, and the strongbox is step 4's. It can stand in that light.
-- **Low** leaves out the pipes, cables and torn struts (a third of the triangles). High leaves them out past 650.
+- **Low** leaves out the pipes, cables and torn struts (a third of the triangles), though not their shadows. High leaves them out past 650.
 - **The jaw is narrower and the engines blunter** than in the approved picture, as the solids are: there, they stood 16 past them.
 - **Its paint is cold grey, but an orange star makes it warm,** as it does everything else in the sector.
 
-**Checked:** `gpuframe` (scenes `wreck`, `wrecknear`, `wreckin`), `jumpframes --wreck` (every sector jumped to has one), `shot -- dead-ship`.
+**Checked:** `gpuframe` (scenes `wreck`, `wrecknear`, `wreckin`), `jumpframes --wreck` (every plain space sector jumped to has one), `shot -- dead-ship`.
 
 **Known:** the camera still passes into a wall near it (step 4). Ships in there take the sun as if there were no walls, so
 a fighter stays bright in the shade: kept, since you have to see it.

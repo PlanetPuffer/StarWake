@@ -9,7 +9,7 @@
 //   --launch             the launch from the dock instead, once a page, --jumps times
 //   --card raid          only jumps by a card whose words hold this (raid, battle, nebula, planet…): the sector flown from goes up until one comes
 //   --ground             from a planet's ground, a biome further each jump, instead of from space
-//   --wreck              every sector jumped to has a dead ship adrift (see src/sim/deadship.js), then the same jumps without
+//   --wreck              every plain space sector jumped to (no planet, raid, battle or duel) has a dead ship adrift (see src/sim/deadship.js), then the same jumps without
 //   --trap               jumps a Snare takes (see src/sim/snare.js): the card into the trap, then out through its gate
 //
 // A frame's length is the gap between two animation frames as the browser gave them. Headless Chrome runs at 60 a second,
@@ -64,7 +64,7 @@ function report(label, frames, late) {
 
 const o = options(process.argv.slice(2));
 if (!o.html) o.html = [['now', builtPage()]];
-if (o.wreck) o.html.unshift(['with a dead ship in each', await wreckedPage()]);
+if (o.wreck) o.html.unshift(['with dead ships', await wreckedPage()]);
 const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: chromeArgs({ gpu: true }) });
 try {
   for (const quality of o.quality) for (const [name, file] of o.html) {

@@ -129,11 +129,21 @@ export function* drawPiece(plan, i, sight, lamps) {
   if (kind !== 'ribs') { // a heavy frame round each end, where its sides stand
     const g = 0.8, open = OPEN[kind]?.(flip) ?? [];
     const round = [[X + g, Y - C], [X - C, Y + g], [-X + C, Y + g], [-X - g, Y - C], [-X - g, -Y + C], [-X + C, -Y - g], [X - C, -Y - g], [X + g, -Y + C]];
-    for (const z of [-HALF + 1.5, HALF - 1.5]) for (let j = 0; j < 8; j++) if (!open.includes(j)) k.bar(at(...round[j], z), at(...round[(j + 1) % 8], z), 7, 5, DARK, { up: Z, split: 3 });
+    const tight = plan.pieces[i].middles.map((m) => m.clone().sub(center).applyQuaternion(q.clone().invert()).y)[0], reach = { way: WAY.high / 2, twin: 30 }[kind];
+    for (const z of [-HALF + 1.5, HALF - 1.5]) {
+      const bar = (a, b, split = 3) => k.bar(at(...a, z), at(...b, z), 7, 5, DARK, { up: Z, split });
+      for (let j = 0; j < 8; j++) {
+        if (open.includes(j)) continue;
+        if (!reach || (j !== 3 && j !== 7)) { bar(round[j], round[(j + 1) % 8]); continue; }
+        const s = j === 7 ? 1 : -1; // the flank of a piece of decks: out to the side beside its ways, WALL in above and below them
+        bar([s * (X + g), tight - reach], [s * (X + g), tight + reach]);
+        for (const e of [1, -1]) bar([s * (X - WALL + g), tight + e * reach], [s * (X - WALL + g), e * (Y - C)], 1);
+      }
+    }
     for (const s of [1, -1]) { // belts of armour down its flanks, an old pale stripe along them
       if (kind === 'way' || kind === 'twin' || (kind === 'sideless' && s !== flip)) continue; // its decks end short of the others' sides
-      k.plates(at(s * (X + 0.6), s > 0 ? -24 : 8, -37), Z, way(0, s, 0), 74, 32, { hex: OUT, du: 37, dv: 16, rise: 2.4, gap: 0.6, miss: 0.2, lo: 0.85, hi: 1.05 });
-      k.plates(at(s * (X + 2.8), s > 0 ? -2 : 3, -37), Z, way(0, s, 0), 74, 5, { hex: PALE, du: 19, dv: 5, rise: 0.9, miss: 0.35, lo: 0.8, hi: 1.05 });
+      k.plates(at(s * (X + 0.6), s > 0 ? 8 : -24, -37), Z, way(0, -s, 0), 74, 32, { hex: OUT, du: 37, dv: 16, rise: 2.4, gap: 0.6, miss: 0.2, lo: 0.85, hi: 1.05 });
+      k.plates(at(s * (X + 3.6), s > 0 ? 3 : -2, -37), Z, way(0, -s, 0), 74, 5, { hex: PALE, du: 19, dv: 5, rise: 0.9, miss: 0.35, lo: 0.8, hi: 1.05 });
     }
     if (kind === 'hall' || kind === 'way' || kind === 'twin' || kind === 'sideless') { // low housings on its back
       for (let j = 0; j < 18; j++) {
@@ -163,7 +173,7 @@ export function* drawPiece(plan, i, sight, lamps) {
     k.loft([{ p: at(0, Y + 21, 2), w: 48.5, h: 60.5, c: 10.5 }, { p: at(0, Y + 24, 2), w: 48.5, h: 60.5, c: 10.5 }], DARK, { up: Z });
     k.loft([{ p: at(0, Y + 55, 8), w: 34.5, h: 36.5, c: 8.5 }, { p: at(0, Y + 57, 8), w: 34, h: 36, c: 8.5 }], DARK, { up: Z });
     for (const s of [1, -1]) {
-      k.plates(at(s * 23.4, Y + (s > 0 ? 2 : 18), -14), Z, way(0, s, 0), 32, 16, { hex: IN, du: 11, dv: 8, rise: 0.9, miss: 0.25 });
+      k.plates(at(s * 23.4, Y + (s > 0 ? 18 : 2), -14), Z, way(0, -s, 0), 32, 16, { hex: IN, du: 11, dv: 8, rise: 0.9, miss: 0.25 });
       k.box(at(s * 17, Y + 39, 8), [3, 4, 9], IN, turn);
       k.box(at(s * 9, Y + 36.5, -14), [4, 1.6, 5], IN, turn);
     }
@@ -178,7 +188,7 @@ export function* drawPiece(plan, i, sight, lamps) {
     const y = -Y + 13;
     k.loft([{ p: at(0, y, -HALF + 2), w: 70, h: 28, c: 7 }, { p: at(0, y, -104), w: 63, h: 27, c: 7 }, { p: at(0, y - 0.5, -138), w: 57, h: 25, c: 7 }, { p: at(0, -Y + 9, -149), w: 43, h: 18, c: 6 }, { p: at(0, -Y + 8, -172), w: 36, h: 16, c: 5 }, { p: at(0, -Y + 7, -194), w: 17, h: 9, c: 3 }], IN, { split: 5, lo: 0.7, hi: 1.05 });
     for (const s of [1, -1]) k.loft([{ p: at(s * 27, y + 13.5, -HALF), w: 6, h: 5 }, { p: at(s * 24, y + 13, -104), w: 5, h: 4 }, { p: at(s * 19, y + 12, -138), w: 4, h: 4 }, { p: at(s * 14, -Y + 18, -149), w: 4, h: 4 }, { p: at(s * 10, -Y + 15, -172), w: 3, h: 3 }], DARK, { split: 3 });
-    k.plates(at(-20, y + 13.4, -HALF), at(0, 0, -1).sub(center), way(1, 0, 0), 92, 40, { hex: OUT, du: 23, dv: 13, rise: 0.9, miss: 0.2, lo: 0.75, hi: 1.05 });
+    k.plates(at(20, y + 13.4, -HALF), way(0, 0, -1), way(-1, 0, 0), 92, 40, { hex: OUT, du: 23, dv: 13, rise: 0.9, miss: 0.2, lo: 0.75, hi: 1.05 });
   }
 
   /** One of its engines, cold, on the side `s`. */

@@ -23,6 +23,9 @@ const SHARE = Array.from({ length: 6 }, (_, f) => {
 /** The light is worked out in steps of this many points of the grid, or this many corners. */
 const POINTS = 40, CORNERS = 6000;
 
+/** What is drawn past its solids (its mast, the farthest) is within this of them, and so is where its light is worked out. */
+const ROOM = 48;
+
 /** What `solids` (boxes, as sim/solids.js has them, each of a `piece`) hide, asked in plain numbers. */
 export function createSight(solids) {
   const n = solids.length, SIZE = 16, box = new Float64Array(n * SIZE), axis = new THREE.Vector3();
@@ -100,7 +103,7 @@ export function createSight(solids) {
   };
 }
 
-/** `geometry`'s `aLight` until its own is worked out (see createLight): a guess, by whether a face looks out from the ship's middle, `centre`, and no lamp. */
+/** `geometry`'s `aLight` until its own is worked out (see createLight): a guess, by whether a face looks out from the line down its piece's middle, `centre`, and no lamp. */
 export function firstLight(geometry, centre) {
   const p = geometry.attributes.position.array, n = geometry.attributes.normal.array, out = new Uint8Array((p.length / 3) * 4);
   for (let v = 0; v < p.length / 3; v++) {
@@ -121,11 +124,11 @@ const falls = (dx, dy, dz, r, nx, ny, nz, reach) => (1 - r / reach) ** 2 * (0.3 
  * clean it is (patches of old grime).
  */
 export function createLight(sight, sun, lamps, seed) {
-  const [lo, hi] = sight.bounds, low = lo.map((v) => v - 3 * CELL), size = hi.map((v, c) => Math.ceil((v + 3 * CELL - low[c]) / CELL) + 1);
+  const [lo, hi] = sight.bounds, low = lo.map((v) => v - ROOM), size = hi.map((v, c) => Math.ceil((v + ROOM - low[c]) / CELL) + 2);
   const cells = size[0] * size[1] * size[2], known = new Uint8Array(cells); // 1: worked out, 2: in a wall
   const grime = createRng(seed).fork('dead ship grime'), clean = Float32Array.from({ length: cells }, () => grime.next());
   const sky = new Float32Array(cells * 6), sees = new Uint32Array(cells); // by the way faced; and which lamps are in sight, a bit each
-  let points = 0;
+  let points = 0; // worked out so far
 
   function look(c, i, j, k) {
     const x = low[0] + i * CELL, y = low[1] + j * CELL, z = low[2] + k * CELL;
@@ -187,13 +190,13 @@ export function createLight(sight, sun, lamps, seed) {
       }
       geometry.attributes.aLight.needsUpdate = true;
     },
-    /** How many points of its grid it was worked out for. */
-    get points() { return points; },
   };
 }
 
 /** The sun's depth map, across and down, in texels: about half a unit each over the wreck. */
 const MAP = Object.freeze([2048, 1024]);
+/** What it is drawn with, never let go: its program stays compiled for the next wreck's. */
+const SHADE = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
 
 /**
  * What the sun, along the unit way `sun`, sees of what `solids` (all in one frame) are drawn as: a depth map drawn once.
@@ -201,7 +204,7 @@ const MAP = Object.freeze([2048, 1024]);
  * what is in that frame into it; `dispose()` frees it.
  */
 export function createSunMap(solids, sun) {
-  const ROOM = 16, camera = new THREE.OrthographicCamera(), p = new THREE.Vector3(), box = new THREE.Box3();
+  const camera = new THREE.OrthographicCamera(), p = new THREE.Vector3(), box = new THREE.Box3();
   camera.up.set(0, 0, 1).cross(sun).normalize(); // the ship's length across it
   camera.lookAt(p.copy(sun).negate());
   const into = camera.quaternion.clone().invert();
@@ -230,13 +233,11 @@ export function createSunMap(solids, sun) {
     },
     draw(renderer, geometries) {
       const scene = new THREE.Scene(), was = renderer.getRenderTarget();
-      const paint = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
-      for (const g of geometries) scene.add(new THREE.Mesh(g, paint));
+      for (const g of geometries) scene.add(new THREE.Mesh(g, SHADE));
       renderer.setRenderTarget(target);
       renderer.clear();
       renderer.render(scene, camera);
       renderer.setRenderTarget(was);
-      paint.dispose();
     },
     dispose() { target.dispose(); },
   };
