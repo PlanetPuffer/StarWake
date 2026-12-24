@@ -2,9 +2,9 @@
 //   node tests/tools/stepcost.mjs [--fight bought|battle|prism] [--seeds 7,1] [--steps 1200] [--top 25]
 //     the dearest functions (their own share, and with what they call), what allocates, and how much there is of each
 //     thing in the fight (ships, parts, bolts, rocks, solids);
-//   node tests/tools/stepcost.mjs --against <checkout or git ref> [--fight bought] [--rounds 8] [--chunks 20]
+//   node tests/tools/stepcost.mjs --against <checkout, or origin's branch or commit> [--fight bought] [--rounds 8] [--chunks 20]
 //     the fight timed here and there in turn, each chunk of steps the least of its rounds, beside the prism's fight
-//     (the yardstick of tests/fleetperf.test.js): the ratio to it in both. A ref is fetched and checked out for it.
+//     (the yardstick of tests/fleetperf.test.js): the ratio to it in both. A branch or a commit is fetched and checked out for it.
 // `bought` is fleetperf.test.js's battle with everything bought out. Shares and counts can be read on a loaded machine;
 // times cannot: run those on GitHub (`npm run remote -- stepcost --branch b -- --against <sha>`) or on a quiet one.
 // A comparison means nothing unless the two behave alike: run tests/tools/simtrace.mjs first.
