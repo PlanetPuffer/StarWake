@@ -5,7 +5,7 @@ import { createRng } from '../../../src/core/rng.js';
 import { ROLE_RADIUS, planShip } from '../../../src/gen/shipplan.js';
 import { SIDE_ROLES, planRole } from '../../../src/gen/sidekits.js';
 import { ownSide } from '../../../src/sim/sides.js';
-import { pickPalette } from '../../../src/gen/palettes.js';
+import { pickPalette, wornPalette } from '../../../src/gen/palettes.js';
 import { pickSidePalette } from '../../../src/gen/sidepaints.js';
 import { createBackdrop } from '../../../src/render/backdrop.js';
 import { createHighFrame } from '../../../src/render/highframe.js';
@@ -39,10 +39,10 @@ function haloAt(dist, r, engines) {
   return 1 + t * Math.max(0, Math.cbrt((HALO.light * r * r) / mouths) - 1);
 }
 
-/** Role `id` redrawn as `side` builds it. `userData.pose(state, flame length)` stands it. */
-export function redrawn(id, { side = 'compact', shade = 3, fine = true, hurt = 0, hidden = [], lamp = 1, scale = 1, dist = 40 } = {}) {
+/** Role `id` redrawn as `side` builds it, or (`ally`) as one of your own wing wears it. `userData.pose(state, flame length)` stands it. */
+export function redrawn(id, { side = 'compact', shade = 3, fine = true, hurt = 0, hidden = [], lamp = 1, scale = 1, dist = 40, ally = false } = {}) {
   const k = createKit({ fine }), made = DRAW[id](k, side) ?? {};
-  const palette = paletteOf(id, side, shade), geometry = k.finish(), moves = createMoves(k.parts);
+  const palette = ally ? wornPalette(createRng(shade), side, true) : paletteOf(id, side, shade), geometry = k.finish(), moves = createMoves(k.parts);
   const material = shipMaterial(enemyPaints(palette), { moves, rim: palette.rim ?? null, wounds: woundsOf(geometry, createRng(shade + 11)) });
   material.userData.u.uHurt.value = hurt;
   const far = Math.min(1, Math.max(0, (dist - 80) / 170)); // near, its paint says who built it; far off, its rim and its engines' glow say where and what it is

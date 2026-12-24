@@ -5,76 +5,8 @@
 // a rogue bolts what it found to a frame (girders, one of each, nothing matching left to right).
 // `state.act`: how near it is to attacking, 0 to 1 (its tell). A part with a `name` can be shot off.
 
-// ---------- what they share ----------
-
-const accentBand = (k, h, z, w, s = 9) => k.plate(h, [z, z + w], [-s, s], { rise: 0.014, paint: 'accent' });
-
-/** A ball of radius `r` at `at`. */
-function ball(k, [x, y, z], r, paint = 'dark', { seg = 10, both = x > 0 } = {}) {
-  const n = k.fine ? 5 : 3, rows = Array.from({ length: n + 1 }, (_, i) => { const a = (Math.PI * i) / n; return [z - Math.cos(a) * r, Math.max(0.0005, Math.sin(a) * r), Math.max(0.0005, Math.sin(a) * r), paint]; });
-  k.drum([x, y], rows, { seg, both });
-}
-/** A mine: a dark ball belted in the side's colour, a lamp at its pole. */
-function mine(k, [x, y, z], r, { both = x > 0 } = {}) {
-  ball(k, [x, y, z], r, 'dark', { both });
-  k.drum([x, y], [[z - r * 0.16, r * 0.98, r * 0.98, 'accent'], [z - r * 0.16, r * 1.08, r * 1.08, 'accent'], [z + r * 0.16, r * 1.08, r * 1.08, 'accent'], [z + r * 0.16, r * 0.98, r * 0.98]], { seg: 10, both });
-  k.detail(() => k.box([r * 0.4, r * 0.4, r * 0.2], [x, y, z + r], { paint: 'lamp', both, cut: 0 }));
-}
-/** A hoop round [x, y] from z0 to z1. */
-const hoop = (k, [x, y], z0, z1, r0, r1, paint, o = {}) => k.drum([x, y], [[z0, r0, r0, paint], [z0, r1, r1, paint], [z1, r1, r1, paint], [z1, r0, r0, paint], [z0, r0, r0]], { seg: 18, both: x > 0, ...o });
-/** A girder of three long bars and its braces, from z0 to z1 round [x, y]. */
-function truss(k, [x, y], z0, z1, r, { bars = 3, t = r * 0.16, n = 3, both = false, paint = 'metal' } = {}) {
-  const at = (i, z) => { const a = (2 * Math.PI * i) / bars + Math.PI / bars; return [x + Math.sin(a) * r, y + Math.cos(a) * r, z]; };
-  for (let i = 0; i < bars; i++) {
-    k.rod(at(i, z0), at(i, z1), t, { seg: 5, paint, both });
-    k.detail(() => { for (let j = 0; j < n; j++) k.rod(at(i, z0 + ((z1 - z0) * j) / n), at(i + 1, z0 + ((z1 - z0) * (j + 1)) / n), t * 0.6, { seg: 4, paint, both }); });
-  }
-}
-/** A girder across, between two points: two bars and the zigzag between them. */
-function spar(k, a, b, w, t, { n = 4, both = false, paint = 'metal' } = {}) {
-  const at = (f, s) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f + s * w];
-  for (const s of [-1, 1]) k.rod(at(0, s), at(1, s), t, { seg: 5, paint, both });
-  k.detail(() => { for (let j = 0; j < n; j++) k.rod(at(j / n, j % 2 ? 1 : -1), at((j + 1) / n, j % 2 ? -1 : 1), t * 0.7, { seg: 4, paint, both }); });
-}
-/** Two hazard bars across hull `h`, and `rings` of its bounty round it. */
-function wanted(k, h, bars, ring) {
-  for (const [z, w] of bars) accentBand(k, h, z, w);
-  if (ring !== undefined) k.plate(h, [ring, ring + 0.09], [-9, 9], { rise: 0.03, paint: 'flesh' });
-}
-/** An engine: its bell at `at`, and the dark block that seats it, from `from` (inside the hull) to its collar. */
-function engine(k, [x, y, z], w, h, from, o = {}) {
-  const l = Math.min(w, h) * (o.long ?? 1.1), square = o.ring === 'square', key = (zz, f) => [zz, w * f, h * f, h * f, x, y];
-  k.hull([key(from, 0.95), key(z - l * 1.15, 0.98)], { section: square ? 'block' : 'round', paint: 'dark', both: o.both ?? x > 0 });
-  k.bell([x, y, z], w, h, { seg: 14, ...o });
-}
-
-/**
- * A turret of twin barrels on a deck (`out` 1) or under a belly (-1): `n` which of the ship's turrets, `u` its size, its
- * muzzles 0.95 u ahead of its axis and 0.2 u either side of it.
- */
-function turret(k, side, [x, y, z], n, { out = 1, u = 1, name = `turret${n}`, paint = 'body' } = {}) {
-  const t = (s) => s.turrets[n], base = y - out * 0.42 * u;
-  k.drum([x, 0], [[0, 0.82 * u, 0.82 * u, 'dark'], [0.16 * u, 0.74 * u, 0.74 * u, 'dark'], [0.16 * u, 0.001, 0.001, 'soot']], { seg: 14, both: false, stand: [out > 0 ? base : base - 0.16 * u, z] });
-  k.move([x, y, z], (s) => ({ turn: [0, t(s).yaw, 0] }), () => {
-    if (side === 'compact') { // a round dome, a hoop at its foot
-      k.drum([x, 0], (out > 0 ? [[0, 0.66, 'accent'], [0.12, 0.68, 'body'], [0.42, 0.58, 'body'], [0.66, 0.34, 'body'], [0.72, 0.001, 'body']] : [[-0.72, 0.001, 'body'], [-0.66, 0.34, 'body'], [-0.42, 0.58, 'body'], [-0.12, 0.68, 'accent'], [0, 0.66, 'accent']]).map(([h, r, p]) => [h * u, Math.max(r * u, 0.001), Math.max(r * u, 0.001), p]), { seg: 14, both: false, stand: [base + out * 0.14 * u, z] });
-    } else if (side === 'hegemony') { // a slab-sided house, its roof edged in bronze
-      k.box([1.3 * u, 0.56 * u, 1.35 * u], [x, y - out * 0.02 * u, z + 0.1 * u], { both: false, nose: [0.72, 0.8], cut: 0.12 * u });
-      k.box([0.8 * u, 0.06 * u, 0.7 * u], [x, y + out * 0.28 * u, z + 0.2 * u], { both: false, paint: 'accent' });
-    } else { // a rogue's: a bare mount behind a bent shield
-      k.box([0.7 * u, 0.5 * u, 0.9 * u], [x, y - out * 0.05 * u, z + 0.25 * u], { both: false, paint: 'dark' });
-      k.box([1.3 * u, 0.8 * u, 0.12 * u], [x, y + out * 0.04 * u, z - 0.25 * u], { both: false, paint, rot: [0.18 * out, 0, 0.05] });
-    }
-    k.box([0.1 * u, 0.06 * u, 0.34 * u], [x, y + out * (side === 'compact' ? 0.3 : side === 'hegemony' ? 0.33 : 0.23) * u, z + (side === 'compact' ? 0 : 0.2) * u], { paint: 'lamp', both: false, cut: 0 });
-    k.move([x, y, z], (s) => ({ turn: [out * t(s).pitch, 0, 0], slide: [0, 0, 0.22 * u * t(s).kick] }), () => {
-      k.box([0.74 * u, 0.3 * u, 0.36 * u], [x, y, z - 0.46 * u], { paint: 'dark', both: false, cut: 0.05 * u });
-      for (const dx of [-0.2, 0.2]) {
-        k.rod([x + dx * u, y, z - 0.3 * u], [x + dx * u, y, z - 0.98 * u], 0.085 * u, { paint: 'metal', seg: 8 });
-        k.rod([x + dx * u, y, z - 0.86 * u], [x + dx * u, y, z - 1.02 * u], 0.12 * u, { paint: 'dark', seg: 8 });
-      }
-    }, { far: true });
-  }, { far: true, name });
-}
+import { accentBand, ball, mine, hoop, truss, spar, wanted, engine, turret } from './builders.js';
+import { ODD } from './odd.js';
 
 // ---------- the dart: a small arrowhead ----------
 // Its wings stand out wide as it breaks off and lie back along it as it comes at you.
@@ -87,7 +19,8 @@ function dart(k, side) {
     k.box([0.2, 0.07, 0.16], [0, 0.14, -0.72], { paint: 'lamp', rot: [0.18, 0, 0] });
     k.fin([[0, 0], [0.42, 0.55], [0.42, 0.75], [0, 0.72]], 0.05, [0, 0.17, 0.5], 0, { both: false, paint: 'accent' });
     k.move([0.2, -0.02, 0.2], fold, () => k.wing([[0.17, 0, -0.35, 0.85, 0.1], [1.12, -0.2, 0.85, 1.32, 0.05], [1.42, -0.27, 1.22, 1.44, 0.03]], { paint: (i, c) => (i ? 'accent' : c < 0.16 ? 'accent' : 'body') }), { far: true });
-    k.rod([0.15, -0.18, 0.2], [0.15, -0.18, -0.6], 0.035, { paint: 'metal', both: true });
+    k.hull([[-0.42, 0.05, 0.05, 0.05, 0.15, -0.17], [-0.1, 0.08, 0.1, 0.07, 0.15, -0.16], [0.95, 0.03, 0.05, 0.02, 0.15, -0.14]], { section: 'round', smooth: true, paint: 'dark', both: true, ends: ['soot', null] }); // each gun lies in a fairing under the wing root
+    k.rod([0.15, -0.18, 0.0], [0.15, -0.18, -0.6], 0.032, { paint: 'metal', both: true });
     engine(k, [0.14, 0, 1.72], 0.14, 0.14, 1.1, { long: 1.3, seg: 12 });
   } else if (side === 'hegemony') {
     const h = k.hull([[-1.15, 0.2, 0.1, 0.12], [-0.7, 0.31, 0.19, 0.18], [0.9, 0.37, 0.24, 0.2], [1.25, 0.34, 0.2, 0.18]], { section: 'belt', paint: (z, s) => (s > 4 ? 'dark' : 'body') });
@@ -102,7 +35,8 @@ function dart(k, side) {
       k.wing([[0.3, 0, -0.35, 1.05, 0.2], [1.1, -0.03, 0.55, 1.2, 0.15]], { section: [[0, 0.25], [0.1, 1], [0.92, 1], [1, 0.6], [1, -0.6], [0.92, -1], [0.1, -1], [0, -0.25], [0, 0.25]] });
       k.box([0.12, 0.28, 0.85], [1.16, -0.03, 0.9], { paint: 'accent', nose: [0.7, 0.4] });
     }, { far: true });
-    k.rod([0.16, -0.2, 0.1], [0.16, -0.2, -0.65], 0.045, { paint: 'metal', both: true });
+    k.box([0.16, 0.16, 1.0], [0.17, -0.17, 0.05], { paint: 'dark', nose: [0.8, 0.8], tail: [0.7, 0.3], cut: 0.03 });
+    k.rod([0.16, -0.2, 0.0], [0.16, -0.2, -0.65], 0.04, { paint: 'metal', both: true });
     engine(k, [0, 0.01, 1.76], 0.31, 0.15, 1.1, { ring: 'square', collar: 'accent', long: 1.6 });
   } else {
     // One big engine off something larger, a sensor block on a stick ahead of it, one good wing and one made up.
@@ -116,7 +50,8 @@ function dart(k, side) {
       k.sheet([[-0.25, 0.1], [-1.25, 0.75], [-1.25, 1.15], [-0.25, 0.95]], -0.02, 0.07, { paint: 'body', edge: 'dark' });
       k.rod([-0.25, 0.26, 0.4], [-1.0, 0.03, 0.85], 0.025, { paint: 'metal', seg: 5 });
     }, { far: true });
-    k.rod([0.15, -0.2, 0.3], [0.15, -0.2, -0.62], 0.04, { paint: 'metal', both: true });
+    k.box([0.15, 0.2, 0.8], [0.16, -0.2, 0.3], { paint: 'patch', nose: [0.8, 0.8], cut: 0.03 });
+    k.rod([0.15, -0.2, 0.1], [0.15, -0.2, -0.62], 0.036, { paint: 'metal', both: true });
     engine(k, [0, 0, 1.78], 0.3, 0.3, 1.0, { long: 1 });
   }
 }
@@ -359,9 +294,9 @@ function frigate(k, side) {
     accentBand(k, h, -3.1, 0.2); accentBand(k, h, 2.3, 0.14);
     k.box([0.3, 0.1, 0.5], [0, 0.36, -2.2], { paint: 'lamp', rot: [0.16, 0, 0] });
     k.fin([[0, 0], [0.7, 0.8], [0.7, 1.35], [0, 1.6]], 0.1, [0, 0.45, 1.0], 0, { both: false, paint: 'accent' });
-    k.wing([[0.45, 0, 0.0, 1.7, 0.22], [1.5, -0.05, 0.4, 1.5, 0.16]], { paint: (i, c) => (c < 0.2 ? 'accent' : 'body') });
+    k.wing([[0.45, 0, -0.5, 2.3, 0.44], [1.5, 0, 0.0, 1.9, 0.36]], { paint: (i, c) => (c < 0.2 ? 'accent' : 'body') });
     k.move([1.35, 0, 0.8], kick, () => {
-      k.box([0.3, 1.5, 1.5], [px - 0.35, 0, 0.8], { paint: 'dark' });
+      k.hull([[-0.3, 0.1, 0.3, 0.3, px - 0.4, 0], [0.2, 0.28, 0.72, 0.72, px - 0.4, 0], [1.4, 0.28, 0.72, 0.72, px - 0.4, 0], [2.1, 0.08, 0.3, 0.3, px - 0.4, 0]], { section: 'block', both: true }); // a saddle both drums lie in
       for (const y of [0.64, -0.64]) { // two drums, one over the other, four missiles in each
         const p = k.hull([[-0.5, 0.54, 0.54, 0.54, px, y], [-0.3, 0.6, 0.6, 0.6, px, y], [1.9, 0.58, 0.58, 0.58, px, y], [2.4, 0.28, 0.28, 0.28, px, y]], { section: 'round', both: true, ends: ['soot', 'dark'] });
         for (const z of [-0.2, 1.5]) for (const q of [[0, 8], [-8, 0]]) k.plate(p, [z, z + 0.16], q, { rise: 0.02, paint: 'accent', both: true });
@@ -382,7 +317,7 @@ function frigate(k, side) {
     k.box([1.1, 0.44, 1.9], [0, 0.66, 1.7], { both: false, nose: [0.8, 0.8] });
     k.box([0.8, 0.4, 1.0], [0, 1.02, 1.9], { both: false, nose: [0.75, 0.8] });
     k.box([0.84, 0.06, 0.8], [0, 1.24, 1.95], { both: false, paint: 'accent' });
-    k.box([1.0, 0.5, 1.5], [0.95, 0, 0.3], { paint: 'dark' });
+    k.box([1.1, 0.8, 2.3], [0.95, 0, 0.5], { cut: 0.1, nose: [1, 0.6], tail: [1, 0.6] });
     k.move([1.2, 0, 0.4], kick, () => { // a rack of six cells, a lid on each pair
       k.box([1.16, 2.56, 2.6], [px, 0, 0.4], { cut: 0.1, ends: ['soot', 'body'] });
       k.box([1.24, 2.64, 0.24], [px, 0, 1.2], { paint: 'accent', cut: 0.08 });
@@ -550,4 +485,4 @@ function dropship(k, side) {
   return { flame: 5 };
 }
 
-export const DRAW = { dart, strafer, rammer, sniper, minelayer, frigate, gunboat, dropship };
+export const DRAW = { dart, strafer, rammer, sniper, minelayer, frigate, gunboat, dropship, ...ODD };
