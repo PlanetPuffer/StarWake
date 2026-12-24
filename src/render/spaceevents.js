@@ -117,9 +117,9 @@ uniform vec3 uWind;
 uniform float uTime, uOn;
 varying vec3 vN, vP, vV;
 void main() {
-  float a = dot(vP, uWind), rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
+  float a = dot(vP, uWind), rim = pow(1.0 - clamp(abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0), 2.0);
   float wave = sin(a * 9.0 - uTime * 21.0 + 2.2 * sin(vP.x * 5.0 + uTime * 3.1) + 2.2 * sin(vP.y * 6.0 - uTime * 2.3));
-  float ripple = pow(0.5 + 0.5 * wave, 3.0), facing = 0.45 + 0.55 * smoothstep(0.6, -0.8, a);
+  float ripple = pow(max(0.0, 0.5 + 0.5 * wave), 3.0), facing = 0.45 + 0.55 * smoothstep(0.6, -0.8, a);
   vec3 tone = mix(vec3(0.3, 0.62, 1.0), vec3(1.0, 0.72, 0.42), ripple * facing);
   gl_FragColor = vec4(tone * (0.1 + 0.9 * ripple) * (0.12 + rim) * facing * uOn, 1.0);
   #include <tonemapping_fragment>
