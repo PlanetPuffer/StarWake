@@ -40,7 +40,7 @@ export function wreckRun({ side = 'compact', slot = 'open', number = 8, environm
 export function wreckSim(options = {}) {
   const { side = 'compact', number = 8, seed = 1, wreck = true } = options, run = wreckRun(options);
   const make = (deadShip) => createSim({
-    ...sectorOptions({ ...run, deadShip }), ship: squadronSim({ side: side ?? 'compact', number, wing: 0, level: 3, seed }).ship, tuning: { ...TUNING_DEFAULTS },
+    ...sectorOptions({ ...run, deadShip }), ship: squadronSim({ side, number, wing: 0, level: 3, seed }).ship, tuning: { ...TUNING_DEFAULTS },
     loadout: mergeLoadout({ primary: { id: 'pulse', level: 3 }, secondaries: [], shield: { id: 'standard', level: 3 }, modules: [] }),
   });
   const sim = make(true);

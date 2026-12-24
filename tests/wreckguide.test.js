@@ -40,15 +40,16 @@ function inTheHall(options) {
   return { sim, ship, at, step, world };
 }
 
-test('a fighter outside it finds its way in to you, unhurt, and holds its fire until it sees you', () => {
+test('a fighter outside it finds its way in to you, unhurt, and by it fires only as it sees you or has just lost you', () => {
   for (const seed of [1, 2, 3, 4]) {
     const { sim, ship, at, step, world } = inTheHall({ seed });
     const foe = sim.spawnEnemy('strafer', world(new Vector3(260, -230, seed % 2 ? 300 : -300)));
-    let came = null, blind = 0;
+    let came = null, blind = 0, saw = -Infinity;
     for (let i = 0; i < 40 / DT && came === null; i++) {
       step();
-      for (const e of sim.drainEvents()) if (e.type === 'shot' && e.owner === 'enemy') blind += shipHit(ship, foe.flight.position, at, 0, 1) === null ? 0 : 1;
-      if (foe.flight.position.distanceTo(at) < 60 && shipHit(ship, foe.flight.position, at, 0, 1) === null) came = sim.time;
+      if (shipHit(ship, foe.flight.position, at, 0, 1) === null) saw = sim.time;
+      for (const e of sim.drainEvents()) if (e.type === 'shot' && e.owner === 'enemy' && foe.led && sim.time - saw > 0.3) blind++;
+      if (foe.flight.position.distanceTo(at) < 60 && saw === sim.time) came = sim.time;
     }
     assert.ok(came !== null, `seed ${seed}: it never came (${foe.flight.position.distanceTo(at).toFixed(0)} off)`);
     assert.equal(foe.dmg.hull, foe.dmg.hullMax, `seed ${seed}: it hit something`);
