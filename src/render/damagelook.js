@@ -1,21 +1,24 @@
-// A ship shows its hull: from half its hull it trails smoke, from a quarter flames vent, sparks fly and small pops go
-// off, and near death it pours black smoke and sheds loose panels. Read from the sim each frame and drawn through the
-// effects' pools (see effects.js); nothing is written back, so the sim stays as it was. Each ship burns from wounds
-// of its own, fixed on its hull, so it always smokes from the same places.
+// A ship shows its hull: from three quarters of it a kit ship's plates are scorched, from half they are torn and it trails
+// smoke, from a quarter flames vent, sparks fly and small pops go off, and near death it pours black smoke and sheds loose panels.
+// Read from the sim each frame and drawn through the effects' pools (see effects.js); nothing is written back, so the sim
+// stays as it was. Each ship burns from wounds of its own, fixed on its hull, so it always smokes from the same places.
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
+import { WOUNDS } from '../gen/shipkit/spots.js';
 
-export const SMOKING_AT = 0.5;  // the hull share at or under which a ship trails smoke…
+export const SCORCHED_AT = 0.75; // the hull share at or under which a kit ship's plates are scorched…
+export const SMOKING_AT = 0.5;  // …a ship trails smoke…
 export const BURNING_AT = 0.25; // …vents flame, sparks and pops…
 export const CRITICAL_AT = 0.1; // …and pours black smoke and sheds panels
 const CAPITAL = 15;      // a ship this big or bigger (the bosses) has twice the wounds, so it burns along its length
-const WOUNDS = 3;        // a ship's wounds; a state opens its count of them (below)
 const SHED_PANELS = 8;   // a boss's phase mark tears this many panels off its hull
 const MOST = 8;          // a long frame lays at most this many of one thing at one wound
 const TRAIL_GAP = 0.6;   // a moving wound lays its smoke at least every this many puff widths…
 const TRAIL_CAP = 40;    // …up to this many puffs a second
-// The player's ship sits just in front of the chase camera, in its own trail: its puffs stay this small and short.
-const PLAYER_PUFF = 0.9, PLAYER_LIFE = 0.5;
+const OWN_SMOKE = 18;    // your own ship's smoke, puffs a second a wound: it goes with the ship (effects.js ownDamage)…
+const OWN_DRIFT = 9;     // …falling back along it this fast, gone before it reaches the camera behind
+const OWN_PANEL = 0.4;   // …its loose panels small
+const OWN_SHADE = { light: 'dark', dark: 'black', black: 'black' }; // …and never pale: it is seen close
 
 /**
  * Each state's look, per open wound: how many wounds it opens, and per second its smoke (in `shade`, `size` ship radii
@@ -37,6 +40,16 @@ export function damageState(share) {
   return share <= CRITICAL_AT ? 3 : share <= BURNING_AT ? 2 : 1;
 }
 
+const STEPS = [SCORCHED_AT, SMOKING_AT, BURNING_AT, CRITICAL_AT, 0];
+const WIDENS = 0.4; // how much of the way to the next step a hurt grows within its own
+
+/** How badly a kit ship's hull is drawn hurt at hull share `share` (kitship.js uHurt): 0 clean, then a step at each of STEPS, widening a little within each as the hull falls. */
+export function hurtOf(share) {
+  if (!(share <= SCORCHED_AT)) return 0; // NaN reads intact
+  const step = STEPS.findLastIndex((at) => at > 0 && share <= at);
+  return step + 1 + WIDENS * Math.min(1, (STEPS[step] - share) / (STEPS[step] - STEPS[step + 1]));
+}
+
 /**
  * `count` wound points on `plan`'s hull, in the ship's own frame: the centres of parts (not its lights) picked by an
  * rng of ship `id`'s, a mirrored part's on either side, so the same ship always burns from the same places.
@@ -54,33 +67,34 @@ export function woundPoints(plan, id, count) {
 }
 
 /**
- * A ship's damage record: its wounds, per wound and channel how far it is toward its next puff (staggered), and where
+ * A ship's damage record: its wounds (null for a kit ship, whose mesh has them: see `woundsOf`), per wound and channel how far it is toward its next puff (staggered), and where
  * the ship was drawn last frame (null before its first), for how fast it moves.
  */
-function recordOf(ship) {
+function recordOf(ship, kit) {
   const count = WOUNDS * (ship.radius >= CAPITAL ? 2 : 1);
   const rng = createRng(ship.id).fork('wound carry');
-  return { wounds: woundPoints(ship.plan, ship.id, count), carry: Float64Array.from({ length: count * CHANNELS.length }, () => rng.next()), last: null };
+  return { wounds: kit ? null : woundPoints(ship.plan, ship.id, count), carry: Float64Array.from({ length: count * CHANNELS.length }, () => rng.next()), last: null };
 }
 
-/** A smoke puff's width for `ship` in `look`: its share of the ship's radius, clamped, the player's capped small. */
-function puffSize(ship, look) {
-  const size = clamp(look.size * ship.radius, 0.7, 10);
-  return ship.role === 'player' ? Math.min(size, PLAYER_PUFF) : size;
-}
+/** A smoke puff's width for `ship` in `look`: its share of the ship's radius, clamped. */
+const puffSize = (ship, look) => clamp(look.size * ship.radius, 0.7, 10);
 
 const _at = new THREE.Vector3();
 const _out = new THREE.Vector3();
 const _kick = new THREE.Vector3();
+const _flow = new THREE.Vector3();
 
 /** Whether `ship` shows its damage: alive and seen (a hidden, veiled, cloaked or arriving ship gives nothing away). */
 const shows = (ship) => ship.alive && !ship.hidden && !ship.cloaked && !(ship.arrival > 0);
 
 /** `entry` ready to burn: its damage record, and whether it is a creature (which bleeds ichor and never burns). */
 function ready(entry) {
-  entry.damage ??= recordOf(entry.ship);
+  entry.damage ??= recordOf(entry.ship, entry.mesh.userData.kit);
   entry.flesh ??= entry.ship.palette.finish === 'flesh';
 }
+
+/** Where `entry` is wounded, in its own frame: where its mesh is drawn torn, if it is; null while none of it is built. */
+const woundsOf = (entry) => (entry.mesh.userData.kit ? entry.mesh.userData.wounds : entry.damage.wounds);
 
 /**
  * The damage look over `effects`. `update(entry, dt)` each frame for a drawn ship (`entry.ship` the sim's, `entry.mesh`
@@ -88,7 +102,10 @@ function ready(entry) {
  */
 export function createDamageLook(effects) {
   /** Wound `k`'s point in the world, as `entry` is drawn. */
-  const woundAt = (entry, k) => _at.copy(entry.damage.wounds[k]).applyQuaternion(entry.mesh.quaternion).add(entry.mesh.position);
+  const woundAt = (entry, k) => _at.copy(woundsOf(entry)[k]).applyQuaternion(entry.mesh.quaternion).add(entry.mesh.position);
+
+  /** The way what comes off your own ship `entry` streams, in the world: with it, falling back along it. */
+  const flowOf = ({ ship, mesh }) => _flow.set(0, 0, OWN_DRIFT).applyQuaternion(mesh.quaternion).add(ship.flight.velocity);
 
   /** A panel torn from wound `k` of `entry`, flung outward from the hull. */
   function tear(entry, k) {
@@ -97,7 +114,8 @@ export function createDamageLook(effects) {
     _out.copy(p).sub(mesh.position);
     if (_out.lengthSq() < 1e-9) _out.set(0, 1, 0);
     _out.setLength(4 + r * 0.4).add(_kick.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(4 + r * 0.2));
-    effects.panel(p, _out, ship.palette.body, clamp(r * 0.35, 0.4, 5));
+    if (ship.role === 'player') effects.panel(p, _out.add(ship.flight.velocity), ship.palette.body, OWN_PANEL);
+    else effects.panel(p, _out, ship.palette.body, clamp(r * 0.35, 0.4, 5));
   }
 
   /** Lay `n` of `channel` at wound `k` of `entry`, burning as `look` says. */
@@ -105,26 +123,30 @@ export function createDamageLook(effects) {
     const { ship } = entry, r = ship.radius;
     for (let i = 0; i < n; i++) {
       const p = woundAt(entry, k);
-      if (channel === 'smoke') effects.damageSmoke(p, puffSize(ship, look), look.life * (ship.role === 'player' ? PLAYER_LIFE : 1), entry.flesh ? 'ichor' : look.shade);
+      if (channel === 'panels') tear(entry, k);
+      else if (ship.role === 'player') effects.ownDamage(p, flowOf(entry), channel, OWN_SHADE[look.shade]);
+      else if (channel === 'smoke') effects.damageSmoke(p, puffSize(ship, look), look.life, entry.flesh ? 'ichor' : look.shade);
       else if (channel === 'flame') effects.damageFlame(p, clamp(r * 0.3, 0.5, 6));
       else if (channel === 'sparks') effects.sparks(p, false);
-      else if (channel === 'pops') effects.pop(p, clamp(r * 0.15, 0.4, 4));
-      else tear(entry, k);
+      else effects.pop(p, clamp(r * 0.15, 0.4, 4));
     }
   }
 
   return {
     update(entry, dt) {
       const { ship } = entry, d = ship.dmg;
-      if (!d || !shows(ship)) return;
+      if (!d) return;
+      entry.mesh.userData.setHurt?.(hurtOf(d.hull / d.hullMax), dt);
+      if (!shows(ship)) return;
       const look = STATES[damageState(d.hull / d.hullMax)];
       if (!look || !effects.room()) return;
       ready(entry);
+      if (!woundsOf(entry)) return;
       const rec = entry.damage, { carry } = rec;
       const speed = rec.last && dt > 0 ? rec.last.distanceTo(entry.mesh.position) / dt : 0;
       (rec.last ??= new THREE.Vector3()).copy(entry.mesh.position);
-      // Smoke comes at its rate, or closer while the ship moves so its trail holds together.
-      const smoke = Math.max(look.smoke, Math.min(TRAIL_CAP, speed / (puffSize(ship, look) * TRAIL_GAP)));
+      // Smoke comes at its rate, or closer while the ship moves so its trail holds together; yours goes with you.
+      const smoke = ship.role === 'player' ? OWN_SMOKE : Math.max(look.smoke, Math.min(TRAIL_CAP, speed / (puffSize(ship, look) * TRAIL_GAP)));
       for (let k = 0; k < look.wounds * (ship.radius >= CAPITAL ? 2 : 1); k++) {
         for (let c = 0; c < CHANNELS.length; c++) {
           const channel = CHANNELS[c], rate = channel === 'smoke' ? smoke : entry.flesh ? 0 : look[channel];
@@ -141,7 +163,8 @@ export function createDamageLook(effects) {
       const { ship } = entry;
       if (!shows(ship)) return; // a boss staged straight into a phase, still jumping in, sheds nothing
       ready(entry);
-      const { wounds } = entry.damage;
+      const wounds = woundsOf(entry);
+      if (!wounds) return;
       for (let i = 0; i < SHED_PANELS; i++) {
         const k = i % wounds.length;
         if (entry.flesh) effects.damageSmoke(woundAt(entry, k), clamp(ship.radius * 0.3, 1, 10), 1.6, 'ichor');

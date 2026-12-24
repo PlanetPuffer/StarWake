@@ -262,6 +262,16 @@ export function createKit({ fine = true } = {}) {
     for (let t = 0; t < p.length / 9; t++) tri([...p.slice(t * 9, t * 9 + 3)], [...p.slice(t * 9 + 3, t * 9 + 6)], [...p.slice(t * 9 + 6, t * 9 + 9)], paint, uv ? [...uv.slice(t * 6, t * 6 + 6)] : [0, 0, 0, 0, 0, 0]);
   }
 
+  /** What is drawn so far as `spotsOn` (spots.js) reads it, its faces flat: to pick places on, not to draw. */
+  function sketch() {
+    const g = new THREE.BufferGeometry(), set = (name, size, of) => g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(tris.flatMap(of)), size));
+    set('position', 3, (t) => t.p);
+    set('slot', 1, (t) => [t.slot, t.slot, t.slot]);
+    set('part', 1, (t) => [t.part, t.part, t.part]);
+    g.computeVertexNormals();
+    return g;
+  }
+
   /** The whole ship as one geometry: normals creased, worn edges marked, corners shaded. */
   function finish(o) {
     const steps = finishSteps(o);
@@ -357,7 +367,7 @@ export function createKit({ fine = true } = {}) {
   const detail = (draw) => { if (fine) draw(); };
   const piece = (draw) => (...args) => { const got = draw(...args); cuts.push(tris.length); return got; };
   const pieces = Object.fromEntries(Object.entries({ hull, plate, wing, box, channel, sheet, fin, drum, bell, rod, other }).map(([name, draw]) => [name, piece(draw)]));
-  return { fine, ...pieces, place, tag, load, move, ride, detail, engines, parts, finish, finishSteps, size: () => tris.length };
+  return { fine, ...pieces, place, tag, load, move, ride, detail, engines, parts, sketch, finish, finishSteps, size: () => tris.length };
 }
 
 /** Part `k` of a ship's `geometry`, with all that rides on it (`parts`: kit.parts), as a geometry about its hinge. */
