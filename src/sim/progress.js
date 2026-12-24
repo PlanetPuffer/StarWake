@@ -127,7 +127,7 @@ export const SHIPS = {
   },
   switchblade: { // SCRATCH
     name: 'Switchblade', role: 'Swing-wing', blurb: 'Fast, its wings fold and it is hard to hit. Slow, they open on heavier guns.',
-    speed: 1.05, turn: 1.05, boost: 1.1, hull: 0.95, shield: 0.95, fireRate: 1, range: 1, damage: 1,
+    speed: 1.05, turn: 1.05, boost: 1.1, hull: 0.91, shield: 0.91, fireRate: 1, range: 1, damage: 1,
     slots: { secondary: [1, 2], module: [1, 2] }, signature: 'afterburner', milestone: 'prism',
     traits: [{ id: 'swingwing', name: 'Swing wing', rule: 'Fast, it folds. Slow, it opens.' }],
     perks: [],

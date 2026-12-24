@@ -4,9 +4,9 @@
 
 /** The numbers under trial. `fold`, `open`: shares of the ship's own top speed it folds above and opens below. */
 export const STANCE = {
-  hand: false, ease: 0.6, fold: 0.92, open: 0.75, toFold: 0.35, toOpen: 0.45,
-  folded: { speed: 1.12, turn: 1, damage: 0.8, taken: 1, size: 0.75 },
-  opened: { speed: 0.95, turn: 1, damage: 1.2, taken: 0.85, size: 1.2 },
+  hand: true, ease: 0.6, fold: 0.92, open: 0.75, toFold: 0.35, toOpen: 0.45,
+  folded: { speed: 1.12, turn: 1, damage: 0.8, taken: 1, size: 0.8 },
+  opened: { speed: 0.95, turn: 1, damage: 1.15, taken: 0.72, size: 1.1 },
 };
 export const createStance = () => ({ open: true, t: 1, swings: 0 });
 const mix = (key, t) => STANCE.folded[key] + (STANCE.opened[key] - STANCE.folded[key]) * t;
