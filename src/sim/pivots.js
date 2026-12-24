@@ -3,10 +3,11 @@
 // ship's frame, `up` the axis it yaws about and `face` the way its barrels point at rest (defaults +Y and -Z),
 // `guns` which of the plan's guns it carries (their points planned at rest), `yaw` its limits about `up` ([min, max]
 // radians, or null all the way round) and `pitch` above and below its rest plane, `rate` how fast each turns
-// (radians a second), `kick` how far its barrels slide back as it fires (out, below 0: a hatch), `lit` whether its
-// glow is its own and `stow` the pitch it starts at (level if not given). A ship with pivots carries `pivots`, one
-// `{ yaw, pitch, fired }` each (`fired`: the sim time of its last shot). Its frame is the ship's, turned to its rest
-// frame, then by its yaw about its up and its pitch about its right. Pure: nothing here draws random numbers.
+// (radians a second), `trunnion` how far ahead of its yaw axis its barrels hinge up and down (0 if not given), `kick` how
+// far its barrels slide back as it fires (out, below 0: a hatch), `lit` whether its glow is its own and `stow` the pitch
+// it starts at (level if not given). A ship with pivots carries `pivots`, one `{ yaw, pitch, fired }` each
+// (`fired`: the sim time of its last shot). Its frame is the ship's, turned to its rest frame, then by its yaw about its
+// up and its pitch about its right. Pure: nothing here draws random numbers.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { hypot2 } from './hypot.js';
 
@@ -53,8 +54,13 @@ export function gunLocal(ship, g, out) {
   const k = pivotOf(plan, g);
   if (k >= 0) {
     const spec = plan.pivots[k], rest = restOf(spec);
+    const { yaw, pitch } = ship.pivots[k], ahead = spec.trunnion ?? 0;
     _w.fromArray(spec.at);
-    out.sub(_w).applyQuaternion(_q.copy(rest).invert()).applyQuaternion(turnOf(ship, k, _t)).applyQuaternion(rest).add(_w);
+    out.sub(_w).applyQuaternion(_q.copy(rest).invert());
+    out.z += ahead;
+    out.applyAxisAngle(X, pitch);
+    out.z -= ahead;
+    out.applyAxisAngle(Y, yaw).applyQuaternion(rest).add(_w);
   }
   return out;
 }

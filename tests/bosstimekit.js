@@ -10,6 +10,7 @@ const NEAR = 80;      // …and the gap at which it breaks away, round to a new 
 const CLEAR = 260;    // …until it is this far off again, or for…
 const SLOW_TURN = 0.5; // a boss that turns slower than this (radians a second) never brings a turned-away guard round itself
 const FACING = 0.1;   // a guard is turned away with the line to it further off the guard's outward way than this (the cosine): it is flown round to…
+const FACING_OWN = { dreadnought: 0.35 }; // …sooner on a hull whose own gun deck hides its guards from above
 const FACED = 0.6;    // …until it is this near it
 const ROUND = 140;    // …flying round the hull this far off it
 const BREAK = 2.5;    // …this long; it then stays on its mark at least…
@@ -85,7 +86,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     return out.copy(_best);
   }
 
-  /** What to shoot: a boss's nearest shard while it is split, its nearest guard in reach of a shot if `guards`, else its hull. */
+  /** What to shoot: a boss's nearest shard while it is split, its nearest guard in reach of a shot if `guards`, or with none left its weak point once that is bare, else its hull. */
   function targetOf(sim, boss, guards) {
     const from = sim.player.flight.position;
     let best = null, near = Infinity;
@@ -96,6 +97,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     }
     if (best) return best;
     if (guards) for (const p of boss.parts) if (p.alive && p.role === 'plate') return p; // an ovarch's glands lie under its plates
+    if (guards) for (const p of boss.parts) if (p.alive && ai.ROLE_STATS[p.role].weak && !B.isShut(p)) return p;
     return boss;
   }
 
@@ -124,7 +126,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
 
   /** Whether to fly round the hull to where `part` faces it: one slow to turn, facing away (a leviathan brings its own round). */
   const turnedAway = (boss, part, f, coming) => part !== boss && part.mount?.up && !part.mount.free && ai.ROLE_STATS[boss.role].flight.yawRate < SLOW_TURN
-    && _to.copy(f.position).sub(part.flight.position).normalize().dot(part.mount.up) < (coming ? FACED : FACING);
+    && _to.copy(f.position).sub(part.flight.position).normalize().dot(part.mount.up) < (coming ? FACED : FACING_OWN[boss.role] ?? FACING);
 
   /** The way to a spot ROUND out from `part` along its outward way, kept off the hull by `gap` (into `out`). */
   function comeRound(boss, part, f, gap, out) {
@@ -185,7 +187,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
       _rel.copy(target.flight.velocity).sub(f.velocity);
       _aim.copy(ai.leadTarget(f.position, _aim, _rel, shot.speed, _to) ?? _aim).sub(f.position).normalize();
       flight.forwardOf(f.quaternion, _fwd);
-      const onIt = _fwd.angleTo(_aim) < Math.max(NOSE, Math.atan((BODY * target.radius) / Math.max(1, range))), left = target === boss ? standing(boss) : target.dmg.hull + target.dmg.shield;
+      const onIt = _fwd.angleTo(_aim) < Math.max(NOSE, Math.atan((BODY * target.radius) / Math.max(1, range))), left = target === boss || target.role === 'core' ? standing(boss) : target.dmg.hull + target.dmg.shield;
       mind.stale = left < mind.left || target !== mind.on || (boss.dmg.staying?.seal ?? 0) > 0 ? 0 : mind.stale + (onIt && !mind.come ? dt : 0);
       mind.left = left;
       mind.on = target;

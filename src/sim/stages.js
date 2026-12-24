@@ -9,8 +9,8 @@ export function bossStats(role, s) {
   return form ? { ...ROLE_STATS[role], ...form } : ROLE_STATS[role];
 }
 
-/** Whether `part` is one of those that guard `host` now, standing or fallen. */
-export const guarding = (host, part) => (host.form ? part.mount.stage === stageOf(host) : ROLE_STATS[part.role].guard === true);
+/** Whether `part` is one of those that guard `host` now, standing or fallen; its weak point is no guard. */
+export const guarding = (host, part) => (host.form ? part.mount.stage === stageOf(host) && !ROLE_STATS[part.role].weak : ROLE_STATS[part.role].guard === true);
 
 /** The parts that guard `boss` now. */
 export const guardsNow = (boss) => boss.parts.filter((p) => p.alive && guarding(boss, p));

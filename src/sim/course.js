@@ -5,9 +5,10 @@
 // ROLE_STATS) or one a moment of its fight flies: `reach`, how far from the player a leg ends; `round`, how far round
 // them (radians); `moved`, how far they may go from where a leg found them; `run` and `turn`, its speeds along a leg and
 // in the turn between (its top speed is kept for catching up); `swing`, the room its turn asks of a body, for a great
-// ship that turns wider than most. Pure but for the ship's own `ai.course`: ai.js steers by
+// ship that turns wider than most; `deck`, how wide, high and long the room over its deck is, for one so big that a
+// player flies low over it (see aboard). Pure but for the ship's own `ai.course`: ai.js steers by
 // its `dir` and `speed`.
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { forwardOf } from './flight.js';
 
 const ONTO = (20 * Math.PI) / 180;   // its nose this near the leg, its engines open: it is on the straight…
@@ -30,6 +31,7 @@ const PASSING = 60;    // they fly across its line this fast before it goes the 
 const LEAN = 0.2;      // less than this of a level way to go on (it is over them, or its nose across their line): its axis gives one
 
 const _at = new Vector3(), _nose = new Vector3(), _vel = new Vector3();
+const _inv = new Quaternion();
 const _b = new Vector3(), _a = new Vector3(), _p = new Vector3(), _v = new Vector3(), _w = new Vector3(), _axis = new Vector3();
 
 /** A course not yet begun. `run`: on the straight; `legs` counts them; `phase` is the boss's phase as the leg began. */
@@ -99,6 +101,13 @@ export function inWay(ship, way, mark) {
   return _w.copy(mark).sub(at).dot(way) > 0 && passes(at, _p.copy(at).addScaledVector(way, WAY_AHEAD), mark) < ship.radius + BERTH;
 }
 
+/** Whether `mark` is low over `ship`'s deck: in the room `deck` ([half as wide, how high, half as long], if it has one) over it, where they are not in its way. */
+export function aboard(ship, mark, deck) {
+  if (!deck) return false;
+  const { x, y, z } = _w.copy(mark).sub(ship.flight.position).applyQuaternion(_inv.copy(ship.flight.quaternion).invert());
+  return Math.abs(x) < deck[0] && y > 0 && y < deck[1] && Math.abs(z) < deck[2];
+}
+
 /** `v` level and of length 1, or level along `ship`'s own axis, or any way, where there is too little of it. */
 function level(v, ship) {
   if (v.setY(0).length() < LEAN) v.copy(ship.ai.axis).setY(0);
@@ -136,13 +145,13 @@ function begin(course, ship, mark, going, spec, params, sim) {
 /**
  * `ship`'s course a step on round the player at `mark`, flying at `going`, to `spec`'s numbers and turning as its
  * flight's `params` say: sets `dir`, the way to steer, and `speed`. A new leg begins as the last is flown out, once the
- * player has gone `moved` from where it found them or come into its way, and as the boss's phase or its `spec` changes.
+ * player has gone `moved` from where it found them or come into its way (not low over its deck), and as the boss's phase or its `spec` changes.
  */
 export function stepCourse(course, ship, mark, going, spec, params, sim, dt) {
   const at = ship.flight.position;
   course.age += dt;
   const left = toward(at, course.to, course.dir);
-  const crossed = course.age > REST
+  const crossed = course.age > REST && !aboard(ship, mark, spec.deck)
     && passes(at, _p.copy(at).addScaledVector(course.dir, left), mark) < ship.radius + BERTH && _w.copy(mark).sub(at).dot(course.dir) > 0;
   if (course.spec !== spec || left < CORNER || crossed || course.phase !== ship.phase || course.from.distanceTo(mark) > spec.moved) {
     begin(course, ship, mark, going, spec, params, sim);

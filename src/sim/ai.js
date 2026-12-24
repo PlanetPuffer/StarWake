@@ -31,7 +31,8 @@ import { ridersOn } from './latch.js';
 import { hostile } from './sides.js';
 import { erraticControls } from './erratic.js';
 import { LUNGE, clearRun, leaveLunge, lunging, stopsAt } from './lunge.js';
-import { BEHIND, createCourse, inWay, roomAlong, stepCourse } from './course.js';
+import { createCourse, stepCourse } from './course.js';
+import { SALVO_FIRST, createBroadsides, dreadnought, greatGun } from './dreadnought.js';
 
 /**
  * A shockwave's shell (see the world's emitWave): it grows at `speed` to `max`, hitting the player once as it passes
@@ -85,10 +86,13 @@ const AEGIS_WARD = Object.freeze({ radius: 150, takes: 0.1, from: 'aegisring' })
  * with `strain` seconds of boost; the Tether rests `rest` seconds after each hold or miss.
  */
 const TETHER_TRACTOR = Object.freeze({ aim: 1.2, reach: 350, hold: 5, reel: 1.5, strain: 1, rest: 8, from: 'tetherarm' });
+/** The Dreadnought's legs round you (see course.js and dreadnought.js sail): long and slow, turning wide. */
+const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 180, moved: 560, run: 38, turn: 26, swing: 200, deck: Object.freeze([60, 140, 230]) });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
-// is timed, not for good (see breach.js). `boltSpeed` and `spread` (degrees): a role whose bolts fly faster or truer
-// than the tuning's enemy bolt. `knee`: a boss's, the share of its full hull a second past which heavy fire hardens it
+// is timed, not for good (see breach.js). `boltSpeed`, `spread` (degrees) and `boltRadius`: a role whose bolts fly faster,
+// truer or bigger than the tuning's enemy bolt. `arrives`: how near and how far off a boss jumps in, and the room round
+// that spot (see the world's findBossSpot). `knee`: a boss's, the share of its full hull a second past which heavy fire hardens it
 // (see staying.js), and `free`, if it has its own, the share a second that always lands in full; both measured, with
 // tests/tools/bossfights.mjs, to keep it up 30 to 60 s (tests/bosstime.test.js).
 export const ROLE_STATS = {
@@ -158,9 +162,10 @@ export const ROLE_STATS = {
   dreadnought: {
     class: 'armoured', big: true, shield: 150, fireInterval: Infinity, // its hull and knee: boss.js BOSS_FORMS
     holds: true, // its engines hold it against the bodies' pull, which would stall a hull that follows its nose so late
-    // its legs (see course.js), and `steady`: this long before its lance is ready it throttles down to this speed
-    course: Object.freeze({ reach: 440, round: (80 * Math.PI) / 180, moved: 450, run: 40, turn: 38, swing: 160, steady: Object.freeze({ lead: 1, speed: 12 }) }),
-    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 40, minSpeed: 4, accel: 7, pitchRate: 0.18, yawRate: 0.18, rollRate: 0.3, alignRate: 0.35 },
+    arrives: Object.freeze({ near: 750, far: 1000, room: 230 }), // the whole of it in view
+    course: DREADNOUGHT_COURSE, // its legs (see course.js)…
+    steady: Object.freeze({ ...DREADNOUGHT_COURSE, run: 12, turn: 12, lead: 1 }), // …and those it flies from `lead` before its beam is ready until it is swept
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 40, minSpeed: 4, accel: 7, pitchRate: 0.1, yawRate: 0.1, rollRate: 0.2, alignRate: 0.28 },
   },
   // The Ironmaw: a mining engine that lumbers after you, its front on you (see the Ironmaw's design). Its Thresher's
   // front: an intake (a gravity well, see wells.js) pulling into its maw within a cone off its nose, dragging rocks
@@ -255,10 +260,15 @@ export const ROLE_STATS = {
   bay: { class: 'armoured', big: true, hull: 140, shield: 30, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   engine: { class: 'armoured', big: true, hull: 260, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   emitter: { class: 'structure', big: true, hull: 100, shield: 30, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
-  // A carrier's hangar bay and a dreadnought's broadside battery, its fire interval the gap between a volley's bolts.
   hangar: { class: 'armoured', big: true, shield: 40, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   vent: { class: 'armoured', big: true, hull: 140, shield: 40, fireInterval: Infinity, guard: true, flight: FLIGHT_DEFAULTS },
-  broadside: { class: 'armoured', big: true, shield: 0, fireInterval: 0.12, boltSpeed: 420, spread: 1, flight: FLIGHT_DEFAULTS },
+  // The Dreadnought's (see dreadnought.js): its great guns, whose fire interval is the gap between one's three shells
+  // whatever the phase (`volleys`), its slabs of armour, its missile racks, and the heart of its beam, bared with its
+  // prow gone, which has no hull of its own: a hit on it is a hit on the ship, `weak` times as hard.
+  broadside: { class: 'armoured', big: true, hull: 170, shield: 0, fireInterval: 0.12, volleys: true, boltSpeed: 640, boltRadius: 3, spread: 0.4, flight: FLIGHT_DEFAULTS },
+  slab: { class: 'armoured', big: true, shield: 40, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  rack: { class: 'armoured', big: true, shield: 40, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  core: { class: 'armoured', big: true, hull: 1, shield: 0, fireInterval: Infinity, relay: 1, weak: 1.5, flight: FLIGHT_DEFAULTS },
   // The leviathan: a head that flies, its body segments laid on its trail (a hit on one passes `relay` of it to the
   // head; they never die, and hurt a player who flies into them by `contact`) and glowing nodes riding them (its guards).
   leviathan: {
@@ -423,8 +433,6 @@ const ESCORT_BACK = 12;          // …and this far behind it…
 export const ESCORT_REACH = REAVER_RANGE; // …breaking off for their quarry within this of it: its turret's reach
 const GUNBOAT_SIDE = 220;      // a gunboat holds this far off the player's side…
 const GUNBOAT_RANGE = 450;     // …and its turrets fire inside this range
-export const SALVO_FIRST = 3;  // a dreadnought launches its first salvo this long into the phase that brings them…
-export const SALVO_REACH = 680; // …at a player this close
 const BOSS_CIRCLE = 150;       // a boss aims this far along its circle round the player, so it keeps moving
 const WEAVE_PERIOD = 6;        // a leviathan swings from side to side of its circle this often…
 export const WEAVE_WIDTH = 90; // …this far
@@ -450,9 +458,6 @@ const FLEET_AEGIS_FLIGHT = Object.freeze({ ...ROLE_STATS.aegis.flight, maxSpeed:
 export const flightOf = (ship) => (ship.role === 'rival' ? ship.params : ship.role === 'leviathan' && phaseOf(ship).coil ? COIL_FLIGHT
   : ship.role === 'aegis' && onDuty(ship) ? FLEET_AEGIS_FLIGHT : ROLE_STATS[ship.role].flight);
 const TURRET_RANGE = 500;
-const BROADSIDE_RANGE = 650;   // a dreadnought's battery fires at a player this close on its flank…
-export const VOLLEY_SHOTS = 3; // …in volleys of this many bolts…
-export const VOLLEY_REST = 3;  // …resting this long between (both its fire interval and this times its host's phase `fire`)
 const DROPSHIP_CIRCLE = 170, DROPSHIP_LEAD = 0.6; // a dropship circles its beachhead this far off, flying for a point this much further round (radians)…
 const DROPSHIP_RANGE = 480;    // …and fires at what is this close
 const FLAK_RANGE = 650;        // a flak gun fires at a player this close…
@@ -671,7 +676,7 @@ const _off = new Vector3();
 const _near = [];
 
 /** How fast `ship`'s shots fly: its kit primary's (see kits.js), else its role's bolt, else an enemy bolt's. */
-const boltSpeed = (ship, sim) => ship.kit?.primary?.shot.speed ?? ROLE_STATS[ship.role].boltSpeed ?? sim.tuning.enemyBoltSpeed;
+export const boltSpeed = (ship, sim) => ship.kit?.primary?.shot.speed ?? ROLE_STATS[ship.role].boltSpeed ?? sim.tuning.enemyBoltSpeed;
 
 /** Where to aim so a projectile at `speed` meets the target; null if it can't. `targetVel` is relative to the shooter. */
 export function leadTarget(shooterPos, targetPos, targetVel, speed, out) {
@@ -1097,7 +1102,7 @@ export const visible = (sim, ship) => {
   return !inStorm(sim.hazards, sim.terrain, q.x, q.y, q.z);
 };
 
-function steer(ship, sim, seekDir, avoidWeight, also = NO_OBSTACLES) {
+export function steer(ship, sim, seekDir, avoidWeight, also = NO_OBSTACLES) {
   _steer.copy(seekDir).addScaledVector(avoidance(ship, sim, _avoid, also), avoidWeight);
   if (_steer.lengthSq() < 1e-12) _steer.copy(seekDir); // avoidance cancelled the seek exactly: just seek
   return steerToward(ship.flight, _steer.normalize());
@@ -1622,8 +1627,8 @@ export function aiGuns(ship, sim, dt) {
 }
 
 /** A pinned part's controls when it does nothing: it never flies, so only `fire` and `act` matter. */
-const HOLD = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
-const FIRE = Object.freeze({ ...HOLD, fire: true }); // a pinned part firing its mounted guns: each along its own barrel
+export const HOLD = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
+export const FIRE = Object.freeze({ ...HOLD, fire: true }); // a pinned part firing its mounted guns: each along its own barrel
 const SCRAMBLE = Object.freeze({ ...HOLD, act: 'scramble' });
 
 /**
@@ -1644,14 +1649,11 @@ function circle(ship, sim, sway = 0, range = phaseOf(ship).range) {
 }
 
 /** A great ship flies a course (see course.js): its role's, or `spec`'s. */
-function flyCourse(ship, sim, dt, spec = ROLE_STATS[ship.role].course) {
+export function flyCourse(ship, sim, dt, spec = ROLE_STATS[ship.role].course) {
   const { flight } = ROLE_STATS[ship.role], c = ship.ai.course, t = target(sim);
   stepCourse(c, ship, t.position, t.velocity, spec, flight, sim, dt);
   return { ...steer(ship, sim, c.dir, 0.5), throttle: throttleFor(ship.flight, flight, Math.min(c.speed, flight.maxSpeed)), boost: false, fire: false };
 }
-
-/** The legs a dreadnought flies as it steadies: its own, at its steadying speed all the way. */
-const DREADNOUGHT_STEADY = Object.freeze({ ...ROLE_STATS.dreadnought.course, run: ROLE_STATS.dreadnought.course.steady.speed, turn: ROLE_STATS.dreadnought.course.steady.speed });
 
 /** Whether a carrier makes its last stand: both its hangar bays are down. */
 export function lastStand(ship) {
@@ -1800,7 +1802,7 @@ function stepLunge(ship, sim, dt, near) {
  * player it can't see, or a dead one, isn't turning, and it forgets their rotation (`ai.seen`), so how they turned
  * unseen isn't read as a step's spin once it sees them again.
  */
-function readTurn(ai, t, dt) {
+export function readTurn(ai, t, dt) {
   _turn.set(0, 0, 0);
   if (t.quaternion) {
     ai.seen ??= t.quaternion.clone();
@@ -1861,58 +1863,11 @@ function strike(ship, sim) {
 }
 
 /**
- * A dreadnought flies a course like a carrier (see sail), steadying for its beam (see lance), which it sweeps in its
- * phase's pattern: idle for its `cooldown`, it charges at a visible player in reach (`act: 'charge'` as it starts), then sweeps its `arc` `passes` times, the
- * arc tracking the player throughout. The world traces and fires the beam (see beam.js).
- * In a phase that launches salvos (its `salvo` finite) it launches one (`act: 'launch'`, a missile from each of its
- * plan's tubes) every `salvo` seconds, the first SALVO_FIRST into the phase, at a visible player within SALVO_REACH;
- * otherwise the next waits ready. One that comes due as a charge starts goes the step after.
- */
-function dreadnought(ship, sim, dt) {
-  const ai = ship.ai, phase = phaseOf(ship), salvos = Number.isFinite(phase.salvo);
-  if (salvos) ai.salvo -= dt;
-  const charging = lance(ship, sim, dt, phase), c = sail(ship, sim, dt, phase);
-  if (charging) return { ...c, act: 'charge' };
-  if (!salvos || ai.salvo > 0 || !visible(sim, ship) || ship.flight.position.distanceTo(target(sim).position) > SALVO_REACH) return c;
-  ai.salvo = phase.salvo;
-  return { ...c, act: 'launch' };
-}
-
-/**
- * The way a dreadnought flies this step: its course's legs (see course.js). From `steady.lead` before its lance is
- * ready, at a player within `reach` and BEHIND of it, until the last pass is swept, it steadies: a leg of its own at
- * `steady.speed`, and as the last pass ends another, on which it surges again. It steadies the same way for a player
- * in its path. While its hull is sealed it swings its flank to them, and in a phase that `closes`, with the player
- * farther than that (centre to centre), it lances bow-on, bearing down on them; it leaves its leg for either only with
- * room to (see course.js roomAlong), and takes a new leg when it is done.
- */
-function sail(ship, sim, dt, phase) {
-  const ai = ship.ai, f = ship.flight, t = target(sim), { course, flight } = ROLE_STATS[ship.role], { steady } = course, beam = ai.beam;
-  const far = f.position.distanceTo(t.position);
-  const lancing = beam.mode !== 'idle' || (beam.timer <= steady.lead && visible(sim, ship) && far <= course.reach + BEHIND);
-  const sealed = (ship.dmg.staying?.seal ?? 0) > 0;
-  let veer = false;
-  if (sealed) {
-    _way.set(f.position.z - t.position.z, 0, t.position.x - f.position.x).normalize();
-    if (_way.dot(forwardOf(f.quaternion, _nose)) < 0) _way.negate();
-    veer = roomAlong(ship, _way, course.reach, course, flight, sim);
-  } else if (lancing && phase.closes !== undefined && far > phase.closes) {
-    _way.copy(t.position).sub(f.position).normalize();
-    veer = roomAlong(ship, _way, far - phase.closes, DREADNOUGHT_STEADY, flight, sim);
-  }
-  const crowded = !(veer && !sealed) && far < course.reach && inWay(ship, forwardOf(f.quaternion, _nose), t.position);
-  if (ai.veered && !veer) ai.course.spec = null; // its old leg was laid from where it no longer is
-  ai.veered = veer;
-  const c = flyCourse(ship, sim, dt, lancing || crowded ? DREADNOUGHT_STEADY : undefined);
-  return veer ? { ...c, ...steer(ship, sim, _way, 0.5) } : c;
-}
-
-/**
  * A ship's beam (`ai.beam`, see beam.js; its numbers BEAMS[role]), a step on, in `pattern` (a boss's phase): idle, it
  * rests; rested, it charges at a visible player inside its range of the emitter, centred on them; charging and
  * sweeping, its arc's centre tracks where the enemies see the player. True as a charge starts.
  */
-function lance(ship, sim, dt, pattern) {
+export function lance(ship, sim, dt, pattern) {
   const beam = ship.ai.beam, spec = BEAMS[ship.role], from = emitterOf(ship, _aim);
   if (beam.mode === 'idle') {
     beam.timer -= dt;
@@ -1978,39 +1933,6 @@ function inSights(ship, at) {
   _rel.copy(at).sub(ship.flight.position);
   const d = _rel.length();
   return d <= TURRET_RANGE && _rel.dot(ship.mount.up) > ship.mount.cone * d;
-}
-
-/**
- * A dreadnought's broadside battery turns its mount after the player while they are within BROADSIDE_RANGE on its
- * flank (within its mount's cone), and fires in volleys: VOLLEY_SHOTS bolts at its fire interval (held as `fire` for
- * that long, while its barrels are on them: `ai.volley` counts it down), then a rest of VOLLEY_REST (`ai.timer`). Both
- * scale with its host's phase `fire`. Its rest runs only while it could fire (`ai.sees`), a volley starts only with
- * its barrels on the player, and a player leaving its flank, or a stun, cuts a volley short and starts its rest.
- */
-function broadside(ship, sim, dt) {
-  const ai = ship.ai, scale = phaseOf(ship.mount.host).fire;
-  ai.sees = sights(ship, sim, ship.mount.up, BROADSIDE_RANGE, ship.mount.cone);
-  if (!ai.sees) {
-    if (ai.volley > 0) endVolley(ship);
-    return HOLD;
-  }
-  const c = track(ship, sim, dt) < ON_AIM ? FIRE : HOLD;
-  if (ai.volley > 0) {
-    ai.volley -= dt;
-    if (ai.volley > 0) return c;
-    endVolley(ship);
-    return HOLD;
-  }
-  ai.timer -= dt;
-  if (ai.timer > 0 || !c.fire) return HOLD;
-  ai.volley = (VOLLEY_SHOTS - 0.5) * ROLE_STATS.broadside.fireInterval * scale; // its first bolt goes now, the last before it ends
-  return c;
-}
-
-/** End a battery's volley (done, or cut short) and start its rest. */
-function endVolley(ship) {
-  ship.ai.volley = 0;
-  ship.ai.timer = VOLLEY_REST * phaseOf(ship.mount.host).fire;
 }
 
 /**
@@ -2690,7 +2612,7 @@ const _left = []; // track's angle left on each mount, this step
  * hull) never holds back one that can. Returns the angle left between the barrel of its next gun's mount and that
  * mount's aim (Infinity if that gun is on none).
  */
-function track(ship, sim, dt, t = target(sim)) {
+export function track(ship, sim, dt, t = target(sim)) {
   _rel.copy(t.velocity).sub(ship.flight.velocity);
   for (let k = 0; k < ship.pivots.length; k++) {
     const from = pivotPoint(ship, k, _c);
@@ -3121,8 +3043,8 @@ function roleState(role, rng) {
   if (role === 'carrier') return { axis: randomUnit(rng, new Vector3()), course: createCourse(), flak: FLAK_FIRST, gun: 0, mark: new Vector3(), flares: 0, reserve: 0, stood: false };
   if (role === 'dreadnought') {
     return {
-      axis: randomUnit(rng, new Vector3()), beam: createBeam(rng.range(3, 5)), salvo: SALVO_FIRST,
-      course: createCourse(), veered: false, // off its leg for a seal or a bearing-in: see sail
+      axis: randomUnit(rng, new Vector3()), beam: createBeam(rng.range(3, 5)), salvo: SALVO_FIRST, broadsides: createBroadsides(),
+      course: createCourse(), veered: false, // off its leg to lie side-on or to close (see dreadnought.js)
     };
   }
   if (role === 'leviathan') {
@@ -3156,8 +3078,7 @@ function roleState(role, rng) {
   // Its glide (see prism): `glide` seconds left of one, `off` the way from you it makes for, `turn` which way round next.
   if (role === 'prism') return { beam: createBeam(rng.range(3, 5)), drift: new Vector3(), spot: new Vector3(), glide: 0, turn: 1, sealed: false };
   if (role === 'shard') return { beam: createBeam(Infinity), axis: randomUnit(rng, new Vector3()) }; // its lance's first rest is set as it breaks off
-  if (role === 'turret' || role === 'pdturret' || role === 'terracegun' || role === 'flak' || role === 'spitter') return {};
-  if (role === 'broadside') return { timer: rng.range(0.5, VOLLEY_REST), volley: 0, sees: false };
+  if (role === 'turret' || role === 'pdturret' || role === 'terracegun' || role === 'flak' || role === 'spitter' || role === 'broadside') return {};
   if (role === 'hive' || role === 'eggsac') return { timer: rng.range(0.5, 1.5) };
   if (role === 'battery') return { timer: rng.range(2, 4) };
   if (role === 'mortar') return { timer: rng.range(1, 2), flash: 0 };
@@ -3178,7 +3099,7 @@ function roleState(role, rng) {
 }
 
 const BEHAVIOURS = {
-  dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought, turret, hangar, vent: () => HOLD, broadside,
+  dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought, turret, hangar, vent: () => HOLD, broadside: greatGun, slab: () => HOLD, rack: () => HOLD, core: () => HOLD,
   pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
   ringfort, ring: () => HOLD, pylon: () => HOLD,
@@ -3215,7 +3136,7 @@ const INTERRUPTS = {
   barbshell(ai) { if (ai.mode === 'tell') { ai.mode = 'open'; ai.timer = SHELL_OPEN; } }, // its volley spoilt, it gapes
   buzzsaw(ai) { if (ai.mode !== 'circle') swingOut(ai); }, // its rev, dash or grind broken off
   beamtower(ai) { if (ai.mode !== 'idle') { ai.mode = 'idle'; ai.charge = 0; ai.locked = false; ai.timer = 1; } },
-  broadside(ai, ship) { if (ai.volley > 0) endVolley(ship); ai.sees = false; },
+  dreadnought(ai) { for (const b of [ai.broadsides.right, ai.broadsides.left]) if (!b.locked) b.from = Infinity; }, // a broadside it had not laid is warned of afresh
 };
 
 /** What a stun interrupts in `ship` (see INTERRUPTS), as a fighter breaking off for its bay does (see world.js). */

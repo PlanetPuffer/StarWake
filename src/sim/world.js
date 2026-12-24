@@ -40,6 +40,7 @@ import { stepCollapse } from './collapse.js';
 import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
 import { breakDark, createDark, heldLit, stepDark, strikeMul } from './dark.js';
 import { bossStats, guarding, isGuarded } from './stages.js';
+import { openTubes } from './dreadnought.js';
 import { createStaying, seal, stepStaying } from './staying.js';
 import { TARGET_RANGE, createTargeting, hurtable } from './targeting.js';
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
@@ -222,7 +223,7 @@ export const GATE_CLEAR = 60;
  */
 export const POINTS = Object.freeze({
   dart: 100, strafer: 150, rammer: 120, sniper: 175, minelayer: 150, courier: 400, frigate: 200, shielder: 200, gunboat: 300, aegis: 350, aegisring: 100, tether: 375, tetherarm: 75, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
-  carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150,
+  carrier: 2000, turret: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150, slab: 250, rack: 250,
   leech: 90, rider: 140, jelly: 160, spore: 20, mimic: 200, leviathan: 3000, node: 250,
   generator: 300, flak: 250, hive: 350,
   dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
@@ -1290,7 +1291,7 @@ export function createSim({
     spawnBoss(position, role = 'carrier', look) {
       if (sim.boss || terrain) return null; // bosses stay in space
       const pay = bossPay(role, sim.sector ?? 1); // a boss without a weight is refused here
-      const pos = position ?? findBossSpot();
+      const pos = position ?? findBossSpot(ROLE_STATS[role].arrives);
       const host = sim.spawnEnemy(role, pos, undefined, look, { fenced: true }); // a boss fights only you (see makeShip)
       if (!host) return null;
       host.phase = 1;
@@ -4183,13 +4184,13 @@ export function createSim({
    */
   function addPart(host, partPlan, mount, place = { paid: false }) {
     const stats = ROLE_STATS[partPlan.role], tough = sim.difficulty.hull, staged = host.form?.parts[partPlan.role]; // how a boss fought in stages carries it (see boss.js BOSS_FORMS)
-    const dmg = createDamageable({ hull: (staged ?? stats).hull * tough, shield: stats.shield * tough });
+    const dmg = createDamageable({ hull: (staged?.hull ?? stats.hull) * tough, shield: stats.shield * tough });
     // its host's side, and fenced with it
     const part = makeShip(partPlan.role, partPlan, host.palette, stats.flight, dmg, new Vector3(), new Quaternion(), { side: host.side, class: stats.class, fenced: host.fenced });
     part.wave = null;
     part.place = place;
     part.mount = createMount(host, mount);
-    if (staged) part.mount.stage = staged.stage;
+    part.mount.stage = staged?.stage ?? null;
     part.hidden = covered(part); // a gland under its plate is never targeted or marked until the plate breaks
     pin(part);
     (host.parts ??= []).push(part); // any ship may host one (see mountParts)
@@ -4271,7 +4272,7 @@ export function createSim({
     // A raider role (shared or side-unique) has no look but its side's; a fusion wears its host's build.
     const built = SIDE_ROLES.has(role) || ownSide(role) !== null;
     const build = host ?? side;
-    const sidePlan = body ?? (built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings }) : planShip(looks, role, null, null, grow));
+    const sidePlan = body ?? (built ? planSideShip(looks, role, build, { bounty: fenced || host ? 0 : rings }) : planShip(looks, role, null, null, grow, form?.fit));
     const shipPlan = host ? overgrow(sidePlan, createRng(look).fork('overgrowth')) : sidePlan;
     const palette = paint ?? (built ? pickSidePalette(looks, build, role) : pickPalette(looks, factionOf(role, isCreature(role)), role));
     if (stats.disguised) palette.rock = plan.material;
@@ -4573,15 +4574,16 @@ export function createSim({
     for (const e of sim.enemies) if (e.alive && e.role === 'relay') e.ai.flash = RELAY_FLASH;
   }
 
-  /** Clear of the boundary by BOSS_EDGE and of every body's heat by BOSS_BODY. */
-  const bossRoom = (p) => p.length() < plan.arena - BOSS_EDGE && !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + BOSS_BODY);
+  /** Clear of the boundary by BOSS_EDGE and of every body's heat by BOSS_BODY, or of both by `room` if that is more. */
+  const bossRoom = (p, room) => p.length() < plan.arena - Math.max(BOSS_EDGE, room) && !bodies.some((b) => b.pos.distanceTo(p) < b.radius * STAR_HEAT_RANGE + Math.max(BOSS_BODY, room));
 
   /**
    * A boss arrives in view but off the nose: BOSS_OFF_MIN to BOSS_OFF_MAX degrees from where the player looks, toward
    * a random side, BOSS_NEAR to BOSS_FAR away; if that spot has no room, others in the same cone, then a random
-   * direction that has it, else toward the centre.
+   * direction that has it, else toward the centre. A very big one comes farther off, with more room (its role's `arrives`).
    */
-  function findBossSpot() {
+  function findBossSpot({ near = BOSS_NEAR, far = BOSS_FAR, room = 0 } = {}) {
+    const ahead = Math.max(BOSS_AHEAD, near);
     const f = player.flight;
     const p = new Vector3();
     forwardOf(f.quaternion, _fwd);
@@ -4589,20 +4591,20 @@ export function createSim({
     upOf(f.quaternion, _bossUp);
     for (let i = 0; i < BOSS_TRIES; i++) {
       const off = (rng.range(BOSS_OFF_MIN, BOSS_OFF_MAX) * Math.PI) / 180, side = rng.range(0, Math.PI * 2);
-      const dist = rng.range(BOSS_NEAR, BOSS_FAR);
+      const dist = rng.range(near, far);
       p.copy(_fwd).multiplyScalar(Math.cos(off))
         .addScaledVector(_right, Math.sin(off) * Math.cos(side))
         .addScaledVector(_bossUp, Math.sin(off) * Math.sin(side))
         .multiplyScalar(dist).add(f.position);
-      if (bossRoom(p)) return p;
+      if (bossRoom(p, room)) return p;
     }
     for (let i = 0; i < BOSS_TRIES; i++) {
-      randomUnit(rng, p).multiplyScalar(BOSS_AHEAD).add(f.position);
-      if (bossRoom(p)) return p;
+      randomUnit(rng, p).multiplyScalar(ahead).add(f.position);
+      if (bossRoom(p, room)) return p;
     }
     _v.copy(f.position).negate();
     if (_v.lengthSq() < 1e-6) _v.set(0, 0, -1);
-    return p.copy(f.position).addScaledVector(_v.normalize(), BOSS_AHEAD);
+    return p.copy(f.position).addScaledVector(_v.normalize(), ahead);
   }
 
   function compactEnemies() {
@@ -5020,6 +5022,7 @@ export function createSim({
     const shed = phaseOf(boss).shed;
     if (shed) for (const p of boss.parts) if (p.role === shed) destroy(p, null);
     for (const p of boss.parts) if (p.mount.stage && p.mount.stage < phase) destroy(p, staged ? null : 'player');
+    if (boss.plan.bared && phase === BOSS_PHASES[boss.role].length) boss.hull = hullOf({ boxes: boss.plan.bared }); // what is left of it with its prow gone
   }
 
   /** The boss's hull a step on (see staying.js): as its seal ends, what its guards tore meanwhile comes off, and may bring its next phase. */
@@ -5065,11 +5068,11 @@ export function createSim({
    * breach. A shut
    * barbshell's shell (see shut) takes SHELL_TAKES of any damage, and the hit reads weaker for it. A covered gland
    * takes none: the hit lands on the plate over it, as one on a boss's shut part (see boss.js isShut) lands on its
-   * hull. A capital's part under its ring's shield (see capitalraid.js
+   * hull; one on its weak point, a part that passes its hits on, does `weak` times as much to its hull. A capital's part under its ring's shield (see capitalraid.js
    * shielded), and a bay behind its door anything but open (behindDoor), takes none. A jammed gear takes none, and one a
    * hit would break jams what it drives instead (see jamGear).
    */
-  function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1) {
+  function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1, weak = 1) {
     if (!ship.alive || arriving(ship)) return; // nothing hurts a ship still jumping in
     if (BY_ITSELF.has(source) && !pack.mayHit(ship)) return; // nothing that fires by itself takes a challenge, quarter or one on one from you
     if (ship === player && source >= 0 && by === null) { // who is shooting at you, whatever it takes (a guardian's charge)
@@ -5090,7 +5093,7 @@ export function createSim({
     }
     const relay = ROLE_STATS[ship.role]?.relay;
     if (relay !== undefined) { // a part that never dies: a leviathan's segment passes its head a share, a ringfort's ring none
-      if (relay > 0) hurt(ship.mount.host, amount * relay, hitPos, fromDir, by, kind, source);
+      if (relay > 0) hurt(ship.mount.host, amount * relay, hitPos, fromDir, by, kind, source, ROLE_STATS[ship.role].weak);
       else if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: 'weak' }); // armour
       return;
     }
@@ -5142,7 +5145,7 @@ export function createSim({
     const dealt = amount * ship.wardTakes * (ship.form ? 1 : armour) * shelled * boost * plated(ship);
     const passed = soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
-    const r = applyDamage(ship.dmg, passed, mult, ship.form ? armour : 1);
+    const r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1);
     const guarded = ship.escorts ? ship : ship.mount?.host; // a hit on a Reaver's plate is a hit on it
     if (guarded?.escorts) breakOff(guarded, by, source);
     if (ship === sim.boss && ship.dmg.hull > 0) updatePhase(ship);
@@ -5570,8 +5573,11 @@ export function createSim({
   /** The ship's next gun, in world space, written to `out` (the guns take turns). */
   const nextMuzzle = (ship, out) => muzzle(ship, ship.gunIndex++ % ship.plan.guns.length, out);
 
-  /** Seconds between an enemy's shots: its role's, quickened by its boss's phase for a boss's part. */
-  const fireInterval = (e) => (e.mount?.host.capital ? e.mount.host.plan.fireEvery[e.role] : ROLE_STATS[e.role].fireInterval * (e.mount ? phaseOf(e.mount.host).fire : 1));
+  /** What a boss's form (see boss.js BOSS_FORMS) says of its part `e`. */
+  const formOf = (e) => e.mount?.host.form?.parts[e.role];
+
+  /** Seconds between an enemy's shots: its role's, for a boss's part as its form has it and quickened by its boss's phase; a volley's own are not (`volleys`). */
+  const fireInterval = (e) => (e.mount?.host.capital ? e.mount.host.plan.fireEvery[e.role] : ROLE_STATS[e.role].fireInterval * (e.mount && !ROLE_STATS[e.role].volleys ? phaseOf(e.mount.host).fire * (formOf(e)?.fire ?? 1) : 1));
 
   /**
    * The damage scale of `ship`'s own attacks: the sector's, and for a boss or a part of one that grown past sector
@@ -7382,7 +7388,7 @@ export function createSim({
     else {
       _w.copy(_n).multiplyScalar(stats.boltSpeed ?? tuning.enemyBoltSpeed).add(f.velocity);
       fired = sim.projectiles.spawn({
-        pos: _v, vel: _w, damage: tuning.enemyBoltDamage * damageScale(ship), owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: BOLT_RADIUS,
+        pos: _v, vel: _w, damage: (formOf(ship)?.damage ?? tuning.enemyBoltDamage) * damageScale(ship), owner: 'enemy', life: ENEMY_BOLT_LIFE, radius: stats.boltRadius ?? BOLT_RADIUS,
         damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), burst: stats.burst ?? 0, clearOf: flownClear(ship, _v, _w, ENEMY_BOLT_LIFE),
       });
       if (fired) emit({ type: 'shot', owner: 'enemy', friendly: ship.friendly, id: ship.id, kind: voiceOf(ship), pos: _v.clone(), dir: _n.clone() });
@@ -7647,8 +7653,8 @@ export function createSim({
 
   /**
    * An enemy's homing missiles, one from each of its launchers, at its quarry: its side quarry (the decoy, a wingman
-   * or the freighter), else the player. Every launcher sits on a mount (a battery's rails, a frigate's pods, a
-   * dreadnought's tubes), so each missile leaves along its rail or tube within RAIL_SPREAD, kicking it, and the launch
+   * or the freighter), else the player. Every launcher sits on a mount (a battery's rails, a frigate's pods, the
+   * tubes of a dreadnought's racks that still stand), so each missile leaves along its rail or tube within RAIL_SPREAD, kicking it, and the launch
    * flashes at each mouth.
    */
   function launchEnemyMissiles(ship) {
@@ -7663,10 +7669,10 @@ export function createSim({
       }
       return;
     }
-    const guns = ship.plan.guns.length;
-    if (!prey.alive || sim.ordnance.max - sim.ordnance.activeCount < guns) return;
+    const tubes = ship.role === 'dreadnought' ? openTubes(ship) : ship.plan.guns.map((_, g) => g);
+    if (!prey.alive || sim.ordnance.max - sim.ordnance.activeCount < tubes.length) return;
     const m = ENEMY_MISSILE, mouths = [];
-    for (let g = 0; g < guns; g++) {
+    for (const g of tubes) {
       mouths.push(muzzle(ship, g, _from).clone());
       const k = pivotOf(ship.plan, g);
       spreadDirection(barrel(ship, k, _dir), RAIL_SPREAD, rng, _dir);
@@ -7677,7 +7683,7 @@ export function createSim({
         damageKind: fireOf(ship), side: firesFor(ship),
       });
     }
-    emit({ type: 'missile', pos: ship.flight.position.clone(), mouths, count: guns, homing: true, owner: 'enemy', friendly: ship.friendly });
+    emit({ type: 'missile', pos: ship.flight.position.clone(), mouths, count: tubes.length, homing: true, owner: 'enemy', friendly: ship.friendly });
   }
 
   /**
@@ -10560,7 +10566,7 @@ export function createSim({
   function strike(hits, by, kind = null, source = -1) {
     const best = new Map();
     for (const h of hits) {
-      const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1), body = oneBody(h.ship);
+      const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1) * (ROLE_STATS[h.ship.role]?.weak ?? 1), body = oneBody(h.ship);
       if (!(best.get(body)?.weight >= weight)) best.set(body, { ...h, weight });
     }
     for (const h of best.values()) hurt(h.ship, h.amount, h.at, h.from, by, typeof kind === 'function' ? kind(h.ship) : kind, source);

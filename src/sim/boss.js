@@ -36,9 +36,10 @@ export const SHARD_LANCE = Object.freeze({ cooldown: 6, passes: 1, arc: (110 * M
  * from the player. The carrier's: seconds between a bay's launches (in its second, the one its bays are open in; its
  * turrets are gone by then, and `fire` keeps its parts' fire interval a number), between its hull's flak shells and between its
  * side flares (it keeps no range: it flies a course, see course.js). The dreadnought's: its beam's pattern (seconds
- * between sweeps, passes per sweep, the arc's width in radians and the beams in its fan, `split`) and seconds between
- * missile salvos (Infinity: none); it flies a course too, and in a phase that `closes` it bears down on you for its
- * beam, to that near (see ai.js sail). The leviathan's: seconds
+ * between sweeps, `cooldown`, Infinity while it is not out, passes per sweep, the arc's width in radians and the beams
+ * in its fan, `split`), seconds between its racks' missiles (Infinity: none) and what a phase adds to the seconds
+ * between its broadsides (`reload`); it flies a course too, and in a phase that `closes` it bears down on you for its
+ * beam, to that near (see dreadnought.js). The leviathan's: seconds
  * between charges and between its spits (each a tenth shorter for each node it has lost), the spores its tail sheds as a charge starts, and whether it `coil`s round
  * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The ringfort's: how
  * fast its rings turn (radians a second; 0, locked) and seconds between its core's shells of mines (Infinity: none);
@@ -61,9 +62,9 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, fire: 1, flak: 1.5, flares: 5 }),
   ]),
   dreadnought: Object.freeze([
-    Object.freeze({ at: 1, cooldown: 6, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: Infinity, fire: 1 }),
-    Object.freeze({ at: 0.65, cooldown: 4.5, passes: 1, arc: (80 * Math.PI) / 180, split: 1, salvo: 15, fire: 0.7 }),
-    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: 12, fire: 0.5, closes: 250 }),
+    Object.freeze({ at: 1, cooldown: Infinity, salvo: Infinity, reload: 0, fire: 1 }),
+    Object.freeze({ at: 0.65, cooldown: Infinity, salvo: 9, reload: -1, fire: 2 / 3 }),
+    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: Infinity, reload: 2, fire: 0.5, closes: 420 }),
   ]),
   leviathan: Object.freeze([
     Object.freeze({ at: 1, cooldown: 7, spores: 0, spit: 6, coil: false, fire: 1, range: 220 }),
@@ -96,19 +97,29 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, period: 7, fling: 3.5, collapse: Object.freeze({ drift: 25, reach: 1500, grow: 3, most: 2.4 }), fire: 0.5, range: 600 }),
   ]),
 });
+/** One of the Dreadnought's forms: its small turrets fire `small` times as slowly, its slabs' and racks' hull is `guard`. */
+const dreadnoughtForm = ({ from, fit, knee, free, guard, shell, every, small }) => ({ from, fit, hull: 1400, knee, free, parts: {
+  slab: { stage: 1, hull: guard }, rack: { stage: 2, hull: guard }, core: { stage: 3 }, broadside: { damage: shell, every }, turret: { fire: small },
+} });
 /**
  * The bosses fought in stages (the warship bosses design, §4), each a list of its forms, in order: one is flown from
  * sector `from` on, with its own `hull`, `knee` and `free` (see staying.js) and its `parts`: by role, the `stage` a
  * part guards the hull in, which is the phase of that number, and its own `hull`. Until its stage comes a part is shut (see isShut); as the
- * stage ends, what is left of it goes (see the world's updatePhase). A role not named stands open from first to last and
- * guards nothing. Any other boss has no forms: its numbers are its role's, and so is who guards it (see stages.js).
+ * stage ends, what is left of it goes (see the world's updatePhase). A role with no `stage` stands open from first to last
+ * and guards nothing, and a part's `damage` (a bolt's) and `fire` (its fire interval's scale) are its form's. `fit`: which
+ * of its hulls it flies (see shipplan.js planShip). The Dreadnought's great guns fire a side at a time, `every` so many
+ * seconds (see dreadnought.js); its `core` is bare in its last stage, and no guard. Any other boss has no forms: its numbers are its role's, and so is who guards it (see stages.js).
  * (Not frozen, as ai.js ROLE_STATS is not: tests/tools/bossfights.mjs --set tries other numbers.)
  */
 export const BOSS_FORMS = {
   carrier: [{ from: 1, hull: 1380, knee: 0.014, free: FREE, parts: { turret: { stage: 1, hull: 55 }, hangar: { stage: 2, hull: 120 } } }],
-  dreadnought: [{ from: 1, hull: 1400, knee: 0.012, free: FREE, parts: { broadside: { stage: 1, hull: 100 }, vent: { stage: 2, hull: 140 } } }],
+  dreadnought: [
+    dreadnoughtForm({ from: 1, fit: 1, knee: 0.014, free: 0.01, guard: 110, shell: 7.5, every: 6, small: 0.7 }),
+    dreadnoughtForm({ from: 4, fit: 2, knee: 0.008, free: 0.0075, guard: 110, shell: 6, every: 7, small: 0.8 }),
+    dreadnoughtForm({ from: 8, fit: 3, knee: 0.0044, free: 0.0066, guard: 85, shell: 6, every: 8, small: 1.1 }),
+  ],
 };
-export const SEAT = { pdturret: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
+export const SEAT = { pdturret: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, rack: 0.3, core: 0, node: 0.2, ring: 0, pylon: 0.5, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, saw: 0.05, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
 export const SPACING = 1.5;     // a leviathan's segments sit this many of its head's radii apart along its trail
 export const TRAIL_STEP = 1.5;  // its trail keeps a point each time its head has moved this far
 
@@ -289,7 +300,7 @@ export function solidContact(ship, solid, p, normal, within = Infinity) {
   return gap;
 }
 
-const UPRIGHT = new Set(['turret', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'node', 'ring', 'saw', 'buzzblade', 'gear', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
+const UPRIGHT = new Set(['turret', 'rack', 'pdturret', 'terracegun', 'emitter', 'firenode', 'coolant', 'coupling', 'forge', 'node', 'ring', 'saw', 'buzzblade', 'gear', 'pylon', 'plate', 'gland', 'capacitor', 'clamp', 'reflector', 'aegisring', 'scrap', 'tetherarm']); // parts whose top (+Y) faces along their mount's normal
 
 /**
  * A part's mount on `host` from the plan's `{ pos, normal }`: its rest turn on the host turns a turret's, a node's,
